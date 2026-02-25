@@ -383,60 +383,79 @@ class Holidays extends BaseController {
 		$company_id = ($user_info['user_type'] == 'staff') ? $user_info['company_id'] : $usession['sup_user_id'];
 		
 		$current_year = date('Y');
-		$apiUrl = "https://api-hari-libur.vercel.app/api?year={$current_year}";
+		$filePath = FCPATH . 'uploads/holidays.json';
 		
 		try {
-			$client = \Config\Services::curlrequest();
-			$response = $client->get($apiUrl, [
-				'timeout' => 30,
-				'verify' => false,
-				'headers' => [
-					'Accept' => 'application/json',
-				],
-			]);
+			if (!file_exists($filePath)) {
+				return $this->response->setJSON(['error' => 'File holidays.json tidak ditemukan di public/uploads/']);
+			}
 			
-			$body = $response->getBody();
-			$result_api = json_decode($body, true);
+			$body = file_get_contents($filePath);
+			$api_data = json_decode($body, true);
 			
-			if (!isset($result_api['data']) || !is_array($result_api['data'])) {
-				return $this->response->setJSON(['error' => 'Invalid API response structure']);
+			if (!is_array($api_data)) {
+				return $this->response->setJSON(['error' => 'Format file holidays.json tidak valid']);
 			}
 			
 			$HolidaysModel = new HolidaysModel();
-			$inserted = 0;
-			$skipped = 0;
 			
-			foreach ($result_api['data'] as $holiday) {
+			// Grouping logic
+			$grouped_holidays = [];
+			
+			// Sort data by date just in case
+			usort($api_data, function($a, $b) {
+				return strcmp($a['date'], $b['date']);
+			});
+			
+			foreach ($api_data as $holiday) {
 				$date = $holiday['date'];
-				$name = $holiday['description'];
+				$name = $holiday['name'];
 				
-				// Check if already exists
-				$exists = $HolidaysModel->where([
-					'company_id' => $company_id,
-					'start_date' => $date,
-					'event_name' => $name
-				])->first();
+				$last_idx = count($grouped_holidays) - 1;
 				
-				if (!$exists) {
-					$data = [
-						'company_id'  => $company_id,
-						'event_name'  => $name,
-						'start_date'  => $date,
-						'end_date'    => $date,
-						'description' => 'Libur Nasional ' . $current_year,
-						'is_publish'  => 1,
-						'created_at'  => date('d-m-Y h:i:s')
-					];
-					$HolidaysModel->insert($data);
-					$inserted++;
-				} else {
-					$skipped++;
+				if ($last_idx >= 0 && $grouped_holidays[$last_idx]['name'] === $name) {
+					$last_end_date = $grouped_holidays[$last_idx]['end_date'];
+					$next_date = date('Y-m-d', strtotime($last_end_date . ' +1 day'));
+					
+					if ($date === $next_date) {
+						// It's consecutive, update end_date
+						$grouped_holidays[$last_idx]['end_date'] = $date;
+						continue;
+					}
 				}
+				
+				// New holiday or not consecutive
+				$grouped_holidays[] = [
+					'name' => $name,
+					'start_date' => $date,
+					'end_date' => $date
+				];
+			}
+			
+			// Cleanup existing synced holidays for current year
+			$HolidaysModel->where([
+				'company_id' => $company_id,
+				'description' => 'Libur Nasional ' . $current_year
+			])->delete();
+			
+			$inserted = 0;
+			foreach ($grouped_holidays as $gh) {
+				$data = [
+					'company_id'  => $company_id,
+					'event_name'  => $gh['name'],
+					'start_date'  => $gh['start_date'],
+					'end_date'    => $gh['end_date'],
+					'description' => 'Libur Nasional ' . $current_year,
+					'is_publish'  => 1,
+					'created_at'  => date('d-m-Y h:i:s')
+				];
+				$HolidaysModel->insert($data);
+				$inserted++;
 			}
 			
 			return $this->response->setJSON([
 				'success' => true,
-				'result' => "Berhasil sinkronisasi. $inserted data baru ditambahkan, $skipped data dilewati (sudah ada)."
+				'result' => "Berhasil sinkronisasi. $inserted record telah diperbarui menggunakan data terbaru."
 			]);
 			
 		} catch (\Exception $e) {

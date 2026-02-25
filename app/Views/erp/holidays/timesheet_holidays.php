@@ -173,12 +173,9 @@ $(document).ready(function(){
 			success: function(data) {
 				if(data.success) {
 					toastr.success(data.result);
-					// Refresh table if exists
-					if(typeof xin_table !== 'undefined') {
-						xin_table.ajax.reload(null, false);
-					} else {
+					setTimeout(function(){
 						location.reload();
-					}
+					}, 2000);
 				} else {
 					toastr.error(data.error);
 				}
