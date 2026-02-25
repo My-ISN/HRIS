@@ -1,0 +1,509 @@
+<?php
+
+namespace App\Controllers\Erp;
+
+use App\Controllers\BaseController;
+use App\Models\SystemModel;
+use App\Models\RolesModel;
+use App\Models\UsersModel;
+use App\Models\StaffdetailsModel;
+use App\Models\TodoModel;
+use App\Models\TicketreplyModel;
+use CodeIgniter\HTTP\Exceptions\HTTPException;
+use CodeIgniter\Pager\Pager;
+
+class Todo extends BaseController
+{
+    public function index()
+    {
+        $RolesModel  = new RolesModel();
+        $TodoModel   = new TodoModel();
+        $UsersModel  = new UsersModel();
+        $SystemModel = new SystemModel();
+        $session     = \Config\Services::session();
+        $usession    = $session->get('sup_username');
+
+        if (!$session->has('sup_username')) {
+            $session->setFlashdata('err_not_logged_in', lang('Dashboard.err_not_logged_in'));
+            return redirect()->to(site_url('erp/login'));
+        }
+
+        $xin_system  = $SystemModel->where('setting_id', 1)->first();
+        $user_info   = $UsersModel->where('user_id', $usession['sup_user_id'])->first();
+
+        $employees          = [];
+        $selected_employee  = null;
+        $employee_todos     = [];
+
+        if ($user_info['user_type'] == 'company') {
+            $employees = $UsersModel->getActiveEmployees();
+            foreach ($employees as $key => $emp) {
+                $count_incomplete = $TodoModel
+                    ->where('yeeted_at', null)
+                    ->where('company_id', $usession['sup_user_id'])
+                    ->where('user_id', $emp['user_id'])
+                    ->where('is_done', 0)
+                    ->countAllResults();
+                $employees[$key]['incomplete_todo'] = $count_incomplete;
+            }
+            if ($this->request->getGet('employee_id')) {
+                $selectedUserId = $this->request->getGet('employee_id');
+                $selected_employee = $UsersModel->find($selectedUserId);
+                $employee_todos = $TodoModel
+                    ->where('yeeted_at', null)
+                    ->where('user_id', $selectedUserId)
+                    ->where('company_id', $usession['sup_user_id'])
+                    ->orderBy('todo_item_id', 'ASC')
+                    ->findAll();
+            }
+        }
+
+        // Pagination for staff or self-todo
+        $perPage = $this->request->getGet('perPage') ?? 10;
+        $perPage = is_numeric($perPage) && $perPage > 0 ? (int)$perPage : 10;
+
+        // Apply pagination logic for staff or company
+        if ($user_info['user_type'] == 'staff') {
+            $todo = $TodoModel
+                ->where('yeeted_at', null)
+                ->where('company_id', $user_info['company_id'])
+                ->where('user_id', $usession['sup_user_id'])
+                ->orderBy('todo_item_id', 'DESC')
+                ->paginate($perPage, 'default'); // <== group name 'default'
+            $pager = $TodoModel->pager;
+        } else {
+            // Company viewing own todo
+            $todo = $TodoModel
+                ->where('yeeted_at', null)
+                ->where('company_id', $usession['sup_user_id'])
+                ->where('user_id', $usession['sup_user_id'])
+                ->orderBy('todo_item_id', 'DESC')
+                ->paginate($perPage, 'default'); // <== group name 'default'
+            $pager = $TodoModel->pager;
+        }
+
+        // Pagination service
+        $pager = $TodoModel->pager;
+
+        // Fetch all active employees for selection in the view
+        $all_users = $UsersModel->getActiveEmployees();
+
+        // Pass data to view
+        $data = [
+            'title'             => lang('Dashboard.dashboard_to_do_list') . ' | ' . $xin_system['application_name'],
+            'path_url'          => 'todo',
+            'breadcrumbs'       => lang('Dashboard.dashboard_to_do_list'),
+            'employees'         => $employees,
+            'selected_employee' => $selected_employee,
+            'employee_todos'    => $employee_todos,
+            'todo'              => $todo,
+            'pager'             => $pager,
+            'perPage'           => $perPage,
+            'user_info'         => $user_info,
+            'all_users'         => $all_users
+        ];
+
+        // Render the view with data
+        $data['subview'] = view('erp/todo/key_todo', $data);
+        return view('erp/layout/layout_main', $data);
+    }
+
+    public function add_todo()
+    {
+        $session    = \Config\Services::session();
+        $request    = \Config\Services::request();
+        $usession   = $session->get('sup_username');
+        $UsersModel = new UsersModel();
+        $TodoModel  = new TodoModel();
+
+        $type = $request->getPost('type', FILTER_SANITIZE_STRING);
+
+        // Berdasarkan type, gunakan input yang sesuai
+        if ($type === 'add_regular') {
+            $task_description = $request->getPost('regular_task_description', FILTER_SANITIZE_STRING);
+        } elseif ($type === 'add_recurring') {
+            $task_description = $request->getPost('recurring_task_description', FILTER_SANITIZE_STRING);
+        } else {
+            $task_description = '';
+        }
+
+        if (!$task_description) {
+            $session->setFlashdata('error', lang('Main.xin_error_msg'));
+            return redirect()->back();
+        }
+
+        $employee_id = $request->getPost('employee_id', FILTER_SANITIZE_STRING);
+        $target_user_id = $employee_id ? $employee_id : $usession['sup_user_id'];
+        $user_info  = $UsersModel->where('user_id', $target_user_id)->first();
+        $company_id = ($user_info['user_type'] == 'staff') ? $user_info['company_id'] : $usession['sup_user_id'];
+
+        switch ($type) {
+            case 'add_regular':
+
+                $data = [
+                    'company_id'  => $company_id,
+                    'user_id'     => $target_user_id,
+                    'description' => $task_description,
+                    'is_done'     => 0,
+                    'created_at'  => date('Y-m-d H:i:s'),
+                    'is_recurring' => 0
+                ];
+                $result = $TodoModel->insert($data);
+                break;
+
+            case 'add_recurring':
+                // Ambil user_ids sebagai array (gunakan field "user_ids[]" dari form recurring, alias memakai id "recurring_user_ids")
+                $user_ids = $request->getPost('user_ids');
+                if (!is_array($user_ids)) {
+                    $user_ids = !empty($user_ids) ? explode(',', $user_ids) : [$usession['sup_user_id']];
+                }
+                // Ambil deskripsi dari form recurring
+                $task_description = $request->getPost('recurring_task_description', FILTER_SANITIZE_STRING);
+                $recurring_end_date = $request->getPost('recurring_end_date', FILTER_SANITIZE_STRING);
+                if (empty($task_description) || empty($recurring_end_date)) {
+                    $session->setFlashdata('error', 'Task description dan End Date harus diisi.');
+                    return redirect()->back();
+                }
+
+                // Ambil tipe recurring
+                $recurring_type = $request->getPost('recurring_type', FILTER_SANITIZE_STRING);
+                if ($recurring_type === 'by_day') {
+                    $recurring_day = $request->getPost('recurring_day', FILTER_SANITIZE_STRING);
+                    if (empty($recurring_day)) {
+                        $session->setFlashdata('error', 'Recurring day harus dipilih.');
+                        return redirect()->back();
+                    }
+                    $current_date = date('Y-m-d');
+                    while (strtotime($current_date) <= strtotime($recurring_end_date)) {
+                        if (date('l', strtotime($current_date)) == $recurring_day) {
+                            foreach ($user_ids as $uid) {
+                                $data = [
+                                    'company_id'  => $company_id,
+                                    'user_id'     => $uid,
+                                    'description' => $task_description . " (Recurring on " . $recurring_day . ")",
+                                    'is_done'     => 0,
+                                    'created_at'  => $current_date . ' ' . date('H:i:s'),
+                                    'is_recurring' => 1
+                                ];
+                                $TodoModel->insert($data);
+                            }
+                        }
+                        $current_date = date('Y-m-d', strtotime($current_date . ' +1 day'));
+                    }
+                } elseif ($recurring_type === 'by_date') {
+                    $recurring_date = $request->getPost('recurring_date', FILTER_SANITIZE_STRING);
+                    if (empty($recurring_date) || !is_numeric($recurring_date)) {
+                        $session->setFlashdata('error', 'Recurring date harus berupa angka (1-31).');
+                        return redirect()->back();
+                    }
+                    $recurring_date = intval($recurring_date);
+                    $current_date = date('Y-m-') . str_pad($recurring_date, 2, '0', STR_PAD_LEFT);
+                    if (strtotime($current_date) < strtotime(date('Y-m-d'))) {
+                        $current_date = date('Y-m-d', strtotime($current_date . ' +1 month'));
+                    }
+                    while (strtotime($current_date) <= strtotime($recurring_end_date)) {
+                        foreach ($user_ids as $uid) {
+                            $data = [
+                                'company_id'  => $company_id,
+                                'user_id'     => $uid,
+                                'description' => $task_description . " (Recurring on date " . $recurring_date . ")",
+                                'is_done'     => 0,
+                                'created_at'  => $current_date . ' ' . date('H:i:s'),
+                                'is_recurring' => 1
+                            ];
+                            $TodoModel->insert($data);
+                        }
+                        $current_date = date('Y-m-d', strtotime($current_date . ' +1 month'));
+                    }
+                } else {
+                    $session->setFlashdata('error', 'Silahkan pilih tipe recurring task.');
+                    return redirect()->back();
+                }
+                $result = true;
+                break;
+
+            default:
+                $result = false;
+                break;
+        }
+
+        if ($result) {
+            $session->setFlashdata('success', lang('Success.ci_item_added_msg'));
+            $TicketsModel = new \App\Models\TicketsModel();
+            $ticket_code = generate_random_code(); // Unique code for notification ticket
+
+            $StaffdetailsModel = new StaffdetailsModel();
+            $employee_detail = $StaffdetailsModel->where('user_id', $user_info['user_id'])->first();
+            $department_id = $employee_detail['department_id'];
+
+            // $user_info = $UsersModel->where('user_id', $usession['sup_user_id'])->first();
+            // $employee_id = $usession['sup_user_id'];
+            $company_id = $user_info['company_id'];
+
+            $subject = 'New To-Do Assigned';
+            $description = 'You have been assigned a new task: "' . $task_description . '"';
+
+            $ticketData = [
+                'company_id'      => $company_id,
+                'subject'         => $subject,
+                'ticket_code'     => $ticket_code,
+                'department_id'   => $department_id ?? 0, // optional: set 0 or relevant dept
+                'employee_id'     => $target_user_id,     // the recipient of the task
+                'ticket_priority' => 3,            // or adjust based on your system
+                'description'     => $description,
+                'ticket_status'   => '1',                 // active / unread
+                'ticket_remarks'  => '',
+                'created_by'      => $usession['sup_user_id'],
+                'created_at'      => date('d-m-Y h:i:s')
+            ];
+
+            $TicketsModel->insert($ticketData);
+            $ticket_id = $TicketsModel->insertID();
+            $data3 = [
+                'company_id' => $company_id,
+                'ticket_id' => $ticket_id,
+                'sent_by'  => $usession['sup_user_id'],
+                'assign_to'  => $target_user_id,
+                'reply_text'  => $description,
+                'created_at' => date('d-m-Y h:i:s')
+            ];
+            $TicketreplyModel = new TicketreplyModel();
+            $TicketreplyModel->insert($data3);
+        } else {
+            $session->setFlashdata('error', lang('Main.xin_error_msg'));
+        }
+
+        if ($user_info['user_type'] == 'company') {
+            $employee_id = $request->getPost('employee_id', FILTER_SANITIZE_STRING);
+            if (!empty($employee_id)) {
+                return redirect()->to(site_url('erp/todo?employee_id=' . $employee_id));
+            }
+        }
+        return redirect()->to(site_url('erp/todo'));
+    }
+
+    public function transfer_todo()
+    {
+        $session    = \Config\Services::session();
+        $request    = \Config\Services::request();
+        $TodoModel  = new TodoModel();
+
+        $todo_item_id     = $request->getPost('todo_item_id', FILTER_SANITIZE_STRING);
+        $transfer_user_id = $request->getPost('transfer_user_id', FILTER_SANITIZE_STRING);
+        $employee_id      = $request->getPost('employee_id', FILTER_SANITIZE_STRING);
+
+        if (!$todo_item_id || !$transfer_user_id) {
+            $session->setFlashdata('error', 'Data tidak lengkap untuk transfer');
+            return redirect()->to(site_url('erp/todo'));
+        }
+
+        if ($TodoModel->update($todo_item_id, ['user_id' => $transfer_user_id])) {
+            $session->setFlashdata('success', 'Todo berhasil ditransfer');
+        } else {
+            $session->setFlashdata('error', 'Gagal melakukan transfer');
+        }
+
+        // Redirect kembali ke daftar karyawan yang dipilih (jika ada)
+        $url = site_url('erp/todo');
+        if ($this->request->getPost('employee_id')) {
+            $url .= '?employee_id=' . $this->request->getPost('employee_id');
+        }
+        return redirect()->to($url);
+    }
+
+    public function bulk_delete()
+    {
+        $session   = \Config\Services::session();
+        $request   = \Config\Services::request();
+        $TodoModel = new TodoModel();
+        $ids = $request->getPost('bulk_ids');
+        if (!empty($ids) && is_array($ids)) {
+            foreach ($ids as $id) {
+                $TodoModel->delete($id);
+            }
+            $session->setFlashdata('success', lang('Success.ci_item_deleted_msg'));
+        } else {
+            $session->setFlashdata('error', lang('Main.xin_error_msg'));
+        }
+        return redirect()->to(site_url('erp/todo'));
+    }
+
+    public function delete_todo()
+    {
+        if ($this->request->getVar('field_id')) {
+            $session   = \Config\Services::session();
+            $request   = \Config\Services::request();
+            $usession  = $session->get('sup_username');
+            $id        = $request->getVar('field_id', FILTER_SANITIZE_STRING);
+            $TodoModel = new TodoModel();
+            $UsersModel = new UsersModel();
+            $user_info = $UsersModel->where('user_id', $usession['sup_user_id'])->first();
+            $company_id = ($user_info['user_type'] != "company") ? $user_info['company_id'] : $usession['sup_user_id'];
+            $result = $TodoModel->where('todo_item_id', $id)
+                ->set(['yeeted_at' => time(), 'seen_by_company' => 0])
+                ->update();
+            $employee_id = $request->getVar('employee_id', FILTER_SANITIZE_STRING);
+            $redirect_url = "erp/todo";
+            if ($user_info['user_type'] == 'company' && !empty($employee_id)) {
+                $redirect_url .= "?employee_id=" . $employee_id;
+            }
+            if ($result) {
+                return redirect()->to(site_url($redirect_url))
+                    ->with('success', lang('Success.ci_item_deleted_msg'));
+            } else {
+                return redirect()->to(site_url($redirect_url))
+                    ->with('error', lang('Main.xin_error_msg'));
+            }
+        }
+        return redirect()->to(site_url('erp/todo'));
+    }
+
+    public function update_item($item_id)
+    {
+        $session  = \Config\Services::session();
+        $usession = $session->get('sup_username');
+        $TodoModel  = new TodoModel();
+        $UsersModel = new UsersModel();
+        $user_info = $UsersModel->where('user_id', $usession['sup_user_id'])->first();
+        $company_id = ($user_info['user_type'] == 'staff') ? $user_info['company_id'] : $usession['sup_user_id'];
+        $todo = $TodoModel->where('todo_item_id', $item_id)
+            ->where('company_id', $company_id)
+            ->where('yeeted_at', null)
+            ->first();
+        if (!$todo) {
+            return redirect()->back()->with('error', lang('Main.xin_error_msg'));
+        }
+        $new_status = $todo['is_done'] ? 0 : 1;
+        $TodoModel->update($item_id, ['is_done' => $new_status]);
+        if ($new_status == 1) {
+            $TodoModel->update($item_id, ['seen_by_company' => 0]);
+        }
+        return redirect()->to(site_url("erp/todo"))->with('success', lang('Success.ci_item_updated_msg'));
+    }
+
+    public function calendar()
+    {
+        $session = session();
+        if (!$session->has('sup_username')) {
+            return redirect()->to(site_url('erp/login'));
+        }
+
+        $UsersModel = new UsersModel();
+        $TodoModel  = new TodoModel();
+
+        // Ambil info user login
+        $usession  = $session->get('sup_username');
+        $user_info = $UsersModel->where('user_id', $usession['sup_user_id'])->first();
+
+        // Optional filter berdasarkan employee_id (hanya untuk admin/company)
+        $employeeId   = null;
+        if ($user_info['user_type'] === 'company') {
+            $employeeId = $this->request->getGet('employee_id', FILTER_SANITIZE_NUMBER_INT) ?: null;
+        }
+
+        // Build query: hanya is_done = 0
+        $builder = $TodoModel
+            ->where('yeeted_at', null)
+            ->where('is_done', 0)
+            ->orderBy('created_at', 'ASC');
+
+        // Jika staff (bukan company), paksa user_id = login
+        if ($user_info['user_type'] === 'staff') {
+            $builder->where('user_id', $usession['sup_user_id']);
+        } elseif ($employeeId) {
+            // Jika perusahaan dan memilih employee tertentu
+            $builder->where('user_id', $employeeId);
+        }
+
+        $tasks = $builder->findAll() ?: [];
+
+        // Grouping per tanggal & user seperti sebelumnya...
+        $grouped = [];
+        foreach ($tasks as $task) {
+            $date = date('Y-m-d', strtotime($task['created_at']));
+            $uid  = $task['user_id'];
+            $grouped[$date][$uid]['count'] = ($grouped[$date][$uid]['count'] ?? 0) + 1;
+            $grouped[$date][$uid]['items'][] = $task['description'];
+        }
+
+        // Build events
+        $events = [];
+        foreach ($grouped as $date => $users) {
+            foreach ($users as $uid => $info) {
+                $user = $UsersModel->find($uid);
+                $name = $user
+                    ? ($user['first_name'] . ' ' . $user['last_name'])
+                    : 'Unknown';
+
+                $events[] = [
+                    'title'        => $name . ' (' . $info['count'] . ')',
+                    'start'        => $date,
+                    'allDay'       => true,
+                    'extendedProps' => [
+                        'details' => $info['items'],
+                        'owner'   => $name,
+                        'date'    => $date
+                    ],
+                    'color'        => '#3174ad'
+                ];
+            }
+        }
+
+        $dataSubView = ['events' => $events];
+        $data['subview'] = view('erp/todo/calendar_todo', $dataSubView);
+        return view('erp/layout/layout_main', $data);
+    }
+
+    public function get_undone()
+    {
+        $TodoModel  = new TodoModel();
+        $users_model = new UsersModel();
+        $session = \Config\Services::session();
+        if (!$session->has('sup_username')) {
+            return redirect()->to(site_url('erp/login'));
+        }
+        $usession = $session->get('sup_username');
+        $user_id = $usession["sup_user_id"];
+        $user_info = $users_model->where('user_id', $user_id)->first();
+        $unseen_todos = $TodoModel
+            ->where('yeeted_at', null)
+            ->where('company_id', $user_info['company_id'])
+            ->where('user_id', $user_id)
+            ->where('is_done', 0)
+            ->findAll();
+        return $this->response->setJSON($unseen_todos);
+    }
+
+    public function get_unseen_by_company($id = null)
+    {
+        $todo_model = new TodoModel();
+        $users_model = new UsersModel();
+        $session = \Config\Services::session();
+        if (!$session->has('sup_username')) {
+            return redirect()->to(site_url('erp/login'));
+        }
+        $usession = $session->get('sup_username');
+        $user_id = $usession["sup_user_id"];
+        $user_info = $users_model->where('user_id', $user_id)->first();
+        if ($user_info["user_type"] != "company") {
+            throw new HTTPException('not company user', 403);
+        }
+        if ($id == null) {
+            //throw new HTTPException('user id not specified', 400);
+            $todos = $todo_model->where('seen_by_company', 0)->where('company_id', $user_id)->findAll();
+        } else {
+            $todos = $todo_model->where('seen_by_company', 0)->where('company_id', $user_id)->where('user_id', $id)->findAll();
+        }
+
+        foreach ($todos as $index => $todo) {
+            $todo_user = $users_model->where('user_id', $todo["user_id"])->first();
+            if ($this->request->getGet("mark_as_seen_after") == "true") {
+                $todo_model->update($todo['todo_item_id'], ["seen_by_company" => 1]);
+            }
+            $todos[$index]["user_first_name"] = $todo_user["first_name"];
+            $todos[$index]["user_last_name"] = $todo_user["last_name"];
+        }
+        // ci4 model ga ada update all ANJ
+        return $this->response->setJSON($todos);
+    }
+}

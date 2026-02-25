@@ -1,0 +1,30 @@
+<?php
+
+//Dashboard override core en language system validation or define your own en language validation message
+return [
+	'xin_attendance_calendar' => 'Kalender Kehadiran',
+	'xin_daily_attendance_report' => 'Laporan Kehadiran Harian',
+	'xin_office_shift_not_assigned' => 'Shift tidak ditugaskan',
+	'dashboard_clock_in' => 'Masuk',
+	'dashboard_clock_out' => 'Keluar',
+	'dashboard_late' => 'Terlambat',
+	'dashboard_early_leaving' => 'Keluar lebih awal',
+	'dashboard_overtime' => 'Lembur',
+	'dashboard_total_work' => 'Total Pekerjaan',
+	'dashboard_total_rest' => 'Total Istirahat',
+	'xin_attendance_date' => 'Tanggal Kehadiran',
+	'xin_attendance_month' => 'Bulan Kehadiran',
+	'xin_edit_attendance' => 'Edit Kehadiran',
+	'xin_add_attendance' => 'Tambah Kehadiran',
+	'xin_overtime_thours' => 'Total Jam',
+	'xin_add_overtime_request' => 'Tambah Permintaan Kerja Lembur',
+	'xin_edit_overtime_request' => 'Edit Permintaan Kerja Lembur',
+	'attendance_present' => 'Hadir',
+	'attendance_absent' => 'Tidak hadir',
+	'attendance_today' => 'Hari ini',
+	'no_set_schedule' => 'Tidak ada jadwal pekerjaan',
+	'dashboard_my_attendance' => 'Kehadiranku',
+	'xin_filter_attendance_month' => 'Filter Kehadiran Bulanan',
+	'xin_attendance_information' => 'Info Kehadiran',
+	'xin_attendance_details' => 'Rincian Kehadiran',
+];

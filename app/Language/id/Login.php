@@ -1,0 +1,32 @@
+<?php
+
+// override core en language system validation or define your own en language validation message
+return [
+	'xin_admin_login' => 'Login dengan ',
+	'xin_ci_login_to_your_account' => 'Login ke akun Anda',
+	'xin_employee_password' => 'Kata Sandi',
+	'xin_forgot_password_link' => 'Lupa kata sandi?',
+	'xin_login_enter_password' => 'Masukkan Kata Sandi',
+	'xin_login' => 'Login',
+	'xin_login_username' => 'Nama Pengguna Anda',
+	'xin_login_email' => 'Email Anda',
+	'dashboard_username' => 'Nama Pengguna',
+	'dashboard_email' => 'Email',
+	'xin_toast_error_title' => 'Kesalahan',
+	'xin_toast_success_title' => 'Sukses',
+	'xin_processing_request' => 'Anda sedang diarahkan ke dasbor..',
+	'xin_login_title' => 'Masuk',
+	'xin_employee_error_username' => "Kolom nama pengguna harus diisi.",
+	'xin_employee_error_email' => "Kolom email harus diisi.",
+	'xin_employee_error_invalid_email' => "Format email tidak valid",
+	'xin_employee_error_password' => "Kolom kata sandi harus diisi.",
+	'xin_min_error_password' => "Kata sandi Anda terlalu pendek, minimal 6 karakter diperlukan.",
+	'xin_error_invalid_credentials' => 'Kredensial login tidak valid.',
+	'xin_error_account_not_active' => 'Akun Anda tidak aktif.',
+	'xin_success_logged_in' => 'Berhasil Masuk.',
+	'xin_error_max_attempts' => 'Jumlah percobaan maksimal tercapai. Coba lagi setelah satu menit.',
+	'xin_welcome_to' => 'Selamat datang di',
+	'xin_welcome_back_please_login' => 'Selamat datang kembali, Silakan login ke akun Anda',
+	'xin_verify_email_use_trial_version' => 'Harap verifikasi alamat email Anda untuk menggunakan versi percobaan TimeHRM.',
+	'xin_login' => 'Login',
+];
