@@ -15,6 +15,7 @@ return [
 	'xin_hr_meeting_date' => 'Conference Date',
 	'xin_hr_meeting_time' => 'Conference Time',
 	'xin_meeting_room' => 'Conference Room',
+	'xin_online_meeting_url' => 'Online Meeting URL',
 	'xin_meeting_color' => 'Color',
 	'xin_hr_meeting_note' => 'Note',
 	'xin_edit_meeting' => 'Edit Conference',

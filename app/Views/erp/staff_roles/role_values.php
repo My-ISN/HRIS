@@ -2226,7 +2226,139 @@ $user_info = $UsersModel->where('user_id', $usession['sup_user_id'])->first();
 					},
 				]
 			},
-
+			//Profile
+			{
+				id: "",
+				class: "role-checkbox custom-control-input input-light-primary",
+				text: "<?= lang('Main.xin_employee_profile'); ?>",
+				add_info: "",
+				value: "hr_profile",
+				items: [{
+						id: "",
+						class: "role-checkbox custom-control-input input-light-primary",
+						text: "<?= lang('Employees.xin_work_experience'); ?>",
+						value: "staff_exp1",
+						items: [{
+								id: "",
+								class: "role-checkbox custom-control-input input-light-primary",
+								text: "<?= lang('Main.xin_role_enable'); ?>",
+								value: "staff_exp1",
+							},
+							{
+								id: "",
+								class: "role-checkbox custom-control-input input-light-primary",
+								text: "<?= lang('Main.xin_add'); ?>",
+								value: "staff_exp2",
+							},
+							{
+								id: "",
+								class: "role-checkbox custom-control-input input-light-primary",
+								text: "<?= lang('Main.xin_edit'); ?>",
+								value: "staff_exp3",
+							},
+							{
+								id: "",
+								class: "role-checkbox custom-control-input input-light-primary",
+								text: "<?= lang('Main.xin_delete'); ?>",
+								value: "staff_exp4",
+							},
+						]
+					},
+					{
+						id: "",
+						class: "role-checkbox custom-control-input input-light-primary",
+						text: "<?= lang('Employees.xin_education'); ?>",
+						value: "staff_edu1",
+						items: [{
+								id: "",
+								class: "role-checkbox custom-control-input input-light-primary",
+								text: "<?= lang('Main.xin_role_enable'); ?>",
+								value: "staff_edu1",
+							},
+							{
+								id: "",
+								class: "role-checkbox custom-control-input input-light-primary",
+								text: "<?= lang('Main.xin_add'); ?>",
+								value: "staff_edu2",
+							},
+							{
+								id: "",
+								class: "role-checkbox custom-control-input input-light-primary",
+								text: "<?= lang('Main.xin_edit'); ?>",
+								value: "staff_edu3",
+							},
+							{
+								id: "",
+								class: "role-checkbox custom-control-input input-light-primary",
+								text: "<?= lang('Main.xin_delete'); ?>",
+								value: "staff_edu4",
+							},
+						]
+					},
+					{
+						id: "",
+						class: "role-checkbox custom-control-input input-light-primary",
+						text: "<?= lang('Employees.xin_family_info'); ?>",
+						value: "staff_fam1",
+						items: [{
+								id: "",
+								class: "role-checkbox custom-control-input input-light-primary",
+								text: "<?= lang('Main.xin_role_enable'); ?>",
+								value: "staff_fam1",
+							},
+							{
+								id: "",
+								class: "role-checkbox custom-control-input input-light-primary",
+								text: "<?= lang('Main.xin_add'); ?>",
+								value: "staff_fam2",
+							},
+							{
+								id: "",
+								class: "role-checkbox custom-control-input input-light-primary",
+								text: "<?= lang('Main.xin_edit'); ?>",
+								value: "staff_fam3",
+							},
+							{
+								id: "",
+								class: "role-checkbox custom-control-input input-light-primary",
+								text: "<?= lang('Main.xin_delete'); ?>",
+								value: "staff_fam4",
+							},
+						]
+					},
+					{
+						id: "",
+						class: "role-checkbox custom-control-input input-light-primary",
+						text: "<?= lang('Employees.xin_borrowing_goods'); ?>",
+						value: "staff_borrow1",
+						items: [{
+								id: "",
+								class: "role-checkbox custom-control-input input-light-primary",
+								text: "<?= lang('Main.xin_role_enable'); ?>",
+								value: "staff_borrow1",
+							},
+							{
+								id: "",
+								class: "role-checkbox custom-control-input input-light-primary",
+								text: "<?= lang('Main.xin_add'); ?>",
+								value: "staff_borrow2",
+							},
+							{
+								id: "",
+								class: "role-checkbox custom-control-input input-light-primary",
+								text: "<?= lang('Main.xin_edit'); ?>",
+								value: "staff_borrow3",
+							},
+							{
+								id: "",
+								class: "role-checkbox custom-control-input input-light-primary",
+								text: "<?= lang('Main.xin_delete'); ?>",
+								value: "staff_borrow4",
+							},
+						]
+					},
+				]
+			},
 			//Clients
 			{
 				id: "",

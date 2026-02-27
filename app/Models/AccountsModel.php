@@ -1,14 +1,16 @@
 <?php
+
 namespace App\Models;
 
 use CodeIgniter\Model;
 
-class AccountsModel extends Model {
- 
+class AccountsModel extends Model
+{
+
     protected $table = 'ci_finance_accounts';
     protected $primaryKey = 'account_id';
-    
-	protected $allowedFields = [
+
+    protected $allowedFields = [
         'account_id',
         'company_id',
         'account_name',
@@ -23,31 +25,39 @@ class AccountsModel extends Model {
         'bank',
         'created_at'
     ];
-	
+
     protected $validationRules = [];
     protected $validationMessages = [];
     protected $skipValidation = false;
-    
+
     // Menambahkan deposit ke akun
-	public function addDeposit($company_id, $account_id, $amount) {
-		if ($amount <= 0) {
-			return false; // Validasi jumlah harus positif
-		}
-		
-		return $this->where('account_id', $account_id)
-					->where('company_id', $company_id)
-					->set('account_balance', "account_balance + $amount", false)
-					->update();
-	}
-		
-	public function addExpense($company_id, $account_id, $amount) {
-		if ($amount <= 0) {
-			return false; // Validasi jumlah harus positif
-		}
-		
-		return $this->where('account_id', $account_id)
-					->where('company_id', $company_id)
-					->set('account_balance', "account_balance - $amount", false)
-					->update();
-	}
+    public function addDeposit($company_id, $account_id, $amount)
+    {
+        if ($amount < 0) {
+            return false; // Validasi jumlah tidak boleh negatif
+        }
+        if ($amount == 0) {
+            return true; // Tidak ada perubahan saldo, tapi bukan error
+        }
+
+        return $this->where('account_id', $account_id)
+            ->where('company_id', $company_id)
+            ->set('account_balance', "account_balance + $amount", false)
+            ->update();
+    }
+
+    public function addExpense($company_id, $account_id, $amount)
+    {
+        if ($amount < 0) {
+            return false; // Validasi jumlah tidak boleh negatif
+        }
+        if ($amount == 0) {
+            return true; // Tidak ada perubahan saldo, tapi bukan error
+        }
+
+        return $this->where('account_id', $account_id)
+            ->where('company_id', $company_id)
+            ->set('account_balance', "account_balance - $amount", false)
+            ->update();
+    }
 }

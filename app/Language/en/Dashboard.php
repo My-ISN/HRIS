@@ -232,6 +232,8 @@ return [
 	'dashboard_expense_claim' => 'Expense Claim',
 	'dashboard_my_leave' => 'My Leave',
 	'dashboard_to_do_list' => 'Todo items',
+	'dashboard_to_do_calendar' => 'ToDo Calendar',
+	'dashboard_regular_todos' => 'Regular ToDo',
 	'dashboard_create_todo' => 'Create your task list',
 	'dashboard_recurring' => 'Recurring',
 	'xin_recurring_day' => 'Recurring day',

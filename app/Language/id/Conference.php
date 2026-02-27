@@ -15,6 +15,7 @@ return [
 	'xin_hr_meeting_date' => 'Tanggal Konferensi',
 	'xin_hr_meeting_time' => 'Waktu Konferensi',
 	'xin_meeting_room' => 'Ruangan Konferensi',
+	'xin_online_meeting_url' => 'URL Meeting Online',
 	'xin_meeting_color' => 'Warna',
 	'xin_hr_meeting_note' => 'Catatan',
 	'xin_edit_meeting' => 'Edit Konferensi',

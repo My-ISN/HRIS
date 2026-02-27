@@ -255,6 +255,8 @@ return [
 	'xin_apps' => 'Aplikasi',
 	'xin_lead' => 'Petunjuk',
 	'dashboard_your_todos' => 'Tugas Anda',
+	'dashboard_to_do_calendar' => 'Kalender ToDo',
+	'dashboard_regular_todos' => 'ToDo Rutin',
 	'dashboard_to_do_list' => 'List Tugas',
 	'xin_sisa_hari_sewa' => 'Sisa hari Sewa',
 	'xin_jumlah_unit_disewa' => 'Jumlah unit disewa',

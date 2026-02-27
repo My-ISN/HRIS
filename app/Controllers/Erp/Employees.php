@@ -3190,8 +3190,16 @@ class Employees extends BaseController
 
 		foreach ($get_data as $r) {
 
-			$edit = '<span data-toggle="tooltip" data-placement="top" data-state="primary" title="' . lang('Main.xin_edit') . '"><button type="button" class="btn icon-btn btn-sm btn-light-primary waves-effect waves-light" data-toggle="modal" data-target=".view-modal-data" data-field_type="experience" data-field_id="' . uencode($r['experience_id']) . '"><i class="feather icon-edit"></i></button></span>';
-			$delete = '<span data-toggle="tooltip" data-placement="top" data-state="danger" title="' . lang('Main.xin_delete') . '"><button type="button" class="btn icon-btn btn-sm btn-light-danger waves-effect waves-light delete-experience" data-toggle="modal" data-target=".delete-modal" data-record-id="' . uencode($r['experience_id']) . '"><i class="feather icon-trash-2"></i></button></span>';
+			if (in_array('staff_exp3', staff_role_resource()) || $user_info['user_type'] == 'company') {
+				$edit = '<span data-toggle="tooltip" data-placement="top" data-state="primary" title="' . lang('Main.xin_edit') . '"><button type="button" class="btn icon-btn btn-sm btn-light-primary waves-effect waves-light" data-toggle="modal" data-target=".view-modal-data" data-field_type="experience" data-field_id="' . uencode($r['experience_id']) . '"><i class="feather icon-edit"></i></button></span>';
+			} else {
+				$edit = '';
+			}
+			if (in_array('staff_exp4', staff_role_resource()) || $user_info['user_type'] == 'company') {
+				$delete = '<span data-toggle="tooltip" data-placement="top" data-state="danger" title="' . lang('Main.xin_delete') . '"><button type="button" class="btn icon-btn btn-sm btn-light-danger waves-effect waves-light delete-experience" data-toggle="modal" data-target=".delete-modal" data-record-id="' . uencode($r['experience_id']) . '"><i class="feather icon-trash-2"></i></button></span>';
+			} else {
+				$delete = '';
+			}
 
 			$combhr = $edit . $delete;
 			$company_name = '
@@ -3226,6 +3234,10 @@ class Employees extends BaseController
 			return redirect()->to(site_url('erp/login'));
 		}
 		if ($this->request->getPost('type') === 'add_record') {
+			if (!in_array('staff_exp2', staff_role_resource()) && $usession['user_type'] != 'company') {
+				$Return = array('result' => '', 'error' => lang('Main.xin_error_no_permission'), 'csrf_hash' => csrf_hash());
+				$this->output($Return);
+			}
 			$Return = array('result' => '', 'error' => '', 'csrf_hash' => '');
 			$Return['csrf_hash'] = csrf_hash();
 			// set rules
@@ -3300,6 +3312,10 @@ class Employees extends BaseController
 			return redirect()->to(site_url('erp/login'));
 		}
 		if ($this->request->getPost('type') === 'edit_record') {
+			if (!in_array('staff_exp3', staff_role_resource()) && $usession['user_type'] != 'company') {
+				$Return = array('result' => '', 'error' => lang('Main.xin_error_no_permission'), 'csrf_hash' => csrf_hash());
+				$this->output($Return);
+			}
 			$Return = array('result' => '', 'error' => '', 'csrf_hash' => '');
 			$Return['csrf_hash'] = csrf_hash();
 			// set rules
@@ -3363,8 +3379,17 @@ class Employees extends BaseController
 	// |||delete record|||
 	public function delete_experience()
 	{
+		$session = \Config\Services::session();
+		$usession = $session->get('sup_username');
+		if (!$session->has('sup_username')) {
+			return redirect()->to(site_url('erp/login'));
+		}
 		$Return = array('result' => '', 'error' => '', 'csrf_hash' => csrf_hash());
 		if ($this->request->getPost('type') == 'delete_record') {
+			if (!in_array('staff_exp4', staff_role_resource()) && $usession['user_type'] != 'company') {
+				$Return = array('result' => '', 'error' => lang('Main.xin_error_no_permission'), 'csrf_hash' => csrf_hash());
+				$this->output($Return);
+			}
 			$id = udecode($this->request->getPost('_token'));
 			if (!$id) {
 				$Return['error'] = 'Invalid token or ID.';
@@ -3405,8 +3430,16 @@ class Employees extends BaseController
 
 		foreach ($get_data as $r) {
 
-			$edit = '<span data-toggle="tooltip" data-placement="top" data-state="primary" title="' . lang('Main.xin_edit') . '"><button type="button" class="btn icon-btn btn-sm btn-light-primary waves-effect waves-light" data-toggle="modal" data-target=".view-modal-data" data-field_type="education" data-field_id="' . uencode($r['education_id']) . '"><i class="feather icon-edit"></i></button></span>';
-			$delete = '<span data-toggle="tooltip" data-placement="top" data-state="danger" title="' . lang('Main.xin_delete') . '"><button type="button" class="btn icon-btn btn-sm btn-light-danger waves-effect waves-light delete-education" data-toggle="modal" data-target=".delete-modal" data-record-id="' . uencode($r['education_id']) . '"><i class="feather icon-trash-2"></i></button></span>';
+			if (in_array('staff_edu3', staff_role_resource()) || $user_info['user_type'] == 'company') {
+				$edit = '<span data-toggle="tooltip" data-placement="top" data-state="primary" title="' . lang('Main.xin_edit') . '"><button type="button" class="btn icon-btn btn-sm btn-light-primary waves-effect waves-light" data-toggle="modal" data-target=".view-modal-data" data-field_type="education" data-field_id="' . uencode($r['education_id']) . '"><i class="feather icon-edit"></i></button></span>';
+			} else {
+				$edit = '';
+			}
+			if (in_array('staff_edu4', staff_role_resource()) || $user_info['user_type'] == 'company') {
+				$delete = '<span data-toggle="tooltip" data-placement="top" data-state="danger" title="' . lang('Main.xin_delete') . '"><button type="button" class="btn icon-btn btn-sm btn-light-danger waves-effect waves-light delete-education" data-toggle="modal" data-target=".delete-modal" data-record-id="' . uencode($r['education_id']) . '"><i class="feather icon-trash-2"></i></button></span>';
+			} else {
+				$delete = '';
+			}
 
 			$combhr = $edit . $delete;
 			$school_university = '
@@ -3452,8 +3485,16 @@ class Employees extends BaseController
 		$data = array();
 
 		foreach ($get_data as $r) {
-			$edit = '<span data-toggle="tooltip" data-placement="top" data-state="primary" title="' . lang('Main.xin_edit') . '"><button type="button" class="btn icon-btn btn-sm btn-light-primary waves-effect waves-light" data-toggle="modal" data-target=".view-modal-data" data-field_type="family" data-field_id="' . uencode($r['family_id']) . '"><i class="feather icon-edit"></i></button></span>';
-			$delete = '<span data-toggle="tooltip" data-placement="top" data-state="danger" title="' . lang('Main.xin_delete') . '"><button type="button" class="btn icon-btn btn-sm btn-light-danger waves-effect waves-light delete-family" data-toggle="modal" data-target=".delete-modal" data-record-id="' . uencode($r['family_id']) . '"><i class="feather icon-trash-2"></i></button></span>';
+			if (in_array('staff_fam3', staff_role_resource()) || $user_info['user_type'] == 'company') {
+				$edit = '<span data-toggle="tooltip" data-placement="top" data-state="primary" title="' . lang('Main.xin_edit') . '"><button type="button" class="btn icon-btn btn-sm btn-light-primary waves-effect waves-light" data-toggle="modal" data-target=".view-modal-data" data-field_type="family" data-field_id="' . uencode($r['family_id']) . '"><i class="feather icon-edit"></i></button></span>';
+			} else {
+				$edit = '';
+			}
+			if (in_array('staff_fam4', staff_role_resource()) || $user_info['user_type'] == 'company') {
+				$delete = '<span data-toggle="tooltip" data-placement="top" data-state="danger" title="' . lang('Main.xin_delete') . '"><button type="button" class="btn icon-btn btn-sm btn-light-danger waves-effect waves-light delete-family" data-toggle="modal" data-target=".delete-modal" data-record-id="' . uencode($r['family_id']) . '"><i class="feather icon-trash-2"></i></button></span>';
+			} else {
+				$delete = '';
+			}
 
 			$combhr = $edit . $delete;
 
@@ -3503,6 +3544,10 @@ class Employees extends BaseController
 			return redirect()->to(site_url('erp/login'));
 		}
 		if ($request->getPost('type') === 'add_record') {
+			if (!in_array('staff_fam2', staff_role_resource()) && $usession['user_type'] != 'company') {
+				$Return = array('result' => '', 'error' => lang('Main.xin_error_no_permission'), 'csrf_hash' => csrf_hash());
+				$this->output($Return);
+			}
 			$Return = array('result' => '', 'error' => '', 'csrf_hash' => '');
 			$Return['csrf_hash'] = csrf_hash();
 			// set rules
@@ -3567,8 +3612,17 @@ class Employees extends BaseController
 	// delete family record
 	public function delete_family()
 	{
+		$session = \Config\Services::session();
+		$usession = $session->get('sup_username');
+		if (!$session->has('sup_username')) {
+			return redirect()->to(site_url('erp/login'));
+		}
 		$Return = array('result' => '', 'error' => '', 'csrf_hash' => csrf_hash());
 		if ($this->request->getPost('type') == 'delete_record') {
+			if (!in_array('staff_fam4', staff_role_resource()) && $usession['user_type'] != 'company') {
+				$Return = array('result' => '', 'error' => lang('Main.xin_error_no_permission'), 'csrf_hash' => csrf_hash());
+				$this->output($Return);
+			}
 			$id = udecode($this->request->getPost('_token'));
 			if (!$id) {
 				$Return['error'] = 'Invalid token or ID.';
@@ -3597,6 +3651,14 @@ class Employees extends BaseController
 			return redirect()->to(site_url('erp/login'));
 		}
 		if ($this->request->getPost('type') === 'edit_record') {
+			if (!in_array('staff_edu3', staff_role_resource()) && $usession['user_type'] != 'company') {
+				$Return = array('result' => '', 'error' => lang('Main.xin_error_no_permission'), 'csrf_hash' => csrf_hash());
+				$this->output($Return);
+			}
+			if (!in_array('staff_edu3', staff_role_resource()) && $usession['user_type'] != 'company') {
+				$Return = array('result' => '', 'error' => lang('Main.xin_error_no_permission'), 'csrf_hash' => csrf_hash());
+				$this->output($Return);
+			}
 			$Return = array('result' => '', 'error' => '', 'csrf_hash' => '');
 			$Return['csrf_hash'] = csrf_hash();
 			$validation->setRules(
@@ -3656,6 +3718,10 @@ class Employees extends BaseController
 			return redirect()->to(site_url('erp/login'));
 		}
 		if ($this->request->getPost('type') === 'edit_record') {
+			if (!in_array('staff_fam3', staff_role_resource()) && $usession['user_type'] != 'company') {
+				$Return = array('result' => '', 'error' => lang('Main.xin_error_no_permission'), 'csrf_hash' => csrf_hash());
+				$this->output($Return);
+			}
 			$Return = array('result' => '', 'error' => '', 'csrf_hash' => '');
 			$Return['csrf_hash'] = csrf_hash();
 			$validation->setRules(
@@ -3719,6 +3785,8 @@ class Employees extends BaseController
 		}
 		$AssetBorrowingModel = new AssetBorrowingModel();
 		$AssetsModel = new AssetsModel();
+		$UsersModel = new UsersModel();
+		$user_info = $UsersModel->where('user_id', $usession['sup_user_id'])->first();
 
 		$get_data = $AssetBorrowingModel->where('employee_id', $id)->orderBy('borrowing_id', 'ASC')->findAll();
 		$data = array();
@@ -3731,8 +3799,16 @@ class Employees extends BaseController
 				$asset_name = '--';
 			}
 
-			$edit = '<span data-toggle="tooltip" data-placement="top" data-state="primary" title="' . lang('Main.xin_edit') . '"><button type="button" class="btn icon-btn btn-sm btn-light-primary waves-effect waves-light" data-toggle="modal" data-target=".view-modal-data" data-field_type="borrowing" data-field_id="' . uencode($r['borrowing_id']) . '"><i class="feather icon-edit"></i></button></span>';
-			$del = '<span data-toggle="tooltip" data-placement="top" data-state="danger" title="' . lang('Main.xin_delete') . '"><button type="button" class="btn icon-btn btn-sm btn-light-danger delete-borrowing" data-toggle="modal" data-target=".delete-modal" data-record-id="' . uencode($r['borrowing_id']) . '"><i class="feather icon-trash-2"></i></button></span>';
+			if (in_array('staff_borrow3', staff_role_resource()) || $user_info['user_type'] == 'company') {
+				$edit = '<span data-toggle="tooltip" data-placement="top" data-state="primary" title="' . lang('Main.xin_edit') . '"><button type="button" class="btn icon-btn btn-sm btn-light-primary waves-effect waves-light" data-toggle="modal" data-target=".view-modal-data" data-field_type="borrowing" data-field_id="' . uencode($r['borrowing_id']) . '"><i class="feather icon-edit"></i></button></span>';
+			} else {
+				$edit = '';
+			}
+			if (in_array('staff_borrow4', staff_role_resource()) || $user_info['user_type'] == 'company') {
+				$del = '<span data-toggle="tooltip" data-placement="top" data-state="danger" title="' . lang('Main.xin_delete') . '"><button type="button" class="btn icon-btn btn-sm btn-light-danger delete-borrowing" data-toggle="modal" data-target=".delete-modal" data-record-id="' . uencode($r['borrowing_id']) . '"><i class="feather icon-trash-2"></i></button></span>';
+			} else {
+				$del = '';
+			}
 
 			$asset_name_cell = '
 				' . $asset_name . '
@@ -3774,6 +3850,10 @@ class Employees extends BaseController
 			return redirect()->to(site_url('erp/login'));
 		}
 		if ($this->request->getPost('type') === 'add_record') {
+			if (!in_array('staff_borrow2', staff_role_resource()) && $usession['user_type'] != 'company') {
+				$Return = array('result' => '', 'error' => lang('Main.xin_error_no_permission'), 'csrf_hash' => csrf_hash());
+				$this->output($Return);
+			}
 			$Return = array('result' => '', 'error' => '', 'csrf_hash' => '');
 			$Return['csrf_hash'] = csrf_hash();
 			// set rules
@@ -3846,8 +3926,17 @@ class Employees extends BaseController
 	// delete borrowing asset
 	public function delete_borrowing_asset()
 	{
+		$session = \Config\Services::session();
+		$usession = $session->get('sup_username');
+		if (!$session->has('sup_username')) {
+			return redirect()->to(site_url('erp/login'));
+		}
 		$Return = array('result' => '', 'error' => '', 'csrf_hash' => csrf_hash());
 		if ($this->request->getPost('type') == 'delete_record') {
+			if (!in_array('staff_borrow4', staff_role_resource()) && $usession['user_type'] != 'company') {
+				$Return = array('result' => '', 'error' => lang('Main.xin_error_no_permission'), 'csrf_hash' => csrf_hash());
+				$this->output($Return);
+			}
 			$id = udecode($this->request->getPost('_token'));
 			if (!$id) {
 				$Return['error'] = 'Invalid token or ID.';
@@ -3876,6 +3965,10 @@ class Employees extends BaseController
 			return redirect()->to(site_url('erp/login'));
 		}
 		if ($this->request->getPost('type') === 'add_record') {
+			if (!in_array('staff_edu2', staff_role_resource()) && $usession['user_type'] != 'company') {
+				$Return = array('result' => '', 'error' => lang('Main.xin_error_no_permission'), 'csrf_hash' => csrf_hash());
+				$this->output($Return);
+			}
 			$Return = array('result' => '', 'error' => '', 'csrf_hash' => '');
 			$Return['csrf_hash'] = csrf_hash();
 			// set rules
@@ -3941,8 +4034,17 @@ class Employees extends BaseController
 	// |||delete record|||
 	public function delete_education()
 	{
+		$session = \Config\Services::session();
+		$usession = $session->get('sup_username');
+		if (!$session->has('sup_username')) {
+			return redirect()->to(site_url('erp/login'));
+		}
 		$Return = array('result' => '', 'error' => '', 'csrf_hash' => csrf_hash());
 		if ($this->request->getPost('type') == 'delete_record') {
+			if (!in_array('staff_edu4', staff_role_resource()) && $usession['user_type'] != 'company') {
+				$Return = array('result' => '', 'error' => lang('Main.xin_error_no_permission'), 'csrf_hash' => csrf_hash());
+				$this->output($Return);
+			}
 			$id = udecode($this->request->getPost('_token'));
 			if (!$id) {
 				$Return['error'] = 'Invalid token or ID.';
@@ -3972,6 +4074,10 @@ class Employees extends BaseController
 			return redirect()->to(site_url('erp/login'));
 		}
 		if ($this->request->getPost('type') === 'edit_record') {
+			if (!in_array('staff_borrow3', staff_role_resource()) && $usession['user_type'] != 'company') {
+				$Return = array('result' => '', 'error' => lang('Main.xin_error_no_permission'), 'csrf_hash' => csrf_hash());
+				$this->output($Return);
+			}
 			$Return = array('result' => '', 'error' => '', 'csrf_hash' => '');
 			$Return['csrf_hash'] = csrf_hash();
 			// set rules

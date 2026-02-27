@@ -52,7 +52,7 @@ class Roles extends BaseController
 		$data['subview'] = view('erp/staff_roles/staff_role_list', $data);
 		return view('erp/layout/layout_main', $data); //page load
 	}
-	
+
 	// |||add record|||
 	public function add_role()
 	{
@@ -60,20 +60,20 @@ class Roles extends BaseController
 		$session = \Config\Services::session();
 		$request = \Config\Services::request();
 		$usession = $session->get('sup_username');
-		
+
 		if ($this->request->getPost('type') === 'add_record') {
 			$Return = array('result' => '', 'error' => '', 'csrf_hash' => '');
 			$Return['csrf_hash'] = csrf_hash();
-			
+
 			// set rules
 			$rules = [
 				'role_name' => [
 					'rules'  => 'required',
-					'errors' => [ 'required' => lang('Users.xin_role_error_role_name') ]
+					'errors' => ['required' => lang('Users.xin_role_error_role_name')]
 				],
 				'role_access' => [
 					'rules'  => 'required',
-					'errors' => [ 'required' => lang('Users.xin_role_error_access') ]
+					'errors' => ['required' => lang('Users.xin_role_error_access')]
 				]
 			];
 
@@ -92,18 +92,18 @@ class Roles extends BaseController
 				// FIX: Use Safe Filter
 				$role_name = $this->request->getPost('role_name', FILTER_SANITIZE_FULL_SPECIAL_CHARS);
 				$role_access = $this->request->getPost('role_access', FILTER_SANITIZE_FULL_SPECIAL_CHARS);
-				
+
 				// Handle Resources Array
 				$resources = $this->request->getPost('role_resources');
 				$role_resources = '';
-				if(!empty($resources) && is_array($resources)) {
+				if (!empty($resources) && is_array($resources)) {
 					$role_resources = implode(',', $resources);
 				}
-				
+
 				$UsersModel = new UsersModel();
 				$user_info = $UsersModel->where('user_id', $usession['sup_user_id'])->first();
 				$company_id = ($user_info['user_type'] == 'staff') ? $user_info['company_id'] : $usession['sup_user_id'];
-				
+
 				$data = [
 					'role_name' => $role_name,
 					'company_id'  => $company_id,
@@ -129,7 +129,7 @@ class Roles extends BaseController
 			exit;
 		}
 	}
-	
+
 	// |||update record|||
 	public function update_role()
 	{
@@ -137,19 +137,19 @@ class Roles extends BaseController
 		$session = \Config\Services::session();
 		$request = \Config\Services::request();
 		$usession = $session->get('sup_username');
-		
+
 		if ($this->request->getPost('type') === 'edit_record') {
 			$Return = array('result' => '', 'error' => '', 'csrf_hash' => '');
 			$Return['csrf_hash'] = csrf_hash();
-			
+
 			$rules = [
 				'role_name' => [
 					'rules'  => 'required',
-					'errors' => [ 'required' => lang('Users.xin_role_error_role_name') ]
+					'errors' => ['required' => lang('Users.xin_role_error_role_name')]
 				],
 				'role_access' => [
 					'rules'  => 'required',
-					'errors' => [ 'required' => lang('Users.xin_role_error_access') ]
+					'errors' => ['required' => lang('Users.xin_role_error_access')]
 				]
 			];
 
@@ -169,11 +169,11 @@ class Roles extends BaseController
 				$role_name = $this->request->getPost('role_name', FILTER_SANITIZE_FULL_SPECIAL_CHARS);
 				$role_access = $this->request->getPost('role_access', FILTER_SANITIZE_FULL_SPECIAL_CHARS);
 				$id = udecode($this->request->getPost('token', FILTER_SANITIZE_FULL_SPECIAL_CHARS));
-				
+
 				// Handle Resources Array
 				$resources = $this->request->getPost('role_resources');
 				$role_resources = '';
-				if(!empty($resources) && is_array($resources)) {
+				if (!empty($resources) && is_array($resources)) {
 					$role_resources = implode(',', $resources);
 				}
 
@@ -200,7 +200,7 @@ class Roles extends BaseController
 			exit;
 		}
 	}
-	
+
 	// read record
 	public function read_role()
 	{
@@ -216,7 +216,7 @@ class Roles extends BaseController
 			return redirect()->to(site_url('erp/login'));
 		}
 	}
-	
+
 	// record list
 	public function staff_roles_list()
 	{
@@ -289,7 +289,7 @@ class Roles extends BaseController
 			'rent_plan'            => lang('Dashboard.rent_plan'),
 			'creative_status'      => 'Creative Ideas: Status Field', // Added this so it shows in list!
 			'pass_account'         => 'Password: Account Tab',
-            'pass_services'        => 'Password: Services Tab',
+			'pass_services'        => 'Password: Services Tab',
 		];
 
 		$data = [];
@@ -332,7 +332,7 @@ class Roles extends BaseController
 
 		return $this->response->setJSON(['data' => $data]);
 	}
-	
+
 	// delete record
 	public function delete_role()
 	{

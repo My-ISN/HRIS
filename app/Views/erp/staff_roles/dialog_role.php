@@ -1,4 +1,4 @@
-<?php
+﻿<?php
 
 use App\Models\UsersModel;
 use App\Models\RolesModel;
@@ -1806,16 +1806,16 @@ if ($request->getGet('data') === 'role' && $request->getGet('field_id')) {
 									} ?>",
 						},
 						{
-									id: "",
-									class: "role-checkbox-modal custom-control-input input-light-primary",
-									text: "View Status Field", // The label you want
-									value: "creative_status", // This matches the key in Roles.php
-									check: "<?php if (isset($role_id)) {
-												if (in_array('creative_status', $role_resources_ids)): echo 'checked';
-												else: echo '';
-												endif;
-											} ?>",
-								},
+							id: "",
+							class: "role-checkbox-modal custom-control-input input-light-primary",
+							text: "View Status Field", // The label you want
+							value: "creative_status", // This matches the key in Roles.php
+							check: "<?php if (isset($role_id)) {
+										if (in_array('creative_status', $role_resources_ids)): echo 'checked';
+										else: echo '';
+										endif;
+									} ?>",
+						},
 					]
 				},
 				//Resignations
@@ -3033,6 +3033,230 @@ if ($request->getGet('data') === 'role' && $request->getGet('field_id')) {
 												endif;
 											} ?>",
 								},
+								{
+									id: "",
+									class: "role-checkbox-modal custom-control-input input-light-primary",
+									text: "<?= lang('Employees.xin_work_experience'); ?>",
+									value: "staff_exp1",
+									check: "<?php if (isset($role_id)) {
+												if (in_array('staff_exp1', $role_resources_ids)): echo 'checked';
+												else: echo '';
+												endif;
+											} ?>",
+									items: [{
+											id: "",
+											class: "role-checkbox-modal custom-control-input input-light-primary",
+											text: "<?= lang('Main.xin_role_enable'); ?>",
+											value: "staff_exp1",
+											check: "<?php if (isset($role_id)) {
+														if (in_array('staff_exp1', $role_resources_ids)): echo 'checked';
+														else: echo '';
+														endif;
+													} ?>",
+										},
+										{
+											id: "",
+											class: "role-checkbox-modal custom-control-input input-light-primary",
+											text: "<?= lang('Main.xin_add'); ?>",
+											value: "staff_exp2",
+											check: "<?php if (isset($role_id)) {
+														if (in_array('staff_exp2', $role_resources_ids)): echo 'checked';
+														else: echo '';
+														endif;
+													} ?>",
+										},
+										{
+											id: "",
+											class: "role-checkbox-modal custom-control-input input-light-primary",
+											text: "<?= lang('Main.xin_edit'); ?>",
+											value: "staff_exp3",
+											check: "<?php if (isset($role_id)) {
+														if (in_array('staff_exp3', $role_resources_ids)): echo 'checked';
+														else: echo '';
+														endif;
+													} ?>",
+										},
+										{
+											id: "",
+											class: "role-checkbox-modal custom-control-input input-light-primary",
+											text: "<?= lang('Main.xin_delete'); ?>",
+											value: "staff_exp4",
+											check: "<?php if (isset($role_id)) {
+														if (in_array('staff_exp4', $role_resources_ids)): echo 'checked';
+														else: echo '';
+														endif;
+													} ?>",
+										},
+									]
+								},
+								{
+									id: "",
+									class: "role-checkbox-modal custom-control-input input-light-primary",
+									text: "<?= lang('Employees.xin_education'); ?>",
+									value: "staff_edu1",
+									check: "<?php if (isset($role_id)) {
+												if (in_array('staff_edu1', $role_resources_ids)): echo 'checked';
+												else: echo '';
+												endif;
+											} ?>",
+									items: [{
+											id: "",
+											class: "role-checkbox-modal custom-control-input input-light-primary",
+											text: "<?= lang('Main.xin_role_enable'); ?>",
+											value: "staff_edu1",
+											check: "<?php if (isset($role_id)) {
+														if (in_array('staff_edu1', $role_resources_ids)): echo 'checked';
+														else: echo '';
+														endif;
+													} ?>",
+										},
+										{
+											id: "",
+											class: "role-checkbox-modal custom-control-input input-light-primary",
+											text: "<?= lang('Main.xin_add'); ?>",
+											value: "staff_edu2",
+											check: "<?php if (isset($role_id)) {
+														if (in_array('staff_edu2', $role_resources_ids)): echo 'checked';
+														else: echo '';
+														endif;
+													} ?>",
+										},
+										{
+											id: "",
+											class: "role-checkbox-modal custom-control-input input-light-primary",
+											text: "<?= lang('Main.xin_edit'); ?>",
+											value: "staff_edu3",
+											check: "<?php if (isset($role_id)) {
+														if (in_array('staff_edu3', $role_resources_ids)): echo 'checked';
+														else: echo '';
+														endif;
+													} ?>",
+										},
+										{
+											id: "",
+											class: "role-checkbox-modal custom-control-input input-light-primary",
+											text: "<?= lang('Main.xin_delete'); ?>",
+											value: "staff_edu4",
+											check: "<?php if (isset($role_id)) {
+														if (in_array('staff_edu4', $role_resources_ids)): echo 'checked';
+														else: echo '';
+														endif;
+													} ?>",
+										},
+									]
+								},
+								{
+									id: "",
+									class: "role-checkbox-modal custom-control-input input-light-primary",
+									text: "<?= lang('Employees.xin_family_info'); ?>",
+									value: "staff_fam1",
+									check: "<?php if (isset($role_id)) {
+												if (in_array('staff_fam1', $role_resources_ids)): echo 'checked';
+												else: echo '';
+												endif;
+											} ?>",
+									items: [{
+											id: "",
+											class: "role-checkbox-modal custom-control-input input-light-primary",
+											text: "<?= lang('Main.xin_role_enable'); ?>",
+											value: "staff_fam1",
+											check: "<?php if (isset($role_id)) {
+														if (in_array('staff_fam1', $role_resources_ids)): echo 'checked';
+														else: echo '';
+														endif;
+													} ?>",
+										},
+										{
+											id: "",
+											class: "role-checkbox-modal custom-control-input input-light-primary",
+											text: "<?= lang('Main.xin_add'); ?>",
+											value: "staff_fam2",
+											check: "<?php if (isset($role_id)) {
+														if (in_array('staff_fam2', $role_resources_ids)): echo 'checked';
+														else: echo '';
+														endif;
+													} ?>",
+										},
+										{
+											id: "",
+											class: "role-checkbox-modal custom-control-input input-light-primary",
+											text: "<?= lang('Main.xin_edit'); ?>",
+											value: "staff_fam3",
+											check: "<?php if (isset($role_id)) {
+														if (in_array('staff_fam3', $role_resources_ids)): echo 'checked';
+														else: echo '';
+														endif;
+													} ?>",
+										},
+										{
+											id: "",
+											class: "role-checkbox-modal custom-control-input input-light-primary",
+											text: "<?= lang('Main.xin_delete'); ?>",
+											value: "staff_fam4",
+											check: "<?php if (isset($role_id)) {
+														if (in_array('staff_fam4', $role_resources_ids)): echo 'checked';
+														else: echo '';
+														endif;
+													} ?>",
+										},
+									]
+								},
+								{
+									id: "",
+									class: "role-checkbox-modal custom-control-input input-light-primary",
+									text: "<?= lang('Employees.xin_borrowing_goods'); ?>",
+									value: "staff_borrow1",
+									check: "<?php if (isset($role_id)) {
+												if (in_array('staff_borrow1', $role_resources_ids)): echo 'checked';
+												else: echo '';
+												endif;
+											} ?>",
+									items: [{
+											id: "",
+											class: "role-checkbox-modal custom-control-input input-light-primary",
+											text: "<?= lang('Main.xin_role_enable'); ?>",
+											value: "staff_borrow1",
+											check: "<?php if (isset($role_id)) {
+														if (in_array('staff_borrow1', $role_resources_ids)): echo 'checked';
+														else: echo '';
+														endif;
+													} ?>",
+										},
+										{
+											id: "",
+											class: "role-checkbox-modal custom-control-input input-light-primary",
+											text: "<?= lang('Main.xin_add'); ?>",
+											value: "staff_borrow2",
+											check: "<?php if (isset($role_id)) {
+														if (in_array('staff_borrow2', $role_resources_ids)): echo 'checked';
+														else: echo '';
+														endif;
+													} ?>",
+										},
+										{
+											id: "",
+											class: "role-checkbox-modal custom-control-input input-light-primary",
+											text: "<?= lang('Main.xin_edit'); ?>",
+											value: "staff_borrow3",
+											check: "<?php if (isset($role_id)) {
+														if (in_array('staff_borrow3', $role_resources_ids)): echo 'checked';
+														else: echo '';
+														endif;
+													} ?>",
+										},
+										{
+											id: "",
+											class: "role-checkbox-modal custom-control-input input-light-primary",
+											text: "<?= lang('Main.xin_delete'); ?>",
+											value: "staff_borrow4",
+											check: "<?php if (isset($role_id)) {
+														if (in_array('staff_borrow4', $role_resources_ids)): echo 'checked';
+														else: echo '';
+														endif;
+													} ?>",
+										},
+									]
+								},
 							]
 						},
 						<?php /*?>{ id: "", class: "role-checkbox-modal custom-control-input input-light-primary", text: "<?= lang('Main.xin_view').' '.lang('Dashboard.dashboard_request_calendar');?>", value: "request_calendar", check: "<?php if(isset($role_id)) { if(in_array('request_calendar',$role_resources_ids)): echo 'checked'; else: echo ''; endif; }?>",},<?php */ ?>
@@ -4109,6 +4333,245 @@ if ($request->getGet('data') === 'role' && $request->getGet('field_id')) {
 					]
 				},
 
+				//Profile
+				{
+					id: "",
+					class: "role-checkbox custom-control-input input-light-primary",
+					text: "<?= lang('Main.xin_employee_profile'); ?>",
+					add_info: "",
+					value: "hr_profile",
+					check: "<?php if (isset($role_id)) {
+								if (in_array('hr_profile', $role_resources_ids)): echo 'checked';
+								else: echo '';
+								endif;
+							} ?>",
+					items: [{
+							id: "",
+							class: "role-checkbox custom-control-input input-light-primary",
+							text: "<?= lang('Employees.xin_work_experience'); ?>",
+							value: "staff_exp1",
+							check: "<?php if (isset($role_id)) {
+										if (in_array('staff_exp1', $role_resources_ids)): echo 'checked';
+										else: echo '';
+										endif;
+									} ?>",
+							items: [{
+									id: "",
+									class: "role-checkbox custom-control-input input-light-primary",
+									text: "<?= lang('Main.xin_role_enable'); ?>",
+									value: "staff_exp1",
+									check: "<?php if (isset($role_id)) {
+												if (in_array('staff_exp1', $role_resources_ids)): echo 'checked';
+												else: echo '';
+												endif;
+											} ?>",
+								},
+								{
+									id: "",
+									class: "role-checkbox custom-control-input input-light-primary",
+									text: "<?= lang('Main.xin_add'); ?>",
+									value: "staff_exp2",
+									check: "<?php if (isset($role_id)) {
+												if (in_array('staff_exp2', $role_resources_ids)): echo 'checked';
+												else: echo '';
+												endif;
+											} ?>",
+								},
+								{
+									id: "",
+									class: "role-checkbox custom-control-input input-light-primary",
+									text: "<?= lang('Main.xin_edit'); ?>",
+									value: "staff_exp3",
+									check: "<?php if (isset($role_id)) {
+												if (in_array('staff_exp3', $role_resources_ids)): echo 'checked';
+												else: echo '';
+												endif;
+											} ?>",
+								},
+								{
+									id: "",
+									class: "role-checkbox custom-control-input input-light-primary",
+									text: "<?= lang('Main.xin_delete'); ?>",
+									value: "staff_exp4",
+									check: "<?php if (isset($role_id)) {
+												if (in_array('staff_exp4', $role_resources_ids)): echo 'checked';
+												else: echo '';
+												endif;
+											} ?>",
+								},
+							]
+						},
+						{
+							id: "",
+							class: "role-checkbox custom-control-input input-light-primary",
+							text: "<?= lang('Employees.xin_education'); ?>",
+							value: "staff_edu1",
+							check: "<?php if (isset($role_id)) {
+										if (in_array('staff_edu1', $role_resources_ids)): echo 'checked';
+										else: echo '';
+										endif;
+									} ?>",
+							items: [{
+									id: "",
+									class: "role-checkbox custom-control-input input-light-primary",
+									text: "<?= lang('Main.xin_role_enable'); ?>",
+									value: "staff_edu1",
+									check: "<?php if (isset($role_id)) {
+												if (in_array('staff_edu1', $role_resources_ids)): echo 'checked';
+												else: echo '';
+												endif;
+											} ?>",
+								},
+								{
+									id: "",
+									class: "role-checkbox custom-control-input input-light-primary",
+									text: "<?= lang('Main.xin_add'); ?>",
+									value: "staff_edu2",
+									check: "<?php if (isset($role_id)) {
+												if (in_array('staff_edu2', $role_resources_ids)): echo 'checked';
+												else: echo '';
+												endif;
+											} ?>",
+								},
+								{
+									id: "",
+									class: "role-checkbox custom-control-input input-light-primary",
+									text: "<?= lang('Main.xin_edit'); ?>",
+									value: "staff_edu3",
+									check: "<?php if (isset($role_id)) {
+												if (in_array('staff_edu3', $role_resources_ids)): echo 'checked';
+												else: echo '';
+												endif;
+											} ?>",
+								},
+								{
+									id: "",
+									class: "role-checkbox custom-control-input input-light-primary",
+									text: "<?= lang('Main.xin_delete'); ?>",
+									value: "staff_edu4",
+									check: "<?php if (isset($role_id)) {
+												if (in_array('staff_edu4', $role_resources_ids)): echo 'checked';
+												else: echo '';
+												endif;
+											} ?>",
+								},
+							]
+						},
+						{
+							id: "",
+							class: "role-checkbox custom-control-input input-light-primary",
+							text: "<?= lang('Employees.xin_family_info'); ?>",
+							value: "staff_fam1",
+							check: "<?php if (isset($role_id)) {
+										if (in_array('staff_fam1', $role_resources_ids)): echo 'checked';
+										else: echo '';
+										endif;
+									} ?>",
+							items: [{
+									id: "",
+									class: "role-checkbox custom-control-input input-light-primary",
+									text: "<?= lang('Main.xin_role_enable'); ?>",
+									value: "staff_fam1",
+									check: "<?php if (isset($role_id)) {
+												if (in_array('staff_fam1', $role_resources_ids)): echo 'checked';
+												else: echo '';
+												endif;
+											} ?>",
+								},
+								{
+									id: "",
+									class: "role-checkbox custom-control-input input-light-primary",
+									text: "<?= lang('Main.xin_add'); ?>",
+									value: "staff_fam2",
+									check: "<?php if (isset($role_id)) {
+												if (in_array('staff_fam2', $role_resources_ids)): echo 'checked';
+												else: echo '';
+												endif;
+											} ?>",
+								},
+								{
+									id: "",
+									class: "role-checkbox custom-control-input input-light-primary",
+									text: "<?= lang('Main.xin_edit'); ?>",
+									value: "staff_fam3",
+									check: "<?php if (isset($role_id)) {
+												if (in_array('staff_fam3', $role_resources_ids)): echo 'checked';
+												else: echo '';
+												endif;
+											} ?>",
+								},
+								{
+									id: "",
+									class: "role-checkbox custom-control-input input-light-primary",
+									text: "<?= lang('Main.xin_delete'); ?>",
+									value: "staff_fam4",
+									check: "<?php if (isset($role_id)) {
+												if (in_array('staff_fam4', $role_resources_ids)): echo 'checked';
+												else: echo '';
+												endif;
+											} ?>",
+								},
+							]
+						},
+						{
+							id: "",
+							class: "role-checkbox custom-control-input input-light-primary",
+							text: "<?= lang('Employees.xin_borrowing_goods'); ?>",
+							value: "staff_borrow1",
+							check: "<?php if (isset($role_id)) {
+										if (in_array('staff_borrow1', $role_resources_ids)): echo 'checked';
+										else: echo '';
+										endif;
+									} ?>",
+							items: [{
+									id: "",
+									class: "role-checkbox custom-control-input input-light-primary",
+									text: "<?= lang('Main.xin_role_enable'); ?>",
+									value: "staff_borrow1",
+									check: "<?php if (isset($role_id)) {
+												if (in_array('staff_borrow1', $role_resources_ids)): echo 'checked';
+												else: echo '';
+												endif;
+											} ?>",
+								},
+								{
+									id: "",
+									class: "role-checkbox custom-control-input input-light-primary",
+									text: "<?= lang('Main.xin_add'); ?>",
+									value: "staff_borrow2",
+									check: "<?php if (isset($role_id)) {
+												if (in_array('staff_borrow2', $role_resources_ids)): echo 'checked';
+												else: echo '';
+												endif;
+											} ?>",
+								},
+								{
+									id: "",
+									class: "role-checkbox custom-control-input input-light-primary",
+									text: "<?= lang('Main.xin_edit'); ?>",
+									value: "staff_borrow3",
+									check: "<?php if (isset($role_id)) {
+												if (in_array('staff_borrow3', $role_resources_ids)): echo 'checked';
+												else: echo '';
+												endif;
+											} ?>",
+								},
+								{
+									id: "",
+									class: "role-checkbox custom-control-input input-light-primary",
+									text: "<?= lang('Main.xin_delete'); ?>",
+									value: "staff_borrow4",
+									check: "<?php if (isset($role_id)) {
+												if (in_array('staff_borrow4', $role_resources_ids)): echo 'checked';
+												else: echo '';
+												endif;
+											} ?>",
+								},
+							]
+						},
+					]
+				},
+
 				//Clients
 				{
 					id: "",
@@ -4232,28 +4695,28 @@ if ($request->getGet('data') === 'role' && $request->getGet('field_id')) {
 										endif;
 									} ?>",
 						},
-								{
-									id: "",
-									class: "role-checkbox-modal custom-control-input input-light-primary",
-									text: "Account Tab",
-									value: "pass_account",
-									check: "<?php if (isset($role_id)) {
-												if (in_array('pass_account', $role_resources_ids)): echo 'checked';
-												else: echo '';
-												endif;
-											} ?>",
-								},
-								{
-									id: "",
-									class: "role-checkbox-modal custom-control-input input-light-primary",
-									text: "Services Tab",
-									value: "pass_services",
-									check: "<?php if (isset($role_id)) {
-												if (in_array('pass_services', $role_resources_ids)): echo 'checked';
-												else: echo '';
-												endif;
-											} ?>",
-								},
+						{
+							id: "",
+							class: "role-checkbox-modal custom-control-input input-light-primary",
+							text: "Account Tab",
+							value: "pass_account",
+							check: "<?php if (isset($role_id)) {
+										if (in_array('pass_account', $role_resources_ids)): echo 'checked';
+										else: echo '';
+										endif;
+									} ?>",
+						},
+						{
+							id: "",
+							class: "role-checkbox-modal custom-control-input input-light-primary",
+							text: "Services Tab",
+							value: "pass_services",
+							check: "<?php if (isset($role_id)) {
+										if (in_array('pass_services', $role_resources_ids)): echo 'checked';
+										else: echo '';
+										endif;
+									} ?>",
+						},
 					]
 				},
 				//Invoices
