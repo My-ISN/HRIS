@@ -188,65 +188,62 @@ class Projects extends BaseController
 		$RolesModel      = new RolesModel();
 		$UsersModel      = new UsersModel();
 		$SystemModel     = new SystemModel();
-		$ProjectssModel  = new ProjectssModel(); // Ganti dari ProjectsModel ke ProjectssModel
-		$DepartmentsModel = new DepartmentModel(); // <- tambahkan ini untuk ambil nama departemen
+		$ProjectssModel  = new ProjectssModel();
+		$DepartmentsModel = new DepartmentModel();
 
 		$request         = \Config\Services::request();
 		$session         = \Config\Services::session();
 		$usession        = $session->get('sup_username');
 
-		// Cek session
+		// 1. Check Login
 		if (!$session->has('sup_username')) {
 			return redirect()->to(site_url('erp/login'));
 		}
 
 		$user_info = $UsersModel->where('user_id', $usession['sup_user_id'])->first();
 
-		// Cek hak akses
+		// 2. Check Access
 		if ($user_info['user_type'] != 'company' && $user_info['user_type'] != 'staff') {
 			return redirect()->to(site_url('erp/desk'));
 		}
 
-		// Ambil data sistem
 		$xin_system = $SystemModel->where('setting_id', 1)->first();
-
-		// Ambil ID project dari URL segment
 		$segment_id = $request->uri->getSegment(3);
-		$ifield_id = udecode($segment_id);
+		$ifield_id  = udecode($segment_id);
 
-		// Cek apakah project dengan ID tersebut ada
-		$isegment_val = $ProjectssModel->where('project_id', $ifield_id)->first();
-		if (!$isegment_val) {
-			$session->setFlashdata('unauthorized_module', lang('Dashboard.xin_error_unauthorized_module'));
-			return redirect()->to(site_url('erp/desk'));
+		// 3. Get the correct Company ID
+		$company_id = ($user_info['user_type'] == 'staff') ? $user_info['company_id'] : $usession['sup_user_id'];
+
+		// 4. Fetch Project Data
+		$project_data = $ProjectssModel
+			->where('company_id', $company_id)
+			->where('project_id', $ifield_id)
+			->first();
+
+		// [FIX] SAFETY CHECK: If project is not found, don't crash! Redirect back.
+		if (!$project_data) {
+			$session->setFlashdata('error', 'Project not found or access denied.');
+			return redirect()->to(site_url('erp/projects-list'));
 		}
 
-		// Ambil data project berdasarkan user_type
-		if ($user_info['user_type'] == 'staff' || $user_info['user_type'] == 'company') {
-			$project_data = $ProjectssModel
-				->where('company_id', $user_info['company_id'])
-				->where('project_id', $ifield_id)
-				->first();
-		} else {
-			$project_data = $ProjectssModel
-				->where('company_id', $usession['sup_user_id'])
-				->where('project_id', $ifield_id)
-				->first();
+		// 5. Safely get Department Name
+		$department_name = '-';
+		if (!empty($project_data['department_id'])) {
+			$department = $DepartmentsModel->where('department_id', $project_data['department_id'])->first();
+			if ($department) {
+				$department_name = $department['department_name'];
+			}
 		}
 
-		// Ambil nama departemen jika ada
-		$department = $DepartmentsModel->where('department_id', $project_data['department_id'])->first();
-		$department_name = $department ? $department['department_name'] : '-';
+		// 6. Send data to view
+		$data['progress']        = $project_data['project_progress'];
+		$data['project_data']    = $project_data;
+		$data['department_name'] = $department_name;
+		$data['title']           = lang('Projects.xin_project_details') . ' | ' . $xin_system['application_name'];
+		$data['path_url']        = 'project_details';
+		$data['breadcrumbs']     = lang('Projects.xin_project_details');
 
-		// Kirim data ke view
-		$data['progress'] = $project_data['project_progress'];
-		$data['project_data'] = $project_data;
-		$data['department_name'] = $department_name; // <-- ini yang ditambahkan
-		$data['title'] = lang('Projects.xin_project_details') . ' | ' . $xin_system['application_name'];
-		$data['path_url'] = 'project_details';
-		$data['breadcrumbs'] = lang('Projects.xin_project_details');
 		$data['subview'] = view('erp/projects/project_details', $data);
-
 		return view('erp/layout/layout_main', $data);
 	}
 
@@ -1092,6 +1089,9 @@ class Projects extends BaseController
 
 				if ($result) {
 					$Return['result'] = lang('Success.ci_project_added_msg');
+					// --- TRACKER ---
+					// Note: If you want the ID, you can use $ProjectssModel->insertID()
+					log_user_action('Add Project', 'ci_projects', null, 'Membuat project baru: ' . $title);
 
 					// Kirim email notifikasi
 					if ($xin_system['enable_email_notification'] == 1) {
@@ -1217,6 +1217,8 @@ class Projects extends BaseController
 			$result = $ProjectssModel->update($id, $data);
 
 			if ($result === true) {
+				// --- TRACKER ---
+    			log_user_action('Update Project', 'ci_projects', $id, 'Memperbarui data project: ' . $title);
 				return redirect()->to(site_url('erp/project-detail/' . $token))
 					->with('success', lang('Success.ci_project_updated_msg'));
 			} else {
@@ -1676,7 +1678,7 @@ class Projects extends BaseController
 					$company_id = $user_info['company_id'];
 				} else {
 					$company_id = $usession['sup_user_id'];
-				}
+				}	
 				$description = $this->request->getPost('description', FILTER_SANITIZE_STRING);
 				$id = udecode($this->request->getPost('token', FILTER_SANITIZE_STRING));
 				$data = [
@@ -2063,6 +2065,8 @@ class Projects extends BaseController
 			$result = $ProjectssModel->where('project_id', $id)->delete($id);
 			if ($result == TRUE) {
 				$Return['result'] = lang('Success.ci_project_deleted_msg');
+				// --- TRACKER ---
+    			log_user_action('Delete Project', 'ci_projects', $id, 'Menghapus project secara permanen.');
 			} else {
 				$Return['error'] = lang('Main.xin_error_msg');
 			}

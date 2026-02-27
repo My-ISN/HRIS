@@ -72,7 +72,8 @@ if ($user_info['user_type'] == 'staff') {
             <?php
             $ol = '';
             $cc = explode(',', $hltask['assigned_to']);
-            $cw = $hltask['current_worker'];
+            // Use '??' to check if it exists. If not, use an empty string.
+            $cw = $hltask['current_worker'] ?? '';
             $iuser = 0;
             $start_date = set_date_format($hltask['start_date']);
             $end_date = set_date_format($hltask['end_date']);
@@ -125,7 +126,8 @@ if ($user_info['user_type'] == 'staff') {
             <?php
             $ol = '';
             $cc = explode(',', $hltask['assigned_to']);
-            $cw = $hltask['current_worker'];
+            // Use '??' to check if it exists. If not, use an empty string.
+            $cw = $hltask['current_worker'] ?? '';
             $iuser = 0;
             $start_date = set_date_format($hltask['start_date']);
             $end_date = set_date_format($hltask['end_date']);
@@ -182,7 +184,8 @@ if ($user_info['user_type'] == 'staff') {
             <?php
             $ol = '';
             $cc = explode(',', $hltask['assigned_to']);
-            $cw = $hltask['current_worker'];
+            // Use '??' to check if it exists. If not, use an empty string.
+            $cw = $hltask['current_worker'] ?? '';
             $iuser = 0;
             $start_date = set_date_format($hltask['start_date']);
             $end_date = set_date_format($hltask['end_date']);
@@ -239,7 +242,8 @@ if ($user_info['user_type'] == 'staff') {
             <?php
             $ol = '';
             $cc = explode(',', $hltask['assigned_to']);
-            $cw = $hltask['current_worker'];
+            // Use '??' to check if it exists. If not, use an empty string.
+            $cw = $hltask['current_worker'] ?? '';
             $iuser = 0;
             $start_date = set_date_format($hltask['start_date']);
             $end_date = set_date_format($hltask['end_date']);
@@ -294,7 +298,8 @@ if ($user_info['user_type'] == 'staff') {
             <?php
             $ol = '';
             $cc = explode(',', $hltask['assigned_to']);
-            $cw = $hltask['current_worker'];
+            // Use '??' to check if it exists. If not, use an empty string.
+            $cw = $hltask['current_worker'] ?? '';
             $iuser = 0;
             $start_date = set_date_format($hltask['start_date']);
             $end_date = set_date_format($hltask['end_date']);

@@ -83,122 +83,152 @@ class Laptopprice extends BaseController
 			return redirect()->to(site_url('erp/login'));
 		}
 
-		$get_data = $LaptopPriceModel->orderBy('price_id', 'ASC')->findAll();
-		$data = array();
+		// FIX: Changed 'price_id' to 'id' to stop the Ajax Error
+        $get_data = $LaptopPriceModel->orderBy('id', 'ASC')->findAll();
+        $data = array();
 
-		foreach ($get_data as $r) {
-			$edit = (in_array('warehouse3', staff_role_resource()) || $user_info['user_type'] == 'company') ?
-				'<span data-toggle="tooltip" title="' . lang('Main.xin_edit') . '">
-					<button type="button" class="btn icon-btn btn-sm btn-light-primary waves-effect waves-light"
-						data-toggle="modal" data-target=".edit-modal-data"
-						data-field_id="' . uencode($r['price_id']) . '">
-						<i class="feather icon-edit"></i>
-					</button>
-				</span>' : '';
-			$delete = (in_array('warehouse4', staff_role_resource()) || $user_info['user_type'] == 'company') ?
-				'<span data-toggle="tooltip" title="' . lang('Main.xin_delete') . '">
-					<button type="button" class="btn icon-btn btn-sm btn-light-danger waves-effect waves-light delete"
-						data-toggle="modal" data-target=".delete-modal"
-						data-record-id="' . uencode($r['price_id']) . '">
-						<i class="feather icon-trash-2"></i>
-					</button>
-				</span>' : '';
-			$buttons = $edit . $delete;
+        foreach ($get_data as $r) {
+            $edit = (in_array('warehouse3', staff_role_resource()) || $user_info['user_type'] == 'company') ?
+                '<span data-toggle="tooltip" title="' . lang('Main.xin_edit') . '">
+                    <button type="button" class="btn icon-btn btn-sm btn-light-primary waves-effect waves-light"
+                        data-toggle="modal" data-target=".edit-modal-data"
+                        data-field_id="' . uencode($r['id']) . '">
+                        <i class="feather icon-edit"></i>
+                    </button>
+                </span>' : '';
+            $delete = (in_array('warehouse4', staff_role_resource()) || $user_info['user_type'] == 'company') ?
+                '<span data-toggle="tooltip" title="' . lang('Main.xin_delete') . '">
+                    <button type="button" class="btn icon-btn btn-sm btn-light-danger waves-effect waves-light delete"
+                        data-toggle="modal" data-target=".delete-modal"
+                        data-record-id="' . uencode($r['id']) . '">
+                        <i class="feather icon-trash-2"></i>
+                    </button>
+                </span>' : '';
+            $buttons = $edit . $delete;
 
-			$min_qty = $r['max_qty'] === null ? $r['min_qty'] . '+' : $r['min_qty'];
-			$max_qty = $r['max_qty'] ?? "-";
-			$price = 'Rp ' . number_format($r['price_per_unit'], 0, ',', '.');
+            $kode_harga = $r['kode_harga'];
 
-			$max_qty = '<div class="d-inline-block align-middle">
-			<div class="d-inline-block">
-				<h6 class="m-b-0">' . $max_qty . '</h6>
-			</div>
-		</div>';
+            // --- 1. MIN QTY Sorting Fix ---
+            $raw_min = (int)$r['nama_harga'];
+            $pad_min = '<span style="display:none;">' . str_pad($raw_min, 10, '0', STR_PAD_LEFT) . '</span>';
+            $min_qty_text = ($r['nama_harga2'] === null || $r['nama_harga2'] == '') ? $r['nama_harga'] . '+' : $r['nama_harga'];
+            $min_qty_display = $pad_min . $min_qty_text; // Inject hidden span
 
-		if ($buttons) {
-			$max_qty = '<div class="price-container">
-				' . $max_qty . '
-				<div class="overlay-edit">' . $buttons . '</div>
-			</div>';
-		}
-		
-			$price_display = '<div class="d-inline-block align-middle">
-				<div class="d-inline-block">
-					<h6 class="m-b-0">' . $price . '</h6>
-				</div>
-			</div>';
+            // --- 2. MAX QTY Sorting Fix ---
+            $raw_max = (int)($r['nama_harga2'] ?? 999999999); // If null, give it a huge number so it sorts at the bottom
+            $pad_max = '<span style="display:none;">' . str_pad($raw_max, 10, '0', STR_PAD_LEFT) . '</span>';
+            $max_qty_text = $r['nama_harga2'] ?? "-";
 
-			if ($buttons) {
-				$price_display = '<div class="price-container">
-					' . $price_display . '
-					<div class="overlay-edit">' . '</div>
-				</div>';
-			}
+            $max_qty_html = '<div class="d-inline-block align-middle">
+            <div class="d-inline-block">
+                <h6 class="m-b-0">' . $max_qty_text . '</h6>
+            </div>
+            </div>';
 
-			$data[] = array($min_qty, $max_qty, $price_display);
-		}
+            if ($buttons) {
+                $max_qty_html = '<div class="price-container">
+                    ' . $max_qty_html . '
+                    <div class="overlay-edit">' . $buttons . '</div>
+                </div>';
+            }
+            $max_qty_display = $pad_max . $max_qty_html; // Inject hidden span
+
+            // --- 3. PRICE Sorting Fix ---
+            $raw_price = (int)$r['harga'];
+            $pad_price = '<span style="display:none;">' . str_pad($raw_price, 15, '0', STR_PAD_LEFT) . '</span>';
+            $price_text = 'Rp ' . number_format($raw_price, 0, ',', '.');
+
+            $price_html = '<div class="d-inline-block align-middle">
+                <div class="d-inline-block">
+                    <h6 class="m-b-0">' . $price_text . '</h6>
+                </div>
+            </div>';
+            $price_display = $pad_price . $price_html; // Inject hidden span
+
+            // Add the updated displays to the array
+            $data[] = array($kode_harga, $min_qty_display, $max_qty_display, $price_display);
+        }
 		echo json_encode(array("data" => $data));
 		exit();
 	}
 
 	// add price
-	public function add_price()
-	{
-		$validation =  \Config\Services::validation();
-		$session = \Config\Services::session();
-		$request = \Config\Services::request();
-		$usession = $session->get('sup_username');
+    public function add_price()
+    {
+        $validation =  \Config\Services::validation();
+        $session = \Config\Services::session();
+        $request = \Config\Services::request();
+        $usession = $session->get('sup_username');
 
-		$Return = array('result' => '', 'error' => '', 'csrf_hash' => '');
-		$Return['csrf_hash'] = csrf_hash();
-		$rules = [
-			'min_qty' => [
-				'rules'  => 'required|integer',
-				'errors' => ['required' => lang('Main.xin_error_field_text'), 'integer' => lang('Main.xin_error_numeric_text') . " (min_qty)"]
-			],
-			'max_qty' => [
-				'rules'  => 'integer',
-				'errors' => ['integer' => lang('Main.xin_error_numeric_text') . " (max_qty)"]
-			],
-			'price_per_unit' => [
-				'rules'  => 'required|integer',
-				'errors' => ['required' => lang('Main.xin_error_field_text'), 'integer' => lang('Main.xin_error_numeric_text') . " (price)"]
-			]
-		];
-		if (!$this->validate($rules)) {
-			$ruleErrors = [
-				'min_qty' => $validation->getError('min_qty'),
-				'max_qty' => $validation->getError('max_qty'),
-				'price_per_unit' => $validation->getError('price_per_unit')
-			];
-			foreach ($ruleErrors as $err) {
-				$Return['error'] = $err;
-				if ($Return['error'] != '') {
-					echo json_encode($Return);
-				}
-			}
-		} else {
-			$min_qty = (int) $this->request->getPost('min_qty');
-			$max_qty = $this->request->getPost('max_qty') !== null ? (int) $this->request->getPost('max_qty') : null;
-			$price_per_unit = (int) $this->request->getPost('price_per_unit');
+        $Return = array('result' => '', 'error' => '', 'csrf_hash' => '');
+        $Return['csrf_hash'] = csrf_hash();
+        
+        // Updated Validation Rules
+        $rules = [
+            'nama_harga' => [
+                'rules'  => 'required|integer',
+                'errors' => ['required' => lang('Main.xin_error_field_text'), 'integer' => lang('Main.xin_error_numeric_text') . " (Periode Awal)"]
+            ],
+            'nama_harga2' => [
+                'rules'  => 'permit_empty|integer',
+                'errors' => ['integer' => lang('Main.xin_error_numeric_text') . " (Periode Akhir)"]
+            ],
+            'harga' => [
+                'rules'  => 'required|integer',
+                'errors' => ['required' => lang('Main.xin_error_field_text'), 'integer' => lang('Main.xin_error_numeric_text') . " (Harga)"]
+            ]
+        ];
+        
+        if (!$this->validate($rules)) {
+            $ruleErrors = [
+                'nama_harga' => $validation->getError('nama_harga'),
+                'nama_harga2' => $validation->getError('nama_harga2'),
+                'harga' => $validation->getError('harga')
+            ];
+            foreach ($ruleErrors as $err) {
+                $Return['error'] = $err;
+                if ($Return['error'] != '') {
+                    echo json_encode($Return);
+                    exit;
+                }
+            }
+        } else {
+       		// Grab the new input names
+            $nama_harga = (int) $this->request->getPost('nama_harga');
+            $nama_harga2 = $this->request->getPost('nama_harga2') !== null && $this->request->getPost('nama_harga2') !== '' ? (int) $this->request->getPost('nama_harga2') : null;
+            $harga = (int) $this->request->getPost('harga');
 
-			$data = [
-				'min_qty'        => $min_qty,
-				'max_qty'        => $max_qty,
-				'price_per_unit' => $price_per_unit
-			];
-			$LaptopPriceModel = new LaptoppriceModel();
-			$result = $LaptopPriceModel->insert($data);
-			$Return['csrf_hash'] = csrf_hash();
-			if ($result == TRUE) {
-				$Return['result'] = lang('Success.ci_laptop_price_added_msg');
-			} else {
-				$Return['error'] = lang('Main.xin_error_msg');
-			}
-			echo json_encode($Return);
-			exit;
-		}
-	}
+            $LaptopPriceModel = new LaptoppriceModel();
+            
+            // --- KODE HARGA LOGIC (Always Auto-Generate) ---
+            $lastRecord = $LaptopPriceModel->orderBy('id', 'DESC')->first();
+            if ($lastRecord && !empty($lastRecord['kode_harga'])) {
+                $lastNumber = (int) substr($lastRecord['kode_harga'], 3);
+                $newNumber = $lastNumber + 1;
+                $newKode = 'HRG' . str_pad($newNumber, 3, '0', STR_PAD_LEFT);
+            } else {
+                $newKode = 'HRG001'; 
+            }
+
+            // Map data directly to DB columns
+            $data = [
+                'kode_harga'  => $newKode,
+                'nama_harga'  => $nama_harga,
+                'nama_harga2' => $nama_harga2,
+                'harga'       => $harga
+            ];
+            
+            $result = $LaptopPriceModel->insert($data);
+            $Return['csrf_hash'] = csrf_hash();
+            if ($result == TRUE) {
+                $Return['result'] = lang('Success.ci_laptop_price_added_msg');
+            } else {
+                $Return['error'] = lang('Main.xin_error_msg');
+            }
+            echo json_encode($Return);
+            exit;
+        }
+    }
 
 	// update record
     public function update_laptop_price()
@@ -226,13 +256,12 @@ class Laptopprice extends BaseController
 
         // 2) Definisikan aturan validasi
         $rules = [
-            'min_qty'        => 'required|integer',
-            'max_qty'        => 'permit_empty|integer',
-            'price_per_unit' => 'required|integer'
+            'nama_harga'  => 'required|integer',
+            'nama_harga2' => 'permit_empty|integer',
+            'harga'       => 'required|integer'
         ];
         if (!$this->validate($rules)) {
-            // ambil error pertama yang muncul
-            foreach (['min_qty','max_qty','price_per_unit'] as $field) {
+            foreach (['nama_harga','nama_harga2','harga'] as $field) {
                 if ($validation->getError($field)) {
                     $Return['error'] = $validation->getError($field);
                     echo json_encode($Return);
@@ -243,11 +272,9 @@ class Laptopprice extends BaseController
 
         // 3) Siapkan data untuk update
         $data = [
-            'min_qty'        => (int) $request->getPost('min_qty'),
-            'max_qty'        => $request->getPost('max_qty') !== '' 
-                                ? (int) $request->getPost('max_qty') 
-                                : null,
-            'price_per_unit' => (int) $request->getPost('price_per_unit'),
+            'nama_harga'  => (int) $request->getPost('nama_harga'),
+            'nama_harga2' => $request->getPost('nama_harga2') !== '' ? (int) $request->getPost('nama_harga2') : null,
+            'harga'       => (int) $request->getPost('harga'),
         ];
 
         // 4) Jalankan update
@@ -293,7 +320,7 @@ class Laptopprice extends BaseController
 			$id = udecode($this->request->getGet('_token', FILTER_SANITIZE_STRING));
 			$Return['csrf_hash'] = csrf_hash();
 			$LaptoppriceModel = new LaptoppriceModel();
-			$result = $LaptoppriceModel->where('price_id', $id)->delete($id);
+			$result = $LaptoppriceModel->where('id', $id)->delete($id);
 			if ($result == TRUE) {
 				$Return['result'] = lang('Success.ci_laptop_price_deleted_msg');
 			} else {

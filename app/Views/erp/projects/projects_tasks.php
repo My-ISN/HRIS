@@ -4,14 +4,14 @@ use App\Models\SystemModel;
 use App\Models\UsersModel;
 use App\Models\LanguageModel;
 use App\Models\TasksModel;
-use App\Models\ProjectssModel;
+use App\Models\ProjectsModel; // FIXED: Single 'S'
 use App\Models\UsersDetailsModel;
 use App\Models\DepartmentModel;
 
 $SystemModel = new SystemModel();
 $UsersModel = new UsersModel();
 $LanguageModel = new LanguageModel();
-$ProjectsModel = new ProjectssModel();
+$ProjectsModel = new ProjectsModel(); // FIXED: Single 'S'
 $TasksModel = new TasksModel();
 $UsersDetailsModel = new UsersDetailsModel();
 $DepartmentModel = new DepartmentModel();
@@ -97,8 +97,9 @@ if ($user_info['user_type'] == 'company') {
   $project_user_ids = $staff_user_ids;
 
   $projects = [];
-  $ProjectssModel = new ProjectssModel();
-  $all_projects = $ProjectssModel->where('company_id', $user_info['company_id'])->orderBy('project_id', 'DESC')->findAll();
+  // FIXED: Removed Double 'S' below
+  $ProjectsModel = new ProjectsModel(); 
+  $all_projects = $ProjectsModel->where('company_id', $user_info['company_id'])->orderBy('project_id', 'DESC')->findAll();
 
   foreach ($all_projects as $proj) {
     $assigned_ids = array_map('trim', explode(',', $proj['assigned_to']));
@@ -321,7 +322,6 @@ $department = $DepartmentModel->where('department_id', $department_id)->first();
                   <div class="form-group" id="employee_ajax">
                     <label for="employee"><?php echo lang('Projects.xin_project_users'); ?></label>
 
-                    <!-- Tombol pilih semua -->
                     <div class="mb-2">
                       <button type="button" id="selectAllUsers" class="btn btn-primary">Select All</button>
                     </div>

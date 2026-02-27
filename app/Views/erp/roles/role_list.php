@@ -175,16 +175,24 @@
                     </label>
                   </div>
                 </div>
+                <div class="form-group">
+                  <div class="custom-control custom-switch">
+                    <input type="checkbox" class="custom-control-input input-light-primary" name="role_resources[creative_status]" id="creative_status" value="creative_status">
+                    <label class="custom-control-label" for="creative_status">
+                      Creative Ideas: View Status Field
+                    </label>
+                  </div>
+                </div>
               </div>
             </div>
           </div>
-        </div>
+        </div>  
       </div>
     </div>
     <?= form_close(); ?>
   </div>
 </div>
-<div class="card user-profile-list">
+<div class="card user-profile-list">  
   <div class="card-header">
     <h5>
       <?= lang('Main.xin_list_all'); ?>

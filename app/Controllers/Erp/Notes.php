@@ -48,9 +48,11 @@ class Notes extends BaseController
         $notes = array_merge($ownNotes, $sharedNotes);
         $notes = array_unique($notes, SORT_REGULAR);
 
+        // Get ALL users (active ones)
         $users = $userModel
             ->join('ci_erp_users_details', 'ci_erp_users_details.user_id = ci_erp_users.user_id')
-            ->where('ci_erp_users_details.department_id', $department_id)
+            ->where('ci_erp_users.is_active', 1) // Optional: Only active users
+            ->orderBy('ci_erp_users.first_name', 'ASC') // Optional: Sort alphabetically
             ->findAll();
 
         $data = [

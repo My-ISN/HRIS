@@ -36,6 +36,11 @@ class Events extends BaseController {
 		$RolesModel = new RolesModel();
 		$UsersModel = new UsersModel();
 		$SystemModel = new SystemModel();
+		
+		// [LOAD MODELS FOR STATS]
+		$EventsModel = new EventsModel();
+		$DesignationModel = new DesignationModel();
+
 		$request = \Config\Services::request();
 		$session = \Config\Services::session();
 		
@@ -55,6 +60,51 @@ class Events extends BaseController {
 				return redirect()->to(site_url('erp/desk'));
 			}
 		}
+
+		// --- [CALCULATE HEADER STATS] ---
+		if($user_info['user_type'] == 'staff'){
+			$company_id = $user_info['company_id'];
+		} else {
+			$company_id = $usession['sup_user_id'];
+		}
+
+		// 1. Get all events & designations
+		$all_events = $EventsModel->where('company_id', $company_id)->findAll();
+		$all_designations = $DesignationModel->where('company_id', $company_id)->findAll();
+
+		// 2. Map ID to Name
+		$desig_map = [];
+		foreach($all_designations as $d) {
+			$desig_map[$d['designation_id']] = strtoupper($d['designation_name']);
+		}
+
+		// 3. Count Events per Designation
+		$counts = [];
+		foreach($all_events as $ev) {
+			$did = $ev['designation_id'];
+			if(isset($desig_map[$did])) {
+				$name = $desig_map[$did];
+				if(!isset($counts[$name])) $counts[$name] = 0;
+				$counts[$name]++;
+			}
+		}
+
+		// 4. Format String (e.g., "ADMIN (20), STAFF (5)")
+		$stats_parts = [];
+		foreach($counts as $name => $count) {
+			$stats_parts[] = $name . ' ( ' . $count . ' )';
+		}
+		
+		$header_stats_text = implode(' , ', $stats_parts);
+		
+		// Fallback if empty
+		if(empty($header_stats_text)) {
+			$header_stats_text = lang('Dashboard.xin_hr_events');
+		}
+		
+		$data['header_stats'] = $header_stats_text;
+		// --------------------------------
+
 		$xin_system = $SystemModel->where('setting_id', 1)->first();
 		$data['title'] = lang('Dashboard.xin_hr_events').' | '.$xin_system['application_name'];
 		$data['path_url'] = 'events';
@@ -95,7 +145,7 @@ class Events extends BaseController {
 		$data['subview'] = view('erp/events/calendar_events', $data);
 		return view('erp/layout/layout_main', $data); //page load
 	}
-	// record list
+// record list
 	public function events_list()
 	{
 		$session = \Config\Services::session();
@@ -113,25 +163,47 @@ class Events extends BaseController {
 
 		$user_info = $UsersModel->where('user_id', $usession['sup_user_id'])->first();
 
-		// Ambil data event tergantung tipe user
-		if ($user_info['user_type'] == 'staff') {
-			$get_data = assigned_staff_events($usession['sup_user_id']);
-		} else {
-			$get_data = $EventsModel
-				->where('company_id', $usession['sup_user_id'])
-				->orderBy('event_id', 'ASC')
-				->findAll();
+		// --- [1] DETERMINE IF USER IS SUPER ADMIN / CAN SEE ALL ---
+		$can_see_all = false;
+
+		// Rule A: If User Type is 'company', they are the owner -> See All
+		if ($user_info['user_type'] == 'company') {
+			$can_see_all = true;
+		} 
+		// Rule B: If Staff has 'Super Admin' role -> See All
+		else if ($user_info['user_type'] == 'staff' && !empty($user_info['user_role_id'])) {
+			$user_role = $RolesModel->where('role_id', $user_info['user_role_id'])->first();
+			// Check if role exists and contains 'Super Admin' (Case Insensitive)
+			if ($user_role && stripos($user_role['role_name'], 'Super Admin') !== false) {
+				$can_see_all = true;
+			}
 		}
 
-		// Ambil data designation
-		if ($user_info['user_type'] == 'staff') {
+		// --- [2] GET JOB DESK DATA ---
+		if ($can_see_all) {
+			// Show EVERYTHING for this company
+			$company_id = ($user_info['user_type'] == 'staff') ? $user_info['company_id'] : $usession['sup_user_id'];
+			
+			$get_data = $EventsModel
+				->where('company_id', $company_id)
+				->orderBy('event_id', 'ASC')
+				->findAll();
+		} else {
+			// Show only assigned tasks
+			$get_data = assigned_staff_events($usession['sup_user_id']);
+		}
+
+		// --- [3] GET DESIGNATIONS ---
+		if ($can_see_all) {
+			$company_id = ($user_info['user_type'] == 'staff') ? $user_info['company_id'] : $usession['sup_user_id'];
+			
 			$desig_data = $DesignationModel
-				->where('company_id', $user_info['company_id'])
+				->where('company_id', $company_id)
 				->orderBy('designation_id', 'ASC')
 				->findAll();
 		} else {
 			$desig_data = $DesignationModel
-				->where('company_id', $usession['sup_user_id'])
+				->where('company_id', $user_info['company_id'])
 				->orderBy('designation_id', 'ASC')
 				->findAll();
 		}
@@ -164,12 +236,21 @@ class Events extends BaseController {
 			}
 		}
 
+		// --- SAFE PERMISSION CHECK ---
+		// We get resources ONLY if we need them, preventing crashes
+		$role_resources = [];
+		if (!$can_see_all) {
+			$role_resources = staff_role_resource();
+			if(!is_array($role_resources)) $role_resources = []; // Safety net
+		}
+
 		// Bangun data untuk setiap event
 		foreach ($get_data as $r) {
 			$designation_name = isset($designation_map[$r['designation_id']]) ? $designation_map[$r['designation_id']] : '--';
 
 			// Tombol edit
-			if (in_array('hr_event3', staff_role_resource()) || $user_info['user_type'] == 'company') {
+			// CRITICAL FIX: Check $can_see_all FIRST to avoid calling in_array() on null
+			if ($can_see_all || in_array('hr_event3', $role_resources)) {
 				$edit = '<span data-toggle="tooltip" title="' . lang('Main.xin_edit') . '">
 					<button type="button" class="btn icon-btn btn-sm btn-light-primary waves-effect waves-light"
 						data-toggle="modal" data-target=".edit-modal-data"
@@ -181,7 +262,7 @@ class Events extends BaseController {
 			}
 
 			// Tombol delete
-			if (in_array('hr_event4', staff_role_resource()) || $user_info['user_type'] == 'company') {
+			if ($can_see_all || in_array('hr_event4', $role_resources)) {
 				$delete = '<span data-toggle="tooltip" title="' . lang('Main.xin_delete') . '">
 					<button type="button" class="btn icon-btn btn-sm btn-light-danger waves-effect waves-light delete"
 						data-toggle="modal" data-target=".delete-modal"
@@ -211,11 +292,7 @@ class Events extends BaseController {
 			$combhr = $edit . $delete;
 
 			// Tambah tombol edit/delete jika punya izin
-			if (
-				in_array('hr_event3', staff_role_resource()) ||
-				in_array('hr_event4', staff_role_resource()) ||
-				$user_info['user_type'] == 'company'
-			) {
+			if ($can_see_all || in_array('hr_event3', $role_resources) || in_array('hr_event4', $role_resources)) {
 				$ievent_title = '
 				' . $event_title . '
 				<div class="overlay-edit">
@@ -292,11 +369,16 @@ class Events extends BaseController {
 				if($user_info['user_type'] == 'staff'){
 					$staff_id = $usession['sup_user_id'];
 					$company_id = $user_info['company_id'];
-				} else {
-					$assigned_ids = implode(',',$this->request->getPost('employee_id',FILTER_SANITIZE_STRING));
-					$staff_id = $assigned_ids;
-					$company_id = $usession['sup_user_id'];
-				}
+				} else {		
+                    // Safe check: If employee_id is missing (commented out), set it to 0 or null
+                    $post_employees = $this->request->getPost('employee_id', FILTER_SANITIZE_STRING);
+                    if(!empty($post_employees) && is_array($post_employees)) {
+                        $staff_id = implode(',', $post_employees);
+                    } else {
+                        $staff_id = 0; // Default to 0 if not selected
+                    }
+                    $company_id = $usession['sup_user_id'];
+                }
 
 				$data = [
 					'company_id'  => $company_id,

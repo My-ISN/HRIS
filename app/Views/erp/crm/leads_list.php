@@ -19,26 +19,27 @@ $user_info = $UsersModel->where('user_id', $usession['sup_user_id'])->first();
 $xin_system = $SystemModel->where('setting_id', 1)->first();
 ?>
 
-<div class="pc-wizard-subtitle" id="detailswizard3v">
-  <ul class="nav card-header pb-0 nav-tabs">
-    <?php if(in_array('6',super_user_role_resource())) { ?>
-    <li class="nav-item"><a href="<?= site_url('erp/super-users');?>" class="nav-link active"><i class="feather icon-user-plus"></i><span>
-      <h6>
-        <?= lang('Main.xin_super_users');?>
-      </h6>
-      <?= lang('Main.xin_set_up');?>
-      <?= lang('Main.xin_super_users');?>
-      </span></a></li>
-    <?php } ?>
-    <?php if(in_array('7',super_user_role_resource())) { ?>
-    <li class="nav-item"><a href="<?= site_url('erp/users-role');?>" class="nav-link"><i class="feather icon-lock"></i><span>
-      <h6>
-        <?= lang('Users.xin_hr_report_user_roles');?>
-      </h6>
-      <?= lang('Main.xin_set_up');?>
-      <?= lang('Users.xin_hr_report_user_roles');?>
-      </span></a></li>
-    <?php } ?>
+<div id="smartwizard-2" class="border-bottom smartwizard-example sw-main sw-theme-default mt-2">
+  <ul class="nav nav-tabs step-anchor">
+    
+    <li class="nav-item active">
+      <a href="<?= site_url('erp/leads-list');?>" class="mb-3 nav-link">
+        <span class="sw-done-icon feather icon-check-circle"></span>
+        <span class="sw-icon fas fa-user-lock"></span>
+        Account
+        <div class="text-muted small">List All Accounts</div>
+      </a>
+    </li>
+
+    <li class="nav-item clickable">
+      <a href="<?= site_url('erp/services-list');?>" class="mb-3 nav-link">
+        <span class="sw-done-icon feather icon-check-circle"></span>
+        <span class="sw-icon fas fa-concierge-bell"></span>
+        Services
+        <div class="text-muted small">List All Services</div>
+      </a>
+    </li>
+
   </ul>
 </div>
 <hr class="border-light m-0 mb-3">

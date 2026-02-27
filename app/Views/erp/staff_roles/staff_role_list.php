@@ -4,7 +4,7 @@
 $get_animate = '';
 ?>
 
-<div id="smartwizard-2" class="border-bottom smartwizard-example sw-main sw-theme-default mt-2">
+<div id="smartwizard-2" class="border-bottom smartwizard-example sw-main sw-theme-default mt-2">  
   <ul class="nav nav-tabs step-anchor">
     <li class="nav-item clickable"> <a href="<?= site_url('erp/staff-list'); ?>" class="mb-3 nav-link"> <span class="sw-done-icon feather icon-check-circle"></span> <span class="sw-icon fas fa-user-friends"></span>
         <?= lang('Dashboard.dashboard_employees'); ?>

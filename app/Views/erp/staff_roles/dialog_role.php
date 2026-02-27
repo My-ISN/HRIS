@@ -1805,6 +1805,17 @@ if ($request->getGet('data') === 'role' && $request->getGet('field_id')) {
 										endif;
 									} ?>",
 						},
+						{
+									id: "",
+									class: "role-checkbox-modal custom-control-input input-light-primary",
+									text: "View Status Field", // The label you want
+									value: "creative_status", // This matches the key in Roles.php
+									check: "<?php if (isset($role_id)) {
+												if (in_array('creative_status', $role_resources_ids)): echo 'checked';
+												else: echo '';
+												endif;
+											} ?>",
+								},
 					]
 				},
 				//Resignations
@@ -4221,6 +4232,28 @@ if ($request->getGet('data') === 'role' && $request->getGet('field_id')) {
 										endif;
 									} ?>",
 						},
+								{
+									id: "",
+									class: "role-checkbox-modal custom-control-input input-light-primary",
+									text: "Account Tab",
+									value: "pass_account",
+									check: "<?php if (isset($role_id)) {
+												if (in_array('pass_account', $role_resources_ids)): echo 'checked';
+												else: echo '';
+												endif;
+											} ?>",
+								},
+								{
+									id: "",
+									class: "role-checkbox-modal custom-control-input input-light-primary",
+									text: "Services Tab",
+									value: "pass_services",
+									check: "<?php if (isset($role_id)) {
+												if (in_array('pass_services', $role_resources_ids)): echo 'checked';
+												else: echo '';
+												endif;
+											} ?>",
+								},
 					]
 				},
 				//Invoices

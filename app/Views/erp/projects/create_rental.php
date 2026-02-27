@@ -1,56 +1,11 @@
 <?php
-
-use App\Models\SystemModel;
-use App\Models\UsersModel;
-use App\Models\LanguageModel;
-use App\Models\ProductsssModel;
-use App\Models\LaptoppriceModel;
-use App\Models\ConstantsModel;
-
-$SystemModel   = new SystemModel();
-$UsersModel    = new UsersModel();
-$LanguageModel = new LanguageModel();
-$ProductsssModel = new ProductsssModel();
-$laptopPriceModel = new LaptoppriceModel();
-$ConstantsModel = new ConstantsModel();
-
-$session      = \Config\Services::session();
-$xin_system  = erp_company_settings();
-$usession     = $session->get('sup_username');
-$user_info    = $UsersModel->where('user_id', $usession['sup_user_id'])->first();
-
-// List pelanggan
-if ($user_info['user_type'] === 'company') {
-  $customers = $UsersModel->where('user_type', 'customer')->orderBy('user_id', 'ASC')->findAll();
-} else {
-  $customers = [$user_info];
-}
-
-// List produk untuk item
-if ($user_info['user_type'] === 'staff') {
-  $products = $ProductsssModel->where('company_id', $user_info['company_id'])->orderBy('product_id', 'ASC')->findAll();
-} else {
-  $products = $ProductsssModel->where('company_id', $usession['sup_user_id'])->orderBy('product_id', 'ASC')->findAll();
-}
-
-// List jaminan - modified to filter by field_one based on tenant type
-$jaminan_pribadi = $ConstantsModel
-  ->where('company_id', ($user_info['user_type'] === 'staff' || $user_info['user_type'] === 'customer') ? $user_info['company_id'] : $usession['sup_user_id'])
-  ->where('type', 'guarantee')
-  ->where('field_one', 'pribadi')
-  ->orderBy('constants_id', 'ASC')
-  ->findAll();
-
-$jaminan_perusahaan = $ConstantsModel
-  ->where('company_id', ($user_info['user_type'] === 'staff' || $user_info['user_type'] === 'customer') ? $user_info['company_id'] : $usession['sup_user_id'])
-  ->where('type', 'guarantee')
-  ->where('field_one', 'perusahaan')
-  ->orderBy('constants_id', 'ASC')
-  ->findAll();
-
-$priceRanges = $laptopPriceModel->orderBy('min_qty', 'ASC')->findAll();
-
+$session = \Config\Services::session();
 $xin_system = erp_company_settings();
+
+// Map the variables from the controller so the HTML below understands them
+$user_info = $user;
+$products = $laptops;
+$priceRanges = $price_ranges;
 ?>
 
 <div id="smartwizard-2" class="border-bottom smartwizard-example sw-main sw-theme-default mt-2">
@@ -66,7 +21,7 @@ $xin_system = erp_company_settings();
       </a>
     </li>
   </ul>
-</div>
+</div>  
 <hr class="border-light m-0 mb-3">
 
 <div class="row">
@@ -80,9 +35,6 @@ $xin_system = erp_company_settings();
           <?= form_open_multipart('erp/rentals/store', ['id' => 'rental-form', 'class' => 'form', 'autocomplete' => 'off']) ?>
         <?php endif; ?>
 
-
-
-        <!-- Baris 1: No Order, Customer, No WA -->
         <div class="row mb-4">
           <div class="col-md-4">
             <div class="form-group">
@@ -110,8 +62,6 @@ $xin_system = erp_company_settings();
           </div>
         </div>
 
-        <!-- Baris 2: Alamat KTP -->
-        <!-- Baris 2: Alamat KTP -->
         <div class="row mb-4">
           <div class="col-12">
             <h5>Alamat KTP</h5>
@@ -228,10 +178,6 @@ $xin_system = erp_company_settings();
           });
         </script>
 
-
-
-        <!-- Baris 3: Alamat Saat Ini -->
-        <!-- Baris 3: Alamat Saat Ini -->
         <div class="row mb-4">
           <div class="col-12">
             <h5>Alamat Domisili Saat Ini</h5>
@@ -274,10 +220,7 @@ $xin_system = erp_company_settings();
           </div>
         </div>
 
-
-        <!-- Baris 4: Info Sewa -->
         <div class="row mb-4">
-          <!-- Ubah input tanggal sewa -->
           <div class="col-md-4">
             <div class="form-group">
               <label>Tanggal Sewa <span class="text-danger">*</span></label>
@@ -285,22 +228,20 @@ $xin_system = erp_company_settings();
             </div>
           </div>
 
-          <!-- Tambahkan CSS dan JS untuk datepicker -->
           <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/flatpickr/dist/flatpickr.min.css">
           <script src="https://cdn.jsdelivr.net/npm/flatpickr"></script>
-
           <script>
-            // Inisialisasi flatpickr
             flatpickr('.abc', {
               dateFormat: "Y-m-d",
               allowInput: true,
-              locale: "id" // opsional untuk bahasa Indonesia
+              locale: "id" 
             });
           </script>
+          
           <div class="col-md-4">
             <div class="form-group">
               <label>Lama Sewa (Hari) <span class="text-danger">*</span></label>
-              <input type="number" name="invoice_due_date" class="form-control lama-sewa" id="lama-sewa" min="1">
+              <input type="number" name="invoice_due_date" class="form-control lama-sewa" id="lama-sewa" min="1" required>
             </div>
           </div>
           <div class="col-md-4">
@@ -314,9 +255,8 @@ $xin_system = erp_company_settings();
           </div>
         </div>
 
-        <!-- Baris 5: Pribadi -->
         <div class="row" style="margin-left: 0; margin-right:0;" id="form_sewa_pribadi">
-          <div class="">
+          <div class="col-12 px-0">
             <div class="row">
               <div class="col-md-4">
                 <div class="form-group">
@@ -331,7 +271,6 @@ $xin_system = erp_company_settings();
                     maxlength="16" inputmode="numeric" pattern="\d*"
                     oninput="this.value = this.value.replace(/\D/g, '').slice(0, 16);"
                     placeholder="Masukkan 16 digit NIK" required>
-
                 </div>
               </div>
               <div class="col-md-4" id="upload-ktp-pribadi">
@@ -343,18 +282,10 @@ $xin_system = erp_company_settings();
                   </div>
                 </div>
               </div>
-
-
-              <!-- <script>
-                document.getElementById('fileKTP').addEventListener('change', function(e) {
-                  const fileName = e.target.files[0]?.name || 'Pilih file...';
-                  e.target.nextElementSibling.textContent = fileName;
-                });
-              </script> -->
-
             </div>
           </div>
-          <div class="" id="jaminan-pribadi-wrapper">
+          
+          <div class="col-12 px-0" id="jaminan-pribadi-wrapper">
             <div class="form-group">
               <label>Jaminan (Pribadi)</label>
               <select name="jaminan_pribadi[]" id="jaminan_pribadi" class="form-control select2" multiple>
@@ -364,78 +295,10 @@ $xin_system = erp_company_settings();
               </select>
             </div>
           </div>
-
-          <script>
-            $(document).ready(function() {
-              // Inisialisasi semua Select2
-              $('#jaminan_pribadi, #jaminan_perusahaan').select2({
-                placeholder: "Pilih jaminan",
-                minimumResultsForSearch: Infinity
-              });
-
-              function validateJaminan() {
-                const type = $('#tipe_penyewa').val();
-                const isPribadi = type === 'pribadi';
-                const minRequired = isPribadi ? 3 : 2;
-                const $select = isPribadi ? $('#jaminan_pribadi') : $('#jaminan_perusahaan');
-                const selected = $select.val() || [];
-
-                const isValid = selected.length >= minRequired;
-                const formGroup = $select.closest('.form-group');
-
-                formGroup.find('.help-block').remove();
-
-                if (!isValid) {
-                  formGroup.append(`<span class="help-block text-danger">Pilih minimal ${minRequired} jaminan</span>`);
-                } else {
-                  formGroup.append(`<span class="help-block text-success">Jaminan sudah cukup</span>`);
-                }
-
-                $('button[type="submit"]').prop('disabled', !isValid);
-              }
-
-              function toggleJaminanForms() {
-                const type = $('#tipe_penyewa').val();
-
-                if (type === 'pribadi') {
-                  $('#jaminan-pribadi-wrapper').show();
-                  $('#jaminan-perusahaan-wrapper').hide();
-                  $('#jaminan_pribadi').prop('disabled', false);
-                  $('#jaminan_perusahaan').prop('disabled', true).val(null).trigger('change');
-                } else {
-                  $('#jaminan-pribadi-wrapper').hide();
-                  $('#jaminan-perusahaan-wrapper').show();
-                  $('#jaminan_perusahaan').prop('disabled', false);
-                  $('#jaminan_pribadi').prop('disabled', true).val(null).trigger('change');
-                }
-
-                validateJaminan();
-              }
-
-              // Event listeners
-              $('#tipe_penyewa').on('change', toggleJaminanForms);
-              $('#jaminan_pribadi, #jaminan_perusahaan').on('change', validateJaminan);
-
-              // Form submit protection
-              $('form').on('submit', function(e) {
-                if (!$('button[type="submit"]').is(':enabled')) {
-                  e.preventDefault();
-                  alert('Lengkapi pilihan jaminan terlebih dahulu.');
-                }
-              });
-
-              // Inisialisasi awal
-              toggleJaminanForms();
-            });
-          </script>
-
-
         </div>
 
-        <!-- Baris 6: Perusahaan -->
-        <div class="row form-section hidden-section" id="form_sewa_perusahaan">
-          <!-- Perbaikan struktur HTML untuk form perusahaan -->
-          <div class="col-md-8" style="max-width: 100%;">
+        <div class="row form-section hidden-section" id="form_sewa_perusahaan" style="display: none;">
+          <div class="col-md-12 px-0">
             <div class="row">
               <div class="col-md-3">
                 <div class="form-group">
@@ -449,18 +312,15 @@ $xin_system = erp_company_settings();
                   <input type="text" name="npwp" class="form-control">
                 </div>
               </div>
-              <!-- Upload NPWP -->
               <div class="col-md-3">
                 <div class="form-group">
                   <label for="fileNPWP">Upload NPWP <span class="text-danger">*</span></label>
                   <div class="custom-file">
-                    <input type="file" name="file_npwp" class="custom-file-input" id="fileNPWP" required>
+                    <input type="file" name="file_npwp" class="custom-file-input" id="fileNPWP">
                     <label class="custom-file-label" for="fileNPWP">Pilih file...</label>
                   </div>
                 </div>
               </div>
-
-              <!-- Upload PO -->
               <div class="col-md-3">
                 <div class="form-group">
                   <label for="filePO">Upload PO</label>
@@ -470,20 +330,15 @@ $xin_system = erp_company_settings();
                   </div>
                 </div>
               </div>
-
-              <!-- Upload KTP -->
               <div class="col-md-3" id="upload-ktp-perusahaan">
                 <div class="form-group">
                   <label for="fileKTPPerusahaan">Upload KTP Perusahaan <span class="text-danger">*</span></label>
                   <div class="custom-file">
-                    <input type="file" name="file_ktp_perusahaan" class="custom-file-input" id="fileKTPPerusahaan" required>
+                    <input type="file" name="file_ktp_perusahaan" class="custom-file-input" id="fileKTPPerusahaan">
                     <label class="custom-file-label" for="fileKTPPerusahaan">Pilih file...</label>
                   </div>
                 </div>
               </div>
-
-
-              <!-- Upload Domisili -->
               <div class="col-md-3">
                 <div class="form-group">
                   <label for="fileDomisili">Domisili Perusahaan</label>
@@ -493,19 +348,9 @@ $xin_system = erp_company_settings();
                   </div>
                 </div>
               </div>
-
-              <script>
-                // Untuk semua input file dengan class .custom-file-input
-                document.querySelectorAll('.custom-file-input').forEach(input => {
-                  input.addEventListener('change', function() {
-                    const fileName = this.files[0]?.name || 'Pilih file...';
-                    this.nextElementSibling.innerText = fileName;
-                  });
-                });
-              </script>
-
             </div>
-            <div class="" id="jaminan-perusahaan-wrapper" style="display: none;">
+            
+            <div class="" id="jaminan-perusahaan-wrapper">
               <div class="form-group">
                 <label>Jaminan (Perusahaan)</label>
                 <select name="jaminan_perusahaan[]" id="jaminan_perusahaan" class="form-control select2" multiple>
@@ -516,71 +361,129 @@ $xin_system = erp_company_settings();
               </div>
             </div>
           </div>
-
-          <script>
-            function toggleUploadFields() {
-              const tipe = document.getElementById('tipe_penyewa').value;
-              const ktpPribadi = document.getElementById('upload-ktp-pribadi');
-              const ktpPerusahaan = document.getElementById('upload-ktp-perusahaan');
-
-              const inputPribadi = document.getElementById('fileKTPPribadi');
-              const inputPerusahaan = document.getElementById('fileKTPPerusahaan');
-
-              if (tipe === 'perusahaan') {
-                ktpPribadi.style.display = 'none';
-                inputPribadi.disabled = true;
-                inputPribadi.removeAttribute('required');
-
-                ktpPerusahaan.style.display = '';
-                inputPerusahaan.disabled = false;
-                inputPerusahaan.setAttribute('required', 'true');
-              } else {
-                ktpPerusahaan.style.display = 'none';
-                inputPerusahaan.disabled = true;
-                inputPerusahaan.removeAttribute('required');
-
-                ktpPribadi.style.display = '';
-                inputPribadi.disabled = false;
-                inputPribadi.setAttribute('required', 'true');
-              }
-            }
-
-            document.addEventListener('DOMContentLoaded', function() {
-              toggleUploadFields();
-              document.getElementById('tipe_penyewa').addEventListener('change', toggleUploadFields);
-            });
-          </script>
-
-
-          <style>
-            /* CSS untuk Multiple Select */
-            .multiple-select {
-              height: auto;
-              min-height: 120px;
-              padding: 6px;
-              border: 1px solid #ced4da;
-              border-radius: 4px;
-            }
-
-            .multiple-select option {
-              padding: 8px;
-              margin: 2px 0;
-              border-radius: 3px;
-              cursor: pointer;
-              transition: all 0.2s;
-            }
-
-            .multiple-select option:hover {
-              background-color: #e9ecef;
-            }
-
-            .multiple-select option:checked {
-              background-color: #007bff;
-              color: white;
-            }
-          </style>
-
         </div>
+
+        <script>
+          // Init Custom File Input Labels
+          document.querySelectorAll('.custom-file-input').forEach(input => {
+            input.addEventListener('change', function() {
+              const fileName = this.files[0]?.name || 'Pilih file...';
+              this.nextElementSibling.innerText = fileName;
+            });
+          });
+
+          // Toggling Form requirements and Jaminan
+          $(document).ready(function() {
+            $('#jaminan_pribadi, #jaminan_perusahaan').select2({
+              placeholder: "Pilih jaminan",
+              width: '100%',
+              minimumResultsForSearch: Infinity
+            });
+
+            function validateJaminan() {
+              const type = $('#tipe_penyewa').val();
+              const isPribadi = type === 'pribadi';
+              const minRequired = isPribadi ? 3 : 2;
+              const $select = isPribadi ? $('#jaminan_pribadi') : $('#jaminan_perusahaan');
+              const selected = $select.val() || [];
+
+              const isValid = selected.length >= minRequired;
+              const formGroup = $select.closest('.form-group');
+
+              formGroup.find('.help-block').remove();
+
+              if (!isValid) {
+                formGroup.append(`<span class="help-block text-danger">Pilih minimal ${minRequired} jaminan</span>`);
+              } else {
+                formGroup.append(`<span class="help-block text-success">Jaminan sudah cukup</span>`);
+              }
+              $('button[type="submit"]').prop('disabled', !isValid);
+            }
+
+            function toggleForms() {
+              const type = $('#tipe_penyewa').val();
+
+              if (type === 'pribadi') {
+                $('#form_sewa_pribadi').show();
+                $('#form_sewa_perusahaan').hide();
+                $('#jaminan_pribadi').prop('disabled', false);
+                $('#jaminan_perusahaan').prop('disabled', true).val(null).trigger('change');
+                
+                // Toggle Requires
+                document.querySelectorAll('#form_sewa_perusahaan [required]').forEach(el => el.required = false);
+                document.querySelectorAll('#form_sewa_pribadi [required]').forEach(el => el.required = true);
+                document.getElementById('fileKTPPribadi').required = true;
+                document.getElementById('fileKTPPerusahaan').required = false;
+                document.getElementById('fileNPWP').required = false;
+
+                // Handle items visibility
+                const tbody = document.getElementById('item_table_body');
+                if (tbody) {
+                    while (tbody.children.length > 1) {
+                      tbody.removeChild(tbody.lastChild);
+                    }
+                    if(typeof calculateAllRows === 'function') calculateAllRows();
+                }
+                $('#add_item_container').hide();
+
+              } else {
+                $('#form_sewa_pribadi').hide();
+                $('#form_sewa_perusahaan').show();
+                $('#jaminan_perusahaan').prop('disabled', false);
+                $('#jaminan_pribadi').prop('disabled', true).val(null).trigger('change');
+                
+                // Toggle Requires
+                document.querySelectorAll('#form_sewa_pribadi [required]').forEach(el => el.required = false);
+                document.querySelectorAll('#form_sewa_perusahaan [required]').forEach(el => el.required = true);
+                document.getElementById('fileKTPPribadi').required = false;
+                document.getElementById('fileKTPPerusahaan').required = true;
+                document.getElementById('fileNPWP').required = true;
+                document.getElementById('filePO').required = false; // PO usually optional
+                document.getElementById('fileDomisili').required = false; // Optional
+                
+                $('#add_item_container').show();
+              }
+              validateJaminan();
+            }
+
+            $('#tipe_penyewa').on('change', toggleForms);
+            $('#jaminan_pribadi, #jaminan_perusahaan').on('change', validateJaminan);
+            
+            $('form').on('submit', function(e) {
+              if (!$('button[type="submit"]').is(':enabled')) {
+                e.preventDefault();
+                alert('Lengkapi pilihan jaminan terlebih dahulu.');
+              }
+            });
+
+            toggleForms();
+          });
+        </script>
+
+        <style>
+          .multiple-select {
+            height: auto;
+            min-height: 120px;
+            padding: 6px;
+            border: 1px solid #ced4da;
+            border-radius: 4px;
+          }
+          .multiple-select option {
+            padding: 8px;
+            margin: 2px 0;
+            border-radius: 3px;
+            cursor: pointer;
+            transition: all 0.2s;
+          }
+          .multiple-select option:hover {
+            background-color: #e9ecef;
+          }
+          .multiple-select option:checked {
+            background-color: #007bff;
+            color: white;
+          }
+        </style>
+
         <div class="row mb-4" style="margin-right: 0; margin-left: 0;">
           <div class="col-12" style="padding: 0;">
             <h5>Item Sewa</h5>
@@ -590,149 +493,137 @@ $xin_system = erp_company_settings();
                   <tr>
                     <th width="40%">Produk</th>
                     <th width="20%">Qty</th>
-                    <th width="30%">Harga/Hari</th>
-                    <th width="10%"></th>
+                    <th width="30%">Harga Total (Estimasi)</th>
+                    <th width="10%">Aksi</th>
                   </tr>
                 </thead>
-                <tbody>
+                
+                <tbody id="item_table_body">
                   <tr>
                     <td>
-                      <select name="kode_laptop" class="form-control item-select" required>
+                      <select name="kode_laptop_arr[]" class="form-control item-select" required>
                         <option value="" disabled selected>-- Pilih Laptop --</option>
                         <?php foreach ($laptops as $laptop): ?>
-                          <option
-                            value="<?= esc($laptop['product_sku']) ?>"
-                            data-product-id="<?= esc($laptop['product_id']) ?>"
-                            data-price="<?= esc($laptop['retail_price']) ?>">
-                            <?= esc($laptop['product_name']) ?>
-                            (Ram = <?= esc($laptop['ram_name']) ?>,
-                            Storage = <?= esc($laptop['storage_name']) ?>,
-                            LCD = <?= esc($laptop['lcd_name']) ?>)
+                          <option value="<?= esc($laptop['kode_laptop'] ?? $laptop['id']) ?>">
+                            <?= esc($laptop['nama_laptop']) ?> 
+                            (Processor: <?= esc($laptop['procesor'] ?? '-') ?> | 
+                            Ram: <?= esc($laptop['ram'] ?? '-') ?> | 
+                            Storage: <?= esc($laptop['hardisk'] ?? '-') ?>)
                           </option>
                         <?php endforeach; ?>
                       </select>
-                      <input type="hidden" name="laptop_id" id="laptop_id">
-                    </td>
-
-                    <script>
-                      document.addEventListener('DOMContentLoaded', function() {
-                        const select = document.querySelector('select[name="kode_laptop"]');
-                        const hiddenInput = document.getElementById('laptop_id');
-
-                        select.addEventListener('change', function() {
-                          const selectedOption = select.options[select.selectedIndex];
-                          const productId = selectedOption.getAttribute('data-product-id');
-                          hiddenInput.value = productId;
-                        });
-                      });
-                    </script>
-
-                    <script>
-                      const priceRanges = <?= json_encode($price_ranges); ?>;
-                    </script>
-                    <td>
-                      <input type="number" id="total_laptop" name="total_laptop" class="form-control" min="1" value="1" required>
-                    </td>
-
-                    <td>
-                      <input type="text" class="form-control unit-price-display" readonly>
-                      <input type="hidden" name="unit_price[]" class="unit-price-hidden" value="">
                     </td>
                     <td>
-                      <button type="button" class="btn btn-danger btn-sm"><i class="fa fa-times"></i></button>
+                      <input type="number" name="qty_arr[]" class="form-control qty-input" min="1" value="1" required>
+                    </td>
+                    <td>
+                      <input type="text" class="form-control unit-price-display" readonly placeholder="IDR 0">
+                      <input type="hidden" name="unit_price_arr[]" class="unit-price-hidden" value="0">
+                    </td>
+                    <td>
+                      <button type="button" class="btn btn-secondary btn-sm" disabled><i class="fa fa-times"></i></button>
                     </td>
                   </tr>
                 </tbody>
-
-
-                <script>
-                  function fetchUnitPrice(days, row, callback) {
-                    fetch(`/erp/rentals/getPriceByDuration?days=${days}`)
-                      .then(response => response.json())
-                      .then(data => {
-                        if (data.status === 'success') {
-                          const unitPrice = data.price_per_unit;
-                          row.querySelector('.unit-price-hidden').value = unitPrice;
-                          callback(unitPrice);
-                        } else {
-                          console.error(data.message);
-                          row.querySelector('.unit-price-hidden').value = 0;
-                          callback(0);
-                        }
-                      })
-                      .catch(error => {
-                        console.error('Error fetching price:', error);
-                        row.querySelector('.unit-price-hidden').value = 0;
-                        callback(0);
-                      });
-                  }
-
-                  function calculateTotalPrice(row) {
-                    const lamaSewa = parseInt(document.getElementById('lama-sewa').value || '0');
-                    if (isNaN(lamaSewa) || lamaSewa <= 0) return;
-
-                    fetchUnitPrice(lamaSewa, row, function(unitPrice) {
-                      const total = unitPrice * lamaSewa;
-                      row.querySelector('.unit-price-display').value = 'IDR ' + total.toLocaleString('id-ID');
-                    });
-                  }
-
-                  function calculateAll() {
-                    document.querySelectorAll('.unit-price-hidden').forEach(function(hiddenInput) {
-                      const row = hiddenInput.closest('tr');
-                      calculateTotalPrice(row);
-                    });
-                  }
-
-                  document.addEventListener('DOMContentLoaded', function() {
-                    document.getElementById('lama-sewa').addEventListener('input', calculateAll);
-
-                    document.querySelectorAll('.item-select').forEach(function(selectEl) {
-                      selectEl.addEventListener('change', function() {
-                        const row = this.closest('tr');
-                        calculateTotalPrice(row);
-                      });
-                    });
-                  });
-                </script>
-
-
-
               </table>
             </div>
-            <div id="add_item_container">
+            
+            <div id="add_item_container" style="display: none;">
               <button type="button" id="add_item" class="btn btn-primary btn-sm">
                 <i class="fa fa-plus"></i> Tambah Item
               </button>
             </div>
 
             <script>
-              $(document).ready(function() {
-                // Fungsi untuk toggle tombol
-                function toggleAddItemButton() {
-                  const tipePenyewa = $('#tipe_penyewa').val();
-                  if (tipePenyewa === 'perusahaan') {
-                    $('#add_item').show();
-                  } else {
-                    $('#add_item').hide();
-                  }
+              // 1. Fetch Price from Database
+              function fetchUnitPrice(days, row, callback) {
+                fetch(`<?= site_url('erp/rentals/getPriceByDuration') ?>?days=${days}`)
+                  .then(response => response.json())
+                  .then(data => {
+                    if (data.status === 'success') {
+                      callback(data.price_per_unit);
+                    } else {
+                      callback(0);
+                    }
+                  }).catch(() => callback(0));
+              }
+
+              // 2. Calculate Total for a specific row
+              function calculateTotalPrice(row) {
+                const lamaSewa = parseInt(document.getElementById('lama-sewa').value || '0');
+                const qty = parseInt(row.querySelector('.qty-input').value || '1');
+                
+                if (isNaN(lamaSewa) || lamaSewa <= 0) {
+                    row.querySelector('.unit-price-display').value = 'IDR 0';
+                    row.querySelector('.unit-price-hidden').value = 0;
+                    return;
                 }
 
-                // Inisialisasi pertama kali
-                toggleAddItemButton();
-
-                // Bind event change
-                $('#tipe_penyewa').on('change', function() {
-                  toggleAddItemButton();
+                fetchUnitPrice(lamaSewa, row, function(unitPrice) {
+                  const total = unitPrice * lamaSewa * qty;
+                  row.querySelector('.unit-price-display').value = 'IDR ' + total.toLocaleString('id-ID');
+                  row.querySelector('.unit-price-hidden').value = total;
                 });
+              }
+
+              // 3. Calculate All Rows (Used when duration changes)
+              function calculateAllRows() {
+                document.querySelectorAll('#item_table_body tr').forEach(row => {
+                  calculateTotalPrice(row);
+                });
+              }
+
+              document.addEventListener('DOMContentLoaded', function() {
+                document.getElementById('lama-sewa').addEventListener('input', calculateAllRows);
+
+                // Attach events to the very first row
+                const firstRow = document.querySelector('#item_table_body tr');
+                if (firstRow) {
+                  firstRow.querySelector('.item-select').addEventListener('change', () => calculateTotalPrice(firstRow));
+                  firstRow.querySelector('.qty-input').addEventListener('input', () => calculateTotalPrice(firstRow));
+                }
+              });
+
+              // 4. Add New Row Dynamically
+              document.getElementById('add_item').addEventListener('click', function() {
+                  const tbody = document.getElementById('item_table_body');
+                  const newRow = document.createElement('tr');
+
+                  newRow.innerHTML = `
+                    <td>
+                      <select name="kode_laptop_arr[]" class="form-control item-select" required>
+                        <option value="" disabled selected>-- Pilih Laptop --</option>
+                        <?php foreach ($laptops as $laptop): ?>
+                          <option value="<?= esc($laptop['kode_laptop'] ?? $laptop['id']) ?>">
+                            <?= esc($laptop['nama_laptop']) ?> 
+                            (Processor: <?= esc($laptop['procesor'] ?? '-') ?> | 
+                            Ram: <?= esc($laptop['ram'] ?? '-') ?> | 
+                            Storage: <?= esc($laptop['hardisk'] ?? '-') ?>)
+                          </option>
+                        <?php endforeach; ?>
+                      </select>
+                    </td>
+                    <td><input type="number" name="qty_arr[]" class="form-control qty-input" min="1" value="1" required></td>
+                    <td>
+                      <input type="text" class="form-control unit-price-display" readonly placeholder="IDR 0">
+                      <input type="hidden" name="unit_price_arr[]" class="unit-price-hidden" value="0">
+                    </td>
+                    <td><button type="button" class="btn btn-danger btn-sm" onclick="this.closest('tr').remove(); calculateAllRows();"><i class="fa fa-times"></i></button></td>
+                  `;
+
+                  tbody.appendChild(newRow);
+
+                  // Attach events to the newly added row so the auto-fill works!
+                  newRow.querySelector('.item-select').addEventListener('change', () => calculateTotalPrice(newRow));
+                  newRow.querySelector('.qty-input').addEventListener('input', () => calculateTotalPrice(newRow));
+                  
+                  // Instantly calculate if duration is already filled
+                  calculateTotalPrice(newRow);
               });
             </script>
-
           </div>
         </div>
 
-
-        <!-- Catatan -->
         <div class="row mb-4" style="margin-left: 0; margin-right:0;">
           <div class="col-md-12" style="padding:0;">
             <div class="form-group">
@@ -751,173 +642,5 @@ $xin_system = erp_company_settings();
         <?= form_close() ?>
       </div>
     </div>
-
-
-
-    <script>
-      // Fungsi untuk dropdown wilayah
-      // Inisialisasi awal
-      document.addEventListener('DOMContentLoaded', function() {
-        toggleJenisSewa();
-      });
-
-      document.getElementById('tipe_penyewa').addEventListener('change', toggleJenisSewa);
-
-      function toggleJenisSewa() {
-        const jenis = document.getElementById('tipe_penyewa').value;
-        const formPribadi = document.getElementById('form_sewa_pribadi');
-        const formPerusahaan = document.getElementById('form_sewa_perusahaan');
-
-        if (jenis === 'pribadi') {
-          formPribadi.style.display = 'block';
-          formPerusahaan.style.display = 'none';
-          // Validasi required
-          formPerusahaan.querySelectorAll('[required]').forEach(el => el.removeAttribute('required'));
-          formPribadi.querySelectorAll('[required]').forEach(el => el.setAttribute('required', true));
-        } else {
-          formPribadi.style.display = 'none';
-          formPerusahaan.style.display = 'block';
-          // Validasi required
-          formPribadi.querySelectorAll('[required]').forEach(el => el.removeAttribute('required'));
-          formPerusahaan.querySelectorAll('[required]').forEach(el => el.setAttribute('required', true));
-        }
-      }
-      const wilayahData = {
-        regencies: <?= json_encode($regencies) ?>,
-        districts: <?= json_encode($districts) ?>,
-        villages: <?= json_encode($villages) ?>
-      };
-
-      function updateWilayah(parentId, childType, targetId, isKtp = true) {
-        const prefix = isKtp ? '_ktp' : '_current';
-        const parentValue = document.getElementById(parentId + prefix).value;
-        const target = document.getElementById(targetId + prefix);
-
-        target.innerHTML = '<option value="">Loading...</option>';
-
-        let filtered = [];
-        switch (childType) {
-          case 'regency':
-            filtered = wilayahData.regencies.filter(r => r.province_id == parentValue);
-            break;
-          case 'district':
-            filtered = wilayahData.districts.filter(d => d.regency_id == parentValue);
-            break;
-          case 'village':
-            filtered = wilayahData.villages.filter(v => v.district_id == parentValue);
-            break;
-        }
-
-        target.innerHTML = '<option value="">Pilih...</option>';
-        filtered.forEach(item => {
-          const option = document.createElement('option');
-          option.value = item.id;
-          option.textContent = item.name;
-          target.appendChild(option);
-        });
-      }
-
-      // Toggle form pribadi/perusahaan
-      document.getElementById('tipe_penyewa').addEventListener('change', function() {
-        const value = this.value;
-        document.getElementById('form_pribadi').style.display = value === 'pribadi' ? 'block' : 'none';
-        document.getElementById('form_perusahaan').style.display = value === 'perusahaan' ? 'block' : 'none';
-      });
-
-      // Dynamic item rows
-      document.getElementById('add_item').addEventListener('click', function() {
-        const table = document.getElementById('item_table').getElementsByTagName('tbody')[0];
-        const newRow = table.insertRow();
-
-        newRow.innerHTML = `
-    <td>
-      <select name="item_name[]" class="form-control" required>
-        <?php foreach ($products as $p): ?>
-          <option value="<?= $p['product_id'] ?>"><?= $p['product_name'] ?></option>
-        <?php endforeach; ?>
-      </select>
-    </td>
-    <td><input type="number" name="qty_hrs[]" class="form-control" min="1" value="1" required></td>
-    <td><input type="number" name="unit_price[]" class="form-control" required></td>
-    <td><button type="button" class="btn btn-danger btn-sm" onclick="deleteRow(this)"><i class="fa fa-times"></i></button></td>
-  `;
-      });
-
-      function deleteRow(btn) {
-        const row = btn.parentNode.parentNode;
-        row.parentNode.removeChild(row);
-      }
-
-      // Inisialisasi event listener untuk dropdown wilayah
-      document.querySelectorAll('[id^="province_"]').forEach(el => {
-        el.addEventListener('change', function() {
-          const isKtp = this.id.includes('ktp');
-          updateWilayah('province', 'regency', 'regency', isKtp);
-        });
-      });
-
-      document.querySelectorAll('[id^="regency_"]').forEach(el => {
-        el.addEventListener('change', function() {
-          const isKtp = this.id.includes('ktp');
-          updateWilayah('regency', 'district', 'district', isKtp);
-        });
-      });
-
-      document.querySelectorAll('[id^="district_"]').forEach(el => {
-        el.addEventListener('change', function() {
-          const isKtp = this.id.includes('ktp');
-          updateWilayah('district', 'village', 'village', isKtp);
-        });
-      });
-
-      function toggleForm() {
-        const jenis = document.getElementById('tipe_penyewa').value;
-        const formPribadi = document.getElementById('form_sewa_pribadi');
-        const formPerusahaan = document.getElementById('form_sewa_perusahaan');
-
-        if (jenis === 'pribadi') {
-          formPribadi.style.display = 'block';
-          formPerusahaan.style.display = 'none';
-
-          // Matikan required di form perusahaan
-          document.querySelectorAll('#form_sewa_perusahaan [required]').forEach(el => {
-            el.required = false;
-          });
-
-          // Aktifkan required di form pribadi
-          document.querySelectorAll('#form_sewa_pribadi [required]').forEach(el => {
-            el.required = true;
-          });
-
-        } else {
-          formPribadi.style.display = 'none';
-          formPerusahaan.style.display = 'block';
-
-          // Matikan required di form pribadi
-          document.querySelectorAll('#form_sewa_pribadi [required]').forEach(el => {
-            el.required = false;
-          });
-
-          // Aktifkan required di form perusahaan
-          document.querySelectorAll('#form_sewa_perusahaan [required]').forEach(el => {
-            el.required = true;
-          });
-        }
-      }
-
-      // 2. Jalankan saat halaman dimuat
-      document.addEventListener('DOMContentLoaded', function() {
-        toggleForm(); // Pertama kali halaman dibuka
-      });
-
-      // 3. Tambahkan event listener untuk select
-      document.getElementById('tipe_penyewa').addEventListener('change', toggleForm);
-
-      // 4. Inisialisasi Select2 (wajib!)
-      $(document).ready(function() {
-        $('.select2').select2({
-          placeholder: "Pilih Jaminan",
-          width: '100%'
-        });
-      });
-    </script>
+  </div>
+</div>

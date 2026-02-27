@@ -92,8 +92,20 @@ class Clients extends BaseController {
 		$data['path_url'] = 'leads';
 		$data['breadcrumbs'] = lang('Dashboard.xin_leads');
 
-		$data['subview'] = view('erp/clients/leads_list', $data);
-		return view('erp/layout/layout_main', $data); //page load
+		// FETCH ACCOUNTS AND COUNT PASSWORDS
+        $AccountModel = new \App\Models\AccountModel();
+        $all_accounts = $AccountModel->orderBy('name', 'ASC')->findAll();
+
+        $db = \Config\Database::connect();
+        foreach ($all_accounts as &$acc) {
+            // Count how many passwords belong to this account
+            $count = $db->table('saved_passwords')->where('id_acc', $acc['id_acc'])->countAllResults();
+            $acc['total_passwords'] = $count;
+        }
+        $data['all_accounts'] = $all_accounts;
+
+        $data['subview'] = view('erp/clients/leads_list', $data);
+        return view('erp/layout/layout_main', $data);
 	}
 	public function clients_grid()
 	{		
@@ -202,18 +214,19 @@ class Clients extends BaseController {
 		$data['subview'] = view('erp/clients/lead_details', $data);
 		return view('erp/layout/layout_main', $data); //page load
 	}
-	// list
+
+   // list
     public function clients_list()
     {
-        $session = Services::session();
+        $session = \Config\Services::session();
         $usession = $session->get('sup_username');
         if (!$session->has('sup_username')) {
             return redirect()->to(site_url('erp/login'));
         }
         
-        $UsersModel  = new UsersModel();
-        $SystemModel = new SystemModel();
-        $CountryModel = new CountryModel();
+        $UsersModel  = new \App\Models\UsersModel();
+        $SystemModel = new \App\Models\SystemModel();
+        $CountryModel = new \App\Models\CountryModel();
         
         // Ambil data user yang sedang login (staff)
         $user_info = $UsersModel->where('user_id', $usession['sup_user_id'])->first();
@@ -236,7 +249,7 @@ class Clients extends BaseController {
         $data = [];
         
         foreach ($clients as $r) {
-            // Cek akses edit: jika staff_role_resource() mengandung 'client3' atau user_type = company
+            // Cek akses edit
             if (function_exists('staff_role_resource') && (in_array('client3', staff_role_resource()) || $user_info['user_type'] == 'company')) {
                 $edit = '<span data-toggle="tooltip" data-placement="top" data-state="primary" title="' 
                         . lang('Main.xin_view_details') . '">
@@ -250,7 +263,7 @@ class Clients extends BaseController {
                 $edit = '';
             }
             
-            // Cek akses delete: jika staff_role_resource() mengandung 'client4' atau user_type = company
+            // Cek akses delete
             if (function_exists('staff_role_resource') && (in_array('client4', staff_role_resource()) || $user_info['user_type'] == 'company')) {
                 $delete = '<span data-toggle="tooltip" data-placement="top" data-state="danger" title="' 
                           . lang('Main.xin_delete') . '">
@@ -272,37 +285,60 @@ class Clients extends BaseController {
                 $status = '<span class="badge badge-light-secondary">Unknown</span>';
             }
             
-            // Tentukan gender
             $genderText = ($r['gender'] == 1) ? lang('Main.xin_gender_male') : lang('Main.xin_gender_female');
-            
-            // Ambil informasi negara (jika ada)
             $country_info = $CountryModel->where('country_id', $r['country'])->first();
             $country_name = $country_info['country_name'] ?? '--';
-            
             $name = $r['first_name'] . ' ' . $r['last_name'];
             
-            // Tampilkan gambar: jika profile_photo sudah berupa URL, gunakan langsung; jika tidak, gunakan path lokal
-            if (stripos($r['profile_photo'], 'http') === 0) {
-                $profile_photo = $r['profile_photo'];
+            // --- THE GOOGLE-STYLE AVATAR FIX ---
+            $pfp_variable = trim($r['profile_photo']); 
+            
+            // 1. Check if the profile picture is missing or default
+            if (empty($pfp_variable) || $pfp_variable === 'default.png' || strpos($pfp_variable, 'perbaiki_profilmu2.jpg') !== false) {
+                
+                // 2. Extract Initials (e.g., "Nenen Rohaeti" -> "NR")
+                $words = array_filter(explode(' ', trim($name)));
+                $initials = '';
+                if (count($words) >= 1) {
+                    $initials .= strtoupper(substr(array_values($words)[0], 0, 1));
+                }
+                if (count($words) >= 2) {
+                    $initials .= strtoupper(substr(array_values($words)[1], 0, 1));
+                }
+                if (empty($initials)) { $initials = 'U'; } // Fallback if name is empty
+
+                // 3. Generate a consistent, pretty background color based on their name!
+                $colors = ['#1abc9c', '#2ecc71', '#3498db', '#9b59b6', '#34495e', '#16a085', '#27ae60', '#2980b9', '#8e44ad', '#2c3e50', '#e67e22', '#e74c3c', '#e84393', '#f39c12', '#d35400', '#c0392b'];
+                $bgColor = $colors[abs(crc32($name)) % count($colors)];
+
+                // 4. Build the Circular Text Avatar
+                $profile_element = '<div class="d-inline-block text-center align-top m-r-15" style="width:40px; height:40px; line-height:40px; border-radius:50%; background-color:' . $bgColor . '; color:white; font-weight:bold; font-size:16px;">' . $initials . '</div>';
+            
             } else {
-                $profile_photo = base_url('uploads/clients/thumb/' . $r['profile_photo']);
+                // If they actually uploaded a picture, use it!
+                if (stripos($pfp_variable, 'http') === 0) {
+                    $profile_photo = $pfp_variable;
+                } else {
+                    $profile_photo = base_url('uploads/clients/' . $pfp_variable);
+                }
+                $placeholder = base_url('uploads/users/default/perbaiki_profilmu2.jpg');
+                $profile_element = '<img src="' . $profile_photo . '" onerror="this.src=\'' . $placeholder . '\'" alt="client image" class="img-radius align-top m-r-15" style="width:40px; height:40px; object-fit:cover; border-radius:50%;">';
             }
             
+            // Assemble the final column HTML
             $uname = '<div class="d-inline-block align-middle">
-                        <img src="' . $profile_photo . '" alt="user image" class="img-radius align-top m-r-15" style="width:40px;">
+                        ' . $profile_element . '
                         <div class="d-inline-block">
                             <h6 class="m-b-0">' . $name . '</h6>
                             <p class="m-b-0">' . $r['email'] . '</p>
                         </div>
                       </div>';
+            // ----------------------------------------
             
             $combhr = $edit . $delete;
             if (function_exists('staff_role_resource') && 
                 (in_array('client3', staff_role_resource()) || in_array('client4', staff_role_resource()) || $user_info['user_type'] == 'company')) {
-                $links = $uname . '
-                <div class="overlay-edit">
-                    ' . $combhr . '
-                </div>';
+                $links = $uname . '<div class="overlay-edit">' . $combhr . '</div>';
             } else {
                 $links = $uname;
             }

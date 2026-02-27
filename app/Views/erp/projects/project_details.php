@@ -42,6 +42,13 @@ $project_id = udecode($segment_id);
 
 $user_info = $UsersModel->where('user_id', $usession['sup_user_id'])->first();
 
+// Safety Check
+$project_data = isset($project_data) ? $project_data : null;
+if (!$project_data) {
+  echo '<div class="alert alert-danger">Data project tidak ditemukan.</div>';
+  return;
+}
+
 if ($user_info['user_type'] == 'staff') {
   // Staff: hanya akses departemennya saja
   $user_detail  = $UsersDetailsModel->where('user_id', $user_info['user_id'])->first();
@@ -105,12 +112,6 @@ if ($user_info['user_type'] == 'staff') {
 
   $departments = $DepartmentModel->where('company_id', $usession['sup_user_id'])->findAll();
 }
-
-// Data tambahan proyek
-$project_bug       = $ProjectbugsModel->where('project_id', $project_id)->orderBy('project_bug_id', 'ASC')->findAll();
-$project_notes     = $ProjectnotesModel->where('project_id', $project_id)->orderBy('project_note_id', 'ASC')->findAll();
-$project_discussion = $ProjectdiscussionModel->where('project_id', $project_id)->orderBy('project_discussion_id', 'ASC')->findAll();
-$project_files     = $ProjectfilesModel->where('project_id', $project_id)->orderBy('project_file_id', 'ASC')->findAll();
 
 $get_type    = $request->getVar('type', FILTER_SANITIZE_STRING);
 $get_animate = '';
@@ -228,36 +229,11 @@ $get_animate = '';
                 <?= lang('Main.xin_edit'); ?>
               </a> </li>
           <?php } ?>
-          <!-- <?php if (in_array('project6', staff_role_resource()) || $user_info['user_type'] == 'company') { ?>
-          <li class="nav-item"> <a class="nav-link" id="pills-discussion-tab" data-toggle="pill" href="#pills-discussion" role="tab" aria-controls="pills-discussion" aria-selected="false">
-            <?= lang('Projects.xin_discussion'); ?>
-            </a> </li>
-          <?php } ?>
-          <?php if (in_array('project11', staff_role_resource()) || $user_info['user_type'] == 'company') { ?>
-          <li class="nav-item"> <a class="nav-link" id="pills-timelogs-tab" data-toggle="pill" href="#pills-timelogs" role="tab" aria-controls="pills-timelogs" aria-selected="false">
-            <?= lang('Dashboard.xin_project_timelogs'); ?>
-            </a> </li>
-          <?php } ?>
-          <?php if (in_array('project7', staff_role_resource()) || $user_info['user_type'] == 'company') { ?>
-          <li class="nav-item"> <a class="nav-link" id="pills-bugs-tab" data-toggle="pill" href="#pills-bugs" role="tab" aria-controls="pills-bugs" aria-selected="false">
-            <?= lang('Projects.xin_bugs'); ?>
-            </a> </li>
-          <?php } ?>
           <?php if (in_array('project8', staff_role_resource()) || $user_info['user_type'] == 'company') { ?>
           <li class="nav-item"> <a class="nav-link" id="pills-tasks-tab" data-toggle="pill" href="#pills-tasks" role="tab" aria-controls="pills-tasks" aria-selected="false">
             <?= lang('Dashboard.left_tasks'); ?>
             </a> </li>
           <?php } ?>
-          <?php if (in_array('project9', staff_role_resource()) || $user_info['user_type'] == 'company') { ?>
-          <li class="nav-item"> <a class="nav-link" id="pills-files-tab" data-toggle="pill" href="#pills-files" role="tab" aria-controls="pills-files" aria-selected="false">
-            <?= lang('Projects.xin_attach_files'); ?>
-            </a> </li>
-          <?php } ?>
-          <?php if (in_array('project10', staff_role_resource()) || $user_info['user_type'] == 'company') { ?>
-          <li class="nav-item"> <a class="nav-link" id="pills-notes-tab" data-toggle="pill" href="#pills-notes" role="tab" aria-controls="pills-notes" aria-selected="false">
-            <?= lang('Projects.xin_note'); ?>
-            </a> </li>
-          <?php } ?> -->
         </ul>
       </div>
     </div>
@@ -363,7 +339,7 @@ $get_animate = '';
                     foreach ($track_goals as $track_goal) { ?>
                       <?php
                       $tracking_type = $ConstantsModel->where('constants_id', $track_goal['tracking_type_id'])->first();
-                      if (!$tracking_type) continue; // <-- Tambahkan baris ini
+                      if (!$tracking_type) continue; 
                       ?>
                       <?php if (in_array($tracking_type['constants_id'], $associated_goals)): ?>
                         <tr>
@@ -392,6 +368,7 @@ $get_animate = '';
             </div>
           </div>
         </div>
+        
         <?php if (in_array('project3', staff_role_resource()) || $user_info['user_type'] == 'company') { ?>
           <div class="tab-pane fade <?php if ($get_type == 'edit'): ?>show active<?php endif; ?>" id="pills-edit" role="tabpanel" aria-labelledby="pills-overview-tab">
             <?php $attributes = array('name' => 'update_project', 'id' => 'update_project', 'autocomplete' => 'off'); ?>
@@ -506,196 +483,23 @@ $get_animate = '';
             <?= form_close(); ?>
           </div>
         <?php } ?>
-        <!-- <div class="tab-pane fade" id="pills-discussion" role="tabpanel" aria-labelledby="pills-discussion-tab">
-          <div class="card-body task-comment">
-            <ul class="media-list p-0">
-              <?php $tn = 0;
-              foreach ($project_discussion as $_discussion) { ?>
-              <?php $time = Time::parse($_discussion['created_at']); ?>
-              <?php $disc_user = $UsersModel->where('user_id', $_discussion['employee_id'])->first(); ?>
-              <li class="media" id="discussion_option_id_<?= $_discussion['project_discussion_id']; ?>">
-                <div class="media-left mr-3"> <a href="#!"> <img class="img-fluid media-object img-radius comment-img" src="<?= staff_profile_photo($_discussion['employee_id']); ?>" alt=""> </a> </div>
-                <div class="media-body">
-                  <h6 class="media-heading txt-primary">
-                    <?= $disc_user['first_name'] . ' ' . $disc_user['last_name']; ?>
-                    <span class="f-12 text-muted ml-1">
-                    <?= time_ago($_discussion['created_at']); ?>
-                    </span></h6>
-                  <?= html_entity_decode($_discussion['discussion_text']); ?>
-                  <div class="mt-2"><a href="#!" data-field="<?= $_discussion['project_discussion_id']; ?>" class="delete_discussion m-r-10 text-secondary"><i class="fas fa-trash-alt text-danger mr-2"></i>
-                    <?= lang('Main.xin_delete'); ?>
-                    </a></div>
-                </div>
-              </li>
-              <hr class="discussion_option_id_<?= $_discussion['project_discussion_id']; ?>">
-              <?php } ?>
-            </ul>
-            <?php $attributes = array('name' => 'add_discussion', 'id' => 'add_discussion', 'autocomplete' => 'off'); ?>
-            <?php $hidden = array('token' => $segment_id); ?>
-            <?= form_open('erp/projects/add_discussion', $attributes, $hidden); ?>
-            <div class="input-group mb-3">
-              <textarea class="form-control editor" name="description"><?= lang('Projects.xin_enter_discussion_msg'); ?>...</textarea>
-            </div>
-            <div class="card-footer text-right">
-              <button type="submit" class="btn btn-primary">
-              <?= lang('Main.xin_add'); ?>
-              </button>
-            </div>
-            <?= form_close(); ?>
-          </div>
-        </div>
-        <?php if (in_array('project11', staff_role_resource()) || $user_info['user_type'] == 'company') { ?>
-        <div class="tab-pane fade" id="pills-timelogs" role="tabpanel" aria-labelledby="pills-timelogs-tab">
-          <?php $attributes = array('name' => 'add_timelogs', 'id' => 'add_timelogs', 'autocomplete' => 'off'); ?>
-          <?php $hidden = array('token' => $segment_id); ?>
-          <?= form_open('erp/projects/add_timelogs', $attributes, $hidden); ?>
-          <div class="card-body">
-            <div class="row">
-             <?php if ($user_info['user_type'] == 'company') { ?>
-              <?php $assigned_to = explode(',', $project_data['assigned_to']); ?>
-              <div class="col-md-4">
-                <div class="form-group">
-                  <label for="employee"><?php echo lang('Dashboard.dashboard_employee'); ?></label>
-                  <select name="employee_id" class="form-control" data-plugin="select_hrm" data-placeholder="<?php echo lang('Dashboard.dashboard_employee'); ?>">
-                    <?php foreach ($staff_info as $staff) { ?>
-                    <?php if (in_array($staff['user_id'], $assigned_to)): ?>
-                    <option value="<?= $staff['user_id'] ?>">
-                    <?= $staff['first_name'] . ' ' . $staff['last_name'] ?>
-                    </option>
-                    <?php endif; ?>
-                    <?php } ?>
-                  </select>
-                </div>
-              </div>
-              <?php } ?>
-              <div class="col-md-4">
-                <div class="form-group">
-                  <label for="budget_hours"><?php echo lang('Projects.xin_start_time'); ?></label>
-                  <div class="input-group">
-                    <input class="form-control timepicker" placeholder="<?php echo lang('Projects.xin_start_time'); ?>" name="start_time" type="text">
-                    <div class="input-group-append"><span class="input-group-text"><i class="fas fa-clock"></i></span></div>
-                  </div>
-                </div>
-              </div>
-              <div class="col-md-4">
-                <div class="form-group">
-                  <label for="budget_hours"><?php echo lang('Projects.xin_end_time'); ?></label>
-                  <div class="input-group">
-                    <input class="form-control timepicker" placeholder="<?php echo lang('Projects.xin_end_time'); ?>" name="end_time" type="text">
-                    <div class="input-group-append"><span class="input-group-text"><i class="fas fa-clock"></i></span></div>
-                  </div>
-                </div>
-              </div>
-              <div class="col-md-6">
-                <div class="form-group">
-                  <label for="start_date"><?php echo lang('Projects.xin_start_date'); ?> <span class="text-danger">*</span></label>
-                  <div class="input-group">
-                    <input class="form-control date" placeholder="<?php echo lang('Projects.xin_start_date'); ?>" name="start_date" type="text">
-                    <div class="input-group-append"><span class="input-group-text"><i class="fas fa-calendar-alt"></i></span></div>
-                  </div>
-                </div>
-              </div>
-              <div class="col-md-6">
-                <div class="form-group">
-                  <label for="end_date"><?php echo lang('Projects.xin_end_date'); ?> <span class="text-danger">*</span></label>
-                  <div class="input-group">
-                    <input class="form-control date" placeholder="<?php echo lang('Projects.xin_end_date'); ?>" name="end_date" type="text">
-                    <div class="input-group-append"><span class="input-group-text"><i class="fas fa-calendar-alt"></i></span></div>
-                  </div>
-                </div>
-              </div>
-              <div class="col-md-12">
-                <div class="form-group">
-                  <label for="summary"><?php echo lang('Projects.xin_memo'); ?> <span class="text-danger">*</span></label>
-                  <textarea class="form-control" placeholder="<?php echo lang('Projects.xin_memo'); ?>" name="memo" cols="30" rows="2"></textarea>
-                </div>
-              </div>
-              
-            </div>
-          </div>
-          <div class="card-footer text-right">
-            <button type="submit" class="btn btn-primary">
-            <?= lang('Projects.xin_add_timelog'); ?>
-            </button>
-          </div>
-          <?= form_close(); ?>
-          <div class="card user-profile-list">
-                <div class="card-header">
-                  <h5>
-                    <?= lang('Main.xin_list_all'); ?>
-                    <?= lang('Dashboard.xin_project_timelogs'); ?>
-                  </h5>
-                </div>
-                <div class="card-body">
-                  <div class="box-datatable table-responsive">
-                    <table class="datatables-demo table table-striped table-bordered" id="xin_timelogs_table" style="width:100%;">
-                      <thead>
-                        <tr>
-                          <th><?php echo lang('Dashboard.dashboard_employee'); ?></th>
-                          <th><?php echo lang('Projects.xin_start_date'); ?></th>
-                          <th><?php echo lang('Projects.xin_end_date'); ?></th>
-                          <th><?php echo lang('Projects.xin_total_hours'); ?></th>
-                        </tr>
-                      </thead>
-                    </table>
-                  </div>
-                </div>
-              </div>
-        </div>
-        <?php } ?>
-        <div class="tab-pane fade" id="pills-bugs" role="tabpanel" aria-labelledby="pills-bugs-tab">
-          <div class="card-body task-comment">
-            <ul class="media-list p-0">
-              <?php $tn = 0;
-              foreach ($project_bug as $_bug) { ?>
-              <?php $time = Time::parse($_bug['created_at']); ?>
-              <?php $bug_user = $UsersModel->where('user_id', $_bug['employee_id'])->first(); ?>
-              <li class="media" id="bug_option_id_<?= $_bug['project_bug_id']; ?>">
-                <div class="media-left mr-3"> <a href="#!"> <img class="img-fluid media-object img-radius comment-img" src="<?= staff_profile_photo($_bug['employee_id']); ?>" alt=""> </a> </div>
-                <div class="media-body">
-                  <h6 class="media-heading txt-primary">
-                    <?= $bug_user['first_name'] . ' ' . $bug_user['last_name']; ?>
-                    <span class="f-12 text-muted ml-1">
-                    <?= time_ago($_bug['created_at']); ?>
-                    </span></h6>
-                    <?= html_entity_decode($_bug['bug_note']); ?>
-                  <div class="mt-2"><a href="#!" data-field="<?= $_bug['project_bug_id']; ?>" class="delete_bug m-r-10 text-secondary"><i class="fas fa-trash-alt text-danger mr-2"></i>
-                    <?= lang('Main.xin_delete'); ?>
-                    </a></div>
-                </div>
-              </li>
-              <hr class="bug_option_id_<?= $_bug['project_bug_id']; ?>">
-              <?php } ?>
-            </ul>
-            <?php $attributes = array('name' => 'add_bug', 'id' => 'add_bug', 'autocomplete' => 'off'); ?>
-            <?php $hidden = array('token' => $segment_id); ?>
-            <?= form_open('erp/projects/add_bug', $attributes, $hidden); ?>
-            <div class="input-group mb-3">
-              <textarea class="form-control editor" name="description"><?= lang('Projects.xin_post_a_bug'); ?>...</textarea>
-            </div>
-            <div class="card-footer text-right">
-              <button type="submit" class="btn btn-primary">
-              <?= lang('Main.xin_add'); ?>
-              </button>
-            </div>
-            <?= form_close(); ?>
-          </div>
-        </div>
+
         <div class="tab-pane fade" id="pills-tasks" role="tabpanel" aria-labelledby="pills-tasks-tab">
           <div class="row m-b-1 animated fadeInRight">
             <div class="col-md-12">
               <?php if (in_array('task2', staff_role_resource()) || $user_info['user_type'] == 'company') { ?>
-              <div id="add_form" class="collapse add-form <?= $get_animate; ?>" data-parent="#accordion" style="">
+              <div id="add_task_form" class="collapse add-form <?= $get_animate; ?>" data-parent="#accordion" style="">
                 <div class="card">
                   <div id="accordion">
                     <div class="card-header">
                       <h5>
-                        <?= lang('Main.xin_add_new'); ?>
-                        <?= lang('Projects.xin_task'); ?>
+                        <?= lang('Main.xin_add_new'); ?> <?= lang('Projects.xin_task'); ?>
                       </h5>
-                      <div class="card-header-right"> <a  data-toggle="collapse" href="#add_form" aria-expanded="false" class="collapsed btn btn-sm waves-effect waves-light btn-primary m-0"> <i data-feather="minus"></i>
-                        <?= lang('Main.xin_hide'); ?>
-                        </a> </div>
+                      <div class="card-header-right"> 
+                        <a data-toggle="collapse" href="#add_task_form" aria-expanded="false" class="collapsed btn btn-sm waves-effect waves-light btn-primary m-0"> 
+                          <i data-feather="minus"></i> <?= lang('Main.xin_hide'); ?>
+                        </a> 
+                      </div>
                     </div>
                     <?php $attributes = array('name' => 'add_task', 'id' => 'add_task', 'autocomplete' => 'off'); ?>
                     <?php $hidden = array('token' => $segment_id); ?>
@@ -742,7 +546,7 @@ $get_animate = '';
                               <option value=""></option>
                               <?php foreach ($projects as $iprojects) { ?>
                               <?php if ($iprojects['project_id'] == $project_data['project_id']): ?>
-                              <option value="<?= $iprojects['project_id'] ?>" <?php if ($iprojects['project_id'] == $project_data['project_id']): ?> selected="selected"<?php endif; ?>>
+                              <option value="<?= $iprojects['project_id'] ?>" selected="selected">
                               <?= $iprojects['title'] ?>
                               </option>
                               <?php endif; ?>
@@ -765,7 +569,7 @@ $get_animate = '';
                       </div>
                     </div>
                     <div class="card-footer text-right">
-                      <button type="reset" class="btn btn-light" href="#add_form" data-toggle="collapse" aria-expanded="false">
+                      <button type="reset" class="btn btn-light" href="#add_task_form" data-toggle="collapse" aria-expanded="false">
                       <?= lang('Main.xin_reset'); ?>
                       </button>
                       &nbsp;
@@ -778,19 +582,23 @@ $get_animate = '';
                 </div>
               </div>
               <?php } ?>
-              <div class="card user-profile-list">
+              
+              <div class="card user-profile-list mt-3">
                 <div class="card-header">
                   <h5>
-                    <?= lang('Main.xin_list_all'); ?>
-                    <?= lang('Projects.xin_tasks'); ?>
+                    <?= lang('Main.xin_list_all'); ?> <?= lang('Projects.xin_tasks'); ?>
                   </h5>
-                  <div class="card-header-right"> <a  data-toggle="collapse" href="#add_form" aria-expanded="false" class="collapsed btn waves-effect waves-light btn-primary btn-sm m-0"> <i data-feather="plus"></i>
-                    <?= lang('Main.xin_add_new'); ?>
-                    </a> </div>
+                  <?php if (in_array('task2', staff_role_resource()) || $user_info['user_type'] == 'company') { ?>
+                  <div class="card-header-right"> 
+                    <a data-toggle="collapse" href="#add_task_form" aria-expanded="false" class="collapsed btn waves-effect waves-light btn-primary btn-sm m-0"> 
+                      <i data-feather="plus"></i> <?= lang('Main.xin_add_new'); ?>
+                    </a> 
+                  </div>
+                  <?php } ?>
                 </div>
                 <div class="card-body">
                   <div class="box-datatable table-responsive">
-                    <table class="datatables-demo table table-striped table-bordered" id="xin_table" style="width:100%;">
+                    <table class="datatables-demo table table-striped table-bordered" id="xin_project_tasks_table" style="width:100%;">
                       <thead>
                         <tr>
                           <th><?php echo lang('Dashboard.xin_title'); ?></th>
@@ -807,107 +615,7 @@ $get_animate = '';
             </div>
           </div>
         </div>
-        <div class="tab-pane fade" id="pills-files" role="tabpanel" aria-labelledby="pills-files-tab">
-          <div class="card-body">
-            <div class="list-group list-group-flush list-pills border-bottom">
-              <?php foreach ($project_files as $_files) { ?>
-              <?php $file_user = $UsersModel->where('user_id', $_files['employee_id'])->first(); ?>
-              <div class="list-group-item list-group-item-action d-block py-3 file_option_id_<?= $_files['project_file_id']; ?>">
-                <div class="row" id="file_option_id_<?= $_files['project_file_id']; ?>">
-                  <div class="col-auto pr-0"> <img src="<?= staff_profile_photo($_files['employee_id']); ?>" class="img-radius wid-40" alt="User-Profile-Image"> </div>
-                  <div class="col"> <a href="#!">
-                    <h6 class="mb-0">
-                      <?= $_files['file_title']; ?>
-                      <span class="f-12 text-muted ml-1">
-                      <?= time_ago($_files['created_at']); ?>
-                      </span> </h6>
-                    </a> <small class="mb-0 text-muted"> <?php echo lang('Main.xin_by'); ?>: <a href="#!" class="text-muted font-weight-bold text-h-primary">
-                    <?= $file_user['first_name'] . ' ' . $file_user['last_name']; ?>
-                    </a> </small>
-                    <div class="row justify-content-between">
-                      <div class="col-auto mt-2"> <a href="<?php echo site_url('download') ?>?type=project_files&filename=<?php echo uencode($_files['attachment_file']); ?>" class="text-secondary"><i class="fas fa-download m-r-5"></i> <?php echo lang('Main.xin_download'); ?></a> </div>
-                      <div class="col-auto mt-2">
-                        <ul class="list-inline mb-0">
-                          <li class="list-inline-item"><a href="#!" data-field="<?= $_files['project_file_id']; ?>" class="delete_file text-body text-h-primary"><i class="fas fa-trash-alt text-danger mr-2"></i><span><?php echo lang('Main.xin_delete'); ?></span></a></li>
-                        </ul>
-                      </div>
-                    </div>
-                  </div>
-                </div>
-              </div>
-              <?php } ?>
-            </div>
-            <?php $attributes = array('name' => 'add_attachment', 'id' => 'add_attachment', 'autocomplete' => 'off'); ?>
-            <?php $hidden = array('token' => $segment_id); ?>
-            <?= form_open('erp/projects/add_attachment', $attributes, $hidden); ?>
-            <div class="bg-white">
-              <div class="row mt-4">
-                <div class="col-md-6">
-                  <div class="form-group">
-                    <label for="task_name"><?php echo lang('Dashboard.xin_title'); ?> <span class="text-danger">*</span></label>
-                    <input class="form-control" placeholder="<?php echo lang('Dashboard.xin_title'); ?>" name="file_name" type="text" value="">
-                  </div>
-                </div>
-                <div class="col-md-6">
-                  <div class="form-group">
-                    <fieldset class="form-group">
-                      <label for="logo"><?php echo lang('Main.xin_attachment'); ?> <span class="text-danger">*</span></label>
-                      <input type="file" class="form-control-file" id="attachment_file" name="attachment_file">
-                      <small>
-                      <?= lang('Main.xin_company_file_type'); ?>
-                      </small>
-                    </fieldset>
-                  </div>
-                </div>
-              </div>
-            </div>
-          </div>
-          <div class="card-footer text-right">
-            <button type="submit" class="btn btn-primary">
-            <?= lang('Projects.xin_add_file'); ?>
-            </button>
-          </div>
-          <?= form_close(); ?>
         </div>
-        <div class="tab-pane fade" id="pills-notes" role="tabpanel" aria-labelledby="pills-notes-tab">
-          <div class="card-body task-comment">
-            <ul class="media-list p-0">
-              <?php $tn = 0;
-              foreach ($project_notes as $_note) { ?>
-              <?php $time = Time::parse($_note['created_at']); ?>
-              <?php $note_user = $UsersModel->where('user_id', $_note['employee_id'])->first(); ?>
-              <li class="media" id="note_option_id_<?= $_note['project_note_id']; ?>">
-                <div class="media-left mr-3"> <a href="#!"> <img class="img-fluid media-object img-radius comment-img" src="<?= staff_profile_photo($_note['employee_id']); ?>" alt=""> </a> </div>
-                <div class="media-body">
-                  <h6 class="media-heading txt-primary">
-                    <?= $note_user['first_name'] . ' ' . $note_user['last_name']; ?>
-                    <span class="f-12 text-muted ml-1">
-                    <?= time_ago($_note['created_at']); ?>
-                    </span></h6>
-                  <p>
-                    <?= $_note['project_note']; ?>
-                  </p>
-                  <div class="m-t-10"> <span><a href="#!" data-field="<?= $_note['project_note_id']; ?>" class="delete_note m-r-10 text-secondary"><i class="fas fa-trash-alt text-danger mr-2"></i>
-                    <?= lang('Main.xin_delete'); ?>
-                    </a></span><span></span> </div>
-                </div>
-              </li>
-              <hr class="note_option_id_<?= $_note['project_note_id']; ?>">
-              <?php } ?>
-            </ul>
-            <?php $attributes = array('name' => 'add_note', 'id' => 'add_note', 'autocomplete' => 'off'); ?>
-            <?php $hidden = array('token' => $segment_id); ?>
-            <?= form_open('erp/projects/add_note', $attributes, $hidden); ?>
-            <div class="input-group mb-3">
-              <input type="text" name="description" class="form-control" placeholder="<?= lang('Projects.xin_post_a_note'); ?>...">
-              <div class="input-group-append">
-                <button class="btn waves-effect waves-light btn-primary btn-icon" type="submit"><i class="fa fa-plus"></i></button>
-              </div>
-            </div>
-            <?= form_close(); ?>
-          </div>
-        </div> -->
-      </div>
     </div>
   </div>
 </div>
@@ -917,11 +625,16 @@ $get_animate = '';
   setTimeout(() => {
     $('.alert').alert('close');
   }, 4000);
+
+  // Initialize the Tasks Datatable correctly for this specific project
+  $(document).ready(function(){
+      var project_id = $('#project_id').val();
+      $('#xin_project_tasks_table').DataTable({
+          "ajax": {
+              url : "<?= site_url('erp/projects/project_tasks_list') ?>",
+              type : 'GET',
+              data : { project_val: project_id }
+          }
+      });
+  });
 </script>
-<?php
-$project_data = isset($project_data) ? $project_data : null;
-if (!$project_data) {
-  echo '<div class="alert alert-danger">Data project tidak ditemukan.</div>';
-  return;
-}
-?>

@@ -52,30 +52,28 @@ class Roles extends BaseController
 		$data['subview'] = view('erp/staff_roles/staff_role_list', $data);
 		return view('erp/layout/layout_main', $data); //page load
 	}
+	
 	// |||add record|||
 	public function add_role()
 	{
-
 		$validation =  \Config\Services::validation();
 		$session = \Config\Services::session();
 		$request = \Config\Services::request();
 		$usession = $session->get('sup_username');
+		
 		if ($this->request->getPost('type') === 'add_record') {
 			$Return = array('result' => '', 'error' => '', 'csrf_hash' => '');
 			$Return['csrf_hash'] = csrf_hash();
+			
 			// set rules
 			$rules = [
 				'role_name' => [
 					'rules'  => 'required',
-					'errors' => [
-						'required' => lang('Users.xin_role_error_role_name')
-					]
+					'errors' => [ 'required' => lang('Users.xin_role_error_role_name') ]
 				],
 				'role_access' => [
 					'rules'  => 'required',
-					'errors' => [
-						'required' => lang('Users.xin_role_error_access')
-					]
+					'errors' => [ 'required' => lang('Users.xin_role_error_access') ]
 				]
 			];
 
@@ -91,16 +89,21 @@ class Roles extends BaseController
 					}
 				}
 			} else {
-				$role_name = $this->request->getPost('role_name', FILTER_SANITIZE_STRING);
-				$role_access = $this->request->getPost('role_access', FILTER_SANITIZE_STRING);
-				$role_resources = implode(',', $this->request->getPost('role_resources', FILTER_SANITIZE_STRING));
+				// FIX: Use Safe Filter
+				$role_name = $this->request->getPost('role_name', FILTER_SANITIZE_FULL_SPECIAL_CHARS);
+				$role_access = $this->request->getPost('role_access', FILTER_SANITIZE_FULL_SPECIAL_CHARS);
+				
+				// Handle Resources Array
+				$resources = $this->request->getPost('role_resources');
+				$role_resources = '';
+				if(!empty($resources) && is_array($resources)) {
+					$role_resources = implode(',', $resources);
+				}
+				
 				$UsersModel = new UsersModel();
 				$user_info = $UsersModel->where('user_id', $usession['sup_user_id'])->first();
-				if ($user_info['user_type'] == 'staff') {
-					$company_id = $user_info['company_id'];
-				} else {
-					$company_id = $usession['sup_user_id'];
-				}
+				$company_id = ($user_info['user_type'] == 'staff') ? $user_info['company_id'] : $usession['sup_user_id'];
+				
 				$data = [
 					'role_name' => $role_name,
 					'company_id'  => $company_id,
@@ -126,30 +129,27 @@ class Roles extends BaseController
 			exit;
 		}
 	}
+	
+	// |||update record|||
 	public function update_role()
 	{
-
 		$validation =  \Config\Services::validation();
 		$session = \Config\Services::session();
 		$request = \Config\Services::request();
 		$usession = $session->get('sup_username');
+		
 		if ($this->request->getPost('type') === 'edit_record') {
 			$Return = array('result' => '', 'error' => '', 'csrf_hash' => '');
 			$Return['csrf_hash'] = csrf_hash();
-			// set rules
-			// set rules
+			
 			$rules = [
 				'role_name' => [
 					'rules'  => 'required',
-					'errors' => [
-						'required' => lang('Users.xin_role_error_role_name')
-					]
+					'errors' => [ 'required' => lang('Users.xin_role_error_role_name') ]
 				],
 				'role_access' => [
 					'rules'  => 'required',
-					'errors' => [
-						'required' => lang('Users.xin_role_error_access')
-					]
+					'errors' => [ 'required' => lang('Users.xin_role_error_access') ]
 				]
 			];
 
@@ -165,10 +165,17 @@ class Roles extends BaseController
 					}
 				}
 			} else {
-				$role_name = $this->request->getPost('role_name', FILTER_SANITIZE_STRING);
-				$role_access = $this->request->getPost('role_access', FILTER_SANITIZE_STRING);
-				$id = udecode($this->request->getPost('token', FILTER_SANITIZE_STRING));
-				$role_resources = implode(',', $this->request->getPost('role_resources', FILTER_SANITIZE_STRING));
+				// FIX: Use Safe Filter
+				$role_name = $this->request->getPost('role_name', FILTER_SANITIZE_FULL_SPECIAL_CHARS);
+				$role_access = $this->request->getPost('role_access', FILTER_SANITIZE_FULL_SPECIAL_CHARS);
+				$id = udecode($this->request->getPost('token', FILTER_SANITIZE_FULL_SPECIAL_CHARS));
+				
+				// Handle Resources Array
+				$resources = $this->request->getPost('role_resources');
+				$role_resources = '';
+				if(!empty($resources) && is_array($resources)) {
+					$role_resources = implode(',', $resources);
+				}
 
 				$data = [
 					'role_name' => $role_name,
@@ -193,6 +200,7 @@ class Roles extends BaseController
 			exit;
 		}
 	}
+	
 	// read record
 	public function read_role()
 	{
@@ -208,16 +216,15 @@ class Roles extends BaseController
 			return redirect()->to(site_url('erp/login'));
 		}
 	}
+	
 	// record list
 	public function staff_roles_list()
 	{
-
 		$session    = \Config\Services::session();
 		$usession   = $session->get('sup_username');
 		$RolesModel = new RolesModel();
 		$UsersModel = new UsersModel();
 
-		// ambil user & roles sesuai tipe
 		$user_info = $UsersModel->where('user_id', $usession['sup_user_id'])->first();
 		if ($user_info['user_type'] === 'staff') {
 			$roles = $RolesModel
@@ -231,7 +238,7 @@ class Roles extends BaseController
 				->findAll();
 		}
 
-		// mapping top-level resource key => label
+		// Resource Mapping
 		$main_resources = [
 			'attendance'           => lang('Dashboard.left_attendance'),
 			'hr_projects'          => lang('Dashboard.left_projects'),
@@ -280,11 +287,13 @@ class Roles extends BaseController
 			'coin' 				   => lang('Dashboard.left_coin'),
 			'user_login' 		   => lang('Dashboard.left_login'),
 			'rent_plan'            => lang('Dashboard.rent_plan'),
+			'creative_status'      => 'Creative Ideas: Status Field', // Added this so it shows in list!
+			'pass_account'         => 'Password: Account Tab',
+            'pass_services'        => 'Password: Services Tab',
 		];
 
 		$data = [];
 		foreach ($roles as $r) {
-			// tombol edit / delete
 			$edit = '<span data-toggle="tooltip" title="' . lang('Main.xin_edit') . '">'
 				. '<button class="btn btn-sm btn-light-primary" data-toggle="modal" '
 				. 'data-target=".edit-modal-data" data-field_id="' . uencode($r['role_id']) . '">'
@@ -295,12 +304,8 @@ class Roles extends BaseController
 				. '<i class="feather icon-trash-2"></i></button></span>';
 			$combhr = $edit . $delete;
 
-			// akses menu (All / Custom)
-			$role_access = ($r['role_access'] == 1)
-				? lang('Users.xin_role_all_menu')
-				: lang('Users.xin_role_cmenu');
+			$role_access = ($r['role_access'] == 1) ? lang('Users.xin_role_all_menu') : lang('Users.xin_role_cmenu');
 
-			// explode CSV role_resources, filter & map only top-level
 			$resources_display = '';
 			if (!empty($r['role_resources'])) {
 				$keys = explode(',', $r['role_resources']);
@@ -310,12 +315,10 @@ class Roles extends BaseController
 						$labels[] = $main_resources[$key];
 					}
 				}
-				// PERUBAHAN DI SINI: Urutkan resource secara alfabetis
 				sort($labels);
 				$resources_display = implode(', ', $labels);
 			}
 
-			// bangun row
 			$role_name = '
                 ' . $r['role_name'] . '
                 <div class="overlay-edit">' . $combhr . '</div>
@@ -327,20 +330,19 @@ class Roles extends BaseController
 			];
 		}
 
-		// output JSON untuk datatables
 		return $this->response->setJSON(['data' => $data]);
 	}
+	
 	// delete record
 	public function delete_role()
 	{
-
 		if ($this->request->getPost('type') == 'delete_record') {
-			/* Define return | here result is used to return user data and error for error message */
 			$Return = array('result' => '', 'error' => '', 'csrf_hash' => '');
 			$session = \Config\Services::session();
 			$request = \Config\Services::request();
 			$usession = $session->get('sup_username');
-			$id = udecode($this->request->getPost('_token', FILTER_SANITIZE_STRING));
+			// FIX: Replaced FILTER_SANITIZE_STRING
+			$id = udecode($this->request->getPost('_token', FILTER_SANITIZE_FULL_SPECIAL_CHARS));
 			$Return['csrf_hash'] = csrf_hash();
 			$RolesModel = new RolesModel();
 			$UsersModel = new UsersModel();

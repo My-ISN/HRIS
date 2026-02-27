@@ -4,46 +4,139 @@ use App\Models\SystemModel;
 use App\Models\UsersModel;
 use App\Models\LanguageModel;
 use App\Models\TasksModel;
-use App\Models\ProjectsModel;
+use App\Models\ProjectsModel; // FIXED: Single 'S'
+use App\Models\UsersDetailsModel;
+use App\Models\DepartmentModel;
+
+// Load Helpers to prevent errors
+helper(['url', 'file', 'form', 'main', 'erp']);
 
 $SystemModel = new SystemModel();
 $UsersModel = new UsersModel();
 $LanguageModel = new LanguageModel();
+$ProjectsModel = new ProjectsModel(); // FIXED: Single 'S'
 $TasksModel = new TasksModel();
-$ProjectsModel = new ProjectsModel();
+$UsersDetailsModel = new UsersDetailsModel();
+$DepartmentModel = new DepartmentModel();
 
 $session = \Config\Services::session();
 $usession = $session->get('sup_username');
 $router = service('router');
 $xin_system = $SystemModel->where('setting_id', 1)->first();
-$user = $UsersModel->where('user_id', $usession['sup_user_id'])->first();
 $locale = service('request')->getLocale();
-
 $user_info = $UsersModel->where('user_id', $usession['sup_user_id'])->first();
-if ($user_info['user_type'] == 'staff') {
+$user_detail = $UsersDetailsModel->where('user_id', $user_info['user_id'])->first();
+$department_id = $user_detail['department_id'] ?? 0;
+
+
+$get_animate = '';
+
+if ($user_info['user_type'] == 'company') {
   $id = $usession['sup_user_id'];
-  $get_tasks = $TasksModel->where('company_id', $user_info['company_id'])->where("assigned_to like '%$id,%' or assigned_to like '%,$id%' or assigned_to = '$id' or created_by = '$id'")->paginate(9);
+  $projects = $ProjectsModel->where('company_id', $usession['sup_user_id'])->findAll();
+
+  // PAGINATION SET TO 6
+  $get_tasks = $TasksModel->where('company_id', $user_info['company_id'])->where("assigned_to like '%$id,%' or assigned_to like '%,$id%' or assigned_to = '$id' or created_by = '$id'")->paginate(6);
+  
   $total_tasks = $TasksModel->where('company_id', $user_info['company_id'])->orderBy('task_id', 'ASC')->countAllResults();
   $not_started = $TasksModel->where('company_id', $user_info['company_id'])->where('task_status', 0)->countAllResults();
   $in_progress = $TasksModel->where('company_id', $user_info['company_id'])->where('task_status', 1)->countAllResults();
   $completed = $TasksModel->where('company_id', $user_info['company_id'])->where('task_status', 2)->countAllResults();
   $cancelled = $TasksModel->where('company_id', $user_info['company_id'])->where('task_status', 3)->countAllResults();
   $hold = $TasksModel->where('company_id', $user_info['company_id'])->where('task_status', 4)->countAllResults();
-  $projects = $ProjectsModel->where('company_id', $user_info['company_id'])->findAll();
   $pager = $TasksModel->pager;
 } else {
-  $projects = $ProjectsModel->where('company_id', $usession['sup_user_id'])->findAll();
-  $get_tasks = $TasksModel->where('company_id', $usession['sup_user_id'])->orderBy('task_id', 'ASC')->paginate(9);
-  $total_tasks = $TasksModel->where('company_id', $usession['sup_user_id'])->orderBy('task_id', 'ASC')->countAllResults();
-  $not_started = $TasksModel->where('company_id', $usession['sup_user_id'])->where('task_status', 0)->countAllResults();
-  $in_progress = $TasksModel->where('company_id', $usession['sup_user_id'])->where('task_status', 1)->countAllResults();
-  $completed = $TasksModel->where('company_id', $usession['sup_user_id'])->where('task_status', 2)->countAllResults();
-  $cancelled = $TasksModel->where('company_id', $usession['sup_user_id'])->where('task_status', 3)->countAllResults();
-  $hold = $TasksModel->where('company_id', $usession['sup_user_id'])->where('task_status', 4)->countAllResults();
+  // Ambil detail user dan departemennya
+  $user_detail = $UsersDetailsModel->where('user_id', $user_info['user_id'])->first();
+
+  // Cek apakah user memiliki akses task9
+  $has_task9_access = in_array('task9', staff_role_resource());
+
+  // Jika punya akses task9 → ambil semua user di departemennya
+  // Jika tidak → hanya ambil ID user itu sendiri
+  if ($has_task9_access && $department_id != 0) {
+    $dept_users_details = $UsersDetailsModel->where('department_id', $department_id)->findAll();
+    $staff_user_ids = array_column($dept_users_details, 'user_id');
+  } else {
+    $staff_user_ids = [$user_info['user_id']];
+  }
+
+  // Inisialisasi count
+  $total_projects = 0;
+  $not_started = 0;
+  $in_progress = 0;
+  $completed = 0;
+  $cancelled = 0;
+  $hold = 0;
+
+  // Ambil semua task
+  $all_tasks = $TasksModel->findAll();
+
+  foreach ($all_tasks as $task) {
+    if (empty($task['assigned_to'])) {
+      continue;
+    }
+
+    $assigned_ids = array_map('trim', explode(',', $task['assigned_to']));
+
+    if (array_intersect($assigned_ids, $staff_user_ids)) {
+      $total_projects++;
+      switch ((string)$task['task_status']) {
+        case '0':
+          $not_started++;
+          break;
+        case '1':
+          $in_progress++;
+          break;
+        case '2':
+          $completed++;
+          break;
+        case '3':
+          $cancelled++;
+          break;
+        case '4':
+          $hold++;
+          break;
+      }
+    }
+  }
+
+  // 🔍 Filter proyek
+  $project_user_ids = $staff_user_ids;
+
+  $projects = [];
+  // Use the Model defined at the top
+  $all_projects = $ProjectsModel->where('company_id', $user_info['company_id'])->orderBy('project_id', 'DESC')->findAll();
+
+  foreach ($all_projects as $proj) {
+    $assigned_ids = array_map('trim', explode(',', $proj['assigned_to']));
+    if (array_intersect($assigned_ids, $project_user_ids)) {
+      $projects[] = $proj;
+    }
+  }
+  
+  // PAGINATION FOR STAFF
+  $id = $usession['sup_user_id'];
+  $where_assigned = "(assigned_to LIKE '$id,%' OR assigned_to LIKE '%,$id,%' OR assigned_to LIKE '%,$id' OR assigned_to = '$id')";
+  
+  // PAGINATION SET TO 6
+  $get_tasks = $TasksModel->where($where_assigned)->orderBy('task_id', 'ASC')->paginate(6);
   $pager = $TasksModel->pager;
 }
-$get_animate = '';
+
+if ($user_info['user_type'] != 'company') {
+  $staff_info = $UsersModel
+    ->join('ci_erp_users_details', 'ci_erp_users_details.user_id = ci_erp_users.user_id')
+    ->where('ci_erp_users_details.department_id', $department_id)
+    ->findAll();
+} else {
+  $staff_info = $UsersModel->where('user_type', 'staff')->findAll();
+}
+$user_detail = $UsersDetailsModel->where('user_id', $user_info['user_id'])->first();
+$department = $DepartmentModel->where('department_id', $department_id)->first();
+
 ?>
+
 
 <div id="smartwizard-2" class="border-bottom smartwizard-example sw-main sw-theme-default mt-2">
   <ul class="nav nav-tabs step-anchor">
@@ -166,29 +259,11 @@ $get_animate = '';
     </div>
   </div>
 </div>
-<div class="row">
-  <!-- [ task-board-right ] start -->
-  <div class="col-xl-12 col-lg-12 filter-bar">
-    <nav class="navbar m-b-30 p-10">
-      <ul class="nav">
-        <li class="nav-item dropdown"> <a class="nav-link text-secondary" href="#" id="bydate" data-toggle="dropdown" aria-haspopup="true" aria-expanded="false"><strong>
-              <?= lang('Main.xin_list_all'); ?>
-              <?= lang('Projects.xin_tasks'); ?>
-            </strong></a> </li>
-      </ul>
-      <div class="nav-item nav-grid f-view"> <span class="m-r-15">
-          <?= lang('Projects.xin_view_mode'); ?>
-          :</span> <a href="<?= site_url() . 'erp/tasks-list'; ?>" class="btn btn-sm waves-effect waves-light btn-primary btn-icon m-0" data-toggle="tooltip" data-placement="top" title="<?= lang('Projects.xin_list_view'); ?>"> <i class="fas fa-list-ul"></i> </a> <a href="<?= site_url() . 'erp/tasks-grid'; ?>" class="btn btn-sm waves-effect waves-light btn-primary btn-icon m-0" data-toggle="tooltip" data-placement="top" title="<?= lang('Projects.xin_grid_view'); ?>"> <i class="fas fa-th-large"></i> </a>
-        <?php if (in_array('task2', staff_role_resource()) || $user_info['user_type'] == 'company') { ?>
-          <a data-toggle="collapse" href="#add_form" aria-expanded="false" class="collapsed btn waves-effect waves-light btn-primary btn-sm m-0"> <i data-feather="plus"></i>
-            <?= lang('Projects.xin_add_task'); ?>
-          </a>
-        <?php } ?>
-      </div>
-    </nav>
+<div class="row m-b-1 animated fadeInRight">
+  <div class="col-md-12">
     <?php if (in_array('task2', staff_role_resource()) || $user_info['user_type'] == 'company') { ?>
-      <div id="add_form" class="collapse add-form" data-parent="#accordion" style="">
-        <div class="card">
+      <div id="add_form" class="collapse add-form <?= $get_animate; ?>" data-parent="#accordion" style="">
+        <div class="card mb-2">
           <div id="accordion">
             <div class="card-header">
               <h5>
@@ -250,12 +325,47 @@ $get_animate = '';
                     </select>
                   </div>
                 </div>
+
                 <div class="col-md-6">
                   <div class="form-group">
                     <label for="summary"><?php echo lang('Main.xin_summary'); ?> <span class="text-danger">*</span></label>
                     <textarea class="form-control" placeholder="<?php echo lang('Main.xin_summary'); ?>" name="summary" cols="30" rows="1" id="summary"></textarea>
                   </div>
                 </div>
+
+                <div class="col-md-12">
+                  <div class="form-group" id="employee_ajax">
+                    <label for="employee"><?php echo lang('Projects.xin_project_users'); ?></label>
+
+                    <div class="mb-2">
+                      <button type="button" id="selectAllUsers" class="btn btn-primary">Select All</button>
+                    </div>
+
+                    <select multiple name="assigned_to[]" class="form-control" data-plugin="select_hrm" data-placeholder="<?php echo lang('Projects.xin_project_users'); ?>">
+                      <option value=""></option>
+                      <?php foreach ($staff_info as $staff) { ?>
+                        <option value="<?= $staff['user_id'] ?>">
+                          <?= $staff['first_name'] . ' ' . $staff['last_name'] ?>
+                        </option>
+                      <?php } ?>
+                    </select>
+                  </div>
+                </div>
+
+
+                <script>
+                  document.getElementById('selectAllUsers').addEventListener('click', function() {
+                    var sel = document.querySelector('#employee_ajax select[name="assigned_to[]"]');
+                    if (!sel) return;
+                    Array.from(sel.options).forEach(function(opt) {
+                      opt.selected = true;
+                    });
+                    sel.dispatchEvent(new Event('change', {
+                      bubbles: true
+                    }));
+                  });
+                </script>
+
                 <div class="col-md-12">
                   <div class="form-group">
                     <label for="description"><?php echo lang('Projects.xin_description'); ?></label>
@@ -278,109 +388,36 @@ $get_animate = '';
         </div>
       </div>
     <?php } ?>
-    <div class="row">
-      <?php $i = 1;
-      foreach ($get_tasks as $r) { ?>
-        <?php
-        $start_date = set_date_format($r['start_date']);
-        $end_date = set_date_format($r['end_date']);
-        // task status			
-        if ($r['task_status'] == 0) {
-          $status = '<button class="btn waves-effect waves-light btn-light-warning btn-sm" type="button">' . lang('Projects.xin_not_started') . '</button>';
-        } else if ($r['task_status'] == 1) {
-          $status = '<button class="btn waves-effect waves-light btn-light-primary btn-sm" type="button">' . lang('Projects.xin_in_progress') . '</button>';
-        } else if ($r['task_status'] == 2) {
-          $status = '<button class="btn waves-effect waves-light btn-light-success btn-sm" type="button">' . lang('Projects.xin_completed') . '</button>';
-        } else if ($r['task_status'] == 3) {
-          $status = '<button class="btn waves-effect waves-light btn-light-danger btn-sm" type="button">' . lang('Projects.xin_project_cancelled') . '</button>';
-        } else {
-          $status = '<button class="btn waves-effect waves-light btn-light-danger btn-sm" type="button">' . lang('Projects.xin_project_hold') . '</button>';
-        }
-        // task progress
-        if ($r['task_progress'] <= 20) {
-          $progress_class = 'progress-bar bg-danger';
-        } else if ($r['task_progress'] > 20 && $r['task_progress'] <= 50) {
-          $progress_class = 'progress-bar bg-warning';
-        } else if ($r['task_progress'] > 50 && $r['task_progress'] <= 75) {
-          $progress_class = 'progress-bar bg-info';
-        } else {
-          $progress_class = 'progress-bar bg-success';
-        }
-        //assigned user
-        $assigned_to = explode(',', $r['assigned_to']);
-        ?>
-        <div class="col-md-4 col-sm-12">
-          <div class="card card-border-c-blue">
-            <div class="card-header"> <a href="<?= site_url('erp/task-detail') . '/' . uencode($r['task_id']); ?>" class="text-secondary">#
-                <?= $i; ?>
-                .
-                <?= $r['task_name']; ?>
-              </a> <span class="label label-primary float-right">
-                <?= $start_date; ?>
-              </span> </div>
-            <div class="card-body card-task">
-              <div class="row">
-                <div class="col-sm-12">
-                  <p class="task-detail">
-                    <?= substr($r['summary'], 0, 70); ?>
-                  </p>
-                  <p class="task-due"><strong>
-                      <?= lang('Invoices.xin_due'); ?>
-                      : </strong><strong class="label label-primary">
-                      <?= $end_date; ?>
-                    </strong></p>
-                </div>
-                <div class="col-sm-12">
-                  <div class="progress" style="height: 10px;">
-                    <div class="<?= $progress_class; ?>" role="progressbar" style="width: <?= $r['task_progress']; ?>%;" aria-valuenow="<?= $r['task_progress']; ?>" aria-valuemin="0" aria-valuemax="100">
-                      <?= $r['task_progress']; ?>
-                      %</div>
-                  </div>
-                </div>
-              </div>
-              <hr>
-              <div class="task-list-table">
-                <?= multi_user_profile_photo($assigned_to); ?>
-                <a href="#!"><i class="fas fa-plus"></i></a>
-              </div>
-              <div class="task-board" style="float: inherit;">
-                <div class="dropdown-secondary dropdown"> <a href="<?= site_url('erp/task-detail') . '/' . uencode($r['task_id']); ?>">
-                    <?= $status ?>
-                  </a> </div>
-                <div class="dropdown-secondary dropdown"> <a href="<?= site_url('erp/task-detail') . '/' . uencode($r['task_id']); ?>">
-                    <button class="btn waves-effect waves-light btn-primary btn-sm b-none txt-muted" type="button"><i data-toggle="tooltip" data-placement="top" title="<?= lang('Projects.xin_view_task'); ?>" class="fas fa-eye m-0"></i></button>
-                  </a> </div>
-                <div class="dropdown-secondary dropdown">
-                  <button class="btn waves-effect waves-light btn-primary btn-sm dropdown-toggle b-none txt-muted" type="button" id="dropdown3" data-toggle="dropdown" aria-haspopup="true" aria-expanded="false"><i
-                      class="fas fa-bars"></i></button>
-                  <div class="dropdown-menu" aria-labelledby="dropdown3" data-dropdown-in="fadeIn" data-dropdown-out="fadeOut"> <a class="dropdown-item" href="<?= site_url('erp/task-detail') . '/' . uencode($r['task_id']); ?>"> <i class="feather icon-eye"></i>
-                      <?= lang('Projects.xin_view_task'); ?>
-                    </a>
-                    <?php if (in_array('task2', staff_role_resource()) || $user_info['user_type'] == 'company') { ?>
-                      <a class="dropdown-item" href="<?= site_url('erp/task-detail') . '/' . uencode($r['task_id']); ?>?type=edit"> <i class="feather icon-edit"></i>
-                        <?= lang('Projects.xin_edit_task'); ?>
-                      </a>
-                    <?php } ?>
-                    <?php if (in_array('task4', staff_role_resource()) || $user_info['user_type'] == 'company') { ?>
-                      <div class="dropdown-divider"></div>
-                      <a href="#!" class="dropdown-item delete" data-toggle="modal" data-target=".delete-modal" data-record-id="<?= uencode($r['task_id']); ?>"><i class="feather icon-trash-2"></i>
-                        <?= lang('Projects.xin_remove_task'); ?>
-                      </a>
-                    <?php } ?>
-                  </div>
-                </div>
-                <div class="dropdown-secondary dropdown"> </div>
-              </div>
-            </div>
-          </div>
+    <div class="card user-profile-list">
+      <div class="card-header">
+        <h5>
+          <?= lang('Main.xin_list_all'); ?>
+          <?= lang('Projects.xin_tasks'); ?>
+        </h5>
+        <div class="card-header-right"> <a href="<?= site_url() . 'erp/tasks-grid'; ?>" class="btn btn-sm waves-effect waves-light btn-primary btn-icon m-0" data-toggle="tooltip" data-placement="top" title="<?= lang('Projects.xin_grid_view'); ?>"> <i class="fas fa-th-large"></i> </a>
+          <?php if (in_array('task2', staff_role_resource()) || $user_info['user_type'] == 'company') { ?>
+            <a data-toggle="collapse" href="#add_form" aria-expanded="false" class="collapsed btn waves-effect waves-light btn-primary btn-sm m-0"> <i data-feather="plus"></i>
+              <?= lang('Main.xin_add_new'); ?>
+            </a>
+          <?php } ?>
         </div>
-      <?php $i++;
-      } ?>
+      </div>
+      <div class="card-body">
+        <div class="box-datatable table-responsive">
+          <table class="datatables-demo table table-striped table-bordered" id="xin_table">
+            <thead>
+              <tr>
+                <th><?php echo lang('Dashboard.xin_title'); ?></th>
+                <th><i class="fa fa-user"></i> <?php echo lang('Projects.xin_project_users'); ?></th>
+                <th><i class="fa fa-calendar"></i> <?php echo lang('Projects.xin_start_date'); ?></th>
+                <th><i class="fa fa-calendar"></i> <?php echo lang('Projects.xin_end_date'); ?></th>
+                <th><?php echo lang('Projects.xin_status'); ?></th>
+                <th><?php echo lang('Projects.dashboard_xin_progress'); ?></th>
+              </tr>
+            </thead>
+          </table>
+        </div>
+      </div>
     </div>
   </div>
-  <!-- [ task-board-right ] end -->
-</div>
-<hr>
-<div class="p-2">
-  <?= $pager->links() ?>
 </div>

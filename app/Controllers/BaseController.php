@@ -27,7 +27,7 @@ class BaseController extends Controller
 	 *
 	 * @var array
 	 */
-	protected $helpers = ['form', 'html', 'inflector', 'number', 'security', 'text', 'url', 'string', 'main', 'filesystem', 'encrypt', 'timehr'];
+	protected $helpers = ['form', 'html', 'inflector', 'number', 'security', 'text', 'url', 'string', 'main', 'filesystem', 'encrypt', 'timehr', 'activity_log'];
 
 	/**
 	 * Constructor.

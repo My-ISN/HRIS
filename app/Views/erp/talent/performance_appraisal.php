@@ -138,7 +138,7 @@ if($user_info['user_type'] == 'staff'){
           </div>
         </div>
         <div class="row m-b-1">
-          <div class="col-md-6 mx-auto table-border-style">
+          <div class="col-md-12 mx-auto table-border-style">
             <div class="table-responsive">
               <table class="table table-borderless">
                 <thead>
@@ -167,7 +167,7 @@ if($user_info['user_type'] == 'staff'){
               </table>
             </div>
           </div>
-          <div class="col-md-8 mx-auto">
+          <div class="col-md-12 mx-auto">
             <div class="table-responsive">
               <table class="table table-borderless">
                 <thead>

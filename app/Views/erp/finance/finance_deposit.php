@@ -1,4 +1,7 @@
 <?php
+// [FIX] Force Timezone to Indonesia
+date_default_timezone_set('Asia/Jakarta');
+
 use App\Models\SystemModel;
 use App\Models\UsersModel;
 use App\Models\LanguageModel;
@@ -106,7 +109,9 @@ $get_animate = '';
                   <select name="account_id" class="form-control" data-plugin="select_hrm" data-placeholder="<?= lang('Employees.xin_account_title');?>">
                     <option value=""></option>
                     <?php foreach($accounts as $iaccounts) {?>
-                    <option value="<?php echo $iaccounts['account_id'];?>"><?php echo $iaccounts['account_name'];?></option>
+                    <option value="<?php echo $iaccounts['account_id'];?>" <?php if(strtoupper($iaccounts['account_name']) == 'BANK BNI') echo 'selected'; ?>>
+                        <?php echo $iaccounts['account_name'];?>
+                    </option>
                     <?php } ?>
                   </select>
                 </div>
@@ -120,9 +125,7 @@ $get_animate = '';
                     <div class="input-group-prepend"><span class="input-group-text">
                       <?= $xin_system['default_currency'];?>
                       </span></div>
-                    <!-- Input untuk ditampilkan ke user dengan pemisah titik -->
                     <input class="form-control" id="amountDisplay" type="text" placeholder="<?= lang('Invoices.xin_amount');?>">
-                    <!-- Input tersembunyi untuk menyimpan nilai tanpa format ke database -->
                     <input type="hidden" id="amount" name="amount">
                   </div>
                 </div>
@@ -133,7 +136,7 @@ $get_animate = '';
                     <?= lang('Main.xin_e_details_date');?> <span class="text-danger">*</span>
                   </label>
                   <div class="input-group">
-                    <input class="form-control date" placeholder="<?php echo date('Y-m-d');?>" name="deposit_date" type="text">
+                    <input class="form-control date" value="<?php echo date('Y-m-d');?>" placeholder="<?php echo date('Y-m-d');?>" name="deposit_date" type="text">
                     <div class="input-group-append"><span class="input-group-text"><i class="fas fa-calendar-alt"></i></span></div>
                   </div>
                 </div>
@@ -175,7 +178,9 @@ $get_animate = '';
                   <select name="payer_id" class="form-control" data-plugin="select_hrm" data-placeholder="<?= lang('Dashboard.xin_acc_payer');?>">
                     <option value=""></option>
                     <?php foreach($payers_info as $payer) {?>
-                    <option value="<?php echo $payer['user_id'];?>"> <?php echo $payer['first_name'].' '.$payer['last_name'];?></option>
+                    <option value="<?php echo $payer['user_id'];?>" <?php if($payer['user_id'] == $usession['sup_user_id']) echo 'selected'; ?>> 
+                        <?php echo $payer['first_name'].' '.$payer['last_name'];?>
+                    </option>
                     <?php } ?>
                   </select>
                 </div>
@@ -188,19 +193,13 @@ $get_animate = '';
                   <select name="payment_method" class="form-control" data-plugin="select_hrm" data-placeholder="<?= lang('Main.xin_payment_method');?>">
                     <option value=""></option>
                     <?php foreach($payment_method as $ipayment_method) {?>
-                    <option value="<?php echo $ipayment_method['constants_id'];?>"> <?php echo $ipayment_method['category_name'];?></option>
+                    <option value="<?php echo $ipayment_method['constants_id'];?>" <?php if(stripos($ipayment_method['category_name'], 'Bank') !== false) echo 'selected'; ?>> 
+                        <?php echo $ipayment_method['category_name'];?>
+                    </option>
                     <?php } ?>
                   </select>
                 </div>
               </div>
-              <!--<div class="col-md-4">
-                <div class="form-group">
-                  <label for="employee">
-                    <?= "" //lang('Finance.xin_acc_ref_no');?>
-                  </label>
-                  <input class="form-control" placeholder="<?= "" //lang('Finance.xin_acc_ref_example');?>" name="reference" type="text">
-                </div>
-              </div>-->
               <div class="col-md-12">
                 <div class="form-group">
                   <label for="description">
@@ -236,7 +235,6 @@ $get_animate = '';
               <div class="form-group">
                 <label for="logo">
                   <?= lang('Main.xin_attachment');?>
-                  <!--<span class="text-danger">*</span> </label>-->
                 <div class="custom-file">
                   <input type="file" class="custom-file-input" name="attachment">
                   <label class="custom-file-label">
@@ -312,7 +310,6 @@ $get_animate = '';
     </div>
   </div>
 
-  <!-- Modal Reset Zakat -->
   <div class="modal fade" id="resetZakatModal" tabindex="-1" role="dialog" aria-labelledby="resetZakatModalLabel" aria-hidden="true">
     <div class="modal-dialog" role="document">
       <div class="modal-content">
@@ -325,7 +322,6 @@ $get_animate = '';
         <div class="modal-body">
           <div class="form-group">
             <label for="reset_amount_input">Masukkan jumlah zakat yang ingin di reset:</label>
-            <!-- Gunakan tipe text agar kita bisa memformat inputnya -->
             <input type="text" class="form-control" id="reset_amount_input" placeholder="Masukkan jumlah zakat">
           </div>
         </div>
@@ -341,23 +337,14 @@ $get_animate = '';
 </div>
 <script>
 document.addEventListener('DOMContentLoaded', function() {
-  // Format input amount
   const amountDisplay = document.getElementById('amountDisplay');
   if (amountDisplay) {
     amountDisplay.addEventListener('input', function(e) {
-      // Ambil nilai input dan hapus karakter non-digit
       let angkaSaja = e.target.value.replace(/\D/g, '');
-      
-      // Format angka dengan menambahkan pemisah titik setiap 3 digit
       let formatted = angkaSaja.replace(/\B(?=(\d{3})+(?!\d))/g, '.');
-      
-      // Update nilai input yang terlihat dengan format
       e.target.value = formatted;
-      
-      // Simpan nilai asli tanpa format ke input tersembunyi
       document.getElementById('amount').value = angkaSaja;
       
-      // Auto calculate zakat jika belum diedit manual
       if (!zakatManualEdit) {
         let zakatValue = Math.floor(angkaSaja * 0.025);
         let zakatFormatted = zakatValue.toString().replace(/\B(?=(\d{3})+(?!\d))/g, '.');
@@ -367,7 +354,6 @@ document.addEventListener('DOMContentLoaded', function() {
     });
   }
 
-  // Format input zakat
   const zakatDisplay = document.getElementById('zakatDisplay');
   let zakatManualEdit = false;
   if (zakatDisplay) {
@@ -380,19 +366,15 @@ document.addEventListener('DOMContentLoaded', function() {
     });
   }
 
-  // Form submission dengan auto refresh
   const depositForm = document.getElementById('xin-form');
   if (depositForm) {
     depositForm.addEventListener('submit', function(e) {
       e.preventDefault();
-
-      // Tampilkan spinner dan nonaktifkan tombol
       const submitButton = depositForm.querySelector('button[type="submit"]');
       const originalButtonText = submitButton.innerHTML;
       submitButton.innerHTML = '<span class="spinner-border spinner-border-sm" role="status" aria-hidden="true"></span> Loading...';
       submitButton.disabled = true;
 
-      // Kirim data form
       const formData = new FormData(depositForm);
       
       fetch(depositForm.action, {
@@ -402,14 +384,10 @@ document.addEventListener('DOMContentLoaded', function() {
       .then(response => response.json())
       .then(data => {
         if (data.result) {
-          // Auto refresh tanpa notif
           window.location.reload();
         } else if (data.error) {
-          // Kembalikan tombol ke keadaan semula
           submitButton.innerHTML = originalButtonText;
           submitButton.disabled = false;
-          
-          // Tampilkan error jika ada
           if (data.error) {
             alert(data.error);
           }
@@ -417,20 +395,17 @@ document.addEventListener('DOMContentLoaded', function() {
       })
       .catch(error => {
         console.error('Error:', error);
-        // Kembalikan tombol ke keadaan semula
         submitButton.innerHTML = originalButtonText;
         submitButton.disabled = false;
       });
     });
   }
 
-  // Load total zakat
   function loadTotalZakat() {
     fetch('<?= site_url('erp/finance/get_total_zakat') ?>')
       .then(response => response.json())
       .then(data => {
         if (data.total_zakat !== undefined) {
-          // Format total zakat dengan separator
           const formattedZakat = new Intl.NumberFormat('id-ID').format(data.total_zakat);
           document.getElementById('total-zakat-display').innerHTML = `<?= $xin_system['default_currency'] ?>${formattedZakat}`;
         }
@@ -440,36 +415,30 @@ document.addEventListener('DOMContentLoaded', function() {
       });
   }
 
-  // Panggil saat halaman dimuat
   loadTotalZakat();
 
-  // Event untuk tombol reset zakat
   const resetZakatBtn = document.getElementById('reset-zakat-btn');
   if (resetZakatBtn) {
     resetZakatBtn.addEventListener('click', function() {
-      // Tampilkan modal reset zakat
       $('#resetZakatModal').modal('show');
     });
   }
 
-  // Event untuk submit reset zakat di modal
   const submitResetZakat = document.getElementById('submit-reset-zakat');
   if (submitResetZakat) {
     submitResetZakat.addEventListener('click', function() {
       const resetAmountInput = document.getElementById('reset_amount_input');
-      const resetAmount = resetAmountInput.value.replace(/\D/g, ''); // Ambil nilai tanpa format
+      const resetAmount = resetAmountInput.value.replace(/\D/g, ''); 
 
       if (!resetAmount || resetAmount <= 0) {
         alert('Masukkan jumlah yang valid.');
         return;
       }
 
-      // Tampilkan spinner di tombol
       const originalButtonText = submitResetZakat.innerHTML;
       submitResetZakat.innerHTML = '<span class="spinner-border spinner-border-sm" role="status" aria-hidden="true"></span> Memproses...';
       submitResetZakat.disabled = true;
 
-      // Kirim data reset zakat
       const formData = new FormData();
       formData.append('reset_amount', resetAmount);
       formData.append('csrf_token', document.querySelector('input[name="csrf_token"]').value);
@@ -482,9 +451,7 @@ document.addEventListener('DOMContentLoaded', function() {
       .then(data => {
         if (data.success) {
           alert(data.message);
-          // Refresh total zakat setelah 500ms
           setTimeout(loadTotalZakat, 500);
-          // Sembunyikan modal
           $('#resetZakatModal').modal('hide');
         } else {
           alert(data.message || 'Terjadi kesalahan.');
@@ -502,7 +469,6 @@ document.addEventListener('DOMContentLoaded', function() {
     });
   }
 
-  // Format input reset zakat
   const resetAmountInput = document.getElementById('reset_amount_input');
   if (resetAmountInput) {
     resetAmountInput.addEventListener('input', function(e) {
@@ -511,51 +477,5 @@ document.addEventListener('DOMContentLoaded', function() {
       e.target.value = formatted;
     });
   }
-});
-</script>
-<script>
-document.getElementById('amountDisplay').addEventListener('input', function(e) {
-  // Ambil nilai input dan hapus karakter non-digit
-  let angkaSaja = e.target.value.replace(/\D/g, '');
-  
-  // Format angka dengan menambahkan pemisah titik setiap 3 digit
-  let formatted = angkaSaja.replace(/\B(?=(\d{3})+(?!\d))/g, '.');
-  
-  // Update nilai input yang terlihat dengan format
-  e.target.value = formatted;
-  
-  // Simpan nilai asli tanpa format ke input tersembunyi
-  document.getElementById('amount').value = angkaSaja;
-});
-
-let zakatManualEdit = false;
-
-document.getElementById('amountDisplay').addEventListener('input', function(e) {
-  // Format amount
-  let angkaSaja = e.target.value.replace(/\D/g, '');
-  let formatted = angkaSaja.replace(/\B(?=(\d{3})+(?!\d))/g, '.');
-  e.target.value = formatted;
-  document.getElementById('amount').value = angkaSaja;
-  
-  // Auto calculate zakat jika belum diedit manual
-  if(!zakatManualEdit) {
-    let zakatValue = Math.floor(angkaSaja * 0.025);
-    let zakatFormatted = zakatValue.toString().replace(/\B(?=(\d{3})+(?!\d))/g, '.');
-    document.getElementById('zakatDisplay').value = zakatFormatted;
-    document.getElementById('zakat_penghasilan').value = zakatValue;
-  }
-});
-
-document.getElementById('zakatDisplay').addEventListener('input', function(e) {
-  zakatManualEdit = true;
-  let angkaSaja = e.target.value.replace(/\D/g, '');
-  let formatted = angkaSaja.replace(/\B(?=(\d{3})+(?!\d))/g, '.');
-  e.target.value = formatted;
-  document.getElementById('zakat_penghasilan').value = angkaSaja;
-});
-
-// Reset flag saat form submit
-document.getElementById('xin-form').addEventListener('submit', function() {
-  zakatManualEdit = false;
 });
 </script>

@@ -11,6 +11,8 @@ use App\Models\ProjectsModel;
 use App\Models\DesignationModel;
 use App\Models\TransactionsModel;
 use App\Models\StaffdetailsModel;
+use App\Models\EstimatesModel; // [ADDED] For Work Log Data
+
 //$encrypter = \Config\Services::encrypter();
 $SystemModel = new SystemModel();
 $RolesModel = new RolesModel();
@@ -23,12 +25,36 @@ $ConstantsModel = new ConstantsModel();
 $DesignationModel = new DesignationModel();
 $TransactionsModel = new TransactionsModel();
 $StaffdetailsModel = new StaffdetailsModel();
+$EstimatesModel = new EstimatesModel(); // [ADDED] Initialize Model
 
 $session = \Config\Services::session();
 $usession = $session->get('sup_username');
 $request = \Config\Services::request();
 $xin_system = erp_company_settings();
 $user_info = $UsersModel->where('user_id', $usession['sup_user_id'])->first();
+
+// [ADDED] Logic to count Work Log Status (Assuming 'Estimates' is Work Log based on your Routes)
+// [FIXED] Logic to count Work Log Status
+if ($user_info['user_type'] == 'staff') {
+    // 1. Count ALL Work Logs for THIS USER
+    // We changed 'user_id' to 'added_by' because that is the standard column name for creators
+    $total_worklogs = $EstimatesModel->where('added_by', $usession['sup_user_id'])->countAllResults(); 
+    
+    // 2. Count FINISHED Work Logs
+    $finished_worklogs = $EstimatesModel
+        ->where('added_by', $usession['sup_user_id']) // <--- Changed to 'added_by'
+        ->where('status', 1) // Assuming 1 = Finished/Accepted
+        ->countAllResults();
+    
+    // 3. Calculate Pending
+    $pending_worklogs = $total_worklogs - $finished_worklogs;
+} else {
+    // Admin View
+    $total_worklogs = $EstimatesModel->countAllResults();
+    $finished_worklogs = $EstimatesModel->where('status', 1)->countAllResults();
+    $pending_worklogs = $total_worklogs - $finished_worklogs;
+}
+
 if ($user_info['user_type'] == 'staff') {
   $total_staff = $UsersModel->where('company_id', $user_info['company_id'])->where('user_type', 'staff')->countAllResults();
   $total_projects = $ProjectsModel->where('company_id', $user_info['company_id'])->countAllResults();
@@ -45,6 +71,21 @@ if ($user_info['user_type'] == 'staff') {
   $_company_id = $usession['sup_user_id'];
 }
 $employee_detail = $StaffdetailsModel->where('user_id', $usession['sup_user_id'])->first();
+// [ADDED] Calculate Working Duration
+$working_duration = '-';
+if (!empty($employee_detail['date_of_joining'])) {
+    $join_date = new DateTime($employee_detail['date_of_joining']);
+    $today = new DateTime();
+    $diff = $join_date->diff($today);
+    
+    // Format: "1 Year 2 Months 5 Days"
+    $parts = [];
+    if ($diff->y > 0) $parts[] = $diff->y . ' Thn';
+    if ($diff->m > 0) $parts[] = $diff->m . ' Bln';
+    if ($diff->d > 0) $parts[] = $diff->d . ' Hari';
+    
+    $working_duration = !empty($parts) ? implode(' ', $parts) : '0 Hari';
+}
 $office_shifts = $ShiftModel->where('company_id', $_company_id)->where('office_shift_id', $employee_detail['office_shift_id'])->first();
 $idesignations = $DesignationModel->where('company_id', $_company_id)->where('designation_id', $employee_detail['designation_id'])->first();
 $att_date =  date('d-M-Y');
@@ -152,12 +193,12 @@ $currency = $xin_system['default_currency'] ?? 'IDR';
               <div class="row align-items-center text-center">
                 <div class="col">
                   <h6 class="m-b-0">
-                    <button type="submit" class="btn waves-effect waves-light btn-sm btn-success"><?= lang('Attendance.dashboard_clock_in'); ?> <i class="fas fa-long-arrow-alt-right m-r-10"></i></button>
+                    <button type="submit" class="btn waves-effect waves-light btn-sm btn-success">Start Break <i class="fas fa-long-arrow-alt-right m-r-10"></i></button>
                   </h6>
                 </div>
                 <div class="col">
                   <h6 class="m-b-0">
-                    <button class="btn waves-effect waves-light btn-sm btn-secondary" type="button" disabled="disabled"><?= lang('Attendance.dashboard_clock_out'); ?> <i class="fas fa-long-arrow-alt-down m-r-10"></i></button>
+                    <button class="btn waves-effect waves-light btn-sm btn-secondary" type="button" disabled="disabled">End Break <i class="fas fa-long-arrow-alt-down m-r-10"></i></button>
                   </h6>
                 </div>
               </div>
@@ -168,12 +209,12 @@ $currency = $xin_system['default_currency'] ?? 'IDR';
               <div class="row align-items-center text-center">
                 <div class="col">
                   <h6 class="m-b-0">
-                    <button type="button" disabled="disabled" class="btn waves-effect waves-light btn-sm btn-success"><?= lang('Attendance.dashboard_clock_in'); ?> <i class="fas fa-long-arrow-alt-right m-r-10"></i></button>
+                    <button type="button" disabled="disabled" class="btn waves-effect waves-light btn-sm btn-success">Start Break <i class="fas fa-long-arrow-alt-right m-r-10"></i></button>
                   </h6>
                 </div>
                 <div class="col">
                   <h6 class="m-b-0">
-                    <button class="btn waves-effect waves-light btn-sm btn-secondary" type="submit"><?= lang('Attendance.dashboard_clock_out'); ?> <i class="fas fa-long-arrow-alt-down m-r-10"></i></button>
+                    <button class="btn waves-effect waves-light btn-sm btn-secondary" type="submit">End Break <i class="fas fa-long-arrow-alt-down m-r-10"></i></button>
                   </h6>
                 </div>
               </div>
@@ -181,7 +222,7 @@ $currency = $xin_system['default_currency'] ?? 'IDR';
             <?= form_close(); ?>
             <h6 class="pt-badge badge-light-success"><?= ($idesignations != null) ? $idesignations['designation_name'] : "-"; ?></h6>
           </div>
-          <a href="<?= site_url('erp/attendance-list'); ?>" class="btn btn-primary btn-sm btn-round"><?= lang('Attendance.dashboard_my_attendance'); ?> <i class="fas fa-long-arrow-alt-right m-r-10"></i></a>
+          <a href="" class="btn btn-primary btn-sm btn-round">ABSEN JAM ISTIRAHAT</a>
         </div>
       </div>
     </div>
@@ -285,12 +326,11 @@ $currency = $xin_system['default_currency'] ?? 'IDR';
           <div class="card-body">
             <div class="row align-items-center m-b-0">
               <div class="col">
-                <h6 class="m-b-5 text-white"><?= lang('Dashboard.dashboard_expense_claim'); ?></h6>
-                <h3 class="m-b-0 text-white">
-                  <?= number_to_currency(staff_total_expense(), $currency, null, 0); ?>
+                <h6 class="m-b-5 text-white">Working Duration</h6>
+                <h3 class="m-b-0 text-white" style="font-size: 18px;"> <?= $working_duration; ?>
                 </h3>
               </div>
-              <div class="col-auto"> <i class="fas fa-dollar-sign text-white"></i> </div>
+              <div class="col-auto"> <i class="fas fa-hourglass-half text-white"></i> </div>
             </div>
           </div>
         </div>
@@ -343,5 +383,47 @@ $currency = $xin_system['default_currency'] ?? 'IDR';
         </div>
       </div>
     </div>
-  </div>
+    
+    <div class="card">
+      <div class="card-body">
+        <h6>Work Log Status </h6>
+        <div class="row d-flex justify-content-center align-items-center">
+          <div class="col">
+            <div id="staff-worklog-status-chart"></div>
+          </div>
+        </div>
+      </div>
+    </div>
 </div>
+
+<script>
+document.addEventListener("DOMContentLoaded", function() {
+    var options = {
+        // Pass the PHP variables directly into the JavaScript
+        series: [<?= $finished_worklogs ?>, <?= $pending_worklogs ?>],
+        chart: {
+            width: 380,
+            type: 'pie',
+        },
+        labels: ['Finished', 'Pending'],
+        colors: ['#28a745', '#ffc107'], // Green for Finished, Yellow for Pending
+        dataLabels: {
+            enabled: true
+        },
+        responsive: [{
+            breakpoint: 480,
+            options: {
+                chart: {
+                    width: 200
+                },
+                legend: {
+                    position: 'bottom'
+                }
+            }
+        }]
+    };
+
+    var chart = new ApexCharts(document.querySelector("#staff-worklog-status-chart"), options);
+    chart.render();
+});
+</script>

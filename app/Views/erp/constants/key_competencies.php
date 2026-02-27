@@ -4,12 +4,14 @@ use App\Models\RolesModel;
 use App\Models\UsersModel;
 use App\Models\AssetsModel;
 use App\Models\AssetscategoryModel;
+use App\Models\DesignationModel;
 
 $session = \Config\Services::session();
 $usession = $session->get('sup_username');
 
 $UsersModel = new UsersModel();
 $RolesModel = new RolesModel();
+$DesignationModel = new DesignationModel();
 $user_info = $UsersModel->where('user_id', $usession['sup_user_id'])->first();
 /*
 * competencies - View Page
@@ -72,6 +74,13 @@ $user_info = $UsersModel->where('user_id', $usession['sup_user_id'])->first();
 </div>
 <hr class="border-light m-0 mb-3">
 <?php } ?>
+<?php
+if($user_info['user_type'] == 'staff'){
+  $designation_info = $DesignationModel->where('company_id',$user_info['company_id'])->orderBy('designation_id', 'ASC')->findAll();
+} else {
+  $designation_info = $DesignationModel->where('company_id',$usession['sup_user_id'])->orderBy('designation_id', 'ASC')->findAll();
+}
+?>
 
 <div class="row m-b-1 animated fadeInRight">
 <div class="col-xl-12 col-lg-12">
@@ -111,6 +120,19 @@ $user_info = $UsersModel->where('user_id', $usession['sup_user_id'])->first();
 						<span class="text-danger">*</span> </label>
 					  <input type="text" class="form-control" name="name" placeholder="<?= lang('Dashboard.xin_category');?>">
 					</div>
+									        <div class="row">
+						<div class="col-md-12">
+							<div class="form-group">
+							<label for="designation_id"><?= lang('Main.xin_designation');?></label>
+							<select class="form-control" name="designation_id" data-plugin="select_hrm" data-placeholder="<?= lang('Main.xin_designation');?>">
+								<option value=""></option>
+								<?php foreach($designation_info as $desig) { ?>
+								<option value="<?= $desig['designation_id']; ?>"><?= $desig['designation_name']; ?></option>
+								<?php } ?>
+							</select>
+							</div>
+						</div>
+						</div>
 				  </div>
 				  <div class="card-footer text-right">
 					<button type="submit" class="btn btn-primary"><?= lang('Main.xin_save');?></button>
@@ -133,11 +155,10 @@ $user_info = $UsersModel->where('user_id', $usession['sup_user_id'])->first();
 					<div class="box-datatable table-responsive">
 					  <table class="datatables-demo table table-striped table-bordered" id="xin_table" style="width:100%;">
 						<thead>
-						  <tr>
-							<th><i class="fas fa-braille"></i>
-							  <?= lang('Dashboard.xin_category');?></th>
-							<th> <?= lang('Main.xin_created_at');?></th>
-						  </tr>
+						<tr>
+							<th><i class="fas fa-braille"></i> <?= lang('Dashboard.xin_designation');?></th>
+							<th><?= lang('Main.xin_category');?></th>
+						</tr>
 						</thead>
 					  </table>
 					</div>
@@ -165,6 +186,19 @@ $user_info = $UsersModel->where('user_id', $usession['sup_user_id'])->first();
 						<span class="text-danger">*</span> </label>
 					  <input type="text" class="form-control" name="name" placeholder="<?= lang('Dashboard.xin_category');?>">
 					</div>
+					<div class="row">
+    <div class="col-md-12">
+        <div class="form-group">
+            <label for="designation_id"><?= lang('Main.xin_designation');?></label>
+            <select class="form-control" name="designation_id" data-plugin="select_hrm" data-placeholder="<?= lang('Main.xin_designation');?>">
+                <option value=""></option>
+                <?php foreach($designation_info as $desig) { ?>
+                    <option value="<?= $desig['designation_id']; ?>"><?= $desig['designation_name']; ?></option>
+                <?php } ?>
+            </select>
+        </div>
+    </div>
+</div>
 				  </div>
 				  <div class="card-footer text-right">
 					<button type="submit" class="btn btn-primary"><?= lang('Main.xin_save');?></button>
@@ -187,11 +221,10 @@ $user_info = $UsersModel->where('user_id', $usession['sup_user_id'])->first();
 					<div class="box-datatable table-responsive">
 					  <table class="datatables-demo table table-striped table-bordered" id="xin_org_table" style="width:100%;">
 						<thead>
-						  <tr>
-							<th><i class="fas fa-braille"></i>
-							  <?= lang('Dashboard.xin_category');?></th>
-							<th> <?= lang('Main.xin_created_at');?></th>
-						  </tr>
+						<tr>
+							<th><i class="fas fa-braille"></i> <?= lang('Dashboard.xin_designation');?></th>
+							<th><?= lang('Main.xin_category');?></th>
+						</tr>
 						</thead>
 					  </table>
 					</div>

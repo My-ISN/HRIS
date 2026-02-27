@@ -1,4 +1,4 @@
-<?php
+  <?php
 use App\Models\RolesModel;
 use App\Models\UsersModel;
 use App\Models\ShiftModel;
@@ -66,6 +66,8 @@ $company_types = $ConstantsModel->where('type','company_type')->orderBy('constan
 $status = '<span class="badge badge-light-success"><em class="icon ni ni-check-circle"></em> '.lang('Main.xin_employees_active').'</span>';
 $status_label = '<i class="fas fa-certificate text-success bg-icon"></i><i class="fas fa-check front-icon text-white"></i>';
 ?>
+<link href="https://cdnjs.cloudflare.com/ajax/libs/cropperjs/1.5.13/cropper.min.css" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/cropperjs/1.5.13/cropper.min.js"></script>
 
 <div class="row"> 
   <!-- [] start -->
@@ -76,7 +78,8 @@ $status_label = '<i class="fas fa-certificate text-success bg-icon"></i><i class
           <?= $_status?>
         </div>
         <div class="media user-about-block align-items-center mt-0 mb-3">
-          <div class="position-relative d-inline-block"> <img src="<?= staff_profile_photo($result['user_id']);?>" alt="" class="d-block img-radius img-fluid wid-80">
+          <div class="position-relative d-inline-block"> 
+            <img src="<?= staff_profile_photo($result['user_id']);?>" id="sidebar_user_avatar" alt="" class="d-block img-radius img-fluid wid-80">
             <div class="certificated-badge"> <i class="fas fa-certificate text-primary bg-icon"></i> <i class="fas fa-check front-icon text-white"></i> </div>
           </div>
           <div class="media-body ml-3">
@@ -84,7 +87,7 @@ $status_label = '<i class="fas fa-certificate text-success bg-icon"></i><i class
               <?= $result['first_name'].' '.$result['last_name']; ?>
             </h6>
             <p class="mb-0 text-muted">
-              <?= $idesignations['designation_name'];?>
+              <?php echo $designation_name; ?>
             </p>
           </div>
         </div>
@@ -219,7 +222,7 @@ $status_label = '<i class="fas fa-certificate text-success bg-icon"></i><i class
                         <select class="form-control" name="designation_id" data-plugin="select_hrm" data-placeholder="<?= lang('Dashboard.left_designation');?>">
                           <?php foreach($designations as $idesignation):?>
                           <option value="<?= $idesignation['designation_id'];?>" <?php if($employee_detail['designation_id']==$idesignation['designation_id']):?> selected="selected"<?php endif;?>>
-                          <?= $idesignation['designation_name'];?>
+                          <?php echo $designation_name; ?>
                           </option>
                           <?php endforeach;?>
                         </select>
@@ -880,46 +883,45 @@ $status_label = '<i class="fas fa-certificate text-success bg-icon"></i><i class
       <?php } ?>
       <?php //if(in_array('hr_picture',staff_role_resource()) || $user_info['user_type'] == 'company') { ?>
       <div class="tab-pane fade" id="user-set-picture" role="tabpanel" aria-labelledby="user-set-picture-tab">
-        <div class="card">
-          <div class="card-header">
-            <h5><i data-feather="image" class="icon-svg-primary wid-20"></i><span class="p-l-5">
-              <?= lang('Main.xin_e_details_profile_picture');?>
-              </span></h5>
-          </div>
-          <div class="card-body pb-2">
-            <div class="box-body">
-              <?php $attributes = array('name' => 'edit_user_photo', 'id' => 'edit_user_photo', 'autocomplete' => 'off');?>
-              <?php $hidden = array('token' => $segment_id);?>
-              <?= form_open_multipart('erp/profile/update_profile_photo', $attributes, $hidden);?>
-              <div class="form-body">
-                <div class="row">
-                  <div class="col-md-12">
-                    <div class="form-group">
-                      <label for="logo">
-                        <?= lang('Main.xin_e_details_profile_picture');?>
-                        <span class="text-danger">*</span> </label>
-                      <div class="custom-file">
-                        <input type="file" class="custom-file-input" name="file">
-                        <label class="custom-file-label">
-                          <?= lang('Main.xin_choose_file');?>
-                        </label>
-                        <small>
-                        <?= lang('Main.xin_company_file_type');?>
-                        </small> </div>
-                    </div>
-                  </div>
-                </div>
-              </div>
+  <div class="card">
+    <div class="card-header">
+      <h5><i data-feather="image" class="icon-svg-primary wid-20"></i><span class="p-l-5">
+        <?= lang('Main.xin_e_details_profile_picture');?>
+        </span></h5>
+    </div>
+    <div class="card-body">
+      
+      <?php $attributes = array('name' => 'edit_user_photo', 'id' => 'edit_user_photo', 'autocomplete' => 'off');?>
+      <?php $hidden = array('token' => $segment_id);?>
+      <?= form_open_multipart('erp/profile/update_profile_photo', $attributes, $hidden);?>
+        
+        <div class="row justify-content-center text-center">
+            <div class="col-md-12 mb-3">
+                <img src="<?= base_url().'/uploads/users/thumb/'.$user_info['profile_photo'];?>" 
+                     id="current_profile_img" 
+                     class="img-radius rounded-circle" 
+                     style="width: 150px; height: 150px; object-fit: cover; border: 3px solid #f1f1f1;">
             </div>
-          </div>
-          <div class="card-footer text-right">
-            <button  type="submit" class="btn btn-primary">
-            <?= lang('Employees.xin_update_pic');?>
-            </button>
-          </div>
-          <?= form_close(); ?>
+            
+            <div class="col-md-6">
+                <div class="form-group">
+                  <label for="profile_photo">
+                    <?= lang('Main.xin_e_details_profile_picture');?>
+                    <span class="text-danger">*</span> 
+                  </label>
+                  <div class="custom-file">
+                    <input type="file" class="custom-file-input" id="upload_image_input" accept="image/*">
+                    <label class="custom-file-label"><?= lang('Main.xin_choose_file');?></label>
+                  </div>
+                  <small class="text-muted">gif,png,jpg,jpeg</small>
+                </div>
+            </div>
         </div>
-      </div>
+        
+        <?= form_close(); ?>
+    </div>
+  </div>
+</div>
       <?php //} ?>
       <?php if(in_array('account_info',staff_role_resource()) || $user_info['user_type'] == 'company') { ?>
       <div class="tab-pane fade" id="user-set-account" role="tabpanel" aria-labelledby="user-set-account-tab">
@@ -1062,5 +1064,162 @@ $status_label = '<i class="fas fa-certificate text-success bg-icon"></i><i class
       <?php } ?>
     </div>
   </div>
+
+  <div class="modal fade" id="cropImageModal" tabindex="-1" role="dialog" aria-labelledby="cropImageModalLabel" aria-hidden="true" data-backdrop="static">
+  <div class="modal-dialog modal-lg modal-dialog-centered" role="document">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h5 class="modal-title" id="cropImageModalLabel">Crop Image</h5>
+        <button type="button" class="close" data-dismiss="modal" aria-label="Close">
+          <span aria-hidden="true">&times;</span>
+        </button>
+      </div>
+      <div class="modal-body">
+        <div class="img-container" style="max-height: 500px;">
+            <div class="row">
+                <div class="col-md-8">
+                    <img id="image_to_crop" src="" style="width: 100%; display: block; max-width: 100%;">
+                </div>
+                <div class="col-md-4">
+                    <div class="preview" style="overflow: hidden; width: 150px; height: 150px; border-radius: 50%; border: 2px solid #ddd; margin: 0 auto;"></div>
+                    <div class="text-center mt-3 text-muted">Preview</div>
+                </div>
+            </div>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-secondary" data-dismiss="modal">Cancel</button>
+        <button type="button" class="btn btn-primary" id="crop_and_save_btn">
+            <i class="fas fa-crop-alt"></i> Crop & Save
+        </button>
+      </div>
+    </div>
+  </div>
+</div>
+  <script>
+$(document).ready(function(){
+    var $modal = $('#cropImageModal');
+    var image = document.getElementById('image_to_crop');
+    var cropper;
+    var $input = $('#upload_image_input');
+
+    // 1. When user selects a file
+    $input.on('change', function(e){
+        var files = e.target.files;
+        var done = function (url) {
+            $input.value = '';
+            image.src = url;
+            $modal.modal('show');
+        };
+        var reader;
+        var file;
+
+        if (files && files.length > 0) {
+            file = files[0];
+            if (URL) {
+                done(URL.createObjectURL(file));
+            } else if (FileReader) {
+                reader = new FileReader();
+                reader.onload = function (e) {
+                    done(reader.result);
+                };
+                reader.readAsDataURL(file);
+            }
+        }
+    });
+
+    // 2. Initialize Cropper when modal opens
+    $modal.on('shown.bs.modal', function () {
+        cropper = new Cropper(image, {
+            aspectRatio: 1, // Force square/circle crop
+            viewMode: 1,
+            preview: '.preview',
+            dragMode: 'move',
+            autoCropArea: 1,
+            restore: false,
+            guides: false,
+            center: false,
+            highlight: false,
+            cropBoxMovable: true,
+            cropBoxResizable: true,
+            toggleDragModeOnDblclick: false,
+        });
+    }).on('hidden.bs.modal', function () {
+        // Destroy cropper when modal closes to prevent memory leaks
+        cropper.destroy();
+        cropper = null;
+        // Reset input so you can select the same file again if needed
+        $input.val(''); 
+    });
+
+    // 3. Handle "Crop & Save" Click
+    $('#crop_and_save_btn').on('click', function () {
+        var canvas;
+        var submitBtn = $(this);
+        submitBtn.prop('disabled', true).html('<i class="fas fa-spinner fa-spin"></i> Uploading...');
+
+        if (cropper) {
+            canvas = cropper.getCroppedCanvas({
+                width: 300,
+                height: 300,
+            });
+
+            canvas.toBlob(function (blob) {
+                var formData = new FormData();
+                formData.append('file', blob, 'profile_avatar.jpg');
+                formData.append('type', 'edit_record');
+                formData.append('token', "<?= $segment_id; ?>"); 
+                
+                var csrfName = '<?= csrf_token() ?>';
+                var csrfHash = $('input[name="' + csrfName + '"]').val();
+                formData.append(csrfName, csrfHash);
+
+                $.ajax({
+                    url: '<?= site_url('erp/profile/update_profile_photo'); ?>',
+                    method: 'POST',
+                    data: formData,
+                    processData: false,
+                    contentType: false,
+                    dataType: 'json', // [FIX] Force jQuery to handle JSON automatically
+                    success: function (result) {
+                        // Update CSRF token
+                        $('input[name="' + csrfName + '"]').val(result.csrf_hash);
+                        
+                        if(result.error) {
+                            toastr.error(result.error);
+                        } else {
+                            toastr.success(result.result);
+                            
+                            if(result.img_url) {
+                                // 1. Update the preview inside the crop box
+                                $('#current_profile_img').attr('src', result.img_url); 
+                                
+                                // 2. Update the Header Avatar (Top Right)
+                                // [FIX] Use specific classes to avoid changing "Active Users" list
+                                // We try targeting avatars inside dropdown toggles or the 'pc-head-profile' container
+                                $('.dropdown-toggle .user-avtar, .pc-head-profile .user-avtar').attr('src', result.img_url);
+                                
+                                // 3. Update the Left Sidebar Avatar
+                                // [FIX] Use the specific ID we added
+                                $('#sidebar_user_avatar').attr('src', result.img_url);
+                            }
+                            
+                            $modal.modal('hide');
+                        }
+                    },  
+                    error: function(xhr, status, error) {
+                        console.error("Upload Error:", error);
+                        toastr.error('Upload failed. Please try again.');
+                    },
+                    complete: function() {
+                        // [FIX] This runs ALWAYS, ensuring the button stops loading
+                        submitBtn.prop('disabled', false).html('<i class="fas fa-crop-alt"></i> Crop & Save');
+                    }
+                });
+            });
+        }
+    });
+});
+</script>
   <!-- [] end --> 
 </div>

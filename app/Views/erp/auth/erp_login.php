@@ -94,4 +94,18 @@ $(".login-as").click(function(){
 	});
 });	
 </script>
+<script type="text/javascript">
+$(document).ready(function() {
+    $('#togglePassword').on('click', function (e) {
+        const passwordField = $('#ipassword');
+        const type = passwordField.attr('type') === 'password' ? 'text' : 'password';
+        passwordField.attr('type', type);
+        const iconName = type === 'password' ? 'eye' : 'eye-off';
+        $(this).html('<i data-feather="' + iconName + '" style="width: 16px; height: 16px;"></i>');
+        if (typeof feather !== 'undefined') {
+            feather.replace();
+        }
+    });
+});
+</script>
 </body></html>

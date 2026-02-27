@@ -46,15 +46,19 @@ class Todo extends BaseController
                     ->countAllResults();
                 $employees[$key]['incomplete_todo'] = $count_incomplete;
             }
-            if ($this->request->getGet('employee_id')) {
-                $selectedUserId = $this->request->getGet('employee_id');
-                $selected_employee = $UsersModel->find($selectedUserId);
-                $employee_todos = $TodoModel
-                    ->where('yeeted_at', null)
-                    ->where('user_id', $selectedUserId)
-                    ->where('company_id', $usession['sup_user_id'])
-                    ->orderBy('todo_item_id', 'ASC')
-                    ->findAll();
+        $selectedId = $this->request->getGet('employee_id');
+            if ($selectedId) {
+                $selected_employee = $UsersModel->where('user_id', $selectedId)->first();
+                
+                // If employee exists, get their todos
+                if ($selected_employee) {
+                    $employee_todos = $TodoModel
+                        ->where('yeeted_at', null)
+                        ->where('user_id', $selectedId)
+                        ->where('company_id', $usession['sup_user_id'])
+                        ->orderBy('todo_item_id', 'ASC')
+                        ->findAll();
+                }
             }
         }
 
@@ -69,7 +73,7 @@ class Todo extends BaseController
                 ->where('company_id', $user_info['company_id'])
                 ->where('user_id', $usession['sup_user_id'])
                 ->orderBy('todo_item_id', 'DESC')
-                ->paginate($perPage, 'default'); // <== group name 'default'
+                ->paginate($perPage, 'default'); 
             $pager = $TodoModel->pager;
         } else {
             // Company viewing own todo
@@ -78,7 +82,7 @@ class Todo extends BaseController
                 ->where('company_id', $usession['sup_user_id'])
                 ->where('user_id', $usession['sup_user_id'])
                 ->orderBy('todo_item_id', 'DESC')
-                ->paginate($perPage, 'default'); // <== group name 'default'
+                ->paginate($perPage, 'default'); 
             $pager = $TodoModel->pager;
         }
 
@@ -126,7 +130,7 @@ class Todo extends BaseController
         } else {
             $task_description = '';
         }
-
+    
         if (!$task_description) {
             $session->setFlashdata('error', lang('Main.xin_error_msg'));
             return redirect()->back();
@@ -134,7 +138,14 @@ class Todo extends BaseController
 
         $employee_id = $request->getPost('employee_id', FILTER_SANITIZE_STRING);
         $target_user_id = $employee_id ? $employee_id : $usession['sup_user_id'];
+        
         $user_info  = $UsersModel->where('user_id', $target_user_id)->first();
+        // Fallback safety
+        if(!$user_info) {
+             $target_user_id = $usession['sup_user_id'];
+             $user_info = $UsersModel->where('user_id', $target_user_id)->first();
+        }
+        
         $company_id = ($user_info['user_type'] == 'staff') ? $user_info['company_id'] : $usession['sup_user_id'];
 
         switch ($type) {
@@ -152,12 +163,11 @@ class Todo extends BaseController
                 break;
 
             case 'add_recurring':
-                // Ambil user_ids sebagai array (gunakan field "user_ids[]" dari form recurring, alias memakai id "recurring_user_ids")
                 $user_ids = $request->getPost('user_ids');
                 if (!is_array($user_ids)) {
                     $user_ids = !empty($user_ids) ? explode(',', $user_ids) : [$usession['sup_user_id']];
                 }
-                // Ambil deskripsi dari form recurring
+                
                 $task_description = $request->getPost('recurring_task_description', FILTER_SANITIZE_STRING);
                 $recurring_end_date = $request->getPost('recurring_end_date', FILTER_SANITIZE_STRING);
                 if (empty($task_description) || empty($recurring_end_date)) {
@@ -165,7 +175,6 @@ class Todo extends BaseController
                     return redirect()->back();
                 }
 
-                // Ambil tipe recurring
                 $recurring_type = $request->getPost('recurring_type', FILTER_SANITIZE_STRING);
                 if ($recurring_type === 'by_day') {
                     $recurring_day = $request->getPost('recurring_day', FILTER_SANITIZE_STRING);
@@ -229,16 +238,13 @@ class Todo extends BaseController
 
         if ($result) {
             $session->setFlashdata('success', lang('Success.ci_item_added_msg'));
+            
             $TicketsModel = new \App\Models\TicketsModel();
-            $ticket_code = generate_random_code(); // Unique code for notification ticket
+            $ticket_code = generate_random_code(); 
 
             $StaffdetailsModel = new StaffdetailsModel();
-            $employee_detail = $StaffdetailsModel->where('user_id', $user_info['user_id'])->first();
-            $department_id = $employee_detail['department_id'];
-
-            // $user_info = $UsersModel->where('user_id', $usession['sup_user_id'])->first();
-            // $employee_id = $usession['sup_user_id'];
-            $company_id = $user_info['company_id'];
+            $employee_detail = $StaffdetailsModel->where('user_id', $target_user_id)->first();
+            $department_id = $employee_detail['department_id'] ?? 0;
 
             $subject = 'New To-Do Assigned';
             $description = 'You have been assigned a new task: "' . $task_description . '"';
@@ -247,11 +253,11 @@ class Todo extends BaseController
                 'company_id'      => $company_id,
                 'subject'         => $subject,
                 'ticket_code'     => $ticket_code,
-                'department_id'   => $department_id ?? 0, // optional: set 0 or relevant dept
-                'employee_id'     => $target_user_id,     // the recipient of the task
-                'ticket_priority' => 3,            // or adjust based on your system
+                'department_id'   => $department_id,
+                'employee_id'     => $target_user_id,
+                'ticket_priority' => 3, 
                 'description'     => $description,
-                'ticket_status'   => '1',                 // active / unread
+                'ticket_status'   => '1', 
                 'ticket_remarks'  => '',
                 'created_by'      => $usession['sup_user_id'],
                 'created_at'      => date('d-m-Y h:i:s')
@@ -261,10 +267,10 @@ class Todo extends BaseController
             $ticket_id = $TicketsModel->insertID();
             $data3 = [
                 'company_id' => $company_id,
-                'ticket_id' => $ticket_id,
-                'sent_by'  => $usession['sup_user_id'],
+                'ticket_id'  => $ticket_id,
+                'sent_by'    => $usession['sup_user_id'],
                 'assign_to'  => $target_user_id,
-                'reply_text'  => $description,
+                'reply_text' => $description,
                 'created_at' => date('d-m-Y h:i:s')
             ];
             $TicketreplyModel = new TicketreplyModel();
@@ -273,12 +279,15 @@ class Todo extends BaseController
             $session->setFlashdata('error', lang('Main.xin_error_msg'));
         }
 
-        if ($user_info['user_type'] == 'company') {
-            $employee_id = $request->getPost('employee_id', FILTER_SANITIZE_STRING);
-            if (!empty($employee_id)) {
-                return redirect()->to(site_url('erp/todo?employee_id=' . $employee_id));
+        $currentUserInfo = $UsersModel->where('user_id', $usession['sup_user_id'])->first();
+
+        if ($currentUserInfo['user_type'] == 'company') {
+            if ($type === 'add_recurring' && !empty($user_ids) && is_array($user_ids)) {
+                 return redirect()->to(site_url('erp/todo?employee_id=' . $user_ids[0]));
             }
+            return redirect()->to(site_url('erp/todo?employee_id=' . $target_user_id));
         }
+        
         return redirect()->to(site_url('erp/todo'));
     }
 
@@ -303,7 +312,6 @@ class Todo extends BaseController
             $session->setFlashdata('error', 'Gagal melakukan transfer');
         }
 
-        // Redirect kembali ke daftar karyawan yang dipilih (jika ada)
         $url = site_url('erp/todo');
         if ($this->request->getPost('employee_id')) {
             $url .= '?employee_id=' . $this->request->getPost('employee_id');
@@ -358,27 +366,55 @@ class Todo extends BaseController
         return redirect()->to(site_url('erp/todo'));
     }
 
+   // FIXED UPDATE ITEM FUNCTION: HANDLES AJAX & REDIRECTS
     public function update_item($item_id)
     {
         $session  = \Config\Services::session();
         $usession = $session->get('sup_username');
+        $request  = \Config\Services::request(); // Load Request Service
         $TodoModel  = new TodoModel();
         $UsersModel = new UsersModel();
+        
         $user_info = $UsersModel->where('user_id', $usession['sup_user_id'])->first();
         $company_id = ($user_info['user_type'] == 'staff') ? $user_info['company_id'] : $usession['sup_user_id'];
+        
+        // Find the todo item
         $todo = $TodoModel->where('todo_item_id', $item_id)
             ->where('company_id', $company_id)
             ->where('yeeted_at', null)
             ->first();
+            
         if (!$todo) {
+            // [FIX] Return JSON error if AJAX
+            if ($request->isAJAX()) {
+                return $this->response->setJSON(['success' => false, 'message' => lang('Main.xin_error_msg')]);
+            }
             return redirect()->back()->with('error', lang('Main.xin_error_msg'));
         }
+        
+        // Toggle status
         $new_status = $todo['is_done'] ? 0 : 1;
         $TodoModel->update($item_id, ['is_done' => $new_status]);
+        
         if ($new_status == 1) {
             $TodoModel->update($item_id, ['seen_by_company' => 0]);
         }
-        return redirect()->to(site_url("erp/todo"))->with('success', lang('Success.ci_item_updated_msg'));
+
+        // [FIX] Return JSON success if AJAX (Prevents black screen)
+        if ($request->isAJAX()) {
+            return $this->response->setJSON([
+                'success' => true, 
+                'message' => lang('Success.ci_item_updated_msg')
+            ]);
+        }
+        
+        // Standard Fallback (If JS fails)
+        if ($user_info['user_type'] == 'company') {
+            $owner_id = $todo['user_id'];
+            return redirect()->to(site_url("erp/todo?employee_id=" . $owner_id))->with('success', lang('Success.ci_item_updated_msg'));
+        }
+        
+        return redirect()->back()->with('success', lang('Success.ci_item_updated_msg'));
     }
 
     public function calendar()
@@ -506,4 +542,59 @@ class Todo extends BaseController
         // ci4 model ga ada update all ANJ
         return $this->response->setJSON($todos);
     }
-}
+
+    public function uncheck_all_my_regular_todos()
+    {
+        if (! $this->request->isAJAX()) {
+            return $this->response->setStatusCode(403);
+        }
+
+        $session = session();
+        $userSession = $session->get('sup_username');
+
+        if (!isset($userSession['sup_user_id'])) {
+            log_message('error', 'Session sup_username kosong atau tidak berisi user_id.');
+            return $this->response->setStatusCode(401)->setJSON([
+                'success' => false,
+                'message' => 'Session expired'
+            ]);
+        }
+
+        $userId = $userSession['sup_user_id'];
+        $todoIds = $this->request->getPost('todo_ids');
+
+        if (!is_array($todoIds) || empty($todoIds)) {
+            return $this->response->setJSON([
+                'success' => false,
+                'message' => 'No todo IDs received'
+            ]);
+        }
+
+        try {
+            $TodoModel = new \App\Models\TodoModel();
+
+            foreach ($todoIds as $todoId) {
+                $TodoModel
+                    ->where('todo_item_id', $todoId)
+                    ->where('user_id', $userId)
+                    ->set(['is_done' => 0])
+                    ->update();
+            }
+
+            return $this->response->setJSON([
+                'success' => true,
+                'message' => 'All completed regular tasks have been unchecked.'
+            ]);
+
+        } catch (\Throwable $e) {
+            log_message('critical', $e->getMessage());
+
+            return $this->response
+                ->setStatusCode(500)
+                ->setJSON([
+                    'success' => false,
+                    'message' => 'Internal server error'
+                ]);
+        }
+    }
+}   

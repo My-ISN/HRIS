@@ -2,6 +2,7 @@
 // override core en language system validation or define your own en language validation message
 return [
 	'xin_designation' => 'Designation',
+	'xin_category' => 'Kategori',
 	'xin_view_department_team' => 'Lihat Tim Departemen',
 	'xin_detail' => 'Detail',
 	'xin_competitor_link' => 'Link Kompetitor',
@@ -495,8 +496,8 @@ return [
 	'xin_cannot_update' => 'Tidak bisa diperbarui.',
 	'xin_edit_custom_field' => 'Edit Field Kustom',
 	'xin_employee_contract' => 'Kontrak Karyawan',
-	'xin_part_time_employees'=> 'Karyawan Paruh Waktu',
-	'xin_permanent_employees'=> 'Karyawan Tetap',
+	'xin_part_time_employees' => 'Karyawan Paruh Waktu',
+	'xin_permanent_employees' => 'Karyawan Tetap',
 	'xin_inventory_products' => 'Inventaris - Produk',
 	'xin_employee_bsic_info' => 'Info Dasar Karyawan',
 	'xin_employee_personal_info_bio' => 'Info Pribadi Karyawan (Bio)',
@@ -527,7 +528,7 @@ return [
 	'xin_oct' => 'Oktober',
 	'xin_nov' => 'November',
 	'xin_dec' => 'Desember',
-	
+
 	// custom
 	'xin_ringtone_settings' => 'Pengaturan Ringtone',
 	'xin_status_work' => 'Status Kerja',
@@ -537,7 +538,15 @@ return [
 	'xin_todo_yeeted' => "Todo Dihapus",
 
 	'xin_element' => "Elemen",
-	
+
 	'xin_edit_address' => "Edit Alamat",
 	'xin_delete_address' => "Hapus Alamat",
+	'xin_show_entries' => 'Tampilkan entri',
+	'xin_no_record_found' => 'Tidak ada catatan ditemukan',
+	'xin_showing_p_of_p' => 'Menampilkan _START_ sampai _END_ dari _TOTAL_ entri',
+	'xin_res_total' => 'total',
+	'xin_are_you_sure' => 'Apakah Anda yakin?',
+	'xin_you_cant_revert' => 'Anda tidak akan dapat mengembalikan ini!',
+	'xin_yes_delete' => 'Ya, hapus!',
+	'xin_no_cancel' => 'Tidak, batalkan!',
 ];

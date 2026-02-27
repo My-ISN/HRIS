@@ -34,41 +34,57 @@ $ifield_id = udecode($segment_id);
 
 $user_info = $UsersModel->where('user_id', $usession['sup_user_id'])->first();
 if($user_info['user_type'] == 'staff'){
-	$training = assigned_staff_training($usession['sup_user_id']);
-	$projects = $ProjectsModel->where('company_id', $user_info['company_id'])->findAll();
-	$tasks = $TasksModel->where('company_id',$user_info['company_id'])->orderBy('task_id', 'ASC')->findAll();
-	$awards = $AwardsModel->where('employee_id',$user_info['user_id'])->orderBy('award_id', 'ASC')->findAll();
-	$travel = $TravelModel->where('employee_id',$user_info['user_id'])->orderBy('travel_id', 'ASC')->findAll();
-	$all_tracking_types = $ConstantsModel->where('company_id',$user_info['company_id'])->where('type','goal_type')->orderBy('constants_id', 'ASC')->findAll();
-	$track_data = $TrackgoalsModel->where('company_id',$user_info['company_id'])->where('tracking_id',$ifield_id)->first();
-	$type_data = $ConstantsModel->where('company_id',$user_info['company_id'])->where('constants_id',$track_data['tracking_type_id'])->where('type','goal_type')->first();
-	if($type_data){
-		$itracking_type = $type_data['category_name'];
-	} else {
-		$itracking_type = '--';
-	}
+  $training = assigned_staff_training($usession['sup_user_id']);
+  $projects = $ProjectsModel->where('company_id', $user_info['company_id'])->findAll();
+  $tasks = $TasksModel->where('company_id',$user_info['company_id'])->orderBy('task_id', 'ASC')->findAll();
+  $awards = $AwardsModel->where('employee_id',$user_info['user_id'])->orderBy('award_id', 'ASC')->findAll();
+  $travel = $TravelModel->where('employee_id',$user_info['user_id'])->orderBy('travel_id', 'ASC')->findAll();
+  $all_tracking_types = $ConstantsModel->where('company_id',$user_info['company_id'])->where('type','goal_type')->orderBy('constants_id', 'ASC')->findAll();
+  $track_data = $TrackgoalsModel->where('company_id',$user_info['company_id'])->where('tracking_id',$ifield_id)->first();
+  
+  // [FIX] Safety check if track_data is null
+  if ($track_data) {
+      $type_data = $ConstantsModel->where('company_id',$user_info['company_id'])->where('constants_id',$track_data['tracking_type_id'])->where('type','goal_type')->first();
+  }
+  
+  if(isset($type_data) && $type_data){
+    $itracking_type = $type_data['category_name'];
+  } else {
+    $itracking_type = '--';
+  }
 } else {
-	$tasks = $TasksModel->where('company_id',$usession['sup_user_id'])->orderBy('task_id', 'ASC')->findAll();
-	$projects = $ProjectsModel->where('company_id', $usession['sup_user_id'])->findAll();
-	
-	$awards = $AwardsModel->where('company_id',$usession['sup_user_id'])->orderBy('award_id', 'ASC')->findAll();
-	$travel = $TravelModel->where('company_id',$usession['sup_user_id'])->orderBy('travel_id', 'ASC')->findAll();
-	$training = $TrainingModel->where('company_id',$usession['sup_user_id'])->orderBy('training_id', 'ASC')->findAll();
-	$all_tracking_types = $ConstantsModel->where('company_id',$usession['sup_user_id'])->where('type','goal_type')->orderBy('constants_id', 'ASC')->findAll();
-	$track_data = $TrackgoalsModel->where('company_id',$usession['sup_user_id'])->where('tracking_id', $ifield_id)->first();
-	$type_data = $ConstantsModel->where('company_id',$usession['sup_user_id'])->where('constants_id', $track_data['tracking_type_id'])->where('type','goal_type')->first();
-	if($type_data){
-		$itracking_type = $type_data['category_name'];
-	} else {
-		$itracking_type = '--';
-	}
+  $tasks = $TasksModel->where('company_id',$usession['sup_user_id'])->orderBy('task_id', 'ASC')->findAll();
+  $projects = $ProjectsModel->where('company_id', $usession['sup_user_id'])->findAll();
+  
+  $awards = $AwardsModel->where('company_id',$usession['sup_user_id'])->orderBy('award_id', 'ASC')->findAll();
+  $travel = $TravelModel->where('company_id',$usession['sup_user_id'])->orderBy('travel_id', 'ASC')->findAll();
+  $training = $TrainingModel->where('company_id',$usession['sup_user_id'])->orderBy('training_id', 'ASC')->findAll();
+  $all_tracking_types = $ConstantsModel->where('company_id',$usession['sup_user_id'])->where('type','goal_type')->orderBy('constants_id', 'ASC')->findAll();
+  $track_data = $TrackgoalsModel->where('company_id',$usession['sup_user_id'])->where('tracking_id', $ifield_id)->first();
+  
+  // [FIX] Safety check if track_data is null
+  if ($track_data) {
+      $type_data = $ConstantsModel->where('company_id',$usession['sup_user_id'])->where('constants_id', $track_data['tracking_type_id'])->where('type','goal_type')->first();
+  }
+
+  if(isset($type_data) && $type_data){
+    $itracking_type = $type_data['category_name'];
+  } else {
+    $itracking_type = '--';
+  }
 }
-$goal_work = unserialize($track_data['goal_work']);
-//$added_by = $UsersModel->where('user_id',$track_data['added_by'])->first();
+
+// [FIX] CRASH PREVENION: Handle empty or invalid serialized data
+$goal_work = [];
+if(isset($track_data['goal_work']) && !empty($track_data['goal_work'])) {
+    $unserialized = @unserialize($track_data['goal_work']);
+    if ($unserialized !== false) {
+        $goal_work = $unserialized;
+    }
+}
 ?>
 
 <div class="row"> 
-  <!-- [ trackgoal-detail-left ] start -->
   <div class="col-xl-4 col-lg-12 task-detail-right">
     <div class="card">
       <div class="card-header">
@@ -123,8 +139,6 @@ $goal_work = unserialize($track_data['goal_work']);
       </div>
     </div>
   </div>
-  <!-- [ trackgoal-detail-left ] end --> 
-  <!-- [ trackgoal-detail-right ] start -->
   <div class="col-lg-8">
     <div class="bg-light card mb-2">
       <div class="card-body">
@@ -198,7 +212,7 @@ $goal_work = unserialize($track_data['goal_work']);
                       <td><i class="fas fa-layer-group m-r-5"></i> <?php echo lang('Projects.xin_project');?>:</td>
                       <td>
                         <?php foreach($projects as $iprojects) {?>
-                        <?php if($goal_work['project'] == $iprojects['project_id']):?>
+                        <?php if(isset($goal_work['project']) && $goal_work['project'] == $iprojects['project_id']):?>
                         <?= $iprojects['title'] ?>
                         <?php endif;?>
                         <?php } ?>
@@ -208,7 +222,7 @@ $goal_work = unserialize($track_data['goal_work']);
                       <td><i class="fas fa-edit m-r-5"></i> <?php echo lang('Projects.xin_task');?>:</td>
                       <td>
                       <?php foreach($tasks as $_task) {?>
-                        <?php if($goal_work['task'] == $_task['task_id']):?>
+                        <?php if(isset($goal_work['task']) && $goal_work['task'] == $_task['task_id']):?>
                         <?= $_task['task_name'] ?>
                         <?php endif;?>
                         <?php } ?>
@@ -218,8 +232,8 @@ $goal_work = unserialize($track_data['goal_work']);
                       <td><i class="fas fa-award m-r-5"></i> <?php echo lang('Dashboard.left_award');?>:</td>
                       <td>
                       <?php foreach($awards as $_award) {?>
-						<?php $award_cat = $ConstantsModel->where('constants_id', $_award['award_type_id'])->where('type','award_type')->first(); ?>
-                        <?php if($goal_work['award'] == $award_cat['constants_id']):?>
+            <?php $award_cat = $ConstantsModel->where('constants_id', $_award['award_type_id'])->where('type','award_type')->first(); ?>
+                        <?php if(isset($goal_work['award']) && $goal_work['award'] == $award_cat['constants_id']):?>
                         <?= $award_cat['category_name'] ?>
                         <?php endif;?>
                         <?php } ?>
@@ -229,8 +243,8 @@ $goal_work = unserialize($track_data['goal_work']);
                       <td><i class="fas fa-star-of-life m-r-5"></i> <?php echo lang('Dashboard.left_training');?>:</td>
                       <td>
                       <?php foreach($training as $_training) {?>
-						<?php $training_cat = $ConstantsModel->where('constants_id', $_training['training_type_id'])->where('type','training_type')->first(); ?>
-                        <?php if($goal_work['training'] == $training_cat['constants_id']):?>
+            <?php $training_cat = $ConstantsModel->where('constants_id', $_training['training_type_id'])->where('type','training_type')->first(); ?>
+                        <?php if(isset($goal_work['training']) && $goal_work['training'] == $training_cat['constants_id']):?>
                         <?= $training_cat['category_name'] ?>
                         <?php endif;?>
                         <?php } ?>
@@ -240,8 +254,8 @@ $goal_work = unserialize($track_data['goal_work']);
                       <td><i class="fas fa-globe m-r-5"></i> <?php echo lang('Dashboard.left_travel');?>:</td>
                       <td>
                       <?php foreach($travel as $_travel) {?>
-						<?php $travel_type = $ConstantsModel->where('constants_id', $_travel['arrangement_type'])->where('type','travel_type')->first(); ?>
-                        <?php if($goal_work['travel'] == $travel_type['constants_id']):?>
+            <?php $travel_type = $ConstantsModel->where('constants_id', $_travel['arrangement_type'])->where('type','travel_type')->first(); ?>
+                        <?php if(isset($goal_work['travel']) && $goal_work['travel'] == $travel_type['constants_id']):?>
                         <?= $travel_type['category_name'] ?>
                         <?php endif;?>
                         <?php } ?>
@@ -261,7 +275,7 @@ $goal_work = unserialize($track_data['goal_work']);
         <?php if(in_array('tracking3',staff_role_resource()) || $user_info['user_type'] == 'company') { ?>
         <div class="tab-pane fade" id="pills-edit" role="tabpanel" aria-labelledby="pills-overview-tab">
           <?php $attributes = array('name' => 'update_goal_tracking', 'id' => 'update_goal_tracking', 'autocomplete' => 'off', 'class' => 'form-hrm');?>
-		  <?php $hidden = array('token' => $segment_id);?>
+      <?php $hidden = array('token' => $segment_id);?>
           <?php echo form_open('erp/trackgoals/update_goal_tracking', $attributes, $hidden);?>
           <div class="card-body">
             <div class="row">
@@ -357,7 +371,7 @@ $goal_work = unserialize($track_data['goal_work']);
         <?php } ?>
         <div class="tab-pane fade" id="pills-work" role="tabpanel" aria-labelledby="pills-work-tab">
           <?php $attributes = array('name' => 'add_work', 'id' => 'add_work', 'autocomplete' => 'off', 'class' => 'form-hrm');?>
-		  <?php $hidden = array('token' => $segment_id);?>
+      <?php $hidden = array('token' => $segment_id);?>
           <?php echo form_open('erp/trackgoals/add_work', $attributes, $hidden);?>
           <div class="card-body">
             <div class="row">
@@ -369,11 +383,11 @@ $goal_work = unserialize($track_data['goal_work']);
                     <?php foreach($projects as $iprojects) {?>
                     <?php $associated_goals = explode(',',$iprojects['associated_goals']); ?>
                     <?php if(in_array($track_data['tracking_type_id'],$associated_goals)):?>
-                    <option value="<?= $iprojects['project_id']?>" <?php if($goal_work['project'] == $iprojects['project_id']):?> selected="selected"<?php endif;?>>
+                    <option value="<?= $iprojects['project_id']?>" <?php if(isset($goal_work['project']) && $goal_work['project'] == $iprojects['project_id']):?> selected="selected"<?php endif;?>>
                     <?= $iprojects['title'] ?>
                     </option>
                     <?php endif;?>
-					<?php } ?>
+          <?php } ?>
                   </select>
                 </div>
               </div>
@@ -385,7 +399,7 @@ $goal_work = unserialize($track_data['goal_work']);
                     <?php foreach($tasks as $_task) {?>
                     <?php $associated_goals = explode(',',$_task['associated_goals']); ?>
                     <?php if(in_array($track_data['tracking_type_id'],$associated_goals)):?>
-                    <option value="<?= $_task['task_id']?>" <?php if($goal_work['task'] == $_task['task_id']):?> selected="selected"<?php endif;?>>
+                    <option value="<?= $_task['task_id']?>" <?php if(isset($goal_work['task']) && $goal_work['task'] == $_task['task_id']):?> selected="selected"<?php endif;?>>
                     <?= $_task['task_name'] ?>
                     </option>
                     <?php endif;?>
@@ -402,7 +416,7 @@ $goal_work = unserialize($track_data['goal_work']);
                     <?php $associated_goals = explode(',',$_award['associated_goals']); ?>
                     <?php if(in_array($track_data['tracking_type_id'],$associated_goals)):?>
                     <?php $award_cat = $ConstantsModel->where('constants_id', $_award['award_type_id'])->where('type','award_type')->first(); ?>
-                    <option value="<?= $award_cat['constants_id']?>" <?php if($goal_work['award'] == $award_cat['constants_id']):?> selected="selected"<?php endif;?>>
+                    <option value="<?= $award_cat['constants_id']?>" <?php if(isset($goal_work['award']) && $goal_work['award'] == $award_cat['constants_id']):?> selected="selected"<?php endif;?>>
                     <?= $award_cat['category_name'] ?>
                     </option>
                     <?php endif;?>
@@ -419,7 +433,7 @@ $goal_work = unserialize($track_data['goal_work']);
                     <?php $associated_goals = explode(',',$_training['associated_goals']); ?>
                     <?php if(in_array($track_data['tracking_type_id'],$associated_goals)):?>
                     <?php $training_cat = $ConstantsModel->where('constants_id', $_training['training_type_id'])->where('type','training_type')->first(); ?>
-                    <option value="<?= $training_cat['constants_id']?>" <?php if($goal_work['training'] == $training_cat['constants_id']):?> selected="selected"<?php endif;?>>
+                    <option value="<?= $training_cat['constants_id']?>" <?php if(isset($goal_work['training']) && $goal_work['training'] == $training_cat['constants_id']):?> selected="selected"<?php endif;?>>
                     <?= $training_cat['category_name'] ?>
                     </option>
                     <?php endif;?>
@@ -436,7 +450,7 @@ $goal_work = unserialize($track_data['goal_work']);
                     <?php $associated_goals = explode(',',$_travel['associated_goals']); ?>
                     <?php if(in_array($track_data['tracking_type_id'],$associated_goals)):?>
                     <?php $travel_type = $ConstantsModel->where('constants_id', $_travel['arrangement_type'])->where('type','travel_type')->first(); ?>
-                    <option value="<?= $travel_type['constants_id']?>" <?php if($goal_work['travel'] == $travel_type['constants_id']):?> selected="selected"<?php endif;?>>
+                    <option value="<?= $travel_type['constants_id']?>" <?php if(isset($goal_work['travel']) && $goal_work['travel'] == $travel_type['constants_id']):?> selected="selected"<?php endif;?>>
                     <?= $travel_type['category_name'] ?>
                     </option>
                     <?php endif;?>
@@ -460,7 +474,4 @@ $goal_work = unserialize($track_data['goal_work']);
     </div>
   </div>
 </div>
-</div>
-
-<!-- [ trackgoal-detail-right ] end -->
 </div>

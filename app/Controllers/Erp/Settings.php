@@ -1686,4 +1686,52 @@ class Settings extends BaseController {
 		$this->output($Return);
 		exit;
 	}
+
+	// ===============================================
+    // PUBLIC IP WHITELIST (CRUD)
+    // ===============================================
+    public function add_public_ip() {
+        $Return = ['result' => '', 'error' => ''];
+        $request = \Config\Services::request();
+        $ip = trim($request->getPost('ip_address'));
+        
+        if (empty($ip)) {
+            $Return['error'] = 'IP Address is required.';
+            return $this->response->setJSON($Return);
+        }
+
+        // Validate IP format
+        if (!filter_var($ip, FILTER_VALIDATE_IP)) {
+            $Return['error'] = 'Invalid IP Address format.';
+            return $this->response->setJSON($Return);
+        }
+
+        $db = \Config\Database::connect();
+        
+        // Check for duplicates
+        $exist = $db->table('ci_public_ips')->where('ip_address', $ip)->countAllResults();
+        if ($exist > 0) {
+            $Return['error'] = 'This IP is already in the whitelist.';
+            return $this->response->setJSON($Return);
+        }
+
+        $db->table('ci_public_ips')->insert(['ip_address' => $ip]);
+        $Return['result'] = 'IP Address successfully added!';
+        return $this->response->setJSON($Return);
+    }
+
+    public function delete_public_ip() {
+        $Return = ['result' => '', 'error' => ''];
+        $request = \Config\Services::request();
+        $id = $request->getPost('id');
+
+        if ($id) {
+            $db = \Config\Database::connect();
+            $db->table('ci_public_ips')->where('id', $id)->delete();
+            $Return['result'] = 'IP Address successfully removed.';
+        } else {
+            $Return['error'] = 'Failed to delete IP.';
+        }
+        return $this->response->setJSON($Return);
+    }
 }

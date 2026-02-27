@@ -41,17 +41,42 @@ class Profile extends BaseController
 	{
 		$SystemModel = new SystemModel();
 		$UsersModel = new UsersModel();
+		
+		// 1. Load Models for Job Details
+		$StaffdetailsModel = new StaffdetailsModel();
+		$DesignationModel = new DesignationModel();
+		$DepartmentModel = new DepartmentModel();
+
 		$session = \Config\Services::session();
 		$usession = $session->get('sup_username');
+		
+		// 2. Fetch Basic User Info (Login info)
 		$user_info = $UsersModel->where('user_id', $usession['sup_user_id'])->first();
+		
+		// 3. Fetch FRESH Job Details (Salary, Designation ID, etc)
+		$user_detail = $StaffdetailsModel->where('user_id', $usession['sup_user_id'])->first();
+		
+		// 4. Lookup Designation Name from ID
+		$designation_name = '--';
+		if(!empty($user_detail['designation_id'])){
+			$des = $DesignationModel->where('designation_id', $user_detail['designation_id'])->first();
+			if($des){
+				$designation_name = $des['designation_name'];
+			}
+		}
+
 		$xin_system = $SystemModel->where('setting_id', 1)->first();
 		$data['title'] = lang('Main.xin_account_settings') . ' | ' . $xin_system['application_name'];
 		$data['path_url'] = 'my_profile';
 		$data['breadcrumbs'] = lang('Main.xin_account_settings');
 
+		// 5. Send Data to View
+		$data['user_info'] = $user_info;
+		$data['user_detail'] = $user_detail;       // Send the fresh details
+		$data['designation_name'] = $designation_name; // Send the text name
+		
 		$data['subview'] = view('erp/profile/my_profile', $data);
 		return view('erp/layout/layout_main', $data); //page load
-
 	}
 	// update record
 	public function update_profile()
@@ -185,71 +210,57 @@ class Profile extends BaseController
 		}
 	}
 
-	public function update_profile_photo()
-	{
+	// [MODIFIED] Update Profile Photo with JSON Return
+    public function update_profile_photo() {
+        $validation =  \Config\Services::validation();
+        $session = \Config\Services::session();
+        $request = \Config\Services::request();
+        $usession = $session->get('sup_username');
+        
+        if(!$session->has('sup_username')){ 
+            return json_encode(['error' => lang('Dashboard.err_not_logged_in')]);
+        }
 
-		$validation = \Config\Services::validation();
-		$session = \Config\Services::session();
-		$request = \Config\Services::request();
-		$usession = $session->get('sup_username');
+        if ($this->request->getPost('type') === 'edit_record') {
+            $Return = array('result'=>'', 'error'=>'', 'csrf_hash'=>'');
+            $Return['csrf_hash'] = csrf_hash();
+            
+            $image = $this->request->getFile('file');
+            
+            if ($image && $image->isValid() && !$image->hasMoved()) {
+                // Validate file type/size if needed
+                $validated = $this->validate([
+                    'file' => [
+                        'uploaded[file]',
+                        'mime_in[file,image/jpg,image/jpeg,image/gif,image/png]',
+                        'max_size[file,4096]', // 4MB
+                    ],
+                ]);
 
-		if ($this->request->getPost('type') === 'edit_record') {
-			$Return = array('result' => '', 'error' => '', 'csrf_hash' => '');
-			$Return['csrf_hash'] = csrf_hash();
-			$image = service('image');
-
-			// set rules
-			$validated = $this->validate([
-				'file' => [
-					'uploaded[file]',
-					'mime_in[file,image/jpg,image/jpeg,image/gif,image/png]',
-					'max_size[file,4096]',
-				],
-			]);
-
-			if (!$validated) {
-				$Return['error'] = lang('Main.xin_error_profile_picture_field');
-			} else {
-				$avatar = $this->request->getFile('file');
-
-				// Gunakan nama acak
-				$newName = $avatar->getRandomName();
-
-				// Pindahkan file asli
-				$avatar->move('uploads/users/', $newName);
-
-				// Buat thumbnail
-				$image->withFile('uploads/users/' . $newName)
-					->fit(100, 100, 'center')
-					->save('uploads/users/thumb/' . $newName);
-			}
-
-			if ($Return['error'] != '') {
-				$this->output($Return);
-			}
-
-			$id = $usession['sup_user_id'];
-			if ($validated) {
-				$UsersModel = new UsersModel();
-
-				$Return['result'] = lang('Main.xin_profile_picture_success_updated');
-				$data = [
-					'profile_photo'  => $newName
-				];
-				$result = $UsersModel->update($id, $data);
-				$Return['csrf_hash'] = csrf_hash();
-			} else {
-				$Return['error'] = lang('Main.xin_error_msg');
-			}
-
-			$this->output($Return);
-			exit;
-		} else {
-			$Return['error'] = lang('Main.xin_error_msg');
-			$this->output($Return);
-			exit;
-		}
-	}
+                if ($validated) {
+                    $newName = $image->getRandomName();
+                    $image->move('uploads/users/thumb', $newName);
+                    
+                    $UsersModel = new UsersModel();
+                    $id = udecode($this->request->getPost('token',FILTER_SANITIZE_STRING));
+                    
+                    // Update Database
+                    $UsersModel->where('user_id', $id)->set(['profile_photo' => $newName])->update();
+                    
+                    // Success Response with NEW IMAGE URL
+                    $Return['result'] = lang('Main.xin_profile_photo_updated_msg');
+                    $Return['img_url'] = base_url().'/uploads/users/thumb/'.$newName; // <--- Send this back!
+                } else {
+                    $Return['error'] = lang('Main.xin_error_invalid_file_type');
+                }
+            } else {
+                $Return['error'] = lang('Main.xin_error_select_image');
+            }
+            
+            $this->output($Return);
+            exit;
+        }
+    }
 
 	// update record
 	public function update_password()

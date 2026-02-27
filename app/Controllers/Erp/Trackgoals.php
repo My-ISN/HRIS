@@ -87,11 +87,18 @@ class Trackgoals extends BaseController {
 			return redirect()->to(site_url('erp/desk'));
 		}
 		if($user_info['user_type'] == 'staff'){
-			$track_data = $TrackgoalsModel->where('company_id',$user_info['company_id'])->where('tracking_id',$ifield_id)->first();
-		} else {
-			$track_data = $TrackgoalsModel->where('company_id',$usession['sup_user_id'])->where('tracking_id', $ifield_id)->first();
-		}
-		$data['progress'] = $track_data['goal_progress'];
+            $track_data = $TrackgoalsModel->where('company_id',$user_info['company_id'])->where('tracking_id',$ifield_id)->first();
+        } else {
+            $track_data = $TrackgoalsModel->where('company_id',$usession['sup_user_id'])->where('tracking_id', $ifield_id)->first();
+        }
+
+        // [FIX] Check if data exists before using it
+        if(!$track_data){
+            $session->setFlashdata('error', lang('Main.xin_error_msg'));
+            return redirect()->to(site_url('erp/trackgoals'));
+        }
+
+        $data['progress'] = $track_data['goal_progress'];
 		$data['title'] = lang('Performance.xin_goal_details').' | '.$xin_system['application_name'];
 		$data['path_url'] = 'trackgoal_details';
 		$data['breadcrumbs'] = lang('Performance.xin_goal_details');

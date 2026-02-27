@@ -4,15 +4,20 @@ use App\Models\SystemModel;
 use App\Models\UsersModel;
 use App\Models\LanguageModel;
 use App\Models\TasksModel;
-use App\Models\ProjectssModel;
+use App\Models\ProjectsModel; // FIXED: Single 'S' to prevent crash
 use App\Models\UsersDetailsModel;
+use App\Models\DepartmentModel;
+
+// Load Helpers
+helper(['url', 'file', 'form', 'main', 'erp']);
 
 $SystemModel = new SystemModel();
 $UsersModel = new UsersModel();
 $LanguageModel = new LanguageModel();
 $TasksModel = new TasksModel();
-$ProjectsModel = new ProjectssModel();
+$ProjectsModel = new ProjectsModel(); // FIXED: Single 'S'
 $UsersDetailsModel = new UsersDetailsModel();
+$DepartmentModel = new DepartmentModel();
 
 $session = \Config\Services::session();
 $usession = $session->get('sup_username');
@@ -34,9 +39,10 @@ if ($user['user_type'] != 'company') {
   $staff_info = $UsersModel->where('user_type', 'staff')->findAll();
 }
 
+// === PAGINATION SET TO 6 ===
 if ($user_info['user_type'] == 'company') {
   $id = $usession['sup_user_id'];
-  $get_tasks = $TasksModel->where('company_id', $user_info['company_id'])->where("assigned_to like '%$id,%' or assigned_to like '%,$id%' or assigned_to = '$id' or created_by = '$id'")->paginate(9);
+  $get_tasks = $TasksModel->where('company_id', $user_info['company_id'])->where("assigned_to like '%$id,%' or assigned_to like '%,$id%' or assigned_to = '$id' or created_by = '$id'")->paginate(6);
   $total_tasks = $TasksModel->where('company_id', $user_info['company_id'])->orderBy('task_id', 'ASC')->countAllResults();
   $not_started = $TasksModel->where('company_id', $user_info['company_id'])->where('task_status', 0)->countAllResults();
   $in_progress = $TasksModel->where('company_id', $user_info['company_id'])->where('task_status', 1)->countAllResults();
@@ -49,7 +55,7 @@ if ($user_info['user_type'] == 'company') {
   $id = $usession['sup_user_id'];
   $where_assigned = "(assigned_to LIKE '$id,%' OR assigned_to LIKE '%,$id,%' OR assigned_to LIKE '%,$id' OR assigned_to = '$id')";
 
-  $get_tasks = $TasksModel->where($where_assigned)->orderBy('task_id', 'ASC')->paginate(9);
+  $get_tasks = $TasksModel->where($where_assigned)->orderBy('task_id', 'ASC')->paginate(6);
   $projects = $ProjectsModel->where('company_id', $usession['sup_user_id'])->findAll();
 
   $total_tasks = $TasksModel->where($where_assigned)->countAllResults();
@@ -186,7 +192,6 @@ $get_animate = '';
   </div>
 </div>
 <div class="row">
-  <!-- [ task-board-right ] start -->
   <div class="col-xl-12 col-lg-12 filter-bar">
     <nav class="navbar m-b-30 p-10">
       <ul class="nav">
@@ -410,9 +415,79 @@ $get_animate = '';
       } ?>
     </div>
   </div>
-  <!-- [ task-board-right ] end -->
-</div>
+  </div>
 <hr>
-<div class="p-2">
+
+<style>
+/* 1. Container: Right Aligned */
+.erp-custom-pagination {
+    display: flex;
+    justify-content: flex-end;
+}
+
+/* 2. Style the List Items (li) from default pager */
+.erp-custom-pagination li {
+    display: inline-block;
+    margin: 0; /* Remove gaps */
+}
+
+/* 3. Style the Anchors (a) and Spans (active/disabled) */
+.erp-custom-pagination li a, 
+.erp-custom-pagination li span {
+    position: relative;
+    display: block;
+    padding: 0.5rem 0.75rem;
+    margin-left: -1px; /* Overlap borders */
+    line-height: 1.25;
+    color: #8898aa; /* Grey text */
+    background-color: #fff;
+    border: 1px solid #dee2e6;
+    text-decoration: none;
+    cursor: pointer;
+}
+
+/* 4. Rounded Corners for start and end */
+.erp-custom-pagination li:first-child a, 
+.erp-custom-pagination li:first-child span {
+    border-top-left-radius: 0.25rem;
+    border-bottom-left-radius: 0.25rem;
+    margin-left: 0;
+}
+.erp-custom-pagination li:last-child a, 
+.erp-custom-pagination li:last-child span {
+    border-top-right-radius: 0.25rem;
+    border-bottom-right-radius: 0.25rem;
+}
+
+/* 5. Hover State */
+.erp-custom-pagination li a:hover {
+    z-index: 2;
+    color: #5e72e4; /* Purple text on hover */
+    text-decoration: none;
+    background-color: #e9ecef;
+    border-color: #dee2e6;
+}
+
+/* 6. Active State (Purple Button) */
+.erp-custom-pagination li.active a, 
+.erp-custom-pagination li.active span {
+    z-index: 3;
+    color: #fff;
+    background-color: #5e72e4; /* Purple background */
+    border-color: #5e72e4;
+}
+
+/* 7. Disabled State */
+.erp-custom-pagination li.disabled a, 
+.erp-custom-pagination li.disabled span {
+    color: #8898aa;
+    pointer-events: none;
+    cursor: auto;
+    background-color: #fff;
+    border-color: #dee2e6;
+}
+</style>
+
+<div class="p-2 erp-custom-pagination">
   <?= $pager->links() ?>
 </div>

@@ -75,7 +75,7 @@ $jaminan = $ConstantsModel
         </a> </li>
     <?php } ?>
     <?php if (in_array('projects_calendar', staff_role_resource()) || $user_info['user_type'] == 'company') { ?>
-      <li class="nav-item clickable"> <a href="<?= site_url('erp/projects-calendar'); ?>" class="mb-3 nav-link"> <span class="sw-done-icon feather icon-check-circle"></span> <span class="sw-icon feather icon-calendar"></span>
+      <li class="nav-item clickable"> <a href="<?= site_url('erp/rentals/calendar'); ?>" class="mb-3 nav-link"> <span class="sw-done-icon feather icon-check-circle"></span> <span class="sw-icon feather icon-calendar"></span>
           <?= lang('Dashboard.xin_acc_calendar'); ?>
           <div class="text-muted small">
             <?= lang('Projects.xin_projects_calendar'); ?>
@@ -238,9 +238,13 @@ $jaminan = $ConstantsModel
           </thead>
           <tbody>
             <?php foreach ($rentals as $r):
+              // 1. CARI DATA CUSTOMER
               $cust = $UsersModel->find($r['renter_id']);
+              
+              // 2. CEK JIKA CUSTOMER DIHAPUS (MENCEGAH ERROR NULL & MENJAGA FILE KTP)
               $fileName = $r['file_ktp'] ?? '';
-              $profilePhoto = $cust['profile_photo'] ?? 'default.jpg'; // fallback
+              $profilePhoto = ($cust && !empty($cust['profile_photo'])) ? $cust['profile_photo'] : 'default.png';
+              $client_name = ($cust) ? esc($cust['first_name'] . ' ' . $cust['last_name']) : 'Unknown Client';
 
               // hitung sisa hari
               $dueDate = new \DateTime($r['invoice_due_date']);
@@ -286,14 +290,13 @@ $jaminan = $ConstantsModel
                     </a>
                   </div>
 
-                  <!-- GANTI DENGAN FOTO PROFILE -->
-                  <img src="<?= site_url('uploads/users/' . $profilePhoto) ?>"
-                    style="width:40px;height:40px;border-radius:50%;padding:2px;box-shadow:0 0 5px rgba(0,0,0,0.1);"
+                  <img src="<?= site_url('uploads/clients/' . $profilePhoto) ?>"
+                    style="width:40px;height:40px;border-radius:50%;padding:2px;box-shadow:0 0 5px rgba(0,0,0,0.1); object-fit: cover;"
                     onerror="this.src='<?= $placeholder ?>'">
                 </td>
 
-                <td><?= esc($cust['first_name'] . ' ' . $cust['last_name']) ?></td>
-
+                <td><?= $client_name ?></td>  
+                
                 <td>
                   <span style="width:12px; height:12px; border-radius:50%; display:inline-block; margin-right:6px; background-color:<?= $color ?>"></span>
                   <?= esc($label) ?>
@@ -303,6 +306,10 @@ $jaminan = $ConstantsModel
                   <span class="badge badge-<?= $r['status'] == 'pending' ? 'warning' : ($r['status'] == 'confirmed' ? 'info' : 'success') ?>">
                     <?= ucfirst(esc($r['status'])) ?>
                   </span>
+                  
+                  <button type="button" class="btn btn-sm btn-outline-info ml-2 flip-pay-btn" data-id="<?= $r['rental_id'] ?>" data-invoice="<?= $r['invoice_number'] ?>">
+                     <i class="fas fa-paper-plane"></i> Flip Pay
+                  </button>
                 </td>
               </tr>
             <?php endforeach; ?>
@@ -1037,6 +1044,72 @@ $jaminan = $ConstantsModel
                         width: '100%'
                       });
                     });
+
+                    $(document).on('click', '.flip-pay-btn', function(e) {
+                      e.preventDefault();
+                      
+                      // Get the data attributes using jQuery
+                      const rentalId = $(this).data('id');
+                      const invoiceNo = $(this).data('invoice');
+
+                      Swal.fire({ 
+                        title: 'Flip Disbursement',
+                        html: `
+                          <p class="text-muted small mb-3">Kirim pembayaran untuk Invoice: <strong>${invoiceNo}</strong></p>
+                          <input id="swal-bank" class="swal2-input mb-2" placeholder="Nama Bank (Cth: BCA, Mandiri, BRI)" style="max-width: 80%;">
+                          <input id="swal-account" type="number" class="swal2-input" placeholder="Nomor Rekening" style="max-width: 80%;">
+                        `,
+                        showCancelButton: true,
+                        confirmButtonText: 'Kirim via Flip',
+                        confirmButtonColor: '#fd7e14', // Flip Orange color
+                        preConfirm: () => {
+                          const bank = document.getElementById('swal-bank').value;
+                          const account = document.getElementById('swal-account').value;
+                          if (!bank || !account) {
+                            Swal.showValidationMessage('Bank dan Nomor Rekening wajib diisi!');
+                            return false;
+                          }
+                          return { bank: bank, account: account };
+                        }
+                      }).then((result) => {
+                        if (result.isConfirmed) {
+                          Swal.fire({
+                            title: 'Memproses...',
+                            text: 'Mengirim request ke API Flip',
+                            allowOutsideClick: false,
+                            didOpen: () => { Swal.showLoading(); }
+                          });
+
+                          // Trigger the Controller
+                          fetch("<?= site_url('erp/rentals/processFlipDisbursement') ?>", {
+                            method: "POST",
+                            headers: {
+                              'Content-Type': 'application/json',
+                              'X-Requested-With': 'XMLHttpRequest',
+                              'X-CSRF-TOKEN': $('meta[name="X-CSRF-TOKEN"]').attr('content') // Added CSRF protection just in case!
+                            },
+                            body: JSON.stringify({
+                              rental_id: rentalId,
+                              bank_name: result.value.bank,
+                              account_number: result.value.account
+                            })
+                          })
+                          .then(response => response.json())
+                          .then(data => {
+                            if (data.success) {
+                              Swal.fire('Berhasil!', 'Pembayaran Flip berhasil dibuat.', 'success');
+                            } else {
+                              Swal.fire('Gagal', data.message || 'API Flip Error', 'error');
+                            }
+                          })
+                          .catch(error => {
+                            console.error(error);
+                            Swal.fire('Error', 'Gagal terhubung ke server.', 'error');
+                          });
+                        }
+                      });
+                    });
+
                   </script>
                 </div>
                 <div class="modal-footer">

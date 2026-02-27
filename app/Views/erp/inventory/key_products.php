@@ -10,13 +10,13 @@ $session = \Config\Services::session();
 $usession = $session->get('sup_username');
 
 $UsersModel = new UsersModel();
-$RolesModel = new RolesModel();		
+$RolesModel = new RolesModel();   
 $WarehouseModel = new WarehouseModel();
 $ConstantsModel = new ConstantsModel();
 
 $user_info = $UsersModel->where('user_id', $usession['sup_user_id'])->first();
 if($user_info['user_type'] == 'staff'){
-	$category_info = $ConstantsModel->where('company_id', $user_info['company_id'])->where('type','processor')->findAll();
+  $category_info = $ConstantsModel->where('company_id', $user_info['company_id'])->where('type','processor')->findAll();
   $ram_info = $ConstantsModel
     ->where('company_id', $user_info['user_type']=='staff'? $user_info['company_id'] : $usession['sup_user_id'])
     ->where('type','ram')
@@ -37,9 +37,9 @@ if($user_info['user_type'] == 'staff'){
     ->where('type','processor')
     ->orderBy('constants_id','ASC')
     ->findAll();
-	$warehouse_info = $WarehouseModel->where('company_id', $user_info['company_id'])->orderBy('warehouse_id', 'ASC')->findAll();
+  $warehouse_info = $WarehouseModel->where('company_id', $user_info['company_id'])->orderBy('warehouse_id', 'ASC')->findAll();
 } else {
-	$category_info = $ConstantsModel->where('company_id', $usession['sup_user_id'])->where('type','product_category')->findAll();
+  $category_info = $ConstantsModel->where('company_id', $usession['sup_user_id'])->where('type','product_category')->findAll();
   $ram_info = $ConstantsModel
     ->where('company_id', $user_info['user_type']=='staff'? $user_info['company_id'] : $usession['sup_user_id'])
     ->where('type','ram')
@@ -55,7 +55,7 @@ if($user_info['user_type'] == 'staff'){
     ->where('type','storage')
     ->orderBy('constants_id','ASC')
     ->findAll();
-	$warehouse_info = $WarehouseModel->where('company_id', $usession['sup_user_id'])->orderBy('warehouse_id', 'ASC')->findAll();
+  $warehouse_info = $WarehouseModel->where('company_id', $usession['sup_user_id'])->orderBy('warehouse_id', 'ASC')->findAll();
   $processor_info = $ConstantsModel
     ->where('company_id', $user_info['user_type']=='staff'? $user_info['company_id'] : $usession['sup_user_id'])
     ->where('type','processor')
@@ -149,13 +149,13 @@ $get_animate = '';
                     <div class="col-md-4">
                       <div class="form-group">
                         <label for="ram">
-                          <?= lang('Inventory.xin_ram');?>  <!-- pastikan ada lang key untuk 'RAM' -->
+                          <?= lang('Inventory.xin_ram');?>
                           <span class="text-danger">*</span>
                         </label>
                         <select class="form-control" name="ram" data-plugin="select_hrm" data-placeholder="<?= lang('Inventory.xin_ram');?>">
                           <option value=""></option>
                           <?php foreach($ram_info as $_ram) {?>
-                          <option value="<?= $_ram['constants_id']?>">
+                          <option value="<?= $_ram['category_name']?>">
                             <?= $_ram['category_name']?>
                           </option>
                           <?php } ?>
@@ -166,24 +166,24 @@ $get_animate = '';
                     <div class="col-md-4">
                       <div class="form-group">
                         <label for="product_qty">
-                          <?= lang('Inventory.xin_product_qty_initial');?> <span class="text-danger">*</span>
+                          Stok Awal <span class="text-danger">*</span>
                         </label>
-                        <input class="form-control" placeholder="<?= lang('Inventory.xin_product_qty_initial');?>" name="qty" type="number" value="">
+                        <input class="form-control" placeholder="0" name="qty" type="number" value="">
                       </div>
                     </div>
 
                     <div class="col-md-4">
                       <div class="form-group">
                         <label for="first_name">
-                          <?= lang('Inventory.xin_product_category');?>
+                          Processor
                           <span class="text-danger">*</span> </label>
-                        <select class="form-control" name="category" data-plugin="select_hrm" data-placeholder="<?= lang('Inventory.xin_product_category');?>">
+                        <select class="form-control" name="category" data-plugin="select_hrm" data-placeholder="Pilih Processor">
                           <option value=""></option>
-                          <?php foreach($processor_info as $proc) { ?>
-                            <option value="<?= $proc['constants_id'] ?>">
+                          <?php foreach($category_info as $proc): ?>
+                            <option value="<?= $proc['category_name'] ?>">
                               <?= $proc['category_name'] ?>
                             </option>
-                          <?php } ?>
+                          <?php endforeach; ?>
                         </select>
                       </div>
                     </div>
@@ -191,51 +191,51 @@ $get_animate = '';
                     <div class="col-md-4">
                       <div class="form-group">
                         <label for="ram">
-                          <?= lang('Inventory.xin_screen_size');?>
+                          Storage
                           <span class="text-danger">*</span>
                         </label>
-                        <select class="form-control" name="screen_size" data-plugin="select_hrm" data-placeholder="<?= lang('Inventory.xin_screen_size');?>">
-                          <option value=""></option>
-                          <?php foreach($screen_info as $_screen) {?>
-                          <option value="<?= $_screen['constants_id']?>">
-                            <?= $_screen['category_name']?>
-                          </option>
-                          <?php } ?>
-                        </select>
-                      </div>
-                    </div>
-
-                    <div class="col-md-4">
-                      <div class="form-group">
-                        <label for="ram">
-                          <?= lang('Inventory.xin_storage');?>
-                          <span class="text-danger">*</span>
-                        </label>
-                        <select class="form-control" name="storage" data-plugin="select_hrm" data-placeholder="<?= lang('Inventory.xin_storage');?>">
+                        <select class="form-control" name="storage" data-plugin="select_hrm" data-placeholder="Pilih Kapasitas">
                           <option value=""></option>
                           <?php foreach($storage_info as $_storage) {?>
-                          <option value="<?= $_storage['constants_id']?>">
+                          <option value="<?= $_storage['category_name']?>">
                             <?= $_storage['category_name']?>
                           </option>
                           <?php } ?>
                         </select>
                       </div>
                     </div>
+
+                    <input type="hidden" name="screen_size" value="N/A">
+                    <input type="hidden" name="purchase_price" value="0">
                     
-                    <div class="col-md-4">
-                      <div class="form-group">
-                        <label for="purchase_price">
-                          <?= lang('Inventory.xin_product_purchase_price');?> <span class="text-danger">*</span>
-                        </label>
-                        <input class="form-control" placeholder="<?= lang('Inventory.xin_product_purchase_price');?>" name="purchase_price" type="text" value="">
-                      </div>
-                    </div>
                     <div class="col-md-12">
                       <div class="form-group">
                         <label for="product_details">
                           <?= lang('Inventory.xin_product_details');?>
                         </label>
-                        <textarea class="form-control editor" placeholder="<?= lang('Inventory.xin_product_details');?>" name="product_description" cols="30" rows="2"></textarea>
+                        <textarea class="form-control editor" placeholder="Catatan tambahan..." name="product_description" cols="30" rows="2"></textarea>
+                      </div>
+                    </div>
+
+                    <div class="col-md-12 mt-3">
+                      <h6 class="mb-3 border-bottom pb-2"><i class="feather icon-check-square"></i> Status Pengecekan Awal</h6>
+                      <div class="row">
+                        <?php 
+                        // Fetch indicators directly if not passed from controller
+                        $db = \Config\Database::connect();
+                        $indikator_list = $db->table('mas_pengecekan')->get()->getResultArray();
+                        foreach($indikator_list as $ind): 
+                        ?>
+                          <div class="col-md-4">
+                            <div class="form-group mb-2">
+                              <label class="text-muted mb-1" style="font-size: 13px;"><?= $ind['nama_pengecekan']; ?></label>
+                              <select class="form-control form-control-sm" name="pengecekan[<?= $ind['kode_pengecekan']; ?>]">
+                                <option value="baik">Ada / Kondisi Baik</option>
+                                <option value="jelek">Jelek / Tidak Ada</option>
+                              </select>
+                            </div>
+                          </div>
+                        <?php endforeach; ?>
                       </div>
                     </div>
                   </div>
@@ -307,9 +307,8 @@ $get_animate = '';
                 <th width="220"><?= lang('Inventory.xin_product_name');?></th>
                 <th><?= lang('Inventory.xin_processor');?></th>
                 <th><?= lang('Inventory.xin_qty');?></th>
-                <th><?= lang('Inventory.xin_product_purchase_price');?></th>
-                <th><i class="far fa-calendar-alt small"></i>
-                  <?= lang('Main.xin_created_at');?></th>
+                <th><?= lang('Inventory.xin_ram');?></th>
+                <th><?= lang('Inventory.xin_storage');?></th>
               </tr>
             </thead>
           </table>
@@ -317,4 +316,4 @@ $get_animate = '';
       </div>
     </div>
   </div>
-</div>
+</div>  

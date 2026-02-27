@@ -137,19 +137,28 @@ class Products extends BaseController {
 		$RolesModel = new RolesModel();
 		$UsersModel = new UsersModel();
 		$SystemModel = new SystemModel();
-		$ProductsssModel = new ProductsssModel();
-		$session = \Config\Services::session();		
+        // FIX: Use the correct model!
+		$ProductsModel = new \App\Models\ProductsModel(); 
+		
+        $session = \Config\Services::session();		
 		$usession = $session->get('sup_username');
 		$request = \Config\Services::request();
-		$ifield_id = udecode($request->uri->getSegment(3));
-		$isegment_val = $ProductsssModel->where('product_id', $ifield_id)->first();
-		if(!$isegment_val){
+		
+        $ifield_id = udecode($request->uri->getSegment(3));
+        
+        // FIX: Search using 'id' instead of 'product_id'
+		$isegment_val = $ProductsModel->where('id', $ifield_id)->first();
+		
+        if(!$isegment_val){
+            // This is the line that was kicking you out!
 			$session->setFlashdata('unauthorized_module',lang('Dashboard.xin_error_unauthorized_module'));
 			return redirect()->to(site_url('erp/desk'));
 		}
-		$xin_system = $SystemModel->where('setting_id', 1)->first();
+		
+        $xin_system = $SystemModel->where('setting_id', 1)->first();
 		$user_info = $UsersModel->where('user_id', $usession['sup_user_id'])->first();
-		if(!$session->has('sup_username')){ 
+		
+        if(!$session->has('sup_username')){ 
 			$session->setFlashdata('err_not_logged_in',lang('Dashboard.err_not_logged_in'));
 			return redirect()->to(site_url('erp/login'));
 		}
@@ -181,93 +190,55 @@ class Products extends BaseController {
 		$RolesModel = new RolesModel();
 		$UsersModel = new UsersModel();
 		$SystemModel = new SystemModel();
-		$ProductsssModel = new ProductsssModel();
+        
+		// FIX: We must use ProductsModel here, NOT ProductsssModel!
+		$ProductsModel = new \App\Models\ProductsModel(); 
+        
 		$ConstantsModel = new ConstantsModel();
 		$WarehouseModel = new WarehouseModel();
 		$xin_system = erp_company_settings();
 		$user_info = $UsersModel->where('user_id', $usession['sup_user_id'])->first();
+		
 		if($user_info['user_type'] == 'staff'){
-			$get_data = $ProductsssModel->where('company_id',$user_info['company_id'])->orderBy('product_id', 'ASC')->findAll();
+			$get_data = $ProductsModel->orderBy('id', 'DESC')->findAll();
 		} else {
-			$get_data = $ProductsssModel->where('company_id',$usession['sup_user_id'])->orderBy('product_id', 'ASC')->findAll();
+			$get_data = $ProductsModel->orderBy('id', 'DESC')->findAll();
 		}
 		$data = array();
 		
     	foreach($get_data as $r) {
-			$edit = '<span data-toggle="tooltip" data-placement="top" data-state="primary" title="'.lang('Main.xin_view_details').'"><a href="'.site_url().'erp/product-view/'.uencode($r['product_id']).'"><button type="button" class="btn icon-btn btn-sm btn-light-primary waves-effect waves-light"><span class="fa fa-arrow-circle-right"></span></button></a></span>';
-			if(in_array('product4',staff_role_resource()) || $user_info['user_type'] == 'company') { //delete
-				$delete = '<span data-toggle="tooltip" data-placement="top" data-state="danger" title="'.lang('Main.xin_delete').'"><button type="button" class="btn icon-btn btn-sm btn-light-danger waves-effect waves-light delete" data-toggle="modal" data-target=".delete-modal" data-record-id="'. uencode($r['product_id']) . '"><i class="feather icon-trash-2"></i></button></span>';
+			$edit = '<span data-toggle="tooltip" data-placement="top" data-state="primary" title="'.lang('Main.xin_view_details').'"><a href="'.site_url().'erp/product-view/'.uencode($r['id']).'"><button type="button" class="btn icon-btn btn-sm btn-light-primary waves-effect waves-light"><span class="fa fa-arrow-circle-right"></span></button></a></span>';
+			
+            if(in_array('product4',staff_role_resource()) || $user_info['user_type'] == 'company') { 
+				$delete = '<span data-toggle="tooltip" data-placement="top" data-state="danger" title="'.lang('Main.xin_delete').'"><button type="button" class="btn icon-btn btn-sm btn-light-danger waves-effect waves-light delete" data-toggle="modal" data-target=".delete-modal" data-record-id="'. uencode($r['id']) . '"><i class="feather icon-trash-2"></i></button></span>';
 			} else {
 				$delete = '';
 			}
-			// category
-			$category_info = $ConstantsModel->where('constants_id', $r['category_id'])->first();
-			if($category_info){
-				$category_name = $category_info['category_name'];
-			} else {
-				$category_name = '--';
-			}
-			// warehouse
-			$warehouse_info = $WarehouseModel->where('warehouse_id', $r['warehouse_id'])->first();
-			if($warehouse_info){
-				$warehouse_name = $warehouse_info['warehouse_name'];
-			} else {
-				$warehouse_name = '--';
-			}
-			// purchase price
-			$purchase_price = number_to_currency($r['purchase_price'], $xin_system['default_currency'],null,0);
-			// selling price
-			// $retail_price = number_to_currency($r['retail_price'], $xin_system['default_currency'],null,0);
-			// product rating
-			$rating_val = $r['product_rating'];
-			$total_stars = '<span class="overall-stars">';
-			for ( $i = 1; $i <= 5; $i++ ) {
-				if ( round( $rating_val - .49 ) >= $i ) {
-					$total_stars .= "<span class='text-warning feather icon-star-on'></span>"; //fas fa-star for v5
-				} elseif ( round( $rating_val + .49 ) >= $i ) {
-					$total_stars .= "<span class='text-warning feather icon-star'></span>"; //fas fa-star-half-alt for v5
-				} else {
-					$total_stars .= "<span class='text-warning feather icon-star'></span>"; //far fa-star for v5
-				}
-			}
-			$total_stars .= '</span> ';
-			$iproduct = '<img src="'.base_url().'/uploads/products/'.$r['product_image'].'" alt="" title="" class="rounded mr-3" height="48">
+			
+            $gambar = !empty($r['gambar']) ? $r['gambar'] : 'default.png'; 
+			$iproduct = '<img src="'.base_url().'/uploads/products/'.$gambar.'" alt="" title="" class="rounded mr-3" height="48">
 			<p class="m-0 d-inline-block align-middle font-16">
-				<a href="#!" class="text-body">'.$r['product_name'].'</a>
-				<br>
-				'.$total_stars.'
+				<a href="#!" class="text-body">'.$r['nama_laptop'].'</a>
+                <br><small class="text-muted">'.$r['kode_laptop'].'</small>
 			</p>';
-			// check out of stock and expired products
-			$expiration_date = strtotime($r['expiration_date']);
-			$current_date = strtotime(date('Y-m-d'));
-			if($r['product_qty'] < 1){
-				$status = '<span class="badge badge-light-warning">'.lang('Inventory.xin_out_of_stock').'</span>';
-			} else if($expiration_date == $current_date){
-				$status = '<span class="badge badge-light-primary">'.lang('Inventory.xin_stock_expire_today').'</span>';
-			} else if($expiration_date <= $current_date){
-				$status = '<span class="badge badge-light-danger">'.lang('Inventory.xin_stock_expired').'</span>';
-			} else {
-				$status = '';
-			}
-			$created_at = set_date_format($r['created_at']).'<br>'.$status;
+			
 			$combhr = $edit.$delete;
 			$ivisitor_name = '
 				'.$iproduct.'
 				<div class="overlay-edit">
 					'.$combhr.'
 				</div>';
+            
 			$data[] = array(
 				$ivisitor_name,
-				$category_name,
-				$r['product_qty'],
-				$purchase_price,
-				$created_at
+				strtoupper($r['procesor']),
+				$r['stok'],
+				$r['ram'],    
+				$r['hardisk']  
 			);
-			
 		}
 		
         $output = array(
-            //"draw" => $draw,
 			"data" => $data
         );
         echo json_encode($output);
@@ -509,61 +480,56 @@ $rules = [
 						$this->output($Return);
 					}
 				}
-			} else {
+				} else {
 				// upload file
 				$product_image = $this->request->getFile('product_image');
 				$file_name = $product_image->getName();
 				$product_image->move('uploads/products/');
+				
+                // Grab Foxgeen inputs
 				$name = $this->request->getPost('name',FILTER_SANITIZE_STRING);
-				$category = $this->request->getPost('category',FILTER_SANITIZE_STRING);
-				$category_name = $this->request->getPost('category_name',FILTER_SANITIZE_STRING);
-				$warehouse = $this->request->getPost('warehouse',FILTER_SANITIZE_STRING);
-				$ram = $this->request->getPost('ram',FILTER_SANITIZE_STRING);
-				$storage = $this->request->getPost('storage',FILTER_SANITIZE_STRING);
-				$screen_size = $this->request->getPost('screen_size',FILTER_SANITIZE_STRING);
-				$sku = $this->request->getPost('sku',FILTER_SANITIZE_STRING);
-				$serial_number = $this->request->getPost('serial_number',FILTER_SANITIZE_STRING);
+				$processor = $this->request->getPost('category',FILTER_SANITIZE_STRING); // Reusing category dropdown for processor
 				$qty = $this->request->getPost('qty',FILTER_SANITIZE_STRING);
-				$reorder_stock = $this->request->getPost('reorder_stock',FILTER_SANITIZE_STRING);
-				$expiration_date = $this->request->getPost('expiration_date',FILTER_SANITIZE_STRING);
-				$purchase_price = $this->request->getPost('purchase_price',FILTER_SANITIZE_STRING);
-				$selling_price = $this->request->getPost('selling_price',FILTER_SANITIZE_STRING);
+                $ram = $this->request->getPost('ram',FILTER_SANITIZE_STRING);
+                $storage = $this->request->getPost('storage',FILTER_SANITIZE_STRING);
 				$product_description = $this->request->getPost('product_description',FILTER_SANITIZE_STRING);
 				
-				$UsersModel = new UsersModel();
-				$user_info = $UsersModel->where('user_id', $usession['sup_user_id'])->first();
-				if($user_info['user_type'] == 'staff'){
-					$staff_id = $usession['sup_user_id'];
-					$company_id = $user_info['company_id'];
-				} else {
-					$staff_id = $usession['sup_user_id'];
-					$company_id = $usession['sup_user_id'];
-				}
-				$data = [
-					'product_name' => $name,
-					'category_name' => $category_name,
-					'product_qty'  => $qty,
-					'reorder_stock'  => $reorder_stock,
-					'company_id'  => $company_id,
-					'warehouse_id'  => $warehouse,
-					'category_id'  => $category,
-					'ram'  => $ram,
-					'storage'  => $storage,
-					'screen_size'  => $screen_size,
-					'product_sku'  => $sku,
-					'product_serial_number'  => $serial_number,
-					'purchase_price'  => $purchase_price,
-					'retail_price'  => $selling_price,
-					'product_image'  => $file_name,
-					'expiration_date'  => $expiration_date,
-					'product_description'  => $product_description,
-					'product_rating'  => 0,
-					'added_by'  => $usession['sup_user_id'],
-					'created_at' => date('d-m-Y h:i:s'),
-					'status'  => 1,
+                $ProductsssModel = new ProductsssModel();
 
+                // --- AUTO-GENERATE KODE LAPTOP (e.g., KDL012) ---
+                $lastRecord = $ProductsssModel->orderBy('id', 'DESC')->first();
+                if ($lastRecord && !empty($lastRecord['kode_laptop'])) {
+                    $lastNumber = (int) substr($lastRecord['kode_laptop'], 3);
+                    $newKode = 'KDL' . str_pad($lastNumber + 1, 3, '0', STR_PAD_LEFT);
+                } else {
+                    $newKode = 'KDL001'; 
+                }
+
+				// --- ADD THIS LOGIC BEFORE THE $data ARRAY ---
+				$pengecekan_array = $this->request->getPost('pengecekan');
+				$kode_pengecekan_final = 'IND000'; 
+				if (is_array($pengecekan_array)) {
+					$baik_codes = [];
+					foreach ($pengecekan_array as $kode => $status) {
+						if ($status === 'baik') { $baik_codes[] = $kode; }
+					}
+					if (count($baik_codes) > 0) { $kode_pengecekan_final = implode(',', $baik_codes); }
+				}
+
+				$data = [
+					'kode_laptop'     => $newKode,
+					'nama_laptop'     => $name,
+					'procesor'        => $processor,
+					'stok'            => $qty,
+					'ram'             => $ram,
+					'hardisk'         => $storage,
+					'catatan'         => $product_description,
+					'kondisi'         => 'baik',
+					'kode_pengecekan' => $kode_pengecekan_final, // Now saves the checklist!
+					'uid'             => $usession['sup_user_id'], // Automatically tag the creator
+					'gambar'          => $file_name
 				];
-				$ProductsssModel = new ProductsssModel();
+				
 				$result = $ProductsssModel->insert($data);	
 				$Return['csrf_hash'] = csrf_hash();	
 				if ($result == TRUE) {
@@ -573,11 +539,7 @@ $rules = [
 				}
 				$this->output($Return);
 				exit;
-			}			
-		} else {
-			$Return['error'] = lang('Main.xin_error_msg');
-			$this->output($Return);
-			exit;
+			}
 		}
 	}
 	// update record
@@ -750,18 +712,35 @@ $rules = [
 						$this->output($Return);
 					}	
 				}
+				$pengecekan_array = $this->request->getPost('pengecekan');
+				$kode_pengecekan_final = 'IND000'; // Default if everything is broken/empty
+				
+				if (is_array($pengecekan_array)) {
+					$baik_codes = [];
+					foreach ($pengecekan_array as $kode => $status) {
+						if ($status === 'baik') {
+							$baik_codes[] = $kode; // Keep only the good ones!
+						}
+					}
+					if (count($baik_codes) > 0) {
+						// Combine them into a single string: "IND002,IND005,IND017"
+						$kode_pengecekan_final = implode(',', $baik_codes);
+					}
+				}
+
+				// --- UPDATE THE DATA ARRAY ---
 				$data = [
-					'product_name' => $name,
-					'ram' => $ram,
-					'processor' => $processor,
-					'screen_size' => $screen_size,
-					'storage' => $storage,
-					'qty' => $qty,
-					'purchase_price'  => $purchase_price,
-					'product_description'  => $product_description
+					'nama_laptop'     => $name,
+					'ram'             => $ram,
+					'procesor'        => $processor,
+					'hardisk'         => $storage,
+					'stok'            => $qty,
+					'catatan'         => $product_description,
+					'kode_pengecekan' => $kode_pengecekan_final // Save our new combined string!
 				];
-				$ProductsssModel = new ProductsssModel();
-				$result = $ProductsssModel->update($id,$data);	
+				
+				$ProductsModel = new \App\Models\ProductsModel();
+				$result = $ProductsModel->update($id, $data);
 				$Return['csrf_hash'] = csrf_hash();	
 				if ($result == TRUE) {
 					$Return['result'] = lang('Success.ci_product_updated_msg');

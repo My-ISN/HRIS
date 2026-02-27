@@ -1,4 +1,4 @@
-<?php
+    <?php
 
 use CodeIgniter\I18n\Time;
 use App\Models\SystemModel;
@@ -68,8 +68,27 @@ $placeholder = base_url('assets/images/placeholder.png');
 
 // dd($rental);
 $laptop_id = $rental['laptop_id'] ?? null;
+$db = \Config\Database::connect();
 
-$laptop_info = $ProductsssModel->where('product_id', $laptop_id)->first();
+$laptop_info = null;
+if ($laptop_id) {
+    try {
+        // Try the new table first
+        $laptop_info = $db->table('mas_laptop')
+                          ->where('kode_laptop', $laptop_id)
+                          ->orWhere('id', $laptop_id)
+                          ->get()
+                          ->getRowArray();
+    } catch (\Throwable $e) {}
+}
+
+// Fallback to the old table for older rent plans
+if (!$laptop_info) {
+    $laptop_info = $ProductsssModel->where('product_id', $laptop_id)->first();
+}
+
+// Create a crash-proof display name
+$safe_laptop_name = $laptop_info['nama_laptop'] ?? $laptop_info['product_name'] ?? 'Unknown Laptop / Deleted';
 
 
 // List jaminan - modified to filter by field_one based on tenant type
@@ -267,13 +286,11 @@ $user_info = $UsersModel->where('user_id', $usession['sup_user_id'])->first();
                                     <tr>
 
 
-
-                                        <!-- In your table -->
                                         <td>
                                             Laptop
                                         </td>
                                         <td>
-                                            <?= esc($laptop_info['product_name']) ?>
+                                            <?= esc($safe_laptop_name) ?>
                                         </td>
 
 
@@ -442,28 +459,39 @@ $user_info = $UsersModel->where('user_id', $usession['sup_user_id'])->first();
                                     });
                                 </script>
 
+                                <div class="col-md-12">
+                                        <div class="form-group">
+                                            <label>Pilih Laptop <span class="text-danger">*</span></label>
+                                            <select name="kode_laptop" class="form-control item-select" required>
+                                                <?php 
+                                                $db = \Config\Database::connect();
+                                                $edit_laptops = $db->table('mas_laptop')->orderBy('id', 'ASC')->get()->getResultArray();
+                                                foreach ($edit_laptops as $laptop): 
+                                                ?>
+                                                    <option
+                                                        value="<?= esc($laptop['kode_laptop']) ?>"
+                                                        data-product-id="<?= esc($laptop['id']) ?>"
+                                                        <?= ($rental['laptop_id'] == $laptop['kode_laptop']) ? 'selected' : '' ?>>
+                                                        <?= esc($laptop['nama_laptop']) ?> 
+                                                        (Processor: <?= esc($laptop['procesor'] ?? '-') ?> | Ram: <?= esc($laptop['ram'] ?? '-') ?> | Storage: <?= esc($laptop['hardisk'] ?? '-') ?>)
+                                                    </option>
+                                                <?php endforeach; ?>
+                                            </select>
+                                        </div>
+                                </div>
+
+
                                 <div class="col-md-6">
                                     <div class="form-group">
-                                        <label for="total_laptop">Total Laptop<span class="text-danger">*</span></label>
-                                        <input class="form-control" name="total_laptop" type="number" min="1" value="<?= esc($rental['total_laptop']) ?>">
+                                        <label>Quantity <span class="text-danger">*</span></label>
+                                        <input type="number" name="total_laptop" class="form-control" value="<?= esc($rental['total_laptop']) ?>" min="1" required>
                                     </div>
                                 </div>
 
                                 <div class="col-md-6">
-                                    <div class="form-group">
-                                        <label for="kode_laptop">Model Laptop <span class="text-danger">*</span></label>
-                                        <select name="kode_laptop" class="form-control item-select" required>
-                                            <?php foreach ($laptops as $laptop): ?>
-                                                <option
-                                                    value="<?= esc($laptop['product_sku']) ?>"
-                                                    data-product-id="<?= esc($laptop['product_id']) ?>"
-                                                    data-price="<?= esc($laptop['retail_price']) ?>"
-                                                    <?= ($rental['laptop_id'] == $laptop['product_sku']) ? 'selected' : '' ?>>
-                                                    <?= esc($laptop['product_name']) ?>
-                                                </option>
-                                            <?php endforeach; ?>
-                                        </select>
-
+                                        <div class="form-group">
+                                        <label>Harga Per Hari / Unit (Rp) <span class="text-danger">*</span></label>
+                                        <input type="number" name="harga_per_hari" class="form-control" value="<?= esc($unitPrice) ?>" min="0" required>
                                     </div>
                                 </div>
 
@@ -499,7 +527,7 @@ $user_info = $UsersModel->where('user_id', $usession['sup_user_id'])->first();
                                 <div class="col-md-6">
                                     <div class="form-group">
                                         <label>Current Provinsi : <?= esc($rental['provinsi_ktp']) ?></label>
-                                        <select name="province_ktp_id" id="province_ktp" class="form-control" required>
+                                        <select name="province_ktp_id" id="province_ktp" class="form-control">
                                             <option value="">Pilih Provinsi</option>
 
                                         </select>
@@ -510,7 +538,7 @@ $user_info = $UsersModel->where('user_id', $usession['sup_user_id'])->first();
                                 <div class="col-md-6">
                                     <div class="form-group">
                                         <label>Current Kabupaten : <?= esc($rental['kabupaten_ktp']) ?></label>
-                                        <select name="regency_ktp_id" id="regency_ktp" class="form-control" required>
+                                        <select name="regency_ktp_id" id="regency_ktp" class="form-control">
                                             <option value="">Pilih Kabupaten</option>
 
                                         </select>
@@ -521,7 +549,7 @@ $user_info = $UsersModel->where('user_id', $usession['sup_user_id'])->first();
                                 <div class="col-md-6">
                                     <div class="form-group">
                                         <label>Current Kecamatan : <?= esc($rental['kecamatan_ktp']) ?></label>
-                                        <select name="district_ktp_id" id="district_ktp" class="form-control" required>
+                                        <select name="district_ktp_id" id="district_ktp" class="form-control">
                                             <option value="">Pilih Kecamatan</option>
 
                                         </select>
@@ -532,7 +560,7 @@ $user_info = $UsersModel->where('user_id', $usession['sup_user_id'])->first();
                                 <div class="col-md-6">
                                     <div class="form-group">
                                         <label>Current Desa : <?= esc($rental['desa_ktp']) ?></label>
-                                        <select name="village_ktp_id" id="village_ktp" class="form-control" required>
+                                        <select name="village_ktp_id" id="village_ktp" class="form-control">
                                             <option value="">Pilih Desa</option>
 
                                         </select>
@@ -549,7 +577,7 @@ $user_info = $UsersModel->where('user_id', $usession['sup_user_id'])->first();
                                 <div class="col-md-6">
                                     <div class="form-group">
                                         <label>Current Provinsi : <?= esc($rental['provinsi_current']) ?></label>
-                                        <select name="province_current_id" id="province_current" class="form-control" required>
+                                        <select name="province_current_id" id="province_current" class="form-control">
                                             <option value="">Pilih Provinsi</option>
 
                                         </select>
@@ -560,7 +588,7 @@ $user_info = $UsersModel->where('user_id', $usession['sup_user_id'])->first();
                                 <div class="col-md-6">
                                     <div class="form-group">
                                         <label>Current Kabupaten : <?= esc($rental['kabupaten_current']) ?></label>
-                                        <select name="regency_current_id" id="regency_current" class="form-control" required>
+                                        <select name="regency_current_id" id="regency_current" class="form-control">
                                             <option value="">Pilih Kabupaten</option>
 
                                         </select>
@@ -571,7 +599,7 @@ $user_info = $UsersModel->where('user_id', $usession['sup_user_id'])->first();
                                 <div class="col-md-6">
                                     <div class="form-group">
                                         <label>Current Kecamatan : <?= esc($rental['kecamatan_current']) ?></label>
-                                        <select name="district_current_id" id="district_current" class="form-control" required>
+                                        <select name="district_current_id" id="district_current" class="form-control">
                                             <option value="">Pilih Kecamatan</option>
 
                                         </select>
@@ -582,7 +610,7 @@ $user_info = $UsersModel->where('user_id', $usession['sup_user_id'])->first();
                                 <div class="col-md-6">
                                     <div class="form-group">
                                         <label>Current Desa : <?= esc($rental['desa_current']) ?></label>
-                                        <select name="village_current_id" id="village_current" class="form-control" required>
+                                        <select name="village_current_id" id="village_current" class="form-control">
                                             <option value="">Pilih Desa</option>
                                         </select>
                                         <input type="hidden" name="village_current_name" id="village_current_name" value="<?= esc($rental['desa_current'] ?? '') ?>">

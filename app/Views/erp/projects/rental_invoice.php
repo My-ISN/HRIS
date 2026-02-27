@@ -1,3 +1,9 @@
+<?php
+$session = \Config\Services::session();
+$usession = $session->get('sup_username');
+$UsersModel = new \App\Models\UsersModel();
+$logged_in_user = $usession ? $UsersModel->where('user_id', $usession['sup_user_id'])->first() : null;
+?>
 <html lang="en" class="k-webkit k-webkit137">
 
 <head>

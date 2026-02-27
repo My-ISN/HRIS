@@ -4,11 +4,13 @@ use App\Models\SystemModel;
 use App\Models\RolesModel;
 use App\Models\UsersModel;
 use App\Models\LanguageModel;
+use App\Models\ComplaintsModel;
 
 $SystemModel = new SystemModel();
 $UserRolesModel = new RolesModel();
 $UsersModel = new UsersModel();
 $LanguageModel = new LanguageModel();
+$ComplaintsModel = new ComplaintsModel();
 
 $session = \Config\Services::session();
 $usession = $session->get('sup_username');
@@ -17,14 +19,50 @@ $router = service('router');
 $locale = service('request')->getLocale();
 
 $user = $UsersModel->where('user_id', $usession['sup_user_id'])->first();
+
+// --- [FIX] SMART PFP PATH FOR TOP RIGHT HEADER ---
+$header_name = trim($user['first_name'] . ' ' . $user['last_name']);
+$header_pfp_variable = trim($user['profile_photo'] ?? '');
+
+// Dynamic fallback avatar
+$fallback_avatar = 'https://ui-avatars.com/api/?name=' . urlencode($header_name) . '&background=random&color=fff&rounded=true';
+
+if (empty($header_pfp_variable) || $header_pfp_variable === 'default.png' || $header_pfp_variable === 'default/perbaiki_profilmu2.jpg') {
+    $header_photo = base_url('uploads/users/default.png');
+    $header_photo_original = base_url('uploads/users/default.png');
+} else if (stripos($header_pfp_variable, 'http') === 0) {
+    $header_photo = $header_pfp_variable;
+    $header_photo_original = $header_pfp_variable;
+} else {
+    // Determine folder type based on user role
+    $is_customer = ($user['user_type'] === 'customer');
+    $folder_thumb = $is_customer ? 'clients/thumb/' : 'users/thumb/';
+    $folder_orig  = $is_customer ? 'clients/' : 'users/';
+
+    // We create TWO paths. The thumb, and the original.
+    $header_photo = base_url('uploads/' . $folder_thumb . $header_pfp_variable);
+    $header_photo_original = base_url('uploads/' . $folder_orig . $header_pfp_variable);
+}
+// -------------------------------------------
+
 $language = $LanguageModel->where('is_active', 1)->orderBy('language_id', 'ASC')->findAll();
 
 // Get user ID from session
 $userId = $usession["sup_user_id"];
 
-// Default value
-$userCoins = 0;
+// [MODIFIED] Get Approved Creative Ideas Count
+$approvedIdeasCount = 0;
+if ($userId) {
+    $ComplaintsModel = new ComplaintsModel();
+    // 'complaint_from' is the standard column for the user who made the idea in this system
+    $approvedIdeasCount = $ComplaintsModel
+        ->where('complaint_from', $userId)
+        ->where('status', 1) // 1 = Accepted/Approved
+        ->countAllResults();
+}
 
+// Default value for Coins
+$userCoins = 0;
 if ($userId) {
     $coinsRecord = $UsersModel->where('user_id', $userId)->first();
     $userCoins = isset($coinsRecord['coins']) ? (int)$coinsRecord['coins'] : 0;
@@ -191,12 +229,17 @@ $setup_modules = unserialize($xin_com_system['setup_modules']);
                                     <?php } ?>
                             <?php endif;
                             endif; ?>
-
                             <?php if (in_array('asset1', staff_role_resource()) || $user['user_type'] == 'company') { ?>
                                 <div class="dropdown-divider"></div>
                                 <a href="<?= site_url('erp/assets-list'); ?>" class="dropdown-item">
                                     <i data-feather="command"></i>
                                     <span><?= lang('Dashboard.xin_assets'); ?></span>
+                                </a>
+                            <?php } ?>
+                            <?php if (in_array('asset1', staff_role_resource()) || $user['user_type'] == 'company') { ?>
+                                <a href="<?= site_url('erp/borrowing-goods'); ?>" class="dropdown-item">
+                                    <i data-feather="box"></i>
+                                    <span><?= lang('Employees.xin_borrowing_goods'); ?></span>
                                 </a>
                             <?php } ?>
                             <?php if (isset($setup_modules['award'])): if ($setup_modules['award'] == 1): ?>
@@ -215,7 +258,7 @@ $setup_modules = unserialize($xin_com_system['setup_modules']);
                                 </a>
                             <?php } ?>
                             <?php if (in_array('complaint1', staff_role_resource()) || $user['user_type'] == 'company') { ?>
-                                <a href="<?= site_url('erp/complaints-list'); ?>" class="dropdown-item">
+                                <a href="<?= site_url('erp/creative-ideas'); ?>" class="dropdown-item">
                                     <i data-feather="edit"></i>
                                     <span><?= lang('Dashboard.left_complaints'); ?></span>
                                 </a>
@@ -462,21 +505,43 @@ $setup_modules = unserialize($xin_com_system['setup_modules']);
                                                 imgContainerEl.className = "pc-h-item";
                                                 imgContainerEl.style.position = "relative";
 
-                                                imgEl.src = `<?= base_url() ?>/uploads/users/thumb/${item["profile_photo"]}`;
-                                                imgEl.className = "user-avtar";
-                                                imgEl.style.marginRight = "4px";
-                                                imgEl.style.width = "35px";
-
-                                                statusEl.style.position = "absolute";
-                                                statusEl.style.top = "-1px";
-                                                statusEl.style.left = "45%";
-                                                statusEl.style.transform = "translateX(-50%)";
-                                                statusEl.style.zIndex = "1";
-
-                                                // Generate inisial dari nama
+                                                // --- THE JAVASCRIPT ONLINE USERS FIX ---
                                                 const firstName = item["first_name"] || "";
                                                 const lastName = item["last_name"] || "";
+                                                const pfp = item["profile_photo"] || "";
+                                                const fallbackUrl = `https://ui-avatars.com/api/?name=${encodeURIComponent(firstName + ' ' + lastName)}&background=random&color=fff&rounded=true`;
+
+                                                if (!pfp || pfp === 'default.png' || pfp === 'default/perbaiki_profilmu2.jpg') {
+                                                    imgEl.src = fallbackUrl;
+                                                } else if (pfp.startsWith('http')) {
+                                                    imgEl.src = pfp;
+                                                } else {
+                                                    // 1. Try Users folder first
+                                                    imgEl.src = `<?= base_url() ?>/uploads/users/thumb/${pfp}`;
+
+                                                    // 2. If it 500 errors, fallback to Clients folder, then to Initials Avatar!
+                                                    imgEl.onerror = function() {
+                                                        if (!this.dataset.triedClients) {
+                                                            this.dataset.triedClients = '1';
+                                                            this.src = `<?= base_url() ?>/uploads/clients/thumb/${pfp}`;
+                                                        } else if (!this.dataset.triedClientsOrig) {
+                                                            this.dataset.triedClientsOrig = '1';
+                                                            this.src = `<?= base_url() ?>/uploads/clients/${pfp}`;
+                                                        } else {
+                                                            this.onerror = null;
+                                                            this.src = fallbackUrl;
+                                                        }
+                                                    };
+                                                }
+
+                                                imgEl.className = "user-avtar";
                                                 imgEl.title = getInitials(firstName, lastName);
+                                                imgEl.style.marginRight = "4px";
+                                                imgEl.style.width = "35px";
+                                                imgEl.style.height = "35px";
+                                                imgEl.style.objectFit = "cover";
+                                                imgEl.style.borderRadius = "50%";
+                                                // ----------------------------------------
 
                                                 if (item["is_birthday"]) {
                                                     statusEl.innerHTML = "&#127874;";
@@ -747,9 +812,24 @@ $setup_modules = unserialize($xin_com_system['setup_modules']);
 
 
 
+                <?php if (in_array('complaint1', staff_role_resource()) || $user['user_type'] == 'company') { ?>
+                    <li class="pc-h-item">
+                        <a class="pc-head-link arrow-none mr-0"
+                            href="#"
+                            title="Your creative ideas"
+                            style="cursor: default;">
+                            <i class="fas fa-lightbulb text-warning"></i>
+                            <span class="ml-2 font-weight-bold"><?= $approvedIdeasCount; ?></span>
+                        </a>
+                    </li>
+                <?php } ?>
+
                 <li class="dropdown pc-h-item">
                     <a class="pc-head-link dropdown-toggle arrow-none mr-0" data-toggle="dropdown" href="#" role="button" aria-haspopup="false" aria-expanded="false">
-                        <img src="<?= get_profile_photo($user['user_id']); ?>" alt="User Avatar" class="user-avtar rounded-circle" style="width: 40px; height: 40px; object-fit: cover;">
+
+                        <img src="<?= $header_photo; ?>"
+                            onerror="if(!this.dataset.triedOrig) { this.dataset.triedOrig = '1'; this.src = '<?= $header_photo_original ?>'; } else { this.onerror = null; this.src = '<?= $fallback_avatar ?>'; }"
+                            alt="User Avatar" class="user-avtar rounded-circle" style="width: 40px; height: 40px; object-fit: cover;">
 
 
                         <span>

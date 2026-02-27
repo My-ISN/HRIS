@@ -35,33 +35,33 @@ $get_animate = '';
 				<?php echo form_open('erp/laptop-price/add-price', $attributes); ?>
 				<?= csrf_field(); ?>
 				<div class="card-body">
-					<div class="row">
-						<div class="col-md-4">
-							<div class="form-group">
-								<label for="min_qty">
-									<?= lang('Main.xin_min_qty'); ?><span class="text-danger">*</span>
-								</label>
-								<input class="form-control" placeholder="<?= lang('Main.xin_min_qty'); ?>" name="min_qty" type="number" min="1" step="1" required>
-							</div>
-						</div>
-						<div class="col-md-4">
-							<div class="form-group">
-								<label for="max_qty">
-									<?= lang('Main.xin_max_qty'); ?>
-								</label>
-								<input class="form-control" placeholder="<?= lang('Main.xin_max_qty'); ?>" name="max_qty" type="number" min="1" step="1">
-							</div>
-						</div>
-						<div class="col-md-4">
-							<div class="form-group">
-								<label for="price_per_unit">
-									<?= lang('Main.xin_price_per_unit'); ?><span class="text-danger">*</span>
-								</label>
-								<input class="form-control" placeholder="<?= lang('Main.xin_price_per_unit'); ?>" name="price_per_unit" type="text" min="1" step="1" required>
-							</div>
-						</div>
-					</div>
-				</div>
+                    <div class="row">
+                        <div class="col-md-4">
+                            <div class="form-group">
+                                <label for="nama_harga">
+                                    Nama Harga (Periode Awal)<span class="text-danger">*</span>
+                                </label>
+                                <input class="form-control" placeholder="Periode Awal" name="nama_harga" type="number" min="1" step="1" required>
+                            </div>
+                        </div>
+                        <div class="col-md-4">
+                            <div class="form-group">
+                                <label for="nama_harga2">
+                                    Nama Harga 2 (Periode Akhir)
+                                </label>
+                                <input class="form-control" placeholder="Periode Akhir" name="nama_harga2" type="number" min="1" step="1">
+                            </div>
+                        </div>
+                        <div class="col-md-4">
+                            <div class="form-group">
+                                <label for="harga">
+                                    Harga (Nilai Rupiah)<span class="text-danger">*</span>
+                                </label>
+                                <input class="form-control" placeholder="Nilai Rupiah" name="harga" type="number" min="1" step="1" required>
+                            </div>
+                        </div>
+                    </div>
+                </div>
 				<div class="card-footer text-right">
 					<button type="reset" class="btn btn-light" data-toggle="collapse" href="#add_form" aria-expanded="false">
 						<?= lang('Main.xin_reset'); ?>
@@ -97,9 +97,11 @@ $get_animate = '';
 			<table class="datatables-demo table table-striped table-bordered" id="xin_table">
 				<thead>
 					<tr>
-						<th><?= lang('Main.xin_min_qty'); ?></th>
-						<th><?= lang('Main.xin_max_qty'); ?></th>
-						<th><?= lang('Main.xin_price_per_unit'); ?></th>
+						<th>Kode Harga</th> 
+						
+						<th>MIN. QTY</th>
+						<th>MAX. QTY</th>
+						<th>PRICE PER UNIT</th>
 					</tr>
 				</thead>
 			</table>

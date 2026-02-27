@@ -108,18 +108,96 @@ if ($company_membership_details['diff_days'] < 8) {
 }
 
 $currency = $xin_system['default_currency'] ?? 'IDR';
+
+/// --- [START] GRAPH CALCULATIONS (MONTHLY THIS YEAR) ---
+$chart_months = [];
+$chart_profit = [];
+$chart_expense = []; 
+$year_total_profit = 0;
+$year_total_expense = 0; 
+$current_year = date('Y');
+
+// Loop through Jan to Dec
+for ($i = 1; $i <= 12; $i++) {
+    $timestamp = mktime(0, 0, 0, $i, 1, $current_year);
+    $month_start = date("Y-m-01", $timestamp);
+    $month_end   = date("Y-m-t", $timestamp);
+    
+    // 1. Get Monthly Income
+    $inc_query = $TransactionsModel->where('company_id', $company_id)
+        ->where('transaction_type', 'income')
+        ->where('transaction_date >=', $month_start)
+        ->where('transaction_date <=', $month_end)
+        ->selectSum('amount', 'total')->first();
+    $income = $inc_query['total'] ?? 0;
+
+    // 2. Get Monthly Expense
+    $exp_query = $TransactionsModel->where('company_id', $company_id)
+        ->where('transaction_type', 'expense')
+        ->where('transaction_date >=', $month_start)
+        ->where('transaction_date <=', $month_end)
+        ->selectSum('amount', 'total')->first();
+    $expense = $exp_query['total'] ?? 0;
+
+    // 3. Calculate Net
+    $net = $income - $expense;
+    
+    // Store Data
+    $chart_months[] = date("M", $timestamp);
+    $chart_profit[] = $net;
+    $chart_expense[] = $expense; 
+    
+    $year_total_profit += $net;
+    $year_total_expense += $expense; 
+}
+
+/// --- [START] YEARLY CHART CALCULATIONS (LAST 5 YEARS) ---
+$chart_years_label = [];
+$chart_yearly_net = [];
+$start_year_loop = $current_year - 4; // 5 years back
+
+for ($y = $start_year_loop; $y <= $current_year; $y++) {
+    $y_start = $y . '-01-01';
+    $y_end = $y . '-12-31';
+    
+    // Yearly Income
+    $y_inc = $TransactionsModel->where('company_id', $company_id)
+        ->where('transaction_type', 'income')
+        ->where('transaction_date >=', $y_start)
+        ->where('transaction_date <=', $y_end)
+        ->selectSum('amount', 'total')->first();
+    
+    // Yearly Expense
+    $y_exp = $TransactionsModel->where('company_id', $company_id)
+        ->where('transaction_type', 'expense')
+        ->where('transaction_date >=', $y_start)
+        ->where('transaction_date <=', $y_end)
+        ->selectSum('amount', 'total')->first();
+        
+    $y_net = ($y_inc['total'] ?? 0) - ($y_exp['total'] ?? 0);
+    
+    $chart_years_label[] = (string)$y;
+    $chart_yearly_net[] = $y_net;
+}
+// --- [END] GRAPH CALCULATIONS ---
 ?>
 
-<!-- BARIS 1 (2 kolom): Keuntungan Bersih (Bulanan) & Expense (Bulanan) -->
+<div class="row mb-3">
+  <div class="col-12 text-right text-md-right">
+    <button id="toggleMoneyBtn" class="btn btn-outline-secondary btn-sm">
+      <i class="fas fa-eye-slash"></i> Hide Amounts
+    </button>
+  </div>
+</div>
+
 <div class="row">
-  <!-- Keuntungan Bersih (Bulanan) -->
   <div class="col-sm-6">
     <div class="card prod-p-card bg-primary background-pattern-white">
       <div class="card-body">
         <div class="row align-items-center m-b-0">
           <div class="col">
             <h6 class="m-b-5 text-white">Keuntungan Bersih (Monthly)</h6>
-            <h3 class="m-b-0 text-white">
+            <h3 class="m-b-0 text-white toggle-money">
               <?= number_to_currency($monthlyNetIncome, $currency, null, 0); ?>
             </h3>
           </div>
@@ -131,7 +209,26 @@ $currency = $xin_system['default_currency'] ?? 'IDR';
     </div>
   </div>
 
-  <!-- Total Expense (Bulanan) -->
+  <div class="col-sm-6">
+    <div class="card prod-p-card bg-success background-pattern-white">
+      <div class="card-body">
+        <div class="row align-items-center m-b-0">
+          <div class="col">
+            <h6 class="m-b-5 text-white">Keuntungan Bersih (Yearly)</h6>
+            <h3 class="m-b-0 text-white toggle-money">
+              <?= number_to_currency($year_total_profit, $currency, null, 0); ?>
+            </h3>
+          </div>
+          <div class="col-auto">
+            <i class="fas fa-money-bill-wave text-white"></i>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="row">
   <div class="col-sm-6">
     <div class="card prod-p-card bg-primary background-pattern-white">
       <div class="card-body">
@@ -140,7 +237,7 @@ $currency = $xin_system['default_currency'] ?? 'IDR';
             <h6 class="m-b-5 text-white">
               <?= lang('Finance.xin_total_expense'); ?> (Monthly)
             </h6>
-            <h3 class="m-b-0 text-white">
+            <h3 class="m-b-0 text-white toggle-money">
               <?= number_to_currency($monthlyExpense, $currency, null, 0); ?>
             </h3>
           </div>
@@ -151,30 +248,7 @@ $currency = $xin_system['default_currency'] ?? 'IDR';
       </div>
     </div>
   </div>
-</div>
 
-<!-- BARIS 2 (2 kolom): Zakat Penghasilan (Total) & Deposit (Bulanan) -->
-<div class="row">
-  <!-- Total Zakat Penghasilan (Total) -->
-  <div class="col-sm-6">
-    <div class="card prod-p-card bg-primary background-pattern-white">
-      <div class="card-body">
-        <div class="row align-items-center m-b-0">
-          <div class="col">
-            <h6 class="m-b-5 text-white">Zakat Penghasilan</h6>
-            <h3 class="m-b-0 text-white">
-              <?= number_to_currency($zakat_penghasilan, $currency, null, 0); ?>
-            </h3>
-          </div>
-          <div class="col-auto">
-            <i class="fas fa-hand-holding-heart text-white"></i>
-          </div>
-        </div>
-      </div>
-    </div>
-  </div>
-
-  <!-- Total Deposit (Bulanan) -->
   <div class="col-sm-6">
     <div class="card prod-p-card bg-primary background-pattern-white">
       <div class="card-body">
@@ -183,7 +257,7 @@ $currency = $xin_system['default_currency'] ?? 'IDR';
             <h6 class="m-b-5 text-white">
               <?= lang('Dashboard.xin_total_deposit'); ?> (Monthly)
             </h6>
-            <h3 class="m-b-0 text-white">
+            <h3 class="m-b-0 text-white toggle-money">
               <?= number_to_currency($monthlyDeposit, $currency, null, 0); ?>
             </h3>
           </div>
@@ -196,20 +270,32 @@ $currency = $xin_system['default_currency'] ?? 'IDR';
   </div>
 </div>
 
-<!-- BARIS 3 (2 kolom): Total Projects & Total Employees -->
 <div class="row">
-  <!-- Total Projects -->
-  <div class="col-sm-6">
+  <div class="col-sm-4">
+    <div class="card prod-p-card bg-primary background-pattern-white">
+      <div class="card-body">
+        <div class="row align-items-center m-b-0">
+          <div class="col">
+            <h6 class="m-b-5 text-white">Zakat Penghasilan</h6>
+            <h3 class="m-b-0 text-white toggle-money">
+              <?= number_to_currency($zakat_penghasilan, $currency, null, 0); ?>
+            </h3>
+          </div>
+          <div class="col-auto">
+            <i class="fas fa-hand-holding-heart text-white"></i>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="col-sm-4">
     <div class="card prod-p-card background-pattern">
       <div class="card-body">
         <div class="row align-items-center m-b-0">
           <div class="col">
-            <h6 class="m-b-5">
-              <?= lang('Projects.xin_total_projects'); ?>
-            </h6>
-            <h3 class="m-b-0">
-              <?= $total_projects; ?>
-            </h3>
+            <h6 class="m-b-5"><?= lang('Projects.xin_total_projects'); ?></h6>
+            <h3 class="m-b-0"><?= $total_projects; ?></h3>
           </div>
           <div class="col-auto">
             <i class="fas fa-tasks text-primary"></i>
@@ -219,18 +305,13 @@ $currency = $xin_system['default_currency'] ?? 'IDR';
     </div>
   </div>
 
-  <!-- Total Employees -->
-  <div class="col-sm-6">
+  <div class="col-sm-4">
     <div class="card prod-p-card background-pattern">
       <div class="card-body">
         <div class="row align-items-center m-b-0">
           <div class="col">
-            <h6 class="m-b-5">
-              <?= lang('Dashboard.xin_total_employees'); ?>
-            </h6>
-            <h3 class="m-b-0">
-              <?= $total_staff; ?>
-            </h3>
+            <h6 class="m-b-5"><?= lang('Dashboard.xin_total_employees'); ?></h6>
+            <h3 class="m-b-0"><?= $total_staff; ?></h3>
           </div>
           <div class="col-auto">
             <i class="fas fa-users text-primary"></i>
@@ -241,11 +322,8 @@ $currency = $xin_system['default_currency'] ?? 'IDR';
   </div>
 </div>
 
-<!-- SISANYA (konten selanjutnya tetap seperti semula) -->
 <div class="row">
-  <!-- Kolom kiri -->
   <div class="col-xl-6 col-md-12">
-    <!-- Invoice Payments -->
     <div class="card">
       <div class="card-header">
         <h5><?= lang('Dashboard.xin_acc_invoice_payments'); ?></h5>
@@ -253,13 +331,13 @@ $currency = $xin_system['default_currency'] ?? 'IDR';
       <div class="card-body">
         <div class="row pb-2">
           <div class="col-auto m-b-10">
-            <h3 class="mb-1">
+            <h3 class="mb-1 toggle-money">
               <?= number_to_currency(erp_total_paid_invoices(), $currency, null, 0); ?>
             </h3>
             <span><?= lang('Invoices.xin_total_paid'); ?></span>
           </div>
           <div class="col-auto m-b-10">
-            <h3 class="mb-1">
+            <h3 class="mb-1 toggle-money">
               <?= number_to_currency(erp_total_unpaid_invoices(), $currency, null, 0); ?>
             </h3>
             <span><?= lang('Invoices.xin_total_unpaid'); ?></span>
@@ -269,7 +347,15 @@ $currency = $xin_system['default_currency'] ?? 'IDR';
       </div>
     </div>
 
-    <!-- Department Wise Chart -->
+    <div class="card">
+        <div class="card-header">
+            <h5>Net Profit Report (Last 5 Years)</h5>
+        </div>
+        <div class="card-body">
+            <div id="net-profit-yearly-chart" style="min-height: 350px;"></div>
+        </div>
+    </div>
+
     <div class="card">
       <div class="card-body">
         <h6><?= lang('Dashboard.xin_staff_department_wise'); ?></h6>
@@ -281,52 +367,6 @@ $currency = $xin_system['default_currency'] ?? 'IDR';
       </div>
     </div>
 
-    <!-- Staff Attendance -->
-    <div class="row">
-      <div class="col-xl-12 col-md-12">
-        <div class="card">
-          <div class="card-body">
-            <div class="row">
-              <div class="col-auto">
-                <h6><?= lang('Dashboard.xin_staff_attendance'); ?></h6>
-              </div>
-              <div class="col">
-                <div class="dropdown float-right">
-                  <?= date('d F, Y'); ?>
-                </div>
-              </div>
-            </div>
-            <div class="row">
-              <div class="col-6 pr-0">
-                <h6 class="my-3">
-                  <i class="feather icon-users f-20 mr-2 text-primary"></i>
-                  <?= lang('Dashboard.xin_total_staff'); ?>
-                </h6>
-                <h6 class="my-3">
-                  <i class="feather icon-user f-20 mr-2 text-success"></i>
-                  <?= lang('Attendance.attendance_present'); ?>
-                  <span class="text-success ml-2 f-14">
-                    <i class="feather icon-arrow-up"></i>
-                  </span>
-                </h6>
-                <h6 class="my-3">
-                  <i class="feather icon-user f-20 mr-2 text-danger"></i>
-                  <?= lang('Attendance.attendance_absent'); ?>
-                  <span class="text-danger ml-2 f-14">
-                    <i class="feather icon-arrow-down"></i>
-                  </span>
-                </h6>
-              </div>
-              <div class="col-6">
-                <div id="staff-attendance-chart" class="chart-percent text-center"></div>
-              </div>
-            </div>
-          </div>
-        </div>
-      </div>
-    </div>
-
-    <!-- Tickets -->
     <div class="card flat-card">
       <div class="row-table">
         <div class="col-sm-6 card-body br">
@@ -366,9 +406,38 @@ $currency = $xin_system['default_currency'] ?? 'IDR';
     </div>
   </div>
 
-  <!-- Kolom kanan -->
   <div class="col-xl-6 col-md-12">
-    <!-- Payroll Monthly Report -->
+    
+    <div class="card">
+      <div class="card-header">
+        <h5>Net Profit Report (Monthly - <?= $current_year ?>)</h5>
+      </div>
+      <div class="card-body">
+        <div class="row pb-2">
+          <div class="col-auto m-b-10">
+            <h3 class="mb-1 toggle-money">
+              <?= number_to_currency($year_total_profit, $currency, null, 0); ?>
+            </h3>
+            <span>Total Keuntungan Bersih (YTD)</span>
+          </div>
+        </div>
+        <div id="net-profit-chart" style="min-height: 350px;"></div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-header"><h5>Total Expenses Report (Monthly)</h5></div>
+      <div class="card-body">
+        <div class="row pb-2">
+          <div class="col-auto m-b-10">
+            <h3 class="mb-1 toggle-money"><?= number_to_currency($year_total_expense, $currency, null, 0); ?></h3>
+            <span>Total Expenses (YTD)</span>
+          </div>
+        </div>
+        <div id="total-expense-chart" style="min-height: 350px;"></div>
+      </div>
+    </div>
+
     <div class="card">
       <div class="card-header">
         <h5><?= lang('Payroll.xin_payroll_monthly_report'); ?></h5>
@@ -376,13 +445,13 @@ $currency = $xin_system['default_currency'] ?? 'IDR';
       <div class="card-body">
         <div class="row pb-2">
           <div class="col-auto m-b-10">
-            <h3 class="mb-1">
+            <h3 class="mb-1 toggle-money">
               <?= number_to_currency(total_payroll(), $currency, null, 0); ?>
             </h3>
             <span><?= lang('Main.xin_total'); ?></span>
           </div>
           <div class="col-auto m-b-10">
-            <h3 class="mb-1">
+            <h3 class="mb-1 toggle-money">
               <?= number_to_currency(payroll_this_month(), $currency, null, 0); ?>
             </h3>
             <span><?= lang('Payroll.xin_payroll_this_month'); ?></span>
@@ -392,7 +461,6 @@ $currency = $xin_system['default_currency'] ?? 'IDR';
       </div>
     </div>
 
-    <!-- Designation Wise Chart -->
     <div class="card">
       <div class="card-body">
         <h6><?= lang('Dashboard.xin_staff_designation_wise'); ?></h6>
@@ -403,34 +471,125 @@ $currency = $xin_system['default_currency'] ?? 'IDR';
         </div>
       </div>
     </div>
-
-    <!-- Projects Status & Tasks Status -->
-    <div class="row">
-      <div class="col-xl-6 col-md-12">
-        <div class="card">
-          <div class="card-body">
-            <h6><?= lang('Projects.xin_projects_status'); ?></h6>
-            <div class="row d-flex justify-content-center align-items-center">
-              <div class="col">
-                <div id="project-status-chart"></div>
-              </div>
-            </div>
-          </div>
-        </div>
-      </div>
-      <div class="col-xl-6 col-md-12">
-        <div class="card">
-          <div class="card-body">
-            <h6><?= lang('Projects.xin_tasks_status'); ?></h6>
-            <div class="row d-flex justify-content-center align-items-center">
-              <div class="col">
-                <div id="task-status-chart"></div>
-              </div>
-            </div>
-          </div>
-        </div>
-      </div>
-    </div>
-
   </div>
 </div>
+
+<script>
+document.addEventListener("DOMContentLoaded", function() {
+    // --- [START] PERSISTENT TOGGLE MONEY SCRIPT ---
+    const toggleBtn = document.getElementById('toggleMoneyBtn');
+    const moneyElements = document.querySelectorAll('.toggle-money');
+    
+    // Check localStorage to see if the user previously hid the amounts
+    let isHidden = localStorage.getItem('moneyHidden') === 'true';
+
+    // Store original values immediately so we don't lose them
+    moneyElements.forEach(el => {
+        el.dataset.original = el.innerText.trim();
+    });
+
+    // Function to apply the UI state
+    function updateMoneyUI(hide) {
+        if (hide) {
+            // Mask the amounts
+            moneyElements.forEach(el => {
+                el.innerText = '<?= $currency ?> *******';
+            });
+            // Update button UI
+            toggleBtn.innerHTML = '<i class="fas fa-eye"></i> Show Amounts';
+            toggleBtn.classList.remove('btn-outline-secondary');
+            toggleBtn.classList.add('btn-secondary');
+        } else {
+            // Restore original amounts
+            moneyElements.forEach(el => {
+                el.innerText = el.dataset.original;
+            });
+            // Restore button UI
+            toggleBtn.innerHTML = '<i class="fas fa-eye-slash"></i> Hide Amounts';
+            toggleBtn.classList.remove('btn-secondary');
+            toggleBtn.classList.add('btn-outline-secondary');
+        }
+    }
+
+    // Apply the saved state on page load
+    updateMoneyUI(isHidden);
+
+    toggleBtn.addEventListener('click', function() {
+        isHidden = !isHidden;
+        // Save the new preference to localStorage
+        localStorage.setItem('moneyHidden', isHidden);
+        // Update the UI
+        updateMoneyUI(isHidden);
+    });
+    // --- [END] PERSISTENT TOGGLE MONEY SCRIPT ---
+
+
+    // 1. CHART MONTHLY PROFIT
+    var profitOptions = {
+        series: [{ name: 'Keuntungan Bersih', data: [<?= implode(',', $chart_profit); ?>] }],
+        chart: { type: 'bar', height: 350, fontFamily: 'inherit', toolbar: { show: false } },
+        plotOptions: { bar: { borderRadius: 4, columnWidth: '55%' } },
+        dataLabels: { enabled: false },
+        stroke: { show: true, width: 2, colors: ['transparent'] },
+        xaxis: { 
+            categories: [<?= '"' . implode('","', $chart_months) . '"'; ?>],
+            labels: { style: { colors: '#6c757d', fontSize: '12px' } },
+            axisBorder: { show: false }, axisTicks: { show: false }
+        },
+        yaxis: { 
+            labels: { style: { colors: '#6c757d', fontSize: '12px' }, formatter: function (val) { return val.toLocaleString(); } } 
+        },
+        fill: { opacity: 1 },
+        colors: ['#28a745'], // Green
+        grid: { borderColor: '#f1f1f1' },
+        tooltip: { y: { formatter: function (val) { return "<?= $currency ?> " + val.toLocaleString(); } } }
+    };
+    new ApexCharts(document.querySelector("#net-profit-chart"), profitOptions).render();
+
+
+    // 2. CHART MONTHLY EXPENSE
+    var expenseOptions = {
+        series: [{ name: 'Total Expense', data: [<?= implode(',', $chart_expense); ?>] }],
+        chart: { type: 'bar', height: 350, fontFamily: 'inherit', toolbar: { show: false } },
+        plotOptions: { bar: { borderRadius: 4, columnWidth: '55%' } },
+        dataLabels: { enabled: false },
+        stroke: { show: true, width: 2, colors: ['transparent'] },
+        xaxis: { 
+            categories: [<?= '"' . implode('","', $chart_months) . '"'; ?>],
+            labels: { style: { colors: '#6c757d', fontSize: '12px' } },
+            axisBorder: { show: false }, axisTicks: { show: false }
+        },
+        yaxis: { 
+            labels: { style: { colors: '#6c757d', fontSize: '12px' }, formatter: function (val) { return val.toLocaleString(); } } 
+        },
+        fill: { opacity: 1 },
+        colors: ['#dc3545'], // Red for Expenses
+        grid: { borderColor: '#f1f1f1' },
+        tooltip: { y: { formatter: function (val) { return "<?= $currency ?> " + val.toLocaleString(); } } }
+    };
+    new ApexCharts(document.querySelector("#total-expense-chart"), expenseOptions).render();
+
+    // 3. [NEW] CHART YEARLY PROFIT (LAST 5 YEARS)
+    var yearlyProfitOptions = {
+        series: [{ name: 'Net Profit (Yearly)', data: [<?= implode(',', $chart_yearly_net); ?>] }],
+        chart: { type: 'bar', height: 350, fontFamily: 'inherit', toolbar: { show: false } },
+        plotOptions: { bar: { borderRadius: 4, columnWidth: '40%' } },
+        dataLabels: { enabled: true, style: { fontSize: '10px' } },
+        stroke: { show: true, width: 2, colors: ['transparent'] },
+        xaxis: { 
+            categories: [<?= '"' . implode('","', $chart_years_label) . '"'; ?>],
+            labels: { style: { colors: '#6c757d', fontSize: '12px' } },
+            axisBorder: { show: false }, axisTicks: { show: false }
+        },
+        yaxis: { 
+            labels: { style: { colors: '#6c757d', fontSize: '12px' }, formatter: function (val) { return val.toLocaleString(); } } 
+        },
+        fill: { opacity: 1 },
+        colors: ['#7267EF'], // Purple
+        grid: { borderColor: '#f1f1f1' },
+        tooltip: { y: { formatter: function (val) { return "<?= $currency ?> " + val.toLocaleString(); } } }
+    };
+    new ApexCharts(document.querySelector("#net-profit-yearly-chart"), yearlyProfitOptions).render();
+
+});
+</script> 

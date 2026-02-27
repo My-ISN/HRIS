@@ -215,7 +215,17 @@ if ($user_info['user_type'] == 'staff') {
 
     <div class="chat-users" id="chat-users">
       <?php
-      $users = $UsersModel->where("user_id !=", $usession["sup_user_id"])->orderBy("first_name", "ASC")->findAll();
+      // 1. Get the current user's role ID
+      $current_role_id = $user_info['user_role_id'];
+      
+      // 2. Use the new Model method we created to get the filtered list!
+      $users = $UsersModel->getAllowedChatUsers($usession["sup_user_id"], $current_role_id);
+      
+      // 3. Keep them sorted alphabetically by first name (like your old code did)
+      if(!empty($users)) {
+          array_multisort(array_column($users, 'first_name'), SORT_ASC, $users);
+      }
+
       foreach ($users as $u) {
         $fullname = $u["first_name"] . ' ' . $u["last_name"];
         $data_name = strtolower(trim($fullname));

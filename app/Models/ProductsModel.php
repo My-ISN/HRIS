@@ -5,48 +5,26 @@ use CodeIgniter\Model;
 	
 class ProductsModel extends Model {
  
-    protected $table = 'ci_stock_products';
+    protected $table = 'mas_laptop'; // Changed to Iskom table
+    protected $primaryKey = 'id';    // Changed to Iskom primary key
 
-    protected $primaryKey = 'product_id';
-
-    // get all fields of table
+    // Updated to match mas_laptop columns exactly
     protected $allowedFields = [
-        'product_id',
-        'company_id',
-        'product_name',
-        'product_qty',
-        'reorder_stock',
-        'barcode',
-        'barcode_type',
-        'warehouse_id',
-        'category_id',
-        'category_name',
-        'product_sku',
-        'product_serial_number',
-        'purchase_price',
-        'retail_price',
-        'expiration_date',
-        'product_image',
-        'product_description',
-        'product_rating',
-        'added_by',
-        'created_at',
-        'status',
-        'gtin',
-        'reference_price',
-        'sales_start_date',
-        'weight',
-        'length',
-        'width',
-        'height',
-        'product_code',
-        'sku_type',
-        'spu_number'
+        'kode_laptop', 
+        'nama_laptop', 
+        'ram', 
+        'hardisk', 
+        'procesor', 
+        'stok', 
+        'catatan', 
+        'kode_pengecekan', 
+        'kondisi', 
+        'uid', 
+        'gambar'
     ];
 	
 	protected $validationRules = [];
 	protected $validationMessages = [];
 	protected $skipValidation = false;
-	
 }
 ?>

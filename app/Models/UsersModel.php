@@ -77,6 +77,26 @@ class UsersModel extends Model
         return null; // tidak ditemukan
     }
 
+    public function getAllowedChatUsers($current_user_id, $user_role_id)
+    {
+        // Get the current user to check their true user_type
+        $user = $this->find($current_user_id);
+
+        // If they are a 'company' (like isn1234) OR 'super_user' (like adminmin)
+        if ($user['user_type'] == 'super_user' || $user['user_type'] == 'company' || $user_role_id == 1) {
+            // Admin: Sees everyone except themselves
+            return $this->where('user_id !=', $current_user_id)
+                        ->where('is_active', 1)
+                        ->findAll();
+        } else {
+            // Regular Staff: Sees only people with the SAME role except themselves
+            return $this->where('user_role_id', $user_role_id)
+                        ->where('user_id !=', $current_user_id)
+                        ->where('is_active', 1)
+                        ->findAll();
+        }
+    }
+
     protected $validationRules = [];
     protected $validationMessages = [];
     protected $skipValidation = false;

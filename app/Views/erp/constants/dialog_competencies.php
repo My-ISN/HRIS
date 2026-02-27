@@ -3,16 +3,26 @@ use App\Models\SystemModel;
 use App\Models\RolesModel;
 use App\Models\UsersModel;
 use App\Models\ConstantsModel;
+use App\Models\DesignationModel;
 
 $session = \Config\Services::session();
 $usession = $session->get('sup_username');
 $request = \Config\Services::request();
 $UsersModel = new UsersModel();			
 $ConstantsModel = new ConstantsModel();
+$DesignationModel = new DesignationModel();
 $get_animate = '';
 if($request->getGet('data') === 'competencies' && $request->getGet('data_option') === 'competencies' && $request->getGet('field_id')){
 $category_id = udecode($field_id);
 $result = $ConstantsModel->where('constants_id', $category_id)->where('type','competencies')->first();
+?>
+<?php
+$user_info = $UsersModel->where('user_id', $usession['sup_user_id'])->first();
+if($user_info['user_type'] == 'staff'){
+    $designation_info = $DesignationModel->where('company_id',$user_info['company_id'])->orderBy('designation_id', 'ASC')->findAll();
+} else {
+    $designation_info = $DesignationModel->where('company_id',$usession['sup_user_id'])->orderBy('designation_id', 'ASC')->findAll();
+}
 ?>
 
 <div class="modal-header">
@@ -38,6 +48,19 @@ $result = $ConstantsModel->where('constants_id', $category_id)->where('type','co
         </label>
         <input type="text" class="form-control" name="name" placeholder="<?= lang('Dashboard.xin_category');?>" value="<?= $result['category_name'];?>">
       </div>
+	  <div class="col-md-12">
+      <div class="form-group">
+        <label for="designation_id"><?= lang('Main.xin_designation');?></label>
+        <select class="form-control" name="designation_id" data-plugin="select_hrm" data-placeholder="<?= lang('Main.xin_designation');?>">
+          <option value=""></option>
+          <?php foreach($designation_info as $desig) { ?>
+            <option value="<?= $desig['designation_id']; ?>" <?php if($result['designation_id']==$desig['designation_id']):?> selected <?php endif;?>>
+              <?= $desig['designation_name']; ?>
+            </option>
+          <?php } ?>
+        </select>
+      </div>
+    </div>
     </div>
   </div>
 </div>
@@ -120,6 +143,21 @@ $result = $ConstantsModel->where('constants_id', $category_id)->where('type','co
       </div>
     </div>
   </div>
+  <div class="row">
+    <div class="col-md-12">
+        <div class="form-group">
+            <label for="designation_id"><?= lang('Main.xin_designation');?></label>
+            <select class="form-control" name="designation_id" data-plugin="select_hrm" data-placeholder="<?= lang('Main.xin_designation');?>">
+                <option value=""></option>
+                <?php foreach($designation_info as $desig) { ?>
+                    <option value="<?= $desig['designation_id']; ?>" <?php if($result['designation_id']==$desig['designation_id']):?> selected <?php endif;?>>
+                        <?= $desig['designation_name']; ?>
+                    </option>
+                <?php } ?>
+            </select>
+        </div>
+    </div>
+</div>
 </div>
 <div class="modal-footer">
   <button type="button" class="btn btn-light" data-dismiss="modal"><?= lang('Main.xin_close');?></button>

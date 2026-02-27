@@ -1546,6 +1546,7 @@ class Types extends BaseController {
 		$UsersModel = new UsersModel();
 		$SystemModel = new SystemModel();
 		$ConstantsModel = new ConstantsModel();
+		$DesignationModel = new \App\Models\DesignationModel();
 		$user_info = $UsersModel->where('user_id', $usession['sup_user_id'])->first();
 		if($user_info['user_type'] == 'staff'){
 			$category = $ConstantsModel->where('company_id',$user_info['company_id'])->where('type','competencies')->orderBy('constants_id', 'ASC')->findAll();
@@ -1566,6 +1567,9 @@ class Types extends BaseController {
 			} else {
 				$delete = '';
 			}
+
+			$designation = $DesignationModel->where('designation_id', $r['designation_id'])->first();
+    		$designation_name = $designation ? $designation['designation_name'] : '---';
 			
 			$created_at = set_date_format($r['created_at']);
 			$combhr = $edit.$delete;
@@ -1582,8 +1586,8 @@ class Types extends BaseController {
 			}
 			//$combhr = $edit.$delete;	
 			$data[] = array(
-				$category_name,
-				$created_at
+				$designation_name,
+				$category_name
 			);	
 			
 		}
@@ -1606,6 +1610,7 @@ class Types extends BaseController {
 		$UsersModel = new UsersModel();
 		$SystemModel = new SystemModel();
 		$ConstantsModel = new ConstantsModel();
+		$DesignationModel = new \App\Models\DesignationModel();
 		$user_info = $UsersModel->where('user_id', $usession['sup_user_id'])->first();
 		if($user_info['user_type'] == 'staff'){
 			$category = $ConstantsModel->where('company_id',$user_info['company_id'])->where('type','competencies2')->orderBy('constants_id', 'ASC')->findAll();
@@ -1627,6 +1632,9 @@ class Types extends BaseController {
 				$delete = '';
 			}
 			
+			$designation = $DesignationModel->where('designation_id', $r['designation_id'])->first();
+    		$designation_name = $designation ? $designation['designation_name'] : '---';
+
 			$created_at = set_date_format($r['created_at']);
 			$combhr = $edit.$delete;
 			if(in_array('competency3',staff_role_resource()) || in_array('competency4',staff_role_resource()) || $user_info['user_type'] == 'company') {
@@ -1642,8 +1650,8 @@ class Types extends BaseController {
 			}
 			//$combhr = $edit.$delete;	
 			$data[] = array(
-				$category_name,
-				$created_at
+				$designation_name,
+				$category_name
 			);	
 			
 		}
@@ -3608,7 +3616,8 @@ public function read_biaya_kirim()
 					}
 				}
 			} else {
-				$name = $this->request->getPost('name',FILTER_SANITIZE_STRING);			
+				$name = $this->request->getPost('name',FILTER_SANITIZE_STRING);	
+				$designation_id = $this->request->getPost('designation_id', FILTER_SANITIZE_STRING);		
 				$UsersModel = new UsersModel();
 				$user_info = $UsersModel->where('user_id', $usession['sup_user_id'])->first();
 				if($user_info['user_type'] == 'staff'){
@@ -3620,6 +3629,7 @@ public function read_biaya_kirim()
 					'company_id'  => $company_id,
 					'category_name' => $name,
 					'type'  => 'competencies',
+					'designation_id' => $designation_id,
 					'field_one'  => 'Null',
 					'field_two'  => 'Null',
 					'created_at' => date('d-m-Y h:i:s')
@@ -4194,6 +4204,7 @@ public function read_biaya_kirim()
 				$name = $this->request->getPost('name',FILTER_SANITIZE_STRING);	
 				$id = udecode($this->request->getPost('token',FILTER_SANITIZE_STRING));	
 				$field_one = $this->request->getPost('field_one', FILTER_SANITIZE_STRING);
+				$designation_id = $this->request->getPost('designation_id', FILTER_SANITIZE_STRING);
 				$erp_constant = udecode($this->request->getPost('erp_constant',FILTER_SANITIZE_STRING));
 				$UsersModel = new UsersModel();
 				$user_info = $UsersModel->where('user_id', $usession['sup_user_id'])->first();
@@ -4205,6 +4216,7 @@ public function read_biaya_kirim()
 				$data = [
 					'category_name' => $name,
 					'company_id'  => $company_id,
+					'designation_id'  => $designation_id,
 					'field_one'  => $field_one
 				];
 				$ConstantsModel = new ConstantsModel();

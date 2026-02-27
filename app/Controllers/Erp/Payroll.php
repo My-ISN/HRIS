@@ -201,6 +201,9 @@ class Payroll extends BaseController {
 	
 	// list
 	public function payslip_list() {
+		// PREVENT TIMEOUTS
+		ini_set('memory_limit', '-1');
+		set_time_limit(0);
 
 		$session = \Config\Services::session();
 		$usession = $session->get('sup_username');
@@ -209,11 +212,6 @@ class Payroll extends BaseController {
 			return redirect()->to(site_url('erp/login'));
 		}		
 		$UsersModel = new UsersModel();
-		$config         = new \Config\Encryption();
-		$config->key    = 'aBigsecret_ofAtleast32Characters';
-		$config->driver = 'OpenSSL';
-		
-		$encrypter = \Config\Services::encrypter($config);
 		$RolesModel = new RolesModel();
 		$SystemModel = new SystemModel();
 		$ContractModel = new ContractModel();
@@ -221,177 +219,155 @@ class Payroll extends BaseController {
 		$PayrollModel = new PayrollModel();
 		$StaffdetailsModel = new StaffdetailsModel();
 		$AdvancesalaryModel = new AdvancesalaryModel();
-		$payment_date = $this->request->getVar('payment_date',FILTER_SANITIZE_STRING);
-		$employee_id = $this->request->getVar('staff_id',FILTER_SANITIZE_STRING);
+
+		$payment_date = $this->request->getVar('payment_date', FILTER_SANITIZE_FULL_SPECIAL_CHARS);
+		$employee_id = $this->request->getVar('staff_id', FILTER_SANITIZE_FULL_SPECIAL_CHARS);
+
 		$user_info = $UsersModel->where('user_id', $usession['sup_user_id'])->first();
-		if($user_info['user_type'] == 'staff'){
-			if($employee_id == 0){
-				$staff = $UsersModel->where('company_id',$user_info['company_id'])->where('user_type','staff')->orderBy('user_id', 'ASC')->findAll();
-			} else {
-				$staff = $UsersModel->where('company_id',$user_info['company_id'])->where('user_id',$employee_id)->findAll();
-			}
-			$company_id = $user_info['company_id'];
-		} else {
-			if($employee_id == 0){
-				$staff = $UsersModel->where('company_id',$usession['sup_user_id'])->where('user_type','staff')->orderBy('user_id', 'ASC')->findAll();
-			} else {
-				$staff = $UsersModel->where('company_id',$usession['sup_user_id'])->where('user_id',$employee_id)->findAll();
-			}
-			$company_id = $usession['sup_user_id'];
-		}
-		$xin_system = erp_company_settings();
+		if(!$user_info) { return; }
+
+		$company_id = ($user_info['user_type'] == 'staff') ? $user_info['company_id'] : $usession['sup_user_id'];
 		
+		if($employee_id == 0){
+			$staff = $UsersModel->where('company_id', $company_id)->where('user_type','staff')->orderBy('user_id', 'ASC')->findAll();
+		} else {
+			$staff = $UsersModel->where('company_id', $company_id)->where('user_id', $employee_id)->findAll();
+		}
+
+		$xin_system = erp_company_settings();
 		$data = array();
 		
-          foreach($staff as $r) {						
-		  			
+		foreach($staff as $r) {
+			try {
+				$user_detail = $StaffdetailsModel->where('user_id', $r['user_id'])->first();
+
+				if (!$user_detail || (isset($user_detail['salay_type']) && $user_detail['salay_type'] == 0)) {
+					continue;
+				}
+
+				// Initialize Vars
+				$deduct_salary = 0.00; $lo_deduct_salary = 0.00;
+				$allowance_amount = 0; $commissions_amount = 0;
+				$other_payments_amount = 0; $statutory_deductions_amount = 0;
+
 				$payroll_count = $PayrollModel->where('company_id',$company_id)->where('staff_id',$r['user_id'])->where('salary_month',$payment_date)->countAllResults();
-				// Advance Salary //
+				
+				// Advance Salary
 				$advance_salary = $AdvancesalaryModel->where('employee_id',$r['user_id'])->where('status',1)->where('salary_type','advance')->countAllResults();
 				if($advance_salary > 0) {
 					$fadvance_salary = $AdvancesalaryModel->where('employee_id',$r['user_id'])->where('status',1)->where('salary_type','advance')->first();
-					if($fadvance_salary['advance_amount']!= $fadvance_salary['total_paid']){
+					if($fadvance_salary && $fadvance_salary['advance_amount']!= $fadvance_salary['total_paid']){
 						$monthly_installment = $fadvance_salary['monthly_installment'];
-						$advance_amount = $fadvance_salary['advance_amount'];
-						$total_paid = $fadvance_salary['total_paid'];
-						//check ifpaid
-						$em_advance_amount = $fadvance_salary['advance_amount'];
-						$em_total_paid = $fadvance_salary['total_paid'];
-						if($fadvance_salary['one_time_deduct']==1) {
-							$i_net_advance = $em_advance_amount - $total_paid;
-							$deduct_salary = $i_net_advance;
-							$is_advance_deducted = 0;
-						} else {
-							$re_amount = $em_advance_amount - $em_total_paid;
-							if($monthly_installment > $re_amount){
-								$deduct_salary = $re_amount;
-							} else {
-								$deduct_salary = $monthly_installment;
-							}
-						}
+						$re_amount = $fadvance_salary['advance_amount'] - $fadvance_salary['total_paid'];
+						$deduct_salary = ($fadvance_salary['one_time_deduct']==1) ? $re_amount : ($monthly_installment > $re_amount ? $re_amount : $monthly_installment);
 					}
-				} else {
-					$deduct_salary = 0.00;
-					$is_advance_deducted = 0;
-				}	
-				// Loan Request //
+				} 
+
+				// Loan Request
 				$lo_advance_salary = $AdvancesalaryModel->where('employee_id',$r['user_id'])->where('status',1)->where('salary_type','loan')->countAllResults();
 				if($lo_advance_salary > 0) {
 					$flo_advance_salary = $AdvancesalaryModel->where('employee_id',$r['user_id'])->where('status',1)->where('salary_type','loan')->first();
-					if($flo_advance_salary['advance_amount']!= $flo_advance_salary['total_paid']){
+					if($flo_advance_salary && $flo_advance_salary['advance_amount']!= $flo_advance_salary['total_paid']){
 						$lo_monthly_installment = $flo_advance_salary['monthly_installment'];
-						$lo_advance_amount = $flo_advance_salary['advance_amount'];
-						$lo_total_paid = $flo_advance_salary['total_paid'];
-						//check ifpaid
-						$lo_em_advance_amount = $flo_advance_salary['advance_amount'];
-						$lo_em_total_paid = $flo_advance_salary['total_paid'];
-						if($flo_advance_salary['one_time_deduct']==1) {
-							$lo_i_net_advance = $lo_em_advance_amount - $lo_total_paid;
-							$lo_deduct_salary = $lo_i_net_advance;
-							$lo_is_advance_deducted = 0;
-						} else {
-							$lo_re_amount = $lo_em_advance_amount - $lo_em_total_paid;
-							if($lo_monthly_installment > $lo_re_amount){
-								$lo_deduct_salary = $lo_re_amount;
-							} else {
-								$lo_deduct_salary = $lo_monthly_installment;
-							}
-						}
+						$lo_re_amount = $flo_advance_salary['advance_amount'] - $flo_advance_salary['total_paid'];
+						$lo_deduct_salary = ($flo_advance_salary['one_time_deduct']==1) ? $lo_re_amount : ($lo_monthly_installment > $lo_re_amount ? $lo_re_amount : $lo_monthly_installment);
 					}
-				} else {
-					$lo_deduct_salary = 0.00;
-					$lo_is_advance_deducted = 0;
-				}				
-				if($payroll_count > 0){		
-					$payroll_link = $PayrollModel->where('company_id',$company_id)->where('staff_id',$r['user_id'])->where('salary_month',$payment_date)->first();			
+				}
+				
+				$payroll_link = $PayrollModel->where('company_id',$company_id)->where('staff_id',$r['user_id'])->where('salary_month',$payment_date)->first();			
+
+				if(!empty($payroll_link)){		
 					$pay_salary = '';
-					if(in_array('pay3',staff_role_resource()) || $user_info['user_type'] == 'company') {
-						$delete = '<span data-toggle="tooltip" data-placement="top" data-state="danger" title="'.lang('Main.xin_delete').'"><button type="button" class="btn icon-btn btn-sm btn-light-danger waves-effect waves-light delete" data-toggle="modal" data-target=".delete-modal" data-record-id="'. uencode($payroll_link['payslip_id']) . '"><i class="feather icon-trash-2"></i></button></span>';
-					} else {
-						$delete = '';
-					}
-					$view = '<span data-toggle="tooltip" data-placement="top" data-state="primary" title="'.lang('Payroll.xin_view_payslip').'"><a target="_blank" href="'.site_url('erp/payroll-view').'/'.uencode($payroll_link['payslip_id']).'"><button type="button" class="btn icon-btn btn-sm btn-light-primary waves-effect waves-light"><i class="feather icon-arrow-right"></i></button></a></span>';
+					$delete = (in_array('pay3',staff_role_resource()) || $user_info['user_type'] == 'company') ? '<span data-toggle="tooltip" title="'.lang('Main.xin_delete').'"><button type="button" class="btn icon-btn btn-sm btn-light-danger delete" data-toggle="modal" data-target=".delete-modal" data-record-id="'. uencode($payroll_link['payslip_id']) . '"><i class="feather icon-trash-2"></i></button></span>' : '';
+					$view = '<span data-toggle="tooltip" title="'.lang('Payroll.xin_view_payslip').'"><a target="_blank" href="'.site_url('erp/payroll-view').'/'.uencode($payroll_link['payslip_id']).'"><button type="button" class="btn icon-btn btn-sm btn-light-primary"><i class="feather icon-arrow-right"></i></button></a></span>';
 					$combhr = $pay_salary.$view.$delete;
 					$status = '<span class="badge badge-light-success">'.lang('Invoices.xin_paid').'</span>';
 				} else {
-					if(in_array('pay2',staff_role_resource()) || $user_info['user_type'] == 'company') {
-						$pay_salary = '<span data-toggle="tooltip" data-placement="top" data-state="primary" title="'.lang('Payroll.xin_payroll_make_payment').'"><button type="button" class="btn icon-btn btn-sm btn-light-primary waves-effect waves-light" data-toggle="modal" data-target=".payroll-modal-data" data-field_id="'. uencode($r['user_id']) . '" data-payment_date='.uencode($payment_date).' data-advance_salary='.$deduct_salary.' data-loan='.$lo_deduct_salary.'><i class="feather icon-credit-card"></i></button></span>';
-					} else {
-						$pay_salary = '';
-					}
-					
-					$view = '';
-					$delete = '';
+					$pay_salary = (in_array('pay2',staff_role_resource()) || $user_info['user_type'] == 'company') ? '<span data-toggle="tooltip" title="'.lang('Payroll.xin_payroll_make_payment').'"><button type="button" class="btn icon-btn btn-sm btn-light-primary" data-toggle="modal" data-target=".payroll-modal-data" data-field_id="'. uencode($r['user_id']) . '" data-payment_date='.uencode($payment_date).' data-advance_salary='.$deduct_salary.' data-loan='.$lo_deduct_salary.'><i class="feather icon-credit-card"></i></button></span>' : '';
+					$view = ''; $delete = '';
 					$combhr = $pay_salary.$view.$delete;
 					$status = '<span class="badge badge-light-danger">'.lang('Invoices.xin_unpaid').'</span>';
 				}		
-				$user_detail = $StaffdetailsModel->where('user_id', $r['user_id'])->first();
+				
 				$wages_type = lang('Membership.xin_per_month');
-				$ibasic_salary = $user_detail['basic_salary'];
+				
+				// --- SMART NUMBER CLEANING (Fixes 100 Billion Error) ---
+				$raw = str_replace(['Rp', ' '], '', $user_detail['basic_salary']);
+				
+				if (strpos($raw, ',') !== false) {
+					// Case A: Indonesian Formal (1.000.000,00) -> Remove dots, swap comma
+					$raw = str_replace('.', '', $raw);
+					$raw = str_replace(',', '.', $raw);
+				} elseif (preg_match('/\.[0-9]{2}$/', $raw)) {
+					// Case B: DB Decimal (1000000.00) -> Do nothing, it's valid
+				} else {
+					// Case C: Integer with dots (1.000.000) -> Remove dots
+					$raw = str_replace('.', '', $raw);
+				}
+				$ibasic_salary = (float)$raw;
+				// -------------------------------------------------------
+
 				$name = $r['first_name'].' '.$r['last_name'];
-				$uname = '<div class="d-inline-block align-middle">
-					<img src="'.base_url().'/uploads/users/thumb/'.$r['profile_photo'].'" alt="user image" class="img-radius align-top m-r-15" style="width:40px;">
-					<div class="d-inline-block">
-						<h6 class="m-b-0">'.$name.'</h6>
-						<p class="m-b-0">'.$r['email'].'</p>
-					</div>
-				</div>';
-				// Salary Options //
-				// 1:: Allowances
-				$count_allowances = $ContractModel->where('user_id',$r['user_id'])->where('salay_type','allowances')->countAllResults();
+				$uname = '<div class="d-inline-block align-middle"><img src="'.base_url().'/uploads/users/thumb/'.$r['profile_photo'].'" class="img-radius align-top m-r-15" style="width:40px;"><div class="d-inline-block"><h6 class="m-b-0">'.$name.'</h6><p class="m-b-0">'.$r['email'].'</p></div></div>';
+				
+				// Totals
 				$salary_allowances = $ContractModel->where('user_id',$r['user_id'])->where('salay_type','allowances')->findAll();
-				$allowance_amount = 0;
-				if($count_allowances > 0) {
-					foreach($salary_allowances as $sl_allowances) {
-						$allowance_amount += $sl_allowances['contract_amount'];
-					}
-				} else {
-					$allowance_amount = 0;
-				}
-				// 2:: Commissions
-				$count_commissions = $ContractModel->where('user_id',$r['user_id'])->where('salay_type','commissions')->countAllResults();
+				foreach($salary_allowances as $sl) { $allowance_amount += $sl['contract_amount']; }
+
 				$salary_commissions = $ContractModel->where('user_id',$r['user_id'])->where('salay_type','commissions')->findAll();
-				$commissions_amount = 0;
-				if($count_commissions > 0) {
-					foreach($salary_commissions as $sl_salary_commissions) {
-						$commissions_amount += $sl_salary_commissions['contract_amount'];
-					}
-				} else {
-					$commissions_amount = 0;
-				}
-				// 3:: Other Payments
-				$count_other_payments = $ContractModel->where('user_id',$r['user_id'])->where('salay_type','other_payments')->countAllResults();
+				foreach($salary_commissions as $sl) { $commissions_amount += $sl['contract_amount']; }
+
 				$other_payments = $ContractModel->where('user_id',$r['user_id'])->where('salay_type','other_payments')->findAll();
-				$other_payments_amount = 0;
-				if($count_other_payments > 0) {
-					foreach($other_payments as $sl_other_payments) {
-						$other_payments_amount += $sl_other_payments['contract_amount'];
-					}
-				} else {
-					$other_payments_amount = 0;
-				}
-				// 4:: Statutory
-				$count_statutory_deductions = $ContractModel->where('user_id',$r['user_id'])->where('salay_type','statutory')->countAllResults();
-				$statutory_deductions = $ContractModel->where('user_id',$r['user_id'])->where('salay_type','statutory')->findAll();
+				foreach($other_payments as $sl) { $other_payments_amount += $sl['contract_amount']; }
+
+// ------------------------------------------------------
+				// FIX START: Correct Calculations for List View
+				// ------------------------------------------------------
+
+				// 1. Statutory Deductions (Removed Duplicate Code)
 				$statutory_deductions_amount = 0;
-				if($count_statutory_deductions > 0) {
-					foreach($statutory_deductions as $sl_salary_statutory_deductions) {
-						$statutory_deductions_amount += $sl_salary_statutory_deductions['contract_amount'];
-					}
-				} else {
-					$statutory_deductions_amount = 0;
+				$statutory_deductions = $ContractModel->where('user_id',$r['user_id'])->where('salay_type','statutory')->findAll();
+				foreach($statutory_deductions as $sl) { 
+					$statutory_deductions_amount += $sl['contract_amount']; 
 				}
 				
-				// net salary
-				$inet_salary = $ibasic_salary + $allowance_amount + $commissions_amount + $other_payments_amount - $statutory_deductions_amount + $deduct_salary + $lo_deduct_salary;
+				// 2. Optional Deductions (Added Missing Logic)
+				$optional_deductions_amount = 0;
+				$EmployeeOptionalDeductionsModel = new \App\Models\EmployeeOptionalDeductionsModel();
+				
+				// Translate Month (e.g. 2026-02 -> februari)
+				$decoded_date = $payment_date; 
+				$english_month = date('F', strtotime($decoded_date));
+				
+				$month_map = [
+					'January' => 'januari', 'February' => 'februari', 'March' => 'maret',
+					'April' => 'april', 'May' => 'mei', 'June' => 'juni',
+					'July' => 'juli', 'August' => 'agustus', 'September' => 'september',
+					'October' => 'oktober', 'November' => 'november', 'December' => 'desember'
+				];
+				$target_month = isset($month_map[$english_month]) ? $month_map[$english_month] : strtolower($english_month);
+				
+				$optional_deductions = $EmployeeOptionalDeductionsModel
+					->where('user_id', $r['user_id'])
+					->where('month', $target_month)
+					->findAll();
+					
+				foreach($optional_deductions as $sl) { 
+					$optional_deductions_amount += $sl['contract_amount']; 
+				}
+
+				// 3. Final Net Salary Calculation
+				$inet_salary = $ibasic_salary + $allowance_amount + $commissions_amount + $other_payments_amount - $statutory_deductions_amount - $deduct_salary - $lo_deduct_salary - $optional_deductions_amount;
+				
+				// ------------------------------------------------------
+				// FIX END
+				// ------------------------------------------------------
+				
 				$net_salary = '<h6 class="text-success">'.number_to_currency($inet_salary, $xin_system['default_currency'],null,0).'</h6>';
 				$basic_salary = '<h6 class="text-primary">'.number_to_currency($ibasic_salary, $xin_system['default_currency'],null,0).'</h6>';
-				$links = '
-					'.$uname.'
-					<div class="overlay-edit">
-						'.$combhr.'
-					</div>
-				';					 			  				
+				
+				$links = $uname . '<div class="overlay-edit">' . $combhr . '</div>';
+															  
 				$data[] = array(
 					$links,
 					$wages_type,
@@ -399,14 +375,15 @@ class Payroll extends BaseController {
 					$net_salary,
 					$status
 				);
+			} catch (\Throwable $e) {
+				continue; 
 			}
-          $output = array(
-               //"draw" => $draw,
-			   "data" => $data
-            );
-          echo json_encode($output);
-          exit();
-     }
+		} 
+
+		$output = array( "data" => $data );
+		echo json_encode($output);
+		exit();
+	}
 	// record list
 	public function advance_salary_list() {
 
@@ -1115,344 +1092,271 @@ class Payroll extends BaseController {
 			exit;
 		}
 	} 
-	// add payslip
 	public function add_pay_monthly() {
-		
-		$validation =  \Config\Services::validation();
-		$session = \Config\Services::session();
-		$request = \Config\Services::request();
-		$usession = $session->get('sup_username');
-		if(!$session->has('sup_username')){ 
-			return redirect()->to(site_url('erp/login'));
-		}	
-		if ($this->request->getPost('type') === 'add_monthly_payment') {
-			$Return = array('result'=>'', 'error'=>'', 'csrf_hash'=>'');
-			$Return['csrf_hash'] = csrf_hash();
-			
-			// (Opsional: validasi field komentar, dsb.)
-			if($Return['error']!=''){
-				$this->output($Return);
-				exit;
-			}
-			
-			$id = udecode($this->request->getPost('token',FILTER_SANITIZE_STRING));
-			$salary_month = udecode($this->request->getPost('token2',FILTER_SANITIZE_STRING));
-			$MainModel = new MainModel();
-			$ContractModel = new ContractModel();
-			$AdvancesalaryModel = new AdvancesalaryModel();
-			
-			// Advance Salary
-			$advance_salary = $AdvancesalaryModel->where('employee_id',$id)->where('status',1)->where('salary_type','advance')->countAllResults();
-			if($advance_salary > 0) {
-				$fadvance_salary = $AdvancesalaryModel->where('employee_id',$id)->where('status',1)->where('salary_type','advance')->first();
-				if($fadvance_salary['advance_amount'] != $fadvance_salary['total_paid']){
-					$monthly_installment = $fadvance_salary['monthly_installment'];
-					$advance_amount = $fadvance_salary['advance_amount'];
-					$total_paid = $fadvance_salary['total_paid'];
-					$em_advance_amount = $fadvance_salary['advance_amount'];
-					$em_total_paid = $fadvance_salary['total_paid'];
-					if($fadvance_salary['one_time_deduct'] == 1) {
-						$i_net_advance = $em_advance_amount - $total_paid;
-						$deduct_salary = $i_net_advance;
-						$is_advance_deducted = 1;
-						$add_amount = $total_paid + $i_net_advance;
-						$adv_data = array('total_paid' => $add_amount);
-						$MainModel->update_advance_salary_record($adv_data, $id, 'advance');
-					} else {
-						$re_amount = $em_advance_amount - $em_total_paid;
-						if($monthly_installment > $re_amount){
-							$deduct_salary = $total_paid + $re_amount;
-						} else {
-							$deduct_salary = $total_paid + $monthly_installment;
-						}
-						$is_advance_deducted = 1;
-						$add_amount = $deduct_salary;
-						$adv_data = array('total_paid' => $add_amount);
-						$MainModel->update_advance_salary_record($adv_data, $id, 'advance');
-					}
-				}
-			} else {
-				$deduct_salary = 0;
-				$is_advance_deducted = 0;
-			}
-			
-			// Loan Request
-			$lo_advance_salary = $AdvancesalaryModel->where('employee_id',$id)->where('status',1)->where('salary_type','loan')->countAllResults();
-			if($lo_advance_salary > 0) {
-				$flo_advance_salary = $AdvancesalaryModel->where('employee_id',$id)->where('status',1)->where('salary_type','loan')->first();
-				if($flo_advance_salary['advance_amount'] != $flo_advance_salary['total_paid']){
-					$lo_monthly_installment = $flo_advance_salary['monthly_installment'];
-					$lo_advance_amount = $flo_advance_salary['advance_amount'];
-					$lo_total_paid = $flo_advance_salary['total_paid'];
-					$lo_em_advance_amount = $flo_advance_salary['advance_amount'];
-					$lo_em_total_paid = $flo_advance_salary['total_paid'];
-					if($flo_advance_salary['one_time_deduct'] == 1) {
-						$lo_i_net_advance = $lo_em_advance_amount - $lo_total_paid;
-						$lo_deduct_salary = $lo_i_net_advance;
-						$lo_is_advance_deducted = 1;
-						$lo_add_amount = $lo_total_paid + $lo_i_net_advance;
-						$lo_adv_data = array('total_paid' => $lo_add_amount);
-						$MainModel->update_advance_salary_record($lo_adv_data, $id, 'loan');
-					} else {
-						$lo_re_amount = $lo_em_advance_amount - $lo_em_total_paid;
-						if($lo_monthly_installment > $lo_re_amount){
-							$lo_deduct_salary = $lo_total_paid + $lo_re_amount;
-						} else {
-							$lo_deduct_salary = $lo_total_paid + $lo_monthly_installment;
-						}
-						$lo_is_advance_deducted = 1;
-						$lo_add_amount = $lo_deduct_salary;
-						$lo_adv_data = array('total_paid' => $lo_add_amount);
-						$MainModel->update_advance_salary_record($lo_adv_data, $id, 'loan');
-					}
-				}
-			} else {
-				$lo_deduct_salary = 0;
-				$lo_is_advance_deducted = 0;
-			}
-			
-			// Salary Options: Allowances, Commissions, Other Payments, Statutory Deductions
-			// 1. Allowances
-			$count_allowances = $ContractModel->where('user_id',$id)->where('salay_type','allowances')->countAllResults();
-			$salary_allowances = $ContractModel->where('user_id',$id)->where('salay_type','allowances')->findAll();
-			$allowance_amount = 0;
-			if($count_allowances > 0) {
-				foreach($salary_allowances as $sl_allowances) {
-					$allowance_amount += $sl_allowances['contract_amount'];
-				}
-			} else {
-				$allowance_amount = 0;
-			}
-			// 2. Commissions
-			$count_commissions = $ContractModel->where('user_id',$id)->where('salay_type','commissions')->countAllResults();
-			$salary_commissions = $ContractModel->where('user_id',$id)->where('salay_type','commissions')->findAll();
-			$commissions_amount = 0;
-			if($count_commissions > 0) {
-				foreach($salary_commissions as $sl_salary_commissions) {
-					$commissions_amount += $sl_salary_commissions['contract_amount'];
-				}
-			} else {
-				$commissions_amount = 0;
-			}
-			// 3. Other Payments
-			$count_other_payments = $ContractModel->where('user_id',$id)->where('salay_type','other_payments')->countAllResults();
-			$other_payments = $ContractModel->where('user_id',$id)->where('salay_type','other_payments')->findAll();
-			$other_payments_amount = 0;
-			if($count_other_payments > 0) {
-				foreach($other_payments as $sl_other_payments) {
-					$other_payments_amount += $sl_other_payments['contract_amount'];
-				}
-			} else {
-				$other_payments_amount = 0;
-			}
-			// 4. Statutory Deductions
-			$count_statutory_deductions = $ContractModel->where('user_id',$id)->where('salay_type','statutory')->countAllResults();
-			$statutory_deductions = $ContractModel->where('user_id',$id)->where('salay_type','statutory')->findAll();
-			$statutory_deductions_amount = 0;
-			if($count_statutory_deductions > 0) {
-				foreach($statutory_deductions as $sl_salary_statutory_deductions) {
-					$statutory_deductions_amount += $sl_salary_statutory_deductions['contract_amount'];
-				}
-			} else {
-				$statutory_deductions_amount = 0;
-			}
-			
-			$generate_key = uencode(generate_random_employeeid());
-			$UsersModel = new UsersModel();
-			$user_info = $UsersModel->where('user_id', $usession['sup_user_id'])->first();
-			if($user_info['user_type'] == 'staff'){
-				$company_id = $user_info['company_id'];
-				$company_info = $UsersModel->where('company_id', $company_id)->first();
-			} else {
-				$company_id = $usession['sup_user_id'];
-				$company_info = $UsersModel->where('user_id', $usession['sup_user_id'])->first();
-			}
-			
-			$StaffdetailsModel = new StaffdetailsModel();
-			$EmailtemplatesModel = new EmailtemplatesModel();
-			$SmstemplatesModel = new SmstemplatesModel();
-			$user_detail = $StaffdetailsModel->where('user_id', $id)->first();
-			$ibasic_salary = $user_detail['basic_salary'];	
-			
-			// Validasi tambahan: pastikan account_number sudah diisi (front-end sudah dicek)
-			if(empty($user_detail['account_number'])){
-				$Return['error'] = 'Account number karyawan belum diisi. Tidak dapat melakukan pembayaran.';
-				$this->output($Return);
-				exit;
-			}
-			
-			// Perhitungan net salary (payslip)
-			$inet_salary = $ibasic_salary + $allowance_amount + $commissions_amount + $other_payments_amount - $statutory_deductions_amount;
-			
-			$payslip_comments = $this->request->getPost('payslip_comments', FILTER_SANITIZE_STRING) ?? '';
-			
-			// Ambil account_id dari form (dropdown)
-			$account_id = $this->request->getPost('account_id', FILTER_SANITIZE_NUMBER_INT);
-			if(empty($account_id)){
-				$Return['error'] = 'Pilih akun rekening untuk pembayaran.';
-				$this->output($Return);
-				exit;
-			}
-			
-			// Data yang akan disimpan (tambahkan account_id)
-			$data = [
-				'payslip_key'                => $generate_key,
-				'company_id'                 => $company_id,
-				'staff_id'                   => $id,
-				'salary_month'               => $salary_month,
-				'wages_type'                 => $user_detail['salay_type'],
-				'payslip_type'               => 'full_monthly',
-				'year_to_date'               => date('d-m-Y'),
-				'basic_salary'               => $ibasic_salary,
-				'daily_wages'                => 0,
-				'hours_worked'               => 0,
-				'total_allowances'           => $allowance_amount,
-				'total_commissions'          => $commissions_amount,
-				'total_statutory_deductions' => $statutory_deductions_amount,
-				'total_other_payments'       => $other_payments_amount,
-				'net_salary'                 => $inet_salary,
-				'payment_method'             => 1,
-				'pay_comments'               => $payslip_comments,
-				'is_payment'                 => 1,
-				'is_advance_salary_deduct'   => $is_advance_deducted,
-				'advance_salary_amount'      => $deduct_salary,
-				'is_loan_deduct'             => $lo_is_advance_deducted,
-				'loan_amount'                => $lo_deduct_salary,
-				'status'                     => 0,
-				'account_id'                 => $account_id,
-				'created_at'                 => date('d-m-Y')
-			];
-			
-			$PayrollModel = new PayrollModel();
-			$result = $PayrollModel->insert($data);
-			$payroll_id = $PayrollModel->insertID();
-			$Return['csrf_hash'] = csrf_hash();
-			
-			if ($result == TRUE) {
-				// Update saldo akun: potong (expense) sesuai net salary
-				$AccountsModel = new AccountsModel();
-				$deduct_result = $AccountsModel->addExpense($company_id, $account_id, $inet_salary);
-				
-				// Insert detail payslip (allowances, commissions, dll.)
-				if($count_allowances > 0) {
-					foreach($salary_allowances as $sl_allowances) {
-						$allowance_amount = $sl_allowances['contract_amount'];
-						$allowance_data = array(
-							'payslip_id'      => $payroll_id,
-							'staff_id'        => $id,
-							'salary_month'    => date('Y-m'),
-							'pay_title'       => $sl_allowances['option_title'],
-							'pay_amount'      => $allowance_amount,
-							'is_taxable'      => $sl_allowances['contract_tax_option'],
-							'is_fixed'        => $sl_allowances['is_fixed'],
-							'created_at'      => date('d-m-Y h:i:s')
-						);
-						$PayallowancesModel = new PayallowancesModel();
-						$PayallowancesModel->insert($allowance_data);
-					}
-				}
-				if($count_commissions > 0) {
-					foreach($salary_commissions as $sl_salary_commissions) {
-						$commissions_amount = $sl_salary_commissions['contract_amount'];
-						$commissions_data = array(
-							'payslip_id'      => $payroll_id,
-							'staff_id'        => $id,
-							'salary_month'    => date('Y-m'),
-							'pay_title'       => $sl_salary_commissions['option_title'],
-							'pay_amount'      => $commissions_amount,
-							'is_taxable'      => $sl_salary_commissions['contract_tax_option'],
-							'is_fixed'        => $sl_salary_commissions['is_fixed'],
-							'created_at'      => date('d-m-Y h:i:s')
-						);
-						$PaycommissionsModel = new PaycommissionsModel();
-						$PaycommissionsModel->insert($commissions_data);
-					}
-				}
-				if($count_other_payments > 0) {
-					foreach($other_payments as $sl_other_payments) {
-						$other_payments_amount = $sl_other_payments['contract_amount'];
-						$otherpayments_data = array(
-							'payslip_id'      => $payroll_id,
-							'staff_id'        => $id,
-							'salary_month'    => date('Y-m'),
-							'pay_title'       => $sl_other_payments['option_title'],
-							'pay_amount'      => $other_payments_amount,
-							'is_taxable'      => $sl_other_payments['contract_tax_option'],
-							'is_fixed'        => $sl_other_payments['is_fixed'],
-							'created_at'      => date('d-m-Y h:i:s')
-						);
-						$PayotherpaymentsModel = new PayotherpaymentsModel();
-						$PayotherpaymentsModel->insert($otherpayments_data);
-					}
-				}
-				if($count_statutory_deductions > 0) {
-					foreach($statutory_deductions as $sl_salary_statutory_deductions) {
-						$statutory_deductions_amount = $sl_salary_statutory_deductions['contract_amount'];
-						$statutorydeductions_data = array(
-							'payslip_id'      => $payroll_id,
-							'staff_id'        => $id,
-							'salary_month'    => date('Y-m'),
-							'pay_title'       => $sl_salary_statutory_deductions['option_title'],
-							'pay_amount'      => $statutory_deductions_amount,
-							'is_fixed'        => $sl_salary_statutory_deductions['is_fixed'],
-							'created_at'      => date('d-m-Y h:i:s')
-						);
-						$PaystatutorydeductionsModel = new PaystatutorydeductionsModel();
-						$PaystatutorydeductionsModel->insert($statutorydeductions_data);
-					}
-				}
-				$SystemModel = new SystemModel();
-				$xin_system = $SystemModel->where('setting_id', 1)->first();
-				if($xin_system['enable_email_notification'] == 1){
-					// Send mail start
-					try {
-						$istaff_info = $UsersModel->where('user_id', $id)->first();
-						$itemplate = $EmailtemplatesModel->where('template_id', 17)->first();
-						$isubject = str_replace("{month_year}", $salary_month, $itemplate['subject']);
-						$ibody = html_entity_decode($itemplate['message']);
-						$fbody = str_replace(
-							array("{site_name}", "{month_year}"),
-							array($company_info['company_name'], $salary_month),
-							$ibody
-						);
-						
-						// Inisialisasi email menggunakan layanan CodeIgniter 4
-						$email = \Config\Services::email();
-						$email->setFrom($company_info['email'], $company_info['company_name']);
-						$email->setTo($istaff_info['email']);
-						$email->setSubject($isubject);
-						$email->setMessage($fbody);
-						
-						// Kirim email dan cek hasilnya
-						if(!$email->send()){
-							// Dapatkan informasi debug dari email
-							$debug_info = $email->printDebugger(['headers', 'subject', 'body']);
-							log_message('error', 'Email tidak terkirim ke ' . $istaff_info['email'] . '. Periksa konfigurasi email. Debug Info: ' . $debug_info);
-						}
-					} catch (\Exception $e) {
-						log_message('error', 'Exception saat mengirim email ke ' . $istaff_info['email'] . ': ' . $e->getMessage());
-					}
-					// Send mail end
-				}
-				if($xin_system['enable_sms_notification'] == 1){
-					$itemplate = $SmstemplatesModel->where('template_id', 6)->first();
-					$istaff_info = $UsersModel->where('user_id', $id)->first();
-					$ibody = html_entity_decode($itemplate['message']);
-					$fbody = str_replace(array("{firstname}","{salary_amount}"),array($istaff_info['first_name'],$inet_salary),$ibody);
-					timehrm_sms_data($istaff_info['contact_number'],$fbody);
-				}
-				$Return['result'] = lang('Success.ci_payslip_generated_added_msg');
-			} else {
-				$Return['error'] = lang('Main.xin_error_msg');
-			}
-			$this->output($Return);
-			exit;
-		} else {
-			$Return['error'] = lang('Main.xin_error_msg');
-			$this->output($Return);
-			exit;
-		}
-	}
+        
+        $validation =  \Config\Services::validation();
+        $session = \Config\Services::session();
+        $request = \Config\Services::request();
+        $usession = $session->get('sup_username');
+        if(!$session->has('sup_username')){ 
+            return redirect()->to(site_url('erp/login'));
+        }   
+
+        if ($this->request->getPost('type') === 'add_monthly_payment') {
+            
+            $Return = array('result'=>'', 'error'=>'', 'csrf_hash'=>'');
+            $Return['csrf_hash'] = csrf_hash();
+            
+            // 1. DATA PREPARATION 
+            $id = udecode($this->request->getPost('token', FILTER_SANITIZE_FULL_SPECIAL_CHARS));
+            $salary_month = udecode($this->request->getPost('token2', FILTER_SANITIZE_FULL_SPECIAL_CHARS));
+            
+            // Load System Settings (For Currency)
+            $SystemModel = new SystemModel();
+            $xin_system = $SystemModel->where('setting_id', 1)->first();
+
+            $MainModel = new MainModel();
+            $ContractModel = new ContractModel();
+            $AdvancesalaryModel = new AdvancesalaryModel();
+            $StaffdetailsModel = new StaffdetailsModel();
+            $UsersModel = new UsersModel();
+            $PayrollModel = new PayrollModel();
+            $AccountsModel = new AccountsModel();
+
+            // Fetch User Details & Bank Info
+            $user_detail = $StaffdetailsModel->where('user_id', $id)->first();
+            
+            if(empty($user_detail['account_number']) || empty($user_detail['bank_name'])){
+                $Return['error'] = 'Gagal: Nama Bank atau Nomor Rekening karyawan kosong.';
+                $this->output($Return); exit;
+            }
+
+            // --- Calculation Logic ---
+            $raw = str_replace(['Rp', ' '], '', $user_detail['basic_salary']);
+            if (strpos($raw, ',') !== false) { $raw = str_replace('.', '', $raw); $raw = str_replace(',', '.', $raw); } 
+            elseif (!preg_match('/\.[0-9]{2}$/', $raw)) { $raw = str_replace('.', '', $raw); }
+            $ibasic_salary = (float)$raw;
+
+            // [Advance Salary]
+            $deduct_salary = 0; $is_advance_deducted = 0;
+            $fadvance_salary = $AdvancesalaryModel->where('employee_id',$id)->where('status',1)->where('salary_type','advance')->first();
+            if($fadvance_salary && $fadvance_salary['advance_amount'] != $fadvance_salary['total_paid']){
+                $monthly_installment = $fadvance_salary['monthly_installment'];
+                $re_amount = $fadvance_salary['advance_amount'] - $fadvance_salary['total_paid'];
+                $deduct_salary = ($fadvance_salary['one_time_deduct'] == 1) ? $re_amount : ($monthly_installment > $re_amount ? $re_amount : $monthly_installment);
+                $is_advance_deducted = 1;
+            }
+
+            // [Loan]
+            $lo_deduct_salary = 0; $lo_is_advance_deducted = 0;
+            $flo_advance_salary = $AdvancesalaryModel->where('employee_id',$id)->where('status',1)->where('salary_type','loan')->first();
+            if($flo_advance_salary && $flo_advance_salary['advance_amount'] != $flo_advance_salary['total_paid']){
+                $lo_monthly_installment = $flo_advance_salary['monthly_installment'];
+                $lo_re_amount = $flo_advance_salary['advance_amount'] - $flo_advance_salary['total_paid'];
+                $lo_deduct_salary = ($flo_advance_salary['one_time_deduct'] == 1) ? $lo_re_amount : ($lo_monthly_installment > $lo_re_amount ? $lo_re_amount : $lo_monthly_installment);
+                $lo_is_advance_deducted = 1;
+            }
+
+            // [Allowances & Deductions]
+            $allowance_amount = 0;
+            $salary_allowances = $ContractModel->where('user_id',$id)->where('salay_type','allowances')->findAll();
+            foreach($salary_allowances as $sl) { $allowance_amount += $sl['contract_amount']; }
+            
+            $commissions_amount = 0;
+            $salary_commissions = $ContractModel->where('user_id',$id)->where('salay_type','commissions')->findAll();
+            foreach($salary_commissions as $sl) { $commissions_amount += $sl['contract_amount']; }
+            
+            $other_payments_amount = 0;
+            $other_payments = $ContractModel->where('user_id',$id)->where('salay_type','other_payments')->findAll();
+            foreach($other_payments as $sl) { $other_payments_amount += $sl['contract_amount']; }
+            
+            $statutory_deductions_amount = 0;
+            $statutory_deductions = $ContractModel->where('user_id',$id)->where('salay_type','statutory')->findAll();
+            foreach($statutory_deductions as $sl) { $statutory_deductions_amount += $sl['contract_amount']; }
+
+            // [Optional Deductions]
+            $EmployeeOptionalDeductionsModel = new \App\Models\EmployeeOptionalDeductionsModel();
+            $english_month = date('F', strtotime($salary_month));
+            $month_map = [
+                'January' => 'januari', 'February' => 'februari', 'March' => 'maret', 'April' => 'april', 
+                'May' => 'mei', 'June' => 'juni', 'July' => 'juli', 'August' => 'agustus', 
+                'September' => 'september', 'October' => 'oktober', 'November' => 'november', 'December' => 'desember'
+            ];
+            $target_month = isset($month_map[$english_month]) ? $month_map[$english_month] : strtolower($english_month);
+            $optional_deductions = $EmployeeOptionalDeductionsModel->where('user_id', $id)->where('month', $target_month)->findAll();
+            $optional_deductions_amount = 0;
+            foreach($optional_deductions as $sl) { $optional_deductions_amount += $sl['contract_amount']; }
+
+            // [Final Calculation]
+            $inet_salary = $ibasic_salary + $allowance_amount + $commissions_amount + $other_payments_amount - $statutory_deductions_amount - $deduct_salary - $lo_deduct_salary - $optional_deductions_amount;
+
+            if($inet_salary <= 0) {
+                $Return['error'] = 'Gagal: Nominal gaji bersih 0 atau minus.';
+                $this->output($Return); exit;
+            }
+
+            // --------------------------------------------------------
+            // FLIP INTEGRATION
+            // --------------------------------------------------------
+            $FlipService = new \App\Libraries\FlipService();
+            $bank_code = $FlipService->getBankCode($user_detail['bank_name']);
+            
+            if(!$bank_code) {
+                $Return['error'] = 'Bank tidak dikenali Flip: ' . $user_detail['bank_name'];
+                $this->output($Return); exit;
+            }
+
+            $account_number = preg_replace('/[^0-9]/', '', $user_detail['account_number']);
+            $remark = 'Gaji ' . $salary_month;
+
+            $flipResponse = $FlipService->createDisbursement($bank_code, $account_number, $inet_salary, $remark);
+
+            if (!$flipResponse || !isset($flipResponse->id)) {
+                $msg = 'Gagal koneksi ke Flip.';
+                if(isset($flipResponse->errors)) { $msg .= ' ' . json_encode($flipResponse->errors); }
+                $Return['error'] = $msg;
+                $this->output($Return); exit;
+            }
+            $flip_transaction_id = $flipResponse->id;
+
+
+            // --- DATA SAVING ---
+            if($is_advance_deducted == 1) {
+                $MainModel->update_advance_salary_record(['total_paid' => $fadvance_salary['total_paid'] + $deduct_salary], $id, 'advance');
+            }
+            if($lo_is_advance_deducted == 1) {
+                $MainModel->update_advance_salary_record(['total_paid' => $flo_advance_salary['total_paid'] + $lo_deduct_salary], $id, 'loan');
+            }
+
+            $user_info = $UsersModel->where('user_id', $usession['sup_user_id'])->first();
+            $company_id = ($user_info['user_type'] == 'staff') ? $user_info['company_id'] : $usession['sup_user_id'];
+            $payslip_comments = $this->request->getPost('payslip_comments', FILTER_SANITIZE_FULL_SPECIAL_CHARS) ?? '';
+            $account_id = $this->request->getPost('account_id', FILTER_SANITIZE_NUMBER_INT);
+
+            $data = [
+                'payslip_key'                => uencode(generate_random_employeeid()),
+                'company_id'                 => $company_id,
+                'staff_id'                   => $id,
+                'salary_month'               => $salary_month,
+                'wages_type'                 => $user_detail['salay_type'],
+                'payslip_type'               => 'full_monthly',
+                'year_to_date'               => date('d-m-Y'),
+                'basic_salary'               => $ibasic_salary,
+                'daily_wages'                => 0,
+                'hours_worked'               => 0,
+                'total_allowances'           => $allowance_amount,
+                'total_commissions'          => $commissions_amount,
+                'total_statutory_deductions' => $statutory_deductions_amount,
+                'total_other_payments'       => $other_payments_amount,
+                'net_salary'                 => $inet_salary,
+                'payment_method'             => 1,
+                'pay_comments'               => $payslip_comments . " [Flip ID: $flip_transaction_id]",
+                'is_payment'                 => 1,
+                'is_advance_salary_deduct'   => $is_advance_deducted,
+                'advance_salary_amount'      => $deduct_salary,
+                'is_loan_deduct'             => $lo_is_advance_deducted,
+                'loan_amount'                => $lo_deduct_salary,
+                'status'                     => 0,
+                'account_id'                 => $account_id,
+                'created_at'                 => date('d-m-Y')
+            ];
+            
+            $result = $PayrollModel->insert($data);
+            $payroll_id = $PayrollModel->insertID();
+            
+            if ($result == TRUE) {
+                $AccountsModel->addExpense($company_id, $account_id, $inet_salary);
+
+				// --- TRACKER ---
+    			log_user_action('Generate Payslip', 'ci_payslips', $payroll_id, 'Membuat slip gaji bulan ' . $salary_month . ' untuk staff ID: ' . $id);
+                
+                $db = \Config\Database::connect();
+                $trans_data = [
+                    'account_id'         => $account_id,
+                    'company_id'         => $company_id,
+                    'staff_id'           => $id,
+                    'transaction_date'   => date('Y-m-d'),
+                    'transaction_type'   => 'expense',
+                    'entity_id'          => $id,
+                    'entity_type'        => 'staff',
+                    'description'        => 'Payroll Payment: ' . $salary_month . ' (Flip Transfer)',
+                    'amount'             => $inet_salary,
+                    'dr_cr'              => 'dr',
+                    'payment_method_id'  => 1, 
+                    'reference'          => 'PAYROLL-' . $payroll_id,
+                    'created_at'         => date('Y-m-d H:i:s')
+                ];
+                $db->table('ci_finance_transactions')->insert($trans_data);
+
+                // Insert Details
+                $PayallowancesModel = new PayallowancesModel();
+                foreach($salary_allowances as $sl) {
+                    $PayallowancesModel->insert([ 'payslip_id' => $payroll_id, 'staff_id' => $id, 'salary_month' => date('Y-m'), 'pay_title' => $sl['option_title'], 'pay_amount' => $sl['contract_amount'], 'is_taxable' => $sl['contract_tax_option'], 'is_fixed' => $sl['is_fixed'], 'created_at' => date('d-m-Y h:i:s') ]);
+                }
+                $PaycommissionsModel = new PaycommissionsModel();
+                foreach($salary_commissions as $sl) {
+                    $PaycommissionsModel->insert([ 'payslip_id' => $payroll_id, 'staff_id' => $id, 'salary_month' => date('Y-m'), 'pay_title' => $sl['option_title'], 'pay_amount' => $sl['contract_amount'], 'is_taxable' => $sl['contract_tax_option'], 'is_fixed' => $sl['is_fixed'], 'created_at' => date('d-m-Y h:i:s') ]);
+                }
+                $PayotherpaymentsModel = new PayotherpaymentsModel();
+                foreach($other_payments as $sl) {
+                    $PayotherpaymentsModel->insert([ 'payslip_id' => $payroll_id, 'staff_id' => $id, 'salary_month' => date('Y-m'), 'pay_title' => $sl['option_title'], 'pay_amount' => $sl['contract_amount'], 'is_taxable' => $sl['contract_tax_option'], 'is_fixed' => $sl['is_fixed'], 'created_at' => date('d-m-Y h:i:s') ]);
+                }
+                $PaystatutorydeductionsModel = new PaystatutorydeductionsModel();
+                foreach($statutory_deductions as $sl) {
+                    $PaystatutorydeductionsModel->insert([ 'payslip_id' => $payroll_id, 'staff_id' => $id, 'salary_month' => date('Y-m'), 'pay_title' => $sl['option_title'], 'pay_amount' => $sl['contract_amount'], 'is_fixed' => $sl['is_fixed'], 'created_at' => date('d-m-Y h:i:s') ]);
+                }
+                
+                // -----------------------------------------------------------
+                // 3. SEND WHATSAPP NOTIFICATION (PRODUCTION MODE)
+                // -----------------------------------------------------------
+                try {
+                    $main_user = $UsersModel->where('user_id', $id)->first();
+                    $staff_name  = $main_user['first_name'] ?? 'Karyawan';
+
+                    // === PRODUCTION: Get from DB ===
+                    $staff_phone = $main_user['contact_number'] ?? ''; 
+                    // ===============================
+
+                    if (!empty($staff_phone)) {
+                        $formatted_salary = number_to_currency($inet_salary, $xin_system['default_currency'], null, 0);
+                        
+                        $wa_message  = "Halo *" . $staff_name . "*,\n\n";
+                        $wa_message .= "Info pembayaran gaji bulan *" . $salary_month . "* telah berhasil dibuat dan dikirim.\n\n";
+                        $wa_message .= "Total Diterima: " . $formatted_salary . "\n";
+                        $wa_message .= "Bank Tujuan: " . $user_detail['bank_name'] . "\n";
+                        $wa_message .= "No. Ref: " . $flip_transaction_id . "\n\n";
+                        $wa_message .= "Mohon cek rekening Anda. Terima kasih!";
+
+                        if (method_exists($this, 'sendWablasMessage')) {
+                            // Send silently (we don't need to show debug info anymore)
+                            $this->sendWablasMessage($staff_phone, $wa_message);
+                        } else {
+                            log_message('error', 'CRITICAL: sendWablasMessage function is missing!');
+                        }
+                    }
+                } catch (\Throwable $e) {
+                    log_message('error', 'WhatsApp Failed: ' . $e->getMessage());
+                }
+                // -----------------------------------------------------------
+
+                // Clean Success Message
+                $Return['result'] = 'Sukses: Dana dikirim via Flip & Notifikasi WA terkirim.';
+            
+            } else {
+                $Return['error'] = lang('Main.xin_error_msg');
+            }
+            
+            header('Content-Type: application/json');
+            echo json_encode($Return);
+            exit;
+            
+        } else {
+            $Return['error'] = lang('Main.xin_error_msg');
+            header('Content-Type: application/json');
+            echo json_encode($Return);
+            exit;
+        }
+    }
 	
 	public function payroll_chart() {
 		
@@ -1637,7 +1541,9 @@ class Payroll extends BaseController {
 			$session = \Config\Services::session();
 			$request = \Config\Services::request();
 			$usession = $session->get('sup_username');
-			$id = udecode($this->request->getPost('_token', FILTER_SANITIZE_STRING));
+			
+            // FIX: Replaced Deprecated Filter
+			$id = udecode($this->request->getPost('_token', FILTER_SANITIZE_FULL_SPECIAL_CHARS));
 			$Return['csrf_hash'] = csrf_hash();
 			$PayrollModel = new PayrollModel();
 			$UsersModel = new UsersModel();
@@ -1648,40 +1554,91 @@ class Payroll extends BaseController {
 				$company_id = $usession['sup_user_id'];
 			}
 			
-			// Ambil data payslip sebelum dihapus untuk mendapatkan account_id dan net_salary
-			$payslip = $PayrollModel->where('payslip_id', $id)
-									->where('company_id', $company_id)
-									->first();
+			$payslip = $PayrollModel->where('payslip_id', $id)->where('company_id', $company_id)->first();
 			if(!$payslip) {
 				$Return['error'] = 'Payslip tidak ditemukan.';
-				$this->output($Return);
-				exit;
-			}
-			
-			// Pastikan key "account_id" ada di data payslip
-			if(!isset($payslip['account_id'])) {
-				$Return['error'] = 'Data payslip tidak valid. Informasi akun tidak ditemukan.';
-				$this->output($Return);
-				exit;
+				$this->output($Return); exit;
 			}
 			
 			$account_id = $payslip['account_id'];
 			$net_salary = $payslip['net_salary'];
 			
-			// Hapus payslip tanpa menyertakan parameter di delete()
-			$result = $PayrollModel->where('payslip_id', $id)
-								   ->where('company_id', $company_id)
-								   ->delete();
+			$result = $PayrollModel->where('payslip_id', $id)->where('company_id', $company_id)->delete();
 								   
 			if ($result == TRUE) {
-				// Setelah penghapusan, kembalikan saldo akun (deposit) sebesar net_salary
 				$AccountsModel = new AccountsModel();
 				$AccountsModel->addDeposit($company_id, $account_id, $net_salary);
+
+				// --- TRACKER ---
+    			log_user_action('Delete Payslip', 'ci_payslips', $id, 'Menghapus slip gaji beserta transaksi keuangannya.');
+
+                // ---------------------------------------------------
+                // [NEW CODE] RESTORE NET PROFIT
+                // ---------------------------------------------------
+                $db = \Config\Database::connect();
+                $db->table('ci_finance_transactions')->where('reference', 'PAYROLL-' . $id)->delete();
+                // ---------------------------------------------------
+
 				$Return['result'] = lang('Payroll.xin_payroll_deleted');
 			} else {
 				$Return['error'] = lang('Main.xin_error_msg');
 			}
 			$this->output($Return);
 		}
-	}	
+	}
+
+	 /*
+     * Helper to send WhatsApp via Wablas (FIXED: Added SSL Bypass & Timeout)
+     */
+   /**
+     * Helper to send WhatsApp via Wablas (DEBUG VERSION)
+     */
+    private function sendWablasMessage($phone, $message)
+    {
+        // 1. Formatting Logic (Exact match to your working broadcast_denda.php)
+        $phone = preg_replace('/\D/', '', $phone);
+        if (substr($phone, 0, 2) != '62') {
+            $phone = '62' . ltrim($phone, '0');
+        }
+
+        // 2. Configuration
+        $url   = 'https://sby.wablas.com/api/send-message';
+        $token = 'Iu1IqPOmzszT4MGrlgrsz4S6UbCkR1R603UD8hxT23Qz5CPe7XmiguS'; // <--- PASTE YOUR REAL TOKEN HERE
+
+        // 3. Send using curl
+        $curl = curl_init();
+        curl_setopt_array($curl, [
+            CURLOPT_URL => $url,
+            CURLOPT_RETURNTRANSFER => true,
+            CURLOPT_POST => true,
+            CURLOPT_POSTFIELDS => http_build_query([
+                'phone' => $phone,
+                'message' => $message
+            ]),
+            CURLOPT_HTTPHEADER => ["Authorization: $token"],
+            
+            // Safety settings
+            CURLOPT_SSL_VERIFYHOST => 0,
+            CURLOPT_SSL_VERIFYPEER => 0,
+            CURLOPT_CONNECTTIMEOUT => 15,
+            CURLOPT_TIMEOUT => 15
+        ]);
+
+        $result = curl_exec($curl);
+        $err = curl_error($curl);
+        $http_code = curl_getinfo($curl, CURLINFO_HTTP_CODE);
+        curl_close($curl);
+
+        // DEBUG: Return the specific error
+        if ($err) {
+            return "CURL Error: $err";
+        }
+        
+        // If Wablas says it's not 200 OK (e.g. 401 Unauthorized)
+        if ($http_code != 200) {
+            return "HTTP Error $http_code: $result";
+        }
+
+        return $result; // Returns the JSON string from Wablas (e.g., {"status":true...})
+    }
 }

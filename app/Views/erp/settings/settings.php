@@ -131,6 +131,9 @@ $setup_modules = unserialize($xin_com_system['setup_modules']);
       <a class="nav-link list-group-item list-group-item-action" id="user-set-ringtone-tab" data-toggle="pill" href="#user-set-ringtone" role="tab" aria-controls="user-set-ringtone" aria-selected="false"> <span class="f-w-500"><i class="feather icon-bell m-r-10 h5 "></i>
       <?= lang('Main.xin_ringtone_settings');?>
       </span> <span class="float-right"><i class="feather icon-chevron-right"></i></span> </a>
+      <a class="list-group-item list-group-item-action nav-link" id="v-pills-public-ip-tab" data-toggle="pill" href="#v-pills-public-ip" role="tab" aria-controls="v-pills-public-ip" aria-selected="false">
+          <i class="feather icon-shield mr-2 h5"></i> <span style="font-weight: 500; color: #4b5258;">   Public IP Settings</span> <span class="float-right"><i class="feather icon-chevron-right"></i></span>
+      </a>
     </div>
   </div>
 </div>
@@ -1055,6 +1058,123 @@ $setup_modules = unserialize($xin_com_system['setup_modules']);
         </div>
       </div>
     </div>
+    <div class="tab-pane fade" id="v-pills-public-ip" role="tabpanel" aria-labelledby="v-pills-public-ip-tab">
+            <div class="card-header">
+              <h5>Public IP Whitelist (For Payroll Access)</h5>
+              <p class="text-muted small">Your current IP is: <strong><?= service('request')->getIPAddress() ?></strong></p>
+            </div>
+            <div class="card-body">
+              <form id="add_public_ip_form">
+                <input type="hidden" name="<?= csrf_token() ?>" value="<?= csrf_hash() ?>">
+                <div class="row align-items-end">
+                  <div class="col-md-8">
+                    <div class="form-group mb-0">
+                      <label for="ip_address">Allow New IP Address</label>
+                      <input type="text" class="form-control" name="ip_address" id="ip_address" placeholder="e.g. 192.168.1.1" required>
+                    </div>
+                  </div>
+                  <div class="col-md-4">
+                    <button type="submit" class="btn btn-primary w-100 mt-3 mt-md-0"><i class="feather icon-plus"></i> Add IP</button>
+                  </div>
+                </div>
+              </form>
+              <hr class="my-4">
+              <h6>Allowed IP List</h6>
+              <div class="table-responsive">
+                <table class="table table-striped table-bordered">
+                  <thead>
+                    <tr>
+                      <th>ID</th>
+                      <th>IP Address</th>
+                      <th>Date Added</th>
+                      <th>Action</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    <?php 
+                    $db = \Config\Database::connect();
+                    if ($db->tableExists('ci_public_ips')) {
+                        $ips = $db->table('ci_public_ips')->orderBy('id', 'DESC')->get()->getResultArray();
+                        if(empty($ips)): ?>
+                            <tr><td colspan="4" class="text-center">No IP Addresses restricted. Payroll is currently hidden.</td></tr>
+                        <?php else:
+                            foreach($ips as $ip): 
+                        ?>
+                        <tr>
+                          <td><?= $ip['id'] ?></td>
+                          <td><strong><?= esc($ip['ip_address']) ?></strong></td>
+                          <td><?= date('d M Y, H:i', strtotime($ip['created_at'])) ?></td>
+                          <td>
+                            <button type="button" class="btn icon-btn btn-sm btn-light-danger delete-ip" data-id="<?= $ip['id'] ?>">
+                              <i class="feather icon-trash-2"></i>
+                            </button>
+                          </td>
+                        </tr>
+                    <?php endforeach; endif; } ?>
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+
+          <script>
+            $(document).ready(function() {
+                // 1. MAGICAL TAB MEMORY: Check if the URL has a hash, and open that tab!
+                let hash = window.location.hash;
+                if (hash) {
+                    $('.nav-link[href="' + hash + '"]').tab('show');
+                }
+                
+                // Keep track of the hash whenever you click ANY tab in the settings
+                $('.nav-link').on('shown.bs.tab', function (e) {
+                    window.location.hash = e.target.hash;
+                });
+
+                // 2. Add IP Form
+                $('#add_public_ip_form').on('submit', function(e) {
+                    e.preventDefault();
+                    $.ajax({
+                        url: '<?= site_url("erp/settings/add_public_ip") ?>',
+                        type: 'POST',
+                        data: $(this).serialize(),
+                        dataType: 'json',
+                        success: function(response) {
+                            if(response.error) { 
+                                toastr.error(response.error); 
+                            } else { 
+                                toastr.success(response.result); 
+                                // Lock the URL hash to the IP tab before reloading
+                                setTimeout(() => { 
+                                    window.location.hash = '#v-pills-public-ip';
+                                    location.reload(); 
+                                }, 1000); 
+                            }
+                        }
+                    });
+                });
+
+                // 3. Delete IP
+                $('.delete-ip').on('click', function() {
+                    let ip_id = $(this).data('id');
+                    if(confirm("Are you sure you want to remove this IP?")) {
+                        $.ajax({
+                            url: '<?= site_url("erp/settings/delete_public_ip") ?>',
+                            type: 'POST',
+                            data: { id: ip_id, '<?= csrf_token() ?>': '<?= csrf_hash() ?>' },
+                            dataType: 'json',
+                            success: function(response) {
+                                toastr.success(response.result);
+                                // Lock the URL hash to the IP tab before reloading
+                                setTimeout(() => { 
+                                    window.location.hash = '#v-pills-public-ip';
+                                    location.reload(); 
+                                }, 1000);
+                            }
+                        });
+                    }
+                });
+            });
+          </script>
   </div>
 </div>
 <?php } ?>

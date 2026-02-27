@@ -26,12 +26,17 @@ $username = $session->get('sup_username');
 							</div>
 							<input type="text" class="form-control" name="iusername" id="iusername" placeholder="<?= lang('Login.xin_login_username');?>">
 						</div>
-						<div class="input-group mb-4">
-							<div class="input-group-prepend">
-								<span class="input-group-text"><i data-feather="lock"></i></span>
-							</div>
-							<input type="password" class="form-control" name="password" id="password" placeholder="<?= lang('Login.xin_login_enter_password');?>">
-						</div>
+                <div class="input-group mb-4">
+                    <div class="input-group-prepend"> 
+                        <span class="input-group-text"><i data-feather="lock"></i></span> 
+                    </div>
+                    <input type="password" class="form-control" id="ipassword" name="password" value="<?= esc($rem_password) ?>" placeholder="<?= lang('Login.xin_login_enter_password');?>">
+                    <div class="input-group-append">
+                        <button class="btnn" type="button" id="togglePassword" style="border: 1px solid #ced4da; border-left: none; background: transparent;">
+                            <i data-feather="eye" style="width: 16px; height: 16px;"></i>
+                        </button>
+                    </div>
+                </div>
 						<button class="btn btn-block btn-primary mb-4" type="submit"><i class="fas fa-user-lock d-blockd"></i> <?= lang('Login.xin_login');?></button>
                         <?= form_close(); ?>
 						<p class="mb-2 text-muted"><a href="<?= site_url('erp/forgot-password');?>" class="f-w-400"><?= lang('Login.xin_forgot_password_link');?></a></p>

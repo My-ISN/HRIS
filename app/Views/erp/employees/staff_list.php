@@ -423,6 +423,7 @@ $get_animate = '';
           <tr>
             <th><?= lang('Main.xin_name'); ?></th>
             <th><?= lang('Dashboard.left_designation'); ?></th>
+            <th>Lama Kerja</th>
             <th><?= lang('Dashboard.left_department'); ?></th>
             <th><?= lang('Main.xin_employee_role'); ?></th>
             <!-- <th><?= lang('Main.xin_contact_number'); ?></th> -->

@@ -2,6 +2,8 @@
 //Dashboard override core en language system validation or define your own en language validation message
 return [
 	'xin_department' => 'Department',
+	'xin_designation' => 'Designation',
+	'xin_category' => 'Category',
 	'projects' => 'Projects',
 	'xin_retail_price' => 'Retail Price',
 	'dashboard_title' => 'Home',

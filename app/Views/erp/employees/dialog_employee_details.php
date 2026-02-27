@@ -729,4 +729,352 @@ if ($request->getGet('data') === 'user_allowance' && $request->getGet('field_id'
       });
     });
   </script>
+<?php } else if ($request->getGet('data') === 'experience' && $request->getGet('field_id')) {
+  $ifield_id = udecode($field_id);
+  $ExperienceModel = new \App\Models\ExperienceModel();
+  $result = $ExperienceModel->where('experience_id', $ifield_id)->first();
+?>
+  <div class="modal-header">
+    <h5 class="modal-title"><?= lang('Main.xin_edit'); ?> <?= lang('Main.xin_work_experience'); ?><br>
+      <small class="text-muted"><?= lang('Main.xin_below_required_info'); ?></small>
+    </h5>
+    <button type="button" class="close" data-dismiss="modal" aria-label="Close"><span aria-hidden="true">×</span></button>
+  </div>
+  <?php $attributes = ['name' => 'edit_experience', 'id' => 'edit_experience', 'autocomplete' => 'off'];
+  $hidden = ['_method' => 'EDIT', 'token' => $field_id]; ?>
+  <?= form_open('erp/employees/update_experience', $attributes, $hidden); ?>
+  <div class="modal-body">
+    <div class="row">
+      <div class="col-md-6">
+        <div class="form-group"><label><?= lang('Employees.xin_company_name'); ?> <span class="text-danger">*</span></label>
+          <input class="form-control" name="company_name" type="text" value="<?= $result['company_name']; ?>">
+        </div>
+      </div>
+      <div class="col-md-6">
+        <div class="form-group"><label><?= lang('Employees.xin_post'); ?> <span class="text-danger">*</span></label>
+          <input class="form-control" name="post" type="text" value="<?= $result['post']; ?>">
+        </div>
+      </div>
+      <div class="col-md-6">
+        <div class="form-group"><label><?= lang('Employees.xin_from_date'); ?> <span class="text-danger">*</span></label>
+          <div class="input-group"><input class="form-control date" name="from_date" type="text" value="<?= $result['from_date']; ?>">
+            <div class="input-group-append"><span class="input-group-text"><i class="fas fa-calendar-alt"></i></span></div>
+          </div>
+        </div>
+      </div>
+      <div class="col-md-6">
+        <div class="form-group"><label><?= lang('Employees.xin_to_date'); ?> <span class="text-danger">*</span></label>
+          <div class="input-group"><input class="form-control date" name="to_date" type="text" value="<?= $result['to_date']; ?>">
+            <div class="input-group-append"><span class="input-group-text"><i class="fas fa-calendar-alt"></i></span></div>
+          </div>
+        </div>
+      </div>
+      <div class="col-md-12">
+        <div class="form-group"><label><?= lang('Main.xin_description'); ?></label>
+          <textarea class="form-control" name="description" rows="3"><?= $result['description']; ?></textarea>
+        </div>
+      </div>
+    </div>
+  </div>
+  <div class="modal-footer">
+    <button type="button" class="btn btn-light" data-dismiss="modal"><?= lang('Main.xin_close'); ?></button>
+    <button type="submit" class="btn btn-primary"><?= lang('Main.xin_update'); ?></button>
+  </div>
+  <?= form_close(); ?>
+  <script type="text/javascript">
+    $(document).ready(function() {
+      Ladda.bind('button[type=submit]');
+      $('.date').bootstrapMaterialDatePicker({
+        weekStart: 0,
+        time: false,
+        clearButton: false,
+        format: 'YYYY-MM-DD'
+      });
+      $('#edit_experience').submit(function(e) {
+        e.preventDefault();
+        var obj = $(this),
+          action = obj.attr('name');
+        $.ajax({
+          type: 'POST',
+          url: e.target.action,
+          data: obj.serialize() + '&is_ajax=1&type=edit_record&form=' + action,
+          cache: false,
+          success: function(JSON) {
+            if (JSON.error != '') {
+              toastr.error(JSON.error);
+            } else {
+              toastr.success(JSON.result);
+              $('.view-modal-data').modal('toggle');
+              xin_table_experience.ajax.reload(null, false);
+            }
+            $('input[name="csrf_token"]').val(JSON.csrf_hash);
+            Ladda.stopAll();
+          }
+        });
+      });
+    });
+  </script>
+<?php } else if ($request->getGet('data') === 'education' && $request->getGet('field_id')) {
+  $ifield_id = udecode($field_id);
+  $EducationModel = new \App\Models\EducationModel();
+  $result = $EducationModel->where('education_id', $ifield_id)->first();
+?>
+  <div class="modal-header">
+    <h5 class="modal-title"><?= lang('Main.xin_edit'); ?> <?= lang('Main.xin_education'); ?><br>
+      <small class="text-muted"><?= lang('Main.xin_below_required_info'); ?></small>
+    </h5>
+    <button type="button" class="close" data-dismiss="modal" aria-label="Close"><span aria-hidden="true">×</span></button>
+  </div>
+  <?php $attributes = ['name' => 'edit_education', 'id' => 'edit_education', 'autocomplete' => 'off'];
+  $hidden = ['_method' => 'EDIT', 'token' => $field_id]; ?>
+  <?= form_open('erp/employees/update_education', $attributes, $hidden); ?>
+  <div class="modal-body">
+    <div class="row">
+      <div class="col-md-6">
+        <div class="form-group"><label><?= lang('Employees.xin_school_university'); ?> <span class="text-danger">*</span></label>
+          <input class="form-control" name="school_university" type="text" value="<?= $result['school_university']; ?>">
+        </div>
+      </div>
+      <div class="col-md-6">
+        <div class="form-group"><label><?= lang('Employees.xin_degree'); ?> <span class="text-danger">*</span></label>
+          <input class="form-control" name="degree" type="text" value="<?= $result['degree']; ?>">
+        </div>
+      </div>
+      <div class="col-md-6">
+        <div class="form-group"><label><?= lang('Employees.xin_from_year'); ?> <span class="text-danger">*</span></label>
+          <div class="input-group"><input class="form-control date" name="from_year" type="text" value="<?= $result['from_year']; ?>">
+            <div class="input-group-append"><span class="input-group-text"><i class="fas fa-calendar-alt"></i></span></div>
+          </div>
+        </div>
+      </div>
+      <div class="col-md-6">
+        <div class="form-group"><label><?= lang('Employees.xin_to_year'); ?> <span class="text-danger">*</span></label>
+          <div class="input-group"><input class="form-control date" name="to_year" type="text" value="<?= $result['to_year']; ?>">
+            <div class="input-group-append"><span class="input-group-text"><i class="fas fa-calendar-alt"></i></span></div>
+          </div>
+        </div>
+      </div>
+      <div class="col-md-12">
+        <div class="form-group"><label><?= lang('Main.xin_description'); ?></label>
+          <textarea class="form-control" name="description" rows="3"><?= $result['description']; ?></textarea>
+        </div>
+      </div>
+    </div>
+  </div>
+  <div class="modal-footer">
+    <button type="button" class="btn btn-light" data-dismiss="modal"><?= lang('Main.xin_close'); ?></button>
+    <button type="submit" class="btn btn-primary"><?= lang('Main.xin_update'); ?></button>
+  </div>
+  <?= form_close(); ?>
+  <script type="text/javascript">
+    $(document).ready(function() {
+      Ladda.bind('button[type=submit]');
+      $('.date').bootstrapMaterialDatePicker({
+        weekStart: 0,
+        time: false,
+        clearButton: false,
+        format: 'YYYY-MM-DD'
+      });
+      $('#edit_education').submit(function(e) {
+        e.preventDefault();
+        var obj = $(this),
+          action = obj.attr('name');
+        $.ajax({
+          type: 'POST',
+          url: e.target.action,
+          data: obj.serialize() + '&is_ajax=1&type=edit_record&form=' + action,
+          cache: false,
+          success: function(JSON) {
+            if (JSON.error != '') {
+              toastr.error(JSON.error);
+            } else {
+              toastr.success(JSON.result);
+              $('.view-modal-data').modal('toggle');
+              xin_table_education.ajax.reload(null, false);
+            }
+            $('input[name="csrf_token"]').val(JSON.csrf_hash);
+            Ladda.stopAll();
+          }
+        });
+      });
+    });
+  </script>
+<?php } else if ($request->getGet('data') === 'family' && $request->getGet('field_id')) {
+  $ifield_id = udecode($field_id);
+  $FamilyModel = new \App\Models\FamilyModel();
+  $result = $FamilyModel->where('family_id', $ifield_id)->first();
+?>
+  <div class="modal-header">
+    <h5 class="modal-title"><?= lang('Main.xin_edit'); ?> <?= lang('Main.xin_family_info'); ?><br>
+      <small class="text-muted"><?= lang('Main.xin_below_required_info'); ?></small>
+    </h5>
+    <button type="button" class="close" data-dismiss="modal" aria-label="Close"><span aria-hidden="true">×</span></button>
+  </div>
+  <?php $attributes = ['name' => 'edit_family', 'id' => 'edit_family', 'autocomplete' => 'off'];
+  $hidden = ['_method' => 'EDIT', 'token' => $field_id]; ?>
+  <?= form_open('erp/employees/update_family', $attributes, $hidden); ?>
+  <div class="modal-body">
+    <div class="row">
+      <div class="col-md-6">
+        <div class="form-group"><label><?= lang('Employees.xin_member_name'); ?> <span class="text-danger">*</span></label>
+          <input class="form-control" name="member_name" type="text" value="<?= $result['member_name']; ?>">
+        </div>
+      </div>
+      <div class="col-md-6">
+        <div class="form-group"><label><?= lang('Employees.xin_relation'); ?> <span class="text-danger">*</span></label>
+          <select class="form-control" name="relation">
+            <option value="1" <?= ($result['relation'] == 1) ? 'selected' : ''; ?>><?= lang('Employees.xin_husband'); ?></option>
+            <option value="2" <?= ($result['relation'] == 2) ? 'selected' : ''; ?>><?= lang('Employees.xin_wife'); ?></option>
+            <option value="3" <?= ($result['relation'] == 3) ? 'selected' : ''; ?>><?= lang('Employees.xin_child'); ?></option>
+            <option value="4" <?= ($result['relation'] == 4) ? 'selected' : ''; ?>><?= lang('Employees.xin_parent'); ?></option>
+            <option value="5" <?= ($result['relation'] == 5) ? 'selected' : ''; ?>><?= lang('Employees.xin_sibling'); ?></option>
+          </select>
+        </div>
+      </div>
+      <div class="col-md-6">
+        <div class="form-group"><label><?= lang('Employees.xin_date_of_birth'); ?> <span class="text-danger">*</span></label>
+          <div class="input-group"><input class="form-control date" name="date_of_birth" type="text" value="<?= $result['date_of_birth']; ?>">
+            <div class="input-group-append"><span class="input-group-text"><i class="fas fa-calendar-alt"></i></span></div>
+          </div>
+        </div>
+      </div>
+      <div class="col-md-6">
+        <div class="form-group"><label><?= lang('Employees.xin_occupation'); ?></label>
+          <input class="form-control" name="occupation" type="text" value="<?= $result['occupation']; ?>">
+        </div>
+      </div>
+      <div class="col-md-12">
+        <div class="form-group"><label><?= lang('Employees.xin_phone_number'); ?></label>
+          <input class="form-control" name="phone_number" type="text" value="<?= $result['phone_number']; ?>">
+        </div>
+      </div>
+    </div>
+  </div>
+  <div class="modal-footer">
+    <button type="button" class="btn btn-light" data-dismiss="modal"><?= lang('Main.xin_close'); ?></button>
+    <button type="submit" class="btn btn-primary"><?= lang('Main.xin_update'); ?></button>
+  </div>
+  <?= form_close(); ?>
+  <script type="text/javascript">
+    $(document).ready(function() {
+      Ladda.bind('button[type=submit]');
+      $('.date').bootstrapMaterialDatePicker({
+        weekStart: 0,
+        time: false,
+        clearButton: false,
+        format: 'YYYY-MM-DD'
+      });
+      $('#edit_family').submit(function(e) {
+        e.preventDefault();
+        var obj = $(this),
+          action = obj.attr('name');
+        $.ajax({
+          type: 'POST',
+          url: e.target.action,
+          data: obj.serialize() + '&is_ajax=1&type=edit_record&form=' + action,
+          cache: false,
+          success: function(JSON) {
+            if (JSON.error != '') {
+              toastr.error(JSON.error);
+            } else {
+              toastr.success(JSON.result);
+              $('.view-modal-data').modal('toggle');
+              xin_table_family.ajax.reload(null, false);
+            }
+            $('input[name="csrf_token"]').val(JSON.csrf_hash);
+            Ladda.stopAll();
+          }
+        });
+      });
+    });
+  </script>
+<?php } else if ($request->getGet('data') === 'borrowing' && $request->getGet('field_id')) {
+  $ifield_id = udecode($field_id);
+  $AssetBorrowingModel = new \App\Models\AssetBorrowingModel();
+  $AssetsModel = new \App\Models\AssetsModel();
+  $result = $AssetBorrowingModel->where('borrowing_id', $ifield_id)->first();
+  $all_assets = $AssetsModel->findAll();
+?>
+  <div class="modal-header">
+    <h5 class="modal-title"><?= lang('Main.xin_edit'); ?> <?= lang('Employees.xin_borrowing_asset'); ?><br>
+      <small class="text-muted"><?= lang('Main.xin_below_required_info'); ?></small>
+    </h5>
+    <button type="button" class="close" data-dismiss="modal" aria-label="Close"><span aria-hidden="true">×</span></button>
+  </div>
+  <?php $attributes = ['name' => 'edit_borrowing', 'id' => 'edit_borrowing', 'autocomplete' => 'off'];
+  $hidden = ['_method' => 'EDIT', 'token' => $field_id]; ?>
+  <?= form_open('erp/employees/update_borrowing_asset', $attributes, $hidden); ?>
+  <div class="modal-body">
+    <div class="row">
+      <div class="col-md-12">
+        <div class="form-group"><label><?= lang('Employees.xin_asset_name'); ?> <span class="text-danger">*</span></label>
+          <select class="form-control" name="asset_id" data-plugin="select_hrm">
+            <?php foreach ($all_assets as $asset): ?>
+              <option value="<?= $asset['assets_id']; ?>" <?= ($result['asset_id'] == $asset['assets_id']) ? 'selected' : ''; ?>><?= $asset['name']; ?></option>
+            <?php endforeach; ?>
+          </select>
+        </div>
+      </div>
+      <div class="col-md-6">
+        <div class="form-group"><label><?= lang('Employees.xin_start_date'); ?> <span class="text-danger">*</span></label>
+          <div class="input-group"><input class="form-control date" name="start_date" type="text" value="<?= $result['start_date']; ?>">
+            <div class="input-group-append"><span class="input-group-text"><i class="fas fa-calendar-alt"></i></span></div>
+          </div>
+        </div>
+      </div>
+      <div class="col-md-6">
+        <div class="form-group"><label><?= lang('Employees.xin_end_date'); ?> <span class="text-danger">*</span></label>
+          <div class="input-group"><input class="form-control date" name="end_date" type="text" value="<?= $result['end_date']; ?>">
+            <div class="input-group-append"><span class="input-group-text"><i class="fas fa-calendar-alt"></i></span></div>
+          </div>
+        </div>
+      </div>
+      <div class="col-md-12">
+        <div class="form-group"><label><?= lang('Main.xin_description'); ?></label>
+          <textarea class="form-control" name="description" rows="3"><?= $result['description']; ?></textarea>
+        </div>
+      </div>
+    </div>
+  </div>
+  <div class="modal-footer">
+    <button type="button" class="btn btn-light" data-dismiss="modal"><?= lang('Main.xin_close'); ?></button>
+    <button type="submit" class="btn btn-primary"><?= lang('Main.xin_update'); ?></button>
+  </div>
+  <?= form_close(); ?>
+  <script type="text/javascript">
+    $(document).ready(function() {
+      $('[data-plugin="select_hrm"]').select2({
+        width: '100%'
+      });
+      Ladda.bind('button[type=submit]');
+      $('.date').bootstrapMaterialDatePicker({
+        weekStart: 0,
+        time: false,
+        clearButton: false,
+        format: 'YYYY-MM-DD'
+      });
+      $('#edit_borrowing').submit(function(e) {
+        e.preventDefault();
+        var obj = $(this),
+          action = obj.attr('name');
+        $.ajax({
+          type: 'POST',
+          url: e.target.action,
+          data: obj.serialize() + '&is_ajax=1&type=edit_record&form=' + action,
+          cache: false,
+          success: function(JSON) {
+            if (JSON.error != '') {
+              toastr.error(JSON.error);
+            } else {
+              toastr.success(JSON.result);
+              $('.view-modal-data').modal('toggle');
+              xin_table_borrowing.ajax.reload(null, false);
+            }
+            $('input[name="csrf_token"]').val(JSON.csrf_hash);
+            Ladda.stopAll();
+          }
+        });
+      });
+    });
+  </script>
 <?php } ?>

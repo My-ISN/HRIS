@@ -132,6 +132,26 @@ endif; ?>
             </span> <span class="float-right"><i class="feather icon-chevron-right"></i></span> </a>
         <?php } ?>
         <?php if (in_array('staff4', staff_role_resource()) || $user_info['user_type'] == 'company') { ?>
+          <a class="nav-link list-group-item list-group-item-action" id="user-set-experience-tab" data-toggle="pill" href="#user-set-experience" role="tab" aria-controls="user-set-experience" aria-selected="false"> <span class="f-w-500"><i class="feather icon-award m-r-10 h5 "></i>
+              <?= lang('Employees.xin_work_experience'); ?>
+            </span> <span class="float-right"><i class="feather icon-chevron-right"></i></span> </a>
+        <?php } ?>
+        <?php if (in_array('staff4', staff_role_resource()) || $user_info['user_type'] == 'company') { ?>
+          <a class="nav-link list-group-item list-group-item-action" id="user-set-education-tab" data-toggle="pill" href="#user-set-education" role="tab" aria-controls="user-set-education" aria-selected="false"> <span class="f-w-500"><i class="feather icon-book m-r-10 h5 "></i>
+              <?= lang('Employees.xin_education'); ?>
+            </span> <span class="float-right"><i class="feather icon-chevron-right"></i></span> </a>
+        <?php } ?>
+        <?php if (in_array('staff4', staff_role_resource()) || $user_info['user_type'] == 'company') { ?>
+          <a class="nav-link list-group-item list-group-item-action" id="user-set-family-tab" data-toggle="pill" href="#user-set-family" role="tab" aria-controls="user-set-family" aria-selected="false"> <span class="f-w-500"><i class="feather icon-users m-r-10 h5 "></i>
+              <?= lang('Employees.xin_family_info'); ?>
+            </span> <span class="float-right"><i class="feather icon-chevron-right"></i></span> </a>
+        <?php } ?>
+        <?php if (in_array('staff4', staff_role_resource()) || $user_info['user_type'] == 'company') { ?>
+          <a class="nav-link list-group-item list-group-item-action" id="user-set-borrowing-tab" data-toggle="pill" href="#user-set-borrowing" role="tab" aria-controls="user-set-borrowing" aria-selected="false"> <span class="f-w-500"><i class="feather icon-command m-r-10 h5 "></i>
+              <?= lang('Employees.xin_borrowing_goods'); ?>
+            </span> <span class="float-right"><i class="feather icon-chevron-right"></i></span> </a>
+        <?php } ?>
+        <?php if (in_array('staff4', staff_role_resource()) || $user_info['user_type'] == 'company') { ?>
           <a class="nav-link list-group-item list-group-item-action" id="user-set-picture-tab" data-toggle="pill" href="#user-set-picture" role="tab" aria-controls="user-set-picture" aria-selected="false"> <span class="f-w-500"><i class="feather icon-image m-r-10 h5 "></i>
               <?= lang('Main.xin_e_details_profile_picture'); ?>
             </span> <span class="float-right"><i class="feather icon-chevron-right"></i></span> </a>
@@ -1691,6 +1711,373 @@ endif; ?>
         </div>
       <?php } ?>
       <?php if (in_array('staff4', staff_role_resource()) || $user_info['user_type'] == 'company') { ?>
+        <div class="tab-pane fade" id="user-set-experience" role="tabpanel" aria-labelledby="user-set-experience-tab">
+          <div class="card user-profile-list">
+            <div class="card-header">
+              <h5><i data-feather="award" class="icon-svg-primary wid-20"></i><span class="p-l-5">
+                  <?= lang('Employees.xin_work_experience'); ?>
+                </span></h5>
+            </div>
+            <div class="card-body">
+              <div class="box-datatable table-responsive">
+                <table class="table table-striped table-bordered dataTable" id="xin_table_experience" style="width:100%;">
+                  <thead>
+                    <tr>
+                      <th><?= lang('Employees.xin_company_name'); ?></th>
+                      <th><?= lang('Employees.xin_post'); ?></th>
+                      <th><i class="fa fa-calendar"></i> <?= lang('Employees.xin_from_date'); ?></th>
+                      <th><i class="fa fa-calendar"></i> <?= lang('Employees.xin_to_date'); ?></th>
+                    </tr>
+                  </thead>
+                </table>
+              </div>
+            </div>
+            <div class="card-header with-elements"> <span class="card-header-title mr-2"> <strong>
+                  <?= lang('Main.xin_add_new'); ?>
+                </strong>
+                <?= lang('Employees.xin_work_experience'); ?>
+              </span> </div>
+            <?php $attributes = array('name' => 'add_experience', 'id' => 'add_experience', 'autocomplete' => 'off'); ?>
+            <?php $hidden = array('token' => $segment_id, 'type' => 'add_record'); ?>
+            <?= form_open('erp/employees/add_experience', $attributes, $hidden); ?>
+            <div class="card-body pb-2">
+              <div class="row">
+                <div class="col-sm-6">
+                  <div class="form-group">
+                    <label for="company_name" class="control-label">
+                      <?= lang('Employees.xin_company_name'); ?>
+                      <span class="text-danger">*</span></label>
+                    <input class="form-control" placeholder="<?= lang('Employees.xin_company_name'); ?>" name="company_name" type="text" value="">
+                  </div>
+                </div>
+                <div class="col-sm-6">
+                  <div class="form-group">
+                    <label for="post" class="control-label">
+                      <?= lang('Employees.xin_post'); ?>
+                      <span class="text-danger">*</span></label>
+                    <input class="form-control" placeholder="<?= lang('Employees.xin_post'); ?>" name="post" type="text" value="">
+                  </div>
+                </div>
+              </div>
+              <div class="row">
+                <div class="col-sm-6">
+                  <div class="form-group">
+                    <label for="from_date" class="control-label">
+                      <?= lang('Employees.xin_from_date'); ?>
+                      <span class="text-danger">*</span></label>
+                    <div class="input-group">
+                      <input class="form-control date" placeholder="<?= lang('Employees.xin_from_date'); ?>" name="from_date" type="text" value="">
+                      <div class="input-group-append"><span class="input-group-text"><i class="fas fa-calendar-alt"></i></span></div>
+                    </div>
+                  </div>
+                </div>
+                <div class="col-sm-6">
+                  <div class="form-group">
+                    <label for="to_date" class="control-label">
+                      <?= lang('Employees.xin_to_date'); ?>
+                      <span class="text-danger">*</span></label>
+                    <div class="input-group">
+                      <input class="form-control date" placeholder="<?= lang('Employees.xin_to_date'); ?>" name="to_date" type="text" value="">
+                      <div class="input-group-append"><span class="input-group-text"><i class="fas fa-calendar-alt"></i></span></div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+              <div class="row">
+                <div class="col-sm-12">
+                  <div class="form-group">
+                    <label for="description" class="control-label">
+                      <?= lang('Main.xin_description'); ?>
+                    </label>
+                    <textarea class="form-control" placeholder="<?= lang('Main.xin_description'); ?>" name="description" rows="3"></textarea>
+                  </div>
+                </div>
+              </div>
+            </div>
+            <div class="card-footer text-right">
+              <button type="submit" class="btn btn-primary">
+                <?= lang('Employees.xin_add_experience'); ?>
+              </button>
+            </div>
+            <?= form_close(); ?>
+          </div>
+        </div>
+      <?php } ?>
+      <?php if (in_array('staff4', staff_role_resource()) || $user_info['user_type'] == 'company') { ?>
+        <div class="tab-pane fade" id="user-set-education" role="tabpanel" aria-labelledby="user-set-education-tab">
+          <div class="card user-profile-list">
+            <div class="card-header">
+              <h5><i data-feather="book" class="icon-svg-primary wid-20"></i><span class="p-l-5">
+                  <?= lang('Employees.xin_education'); ?>
+                </span></h5>
+            </div>
+            <div class="card-body">
+              <div class="box-datatable table-responsive">
+                <table class="table table-striped table-bordered dataTable" id="xin_table_education" style="width:100%;">
+                  <thead>
+                    <tr>
+                      <th><?= lang('Employees.xin_school_university'); ?></th>
+                      <th><?= lang('Employees.xin_degree'); ?></th>
+                      <th><i class="fa fa-calendar"></i> <?= lang('Employees.xin_from_date'); ?></th>
+                      <th><i class="fa fa-calendar"></i> <?= lang('Employees.xin_to_date'); ?></th>
+                    </tr>
+                  </thead>
+                </table>
+              </div>
+            </div>
+            <div class="card-header with-elements"> <span class="card-header-title mr-2"> <strong>
+                  <?= lang('Main.xin_add_new'); ?>
+                </strong>
+                <?= lang('Employees.xin_education'); ?>
+              </span> </div>
+            <?php $attributes = array('name' => 'add_education', 'id' => 'add_education', 'autocomplete' => 'off'); ?>
+            <?php $hidden = array('token' => $segment_id, 'type' => 'add_record'); ?>
+            <?= form_open('erp/employees/add_education', $attributes, $hidden); ?>
+            <div class="card-body pb-2">
+              <div class="row">
+                <div class="col-sm-6">
+                  <div class="form-group">
+                    <label for="school_university" class="control-label">
+                      <?= lang('Employees.xin_school_university'); ?>
+                      <span class="text-danger">*</span></label>
+                    <input class="form-control" placeholder="<?= lang('Employees.xin_school_university'); ?>" name="school_university" type="text" value="">
+                  </div>
+                </div>
+                <div class="col-sm-6">
+                  <div class="form-group">
+                    <label for="degree" class="control-label">
+                      <?= lang('Employees.xin_degree'); ?>
+                      <span class="text-danger">*</span></label>
+                    <input class="form-control" placeholder="<?= lang('Employees.xin_degree'); ?>" name="degree" type="text" value="">
+                  </div>
+                </div>
+              </div>
+              <div class="row">
+                <div class="col-sm-6">
+                  <div class="form-group">
+                    <label for="from_date" class="control-label">
+                      <?= lang('Employees.xin_from_year'); ?>
+                      <span class="text-danger">*</span></label>
+                    <div class="input-group">
+                      <input class="form-control date" placeholder="<?= lang('Employees.xin_from_year'); ?>" name="from_year" type="text" value="">
+                      <div class="input-group-append"><span class="input-group-text"><i class="fas fa-calendar-alt"></i></span></div>
+                    </div>
+                  </div>
+                </div>
+                <div class="col-sm-6">
+                  <div class="form-group">
+                    <label for="to_date" class="control-label">
+                      <?= lang('Employees.xin_to_year'); ?>
+                      <span class="text-danger">*</span></label>
+                    <div class="input-group">
+                      <input class="form-control date" placeholder="<?= lang('Employees.xin_to_year'); ?>" name="to_year" type="text" value="">
+                      <div class="input-group-append"><span class="input-group-text"><i class="fas fa-calendar-alt"></i></span></div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+              <div class="row">
+                <div class="col-sm-12">
+                  <div class="form-group">
+                    <label for="description" class="control-label">
+                      <?= lang('Main.xin_description'); ?>
+                    </label>
+                    <textarea class="form-control" placeholder="<?= lang('Main.xin_description'); ?>" name="description" rows="3"></textarea>
+                  </div>
+                </div>
+              </div>
+            </div>
+            <div class="card-footer text-right">
+              <button type="submit" class="btn btn-primary">
+                <?= lang('Employees.xin_add_education'); ?>
+              </button>
+            </div>
+            <?= form_close(); ?>
+          </div>
+        </div>
+      <?php } ?>
+      <?php if (in_array('staff4', staff_role_resource()) || $user_info['user_type'] == 'company') { ?>
+        <div class="tab-pane fade" id="user-set-family" role="tabpanel" aria-labelledby="user-set-family-tab">
+          <div class="card user-profile-list">
+            <div class="card-header">
+              <h5><i data-feather="users" class="icon-svg-primary wid-20"></i><span class="p-l-5">
+                  <?= lang('Employees.xin_family_info'); ?>
+                </span></h5>
+            </div>
+            <div class="card-body">
+              <div class="box-datatable table-responsive">
+                <table class="table table-striped table-bordered dataTable" id="xin_table_family" style="width:100%;">
+                  <thead>
+                    <tr>
+                      <th><?= lang('Employees.xin_member_name'); ?></th>
+                      <th><?= lang('Employees.xin_relation'); ?></th>
+                      <th><i class="fa fa-calendar"></i> <?= lang('Employees.xin_date_of_birth'); ?></th>
+                      <th><?= lang('Employees.xin_occupation'); ?></th>
+                      <th><?= lang('Employees.xin_phone_number'); ?></th>
+                    </tr>
+                  </thead>
+                </table>
+              </div>
+            </div>
+            <div class="card-header with-elements"> <span class="card-header-title mr-2"> <strong>
+                  <?= lang('Main.xin_add_new'); ?>
+                </strong>
+                <?= lang('Employees.xin_family_info'); ?>
+              </span> </div>
+            <?php $attributes = array('name' => 'add_family', 'id' => 'add_family', 'autocomplete' => 'off'); ?>
+            <?php $hidden = array('token' => $segment_id, 'type' => 'add_record'); ?>
+            <?= form_open('erp/employees/add_family', $attributes, $hidden); ?>
+            <div class="card-body pb-2">
+              <div class="row">
+                <div class="col-sm-6">
+                  <div class="form-group">
+                    <label for="member_name" class="control-label">
+                      <?= lang('Employees.xin_member_name'); ?>
+                      <span class="text-danger">*</span></label>
+                    <input class="form-control" placeholder="<?= lang('Employees.xin_member_name'); ?>" name="member_name" type="text" value="">
+                  </div>
+                </div>
+                <div class="col-sm-6">
+                  <div class="form-group">
+                    <label for="relation" class="control-label">
+                      <?= lang('Employees.xin_relation'); ?>
+                      <span class="text-danger">*</span></label>
+                    <select class="form-control" name="relation" data-plugin="select_hrm" data-placeholder="<?= lang('Employees.xin_relation'); ?>">
+                      <option value=""></option>
+                      <option value="1"><?= lang('Employees.xin_husband'); ?></option>
+                      <option value="2"><?= lang('Employees.xin_wife'); ?></option>
+                      <option value="3"><?= lang('Employees.xin_child'); ?></option>
+                      <option value="4"><?= lang('Employees.xin_parent'); ?></option>
+                      <option value="5"><?= lang('Employees.xin_sibling'); ?></option>
+                    </select>
+                  </div>
+                </div>
+              </div>
+              <div class="row">
+                <div class="col-sm-6">
+                  <div class="form-group">
+                    <label for="date_of_birth" class="control-label">
+                      <?= lang('Employees.xin_date_of_birth'); ?>
+                      <span class="text-danger">*</span></label>
+                    <div class="input-group">
+                      <input class="form-control date" placeholder="<?= lang('Employees.xin_date_of_birth'); ?>" name="date_of_birth" type="text" value="">
+                      <div class="input-group-append"><span class="input-group-text"><i class="fas fa-calendar-alt"></i></span></div>
+                    </div>
+                  </div>
+                </div>
+                <div class="col-sm-6">
+                  <div class="form-group">
+                    <label for="occupation" class="control-label">
+                      <?= lang('Employees.xin_occupation'); ?>
+                    </label>
+                    <input class="form-control" placeholder="<?= lang('Employees.xin_occupation'); ?>" name="occupation" type="text" value="">
+                  </div>
+                </div>
+                <div class="col-sm-12">
+                  <div class="form-group">
+                    <label for="phone_number" class="control-label">
+                      <?= lang('Employees.xin_phone_number'); ?>
+                    </label>
+                    <input class="form-control" placeholder="<?= lang('Employees.xin_phone_number'); ?>" name="phone_number" type="text" value="">
+                  </div>
+                </div>
+              </div>
+            </div>
+            <div class="card-footer text-right">
+              <button type="submit" class="btn btn-primary">
+                <?= lang('Employees.xin_add_family'); ?>
+              </button>
+            </div>
+            <?= form_close(); ?>
+          </div>
+        </div>
+      <?php } ?>
+      <?php if (in_array('staff4', staff_role_resource()) || $user_info['user_type'] == 'company') { ?>
+        <div class="tab-pane fade" id="user-set-borrowing" role="tabpanel" aria-labelledby="user-set-borrowing-tab">
+          <div class="card user-profile-list">
+            <div class="card-header">
+              <h5><i data-feather="command" class="icon-svg-primary wid-20"></i><span class="p-l-5">
+                  <?= lang('Employees.xin_borrowed_assets'); ?>
+                </span></h5>
+            </div>
+            <div class="card-body">
+              <div class="box-datatable table-responsive">
+                <table class="table table-striped table-bordered dataTable" id="xin_table_borrowing" style="width:100%;">
+                  <thead>
+                    <tr>
+                      <th><?= lang('Employees.xin_asset_name'); ?></th>
+                      <th><?= lang('Employees.xin_start_date'); ?></th>
+                      <th><?= lang('Employees.xin_end_date'); ?></th>
+                    </tr>
+                  </thead>
+                </table>
+              </div>
+            </div>
+            <div class="card-header with-elements"> <span class="card-header-title mr-2"> <strong>
+                  <?= lang('Main.xin_add_new'); ?>
+                </strong>
+                <?= lang('Employees.xin_borrowing_goods'); ?>
+              </span> </div>
+            <?php $attributes = array('name' => 'add_borrowing_asset', 'id' => 'add_borrowing_asset', 'autocomplete' => 'off'); ?>
+            <?php $hidden = array('token' => $segment_id, 'type' => 'add_record'); ?>
+            <?= form_open('erp/employees/add_borrowing_asset', $attributes, $hidden); ?>
+            <div class="card-body pb-2">
+              <div class="row">
+                <div class="col-sm-4">
+                  <div class="form-group">
+                    <label for="asset_id" class="control-label">
+                      <?= lang('Employees.xin_asset_name'); ?>
+                      <span class="text-danger">*</span></label>
+                    <select class="form-control" name="asset_id" data-plugin="select_hrm" data-placeholder="<?= lang('Employees.xin_asset_name'); ?>">
+                      <option value=""></option>
+                      <?php foreach ($all_assets as $asset): ?>
+                        <option value="<?= $asset['assets_id']; ?>"><?= $asset['name']; ?> (<?= $asset['company_asset_code']; ?>)</option>
+                      <?php endforeach; ?>
+                    </select>
+                  </div>
+                </div>
+                <div class="col-sm-4">
+                  <div class="form-group">
+                    <label for="start_date" class="control-label">
+                      <?= lang('Employees.xin_start_date'); ?>
+                      <span class="text-danger">*</span></label>
+                    <div class="input-group">
+                      <input class="form-control date" placeholder="<?= lang('Employees.xin_start_date'); ?>" name="start_date" type="text" value="">
+                      <div class="input-group-append"><span class="input-group-text"><i class="fas fa-calendar-alt"></i></span></div>
+                    </div>
+                  </div>
+                </div>
+                <div class="col-sm-4">
+                  <div class="form-group">
+                    <label for="end_date" class="control-label">
+                      <?= lang('Employees.xin_end_date'); ?>
+                      <span class="text-danger">*</span></label>
+                    <div class="input-group">
+                      <input class="form-control date" placeholder="<?= lang('Employees.xin_end_date'); ?>" name="end_date" type="text" value="">
+                      <div class="input-group-append"><span class="input-group-text"><i class="fas fa-calendar-alt"></i></span></div>
+                    </div>
+                  </div>
+                </div>
+                <div class="col-sm-12">
+                  <div class="form-group">
+                    <label for="description" class="control-label">
+                      <?= lang('Main.xin_description'); ?>
+                    </label>
+                    <textarea class="form-control" placeholder="<?= lang('Main.xin_description'); ?>" name="description" rows="3"></textarea>
+                  </div>
+                </div>
+              </div>
+            </div>
+            <div class="card-footer text-right">
+              <button type="submit" class="btn btn-primary">
+                <?= lang('Employees.xin_add_borrowing'); ?>
+              </button>
+            </div>
+            <?= form_close(); ?>
+          </div>
+        </div>
+      <?php } ?>
+      <?php if (in_array('staff4', staff_role_resource()) || $user_info['user_type'] == 'company') { ?>
         <div class="tab-pane fade" id="user-set-picture" role="tabpanel" aria-labelledby="user-set-picture-tab">
           <div class="card">
             <div class="card-header">
@@ -2201,7 +2588,7 @@ endif; ?>
                               <th><i class="fa fa-calendar"></i> <?php echo lang('Projects.xin_start_date'); ?></th>
                               <th><i class="fa fa-calendar"></i> <?php echo lang('Projects.xin_end_date'); ?></th>
                               <th><?php echo lang('Projects.xin_status'); ?></th>
-                              <th>
+                            </tr>
                           </thead>
                         </table>
                       </div>
@@ -2336,7 +2723,26 @@ endif; ?>
   let csrfHash = '<?= csrf_hash() ?>';
 
   $(document).ready(function() {
-    // FORM SUBMIT (Add Optional Deduction)
+    // Handler edit modal untuk experience, education, dan family
+    $('.view-modal-data').on('show.bs.modal', function(event) {
+      var button = $(event.relatedTarget);
+      var field_type = button.data('field_type');
+      var field_id = button.data('field_id');
+      if (field_type === 'experience' || field_type === 'education' || field_type === 'family' || field_type === 'borrowing') {
+        $.ajax({
+          url: '<?= site_url("erp/employees/dialog_user_data"); ?>',
+          type: 'GET',
+          data: 'jd=1&data=' + field_type + '&type=' + field_type + '&field_id=' + field_id + '&uid=<?= $user_id; ?>',
+          success: function(response) {
+            if (response) {
+              $("#ajax_view_modal").html(response);
+            }
+          }
+        });
+      }
+    });
+
+
     $('#user_optional').on('submit', function(e) {
       e.preventDefault();
 
@@ -2476,6 +2882,290 @@ endif; ?>
         },
         error: function() {
           toastr.error('<?= lang('potongan.error_server'); ?>');
+        }
+      });
+    });
+    // Experience Table
+    window.xin_table_experience = $('#xin_table_experience').DataTable({
+      "bDestroy": true,
+      "ajax": {
+        url: "<?= site_url("erp/employees/experience_list") ?>/<?= $user_id; ?>",
+        type: 'GET'
+      },
+      "language": {
+        "lengthMenu": dt_lengthMenu,
+        "zeroRecords": dt_zeroRecords,
+        "info": dt_info,
+        "infoEmpty": dt_infoEmpty,
+        "infoFiltered": dt_infoFiltered,
+        "search": dt_search,
+        "paginate": {
+          "first": dt_first,
+          "previous": dt_previous,
+          "next": dt_next,
+          "last": dt_last
+        },
+      },
+      "fnDrawCallback": function(settings) {
+        $('[data-toggle="tooltip"]').tooltip();
+      }
+    });
+
+    // Education Table
+    window.xin_table_education = $('#xin_table_education').DataTable({
+      "bDestroy": true,
+      "ajax": {
+        url: "<?= site_url("erp/employees/education_list") ?>/<?= $user_id; ?>",
+        type: 'GET'
+      },
+      "language": {
+        "lengthMenu": dt_lengthMenu,
+        "zeroRecords": dt_zeroRecords,
+        "info": dt_info,
+        "infoEmpty": dt_infoEmpty,
+        "infoFiltered": dt_infoFiltered,
+        "search": dt_search,
+        "paginate": {
+          "first": dt_first,
+          "previous": dt_previous,
+          "next": dt_next,
+          "last": dt_last
+        },
+      },
+      "fnDrawCallback": function(settings) {
+        $('[data-toggle="tooltip"]').tooltip();
+      }
+    });
+
+    window.xin_table_family = $('#xin_table_family').DataTable({
+      "bDestroy": true,
+      "ajax": {
+        url: "<?= site_url("erp/employees/family_list") ?>/<?= $user_id; ?>",
+        type: 'GET'
+      },
+      "language": {
+        "lengthMenu": dt_lengthMenu,
+        "zeroRecords": dt_zeroRecords,
+        "info": dt_info,
+        "infoEmpty": dt_infoEmpty,
+        "infoFiltered": dt_infoFiltered,
+        "search": dt_search,
+        "paginate": {
+          "first": dt_first,
+          "previous": dt_previous,
+          "next": dt_next,
+          "last": dt_last
+        },
+      },
+      "fnDrawCallback": function(settings) {
+        $('[data-toggle="tooltip"]').tooltip();
+      }
+    });
+
+    window.xin_table_borrowing = $('#xin_table_borrowing').DataTable({
+      "bDestroy": true,
+      "ajax": {
+        url: "<?php echo site_url("erp/employees/borrowed_assets_list") ?>/<?= $user_id; ?>",
+        type: 'GET'
+      },
+      "language": {
+        "lengthMenu": dt_lengthMenu,
+        "zeroRecords": dt_zeroRecords,
+        "info": dt_info,
+        "infoEmpty": dt_infoEmpty,
+        "infoFiltered": dt_infoFiltered,
+        "search": dt_search,
+        "paginate": {
+          "first": dt_first,
+          "previous": dt_previous,
+          "next": dt_next,
+          "last": dt_last
+        },
+      },
+      "fnDrawCallback": function(settings) {
+        $('[data-toggle="tooltip"]').tooltip();
+      }
+    });
+    /* Add Borrowing Asset */
+    $("#add_borrowing_asset").submit(function(e) {
+      e.preventDefault();
+      var obj = $(this),
+        action = obj.attr('name');
+      $('.save').prop('disabled', true);
+      $.ajax({
+        type: "POST",
+        url: e.target.action,
+        data: obj.serialize() + "&is_ajax=1&add_type=borrowing&form=" + action,
+        cache: false,
+        success: function(JSON) {
+          if (JSON.error != '') {
+            toastr.error(JSON.error);
+            $('input[name="csrf_token"]').val(JSON.csrf_hash);
+            Ladda.stopAll();
+            $('.save').prop('disabled', false);
+          } else {
+            xin_table_borrowing.ajax.reload(function() {
+              toastr.success(JSON.result);
+            }, true);
+            $('input[name="csrf_token"]').val(JSON.csrf_hash);
+            Ladda.stopAll();
+            obj[0].reset();
+            $('.save').prop('disabled', false);
+          }
+        }
+      });
+    });
+    /* Add Experience */
+    $("#add_experience").submit(function(e) {
+      e.preventDefault();
+      var obj = $(this),
+        action = obj.attr('name');
+      $('.save').prop('disabled', true);
+      $.ajax({
+        type: "POST",
+        url: e.target.action,
+        data: obj.serialize() + "&is_ajax=1&add_type=experience&form=" + action,
+        cache: false,
+        success: function(JSON) {
+          if (JSON.error != '') {
+            toastr.error(JSON.error);
+            $('.save').prop('disabled', false);
+          } else {
+            toastr.success(JSON.result);
+            $('.save').prop('disabled', false);
+            xin_table_experience.ajax.reload(null, false);
+            obj[0].reset();
+          }
+        }
+      });
+    });
+
+    /* Add Family */
+    $("#add_family").submit(function(e) {
+      e.preventDefault();
+      var obj = $(this),
+        action = obj.attr('name');
+      $('.save').prop('disabled', true);
+      $.ajax({
+        type: "POST",
+        url: e.target.action,
+        data: obj.serialize() + "&is_ajax=1&add_type=family&form=" + action,
+        cache: false,
+        success: function(JSON) {
+          if (JSON.error != '') {
+            toastr.error(JSON.error);
+            $('.save').prop('disabled', false);
+          } else {
+            toastr.success(JSON.result);
+            $('.save').prop('disabled', false);
+            xin_table_family.ajax.reload(null, false);
+            obj[0].reset();
+          }
+        }
+      });
+    });
+    /* Add Education */
+    $("#add_education").submit(function(e) {
+      e.preventDefault();
+      var obj = $(this),
+        action = obj.attr('name');
+      $('.save').prop('disabled', true);
+      $.ajax({
+        type: "POST",
+        url: e.target.action,
+        data: obj.serialize() + "&is_ajax=1&add_type=education&form=" + action,
+        cache: false,
+        success: function(JSON) {
+          if (JSON.error != '') {
+            toastr.error(JSON.error);
+            $('.save').prop('disabled', false);
+          } else {
+            toastr.success(JSON.result);
+            $('.save').prop('disabled', false);
+            xin_table_education.ajax.reload(null, false);
+            obj[0].reset();
+          }
+        }
+      });
+    });
+
+    /* Modal Setup for Experience, Family, Education Deletion */
+    $(document).on("click", ".delete-experience, .delete-family, .delete-education, .delete-borrowing", function() {
+      var record_id = $(this).data('record-id');
+      var type = '';
+      var action_url = '';
+
+      if ($(this).hasClass('delete-experience')) {
+        type = 'experience';
+        action_url = "<?= site_url("erp/employees/delete_experience") ?>";
+      } else if ($(this).hasClass('delete-family')) {
+        type = 'family';
+        action_url = "<?= site_url("erp/employees/delete_family") ?>";
+      } else if ($(this).hasClass('delete-education')) {
+        type = 'education';
+        action_url = "<?= site_url("erp/employees/delete_education") ?>";
+      } else if ($(this).hasClass('delete-borrowing')) {
+        type = 'borrowing';
+        action_url = "<?= site_url("erp/employees/delete_borrowing_asset") ?>";
+      }
+
+      $('.delete-modal').find('input[name="_token"]').val(record_id);
+      $('.delete-modal').find('input[name="token_type"]').val(type);
+      $('#delete_record').attr('action', action_url);
+    });
+
+    /* Delete Record Handle (Experience, Family, Education) */
+    $("#delete_record").submit(function(e) {
+      var tk_type = $('#token_type').val();
+      var tb_name = '';
+
+      if (tk_type == 'experience') {
+        tb_name = window.xin_table_experience;
+      } else if (tk_type == 'family') {
+        tb_name = window.xin_table_family;
+      } else if (tk_type == 'education') {
+        tb_name = window.xin_table_education;
+      } else if (tk_type == 'borrowing') {
+        tb_name = window.xin_table_borrowing;
+      }
+
+      e.preventDefault();
+      var obj = $(this),
+        action = obj.attr('name');
+      $.ajax({
+        url: e.target.action,
+        type: "POST",
+        data: obj.serialize() + "&is_ajax=2&type=delete_record&form=" + action,
+        dataType: 'json',
+        success: function(JSON) {
+          if (typeof JSON !== 'object') {
+            toastr.error("Invalid server response. Possibly CSRF or session expired.");
+            Ladda.stopAll();
+            return;
+          }
+          if (JSON.error != '') {
+            toastr.error(JSON.error);
+            if (JSON.csrf_hash) {
+              $('input[name="csrf_token"]').val(JSON.csrf_hash);
+              csrfHash = JSON.csrf_hash;
+            }
+          } else {
+            $('.delete-modal').modal('toggle');
+            if (JSON.csrf_hash) {
+              $('input[name="csrf_token"]').val(JSON.csrf_hash);
+              csrfHash = JSON.csrf_hash;
+            }
+            toastr.success(JSON.result);
+            if (tb_name != '' && typeof tb_name !== 'undefined' && tb_name.ajax) {
+              tb_name.ajax.reload(null, false);
+            }
+          }
+        },
+        error: function(xhr, status, error) {
+          toastr.error("Server Error: " + error);
+        },
+        complete: function() {
+          Ladda.stopAll();
         }
       });
     });

@@ -1,4 +1,7 @@
 <?php
+// [FIX] Force Timezone to Indonesia
+date_default_timezone_set('Asia/Jakarta');
+
 use App\Models\SystemModel;
 use App\Models\UsersModel;
 use App\Models\LanguageModel;
@@ -21,29 +24,38 @@ $router = service('router');
 
 $xin_system = erp_company_settings();
 $user_info = $UsersModel->where('user_id', $usession['sup_user_id'])->first();
+
+// Determine Company ID
 if($user_info['user_type'] == 'staff'){
-	$accounts = $AccountsModel->where('company_id', $user_info['company_id'])->orderBy('account_id', 'ASC')->findAll();
-	$category_info = $ConstantsModel->where('company_id', $user_info['company_id'])->where('type','expense_type')->orderBy('constants_id', 'ASC')->findAll();
-	$payers_info = $UsersModel->where('company_id', $user_info['company_id'])->where('user_type','staff')->findAll();
+    $company_id = $user_info['company_id'];
 } else {
-	$accounts = $AccountsModel->where('company_id', $usession['sup_user_id'])->orderBy('account_id', 'ASC')->findAll();
-	$category_info = $ConstantsModel->where('company_id', $usession['sup_user_id'])->where('type','expense_type')->orderBy('constants_id', 'ASC')->findAll();
-	$payers_info = $UsersModel->where('company_id', $usession['sup_user_id'])->where('user_type','staff')->findAll();
+    $company_id = $usession['sup_user_id'];
 }
-// payment method
+
+// Fetch Accounts
+$accounts = $AccountsModel->where('company_id', $company_id)->orderBy('account_id', 'ASC')->findAll();
+
+// Fetch Categories
+$category_info = $ConstantsModel->where('company_id', $company_id)->where('type','expense_type')->orderBy('constants_id', 'ASC')->findAll();
+
+// Fetch Payers
+$payers_info = $UsersModel->where('company_id', $company_id)
+                          ->whereIn('user_type', ['staff', 'company']) 
+                          ->findAll();
+
+// Payment method
 $payment_method = $ConstantsModel->where('type','payment_method')->orderBy('constants_id', 'ASC')->findAll();
 $get_animate = '';
 ?>
-<?php if(in_array('accounts1',staff_role_resource()) || in_array('deposit1',staff_role_resource()) || in_array('expense1',staff_role_resource()) || in_array('transaction1',staff_role_resource()) || $user_info['user_type'] == 'company') {?>
 
+<?php if(in_array('accounts1',staff_role_resource()) || in_array('deposit1',staff_role_resource()) || in_array('expense1',staff_role_resource()) || in_array('transaction1',staff_role_resource()) || $user_info['user_type'] == 'company') {?>
 <div id="smartwizard-2" class="border-bottom smartwizard-example sw-main sw-theme-default mt-2">
   <ul class="nav nav-tabs step-anchor">
     <?php if(in_array('accounts1',staff_role_resource()) || $user_info['user_type'] == 'company') {?>
     <li class="nav-item clickable"> <a href="<?= site_url('erp/accounts-list');?>" class="mb-3 nav-link"> <span class="sw-done-icon feather icon-check-circle"></span> <span class="sw-icon fas fa-money-check-alt"></span>
       <?= lang('Finance.xin_accounts');?>
       <div class="text-muted small">
-        <?= lang('Main.xin_add');?>
-        <?= lang('Finance.xin_accounts');?>
+        <?= lang('Main.xin_add');?> <?= lang('Finance.xin_accounts');?>
       </div>
       </a> </li>
     <?php } ?>
@@ -51,8 +63,7 @@ $get_animate = '';
     <li class="nav-item clickable"> <a href="<?= site_url('erp/deposit-list');?>" class="mb-3 nav-link"> <span class="sw-done-icon feather icon-check-circle"></span> <span class="sw-icon fas fa-dollar-sign"></span>
       <?= lang('Dashboard.xin_acc_deposit');?>
       <div class="text-muted small">
-        <?= lang('Main.xin_add');?>
-        <?= lang('Dashboard.xin_acc_deposit');?>
+        <?= lang('Main.xin_add');?> <?= lang('Dashboard.xin_acc_deposit');?>
       </div>
       </a> </li>
     <?php } ?>
@@ -60,8 +71,7 @@ $get_animate = '';
     <li class="nav-item active"> <a href="<?= site_url('erp/expense-list');?>" class="mb-3 nav-link"> <span class="sw-done-icon feather icon-check-circle"></span> <span class="sw-icon fas fa-file-invoice-dollar"></span>
       <?= lang('Dashboard.xin_acc_expense');?>
       <div class="text-muted small">
-        <?= lang('Main.xin_add');?>
-        <?= lang('Dashboard.xin_acc_expense');?>
+        <?= lang('Main.xin_add');?> <?= lang('Dashboard.xin_acc_expense');?>
       </div>
       </a> </li>
     <?php } ?>
@@ -69,8 +79,7 @@ $get_animate = '';
     <li class="nav-item clickable"> <a href="<?= site_url('erp/transactions-list');?>" class="mb-3 nav-link"> <span class="sw-done-icon feather icon-check-circle"></span> <span class="sw-icon fas fa-donate"></span>
       <?= lang('Dashboard.xin_acc_transactions');?>
       <div class="text-muted small">
-        <?= lang('Main.xin_view_all');?>
-        <?= lang('Dashboard.xin_acc_transactions');?>
+        <?= lang('Main.xin_view_all');?> <?= lang('Dashboard.xin_acc_transactions');?>
       </div>
       </a> </li>
     <?php } ?>
@@ -78,6 +87,7 @@ $get_animate = '';
 </div>
 <hr class="border-light m-0 mb-3">
 <?php } ?>
+
 <?php if(in_array('expense2',staff_role_resource()) || $user_info['user_type'] == 'company') {?>
 <div id="add_form" class="collapse add-form <?php echo $get_animate;?>" data-parent="#accordion" style="">
   <?php $attributes = array('name' => 'add_expense', 'id' => 'xin-form', 'autocomplete' => 'off');?>
@@ -89,8 +99,7 @@ $get_animate = '';
         <div id="accordion">
           <div class="card-header">
             <h5>
-              <?= lang('Main.xin_add_new');?>
-              <?= lang('Dashboard.xin_acc_expense');?>
+              <?= lang('Main.xin_add_new');?> <?= lang('Dashboard.xin_acc_expense');?>
             </h5>
             <div class="card-header-right"> <a  data-toggle="collapse" href="#add_form" aria-expanded="false" class="collapsed btn btn-sm waves-effect waves-light btn-primary m-0"> <i data-feather="minus"></i>
               <?= lang('Main.xin_hide');?>
@@ -106,7 +115,9 @@ $get_animate = '';
                   <select name="account_id" class="form-control" data-plugin="select_hrm" data-placeholder="<?= lang('Employees.xin_account_title');?>">
                     <option value=""></option>
                     <?php foreach($accounts as $iaccounts) {?>
-                    <option value="<?php echo $iaccounts['account_id'];?>"><?php echo $iaccounts['account_name'];?></option>
+                    <option value="<?php echo $iaccounts['account_id'];?>" <?php if(strtoupper($iaccounts['account_name']) == 'BANK BNI') echo 'selected'; ?>>
+                        <?php echo $iaccounts['account_name'];?>
+                    </option>
                     <?php } ?>
                   </select>
                 </div>
@@ -120,10 +131,8 @@ $get_animate = '';
                     <div class="input-group-prepend"><span class="input-group-text">
                       <?= $xin_system['default_currency'];?>
                       </span></div>
-                     <!-- Input untuk ditampilkan ke user dengan pemisah titik -->
-                     <input class="form-control" name="amountDisplay" id="amountDisplay" type="text" min="1000" max="1000000000" placeholder="<?= lang('Invoices.xin_amount'); ?>">
-                     <!-- Input tersembunyi untuk menyimpan nilai tanpa format ke database -->
-                     <input type="hidden" id="amount" name="amount">
+                      <input class="form-control" name="amountDisplay" id="amountDisplay" type="text" min="1000" max="1000000000" placeholder="<?= lang('Invoices.xin_amount'); ?>">
+                      <input type="hidden" id="amount" name="amount">
                   </div>
                 </div>
               </div>
@@ -133,7 +142,7 @@ $get_animate = '';
                     <?= lang('Main.xin_e_details_date');?> <span class="text-danger">*</span>
                   </label>
                   <div class="input-group">
-                    <input class="form-control date" placeholder="<?php echo date('Y-m-d');?>" name="deposit_date" type="text">
+                    <input class="form-control date" value="<?php echo date('Y-m-d');?>" placeholder="<?php echo date('Y-m-d');?>" name="deposit_date" type="text">
                     <div class="input-group-append"><span class="input-group-text"><i class="fas fa-calendar-alt"></i></span></div>
                   </div>
                 </div>
@@ -153,6 +162,7 @@ $get_animate = '';
                   </select>
                 </div>
               </div>
+              
               <div class="col-md-6">
                 <div class="form-group">
                   <label for="employee">
@@ -161,11 +171,14 @@ $get_animate = '';
                   <select name="payer_id" class="form-control" data-plugin="select_hrm" data-placeholder="<?= lang('Dashboard.xin_acc_payee');?>">
                     <option value=""></option>
                     <?php foreach($payers_info as $payer) {?>
-                    <option value="<?php echo $payer['user_id'];?>"> <?php echo $payer['first_name'].' '.$payer['last_name'];?></option>
+                    <option value="<?php echo $payer['user_id'];?>" <?php if($payer['user_id'] == $usession['sup_user_id']) echo 'selected'; ?>> 
+                        <?php echo $payer['first_name'].' '.$payer['last_name'];?>
+                    </option>
                     <?php } ?>
                   </select>
                 </div>
               </div>
+
               <div class="col-md-6">
                 <div class="form-group">
                   <label for="payment_method">
@@ -174,19 +187,13 @@ $get_animate = '';
                   <select name="payment_method" class="form-control" data-plugin="select_hrm" data-placeholder="<?= lang('Main.xin_payment_method');?>">
                     <option value=""></option>
                     <?php foreach($payment_method as $ipayment_method) {?>
-                    <option value="<?php echo $ipayment_method['constants_id'];?>"> <?php echo $ipayment_method['category_name'];?></option>
+                    <option value="<?php echo $ipayment_method['constants_id'];?>" <?php if(stripos($ipayment_method['category_name'], 'Bank') !== false) echo 'selected'; ?>> 
+                        <?php echo $ipayment_method['category_name'];?>
+                    </option>
                     <?php } ?>
                   </select>
                 </div>
               </div>
-              <!--<div class="col-md-4">
-                <div class="form-group">
-                  <label for="employee">
-                    <?= "" //lang('Finance.xin_acc_ref_no');?>
-                  </label>
-                  <input class="form-control" placeholder="<?= "" //lang('Finance.xin_acc_ref_example');?>" name="reference" type="text">
-                </div>
-              </div>-->
               <div class="col-md-12">
                 <div class="form-group">
                   <label for="description">
@@ -222,7 +229,6 @@ $get_animate = '';
               <div class="form-group">
                 <label for="logo">
                   <?= lang('Main.xin_attachment');?>
-                  <!--<span class="text-danger">*</span> </label>-->
                 <div class="custom-file">
                   <input type="file" class="custom-file-input" name="attachment">
                   <label class="custom-file-label">
@@ -266,7 +272,6 @@ $get_animate = '';
         <thead>
           <tr>
             <th><?= lang('Employees.xin_account_title');?></th>
-            <!-- <th><?= lang('Dashboard.xin_acc_payee');?></th> -->
             <th><?= lang('Invoices.xin_amount');?></th>
             <th><?= lang('Dashboard.xin_category');?></th>
             <th><?= lang('Main.xin_payment_method');?></th>
@@ -280,16 +285,9 @@ $get_animate = '';
 
 <script>
 document.getElementById('amountDisplay').addEventListener('input', function(e) {
-  // Ambil nilai input dan hapus karakter non-digit
   let angkaSaja = e.target.value.replace(/\D/g, '');
-  
-  // Format angka dengan menambahkan pemisah titik setiap 3 digit
   let formatted = angkaSaja.replace(/\B(?=(\d{3})+(?!\d))/g, '.');
-  
-  // Update nilai input yang terlihat dengan format
   e.target.value = formatted;
-  
-  // Simpan nilai asli tanpa format ke input tersembunyi
   document.getElementById('amount').value = angkaSaja;
 });
 </script>

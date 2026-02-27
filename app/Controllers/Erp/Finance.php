@@ -12,7 +12,7 @@
  *
  * @author   TimeHRM
  * @author-email  timehrm.official@gmail.com
- * @copyright  Copyright � timehrm.com All Rights Reserved
+ * @copyright  Copyright  timehrm.com All Rights Reserved
  */
 namespace App\Controllers\Erp;
 use App\Controllers\BaseController;
@@ -350,9 +350,9 @@ class Finance extends BaseController {
 		$user_info = $UsersModel->where('user_id', $usession['sup_user_id'])->first();
 		$xin_system = erp_company_settings();
 		if($user_info['user_type'] == 'staff'){
-			$get_data = $TransactionsModel->where('company_id',$user_info['company_id'])->where('transaction_type','income')->orderBy('transaction_id', 'ASC')->findAll();
+			$get_data = $TransactionsModel->where('company_id',$user_info['company_id'])->where('transaction_type','income')->orderBy('transaction_id', 'DESC')->findAll();
 		} else {
-			$get_data = $TransactionsModel->where('company_id',$usession['sup_user_id'])->where('transaction_type','income')->orderBy('transaction_id', 'ASC')->findAll();
+			$get_data = $TransactionsModel->where('company_id',$usession['sup_user_id'])->where('transaction_type','income')->orderBy('transaction_id', 'DESC')->findAll();
 		}
 		$data = array();
 		
@@ -442,9 +442,9 @@ class Finance extends BaseController {
 		$user_info = $UsersModel->where('user_id', $usession['sup_user_id'])->first();
 		$xin_system = erp_company_settings();
 		if($user_info['user_type'] == 'staff'){
-			$get_data = $TransactionsModel->where('company_id',$user_info['company_id'])->where('transaction_type','expense')->orderBy('transaction_id', 'ASC')->findAll();
+			$get_data = $TransactionsModel->where('company_id',$user_info['company_id'])->where('transaction_type','expense')->orderBy('transaction_id', 'DESC')->findAll();
 		} else {
-			$get_data = $TransactionsModel->where('company_id',$usession['sup_user_id'])->where('transaction_type','expense')->orderBy('transaction_id', 'ASC')->findAll();
+			$get_data = $TransactionsModel->where('company_id',$usession['sup_user_id'])->where('transaction_type','expense')->orderBy('transaction_id', 'DESC')->findAll();
 		}
 		$data = array();
 		
@@ -671,10 +671,15 @@ class Finance extends BaseController {
 					'created_at' => date('d-m-Y h:i:s')
 				];
 				$AccountsModel = new AccountsModel();
-				$result = $AccountsModel->insert($data);	
+				$result = $AccountsModel->insert($data);
+                $insert_id = $AccountsModel->insertID(); // get the ID for tracker	
 				$Return['csrf_hash'] = csrf_hash();	
 				if ($result == TRUE) {
 					$Return['result'] = lang('Success.ci_finance_account_added_msg');
+                    
+                    // --- TRACKER ADDED HERE ---
+                    log_user_action('Add Account', 'ci_finance_accounts', $insert_id, 'Membuat akun keuangan baru: ' . $account_name);
+                    
 				} else {
 					$Return['error'] = lang('Main.xin_error_msg');
 				}
@@ -816,7 +821,9 @@ class Finance extends BaseController {
 					'created_at' => date('Y-m-d H:i:s')
 				];
 				$TransactionsModel = new TransactionsModel();
-				$result = $TransactionsModel->insert($data);	
+				$result = $TransactionsModel->insert($data);
+                $trans_id = $TransactionsModel->insertID();
+                
 				$Return['csrf_hash'] = csrf_hash();	
 				if ($result == TRUE) {
 					// Update saldo akun setelah transaksi deposit berhasil
@@ -826,6 +833,10 @@ class Finance extends BaseController {
 						$Return['error'] = 'Gagal mengupdate saldo akun.';
 					} else {
 						$Return['result'] = lang('Success.ci_finance_deposit_added_msg');
+                        
+                        // --- TRACKER ADDED HERE ---
+                        log_user_action('Add Deposit', 'ci_finance_transactions', $trans_id, 'Menambahkan pemasukan/deposit sebesar: ' . $amount);
+
 						$session->setFlashdata('success_message', lang('Success.ci_finance_deposit_added_msg'));
 						$Return['redirect'] = site_url('erp/deposit'); // Tambahkan ini
 					}
@@ -1059,7 +1070,9 @@ class Finance extends BaseController {
 					'created_at' => date('d-m-Y h:i:s')
 				];
 				$TransactionsModel = new TransactionsModel();
-				$result = $TransactionsModel->insert($data);	
+				$result = $TransactionsModel->insert($data);
+                $trans_id = $TransactionsModel->insertID();
+                
 				$Return['csrf_hash'] = csrf_hash();	
 				if ($result == TRUE) {
 					// Update saldo akun setelah transaksi expense berhasil
@@ -1069,6 +1082,10 @@ class Finance extends BaseController {
 						$Return['error'] = 'Gagal mengupdate saldo akun.';
 					} else {
 						$Return['result'] = lang('Success.ci_finance_expense_added_msg');
+                        
+                        // --- TRACKER ADDED HERE ---
+                        log_user_action('Add Expense', 'ci_finance_transactions', $trans_id, 'Menambahkan pengeluaran sebesar: ' . $amount);
+
 					}
 				} else {
 					$Return['error'] = lang('Main.xin_error_msg');
@@ -1202,6 +1219,10 @@ class Finance extends BaseController {
 				$Return['csrf_hash'] = csrf_hash();	
 				if ($result == TRUE) {
 					$Return['result'] = lang('Success.ci_finance_deposit_updated_msg');
+                    
+                    // --- TRACKER ADDED HERE ---
+                    log_user_action('Update Deposit', 'ci_finance_transactions', $id, 'Memperbarui data pemasukan/deposit.');
+
 				} else {
 					$Return['error'] = lang('Main.xin_error_msg');
 				}
@@ -1338,6 +1359,10 @@ class Finance extends BaseController {
 				$Return['csrf_hash'] = csrf_hash();	
 				if ($result == TRUE) {
 					$Return['result'] = lang('Success.ci_finance_expense_updated_msg');
+                    
+                    // --- TRACKER ADDED HERE ---
+                    log_user_action('Update Expense', 'ci_finance_transactions', $id, 'Memperbarui data pengeluaran.');
+
 				} else {
 					$Return['error'] = lang('Main.xin_error_msg');
 				}
@@ -1414,6 +1439,10 @@ class Finance extends BaseController {
 				$Return['csrf_hash'] = csrf_hash();	
 				if ($result == TRUE) {
 					$Return['result'] = lang('Success.ci_finance_account_updated_msg');
+                    
+                    // --- TRACKER ADDED HERE ---
+                    log_user_action('Update Account', 'ci_finance_accounts', $id, 'Memperbarui data akun keuangan: ' . $account_name);
+
 				} else {
 					$Return['error'] = lang('Main.xin_error_msg');
 				}
@@ -1484,6 +1513,10 @@ class Finance extends BaseController {
 			$result = $AccountsModel->where('account_id', $id)->where('company_id', $company_id)->delete($id);
 			if ($result == TRUE) {
 				$Return['result'] = lang('Success.ci_finance_account_deleted_msg');
+                
+                // --- TRACKER ADDED HERE ---
+                log_user_action('Delete Account', 'ci_finance_accounts', $id, 'Menghapus akun keuangan.');
+
 			} else {
 				$Return['error'] = lang('Main.xin_error_msg');
 			}
@@ -1563,6 +1596,10 @@ class Finance extends BaseController {
 				$Return['error'] = 'Terjadi kesalahan pada database.';
 			} else {
 				$Return['result'] = lang('Success.ci_finance_data_deleted_msg');
+                
+                // --- TRACKER ADDED HERE ---
+                log_user_action('Delete Transaction', 'ci_finance_transactions', $id, 'Menghapus transaksi keuangan.');
+
 			}
 			
 			$this->output($Return);

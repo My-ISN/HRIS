@@ -859,6 +859,8 @@ class Timesheet extends BaseController {
 				$Return['csrf_hash'] = csrf_hash();	
 				if ($result == TRUE) {
 					$Return['result'] = lang('Success.ci_attendance_added_msg');
+					// --- TRACKER ---
+    				log_user_action('Add Manual Attendance', 'ci_timesheet', null, 'Menambahkan absensi manual untuk staff ID: ' . $employee_id);
 				} else {
 					$Return['error'] = lang('Main.xin_error_msg').' Error';
 				}
@@ -1284,6 +1286,8 @@ class Timesheet extends BaseController {
 			$result = $TimesheetModel->where('time_attendance_id', $id)->delete($id);
 			if ($result == TRUE) {
 				$Return['result'] = lang('Success.ci_attendance_deleted_msg');
+				// --- TRACKER ---
+    			log_user_action('Delete Attendance', 'ci_timesheet', $id, 'Menghapus data absensi.');
 			} else {
 				$Return['error'] = lang('Main.xin_error_msg');
 			}
@@ -1353,6 +1357,8 @@ class Timesheet extends BaseController {
 				$Return['csrf_hash'] = csrf_hash();	
 				if ($result == TRUE) {
 					$Return['result'] = lang('Users.xin_strole_success_added');
+					// --- TRACKER ---
+    				log_user_action('Clock In', 'ci_timesheet', null, 'User melakukan Clock In (Attendance).');
 				} else {
 					$Return['error'] = lang('Main.xin_error_msg');
 				}
@@ -1382,6 +1388,8 @@ class Timesheet extends BaseController {
 				$result = $TimesheetModel->update($id, $data);
 				if ($result == TRUE) {
 					$Return['result'] = lang('Users.xin_strole_success_added');
+					// --- TRACKER ---
+						log_user_action('Clock Out', 'ci_timesheet', $id, 'User melakukan Clock Out (Attendance).');
 				} else {
 					$Return['error'] = lang('Main.xin_error_msg');
 				}

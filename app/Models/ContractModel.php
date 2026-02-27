@@ -10,7 +10,16 @@ class ContractModel extends Model {
     protected $primaryKey = 'contract_option_id';
     
 	// get all fields of table
-    protected $allowedFields = ['contract_option_id','user_id','salay_type','contract_tax_option','is_fixed','option_title','contract_amount'];
+    protected $allowedFields = [
+        'user_id',
+        'salay_type',
+        'contract_tax_option',
+        'is_fixed',
+        'option_title',
+        'month_year', 
+        'contract_amount',
+        'created_at'
+    ];
 	
 	protected $validationRules = [];
 	protected $validationMessages = [];

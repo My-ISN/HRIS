@@ -2296,6 +2296,14 @@ $user_info = $UsersModel->where('user_id', $usession['sup_user_id'])->first();
 						text: "<?= lang('Main.xin_change_to_client'); ?>",
 						value: "leads5",
 					},
+					{
+						text: "Account Tab",
+						value: "pass_account"
+					},
+					{
+						text: "Services Tab",
+						value: "pass_services"
+					},
 				]
 			},
 

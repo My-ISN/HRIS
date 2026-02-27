@@ -216,3 +216,47 @@ if ($user_info['user_type'] == 'staff') {
     </div>
   </div>
 </div>
+
+
+<script>
+window.addEventListener('load', function() {
+    
+    $('#viewModal').on('show.bs.modal', function (event) {
+        
+        // 1. Get Data
+        var button = $(event.relatedTarget); 
+        var docName = button.data('docname');
+        var department = button.data('department');
+        var description = button.data('description');
+        var modal = $(this);
+
+        // 2. Fill standard fields
+        modal.find('#doc-name').text(docName);
+        modal.find('#doc-department').text(department);
+
+        // 3. Hide the messy description field
+        modal.find('#doc-description').text("Loading...").css('display', 'none');
+
+        // 4. Run the logic after the theme script finishes
+        setTimeout(function() {
+            
+            var decodedDescription = $('<textarea/>').html(description).text();
+            var targetBox = modal.find('#doc-view-content');
+
+            targetBox.empty(); 
+            targetBox.html(decodedDescription);
+            
+            // --- VISUAL FIXES ---
+            targetBox.css('display', 'block');
+            targetBox.css('visibility', 'visible');
+            
+            // THE NEW MAGIC LINE:
+            // This tells the box to respect "Enter" keys and newlines, 
+            // making it look exactly like it does in the Edit box.
+            targetBox.css('white-space', 'pre-wrap'); 
+            
+        }, 200); 
+    });
+
+});
+</script>

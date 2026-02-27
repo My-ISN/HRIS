@@ -6,6 +6,8 @@ return [
 	'xin_company_asset_code' => 'Kode Aset',
 	'xin_is_working' => 'Apakah Bekerja?',
 	'xin_manufacturer' => 'Produsen',
+	'xin_serial_qty' => 'No. Serial',
+	'xin_price' => 'Harga',
 	'xin_serial_number' => 'No. Serial',
 	'xin_warranty_end_date' => 'Tanggal Akhir Garansi',
 	'xin_asset_image' => 'Gambar',

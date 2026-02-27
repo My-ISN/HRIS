@@ -12,7 +12,7 @@ class ConstantsModel extends Model
 	protected $primaryKey = 'constants_id';
 
 	// get all fields of table
-	protected $allowedFields = ['constants_id', 'company_id', 'type', 'category_name', 'field_one', 'field_two', 'created_at'];
+	protected $allowedFields = ['constants_id', 'company_id', 'type', 'category_name', 'designation_id', 'field_one', 'field_two', 'created_at'];
 
 	protected $validationRules = [];
 	protected $validationMessages = [];

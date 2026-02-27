@@ -16,6 +16,5 @@ class UserlogsModel extends Model
         'description',
         'created_at'
     ];
-    protected $useTimestamps = true;
-    protected $createdField  = 'created_at';
+    protected $useTimestamps = false;
 }

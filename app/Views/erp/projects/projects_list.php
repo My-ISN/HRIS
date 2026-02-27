@@ -23,22 +23,27 @@ $user_info = $UsersModel->where('user_id', $usession['sup_user_id'])->first();
 
 $get_animate = '';
 
+// [FIX] Correctly assign Company ID based on user type
+$company_id = ($user_info['user_type'] == 'staff') ? $user_info['company_id'] : $usession['sup_user_id'];
+
+// [FIX] Get Clients for the Add Project Modal
+$all_clients = $UsersModel->where('company_id', $company_id)->where('user_type', 'customer')->findAll();
+
 if ($user_info['user_type'] == 'company') {
   // Jika company: semua staff dan semua departemen
-  $staff_info = $UsersModel
-    ->where('user_type', 'staff')
-    ->findAll();
+  $staff_info = $UsersModel->where('company_id', $company_id)->where('user_type', 'staff')->findAll();
+  $departments = $DepartmentModel->where('company_id', $company_id)->orderBy('department_id', 'ASC')->findAll();
 
-  $departments = $DepartmentModel->orderBy('department_id', 'ASC')->findAll();
+  // [FIX] Calculate projects based on the correct Company ID
+  $total_projects = $ProjectssModel->where('company_id', $company_id)->countAllResults();
+  $not_started    = $ProjectssModel->where('company_id', $company_id)->where('status', 0)->countAllResults();
+  $in_progress    = $ProjectssModel->where('company_id', $company_id)->where('status', 1)->countAllResults();
+  $completed      = $ProjectssModel->where('company_id', $company_id)->where('status', 2)->countAllResults();
+  $cancelled      = $ProjectssModel->where('company_id', $company_id)->where('status', 3)->countAllResults();
+  $hold           = $ProjectssModel->where('company_id', $company_id)->where('status', 4)->countAllResults();
 
-  $total_projects = $ProjectssModel->where('company_id', $user_info['company_id'])->countAllResults();
-  $not_started    = $ProjectssModel->where('company_id', $user_info['company_id'])->where('status', 0)->countAllResults();
-  $in_progress    = $ProjectssModel->where('company_id', $user_info['company_id'])->where('status', 1)->countAllResults();
-  $completed      = $ProjectssModel->where('company_id', $user_info['company_id'])->where('status', 2)->countAllResults();
-  $cancelled      = $ProjectssModel->where('company_id', $user_info['company_id'])->where('status', 3)->countAllResults();
-  $hold           = $ProjectssModel->where('company_id', $user_info['company_id'])->where('status', 4)->countAllResults();
+  $projects = $ProjectssModel->where('company_id', $company_id)->orderBy('project_id', 'DESC')->findAll();
 
-  $projects = $ProjectssModel->where('company_id', $user_info['company_id'])->orderBy('project_id', 'DESC')->findAll();
 } else {
   // Jika staff: hanya 1 departemen dan user di departemen itu saja
   $user_detail = $UsersDetailsModel->where('user_id', $user_info['user_id'])->first();
@@ -59,18 +64,11 @@ if ($user_info['user_type'] == 'company') {
 
   $staff_info = [];
   if (!empty($staff_user_ids)) {
-    $staff_info = $UsersModel->whereIn('user_id', $staff_user_ids)
+    $staff_info = $UsersModel->where('company_id', $company_id)
+      ->whereIn('user_id', $staff_user_ids)
       ->where('user_type', 'staff')
       ->findAll();
   }
-
-  // Hitung proyek sesuai departemen
-  $total_projects = $ProjectssModel->where('company_id', $user_info['company_id'])->where('department_id', $department_id)->countAllResults();
-  $not_started    = $ProjectssModel->where('company_id', $user_info['company_id'])->where('department_id', $department_id)->where('status', 0)->countAllResults();
-  $in_progress    = $ProjectssModel->where('company_id', $user_info['company_id'])->where('department_id', $department_id)->where('status', 1)->countAllResults();
-  $completed      = $ProjectssModel->where('company_id', $user_info['company_id'])->where('department_id', $department_id)->where('status', 2)->countAllResults();
-  $cancelled      = $ProjectssModel->where('company_id', $user_info['company_id'])->where('department_id', $department_id)->where('status', 3)->countAllResults();
-  $hold           = $ProjectssModel->where('company_id', $user_info['company_id'])->where('department_id', $department_id)->where('status', 4)->countAllResults();
 
   // 🔍 Filter proyek berdasarkan assigned_to CSV
   $project_user_ids = [$user_info['user_id']];
@@ -79,11 +77,27 @@ if ($user_info['user_type'] == 'company') {
   }
 
   $projects = [];
-  $all_projects = $ProjectssModel->where('company_id', $user_info['company_id'])->orderBy('project_id', 'DESC')->findAll();
+  $all_projects = $ProjectssModel->where('company_id', $company_id)->orderBy('project_id', 'DESC')->findAll();
+  
+  // [FIX] Initialize counters for staff exactly based on what they can see
+  $total_projects = 0;
+  $not_started = 0;
+  $in_progress = 0;
+  $completed = 0;
+  $cancelled = 0;
+  $hold = 0;
+
   foreach ($all_projects as $proj) {
     $assigned_ids = explode(',', $proj['assigned_to']);
     if (array_intersect($assigned_ids, $project_user_ids)) {
       $projects[] = $proj;
+      
+      $total_projects++;
+      if ($proj['status'] == 0) { $not_started++; }
+      else if ($proj['status'] == 1) { $in_progress++; }
+      else if ($proj['status'] == 2) { $completed++; }
+      else if ($proj['status'] == 3) { $cancelled++; }
+      else if ($proj['status'] == 4) { $hold++; }
     }
   }
 }
@@ -94,9 +108,7 @@ $department_id = $user_detail['department_id'] ?? 0;
 $department = $DepartmentModel->where('department_id', $department_id)->first();
 ?>
 
-
 <?php if (in_array('project1', staff_role_resource()) || in_array('projects_calendar', staff_role_resource()) || in_array('projects_sboard', staff_role_resource()) || $user_info['user_type'] == 'company') { ?>
-
   <div id="smartwizard-2" class="border-bottom smartwizard-example sw-main sw-theme-default mt-2">
     <ul class="nav nav-tabs step-anchor">
       <?php if (in_array('project1', staff_role_resource()) || $user_info['user_type'] == 'company') { ?>
@@ -219,8 +231,22 @@ $department = $DepartmentModel->where('department_id', $department_id)->first();
     </div>
   </div>
 </div>
-<div class="row m-b-1 animated fadeInRight">
-  <div class="col-md-12">
+<div class="row">
+  <div class="col-xl-12 col-lg-12 filter-bar">
+    <nav class="navbar m-b-30 p-10">
+      <ul class="nav">
+        <li class="nav-item dropdown"> <a class="nav-link text-secondary" href="#" id="bydate" data-toggle="dropdown" aria-haspopup="true" aria-expanded="false"><strong>All projects</strong></a> </li>
+      </ul>
+      <div class="nav-item nav-grid f-view"> <span class="m-r-15">
+          <?= lang('Projects.xin_view_mode'); ?>
+          :</span> <a href="<?= site_url() . 'erp/projects-list'; ?>" class="btn btn-sm waves-effect waves-light btn-primary btn-icon m-0" data-toggle="tooltip" data-placement="top" title="<?= lang('Projects.xin_list_view'); ?>"> <i class="fas fa-list-ul"></i> </a> <a href="<?= site_url() . 'erp/projects-grid'; ?>" class="btn btn-sm waves-effect waves-light btn-primary btn-icon m-0" data-toggle="tooltip" data-placement="top" title="<?= lang('Projects.xin_grid_view'); ?>"> <i class="fas fa-th-large"></i> </a>
+        <?php if (in_array('project2', staff_role_resource()) || $user_info['user_type'] == 'company') { ?>
+          <a data-toggle="collapse" href="#add_form" aria-expanded="false" class="collapsed btn waves-effect waves-light btn-primary btn-sm m-0"> <i data-feather="plus"></i>
+            <?= lang('Projects.xin_add_project'); ?>
+          </a>
+        <?php } ?>
+      </div>
+    </nav>
     <?php if (in_array('project2', staff_role_resource()) || $user_info['user_type'] == 'company') { ?>
       <div id="add_form" class="collapse add-form <?= $get_animate; ?>" data-parent="#accordion" style="">
         <?php $attributes = array('name' => 'add_project', 'id' => 'xin-form', 'autocomplete' => 'off'); ?>
@@ -258,7 +284,7 @@ $department = $DepartmentModel->where('department_id', $department_id)->first();
                   <div class="form-group">
                     <label for="department_id"><?php echo lang('Dashboard.xin_department'); ?> <span class="text-danger">*</span></label>
                     <?php if ($user_info['user_type'] == 'company') { ?>
-                      <select name="department_id" class="form-control" data-plugin="select_hrm" data-placeholder="<?php echo lang('Dashboard.xin'); ?>">
+                      <select name="department_id" class="form-control" data-plugin="select_hrm" data-placeholder="<?php echo lang('Dashboard.xin_department'); ?>">
                         <option value=""></option>
                         <?php foreach ($departments as $d) { ?>
                           <option value="<?= $d['department_id'] ?>"><?= $d['department_name'] ?></option>
@@ -371,7 +397,7 @@ $department = $DepartmentModel->where('department_id', $department_id)->first();
                   $(this).datepicker('setDate', null);
                 });
 
-                // Reset textarea (khusus jika ada TinyMCE atau editor lain)
+                // Reset textarea
                 $('textarea').val('');
 
                 // Collapse form

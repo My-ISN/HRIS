@@ -18,31 +18,26 @@ $user = $UsersModel->where('user_id', $usession['sup_user_id'])->first();
 $locale = service('request')->getLocale();
 
 $user_info = $UsersModel->where('user_id', $usession['sup_user_id'])->first();
-if ($user_info['user_type'] == 'staff') {
-  $staff_info = $UsersModel->where('company_id', $usession['sup_user_id'])->where('user_type', 'staff')->findAll();
-  $all_clients = $UsersModel->where('company_id', $usession['sup_user_id'])->where('user_type', 'customer')->findAll();
-  $get_projects = $ProjectssModel->where('company_id', $usession['sup_user_id'])->orderBy('project_id', 'ASC')->paginate(9);
-  $total_projects = $ProjectssModel->where('company_id', $usession['sup_user_id'])->countAllResults();
-  $not_started = $ProjectssModel->where('company_id', $usession['sup_user_id'])->where('status', 0)->countAllResults();
-  $in_progress = $ProjectssModel->where('company_id', $usession['sup_user_id'])->where('status', 1)->countAllResults();
-  $completed = $ProjectssModel->where('company_id', $usession['sup_user_id'])->where('status', 2)->countAllResults();
-  $cancelled = $ProjectssModel->where('company_id', $usession['sup_user_id'])->where('status', 3)->countAllResults();
-  $hold = $ProjectssModel->where('company_id', $usession['sup_user_id'])->where('status', 4)->countAllResults();
-  $pager = $ProjectssModel->pager;
-} else {
-  $id = $usession['sup_user_id'];
-  $staff_info = $UsersModel->where('company_id', $user_info['company_id'])->where('user_type', 'staff')->findAll();
-  $all_clients = $UsersModel->where('company_id', $user_info['company_id'])->where('user_type', 'customer')->findAll();
 
-  $get_projects = $ProjectssModel->where('company_id', $user_info['company_id'])->orderBy('project_id', 'DESC')->paginate(9);
-  $total_projects = $ProjectssModel->where('company_id', $user_info['company_id'])->countAllResults();
-  $not_started = $ProjectssModel->where('company_id', $user_info['company_id'])->where('status', 0)->countAllResults();
-  $in_progress = $ProjectssModel->where('company_id', $user_info['company_id'])->where('status', 1)->countAllResults();
-  $completed = $ProjectssModel->where('company_id', $user_info['company_id'])->where('status', 2)->countAllResults();
-  $cancelled = $ProjectssModel->where('company_id', $user_info['company_id'])->where('status', 3)->countAllResults();
-  $hold = $ProjectssModel->where('company_id', $user_info['company_id'])->where('status', 4)->countAllResults();
-  $pager = $ProjectssModel->pager;
+// [FIX] Correctly assign the Company ID based on user type
+if ($user_info['user_type'] == 'staff') {
+  $company_id = $user_info['company_id'];
+} else {
+  $company_id = $usession['sup_user_id'];
 }
+
+$staff_info = $UsersModel->where('company_id', $company_id)->where('user_type', 'staff')->findAll();
+$all_clients = $UsersModel->where('company_id', $company_id)->where('user_type', 'customer')->findAll();
+
+$get_projects = $ProjectssModel->where('company_id', $company_id)->orderBy('project_id', 'DESC')->paginate(9);
+$total_projects = $ProjectssModel->where('company_id', $company_id)->countAllResults();
+$not_started = $ProjectssModel->where('company_id', $company_id)->where('status', 0)->countAllResults();
+$in_progress = $ProjectssModel->where('company_id', $company_id)->where('status', 1)->countAllResults();
+$completed = $ProjectssModel->where('company_id', $company_id)->where('status', 2)->countAllResults();
+$cancelled = $ProjectssModel->where('company_id', $company_id)->where('status', 3)->countAllResults();
+$hold = $ProjectssModel->where('company_id', $company_id)->where('status', 4)->countAllResults();
+$pager = $ProjectssModel->pager;
+
 $get_animate = '';
 ?>
 <?php if (in_array('project1', staff_role_resource()) || in_array('projects_calendar', staff_role_resource()) || in_array('projects_sboard', staff_role_resource()) || $user_info['user_type'] == 'company') { ?>
@@ -169,7 +164,6 @@ $get_animate = '';
   </div>
 </div>
 <div class="row">
-  <!-- [ project-board-right ] start -->
   <div class="col-xl-12 col-lg-12 filter-bar">
     <nav class="navbar m-b-30 p-10">
       <ul class="nav">
@@ -214,9 +208,9 @@ $get_animate = '';
                     <label for="client_id"><?php echo lang('Projects.xin_client'); ?> <span class="text-danger">*</span></label>
                     <select name="client_id" id="client_id" class="form-control" data-plugin="select_hrm" data-placeholder="<?php echo lang('Projects.xin_client'); ?>">
                       <option value=""></option>
-                      <?php foreach ($all_clients as $client) { ?>
-                        <option value="<?= $client['user_id'] ?>">
-                          <?= $client['first_name'] . ' ' . $client['last_name'] ?>
+                      <?php foreach ($all_clients as $clientX) { ?>
+                        <option value="<?= $clientX['user_id'] ?>">
+                          <?= $clientX['first_name'] . ' ' . $clientX['last_name'] ?>
                         </option>
                       <?php } ?>
                     </select>
@@ -309,7 +303,7 @@ $get_animate = '';
         $start_date = set_date_format($r['start_date']);
         $end_date = set_date_format($r['end_date']);
         $client = $UsersModel->where('user_id', $r['client_id'])->first();
-        // task status			
+        // task status      
         if ($r['status'] == 0) {
           $status = '<button class="btn waves-effect waves-light btn-light-warning btn-sm" type="button">' . lang('Projects.xin_not_started') . '</button>';
         } else if ($r['status'] == 1) {
@@ -347,7 +341,7 @@ $get_animate = '';
               <div class="row">
                 <div class="col-sm-12">
                   <p class="task-detail">
-                    <?= $client['first_name'] . ' ' . $client['last_name']; ?></p>
+                    <?= $client ? ($client['first_name'] . ' ' . $client['last_name']) : 'N/A'; ?></p>
                   <p class="task-due"><strong>
                       <?= lang('Invoices.xin_due'); ?>
                       : </strong><strong class="label label-primary">
@@ -401,8 +395,7 @@ $get_animate = '';
       } ?>
     </div>
   </div>
-  <!-- [ project-board-right ] end -->
-</div>
+  </div>
 <hr>
 <div class="p-2">
   <?= $pager->links() ?>

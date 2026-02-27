@@ -18,6 +18,8 @@
 
 namespace App\Controllers\Erp;
 
+use App\Models\EventsModel;
+use App\Models\DesignationModel;
 use App\Controllers\BaseController;
 
 use App\Models\SystemModel;
@@ -34,54 +36,37 @@ use App\Models\UsersDetailsModel;
 class Estimates extends BaseController
 {
 
-	//project_estimates
-	public function project_estimates()
-	{
-		$SystemModel = new SystemModel();
-		$UsersModel = new UsersModel();
-		$EstimatesModel = new EstimatesModel();
-		$UsersDetailsModel = new UsersDetailsModel();
-		$EstimatesitemsModel = new EstimatesitemsModel();
-		$StaffdetailsModel = new \App\Models\StaffdetailsModel();
+public function project_estimates()
+    {
+        $SystemModel = new SystemModel();
+        $UsersModel = new UsersModel();
+        $EstimatesModel = new EstimatesModel();
+        
+        // We don't need to load all these models if we use the builder efficiently
+        $DesignationModel = new \App\Models\DesignationModel(); 
 
-		$session = \Config\Services::session();
-		$request = \Config\Services::request();
-		$usession = $session->get('sup_username');
+        $session = \Config\Services::session();
+        $request = \Config\Services::request();
+        $usession = $session->get('sup_username');
 
-		// Cek login
-		if (!$session->has('sup_username')) {
-			$session->setFlashdata('err_not_logged_in', lang('Dashboard.err_not_logged_in'));
-			return redirect()->to(site_url('erp/login'));
-		}
+        // Check Login
+        if (!$session->has('sup_username')) {
+            return redirect()->to(site_url('erp/login'));
+        }
 
-		$xin_system = $SystemModel->where('setting_id', 1)->first();
-		$user_info = $UsersModel->where('user_id', $usession['sup_user_id'])->first();
+        $user_info = $UsersModel->where('user_id', $usession['sup_user_id'])->first();
+        $company_id = ($user_info['user_type'] == 'company') ? $usession['sup_user_id'] : $user_info['company_id'];
 
-		if ($user_info['user_type'] != 'company' && $user_info['user_type'] != 'staff') {
-			$session->setFlashdata('unauthorized_module', lang('Dashboard.xin_error_unauthorized_module'));
-			return redirect()->to(site_url('erp/desk'));
-		}
+        // 1. Fetch Common Data (Lightweight)
+        $xin_system = $SystemModel->where('setting_id', 1)->first();
+        $data['designations'] = $DesignationModel->where('company_id', $company_id)->orderBy('designation_name', 'ASC')->findAll();
+        
+        // Get Filters
+        $designation_id = $request->getGet('designation_id');
+        $search = $request->getGet("search");
 
-		if ($user_info['user_type'] != 'company' && !in_array('estimate2', staff_role_resource())) {
-			$session->setFlashdata('unauthorized_module', lang('Dashboard.xin_error_unauthorized_module'));
-			return redirect()->to(site_url('erp/desk'));
-		}
-
-		// Dapatkan data
-
-		$completed_worklogs = $EstimatesitemsModel
-			->join('ci_estimates est_user', 'est_user.estimate_id = ci_estimates_items.estimate_id')
-			->where('est_user.client_id', $user_info['user_id'])
-			->where('MONTH(est_user.estimate_date)', date('m'))
-			->where('YEAR(est_user.estimate_date)', date('Y'))
-			->countAllResults();
-
-
-
-		$staff_detail = $StaffdetailsModel->where('user_id', $user_info['user_id'])->first();
-		$target_worklogs = $staff_detail['worklog'] ?? 0;
-
-		// $role_resources_ids = explode(',', $UsersModel->where('user_id', $usession['sup_user_id'])->first()['user_role_id'] ?? '');
+		
+				// $role_resources_ids = explode(',', $UsersModel->where('user_id', $usession['sup_user_id'])->first()['user_role_id'] ?? '');
 		// $company_id = $user_info['user_type'] == 'company' ? $usession['sup_user_id'] : $user_info['company_id'];
 		// $search = $request->getGet("search");
 
@@ -122,55 +107,133 @@ class Estimates extends BaseController
 		// $estimates = $builder->groupBy('ci_estimates.estimate_id')->orderBy('ci_estimates.estimate_id', 'DESC')->paginate(9);
 		// $pager = $EstimatesModel->pager;
 
-		$data = [
-			'title' => lang('Dashboard.xin_estimates') . ' | ' . $xin_system['application_name'],
-			'xin_system' => $xin_system,
-			'user_info' => $user_info,
-			// 'get_invoices' => $estimates,
-			// 'pager' => $pager,
-			'completed_worklogs' => $completed_worklogs,
-			'target_worklogs' => $target_worklogs,
-		];
+        // 2. OPTIMIZED BUILDER
+        // Select specific fields to reduce memory usage
+        $builder = $EstimatesModel->select('
+                ci_estimates.estimate_id,
+                ci_estimates.estimate_number,
+                ci_estimates.estimate_date,
+                ci_estimates.client_id,
+                ci_estimates.status,
+                ci_estimates.created_at
+            ')
+            ->where('ci_estimates.company_id', $company_id);
 
-		$data['path_url'] = 'estimates';
-		$data['breadcrumbs'] = lang('Dashboard.xin_estimates');
-		$data['subview'] = view('erp/estimates/estimate_project_list', $data);
+        // 3. Apply Role Filter (Using CORRECTED table name)
+        if (!empty($designation_id)) {
+            // UPDATED: ci_staff_details -> ci_erp_users_details
+            $builder->join('ci_erp_users_details', 'ci_erp_users_details.user_id = ci_estimates.client_id', 'inner');
+            $builder->where('ci_erp_users_details.designation_id', $designation_id);
+        }
 
-		return view('erp/layout/layout_main', $data);
-	}
+        // 4. Apply Search (Optimized with EXISTS)
+        if (!empty($search)) {
+            $builder->groupStart()
+                ->like('ci_estimates.estimate_date', $search)
+                // Efficient subquery search
+                ->orWhere("EXISTS (SELECT 1 FROM ci_estimates_items WHERE ci_estimates_items.estimate_id = ci_estimates.estimate_id AND ci_estimates_items.item_name LIKE '%" . $EstimatesModel->db->escapeLikeString($search) . "%')")
+                ->groupEnd();
+        }
+
+        // 5. User Visibility Rules
+        if ($user_info['user_type'] == 'staff') {
+            $builder->where('ci_estimates.client_id', $user_info['user_id']);
+        } 
+
+        // 6. Pagination
+        $data['get_invoices'] = $builder->orderBy('ci_estimates.estimate_date', 'DESC')
+                                        ->orderBy('ci_estimates.estimate_id', 'DESC')
+                                        ->paginate(12, 'default');
+        $data['pager'] = $EstimatesModel->pager;
+
+        // 7. Worklog Stats (Optimized)
+        // Re-use $company_id logic or specific user logic
+        $completed_worklogs = $EstimatesModel
+            ->where('client_id', $user_info['user_id'])
+            ->where('MONTH(estimate_date)', date('m'))
+            ->where('YEAR(estimate_date)', date('Y'))
+            ->countAllResults();
+
+        // Fetch target directly from the correct table
+        $db = \Config\Database::connect();
+        $target_query = $db->table('ci_erp_users_details')
+                           ->select('worklog')
+                           ->where('user_id', $user_info['user_id'])
+                           ->get()
+                           ->getRowArray();
+                           
+        $target_worklogs = $target_query['worklog'] ?? 0;
+
+        // Pass Data
+        $data['title'] = lang('Dashboard.xin_estimates') . ' | ' . $xin_system['application_name'];
+        $data['xin_system'] = $xin_system;
+        $data['user_info'] = $user_info;
+        $data['completed_worklogs'] = $completed_worklogs;
+        $data['target_worklogs'] = $target_worklogs;
+        $data['selected_designation'] = $designation_id;
+        $data['search'] = $search;
+
+        $data['path_url'] = 'estimates';
+        $data['breadcrumbs'] = lang('Dashboard.xin_estimates');
+        $data['subview'] = view('erp/estimates/estimate_project_list', $data);
+
+        return view('erp/layout/layout_main', $data);
+    }
 
 	//create_estimate
-	public function create_estimate()
-	{
-		$session = \Config\Services::session();
-		$SystemModel = new SystemModel();
-		$UsersModel = new UsersModel();
-		//$SuperroleModel = new SuperroleModel();
-		$usession = $session->get('sup_username');
-		$xin_system = $SystemModel->where('setting_id', 1)->first();
-		$user_info = $UsersModel->where('user_id', $usession['sup_user_id'])->first();
+    public function create_estimate()
+    {
+        $session = \Config\Services::session();
+        $SystemModel = new SystemModel();
+        $UsersModel = new UsersModel();
+        $EventsModel = new \App\Models\EventsModel(); // Load Events
+        $StaffdetailsModel = new \App\Models\StaffdetailsModel(); // Load Staff Details
 
-		if (!$session->has('sup_username')) {
-			$session->setFlashdata('err_not_logged_in', lang('Dashboard.err_not_logged_in'));
-			return redirect()->to(site_url('erp/login'));
-		}
-		if ($user_info['user_type'] != 'company' && $user_info['user_type'] != 'staff') {
-			$session->setFlashdata('unauthorized_module', lang('Dashboard.xin_error_unauthorized_module'));
-			return redirect()->to(site_url('erp/desk'));
-		}
-		if ($user_info['user_type'] != 'company') {
-			if (!in_array('estimate3', staff_role_resource())) {
-				$session->setFlashdata('unauthorized_module', lang('Dashboard.xin_error_unauthorized_module'));
-				return redirect()->to(site_url('erp/desk'));
-			}
-		}
-		$data['title'] = lang('Main.xin_create_new_estimate') . ' | ' . $xin_system['application_name'];
-		$data['path_url'] = 'create_estimates';
-		$data['breadcrumbs'] = lang('Main.xin_create_new_estimate');
+        $usession = $session->get('sup_username');
+        $xin_system = $SystemModel->where('setting_id', 1)->first();
+        $user_info = $UsersModel->where('user_id', $usession['sup_user_id'])->first();
 
-		$data['subview'] = view('erp/estimates/create_estimate', $data);
-		return view('erp/layout/layout_main', $data); //page load
-	}
+        // 1. Check Login & Permissions
+        if (!$session->has('sup_username')) {
+            $session->setFlashdata('err_not_logged_in', lang('Dashboard.err_not_logged_in'));
+            return redirect()->to(site_url('erp/login'));
+        }
+        if ($user_info['user_type'] != 'company' && $user_info['user_type'] != 'staff') {
+            $session->setFlashdata('unauthorized_module', lang('Dashboard.xin_error_unauthorized_module'));
+            return redirect()->to(site_url('erp/desk'));
+        }
+        if ($user_info['user_type'] != 'company') {
+            if (!in_array('estimate3', staff_role_resource())) {
+                $session->setFlashdata('unauthorized_module', lang('Dashboard.xin_error_unauthorized_module'));
+                return redirect()->to(site_url('erp/desk'));
+            }
+        }
+
+        // 2. Fetch Job Desks based on Role
+        $job_desks = [];
+        
+        if ($user_info['user_type'] == 'company') {
+            // Company sees ALL Job Desks
+            $job_desks = $EventsModel->where('company_id', $usession['sup_user_id'])->findAll();
+        } else {
+            // Staff sees Job Desks for their Designation ONLY
+            $staff_details = $StaffdetailsModel->where('user_id', $usession['sup_user_id'])->first();
+            if ($staff_details) {
+                $designation_id = $staff_details['designation_id'];
+                $job_desks = $EventsModel->where('designation_id', $designation_id)->findAll();
+            }
+        }
+        
+        $data['job_desks'] = $job_desks; // Pass to View
+        // ------------------------------------------------
+
+        $data['title'] = lang('Main.xin_create_new_estimate') . ' | ' . $xin_system['application_name'];
+        $data['path_url'] = 'create_estimates';
+        $data['breadcrumbs'] = lang('Main.xin_create_new_estimate');
+
+        $data['subview'] = view('erp/estimates/create_estimate', $data);
+        return view('erp/layout/layout_main', $data); 
+    }
 	//estimate_details
 	public function estimate_details()
 	{
@@ -212,43 +275,68 @@ class Estimates extends BaseController
 	}
 	//edit_estimate
 	public function edit_estimate()
-	{
-		$session = \Config\Services::session();
-		$SystemModel = new SystemModel();
-		$UsersModel = new UsersModel();
-		//$SuperroleModel = new SuperroleModel();
-		$usession = $session->get('sup_username');
-		$EstimatesModel = new EstimatesModel();
-		$request = \Config\Services::request();
-		$ifield_id = udecode($request->uri->getSegment(3));
-		$isegment_val = $EstimatesModel->where('estimate_id', $ifield_id)->first();
-		if (!$isegment_val) {
-			$session->setFlashdata('unauthorized_module', lang('Dashboard.xin_error_unauthorized_module'));
-			return redirect()->to(site_url('erp/desk'));
-		}
-		$xin_system = $SystemModel->where('setting_id', 1)->first();
-		$user_info = $UsersModel->where('user_id', $usession['sup_user_id'])->first();
-		if (!$session->has('sup_username')) {
-			$session->setFlashdata('err_not_logged_in', lang('Dashboard.err_not_logged_in'));
-			return redirect()->to(site_url('erp/login'));
-		}
-		if ($user_info['user_type'] != 'company' && $user_info['user_type'] != 'staff') {
-			$session->setFlashdata('unauthorized_module', lang('Dashboard.xin_error_unauthorized_module'));
-			return redirect()->to(site_url('erp/desk'));
-		}
-		if ($user_info['user_type'] != 'company') {
-			if (!in_array('estimate4', staff_role_resource())) {
-				$session->setFlashdata('unauthorized_module', lang('Dashboard.xin_error_unauthorized_module'));
-				return redirect()->to(site_url('erp/desk'));
-			}
-		}
-		$data['title'] = lang('Main.xin_edit_estimate') . ' | ' . $xin_system['application_name'];
-		$data['path_url'] = 'create_estimates';
-		$data['breadcrumbs'] = lang('Main.xin_edit_estimate');
+    {
+        $session = \Config\Services::session();
+        $SystemModel = new SystemModel();
+        $UsersModel = new UsersModel();
+        
+        // [1] LOAD MODELS
+        $EventsModel = new \App\Models\EventsModel();
+        $StaffdetailsModel = new \App\Models\StaffdetailsModel();
+        
+        $usession = $session->get('sup_username');
+        $EstimatesModel = new EstimatesModel();
+        $request = \Config\Services::request();
+        
+        // Validation & Permissions
+        $ifield_id = udecode($request->uri->getSegment(3));
+        $isegment_val = $EstimatesModel->where('estimate_id', $ifield_id)->first();
+        if (!$isegment_val) {
+            $session->setFlashdata('unauthorized_module', lang('Dashboard.xin_error_unauthorized_module'));
+            return redirect()->to(site_url('erp/desk'));
+        }
+        $xin_system = $SystemModel->where('setting_id', 1)->first();
+        $user_info = $UsersModel->where('user_id', $usession['sup_user_id'])->first();
+        
+        if (!$session->has('sup_username')) {
+            $session->setFlashdata('err_not_logged_in', lang('Dashboard.err_not_logged_in'));
+            return redirect()->to(site_url('erp/login'));
+        }
+        
+        // Permission Checks
+        if ($user_info['user_type'] != 'company' && $user_info['user_type'] != 'staff') {
+            $session->setFlashdata('unauthorized_module', lang('Dashboard.xin_error_unauthorized_module'));
+            return redirect()->to(site_url('erp/desk'));
+        }
+        if ($user_info['user_type'] != 'company') {
+            if (!in_array('estimate4', staff_role_resource())) {
+                $session->setFlashdata('unauthorized_module', lang('Dashboard.xin_error_unauthorized_module'));
+                return redirect()->to(site_url('erp/desk'));
+            }
+        }
 
-		$data['subview'] = view('erp/estimates/edit_estimate', $data);
-		return view('erp/layout/layout_main', $data); //page load
-	}
+        // [2] FETCH JOB DESKS (MOVED UP - MUST BE BEFORE RETURN)
+        $job_desks = [];
+        if ($user_info['user_type'] == 'company') {
+            $job_desks = $EventsModel->where('company_id', $usession['sup_user_id'])->findAll();
+        } else {
+            $staff_details = $StaffdetailsModel->where('user_id', $usession['sup_user_id'])->first();
+            if ($staff_details) {
+                $job_desks = $EventsModel->where('designation_id', $staff_details['designation_id'])->findAll();
+            }
+        }
+        $data['job_desks'] = $job_desks; // Now this is actually passed to the view
+
+        // [3] PREPARE VIEW
+        $data['title'] = lang('Main.xin_edit_estimate') . ' | ' . $xin_system['application_name'];
+        $data['path_url'] = 'create_estimates';
+        $data['breadcrumbs'] = lang('Main.xin_edit_estimate');
+
+        $data['subview'] = view('erp/estimates/edit_estimate', $data);
+        
+        // FINAL RETURN (This must be the LAST line)
+        return view('erp/layout/layout_main', $data); 
+    }
 	//view_project_estimate
 	public function view_project_estimate()
 	{
@@ -307,6 +395,25 @@ class Estimates extends BaseController
 				'error'     => '',
 				'csrf_hash' => csrf_hash()
 			];
+
+
+			// --- [1] ONE LOG PER DAY CHECK (START) ---
+            $estimate_date = $this->request->getPost('estimate_date', FILTER_SANITIZE_STRING);
+            $client_id = $usession['sup_user_id']; 
+            
+            $EstimatesModel = new \App\Models\EstimatesModel();
+            
+            // Check if ANY estimate exists for this user on this date
+            $existing_log = $EstimatesModel->where('client_id', $client_id)
+                                           ->where('estimate_date', $estimate_date)
+                                           ->countAllResults();
+
+            if ($existing_log > 0) {
+                $Return['error'] = "⚠️ You have already created a Work Log for " . $estimate_date . ". You can only create 1 per day.";
+                $this->output($Return);
+                exit;
+            }
+            // --- [1] ONE LOG PER DAY CHECK (END) ---
 
 			// Validasi: estimate_number dan estimate_date harus ada
 			$rules = [
@@ -401,6 +508,25 @@ class Estimates extends BaseController
 			exit;
 		}
 	}
+		// Get Job Desks (Events) based on Designation
+		public function get_job_desks() {
+			$request = \Config\Services::request();
+			$designation_id = $request->getPost('designation_id');
+			
+			$EventsModel = new EventsModel();
+			
+			// Fetch events linked to this designation
+			$job_desks = $EventsModel->where('designation_id', $designation_id)->findAll();
+			
+			// Return simple list of titles
+			$data = [];
+			foreach($job_desks as $job) {
+				$data[] = $job['event_title'];
+			}
+			
+			return $this->response->setJSON($data);
+		}
+	
 
 	// |||update record|||
 	public function update_estimate()

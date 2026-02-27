@@ -6,6 +6,8 @@ return [
 	'xin_company_asset_code' => 'Asset Code',
 	'xin_is_working' => 'Is Working?',
 	'xin_manufacturer' => 'Manufacturer',
+	'xin_serial_qty' => 'Serial Number',
+	'xin_price' => 'Price',
 	'xin_serial_number' => 'Serial Number',
 	'xin_warranty_end_date' => 'Warranty End Date',
 	'xin_asset_image' => 'Asset Image',

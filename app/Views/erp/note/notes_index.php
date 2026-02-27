@@ -1,8 +1,6 @@
 <style>
-    /* Bungkus semua style dengan #keep-app agar tidak mengganggu bagian lain */
+    /* Global Reset for this module */
     #keep-app * {
-        /* margin: 0;
-        padding: 0; */
         font-family: "Google Sans", sans-serif;
         box-sizing: border-box;
     }
@@ -17,15 +15,15 @@
         padding: 0;
     }
 
+    /* --- UPDATED: WIDER CONTAINER TO FIT 4 NOTES --- */
     #keep-app main {
         margin: 0 auto;
-        max-width: 900px;
+        max-width: 1200px; /* Increased from 900px to fit more notes */
     }
 
     /* ---- Placeholder Styling ---- */
     #keep-app #placeholder {
         margin-top: 15vh;
-        /* menempatkan placeholder agak ke tengah layar */
         display: flex;
         flex-direction: column;
         align-items: center;
@@ -37,7 +35,6 @@
         height: 80px;
         margin: 20px;
         opacity: 0.2;
-        /* atur sesuai selera */
     }
 
     #keep-app #placeholder-text {
@@ -49,15 +46,13 @@
         margin-bottom: 2rem;
     }
 
-    /* ---- End of Placeholder Styling ---- */
-
+    /* ---- Form & Note Styling ---- */
     #keep-app #form-container {
         border-radius: 8px;
         border: 0.5px solid #d3d3d3;
-        box-shadow: 0 1px 2px 0 rgba(60, 64, 67, 0.302),
-            0 2px 6px 2px rgba(60, 64, 67, 0.149);
+        box-shadow: 0 1px 2px 0 rgba(60, 64, 67, 0.302), 0 2px 6px 2px rgba(60, 64, 67, 0.149);
         margin: 32px auto 16px auto;
-        max-width: 496px;
+        max-width: 600px; 
         transition-duration: 0.218s;
         transition-property: background, border, opacity, box-shadow, transform;
         transition-timing-function: ease-in;
@@ -85,10 +80,7 @@
         margin-top: 2em;
     }
 
-    #keep-app .header-logo {
-        height: 4em;
-    }
-
+    #keep-app .header-logo { height: 4em; }
     #keep-app .header-title {
         color: #5f6368;
         font-size: 2rem;
@@ -100,13 +92,15 @@
         display: flex;
         flex-wrap: wrap;
         align-items: flex-start;
+        justify-content: flex-start; /* Aligns notes to the left */
     }
 
+    /* --- NOTE INPUT --- */
     #keep-app #note-text {
-        width: calc(100% - 10px);
+        width: 100%; 
         min-height: 43px;
-        margin: 0 5px;
-        padding: 10px 10px;
+        margin: 0; 
+        padding: 10px 15px;
         font-size: 1rem;
         font-weight: 500;
         line-height: 1.5rem;
@@ -117,25 +111,53 @@
         resize: none;
     }
 
-    #keep-app .modal-container {
-        max-height: 300px;
-        overflow-y: auto;
-    }
-
-    #keep-app .modal-title {
-        width: calc(100% - 10px);
+    #keep-app #note-title {
+        display: none;
+        width: 100%; 
         min-height: 43px;
-        margin: 0 5px;
+        margin: 0; 
+        padding: 15px 15px 5px 15px; 
         font-size: 1rem;
-        font-weight: 500;
+        font-weight: 600; 
         line-height: 1.5rem;
         border: 0;
     }
 
+    /* ---- Summernote Clean Up ---- */
+    .note-editor.note-frame { 
+        border: none !important; 
+        box-shadow: none !important; 
+        width: 100% !important;
+    }
+    .note-toolbar { 
+        border-bottom: 1px solid #e0e0e0 !important; 
+        background: #fff !important; 
+    }
+    .note-editor .note-editable { 
+        padding: 15px !important; 
+        font-family: "Google Sans", sans-serif !important; 
+    }
+    
+    .note-resizebar { display: none !important; }
+    .note-status-output { display: none !important; }
+
+    /* ---- Modal Styling ---- */
+    #keep-app .modal-container { max-height: 300px; overflow-y: auto; }
+    #keep-app .modal-title {
+        width: 100%;
+        min-height: 43px;
+        margin: 0;
+        padding: 10px 15px;
+        font-size: 1.1rem;
+        font-weight: 500;
+        line-height: 1.5rem;
+        border: 0;
+        border-bottom: 1px solid #f0f0f0;
+    }
     #keep-app .modal-text {
-        width: calc(100% - 10px);
-        margin: 0 5px;
-        padding: 4px 12px 12px 0px;
+        width: 100%;
+        margin: 0;
+        padding: 10px 15px;
         font-size: 14px;
         font-weight: 500;
         line-height: 1.5;
@@ -150,30 +172,10 @@
         overflow-y: hidden;
     }
 
-    #keep-app #note-title {
-        display: none;
-        width: calc(100% - 10px);
-        min-height: 43px;
-        margin: 0 5px;
-        padding: 10px 10px;
-        font-size: 1rem;
-        font-weight: 500;
-        line-height: 1.5rem;
-        border: 0;
-    }
+    #keep-app #form:focus, #keep-app input:focus { outline: none; }
+    #keep-app #form-buttons { display: none; text-align: right; padding: 5px 10px 10px; }
 
-    #keep-app #form:focus,
-    #keep-app input:focus {
-        outline: none;
-    }
-
-    #keep-app #form-buttons {
-        display: none;
-        text-align: right;
-    }
-
-    #keep-app #submit-button,
-    #keep-app #form-close-button {
+    #keep-app #submit-button, #keep-app #form-close-button {
         margin: 0.2em 0;
         box-sizing: border-box;
         color: rgba(0, 0, 0, 0.87);
@@ -191,22 +193,16 @@
         background-color: rgb(251, 251, 251);
     }
 
-    #keep-app #submit-button {
-        color: #fff;
-        background-color: #007bff;
-    }
+    #keep-app #submit-button { color: #fff; background-color: #007bff; }
+    #keep-app #submit-button:hover, #keep-app #form-close-button:hover { filter: brightness(95%); }
 
-    #keep-app #submit-button:hover,
-    #keep-app #form-close-button:hover {
-        filter: brightness(95%);
-    }
-
+    /* --- NOTE CARD --- */
     #keep-app .note {
         display: flex;
         flex-direction: column;
         justify-content: space-between;
-        margin: 16px;
-        width: 250px;
+        margin: 10px; /* Reduced margin to fit more */
+        width: 240px; /* Slightly tighter width */
         background-color: #fff;
         border-color: #e0e0e0;
         border: 1px solid #d3d3d3;
@@ -218,10 +214,8 @@
         transition-property: background, border, opacity, box-shadow, transform;
         transition-timing-function: ease-in;
     }
-
     #keep-app .note:hover {
-        box-shadow: 0 1px 2px 0 rgba(60, 64, 67, 0.302),
-            0 1px 3px 1px rgba(60, 64, 67, 0.149);
+        box-shadow: 0 1px 2px 0 rgba(60, 64, 67, 0.302), 0 1px 3px 1px rgba(60, 64, 67, 0.149);
     }
 
     #keep-app .note-title {
@@ -242,20 +236,26 @@
         padding-bottom: 5px;
     }
 
+    /* --- UPDATED: LONGER TRUNCATION --- */
     #keep-app .note-text {
         font-size: 14.6667px;
         font-weight: 200;
         text-align: left;
-        text-justify: inter-word;
         line-height: 1.5rem;
         min-height: 30px;
         padding: 4px 16px 12px 16px;
         box-sizing: border-box;
         font-variant-ligatures: none;
         outline: none;
-        white-space: pre-wrap;
         word-wrap: break-word;
         letter-spacing: normal;
+
+        /* Truncation Magic */
+        display: -webkit-box;
+        -webkit-line-clamp: 12; /* UPDATED: Shows ~12 lines now */
+        -webkit-box-orient: vertical;
+        overflow: hidden;
+        text-overflow: ellipsis;
     }
 
     #keep-app .toolbar {
@@ -268,45 +268,10 @@
         line-height: 26px;
         margin: 4px 0;
         position: relative;
-        transition: opacity 0.218s ease-in-out, background-color 0.218s ease-in-out,
-            box-shadow 0.218s ease-in-out;
+        transition: opacity 0.218s ease-in-out, background-color 0.218s ease-in-out, box-shadow 0.218s ease-in-out;
     }
-
-    #keep-app .toolbar:hover {
-        opacity: 1;
-    }
-
-    #keep-app .toolbar-delete {
-        color: red;
-    }
-
-    #keep-app #color-tooltip {
-        border-bottom: 2px solid #fff;
-        position: absolute;
-        top: -40;
-        background: #fff;
-        border: 1px solid black;
-        left: 0;
-        z-index: 20;
-        border-radius: 5px;
-        display: none;
-        box-shadow: 0 1px 4px rgba(0, 0, 0, 0.2);
-        padding: 5px 7px 3px;
-        width: 136px;
-        height: 40px;
-        justify-content: space-between;
-    }
-
-    #keep-app .color-option {
-        width: 25px;
-        height: 25px;
-        border-radius: 50%;
-        border: 1px solid #dedede;
-    }
-
-    #keep-app .color-option:hover {
-        border: 1px solid black;
-    }
+    #keep-app .toolbar:hover { opacity: 1; }
+    #keep-app .toolbar-delete { color: red; }
 
     #keep-app .modals {
         position: fixed;
@@ -324,24 +289,14 @@
         transform: scale(1.1);
         transition: visibility 0s linear 0.25s, opacity 0.25s 0s, transform 0.25s;
     }
-
-    #keep-app .close-modal {
-        opacity: 0;
-        visibility: hidden;
-        transform: scale(1.1);
-        transition: visibility 0s linear 0.25s, opacity 0.25s 0s, transform 0.25s;
-    }
-
     #keep-app .open-modal {
         opacity: 1;
         visibility: visible;
         transform: scale(1.1);
         transition: visibility 0s linear 0.25s, opacity 0.25s 0s, transform 0.25s;
     }
-
     #keep-app .modal-content {
-        box-shadow: 0 1px 3px 0 rgba(60, 64, 67, 0.302),
-            0 4px 8px 3px rgba(60, 64, 67, 0.149);
+        box-shadow: 0 1px 3px 0 rgba(60, 64, 67, 0.302), 0 4px 8px 3px rgba(60, 64, 67, 0.149);
         position: absolute;
         top: 50%;
         left: 50%;
@@ -349,15 +304,12 @@
         background-color: white;
         padding: 1.5rem 2rem;
         width: 600px;
-        /* Lebih lebar */
         min-height: 300px;
-        /* Lebih tinggi */
         border-radius: 0.5rem;
         display: flex;
         flex-direction: column;
         justify-content: flex-start;
     }
-
     #keep-app .modal-close-button {
         position: absolute;
         top: 10px;
@@ -367,11 +319,7 @@
         color: #888;
         cursor: pointer;
     }
-
-    #keep-app .modal-close-button:hover {
-        color: #000;
-    }
-
+    #keep-app .modal-close-button:hover { color: #000; }
     #keep-app .modal.open-modal {
         opacity: 1;
         visibility: visible;
@@ -379,22 +327,107 @@
         transition: visibility 0s linear 0s, opacity 0.25s 0s, transform 0.25s;
     }
 
-    #keep-app #white {
-        background: white;
+    #keep-app .modal-footer {
+        padding-top: 15px;
+        margin-top: 15px;
+        border-top: 1px solid #e0e0e0;
+        text-align: right;
+        width: 100%;
+    }
+    #keep-app .btn-save {
+        background-color: #007bff;
+        color: white;
+        border: none;
+        padding: 8px 24px;
+        border-radius: 4px;
+        font-weight: 500;
+        cursor: pointer;
+    }
+    #keep-app .btn-save:hover { background-color: #0056b3; }
+
+    /* --- FIXED SHARING MODAL APPEARANCE --- */
+    #collabModal .modal-content {
+        border-radius: 12px;
+        border: none;
+        box-shadow: 0 10px 30px rgba(0,0,0,0.1);
     }
 
-    #keep-app #purple {
-        background: #d7aefb;
+    /* Force Select2 Width */
+    #collabModal .select2-container {
+        width: 100% !important; 
+        display: block;
+    }
+    
+    /* Fix Broken Placeholder & Squashed input - COMPACT MODE */
+    #collabModal .select2-selection--multiple {
+        border: 1px solid #ced4da !important; 
+        border-radius: 4px !important;
+        padding: 2px 5px !important; 
+        min-height: 38px !important; /* Perfect height */
+        display: flex !important;
+        align-items: center !important;
+        flex-wrap: wrap !important;
+        resize: none !important;
     }
 
-    #keep-app #orange {
-        background: #fbbc04;
+    /* Ensure input field inside has height */
+    #collabModal .select2-search__field {
+        width: 100% !important;
+        height: 30px !important; 
+        margin-top: 0 !important;
+        line-height: 30px !important;
+        resize: none !important;
     }
 
-    #keep-app #teal {
-        background: #a7ffeb;
+    /* Style the selected user chips */
+    .select2-selection__choice {
+        background-color: #e8f0fe !important; /* Light Google Blue */
+        border: none !important;
+        border-radius: 20px !important; /* Round pill shape */
+        color: #1967d2 !important; /* Blue text */
+        padding: 4px 12px !important;
+        font-size: 13px !important;
+        margin-top: 5px !important;
+        margin-right: 5px !important;
+        display: inline-flex !important; /* Aligns text and X */
+        align-items: center !important;
+        flex-direction: row-reverse; /* Puts X on the right if needed, or stick to default */
     }
 
+    .select2-selection__choice__remove {
+        border: none !important;
+        background-color: transparent !important;
+        color: #1967d2 !important; /* Match text color */
+        font-weight: bold !important;
+        margin-right: 8px !important; /* Space between X and name */
+        margin-left: 0 !important;
+        padding: 0 !important;
+        opacity: 0.7;
+        transition: opacity 0.2s;
+    }
+    .select2-selection__choice__remove:hover {
+        background-color: transparent !important;
+        opacity: 1;
+        color: #d93025 !important;
+    }
+
+    /* Fix dropdown z-index */
+    .select2-container--open {
+        z-index: 9999999 !important;
+    }
+
+    .shared-user-box {
+        background: #f8f9fa;
+        border-radius: 8px;
+        padding: 8px 12px;
+        margin-bottom: 8px;
+        font-size: 14px;
+        border: 1px solid #eee !important;
+    }
+    
+    #share-modal { display: none; }
+    #share-modal.open-modal { display: block; }
+    
     textarea {
         min-height: 60px;
         font-family: inherit;
@@ -403,22 +436,10 @@
         border-radius: 4px;
         border: 1px solid #ccc;
     }
-
     #keep-app #scrollable-inputs {
         overflow-y: auto;
         max-height: 250px;
-        /* Atur sesuai kebutuhan */
         padding-right: 10px;
-    }
-
-
-    #share-modal {
-        display: none;
-        /* styling lain */
-    }
-
-    #share-modal.open-modal {
-        display: block;
     }
 </style>
 
@@ -431,7 +452,6 @@
                 <h2 class="header-title">Keep</h2>
             </header>
 
-            <!-- Modal untuk edit notes -->
             <div class="modals" id="edit-modal" style="z-index: 9999;">
                 <div class="modal-content">
                     <span class="modal-close-button" id="modal-close">&times;</span>
@@ -443,10 +463,12 @@
                             <textarea class="modal-text" id="modal-text" placeholder="<?= lang('note.take_a_note'); ?>"></textarea>
                         </div>
                     </div>
+                    <div class="modal-footer">
+                        <button type="button" id="save-note-btn" class="btn-save"><?= lang('note.simpan') ?? 'Save'; ?></button>
+                    </div>
                 </div>
             </div>
 
-            <!-- Modal Share Note -->
             <div class="modal fade" id="collabModal" tabindex="-1" aria-labelledby="collabModalLabel" aria-hidden="true">
                 <div class="modal-dialog modal-dialog-centered">
                     <div class="modal-content">
@@ -457,8 +479,7 @@
                             </div>
                             <div class="modal-body">
                                 <div id="shared-user-list" style="max-height: 120px; overflow-y: auto; border-radius: 5px;">
-                                    <!-- Diisi via JS -->
-                                </div>
+                                    </div>
                                 <input type="hidden" id="note_id" name="note_id">
                                 <input type="hidden" name="<?= csrf_token() ?>" value="<?= csrf_hash() ?>" />
                                 <label for="collab-users"><?= lang('note.pilih_user'); ?>:</label>
@@ -492,10 +513,7 @@
 
             <?php if (empty($notes)): ?>
                 <div id="placeholder">
-                    <img
-                        id="placeholder-logo"
-                        src="https://img.icons8.com/material-outlined/48/000000/light-on.png"
-                        alt="<?= lang('note.info_note'); ?>">
+                    <img id="placeholder-logo" src="https://img.icons8.com/material-outlined/48/000000/light-on.png" alt="<?= lang('note.info_note'); ?>">
                     <p id="placeholder-text"><?= lang('note.info_note'); ?></p>
                 </div>
             <?php else: ?>
@@ -505,7 +523,7 @@
                             <?php if (!empty($note['title'])): ?>
                                 <div class="note-title"><?= esc($note['title']) ?></div>
                             <?php endif; ?>
-                            <div class="note-text text-break"><?= esc($note['text']) ?></div>
+                            <div class="note-text text-break"><?= $note['text'] ?></div>
 
                             <?php if (!empty($note['shared']) && $note['shared'] === true): ?>
                                 <span class="badge bg-info position-absolute" style="top: 5px; right: 5px; font-size: 0.7rem; padding: 0.25em 0.4em;">
@@ -515,17 +533,11 @@
 
                             <div class="toolbar-container">
                                 <div class="toolbar">
-                                    <button type="button"
-                                        class="btn btn-light btn-sm p-1 toolbar-delete rounded-circle delete-note"
-                                        data-id="<?= esc($note['note_id']) ?>"
-                                        title="<?= lang('note.hapus_catatan'); ?>">
+                                    <button type="button" class="btn btn-light btn-sm p-1 toolbar-delete rounded-circle delete-note" data-id="<?= esc($note['note_id']) ?>" title="<?= lang('note.hapus_catatan'); ?>">
                                         <i data-feather="trash"></i>
                                     </button>
                                     <?php if ($note['shared'] === false): ?>
-                                        <button type="button"
-                                            class="btn btn-light btn-sm p-1 toolbar-share rounded-circle share-note"
-                                            data-id="<?= esc($note['note_id']) ?>"
-                                            title="<?= lang('note.share_catatan'); ?>">
+                                        <button type="button" class="btn btn-light btn-sm p-1 toolbar-share rounded-circle share-note" data-id="<?= esc($note['note_id']) ?>" title="<?= lang('note.share_catatan'); ?>">
                                             <i data-feather="share-2"></i>
                                         </button>
                                     <?php endif; ?>
@@ -535,194 +547,239 @@
                     <?php endforeach; ?>
                 </div>
             <?php endif; ?>
-
-            <!-- Tooltip untuk pilihan warna -->
-            <div id="color-tooltip">
-                <div class="color-option" data-color="#fff" id="white"></div>
-                <div class="color-option" data-color="#d7aefb" id="purple"></div>
-                <div class="color-option" data-color="#fbbc04" id="orange"></div>
-                <div class="color-option" data-color="#a7ffeb" id="teal"></div>
-            </div>
         </main>
     </div>
 </body>
 
 
 <script src="https://unpkg.com/feather-icons"></script>
-<!-- jQuery dulu -->
 <script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
-
-<!-- Select2 -->
+<link href="https://cdn.jsdelivr.net/npm/summernote@0.8.18/dist/summernote-lite.min.css" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/summernote@0.8.18/dist/summernote-lite.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/select2@4.1.0-rc.0/dist/js/select2.min.js"></script>
-
-<!-- Bootstrap -->
 <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
 
 <script>
-    // =====================
-    // 🔗 KONSTANTA & ELEMENT DOM GLOBAL
-    // =====================
-    const BASE_URL = "<?= site_url() ?>";
+    // ==========================================
+    // 🛡️ CRITICAL FIX: ISOLATE JQUERY
+    // ==========================================
+    var $s = jQuery.noConflict(); 
+</script>
 
-    // Form input utama buat buat note baru
-    const form = document.getElementById('noteForm');
-    const titleInput = document.getElementById('note-title');
-    const textInput = document.getElementById('note-text');
-    const formCloseBtn = document.getElementById('form-close-button');
-    const formButtons = document.getElementById('form-buttons');
+<script>
+// =====================
+// 🔗 KONSTANTA & DOM ELEMENTS
+// =====================
+const BASE_URL = "<?= site_url() ?>";
 
-    // Modal edit note
-    const modal = document.getElementById('edit-modal');
-    const modalTitle = document.getElementById('modal-title');
-    const modalText = document.getElementById('modal-text');
-    const modalClose = document.getElementById('modal-close');
-    const modalId = document.getElementById('edit-note-id');
+const form = document.getElementById('noteForm');
+const titleInput = document.getElementById('note-title');
+const formCloseBtn = document.getElementById('form-close-button');
+const formButtons = document.getElementById('form-buttons');
 
-    // Modal share note (Bootstrap modal)
-    const shareModalEl = document.getElementById('collabModal');
-    const bsShareModal = new bootstrap.Modal(shareModalEl);
-    const shareNoteIdInput = document.getElementById('note_id'); // input hidden di modal share
-    const collabSelect = document.getElementById('collab-users');
+// Modal elements
+const modal = document.getElementById('edit-modal');
+const modalTitle = document.getElementById('modal-title');
+const modalClose = document.getElementById('modal-close');
+const modalId = document.getElementById('edit-note-id');
+const saveNoteBtn = document.getElementById('save-note-btn'); 
 
-    // CSRF token, ambil satu kali aja
-    const csrfTokenInput = document.getElementById('csrf_token');
-    const csrfToken = csrfTokenInput ? csrfTokenInput.value : '';
-    const csrfName = 'csrf_token';
+// Share elements
+const shareModalEl = document.getElementById('collabModal');
+const bsShareModal = new bootstrap.Modal(shareModalEl);
+const shareNoteIdInput = document.getElementById('note_id');
+const collabSelect = document.getElementById('collab-users');
 
-    // Variabel untuk simpan data awal edit modal, buat cek perubahan
-    let originalTitle = '';
-    let originalText = '';
+const csrfTokenInput = document.getElementById('csrf_token');
+const csrfToken = csrfTokenInput ? csrfTokenInput.value : '';
+const csrfName = 'csrf_token';
 
-    // =====================
-    // 📥 SUBMIT FORM NOTE (CREATE)
-    // =====================
-    form.addEventListener('submit', function(e) {
-        e.preventDefault();
+let originalTitle = '';
+let originalText = '';
 
-        const title = titleInput.value.trim();
-        const text = textInput.value.trim();
-
-        if (!text) {
-            alert("Text catatan wajib diisi, jir!");
-            return;
+// =====================
+// 📦 INISIALISASI
+// =====================
+$s(document).ready(function() {
+    // Summernote Input Utama
+    $s('#note-text').summernote({
+        placeholder: '<?= lang('note.take_a_note'); ?>',
+        tabsize: 2,
+        height: 150, // CHANGED: Bigger input
+        disableResizeEditor: true, 
+        toolbar: [
+            ['style', ['style']],
+            ['font', ['bold', 'underline', 'clear']],
+            ['color', ['color']],
+            ['para', ['ul', 'ol', 'paragraph']],
+        ],
+        callbacks: {
+            onFocus: function(contents) {
+                openForm();
+            }
         }
+    });
 
-        // Prepare data untuk dikirim POST
-        const params = new URLSearchParams();
-        params.append('title', title);
-        params.append('text', text);
-        params.append(csrfName, csrfToken);
+    // Summernote Modal Edit
+    $s('#modal-text').summernote({
+        placeholder: '<?= lang('note.take_a_note'); ?>',
+        tabsize: 2,
+        height: 200, // Bigger modal
+        disableResizeEditor: true, 
+        toolbar: [
+            ['style', ['style']],
+            ['font', ['bold', 'underline', 'clear']],
+            ['color', ['color']],
+            ['para', ['ul', 'ol', 'paragraph']],
+        ]
+    });
 
-        fetch(`${BASE_URL}erp/notes/store`, {
-                method: "POST",
-                headers: {
-                    "Content-Type": "application/x-www-form-urlencoded",
-                    "X-Requested-With": "XMLHttpRequest"
-                },
-                body: params.toString()
+    // Select2: Init inside Modal (Critical for Width)
+    shareModalEl.addEventListener('shown.bs.modal', function () {
+        $s('#collab-users').select2({
+            placeholder: "Pilih user...",
+            width: '100%',
+            dropdownParent: $s('#collabModal')
+        });
+    });
+});
+
+// =====================
+// 📥 SUBMIT CREATE NOTE
+// =====================
+form.addEventListener('submit', function(e) {
+    e.preventDefault();
+    const title = titleInput.value.trim();
+    const text = $s('#note-text').summernote('code');
+    
+    if ($s('#note-text').summernote('isEmpty')) {
+        alert("Text catatan wajib diisi!");
+        return;
+    }
+
+    const params = new URLSearchParams();
+    params.append('title', title);
+    params.append('text', text);
+    params.append(csrfName, csrfToken);
+
+    fetch(`${BASE_URL}erp/notes/store`, {
+        method: "POST",
+        headers: { "Content-Type": "application/x-www-form-urlencoded", "X-Requested-With": "XMLHttpRequest" },
+        body: params.toString()
+    }).then(res => res.text()).then(data => {
+        if (data.trim() === "1") location.reload();
+        else alert("Failed to save: " + data);
+    });
+});
+
+// =====================
+// 📦 EVENT LISTENERS (MAIN)
+// =====================
+document.addEventListener('DOMContentLoaded', () => {
+    feather.replace();
+
+    // DELETE
+    document.querySelectorAll('.delete-note').forEach(btn => {
+        btn.addEventListener('click', function(e) {
+            const noteId = this.dataset.id;
+            fetch(`${BASE_URL}/erp/notes/delete/${noteId}`, {
+                method: 'GET', headers: {'X-Requested-With': 'XMLHttpRequest'}
+            }).then(res => res.text()).then(data => {
+                if (data.trim() === '1') location.reload();
+                else if (data.trim() === '2') location.reload();
+            });
+            e.stopPropagation();
+        });
+    });
+
+    // EDIT MODAL OPEN
+    document.querySelectorAll('.note').forEach(note => {
+        note.addEventListener('click', function(e) {
+            if (e.target.closest('.delete-note') || e.target.closest('.share-note')) return;
+
+            const title = this.querySelector('.note-title')?.innerText || '';
+            const textHTML = this.querySelector('.note-text')?.innerHTML || ''; 
+            const id = this.dataset.id;
+
+            modalTitle.value = title;
+            modalId.value = id;
+            $s('#modal-text').summernote('code', textHTML);
+
+            modal.classList.add('open-modal');
+        });
+    });
+
+    // CLOSE MODAL
+    modalClose.addEventListener('click', () => { modal.classList.remove('open-modal'); });
+    window.addEventListener('click', (e) => {
+        if (e.target === modal) modal.classList.remove('open-modal');
+    });
+
+    // =====================
+    // 👥 SHARE NOTE LOGIC
+    // =====================
+    document.querySelectorAll('.share-note').forEach(btn => {
+        btn.addEventListener('click', function(e) {
+            const noteId = this.dataset.id;
+            shareNoteIdInput.value = noteId;
+            
+            // Show loading
+            const sharedUserList = document.getElementById('shared-user-list');
+            sharedUserList.innerHTML = '<small class="text-muted">Loading collaborators...</small>';
+
+            // Fetch
+            fetch(`${BASE_URL}erp/notes/collaborators/${noteId}`, { 
+                headers: { 'X-Requested-With': 'XMLHttpRequest' } 
             })
-            .then(res => res.text())
-            .then(data => {
-                if (data.trim() === "1") {
-                    location.reload(); // reload biar update data muncul
-                } else {
-                    alert("Failed to save note: " + data);
-                }
+            .then(res => res.json())
+            .then(userIds => {
+                if (!Array.isArray(userIds)) userIds = [];
+                
+                // Update Select2
+                $s('#collab-users').val(userIds).trigger('change');
+
+                // Render List
+                sharedUserList.innerHTML = '';
+                userIds.forEach(userId => {
+                    const userOption = [...collabSelect.options].find(opt => opt.value == userId);
+                    if(userOption) {
+                        const div = document.createElement('div');
+                        div.className = 'shared-user-box d-flex justify-content-between align-items-center mb-2';
+                        div.innerHTML = `
+                            <span class="text-truncate">${userOption.text}</span> 
+                            <button type="button" class="btn btn-link btn-sm text-danger unshare-btn p-0" data-user-id="${userId}" data-note-id="${noteId}">
+                                <i data-feather="x-circle" style="width:16px;"></i>
+                            </button>`;
+                        sharedUserList.appendChild(div);
+                    }
+                });
+                
+                feather.replace(); 
+                bsShareModal.show();
             })
             .catch(err => {
-                console.error("[NOTES] Error during fetch:", err);
-                alert("Gagal menyimpan catatan.");
+                console.error("Error:", err);
+                alert("Gagal mengambil data kolaborator.");
             });
-    });
 
-    // =====================
-    // 📦 INISIALISASI SETELAH DOM LOADED
-    // =====================
-    document.addEventListener('DOMContentLoaded', () => {
-        feather.replace(); // untuk ikon feather
-
-        // 🗑 DELETE NOTE
-        document.querySelectorAll('.delete-note').forEach(btn => {
-            btn.addEventListener('click', function(e) {
-                const noteId = this.dataset.id;
-
-                fetch(`${BASE_URL}/erp/notes/delete/${noteId}`, {
-                        method: 'GET',
-                        headers: {
-                            'X-Requested-With': 'XMLHttpRequest'
-                        }
-                    })
-                    .then(res => res.text())
-                    .then(data => {
-                        if (data.trim() === '1') {
-                            alert('Note berhasil dihapus (owner).');
-                            location.reload();
-                        } else if (data.trim() === '2') {
-                            alert('Kamu berhasil keluar dari share note ini (unshare).');
-                            location.reload();
-                        } else {
-                            alert('Gagal menghapus catatan.');
-                        }
-                    })
-                    .catch(err => {
-                        console.error('Error:', err);
-                        alert('Terjadi kesalahan saat menghapus.');
-                    });
-
-                e.stopPropagation();
-            });
-        });
-
-
-        // ✏️ BUKA EDIT MODAL
-        document.querySelectorAll('.note').forEach(note => {
-            note.addEventListener('click', function(e) {
-                if (e.target.closest('.delete-note')) return; // kalau klik tombol hapus, jangan buka modal
-
-                // Ambil data dari card note
-                const title = this.querySelector('.note-title')?.innerText || '';
-                const text = this.querySelector('.note-text')?.innerText || '';
-                const id = this.dataset.id;
-
-                // Isi modal edit
-                modalTitle.value = title;
-                modalText.value = text;
-                modalId.value = id;
-
-                autoResizeTextarea(modalText);
-
-                // Simpan data awal untuk cek perubahan
-                originalTitle = title;
-                originalText = text;
-
-                modal.classList.add('open-modal'); // buka modal edit
-            });
-        });
-
-        // ❌ CLOSE EDIT MODAL
-        modalClose.addEventListener('click', () => {
-            updateNoteIfChanged(); // update note jika ada perubahan
-            modal.classList.remove('open-modal');
-        });
-
-        // Tutup modal kalau klik di luar modal
-        window.addEventListener('click', (e) => {
-            if (e.target === modal) {
-                updateNoteIfChanged();
-                modal.classList.remove('open-modal');
-            }
+            e.stopPropagation();
         });
     });
+});
 
-    // =====================
-    // ✅ UPDATE IF EDITED (UPDATE NOTE)
-    // =====================
-    function updateNoteIfChanged() {
+// =====================
+// 💾 MANUAL SAVE (UPDATE)
+// =====================
+if(saveNoteBtn) {
+    saveNoteBtn.addEventListener('click', function() {
         const id = modalId.value;
         const title = modalTitle.value.trim();
-        const text = modalText.value.trim();
+        const text = $s('#modal-text').summernote('code');
 
-        if (!id || (title === originalTitle && text === originalText)) return; // gak usah update kalau gak berubah
+        if (!id) return; 
+
+        saveNoteBtn.innerText = "Saving...";
+        saveNoteBtn.disabled = true;
 
         const params = new URLSearchParams();
         params.append('title', title);
@@ -730,185 +787,90 @@
         params.append(csrfName, csrfToken);
 
         fetch(`${BASE_URL}erp/notes/update/${id}`, {
-                method: 'POST',
-                headers: {
-                    'Content-Type': 'application/x-www-form-urlencoded',
-                    'X-Requested-With': 'XMLHttpRequest'
-                },
-                body: params.toString()
-            })
-            .then(res => res.text())
-            .then(data => {
-                if (data.trim() === '1') location.reload();
-                else alert('Gagal update catatan.');
-            });
-    }
-
-    // =====================
-    // 🔄 FORM TOGGLE UI
-    // =====================
-    titleInput.addEventListener('focus', openForm);
-    textInput.addEventListener('focus', openForm);
-    formCloseBtn.addEventListener('click', closeForm);
-
-    function openForm() {
-        form.classList.add("form-open");
-        titleInput.style.display = "block";
-        formButtons.style.display = "block";
-    }
-
-    function closeForm() {
-        form.classList.remove("form-open");
-        titleInput.style.display = "none";
-        formButtons.style.display = "none";
-        titleInput.value = "";
-        textInput.value = "";
-        autoResizeTextarea(textInput);
-    }
-
-    function autoResizeTextarea(el) {
-        el.style.height = "auto";
-        el.style.height = (el.scrollHeight) + "px";
-    }
-
-    // Auto-resize on input
-    textInput.addEventListener('input', () => autoResizeTextarea(textInput));
-    modalText.addEventListener('input', () => autoResizeTextarea(modalText));
-
-    // =====================
-    // 👥 MODAL SHARE NOTE
-    // =====================
-
-    // Buka modal share
-    document.querySelectorAll('.share-note').forEach(btn => {
-        btn.addEventListener('click', function(e) {
-            const noteId = this.dataset.id;
-            shareNoteIdInput.value = noteId;
-
-            fetch(`${BASE_URL}erp/notes/collaborators/${noteId}`, {
-                    headers: {
-                        'X-Requested-With': 'XMLHttpRequest'
-                    }
-                })
-                .then(res => res.json())
-                .then(userIds => {
-                    if (!Array.isArray(userIds)) userIds = [];
-
-                    // Reset pilihan di select2
-                    for (let opt of collabSelect.options) {
-                        opt.selected = false;
-                    }
-                    userIds.forEach(userId => {
-                        const opt = [...collabSelect.options].find(o => o.value === userId);
-                        if (opt) opt.selected = true;
-                    });
-
-                    // Tampilkan list user yg sudah di-share dengan tombol unshare
-                    const sharedUserList = document.getElementById('shared-user-list');
-                    sharedUserList.innerHTML = '';
-
-                    userIds.forEach(userId => {
-                        const userOption = [...collabSelect.options].find(opt => opt.value === userId);
-                        if (userOption) {
-                            const div = document.createElement('div');
-                            div.className = 'shared-user-box d-flex justify-content-between align-items-center border rounded px-3 py-2 mb-2';
-                            div.innerHTML = `
-              <span class="text-truncate">${userOption.text}</span>
-              <button type="button" class="btn btn-sm btn-outline-danger unshare-btn" data-user-id="${userId}" data-note-id="${noteId}" title="Hapus akses">
-                <i data-feather="x-circle"></i>
-              </button>
-            `;
-                            sharedUserList.appendChild(div);
-                            feather.replace();
-                        }
-                    });
-
-                    bsShareModal.show();
-                })
-                .catch(err => {
-                    console.error('Gagal mengambil data kolaborator:', err);
-                    alert('Gagal mengambil data kolaborator.');
-                });
-
-            e.stopPropagation();
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/x-www-form-urlencoded',
+                'X-Requested-With': 'XMLHttpRequest'
+            },
+            body: params.toString()
+        })
+        .then(res => res.text())
+        .then(data => {
+            if (data.trim() === '1') {
+                location.reload(); 
+            } else {
+                alert("Gagal update catatan.");
+                saveNoteBtn.innerText = "Save";
+                saveNoteBtn.disabled = false;
+            }
         });
     });
+}
 
-    // Submit form share (bisa pilih banyak user sekaligus)
-    collabForm.addEventListener('submit', function(e) {
-        e.preventDefault();
+// =====================
+// 🔄 UI TOGGLE (MAIN INPUT)
+// =====================
+titleInput.addEventListener('focus', openForm);
+formCloseBtn.addEventListener('click', closeForm);
 
-        const noteId = shareNoteIdInput.value;
+function openForm() {
+    form.classList.add("form-open");
+    titleInput.style.display = "block";
+    formButtons.style.display = "block";
+}
 
-        const selectedUsers = Array.from(collabSelect.selectedOptions).map(opt => opt.value);
-        if (selectedUsers.length === 0) {
-            console.log("Tidak ada user dipilih, tidak melakukan request.");
-            return; // stop kalau gak ada user yg dipilih
-        }
+function closeForm() {
+    form.classList.remove("form-open");
+    titleInput.style.display = "none";
+    formButtons.style.display = "none";
+    titleInput.value = "";
+    $s('#note-text').summernote('reset');
+}
 
-        const formData = new URLSearchParams();
-        formData.append('note_id', noteId);
-        selectedUsers.forEach(id => formData.append('user_ids[]', id));
-        formData.append(csrfName, csrfToken);
+// =====================
+// 👥 SHARE FORM SUBMIT
+// =====================
+const collabForm = document.getElementById('collabForm');
+collabForm.addEventListener('submit', function(e) {
+    e.preventDefault();
+    const noteId = shareNoteIdInput.value;
+    const selectedUsers = Array.from(collabSelect.selectedOptions).map(opt => opt.value);
+    
+    if (selectedUsers.length === 0) {
+        bsShareModal.hide();
+        return;
+    }
 
-        fetch(`${BASE_URL}erp/notes/share`, {
-                method: 'POST',
-                headers: {
-                    'Content-Type': 'application/x-www-form-urlencoded',
-                    'X-Requested-With': 'XMLHttpRequest'
-                },
-                body: formData.toString()
-            })
-            .then(res => res.text())
-            .then(data => {
-                if (data.trim() === '1') {
-                    bsShareModal.hide();
-                    location.reload(); // reload supaya data share update
-                } else {
-                    alert("Gagal membagikan catatan.");
-                    location.reload();
-                }
-            });
-    });
+    const formData = new URLSearchParams();
+    formData.append('note_id', noteId);
+    selectedUsers.forEach(id => formData.append('user_ids[]', id));
+    formData.append(csrfName, csrfToken);
 
-    // Hapus share user satu per satu (unshare)
-    document.addEventListener('click', function(e) {
-        if (e.target.closest('.unshare-btn')) {
-            const btn = e.target.closest('.unshare-btn');
-            const userId = btn.dataset.userId;
-            const noteId = btn.dataset.noteId;
+    fetch(`${BASE_URL}erp/notes/share`, {
+         method: 'POST', 
+         headers: { 'Content-Type': 'application/x-www-form-urlencoded', 'X-Requested-With': 'XMLHttpRequest' },
+         body: formData.toString()
+    }).then(res => res.text()).then(data => { location.reload(); });
+});
 
-            const formData = new URLSearchParams();
-            formData.append('note_id', noteId);
-            formData.append('user_id', userId);
-            formData.append(csrfName, csrfToken);
-
-            fetch(`${BASE_URL}erp/notes/unshare`, {
-                    method: 'POST',
-                    headers: {
-                        'Content-Type': 'application/x-www-form-urlencoded',
-                        'X-Requested-With': 'XMLHttpRequest'
-                    },
-                    body: formData.toString()
-                })
-                .then(res => res.json())
-                .then(res => {
-                    if (res.status === 'success') {
-                        location.reload();
-                        bsShareModal.hide();
-                    } else {
-                        alert("Gagal menghapus akses user.");
-                    }
-                });
-        }
-    });
-
-    // 🔄 Inisialisasi Select2 (biar select user bisa cari & multiple select)
-    $(document).ready(function() {
-        $('#collab-users').select2({
-            placeholder: "Pilih user...",
-            width: '100%',
-            dropdownParent: $('#collabModal')
-        });
-    });
+// =====================
+// 👥 UNSHARE LOGIC
+// =====================
+document.addEventListener('click', function(e) {
+    if (e.target.closest('.unshare-btn')) {
+         const btn = e.target.closest('.unshare-btn');
+         const userId = btn.dataset.userId;
+         const noteId = btn.dataset.noteId;
+         const formData = new URLSearchParams();
+         formData.append('note_id', noteId);
+         formData.append('user_id', userId);
+         formData.append(csrfName, csrfToken);
+         
+         fetch(`${BASE_URL}erp/notes/unshare`, {
+             method: 'POST',
+             headers: {'Content-Type': 'application/x-www-form-urlencoded','X-Requested-With': 'XMLHttpRequest'},
+             body: formData.toString()
+         }).then(res => res.json()).then(res => { location.reload(); });
+    }
+});
 </script>

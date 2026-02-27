@@ -58,12 +58,12 @@ $xin_system = $SystemModel->where('setting_id', 1)->first();
                         <?php $attributes = array('class' => 'form', 'name' => 'erp_form', 'id' => 'hrm-form', 'autocomplete' => 'off');?>
 						<?php $hidden = array('user_id' => 0);?>
                         <?= form_open('erp/auth/check_password', $attributes, $hidden);?>
-						<div class="input-group mb-4">
-							<div class="input-group-prepend">
-								<span class="input-group-text"><i data-feather="mail"></i></span>
+							<div class="input-group mb-4">
+								<div class="input-group-prepend">
+									<span class="input-group-text"><i data-feather="phone"></i></span>
+								</div>
+								<input type="text" name="contact_number" class="form-control" placeholder="Insert Your Whatsapp Number (E.G. 0812...)">
 							</div>
-							<input type="text" name="email" class="form-control" placeholder="Email address">
-						</div>
 						<button type="submit" class="btn btn-block btn-primary mb-4">Reset password</button>
 						<p class="mb-0 text-muted">Remember password? <a href="<?= site_url('erp/login');?>" class="f-w-400">Click here</a></p>
                         <?= form_close(); ?>

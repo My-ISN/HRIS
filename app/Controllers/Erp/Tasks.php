@@ -73,6 +73,7 @@ class Tasks extends BaseController
 	}
 	public function tasks_grid()
 	{
+		helper(['url', 'file', 'form', 'main', 'erp']);
 		$RolesModel = new RolesModel();
 		$UsersModel = new UsersModel();
 		$SystemModel = new SystemModel();
@@ -288,6 +289,9 @@ class Tasks extends BaseController
 
 	public function tasks_scrum_board()
 	{
+		// FIX: Load the common helpers. 
+		// 'main' and 'erp' are the most likely names for your project's custom helpers.
+		helper(['url', 'file', 'form', 'main', 'erp']);
 		$RolesModel = new RolesModel();
 		$UsersModel = new UsersModel();
 		$SystemModel = new SystemModel();
@@ -955,6 +959,8 @@ class Tasks extends BaseController
 				$Return['csrf_hash'] = csrf_hash();
 				if ($result == TRUE) {
 					$Return['result'] = lang('Success.ci_task_status_updated_msg');
+					// --- TRACKER ---
+   					log_user_action('Update Task Progress', 'ci_tasks', $id, 'Mengubah progress task menjadi: ' . $progres_val . '%');
 				} else {
 					$Return['error'] = lang('Main.xin_error_msg');
 				}
@@ -1069,6 +1075,10 @@ class Tasks extends BaseController
 			$result = $TasksModel->update($task_id, $data);
 			if ($result == TRUE) {
 				$Return['result'] = lang('Success.ci_task_status_updated_msg');
+				// --- TRACKER ---
+				$status_names = ['0' => 'Not Started', '1' => 'In Progress', '2' => 'Completed', '3' => 'Cancelled', '4' => 'On Hold'];
+				$status_text = $status_names[$task_status] ?? 'Unknown';
+				log_user_action('Change Task Status', 'ci_tasks', $task_id, 'Mengubah status task menjadi: ' . $status_text);
 			} else {
 				$Return['error'] = lang('Main.xin_error_msg');
 			}

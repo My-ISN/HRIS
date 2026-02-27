@@ -13,7 +13,27 @@ use CodeIgniter\HTTP\Exceptions\HTTPException;
 class Chat extends BaseController {
 	public function index($comrade_id = 0) {
 		$users_model = new UsersModel();
+		$usession = session()->get('sup_username');
+		$current_user_id = $usession["sup_user_id"];
+		
+		// Fetch current user and the person they want to chat with
+		$current_user = $users_model->where('user_id', $current_user_id)->first();
 		$comrade = $users_model->where('user_id', $comrade_id)->first();
+
+		$current_role_id = $current_user['user_role_id'];
+
+		// Fetch ONLY the allowed contacts using the new Model method
+		$data['chat_contacts'] = $users_model->getAllowedChatUsers($current_user_id, $current_role_id);
+
+		// --- ROLE RESTRICTION LOGIC ---
+        // If comrade exists and current user is NOT a Super Admin/Company
+        if ($comrade && !in_array($current_user['user_type'], ['super_user', 'company']) && $current_user['user_role_id'] != 1) {
+            if ($current_user['user_role_id'] != $comrade['user_role_id']) {
+                // Redirect or show error if roles don't match
+                return redirect()->to(site_url('erp/dashboard'))->with('error', 'You can only chat with users in your role.');
+            }
+        }
+        // ------------------------------
 
 		$data["title"] = "Chat";
 		if ($comrade != null) {
@@ -118,15 +138,29 @@ class Chat extends BaseController {
 	
 	public function store($comrade_id = 0) {
 		$request = Services::request();
-		
 		$chat_model = new ChatModel();
+		$users_model = new UsersModel();
 		
 		$usession = session()->get('sup_username');
 		$user_id = $usession["sup_user_id"];
-		
-		$chat_model->save([ // mfw meant to store to users with user id 234 but it also sent to user id 2 and 23 for whatever reason
-			"user_id" => $usession["sup_user_id"],
-			"message" => $request->getPost("message"), // todo: change to post once i figure out what is making all this http status 303
+
+			// --- SECURITY CHECK ON SEND ---
+        if ($comrade_id != 0) {
+            $me = $users_model->find($user_id);
+            $them = $users_model->find($comrade_id);
+            
+            // Allow if sender is Admin, otherwise ensure roles match
+            if (!in_array($me['user_type'], ['super_user', 'company']) && $me['user_role_id'] != 1) {
+                if ($me['user_role_id'] != $them['user_role_id']) {
+                    return $this->response->setStatusCode(403)->setJSON(['error' => 'Unauthorized role']);
+                }
+            }
+        }
+        // ------------------------------
+
+		$chat_model->save([
+			"user_id" => $user_id,
+			"message" => $request->getPost("message"),
 			"created_at" => time(),
 			"between_users" => ($comrade_id != 0) ? "$user_id,$comrade_id" : ""
 		]);

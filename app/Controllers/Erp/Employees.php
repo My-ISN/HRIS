@@ -26,6 +26,9 @@ use CodeIgniter\I18n\Time;
 
 use App\Models\SystemModel;
 use App\Models\RolesModel;
+use App\Models\FamilyModel;
+use App\Models\AssetsModel;
+use App\Models\AssetBorrowingModel;
 use App\Models\UsersModel;
 use App\Models\MainModel;
 use App\Models\DepartmentModel;
@@ -41,6 +44,8 @@ use App\Models\CompanymembershipModel;
 use App\Models\Moduleattributes;
 use App\Models\Moduleattributesval;
 use App\Models\Moduleattributesvalsel;
+use App\Models\ExperienceModel;
+use App\Models\EducationModel;
 
 class Employees extends BaseController
 {
@@ -167,11 +172,12 @@ class Employees extends BaseController
 
 		$usession = $session->get('sup_username');
 		$xin_system = $SystemModel->where('setting_id', 1)->first();
+		$AssetsModel = new AssetsModel();
+		$data['all_assets'] = $AssetsModel->where('company_id', $user_info['company_id'])->findAll();
+
 		$data['title'] = lang('Employees.xin_employee_details') . ' | ' . $xin_system['application_name'];
 		$data['path_url'] = 'employee_details';
 		$data['breadcrumbs'] = lang('Employees.xin_employee_details');
-
-
 
 		$data['subview'] = view('erp/employees/staff_details', $data);
 		return view('erp/layout/layout_main', $data); //page load
@@ -253,18 +259,29 @@ class Employees extends BaseController
 			$employee_detail = $StaffdetailsModel->where('user_id', $r['user_id'])->first();
 			$designation_name = '--';
 			$department_name  = '--';
+			$lama_kerja = '--'; // Default value
+
 			if ($employee_detail) {
+				// Designation
 				if (!empty($employee_detail['designation_id'])) {
 					$idesign = $DesignationModel->find($employee_detail['designation_id']);
-					if ($idesign) {
-						$designation_name = $idesign['designation_name'];
-					}
+					if ($idesign) $designation_name = $idesign['designation_name'];
 				}
+				// Department
 				if (!empty($employee_detail['department_id'])) {
 					$idept = $DepartmentModel->find($employee_detail['department_id']);
-					if ($idept) {
-						$department_name = $idept['department_name'];
-					}
+					if ($idept) $department_name = $idept['department_name'];
+				}
+				// --- NEW LOGIC: Calculate Lama Kerja ---
+				if (!empty($employee_detail['date_of_joining'])) {
+					$join_date = new \DateTime($employee_detail['date_of_joining']);
+					$today     = new \DateTime();
+					$diff      = $today->diff($join_date);
+
+					// Format: "1 Tahun 2 Bulan"
+					$years_text = $diff->y > 0 ? $diff->y . ' Thn ' : '';
+					$months_text = $diff->m . ' Bln';
+					$lama_kerja = $years_text . $months_text;
 				}
 			}
 
@@ -275,6 +292,7 @@ class Employees extends BaseController
 			$data[] = [
 				$links,
 				$designation_name,
+				$lama_kerja,        // Col 2: Lama Kerja (Added this!)
 				$department_name,
 				$role_name,
 				$gender,
@@ -332,6 +350,7 @@ class Employees extends BaseController
 			';
 			$data[] = array(
 				$salary_option,
+				$r['month_year'], // <--- ADD THIS LINE (It will appear in the 2nd column)
 				number_format($r['contract_amount'], 0, '', '.'),
 				$contract_tax_option,
 				$is_fixed,
@@ -3057,15 +3076,745 @@ class Employees extends BaseController
 	// delete record
 	public function delete_staff()
 	{
-
+		$Return = array('result' => '', 'error' => '', 'csrf_hash' => '');
+		$session = \Config\Services::session();
+		$request = \Config\Services::request();
+		$usession = $session->get('sup_username');
+		if (!$session->has('sup_username')) {
+			return redirect()->to(site_url('erp/login'));
+		}
 		if ($this->request->getPost('type') == 'delete_record') {
-			/* Define return | here result is used to return user data and error for error message */
-			$Return = array('result' => '', 'error' => '', 'csrf_hash' => '');
-			$session = \Config\Services::session();
-			$request = \Config\Services::request();
-			$usession = $session->get('sup_username');
+
+			// 1. PREVENT TIMEOUTS (Fixes the "Loading Continuously" issue)
+			set_time_limit(0);
+			ini_set('memory_limit', '-1');
+
+			// Get User ID
 			$id = udecode($this->request->getPost('_token', FILTER_SANITIZE_STRING));
+
+			if (!$id) {
+				$Return['error'] = lang('Main.xin_error_msg');
+				$this->output($Return);
+				exit;
+			}
+
 			$Return['csrf_hash'] = csrf_hash();
+			$UsersModel = new UsersModel();
+			$db = \Config\Database::connect();
+
+			// ---------------------------------------------------------
+			// 2. DISABLE CONSTRAINTS (Allow Nuclear Delete)
+			// ---------------------------------------------------------
+			$db->query('SET FOREIGN_KEY_CHECKS=0');
+
+			// ---------------------------------------------------------
+			// 3. DYNAMIC SEARCH & DESTROY
+			// ---------------------------------------------------------
+			$tables = $db->listTables();
+			$target_columns = [
+				'user_id',
+				'staff_id',
+				'employee_id',
+				'assigned_to',   // Tasks/Projects
+				'client_id',     // Sometimes used for staff in estimates
+				'record_id',     // Documents often use this
+				'uid',           // Generic User ID
+				'project_head',  // Project Leader
+				'warning_to'     // Warnings
+			];
+
+			foreach ($tables as $table) {
+				if ($table === 'ci_erp_users' || $table === 'ci_users') {
+					continue;
+				}
+				$fields = $db->getFieldNames($table);
+				foreach ($target_columns as $col) {
+					if (in_array($col, $fields)) {
+						try {
+							$db->table($table)->where($col, $id)->delete();
+						} catch (\Exception $e) {
+						}
+					}
+				}
+			}
+
+			// ---------------------------------------------------------
+			// 4. FINALLY, DELETE THE USER ACCOUNT
+			// ---------------------------------------------------------
+			$user_info = $UsersModel->where('user_id', $usession['sup_user_id'])->first();
+			$company_id = ($user_info['user_type'] == 'staff') ? $user_info['company_id'] : $usession['sup_user_id'];
+
+			// Delete from main users table
+			$result = $UsersModel->where('user_id', $id)->where('company_id', $company_id)->delete($id);
+
+			// ---------------------------------------------------------
+			// 5. RE-ENABLE CONSTRAINTS
+			// ---------------------------------------------------------
+			$db->query('SET FOREIGN_KEY_CHECKS=1');
+
+			if ($result == TRUE) {
+				$Return['result'] = 'Employee and ALL related data permanently deleted.';
+				// --- TRACK ACTION ---
+				/*log_user_action(
+					'Delete Employee',
+					'ci_erp_users',
+					$id,
+					'Menghapus staff secara permanen dari database.'
+				);*/
+			} else {
+				$Return['error'] = lang('Main.xin_error_msg');
+			}
+			$this->output($Return);
+		}
+	}
+	// record list
+	public function experience_list($id = null)
+	{
+		if (empty($id)) {
+			$id = udecode($this->request->getVar('token', FILTER_SANITIZE_STRING));
+		}
+
+		$session = \Config\Services::session();
+		$usession = $session->get('sup_username');
+		if (!$session->has('sup_username')) {
+			return redirect()->to(site_url('erp/login'));
+		}
+		$RolesModel = new RolesModel();
+		$UsersModel = new UsersModel();
+		$SystemModel = new SystemModel();
+		$ExperienceModel = new ExperienceModel();
+		$request = \Config\Services::request();
+		$user_info = $UsersModel->where('user_id', $usession['sup_user_id'])->first();
+		$get_data = $ExperienceModel->where('user_id', $id)->orderBy('experience_id', 'ASC')->findAll();
+		$data = array();
+
+		foreach ($get_data as $r) {
+
+			$edit = '<span data-toggle="tooltip" data-placement="top" data-state="primary" title="' . lang('Main.xin_edit') . '"><button type="button" class="btn icon-btn btn-sm btn-light-primary waves-effect waves-light" data-toggle="modal" data-target=".view-modal-data" data-field_type="experience" data-field_id="' . uencode($r['experience_id']) . '"><i class="feather icon-edit"></i></button></span>';
+			$delete = '<span data-toggle="tooltip" data-placement="top" data-state="danger" title="' . lang('Main.xin_delete') . '"><button type="button" class="btn icon-btn btn-sm btn-light-danger waves-effect waves-light delete-experience" data-toggle="modal" data-target=".delete-modal" data-record-id="' . uencode($r['experience_id']) . '"><i class="feather icon-trash-2"></i></button></span>';
+
+			$combhr = $edit . $delete;
+			$company_name = '
+				' . $r['company_name'] . '
+				<div class="overlay-edit">
+					' . $combhr . '
+				</div>
+			';
+			$data[] = array(
+				$company_name,
+				$r['post'],
+				set_date_format($r['from_date']),
+				set_date_format($r['to_date']),
+			);
+		}
+		$output = array(
+			//"draw" => $draw,
+			"data" => $data
+		);
+		echo json_encode($output);
+		exit();
+	}
+	// |||add record|||
+	public function add_experience()
+	{
+
+		$validation =  \Config\Services::validation();
+		$session = \Config\Services::session();
+		$request = \Config\Services::request();
+		$usession = $session->get('sup_username');
+		if (!$session->has('sup_username')) {
+			return redirect()->to(site_url('erp/login'));
+		}
+		if ($this->request->getPost('type') === 'add_record') {
+			$Return = array('result' => '', 'error' => '', 'csrf_hash' => '');
+			$Return['csrf_hash'] = csrf_hash();
+			// set rules
+			$validation->setRules(
+				[
+					'company_name' => 'required',
+					'from_date' => 'required',
+					'to_date' => 'required',
+					'post' => 'required',
+				],
+				[   // Errors
+					'company_name' => [
+						'required' => lang('Main.xin_error_field_text', ['field' => lang('Employees.xin_company_name')]),
+					],
+					'from_date' => [
+						'required' => lang('Main.xin_error_field_text', ['field' => lang('Employees.xin_from_date')]),
+					],
+					'to_date' => [
+						'required' => lang('Main.xin_error_field_text', ['field' => lang('Employees.xin_to_date')]),
+					],
+					'post' => [
+						'required' => lang('Main.xin_error_field_text', ['field' => lang('Employees.xin_post')]),
+					],
+				]
+			);
+
+			$validation->withRequest($this->request)->run();
+			//check error
+			if ($validation->hasError('company_name')) {
+				$Return['error'] = $validation->getError('company_name');
+			} elseif ($validation->hasError('from_date')) {
+				$Return['error'] = $validation->getError('from_date');
+			} elseif ($validation->hasError('to_date')) {
+				$Return['error'] = $validation->getError('to_date');
+			} elseif ($validation->hasError('post')) {
+				$Return['error'] = $validation->getError('post');
+			}
+			if ($Return['error'] != '') {
+				$this->output($Return);
+			}
+
+			$id = udecode($this->request->getPost('token', FILTER_SANITIZE_STRING));
+			$data = [
+				'user_id' => $id,
+				'company_name' => $this->request->getPost('company_name', FILTER_SANITIZE_STRING),
+				'from_date' => $this->request->getPost('from_date', FILTER_SANITIZE_STRING),
+				'to_date' => $this->request->getPost('to_date', FILTER_SANITIZE_STRING),
+				'post' => $this->request->getPost('post', FILTER_SANITIZE_STRING),
+				'description' => $this->request->getPost('description', FILTER_SANITIZE_STRING),
+				'created_at' => date('Y-m-d H:i:s')
+			];
+			$ExperienceModel = new ExperienceModel();
+			$result = $ExperienceModel->insert($data);
+			if ($result == true) {
+				$Return['result'] = lang('Employees.xin_experience_added');
+			} else {
+				$Return['error'] = lang('Main.xin_error_msg');
+			}
+			$this->output($Return);
+			exit;
+		}
+	}
+	// |||update record|||
+	public function update_experience()
+	{
+
+		$validation =  \Config\Services::validation();
+		$session = \Config\Services::session();
+		$request = \Config\Services::request();
+		$usession = $session->get('sup_username');
+		if (!$session->has('sup_username')) {
+			return redirect()->to(site_url('erp/login'));
+		}
+		if ($this->request->getPost('type') === 'edit_record') {
+			$Return = array('result' => '', 'error' => '', 'csrf_hash' => '');
+			$Return['csrf_hash'] = csrf_hash();
+			// set rules
+			$validation->setRules(
+				[
+					'company_name' => 'required',
+					'from_date' => 'required',
+					'to_date' => 'required',
+					'post' => 'required',
+				],
+				[   // Errors
+					'company_name' => [
+						'required' => lang('Main.xin_error_field_text', ['field' => lang('Employees.xin_company_name')]),
+					],
+					'from_date' => [
+						'required' => lang('Main.xin_error_field_text', ['field' => lang('Employees.xin_from_date')]),
+					],
+					'to_date' => [
+						'required' => lang('Main.xin_error_field_text', ['field' => lang('Employees.xin_to_date')]),
+					],
+					'post' => [
+						'required' => lang('Main.xin_error_field_text', ['field' => lang('Employees.xin_post')]),
+					],
+				]
+			);
+
+			$validation->withRequest($this->request)->run();
+			//check error
+			if ($validation->hasError('company_name')) {
+				$Return['error'] = $validation->getError('company_name');
+			} elseif ($validation->hasError('from_date')) {
+				$Return['error'] = $validation->getError('from_date');
+			} elseif ($validation->hasError('to_date')) {
+				$Return['error'] = $validation->getError('to_date');
+			} elseif ($validation->hasError('post')) {
+				$Return['error'] = $validation->getError('post');
+			}
+			if ($Return['error'] != '') {
+				$this->output($Return);
+			}
+
+			$id = udecode($this->request->getPost('token', FILTER_SANITIZE_STRING));
+			$data = [
+				'company_name' => $this->request->getPost('company_name', FILTER_SANITIZE_STRING),
+				'from_date' => normalize_date_to_db($this->request->getPost('from_date', FILTER_SANITIZE_STRING)),
+				'to_date' => normalize_date_to_db($this->request->getPost('to_date', FILTER_SANITIZE_STRING)),
+				'post' => $this->request->getPost('post', FILTER_SANITIZE_STRING),
+				'description' => $this->request->getPost('description', FILTER_SANITIZE_STRING),
+			];
+			$ExperienceModel = new ExperienceModel();
+			$result = $ExperienceModel->update($id, $data);
+			if ($result == true) {
+				$Return['result'] = lang('Employees.xin_experience_updated');
+			} else {
+				$Return['error'] = lang('Main.xin_error_msg');
+			}
+			$this->output($Return);
+			exit;
+		}
+	}
+	// |||delete record|||
+	public function delete_experience()
+	{
+		$Return = array('result' => '', 'error' => '', 'csrf_hash' => csrf_hash());
+		if ($this->request->getPost('type') == 'delete_record') {
+			$id = udecode($this->request->getPost('_token'));
+			if (!$id) {
+				$Return['error'] = 'Invalid token or ID.';
+			} else {
+				$ExperienceModel = new ExperienceModel();
+				$result = $ExperienceModel->delete($id);
+				if ($result == true) {
+					$Return['result'] = lang('Employees.xin_experience_deleted');
+				} else {
+					$Return['error'] = lang('Main.xin_error_msg');
+				}
+			}
+		} else {
+			$Return['error'] = 'Invalid request type.';
+		}
+		$this->output($Return);
+	}
+	// education list
+	public function education_list($id = null)
+	{
+		if (empty($id)) {
+			$id = udecode($this->request->getVar('token', FILTER_SANITIZE_STRING));
+		}
+
+		$session = \Config\Services::session();
+		$usession = $session->get('sup_username');
+		if (!$session->has('sup_username')) {
+			return redirect()->to(site_url('erp/login'));
+		}
+		$RolesModel = new RolesModel();
+		$UsersModel = new UsersModel();
+		$SystemModel = new SystemModel();
+		$EducationModel = new EducationModel();
+		$request = \Config\Services::request();
+		$user_info = $UsersModel->where('user_id', $usession['sup_user_id'])->first();
+		$get_data = $EducationModel->where('user_id', $id)->orderBy('education_id', 'ASC')->findAll();
+		$data = array();
+
+		foreach ($get_data as $r) {
+
+			$edit = '<span data-toggle="tooltip" data-placement="top" data-state="primary" title="' . lang('Main.xin_edit') . '"><button type="button" class="btn icon-btn btn-sm btn-light-primary waves-effect waves-light" data-toggle="modal" data-target=".view-modal-data" data-field_type="education" data-field_id="' . uencode($r['education_id']) . '"><i class="feather icon-edit"></i></button></span>';
+			$delete = '<span data-toggle="tooltip" data-placement="top" data-state="danger" title="' . lang('Main.xin_delete') . '"><button type="button" class="btn icon-btn btn-sm btn-light-danger waves-effect waves-light delete-education" data-toggle="modal" data-target=".delete-modal" data-record-id="' . uencode($r['education_id']) . '"><i class="feather icon-trash-2"></i></button></span>';
+
+			$combhr = $edit . $delete;
+			$school_university = '
+				' . $r['school_university'] . '
+				<div class="overlay-edit">
+					' . $combhr . '
+				</div>
+			';
+			$data[] = array(
+				$school_university,
+				$r['degree'],
+				set_date_format($r['from_year']),
+				set_date_format($r['to_year']),
+			);
+		}
+		$output = array(
+			//"draw" => $draw,
+			"data" => $data
+		);
+		echo json_encode($output);
+		exit();
+	}
+	// |||add record|||
+	// family list
+	public function family_list($id = null)
+	{
+		if (empty($id)) {
+			$id = udecode($this->request->getVar('token', FILTER_SANITIZE_STRING));
+		}
+
+		$session = \Config\Services::session();
+		$usession = $session->get('sup_username');
+		if (!$session->has('sup_username')) {
+			return redirect()->to(site_url('erp/login'));
+		}
+		$RolesModel = new RolesModel();
+		$UsersModel = new UsersModel();
+		$SystemModel = new SystemModel();
+		$FamilyModel = new FamilyModel();
+		$request = \Config\Services::request();
+		$user_info = $UsersModel->where('user_id', $usession['sup_user_id'])->first();
+		$get_data = $FamilyModel->where('user_id', $id)->orderBy('family_id', 'ASC')->findAll();
+		$data = array();
+
+		foreach ($get_data as $r) {
+			$edit = '<span data-toggle="tooltip" data-placement="top" data-state="primary" title="' . lang('Main.xin_edit') . '"><button type="button" class="btn icon-btn btn-sm btn-light-primary waves-effect waves-light" data-toggle="modal" data-target=".view-modal-data" data-field_type="family" data-field_id="' . uencode($r['family_id']) . '"><i class="feather icon-edit"></i></button></span>';
+			$delete = '<span data-toggle="tooltip" data-placement="top" data-state="danger" title="' . lang('Main.xin_delete') . '"><button type="button" class="btn icon-btn btn-sm btn-light-danger waves-effect waves-light delete-family" data-toggle="modal" data-target=".delete-modal" data-record-id="' . uencode($r['family_id']) . '"><i class="feather icon-trash-2"></i></button></span>';
+
+			$combhr = $edit . $delete;
+
+			$rel_type = $r['relation'];
+			if ($rel_type == 1) {
+				$relation = lang('Employees.xin_husband');
+			} else if ($rel_type == 2) {
+				$relation = lang('Employees.xin_wife');
+			} else if ($rel_type == 3) {
+				$relation = lang('Employees.xin_child');
+			} else if ($rel_type == 4) {
+				$relation = lang('Employees.xin_parent');
+			} else if ($rel_type == 5) {
+				$relation = lang('Employees.xin_sibling');
+			} else {
+				$relation = lang('Employees.xin_not_specified');
+			}
+
+			$member_name = '
+				' . $r['member_name'] . '
+				<div class="overlay-edit">
+					' . $combhr . '
+				</div>
+			';
+			$data[] = array(
+				$member_name,
+				$relation,
+				set_date_format($r['date_of_birth']),
+				$r['occupation'],
+				$r['phone_number'],
+			);
+		}
+		$output = array(
+			"data" => $data
+		);
+		echo json_encode($output);
+		exit();
+	}
+	// add family record
+	public function add_family()
+	{
+		$validation =  \Config\Services::validation();
+		$session = \Config\Services::session();
+		$request = \Config\Services::request();
+		$usession = $session->get('sup_username');
+		if (!$session->has('sup_username')) {
+			return redirect()->to(site_url('erp/login'));
+		}
+		if ($request->getPost('type') === 'add_record') {
+			$Return = array('result' => '', 'error' => '', 'csrf_hash' => '');
+			$Return['csrf_hash'] = csrf_hash();
+			// set rules
+			$validation->setRules(
+				[
+					'member_name' => 'required',
+					'relation' => 'required',
+					'date_of_birth' => 'required',
+				],
+				[   // Errors
+					'member_name' => [
+						'required' => lang('Main.xin_error_field_text', ['field' => lang('Employees.xin_member_name')]),
+					],
+					'relation' => [
+						'required' => lang('Main.xin_error_field_text', ['field' => lang('Employees.xin_relation')]),
+					],
+					'date_of_birth' => [
+						'required' => lang('Main.xin_error_field_text', ['field' => lang('Employees.xin_from_date')]),
+					],
+				]
+			);
+
+			$validation->withRequest($request)->run();
+			//check error
+			if ($validation->hasError('member_name')) {
+				$Return['error'] = $validation->getError('member_name');
+			} elseif ($validation->hasError('relation')) {
+				$Return['error'] = $validation->getError('relation');
+			} elseif ($validation->hasError('date_of_birth')) {
+				$Return['error'] = $validation->getError('date_of_birth');
+			}
+			if ($Return['error'] != '') {
+				$this->output($Return);
+			}
+
+			$id = udecode($request->getPost('token', FILTER_SANITIZE_STRING));
+			if (empty($id)) {
+				// Coba ambil dari segment jika token kosong (untuk berjaga-jaga)
+				$id = $request->getPost('user_id', FILTER_SANITIZE_NUMBER_INT);
+			}
+
+			$data = [
+				'user_id' => $id,
+				'member_name' => $request->getPost('member_name', FILTER_SANITIZE_STRING),
+				'relation' => $request->getPost('relation', FILTER_SANITIZE_STRING),
+				'date_of_birth' => normalize_date_to_db($request->getPost('date_of_birth', FILTER_SANITIZE_STRING)),
+				'occupation' => $request->getPost('occupation', FILTER_SANITIZE_STRING),
+				'phone_number' => $request->getPost('phone_number', FILTER_SANITIZE_STRING),
+				'created_at' => date('Y-m-d H:i:s')
+			];
+			$FamilyModel = new FamilyModel();
+			$result = $FamilyModel->insert($data);
+			if ($result == true) {
+				$Return['result'] = lang('Employees.xin_family_added');
+			} else {
+				$Return['error'] = lang('Main.xin_error_msg');
+			}
+			$this->output($Return);
+			exit;
+		}
+	}
+	// delete family record
+	public function delete_family()
+	{
+		$Return = array('result' => '', 'error' => '', 'csrf_hash' => csrf_hash());
+		if ($this->request->getPost('type') == 'delete_record') {
+			$id = udecode($this->request->getPost('_token'));
+			if (!$id) {
+				$Return['error'] = 'Invalid token or ID.';
+			} else {
+				$FamilyModel = new FamilyModel();
+				$result = $FamilyModel->delete($id);
+				if ($result == true) {
+					$Return['result'] = lang('Employees.xin_family_deleted');
+				} else {
+					$Return['error'] = lang('Main.xin_error_msg');
+				}
+			}
+		} else {
+			$Return['error'] = 'Invalid request type.';
+		}
+		$this->output($Return);
+	}
+	// update education record
+	public function update_education()
+	{
+		$validation = \Config\Services::validation();
+		$session = \Config\Services::session();
+		$request = \Config\Services::request();
+		$usession = $session->get('sup_username');
+		if (!$session->has('sup_username')) {
+			return redirect()->to(site_url('erp/login'));
+		}
+		if ($this->request->getPost('type') === 'edit_record') {
+			$Return = array('result' => '', 'error' => '', 'csrf_hash' => '');
+			$Return['csrf_hash'] = csrf_hash();
+			$validation->setRules(
+				[
+					'school_university' => 'required',
+					'degree'            => 'required',
+					'from_year'         => 'required',
+					'to_year'           => 'required',
+				],
+				[
+					'school_university' => ['required' => lang('Main.xin_error_field_text', ['field' => lang('Employees.xin_school_university')])],
+					'degree'            => ['required' => lang('Main.xin_error_field_text', ['field' => lang('Employees.xin_degree')])],
+					'from_year'         => ['required' => lang('Main.xin_error_field_text', ['field' => lang('Employees.xin_from_year')])],
+					'to_year'           => ['required' => lang('Main.xin_error_field_text', ['field' => lang('Employees.xin_to_year')])],
+				]
+			);
+			$validation->withRequest($this->request)->run();
+			if ($validation->hasError('school_university')) {
+				$Return['error'] = $validation->getError('school_university');
+			} elseif ($validation->hasError('degree')) {
+				$Return['error'] = $validation->getError('degree');
+			} elseif ($validation->hasError('from_year')) {
+				$Return['error'] = $validation->getError('from_year');
+			} elseif ($validation->hasError('to_year')) {
+				$Return['error'] = $validation->getError('to_year');
+			}
+			if ($Return['error'] != '') {
+				$this->output($Return);
+			}
+			$id = udecode($this->request->getPost('token', FILTER_SANITIZE_STRING));
+			$data = [
+				'school_university' => $this->request->getPost('school_university', FILTER_SANITIZE_STRING),
+				'degree'            => $this->request->getPost('degree', FILTER_SANITIZE_STRING),
+				'from_year'         => normalize_date_to_db($this->request->getPost('from_year', FILTER_SANITIZE_STRING)),
+				'to_year'           => normalize_date_to_db($this->request->getPost('to_year', FILTER_SANITIZE_STRING)),
+				'description'       => $this->request->getPost('description', FILTER_SANITIZE_STRING),
+			];
+			$EducationModel = new EducationModel();
+			$result = $EducationModel->update($id, $data);
+			if ($result == true) {
+				$Return['result'] = lang('Employees.xin_education_updated');
+			} else {
+				$Return['error'] = lang('Main.xin_error_msg');
+			}
+			$this->output($Return);
+			exit;
+		}
+	}
+	// update family record
+	public function update_family()
+	{
+		$validation = \Config\Services::validation();
+		$session = \Config\Services::session();
+		$request = \Config\Services::request();
+		$usession = $session->get('sup_username');
+		if (!$session->has('sup_username')) {
+			return redirect()->to(site_url('erp/login'));
+		}
+		if ($this->request->getPost('type') === 'edit_record') {
+			$Return = array('result' => '', 'error' => '', 'csrf_hash' => '');
+			$Return['csrf_hash'] = csrf_hash();
+			$validation->setRules(
+				[
+					'member_name'   => 'required',
+					'relation'      => 'required',
+					'date_of_birth' => 'required',
+				],
+				[
+					'member_name'   => ['required' => lang('Main.xin_error_field_text', ['field' => lang('Employees.xin_member_name')])],
+					'relation'      => ['required' => lang('Main.xin_error_field_text', ['field' => lang('Employees.xin_relation')])],
+					'date_of_birth' => ['required' => lang('Main.xin_error_field_text', ['field' => lang('Employees.xin_date_of_birth')])],
+				]
+			);
+			$validation->withRequest($this->request)->run();
+			if ($validation->hasError('member_name')) {
+				$Return['error'] = $validation->getError('member_name');
+			} elseif ($validation->hasError('relation')) {
+				$Return['error'] = $validation->getError('relation');
+			} elseif ($validation->hasError('date_of_birth')) {
+				$Return['error'] = $validation->getError('date_of_birth');
+			}
+			if ($Return['error'] != '') {
+				$this->output($Return);
+			}
+			$id = udecode($this->request->getPost('token', FILTER_SANITIZE_STRING));
+			$data = [
+				'member_name'   => $this->request->getPost('member_name', FILTER_SANITIZE_STRING),
+				'relation'      => $this->request->getPost('relation', FILTER_SANITIZE_STRING),
+				'date_of_birth' => normalize_date_to_db($this->request->getPost('date_of_birth', FILTER_SANITIZE_STRING)),
+				'occupation'    => $this->request->getPost('occupation', FILTER_SANITIZE_STRING),
+				'phone_number'  => $this->request->getPost('phone_number', FILTER_SANITIZE_STRING),
+			];
+			$FamilyModel = new FamilyModel();
+			$result = $FamilyModel->update($id, $data);
+			if ($result == true) {
+				$Return['result'] = lang('Employees.xin_family_updated');
+			} else {
+				$Return['error'] = lang('Main.xin_error_msg');
+			}
+			$this->output($Return);
+			exit;
+		}
+	}
+
+	// borrowed assets list
+	public function borrowed_assets_list($id = null)
+	{
+		if (empty($id)) {
+			if ($this->request->getVar('token', FILTER_SANITIZE_STRING) != null) {
+				$id = udecode($this->request->getVar('token', FILTER_SANITIZE_STRING));
+			} else {
+				$id = $this->request->getVar('user_id', FILTER_SANITIZE_NUMBER_INT);
+			}
+		}
+
+		$session = \Config\Services::session();
+		$usession = $session->get('sup_username');
+		if (!$session->has('sup_username')) {
+			return redirect()->to(site_url('erp/login'));
+		}
+		$AssetBorrowingModel = new AssetBorrowingModel();
+		$AssetsModel = new AssetsModel();
+
+		$get_data = $AssetBorrowingModel->where('employee_id', $id)->orderBy('borrowing_id', 'ASC')->findAll();
+		$data = array();
+
+		foreach ($get_data as $r) {
+			$asset_info = $AssetsModel->where('assets_id', $r['asset_id'])->first();
+			if ($asset_info) {
+				$asset_name = $asset_info['name'];
+			} else {
+				$asset_name = '--';
+			}
+
+			$edit = '<span data-toggle="tooltip" data-placement="top" data-state="primary" title="' . lang('Main.xin_edit') . '"><button type="button" class="btn icon-btn btn-sm btn-light-primary waves-effect waves-light" data-toggle="modal" data-target=".view-modal-data" data-field_type="borrowing" data-field_id="' . uencode($r['borrowing_id']) . '"><i class="feather icon-edit"></i></button></span>';
+			$del = '<span data-toggle="tooltip" data-placement="top" data-state="danger" title="' . lang('Main.xin_delete') . '"><button type="button" class="btn icon-btn btn-sm btn-light-danger delete-borrowing" data-toggle="modal" data-target=".delete-modal" data-record-id="' . uencode($r['borrowing_id']) . '"><i class="feather icon-trash-2"></i></button></span>';
+
+			$asset_name_cell = '
+				' . $asset_name . '
+				<div class="overlay-edit">
+					' . $edit . $del . '
+				</div>
+			';
+
+			// Normalisasi tampilan tanggal:
+			// - Jika di DB masih "0000-00-00" atau NULL, tampilkan kosong.
+			// - Kalau valid, format pakai set_date_format() supaya konsisten dengan tab Education, dll.
+			$start_date = (!empty($r['start_date']) && $r['start_date'] !== '0000-00-00')
+				? set_date_format($r['start_date'])
+				: '';
+
+			$end_date = (!empty($r['end_date']) && $r['end_date'] !== '0000-00-00')
+				? set_date_format($r['end_date'])
+				: '';
+
+			$data[] = array(
+				$asset_name_cell,
+				$start_date,
+				$end_date,
+			);
+		}
+		$output = array(
+			"data" => $data
+		);
+		echo json_encode($output);
+		exit();
+	}
+	public function add_borrowing_asset()
+	{
+		$validation =  \Config\Services::validation();
+		$session = \Config\Services::session();
+		$request = \Config\Services::request();
+		$usession = $session->get('sup_username');
+		if (!$session->has('sup_username')) {
+			return redirect()->to(site_url('erp/login'));
+		}
+		if ($this->request->getPost('type') === 'add_record') {
+			$Return = array('result' => '', 'error' => '', 'csrf_hash' => '');
+			$Return['csrf_hash'] = csrf_hash();
+			// set rules
+			$validation->setRules(
+				[
+					'asset_id' => 'required',
+					'start_date' => 'required',
+					'end_date' => 'required',
+				],
+				[   // Errors
+					'asset_id' => [
+						'required' => lang('Main.xin_error_field_text', ['field' => lang('Employees.xin_asset_name')]),
+					],
+					'start_date' => [
+						'required' => lang('Main.xin_error_field_text', ['field' => lang('Employees.xin_start_date')]),
+					],
+					'end_date' => [
+						'required' => lang('Main.xin_error_field_text', ['field' => lang('Employees.xin_end_date')]),
+					],
+				]
+			);
+
+			$validation->withRequest($this->request)->run();
+			//check error
+			if ($validation->hasError('asset_id')) {
+				$Return['error'] = $validation->getError('asset_id');
+			} elseif ($validation->hasError('start_date')) {
+				$Return['error'] = $validation->getError('start_date');
+			} elseif ($validation->hasError('end_date')) {
+				$Return['error'] = $validation->getError('end_date');
+			}
+			if ($Return['error'] != '') {
+				$this->output($Return);
+			}
+
+			$asset_id = $this->request->getPost('asset_id');
+			$start_date = normalize_date_to_db($this->request->getPost('start_date'));
+			$end_date = normalize_date_to_db($this->request->getPost('end_date'));
+			$description = $this->request->getPost('description');
+			$id = udecode($this->request->getPost('token'));
+
 			$UsersModel = new UsersModel();
 			$user_info = $UsersModel->where('user_id', $usession['sup_user_id'])->first();
 			if ($user_info['user_type'] == 'staff') {
@@ -3073,13 +3822,212 @@ class Employees extends BaseController
 			} else {
 				$company_id = $usession['sup_user_id'];
 			}
-			$result = $UsersModel->where('user_id', $id)->where('company_id', $company_id)->delete($id);
+
+			$data = [
+				'company_id' => $company_id,
+				'employee_id'  => $id,
+				'asset_id'  => $asset_id,
+				'start_date'  => $start_date,
+				'end_date'  => $end_date,
+				'description'  => $description,
+				'created_at' => date('Y-m-d H:i:s')
+			];
+			$AssetBorrowingModel = new AssetBorrowingModel();
+			$result = $AssetBorrowingModel->insert($data);
 			if ($result == TRUE) {
-				$Return['result'] = lang('Success.employee_deleted_success');
+				$Return['result'] = lang('Employees.xin_borrowing_added');
 			} else {
 				$Return['error'] = lang('Main.xin_error_msg');
 			}
 			$this->output($Return);
+			exit;
+		}
+	}
+	// delete borrowing asset
+	public function delete_borrowing_asset()
+	{
+		$Return = array('result' => '', 'error' => '', 'csrf_hash' => csrf_hash());
+		if ($this->request->getPost('type') == 'delete_record') {
+			$id = udecode($this->request->getPost('_token'));
+			if (!$id) {
+				$Return['error'] = 'Invalid token or ID.';
+			} else {
+				$AssetBorrowingModel = new AssetBorrowingModel();
+				$result = $AssetBorrowingModel->delete($id);
+				if ($result == TRUE) {
+					$Return['result'] = lang('Employees.xin_borrowing_deleted');
+				} else {
+					$Return['error'] = lang('Main.xin_error_msg');
+				}
+			}
+		} else {
+			$Return['error'] = 'Invalid request type.';
+		}
+		$this->output($Return);
+	}
+	public function add_education()
+	{
+
+		$validation =  \Config\Services::validation();
+		$session = \Config\Services::session();
+		$request = \Config\Services::request();
+		$usession = $session->get('sup_username');
+		if (!$session->has('sup_username')) {
+			return redirect()->to(site_url('erp/login'));
+		}
+		if ($this->request->getPost('type') === 'add_record') {
+			$Return = array('result' => '', 'error' => '', 'csrf_hash' => '');
+			$Return['csrf_hash'] = csrf_hash();
+			// set rules
+			$validation->setRules(
+				[
+					'school_university' => 'required',
+					'from_year' => 'required',
+					'to_year' => 'required',
+					'degree' => 'required',
+				],
+				[   // Errors
+					'school_university' => [
+						'required' => lang('Main.xin_error_field_text', ['field' => lang('Employees.xin_school_university')]),
+					],
+					'from_year' => [
+						'required' => lang('Main.xin_error_field_text', ['field' => lang('Employees.xin_from_year')]),
+					],
+					'to_year' => [
+						'required' => lang('Main.xin_error_field_text', ['field' => lang('Employees.xin_to_year')]),
+					],
+					'degree' => [
+						'required' => lang('Main.xin_error_field_text', ['field' => lang('Employees.xin_degree')]),
+					],
+				]
+			);
+
+			$validation->withRequest($this->request)->run();
+			//check error
+			if ($validation->hasError('school_university')) {
+				$Return['error'] = $validation->getError('school_university');
+			} elseif ($validation->hasError('from_year')) {
+				$Return['error'] = $validation->getError('from_year');
+			} elseif ($validation->hasError('to_year')) {
+				$Return['error'] = $validation->getError('to_year');
+			} elseif ($validation->hasError('degree')) {
+				$Return['error'] = $validation->getError('degree');
+			}
+			if ($Return['error'] != '') {
+				$this->output($Return);
+			}
+
+			$id = udecode($this->request->getPost('token', FILTER_SANITIZE_STRING));
+			$data = [
+				'user_id' => $id,
+				'school_university' => $this->request->getPost('school_university', FILTER_SANITIZE_STRING),
+				'from_year' => normalize_date_to_db($this->request->getPost('from_year', FILTER_SANITIZE_STRING)),
+				'to_year' => normalize_date_to_db($this->request->getPost('to_year', FILTER_SANITIZE_STRING)),
+				'degree' => $this->request->getPost('degree', FILTER_SANITIZE_STRING),
+				'description' => $this->request->getPost('description', FILTER_SANITIZE_STRING),
+				'created_at' => date('Y-m-d H:i:s')
+			];
+			$EducationModel = new EducationModel();
+			$result = $EducationModel->insert($data);
+			if ($result == true) {
+				$Return['result'] = lang('Employees.xin_education_added');
+			} else {
+				$Return['error'] = lang('Main.xin_error_msg');
+			}
+			$this->output($Return);
+			exit;
+		}
+	}
+	// |||delete record|||
+	public function delete_education()
+	{
+		$Return = array('result' => '', 'error' => '', 'csrf_hash' => csrf_hash());
+		if ($this->request->getPost('type') == 'delete_record') {
+			$id = udecode($this->request->getPost('_token'));
+			if (!$id) {
+				$Return['error'] = 'Invalid token or ID.';
+			} else {
+				$EducationModel = new EducationModel();
+				$result = $EducationModel->delete($id);
+				if ($result == true) {
+					$Return['result'] = lang('Employees.xin_education_deleted');
+				} else {
+					$Return['error'] = lang('Main.xin_error_msg');
+				}
+			}
+		} else {
+			$Return['error'] = 'Invalid request type.';
+		}
+
+		// Kembalikan response JSON ke frontend agar AJAX tidak memicu "Server Error"
+		$this->output($Return);
+	}
+	public function update_borrowing_asset()
+	{
+		$validation =  \Config\Services::validation();
+		$session = \Config\Services::session();
+		$request = \Config\Services::request();
+		$usession = $session->get('sup_username');
+		if (!$session->has('sup_username')) {
+			return redirect()->to(site_url('erp/login'));
+		}
+		if ($this->request->getPost('type') === 'edit_record') {
+			$Return = array('result' => '', 'error' => '', 'csrf_hash' => '');
+			$Return['csrf_hash'] = csrf_hash();
+			// set rules
+			$validation->setRules(
+				[
+					'asset_id' => 'required',
+					'start_date' => 'required',
+					'end_date' => 'required',
+				],
+				[   // Errors
+					'asset_id' => [
+						'required' => lang('Main.xin_error_field_text', ['field' => lang('Employees.xin_asset_name')]),
+					],
+					'start_date' => [
+						'required' => lang('Main.xin_error_field_text', ['field' => lang('Employees.xin_start_date')]),
+					],
+					'end_date' => [
+						'required' => lang('Main.xin_error_field_text', ['field' => lang('Employees.xin_end_date')]),
+					],
+				]
+			);
+
+			$validation->withRequest($this->request)->run();
+			//check error
+			if ($validation->hasError('asset_id')) {
+				$Return['error'] = $validation->getError('asset_id');
+			} elseif ($validation->hasError('start_date')) {
+				$Return['error'] = $validation->getError('start_date');
+			} elseif ($validation->hasError('end_date')) {
+				$Return['error'] = $validation->getError('end_date');
+			}
+			if ($Return['error'] != '') {
+				$this->output($Return);
+			}
+
+			$asset_id = $this->request->getPost('asset_id');
+			$start_date = normalize_date_to_db($this->request->getPost('start_date'));
+			$end_date = normalize_date_to_db($this->request->getPost('end_date'));
+			$description = $this->request->getPost('description');
+			$id = udecode($this->request->getPost('token'));
+
+			$data = [
+				'asset_id'  => $asset_id,
+				'start_date'  => $start_date,
+				'end_date'  => $end_date,
+				'description'  => $description,
+			];
+			$AssetBorrowingModel = new AssetBorrowingModel();
+			$result = $AssetBorrowingModel->update($id, $data);
+			if ($result == TRUE) {
+				$Return['result'] = lang('Employees.xin_borrowing_updated');
+			} else {
+				$Return['error'] = lang('Main.xin_error_msg');
+			}
+			$this->output($Return);
+			exit;
 		}
 	}
 }

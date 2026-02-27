@@ -61,7 +61,7 @@ if($user_info['user_type'] == 'staff'){
         <?php echo form_open('erp/events/add_event', $attributes, $hidden);?>
         <?php if($user_info['user_type'] == 'company'){?>
         <?php $staff_info = $UsersModel->where('company_id', $usession['sup_user_id'])->where('user_type','staff')->findAll();?>
-        <div class="row">
+        <!-- <div class="row">
           <div class="col-md-12">
             <div class="form-group">
               <input type="hidden" value="0" name="employee_id[]" />
@@ -78,7 +78,7 @@ if($user_info['user_type'] == 'staff'){
               </select>
             </div>
           </div>
-        </div>
+        </div> -->
         <?php } ?>
 
         <!-- input 1 -->
@@ -173,7 +173,7 @@ if($user_info['user_type'] == 'staff'){
       <div class="card-header with-elements"> <span class="card-header-title mr-2"><strong>
         <?= lang('Main.xin_list_all');?>
         </strong>
-        <?= lang('Dashboard.xin_hr_events');?>
+        <?= isset($header_stats) ? $header_stats : lang('Dashboard.xin_hr_events');?>
         </span> </div>
       <div class="card-body">
         <div class="box-datatable table-responsive">

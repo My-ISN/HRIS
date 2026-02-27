@@ -5,7 +5,6 @@ use App\Models\RolesModel;
 use App\Models\UsersModel;
 use App\Models\ConstantsModel;
 
-
 $SystemModel = new SystemModel();
 $UserRolesModel = new RolesModel();
 $UsersModel = new UsersModel();
@@ -21,6 +20,21 @@ $username = $session->get('sup_username');
 $user_id = $username['sup_user_id'];
 $user_info = $UsersModel->where('user_id', $user_id)->first();
 $company_types = $ConstantsModel->where('type', 'company_type')->orderBy('constants_id', 'ASC')->findAll();
+
+// --- THE EXACT PATH FIX FOR BREADCRUMB HEADER ---
+$name = $user_info['first_name'] . ' ' . $user_info['last_name'];
+$pfp_variable = trim($user_info['profile_photo']); 
+
+if (empty($pfp_variable) || $pfp_variable === 'default.png' || $pfp_variable === 'default/perbaiki_profilmu2.jpg') {
+    $header_photo = base_url('uploads/users/default.png');
+} else if (stripos($pfp_variable, 'http') === 0) {
+    $header_photo = $pfp_variable;
+} else {
+    // Dynamically check if the logged in user is a customer or staff
+    $folder = ($user_info['user_type'] === 'customer') ? 'clients/' : 'users/';
+    $header_photo = base_url('uploads/' . $folder . $pfp_variable);
+}
+// ------------------------------------------------
 ?>
 <?php if (isset($path_url) && $path_url === 'ai_chat'): ?>
   <script src="<?= base_url('module_scripts/ai_chat.js') ?>"></script>
@@ -29,14 +43,11 @@ $company_types = $ConstantsModel->where('type', 'company_type')->orderBy('consta
 <?= view('default/htmlheader'); ?>
 
 <body class="modern-layout ">
-  <!-- [ Pre-loader ] start -->
   <div class="loader-bg">
     <div class="loader-track">
       <div class="loader-fill"></div>
     </div>
   </div>
-  <!-- [ Pre-loader ] End -->
-  <!-- [ Mobile header ] start -->
   <div class="pc-mob-header pc-header">
     <div class="pcm-logo"> <img src="<?= base_url(); ?>/uploads/logo/<?= $xin_system['logo']; ?>" alt="" class="logo logo-lg"> </div>
     <div class="pcm-toolbar"> <a href="#!" class="pc-head-link" id="mobile-collapse">
@@ -47,8 +58,6 @@ $company_types = $ConstantsModel->where('type', 'company_type')->orderBy('consta
         </div>
       </a> <a href="#!" class="pc-head-link" id="headerdrp-collapse"> <i data-feather="align-right"></i> </a> <a href="#!" class="pc-head-link" id="header-collapse"> <i data-feather="more-vertical"></i> </a> </div>
   </div>
-  <!-- [ Mobile header ] End -->
-  <!-- [ navigation menu ] start -->
   <nav class="pc-sidebar light-sidebar">
     <div class="navbar-wrapper">
       <div class="navbar-content">
@@ -56,31 +65,22 @@ $company_types = $ConstantsModel->where('type', 'company_type')->orderBy('consta
       </div>
     </div>
   </nav>
-  <!-- [ navigation menu ] end -->
-  <!-- [ Header ] start -->
   <?= view('default/header') ?>
-  <!-- [ Header ] end -->
-
-  <!-- [ Main Content ] start -->
   <div class="pc-container">
     <div class="pcoded-content">
-      <!-- [ breadcrumb ] start -->
       <div class="page-header">
         <div class="page-block">
           <div class="row align-items-center">
             <div class="col-md-6">
-              <!--<div class="page-header-title">
-                            <h5>Sample Page</h5>
-                        </div>-->
               <ul class="breadcrumb">
 
                 <?php if ($router->controllerName() == '\App\Controllers\Erp\Dashboard') { ?>
                   <li class="breadcrumb-item">
                     <div class="align-middle">
-                      <img src="<?= staff_profile_photo($user_id); ?>" alt="" class="img-radius wid-40 align-top m-r-15">
+                      <img src="<?= $header_photo; ?>" onerror="this.onerror=null; this.src='<?= base_url('uploads/users/default.png') ?>';" alt="user image" class="img-radius wid-40 align-top m-r-15" style="height:40px; object-fit:cover;">
                       <div class="d-inline-block">
                         <a href="<?= site_url('erp/my-profile'); ?>">
-                          <h6><?= $user_info['first_name'] . ' ' . $user_info['last_name']; ?>
+                          <h6><?= $name; ?>
                             <p class="text-muted m-b-0">@<?= $user_info['username']; ?></p>
                           </h6>
                         </a>
@@ -142,13 +142,9 @@ $company_types = $ConstantsModel->where('type', 'company_type')->orderBy('consta
           </div>
         </div>
       </div>
-      <!-- [ breadcrumb ] end -->
-      <!-- [ Main Content ] start -->
       <?= isset($subview) ? $subview : ''; ?>
-      <!-- [ Main Content ] end -->
-    </div>
+      </div>
   </div>
-  <!-- [ Main Content ] end -->
   </div>
   <?= view('default/footer') ?>
   <?php if (isset($path_url) && $path_url === 'ai_chat'): ?>
@@ -156,6 +152,156 @@ $company_types = $ConstantsModel->where('type', 'company_type')->orderBy('consta
   <?php endif; ?>
 
   <?= view('default/htmlfooter') ?>
-</body>
 
+<?php 
+  $isBirthday = false;
+  $birthdayNames = [];
+  
+  // 1. Force Server Timezone to Indonesia!
+  date_default_timezone_set('Asia/Jakarta');
+  $today_md = date('m-d'); // This outputs "02-26" today!
+
+  $db = \Config\Database::connect();
+  
+  // 2. Use your EXACT table name!
+  $staffTable = 'ci_erp_users_details';
+
+  // 3. Pure SQL Matching (The most accurate way)
+  if ($db->tableExists($staffTable)) {
+      // LIKE '%-02-26' will perfectly match "2006-02-26" from your database!
+      $sql = "SELECT u.first_name, u.last_name, s.date_of_birth 
+              FROM ci_erp_users u 
+              JOIN {$staffTable} s ON u.user_id = s.user_id 
+              WHERE s.date_of_birth LIKE '%-{$today_md}'";
+              
+      $results = $db->query($sql)->getResultArray();
+      
+      foreach($results as $row) {
+          $isBirthday = true;
+          $birthdayNames[] = trim($row['first_name'] . ' ' . ($row['last_name'] ?? ''));
+      }
+  }
+
+  $birthdayString = implode(" & ", $birthdayNames);
+  ?>
+
+  <script>
+    // 🔍 SECRET DIAGNOSTICS: Press F12 -> Console to see this!
+    console.log("--- 🎂 BIRTHDAY SCRIPT DIAGNOSTICS ---");
+    console.log("Looking for Date ending in: <?= $today_md ?>");
+    console.log("Found Staff Table: <?= $staffTable ?>");
+    console.log("Is Birthday Today?: <?= $isBirthday ? 'YES!' : 'NO' ?>");
+    console.log("Birthday Names: <?= empty($birthdayString) ? 'None' : $birthdayString ?>");
+  </script>
+
+  <?php if($isBirthday): ?>
+  <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.6.0/dist/confetti.browser.min.js"></script>
+
+  <style>
+    .fa-birthday-cake, img[src*="cake"] {
+       animation: partyPulse 1.5s infinite !important;
+       filter: drop-shadow(0 0 8px rgba(255,105,180,1));
+       transform-origin: center;
+       cursor: pointer !important;
+    }
+
+    .floating-party-btn {
+      position: fixed;
+      bottom: 110px; 
+      right: 30px;   
+      width: 70px;
+      height: 70px;
+      background: linear-gradient(135deg, #ff69b4, #ff1493);
+      color: white;
+      border-radius: 50%;
+      font-size: 35px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      box-shadow: 0 4px 15px rgba(255, 105, 180, 0.6);
+      cursor: pointer;
+      z-index: 9999999;
+      animation: partyBounce 2s infinite;
+      border: 3px solid #fff;
+    }
+
+    @keyframes partyBounce {
+      0%, 100% { transform: translateY(0) scale(1) rotate(0deg); filter: drop-shadow(0 0 5px rgba(255,105,180,0.6)); }
+      50% { transform: translateY(-15px) scale(1.1) rotate(10deg); filter: drop-shadow(0 0 20px rgba(255,105,180,1)); }
+    }
+    @keyframes partyPulse {
+      0%, 100% { transform: scale(1); }
+      50% { transform: scale(1.4); }
+    }
+  </style>
+
+  <script>
+    document.addEventListener('DOMContentLoaded', function() {
+      const floaterHTML = '<div id="floating-party-btn" class="floating-party-btn" title="Click for a Party!">🎂</div>';
+      document.body.insertAdjacentHTML('beforeend', floaterHTML);
+
+      function fireConfetti() {
+          if (typeof confetti === 'undefined') return;
+          var duration = 4 * 1000;
+          var animationEnd = Date.now() + duration;
+          var defaults = { startVelocity: 30, spread: 360, ticks: 60, zIndex: 9999999 };
+
+          function randomInRange(min, max) { return Math.random() * (max - min) + min; }
+
+          var interval = setInterval(function() {
+            var timeLeft = animationEnd - Date.now();
+            if (timeLeft <= 0) return clearInterval(interval);
+            var particleCount = 50 * (timeLeft / duration);
+            confetti(Object.assign({}, defaults, { particleCount, origin: { x: randomInRange(0.1, 0.3), y: Math.random() - 0.2 } }));
+            confetti(Object.assign({}, defaults, { particleCount, origin: { x: randomInRange(0.7, 0.9), y: Math.random() - 0.2 } }));
+          }, 250);
+      }
+
+      function showBirthdayAlert() {
+          if(typeof Swal !== 'undefined') {
+              Swal.fire({
+                  title: 'Happy Birthday, <?= esc($birthdayString) ?>! 🎂',
+                  text: 'Wishing you a fantastic day from the whole team!',
+                  imageUrl: 'https://media.giphy.com/media/l4KibWpBGWchSqCRy/giphy.gif',
+                  imageWidth: 400,
+                  imageHeight: 200,
+                  imageAlt: 'Party',
+                  confirmButtonText: 'Let\'s Party! 🎉',
+                  confirmButtonColor: '#ff69b4',
+                  backdrop: `
+                      rgba(0,0,123,0.4)
+                      url("https://sweetalert2.github.io/images/nyan-cat.gif")
+                      left top
+                      no-repeat
+                  `
+              });
+          }
+      }
+
+      // Changed the memory key to "v4" so it resets and forces a pop-up on your next refresh!
+      if (!sessionStorage.getItem('birthdayPartied_v4')) {
+          setTimeout(function() {
+              fireConfetti();
+              showBirthdayAlert();
+              sessionStorage.setItem('birthdayPartied_v4', 'true');
+          }, 1000);
+      }
+
+      document.getElementById('floating-party-btn').addEventListener('click', function(e) {
+          fireConfetti();
+          showBirthdayAlert();
+      });
+
+      document.querySelectorAll('i.fa-birthday-cake, img[src*="cake"]').forEach(function(icon) {
+          icon.addEventListener('click', function(e) {
+              e.preventDefault();
+              e.stopPropagation();
+              fireConfetti();
+              showBirthdayAlert();
+          });
+      });
+    });
+  </script>
+  <?php endif; ?>
+  </body>
 </html>
