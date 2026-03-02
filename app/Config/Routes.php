@@ -34,6 +34,9 @@ $routes->post(
 	['namespace' => 'App\Controllers\Erp']
 );
 
+// Rent Plan detail route
+$routes->get('erp/rent-plan/detail/(:num)', 'RentPlan::detail/$1', ['namespace' => 'App\Controllers\Erp']);
+
 // We get a performance increase by specifying the default
 // route since we don't have to scan directories.
 
@@ -42,6 +45,10 @@ $routes->post(
 $routes->get('erp/', 'Home::index', ['namespace' => 'App\Controllers']);
 $routes->match(['get', 'post'], 'erp/auth/login/', 'Auth::login', ['namespace' => 'App\Controllers\Erp']);
 $routes->match(['get', 'post'], '/register', 'Auth::register', ['as' => 'register', 'namespace' => 'App\Controllers\Erp']);
+
+// API for fingerscan(localhost)
+
+$routes->post('api/login', 'Api::login');
 
 // demo
 // $routes->get('erp/demo-ranking', 'Auth::demoRanking', ['namespace' => 'App\Controllers\Erp']);
@@ -172,6 +179,12 @@ $routes->get('erp/policies-list/', 'Policies::index', ['namespace' => 'App\Contr
 $routes->get('erp/all-policies/', 'Policies::staff_policies_all', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
 // rentals agreement
 $routes->get('erp/agreement-list', 'RentalAgreement::index', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->get('erp/rent-plan', 'RentPlan::index', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->get('erp/rentplan/rent_plan_list', 'RentPlan::rent_plan_list', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->match(['get', 'post'], 'erp/rentplan/add_rent_plan', 'RentPlan::add_rent_plan', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->match(['get', 'post'], 'erp/rentplan/edit_rent_plan', 'RentPlan::edit_rent_plan', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->match(['get', 'post', 'delete'], 'erp/rentplan/delete_rent_plan', 'RentPlan::delete_rent_plan', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->get('erp/rentplan/read_rent_plan', 'RentPlan::read_rent_plan', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
 $routes->post('erp/add_agreement', 'RentalAgreement::add_agreement', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
 $routes->post('erp/update_agreement', 'RentalAgreement::update_agreement', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
 $routes->get('erp/all-agreement/', 'RentalAgreement::rental_agreement_all', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
@@ -450,6 +463,8 @@ $routes->post('erp/rentals/updatePaymentStatus', 'RentalController::updatePaymen
 $routes->post('erp/rentals/update_status/(:num)', 'RentalController::update_status/$1', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
 $routes->get('erp/rentals/getPriceByDuration', 'RentalController::getPriceByDuration', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
 $routes->get('erp/rentals/calendar', 'Erp\RentalController::calendar');
+// Graph Menu Route
+$routes->get('erp/inventory/source_graph', 'Laptop::source_graph', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
 
 // Assets & Borrowing
 $routes->get('erp/borrowing-goods', 'Assets::borrowing_goods', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);

@@ -97,39 +97,40 @@ $setup_modules = unserialize($xin_com_system['setup_modules']);
         <?= lang('Dashboard.xin_hr_finance'); ?>
       </span> </a> </li>
   <!-- Payroll -->
-<?php 
+  <?php
   // =======================================================
   // 🔒 PUBLIC IP CHECK FOR PAYROLL MENU
   // =======================================================
   $db = \Config\Database::connect();
   $is_ip_allowed = false;
   $user_ip = service('request')->getIPAddress();
-  
+
   if ($db->tableExists('ci_public_ips')) {
-      $allowed_ips = $db->table('ci_public_ips')->get()->getResultArray();
-      
-      foreach ($allowed_ips as $ip) {
-          if (trim($ip['ip_address']) === $user_ip) {
-              $is_ip_allowed = true;
-              break;
-          }
+    $allowed_ips = $db->table('ci_public_ips')->get()->getResultArray();
+
+    foreach ($allowed_ips as $ip) {
+      if (trim($ip['ip_address']) === $user_ip) {
+        $is_ip_allowed = true;
+        break;
       }
+    }
   }
   ?>
 
   <?php if ($is_ip_allowed): ?>
-    <li class="pc-item"> 
-      <a href="<?= site_url('erp/payroll-list'); ?>" class="pc-link"> 
+    <li class="pc-item">
+      <a href="<?= site_url('erp/payroll-list'); ?>" class="pc-link">
         <span class="pc-micon"><i data-feather="speaker"></i></span>
-        <span class="pc-mtext"><?= lang('Dashboard.left_payroll'); ?></span> 
-      </a> 
+        <span class="pc-mtext"><?= lang('Dashboard.left_payroll'); ?></span>
+      </a>
     </li>
   <?php endif; ?>
   <?php if (isset($setup_modules['inventory'])): if ($setup_modules['inventory'] == 1): ?>
       <li class="pc-item pc-hasmenu">
         <a href="#!" class="pc-link"><span class="pc-micon"><i data-feather="menu"></i></span><span class="pc-mtext"><?= lang('Inventory.xin_inventory_control'); ?></span><span class="pc-arrow"><i data-feather="chevron-right"></i></span></a>
-        <ul class="pc-submenu"> 
+        <ul class="pc-submenu">
           <li class="pc-item"><a class="pc-link" href="<?= site_url('erp/rentals-list'); ?>"><?= lang('Dashboard.left_projects'); ?></a></li>
+          <li class="pc-item"><a class="pc-link" href="<?= site_url('erp/rent-plan'); ?>"><?= lang('Inventory.xin_rent_plan'); ?></a></li>
           <li class="pc-item"><a class="pc-link" href="<?= site_url('erp/clients-list'); ?>"><?= lang('Projects.xin_manage_clients'); ?></a></li>
           <li class="pc-item"><a class="pc-link" href="<?= site_url('erp/pengecekan-list'); ?>"><?= lang('Inventory.xin_pengecekan'); ?></a></li>
           <li class="pc-item"><a class="pc-link" href="<?= site_url('erp/agreement-list'); ?>"><?= lang('Inventory.xin_agreement'); ?></a></li>

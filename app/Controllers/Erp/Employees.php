@@ -249,14 +249,14 @@ class Employees extends BaseController
 			$country_info = $CountryModel->find($r['country']);
 			$name = $r['first_name'] . ' ' . $r['last_name'];
 
+			// Ambil detail staff sekali dan cek null
+			$employee_detail = $StaffdetailsModel->where('user_id', $r['user_id'])->first();
 			// Profile image & name block
 			$uname = '<div class="d-inline-block align-middle">'
 				. '<img src="' . staff_profile_photo($r['user_id']) . '" class="img-radius align-top m-r-15" style="width:40px;">'
-				. '<div class="d-inline-block"><h6 class="m-b-0">' . $name . '</h6><p class="m-b-0">' . $r['email'] . '</p></div>'
+				. '<div class="d-inline-block"><h6 class="m-b-0">' . $name . ' <span class="text-muted">(' . $r['user_id'] . ')</span></h6><p class="m-b-0">' . $r['email'] . '</p></div>'
 				. '</div>';
 
-			// Ambil detail staff sekali dan cek null
-			$employee_detail = $StaffdetailsModel->where('user_id', $r['user_id'])->first();
 			$designation_name = '--';
 			$department_name  = '--';
 			$lama_kerja = '--'; // Default value

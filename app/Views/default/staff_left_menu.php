@@ -44,12 +44,10 @@
               <?= lang('Dashboard.projects'); ?>
             </span></a></li>
       <?php } ?>
-      <?php if (in_array('rent_plan', staff_role_resource())) { ?>
-        <!-- Rentals -->
-        <li class="pc-item"><a href="<?= site_url('erp/rentals-list'); ?>" class="pc-link "><span class="pc-micon"><i data-feather="layers"></i></span><span class="pc-mtext">
-              <?= lang('Dashboard.left_projects'); ?>
-            </span></a></li>
-      <?php } ?>
+      <!-- Rentals -->
+      <li class="pc-item"><a href="<?= site_url('erp/rentals-list'); ?>" class="pc-link "><span class="pc-micon"><i data-feather="layers"></i></span><span class="pc-mtext">
+            <?= lang('Dashboard.left_projects'); ?>
+          </span></a></li>
       <!-- Tasks -->
       <?php if (in_array('task1', staff_role_resource())) { ?>
         <li class="pc-item"><a href="<?= site_url('erp/tasks-list'); ?>" class="pc-link "><span class="pc-micon"><i data-feather="edit"></i></span><span class="pc-mtext">
@@ -235,6 +233,7 @@
                   <!-- <li class="pc-item"><a class="pc-link" href="<?= site_url('erp/price-offers'); ?>"><?= lang('Inventory.xin_price_offer'); ?></a></li> -->
                   <li class="pc-item"><a class="pc-link" href="<?= site_url('erp/guarantees'); ?>"><?= lang('Inventory.xin_guarantees'); ?></a></li>
                   <!-- <li class="pc-item"><a class="pc-link" href="<?= site_url('erp/penyewa'); ?>"><?= lang('Penyewa'); ?></a></li> -->
+                  <li class="pc-item"><a class="pc-link" href="<?= site_url('erp/rent-plan'); ?>"><?= lang('Inventory.xin_rent_plan'); ?></a></li>
                   <li class="pc-item"><a class="pc-link" href="<?= site_url('erp/laptop-price'); ?>"><?= lang('Inventory.xin_laptop_prices'); ?></a></li>
                   <li class="pc-item">
                     <a href="<?= site_url("erp/address") ?>" class="pc-link"><?= lang("Main.xin_address") ?></a>
