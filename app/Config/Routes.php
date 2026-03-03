@@ -155,9 +155,13 @@ $routes->get('erp/shop/', 'Typess::shop', ['namespace' => 'App\Controllers\Erp',
 $routes->get('erp/bundling/', 'Typess::bundling', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
 $routes->get('erp/ram/', 'Types::ram', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
 
-// AI
-$routes->get('erp/ai', 'AIAssistant::index', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
-$routes->post('erp/ai/send', 'AIAssistant::send', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+// -- AI Assistant Routes --------------------------------------------------
+$routes->get('erp/ai',                      'Erp\AIAssistant::index');
+$routes->post('erp/ai/send',                'Erp\AIAssistant::send');
+$routes->post('erp/ai/knowledge/save',      'Erp\AIAssistant::saveKnowledge');
+$routes->post('erp/ai/knowledge/delete',    'Erp\AIAssistant::deleteKnowledge');
+$routes->get('erp/ai/knowledge/list',       'Erp\AIAssistant::knowledgeList');
+$routes->post('erp/ai/clear',               'Erp\AIAssistant::clearHistory');
 
 // Coins
 $routes->get('erp/view_coins', 'Coins::index', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
@@ -173,6 +177,7 @@ $routes->get('erp/departments-list/', 'Department::index', ['namespace' => 'App\
 $routes->get('erp/designation-list/', 'Designation::index', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
 // announcements
 $routes->get('erp/news-list/', 'Announcements::index', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->match(['get', 'post'], 'erp/announcements/get_designations', 'Announcements::get_designations', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
 $routes->get('erp/announcement-view/(:segment)', 'Announcements::announcement_view', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
 // policies
 $routes->get('erp/policies-list/', 'Policies::index', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
@@ -555,7 +560,7 @@ $routes->group('erp/notes/', ['namespace' => 'App\Controllers\Erp', 'filter' => 
 	$routes->get('delete/(:num)', 'Notes::delete/$1');
 
 	// ==============================
-	// 👥 SHARE / COLLABORATION ROUTES
+	// ðŸ‘¥ SHARE / COLLABORATION ROUTES
 	// ==============================
 	$routes->post('share', 'Notes::share');
 	$routes->get('collaborators/(:num)', 'Notes::collaborators/$1');

@@ -30,6 +30,7 @@ use App\Models\UsersModel;
 use App\Models\StaffdetailsModel;
 use App\Models\MainModel;
 use App\Models\DepartmentModel;
+use App\Models\DesignationModel;
 use App\Models\AnnouncementModel;
 use App\Models\NotificationsModel;
 use App\Models\Moduleattributes;
@@ -110,6 +111,21 @@ class Announcements extends BaseController
 		$data['subview'] = view('erp/announcements/staff_announcement_view', $data);
 		return view('erp/layout/layout_main', $data); //page load
 	}
+	// get designations
+	public function get_designations()
+	{
+		$request = \Config\Services::request();
+		$session = \Config\Services::session();
+		if (!$session->has('sup_username')) {
+			return redirect()->to(site_url('erp/login'));
+		}
+		$department_id = $request->getVar('department_id');
+		$selected_designations = $request->getVar('selected_designations');
+		$data['department_id'] = empty($department_id) ? [0] : $department_id;
+		$data['selected_designations'] = $selected_designations;
+
+		return view('erp/announcements/get_designations', $data);
+	}
 	// record list
 	public function announcement_list()
 	{
@@ -134,7 +150,7 @@ class Announcements extends BaseController
 		$i = 1;
 		foreach ($get_data as $r) {
 
-			/* get Employee info*/
+			/* get Department info*/
 			if ($r['department_id'] == '') {
 				$ol = '--';
 			} else {
@@ -148,6 +164,22 @@ class Announcements extends BaseController
 					}
 				}
 				$ol .= '';
+			}
+			/* get Designation info*/
+			$DesignationModel = new \App\Models\DesignationModel();
+			if ($r['designation_id'] == '') {
+				$dl = '--';
+			} else {
+				$dl = '';
+				foreach (explode(',', $r['designation_id']) as $des_id) {
+					$designation = $DesignationModel->where('designation_id', $des_id)->first();
+					if ($designation) {
+						$dl .= $designation['designation_name'] . '<br>';
+					} else {
+						$dl .= '';
+					}
+				}
+				$dl .= '';
 			}
 			if (in_array('news3', staff_role_resource()) || $user_info['user_type'] == 'company') { //edit
 				$edit = '<span data-toggle="tooltip" data-placement="top" data-state="primary" title="' . lang('Main.xin_edit') . '"><button type="button" class="btn icon-btn btn-sm btn-light-primary waves-effect waves-light" data-toggle="modal" data-target=".edit-modal-data" data-field_id="' . uencode($r['announcement_id']) . '"><i class="feather icon-edit"></i></button></span>';
@@ -172,6 +204,7 @@ class Announcements extends BaseController
 			$data[] = array(
 				$atitle,
 				$ol,
+				$dl,
 				$start_date,
 				$end_date
 			);
@@ -242,8 +275,10 @@ class Announcements extends BaseController
 				$summary = $this->request->getPost('summary', FILTER_SANITIZE_STRING);
 				$description = $this->request->getPost('description', FILTER_SANITIZE_STRING);
 				$dep_id = $this->request->getPost('department_id', FILTER_SANITIZE_STRING);
-				$department_ids = implode(',', $dep_id);
-				$department_id = $department_ids;
+				$department_id = $dep_id ? implode(',', $dep_id) : '';
+
+				$desg_id = $this->request->getPost('designation_id', FILTER_SANITIZE_STRING);
+				$designation_id = $desg_id ? implode(',', $desg_id) : '';
 
 				$UsersModel = new UsersModel();
 				$Moduleattributes = new Moduleattributes();
@@ -276,6 +311,7 @@ class Announcements extends BaseController
 				$data = [
 					'company_id'  => $company_id,
 					'department_id' => $department_id,
+					'designation_id' => $designation_id,
 					'title'  => $title,
 					'start_date'  => $start_date,
 					'end_date'  => $end_date,
@@ -433,8 +469,10 @@ class Announcements extends BaseController
 				$summary = $this->request->getPost('summary', FILTER_SANITIZE_STRING);
 				$description = $this->request->getPost('description', FILTER_SANITIZE_STRING);
 				$dep_id = $this->request->getPost('department_id', FILTER_SANITIZE_STRING);
-				$department_ids = implode(',', $dep_id);
-				$department_id = $department_ids;
+				$department_id = $dep_id ? implode(',', $dep_id) : '';
+
+				$desg_id = $this->request->getPost('designation_id', FILTER_SANITIZE_STRING);
+				$designation_id = $desg_id ? implode(',', $desg_id) : '';
 				$id = udecode($this->request->getPost('token', FILTER_SANITIZE_STRING));
 				$MainModel = new MainModel();
 				$UsersModel = new UsersModel();
@@ -467,6 +505,7 @@ class Announcements extends BaseController
 				}
 				$data = [
 					'department_id' => $department_id,
+					'designation_id' => $designation_id,
 					'title'  => $title,
 					'start_date'  => $start_date,
 					'end_date'  => $end_date,
