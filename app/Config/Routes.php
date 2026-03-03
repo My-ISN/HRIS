@@ -333,6 +333,11 @@ $routes->get('erp/payroll-view/(:segment)', 'Payroll::payroll_view', ['namespace
 $routes->get('erp/payslip-history/', 'Payroll::payroll_history', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
 $routes->get('erp/advance-salary/', 'Payroll::advance_salary', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
 $routes->get('erp/loan-request/', 'Payroll::request_loan', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+// thr
+$routes->get('erp/thr-list/', 'Thr::index', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->get('erp/thr/thr_list', 'Thr::thr_list', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->post('erp/thr/pay_thr', 'Thr::pay_thr', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->post('erp/thr/delete_thr', 'Thr::delete_thr', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
 // invoices || Staff
 $routes->get('erp/invoices-list/', 'Invoices::project_invoices', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
 $routes->get('erp/invoice-dashboard/', 'Invoices::invoice_dashboard', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
@@ -373,6 +378,7 @@ $routes->get('erp/manual-list/', 'Timesheet::update_attendance', ['namespace' =>
 $routes->get('erp/manual-attendance/', 'Timesheet::update_attendance', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
 $routes->get('erp/monthly-attendance-view/', 'Timesheet::monthly_timesheet', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
 $routes->get('erp/monthly-attendance/', 'Timesheet::monthly_timesheet_filter', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->get('erp/timesheet/monthly_attendance_list', 'Timesheet::monthly_attendance_list', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
 $routes->get('erp/timesheet-calendar/', 'Timesheet::timesheet_calendar', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
 // overtime request
 $routes->get('erp/overtime-request/', 'Timesheet::overtime_request', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);

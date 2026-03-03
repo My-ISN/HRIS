@@ -203,18 +203,7 @@ if ($request->getGet('data') === 'role' && $request->getGet('field_id')) {
 			},
 			check: onCheck,
 			dataSource: [
-				// Attendance
-				{
-					id: "",
-					class: "role-checkbox-modal custom-control-input input-light-primary",
-					text: "<?= lang('Dashboard.left_attendance'); ?>",
-					value: "attendance",
-					check: "<?php if (isset($role_id)) {
-								if (in_array('attendance', $role_resources_ids)): echo 'checked';
-								else: echo '';
-								endif;
-							} ?>",
-				},
+
 				// Notif
 				{
 					id: "",
@@ -771,6 +760,19 @@ if ($request->getGet('data') === 'role' && $request->getGet('field_id')) {
 							]
 						},
 					]
+				},
+				//THR
+				{
+					id: "",
+					class: "role-checkbox-modal custom-control-input input-light-primary",
+					text: "<?= lang('Thr.xin_thr'); ?>",
+					add_info: "",
+					check: "<?php if (isset($role_id)) {
+								if (in_array('thr1', $role_resources_ids)): echo 'checked';
+								else: echo '';
+								endif;
+							} ?>",
+					value: "thr1",
 				},
 				//Helpdesk
 				{
@@ -3631,9 +3633,9 @@ if ($request->getGet('data') === 'role' && $request->getGet('field_id')) {
 					class: "role-checkbox-modal custom-control-input input-light-primary",
 					text: "<?= lang('Dashboard.left_attendance'); ?>",
 					add_info: "",
-					value: "timesheet",
+					value: "attendance",
 					check: "<?php if (isset($role_id)) {
-								if (in_array('timesheet', $role_resources_ids)): echo 'checked';
+								if (in_array('attendance', $role_resources_ids)): echo 'checked';
 								else: echo '';
 								endif;
 							} ?>",
@@ -3706,6 +3708,17 @@ if ($request->getGet('data') === 'role' && $request->getGet('field_id')) {
 										else: echo '';
 										endif;
 									} ?>",
+							items: [{
+								id: "",
+								class: "role-checkbox-modal custom-control-input input-light-primary",
+								text: "Report All Employee",
+								value: "all_employee_monthly_report",
+								check: "<?php if (isset($role_id)) {
+											if (in_array('all_employee_monthly_report', $role_resources_ids)): echo 'checked';
+											else: echo '';
+											endif;
+										} ?>",
+							}]
 						},
 					]
 				},

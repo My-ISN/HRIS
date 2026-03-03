@@ -1,4 +1,5 @@
 <?php
+
 /**
  * NOTICE OF LICENSE
  *
@@ -14,13 +15,15 @@
  * @author-email  timehrm.official@gmail.com
  * @copyright  Copyright � timehrm.com All Rights Reserved
  */
+
 namespace App\Controllers\Erp;
+
 use App\Controllers\BaseController;
 use CodeIgniter\HTTP\RequestInterface;
 use CodeIgniter\HTTP\ResponseInterface;
 use CodeIgniter\HTTP\Files\UploadedFile;
 use CodeIgniter\I18n\Time;
- 
+
 use App\Models\SystemModel;
 use App\Models\RolesModel;
 use App\Models\UsersModel;
@@ -30,10 +33,11 @@ use App\Models\TimesheetModel;
 use App\Models\StaffdetailsModel;
 use App\Models\OvertimerequestModel;
 
-class Timesheet extends BaseController {
+class Timesheet extends BaseController
+{
 
 	public function timesheet_dashboard()
-	{		
+	{
 		$RolesModel = new RolesModel();
 		$UsersModel = new UsersModel();
 		$SystemModel = new SystemModel();
@@ -41,15 +45,15 @@ class Timesheet extends BaseController {
 		$session = \Config\Services::session();
 		$usession = $session->get('sup_username');
 		$user_info = $UsersModel->where('user_id', $usession['sup_user_id'])->first();
-		if(!$session->has('sup_username')){ 
+		if (!$session->has('sup_username')) {
 			return redirect()->to(site_url('erp/login'));
 		}
-		if($user_info['user_type'] != 'company' && $user_info['user_type']!='staff'){
+		if ($user_info['user_type'] != 'company' && $user_info['user_type'] != 'staff') {
 			return redirect()->to(site_url('erp/desk'));
 		}
 		$usession = $session->get('sup_username');
 		$xin_system = $SystemModel->where('setting_id', 1)->first();
-		$data['title'] = lang('Dashboard.dashboard_employees').' | '.$xin_system['application_name'];
+		$data['title'] = lang('Dashboard.dashboard_employees') . ' | ' . $xin_system['application_name'];
 		$data['path_url'] = 'employees';
 		$data['breadcrumbs'] = lang('Dashboard.dashboard_employees');
 
@@ -57,7 +61,7 @@ class Timesheet extends BaseController {
 		return view('erp/layout/layout_main', $data); //page load
 	}
 	public function attendance()
-	{		
+	{
 		$RolesModel = new RolesModel();
 		$UsersModel = new UsersModel();
 		$SystemModel = new SystemModel();
@@ -65,23 +69,23 @@ class Timesheet extends BaseController {
 		$session = \Config\Services::session();
 		$usession = $session->get('sup_username');
 		$user_info = $UsersModel->where('user_id', $usession['sup_user_id'])->first();
-		if(!$session->has('sup_username')){ 
-			$session->setFlashdata('err_not_logged_in',lang('Dashboard.err_not_logged_in'));
+		if (!$session->has('sup_username')) {
+			$session->setFlashdata('err_not_logged_in', lang('Dashboard.err_not_logged_in'));
 			return redirect()->to(site_url('erp/login'));
 		}
-		if($user_info['user_type'] != 'company' && $user_info['user_type']!='staff'){
-			$session->setFlashdata('unauthorized_module',lang('Dashboard.xin_error_unauthorized_module'));
+		if ($user_info['user_type'] != 'company' && $user_info['user_type'] != 'staff') {
+			$session->setFlashdata('unauthorized_module', lang('Dashboard.xin_error_unauthorized_module'));
 			return redirect()->to(site_url('erp/desk'));
 		}
-		if($user_info['user_type'] != 'company'){
-			if(!in_array('attendance',staff_role_resource())) {
-				$session->setFlashdata('unauthorized_module',lang('Dashboard.xin_error_unauthorized_module'));
+		if ($user_info['user_type'] != 'company') {
+			if (!in_array('attendance', staff_role_resource()) && !in_array('timesheet', staff_role_resource()) && !in_array('upattendance1', staff_role_resource()) && !in_array('monthly_time', staff_role_resource()) && !in_array('overtime_req1', staff_role_resource())) {
+				$session->setFlashdata('unauthorized_module', lang('Dashboard.xin_error_unauthorized_module'));
 				return redirect()->to(site_url('erp/desk'));
 			}
 		}
 		$usession = $session->get('sup_username');
 		$xin_system = $SystemModel->where('setting_id', 1)->first();
-		$data['title'] = lang('Dashboard.left_attendance').' | '.$xin_system['application_name'];
+		$data['title'] = lang('Dashboard.left_attendance') . ' | ' . $xin_system['application_name'];
 		$data['path_url'] = 'timesheet_attendance';
 		$data['breadcrumbs'] = lang('Dashboard.left_attendance');
 
@@ -89,36 +93,36 @@ class Timesheet extends BaseController {
 		return view('erp/layout/layout_main', $data); //page load
 	}
 	public function attendance_view()
-	{		
+	{
 		$RolesModel = new RolesModel();
 		$UsersModel = new UsersModel();
 		$SystemModel = new SystemModel();
 		//$AssetsModel = new AssetsModel();
 		$session = \Config\Services::session();
 		$usession = $session->get('sup_username');
-		
+
 		$TimesheetModel = new TimesheetModel();
 		$request = \Config\Services::request();
 		$ifield_id = udecode($request->uri->getSegment(3));
 		$date_info = $request->uri->getSegment(4);
 		$attendance_date = udecode($date_info);
-		
+
 		$isegment_val = $TimesheetModel->where('employee_id', $ifield_id)->first();
 		$isegment_date = $TimesheetModel->where('attendance_date', $attendance_date)->first();
-		if(!$isegment_val || !$isegment_date){
-			$session->setFlashdata('unauthorized_module',lang('Dashboard.xin_error_unauthorized_module'));
+		if (!$isegment_val || !$isegment_date) {
+			$session->setFlashdata('unauthorized_module', lang('Dashboard.xin_error_unauthorized_module'));
 			return redirect()->to(site_url('erp/desk'));
 		}
 		$user_info = $UsersModel->where('user_id', $usession['sup_user_id'])->first();
-		if(!$session->has('sup_username')){ 
+		if (!$session->has('sup_username')) {
 			return redirect()->to(site_url('erp/login'));
 		}
-		if($user_info['user_type'] != 'company' && $user_info['user_type']!='staff'){
+		if ($user_info['user_type'] != 'company' && $user_info['user_type'] != 'staff') {
 			return redirect()->to(site_url('erp/desk'));
 		}
 		$usession = $session->get('sup_username');
 		$xin_system = $SystemModel->where('setting_id', 1)->first();
-		$data['title'] = lang('Dashboard.xin_hrm_dashboard').' | '.$xin_system['application_name'];
+		$data['title'] = lang('Dashboard.xin_hrm_dashboard') . ' | ' . $xin_system['application_name'];
 		$data['path_url'] = 'timesheet_attendance';
 		$data['breadcrumbs'] = lang('Dashboard.xin_hrm_dashboard');
 
@@ -126,32 +130,32 @@ class Timesheet extends BaseController {
 		return view('erp/layout/pre_layout_main', $data); //page load
 	}
 	public function update_attendance()
-	{		
+	{
 		$RolesModel = new RolesModel();
 		$UsersModel = new UsersModel();
 		$SystemModel = new SystemModel();
 		$request = \Config\Services::request();
 		$session = \Config\Services::session();
-		
+
 		$usession = $session->get('sup_username');
 		$user_info = $UsersModel->where('user_id', $usession['sup_user_id'])->first();
-		if(!$session->has('sup_username')){ 
-			$session->setFlashdata('err_not_logged_in',lang('Dashboard.err_not_logged_in'));
+		if (!$session->has('sup_username')) {
+			$session->setFlashdata('err_not_logged_in', lang('Dashboard.err_not_logged_in'));
 			return redirect()->to(site_url('erp/login'));
 		}
-		if($user_info['user_type'] != 'company' && $user_info['user_type']!='staff'){
-			$session->setFlashdata('unauthorized_module',lang('Dashboard.xin_error_unauthorized_module'));
+		if ($user_info['user_type'] != 'company' && $user_info['user_type'] != 'staff') {
+			$session->setFlashdata('unauthorized_module', lang('Dashboard.xin_error_unauthorized_module'));
 			return redirect()->to(site_url('erp/desk'));
 		}
-		if($user_info['user_type'] != 'company'){
-			if(!in_array('upattendance1',staff_role_resource())) {
-				$session->setFlashdata('unauthorized_module',lang('Dashboard.xin_error_unauthorized_module'));
+		if ($user_info['user_type'] != 'company') {
+			if (!in_array('attendance', staff_role_resource()) && !in_array('timesheet', staff_role_resource()) && !in_array('upattendance1', staff_role_resource()) && !in_array('monthly_time', staff_role_resource()) && !in_array('overtime_req1', staff_role_resource())) {
+				$session->setFlashdata('unauthorized_module', lang('Dashboard.xin_error_unauthorized_module'));
 				return redirect()->to(site_url('erp/desk'));
 			}
 		}
 		$usession = $session->get('sup_username');
 		$xin_system = $SystemModel->where('setting_id', 1)->first();
-		$data['title'] = lang('Dashboard.left_update_attendance').' | '.$xin_system['application_name'];
+		$data['title'] = lang('Dashboard.left_update_attendance') . ' | ' . $xin_system['application_name'];
 		$data['path_url'] = 'timesheet_update';
 		$data['breadcrumbs'] = lang('Dashboard.left_update_attendance');
 
@@ -159,32 +163,32 @@ class Timesheet extends BaseController {
 		return view('erp/layout/layout_main', $data); //page load
 	}
 	public function monthly_timesheet()
-	{		
+	{
 		$RolesModel = new RolesModel();
 		$UsersModel = new UsersModel();
 		$SystemModel = new SystemModel();
 		$request = \Config\Services::request();
 		$session = \Config\Services::session();
-		
+
 		$usession = $session->get('sup_username');
 		$user_info = $UsersModel->where('user_id', $usession['sup_user_id'])->first();
-		if(!$session->has('sup_username')){ 
-			$session->setFlashdata('err_not_logged_in',lang('Dashboard.err_not_logged_in'));
+		if (!$session->has('sup_username')) {
+			$session->setFlashdata('err_not_logged_in', lang('Dashboard.err_not_logged_in'));
 			return redirect()->to(site_url('erp/login'));
 		}
-		if($user_info['user_type'] != 'company' && $user_info['user_type']!='staff'){
-			$session->setFlashdata('unauthorized_module',lang('Dashboard.xin_error_unauthorized_module'));
+		if ($user_info['user_type'] != 'company' && $user_info['user_type'] != 'staff') {
+			$session->setFlashdata('unauthorized_module', lang('Dashboard.xin_error_unauthorized_module'));
 			return redirect()->to(site_url('erp/desk'));
 		}
-		if($user_info['user_type'] != 'company'){
-			if(!in_array('monthly_time',staff_role_resource())) {
-				$session->setFlashdata('unauthorized_module',lang('Dashboard.xin_error_unauthorized_module'));
+		if ($user_info['user_type'] != 'company') {
+			if (!in_array('attendance', staff_role_resource()) && !in_array('timesheet', staff_role_resource()) && !in_array('upattendance1', staff_role_resource()) && !in_array('monthly_time', staff_role_resource()) && !in_array('overtime_req1', staff_role_resource())) {
+				$session->setFlashdata('unauthorized_module', lang('Dashboard.xin_error_unauthorized_module'));
 				return redirect()->to(site_url('erp/desk'));
 			}
 		}
 		$usession = $session->get('sup_username');
 		$xin_system = $SystemModel->where('setting_id', 1)->first();
-		$data['title'] = lang('Dashboard.xin_month_timesheet_title').' | '.$xin_system['application_name'];
+		$data['title'] = lang('Dashboard.xin_month_timesheet_title') . ' | ' . $xin_system['application_name'];
 		$data['path_url'] = 'empty';
 		$data['breadcrumbs'] = lang('Dashboard.xin_month_timesheet_title');
 
@@ -192,58 +196,58 @@ class Timesheet extends BaseController {
 		return view('erp/layout/pre_layout_main', $data); //page load
 	}
 	public function monthly_timesheet_filter()
-	{		
+	{
 		$RolesModel = new RolesModel();
 		$UsersModel = new UsersModel();
 		$SystemModel = new SystemModel();
 		$request = \Config\Services::request();
 		$session = \Config\Services::session();
-		
+
 		$usession = $session->get('sup_username');
 		$user_info = $UsersModel->where('user_id', $usession['sup_user_id'])->first();
-		if(!$session->has('sup_username')){ 
-			$session->setFlashdata('err_not_logged_in',lang('Dashboard.err_not_logged_in'));
+		if (!$session->has('sup_username')) {
+			$session->setFlashdata('err_not_logged_in', lang('Dashboard.err_not_logged_in'));
 			return redirect()->to(site_url('erp/login'));
 		}
-		if($user_info['user_type'] != 'company' && $user_info['user_type']!='staff'){
-			$session->setFlashdata('unauthorized_module',lang('Dashboard.xin_error_unauthorized_module'));
+		if ($user_info['user_type'] != 'company' && $user_info['user_type'] != 'staff') {
+			$session->setFlashdata('unauthorized_module', lang('Dashboard.xin_error_unauthorized_module'));
 			return redirect()->to(site_url('erp/desk'));
 		}
-		if($user_info['user_type'] != 'company'){
-			if(!in_array('monthly_time',staff_role_resource())) {
-				$session->setFlashdata('unauthorized_module',lang('Dashboard.xin_error_unauthorized_module'));
+		if ($user_info['user_type'] != 'company') {
+			if (!in_array('attendance', staff_role_resource()) && !in_array('timesheet', staff_role_resource()) && !in_array('upattendance1', staff_role_resource()) && !in_array('monthly_time', staff_role_resource()) && !in_array('overtime_req1', staff_role_resource())) {
+				$session->setFlashdata('unauthorized_module', lang('Dashboard.xin_error_unauthorized_module'));
 				return redirect()->to(site_url('erp/desk'));
 			}
 		}
 		$usession = $session->get('sup_username');
 		$xin_system = $SystemModel->where('setting_id', 1)->first();
-		$data['title'] = lang('Dashboard.xin_month_timesheet_title').' | '.$xin_system['application_name'];
-		$data['path_url'] = 'empty';
+		$data['title'] = lang('Dashboard.xin_month_timesheet_title') . ' | ' . $xin_system['application_name'];
+		$data['path_url'] = 'timesheet_monthly';
 		$data['breadcrumbs'] = lang('Dashboard.xin_month_timesheet_title');
 
 		$data['subview'] = view('erp/timesheet/timesheet_monthly', $data);
 		return view('erp/layout/layout_main', $data); //page load
 	}
 	public function timesheet_calendar()
-	{		
+	{
 		$RolesModel = new RolesModel();
 		$UsersModel = new UsersModel();
 		$SystemModel = new SystemModel();
 		$request = \Config\Services::request();
 		$session = \Config\Services::session();
-		
+
 		$usession = $session->get('sup_username');
 		$user_info = $UsersModel->where('user_id', $usession['sup_user_id'])->first();
-		if(!$session->has('sup_username')){ 
+		if (!$session->has('sup_username')) {
 			return redirect()->to(site_url('erp/login'));
 		}
-		if($user_info['user_type'] != 'company' && $user_info['user_type']!='staff'){
-			$session->setFlashdata('unauthorized_module',lang('Dashboard.xin_error_unauthorized_module'));
+		if ($user_info['user_type'] != 'company' && $user_info['user_type'] != 'staff') {
+			$session->setFlashdata('unauthorized_module', lang('Dashboard.xin_error_unauthorized_module'));
 			return redirect()->to(site_url('erp/desk'));
 		}
 		$usession = $session->get('sup_username');
 		$xin_system = $SystemModel->where('setting_id', 1)->first();
-		$data['title'] = lang('Employees.xin_employee_details').' | '.$xin_system['application_name'];
+		$data['title'] = lang('Employees.xin_employee_details') . ' | ' . $xin_system['application_name'];
 		$data['path_url'] = 'employee_details';
 		$data['breadcrumbs'] = lang('Employees.xin_employee_details');
 
@@ -251,47 +255,48 @@ class Timesheet extends BaseController {
 		return view('erp/layout/layout_main', $data); //page load
 	}
 	public function overtime_request()
-	{		
+	{
 		$RolesModel = new RolesModel();
 		$UsersModel = new UsersModel();
 		$SystemModel = new SystemModel();
 		$request = \Config\Services::request();
 		$session = \Config\Services::session();
-		
+
 		$usession = $session->get('sup_username');
 		$user_info = $UsersModel->where('user_id', $usession['sup_user_id'])->first();
-		if(!$session->has('sup_username')){ 
-			$session->setFlashdata('err_not_logged_in',lang('Dashboard.err_not_logged_in'));
+		if (!$session->has('sup_username')) {
+			$session->setFlashdata('err_not_logged_in', lang('Dashboard.err_not_logged_in'));
 			return redirect()->to(site_url('erp/login'));
 		}
-		if($user_info['user_type'] != 'company' && $user_info['user_type']!='staff'){
-			$session->setFlashdata('unauthorized_module',lang('Dashboard.xin_error_unauthorized_module'));
+		if ($user_info['user_type'] != 'company' && $user_info['user_type'] != 'staff') {
+			$session->setFlashdata('unauthorized_module', lang('Dashboard.xin_error_unauthorized_module'));
 			return redirect()->to(site_url('erp/desk'));
 		}
-		if($user_info['user_type'] != 'company'){
-			if(!in_array('overtime_req1',staff_role_resource())) {
-				$session->setFlashdata('unauthorized_module',lang('Dashboard.xin_error_unauthorized_module'));
+		if ($user_info['user_type'] != 'company') {
+			if (!in_array('attendance', staff_role_resource()) && !in_array('timesheet', staff_role_resource()) && !in_array('upattendance1', staff_role_resource()) && !in_array('monthly_time', staff_role_resource()) && !in_array('overtime_req1', staff_role_resource())) {
+				$session->setFlashdata('unauthorized_module', lang('Dashboard.xin_error_unauthorized_module'));
 				return redirect()->to(site_url('erp/desk'));
 			}
 		}
 		$usession = $session->get('sup_username');
 		$xin_system = $SystemModel->where('setting_id', 1)->first();
-		$data['title'] = lang('Dashboard.xin_overtime_request').' | '.$xin_system['application_name'];
+		$data['title'] = lang('Dashboard.xin_overtime_request') . ' | ' . $xin_system['application_name'];
 		$data['path_url'] = 'overtime_request';
 		$data['breadcrumbs'] = lang('Dashboard.xin_overtime_request');
 
 		$data['subview'] = view('erp/timesheet/timesheet_overtime_request', $data);
 		return view('erp/layout/layout_main', $data); //page load
 	}
-	
+
 	// record list
-	public function attendance_list() {
+	public function attendance_list()
+	{
 
 		$session = \Config\Services::session();
 		$usession = $session->get('sup_username');
-		if(!$session->has('sup_username')){ 
+		if (!$session->has('sup_username')) {
 			return redirect()->to(site_url('erp/login'));
-		}		
+		}
 		$RolesModel = new RolesModel();
 		$UsersModel = new UsersModel();
 		$SystemModel = new SystemModel();
@@ -300,16 +305,20 @@ class Timesheet extends BaseController {
 		$MainModel = new MainModel();
 		$StaffdetailsModel = new StaffdetailsModel();
 		$user_info = $UsersModel->where('user_id', $usession['sup_user_id'])->first();
-		if($user_info['user_type'] == 'staff'){
-			// Ambil semua data staff berdasarkan company_id si user staff
-			// (asumsinya staff_info-nya punya kolom company_id yang menunjuk ke user company)
-			$get_data = $UsersModel
-				->where('company_id', $user_info['company_id']) // ambil company_id dari staff
-				->where('user_type', 'staff')
-				->where('is_active', 1)
-				->findAll();
+		if ($user_info['user_type'] == 'staff') {
+			if (in_array('attendance', staff_role_resource()) || in_array('timesheet', staff_role_resource())) {
+				$get_data = $UsersModel
+					->where('company_id', $user_info['company_id'])
+					->where('user_type', 'staff')
+					->where('is_active', 1)
+					->findAll();
+			} else {
+				$get_data = $UsersModel
+					->where('user_id', $usession['sup_user_id'])
+					->where('is_active', 1)
+					->findAll();
+			}
 		} else {
-			// Jika user adalah company, tetap ambil semua staff di company tersebut
 			$get_data = $UsersModel
 				->where('company_id', $usession['sup_user_id'])
 				->where('user_type', 'staff')
@@ -319,8 +328,8 @@ class Timesheet extends BaseController {
 
 		$data = array();
 		$attendance_date = date('Y-m-d');
-		foreach($get_data as $r) {
-			
+		foreach ($get_data as $r) {
+
 			//
 			$get_day = strtotime($attendance_date);
 			$day = date('l', $get_day);
@@ -328,92 +337,92 @@ class Timesheet extends BaseController {
 			//$iuser_info = $UsersModel->where('user_id', $r['user_id'])->first();
 			$user_detail = $StaffdetailsModel->where('user_id', $r['user_id'])->first();
 			// shift info
-			$office_shift = $ShiftModel->where('office_shift_id',$user_detail['office_shift_id'])->first();
-			if($office_shift){
-				
-			if($day == 'Monday') {
-				if($office_shift['monday_in_time']==''){
-					$in_time = '00:00:00';
-					$out_time = '00:00:00';
-				} else {
-					$in_time = $office_shift['monday_in_time'];
-					$out_time = $office_shift['monday_out_time'];
+			$office_shift = $ShiftModel->where('office_shift_id', $user_detail['office_shift_id'])->first();
+			if ($office_shift) {
+
+				if ($day == 'Monday') {
+					if ($office_shift['monday_in_time'] == '') {
+						$in_time = '00:00:00';
+						$out_time = '00:00:00';
+					} else {
+						$in_time = $office_shift['monday_in_time'];
+						$out_time = $office_shift['monday_out_time'];
+					}
+				} else if ($day == 'Tuesday') {
+					if ($office_shift['tuesday_in_time'] == '') {
+						$in_time = '00:00:00';
+						$out_time = '00:00:00';
+					} else {
+						$in_time = $office_shift['tuesday_in_time'];
+						$out_time = $office_shift['tuesday_out_time'];
+					}
+				} else if ($day == 'Wednesday') {
+					if ($office_shift['wednesday_in_time'] == '') {
+						$in_time = '00:00:00';
+						$out_time = '00:00:00';
+					} else {
+						$in_time = $office_shift['wednesday_in_time'];
+						$out_time = $office_shift['wednesday_out_time'];
+					}
+				} else if ($day == 'Thursday') {
+					if ($office_shift['thursday_in_time'] == '') {
+						$in_time = '00:00:00';
+						$out_time = '00:00:00';
+					} else {
+						$in_time = $office_shift['thursday_in_time'];
+						$out_time = $office_shift['thursday_out_time'];
+					}
+				} else if ($day == 'Friday') {
+					if ($office_shift['friday_in_time'] == '') {
+						$in_time = '00:00:00';
+						$out_time = '00:00:00';
+					} else {
+						$in_time = $office_shift['friday_in_time'];
+						$out_time = $office_shift['friday_out_time'];
+					}
+				} else if ($day == 'Saturday') {
+					if ($office_shift['saturday_in_time'] == '') {
+						$in_time = '00:00:00';
+						$out_time = '00:00:00';
+					} else {
+						$in_time = $office_shift['saturday_in_time'];
+						$out_time = $office_shift['saturday_out_time'];
+					}
+				} else if ($day == 'Sunday') {
+					if ($office_shift['sunday_in_time'] == '') {
+						$in_time = '00:00:00';
+						$out_time = '00:00:00';
+					} else {
+						$in_time = $office_shift['sunday_in_time'];
+						$out_time = $office_shift['sunday_out_time'];
+					}
 				}
-			} else if($day == 'Tuesday') {
-				if($office_shift['tuesday_in_time']==''){
-					$in_time = '00:00:00';
-					$out_time = '00:00:00';
-				} else {
-					$in_time = $office_shift['tuesday_in_time'];
-					$out_time = $office_shift['tuesday_out_time'];
-				}
-			} else if($day == 'Wednesday') {
-				if($office_shift['wednesday_in_time']==''){
-					$in_time = '00:00:00';
-					$out_time = '00:00:00';
-				} else {
-					$in_time = $office_shift['wednesday_in_time'];
-					$out_time = $office_shift['wednesday_out_time'];
-				}
-			} else if($day == 'Thursday') {
-				if($office_shift['thursday_in_time']==''){
-					$in_time = '00:00:00';
-					$out_time = '00:00:00';
-				} else {
-					$in_time = $office_shift['thursday_in_time'];
-					$out_time = $office_shift['thursday_out_time'];
-				}
-			} else if($day == 'Friday') {
-				if($office_shift['friday_in_time']==''){
-					$in_time = '00:00:00';
-					$out_time = '00:00:00';
-				} else {
-					$in_time = $office_shift['friday_in_time'];
-					$out_time = $office_shift['friday_out_time'];
-				}
-			} else if($day == 'Saturday') {
-				if($office_shift['saturday_in_time']==''){
-					$in_time = '00:00:00';
-					$out_time = '00:00:00';
-				} else {
-					$in_time = $office_shift['saturday_in_time'];
-					$out_time = $office_shift['saturday_out_time'];
-				}
-			} else if($day == 'Sunday') {
-				if($office_shift['sunday_in_time']==''){
-					$in_time = '00:00:00';
-					$out_time = '00:00:00';
-				} else {
-					$in_time = $office_shift['sunday_in_time'];
-					$out_time = $office_shift['sunday_out_time'];
-				}
-			}
 			} else {
 				$in_time = '00:00:00';
 				$out_time = '00:00:00';
 			}
 			// check clock_in
-			$check_in_row = $MainModel->attendance_first_in_check($r['user_id'],$attendance_date);
-			if($check_in_row > 0){
+			$check_in_row = $MainModel->attendance_first_in_check($r['user_id'], $attendance_date);
+			if ($check_in_row > 0) {
 				// for clock-in
 				$attendance = $TimesheetModel->where('employee_id', $r['user_id'])->where('attendance_date', $attendance_date)->first();
 				// clock in time
 				$clock_in_time = strtotime($attendance['clock_in']);
 				$fclock_in = date("h:i a", $clock_in_time);
 				//time diff > total time late
-				$office_time_new = strtotime($in_time.' '.$attendance_date);
+				$office_time_new = strtotime($in_time . ' ' . $attendance_date);
 				$clock_in_time_new = strtotime($attendance['clock_in']);
-				$ioffice_time_new = date_create($in_time.' '.$attendance_date);
+				$ioffice_time_new = date_create($in_time . ' ' . $attendance_date);
 				$iclock_in_time = date_create($attendance['clock_in']);
-				if($clock_in_time_new <= $office_time_new) {
+				if ($clock_in_time_new <= $office_time_new) {
 					$total_time_l = '00:00';
 				} else {
-					$interval_late = date_diff($iclock_in_time, $ioffice_time_new);//$office_time_new->date_diff($office_time_new);
+					$interval_late = date_diff($iclock_in_time, $ioffice_time_new); //$office_time_new->date_diff($office_time_new);
 					$hours_l   = $interval_late->format('%h');
-					$minutes_l = $interval_late->format('%i');			
-					$total_time_l = $hours_l ."h ".$minutes_l."m";
+					$minutes_l = $interval_late->format('%i');
+					$total_time_l = $hours_l . "h " . $minutes_l . "m";
 				}
-				if($total_time_l=='') {
+				if ($total_time_l == '') {
 					$total_time_l = '00:00';
 				} else {
 					$total_time_l = $total_time_l;
@@ -425,53 +434,52 @@ class Timesheet extends BaseController {
 				$Trest = '';
 				$total_time_rs = '';
 				$hrs_old_int_res1 = '';
-				foreach ($total_hrs as $hour_work){		
+				foreach ($total_hrs as $hour_work) {
 					// total work			
-					$timee = $hour_work['total_work'].':00';
-					$str_time =$timee;
-		
+					$timee = $hour_work['total_work'] . ':00';
+					$str_time = $timee;
+
 					$str_time = preg_replace("/^([\d]{1,2})\:([\d]{2})$/", "00:$1:$2", $str_time);
-					
+
 					sscanf($str_time, "%d:%d:%d", $hours, $minutes, $seconds);
-					
+
 					$hrs_old_seconds = $hours * 3600 + $minutes * 60 + $seconds;
-					
+
 					$hrs_old_int1 += $hrs_old_seconds;
-					
-					$Total = gmdate("H:i", $hrs_old_int1);	
+
+					$Total = gmdate("H:i", $hrs_old_int1);
 				}
-				if($Total=='') {
+				if ($Total == '') {
 					$total_work = '00:00';
 				} else {
 					$total_work = $Total;
 				}
-				 
+
 				// total rest > 
 				$total_rest = $TimesheetModel->where('employee_id', $r['user_id'])->where('attendance_date', $attendance_date)->where('total_rest !=', '')->findAll();
-				foreach ($total_rest as $rest){			
+				foreach ($total_rest as $rest) {
 					// total rest
-					$str_time_rs = $rest['total_rest'].':00';
+					$str_time_rs = $rest['total_rest'] . ':00';
 					//$str_time_rs =$timee_rs;
-		
+
 					$str_time_rs = preg_replace("/^([\d]{1,2})\:([\d]{2})$/", "00:$1:$2", $str_time_rs);
-					
+
 					sscanf($str_time_rs, "%d:%d:%d", $hours_rs, $minutes_rs, $seconds_rs);
-					
+
 					$hrs_old_seconds_rs = $hours_rs * 3600 + $minutes_rs * 60 + $seconds_rs;
-					
+
 					$hrs_old_int_res1 = $hrs_old_seconds_rs;
-					
+
 					$total_time_rs = gmdate("H:i", $hrs_old_int_res1);
 				}
-			
+
 				// check attendance status
-				$status = '<span class="badge badge-light-success">'.$attendance['attendance_status'].'</span>';
-				if($total_time_rs=='') {
+				$status = '<span class="badge badge-light-success">' . $attendance['attendance_status'] . '</span>';
+				if ($total_time_rs == '') {
 					$Trest = '00:00';
 				} else {
 					$Trest = $total_time_rs;
 				}
-				
 			} else {
 				$fclock_in = '00:00';
 				$total_time_l = '00:00';
@@ -480,69 +488,68 @@ class Timesheet extends BaseController {
 				$view_info = '';
 				$fclock_in_ip = $fclock_in;
 				// ||leave check
-				$leave_date_chck = $MainModel->leave_date_check($r['user_id'],$attendance_date);
+				$leave_date_chck = $MainModel->leave_date_check($r['user_id'], $attendance_date);
 				// ||holiday check
 				$holiday_date_check = $MainModel->holiday_date_check($attendance_date);
-				if($office_shift){
-					if($office_shift['monday_in_time'] == '' && $day == 'Monday') {
-						$status = '<span class="badge badge-light-success">'.lang('Dashboard.left_holiday').'</span>';	
-					} else if($office_shift['tuesday_in_time'] == '' && $day == 'Tuesday') {
-						$status = '<span class="badge badge-light-success">'.lang('Dashboard.left_holiday').'</span>';	
-					} else if($office_shift['wednesday_in_time'] == '' && $day == 'Wednesday') {
-						$status = '<span class="badge badge-light-success">'.lang('Dashboard.left_holiday').'</span>';	
-					} else if($office_shift['thursday_in_time'] == '' && $day == 'Thursday') {
-						$status = '<span class="badge badge-light-success">'.lang('Dashboard.left_holiday').'</span>';	
-					} else if($office_shift['friday_in_time'] == '' && $day == 'Friday') {
-						$status = '<span class="badge badge-light-success">'.lang('Dashboard.left_holiday').'</span>';	
-					} else if($office_shift['saturday_in_time'] == '' && $day == 'Saturday') {
-						$status = '<span class="badge badge-light-success">'.lang('Dashboard.left_holiday').'</span>';	
-					} else if($office_shift['sunday_in_time'] == '' && $day == 'Sunday') {
-						$status = '<span class="badge badge-light-success">'.lang('Dashboard.left_holiday').'</span>';	
-					} else if($holiday_date_check['holiday_count'] > 0){ // holiday
-						$status = '<span class="badge badge-light-success">'.lang('Dashboard.left_holiday').'</span>';
-					} else if($leave_date_chck['leave_count'] > 0){ // on leave
-						$status = '<span class="badge badge-light-info">'.lang('Leave.left_on_leave').'</span>';
+				if ($office_shift) {
+					if ($office_shift['monday_in_time'] == '' && $day == 'Monday') {
+						$status = '<span class="badge badge-light-success">' . lang('Dashboard.left_holiday') . '</span>';
+					} else if ($office_shift['tuesday_in_time'] == '' && $day == 'Tuesday') {
+						$status = '<span class="badge badge-light-success">' . lang('Dashboard.left_holiday') . '</span>';
+					} else if ($office_shift['wednesday_in_time'] == '' && $day == 'Wednesday') {
+						$status = '<span class="badge badge-light-success">' . lang('Dashboard.left_holiday') . '</span>';
+					} else if ($office_shift['thursday_in_time'] == '' && $day == 'Thursday') {
+						$status = '<span class="badge badge-light-success">' . lang('Dashboard.left_holiday') . '</span>';
+					} else if ($office_shift['friday_in_time'] == '' && $day == 'Friday') {
+						$status = '<span class="badge badge-light-success">' . lang('Dashboard.left_holiday') . '</span>';
+					} else if ($office_shift['saturday_in_time'] == '' && $day == 'Saturday') {
+						$status = '<span class="badge badge-light-success">' . lang('Dashboard.left_holiday') . '</span>';
+					} else if ($office_shift['sunday_in_time'] == '' && $day == 'Sunday') {
+						$status = '<span class="badge badge-light-success">' . lang('Dashboard.left_holiday') . '</span>';
+					} else if ($holiday_date_check['holiday_count'] > 0) { // holiday
+						$status = '<span class="badge badge-light-success">' . lang('Dashboard.left_holiday') . '</span>';
+					} else if ($leave_date_chck['leave_count'] > 0) { // on leave
+						$status = '<span class="badge badge-light-info">' . lang('Leave.left_on_leave') . '</span>';
 					} else {
-						$status = '<span class="badge badge-light-danger">'.lang('Attendance.attendance_absent').'</span>';
+						$status = '<span class="badge badge-light-danger">' . lang('Attendance.attendance_absent') . '</span>';
 					}
 				} else {
-					$status = '<span class="badge badge-light-danger">'.lang('Users.xin_no_shift_assigned').'</span>';
+					$status = '<span class="badge badge-light-danger">' . lang('Users.xin_no_shift_assigned') . '</span>';
 				}
-				 
 			}
 			// if checkout||| limit-1
-			$check_out_row = $MainModel->attendance_first_out_check($r['user_id'],$attendance_date);
-			if($check_out_row>0){
+			$check_out_row = $MainModel->attendance_first_out_check($r['user_id'], $attendance_date);
+			if ($check_out_row > 0) {
 				/* early time */
-				$early_time = strtotime($out_time.' '.$attendance_date);
+				$early_time = strtotime($out_time . ' ' . $attendance_date);
 				// check clock in time
-				$first_out = $MainModel->attendance_first_out($r['user_id'],$attendance_date);
+				$first_out = $MainModel->attendance_first_out($r['user_id'], $attendance_date);
 				//$first_out = $TimesheetModel->where('employee_id', $r['user_id'])->where('attendance_date', $attendance_date)->orderBy('time_attendance_id', 'DESC')->limit(1)->first();
 				// clock out time
 				$clock_out = strtotime($first_out[0]->clock_out);
-				if ($first_out[0]->clock_out!='') {
+				if ($first_out[0]->clock_out != '') {
 					$clock_out2 = date("h:i a", $clock_out);
 					$fclock_out = $clock_out2;
 					//time diff > // early leaving
-					$early_new_time = strtotime($out_time.' '.$attendance_date);
+					$early_new_time = strtotime($out_time . ' ' . $attendance_date);
 					$clock_out_time_new = strtotime($first_out[0]->clock_out);
-					$ioffice_time_new = date_create($out_time.' '.$attendance_date);
+					$ioffice_time_new = date_create($out_time . ' ' . $attendance_date);
 					$iclock_in_time = date_create($first_out[0]->clock_out);
-					if($early_new_time <= $clock_out_time_new) {
+					if ($early_new_time <= $clock_out_time_new) {
 						$total_time_e = '00:00';
 					} else {
 						$interval_lateo = date_diff($ioffice_time_new, $iclock_in_time);
 						$hours_e   = $interval_lateo->format('%h');
-						$minutes_e = $interval_lateo->format('%i');			
-						$total_time_e = $hours_e ."h ".$minutes_e."m";
-					}	
+						$minutes_e = $interval_lateo->format('%i');
+						$total_time_e = $hours_e . "h " . $minutes_e . "m";
+					}
 				} else {
 					$clock_out2 =  '00:00';
 					$total_time_e = '00:00';
 					//$overtime2 = '00:00';
 					$fclock_out = $clock_out2;
 				}
-				$view_info = '<span data-toggle="tooltip" data-placement="top" data-state="primary" title="'.lang('Attendance.xin_attendance_details').'"><a target="_blank" href="'.site_url('erp/attendance-info').'/'.uencode($r['user_id']).'/'.uencode($attendance_date).'" target="_blank"><button type="button" class="btn icon-btn btn-sm btn-light-primary waves-effect waves-light"><i class="feather icon-arrow-right"></i></button></a></span>';
+				$view_info = '<span data-toggle="tooltip" data-placement="top" data-state="primary" title="' . lang('Attendance.xin_attendance_details') . '"><a target="_blank" href="' . site_url('erp/attendance-info') . '/' . uencode($r['user_id']) . '/' . uencode($attendance_date) . '" target="_blank"><button type="button" class="btn icon-btn btn-sm btn-light-primary waves-effect waves-light"><i class="feather icon-arrow-right"></i></button></a></span>';
 			} else {
 				$clock_out2 =  '00:00';
 				$total_time_e = '00:00';
@@ -550,20 +557,20 @@ class Timesheet extends BaseController {
 				$view_info = '';
 				$fclock_out = $clock_out2;
 			}
-			$employee_name = $r['first_name'].' '.$r['last_name'];
-			
-			
+			$employee_name = $r['first_name'] . ' ' . $r['last_name'];
+
+
 			$staff_name = '<div class="d-inline-block align-middle">
-				<img src="'.base_url().'/uploads/users/thumb/'.$r['profile_photo'].'" alt="user image" class="img-radius align-top m-r-15" style="width:40px;">
+				<img src="' . base_url() . '/uploads/users/thumb/' . $r['profile_photo'] . '" alt="user image" class="img-radius align-top m-r-15" style="width:40px;">
 				<div class="d-inline-block">
-					<h6 class="m-b-0">'.$employee_name.'</h6>
-					<p class="m-b-0">'.$r['email'].'</p>
+					<h6 class="m-b-0">' . $employee_name . '</h6>
+					<p class="m-b-0">' . $r['email'] . '</p>
 				</div>
 			</div>';
 			$links = '
-				'.$staff_name.'
+				' . $staff_name . '
 				<div class="overlay-edit">
-					'.$view_info.'
+					' . $view_info . '
 				</div>
 			';
 			$Trest = '';
@@ -578,69 +585,70 @@ class Timesheet extends BaseController {
 				$total_work,
 				//$Trest,				
 			);
-		}			
-			
+		}
+
 		$output = array(
-		   //"draw" => $draw,
-		   "data" => $data
+			//"draw" => $draw,
+			"data" => $data
 		);
 		echo json_encode($output);
 		exit();
 	}
 	// record list
-	public function update_attendance_list() {
+	public function update_attendance_list()
+	{
 
 		$request = \Config\Services::request();
 		$session = \Config\Services::session();
-		$usession = $session->get('sup_username');		
+		$usession = $session->get('sup_username');
 		$RolesModel = new RolesModel();
 		$UsersModel = new UsersModel();
 		$SystemModel = new SystemModel();
 		$TimesheetModel = new TimesheetModel();
 		$user_info = $UsersModel->where('user_id', $usession['sup_user_id'])->first();
-		if($user_info['user_type'] == 'staff'){
-			$get_data = $TimesheetModel->where('company_id',$user_info['company_id'])->orderBy('time_attendance_id', 'ASC')->findAll();
+		if ($user_info['user_type'] == 'staff') {
+			$get_data = $TimesheetModel->where('company_id', $user_info['company_id'])->orderBy('time_attendance_id', 'ASC')->findAll();
 		} else {
-			$get_data = $TimesheetModel->where('company_id',$usession['sup_user_id'])->orderBy('time_attendance_id', 'ASC')->findAll();
+			$get_data = $TimesheetModel->where('company_id', $usession['sup_user_id'])->orderBy('time_attendance_id', 'ASC')->findAll();
 		}
 		if ($this->request->getGet('user')) {
-			if($user_info['user_type'] == 'staff'){
+			if ($user_info['user_type'] == 'staff') {
 				$uid = $usession['sup_user_id'];
 			} else {
 				$uid = $this->request->getGet('user');
 			}
 			$date = $this->request->getGet('date');
-			$get_data = $TimesheetModel->where('employee_id',$uid)->where('attendance_date',$date)->findAll();
+			$get_data = $TimesheetModel->where('employee_id', $uid)->where('attendance_date', $date)->findAll();
 		}
 		$data = array();
-		
-          foreach($get_data as $r) {						
-		  		
-			if(in_array('upattendance3',staff_role_resource()) || $user_info['user_type'] == 'company') {	
-			$edit = '<span data-toggle="tooltip" data-placement="top" data-state="primary" title="'.lang('Main.xin_edit').'"><button type="button" class="btn icon-btn btn-sm btn-light-primary waves-effect waves-light" data-toggle="modal" data-target=".edit-modal-data" data-field_id="'. uencode($r['time_attendance_id']) . '"><i class="feather icon-edit"></i></button></span>';
+
+		foreach ($get_data as $r) {
+
+			if (in_array('upattendance3', staff_role_resource()) || $user_info['user_type'] == 'company') {
+				$edit = '<span data-toggle="tooltip" data-placement="top" data-state="primary" title="' . lang('Main.xin_edit') . '"><button type="button" class="btn icon-btn btn-sm btn-light-primary waves-effect waves-light" data-toggle="modal" data-target=".edit-modal-data" data-field_id="' . uencode($r['time_attendance_id']) . '"><i class="feather icon-edit"></i></button></span>';
 			} else {
 				$edit = '';
 			}
-			if(in_array('upattendance4',staff_role_resource()) || $user_info['user_type'] == 'company') {
-				$delete = '<span data-toggle="tooltip" data-placement="top" data-state="danger" title="'.lang('Main.xin_delete').'"><button type="button" class="btn icon-btn btn-sm btn-light-danger waves-effect waves-light delete" data-toggle="modal" data-target=".delete-modal" data-record-id="'. uencode($r['time_attendance_id']) . '"><i class="feather icon-trash-2"></i></button></span>';
+			if (in_array('upattendance4', staff_role_resource()) || $user_info['user_type'] == 'company') {
+				$delete = '<span data-toggle="tooltip" data-placement="top" data-state="danger" title="' . lang('Main.xin_delete') . '"><button type="button" class="btn icon-btn btn-sm btn-light-danger waves-effect waves-light delete" data-toggle="modal" data-target=".delete-modal" data-record-id="' . uencode($r['time_attendance_id']) . '"><i class="feather icon-trash-2"></i></button></span>';
 			} else {
 				$delete = '';
 			}
-			
+
 			//get user info
 			$iuser = $UsersModel->where('user_id', $r['employee_id'])->first();
-			if($iuser){
-				$uname = $iuser['first_name'].' '.$iuser['last_name'];
+			if ($iuser) {
+				$uname = $iuser['first_name'] . ' ' . $iuser['last_name'];
 				$profile_photo = $iuser['profile_photo'];
 				$email = $iuser['email'];
 				$fname = '<div class="d-inline-block align-middle">
-					<img src="'.base_url().'/uploads/users/thumb/'.$profile_photo.'" alt="user image" class="img-radius align-top m-r-15" style="width:40px;">
+					<img src="' . base_url() . '/uploads/users/thumb/' . $profile_photo . '" alt="user image" class="img-radius align-top m-r-15" style="width:40px;">
 					<div class="d-inline-block">
-						<h6 class="m-b-0">'.$uname.'</h6>
-						<p class="m-b-0">'.$email.'</p>
+						<h6 class="m-b-0">' . $uname . '</h6>
+						<p class="m-b-0">' . $email . '</p>
 					</div>
 				</div>';
-				$combhr = $edit.$delete;
+				$combhr = $edit . $delete;
 			} else {
 				$uname = '';
 				$email = '';
@@ -650,15 +658,15 @@ class Timesheet extends BaseController {
 			}
 			$clock_in_time = strtotime($r['clock_in']);
 			$fclckIn = date("h:i a", $clock_in_time);
-			
+
 			$clock_out_time = strtotime($r['clock_out']);
 			$fclckOut = date("h:i a", $clock_out_time);
-			$attendance_date = set_date_format($r['attendance_date']);	
+			$attendance_date = set_date_format($r['attendance_date']);
 			$ifname = '
-				'.$fname.'
+				' . $fname . '
 				<div class="overlay-edit">
-					'.$combhr.'
-				</div>';					 			  				
+					' . $combhr . '
+				</div>';
 			$data[] = array(
 				$ifname,
 				$attendance_date,
@@ -667,108 +675,110 @@ class Timesheet extends BaseController {
 				$r['total_work'],
 			);
 		}
-          $output = array(
-               "csrf_hash" => csrf_hash(),
-			   "data" => $data
-            );
+		$output = array(
+			"csrf_hash" => csrf_hash(),
+			"data" => $data
+		);
 		//  $output['csrf_hash'] = csrf_hash();	
-		  $this->output($output);
-         // echo json_encode($output);
-          exit();
-     }
+		$this->output($output);
+		// echo json_encode($output);
+		exit();
+	}
 	// record list
-	public function overtime_request_list() {
+	public function overtime_request_list()
+	{
 
 		$request = \Config\Services::request();
 		$session = \Config\Services::session();
-		$usession = $session->get('sup_username');		
+		$usession = $session->get('sup_username');
 		$RolesModel = new RolesModel();
 		$UsersModel = new UsersModel();
 		$SystemModel = new SystemModel();
 		$OvertimerequestModel = new OvertimerequestModel();
 		$user_info = $UsersModel->where('user_id', $usession['sup_user_id'])->first();
-		if($user_info['user_type'] == 'staff'){
-			$get_data = $OvertimerequestModel->where('staff_id',$usession['sup_user_id'])->orderBy('time_request_id', 'ASC')->findAll();
+		if ($user_info['user_type'] == 'staff') {
+			$get_data = $OvertimerequestModel->where('staff_id', $usession['sup_user_id'])->orderBy('time_request_id', 'ASC')->findAll();
 		} else {
-			$get_data = $OvertimerequestModel->where('company_id',$usession['sup_user_id'])->orderBy('time_request_id', 'ASC')->findAll();
+			$get_data = $OvertimerequestModel->where('company_id', $usession['sup_user_id'])->orderBy('time_request_id', 'ASC')->findAll();
 		}
 		$data = array();
-		
-          foreach($get_data as $r) {						
-		  			
-				if(in_array('overtime_req3',staff_role_resource()) || $user_info['user_type'] == 'company') {
-					$edit = '<span data-toggle="tooltip" data-placement="top" data-state="primary" title="'.lang('Main.xin_edit').'"><button type="button" class="btn icon-btn btn-sm btn-light-primary waves-effect waves-light" data-toggle="modal" data-target=".edit-modal-data" data-field_id="'. uencode($r['time_request_id']) . '"><i class="feather icon-edit"></i></button></span>';
-				} else {
-					$edit = '';
-				}
-				if(in_array('overtime_req4',staff_role_resource()) || $user_info['user_type'] == 'company') {
-					$delete = '<span data-toggle="tooltip" data-placement="top" data-state="danger" title="'.lang('Main.xin_delete').'"><button type="button" class="btn icon-btn btn-sm btn-light-danger waves-effect waves-light delete" data-toggle="modal" data-target=".delete-modal" data-record-id="'. uencode($r['time_request_id']) . '"><i class="feather icon-trash-2"></i></button></span>';
-				} else {
-					$delete = '';
-				}
-				
-				//get user info
-				$iuser = $UsersModel->where('user_id', $r['staff_id'])->first();
-				if($iuser){
-					$uname = $iuser['first_name'].' '.$iuser['last_name'];
-					$fname = '<div class="d-inline-block align-middle">
-						<img src="'.base_url().'/uploads/users/thumb/'.$iuser['profile_photo'].'" alt="user image" class="img-radius align-top m-r-15" style="width:40px;">
+
+		foreach ($get_data as $r) {
+
+			if (in_array('overtime_req3', staff_role_resource()) || $user_info['user_type'] == 'company') {
+				$edit = '<span data-toggle="tooltip" data-placement="top" data-state="primary" title="' . lang('Main.xin_edit') . '"><button type="button" class="btn icon-btn btn-sm btn-light-primary waves-effect waves-light" data-toggle="modal" data-target=".edit-modal-data" data-field_id="' . uencode($r['time_request_id']) . '"><i class="feather icon-edit"></i></button></span>';
+			} else {
+				$edit = '';
+			}
+			if (in_array('overtime_req4', staff_role_resource()) || $user_info['user_type'] == 'company') {
+				$delete = '<span data-toggle="tooltip" data-placement="top" data-state="danger" title="' . lang('Main.xin_delete') . '"><button type="button" class="btn icon-btn btn-sm btn-light-danger waves-effect waves-light delete" data-toggle="modal" data-target=".delete-modal" data-record-id="' . uencode($r['time_request_id']) . '"><i class="feather icon-trash-2"></i></button></span>';
+			} else {
+				$delete = '';
+			}
+
+			//get user info
+			$iuser = $UsersModel->where('user_id', $r['staff_id'])->first();
+			if ($iuser) {
+				$uname = $iuser['first_name'] . ' ' . $iuser['last_name'];
+				$fname = '<div class="d-inline-block align-middle">
+						<img src="' . base_url() . '/uploads/users/thumb/' . $iuser['profile_photo'] . '" alt="user image" class="img-radius align-top m-r-15" style="width:40px;">
 						<div class="d-inline-block">
-							<h6 class="m-b-0">'.$uname.'</h6>
-							<p class="m-b-0">'.$iuser['email'].'</p>
+							<h6 class="m-b-0">' . $uname . '</h6>
+							<p class="m-b-0">' . $iuser['email'] . '</p>
 						</div>
 					</div>';
-					$combhr = $edit.$delete;
-				} else {
-					$combhr = $delete;	
-					$fname = lang('Users.xin_user_data_removed');
-				}
-				$clock_in_time = strtotime($r['clock_in']);
-				$fclckIn = date("h:i a", $clock_in_time);
-				
-				$clock_out_time = strtotime($r['clock_out']);
-				$fclckOut = date("h:i a", $clock_out_time);
-				$attendance_date = set_date_format($r['request_date']);	
-				// status
-				if($r['is_approved'] == 0){
-					$status = '<span class="badge badge-light-warning">'.lang('Main.xin_pending').'</span>';
-				} else if($r['is_approved'] == 1){
-					$status = '<span class="badge badge-light-success">'.lang('Main.xin_accepted').'</span>';
-				} else {
-					$status = '<span class="badge badge-light-danger">'.lang('Main.xin_rejected').'</span>';
-				}
-				$ifname = '
-					'.$fname.'
-					<div class="overlay-edit">
-						'.$combhr.'
-					</div>';					 			  				
-				$data[] = array(
-					$ifname,
-					$attendance_date,
-					$fclckIn,
-					$fclckOut,
-					$r['total_hours'],
-					$status
-				);
+				$combhr = $edit . $delete;
+			} else {
+				$combhr = $delete;
+				$fname = lang('Users.xin_user_data_removed');
 			}
-          $output = array(
-               "csrf_hash" => csrf_hash(),
-			   "data" => $data
-            );
+			$clock_in_time = strtotime($r['clock_in']);
+			$fclckIn = date("h:i a", $clock_in_time);
+
+			$clock_out_time = strtotime($r['clock_out']);
+			$fclckOut = date("h:i a", $clock_out_time);
+			$attendance_date = set_date_format($r['request_date']);
+			// status
+			if ($r['is_approved'] == 0) {
+				$status = '<span class="badge badge-light-warning">' . lang('Main.xin_pending') . '</span>';
+			} else if ($r['is_approved'] == 1) {
+				$status = '<span class="badge badge-light-success">' . lang('Main.xin_accepted') . '</span>';
+			} else {
+				$status = '<span class="badge badge-light-danger">' . lang('Main.xin_rejected') . '</span>';
+			}
+			$ifname = '
+					' . $fname . '
+					<div class="overlay-edit">
+						' . $combhr . '
+					</div>';
+			$data[] = array(
+				$ifname,
+				$attendance_date,
+				$fclckIn,
+				$fclckOut,
+				$r['total_hours'],
+				$status
+			);
+		}
+		$output = array(
+			"csrf_hash" => csrf_hash(),
+			"data" => $data
+		);
 		//  $output['csrf_hash'] = csrf_hash();	
-		  $this->output($output);
-         // echo json_encode($output);
-          exit();
-     }
+		$this->output($output);
+		// echo json_encode($output);
+		exit();
+	}
 	// |||add record|||
-	public function add_attendance() {
-			
+	public function add_attendance()
+	{
+
 		$validation =  \Config\Services::validation();
 		$session = \Config\Services::session();
 		$request = \Config\Services::request();
-		$usession = $session->get('sup_username');	
+		$usession = $session->get('sup_username');
 		if ($this->request->getPost('type') === 'add_record') {
-			$Return = array('result'=>'', 'error'=>'', 'csrf_hash'=>'');
+			$Return = array('result' => '', 'error' => '', 'csrf_hash' => '');
 			$Return['csrf_hash'] = csrf_hash();
 			// set rules
 			// yang diubahhhhhhhhhhhhh
@@ -798,42 +808,42 @@ class Timesheet extends BaseController {
 					]
 				]
 			];
-			
-			if(!$this->validate($rules)){
+
+			if (!$this->validate($rules)) {
 				$ruleErrors = [
 					"attendance_date_m" => $validation->getError('attendance_date_m'),
 					"clock_in_m" => $validation->getError('clock_in_m'),
 					"clock_out_m" => $validation->getError('clock_out_m')
-                ];
-				foreach($ruleErrors as $err){
+				];
+				foreach ($ruleErrors as $err) {
 					$Return['error'] = $err;
-					if($Return['error']!=''){
+					if ($Return['error'] != '') {
 						$this->output($Return);
 					}
 				}
 			} else {
-				$attendance_date = $this->request->getPost('attendance_date_m',FILTER_SANITIZE_STRING);
-				$clock_in = $this->request->getPost('clock_in_m',FILTER_SANITIZE_STRING);
-				$clock_out = $this->request->getPost('clock_out_m',FILTER_SANITIZE_STRING);
-				
+				$attendance_date = $this->request->getPost('attendance_date_m', FILTER_SANITIZE_STRING);
+				$clock_in = $this->request->getPost('clock_in_m', FILTER_SANITIZE_STRING);
+				$clock_out = $this->request->getPost('clock_out_m', FILTER_SANITIZE_STRING);
+
 				$UsersModel = new UsersModel();
 				$user_info = $UsersModel->where('user_id', $usession['sup_user_id'])->first();
-				$employee_id = $this->request->getPost('employee_id',FILTER_SANITIZE_STRING);
-				if($user_info['user_type'] == 'staff'){
+				$employee_id = $this->request->getPost('employee_id', FILTER_SANITIZE_STRING);
+				if ($user_info['user_type'] == 'staff') {
 					$company_id = $user_info['company_id'];
 				} else {
 					$company_id = $usession['sup_user_id'];
 				}
-				$clock_in2 = $attendance_date.' '.$clock_in.':00';
-				$clock_out2 = $attendance_date.' '.$clock_out.':00';
-				
+				$clock_in2 = $attendance_date . ' ' . $clock_in . ':00';
+				$clock_out2 = $attendance_date . ' ' . $clock_out . ':00';
+
 				$total_work_cin = date_create($clock_in2);
 				$total_work_cout = date_create($clock_out2);
 				$interval_cin = date_diff($total_work_cin, $total_work_cout);
 				$hours_in   = $interval_cin->format('%h');
-				$minutes_in = $interval_cin->format('%i');			
-				$total_work = $hours_in .":".$minutes_in;
-					
+				$minutes_in = $interval_cin->format('%i');
+				$total_work = $hours_in . ":" . $minutes_in;
+
 				$data = [
 					'company_id' => $company_id,
 					'employee_id'  => $employee_id,
@@ -855,14 +865,14 @@ class Timesheet extends BaseController {
 					'attendance_status'  => 'Present',
 				];
 				$TimesheetModel = new TimesheetModel();
-				$result = $TimesheetModel->insert($data);	
-				$Return['csrf_hash'] = csrf_hash();	
+				$result = $TimesheetModel->insert($data);
+				$Return['csrf_hash'] = csrf_hash();
 				if ($result == TRUE) {
 					$Return['result'] = lang('Success.ci_attendance_added_msg');
 					// --- TRACKER ---
-    				log_user_action('Add Manual Attendance', 'ci_timesheet', null, 'Menambahkan absensi manual untuk staff ID: ' . $employee_id);
+					log_user_action('Add Manual Attendance', 'ci_timesheet', null, 'Menambahkan absensi manual untuk staff ID: ' . $employee_id);
 				} else {
-					$Return['error'] = lang('Main.xin_error_msg').' Error';
+					$Return['error'] = lang('Main.xin_error_msg') . ' Error';
 				}
 				$this->output($Return);
 				exit;
@@ -872,16 +882,17 @@ class Timesheet extends BaseController {
 			$this->output($Return);
 			exit;
 		}
-	} 
+	}
 	// |||add record|||
-	public function add_overtime() {
-			
+	public function add_overtime()
+	{
+
 		$validation =  \Config\Services::validation();
 		$session = \Config\Services::session();
 		$request = \Config\Services::request();
-		$usession = $session->get('sup_username');	
+		$usession = $session->get('sup_username');
 		if ($this->request->getPost('type') === 'add_record') {
-			$Return = array('result'=>'', 'error'=>'', 'csrf_hash'=>'');
+			$Return = array('result' => '', 'error' => '', 'csrf_hash' => '');
 			$Return['csrf_hash'] = csrf_hash();
 			// set rules
 			$rules = [
@@ -910,45 +921,45 @@ class Timesheet extends BaseController {
 					]
 				]
 			];
-			
-			if(!$this->validate($rules)){
+
+			if (!$this->validate($rules)) {
 				$ruleErrors = [
 					"attendance_date_m" => $validation->getError('attendance_date_m'),
 					"clock_in_m" => $validation->getError('clock_in_m'),
 					"clock_out_m" => $validation->getError('clock_out_m'),
 					"reason" => $validation->getError('reason')
-                ];
-				foreach($ruleErrors as $err){
+				];
+				foreach ($ruleErrors as $err) {
 					$Return['error'] = $err;
-					if($Return['error']!=''){
+					if ($Return['error'] != '') {
 						$this->output($Return);
 					}
 				}
 			} else {
-				$attendance_date = $this->request->getPost('attendance_date_m',FILTER_SANITIZE_STRING);
-				$clock_in = $this->request->getPost('clock_in_m',FILTER_SANITIZE_STRING);
-				$clock_out = $this->request->getPost('clock_out_m',FILTER_SANITIZE_STRING);
-				$reason = $this->request->getPost('reason',FILTER_SANITIZE_STRING);
-				
+				$attendance_date = $this->request->getPost('attendance_date_m', FILTER_SANITIZE_STRING);
+				$clock_in = $this->request->getPost('clock_in_m', FILTER_SANITIZE_STRING);
+				$clock_out = $this->request->getPost('clock_out_m', FILTER_SANITIZE_STRING);
+				$reason = $this->request->getPost('reason', FILTER_SANITIZE_STRING);
+
 				$UsersModel = new UsersModel();
 				$user_info = $UsersModel->where('user_id', $usession['sup_user_id'])->first();
-				if($user_info['user_type'] == 'staff'){
+				if ($user_info['user_type'] == 'staff') {
 					$company_id = $user_info['company_id'];
 					$employee_id = $usession['sup_user_id'];
 				} else {
 					$company_id = $usession['sup_user_id'];
-					$employee_id = $this->request->getPost('employee_id',FILTER_SANITIZE_STRING);
+					$employee_id = $this->request->getPost('employee_id', FILTER_SANITIZE_STRING);
 				}
-				$clock_in2 = $attendance_date.' '.$clock_in.':00';
-				$clock_out2 = $attendance_date.' '.$clock_out.':00';
-				
+				$clock_in2 = $attendance_date . ' ' . $clock_in . ':00';
+				$clock_out2 = $attendance_date . ' ' . $clock_out . ':00';
+
 				$total_work_cin = date_create($clock_in2);
 				$total_work_cout = date_create($clock_out2);
 				$interval_cin = date_diff($total_work_cin, $total_work_cout);
 				$hours_in   = $interval_cin->format('%h');
-				$minutes_in = $interval_cin->format('%i');			
-				$total_work = $hours_in .":".$minutes_in;
-					
+				$minutes_in = $interval_cin->format('%i');
+				$total_work = $hours_in . ":" . $minutes_in;
+
 				$data = [
 					'company_id' => $company_id,
 					'staff_id'  => $employee_id,
@@ -962,12 +973,12 @@ class Timesheet extends BaseController {
 					'created_at'  => date('d-m-Y h:i:s')
 				];
 				$OvertimerequestModel = new OvertimerequestModel();
-				$result = $OvertimerequestModel->insert($data);	
-				$Return['csrf_hash'] = csrf_hash();	
+				$result = $OvertimerequestModel->insert($data);
+				$Return['csrf_hash'] = csrf_hash();
 				if ($result == TRUE) {
 					$Return['result'] = lang('Success.ci_overtime_added_msg');
 				} else {
-					$Return['error'] = lang('Main.xin_error_msg').' Error';
+					$Return['error'] = lang('Main.xin_error_msg') . ' Error';
 				}
 				$this->output($Return);
 				exit;
@@ -977,16 +988,17 @@ class Timesheet extends BaseController {
 			$this->output($Return);
 			exit;
 		}
-	} 
+	}
 	// |||edit record|||
-	public function update_attendance_record() {
-			
+	public function update_attendance_record()
+	{
+
 		$validation =  \Config\Services::validation();
 		$session = \Config\Services::session();
 		$request = \Config\Services::request();
-		$usession = $session->get('sup_username');	
+		$usession = $session->get('sup_username');
 		if ($this->request->getPost('type') === 'edit_record') {
-			$Return = array('result'=>'', 'error'=>'', 'csrf_hash'=>'');
+			$Return = array('result' => '', 'error' => '', 'csrf_hash' => '');
 			$Return['csrf_hash'] = csrf_hash();
 			// set rules
 			$rules = [
@@ -1009,43 +1021,43 @@ class Timesheet extends BaseController {
 					]
 				]
 			];
-			
-			if(!$this->validate($rules)){
+
+			if (!$this->validate($rules)) {
 				$ruleErrors = [
 					"attendance_date_m" => $validation->getError('attendance_date_m'),
 					"clock_in_m" => $validation->getError('clock_in_m'),
 					"clock_out_m" => $validation->getError('clock_out_m')
-                ];
-				foreach($ruleErrors as $err){
+				];
+				foreach ($ruleErrors as $err) {
 					$Return['error'] = $err;
-					if($Return['error']!=''){
+					if ($Return['error'] != '') {
 						$this->output($Return);
 					}
 				}
 			} else {
-				$attendance_date = $this->request->getPost('attendance_date_m',FILTER_SANITIZE_STRING);
-				$clock_in = $this->request->getPost('clock_in_m',FILTER_SANITIZE_STRING);
-				$clock_out = $this->request->getPost('clock_out_m',FILTER_SANITIZE_STRING);
-				$id = udecode($this->request->getPost('token',FILTER_SANITIZE_STRING));
+				$attendance_date = $this->request->getPost('attendance_date_m', FILTER_SANITIZE_STRING);
+				$clock_in = $this->request->getPost('clock_in_m', FILTER_SANITIZE_STRING);
+				$clock_out = $this->request->getPost('clock_out_m', FILTER_SANITIZE_STRING);
+				$id = udecode($this->request->getPost('token', FILTER_SANITIZE_STRING));
 				$UsersModel = new UsersModel();
 				$user_info = $UsersModel->where('user_id', $usession['sup_user_id'])->first();
-				if($user_info['user_type'] == 'staff'){
+				if ($user_info['user_type'] == 'staff') {
 					$company_id = $user_info['company_id'];
 					$employee_id = $usession['sup_user_id'];
 				} else {
 					$company_id = $usession['sup_user_id'];
-					$employee_id = $this->request->getPost('employee_id',FILTER_SANITIZE_STRING);
+					$employee_id = $this->request->getPost('employee_id', FILTER_SANITIZE_STRING);
 				}
-				$clock_in2 = $attendance_date.' '.$clock_in.':00';
-				$clock_out2 = $attendance_date.' '.$clock_out.':00';
-				
+				$clock_in2 = $attendance_date . ' ' . $clock_in . ':00';
+				$clock_out2 = $attendance_date . ' ' . $clock_out . ':00';
+
 				$total_work_cin = date_create($clock_in2);
 				$total_work_cout = date_create($clock_out2);
 				$interval_cin = date_diff($total_work_cin, $total_work_cout);
 				$hours_in   = $interval_cin->format('%h');
-				$minutes_in = $interval_cin->format('%i');			
-				$total_work = $hours_in .":".$minutes_in;
-					
+				$minutes_in = $interval_cin->format('%i');
+				$total_work = $hours_in . ":" . $minutes_in;
+
 				$data = [
 					'company_id' => $company_id,
 					'employee_id'  => $employee_id,
@@ -1059,12 +1071,12 @@ class Timesheet extends BaseController {
 					'attendance_status'  => 'Present',
 				];
 				$TimesheetModel = new TimesheetModel();
-				$result = $TimesheetModel->update($id, $data);	
-				$Return['csrf_hash'] = csrf_hash();	
+				$result = $TimesheetModel->update($id, $data);
+				$Return['csrf_hash'] = csrf_hash();
 				if ($result == TRUE) {
 					$Return['result'] = lang('Success.ci_attendance_updated_msg');
 				} else {
-					$Return['error'] = lang('Main.xin_error_msg').' Error';
+					$Return['error'] = lang('Main.xin_error_msg') . ' Error';
 				}
 				$this->output($Return);
 				exit;
@@ -1074,16 +1086,17 @@ class Timesheet extends BaseController {
 			$this->output($Return);
 			exit;
 		}
-	} 
+	}
 	// |||edit record|||
-	public function update_overtime_record() {
-			
+	public function update_overtime_record()
+	{
+
 		$validation =  \Config\Services::validation();
 		$session = \Config\Services::session();
 		$request = \Config\Services::request();
-		$usession = $session->get('sup_username');	
+		$usession = $session->get('sup_username');
 		if ($this->request->getPost('type') === 'edit_record') {
-			$Return = array('result'=>'', 'error'=>'', 'csrf_hash'=>'');
+			$Return = array('result' => '', 'error' => '', 'csrf_hash' => '');
 			$Return['csrf_hash'] = csrf_hash();
 			// set rules
 			$rules = [
@@ -1112,45 +1125,45 @@ class Timesheet extends BaseController {
 					]
 				]
 			];
-			
-			if(!$this->validate($rules)){
+
+			if (!$this->validate($rules)) {
 				$ruleErrors = [
 					"attendance_date_m" => $validation->getError('attendance_date_m'),
 					"clock_in_m" => $validation->getError('clock_in_m'),
 					"clock_out_m" => $validation->getError('clock_out_m'),
 					"reason" => $validation->getError('reason')
-                ];
-				foreach($ruleErrors as $err){
+				];
+				foreach ($ruleErrors as $err) {
 					$Return['error'] = $err;
-					if($Return['error']!=''){
+					if ($Return['error'] != '') {
 						$this->output($Return);
 					}
 				}
 			} else {
-				$attendance_date = $this->request->getPost('attendance_date_m',FILTER_SANITIZE_STRING);
-				$clock_in = $this->request->getPost('clock_in_m',FILTER_SANITIZE_STRING);
-				$clock_out = $this->request->getPost('clock_out_m',FILTER_SANITIZE_STRING);
-				$reason = $this->request->getPost('reason',FILTER_SANITIZE_STRING);
-				$status = $this->request->getPost('status',FILTER_SANITIZE_STRING);
-				$id = udecode($this->request->getPost('token',FILTER_SANITIZE_STRING));
+				$attendance_date = $this->request->getPost('attendance_date_m', FILTER_SANITIZE_STRING);
+				$clock_in = $this->request->getPost('clock_in_m', FILTER_SANITIZE_STRING);
+				$clock_out = $this->request->getPost('clock_out_m', FILTER_SANITIZE_STRING);
+				$reason = $this->request->getPost('reason', FILTER_SANITIZE_STRING);
+				$status = $this->request->getPost('status', FILTER_SANITIZE_STRING);
+				$id = udecode($this->request->getPost('token', FILTER_SANITIZE_STRING));
 				$UsersModel = new UsersModel();
 				$user_info = $UsersModel->where('user_id', $usession['sup_user_id'])->first();
-				if($user_info['user_type'] == 'staff'){
+				if ($user_info['user_type'] == 'staff') {
 					$company_id = $user_info['company_id'];
 					$employee_id = $usession['sup_user_id'];
 				} else {
 					$company_id = $usession['sup_user_id'];
-					$employee_id = $this->request->getPost('employee_id',FILTER_SANITIZE_STRING);
+					$employee_id = $this->request->getPost('employee_id', FILTER_SANITIZE_STRING);
 				}
-				$clock_in2 = $attendance_date.' '.$clock_in.':00';
-				$clock_out2 = $attendance_date.' '.$clock_out.':00';
-				
+				$clock_in2 = $attendance_date . ' ' . $clock_in . ':00';
+				$clock_out2 = $attendance_date . ' ' . $clock_out . ':00';
+
 				$total_work_cin = date_create($clock_in2);
 				$total_work_cout = date_create($clock_out2);
 				$interval_cin = date_diff($total_work_cin, $total_work_cout);
 				$hours_in   = $interval_cin->format('%h');
-				$minutes_in = $interval_cin->format('%i');			
-				$total_work = $hours_in .":".$minutes_in;
+				$minutes_in = $interval_cin->format('%i');
+				$total_work = $hours_in . ":" . $minutes_in;
 				$data = [
 					'company_id' => $company_id,
 					'staff_id'  => $employee_id,
@@ -1162,12 +1175,12 @@ class Timesheet extends BaseController {
 					'is_approved'  => $status
 				];
 				$OvertimerequestModel = new OvertimerequestModel();
-				$result = $OvertimerequestModel->update($id, $data);	
-				$Return['csrf_hash'] = csrf_hash();	
+				$result = $OvertimerequestModel->update($id, $data);
+				$Return['csrf_hash'] = csrf_hash();
 				if ($result == TRUE) {
 					$Return['result'] = lang('Success.ci_overtime_updated_msg');
 				} else {
-					$Return['error'] = lang('Main.xin_error_msg').' Error';
+					$Return['error'] = lang('Main.xin_error_msg') . ' Error';
 				}
 				$this->output($Return);
 				exit;
@@ -1177,20 +1190,20 @@ class Timesheet extends BaseController {
 			$this->output($Return);
 			exit;
 		}
-	} 
+	}
 	// read record
 	public function update_attendance_add()
 	{
 		$session = \Config\Services::session();
 		$request = \Config\Services::request();
-		if(!$session->has('sup_username')){ 
+		if (!$session->has('sup_username')) {
 			return redirect()->to(site_url('erp/login'));
 		}
 		$id = $request->getGet('field_id');
 		$data = [
-				'field_id' => $id,
-			];
-		if($session->has('sup_username')){
+			'field_id' => $id,
+		];
+		if ($session->has('sup_username')) {
 			return view('erp/timesheet/dialog_attendance', $data);
 		} else {
 			return redirect()->to(site_url('erp/login'));
@@ -1201,29 +1214,30 @@ class Timesheet extends BaseController {
 	{
 		$session = \Config\Services::session();
 		$request = \Config\Services::request();
-		if(!$session->has('sup_username')){ 
+		if (!$session->has('sup_username')) {
 			return redirect()->to(site_url('erp/login'));
 		}
 		$id = $request->getGet('field_id');
 		$data = [
-				'field_id' => $id,
-			];
-		if($session->has('sup_username')){
+			'field_id' => $id,
+		];
+		if ($session->has('sup_username')) {
 			return view('erp/timesheet/dialog_overtime_request', $data);
 		} else {
 			return redirect()->to(site_url('erp/login'));
 		}
 	}
 	// delete record
-	public function delete_overtime() {
-		
-		if($this->request->getPost('type')=='delete_record') {
+	public function delete_overtime()
+	{
+
+		if ($this->request->getPost('type') == 'delete_record') {
 			/* Define return | here result is used to return user data and error for error message */
-			$Return = array('result'=>'', 'error'=>'', 'csrf_hash'=>'');
+			$Return = array('result' => '', 'error' => '', 'csrf_hash' => '');
 			$session = \Config\Services::session();
 			$request = \Config\Services::request();
 			$usession = $session->get('sup_username');
-			$id = udecode($this->request->getPost('_token',FILTER_SANITIZE_STRING));
+			$id = udecode($this->request->getPost('_token', FILTER_SANITIZE_STRING));
 			$Return['csrf_hash'] = csrf_hash();
 			$OvertimerequestModel = new OvertimerequestModel();
 			$result = $OvertimerequestModel->where('time_request_id', $id)->delete($id);
@@ -1235,27 +1249,28 @@ class Timesheet extends BaseController {
 			$this->output($Return);
 		}
 	}
-	public function staff_working_status_chart() {
-		
+	public function staff_working_status_chart()
+	{
+
 		$session = \Config\Services::session();
 		$usession = $session->get('sup_username');
-				
+
 		$RolesModel = new RolesModel();
 		$UsersModel = new UsersModel();
-		$SystemModel = new SystemModel();		
+		$SystemModel = new SystemModel();
 		$TimesheetModel = new TimesheetModel();
 		$user_info = $UsersModel->where('user_id', $usession['sup_user_id'])->first();
 		$current_date = date('Y-m-d');
-		if($user_info['user_type'] == 'staff'){
-			$total_staff = $UsersModel->where('company_id', $user_info['company_id'])->where('user_type','staff')->countAllResults();
-			$working = $TimesheetModel->where('company_id',$user_info['company_id'])->where('attendance_date', $current_date)->countAllResults();
+		if ($user_info['user_type'] == 'staff') {
+			$total_staff = $UsersModel->where('company_id', $user_info['company_id'])->where('user_type', 'staff')->countAllResults();
+			$working = $TimesheetModel->where('company_id', $user_info['company_id'])->where('attendance_date', $current_date)->countAllResults();
 		} else {
-			$total_staff = $UsersModel->where('company_id', $usession['sup_user_id'])->where('user_type','staff')->countAllResults();
-			$working = $TimesheetModel->where('company_id',$usession['sup_user_id'])->where('attendance_date', $current_date)->countAllResults();
+			$total_staff = $UsersModel->where('company_id', $usession['sup_user_id'])->where('user_type', 'staff')->countAllResults();
+			$working = $TimesheetModel->where('company_id', $usession['sup_user_id'])->where('attendance_date', $current_date)->countAllResults();
 		}
 		/* Define return | here result is used to return user data and error for error message */
-		$Return = array('absent'=>'', 'working'=>'','absent_label'=>'', 'working_label'=>'');
-		
+		$Return = array('absent' => '', 'working' => '', 'absent_label' => '', 'working_label' => '');
+
 		// get actual data
 		//$employee_w = $working / $total_staff * 100;
 		// absent
@@ -1272,22 +1287,23 @@ class Timesheet extends BaseController {
 		exit;
 	}
 	// delete record
-	public function delete_attendance() {
-		
-		if($this->request->getPost('type')=='delete_record') {
+	public function delete_attendance()
+	{
+
+		if ($this->request->getPost('type') == 'delete_record') {
 			/* Define return | here result is used to return user data and error for error message */
-			$Return = array('result'=>'', 'error'=>'', 'csrf_hash'=>'');
+			$Return = array('result' => '', 'error' => '', 'csrf_hash' => '');
 			$session = \Config\Services::session();
 			$request = \Config\Services::request();
 			$usession = $session->get('sup_username');
-			$id = udecode($this->request->getPost('_token',FILTER_SANITIZE_STRING));
+			$id = udecode($this->request->getPost('_token', FILTER_SANITIZE_STRING));
 			$Return['csrf_hash'] = csrf_hash();
 			$TimesheetModel = new TimesheetModel();
 			$result = $TimesheetModel->where('time_attendance_id', $id)->delete($id);
 			if ($result == TRUE) {
 				$Return['result'] = lang('Success.ci_attendance_deleted_msg');
 				// --- TRACKER ---
-    			log_user_action('Delete Attendance', 'ci_timesheet', $id, 'Menghapus data absensi.');
+				log_user_action('Delete Attendance', 'ci_timesheet', $id, 'Menghapus data absensi.');
 			} else {
 				$Return['error'] = lang('Main.xin_error_msg');
 			}
@@ -1295,42 +1311,43 @@ class Timesheet extends BaseController {
 		}
 	}
 	// set clock in - clock out > attendance
-	public function set_clocking() {
-		
+	public function set_clocking()
+	{
+
 		$validation =  \Config\Services::validation();
 		$session = \Config\Services::session();
 		$request = \Config\Services::request();
-		$usession = $session->get('sup_username');	
+		$usession = $session->get('sup_username');
 		if ($this->request->getPost('type') === 'set_clocking') {
-			$Return = array('result'=>'', 'error'=>'', 'csrf_hash'=>'');
+			$Return = array('result' => '', 'error' => '', 'csrf_hash' => '');
 			$Return['csrf_hash'] = csrf_hash();
 			$UsersModel = new UsersModel();
 			$user_info = $UsersModel->where('user_id', $usession['sup_user_id'])->first();
 			$company_id = $user_info['company_id'];
 			$employee_id = $usession['sup_user_id'];
-			
-			$clock_state = $this->request->getPost('clock_state',FILTER_SANITIZE_STRING);
-			$latitude = $this->request->getPost('latitude',FILTER_SANITIZE_STRING);
-			$longitude = $this->request->getPost('longitude',FILTER_SANITIZE_STRING);
-			$time_id = $this->request->getPost('time_id',FILTER_SANITIZE_STRING);
+
+			$clock_state = $this->request->getPost('clock_state', FILTER_SANITIZE_STRING);
+			$latitude = $this->request->getPost('latitude', FILTER_SANITIZE_STRING);
+			$longitude = $this->request->getPost('longitude', FILTER_SANITIZE_STRING);
+			$time_id = $this->request->getPost('time_id', FILTER_SANITIZE_STRING);
 			$ip_address = $request->getIPAddress();
 			//time|today
 			$nowtime = date("Y-m-d H:i:s");
 			$today_date = date('Y-m-d');
 			// set rules
-			if($clock_state=='clock_in') {
+			if ($clock_state == 'clock_in') {
 				$check_user_attendance = check_user_attendance();
-				if($check_user_attendance < 1) {
+				if ($check_user_attendance < 1) {
 					$total_rest = '';
 				} else {
 					$check_user_attendance_value = check_user_attendance_value();
 					$cout = date_create($check_user_attendance_value[0]->clock_out);
 					$cin = date_create($nowtime);
-					
+
 					$interval_cin = date_diff($cin, $cout);
 					$hours_in   = $interval_cin->format('%h');
-					$minutes_in = $interval_cin->format('%i');			
-					$total_rest = $hours_in .":".$minutes_in;
+					$minutes_in = $interval_cin->format('%i');
+					$total_rest = $hours_in . ":" . $minutes_in;
 				}
 				$data = [
 					'company_id' => $company_id,
@@ -1353,25 +1370,25 @@ class Timesheet extends BaseController {
 					'attendance_status'  => 'Present',
 				];
 				$TimesheetModel = new TimesheetModel();
-				$result = $TimesheetModel->insert($data);	
-				$Return['csrf_hash'] = csrf_hash();	
+				$result = $TimesheetModel->insert($data);
+				$Return['csrf_hash'] = csrf_hash();
 				if ($result == TRUE) {
 					$Return['result'] = lang('Users.xin_strole_success_added');
 					// --- TRACKER ---
-    				log_user_action('Clock In', 'ci_timesheet', null, 'User melakukan Clock In (Attendance).');
+					log_user_action('Clock In', 'ci_timesheet', null, 'User melakukan Clock In (Attendance).');
 				} else {
 					$Return['error'] = lang('Main.xin_error_msg');
 				}
-			} else if($clock_state=='clock_out') {
+			} else if ($clock_state == 'clock_out') {
 				$clockout_value = check_user_attendance_clockout_value();
 				$cout = date_create($clockout_value[0]->clock_in);
 				$cin = date_create($nowtime);
-				
+
 				$interval_cin = date_diff($cout, $cin);
 				$hours_in   = $interval_cin->format('%h');
-				$minutes_in = $interval_cin->format('%i');			
-				$total_work = $hours_in .":".$minutes_in;
-				
+				$minutes_in = $interval_cin->format('%i');
+				$total_work = $hours_in . ":" . $minutes_in;
+
 				$data = array(
 					'employee_id' => $employee_id,
 					'clock_out' => $nowtime,
@@ -1389,7 +1406,7 @@ class Timesheet extends BaseController {
 				if ($result == TRUE) {
 					$Return['result'] = lang('Users.xin_strole_success_added');
 					// --- TRACKER ---
-						log_user_action('Clock Out', 'ci_timesheet', $id, 'User melakukan Clock Out (Attendance).');
+					log_user_action('Clock Out', 'ci_timesheet', $id, 'User melakukan Clock Out (Attendance).');
 				} else {
 					$Return['error'] = lang('Main.xin_error_msg');
 				}
@@ -1398,5 +1415,97 @@ class Timesheet extends BaseController {
 			$this->output($Return);
 			exit;
 		}
+	}
+	// record list for monthly attendance
+	public function monthly_attendance_list()
+	{
+		$request = \Config\Services::request();
+		$session = \Config\Services::session();
+		$usession = $session->get('sup_username');
+		$RolesModel = new RolesModel();
+		$UsersModel = new UsersModel();
+		$SystemModel = new SystemModel();
+		$TimesheetModel = new TimesheetModel();
+		$user_info = $UsersModel->where('user_id', $usession['sup_user_id'])->first();
+
+		$staff_id = $this->request->getGet('staff_id');
+		$month_year = $this->request->getGet('month_year');
+		if (empty($month_year)) $month_year = date('Y-m');
+
+		$query = $TimesheetModel;
+		if ($user_info['user_type'] == 'staff') {
+			$query = $query->where('company_id', $user_info['company_id']);
+		} else {
+			$query = $query->where('company_id', $usession['sup_user_id']);
+		}
+
+		if ($staff_id && $staff_id != 'all') {
+			$query = $query->where('employee_id', udecode($staff_id));
+		} else if ($staff_id == 'all') {
+			// Check permission for "All Employees"
+			if ($user_info['user_type'] == 'staff' && !in_array('all_employee_monthly_report', staff_role_resource())) {
+				$query = $query->where('employee_id', $usession['sup_user_id']);
+			}
+		} else if ($user_info['user_type'] == 'staff') {
+			$query = $query->where('employee_id', $usession['sup_user_id']);
+		}
+		$query = $query->like('attendance_date', $month_year, 'after');
+		$get_data = $query->orderBy('attendance_date', 'ASC')->findAll();
+
+		$data = array();
+
+		foreach ($get_data as $r) {
+			//get user info
+			$iuser = $UsersModel->where('user_id', $r['employee_id'])->first();
+			if ($iuser) {
+				$uname = $iuser['first_name'] . ' ' . $iuser['last_name'];
+				$profile_photo = $iuser['profile_photo'];
+				$email = $iuser['email'];
+				$fname = '<div class="d-inline-block align-middle">
+					<img src="' . base_url() . '/uploads/users/thumb/' . $profile_photo . '" alt="user image" class="img-radius align-top m-r-15" style="width:40px;">
+					<div class="d-inline-block">
+						<h6 class="m-b-0">' . $uname . '</h6>
+						<p class="m-b-0">' . $email . '</p>
+					</div>
+				</div>';
+			} else {
+				$uname = '';
+				$email = '';
+				$fname = lang('Users.xin_user_data_removed');
+				$profile_photo = '';
+			}
+			$clock_in_time = strtotime($r['clock_in']);
+			$fclckIn = date("h:i a", $clock_in_time);
+
+			if ($r['clock_out'] != '') {
+				$clock_out_time = strtotime($r['clock_out']);
+				$fclckOut = date("h:i a", $clock_out_time);
+			} else {
+				$fclckOut = '00:00';
+			}
+			$attendance_date = set_date_format($r['attendance_date']);
+
+			// Get Day
+			$get_day = strtotime($r['attendance_date']);
+			$day = date('l', $get_day);
+
+			$status = '<span class="badge badge-light-success">' . $r['attendance_status'] . '</span>';
+
+			$data[] = array(
+				$attendance_date,
+				$day,
+				$fname,
+				$fclckIn,
+				$fclckOut,
+				$r['time_late'],
+				$r['early_leaving']
+			);
+		}
+		$output = array(
+			"csrf_hash" => csrf_hash(),
+			"data" => $data
+		);
+		$this->output($output);
+		exit();
 	}
 }

@@ -124,6 +124,12 @@ $setup_modules = unserialize($xin_com_system['setup_modules']);
         <span class="pc-mtext"><?= lang('Dashboard.left_payroll'); ?></span>
       </a>
     </li>
+    <li class="pc-item">
+      <a href="<?= site_url('erp/thr-list'); ?>" class="pc-link">
+        <span class="pc-micon"><i data-feather="dollar-sign"></i></span>
+        <span class="pc-mtext"><?= lang('Thr.xin_thr'); ?></span>
+      </a>
+    </li>
   <?php endif; ?>
   <?php if (isset($setup_modules['inventory'])): if ($setup_modules['inventory'] == 1): ?>
       <li class="pc-item pc-hasmenu">

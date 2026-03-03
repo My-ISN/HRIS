@@ -32,7 +32,7 @@
       <li class="pc-item"><a href="<?= site_url('erp/desk'); ?>" class="pc-link "><span class="pc-micon"><i data-feather="home"></i></span><span class="pc-mtext">
             <?= lang('Dashboard.dashboard_title'); ?>
           </span></a></li>
-      <?php if (in_array('attendance', staff_role_resource())) { ?>
+      <?php if (in_array('attendance', staff_role_resource()) || in_array('timesheet', staff_role_resource()) || in_array('upattendance1', staff_role_resource()) || in_array('monthly_time', staff_role_resource()) || in_array('overtime_req1', staff_role_resource())) { ?>
         <!-- Attendance -->
         <li class="pc-item"><a href="<?= site_url('erp/attendance-list'); ?>" class="pc-link "><span class="pc-micon"><i data-feather="clock"></i></span><span class="pc-mtext">
               <?= lang('Dashboard.left_attendance'); ?>
@@ -58,6 +58,12 @@
       <?php if (in_array('pay_history', staff_role_resource())) { ?>
         <li class="pc-item"><a href="<?= site_url('erp/payslip-history'); ?>" class="pc-link "><span class="pc-micon"><i data-feather="speaker"></i></span><span class="pc-mtext">
               <?= lang('Dashboard.left_payroll'); ?>
+            </span></a></li>
+      <?php } ?>
+      <!-- THR -->
+      <?php if (in_array('thr1', staff_role_resource()) || $user_info['user_role_id'] == 1) { ?>
+        <li class="pc-item"><a href="<?= site_url('erp/thr-list'); ?>" class="pc-link "><span class="pc-micon"><i data-feather="dollar-sign"></i></span><span class="pc-mtext">
+              <?= lang('Thr.xin_thr'); ?>
             </span></a></li>
       <?php } ?>
       <?php if (in_array('leave1', staff_role_resource()) || in_array('expense1', staff_role_resource()) || in_array('overtime_req1', staff_role_resource()) || in_array('travel1', staff_role_resource())) { ?>

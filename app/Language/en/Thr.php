@@ -1,0 +1,23 @@
+<?php
+return [
+    'xin_thr' => 'THR',
+    'xin_thr_report' => 'THR Report',
+    'xin_thr_list' => 'THR List',
+    'xin_thr_management' => 'THR Management',
+    'xin_thr_calculate' => 'Calculate THR',
+    'xin_thr_year' => 'THR Year',
+    'xin_thr_month' => 'THR Month',
+    'xin_months' => 'Months',
+    'xin_masa_kerja' => 'Tenure (Months)',
+    'xin_thr_amount' => 'THR Amount',
+    'xin_make_payment' => 'Make Payment',
+    'xin_thr_status' => 'Status',
+    'xin_thr_paid' => 'Paid',
+    'xin_thr_unpaid' => 'Unpaid',
+    'xin_thr_success_msg' => 'THR payment has been processed successfully.',
+    'xin_thr_error_msg' => 'An error occurred while processing THR.',
+    'xin_thr_deleted' => 'THR record has been deleted.',
+    'xin_bank_transfer' => 'Bank Transfer',
+    'xin_cheque' => 'Cheque',
+    'xin_cash' => 'Cash',
+];

@@ -98,6 +98,13 @@ $user_info = $UsersModel->where('user_id', $session['sup_user_id'])->first();
 		yearRange: '1950:' + (new Date().getFullYear() + 15),
 		beforeShow: function(input) {
 			$(input).datepicker("widget").addClass('hide-calendar');
+			var datestr = $(input).val();
+			if (datestr.length > 0) {
+				var year = datestr.substring(0, 4);
+				var month = datestr.substring(5, 7);
+				$(input).datepicker('option', 'defaultDate', new Date(year, month - 1, 1));
+				$(input).datepicker('setDate', new Date(year, month - 1, 1));
+			}
 		},
 		onClose: function(dateText, inst) {
 			var month = $("#ui-datepicker-div .ui-datepicker-month :selected").val();
@@ -519,5 +526,5 @@ $user_info = $UsersModel->where('user_id', $session['sup_user_id'])->first();
 <?php } ?>
 <!-- Bubble Chat Scripts -->
 <script>
-	
+
 </script>

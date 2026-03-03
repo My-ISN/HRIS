@@ -25,13 +25,7 @@ $user_info = $UsersModel->where('user_id', $usession['sup_user_id'])->first();
 		},
 		check: onCheck,
 		dataSource: [
-			// Attendance
-			{
-				id: "",
-				class: "role-checkbox custom-control-input input-light-primary",
-				text: "<?= lang('Dashboard.left_attendance'); ?>",
-				value: "attendance",
-			},
+
 			// Notif
 			{
 				id: "",
@@ -342,7 +336,15 @@ $user_info = $UsersModel->where('user_id', $usession['sup_user_id'])->first();
 							},
 						]
 					},
-				]
+				],
+			},
+			//THR
+			{
+				id: "",
+				class: "role-checkbox custom-control-input input-light-primary",
+				text: "<?= lang('Thr.xin_thr'); ?>",
+				add_info: "",
+				value: "thr1",
 			},
 			//Helpdesk
 			{
@@ -1835,7 +1837,7 @@ $user_info = $UsersModel->where('user_id', $usession['sup_user_id'])->first();
 				class: "role-checkbox custom-control-input input-light-primary",
 				text: "<?= lang('Dashboard.left_attendance'); ?>",
 				add_info: "",
-				value: "timesheet",
+				value: "attendance",
 				items: [
 
 					{
@@ -1875,6 +1877,12 @@ $user_info = $UsersModel->where('user_id', $usession['sup_user_id'])->first();
 						class: "role-checkbox custom-control-input input-light-primary",
 						text: "<?= lang('Dashboard.xin_month_timesheet_title'); ?>",
 						value: "monthly_time",
+						items: [{
+							id: "",
+							class: "role-checkbox custom-control-input input-light-primary",
+							text: "Report All Employee",
+							value: "all_employee_monthly_report",
+						}, ]
 					},
 				]
 			},
