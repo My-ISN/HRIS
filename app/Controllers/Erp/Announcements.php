@@ -598,4 +598,89 @@ class Announcements extends BaseController
 			$this->output($Return);
 		}
 	}
+
+	public function check_unseen()
+	{
+		$session = \Config\Services::session();
+		$usession = $session->get('sup_username');
+		if (!$session->has('sup_username')) {
+			return $this->response->setJSON(['status' => 'error', 'message' => 'Not logged in']);
+		}
+
+		$UsersModel = new \App\Models\UsersModel();
+		$user_info = $UsersModel->where('user_id', $usession['sup_user_id'])->first();
+
+		if ($user_info['user_type'] != 'staff') {
+			return $this->response->setJSON(['status' => 'success', 'data' => null]);
+		}
+
+		$StaffdetailsModel = new \App\Models\StaffdetailsModel();
+		$employee_detail = $StaffdetailsModel->where('user_id', $usession['sup_user_id'])->first();
+
+		if (!$employee_detail || empty($employee_detail['designation_id'])) {
+			return $this->response->setJSON(['status' => 'success', 'data' => null]);
+		}
+
+		$designation_id = $employee_detail['designation_id'];
+
+		$AnnouncementModel = new \App\Models\AnnouncementModel();
+		$AnnouncementSeenModel = new \App\Models\AnnouncementSeenModel();
+
+		// Find active announcements
+		$active_announcements = $AnnouncementModel->where('company_id', $user_info['company_id'])
+			->where('is_active', 1)
+			->orderBy('announcement_id', 'DESC')
+			->findAll();
+
+		$unseen_announcement = null;
+
+		foreach ($active_announcements as $announcement) {
+			$announcement_designations = explode(',', $announcement['designation_id']);
+			if (in_array($designation_id, $announcement_designations)) {
+				// Check if seen
+				$is_seen = $AnnouncementSeenModel->where('announcement_id', $announcement['announcement_id'])
+					->where('user_id', $usession['sup_user_id'])
+					->first();
+				if (!$is_seen) {
+					$unseen_announcement = $announcement;
+					break;
+				}
+			}
+		}
+
+		if ($unseen_announcement) {
+			return $this->response->setJSON(['status' => 'success', 'data' => $unseen_announcement]);
+		}
+
+		return $this->response->setJSON(['status' => 'success', 'data' => null]);
+	}
+
+	public function mark_seen()
+	{
+		$session = \Config\Services::session();
+		$request = \Config\Services::request();
+		$usession = $session->get('sup_username');
+		if (!$session->has('sup_username')) {
+			return $this->response->setJSON(['status' => 'error']);
+		}
+
+		$announcement_id = $request->getVar('announcement_id');
+		if (!$announcement_id) {
+			return $this->response->setJSON(['status' => 'error']);
+		}
+
+		$AnnouncementSeenModel = new \App\Models\AnnouncementSeenModel();
+		$exists = $AnnouncementSeenModel->where('announcement_id', $announcement_id)
+			->where('user_id', $usession['sup_user_id'])
+			->first();
+
+		if (!$exists) {
+			$AnnouncementSeenModel->insert([
+				'announcement_id' => $announcement_id,
+				'user_id' => $usession['sup_user_id']
+			]);
+		}
+
+		return $this->response->setJSON(['status' => 'success']);
+	}
 }

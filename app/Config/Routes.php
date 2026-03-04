@@ -28,6 +28,12 @@ $routes->setAutoRoute(true);
  * Route Definitions
  * --------------------------------------------------------------------
  */
+/*email auth*/
+$routes->get('erp/auth/google-login',    'Erp\Auth::google_login');
+$routes->get('erp/auth/google-callback', 'Erp\Auth::google_callback');
+
+
+
 $routes->post(
 	'erp/todo/uncheck_all_my_regular_todos',
 	'Todo::uncheck_all_my_regular_todos',
@@ -178,6 +184,8 @@ $routes->get('erp/designation-list/', 'Designation::index', ['namespace' => 'App
 // announcements
 $routes->get('erp/news-list/', 'Announcements::index', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
 $routes->match(['get', 'post'], 'erp/announcements/get_designations', 'Announcements::get_designations', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->get('erp/announcements/check_unseen', 'Announcements::check_unseen', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->get('erp/announcements/mark_seen', 'Announcements::mark_seen', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
 $routes->get('erp/announcement-view/(:segment)', 'Announcements::announcement_view', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
 // policies
 $routes->get('erp/policies-list/', 'Policies::index', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
@@ -560,7 +568,7 @@ $routes->group('erp/notes/', ['namespace' => 'App\Controllers\Erp', 'filter' => 
 	$routes->get('delete/(:num)', 'Notes::delete/$1');
 
 	// ==============================
-	// ðŸ‘¥ SHARE / COLLABORATION ROUTES
+	// Ã°Å¸â€˜Â¥ SHARE / COLLABORATION ROUTES
 	// ==============================
 	$routes->post('share', 'Notes::share');
 	$routes->get('collaborators/(:num)', 'Notes::collaborators/$1');

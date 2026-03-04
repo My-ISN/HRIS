@@ -572,3 +572,84 @@ $user_info = $UsersModel->where('user_id', $session['sup_user_id'])->first();
 		checkGlobalUnreadMessages();
 	<?php } ?>
 </script>
+
+<?php if ($user_info["user_type"] == "staff") { ?>
+	<!-- Announcement Popup Modal -->
+	<div class="modal fade" id="announcementPopupModal" tabindex="-1" role="dialog" aria-labelledby="announcementPopupModalLabel" aria-hidden="true" data-backdrop="static" data-keyboard="false">
+		<div class="modal-dialog modal-dialog-centered modal-lg" role="document">
+			<div class="modal-content">
+				<div class="modal-header bg-primary text-white">
+					<h5 class="modal-title font-weight-bold text-white" id="announcementPopupModalLabel">
+						<i class="feather icon-bell mr-2"></i><span id="ap_title">Announcement Title</span>
+					</h5>
+					<button type="button" class="close text-white" data-dismiss="modal" aria-label="Close">
+						<span aria-hidden="true">&times;</span>
+					</button>
+				</div>
+				<div class="modal-body p-4">
+					<div class="d-flex justify-content-between text-muted mb-3 border-bottom pb-2">
+						<small><i class="feather icon-calendar mr-1"></i> <span id="ap_date">Date</span></small>
+						<small><i class="feather icon-user mr-1"></i> <span id="ap_publisher">Publisher</span></small>
+					</div>
+					<p class="font-weight-medium lead mb-2" id="ap_summary">Summary</p>
+					<div class="mt-3 text-justify" id="ap_description">
+						Description
+					</div>
+				</div>
+				<div class="modal-footer bg-light">
+					<button type="button" class="btn btn-primary" data-dismiss="modal">Tutup & Mengerti</button>
+				</div>
+			</div>
+		</div>
+	</div>
+
+	<script>
+		$(document).ready(function() {
+			// Function to check for unseen announcements
+			function checkUnseenAnnouncements() {
+				$.ajax({
+					url: main_url + "announcements/check_unseen",
+					type: "GET",
+					dataType: "json",
+					success: function(response) {
+						if (response.status === 'success' && response.data) {
+							// Populate modal
+							$('#ap_title').text(response.data.title);
+							$('#ap_date').text(response.data.start_date + ' to ' + response.data.end_date);
+							// Set publisher (Optional, if you want real name, it might need to be resolved. We just put a placeholder or remove it).
+							$('#ap_publisher').text("Core HR");
+							$('#ap_summary').text(response.data.summary);
+							$('#ap_description').html(response.data.description);
+
+							// Store announcement ID to mark as seen later
+							$('#announcementPopupModal').data('announcement-id', response.data.announcement_id);
+
+							// Show modal
+							$('#announcementPopupModal').modal('show');
+						}
+					}
+				});
+			}
+
+			// Trigger mark as seen when modal is completely hidden
+			$('#announcementPopupModal').on('hidden.bs.modal', function() {
+				let announcement_id = $(this).data('announcement-id');
+				if (announcement_id) {
+					$.ajax({
+						url: main_url + "announcements/mark_seen",
+						type: "GET",
+						data: {
+							announcement_id: announcement_id
+						},
+						success: function() {
+							// Modal closed and marked as seen.
+						}
+					});
+				}
+			});
+
+			// Check for unseen announcements after page load
+			setTimeout(checkUnseenAnnouncements, 1500);
+		});
+	</script>
+<?php } ?>
