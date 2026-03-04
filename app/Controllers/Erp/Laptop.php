@@ -178,4 +178,45 @@ class Laptop extends BaseController
 
         return redirect()->to('/erp/laptops')->with('error', 'Data tidak ditemukan');
     }
+
+    // ===============================================
+    // SOURCE GRAPH (PIE CHART FOR 'TAU_DARI')
+    // ===============================================
+    public function source_graph()
+    {
+        $session = \Config\Services::session();
+        if (!$session->has('sup_username')) {
+            return redirect()->to(site_url('erp/login'));
+        }
+
+        $db = \Config\Database::connect();
+        
+        // 1. Get the grouped data from data_penyewa_perusahaan
+        $sql = "SELECT tau_dari, COUNT(*) as total_count 
+                FROM data_penyewa_perusahaan 
+                WHERE tau_dari IS NOT NULL AND tau_dari != '' 
+                GROUP BY tau_dari";
+                
+        $results = $db->query($sql)->getResultArray();
+
+        // 2. Format the data for the Pie Chart
+        $labels = [];
+        $series = [];
+
+        foreach ($results as $row) {
+            $labels[] = $row['tau_dari'];
+            $series[] = (int) $row['total_count'];
+        }
+
+        // 3. Send data to the View
+        $data['title'] = 'Customer Source Graph';
+        $data['breadcrumbs'] = 'Source Graph';
+        $data['path_url'] = 'laptop/source_graph';
+        $data['chart_labels'] = json_encode($labels);
+        $data['chart_series'] = json_encode($series);
+
+        // Put it in the laptops view folder
+        $data['subview'] = view('erp/inventory/source_graph', $data); 
+        return view('erp/layout/layout_main', $data); 
+    }   
 }

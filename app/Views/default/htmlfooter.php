@@ -526,5 +526,49 @@ $user_info = $UsersModel->where('user_id', $session['sup_user_id'])->first();
 <?php } ?>
 <!-- Bubble Chat Scripts -->
 <script>
+	<?php if ($router->controllerName() != '\App\Controllers\Erp\Chat') { ?>
+		let isGlobalChatInitialized = false;
+		let lastGlobalMessageId = 0;
 
+		function checkGlobalUnreadMessages() {
+			fetch("<?= site_url('erp/chat/list/all/unread') ?>?mark_as_read_after=false", {
+					method: "get"
+				})
+				.then(response => response.json())
+				.then(json => {
+					if (json.length > 0) {
+						// The 'json' array contains unread messages.
+						// We filter ONLY messages not sent by the current user.
+						const unreadMessages = json.filter(msg => msg.user_id != "<?= session()->get('sup_username')['sup_user_id'] ?>");
+
+						if (unreadMessages.length > 0) {
+							// get the maximum ID from the unread messages
+							let maxId = Math.max(...unreadMessages.map(msg => parseInt(msg.id)));
+
+							if (isGlobalChatInitialized && maxId > lastGlobalMessageId) {
+								// We have a new message! Let's play the sound.
+								let audio = new Audio("<?= site_url('assets/audio') ?>/<?= $xin_system['ringtone'] ?>");
+								audio.play().catch(error => {
+									// Browser might block autoplay if no user interaction occurred
+									console.log("Audio play failed, waiting for user interaction:", error);
+								});
+							}
+
+							// Update the tracked ID
+							if (maxId > lastGlobalMessageId) {
+								lastGlobalMessageId = maxId;
+							}
+						}
+					}
+
+					// Mark as initialized after the first fetch so subsequent new messages trigger the audio
+					isGlobalChatInitialized = true;
+				})
+				.catch(err => console.error("Error polling global chat:", err));
+
+			setTimeout(checkGlobalUnreadMessages, 2000);
+		}
+
+		checkGlobalUnreadMessages();
+	<?php } ?>
 </script>

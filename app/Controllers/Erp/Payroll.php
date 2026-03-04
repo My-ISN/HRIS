@@ -1322,7 +1322,7 @@ class Payroll extends BaseController {
                         
                         $wa_message  = "Halo *" . $staff_name . "*,\n\n";
                         $wa_message .= "Info pembayaran gaji bulan *" . $salary_month . "* telah berhasil dibuat dan dikirim.\n\n";
-                        $wa_message .= "Total Diterima: " . $formatted_salary . "\n";
+                        
                         $wa_message .= "Bank Tujuan: " . $user_detail['bank_name'] . "\n";
                         $wa_message .= "No. Ref: " . $flip_transaction_id . "\n\n";
                         $wa_message .= "Mohon cek rekening Anda. Terima kasih!";

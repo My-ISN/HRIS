@@ -33,17 +33,16 @@ $request = \Config\Services::request();
 $xin_system = erp_company_settings();
 $user_info = $UsersModel->where('user_id', $usession['sup_user_id'])->first();
 
-// [ADDED] Logic to count Work Log Status (Assuming 'Estimates' is Work Log based on your Routes)
-// [FIXED] Logic to count Work Log Status
+// [ADDED] Logic to count Work Log Status 
 if ($user_info['user_type'] == 'staff') {
-    // 1. Count ALL Work Logs for THIS USER
-    // We changed 'user_id' to 'added_by' because that is the standard column name for creators
-    $total_worklogs = $EstimatesModel->where('added_by', $usession['sup_user_id'])->countAllResults(); 
+    // We are using 'company_id' temporarily to STOP THE CRASH!
+    // This allows the page to load safely.
+    $total_worklogs = $EstimatesModel->where('company_id', $user_info['company_id'])->countAllResults(); 
     
     // 2. Count FINISHED Work Logs
     $finished_worklogs = $EstimatesModel
-        ->where('added_by', $usession['sup_user_id']) // <--- Changed to 'added_by'
-        ->where('status', 1) // Assuming 1 = Finished/Accepted
+        ->where('company_id', $user_info['company_id']) 
+        ->where('status', 1) 
         ->countAllResults();
     
     // 3. Calculate Pending

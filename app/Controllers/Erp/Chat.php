@@ -23,14 +23,14 @@ class Chat extends BaseController {
 		$current_role_id = $current_user['user_role_id'];
 
 		// Fetch ONLY the allowed contacts using the new Model method
-		$data['chat_contacts'] = $users_model->getAllowedChatUsers($current_user_id, $current_role_id);
+        $data['chat_contacts'] = $users_model->getAllowedChatUsers($current_user_id, $current_user['user_role_id']);
 
-		// --- ROLE RESTRICTION LOGIC ---
-        // If comrade exists and current user is NOT a Super Admin/Company
-        if ($comrade && !in_array($current_user['user_type'], ['super_user', 'company']) && $current_user['user_role_id'] != 1) {
-            if ($current_user['user_role_id'] != $comrade['user_role_id']) {
-                // Redirect or show error if roles don't match
-                return redirect()->to(site_url('erp/dashboard'))->with('error', 'You can only chat with users in your role.');
+        // --- ROLE RESTRICTION LOGIC ---
+        // If current user is a regular staff member...
+        if ($comrade && !in_array($current_user['user_type'], ['super_user', 'company'])) {
+            // If the person they are trying to chat with is NOT an admin, their roles MUST match
+            if (!in_array($comrade['user_type'], ['super_user', 'company']) && $current_user['user_role_id'] != $comrade['user_role_id']) {
+                return redirect()->to(site_url('erp/dashboard'))->with('error', 'You can only chat with users in your role, or Admins.');
             }
         }
         // ------------------------------
@@ -144,14 +144,15 @@ class Chat extends BaseController {
 		$usession = session()->get('sup_username');
 		$user_id = $usession["sup_user_id"];
 
-			// --- SECURITY CHECK ON SEND ---
+		// --- SECURITY CHECK ON SEND ---
         if ($comrade_id != 0) {
             $me = $users_model->find($user_id);
             $them = $users_model->find($comrade_id);
             
-            // Allow if sender is Admin, otherwise ensure roles match
-            if (!in_array($me['user_type'], ['super_user', 'company']) && $me['user_role_id'] != 1) {
-                if ($me['user_role_id'] != $them['user_role_id']) {
+            // If sender is NOT an admin...
+            if (!in_array($me['user_type'], ['super_user', 'company'])) {
+                // And the receiver is NOT an admin, their roles MUST match
+                if (!in_array($them['user_type'], ['super_user', 'company']) && $me['user_role_id'] != $them['user_role_id']) {
                     return $this->response->setStatusCode(403)->setJSON(['error' => 'Unauthorized role']);
                 }
             }

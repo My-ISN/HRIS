@@ -238,6 +238,8 @@ class Todo extends BaseController
 
         if ($result) {
             $session->setFlashdata('success', lang('Success.ci_item_added_msg'));
+            // --- TRACKER ---
+            log_user_action('Add Todo', 'ci_todo_items', null, 'Membuat todo list baru: ' . $task_description);
             
             $TicketsModel = new \App\Models\TicketsModel();
             $ticket_code = generate_random_code(); 
@@ -308,6 +310,8 @@ class Todo extends BaseController
 
         if ($TodoModel->update($todo_item_id, ['user_id' => $transfer_user_id])) {
             $session->setFlashdata('success', 'Todo berhasil ditransfer');
+            // --- TRACKER ---
+            log_user_action('Transfer Todo', 'ci_todo_items', $todo_item_id, 'Mentransfer todo ke user ID: ' . $transfer_user_id);
         } else {
             $session->setFlashdata('error', 'Gagal melakukan transfer');
         }
@@ -330,6 +334,8 @@ class Todo extends BaseController
                 $TodoModel->delete($id);
             }
             $session->setFlashdata('success', lang('Success.ci_item_deleted_msg'));
+            // --- TRACKER ---
+            log_user_action('Bulk Delete Todo', 'ci_todo_items', null, 'Menghapus ' . count($ids) . ' todo item sekaligus.');
         } else {
             $session->setFlashdata('error', lang('Main.xin_error_msg'));
         }
@@ -356,6 +362,8 @@ class Todo extends BaseController
                 $redirect_url .= "?employee_id=" . $employee_id;
             }
             if ($result) {
+                // --- TRACKER ---
+                log_user_action('Delete Todo', 'ci_todo_items', $id, 'Menghapus satu todo item.');
                 return redirect()->to(site_url($redirect_url))
                     ->with('success', lang('Success.ci_item_deleted_msg'));
             } else {
@@ -395,6 +403,10 @@ class Todo extends BaseController
         // Toggle status
         $new_status = $todo['is_done'] ? 0 : 1;
         $TodoModel->update($item_id, ['is_done' => $new_status]);
+        
+        // --- TRACKER ---
+        $status_text = ($new_status == 1) ? 'Selesai' : 'Belum Selesai';
+        log_user_action('Update Todo Status', 'ci_todo_items', $item_id, 'Mengubah status todo menjadi: ' . $status_text);
         
         if ($new_status == 1) {
             $TodoModel->update($item_id, ['seen_by_company' => 0]);
@@ -580,6 +592,9 @@ class Todo extends BaseController
                     ->set(['is_done' => 0])
                     ->update();
             }
+
+            // --- TRACKER ---
+            log_user_action('Uncheck All Todos', 'ci_todo_items', null, 'Menghapus centang pada ' . count($todoIds) . ' todo item sekaligus.');
 
             return $this->response->setJSON([
                 'success' => true,

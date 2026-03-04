@@ -50,6 +50,21 @@ $language = $LanguageModel->where('is_active', 1)->orderBy('language_id', 'ASC')
 // Get user ID from session
 $userId = $usession["sup_user_id"];
 
+// --- 🎂 NEW: CHECK IF LOGGED IN USER HAS A BIRTHDAY ---
+$isMyBirthday = false;
+$db = \Config\Database::connect();
+date_default_timezone_set('Asia/Jakarta');
+$today_md = date('m-d');
+
+if ($db->tableExists('ci_erp_users_details')) {
+    $sql = "SELECT date_of_birth FROM ci_erp_users_details WHERE user_id = " . $db->escape($userId) . " AND date_of_birth LIKE '%-{$today_md}'";
+    $myBdayCheck = $db->query($sql)->getRowArray();
+    if ($myBdayCheck) {
+        $isMyBirthday = true;
+    }
+}
+// ------------------------------------------------------
+
 // [MODIFIED] Get Approved Creative Ideas Count
 $approvedIdeasCount = 0;
 if ($userId) {
@@ -81,16 +96,8 @@ $xin_com_system = erp_company_settings();
 helper('erp');
 $staff_resources = staff_role_resource();
 $report_resources = [
-    'report1',
-    'report2',
-    'report3',
-    'report4',
-    'report5',
-    'report6',
-    'report7',
-    'report8',
-    'report9',
-    'report10'
+    'report1', 'report2', 'report3', 'report4', 'report5', 
+    'report6', 'report7', 'report8', 'report9', 'report10'
 ];
 $has_report_access = count(array_intersect($staff_resources, $report_resources)) > 0;
 
@@ -283,8 +290,6 @@ $setup_modules = unserialize($xin_com_system['setup_modules']);
                                     <span><?= lang('Main.header_db_log'); ?></span>
                                 </a>
                             <?php } ?>
-                            <!-- MENU LOG USER -->
-
                             <a href="<?= site_url('erp/userlogs'); ?>" class="dropdown-item">
                                 <i data-feather="activity"></i>
                                 <span>Log User</span>
@@ -329,126 +334,6 @@ $setup_modules = unserialize($xin_com_system['setup_modules']);
                     </li>
                 <?php } ?>
 
-
-
-
-                <!-- <?php if (in_array('chat', staff_role_resource()) || in_array($user['user_type'], ['company', 'super_user'])) { ?>
-                    <li class="dropdown pc-h-item">
-                        <a class="pc-head-link active dropdown-toggle arrow-none mr-0" data-toggle="dropdown" href="#" role="button" aria-haspopup="false" aria-expanded="false">
-                            <i data-feather="message-circle"></i>
-                            <div class="badge badge-pill badge-danger ml-1" id="totalUnread"></div>
-                        </a>
-                        <div class="dropdown-menu pc-h-dropdown" style="overflow-y: scroll; max-height: calc(100vh - 100px)">
-                            <div class="px-3" style="pointer-events: auto;">
-                                <div class="custom-control custom-switch">
-                                    <input type="checkbox" class="custom-control-input input-light-primary" id="chatMuteToggle">
-                                    <label for="chatMuteToggle" class="custom-control-label">Mute Chat</label>
-                                </div>
-                            </div>
-                            <div class="dropdown-divider"></div>
-                            <a href="<?= site_url("erp/chat") ?>" class="dropdown-item">
-                                <i data-feather="message-square"></i>Public Chat
-                                <div class="badge badge-pill badge-primary" id="publicChatUnreadCount"></div>
-                            </a>
-                            <div class="dropdown-divider"></div>
-                            <div class="px-3">
-                                <input type="text" class="form-control" id="chatFilter" placeholder="Filter">
-                            </div>
-                            <div class="dropdown-divider"></div>
-                            <div id="privateChatList" class="d-flex flex-column">
-                                <?php
-                                $users = $UsersModel->where("user_id !=", $usession["sup_user_id"])->orderBy("first_name", "ASC")->findAll();
-                                foreach ($users as $u) {
-                                ?>
-                                    <a href="<?= site_url("erp/chat/") . $u["user_id"] ?>" class="dropdown-item" id="<?= $u["user_id"] ?>" data-name="<?= $u["first_name"] ?> <?= $u["last_name"] ?>">
-                                        <img src="<?= base_url() ?>/uploads/users/thumb/<?= $u["profile_photo"] ?>" class="user-avtar" style="width: 20px">
-                                        <?= $u["first_name"] . ' ' . $u["last_name"] ?? "" ?>
-                                        <div class="badge badge-pill badge-primary"></div>
-                                    </a>
-                                <?php
-                                }
-                                ?>
-                            </div>
-                        </div>
-
-                        <script src="<?= base_url(); ?>/assets/plugins/toastr/toastr.js"></script>
-                        <script>
-                            let chatFilterEl = document.getElementById("chatFilter");
-                            let privateChatListEl = document.getElementById("privateChatList");
-                            let privateChatItemEls = Array.from(privateChatListEl.children);
-                            let publicChatUnreadCountEl = document.getElementById("publicChatUnreadCount");
-                            let totalUnreadEl = document.getElementById("totalUnread");
-                            let chatMuteToggleEl = document.getElementById("chatMuteToggle");
-
-                            let chatMuted = false;
-
-                            chatFilterEl.oninput = () => {
-                                privateChatItemEls.forEach(privateChatItemEl => {
-                                    if (privateChatItemEl.dataset.name.toLowerCase().includes(chatFilterEl.value.toLowerCase())) {
-                                        privateChatItemEl.style.display = "block";
-                                    } else {
-                                        privateChatItemEl.style.display = "none";
-                                    }
-                                })
-                            }
-
-                            fetch("<?= site_url("erp/chat/get_chat_muted") ?>")
-                                .then(response => response.text())
-                                .then(text => {
-                                    chatMuted = (text == 1);
-                                    chatMuteToggleEl.checked = chatMuted;
-                                })
-
-                            let prevUnreadCount = -1;
-
-                            function refreshUnreadCount(notify) {
-                                fetch("<?= site_url("erp/chat/list/all/unread") ?>?exclude_deleted_accounts=true&truncate_message_after=32&exclude_deleted_messages=true")
-                                    .then(response => response.json())
-                                    .then(json => {
-                                        let items = Object.values(json).filter(item => item.user_id != "<?= $usession['sup_user_id'] ?>");
-                                        totalUnreadEl.innerText = (items.length > 0) ? items.length : "";
-
-                                        privateChatItemEls.forEach(privateChatItemEl => {
-                                            privateChatItemEl.querySelector(".badge").innerText = "";
-                                            publicChatUnreadCountEl.innerText = "";
-                                        })
-
-                                        console.log(items.length);
-                                        console.log(prevUnreadCount);
-                                        if (items.length > prevUnreadCount && prevUnreadCount != -1 && notify) {
-                                            let audio = new Audio("<?= site_url('assets/audio') ?>/<?= $ci_erp_settings["ringtone"] ?>");
-                                            audio.play();
-                                        }
-
-                                        items.forEach((item, idx) => {
-                                            let el = document.getElementById(item.user_id);
-                                            if (item.between_users != "") {
-                                                el.querySelector(".badge").innerText++;
-                                                el.style.order = -1;
-                                            } else {
-                                                publicChatUnreadCountEl.innerText++;
-                                                el.style.order = 0;
-                                            }
-
-                                            if (idx + 1 > prevUnreadCount && prevUnreadCount != -1 && !window.location.href.includes("<?= site_url('erp/chat') ?>") && notify) {
-                                                toastr.info(item.message, `${item.first_name} ${item.last_name}`.trim());
-                                            }
-                                        })
-                                        prevUnreadCount = items.length;
-
-                                    })
-                                setTimeout(refreshUnreadCount, 3000, !chatMuted);
-                            }
-
-                            chatMuteToggleEl.oninput = () => {
-                                chatMuted = chatMuteToggleEl.checked;
-                                fetch(`<?= site_url("erp/chat/set_chat_muted") ?>/${chatMuteToggleEl.checked ? 1 : 0}`);
-                            }
-                            window.onload = setTimeout(refreshUnreadCount, 1000, !chatMuted);
-                        </script>
-                    </li>
-                <?php } ?> -->
-
                 <?php if ($user['user_type'] == 'customer') { ?>
                     <li class="pc-h-item">
                         <a class="pc-head-link active arrow-none mr-0" data-toggle="tooltip" data-placement="top" title="<?= lang('Dashboard.xin_acc_calendar'); ?>" href="<?= site_url('erp/my-invoices-calendar'); ?>">
@@ -474,7 +359,7 @@ $setup_modules = unserialize($xin_com_system['setup_modules']);
             <ul class="list-unstyled">
                 <?php if (in_array('user_login', staff_role_resource()) || $user['user_role_id'] == '0') { ?>
                     <li class="pc-h-item">
-                        <ul id="onlineUsers" class="list-unstyled"></ul>
+                        <ul id="onlineUsers" class="list-unstyled d-flex align-items-center mb-0"></ul>
 
                         <script>
                             const onlineUsersEl = document.getElementById("onlineUsers");
@@ -504,8 +389,8 @@ $setup_modules = unserialize($xin_com_system['setup_modules']);
 
                                                 imgContainerEl.className = "pc-h-item";
                                                 imgContainerEl.style.position = "relative";
+                                                imgContainerEl.style.marginRight = "8px"; // Spacing between users
 
-                                                // --- THE JAVASCRIPT ONLINE USERS FIX ---
                                                 const firstName = item["first_name"] || "";
                                                 const lastName = item["last_name"] || "";
                                                 const pfp = item["profile_photo"] || "";
@@ -516,10 +401,7 @@ $setup_modules = unserialize($xin_com_system['setup_modules']);
                                                 } else if (pfp.startsWith('http')) {
                                                     imgEl.src = pfp;
                                                 } else {
-                                                    // 1. Try Users folder first
                                                     imgEl.src = `<?= base_url() ?>/uploads/users/thumb/${pfp}`;
-
-                                                    // 2. If it 500 errors, fallback to Clients folder, then to Initials Avatar!
                                                     imgEl.onerror = function() {
                                                         if (!this.dataset.triedClients) {
                                                             this.dataset.triedClients = '1';
@@ -536,35 +418,34 @@ $setup_modules = unserialize($xin_com_system['setup_modules']);
 
                                                 imgEl.className = "user-avtar";
                                                 imgEl.title = getInitials(firstName, lastName);
-                                                imgEl.style.marginRight = "4px";
                                                 imgEl.style.width = "35px";
                                                 imgEl.style.height = "35px";
                                                 imgEl.style.objectFit = "cover";
                                                 imgEl.style.borderRadius = "50%";
-                                                // ----------------------------------------
 
-                                                if (item["is_birthday"]) {
-                                                    statusEl.innerHTML = "&#127874;";
+                                                statusEl.className = "ranking-badge";
+
+                                                if (item["is_birthday"]) {  
+                                                    // Apply the new custom class to fix the alignment
+                                                    statusEl.innerHTML = "<span class='birthday-cake-badge'>&#127874;</span>";
                                                 } else {
-                                                    ranking = item["activity_ranking"];
+                                                    let ranking = item["activity_ranking"];
                                                     if (ranking <= 3) {
-                                                        statusEl.innerHTML = `<img src="https://foxgeen.com/HRIS/assets/images/icon/lima.png" class="medal-icon">`;
-
-                                                    } else if (ranking <= 6) {
                                                         statusEl.innerHTML = `<img src="https://foxgeen.com/HRIS/assets/images/icon/tiga.png" class="medal-icon">`;
-
-
-                                                    } else if (ranking <= 9) {
-                                                        statusEl.innerHTML = `<img src="https://foxgeen.com/HRIS/assets/images/icon/tiga.png" class="medal-icon">`;
-                                                    } else if (ranking <= 12) {
+                                                    } else if (ranking <= 7) {
                                                         statusEl.innerHTML = `<img src="https://foxgeen.com/HRIS/assets/images/icon/dua.png" class="medal-icon">`;
                                                     } else {
                                                         statusEl.innerHTML = `<img src="https://foxgeen.com/HRIS/assets/images/icon/satu.png" class="medal-icon">`;
                                                     }
                                                 }
 
-                                                imgContainerEl.appendChild(statusEl);
-                                                imgContainerEl.appendChild(imgEl);
+                                                // THE FIX: Wrap image and badge in a relative container
+                                                const avatarWrapEl = document.createElement("div");
+                                                avatarWrapEl.className = "avatar-wrapper";
+                                                avatarWrapEl.appendChild(statusEl);
+                                                avatarWrapEl.appendChild(imgEl);
+                                                
+                                                imgContainerEl.appendChild(avatarWrapEl);
                                                 onlineUsersEl.appendChild(imgContainerEl);
                                             }
                                         })
@@ -577,15 +458,6 @@ $setup_modules = unserialize($xin_com_system['setup_modules']);
                         </script>
                     </li>
                 <?php } ?>
-                <style>
-                    .medal-icon {
-                        height: 7px;
-                        width: auto;
-                        position: relative;
-
-                        transform-origin: top center;
-                    }
-                </style>
 
                 <li class="dropdown pc-h-item">
                     <a class="pc-head-link dropdown-toggle arrow-none mr-0" data-toggle="dropdown" href="#" role="button" aria-haspopup="false" aria-expanded="false">
@@ -618,65 +490,14 @@ $setup_modules = unserialize($xin_com_system['setup_modules']);
                         <div class="dropdown-menu dropdown-menu-right pc-h-dropdown dropdown-menu-notifications" aria-labelledby="ticketDropdown" style="min-width: 300px; max-width: 100vw; padding-bottom: 0;">
                             <h3 class="dropdown-header text-dark"><?= lang('Dashboard.dashboard_helpdesk'); ?></h3>
 
-                            <!-- Scrollable list -->
                             <div id="ticketList" class="list-group list-group-flush px-2 py-1" style="max-height: 300px; overflow-y: auto;">
                                 <div class="px-3 py-2 text-muted small">Loading...</div>
                             </div>
 
-                            <!-- Sticky footer -->
                             <div class="dropdown-footer text-center border-top py-2">
                                 <a href="<?= site_url('erp/notifications') ?>" class="text-primary">Lihat Semua</a>
                             </div>
                         </div>
-
-
-                        <!-- Sticky footer button -->
-
-
-                        <style>
-                            .max-2-lines {
-                                display: -webkit-box !important;
-                                -webkit-line-clamp: 2;
-                                -webkit-box-orient: vertical;
-                                overflow: hidden;
-                                text-overflow: ellipsis;
-                                white-space: normal !important;
-                                word-break: break-word;
-                            }
-
-                            .unread-badge {
-                                position: absolute;
-                                top: 4px;
-                                right: 4px;
-                                font-size: 10px;
-                                font-weight: bold;
-                                padding: 2px 5px;
-                                line-height: 1;
-                                min-width: 16px;
-                                text-align: center;
-                                border-radius: 10px;
-                            }
-
-                            .dropdown-menu-notifications .list-group-item {
-                                white-space: normal;
-                                word-break: break-word;
-                            }
-
-                            .dropdown-menu-notifications .text-truncate {
-                                white-space: nowrap;
-                                overflow: hidden;
-                                text-overflow: ellipsis;
-                            }
-
-                            @media (max-width: 576px) {
-                                .dropdown-menu-notifications {
-                                    width: 100vw !important;
-                                    left: 0 !important;
-                                    right: 0 !important;
-                                    border-radius: 0 !important;
-                                }
-                            }
-                        </style>
 
                         <script>
                             document.addEventListener("DOMContentLoaded", function() {
@@ -715,8 +536,6 @@ $setup_modules = unserialize($xin_com_system['setup_modules']);
                                             .then(total => {
                                                 const totalCount = parseInt(total.trim()) || 0;
 
-                                                console.log("[NOTIFICATIONS] Unread:", count, "| Total:", totalCount);
-
                                                 badge.innerText = count;
 
                                                 if (totalCount === 0) {
@@ -739,7 +558,6 @@ $setup_modules = unserialize($xin_com_system['setup_modules']);
                                 setTimeout(getUnreadTickets, 10000);
                             }
 
-
                             function loadTicketDropdown() {
                                 fetch("<?= site_url('erp/notifications/fetch') ?>")
                                     .then(response => response.json())
@@ -757,16 +575,16 @@ $setup_modules = unserialize($xin_com_system['setup_modules']);
                                             item.href = notification.viewUrl;
                                             item.className = "list-group-item list-group-item-action";
                                             item.innerHTML = `
-                    <div class="d-flex w-100 justify-content-between">
-                        <h6 class="mb-1">${notification.subject}</h6>
-                        <small>${notification.date}</small>
-                    </div>
-                    <div class="d-flex w-100 justify-content-between">
-                        <p class="mb-1 mr-2 max-2-lines" style="max-width: 75%;">${notification.message}</p>
-                        <span class="flex-shrink-0 ml-2 text-nowrap">${notification.priority}</span>
-                    </div>
-                    <span class="mb-1 text-truncate">#${notification.ticketCode}</span><br>
-                `;
+                                                <div class="d-flex w-100 justify-content-between">
+                                                    <h6 class="mb-1">${notification.subject}</h6>
+                                                    <small>${notification.date}</small>
+                                                </div>
+                                                <div class="d-flex w-100 justify-content-between">
+                                                    <p class="mb-1 mr-2 max-2-lines" style="max-width: 75%;">${notification.message}</p>
+                                                    <span class="flex-shrink-0 ml-2 text-nowrap">${notification.priority}</span>
+                                                </div>
+                                                <span class="mb-1 text-truncate">#${notification.ticketCode}</span><br>
+                                            `;
                                             list.appendChild(item);
                                         });
                                     })
@@ -789,11 +607,7 @@ $setup_modules = unserialize($xin_com_system['setup_modules']);
                             aria-expanded="false"
                             title="Your Coins">
 
-                            <!-- Change the icon here as you want -->
                             <i class="fas fa-coins"></i>
-                            <!-- <span class="badge badge-warning badge-pill unread-badge"><?php
-                                                                                            //  esc($userCoins)
-                                                                                            ?></span> -->
                         </a>
 
                         <div class="dropdown-menu dropdown-menu-right pc-h-dropdown" aria-labelledby="coinsDropdown" style="min-width: 130px; max-width: 100vw; padding-bottom: 0;">
@@ -801,16 +615,9 @@ $setup_modules = unserialize($xin_com_system['setup_modules']);
                             <div class="px-3 text-center">
                                 <h5><?= esc($userCoins) ?> Coins</h5>
                             </div>
-                            <!-- <div class="dropdown-footer text-center border-top py-2">
-                                    <a href="<?= site_url('erp/user/coins-history') ?>" class="text-primary">See History</a>
-                                </div> -->
                         </div>
                     </li>
                 <?php } ?>
-
-
-
-
 
                 <?php if (in_array('complaint1', staff_role_resource()) || $user['user_type'] == 'company') { ?>
                     <li class="pc-h-item">
@@ -827,46 +634,43 @@ $setup_modules = unserialize($xin_com_system['setup_modules']);
                 <li class="dropdown pc-h-item">
                     <a class="pc-head-link dropdown-toggle arrow-none mr-0" data-toggle="dropdown" href="#" role="button" aria-haspopup="false" aria-expanded="false">
 
-                        <img src="<?= $header_photo; ?>"
-                            onerror="if(!this.dataset.triedOrig) { this.dataset.triedOrig = '1'; this.src = '<?= $header_photo_original ?>'; } else { this.onerror = null; this.src = '<?= $fallback_avatar ?>'; }"
-                            alt="User Avatar" class="user-avtar rounded-circle" style="width: 40px; height: 40px; object-fit: cover;">
-
+                        <div class="avatar-wrapper">
+                            <img src="<?= $header_photo; ?>"
+                                onerror="if(!this.dataset.triedOrig) { this.dataset.triedOrig = '1'; this.src = '<?= $header_photo_original ?>'; } else { this.onerror = null; this.src = '<?= $fallback_avatar ?>'; }"
+                                alt="User Avatar" class="user-avtar rounded-circle" style="width: 40px; height: 40px; object-fit: cover;">
+                            
+                            <span class="ranking-badge">
+                                <?php
+                                if ($isMyBirthday) {
+                                    // Show the cake if it's your birthday!
+                                    echo '<span class="birthday-cake-badge">&#127874;</span>';
+                                } else {
+                                    // Otherwise, show the normal ranking stars
+                                    $ranking = $user['activity_ranking'] ?? 0;
+                                    switch ($ranking) {
+                                        case 1:
+                                            $img = site_url('assets/images/icon/tiga.png');
+                                            $title = "Top Performer";
+                                            break;
+                                        case 2:
+                                            $img = site_url('assets/images/icon/dua.png');
+                                            $title = "High Performer";
+                                            break;
+                                        default:
+                                            $img = site_url('assets/images/icon/satu.png');
+                                            $title = "Performer";
+                                            break;
+                                    }
+                                    echo '<img src="' . $img . '" class="medal-icon" title="' . $title . '">';
+                                }
+                                ?>
+                            </span>
+                        </div>
 
                         <span>
                             <span class="user-name"><?= $user['first_name'] . ' ' . $user['last_name']; ?></span>
                             <span class="user-desc">
                                 <?= $user['username'] ?>
-                            </span>
-                            <span class="user-ranking">
-                                <?php
-                                $ranking = $user['activity_ranking'] ?? 0;
-                                echo "<script>console.log('[DEBUG] User Activity Ranking: $ranking');</script>";
-
-                                switch ($ranking) {
-                                    case 1:
-                                        $img = site_url('assets/images/icon/lima.png');
-                                        $title = "Top Performer";
-                                        break;
-                                    case 2:
-                                        $img = site_url('assets/images/icon/empat.png');
-                                        $title = "High Performer";
-                                        break;
-                                    case 3:
-                                        $img = site_url('assets/images/icon/tiga.png');
-                                        $title = "Good Performer";
-                                        break;
-                                    case 4:
-                                        $img = site_url('assets/images/icon/dua.png');
-                                        $title = "Average Performer";
-                                        break;
-                                    default:
-                                        $img = site_url('assets/images/icon/satu.png');
-                                        $title = "New Performer";
-                                        break;
-                                }
-
-                                echo '<img src="' . $img . '" class="medal-icon" title="' . $title . '">';
-                                ?>
                             </span>
                         </span>
                     </a>
@@ -889,6 +693,46 @@ $setup_modules = unserialize($xin_com_system['setup_modules']);
     </div>
 </header>
 <style>
+    /* RANKING STARS POSITIONING CSS */
+    .avatar-wrapper {
+        position: relative;
+        display: inline-block;
+        line-height: 1;
+        margin-right: 10px; /* We moved the spacing to the wrapper so text doesn't stick to the image */
+    }
+    
+    .avatar-wrapper img.user-avtar {
+        margin: 0 !important; /* THIS IS THE FIX: Destroys the invisible right margin throwing off the center! */
+    }
+
+    .ranking-badge {
+        position: absolute;
+        top: -9px; 
+        left: 50%;
+        transform: translateX(-50%); /* Perfectly dead-center now */
+        z-index: 10;
+        pointer-events: none;
+        display: flex; 
+        justify-content: center;
+        align-items: center;
+    }
+
+    .medal-icon {
+        height: 9.5px; 
+        width: auto;
+        display: block;
+    }
+
+    .birthday-cake-badge {
+        font-size: 12px;
+        line-height: 0; 
+        position: relative;
+        top: 4px; 
+        display: inline-block;
+        filter: drop-shadow(0px 1px 2px rgba(0,0,0,0.6)); 
+    }
+
+    /* DROPDOWN CSS */
     .dropdown-notification {
         max-height: 300px;
         overflow-y: auto;
@@ -908,6 +752,40 @@ $setup_modules = unserialize($xin_com_system['setup_modules']);
         font-size: 14px;
     }
 
+    .max-2-lines {
+        display: -webkit-box !important;
+        -webkit-line-clamp: 2;
+        -webkit-box-orient: vertical;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: normal !important;
+        word-break: break-word;
+    }
+
+    .unread-badge {
+        position: absolute;
+        top: 4px;
+        right: 4px;
+        font-size: 10px;
+        font-weight: bold;
+        padding: 2px 5px;
+        line-height: 1;
+        min-width: 16px;
+        text-align: center;
+        border-radius: 10px;
+    }
+
+    .dropdown-menu-notifications .list-group-item {
+        white-space: normal;
+        word-break: break-word;
+    }
+
+    .dropdown-menu-notifications .text-truncate {
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+    }
+
     @media (max-width: 576px) {
         .dropdown-notification {
             max-height: 200px;
@@ -920,6 +798,13 @@ $setup_modules = unserialize($xin_com_system['setup_modules']);
         .notification-text {
             white-space: normal;
             max-width: 100%;
+        }
+
+        .dropdown-menu-notifications {
+            width: 100vw !important;
+            left: 0 !important;
+            right: 0 !important;
+            border-radius: 0 !important;
         }
     }
 </style>

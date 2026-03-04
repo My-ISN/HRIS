@@ -40,7 +40,7 @@ class Filters extends BaseConfig
 	public $globals = [
 		'before' => [
 			'honeypot',
-			'csrf',
+			'csrf' => ['except' => ['api/login']], // <--- Add this exception!	
 			// 'languagefilter',
 		],
 		'after'  => [

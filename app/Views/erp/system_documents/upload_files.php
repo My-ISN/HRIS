@@ -216,44 +216,119 @@ if ($user_info['user_type'] == 'staff') {
     </div>
   </div>
 </div>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/github-markdown-css/5.2.0/github-markdown-light.min.css">
 
+<script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
+
+<style>
+  /* 3. STRICT GITHUB STYLING ENFORCEMENT */
+  /* We use !important here to stop your Admin Theme from ruining the layout */
+  .markdown-body {
+      box-sizing: border-box;
+      min-width: 200px;
+      max-width: 100%;
+      margin: 0 auto;
+      padding: 25px;
+      border: 1px solid #d0d7de !important;
+      border-radius: 6px !important;
+      background-color: #ffffff !important;
+      color: #24292f !important;
+      font-family: -apple-system,BlinkMacSystemFont,"Segoe UI",Helvetica,Arial,sans-serif !important;
+      font-size: 16px !important;
+  }
+  
+  /* Force GitHub's iconic underlines for headings */
+  .markdown-body h1, 
+  .markdown-body h2 {
+      border-bottom: 2px solid #d0d7de !important;
+      padding-bottom: 8px !important;
+      margin-top: 24px !important;
+      margin-bottom: 16px !important;
+      font-weight: 600 !important;
+  }
+  
+  /* Force Horizontal Rules (---) */
+  .markdown-body hr {
+      height: 2px !important;
+      background-color: #d0d7de !important;
+      border: none !important;
+      margin: 24px 0 !important;
+  }
+  
+  /* Code Blocks & Inline Code */
+  .markdown-body pre {
+      background-color: #f6f8fa !important;
+      border-radius: 6px !important;
+      padding: 16px !important;
+      border: 1px solid #d0d7de !important;
+  }
+  .markdown-body code {
+      background-color: rgba(175, 184, 193, 0.2) !important;
+      border-radius: 4px !important;
+      padding: 0.2em 0.4em !important;
+      color: #24292f !important;
+  }
+  .markdown-body pre code {
+      background-color: transparent !important;
+      padding: 0 !important;
+  }
+</style>
 
 <script>
 window.addEventListener('load', function() {
     
     $('#viewModal').on('show.bs.modal', function (event) {
         
-        // 1. Get Data
         var button = $(event.relatedTarget); 
         var docName = button.data('docname');
         var department = button.data('department');
         var description = button.data('description');
         var modal = $(this);
 
-        // 2. Fill standard fields
         modal.find('#doc-name').text(docName);
         modal.find('#doc-department').text(department);
-
-        // 3. Hide the messy description field
         modal.find('#doc-description').text("Loading...").css('display', 'none');
 
-        // 4. Run the logic after the theme script finishes
         setTimeout(function() {
             
-            var decodedDescription = $('<textarea/>').html(description).text();
+            // A. Decode CodeIgniter's initial database encoding
+            var wysiwygHTML = $('<textarea/>').html(description).text();
+            
+            // B. Convert WYSIWYG paragraph formatting into raw Markdown line-breaks (\n)
+            var step1 = wysiwygHTML
+                .replace(/<br\s*\/?>/gi, '\n')       
+                .replace(/<\/p>\s*<p>/gi, '\n\n')    
+                .replace(/<\/?p>/gi, '\n')           
+                .replace(/&nbsp;/gi, ' ');            
+            
+            // C. Strip the structural HTML tags out
+            var step2 = step1.replace(/<\/?[^>]+(>|$)/g, ""); 
+            
+            // D. THE SECRET FIX FOR YOUR WEIRD TEXT:
+            // The editor encoded your `<bug_name>` into `&lt;bug_name&gt;`.
+            // This line decodes those specific characters back into real brackets!
+            var finalCleanMarkdown = $('<textarea/>').html(step2).text();
+            
             var targetBox = modal.find('#doc-view-content');
-
             targetBox.empty(); 
-            targetBox.html(decodedDescription);
             
-            // --- VISUAL FIXES ---
-            targetBox.css('display', 'block');
-            targetBox.css('visibility', 'visible');
+            // E. Apply GitHub styling wrapper
+            targetBox.addClass('markdown-body');
+
+            // F. Parse into perfectly clean HTML!
+            if (typeof marked !== 'undefined') {
+                marked.use({ gfm: true, breaks: true });
+                targetBox.html(marked.parse(finalCleanMarkdown));
+            } else {
+                targetBox.html(finalCleanMarkdown);
+            }
             
-            // THE NEW MAGIC LINE:
-            // This tells the box to respect "Enter" keys and newlines, 
-            // making it look exactly like it does in the Edit box.
-            targetBox.css('white-space', 'pre-wrap'); 
+            // Visual Display Fixes
+            targetBox.css({
+                'display': 'block',
+                'visibility': 'visible',
+                'white-space': 'normal'
+            });
             
         }, 200); 
     });

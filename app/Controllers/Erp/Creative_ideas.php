@@ -126,6 +126,9 @@ class Creative_ideas extends BaseController {
                 
                 if ($result == TRUE) {
                     $Return['result'] = lang('Success.ci_complaint_added_msg');
+
+                    // --- TRACKER ---
+                    log_user_action('Add Creative Idea', 'ci_complaints', null, 'Menambahkan ide/komplain baru: ' . $title);
                 } else {
                     // [DEBUG] Capture the actual error from the Model
                     $errors = $ComplaintsModel->errors();
@@ -217,6 +220,8 @@ class Creative_ideas extends BaseController {
                 $Return['csrf_hash'] = csrf_hash(); 
                 if ($result == TRUE) {
                     $Return['result'] = lang('Success.ci_complaint_updated_msg');
+                    // --- TRACKER ---
+                    log_user_action('Update Creative Idea', 'ci_complaints', $id, 'Memperbarui ide/komplain: ' . $title);
                 } else {
                     $Return['error'] = lang('Main.xin_error_msg');
                 }
@@ -364,6 +369,8 @@ class Creative_ideas extends BaseController {
             
             if ($result == TRUE) {
                 $Return['result'] = lang('Success.ci_complaint_deleted_msg');
+                // --- TRACKER ---
+                log_user_action('Delete Creative Idea', 'ci_complaints', $id, 'Menghapus ide/komplain secara permanen.');   
             } else {
                 $Return['error'] = lang('Main.xin_error_msg');
             }

@@ -381,6 +381,8 @@ class Documents extends BaseController
 				$Return['csrf_hash'] = csrf_hash();
 				if ($result == TRUE) {
 					$Return['result'] = lang('Success.ci_general_document_added_msg');
+					// --- TRACKER ---
+                    log_user_action('Add Document', 'ci_documents', null, 'Mengunggah dokumen umum baru: ' . $document_name);
 				} else {
 					$Return['error'] = lang('Main.xin_error_msg');
 				}
@@ -488,6 +490,8 @@ class Documents extends BaseController
 				$Return['csrf_hash'] = csrf_hash();
 				if ($result == TRUE) {
 					$Return['result'] = lang('Success.ci_official_document_added_msg');
+					// --- TRACKER ---
+                    log_user_action('Add Official Document', 'ci_official_documents', null, 'Mengunggah dokumen resmi: ' . $license_name);	
 				} else {
 					$Return['error'] = lang('Main.xin_error_msg');
 				}
@@ -593,6 +597,8 @@ class Documents extends BaseController
 				$Return['csrf_hash'] = csrf_hash();
 				if ($result == TRUE) {
 					$Return['result'] = lang('Success.ci_official_document_updated_msg');
+					// --- TRACKER ---
+                    log_user_action('Update Official Document', 'ci_official_documents', $id, 'Memperbarui dokumen resmi: ' . $license_name);
 				} else {
 					$Return['error'] = lang('Main.xin_error_msg');
 				}
@@ -663,6 +669,8 @@ class Documents extends BaseController
 				$Return['csrf_hash'] = csrf_hash();
 				if ($result == TRUE) {
 					$Return['result'] = lang('Success.ci_general_document_updated_msg');
+					// --- TRACKER ---
+                    log_user_action('Update Document', 'ci_documents', $id, 'Memperbarui dokumen umum: ' . $document_name);
 				} else {
 					$Return['error'] = lang('Main.xin_error_msg');
 				}
@@ -741,6 +749,8 @@ class Documents extends BaseController
 			$result = $DocumentsModel->where('document_id', $id)->delete($id);
 			if ($result == TRUE) {
 				$Return['result'] = lang('Success.ci_general_document_deleted_msg');
+				// --- TRACKER ---
+                log_user_action('Delete Document', 'ci_documents', $id, 'Menghapus dokumen umum.');
 			} else {
 				$Return['error'] = lang('Main.xin_error_msg');
 			}
@@ -765,6 +775,8 @@ class Documents extends BaseController
 			$result = $OfficialdocumentsModel->where('document_id', $id)->delete($id);
 			if ($result == TRUE) {
 				$Return['result'] = lang('Success.ci_official_document_deleted_msg');
+				// --- TRACKER ---
+                log_user_action('Delete Official Document', 'ci_official_documents', $id, 'Menghapus dokumen resmi.');
 			} else {
 				$Return['error'] = lang('Main.xin_error_msg');
 			}
