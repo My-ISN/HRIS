@@ -16,39 +16,50 @@ class MobileApi extends ResourceController
 
     public function login()
     {
-        $identifier = $this->request->getPost('identifier'); // email or username
-        $password = $this->request->getPost('password');
+        error_reporting(0);
+        ini_set('display_errors', '0');
 
-        $db = \Config\Database::connect();
+        try {
+            $identifier = trim($this->request->getPost('identifier')); // email or username
+            $password = trim($this->request->getPost('password'));
 
-        $user = $db->table('ci_erp_users')
-            ->groupStart()
-            ->where('email', $identifier)
-            ->orWhere('username', $identifier)
-            ->groupEnd()
-            ->get()
-            ->getRowArray();
+            $db = \Config\Database::connect();
 
-        if ($user) {
-            if (password_verify($password, $user['password'])) {
-                return $this->respond([
-                    'status' => true,
-                    'message' => 'Login successful',
-                    'data' => [
-                        'id' => $user['user_id'],
-                        'nama' => $user['first_name'] . ' ' . $user['last_name'],
-                        'email' => $user['email'],
-                        'username' => $user['username'],
-                        'hp' => $user['contact_number'],
-                        'level' => $user['user_type'],
-                        'profile_photo' => $user['profile_photo']
-                    ]
-                ], 200);
+            $user = $db->table('ci_erp_users')
+                ->groupStart()
+                ->where('email', $identifier)
+                ->orWhere('username', $identifier)
+                ->groupEnd()
+                ->get()
+                ->getRowArray();
+
+            if ($user) {
+                if (password_verify($password, $user['password'])) {
+                    return $this->respond([
+                        'status' => true,
+                        'message' => 'Login successful',
+                        'data' => [
+                            'id' => $user['user_id'],
+                            'nama' => $user['first_name'] . ' ' . $user['last_name'],
+                            'email' => $user['email'],
+                            'username' => $user['username'],
+                            'hp' => $user['contact_number'],
+                            'level' => $user['user_type'],
+                            'biometric_enabled' => (int)($user['biometric_enabled'] ?? 0),
+                            'profile_photo' => $user['profile_photo']
+                        ]
+                    ], 200);
+                } else {
+                    return $this->respond(['status' => false, 'message' => 'Password salah'], 401);
+                }
             } else {
-                return $this->respond(['status' => false, 'message' => 'Wrong password'], 401);
+                return $this->respond(['status' => false, 'message' => 'Pengguna tidak ditemukan'], 404);
             }
-        } else {
-            return $this->respond(['status' => false, 'message' => 'User not found'], 404);
+        } catch (\Exception $e) {
+            return $this->respond([
+                'status' => false,
+                'message' => 'Server Error: ' . $e->getMessage()
+            ], 500);
         }
     }
 
@@ -104,17 +115,28 @@ class MobileApi extends ResourceController
                 'contact_number' => $contact,
                 'gender'         => $gender,
                 'user_type'      => 'customer',
+                'user_role_id'   => 21,
                 'company_id'     => 2,
+                'company_name'   => 'Default Company 2',
                 'profile_photo'   => $photoName,
                 'is_active'      => 1,
                 'created_at'     => date('Y-m-d H:i:s')
             ];
 
             if ($db->table('ci_erp_users')->insert($data)) {
+                $insertID = $db->insertID();
                 return $this->respond([
                     'status' => true,
-                    'message' => 'Registrasi berhasil! Silakan login.',
-                    'user_id' => $db->insertID()
+                    'message' => 'Registrasi berhasil!',
+                    'data' => [
+                        'id' => $insertID,
+                        'nama' => $firstName . ' ' . $lastName,
+                        'email' => $email,
+                        'username' => $username,
+                        'hp' => $contact,
+                        'level' => 'customer',
+                        'profile_photo' => $photoName
+                    ]
                 ], 200);
             } else {
                 $error = $db->error();
@@ -133,8 +155,11 @@ class MobileApi extends ResourceController
 
     public function register_biometric()
     {
-        $identifier = $this->request->getPost('identifier');
-        $password   = $this->request->getPost('password');
+        $identifier = trim($this->request->getPost('identifier'));
+        if (str_starts_with($identifier, '@')) {
+            $identifier = substr($identifier, 1);
+        }
+        $password   = trim($this->request->getPost('password'));
         $token      = $this->request->getPost('biometric_token');
         $device     = $this->request->getPost('device_info');
 
@@ -152,55 +177,99 @@ class MobileApi extends ResourceController
             return $this->respond(['status' => false, 'message' => 'Credential tidak valid'], 401);
         }
 
-        $user_id = $user['user_id'];
-        $exist = $db->table('ci_erp_user_biometrics')->where('user_id', $user_id)->get()->getRowArray();
-
-        if ($exist) {
-            $db->table('ci_erp_user_biometrics')->where('user_id', $user_id)->update([
-                'biometric_token' => $token,
-                'device_info'     => $device,
-                'created_at'      => date('Y-m-d H:i:s')
-            ]);
-        } else {
-            $db->table('ci_erp_user_biometrics')->insert([
-                'user_id'         => $user_id,
-                'biometric_token' => $token,
-                'device_info'     => $device
-            ]);
-        }
+        $db->table('ci_erp_users')->where('user_id', $user['user_id'])->update([
+            'biometric_token'   => $token,
+            'device_info'       => $device,
+            'biometric_enabled' => 1
+        ]);
 
         return $this->respond(['status' => true, 'message' => 'Fingerprint berhasil didaftarkan'], 200);
     }
 
     public function login_biometric()
     {
-        $token = $this->request->getPost('biometric_token');
+        error_reporting(0);
+        ini_set('display_errors', '0');
+
+        try {
+            $token = $this->request->getPost('biometric_token');
+
+            if (!$token) {
+                return $this->respond(['status' => false, 'message' => 'Token tidak ditemukan'], 400);
+            }
+
+            $db = \Config\Database::connect();
+
+            $user = $db->table('ci_erp_users')
+                ->where('biometric_token', $token)
+                ->where('biometric_enabled', 1)
+                ->get()
+                ->getRowArray();
+
+            if (!$user) {
+                return $this->respond(['status' => false, 'message' => 'Fingerprint tidak aktif atau token tidak valid. Silakan daftarkan ulang sidik jari Anda.'], 401);
+            }
+
+            return $this->respond([
+                'status' => true,
+                'message' => 'Login Fingerprint Berhasil',
+                'data' => [
+                    'id'       => $user['user_id'],
+                    'nama'     => $user['first_name'] . ' ' . $user['last_name'],
+                    'email'    => $user['email'],
+                    'username' => $user['username'],
+                    'hp'       => $user['contact_number'],
+                    'level'    => $user['user_type'],
+                    'biometric_enabled' => (int)($user['biometric_enabled'] ?? 0)
+                ]
+            ], 200);
+        } catch (\Exception $e) {
+            return $this->respond([
+                'status' => false,
+                'message' => 'Server Error: ' . $e->getMessage()
+            ], 500);
+        }
+    }
+
+    public function delete_biometric()
+    {
+        $user_id = $this->request->getPost('user_id');
+        if (!$user_id) {
+            return $this->respond(['status' => false, 'message' => 'User ID is required'], 400);
+        }
+
         $db = \Config\Database::connect();
+        $updated = $db->table('ci_erp_users')->where('user_id', $user_id)->update([
+            'biometric_token'   => null,
+            'biometric_enabled' => 0
+        ]);
 
-        $biometric = $db->table('ci_erp_user_biometrics')->where('biometric_token', $token)->get()->getRowArray();
-
-        if (!$biometric) {
-            return $this->respond(['status' => false, 'message' => 'Fingerprint belum terdaftar atau tidak valid'], 401);
+        if (!$updated) {
+            return $this->respond(['status' => false, 'message' => 'Gagal menghapus data dari database'], 500);
         }
 
-        $user = $db->table('ci_erp_users')->where('user_id', $biometric['user_id'])->get()->getRowArray();
+        return $this->respond(['status' => true, 'message' => 'Data fingerprint berhasil dihapus'], 200);
+    }
 
-        if (!$user) {
-            return $this->respond(['status' => false, 'message' => 'User tidak ditemukan'], 404);
+    public function update_biometric_status()
+    {
+        $user_id = $this->request->getPost('user_id');
+        $status  = $this->request->getPost('status'); // 1 or 0
+
+        if (!$user_id) {
+            return $this->respond(['status' => false, 'message' => 'User ID is required'], 400);
         }
 
-        return $this->respond([
-            'status' => true,
-            'message' => 'Login Fingerprint Berhasil',
-            'data' => [
-                'id'       => $user['user_id'],
-                'nama'     => $user['first_name'] . ' ' . $user['last_name'],
-                'email'    => $user['email'],
-                'username' => $user['username'],
-                'hp'       => $user['contact_number'],
-                'level'    => $user['user_type']
-            ]
-        ], 200);
+        $db = \Config\Database::connect();
+        $updated = $db->table('ci_erp_users')->where('user_id', $user_id)->update([
+            'biometric_enabled' => $status
+        ]);
+
+        if (!$updated) {
+            return $this->respond(['status' => false, 'message' => 'Gagal memperbarui status di database'], 500);
+        }
+
+        return $this->respond(['status' => true, 'message' => 'Status fingerprint diperbarui'], 200);
     }
 
     public function get_dashboard_data()
@@ -256,18 +325,18 @@ class MobileApi extends ResourceController
 
         // 5. Counts (Leave, Overtime, Travel)
         $leave_count = $db->table('ci_leave_applications')->where('employee_id', $user_id)->countAllResults();
-        $overtime_count = $db->table('ci_overtime_request')->where('staff_id', $user_id)->countAllResults();
-        $travel_count = $db->table('ci_travel_request')->where('employee_id', $user_id)->countAllResults();
+        $overtime_count = $db->table('ci_timesheet_request')->where('staff_id', $user_id)->countAllResults();
+        $travel_count = $db->table('ci_travels')->where('employee_id', $user_id)->countAllResults();
 
-        // 6. Payroll (Mocking logic for now based on helper)
+        // 6. Payroll
         $payroll_total = 0;
-        $v_payroll = $db->table('ci_payroll_payslips')->where('staff_id', $user_id)->get()->getResultArray();
+        $v_payroll = $db->table('ci_payslips')->where('staff_id', $user_id)->get()->getResultArray();
         foreach ($v_payroll as $p) {
             $payroll_total += $p['net_salary'];
         }
 
         $payroll_this_month = 0;
-        $v_payroll_month = $db->table('ci_payroll_payslips')
+        $v_payroll_month = $db->table('ci_payslips')
             ->where('staff_id', $user_id)
             ->where('salary_month', date('Y-m'))
             ->get()->getRowArray();
@@ -279,8 +348,11 @@ class MobileApi extends ResourceController
             'status' => true,
             'data' => [
                 'user' => [
+                    'id'   => $user['user_id'],
                     'nama' => $user['first_name'] . ' ' . $user['last_name'],
-                    'username' => '@' . $user['username'],
+                    'username' => $user['username'],
+                    'email'    => $user['email'],
+                    'biometric_enabled' => (int)$user['biometric_enabled'],
                     'profile_photo' => $user['profile_photo'],
                 ],
                 'stats' => [

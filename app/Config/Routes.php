@@ -169,11 +169,6 @@ $routes->post('erp/ai/knowledge/delete',    'Erp\AIAssistant::deleteKnowledge');
 $routes->get('erp/ai/knowledge/list',       'Erp\AIAssistant::knowledgeList');
 $routes->post('erp/ai/clear',               'Erp\AIAssistant::clearHistory');
 
-// WhatsApp Bot
-$routes->get('erp/bot-wa',              'BotWa::index',  ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
-$routes->post('erp/bot-wa/save',        'BotWa::save',   ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
-$routes->post('erp/bot-wa/toggle',      'BotWa::toggle', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
-
 // Coins
 $routes->get('erp/view_coins', 'Coins::index', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
 $routes->get('erp/coins/list', 'Coins::coins_list', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
@@ -621,6 +616,8 @@ $routes->group('mobileapi', function ($routes) {
 	$routes->post('register_biometric', 'MobileApi::register_biometric');
 	$routes->post('login_biometric', 'MobileApi::login_biometric');
 	$routes->get('get_dashboard_data', 'MobileApi::get_dashboard_data');
+	$routes->post('delete_biometric', 'MobileApi::delete_biometric');
+	$routes->post('update_biometric_status', 'MobileApi::update_biometric_status');
 });
 
 /**

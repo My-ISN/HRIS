@@ -40,6 +40,7 @@ class Api extends ResourceController
                         'username' => $user['username'],
                         'hp' => $user['contact_number'],
                         'level' => $user['user_type'],
+                        'biometric_enabled' => (int)($user['biometric_enabled'] ?? 0),
                         'profile_photo' => $user['profile_photo']
                     ]
                 ], 200);
@@ -217,6 +218,7 @@ class Api extends ResourceController
                 'username' => $user['username'],
                 'hp' => $user['contact_number'],
                 'level' => $user['user_type'],
+                'biometric_enabled' => (int)($user['biometric_enabled'] ?? 0),
                 'profile_photo' => $user['profile_photo']
             ]
         ], 200);
@@ -266,7 +268,30 @@ class Api extends ResourceController
         $v_payroll_month = $db->table('ci_payslips')->where(['staff_id' => $user_id, 'salary_month' => date('Y-m')])->get()->getRowArray();
         $payroll_this_month = $v_payroll_month ? $v_payroll_month['net_salary'] : 0;
 
-        return $this->respond(['status' => true, 'data' => ['user' => ['nama' => $user['first_name'] . ' ' . $user['last_name'], 'username' => '@' . $user['username'], 'profile_photo' => $user['profile_photo']], 'stats' => ['working_duration' => $working_duration, 'leave_count' => $leave_count, 'overtime_count' => $overtime_count, 'travel_count' => $travel_count, 'shift' => $shift_val], 'payroll' => ['total' => $payroll_total, 'this_month' => $payroll_this_month]]], 200);
+        return $this->respond([
+            'status' => true,
+            'data' => [
+                'user' => [
+                    'id'   => $user['user_id'],
+                    'nama' => $user['first_name'] . ' ' . $user['last_name'],
+                    'username' => $user['username'],
+                    'email'    => $user['email'],
+                    'biometric_enabled' => (int)($user['biometric_enabled'] ?? 0),
+                    'profile_photo' => $user['profile_photo']
+                ],
+                'stats' => [
+                    'working_duration' => $working_duration,
+                    'leave_count' => $leave_count,
+                    'overtime_count' => $overtime_count,
+                    'travel_count' => $travel_count,
+                    'shift' => $shift_val
+                ],
+                'payroll' => [
+                    'total' => $payroll_total,
+                    'this_month' => $payroll_this_month
+                ]
+            ]
+        ], 200);
     }
 
     // ==========================================
