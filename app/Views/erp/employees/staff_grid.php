@@ -304,6 +304,25 @@ $employee_id = generate_random_employeeid();
                   <input type="text" class="form-control" placeholder="<?= lang('Dashboard.xin_estimates'); ?>" name="worklog">
                 </div>
               </div>
+              <div class="form-group mt-2">
+                <label>Status Target Worklog</label>
+                <div class="d-flex align-items-center" style="gap:10px;">
+                  <div class="custom-control custom-switch">
+                    <input type="checkbox" class="custom-control-input" id="worklog_active_add" name="worklog_active" value="1">
+                    <label class="custom-control-label" for="worklog_active_add">
+                      <span id="worklog_active_add_label"><span class="badge badge-secondary">Tidak Aktif</span></span>
+                    </label>
+                  </div>
+                </div>
+                <small class="text-muted">Aktifkan jika karyawan ini memiliki target worklog bulanan.</small>
+                <script>
+                  document.getElementById('worklog_active_add').addEventListener('change', function() {
+                    document.getElementById('worklog_active_add_label').innerHTML = this.checked
+                      ? '<span class="badge badge-success">Aktif</span>'
+                      : '<span class="badge badge-secondary">Tidak Aktif</span>';
+                  });
+                </script>
+              </div>
             </div>
             <div class="card-footer text-right">
               <button type="reset" class="btn btn-light" href="#add_form" data-toggle="collapse" aria-expanded="false">

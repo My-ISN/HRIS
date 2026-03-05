@@ -46,9 +46,9 @@ $setup_modules = unserialize($xin_com_system['setup_modules']);
         <?= lang('Dashboard.dashboard_employees'); ?>
       </span></a></li>
   <!-- CoreHR -->
-  <li class="pc-item <?php if (!empty($arr_mod['corehr_open'])) echo $arr_mod['corehr_open']; ?>"> <a href="#" class="pc-link sidenav-toggle"> <span class="pc-micon"><i data-feather="crosshair"></i></span>
+  <li class="pc-item pc-hasmenu <?php if (!empty($arr_mod['corehr_open'])) echo $arr_mod['corehr_open']; ?>"> <a href="#" class="pc-link sidenav-toggle"><span class="pc-micon"><i data-feather="crosshair"></i></span><span class="pc-mtext">
       <?= lang('Dashboard.dashboard_core_hr'); ?>
-      </span><span class="pc-arrow"><i data-feather="chevron-right"></i></span> </a>
+      </span><span class="pc-arrow"><i data-feather="chevron-right"></i></span></a>
     <ul class="pc-submenu" <?php if (!empty($arr_mod['core_style_ul'])) echo $arr_mod['core_style_ul']; ?>>
       <li class="pc-item <?php if (!empty($arr_mod['department_active'])) echo $arr_mod['department_active']; ?>"> <a class="pc-link" href="<?= site_url('erp/departments-list'); ?>">
           <?= lang('Dashboard.left_department'); ?>
@@ -98,16 +98,12 @@ $setup_modules = unserialize($xin_com_system['setup_modules']);
       </span> </a> </li>
   <!-- Payroll -->
   <?php
-  // =======================================================
-  // 🔒 PUBLIC IP CHECK FOR PAYROLL MENU
-  // =======================================================
   $db = \Config\Database::connect();
   $is_ip_allowed = false;
   $user_ip = service('request')->getIPAddress();
 
   if ($db->tableExists('ci_public_ips')) {
     $allowed_ips = $db->table('ci_public_ips')->get()->getResultArray();
-
     foreach ($allowed_ips as $ip) {
       if (trim($ip['ip_address']) === $user_ip) {
         $is_ip_allowed = true;
@@ -116,7 +112,6 @@ $setup_modules = unserialize($xin_com_system['setup_modules']);
     }
   }
   ?>
-
   <?php if ($is_ip_allowed): ?>
     <li class="pc-item">
       <a href="<?= site_url('erp/payroll-list'); ?>" class="pc-link">
@@ -140,9 +135,7 @@ $setup_modules = unserialize($xin_com_system['setup_modules']);
           <li class="pc-item"><a class="pc-link" href="<?= site_url('erp/clients-list'); ?>"><?= lang('Projects.xin_manage_clients'); ?></a></li>
           <li class="pc-item"><a class="pc-link" href="<?= site_url('erp/pengecekan-list'); ?>"><?= lang('Inventory.xin_pengecekan'); ?></a></li>
           <li class="pc-item"><a class="pc-link" href="<?= site_url('erp/agreement-list'); ?>"><?= lang('Inventory.xin_agreement'); ?></a></li>
-          <!-- <li class="pc-item"><a class="pc-link" href="<?= site_url('erp/price-offers'); ?>"><?= lang('Inventory.xin_price_offer'); ?></a></li> -->
           <li class="pc-item"><a class="pc-link" href="<?= site_url('erp/guarantees'); ?>"><?= lang('Inventory.xin_guarantees'); ?></a></li>
-          <!-- <li class="pc-item"><a class="pc-link" href="<?= site_url('erp/penyewa'); ?>"><?= lang('Penyewa'); ?></a></li> -->
           <li class="pc-item"><a class="pc-link" href="<?= site_url('erp/laptop-price'); ?>"><?= lang('Inventory.xin_laptop_prices'); ?></a></li>
           <li class="pc-item pc-hasmenu">
             <a href="#!" class="pc-link"><?= lang('Inventory.xin_products'); ?><span class="pc-arrow"><i data-feather="chevron-right"></i></span></a>
@@ -174,17 +167,12 @@ $setup_modules = unserialize($xin_com_system['setup_modules']);
               <li class="pc-item"><a class="pc-link" href="<?= site_url('erp/paid-orders'); ?>"><?= lang('Inventory.xin_paid_orders'); ?></a></li>
               <li class="pc-item"><a class="pc-link" href="<?= site_url('erp/unpaid-orders'); ?>"><?= lang('Inventory.xin_unpaid_orders'); ?></a></li>
               <li class="pc-item"><a class="pc-link" href="<?= site_url('erp/packed-orders'); ?>"><?= lang('Inventory.xin_packed_orders'); ?></a></li>
-              <!-- <li class="pc-item"><a class="pc-link" href="<?= site_url('erp/delivered-orders'); ?>"><?= lang('Inventory.xin_delivered_orders'); ?></a></li>
-                    <li class="pc-item"><a class="pc-link" href="<?= site_url('erp/cancelled-orders'); ?>"><?= lang('Inventory.xin_cancelled_orders'); ?></a></li>
-                    <li class="pc-item"><a class="pc-link" href="<?= site_url('erp/order-quotes'); ?>"><?= lang('Inventory.xin_quote_orders'); ?></a></li>
-                    <li class="pc-item"><a class="pc-link" href="<?= site_url('erp/create-quote'); ?>"><?= lang('Inventory.xin_add_quote_order'); ?></a></li> -->
             </ul>
           </li>
         </ul>
       </li>
   <?php endif;
   endif; ?>
-
 
   <?php if (isset($setup_modules['inventory'])): if ($setup_modules['inventory'] == 1): ?>
       <li class="pc-item pc-hasmenu">
@@ -239,14 +227,6 @@ $setup_modules = unserialize($xin_com_system['setup_modules']);
   <li class="pc-item"><a href="<?= site_url('erp/projects-list'); ?>" class="pc-link "><span class="pc-micon"><i data-feather="layers"></i></span><span class="pc-mtext">
         <?= lang('Dashboard.projects'); ?>
       </span></a></li>
-  <!-- Rentals -->
-  <!-- <li class="pc-item"><a href="<?= site_url('erp/rentals-list'); ?>" class="pc-link "><span class="pc-micon"><i data-feather="layers"></i></span><span class="pc-mtext">
-        <?= lang('Dashboard.left_projects'); ?>
-      </span></a></li> -->
-  <!-- Clients -->
-  <!-- <li class="pc-item"><a href="<?= site_url('erp/clients-list'); ?>" class="pc-link "><span class="pc-micon"><i data-feather="user-check"></i></span><span class="pc-mtext">
-        <?= lang('Projects.xin_manage_clients'); ?>
-      </span></a></li> -->
   <!-- Leads -->
   <li class="pc-item"><a href="<?= site_url('erp/leads-list'); ?>" class="pc-link "><span class="pc-micon"><i data-feather="lock"></i></span><span class="pc-mtext">
         <?= lang('Login.xin_employee_password'); ?>
@@ -313,6 +293,19 @@ $setup_modules = unserialize($xin_com_system['setup_modules']);
           </span> </a> </li>
   <?php endif;
   endif; ?>
+  <!-- AI Bots -->
+  <li class="pc-item pc-hasmenu <?php if (!empty($arr_mod['ai_bots_open'])) echo $arr_mod['ai_bots_open']; ?>"> <a href="#" class="pc-link sidenav-toggle"><span class="pc-micon"><i data-feather="cpu"></i></span><span class="pc-mtext">
+        AI Bots
+      </span><span class="pc-arrow"><i data-feather="chevron-right"></i></span></a>
+    <ul class="pc-submenu" <?php if (!empty($arr_mod['ai_bots_style_ul'])) echo $arr_mod['ai_bots_style_ul']; ?>>
+      <li class="pc-item <?php if (!empty($arr_mod['ai_assistant_active'])) echo $arr_mod['ai_assistant_active']; ?>"> <a class="pc-link" href="<?= site_url('erp/ai'); ?>">
+          AI Assistant
+        </a> </li>
+      <li class="pc-item <?php if (!empty($arr_mod['bot_wa_active'])) echo $arr_mod['bot_wa_active']; ?>"> <a class="pc-link" href="<?= site_url('erp/bot-wa'); ?>">
+          WhatsApp Bot
+        </a> </li>
+    </ul>
+  </li>
   <!-- Disciplinary -->
   <li class="pc-item"> <a href="<?= site_url('erp/disciplinary-cases'); ?>" class="pc-link"> <span class="pc-micon"><i data-feather="alert-circle"></i></span><span class="pc-mtext">
         <?= lang('Dashboard.left_warnings'); ?>

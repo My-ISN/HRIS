@@ -36,6 +36,19 @@ use App\Models\UsersDetailsModel;
 class Estimates extends BaseController
 {
 
+	/**
+	 * Normalisasi format tanggal ke Y-m-d
+	 * Handle: d-m-Y (04-03-2026), d/m/Y, Y-m-d
+	 */
+	private function normalizeDate(string $date): string
+	{
+		if (empty($date)) return $date;
+		$parsed = date_create_from_format('d-m-Y', $date)
+			?? date_create_from_format('d/m/Y', $date)
+			?? date_create_from_format('Y-m-d', $date);
+		return $parsed ? $parsed->format('Y-m-d') : $date;
+	}
+
 public function project_estimates()
     {
         $SystemModel = new SystemModel();
@@ -146,16 +159,16 @@ public function project_estimates()
                                         ->paginate(12, 'default');
         $data['pager'] = $EstimatesModel->pager;
 
-        // 7. Worklog Stats (Optimized)
-        // Re-use $company_id logic or specific user logic
-        $completed_worklogs = $EstimatesModel
-            ->where('client_id', $user_info['user_id'])
-            ->where('MONTH(estimate_date)', date('m'))
-            ->where('YEAR(estimate_date)', date('Y'))
-            ->countAllResults();
-
-        // Fetch target directly from the correct table
+        // 7. Worklog Stats — hitung jumlah item (setiap item = 1 worklog)
         $db = \Config\Database::connect();
+
+        $completed_worklogs = (int)($db->table('ci_estimates')
+            ->select('COUNT(ci_estimates_items.estimate_item_id) as total_items')
+            ->join('ci_estimates_items', 'ci_estimates_items.estimate_id = ci_estimates.estimate_id', 'left')
+            ->where('ci_estimates.client_id', $user_info['user_id'])
+            ->where('MONTH(ci_estimates.estimate_date)', date('m'))
+            ->where('YEAR(ci_estimates.estimate_date)', date('Y'))
+            ->get()->getRowArray()['total_items'] ?? 0);
         $target_query = $db->table('ci_erp_users_details')
                            ->select('worklog')
                            ->where('user_id', $user_info['user_id'])
@@ -398,7 +411,7 @@ public function project_estimates()
 
 
 			// --- [1] ONE LOG PER DAY CHECK (START) ---
-            $estimate_date = $this->request->getPost('estimate_date', FILTER_SANITIZE_STRING);
+            $estimate_date = $this->normalizeDate($this->request->getPost('estimate_date', FILTER_SANITIZE_STRING));
             $client_id = $usession['sup_user_id']; 
             
             $EstimatesModel = new \App\Models\EstimatesModel();
@@ -441,7 +454,7 @@ public function project_estimates()
 			} else {
 				// Ambil data dari form
 				$estimate_number = $this->request->getPost('estimate_number', FILTER_SANITIZE_STRING);
-				$estimate_date   = $this->request->getPost('estimate_date', FILTER_SANITIZE_STRING);
+				$estimate_date   = $this->normalizeDate($this->request->getPost('estimate_date', FILTER_SANITIZE_STRING));
 
 				// Validasi item (harus ada dan tidak kosong)
 				$item_names = $this->request->getPost('item_name', FILTER_SANITIZE_STRING);
@@ -570,7 +583,7 @@ public function project_estimates()
 			} else {
 				// Ambil data dari form update
 				$estimate_number = $this->request->getPost('estimate_number', FILTER_SANITIZE_STRING);
-				$estimate_date   = $this->request->getPost('estimate_date', FILTER_SANITIZE_STRING);
+				$estimate_date   = $this->normalizeDate($this->request->getPost('estimate_date', FILTER_SANITIZE_STRING));
 				$token           = $this->request->getPost('token', FILTER_SANITIZE_STRING);
 				$estimate_id     = udecode($token);  // Pastikan fungsi udecode() tersedia
 

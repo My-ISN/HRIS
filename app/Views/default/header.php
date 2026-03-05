@@ -389,7 +389,7 @@ $setup_modules = unserialize($xin_com_system['setup_modules']);
 
                                                 imgContainerEl.className = "pc-h-item";
                                                 imgContainerEl.style.position = "relative";
-                                                imgContainerEl.style.marginRight = "8px"; // Spacing between users
+                                                imgContainerEl.style.marginRight = "2px"; // lebih mepet
 
                                                 const firstName = item["first_name"] || "";
                                                 const lastName = item["last_name"] || "";
@@ -426,17 +426,16 @@ $setup_modules = unserialize($xin_com_system['setup_modules']);
                                                 statusEl.className = "ranking-badge";
 
                                                 if (item["is_birthday"]) {  
-                                                    // Apply the new custom class to fix the alignment
                                                     statusEl.innerHTML = "<span class='birthday-cake-badge'>&#127874;</span>";
                                                 } else {
-                                                    let ranking = item["activity_ranking"];
-                                                    if (ranking <= 3) {
-                                                        statusEl.innerHTML = `<img src="https://foxgeen.com/HRIS/assets/images/icon/tiga.png" class="medal-icon">`;
-                                                    } else if (ranking <= 7) {
-                                                        statusEl.innerHTML = `<img src="https://foxgeen.com/HRIS/assets/images/icon/dua.png" class="medal-icon">`;
-                                                    } else {
-                                                        statusEl.innerHTML = `<img src="https://foxgeen.com/HRIS/assets/images/icon/satu.png" class="medal-icon">`;
+                                                    let ranking = item["activity_ranking"] ?? 5;
+                                                    // ranking 1 = terbaik (5 bintang), ranking 5 = terendah (1 bintang)
+                                                    let starCount = Math.max(1, 6 - ranking);
+                                                    let stars = '';
+                                                    for (let s = 0; s < starCount; s++) {
+                                                        stars += '<i class="fas fa-star" style="color:#f4c542;font-size:7px;margin:0 0.5px;"></i>';
                                                     }
+                                                    statusEl.innerHTML = `<span class="star-row">${stars}</span>`;
                                                 }
 
                                                 // THE FIX: Wrap image and badge in a relative container
@@ -646,22 +645,11 @@ $setup_modules = unserialize($xin_com_system['setup_modules']);
                                     echo '<span class="birthday-cake-badge">&#127874;</span>';
                                 } else {
                                     // Otherwise, show the normal ranking stars
-                                    $ranking = $user['activity_ranking'] ?? 0;
-                                    switch ($ranking) {
-                                        case 1:
-                                            $img = site_url('assets/images/icon/tiga.png');
-                                            $title = "Top Performer";
-                                            break;
-                                        case 2:
-                                            $img = site_url('assets/images/icon/dua.png');
-                                            $title = "High Performer";
-                                            break;
-                                        default:
-                                            $img = site_url('assets/images/icon/satu.png');
-                                            $title = "Performer";
-                                            break;
-                                    }
-                                    echo '<img src="' . $img . '" class="medal-icon" title="' . $title . '">';
+                                    $ranking = $user['activity_ranking'] ?? 5;
+                                    // ranking 1 = terbaik (5 bintang), ranking 5 = terendah (1 bintang)
+                                    $starCount = max(1, 6 - (int)$ranking);
+                                    $stars = str_repeat('<i class="fas fa-star" style="color:#f4c542;font-size:7px;margin:0 0.5px;"></i>', $starCount);
+                                    echo '<span class="star-row">' . $stars . '</span>';
                                 }
                                 ?>
                             </span>
@@ -698,23 +686,38 @@ $setup_modules = unserialize($xin_com_system['setup_modules']);
         position: relative;
         display: inline-block;
         line-height: 1;
-        margin-right: 10px; /* We moved the spacing to the wrapper so text doesn't stick to the image */
+        margin-right: 4px;
     }
     
     .avatar-wrapper img.user-avtar {
-        margin: 0 !important; /* THIS IS THE FIX: Destroys the invisible right margin throwing off the center! */
+        margin: 0 !important;
     }
 
     .ranking-badge {
         position: absolute;
-        top: -9px; 
+        top: -10px; 
         left: 50%;
-        transform: translateX(-50%); /* Perfectly dead-center now */
+        transform: translateX(-50%);
         z-index: 10;
         pointer-events: none;
         display: flex; 
         justify-content: center;
         align-items: center;
+        white-space: nowrap; /* penting: agar 5 bintang tidak wrap */
+    }
+
+    .star-row {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.5px;
+        line-height: 1;
+    }
+
+    .star-row .fas.fa-star {
+        font-size: 7px !important;
+        color: #f4c542;
+        /* drop shadow biar keliatan di background gelap */
+        filter: drop-shadow(0 1px 1px rgba(0,0,0,0.5));
     }
 
     .medal-icon {
@@ -808,3 +811,79 @@ $setup_modules = unserialize($xin_com_system['setup_modules']);
         }
     }
 </style>
+<style>
+/* Sidebar hide/show */
+nav.pc-sidebar {
+    transition: width 0.25s ease;
+}
+nav.pc-sidebar.xin-sidebar-hidden {
+    width: 0 !important;
+    min-width: 0 !important;
+    overflow: hidden !important;
+}
+/* Konten melebar saat sidebar hide */
+.pc-container {
+    transition: margin-left 0.25s ease;
+}
+.pc-header {
+    transition: margin-left 0.25s ease;
+}
+/* icon flip */
+#sidebar-toggle-icon {
+    transition: transform 0.25s ease;
+}
+</style>
+
+<script>
+window.addEventListener('DOMContentLoaded', function() {
+    var btn     = document.getElementById('sidebar-toggle-btn');
+    var sidebar = document.getElementById('pc-sidebar');
+    var container = document.querySelector('.pc-container');
+    var header    = document.querySelector('.pc-header');
+
+    if (!btn || !sidebar) return;
+
+    // Deteksi lebar sidebar dari CSS tema
+    var sidebarWidth = sidebar.offsetWidth || 280;
+
+    // Set posisi awal tombol
+    btn.style.left = sidebarWidth + 'px';
+
+    function applyCollapsed(collapsed) {
+        if (collapsed) {
+            sidebar.classList.add('xin-sidebar-hidden');
+            btn.style.left = '0px';
+            btn.title = 'Tampilkan Sidebar';
+            // Rotate icon → kanan
+            document.getElementById('sidebar-toggle-icon').style.transform = 'rotate(180deg)';
+            // Paksa konten melebar
+            if (container) container.style.marginLeft = '0';
+            if (header)    header.style.marginLeft    = '0';
+        } else {
+            sidebar.classList.remove('xin-sidebar-hidden');
+            btn.style.left = sidebarWidth + 'px';
+            btn.title = 'Sembunyikan Sidebar';
+            document.getElementById('sidebar-toggle-icon').style.transform = 'rotate(0deg)';
+            if (container) container.style.marginLeft = '';
+            if (header)    header.style.marginLeft    = '';
+        }
+    }
+
+    // Restore state
+    var saved = localStorage.getItem('xin_sidebar_hidden') === '1';
+    applyCollapsed(saved);
+
+    btn.addEventListener('click', function() {
+        var isHidden = !sidebar.classList.contains('xin-sidebar-hidden');
+        applyCollapsed(isHidden);
+        localStorage.setItem('xin_sidebar_hidden', isHidden ? '1' : '0');
+    });
+
+    // Update posisi tombol saat window resize
+    window.addEventListener('resize', function() {
+        if (!sidebar.classList.contains('xin-sidebar-hidden')) {
+            btn.style.left = sidebar.offsetWidth + 'px';
+        }
+    });
+});
+</script>

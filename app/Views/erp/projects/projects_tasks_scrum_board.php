@@ -346,3 +346,130 @@ if ($user_info['user_type'] == 'staff') {
     </div>
   </div>
 </div>
+
+<style>
+.kanban-pagination {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 10px;
+  border-top: 1px solid #e9ecef;
+  background: #f8f9fa;
+}
+.kanban-pagination button {
+  padding: 3px 10px;
+  font-size: 12px;
+  border: 1px solid #dee2e6;
+  background: #fff;
+  border-radius: 4px;
+  cursor: pointer;
+  color: #6c757d;
+  transition: all 0.15s;
+}
+.kanban-pagination button:hover:not(:disabled) {
+  background: #5e72e4;
+  color: #fff;
+  border-color: #5e72e4;
+}
+.kanban-pagination button.active {
+  background: #5e72e4;
+  color: #fff;
+  border-color: #5e72e4;
+  font-weight: 600;
+}
+.kanban-pagination button:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+.kanban-page-info {
+  font-size: 11px;
+  color: #8898aa;
+  white-space: nowrap;
+}
+</style>
+
+<script>
+(function() {
+  const PER_PAGE = 5;
+
+  // Kolom-kolom kanban yang perlu dipaginasi
+  const columns = [
+    { boxId: 'first-notstarted',  cardClass: '.ui-bordered[data-status="0"]' },
+    { boxId: 'first-inprogress',  cardClass: '.ui-bordered[data-status="1"]' },
+    { boxId: 'first-completed',   cardClass: '.ui-bordered[data-status="2"]' },
+    { boxId: 'first-cancelled',   cardClass: '.ui-bordered[data-status="3"]' },
+    { boxId: 'first-hold',        cardClass: '.ui-bordered[data-status="4"]' },
+  ];
+
+  columns.forEach(function(col) {
+    var box = document.getElementById(col.boxId);
+    if (!box) return;
+
+    var cards = Array.from(box.querySelectorAll('.ui-bordered'));
+    if (cards.length <= PER_PAGE) return; // tidak perlu pagination
+
+    var currentPage = 1;
+    var totalPages = Math.ceil(cards.length / PER_PAGE);
+
+    // Buat container pagination di dalam card (setelah kanban-box)
+    var paginationDiv = document.createElement('div');
+    paginationDiv.className = 'kanban-pagination';
+    paginationDiv.id = 'pagination-' + col.boxId;
+    box.parentNode.insertBefore(paginationDiv, box.nextSibling);
+
+    function showPage(page) {
+      currentPage = page;
+      var start = (page - 1) * PER_PAGE;
+      var end   = start + PER_PAGE;
+      cards.forEach(function(card, idx) {
+        card.style.display = (idx >= start && idx < end) ? '' : 'none';
+      });
+      renderPagination();
+    }
+
+    function renderPagination() {
+      paginationDiv.innerHTML = '';
+
+      // Prev button
+      var prev = document.createElement('button');
+      prev.innerHTML = '&laquo;';
+      prev.disabled = (currentPage === 1);
+      prev.addEventListener('click', function() { if (currentPage > 1) showPage(currentPage - 1); });
+      paginationDiv.appendChild(prev);
+
+      // Page buttons (max 5 shown)
+      var startPage = Math.max(1, currentPage - 2);
+      var endPage   = Math.min(totalPages, startPage + 4);
+      if (endPage - startPage < 4) startPage = Math.max(1, endPage - 4);
+
+      for (var p = startPage; p <= endPage; p++) {
+        (function(pg) {
+          var btn = document.createElement('button');
+          btn.textContent = pg;
+          if (pg === currentPage) btn.classList.add('active');
+          btn.addEventListener('click', function() { showPage(pg); });
+          paginationDiv.appendChild(btn);
+        })(p);
+      }
+
+      // Next button
+      var next = document.createElement('button');
+      next.innerHTML = '&raquo;';
+      next.disabled = (currentPage === totalPages);
+      next.addEventListener('click', function() { if (currentPage < totalPages) showPage(currentPage + 1); });
+      paginationDiv.appendChild(next);
+
+      // Info
+      var info = document.createElement('span');
+      info.className = 'kanban-page-info';
+      var start = (currentPage - 1) * PER_PAGE + 1;
+      var end   = Math.min(currentPage * PER_PAGE, cards.length);
+      info.textContent = start + '–' + end + ' / ' + cards.length;
+      paginationDiv.appendChild(info);
+    }
+
+    showPage(1);
+  });
+})();
+</script>

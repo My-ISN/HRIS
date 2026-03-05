@@ -282,3 +282,14 @@ $get_animate='';
     </div>
   </div>
 </div>
+<style>
+  .team-grid { display:inline-flex; align-items:center; flex-wrap:nowrap; gap:3px; }
+  .team-grid-avatar { width:30px; height:30px; border-radius:50%; border:2px solid #fff; object-fit:cover; box-shadow:0 1px 3px rgba(0,0,0,.2); flex-shrink:0; }
+  .team-hidden { flex-wrap:nowrap; gap:3px; align-items:center; }
+  .team-toggle-btn { display:inline-flex; align-items:center; justify-content:center; width:30px; height:30px; border-radius:50%; background:#e0e0e0; color:#555; font-size:10px; font-weight:600; cursor:pointer; flex-shrink:0; user-select:none; transition:background .2s; }
+  .team-toggle-btn:hover { background:#bdbdbd; }
+  #xin_table td:nth-child(2) { overflow:visible !important; white-space:nowrap; vertical-align:middle; }
+</style>
+<script>
+function toggleTeam(id,btn){var el=document.getElementById(id);if(!el)return;var h=el.style.display==='none'||el.style.display==='';if(h){el.style.display='inline-flex';btn.textContent='−';}else{el.style.display='none';btn.textContent=btn.dataset.count;}}
+</script>

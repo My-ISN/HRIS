@@ -508,6 +508,16 @@ if (!function_exists('select_module_class')) {
 			$arr['talent_open'] = 'active';
 			$arr['talent_style_ul'] = 'style="display: block;"';
 			return $arr;
+		} else if ($mClass == '\App\Controllers\Erp\AIAssistant') {
+			$arr['ai_assistant_active'] = 'active';
+			$arr['ai_bots_open'] = 'active';
+			$arr['ai_bots_style_ul'] = 'style="display: block;"';
+			return $arr;
+		} else if ($mClass == '\App\Controllers\Erp\BotWa') {
+			$arr['bot_wa_active'] = 'active';
+			$arr['ai_bots_open'] = 'active';
+			$arr['ai_bots_style_ul'] = 'style="display: block;"';
+			return $arr;
 		}
 	}
 }

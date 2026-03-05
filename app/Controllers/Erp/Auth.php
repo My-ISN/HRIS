@@ -31,6 +31,7 @@ use App\Models\MembershipModel;
 use App\Models\EmailtemplatesModel;
 use App\Models\CompanymembershipModel;
 use App\Models\EstimatesModel;
+use App\Models\StaffdetailsModel;
 
 class Auth extends BaseController
 {
@@ -201,12 +202,30 @@ class Auth extends BaseController
                             // check company membership plan expiry date
                             $user_info = $UsersModel->where('user_id', $iuser['user_id'])->first();
 
-
-                            $now = \CodeIgniter\I18n\Time::now('Asia/Jakarta'); // Menggunakan CodeIgniter\I18n\Time
+                            $now = \CodeIgniter\I18n\Time::now('Asia/Jakarta');
                             $startMonth = $now->format('Y-m-01');
                             $endMonth = $now->format('Y-m-t');
 
                             $id = $iuser['user_id'];
+
+                            // -------------------------------------------------------
+                            // CEK WORKLOG BAN — dijalankan setiap login
+                            // Cek apakah user ini perlu di-ban berdasarkan worklog bulan lalu
+                            // -------------------------------------------------------
+                            if ($iuser['user_type'] === 'staff') {
+                                $this->checkAndBanByWorklog($id);
+                                // Re-fetch user setelah pengecekan ban, kalau kena ban stop login
+                                $iuser = $UsersModel->where('user_id', $id)->where('is_active', 1)->first();
+                                if (!$iuser) {
+                                    $Return['error'] = 'Akun Anda dinonaktifkan karena worklog bulan lalu tidak mencapai target. Hubungi admin.';
+                                    $Return['csrf_hash'] = csrf_hash();
+                                    $this->output($Return);
+                                    return;
+                                }
+                            }
+                            // -------------------------------------------------------
+                            // END CEK WORKLOG BAN
+                            // -------------------------------------------------------
 
                             // Cek apakah user sudah login di bulan ini
                             $existingLoginThisMonth = $UserLoginModel
@@ -303,14 +322,59 @@ class Auth extends BaseController
 	// }
 
 
+	private function checkAndBanByWorklog(int $userId): void
+	{
+		$UsersModel        = new UsersModel();
+		$StaffdetailsModel = new StaffdetailsModel();
+		$db                = \Config\Database::connect();
+
+		$lastMonth = date('m', strtotime('last month'));
+		$lastYear  = date('Y', strtotime('last month'));
+
+		$detail = $StaffdetailsModel->where('user_id', $userId)->first();
+
+		// Skip kalau tidak ada detail, target 0, atau worklog_active tidak aktif
+		if (
+			empty($detail) ||
+			(int)($detail['worklog'] ?? 0) === 0 ||
+			empty($detail['worklog_active']) ||
+			$detail['worklog_active'] != 1
+		) {
+			return;
+		}
+
+		// Skip kalau worklog_active_since kosong atau >= awal bulan lalu
+		$activeSince      = $detail['worklog_active_since'] ?? null;
+		$startOfLastMonth = date('Y-m-01', strtotime('first day of last month'));
+		if (empty($activeSince) || $activeSince >= $startOfLastMonth) {
+			return;
+		}
+
+		$targetWorklog = (int)$detail['worklog'];
+
+		// Hitung completed worklog bulan lalu — COUNT jumlah item (setiap item = 1 worklog)
+		$completedWorklog = (int)($db->table('ci_estimates')
+			->select('COUNT(ci_estimates_items.estimate_item_id) as total_items')
+			->join('ci_estimates_items', 'ci_estimates_items.estimate_id = ci_estimates.estimate_id', 'left')
+			->where('ci_estimates.client_id', $userId)
+			->where('MONTH(ci_estimates.estimate_date)', $lastMonth)
+			->where('YEAR(ci_estimates.estimate_date)',  $lastYear)
+			->get()->getRowArray()['total_items'] ?? 0);
+
+		if ($completedWorklog < $targetWorklog) {
+			$UsersModel->update($userId, ['is_active' => 0]);
+			log_message('info', "[WorklogBan] User ID $userId dibanned saat login: completed=$completedWorklog < target=$targetWorklog (bulan $lastMonth/$lastYear)");
+		}
+	}
+
 	private function updateMonthlyActivityRanking()
 	{
-		$UserLoginModel = new UserLoginModel();
-		$UsersModel = new UsersModel();
+		$UserLoginModel    = new UserLoginModel();
+		$UsersModel        = new UsersModel();
 
 		// Ambil tanggal bulan lalu
 		$startDate = date('Y-m-01', strtotime('first day of last month'));
-		$endDate   = date('Y-m-t', strtotime('last day of last month'));
+		$endDate   = date('Y-m-t',  strtotime('last day of last month'));
 
 		// Ambil user dan jumlah hari login bulan lalu
 		$results = $UserLoginModel->select('user_id, COUNT(DISTINCT login_date) AS login_days')
@@ -721,5 +785,174 @@ public function check_password() {
 		} else {
 			return view('erp/auth/erp_register_page1');
 		}
+	}
+
+	// ═══════════════════════════════════════════
+	// GOOGLE OAUTH LOGIN
+	// ═══════════════════════════════════════════
+
+
+
+	public function googlelogin()
+	{
+		$config = config('GoogleOAuth');
+
+		$params = http_build_query([
+			'client_id'     => $config->clientId,
+			'redirect_uri'  => $config->redirectUri,
+			'response_type' => 'code',
+			'scope'         => 'openid email profile',
+			'access_type'   => 'online',
+			'prompt'        => 'select_account',
+			'state'         => bin2hex(random_bytes(16)),
+		]);
+
+		return redirect()->to('https://accounts.google.com/o/oauth2/v2/auth?' . $params);
+	}
+
+	public function googlecallback()
+	{
+		$session = \Config\Services::session();
+		$request = \Config\Services::request();
+		$code    = $request->getGet('code');
+
+		if (empty($code)) {
+			$session->setFlashdata('xin_error', 'Login Google gagal. Silakan coba lagi.');
+			return redirect()->to(site_url('erp/login'));
+		}
+
+		$config = config('GoogleOAuth');
+
+		// Tukar code → access token
+		$tokenResponse = $this->httpPost('https://oauth2.googleapis.com/token', [
+			'code'          => $code,
+			'client_id'     => $config->clientId,
+			'client_secret' => $config->clientSecret,
+			'redirect_uri'  => $config->redirectUri,
+			'grant_type'    => 'authorization_code',
+		]);
+
+		if (empty($tokenResponse['access_token'])) {
+			$session->setFlashdata('xin_error', 'Login Google gagal: tidak bisa mendapatkan token.');
+			return redirect()->to(site_url('erp/login'));
+		}
+
+		// Ambil info user dari Google
+		$googleUser = $this->httpGet(
+			'https://www.googleapis.com/oauth2/v3/userinfo',
+			$tokenResponse['access_token']
+		);
+
+		if (empty($googleUser['email'])) {
+			$session->setFlashdata('xin_error', 'Login Google gagal: email tidak ditemukan.');
+			return redirect()->to(site_url('erp/login'));
+		}
+
+		$email     = strtolower(trim($googleUser['email']));
+		$name      = $googleUser['name'] ?? $email;
+		$firstName = $googleUser['given_name'] ?? $name;
+		$lastName  = $googleUser['family_name'] ?? '';
+		$picture   = $googleUser['picture'] ?? '';
+
+		$UsersModel = new UsersModel();
+		$iuser = $UsersModel->where('email', $email)->where('is_active', 1)->first();
+
+		// Auto-register jika email belum ada di DB
+		if (!$iuser) {
+			$username = 'g_' . preg_replace('/[^a-z0-9]/', '', strtolower($firstName)) . rand(100, 999);
+
+			$newUserId = $UsersModel->insert([
+				'first_name'      => $firstName,
+				'last_name'       => $lastName,
+				'email'           => $email,
+				'username'        => $username,
+				'password'        => md5(bin2hex(random_bytes(16))), // password random
+				'user_type'       => 'customer',
+				'profile_photo'   => $picture,
+				'company_id'      => 2,
+				'company_name'    => '',
+				'country'         => 0,
+				'user_role_id'    => 0,
+				'address_1'       => '',
+				'address_2'       => '',
+				'city'            => '',
+				'state'           => '',
+				'zipcode'         => '',
+				'trading_name'    => '',
+				'registration_no' => '',
+				'government_tax'  => '',
+				'company_type_id' => 0,
+				'last_login_date' => date('d-m-Y H:i:s'),
+				'last_login_ip'   => $request->getIPAddress(),
+				'last_logout_date'=> '0',
+				'is_logged_in'    => '1',
+				'is_active'       => 1,
+				'created_at'      => date('Y-m-d H:i:s'),
+			]);
+
+			$iuser = $UsersModel->where('user_id', $newUserId)->first();
+
+			if (!$iuser) {
+				$session->setFlashdata('xin_error', 'Gagal membuat akun baru. Hubungi admin.');
+				return redirect()->to(site_url('erp/login'));
+			}
+		}
+
+		// Set session
+		$session_data = [
+			'sup_user_id'  => $iuser['user_id'],
+			'sup_username' => $iuser['username'],
+			'sup_email'    => $iuser['email'],
+		];
+		$session->set('sup_username', $session_data);
+		$session->set('sup_user_id',  $session_data);
+
+		// Update last login
+		$UsersModel->update($iuser['user_id'], [
+			'last_login_date' => date('d-m-Y H:i:s'),
+			'last_login_ip'   => $request->getIPAddress(),
+			'is_logged_in'    => '1',
+		]);
+
+		log_user_action('User Login (Google)', 'ci_erp_users', $iuser['user_id'],
+			'Login via Google OAuth: ' . $email);
+
+		$dest = ($iuser['user_type'] === 'customer')
+			? site_url('erp/clients-list')
+			: site_url('erp/desk');
+
+		return redirect()->to($dest);
+	}
+
+	private function httpPost(string $url, array $data): array
+	{
+		$ch = curl_init($url);
+		curl_setopt_array($ch, [
+			CURLOPT_RETURNTRANSFER => true,
+			CURLOPT_POST           => true,
+			CURLOPT_POSTFIELDS     => http_build_query($data),
+			CURLOPT_HTTPHEADER     => ['Content-Type: application/x-www-form-urlencoded'],
+			CURLOPT_TIMEOUT        => 15,
+			CURLOPT_SSL_VERIFYPEER => true,
+		]);
+		$result = curl_exec($ch);
+		curl_close($ch);
+		return json_decode($result, true) ?? [];
+	}
+
+
+
+	private function httpGet(string $url, string $token): array
+	{
+		$ch = curl_init($url);
+		curl_setopt_array($ch, [
+			CURLOPT_RETURNTRANSFER => true,
+			CURLOPT_HTTPHEADER     => ['Authorization: Bearer ' . $token],
+			CURLOPT_TIMEOUT        => 15,
+			CURLOPT_SSL_VERIFYPEER => true,
+		]);
+		$result = curl_exec($ch);
+		curl_close($ch);
+		return json_decode($result, true) ?? [];
 	}
 }

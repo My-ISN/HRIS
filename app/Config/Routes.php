@@ -169,6 +169,11 @@ $routes->post('erp/ai/knowledge/delete',    'Erp\AIAssistant::deleteKnowledge');
 $routes->get('erp/ai/knowledge/list',       'Erp\AIAssistant::knowledgeList');
 $routes->post('erp/ai/clear',               'Erp\AIAssistant::clearHistory');
 
+// WhatsApp Bot
+$routes->get('erp/bot-wa',              'BotWa::index',  ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->post('erp/bot-wa/save',        'BotWa::save',   ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->post('erp/bot-wa/toggle',      'BotWa::toggle', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+
 // Coins
 $routes->get('erp/view_coins', 'Coins::index', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
 $routes->get('erp/coins/list', 'Coins::coins_list', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
@@ -568,7 +573,7 @@ $routes->group('erp/notes/', ['namespace' => 'App\Controllers\Erp', 'filter' => 
 	$routes->get('delete/(:num)', 'Notes::delete/$1');
 
 	// ==============================
-	// Ã°Å¸â€˜Â¥ SHARE / COLLABORATION ROUTES
+	// ðŸ‘¥ SHARE / COLLABORATION ROUTES
 	// ==============================
 	$routes->post('share', 'Notes::share');
 	$routes->get('collaborators/(:num)', 'Notes::collaborators/$1');

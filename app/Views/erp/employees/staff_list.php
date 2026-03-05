@@ -358,6 +358,40 @@ $get_animate = '';
                   <input type="text" class="form-control" placeholder="<?= lang('Dashboard.xin_estimates'); ?>" name="worklog">
                 </div>
               </div>
+              <div class="form-group mt-2">
+                <label>Status Target Worklog</label>
+                <div class="d-flex align-items-center" style="gap:10px;">
+                  <div class="custom-control custom-switch">
+                    <input type="checkbox" class="custom-control-input" id="worklog_active_list" name="worklog_active" value="1">
+                    <label class="custom-control-label" for="worklog_active_list">
+                      <span id="worklog_active_list_label"><span class="badge badge-secondary">Tidak Aktif</span></span>
+                    </label>
+                  </div>
+                </div>
+                <small class="text-muted">Aktifkan jika karyawan ini memiliki target worklog bulanan.</small>
+
+                <!-- Input tanggal aktif sejak -->
+                <div id="worklog_since_wrapper_list" class="mt-2" style="display:none;">
+                  <label class="mb-1" style="font-size:0.85rem;">Aktif sejak <span class="text-danger">*</span></label>
+                  <input type="date" class="form-control form-control-sm" id="worklog_active_since_list"
+                    name="worklog_active_since">
+                  <small class="text-muted">Ban baru berlaku untuk bulan <strong>setelah</strong> bulan aktif ini.</small>
+                </div>
+
+                <script>
+                  document.getElementById('worklog_active_list').addEventListener('change', function() {
+                    document.getElementById('worklog_active_list_label').innerHTML = this.checked
+                      ? '<span class="badge badge-success">Aktif</span>'
+                      : '<span class="badge badge-secondary">Tidak Aktif</span>';
+                    document.getElementById('worklog_since_wrapper_list').style.display = this.checked ? '' : 'none';
+                    if (!this.checked) {
+                      document.getElementById('worklog_active_since_list').value = '';
+                    } else if (!document.getElementById('worklog_active_since_list').value) {
+                      document.getElementById('worklog_active_since_list').value = new Date().toISOString().split('T')[0];
+                    }
+                  });
+                </script>
+              </div>
             </div>
             <div class="card-footer text-right">
               <button type="reset" class="btn btn-light" href="#add_form" data-toggle="collapse" aria-expanded="false">
@@ -416,6 +450,33 @@ $get_animate = '';
       <?php } ?>
     </div>
   </div>
+
+  <!-- Filter Designation -->
+  <div class="card-body pb-0 pt-3">
+    <div class="row align-items-end mb-2">
+      <div class="col-md-3">
+        <label class="mb-1" style="font-size:13px;font-weight:600;">Filter Jabatan (Designation)</label>
+        <select id="filter_designation" class="form-control form-control-sm">
+          <option value="">— Semua Jabatan —</option>
+          <?php foreach ($designations as $d): ?>
+            <option value="<?= $d['designation_id']; ?>"><?= esc($d['designation_name']); ?></option>
+          <?php endforeach; ?>
+        </select>
+      </div>
+      <div class="col-md-2">
+        <button id="btn_filter_apply" class="btn btn-primary btn-sm mt-1">
+          <i data-feather="filter" style="width:14px;height:14px;"></i> Filter
+        </button>
+        <button id="btn_filter_reset" class="btn btn-secondary btn-sm mt-1">
+          <i data-feather="x" style="width:14px;height:14px;"></i> Reset
+        </button>
+      </div>
+      <div class="col-md-7 text-right">
+        <span id="filter_badge" class="badge badge-primary" style="display:none;font-size:12px;"></span>
+      </div>
+    </div>
+  </div>
+
   <div class="card-body">
     <div class="box-datatable table-responsive">
       <table class="datatables-demo table table-striped table-bordered" id="xin_table">
@@ -428,12 +489,79 @@ $get_animate = '';
             <th><?= lang('Main.xin_employee_role'); ?></th>
             <!-- <th><?= lang('Main.xin_contact_number'); ?></th> -->
             <th><?= lang('Main.xin_employee_gender'); ?></th>
+            <th>Status</th>
           </tr>
         </thead>
       </table>
     </div>
   </div>
 </div>
+
+<script>
+var xin_table;
+var activeDesignationId = '';
+var activeDesignationName = '';
+
+$(document).ready(function() {
+
+  // Init datatable dengan custom ajax + filter
+  xin_table = $('#xin_table').DataTable({
+    processing: true,
+    serverSide: false,
+    ajax: {
+      url: '<?= site_url('erp/employees/employees_list'); ?>',
+      type: 'GET',
+      data: function(d) {
+        d.filter_designation = activeDesignationId;
+      }
+    },
+    columns: [
+      { data: 0 },
+      { data: 1 },
+      { data: 2 },
+      { data: 3 },
+      { data: 4 },
+      { data: 5 },
+      { data: 6 },
+    ],
+    columnDefs: [{ orderable: false, targets: [0, 6] }],
+    order: [[1, 'asc']],
+    language: { url: '<?= base_url(); ?>/assets/json/en.json' },
+    dom: 'Bfrtip',
+    buttons: [
+      { extend: 'copy', text: '<i class="feather icon-copy"></i>' },
+      { extend: 'csv', text: '<i class="feather icon-file-text"></i>' },
+      { extend: 'excel', text: '<i class="feather icon-file"></i>' },
+      { extend: 'print', text: '<i class="feather icon-printer"></i>' }
+    ]
+  });
+
+  // Tombol Apply Filter
+  $('#btn_filter_apply').on('click', function() {
+    var sel = $('#filter_designation');
+    activeDesignationId   = sel.val();
+    activeDesignationName = sel.find('option:selected').text();
+
+    if (activeDesignationId) {
+      $('#filter_badge').text('Jabatan: ' + activeDesignationName).show();
+    } else {
+      $('#filter_badge').hide();
+    }
+    xin_table.ajax.reload();
+  });
+
+  // Tombol Reset Filter
+  $('#btn_filter_reset').on('click', function() {
+    activeDesignationId   = '';
+    activeDesignationName = '';
+    $('#filter_designation').val('');
+    $('#filter_badge').hide();
+    xin_table.ajax.reload();
+  });
+
+  if (typeof feather !== 'undefined') feather.replace();
+});
+</script>
 
 <script>
   // Fungsi memisahkan setiap 3 digit dengan titik

@@ -78,6 +78,14 @@ class Employees extends BaseController
 		$data['path_url'] = 'employees';
 		$data['breadcrumbs'] = lang('Dashboard.dashboard_employees');
 
+		// Ambil designations untuk filter
+		$DesignationModel = new \App\Models\DesignationModel();
+		if ($user_info['user_type'] === 'staff') {
+			$data['designations'] = $DesignationModel->where('company_id', $user_info['company_id'])->orderBy('designation_name','ASC')->findAll();
+		} else {
+			$data['designations'] = $DesignationModel->where('company_id', $usession['sup_user_id'])->orderBy('designation_name','ASC')->findAll();
+		}
+
 
 
 
@@ -224,6 +232,18 @@ class Employees extends BaseController
 				->findAll();
 		}
 
+		// Filter designation
+		$filter_designation = $this->request->getGet('filter_designation');
+		if (!empty($filter_designation)) {
+			$filtered_ids = $StaffdetailsModel
+				->where('designation_id', (int)$filter_designation)
+				->findAll();
+			$allowed_ids = array_column($filtered_ids, 'user_id');
+			$staff = array_filter($staff, function($r) use ($allowed_ids) {
+				return in_array($r['user_id'], $allowed_ids);
+			});
+		}
+
 		$xin_system = $SystemModel->where('setting_id', 1)->first();
 
 		$data = [];
@@ -289,13 +309,26 @@ class Employees extends BaseController
 			$actions = '<div class="overlay-edit">' . $edit . ' ' . $delete . '</div>';
 			$links   = $uname . ' ' . $actions;
 
+			// Badge status banned / aktif / target
+			$worklog_active = (int)($employee_detail['worklog_active'] ?? 0);
+			if ($r['is_active'] == 0 && $worklog_active == 1) {
+				$status_badge = '<span class="badge badge-danger"><i class="feather icon-slash" style="font-size:11px;"></i> Banned</span>';
+			} elseif ($r['is_active'] == 0) {
+				$status_badge = '<span class="badge badge-light-danger">Nonaktif</span>';
+			} elseif ($worklog_active == 1) {
+				$status_badge = '<span class="badge badge-light-success">Aktif</span>&nbsp;<span class="badge badge-warning" title="Target worklog aktif" style="font-size:10px;">🎯 Target</span>';
+			} else {
+				$status_badge = '<span class="badge badge-light-success">Aktif</span>';
+			}
+
 			$data[] = [
 				$links,
 				$designation_name,
-				$lama_kerja,        // Col 2: Lama Kerja (Added this!)
+				$lama_kerja,
 				$department_name,
 				$role_name,
 				$gender,
+				$status_badge,
 			];
 		}
 
@@ -745,6 +778,13 @@ class Employees extends BaseController
 			$options = array('cost' => 12);
 			$password_hash = password_hash($password, PASSWORD_BCRYPT, $options);
 			$worklog = $this->request->getPost('worklog', FILTER_SANITIZE_NUMBER_INT);
+			$worklog_active = $this->request->getPost('worklog_active') == '1' ? 1 : 0;
+			// Ambil tanggal dari input admin, fallback ke hari ini jika aktif tapi tanggal kosong
+			$worklog_active_since = null;
+			if ($worklog_active == 1) {
+				$since_input = $this->request->getPost('worklog_active_since', FILTER_SANITIZE_STRING);
+				$worklog_active_since = !empty($since_input) ? $since_input : date('Y-m-d');
+			}
 
 			$status_work    = $this->request->getPost('status_work', FILTER_SANITIZE_STRING);
 
@@ -822,6 +862,8 @@ class Employees extends BaseController
 				'contact_email' => '',
 				'contact_address' => '',
 				'worklog' => $worklog,
+				'worklog_active' => $worklog_active,
+				'worklog_active_since' => $worklog_active_since,
 				'created_at' => date('d-m-Y h:i:s')
 			];
 			$StaffdetailsModel->insert($data2);
@@ -2670,6 +2712,21 @@ class Employees extends BaseController
 				$date_of_joining = $this->request->getPost('contract_start', FILTER_SANITIZE_STRING);
 				$date_of_leaving = $this->request->getPost('contract_end', FILTER_SANITIZE_STRING);
 
+				$new_worklog_active = $this->request->getPost('worklog_active') == '1' ? 1 : 0;
+				$id = udecode($this->request->getPost('token'));
+
+				// Ambil data lama untuk cek apakah worklog_active baru saja diaktifkan
+				$StaffdetailsModel = new StaffdetailsModel();
+				$existing_detail = $StaffdetailsModel->where('user_id', $id)->first();
+				$old_worklog_active = (int)($existing_detail['worklog_active'] ?? 0);
+
+				// Ambil tanggal dari input admin, admin bebas ubah kapanpun
+				if ($new_worklog_active == 1) {
+					$since_input = $this->request->getPost('worklog_active_since', FILTER_SANITIZE_STRING);
+					$worklog_active_since = !empty($since_input) ? $since_input : ($existing_detail['worklog_active_since'] ?? date('Y-m-d'));
+				} else {
+					$worklog_active_since = null; // di-nonaktifkan, reset
+				}
 				$data2 = [
 					'department_id' => $this->request->getPost('department_id', FILTER_SANITIZE_NUMBER_INT),
 					'designation_id' => $this->request->getPost('designation_id', FILTER_SANITIZE_NUMBER_INT),
@@ -2683,9 +2740,10 @@ class Employees extends BaseController
 					'role_description' => $this->request->getPost('role_description', FILTER_SANITIZE_STRING),
 					'status_work' => $this->request->getPost('status_work', FILTER_SANITIZE_NUMBER_INT),
 					'worklog' => $this->request->getPost('worklog', FILTER_SANITIZE_NUMBER_INT),
+					'worklog_active' => $new_worklog_active,
+					'worklog_active_since' => $worklog_active_since,
 				];
 
-				$id = udecode($this->request->getPost('token'));
 				$MainModel = new MainModel();
 
 				// Custom Field Handling

@@ -23,20 +23,22 @@ $company_types = $ConstantsModel->where('type', 'company_type')->orderBy('consta
 
 // --- THE EXACT PATH FIX FOR BREADCRUMB HEADER ---
 $name = $user_info['first_name'] . ' ' . $user_info['last_name'];
-$pfp_variable = trim($user_info['profile_photo']);
+$pfp_variable = trim($user_info['profile_photo']); 
 
 if (empty($pfp_variable) || $pfp_variable === 'default.png' || $pfp_variable === 'default/perbaiki_profilmu2.jpg') {
-  $header_photo = base_url('uploads/users/default.png');
+    $header_photo = base_url('uploads/users/default.png');
 } else if (stripos($pfp_variable, 'http') === 0) {
-  $header_photo = $pfp_variable;
+    $header_photo = $pfp_variable;
 } else {
-  // Dynamically check if the logged in user is a customer or staff
-  $folder = ($user_info['user_type'] === 'customer') ? 'clients/' : 'users/';
-  $header_photo = base_url('uploads/' . $folder . $pfp_variable);
+    // Dynamically check if the logged in user is a customer or staff
+    $folder = ($user_info['user_type'] === 'customer') ? 'clients/' : 'users/';
+    $header_photo = base_url('uploads/' . $folder . $pfp_variable);
 }
 // ------------------------------------------------
 ?>
-
+<?php if (isset($path_url) && $path_url === 'ai_chat'): ?>
+  <script src="<?= base_url('module_scripts/ai_chat.js') ?>"></script>
+<?php endif; ?>
 
 <?= view('default/htmlheader'); ?>
 
@@ -56,13 +58,24 @@ if (empty($pfp_variable) || $pfp_variable === 'default.png' || $pfp_variable ===
         </div>
       </a> <a href="#!" class="pc-head-link" id="headerdrp-collapse"> <i data-feather="align-right"></i> </a> <a href="#!" class="pc-head-link" id="header-collapse"> <i data-feather="more-vertical"></i> </a> </div>
   </div>
-  <nav class="pc-sidebar light-sidebar">
+  <nav class="pc-sidebar light-sidebar" id="pc-sidebar">
     <div class="navbar-wrapper">
       <div class="navbar-content">
         <?= view('default/left_menu') ?>
       </div>
     </div>
   </nav>
+
+  <!-- Tombol toggle sidebar — di luar nav agar tidak terpotong saat hide -->
+  <button id="sidebar-toggle-btn"
+    style="position:fixed;top:160px;left:280px;z-index:999;width:22px;height:48px;border-radius:0 8px 8px 0;background:#fff;border:1px solid #e0e0e0;border-left:none;box-shadow:2px 0 8px rgba(0,0,0,0.1);display:flex;align-items:center;justify-content:center;cursor:pointer;color:#888;transition:left 0.25s ease,box-shadow 0.2s;padding:0;"
+    onmouseover="this.style.boxShadow='3px 0 12px rgba(0,0,0,0.18)';this.style.color='#333'"
+    onmouseout="this.style.boxShadow='2px 0 8px rgba(0,0,0,0.1)';this.style.color='#888'"
+    title="Sembunyikan Sidebar">
+    <svg id="sidebar-toggle-icon" xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
+      <polyline points="15 18 9 12 15 6"></polyline>
+    </svg>
+  </button>
   <?= view('default/header') ?>
   <div class="pc-container">
     <div class="pcoded-content">
@@ -141,41 +154,43 @@ if (empty($pfp_variable) || $pfp_variable === 'default.png' || $pfp_variable ===
         </div>
       </div>
       <?= isset($subview) ? $subview : ''; ?>
-    </div>
+      </div>
   </div>
   </div>
   <?= view('default/footer') ?>
-
+  <?php if (isset($path_url) && $path_url === 'ai_chat'): ?>
+    <script src="<?= base_url('module_scripts/ai_chat.js') ?>"></script>
+  <?php endif; ?>
 
   <?= view('default/htmlfooter') ?>
 
-  <?php
+<?php 
   $isBirthday = false;
   $birthdayNames = [];
-
+  
   // 1. Force Server Timezone to Indonesia!
   date_default_timezone_set('Asia/Jakarta');
   $today_md = date('m-d'); // This outputs "02-26" today!
 
   $db = \Config\Database::connect();
-
+  
   // 2. Use your EXACT table name!
   $staffTable = 'ci_erp_users_details';
 
   // 3. Pure SQL Matching (The most accurate way)
   if ($db->tableExists($staffTable)) {
-    // LIKE '%-02-26' will perfectly match "2006-02-26" from your database!
-    $sql = "SELECT u.first_name, u.last_name, s.date_of_birth 
+      // LIKE '%-02-26' will perfectly match "2006-02-26" from your database!
+      $sql = "SELECT u.first_name, u.last_name, s.date_of_birth 
               FROM ci_erp_users u 
               JOIN {$staffTable} s ON u.user_id = s.user_id 
               WHERE s.date_of_birth LIKE '%-{$today_md}'";
-
-    $results = $db->query($sql)->getResultArray();
-
-    foreach ($results as $row) {
-      $isBirthday = true;
-      $birthdayNames[] = trim($row['first_name'] . ' ' . ($row['last_name'] ?? ''));
-    }
+              
+      $results = $db->query($sql)->getResultArray();
+      
+      foreach($results as $row) {
+          $isBirthday = true;
+          $birthdayNames[] = trim($row['first_name'] . ' ' . ($row['last_name'] ?? ''));
+      }
   }
 
   $birthdayString = implode(" & ", $birthdayNames);
@@ -190,145 +205,107 @@ if (empty($pfp_variable) || $pfp_variable === 'default.png' || $pfp_variable ===
     console.log("Birthday Names: <?= empty($birthdayString) ? 'None' : $birthdayString ?>");
   </script>
 
-  <?php if ($isBirthday): ?>
-    <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.6.0/dist/confetti.browser.min.js"></script>
+  <?php if($isBirthday): ?>
+  <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.6.0/dist/confetti.browser.min.js"></script>
 
-    <style>
-      .fa-birthday-cake,
-      img[src*="cake"] {
-        animation: partyPulse 1.5s infinite !important;
-        filter: drop-shadow(0 0 8px rgba(255, 105, 180, 1));
-        transform-origin: center;
-        cursor: pointer !important;
-      }
+  <style>
+    .fa-birthday-cake, img[src*="cake"] {
+       animation: partyPulse 1.5s infinite !important;
+       filter: drop-shadow(0 0 8px rgba(255,105,180,1));
+       transform-origin: center;
+       cursor: pointer !important;
+    }
 
-      .floating-party-btn {
-        position: fixed;
-        bottom: 110px;
-        right: 30px;
-        width: 70px;
-        height: 70px;
-        background: linear-gradient(135deg, #ff69b4, #ff1493);
-        color: white;
-        border-radius: 50%;
-        font-size: 35px;
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        box-shadow: 0 4px 15px rgba(255, 105, 180, 0.6);
-        cursor: pointer;
-        z-index: 9999999;
-        animation: partyBounce 2s infinite;
-        border: 3px solid #fff;
-      }
+    .floating-party-btn {
+      position: fixed;
+      bottom: 110px; 
+      right: 30px;   
+      width: 70px;
+      height: 70px;
+      background: linear-gradient(135deg, #ff69b4, #ff1493);
+      color: white;
+      border-radius: 50%;
+      font-size: 35px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      box-shadow: 0 4px 15px rgba(255, 105, 180, 0.6);
+      cursor: pointer;
+      z-index: 9999999;
+      animation: partyBounce 2s infinite;
+      border: 3px solid #fff;
+    }
 
-      @keyframes partyBounce {
+    @keyframes partyBounce {
+      0%, 100% { transform: translateY(0) scale(1) rotate(0deg); filter: drop-shadow(0 0 5px rgba(255,105,180,0.6)); }
+      50% { transform: translateY(-15px) scale(1.1) rotate(10deg); filter: drop-shadow(0 0 20px rgba(255,105,180,1)); }
+    }
+    @keyframes partyPulse {
+      0%, 100% { transform: scale(1); }
+      50% { transform: scale(1.4); }
+    }
+  </style>
 
-        0%,
-        100% {
-          transform: translateY(0) scale(1) rotate(0deg);
-          filter: drop-shadow(0 0 5px rgba(255, 105, 180, 0.6));
-        }
+  <script>
+    document.addEventListener('DOMContentLoaded', function() {
+      const floaterHTML = '<div id="floating-party-btn" class="floating-party-btn" title="Click for a Party!">🎂</div>';
+      document.body.insertAdjacentHTML('beforeend', floaterHTML);
 
-        50% {
-          transform: translateY(-15px) scale(1.1) rotate(10deg);
-          filter: drop-shadow(0 0 20px rgba(255, 105, 180, 1));
-        }
-      }
-
-      @keyframes partyPulse {
-
-        0%,
-        100% {
-          transform: scale(1);
-        }
-
-        50% {
-          transform: scale(1.4);
-        }
-      }
-    </style>
-
-    <script>
-      document.addEventListener('DOMContentLoaded', function() {
-        const floaterHTML = '<div id="floating-party-btn" class="floating-party-btn" title="Click for a Party!">🎂</div>';
-        document.body.insertAdjacentHTML('beforeend', floaterHTML);
-
-        function fireConfetti() {
+      function fireConfetti() {
           if (typeof confetti === 'undefined') return;
           var duration = 4 * 1000;
           var animationEnd = Date.now() + duration;
-          var defaults = {
-            startVelocity: 30,
-            spread: 360,
-            ticks: 60,
-            zIndex: 9999999
-          };
+          var defaults = { startVelocity: 30, spread: 360, ticks: 60, zIndex: 9999999 };
 
-          function randomInRange(min, max) {
-            return Math.random() * (max - min) + min;
-          }
+          function randomInRange(min, max) { return Math.random() * (max - min) + min; }
 
           var interval = setInterval(function() {
             var timeLeft = animationEnd - Date.now();
             if (timeLeft <= 0) return clearInterval(interval);
             var particleCount = 50 * (timeLeft / duration);
-            confetti(Object.assign({}, defaults, {
-              particleCount,
-              origin: {
-                x: randomInRange(0.1, 0.3),
-                y: Math.random() - 0.2
-              }
-            }));
-            confetti(Object.assign({}, defaults, {
-              particleCount,
-              origin: {
-                x: randomInRange(0.7, 0.9),
-                y: Math.random() - 0.2
-              }
-            }));
+            confetti(Object.assign({}, defaults, { particleCount, origin: { x: randomInRange(0.1, 0.3), y: Math.random() - 0.2 } }));
+            confetti(Object.assign({}, defaults, { particleCount, origin: { x: randomInRange(0.7, 0.9), y: Math.random() - 0.2 } }));
           }, 250);
-        }
+      }
 
-        function showBirthdayAlert() {
-          if (typeof Swal !== 'undefined') {
-            Swal.fire({
-              title: 'Happy Birthday, <?= esc($birthdayString) ?>! 🎂',
-              text: 'Wishing you a fantastic day from the whole team!',
-              imageWidth: 400,
-              imageHeight: 200,
-              imageAlt: 'Party',
-              confirmButtonText: 'Let\'s Party! 🎉',
-              confirmButtonColor: '#ff69b4'
-            });
+      function showBirthdayAlert() {
+          if(typeof Swal !== 'undefined') {
+              Swal.fire({
+                  title: 'Happy Birthday, <?= esc($birthdayString) ?>! 🎂',
+                  text: 'Wishing you a fantastic day from the whole team!',
+                  imageWidth: 400,
+                  imageHeight: 200,
+                  imageAlt: 'Party',
+                  confirmButtonText: 'Let\'s Party! 🎉',
+                  confirmButtonColor: '#ff69b4'
+              });
           }
-        }
+      }
 
-        // Changed the memory key to "v4" so it resets and forces a pop-up on your next refresh!
-        if (!sessionStorage.getItem('birthdayPartied_v4')) {
+      // Changed the memory key to "v4" so it resets and forces a pop-up on your next refresh!
+      if (!sessionStorage.getItem('birthdayPartied_v4')) {
           setTimeout(function() {
-            fireConfetti();
-            showBirthdayAlert();
-            sessionStorage.setItem('birthdayPartied_v4', 'true');
+              fireConfetti();
+              showBirthdayAlert();
+              sessionStorage.setItem('birthdayPartied_v4', 'true');
           }, 1000);
-        }
+      }
 
-        document.getElementById('floating-party-btn').addEventListener('click', function(e) {
+      document.getElementById('floating-party-btn').addEventListener('click', function(e) {
           fireConfetti();
           showBirthdayAlert();
-        });
-
-        document.querySelectorAll('i.fa-birthday-cake, img[src*="cake"]').forEach(function(icon) {
-          icon.addEventListener('click', function(e) {
-            e.preventDefault();
-            e.stopPropagation();
-            fireConfetti();
-            showBirthdayAlert();
-          });
-        });
       });
-    </script>
-  <?php endif; ?>
-</body>
 
+      document.querySelectorAll('i.fa-birthday-cake, img[src*="cake"]').forEach(function(icon) {
+          icon.addEventListener('click', function(e) {
+              e.preventDefault();
+              e.stopPropagation();
+              fireConfetti();
+              showBirthdayAlert();
+          });
+      });
+    });
+  </script>
+  <?php endif; ?>
+  </body>
 </html>

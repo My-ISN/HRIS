@@ -113,10 +113,10 @@ $department = $DepartmentModel->where('department_id', $department_id)->first();
     <ul class="nav nav-tabs step-anchor">
       <?php if (in_array('project1', staff_role_resource()) || $user_info['user_type'] == 'company') { ?>
         <li class="nav-item active"> <a href="<?= site_url('erp/projects-list'); ?>" class="mb-3 nav-link"> <span class="sw-done-icon feather icon-check-circle"></span> <span class="sw-icon feather icon-layers"></span>
-            <?= lang('Dashboard.projects'); ?>
+            <?= "Projects"; ?>
             <div class="text-muted small">
               <?= lang('Main.xin_set_up'); ?>
-              <?= lang('Dashboard.projects'); ?>
+              <?= "Projects"; ?>
             </div>
           </a> </li>
       <?php } ?>
@@ -412,7 +412,7 @@ $department = $DepartmentModel->where('department_id', $department_id)->first();
       <div class="card-header">
         <h5>
           <?= lang('Main.xin_list_all'); ?>
-          <?= lang('Dashboard.projects'); ?>
+          <?= "Projects"; ?>
         </h5>
         <div class="card-header-right"> <a href="<?= site_url() . 'erp/projects-grid'; ?>" class="btn btn-sm waves-effect waves-light btn-primary btn-icon m-0" data-toggle="tooltip" data-placement="top" title="<?= lang('Projects.xin_list_view'); ?>"> <i class="fas fa-th-large"></i> </a>
           <?php if (in_array('project2', staff_role_resource()) || $user_info['user_type'] == 'company') { ?>
@@ -427,7 +427,7 @@ $department = $DepartmentModel->where('department_id', $department_id)->first();
           <table class="datatables-demo table table-striped table-bordered" id="xin_table">
             <thead>
               <tr>
-                <th><?php echo lang('Dashboard.projects'); ?></th>
+                <th><?php echo "Projects"; ?></th>
                 <th><?php echo lang('Dashboard.xin_department'); ?></th>
                 <th><i class="fa fa-calendar"></i> <?php echo lang('Projects.xin_start_date'); ?></th>
                 <th><i class="fa fa-calendar"></i> <?php echo lang('Projects.xin_end_date'); ?></th>
@@ -442,6 +442,61 @@ $department = $DepartmentModel->where('department_id', $department_id)->first();
     </div>
   </div>
 </div>
+<style>
+  .team-grid {
+    display: inline-flex;
+    align-items: center;
+    flex-wrap: nowrap; /* jangan wrap, 3 aja */
+    gap: 3px;
+  }
+  .team-grid-avatar {
+    width: 30px;
+    height: 30px;
+    border-radius: 50%;
+    border: 2px solid #fff;
+    object-fit: cover;
+    box-shadow: 0 1px 3px rgba(0,0,0,0.2);
+    flex-shrink: 0;
+  }
+  .team-hidden { display:none; gap:3px; align-items:center; flex-wrap:nowrap; }
+  .team-hidden.open { display:inline-flex; }
+  .team-toggle-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 30px;
+    height: 30px;
+    border-radius: 50%;
+    background: #e0e0e0;
+    color: #555;
+    font-size: 10px;
+    font-weight: 600;
+    cursor: pointer;
+    flex-shrink: 0;
+    user-select: none;
+    transition: background 0.2s;
+  }
+  .team-toggle-btn:hover { background: #bdbdbd; }
+  #xin_table td:nth-child(5) {
+    overflow: visible !important;
+    white-space: nowrap;
+    vertical-align: middle;
+  }
+</style>
+<script>
+function toggleTeam(id, btn) {
+  var el = document.getElementById(id);
+  if (!el) return;
+  if (el.classList.contains('open')) {
+    el.classList.remove('open');
+    btn.textContent = btn.dataset.count;
+  } else {
+    el.classList.add('open');
+    btn.textContent = '−';
+  }
+}
+</script>
+
 <script>
   $(document).ready(function() {
     const form = $('#xin-form')[0];

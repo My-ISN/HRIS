@@ -280,6 +280,31 @@ endif; ?>
                           <input type="number" class="form-control" name="worklog" value="<?= $employee_detail['worklog']; ?>" min="0">
                         </div>
                       </div>
+                      <div class="col-sm-6">
+                        <div class="form-group">
+                          <label>Status Target Worklog <span class="text-danger">*</span></label>
+                          <div class="d-flex align-items-center mt-1" style="gap:12px;">
+                            <div class="custom-control custom-switch">
+                              <input type="checkbox" class="custom-control-input" id="worklog_active_toggle"
+                                name="worklog_active" value="1"
+                                <?= (!empty($employee_detail['worklog_active']) && $employee_detail['worklog_active'] == 1) ? 'checked' : '' ?>>
+                              <label class="custom-control-label" for="worklog_active_toggle">
+                                <span id="worklog_active_label">
+                                  <?= (!empty($employee_detail['worklog_active']) && $employee_detail['worklog_active'] == 1) ? '<span class="badge badge-success">Aktif</span>' : '<span class="badge badge-secondary">Tidak Aktif</span>' ?>
+                                </span>
+                              </label>
+                            </div>
+                          </div>
+                          <small class="text-muted">Jika aktif, akun akan di-ban otomatis jika worklog bulan lalu tidak mencapai target.</small>
+                        </div>
+                      </div>
+                      <script>
+                        document.getElementById('worklog_active_toggle').addEventListener('change', function() {
+                          document.getElementById('worklog_active_label').innerHTML = this.checked
+                            ? '<span class="badge badge-success">Aktif</span>'
+                            : '<span class="badge badge-secondary">Tidak Aktif</span>';
+                        });
+                      </script>
                       <?php
                       // Pastikan $employee_detail ada, jika tidak, set nilai default
                       $employee_detail = isset($employee_detail) ? $employee_detail : ['basic_salary' => '', 'hourly_rate' => ''];

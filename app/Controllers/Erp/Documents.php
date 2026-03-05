@@ -324,7 +324,7 @@ class Documents extends BaseController
 				// 	]
 				// ],
 				'document_file' => [
-					'rules'  => 'permit_empty|mime_in[document_file,image/jpg,image/jpeg,image/gif,image/png,application/pdf,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document]|max_size[document_file,5120]',
+					'rules'  => 'permit_empty|mime_in[document_file,image/jpg,image/jpeg,image/gif,image/png,application/pdf,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document,text/markdown,text/plain,text/x-markdown]|max_size[document_file,5120]',
 					'errors' => [
 						'mime_in' => 'Format file tidak valid',
 						'max_size' => 'Ukuran file maksimal 5MB'
@@ -348,15 +348,24 @@ class Documents extends BaseController
 				// upload file
 				$document_file = $this->request->getFile('document_file');
 				$file_name = '';
+				$md_sop_content = $this->request->getPost('document_sop', FILTER_SANITIZE_STRING);
 
 				if ($document_file && $document_file->isValid() && !$document_file->hasMoved()) {
 					$file_name = $document_file->getName();
+					$file_ext  = strtolower($document_file->getExtension());
 					$document_file->move('uploads/system_documents/');
+
+					// Kalau .md/.markdown/.txt, baca isinya dan isi document_sop otomatis
+					if (in_array($file_ext, ['md', 'markdown', 'txt'])) {
+						$md_content = file_get_contents('uploads/system_documents/' . $file_name);
+						if ($md_content !== false) {
+							$md_sop_content = $md_content;
+						}
+					}
 				}
 
 				$department_id = $this->request->getPost('department_id', FILTER_SANITIZE_STRING);
 				$document_name = $this->request->getPost('document_name', FILTER_SANITIZE_STRING);
-				$document_sop   = $this->request->getPost('document_sop', FILTER_SANITIZE_STRING); // Ambil data SOP
 				// $document_type = $this->request->getPost('document_type',FILTER_SANITIZE_STRING);
 
 
@@ -371,7 +380,7 @@ class Documents extends BaseController
 					'company_id' => $company_id,
 					'department_id' => $department_id,
 					'document_name'  => $document_name,
-					'document_sop'  => $document_sop, // Simpan SOP
+					'document_sop'  => $md_sop_content, // Isi dari file .md atau textarea
 					// 'document_type'  => $document_type,
 					'document_file'  => $file_name,
 					'created_at' => date('d-m-Y h:i:s')
@@ -655,15 +664,31 @@ class Documents extends BaseController
 				}
 			} else {
 				$document_name = $this->request->getPost('document_name', FILTER_SANITIZE_STRING);
-				// $document_type = $this->request->getPost('document_type',FILTER_SANITIZE_STRING);
-				$document_sop = $this->request->getPost('document_sop', FILTER_SANITIZE_STRING);
-				$id = udecode($this->request->getPost('token', FILTER_SANITIZE_STRING));
+				$document_sop  = $this->request->getPost('document_sop', FILTER_SANITIZE_STRING);
+				$id            = udecode($this->request->getPost('token', FILTER_SANITIZE_STRING));
 
+				// Cek apakah ada file baru diupload
+				$document_file = $this->request->getFile('document_file');
 				$data = [
-					'document_name'  => $document_name,
-					'document_sop'  => $document_sop
-					// 'document_type'  => $document_type
+					'document_name' => $document_name,
+					'document_sop'  => $document_sop,
 				];
+
+				if ($document_file && $document_file->isValid() && !$document_file->hasMoved()) {
+					$file_ext = strtolower($document_file->getExtension());
+					$file_name = $document_file->getName();
+					$document_file->move('uploads/system_documents/');
+					$data['document_file'] = $file_name;
+
+					// Kalau file .md, baca isinya dan simpan ke document_sop
+					if (in_array($file_ext, ['md', 'markdown', 'txt'])) {
+						$md_content = file_get_contents('uploads/system_documents/' . $file_name);
+						if ($md_content !== false) {
+							$data['document_sop'] = $md_content;
+						}
+					}
+				}
+
 				$DocumentsModel = new DocumentsModel();
 				$result = $DocumentsModel->update($id, $data);
 				$Return['csrf_hash'] = csrf_hash();

@@ -138,7 +138,7 @@ if ($user_info['user_type'] == 'staff') {
                       <?= lang('Employees.xin_document_file'); ?>
                       <span class="text-danger"></span> </label>
                     <div class="custom-file">
-                      <input type="file" class="custom-file-input" name="document_file">
+                      <input type="file" class="custom-file-input" name="document_file" id="doc_file_input" accept=".jpg,.jpeg,.png,.gif,.pdf,.doc,.docx,.md,.markdown,.txt">
                       <label class="custom-file-label">
                         <?= lang('Main.xin_choose_file'); ?>
                       </label>
@@ -332,6 +332,35 @@ window.addEventListener('load', function() {
             
         }, 200); 
     });
+
+    // Auto-read .md file ke textarea SOP saat upload baru
+    var docFileInput = document.getElementById('doc_file_input');
+    if (docFileInput) {
+        docFileInput.addEventListener('change', function() {
+            var file = this.files[0];
+            if (!file) return;
+
+            // Update label
+            var label = this.nextElementSibling;
+            if (label && label.tagName === 'LABEL') label.textContent = file.name;
+
+            var ext = file.name.split('.').pop().toLowerCase();
+            if (['md', 'markdown', 'txt'].includes(ext)) {
+                var reader = new FileReader();
+                reader.onload = function(e) {
+                    var content = e.target.result;
+                    // Isi ke TinyMCE jika aktif, fallback ke textarea biasa
+                    if (typeof tinymce !== 'undefined' && tinymce.get('description')) {
+                        tinymce.get('description').setContent(content.replace(/\n/g, '<br>'));
+                    } else {
+                        var ta = document.getElementById('description');
+                        if (ta) ta.value = content;
+                    }
+                };
+                reader.readAsText(file);
+            }
+        });
+    }
 
 });
 </script>

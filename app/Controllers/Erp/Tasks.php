@@ -39,6 +39,67 @@ use App\Models\DepartmentModel;
 
 class Tasks extends BaseController
 {
+	private function teamAvatarGrid(array $userIds): string
+	{
+		$UsersModel = new \App\Models\UsersModel();
+		$base_url   = base_url();
+		$avatars    = [];
+
+		foreach ($userIds as $uid) {
+			$uid = trim($uid);
+			if (empty($uid)) continue;
+			$u = $UsersModel->find($uid);
+			if (!$u) continue;
+
+			$photo = $u['profile_photo'] ?? '';
+			$name  = trim(($u['first_name'] ?? '') . ' ' . ($u['last_name'] ?? ''));
+
+			if (empty($photo) || in_array($photo, ['default.png', 'default/perbaiki_profilmu2.jpg'])) {
+				$src = 'https://ui-avatars.com/api/?name=' . urlencode($name) . '&background=random&color=fff&rounded=true&size=36';
+			} elseif (strpos($photo, 'http') === 0) {
+				$src = $photo;
+			} else {
+				$src = $base_url . '/uploads/users/thumb/' . $photo;
+			}
+
+			$avatars[] = [
+				'src'  => $src,
+				'name' => $name,
+			];
+		}
+
+		if (empty($avatars)) return '<span class="text-muted">-</span>';
+
+		$visible = array_slice($avatars, 0, 3);
+		$hidden  = array_slice($avatars, 3);
+		$uid_key = 'tg_' . uniqid();
+
+		$html = '<div class="team-grid">';
+
+		// 3 avatar pertama selalu tampil
+		foreach ($visible as $a) {
+			$html .= '<img src="' . $a['src'] . '" title="' . htmlspecialchars($a['name'], ENT_QUOTES) . '" '
+				. 'onerror="this.src=\'https://ui-avatars.com/api/?name=' . urlencode($a['name']) . '&background=random&color=fff&rounded=true&size=36\'" '
+				. 'class="team-grid-avatar">';
+		}
+
+		// Sisanya hide dulu
+		if (!empty($hidden)) {
+			$html .= '<span class="team-hidden" id="' . $uid_key . '">';
+			foreach ($hidden as $a) {
+				$html .= '<img src="' . $a['src'] . '" title="' . htmlspecialchars($a['name'], ENT_QUOTES) . '" '
+					. 'onerror="this.src=\'https://ui-avatars.com/api/?name=' . urlencode($a['name']) . '&background=random&color=fff&rounded=true&size=36\'" '
+					. 'class="team-grid-avatar">';
+			}
+			$html .= '</span>';
+
+			$count = count($hidden);
+			$html .= '<span class="team-toggle-btn" onclick="toggleTeam(\'' . $uid_key . '\', this)" data-count="+' . $count . '">+' . $count . '</span>';
+		}
+
+		$html .= '</div>';
+		return $html;
+	}
 	public function index()
 	{
 		$RolesModel = new RolesModel();
@@ -448,7 +509,7 @@ class Tasks extends BaseController
 
 			// Assigned to
 			$assigned_to = explode(',', $r['assigned_to']);
-			$multi_users = multi_user_profile_photo($assigned_to);
+			$multi_users = $this->teamAvatarGrid($assigned_to);
 
 			// Progress bar
 			$progress = (int)$r['task_progress'];
@@ -517,7 +578,7 @@ class Tasks extends BaseController
 			$view = '<span data-toggle="tooltip" data-placement="top" data-state="primary" title="' . lang('Main.xin_view_details') . '"><a href="' . site_url('erp/task-details') . '/' . uencode($r->task_id) . '"><button type="button" class="btn icon-btn btn-sm btn-light-primary waves-effect waves-light"><i class="feather icon-arrow-right"></i></button></a></span>';
 			//assigned user
 			$assigned_to = explode(',', $r->assigned_to);
-			$multi_users = multi_user_profile_photo($assigned_to);
+			$multi_users = $this->teamAvatarGrid($assigned_to);
 
 			$start_date = set_date_format($r->start_date);
 			$end_date = set_date_format($r->end_date);
@@ -612,7 +673,7 @@ class Tasks extends BaseController
 			$view = '<span data-toggle="tooltip" data-placement="top" data-state="primary" title="' . lang('Main.xin_view_details') . '"><a href="' . site_url('erp/task-detail') . '/' . uencode($r->task_id) . '"><button type="button" class="btn icon-btn btn-sm btn-light-primary waves-effect waves-light"><i class="feather icon-arrow-right"></i></button></a></span>';
 			//assigned user
 			$assigned_to = explode(',', $r->assigned_to);
-			$multi_users = multi_user_profile_photo($assigned_to);
+			$multi_users = $this->teamAvatarGrid($assigned_to);
 
 			$start_date = set_date_format($r->start_date);
 			$end_date = set_date_format($r->end_date);
