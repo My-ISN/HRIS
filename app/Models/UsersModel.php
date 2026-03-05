@@ -42,6 +42,8 @@ class UsersModel extends Model
         'is_logged_in',
         'is_active',
         'coins',
+        'biometric_token',
+        'device_info',
         'created_at'
     ];
 
@@ -84,20 +86,20 @@ class UsersModel extends Model
         if ($user['user_type'] == 'super_user' || $user['user_type'] == 'company') {
             // Admin: Sees everyone (active users) except themselves
             return $this->where('user_id !=', $current_user_id)
-                        ->where('is_active', 1)
-                        ->findAll();
+                ->where('is_active', 1)
+                ->findAll();
         } else {
             // Staff: Sees ONLY their exact same role OR Admins
             return $this->where('user_id !=', $current_user_id)
-                        ->where('is_active', 1)
-                        ->groupStart()
-                            ->where('user_role_id', $current_role_id)
-                            ->orWhereIn('user_type', ['super_user', 'company'])
-                        ->groupEnd()
-                        ->findAll();
+                ->where('is_active', 1)
+                ->groupStart()
+                ->where('user_role_id', $current_role_id)
+                ->orWhereIn('user_type', ['super_user', 'company'])
+                ->groupEnd()
+                ->findAll();
         }
     }
-    
+
     protected $validationRules = [];
     protected $validationMessages = [];
     protected $skipValidation = false;

@@ -39,7 +39,8 @@ class Api extends ResourceController
                         'email' => $user['email'],
                         'username' => $user['username'],
                         'hp' => $user['contact_number'],
-                        'level' => $user['user_type'] // e.g., 'super_user', 'staff', 'company'
+                        'level' => $user['user_type'],
+                        'profile_photo' => $user['profile_photo']
                     ]
                 ], 200);
             } else {
@@ -119,8 +120,8 @@ class Api extends ResourceController
         $db = \Config\Database::connect();
         $hari_ini = date("Y-m-d");
 
-        $total_staff = $db->table('ci_erp_users')->where('user_type', 'staff')->get()->getNumRows();
-        $total_hadir = $db->table('ci_timesheet')->where('attendance_date', $hari_ini)->get()->getNumRows();
+        $total_staff = $db->table('ci_erp_users')->where('user_type', 'staff')->countAllResults();
+        $total_hadir = $db->table('ci_timesheet')->where('attendance_date', $hari_ini)->countAllResults();
 
         return $this->respond([
             'status' => true,
@@ -129,6 +130,143 @@ class Api extends ResourceController
                 'total_hadir' => $total_hadir
             ]
         ], 200);
+    }
+
+    // ==========================================
+    // API: REGISTER BIOMETRIC TOKEN
+    // ==========================================
+    public function register_biometric()
+    {
+        $db = \Config\Database::connect();
+        $identifier = $this->request->getPost('identifier');
+        $password = $this->request->getPost('password');
+        $token = $this->request->getPost('biometric_token');
+        $device = $this->request->getPost('device_info');
+
+        if (!$identifier || !$password || !$token) {
+            return $this->respond(['status' => false, 'message' => 'Missing parameters (identifier, password, or token)'], 400);
+        }
+
+        $userModel = new \App\Models\UsersModel();
+        // Cari user berdasarkan username atau email
+        $user = $userModel->where('username', $identifier)->orWhere('email', $identifier)->first();
+
+        if (!$user) {
+            return $this->respond(['status' => false, 'message' => 'User tidak ditemukan'], 404);
+        }
+
+        if (!password_verify($password, $user['password'])) {
+            return $this->respond(['status' => false, 'message' => 'Password salah'], 401);
+        }
+
+        // Simpan ke kolom biometric_token di tabel ci_erp_users
+        $updateData = [
+            'biometric_token' => $token,
+            'device_info'     => $device ?? 'Android Device'
+        ];
+
+        try {
+            $updated = $userModel->update($user['user_id'], $updateData);
+
+            if ($updated) {
+                return $this->respond([
+                    'status' => true,
+                    'message' => 'Fingerprint berhasil didaftarkan ke ' . $user['username']
+                ], 200);
+            } else {
+                $error = $db->error();
+                return $this->respond([
+                    'status' => false,
+                    'message' => 'Gagal update database: ' . ($error['message'] ?? 'Unknown DB Error'),
+                    'debug' => $userModel->errors()
+                ], 500);
+            }
+        } catch (\Exception $e) {
+            return $this->respond([
+                'status' => false,
+                'message' => 'Exception: ' . $e->getMessage()
+            ], 500);
+        }
+    }
+
+    // ==========================================
+    // API: LOGIN WITH BIOMETRIC TOKEN
+    // ==========================================
+    public function login_biometric()
+    {
+        $token = $this->request->getPost('biometric_token');
+        if (!$token) {
+            return $this->respond(['status' => false, 'message' => 'Token missing'], 400);
+        }
+
+        $userModel = new \App\Models\UsersModel();
+        $user = $userModel->where('biometric_token', $token)->first();
+
+        if (!$user) {
+            return $this->respond(['status' => false, 'message' => 'Invalid biometric session. Please login with password.'], 401);
+        }
+
+        // Return same data structure as normal login
+        return $this->respond([
+            'status' => true,
+            'message' => 'Login successful',
+            'data' => [
+                'id' => $user['user_id'],
+                'nama' => $user['first_name'] . ' ' . $user['last_name'],
+                'email' => $user['email'],
+                'username' => $user['username'],
+                'hp' => $user['contact_number'],
+                'level' => $user['user_type'],
+                'profile_photo' => $user['profile_photo']
+            ]
+        ], 200);
+    }
+
+    public function get_dashboard_data()
+    {
+        $user_id = $this->request->getGet('user_id');
+        if (!$user_id) return $this->respond(['status' => false, 'message' => 'User ID is required'], 400);
+
+        $db = \Config\Database::connect();
+        $user = $db->table('ci_erp_users')->where('user_id', $user_id)->get()->getRowArray();
+        if (!$user) return $this->respond(['status' => false, 'message' => 'User not found'], 404);
+
+        $details = $db->table('ci_erp_users_details')->where('user_id', $user_id)->get()->getRowArray();
+        $working_duration = '0 Hari';
+        if ($details && !empty($details['date_of_joining'])) {
+            $join_date = new \DateTime($details['date_of_joining']);
+            $diff = $join_date->diff(new \DateTime());
+            $parts = [];
+            if ($diff->y > 0) $parts[] = $diff->y . ' Thn';
+            if ($diff->m > 0) $parts[] = $diff->m . ' Bln';
+            if ($diff->d > 0) $parts[] = $diff->d . ' Hari';
+            $working_duration = !empty($parts) ? implode(' ', $parts) : '0 Hari';
+        }
+
+        $shift_val = 'No Shift';
+        if ($details && $details['office_shift_id']) {
+            $shift = $db->table('ci_office_shifts')->where('office_shift_id', $details['office_shift_id'])->get()->getRowArray();
+            if ($shift) {
+                $day = strtolower(date('l'));
+                if (!empty($shift[$day . '_in_time'])) {
+                    $shift_val = date("h:i a", strtotime($shift[$day . '_in_time'])) . ' - ' . date("h:i a", strtotime($shift[$day . '_out_time']));
+                } else {
+                    $shift_val = 'Holiday';
+                }
+            }
+        }
+
+        $leave_count = $db->table('ci_leave_applications')->where('employee_id', $user_id)->countAllResults();
+        $overtime_count = $db->table('ci_timesheet_request')->where('staff_id', $user_id)->countAllResults();
+        $travel_count = $db->table('ci_travels')->where('employee_id', $user_id)->countAllResults();
+
+        $payroll_total = 0;
+        foreach ($db->table('ci_payslips')->where('staff_id', $user_id)->get()->getResultArray() as $p) $payroll_total += $p['net_salary'];
+
+        $v_payroll_month = $db->table('ci_payslips')->where(['staff_id' => $user_id, 'salary_month' => date('Y-m')])->get()->getRowArray();
+        $payroll_this_month = $v_payroll_month ? $v_payroll_month['net_salary'] : 0;
+
+        return $this->respond(['status' => true, 'data' => ['user' => ['nama' => $user['first_name'] . ' ' . $user['last_name'], 'username' => '@' . $user['username'], 'profile_photo' => $user['profile_photo']], 'stats' => ['working_duration' => $working_duration, 'leave_count' => $leave_count, 'overtime_count' => $overtime_count, 'travel_count' => $travel_count, 'shift' => $shift_val], 'payroll' => ['total' => $payroll_total, 'this_month' => $payroll_this_month]]], 200);
     }
 
     // ==========================================
@@ -155,8 +293,8 @@ class Api extends ResourceController
             ->limit(10)
             ->get()->getResult();
 
-        $total_staff = $db->table('ci_erp_users')->where('user_type', 'staff')->get()->getNumRows();
-        $total_hadir = $db->table('ci_timesheet')->where('attendance_date', $hari_ini)->get()->getNumRows();
+        $total_staff = $db->table('ci_erp_users')->where('user_type', 'staff')->countAllResults();
+        $total_hadir = $db->table('ci_timesheet')->where('attendance_date', $hari_ini)->countAllResults();
 
         return $this->respond([
             'status' => true,
