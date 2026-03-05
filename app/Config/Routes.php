@@ -615,8 +615,9 @@ $routes->get('erp/wilayah/villages/(:num)', 'WilayahController::getVillages/$1',
 $routes->post('flip/callback', 'FlipCallback::index');
 
 // Foxgeen Mobile Routes (Bypass Authentication Filter)
-$routes->group('mobileapi', ['filter' => 'noauth'], function ($routes) {
+$routes->group('mobileapi', function ($routes) {
 	$routes->post('login', 'MobileApi::login');
+	$routes->post('register', 'MobileApi::register');
 	$routes->post('register_biometric', 'MobileApi::register_biometric');
 	$routes->post('login_biometric', 'MobileApi::login_biometric');
 	$routes->get('get_dashboard_data', 'MobileApi::get_dashboard_data');

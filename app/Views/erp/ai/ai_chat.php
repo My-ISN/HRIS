@@ -199,7 +199,14 @@
                   </div>
                 </td>
                 <td class="text-center">
-                  <button class="btn btn-sm btn-outline-danger shadow-sm" data-toggle="modal" data-target=".delete-modal" data-record-id="<?= $k['id'] ?>">
+                  <button class="btn btn-sm btn-outline-primary shadow-sm mr-1 btn-edit-knowledge"
+                    data-id="<?= $k['id'] ?>"
+                    data-kategori="<?= esc($k['kategori']) ?>"
+                    data-judul="<?= esc($k['judul']) ?>"
+                    data-isi="<?= esc(htmlspecialchars($k['isi'], ENT_QUOTES)) ?>">
+                    <i class="fa fa-edit"></i>
+                  </button>
+                  <button class="btn btn-sm btn-outline-danger shadow-sm btn-delete-knowledge" data-id="<?= $k['id'] ?>">
                     <i class="fa fa-trash-alt"></i>
                   </button>
                 </td>
@@ -306,6 +313,8 @@
 </style>
 
 <script>
+  const BASE_URL = '<?= site_url() ?>';
+
   window.addEventListener('DOMContentLoaded', () => {
     const chatBox = document.getElementById('chatBox');
     const input = document.getElementById('chatInput');
@@ -554,7 +563,8 @@
             body: new URLSearchParams({
               kategori,
               judul,
-              isi
+              isi,
+              '<?= csrf_token() ?>': '<?= csrf_hash() ?>'
             })
           });
           const data = await res.json();
@@ -595,7 +605,7 @@
             <div style="overflow:hidden; max-height:2.8em; line-height:1.4em;">${k.isi.substring(0, 150)}...</div>
           </td>
           <td class="text-center">
-            <button class="btn btn-sm btn-outline-danger shadow-sm" data-toggle="modal" data-target=".delete-modal" data-record-id="${k.id}">
+            <button class="btn btn-sm btn-outline-danger shadow-sm btn-delete-knowledge" data-id="${k.id}">
               <i class="fa fa-trash-alt"></i>
             </button>
           </td>
@@ -614,5 +624,110 @@
     }
 
     document.getElementById('refreshKnowledgeBtn').addEventListener('click', refreshKnowledgeTable);
+  });
+
+  // -- Edit Knowledge ---------------------------------------------------
+  $(document).on('click', '.btn-edit-knowledge', function() {
+    var id = $(this).data('id');
+    var kategori = $(this).data('kategori');
+    var judul = $(this).data('judul');
+    var isi = $(this).data('isi');
+
+    $('#edit-knowledge-id').val(id);
+    $('#edit-kategori').val(kategori);
+    $('#edit-judul').val(judul);
+    $('#edit-isi').val($('<textarea/>').html(isi).val()); // decode html entities
+    $('#editKnowledgeModal').modal('show');
+  });
+
+  $('#btn-save-edit-knowledge').on('click', async function() {
+    var id = $('#edit-knowledge-id').val();
+    var kategori = $('#edit-kategori').val().trim();
+    var judul = $('#edit-judul').val().trim();
+    var isi = $('#edit-isi').val().trim();
+
+    if (!kategori || !judul || !isi) {
+      toastr.warning('Semua field wajib diisi.');
+      return;
+    }
+
+    var btn = $(this);
+    btn.prop('disabled', true).html('<i class="fa fa-spinner fa-spin mr-1"></i> Menyimpan...');
+
+    try {
+      const res = await fetch(BASE_URL + 'erp/ai/knowledge/update', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/x-www-form-urlencoded'
+        },
+        body: new URLSearchParams({
+          id: id,
+          kategori: kategori,
+          judul: judul,
+          isi: isi,
+          '<?= csrf_token() ?>': '<?= csrf_hash() ?>'
+        })
+      });
+      const data = await res.json();
+      if (data.success) {
+        // Update row in table
+        var tr = $('#knowledgeTbody tr[data-id="' + id + '"]');
+        tr.find('td:eq(0) span').text(kategori);
+        tr.find('td:eq(1)').text(judul);
+        tr.find('td:eq(2) div').text(isi.substring(0, 150) + (isi.length > 150 ? '...' : ''));
+        // Update data attributes on edit button
+        tr.find('.btn-edit-knowledge')
+          .data('kategori', kategori)
+          .data('judul', judul)
+          .data('isi', isi);
+        $('#editKnowledgeModal').modal('hide');
+        toastr.success('Knowledge berhasil diperbarui!');
+      } else {
+        toastr.error(data.message || 'Gagal menyimpan.');
+      }
+    } catch (e) {
+      toastr.error('Koneksi gagal.');
+    }
+
+    btn.prop('disabled', false).html('<i class="fa fa-save mr-1"></i> Simpan Perubahan');
+  });
+
+
+  // -- Direct Delete Knowledge ------------------------------------------
+  $(document).on('click', '.btn-delete-knowledge', async function() {
+    var id = $(this).data('id');
+    if (!confirm('Hapus knowledge ini? Tidak dapat dibatalkan.')) return;
+
+    var btn = $(this);
+    btn.prop('disabled', true).html('<i class="fa fa-spinner fa-spin"></i>');
+
+    try {
+      const res = await fetch('<?= site_url('erp/ai/knowledge/delete') ?>', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/x-www-form-urlencoded',
+          'X-Requested-With': 'XMLHttpRequest'
+        },
+        body: new URLSearchParams({
+          id: id,
+          '<?= csrf_token() ?>': '<?= csrf_hash() ?>'
+        })
+      });
+      const data = await res.json();
+      if (data.success) {
+        var tr = $('#knowledgeTbody tr[data-id="' + id + '"]');
+        if (typeof kbTable !== 'undefined' && kbTable) kbTable.row(tr).remove().draw();
+        else tr.remove();
+        var countEl = document.getElementById('knowledgeCount');
+        if (countEl) countEl.textContent = Math.max(0, parseInt(countEl.textContent || 0) - 1);
+        toastr.success('Data dihapus.');
+      } else {
+        toastr.error(data.message || 'Gagal menghapus.');
+        btn.prop('disabled', false).html('<i class="fa fa-trash-alt"></i>');
+      }
+    } catch (e) {
+      toastr.error('Gagal menghapus: ' + e.message);
+      btn.prop('disabled', false).html('<i class="fa fa-trash-alt"></i>');
+    }
   });
 </script>

@@ -19,8 +19,10 @@ class AIAssistant extends BaseController
         $this->chatModel      = new AIAssistantModel();
         $this->geminiKey      = env('GEMINI_API_KEY', '');
         // Session per user login; fallback ke session PHP
-        $this->sessionId      = session()->get('user_id')
-            ? 'user_' . session()->get('user_id')
+        $supUser = session()->get('sup_username');
+        $uid = $supUser['sup_user_id'] ?? session()->get('user_id');
+        $this->sessionId      = $uid
+            ? 'user_' . $uid
             : session()->get('ai_session_id') ?? $this->_makeSession();
     }
 
@@ -113,14 +115,64 @@ class AIAssistant extends BaseController
             return $this->response->setJSON(['success' => false, 'message' => 'Semua field wajib diisi.']);
         }
 
-        $userId = (int) (session()->get('user_id') ?? 0);
-        $ok     = $this->knowledgeModel->upsert($kategori, $judul, $isi, $userId);
+        $supUser = session()->get('sup_username');
+        $userId  = (int) ($supUser['sup_user_id'] ?? session()->get('user_id') ?? 0);
 
-        return $this->response->setJSON([
-            'success' => $ok,
-            'message' => $ok ? "Knowledge '{$judul}' berhasil disimpan!" : 'Gagal menyimpan.',
-            'stats'   => $this->knowledgeModel->getStats(),
-        ]);
+        try {
+            $db = \Config\Database::connect();
+
+            // Cek apakah judul sudah ada
+            $existing = $db->table('ai_knowledge')
+                ->where('judul', $judul)
+                ->where('aktif', 1)
+                ->get()->getRowArray();
+
+            if ($existing) {
+                // Update
+                $ok = $db->table('ai_knowledge')->where('id', $existing['id'])->update([
+                    'kategori'   => $kategori,
+                    'isi'        => $isi,
+                    'user_id'    => $userId,
+                    'updated_at' => date('Y-m-d H:i:s'),
+                ]);
+            } else {
+                // Insert baru
+                $ok = $db->table('ai_knowledge')->insert([
+                    'kategori'   => $kategori,
+                    'judul'      => $judul,
+                    'isi'        => $isi,
+                    'aktif'      => 1,
+                    'user_id'    => $userId,
+                    'created_at' => date('Y-m-d H:i:s'),
+                    'updated_at' => date('Y-m-d H:i:s'),
+                ]);
+            }
+
+            $dbError = $db->error();
+            if (!$ok || !empty($dbError['code'])) {
+                log_message('error', 'AI knowledge save error: ' . json_encode($dbError));
+                return $this->response->setJSON([
+                    'success' => false,
+                    'message' => 'Gagal menyimpan ke database. Error: ' . ($dbError['message'] ?? 'unknown'),
+                ]);
+            }
+
+            // Hitung stats
+            $total    = $db->table('ai_knowledge')->where('aktif', 1)->countAllResults();
+            $kategoriCount = $db->query("SELECT COUNT(DISTINCT kategori) c FROM ai_knowledge WHERE aktif=1")->getRow()->c;
+
+            return $this->response->setJSON([
+                'success' => true,
+                'message' => "Knowledge '{$judul}' berhasil disimpan!",
+                'stats'   => ['total' => $total, 'kategori' => $kategoriCount],
+            ]);
+        } catch (\Exception $e) {
+            log_message('error', 'AI saveKnowledge exception: ' . $e->getMessage());
+            return $this->response->setJSON([
+                'success' => false,
+                'message' => 'Exception: ' . $e->getMessage(),
+            ]);
+        }
     }
 
     // -- POST /erp/ai/knowledge/delete ------------------------------------
@@ -141,6 +193,35 @@ class AIAssistant extends BaseController
         return $this->response->setJSON([
             'success' => $ok,
             'message' => $ok ? 'Knowledge dihapus.' : 'Gagal menghapus.',
+        ]);
+    }
+
+
+    // -- POST /erp/ai/knowledge/update ------------------------------------
+    public function updateKnowledge()
+    {
+        if (! $this->request->isAJAX()) {
+            return $this->response->setStatusCode(403)->setJSON(['error' => 'Forbidden']);
+        }
+
+        $id       = (int) ($this->request->getPost('id') ?? 0);
+        $kategori = trim($this->request->getPost('kategori') ?? '');
+        $judul    = trim($this->request->getPost('judul')    ?? '');
+        $isi      = trim($this->request->getPost('isi')      ?? '');
+
+        if (!$id || !$kategori || !$judul || !$isi) {
+            return $this->response->setJSON(['success' => false, 'message' => 'Semua field wajib diisi.']);
+        }
+
+        $ok = $this->knowledgeModel->update($id, [
+            'kategori' => $kategori,
+            'judul'    => $judul,
+            'isi'      => $isi,
+        ]);
+
+        return $this->response->setJSON([
+            'success' => $ok,
+            'message' => $ok ? "Knowledge '{$judul}' berhasil diperbarui!" : 'Gagal memperbarui.',
         ]);
     }
 

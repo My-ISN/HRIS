@@ -2,20 +2,16 @@
 
 namespace App\Controllers\Erp;
 
-use App\Controllers\BaseController;
 use App\Models\UsersModel;
 use App\Models\SystemModel;
 
-class BotWa extends BaseController
+class BotWA extends \App\Controllers\BaseController
 {
-    // Path ke bot_config.json — sesuaikan dengan path server
-    // Contoh: /home/u128823797/public_html/bot/bot_config.json
     private string $configPath;
 
     public function __construct()
     {
-        $this->configPath = FCPATH . '../bot/bot_config.json';
-        // Jika bot ada di folder berbeda, ubah path di atas
+        $this->configPath = FCPATH . '../../bot/bot_config.json';
     }
 
     private function loadConfig(): array
@@ -33,10 +29,10 @@ class BotWa extends BaseController
             'bot_active' => false,
             'provider'   => 'groq',
             'providers'  => [
-                'groq'      => ['api_key' => '', 'model' => 'llama-3.1-8b-instant', 'endpoint' => 'https://api.groq.com/openai/v1/chat/completions'],
-                'openai'    => ['api_key' => '', 'model' => 'gpt-4o-mini',           'endpoint' => 'https://api.openai.com/v1/chat/completions'],
-                'gemini'    => ['api_key' => '', 'model' => 'gemini-1.5-flash',      'endpoint' => 'https://generativelanguage.googleapis.com/v1beta/openai/chat/completions'],
-                'deepseek'  => ['api_key' => '', 'model' => 'deepseek-chat',         'endpoint' => 'https://api.deepseek.com/v1/chat/completions'],
+                'groq'     => ['api_key' => '', 'model' => 'llama-3.1-8b-instant', 'endpoint' => 'https://api.groq.com/openai/v1/chat/completions'],
+                'openai'   => ['api_key' => '', 'model' => 'gpt-4o-mini',           'endpoint' => 'https://api.openai.com/v1/chat/completions'],
+                'gemini'   => ['api_key' => '', 'model' => 'gemini-1.5-flash',      'endpoint' => 'https://generativelanguage.googleapis.com/v1beta/openai/chat/completions'],
+                'deepseek' => ['api_key' => '', 'model' => 'deepseek-chat',         'endpoint' => 'https://api.deepseek.com/v1/chat/completions'],
             ],
             'wablas_token' => '',
             'wablas_url'   => 'https://sby.wablas.com',
@@ -49,7 +45,7 @@ class BotWa extends BaseController
         $cfg['updated_at'] = date('Y-m-d H:i:s');
         $dir = dirname($this->configPath);
         if (!is_dir($dir)) mkdir($dir, 0755, true);
-        return (bool) file_put_contents($this->configPath, json_encode($cfg, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE));
+        return (bool) file_put_contents($this->configPath, json_encode($cfg, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES));
     }
 
     public function index()
@@ -73,6 +69,7 @@ class BotWa extends BaseController
         $data['path_url']    = 'bot_wa';
         $data['breadcrumbs'] = 'WhatsApp Bot';
         $data['config']      = $this->loadConfig();
+        $data['debug_path']  = $this->configPath . ' | exists:' . (file_exists($this->configPath) ? 'YES' : 'NO') . ' | writable:' . (is_writable($this->configPath) ? 'YES' : 'NO');
         $data['config_writable'] = is_writable(dirname($this->configPath)) || is_writable($this->configPath);
 
         $data['subview'] = view('erp/bot/bot_wa', $data);
@@ -96,13 +93,37 @@ class BotWa extends BaseController
         $request = \Config\Services::request();
         $cfg     = $this->loadConfig();
 
-        // Toggle on/off
+        // -- Trial only save --
+        if ($request->getPost('trial_only') === '1') {
+            $cfg['trial_mode'] = $request->getPost('trial_mode') === '1';
+            $numbersJson = $request->getPost('trial_numbers_json');
+            if ($numbersJson !== null) {
+                $numbers = json_decode($numbersJson, true);
+                $cfg['trial_numbers'] = is_array($numbers)
+                    ? array_values(array_filter(array_map('trim', $numbers)))
+                    : [];
+            }
+            if ($this->saveConfig($cfg)) {
+                return $this->response->setJSON(['success' => true, 'message' => 'Trial config disimpan.']);
+            }
+            return $this->response->setJSON(['error' => 'Gagal menyimpan.']);
+        }
+
+        // -- Prompt only save --
+        if ($request->getPost('prompt_only') === '1') {
+            $prompt = $request->getPost('system_prompt');
+            if ($prompt !== null) $cfg['system_prompt'] = trim($prompt);
+            if ($this->saveConfig($cfg)) {
+                return $this->response->setJSON(['success' => true, 'message' => 'System prompt disimpan.']);
+            }
+            return $this->response->setJSON(['error' => 'Gagal menyimpan.']);
+        }
+
+        // -- Full config save --
         $cfg['bot_active'] = $request->getPost('bot_active') === '1';
+        $cfg['provider']   = $request->getPost('provider') ?? $cfg['provider'];
 
-        // Provider aktif
-        $cfg['provider'] = $request->getPost('provider') ?? $cfg['provider'];
-
-        // API keys & settings per provider
+        // FIX: tambah deepseek
         foreach (['groq', 'openai', 'gemini', 'deepseek'] as $prov) {
             $key      = $request->getPost("api_key_{$prov}");
             $model    = $request->getPost("model_{$prov}");
@@ -112,17 +133,52 @@ class BotWa extends BaseController
             if ($endpoint !== null) $cfg['providers'][$prov]['endpoint'] = trim($endpoint);
         }
 
-        // Wablas
         $wToken = $request->getPost('wablas_token');
         $wUrl   = $request->getPost('wablas_url');
         if ($wToken !== null) $cfg['wablas_token'] = trim($wToken);
         if ($wUrl   !== null) $cfg['wablas_url']   = trim($wUrl);
+
+        $prompt = $request->getPost('system_prompt');
+        if ($prompt !== null) $cfg['system_prompt'] = trim($prompt);
 
         if ($this->saveConfig($cfg)) {
             return $this->response->setJSON(['success' => true, 'message' => 'Konfigurasi disimpan.']);
         } else {
             return $this->response->setJSON(['error' => 'Gagal menyimpan. Cek permission file bot_config.json.']);
         }
+    }
+
+    public function savetrial()
+    {
+        $session  = \Config\Services::session();
+        $usession = $session->get('sup_username');
+        $UsersModel = new UsersModel();
+
+        if (!$session->has('sup_username')) {
+            return $this->response->setJSON(['error' => 'Not logged in']);
+        }
+        $user_info = $UsersModel->where('user_id', $usession['sup_user_id'])->first();
+        if ($user_info['user_type'] !== 'company') {
+            return $this->response->setJSON(['error' => 'Unauthorized']);
+        }
+
+        $request = \Config\Services::request();
+        $cfg = $this->loadConfig();
+
+        $cfg['trial_mode'] = $request->getPost('trial_mode') === '1';
+
+        $numbersJson = $request->getPost('trial_numbers_json');
+        if ($numbersJson !== null) {
+            $numbers = json_decode($numbersJson, true);
+            $cfg['trial_numbers'] = is_array($numbers)
+                ? array_values(array_filter(array_map('trim', $numbers)))
+                : [];
+        }
+
+        if ($this->saveConfig($cfg)) {
+            return $this->response->setJSON(['success' => true, 'message' => 'Trial config disimpan.']);
+        }
+        return $this->response->setJSON(['error' => 'Gagal menyimpan.']);
     }
 
     public function toggle()

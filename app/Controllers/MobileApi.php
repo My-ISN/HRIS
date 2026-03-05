@@ -40,7 +40,8 @@ class MobileApi extends ResourceController
                         'email' => $user['email'],
                         'username' => $user['username'],
                         'hp' => $user['contact_number'],
-                        'level' => $user['user_type']
+                        'level' => $user['user_type'],
+                        'profile_photo' => $user['profile_photo']
                     ]
                 ], 200);
             } else {
@@ -48,6 +49,85 @@ class MobileApi extends ResourceController
             }
         } else {
             return $this->respond(['status' => false, 'message' => 'User not found'], 404);
+        }
+    }
+
+    public function register()
+    {
+        // Prevent PHP errors from polluting the JSON output
+        error_reporting(0);
+        ini_set('display_errors', '0');
+
+        try {
+            $validation = \Config\Services::validation();
+            $db = \Config\Database::connect();
+
+            $rules = [
+                'first_name' => 'required',
+                'last_name'  => 'required',
+                'username'   => 'required|is_unique[ci_erp_users.username]',
+                'email'      => 'required|valid_email|is_unique[ci_erp_users.email]',
+                'password'   => 'required|min_length[6]',
+                'contact_number' => 'required',
+                'gender'     => 'required'
+            ];
+
+            if (!$this->validate($rules)) {
+                return $this->respond([
+                    'status' => false,
+                    'message' => strip_tags($validation->listErrors())
+                ], 400);
+            }
+
+            $firstName = strtoupper($this->request->getPost('first_name'));
+            $lastName  = strtoupper($this->request->getPost('last_name'));
+            $username  = $this->request->getPost('username');
+            $password  = password_hash($this->request->getPost('password'), PASSWORD_BCRYPT);
+            $contact   = $this->request->getPost('contact_number');
+            $gender    = $this->request->getPost('gender');
+            $email     = $this->request->getPost('email');
+
+            // Handle Profile Photo Upload
+            $photoName = 'default/perbaiki_profilmu2.jpg';
+            $file = $this->request->getFile('profile_photo');
+            if ($file && $file->isValid() && !$file->hasMoved()) {
+                $photoName = $file->getRandomName();
+                $file->move(FCPATH . 'public/uploads/users/thumb/', $photoName);
+            }
+
+            $data = [
+                'first_name'     => $firstName,
+                'last_name'      => $lastName,
+                'username'       => $username,
+                'password'       => $password,
+                'email'          => $email,
+                'contact_number' => $contact,
+                'gender'         => $gender,
+                'user_type'      => 'customer',
+                'company_id'     => 2,
+                'profile_photo'   => $photoName,
+                'is_active'      => 1,
+                'created_at'     => date('Y-m-d H:i:s')
+            ];
+
+            if ($db->table('ci_erp_users')->insert($data)) {
+                return $this->respond([
+                    'status' => true,
+                    'message' => 'Registrasi berhasil! Silakan login.',
+                    'user_id' => $db->insertID()
+                ], 200);
+            } else {
+                $error = $db->error();
+                return $this->respond([
+                    'status' => false,
+                    'message' => 'Gagal simpan ke database: ' . $error['message']
+                ], 500);
+            }
+        } catch (\Exception $e) {
+            return $this->respond([
+                'status' => false,
+                'message' => 'Internal Server Error: ' . $e->getMessage()
+            ], 500);
         }
     }
 
