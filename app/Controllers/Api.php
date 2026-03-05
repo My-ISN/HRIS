@@ -1,4 +1,5 @@
 <?php
+
 namespace App\Controllers;
 
 use CodeIgniter\RESTful\ResourceController;
@@ -10,18 +11,24 @@ class Api extends ResourceController
 
     public function login()
     {
-        $email = $this->request->getPost('email');
+        $identifier = $this->request->getPost('identifier'); // email or username
         $password = $this->request->getPost('password');
 
         $db = \Config\Database::connect();
-        
-        // Find the user in the live HRIS database
-        $user = $db->table('ci_erp_users')->where('email', $email)->get()->getRowArray();
+
+        // Find the user by email OR username
+        $user = $db->table('ci_erp_users')
+            ->groupStart()
+            ->where('email', $identifier)
+            ->orWhere('username', $identifier)
+            ->groupEnd()
+            ->get()
+            ->getRowArray();
 
         if ($user) {
             // Verify the hashed password
             if (password_verify($password, $user['password'])) {
-                
+
                 // Package the user data to send back to your local app
                 return $this->respond([
                     'status' => true,
@@ -30,6 +37,7 @@ class Api extends ResourceController
                         'id' => $user['user_id'],
                         'nama' => $user['first_name'] . ' ' . $user['last_name'],
                         'email' => $user['email'],
+                        'username' => $user['username'],
                         'hp' => $user['contact_number'],
                         'level' => $user['user_type'] // e.g., 'super_user', 'staff', 'company'
                     ]
@@ -38,7 +46,7 @@ class Api extends ResourceController
                 return $this->respond(['status' => false, 'message' => 'Wrong password'], 401);
             }
         } else {
-            return $this->respond(['status' => false, 'message' => 'Email not found'], 404);
+            return $this->respond(['status' => false, 'message' => 'User not found'], 404);
         }
     }
 
@@ -49,7 +57,7 @@ class Api extends ResourceController
     {
         $scanned_id = $this->request->getPost('qrcode');
         $db = \Config\Database::connect();
-        
+
         $hari_ini = date("Y-m-d");
         $waktu_full = date("Y-m-d H:i:s");
 
@@ -81,15 +89,14 @@ class Api extends ResourceController
             $db->table('ci_timesheet')->insert($data);
 
             return $this->respond(['status' => true, 'message' => 'Berhasil Absen Masuk: ' . $nama], 200);
-
         } else {
             // --- CLOCK OUT ---
             if (empty($cek_absensi['clock_out']) || $cek_absensi['clock_out'] == '0000-00-00 00:00:00') {
-                
+
                 $cin  = date_create($cek_absensi['clock_in']);
                 $cout = date_create($waktu_full);
                 $interval = date_diff($cin, $cout);
-                $total_work = $interval->format('%h:%i'); 
+                $total_work = $interval->format('%h:%i');
 
                 $db->table('ci_timesheet')->where('time_attendance_id', $cek_absensi['time_attendance_id'])->update([
                     'clock_out'  => $waktu_full,
@@ -123,7 +130,7 @@ class Api extends ResourceController
             ]
         ], 200);
     }
-    
+
     // ==========================================
     // API: GET RECENT SCANS FOR DASHBOARD
     // ==========================================
