@@ -69,6 +69,33 @@
                   </select>
                 </div>
               </div>
+              <div class="col-md-12">
+                <div class="form-group">
+                  <label>Template Preset <small class="text-muted">(opsional — auto-centang role dari preset)</small></label>
+                  <div class="input-group">
+                    <select class="form-control" id="preset_select_add">
+                      <option value="">-- Pilih Preset --</option>
+                    </select>
+                    <div class="input-group-append">
+                      <button type="button" class="btn btn-outline-primary" id="btn_apply_preset_add" title="Terapkan preset"><i class="fa fa-check"></i> Terapkan</button>
+                    </div>
+                  </div>
+                </div>
+              </div>
+              <div class="col-md-12" id="save_preset_area_add" style="display:none">
+                <div class="input-group mb-2">
+                  <input type="text" class="form-control" id="new_preset_name_add" placeholder="Nama preset baru...">
+                  <div class="input-group-append">
+                    <button type="button" class="btn btn-outline-success" id="btn_save_preset_add"><i class="fa fa-save"></i> Simpan Preset</button>
+                  </div>
+                </div>
+              </div>
+              <div class="col-md-12">
+                <button type="button" class="btn btn-sm btn-outline-secondary" onclick="document.getElementById('save_preset_area_add').style.display = document.getElementById('save_preset_area_add').style.display === 'none' ? 'block' : 'none'"><i class="fa fa-bookmark"></i> Simpan sebagai Preset Baru</button>
+              </div>
+              <div class="col-md-6" style="display:none"><!-- dummy closing
+                </div>
+              </div>
             </div>
           </div>
           <div class="card-footer text-right">
@@ -217,3 +244,67 @@
     </div>
   </div>
 </div>
+<script>
+// ---- PRESET JS (Add Form) ----
+const BASE = '<?= site_url() ?>';
+const CSRF_NAME = '<?= csrf_token() ?>';
+
+function getCSRF() { return '<?= csrf_hash() ?>'; }
+
+function getCheckedResources(treeId) {
+  const checked = [];
+  document.querySelectorAll('#' + treeId + ' input[name="role_resources[]"]:checked').forEach(cb => {
+    if (cb.value && cb.value !== '0') checked.push(cb.value);
+  });
+  return checked.join(',');
+}
+
+function applyPresetResources(resources, treeIds) {
+  const vals = resources.split(',').map(v => v.trim()).filter(Boolean);
+  treeIds.forEach(treeId => {
+    document.querySelectorAll('#' + treeId + ' input[name="role_resources[]"]').forEach(cb => {
+      cb.checked = vals.includes(cb.value);
+    });
+  });
+}
+
+function loadPresets(selectEl) {
+  fetch(BASE + 'erp/roles/get_presets')
+    .then(r => r.json())
+    .then(data => {
+      selectEl.innerHTML = '<option value="">-- Pilih Preset --</option>';
+      data.forEach(p => {
+        const opt = document.createElement('option');
+        opt.value = p.resources;
+        opt.dataset.id = p.id;
+        opt.textContent = p.preset_name;
+        selectEl.appendChild(opt);
+      });
+    });
+}
+
+document.addEventListener('DOMContentLoaded', function() {
+  const presetAddEl = document.getElementById('preset_select_add');
+  if (presetAddEl) loadPresets(presetAddEl);
+
+  document.getElementById('btn_apply_preset_add')?.addEventListener('click', function() {
+    const val = presetAddEl?.value;
+    if (!val) return toastr.warning('Pilih preset terlebih dahulu');
+    applyPresetResources(val, ['treeview_r1', 'treeview_r2']);
+    toastr.success('Preset diterapkan!');
+  });
+
+  document.getElementById('btn_save_preset_add')?.addEventListener('click', function() {
+    const name = document.getElementById('new_preset_name_add')?.value?.trim();
+    if (!name) return toastr.warning('Masukkan nama preset');
+    const resources = getCheckedResources('treeview_r1') + ',' + getCheckedResources('treeview_r2');
+    const body = new URLSearchParams({ preset_name: name, resources: resources });
+    body.append(CSRF_NAME, getCSRF());
+    fetch(BASE + 'erp/roles/save_preset', { method: 'POST', body })
+      .then(r => r.json()).then(d => {
+        if (d.success) { toastr.success('Preset disimpan!'); loadPresets(presetAddEl); document.getElementById('save_preset_area_add').style.display = 'none'; }
+        else toastr.error(d.message);
+      });
+  });
+});
+</script>

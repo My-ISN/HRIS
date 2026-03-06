@@ -66,16 +66,17 @@ if (empty($pfp_variable) || $pfp_variable === 'default.png' || $pfp_variable ===
     </div>
   </nav>
 
-  <!-- Tombol toggle sidebar — di luar nav agar tidak terpotong saat hide -->
-  <button id="sidebar-toggle-btn"
-    style="position:fixed;top:160px;left:280px;z-index:999;width:22px;height:48px;border-radius:0 8px 8px 0;background:#fff;border:1px solid #e0e0e0;border-left:none;box-shadow:2px 0 8px rgba(0,0,0,0.1);display:flex;align-items:center;justify-content:center;cursor:pointer;color:#888;transition:left 0.25s ease,box-shadow 0.2s;padding:0;"
-    onmouseover="this.style.boxShadow='3px 0 12px rgba(0,0,0,0.18)';this.style.color='#333'"
-    onmouseout="this.style.boxShadow='2px 0 8px rgba(0,0,0,0.1)';this.style.color='#888'"
-    title="Sembunyikan Sidebar">
-    <svg id="sidebar-toggle-icon" xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
-      <polyline points="15 18 9 12 15 6"></polyline>
+  <!-- Tombol tampilkan sidebar (muncul hanya saat sidebar hidden) -->
+  <button id="sidebar-show-btn"
+    style="position:fixed;top:160px;left:0;z-index:1000;width:22px;height:48px;border-radius:0 8px 8px 0;background:#e8eaf6;border:1.5px solid #9fa8da;border-left:none;box-shadow:3px 0 10px rgba(0,0,0,0.2);display:none;align-items:center;justify-content:center;cursor:pointer;color:#3949ab;padding:0;"
+    onmouseover="this.style.background='#c5cae9'"
+    onmouseout="this.style.background='#e8eaf6'"
+    title="Tampilkan Sidebar">
+    <svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
+      <polyline points="9 18 15 12 9 6"></polyline>
     </svg>
   </button>
+
   <?= view('default/header') ?>
   <div class="pc-container">
     <div class="pcoded-content">

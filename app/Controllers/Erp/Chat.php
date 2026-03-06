@@ -71,7 +71,32 @@ class Chat extends BaseController {
 			}
 		} elseif ($comrade_id == "all") {
 			if (in_array("unread", $args ?? [])) {
-				$chats = $chat_model->get_unread($user_id, -1);
+				// Return grouped unread per sender
+				$raw = $chat_model->get_unread($user_id, -1);
+				$users_all = $users_model->findAll();
+				$grouped = [];
+				foreach ($raw as $msg) {
+					if ($msg['between_users'] == '') continue; // skip public
+					$sender_id = $msg['user_id'];
+					if ($sender_id == $user_id) continue; // skip own messages
+					$already_read = in_array("$user_id", explode(",", $msg['read_by'] ?? ''));
+					if (!isset($grouped[$sender_id])) {
+						$ukey = array_search($sender_id, array_column($users_all, 'user_id'));
+						$udata = $ukey !== false ? $users_all[$ukey] : null;
+						$grouped[$sender_id] = [
+							'user_id'      => $sender_id,
+							'first_name'   => $udata['first_name'] ?? 'User',
+							'last_name'    => $udata['last_name'] ?? '',
+							'pfp'          => $udata['profile_photo'] ?? '',
+							'message'      => $msg['message'],
+							'between_users'=> $msg['between_users'],
+							'unread'       => 0,
+						];
+					}
+					if (!$already_read) $grouped[$sender_id]['unread']++;
+					$grouped[$sender_id]['message'] = $msg['message']; // latest
+				}
+				return $this->response->setJSON(array_values($grouped));
 			} else {
 				$chats = $chat_model->get_all($user_id, -1);
 			}

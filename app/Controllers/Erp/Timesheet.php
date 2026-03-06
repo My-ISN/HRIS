@@ -306,13 +306,17 @@ class Timesheet extends BaseController
 		$StaffdetailsModel = new StaffdetailsModel();
 		$user_info = $UsersModel->where('user_id', $usession['sup_user_id'])->first();
 		if ($user_info['user_type'] == 'staff') {
-			if (in_array('attendance', staff_role_resource()) || in_array('timesheet', staff_role_resource())) {
+			$role_res = staff_role_resource();
+			// all_employee_monthly_report = lihat semua karyawan
+			// attendance / timesheet = lihat semua karyawan (existing)
+			if (in_array('all_employee_monthly_report', $role_res) || in_array('attendance', $role_res) || in_array('timesheet', $role_res)) {
 				$get_data = $UsersModel
 					->where('company_id', $user_info['company_id'])
 					->where('user_type', 'staff')
 					->where('is_active', 1)
 					->findAll();
 			} else {
+				// individual_attendance atau tidak punya role = hanya diri sendiri
 				$get_data = $UsersModel
 					->where('user_id', $usession['sup_user_id'])
 					->where('is_active', 1)

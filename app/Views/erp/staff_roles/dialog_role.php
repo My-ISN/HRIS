@@ -1,4 +1,4 @@
-﻿<?php
+<?php
 
 use App\Models\UsersModel;
 use App\Models\RolesModel;
@@ -71,6 +71,27 @@ if ($request->getGet('data') === 'role' && $request->getGet('field_id')) {
 						</option>
 					</select>
 				</div>
+				<div class="form-group">
+					<label>Template Preset <small class="text-muted">(auto-centang dari preset)</small></label>
+					<div class="input-group">
+						<select class="form-control" id="preset_select_edit">
+							<option value="">-- Pilih Preset --</option>
+						</select>
+						<div class="input-group-append">
+							<button type="button" class="btn btn-outline-primary" id="btn_apply_preset_edit"><i class="fa fa-check"></i> Terapkan</button>
+							<button type="button" class="btn btn-outline-danger" id="btn_delete_preset_edit" title="Hapus preset ini"><i class="fa fa-trash"></i></button>
+						</div>
+					</div>
+				</div>
+				<div id="save_preset_area_edit" style="display:none">
+					<div class="input-group mb-2">
+						<input type="text" class="form-control" id="new_preset_name_edit" placeholder="Nama preset baru...">
+						<div class="input-group-append">
+							<button type="button" class="btn btn-outline-success" id="btn_save_preset_edit"><i class="fa fa-save"></i> Simpan Preset</button>
+						</div>
+					</div>
+				</div>
+				<button type="button" class="btn btn-sm btn-outline-secondary mb-2" onclick="document.getElementById('save_preset_area_edit').style.display = document.getElementById('save_preset_area_edit').style.display === 'none' ? 'block' : 'none'"><i class="fa fa-bookmark"></i> Simpan sebagai Preset Baru</button>
 			</div>
 		</div>
 		<div class="row">
@@ -5570,3 +5591,76 @@ if ($request->getGet('data') === 'role' && $request->getGet('field_id')) {
 	</script>
 <?php }
 ?>
+<script>
+// ---- PRESET JS (Edit Modal) ----
+(function() {
+  const BASE = '<?= site_url() ?>';
+  const CSRF_NAME = '<?= csrf_token() ?>';
+  function getCSRF() { return document.querySelector('meta[name="csrf-hash"]')?.content || '<?= csrf_hash() ?>'; }
+
+  function getCheckedResources() {
+    const checked = [];
+    document.querySelectorAll('#treeview_m1 input[name="role_resources[]"]:checked, #treeview_m2 input[name="role_resources[]"]:checked').forEach(cb => {
+      if (cb.value && cb.value !== '0') checked.push(cb.value);
+    });
+    return checked.join(',');
+  }
+
+  function applyResources(resources) {
+    const vals = resources.split(',').map(v => v.trim()).filter(Boolean);
+    document.querySelectorAll('#treeview_m1 input[name="role_resources[]"], #treeview_m2 input[name="role_resources[]"]').forEach(cb => {
+      cb.checked = vals.includes(cb.value);
+    });
+  }
+
+  function loadPresets(selectEl) {
+    fetch(BASE + 'erp/roles/get_presets')
+      .then(r => r.json())
+      .then(data => {
+        selectEl.innerHTML = '<option value="">-- Pilih Preset --</option>';
+        data.forEach(p => {
+          const opt = document.createElement('option');
+          opt.value = p.resources;
+          opt.dataset.id = p.id;
+          opt.textContent = p.preset_name;
+          selectEl.appendChild(opt);
+        });
+      });
+  }
+
+  const sel = document.getElementById('preset_select_edit');
+  if (sel) loadPresets(sel);
+
+  document.getElementById('btn_apply_preset_edit')?.addEventListener('click', function() {
+    const val = sel?.value;
+    if (!val) return toastr.warning('Pilih preset terlebih dahulu');
+    applyResources(val);
+    toastr.success('Preset diterapkan!');
+  });
+
+  document.getElementById('btn_delete_preset_edit')?.addEventListener('click', function() {
+    const opt = sel?.options[sel.selectedIndex];
+    if (!opt?.dataset?.id) return toastr.warning('Pilih preset yang ingin dihapus');
+    if (!confirm('Hapus preset "' + opt.textContent + '"?')) return;
+    const body = new URLSearchParams({ id: opt.dataset.id });
+    body.append(CSRF_NAME, getCSRF());
+    fetch(BASE + 'erp/roles/delete_preset', { method: 'POST', body })
+      .then(r => r.json()).then(d => {
+        if (d.success) { toastr.success('Preset dihapus'); loadPresets(sel); }
+      });
+  });
+
+  document.getElementById('btn_save_preset_edit')?.addEventListener('click', function() {
+    const name = document.getElementById('new_preset_name_edit')?.value?.trim();
+    if (!name) return toastr.warning('Masukkan nama preset');
+    const resources = getCheckedResources();
+    const body = new URLSearchParams({ preset_name: name, resources });
+    body.append(CSRF_NAME, getCSRF());
+    fetch(BASE + 'erp/roles/save_preset', { method: 'POST', body })
+      .then(r => r.json()).then(d => {
+        if (d.success) { toastr.success('Preset disimpan!'); loadPresets(sel); document.getElementById('save_preset_area_edit').style.display = 'none'; }
+        else toastr.error(d.message);
+      });
+  });
+})();
+</script>

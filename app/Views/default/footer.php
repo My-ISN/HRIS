@@ -254,7 +254,27 @@ if ($user_info['user_type'] == 'staff') {
       const publicChatUnreadMini = document.getElementById('publicChatUnreadMini');
 
       let chatMuted = false;
-      let prevUnreadCount = -1;
+      let prevUnreadCount = 0;
+      const notifiedUsers = {}; // track last notified unread count per user_id
+      let userHasInteracted = false;
+      let audioUnlocked = false;
+      let silentAudio = null;
+
+      // Unlock audio on first user interaction anywhere on page
+      function unlockAudio() {
+        if (audioUnlocked) return;
+        silentAudio = new Audio("<?= site_url('assets/audio') ?>/<?= $ci_erp_settings['ringtone'] ?? 'notification.mp3' ?>");
+        silentAudio.volume = 0;
+        silentAudio.play().then(() => {
+          silentAudio.pause();
+          silentAudio.currentTime = 0;
+          audioUnlocked = true;
+        }).catch(() => {});
+        userHasInteracted = true;
+      }
+      document.addEventListener('click', unlockAudio, { once: false });
+      document.addEventListener('keydown', unlockAudio, { once: false });
+      document.addEventListener('scroll', unlockAudio, { once: false });
 
       chatBtn.onclick = () => {
         chatBox.style.display = (chatBox.style.display === 'flex') ? 'none' : 'flex';
@@ -306,12 +326,12 @@ if ($user_info['user_type'] == 'staff') {
 
             const reorderList = [];
 
-            Object.values(data).forEach(item => {
+            data.forEach(item => {
               const userId = item.user_id;
               if (userId == "<?= $usession["sup_user_id"] ?>") return;
 
               const el = document.getElementById("user-" + userId);
-              if (el && item.between_users !== "") {
+              if (el) {
                 const badge = el.querySelector('.unread-count');
                 const preview = el.querySelector('.last-message');
 
@@ -334,22 +354,47 @@ if ($user_info['user_type'] == 'staff') {
 
                 reorderList.push({
                   element: el,
-                  unread: item.unread
+                  unread: item.unread ?? 0
                 });
 
-                total++;
+                total += (item.unread ?? 0);
 
-                if (item.unread > 0 && prevUnreadCount !== -1 && !chatMuted && !window.location.href.includes("<?= site_url('erp/chat') ?>")) {
-                  const messageText = item.message || '(Pesan masuk)';
-                  const fullName = `${item.first_name ?? 'User'} ${item.last_name ?? ''}`.trim();
-                  const audio = new Audio("<?= site_url('assets/audio') ?>/<?= $ci_erp_settings["ringtone"] ?? 'notification.mp3' ?>");
-                  audio.play();
-                  toastr.info(messageText, fullName);
+                // Cek apakah user sedang membuka chat dengan pengirim ini
+                const currentUrl = window.location.href;
+                const isViewingThisChat = currentUrl.includes("<?= site_url('erp/chat/') ?>" + userId);
+
+                // Jika sedang buka chat ini, tandai sebagai sudah dinotif (jangan bunyi)
+                if (isViewingThisChat) {
+                  notifiedUsers[userId] = item.unread;
                 }
 
-              } else {
-                publicChatUnreadMini.innerText = (parseInt(publicChatUnreadMini.innerText) || 0) + 1;
-                total++;
+                // Bunyi hanya jika: ada unread baru, tidak muted, tidak sedang buka chat ini, dan belum dinotif sebelumnya
+                const prevNotified = notifiedUsers[userId] ?? 0;
+                if (item.unread > 0 && item.unread > prevNotified && !chatMuted && !isViewingThisChat) {
+                  notifiedUsers[userId] = item.unread;
+                  const messageText = item.message || '(Pesan masuk)';
+                  const fullName = `${item.first_name ?? 'User'} ${item.last_name ?? ''}`.trim();
+                  toastr.info(messageText, '💬 ' + fullName);
+                  // Play audio - use unlocked audio context if available
+                  try {
+                    const audio = new Audio("<?= site_url('assets/audio') ?>/<?= $ci_erp_settings["ringtone"] ?? 'notification.mp3' ?>");
+                    const playPromise = audio.play();
+                    if (playPromise !== undefined) {
+                      playPromise.catch(() => {
+                        // Autoplay blocked - try after next interaction
+                        document.addEventListener('click', () => {
+                          const a2 = new Audio("<?= site_url('assets/audio') ?>/<?= $ci_erp_settings["ringtone"] ?? 'notification.mp3' ?>");
+                          a2.play().catch(() => {});
+                        }, { once: true });
+                      });
+                    }
+                  } catch(e) {}
+                }
+
+                // Reset notif tracker kalau unread sudah 0 (sudah dibaca)
+                if (item.unread === 0 && notifiedUsers[userId]) {
+                  delete notifiedUsers[userId];
+                }
               }
             });
 

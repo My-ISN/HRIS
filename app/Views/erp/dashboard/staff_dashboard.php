@@ -186,42 +186,86 @@ $currency = $xin_system['default_currency'] ?? 'IDR';
             <?php $attributes = array('name' => 'hr_clocking', 'id' => 'hr_clocking', 'autocomplete' => 'off', 'class' => 'm-b-1'); ?>
             <?php $hidden = array('token' => uencode($usession['sup_user_id'])); ?>
             <?= form_open('erp/timesheet/set_clocking', $attributes, $hidden); ?>
-            <?php if (attendance_time_checks() < 1) { ?>
-              <input type="hidden" value="clock_in" name="clock_state" id="clock_state">
-              <input type="hidden" value="" name="time_id" id="time_id">
-              <div class="row align-items-center text-center">
-                <div class="col">
-                  <h6 class="m-b-0">
-                    <button type="submit" class="btn waves-effect waves-light btn-sm btn-success">Start Break <i class="fas fa-long-arrow-alt-right m-r-10"></i></button>
-                  </h6>
-                </div>
-                <div class="col">
-                  <h6 class="m-b-0">
-                    <button class="btn waves-effect waves-light btn-sm btn-secondary" type="button" disabled="disabled">End Break <i class="fas fa-long-arrow-alt-down m-r-10"></i></button>
-                  </h6>
-                </div>
-              </div>
-            <?php } else { ?>
-              <?php $attendance_value = attendance_time_checks_value(); ?>
-              <input type="hidden" value="clock_out" name="clock_state" id="clock_state">
-              <input type="hidden" value="<?= uencode($attendance_value[0]->time_attendance_id); ?>" name="time_id" id="time_id">
-              <div class="row align-items-center text-center">
-                <div class="col">
-                  <h6 class="m-b-0">
-                    <button type="button" disabled="disabled" class="btn waves-effect waves-light btn-sm btn-success">Start Break <i class="fas fa-long-arrow-alt-right m-r-10"></i></button>
-                  </h6>
-                </div>
-                <div class="col">
-                  <h6 class="m-b-0">
-                    <button class="btn waves-effect waves-light btn-sm btn-secondary" type="submit">End Break <i class="fas fa-long-arrow-alt-down m-r-10"></i></button>
-                  </h6>
-                </div>
-              </div>
-            <?php } ?>
+            <?php
+              // Clock In info hari ini
+              $today = date('Y-m-d');
+              $db = \Config\Database::connect();
+              $clock_in_row = $db->query("SELECT MIN(clock_in) as first_in FROM ci_timesheet WHERE employee_id = ? AND attendance_date = ? AND clock_in != '' AND clock_in IS NOT NULL", [$usession['sup_user_id'], $today])->getRow();
+              $clock_in_time = ($clock_in_row && $clock_in_row->first_in) ? date('H:i', strtotime($clock_in_row->first_in)) : null;
+
+              // Status hari ini
+              $att_today = $db->query("SELECT attendance_status FROM ci_timesheet WHERE employee_id = ? AND attendance_date = ? LIMIT 1", [$usession['sup_user_id'], $today])->getRow();
+              $status_today = $att_today ? $att_today->attendance_status : null;
+
+              // Statistik bulan ini
+              $month_start = date('Y-m-01');
+              $month_end   = date('Y-m-t');
+              $total_telat = $db->query("SELECT COUNT(*) as c FROM ci_timesheet WHERE employee_id = ? AND attendance_date BETWEEN ? AND ? AND attendance_status = 'late'", [$usession['sup_user_id'], $month_start, $month_end])->getRow()->c ?? 0;
+              $total_absen = $db->query("SELECT COUNT(*) as c FROM ci_timesheet WHERE employee_id = ? AND attendance_date BETWEEN ? AND ? AND attendance_status = 'absent'", [$usession['sup_user_id'], $month_start, $month_end])->getRow()->c ?? 0;
+              $total_hadir = $db->query("SELECT COUNT(*) as c FROM ci_timesheet WHERE employee_id = ? AND attendance_date BETWEEN ? AND ? AND attendance_status IN ('present','late')", [$usession['sup_user_id'], $month_start, $month_end])->getRow()->c ?? 0;
+            ?>
             <?= form_close(); ?>
-            <h6 class="pt-badge badge-light-success"><?= ($idesignations != null) ? $idesignations['designation_name'] : "-"; ?></h6>
+
+            <!-- Absensi Hari Ini -->
+            <div style="background:#f8fafc;border-radius:10px;padding:10px 8px 6px;margin-bottom:8px;border:1px solid #e2e8f0">
+              <div style="font-size:10px;font-weight:700;color:#64748b;letter-spacing:1px;margin-bottom:6px;text-align:center">📅 ABSENSI HARI INI — <?= date('d M Y') ?></div>
+              <div class="row text-center" style="margin:0">
+                <div class="col-6 px-1">
+                  <div style="background:#fff;border-radius:8px;padding:8px 4px;border:1px solid #bbf7d0">
+                    <div style="font-size:10px;color:#6b7280;font-weight:600">JAM MASUK</div>
+                    <?php if ($clock_in_time): ?>
+                      <div style="font-size:22px;font-weight:700;color:#16a34a;line-height:1.2"><?= $clock_in_time ?></div>
+                      <div style="font-size:9px;color:#16a34a">✓ Tercatat</div>
+                    <?php else: ?>
+                      <div style="font-size:20px;font-weight:700;color:#cbd5e1;line-height:1.2">--:--</div>
+                      <div style="font-size:9px;color:#94a3b8">Belum absen</div>
+                    <?php endif; ?>
+                  </div>
+                </div>
+                <div class="col-6 px-1">
+                  <div style="background:#fff;border-radius:8px;padding:8px 4px;border:1px solid #bfdbfe">
+                    <div style="font-size:10px;color:#6b7280;font-weight:600">STATUS</div>
+                    <?php if (strtolower($status_today ?? '') == 'present'): ?>
+                      <div style="margin-top:4px"><span class="badge badge-success" style="font-size:13px;padding:5px 10px">✓ Hadir</span></div>
+                    <?php elseif (strtolower($status_today ?? '') == 'late'): ?>
+                      <div style="margin-top:4px"><span class="badge badge-warning" style="font-size:13px;padding:5px 10px">⚠ Terlambat</span></div>
+                    <?php elseif (strtolower($status_today ?? '') == 'absent'): ?>
+                      <div style="margin-top:4px"><span class="badge badge-danger" style="font-size:13px;padding:5px 10px">✗ Absen</span></div>
+                    <?php else: ?>
+                      <div style="margin-top:4px"><span class="badge badge-secondary" style="font-size:13px;padding:5px 10px">– Belum</span></div>
+                    <?php endif; ?>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- Rekap Bulanan -->
+            <div style="background:#f8fafc;border-radius:10px;padding:10px 8px 6px;border:1px solid #e2e8f0">
+              <div style="font-size:10px;font-weight:700;color:#64748b;letter-spacing:1px;margin-bottom:6px;text-align:center">📊 REKAP BULAN <?= strtoupper(date('F Y')) ?></div>
+              <div class="row text-center" style="margin:0">
+                <div class="col-4 px-1">
+                  <div style="background:#fff;border-radius:8px;padding:6px 2px;border:1px solid #bbf7d0">
+                    <div style="font-size:24px;font-weight:800;color:#16a34a;line-height:1"><?= $total_hadir ?></div>
+                    <div style="font-size:9px;color:#16a34a;font-weight:600">Hari Hadir</div>
+                  </div>
+                </div>
+                <div class="col-4 px-1">
+                  <div style="background:#fff;border-radius:8px;padding:6px 2px;border:1px solid #fde68a">
+                    <div style="font-size:24px;font-weight:800;color:#d97706;line-height:1"><?= $total_telat ?></div>
+                    <div style="font-size:9px;color:#d97706;font-weight:600">Terlambat</div>
+                  </div>
+                </div>
+                <div class="col-4 px-1">
+                  <div style="background:#fff;border-radius:8px;padding:6px 2px;border:1px solid #fecaca">
+                    <div style="font-size:24px;font-weight:800;color:#dc2626;line-height:1"><?= $total_absen ?></div>
+                    <div style="font-size:9px;color:#dc2626;font-weight:600">Tidak Masuk</div>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <h6 class="pt-badge badge-light-success mt-2"><?= ($idesignations != null) ? $idesignations['designation_name'] : "-"; ?></h6>
           </div>
-          <a href="" class="btn btn-primary btn-sm btn-round">ABSEN JAM ISTIRAHAT</a>
         </div>
       </div>
     </div>

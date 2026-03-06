@@ -1877,12 +1877,20 @@ $user_info = $UsersModel->where('user_id', $usession['sup_user_id'])->first();
 						class: "role-checkbox custom-control-input input-light-primary",
 						text: "<?= lang('Dashboard.xin_month_timesheet_title'); ?>",
 						value: "monthly_time",
-						items: [{
-							id: "",
-							class: "role-checkbox custom-control-input input-light-primary",
-							text: "Report All Employee",
-							value: "all_employee_monthly_report",
-						}, ]
+						items: [
+							{
+								id: "",
+								class: "role-checkbox custom-control-input input-light-primary",
+								text: "Report All Employee",
+								value: "all_employee_monthly_report",
+							},
+							{
+								id: "",
+								class: "role-checkbox custom-control-input input-light-primary",
+								text: "Individual Attendance Only",
+								value: "individual_attendance",
+							},
+						]
 					},
 				]
 			},

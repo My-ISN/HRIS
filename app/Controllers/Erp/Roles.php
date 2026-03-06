@@ -291,6 +291,8 @@ class Roles extends BaseController
 			'creative_status'      => 'Creative Ideas: Status Field', // Added this so it shows in list!
 			'pass_account'         => 'Password: Account Tab',
 			'pass_services'        => 'Password: Services Tab',
+			'all_employee_monthly_report' => 'Report All Employee',
+			'individual_attendance' => 'Attendance: Individual Only',
 		];
 
 		$data = [];
@@ -317,7 +319,15 @@ class Roles extends BaseController
 					}
 				}
 				sort($labels);
-				$resources_display = implode(', ', $labels);
+				// Tampilkan sebagai grid 5 kolom rata
+				$cells = '';
+				foreach ($labels as $label) {
+					$cells .= '<div style="width:18%;min-width:80px;box-sizing:border-box;padding:2px 4px">'
+						. '<span style="display:block;background:#EEF2FF;color:#3730A3;border:1px solid #C7D2FE;border-radius:4px;font-size:10.5px;padding:2px 6px;text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis" title="' . htmlspecialchars($label) . '">'
+						. htmlspecialchars($label)
+						. '</span></div>';
+				}
+				$resources_display = '<div style="display:flex;flex-wrap:wrap;gap:3px 0;">' . $cells . '</div>';
 			}
 
 			$role_name = '
@@ -369,4 +379,71 @@ class Roles extends BaseController
 			$this->output($Return);
 		}
 	}
+
+	// ---- PRESET METHODS ----
+
+	public function save_preset()
+	{
+		$usession = session()->get('sup_username');
+		$db = \Config\Database::connect();
+
+		// Buat tabel jika belum ada
+		$db->query("CREATE TABLE IF NOT EXISTS `role_presets` (
+			`id` int(11) NOT NULL AUTO_INCREMENT,
+			`company_id` int(11) NOT NULL,
+			`preset_name` varchar(100) NOT NULL,
+			`resources` text NOT NULL,
+			`created_at` datetime DEFAULT CURRENT_TIMESTAMP,
+			PRIMARY KEY (`id`)
+		) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
+
+		$name = trim($this->request->getPost('preset_name'));
+		$resources = $this->request->getPost('resources');
+		$company_id = $usession['sup_user_id'];
+
+		if (empty($name) || empty($resources)) {
+			return $this->response->setJSON(['success' => false, 'message' => 'Nama preset dan resources wajib diisi']);
+		}
+
+		// Update jika nama sudah ada, insert jika baru
+		$existing = $db->query("SELECT id FROM role_presets WHERE company_id = ? AND preset_name = ?", [$company_id, $name])->getRow();
+		if ($existing) {
+			$db->query("UPDATE role_presets SET resources = ? WHERE id = ?", [$resources, $existing->id]);
+		} else {
+			$db->query("INSERT INTO role_presets (company_id, preset_name, resources) VALUES (?, ?, ?)", [$company_id, $name, $resources]);
+		}
+
+		return $this->response->setJSON(['success' => true, 'message' => 'Preset disimpan']);
+	}
+
+	public function get_presets()
+	{
+		$usession = session()->get('sup_username');
+		$db = \Config\Database::connect();
+
+		$db->query("CREATE TABLE IF NOT EXISTS `role_presets` (
+			`id` int(11) NOT NULL AUTO_INCREMENT,
+			`company_id` int(11) NOT NULL,
+			`preset_name` varchar(100) NOT NULL,
+			`resources` text NOT NULL,
+			`created_at` datetime DEFAULT CURRENT_TIMESTAMP,
+			PRIMARY KEY (`id`)
+		) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
+
+		$company_id = $usession['sup_user_id'];
+		$presets = $db->query("SELECT id, preset_name, resources FROM role_presets WHERE company_id = ? ORDER BY preset_name", [$company_id])->getResultArray();
+		return $this->response->setJSON($presets);
+	}
+
+	public function delete_preset()
+	{
+		$usession = session()->get('sup_username');
+		$db = \Config\Database::connect();
+		$id = $this->request->getPost('id');
+		$company_id = $usession['sup_user_id'];
+		$db->query("DELETE FROM role_presets WHERE id = ? AND company_id = ?", [$id, $company_id]);
+		return $this->response->setJSON(['success' => true]);
+	}
+
+
 }

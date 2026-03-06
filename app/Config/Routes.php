@@ -53,8 +53,11 @@ $routes->match(['get', 'post'], 'erp/auth/login/', 'Auth::login', ['namespace' =
 $routes->match(['get', 'post'], '/register', 'Auth::register', ['as' => 'register', 'namespace' => 'App\Controllers\Erp']);
 
 // API for fingerscan(localhost)
-
 $routes->post('api/login', 'Api::login');
+
+// Finger Sync — endpoint untuk push data absensi dari lokal ke online
+$routes->post('erp/finger-sync/push',       'FingerSync::push',       ['namespace' => 'App\Controllers\Erp']);
+$routes->post('erp/finger-sync/push-batch', 'FingerSync::push_batch', ['namespace' => 'App\Controllers\Erp']);
 
 // demo
 // $routes->get('erp/demo-ranking', 'Auth::demoRanking', ['namespace' => 'App\Controllers\Erp']);

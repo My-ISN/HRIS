@@ -24,8 +24,9 @@
     ?>
     <ul class="pc-navbar">
       <li class="pc-item pc-caption">
-        <label>
-          <?= lang('Main.xin_your_apps'); ?>
+        <label style="display:flex;align-items:center;justify-content:space-between;width:100%;">
+          <span><?= lang('Main.xin_your_apps'); ?></span>
+          <button id="sidebar-toggle-btn" style="width:22px;height:22px;border-radius:4px;background:#e8eaf6;border:1.5px solid #9fa8da;display:flex;align-items:center;justify-content:center;cursor:pointer;color:#3949ab;padding:0;flex-shrink:0;" onmouseover="this.style.background='#c5cae9'" onmouseout="this.style.background='#e8eaf6'" title="Sembunyikan Sidebar"><svg id="sidebar-toggle-icon" xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6"></polyline></svg></button>
         </label>
       </li>
       <!-- Dashboard|Home -->

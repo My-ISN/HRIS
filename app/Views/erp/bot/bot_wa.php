@@ -2,7 +2,13 @@
 $cfg       = $config;
 $botActive = !empty($cfg['bot_active']);
 $provider  = $cfg['provider'] ?? 'groq';
+$trialMode = !empty($cfg['trial_mode']);
+$trialNums = $cfg['trial_numbers'] ?? [];
+$trialStr  = implode("\n", $trialNums);
+$systemPrompt = $cfg['system_prompt'] ?? 'Kamu adalah asisten WhatsApp untuk bisnis sewa laptop. Jawab singkat, ramah, dalam bahasa Indonesia.\n\nJika tidak tahu, arahkan ke admin 081210846420.';
 ?>
+<!-- DEBUG: <?= isset($debug_path) ? esc($debug_path) : 'no debug' ?> -->
+<!-- trial_mode raw: <?= isset($cfg['trial_mode']) ? var_export($cfg['trial_mode'], true) : 'NOT SET' ?> -->
 
 <div class="row">
   <div class="col-md-12">
@@ -20,13 +26,15 @@ $provider  = $cfg['provider'] ?? 'groq';
             <span id="bot-status-label" class="badge <?= $botActive ? 'badge-success' : 'badge-danger' ?>" style="font-size:13px;">
               <?= $botActive ? '🟢 AKTIF' : '🔴 MATI' ?>
             </span>
+            <?php if ($trialMode): ?>
+              <span class="badge badge-warning ml-1" style="font-size:12px;">🧪 TRIAL MODE</span>
+            <?php endif; ?>
             <?php if (!empty($cfg['updated_at'])): ?>
               <small class="text-muted d-block">Terakhir diperbarui: <?= $cfg['updated_at'] ?></small>
             <?php endif; ?>
           </div>
         </div>
         <div>
-          <!-- Toggle Switch -->
           <label class="d-flex align-items-center mb-0" style="cursor:pointer;gap:10px;">
             <span class="font-weight-bold" style="font-size:14px;">OFF</span>
             <div class="custom-control custom-switch" style="transform:scale(1.5);margin:0 8px;">
@@ -45,6 +53,81 @@ $provider  = $cfg['provider'] ?? 'groq';
       <?php endif; ?>
     </div>
 
+    <!-- Trial Mode Card -->
+    <div class="card mb-3 border-<?= $trialMode ? 'warning' : 'secondary' ?>">
+      <div class="card-header d-flex align-items-center justify-content-between" style="background:<?= $trialMode ? '#fff8e1' : '#f8f9fa' ?>">
+        <h5 class="mb-0">
+          <i class="feather icon-shield mr-2"></i>
+          🧪 Trial Mode — Whitelist Nomor
+        </h5>
+        <label class="d-flex align-items-center mb-0" style="cursor:pointer;gap:8px;">
+          <span class="text-muted" style="font-size:13px;">OFF</span>
+          <div class="custom-control custom-switch" style="transform:scale(1.3);margin:0 6px;">
+            <input type="checkbox" class="custom-control-input" id="trial-toggle" <?= $trialMode ? 'checked' : '' ?>>
+            <label class="custom-control-label" for="trial-toggle"></label>
+          </div>
+          <span class="text-muted" style="font-size:13px;">ON</span>
+        </label>
+      </div>
+      <div class="card-body">
+        <div class="alert alert-info py-2 mb-3">
+          <i class="feather icon-info mr-1"></i>
+          <strong>Trial Mode ON:</strong> Bot hanya merespons nomor yang ada di daftar whitelist. Nomor lain diabaikan.
+          Gunakan ini untuk uji coba sebelum bot dibuka ke publik.
+        </div>
+        <div id="trial-numbers-section" style="display:<?= $trialMode ? 'block' : 'none' ?>;">
+          <div class="form-group mb-2">
+            <label class="font-weight-bold">Nomor WhatsApp yang diizinkan (satu per baris)</label>
+            <textarea id="trial-numbers-input" class="form-control" rows="5"
+              placeholder="628953843144167&#10;6281234567890&#10;..."
+              style="font-family:monospace;font-size:13px;"><?= esc($trialStr) ?></textarea>
+            <small class="text-muted">
+              Format: <strong>628xxxx</strong> (tanpa +, tanpa spasi). Contoh: <code>628953843144167</code>
+            </small>
+          </div>
+          <!-- Quick add -->
+          <div class="input-group mb-2" style="max-width:400px;">
+            <input type="text" id="quick-add-number" class="form-control" placeholder="Tambah nomor cepat: 628xxx">
+            <div class="input-group-append">
+              <button class="btn btn-outline-success" id="btn-quick-add" type="button">
+                <i class="feather icon-plus"></i> Tambah
+              </button>
+            </div>
+          </div>
+          <button class="btn btn-warning btn-sm" id="btn-save-trial">
+            <i class="feather icon-save mr-1"></i> Simpan Whitelist
+          </button>
+        </div>
+        <div id="trial-off-msg" style="display:<?= $trialMode ? 'none' : 'block' ?>;">
+          <span class="text-muted"><i class="feather icon-globe mr-1"></i> Bot merespons <strong>semua nomor</strong>. Aktifkan Trial Mode untuk membatasi.</span>
+        </div>
+      </div>
+    </div>
+
+
+    <!-- System Prompt Card -->
+    <div class="card mb-3">
+      <div class="card-header">
+        <h5 class="mb-0"><i class="feather icon-terminal mr-2"></i>System Prompt Bot</h5>
+      </div>
+      <div class="card-body">
+        <div class="alert alert-info py-2 mb-3">
+          <i class="feather icon-info mr-1"></i>
+          Instruksi dasar yang diberikan ke AI. Gunakan <code>{knowledge}</code> untuk menyisipkan data knowledge base, dan <code>{customer}</code> untuk info pelanggan.
+        </div>
+        <div class="form-group mb-2">
+          <textarea id="system-prompt-input" name="system_prompt" class="form-control" rows="6"
+            style="font-family:monospace;font-size:13px;"><?= esc($systemPrompt) ?></textarea>
+        </div>
+        <button class="btn btn-info btn-sm" id="btn-save-prompt">
+          <i class="feather icon-save mr-1"></i> Simpan System Prompt
+        </button>
+        <button class="btn btn-outline-secondary btn-sm ml-2" id="btn-reset-prompt">
+          <i class="feather icon-refresh-cw mr-1"></i> Reset Default
+        </button>
+      </div>
+    </div>
+
     <!-- Config Form -->
     <form id="bot-config-form">
       <div class="row">
@@ -57,7 +140,6 @@ $provider  = $cfg['provider'] ?? 'groq';
             </div>
             <div class="card-body">
 
-              <!-- Pilih provider aktif -->
               <div class="form-group">
                 <label class="font-weight-bold">Provider Aktif</label>
                 <div class="d-flex gap-3" style="gap:12px;">
@@ -85,7 +167,6 @@ $provider  = $cfg['provider'] ?? 'groq';
                 </div>
               </div>
 
-              <!-- Tab per provider -->
               <?php foreach (['groq', 'openai', 'gemini', 'deepseek'] as $prov):
                 $pcfg = $cfg['providers'][$prov] ?? [];
               ?>
@@ -175,7 +256,7 @@ $provider  = $cfg['provider'] ?? 'groq';
               <small class="text-muted">
                 File config tersimpan di <code>bot/bot_config.json</code><br>
                 Bot OFF = semua pesan WA diabaikan otomatis.<br>
-                Ganti provider tidak perlu ubah file webhook.
+                <strong>Trial Mode</strong> = hanya nomor whitelist yang direspons.
               </small>
             </div>
           </div>
@@ -198,7 +279,7 @@ $provider  = $cfg['provider'] ?? 'groq';
 <script>
 $(document).ready(function() {
 
-  // -- Toggle ON/OFF via switch ------------------------------------------
+  // -- Toggle BOT ON/OFF ------------------------------------------------
   $('#bot-toggle').on('change', function() {
     var isOn = $(this).is(':checked');
     $.post('<?= site_url('erp/bot-wa/toggle') ?>', {<?= csrf_token() ?>: '<?= csrf_hash() ?>'}, function(res) {
@@ -212,7 +293,7 @@ $(document).ready(function() {
         toastr.success(res.message);
       } else {
         toastr.error(res.error || 'Gagal toggle.');
-        $('#bot-toggle').prop('checked', !isOn); // rollback
+        $('#bot-toggle').prop('checked', !isOn);
       }
     }, 'json').fail(function() {
       toastr.error('Koneksi gagal.');
@@ -220,7 +301,89 @@ $(document).ready(function() {
     });
   });
 
-  // -- Pilih provider via card click ------------------------------------
+  // -- Toggle TRIAL MODE ------------------------------------------------
+  $('#trial-toggle').on('change', function() {
+    var isOn = $(this).is(':checked');
+    $('#trial-numbers-section').toggle(isOn);
+    $('#trial-off-msg').toggle(!isOn);
+    // Auto-save trial mode state
+    $.post('<?= site_url('erp/bot-wa/save') ?>', {
+      trial_only: '1',
+      trial_mode: isOn ? '1' : '0',
+      <?= csrf_token() ?>: '<?= csrf_hash() ?>'
+    }, function(res) {
+      if (res.success) {
+        toastr.success(isOn ? '🧪 Trial Mode aktif' : '🌐 Trial Mode dinonaktifkan');
+        // Update badge
+        if (isOn) {
+          if (!$('#trial-badge').length) {
+            $('#bot-status-label').after('<span id="trial-badge" class="badge badge-warning ml-1" style="font-size:12px;">🧪 TRIAL MODE</span>');
+          }
+        } else {
+          $('#trial-badge').remove();
+        }
+      } else {
+        toastr.error(res.error || 'Gagal.');
+        $('#trial-toggle').prop('checked', !isOn);
+      }
+    }, 'json');
+  });
+
+  // -- Quick add number -------------------------------------------------
+  $('#btn-quick-add').on('click', function() {
+    var num = $('#quick-add-number').val().trim();
+    if (!num) return;
+    // Format: strip leading 0, add 62
+    num = num.replace(/\D/g, '');
+    if (num.startsWith('0')) num = '62' + num.substring(1);
+    var current = $('#trial-numbers-input').val().trim();
+    var lines = current ? current.split('\n').map(s => s.trim()).filter(Boolean) : [];
+    if (lines.includes(num)) {
+      toastr.warning('Nomor sudah ada di daftar.');
+      return;
+    }
+    lines.push(num);
+    $('#trial-numbers-input').val(lines.join('\n'));
+    $('#quick-add-number').val('');
+    toastr.info('Nomor ditambahkan. Klik Simpan Whitelist.');
+  });
+
+  // -- Enter on quick add -----------------------------------------------
+  $('#quick-add-number').on('keypress', function(e) {
+    if (e.which === 13) { e.preventDefault(); $('#btn-quick-add').click(); }
+  });
+
+  // -- Save whitelist ---------------------------------------------------
+  $('#btn-save-trial').on('click', function() {
+    var raw = $('#trial-numbers-input').val().trim();
+    var numbers = raw ? raw.split('\n').map(function(s) {
+      s = s.trim().replace(/\D/g, '');
+      if (s.startsWith('0')) s = '62' + s.substring(1);
+      return s;
+    }).filter(Boolean) : [];
+
+    // Update textarea with formatted numbers
+    $('#trial-numbers-input').val(numbers.join('\n'));
+
+    var postData = {
+      trial_only: '1',
+      trial_mode: $('#trial-toggle').is(':checked') ? '1' : '0',
+      trial_numbers_json: JSON.stringify(numbers),
+      '<?= csrf_token() ?>': '<?= csrf_hash() ?>'
+    };
+
+    $.post('<?= site_url('erp/bot-wa/save') ?>', postData, function(res) {
+      if (res.success) {
+        toastr.success('✅ Whitelist disimpan. ' + numbers.length + ' nomor terdaftar.');
+      } else {
+        toastr.error(res.error || 'Gagal menyimpan.');
+      }
+    }, 'json').fail(function(xhr) {
+      toastr.error('Gagal: ' + (xhr.responseJSON?.error || xhr.status));
+    });
+  });
+
+  // -- Pilih provider via card ------------------------------------------
   $('.provider-card').on('click', function() {
     var prov = $(this).data('provider');
     $('.provider-card').removeClass('border-primary');
@@ -239,13 +402,12 @@ $(document).ready(function() {
     $(this).find('i').toggleClass('icon-eye icon-eye-off');
   });
 
-  // -- Save form --------------------------------------------------------
+  // -- Save main config -------------------------------------------------
   $('#bot-config-form').on('submit', function(e) {
     e.preventDefault();
     var formData = $(this).serialize();
     formData += '&bot_active=' + ($('#bot-toggle').is(':checked') ? '1' : '0');
     formData += '&<?= csrf_token() ?>=<?= csrf_hash() ?>';
-
     $.post('<?= site_url('erp/bot-wa/save') ?>', formData, function(res) {
       if (res.success) {
         toastr.success(res.message || 'Konfigurasi disimpan.');
@@ -255,6 +417,28 @@ $(document).ready(function() {
     }, 'json').fail(function() {
       toastr.error('Koneksi gagal.');
     });
+  });
+
+
+  // -- Save system prompt -----------------------------------------------
+  var defaultPrompt = 'Kamu adalah asisten WhatsApp untuk bisnis sewa laptop. Jawab singkat, ramah, dalam bahasa Indonesia.\n\nJika tidak tahu, arahkan ke admin 081210846420.';
+
+  $('#btn-save-prompt').on('click', function() {
+    var prompt = $('#system-prompt-input').val().trim();
+    if (!prompt) { toastr.warning('System prompt tidak boleh kosong.'); return; }
+    $.post('<?= site_url('erp/bot-wa/save') ?>', {
+      prompt_only: '1',
+      system_prompt: prompt,
+      '<?= csrf_token() ?>': '<?= csrf_hash() ?>'
+    }, function(res) {
+      if (res.success) toastr.success('✅ System prompt disimpan.');
+      else toastr.error(res.error || 'Gagal menyimpan.');
+    }, 'json');
+  });
+
+  $('#btn-reset-prompt').on('click', function() {
+    $('#system-prompt-input').val(defaultPrompt);
+    toastr.info('Reset ke default. Klik Simpan untuk menyimpan.');
   });
 
 });

@@ -828,6 +828,11 @@ nav.pc-sidebar.xin-sidebar-hidden {
 .pc-header {
     transition: margin-left 0.25s ease;
 }
+/* Dropdown Apps selalu di atas tombol toggle */
+.pc-header .dropdown-menu,
+.pc-header .pc-h-dropdown {
+    z-index: 1055 !important;
+}
 /* icon flip */
 #sidebar-toggle-icon {
     transition: transform 0.25s ease;
@@ -837,53 +842,42 @@ nav.pc-sidebar.xin-sidebar-hidden {
 <script>
 window.addEventListener('DOMContentLoaded', function() {
     var btn     = document.getElementById('sidebar-toggle-btn');
+    var showBtn = document.getElementById('sidebar-show-btn');
     var sidebar = document.getElementById('pc-sidebar');
     var container = document.querySelector('.pc-container');
     var header    = document.querySelector('.pc-header');
 
-    if (!btn || !sidebar) return;
-
-    // Deteksi lebar sidebar dari CSS tema
-    var sidebarWidth = sidebar.offsetWidth || 280;
-
-    // Set posisi awal tombol
-    btn.style.left = sidebarWidth + 'px';
+    if (!sidebar) return;
 
     function applyCollapsed(collapsed) {
         if (collapsed) {
             sidebar.classList.add('xin-sidebar-hidden');
-            btn.style.left = '0px';
-            btn.title = 'Tampilkan Sidebar';
-            // Rotate icon → kanan
-            document.getElementById('sidebar-toggle-icon').style.transform = 'rotate(180deg)';
-            // Paksa konten melebar
+            if (showBtn) showBtn.style.display = 'flex';
             if (container) container.style.marginLeft = '0';
             if (header)    header.style.marginLeft    = '0';
         } else {
             sidebar.classList.remove('xin-sidebar-hidden');
-            btn.style.left = sidebarWidth + 'px';
-            btn.title = 'Sembunyikan Sidebar';
-            document.getElementById('sidebar-toggle-icon').style.transform = 'rotate(0deg)';
+            if (showBtn) showBtn.style.display = 'none';
             if (container) container.style.marginLeft = '';
             if (header)    header.style.marginLeft    = '';
         }
     }
 
-    // Restore state
     var saved = localStorage.getItem('xin_sidebar_hidden') === '1';
     applyCollapsed(saved);
 
-    btn.addEventListener('click', function() {
-        var isHidden = !sidebar.classList.contains('xin-sidebar-hidden');
-        applyCollapsed(isHidden);
-        localStorage.setItem('xin_sidebar_hidden', isHidden ? '1' : '0');
-    });
+    if (btn) {
+        btn.addEventListener('click', function() {
+            applyCollapsed(true);
+            localStorage.setItem('xin_sidebar_hidden', '1');
+        });
+    }
 
-    // Update posisi tombol saat window resize
-    window.addEventListener('resize', function() {
-        if (!sidebar.classList.contains('xin-sidebar-hidden')) {
-            btn.style.left = sidebar.offsetWidth + 'px';
-        }
-    });
+    if (showBtn) {
+        showBtn.addEventListener('click', function() {
+            applyCollapsed(false);
+            localStorage.setItem('xin_sidebar_hidden', '0');
+        });
+    }
 });
 </script>
