@@ -21,5 +21,5 @@ class GoogleOAuth extends BaseConfig
      * Redirect URI — harus sama persis dengan yang didaftarkan di Google Console
      * Daftarkan URL ini di: Google Console → Credentials → Authorized redirect URIs
      */
-    public string $redirectUri = 'https://foxgeen.com/HRIS/erp/auth/googlecallback';
+    public string $redirectUri = 'https://istanakomputer.com/HRIS/erp/auth/googlecallback';
 }

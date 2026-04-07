@@ -23,35 +23,35 @@ $logged_in_user = $usession ? $UsersModel->where('user_id', $usession['sup_user_
     <meta name="author" content="erp">
 
     <!-- Favicon icon -->
-    <link rel="icon" href="https://foxgeen.com/HRIS/uploads/logo/favicon/387902_650.jpg" type="image/x-icon">
+    <link rel="icon" href="https://istanakomputer.com/HRIS/uploads/logo/favicon/387902_650.jpg" type="image/x-icon">
 
     <!-- font css -->
-    <link rel="stylesheet" href="https://foxgeen.com/HRIS/assets/fonts/font-awsome-pro/css/pro.min.css">
-    <link rel="stylesheet" href="https://foxgeen.com/HRIS/assets/fonts/feather.css">
-    <link rel="stylesheet" href="https://foxgeen.com/HRIS/assets/fonts/fontawesome.css">
+    <link rel="stylesheet" href="https://istanakomputer.com/HRIS/assets/fonts/font-awsome-pro/css/pro.min.css">
+    <link rel="stylesheet" href="https://istanakomputer.com/HRIS/assets/fonts/feather.css">
+    <link rel="stylesheet" href="https://istanakomputer.com/HRIS/assets/fonts/fontawesome.css">
 
 
     <!-- vendor css -->
-    <link rel="stylesheet" href="https://foxgeen.com/HRIS/assets/css/style.css">
-    <link rel="stylesheet" href="https://foxgeen.com/HRIS/assets/css/customizer.css">
+    <link rel="stylesheet" href="https://istanakomputer.com/HRIS/assets/css/style.css">
+    <link rel="stylesheet" href="https://istanakomputer.com/HRIS/assets/css/customizer.css">
     <script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
 
-    <link rel="stylesheet" href="https://foxgeen.com/HRIS/assets/css/layout-modern.css">
-    <link rel="stylesheet" href="https://foxgeen.com/HRIS/assets/css/plugins/dataTables.bootstrap4.min.css">
-    <link rel="stylesheet" href="https://foxgeen.com/HRIS/assets/css/plugins/select2.min.css">
-    <link rel="stylesheet" href="https://foxgeen.com/HRIS/assets/plugins/toastr/toastr.css">
-    <link rel="stylesheet" href="https://foxgeen.com/HRIS/assets/plugins/jquery-ui/jquery-ui.css">
-    <link rel="stylesheet" href="https://foxgeen.com/HRIS/assets/plugins/bootstrap-material-datetimepicker/bootstrap-material-datetimepicker.css">
-    <!--<link rel="stylesheet" href="https://foxgeen.com/HRIS/assets/css/plugins/bootstrap-datepicker3.min.css">
-    <link rel="stylesheet" href="https://foxgeen.com/HRIS/assets/css/plugins/bootstrap-timepicker.min.css">-->
+    <link rel="stylesheet" href="https://istanakomputer.com/HRIS/assets/css/layout-modern.css">
+    <link rel="stylesheet" href="https://istanakomputer.com/HRIS/assets/css/plugins/dataTables.bootstrap4.min.css">
+    <link rel="stylesheet" href="https://istanakomputer.com/HRIS/assets/css/plugins/select2.min.css">
+    <link rel="stylesheet" href="https://istanakomputer.com/HRIS/assets/plugins/toastr/toastr.css">
+    <link rel="stylesheet" href="https://istanakomputer.com/HRIS/assets/plugins/jquery-ui/jquery-ui.css">
+    <link rel="stylesheet" href="https://istanakomputer.com/HRIS/assets/plugins/bootstrap-material-datetimepicker/bootstrap-material-datetimepicker.css">
+    <!--<link rel="stylesheet" href="https://istanakomputer.com/HRIS/assets/css/plugins/bootstrap-datepicker3.min.css">
+    <link rel="stylesheet" href="https://istanakomputer.com/HRIS/assets/css/plugins/bootstrap-timepicker.min.css">-->
     <link rel="stylesheet" href="https://kendo.cdn.telerik.com/2021.1.330/styles/kendo.bootstrap-v4.min.css">
     <link rel="stylesheet" href="https://kendo.cdn.telerik.com/2021.1.330/styles/kendo.rtl.min.css">
-    <link rel="stylesheet" href="https://foxgeen.com/HRIS/assets/css/plugins/bars-movie.css">
-    <link rel="stylesheet" href="https://foxgeen.com/HRIS/assets/css/plugins/css-stars.css">
-    <link rel="stylesheet" href="https://foxgeen.com/HRIS/assets/css/plugins/bars-1to10.css">
+    <link rel="stylesheet" href="https://istanakomputer.com/HRIS/assets/css/plugins/bars-movie.css">
+    <link rel="stylesheet" href="https://istanakomputer.com/HRIS/assets/css/plugins/css-stars.css">
+    <link rel="stylesheet" href="https://istanakomputer.com/HRIS/assets/css/plugins/bars-1to10.css">
     <!-- rangeslider css -->
-    <link rel="stylesheet" href="https://foxgeen.com/HRIS/assets/css/plugins/bootstrap-slider.min.css">
-    <link rel="stylesheet" href="https://foxgeen.com/HRIS/assets/css/plugins/fullcalendar.min.css">
+    <link rel="stylesheet" href="https://istanakomputer.com/HRIS/assets/css/plugins/bootstrap-slider.min.css">
+    <link rel="stylesheet" href="https://istanakomputer.com/HRIS/assets/css/plugins/fullcalendar.min.css">
 
     <style>
         .swal2-popup.swal2-toast {
@@ -1744,7 +1744,7 @@ $logged_in_user = $usession ? $UsersModel->where('user_id', $usession['sup_user_
                                                     <tr>
                                                         <td>
                                                             <a href="#!">
-                                                                <img class="img-fluid" width="171" height="30" src="https://foxgeen.com/HRIS/uploads/logo/other/387902_650.jpg" alt="">
+                                                                <img class="img-fluid" width="171" height="30" src="https://istanakomputer.com/HRIS/uploads/logo/other/387902_650.jpg" alt="">
                                                             </a>
                                                         </td>
                                                     </tr>
@@ -1872,7 +1872,7 @@ $logged_in_user = $usession ? $UsersModel->where('user_id', $usession['sup_user_
                     <div class="alert alert-danger"> <strong>
                             You won't be able to revert this! </strong> </div>
                 </div>
-                <form action="https://foxgeen.com/HRIS/erp/transaction-details/s9mGKwrhdx1DPv90e8EzrJn7SRvs-zV0GHdadxqmvDE" name="delete_record" id="delete_record" autocomplete="off" role="form" method="post" accept-charset="utf-8">
+                <form action="https://istanakomputer.com/HRIS/erp/transaction-details/s9mGKwrhdx1DPv90e8EzrJn7SRvs-zV0GHdadxqmvDE" name="delete_record" id="delete_record" autocomplete="off" role="form" method="post" accept-charset="utf-8">
                     <input type="hidden" name="csrf_token" value="36fb2b0117e40c0c1da701204b1eedc5">
                     <input type="hidden" name="_method" value="DELETE">
 
@@ -1960,13 +1960,13 @@ $logged_in_user = $usession ? $UsersModel->where('user_id', $usession['sup_user_
     <!-- Core scripts -->
 
     <!-- Required Js -->
-    <script src="https://foxgeen.com/HRIS/assets/js/vendor-all.min.js"></script>
-    <script src="https://foxgeen.com/HRIS/assets/plugins/jquery-ui/jquery-ui.min.js"></script>
-    <script src="https://foxgeen.com/HRIS/assets/js/plugins/bootstrap.min.js"></script>
-    <script src="https://foxgeen.com/HRIS/assets/js/plugins/feather.min.js"></script>
-    <script src="https://foxgeen.com/HRIS/assets/js/pcoded.min.js"></script>
-    <script src="https://foxgeen.com/HRIS/assets/js/plugins/clipboard.min.js"></script>
-    <script src="https://foxgeen.com/HRIS/assets/js/uikit.min.js"></script>
+    <script src="https://istanakomputer.com/HRIS/assets/js/vendor-all.min.js"></script>
+    <script src="https://istanakomputer.com/HRIS/assets/plugins/jquery-ui/jquery-ui.min.js"></script>
+    <script src="https://istanakomputer.com/HRIS/assets/js/plugins/bootstrap.min.js"></script>
+    <script src="https://istanakomputer.com/HRIS/assets/js/plugins/feather.min.js"></script>
+    <script src="https://istanakomputer.com/HRIS/assets/js/pcoded.min.js"></script>
+    <script src="https://istanakomputer.com/HRIS/assets/js/plugins/clipboard.min.js"></script>
+    <script src="https://istanakomputer.com/HRIS/assets/js/uikit.min.js"></script>
     <div class="pc-example-modal"><a href="javascript:void(0)" class="md-pc-example-modal-copy"><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="feather feather-clipboard">
                 <path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"></path>
                 <rect x="8" y="2" width="8" height="4" rx="1" ry="1"></rect>
@@ -1978,24 +1978,24 @@ $logged_in_user = $usession ? $UsersModel->where('user_id', $usession['sup_user_
             <div class="pc-example-modal-content"></div>
         </div>
     </div>
-    <script src="https://foxgeen.com/HRIS/assets/js/plugins/jquery.dataTables.min.js"></script>
-    <script src="https://foxgeen.com/HRIS/assets/js/plugins/dataTables.bootstrap4.min.js"></script>
-    <script src="https://foxgeen.com/HRIS/assets/js/plugins/select2.full.min.js"></script>
-    <script src="https://foxgeen.com/HRIS/assets/plugins/toastr/toastr.js"></script>
-    <script src="https://foxgeen.com/HRIS/assets/plugins/sweetalert2/sweetalert2@10.js"></script>
-    <link rel="stylesheet" href="https://foxgeen.com/HRIS/assets/plugins/ladda/ladda.css">
-    <script src="https://foxgeen.com/HRIS/assets/plugins/spin/spin.js"></script>
-    <script src="https://foxgeen.com/HRIS/assets/plugins/ladda/ladda.js"></script>
-    <script src="https://foxgeen.com/HRIS/assets/plugins/moment/moment.js"></script>
-    <script src="https://foxgeen.com/HRIS/assets/plugins/bootstrap-material-datetimepicker/bootstrap-material-datetimepicker.js"></script>
+    <script src="https://istanakomputer.com/HRIS/assets/js/plugins/jquery.dataTables.min.js"></script>
+    <script src="https://istanakomputer.com/HRIS/assets/js/plugins/dataTables.bootstrap4.min.js"></script>
+    <script src="https://istanakomputer.com/HRIS/assets/js/plugins/select2.full.min.js"></script>
+    <script src="https://istanakomputer.com/HRIS/assets/plugins/toastr/toastr.js"></script>
+    <script src="https://istanakomputer.com/HRIS/assets/plugins/sweetalert2/sweetalert2@10.js"></script>
+    <link rel="stylesheet" href="https://istanakomputer.com/HRIS/assets/plugins/ladda/ladda.css">
+    <script src="https://istanakomputer.com/HRIS/assets/plugins/spin/spin.js"></script>
+    <script src="https://istanakomputer.com/HRIS/assets/plugins/ladda/ladda.js"></script>
+    <script src="https://istanakomputer.com/HRIS/assets/plugins/moment/moment.js"></script>
+    <script src="https://istanakomputer.com/HRIS/assets/plugins/bootstrap-material-datetimepicker/bootstrap-material-datetimepicker.js"></script>
 
-    <script src="https://foxgeen.com/HRIS/assets/plugins/colorpicker/bootstrap-colorpicker.js"></script>
-    <link href="https://foxgeen.com/HRIS/assets/plugins/colorpicker/bootstrap-colorpicker.css" rel="stylesheet">
-    <script src="https://foxgeen.com/HRIS/assets/js/plugins/jquery.bootstrap.wizard.min.js"></script>
-    <script src="https://foxgeen.com/HRIS/assets/js/plugins/jquery.barrating.min.js"></script>
-    <script src="https://foxgeen.com/HRIS/assets/js/plugins/isotope.pkgd.min.js"></script>
+    <script src="https://istanakomputer.com/HRIS/assets/plugins/colorpicker/bootstrap-colorpicker.js"></script>
+    <link href="https://istanakomputer.com/HRIS/assets/plugins/colorpicker/bootstrap-colorpicker.css" rel="stylesheet">
+    <script src="https://istanakomputer.com/HRIS/assets/js/plugins/jquery.bootstrap.wizard.min.js"></script>
+    <script src="https://istanakomputer.com/HRIS/assets/js/plugins/jquery.barrating.min.js"></script>
+    <script src="https://istanakomputer.com/HRIS/assets/js/plugins/isotope.pkgd.min.js"></script>
 
-    <!-- <script src="https://foxgeen.com/HRIS/assets/js/plugins/jquery.barrating.min.js"></script> -->
+    <!-- <script src="https://istanakomputer.com/HRIS/assets/js/plugins/jquery.barrating.min.js"></script> -->
     <script>
         $('.date').bootstrapMaterialDatePicker({
             weekStart: 0,
@@ -2122,7 +2122,7 @@ $logged_in_user = $usession ? $UsersModel->where('user_id', $usession['sup_user_
     </script>
 
     <script type="text/javascript">
-        var desk_url = 'https://foxgeen.com/HRIS/erp/desk';
+        var desk_url = 'https://istanakomputer.com/HRIS/erp/desk';
         var processing_request = 'You are redirecting to dashboard..';
     </script>
     <script type="text/javascript">
@@ -2156,7 +2156,7 @@ $logged_in_user = $usession ? $UsersModel->where('user_id', $usession['sup_user_
         var dt_last = 'Last';
     </script>
     <script type="text/javascript">
-        var main_url = 'https://foxgeen.com/HRIS/erp/';
+        var main_url = 'https://istanakomputer.com/HRIS/erp/';
     </script>
     <script type="text/javascript">
         var processing_request = 'You are redirecting to dashboard..';
@@ -2165,9 +2165,9 @@ $logged_in_user = $usession ? $UsersModel->where('user_id', $usession['sup_user_
         var request_submitted = 'Request Submitted.';
     </script>
 
-    <script type="text/javascript" src="https://foxgeen.com/HRIS/assets/plugins/kendo/kendo.all.min.js"></script>
-    <script src="https://foxgeen.com/HRIS/assets/plugins/kendo/kendo.timezones.min.js"></script>
-    <script type="application/javascript" src="https://foxgeen.com/HRIS/module_scripts/finance_deposit.js"></script>
+    <script type="text/javascript" src="https://istanakomputer.com/HRIS/assets/plugins/kendo/kendo.all.min.js"></script>
+    <script src="https://istanakomputer.com/HRIS/assets/plugins/kendo/kendo.timezones.min.js"></script>
+    <script type="application/javascript" src="https://istanakomputer.com/HRIS/module_scripts/finance_deposit.js"></script>
 
     <script>
         $(".editor").kendoEditor({

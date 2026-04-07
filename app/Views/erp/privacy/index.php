@@ -53,7 +53,7 @@
                     <p>Jika Anda memiliki pertanyaan tentang Kebijakan Privasi ini, silakan hubungi kami melalui:</p>
                     <ul>
                         <li>WhatsApp: 0895384314416</li>
-                        <li>Website: <a href="https://foxgeen.com" target="_blank">foxgeen.com</a></li>
+                        <li>Website: <a href="https://istanakomputer.com" target="_blank">istanakomputer.com</a></li>
                     </ul>
                 </section>
             </div>

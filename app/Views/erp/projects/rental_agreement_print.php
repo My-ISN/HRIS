@@ -5,7 +5,7 @@
     <title>Surat Perjanjian Sewa | Istana Komputer</title>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <link rel="stylesheet" href="https://foxgeen.com/HRIS/assets/css/style.css">
+    <link rel="stylesheet" href="https://istanakomputer.com/HRIS/assets/css/style.css">
     <style>
         body {
             background-color: #fff;

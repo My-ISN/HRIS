@@ -112,7 +112,7 @@ class MobileApi extends ResourceController
 
             return $this->respond([
                 'version' => '0.4.0',
-                'link'    => 'https://foxgeen.com/HRIS/erp/download',
+                'link'    => 'https://istanakomputer.com/HRIS/erp/download',
                 'force'   => false,
                 'notes'   => 'Belum ada data di database.'
             ]);
@@ -2834,12 +2834,12 @@ class MobileApi extends ResourceController
             if ($date) {
                 // Filter for Worklog: completed at specific date
                 $builder->where('is_done', 1)
-                        ->where('DATE(completed_at)', $date)
-                        ->orderBy('completed_at', 'DESC');
+                    ->where('DATE(completed_at)', $date)
+                    ->orderBy('completed_at', 'DESC');
             } else {
                 // Default for Todo List Page
                 $builder->orderBy('is_done', 'ASC')
-                        ->orderBy('todo_item_id', 'DESC');
+                    ->orderBy('todo_item_id', 'DESC');
             }
 
             $todos = $builder->get()->getResultArray();
@@ -3076,7 +3076,7 @@ class MobileApi extends ResourceController
             '11' => 'November',
             '12' => 'Desember'
         ];
-        
+
         $ina_month = $month_names[str_pad($month, 2, '0', STR_PAD_LEFT)] ?? date('F', mktime(0, 0, 0, $month, 1));
 
         return $this->respond([
@@ -3108,9 +3108,9 @@ class MobileApi extends ResourceController
         $builder = $db->table('ci_estimates')
             ->select('estimate_id, estimate_number, estimate_date, created_at')
             ->where('client_id', $user_id);
-            
-        if($month) $builder->where('MONTH(estimate_date)', (int)$month);
-        if($year) $builder->where('YEAR(estimate_date)', (int)$year);
+
+        if ($month) $builder->where('MONTH(estimate_date)', (int)$month);
+        if ($year) $builder->where('YEAR(estimate_date)', (int)$year);
 
         $list = $builder->orderBy('estimate_date', 'DESC')
             ->orderBy('estimate_id', 'DESC')
@@ -3119,8 +3119,8 @@ class MobileApi extends ResourceController
 
         // Get total count for pagination with same filters
         $count_builder = $db->table('ci_estimates')->where('client_id', $user_id);
-        if($month) $count_builder->where('MONTH(estimate_date)', (int)$month);
-        if($year) $count_builder->where('YEAR(estimate_date)', (int)$year);
+        if ($month) $count_builder->where('MONTH(estimate_date)', (int)$month);
+        if ($year) $count_builder->where('YEAR(estimate_date)', (int)$year);
         $total = $count_builder->countAllResults();
 
         // For each estimate, get count of items
@@ -4006,10 +4006,10 @@ class MobileApi extends ResourceController
         try {
             $db = \Config\Database::connect();
             $rentalModel = new \App\Models\RentalModel();
-            
+
             $rental_id = $this->request->getPost('rental_id');
-            $data_raw = $this->request->getPost('data'); 
-            
+            $data_raw = $this->request->getPost('data');
+
             if (!$rental_id) {
                 return $this->respond(['status' => false, 'message' => 'Missing rental_id'], 400);
             }
@@ -4082,12 +4082,12 @@ class MobileApi extends ResourceController
                 if ($file && $file->isValid()) {
                     $newName = $file->getRandomName();
                     $file->move($uploadPath, $newName);
-                    
+
                     if ($key == 'file_jaminan_1') $updateData['foto_jaminan1'] = $newName;
                     elseif ($key == 'file_jaminan_2') $updateData['foto_jaminan2'] = $newName;
                     elseif ($key == 'file_jaminan_3') $updateData['foto_jaminan3'] = $newName;
                     elseif ($key == 'file_domisili_perusahaan') $updateData['domisili'] = $newName;
-                    else $updateData[$key] = $newName; 
+                    else $updateData[$key] = $newName;
                 }
             }
 
@@ -4116,7 +4116,7 @@ class MobileApi extends ResourceController
             }
 
             $db = \Config\Database::connect();
-            
+
             // 1. Get Debt Info to delete installments
             $debt = $db->table('ci_rental_debts')->where('rental_id', $rental_id)->get()->getRowArray();
             if ($debt) {
@@ -4311,7 +4311,7 @@ class MobileApi extends ResourceController
                 if ($type === 'guarantee' || $type === 'jaminan_pribadi' || $type === 'jaminan_perusahaan') {
                     $field_one = strtolower($jam['field_one'] ?? '');
                     $cat_name = strtolower($jam['category_name'] ?? '');
-                    
+
                     if ($type === 'jaminan_pribadi' || $field_one === 'pribadi' || strpos($cat_name, 'pribadi') !== false) {
                         $jaminan_pribadi[] = $jam;
                     } elseif ($type === 'jaminan_perusahaan' || $field_one === 'perusahaan' || strpos($cat_name, 'perusahaan') !== false) {
@@ -4379,7 +4379,7 @@ class MobileApi extends ResourceController
         try {
             $db = \Config\Database::connect();
             $data = $db->table('ci_regencies')->where('province_id', $province_id)->orderBy('name', 'ASC')->get()->getResultArray();
-            
+
             if (empty($data)) {
                 $client = \Config\Services::curlrequest();
                 try {
@@ -4389,7 +4389,7 @@ class MobileApi extends ResourceController
                     $data = [];
                 }
             }
-            
+
             return $this->respond(['status' => true, 'data' => $data]);
         } catch (\Throwable $e) {
             return $this->respond(['status' => false, 'message' => $e->getMessage()], 500);
@@ -4404,7 +4404,7 @@ class MobileApi extends ResourceController
         try {
             $db = \Config\Database::connect();
             $data = $db->table('ci_districts')->where('regency_id', $regency_id)->orderBy('name', 'ASC')->get()->getResultArray();
-            
+
             if (empty($data)) {
                 $client = \Config\Services::curlrequest();
                 try {
@@ -4414,7 +4414,7 @@ class MobileApi extends ResourceController
                     $data = [];
                 }
             }
-            
+
             return $this->respond(['status' => true, 'data' => $data]);
         } catch (\Throwable $e) {
             return $this->respond(['status' => false, 'message' => $e->getMessage()], 500);
@@ -4429,7 +4429,7 @@ class MobileApi extends ResourceController
         try {
             $db = \Config\Database::connect();
             $data = $db->table('ci_villages')->where('district_id', $district_id)->orderBy('name', 'ASC')->get()->getResultArray();
-            
+
             if (empty($data)) {
                 $client = \Config\Services::curlrequest();
                 try {
@@ -4439,7 +4439,7 @@ class MobileApi extends ResourceController
                     $data = [];
                 }
             }
-            
+
             return $this->respond(['status' => true, 'data' => $data]);
         } catch (\Throwable $e) {
             return $this->respond(['status' => false, 'message' => $e->getMessage()], 500);
@@ -4465,7 +4465,7 @@ class MobileApi extends ResourceController
                 // Jika sudah ada, panggil sinkronisasi lagi (just in case belum selesai) dan return sukses
                 $this->syncRentalFilesToGDrive($existing['rental_id'], $post); // Gunakan data post untuk update jika ada yang baru
                 return $this->respond([
-                    'status' => true, 
+                    'status' => true,
                     'message' => 'Sewa sudah terdaftar (Retry Success)',
                     'rental_id' => $existing['rental_id']
                 ]);
@@ -4473,7 +4473,7 @@ class MobileApi extends ResourceController
             $laptop_codes = json_decode($post['laptop_codes'] ?? '[]', true);
             $quantities   = json_decode($post['quantities'] ?? '[]', true);
             $unit_prices  = json_decode($post['unit_prices'] ?? '[]', true); // Total price per row (price_per_day * qty * days)
-            
+
             $lama_sewa    = (int)($post['lama_sewa'] ?? 0);
             if ($lama_sewa <= 0) return $this->respond(['status' => false, 'message' => 'Lama sewa harus lebih dari 0'], 400);
 
@@ -4535,13 +4535,13 @@ class MobileApi extends ResourceController
                 if ($file && $file->isValid()) {
                     $newName = $file->getRandomName();
                     $file->move($uploadPath, $newName);
-                    
+
                     // Map key to database column
                     if ($key == 'file_jaminan_1') $rentalData['foto_jaminan1'] = $newName;
                     elseif ($key == 'file_jaminan_2') $rentalData['foto_jaminan2'] = $newName;
                     elseif ($key == 'file_jaminan_3') $rentalData['foto_jaminan3'] = $newName;
                     elseif ($key == 'file_domisili_perusahaan') $rentalData['domisili'] = $newName;
-                    else $rentalData[$key] = $newName; 
+                    else $rentalData[$key] = $newName;
                 }
             }
 
@@ -4560,7 +4560,7 @@ class MobileApi extends ResourceController
                 $qty = (int)($quantities[$i] ?? 1);
                 $row_total = (int)($unit_prices[$i] ?? 0);
                 $unit_price_per_hari = ($lama_sewa > 0 && $qty > 0) ? (int)($row_total / ($lama_sewa * $qty)) : 0;
-                
+
                 $laptop = $db->table('mas_laptop')->where('id', $laptop_codes[$i])->get()->getRowArray();
                 $kode_laptop = $laptop['kode_laptop'] ?? $laptop_codes[$i];
 
@@ -4591,11 +4591,10 @@ class MobileApi extends ResourceController
             ]);
 
             return $this->respond([
-                'status' => true, 
+                'status' => true,
                 'message' => 'Sewa berhasil dibuat',
                 'rental_id' => $rentalId
             ]);
-
         } catch (\Throwable $e) {
             return $this->respond(['status' => false, 'message' => $e->getMessage()], 500);
         }
@@ -4653,15 +4652,14 @@ class MobileApi extends ResourceController
 
             // Generate Schedule
             $installmentModel->generateSchedule(
-                (int)$debtId, 
-                (float)$total_amount, 
-                (int)$jumlah_cicilan, 
-                $mulai_cicilan ?: date('Y-m-d'), 
+                (int)$debtId,
+                (float)$total_amount,
+                (int)$jumlah_cicilan,
+                $mulai_cicilan ?: date('Y-m-d'),
                 (int)$jatuh_tempo_tgl ?: 1
             );
 
             return $this->respond(['status' => true, 'message' => 'Data hutang berhasil dibuat', 'debt_id' => $debtId]);
-
         } catch (\Throwable $e) {
             return $this->respond(['status' => false, 'message' => $e->getMessage()], 500);
         }
@@ -4695,9 +4693,9 @@ class MobileApi extends ResourceController
             }
 
             $result = $installmentModel->processPayment(
-                (int)$installment_id, 
-                (float)$amount, 
-                (int)$user_id, 
+                (int)$installment_id,
+                (float)$amount,
+                (int)$user_id,
                 $catatan ?: 'Pembayaran via Mobile',
                 $proofFile
             );
@@ -4711,7 +4709,6 @@ class MobileApi extends ResourceController
             $debtModel->syncPaidAmount($installment['debt_id']);
 
             return $this->respond(['status' => true, 'message' => 'Pembayaran berhasil dicatat', 'result' => $result]);
-
         } catch (\Throwable $e) {
             return $this->respond(['status' => false, 'message' => $e->getMessage()], 500);
         }
@@ -4729,12 +4726,11 @@ class MobileApi extends ResourceController
 
             // Delete installments first (FK constraint safety)
             $installmentModel->where('debt_id', $debt_id)->delete();
-            
+
             // Delete debt
             $debtModel->delete($debt_id);
 
             return $this->respond(['status' => true, 'message' => 'Hutang berhasil dihapus']);
-
         } catch (\Throwable $e) {
             return $this->respond(['status' => false, 'message' => $e->getMessage()], 500);
         }
@@ -4776,7 +4772,7 @@ class MobileApi extends ResourceController
             // Default to start from current due date if in future, else from today
             $current_due_date = new \DateTime($original['invoice_due_date']);
             $today = new \DateTime();
-            
+
             $startDate = ($current_due_date > $today) ? $current_due_date : $today;
             $invoiceDate = $startDate->format('Y-m-d');
             $invoiceDueDate = date('Y-m-d', strtotime($invoiceDate . ' + ' . $extend_days . ' days'));
@@ -4788,7 +4784,7 @@ class MobileApi extends ResourceController
                 ->groupStart()->where('max_qty >=', $extend_days)->orWhere('max_qty IS NULL')->groupEnd()
                 ->orderBy('min_qty', 'DESC')
                 ->get(1)->getRow();
-            
+
             if ($priceRow) {
                 $hargaPerHari = (int)$priceRow->price_per_unit;
             } else {
@@ -4801,7 +4797,7 @@ class MobileApi extends ResourceController
             // 5. Prepare New Rental Data (Copy from Original)
             $newRentalData = $original;
             unset($newRentalData['rental_id']);
-            
+
             $newRentalData['invoice_number'] = $newInvoiceNumber;
             $newRentalData['invoice_date'] = $invoiceDate;
             $newRentalData['invoice_due_date'] = $invoiceDueDate;
@@ -4809,7 +4805,7 @@ class MobileApi extends ResourceController
             $newRentalData['harga_harian'] = $hargaPerHari;
             $newRentalData['jaminan_tambahan'] = json_encode($jaminan_ids);
             $newRentalData['notes'] = $notes ?: ($original['notes'] . " (Extension of " . $original['invoice_number'] . ")");
-            $newRentalData['status'] = 'pending'; 
+            $newRentalData['status'] = 'pending';
             $newRentalData['status_pembayaran'] = 'belum';
             $newRentalData['created_at'] = date('Y-m-d H:i:s');
             $newRentalData['updated_at'] = date('Y-m-d H:i:s');
@@ -4864,12 +4860,11 @@ class MobileApi extends ResourceController
             ]);
 
             return $this->respond([
-                'status' => true, 
+                'status' => true,
                 'message' => 'Perpanjangan sewa berhasil diajukan',
                 'rental_id' => $newId,
                 'invoice_number' => $newInvoiceNumber
             ]);
-
         } catch (\Throwable $e) {
             return $this->respond(['status' => false, 'message' => $e->getMessage()], 500);
         }
@@ -4957,7 +4952,7 @@ class MobileApi extends ResourceController
             }
 
             $company_id = $user['company_id'];
-            
+
             $accountsModel = new \App\Models\AccountsModel();
             $transactionsModel = new \App\Models\TransactionsModel();
 
@@ -5006,13 +5001,13 @@ class MobileApi extends ResourceController
 
             $builder = $db->table('ci_finance_accounts');
             $builder->where('company_id', $company_id);
-            
+
             // Get total count for pagination
             $total_count = $builder->countAllResults(false);
 
             $builder->orderBy('account_name', 'ASC');
             $builder->limit($limit, $offset);
-            
+
             $accounts = $builder->get()->getResultArray();
 
             foreach ($accounts as &$a) {
@@ -5085,12 +5080,12 @@ class MobileApi extends ResourceController
             $builder->orderBy('t.transaction_date', 'DESC');
             $builder->orderBy('t.transaction_id', 'DESC');
             $builder->limit($limit, $offset);
-            
+
             $transactions = $builder->get()->getResultArray();
 
             foreach ($transactions as &$t) {
                 $t['encoded_transaction_id'] = uencode($t['transaction_id']);
-                $t['attachment_url'] = $t['deposit_attachment'] ? base_url('public/uploads/finance/'.$t['deposit_attachment']) : null;
+                $t['attachment_url'] = $t['deposit_attachment'] ? base_url('public/uploads/finance/' . $t['deposit_attachment']) : null;
             }
 
             return $this->respond([
@@ -5123,7 +5118,7 @@ class MobileApi extends ResourceController
 
             $company_id = $user['company_id'];
             $accountsModel = new \App\Models\AccountsModel();
-            
+
             $data = [
                 'company_id'              => $company_id,
                 'account_name'            => $this->request->getPost('account_name'),
@@ -5142,7 +5137,6 @@ class MobileApi extends ResourceController
                 return $this->respond(['status' => true, 'message' => 'Account created successfully']);
             }
             return $this->respond(['status' => false, 'message' => 'Failed to create account'], 500);
-
         } catch (\Exception $e) {
             return $this->respond(['status' => false, 'message' => $e->getMessage()], 500);
         }
@@ -5201,9 +5195,9 @@ class MobileApi extends ResourceController
             ];
 
             $db->transStart();
-            
+
             $transactionsModel->insert($data);
-            
+
             if ($type == 'income') {
                 $accountsModel->addDeposit($company_id, $account_id, $amount);
             } else {
@@ -5217,7 +5211,6 @@ class MobileApi extends ResourceController
             }
 
             return $this->respond(['status' => true, 'message' => 'Transaction recorded successfully']);
-
         } catch (\Exception $e) {
             return $this->respond(['status' => false, 'message' => $e->getMessage()], 500);
         }
@@ -5238,7 +5231,7 @@ class MobileApi extends ResourceController
 
         try {
             $db = \Config\Database::connect();
-            
+
             // Get user's company_id first
             $user = $db->table('ci_erp_users')->where('user_id', $userId)->get()->getRowArray();
             if (!$user) {
@@ -5279,7 +5272,7 @@ class MobileApi extends ResourceController
 
         try {
             $db = \Config\Database::connect();
-            
+
             // 1. Get transaction and account info
             $transaction = $db->table('ci_finance_transactions')->where('transaction_id', $transactionId)->get()->getRowArray();
             if (!$transaction) {
@@ -5335,11 +5328,11 @@ class MobileApi extends ResourceController
 
             $company_id = $user['company_id'];
             $accountsModel = new \App\Models\AccountsModel();
-            
+
             $data = [
                 'account_name'  => $this->request->getPost('account_name'),
                 'nama_rekening' => $this->request->getPost('nama_rekening'),
-                'nomor_rekening'=> $this->request->getPost('nomor_rekening'),
+                'nomor_rekening' => $this->request->getPost('nomor_rekening'),
                 'nomor_kartu'   => $this->request->getPost('nomor_kartu'),
                 'bank'          => $this->request->getPost('bank'),
                 'branch_code'   => $this->request->getPost('branch_code'),
@@ -5350,7 +5343,6 @@ class MobileApi extends ResourceController
                 return $this->respond(['status' => true, 'message' => 'Account updated successfully']);
             }
             return $this->respond(['status' => false, 'message' => 'Failed to update account'], 500);
-
         } catch (\Exception $e) {
             return $this->respond(['status' => false, 'message' => $e->getMessage()], 500);
         }
@@ -5402,7 +5394,7 @@ class MobileApi extends ResourceController
             ];
 
             $db->transStart();
-            
+
             $accountsModel = new \App\Models\AccountsModel();
 
             // 1. REVERSE OLD BALANCE
@@ -5429,7 +5421,6 @@ class MobileApi extends ResourceController
             }
 
             return $this->respond(['status' => true, 'message' => 'Transaction updated successfully']);
-
         } catch (\Exception $e) {
             return $this->respond(['status' => false, 'message' => $e->getMessage()], 500);
         }
@@ -5484,7 +5475,6 @@ class MobileApi extends ResourceController
                 ->setHeader('Content-Type', $mimeType)
                 ->setHeader('Cache-Control', 'max-age=3600, public')
                 ->setBody($content);
-
         } catch (\Throwable $e) {
             log_message('error', "[GDrive-Proxy] Error fetching $fileId: " . $e->getMessage());
             return $this->response->setStatusCode(404);
@@ -5493,7 +5483,7 @@ class MobileApi extends ResourceController
 
     private function syncRentalFilesToGDrive($rentalId, $data = [])
     {
-        set_time_limit(0); 
+        set_time_limit(0);
         try {
             helper('gdrive_helper');
             $rentalModel = new \App\Models\RentalModel();
@@ -5502,7 +5492,7 @@ class MobileApi extends ResourceController
 
             $folderName = $rental['invoice_number'];
             $folderId = $rental['gdrive_folder_id'] ?: gdrive_get_or_create_folder($folderName);
-            
+
             if (!$folderId) {
                 log_message('error', "[GDrive-Mobile] Gagal mendapatkan folder ID untuk rental_id=$rentalId");
                 return;
@@ -5532,10 +5522,10 @@ class MobileApi extends ResourceController
 
             foreach ($columnMap as $col => $suffix) {
                 $gdriveCol = 'gdrive_' . $suffix . '_id';
-                
+
                 // Cari nama file (bisa dari $data atau dari record $rental di DB)
                 $fileName = $rental[$col] ?? '';
-                
+
                 // [KHUSUS KTP] Jika tipe sewa perusahaan, gunakan file_ktp_pimpinan
                 if ($suffix === 'ktp' && ($rental['jenis_sewa'] ?? '') === 'perusahaan') {
                     $fileName = $rental['file_ktp_pimpinan'] ?? '';
@@ -5546,7 +5536,7 @@ class MobileApi extends ResourceController
 
                 if (isset($data[$col]) && is_string($data[$col])) {
                     $fileName = $data[$col];
-                } 
+                }
                 // Cek alias (misal file_jaminan_1 dari POST)
                 else {
                     $aliasKey = array_search($col, $aliasMap);
@@ -5559,7 +5549,7 @@ class MobileApi extends ResourceController
 
                 // Jika file ini SUDAH punya GDrive ID, dan kita TIDAK sedang melakukan update (fileName sama), skip
                 if (!empty($rental[$gdriveCol]) && $rental[$col] === $fileName) {
-                    continue; 
+                    continue;
                 }
 
                 // Hapus file lama di GDrive jika ada dan kita mengganti file
@@ -5579,7 +5569,7 @@ class MobileApi extends ResourceController
                 // Upload
                 $remoteName = strtoupper($suffix) . ' - ' . $folderName . '.' . pathinfo($fileName, PATHINFO_EXTENSION);
                 $newId = gdrive_upload_file($filePath, $remoteName, $folderId);
-                
+
                 if ($newId) {
                     $gdriveUpdate[$gdriveCol] = $newId;
                     log_message('info', "[GDrive-Mobile] Sukses sinkronisasi $suffix untuk rental_id=$rentalId");
@@ -5610,7 +5600,7 @@ class MobileApi extends ResourceController
         }
 
         $db = \Config\Database::connect();
-        
+
         // Count Total for Pagination
         $total_count = $db->table('ci_support_tickets')
             ->where('employee_id', $user_id)
@@ -5629,7 +5619,7 @@ class MobileApi extends ResourceController
 
         $tickets = $builder->get()->getResultArray();
         return $this->respond([
-            'status' => true, 
+            'status' => true,
             'data' => $tickets,
             'total_count' => $total_count
         ]);
@@ -5646,14 +5636,14 @@ class MobileApi extends ResourceController
         }
 
         $db = \Config\Database::connect();
-        
+
         // Stats by Priority
         $priority_stats = $db->table('ci_support_tickets')
             ->select('ticket_priority, COUNT(*) as count')
             ->where('employee_id', $user_id)
             ->groupBy('ticket_priority')
             ->get()->getResultArray();
-            
+
         // Stats by Status
         $status_stats = $db->table('ci_support_tickets')
             ->select('ticket_status, COUNT(*) as count')
@@ -5662,7 +5652,7 @@ class MobileApi extends ResourceController
             ->get()->getResultArray();
 
         return $this->respond([
-            'status' => true, 
+            'status' => true,
             'data' => [
                 'priority' => $priority_stats,
                 'status' => $status_stats
@@ -5721,8 +5711,8 @@ class MobileApi extends ResourceController
             ]);
 
             return $this->respond([
-                'status' => true, 
-                'message' => 'Tiket berhasil dibuat', 
+                'status' => true,
+                'message' => 'Tiket berhasil dibuat',
                 'ticket_id' => $ticket_id,
                 'ticket_code' => $ticket_code
             ]);
@@ -5745,7 +5735,7 @@ class MobileApi extends ResourceController
         }
 
         $db = \Config\Database::connect();
-        
+
         $ticket = $db->table('ci_support_tickets t')
             ->select('t.*, d.department_name, u.first_name, u.last_name, u.profile_photo')
             ->join('ci_departments d', 't.department_id = d.department_id', 'left')
@@ -5803,7 +5793,7 @@ class MobileApi extends ResourceController
             if ($ticket['ticket_status'] == 2) {
                 $db->table('ci_support_tickets')->where('ticket_id', $ticket_id)->update(['ticket_status' => 1]);
             }
-            
+
             return $this->respond(['status' => true, 'message' => 'Balasan berhasil dikirim']);
         }
 
@@ -5823,7 +5813,7 @@ class MobileApi extends ResourceController
         }
 
         $db = \Config\Database::connect();
-        
+
         // Optional: verify ownership
         if ($user_id) {
             $ticket = $db->table('ci_support_tickets')->where('ticket_id', $ticket_id)->get()->getRowArray();
@@ -5900,7 +5890,7 @@ INSTRUKSI PENTING:
 
             $apiKey = getenv('GEMINI_API_KEY');
             if (!$apiKey || $apiKey == 'GEMINI_API_KEY') {
-                $apiKey = "AIzaSyBULDfaPYa7CR5xOe5CB7lLL0Q6CCWC5Zg"; 
+                $apiKey = "AIzaSyBULDfaPYa7CR5xOe5CB7lLL0Q6CCWC5Zg";
             }
 
             $url = "https://generativelanguage.googleapis.com/v1/models/gemini-1.5-flash:generateContent?key=" . $apiKey;
@@ -5931,7 +5921,7 @@ INSTRUKSI PENTING:
             curl_setopt($ch, CURLOPT_POST, true);
             curl_setopt($ch, CURLOPT_POSTFIELDS, json_encode($payload));
             curl_setopt($ch, CURLOPT_HTTPHEADER, ['Content-Type: application/json']);
-            
+
             $raw_response = curl_exec($ch);
             $httpCode = curl_getinfo($ch, CURLINFO_HTTP_CODE);
             curl_close($ch);
@@ -5946,7 +5936,7 @@ INSTRUKSI PENTING:
                 $err_data = json_decode($raw_response, true);
                 $err_msg = $err_data['error']['message'] ?? "HTTP $httpCode";
                 return $this->respond([
-                    'status' => false, 
+                    'status' => false,
                     'message' => 'AI Service unavailable (Gemini): ' . $err_msg
                 ], 500);
             }
@@ -5960,7 +5950,6 @@ INSTRUKSI PENTING:
                     'reply' => $ai_text
                 ]
             ]);
-
         } catch (\Exception $e) {
             return $this->respond(['status' => false, 'message' => $e->getMessage()], 500);
         }
@@ -5981,14 +5970,14 @@ INSTRUKSI PENTING:
 
             // 1. Summary
             $total_income = $IncomeModel->where('user_id', $user_id)
-                                      ->where("DATE_FORMAT(income_date, '%Y-%m')", $month)
-                                      ->selectSum('amount')
-                                      ->get()->getRow()->amount ?? 0;
+                ->where("DATE_FORMAT(income_date, '%Y-%m')", $month)
+                ->selectSum('amount')
+                ->get()->getRow()->amount ?? 0;
 
             $total_expense = $ExpenseModel->where('user_id', $user_id)
-                                       ->where("DATE_FORMAT(expense_date, '%Y-%m')", $month)
-                                       ->selectSum('amount')
-                                       ->get()->getRow()->amount ?? 0;
+                ->where("DATE_FORMAT(expense_date, '%Y-%m')", $month)
+                ->selectSum('amount')
+                ->get()->getRow()->amount ?? 0;
 
             // 2. Trends (Last 6 Months)
             $trends = [];
@@ -5997,11 +5986,11 @@ INSTRUKSI PENTING:
                 $m_label = date('M', strtotime($m . "-01"));
 
                 $inc = $IncomeModel->where('user_id', $user_id)
-                                  ->where("DATE_FORMAT(income_date, '%Y-%m')", $m)
-                                  ->selectSum('amount')->get()->getRow()->amount ?? 0;
+                    ->where("DATE_FORMAT(income_date, '%Y-%m')", $m)
+                    ->selectSum('amount')->get()->getRow()->amount ?? 0;
                 $exp = $ExpenseModel->where('user_id', $user_id)
-                                   ->where("DATE_FORMAT(expense_date, '%Y-%m')", $m)
-                                   ->selectSum('amount')->get()->getRow()->amount ?? 0;
+                    ->where("DATE_FORMAT(expense_date, '%Y-%m')", $m)
+                    ->selectSum('amount')->get()->getRow()->amount ?? 0;
 
                 $trends[] = [
                     'month_short' => $m_label,
@@ -6012,11 +6001,11 @@ INSTRUKSI PENTING:
 
             // 3. Categories (Expenses for Donut Chart)
             $categories_raw = $ExpenseModel->select('category, SUM(amount) as amount')
-                                     ->where('user_id', $user_id)
-                                     ->where("DATE_FORMAT(expense_date, '%Y-%m')", $month)
-                                     ->groupBy('category')
-                                     ->findAll();
-            
+                ->where('user_id', $user_id)
+                ->where("DATE_FORMAT(expense_date, '%Y-%m')", $month)
+                ->groupBy('category')
+                ->findAll();
+
             $categories = [];
             foreach ($categories_raw as $c) {
                 $categories[] = [
@@ -6028,18 +6017,18 @@ INSTRUKSI PENTING:
 
             // 4. Budgets vs Realization
             $budgets_raw = $BudgetModel->select('category, SUM(amount) as amount')
-                                    ->where('user_id', $user_id)
-                                    ->where("DATE_FORMAT(budget_month, '%Y-%m')", $month)
-                                    ->groupBy('category')
-                                    ->findAll();
+                ->where('user_id', $user_id)
+                ->where("DATE_FORMAT(budget_month, '%Y-%m')", $month)
+                ->groupBy('category')
+                ->findAll();
 
             $budgets = [];
             foreach ($budgets_raw as $b) {
                 $actual = $ExpenseModel->where('user_id', $user_id)
-                                     ->where('category', $b['category'])
-                                     ->where("DATE_FORMAT(expense_date, '%Y-%m')", $month)
-                                     ->selectSum('amount')->get()->getRow()->amount ?? 0;
-                
+                    ->where('category', $b['category'])
+                    ->where("DATE_FORMAT(expense_date, '%Y-%m')", $month)
+                    ->selectSum('amount')->get()->getRow()->amount ?? 0;
+
                 $budgets[] = [
                     'category_name' => $b['category'],
                     'budget_amount' => (float)$b['amount'],
@@ -6061,7 +6050,6 @@ INSTRUKSI PENTING:
                     'budgets' => $budgets
                 ]
             ]);
-
         } catch (\Exception $e) {
             return $this->respond(['status' => false, 'message' => $e->getMessage()], 500);
         }
@@ -6190,21 +6178,21 @@ INSTRUKSI PENTING:
             }
 
             $BudgetModel = new \App\Models\PersonalBudgetModel();
-            
+
             // Format month YYYY-MM-01
             $budget_date = $month . "-01";
 
             // Check if already exists for this user, category, and month
             $existing = $BudgetModel->where('user_id', $user_id)
-                                    ->where('category', $category)
-                                    ->where("DATE_FORMAT(budget_month, '%Y-%m')", $month)
-                                    ->first();
+                ->where('category', $category)
+                ->where("DATE_FORMAT(budget_month, '%Y-%m')", $month)
+                ->first();
 
             if ($existing) {
                 // ATOMIC UPDATE: amount = amount + new_amount
                 $BudgetModel->set('amount', 'amount + ' . (float)$amount, false)
-                            ->where('id', $existing['id'])
-                            ->update();
+                    ->where('id', $existing['id'])
+                    ->update();
                 $msg = 'Anggaran berhasil ditambahkan (akumulasi)';
             } else {
                 $BudgetModel->insert([
@@ -6217,7 +6205,6 @@ INSTRUKSI PENTING:
             }
 
             return $this->respond(['status' => 'success', 'message' => $msg]);
-
         } catch (\Exception $e) {
             return $this->respond(['status' => 'error', 'message' => $e->getMessage()], 500);
         }
@@ -6235,14 +6222,13 @@ INSTRUKSI PENTING:
             }
 
             $BudgetModel = new \App\Models\PersonalBudgetModel();
-            
+
             $BudgetModel->where('user_id', $user_id)
-                        ->where('category', $category)
-                        ->where("DATE_FORMAT(budget_month, '%Y-%m')", $month)
-                        ->delete();
+                ->where('category', $category)
+                ->where("DATE_FORMAT(budget_month, '%Y-%m')", $month)
+                ->delete();
 
             return $this->respond(['status' => 'success', 'message' => 'Anggaran berhasil dihapus']);
-
         } catch (\Exception $e) {
             return $this->respond(['status' => 'error', 'message' => $e->getMessage()], 500);
         }
@@ -6261,19 +6247,18 @@ INSTRUKSI PENTING:
             }
 
             $BudgetModel = new \App\Models\PersonalBudgetModel();
-            
+
             // Format month YYYY-MM-01
             $budget_date = $month . "-01";
 
             // Update existing budget for this user, category, and month
             $BudgetModel->where('user_id', $user_id)
-                        ->where('category', $category)
-                        ->where("DATE_FORMAT(budget_month, '%Y-%m')", $month)
-                        ->set(['amount' => $amount, 'budget_month' => $budget_date])
-                        ->update();
+                ->where('category', $category)
+                ->where("DATE_FORMAT(budget_month, '%Y-%m')", $month)
+                ->set(['amount' => $amount, 'budget_month' => $budget_date])
+                ->update();
 
             return $this->respond(['status' => 'success', 'message' => 'Anggaran berhasil diperbarui']);
-
         } catch (\Exception $e) {
             return $this->respond(['status' => 'error', 'message' => $e->getMessage()], 500);
         }
@@ -6295,13 +6280,13 @@ INSTRUKSI PENTING:
             for ($i = 1; $i <= 12; $i++) {
                 $m = $year . '-' . str_pad($i, 2, '0', STR_PAD_LEFT);
                 $m_label = date('M', mktime(0, 0, 0, $i, 1));
-                
+
                 $inc = $IncomeModel->where('user_id', $user_id)
-                                  ->where("DATE_FORMAT(income_date, '%Y-%m')", $m)
-                                  ->selectSum('amount')->get()->getRow()->amount ?? 0;
+                    ->where("DATE_FORMAT(income_date, '%Y-%m')", $m)
+                    ->selectSum('amount')->get()->getRow()->amount ?? 0;
                 $exp = $ExpenseModel->where('user_id', $user_id)
-                                   ->where("DATE_FORMAT(expense_date, '%Y-%m')", $m)
-                                   ->selectSum('amount')->get()->getRow()->amount ?? 0;
+                    ->where("DATE_FORMAT(expense_date, '%Y-%m')", $m)
+                    ->selectSum('amount')->get()->getRow()->amount ?? 0;
 
                 $monthly[] = [
                     'month_short' => $m_label,
@@ -6333,7 +6318,6 @@ INSTRUKSI PENTING:
                     'expense_by_cat' => $expense_by_cat
                 ]
             ]);
-
         } catch (\Exception $e) {
             return $this->respond(['status' => false, 'message' => $e->getMessage()], 500);
         }
@@ -6343,7 +6327,7 @@ INSTRUKSI PENTING:
     {
         try {
             $user_id = $this->request->getVar('user_id');
-            
+
             // Basic categories
             $categories = [
                 'Food' => ['icon' => 'fastfood', 'color' => '#FF7043'],
@@ -6455,6 +6439,4 @@ INSTRUKSI PENTING:
             return $this->respond(['status' => false, 'message' => $e->getMessage()], 500);
         }
     }
-
 }
-

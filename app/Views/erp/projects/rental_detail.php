@@ -1244,7 +1244,7 @@
                         <div class="card-body task-comment">
                             <ul class="media-list p-0">
                             </ul>
-                            <form action="https://foxgeen.com/HRIS/erp/tasks/add_discussion" name="add_discussion" id="add_discussion" autocomplete="off" method="post" accept-charset="utf-8">
+                            <form action="https://istanakomputer.com/HRIS/erp/tasks/add_discussion" name="add_discussion" id="add_discussion" autocomplete="off" method="post" accept-charset="utf-8">
                                 <input type="hidden" name="csrf_token" value="64ae142b91487a756f8dd7b291711640">
                                 <input type="hidden" name="token" value="G5GVfJt-UiAVDgGfWiYufzFRwqaMVWiBnAX5a0UWzyM">
                                 <div class="input-group mb-3">
@@ -1298,7 +1298,7 @@
                         <div class="card-body task-comment">
                             <ul class="media-list p-0">
                             </ul>
-                            <form action="https://foxgeen.com/HRIS/erp/tasks/add_note" name="add_note" id="add_note" autocomplete="off" method="post" accept-charset="utf-8">
+                            <form action="https://istanakomputer.com/HRIS/erp/tasks/add_note" name="add_note" id="add_note" autocomplete="off" method="post" accept-charset="utf-8">
                                 <input type="hidden" name="csrf_token" value="64ae142b91487a756f8dd7b291711640">
                                 <input type="hidden" name="token" value="G5GVfJt-UiAVDgGfWiYufzFRwqaMVWiBnAX5a0UWzyM">
                                 <div class="input-group mb-3">
@@ -1315,7 +1315,7 @@
                         <div class="card-body">
                             <div class="list-group list-group-flush list-pills border-bottom">
                             </div>
-                            <form action="https://foxgeen.com/HRIS/erp/tasks/add_attachment" name="add_attachment" id="add_attachment" autocomplete="off" method="post" accept-charset="utf-8">
+                            <form action="https://istanakomputer.com/HRIS/erp/tasks/add_attachment" name="add_attachment" id="add_attachment" autocomplete="off" method="post" accept-charset="utf-8">
                                 <input type="hidden" name="csrf_token" value="64ae142b91487a756f8dd7b291711640">
                                 <input type="hidden" name="token" value="G5GVfJt-UiAVDgGfWiYufzFRwqaMVWiBnAX5a0UWzyM">
                                 <div class="bg-white">
