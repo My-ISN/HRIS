@@ -5958,23 +5958,20 @@ INSTRUKSI PENTING:
     public function get_personal_finance_dashboard()
     {
         try {
-            $user_id = $this->request->getVar('user_id');
             $month   = $this->request->getVar('month_year'); // YYYY-MM
             if (!$month) $month = date('Y-m');
-
-            if (!$user_id) return $this->respond(['status' => false, 'message' => 'User ID is required'], 400);
 
             $IncomeModel  = new \App\Models\PersonalIncomeModel();
             $ExpenseModel = new \App\Models\PersonalExpenseModel();
             $BudgetModel  = new \App\Models\PersonalBudgetModel();
 
             // 1. Summary
-            $total_income = $IncomeModel->where('user_id', $user_id)
+            $total_income = $IncomeModel
                 ->where("DATE_FORMAT(income_date, '%Y-%m')", $month)
                 ->selectSum('amount')
                 ->get()->getRow()->amount ?? 0;
 
-            $total_expense = $ExpenseModel->where('user_id', $user_id)
+            $total_expense = $ExpenseModel
                 ->where("DATE_FORMAT(expense_date, '%Y-%m')", $month)
                 ->selectSum('amount')
                 ->get()->getRow()->amount ?? 0;
@@ -5985,10 +5982,10 @@ INSTRUKSI PENTING:
                 $m = date('Y-m', strtotime("-$i month", strtotime($month . "-01")));
                 $m_label = date('M', strtotime($m . "-01"));
 
-                $inc = $IncomeModel->where('user_id', $user_id)
+                $inc = $IncomeModel
                     ->where("DATE_FORMAT(income_date, '%Y-%m')", $m)
                     ->selectSum('amount')->get()->getRow()->amount ?? 0;
-                $exp = $ExpenseModel->where('user_id', $user_id)
+                $exp = $ExpenseModel
                     ->where("DATE_FORMAT(expense_date, '%Y-%m')", $m)
                     ->selectSum('amount')->get()->getRow()->amount ?? 0;
 
@@ -6001,7 +5998,6 @@ INSTRUKSI PENTING:
 
             // 3. Categories (Expenses for Donut Chart)
             $categories_raw = $ExpenseModel->select('category, SUM(amount) as amount')
-                ->where('user_id', $user_id)
                 ->where("DATE_FORMAT(expense_date, '%Y-%m')", $month)
                 ->groupBy('category')
                 ->findAll();
@@ -6017,14 +6013,13 @@ INSTRUKSI PENTING:
 
             // 4. Budgets vs Realization
             $budgets_raw = $BudgetModel->select('category, SUM(amount) as amount')
-                ->where('user_id', $user_id)
                 ->where("DATE_FORMAT(budget_month, '%Y-%m')", $month)
                 ->groupBy('category')
                 ->findAll();
 
             $budgets = [];
             foreach ($budgets_raw as $b) {
-                $actual = $ExpenseModel->where('user_id', $user_id)
+                $actual = $ExpenseModel
                     ->where('category', $b['category'])
                     ->where("DATE_FORMAT(expense_date, '%Y-%m')", $month)
                     ->selectSum('amount')->get()->getRow()->amount ?? 0;
@@ -6058,7 +6053,6 @@ INSTRUKSI PENTING:
     public function get_personal_finance_transactions()
     {
         try {
-            $user_id = $this->request->getVar('user_id');
             $type    = $this->request->getVar('type'); // income/expense
             $month   = $this->request->getVar('month_year');
             $limit   = $this->request->getVar('limit') ?? 10;
@@ -6072,7 +6066,7 @@ INSTRUKSI PENTING:
                 $date_field = 'expense_date';
             }
 
-            $query = $Model->where('user_id', $user_id);
+            $query = $Model;
             if ($month) {
                 $query->where("DATE_FORMAT($date_field, '%Y-%m')", $month);
             }
@@ -6091,7 +6085,7 @@ INSTRUKSI PENTING:
         try {
             $type = $this->request->getVar('transaction_type');
             $data = [
-                'user_id' => $this->request->getVar('user_id'),
+                'user_id' => 2, // Default Universal ID for now, or you can allow NULL if DB supports
                 'category' => $this->request->getVar('category'),
                 'amount' => $this->request->getVar('amount'),
                 'description' => $this->request->getVar('description'),
@@ -6168,12 +6162,11 @@ INSTRUKSI PENTING:
     public function store_personal_budget()
     {
         try {
-            $user_id = $this->request->getVar('user_id');
             $category = $this->request->getVar('category');
             $amount = $this->request->getVar('amount');
             $month = $this->request->getVar('budget_month'); // YYYY-MM
 
-            if (!$user_id || !$category || !$amount || !$month) {
+            if (!$category || !$amount || !$month) {
                 return $this->respond(['status' => 'error', 'message' => 'Data tidak lengkap'], 400);
             }
 
@@ -6182,8 +6175,8 @@ INSTRUKSI PENTING:
             // Format month YYYY-MM-01
             $budget_date = $month . "-01";
 
-            // Check if already exists for this user, category, and month
-            $existing = $BudgetModel->where('user_id', $user_id)
+            // Check if already exists for this category and month (Global)
+            $existing = $BudgetModel
                 ->where('category', $category)
                 ->where("DATE_FORMAT(budget_month, '%Y-%m')", $month)
                 ->first();
@@ -6196,7 +6189,7 @@ INSTRUKSI PENTING:
                 $msg = 'Anggaran berhasil ditambahkan (akumulasi)';
             } else {
                 $BudgetModel->insert([
-                    'user_id' => $user_id,
+                    'user_id' => 2, // Default Universal ID
                     'category' => $category,
                     'amount' => $amount,
                     'budget_month' => $budget_date
@@ -6213,36 +6206,34 @@ INSTRUKSI PENTING:
     public function delete_personal_budget()
     {
         try {
-            $user_id  = $this->request->getVar('user_id');
             $category = $this->request->getVar('category');
             $month    = $this->request->getVar('budget_month'); // YYYY-MM
 
-            if (!$user_id || !$category || !$month) {
+            if (!$category || !$month) {
                 return $this->respond(['status' => 'error', 'message' => 'Data tidak lengkap'], 400);
             }
 
             $BudgetModel = new \App\Models\PersonalBudgetModel();
 
-            $BudgetModel->where('user_id', $user_id)
+            $BudgetModel
                 ->where('category', $category)
                 ->where("DATE_FORMAT(budget_month, '%Y-%m')", $month)
                 ->delete();
 
             return $this->respond(['status' => 'success', 'message' => 'Anggaran berhasil dihapus']);
         } catch (\Exception $e) {
-            return $this->respond(['status' => 'error', 'message' => $e->getMessage()], 500);
+            return $this->respond(['status' => 'error', 'message' => 'Gagal menghapus anggaran'], 500);
         }
     }
 
     public function update_personal_budget()
     {
         try {
-            $user_id  = $this->request->getVar('user_id');
             $category = $this->request->getVar('category');
             $amount   = $this->request->getVar('amount');
             $month    = $this->request->getVar('budget_month'); // YYYY-MM
 
-            if (!$user_id || !$category || !$amount || !$month) {
+            if (!$category || !$amount || !$month) {
                 return $this->respond(['status' => 'error', 'message' => 'Data tidak lengkap'], 400);
             }
 
@@ -6251,8 +6242,8 @@ INSTRUKSI PENTING:
             // Format month YYYY-MM-01
             $budget_date = $month . "-01";
 
-            // Update existing budget for this user, category, and month
-            $BudgetModel->where('user_id', $user_id)
+            // Update existing budget for this category and month (Global)
+            $BudgetModel
                 ->where('category', $category)
                 ->where("DATE_FORMAT(budget_month, '%Y-%m')", $month)
                 ->set(['amount' => $amount, 'budget_month' => $budget_date])
@@ -6260,17 +6251,14 @@ INSTRUKSI PENTING:
 
             return $this->respond(['status' => 'success', 'message' => 'Anggaran berhasil diperbarui']);
         } catch (\Exception $e) {
-            return $this->respond(['status' => 'error', 'message' => $e->getMessage()], 500);
+            return $this->respond(['status' => 'error', 'message' => 'Gagal memperbarui anggaran'], 500);
         }
     }
 
     public function get_personal_finance_report()
     {
         try {
-            $user_id = $this->request->getVar('user_id');
-            $year    = $this->request->getVar('year') ?: date('Y');
-
-            if (!$user_id) return $this->respond(['status' => false, 'message' => 'User ID is required'], 400);
+            $year = $this->request->getVar('year') ?: date('Y');
 
             $IncomeModel  = new \App\Models\PersonalIncomeModel();
             $ExpenseModel = new \App\Models\PersonalExpenseModel();
@@ -6281,10 +6269,10 @@ INSTRUKSI PENTING:
                 $m = $year . '-' . str_pad($i, 2, '0', STR_PAD_LEFT);
                 $m_label = date('M', mktime(0, 0, 0, $i, 1));
 
-                $inc = $IncomeModel->where('user_id', $user_id)
+                $inc = $IncomeModel
                     ->where("DATE_FORMAT(income_date, '%Y-%m')", $m)
                     ->selectSum('amount')->get()->getRow()->amount ?? 0;
-                $exp = $ExpenseModel->where('user_id', $user_id)
+                $exp = $ExpenseModel
                     ->where("DATE_FORMAT(expense_date, '%Y-%m')", $m)
                     ->selectSum('amount')->get()->getRow()->amount ?? 0;
 
@@ -6300,9 +6288,9 @@ INSTRUKSI PENTING:
             $total_income = array_sum(array_column($monthly, 'income'));
             $total_expense = array_sum(array_column($monthly, 'expense'));
 
-            // 3. Yearly Category Breakdown
-            $income_by_cat = $IncomeModel->yearlyByCategory((int)$user_id, $year);
-            $expense_by_cat = $ExpenseModel->yearlyByCategory((int)$user_id, $year);
+            // 3. Yearly Category Breakdown (Universal: all users in those tables)
+            $income_by_cat = $IncomeModel->yearlyByCategory(null, $year);
+            $expense_by_cat = $ExpenseModel->yearlyByCategory(null, $year);
 
             return $this->respond([
                 'status' => true,
@@ -6326,7 +6314,6 @@ INSTRUKSI PENTING:
     public function get_personal_finance_metadata()
     {
         try {
-            $user_id = $this->request->getVar('user_id');
 
             // Basic categories
             $categories = [
