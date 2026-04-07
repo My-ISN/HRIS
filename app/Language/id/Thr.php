@@ -1,0 +1,23 @@
+<?php
+return [
+    'xin_thr' => 'THR',
+    'xin_thr_report' => 'Laporan THR',
+    'xin_thr_list' => 'Daftar THR',
+    'xin_thr_management' => 'Manajemen THR',
+    'xin_thr_calculate' => 'Hitung THR',
+    'xin_thr_year' => 'Tahun THR',
+    'xin_thr_month' => 'Bulan THR',
+    'xin_months' => 'Bulan',
+    'xin_masa_kerja' => 'Masa Kerja (Bulan)',
+    'xin_thr_amount' => 'Jumlah THR',
+    'xin_make_payment' => 'Lakukan Pembayaran',
+    'xin_thr_status' => 'Status',
+    'xin_thr_paid' => 'Dibayar',
+    'xin_thr_unpaid' => 'Belum Bayar',
+    'xin_thr_success_msg' => 'Pembayaran THR telah berhasil diproses.',
+    'xin_thr_error_msg' => 'Terjadi kesalahan saat memproses THR.',
+    'xin_thr_deleted' => 'Catatan THR telah dihapus.',
+    'xin_bank_transfer' => 'Transfer Bank',
+    'xin_cheque' => 'Cek',
+    'xin_cash' => 'Tunai',
+];

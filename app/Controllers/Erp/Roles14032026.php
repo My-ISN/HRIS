@@ -1,0 +1,494 @@
+<?php
+
+/**
+ * NOTICE OF LICENSE
+ *
+ * This source file is subject to the TimeHRM License
+ * that is bundled with this package in the file license.txt.
+ * It is also available through the world-wide-web at this URL:
+ * http://www.timehrm.com/license.txt
+ * If you did not receive a copy of the license and are unable to
+ * obtain it through the world-wide-web, please send an email
+ * to timehrm.official@gmail.com so we can send you a copy immediately.
+ *
+ * @author   TimeHRM
+ * @author-email  timehrm.official@gmail.com
+ * @copyright  Copyright © timehrm.com All Rights Reserved
+ */
+
+namespace App\Controllers\Erp;
+
+use App\Controllers\BaseController;
+use CodeIgniter\HTTP\RequestInterface;
+use CodeIgniter\HTTP\ResponseInterface;
+
+use App\Models\SystemModel;
+use App\Models\RolesModel;
+use App\Models\UsersModel;
+
+class Roles extends BaseController
+{
+
+	public function index()
+	{
+		$RolesModel = new RolesModel();
+		$UsersModel = new UsersModel();
+		$SystemModel = new SystemModel();
+		$session = \Config\Services::session();
+		$usession = $session->get('sup_username');
+		$user_info = $UsersModel->where('user_id', $usession['sup_user_id'])->first();
+		if (!$session->has('sup_username')) {
+			return redirect()->to(site_url('erp/login'));
+		}
+		if ($user_info['user_type'] != 'company' && !in_array("profile_completeness", staff_role_resource())) {
+			$session->setFlashdata('unauthorized_module', lang('Dashboard.xin_error_unauthorized_module'));
+			return redirect()->to(site_url('erp/desk'));
+		}
+		$xin_system = $SystemModel->where('setting_id', 1)->first();
+		$data['title'] = lang('Users.xin_staff_roles') . ' | ' . $xin_system['application_name'];
+		$data['path_url'] = 'staff_roles';
+		$data['breadcrumbs'] = lang('Users.xin_staff_roles');
+
+		$data['subview'] = view('erp/staff_roles/staff_role_list', $data);
+		return view('erp/layout/layout_main', $data); //page load
+	}
+
+	// |||add record|||
+	public function add_role()
+	{
+		$validation =  \Config\Services::validation();
+		$session = \Config\Services::session();
+		$request = \Config\Services::request();
+		$usession = $session->get('sup_username');
+
+		if ($this->request->getPost('type') === 'add_record') {
+			$Return = array('result' => '', 'error' => '', 'csrf_hash' => '');
+			$Return['csrf_hash'] = csrf_hash();
+
+			// set rules
+			$rules = [
+				'role_name' => [
+					'rules'  => 'required',
+					'errors' => ['required' => lang('Users.xin_role_error_role_name')]
+				],
+				'role_access' => [
+					'rules'  => 'required',
+					'errors' => ['required' => lang('Users.xin_role_error_access')]
+				]
+			];
+
+			if (!$this->validate($rules)) {
+				$ruleErrors = [
+					"role_name" => $validation->getError('role_name'),
+					"role_access" => $validation->getError('role_access')
+				];
+				foreach ($ruleErrors as $err) {
+					$Return['error'] = $err;
+					if ($Return['error'] != '') {
+						$this->output($Return);
+					}
+				}
+			} else {
+				// FIX: Use Safe Filter
+				$role_name = $this->request->getPost('role_name', FILTER_SANITIZE_FULL_SPECIAL_CHARS);
+				$role_access = $this->request->getPost('role_access', FILTER_SANITIZE_FULL_SPECIAL_CHARS);
+
+				// Handle Resources Array
+				$resources = $this->request->getPost('role_resources');
+				$role_resources = '';
+				if (!empty($resources) && is_array($resources)) {
+					$role_resources = implode(',', $resources);
+				}
+
+				$UsersModel = new UsersModel();
+				$user_info = $UsersModel->where('user_id', $usession['sup_user_id'])->first();
+				$company_id = ($user_info['user_type'] == 'staff') ? $user_info['company_id'] : $usession['sup_user_id'];
+
+				$data = [
+					'role_name' => $role_name,
+					'company_id'  => $company_id,
+					'role_access'  => $role_access,
+					'role_resources'  => $role_resources,
+					'created_at' => date('d-m-Y h:i:s')
+				];
+
+				$RolesModel = new RolesModel();
+				$result = $RolesModel->insert($data);
+				$Return['csrf_hash'] = csrf_hash();
+				if ($result == TRUE) {
+					$Return['result'] = lang('Users.xin_strole_success_added');
+				} else {
+					$Return['error'] = lang('Main.xin_error_msg');
+				}
+				$this->output($Return);
+				exit;
+			}
+		} else {
+			$Return['error'] = lang('Main.xin_error_msg');
+			$this->output($Return);
+			exit;
+		}
+	}
+
+	// |||update record|||
+	public function update_role()
+	{
+		$validation =  \Config\Services::validation();
+		$session = \Config\Services::session();
+		$request = \Config\Services::request();
+		$usession = $session->get('sup_username');
+
+		if ($this->request->getPost('type') === 'edit_record') {
+			$Return = array('result' => '', 'error' => '', 'csrf_hash' => '');
+			$Return['csrf_hash'] = csrf_hash();
+
+			$rules = [
+				'role_name' => [
+					'rules'  => 'required',
+					'errors' => ['required' => lang('Users.xin_role_error_role_name')]
+				],
+				'role_access' => [
+					'rules'  => 'required',
+					'errors' => ['required' => lang('Users.xin_role_error_access')]
+				]
+			];
+
+			if (!$this->validate($rules)) {
+				$ruleErrors = [
+					"role_name" => $validation->getError('role_name'),
+					"role_access" => $validation->getError('role_access')
+				];
+				foreach ($ruleErrors as $err) {
+					$Return['error'] = $err;
+					if ($Return['error'] != '') {
+						$this->output($Return);
+					}
+				}
+			} else {
+				// FIX: Use Safe Filter
+				$role_name = $this->request->getPost('role_name', FILTER_SANITIZE_FULL_SPECIAL_CHARS);
+				$role_access = $this->request->getPost('role_access', FILTER_SANITIZE_FULL_SPECIAL_CHARS);
+				$id = udecode($this->request->getPost('token', FILTER_SANITIZE_FULL_SPECIAL_CHARS));
+
+				// Handle Resources Array
+				$resources = $this->request->getPost('role_resources');
+				$role_resources = '';
+				if (!empty($resources) && is_array($resources)) {
+					$role_resources = implode(',', $resources);
+				}
+
+				$data = [
+					'role_name' => $role_name,
+					'role_access'  => $role_access,
+					'role_resources'  => $role_resources
+				];
+
+				$RolesModel = new RolesModel();
+				$result = $RolesModel->update($id, $data);
+				$Return['csrf_hash'] = csrf_hash();
+				if ($result == TRUE) {
+					$Return['result'] = lang('Users.xin_strole_success_updated');
+				} else {
+					$Return['error'] = lang('Main.xin_error_msg');
+				}
+				$this->output($Return);
+				exit;
+			}
+		} else {
+			$Return['error'] = lang('Main.xin_error_msg');
+			$this->output($Return);
+			exit;
+		}
+	}
+
+	// read record
+	public function read_role()
+	{
+		$session = \Config\Services::session();
+		$request = \Config\Services::request();
+		$id = $request->getGet('field_id');
+		$data = [
+			'field_id' => $id,
+		];
+		if ($session->has('sup_username')) {
+			return view('erp/staff_roles/dialog_role', $data);
+		} else {
+			return redirect()->to(site_url('erp/login'));
+		}
+	}
+
+	// record list
+	public function staff_roles_list()
+	{
+		$session    = \Config\Services::session();
+		$usession   = $session->get('sup_username');
+		$RolesModel = new RolesModel();
+		$UsersModel = new UsersModel();
+
+		$user_info = $UsersModel->where('user_id', $usession['sup_user_id'])->first();
+		if ($user_info['user_type'] === 'staff') {
+			$roles = $RolesModel
+				->where('company_id', $user_info['company_id'])
+				->orderBy('role_id', 'ASC')
+				->findAll();
+		} else {
+			$roles = $RolesModel
+				->where('company_id', $usession['sup_user_id'])
+				->orderBy('role_id', 'ASC')
+				->findAll();
+		}
+
+		// Resource Mapping
+		$main_resources = [
+			'attendance'           => lang('Dashboard.left_attendance'),
+			'hr_projects'          => lang('Dashboard.left_projects'),
+			'projects_calendar'    => lang('Projects.xin_projects_calendar'),
+			'projects_sboard'      => lang('Projects.xin_projects_kanban_board'),
+			'hr_tasks'             => lang('Dashboard.left_tasks'),
+			'tasks_calendar'       => lang('Dashboard.xin_tasks_calendar'),
+			'tasks_sboard'         => lang('Dashboard.xin_tasks_sboard'),
+			'hr_payroll'           => lang('Dashboard.left_payroll'),
+			'hr_helpdesk'          => lang('Dashboard.dashboard_helpdesk'),
+			'hr_training'          => lang('Dashboard.left_training'),
+			'hr_assets'            => lang('Dashboard.xin_assets'),
+			'asset_borrow1'        => lang('Employees.xin_borrowing_goods'),
+			'hr_awards'            => lang('Dashboard.left_awards'),
+			'hr_travel'            => lang('Dashboard.left_travels'),
+			'hr_leave'             => lang('Leave.left_leave_request'),
+			'overtime_req1'        => lang('Dashboard.xin_overtime_request'),
+			'hr_complaints'        => lang('Dashboard.left_complaints'),
+			'hr_resignations'      => lang('Dashboard.left_resignations'),
+			'hr_disciplinary'      => lang('Dashboard.left_warnings'),
+			'hr_transfers'         => lang('Dashboard.left_transfers'),
+			'hr_settings'          => lang('Main.left_settings'),
+			'hr_inventory_control' => lang('Inventory.xin_inventory_control'),
+			'custom_fields'        => lang('Main.xin_custom_fields'),
+			'inventory'            => lang('Inventory.xin_inventory_aja'),
+			'profile_completeness' => lang('Dashboard.dashboard_profile_complete'),
+			'hr_staff'             => lang('Dashboard.dashboard_employees'),
+			'hr_ats'               => lang('Recruitment.xin_recruitment_ats'),
+			'core_hr'              => lang('Dashboard.dashboard_core_hr'),
+			'attendance'           => lang('Dashboard.left_attendance'),
+			'all_employee_monthly_report' => 'Report All Employee',
+			'hr_finance'           => lang('Dashboard.xin_hr_finance'),
+			'hr_talent'            => lang('Dashboard.left_talent_management'),
+			'hr_clients'           => lang('Projects.xin_manage_clients'),
+			'hr_leads'             => lang('Dashboard.xin_leads'),
+			'hr_invoices'          => lang('Dashboard.xin_invoices_title'),
+			'estimate1'            => lang('Dashboard.xin_estimates'),
+			'hr_events'            => lang('Dashboard.xin_hr_events'),
+			'hr_conference'        => lang('Dashboard.xin_hr_meetings'),
+			'hr_holidays'          => lang('Dashboard.left_holidays'),
+			'hr_visitors'          => lang('Main.xin_visitor_book'),
+			'hr_files'             => lang('Dashboard.xin_upload_files'),
+			'todo_ist'             => lang('Main.xin_todo_ist'),
+			'system_calendar'      => lang('Dashboard.xin_system_calendar'),
+			'system_reports'       => lang('Dashboard.xin_system_reports'),
+			'chat'                 => lang('Chat'),
+			'notif' 			   => lang('Dashboard.left_notif'),
+			'coin' 				   => lang('Dashboard.left_coin'),
+			'user_login' 		   => lang('Dashboard.left_login'),
+			'rent_plan'            => lang('Dashboard.rent_plan'),
+			'creative_status'      => 'Creative Ideas: Status Field', // Added this so it shows in list!
+			'pass_account'         => 'Password: Account Tab',
+			'pass_services'        => 'Password: Services Tab',
+			'all_employee_monthly_report' => 'Report All Employee',
+			'individual_attendance' => 'Attendance: Individual Only',
+		];
+
+		$data = [];
+		foreach ($roles as $r) {
+			$isProtected = (strtoupper(trim($r['role_name'])) === 'MANAGE USER');
+
+			$edit = '<span data-toggle="tooltip" title="' . lang('Main.xin_edit') . '">'
+				. '<button class="btn btn-sm btn-light-primary" data-toggle="modal" '
+				. 'data-target=".edit-modal-data" data-field_id="' . uencode($r['role_id']) . '">'
+				. '<i class="feather icon-edit"></i></button></span>';
+			$delete = $isProtected
+				? '<span data-toggle="tooltip" title="Role ini dilindungi, tidak bisa dihapus">'
+					. '<button class="btn btn-sm btn-light-secondary" disabled style="opacity:0.4;cursor:not-allowed;">'
+					. '<i class="feather icon-lock"></i></button></span>'
+				: '<span data-toggle="tooltip" title="' . lang('Main.xin_delete') . '">'
+					. '<button class="btn btn-sm btn-light-danger delete" data-toggle="modal" '
+					. 'data-target=".delete-modal" data-record-id="' . uencode($r['role_id']) . '">'
+					. '<i class="feather icon-trash-2"></i></button></span>';
+			$combhr = $edit . $delete;
+
+			$role_access = ($r['role_access'] == 1) ? lang('Users.xin_role_all_menu') : lang('Users.xin_role_cmenu');
+
+			$resources_display = '';
+			if (!empty($r['role_resources'])) {
+				$keys = explode(',', $r['role_resources']);
+				$labels = [];
+				foreach ($keys as $key) {
+					if (isset($main_resources[$key])) {
+						$labels[] = $main_resources[$key];
+					}
+				}
+				sort($labels);
+				// Tampilkan sebagai grid 5 kolom rata
+				$cells = '';
+				foreach ($labels as $label) {
+					$cells .= '<div style="width:18%;min-width:80px;box-sizing:border-box;padding:2px 4px">'
+						. '<span style="display:block;background:#EEF2FF;color:#3730A3;border:1px solid #C7D2FE;border-radius:4px;font-size:10.5px;padding:2px 6px;text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis" title="' . htmlspecialchars($label) . '">'
+						. htmlspecialchars($label)
+						. '</span></div>';
+				}
+				$resources_display = '<div style="display:flex;flex-wrap:wrap;gap:3px 0;">' . $cells . '</div>';
+			}
+
+			$role_name = '
+                ' . $r['role_name'] . '
+                <div class="overlay-edit">' . $combhr . '</div>
+            ';
+			$data[] = [
+				$role_name,
+				$role_access,
+				$resources_display
+			];
+		}
+
+		return $this->response->setJSON(['data' => $data]);
+	}
+
+	// delete record
+	public function delete_role()
+	{
+		if ($this->request->getPost('type') == 'delete_record') {
+			$Return = array('result' => '', 'error' => '', 'csrf_hash' => '');
+			$session = \Config\Services::session();
+			$request = \Config\Services::request();
+			$usession = $session->get('sup_username');
+			// FIX: Replaced FILTER_SANITIZE_STRING
+			$id = udecode($this->request->getPost('_token', FILTER_SANITIZE_FULL_SPECIAL_CHARS));
+			$Return['csrf_hash'] = csrf_hash();
+			$RolesModel = new RolesModel();
+			$UsersModel = new UsersModel();
+			$SystemModel = new SystemModel();
+			$user_info = $UsersModel->where('user_id', $usession['sup_user_id'])->first();
+			$system_info = $SystemModel->first();
+			if ($user_info['user_type'] == 'staff') {
+				$company_id = $user_info['company_id'];
+			} else {
+				$company_id = $usession['sup_user_id'];
+			}
+
+			// Cek role yang akan dihapus
+			$roleToDelete = $RolesModel->find($id);
+			if ($roleToDelete && strtoupper(trim($roleToDelete['role_name'])) === 'MANAGE USER') {
+				$Return['error'] = 'Role "MANAGE USER" dilindungi dan tidak dapat dihapus.';
+			} elseif ($id == $system_info["default_user_role"]) {
+				$Return['error'] = "nuh uh";
+			} else {
+				$result = $RolesModel->where('role_id', $id)->where('company_id', $company_id)->delete($id);
+				if ($result == TRUE) {
+					$Return['result'] = lang('Users.xin_strole_success_deleted');
+				} else {
+					$Return['error'] = lang('Membership.xin_error_msg');
+				}
+			}
+			$this->output($Return);
+		}
+	}
+
+	// ---- PRESET METHODS ----
+
+	public function save_preset()
+	{
+		$usession = session()->get('sup_username');
+		$db = \Config\Database::connect();
+
+		// Buat tabel jika belum ada
+		$db->query("CREATE TABLE IF NOT EXISTS `role_presets` (
+			`id` int(11) NOT NULL AUTO_INCREMENT,
+			`company_id` int(11) NOT NULL,
+			`preset_name` varchar(100) NOT NULL,
+			`resources` text NOT NULL,
+			`created_at` datetime DEFAULT CURRENT_TIMESTAMP,
+			PRIMARY KEY (`id`)
+		) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
+
+		$name = trim($this->request->getPost('preset_name'));
+		$resources = $this->request->getPost('resources');
+		$company_id = $usession['sup_user_id'];
+
+		if (empty($name) || empty($resources)) {
+			return $this->response->setJSON(['success' => false, 'message' => 'Nama preset dan resources wajib diisi']);
+		}
+
+		// Update jika nama sudah ada, insert jika baru
+		$existing = $db->query("SELECT id FROM role_presets WHERE company_id = ? AND preset_name = ?", [$company_id, $name])->getRow();
+		if ($existing) {
+			$db->query("UPDATE role_presets SET resources = ? WHERE id = ?", [$resources, $existing->id]);
+		} else {
+			$db->query("INSERT INTO role_presets (company_id, preset_name, resources) VALUES (?, ?, ?)", [$company_id, $name, $resources]);
+		}
+
+		return $this->response->setJSON(['success' => true, 'message' => 'Preset disimpan']);
+	}
+
+	public function get_presets()
+	{
+		$usession = session()->get('sup_username');
+		$db = \Config\Database::connect();
+
+		$db->query("CREATE TABLE IF NOT EXISTS `role_presets` (
+			`id` int(11) NOT NULL AUTO_INCREMENT,
+			`company_id` int(11) NOT NULL,
+			`preset_name` varchar(100) NOT NULL,
+			`resources` text NOT NULL,
+			`created_at` datetime DEFAULT CURRENT_TIMESTAMP,
+			PRIMARY KEY (`id`)
+		) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
+
+		$company_id = $usession['sup_user_id'];
+		$presets = $db->query("SELECT id, preset_name, resources FROM role_presets WHERE company_id = ? ORDER BY preset_name", [$company_id])->getResultArray();
+		return $this->response->setJSON($presets);
+	}
+
+	public function delete_preset()
+	{
+		$usession = session()->get('sup_username');
+		$db = \Config\Database::connect();
+		// View mengirim 'preset_id', bukan 'id'
+		$id = $this->request->getPost('preset_id') ?: $this->request->getPost('id');
+		$company_id = $usession['sup_user_id'];
+		if (empty($id)) {
+			return $this->response->setJSON(['success' => false, 'message' => 'ID preset tidak ditemukan']);
+		}
+		$db->query("DELETE FROM role_presets WHERE id = ? AND company_id = ?", [$id, $company_id]);
+		return $this->response->setJSON(['success' => true]);
+	}
+
+	public function update_preset()
+	{
+		$usession = session()->get('sup_username');
+		$db = \Config\Database::connect();
+
+		$id        = $this->request->getPost('preset_id');
+		$name      = trim($this->request->getPost('preset_name'));
+		$resources = trim($this->request->getPost('resources'));
+		$company_id = $usession['sup_user_id'];
+
+		if (empty($id) || empty($name)) {
+			return $this->response->setJSON(['success' => false, 'message' => 'ID dan nama preset wajib diisi']);
+		}
+
+		// Pastikan preset milik company yang sama (keamanan)
+		$existing = $db->query(
+			"SELECT id FROM role_presets WHERE id = ? AND company_id = ?",
+			[$id, $company_id]
+		)->getRow();
+
+		if (!$existing) {
+			return $this->response->setJSON(['success' => false, 'message' => 'Preset tidak ditemukan']);
+		}
+
+		$db->query(
+			"UPDATE role_presets SET preset_name = ?, resources = ? WHERE id = ? AND company_id = ?",
+			[$name, $resources, $id, $company_id]
+		);
+
+		return $this->response->setJSON(['success' => true, 'message' => 'Preset berhasil diupdate']);
+	}
+}

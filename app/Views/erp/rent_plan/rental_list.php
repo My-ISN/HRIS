@@ -1,0 +1,1317 @@
+<?php
+// v_NO_CONFIRM_20260320
+
+use CodeIgniter\I18n\Time;
+use App\Models\UsersModel;
+use App\Models\RentalModel;
+use App\Models\SystemModel;
+use App\Models\ConstantsModel;
+
+$SystemModel = new SystemModel();
+$UsersModel  = new UsersModel();
+$ConstantsModel = new ConstantsModel();
+$RentalModel = new RentalModel();
+
+$session    = \Config\Services::session();
+$usession   = $session->get('sup_username');
+// Permission check berdasarkan role
+$_uinf   = $UsersModel->where('user_id', $usession['sup_user_id'])->first();
+$_isComp = ($_uinf['user_type'] ?? '') == 'company';
+$_isCli  = ($_uinf['user_type'] ?? '') === 'customer';
+
+// Customer pakai RolesModel (ci_staff_roles), staff pakai staff_role_resource()
+if ($_isCli) {
+    $RolesModel = new \App\Models\RolesModel();
+    $customerRole = $RolesModel->where('role_id', $_uinf['user_role_id'])->first();
+    $_res = !empty($customerRole['role_resources']) ? explode(',', $customerRole['role_resources']) : [];
+} else {
+    $_res = staff_role_resource();
+}
+
+$_hasViewAll = $_isComp || in_array('rental1', $_res);
+$_canCre    = in_array('rental2', $_res) || $_isComp || ($_isCli && in_array('rental_client', $_res));
+$_canEdit   = in_array('rental3', $_res) || $_isComp;
+$_canDel    = in_array('rental4', $_res) || $_isComp;
+$_canStats  = $_isComp || in_array('rental_stats', $_res);
+$_canTabNew = $_isComp || $_isCli || in_array('rental_tab_new', $_res);
+$_canTabPnd = $_isComp || in_array('rental_tab_pending', $_res);
+$_canTabMsl = $_isComp || in_array('rental_tab_masalah', $_res);
+$_canTabOld = $_isComp || in_array('rental_tab_completed', $_res);
+$xin_system = $SystemModel->where('setting_id', 1)->first();
+$user_info_raw = $UsersModel->find($usession['sup_user_id']);
+$user_info  = is_object($user_info_raw) ? (array)$user_info_raw : $user_info_raw;
+
+function getStatusColor($due_date)
+{
+  $today = date('Y-m-d');
+  $diff = (strtotime($due_date) - strtotime($today)) / 86400;
+
+  if ($diff < 0) {
+    return '<span style="width:12px; height:12px; border-radius:50%; background:red; display:inline-block; margin-right:5px;"></span>';
+  } elseif ($diff <= 3) {
+    return '<span style="width:12px; height:12px; border-radius:50%; background:orange; display:inline-block; margin-right:5px;"></span>';
+  } elseif ($diff <= 7) {
+    return '<span style="width:12px; height:12px; border-radius:50%; background:yellow; display:inline-block; margin-right:5px;"></span>';
+  } else {
+    return '<span style="width:12px; height:12px; border-radius:50%; background:green; display:inline-block; margin-right:5px;"></span>';
+  }
+}
+
+// Get rental data
+if ($_uinf['user_type'] == 'staff' || $_uinf['user_type'] == 'customer') {
+  // Staff/customer: lihat data milik sendiri saja
+  $mkBase = function($status) use ($RentalModel, $usession) {
+    return $RentalModel->where('status', $status)
+      ->where('renter_id', $usession['sup_user_id'])
+      ->orderBy('created_at', 'DESC')->findAll();
+  };
+  $rentals           = $mkBase('new');
+  $rentals_completed = $mkBase('completed');
+  $rentals_masalah   = $mkBase('masalah');
+  $rentals_pending   = $mkBase('pending');
+  $total_rentals = $RentalModel->where('renter_id', $usession['sup_user_id'])->countAllResults();
+  $pending   = $RentalModel->where('renter_id', $usession['sup_user_id'])->where('status', 'pending')->countAllResults();
+  $confirmed = $RentalModel->where('renter_id', $usession['sup_user_id'])->where('status', 'confirmed')->countAllResults();
+  $completed = $RentalModel->where('renter_id', $usession['sup_user_id'])->where('status', 'completed')->countAllResults();
+  
+  // New Stats (Staff/Customer)
+  $db = \Config\Database::connect();
+  $income_row = $db->table('ci_invoices')
+    ->selectSum('grand_total')
+    ->where('client_id', $usession['sup_user_id'])
+    ->where('rental_id >', 0)
+    ->where('status', 1)
+    ->get()->getRow();
+  $income = $income_row ? $income_row->grand_total : 0;
+  
+  $client_pribadi = $RentalModel->where('renter_id', $usession['sup_user_id'])->where('jenis_sewa', 'pribadi')->countAllResults();
+  
+  $laptop_row = $RentalModel->selectSum('total_laptop')->where('renter_id', $usession['sup_user_id'])->get()->getRow();
+  $jumlah_laptop = $laptop_row ? $laptop_row->total_laptop : 0;
+  
+  $no_paid = $RentalModel->where('renter_id', $usession['sup_user_id'])->where('status_pembayaran', 'belum')->countAllResults();
+
+} else {
+  // Company: lihat semua data
+  $rentals           = $RentalModel->where('status', 'new')->orderBy('created_at', 'DESC')->findAll();
+  $rentals_completed = $RentalModel->where('status', 'completed')->orderBy('created_at', 'DESC')->findAll();
+  $rentals_masalah   = $RentalModel->where('status', 'masalah')->orderBy('created_at', 'DESC')->findAll();
+  $rentals_pending   = $RentalModel->where('status', 'pending')->orderBy('created_at', 'DESC')->findAll();
+  $total_rentals = $RentalModel->countAllResults();
+  $pending       = $RentalModel->where('status', 'pending')->countAllResults();
+  $confirmed     = $RentalModel->where('status', 'confirmed')->countAllResults();
+  $completed     = $RentalModel->where('status', 'completed')->countAllResults();
+  
+  // New Stats (Company)
+  $db = \Config\Database::connect();
+  $income_row = $db->table('ci_invoices')
+    ->selectSum('grand_total')
+    ->where('rental_id >', 0)
+    ->where('status', 1)
+    ->get()->getRow();
+  $income = $income_row ? $income_row->grand_total : 0;
+  
+  $client_pribadi = $RentalModel->where('jenis_sewa', 'pribadi')->countAllResults();
+  
+  $laptop_row = $RentalModel->selectSum('total_laptop')->get()->getRow();
+  $jumlah_laptop = $laptop_row ? $laptop_row->total_laptop : 0;
+  
+  $no_paid = $RentalModel->where('status_pembayaran', 'belum')->countAllResults();
+}
+
+$active = $confirmed;
+$pending_client = $pending;
+
+// Paths for file_ktp uploads
+$thumbPath   = FCPATH . 'uploads/rentals/';
+$thumbUrl    = base_url('uploads/rentals/');
+$placeholder = base_url('assets/images/placeholder.png');
+
+$jaminan = $ConstantsModel
+  ->where('company_id', $user_info['user_type'] === 'staff' ? $user_info['company_id'] : $usession['sup_user_id'])
+  ->where('type', 'guarantee')
+  ->orderBy('constants_id', 'ASC')
+  ->findAll();
+
+?>
+
+
+<!-- Tabs restored, Kanban Board hidden as requested -->
+<div id="smartwizard-2" class="border-bottom smartwizard-example sw-main sw-theme-default mt-2">
+  <ul class="nav nav-tabs step-anchor">
+    <li class="nav-item active"> 
+      <a href="<?= site_url('erp/rentals-list'); ?>" class="mb-3 nav-link"> 
+        <span class="sw-done-icon feather icon-check-circle"></span> 
+        <span class="sw-icon feather icon-layers"></span>
+        Rent Plan
+        <div class="text-muted small">Set up Rent Plan</div>
+      </a> 
+    </li>
+    <?php if (in_array('projects_calendar', staff_role_resource()) || $user_info['user_type'] == 'company') { ?>
+      <li class="nav-item clickable"> <a href="<?= site_url('erp/rentals/calendar'); ?>" class="mb-3 nav-link"> <span class="sw-done-icon feather icon-check-circle"></span> <span class="sw-icon feather icon-calendar"></span>
+          Calendar
+          <div class="text-muted small">Projects Calendar</div>
+        </a> </li>
+    <?php } ?>
+  </ul>
+</div>
+<hr class="border-light m-0 mb-3">
+
+<?php if ($_canStats): ?>
+<!-- Dashboard Cards -->
+<div class="row">
+  <div class="col-xl-4 col-md-6">
+    <div class="card prod-p-card bg-success background-pattern-white">
+      <div class="card-body">
+        <div class="row align-items-center m-b-0">
+          <div class="col">
+            <h6 class="m-b-5 text-white">Income</h6>
+            <h3 class="m-b-0 text-white">Rp <?= number_format($income, 0, ',', '.') ?></h3>
+          </div>
+          <div class="col-auto">
+            <i class="fas fa-money-bill-wave text-white"></i>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+  <div class="col-xl-4 col-md-6">
+    <div class="card prod-p-card bg-primary background-pattern-white">
+      <div class="card-body">
+        <div class="row align-items-center m-b-0">
+          <div class="col">
+            <h6 class="m-b-5 text-white">Active</h6>
+            <h3 class="m-b-0 text-white"><?= $active ?></h3>
+          </div>
+          <div class="col-auto">
+            <i class="fas fa-user-check text-white"></i>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+  <div class="col-xl-4 col-md-6">
+    <div class="card prod-p-card bg-info background-pattern-white">
+      <div class="card-body">
+        <div class="row align-items-center m-b-0">
+          <div class="col">
+            <h6 class="m-b-5 text-white">Client Pribadi</h6>
+            <h3 class="m-b-0 text-white"><?= $client_pribadi ?></h3>
+          </div>
+          <div class="col-auto">
+            <i class="fas fa-users text-white"></i>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+  <div class="col-xl-4 col-md-6">
+    <div class="card prod-p-card bg-dark background-pattern-white">
+      <div class="card-body">
+        <div class="row align-items-center m-b-0">
+          <div class="col">
+            <h6 class="m-b-5 text-white">Jumlah Laptop</h6>
+            <h3 class="m-b-0 text-white"><?= $jumlah_laptop ?></h3>
+          </div>
+          <div class="col-auto">
+            <i class="fas fa-laptop text-white"></i>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+  <div class="col-xl-4 col-md-6">
+    <div class="card prod-p-card bg-warning background-pattern-white">
+      <div class="card-body">
+        <div class="row align-items-center m-b-0">
+          <div class="col">
+            <h6 class="m-b-5 text-white">Pending Client</h6>
+            <h3 class="m-b-0 text-white"><?= $pending_client ?></h3>
+          </div>
+          <div class="col-auto">
+            <i class="fas fa-user-clock text-white"></i>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+  <div class="col-xl-4 col-md-6">
+    <div class="card prod-p-card bg-danger background-pattern-white">
+      <div class="card-body">
+        <div class="row align-items-center m-b-0">
+          <div class="col">
+            <h6 class="m-b-5 text-white">No Paid</h6>
+            <h3 class="m-b-0 text-white"><?= $no_paid ?></h3>
+          </div>
+          <div class="col-auto">
+            <i class="fas fa-file-invoice-dollar text-white"></i>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+<?php endif; ?>
+
+
+
+<script>
+  $(document).ready(function() {
+    let selectedRentalId = null;
+
+    // Handle delete button click (using event delegation)
+    $(document).on('click', '.delete-rental', function(e) {
+      e.preventDefault();
+      selectedRentalId = $(this).data('id');
+      $('#deleteConfirmationModal').modal('show');
+    });
+
+    // Handle confirm delete button
+    $(document).on('click', '#confirmDeleteButton', function() {
+      if (selectedRentalId) {
+        window.location.href = "<?= site_url('erp/rentals/delete/') ?>" + selectedRentalId;
+      }
+    });
+  });
+</script>
+
+<script>
+    // Simpan view mode ke list
+    localStorage.setItem('rental_view_mode', 'list');
+</script>
+
+<div class="modal fade" id="deleteConfirmationModal" tabindex="-1" role="dialog" aria-hidden="true">
+  <div class="modal-dialog" role="document">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h5 class="modal-title">Konfirmasi Hapus</h5>
+        <button type="button" class="close" data-dismiss="modal" aria-label="Close">
+          <span aria-hidden="true">&times;</span>
+        </button>
+      </div>
+      <div class="modal-body">
+        <div class="alert alert-danger">
+          <strong>Apakah Anda yakin ingin menghapus data rental ini?</strong>
+          <p class="text-muted small mb-0">Data yang sudah dihapus tidak dapat dikembalikan.</p>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-secondary" data-dismiss="modal">Batal</button>
+        <button type="button" class="btn btn-danger" id="confirmDeleteButton">Ya, Hapus</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+
+<div class="row">
+  <div class="col-xl-12 col-lg-12 filter-bar">
+    <nav class="navbar m-b-30 p-10">
+      <ul class="nav">
+        <li class="nav-item dropdown"> 
+          <a class="nav-link text-secondary" href="#" id="bydate" data-toggle="dropdown" aria-haspopup="true" aria-expanded="false">
+            <strong>All rentals</strong>
+          </a> 
+        </li>
+      </ul>
+      <div class="nav-item nav-grid f-view"> 
+        <span class="m-r-15"><?= lang('Projects.xin_view_mode'); ?>:</span> 
+        <a href="<?= site_url('erp/rentals-list'); ?>" class="btn btn-sm waves-effect waves-light btn-primary btn-icon m-0" data-toggle="tooltip" data-placement="top" title="<?= lang('Projects.xin_list_view'); ?>"> 
+          <i class="fas fa-list-ul"></i> 
+        </a> 
+        <a href="<?= site_url('erp/rentals-grid'); ?>" class="btn btn-sm waves-effect waves-light btn-primary btn-icon m-0" data-toggle="tooltip" data-placement="top" title="<?= lang('Projects.xin_grid_view'); ?>"> 
+          <i class="fas fa-th-large"></i> 
+        </a>
+        <?php if ($_canCre): ?>
+        <a href="<?= site_url('erp/rentals/create'); ?>" class="btn waves-effect waves-light btn-primary btn-sm m-0"> 
+          <i class="fas fa-plus"></i> Tambah Rental
+        </a>
+        <?php endif; ?>
+      </div>
+    </nav>
+  </div>
+</div>
+
+<div class="row m-b-1 animated fadeInRight">
+  <div class="col-md-12">
+    <div class="card user-profile-list">
+
+      <!-- Tab Nav -->
+      <div class="card-header">
+        <ul class="nav nav-tabs" id="rentalTabs" role="tablist">
+          <?php if ($_canTabNew): ?>
+          <li class="nav-item">
+            <a class="nav-link active" id="tab-new-tab" data-toggle="tab" href="#tab-new" role="tab">
+              New Client
+              <span class="badge badge-dark ml-1"><?= count($rentals) ?></span>
+            </a>
+          </li>
+          <?php endif; ?>
+          <?php if ($_canTabPnd): ?>
+          <li class="nav-item">
+            <a class="nav-link" id="tab-pending-tab" data-toggle="tab" href="#tab-pending" role="tab">
+              Pending
+              <span class="badge badge-dark ml-1"><?= count($rentals_pending) ?></span>
+            </a>
+          </li>
+          <?php endif; ?>
+          <?php if ($_canTabMsl): ?>
+          <li class="nav-item">
+            <a class="nav-link" id="tab-masalah-tab" data-toggle="tab" href="#tab-masalah" role="tab">
+              Client Masalah
+              <span class="badge badge-dark ml-1"><?= count($rentals_masalah) ?></span>
+            </a>
+          </li>
+          <?php endif; ?>
+          <?php if ($_canTabOld): ?>
+          <li class="nav-item">
+            <a class="nav-link" id="tab-completed-tab" data-toggle="tab" href="#tab-completed" role="tab">
+              Old Client
+              <span class="badge badge-dark ml-1"><?= count($rentals_completed) ?></span>
+            </a>
+          </li>
+          <?php endif; ?>
+        </ul>
+      </div>
+
+      <div class="card-body pt-3">
+        <div class="tab-content" id="rentalTabContent">
+
+          <!-- Tab: New Client (active) -->
+          <?php if ($_canTabNew): ?>
+          <div class="tab-pane fade show active" id="tab-new" role="tabpanel">
+            <div class="box-datatable table-responsive">
+              <table id="table_tab_new" class="table table-striped table-bordered" style="width:100%">
+                <thead>
+                  <tr>
+                    <th>Customer</th>
+                    <th>Sisa Waktu</th>
+                    <th>Harga</th>
+                    <th>Status</th>
+                    <th>Aksi</th>
+                  </tr>
+                </thead>
+                <tbody>
+
+            <?php
+            $db_rl = \Config\Database::connect();
+            foreach ($rentals as $r):
+              $lama_sewa_r = (int)($r['lama_sewa'] ?? 0);
+              if ($lama_sewa_r <= 0 && !empty($r['invoice_date']) && !empty($r['invoice_due_date'])) {
+                  $d1 = new \DateTime($r['invoice_date']);
+                  $d2 = new \DateTime($r['invoice_due_date']);
+                  $lama_sewa_r = max(1, (int)$d1->diff($d2)->days);
+              }
+              $items_r = $db_rl->table('ci_rental_items')->where('rental_id', $r['rental_id'])->get()->getResultArray();
+              $total_harga_r = 0;
+              foreach ($items_r as $it_r) {
+                  if (!empty($it_r['total_price']) && $it_r['total_price'] > 0) {
+                      $total_harga_r += (int)$it_r['total_price'];
+                  } elseif (!empty($it_r['unit_price']) && $it_r['unit_price'] > 0) {
+                      $total_harga_r += ($it_r['unit_price'] * ($it_r['quantity'] ?? 1) * $lama_sewa_r);
+                  }
+              }
+              // Fallback: ambil dari ci_invoices.grand_total jika masih 0
+              if ($total_harga_r <= 0) {
+                  $inv_r = $db_rl->table('ci_invoices')->where('rental_id', $r['rental_id'])->get()->getRow();
+                  if ($inv_r && $inv_r->grand_total > 0) $total_harga_r = (int)$inv_r->grand_total;
+              }
+              $cust_raw  = !empty($r['renter_id']) ? $UsersModel->find($r['renter_id']) : null;
+              $cust      = is_object($cust_raw) ? (array)$cust_raw : $cust_raw;
+              $fileName  = $r['file_ktp'] ?? '';
+              $placeholder = base_url('assets/images/placeholder.png');
+              if ($cust)                               { $client_name = esc($cust['first_name'] . ' ' . $cust['last_name']); }
+              elseif (!empty($r['nama_pribadi']))      { $client_name = esc($r['nama_pribadi']); }
+              elseif (!empty($r['nama_perusahaan']))   { $client_name = esc($r['nama_perusahaan']); }
+              elseif (!empty($r['id_customer_native'])){ $client_name = esc($r['id_customer_native']); }
+              else                                     { $client_name = '-'; }
+              $dueDate = new \DateTime(!empty($r['invoice_due_date']) ? $r['invoice_due_date'] : 'now');
+              $today   = new \DateTime('today');
+              $diff    = $today->diff($dueDate);
+              $days    = $diff->invert ? -$diff->days : $diff->days;
+              if ($days > 0) { $sisaket = $days . ' hari'; }
+              elseif ($days === 0) { $sisaket = 'Hari ini'; }
+              else { $sisaket = abs($days).' hari telat'; }
+              $boxColor = '#333'; $boxBg = '#f8f9fa'; $boxIcon = '';
+              $bayar   = $r['status_pembayaran'] ?? 'belum';
+              $rak     = (int)($r['rak'] ?? 0);
+              $approve = $r['status_approve'] ?? '';
+              $denda   = $r['status_denda'] ?? 'no';
+              $laptop  = (int)($r['total_laptop'] ?? 0);
+              $jenis   = $r['jenis_sewa'] ?? 'pribadi';
+              $avatar  = !empty($fileName) ? site_url('uploads/rentals/' . $fileName) : $placeholder;
+              // Jenis color
+              $jenisBg = $jenis === 'perusahaan' ? '#f0f9ff' : '#faf5ff';
+              $jenisColor = $jenis === 'perusahaan' ? '#0284c7' : '#7c3aed';
+              $jenisIcon  = $jenis === 'perusahaan' ? 'fa-building' : 'fa-user';
+            ?>
+            <tr style="vertical-align:middle;">
+              <!-- ── Customer Cell ── -->
+              <td style="min-width:230px;padding:10px 12px;">
+                <div class="d-flex align-items-center" style="gap:11px;">
+                  <!-- Avatar + rak bubble -->
+                  <div style="position:relative;flex-shrink:0;">
+                    <img src="<?= $avatar ?>" onerror="this.src='<?= $placeholder ?>'"
+                         style="width:44px;height:44px;border-radius:12px;object-fit:cover;box-shadow:0 2px 8px rgba(0,0,0,.1);">
+                    <?php if ($rak > 0): ?>
+                    <span title="Rak <?= $rak ?>"
+                          style="position:absolute;bottom:-5px;right:-5px;background:linear-gradient(135deg,#4680ff,#6366f1);color:#fff;font-size:9px;font-weight:800;border-radius:6px;padding:1px 5px;border:2px solid #fff;line-height:1.5;letter-spacing:.5px;"><?= $rak ?></span>
+                    <?php endif; ?>
+                  </div>
+                  <!-- Info -->
+                  <div style="min-width:0;flex:1;">
+                    <div style="font-weight:700;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:170px;"><?= $client_name ?></div>
+                    <div class="d-flex flex-wrap mt-1" style="gap:4px;align-items:center;">
+                      <!-- Jenis sewa pill -->
+                      <span style="background:<?= $jenisBg ?>;color:<?= $jenisColor ?>;font-size:9px;padding:1px 7px;border-radius:99px;font-weight:600;letter-spacing:.3px;">
+                        <i class="fas <?= $jenisIcon ?>" style="font-size:8px;margin-right:2px;"></i><?= ucfirst($jenis) ?>
+                      </span>
+                      <?php if ($denda === 'yes'): ?>
+                      <span style="background:#fef2f2;color:#ef4444;font-size:9px;padding:1px 6px;border-radius:99px;font-weight:700;">⚠ Denda</span>
+                      <?php endif; ?>
+                      <?php if ($laptop > 0): ?>
+                      <span style="background:#f0f9ff;color:#0ea5e9;font-size:9px;padding:1px 6px;border-radius:99px;">💻 <?= $laptop ?>u</span>
+                      <?php endif; ?>
+                    </div>
+                  </div>
+                </div>
+              </td>
+              <!-- ── Sisa Hari Cell ── -->
+              <td style="min-width:130px;padding:10px 12px;">
+                <span class="badge badge-light text-dark border" style="font-size:11px;"><?= $sisaket ?></span>
+              </td>
+              <!-- ── Harga Cell ── -->
+              <td style="min-width:140px;padding:10px 12px;">
+                <div style="font-weight:700;font-size:12px;">Rp <?= number_format($total_harga_r, 0, ',', '.') ?></div>
+                <div style="font-size:10px;color:#999;margin-top:2px;"><?= $lama_sewa_r ?> hari</div>
+              </td>
+              <!-- ── Status Cell ── -->
+              <td style="min-width:160px;padding:10px 12px;">
+                <div class="d-flex align-items-center" style="gap:4px;">
+                  <?php if ($bayar === 'sudah'): ?>
+                    <span class="status-box sb-success" title="Lunas"><i class="feather icon-check-circle"></i></span>
+                  <?php else: ?>
+                    <span class="status-box sb-warning" title="Belum Bayar"><i class="feather icon-clock"></i></span>
+                  <?php endif; ?>
+                  <?php if ($approve === 'approved' || $approve === 'disetujui'): ?>
+                    <span class="status-box sb-primary" title="Disetujui"><i class="feather icon-user-check"></i></span>
+                  <?php elseif ($approve === 'pending'): ?>
+                    <span class="status-box sb-purple" title="Review"><i class="feather icon-rotate-cw"></i></span>
+                  <?php endif; ?>
+                  <?php if ($bayar === 'belum'): ?>
+                    <button class="btn-flip-pay"
+                      data-rental-id="<?= $r['rental_id'] ?>"
+                      data-invoice="<?= esc($r['invoice_number'] ?? '') ?>"
+                      data-nama="<?= esc($client_name) ?>"
+                      data-whatsapp="<?= esc($r['whatsapp'] ?? '') ?>"
+                      data-total="<?= $total_harga_r ?>"
+                      data-renter-id="<?= $r['renter_id'] ?? '' ?>"
+                      title="Transfer via Flip"
+                      onclick="openFlipModal(this)">
+                      <i class="feather icon-credit-card" style="font-size:16px;"></i>
+                    </button>
+                  <?php endif; ?>
+                </div>
+              </td>
+              <td style="min-width:100px;">
+                <div class="d-flex" style="gap:4px;">
+                  <a href="<?= site_url('erp/rentals/detail/' . $r['rental_id']) ?>"
+                     style="width:32px;height:32px;border-radius:8px;background:#eff6ff;color:#2563eb;display:inline-flex;align-items:center;justify-content:center;border:1px solid #bfdbfe;" title="Detail">
+                    <i class="fas fa-eye"></i>
+                  </a>
+                  <?php if ($_canDel): ?>
+                  <button class="delete-rental btn btn-sm btn-light-danger" data-id="<?= $r['rental_id'] ?>" title="Hapus">
+                    <i class="fas fa-trash-alt"></i>
+                  </button>
+                  <?php endif; ?>
+                </div>
+              </td>
+            </tr>
+            <?php endforeach; ?>
+                  <?php if (empty($rentals)): ?>
+                  <tr><td colspan="4" class="text-center text-muted py-4">
+                    <i class="fas fa-inbox fa-2x mb-2 d-block" style="opacity:.3"></i>
+                    Tidak ada data New Client
+                  </td></tr>
+                  <?php endif; ?>
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+          <!-- Tab: Pending Client -->
+          <?php endif; ?>
+          <?php if ($_canTabPnd): ?>
+          <div class="tab-pane fade" id="tab-pending" role="tabpanel">
+            <div class="box-datatable table-responsive">
+              <table id="table_tab-pending" class="table table-striped table-bordered" style="width:100%">
+                <thead>
+                  <tr>
+                    <th>Customer</th>
+                    <th>Sisa Waktu</th>
+                    <th>Harga</th>
+                    <th>Status</th>
+                    <th>Aksi</th>
+                  </tr>
+                </thead>
+                <tbody>
+            <?php foreach ($rentals_pending as $r): ?>
+<?php
+              $lama_sewa_x = (int)($r['lama_sewa'] ?? 0);
+              if ($lama_sewa_x <= 0 && !empty($r['invoice_date']) && !empty($r['invoice_due_date'])) {
+                  $d1 = new \DateTime($r['invoice_date']);
+                  $d2 = new \DateTime($r['invoice_due_date']);
+                  $lama_sewa_x = max(1, (int)$d1->diff($d2)->days);
+              }
+              if (!isset($db_rl)) $db_rl = \Config\Database::connect();
+              $items_x = $db_rl->table('ci_rental_items')->where('rental_id', $r['rental_id'])->get()->getResultArray();
+              $total_harga_x = 0;
+              foreach ($items_x as $it_x) {
+                  if (!empty($it_x['total_price']) && $it_x['total_price'] > 0) {
+                      $total_harga_x += (int)$it_x['total_price'];
+                  } elseif (!empty($it_x['unit_price']) && $it_x['unit_price'] > 0) {
+                      $total_harga_x += ($it_x['unit_price'] * ($it_x['quantity'] ?? 1) * $lama_sewa_x);
+                  }
+              }
+              if ($total_harga_x <= 0) {
+                  $inv_x = $db_rl->table('ci_invoices')->where('rental_id', $r['rental_id'])->get()->getRow();
+                  if ($inv_x && $inv_x->grand_total > 0) $total_harga_x = (int)$inv_x->grand_total;
+              }
+              $cust_x_raw  = !empty($r['renter_id']) ? $UsersModel->find($r['renter_id']) : null;
+              $cust_x      = is_object($cust_x_raw) ? (array)$cust_x_raw : $cust_x_raw;
+              $fileName_x  = $r['file_ktp'] ?? '';
+              $ph_x        = base_url('assets/images/placeholder.png');
+              $avatar_x    = !empty($fileName_x) ? site_url('uploads/rentals/'.$fileName_x) : $ph_x;
+              if ($cust_x)                                { $cname = esc($cust_x['first_name'].' '.$cust_x['last_name']); }
+              elseif (!empty($r['nama_pribadi']))         { $cname = esc($r['nama_pribadi']); }
+              elseif (!empty($r['nama_perusahaan']))      { $cname = esc($r['nama_perusahaan']); }
+              elseif (!empty($r['id_customer_native']))   { $cname = esc($r['id_customer_native']); }
+              else                                        { $cname = '-'; }
+              $dueDate_x = new \DateTime(!empty($r['invoice_due_date']) ? $r['invoice_due_date'] : 'now');
+              $today_x   = new \DateTime('today');
+              $diff_x    = $today_x->diff($dueDate_x);
+              $days_x    = $diff_x->invert ? -$diff_x->days : $diff_x->days;
+              if ($days_x > 0) { $sisa_x='+'.$days_x.' hari'; }
+              elseif ($days_x === 0) { $sisa_x='Hari ini'; }
+              else { $sisa_x=abs($days_x).' hari telat'; }
+              $bc='#333'; $bg='#f8f9fa';
+              $bayar_x   = $r['status_pembayaran'] ?? 'belum';
+              $denda_x   = $r['status_denda']      ?? 'no';
+              $approve_x = $r['status_approve']    ?? '';
+              $laptop_x  = (int)($r['total_laptop'] ?? 0);
+              $rak_x     = (int)($r['rak'] ?? 0);
+              $jenis_x   = $r['jenis_sewa'] ?? 'pribadi';
+            ?>
+            <tr style="vertical-align:middle;">
+              <td style="min-width:200px;padding:8px 12px;">
+                <div class="d-flex align-items-center" style="gap:10px;">
+                  <div style="position:relative;flex-shrink:0;">
+                    <img src="<?= $avatar_x ?>" onerror="this.src='<?= $ph_x ?>'"
+                         style="width:40px;height:40px;border-radius:10px;object-fit:cover;">
+                    <?php if ($rak_x > 0): ?>
+                    <span style="position:absolute;bottom:-4px;right:-4px;background:#4680ff;color:#fff;font-size:9px;font-weight:700;border-radius:99px;padding:1px 4px;border:2px solid #fff;"><?= $rak_x ?></span>
+                    <?php endif; ?>
+                  </div>
+                  <div>
+                    <div style="font-weight:600;font-size:13px;max-width:160px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;"><?= $cname ?></div>
+                    <div class="d-flex flex-wrap mt-1" style="gap:3px;">
+                      <span style="font-size:10px;color:#94a3b8;"><?= $jenis_x === 'perusahaan' ? '🏢 Perusahaan' : '👤 Pribadi' ?></span>
+                      <?php if ($denda_x === 'yes'): ?><span style="font-size:10px;color:#ef4444;">⚠ Denda</span><?php endif; ?>
+                      <?php if ($laptop_x > 0): ?><span style="font-size:10px;color:#0ea5e9;">💻 <?= $laptop_x ?>u</span><?php endif; ?>
+                    </div>
+                  </div>
+                </div>
+              </td>
+              <td style="min-width:110px;">
+                <span class="badge badge-light text-dark border" style="font-size:11px;"><?= $sisa_x ?></span>
+              </td>
+              <td style="min-width:120px;padding:8px 12px;">
+                <div style="font-weight:700;font-size:12px;">Rp <?= number_format($total_harga_x, 0, ',', '.') ?></div>
+                <div style="font-size:10px;color:#999;"><?= $lama_sewa_x ?> hari</div>
+              </td>
+              <td style="min-width:90px;">
+                <div>
+                  <?php if ($bayar_x === 'sudah'): ?>
+                    <span class="status-box sb-success" title="Lunas"><i class="feather icon-check-circle"></i></span>
+                  <?php else: ?>
+                    <span class="status-box sb-warning" title="Belum Bayar"><i class="feather icon-clock"></i></span>
+                  <?php endif; ?>
+                  <?php if ($approve_x === 'disetujui' || $approve_x === 'approved'): ?>
+                    <span class="status-box sb-primary" title="Disetujui"><i class="feather icon-user-check"></i></span>
+                  <?php elseif ($approve_x === 'pending'): ?>
+                    <span class="status-box sb-secondary" title="Review"><i class="feather icon-pause-circle"></i></span>
+                  <?php endif; ?>
+                  <?php if ($bayar_x === 'belum'): ?>
+                  <button class="btn-flip-pay"
+                    data-rental-id="<?= $r['rental_id'] ?>"
+                    data-invoice="<?= esc($r['invoice_number'] ?? '') ?>"
+                    data-nama="<?= esc($cname ?? '') ?>"
+                    data-whatsapp="<?= esc($r['whatsapp'] ?? '') ?>"
+                    data-total="<?= $total_harga_x ?>"
+                    data-renter-id="<?= $r['renter_id'] ?? '' ?>"
+                    title="Transfer via Flip"
+                    onclick="openFlipModal(this)">
+                    <i class="feather icon-credit-card" style="font-size:16px;"></i>
+                  </button>
+                  <?php endif; ?>
+                </div>
+              </td>
+              <td style="min-width:80px;">
+                <div class="d-flex" style="gap:4px;">
+                  <a href="<?= site_url('erp/rentals/detail/'.$r['rental_id']) ?>"
+                     style="width:30px;height:30px;border-radius:7px;background:#eff6ff;color:#2563eb;display:inline-flex;align-items:center;justify-content:center;border:1px solid #bfdbfe;" title="Detail">
+                    <i class="fas fa-eye"></i>
+                  </a>
+                  <?php if ($_canDel): ?>
+                  <button class="delete-rental btn btn-sm btn-light-danger" data-id="<?= $r['rental_id'] ?>" title="Hapus">
+                    <i class="fas fa-trash-alt"></i>
+                  </button>
+                  <?php endif; ?>
+                </div>
+              </td>
+            </tr>
+            <?php endforeach; ?>
+            </tbody>
+              </table>
+            </div>
+          </div>
+          <!-- Tab: Client Masalah -->
+          <?php endif; ?>
+          <?php if ($_canTabMsl): ?>
+          <div class="tab-pane fade" id="tab-masalah" role="tabpanel">
+            <div class="box-datatable table-responsive">
+              <table id="table_tab-masalah" class="table table-striped table-bordered" style="width:100%">
+                <thead>
+                  <tr>
+                    <th>Customer</th>
+                    <th>Sisa Waktu</th>
+                    <th>Harga</th>
+                    <th>Status</th>
+                    <th>Aksi</th>
+                  </tr>
+                </thead>
+                <tbody>
+
+            <?php foreach ($rentals_masalah as $r):
+              $lama_sewa_m = (int)($r['lama_sewa'] ?? 0);
+              if ($lama_sewa_m <= 0 && !empty($r['invoice_date']) && !empty($r['invoice_due_date'])) {
+                  $d1 = new \DateTime($r['invoice_date']);
+                  $d2 = new \DateTime($r['invoice_due_date']);
+                  $lama_sewa_m = max(1, (int)$d1->diff($d2)->days);
+              }
+              if (!isset($db_rl)) $db_rl = \Config\Database::connect();
+              $items_m = $db_rl->table('ci_rental_items')->where('rental_id', $r['rental_id'])->get()->getResultArray();
+              $total_harga_m = 0;
+              foreach ($items_m as $it_m) {
+                  if (!empty($it_m['total_price']) && $it_m['total_price'] > 0) {
+                      $total_harga_m += (int)$it_m['total_price'];
+                  } elseif (!empty($it_m['unit_price']) && $it_m['unit_price'] > 0) {
+                      $total_harga_m += ($it_m['unit_price'] * ($it_m['quantity'] ?? 1) * $lama_sewa_m);
+                  }
+              }
+              if ($total_harga_m <= 0) {
+                  $inv_m = $db_rl->table('ci_invoices')->where('rental_id', $r['rental_id'])->get()->getRow();
+                  if ($inv_m && $inv_m->grand_total > 0) $total_harga_m = (int)$inv_m->grand_total;
+              }
+              $cust_raw  = !empty($r['renter_id']) ? $UsersModel->find($r['renter_id']) : null;
+              $cust      = is_object($cust_raw) ? (array)$cust_raw : $cust_raw;
+              $fileName  = $r['file_ktp'] ?? '';
+              $placeholder = base_url('assets/images/placeholder.png');
+              if ($cust)                              { $client_name = esc($cust['first_name'] . ' ' . $cust['last_name']); }
+              elseif (!empty($r['nama_pribadi']))     { $client_name = esc($r['nama_pribadi']); }
+              elseif (!empty($r['nama_perusahaan'])) { $client_name = esc($r['nama_perusahaan']); }
+              elseif (!empty($r['id_customer_native'])){ $client_name = esc($r['id_customer_native']); }
+              else                                    { $client_name = '-'; }
+              $dueDate = new \DateTime(!empty($r['invoice_due_date']) ? $r['invoice_due_date'] : 'now');
+              $today   = new \DateTime('today');
+              $diff    = $today->diff($dueDate);
+              $days    = $diff->invert ? -$diff->days : $diff->days;
+              if ($days > 0) { $sisaket = $days . 'd'; }
+              elseif ($days === 0) { $sisaket = 'Hari ini'; }
+              else { $sisaket = 'Telat '.abs($days).'d'; }
+              $boxColor = '#333'; $boxBg = '#f8f9fa';
+              $bayar   = $r['status_pembayaran'] ?? 'belum';
+              $rak     = (int)($r['rak'] ?? 0);
+              $approve = $r['status_approve'] ?? '';
+              $denda   = $r['status_denda'] ?? 'no';
+              $laptop  = (int)($r['total_laptop'] ?? 0);
+              $avatar  = !empty($fileName) ? site_url('uploads/rentals/' . $fileName) : $placeholder;
+            ?>
+            <tr style="vertical-align:middle;">
+              <td style="min-width:220px;">
+                <div class="d-flex align-items-center" style="gap:10px;">
+                  <div style="position:relative;flex-shrink:0;">
+                    <img src="<?= $avatar ?>" onerror="this.src='<?= $placeholder ?>'"
+                         style="width:42px;height:42px;border-radius:50%;object-fit:cover;border:2px solid #e9ecef;">
+                    <?php if ($rak > 0): ?>
+                    <span style="position:absolute;bottom:-4px;right:-4px;background:#4680ff;color:#fff;font-size:10px;font-weight:700;border-radius:99px;padding:1px 5px;border:2px solid #fff;line-height:1.4;"><?= $rak ?></span>
+                    <?php endif; ?>
+                  </div>
+                  <div style="min-width:0;">
+                    <div style="font-weight:600;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:160px;"><?= $client_name ?></div>
+                    <div class="d-flex flex-wrap mt-1" style="gap:3px;">
+                      <?php if ($denda === 'yes'): ?><span style="background:#fef2f2;color:#ef4444;font-size:10px;padding:1px 6px;border-radius:99px;font-weight:600;">⚠ Denda</span><?php endif; ?>
+                      <?php if ($laptop > 0): ?><span style="background:#f0f9ff;color:#0ea5e9;font-size:10px;padding:1px 6px;border-radius:99px;">💻 <?= $laptop ?> unit</span><?php endif; ?>
+                    </div>
+                  </div>
+                </div>
+              </td>
+              <td style="min-width:110px;">
+                <span class="badge badge-light text-dark border" style="font-size:11px;"><?= $sisaket ?></span>
+              </td>
+              <td style="min-width:140px;padding:10px 12px;">
+                <div style="font-weight:700;font-size:12px;">Rp <?= number_format($total_harga_m, 0, ',', '.') ?></div>
+                <div style="font-size:10px;color:#999;margin-top:2px;"><?= $lama_sewa_m ?> hari</div>
+              </td>
+              <td style="min-width:120px;">
+                <?php if ($bayar === 'sudah'): ?>
+                  <span class="status-box sb-success" title="Lunas"><i class="feather icon-check-circle"></i></span>
+                <?php else: ?>
+                  <span class="status-box sb-warning" title="Belum Bayar"><i class="feather icon-clock"></i></span>
+                  <?php if ($bayar === 'belum'): ?>
+                  <button class="btn-flip-pay"
+                    data-rental-id="<?= $r['rental_id'] ?>"
+                    data-invoice="<?= esc($r['invoice_number'] ?? '') ?>"
+                    data-nama="<?= esc($client_name ?? '') ?>"
+                    data-whatsapp="<?= esc($r['whatsapp'] ?? '') ?>"
+                    data-total="<?= $total_harga_r ?? 0 ?>"
+                    data-renter-id="<?= $r['renter_id'] ?? '' ?>"
+                    title="Transfer via Flip"
+                    onclick="openFlipModal(this)">
+                    <i class="feather icon-credit-card" style="font-size:16px;"></i>
+                  </button>
+                  <?php endif; ?>
+                <?php endif; ?>
+                <?php if ($approve === 'approved' || $approve === 'disetujui'): ?>
+                  <span class="status-box sb-primary" title="Disetujui"><i class="feather icon-user-check"></i></span>
+                <?php elseif ($approve === 'pending'): ?>
+                  <span class="status-box sb-purple" title="Review"><i class="feather icon-rotate-cw"></i></span>
+                <?php endif; ?>
+              </td>
+              <td style="min-width:100px;">
+                <div class="d-flex" style="gap:4px;">
+                  <a href="<?= site_url('erp/rentals/detail/' . $r['rental_id']) ?>"
+                     style="width:32px;height:32px;border-radius:8px;background:#eff6ff;color:#2563eb;display:inline-flex;align-items:center;justify-content:center;border:1px solid #bfdbfe;" title="Detail">
+                    <i class="fas fa-eye"></i>
+                  </a>
+                  <?php if ($_canDel): ?>
+                  <button class="delete-rental btn btn-sm btn-light-danger" data-id="<?= $r['rental_id'] ?>" title="Hapus">
+                    <i class="fas fa-trash-alt"></i>
+                  </button>
+                  <?php endif; ?>
+                </div>
+              </td>
+            </tr>
+            <?php endforeach; ?>
+                  <?php if (empty($rentals_masalah)): ?>
+                  <tr><td colspan="4" class="text-center text-muted py-4">
+                    <i class="fas fa-inbox fa-2x mb-2 d-block" style="opacity:.3"></i>
+                    Tidak ada Client Masalah
+                  </td></tr>
+                  <?php endif; ?>
+                </tbody>
+              </table>
+            </div>
+          </div>
+          <!-- Tab: Old Client -->
+          <?php endif; ?>
+          <?php if ($_canTabOld): ?>
+          <div class="tab-pane fade" id="tab-completed" role="tabpanel">
+            <div class="box-datatable table-responsive">
+              <table id="table_tab-completed" class="table table-striped table-bordered" style="width:100%">
+                <thead>
+                  <tr>
+                    <th>Customer</th>
+                    <th>Sisa Waktu</th>
+                    <th>Harga</th>
+                    <th>Status</th>
+                    <th>Aksi</th>
+                  </tr>
+                </thead>
+                <tbody>
+
+            <?php foreach ($rentals_completed as $r):
+              $lama_sewa_c = (int)($r['lama_sewa'] ?? 0);
+              if ($lama_sewa_c <= 0 && !empty($r['invoice_date']) && !empty($r['invoice_due_date'])) {
+                  $d1 = new \DateTime($r['invoice_date']);
+                  $d2 = new \DateTime($r['invoice_due_date']);
+                  $lama_sewa_c = max(1, (int)$d1->diff($d2)->days);
+              }
+              if (!isset($db_rl)) $db_rl = \Config\Database::connect();
+              $items_c = $db_rl->table('ci_rental_items')->where('rental_id', $r['rental_id'])->get()->getResultArray();
+              $total_harga_c = 0;
+              foreach ($items_c as $it_c) {
+                  if (!empty($it_c['total_price']) && $it_c['total_price'] > 0) {
+                      $total_harga_c += (int)$it_c['total_price'];
+                  } elseif (!empty($it_c['unit_price']) && $it_c['unit_price'] > 0) {
+                      $total_harga_c += ($it_c['unit_price'] * ($it_c['quantity'] ?? 1) * $lama_sewa_c);
+                  }
+              }
+              if ($total_harga_c <= 0) {
+                  $inv_c = $db_rl->table('ci_invoices')->where('rental_id', $r['rental_id'])->get()->getRow();
+                  if ($inv_c && $inv_c->grand_total > 0) $total_harga_c = (int)$inv_c->grand_total;
+              }
+              $cust_raw  = !empty($r['renter_id']) ? $UsersModel->find($r['renter_id']) : null;
+              $cust      = is_object($cust_raw) ? (array)$cust_raw : $cust_raw;
+              $fileName  = $r['file_ktp'] ?? '';
+              $placeholder = base_url('assets/images/placeholder.png');
+              if ($cust)                              { $client_name = esc($cust['first_name'] . ' ' . $cust['last_name']); }
+              elseif (!empty($r['nama_pribadi']))     { $client_name = esc($r['nama_pribadi']); }
+              elseif (!empty($r['nama_perusahaan'])) { $client_name = esc($r['nama_perusahaan']); }
+              elseif (!empty($r['id_customer_native'])){ $client_name = esc($r['id_customer_native']); }
+              else                                    { $client_name = '-'; }
+              $dueDate = new \DateTime(!empty($r['invoice_due_date']) ? $r['invoice_due_date'] : 'now');
+              $today   = new \DateTime('today');
+              $diff    = $today->diff($dueDate);
+              $days    = $diff->invert ? -$diff->days : $diff->days;
+              if ($days > 0) { $sisaket = $days . 'd'; }
+              elseif ($days === 0) { $sisaket = 'Hari ini'; }
+              else { $sisaket = 'Telat '.abs($days).'d'; }
+              $boxColor = '#333'; $boxBg = '#f8f9fa';
+              $bayar   = $r['status_pembayaran'] ?? 'belum';
+              $rak     = (int)($r['rak'] ?? 0);
+              $approve = $r['status_approve'] ?? '';
+              $denda   = $r['status_denda'] ?? 'no';
+              $laptop  = (int)($r['total_laptop'] ?? 0);
+              $avatar  = !empty($fileName) ? site_url('uploads/rentals/' . $fileName) : $placeholder;
+            ?>
+            <tr style="vertical-align:middle;">
+              <td style="min-width:220px;">
+                <div class="d-flex align-items-center" style="gap:10px;">
+                  <div style="position:relative;flex-shrink:0;">
+                    <img src="<?= $avatar ?>" onerror="this.src='<?= $placeholder ?>'"
+                         style="width:42px;height:42px;border-radius:50%;object-fit:cover;border:2px solid #e9ecef;">
+                    <?php if ($rak > 0): ?>
+                    <span style="position:absolute;bottom:-4px;right:-4px;background:#4680ff;color:#fff;font-size:10px;font-weight:700;border-radius:99px;padding:1px 5px;border:2px solid #fff;line-height:1.4;"><?= $rak ?></span>
+                    <?php endif; ?>
+                  </div>
+                  <div style="min-width:0;">
+                    <div style="font-weight:600;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:160px;"><?= $client_name ?></div>
+                    <div class="d-flex flex-wrap mt-1" style="gap:3px;">
+                      <?php if ($denda === 'yes'): ?><span style="background:#fef2f2;color:#ef4444;font-size:10px;padding:1px 6px;border-radius:99px;font-weight:600;">⚠ Denda</span><?php endif; ?>
+                      <?php if ($laptop > 0): ?><span style="background:#f0f9ff;color:#0ea5e9;font-size:10px;padding:1px 6px;border-radius:99px;">💻 <?= $laptop ?> unit</span><?php endif; ?>
+                    </div>
+                  </div>
+                </div>
+              </td>
+              <td style="min-width:110px;">
+                <span class="badge badge-light text-dark border" style="font-size:11px;"><?= $sisaket ?></span>
+              </td>
+              <td style="min-width:140px;padding:10px 12px;">
+                <div style="font-weight:700;font-size:12px;">Rp <?= number_format($total_harga_c, 0, ',', '.') ?></div>
+                <div style="font-size:10px;color:#999;margin-top:2px;"><?= $lama_sewa_c ?> hari</div>
+              </td>
+              <td style="min-width:120px;">
+                <?php if ($bayar === 'sudah'): ?>
+                  <i class="feather icon-check-circle text-success" title="Lunas" style="font-size:15px;"></i>
+                <?php else: ?>
+                  <i class="feather icon-clock text-warning" title="Belum Bayar" style="font-size:15px;"></i>
+                  <?php if ($bayar === 'belum'): ?>
+                  <button class="btn-flip-pay"
+                    data-rental-id="<?= $r['rental_id'] ?>"
+                    data-invoice="<?= esc($r['invoice_number'] ?? '') ?>"
+                    data-nama="<?= esc($client_name ?? '') ?>"
+                    data-whatsapp="<?= esc($r['whatsapp'] ?? '') ?>"
+                    data-total="<?= $total_harga_r ?? 0 ?>"
+                    data-renter-id="<?= $r['renter_id'] ?? '' ?>"
+                    title="Transfer via Flip"
+                    onclick="openFlipModal(this)">
+                    <i class="feather icon-send" style="font-size:11px"></i> Transfer
+                  </button>
+                  <?php endif; ?>
+                <?php endif; ?>
+                <?php if ($approve === 'approved'): ?>
+                  <i class="feather icon-user-check text-primary" title="Disetujui" style="font-size:15px;"></i>
+                <?php elseif ($approve === 'pending'): ?>
+                  <i class="feather icon-rotate-cw text-primary" title="Review" style="font-size:13px;display:block;margin-top:2px;"></i>
+                <?php endif; ?>
+              </td>
+              <td style="min-width:100px;">
+                <div class="d-flex" style="gap:4px;">
+                  <a href="<?= site_url('erp/rentals/detail/' . $r['rental_id']) ?>"
+                     style="width:32px;height:32px;border-radius:8px;background:#eff6ff;color:#2563eb;display:inline-flex;align-items:center;justify-content:center;border:1px solid #bfdbfe;" title="Detail">
+                    <i class="fas fa-eye"></i>
+                  </a>
+                  <?php if ($_canDel): ?>
+                  <button class="delete-rental btn btn-sm btn-light-danger" data-id="<?= $r['rental_id'] ?>" title="Hapus">
+                    <i class="fas fa-trash-alt"></i>
+                  </button>
+                  <?php endif; ?>
+                </div>
+              </td>
+            </tr>
+            <?php endforeach; ?>
+                  <?php if (empty($rentals_completed)): ?>
+                  <tr><td colspan="4" class="text-center text-muted py-4">
+                    <i class="fas fa-inbox fa-2x mb-2 d-block" style="opacity:.3"></i>
+                    Tidak ada Old Client
+                  </td></tr>
+                  <?php endif; ?>
+                </tbody>
+              </table>
+            </div>
+          </div>
+          <?php endif; ?>
+        </div><!-- end tab-content -->
+      </div><!-- end card-body -->
+    </div>
+  </div>
+</div>
+
+<style>
+.rental-status-tabs .nav-link { color: #6c757d; border: 1px solid transparent; transition: all .2s; }
+.rental-status-tabs .nav-link:hover { background: #f8f9fa; border-color: #dee2e6 #dee2e6 transparent; }
+.rental-status-tabs .nav-link.active { background: #fff; border-color: #dee2e6 #dee2e6 #fff; color: #1e293b; box-shadow: 0 -2px 0 0 #4680ff inset; }
+</style>
+
+<script>
+  $(document).ready(function() {
+    // Init DataTable untuk setiap tab
+    var tableNew       = $('#table_tab_new').DataTable({ language: { url: '<?= base_url() ?>/assets/json/en.json' }, order: [], dom: 'Blfrtip', pageLength: 25, lengthMenu: [[10,25,50,100,-1],['10','25','50','100','Semua']], buttons: [{extend:'copy',text:'<i class="feather icon-copy"></i>'},{extend:'csv',text:'<i class="feather icon-file-text"></i>'},{extend:'excel',text:'<i class="feather icon-file"></i>'},{extend:'print',text:'<i class="feather icon-printer"></i>'}] });
+    var tablePending   = $('#table_tab-pending').DataTable({ language: { url: '<?= base_url() ?>/assets/json/en.json' }, order: [], dom: 'Blfrtip', pageLength: 25, lengthMenu: [[10,25,50,100,-1],['10','25','50','100','Semua']], buttons: [{extend:'copy',text:'<i class="feather icon-copy"></i>'},{extend:'csv',text:'<i class="feather icon-file-text"></i>'},{extend:'excel',text:'<i class="feather icon-file"></i>'},{extend:'print',text:'<i class="feather icon-printer"></i>'}] });
+    var tableMasalah   = $('#table_tab-masalah').DataTable({ language: { url: '<?= base_url() ?>/assets/json/en.json' }, order: [], dom: 'Blfrtip', pageLength: 25, lengthMenu: [[10,25,50,100,-1],['10','25','50','100','Semua']], buttons: [{extend:'copy',text:'<i class="feather icon-copy"></i>'},{extend:'csv',text:'<i class="feather icon-file-text"></i>'},{extend:'excel',text:'<i class="feather icon-file"></i>'},{extend:'print',text:'<i class="feather icon-printer"></i>'}] });
+    var tableCompleted = $('#table_tab-completed').DataTable({ language: { url: '<?= base_url() ?>/assets/json/en.json' }, order: [], dom: 'Blfrtip', pageLength: 25, lengthMenu: [[10,25,50,100,-1],['10','25','50','100','Semua']], buttons: [{extend:'copy',text:'<i class="feather icon-copy"></i>'},{extend:'csv',text:'<i class="feather icon-file-text"></i>'},{extend:'excel',text:'<i class="feather icon-file"></i>'},{extend:'print',text:'<i class="feather icon-printer"></i>'}] });
+
+    // Adjust columns when tab becomes visible
+    $('a[data-toggle="tab"]').on('shown.bs.tab', function(e) {
+      $.fn.dataTable.tables({ visible: true, api: true }).columns.adjust();
+    });
+
+    // Simpan view mode
+    localStorage.setItem('rental_view_mode', 'list');
+  });
+</script>
+
+<!-- ══════════════════════════════════════════════════════
+     FLIP PAYMENT - CSS + MODAL + JS
+══════════════════════════════════════════════════════ -->
+<style>
+.btn-flip-pay {
+  display: inline-flex; align-items: center; justify-content: center;
+  width: 32px; height: 32px; margin-top: 4px;
+  background: #eff6ff; color: #2563eb; border: 1px solid #bfdbfe;
+  border-radius: 8px; cursor: pointer; transition: all .2s;
+  padding: 0;
+}
+.btn-flip-pay:hover {
+  background: #dbeafe; color: #1d4ed8; border-color: #bfdbfe;
+  transform: translateY(-1px);
+}
+.btn-flip-pay:active { transform: scale(.95); }
+.btn-flip-pay:disabled { opacity: .5; cursor: not-allowed; }
+
+.status-box {
+  display: inline-flex; align-items: center; justify-content: center;
+  width: 32px; height: 32px; border-radius: 8px; border: 1px solid transparent;
+  font-size: 15px; transition: all .2s;
+}
+.status-box.sb-success { background: #f0fdf4; color: #16a34a; border-color: #bbf7d0; }
+.status-box.sb-warning { background: #fffbeb; color: #d97706; border-color: #fef3c7; }
+.status-box.sb-primary { background: #eff6ff; color: #2563eb; border-color: #dbeafe; }
+.status-box.sb-purple  { background: #faf5ff; color: #7c3aed; border-color: #f3e8ff; }
+.status-box.sb-danger  { background: #fef2f2; color: #dc2626; border-color: #fee2e2; }
+.status-box.sb-secondary { background: #f8fafc; color: #64748b; border-color: #e2e8f0; }
+
+/* Modal */
+#flipPayModal .modal-header {
+  background: linear-gradient(135deg, #00b4d8, #0077b6);
+  color: #fff; border: none; padding: 16px 20px;
+}
+#flipPayModal .modal-content { border-radius: 14px; overflow: hidden; border: none; }
+#flipPayModal .close { color: #fff; opacity: .85; }
+
+.flip-summary-box {
+  background: #f0f9ff; border: 1px solid #bae6fd;
+  border-radius: 10px; padding: 14px 16px; margin-bottom: 16px;
+}
+.flip-summary-row { display: flex; justify-content: space-between; font-size: 13px; margin-bottom: 4px; }
+.flip-summary-row:last-child { margin-bottom: 0; }
+.flip-summary-label { color: #64748b; }
+.flip-summary-value { font-weight: 700; color: #0f172a; }
+.flip-summary-value.amount { color: #0077b6; font-size: 15px; }
+
+#flipResultBox { border-radius: 10px; padding: 12px 16px; margin-top: 12px; display: none; }
+#flipResultBox.success { background: #dcfce7; border: 1px solid #86efac; color: #166534; }
+#flipResultBox.error   { background: #fef2f2; border: 1px solid #fca5a5; color: #7f1d1d; }
+
+@keyframes spin { to { transform: rotate(360deg); } }
+
+.payment-method-selector { display: flex; gap: 12px; margin-bottom: 18px; }
+.pay-method-item {
+  flex: 1; position: relative; border: 1px solid #e5e7eb; border-radius: 12px;
+  padding: 12px; cursor: pointer; transition: all .24s ease; background: #fff;
+}
+.pay-method-item:hover { border-color: #d1d5db; background: #f9fafb; }
+.pay-method-item.active { border-color: #4f46e5; background: #f5f3ff; box-shadow: 0 0 0 1px #4f46e5; }
+.pay-method-radio { position: absolute; top: 12px; left: 12px; margin: 0; width: 14px; height: 14px; cursor: pointer; }
+.pay-method-content { margin-left: 20px; }
+.pay-method-title { font-size: 13px; font-weight: 700; color: #1f2937; display: flex; align-items: center; gap: 6px; margin-bottom: 2px; }
+.pay-method-desc { font-size: 10px; color: #6b7280; line-height: 1.3; }
+.pay-method-title img { height: 14px; object-fit: contain; }
+
+/* Grid for Step 2 Selection */
+.payment-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; margin-top: 15px; }
+.method-item {
+  border: 1px solid #e5e7eb; border-radius: 10px; padding: 10px;
+  display: flex; align-items: center; gap: 10px; cursor: pointer;
+  transition: all .2s; background: #fff; position: relative;
+}
+.method-item:hover { border-color: #3b82f6; background: #eff6ff; }
+.method-item.selected { border-color: #2563eb; background: #eff6ff; box-shadow: 0 0 0 1px #2563eb; }
+.method-item .icon-wrapper {
+  width: 32px; height: 32px; display: flex; align-items: center; justify-content: center;
+  background: #f8fafc; border-radius: 6px; font-size: 16px;
+}
+.method-item .method-name { font-size: 12px; font-weight: 600; color: #334155; }
+.method-item .check-icon {
+  position: absolute; top: 5px; right: 5px; color: #2563eb; font-size: 12px; display: none;
+}
+.method-item.selected .check-icon { display: block; }
+
+/* Transitions */
+#flipStep1, #flipStep2 { transition: opacity 0.3s ease, transform 0.3s ease; }
+.hidden-step { display: none !important; opacity: 0; transform: translateY(10px); }
+.back-btn {
+  font-size: 11px; font-weight: 600; color: #64748b; cursor: pointer;
+  display: flex; align-items: center; gap: 4px; margin-bottom: 12px; width: fit-content;
+}
+.back-btn:hover { color: #334155; }
+</style>
+
+<!-- Modal Konfirmasi Flip Payment -->
+<div class="modal fade" id="flipPayModal" tabindex="-1" role="dialog">
+  <div class="modal-dialog" role="document">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h5 class="modal-title">
+          <i class="feather icon-credit-card mr-2"></i>Buat Link Pembayaran Flip
+        </h5>
+        <button type="button" class="close" data-dismiss="modal"><span>&times;</span></button>
+      </div>
+      <div class="modal-body p-4">
+
+        <!-- Main Method Selection -->
+        <div id="flipMainView">
+          <!-- Summary -->
+          ...
+          <div class="mb-4">
+            <label style="font-size:13px;font-weight:600">Metode Pembayaran</label>
+            <div class="payment-method-selector mt-2">
+              <div class="pay-method-item active" onclick="selectMajorMethod('transfer')">
+                <input type="radio" name="pay_method" id="method-transfer" class="pay-method-radio" checked>
+                <div class="pay-method-content">
+                  <div class="pay-method-title">
+                    <i class="feather icon-credit-card text-primary"></i> <span style="margin-left:4px">Transfer / QRIS</span>
+                  </div>
+                  <div class="pay-method-desc">Virtual Account (BCA, Mandiri, dll)</div>
+                </div>
+              </div>
+              <div class="pay-method-item" onclick="selectMajorMethod('cash')">
+                <input type="radio" name="pay_method" id="method-cash" class="pay-method-radio">
+                <div class="pay-method-content">
+                  <div class="pay-method-title">
+                    <i class="fas fa-money-bill-wave text-success"></i> <span style="margin-left:4px">Tunai (Cash)</span>
+                  </div>
+                  <div class="pay-method-desc">Titip ke Kurir saat laptop sampai</div>
+                </div>
+              </div>
+            </div>
+
+            <!-- Sub-selection Grid (Appears below) -->
+            <div id="payment-sub-grid" class="mt-4">
+              <label style="font-size:12px;font-weight:700;color:#64748b;text-transform:uppercase;letter-spacing:0.5px;">Pilih Bank / E-Wallet</label>
+              <div class="payment-grid">
+                <!-- Bank -->
+                <div class="method-item" onclick="selectSubMethod(this, 'bca')">
+                  <div class="icon-wrapper"><i class="fas fa-university text-primary"></i></div>
+                  <div class="method-name">Bank BCA</div>
+                  <i class="feather icon-check-circle check-icon"></i>
+                </div>
+                <div class="method-item" onclick="selectSubMethod(this, 'mandiri')">
+                  <div class="icon-wrapper"><i class="fas fa-university text-warning"></i></div>
+                  <div class="method-name">Bank Mandiri</div>
+                  <i class="feather icon-check-circle check-icon"></i>
+                </div>
+                <div class="method-item" onclick="selectSubMethod(this, 'bni')">
+                  <div class="icon-wrapper"><i class="fas fa-university text-info"></i></div>
+                  <div class="method-name">Bank BNI</div>
+                  <i class="feather icon-check-circle check-icon"></i>
+                </div>
+                <div class="method-item" onclick="selectSubMethod(this, 'bri')">
+                  <div class="icon-wrapper"><i class="fas fa-university text-danger"></i></div>
+                  <div class="method-name">Bank BRI</div>
+                  <i class="feather icon-check-circle check-icon"></i>
+                </div>
+                <!-- E-Wallet -->
+                <div class="method-item" onclick="selectSubMethod(this, 'qris')">
+                  <div class="icon-wrapper"><i class="fas fa-qrcode text-purple"></i></div>
+                  <div class="method-name">QRIS (Semua)</div>
+                  <i class="feather icon-check-circle check-icon"></i>
+                </div>
+                <div class="method-item" onclick="selectSubMethod(this, 'gopay')">
+                  <div class="icon-wrapper"><i class="fas fa-wallet text-success"></i></div>
+                  <div class="method-name">GoPay / Dana</div>
+                  <i class="feather icon-check-circle check-icon"></i>
+                </div>
+                <div class="method-item" onclick="selectSubMethod(this, 'shopeepay')">
+                  <div class="icon-wrapper"><i class="fas fa-wallet text-danger"></i></div>
+                  <div class="method-name">ShopeePay</div>
+                  <i class="feather icon-check-circle check-icon"></i>
+                </div>
+                <div class="method-item" onclick="selectSubMethod(this, 'cc')">
+                  <div class="icon-wrapper"><i class="fas fa-credit-card text-secondary"></i></div>
+                  <div class="method-name">Kartu Kredit</div>
+                  <i class="feather icon-check-circle check-icon"></i>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="form-group mb-0" id="wa-section">
+            <div class="d-flex align-items-center" style="gap:10px;margin-top:6px;">
+              <span id="flip-wa-number" style="font-size:13px;color:#475569;font-weight:600;">—</span>
+              <span class="badge badge-light-success text-success border-success" style="font-size:11px;padding:4px 8px;border-radius:6px;">
+                <i class="feather icon-check-circle mr-1"></i> WhatsApp Aktif
+              </span>
+              <input type="hidden" id="flipSendWa" value="1">
+            </div>
+          </div>
+        </div>
+
+
+        <div id="flipResultBox"></div>
+
+        <div class="d-flex align-items-center" style="gap:8px;margin-top:14px;">
+          <i class="feather icon-shield" style="color:#0077b6;font-size:14px"></i>
+          <small class="text-muted">Link dibuat via <strong>Flip for Business</strong> — aman & realtime</small>
+        </div>
+
+      </div>
+      <div class="modal-footer" style="border-top:1px solid #f0f0f0;padding:12px 20px;">
+        <button type="button" class="btn btn-secondary btn-sm" data-dismiss="modal">Batal</button>
+        <button type="button" class="btn btn-sm text-white" id="flipSubmitBtn"
+                style="background:linear-gradient(135deg,#00b4d8,#0077b6);border:none;min-width:170px;"
+                onclick="submitFlipPayment()">
+          <i class="feather icon-link mr-1"></i> Buat & Kirim Link Bayar
+        </button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+var _flipRentalId = null;
+
+function selectMajorMethod(method) {
+  $('.pay-method-item').removeClass('active');
+  if (method === 'transfer') {
+    $('.pay-method-item:has(#method-transfer)').addClass('active');
+    $('#method-transfer').prop('checked', true);
+    $('#wa-section').fadeIn();
+    $('#payment-sub-grid').slideDown();
+    $('#flipSubmitBtn').html('<i class="feather icon-link mr-1"></i> Buat & Kirim Link Bayar');
+  } else {
+    $('.pay-method-item:has(#method-cash)').addClass('active');
+    $('#method-cash').prop('checked', true);
+    $('#wa-section').fadeOut();
+    $('#payment-sub-grid').slideUp();
+    $('#flipSubmitBtn').html('<i class="feather icon-check mr-1"></i> Konfirmasi Bayar Tunai');
+  }
+}
+
+function selectSubMethod(el, method) {
+  $('.method-item').removeClass('selected');
+  $(el).addClass('selected');
+}
+
+function openFlipModal(btn) {
+  var $btn     = $(btn);
+  var rentalId = $btn.data('rental-id');
+  var invoice  = $btn.data('invoice') || '—';
+  var nama     = $btn.data('nama')    || '—';
+  var total    = parseFloat($btn.data('total')) || 0;
+  var wa       = $btn.data('whatsapp') || '';
+
+  _flipRentalId = rentalId;
+
+  // Initial Reset
+  $('.pay-method-item').removeClass('active');
+  $('#method-transfer').prop('checked', true);
+  $('.pay-method-item:has(#method-transfer)').addClass('active');
+  $('#payment-sub-grid').show();
+  $('#wa-section').show();
+  $('.method-item').removeClass('selected');
+
+  $('#flip-invoice').text(invoice);
+  $('#flip-nama').text(nama);
+  $('#flip-total').text('Rp ' + total.toLocaleString('id-ID'));
+  $('#flip-wa-number').text(wa ? '📱 ' + wa : 'Tidak ada nomor WA');
+  $('#flipSendWa').prop('checked', !!wa);
+  $('#flipSendWa').prop('disabled', !wa);
+  $('#flipResultBox').hide().removeClass('success error').html('');
+  $('#flipSubmitBtn').prop('disabled', false)
+    .html('<i class="feather icon-link mr-1"></i> Buat & Kirim Link Bayar');
+
+  $('#flipPayModal').modal('show');
+}
+
+function submitFlipPayment() {
+  if (!_flipRentalId) { toastr.error('Rental ID tidak ditemukan.'); return; }
+
+  var payMethod = $('input[name="pay_method"]:checked').attr('id') === 'method-cash' ? 'cash' : 'transfer';
+  var subMethod = $('.method-item.selected .method-name').text().trim() || '';
+  var sendWa    = $('#flipSendWa').val(); // Always 1 based on current UI
+  var $btn      = $('#flipSubmitBtn');
+
+  if (payMethod === 'transfer' && !subMethod) {
+    toastr.warning('Silakan pilih salah satu Bank / E-Wallet.');
+    return;
+  }
+
+  $btn.prop('disabled', true)
+      .html('<i class="feather icon-loader mr-1" style="animation:spin 1s linear infinite"></i> Memproses...');
+  $('#flipResultBox').hide();
+
+  $.post('<?= site_url("erp/rentals/flip-pay") ?>', {
+    rental_id: _flipRentalId,
+    pay_method: payMethod,
+    sub_method: subMethod,
+    send_wa:   sendWa,
+    '<?= csrf_token() ?>': $('input[name="<?= csrf_token() ?>"]').val() || '<?= csrf_hash() ?>'
+  }, function(res) {
+    if (res.success) {
+      var html = '<i class="feather icon-check-circle mr-1"></i><strong>' + res.message + '</strong>';
+      var linkUrl = res.payment_url || res.link_url || '';
+      
+      if (payMethod === 'transfer' && linkUrl) {
+        html += '<br><a href="' + linkUrl + '" target="_blank" style="word-break:break-all;font-size:12px;color:#15803d;">'
+              + linkUrl + '</a>';
+        html += '<br><small>Link sudah dikirim ke WhatsApp penyewa.</small>';
+        setTimeout(function() { window.open(linkUrl, '_blank'); }, 800);
+      } else if (payMethod === 'cash') {
+        html += '<br><small>Status pembayaran telah diperbarui menjadi Bayar di Tempat.</small>';
+      }
+
+      $('#flipResultBox').removeClass('error').addClass('success').html(html).show();
+      $btn.html('<i class="feather icon-check mr-1"></i> Selesai');
+      toastr.success(res.message);
+      
+      // Refresh list after success
+      setTimeout(function() { location.reload(); }, 2000);
+    } else {
+      $('#flipResultBox').removeClass('success').addClass('error')
+        .html('<i class="feather icon-alert-circle mr-1"></i><strong>Gagal:</strong> ' + (res.message || 'Terjadi kesalahan.'))
+        .show();
+      $btn.prop('disabled', false).html(payMethod === 'cash' ? '<i class="feather icon-check mr-1"></i> Konfirmasi Bayar Tunai' : '<i class="feather icon-link mr-1"></i> Buat & Kirim Link Bayar');
+      toastr.error(res.message || 'Gagal memproses pembayaran.');
+    }
+  }, 'json').fail(function(xhr) {
+    var msg = 'Terjadi kesalahan server.';
+    try { msg = JSON.parse(xhr.responseText).message || msg; } catch(e){}
+    $('#flipResultBox').removeClass('success').addClass('error')
+      .html('<i class="feather icon-alert-circle mr-1"></i>' + msg).show();
+    $btn.prop('disabled', false).html('<i class="feather icon-link mr-1"></i> Buat & Kirim Link Bayar');
+    toastr.error(msg);
+  });
+}
+</script>

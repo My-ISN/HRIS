@@ -1,0 +1,238 @@
+<?php
+
+namespace App\Controllers\Erp;
+
+use App\Controllers\BaseController;
+use App\Models\UsersModel;
+
+class Notifications extends BaseController
+{
+    private function _getSession()
+    {
+        $usession  = session()->get('sup_username');
+        $UsersModel = new UsersModel();
+        $user_info  = $UsersModel->where('user_id', $usession['sup_user_id'])->first();
+        return [$usession, $user_info];
+    }
+
+    // ── Alias URL-friendly ──
+    public function fetch()        { return $this->fetch_notifications(); }
+    public function mark_read()    { return $this->mark_notifications_read(); }
+    public function count_unread() { return $this->count_unread_notifications(); }
+    public function total_count()  { return $this->total_notification_count(); }
+
+    // ── Halaman Lihat Semua ──
+    public function index()
+    {
+        [$usession, $user_info] = $this->_getSession();
+        if (!$user_info) return redirect()->to(site_url('erp/login'));
+
+        $SystemModel = new \App\Models\SystemModel();
+        $xin_system  = $SystemModel->where('setting_id', 1)->first();
+
+        $notifications = $this->_getSmartNotifications($usession['sup_user_id'], $user_info, 100);
+
+        $data = [
+            'title'         => 'Semua Notifikasi | ' . $xin_system['application_name'],
+            'breadcrumbs'   => 'Notifikasi',
+            'notifications' => $notifications,
+            'user_info'     => $user_info,
+        ];
+        $data['subview'] = view('erp/notifications/all_notifications', $data);
+        return view('erp/layout/layout_main', $data);
+    }
+
+    // ── Fetch untuk dropdown (max 8) ──
+    public function fetch_notifications()
+    {
+        [$usession, $user_info] = $this->_getSession();
+        if (!$user_info) return $this->response->setJSON([]);
+        $items = $this->_getSmartNotifications($usession['sup_user_id'], $user_info, 8);
+        return $this->response->setJSON($items);
+    }
+
+    // ── Core: kumpulkan dari semua sumber ──
+    private function _getSmartNotifications($uid, $user_info, $limit = 20)
+    {
+        $db  = \Config\Database::connect();
+        $cid = $user_info['user_type'] === 'staff'
+            ? $user_info['company_id']
+            : $uid;
+
+        $items = [];
+
+        // 1. Creative Idea APPROVED (milik staff ini)
+        try {
+            $rows = $db->query("
+                SELECT c.complaint_id, c.title, c.created_at
+                FROM ci_complaints c
+                WHERE c.company_id = ? AND c.status = 1 AND c.complaint_from = ?
+                ORDER BY c.created_at DESC LIMIT 5
+            ", [$cid, $uid])->getResultArray();
+            foreach ($rows as $r) {
+                $items[] = ['type'=>'idea','icon'=>'💡','title'=>'Ide Kreatif Disetujui',
+                    'message'=>'"'.($r['title'] ?? '').'" telah disetujui',
+                    'date'=>$r['created_at'],'url'=>site_url('erp/creative-ideas')];
+            }
+        } catch (\Throwable $e) { log_message('error','notif idea: '.$e->getMessage()); }
+
+        // 2. Todolist belum selesai milik staff ini
+        try {
+            $rows = $db->query("
+                SELECT description, created_at FROM ci_todo_items
+                WHERE user_id = ? AND is_done = 0
+                ORDER BY created_at DESC LIMIT 5
+            ", [$uid])->getResultArray();
+            foreach ($rows as $r) {
+                $items[] = ['type'=>'todo','icon'=>'✅','title'=>'Todolist Baru',
+                    'message'=>substr($r['description'],0,80),
+                    'date'=>$r['created_at'],'url'=>site_url('erp/todo')];
+            }
+        } catch (\Throwable $e) { log_message('error','notif todo: '.$e->getMessage()); }
+
+        // 3. Job Desk sesuai designation
+        try {
+            $desig_id = null;
+            if ($user_info['user_type'] === 'staff') {
+                $sd = $db->table('ci_erp_users_details')->where('user_id',$uid)->get()->getRowArray();
+                $desig_id = $sd['designation_id'] ?? null;
+            }
+            $qWhere = $desig_id ? "company_id = ? AND designation_id = ?" : "company_id = ?";
+            $qParams = $desig_id ? [$cid, $desig_id] : [$cid];
+            $rows = $db->query("
+                SELECT event_title, COALESCE(created_at, event_date) as date_val
+                FROM ci_events WHERE $qWhere
+                ORDER BY date_val DESC LIMIT 5
+            ", $qParams)->getResultArray();
+            foreach ($rows as $r) {
+                $items[] = ['type'=>'jobdesk','icon'=>'📋','title'=>'Job Desk Baru',
+                    'message'=>$r['event_title'],
+                    'date'=>$r['date_val'],'url'=>site_url('erp/estimates')];
+            }
+        } catch (\Throwable $e) { log_message('error','notif jobdesk: '.$e->getMessage()); }
+
+        // 4. Task di-assign ke staff ini
+        try {
+            $rows = $db->query("
+                SELECT t.task_name, t.created_at, u.first_name, u.last_name
+                FROM ci_tasks t
+                LEFT JOIN ci_erp_users u ON u.user_id = t.created_by
+                WHERE t.company_id = ? AND t.assigned_to = ?
+                ORDER BY t.created_at DESC LIMIT 5
+            ", [$cid, $uid])->getResultArray();
+            foreach ($rows as $r) {
+                $by = trim(($r['first_name']??'').' '.($r['last_name']??''));
+                $items[] = ['type'=>'task','icon'=>'🎯','title'=>'Task Ditugaskan',
+                    'message'=>'"'.$r['task_name'].'"'.($by?' oleh '.$by:''),
+                    'date'=>$r['created_at'],'url'=>site_url('erp/projects')];
+            }
+        } catch (\Throwable $e) { log_message('error','notif task: '.$e->getMessage()); }
+
+        // 5. Notes dibagikan ke staff ini
+        try {
+            $rows = $db->query("
+                SELECT n.title, ns.created_at, u.first_name, u.last_name
+                FROM ci_note_share ns
+                JOIN ci_notes n ON n.note_id = ns.note_id
+                LEFT JOIN ci_erp_users u ON u.user_id = ns.shared_by
+                WHERE ns.user_id = ?
+                ORDER BY ns.created_at DESC LIMIT 5
+            ", [$uid])->getResultArray();
+            foreach ($rows as $r) {
+                $by = trim(($r['first_name']??'').' '.($r['last_name']??''));
+                $items[] = ['type'=>'note','icon'=>'📝','title'=>'Catatan Dibagikan',
+                    'message'=>'"'.($r['title']??'').'"'.($by?' dari '.$by:''),
+                    'date'=>$r['created_at'],'url'=>site_url('erp/notes')];
+            }
+        } catch (\Throwable $e) { log_message('error','notif note: '.$e->getMessage()); }
+
+        // 6. Notifikasi sistem
+        try {
+            $rows = $db->query("
+                SELECT subject, description, created_at FROM ci_notifications
+                WHERE company_id = ? AND (employee_id IS NULL OR employee_id = ?)
+                ORDER BY created_at DESC LIMIT 5
+            ", [$cid, $uid])->getResultArray();
+            foreach ($rows as $r) {
+                $items[] = ['type'=>'system','icon'=>'🔔','title'=>$r['subject'],
+                    'message'=>substr(strip_tags($r['description']),0,80),
+                    'date'=>$r['created_at'],'url'=>'#'];
+            }
+        } catch (\Throwable $e) { log_message('error','notif system: '.$e->getMessage()); }
+
+        // Sort by date DESC
+        usort($items, fn($a,$b) => strtotime($b['date']) <=> strtotime($a['date']));
+
+        // Format label tanggal
+        foreach ($items as &$item) {
+            $ts   = strtotime($item['date'] ?? 'now');
+            $diff = time() - $ts;
+            if ($diff < 3600)       $item['date_label'] = round($diff/60).' menit lalu';
+            elseif ($diff < 86400)  $item['date_label'] = round($diff/3600).' jam lalu';
+            elseif ($diff < 604800) $item['date_label'] = round($diff/86400).' hari lalu';
+            else                    $item['date_label'] = date('d M Y', $ts);
+        }
+
+        return array_slice($items, 0, $limit);
+    }
+
+    // ── Count unread ──
+    public function count_unread_notifications()
+    {
+        [$usession, $user_info] = $this->_getSession();
+        if (!$user_info) return $this->response->setJSON(['count'=>0]);
+
+        $uid   = $usession['sup_user_id'];
+        $db    = \Config\Database::connect();
+        $items = $this->_getSmartNotifications($uid, $user_info, 100);
+
+        try {
+            $read_ids = array_column(
+                $db->table('ci_notification_reads')->select('notification_id')->where('user_id',$uid)->get()->getResultArray(),
+                'notification_id'
+            );
+        } catch (\Throwable $e) { $read_ids = []; }
+
+        $unread = 0;
+        foreach ($items as $item) {
+            $hash = 'smart_'.md5($item['type'].$item['date'].$item['message']);
+            if (!in_array($hash, $read_ids)) $unread++;
+        }
+        return $this->response->setJSON(['count'=>min($unread,99)]);
+    }
+
+    // ── Mark semua terbaca ──
+    public function mark_notifications_read()
+    {
+        [$usession, $user_info] = $this->_getSession();
+        if (!$user_info) return $this->response->setJSON(['status'=>'error']);
+
+        $uid   = $usession['sup_user_id'];
+        $db    = \Config\Database::connect();
+        $items = $this->_getSmartNotifications($uid, $user_info, 100);
+        $now   = date('Y-m-d H:i:s');
+
+        foreach ($items as $item) {
+            $hash = 'smart_'.md5($item['type'].$item['date'].$item['message']);
+            try {
+                $exists = $db->table('ci_notification_reads')
+                    ->where('notification_id',$hash)->where('user_id',$uid)->countAllResults();
+                if (!$exists) {
+                    $db->table('ci_notification_reads')->insert([
+                        'notification_id'=>$hash,'user_id'=>$uid,'read_at'=>$now
+                    ]);
+                }
+            } catch (\Throwable $e) {}
+        }
+        return $this->response->setJSON(['status'=>'success']);
+    }
+
+    // ── Total count ──
+    public function total_notification_count()
+    {
+        [$usession, $user_info] = $this->_getSession();
+        if (!$user_info) return $this->response->setBody('0');
+        $items = $this->_getSmartNotifications($usession['sup_user_id'], $user_info, 100);
+        return $this->response->setBody((string)count($items));
+    }
+}

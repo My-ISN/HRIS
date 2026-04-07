@@ -1,0 +1,809 @@
+<?php
+
+use App\Models\RolesModel;
+use App\Models\UsersModel;
+use App\Models\SystemModel;
+use App\Models\ConstantsModel;
+use App\Models\LeaveModel;
+use App\Models\ShiftModel;
+use App\Models\TicketsModel;
+use App\Models\ProjectsModel;
+use App\Models\DesignationModel;
+use App\Models\TransactionsModel;
+use App\Models\StaffdetailsModel;
+use App\Models\EstimatesModel; // [ADDED] For Work Log Data
+
+//$encrypter = \Config\Services::encrypter();
+$SystemModel = new SystemModel();
+$RolesModel = new RolesModel();
+$UsersModel = new UsersModel();
+$LeaveModel = new LeaveModel();
+$ShiftModel = new ShiftModel();
+$TicketsModel = new TicketsModel();
+$ProjectsModel = new ProjectsModel();
+$ConstantsModel = new ConstantsModel();
+$DesignationModel = new DesignationModel();
+$TransactionsModel = new TransactionsModel();
+$StaffdetailsModel = new StaffdetailsModel();
+$EstimatesModel = new EstimatesModel(); // [ADDED] Initialize Model
+
+$session = \Config\Services::session();
+$usession = $session->get('sup_username');
+$request = \Config\Services::request();
+$xin_system = erp_company_settings();
+$user_info = $UsersModel->where('user_id', $usession['sup_user_id'])->first();
+
+// [ADDED] Logic to count Work Log Status 
+if ($user_info['user_type'] == 'staff') {
+    // We are using 'company_id' temporarily to STOP THE CRASH!
+    // This allows the page to load safely.
+    $total_worklogs = $EstimatesModel->where('company_id', $user_info['company_id'])->countAllResults(); 
+    
+    // 2. Count FINISHED Work Logs
+    $finished_worklogs = $EstimatesModel
+        ->where('company_id', $user_info['company_id']) 
+        ->where('status', 1) 
+        ->countAllResults();
+    
+    // 3. Calculate Pending
+    $pending_worklogs = $total_worklogs - $finished_worklogs;
+} else {
+    // Admin View
+    $total_worklogs = $EstimatesModel->countAllResults();
+    $finished_worklogs = $EstimatesModel->where('status', 1)->countAllResults();
+    $pending_worklogs = $total_worklogs - $finished_worklogs;
+}
+
+if ($user_info['user_type'] == 'staff') {
+  $total_staff = $UsersModel->where('company_id', $user_info['company_id'])->where('user_type', 'staff')->countAllResults();
+  $total_projects = $ProjectsModel->where('company_id', $user_info['company_id'])->countAllResults();
+  $total_tickets = $TicketsModel->where('company_id', $user_info['company_id'])->countAllResults();
+  $open = $TicketsModel->where('company_id', $user_info['company_id'])->where('ticket_status', 1)->countAllResults();
+  $closed = $TicketsModel->where('company_id', $user_info['company_id'])->where('ticket_status', 2)->countAllResults();
+  $_company_id = $user_info['company_id'];
+} else {
+  $total_staff = $UsersModel->where('company_id', $usession['sup_user_id'])->where('user_type', 'staff')->countAllResults();
+  $total_projects = $ProjectsModel->where('company_id', $usession['sup_user_id'])->countAllResults();
+  $total_tickets = $TicketsModel->where('company_id', $usession['sup_user_id'])->countAllResults();
+  $open = $TicketsModel->where('company_id', $usession['sup_user_id'])->where('ticket_status', 1)->countAllResults();
+  $closed = $TicketsModel->where('company_id', $usession['sup_user_id'])->where('ticket_status', 2)->countAllResults();
+  $_company_id = $usession['sup_user_id'];
+}
+$employee_detail = $StaffdetailsModel->where('user_id', $usession['sup_user_id'])->first();
+// [ADDED] Calculate Working Duration
+$working_duration = '-';
+if (!empty($employee_detail['date_of_joining'])) {
+    $join_date = new DateTime($employee_detail['date_of_joining']);
+    $today = new DateTime();
+    $diff = $join_date->diff($today);
+    
+    // Format: "1 Year 2 Months 5 Days"
+    $parts = [];
+    if ($diff->y > 0) $parts[] = $diff->y . ' Thn';
+    if ($diff->m > 0) $parts[] = $diff->m . ' Bln';
+    if ($diff->d > 0) $parts[] = $diff->d . ' Hari';
+    
+    $working_duration = !empty($parts) ? implode(' ', $parts) : '0 Hari';
+}
+$office_shifts = $ShiftModel->where('company_id', $_company_id)->where('office_shift_id', $employee_detail['office_shift_id'])->first();
+$idesignations = $DesignationModel->where('company_id', $_company_id)->where('designation_id', $employee_detail['designation_id'])->first();
+$att_date =  date('d-M-Y');
+$get_day = strtotime($att_date);
+$day = date('l', $get_day);
+if ($office_shifts != null) {
+  if ($day == 'Monday') {
+    if ($office_shifts['monday_in_time'] == '') {
+      $shift_val = lang('Attendance.attendance_today') . ': <span class="badge badge-light-success">' . lang('Dashboard.left_holiday') . '</span>';
+    } else {
+      $monday_in_time = strtotime($office_shifts['monday_in_time']);
+      $imonday_in_time = date("h:i a", $monday_in_time);
+      $monday_out_time = strtotime($office_shifts['monday_out_time']);
+      $imonday_out_time = date("h:i a", $monday_out_time);
+      $shift_val = lang('Dashboard.dashboard_my_office_shift') . ': ' . $imonday_in_time . ' - ' . $imonday_out_time;
+    }
+  } else if ($day == 'Tuesday') {
+    if ($office_shifts['tuesday_in_time'] == '') {
+      $shift_val = lang('Attendance.attendance_today') . ': <span class="badge badge-light-success">' . lang('Dashboard.left_holiday') . '</span>';
+    } else {
+      $tuesday_in_time = strtotime($office_shifts['tuesday_in_time']);
+      $ituesday_in_time = date("h:i a", $tuesday_in_time);
+      $tuesday_out_time = strtotime($office_shifts['tuesday_out_time']);
+      $ituesday_out_time = date("h:i a", $tuesday_out_time);
+      $shift_val = lang('Dashboard.dashboard_my_office_shift') . ': ' . $ituesday_in_time . ' - ' . $ituesday_out_time;
+    }
+  } else if ($day == 'Wednesday') {
+    if ($office_shifts['wednesday_in_time'] == '') {
+      $shift_val = lang('Attendance.attendance_today') . ': <span class="badge badge-light-success">' . lang('Dashboard.left_holiday') . '</span>';
+    } else {
+      $wednesday_in_time = strtotime($office_shifts['wednesday_in_time']);
+      $iwednesday_in_time = date("h:i a", $wednesday_in_time);
+      $wednesday_out_time = strtotime($office_shifts['wednesday_out_time']);
+      $iwednesday_out_time = date("h:i a", $wednesday_out_time);
+      $shift_val = lang('Dashboard.dashboard_my_office_shift') . ': ' . $iwednesday_in_time . ' - ' . $iwednesday_out_time;
+    }
+  } else if ($day == 'Thursday') {
+    if ($office_shifts['thursday_in_time'] == '') {
+      $shift_val = lang('Attendance.attendance_today') . ': <span class="badge badge-light-success">' . lang('Dashboard.left_holiday') . '</span>';
+    } else {
+      $thursday_in_time = strtotime($office_shifts['thursday_in_time']);
+      $ithursday_in_time = date("h:i a", $thursday_in_time);
+      $thursday_out_time = strtotime($office_shifts['thursday_out_time']);
+      $ithursday_out_time = date("h:i a", $thursday_out_time);
+      $shift_val = lang('Dashboard.dashboard_my_office_shift') . ': ' . $ithursday_in_time . ' - ' . $ithursday_out_time;
+    }
+  } else if ($day == 'Friday') {
+    if ($office_shifts['friday_in_time'] == '') {
+      $shift_val = lang('Attendance.attendance_today') . ': <span class="badge badge-light-success">' . lang('Dashboard.left_holiday') . '</span>';
+    } else {
+      $friday_in_time = strtotime($office_shifts['friday_in_time']);
+      $ifriday_in_time = date("h:i a", $friday_in_time);
+      $friday_out_time = strtotime($office_shifts['friday_out_time']);
+      $ifriday_out_time = date("h:i a", $friday_out_time);
+      $shift_val = lang('Dashboard.dashboard_my_office_shift') . ': ' . $ifriday_in_time . ' - ' . $ifriday_out_time;
+    }
+  } else if ($day == 'Saturday') {
+    if ($office_shifts['saturday_in_time'] == '') {
+      $shift_val = lang('Attendance.attendance_today') . ': <span class="badge badge-light-success">' . lang('Dashboard.left_holiday') . '</span>';
+    } else {
+      $saturday_in_time = strtotime($office_shifts['saturday_in_time']);
+      $isaturday_in_time = date("h:i a", $saturday_in_time);
+      $saturday_out_time = strtotime($office_shifts['saturday_out_time']);
+      $isaturday_out_time = date("h:i a", $saturday_out_time);
+      $shift_val = lang('Dashboard.dashboard_my_office_shift') . ': ' . $isaturday_in_time . ' - ' . $isaturday_out_time;
+    }
+  } else if ($day == 'Sunday') {
+    if ($office_shifts['sunday_in_time'] == '') {
+      $shift_val = lang('Attendance.attendance_today') . ': <span class="badge badge-light-success">' . lang('Dashboard.left_holiday') . '</span>';
+    } else {
+      $sunday_in_time = strtotime($office_shifts['sunday_in_time']);
+      $isunday_in_time = date("h:i a", $sunday_in_time);
+      $sunday_out_time = strtotime($office_shifts['sunday_out_time']);
+      $isunday_out_time = date("h:i a", $sunday_out_time);
+      $shift_val = lang('Dashboard.dashboard_my_office_shift') . ': ' . $isunday_in_time . ' - ' . $isunday_out_time;
+    }
+  }
+} else {
+  $shift_val = lang('Attendance.attendance_today') . ': <span class="badge badge-light-success">' . lang('Dashboard.left_holiday') . '</span>';
+}
+
+
+$currency = $xin_system['default_currency'] ?? 'IDR';
+?>
+<div class="row">
+  <div class="col-xl-6 col-md-12">
+    <div class="row">
+      <div class="col-xl-12 col-md-12">
+        <div class="card proj-t-card">
+          <div class="card-body">
+            <div class="row align-items-center m-b-30">
+              <div class="col-auto">
+              </div>
+              <div class="col p-l-0">
+                <h6 class="m-b-5"><?= lang('Dashboard.dashboard_welcome'); ?> <?= $user_info['first_name'] . ' ' . $user_info['last_name']; ?></h6>
+                <h6 class="m-b-0 text-primary"><?= $shift_val; ?></h6>
+              </div>
+            </div>
+            <?php $attributes = array('name' => 'hr_clocking', 'id' => 'hr_clocking', 'autocomplete' => 'off', 'class' => 'm-b-1'); ?>
+            <?php $hidden = array('token' => uencode($usession['sup_user_id'])); ?>
+            <?= form_open('erp/timesheet/set_clocking', $attributes, $hidden); ?>
+            <?php
+              // Clock In info hari ini
+              $today = date('Y-m-d');
+              $db = \Config\Database::connect();
+              $att_row = $db->query("SELECT clock_in, break_out, break_in, clock_out, attendance_status FROM ci_timesheet WHERE employee_id = ? AND attendance_date = ? LIMIT 1", [$usession['sup_user_id'], $today])->getRow();
+              $clock_in_time  = ($att_row && !empty($att_row->clock_in))  ? date('H:i', strtotime($att_row->clock_in))  : null;
+              $break_out_time = ($att_row && !empty($att_row->break_out)) ? date('H:i', strtotime($att_row->break_out)) : null;
+              $break_in_time  = ($att_row && !empty($att_row->break_in))  ? date('H:i', strtotime($att_row->break_in))  : null;
+              $clock_out_time = ($att_row && !empty($att_row->clock_out) && $att_row->clock_out !== '0000-00-00 00:00:00' && strtotime($att_row->clock_out) > 0) ? date('H:i', strtotime($att_row->clock_out)) : null;
+
+              // Status hari ini
+              $status_today = $att_row ? $att_row->attendance_status : null;
+
+              // Helper: parse time_late string (e.g. "1h 30m" or "0h 45m") -> total minutes
+              if (!function_exists('parse_late_to_minutes')) {
+                function parse_late_to_minutes($str) {
+                  if (!$str || $str === '00:00') return 0;
+                  preg_match('/(\d+)h\s*(\d+)m/', $str, $m);
+                  if ($m) return (int)$m[1] * 60 + (int)$m[2];
+                  // fallback: HH:MM format
+                  if (preg_match('/^(\d+):(\d+)$/', $str, $m)) return (int)$m[1] * 60 + (int)$m[2];
+                  return 0;
+                }
+              }
+              if (!function_exists('format_minutes')) {
+                function format_minutes($total_min) {
+                  if ($total_min <= 0) return '0 mnt';
+                  $h = floor($total_min / 60);
+                  $m = $total_min % 60;
+                  if ($h > 0 && $m > 0) return "{$h}j {$m}mnt";
+                  if ($h > 0) return "{$h} jam";
+                  return "{$m} mnt";
+                }
+              }
+
+              // Statistik bulan ini
+              $month_start = date('Y-m-01');
+              $month_end   = date('Y-m-t');
+
+              // Total menit telat masuk bulan ini (status 'Present (Late)' atau 'late')
+              $rows_telat_masuk = $db->query(
+                "SELECT time_late FROM ci_timesheet
+                  WHERE employee_id = ? AND attendance_date BETWEEN ? AND ?
+                  AND (attendance_status = 'Present (Late)' OR attendance_status = 'late')
+                  AND time_late IS NOT NULL AND time_late != '' AND time_late != '00:00'",
+                [$usession['sup_user_id'], $month_start, $month_end]
+              )->getResultArray();
+              $menit_telat_masuk_bulan = array_sum(array_map(fn($r) => parse_late_to_minutes($r['time_late']), $rows_telat_masuk));
+
+              $total_absen = $db->query(
+                "SELECT COUNT(*) as c FROM ci_timesheet WHERE employee_id = ? AND attendance_date BETWEEN ? AND ? AND attendance_status IN ('absent','Absent')",
+                [$usession['sup_user_id'], $month_start, $month_end]
+              )->getRow()->c ?? 0;
+              $total_hadir = $db->query(
+                "SELECT COUNT(*) as c FROM ci_timesheet WHERE employee_id = ? AND attendance_date BETWEEN ? AND ? AND attendance_status IN ('present','Present','late','Present (Late)')",
+                [$usession['sup_user_id'], $month_start, $month_end]
+              )->getRow()->c ?? 0;
+
+              // Total menit telat istirahat bulan ini (break > 60 menit, kelebihan menit-nya)
+              $rows_break_bulan = $db->query(
+                "SELECT TIMESTAMPDIFF(MINUTE, break_out, break_in) as break_dur FROM ci_timesheet
+                  WHERE employee_id = ? AND attendance_date BETWEEN ? AND ?
+                  AND break_out IS NOT NULL AND break_out != ''
+                  AND break_in IS NOT NULL AND break_in != ''
+                  AND TIMESTAMPDIFF(MINUTE, break_out, break_in) > 60",
+                [$usession['sup_user_id'], $month_start, $month_end]
+              )->getResultArray();
+              $menit_telat_istirahat_bulan = array_sum(array_map(fn($r) => max(0, (int)$r['break_dur'] - 60), $rows_break_bulan));
+
+              $menit_telat_all_bulan = $menit_telat_masuk_bulan + $menit_telat_istirahat_bulan;
+
+              // Telat hari ini (dalam menit)
+              $is_late_masuk = ($att_row && (
+                $att_row->attendance_status === 'Present (Late)' ||
+                $att_row->attendance_status === 'late'
+              ));
+              $menit_telat_masuk_hari_ini = $is_late_masuk ? parse_late_to_minutes($att_row->time_late ?? '0') : 0;
+
+              $menit_telat_istirahat_hari_ini = 0;
+              if ($att_row && !empty($att_row->break_out) && !empty($att_row->break_in)) {
+                $break_dur = (int)(abs(strtotime($att_row->break_in) - strtotime($att_row->break_out)) / 60);
+                if ($break_dur > 60) $menit_telat_istirahat_hari_ini = $break_dur - 60;
+              }
+              $menit_telat_hari_ini = $menit_telat_masuk_hari_ini + $menit_telat_istirahat_hari_ini;
+            ?>
+            <?= form_close(); ?>
+
+            <!-- Absensi Hari Ini -->
+            <div style="background:#f8fafc;border-radius:10px;padding:10px 8px 6px;margin-bottom:8px;border:1px solid #e2e8f0">
+              <div style="font-size:10px;font-weight:700;color:#64748b;letter-spacing:1px;margin-bottom:6px;text-align:center">📅 ABSENSI HARI INI — <?= date('d M Y') ?></div>
+
+              <!-- Baris 1: Clock In & Status -->
+              <div class="row text-center mb-1" style="margin:0">
+                <div class="col-6 px-1">
+                  <div style="background:#fff;border-radius:8px;padding:8px 4px;border:1px solid #bbf7d0">
+                    <div style="font-size:10px;color:#6b7280;font-weight:600">🟢 MASUK</div>
+                    <?php if ($clock_in_time): ?>
+                      <div style="font-size:22px;font-weight:700;color:#16a34a;line-height:1.2"><?= $clock_in_time ?></div>
+                      <div style="font-size:9px;color:#16a34a">✓ Tercatat</div>
+                    <?php else: ?>
+                      <div style="font-size:20px;font-weight:700;color:#cbd5e1;line-height:1.2">--:--</div>
+                      <div style="font-size:9px;color:#94a3b8">Belum absen</div>
+                    <?php endif; ?>
+                  </div>
+                </div>
+                <div class="col-6 px-1">
+                  <div style="background:#fff;border-radius:8px;padding:8px 4px;border:1px solid #fde68a">
+                    <div style="font-size:10px;color:#6b7280;font-weight:600">🔴 PULANG</div>
+                    <?php if ($clock_out_time): ?>
+                      <div style="font-size:22px;font-weight:700;color:#dc2626;line-height:1.2"><?= $clock_out_time ?></div>
+                      <div style="font-size:9px;color:#dc2626">✓ Tercatat</div>
+                    <?php else: ?>
+                      <div style="font-size:20px;font-weight:700;color:#cbd5e1;line-height:1.2">--:--</div>
+                      <div style="font-size:9px;color:#94a3b8">Belum pulang</div>
+                    <?php endif; ?>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Baris 2: Break Out & Break In -->
+              <div class="row text-center" style="margin:0">
+                <div class="col-6 px-1">
+                  <div style="background:#fff;border-radius:8px;padding:8px 4px;border:1px solid #fde68a">
+                    <div style="font-size:11px;color:#6b7280;font-weight:600">☕ ISTIRAHAT</div>
+                    <?php if ($break_out_time): ?>
+                      <div style="font-size:22px;font-weight:700;color:#d97706;line-height:1.2"><?= $break_out_time ?></div>
+                      <div style="font-size:10px;color:#d97706">✓ Tercatat</div>
+                    <?php else: ?>
+                      <div style="font-size:22px;font-weight:700;color:#cbd5e1;line-height:1.2">--:--</div>
+                      <div style="font-size:10px;color:#94a3b8">Belum tap</div>
+                    <?php endif; ?>
+                  </div>
+                </div>
+                <div class="col-6 px-1">
+                  <div style="background:#fff;border-radius:8px;padding:8px 4px;border:1px solid #bfdbfe">
+                    <div style="font-size:11px;color:#6b7280;font-weight:600">🔙 KEMBALI</div>
+                    <?php if ($break_in_time): ?>
+                      <div style="font-size:22px;font-weight:700;color:#2563eb;line-height:1.2"><?= $break_in_time ?></div>
+                      <div style="font-size:10px;color:#2563eb">✓ Tercatat</div>
+                    <?php else: ?>
+                      <div style="font-size:22px;font-weight:700;color:#cbd5e1;line-height:1.2">--:--</div>
+                      <div style="font-size:10px;color:#94a3b8">Belum tap</div>
+                    <?php endif; ?>
+                  </div>
+                </div>
+              </div>
+
+            </div>
+
+            <!-- Rekap Bulanan -->
+            <div style="background:#f8fafc;border-radius:10px;padding:10px 8px 6px;border:1px solid #e2e8f0">
+              <div style="font-size:10px;font-weight:700;color:#64748b;letter-spacing:1px;margin-bottom:6px;text-align:center">📊 REKAP BULAN <?= strtoupper(date('F Y')) ?></div>
+              <div class="row text-center" style="margin:0">
+                <div class="col-4 px-1">
+                  <div style="background:#fff;border-radius:8px;padding:6px 2px;border:1px solid #bbf7d0">
+                    <div style="font-size:24px;font-weight:800;color:#16a34a;line-height:1"><?= $total_hadir ?></div>
+                    <div style="font-size:9px;color:#16a34a;font-weight:600">Hari Hadir</div>
+                  </div>
+                </div>
+                <div class="col-4 px-1">
+                  <div style="background:#fff;border-radius:8px;padding:6px 4px 6px;border:1px solid #fde68a;text-align:center;">
+                    <div style="font-size:9px;font-weight:700;color:#d97706;letter-spacing:.5px;margin-bottom:4px;">⚠️ TERLAMBAT</div>
+
+                    <!-- Hari Ini -->
+                    <div style="background:#fffbeb;border-radius:6px;padding:5px 4px 4px;margin-bottom:4px;">
+                      <div style="font-size:8px;color:#92400e;font-weight:600;margin-bottom:2px;">Hari Ini</div>
+                      <?php if ($menit_telat_hari_ini > 0): ?>
+                        <div style="font-size:13px;font-weight:800;color:#d97706;line-height:1.2;"><?= format_minutes($menit_telat_hari_ini) ?></div>
+                        <div style="font-size:7px;color:#94a3b8;line-height:1.5;margin-top:1px;">
+                          <?php if ($menit_telat_masuk_hari_ini > 0): ?><span>Masuk: <?= format_minutes($menit_telat_masuk_hari_ini) ?></span><?php endif; ?>
+                          <?php if ($menit_telat_masuk_hari_ini > 0 && $menit_telat_istirahat_hari_ini > 0): ?><br><?php endif; ?>
+                          <?php if ($menit_telat_istirahat_hari_ini > 0): ?><span>Istirahat: <?= format_minutes($menit_telat_istirahat_hari_ini) ?></span><?php endif; ?>
+                        </div>
+                      <?php else: ?>
+                        <div style="font-size:15px;font-weight:800;color:#86efac;line-height:1.2;">✓</div>
+                        <div style="font-size:7.5px;color:#16a34a;font-weight:600;">Tepat Waktu</div>
+                      <?php endif; ?>
+                    </div>
+
+                    <!-- Divider -->
+                    <div style="border-top:1px dashed #fde68a;margin:3px 0;"></div>
+
+                    <!-- Bulan Ini -->
+                    <div style="padding:2px 0;">
+                      <div style="font-size:8px;color:#92400e;font-weight:600;margin-bottom:2px;">Bulan Ini</div>
+                      <?php if ($menit_telat_all_bulan > 0): ?>
+                        <div style="font-size:13px;font-weight:700;color:#f59e0b;line-height:1.2;"><?= format_minutes($menit_telat_all_bulan) ?></div>
+                        <div style="font-size:7px;color:#94a3b8;line-height:1.5;margin-top:1px;">
+                          Masuk: <?= format_minutes($menit_telat_masuk_bulan) ?><br>Istirahat: <?= format_minutes($menit_telat_istirahat_bulan) ?>
+                        </div>
+                      <?php else: ?>
+                        <div style="font-size:15px;font-weight:800;color:#86efac;line-height:1.2;">✓</div>
+                        <div style="font-size:7.5px;color:#16a34a;font-weight:600;">Belum Ada</div>
+                      <?php endif; ?>
+                    </div>
+                  </div>
+                </div>
+                <div class="col-4 px-1">
+                  <div style="background:#fff;border-radius:8px;padding:6px 2px;border:1px solid #fecaca">
+                    <div style="font-size:24px;font-weight:800;color:#dc2626;line-height:1"><?= $total_absen ?></div>
+                    <div style="font-size:9px;color:#dc2626;font-weight:600">Tidak Masuk</div>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <h6 class="pt-badge badge-light-success mt-2"><?= ($idesignations != null) ? $idesignations['designation_name'] : "-"; ?></h6>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="row">
+      <div class="col-xl-12 col-md-12">
+        <div class="row">
+          <div class="col-sm-6">
+            <div class="card prod-p-card background-pattern">
+              <div class="card-body">
+                <div class="row align-items-center m-b-0">
+                  <div class="col">
+                    <h6 class="m-b-5"><?= lang('Dashboard.xin_overtime_request'); ?></h6>
+                    <h3 class="m-b-0">
+                      <?= staff_overtime_request(); ?>
+                    </h3>
+                  </div>
+                  <div class="col-auto"> <i class="fas fa-money-bill-alt text-primary"></i> </div>
+                </div>
+              </div>
+            </div>
+          </div>
+          <div class="col-sm-6">
+            <div class="card prod-p-card bg-primary background-pattern-white">
+              <div class="card-body">
+                <div class="row align-items-center m-b-0">
+                  <div class="col">
+                    <h6 class="m-b-5 text-white"><?= lang('Dashboard.dashboard_travel_request'); ?></h6>
+                    <h3 class="m-b-0 text-white">
+                      <?= staff_travel_request(); ?>
+                    </h3>
+                  </div>
+                  <div class="col-auto"> <i class="fas fa-database text-white"></i> </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div class="card">
+          <div class="card-body">
+            <h6><?= lang('Projects.xin_tasks_status'); ?></h6>
+            <div class="row d-flex justify-content-center align-items-center">
+              <div class="col">
+                <div id="staff-task-status-chart"></div>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div class="row">
+          <div class="col-sm-6">
+            <div class="card prod-p-card bg-primary background-pattern-white">
+              <div class="card-body">
+                <div class="row align-items-center m-b-0">
+                  <div class="col">
+                    <h6 class="m-b-5 text-white"><?= lang('Dashboard.dashboard_my_awards'); ?></h6>
+                    <h3 class="m-b-0 text-white">
+                      <?= staff_awards(); ?>
+                    </h3>
+                  </div>
+                  <div class="col-auto"> <i class="fas fa-dollar-sign text-white"></i> </div>
+                </div>
+              </div>
+            </div>
+          </div>
+          <div class="col-sm-6">
+            <div class="card prod-p-card background-pattern">
+              <div class="card-body">
+                <div class="row align-items-center m-b-0">
+                  <div class="col">
+                    <h6 class="m-b-5"><?= lang('Dashboard.xin_total_assets'); ?></h6>
+                    <h3 class="m-b-0">
+                      <?= staff_assets(); ?>
+                    </h3>
+                  </div>
+                  <div class="col-auto"> <i class="fas fa-tags text-primary"></i> </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div class="row">
+          <div class="col-xl-12 col-md-12">
+            <div class="card">
+              <div class="card-body">
+                <h6><?= lang('Dashboard.left_ticket_priority'); ?></h6>
+                <div class="row d-flex justify-content-center align-items-center">
+                  <div class="col">
+                    <div id="staff-ticket-priority-chart"></div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+  <div class="col-xl-6 col-md-12">
+    <div class="row">
+      <div class="col-sm-6">
+        <?php
+          // Parse working duration untuk tampilan menarik
+          preg_match('/(\d+)\s*Thn/', $working_duration, $m_year);
+          preg_match('/(\d+)\s*Bln/', $working_duration, $m_month);
+          preg_match('/(\d+)\s*Hari/', $working_duration, $m_day);
+          $wd_year  = $m_year[1]  ?? 0;
+          $wd_month = $m_month[1] ?? 0;
+          $wd_day   = $m_day[1]  ?? 0;
+        ?>
+        <div class="card background-pattern-white" style="background:linear-gradient(135deg,#1a237e 0%,#283593 60%,#3949ab 100%); border-radius:16px; overflow:hidden; border:none; min-height:130px;">
+          <div class="card-body" style="padding:18px 20px; position:relative;">
+            <div style="position:absolute;top:-18px;right:-18px;width:90px;height:90px;background:rgba(255,255,255,0.06);border-radius:50%;"></div>
+            <div style="position:absolute;bottom:-30px;right:20px;width:70px;height:70px;background:rgba(255,255,255,0.04);border-radius:50%;"></div>
+            <div style="display:flex;align-items:center;gap:8px;margin-bottom:12px;">
+              <div style="background:rgba(255,255,255,0.15);border-radius:8px;padding:6px 8px;display:flex;align-items:center;">
+                <i class="fas fa-clock" style="color:#90caf9;font-size:14px;"></i>
+              </div>
+              <span style="color:rgba(255,255,255,0.75);font-size:12px;font-weight:600;letter-spacing:0.5px;">WORKING DURATION</span>
+            </div>
+            <div style="display:flex;gap:10px;align-items:flex-end;">
+              <?php if ($wd_year > 0): ?>
+              <div style="text-align:center;">
+                <div style="font-size:26px;font-weight:800;color:white;line-height:1;"><?= $wd_year ?></div>
+                <div style="font-size:10px;color:rgba(255,255,255,0.6);margin-top:2px;">Tahun</div>
+              </div>
+              <div style="color:rgba(255,255,255,0.3);font-size:20px;margin-bottom:4px;">·</div>
+              <?php endif; ?>
+              <?php if ($wd_month > 0): ?>
+              <div style="text-align:center;">
+                <div style="font-size:26px;font-weight:800;color:#90caf9;line-height:1;"><?= $wd_month ?></div>
+                <div style="font-size:10px;color:rgba(255,255,255,0.6);margin-top:2px;">Bulan</div>
+              </div>
+              <div style="color:rgba(255,255,255,0.3);font-size:20px;margin-bottom:4px;">·</div>
+              <?php endif; ?>
+              <div style="text-align:center;">
+                <div style="font-size:26px;font-weight:800;color:#a5d6a7;line-height:1;"><?= $wd_day ?></div>
+                <div style="font-size:10px;color:rgba(255,255,255,0.6);margin-top:2px;">Hari</div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="col-sm-6">
+        <?php
+          // Ambil overall rating terbaru milik staff ini
+          $db_ap = \Config\Database::connect();
+          $latest_appraisal = $db_ap->table('ci_performance_appraisal')
+              ->where('employee_id', $usession['sup_user_id'])
+              ->orderBy('created_at', 'DESC')
+              ->limit(1)->get()->getRowArray();
+
+          $overall_rating = 0;
+          $overall_stars_html = '';
+          if ($latest_appraisal) {
+              $ap_id = $latest_appraisal['performance_appraisal_id'];
+              $ap_options = $db_ap->table('ci_performance_appraisal_options')
+                  ->where('appraisal_id', $ap_id)->get()->getResultArray();
+              $star_value = array_sum(array_column($ap_options, 'appraisal_option_value'));
+              $total_val  = count($ap_options) * 5;
+              $overall_rating = ($total_val > 0) ? number_format($star_value / $total_val * 5, 1) : 0;
+              for ($i = 1; $i <= 5; $i++) {
+                  if (round($overall_rating - .49) >= $i)
+                      $overall_stars_html .= "<i class='fas fa-star' style='color:#fdd835;font-size:13px;'></i>";
+                  elseif (round($overall_rating + .49) >= $i)
+                      $overall_stars_html .= "<i class='fas fa-star-half-alt' style='color:#fdd835;font-size:13px;'></i>";
+                  else
+                      $overall_stars_html .= "<i class='far fa-star' style='color:#fdd835;font-size:13px;'></i>";
+              }
+          }
+          $rating_color = $overall_rating >= 4 ? '#28a745' : ($overall_rating >= 2.5 ? '#fd7e14' : '#dc3545');
+          $rating_label = $overall_rating >= 4 ? 'Excellent' : ($overall_rating >= 3 ? 'Good' : ($overall_rating >= 2 ? 'Fair' : ($overall_rating > 0 ? 'Poor' : 'N/A')));
+        ?>
+        <div class="card" style="border-radius:16px; background:linear-gradient(135deg,#fff8e1 0%,#fffde7 100%); border:1.5px solid #fdd835; min-height:130px;">
+          <div class="card-body" style="padding:18px 20px;">
+            <div style="display:flex;align-items:center;gap:8px;margin-bottom:8px;">
+              <div style="background:#fdd83520;border-radius:8px;padding:6px 8px;">
+                <i class="fas fa-medal" style="color:#f9a825;font-size:14px;"></i>
+              </div>
+              <span style="color:#795548;font-size:12px;font-weight:600;letter-spacing:0.5px;">OVERALL RATING</span>
+            </div>
+            <?php if ($overall_rating > 0): ?>
+              <div style="margin-bottom:4px;"><?= $overall_stars_html ?></div>
+              <div style="display:flex;align-items:baseline;gap:8px;">
+                <span style="font-size:28px;font-weight:800;color:<?= $rating_color ?>;"><?= $overall_rating ?></span>
+                <span style="font-size:12px;color:#888;">/ 5.0</span>
+                <span style="font-size:11px;font-weight:700;color:<?= $rating_color ?>;background:<?= $rating_color ?>18;padding:2px 8px;border-radius:99px;"><?= $rating_label ?></span>
+              </div>
+            <?php else: ?>
+              <div style="color:#aaa;font-size:13px;margin-top:8px;"><i class="fas fa-info-circle"></i> Belum ada appraisal</div>
+            <?php endif; ?>
+          </div>
+        </div>
+      </div>
+      <div class="col-sm-6">
+        <div class="card prod-p-card background-pattern">
+          <div class="card-body">
+            <div class="row align-items-center m-b-0">
+              <div class="col">
+                <h6 class="m-b-5"><?= lang('Dashboard.dashboard_my_leave'); ?></h6>
+                <h3 class="m-b-0">
+                  <?= staff_leave(); ?>
+                </h3>
+              </div>
+              <div class="col-auto"> <i class="fas fa-tags text-primary"></i> </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- CARD PROFILE COMPLETENESS -->
+      <div class="col-sm-6">
+        <?php
+          // Ambil role_resources milik staff ini
+          $db_pc    = \Config\Database::connect();
+          $uid      = $usession['sup_user_id'];
+          $role_row = $RolesModel->where('role_id', $user_info['user_role_id'])->first();
+          $role_res = [];
+          if ($role_row && !empty($role_row['role_resources'])) {
+              $decoded  = json_decode($role_row['role_resources'], true);
+              $role_res = is_array($decoded) ? $decoded : explode(',', $role_row['role_resources']);
+          }
+
+          // Map: [label, permission_value_or_null, table_to_count]
+          $profile_checks = [
+              ['Basic Info',      null,            'ci_erp_users',         'user_id',  $uid, 'first_name'],
+              ['Personal Info',   'hr_personal_info','ci_erp_users_details','user_id',  $uid, null],
+              ['Profile Picture', 'hr_picture',    'ci_erp_users',         'user_id',  $uid, 'profile_photo'],
+              ['Account Info',    'account_info',  'ci_erp_users',         'user_id',  $uid, 'bank_account_number'],
+              ['Documents',       'hr_documents',  'ci_staff_documents',   'user_id',  $uid, null],
+              ['Work Experience', 'staff_exp1',    'ci_staff_experience',  'user_id',  $uid, null],
+              ['Education',       'staff_edu1',    'ci_staff_education',   'user_id',  $uid, null],
+              ['Family Info',     'staff_fam1',    'ci_staff_family',      'user_id',  $uid, null],
+              ['Borrowing Goods', 'staff_borrow1', 'ci_staff_borrowing',   'user_id',  $uid, null],
+              ['Tanda Tangan',    'ttk_contract',  'ci_staff_contract',    'user_id',  $uid, null],
+          ];
+
+          $applicable   = [];
+          $field_status = [];
+          $filled_fields = 0;
+
+          foreach ($profile_checks as [$flabel, $fperm, $ftable, $fcol, $fval, $ffield]) {
+              // skip jika role tidak punya akses (kecuali null = selalu tampil)
+              if ($fperm !== null && !in_array($fperm, $role_res)) continue;
+
+              // cek apakah terisi
+              $ok = false;
+              try {
+                  if ($ffield) {
+                      // cek field spesifik tidak kosong
+                      $row = $db_pc->table($ftable)->select($ffield)->where($fcol, $fval)->limit(1)->get()->getRowArray();
+                      $ok  = !empty($row[$ffield]);
+                  } else {
+                      // cek ada baris
+                      $ok = $db_pc->table($ftable)->where($fcol, $fval)->countAllResults() > 0;
+                  }
+              } catch (\Throwable $e) { $ok = false; }
+
+              $applicable[]   = $flabel;
+              $field_status[] = [$flabel, $ok];
+              if ($ok) $filled_fields++;
+          }
+
+          $total_fields = count($applicable);
+          $pc_pct   = $total_fields > 0 ? round($filled_fields / $total_fields * 100) : 0;
+          $pc_color = $pc_pct >= 90 ? '#16a34a' : ($pc_pct >= 60 ? '#d97706' : '#dc2626');
+          $pc_bg    = $pc_pct >= 90 ? '#dcfce7' : ($pc_pct >= 60 ? '#fef9c3' : '#fee2e2');
+          $pc_label = $pc_pct >= 90 ? 'Lengkap' : ($pc_pct >= 60 ? 'Hampir' : 'Perlu Dilengkapi');
+          $missing_labels = array_column(array_filter($field_status, fn($x) => !$x[1]), 0);
+          $show_missing   = array_slice($missing_labels, 0, 3);
+          $extra_missing  = max(0, count($missing_labels) - 3);
+        ?>
+        <div class="card" style="border-radius:16px;border:1.5px solid <?= $pc_color ?>44;min-height:130px;">
+          <div class="card-body" style="padding:14px 16px;">
+            <div style="display:flex;align-items:center;gap:8px;margin-bottom:8px;">
+              <div style="background:<?= $pc_color ?>18;border-radius:8px;padding:5px 7px;flex-shrink:0;">
+                <i class="fas fa-id-card" style="color:<?= $pc_color ?>;font-size:13px;"></i>
+              </div>
+              <span style="font-size:11px;font-weight:700;color:#64748b;letter-spacing:0.5px;flex:1;">KELENGKAPAN PROFIL</span>
+              <span style="font-weight:800;font-size:16px;color:<?= $pc_color ?>;"><?= $pc_pct ?>%</span>
+            </div>
+            <div style="background:#e9ecef;border-radius:99px;height:8px;overflow:hidden;margin-bottom:8px;">
+              <div style="width:<?= $pc_pct ?>%;background:<?= $pc_color ?>;height:100%;border-radius:99px;"></div>
+            </div>
+            <div style="display:flex;align-items:center;gap:6px;margin-bottom:5px;">
+              <span style="font-size:11px;color:#555;"><?= $filled_fields ?>/<?= $total_fields ?> field terisi</span>
+              <span style="margin-left:auto;font-size:10px;font-weight:700;color:<?= $pc_color ?>;background:<?= $pc_bg ?>;padding:2px 8px;border-radius:99px;"><?= $pc_label ?></span>
+            </div>
+            <?php if (!empty($show_missing)): ?>
+            <div style="font-size:9.5px;color:#94a3b8;line-height:1.5;">
+              <i class="fas fa-exclamation-circle" style="color:#f59e0b;"></i>
+              Belum: <?= implode(', ', $show_missing) ?><?= $extra_missing > 0 ? ' +' . $extra_missing . ' lagi' : '' ?>
+            </div>
+            <?php else: ?>
+            <div style="font-size:9.5px;color:#16a34a;"><i class="fas fa-check-circle"></i> Semua field sudah terisi!</div>
+            <?php endif; ?>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <?php
+      // Worklog bulan ini untuk staff yang login
+      $db_wl = \Config\Database::connect();
+      $wl_done = (int)($db_wl->table('ci_estimates')
+          ->select('COUNT(ci_estimates_items.estimate_item_id) as total')
+          ->join('ci_estimates_items', 'ci_estimates_items.estimate_id = ci_estimates.estimate_id', 'left')
+          ->where('ci_estimates.client_id', $usession['sup_user_id'])
+          ->where('MONTH(ci_estimates.estimate_date)', date('m'))
+          ->where('YEAR(ci_estimates.estimate_date)', date('Y'))
+          ->get()->getRowArray()['total'] ?? 0);
+      $wl_target = (int)($db_wl->table('ci_erp_users_details')
+          ->select('worklog')
+          ->where('user_id', $usession['sup_user_id'])
+          ->get()->getRowArray()['worklog'] ?? 0);
+      $wl_pct = ($wl_target > 0) ? min(100, round(($wl_done / $wl_target) * 100)) : ($wl_done > 0 ? 100 : 0);
+      $wl_color = $wl_pct >= 100 ? '#28a745' : ($wl_pct >= 60 ? '#fd7e14' : '#dc3545');
+    ?>
+    <div class="card" style="border-radius:12px; border:1px solid <?= $wl_color ?>44; margin-bottom:16px;">
+      <div class="card-body" style="padding:16px 20px;">
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
+          <h6 style="margin:0; font-weight:700;">📋 Worklog Bulan <?= date('M Y') ?></h6>
+          <span style="font-weight:800; font-size:18px; color:<?= $wl_color ?>;"><?= $wl_pct ?>%</span>
+        </div>
+        <div style="background:#e9ecef; border-radius:99px; height:10px; overflow:hidden; margin-bottom:8px;">
+          <div style="width:<?= $wl_pct ?>%; background:<?= $wl_color ?>; height:100%; border-radius:99px; transition:width 0.5s;"></div>
+        </div>
+        <div style="display:flex; justify-content:space-between; font-size:12px; color:#64748b;">
+          <span>✅ Dikerjakan: <strong style="color:#1e293b;"><?= $wl_done ?></strong></span>
+          <span>🎯 Target: <strong style="color:#1e293b;"><?= $wl_target > 0 ? $wl_target : '—' ?></strong></span>
+          <span style="color:<?= $wl_color ?>; font-weight:600;">
+            <?php if ($wl_pct >= 100): ?>✅ Tercapai!
+            <?php elseif ($wl_target == 0): ?>⚠️ Belum ada target
+            <?php else: ?>🎯 Kurang <?= max(0, $wl_target - $wl_done) ?> lagi
+            <?php endif; ?>
+          </span>
+        </div>
+      </div>
+    </div>
+    <div class="card">
+      <div class="card-header">
+        <h5><?= lang('Payroll.xin_my_payroll_monthly_report'); ?></h5>
+      </div>
+      <div class="card-body">
+        <div class="row pb-2">
+          <div class="col-auto m-b-10">
+            <h3 class="mb-1">
+              <?= number_to_currency(staff_total_payroll(), $currency, null, 0); ?>
+            </h3>
+            <span><?= lang('Main.xin_total'); ?></span>
+          </div>
+          <div class="col-auto m-b-10">
+            <h3 class="mb-1">
+              <?= number_to_currency(staff_payroll_this_month(), $currency, null, 0); ?>
+            </h3>
+            <span><?= lang('Payroll.xin_payroll_this_month'); ?></span>
+          </div>
+        </div>
+        <div id="staff-payroll-chart"></div>
+      </div>
+    </div>
+    <div class="card">
+      <div class="card-body">
+        <h6><?= lang('Projects.xin_projects_status'); ?></h6>
+        <div class="row d-flex justify-content-center align-items-center">
+          <div class="col">
+            <div id="staff-project-status-chart"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+    
+    <div class="card">
+      <div class="card-body">
+        <h6>Work Log Status </h6>
+        <div class="row d-flex justify-content-center align-items-center">
+          <div class="col">
+            <div id="staff-worklog-status-chart"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+</div>
+
+<script>
+document.addEventListener("DOMContentLoaded", function() {
+    var options = {
+        // Pass the PHP variables directly into the JavaScript
+        series: [<?= $finished_worklogs ?>, <?= $pending_worklogs ?>],
+        chart: {
+            width: 380,
+            type: 'pie',
+        },
+        labels: ['Finished', 'Pending'],
+        colors: ['#28a745', '#ffc107'], // Green for Finished, Yellow for Pending
+        dataLabels: {
+            enabled: true
+        },
+        responsive: [{
+            breakpoint: 480,
+            options: {
+                chart: {
+                    width: 200
+                },
+                legend: {
+                    position: 'bottom'
+                }
+            }
+        }]
+    };
+
+    var chart = new ApexCharts(document.querySelector("#staff-worklog-status-chart"), options);
+    chart.render();
+});
+</script>

@@ -1,0 +1,45 @@
+# .gitignore
+
+# Ignore .env and other sensitive files
+.env
+.env.*
+app/Config/App.php
+app/Config/Database.php
+
+# CI/CD and system files
+.gitlab-ci.yml
+.deploy*
+
+# Vendor (use composer install)
+vendor/
+
+# Writable directory content (cache, logs, uploads)
+writable/cache/*
+!writable/cache/index.html
+writable/logs/*
+!writable/logs/index.html
+writable/session/*
+!writable/session/index.html
+writable/debugbar/*
+!writable/debugbar/.gitkeep
+writable/uploads/*
+!writable/uploads/index.html
+
+# IDE/Editor files
+*.sublime*
+.vscode/
+.idea/
+*.swp
+*.bak
+
+# Node modules
+node_modules/
+
+# OS Files
+.DS_Store
+Thumbs.db
+
+# Other
+*.sql
+*.zip
+bash.exe.stackdump

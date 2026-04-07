@@ -1,0 +1,154 @@
+<?php
+
+namespace App\Controllers;
+
+use App\Controllers\BaseController;
+use CodeIgniter\API\ResponseTrait;
+use App\Models\RentalModel;
+use App\Models\InvoicesModel;
+use App\Libraries\FlipService;
+
+class MobilePaymentApi extends BaseController
+{
+    use ResponseTrait;
+
+    public function process_payment()
+    {
+        $rentalId  = (int)$this->request->getPost('rental_id');
+        $method    = $this->request->getPost('method'); // 'cash' or 'transfer'
+        $subMethod = $this->request->getPost('sub_method'); // e.g., 'BCA', 'QRIS'
+        $userId    = $this->request->getPost('user_id');
+
+        if (!$rentalId || !$method) {
+            return $this->respond(['status' => false, 'message' => 'Rental ID and Method are required.'], 400);
+        }
+
+        $rentalModel = new RentalModel();
+        $rental = $rentalModel->find($rentalId);
+
+        if (!$rental) {
+            return $this->respond(['status' => false, 'message' => 'Rental not found.'], 404);
+        }
+
+        // Ambil total tagihan dari Invoice (paling akurat)
+        $db = \Config\Database::connect();
+        $invoice = $db->table('ci_invoices')->where('rental_id', $rentalId)->get()->getRowArray();
+        
+        $totalAmount = 0;
+        if ($invoice) {
+            $totalAmount = (float)$invoice['grand_total'];
+        } else {
+            // Fallback: hitung manual jika invoice belum ada (jarang terjadi)
+            $totalAmount = ((float)($rental['harga_harian'] ?? 0) * (int)($rental['total_laptop'] ?? 1) * (int)($rental['lama_sewa'] ?? 1)) + (float)($rental['biaya_kirim'] ?? 0);
+        }
+
+        if ($method === 'cash') {
+            return $this->_handleCashPayment($rental, $totalAmount);
+        } else {
+            return $this->_handleTransferPayment($rental, $totalAmount, $subMethod);
+        }
+    }
+
+    private function _handleCashPayment($rental, $totalAmount)
+    {
+        $rentalModel = new RentalModel();
+        $rentalId = $rental['rental_id'];
+
+        $updateData = [
+            'status_pembayaran' => 'sudah',
+            'payment_status'    => 'paid',
+            'metode_pembayaran' => 'Cash / Tunai'
+        ];
+        $rentalModel->update($rentalId, $updateData);
+
+        // Sync invoice
+        $db = \Config\Database::connect();
+        $db->table('ci_invoices')->where('rental_id', $rentalId)->update(['status' => 1]);
+
+        // Send WhatsApp
+        if (!empty($rental['whatsapp'])) {
+            $namaCustomer = !empty($rental['nama_pribadi']) ? $rental['nama_pribadi'] : ($rental['nama_perusahaan'] ?? 'Penyewa');
+            $waMsg  = "Halo *{$namaCustomer}*,\n\n";
+            $waMsg .= "Konfirmasi pembayaran Tunai (Cash) untuk Invoice *#" . ($rental['invoice_number'] ?? '-') . "* sebesar *Rp " . number_format($totalAmount, 0, ',', '.') . "* telah kami terima.\n\n";
+            $waMsg .= "Pesanan Anda sedang kami proses. Terima kasih 🙏";
+            
+            $this->_sendWablasMessage($rental['whatsapp'], $waMsg);
+        }
+
+        return $this->respond([
+            'status' => true,
+            'message' => 'Pembayaran Tunai berhasil dikonfirmasi.',
+            'data' => ['payment_type' => 'cash']
+        ]);
+    }
+
+    private function _handleTransferPayment($rental, $totalAmount, $subMethod)
+    {
+        if ($totalAmount < 10000) {
+            return $this->respond(['status' => false, 'message' => 'Minimal pembayaran via Flip adalah Rp 10.000'], 400);
+        }
+
+        $FlipService = new FlipService();
+        $title = 'Pembayaran Sewa ' . ($rental['invoice_number'] ?? 'Invoice');
+        $bill  = $FlipService->createBill($title, $totalAmount);
+
+        // Log response untuk debug
+        log_message('error', 'MOBILE_FLIP_BILL_RESPONSE: ' . json_encode($bill));
+
+        if (!$bill || (!isset($bill->link_url) && !isset($bill->payment_url))) {
+            $errMsg = 'Gagal membuat link pembayaran Flip.';
+            if (isset($bill->message)) $errMsg = $bill->message;
+            elseif (isset($bill->errors[0]->message)) $errMsg = $bill->errors[0]->message;
+            
+            return $this->respond(['status' => false, 'message' => $errMsg], 500);
+        }
+
+        $paymentUrl = $bill->link_url ?? $bill->payment_url;
+        $billId     = $bill->link_id  ?? $bill->id ?? null;
+
+        // Simpan info pembayaran (sebagai pending/pilihan)
+        $rentalModel = new RentalModel();
+        $rentalModel->update($rental['rental_id'], [
+            'flip_bill_id'      => $billId,
+            'metode_pembayaran' => 'Transfer (' . ($subMethod ?? 'Flip') . ')'
+        ]);
+
+        return $this->respond([
+            'status' => true,
+            'message' => 'Link pembayaran berhasil dibuat.',
+            'data' => [
+                'payment_type' => 'transfer',
+                'payment_url'  => $paymentUrl,
+                'bill_id'      => $billId
+            ]
+        ]);
+    }
+
+    private function _sendWablasMessage($phone, $message)
+    {
+        $domain = "https://solo.wablas.com"; 
+        $token  = "Iu1IqPOmzszT4MGrlgrsz4S6UbCkR1R603UD8hxT23Qz5CPe7XmiguS"; 
+
+        $curl = curl_init();
+        $data = [
+            'phone' => $phone,
+            'message' => $message,
+        ];
+
+        curl_setopt($curl, CURLOPT_HTTPHEADER, [
+            "Authorization: $token",
+            "Content-Type: application/x-www-form-urlencoded"
+        ]);
+        curl_setopt($curl, CURLOPT_URL, $domain . "/api/send-message");
+        curl_setopt($curl, CURLOPT_CUSTOMREQUEST, "POST");
+        curl_setopt($curl, CURLOPT_RETURNTRANSFER, true);
+        curl_setopt($curl, CURLOPT_POSTFIELDS, http_build_query($data));
+        curl_setopt($curl, CURLOPT_SSL_VERIFYHOST, 0);
+        curl_setopt($curl, CURLOPT_SSL_VERIFYPEER, 0);
+        
+        $result = curl_exec($curl);
+        curl_close($curl);
+        
+        return $result;
+    }
+}

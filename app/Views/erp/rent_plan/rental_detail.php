@@ -1,0 +1,1835 @@
+    <?php
+    
+    use CodeIgniter\I18n\Time;
+    use App\Models\SystemModel;
+    use App\Models\UsersModel;
+    use App\Models\TasksModel;
+    use App\Models\LanguageModel;
+    use App\Models\RentalModel;
+    use App\Models\ConstantsModel;
+    use App\Models\ProjectsModel;
+    use App\Models\TasknotesModel;
+    use App\Models\TaskfilesModel;
+    use App\Models\TrackgoalsModel;
+    use App\Models\TaskdiscussionModel;
+    use App\Models\ProductsssModel;
+
+    $SystemModel = new SystemModel();
+    $UsersModel = new UsersModel();
+    $TasksModel = new TasksModel();
+    $LanguageModel = new LanguageModel();
+    $ProjectsModel = new ProjectsModel();
+    $TasknotesModel = new TasknotesModel();
+    $ConstantsModel = new ConstantsModel();
+    $TaskfilesModel = new TaskfilesModel();
+    $RentalModel = new RentalModel();
+    $TrackgoalsModel = new TrackgoalsModel();
+    $TaskdiscussionModel = new TaskdiscussionModel();
+    $ProductsssModel = new ProductsssModel();
+
+    $session = \Config\Services::session();
+    $usession = $session->get('sup_username');
+    $router = service('router');
+    $request = \Config\Services::request();
+    $xin_system = $SystemModel->where('setting_id', 1)->first();
+    $user = $UsersModel->where('user_id', $usession['sup_user_id'])->first();
+    $locale = service('request')->getLocale();
+    $request = \Config\Services::request();
+
+    $segment_id = $request->uri->getSegment(3);
+    $task_id = udecode($segment_id);
+    $user_info  = $UsersModel->find($usession['sup_user_id']);
+    if (is_object($user_info)) $user_info = (array)$user_info;
+
+    // ── Permission block ──────────────────────────────────────────
+    $_isComp = ($user_info['user_type'] ?? '') === 'company';
+    $_isCli  = ($user_info['user_type'] ?? '') === 'customer';
+    if ($_isCli) {
+        $_rm = new \App\Models\RolesModel();
+        $_cr = $_rm->where('role_id', $user_info['user_role_id'])->first();
+        $_res = !empty($_cr['role_resources']) ? explode(',', $_cr['role_resources']) : [];
+    } else {
+        $_res = staff_role_resource();
+    }
+    $_canEdit      = $_isComp || in_array('rental3', $_res);
+    $_canExtend    = $_isComp || in_array('rental3', $_res);
+    $_canInvoice   = $_isComp || in_array('rental_det_invoice', $_res);
+    $_canDokumen   = $_isComp || in_array('rental_det_dokumen', $_res);
+    $_canHandover  = $_isComp || in_array('rental_det_handover', $_res);
+    $_canPerjanjian = $_isComp || in_array('rental_det_perjanjian', $_res);
+    $_canSeeStatus  = $_isComp || in_array('rental_det_status',  $_res);
+    $_canSeeBayar   = $_isComp || in_array('rental_det_bayar',   $_res);
+    $_canSeeDenda   = $_isComp || in_array('rental_det_denda',   $_res);
+    $_canSeeApprove = $_isComp || in_array('rental_det_approve', $_res);
+    $_canChangeStatus  = !$_isCli && ($_isComp || in_array('rental_det_status',  $_res));
+    $_canChangeBayar   = !$_isCli && ($_isComp || in_array('rental_det_bayar',   $_res));
+    $_canChangeDenda   = !$_isCli && ($_isComp || in_array('rental_det_denda',   $_res));
+    $_canChangeApprove = !$_isCli && ($_isComp || in_array('rental_det_approve', $_res));
+    // ── End Permission block ──────────────────────────────────────
+
+    // Get rental data
+    if ($user_info['user_type'] == 'staff') {
+        $rentals = $RentalModel->where('renter_id', $usession['sup_user_id'])->paginate(9);
+        $total_rentals = $RentalModel->where('renter_id', $usession['sup_user_id'])->countAllResults();
+        $pending = $RentalModel->where('renter_id', $usession['sup_user_id'])->where('status', 'pending')->countAllResults();
+        $confirmed = $RentalModel->where('renter_id', $usession['sup_user_id'])->where('status', 'confirmed')->countAllResults();
+        $completed = $RentalModel->where('renter_id', $usession['sup_user_id'])->where('status', 'completed')->countAllResults();
+        $users = $UsersModel->where('company_id', $user_info['company_id'])->where('user_type', 'staff')->findAll();
+    } else {
+        $rentals = $RentalModel->paginate(9);
+        $total_rentals = $RentalModel->countAllResults();
+        $pending = $RentalModel->where('status', 'pending')->countAllResults();
+        $confirmed = $RentalModel->where('status', 'confirmed')->countAllResults();
+        $completed = $RentalModel->where('status', 'completed')->countAllResults();
+        $users = $UsersModel->where('company_id', $user_info['company_id'])->where('user_type', 'staff')->findAll();
+    }
+
+    $products = $ProductsssModel->orderBy('product_id', 'ASC')->findAll();
+
+    $laptops = $products;
+
+    // Paths for file_ktp uploads
+    $thumbPath   = FCPATH . 'uploads/rentals/';
+    $thumbUrl    = base_url('uploads/rentals/');
+    $placeholder = base_url('assets/images/placeholder.png');
+
+    // dd($rental);
+    $laptop_id = $rental['laptop_id'] ?? null;
+    $db = \Config\Database::connect();
+
+    $laptop_info = null;
+
+    // ── PATCH: Load data hutang ──────────────────────────────────
+    use App\Models\DebtModel;
+    use App\Models\DebtInstallmentModel;
+    $DebtModel_tab        = new DebtModel();
+    $InstallmentModel_tab = new DebtInstallmentModel();
+    $InstallmentModel_tab->updateOverdue();
+    $_debt         = $DebtModel_tab->getByRental((int)$rental['rental_id']);
+    $_installments = $_debt ? $InstallmentModel_tab->getByDebt($_debt['debt_id']) : [];
+    $_debtCount    = $_debt ? count(array_filter($_installments, fn($i) => $i['status'] !== 'lunas')) : 0;
+    // ── END PATCH ────────────────────────────────────────────────
+    if ($laptop_id) {
+        try {
+            // Try the new table first
+            $laptop_info = $db->table('mas_laptop')
+                ->where('kode_laptop', $laptop_id)
+                ->orWhere('id', $laptop_id)
+                ->get()
+                ->getRowArray();
+        } catch (\Throwable $e) {
+        }
+    }
+
+    // Fallback to the old table for older rent plans
+    if (!$laptop_info) {
+        $laptop_info = $ProductsssModel->where('product_id', $laptop_id)->first();
+    }
+
+    // Create a crash-proof display name
+    $safe_laptop_name = $laptop_info['nama_laptop'] ?? $laptop_info['product_name'] ?? 'Unknown Laptop / Deleted';
+
+
+    // List jaminan - ambil berdasarkan company yang memiliki data
+    $jaminan_company_id = $user_info['user_type'] === 'staff'
+        ? $user_info['company_id']
+        : ($user_info['user_type'] === 'customer'
+            ? $user_info['company_id']  // customer punya company_id = perusahaan pemilik
+            : $usession['sup_user_id']); // company login langsung
+
+    $jaminan_pribadi = $ConstantsModel
+        ->where('company_id', $jaminan_company_id)
+        ->where('type', 'guarantee')
+        ->where('field_one', 'pribadi')
+        ->orderBy('constants_id', 'ASC')
+        ->findAll();
+
+    $jaminan_perusahaan = $ConstantsModel
+        ->where('company_id', $jaminan_company_id)
+        ->where('type', 'guarantee')
+        ->where('field_one', 'perusahaan')
+        ->orderBy('constants_id', 'ASC')
+        ->findAll();
+
+    $user_info = $UsersModel->where('user_id', $usession['sup_user_id'])->first();
+    if ($user_info['user_type'] == 'staff') {
+        $projects = $ProjectsModel->where('company_id', $user_info['company_id'])->findAll();
+        $task_data = $TasksModel->where('company_id', $user_info['company_id'])->where('task_id', $task_id)->first();
+        $staff_info = $UsersModel->where('company_id', $user_info['company_id'])->where('user_type', 'staff')->findAll();
+        $track_goals = $TrackgoalsModel->where('company_id', $user_info['company_id'])->orderBy('tracking_id', 'ASC')->findAll();
+    } else {
+        $projects = $ProjectsModel->where('company_id', $usession['sup_user_id'])->findAll();
+        $task_data = $TasksModel->where('company_id', $usession['sup_user_id'])->where('task_id', $task_id)->first();
+        $staff_info = $UsersModel->where('company_id', $usession['sup_user_id'])->where('user_type', 'staff')->findAll();
+        $track_goals = $TrackgoalsModel->where('company_id', $usession['sup_user_id'])->orderBy('tracking_id', 'ASC')->findAll();
+    }
+
+    $user_info = $UsersModel->where('user_id', $usession['sup_user_id'])->first();
+
+    ?>
+
+    <div class="row">
+        <div class="col-lg-4">
+            <div class="card hdd-right-inner">
+                <div class="card-header">
+                    <h5>
+                        Rental Details
+                    </h5>
+                </div>
+                <form action="<?= site_url('erp/rentals/update_status/' . $rental['rental_id']) ?>"
+                    name="update_rental_status"
+                    id="update_rental_status"
+                    autocomplete="off"
+                    method="post"
+                    accept-charset="utf-8">
+
+                    <?= csrf_field() ?>
+                    <?php if (session()->getFlashdata('success')): ?>
+                        <div class="alert alert-success mt-2 mr-2 ml-2"><?= session()->getFlashdata('success') ?></div>
+                    <?php endif; ?>
+                    <?php if (session()->getFlashdata('error')): ?>
+                        <div class="alert alert-danger mt-2 mr-2 ml-2"><?= session()->getFlashdata('error') ?></div>
+                    <?php endif; ?>
+                    <div class="card-body">
+                        <div class="row justify-content-md-center">
+                            <!-- <div class="col-md-12">
+                            <div class="form-group">
+                                <label for="status">Progress</label>
+                                <input type="hidden" id="progres_val" name="progres_val" value="0">
+                                <span class="irs js-irs-0 irs-with-grid"><span class="irs"><span class="irs-line" tabindex="-1"><span class="irs-line-left"></span><span class="irs-line-mid"></span><span class="irs-line-right"></span></span><span class="irs-min" style="visibility: hidden;">0</span><span class="irs-max" style="visibility: visible;">100</span><span class="irs-from" style="visibility: hidden;">0</span><span class="irs-to" style="visibility: hidden;">0</span><span class="irs-single" style="left: 0%;">0</span></span><span class="irs-grid" style="width: 95.3351%; left: 2.23247%;"><span class="irs-grid-pol" style="left: 0%"></span><span class="irs-grid-text js-grid-text-0" style="left: 0%; margin-left: -1.69469%;">0</span><span class="irs-grid-pol small" style="left: 20%"></span><span class="irs-grid-pol small" style="left: 15%"></span><span class="irs-grid-pol small" style="left: 10%"></span><span class="irs-grid-pol small" style="left: 5%"></span><span class="irs-grid-pol" style="left: 25%"></span><span class="irs-grid-text js-grid-text-1" style="left: 25%; visibility: visible; margin-left: -2.46686%;">25</span><span class="irs-grid-pol small" style="left: 45%"></span><span class="irs-grid-pol small" style="left: 40%"></span><span class="irs-grid-pol small" style="left: 35%"></span><span class="irs-grid-pol small" style="left: 30%"></span><span class="irs-grid-pol" style="left: 50%"></span><span class="irs-grid-text js-grid-text-2" style="left: 50%; visibility: visible; margin-left: -2.4942%;">50</span><span class="irs-grid-pol small" style="left: 70%"></span><span class="irs-grid-pol small" style="left: 65%"></span><span class="irs-grid-pol small" style="left: 60%"></span><span class="irs-grid-pol small" style="left: 55%"></span><span class="irs-grid-pol" style="left: 75%"></span><span class="irs-grid-text js-grid-text-3" style="left: 75%; visibility: visible; margin-left: -2.40991%;">75</span><span class="irs-grid-pol small" style="left: 95%"></span><span class="irs-grid-pol small" style="left: 90%"></span><span class="irs-grid-pol small" style="left: 85%"></span><span class="irs-grid-pol small" style="left: 80%"></span><span class="irs-grid-pol" style="left: 100%"></span><span class="irs-grid-text js-grid-text-4" style="left: 100%; margin-left: -4.01782%;">100</span></span><span class="irs-bar" style="left: 2.33247%; width: 0%;"></span><span class="irs-bar-edge"></span><span class="irs-shadow shadow-single" style="display: none;"></span><span class="irs-slider single" style="left: 0%;"></span></span><input type="text" id="range_grid" class="irs-hidden-input" readonly="">
+                            </div>
+                        </div> -->
+                            <div class="col-md-12">
+                                <div class="form-group">
+                                    <label class="d-flex justify-content-between align-items-center mb-1">
+                                        <span>Progress Sewa</span>
+                                        <small class="text-muted">
+                                            Hari ke-<strong><?= $rental['progress_day'] ?></strong> dari <strong><?= $totalHari ?></strong> hari
+                                        </small>
+                                    </label>
+                                    <?php
+                                        $pct = $totalHari > 0 ? min(100, round(($rental['progress_day'] / $totalHari) * 100)) : 0;
+                                        $barColor = $pct >= 100 ? '#28a745' : ($pct >= 70 ? '#fd7e14' : '#4680ff');
+                                    ?>
+                                    <div style="background:#e9ecef;border-radius:99px;height:10px;overflow:hidden;position:relative;">
+                                        <div style="width:<?= $pct ?>%;background:<?= $barColor ?>;height:100%;border-radius:99px;transition:width .4s ease;"></div>
+                                    </div>
+                                    <div class="d-flex justify-content-between mt-1">
+                                        <small style="color:#94a3b8;">Hari 1</small>
+                                        <small style="color:<?= $barColor ?>;font-weight:700;"><?= $pct ?>%</small>
+                                        <small style="color:#94a3b8;">Hari <?= $totalHari ?></small>
+                                    </div>
+                                </div>
+                            </div>
+                            <style>
+                            .sc-wrap { display:flex;flex-direction:column;gap:10px;margin-bottom:4px; }
+                            .sc-card {
+                              border:1px solid #e9ecef;border-radius:10px;padding:12px 14px;background:#fff;
+                            }
+                            .sc-label {
+                              font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:.6px;
+                              color:#94a3b8;margin-bottom:8px;display:flex;align-items:center;gap:5px;
+                            }
+                            .sc-options { display:flex;gap:6px;flex-wrap:wrap; }
+                            .sc-btn {
+                              flex:1;min-width:0;padding:8px 6px;border-radius:8px;
+                              border:1.5px solid #e2e8f0;background:#f8fafc;
+                              font-size:12px;font-weight:600;color:#64748b;
+                              cursor:pointer;transition:all .15s;user-select:none;
+                              display:flex;align-items:center;justify-content:center;gap:5px;
+                              text-align:center;
+                            }
+                            .sc-btn:hover { border-color:#cbd5e1;background:#f1f5f9;color:#1e293b; }
+                            .sc-btn.sc-green  { background:#f0fdf4;border-color:#22c55e;color:#16a34a; }
+                            .sc-btn.sc-red    { background:#fef2f2;border-color:#ef4444;color:#dc2626; }
+                            .sc-btn.sc-blue   { background:#eff6ff;border-color:#3b82f6;color:#2563eb; }
+                            .sc-btn.sc-yellow { background:#fffbeb;border-color:#f59e0b;color:#d97706; }
+                            .sc-btn.sc-purple { background:#faf5ff;border-color:#a855f7;color:#9333ea; }
+                            .sc-btn.sc-gray   { background:#f1f5f9;border-color:#94a3b8;color:#475569; }
+                            .sc-saving { font-size:10px;color:#94a3b8;margin-top:6px;min-height:14px;transition:opacity .3s; }
+                            </style>
+
+                            <?php
+                              $_bayar   = $rental['status_pembayaran'] ?? 'belum';
+                              $_denda   = $rental['status_denda']      ?? 'no';
+                              $_approve = $rental['status_approve']    ?? 'pending';
+                              $_sts     = $rental['status']            ?? 'pending';
+                            ?>
+                            <div class="sc-wrap">
+
+                              <!-- Pembayaran -->
+                              <?php if ($_canSeeBayar): ?>
+                              <div class="sc-card">
+                                <div class="sc-label"><i class="feather icon-credit-card" style="width:12px;height:12px;"></i> Status Pembayaran</div>
+                                <div class="sc-options" id="sg-pembayaran"<?= !$_canChangeBayar ? ' style="pointer-events:none;opacity:.6;"' : '' ?>>
+                                  <div class="sc-btn <?= $_bayar === 'belum' ? 'sc-yellow' : '' ?>"
+                                       onclick="autoSaveSg('pembayaran','belum',this,'sc-yellow')">
+                                    <i class="feather icon-clock" style="width:12px;height:12px;"></i> Belum Bayar
+                                  </div>
+                                  <div class="sc-btn <?= $_bayar === 'sudah' ? 'sc-green' : '' ?>"
+                                       onclick="autoSaveSg('pembayaran','sudah',this,'sc-green')">
+                                    <i class="feather icon-check-circle" style="width:12px;height:12px;"></i> Lunas
+                                  </div>
+                                </div>
+                                <div class="sc-saving" id="save-pembayaran"></div>
+                              </div>
+                              <?php endif; ?>
+
+                              <!-- Denda -->
+                              <?php if ($_canSeeDenda): ?>
+                              <div class="sc-card">
+                                <div class="sc-label"><i class="feather icon-alert-triangle" style="width:12px;height:12px;"></i> Status Denda</div>
+                                <div class="sc-options" id="sg-denda"<?= !$_canChangeDenda ? ' style="pointer-events:none;opacity:.6;"' : '' ?>>
+                                  <div class="sc-btn <?= $_denda === 'no' ? 'sc-green' : '' ?>"
+                                       onclick="autoSaveSg('denda','no',this,'sc-green')">
+                                    <i class="feather icon-shield" style="width:12px;height:12px;"></i> Aman
+                                  </div>
+                                  <div class="sc-btn <?= $_denda === 'yes' ? 'sc-red' : '' ?>"
+                                       onclick="autoSaveSg('denda','yes',this,'sc-red')">
+                                    <i class="feather icon-alert-triangle" style="width:12px;height:12px;"></i> Kena Denda
+                                  </div>
+                                </div>
+                                <div class="sc-saving" id="save-denda"></div>
+                              </div>
+                              <?php endif; ?>
+
+                              <!-- Approve -->
+                              <?php if ($_canSeeApprove): ?>
+                              <div class="sc-card">
+                                <div class="sc-label"><i class="feather icon-user-check" style="width:12px;height:12px;"></i> Status Approve</div>
+                                <div class="sc-options" id="sg-approve"<?= !$_canChangeApprove ? ' style="pointer-events:none;opacity:.6;"' : '' ?>>
+                                  <div class="sc-btn <?= $_approve === 'pending' ? 'sc-gray' : '' ?>"
+                                       onclick="autoSaveSg('approve','pending',this,'sc-gray')">
+                                    <i class="feather icon-clock" style="width:12px;height:12px;"></i> Pending
+                                  </div>
+                                  <div class="sc-btn <?= $_approve === 'disetujui' ? 'sc-blue' : '' ?>"
+                                       onclick="autoSaveSg('approve','disetujui',this,'sc-blue')">
+                                    <i class="feather icon-user-check" style="width:12px;height:12px;"></i> Disetujui
+                                  </div>
+                                </div>
+                                <div class="sc-saving" id="save-approve"></div>
+                              </div>
+                              <?php endif; ?>
+
+                              <!-- Status Rental -->
+                              <?php if ($_canSeeStatus): ?>
+                              <div class="sc-card">
+                                <div class="sc-label"><i class="feather icon-tag" style="width:12px;height:12px;"></i> Status Rental</div>
+                                <div class="sc-options" id="sg-status" style="flex-wrap:wrap;<?= !$_canChangeStatus ? 'pointer-events:none;opacity:.6;' : '' ?>">
+                                  <div class="sc-btn <?= $_sts === 'new' ? 'sc-blue' : '' ?>" onclick="autoSaveSg('status','new',this,'sc-blue')" style="flex:none;min-width:80px;">
+                                    <i class="feather icon-star" style="width:12px;height:12px;"></i> New
+                                  </div>
+                                  <div class="sc-btn <?= $_sts === 'pending' ? 'sc-yellow' : '' ?>" onclick="autoSaveSg('status','pending',this,'sc-yellow')" style="flex:none;min-width:80px;">
+                                    <i class="feather icon-clock" style="width:12px;height:12px;"></i> Pending
+                                  </div>
+                                  <div class="sc-btn <?= $_sts === 'confirmed' ? 'sc-green' : '' ?>" onclick="autoSaveSg('status','confirmed',this,'sc-green')" style="flex:none;min-width:80px;">
+                                    <i class="feather icon-check" style="width:12px;height:12px;"></i> Aktif
+                                  </div>
+                                  <div class="sc-btn <?= $_sts === 'masalah' ? 'sc-red' : '' ?>" onclick="autoSaveSg('status','masalah',this,'sc-red')" style="flex:none;min-width:80px;">
+                                    <i class="feather icon-alert-circle" style="width:12px;height:12px;"></i> Masalah
+                                  </div>
+                                  <div class="sc-btn <?= $_sts === 'completed' ? 'sc-purple' : '' ?>" onclick="autoSaveSg('status','completed',this,'sc-purple')" style="flex:none;min-width:80px;">
+                                    <i class="feather icon-archive" style="width:12px;height:12px;"></i> Selesai
+                                  </div>
+                                </div>
+                                <div class="sc-saving" id="save-status"></div>
+                              </div>
+                              <?php endif; ?>
+
+                            </div><!-- end sc-wrap -->
+
+                            <script>
+                            var _sgState = {
+                              pembayaran: '<?= $_bayar ?>',
+                              denda:      '<?= $_denda ?>',
+                              approve:    '<?= $_approve ?>',
+                              status:     '<?= $_sts ?>'
+                            };
+                            var _rentalId = '<?= $rental["rental_id"] ?>';
+
+                            function autoSaveSg(field, val, el, cls) {
+                              // Reset all btn - remove active color class
+                              var ac = ['sc-green','sc-red','sc-blue','sc-yellow','sc-purple','sc-gray'];
+                              el.closest('.sc-options').querySelectorAll('.sc-btn').forEach(function(b) {
+                                ac.forEach(function(a){ b.classList.remove(a); });
+                              });
+                              el.classList.add(cls);
+                              _sgState[field] = val;
+
+                              // Show saving
+                              var saveEl = document.getElementById('save-' + field);
+                              saveEl.innerHTML = '<i class="fas fa-spinner fa-spin mr-1"></i> Menyimpan...';
+
+                              // AJAX save
+                              var data = {
+                                status:             _sgState.status,
+                                status_pembayaran:  _sgState.pembayaran,
+                                status_denda:       _sgState.denda,
+                                status_approve:     _sgState.approve
+                              };
+                              data[$('input[name="<?= csrf_token() ?>"]').attr('name') || 'csrf_token'] =
+                                $('input[name="<?= csrf_token() ?>"]').val() || '<?= csrf_hash() ?>';
+
+                              $.post('<?= site_url("erp/rentals/update_status/" . $rental["rental_id"]) ?>',
+                                data, function(res) {
+                                  if (res.error === '' || !res.error) {
+                                    saveEl.innerHTML = '<i class="feather icon-check" style="width:11px;height:11px;color:#22c55e;"></i> Tersimpan';
+                                    setTimeout(function(){ saveEl.innerHTML=''; }, 2000);
+                                  } else {
+                                    saveEl.innerHTML = '<span style="color:#ef4444;"><i class="feather icon-x" style="width:11px;height:11px;"></i> Gagal</span>';
+                                  }
+                                  if (res.csrf_hash) {
+                                    $('input[name="<?= csrf_token() ?>"]').val(res.csrf_hash);
+                                  }
+                                }, 'json'
+                              ).fail(function() {
+                                saveEl.innerHTML = '<span style="color:#ef4444;"><i class="feather icon-x" style="width:11px;height:11px;"></i> Error</span>';
+                              });
+                            }
+                            </script>
+                        </div>
+                    </div>
+
+                </form>
+            </div>
+        </div>
+        <div class="col-lg-8">
+            <div class="bg-light card mb-2">
+                <div class="card-body">
+                    <ul class="nav nav-pills mb-0" style="display: flex; flex-wrap: wrap; gap: 5px;">
+                        <li class="nav-item mb-2">
+                            <a href="#pills-overview" data-toggle="tab" class="btn btn-shadow btn-secondary text-uppercase active">
+                                Overview
+                            </a>
+                        </li>
+                        <?php if ($_canEdit): ?>
+                        <li class="nav-item mb-2">
+                            <a href="#pills-edit" data-toggle="tab" class="btn btn-shadow btn-secondary text-uppercase">
+                                Edit
+                            </a>
+                        </li>
+                        <?php endif; ?>
+                        <?php if ($_canExtend): ?>
+                        <li class="nav-item mb-2">
+                            <a href="#pills-extend" data-toggle="tab" class="btn btn-shadow btn-secondary text-uppercase">
+                                Rental Extend
+                            </a>
+                        </li>
+                        <?php endif; ?>
+                        <?php if ($_canInvoice): ?>
+                        <li class="nav-item mb-2">
+                            <a href="<?= site_url('erp/rentals/invoice/' . $rental['rental_id']) ?>" class="btn btn-shadow btn-secondary text-uppercase">
+                                Invoice
+                            </a>
+                        </li>
+                        <?php endif; ?>
+                        <?php if ($_canDokumen): ?>
+                        <li class="nav-item mb-2">
+                            <a href="#pills-dokumen" data-toggle="tab" class="btn btn-shadow btn-secondary text-uppercase">
+                                <i class="feather icon-file-text mr-1"></i> View Dokumen
+                            </a>
+                        </li>
+                        <li class="nav-item mb-2">
+                            <button type="button" class="btn btn-shadow btn-secondary text-uppercase" data-toggle="modal" data-target="#editDokumenModal">
+                                <i class="feather icon-edit mr-1"></i> Edit Dokumen
+                            </button>
+                        </li>
+                        <?php endif; ?>
+                        <?php if ($_canPerjanjian): ?>
+                        <li class="nav-item mb-2">
+                            <a href="<?= site_url('erp/rentals/agreement/' . $rental['rental_id']) ?>" target="_blank" class="btn btn-shadow btn-secondary text-uppercase">
+                                <i class="feather icon-file-minus mr-1"></i> Perjanjian Sewa
+                            </a>
+                        </li>
+                        <li class="nav-item mb-2">
+                            <a href="<?= site_url('erp/rentals/sp1/' . $rental['rental_id']) ?>" target="_blank" class="btn btn-shadow btn-secondary text-uppercase">
+                                <i class="feather icon-alert-triangle mr-1"></i> SP-1
+                            </a>
+                        </li>
+                        <li class="nav-item mb-2">
+                            <a href="<?= site_url('erp/rentals/sp3/' . $rental['rental_id']) ?>" target="_blank" class="btn btn-shadow btn-secondary text-uppercase">
+                                <i class="feather icon-alert-octagon mr-1"></i> SP-3 / Somasi
+                            </a>
+                        </li>
+                        <!-- TAB HUTANG -->
+                        <li class="nav-item mb-2">
+                            <a href="#pills-hutang" data-toggle="tab" class="btn btn-shadow btn-secondary text-uppercase <?= $_debt ? 'btn-danger' : '' ?>">
+                                <i class="feather icon-alert-circle mr-1"></i> Hutang
+                                <?php if (!empty($_debtCount) && $_debtCount > 0): ?>
+                                <span class="badge badge-light ml-1" style="font-size:10px;"><?= $_debtCount ?></span>
+                                <?php endif; ?>
+                            </a>
+                        </li>
+                        <?php endif; ?>
+                    </ul>
+                </div>
+            </div>
+
+            <div class="card">
+                <!-- <div class="card-header">
+                <h5>Nama Pelanggan: <?= esc(($rental['first_name'] ?? '') . ' ' . ($rental['last_name'] ?? '')) ?></h5>
+            </div> -->
+                <div class="tab-content" id="pills-tabContent">
+                    <div class="tab-pane fade active show" id="pills-overview" role="tabpanel" aria-labelledby="pills-overview-tab">
+                        <div class="card-body" style="padding:20px;">
+                        <?php
+                        $startDate = new Time($rental['invoice_date']);
+                        $endDate   = new Time($rental['invoice_due_date']);
+                        $totalHari = abs($startDate->difference($endDate)->getDays());
+                        $isPaid    = ($rental['status_pembayaran'] ?? '') === 'sudah';
+                        ?>
+                        <style>
+                        .ov-section { margin-bottom:18px; }
+                        .ov-section-title { font-size:10px; font-weight:700; text-transform:uppercase; letter-spacing:1px; color:#94a3b8; margin-bottom:10px; display:flex; align-items:center; gap:6px; }
+                        .ov-grid { display:grid; grid-template-columns:1fr 1fr; gap:10px; }
+                        .ov-item { background:#f8fafc; border:1px solid #e9ecef; border-radius:8px; padding:10px 14px; }
+                        .ov-item .lbl { font-size:10px; font-weight:600; color:#94a3b8; text-transform:uppercase; letter-spacing:.5px; margin-bottom:3px; }
+                        .ov-item .val { font-size:13px; font-weight:600; color:#1e293b; }
+                        .ov-item.full { grid-column:1/-1; }
+                        .ov-badge { display:inline-block; padding:2px 10px; border-radius:20px; font-size:11px; font-weight:700; }
+                        </style>
+
+                        <!-- Identitas -->
+                        <div class="ov-section">
+                            <div class="ov-section-title"><i class="feather icon-user" style="width:14px;"></i> Identitas Penyewa</div>
+                            <div class="ov-grid">
+                                <div class="ov-item full">
+                                    <div class="lbl"><?= $rental['jenis_sewa'] === 'pribadi' ? 'Nama Pelanggan' : 'Nama Perusahaan' ?></div>
+                                    <div class="val" style="font-size:15px;"><?= esc($rental['jenis_sewa'] === 'pribadi' ? $rental['nama_pribadi'] : $rental['nama_perusahaan']) ?></div>
+                                </div>
+                                <div class="ov-item">
+                                    <div class="lbl"><?= $rental['jenis_sewa'] === 'pribadi' ? 'NIK' : 'NPWP' ?></div>
+                                    <div class="val"><?= esc($rental['jenis_sewa'] === 'pribadi' ? ($rental['nik_pribadi'] ?? '-') : ($rental['npwp'] ?? '-')) ?></div>
+                                </div>
+                                <div class="ov-item">
+                                    <div class="lbl">WhatsApp</div>
+                                    <div class="val"><?= esc($rental['whatsapp'] ?? '-') ?></div>
+                                </div>
+                                <div class="ov-item">
+                                    <div class="lbl">Alamat KTP</div>
+                                    <div class="val" style="font-size:12px;"><?= esc($rental['provinsi_ktp'] ?? '') ?><?= !empty($rental['kabupaten_ktp']) ? ', '.esc($rental['kabupaten_ktp']) : '' ?><?= !empty($rental['kecamatan_ktp']) ? ', '.esc($rental['kecamatan_ktp']) : '' ?></div>
+                                </div>
+                                <div class="ov-item">
+                                    <div class="lbl">Alamat Domisili</div>
+                                    <div class="val" style="font-size:12px;"><?= esc($rental['provinsi_current'] ?? '') ?><?= !empty($rental['kabupaten_current']) ? ', '.esc($rental['kabupaten_current']) : '' ?><?= !empty($rental['kecamatan_current']) ? ', '.esc($rental['kecamatan_current']) : '' ?></div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Detail Sewa -->
+                        <div class="ov-section">
+                            <div class="ov-section-title"><i class="feather icon-monitor" style="width:14px;"></i> Detail Sewa</div>
+                            <div class="ov-grid">
+                                <div class="ov-item full">
+                                    <div class="lbl">Laptop</div>
+                                    <div class="val"><?= esc($safe_laptop_name) ?></div>
+                                </div>
+                                <div class="ov-item">
+                                    <div class="lbl">Invoice Number</div>
+                                    <div class="val" style="font-size:11.5px;"><?= esc($rental['invoice_number']) ?></div>
+                                </div>
+                                <div class="ov-item">
+                                    <div class="lbl">Jenis Penyewa</div>
+                                    <div class="val" style="text-transform:capitalize;"><?= esc($rental['jenis_sewa']) ?></div>
+                                </div>
+                                <div class="ov-item">
+                                    <div class="lbl">Tanggal Mulai</div>
+                                    <div class="val"><?= !empty($rental['invoice_date']) ? date('d M Y', strtotime($rental['invoice_date'])) : '-' ?></div>
+                                </div>
+                                <div class="ov-item">
+                                    <div class="lbl">Tanggal Selesai</div>
+                                    <div class="val"><?= !empty($rental['invoice_due_date']) ? date('d M Y', strtotime($rental['invoice_due_date'])) : '-' ?></div>
+                                </div>
+                                <div class="ov-item">
+                                    <div class="lbl">Jumlah Unit</div>
+                                    <div class="val"><?= esc($rental['total_laptop']) ?> unit</div>
+                                </div>
+                                <div class="ov-item">
+                                    <div class="lbl">Durasi</div>
+                                    <div class="val"><?= $totalHari ?> hari</div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Harga & Status -->
+                        <div class="ov-section">
+                            <div class="ov-section-title"><i class="feather icon-dollar-sign" style="width:14px;"></i> Harga & Status</div>
+                            <div class="ov-grid">
+                                <div class="ov-item full" style="background:<?= $isPaid ? '#f0fdf4' : '#fef2f2' ?>;border-color:<?= $isPaid ? '#86efac' : '#fca5a5' ?>;">
+                                    <div class="lbl">Total Biaya</div>
+                                    <div class="val" style="font-size:18px;color:<?= $isPaid ? '#16a34a' : '#dc2626' ?>;">Rp <?= number_format($totalPrice, 0, ',', '.') ?></div>
+                                </div>
+                                <div class="ov-item">
+                                    <div class="lbl">Status Pembayaran</div>
+                                    <div class="val">
+                                        <?php if ($isPaid): ?>
+                                        <span class="ov-badge" style="background:#dcfce7;color:#16a34a;">✓ Lunas</span>
+                                        <?php else: ?>
+                                        <span class="ov-badge" style="background:#fef2f2;color:#dc2626;">✗ Belum Lunas</span>
+                                        <?php endif; ?>
+                                    </div>
+                                </div>
+                                <div class="ov-item">
+                                    <div class="lbl">Status Denda</div>
+                                    <div class="val">
+                                        <?php if (($rental['status_denda'] ?? '') === 'yes'): ?>
+                                        <span class="ov-badge" style="background:#fef2f2;color:#dc2626;">⚠ Kena Denda</span>
+                                        <?php else: ?>
+                                        <span class="ov-badge" style="background:#f0fdf4;color:#16a34a;">✓ Aman</span>
+                                        <?php endif; ?>
+                                    </div>
+                                </div>
+                                <div class="ov-item">
+                                    <div class="lbl">Status Approval</div>
+                                    <div class="val" style="text-transform:capitalize;"><?= esc($rental['status_approve'] ?? 'pending') ?></div>
+                                </div>
+                                <div class="ov-item">
+                                    <div class="lbl">Status Rental</div>
+                                    <div class="val" style="text-transform:capitalize;"><?= esc($rental['status'] ?? '-') ?></div>
+                                </div>
+                                <?php if (!empty($rental['notes'])): ?>
+                                <div class="ov-item full">
+                                    <div class="lbl">Catatan</div>
+                                    <div class="val" style="font-weight:400;"><?= esc($rental['notes']) ?></div>
+                                </div>
+                                <?php endif; ?>
+                            </div>
+                        </div>
+
+                        </div>
+                    </div><!-- end pills-overview -->
+
+                    <!-- View Dokumen Tab -->
+                    <div class="tab-pane fade" id="pills-dokumen" role="tabpanel">
+                        <div class="card-body" style="padding:20px;">
+                        <?php
+                        // Data dokumen: label => [file_lokal, gdrive_id]
+                        $isPribadi = ($rental['jenis_sewa'] ?? 'pribadi') === 'pribadi';
+                        $docFiles2 = [
+                          'KTP' => ['file' => $rental['file_ktp'] ?? '', 'gdrive' => $rental['gdrive_ktp_id'] ?? ''],
+                        ];
+
+                        if (!$isPribadi) {
+                          $docFiles2['NPWP']     = ['file' => $rental['file_npwp'] ?? '', 'gdrive' => $rental['gdrive_npwp_id'] ?? ''];
+                          $docFiles2['PO']       = ['file' => $rental['file_po']   ?? '', 'gdrive' => $rental['gdrive_po_id']   ?? ''];
+                          $docFiles2['Domisili'] = ['file' => $rental['domisili']  ?? '', 'gdrive' => $rental['gdrive_domisili_id'] ?? ''];
+                        }
+
+                        // Add Jaminan (Pribadi: 3, Perusahaan: 2)
+                        $maxJam = $isPribadi ? 3 : 2;
+                        foreach ($jaminanNames as $index => $name) {
+                          if ($index >= $maxJam) break;
+                          $jNum = $index + 1;
+                          $colLocal  = "foto_jaminan$jNum";
+                          $colGdrive = "gdrive_jaminan{$jNum}_id";
+                          $docFiles2[$name] = ['file' => $rental[$colLocal] ?? '', 'gdrive' => $rental[$colGdrive] ?? ''];
+                        }
+                        $baseRentals2 = base_url('uploads/rentals/');
+                        $imgExts2 = ['jpg','jpeg','png','gif','webp'];
+                        ?>
+                        <div class="row">
+                          <?php foreach ($docFiles2 as $label => $doc):
+                            $file      = trim($doc['file'] ?? '');
+                            $gdriveId  = trim($doc['gdrive'] ?? '');
+                            $hasGdrive = !empty($gdriveId);
+                            $hasLocal  = !empty($file);
+                            $ext2      = $hasLocal ? strtolower(pathinfo($file, PATHINFO_EXTENSION)) : '';
+                            $localUrl  = $hasLocal ? $baseRentals2 . $file : '';
+                            $gdrivePreview = $hasGdrive ? 'https://drive.google.com/file/d/' . esc($gdriveId, 'attr') . '/preview' : '';
+                            $gdriveView    = $hasGdrive ? 'https://drive.google.com/file/d/' . esc($gdriveId, 'attr') . '/view' : '';
+                            
+                            // Determine view URL and type
+                            if ($hasGdrive) {
+                                $viewUrl = $gdrivePreview;
+                                $isFrame = true;
+                                $downloadUrl = $gdriveView;
+                            } else {
+                                $viewUrl = $localUrl;
+                                $isFrame = ($ext2 === 'pdf');
+                                $downloadUrl = $localUrl;
+                            }
+                          ?>
+                          <div class="col-md-4 mb-3">
+                            <div style="border:1px solid #e9ecef;border-radius:10px;overflow:hidden;">
+                              <!-- Header -->
+                              <div style="background:#f8fafc;padding:8px 14px;border-bottom:1px solid #e9ecef;display:flex;align-items:center;justify-content:space-between;">
+                                <span style="font-weight:700;font-size:12px;"><?= $label ?></span>
+                              </div>
+
+                              <!-- Preview Area (Static for grid) -->
+                              <div style="height:200px;background:#f8fafc;display:flex;align-items:center;justify-content:center;overflow:hidden;position:relative;">
+                                <?php if ($hasGdrive): ?>
+                                    <!-- Gunakan iframe preview agar isi gambar dari GDrive tetap terlihat secara visual -->
+                                    <div style="width:100%;height:100%;position:relative;overflow:hidden;cursor:pointer;" 
+                                         onclick="viewDocument('<?= esc($viewUrl, 'js') ?>', '<?= esc($label, 'js') ?>', true)">
+                                        <!-- Margin-top negatif untuk menghilangkan header Google Drive yang mengganggu di preview kecil -->
+                                        <iframe src="<?= $gdrivePreview ?>" 
+                                                style="width:100%;height:320px;border:none;margin-top:-60px;pointer-events:none;" 
+                                                scrolling="no">
+                                        </iframe>
+                                        <!-- Overlay transparan agar seluruh area kartu bisa diklik untuk membuka modal popup -->
+                                        <div style="position:absolute;inset:0;z-index:2;background:transparent;"></div>
+                                    </div>
+                                <?php elseif ($hasLocal && in_array($ext2, $imgExts2)): ?>
+                                    <img src="<?= esc($localUrl, 'attr') ?>" 
+                                         style="width:100%;height:100%;object-fit:cover;cursor:pointer;"
+                                         onclick="viewDocument('<?= esc($viewUrl, 'js') ?>', '<?= esc($label, 'js') ?>', <?= $isFrame ? 'true' : 'false' ?>)"
+                                         onerror="this.style.display='none';this.nextElementSibling.style.display='flex'">
+                                    <div style="display:none;text-align:center;color:#94a3b8;flex-direction:column;align-items:center;justify-content:center;">
+                                        <i class="feather icon-alert-circle" style="font-size:2rem;color:#e74c3c;"></i>
+                                        <p style="font-size:11px;margin-top:6px;">File tidak ditemukan</p>
+                                    </div>
+                                <?php elseif ($hasLocal && $ext2 === 'pdf'): ?>
+                                    <div style="text-align:center;color:#ff4d4d;cursor:pointer;width:100%;height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;"
+                                         onclick="viewDocument('<?= esc($viewUrl, 'js') ?>', '<?= esc($label, 'js') ?>', true)">
+                                        <i class="feather icon-file-text" style="font-size:3rem;"></i>
+                                        <p style="font-size:11px;margin-top:6px;font-weight:600;">File PDF</p>
+                                    </div>
+                                <?php else: ?>
+                                    <div style="text-align:center;color:#94a3b8;display:flex;flex-direction:column;align-items:center;justify-content:center;">
+                                        <i class="feather icon-upload" style="font-size:2.5rem;"></i>
+                                        <p style="font-size:11px;margin-top:6px;">Belum diupload</p>
+                                    </div>
+                                <?php endif; ?>
+                              </div>
+
+                              <!-- Action Buttons -->
+                              <div style="padding:8px;border-top:1px solid #e9ecef;display:flex;gap:6px;justify-content:flex-end;">
+                                <?php if ($hasGdrive || $hasLocal): ?>
+                                  <button type="button" 
+                                          class="btn btn-sm btn-outline-primary" 
+                                          style="font-size:11px;"
+                                          onclick="viewDocument('<?= esc($viewUrl, 'js') ?>', '<?= esc($label, 'js') ?>', <?= ($hasGdrive || $isFrame) ? 'true' : 'false' ?>)">
+                                    <i class="feather icon-eye"></i> Lihat
+                                  </button>
+                                  <a href="<?= esc($downloadUrl, 'attr') ?>" 
+                                     target="_blank" 
+                                     <?= !$hasGdrive ? 'download' : '' ?>
+                                     class="btn btn-sm btn-outline-secondary" 
+                                     style="font-size:11px;">
+                                    <i class="feather icon-download"></i> Download
+                                  </a>
+                                <?php endif; ?>
+                              </div>
+                            </div>
+                          </div>
+                          <?php endforeach; ?>
+                        </div>
+                        </div>
+                    </div><!-- end pills-dokumen -->
+
+                    <?php if (session('errors')): ?>
+                        <div class="alert alert-danger">
+                            <?php foreach (session('errors') as $error): ?>
+                                <?= $error ?><br>
+                            <?php endforeach ?>
+                        </div>
+                    <?php endif ?>
+
+                    <?php if (session('error')): ?>
+                        <div class="alert alert-danger">
+                            <?= session('error') ?>
+                        </div>
+                    <?php endif ?>
+
+                    <div class="tab-pane fade" id="pills-edit" role="tabpanel" aria-labelledby="pills-edit-tab">
+                        <form action="<?= site_url('erp/rentals/update/' . $rental['rental_id']) ?>" name="update_rental" id="update_rental_form" method="post" autocomplete="off" accept-charset="utf-8">
+                            <input type="hidden" name="csrf_token" value="<?= csrf_hash() ?>">
+                            <input type="hidden" name="rental_id" value="<?= esc($rental['rental_id']) ?>">
+
+                            <div class="card-body">
+                                <div class="row">
+                                    <!-- Invoice Information -->
+                                    <div class="col-md-4">
+                                        <div class="form-group">
+                                            <label for="order_number">Invoice Number<span class="text-danger">*</span></label>
+                                            <input class="form-control" placeholder="Order Number" name="order_number" type="text" readonly value="<?= esc($rental['invoice_number']) ?>">
+                                        </div>
+                                    </div>
+
+                                    <div class="col-md-4">
+                                        <div class="form-group">
+                                            <label for="invoice_date">Invoice Date <span class="text-danger">*</span></label>
+                                            <div class="input-group">
+                                                <input class="form-control date" placeholder="Invoice Date" name="invoice_date" type="text" value="<?= esc($rental['invoice_date']) ?>" data-dtp="dtp_invoice_date">
+                                                <div class="input-group-append"><span class="input-group-text"><i class="fas fa-calendar-alt"></i></span></div>
+                                            </div>
+                                        </div>
+                                    </div>
+
+                                    <div class="col-md-4">
+                                        <div class="form-group">
+                                            <label for="invoice_due_date">Due Date <span class="text-danger">*</span></label>
+                                            <div class="input-group">
+                                                <input class="form-control date" placeholder="Due Date" name="invoice_due_date" type="text" value="<?= esc($rental['invoice_due_date']) ?>" data-dtp="dtp_due_date">
+                                                <div class="input-group-append"><span class="input-group-text"><i class="fas fa-calendar-alt"></i></span></div>
+                                            </div>
+                                        </div>
+                                    </div>
+
+                                    <div class="col-md-6">
+                                        <div class="form-group">
+                                            <label for="nama_input">
+                                                <?= $rental['jenis_sewa'] === 'pribadi' ? 'Nama Pelanggan' : 'Nama Perusahaan' ?>
+                                            </label>
+                                            <input
+                                                class="form-control"
+                                                name="<?= $rental['jenis_sewa'] === 'pribadi' ? 'nama_pribadi' : 'nama_perusahaan' ?>"
+                                                id="edit_nama_input"
+                                                type="text"
+                                                value="<?= esc($rental['jenis_sewa'] === 'pribadi' ? $rental['nama_pribadi'] : $rental['nama_perusahaan']) ?>">
+                                        </div>
+                                    </div>
+
+                                    <div class="col-md-6">
+                                        <div class="form-group">
+                                            <label for="identitas_input">
+                                                <?= $rental['jenis_sewa'] === 'pribadi' ? 'NIK Pelanggan' : 'NPWP' ?>
+                                            </label>
+                                            <input
+                                                class="form-control"
+                                                name="<?= $rental['jenis_sewa'] === 'pribadi' ? 'nik_pribadi' : 'npwp' ?>"
+                                                id="edit_identitas_input"
+                                                type="<?= $rental['jenis_sewa'] === 'pribadi' ? 'number' : 'text' ?>"
+                                                value="<?= esc($rental['jenis_sewa'] === 'pribadi' ? $rental['nik_pribadi'] : $rental['npwp']) ?>"
+                                                <?= $rental['jenis_sewa'] === 'pribadi'
+                                                    ? 'maxlength="16" inputmode="numeric" pattern="\\d*" oninput="this.value = this.value.replace(/\\D/g, \'\').slice(0, 16);" placeholder="Masukkan 16 digit NIK"'
+                                                    : 'placeholder="Masukkan NPWP perusahaan"' ?>
+                                                required>
+                                        </div>
+                                    </div>
+
+                                    <!-- Add this after the Due Date field -->
+                                    <div class="col-md-12">
+                                        <div class="form-group">
+                                            <label for="edit_extend_days">Extend Rental By (Days)</label>
+                                            <input class="form-control" placeholder="Additional days" name="extend_days" type="number" min="0" id="edit_extend_days">
+                                        </div>
+                                    </div>
+
+                                    <script>
+                                        document.addEventListener('DOMContentLoaded', function() {
+                                            const extendDaysInput = document.getElementById('edit_extend_days');
+                                            const dueDateInput = document.querySelector('#pills-edit input[name="invoice_due_date"]');
+
+                                            // When extend days changes, update the due date
+                                            extendDaysInput.addEventListener('change', function() {
+                                                if (this.value && parseInt(this.value) > 0) {
+                                                    const originalDueDate = new Date('<?= esc($rental['invoice_due_date']) ?>');
+                                                    const extendedDueDate = new Date(originalDueDate);
+                                                    extendedDueDate.setDate(originalDueDate.getDate() + parseInt(this.value));
+
+                                                    // Format the date as YYYY-MM-DD (or your preferred format)
+                                                    const formattedDate = extendedDueDate.toISOString().split('T')[0];
+                                                    dueDateInput.value = formattedDate;
+                                                } else {
+                                                    // Reset to original due date if extend days is 0 or empty
+                                                    dueDateInput.value = '<?= esc($rental['invoice_due_date']) ?>';
+                                                }
+                                            });
+                                        });
+                                    </script>
+
+                                    <div class="col-md-12">
+                                        <div class="form-group">
+                                            <label>Pilih Laptop <span class="text-danger">*</span></label>
+                                            <select name="kode_laptop" class="form-control item-select" required>
+                                                <?php
+                                                $db = \Config\Database::connect();
+                                                $edit_laptops = $db->table('mas_laptop')->orderBy('id', 'ASC')->get()->getResultArray();
+                                                foreach ($edit_laptops as $laptop):
+                                                ?>
+                                                    <option
+                                                        value="<?= esc($laptop['kode_laptop']) ?>"
+                                                        data-product-id="<?= esc($laptop['id']) ?>"
+                                                        <?= ($rental['laptop_id'] == $laptop['kode_laptop']) ? 'selected' : '' ?>>
+                                                        <?= esc($laptop['nama_laptop']) ?>
+                                                        (Processor: <?= esc($laptop['procesor'] ?? '-') ?> | Ram: <?= esc($laptop['ram'] ?? '-') ?> | Storage: <?= esc($laptop['hardisk'] ?? '-') ?>)
+                                                    </option>
+                                                <?php endforeach; ?>
+                                            </select>
+                                        </div>
+                                    </div>
+
+
+                                    <div class="col-md-6">
+                                        <div class="form-group">
+                                            <label>Quantity <span class="text-danger">*</span></label>
+                                            <input type="number" name="total_laptop" class="form-control" value="<?= esc($rental['total_laptop']) ?>" min="1" required>
+                                        </div>
+                                    </div>
+
+                                    <div class="col-md-6">
+                                        <div class="form-group">
+                                            <label>Lama Sewa (Hari) <span class="text-danger">*</span></label>
+                                            <input type="number" name="lama_sewa_edit" id="lama_sewa_edit" class="form-control" value="<?= esc($totalHari ?? $rental['lama_sewa'] ?? '') ?>" min="1" required oninput="syncDueDateFromLama()">
+                                            <small class="text-muted">Mengubah lama sewa akan update tanggal selesai & harga otomatis</small>
+                                        </div>
+                                    </div>
+
+                                    <div class="col-md-6">
+                                        <div class="form-group">
+                                            <label>Harga Per Hari / Unit (Rp) <span class="text-danger">*</span></label>
+                                            <input type="number" name="harga_per_hari" id="edit_harga_per_hari" class="form-control" value="<?= esc($unitPrice) ?>" min="0" required oninput="calcEditTotal()">
+                                        </div>
+                                    </div>
+
+                                    <div class="col-md-6">
+                                        <div class="form-group">
+                                            <label>Biaya Ongkir (Rp)</label>
+                                            <?php
+                                            // Ambil data ongkir
+                                            $db_ongkir = \Config\Database::connect();
+                                            $ongkirList = $db_ongkir->table('ci_erp_constants')->where('type','biaya_kirim')->orderBy('category_name','ASC')->get()->getResultArray();
+                                            ?>
+                                            <select name="biaya_kirim" id="edit_biaya_kirim" class="form-control" onchange="calcEditTotal();document.getElementById('edit_tipe_pengiriman').value=this.options[this.selectedIndex].getAttribute('data-loc')">
+                                                <option value="0" data-loc="">-- Tanpa Ongkir --</option>
+                                                <?php foreach ($ongkirList as $ok): ?>
+                                                <option value="<?= (int)$ok['field_one'] ?>" data-loc="<?= esc($ok['category_name']) ?>"
+                                                    <?= ((int)($rental['biaya_kirim'] ?? 0) == (int)$ok['field_one']) ? 'selected' : '' ?>>
+                                                    <?= esc($ok['category_name']) ?> — Rp <?= number_format((int)$ok['field_one'],0,',','.') ?>
+                                                </option>
+                                                <?php endforeach; ?>
+                                            </select>
+                                            <input type="hidden" name="tipe_pengiriman" id="edit_tipe_pengiriman" value="<?= esc($rental['tipe_pengiriman'] ?? '') ?>">
+                                        </div>
+                                    </div>
+
+                                    <!-- Preview Total -->
+                                    <div class="col-md-12">
+                                        <div id="edit_total_preview" style="background:#f0fdf4;border:1px solid #86efac;border-radius:8px;padding:10px 16px;margin-bottom:10px;display:none;">
+                                            <span style="font-size:11px;color:#64748b;">Estimasi Total: </span>
+                                            <strong id="edit_total_text" style="color:#16a34a;font-size:15px;"></strong>
+                                        </div>
+                                    </div>
+
+                                    <script>
+                                    var editPriceRanges = <?= json_encode($priceRanges ?? []) ?>;
+                                    function getEditPriceForDays(days) {
+                                        var price = 0;
+                                        editPriceRanges.forEach(function(r) {
+                                            var min = parseInt(r.min_qty)||0, max = r.max_qty ? parseInt(r.max_qty) : 99999;
+                                            if (days >= min && days <= max) price = parseInt(r.price_per_unit)||0;
+                                        });
+                                        return price;
+                                    }
+                                    function syncDueDateFromLama() {
+                                        var days = parseInt(document.getElementById('lama_sewa_edit').value)||0;
+                                        var startVal = document.querySelector('#pills-edit input[name="invoice_date"]').value;
+                                        if (days > 0 && startVal) {
+                                            var d = new Date(startVal);
+                                            d.setDate(d.getDate() + days);
+                                            document.querySelector('#pills-edit input[name="invoice_due_date"]').value = d.toISOString().split('T')[0];
+                                        }
+                                        // Auto-fill harga dari price ranges
+                                        var price = getEditPriceForDays(days);
+                                        if (price > 0) document.getElementById('edit_harga_per_hari').value = price;
+                                        calcEditTotal();
+                                    }
+                                    function calcEditTotal() {
+                                        var days   = parseInt(document.getElementById('lama_sewa_edit').value)||0;
+                                        var harga  = parseInt(document.getElementById('edit_harga_per_hari').value)||0;
+                                        var qty    = parseInt(document.querySelector('#pills-edit input[name="total_laptop"]').value)||1;
+                                        var ongkir = parseInt(document.getElementById('edit_biaya_kirim').value)||0;
+                                        var total  = harga * days * qty + ongkir;
+                                        var prev   = document.getElementById('edit_total_preview');
+                                        var txt    = document.getElementById('edit_total_text');
+                                        if (total > 0) {
+                                            prev.style.display = 'block';
+                                            txt.textContent = 'Rp ' + total.toLocaleString('id-ID');
+                                        }
+                                    }
+                                    document.addEventListener('DOMContentLoaded', function() { calcEditTotal(); });
+                                    </script>
+
+                                    <!-- Contact Information -->
+
+                                    <div class="col-md-6">
+                                        <div class="form-group">
+                                            <label for="edit_whatsapp">WhatsApp Number <span class="text-danger">*</span></label>
+                                            <input class="form-control" placeholder="WhatsApp Number" name="whatsapp" id="edit_whatsapp" type="text" value="<?= esc($rental['whatsapp']) ?>">
+                                        </div>
+                                    </div>
+
+                                    <div class="col-md-6">
+                                        <div class="form-group">
+                                            <label for="status">Status <span class="text-danger">*</span></label>
+                                            <select class="form-control" name="status">
+                                                <option value="pending" <?= $rental['status'] == 'pending' ? 'selected' : '' ?>>Pending</option>
+                                                <option value="active" <?= $rental['status'] == 'active' ? 'selected' : '' ?>>Active</option>
+                                                <option value="completed" <?= $rental['status'] == 'completed' ? 'selected' : '' ?>>Completed</option>
+                                                <option value="cancelled" <?= $rental['status'] == 'cancelled' ? 'selected' : '' ?>>Cancelled</option>
+                                            </select>
+                                        </div>
+                                    </div>
+
+
+                                    <!-- KTP Address -->
+
+                                    <!-- Alamat KTP -->
+                                    <div class="col-12">
+                                        <h5>Alamat KTP</h5>
+                                    </div>
+
+                                    <div class="col-md-6">
+                                        <div class="form-group">
+                                            <label>Provinsi</label>
+                                            <select name="province_ktp_id" id="province_ktp" class="form-control">
+                                                <option value="">Pilih Provinsi</option>
+
+                                            </select>
+                                            <input type="hidden" name="province_ktp_name" id="province_ktp_name" value="<?= esc($rental['provinsi_ktp'] ?? '') ?>">
+                                        </div>
+                                    </div>
+
+                                    <div class="col-md-6">
+                                        <div class="form-group">
+                                            <label>Kabupaten / Kota</label>
+                                            <select name="regency_ktp_id" id="regency_ktp" class="form-control">
+                                                <option value="">Pilih Kabupaten</option>
+
+                                            </select>
+                                            <input type="hidden" name="regency_ktp_name" id="regency_ktp_name" value="<?= esc($rental['kabupaten_ktp'] ?? '') ?>">
+                                        </div>
+                                    </div>
+
+                                    <div class="col-md-6">
+                                        <div class="form-group">
+                                            <label>Kecamatan</label>
+                                            <select name="district_ktp_id" id="district_ktp" class="form-control">
+                                                <option value="">Pilih Kecamatan</option>
+
+                                            </select>
+                                            <input type="hidden" name="district_ktp_name" id="district_ktp_name" value="<?= esc($rental['kecamatan_ktp'] ?? '') ?>">
+                                        </div>
+                                    </div>
+
+                                    <div class="col-md-6">
+                                        <div class="form-group">
+                                            <label>Desa / Kelurahan</label>
+                                            <select name="village_ktp_id" id="village_ktp" class="form-control">
+                                                <option value="">Pilih Desa</option>
+
+                                            </select>
+                                            <input type="hidden" name="village_ktp_name" id="village_ktp_name" value="<?= esc($rental['desa_ktp'] ?? '') ?>">
+                                        </div>
+                                    </div>
+
+
+                                    <!-- Alamat Domisili Saat Ini -->
+                                    <div class="col-12">
+                                        <h5>Alamat Domisili Saat Ini</h5>
+                                    </div>
+
+                                    <div class="col-md-6">
+                                        <div class="form-group">
+                                            <label>Provinsi</label>
+                                            <select name="province_current_id" id="province_current" class="form-control">
+                                                <option value="">Pilih Provinsi</option>
+
+                                            </select>
+                                            <input type="hidden" name="province_current_name" id="province_current_name" value="<?= esc($rental['provinsi_current'] ?? '') ?>">
+                                        </div>
+                                    </div>
+
+                                    <div class="col-md-6">
+                                        <div class="form-group">
+                                            <label>Kabupaten / Kota</label>
+                                            <select name="regency_current_id" id="regency_current" class="form-control">
+                                                <option value="">Pilih Kabupaten</option>
+
+                                            </select>
+                                            <input type="hidden" name="regency_current_name" id="regency_current_name" value="<?= esc($rental['kabupaten_current'] ?? '') ?>">
+                                        </div>
+                                    </div>
+
+                                    <div class="col-md-6">
+                                        <div class="form-group">
+                                            <label>Kecamatan</label>
+                                            <select name="district_current_id" id="district_current" class="form-control">
+                                                <option value="">Pilih Kecamatan</option>
+
+                                            </select>
+                                            <input type="hidden" name="district_current_name" id="district_current_name" value="<?= esc($rental['kecamatan_current'] ?? '') ?>">
+                                        </div>
+                                    </div>
+
+                                    <div class="col-md-6">
+                                        <div class="form-group">
+                                            <label>Desa / Kelurahan</label>
+                                            <select name="village_current_id" id="village_current" class="form-control">
+                                                <option value="">Pilih Desa</option>
+                                            </select>
+                                            <input type="hidden" name="village_current_name" id="village_current_name" value="<?= esc($rental['desa_current'] ?? '') ?>">
+                                        </div>
+                                    </div>
+
+                                    <div class="col-md-6">
+                                        <div class="form-group">
+                                            <label>Tipe Penyewa <span class="text-danger">*</span></label>
+                                            <select id="tipe_penyewa_edit" name="jenis_sewa" class="form-control tipe_penyewa_select" required>
+                                                <option value="pribadi" <?= ($rental['jenis_sewa'] == 'pribadi') ? 'selected' : '' ?>>Pribadi</option>
+                                                <option value="perusahaan" <?= ($rental['jenis_sewa'] == 'perusahaan') ? 'selected' : '' ?>>Perusahaan</option>
+                                            </select>
+                                        </div>
+                                    </div>
+
+                                    <div class="col-md-6">
+                                        <div class="form-group jaminan-group">
+                                            <label>Jaminan</label>
+                                            <select id="jaminan_edit_select" name="jaminan_pribadi[]" class="form-control select2 jaminan-select" multiple>
+                                            </select>
+                                        </div>
+                                    </div>
+                                    <script>
+                                    $(document).ready(function() {
+                                        var jaminanData = {
+                                            pribadi: [
+                                                <?php foreach ($jaminan_pribadi as $j): ?>
+                                                { id: '<?= $j['constants_id'] ?>', text: '<?= addslashes($j['category_name']) ?>' },
+                                                <?php endforeach; ?>
+                                            ],
+                                            perusahaan: [
+                                                <?php foreach ($jaminan_perusahaan as $j): ?>
+                                                { id: '<?= $j['constants_id'] ?>', text: '<?= addslashes($j['category_name']) ?>' },
+                                                <?php endforeach; ?>
+                                            ]
+                                        };
+                                        var savedIds = <?= json_encode(array_map('strval', $selectedJaminanIds ?? [])) ?>;
+                                        var savedTipe = '<?= $rental['jenis_sewa'] ?>';
+
+                                        function reloadJaminan(tipe, preselect) {
+                                            var $sel = $('#jaminan_edit_select');
+                                            $sel.empty();
+                                            var options = jaminanData[tipe] || [];
+                                            options.forEach(function(o) {
+                                                $sel.append(new Option(o.text, o.id, false, false));
+                                            });
+                                            $sel.attr('name', tipe === 'pribadi' ? 'jaminan_pribadi[]' : 'jaminan_perusahaan[]');
+                                            if (preselect && preselect.length) {
+                                                $sel.val(preselect);
+                                            }
+                                            $sel.trigger('change');
+                                        }
+
+                                        // Init select2
+                                        $('#jaminan_edit_select').select2({ placeholder: 'Pilih jaminan', width: '100%' });
+
+                                        // Load awal dengan data tersimpan
+                                        reloadJaminan(savedTipe, savedIds);
+
+                                        // Ketika tipe penyewa berubah, reload options (tanpa preselect)
+                                        $('#tipe_penyewa_edit').on('change', function() {
+                                            reloadJaminan($(this).val(), []);
+                                        });
+                                    });
+                                    </script>
+
+
+
+
+                                    <!-- Notes -->
+                                    <div class="col-md-12">
+                                        <div class="form-group">
+                                            <label for="notes">Notes</label>
+                                            <textarea class="form-control" placeholder="Notes" name="notes" cols="30" rows="3"><?= esc($rental['notes']) ?></textarea>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <script>
+                            document.addEventListener('DOMContentLoaded', function() {
+
+                                function selectByName(el, name) {
+                                    if (!name) return null;
+                                    for (var i = 0; i < el.options.length; i++) {
+                                        if (el.options[i].text.toUpperCase() === name.toUpperCase()) {
+                                            el.selectedIndex = i; return el.options[i].value;
+                                        }
+                                    }
+                                    for (var i = 0; i < el.options.length; i++) {
+                                        if (el.options[i].text.toUpperCase().indexOf(name.toUpperCase()) >= 0 ||
+                                            name.toUpperCase().indexOf(el.options[i].text.toUpperCase()) >= 0) {
+                                            el.selectedIndex = i; return el.options[i].value;
+                                        }
+                                    }
+                                    return null;
+                                }
+
+                                function setName(el, nameId) {
+                                    var ni = document.getElementById(nameId);
+                                    if (ni && el && el.selectedIndex >= 0) ni.value = el.options[el.selectedIndex].text;
+                                }
+
+                                function loadCascade(pId, rId, dId, vId, savedProv, savedReg, savedDist, savedVil) {
+                                    var pEl = document.getElementById(pId);
+                                    var rEl = document.getElementById(rId);
+                                    var dEl = document.getElementById(dId);
+                                    var vEl = document.getElementById(vId);
+
+                                    fetch('https://www.emsifa.com/api-wilayah-indonesia/api/provinces.json')
+                                        .then(function(r){ return r.json(); }).then(function(data) {
+                                            pEl.innerHTML = '<option value="">Pilih Provinsi</option>';
+                                            data.forEach(function(i){ pEl.innerHTML += '<option value="'+i.id+'">'+i.name+'</option>'; });
+                                            var provId = selectByName(pEl, savedProv);
+                                            setName(pEl, pId+'_name');
+                                            if (!provId || !savedReg) return;
+                                            fetch('https://www.emsifa.com/api-wilayah-indonesia/api/regencies/'+provId+'.json')
+                                                .then(function(r){ return r.json(); }).then(function(data) {
+                                                    rEl.innerHTML = '<option value="">Pilih Kabupaten</option>';
+                                                    data.forEach(function(i){ rEl.innerHTML += '<option value="'+i.id+'">'+i.name+'</option>'; });
+                                                    var regId = selectByName(rEl, savedReg);
+                                                    setName(rEl, rId+'_name');
+                                                    if (!regId || !savedDist) return;
+                                                    fetch('https://www.emsifa.com/api-wilayah-indonesia/api/districts/'+regId+'.json')
+                                                        .then(function(r){ return r.json(); }).then(function(data) {
+                                                            dEl.innerHTML = '<option value="">Pilih Kecamatan</option>';
+                                                            data.forEach(function(i){ dEl.innerHTML += '<option value="'+i.id+'">'+i.name+'</option>'; });
+                                                            var distId = selectByName(dEl, savedDist);
+                                                            setName(dEl, dId+'_name');
+                                                            if (!distId || !savedVil) return;
+                                                            fetch('https://www.emsifa.com/api-wilayah-indonesia/api/villages/'+distId+'.json')
+                                                                .then(function(r){ return r.json(); }).then(function(data) {
+                                                                    vEl.innerHTML = '<option value="">Pilih Desa</option>';
+                                                                    data.forEach(function(i){ vEl.innerHTML += '<option value="'+i.id+'">'+i.name+'</option>'; });
+                                                                    selectByName(vEl, savedVil);
+                                                                    setName(vEl, vId+'_name');
+                                                                });
+                                                        });
+                                                });
+                                        });
+
+                                    pEl.addEventListener('change', function() {
+                                        setName(this, pId+'_name');
+                                        fetch('https://www.emsifa.com/api-wilayah-indonesia/api/regencies/'+this.value+'.json')
+                                            .then(function(r){ return r.json(); }).then(function(data) {
+                                                rEl.innerHTML = '<option value="">Pilih Kabupaten</option>';
+                                                data.forEach(function(i){ rEl.innerHTML += '<option value="'+i.id+'">'+i.name+'</option>'; });
+                                                dEl.innerHTML = '<option value="">Pilih Kecamatan</option>';
+                                                vEl.innerHTML = '<option value="">Pilih Desa</option>';
+                                            });
+                                    });
+                                    rEl.addEventListener('change', function() {
+                                        setName(this, rId+'_name');
+                                        fetch('https://www.emsifa.com/api-wilayah-indonesia/api/districts/'+this.value+'.json')
+                                            .then(function(r){ return r.json(); }).then(function(data) {
+                                                dEl.innerHTML = '<option value="">Pilih Kecamatan</option>';
+                                                data.forEach(function(i){ dEl.innerHTML += '<option value="'+i.id+'">'+i.name+'</option>'; });
+                                                vEl.innerHTML = '<option value="">Pilih Desa</option>';
+                                            });
+                                    });
+                                    dEl.addEventListener('change', function() {
+                                        setName(this, dId+'_name');
+                                        fetch('https://www.emsifa.com/api-wilayah-indonesia/api/villages/'+this.value+'.json')
+                                            .then(function(r){ return r.json(); }).then(function(data) {
+                                                vEl.innerHTML = '<option value="">Pilih Desa</option>';
+                                                data.forEach(function(i){ vEl.innerHTML += '<option value="'+i.id+'">'+i.name+'</option>'; });
+                                            });
+                                    });
+                                    vEl.addEventListener('change', function() { setName(this, vId+'_name'); });
+                                }
+
+                                loadCascade(
+                                    'province_ktp','regency_ktp','district_ktp','village_ktp',
+                                    '<?= addslashes($rental["provinsi_ktp"] ?? "") ?>',
+                                    '<?= addslashes($rental["kabupaten_ktp"] ?? "") ?>',
+                                    '<?= addslashes($rental["kecamatan_ktp"] ?? "") ?>',
+                                    '<?= addslashes($rental["desa_ktp"] ?? "") ?>'
+                                );
+                                loadCascade(
+                                    'province_current','regency_current','district_current','village_current',
+                                    '<?= addslashes($rental["provinsi_current"] ?? "") ?>',
+                                    '<?= addslashes($rental["kabupaten_current"] ?? "") ?>',
+                                    '<?= addslashes($rental["kecamatan_current"] ?? "") ?>',
+                                    '<?= addslashes($rental["desa_current"] ?? "") ?>'
+                                );
+                            });
+                            </script>
+
+                            <div class="card-footer text-right">
+                                <button type="submit" class="btn btn-primary ladda-button" data-style="expand-right">
+                                    <span class="ladda-label">Update Rental</span>
+                                    <span class="ladda-spinner"></span>
+                                </button>
+                            </div>
+                        </form>
+                    </div>
+
+                    <div class="tab-pane fade" id="pills-extend" role="tabpanel" aria-labelledby="pills-extend-tab">
+                        <?= form_open_multipart('erp/rentals/extend', [
+                            'id' => 'extend_rental_form',
+                            'name' => 'extend_rental',
+                            'autocomplete' => 'off',
+                            'accept-charset' => 'utf-8',
+                            'class' => 'form'
+                        ]) ?>
+
+
+
+                        <div class="card-body">
+                            <!-- Hidden Fields for Backend Compatibility -->
+                            <input type="hidden" name="rental_id" value="<?= esc($rental['rental_id']) ?>">
+                            <input type="hidden" name="customer" value="<?= esc($rental['renter_id']) ?>">
+                            <input type="hidden" name="jenis_sewa" value="<?= esc($rental['jenis_sewa']) ?>">
+                            <input type="hidden" name="invoice_date" value="<?= date('Y-m-d') ?>">
+                            <input type="hidden" name="whatsapp" value="<?= esc($rental['whatsapp']) ?>">
+                            <input type="hidden" name="total_laptop" value="<?= esc($rental['total_laptop']) ?>">
+                            <input type="hidden" name="kode_laptop" value="<?= esc($rental['laptop_id']) ?>">
+                            <input type="hidden" name="nama_pribadi" value="<?= esc($rental['nama_pribadi']) ?>">
+                            <input type="hidden" name="nama_perusahaan" value="<?= esc($rental['nama_perusahaan']) ?>">
+                            <input type="hidden" name="nik_pribadi" value="<?= esc($rental['nik_pribadi']) ?>">
+                            <input type="hidden" name="npwp" value="<?= esc($rental['npwp']) ?>">
+
+                            <!-- Hidden Address Fields -->
+                            <input type="hidden" name="province_ktp_name" value="<?= esc($rental['provinsi_ktp']) ?>">
+                            <input type="hidden" name="regency_ktp_name" value="<?= esc($rental['kabupaten_ktp']) ?>">
+                            <input type="hidden" name="district_ktp_name" value="<?= esc($rental['kecamatan_ktp']) ?>">
+                            <input type="hidden" name="village_ktp_name" value="<?= esc($rental['desa_ktp']) ?>">
+                            <input type="hidden" name="province_current_name" value="<?= esc($rental['provinsi_current']) ?>">
+                            <input type="hidden" name="regency_current_name" value="<?= esc($rental['kabupaten_current']) ?>">
+                            <input type="hidden" name="district_current_name" value="<?= esc($rental['kecamatan_current']) ?>">
+                            <input type="hidden" name="village_current_name" value="<?= esc($rental['desa_current']) ?>">
+                            <input type="hidden" name="harga_per_hari" id="extend_harga_per_hari" value="<?= esc($unitPrice) ?>">
+
+                            <?php
+                            $db_ext = \Config\Database::connect();
+                            $priceRangesExt = $db_ext->table('ci_laptop_prices')->orderBy('min_qty','ASC')->get()->getResultArray();
+                            ?>
+                            <script>
+                            var extendPriceRanges = <?= json_encode($priceRangesExt) ?>;
+                            var extendQty = <?= (int)($rental['total_laptop'] ?? 1) ?>;
+                            function getExtendPrice(days) {
+                                var price = 0;
+                                extendPriceRanges.forEach(function(r) {
+                                    var min = parseInt(r.min_qty) || 0;
+                                    var max = r.max_qty ? parseInt(r.max_qty) : 99999;
+                                    if (days >= min && days <= max) { price = parseInt(r.price_per_unit) || 0; }
+                                });
+                                return price;
+                            }
+                            function updateExtendPrice() {
+                                var days = parseInt(document.getElementById('extend_extend_days').value) || 0;
+                                var price = getExtendPrice(days);
+                                var total = price * days * extendQty;
+                                document.getElementById('extend_harga_per_hari').value = price;
+                                var prev = document.getElementById('extend_price_preview');
+                                if (prev) prev.innerHTML = days > 0
+                                    ? '<div style="background:#f0fdf4;border:1px solid #86efac;border-radius:8px;padding:10px 14px;margin-top:8px;">'
+                                      + '<div style="font-size:10px;color:#64748b;margin-bottom:3px;">Estimasi Harga Perpanjangan</div>'
+                                      + '<div style="font-size:11px;color:#475569;">Rp ' + price.toLocaleString('id-ID') + ' × ' + days + ' hari × ' + extendQty + ' unit</div>'
+                                      + '<div style="font-size:18px;font-weight:800;color:#16a34a;margin-top:3px;">Rp ' + total.toLocaleString('id-ID') + '</div>'
+                                      + '</div>' : '';
+                            }
+                            </script>
+
+                            <div class="row">
+                                <!-- Lama Sewa -->
+                                <div class="col-md-6">
+                                    <div class="form-group">
+                                        <label for="extend_extend_days">Lama Sewa (Hari)</label>
+                                        <input class="form-control" placeholder="Contoh: 7" name="extend_days" type="number" min="1" id="extend_extend_days" required oninput="updateExtendPrice()">
+                                        <div id="extend_price_preview"></div>
+                                    </div>
+                                </div>
+
+                                <!-- Tanggal Selesai Sewa -->
+                                <div class="col-md-6">
+                                    <div class="form-group">
+                                        <label for="extend_invoice_due_date">Tanggal Selesai Sewa</label>
+                                        <div class="input-group">
+                                            <input class="form-control" placeholder="Due Date" name="invoice_due_date" type="text" value="<?= esc($rental['invoice_due_date']) ?>" readonly id="extend_invoice_due_date">
+                                            <div class="input-group-append"><span class="input-group-text"><i class="fas fa-calendar-alt"></i></span></div>
+                                        </div>
+                                    </div>
+                                </div>
+
+                                <!-- Jaminan -->
+                                <div class="col-md-6">
+                                    <div class="form-group">
+                                        <label>Jaminan <span class="text-danger">*</span></label>
+                                        <!-- Note: Hidden select for tipe_penyewa is needed by jaminan script -->
+                                        <select id="tipe_penyewa_extend" name="jenis_sewa_display" class="form-control" style="display:none;">
+                                            <option value="pribadi" <?= ($rental['jenis_sewa'] == 'pribadi') ? 'selected' : '' ?>>Pribadi</option>
+                                            <option value="perusahaan" <?= ($rental['jenis_sewa'] == 'perusahaan') ? 'selected' : '' ?>>Perusahaan</option>
+                                        </select>
+                                        <select name="jaminan_pribadi[]" class="form-control select2 jaminan-select" multiple id="extend_jaminan_select">
+                                            <!-- Dynamically filled by JS -->
+                                        </select>
+                                    </div>
+                                </div>
+
+                                <!-- Kode Diskon -->
+                                <div class="col-md-6">
+                                    <div class="form-group">
+                                        <label for="extend_kode_diskon">Kode Diskon</label>
+                                        <input class="form-control" placeholder="Masukkan kode diskon (opsional)" name="kode_diskon" type="text" id="extend_kode_diskon">
+                                    </div>
+                                </div>
+
+                                <!-- Notes (Optional but kept for flexibility) -->
+                                <div class="col-md-12">
+                                    <div class="form-group">
+                                        <label for="extend_notes">Catatan Tambahan</label>
+                                        <textarea class="form-control" placeholder="Catatan untuk perpanjangan ini" name="notes" cols="30" rows="2"></textarea>
+                                    </div>
+                                </div>
+
+                                <script>
+                                    document.addEventListener('DOMContentLoaded', function() {
+                                        const extendDaysInput = document.getElementById('extend_extend_days');
+                                        const dueDateInput = document.getElementById('extend_invoice_due_date');
+
+                                        extendDaysInput.addEventListener('input', function() {
+                                            if (this.value && parseInt(this.value) > 0) {
+                                                const originalDueDate = new Date('<?= esc($rental['invoice_due_date']) ?>');
+                                                const extendedDueDate = new Date(originalDueDate);
+                                                extendedDueDate.setDate(originalDueDate.getDate() + parseInt(this.value));
+
+                                                const year = extendedDueDate.getFullYear();
+                                                const month = String(extendedDueDate.getMonth() + 1).padStart(2, '0');
+                                                const day = String(extendedDueDate.getDate()).padStart(2, '0');
+                                                dueDateInput.value = `${year}-${month}-${day}`;
+                                            } else {
+                                                dueDateInput.value = '<?= esc($rental['invoice_due_date']) ?>';
+                                            }
+                                        });
+                                    });
+                                </script>
+                            </div>
+                        </div>
+
+                        <div class="card-footer text-right">
+                            <button type="submit" class="btn btn-primary ladda-button" data-style="expand-right">
+                                <span class="ladda-label">Proses Perpanjangan</span>
+                                <span class="ladda-spinner"></span>
+                            </button>
+                        </div>
+                        </form>
+                    </div>
+
+                    <script>
+                                    $(document).ready(function() {
+                                        // 1. Define your options first
+                                        const jaminanOptions = {
+                                            pribadi: [
+                                                <?php foreach ($jaminan_pribadi as $j): ?> {
+                                                        id: '<?= $j['constants_id'] ?>',
+                                                        text: '<?= $j['category_name'] ?>'
+                                                    },
+                                                <?php endforeach; ?>
+                                            ],
+                                            perusahaan: [
+                                                <?php foreach ($jaminan_perusahaan as $j): ?> {
+                                                        id: '<?= $j['constants_id'] ?>',
+                                                        text: '<?= $j['category_name'] ?>'
+                                                    },
+                                                <?php endforeach; ?>
+                                            ]
+                                        };
+
+                                        // 2. Initial selected IDs from server
+                                        const initialSelectedIds = <?= json_encode($selectedJaminanIds ?? []) ?>;
+
+                                        function setupJaminanValidation(tipeSelectId, jaminanSelectSelector, formId, isExtend = false) {
+                                            const $tenantType = $(`#${tipeSelectId}`);
+                                            const $jaminanSelect = $(jaminanSelectSelector);
+                                            const $form = $(`#${formId}`);
+                                            const $submitBtn = $form.find('button[type="submit"]');
+
+                                            function initializeSelect2(isInitial = false) {
+                                                const tenantType = $tenantType.val();
+                                                const options = tenantType === 'pribadi' ? jaminanOptions.pribadi : jaminanOptions.perusahaan;
+                                                const minSelection = tenantType === 'pribadi' ? 3 : 1;
+
+                                                $jaminanSelect.empty().select2({
+                                                    placeholder: `Pilih jaminan ${tenantType}`,
+                                                    data: options,
+                                                    minimumSelectionLength: minSelection,
+                                                    width: '100%',
+                                                    dropdownParent: $form // Ensures dropdown stays within form context
+                                                });
+
+                                                if (isInitial) {
+                                                    const validSelections = initialSelectedIds.filter(id =>
+                                                        options.some(opt => opt.id == id)
+                                                    ).map(id => String(id));
+                                                    $jaminanSelect.val(validSelections).trigger('change');
+                                                }
+                                            }
+
+                                            function validateSelection() {
+                                                const tenantType = $tenantType.val();
+                                                const requiredMin = tenantType === 'pribadi' ? 3 : 1;
+                                                const selectedCount = $jaminanSelect.val()?.length || 0;
+                                                const isValid = selectedCount >= requiredMin;
+                                                const formGroup = $jaminanSelect.closest('.form-group');
+
+                                                formGroup.toggleClass('has-error', !isValid);
+                                                formGroup.find('.help-block').remove();
+
+                                                if (!isValid) {
+                                                    const remaining = requiredMin - selectedCount;
+                                                    formGroup.append(
+                                                        `<small class="help-block text-danger d-block mt-1">Pilih ${remaining} jaminan lagi</small>`
+                                                    );
+                                                }
+
+                                                return isValid;
+                                            }
+
+                                            $tenantType.on('change', function() {
+                                                initializeSelect2();
+                                                validateSelection();
+                                            });
+
+                                            $jaminanSelect.on('change', validateSelection);
+
+                                            $form.on('submit', function(e) {
+                                                if (!validateSelection()) {
+                                                    e.preventDefault();
+                                                    alert($tenantType.val() === 'pribadi' ?
+                                                        'Anda harus memilih minimal 3 jaminan pribadi' :
+                                                        'Anda harus memilih minimal 1 jaminan perusahaan');
+                                                }
+                                            });
+
+                                            // Initial setup for this form
+                                            initializeSelect2(true);
+                                            // Jangan validasi saat load — hanya saat submit
+                                        }
+
+                                        // Setup for Extend Form
+                                        setupJaminanValidation('tipe_penyewa_extend', '#extend_rental_form .jaminan-select', 'extend_rental_form', true);
+                                    });
+                                </script>
+
+                    <div class="tab-pane fade" id="pills-discussion" role="tabpanel" aria-labelledby="pills-discussion-tab">
+                        <div class="card-body task-comment">
+                            <ul class="media-list p-0">
+                            </ul>
+                            <form action="https://foxgeen.com/HRIS/erp/tasks/add_discussion" name="add_discussion" id="add_discussion" autocomplete="off" method="post" accept-charset="utf-8">
+                                <input type="hidden" name="csrf_token" value="64ae142b91487a756f8dd7b291711640">
+                                <input type="hidden" name="token" value="G5GVfJt-UiAVDgGfWiYufzFRwqaMVWiBnAX5a0UWzyM">
+                                <div class="input-group mb-3">
+                                    <table cellspacing="0" cellpadding="0" class="k-widget k-editor k-editor-widget k-resizable" role="presentation" data-role="resizable">
+                                        <tbody>
+                                            <tr role="presentation">
+                                                <td class="k-editor-toolbar-wrap" role="presentation">
+                                                    <ul class="k-toolbar k-editor-toolbar k-toolbar-resizable" role="toolbar" data-role="editortoolbar">
+                                                        <li class="k-tool-group" role="presentation"><span class="k-editor-dropdown k-group-start k-group-end"><span title="Format" class="k-widget k-dropdown k-editor-widget" unselectable="on" role="listbox" aria-haspopup="listbox" aria-expanded="false" tabindex="0" aria-owns="f9d77b89-830b-4ea8-9991-ead6c9aeca9a_listbox" aria-controls="f9d77b89-830b-4ea8-9991-ead6c9aeca9a_listbox" aria-label="Format" aria-live="polite" aria-disabled="false" aria-readonly="false" aria-busy="false" style="width: 112px;" aria-activedescendant="d4e4c32f-77b7-46f6-abb4-f680473547a0"><span unselectable="on" class="k-dropdown-wrap k-state-default"><span id="d4e4c32f-77b7-46f6-abb4-f680473547a0" unselectable="on" role="option" aria-selected="true" class="k-input">Format</span><span unselectable="on" class="k-select" aria-label="select"><span class="k-icon k-i-arrow-60-down" unselectable="on"></span></span></span><select title="Format" aria-label="Format" class="k-formatting k-decorated" data-role="selectbox" unselectable="on" style="width: 112px; display: none;">
+                                                                        <option value="p">Paragraph</option>
+                                                                        <option value="blockquote">Quotation</option>
+                                                                        <option value="h1">Heading 1</option>
+                                                                        <option value="h2">Heading 2</option>
+                                                                        <option value="h3">Heading 3</option>
+                                                                        <option value="h4">Heading 4</option>
+                                                                        <option value="h5">Heading 5</option>
+                                                                        <option value="h6">Heading 6</option>
+                                                                    </select></span></span></li>
+                                                        <li class="k-tool-group k-button-group" role="presentation"><button tabindex="0" role="button" class="k-button k-tool k-group-start" title="Bold" aria-label="Bold" unselectable="on" aria-pressed="false"><span class="k-icon k-i-bold"></span><span class="k-tool-text k-button-text">Bold</span></button><button tabindex="0" role="button" class="k-button k-tool" title="Italic" aria-label="Italic" unselectable="on" aria-pressed="false"><span class="k-icon k-i-italic"></span><span class="k-tool-text k-button-text">Italic</span></button><button tabindex="0" role="button" class="k-button k-tool k-group-end" title="Underline" aria-label="Underline" unselectable="on" aria-pressed="false"><span class="k-icon k-i-underline"></span><span class="k-tool-text k-button-text">Underline</span></button></li>
+                                                        <li class="k-tool-group k-button-group" role="presentation"><button tabindex="0" role="button" class="k-button k-tool k-group-start" title="Align text left" aria-label="Align text left" unselectable="on" aria-pressed="false"><span class="k-icon k-i-align-left"></span><span class="k-tool-text k-button-text">Justify Left</span></button><button tabindex="0" role="button" class="k-button k-tool" title="Center text" aria-label="Center text" unselectable="on" aria-pressed="false"><span class="k-icon k-i-align-center"></span><span class="k-tool-text k-button-text">Justify Center</span></button><button tabindex="0" role="button" class="k-button k-tool k-group-end" title="Align text right" aria-label="Align text right" unselectable="on" aria-pressed="false"><span class="k-icon k-i-align-right"></span><span class="k-tool-text k-button-text">Justify Right</span></button></li>
+                                                        <li class="k-tool-group k-button-group" role="presentation"><button tabindex="0" role="button" class="k-button k-tool k-group-start" title="Copy format" aria-label="Copy format" unselectable="on"><span class="k-icon k-i-copy-format"></span><span class="k-tool-text k-button-text">Copy format</span></button><button tabindex="0" role="button" class="k-button k-tool k-group-end" title="Apply format" aria-label="Apply format" unselectable="on"><span class="k-icon k-i-apply-format"></span><span class="k-tool-text k-button-text">Apply format</span></button></li>
+                                                        <li class="k-tool-group k-button-group" role="presentation"><button tabindex="0" role="button" class="k-button k-tool k-group-start" title="Insert unordered list" aria-label="Insert unordered list" unselectable="on" aria-pressed="false"><span class="k-icon k-i-list-unordered"></span><span class="k-tool-text k-button-text">Insert unordered list</span></button><button tabindex="0" role="button" class="k-button k-tool" title="Insert ordered list" aria-label="Insert ordered list" unselectable="on" aria-pressed="false"><span class="k-icon k-i-list-ordered"></span><span class="k-tool-text k-button-text">Insert ordered list</span></button><button tabindex="0" role="button" class="k-button k-tool" title="Indent" aria-label="Indent" unselectable="on"><span class="k-icon k-i-indent-increase"></span><span class="k-tool-text k-button-text">Indent</span></button><button tabindex="0" role="button" class="k-button k-tool k-state-disabled k-group-end" title="Outdent" aria-label="Outdent" unselectable="on"><span class="k-icon k-i-indent-decrease"></span><span class="k-tool-text k-button-text">Outdent</span></button></li>
+                                                        <li class="k-tool-group k-button-group" role="presentation"><button tabindex="0" role="button" class="k-button k-tool k-group-start" title="Insert hyperlink" aria-label="Insert hyperlink" unselectable="on"><span class="k-icon k-i-link-horizontal"></span><span class="k-tool-text k-button-text">Create Link</span></button><button tabindex="0" role="button" class="k-button k-tool k-state-disabled" title="Remove hyperlink" aria-label="Remove hyperlink" unselectable="on"><span class="k-icon k-i-unlink-horizontal"></span><span class="k-tool-text k-button-text">Remove Link</span></button><button tabindex="0" role="button" class="k-button k-tool k-group-end" title="Insert image" aria-label="Insert image" unselectable="on"><span class="k-icon k-i-image"></span><span class="k-tool-text k-button-text">Insert Image</span></button></li>
+                                                        <li class="k-tool-group k-button-group k-hidden k-state-disabled" role="presentation" style=""><button tabindex="0" role="button" class="k-button k-tool k-state-disabled k-group-start k-group-end" title="Table Wizard" aria-label="Table Wizard" unselectable="on" disabled="disabled"><span class="k-icon k-i-table-properties"></span><span class="k-tool-text k-button-text">Table Wizard</span></button></li>
+                                                        <li class="k-tool-group k-button-group" role="presentation"><button tabindex="0" role="button" class="k-button k-tool k-group-start k-group-end" data-popup="" title="Create a table" aria-label="Create a table" unselectable="on"><span class="k-icon k-i-table-insert"></span><span class="k-tool-text k-button-text">Create table</span></button></li>
+                                                        <li class="k-tool-group k-button-group k-hidden k-state-disabled" role="presentation" style=""><button tabindex="0" role="button" class="k-button k-tool k-state-disabled k-group-start" title="Add column on the left" aria-label="Add column on the left" unselectable="on" disabled="disabled"><span class="k-icon k-i-table-column-insert-left"></span><span class="k-tool-text k-button-text">Add column on the left</span></button><button tabindex="0" role="button" class="k-button k-tool k-state-disabled" title="Add column on the right" aria-label="Add column on the right" unselectable="on" disabled="disabled"><span class="k-icon k-i-table-column-insert-right"></span><span class="k-tool-text k-button-text">Add column on the right</span></button><button tabindex="0" role="button" class="k-button k-tool k-state-disabled" title="Add row above" aria-label="Add row above" unselectable="on" disabled="disabled"><span class="k-icon k-i-table-row-insert-above"></span><span class="k-tool-text k-button-text">Add row above</span></button><button tabindex="0" role="button" class="k-button k-tool k-state-disabled" title="Add row below" aria-label="Add row below" unselectable="on" disabled="disabled"><span class="k-icon k-i-table-row-insert-below"></span><span class="k-tool-text k-button-text">Add row below</span></button><button tabindex="0" role="button" class="k-button k-tool k-state-disabled" title="Delete row" aria-label="Delete row" unselectable="on" disabled="disabled"><span class="k-icon k-i-table-row-delete"></span><span class="k-tool-text k-button-text">Delete row</span></button><button tabindex="0" role="button" class="k-button k-tool k-state-disabled k-group-end" title="Delete column" aria-label="Delete column" unselectable="on" disabled="disabled"><span class="k-icon k-i-table-column-delete"></span><span class="k-tool-text k-button-text">Delete column</span></button></li>
+                                                        <li class="k-tool-group k-button-group k-hidden k-state-disabled" role="presentation" style=""><button tabindex="0" role="button" class="k-button k-tool k-state-disabled k-group-start" title="Merge cells horizontally" aria-label="Merge cells horizontally" unselectable="on" disabled="disabled"><span class="k-icon k-i-cells-merge-horizontally"></span><span class="k-tool-text k-button-text">Merge Cell Right</span></button><button tabindex="0" role="button" class="k-button k-tool k-state-disabled" title="Merge cells vertically" aria-label="Merge cells vertically" unselectable="on" disabled="disabled"><span class="k-icon k-i-cells-merge-vertically"></span><span class="k-tool-text k-button-text">Merge Cell Down</span></button><button tabindex="0" role="button" class="k-button k-tool k-state-disabled" title="Split cells horizontally" aria-label="Split cells horizontally" unselectable="on" disabled="disabled"><span class="k-icon k-i-cell-split-horizontally"></span><span class="k-tool-text k-button-text">Split Cell</span></button><button tabindex="0" role="button" class="k-button k-tool k-state-disabled k-group-end" title="Split cells vertically" aria-label="Split cells vertically" unselectable="on" disabled="disabled"><span class="k-icon k-i-cell-split-vertically"></span><span class="k-tool-text k-button-text">Split Cell</span></button></li>
+                                                        <li class="k-tool-group k-button-group k-hidden k-state-disabled" role="presentation" style=""><button tabindex="0" role="button" class="k-button k-tool k-state-disabled k-group-start" title="Table Align Left" aria-label="Table Align Left" unselectable="on" disabled="disabled" aria-pressed="false"><span class="k-icon k-i-table-position-left"></span><span class="k-tool-text k-button-text">Table Align Left</span></button><button tabindex="0" role="button" class="k-button k-tool k-state-disabled" title="Table Align Center" aria-label="Table Align Center" unselectable="on" disabled="disabled" aria-pressed="false"><span class="k-icon k-i-table-position-center"></span><span class="k-tool-text k-button-text">Table Align Center</span></button><button tabindex="0" role="button" class="k-button k-tool k-state-disabled k-group-end" title="Table Align Right" aria-label="Table Align Right" unselectable="on" disabled="disabled" aria-pressed="false"><span class="k-icon k-i-table-position-right"></span><span class="k-tool-text k-button-text">Table Align Left</span></button></li>
+                                                        <li class="k-overflow-tools" style="visibility: hidden;"><button tabindex="0" role="button" class="k-button k-tool k-overflow-anchor" data-popup="" title="More tools" aria-label="More tools" aria-haspopup="true" aria-expanded="false"><span class="k-icon k-i-more-vertical"></span></button></li>
+                                                    </ul>
+                                                </td>
+                                            </tr>
+                                            <tr>
+                                                <td class="k-editable-area"><iframe title="Editable area. Press F10 for toolbar." frameborder="0" class="k-content" tabindex="0" src=""></iframe><textarea class="form-control editor k-content k-raw-content" name="description" data-role="editor" autocomplete="off" style="display: none;">Enter a discussion message...</textarea>
+                                                    <div class="k-resize-handle" data-role="draggable"><span class="k-icon k-i-arrow-45-down-right"></span></div>
+                                                </td>
+                                            </tr>
+                                        </tbody>
+                                    </table>
+                                </div>
+                                <div class="card-footer text-right">
+                                    <button type="submit" class="btn btn-primary ladda-button" data-style="expand-right"><span class="ladda-label">
+                                            Add </span><span class="ladda-spinner"></span></button>
+                                </div>
+                                <div style="display:none"><label>Bot Will Fill This Field</label><input type="text" name="ciapp_check" value=""></div>
+                                <?= form_close() ?>
+
+                        </div>
+                    </div>
+                    <div class="tab-pane fade" id="pills-notes" role="tabpanel" aria-labelledby="pills-notes-tab">
+                        <div class="card-body task-comment">
+                            <ul class="media-list p-0">
+                            </ul>
+                            <form action="https://foxgeen.com/HRIS/erp/tasks/add_note" name="add_note" id="add_note" autocomplete="off" method="post" accept-charset="utf-8">
+                                <input type="hidden" name="csrf_token" value="64ae142b91487a756f8dd7b291711640">
+                                <input type="hidden" name="token" value="G5GVfJt-UiAVDgGfWiYufzFRwqaMVWiBnAX5a0UWzyM">
+                                <div class="input-group mb-3">
+                                    <input type="text" name="description" class="form-control" placeholder="Post a Note...">
+                                    <div class="input-group-append">
+                                        <button class="btn waves-effect waves-light btn-primary btn-icon ladda-button" type="submit" data-style="expand-right"><span class="ladda-label"><i class="fa fa-plus"></i></span><span class="ladda-spinner"></span></button>
+                                    </div>
+                                </div>
+                                <div style="display:none"><label>Bot Will Fill This Field</label><input type="text" name="ciapp_check" value=""></div>
+                            </form>
+                        </div>
+                    </div>
+                    <div class="tab-pane fade" id="pills-files" role="tabpanel" aria-labelledby="pills-files-tab">
+                        <div class="card-body">
+                            <div class="list-group list-group-flush list-pills border-bottom">
+                            </div>
+                            <form action="https://foxgeen.com/HRIS/erp/tasks/add_attachment" name="add_attachment" id="add_attachment" autocomplete="off" method="post" accept-charset="utf-8">
+                                <input type="hidden" name="csrf_token" value="64ae142b91487a756f8dd7b291711640">
+                                <input type="hidden" name="token" value="G5GVfJt-UiAVDgGfWiYufzFRwqaMVWiBnAX5a0UWzyM">
+                                <div class="bg-white">
+                                    <div class="row mt-4">
+                                        <div class="col-md-6">
+                                            <div class="form-group">
+                                                <label for="task_name">Title <span class="text-danger">*</span></label>
+                                                <input class="form-control" placeholder="Title" name="file_name" type="text" value="">
+                                            </div>
+                                        </div>
+                                        <div class="col-md-6">
+                                            <div class="form-group">
+                                                <fieldset class="form-group">
+                                                    <label for="logo">Attachment <span class="text-danger">*</span></label>
+                                                    <input type="file" class="form-control-file" id="attachment_file" name="attachment_file">
+                                                    <small>
+                                                        Upload files only: gif,png,jpg,jpeg </small>
+                                                </fieldset>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                            </form>
+                        </div>
+                        <div class="card-footer text-right">
+                            <button type="submit" class="btn btn-primary ladda-button" data-style="expand-right"><span class="ladda-label">
+                                    Add File </span><span class="ladda-spinner"></span></button>
+                        </div>
+                        <div style="display:none"><label>Bot Will Fill This Field</label><input type="text" name="ciapp_check" value=""></div>
+                    </div>
+
+                    <!-- ═══ TAB HUTANG ═══════════════════════════════════════ -->
+                    <div class="tab-pane fade" id="pills-hutang" role="tabpanel">
+                        <div class="card-body p-0">
+                            <?php
+                            echo view('erp/debt/tab_hutang', [
+                                'rental'       => $rental,
+                                'debt'         => $_debt,
+                                'installments' => $_installments,
+                            ]);
+                            ?>
+                        </div>
+                    </div>
+                    <!-- ═══ END TAB HUTANG ══════════════════════════════════ -->
+
+                </div>
+            </div>
+        </div>
+    </div>
+<script>
+$(document).ready(function() {
+
+  // Status disimpan otomatis via autoSaveSg()
+
+});
+</script>
+
+<!-- ── Modal Edit Dokumen ─────────────────────────────────────── -->
+<div class="modal fade" id="editDokumenModal" tabindex="-1" role="dialog">
+  <div class="modal-dialog modal-lg" role="document">
+    <div class="modal-content" style="border-radius:12px;overflow:hidden;">
+      <div class="modal-header" style="background:#1e293b;border:none;padding:14px 20px;">
+        <h5 class="modal-title" style="color:#fff;font-weight:700;">
+          <i class="feather icon-edit mr-2"></i>Edit Dokumen
+        </h5>
+        <button type="button" class="close" data-dismiss="modal" style="color:#fff;opacity:.8;"><span>&times;</span></button>
+      </div>
+      <div class="modal-body p-4">
+        <form action="<?= site_url('erp/rentals/update_documents/' . $rental['rental_id']) ?>" method="post" enctype="multipart/form-data">
+          <?= csrf_field() ?>
+          <div class="row">
+            <div class="col-md-4">
+              <div class="form-group">
+                <label><strong>KTP</strong></label>
+                <?php if (!empty($rental['file_ktp'])): ?>
+                  <div class="mb-2"><small class="text-muted">File saat ini: <?= esc($rental['file_ktp']) ?></small></div>
+                <?php endif; ?>
+                <div class="custom-file">
+                  <input type="file" name="file_ktp" class="custom-file-input" id="editFileKtp" accept="image/*,application/pdf">
+                  <label class="custom-file-label" for="editFileKtp">Pilih file baru...</label>
+                </div>
+              </div>
+            </div>
+
+            <?php if (($rental['jenis_sewa'] ?? '') === 'perusahaan'): ?>
+              <div class="col-md-4">
+                <div class="form-group">
+                  <label><strong>NPWP</strong></label>
+                  <?php if (!empty($rental['file_npwp'])): ?>
+                    <div class="mb-2"><small class="text-muted">File saat ini: <?= esc($rental['file_npwp']) ?></small></div>
+                  <?php endif; ?>
+                  <div class="custom-file">
+                    <input type="file" name="file_npwp" class="custom-file-input" id="editFileNpwp" accept="image/*,application/pdf">
+                    <label class="custom-file-label" for="editFileNpwp">Pilih file baru...</label>
+                  </div>
+                </div>
+              </div>
+              <div class="col-md-4">
+                <div class="form-group">
+                  <label><strong>PO</strong></label>
+                  <?php if (!empty($rental['file_po'])): ?>
+                    <div class="mb-2"><small class="text-muted">File saat ini: <?= esc($rental['file_po']) ?></small></div>
+                  <?php endif; ?>
+                  <div class="custom-file">
+                    <input type="file" name="file_po" class="custom-file-input" id="editFilePo" accept="image/*,application/pdf">
+                    <label class="custom-file-label" for="editFilePo">Pilih file baru...</label>
+                  </div>
+                </div>
+              </div>
+              <div class="col-md-4">
+                <div class="form-group">
+                  <label><strong>Domisili</strong></label>
+                  <?php if (!empty($rental['domisili'])): ?>
+                    <div class="mb-2"><small class="text-muted">File saat ini: <?= esc($rental['domisili']) ?></small></div>
+                  <?php endif; ?>
+                  <div class="custom-file">
+                    <input type="file" name="file_domisili" class="custom-file-input" id="editFileDomisili" accept="image/*,application/pdf">
+                    <label class="custom-file-label" for="editFileDomisili">Pilih file baru...</label>
+                  </div>
+                </div>
+              </div>
+            <?php endif; ?>
+          </div>
+
+          <h6 class="mt-4 mb-3 border-bottom pb-2" style="font-size:12px;font-weight:700;color:#64748b;text-transform:uppercase;">
+            <i class="feather icon-camera mr-1"></i> Foto Jaminan
+          </h6>
+          <div class="row">
+            <?php 
+              // jaminanNames berisi [Nama Jaminan 1, Nama Jaminan 2, ...]
+              // Kita ambil maksimal 3 untuk slot foto_jaminan1, 2, 3
+              foreach ($jaminanNames as $index => $name): 
+                if ($index >= 3) break;
+                $jNum = $index + 1;
+                $colFoto = "foto_jaminan$jNum";
+                $existing = $rental[$colFoto] ?? '';
+            ?>
+            <div class="col-md-4 mb-3">
+              <div class="form-group">
+                <label><strong>Jaminan <?= $jNum ?>: <?= esc($name) ?></strong></label>
+                <?php if ($existing): ?>
+                  <div class="mb-2"><small class="text-success">Sudah ada (<?= esc($existing) ?>)</small></div>
+                <?php endif; ?>
+                <div class="custom-file">
+                  <input type="file" name="<?= $colFoto ?>" class="custom-file-input" id="editJaminan<?= $jNum ?>" accept="image/*">
+                  <label class="custom-file-label" for="editJaminan<?= $jNum ?>"><?= $existing ? 'Ganti file...' : 'Pilih file...' ?></label>
+                </div>
+              </div>
+            </div>
+            <?php endforeach; ?>
+          </div>
+
+          <p class="text-muted small">* Kosongkan field jika tidak ingin mengubah file tersebut.</p>
+          <div class="text-right">
+            <button type="button" class="btn btn-secondary mr-2" data-dismiss="modal">Batal</button>
+            <button type="submit" class="btn btn-primary"><i class="feather icon-save mr-1"></i> Simpan</button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+document.querySelectorAll('#editDokumenModal .custom-file-input').forEach(function(input) {
+  input.addEventListener('change', function() {
+    var label = this.nextElementSibling;
+    label.innerText = this.files[0] ? this.files[0].name : 'Pilih file baru...';
+  });
+});
+</script>
+
+<!-- ── Modal Doc Viewer ────────────────────────────────────────── -->
+<div class="modal fade" id="docViewerModal" tabindex="-1" role="dialog" aria-hidden="true" style="z-index: 100000;">
+  <div class="modal-dialog modal-xl modal-dialog-centered" role="document">
+    <div class="modal-content" style="border-radius:12px;overflow:hidden;background:#1e293b;border:none;">
+      <div class="modal-header" style="border:none;padding:12px 20px;">
+        <h5 class="modal-title" id="docViewerTitle" style="color:#fff;font-weight:700;">Lihat Dokumen</h5>
+        <button type="button" class="close" data-dismiss="modal" style="color:#fff;opacity:.8;outline:none;">
+          <span>&times;</span>
+        </button>
+      </div>
+      <div class="modal-body p-0" style="background:#f8fafc;min-height:70vh;display:flex;align-items:center;justify-content:center;">
+        <div id="docViewerContent" style="width:100%;height:80vh;">
+            <!-- Content will be injected by JS -->
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+function viewDocument(src, title, isFrame) {
+    var titleEl = document.getElementById('docViewerTitle');
+    var contentEl = document.getElementById('docViewerContent');
+    
+    titleEl.innerText = 'Lihat Dokumen: ' + title;
+    
+    if (isFrame) {
+        contentEl.innerHTML = '<iframe src="' + src + '" style="width:100%;height:100%;border:none;" allow="autoplay"></iframe>';
+    } else {
+        contentEl.innerHTML = '<div style="width:100%;height:100%;display:flex;align-items:center;justify-content:center;padding:20px;overflow:auto;">' +
+                              '<img src="' + src + '" style="max-width:100%;max-height:100%;object-fit:contain;box-shadow:0 10px 25px rgba(0,0,0,0.1); border-radius:4px;">' +
+                              '</div>';
+    }
+    
+    $('#docViewerModal').modal('show');
+}
+
+// Clear content when modal hidden
+$('#docViewerModal').on('hidden.bs.modal', function () {
+    document.getElementById('docViewerContent').innerHTML = '';
+});
+
+function toggleDokumen(btn) {
+  var panel = document.getElementById('inline-dokumen');
+  if (panel) {
+      if (panel.style.display === 'none' || panel.style.display === '') {
+        panel.style.display = 'block';
+        setTimeout(function() {
+          panel.scrollIntoView({behavior:'smooth', block:'start'});
+        }, 100);
+        if (btn) { btn.classList.add('active'); btn.style.background='#4680ff'; btn.style.color='#fff'; }
+      } else {
+        panel.style.display = 'none';
+        if (btn) { btn.classList.remove('active'); btn.style.background=''; btn.style.color=''; }
+      }
+  }
+}
+
+function openKtpModal() {
+  var ktpEl = document.getElementById('ktpModal');
+  if (ktpEl) {
+      if (typeof $ !== 'undefined' && $.fn.modal) {
+        $(ktpEl).modal('show');
+      } else {
+        ktpEl.style.display = 'block';
+        ktpEl.classList.add('show');
+        document.body.classList.add('modal-open');
+      }
+  }
+}
+
+function ktpLightbox(src) {
+  viewDocument(src, 'Identitas', false);
+}
+
+document.addEventListener('keydown', function(e) {
+  if (e.key === 'Escape') {
+    $('#docViewerModal').modal('hide');
+  }
+});
+</script>

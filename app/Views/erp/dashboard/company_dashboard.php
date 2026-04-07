@@ -1,0 +1,742 @@
+<?php
+
+use CodeIgniter\I18n\Time;
+
+use App\Models\RolesModel;
+use App\Models\UsersModel;
+use App\Models\SystemModel;
+use App\Models\ConstantsModel;
+use App\Models\LeaveModel;
+use App\Models\TicketsModel;
+use App\Models\ProjectsModel;
+use App\Models\MembershipModel;
+use App\Models\TransactionsModel;
+use App\Models\CompanymembershipModel;
+
+/**
+ * Fungsi-fungsi untuk perhitungan bulanan
+ */
+
+/**
+ * Mengambil total deposit (income) untuk bulan berjalan.
+ */
+function monthly_deposit($company_id)
+{
+  $TransactionsModel = new TransactionsModel();
+  $start_of_month = date('Y-m-01');
+  $end_of_month   = date('Y-m-t');
+
+  $data = $TransactionsModel->where('company_id', $company_id)
+    ->where('transaction_type', 'income')
+    ->where('transaction_date >=', $start_of_month)
+    ->where('transaction_date <=', $end_of_month)
+    ->selectSum('amount', 'total_amount')
+    ->first();
+
+  return isset($data['total_amount']) ? (float)$data['total_amount'] : 0;
+}
+
+/**
+ * Mengambil total expense (pengeluaran) untuk bulan berjalan.
+ */
+function monthly_expense($company_id)
+{
+  $TransactionsModel = new TransactionsModel();
+  $start_of_month = date('Y-m-01');
+  $end_of_month   = date('Y-m-t');
+
+  $data = $TransactionsModel->where('company_id', $company_id)
+    ->where('transaction_type', 'expense')
+    ->where('transaction_date >=', $start_of_month)
+    ->where('transaction_date <=', $end_of_month)
+    ->selectSum('amount', 'total_amount')
+    ->first();
+
+  return isset($data['total_amount']) ? (float)$data['total_amount'] : 0;
+}
+
+/**
+ * Menghitung keuntungan bersih bulanan = deposit bulanan - expense bulanan.
+ */
+function monthly_net_income($company_id)
+{
+  return monthly_deposit($company_id) - monthly_expense($company_id);
+}
+
+// Inisialisasi model-model
+$SystemModel = new SystemModel();
+$RolesModel = new RolesModel();
+$UsersModel = new UsersModel();
+$LeaveModel = new LeaveModel();
+$TicketsModel = new TicketsModel();
+$ProjectsModel = new ProjectsModel();
+$MembershipModel = new MembershipModel();
+$TransactionsModel = new TransactionsModel();
+$ConstantsModel = new ConstantsModel();
+$CompanymembershipModel = new CompanymembershipModel();
+
+$session    = \Config\Services::session();
+$usession   = $session->get('sup_username');
+$request    = \Config\Services::request();
+$xin_system = erp_company_settings();
+$user_info  = $UsersModel->where('user_id', $usession['sup_user_id'])->first();
+$company_id = user_company_info();
+
+$total_staff    = $UsersModel->where('company_id', $company_id)->where('user_type', 'staff')->countAllResults();
+$total_projects = $ProjectsModel->where('company_id', $company_id)->countAllResults();
+$total_tickets  = $TicketsModel->where('company_id', $company_id)->countAllResults();
+$open           = $TicketsModel->where('company_id', $company_id)->where('ticket_status', 1)->countAllResults();
+$closed         = $TicketsModel->where('company_id', $company_id)->where('ticket_status', 2)->countAllResults();
+
+// Zakat Penghasilan (menggunakan method di TransactionsModel)
+$zakat_penghasilan = $TransactionsModel->getTotalZakat($company_id);
+
+// Mengambil nilai bulanan dari transaksi
+$monthlyDeposit    = monthly_deposit($company_id);
+$monthlyExpense    = monthly_expense($company_id);
+$monthlyNetIncome  = monthly_net_income($company_id);
+
+// membership
+$company_membership         = $CompanymembershipModel->where('company_id', $usession['sup_user_id'])->first();
+$subs_plan                  = $MembershipModel->where('membership_id', $company_membership['membership_id'])->first();
+$current_time               = Time::now('Asia/Karachi');
+$company_membership_details = company_membership_details();
+if ($company_membership_details['diff_days'] < 8) {
+  $alert_bg = 'alert-danger';
+} else {
+  $alert_bg = 'alert-warning';
+}
+
+$currency = $xin_system['default_currency'] ?? 'IDR';
+
+/// --- [START] GRAPH CALCULATIONS (MONTHLY THIS YEAR) ---
+$chart_months = [];
+$chart_profit = [];
+$chart_expense = []; 
+$year_total_profit = 0;
+$year_total_expense = 0; 
+$current_year = date('Y');
+
+// Loop through Jan to Dec
+for ($i = 1; $i <= 12; $i++) {
+    $timestamp = mktime(0, 0, 0, $i, 1, $current_year);
+    $month_start = date("Y-m-01", $timestamp);
+    $month_end   = date("Y-m-t", $timestamp);
+    
+    // 1. Get Monthly Income
+    $inc_query = $TransactionsModel->where('company_id', $company_id)
+        ->where('transaction_type', 'income')
+        ->where('transaction_date >=', $month_start)
+        ->where('transaction_date <=', $month_end)
+        ->selectSum('amount', 'total')->first();
+    $income = $inc_query['total'] ?? 0;
+
+    // 2. Get Monthly Expense
+    $exp_query = $TransactionsModel->where('company_id', $company_id)
+        ->where('transaction_type', 'expense')
+        ->where('transaction_date >=', $month_start)
+        ->where('transaction_date <=', $month_end)
+        ->selectSum('amount', 'total')->first();
+    $expense = $exp_query['total'] ?? 0;
+
+    // 3. Calculate Net
+    $net = $income - $expense;
+    
+    // Store Data
+    $chart_months[] = date("M", $timestamp);
+    $chart_profit[] = $net;
+    $chart_expense[] = $expense; 
+    
+    $year_total_profit += $net;
+    $year_total_expense += $expense; 
+}
+
+/// --- [START] YEARLY CHART CALCULATIONS (LAST 5 YEARS) ---
+$chart_years_label = [];
+$chart_yearly_net = [];
+$start_year_loop = $current_year - 4; // 5 years back
+
+for ($y = $start_year_loop; $y <= $current_year; $y++) {
+    $y_start = $y . '-01-01';
+    $y_end = $y . '-12-31';
+    
+    // Yearly Income
+    $y_inc = $TransactionsModel->where('company_id', $company_id)
+        ->where('transaction_type', 'income')
+        ->where('transaction_date >=', $y_start)
+        ->where('transaction_date <=', $y_end)
+        ->selectSum('amount', 'total')->first();
+    
+    // Yearly Expense
+    $y_exp = $TransactionsModel->where('company_id', $company_id)
+        ->where('transaction_type', 'expense')
+        ->where('transaction_date >=', $y_start)
+        ->where('transaction_date <=', $y_end)
+        ->selectSum('amount', 'total')->first();
+        
+    $y_net = ($y_inc['total'] ?? 0) - ($y_exp['total'] ?? 0);
+    
+    $chart_years_label[] = (string)$y;
+    $chart_yearly_net[] = $y_net;
+}
+// --- [END] GRAPH CALCULATIONS ---
+
+// --- [START] INCOME BY CATEGORY ---
+$db_cat = \Config\Database::connect();
+
+// Ambil semua kategori income milik company ini + total bulanan & tahunan
+$income_categories = $db_cat->query(
+    "SELECT c.constants_id, c.category_name,
+            COALESCE(SUM(CASE WHEN t.transaction_date >= ? AND t.transaction_date <= ? THEN t.amount ELSE 0 END), 0) as monthly_total,
+            COALESCE(SUM(CASE WHEN YEAR(t.transaction_date) = ? THEN t.amount ELSE 0 END), 0) as yearly_total
+     FROM ci_erp_constants c
+     LEFT JOIN ci_finance_transactions t
+        ON t.entity_category_id = c.constants_id
+       AND t.company_id = ?
+       AND t.transaction_type = 'income'
+     WHERE c.company_id = ? AND c.type = 'income_type'
+     GROUP BY c.constants_id, c.category_name
+     ORDER BY monthly_total DESC",
+    [date('Y-m-01'), date('Y-m-t'), date('Y'), $company_id, $company_id]
+)->getResultArray();
+
+// Data chart per kategori per bulan (12 bulan tahun ini)
+$cat_chart_series = [];
+$cat_colors       = ['#4680ff','#f4c542','#2dce89','#fb6340','#a855f7','#06b6d4','#f97316'];
+foreach ($income_categories as $idx => $cat) {
+    $monthly_data = [];
+    for ($i = 1; $i <= 12; $i++) {
+        $ts  = mktime(0, 0, 0, $i, 1, $current_year);
+        $ms  = date('Y-m-01', $ts);
+        $me  = date('Y-m-t', $ts);
+        $row = $db_cat->query(
+            "SELECT COALESCE(SUM(amount),0) as total FROM ci_finance_transactions
+             WHERE company_id = ? AND transaction_type = 'income'
+             AND entity_category_id = ? AND transaction_date >= ? AND transaction_date <= ?",
+            [$company_id, $cat['constants_id'], $ms, $me]
+        )->getRow();
+        $monthly_data[] = (float)($row->total ?? 0);
+    }
+    $cat_chart_series[] = [
+        'name'  => $cat['category_name'],
+        'data'  => $monthly_data,
+        'color' => $cat_colors[$idx % count($cat_colors)],
+    ];
+}
+// --- [END] INCOME BY CATEGORY ---
+?>
+
+<script>
+// Hide amounts instantly before render to prevent flash
+(function() {
+    if (localStorage.getItem('moneyHidden') === 'true') {
+        var style = document.createElement('style');
+        style.id = 'money-hide-style';
+        style.textContent = '.toggle-money { opacity: 0 !important; }';
+        document.head.appendChild(style);
+    }
+})();
+</script>
+<div class="row mb-3">
+  <div class="col-12 text-right text-md-right">
+    <button id="toggleMoneyBtn"
+      title="Tampilkan / Sembunyikan Nominal"
+      style="width:36px;height:36px;padding:0;border-radius:50%;border:1.5px solid #dee2e6;background:transparent;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;transition:all .2s;color:#6c757d"
+      onmouseover="this.style.background='#f8f9fa';this.style.borderColor='#adb5bd'"
+      onmouseout="this.style.background='transparent';this.style.borderColor='#dee2e6'">
+      <i class="fas fa-eye-slash" style="font-size:15px"></i>
+    </button>
+  </div>
+</div>
+
+<div class="row">
+  <div class="col-sm-6">
+    <div class="card prod-p-card bg-primary background-pattern-white">
+      <div class="card-body">
+        <div class="row align-items-center m-b-0">
+          <div class="col">
+            <h6 class="m-b-5 text-white">Keuntungan Bersih (Monthly)</h6>
+            <h3 class="m-b-0 text-white toggle-money" data-original="<?= number_to_currency($monthlyNetIncome, $currency, null, 0); ?>">
+              <?= number_to_currency($monthlyNetIncome, $currency, null, 0); ?>
+            </h3>
+          </div>
+          <div class="col-auto">
+            <i class="fas fa-chart-line text-white"></i>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="col-sm-6">
+    <div class="card prod-p-card bg-success background-pattern-white">
+      <div class="card-body">
+        <div class="row align-items-center m-b-0">
+          <div class="col">
+            <h6 class="m-b-5 text-white">Keuntungan Bersih (Yearly)</h6>
+            <h3 class="m-b-0 text-white toggle-money" data-original="<?= number_to_currency($year_total_profit, $currency, null, 0); ?>">
+              <?= number_to_currency($year_total_profit, $currency, null, 0); ?>
+            </h3>
+          </div>
+          <div class="col-auto">
+            <i class="fas fa-money-bill-wave text-white"></i>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="row">
+  <div class="col-sm-6">
+    <div class="card prod-p-card bg-primary background-pattern-white">
+      <div class="card-body">
+        <div class="row align-items-center m-b-0">
+          <div class="col">
+            <h6 class="m-b-5 text-white">
+              <?= lang('Finance.xin_total_expense'); ?> (Monthly)
+            </h6>
+            <h3 class="m-b-0 text-white toggle-money" data-original="<?= number_to_currency($monthlyExpense, $currency, null, 0); ?>">
+              <?= number_to_currency($monthlyExpense, $currency, null, 0); ?>
+            </h3>
+          </div>
+          <div class="col-auto">
+            <i class="fas fa-database text-white"></i>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="col-sm-6">
+    <div class="card prod-p-card bg-primary background-pattern-white">
+      <div class="card-body">
+        <div class="row align-items-center m-b-0">
+          <div class="col">
+            <h6 class="m-b-5 text-white">
+              <?= lang('Dashboard.xin_total_deposit'); ?> (Monthly)
+            </h6>
+            <h3 class="m-b-0 text-white toggle-money" data-original="<?= number_to_currency($monthlyDeposit, $currency, null, 0); ?>">
+              <?= number_to_currency($monthlyDeposit, $currency, null, 0); ?>
+            </h3>
+          </div>
+          <div class="col-auto">
+            <i class="fas fa-database text-white"></i>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ═══════════════════════════════════════════════════════ -->
+<!-- INCOME PER KATEGORI                                     -->
+<!-- ═══════════════════════════════════════════════════════ -->
+<?php if (!empty($income_categories)): ?>
+<div class="row mb-1">
+  <div class="col-12">
+    <div style="font-size:11px;font-weight:700;color:#64748b;letter-spacing:1px;margin-bottom:6px;">
+      📂 PENDAPATAN PER KATEGORI — <?= strtoupper(date('F Y')) ?>
+    </div>
+  </div>
+  <?php
+  $cat_bg_colors = ['#4680ff','#f59e0b','#22c55e','#ef4444','#a855f7','#06b6d4','#f97316'];
+  foreach ($income_categories as $ci => $cat):
+    $bg = $cat_bg_colors[$ci % count($cat_bg_colors)];
+  ?>
+  <div class="col-sm-6 col-md-4 mb-3">
+    <div class="card prod-p-card background-pattern-white" style="background:<?= $bg ?>;border:none;">
+      <div class="card-body py-3">
+        <div class="row align-items-center m-b-0">
+          <div class="col">
+            <h6 class="m-b-5 text-white" style="font-size:12px;"><?= esc($cat['category_name']) ?></h6>
+            <h4 class="m-b-0 text-white toggle-money"
+                data-original="<?= number_to_currency((float)$cat['monthly_total'], $currency, null, 0) ?>">
+              <?= number_to_currency((float)$cat['monthly_total'], $currency, null, 0) ?>
+            </h4>
+            <div style="font-size:10px;color:rgba(255,255,255,.75);margin-top:3px;">
+              Tahun ini: <span class="toggle-money"
+                data-original="<?= number_to_currency((float)$cat['yearly_total'], $currency, null, 0) ?>">
+                <?= number_to_currency((float)$cat['yearly_total'], $currency, null, 0) ?>
+              </span>
+            </div>
+          </div>
+          <div class="col-auto">
+            <i class="fas fa-tags text-white" style="opacity:.6;font-size:22px;"></i>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+  <?php endforeach; ?>
+</div>
+
+<!-- Chart income per kategori -->
+<div class="row mb-3">
+  <div class="col-12">
+    <div class="card">
+      <div class="card-header d-flex justify-content-between align-items-center">
+        <h5 class="mb-0">📊 Pendapatan per Kategori (<?= $current_year ?>)</h5>
+      </div>
+      <div class="card-body">
+        <div id="income-category-chart" style="min-height:320px;"></div>
+      </div>
+    </div>
+  </div>
+</div>
+<?php endif; ?>
+
+<div class="row">
+  <div class="col-sm-4">
+    <div class="card prod-p-card bg-primary background-pattern-white">
+      <div class="card-body">
+        <div class="row align-items-center m-b-0">
+          <div class="col">
+            <h6 class="m-b-5 text-white">Zakat Penghasilan</h6>
+            <h3 class="m-b-0 text-white toggle-money" data-original="<?= number_to_currency($zakat_penghasilan, $currency, null, 0); ?>">
+              <?= number_to_currency($zakat_penghasilan, $currency, null, 0); ?>
+            </h3>
+          </div>
+          <div class="col-auto">
+            <i class="fas fa-hand-holding-heart text-white"></i>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="col-sm-4">
+    <div class="card prod-p-card background-pattern">
+      <div class="card-body">
+        <div class="row align-items-center m-b-0">
+          <div class="col">
+            <h6 class="m-b-5"><?= lang('Projects.xin_total_projects'); ?></h6>
+            <h3 class="m-b-0"><?= $total_projects; ?></h3>
+          </div>
+          <div class="col-auto">
+            <i class="fas fa-tasks text-primary"></i>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="col-sm-4">
+    <div class="card prod-p-card background-pattern">
+      <div class="card-body">
+        <div class="row align-items-center m-b-0">
+          <div class="col">
+            <h6 class="m-b-5"><?= lang('Dashboard.xin_total_employees'); ?></h6>
+            <h3 class="m-b-0"><?= $total_staff; ?></h3>
+          </div>
+          <div class="col-auto">
+            <i class="fas fa-users text-primary"></i>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="row">
+  <div class="col-xl-6 col-md-12">
+    <div class="card">
+      <div class="card-header">
+        <h5><?= lang('Dashboard.xin_acc_invoice_payments'); ?></h5>
+      </div>
+      <div class="card-body">
+        <div class="row pb-2">
+          <div class="col-auto m-b-10">
+            <h3 class="mb-1 toggle-money" data-original="<?= number_to_currency(erp_total_paid_invoices(), $currency, null, 0); ?>">
+              <?= number_to_currency(erp_total_paid_invoices(), $currency, null, 0); ?>
+            </h3>
+            <span><?= lang('Invoices.xin_total_paid'); ?></span>
+          </div>
+          <div class="col-auto m-b-10">
+            <h3 class="mb-1 toggle-money" data-original="<?= number_to_currency(erp_total_unpaid_invoices(), $currency, null, 0); ?>">
+              <?= number_to_currency(erp_total_unpaid_invoices(), $currency, null, 0); ?>
+            </h3>
+            <span><?= lang('Invoices.xin_total_unpaid'); ?></span>
+          </div>
+        </div>
+        <div id="paid-invoice-chart"></div>
+      </div>
+    </div>
+
+    <div class="card">
+        <div class="card-header">
+            <h5>Net Profit Report (Last 5 Years)</h5>
+        </div>
+        <div class="card-body">
+            <div id="net-profit-yearly-chart" style="min-height: 350px;"></div>
+        </div>
+    </div>
+
+    <div class="card">
+      <div class="card-body">
+        <h6><?= lang('Dashboard.xin_staff_department_wise'); ?></h6>
+        <div class="row d-flex justify-content-center align-items-center">
+          <div class="col">
+            <div id="department-wise-chart"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="card flat-card">
+      <div class="row-table">
+        <div class="col-sm-6 card-body br">
+          <div class="row">
+            <div class="col-sm-4">
+              <i class="fa fa-ticket-alt text-primary mb-1 d-block"></i>
+            </div>
+            <div class="col-sm-8 text-md-center">
+              <h5><?= $total_tickets; ?></h5>
+              <span><?= lang('Dashboard.left_tickets'); ?></span>
+            </div>
+          </div>
+        </div>
+        <div class="col-sm-6 d-none d-md-table-cell d-lg-table-cell d-xl-table-cell card-body br">
+          <div class="row">
+            <div class="col-sm-4">
+              <i class="fa fa-folder-open text-primary mb-1 d-block"></i>
+            </div>
+            <div class="col-sm-8 text-md-center">
+              <h5><?= $open; ?></h5>
+              <span><?= lang('Main.xin_open'); ?></span>
+            </div>
+          </div>
+        </div>
+        <div class="col-sm-6 card-body">
+          <div class="row">
+            <div class="col-sm-4">
+              <i class="fa fa-folder text-primary mb-1 d-block"></i>
+            </div>
+            <div class="col-sm-8 text-md-center">
+              <h5><?= $closed; ?></h5>
+              <span><?= lang('Main.xin_closed'); ?></span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="col-xl-6 col-md-12">
+    
+    <div class="card">
+      <div class="card-header">
+        <h5>Net Profit Report (Monthly - <?= $current_year ?>)</h5>
+      </div>
+      <div class="card-body">
+        <div class="row pb-2">
+          <div class="col-auto m-b-10">
+            <h3 class="mb-1 toggle-money" data-original="<?= number_to_currency($year_total_profit, $currency, null, 0); ?>">
+              <?= number_to_currency($year_total_profit, $currency, null, 0); ?>
+            </h3>
+            <span>Total Keuntungan Bersih (YTD)</span>
+          </div>
+        </div>
+        <div id="net-profit-chart" style="min-height: 350px;"></div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-header"><h5>Total Expenses Report (Monthly)</h5></div>
+      <div class="card-body">
+        <div class="row pb-2">
+          <div class="col-auto m-b-10">
+            <h3 class="mb-1 toggle-money"><?= number_to_currency($year_total_expense, $currency, null, 0); ?></h3>
+            <span>Total Expenses (YTD)</span>
+          </div>
+        </div>
+        <div id="total-expense-chart" style="min-height: 350px;"></div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-header">
+        <h5><?= lang('Payroll.xin_payroll_monthly_report'); ?></h5>
+      </div>
+      <div class="card-body">
+        <div class="row pb-2">
+          <div class="col-auto m-b-10">
+            <h3 class="mb-1 toggle-money" data-original="<?= number_to_currency(total_payroll(), $currency, null, 0); ?>">
+              <?= number_to_currency(total_payroll(), $currency, null, 0); ?>
+            </h3>
+            <span><?= lang('Main.xin_total'); ?></span>
+          </div>
+          <div class="col-auto m-b-10">
+            <h3 class="mb-1 toggle-money" data-original="<?= number_to_currency(payroll_this_month(), $currency, null, 0); ?>">
+              <?= number_to_currency(payroll_this_month(), $currency, null, 0); ?>
+            </h3>
+            <span><?= lang('Payroll.xin_payroll_this_month'); ?></span>
+          </div>
+        </div>
+        <div id="erp-payroll-chart"></div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-body">
+        <h6><?= lang('Dashboard.xin_staff_designation_wise'); ?></h6>
+        <div class="row d-flex justify-content-center align-items-center">
+          <div class="col">
+            <div id="designation-wise-chart"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+document.addEventListener("DOMContentLoaded", function() {
+    // --- [START] PERSISTENT TOGGLE MONEY SCRIPT ---
+    const toggleBtn = document.getElementById('toggleMoneyBtn');
+    const moneyElements = document.querySelectorAll('.toggle-money');
+    
+    // Check localStorage to see if the user previously hid the amounts
+    let isHidden = localStorage.getItem('moneyHidden') === 'true';
+
+    // data-original is baked into HTML by PHP — no JS reading needed
+
+    // Function to apply the UI state
+    function updateMoneyUI(hide) {
+        if (hide) {
+            // Mask the amounts
+            var s = document.getElementById('money-hide-style');
+            if (s) s.remove(); // remove css hide, use innerText instead
+            moneyElements.forEach(el => {
+                el.innerText = '*******';
+            });
+            // Update button UI
+            toggleBtn.innerHTML = '<i class="fas fa-eye" style="font-size:15px"></i>';
+            toggleBtn.style.borderColor = '#adb5bd';
+            toggleBtn.style.color = '#495057';
+        } else {
+            // Restore original amounts from data-original (PHP-rendered)
+            moneyElements.forEach(el => {
+                el.innerText = el.getAttribute('data-original') || el.dataset.original || '';
+            });
+            // Remove instant-hide style if present
+            var s = document.getElementById('money-hide-style');
+            if (s) s.remove();
+            // Restore button UI
+            toggleBtn.innerHTML = '<i class="fas fa-eye-slash" style="font-size:15px"></i>';
+            toggleBtn.style.borderColor = '#dee2e6';
+            toggleBtn.style.color = '#6c757d';
+        }
+    }
+
+    // Apply the saved state on page load
+    updateMoneyUI(isHidden);
+
+    toggleBtn.addEventListener('click', function() {
+        isHidden = !isHidden;
+        // Save the new preference to localStorage
+        localStorage.setItem('moneyHidden', isHidden);
+        // Update the UI
+        updateMoneyUI(isHidden);
+    });
+    // --- [END] PERSISTENT TOGGLE MONEY SCRIPT ---
+
+
+    // 1. CHART MONTHLY PROFIT
+    var profitOptions = {
+        series: [{ name: 'Keuntungan Bersih', data: [<?= implode(',', $chart_profit); ?>] }],
+        chart: { type: 'bar', height: 350, fontFamily: 'inherit', toolbar: { show: false } },
+        plotOptions: { bar: { borderRadius: 4, columnWidth: '55%' } },
+        dataLabels: { enabled: false },
+        stroke: { show: true, width: 2, colors: ['transparent'] },
+        xaxis: { 
+            categories: [<?= '"' . implode('","', $chart_months) . '"'; ?>],
+            labels: { style: { colors: '#6c757d', fontSize: '12px' } },
+            axisBorder: { show: false }, axisTicks: { show: false }
+        },
+        yaxis: { 
+            labels: { style: { colors: '#6c757d', fontSize: '12px' }, formatter: function (val) { return val.toLocaleString(); } } 
+        },
+        fill: { opacity: 1 },
+        colors: ['#28a745'], // Green
+        grid: { borderColor: '#f1f1f1' },
+        tooltip: { y: { formatter: function (val) { return "<?= $currency ?> " + val.toLocaleString(); } } }
+    };
+    new ApexCharts(document.querySelector("#net-profit-chart"), profitOptions).render();
+
+
+    // 2. CHART MONTHLY EXPENSE
+    var expenseOptions = {
+        series: [{ name: 'Total Expense', data: [<?= implode(',', $chart_expense); ?>] }],
+        chart: { type: 'bar', height: 350, fontFamily: 'inherit', toolbar: { show: false } },
+        plotOptions: { bar: { borderRadius: 4, columnWidth: '55%' } },
+        dataLabels: { enabled: false },
+        stroke: { show: true, width: 2, colors: ['transparent'] },
+        xaxis: { 
+            categories: [<?= '"' . implode('","', $chart_months) . '"'; ?>],
+            labels: { style: { colors: '#6c757d', fontSize: '12px' } },
+            axisBorder: { show: false }, axisTicks: { show: false }
+        },
+        yaxis: { 
+            labels: { style: { colors: '#6c757d', fontSize: '12px' }, formatter: function (val) { return val.toLocaleString(); } } 
+        },
+        fill: { opacity: 1 },
+        colors: ['#dc3545'], // Red for Expenses
+        grid: { borderColor: '#f1f1f1' },
+        tooltip: { y: { formatter: function (val) { return "<?= $currency ?> " + val.toLocaleString(); } } }
+    };
+    new ApexCharts(document.querySelector("#total-expense-chart"), expenseOptions).render();
+
+    // 3. [NEW] CHART YEARLY PROFIT (LAST 5 YEARS)
+    var yearlyProfitOptions = {
+        series: [{ name: 'Net Profit (Yearly)', data: [<?= implode(',', $chart_yearly_net); ?>] }],
+        chart: { type: 'bar', height: 350, fontFamily: 'inherit', toolbar: { show: false } },
+        plotOptions: { bar: { borderRadius: 4, columnWidth: '40%' } },
+        dataLabels: { enabled: true, style: { fontSize: '10px' } },
+        stroke: { show: true, width: 2, colors: ['transparent'] },
+        xaxis: { 
+            categories: [<?= '"' . implode('","', $chart_years_label) . '"'; ?>],
+            labels: { style: { colors: '#6c757d', fontSize: '12px' } },
+            axisBorder: { show: false }, axisTicks: { show: false }
+        },
+        yaxis: { 
+            labels: { style: { colors: '#6c757d', fontSize: '12px' }, formatter: function (val) { return val.toLocaleString(); } } 
+        },
+        fill: { opacity: 1 },
+        colors: ['#7267EF'], // Purple
+        grid: { borderColor: '#f1f1f1' },
+        tooltip: { y: { formatter: function (val) { return "<?= $currency ?> " + val.toLocaleString(); } } }
+    };
+    new ApexCharts(document.querySelector("#net-profit-yearly-chart"), yearlyProfitOptions).render();
+
+    // ── CHART: Income per Kategori ─────────────────────────────────
+    <?php if (!empty($cat_chart_series)): ?>
+    var catSeries = [
+        <?php foreach ($cat_chart_series as $cs): ?>
+        { name: "<?= addslashes($cs['name']) ?>", data: [<?= implode(',', $cs['data']) ?>] },
+        <?php endforeach; ?>
+    ];
+    var catColors = [
+        <?php foreach ($cat_chart_series as $ci => $cs): ?>"<?= $cs['color'] ?>",<?php endforeach; ?>
+    ];
+    var catOptions = {
+        series: catSeries,
+        chart: { type: 'bar', height: 320, stacked: false, fontFamily: 'inherit', toolbar: { show: false } },
+        plotOptions: { bar: { borderRadius: 3, columnWidth: '60%' } },
+        dataLabels: { enabled: false },
+        xaxis: {
+            categories: [<?= '"' . implode('","', $chart_months) . '"' ?>],
+            labels: { style: { colors: '#6c757d', fontSize: '11px' } },
+            axisBorder: { show: false }, axisTicks: { show: false }
+        },
+        yaxis: { labels: { style: { colors: '#6c757d', fontSize: '11px' }, formatter: function(val) { return val.toLocaleString(); } } },
+        colors: catColors,
+        legend: { position: 'top', horizontalAlign: 'left', fontSize: '12px' },
+        grid: { borderColor: '#f1f1f1' },
+        tooltip: { y: { formatter: function(val) { return "<?= $currency ?> " + val.toLocaleString(); } } }
+    };
+    new ApexCharts(document.querySelector("#income-category-chart"), catOptions).render();
+    <?php endif; ?>
+
+});
+</script>

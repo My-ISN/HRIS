@@ -1,0 +1,318 @@
+<?php
+
+namespace App\Controllers\Erp;
+
+use App\Controllers\BaseController;
+use App\Models\OrdersModel;
+use App\Models\UsersModel;
+use App\Models\SystemModel;
+use App\Models\ConstantsModel;
+
+class Orders extends BaseController
+{
+    private function _session()
+    {
+        $session  = \Config\Services::session();
+        $usession = $session->get('sup_username');
+        if (!$session->has('sup_username')) {
+            return redirect()->to(site_url('erp/login'));
+        }
+        return $usession;
+    }
+
+    private function _baseData($usession)
+    {
+        $UsersModel  = new UsersModel();
+        $SystemModel = new SystemModel();
+        $user_info   = $UsersModel->where('user_id', $usession['sup_user_id'])->first();
+        $xin_system  = $SystemModel->where('setting_id', 1)->first();
+        $company_id  = $user_info['user_type'] == 'staff'
+            ? $user_info['company_id']
+            : $usession['sup_user_id'];
+        return [$user_info, $xin_system, $company_id];
+    }
+
+    public function paid_orders()
+    {
+        $usession = $this->_session();
+        [$user_info, $xin_system, $company_id] = $this->_baseData($usession);
+
+        $InvoicesModel = new \App\Models\InvoicesModel();
+        $q = $InvoicesModel->where('rental_id >', 0)->where('status', 1);
+        if ($user_info['user_type'] == 'staff') {
+            $q->where('company_id', $user_info['company_id']);
+        } elseif ($user_info['user_type'] == 'customer') {
+            $q->where('client_id', $usession['sup_user_id']);
+        } elseif ($user_info['user_type'] == 'company') {
+            $q->where('company_id', $usession['sup_user_id']);
+        }
+        $invoices = $q->orderBy('invoice_id', 'DESC')->findAll();
+
+        $data = [
+            'title'      => 'Invoice Paid',
+            'path_url'   => 'paid_orders',
+            'user_info'  => $user_info,
+            'xin_system' => $xin_system,
+            'subview'    => view('erp/rent_plan/invoice_paid', [
+                'user_info'  => $user_info,
+                'xin_system' => $xin_system,
+                'invoices'   => $invoices,
+            ]),
+        ];
+        return view('erp/layout/layout_main', $data);
+    }
+
+    public function unpaid_orders()
+    {
+        $usession = $this->_session();
+        [$user_info, $xin_system, $company_id] = $this->_baseData($usession);
+
+        $InvoicesModel = new \App\Models\InvoicesModel();
+        $q = $InvoicesModel->where('rental_id >', 0)->where('status', 0);
+        if ($user_info['user_type'] == 'staff') {
+            $q->where('company_id', $user_info['company_id']);
+        } elseif ($user_info['user_type'] == 'customer') {
+            $q->where('client_id', $usession['sup_user_id']);
+        } elseif ($user_info['user_type'] == 'company') {
+            $q->where('company_id', $usession['sup_user_id']);
+        }
+        $invoices = $q->orderBy('invoice_id', 'DESC')->findAll();
+
+        $data = [
+            'title'      => 'Invoice Unpaid',
+            'path_url'   => 'unpaid_orders',
+            'user_info'  => $user_info,
+            'xin_system' => $xin_system,
+            'subview'    => view('erp/rent_plan/invoice_unpaid', [
+                'user_info'  => $user_info,
+                'xin_system' => $xin_system,
+                'invoices'   => $invoices,
+            ]),
+        ];
+        return view('erp/layout/layout_main', $data);
+    }
+
+    public function stock_orders()
+    {
+        $usession = $this->_session();
+        [$user_info, $xin_system, $company_id] = $this->_baseData($usession);
+
+        $data = [
+            'title'    => 'Sales Orders',
+            'path_url' => 'stock_orders',
+            'subview'  => view('erp/inventory/salesorder/stock_orders', [
+                'user_info'  => $user_info,
+                'xin_system' => $xin_system,
+            ]),
+        ];
+        return view('erp/layout/layout_main', $data);
+    }
+
+    public function create_order()
+    {
+        $usession = $this->_session();
+        [$user_info, $xin_system, $company_id] = $this->_baseData($usession);
+
+        $data = [
+            'title'    => 'Create Order',
+            'path_url' => 'create_order',
+            'subview'  => view('erp/inventory/salesorder/create_order', [
+                'user_info'  => $user_info,
+                'xin_system' => $xin_system,
+            ]),
+        ];
+        return view('erp/layout/layout_main', $data);
+    }
+
+    public function order_details($id = null)
+    {
+        $usession = $this->_session();
+        [$user_info, $xin_system, $company_id] = $this->_baseData($usession);
+
+        $data = [
+            'title'    => 'Order Details',
+            'path_url' => 'stock_orders',
+            'subview'  => view('erp/inventory/salesorder/order_details', [
+                'user_info'  => $user_info,
+                'xin_system' => $xin_system,
+                'id'         => $id,
+            ]),
+        ];
+        return view('erp/layout/layout_main', $data);
+    }
+
+    public function edit_order($id = null)
+    {
+        $usession = $this->_session();
+        [$user_info, $xin_system, $company_id] = $this->_baseData($usession);
+
+        $data = [
+            'title'    => 'Edit Order',
+            'path_url' => 'stock_orders',
+            'subview'  => view('erp/inventory/salesorder/edit_order', [
+                'user_info'  => $user_info,
+                'xin_system' => $xin_system,
+                'id'         => $id,
+            ]),
+        ];
+        return view('erp/layout/layout_main', $data);
+    }
+
+    public function view_order_invoice($id = null)
+    {
+        $usession = $this->_session();
+        [$user_info, $xin_system, $company_id] = $this->_baseData($usession);
+
+        $data = [
+            'title'    => 'Order Invoice',
+            'path_url' => 'stock_orders',
+            'subview'  => view('erp/inventory/salesorder/view_order_invoice', [
+                'user_info'  => $user_info,
+                'xin_system' => $xin_system,
+                'id'         => $id,
+            ]),
+        ];
+        return view('erp/layout/layout_main', $data);
+    }
+
+    public function packed_orders()
+    {
+        $usession = $this->_session();
+        [$user_info, $xin_system, $company_id] = $this->_baseData($usession);
+
+        $data = [
+            'title'    => 'Packed Orders',
+            'path_url' => 'packed_orders',
+            'subview'  => view('erp/inventory/salesorder/order_status_packed', [
+                'user_info'  => $user_info,
+                'xin_system' => $xin_system,
+            ]),
+        ];
+        return view('erp/layout/layout_main', $data);
+    }
+
+    public function delivered_orders()
+    {
+        $usession = $this->_session();
+        [$user_info, $xin_system, $company_id] = $this->_baseData($usession);
+
+        $data = [
+            'title'    => 'Delivered Orders',
+            'path_url' => 'delivered_orders',
+            'subview'  => view('erp/inventory/salesorder/order_status_delivered', [
+                'user_info'  => $user_info,
+                'xin_system' => $xin_system,
+            ]),
+        ];
+        return view('erp/layout/layout_main', $data);
+    }
+
+    public function cancelled_orders()
+    {
+        $usession = $this->_session();
+        [$user_info, $xin_system, $company_id] = $this->_baseData($usession);
+
+        $data = [
+            'title'    => 'Cancelled Orders',
+            'path_url' => 'cancelled_orders',
+            'subview'  => view('erp/inventory/salesorder/order_status_cancelled', [
+                'user_info'  => $user_info,
+                'xin_system' => $xin_system,
+            ]),
+        ];
+        return view('erp/layout/layout_main', $data);
+    }
+
+    public function price_offers()
+    {
+        $usession = $this->_session();
+        [$user_info, $xin_system, $company_id] = $this->_baseData($usession);
+
+        $data = [
+            'title'    => 'Price Offers',
+            'path_url' => 'price_offers',
+            'subview'  => view('erp/inventory/salesorder/price_offers', [
+                'user_info'  => $user_info,
+                'xin_system' => $xin_system,
+            ]),
+        ];
+        return view('erp/layout/layout_main', $data);
+    }
+
+    public function create_offer()
+    {
+        $usession = $this->_session();
+        [$user_info, $xin_system, $company_id] = $this->_baseData($usession);
+
+        $data = [
+            'title'    => 'Create Offer',
+            'path_url' => 'price_offers',
+            'subview'  => view('erp/inventory/salesorder/create_offer', [
+                'user_info'  => $user_info,
+                'xin_system' => $xin_system,
+            ]),
+        ];
+        return view('erp/layout/layout_main', $data);
+    }
+
+    public function delete_order()
+    {
+        if ($this->request->getPost('type') == 'delete_record') {
+            $Return   = ['result' => '', 'error' => '', 'csrf_hash' => ''];
+            $session  = \Config\Services::session();
+            $usession = $session->get('sup_username');
+            $Return['csrf_hash'] = csrf_hash();
+
+            $id          = udecode($this->request->getPost('_token', FILTER_SANITIZE_FULL_SPECIAL_CHARS));
+            $OrdersModel = new OrdersModel();
+            $UsersModel  = new UsersModel();
+            $user_info   = $UsersModel->where('user_id', $usession['sup_user_id'])->first();
+            $company_id  = $user_info['user_type'] == 'staff'
+                ? $user_info['company_id']
+                : $usession['sup_user_id'];
+
+            $order = $OrdersModel->where('order_id', $id)->where('company_id', $company_id)->first();
+            if (!$order) {
+                $Return['error'] = 'Order tidak ditemukan.';
+                return $this->response->setJSON($Return);
+            }
+
+            $result = $OrdersModel->where('order_id', $id)->where('company_id', $company_id)->delete($id);
+            if ($result) {
+                $Return['result'] = 'Order berhasil dihapus.';
+            } else {
+                $Return['error'] = 'Gagal menghapus order.';
+            }
+            return $this->response->setJSON($Return);
+        }
+        return $this->response->setJSON(['error' => 'Invalid request']);
+    }
+    public function delete_invoice()
+    {
+        if ($this->request->getPost('type') == 'delete_record') {
+            $Return   = ['result' => '', 'error' => '', 'csrf_hash' => csrf_hash()];
+            $session  = \Config\Services::session();
+            $usession = $session->get('sup_username');
+            $id       = udecode($this->request->getPost('_token', FILTER_SANITIZE_FULL_SPECIAL_CHARS));
+
+            $InvoicesModel = new \App\Models\InvoicesModel();
+            $UsersModel    = new \App\Models\UsersModel();
+            $user_info     = $UsersModel->where('user_id', $usession['sup_user_id'])->first();
+            $company_id    = $user_info['user_type'] == 'staff' ? $user_info['company_id'] : $usession['sup_user_id'];
+
+            $invoice = $InvoicesModel->where('invoice_id', $id)->where('company_id', $company_id)->first();
+            if (!$invoice) {
+                $Return['error'] = 'Invoice tidak ditemukan.';
+                return $this->response->setJSON($Return);
+            }
+
+            $result = $InvoicesModel->delete($id);
+            $Return['csrf_hash'] = csrf_hash();
+            $Return['result']    = $result ? 'Invoice berhasil dihapus.' : '';
+            $Return['error']     = $result ? '' : 'Gagal menghapus invoice.';
+            return $this->response->setJSON($Return);
+        }
+        return $this->response->setJSON(['error' => 'Invalid request']);
+    }
+
+}

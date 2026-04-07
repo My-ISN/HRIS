@@ -1,0 +1,1873 @@
+<?php
+
+    namespace App\Controllers\Erp;
+
+    use CodeIgniter\I18n\Time;
+    use App\Controllers\BaseController;
+    use CodeIgniter\HTTP\RequestInterface;
+    use CodeIgniter\HTTP\ResponseInterface;
+    use CodeIgniter\HTTP\Files\UploadedFile;
+
+    use App\Models\SystemModel;
+    use App\Models\RolesModel;
+    use App\Models\UsersModel;
+    use App\Models\MainModel;
+    use App\Models\TasksModel;
+    use App\Models\ActivityModel;
+    use App\Models\ProjectsModel;
+    use App\Models\ProjectbugsModel;
+    use App\Models\SmstemplatesModel;
+    use App\Models\ProjectnotesModel;
+    use App\Models\ProjectfilesModel;
+    use App\Models\EmailtemplatesModel;
+    use App\Models\ProjecttimelogsModel;
+    use App\Models\ProjectdiscussionModel;
+    use App\Models\ConstantsModel;
+    use App\Models\LaptopModel;
+    use App\Models\LaptoppriceModel;
+    use App\Models\ProductsModel;
+    use App\Models\ProductsssModel;
+
+    use App\Models\WilayahModel;
+    use App\Models\RentalModel;
+    use App\Models\RentalItemModel;
+    use CodeIgniter\Controller;
+
+    class RentalController extends BaseController
+    {
+        // app/Controllers/Erp/RentalController.php
+
+        public function index()
+        {
+            // load helper agar fungsi tersedia
+            helper(['invoice', 'gdrive_helper']);
+            $RolesModel = new RolesModel();
+            $UsersModel = new UsersModel();
+            $SystemModel = new SystemModel();
+            //$AssetsModel = new AssetsModel();
+            $xin_system = $SystemModel->where('setting_id', 1)->first();
+            $session = \Config\Services::session();
+            $usession = $session->get('sup_username');
+            $user_info = $UsersModel->where('user_id', $usession['sup_user_id'])->first();
+            if (!$session->has('sup_username')) {
+                $session->setFlashdata('err_not_logged_in', lang('Dashboard.err_not_logged_in'));
+                return redirect()->to(site_url('erp/login'));
+            }
+            if ($user_info['user_type'] == 'staff') {
+                if (!in_array('rent_plan', staff_role_resource())) {
+                    $session->setFlashdata('unauthorized_module', lang('Dashboard.xin_error_unauthorized_module'));
+                    return redirect()->to(site_url('erp/desk'));
+                }
+            }
+            // Customer: cukup punya user_role_id (sudah di-assign CLIENT ROLE MANAGE USER)
+            if ($user_info['user_type'] == 'customer' && empty($user_info['user_role_id'])) {
+                $session->setFlashdata('unauthorized_module', lang('Dashboard.xin_error_unauthorized_module'));
+                return redirect()->to(site_url('erp/desk'));
+            }
+            if ($user_info['user_type'] != 'company' && $user_info['user_type'] != 'staff' && $user_info['user_type'] != 'customer') {
+                $session->setFlashdata('unauthorized_module', lang('Dashboard.xin_error_unauthorized_module'));
+                return redirect()->to(site_url('erp/desk'));
+            }
+            // if($user_info['user_type'] != 'company'){
+            //     if(!in_array('project1',staff_role_resource())) {
+            //         $session->setFlashdata('unauthorized_module',lang('Dashboard.xin_error_unauthorized_module'));
+            //         return redirect()->to(site_url('erp/desk'));
+            //     }
+            // }
+            // generate satu order number
+            $data['order_number'] = generate_random_transaction_id();
+
+            // ambil data rental — customer hanya lihat data miliknya sendiri
+            $rentalModel = new \App\Models\RentalModel();
+            if ($user_info['user_type'] === 'customer') {
+                $data['rentals'] = $rentalModel->where('renter_id', $usession['sup_user_id'])->orderBy('created_at', 'DESC')->paginate(10);
+            } else {
+                $data['rentals'] = $rentalModel->orderBy('created_at', 'DESC')->paginate(10);
+            }
+            $data['pager'] = $rentalModel->pager;
+
+            // … data lain yang diperlukan …
+
+            $usession = $session->get('sup_username');
+            $xin_system = $SystemModel->where('setting_id', 1)->first();
+            $data['title'] = lang('Dashboard.left_projects') . ' | ' . $xin_system['application_name'];
+            $data['path_url'] = 'rental';
+            $data['breadcrumbs'] = lang('Dashboard.left_projects');
+
+            $data['subview'] = view('erp/rent_plan/rental_list', $data);
+            return view('erp/layout/layout_main', $data);
+        }
+
+        // Controller: RentalsController.php
+        public function getLaptopPrice($kode_laptop)
+        {
+            $db = \Config\Database::connect();
+            $builder = $db->table('ci_laptop_prices');
+
+            // Ambil harga pertama berdasarkan kode_laptop
+            $result = $builder->where('kode_laptop', $kode_laptop)->orderBy('price_id', 'ASC')->get()->getRow();
+
+            if ($result) {
+                return $this->response->setJSON([
+                    'success' => true,
+                    'price_per_unit' => $result->price_per_unit
+                ]);
+            } else {
+                return $this->response->setJSON([
+                    'success' => false,
+                    'message' => 'Harga tidak ditemukan.'
+                ]);
+            }
+        }
+
+        public function edit($id)
+        {
+            $RentalModel = new \App\Models\RentalModel();
+
+            $rental = $RentalModel->find($id);
+
+            if (!$rental) {
+                return 'Rental tidak ditemukan.';
+            }
+
+            $data['rental'] = $rental;
+            $data['subview'] = view('erp/rent_plan/edit_rental', $data);
+            return view('erp/layout/layout_main', $data);
+        }
+
+
+        public function update($id)
+    {
+        $RentalModel = new \App\Models\RentalModel();
+        $RentalItemModel = new \App\Models\RentalItemModel();
+        $post = $this->request->getPost();
+
+        // 1. Calculate dates
+        $invoiceDueDate = $post['invoice_due_date'];
+
+        // Jika lama_sewa_edit diisi, hitung due date dari invoice_date
+        $lamaSewa = (int)($post['lama_sewa_edit'] ?? 0);
+        if ($lamaSewa > 0) {
+            $invoiceDueDate = date('Y-m-d', strtotime($post['invoice_date'] . ' + ' . $lamaSewa . ' days'));
+        } elseif (!empty($post['extend_days']) && is_numeric($post['extend_days'])) {
+            $invoiceDueDate = date('Y-m-d', strtotime($invoiceDueDate . ' + ' . intval($post['extend_days']) . ' days'));
+        }
+
+        // 2. Safe Guarantee mapping
+        $jaminan = [];
+        if ($post['jenis_sewa'] === 'pribadi') {
+            $jaminan = $post['jaminan_pribadi'] ?? [];
+        } else {
+            $jaminan = $post['jaminan_perusahaan'] ?? [];
+        }
+
+        // 3. Update Master Rental Table
+        $data = [
+            'invoice_number' => $post['order_number'],
+            'invoice_date' => $post['invoice_date'],
+            'invoice_due_date' => $invoiceDueDate,
+            'nama_pribadi' => $post['nama_pribadi'] ?? null,
+            'whatsapp' => $post['whatsapp'],
+            'status' => $post['status'],
+            'provinsi_ktp' => $post['province_ktp_name'] ?? '',
+            'kabupaten_ktp' => $post['regency_ktp_name'] ?? '',
+            'kecamatan_ktp' => $post['district_ktp_name'] ?? '',
+            'desa_ktp' => $post['village_ktp_name'] ?? '',
+            'provinsi_current' => $post['province_current_name'] ?? '',
+            'kabupaten_current' => $post['regency_current_name'] ?? '',
+            'kecamatan_current' => $post['district_current_name'] ?? '',
+            'desa_current' => $post['village_current_name'] ?? '',
+            'jenis_sewa' => $post['jenis_sewa'],
+            'jaminan_tambahan' => json_encode($jaminan),
+            'notes' => $post['notes'],
+            
+            // Link the selected laptop and qty to the master record
+            'laptop_id' => $post['kode_laptop'],
+            'total_laptop' => $post['total_laptop'],
+            'biaya_kirim'     => (int)($post['biaya_kirim'] ?? 0),
+            'tipe_pengiriman' => $post['tipe_pengiriman'] ?? '',
+        ];
+
+        $RentalModel->update($id, $data);
+
+        // 4. APPLY THE NEW PRICE FORMULA
+        $startDate = new \DateTime($post['invoice_date']);
+        $endDate = new \DateTime($invoiceDueDate);
+        $interval = $startDate->diff($endDate);
+        // Ensure duration is at least 1 day
+        $daysRent = $interval->days > 0 ? $interval->days : 1; 
+
+        $hargaPerHari = $post['harga_per_hari'] ?? 0;
+        $qty = $post['total_laptop'] ?? 1;
+        $biayaKirim = (int)($post['biaya_kirim'] ?? 0);
+        
+        // Formula: Harga Per Hari * Quantity * Jumlah Hari + Ongkir
+        $totalPrice = ($hargaPerHari * $qty * $daysRent) + $biayaKirim;
+
+        // 5. Save the updated items and price to the database
+        $RentalItemModel->where('rental_id', $id)->delete();
+        $RentalItemModel->insert([
+            'rental_id'   => $id,
+            'laptop_id'   => $post['kode_laptop'],
+            'quantity'    => $qty,
+            'unit_price'  => $hargaPerHari,
+            'total_price' => $totalPrice,
+        ]);
+
+        // 6. Update ci_invoices grand_total
+        $db = \Config\Database::connect();
+        $existingInv = $db->table('ci_invoices')->where('rental_id', $id)->get()->getRow();
+        if ($existingInv) {
+            $db->table('ci_invoices')->where('rental_id', $id)->update([
+                'grand_total'      => $totalPrice,
+                'sub_total_amount' => $totalPrice,
+                'invoice_date'     => $post['invoice_date'],
+                'invoice_due_date' => $invoiceDueDate,
+            ]);
+        }
+
+        // 7. Update lama_sewa dan harga_harian di ci_rentals
+        $RentalModel->update($id, [
+            'lama_sewa'    => $daysRent,
+            'harga_harian' => $hargaPerHari,
+        ]);
+
+        return redirect()->to('erp/rentals/detail/' . $id)->with('success', 'Data & Harga Rental berhasil diperbarui.');
+    }
+
+
+        public function updatePaymentStatus()
+        {
+            if ($this->request->isAJAX()) {
+                $data = $this->request->getJSON();
+
+                $rentalId = $data->rental_id ?? null;
+                $status = $data->payment_status ?? null;
+
+                if (!$rentalId || !$status) {
+                    return $this->response->setJSON([
+                        'success' => false,
+                        'message' => 'Missing rental ID or payment status'
+                    ]);
+                }
+
+                $rentalModel = new RentalModel();
+                
+                // [MODIFIED] Fetch rental data BEFORE update to get info for WhatsApp
+                $rental = $rentalModel->find($rentalId);
+
+                $updated = $rentalModel->update($rentalId, ['payment_status' => $status]);
+
+                // Sync status ke ci_invoices
+                if ($updated) {
+                    $invoiceStatus = (strtolower($status) === 'paid') ? 1 : 0;
+                    $db = \Config\Database::connect();
+                    $db->table('ci_invoices')->where('rental_id', $rentalId)->update(['status' => $invoiceStatus]);
+                }
+
+                // [NEW] Send WhatsApp if Status is 'paid'
+                if ($updated && strtolower($status) === 'paid' && $rental) {
+                    $this->triggerPaymentWhatsApp($rental);
+                }
+
+                return $this->response->setJSON([
+                    'success' => $updated,
+                    'message' => $updated ? 'Payment status updated.' : 'Update failed.'
+                ]);
+            }
+
+            return $this->response->setJSON([
+                'success' => false,
+                'message' => 'Invalid request'
+            ]);
+        }
+
+        // [NEW] Prepare Data and Send WhatsApp
+        private function triggerPaymentWhatsApp($rental)
+        {
+            // 1. Calculate Total Amount
+            $RentalItemModel = new \App\Models\RentalItemModel();
+            $items = $RentalItemModel->where('rental_id', $rental['rental_id'])->findAll();
+            $totalAmount = 0;
+            foreach($items as $item) {
+                $totalAmount += $item['total_price'];
+            }
+
+            // 2. Prepare Message
+            $invoiceNo = $rental['invoice_number'];
+            $amountFormatted = number_format($totalAmount, 0, ',', '.');
+            $customerName = $rental['nama_pribadi'] ?? 'Pelanggan'; // Fallback name
+            
+            $message = "Halo {$customerName},\n\n";
+            $message .= "Pembayaran Anda untuk Invoice *#{$invoiceNo}* sebesar *Rp {$amountFormatted}* telah kami terima.\n\n";
+            $message .= "Terima kasih telah menyewa di Istana Komputer!";
+
+            // 3. Send via Wablas
+            if (!empty($rental['whatsapp'])) {
+                $this->sendWablasMessage($rental['whatsapp'], $message);
+            }
+        }
+
+        // [NEW] Wablas API Call
+        private function sendWablasMessage($phone, $message)
+        {
+            // --- WABLAS CONFIGURATION ---
+            $domain = "https://solo.wablas.com"; // Change if you use a different node
+            $token  = "Iu1IqPOmzszT4MGrlgrsz4S6UbCkR1R603UD8hxT23Qz5CPe7XmiguS"; // <--- PUT YOUR TOKEN HERE
+            // ----------------------------
+
+            $curl = curl_init();
+            $data = [
+                'phone' => $phone,
+                'message' => $message,
+            ];
+
+            curl_setopt($curl, CURLOPT_HTTPHEADER, [
+                "Authorization: $token",
+                "Content-Type: application/x-www-form-urlencoded"
+            ]);
+            curl_setopt($curl, CURLOPT_URL, $domain . "/api/send-message");
+            curl_setopt($curl, CURLOPT_CUSTOMREQUEST, "POST");
+            curl_setopt($curl, CURLOPT_RETURNTRANSFER, true);
+            curl_setopt($curl, CURLOPT_POSTFIELDS, http_build_query($data));
+            curl_setopt($curl, CURLOPT_SSL_VERIFYHOST, 0);
+            curl_setopt($curl, CURLOPT_SSL_VERIFYPEER, 0);
+            
+            $result = curl_exec($curl);
+            curl_close($curl);
+            
+            return $result;
+        }
+
+    public function create()
+    {
+        $session = \Config\Services::session();
+        $db = \Config\Database::connect(); 
+        
+        $SystemModel = new \App\Models\SystemModel();
+        $UsersModel = new \App\Models\UsersModel();
+        $ConstantsModel = new \App\Models\ConstantsModel();
+        
+        $usession = $session->get('sup_username');
+        if (!$session->has('sup_username')) {
+            return redirect()->to(site_url('erp/login'));
+        }
+
+        // 1. SAFE SYSTEM SETTINGS
+        try {
+            $xin_system = $SystemModel->where('setting_id', 1)->first();
+        } catch (\Throwable $e) {
+            $xin_system = ['application_name' => 'HRIS'];
+        }
+
+        // 2. SAFE USER
+        try {
+            $user_info = $UsersModel->where('user_id', $usession['sup_user_id'])->first();
+        } catch (\Throwable $e) {
+            $user_info = null;
+        }
+
+        // 3. SAFE LAPTOP PRICES
+        try {
+            if ($db->tableExists('ci_laptop_prices')) {
+                $data['price_ranges'] = $db->table('ci_laptop_prices')->get()->getResultArray(); 
+            } else {
+                $data['price_ranges'] = [];
+            }
+        } catch (\Throwable $e) {
+            $data['price_ranges'] = [];
+        }
+
+        // 3b. SHIPPING COSTS dari ci_erp_constants type=biaya_kirim
+        try {
+            $cid = ($user_info && $user_info['user_type'] == 'staff') ? $user_info['company_id'] : $usession['sup_user_id'];
+            $data['shipping_costs'] = $db->table('ci_erp_constants')
+                ->where('type', 'biaya_kirim')
+                ->where('company_id', $cid)
+                ->orderBy('category_name', 'ASC')
+                ->get()->getResultArray();
+        } catch (\Throwable $e) {
+            $data['shipping_costs'] = [];
+        }
+
+        // 4. WILAYAH DATA BYPASS
+        $data['provinces'] = [];
+        $data['regencies'] = [];
+        $data['districts'] = [];
+        $data['villages'] = [];
+
+        helper('invoice');
+        $data['order_number'] = generate_random_transaction_id();
+
+        // 5. SAFE CUSTOMERS
+        if ($user_info && $user_info['user_type'] === 'company') {
+            try {
+                $data['customers'] = $UsersModel->where('user_type', 'customer')->findAll();
+            } catch (\Throwable $e) {
+                $data['customers'] = [];
+            }
+        } else {
+            $data['customers'] = $user_info ? [$user_info] : [];
+        }
+
+        // 6. FETCH LAPTOPS FROM mas_laptop TABLE
+        try {
+            if ($db->tableExists('mas_laptop')) {
+                $lapQuery = $db->table('mas_laptop')->orderBy('id', 'ASC')->get(); 
+                $data['laptops'] = ($lapQuery !== false) ? $lapQuery->getResultArray() : [];
+            } else {
+                $data['laptops'] = [];
+            }
+        } catch (\Throwable $e) {
+            $data['laptops'] = [];
+        }
+
+        // 7. BULLETPROOF GUARANTEES (JAMINAN)
+        // We fetch ALL constants safely so the database cannot crash on missing columns
+        try {
+            $all_constants = $ConstantsModel->findAll();
+        } catch (\Throwable $e) {
+            $jamQuery = $db->table('ci_constants')->get();
+            $all_constants = ($jamQuery !== false) ? $jamQuery->getResultArray() : [];
+        }
+
+        $jaminan_pribadi = [];
+        $jaminan_perusahaan = [];
+        $all_jaminan = [];
+
+        foreach ($all_constants as $jam) {
+            $type = strtolower($jam['type'] ?? '');
+            
+            // Check if it belongs to ANY guarantee type
+            if ($type === 'guarantee' || $type === 'jaminan_pribadi' || $type === 'jaminan_perusahaan') {
+                $all_jaminan[] = $jam;
+                
+                $name = strtolower($jam['category_name'] ?? '');
+                $field_one = isset($jam['field_one']) ? strtolower($jam['field_one']) : '';
+                
+                if ($type === 'jaminan_pribadi' || $field_one === 'pribadi' || strpos($name, 'pribadi') !== false) {
+                    $jaminan_pribadi[] = $jam;
+                } elseif ($type === 'jaminan_perusahaan' || $field_one === 'perusahaan' || strpos($name, 'perusahaan') !== false) {
+                    $jaminan_perusahaan[] = $jam;
+                } else {
+                    $jaminan_pribadi[] = $jam;
+                    $jaminan_perusahaan[] = $jam;
+                }
+            }
+        }
+
+        // If the filters fail, we just pass everything so the dropdown isn't empty!
+        $data['jaminan_pribadi'] = !empty($jaminan_pribadi) ? $jaminan_pribadi : $all_jaminan;
+        $data['jaminan_perusahaan'] = !empty($jaminan_perusahaan) ? $jaminan_perusahaan : $all_jaminan;
+        $data['jaminan'] = $all_jaminan;
+
+        $data['user'] = $user_info;
+        $data['title'] = lang('Inventory.xin_create_new_rental') . ' | ' . ($xin_system['application_name'] ?? 'HRIS');
+        $data['path_url'] = 'create_order';
+        $data['breadcrumbs'] = lang('Inventory.xin_create_new_rental');
+        
+        $data['subview'] = view('erp/rent_plan/create_rental', $data);
+        return view('erp/layout/layout_main', $data);
+    }
+
+        public function delete($id)
+        {
+            $RentalModel = new \App\Models\RentalModel();
+
+            // Check if rental exists
+            if (!$RentalModel->find($id)) {
+                return redirect()->to(site_url('erp/rentals-list'))
+                    ->with('error', 'Data tidak ditemukan.');
+            }
+
+            try {
+                // Delete the rental
+                $RentalModel->delete($id);
+
+                return redirect()->to(site_url('erp/rentals-list'))
+                    ->with('success', 'Rental berhasil dihapus.');
+            } catch (\Exception $e) {
+                return redirect()->to(site_url('erp/rentals-list'))
+                    ->with('error', 'Terjadi kesalahan saat menghapus data.');
+            }
+        }
+
+
+    public function detail($id)
+    {
+        $session = \Config\Services::session();
+        $usession = $session->get('sup_username');
+        if (!$session->has('sup_username')) {
+            return redirect()->to(site_url('erp/login'));
+        }
+
+        $RentalModel = new \App\Models\RentalModel();
+        $rental = $RentalModel->find($id);
+
+        if (!$rental) {
+            return redirect()->back()->with('error', 'Rental not found');
+        }
+
+        $ConstantsModel = new \App\Models\ConstantsModel();
+        $UsersModel = new \App\Models\UsersModel();
+
+        // Get all necessary data first
+        $user_info = $UsersModel->where('user_id', $rental['renter_id'])->first();
+
+        // Safe Laptops Fetch
+        $db = \Config\Database::connect();
+        try {
+            if ($db->tableExists('mas_laptop')) {
+                $data['laptops'] = $db->table('mas_laptop')->orderBy('id', 'ASC')->get()->getResultArray();
+            } else {
+                $data['laptops'] = [];
+            }
+        } catch (\Throwable $e) {
+            $data['laptops'] = [];
+        }
+
+        $laptopNames = [];
+        foreach ($data['laptops'] as $laptop) {
+            $laptopNames[$laptop['kode_laptop']] = $laptop['nama_laptop'];
+        }
+
+        $jaminan_pribadi = [];
+        $jaminan_perusahaan = [];
+        try {
+            $jaminan_pribadi = $ConstantsModel->where('type', 'jaminan_pribadi')->findAll();
+            $jaminan_perusahaan = $ConstantsModel->where('type', 'jaminan_perusahaan')->findAll();
+        } catch (\Throwable $e) {}
+
+        $jaminanNames = [];
+        $jaminanIds = [];
+        if (!empty($rental['jaminan_tambahan'])) {
+            $jaminanIds = json_decode($rental['jaminan_tambahan'], true);
+            if (is_array($jaminanIds) && !empty($jaminanIds)) {
+                $jaminans = $ConstantsModel->whereIn('constants_id', $jaminanIds)->findAll();
+                foreach ($jaminans as $j) {
+                    $jaminanNames[] = $j['category_name'];
+                }
+            }
+        }
+
+        // --- THE BOSS'S EXACT FORMULA START ---
+        $startDate = new \DateTime($rental['invoice_date']);
+        $endDate = new \DateTime($rental['invoice_due_date']);
+        $interval = $startDate->diff($endDate);
+        $totalHari = $interval->days > 0 ? $interval->days : 1;
+
+        // 1. Calculate Default System Price (Fallback for Old Records)
+        $fallbackUnitPrice = 0;
+        $db = \Config\Database::connect();
+        try {
+            $builder = $db->table('ci_laptop_prices');
+            $builder->where('min_qty <=', $totalHari);
+            $builder->groupStart()
+                ->where('max_qty >=', $totalHari)
+                ->orWhere('max_qty IS NULL')
+                ->groupEnd();
+            $builder->orderBy('min_qty', 'DESC');
+            $priceRow = $builder->get(1)->getRow();
+
+            if ($priceRow) {
+                $fallbackUnitPrice = (int) $priceRow->price_per_unit;
+            }
+        } catch (\Throwable $e) {}
+
+        // 2. Fetch the REAL saved item from the database
+        $RentalItemModel = new \App\Models\RentalItemModel();
+        $savedItem = $RentalItemModel->where('rental_id', $id)->first();
+
+        // 3. Safely Get Quantity (From Item or Master Rental)
+        $qty = 1;
+        if ($savedItem && isset($savedItem['quantity']) && $savedItem['quantity'] > 0) {
+            $qty = $savedItem['quantity'];
+        } elseif (isset($rental['total_laptop']) && $rental['total_laptop'] > 0) {
+            $qty = $rental['total_laptop'];
+        }
+
+        // 4. Determine Final Price (Custom vs System Default)
+        if ($savedItem && isset($savedItem['total_price']) && $savedItem['total_price'] > 0) {
+            // New/Edited Records: Use Custom Saved Price
+            $totalPrice = $savedItem['total_price'];
+            $unitPrice = $totalPrice / $qty / $totalHari;
+        } else {
+            // Old Records: Auto-Calculate System Default Price!
+            $unitPrice = $fallbackUnitPrice;
+            $totalPrice = $unitPrice * $qty * $totalHari;
+        }
+        // --- THE BOSS'S EXACT FORMULA END ---
+
+        $data = [
+            'title' => 'Rental Details',
+            'rental' => $rental,
+            'laptopNames' => $laptopNames,
+            'jaminanNames' => $jaminanNames,
+            'user_info' => $user_info,
+            'selectedJaminanIds' => $jaminanIds ?? [],
+            'totalHari' => $totalHari,
+            'jaminan_pribadi' => $jaminan_pribadi,
+            'jaminan_perusahaan' => $jaminan_perusahaan,
+            'tipe_penyewa' => $rental['jenis_sewa'],
+            'totalPrice' => $totalPrice, // Real Total
+            'unitPrice' => $unitPrice,   // Real Per Day
+            'laptops' => $data['laptops'],
+            'region_data' => [
+                'ktp' => [
+                    'province_id' => $rental['province_ktp_id'] ?? '',
+                    'regency_id' => $rental['regency_ktp_id'] ?? '',
+                    'district_id' => $rental['district_ktp_id'] ?? '',
+                    'village_id' => $rental['village_ktp_id'] ?? ''
+                ],
+                'current' => [
+                    'province_id' => $rental['province_current_id'] ?? '',
+                    'regency_id' => $rental['regency_current_id'] ?? '',
+                    'district_id' => $rental['district_current_id'] ?? '',
+                    'village_id' => $rental['village_current_id'] ?? ''
+                ]
+            ]
+        ];
+
+        $data['subview'] = view('erp/rent_plan/rental_detail', $data);
+        return view('erp/layout/layout_main', $data);
+    }
+
+
+        public function invoice($id)
+        {
+            // 1. [FIX] ADD THE SESSION TO THE CONTROLLER
+            $session = \Config\Services::session();
+            $token = trim($this->request->getVar('token') ?? '');
+            $expectedToken = md5((string)$id . 'foxgeen_mobile_invoice_secret_2024');
+
+            if (!$session->has('sup_username') && $token !== $expectedToken) {
+                return redirect()->to(site_url('erp/login'));
+            }
+
+            $RentalModel = new \App\Models\RentalModel();
+            $rental = $RentalModel->find($id);
+
+            if (!$rental) {
+                return redirect()->back()->with('error', 'Rental not found');
+            }
+
+            $ConstantsModel = new \App\Models\ConstantsModel();
+            $UsersModel = new \App\Models\UsersModel();
+            
+            // Ambil user info
+            $user_info = $UsersModel->where('user_id', $rental['renter_id'])->first();
+
+            // Ambil nama jaminan (Safe JSON decode)
+            $jaminanNames = [];
+            if (!empty($rental['jaminan_tambahan'])) {
+                $jaminanIds = json_decode($rental['jaminan_tambahan'], true);
+                if (is_array($jaminanIds) && !empty($jaminanIds)) { 
+                    $jaminans = $ConstantsModel
+                        ->whereIn('constants_id', $jaminanIds)
+                        ->findAll();
+
+                    foreach ($jaminans as $j) {
+                        $jaminanNames[] = $j['category_name'];
+                    }
+                }
+            }
+
+            // 2. [FIX] SAFE LAPTOP FETCH FROM NEW TABLE
+            $db = \Config\Database::connect();
+            try {
+                if ($db->tableExists('mas_laptop')) {
+                    $lapQuery = $db->table('mas_laptop')->orderBy('id', 'ASC')->get(); 
+                    $data['laptops'] = ($lapQuery !== false) ? $lapQuery->getResultArray() : [];
+                } else {
+                    $data['laptops'] = [];
+                }
+            } catch (\Throwable $e) {
+                $data['laptops'] = [];
+            }
+
+            $laptopNames = [];
+            foreach ($data['laptops'] as $laptop) {
+                $laptopNames[$laptop['kode_laptop']] = $laptop['nama_laptop'];
+            }
+
+            // Hitung total hari rental (Safe Calculation)
+            $startDate = new \DateTime($rental['invoice_date']);
+            $endDate = new \DateTime($rental['invoice_due_date']);
+            $interval = $startDate->diff($endDate);
+            $totalHari = $interval->days > 0 ? $interval->days : 1; // Minimum 1 hari
+
+            // Ambil Harga dari DB
+            $builder = $db->table('ci_laptop_prices');
+            $builder->where('min_qty <=', $totalHari);
+            $builder->groupStart()
+                ->where('max_qty >=', $totalHari)
+                ->orWhere('max_qty IS NULL')
+                ->groupEnd();
+            $builder->orderBy('min_qty', 'DESC');
+
+            $query = $builder->get(1);
+            $priceRow = $query->getRow();
+
+            if ($priceRow) {
+                $unitPrice = (int) $priceRow->price_per_unit;
+                $totalPrice = $unitPrice * $totalHari; 
+            } else {
+                $unitPrice = 0;
+                $totalPrice = 0;
+            }
+
+            // Ambil grand_total dari ci_invoices
+            $invoiceRow = $db->table('ci_invoices')->where('rental_id', $id)->get()->getRow();
+            $grandTotal  = $invoiceRow ? (int)$invoiceRow->grand_total : 0;
+
+            // Fallback: hitung dari ci_rental_items
+            if ($grandTotal == 0) {
+                $items = $db->table('ci_rental_items')->where('rental_id', $id)->get()->getResultArray();
+                foreach ($items as $it) { $grandTotal += (int)($it['total_price'] ?? 0); }
+            }
+
+            $biayaKirim      = (int)($rental['biaya_kirim'] ?? 0);
+            $tipePengiriman  = $rental['tipe_pengiriman'] ?? '';
+            $subTotal        = $grandTotal - $biayaKirim;
+            if ($subTotal < 0) $subTotal = $grandTotal;
+
+            // Kirim data ke view
+            $data = [
+                'title'          => 'Rental Invoice',
+                'rental'         => $rental,
+                'laptops'        => $data['laptops'],
+                'laptopNames'    => $laptopNames,
+                'jaminanNames'   => $jaminanNames,
+                'user_info'      => $user_info,
+                'totalHari'      => $totalHari,
+                'totalPrice'     => $grandTotal,
+                'subTotal'       => $subTotal,
+                'biayaKirim'     => $biayaKirim,
+                'tipePengiriman' => $tipePengiriman,
+                'unitPrice'      => $unitPrice,
+                'region_data'    => [
+                    'ktp'     => [
+                        'province_id' => $rental['province_ktp_id'] ?? '',
+                        'regency_id'  => $rental['regency_ktp_id'] ?? '',
+                        'district_id' => $rental['district_ktp_id'] ?? '',
+                        'village_id'  => $rental['village_ktp_id'] ?? ''
+                    ],
+                    'current' => [
+                        'province_id' => $rental['province_current_id'] ?? '',
+                        'regency_id'  => $rental['regency_current_id'] ?? '',
+                        'district_id' => $rental['district_current_id'] ?? '',
+                        'village_id'  => $rental['village_current_id'] ?? ''
+                    ]
+                ]
+            ];
+
+            return view('erp/rent_plan/rental_invoice', $data);
+        }
+
+        public function ktp($id)
+        {
+            $session = \Config\Services::session();
+            $token = $this->request->getGet('token');
+            $expectedToken = md5($id . 'foxgeen_mobile_invoice_secret_2024');
+
+            if (!$session->has('sup_username') && $token !== $expectedToken) {
+                return redirect()->to(site_url('erp/login'));
+            }
+
+            $RentalModel = new \App\Models\RentalModel();
+            $rental = $RentalModel->find($id);
+
+            if (!$rental) {
+                return redirect()->back()->with('error', 'Rental not found');
+            }
+
+            // Ambil user info
+
+            // Kirim data ke view
+            $data = [
+                'title' => 'Rental KTP',
+
+                'rental' => $rental, // Make sure this is included
+
+
+            ];
+
+
+            $rental = $RentalModel->find($id);
+
+            $data['subview'] = view('erp/rent_plan/rental_ktp', $data);
+
+            return view('erp/layout/pre_layout_main', $data);
+        }
+
+        public function store()
+        {
+            $rentalModel      = new \App\Models\RentalModel();
+            $rentalItemModel  = new \App\Models\RentalItemModel();
+            $session          = \Config\Services::session();
+            $usession         = $session->get('sup_username');
+
+            if (!$usession || !isset($usession['sup_user_id'])) {
+                log_message('error', '[RentalController] Session sup_username kosong atau tidak berisi user_id.');
+                if ($this->request->isAJAX()) {
+                    return $this->response->setJSON(['error' => 'Session expired. Please login again.']);
+                }
+                return redirect()->to(site_url('erp/login'))->with('error', 'Session expired. Please login again.');
+            }
+
+            $uploadPath = FCPATH . 'uploads/rentals/';
+            $post = $this->request->getPost();
+
+            // 1. Get the Arrays from the Frontend Fix
+            $laptop_codes = $post['kode_laptop_arr'] ?? [];
+            $quantities   = $post['qty_arr'] ?? [];
+            $total_prices = $post['unit_price_arr'] ?? []; // total per row = unitPrice * lama * qty
+            $lama_sewa    = (int)($post['invoice_due_date'] ?? 0);
+
+            // Hitung total qty dan total harga semua item
+            $total_all_laptops = array_sum($quantities);
+            $grand_total_price = array_sum($total_prices);
+
+            // harga_harian = total harga / qty (jika qty > 0)
+            $harga_harian = ($total_all_laptops > 0) ? (int)($grand_total_price / $total_all_laptops) : 0;
+
+            // Default laptop_id for the master record (use the first one)
+            $primary_laptop = !empty($laptop_codes) ? $laptop_codes[0] : null;
+
+            $jaminan = ($post['jenis_sewa'] === 'pribadi')
+                ? ($post['jaminan_pribadi'] ?? [])
+                : ($post['jaminan_perusahaan'] ?? []);
+
+            // 2. Prepare Master Rental Data
+            $rentalData = [
+                'renter_id'         => $post['customer'],
+                'invoice_number'    => $post['order_number'],
+                'invoice_date'      => $post['invoice_date'],
+                'invoice_due_date'  => date('Y-m-d', strtotime($post['invoice_date'] . ' + ' . ($post['invoice_due_date'] ?? 0) . ' days')),
+                'notes'             => $post['notes'],
+                'whatsapp'          => $post['whatsapp'],
+                'jenis_sewa'        => $post['jenis_sewa'],
+                'nama_pribadi'      => $post['nama_pribadi'] ?? null,
+                'nik_pribadi'       => $post['nik_pribadi'] ?? null,
+                'nama_perusahaan'   => $post['nama_perusahaan'] ?? null,
+                'npwp'              => $post['npwp'] ?? null,
+                'domisili'          => $post['domisili'] ?? null,
+                'provinsi_ktp'      => $post['province_ktp_name'] ?? '',
+                'kabupaten_ktp'     => $post['regency_ktp_name'] ?? '',
+                'kecamatan_ktp'     => $post['district_ktp_name'] ?? '',
+                'desa_ktp'          => $post['village_ktp_name'] ?? '',
+                'provinsi_current'  => $post['province_current_name'] ?? '',
+                'kabupaten_current' => $post['regency_current_name'] ?? '',
+                'kecamatan_current' => $post['district_current_name'] ?? '',
+                'desa_current'      => $post['village_current_name'] ?? '',
+                'total_laptop'      => $total_all_laptops,
+                'laptop_id'         => $primary_laptop,
+                'jaminan_tambahan'  => json_encode($jaminan),
+                'lama_sewa'         => $lama_sewa,
+                'harga_harian'      => $harga_harian,
+                'biaya_kirim'       => (int)($post['biaya_kirim'] ?? 0),
+                'tipe_pengiriman'   => $post['tipe_pengiriman'] ?? '',
+                'status'            => 'new',            ];
+
+            // 3. Upload KTP
+            $ktpFile = ($post['jenis_sewa'] === 'pribadi') 
+                ? $this->request->getFile('file_ktp_pribadi') 
+                : $this->request->getFile('file_ktp_perusahaan');
+
+            if ($ktpFile && $ktpFile->isValid()) {
+                $newName = $ktpFile->getRandomName();
+                $ktpFile->move($uploadPath, $newName);
+                $rentalData['file_ktp'] = $newName; 
+            }
+
+            // 4. Upload NPWP & PO (Perusahaan)
+            if ($post['jenis_sewa'] === 'perusahaan') {
+                $npwpFile = $this->request->getFile('file_npwp');
+                if ($npwpFile && $npwpFile->isValid()) {
+                    $newName = $npwpFile->getRandomName();
+                    $npwpFile->move($uploadPath, $newName);
+                    $rentalData['file_npwp'] = $newName;
+                }
+
+                $poFile = $this->request->getFile('file_po');
+                if ($poFile && $poFile->isValid()) {
+                    $newName = $poFile->getRandomName();
+                    $poFile->move($uploadPath, $newName);
+                    $rentalData['file_po'] = $newName;
+                }
+
+                // Upload Domisili Perusahaan (opsional)
+                $domisiliFile = $this->request->getFile('file_domisili');
+                if ($domisiliFile && $domisiliFile->isValid()) {
+                    $newName = $domisiliFile->getRandomName();
+                    $domisiliFile->move($uploadPath, $newName);
+                    $rentalData['domisili'] = $newName;
+                }
+            }
+
+            // --- UPLOAD JAMINAN (Dinamis 1-3) ---
+            for ($j = 1; $j <= 3; $j++) {
+                $jamFile = $this->request->getFile("foto_jaminan$j");
+                if ($jamFile && $jamFile->isValid() && !$jamFile->hasMoved()) {
+                    $newName = $jamFile->getRandomName();
+                    $jamFile->move($uploadPath, $newName);
+                    $rentalData["foto_jaminan$j"] = $newName;
+                }
+            }
+
+            // 5. Save the Master Record
+            if (!$rentalModel->insert($rentalData)) {
+                return redirect()->back()->withInput()->with('error', 'Gagal menyimpan data rental.');
+            }
+            $rentalId = $rentalModel->getInsertID();
+
+            // 6. SAVE RENTAL ITEMS
+            $totalRentalPrice = 0;
+            for ($i = 0; $i < count($laptop_codes); $i++) {
+                if (!empty($laptop_codes[$i])) {
+                    $qty       = (int)($quantities[$i] ?? 1);
+                    $row_total = (int)($total_prices[$i] ?? 0); // total = unit_price_per_hari * lama * qty
+                    // harga per unit per hari
+                    $unit_price_per_hari = ($lama_sewa > 0 && $qty > 0)
+                        ? (int)($row_total / ($lama_sewa * $qty))
+                        : 0;
+
+                    $rentalItemModel->insert([
+                        'rental_id'   => $rentalId,
+                        'product_id'  => $laptop_codes[$i],
+                        'quantity'    => $qty,
+                        'unit_price'  => $unit_price_per_hari,
+                    ]);
+                    $totalRentalPrice += $row_total;
+                }
+            }
+
+            // 7. AUTO-GENERATE INVOICE di ci_invoices
+            $InvoicesModel = new \App\Models\InvoicesModel();
+            $companyId = $post['customer']; // renter_id = client_id
+            // Ambil company_id dari user customer
+            $UsersModel = new \App\Models\UsersModel();
+            $renterInfo = $UsersModel->find($post['customer']);
+            $companyId  = $renterInfo['company_id'] ?? $usession['sup_user_id'];
+
+            $InvoicesModel->insert([
+                'invoice_number'   => $post['order_number'],
+                'company_id'       => $companyId,
+                'client_id'        => $post['customer'],
+                'rental_id'        => $rentalId,
+                'invoice_date'     => $post['invoice_date'],
+                'invoice_due_date' => date('Y-m-d', strtotime($post['invoice_date'] . ' + ' . ($post['invoice_due_date'] ?? 0) . ' days')),
+                'grand_total'      => $totalRentalPrice,
+                'sub_total_amount' => $totalRentalPrice,
+                'status'           => 'unpaid',
+                'created_at'       => date('Y-m-d H:i:s'),
+            ]);
+
+            // --- INTEGRASI GOOGLE DRIVE ---
+            log_message('error', '[GDrive] Memulai integrasi GDrive untuk rental_id=' . (string)$rentalId);
+            helper('gdrive_helper');
+            $folderName = $post['order_number']; // Nama folder = Nomor Invoice
+            $folderId = gdrive_get_or_create_folder($folderName);
+            
+            if ($folderId) {
+                log_message('error', '[GDrive] Folder berhasil dibuat/ditemukan: ' . $folderId);
+                $gdriveData = ['gdrive_folder_id' => $folderId];
+                
+                // Upload KTP ke GDrive
+                if (!empty($rentalData['file_ktp'])) {
+                    $ktpGdriveId = gdrive_upload_file(
+                        $uploadPath . $rentalData['file_ktp'],
+                        'KTP - ' . $folderName . '.' . pathinfo($rentalData['file_ktp'], PATHINFO_EXTENSION),
+                        $folderId
+                    );
+                    if (!empty($ktpGdriveId)) {
+                        $gdriveData['gdrive_ktp_id'] = $ktpGdriveId;
+                    } else {
+                        log_message('error', '[GDrive] Upload KTP gagal untuk rental_id=' . (string)$rentalId);
+                    }
+                }
+                
+                // Upload NPWP & PO ke GDrive
+                if ($post['jenis_sewa'] === 'perusahaan') {
+                    if (!empty($rentalData['file_npwp'])) {
+                        $npwpGdriveId = gdrive_upload_file(
+                            $uploadPath . $rentalData['file_npwp'],
+                            'NPWP - ' . $folderName . '.' . pathinfo($rentalData['file_npwp'], PATHINFO_EXTENSION),
+                            $folderId
+                        );
+                        if (!empty($npwpGdriveId)) {
+                            $gdriveData['gdrive_npwp_id'] = $npwpGdriveId;
+                        } else {
+                            log_message('error', '[GDrive] Upload NPWP gagal untuk rental_id=' . (string)$rentalId);
+                        }
+                    }
+                    if (!empty($rentalData['file_po'])) {
+                        $poGdriveId = gdrive_upload_file(
+                            $uploadPath . $rentalData['file_po'],
+                            'PO - ' . $folderName . '.' . pathinfo($rentalData['file_po'], PATHINFO_EXTENSION),
+                            $folderId
+                        );
+                        if (!empty($poGdriveId)) {
+                            $gdriveData['gdrive_po_id'] = $poGdriveId;
+                        } else {
+                            log_message('error', '[GDrive] Upload PO gagal untuk rental_id=' . (string)$rentalId);
+                        }
+                    }
+
+                    // Upload Domisili ke GDrive (jika ada)
+                    if (!empty($rentalData['domisili'])) {
+                        $domisiliGdriveId = gdrive_upload_file(
+                            $uploadPath . $rentalData['domisili'],
+                            'DOMISILI - ' . $folderName . '.' . pathinfo($rentalData['domisili'], PATHINFO_EXTENSION),
+                            $folderId
+                        );
+                        if (!empty($domisiliGdriveId)) {
+                            $gdriveData['gdrive_domisili_id'] = $domisiliGdriveId;
+                        } else {
+                            log_message('error', '[GDrive] Upload DOMISILI gagal untuk rental_id=' . (string)$rentalId);
+                        }
+                    }
+                }
+
+                // --- UPLOAD JAMINAN KE GDRIVE (Berlaku untuk Pribadi & Perusahaan) ---
+                for ($j = 1; $j <= 3; $j++) {
+                    $colJaminan = "foto_jaminan$j";
+                    if (!empty($rentalData[$colJaminan])) {
+                        $jamGdriveId = gdrive_upload_file(
+                            $uploadPath . $rentalData[$colJaminan],
+                            "JAMINAN$j - " . $folderName . '.' . pathinfo($rentalData[$colJaminan], PATHINFO_EXTENSION),
+                            $folderId
+                        );
+                        if (!empty($jamGdriveId)) {
+                            $gdriveData["gdrive_jaminan{$j}_id"] = $jamGdriveId;
+                        }
+                    }
+                }
+                
+                // Simpan ID GDrive ke database
+                log_message('error', '[GDrive] Debug gdriveData rental_id=' . (string)$rentalId . ' ' . json_encode($gdriveData));
+                $rentalModel->update($rentalId, $gdriveData);
+            } else {
+                log_message('error', '[GDrive] folderId null untuk folderName=' . (string)$folderName . ' rental_id=' . (string)$rentalId);
+            }
+
+            return redirect()->to(site_url('erp/rentals-list'))->with('success', 'Data sewa berhasil disimpan.');
+        }
+
+
+
+        public function update_documents($id)
+        {
+            $rentalModel = new \App\Models\RentalModel();
+            $uploadPath  = FCPATH . 'uploads/rentals/';
+            
+            // Ambil data rental saat ini untuk mendapatkan ID GDrive lama
+            $currentRental = $rentalModel->find($id);
+            if (!$currentRental) {
+                return redirect()->back()->with('error', 'Data rental tidak ditemukan.');
+            }
+
+            $updateData  = [];
+            $fields = [
+                'file_ktp'      => 'file_ktp', 
+                'file_npwp'     => 'file_npwp', 
+                'file_po'       => 'file_po',
+                'file_domisili' => 'domisili', // key 'file_domisili' from form, column 'domisili'
+                'foto_jaminan1' => 'foto_jaminan1',
+                'foto_jaminan2' => 'foto_jaminan2',
+                'foto_jaminan3' => 'foto_jaminan3',
+            ];
+            
+            foreach ($fields as $input => $col) {
+                $file = $this->request->getFile($input);
+                if ($file && $file->isValid() && !$file->hasMoved()) {
+                    $newName = $file->getRandomName();
+                    $file->move($uploadPath, $newName);
+                    $updateData[$col] = $newName;
+                }
+            }
+
+            if (!empty($updateData)) {
+                // Update file lokal dulu
+                $rentalModel->update($id, $updateData);
+
+                // --- INTEGRASI GOOGLE DRIVE (SINKRONISASI UPDATE) ---
+                helper('gdrive_helper');
+                $folderName = $currentRental['invoice_number'];
+                
+                // 1. Pastikan folder GDrive ada
+                $folderId = $currentRental['gdrive_folder_id'] ?: gdrive_get_or_create_folder($folderName);
+                
+                if ($folderId) {
+                    $gdriveUpdate = ['gdrive_folder_id' => $folderId];
+                    foreach ($updateData as $col => $fileName) {
+                        // Tentukan nama kolom GDrive-nya (misal: gdrive_ktp_id atau gdrive_jaminan1_id)
+                        $suffix     = str_replace(['file_', 'foto_'], '', $col);
+                        $gdriveCol  = 'gdrive_' . $suffix . '_id';
+                        $oldFileId  = $currentRental[$gdriveCol] ?? '';
+                        
+                        // 2. Hapus file lama di GDrive jika ada
+                        if (!empty($oldFileId)) {
+                            log_message('info', "[GDrive] Menghapus file lama di Drive: $oldFileId ($suffix)");
+                            gdrive_delete_file($oldFileId);
+                        }
+
+                        // 3. Upload file baru
+                        $remoteName = strtoupper($suffix) . ' - ' . $folderName . '.' . pathinfo($fileName, PATHINFO_EXTENSION);
+                        log_message('info', "[GDrive] Mengunggah file baru ke Drive: $remoteName");
+                        
+                        $newId = gdrive_upload_file($uploadPath . $fileName, $remoteName, $folderId);
+                        if ($newId) {
+                            $gdriveUpdate[$gdriveCol] = $newId;
+                        } else {
+                            log_message('error', "[GDrive] Gagal upload file baru ($suffix) untuk rental_id=$id");
+                        }
+                    }
+                    // Simpan ID GDrive baru ke database
+                    $rentalModel->update($id, $gdriveUpdate);
+                    log_message('info', "[GDrive] Sinkronisasi update dokumen selesai untuk rental_id=$id");
+                } else {
+                    log_message('error', "[GDrive] Gagal mendapatkan folder ID untuk rental_id=$id");
+                }
+            }
+
+            return redirect()->to(site_url("erp/rentals/detail/$id"))->with('success', 'Dokumen berhasil diperbarui.');
+        }
+
+        public function update_status($id)
+        {
+            $rentalModel = new \App\Models\RentalModel();
+            $post = $this->request->getPost();
+            $request = \Config\Services::request();
+
+            $updateData = [];
+            if (isset($post['status']))            $updateData['status']             = $post['status'];
+            if (isset($post['status_pembayaran'])) $updateData['status_pembayaran']  = $post['status_pembayaran'];
+            if (isset($post['status_denda']))      $updateData['status_denda']       = $post['status_denda'];
+            if (isset($post['status_approve']))    $updateData['status_approve']     = $post['status_approve'];
+
+            if (!empty($updateData)) {
+                $rentalModel->update($id, $updateData);
+            }
+
+            // Sync status invoice jika pembayaran berubah
+            if (isset($post['status_pembayaran'])) {
+                $InvoicesModel = new \App\Models\InvoicesModel();
+                $invoiceStatus = $post['status_pembayaran'] === 'sudah' ? 1 : 0;
+                $InvoicesModel->where('rental_id', $id)->set(['status' => $invoiceStatus])->update();
+            }
+
+            // AJAX request → return JSON
+            if ($request->isAJAX() || $request->getHeaderLine('X-Requested-With') === 'XMLHttpRequest') {
+                return $this->response->setJSON([
+                    'error' => '',
+                    'result' => 'Status berhasil diperbarui.',
+                    'csrf_hash' => csrf_hash()
+                ]);
+            }
+
+            return redirect()->to(site_url('erp/rentals-list'))->with('success', 'Status rental berhasil diperbarui.');
+        }
+
+        public function getPriceByDuration()
+        {
+            $request = \Config\Services::request();
+            $days = (int) $request->getGet('days'); // atau getPost jika kamu pakai POST
+
+            $db = \Config\Database::connect();
+            $builder = $db->table('ci_laptop_prices');
+
+            $builder->where('min_qty <=', $days);
+            $builder->groupStart()
+                ->where('max_qty >=', $days)
+                ->orWhere('max_qty IS NULL')
+                ->groupEnd();
+            $builder->orderBy('min_qty', 'DESC'); // ambil yang paling sesuai
+
+            $query = $builder->get(1);
+            $result = $query->getRow();
+
+            if ($result) {
+                return $this->response->setJSON([
+                    'status' => 'success',
+                    'price_per_unit' => (int) $result->price_per_unit
+                ]);
+            } else {
+                return $this->response->setJSON([
+                    'status' => 'error',
+                    'message' => 'Harga tidak ditemukan'
+                ]);
+            }
+        }
+
+
+
+        public function extend()
+        {
+            $rentalModel     = new RentalModel();
+            $rentalItemModel = new RentalItemModel();
+            $post            = $this->request->getPost();
+            $uploadPath      = FCPATH . 'uploads/rentals/';
+
+            helper('invoice');
+
+            // Generate unique invoice number
+            do {
+                $invoiceNumber = generate_random_transaction_id();
+                $exists = $rentalModel->where('invoice_number', $invoiceNumber)->first();
+            } while ($exists);
+
+            // Hitung tanggal
+            $extendDays    = (int)($post['extend_days'] ?? 0);
+            $invoiceDate   = date('Y-m-d'); // mulai hari ini
+            $invoiceDueDate = date('Y-m-d', strtotime($invoiceDate . ' + ' . $extendDays . ' days'));
+
+            // Jaminan
+            $jaminan = ($post['jenis_sewa'] === 'pribadi')
+                ? ($post['jaminan_pribadi'] ?? [])
+                : ($post['jaminan_perusahaan'] ?? []);
+
+            // Laptop ID
+            $kode_laptop = $post['kode_laptop'] ?? '';
+
+            // Harga dari laptop_prices
+            $hargaPerHari = (int)($post['harga_per_hari'] ?? 0);
+            $qty          = (int)($post['total_laptop'] ?? 1);
+            if ($hargaPerHari <= 0 && $extendDays > 0) {
+                $db = \Config\Database::connect();
+                $pr = $db->table('ci_laptop_prices')
+                    ->where('min_qty <=', $extendDays)
+                    ->groupStart()->where('max_qty >=', $extendDays)->orWhere('max_qty IS NULL')->groupEnd()
+                    ->orderBy('min_qty','DESC')->get(1)->getRow();
+                if ($pr) $hargaPerHari = (int)$pr->price_per_unit;
+            }
+            $totalPrice = $hargaPerHari * $extendDays * $qty;
+
+            // Session
+            $session  = \Config\Services::session();
+            $usession = $session->get('sup_username');
+
+            $rentalData = [
+                'renter_id'          => $post['customer'],
+                'invoice_number'     => $invoiceNumber,
+                'invoice_date'       => $invoiceDate,
+                'invoice_due_date'   => $invoiceDueDate,
+                'notes'              => $post['notes'] ?? '',
+                'whatsapp'           => $post['whatsapp'],
+                'jenis_sewa'         => $post['jenis_sewa'],
+                'nama_pribadi'       => $post['nama_pribadi'] ?? '',
+                'nama_perusahaan'    => $post['nama_perusahaan'] ?? '',
+                'nik_pribadi'        => $post['nik_pribadi'] ?? '',
+                'npwp'               => $post['npwp'] ?? '',
+                'provinsi_ktp'       => $post['province_ktp_name'] ?? '',
+                'kabupaten_ktp'      => $post['regency_ktp_name'] ?? '',
+                'kecamatan_ktp'      => $post['district_ktp_name'] ?? '',
+                'desa_ktp'           => $post['village_ktp_name'] ?? '',
+                'provinsi_current'   => $post['province_current_name'] ?? '',
+                'kabupaten_current'  => $post['regency_current_name'] ?? '',
+                'kecamatan_current'  => $post['district_current_name'] ?? '',
+                'desa_current'       => $post['village_current_name'] ?? '',
+                'total_laptop'       => $qty,
+                'laptop_id'          => $kode_laptop,
+                'lama_sewa'          => $extendDays,
+                'harga_harian'       => $hargaPerHari,
+                'status'             => 'pending',
+                'status_pembayaran'  => 'belum',
+                'jaminan_tambahan'   => json_encode($jaminan),
+                'company_id'         => $usession['sup_user_id'],
+            ];
+
+            $newRentalId = $rentalModel->insert($rentalData, true);
+
+            // Simpan ci_rental_items
+            if ($newRentalId && $hargaPerHari > 0) {
+                $rentalItemModel->insert([
+                    'rental_id'   => $newRentalId,
+                    'laptop_id'   => $kode_laptop,
+                    'quantity'    => $qty,
+                    'unit_price'  => $hargaPerHari,
+                    'total_price' => $totalPrice,
+                ]);
+            }
+
+            // Simpan ci_invoices
+            if ($newRentalId) {
+                $db = \Config\Database::connect();
+                $clientId = $post['customer'];
+                $db->table('ci_invoices')->insert([
+                    'invoice_number'   => $invoiceNumber,
+                    'company_id'       => $usession['sup_user_id'],
+                    'client_id'        => $clientId,
+                    'rental_id'        => $newRentalId,
+                    'invoice_date'     => $invoiceDate,
+                    'invoice_due_date' => $invoiceDueDate,
+                    'grand_total'      => $totalPrice,
+                    'sub_total_amount' => $totalPrice,
+                    'status'           => 0,
+                    'created_at'       => date('Y-m-d H:i:s'),
+                ]);
+            }
+
+            return redirect()->to(site_url('erp/rentals-list'))->with('success', 'Perpanjangan sewa berhasil dibuat.');
+        }
+
+        public function rental_list()
+        {
+            try {
+                $rModel = new RentalModel();
+                $request = service('request');
+                $session = \Config\Services::session();
+                $usession = $session->get('sup_username');
+                $UsersModel = new UsersModel();
+                $user_info = $UsersModel->where('user_id', $usession['sup_user_id'])->first();
+
+                // Ambil parameter DataTables
+                $draw = $request->getGet('draw') ?? 1;
+                $start = $request->getGet('start') ?? 0;
+                $length = $request->getGet('length') ?? 10;
+                $searchValue = $request->getGet('search')['value'] ?? '';
+
+                // Query dasar dengan join
+                $builder = $rModel->select('ci_rentals.*, ci_erp_users.first_name, ci_erp_users.last_name, ci_invoices.grand_total')
+                    ->join('ci_erp_users', 'ci_erp_users.user_id = ci_rentals.renter_id')
+                    ->join('ci_invoices', 'ci_invoices.rental_id = ci_rentals.rental_id', 'left');
+
+                // Customer hanya lihat data miliknya sendiri
+                if ($user_info['user_type'] === 'customer') {
+                    $builder->where('ci_rentals.renter_id', $usession['sup_user_id']);
+                }
+
+                // Total records
+                $totalRecords = $builder->countAllResults(false);
+
+                // Filter pencarian
+                if (!empty($searchValue)) {
+                    $builder->groupStart()
+                        ->like('ci_rentals.invoice_number', $searchValue)
+                        ->orLike('ci_erp_users.first_name', $searchValue)
+                        ->orLike('ci_erp_users.last_name', $searchValue)
+                        ->groupEnd();
+                }
+
+                // Total setelah filter
+                $totalFiltered = $builder->countAllResults(false);
+
+                // Ambil data
+                $data = $builder->orderBy('ci_rentals.created_at', 'DESC')
+                    ->findAll($length, $start);
+
+                // Format response
+                $response = [];
+                foreach ($data as $row) {
+                    $response[] = [
+                        "invoice_number" => $row['invoice_number'],
+                        "file_ktp" => $row['file_ktp'],
+                        "customer_name" => $row['first_name'] . ' ' . $row['last_name'],
+                        "invoice_date" => $row['invoice_date'],
+                        "invoice_due_date" => $row['invoice_due_date'],
+                        "grand_total" => 'Rp ' . number_format($row['grand_total'] ?? 0, 0, ',', '.'),
+                        "status" => $row['status'],
+                        "actions" => view('erp/rentals/_actions', ['rental' => $row])
+                    ];
+                }
+
+                return $this->response->setJSON($response);
+            } catch (\Exception $e) {
+                log_message('error', 'Rental List Error: ' . $e->getMessage());
+                return $this->response->setStatusCode(500)->setJSON([
+                    "error" => "Internal Server Error"
+                ]);
+            }
+        }
+        public function grid()
+        {
+            helper('invoice');
+            $rModel = new \App\Models\RentalModel();
+            $session  = session();
+            $UsersModel = new \App\Models\UsersModel();
+            $request = \Config\Services::request();
+            $data['query_params'] = $request->getGet();
+            $usession = $session->get('sup_username');
+            $userInfo = (new \App\Models\UsersModel())->find($usession['sup_user_id']);
+            if ($userInfo['user_type'] == 'company') {
+                $data['all_clients'] = $UsersModel->where('user_type', 'customer')->findAll();
+            }
+
+            // customer hanya lihat data miliknya sendiri
+            if ($userInfo['user_type'] === 'customer') {
+                $rentals = $rModel->where('renter_id', $usession['sup_user_id'])->orderBy('created_at', 'DESC')->paginate(9);
+            } else {
+                $rentals = $rModel->orderBy('created_at', 'DESC')->paginate(9);
+            }
+            $pager = $rModel->pager;
+
+            $data['rentals'] = $rentals;
+            $data['pager']   = $pager;
+            $data['subview'] = view('erp/rent_plan/rentals_grid', $data);
+            return view('erp/layout/layout_main', $data);
+        }
+
+        public function rental_kanban()
+        {
+            helper('rental');
+            $RentalModel = new RentalModel();
+            $UsersModel = new UsersModel();
+            $session = \Config\Services::session();
+            $usession = $session->get('sup_username');
+            $userInfo = $UsersModel->find($usession['sup_user_id']);
+            $isCustomer = $userInfo['user_type'] === 'customer';
+            $renterId = $usession['sup_user_id'];
+
+            $pendingQ = $RentalModel->where('status', 'pending')
+                ->join('ci_erp_users', 'ci_erp_users.user_id = ci_rentals.renter_id');
+            if ($isCustomer) $pendingQ->where('ci_rentals.renter_id', $renterId);
+            $data['pending_rentals'] = $pendingQ->findAll();
+
+            $confirmedQ = $RentalModel->where('status', 'confirmed')
+                ->join('ci_erp_users', 'ci_erp_users.user_id = ci_rentals.renter_id');
+            if ($isCustomer) $confirmedQ->where('ci_rentals.renter_id', $renterId);
+            $data['confirmed_rentals'] = $confirmedQ->findAll();
+
+            $completedQ = $RentalModel->where('status', 'completed')
+                ->join('ci_erp_users', 'ci_erp_users.user_id = ci_rentals.renter_id');
+            if ($isCustomer) $completedQ->where('ci_rentals.renter_id', $renterId);
+            $data['completed_rentals'] = $completedQ->findAll();
+
+            $data['subview'] = view('erp/rentals/rental_kanban', $data);
+            return view('erp/layout/layout_main', $data);
+        }
+
+        public function sp1($id)
+        {
+            $session = \Config\Services::session();
+            $token = trim($this->request->getVar('token') ?? '');
+            $expectedToken = md5((string)$id . 'foxgeen_mobile_invoice_secret_2024');
+
+            if (!$session->has('sup_username') && $token !== $expectedToken) {
+                return redirect()->to(site_url('erp/login'));
+            }
+
+            $RentalModel = new \App\Models\RentalModel();
+            $rental      = $RentalModel->find($id);
+            if (!$rental) return redirect()->back()->with('error', 'Rental tidak ditemukan');
+
+            $db = \Config\Database::connect();
+            $laptops = $db->table('mas_laptop')->get()->getResultArray();
+            $laptopNames = [];
+            foreach ($laptops as $l) { $laptopNames[$l['kode_laptop']] = $l['nama_laptop']; }
+
+            return view('erp/rent_plan/rental_sp1', [
+                'rental'      => $rental,
+                'laptopNames' => $laptopNames,
+            ]);
+        }
+
+        public function sp3($id)
+        {
+            $session = \Config\Services::session();
+            $token = trim($this->request->getVar('token') ?? '');
+            $expectedToken = md5((string)$id . 'foxgeen_mobile_invoice_secret_2024');
+
+            if (!$session->has('sup_username') && $token !== $expectedToken) {
+                return redirect()->to(site_url('erp/login'));
+            }
+
+            $RentalModel = new \App\Models\RentalModel();
+            $rental      = $RentalModel->find($id);
+            if (!$rental) return redirect()->back()->with('error', 'Rental tidak ditemukan');
+
+            $db = \Config\Database::connect();
+            $laptops = $db->table('mas_laptop')->get()->getResultArray();
+            $laptopNames = [];
+            foreach ($laptops as $l) { $laptopNames[$l['kode_laptop']] = $l['nama_laptop']; }
+
+            return view('erp/rent_plan/rental_sp3', [
+                'rental'      => $rental,
+                'laptopNames' => $laptopNames,
+            ]);
+        }
+
+        public function agreement($id)
+        {
+            $session = \Config\Services::session();
+            $token = trim($this->request->getVar('token') ?? '');
+            $expectedToken = md5((string)$id . 'foxgeen_mobile_invoice_secret_2024');
+
+            if (!$session->has('sup_username') && $token !== $expectedToken) {
+                return redirect()->to(site_url('erp/login'));
+            }
+
+            $RentalModel          = new \App\Models\RentalModel();
+            $RentalItemModel      = new \App\Models\RentalItemModel();
+            $UsersModel           = new \App\Models\UsersModel();
+            $SystemModel          = new \App\Models\SystemModel();
+            $RentalAgreementModel = new \App\Models\RentalAgreementModel();
+            $db                   = \Config\Database::connect();
+
+            $rental = $RentalModel->find($id);
+            if (!$rental) {
+                throw \CodeIgniter\Exceptions\PageNotFoundException::forPageNotFound('Rental tidak ditemukan.');
+            }
+
+            $renter     = !empty($rental['renter_id']) ? $UsersModel->find($rental['renter_id']) : null;
+            $xin_system = $SystemModel->where('setting_id', 1)->first();
+
+            // Durasi
+            $totalHari = (int)($rental['lama_sewa'] ?? 0);
+            if ($totalHari <= 0 && !empty($rental['invoice_date']) && !empty($rental['invoice_due_date'])) {
+                $d1 = new \DateTime($rental['invoice_date']);
+                $d2 = new \DateTime($rental['invoice_due_date']);
+                $totalHari = max(1, (int)$d1->diff($d2)->days);
+            }
+
+            // Qty & total harga dari ci_rental_items
+            $items      = $RentalItemModel->where('rental_id', $id)->findAll();
+            $qty        = array_sum(array_column($items, 'quantity')) ?: (int)($rental['total_laptop'] ?? 1);
+            $totalPrice = 0;
+            foreach ($items as $it) {
+                if (!empty($it['total_price']) && $it['total_price'] > 0) {
+                    $totalPrice += (int)$it['total_price'];
+                } else {
+                    $totalPrice += ($it['unit_price'] * ($it['quantity'] ?? 1) * $totalHari);
+                }
+            }
+
+            // Nama laptop
+            $laptopNames = [];
+            try {
+                if ($db->tableExists('mas_laptop')) {
+                    foreach ($db->table('mas_laptop')->get()->getResultArray() as $l) {
+                        $laptopNames[$l['kode_laptop'] ?? $l['id']] = $l['nama_laptop'];
+                    }
+                }
+            } catch (\Throwable $e) {}
+
+            // Jaminan
+            $jaminanNames = [];
+            if (!empty($rental['jaminan_tambahan'])) {
+                $jaminan = json_decode($rental['jaminan_tambahan'], true);
+                if (is_array($jaminan)) {
+                    foreach ($jaminan as $j) {
+                        if (empty($j)) continue;
+                        $found = false;
+                        // Coba beberapa tabel kemungkinan
+                        foreach (['ci_constants', 'ci_jaminan', 'ci_guarantee'] as $tbl) {
+                            try {
+                                if ($db->tableExists($tbl)) {
+                                    $row = $db->table($tbl)->where('id', $j)->get()->getRow();
+                                    if ($row) {
+                                        $jaminanNames[] = $row->category_name ?? $row->name ?? $row->nama ?? $j;
+                                        $found = true;
+                                        break;
+                                    }
+                                }
+                            } catch (\Throwable $e) {}
+                        }
+                        // Kalau tidak ketemu di DB dan bukan angka, tampilkan as-is
+                        if (!$found && !is_numeric($j)) {
+                            $jaminanNames[] = $j;
+                        }
+                    }
+                }
+            }
+
+            // Ambil poin perjanjian dari ci_rental_agreement
+            $company_id       = $renter['company_id'] ?? $usession['sup_user_id'] ?? 1;
+            $agreementPoints  = $RentalAgreementModel
+                ->where('company_id', $company_id)
+                ->orderBy('agreement_id', 'ASC')
+                ->findAll();
+
+            $data = [
+                'rental'          => $rental,
+                'renter'          => $renter,
+                'xin_system'      => $xin_system,
+                'qty'             => $qty,
+                'totalHari'       => $totalHari,
+                'totalPrice'      => $totalPrice,
+                'laptopNames'     => $laptopNames,
+                'jaminanNames'    => $jaminanNames,
+                'agreementPoints' => $agreementPoints,
+                'title'           => 'Surat Perjanjian Sewa',
+            ];
+
+            return view('erp/rentalagreement/rental_agreement_print', $data);
+        }
+
+        public function handover($id)
+        {
+            $session = \Config\Services::session();
+            $token = trim($this->request->getVar('token') ?? '');
+            $expectedToken = md5((string)$id . 'foxgeen_mobile_invoice_secret_2024');
+
+            if (!$session->has('sup_username') && $token !== $expectedToken) {
+                return redirect()->to(site_url('erp/login'));
+            }
+
+            $RentalModel = new \App\Models\RentalModel();
+            $UsersModel = new \App\Models\UsersModel();
+            $LaptopModel = new \App\Models\LaptopModel();
+
+            // Ambil data rental
+            $rental = $RentalModel->find($id);
+            if (!$rental) {
+                return redirect()->back()->with('error', 'Rental tidak ditemukan.');
+            }
+
+            // Ambil data user penyewa
+            $user_info = $UsersModel->where('user_id', $rental['renter_id'])->first();
+
+            // Ambil daftar laptop (untuk mapping nama barang)
+            $laptops = $LaptopModel->getLaptopWithPrice();
+            $laptopNames = [];
+            foreach ($laptops as $laptop) {
+                $laptopNames[$laptop['kode_laptop']] = $laptop['nama_laptop'];
+            }
+
+            $data = [
+                'rental' => $rental,
+                'user_info' => $user_info,
+                'laptopNames' => $laptopNames,
+                'title' => 'Berita Acara Serah Terima Barang'
+            ];
+
+            $data['subview'] = view('erp/rent_plan/rental_handover', $data);
+            return view('erp/layout/layout_main', $data);
+        }
+
+        public function client_invoice_payment()
+        {
+            $session = \Config\Services::session();
+            $usession = $session->get('sup_username');
+
+            $RentalModel = new RentalModel();
+            $RentalItemModel = new RentalItemModel();
+            $ProductsssModel = new ProductsssModel();
+
+            // Ambil semua rental yang sudah lunas milik user
+            $completedRentals = $RentalModel
+                ->where('status_pembayaran', 'sudah')
+                ->where('renter_id', $usession['sup_user_id'])
+                ->orderBy('rental_id', 'DESC')
+                ->findAll();
+
+            foreach ($completedRentals as &$rental) {
+                $items = $RentalItemModel
+                    ->where('rental_id', $rental['rental_id'])
+                    ->findAll();
+
+                foreach ($items as &$item) {
+                    $product = $ProductsssModel->find($item['product_id']);
+                    $item['purchase_price'] = $product['purchase_price'] ?? 0;
+                }
+
+                $rental['items'] = $items;
+
+                // Kalau mau ambil satu data untuk ditampilkan juga
+                if (!empty($items)) {
+                    $firstItem = $items[0];
+
+                    $rental['total_laptop'] = $firstItem['quantity'];
+
+                    $product = $ProductsssModel->find($firstItem['product_id']);
+                    $rental['kode_laptop'] = $product ? $product['product_name'] : 'Unknown';
+                } else {
+                    $rental['total_laptop'] = '-';
+                    $rental['kode_laptop'] = '-';
+                }
+            }
+
+            $data = [
+                'title' => 'Invoice Selesai',
+                'path_url' => 'invoice_client_payments',
+                'completed_rentals' => $completedRentals,
+                'subview' => view('erp/invoices/client_invoice_payment_list', ['completed_rentals' => $completedRentals])
+            ];
+
+            return view('erp/layout/layout_main', $data);
+        }
+
+        function create_rental_invoice() {}
+
+    public function calendar()
+    {
+        $session = \Config\Services::session();
+        if (!$session->has('sup_username')) {
+            return redirect()->to(site_url('erp/login'));
+        }
+
+        $UsersModel = new \App\Models\UsersModel();
+        $RentalModel = new \App\Models\RentalModel();
+        $SystemModel = new \App\Models\SystemModel();
+
+        $usession = $session->get('sup_username');
+        $user_info = $UsersModel->where('user_id', $usession['sup_user_id'])->first();
+        $xin_system = $SystemModel->where('setting_id', 1)->first();
+
+        // Fetch Rentals safely based on user role
+        if ($user_info['user_type'] == 'staff' || $user_info['user_type'] == 'customer') {
+            $data['rentals'] = $RentalModel->where('renter_id', $usession['sup_user_id'])->findAll();
+        } else {
+            $data['rentals'] = $RentalModel->findAll();
+        }
+
+        $data['user_info'] = $user_info;
+        $data['title'] = 'Rental Calendar | ' . ($xin_system['application_name'] ?? 'HRIS');
+        $data['path_url'] = 'rentals_calendar';
+        $data['breadcrumbs'] = 'Rental Calendar';
+
+        // Load the completely separated View!
+        $data['subview'] = view('erp/rent_plan/calendar_rentals', $data);
+        return view('erp/layout/layout_main', $data);
+    }
+
+
+    public function flip_pay()
+    {
+        $Return = ['success' => false, 'message' => '', 'csrf_hash' => csrf_hash()];
+
+        $session  = \Config\Services::session();
+        if (!$session->has('sup_username')) {
+            $Return['message'] = 'Unauthorized.';
+            return $this->response->setJSON($Return);
+        }
+
+        $rentalId  = (int)$this->request->getPost('rental_id');
+        $payMethod = $this->request->getPost('pay_method');
+        $subMethod = $this->request->getPost('sub_method');
+        $sendWa    = (int)$this->request->getPost('send_wa');
+
+        if (!$rentalId) {
+            $Return['message'] = 'Rental ID tidak ditemukan.';
+            return $this->response->setJSON($Return);
+        }
+
+        $rentalModel = new \App\Models\RentalModel();
+        $rental      = $rentalModel->find($rentalId);
+
+        if (!$rental) {
+            $Return['message'] = 'Rental tidak ditemukan.';
+            return $this->response->setJSON($Return);
+        }
+
+        // Logic for CASH (Tunai)
+        if ($payMethod === 'cash') {
+            $updateData = [
+                'status_pembayaran' => 'sudah',
+                'metode_pembayaran' => 'Cash / Tunai'
+            ];
+            $rentalModel->update($rentalId, $updateData);
+
+            // Sync invoice
+            $InvoicesModel = new \App\Models\InvoicesModel();
+            $InvoicesModel->where('rental_id', $rentalId)->set(['status' => 1])->update();
+
+            // Send WhatsApp confirmation for Cash
+            if ($sendWa && !empty($rental['whatsapp'])) {
+                $namaCustomer = !empty($rental['nama_pribadi'])
+                    ? $rental['nama_pribadi']
+                    : ($rental['nama_perusahaan'] ?? 'Penyewa');
+
+                $waMsg  = "Halo *{$namaCustomer}*, berikut konfirmasi penyewaan laptop Anda:\n\n";
+                $waMsg .= "📋 *Invoice:* " . ($rental['invoice_number'] ?? '-') . "\n";
+                $waMsg .= "💰 *Total:* (Silakan cek invoice Anda)\n";
+                $waMsg .= "💵 *Metode:* Bayar di Tempat (Tunai)\n\n";
+                $waMsg .= "Pesanan Anda sedang kami proses. Mohon siapkan dana tunai saat serah terima barang. Terima kasih 🙏";
+
+                if (method_exists($this, 'sendWablasMessage')) {
+                    $this->sendWablasMessage($rental['whatsapp'], $waMsg);
+                }
+            }
+
+            $Return['success'] = true;
+            $Return['message'] = 'Pembayaran Tunai berhasil dikonfirmasi.';
+            return $this->response->setJSON($Return);
+        }
+
+        // Logic for TRANSFER (Flip)
+        // Hitung total tagihan dari Invoice (Paling Akurat)
+        $InvoicesModel = new \App\Models\InvoicesModel();
+        $invoice       = $InvoicesModel->where('rental_id', $rentalId)->first();
+        $totalAmount   = 0;
+
+        if ($invoice) {
+            $totalAmount = (float)$invoice['grand_total'];
+        } else {
+            // Backup 1: Rental Items
+            $RentalItemModel = new \App\Models\RentalItemModel();
+            $items           = $RentalItemModel->where('rental_id', $rentalId)->findAll();
+            foreach ($items as $item) {
+                $totalAmount += (float)($item['total_price'] ?? ($item['unit_price'] * $item['quantity'] * ($rental['lama_sewa'] ?? 1)));
+            }
+            // Backup 2: Manual calculation from rental fields
+            if ($totalAmount <= 0) {
+                $totalAmount = ((float)($rental['harga_harian'] ?? 0) * (int)($rental['total_laptop'] ?? 1) * (int)($rental['lama_sewa'] ?? 1)) + (float)($rental['biaya_kirim'] ?? 0);
+            }
+        }
+        if ($totalAmount <= 0) {
+            $Return['message'] = 'Total tagihan 0, tidak bisa membuat link pembayaran.';
+            return $this->response->setJSON($Return);
+        }
+
+        try {
+            $FlipService = new \App\Libraries\FlipService();
+
+            $title = 'Pembayaran Sewa ' . ($rental['invoice_number'] ?? 'Invoice');
+            $bill  = $FlipService->createBill($title, $totalAmount);
+
+            // LOG RESPONSE FOR DEBUG
+            log_message('error', 'FLIP_BILL_RESPONSE: ' . json_encode($bill));
+
+            if (!$bill || (!isset($bill->link_url) && !isset($bill->payment_url))) {
+                $errMsg = 'Gagal membuat link pembayaran Flip.';
+                if (isset($bill->message))            $errMsg = $bill->message;
+                elseif (isset($bill->errors[0]->message)) $errMsg = $bill->errors[0]->message;
+                elseif (is_string($bill))             $errMsg = $bill;
+                
+                $Return['message'] = $errMsg;
+                return $this->response->setJSON($Return);
+            }
+
+            $paymentUrl = $bill->link_url ?? $bill->payment_url;
+            $billId     = $bill->link_id  ?? $bill->id ?? null;
+
+            // Simpan bill_id dan preferensi metode ke rental
+            $rentalModel->update($rentalId, [
+                'flip_bill_id'      => $billId,
+                'metode_pembayaran' => 'Transfer (' . $subMethod . ')'
+            ]);
+
+            $waSent = false;
+            // Kirim link via WA jika ada nomor WA
+            if ($sendWa && !empty($rental['whatsapp'])) {
+                $namaCustomer = !empty($rental['nama_pribadi'])
+                    ? $rental['nama_pribadi']
+                    : ($rental['nama_perusahaan'] ?? 'Penyewa');
+
+                $waMsg  = "Halo *{$namaCustomer}*, berikut link pembayaran sewa laptop Anda:\n\n";
+                $waMsg .= "📋 *Invoice:* " . ($rental['invoice_number'] ?? '-') . "\n";
+                $waMsg .= "💰 *Total:* Rp " . number_format($totalAmount, 0, ',', '.') . "\n";
+                $waMsg .= "🏛️ *Metode:* " . $subMethod . "\n\n";
+                $waMsg .= "🔗 *Link Bayar:*\n" . $paymentUrl . "\n\n";
+                $waMsg .= "Silakan klik link di atas untuk menyelesaikan pembayaran. Terima kasih 🙏";
+
+                // Gunakan helper atau method send WA yang ada
+                if (method_exists($this, 'sendWablasMessage')) {
+                    $this->sendWablasMessage($rental['whatsapp'], $waMsg);
+                }
+                $waSent = true;
+            }
+
+            $Return['success']     = true;
+            $Return['message']     = 'Link pembayaran berhasil dibuat.';
+            $Return['payment_url'] = $paymentUrl;
+            $Return['wa_sent']     = $waSent;
+
+        } catch (\Throwable $e) {
+            $Return['message'] = 'Server error: ' . $e->getMessage();
+        }
+
+        $Return['csrf_hash'] = csrf_hash();
+        return $this->response->setJSON($Return);
+    }
+}

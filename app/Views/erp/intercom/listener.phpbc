@@ -1,0 +1,350 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>🔊 Intercom Listener</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    background: #0f0f1a;
+    color: #fff;
+    font-family: 'Segoe UI', system-ui, sans-serif;
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: 20px;
+  }
+  .status-ring {
+    width: 140px; height: 140px;
+    border-radius: 50%;
+    border: 4px solid #1e1e3a;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    margin-bottom: 28px;
+    transition: border-color .3s;
+  }
+  .status-ring.active {
+    border-color: #6366f1;
+    animation: pulse-ring 1.2s ease-out infinite;
+  }
+  @keyframes pulse-ring {
+    0%   { box-shadow: 0 0 0 0 rgba(99,102,241,.6); }
+    70%  { box-shadow: 0 0 0 30px rgba(99,102,241,0); }
+    100% { box-shadow: 0 0 0 0 rgba(99,102,241,0); }
+  }
+  .status-icon { font-size: 56px; }
+  h1 { font-size: 22px; font-weight: 700; color: #e2e8f0; margin-bottom: 8px; text-align: center; }
+  .subtitle { font-size: 13px; color: #64748b; text-align: center; margin-bottom: 32px; }
+  .status-bar {
+    display: flex; align-items: center; gap: 8px;
+    background: #1a1a2e; border-radius: 30px;
+    padding: 10px 18px; font-size: 13px; color: #94a3b8;
+    margin-bottom: 24px; border: 1px solid #1e1e3a;
+  }
+  .dot { width: 8px; height: 8px; border-radius: 50%; background: #475569; transition: background .3s; }
+  .dot.online  { background: #22c55e; animation: blink 2s infinite; }
+  .dot.playing { background: #6366f1; animation: blink .6s infinite; }
+  .dot.waiting { background: #f59e0b; }
+  @keyframes blink { 0%,100%{ opacity:1 } 50%{ opacity:.3 } }
+  .last-msg-box {
+    background: #1a1a2e; border: 1px solid #1e1e3a; border-radius: 16px;
+    padding: 18px 22px; max-width: 440px; width: 100%;
+    text-align: center; margin-bottom: 24px; min-height: 80px;
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+  }
+  .last-msg-label { font-size: 11px; color: #475569; text-transform: uppercase; letter-spacing: .08em; margin-bottom: 8px; }
+  .last-msg-text  { font-size: 16px; color: #c7d2fe; font-weight: 500; line-height: 1.4; }
+  .last-msg-time  { font-size: 11px; color: #475569; margin-top: 6px; }
+  .queue-box {
+    background: #1a1a2e; border: 1px solid #1e1e3a; border-radius: 16px;
+    padding: 14px 18px; max-width: 440px; width: 100%; margin-bottom: 24px;
+  }
+  .queue-label { font-size: 11px; color: #475569; text-transform: uppercase; letter-spacing: .08em; margin-bottom: 10px; }
+  .queue-item {
+    font-size: 13px; color: #64748b; padding: 6px 0;
+    border-bottom: 1px solid #1e1e3a; display: flex; align-items: center; gap: 8px;
+  }
+  .queue-item:last-child { border-bottom: none; }
+  .error-bar {
+    background: #450a0a; border: 1px solid #7f1d1d; color: #fca5a5;
+    border-radius: 10px; padding: 10px 16px; font-size: 13px;
+    margin-bottom: 16px; max-width: 440px; width: 100%; text-align: center; display: none;
+  }
+  /* Tombol unlock — SELALU tampil saat load, hilang setelah user tap */
+  .unlock-btn {
+    background: linear-gradient(135deg,#6366f1,#8b5cf6);
+    color: #fff; border: none; border-radius: 12px;
+    padding: 16px 36px; font-size: 16px; font-weight: 700;
+    cursor: pointer; margin-bottom: 24px;
+    box-shadow: 0 4px 20px rgba(99,102,241,.4);
+  }
+  .unlock-btn:active { opacity: .85; }
+  .info-footer { font-size: 11px; color: #334155; text-align: center; line-height: 1.7; }
+</style>
+</head>
+<body>
+
+<div class="status-ring" id="status_ring">
+  <span class="status-icon" id="status_icon">🔊</span>
+</div>
+
+<h1>Intercom Listener</h1>
+<p class="subtitle">Halaman ini akan berbunyi saat ada pesan masuk<br>Biarkan tab ini tetap terbuka</p>
+
+<div class="status-bar">
+  <span class="dot waiting" id="status_dot"></span>
+  <span id="status_text">Tap tombol untuk aktifkan suara</span>
+</div>
+
+<div class="error-bar" id="error_bar"></div>
+
+<!-- Tombol ini WAJIB ditap user — browser modern tidak izinkan autoplay tanpa interaksi -->
+<button class="unlock-btn" id="unlock_btn" onclick="unlockAudio()">
+  🔊 Tap untuk Aktifkan Suara
+</button>
+
+<div class="last-msg-box">
+  <div class="last-msg-label">Pesan Terakhir</div>
+  <div class="last-msg-text" id="last_msg_text" style="color:#475569">Belum ada pesan</div>
+  <div class="last-msg-time" id="last_msg_time"></div>
+</div>
+
+<div class="queue-box" id="queue_box" style="display:none">
+  <div class="queue-label">⏳ Antrian</div>
+  <div id="queue_list"></div>
+</div>
+
+<div class="info-footer">
+  Polling tiap 4 detik &nbsp;·&nbsp; Web Speech API (Chrome / Edge)
+</div>
+
+<script>
+// ── Config ──────────────────────────────────────────────────────
+var BASE_URL    = '<?= site_url() ?>';
+var POLL_MS     = 4000;
+var SPEECH_LANG = 'id-ID';
+var SPEECH_RATE = 0.95;
+var SPEECH_VOL  = 1.0;
+
+var urlParams  = new URLSearchParams(window.location.search);
+var COMPANY_ID = parseInt(urlParams.get('cid') || '0', 10);
+
+// ── State ────────────────────────────────────────────────────────
+var audioUnlocked = false;  // true hanya setelah user tap tombol
+var isSpeaking    = false;  // guard — cegah double speakNext
+var speakQueue    = [];
+var pollTimer     = null;
+var errCount      = 0;
+
+// ── DOM ──────────────────────────────────────────────────────────
+var elDot    = document.getElementById('status_dot');
+var elText   = document.getElementById('status_text');
+var elRing   = document.getElementById('status_ring');
+var elIcon   = document.getElementById('status_icon');
+var elErr    = document.getElementById('error_bar');
+var elUnlock = document.getElementById('unlock_btn');
+var elMsg    = document.getElementById('last_msg_text');
+var elTime   = document.getElementById('last_msg_time');
+var elQBox   = document.getElementById('queue_box');
+var elQLst   = document.getElementById('queue_list');
+
+// ── Validasi awal ────────────────────────────────────────────────
+if (!COMPANY_ID) {
+  showError('company_id tidak ada di URL. Contoh: ?cid=1');
+  elUnlock.style.display = 'none';
+} else if (!('speechSynthesis' in window)) {
+  showError('Browser tidak mendukung Text-to-Speech. Gunakan Chrome atau Edge.');
+  elUnlock.style.display = 'none';
+} else {
+  // Langsung mulai polling meski belum unlock —
+  // pesan masuk akan masuk queue dan baru bunyi setelah user tap
+  startPolling();
+}
+
+// ── UNLOCK — harus dipanggil dari klik user (bukan otomatis) ─────
+function unlockAudio() {
+  // Sembunyikan tombol dulu
+  elUnlock.style.display = 'none';
+
+  // Putar suara pendek sebagai "unlock" browser autoplay policy
+  speechSynthesis.cancel();
+  var u = new SpeechSynthesisUtterance('Intercom aktif');
+  u.lang   = SPEECH_LANG;
+  u.rate   = SPEECH_RATE;
+  u.volume = SPEECH_VOL;
+
+  u.onstart = function() {
+    audioUnlocked = true;
+  };
+  u.onend = function() {
+    setStatus('online', 'Siap — menunggu pesan');
+    // Setelah unlock selesai, cek apakah ada queue yang menunggu
+    // Gunakan flag isSpeaking agar tidak dobel
+    if (speakQueue.length > 0 && !isSpeaking) {
+      isSpeaking = true;
+      setTimeout(speakNext, 300);
+    }
+  };
+  u.onerror = function() {
+    // Tetap anggap unlock berhasil meski error (misal suara diblok OS)
+    audioUnlocked = true;
+    setStatus('online', 'Siap — menunggu pesan');
+    if (speakQueue.length > 0 && !isSpeaking) {
+      isSpeaking = true;
+      setTimeout(speakNext, 300);
+    }
+  };
+
+  try {
+    speechSynthesis.speak(u);
+  } catch(e) {
+    audioUnlocked = true;
+    setStatus('online', 'Siap — menunggu pesan');
+  }
+}
+
+// ── POLLING ──────────────────────────────────────────────────────
+function startPolling() {
+  poll();
+}
+
+function poll() {
+  if (!COMPANY_ID) return;
+
+  fetch(BASE_URL + 'erp/intercom/fetch-unplayed?company_id=' + COMPANY_ID + '&_t=' + Date.now(), { cache: 'no-store' })
+    .then(function(r) {
+      if (!r.ok) throw new Error('HTTP ' + r.status);
+      return r.json();
+    })
+    .then(function(d) {
+      errCount = 0;
+      elErr.style.display = 'none';
+
+      if (d.messages && d.messages.length > 0) {
+        d.messages.forEach(function(m) { speakQueue.push(m); });
+        updateQueueUI();
+
+        if (audioUnlocked && !isSpeaking) {
+          // Set guard SEBELUM panggil speakNext — cegah dobel dari unlock
+          isSpeaking = true;
+          speakNext();
+        }
+        // Kalau belum unlock: pesan sudah di queue, akan bunyi setelah user tap
+      }
+    })
+    .catch(function(e) {
+      errCount++;
+      if (errCount >= 3) {
+        showError('Gagal terhubung ke server (' + errCount + 'x).');
+        setStatus('error', 'Koneksi terputus');
+      }
+    })
+    .finally(function() {
+      pollTimer = setTimeout(poll, POLL_MS);
+    });
+}
+
+// ── SPEECH ───────────────────────────────────────────────────────
+function speakNext() {
+  // isSpeaking sudah di-set true oleh pemanggil — langsung proses
+
+  if (speakQueue.length === 0 || !audioUnlocked) {
+    isSpeaking = false;
+    setStatus('online', 'Siap — menunggu pesan');
+    elRing.classList.remove('active');
+    elIcon.textContent = '🔊';
+    updateQueueUI();
+    return;
+  }
+
+  var item = speakQueue.shift();
+  updateQueueUI();
+
+  elMsg.textContent = item.message;
+  elMsg.style.color = '#c7d2fe';
+  try {
+    var dt = new Date(item.created_at.replace(' ', 'T'));
+    elTime.textContent = dt.toLocaleString('id-ID', { day:'2-digit', month:'short', hour:'2-digit', minute:'2-digit' });
+  } catch(e) { elTime.textContent = ''; }
+
+  setStatus('playing', '🎙️ Sedang berbunyi...');
+  elRing.classList.add('active');
+  elIcon.textContent = '📢';
+
+  speechSynthesis.cancel();
+
+  var utter = new SpeechSynthesisUtterance(item.message);
+  utter.lang   = SPEECH_LANG;
+  utter.rate   = SPEECH_RATE;
+  utter.volume = SPEECH_VOL;
+
+  // Chrome freeze fix — resume jika tiba-tiba pause
+  var keepAlive = setInterval(function() {
+    if (!isSpeaking) { clearInterval(keepAlive); return; }
+    if (speechSynthesis.paused) speechSynthesis.resume();
+  }, 8000);
+
+  var done = false;
+  function onDone() {
+    if (done) return;
+    done = true;
+    clearInterval(keepAlive);
+    // isSpeaking tetap true — speakNext berikutnya yang akan reset jika queue kosong
+    setTimeout(speakNext, 800);
+  }
+
+  utter.onend   = onDone;
+  utter.onerror = function(e) { console.warn('TTS error', e); onDone(); };
+
+  try {
+    speechSynthesis.speak(utter);
+  } catch(e) {
+    clearInterval(keepAlive);
+    onDone();
+  }
+}
+
+// ── UI Helpers ───────────────────────────────────────────────────
+function setStatus(state, text) {
+  elText.textContent = text;
+  elDot.className = 'dot';
+  if (state === 'online')  elDot.classList.add('online');
+  if (state === 'playing') elDot.classList.add('playing');
+  if (state === 'waiting') elDot.classList.add('waiting');
+}
+
+function showError(msg) {
+  elErr.textContent = '⚠️ ' + msg;
+  elErr.style.display = 'block';
+}
+
+function updateQueueUI() {
+  if (!speakQueue.length) { elQBox.style.display = 'none'; return; }
+  elQBox.style.display = 'block';
+  var html = '';
+  speakQueue.slice(0, 5).forEach(function(m, i) {
+    html += '<div class="queue-item"><span style="color:#6366f1;font-weight:600">#' + (i+1) + '</span> ' + escHtml(m.message) + '</div>';
+  });
+  elQLst.innerHTML = html;
+}
+
+function escHtml(s) {
+  return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+}
+
+// ── Visibility API ───────────────────────────────────────────────
+document.addEventListener('visibilitychange', function() {
+  if (document.hidden) {
+    clearTimeout(pollTimer);
+  } else {
+    clearTimeout(pollTimer);
+    poll();
+  }
+});
+</script>
+</body>
+</html>

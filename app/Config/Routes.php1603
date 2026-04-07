@@ -1,0 +1,745 @@
+<?php
+
+namespace Config;
+
+// Create a new instance of our RouteCollection class.
+$routes = Services::routes();
+
+// Load the system's routing file first, so that the app and ENVIRONMENT
+// can override as needed.
+if (file_exists(SYSTEMPATH . 'Config/Routes.php')) {
+	require SYSTEMPATH . 'Config/Routes.php';
+}
+
+/**
+ * --------------------------------------------------------------------
+ * Router Setup
+ * --------------------------------------------------------------------
+ */
+$routes->setDefaultNamespace('App\Controllers');
+$routes->setDefaultController('Home');
+$routes->setDefaultMethod('index');
+$routes->setTranslateURIDashes(false);
+$routes->set404Override();
+$routes->setAutoRoute(true);
+
+
+
+/**
+ * --------------------------------------------------------------------
+ * Route Definitions
+ * --------------------------------------------------------------------
+ */
+ 
+ 
+$routes->get('roles/preview_login/(:num)', 'Erp\Roles::preview_login/$1');
+$routes->get('roles/preview_enter/(:any)',  'Erp\Roles::preview_enter/$1');
+$routes->get('roles/preview_exit',          'Erp\Roles::preview_exit');
+
+
+
+/*email auth*/
+$routes->get('erp/auth/google-login',    'Erp\Auth::google_login');
+$routes->get('erp/auth/google-callback', 'Erp\Auth::google_callback');
+
+
+$routes->post('employees/bulk_update', 'Erp\Employees::bulk_update');
+$routes->post('estimates/worklog_ai_summary', 'Erp\Estimates::worklog_ai_summary');
+
+$routes->post(
+	'erp/todo/uncheck_all_my_regular_todos',
+	'Todo::uncheck_all_my_regular_todos',
+	['namespace' => 'App\Controllers\Erp']
+);
+
+// Rent Plan detail route
+$routes->get('erp/rent-plan/detail/(:num)', 'RentPlan::detail/$1', ['namespace' => 'App\Controllers\Erp']);
+$routes->post('settings/toggle_ip_restriction', 'Erp\Settings::toggle_ip_restriction');
+// We get a performance increase by specifying the default
+// route since we don't have to scan directories.
+
+// ERP|TimeHRM
+///$routes->get('erp/{locale}/dashboard', 'Dashboard::language', ['namespace' => 'App\Controllers\Erp']);
+$routes->get('erp/', 'Home::index', ['namespace' => 'App\Controllers']);
+$routes->match(['get', 'post'], 'erp/auth/login/', 'Auth::login', ['namespace' => 'App\Controllers\Erp']);
+$routes->match(['get', 'post'], '/register', 'Auth::register', ['as' => 'register', 'namespace' => 'App\Controllers\Erp']);
+
+// API for fingerscan(localhost)
+$routes->post('api/login', 'Api::login');
+
+$routes->get('erp/privacy', 'Privacy::index', ['namespace' => 'App\Controllers\Erp']);
+
+// Finger Sync — endpoint untuk push data absensi dari lokal ke online
+$routes->post('erp/finger-sync/push',       'FingerSync::push',       ['namespace' => 'App\Controllers\Erp']);
+$routes->post('erp/finger-sync/push-batch', 'FingerSync::push_batch', ['namespace' => 'App\Controllers\Erp']);
+
+
+//cron job broadcast
+$routes->group('broadcast', function($routes) {
+    $routes->get('/', 'Erp\Broadcast::index');
+    $routes->get('list', 'Erp\Broadcast::list');
+    $routes->post('toggle', 'Erp\Broadcast::toggle');
+    $routes->post('update', 'Erp\Broadcast::update');
+    $routes->get('logs', 'Erp\Broadcast::logs');
+    $routes->post('send_now', 'Erp\Broadcast::send_now');
+});
+
+// demo
+// $routes->get('erp/demo-ranking', 'Auth::demoRanking', ['namespace' => 'App\Controllers\Erp']);
+
+$routes->get('erp/test-activity-ranking', 'Auth::testActivityRanking', ['namespace' => 'App\Controllers\Erp']);
+$routes->get('erp/desk', 'Dashboard::index', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->get('erp/set-language/(:any)', 'Dashboard::language/$1', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->get('erp/forgot-password/', 'Auth::forgot_password', ['namespace' => 'App\Controllers\Erp']);
+$routes->get('erp/verified-password/', 'Auth::verified_password', ['namespace' => 'App\Controllers\Erp']);
+$routes->match(['get', 'post'], 'erp/auth/unlock/', 'Auth::unlock', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->get('erp/my-profile/', 'Profile::index', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->get('erp/system-logout/', 'Logout::index', ['namespace' => 'App\Controllers\Erp']);
+/////Super User Modules
+//4: Languages
+$routes->get('erp/all-languages/', 'Languages::index', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin',]);
+$routes->match(['get', 'post'], 'erp/languages/add_language/', 'Languages::add_language', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin',]);
+$routes->match(['get', 'post'], 'erp/languages/delete_language/', 'Languages::delete_language', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin',]);
+$routes->match(['get', 'post'], 'erp/languages/language_status/', 'Languages::language_status', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin',]);
+// Notifications
+$routes->get('erp/notifications/mark-read', 'Notifications::mark_notifications_read', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin',]);
+$routes->get('erp/notifications/fetch', 'Notifications::fetch_notifications', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin',]);
+$routes->get('erp/notifications/total-count', 'Notifications::total_notification_count', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->get('erp/notifications/count-unread', 'Notifications::count_unread_notifications', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+
+//7: System||Settings|| STD
+$routes->get('erp/currency-converter/', 'Settings::currency_converter', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+//STD
+$routes->get('erp/system-settings/', 'Settings::index', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->match(['get', 'post'], 'erp/settings/system_info/', 'Settings::system_info', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin',]);
+$routes->match(['get', 'post'], 'erp/settings/add_logo/', 'Settings::add_logo', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin',]);
+$routes->match(['get', 'post'], 'erp/settings/add_favicon/', 'Settings::add_favicon', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin',]);
+$routes->match(['get', 'post'], 'erp/settings/add_singin_logo/', 'Settings::add_singin_logo', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin',]);
+$routes->match(['get', 'post'], 'erp/settings/update_payment_gateway/', 'Settings::update_payment_gateway', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin',]);
+$routes->match(['get', 'post'], 'erp/settings/email_info/', 'Settings::email_info', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin',]);
+$routes->match(['get', 'post'], 'erp/settings/notification_position_info/', 'Settings::notification_position_info', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin',]);
+//8: System||Constants
+$routes->get('erp/system-constants/', 'Settings::constants', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->match(['get', 'post'], 'erp/settings/company_type_info/', 'Settings::company_type_info', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->match(['get', 'post'], 'erp/settings/update_company_type/', 'Settings::update_company_type', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin',]);
+$routes->match(['get', 'post'], 'erp/settings/delete_company_type/', 'Settings::delete_company_type', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin',]);
+$routes->match(['get', 'post'], 'erp/settings/currency_type_info/', 'Settings::currency_type_info', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin',]);
+$routes->match(['get', 'post'], 'erp/settings/update_currency_type/', 'Settings::update_currency_type', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin',]);
+$routes->match(['get', 'post'], 'erp/settings/delete_currency_type/', 'Settings::delete_currency_type', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin',]);
+//9: System||Database Backup
+$routes->get('erp/system-backup/', 'Settings::database_backup', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin',]);
+$routes->match(['get', 'post'], 'erp/settings/create_database_backup/', 'Settings::create_database_backup', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin',]);
+$routes->match(['get', 'post'], 'erp/settings/delete_db_backup/', 'Settings::delete_db_backup', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin',]);
+$routes->match(['get', 'post'], 'erp/settings/delete_dbsingle_backup/', 'Settings::delete_dbsingle_backup', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin',]);
+//10: System||Email Templates
+$routes->get('erp/email-templates/', 'Settings::email_templates', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin',]);
+$routes->match(['get', 'post'], 'erp/settings/update_template/', 'Settings::update_template', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin',]);
+$routes->get('erp/sms-templates/', 'Settings::sms_templates', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin',]);
+$routes->match(['get', 'post'], 'erp/settings/update_sms_template/', 'Settings::update_template', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin',]);
+
+/***************************************************************************************************************/
+/***************************************************************************************************************/
+/***************************************************************************************************************/
+
+/////Company|Staff Modules
+//1: Staff Roles
+$routes->get('erp/set-roles/', 'Roles::index', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin', 'filter' => 'companyauth']);
+$routes->match(['get', 'post'], 'erp/roles/add_role/', 'Roles::add_role', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin', 'filter' => 'companyauth']);
+$routes->match(['get', 'post'], 'erp/roles/update_role/', 'Roles::update_role', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin', 'filter' => 'companyauth']);
+$routes->match(['get', 'post'], 'erp/roles/delete_role/', 'Roles::delete_role', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin', 'filter' => 'companyauth']);
+$routes->get('erp/roles/read_role', 'Roles::read_role', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+//2: Assets
+$routes->get('erp/assets-list/', 'Assets::index', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin', 'filter' => 'companyauth']);
+$routes->get('erp/asset-view/(:segment)', 'Assets::asset_view', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin', 'filter' => 'companyauth']);
+$routes->match(['get', 'post'], 'erp/assets/assets_list/', 'Assets::assets_list', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin', 'filter' => 'companyauth']);
+$routes->match(['get', 'post'], 'erp/assets/read_asset/', 'Assets::read_asset', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin', 'filter' => 'companyauth']);
+$routes->match(['get', 'post'], 'erp/assets/add_asset/', 'Assets::add_asset', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin', 'filter' => 'companyauth']);
+$routes->match(['get', 'post'], 'erp/assets/update_asset/', 'Assets::update_asset', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin', 'filter' => 'companyauth']);
+$routes->match(['get', 'post'], 'erp/assets/delete_asset/', 'Assets::delete_asset', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin', 'filter' => 'companyauth']);
+$routes->get('erp/borrowing-goods', 'Assets::borrowing_goods', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin', 'filter' => 'companyauth']);
+$routes->get('erp/borrowing/borrowing_list', 'Assets::borrowing_list', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin', 'filter' => 'companyauth']);
+$routes->match(['get', 'post'], 'erp/assets/add_borrowing', 'Assets::add_borrowing', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin', 'filter' => 'companyauth']);
+
+
+// module types
+$routes->get('erp/assets-category/', 'Types::asset_category', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin', 'filter' => 'companyauth']);
+$routes->get('erp/assets-brand/', 'Types::asset_brand', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin', 'filter' => 'companyauth']);
+$routes->get('erp/leave-type/', 'Types::leave_type', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->get('erp/award-type/', 'Types::award_type', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->get('erp/arrangement-type/', 'Types::arrangement_type', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->get('erp/exit-type/', 'Types::exit_type', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->get('erp/income-type/', 'Types::income_type', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->get('erp/expense-type/', 'Types::expense_type', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->get('erp/competencies/', 'Types::competencies', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->get('erp/goal-type/', 'Types::goal_type', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->get('erp/training-skills/', 'Types::training_type', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->get('erp/case-type/', 'Types::case_type', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->get('erp/tax-type/', 'Types::tax_type', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->get('erp/tax-type-aja/', 'Typess::tax_type', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->get('erp/jobs-categories/', 'Types::jobs_categories', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->get('erp/customers-group/', 'Types::customers_group', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->get('erp/products-category/', 'Types::product_category', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->get('erp/products-category-aja/', 'Typess::product_category', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->get('erp/ukuran-layar/', 'Types::ukuran_layar', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->get('erp/biaya-kirim/', 'Types::biaya_kirim', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->get('erp/storage/', 'Types::storage', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->get('erp/guarantees/', 'Types::guarantees', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->get('erp/cheapest/', 'Types::cheapest', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->get('erp/shop/', 'Typess::shop', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->get('erp/bundling/', 'Typess::bundling', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->get('erp/ram/', 'Types::ram', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+
+// -- AI Assistant Routes --------------------------------------------------
+$routes->get('erp/ai',                      'Erp\AIAssistant::index');
+$routes->post('erp/ai/send',                'Erp\AIAssistant::send');
+$routes->post('erp/ai/knowledge/save',      'Erp\AIAssistant::saveKnowledge');
+$routes->post('erp/ai/knowledge/update',    'Erp\AIAssistant::updateKnowledge');
+$routes->post('erp/ai/knowledge/delete',    'Erp\AIAssistant::deleteKnowledge');
+$routes->get('erp/ai/knowledge/list',       'Erp\AIAssistant::knowledgeList');
+$routes->post('erp/ai/clear',               'Erp\AIAssistant::clearHistory');
+
+// Coins
+$routes->get('erp/view_coins', 'Coins::index', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->get('erp/coins/list', 'Coins::coins_list', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+
+// Log User
+$routes->get('erp/userlogs', 'Userlogs::index', ['namespace' => 'App\Controllers\Erp', 'filter'    => 'checklogin']);
+// core hr dashboard
+$routes->get('erp/corehr-dashboard/', 'Department::corehr_dashboard', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+// department
+$routes->get('erp/departments-list/', 'Department::index', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+// designation
+$routes->get('erp/designation-list/', 'Designation::index', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+// announcements
+$routes->get('erp/news-list/', 'Announcements::index', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->match(['get', 'post'], 'erp/announcements/get_designations', 'Announcements::get_designations', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->get('erp/announcements/check_unseen', 'Announcements::check_unseen', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->get('erp/announcements/mark_seen', 'Announcements::mark_seen', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->get('erp/announcement-view/(:segment)', 'Announcements::announcement_view', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+// policies
+$routes->get('erp/policies-list/', 'Policies::index', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->get('erp/all-policies/', 'Policies::staff_policies_all', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+// rentals agreement
+$routes->get('erp/agreement-list', 'RentalAgreement::index', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->get('erp/rent-plan', 'RentPlan::index', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->get('erp/rentals-grid', 'RentalController::rentals_grid', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->get('erp/rentplan/rent_plan_list', 'RentPlan::rent_plan_list', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->match(['get', 'post'], 'erp/rentplan/add_rent_plan', 'RentPlan::add_rent_plan', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->match(['get', 'post'], 'erp/rentplan/edit_rent_plan', 'RentPlan::edit_rent_plan', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->match(['get', 'post', 'delete'], 'erp/rentplan/delete_rent_plan', 'RentPlan::delete_rent_plan', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->get('erp/rentplan/read_rent_plan', 'RentPlan::read_rent_plan', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->post('erp/add_agreement', 'RentalAgreement::add_agreement', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->post('erp/update_agreement', 'RentalAgreement::update_agreement', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->get('erp/all-agreement/', 'RentalAgreement::rental_agreement_all', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+// staff
+$routes->get('erp/staff-list/', 'Employees::index', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->get('erp/staff-grid/', 'Employees::staff_grid', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->get('erp/staff-dashboard/', 'Employees::staff_dashboard', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->get('erp/organization-chart/', 'Employees::staff_chart', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->get('erp/employee-details/(:segment)', 'Employees::staff_details', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->match(['get', 'post'], 'erp/employees/sign_contract', 'Employees::sign_contract', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->get('erp/employees/print_contract/(:any)', 'Employees::print_contract', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+// awards
+$routes->get('erp/awards-list/', 'Awards::index', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->get('erp/award-view/(:segment)', 'Awards::award_view', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+// travel
+$routes->get('erp/business-travel/', 'Travel::index', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->get('erp/travel-calendar/', 'Travel::travel_calendar', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->get('erp/view-travel-info/(:segment)', 'Travel::travel_details', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+// ==============================================================================
+// CREATIVE IDEAS ROUTES
+// ==============================================================================
+// 1. Menu Link (Hyphen)
+$routes->get('erp/creative-ideas', 'Creative_ideas::index', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+
+// 2. Action Links (Underscore - Needed for Add/Edit/Delete to work)
+$routes->get('erp/creative_ideas/complaints_list', 'Creative_ideas::complaints_list', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->get('erp/creative_ideas/read_complaints', 'Creative_ideas::read_complaints', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->post('erp/creative_ideas/add_complaint', 'Creative_ideas::add_complaint', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->post('erp/creative_ideas/update_complaint', 'Creative_ideas::update_complaint', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->post('erp/creative_ideas/delete_complaint', 'Creative_ideas::delete_complaint', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+// ==============================================================================
+// complaints
+$routes->get('erp/complaints-list/', 'Complaints::index', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+// resignation
+$routes->get('erp/resignation-list/', 'Resignation::index', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+// transfer
+$routes->get('erp/transfers-list/', 'Transfers::index', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+// employee exit
+$routes->get('erp/employee-exit/', 'Leaving::index', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+// documents || upload files, official and expired documents
+$routes->get('erp/upload-files/', 'Documents::upload_files', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->get('erp/official-documents/', 'Documents::official_documents', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->get('erp/expired-documents/', 'Documents::expired_documents', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+// warning
+$routes->get('erp/disciplinary-cases/', 'Warning::index', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+// tickets
+$routes->get('erp/support-tickets/', 'Tickets::tickets_page', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->get('erp/create-ticket/', 'Tickets::create_ticket', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->get('erp/helpdesk-dashboard/', 'Tickets::helpdesk_dashboard', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->get('erp/ticket-view/(:segment)', 'Tickets::ticket_details', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+// training
+$routes->get('erp/training-sessions/', 'Training::index', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->get('erp/training-details/(:segment)', 'Training::training_details', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->get('erp/training-calendar/', 'Training::training_calendar', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+// trainers
+$routes->get('erp/trainers-list/', 'Trainers::index', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+// events
+$routes->get('erp/events-list/', 'Events::index', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->get('erp/events-calendar/', 'Events::events_calendar', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+// meetings
+$routes->get('erp/meeting-list/', 'Conference::index', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->get('erp/meetings-calendar/', 'Conference::meetings_calendar', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+// leave
+$routes->get('erp/leave-list/', 'Leave::index', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->get('erp/leave-status/', 'Leave::leave_status', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->get('erp/view-leave-info/(:segment)', 'Leave::view_leave', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->get('erp/leave-calendar/', 'Leave::leave_calendar', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+// holidays
+$routes->get('erp/holidays-list/', 'Holidays::index', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->get('erp/holidays-calendar/', 'Holidays::holidays_calendar', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+// officeshifts
+$routes->get('erp/office-shifts/', 'Officeshifts::index', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+// tasks||Staff
+$routes->get('erp/tasks-list/', 'Tasks::index', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->get('erp/tasks-grid/', 'Tasks::tasks_grid', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->get('erp/task-detail/(:segment)', 'Tasks::task_details', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->get('erp/tasks-summary/', 'Tasks::tasks_summary', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->get('erp/tasks-calendar/', 'Tasks::tasks_calendar', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->get('erp/tasks-scrum-board/', 'Tasks::tasks_scrum_board', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+// tasks||Clients
+$routes->get('erp/my-tasks-list/', 'Tasks::task_client', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->get('erp/task-details/(:segment)', 'Tasks::client_task_details', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+// clients
+$routes->get('erp/clients-list/', 'Clients::index', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->get('erp/clients-grid/', 'Clients::clients_grid', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->get('erp/view-client-info/(:segment)', 'Clients::client_details', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+// leads
+$routes->get('erp/leads-list/', 'Clients::leads_index', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->get('erp/view-lead-info/(:segment)', 'Clients::lead_details', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->get('erp/clients/read_lead', 'Clients::read_lead', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->match(['get', 'post'], 'erp/add_lead', 'Clients::add_lead', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->match(['get', 'post'], 'erp/update_lead', 'Clients::update_lead', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->match(['get', 'post'], 'erp/delete_lead', 'Clients::delete_lead', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+// performance
+$routes->get('erp/performance-indicator-list', 'Talent::performance_indicator', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->get('erp/kpi-details/(:segment)', 'Talent::indicator_details', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->get('erp/performance-appraisal-list', 'Talent::performance_appraisal', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->get('erp/kpa-details/(:segment)', 'Talent::appraisal_details', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->get('erp/track-goals', 'Trackgoals::index', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->get('erp/goal-details/(:segment)', 'Trackgoals::goal_details', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->get('erp/goals-calendar/', 'Trackgoals::goals_calendar', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+// visitors
+$routes->get('erp/receivable-list/', 'Receivable::index', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->get('erp/receivable', 'Receivable::index', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->get('erp/receivable/receivable_list', 'Receivable::receivable_list', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+
+$routes->get('erp/visitors-list/', 'Visitors::index', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+// todo
+$routes->get('erp/todo-list/', 'Todo::index', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->get('erp/todo/calendar', 'Todo::calendar', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+
+
+// Password Manager Routes
+$routes->get('erp/password-account-list', 'PasswordManager::accounts_index', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->get('erp/services-list', 'PasswordManager::services_index', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->post('erp/add-account', 'PasswordManager::add_account', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->post('erp/add-service', 'PasswordManager::add_service', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->post('erp/update-account', 'PasswordManager::update_account', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->post('erp/update-service', 'PasswordManager::update_service', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->post('erp/delete-account', 'PasswordManager::delete_account', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->post('erp/delete-service', 'PasswordManager::delete_service', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->post('erp/update-password-entry', 'PasswordManager::update_password_entry', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->post('erp/delete-password-entry', 'PasswordManager::delete_password_entry', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->get('erp/password-detail/(:num)', 'PasswordManager::password_detail/$1', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+// Route for AJAX to fetch service fields based on Account ID
+$routes->get('erp/get-service-fields/(:num)', 'PasswordManager::get_service_fields/$1', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+// Route to actually save the form
+$routes->post('erp/save-password-entry', 'PasswordManager::save_password_entry', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+
+// AI
+$routes->post('erp/ai/handle', 'AIAssistant::handle', ['namespace' => 'App\Controllers\Erp']);
+
+// WhatsApp Bot
+$routes->get('erp/bot-wa',          'BotWA::index',     ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->post('erp/bot-wa/save',    'BotWA::save',      ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->post('erp/bot-wa/toggle',  'BotWA::toggle',    ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->post('erp/bot-wa/savetrial', 'BotWA::savetrial', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+
+// organization chart
+$routes->get('erp/chart/', 'Application::org_chart', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+// subscription
+$routes->get('erp/my-subscription/', 'Subscription::index', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->get('erp/subscription-expired/', 'Subscription::subscription_expired', ['namespace' => 'App\Controllers\Erp']);
+$routes->get('erp/upgrade-subscription/(:segment)', 'Subscription::upgrade_subscription', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->get('erp/subscription-list/', 'Subscription::more_subscriptions', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+// payment history
+$routes->get('erp/my-payment-history/', 'Paymenthistory::index', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->get('erp/payment-details/(:segment)', 'Paymenthistory::billing_details', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+// contact support
+$routes->get('erp/contact-support/', 'Contact::index', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+// payroll
+$routes->get('erp/payroll-list/', 'Payroll::index', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->get('erp/payroll-view/(:segment)', 'Payroll::payroll_view', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->get('erp/payslip-history/', 'Payroll::payroll_history', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->get('erp/advance-salary/', 'Payroll::advance_salary', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->get('erp/loan-request/', 'Payroll::request_loan', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+// thr
+$routes->get('erp/thr-list/', 'Thr::index', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->get('erp/thr/thr_list', 'Thr::thr_list', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->post('erp/thr/pay_thr', 'Thr::pay_thr', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->post('erp/thr/delete_thr', 'Thr::delete_thr', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+// invoices || Staff
+$routes->get('erp/invoices-list/', 'Invoices::project_invoices', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->get('erp/invoice-dashboard/', 'Invoices::invoice_dashboard', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->get('erp/invoice-payments-list/', 'Invoices::project_invoice_payment', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->get('erp/create-new-invoice/', 'Invoices::create_invoice', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->get('erp/invoice-calendar/', 'Invoices::invoice_calendar', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->get('erp/invoice-detail/(:segment)', 'Invoices::invoice_details', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->get('erp/edit-invoice/(:segment)', 'Invoices::edit_invoice', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->get('erp/print-invoice/(:segment)', 'Invoices::view_project_invoice', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+// estimates || Staff
+$routes->get('erp/estimates-list/', 'Estimates::project_estimates', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->get('erp/create-new-estimate/', 'Estimates::create_estimate', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->get('erp/estimates-calendar/', 'Estimates::estimates_calendar', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->get('erp/estimate-detail/(:segment)', 'Estimates::estimate_details', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->get('erp/edit-estimate/(:segment)', 'Estimates::edit_estimate', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->get('erp/print-estimate/(:segment)', 'Estimates::view_project_estimate', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+// pengecekan || idk
+$routes->get('erp/pengecekan-list/', 'Pengecekan::pengecekan', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->get('erp/create-new-estimate/', 'Estimates::create_estimate', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->get('erp/estimates-calendar/', 'Estimates::estimates_calendar', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->get('erp/estimate-detail/(:segment)', 'Estimates::estimate_details', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->get('erp/edit-estimate/(:segment)', 'Estimates::edit_estimate', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->get('erp/print-estimate/(:segment)', 'Estimates::view_project_estimate', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+// invoices || Clients
+$routes->get('erp/my-invoices-list/', 'Invoices::invoices_client', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->get('erp/my-invoice-payments-list/', 'RentalController::client_invoice_payment', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->get('erp/my-invoices-calendar/', 'Invoices::client_invoice_calendar', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+// staff attendance
+
+$routes->get('erp/attendance_list', 'Erp\Timesheet::attendance_list', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->get('erp/attendance/attendance_list', 'Erp\Timesheet::attendance_list', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+
+
+$routes->get('erp/timesheet-dashboard/', 'Timesheet::timesheet_dashboard', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->get('erp/attendance-list/', 'Timesheet::attendance', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->get('erp/attendance-info/(:segment)/(:segment)', 'Timesheet::attendance_view', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->get('erp/manual-list/', 'Timesheet::update_attendance', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->get('erp/manual-attendance/', 'Timesheet::update_attendance', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->get('erp/monthly-attendance-view/', 'Timesheet::monthly_timesheet', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->get('erp/monthly-attendance/', 'Timesheet::monthly_timesheet_filter', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->get('erp/timesheet/monthly_attendance_list', 'Timesheet::monthly_attendance_list', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->get('erp/timesheet-calendar/', 'Timesheet::timesheet_calendar', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+// overtime request
+$routes->get('erp/overtime-request/', 'Timesheet::overtime_request', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+// custom fields
+$routes->get('erp/custom-fields/', 'Customfields::index', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+// Finance
+$routes->get('erp/finance-dashboard/', 'Finance::finance_dashboard', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->get('erp/payees-list/', 'Finance::payees', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->get('erp/payers-list/', 'Finance::payers', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->get('erp/accounts-list/', 'Finance::bank_cash', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->get('erp/deposit-list/', 'Finance::deposit', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->get('erp/expense-list/', 'Finance::expense', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->get('erp/transfer-list/', 'Finance::transfer', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->get('erp/account-ledger/(:segment)', 'Finance::account_ledger', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->get('erp/transactions-list/', 'Finance::transactions', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->get('erp/transaction-details/(:segment)', 'Finance::transaction_details', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->post('erp/delete-transaction/', 'Finance::delete_transaction', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->get('erp/get-total-zakat', 'Finance::get_total_zakat', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->post('erp/reset-zakat', 'Finance::reset_zakat', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+// HR System
+$routes->get('erp/system-reports/', 'Application::reports', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->get('erp/attendance-report/', 'Reports::attendance_report', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->get('erp/payroll-report/', 'Reports::payroll_report', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->get('erp/project-report/', 'Reports::project_report', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->get('erp/task-report/', 'Reports::task_report', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->get('erp/invoice-report/', 'Reports::invoice_report', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->get('erp/leave-report/', 'Reports::leave_report', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->get('erp/training-report/', 'Reports::training_report', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->get('erp/account-statement/', 'Reports::account_statement', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->get('erp/purchases-report/', 'Reports::purchases_report', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->get('erp/sales-order-report/', 'Reports::salesorder_report', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->group('erp', ['namespace' => 'App\Controllers\Erp'], function ($routes) {
+	// Route untuk melihat estimate (tugas) berdasarkan bulan (format: YYYY-MM)
+	$routes->get('estimate-report/month/(:any)', 'EstimateReport::viewTasks/$1');
+});
+$routes->get('erp/system-import/', 'Application::import', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->get('erp/system-calendar/', 'Application::erp_calendar', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->get('erp/company-settings/', 'Application::company_settings', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->get('erp/company-constants/', 'Application::company_constants', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+// recruitment
+$routes->get('erp/jobs-dashboard/', 'Recruitment::recruitment_dashboard', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->get('erp/jobs-list/', 'Recruitment::jobs', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->get('erp/view-job/(:segment)', 'Recruitment::job_details', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->get('erp/candidates-list/', 'Recruitment::candidates', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->get('erp/jobs-interviews/', 'Recruitment::interviews', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->get('erp/promotion-list/', 'Recruitment::promotions', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->get('erp/create-new-job/', 'Recruitment::create_job', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->get('erp/edit-a-job/(:segment)', 'Recruitment::edit_job', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+// projects||Staff
+$routes->get('erp/projects-dashboard/', 'Projects::projects_dashboard', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->get('erp/projects-list/', 'Projects::projects', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->get('erp/projects-calendar/', 'Projects::projects_calendar', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->get('erp/projects-scrum-board/', 'Projects::projects_scrum_board', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->get('erp/project-detail/(:segment)', 'Projects::project_details', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->get('erp/projects-grid/', 'Projects::projects_grid', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+// projects||Clients
+$routes->get('erp/my-projects-list/', 'Projects::projects_client', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->get('erp/project-details/(:segment)', 'Projects::client_project_details', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+
+// projects||Staff
+$routes->get('erp/projects-dashboard-aja/', 'Projectss::projects_dashboard', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->get('erp/projects-list-aja/', 'Projectss::projects', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->get('erp/projects-calendar-aja/', 'Projectss::projects_calendar', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->get('erp/projects-scrum-board-aja/', 'Projectss::projects_scrum_board', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->get('erp/project-detail-aja/(:segment)', 'Projectss::project_details', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->get('erp/projects-grid-aja/', 'Projectss::projects_grid', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+// projects||Clients
+$routes->get('erp/my-projects-list-aja/', 'Projectss::projects_client', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+// $routes->get('erp/project-details-aja/(:segment)', 'Projectss::client_project_details', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+
+// rentals
+$routes->get('erp/get-client-invoice-payment', 'RentalController::get_client_invoice_payment', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->get('erp/rentals/ktp/(:num)', 'RentalController::ktp/$1', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->get('erp/rentals/invoice/(:num)', 'RentalController::invoice/$1', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->get('erp/rentals/detail/(:num)', 'RentalController::detail/$1', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->get('erp/rentals/handover/(:num)', 'RentalController::handover/$1', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->get('erp/rentals/agreement/(:num)', 'RentalController::agreement/$1', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->get('erp/rentals-list/', 'RentalController::index', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->get('erp/rentals/create', 'RentalController::create', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->get('erp/rentals/edit/(:num)', 'RentalController::edit/$1', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->post('erp/rentals/update/(:num)', 'RentalController::update/$1', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->post('erp/rentals/store',  'RentalController::store', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->post('erp/rentals/extend',  'RentalController::extend', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->get('erp/rentals/ajax_list', 'Erp\RentalsController::ajax_list', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->get('erp/rentals/rental_list', 'RentalController::rental_list', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->get('erp/rentals-grid', 'RentalController::grid', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->get('erp/rentals/delete/(:num)', 'RentalController::delete/$1', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->post('erp/rentals/updatePaymentStatus', 'RentalController::updatePaymentStatus', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->post('erp/rentals/update_status/(:num)', 'RentalController::update_status/$1', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->get('erp/rentals/getPriceByDuration', 'RentalController::getPriceByDuration', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->get('erp/rentals/calendar', 'Erp\RentalController::calendar');
+// Graph Menu Route
+$routes->get('erp/inventory/source_graph', 'Laptop::source_graph', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+
+// Assets & Borrowing
+$routes->get('erp/borrowing-goods', 'Assets::borrowing_goods', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->get('erp/borrowing/borrowing_list', 'Assets::borrowing_list', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+
+
+/***************************************************************************************************************/
+/***************************************************************************************************************/
+// INVENTORY
+$routes->get('erp/suppliers-list/', 'Suppliers::index', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->get('erp/warehouse-list/', 'Warehouse::index', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->get('erp/product-list/', 'Products::index', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->get('erp/product-view/(:segment)', 'Products::product_view', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->get('erp/out-of-stock-products/', 'Products::out_of_stock', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->get('erp/expired-products/', 'Products::expired_stock', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+// real inventory frfr
+$routes->get('erp/suppliers-list-aja/', 'Supplierss::index', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->get('erp/warehouse-list-aja', 'Warehousee::index', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->get('erp/warehouse-list-aja-json', 'Warehousee::warehouse_list', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->get('erp/product-list-aja/', 'Productss::index', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->get('erp/product-view-aja/(:segment)', 'Productss::product_view', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->get('erp/out-of-stock-products-aja/', 'Productss::out_of_stock', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->get('erp/expired-products-aja/', 'Productss::expired_stock', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->get('erp/add-product/', 'Productss::add_product', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->get('erp/productss/edit_voucher/(:num)', 'Productss::edit_voucher/$1', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->post('erp/productss/update_voucher/(:num)', 'Productss::update_voucher/$1', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->get('erp/productss/delete_voucher/(:num)', 'Productss::delete_voucher/$1', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+
+// purchases
+$routes->get('erp/create-purchase/', 'Purchases::create_purchase', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->get('erp/stock-purchases/', 'Purchases::stock_purchases', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->get('erp/purchase-detail/(:segment)', 'Purchases::purchase_details', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->get('erp/edit-purchase/(:segment)', 'Purchases::edit_purchase', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->get('erp/print-purchase/(:segment)', 'Purchases::view_purchase_invoice', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+// orders
+$routes->get('erp/create-order/', 'Orders::create_order', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->get('erp/stock-orders/', 'Orders::stock_orders', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->get('erp/paid-orders/', 'Orders::paid_orders', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->get('erp/unpaid-orders/', 'Orders::unpaid_orders', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->get('erp/packed-orders/', 'Orders::packed_orders', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->get('erp/delivered-orders/', 'Orders::delivered_orders', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->get('erp/cancelled-orders/', 'Orders::cancelled_orders', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->get('erp/order-detail/(:segment)', 'Orders::order_details', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->get('erp/edit-order/(:segment)', 'Orders::edit_order', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->get('erp/print-order/(:segment)', 'Orders::view_order_invoice', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+// offer
+$routes->get('erp/price-offers/', 'Orders::price_offers', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->get('erp/create-offer/', 'Orders::create_offer', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+// Order quotes
+$routes->get('erp/create-quote/', 'Orderquotes::create_quote', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->get('erp/order-quotes/', 'Orderquotes::stock_quoteorders', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->get('erp/quote-detail/(:segment)', 'Orderquotes::quote_details', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->get('erp/edit-quote/(:segment)', 'Orderquotes::edit_quote', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->get('erp/print-quote/(:segment)', 'Orderquotes::view_quote_order', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+// email bills
+$routes->get('erp/bills', 'BillController::index', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->get('erp/bills/create', 'BillController::create', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->post('erp/bills/store', 'BillController::store', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+// account status
+$routes->get('erp/user-status/api', 'UserStatus::api', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->get('erp/user-status', 'UserStatus::index', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->get('erp/user_activity', 'UserStatus::index', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->get('erp/user_status', 'UserStatus::index', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->get('erp/user_status', 'UserStatus::getStatusBadge', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+// companies list
+$routes->get('erp/companies-list', 'Companies::index', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->get('erp/company-detail/(:segment)', 'Companies::company_details', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+// membership list
+$routes->get('erp/membership-list', 'Membership::index', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->get('erp/membership-detail/(:segment)', 'Membership::membership_details', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+// staff users
+$routes->get('erp/super-users', 'Users::index', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->get('erp/users-role', 'Users::role', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->get('erp/user-detail/(:segment)', 'Users::user_details', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+
+// notes
+$routes->group('erp/notes/', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin'], function ($routes) {
+	$routes->get('/', 'Notes::index');
+	$routes->get('create', 'Notes::create');
+	$routes->post('store', 'Notes::store');
+	$routes->post('update/(:num)', 'Notes::update/$1');
+	$routes->get('delete/(:num)', 'Notes::delete/$1');
+
+	// ==============================
+	// ðŸ‘¥ SHARE / COLLABORATION ROUTES
+	// ==============================
+	$routes->post('share', 'Notes::share');
+	$routes->get('collaborators/(:num)', 'Notes::collaborators/$1');
+	$routes->post('unshare', 'Notes::unshare');
+	$routes->post('pin/(:num)', 'Notes::pin/$1');
+});
+
+// laptop crud
+$routes->get('erp/laptops', 'Laptop::index', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->get('erp/laptops/create', 'Laptop::create', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->get('erp/laptops/view/(:num)', 'Laptop::view/$1', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->get('erp/laptops/edit/(:num)', 'Laptop::edit/$1', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+
+// penyewa crud
+$routes->get('erp/penyewa', 'Penyewa::index', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->get('erp/penyewa/create', 'Penyewa::create', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->get('erp/penyewa/view/(:num)', 'Penyewa::view/$1', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->get('erp/penyewa/edit/(:num)', 'Penyewa::edit/$1', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+
+// chat
+$routes->get('erp/chat', 'Chat::index', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->get('erp/chat/(:num)', 'Chat::index/$1', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+
+// get rental price
+// $routes->get('erp/rental/getLaptopPrice/(:segment)', 'RentalController::getLaptopPrice/$1', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+
+// rental price
+$routes->get('erp/laptop-price', 'Laptopprice::index', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->get('erp/laptop-price/list', 'Laptopprice::price_list', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->get('erp/laptop-price/edit', 'Laptopprice::update_laptop_price', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->post('erp/laptop-price/add-price', 'Laptopprice::add_price', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->get('erp/laptop-price/delete', 'Laptopprice::delete', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+
+// wilayah
+$routes->get('erp/wilayah/regencies/(:num)', 'WilayahController::getRegencies/$1', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->get('erp/wilayah/districts/(:num)', 'WilayahController::getDistricts/$1', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->get('erp/wilayah/villages/(:num)', 'WilayahController::getVillages/$1', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+
+// Add this to your Routes.php
+$routes->post('flip/callback', 'FlipCallback::index');
+
+$routes->get('erp/download', 'Download::index', ['namespace' => 'App\Controllers\Erp']);
+$routes->get('erp/app-version', 'App_version::index', ['namespace' => 'App\Controllers\Erp']);
+$routes->post('erp/app-version/add_version', 'App_version::add_version', ['namespace' => 'App\Controllers\Erp']);
+$routes->post('erp/app-version/delete_version', 'App_version::delete_version', ['namespace' => 'App\Controllers\Erp']);
+
+// Foxgeen Mobile Routes (Bypass Authentication Filter)
+$routes->group('mobileapi', ['filter' => 'mobile_maintenance'], function ($routes) {
+	$routes->post('login', 'MobileApi::login');
+	$routes->post('register', 'MobileApi::register');
+	$routes->post('register_biometric', 'MobileApi::register_biometric');
+	$routes->post('login_biometric', 'MobileApi::login_biometric');
+	$routes->get('get_dashboard_data', 'MobileApi::get_dashboard_data');
+	$routes->get('get_profile_details', 'MobileApi::get_profile_details');
+	$routes->get('get_provinces', 'MobileApi::get_provinces');
+	$routes->get('get_regencies', 'MobileApi::get_regencies');
+	$routes->post('delete_biometric', 'MobileApi::delete_biometric');
+	$routes->post('update_biometric_status', 'MobileApi::update_biometric_status');
+	$routes->post('google_login', 'MobileApi::google_login');
+	$routes->post('update_profile', 'MobileApi::update_profile');
+	$routes->get('get_announcements', 'MobileApi::get_announcements');
+	$routes->get('get_announcement_details', 'MobileApi::get_announcement_details');
+	$routes->get('get_unread_announcements_count', 'MobileApi::get_unread_announcements_count');
+	$routes->post('mark_announcement_seen', 'MobileApi::mark_announcement_seen');
+	$routes->post('mark_all_announcements_seen', 'MobileApi::mark_all_announcements_seen');
+	$routes->post('clear_seen_announcements', 'MobileApi::clear_seen_announcements');
+	$routes->post('save_fcm_token', 'MobileApi::save_fcm_token');
+	$routes->get('test_push_direct', 'MobileApi::test_push_direct');
+	$routes->get('fcm_diagnostics', 'MobileApi::fcm_diagnostics');
+	$routes->get('get_attendance', 'MobileApi::get_attendance');
+	$routes->post('clock_in', 'MobileApi::clock_in');
+	$routes->post('clock_break', 'MobileApi::clock_break');
+	$routes->post('clock_out', 'MobileApi::clock_out');
+	$routes->get('status', 'MobileApi::status');
+	$routes->get('app_version', 'MobileApi::app_version');
+	$routes->get('get_employees', 'MobileApi::get_employees');
+	$routes->post('get_employee_detail', 'MobileApi::get_employee_detail');
+	$routes->post('update_employee', 'MobileApi::update_employee');
+	$routes->get('get_departments', 'MobileApi::get_departments');
+	$routes->get('get_designations', 'MobileApi::get_designations');
+	$routes->get('get_shifts', 'MobileApi::get_shifts');
+	$routes->get('get_religions', 'MobileApi::get_religions');
+	$routes->post('delete_employee', 'MobileApi::delete_employee');
+	
+	$routes->post('get_todos', 'MobileApi::get_todos');
+	$routes->post('add_todo', 'MobileApi::add_todo_mobile');
+	$routes->post('toggle_todo', 'MobileApi::toggle_todo');
+	$routes->post('delete_todo', 'MobileApi::delete_todo_mobile');
+	
+	// Employee Form & Add Employee
+	$routes->post('get_employee_form_data', 'MobileApi::get_employee_form_data');
+	$routes->post('add_employee', 'MobileApi::add_employee');
+	
+	// Employee Profile Edit endpoints
+	$routes->post('add_experience', 'MobileApi::add_experience');
+	$routes->post('delete_experience', 'MobileApi::delete_experience');
+	$routes->post('add_education', 'MobileApi::add_education');
+	$routes->post('delete_education', 'MobileApi::delete_education');
+	$routes->post('add_user_document', 'MobileApi::add_user_document');
+	$routes->post('delete_user_document', 'MobileApi::delete_user_document');
+
+	// Worklog
+	$routes->get('get_worklog_stats', 'MobileApi::get_worklog_stats');
+	$routes->get('get_worklog_list', 'MobileApi::get_worklog_list');
+	$routes->get('get_worklog_details', 'MobileApi::get_worklog_details');
+	$routes->get('get_job_desk_list', 'MobileApi::get_job_desk_list');
+	$routes->post('save_worklog', 'MobileApi::save_worklog');
+	$routes->post('delete_worklog', 'MobileApi::delete_worklog');
+
+	// Payroll
+	$routes->get('get_payroll_staff_list', 'MobileApi::get_payroll_staff_list');
+	$routes->get('get_payroll_accounts', 'MobileApi::get_payroll_accounts');
+	$routes->get('get_payroll_preview', 'MobileApi::get_payroll_preview');
+	$routes->get('get_payroll_history', 'MobileApi::get_payroll_history');
+	$routes->get('get_payslip_details', 'MobileApi::get_payslip_details');
+	$routes->post('execute_payroll_payment', 'MobileApi::execute_payroll_payment');
+});
+
+
+/**
+ * --------------------------------------------------------------------
+ * Additional Routing
+ * --------------------------------------------------------------------
+ *
+ * There will often be times that you need additional routing and you
+ * need it to be able to override any defaults in this file. Environment
+ * based routes is one such time. require() additional route files here
+ * to make that happen.
+ *
+ * You will have access to the $routes object within that file without
+ * needing to reload it.
+ */
+if (file_exists(APPPATH . 'Config/' . ENVIRONMENT . '/Routes.php')) {
+	require APPPATH . 'Config/' . ENVIRONMENT . '/Routes.php';
+}

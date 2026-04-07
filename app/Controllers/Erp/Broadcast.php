@@ -1,0 +1,487 @@
+<?php
+
+namespace App\Controllers\Erp;
+
+use App\Controllers\BaseController;
+use App\Models\SystemModel;
+use App\Models\UsersModel;
+
+/**
+ * Broadcast Controller — HRIS ERP
+ * Data client dari tabel ci_rentals (rentals-list)
+ * Token WA otomatis dari bot/bot_config.json
+ */
+class Broadcast extends BaseController
+{
+    private string $botConfigPath;
+
+    public function __construct()
+    {
+        $this->botConfigPath = FCPATH . '../../bot/bot_config.json';
+    }
+
+    // ─────────────────────────────────────────────────────────────────
+    // Helper: baca token & URL dari bot_config.json
+    // ─────────────────────────────────────────────────────────────────
+    private function getWaConfig(): array
+    {
+        $defaults = ['provider' => 'wablas', 'token' => '', 'url' => 'https://sby.wablas.com/api/send-message'];
+        if (!file_exists($this->botConfigPath)) return $defaults;
+
+        $cfg      = json_decode(file_get_contents($this->botConfigPath), true) ?? [];
+        $provider = $cfg['wa_provider'] ?? 'wablas';
+
+        if ($provider === 'fonnte') {
+            return ['provider' => 'fonnte', 'token' => $cfg['fonnte_token'] ?? '', 'url' => 'https://fontee.com/api/send'];
+        }
+        if ($provider === 'whatsapp_cloud') {
+            return ['provider' => 'whatsapp_cloud', 'token' => $cfg['wa_cloud_token'] ?? '',
+                    'url' => 'https://graph.facebook.com/v17.0/' . ($cfg['wa_phone_number_id'] ?? '') . '/messages'];
+        }
+        return ['provider' => 'wablas', 'token' => $cfg['wablas_token'] ?? '',
+                'url' => rtrim($cfg['wablas_url'] ?? 'https://sby.wablas.com', '/') . '/api/send-message'];
+    }
+
+    // ─────────────────────────────────────────────────────────────────
+    // Ambil nama client dari ci_rentals (nama_perusahaan prioritas, fallback nama_pribadi)
+    // ─────────────────────────────────────────────────────────────────
+    private function getNamaClient(array $row): string
+    {
+        $nama = trim($row['nama_perusahaan'] ?? '');
+        if (!$nama) $nama = trim($row['nama_pribadi'] ?? '');
+        return $nama ?: 'Client';
+    }
+
+    // ─────────────────────────────────────────────────────────────────
+    // Halaman menu broadcast
+    // ─────────────────────────────────────────────────────────────────
+    public function index()
+    {
+        $session  = \Config\Services::session();
+        $usession = $session->get('sup_username');
+        if (!$session->has('sup_username')) return redirect()->to(site_url('erp/login'));
+
+        $UsersModel  = new UsersModel();
+        $SystemModel = new SystemModel();
+        $user_info   = $UsersModel->where('user_id', $usession['sup_user_id'])->first();
+
+        if ($user_info['user_type'] != 'company') {
+            $session->setFlashdata('unauthorized_module', 'Unauthorized');
+            return redirect()->to(site_url('erp/desk'));
+        }
+
+        $xin_system = $SystemModel->where('setting_id', 1)->first();
+        $wa_config  = $this->getWaConfig();
+
+        return view('erp/layout/layout_main', [
+            'title'       => 'Broadcast WA | ' . $xin_system['application_name'],
+            'breadcrumbs' => 'Broadcast WA',
+            'path_url'    => 'broadcast',
+            'wa_config'   => $wa_config,
+            'subview'     => view('erp/broadcast/broadcast_list', ['wa_config' => $wa_config]),
+        ]);
+    }
+
+    // ─────────────────────────────────────────────────────────────────
+    // API: list semua broadcast config
+    // ─────────────────────────────────────────────────────────────────
+    public function list()
+    {
+        $db   = \Config\Database::connect();
+        $rows = $db->query("SELECT * FROM ci_broadcast_config ORDER BY id ASC")->getResultArray();
+        return $this->response->setJSON($rows);
+    }
+
+    // ─────────────────────────────────────────────────────────────────
+    // API: toggle aktif/nonaktif
+    // ─────────────────────────────────────────────────────────────────
+    public function toggle()
+    {
+        $db  = \Config\Database::connect();
+        $id  = (int) $this->request->getPost('id');
+        $val = (int) $this->request->getPost('is_active');
+        $db->query("UPDATE ci_broadcast_config SET is_active = ? WHERE id = ?", [$val, $id]);
+        return $this->response->setJSON(['success' => true]);
+    }
+
+    // ─────────────────────────────────────────────────────────────────
+    // API: update template + setting
+    // ─────────────────────────────────────────────────────────────────
+    public function update()
+    {
+        $db              = \Config\Database::connect();
+        $id              = (int) $this->request->getPost('id');
+        $template        = $this->request->getPost('template');
+        $jam_kirim       = $this->request->getPost('jam_kirim');
+        $penerima_type   = $this->request->getPost('penerima_type');
+        $penerima_custom = $this->request->getPost('penerima_custom');
+        $extra_raw       = $this->request->getPost('extra_config');
+
+        $extra = null;
+        if (!empty(trim($extra_raw ?? ''))) {
+            $decoded = json_decode($extra_raw, true);
+            $extra   = ($decoded !== null) ? $extra_raw : null;
+        }
+
+        $db->query(
+            "UPDATE ci_broadcast_config SET template=?, jam_kirim=?, penerima_type=?, penerima_custom=?, extra_config=? WHERE id=?",
+            [$template, $jam_kirim, $penerima_type, $penerima_custom, $extra, $id]
+        );
+        return $this->response->setJSON(['success' => true]);
+    }
+
+    // ─────────────────────────────────────────────────────────────────
+    // API: log pengiriman
+    // ─────────────────────────────────────────────────────────────────
+    public function logs()
+    {
+        $db  = \Config\Database::connect();
+        $key = $this->request->getGet('key');
+        $sql = "SELECT * FROM ci_broadcast_log" . ($key ? " WHERE broadcast_key = ?" : "") . " ORDER BY sent_at DESC LIMIT 200";
+        $rows = $key ? $db->query($sql, [$key])->getResultArray() : $db->query($sql)->getResultArray();
+
+        return $this->response->setJSON(['data' => array_map(fn($r) => [
+            $r['broadcast_key'],
+            $r['nama'] ?? '-',
+            $r['phone'],
+            $r['status'] === 'success'
+                ? '<span class="badge badge-success">✅ Sukses</span>'
+                : '<span class="badge badge-danger">❌ Gagal</span>',
+            date('d/m/Y H:i', strtotime($r['sent_at'])),
+        ], $rows)]);
+    }
+
+    // ─────────────────────────────────────────────────────────────────
+    // API: kirim manual sekarang
+    // ─────────────────────────────────────────────────────────────────
+    public function send_now()
+    {
+        $id  = (int) $this->request->getPost('id');
+        $db  = \Config\Database::connect();
+        $cfg = $db->query("SELECT * FROM ci_broadcast_config WHERE id = ?", [$id])->getRowArray();
+        if (!$cfg) return $this->response->setJSON(['success' => false, 'message' => 'Config tidak ditemukan']);
+
+        $wa   = $this->getWaConfig();
+        $sent = $this->runBroadcast($cfg, $wa, $db);
+        return $this->response->setJSON(['success' => true, 'sent' => $sent]);
+    }
+
+    // ─────────────────────────────────────────────────────────────────
+    // Core: dispatch ke handler masing-masing
+    // ─────────────────────────────────────────────────────────────────
+    private function runBroadcast(array $cfg, array $wa, $db): int
+    {
+        $extra = !empty($cfg['extra_config']) ? json_decode($cfg['extra_config'], true) : [];
+        return match ($cfg['broadcast_key']) {
+            'ultah'         => $this->doUltah($cfg, $wa, $db),
+            'jatuh_tempo'   => $this->doJatuhTempo($cfg, $wa, $db),
+            'pengambilan'   => $this->doPengambilan($cfg, $wa, $db, $extra),
+            'review'        => $this->doReview($cfg, $wa, $db),
+            'denda'         => $this->doDenda($cfg, $wa, $db, $extra),
+            'rekap_tagihan' => $this->doRekapTagihan($cfg, $wa, $db),
+            'hutang'        => $this->doHutang($cfg, $wa, $db),
+            default         => 0,
+        };
+    }
+
+    // ─────────────────────────────────────────────────────────────────
+    // Helper: kirim 1 pesan WA + log ke DB
+    // ─────────────────────────────────────────────────────────────────
+    private function kirimWA(array $wa, string $phone, string $pesan, string $key, string $nama, $db): bool
+    {
+        // ── Anti duplikat: cek sudah terkirim sukses hari ini ke nomor ini ──
+        $cek = $db->query(
+            "SELECT id FROM ci_broadcast_log
+             WHERE broadcast_key = ? AND phone = ? AND status = 'success'
+               AND DATE(sent_at) = CURDATE()
+             LIMIT 1",
+            [$key, $phone]
+        )->getRowArray();
+
+        if ($cek) return true; // sudah terkirim hari ini, skip
+
+        $curl = curl_init();
+        curl_setopt_array($curl, [
+            CURLOPT_URL            => $wa['url'],
+            CURLOPT_RETURNTRANSFER => true,
+            CURLOPT_POST           => true,
+            CURLOPT_POSTFIELDS     => http_build_query(['phone' => $phone, 'message' => $pesan]),
+            CURLOPT_HTTPHEADER     => ["Authorization: " . $wa['token']],
+            CURLOPT_TIMEOUT        => 15,
+        ]);
+        $response = curl_exec($curl);
+        $err      = curl_error($curl);
+        curl_close($curl);
+
+        $db->query(
+            "INSERT INTO ci_broadcast_log (broadcast_key, phone, nama, status, response) VALUES (?,?,?,?,?)",
+            [$key, $phone, $nama, $err ? 'failed' : 'success', $err ?: $response]
+        );
+        return !$err;
+    }
+
+    private function normalizePhone(string $raw): string
+    {
+        $no = preg_replace('/\D/', '', $raw);
+        if (!$no) return '';
+        return substr($no, 0, 2) === '62' ? $no : '62' . ltrim($no, '0');
+    }
+
+    private function render(string $tpl, array $vars): string
+    {
+        foreach ($vars as $k => $v) $tpl = str_replace('{' . $k . '}', $v, $tpl);
+        return $tpl;
+    }
+
+    // ═══════════════════════════════════════════════════════════════
+    //  BROADCAST HANDLERS — semua query dari ci_rentals
+    // ═══════════════════════════════════════════════════════════════
+
+    /**
+     * Ultah: ambil dari nik_pribadi digit 6-9 (sama logika NIK Indonesia)
+     * tgl > 40 = perempuan
+     */
+    private function doUltah(array $cfg, array $wa, $db): int
+    {
+        $today = date('d-m');
+        $rows  = $db->query(
+            "SELECT rental_id, nama_pribadi, nama_perusahaan, nik_pribadi, whatsapp
+             FROM ci_rentals
+             WHERE nik_pribadi IS NOT NULL AND nik_pribadi != ''
+             ORDER BY nama_pribadi ASC"
+        )->getResultArray();
+
+        $sent = []; $count = 0;
+        foreach ($rows as $row) {
+            $nik = $row['nik_pribadi'] ?? '';
+            if (strlen($nik) < 8) continue;
+
+            $tgl = (int)substr($nik, 6, 2);
+            $bln = substr($nik, 8, 2);
+            if ($tgl > 40) $tgl -= 40;
+            if (str_pad($tgl, 2, '0', STR_PAD_LEFT) . '-' . $bln !== $today) continue;
+
+            $phone = $this->normalizePhone($row['whatsapp'] ?? '');
+            if (!$phone || in_array($phone, $sent)) continue;
+            $sent[] = $phone;
+
+            $nama  = $this->getNamaClient($row);
+            $pesan = $this->render($cfg['template'], ['nama' => $nama]);
+            if ($this->kirimWA($wa, $phone, $pesan, $cfg['broadcast_key'], $nama, $db)) $count++;
+        }
+        return $count;
+    }
+
+    /**
+     * Jatuh Tempo H-1: invoice_due_date = besok (format Y-m-d)
+     */
+    private function doJatuhTempo(array $cfg, array $wa, $db): int
+    {
+        $besok = date('Y-m-d', strtotime('+1 day'));
+        $rows  = $db->query(
+            "SELECT rental_id, nama_pribadi, nama_perusahaan, whatsapp, invoice_due_date
+             FROM ci_rentals
+             WHERE LOWER(status_approve) = 'disetujui'
+               AND DATE(invoice_due_date) = ?"
+        , [$besok])->getResultArray();
+
+        $sent = []; $count = 0;
+        foreach ($rows as $row) {
+            $phone = $this->normalizePhone($row['whatsapp'] ?? '');
+            if (!$phone || in_array($phone, $sent)) continue;
+            $sent[] = $phone;
+
+            $nama  = $this->getNamaClient($row);
+            $pesan = $this->render($cfg['template'], [
+                'nama'    => $nama,
+                'tanggal' => date('d/m/Y', strtotime('+1 day')),
+            ]);
+            if ($this->kirimWA($wa, $phone, $pesan, $cfg['broadcast_key'], $nama, $db)) $count++;
+        }
+        return $count;
+    }
+
+    /**
+     * Pengambilan: ke kurir, daftar yang selesai hari ini & besok
+     */
+    private function doPengambilan(array $cfg, array $wa, $db, array $extra): int
+    {
+        $nomorKurir = $extra['nomor_kurir'] ?? '6289508202771';
+        $baseUrl    = 'https://istanakomputer.com/new_apps/selesai.php?id=';
+        $today      = date('Y-m-d');
+        $tomorrow   = date('Y-m-d', strtotime('+1 day'));
+
+        $rows = $db->query(
+            "SELECT rental_id, nama_pribadi, nama_perusahaan, whatsapp, invoice_due_date
+             FROM ci_rentals
+             WHERE LOWER(status_approve) = 'disetujui'
+               AND DATE(invoice_due_date) IN (?, ?)"
+        , [$today, $tomorrow])->getResultArray();
+
+        $hi = []; $bsk = [];
+        foreach ($rows as $r) {
+            $tgl = date('Y-m-d', strtotime($r['invoice_due_date']));
+            if ($tgl === $today)    $hi[]  = $r;
+            if ($tgl === $tomorrow) $bsk[] = $r;
+        }
+
+        if (empty($hi) && empty($bsk)) return 0;
+
+        $list_hi = '';
+        foreach ($hi as $r) {
+            $nama     = $this->getNamaClient($r);
+            $list_hi .= "- {$nama} ({$r['whatsapp']})\n";
+            $list_hi .= " Klik link ini jika sudah di ambil {$baseUrl}{$r['rental_id']}\n";
+        }
+        $list_bsk = '';
+        foreach ($bsk as $r) {
+            $nama      = $this->getNamaClient($r);
+            $list_bsk .= "- {$nama} ({$r['whatsapp']})\n";
+            $list_bsk .= " Klik link ini jika sudah di ambil {$baseUrl}{$r['rental_id']}\n";
+        }
+
+        $pesan = $this->render($cfg['template'], [
+            'tanggal_hari_ini' => date('d/m/Y'),
+            'tanggal_besok'    => date('d/m/Y', strtotime('+1 day')),
+            'list_hari_ini'    => $list_hi ?: "- Tidak ada\n",
+            'list_besok'       => $list_bsk ?: "- Tidak ada\n",
+        ]);
+
+        return $this->kirimWA($wa, $nomorKurir, $pesan, $cfg['broadcast_key'], 'Kurir', $db) ? 1 : 0;
+    }
+
+    /**
+     * Review: kirim ke client yang invoice_due_date = hari ini
+     */
+    private function doReview(array $cfg, array $wa, $db): int
+    {
+        $today = date('Y-m-d');
+        $rows  = $db->query(
+            "SELECT rental_id, nama_pribadi, nama_perusahaan, whatsapp
+             FROM ci_rentals
+             WHERE LOWER(status_approve) = 'disetujui'
+               AND DATE(invoice_due_date) = ?"
+        , [$today])->getResultArray();
+
+        $sent = []; $count = 0;
+        foreach ($rows as $row) {
+            $phone = $this->normalizePhone($row['whatsapp'] ?? '');
+            if (!$phone || in_array($phone, $sent)) continue;
+            $sent[] = $phone;
+
+            $nama  = $this->getNamaClient($row);
+            $pesan = $this->render($cfg['template'], ['nama' => $nama]);
+            if ($this->kirimWA($wa, $phone, $pesan, $cfg['broadcast_key'], $nama, $db)) $count++;
+        }
+        return $count;
+    }
+
+    /**
+     * Denda: status_denda = 'yes', invoice_due_date sudah lewat
+     */
+    private function doDenda(array $cfg, array $wa, $db, array $extra): int
+    {
+        $dendaPerHari = (int)($extra['denda_per_hari'] ?? 50000);
+        $today        = new \DateTime('today');
+
+        $rows = $db->query(
+            "SELECT rental_id, nama_pribadi, nama_perusahaan, whatsapp, invoice_due_date
+             FROM ci_rentals
+             WHERE LOWER(status_denda) = 'yes'
+               AND DATE(invoice_due_date) < CURDATE()"
+        )->getResultArray();
+
+        $sent = []; $count = 0;
+        foreach ($rows as $row) {
+            $phone = $this->normalizePhone($row['whatsapp'] ?? '');
+            if (!$phone || in_array($phone, $sent)) continue;
+            $sent[] = $phone;
+
+            $tgl_obj    = new \DateTime($row['invoice_due_date']);
+            $hari_telat = $today->diff($tgl_obj)->days;
+            $total_denda = $hari_telat * $dendaPerHari;
+            $tgl_fmt     = date('d/m/Y', strtotime($row['invoice_due_date']));
+
+            $nama  = $this->getNamaClient($row);
+            $pesan = $this->render($cfg['template'], [
+                'nama'            => $nama,
+                'tanggal_selesai' => $tgl_fmt,
+                'hari_telat'      => $hari_telat,
+                'total_denda'     => number_format($total_denda, 0, ',', '.'),
+                'link_perpanjang' => 'https://istanakomputer.com/new_apps/client/perpanjangsewa.php?no_hp=' . urlencode($row['whatsapp']),
+            ]);
+            if ($this->kirimWA($wa, $phone, $pesan, $cfg['broadcast_key'], $nama, $db)) $count++;
+        }
+        return $count;
+    }
+
+    /**
+     * Rekap Tagihan: status_pembayaran = 'belum' & disetujui → ke manajemen
+     */
+    private function doRekapTagihan(array $cfg, array $wa, $db): int
+    {
+        $baseUrl = 'https://istanakomputer.com/new_apps/selesai_pembayaran.php?id=';
+        $rows    = $db->query(
+            "SELECT rental_id, nama_pribadi, nama_perusahaan, whatsapp
+             FROM ci_rentals
+             WHERE LOWER(status_pembayaran) = 'belum'
+               AND LOWER(status_approve) = 'disetujui'
+             ORDER BY nama_pribadi ASC"
+        )->getResultArray();
+
+        if (empty($rows)) return 0;
+
+        $list = ''; $i = 1;
+        foreach ($rows as $r) {
+            $nama  = $this->getNamaClient($r);
+            $list .= "$i. Client: *{$nama}* ({$r['whatsapp']})\n";
+            $list .= "Link Konfirmasi: {$baseUrl}{$r['rental_id']}\n\n";
+            $i++;
+        }
+
+        $pesan    = $this->render($cfg['template'], [
+            'tanggal_sekarang' => date('d/m/Y H:i:s'),
+            'total_client'     => count($rows),
+            'list_tagihan'     => $list,
+        ]);
+        $penerima = array_filter(array_map('trim', explode(',', $cfg['penerima_custom'] ?? '')));
+
+        $count = 0;
+        foreach ($penerima as $nomor) {
+            if ($this->kirimWA($wa, $nomor, $pesan, $cfg['broadcast_key'], 'Manajemen', $db)) $count++;
+        }
+        return $count;
+    }
+
+    /**
+     * Hutang: dari tabel hutang (tetap sama, tidak berubah)
+     */
+    private function doHutang(array $cfg, array $wa, $db): int
+    {
+        $today_day = date('j');
+        $rows      = $db->query(
+            "SELECT id, nama, no_hp, total_hutang, sisa_hutang, tanggal_janji_bayar
+             FROM hutang
+             WHERE sisa_hutang > 0
+               AND FIND_IN_SET('{$today_day}', tanggal_janji_bayar) > 0
+             ORDER BY nama ASC"
+        )->getResultArray();
+
+        $sent = []; $count = 0;
+        foreach ($rows as $row) {
+            $phone = $this->normalizePhone($row['no_hp'] ?? '');
+            if (!$phone || in_array($phone, $sent)) continue;
+            $sent[] = $phone;
+
+            $pesan = $this->render($cfg['template'], [
+                'nama'        => $row['nama'],
+                'total_hutang'=> number_format($row['total_hutang'], 0, ',', '.'),
+                'sisa_hutang' => number_format($row['sisa_hutang'], 0, ',', '.'),
+                'tgl_janji'   => $row['tanggal_janji_bayar'],
+                'link_bukti'  => 'https://istanakomputer.com/new_apps/client/upload_bukti.php?no_hp=' . urlencode($row['no_hp']),
+            ]);
+            if ($this->kirimWA($wa, $phone, $pesan, $cfg['broadcast_key'], $row['nama'], $db)) $count++;
+        }
+        return $count;
+    }
+}

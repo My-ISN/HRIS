@@ -1,0 +1,305 @@
+<?php
+
+namespace App\Filters;
+
+use CodeIgniter\HTTP\RequestInterface;
+use CodeIgniter\HTTP\ResponseInterface;
+use CodeIgniter\Filters\FilterInterface;
+use App\Models\UserlogsModel;
+
+class ActivityLogFilter implements FilterInterface
+{
+    // ─── Map: controller::method → [action_label, table_name] ───────────────
+    protected $actionMap = [
+        // ── Auth ──
+        'auth::login_post'              => ['LOGIN',    'ci_erp_users',       'Login ke sistem'],
+        'auth1::login_post'             => ['LOGIN',    'ci_erp_users',       'Login ke sistem'],
+        'logout::index'                 => ['LOGOUT',   'ci_erp_users',       'Logout dari sistem'],
+
+        // ── Employees ──
+        'employees::add_employee'       => ['CREATE',   'ci_erp_users',       'Tambah karyawan baru'],
+        'employees::update_basic_info'  => ['UPDATE',   'ci_erp_users',       'Update info dasar karyawan'],
+        'employees::update_bio'         => ['UPDATE',   'ci_erp_users_details','Update bio karyawan'],
+        'employees::update_social'      => ['UPDATE',   'ci_erp_users',       'Update sosial media karyawan'],
+        'employees::delete_staff'       => ['DELETE',   'ci_erp_users',       'Hapus karyawan'],
+        'employees::add_allowance'      => ['CREATE',   'ci_allowances',      'Tambah tunjangan karyawan'],
+        'employees::update_allowance'   => ['UPDATE',   'ci_allowances',      'Update tunjangan karyawan'],
+        'employees::add_commissions'    => ['CREATE',   'ci_commissions',     'Tambah komisi karyawan'],
+        'employees::update_commission'  => ['UPDATE',   'ci_commissions',     'Update komisi karyawan'],
+        'employees::add_statutory'      => ['CREATE',   'ci_statutory',       'Tambah potongan statutory'],
+        'employees::update_statutory'   => ['UPDATE',   'ci_statutory',       'Update potongan statutory'],
+        'employees::add_otherpayment'   => ['CREATE',   'ci_other_payments',  'Tambah pembayaran lain'],
+        'employees::add_document'       => ['CREATE',   'ci_staff_documents', 'Upload dokumen karyawan'],
+        'employees::delete_document'    => ['DELETE',   'ci_staff_documents', 'Hapus dokumen karyawan'],
+        'employees::delete_experience'  => ['DELETE',   'ci_staff_experience','Hapus pengalaman kerja'],
+        'employees::delete_all_allowances' => ['DELETE','ci_allowances',      'Hapus semua tunjangan'],
+
+        // ── Attendance ──
+        'attendancecontroller::clock_in'    => ['CLOCK IN',  'ci_timesheet', 'Absen masuk'],
+        'attendancecontroller::clock_out'   => ['CLOCK OUT', 'ci_timesheet', 'Absen keluar'],
+        'attendancecontroller::break_out'   => ['BREAK OUT', 'ci_timesheet', 'Mulai istirahat'],
+        'attendancecontroller::break_in'    => ['BREAK IN',  'ci_timesheet', 'Selesai istirahat'],
+        'attendancecontroller::update_attendance' => ['UPDATE','ci_timesheet','Update kehadiran manual'],
+        'attendancecontroller::delete_attendance' => ['DELETE','ci_timesheet','Hapus data kehadiran'],
+
+        // ── Leave ──
+        'leave::add_leave'              => ['CREATE',   'ci_leaves',          'Ajukan cuti'],
+        'leave::update_leave'           => ['UPDATE',   'ci_leaves',          'Update pengajuan cuti'],
+        'leave::delete_leave'           => ['DELETE',   'ci_leaves',          'Hapus pengajuan cuti'],
+        'leave::approve_leave'          => ['APPROVE',  'ci_leaves',          'Setujui cuti karyawan'],
+        'leave::reject_leave'           => ['REJECT',   'ci_leaves',          'Tolak cuti karyawan'],
+
+        // ── Payroll ──
+        'payroll::add_payroll'          => ['CREATE',   'ci_payroll',         'Buat payroll baru'],
+        'payroll::update_payroll'       => ['UPDATE',   'ci_payroll',         'Update payroll'],
+        'payroll::delete_payroll'       => ['DELETE',   'ci_payroll',         'Hapus payroll'],
+        'payroll::send_payslip'         => ['SEND',     'ci_payroll',         'Kirim slip gaji'],
+
+        // ── Department ──
+        'department::add_department'    => ['CREATE',   'ci_departments',     'Tambah departemen'],
+        'department::update_department' => ['UPDATE',   'ci_departments',     'Update departemen'],
+        'department::delete_department' => ['DELETE',   'ci_departments',     'Hapus departemen'],
+
+        // ── Designation ──
+        'designation::add_designation'  => ['CREATE',   'ci_designations',    'Tambah jabatan'],
+        'designation::update_designation'=> ['UPDATE',  'ci_designations',    'Update jabatan'],
+        'designation::delete_designation'=> ['DELETE',  'ci_designations',    'Hapus jabatan'],
+
+        // ── Roles ──
+        'roles::add_role'               => ['CREATE',   'ci_staff_roles',     'Tambah role baru'],
+        'roles::update_role'            => ['UPDATE',   'ci_staff_roles',     'Update role'],
+        'roles::delete_role'            => ['DELETE',   'ci_staff_roles',     'Hapus role'],
+        'roles::set_role'               => ['UPDATE',   'ci_erp_users',       'Set role karyawan'],
+
+        // ── Estimates / Worklog ──
+        'estimates::add_estimate'       => ['CREATE',   'ci_estimates',       'Buat worklog baru'],
+        'estimates::update_estimate'    => ['UPDATE',   'ci_estimates',       'Update worklog'],
+        'estimates::delete_estimate'    => ['DELETE',   'ci_estimates',       'Hapus worklog'],
+        'estimates::add_item'           => ['CREATE',   'ci_estimates_items', 'Tambah item worklog'],
+        'estimates::delete_item'        => ['DELETE',   'ci_estimates_items', 'Hapus item worklog'],
+
+        // ── Finance ──
+        'finance::add_account'          => ['CREATE',   'ci_accounts',        'Tambah akun keuangan'],
+        'finance::update_account'       => ['UPDATE',   'ci_accounts',        'Update akun keuangan'],
+        'finance::delete_account'       => ['DELETE',   'ci_accounts',        'Hapus akun keuangan'],
+        'finance::add_transaction'      => ['CREATE',   'ci_transactions',    'Tambah transaksi'],
+        'finance::delete_transaction'   => ['DELETE',   'ci_transactions',    'Hapus transaksi'],
+
+        // ── Invoices ──
+        'invoices::add_invoice'         => ['CREATE',   'ci_invoices',        'Buat invoice baru'],
+        'invoices::update_invoice'      => ['UPDATE',   'ci_invoices',        'Update invoice'],
+        'invoices::delete_invoice'      => ['DELETE',   'ci_invoices',        'Hapus invoice'],
+        'invoices::send_invoice'        => ['SEND',     'ci_invoices',        'Kirim invoice ke klien'],
+
+        // ── Tickets ──
+        'tickets::add_ticket'           => ['CREATE',   'ci_tickets',         'Buat tiket baru'],
+        'tickets::update_ticket'        => ['UPDATE',   'ci_tickets',         'Update tiket'],
+        'tickets::delete_ticket'        => ['DELETE',   'ci_tickets',         'Hapus tiket'],
+        'tickets::add_reply'            => ['REPLY',    'ci_ticket_replies',  'Balas tiket'],
+
+        // ── Holidays ──
+        'holidays::add_holiday'         => ['CREATE',   'ci_holidays',        'Tambah hari libur'],
+        'holidays::update_holiday'      => ['UPDATE',   'ci_holidays',        'Update hari libur'],
+        'holidays::delete_holiday'      => ['DELETE',   'ci_holidays',        'Hapus hari libur'],
+
+        // ── Announcements ──
+        'announcements::add_announcement'   => ['CREATE','ci_announcements',  'Buat pengumuman'],
+        'announcements::update_announcement'=> ['UPDATE','ci_announcements',  'Update pengumuman'],
+        'announcements::delete_announcement'=> ['DELETE','ci_announcements',  'Hapus pengumuman'],
+
+        // ── Documents / Policies ──
+        'policies::add_policy'          => ['CREATE',   'ci_policies',        'Tambah kebijakan'],
+        'policies::update_policy'       => ['UPDATE',   'ci_policies',        'Update kebijakan'],
+        'policies::delete_policy'       => ['DELETE',   'ci_policies',        'Hapus kebijakan'],
+        'documents::add_document'       => ['CREATE',   'ci_documents',       'Upload dokumen'],
+        'documents::delete_document'    => ['DELETE',   'ci_documents',       'Hapus dokumen'],
+
+        // ── Training ──
+        'training::add_training'        => ['CREATE',   'ci_trainings',       'Tambah pelatihan'],
+        'training::update_training'     => ['UPDATE',   'ci_trainings',       'Update pelatihan'],
+        'training::delete_training'     => ['DELETE',   'ci_trainings',       'Hapus pelatihan'],
+
+        // ── Recruitment ──
+        'recruitment::add_job'          => ['CREATE',   'ci_jobs',            'Buat lowongan kerja'],
+        'recruitment::update_job'       => ['UPDATE',   'ci_jobs',            'Update lowongan kerja'],
+        'recruitment::delete_job'       => ['DELETE',   'ci_jobs',            'Hapus lowongan kerja'],
+
+        // ── Awards ──
+        'awards::add_award'             => ['CREATE',   'ci_awards',          'Tambah penghargaan'],
+        'awards::update_award'          => ['UPDATE',   'ci_awards',          'Update penghargaan'],
+        'awards::delete_award'          => ['DELETE',   'ci_awards',          'Hapus penghargaan'],
+
+        // ── Settings ──
+        'settings::update_settings'     => ['UPDATE',   'ci_settings',        'Update pengaturan sistem'],
+        'settings::update_company'      => ['UPDATE',   'ci_settings',        'Update info perusahaan'],
+
+        // ── Profile ──
+        'profile::update_profile'       => ['UPDATE',   'ci_erp_users',       'Update profil sendiri'],
+        'profile::update_password'      => ['UPDATE',   'ci_erp_users',       'Ganti password'],
+        'profile::upload_photo'         => ['UPDATE',   'ci_erp_users',       'Ganti foto profil'],
+
+        // ── Tasks ──
+        'tasks::add_task'               => ['CREATE',   'ci_tasks',           'Buat tugas baru'],
+        'tasks::update_task'            => ['UPDATE',   'ci_tasks',           'Update tugas'],
+        'tasks::delete_task'            => ['DELETE',   'ci_tasks',           'Hapus tugas'],
+
+        // ── Notes ──
+        'notes::add_note'               => ['CREATE',   'ci_notes',           'Buat catatan baru'],
+        'notes::delete_note'            => ['DELETE',   'ci_notes',           'Hapus catatan'],
+
+        // ── Todo ──
+        'todo::add_todo'                => ['CREATE',   'ci_todos',           'Tambah todo'],
+        'todo::update_todo'             => ['UPDATE',   'ci_todos',           'Update todo'],
+        'todo::delete_todo'             => ['DELETE',   'ci_todos',           'Hapus todo'],
+
+        // ── Transfers ──
+        'transfers::add_transfer'       => ['CREATE',   'ci_transfers',       'Tambah mutasi karyawan'],
+        'transfers::update_transfer'    => ['UPDATE',   'ci_transfers',       'Update mutasi karyawan'],
+        'transfers::delete_transfer'    => ['DELETE',   'ci_transfers',       'Hapus mutasi karyawan'],
+
+        // ── Warning ──
+        'warning::add_warning'          => ['CREATE',   'ci_warnings',        'Buat surat peringatan'],
+        'warning::delete_warning'       => ['DELETE',   'ci_warnings',        'Hapus surat peringatan'],
+
+        // ── Resignation ──
+        'resignation::add_resignation'  => ['CREATE',   'ci_resignations',    'Ajukan pengunduran diri'],
+        'resignation::update_resignation'=> ['UPDATE',  'ci_resignations',    'Update pengunduran diri'],
+        'resignation::delete_resignation'=> ['DELETE',  'ci_resignations',    'Hapus pengunduran diri'],
+        'resignation::approve_resignation'=> ['APPROVE','ci_resignations',    'Setujui pengunduran diri'],
+
+        // ── Timesheet ──
+        'timesheet::add_timesheet'      => ['CREATE',   'ci_timesheet',       'Tambah timesheet'],
+        'timesheet::update_timesheet'   => ['UPDATE',   'ci_timesheet',       'Update timesheet'],
+        'timesheet::delete_timesheet'   => ['DELETE',   'ci_timesheet',       'Hapus timesheet'],
+
+        // ── Officeshifts ──
+        'officeshifts::add_shift'       => ['CREATE',   'ci_shifts',          'Tambah shift kerja'],
+        'officeshifts::update_shift'    => ['UPDATE',   'ci_shifts',          'Update shift kerja'],
+        'officeshifts::delete_shift'    => ['DELETE',   'ci_shifts',          'Hapus shift kerja'],
+
+        // ── Laptop / Assets ──
+        'laptop::add_laptop'            => ['CREATE',   'ci_laptops',         'Tambah aset laptop'],
+        'laptop::update_laptop'         => ['UPDATE',   'ci_laptops',         'Update aset laptop'],
+        'laptop::delete_laptop'         => ['DELETE',   'ci_laptops',         'Hapus aset laptop'],
+
+        // ── Password Manager ──
+        'passwordmanager::add_password' => ['CREATE',   'ci_passwords',       'Simpan password baru'],
+        'passwordmanager::update_password'=> ['UPDATE', 'ci_passwords',       'Update password tersimpan'],
+        'passwordmanager::delete_password'=> ['DELETE', 'ci_passwords',       'Hapus password tersimpan'],
+
+        // ── Clients ──
+        'clients::add_client'           => ['CREATE',   'ci_clients',         'Tambah klien baru'],
+        'clients::update_client'        => ['UPDATE',   'ci_clients',         'Update data klien'],
+        'clients::delete_client'        => ['DELETE',   'ci_clients',         'Hapus klien'],
+
+        // ── Projects ──
+        'projects::add_project'         => ['CREATE',   'ci_projects',        'Buat proyek baru'],
+        'projects::update_project'      => ['UPDATE',   'ci_projects',        'Update proyek'],
+        'projects::delete_project'      => ['DELETE',   'ci_projects',        'Hapus proyek'],
+
+        // ── Coins / Reward ──
+        'coins::add_coins'              => ['CREATE',   'ci_coins',           'Tambah koin reward'],
+        'coins::delete_coins'           => ['DELETE',   'ci_coins',           'Hapus koin reward'],
+
+        // ── THR ──
+        'thr::add_thr'                  => ['CREATE',   'ci_thr',             'Buat THR'],
+        'thr::delete_thr'               => ['DELETE',   'ci_thr',             'Hapus THR'],
+
+        // ── Chat ──
+        'chat::send_message'            => ['SEND',     'ci_chat_messages',   'Kirim pesan chat'],
+        'chat::delete_message'          => ['DELETE',   'ci_chat_messages',   'Hapus pesan chat'],
+    ];
+
+    public function before(RequestInterface $request, $arguments = null) {}
+
+    public function after(RequestInterface $request, ResponseInterface $response, $arguments = null)
+    {
+        // Hanya log request POST
+        if (strtoupper($request->getMethod()) !== 'POST') return;
+
+        $session  = \Config\Services::session();
+        $usession = $session->get('sup_username');
+        if (!$usession || empty($usession['sup_user_id'])) return;
+
+        // Ambil controller & method dari router
+        $router     = service('router');
+        $controller = strtolower(class_basename($router->controllerName()));
+        $method     = strtolower($router->methodName());
+        $key        = $controller . '::' . $method;
+
+        // Cek di actionMap
+        if (!isset($this->actionMap[$key])) {
+            // Fallback: log otomatis berdasarkan nama method untuk kata kunci umum
+            $action = $this->guessAction($method);
+            if (!$action) return; // skip jika bukan action penting
+            $table  = $this->guessTable($controller);
+            $desc   = ucfirst(str_replace('_', ' ', $method)) . ' di ' . ucfirst($controller);
+        } else {
+            [$action, $table, $desc] = $this->actionMap[$key];
+        }
+
+        // Ambil record_id dari POST jika ada
+        $record_id = $request->getPost('id')
+            ?? $request->getPost('user_id')
+            ?? $request->getPost('_token')
+            ?? null;
+
+        // Cek apakah response sukses (hindari log error)
+        $body = (string) $response->getBody();
+        if (!empty($body)) {
+            $decoded = json_decode($body, true);
+            if (is_array($decoded) && isset($decoded['error']) && !empty($decoded['error']) && empty($decoded['result'])) {
+                return; // Skip log jika response error
+            }
+        }
+
+        // Tulis ke database
+        try {
+            $UserlogsModel = new UserlogsModel();
+            $UserlogsModel->insert([
+                'user_id'     => $usession['sup_user_id'],
+                'action'      => $action,
+                'table_name'  => $table,
+                'record_id'   => $record_id ? (string)$record_id : null,
+                'description' => $desc . ' [' . $key . ']',
+                'created_at'  => date('Y-m-d H:i:s'),
+            ]);
+        } catch (\Throwable $e) {
+            // Silent fail — jangan crash halaman hanya karena log gagal
+            log_message('error', 'ActivityLogFilter error: ' . $e->getMessage());
+        }
+    }
+
+    // ── Guess action dari nama method ─────────────────────────────────────
+    private function guessAction(string $method): ?string
+    {
+        $method = strtolower($method);
+        if (str_contains($method, 'add') || str_contains($method, 'create') || str_contains($method, 'insert') || str_contains($method, 'store')) return 'CREATE';
+        if (str_contains($method, 'update') || str_contains($method, 'edit') || str_contains($method, 'save')) return 'UPDATE';
+        if (str_contains($method, 'delete') || str_contains($method, 'remove') || str_contains($method, 'destroy')) return 'DELETE';
+        if (str_contains($method, 'approve') || str_contains($method, 'accept')) return 'APPROVE';
+        if (str_contains($method, 'reject') || str_contains($method, 'deny')) return 'REJECT';
+        if (str_contains($method, 'send') || str_contains($method, 'mail')) return 'SEND';
+        if (str_contains($method, 'upload')) return 'UPLOAD';
+        if (str_contains($method, 'login')) return 'LOGIN';
+        if (str_contains($method, 'logout')) return 'LOGOUT';
+        if (str_contains($method, 'clock')) return str_contains($method, 'in') ? 'CLOCK IN' : 'CLOCK OUT';
+        return null;
+    }
+
+    private function guessTable(string $controller): string
+    {
+        $map = [
+            'employees' => 'ci_erp_users',
+            'payroll'   => 'ci_payroll',
+            'leave'     => 'ci_leaves',
+            'attendance'=> 'ci_timesheet',
+            'finance'   => 'ci_accounts',
+            'invoices'  => 'ci_invoices',
+            'tickets'   => 'ci_tickets',
+            'documents' => 'ci_documents',
+            'training'  => 'ci_trainings',
+        ];
+        return $map[$controller] ?? 'ci_' . $controller;
+    }
+}

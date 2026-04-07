@@ -1,0 +1,13 @@
+{
+  "type": "service_account",
+  "project_id": "gen-lang-client-0642933755",
+  "private_key_id": "f146639ab9e0c661db33659b26632ff9d0f1fcee",
+  "private_key": "-----BEGIN PRIVATE KEY-----\nMIIEvQIBADANBgkqhkiG9w0BAQEFAASCBKcwggSjAgEAAoIBAQC7DW6xXdvLpj+N\n/8H2umGVyyGMRcO2U2S3bRVs6PXUC26TnLkA5rvLBurAegP+BwjJ3858Pk7mlO8M\nebzJD5NYCjPYcncPVbIIQnDOfW9uCCrCPUJXTi5VG+A4O/1OA8n4FJfgG28nLEZ5\ndzkMMqZKmFQFA+YzrHb8lx8kXdqO+7ohLjD2NdoCML6O2xDvdCAXvXCbv1jiUIP0\n+p5MDXiX6W0pw/HvmPagjCw8sHeROYIdWCdu30j+aj5pNwfmZ+uL/e4baCWDEL+5\ndLWD9mcYXk2SiQMjgIboKNyS+pdF3HQ8Q1eqYdeJktxI/+WtzJ5vWsxehAhmI7pA\nWBjosZc3AgMBAAECggEANl7BqaGQFWJl/9bzIM3tNpa8UiMnL7SOxnhZLXaLmg6W\nniaEafwnYuzISJlO1sRhrBg3U0rjMUfiMjyigMjbudABYO1oqRbuMFNrqcGxJYkP\nMLWQtoLdmdSH+KCLUOVuDAOkX7pptTe75mues+p3BqC/b1PCUovTbDlbDn2PXVbT\n8vwj1sTJ/U64xRIrDO/Hjy4ocfJ/zWHYDoA+LGjIC0gK5MiOB6/JpLgvvX1PRSv3\nzYD74XAOgqzu+mYpN7bPMMe7TvthMAs46lZWav2pXeGec29R4TX/fH9QaziTxxXf\ntDBppwjdGm7xNxd5H30mUWMSHtLWDPZqK80iQ3i96QKBgQDgXTKbdaalQoj2ZQYS\nSnpVaUIqftbxjCxQQiEPZ3Bsc2gcoSiJI2bBo020WqzBoesg5kx4UzVJsrIrtbIe\nIn83t4ak2riHYGHFP9viPKLuvnpAYQIOu8zRxv/LDyXAFoYnK8fgnx0olc1eCuvt\n8qGKD9K3OXlj1mvwl9jxaa/hiQKBgQDVbWjc6OiyikEFpDLcuUwcQT4LrGZmu7xe\nbdFs6UptVkK6c+6vQpRwctP16/w99F6NtEGyEoUWsHujJHFHFcijmf7Op8/Vq/zV\n/rJou37fSnF5xT+GIH36IWX1zc+0/qdKwkETe/wldQmVu5sqIiUpletcVmVLiiQu\nqQzgrftCvwKBgC+64+c6kicaDnUMbMw7V+cPq2nK7gMY5Nx2FP5n7PzFWGKuzibO\nhy+ug/tYRuQyhAjNtXrriKyS/WBbGPdcM2AxBM3RUexKzsHdofNxHuBXWT6U5JEp\n1prSENyr7kX9BLEUmULp1pQpujTFcgd+1GrAjv03luFsXi4iv54r86SxAoGAaNlr\nHru9NZj+AIt+ATl2zpqupIV5eRbZn3pL3Dlvuu8ZsQerRqZqziNbRgE81iLrIKph\na931TAQ/eRI6JDXrb5QDvfpq/AmWGHsboqAZ4BBuVug0IOxtdyhZMrx9Qemove1Y\nkv3iDXTF1K1puPU1VIy2J5K6CLZAuDuMfAR833kCgYEAkUYa9Qec+yqMQDBy4nYs\nS3jOJvMz1CD4j31a9F3QZhcomgSGFo1yWXDytPZKG/PQZeNaxTAhpHlagPHXSsau\nFE4YZUgJpWUAB3jRud+xs6bsaU4mDyDSxm5vYqOrekewvXOp/Z26fiPzSua/TXlT\nRpe6bWLmit1KKFWD2XYEbPo=\n-----END PRIVATE KEY-----\n",
+  "client_email": "hris-drive-access@gen-lang-client-0642933755.iam.gserviceaccount.com",
+  "client_id": "103708712536599436508",
+  "auth_uri": "https://accounts.google.com/o/oauth2/auth",
+  "token_uri": "https://oauth2.googleapis.com/token",
+  "auth_provider_x509_cert_url": "https://www.googleapis.com/oauth2/v1/certs",
+  "client_x509_cert_url": "https://www.googleapis.com/robot/v1/metadata/x509/hris-drive-access%40gen-lang-client-0642933755.iam.gserviceaccount.com",
+  "universe_domain": "googleapis.com"
+}
