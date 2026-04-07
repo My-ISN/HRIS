@@ -5,6 +5,10 @@ $(document).ready(function() {
             url : main_url+"types/competencies_list",
             type : 'GET'
         },
+		"columns": [
+        { "data": "0" }, // Category
+        { "data": "1" } // Designation
+    ],
 		"language": {
             "lengthMenu": dt_lengthMenu,
             "zeroRecords": dt_zeroRecords,
@@ -29,6 +33,10 @@ $(document).ready(function() {
             url : main_url+"types/org_competencies_list",
             type : 'GET'
         },
+		"columns": [
+        { "data": "0" }, // Category
+        { "data": "1" } // Designation
+    ],
 		"language": {
             "lengthMenu": dt_lengthMenu,
             "zeroRecords": dt_zeroRecords,
