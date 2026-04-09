@@ -612,6 +612,7 @@
             'totalPrice' => $totalPrice, // Real Total
             'unitPrice' => $unitPrice,   // Real Per Day
             'laptops' => $data['laptops'],
+            'path_url' => 'rental',
             'region_data' => [
                 'ktp' => [
                     'province_id' => $rental['province_ktp_id'] ?? '',

@@ -442,8 +442,21 @@ class Timesheet extends BaseController
 		}
 
 		$data = array();
-		$attendance_date = date('Y-m-d');
+		//$attendance_date = date('Y-m-d');
 		foreach ($get_data as $r) {
+			// Inisialisasi variabel default di setiap baris
+			$view_info = '';
+			$edit = '';
+			$delete = '';
+			$fclock_in = '00:00';
+			$fclock_out = '00:00';
+			$fbreak_out = '00:00';
+			$fbreak_in = '00:00';
+			$total_time_l = '00:00';
+			$total_time_e = '00:00';
+			$total_work = '00:00';
+			$status = '';
+			$attendance_date = date('Y-m-d'); // Default ke hari ini jika tidak ada data
 
 			//
 			$get_day = strtotime($attendance_date);
@@ -539,8 +552,6 @@ class Timesheet extends BaseController
 				}
 				if ($total_time_l == '') {
 					$total_time_l = '00:00';
-				} else {
-					$total_time_l = $total_time_l;
 				}
 				// total hours worked
 				$total_hrs = $TimesheetModel->where('employee_id', $r['user_id'])->where('attendance_date', $attendance_date)->where('total_work !=', '')->findAll();
@@ -590,13 +601,32 @@ class Timesheet extends BaseController
 
 				// check attendance status
 				$status = '<span class="badge badge-light-success">' . $attendance['attendance_status'] . '</span>';
+				$fbreak_out = $attendance['break_out'] ?: '00:00';
+				$fbreak_in = $attendance['break_in'] ?: '00:00';
 				if ($total_time_rs == '') {
 					$Trest = '00:00';
 				} else {
 					$Trest = $total_time_rs;
 				}
+				// Tombol View Detail
+				$view_info = '<span data-toggle="tooltip" data-placement="top" data-state="primary" title="' . lang('Attendance.xin_attendance_details') . '"><a href="' . site_url('erp/attendance-info') . '/' . uencode($r['user_id']) . '/' . uencode($attendance_date) . '" target="_blank"><button type="button" class="btn icon-btn btn-sm btn-light-primary waves-effect waves-light"><i class="feather icon-eye"></i></button></a></span>';
+
+				// Tombol Edit
+				if (in_array('upattendance3', staff_role_resource()) || $user_info['user_type'] == 'company') {
+					$edit = '<span data-toggle="tooltip" data-placement="top" data-state="primary" title="' . lang('Main.xin_edit') . '"><button type="button" class="btn icon-btn btn-sm btn-light-primary waves-effect waves-light" data-toggle="modal" data-target=".edit-modal-data" data-field_id="' . uencode($attendance['time_attendance_id']) . '"><i class="feather icon-edit"></i></button></span>';
+				} else {
+					$edit = '';
+				}
+				// Tombol Delete
+				if (in_array('upattendance4', staff_role_resource()) || $user_info['user_type'] == 'company') {
+					$delete = '<span data-toggle="tooltip" data-placement="top" data-state="danger" title="' . lang('Main.xin_delete') . '"><button type="button" class="btn icon-btn btn-sm btn-light-danger waves-effect waves-light delete" data-toggle="modal" data-target=".delete-modal" data-record-id="' . uencode($attendance['time_attendance_id']) . '"><i class="feather icon-trash-2"></i></button></span>';
+				} else {
+					$delete = '';
+				}
 			} else {
 				$fclock_in = '00:00';
+				$fbreak_out = '00:00';
+				$fbreak_in = '00:00';
 				$total_time_l = '00:00';
 				$total_work = '00:00';
 				$Trest = '00:00';
@@ -662,15 +692,7 @@ class Timesheet extends BaseController
 					$clock_out2 =  '00:00';
 					$total_time_e = '00:00';
 					//$overtime2 = '00:00';
-					$fclock_out = $clock_out2;
 				}
-				$view_info = '<span data-toggle="tooltip" data-placement="top" data-state="primary" title="' . lang('Attendance.xin_attendance_details') . '"><a target="_blank" href="' . site_url('erp/attendance-info') . '/' . uencode($r['user_id']) . '/' . uencode($attendance_date) . '" target="_blank"><button type="button" class="btn icon-btn btn-sm btn-light-primary waves-effect waves-light"><i class="feather icon-arrow-right"></i></button></a></span>';
-			} else {
-				$clock_out2 =  '00:00';
-				$total_time_e = '00:00';
-				//$overtime2 = '00:00';
-				$view_info = '';
-				$fclock_out = $clock_out2;
 			}
 			$employee_name = $r['first_name'] . ' ' . $r['last_name'];
 
@@ -685,7 +707,7 @@ class Timesheet extends BaseController
 			$links = '
 				' . $staff_name . '
 				<div class="overlay-edit">
-					' . $view_info . '
+					' . $view_info . $edit . $delete . '
 				</div>
 			';
 			$Trest = '';
@@ -695,10 +717,11 @@ class Timesheet extends BaseController
 				$status,
 				$fclock_in,
 				$fclock_out,
+				$fbreak_out,
+				$fbreak_in,
 				$total_time_l,
 				$total_time_e,
 				$total_work,
-				//$Trest,				
 			);
 		}
 
@@ -744,19 +767,32 @@ class Timesheet extends BaseController
 		$data = array();
 
 		foreach ($get_data as $r) {
+			// Inisialisasi variabel default
+			$view_info = '';
+			$edit = '';
+			$delete = '';
+			$status = '';
+			$fclckIn = '00:00';
+			$fclckOut = '00:00';
+			$fbreak_out = '00:00';
+			$fbreak_in = '00:00';
+			$total_time_l = '00:00';
+			$total_time_e = '00:00';
+			$total_work = '00:00';
 
+			// Tombol View Detail
+			$view_info = '<span data-toggle="tooltip" data-placement="top" data-state="primary" title="' . lang('Attendance.xin_attendance_details') . '"><a href="' . site_url('erp/attendance-info') . '/' . uencode($r['employee_id']) . '/' . uencode($r['attendance_date']) . '" target="_blank"><button type="button" class="btn icon-btn btn-sm btn-light-primary waves-effect waves-light"><i class="feather icon-eye"></i></button></a></span>';
+
+			// Tombol Edit
 			if (in_array('upattendance3', staff_role_resource()) || $user_info['user_type'] == 'company') {
 				$edit = '<span data-toggle="tooltip" data-placement="top" data-state="primary" title="' . lang('Main.xin_edit') . '"><button type="button" class="btn icon-btn btn-sm btn-light-primary waves-effect waves-light" data-toggle="modal" data-target=".edit-modal-data" data-field_id="' . uencode($r['time_attendance_id']) . '"><i class="feather icon-edit"></i></button></span>';
-			} else {
-				$edit = '';
 			}
+			// Tombol Delete
 			if (in_array('upattendance4', staff_role_resource()) || $user_info['user_type'] == 'company') {
 				$delete = '<span data-toggle="tooltip" data-placement="top" data-state="danger" title="' . lang('Main.xin_delete') . '"><button type="button" class="btn icon-btn btn-sm btn-light-danger waves-effect waves-light delete" data-toggle="modal" data-target=".delete-modal" data-record-id="' . uencode($r['time_attendance_id']) . '"><i class="feather icon-trash-2"></i></button></span>';
-			} else {
-				$delete = '';
 			}
 
-			//get user info
+			// User Info (Employee Column)
 			$iuser = $UsersModel->where('user_id', $r['employee_id'])->first();
 			if ($iuser) {
 				$uname = $iuser['first_name'] . ' ' . $iuser['last_name'];
@@ -769,31 +805,43 @@ class Timesheet extends BaseController
 						<p class="m-b-0">' . $email . '</p>
 					</div>
 				</div>';
-				$combhr = $edit . $delete;
 			} else {
-				$uname = '';
-				$email = '';
-				$combhr = $delete;
 				$fname = lang('Users.xin_user_data_removed');
-				$profile_photo = '';
 			}
+
+			// Format Data Tampilan
 			$clock_in_time = strtotime($r['clock_in']);
 			$fclckIn = date("h:i a", $clock_in_time);
+			if ($r['clock_out'] != '') {
+				$clock_out_time = strtotime($r['clock_out']);
+				$fclckOut = date("h:i a", $clock_out_time);
+			}
+			
+			$attendance_date_fmt = set_date_format($r['attendance_date']);
+			$status = '<span class="badge badge-light-success">' . $r['attendance_status'] . '</span>';
+			$fbreak_out = $r['break_out'] ?: '00:00';
+			$fbreak_in = $r['break_in'] ?: '00:00';
+			$total_work = $r['total_work'] ?: '00:00';
+			$total_time_l = $r['time_late'] ?: '00:00';
+			$total_time_e = $r['early_leaving'] ?: '00:00';
 
-			$clock_out_time = strtotime($r['clock_out']);
-			$fclckOut = date("h:i a", $clock_out_time);
-			$attendance_date = set_date_format($r['attendance_date']);
-			$ifname = '
+			$links = '
 				' . $fname . '
 				<div class="overlay-edit">
-					' . $combhr . '
+					' . $view_info . $edit . $delete . '
 				</div>';
+
 			$data[] = array(
-				$ifname,
-				$attendance_date,
+				$links,
+				$attendance_date_fmt,
+				$status,
 				$fclckIn,
 				$fclckOut,
-				$r['total_work'],
+				$fbreak_out,
+				$fbreak_in,
+				$total_time_l,
+				$total_time_e,
+				$total_work,
 			);
 		}
 		$output = array(

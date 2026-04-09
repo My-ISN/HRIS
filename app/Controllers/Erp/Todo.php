@@ -36,9 +36,10 @@ class Todo extends BaseController
         $selected_employee  = null;
         $employee_todos     = [];
 
-        // Definisi perPage di atas semua blok agar tersedia untuk staff & company
+        // Definisi perPage & search di atas semua blok agar tersedia untuk staff & company
         $perPage = $this->request->getGet('perPage') ?? 10;
         $perPage = is_numeric($perPage) && $perPage > 0 ? (int)$perPage : 10;
+        $search  = $this->request->getGet('search', FILTER_SANITIZE_STRING);
 
         $is_admin = in_array($user_info['user_type'], ['company', 'super_user']);
 
@@ -73,11 +74,16 @@ class Todo extends BaseController
                 $selected_employee = $UsersModel->where('user_id', $selectedId)->first();
 
                 if ($selected_employee) {
-                    $employee_todos = $TodoModel
+                    $employee_todos_builder = $TodoModel
                         ->where('yeeted_at', null)
                         ->where('user_id', $selectedId)
-                        ->orderBy('is_done', 'ASC')->orderBy('todo_item_id', 'DESC')
-                        ->paginate($perPage, 'employee');
+                        ->orderBy('is_done', 'ASC')->orderBy('todo_item_id', 'DESC');
+                    
+                    if ($search) {
+                        $employee_todos_builder->like('description', $search);
+                    }
+
+                    $employee_todos = $employee_todos_builder->paginate($perPage, 'employee');
                     $employee_pager = $TodoModel->pager;
                 }
             }
@@ -87,12 +93,17 @@ class Todo extends BaseController
         $today = date('Y-m-d');
 
         if ($user_info['user_type'] == 'staff') {
-            $todo = $TodoModel
+            $todo_builder = $TodoModel
                 ->where('yeeted_at', null)
                 ->where('company_id', $user_info['company_id'])
                 ->where('user_id', $usession['sup_user_id'])
-                ->orderBy('is_done', 'ASC')->orderBy('todo_item_id', 'DESC')
-                ->paginate($perPage, 'default');
+                ->orderBy('is_done', 'ASC')->orderBy('todo_item_id', 'DESC');
+            
+            if ($search) {
+                $todo_builder->like('description', $search);
+            }
+
+            $todo = $todo_builder->paginate($perPage, 'default');
             $pager = $TodoModel->pager;
 
             $whereBase       = ['yeeted_at' => null, 'company_id' => $user_info['company_id'], 'user_id' => $usession['sup_user_id']];
@@ -105,11 +116,16 @@ class Todo extends BaseController
             $selectedId = $this->request->getGet('employee_id');
             $viewUserId = $selectedId ?: $usession['sup_user_id'];
 
-            $todo = $TodoModel
+            $todo_builder = $TodoModel
                 ->where('yeeted_at', null)
                 ->where('user_id', $usession['sup_user_id'])
-                ->orderBy('is_done', 'ASC')->orderBy('todo_item_id', 'DESC')
-                ->paginate($perPage, 'default');
+                ->orderBy('is_done', 'ASC')->orderBy('todo_item_id', 'DESC');
+            
+            if ($search) {
+                $todo_builder->like('description', $search);
+            }
+
+            $todo = $todo_builder->paginate($perPage, 'default');
             $pager = $TodoModel->pager;
 
             // Stat mengikuti user yang sedang dilihat (karyawan dipilih atau diri sendiri)
@@ -119,11 +135,16 @@ class Todo extends BaseController
             $todo_done_today = $TodoModel->where($whereBase)->where('is_done', 1)->where("DATE(done_at)", $today)->countAllResults();
 
         } else {
-            $todo = $TodoModel
+            $todo_builder = $TodoModel
                 ->where('yeeted_at', null)
                 ->where('user_id', $usession['sup_user_id'])
-                ->orderBy('is_done', 'ASC')->orderBy('todo_item_id', 'DESC')
-                ->paginate($perPage, 'default');
+                ->orderBy('is_done', 'ASC')->orderBy('todo_item_id', 'DESC');
+
+            if ($search) {
+                $todo_builder->like('description', $search);
+            }
+
+            $todo = $todo_builder->paginate($perPage, 'default');
             $pager = $TodoModel->pager;
 
             $whereBase       = ['yeeted_at' => null, 'user_id' => $usession['sup_user_id']];
@@ -149,6 +170,7 @@ class Todo extends BaseController
             'pager'             => $pager,
             'employee_pager'    => $employee_pager ?? null,
             'perPage'           => $perPage,
+            'search'            => $search,
             'user_info'         => $user_info,
             'all_users'         => $all_users,
             'todo_total'        => $todo_total,
@@ -405,8 +427,18 @@ class Todo extends BaseController
         }
 
         $url = site_url('erp/todo');
+        $params = [];
         if ($this->request->getPost('employee_id')) {
-            $url .= '?employee_id=' . $this->request->getPost('employee_id');
+            $params['employee_id'] = $this->request->getPost('employee_id');
+        }
+        if ($this->request->getPost('page_default')) {
+            $params['page_default'] = $this->request->getPost('page_default');
+        }
+        if ($this->request->getPost('page_employee')) {
+            $params['page_employee'] = $this->request->getPost('page_employee');
+        }
+        if (!empty($params)) {
+            $url .= '?' . http_build_query($params);
         }
         return redirect()->to($url);
     }
@@ -446,9 +478,21 @@ class Todo extends BaseController
                 ->update();
             $employee_id = $request->getVar('employee_id', FILTER_SANITIZE_STRING);
             $redirect_url = "erp/todo";
+            $params = [];
             if ($user_info['user_type'] == 'company' && !empty($employee_id)) {
-                $redirect_url .= "?employee_id=" . $employee_id;
+                $params['employee_id'] = $employee_id;
             }
+            if ($this->request->getVar('page_default')) {
+                $params['page_default'] = $this->request->getVar('page_default');
+            }
+            if ($this->request->getVar('page_employee')) {
+                $params['page_employee'] = $this->request->getVar('page_employee');
+            }
+
+            if (!empty($params)) {
+                $redirect_url .= '?' . http_build_query($params);
+            }
+
             if ($result) {
                 // --- TRACKER ---
                 log_user_action('Delete Todo', 'ci_todo_items', $id, 'Menghapus satu todo item.');
@@ -585,6 +629,7 @@ class Todo extends BaseController
         $TodoModel->update($item_id, [
             'is_done' => $new_status,
             'done_at' => $new_status == 1 ? date('Y-m-d H:i:s') : null,
+            'completed_at' => $new_status == 1 ? date('Y-m-d H:i:s') : null,
         ]);
 
         // --- TRACKER ---

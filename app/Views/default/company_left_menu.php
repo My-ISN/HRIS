@@ -329,7 +329,7 @@ $setup_modules = unserialize($xin_com_system['setup_modules']);
   <li class="pc-item"><a href="<?= site_url('erp/quicksend'); ?>" class="pc-link "><span class="pc-micon"><i data-feather="send"></i></span><span class="pc-mtext">QuickSend</span></a></li>
   <?php endif; ?>
   <!-- Intercom Rumah -->
-  <li class="pc-item"><a href="<?= site_url('erp/intercom'); ?>" class="pc-link <?= ($path_url == 'intercom') ? 'active' : '' ?>"><span class="pc-micon"><i data-feather="speaker" style="color:#6366f1"></i></span><span class="pc-mtext">Intercom Rumah</span></a></li>
+  <li class="pc-item"><a href="<?= site_url('erp/intercom'); ?>" class="pc-link <?= (isset($path_url) && $path_url == 'intercom') ? 'active' : '' ?>"><span class="pc-micon"><i data-feather="speaker" style="color:#6366f1"></i></span><span class="pc-mtext">Intercom Rumah</span></a></li>
   <!-- Leave -->
   <li class="pc-item"> <a href="<?= site_url('erp/leave-list'); ?>" class="pc-link"> <span class="pc-micon"><i data-feather="umbrella"></i></span><span class="pc-mtext">
         <?= lang('Leave.left_leave_request'); ?>

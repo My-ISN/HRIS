@@ -21,6 +21,7 @@ class TodoModel extends Model {
         'yeeted_at',
         'priority',
         'done_at',
+        'completed_at',
     ];
 	
 	protected $validationRules = [];

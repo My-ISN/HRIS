@@ -32,6 +32,7 @@ use App\Models\InvoicesModel;
 use App\Models\InvoiceitemsModel;
 use App\Models\EstimatesitemsModel;
 use App\Models\UsersDetailsModel;
+use App\Models\TodoModel;
 
 class Estimates extends BaseController
 {
@@ -295,8 +296,7 @@ public function project_estimates()
         $session = \Config\Services::session();
         $SystemModel = new SystemModel();
         $UsersModel = new UsersModel();
-        $EventsModel = new \App\Models\EventsModel(); // Load Events
-        $StaffdetailsModel = new \App\Models\StaffdetailsModel(); // Load Staff Details
+        $TodoModel = new TodoModel();
 
         $usession = $session->get('sup_username');
         $xin_system = $SystemModel->where('setting_id', 1)->first();
@@ -318,22 +318,14 @@ public function project_estimates()
             }
         }
 
-        // 2. Fetch Job Desks based on Role
-        $job_desks = [];
+        // 2. Fetch Completed Todos for Today
+        $today = date('Y-m-d');
+        $todos = $TodoModel->where('user_id', $usession['sup_user_id'])
+                           ->where('is_done', 1)
+                           ->where('DATE(done_at)', $today)
+                           ->findAll();
         
-        if ($user_info['user_type'] == 'company') {
-            // Company sees ALL Job Desks
-            $job_desks = $EventsModel->where('company_id', $usession['sup_user_id'])->findAll();
-        } else {
-            // Staff sees Job Desks for their Designation ONLY
-            $staff_details = $StaffdetailsModel->where('user_id', $usession['sup_user_id'])->first();
-            if ($staff_details) {
-                $designation_id = $staff_details['designation_id'];
-                $job_desks = $EventsModel->where('designation_id', $designation_id)->findAll();
-            }
-        }
-        
-        $data['job_desks'] = $job_desks; // Pass to View
+        $data['todos'] = $todos; // Pass to View
         // ------------------------------------------------
 
         $data['title'] = lang('Main.xin_create_new_estimate') . ' | ' . $xin_system['application_name'];
@@ -342,6 +334,40 @@ public function project_estimates()
 
         $data['subview'] = view('erp/estimates/create_estimate', $data);
         return view('erp/layout/layout_main', $data); 
+    }
+
+    // AJAX Endpoint for completed todos
+    public function get_completed_todos()
+    {
+        $session = \Config\Services::session();
+        $request = \Config\Services::request();
+        $TodoModel = new TodoModel();
+        $usession = $session->get('sup_username');
+
+        if (!$session->has('sup_username')) {
+            return $this->response->setJSON([]);
+        }
+
+        $date = $request->getPost('date');
+        if (empty($date)) {
+            $date = date('Y-m-d');
+        } else {
+            $date = $this->normalizeDate($date);
+        }
+
+        $todos = $TodoModel->where('user_id', $usession['sup_user_id'])
+                           ->where('is_done', 1)
+                           ->where('DATE(done_at)', $date)
+                           ->findAll();
+
+        $result = [];
+        foreach ($todos as $todo) {
+            $result[] = [
+                'description' => $todo['description']
+            ];
+        }
+
+        return $this->response->setJSON($result);
     }
 	//estimate_details
 	public function estimate_details()
@@ -389,10 +415,6 @@ public function project_estimates()
         $SystemModel = new SystemModel();
         $UsersModel = new UsersModel();
         
-        // [1] LOAD MODELS
-        $EventsModel = new \App\Models\EventsModel();
-        $StaffdetailsModel = new \App\Models\StaffdetailsModel();
-        
         $usession = $session->get('sup_username');
         $EstimatesModel = new EstimatesModel();
         $request = \Config\Services::request();
@@ -424,17 +446,17 @@ public function project_estimates()
             }
         }
 
-        // [2] FETCH JOB DESKS (MOVED UP - MUST BE BEFORE RETURN)
-        $job_desks = [];
-        if ($user_info['user_type'] == 'company') {
-            $job_desks = $EventsModel->where('company_id', $usession['sup_user_id'])->findAll();
-        } else {
-            $staff_details = $StaffdetailsModel->where('user_id', $usession['sup_user_id'])->first();
-            if ($staff_details) {
-                $job_desks = $EventsModel->where('designation_id', $staff_details['designation_id'])->findAll();
-            }
-        }
-        $data['job_desks'] = $job_desks; // Now this is actually passed to the view
+        // [2] FETCH COMPLETED TODOS FOR THIS ESTIMATE DATE
+        $TodoModel = new \App\Models\TodoModel();
+        
+        $estimate_date = $isegment_val['estimate_date'];
+        
+        $todos = $TodoModel->where('user_id', $usession['sup_user_id'])
+                           ->where('is_done', 1)
+                           ->where('DATE(done_at)', $estimate_date)
+                           ->findAll();
+        
+        $data['todos'] = $todos;
 
         // [3] PREPARE VIEW
         $data['title'] = lang('Main.xin_edit_estimate') . ' | ' . $xin_system['application_name'];

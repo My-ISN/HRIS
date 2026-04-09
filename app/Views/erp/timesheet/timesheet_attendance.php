@@ -1,3 +1,26 @@
+<style type="text/css">
+tr .overlay-edit {
+    display: inline-flex !important;
+    position: relative !important;
+    opacity: 0 !important;
+    transition: all 0.2s ease-in-out;
+    vertical-align: middle;
+    margin-left: 10px;
+    background: transparent !important;
+    box-shadow: none !important;
+    padding: 0 !important;
+    top: auto !important;
+    right: auto !important;
+    z-index: 9;
+}
+tr:hover .overlay-edit {
+    opacity: 1 !important;
+}
+.overlay-edit .btn {
+    margin: 0 2px;
+    padding: 5px 8px !important;
+}
+</style>
 <?php
 
 use App\Models\MainModel;
@@ -86,7 +109,6 @@ if ($user['user_type'] == 'staff') {
             <th><?= lang('Attendance.dashboard_late'); ?></th>
             <th><?= lang('Attendance.dashboard_early_leaving'); ?></th>
             <th><?= lang('Attendance.dashboard_total_work'); ?></th>
-            <th><?= lang('Main.xin_action'); ?></th>
           </tr>
         </thead>
       </table>
@@ -118,5 +140,10 @@ $(document).ready(function(){
       }
     }, 300);
   }
+  
+  // Re-init tooltips on every draw
+  $('#xin_table').on('draw.dt', function() {
+      $('[data-toggle="tooltip"]').tooltip();
+  });
 });
 </script>

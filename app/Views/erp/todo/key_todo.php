@@ -167,33 +167,75 @@
                     <span style="font-size:11px;color:#64748b;">Progress</span>
                     <span style="font-size:11px;font-weight:700;color:<?= $bar_color ?>;"><?= $pct_done ?>%</span>
                   </div>
-                  <div style="background:#e2e8f0;border-radius:99px;height:6px;overflow:hidden;">
-                    <div style="width:<?= $pct_done ?>%;background:<?= $bar_color ?>;height:100%;border-radius:99px;transition:width .4s;"></div>
+                  <div class="progress" style="height:6px;border-radius:10px;background:#f1f5f9;">
+                    <div class="progress-bar" role="progressbar" style="width: <?= $pct_done ?>%;background:<?= $bar_color ?>;border-radius:10px;" aria-valuenow="<?= $pct_done ?>" aria-valuemin="0" aria-valuemax="100"></div>
                   </div>
                 </div>
               </div>
             </div>
 
+            <!-- Top Controls (Show Entries & Search) -->
+            <div class="row mb-4 mt-5 pt-2 align-items-center">
+              <div class="col-md-6 col-sm-12 mb-2 mb-md-0">
+                <form method="get" class="d-flex align-items-center">
+                  <div class="input-group input-group-sm w-auto">
+                    <div class="input-group-prepend">
+                      <span class="input-group-text bg-white border-right-0" style="color:#64748b;font-weight:500;">Show</span>
+                    </div>
+                    <select name="perPage" class="form-control form-control-sm border-left-0" style="width:70px;border-radius:0 4px 4px 0;" onchange="this.form.submit()">
+                      <?php foreach ([5, 10, 25, 50] as $option): ?>
+                        <option value="<?= $option ?>" <?= $perPage == $option ? 'selected' : '' ?>><?= $option ?></option>
+                      <?php endforeach; ?>
+                    </select>
+                    <span class="ml-2 text-muted" style="font-size:13px;line-height:31px;">entries</span>
+                  </div>
+                  <?php if (!empty($selected_employee)): ?>
+                    <input type="hidden" name="employee_id" value="<?= $selected_employee['user_id'] ?>">
+                  <?php endif; ?>
+                  <?php if ($search): ?>
+                    <input type="hidden" name="search" value="<?= esc($search) ?>">
+                  <?php endif; ?>
+                </form>
+              </div>
+              <div class="col-md-6 col-sm-12">
+                <form method="get" class="d-flex justify-content-md-end">
+                  <div class="input-group input-group-sm" style="max-width:280px;">
+                    <div class="input-group-prepend">
+                      <span class="input-group-text bg-white border-right-0"><i class="feather icon-search" style="color:#94a3b8;"></i></span>
+                    </div>
+                    <input type="search" name="search" class="form-control form-control-sm border-left-0" placeholder="Cari tugas..." value="<?= esc($search) ?>" onchange="this.form.submit()">
+                    <?php if (!empty($selected_employee)): ?>
+                      <input type="hidden" name="employee_id" value="<?= $selected_employee['user_id'] ?>">
+                    <?php endif; ?>
+                    <input type="hidden" name="perPage" value="<?= $perPage ?>">
+                  </div>
+                </form>
+              </div>
+            </div>
+
             <?php if ($user_info['user_type'] == 'company' && isset($selected_employee) && $selected_employee): ?>
-              <h6 class="text-muted mb-3">
-                <?= lang('Dashboard.dashboard_viewing_todo_for') ?>
-                <strong><?= $selected_employee['first_name'] . ' ' . $selected_employee['last_name'] ?></strong>
-              </h6>
-              <h6 class="mb-3"><?= lang('Dashboard.dashboard_create_todo'); ?> (Create Task List)</h6>
+              <div class="alert alert-info border-0 shadow-none d-flex align-items-center mb-4" style="background:rgba(70,128,255,0.08);border-radius:8px;">
+                <i class="feather icon-info h4 mb-0 mr-3 text-primary"></i>
+                <div>
+                  <div class="small font-weight-bold text-primary mb-0"><?= lang('Dashboard.dashboard_viewing_todo_for') ?></div>
+                  <div class="h6 mb-0"><?= $selected_employee['first_name'] . ' ' . $selected_employee['last_name'] ?></div>
+                </div>
+              </div>
+
               <?= form_open('erp/todo/add_todo', ['name' => 'add_todo_other', 'autocomplete' => 'off']) ?>
               <input type="hidden" name="type" value="add_regular">
               <input type="hidden" name="employee_id" value="<?= $selected_employee['user_id'] ?>">
-              <div class="input-group mb-3">
-                <input type="text" name="regular_task_description" class="form-control" placeholder="<?= lang('Dashboard.dashboard_create_todo') ?>..." required>
+              <div class="input-group mb-4 shadow-sm" style="border-radius:8px;overflow:hidden;">
+                <input type="text" name="regular_task_description" class="form-control border-0 py-4 px-3" placeholder="<?= lang('Dashboard.dashboard_create_todo') ?>..." required style="height:50px;background:#fcfcfc;">
                 <div class="input-group-append">
-                  <button type="submit" class="btn btn-secondary"><i class="fa fa-plus"></i> <?= lang('Main.xin_add') ?></button>
+                  <button type="submit" class="btn btn-primary px-4 font-weight-bold"><i class="fa fa-plus mr-1"></i> TUGASKAN</button>
                 </div>
               </div>
               <?= form_close() ?>
-              <hr>
+              <hr class="mb-4">
               <?php if (!empty($employee_todos)): ?>
                 <?php foreach ($employee_todos as $etodo): ?>
-                  <div class="d-flex justify-content-between align-items-center mb-2">
+                  <div class="d-flex justify-content-between align-items-center todo-item-row mb-1">
                     <form method="POST" action="<?= site_url('erp/todo/update_item/' . $etodo['todo_item_id']) ?>" class="w-100">
                       <?= csrf_field() ?>
                       <label class="custom-control custom-checkbox mb-0 w-100 <?= $etodo['is_done'] ? 'done-task' : '' ?>">
@@ -206,8 +248,27 @@
                       </label>
                     </form>
 
+                    <div class="overlay-edit d-flex align-items-center">
+                      <a href="#!" class="btn btn-sm btn-icon btn-light-primary mr-1" onclick="openEditModal('<?= $etodo['todo_item_id'] ?>', '<?= addslashes($etodo['description']); ?>');" title="View Detail"><i class="feather icon-eye"></i></a>
+                      <a href="#!" class="btn btn-sm btn-icon btn-light-success mr-1" onclick="openEditModal('<?= $etodo['todo_item_id'] ?>', '<?= addslashes($etodo['description']); ?>');" title="Edit"><i class="feather icon-edit"></i></a>
+                      
+                      <?php if ($user_info['user_type'] == 'company'): ?>
+                        <a href="#!" class="btn btn-sm btn-icon btn-light-warning mr-1" onclick="openTransferModal('<?= $etodo['todo_item_id'] ?>');" title="Transfer"><i class="feather icon-shuffle"></i></a>
+                      <?php endif; ?>
+
+                      <form method="POST" action="<?= site_url('erp/todo/delete_todo') ?>" class="d-inline">
+                        <?= csrf_field() ?>
+                        <input type="hidden" name="_method" value="DELETE">
+                        <input type="hidden" name="employee_id" value="<?= $selected_employee['user_id'] ?>">
+                        <input type="hidden" name="field_id" value="<?= $etodo['todo_item_id'] ?>">
+                        <input type="hidden" name="page_default" value="<?= $pager ? $pager->getCurrentPage('default') : 1 ?>">
+                        <input type="hidden" name="page_employee" value="<?= $employee_pager ? $employee_pager->getCurrentPage('employee') : 1 ?>">
+                        <button type="submit" class="btn btn-sm btn-icon btn-light-danger" onclick="return confirm('<?= lang('Main.xin_confirm_delete') ?>')" title="Delete"><i class="feather icon-trash-2"></i></button>
+                      </form>
+                    </div>
+
                     <?php $ep=(int)($etodo['priority']??2);$epc=[1=>'#ef4444',2=>'#f59e0b',3=>'#94a3b8'];$epl=[1=>'Tinggi',2=>'Normal',3=>'Rendah']; ?>
-                    <div class="d-flex align-items-center" style="gap:6px;flex-shrink:0;">
+                    <div class="d-flex align-items-center ml-2" style="gap:6px;flex-shrink:0;">
                       <div class="dropdown">
                         <span class="priority-dot-btn" data-toggle="dropdown" id="dot-<?= $etodo['todo_item_id'] ?>" data-item-id="<?= $etodo['todo_item_id'] ?>" title="<?= $epl[$ep] ?>" style="width:14px;height:14px;border-radius:50%;background:<?= $epc[$ep] ?> !important;display:inline-block;cursor:pointer;box-shadow:0 0 0 2px rgba(0,0,0,.12);flex-shrink:0;"></span>
                         <div class="dropdown-menu dropdown-menu-left shadow-sm py-1" style="min-width:110px;font-size:12px;">
@@ -217,21 +278,7 @@
                           <a class="dropdown-item d-flex align-items-center py-1 priority-item" href="#" data-item-id="<?= $etodo['todo_item_id'] ?>" data-priority="3"><span style="width:8px;height:8px;border-radius:50%;background:#94a3b8;display:inline-block;margin-right:6px;"></span>Rendah</a>
                         </div>
                       </div>
-                      <button type="button" class="btn copy-btn" onclick="copyText(this, '<?= addslashes($etodo['description']); ?>');"><i class="fa fa-copy"></i></button>
-                      <button type="button" class="btn edit-todo-btn" onclick="openEditModal('<?= $etodo['todo_item_id'] ?>', '<?= addslashes($etodo['description']); ?>');" title="Edit"><i class="fa fa-pencil-alt"></i></button>
                     </div>
-
-                    <?php if ($user_info['user_type'] == 'company'): ?>
-                      <button type="button" class="btn transfer-btn" onclick="openTransferModal('<?= $etodo['todo_item_id'] ?>');"><i class="fa fa-exchange-alt"></i></button>
-                    <?php endif; ?>
-
-                    <form method="POST" action="<?= site_url('erp/todo/delete_todo') ?>" class="ml-2">
-                      <?= csrf_field() ?>
-                      <input type="hidden" name="_method" value="DELETE">
-                      <input type="hidden" name="employee_id" value="<?= $selected_employee['user_id'] ?>">
-                      <input type="hidden" name="field_id" value="<?= $etodo['todo_item_id'] ?>">
-                      <button type="submit" class="btn btn-link text-danger p-0" onclick="return confirm('<?= lang('Main.xin_confirm_delete') ?>')"><i class="far fa-trash-alt"></i></button>
-                    </form>
                   </div>
                 <?php endforeach; ?>
               <?php else: ?>
@@ -244,22 +291,25 @@
                 </div>
               <?php endif; ?>
 
-            <?php endif; ?> <hr>
-            <h5 class="mb-3"><?= lang('Dashboard.dashboard_your_todos') ?></h5>
-            <h6 class="mb-3"><?= lang('Dashboard.dashboard_create_todo'); ?> (Create Task List)</h6>
+            <?php endif; ?>
+            <div class="my-4" style="height:1px;background:linear-gradient(to right, #e2e8f0, transparent);"></div>
+            <h5 class="mb-3 mt-4"><?= lang('Dashboard.dashboard_your_todos') ?></h5>
+            
             <?= form_open('erp/todo/add_todo', ['name' => 'add_todo_regular', 'autocomplete' => 'off']) ?>
             <input type="hidden" name="type" value="add_regular">
-            <div class="input-group mb-3">
-              <input type="text" name="regular_task_description" class="form-control" placeholder="<?= lang('Dashboard.dashboard_create_todo') ?>..." required>
+            <div class="input-group mb-2 shadow-sm" style="border-radius:8px;overflow:hidden;">
+              <input type="text" name="regular_task_description" class="form-control border-0 py-4 px-3" placeholder="<?= lang('Dashboard.dashboard_create_todo') ?>..." required style="height:50px;background:#fcfcfc;">
               <div class="input-group-append">
-                <button type="submit" class="btn btn-secondary"><i class="fa fa-plus"></i> <?= lang('Main.xin_add') ?></button>
+                <button type="submit" class="btn btn-primary px-4 font-weight-bold"><i class="fa fa-plus mr-1"></i> <?= lang('Main.xin_add') ?></button>
               </div>
             </div>
             <?= form_close() ?>
 
-            <button type="button" id="toggleRecurringForm" class="btn btn-info btn-sm mb-3">
-              <i id="toggleIcon" class="fa fa-plus"></i>
-            </button>
+            <div class="d-flex align-items-center mb-4">
+              <button type="button" id="toggleRecurringForm" class="btn btn-link btn-sm text-info p-0 font-weight-bold" style="text-decoration:none;">
+                <i id="toggleIcon" class="fa fa-plus-circle mr-1"></i> Tipe Recurring Task?
+              </button>
+            </div>
             <div id="recurringForm" style="display: none;">
               <?= form_open('erp/todo/add_todo', ['name' => 'add_todo_recurring', 'autocomplete' => 'off']) ?>
               <input type="hidden" name="type" value="add_recurring">
@@ -331,7 +381,7 @@
               <button type="submit" class="btn btn-secondary"><i class="fa fa-plus"></i> <?= lang('Main.xin_add') ?></button>
               <?= form_close() ?>
             </div>
-            <hr>
+            <div class="my-4" style="height:1px;background:linear-gradient(to right, #e2e8f0, transparent);"></div>
             <?php if (!empty($todo)): ?>
               <?php if (!empty($regular_todos)): ?>
                 <div class="d-flex justify-content-between align-items-center mb-3">
@@ -346,7 +396,7 @@
 
                 <div id="regular-todos-list-container">
                   <?php foreach ($regular_todos as $items): ?> 
-                    <div class="d-flex justify-content-between align-items-center mb-2">
+                    <div class="d-flex justify-content-between align-items-center todo-item-row mb-1 p-2">
                       <form method="POST" action="<?= site_url('erp/todo/update_item/' . $items['todo_item_id']) ?>" class="w-100">
                         <?= csrf_field() ?>
                         <label class="custom-control custom-checkbox mb-0 w-100 <?= $items['is_done'] ? 'done-task' : '' ?>">
@@ -359,7 +409,23 @@
                         </span>
                         </label>
                       </form>
-                      <div class="d-flex align-items-center" style="gap:6px;flex-shrink:0;margin-left:8px;">
+
+                      <div class="overlay-edit d-flex align-items-center">
+                        <a href="#!" class="btn btn-sm btn-icon btn-light-primary mr-1" onclick="openEditModal('<?= $items['todo_item_id'] ?>', '<?= addslashes($items['description']); ?>');" title="View Detail"><i class="feather icon-eye"></i></a>
+                        <a href="#!" class="btn btn-sm btn-icon btn-light-success mr-1" onclick="openEditModal('<?= $items['todo_item_id'] ?>', '<?= addslashes($items['description']); ?>');" title="Edit"><i class="feather icon-edit"></i></a>
+                        <a href="#!" class="btn btn-sm btn-icon btn-light-info mr-1" onclick="copyText(this, '<?= addslashes($items['description']); ?>');" title="Copy"><i class="feather icon-copy"></i></a>
+                        
+                        <form method="POST" action="<?= site_url('erp/todo/delete_todo') ?>" class="d-inline">
+                          <?= csrf_field() ?>
+                          <input type="hidden" name="_method" value="DELETE">
+                          <input type="hidden" name="field_id" value="<?= $items['todo_item_id'] ?>">
+                          <input type="hidden" name="page_default" value="<?= $pager ? $pager->getCurrentPage('default') : 1 ?>">
+                          <input type="hidden" name="page_employee" value="<?= $employee_pager ? $employee_pager->getCurrentPage('employee') : 1 ?>">
+                          <button type="submit" class="btn btn-sm btn-icon btn-light-danger" onclick="return confirm('<?= lang('Main.xin_confirm_delete') ?>')" title="Delete"><i class="feather icon-trash-2"></i></button>
+                        </form>
+                      </div>
+
+                      <div class="d-flex align-items-center ml-2" style="gap:6px;flex-shrink:0;">
                         <?php $p=(int)($items['priority']??2);$pc=[1=>'#ef4444',2=>'#f59e0b',3=>'#94a3b8'];$pl=[1=>'Tinggi',2=>'Normal',3=>'Rendah']; ?>
                         <div class="dropdown">
                           <span class="priority-dot-btn" data-toggle="dropdown" id="dot-<?= $items['todo_item_id'] ?>" data-item-id="<?= $items['todo_item_id'] ?>" title="<?= $pl[$p] ?>" style="width:14px;height:14px;border-radius:50%;background:<?= $pc[$p] ?> !important;display:inline-block;cursor:pointer;box-shadow:0 0 0 2px rgba(0,0,0,.12);flex-shrink:0;"></span>
@@ -370,20 +436,6 @@
                             <a class="dropdown-item d-flex align-items-center py-1 priority-item" href="#" data-item-id="<?= $items['todo_item_id'] ?>" data-priority="3"><span style="width:8px;height:8px;border-radius:50%;background:#94a3b8;display:inline-block;margin-right:6px;"></span>Rendah</a>
                           </div>
                         </div>
-                        <button type="button" class="btn copy-btn" onclick="copyText(this, '<?= addslashes($items['description']); ?>');">
-                          <i class="fa fa-copy"></i>
-                        </button>
-                        <button type="button" class="btn edit-todo-btn" onclick="openEditModal('<?= $items['todo_item_id'] ?>', '<?= addslashes($items['description']); ?>');" title="Edit">
-                          <i class="fa fa-pencil-alt"></i>
-                        </button>
-                        <form method="POST" action="<?= site_url('erp/todo/delete_todo') ?>" class="ml-2">
-                          <?= csrf_field() ?>
-                          <input type="hidden" name="_method" value="DELETE">
-                          <input type="hidden" name="field_id" value="<?= $items['todo_item_id'] ?>">
-                          <button type="submit" class="btn btn-link text-danger p-0" onclick="return confirm('<?= lang('Main.xin_confirm_delete') ?>')">
-                            <i class="far fa-trash-alt"></i>
-                          </button>
-                        </form>
                       </div>
                     </div>
                   <?php endforeach; ?>
@@ -392,7 +444,7 @@
               <?php if (!empty($recurring_todos)): ?>
                 <h6 class="mb-2"><?= lang('Dashboard.dashboard_recurring_todos'); ?></h6>
                 <?php foreach ($recurring_todos as $items): ?>
-                  <div class="d-flex justify-content-between align-items-center mb-2">
+                  <div class="d-flex justify-content-between align-items-center todo-item-row mb-1 p-2">
                     <form method="POST" action="<?= site_url('erp/todo/update_item/' . $items['todo_item_id']) ?>" class="w-100">
                       <?= csrf_field() ?>
                       <label class="custom-control custom-checkbox mb-0 w-100 <?= $items['is_done'] ? 'done-task' : '' ?>">
@@ -406,51 +458,37 @@
                         </span>
                       </label>
                     </form>
-                    <div class="d-flex align-items-center" style="gap:6px;flex-shrink:0;margin-left:8px;">
-                        <?php $p=(int)($items['priority']??2);$pc=[1=>'#ef4444',2=>'#f59e0b',3=>'#94a3b8'];$pl=[1=>'Tinggi',2=>'Normal',3=>'Rendah']; ?>
-                        <div class="dropdown">
-                          <span class="priority-dot-btn" data-toggle="dropdown" id="dot-<?= $items['todo_item_id'] ?>" data-item-id="<?= $items['todo_item_id'] ?>" title="<?= $pl[$p] ?>" style="width:14px;height:14px;border-radius:50%;background:<?= $pc[$p] ?> !important;display:inline-block;cursor:pointer;box-shadow:0 0 0 2px rgba(0,0,0,.12);flex-shrink:0;"></span>
-                          <div class="dropdown-menu dropdown-menu-left shadow-sm py-1" style="min-width:110px;font-size:12px;">
-                            <h6 class="dropdown-header py-1 px-2" style="font-size:10px;text-transform:uppercase;">Prioritas</h6>
-                            <a class="dropdown-item d-flex align-items-center py-1 priority-item" href="#" data-item-id="<?= $items['todo_item_id'] ?>" data-priority="1"><span style="width:8px;height:8px;border-radius:50%;background:#ef4444;display:inline-block;margin-right:6px;"></span>Tinggi</a>
-                            <a class="dropdown-item d-flex align-items-center py-1 priority-item" href="#" data-item-id="<?= $items['todo_item_id'] ?>" data-priority="2"><span style="width:8px;height:8px;border-radius:50%;background:#f59e0b;display:inline-block;margin-right:6px;"></span>Normal</a>
-                            <a class="dropdown-item d-flex align-items-center py-1 priority-item" href="#" data-item-id="<?= $items['todo_item_id'] ?>" data-priority="3"><span style="width:8px;height:8px;border-radius:50%;background:#94a3b8;display:inline-block;margin-right:6px;"></span>Rendah</a>
-                          </div>
-                        </div>
-                      <button type="button" class="btn copy-btn" onclick="copyText(this, '<?= addslashes($items['description']); ?>');">
-                        <i class="fa fa-copy"></i>
-                      </button>
-                      <button type="button" class="btn edit-todo-btn" onclick="openEditModal('<?= $items['todo_item_id'] ?>', '<?= addslashes($items['description']); ?>');" title="Edit">
-                        <i class="fa fa-pencil-alt"></i>
-                      </button>
-                      <form method="POST" action="<?= site_url('erp/todo/delete_todo') ?>" class="ml-2">
+
+                    <div class="overlay-edit d-flex align-items-center">
+                      <a href="#!" class="btn btn-sm btn-icon btn-light-primary mr-1" onclick="openEditModal('<?= $items['todo_item_id'] ?>', '<?= addslashes($items['description']); ?>');" title="View Detail"><i class="feather icon-eye"></i></a>
+                      <a href="#!" class="btn btn-sm btn-icon btn-light-success mr-1" onclick="openEditModal('<?= $items['todo_item_id'] ?>', '<?= addslashes($items['description']); ?>');" title="Edit"><i class="feather icon-edit"></i></a>
+                      <a href="#!" class="btn btn-sm btn-icon btn-light-info mr-1" onclick="copyText(this, '<?= addslashes($items['description']); ?>');" title="Copy"><i class="feather icon-copy"></i></a>
+                      
+                      <form method="POST" action="<?= site_url('erp/todo/delete_todo') ?>" class="d-inline">
                         <?= csrf_field() ?>
                         <input type="hidden" name="_method" value="DELETE">
                         <input type="hidden" name="field_id" value="<?= $items['todo_item_id'] ?>">
-                        <button type="submit" class="btn btn-link text-danger p-0" onclick="return confirm('<?= lang('Main.xin_confirm_delete') ?>')">
-                          <i class="far fa-trash-alt"></i>
-                        </button>
+                        <input type="hidden" name="page_default" value="<?= $pager ? $pager->getCurrentPage('default') : 1 ?>">
+                        <input type="hidden" name="page_employee" value="<?= $employee_pager ? $employee_pager->getCurrentPage('employee') : 1 ?>">
+                        <button type="submit" class="btn btn-sm btn-icon btn-light-danger" onclick="return confirm('<?= lang('Main.xin_confirm_delete') ?>')" title="Delete"><i class="feather icon-trash-2"></i></button>
                       </form>
+                    </div>
+
+                    <div class="d-flex align-items-center ml-2" style="gap:6px;flex-shrink:0;">
+                      <?php $p=(int)($items['priority']??2);$pc=[1=>'#ef4444',2=>'#f59e0b',3=>'#94a3b8'];$pl=[1=>'Tinggi',2=>'Normal',3=>'Rendah']; ?>
+                      <div class="dropdown">
+                        <span class="priority-dot-btn" data-toggle="dropdown" id="dot-<?= $items['todo_item_id'] ?>" data-item-id="<?= $items['todo_item_id'] ?>" title="<?= $pl[$p] ?>" style="width:14px;height:14px;border-radius:50%;background:<?= $pc[$p] ?> !important;display:inline-block;cursor:pointer;box-shadow:0 0 0 2px rgba(0,0,0,.12);flex-shrink:0;"></span>
+                        <div class="dropdown-menu dropdown-menu-left shadow-sm py-1" style="min-width:110px;font-size:12px;">
+                          <h6 class="dropdown-header py-1 px-2" style="font-size:10px;text-transform:uppercase;">Prioritas</h6>
+                          <a class="dropdown-item d-flex align-items-center py-1 priority-item" href="#" data-item-id="<?= $items['todo_item_id'] ?>" data-priority="1"><span style="width:8px;height:8px;border-radius:50%;background:#ef4444;display:inline-block;margin-right:6px;"></span>Tinggi</a>
+                          <a class="dropdown-item d-flex align-items-center py-1 priority-item" href="#" data-item-id="<?= $items['todo_item_id'] ?>" data-priority="2"><span style="width:8px;height:8px;border-radius:50%;background:#f59e0b;display:inline-block;margin-right:6px;"></span>Normal</a>
+                          <a class="dropdown-item d-flex align-items-center py-1 priority-item" href="#" data-item-id="<?= $items['todo_item_id'] ?>" data-priority="3"><span style="width:8px;height:8px;border-radius:50%;background:#94a3b8;display:inline-block;margin-right:6px;"></span>Rendah</a>
+                        </div>
+                      </div>
                     </div>
                   </div>
                 <?php endforeach; ?>
               <?php endif; ?>
-              <div class="d-flex justify-content-between align-items-center mt-4 flex-wrap gap-2">
-                <form method="get" class="d-flex align-items-center gap-2">
-                  <label for="perPage" class="form-label mb-0 me-2">Items per page: </label>
-                  <select name="perPage" id="perPage" class="form-select form-select-sm w-auto" onchange="this.form.submit()">
-                    <?php foreach ([5, 10, 25, 50] as $option): ?>
-                      <option value="<?= $option ?>" <?= $perPage == $option ? 'selected' : '' ?>>
-                        <?= $option ?>
-                      </option>
-                    <?php endforeach; ?>
-                  </select>
-
-                  <?php if (!empty($query['employee_id'])): ?>
-                    <input type="hidden" name="employee_id" value="<?= esc($query['employee_id']) ?>">
-                  <?php endif; ?>
-                </form>
-              </div>
 
               <div class="mt-4 d-flex justify-content-center">
                 <?= $pager->links('default', 'custom_pagination') ?>
@@ -540,6 +578,31 @@
       background: #f1f5f9;
       color: #4680ff;
     }
+
+    /* Hover Action Styles */
+    .todo-item-row {
+      position: relative;
+      transition: all 0.2s ease;
+      border-radius: 6px;
+    }
+    .todo-item-row:hover {
+      background-color: #f8fafc;
+    }
+    .overlay-edit {
+      opacity: 0;
+      visibility: hidden;
+      transition: all 0.2s ease;
+    }
+    .todo-item-row:hover .overlay-edit {
+      opacity: 1 !important;
+      visibility: visible !important;
+    }
+    .btn-light-primary { background: #eef2ff; color: #4680ff; border: none; }
+    .btn-light-success { background: #f0fdf4; color: #22c55e; border: none; }
+    .btn-light-danger { background: #fef2f2; color: #ef4444; border: none; }
+    .btn-light-info { background: #f0f9ff; color: #00b8d9; border: none; }
+    .btn-light-warning { background: #fffbeb; color: #f59e0b; border: none; }
+    .btn-icon { width: 32px; height: 32px; display: inline-flex; align-items: center; justify-content: center; padding: 0; }
   </style>
   <style>
     .priority-dot-btn {
@@ -587,6 +650,8 @@
           <div class="modal-body">
             <input type="hidden" name="employee_id" value="<?= isset($selected_employee['user_id']) ? $selected_employee['user_id'] : '' ?>">
             <input type="hidden" name="todo_item_id" id="transfer_todo_item_id" value="">
+            <input type="hidden" name="page_default" value="<?= $pager ? $pager->getCurrentPage('default') : 1 ?>">
+            <input type="hidden" name="page_employee" value="<?= $employee_pager ? $employee_pager->getCurrentPage('employee') : 1 ?>">
             <div class="mb-3">
               <label for="transfer_user_id" class="form-label">Pilih User</label>
               <select name="transfer_user_id" id="transfer_user_id" class="form-select" required>

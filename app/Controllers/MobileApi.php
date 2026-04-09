@@ -2819,20 +2819,20 @@ class MobileApi extends ResourceController
             $pending_count = $total_count - $completed_count;
             $completed_today_count = (clone $base_builder)
                 ->where('is_done', 1)
-                ->where('DATE(completed_at)', date('Y-m-d'))
+                ->where('DATE(done_at)', date('Y-m-d'))
                 ->countAllResults();
 
             // Select data
             $builder = $db->table('ci_todo_items')
-                ->select('todo_item_id, user_id, description, description as item_name, is_done, is_done as status, is_recurring, created_at, completed_at, priority')
+                ->select('todo_item_id, user_id, description, description as item_name, is_done, is_done as status, is_recurring, created_at, done_at as completed_at, priority')
                 ->where('user_id', $user_id)
                 ->where('yeeted_at', null);
 
             if ($date) {
                 // Filter for Worklog: completed at specific date
                 $builder->where('is_done', 1)
-                    ->where('DATE(completed_at)', $date)
-                    ->orderBy('completed_at', 'DESC');
+                    ->where('DATE(done_at)', $date)
+                    ->orderBy('done_at', 'DESC');
             } else {
                 // Default for Todo List Page
                 $builder->orderBy('is_done', 'ASC')
@@ -2916,8 +2916,10 @@ class MobileApi extends ResourceController
             $new_status = $todo['is_done'] == 1 ? 0 : 1;
             $update_data = ['is_done' => $new_status];
             if ($new_status == 1) {
-                $update_data['completed_at'] = date('Y-m-d H:i:s');
+                $update_data['done_at'] = date('Y-m-d H:i:s');
+                $update_data['completed_at'] = date('Y-m-d H:i:s'); // Keep synced if column exists
             } else {
+                $update_data['done_at'] = null;
                 $update_data['completed_at'] = null;
             }
             $db->table('ci_todo_items')->where('todo_item_id', $todo_id)->update($update_data);

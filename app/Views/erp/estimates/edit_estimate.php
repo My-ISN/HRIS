@@ -77,32 +77,31 @@ $estimate_date   = $get_invoice['estimate_date']   ?? '';
                 <div class="col-md-12">
                     <div class="form-group">
                         <div class="d-flex align-items-center justify-content-between mb-2">
-                          <label class="mb-0" style="font-size:12px;font-weight:700;color:#6366f1;letter-spacing:.5px;text-transform:uppercase"><i class="fas fa-magic mr-1"></i> Quick Add Job Desk</label>
+                          <label class="mb-0" style="font-size:12px;font-weight:700;color:#6366f1;letter-spacing:.5px;text-transform:uppercase"><i class="fas fa-magic mr-1"></i> Quick Add Todolist</label>
                           <span style="font-size:11px;color:#94a3b8">Klik untuk isi baris kosong</span>
                         </div>
-                        <div class="input-group input-group-sm mb-2" style="max-width:280px">
+                        <div class="input-group input-group-sm mb-2" style="max-width:320px">
                           <div class="input-group-prepend"><span class="input-group-text" style="background:#f8fafc;border-color:#e2e8f0"><i class="feather icon-search" style="font-size:12px;color:#94a3b8"></i></span></div>
-                          <input type="text" id="qjd_search" class="form-control form-control-sm" placeholder="Cari job desk..." style="border-color:#e2e8f0;font-size:12px">
+                          <input type="text" id="qjd_search" class="form-control form-control-sm" placeholder="Cari todolist..." style="border-color:#e2e8f0;font-size:12px">
+                          <div class="input-group-append">
+                            <button type="button" id="qjd_add_all" class="btn btn-sm btn-light-primary" title="Masukkan semua hasil pencarian" style="border-color:#e2e8f0;border-left:none;display:flex;align-items:center;gap:4px;font-size:11px;font-weight:700">
+                              <i class="feather icon-plus-circle" style="font-size:14px"></i> ALL
+                            </button>
+                          </div>
                         </div>
                         <div id="qjd_pills" style="display:flex;flex-wrap:wrap;gap:6px;max-height:140px;overflow-y:auto;padding:4px 0">
                           <?php
                             $jdc=['#6366f1','#0ea5e9','#10b981','#f59e0b','#ef4444','#8b5cf6','#ec4899','#14b8a6','#f97316','#64748b'];
                             $ci=0;
-                            if(isset($job_desks)&&!empty($job_desks)) foreach($job_desks as $job):
+                            if(isset($todos)&&!empty($todos)) foreach($todos as $todo):
                               $col=$jdc[$ci%count($jdc)];$ci++;
-                              $ttl=htmlspecialchars($job['event_title']);
+                              $ttl=htmlspecialchars($todo['description']);
                           ?>
                           <button type="button" class="qjd-pill" data-value="<?=$ttl?>"
                             style="background:<?=$col?>12;border:1.5px solid <?=$col?>44;color:<?=$col?>;border-radius:20px;padding:4px 12px;font-size:11.5px;font-weight:600;cursor:pointer;white-space:nowrap;outline:none"
                             onmouseover="this.style.background='<?=$col?>28'" onmouseout="this.style.background='<?=$col?>12'"><?=$ttl?></button>
                           <?php endforeach; ?>
                         </div>
-                        <select id="quick_job_desk_selector" style="display:none">
-                          <option value=""></option>
-                          <?php if(isset($job_desks)&&!empty($job_desks)) foreach($job_desks as $job): ?>
-                            <option value="<?=htmlspecialchars($job['event_title'])?>"><?=htmlspecialchars($job['event_title'])?></option>
-                          <?php endforeach; ?>
-                        </select>
                     </div>
                 </div>
             </div>
@@ -118,7 +117,7 @@ $estimate_date   = $get_invoice['estimate_date']   ?? '';
                       <div class="xin-item-row d-flex align-items-center mb-2" data-item-id="<?= $item['estimate_item_id'] ?>">
                         <div class="xin-num" style="width:32px;height:32px;min-width:32px;flex-shrink:0;background:linear-gradient(135deg,#6366f1,#818cf8);color:#fff;border-radius:8px;display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:700"><?= $i ?></div>
                         <input type="hidden" name="item[<?= $item['estimate_item_id'] ?>]" value="<?= $item['estimate_item_id'] ?>">
-                        <input type="text" class="form-control item_name mx-2" name="eitem_name[<?= $item['estimate_item_id'] ?>]" value="<?= $item['item_name'] ?>" placeholder="✏️ Deskripsi pekerjaan..." style="flex:1;min-width:0;border-color:#e2e8f0;border-radius:8px;font-size:13px">
+                        <input type="text" class="form-control item_name mx-2" name="eitem_name[<?= $item['estimate_item_id'] ?>]" value="<?= $item['item_name'] ?>" placeholder="✏️ Deskripsi pekerjaan / todolist..." style="flex:1;min-width:0;border-color:#e2e8f0;border-radius:8px;font-size:13px">
                         <button type="button" class="btn btn-sm btn-light-danger remove-existing-item" data-record-id="<?= uencode($item['estimate_item_id']) ?>" style="width:34px;height:34px;min-width:34px;flex-shrink:0;padding:0;display:flex;align-items:center;justify-content:center;border-radius:8px">
                           <i class="feather icon-trash-2" style="font-size:14px"></i>
                         </button>
@@ -158,15 +157,13 @@ $(document).ready(function(){
 
   // ── Pills ────────────────────────────────────────────────────────────────
   $('#qjd_search').on('input', function(){
-    var q = this.value.toLowerCase();
-    $('.qjd-pill').each(function(){ $(this).toggle($(this).data('value').toLowerCase().includes(q) && !$(this).data('used')); });
+    refreshPills();
   });
 
-  $('.qjd-pill').on('click', function(){
-    var val = $(this).data('value');
-    $(this).hide().data('used', true);
-    fillOrAddRow(val);
+  $('#qjd_add_all').on('click', function(){
+    addAllTodos();
   });
+
 
   function fillOrAddRow(val){
     // Coba isi baris kosong
@@ -178,13 +175,30 @@ $(document).ready(function(){
     refreshPills();
   }
 
+  function addAllTodos(){
+    $('.qjd-pill:visible').each(function(){
+      var val = $(this).data('value');
+      fillOrAddRow(val);
+    });
+  }
+
   function refreshPills(){
     var used = [];
+    var q = $('#qjd_search').val().toLowerCase();
     $('.item_name:visible').each(function(){ if($(this).val().trim()) used.push($(this).val().trim().toLowerCase()); });
+    
     $('.qjd-pill').each(function(){
       var v = $(this).data('value').trim().toLowerCase();
       var isUsed = used.some(function(u){ return u===v||u.indexOf(v)!==-1||v.indexOf(u)!==-1; });
-      if(isUsed){ $(this).hide().data('used',true); } else { $(this).data('used',false).show(); }
+      var matchesSearch = v.includes(q);
+      
+      if(isUsed){ 
+        $(this).hide().data('used', true); 
+      } else {
+        $(this).data('used', false);
+        if(matchesSearch) $(this).show();
+        else $(this).hide();
+      }
     });
   }
 
@@ -193,8 +207,8 @@ $(document).ready(function(){
     var num = getAllRows().length + 1;
     var $row = $('<div>',{'class':'xin-item-row d-flex align-items-center mb-2','data-new':'1'});
     var $num = $('<div>',{'class':'xin-num','text':num}).css({width:'32px',height:'32px',minWidth:'32px',flexShrink:'0',background:'linear-gradient(135deg,#6366f1,#818cf8)',color:'#fff',borderRadius:'8px',display:'flex',alignItems:'center',justifyContent:'center',fontSize:'12px',fontWeight:'700'});
-    var $inp = $('<input>',{type:'text','class':'form-control item_name mx-2',name:'item_name[]',placeholder:'✏️ Deskripsi pekerjaan...',value:val||''}).css({flex:'1',minWidth:'0',borderColor:'#e2e8f0',borderRadius:'8px',fontSize:'13px'});
-    var $del = $('<button>',{type:'button','class':'btn btn-sm btn-light-danger'}).css({width:'34px',height:'34px',minWidth:'34px',flexShrink:'0',padding:'0',display:'flex',alignItems:'center',justifyContent:'center',borderRadius:'8px'}).html('<i class="feather icon-trash-2" style="font-size:14px"></i>').on('click',function(){ $(this).closest('.xin-item-row').remove(); renumber(); refreshPills(); });
+    var $inp = $('<input>',{type:'text','class':'form-control item_name mx-2',name:'item_name[]',placeholder:'✏️ Deskripsi pekerjaan / todolist...',value:val||''}).css({flex:'1',minWidth:'0',borderColor:'#e2e8f0',borderRadius:'8px',fontSize:'13px'});
+    var $del = $('<button>',{type:'button','class':'btn btn-sm btn-light-danger xin-del-btn'}).css({width:'34px',height:'34px',minWidth:'34px',flexShrink:'0',padding:'0',display:'flex',alignItems:'center',justifyContent:'center',borderRadius:'8px'}).html('<i class="feather icon-trash-2" style="font-size:14px"></i>');
     $row.append($num,$inp,$del);
     $('#xin-new-items').append($row);
     if(!val) $inp.focus();
@@ -209,8 +223,11 @@ $(document).ready(function(){
   }
 
   function renumber(){
-    getAllRows().each(function(i){
+    var $rows = getAllRows();
+    $rows.each(function(i){
       $(this).find('.xin-num').text(i+1);
+      var $del = $(this).find('.btn-light-danger'); // Finds existing or new del btn
+      $del.css({opacity:'1','pointer-events':'auto'});
     });
   }
 
@@ -231,8 +248,55 @@ $(document).ready(function(){
     });
   });
 
+  // New items delete listener
+  $(document).on('click', '.xin-del-btn', function(){
+    var $rows = getAllRows();
+    if($rows.length > 1){
+      $(this).closest('.xin-item-row').remove();
+    } else {
+      $(this).closest('.xin-item-row').find('.item_name').val('');
+    }
+    renumber();
+    refreshPills();
+  });
+
   // Init
   renumber();
   refreshPills();
+
+  // ── Date Change Ajax ──────────────────────────────────────────────────────
+  $('input[name="estimate_date"]').on('change input', function(){
+    var date = $(this).val();
+    $.ajax({
+      url: '<?= site_url("erp/estimates/get_completed_todos") ?>',
+      type: 'POST',
+      data: {
+        date: date,
+        <?= csrf_token() ?>: '<?= csrf_hash() ?>'
+      },
+      success: function(res) {
+        var pillsHtml = '';
+        var colors = ['#6366f1','#0ea5e9','#10b981','#f59e0b','#ef4444','#8b5cf6','#ec4899','#14b8a6','#f97316','#64748b'];
+        
+        if (res.length > 0) {
+          res.forEach(function(item, i) {
+            var col = colors[i % colors.length];
+            var ttl = item.description;
+            pillsHtml += '<button type="button" class="qjd-pill" data-value="'+ttl+'" ' +
+              'style="background:'+col+'12;border:1.5px solid '+col+'44;color:'+col+';border-radius:20px;padding:4px 12px;font-size:11.5px;font-weight:600;cursor:pointer;white-space:nowrap;outline:none" ' +
+              'onmouseover="this.style.background=\''+col+'28\'" onmouseout="this.style.background=\''+col+'12\'">'+ttl+'</button> ';
+          });
+        }
+        $('#qjd_pills').html(pillsHtml);
+        refreshPills();
+      }
+    });
+  });
+
+  // Re-bind dynamically created pills
+  $(document).on('click', '.qjd-pill', function(){
+    var val = $(this).data('value');
+    fillOrAddRow(val);
+  });
 });
 </script>
