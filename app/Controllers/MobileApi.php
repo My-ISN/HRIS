@@ -287,7 +287,7 @@ class MobileApi extends ResourceController
     public function register_biometric()
     {
         $identifier = trim($this->request->getPost('identifier'));
-        if (str_starts_with($identifier, '@')) {
+        if (substr($identifier, 0, 1) === '@') {
             $identifier = substr($identifier, 1);
         }
         $password   = trim($this->request->getPost('password'));
@@ -319,9 +319,6 @@ class MobileApi extends ResourceController
 
     public function login_biometric()
     {
-        error_reporting(0);
-        ini_set('display_errors', '0');
-
         try {
             $token = $this->request->getPost('biometric_token');
 
