@@ -8,6 +8,6 @@ class AppVersionModel extends Model
 {
     protected $table = 'ci_app_versions';
     protected $primaryKey = 'id';
-    protected $allowedFields = ['version', 'link', 'force_update', 'app_size', 'notes', 'created_at', 'updated_at'];
+    protected $allowedFields = ['version', 'link', 'force_update', 'app_size', 'notes', 'gdrive_file_id', 'created_at', 'updated_at'];
     protected $useTimestamps = true;
 }
