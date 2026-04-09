@@ -115,7 +115,8 @@
                     -->
                   </div>
                   <div class="row">
-                    <div class="col-md-12">
+                    <!-- Column 1: Quick Add Todolist -->
+                    <div class="col-md-6" style="border-right: 1px dashed #e2e8f0;">
                         <div class="form-group mb-2">
                           <div class="d-flex align-items-center justify-content-between mb-2">
                             <label class="mb-0" style="font-size:12px;font-weight:700;color:#6366f1;letter-spacing:.5px;text-transform:uppercase"><i class="fas fa-magic mr-1"></i> Quick Add Todolist</label>
@@ -139,6 +140,31 @@
                                 $ttl=htmlspecialchars($todo['description']);
                             ?>
                             <button type="button" class="qjd-pill" data-value="<?=$ttl?>"
+                              style="background:<?=$col?>12;border:1.5px solid <?=$col?>44;color:<?=$col?>;border-radius:20px;padding:4px 12px;font-size:11.5px;font-weight:600;cursor:pointer;white-space:nowrap;outline:none"
+                              onmouseover="this.style.background='<?=$col?>28'" onmouseout="this.style.background='<?=$col?>12'"><?=$ttl?></button>
+                            <?php endforeach; ?>
+                          </div>
+                        </div>
+                    </div>
+
+                    <!-- Column 2: Quick Add Job Desk -->
+                    <div class="col-md-6">
+                        <div class="form-group mb-2">
+                          <div class="d-flex align-items-center justify-content-between mb-2">
+                            <label class="mb-0" style="font-size:12px;font-weight:700;color:#10b981;letter-spacing:.5px;text-transform:uppercase"><i class="fas fa-briefcase mr-1"></i> Quick Add Jobdesk</label>
+                          </div>
+                          <div class="input-group input-group-sm mb-2" style="max-width:320px">
+                            <div class="input-group-prepend"><span class="input-group-text" style="background:#f8fafc;border-color:#e2e8f0"><i class="feather icon-search" style="font-size:12px;color:#94a3b8"></i></span></div>
+                            <input type="text" id="jobdesk_search" class="form-control form-control-sm" placeholder="Cari jobdesk..." style="border-color:#e2e8f0;font-size:12px">
+                          </div>
+                          <div id="jobdesk_pills" style="display:flex;flex-wrap:wrap;gap:6px;max-height:140px;overflow-y:auto;padding:4px 0">
+                            <?php
+                              $ci=0;
+                              foreach($job_desks as $job):
+                                $col=$jdc[$ci%count($jdc)];$ci++;
+                                $ttl=htmlspecialchars($job['event_title']);
+                            ?>
+                            <button type="button" class="jobdesk-pill" data-value="<?=$ttl?>"
                               style="background:<?=$col?>12;border:1.5px solid <?=$col?>44;color:<?=$col?>;border-radius:20px;padding:4px 12px;font-size:11.5px;font-weight:600;cursor:pointer;white-space:nowrap;outline:none"
                               onmouseover="this.style.background='<?=$col?>28'" onmouseout="this.style.background='<?=$col?>12'"><?=$ttl?></button>
                             <?php endforeach; ?>
@@ -199,6 +225,9 @@ $(document).ready(function(){
   $('#qjd_search').on('input', function(){
     refreshPills();
   });
+  $('#jobdesk_search').on('input', function(){
+    refreshPills();
+  });
 
   $('#qjd_add_all').on('click', function(){
     addAllTodos();
@@ -223,22 +252,39 @@ $(document).ready(function(){
 
   function refreshPills(){
     var used = [];
-    var q = $('#qjd_search').val().toLowerCase();
-    $('.item_name').each(function(){ if($(this).val().trim()) used.push($(this).val().trim().toLowerCase()); });
+    var q_todo = $('#qjd_search').val().toLowerCase();
+    var q_job = $('#jobdesk_search').val().toLowerCase();
     
+    $('.item_name').each(function(){ 
+      if($(this).val().trim()) used.push($(this).val().trim().toLowerCase()); 
+    });
+    
+    // Todo Pills
     $('.qjd-pill').each(function(){
       var v = $(this).data('value').trim().toLowerCase();
-      var isUsed = used.some(function(u){ return u===v||u.indexOf(v)!==-1||v.indexOf(u)!==-1; });
-      var matchesSearch = v.includes(q);
+      var isUsed = used.some(function(u){ return u===v||u.includes(v)||v.includes(u); });
+      var matchesSearch = v.includes(q_todo);
       
-      if(isUsed){ 
-        $(this).hide().data('used', true); 
-      } else {
-        $(this).data('used', false);
+      if(isUsed){ $(this).hide(); } 
+      else {
         if(matchesSearch) $(this).show();
         else $(this).hide();
       }
     });
+
+    // Jobdesk Pills
+    $('.jobdesk-pill').each(function(){
+      var v = $(this).data('value').trim().toLowerCase();
+      var isUsed = used.some(function(u){ return u===v||u.includes(v)||v.includes(u); });
+      var matchesSearch = v.includes(q_job);
+      
+      if(isUsed){ $(this).hide(); } 
+      else {
+        if(matchesSearch) $(this).show();
+        else $(this).hide();
+      }
+    }
+  );
   }
 
   // ── Add Row ───────────────────────────────────────────────────────────────
@@ -315,6 +361,10 @@ $(document).ready(function(){
 
   // Re-bind dynamically created pills
   $(document).on('click', '.qjd-pill', function(){
+    var val = $(this).data('value');
+    fillOrAddRow(val);
+  });
+  $(document).on('click', '.jobdesk-pill', function(){
     var val = $(this).data('value');
     fillOrAddRow(val);
   });

@@ -326,6 +326,14 @@ public function project_estimates()
                            ->findAll();
         
         $data['todos'] = $todos; // Pass to View
+
+        // FETCH JOB DESKS (Events)
+        $UsersDetailsModel = new \App\Models\UsersDetailsModel();
+        $EventsModel = new \App\Models\EventsModel();
+        $user_detail = $UsersDetailsModel->where('user_id', $usession['sup_user_id'])->first();
+        $designation_id = $user_detail['designation_id'] ?? 0;
+        
+        $data['job_desks'] = $EventsModel->where('designation_id', $designation_id)->findAll();
         // ------------------------------------------------
 
         $data['title'] = lang('Main.xin_create_new_estimate') . ' | ' . $xin_system['application_name'];
@@ -458,7 +466,14 @@ public function project_estimates()
         
         $data['todos'] = $todos;
 
-        // [3] PREPARE VIEW
+        // FETCH JOB DESKS (Events)
+        $UsersDetailsModel = new \App\Models\UsersDetailsModel();
+        $EventsModel = new \App\Models\EventsModel();
+        $user_detail = $UsersDetailsModel->where('user_id', $usession['sup_user_id'])->first();
+        $designation_id = $user_detail['designation_id'] ?? 0;
+        
+        $data['job_desks'] = $EventsModel->where('designation_id', $designation_id)->findAll();
+        // ------------------------------------------------
         $data['title'] = lang('Main.xin_edit_estimate') . ' | ' . $xin_system['application_name'];
         $data['path_url'] = 'create_estimates';
         $data['breadcrumbs'] = lang('Main.xin_edit_estimate');
