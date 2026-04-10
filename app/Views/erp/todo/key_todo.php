@@ -285,9 +285,19 @@
                 <div class="alert alert-light"><?= lang('Dashboard.dashboard_no_todo_found') ?></div>
               <?php endif; ?>
 
-              <?php if (!empty($employee_pager)): ?>
-                <div class="mt-3 d-flex justify-content-center">
-                  <?= $employee_pager->links('employee', 'custom_pagination') ?>
+              <?php if (!empty($employee_pager)): 
+                $currentPage_e = $employee_pager->getCurrentPage('employee');
+                $total_e = $employee_pager->getTotal('employee');
+                $start_e = ($currentPage_e - 1) * $perPage + 1;
+                $end_e = min($currentPage_e * $perPage, $total_e);
+              ?>
+                <div class="row align-items-center mt-3">
+                  <div class="col-md-6 text-muted" style="font-size: 13px;">
+                    Showing <?= $start_e ?> to <?= $end_e ?> of <?= $total_e ?> entries
+                  </div>
+                  <div class="col-md-6 d-flex justify-content-end">
+                    <?= $employee_pager->links('employee', 'datatables_pagination') ?>
+                  </div>
                 </div>
               <?php endif; ?>
 
@@ -490,9 +500,21 @@
                 <?php endforeach; ?>
               <?php endif; ?>
 
-              <div class="mt-4 d-flex justify-content-center">
-                <?= $pager->links('default', 'custom_pagination') ?>
-              </div>
+              <?php if ($pager->getPageCount() > 0): 
+                $currentPage = $pager->getCurrentPage('default');
+                $total = $todo_total;
+                $start = ($currentPage - 1) * $perPage + 1;
+                $end = min($currentPage * $perPage, $total);
+              ?>
+                <div class="row align-items-center mt-4">
+                  <div class="col-md-6 text-muted" style="font-size: 13px;">
+                    Showing <?= $start ?> to <?= $end ?> of <?= $total ?> entries
+                  </div>
+                  <div class="col-md-6 d-flex justify-content-end">
+                    <?= $pager->links('default', 'datatables_pagination') ?>
+                  </div>
+                </div>
+              <?php endif; ?>
             <?php else: ?>
               <div class="alert alert-light"><?= lang('Dashboard.dashboard_no_tasks') ?></div>
             <?php endif; ?>

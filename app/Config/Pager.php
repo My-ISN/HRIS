@@ -25,6 +25,7 @@ class Pager extends BaseConfig
 		'default_simple' => 'CodeIgniter\Pager\Views\default_simple',
 		'default_head'   => 'CodeIgniter\Pager\Views\default_head',
 		'custom_pagination' => 'Pager/custom_pagination',
+		'datatables_pagination' => 'Pager/datatables_pagination',
 		'bootstrap_full' => 'Pager/bootstrap_full',
 	];
 
