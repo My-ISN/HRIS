@@ -49,6 +49,8 @@ class MobileMaintenance implements FilterInterface
                 'mobileapi/login_biometric',
                 'mobileapi/register',
                 'mobileapi/register_biometric',
+                'mobileapi/send_otp',
+                'mobileapi/verify_otp',
                 'mobileapi/google_login',
                 'mobileapi/status',
                 'mobileapi/app_version',

@@ -523,7 +523,7 @@ if ($usession) {
 					})
 				})
 
-			setTimeout(notifyUnseenTodos, 15000);
+			setTimeout(notifyUnseenTodos, 60000);
 		}
 
 		notifyUnseenTodos();
@@ -571,7 +571,7 @@ if ($usession) {
 				})
 				.catch(err => console.error("Error polling global chat:", err));
 
-			setTimeout(checkGlobalUnreadMessages, 2000);
+			setTimeout(checkGlobalUnreadMessages, 10000);
 		}
 
 		checkGlobalUnreadMessages();

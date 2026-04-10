@@ -195,7 +195,6 @@ class MobileApi extends ResourceController
 
     public function register()
     {
-        // Prevent PHP errors from polluting the JSON output
         error_reporting(0);
         ini_set('display_errors', '0');
 
@@ -203,15 +202,20 @@ class MobileApi extends ResourceController
             $validation = \Config\Services::validation();
             $db = \Config\Database::connect();
 
+            $regMethod = $this->request->getPost('registration_method') ?? 'phone';
+
             $rules = [
-                'first_name' => 'required',
-                'last_name'  => 'required',
+                'full_name'  => 'required',
                 'username'   => 'required|is_unique[ci_erp_users.username]',
                 'email'      => 'required|valid_email|is_unique[ci_erp_users.email]',
                 'password'   => 'required|min_length[6]',
-                'contact_number' => 'required',
                 'gender'     => 'required'
             ];
+
+            // Contact number is required only for phone registration
+            if ($regMethod === 'phone') {
+                $rules['contact_number'] = 'required';
+            }
 
             if (!$this->validate($rules)) {
                 return $this->respond([
@@ -220,15 +224,33 @@ class MobileApi extends ResourceController
                 ], 400);
             }
 
-            $firstName = strtoupper($this->request->getPost('first_name'));
-            $lastName  = strtoupper($this->request->getPost('last_name'));
+            $contact = $this->request->getPost('contact_number') ?? '';
+
+            // Check OTP only if registration method is 'phone'
+            if ($regMethod === 'phone') {
+                $otpCheck = $db->table('ci_mobile_otp')
+                    ->where('phone_number', $contact)
+                    ->where('is_verified', 1)
+                    ->get()->getRowArray();
+
+                if (!$otpCheck) {
+                    return $this->respond([
+                        'status' => false,
+                        'message' => 'Nomor telepon belum diverifikasi.'
+                    ], 403);
+                }
+            }
+
+            $fullName = trim($this->request->getPost('full_name'));
+            $nameParts = explode(' ', $fullName, 2);
+            $firstName = strtoupper($nameParts[0]);
+            $lastName = strtoupper($nameParts[1] ?? $nameParts[0]);
+
             $username  = $this->request->getPost('username');
             $password  = password_hash($this->request->getPost('password'), PASSWORD_BCRYPT);
-            $contact   = $this->request->getPost('contact_number');
             $gender    = $this->request->getPost('gender');
             $email     = $this->request->getPost('email');
 
-            // Handle Profile Photo Upload
             $photoName = 'default/default_formal.webp';
             $file = $this->request->getFile('profile_photo');
             if ($file && $file->isValid() && !$file->hasMoved()) {
@@ -248,13 +270,19 @@ class MobileApi extends ResourceController
                 'user_role_id'   => 21,
                 'company_id'     => 2,
                 'company_name'   => 'Default Company 2',
-                'profile_photo'   => $photoName,
+                'profile_photo'  => $photoName,
                 'is_active'      => 1,
                 'created_at'     => date('Y-m-d H:i:s')
             ];
 
             if ($db->table('ci_erp_users')->insert($data)) {
                 $insertID = $db->insertID();
+                
+                // Clean up OTP if used
+                if ($regMethod === 'phone' && !empty($contact)) {
+                    $db->table('ci_mobile_otp')->where('phone_number', $contact)->delete();
+                }
+
                 return $this->respond([
                     'status' => true,
                     'message' => 'Registrasi berhasil!',
@@ -265,22 +293,179 @@ class MobileApi extends ResourceController
                         'username' => $username,
                         'hp' => $contact,
                         'level' => 'customer',
-                        'role_name' => 'Staff', // Default for new registration
+                        'role_name' => 'Customer',
                         'profile_photo' => $photoName
                     ]
                 ], 200);
             } else {
-                $error = $db->error();
-                return $this->respond([
-                    'status' => false,
-                    'message' => 'Gagal simpan ke database: ' . $error['message']
-                ], 500);
+                return $this->respond(['status' => false, 'message' => 'Gagal simpan ke database'], 500);
             }
         } catch (\Exception $e) {
+            return $this->respond(['status' => false, 'message' => 'Internal Server Error: ' . $e->getMessage()], 500);
+        }
+    }
+
+    public function send_otp()
+    {
+        try {
+            $phone = trim($this->request->getPost('phone') ?? '');
+            if (empty($phone)) {
+                return $this->respond(['status' => false, 'message' => 'Nomor HP wajib diisi'], 400);
+            }
+
+            // Normalize phone to format 628...
+            $phone = preg_replace('/\D/', '', $phone);
+            if (substr($phone, 0, 1) === '0') {
+                $phone = '62' . substr($phone, 1);
+            } elseif (substr($phone, 0, 2) !== '62') {
+                $phone = '62' . $phone;
+            }
+
+            $db = \Config\Database::connect();
+
+            // Auto-migrate: ensure table exists
+            try {
+                $db->query("CREATE TABLE IF NOT EXISTS ci_mobile_otp (
+                    otp_id INT(11) NOT NULL AUTO_INCREMENT,
+                    phone_number VARCHAR(20) NOT NULL,
+                    otp_code VARCHAR(6) NOT NULL,
+                    is_verified TINYINT(1) DEFAULT 0,
+                    expires_at DATETIME NOT NULL,
+                    created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+                    PRIMARY KEY (otp_id),
+                    INDEX (phone_number),
+                    INDEX (otp_code)
+                ) ENGINE=InnoDB DEFAULT CHARSET=utf8;");
+            } catch (\Throwable $e) {
+                // Ignore table creation errors if it already exists or other issues
+            }
+
+            // Check if phone already registered
+            $existing = $db->table('ci_erp_users')->where('contact_number', $phone)->get()->getRow();
+            if ($existing) {
+                return $this->respond(['status' => false, 'message' => 'Nomor ini sudah terdaftar. Silakan login.'], 400);
+            }
+
+            // Generate 6 digit OTP
+            $otp = (string)rand(100000, 999999);
+            $expires = date('Y-m-d H:i:s', strtotime('+5 minutes'));
+
+            // Save OTP
+            $db->table('ci_mobile_otp')->where('phone_number', $phone)->delete(); // Clear old ones
+            $db->table('ci_mobile_otp')->insert([
+                'phone_number' => $phone,
+                'otp_code' => $otp,
+                'expires_at' => $expires,
+                'created_at' => date('Y-m-d H:i:s')
+            ]);
+
+            $message = "*$otp* adalah kode OTP pendaftaran My ISN Anda. Jangan berikan kode ini kepada siapapun.";
+            $result = $this->_send_otp_wa($phone, $message);
+
+            if ($result === true) {
+                return $this->respond(['status' => true, 'message' => 'OTP berhasil dikirim via WhatsApp'], 200);
+            } else {
+                return $this->respond(['status' => false, 'message' => 'Gagal kirim OTP: ' . $result], 500);
+            }
+        } catch (\Throwable $e) {
             return $this->respond([
-                'status' => false,
-                'message' => 'Internal Server Error: ' . $e->getMessage()
+                'status' => false, 
+                'message' => 'Error: ' . $e->getMessage(),
+                'file' => basename($e->getFile()),
+                'line' => $e->getLine()
             ], 500);
+        }
+    }
+
+    public function verify_otp()
+    {
+        try {
+            $phone = trim($this->request->getPost('phone') ?? '');
+            $code  = trim($this->request->getPost('otp')   ?? '');
+
+            if (empty($phone) || empty($code)) {
+                return $this->respond(['status' => false, 'message' => 'Data tidak lengkap'], 400);
+            }
+
+            // Normalize phone
+            $phone = preg_replace('/\D/', '', $phone);
+            if (substr($phone, 0, 1) === '0') {
+                $phone = '62' . substr($phone, 1);
+            } elseif (substr($phone, 0, 2) !== '62') {
+                $phone = '62' . $phone;
+            }
+
+            $db = \Config\Database::connect();
+            $record = $db->table('ci_mobile_otp')
+                ->where('phone_number', $phone)
+                ->where('otp_code', $code)
+                ->where('expires_at >=', date('Y-m-d H:i:s'))
+                ->get()->getRowArray();
+
+            if ($record) {
+                $db->table('ci_mobile_otp')
+                    ->where('otp_id', $record['otp_id'])
+                    ->update(['is_verified' => 1]);
+
+                return $this->respond(['status' => true, 'message' => 'Verifikasi berhasil'], 200);
+            } else {
+                return $this->respond(['status' => false, 'message' => 'Kode OTP salah atau sudah kedaluwarsa'], 400);
+            }
+        } catch (\Throwable $e) {
+            return $this->respond([
+                'status' => false, 
+                'message' => 'Error: ' . $e->getMessage()
+            ], 500);
+        }
+    }
+
+    private function _send_otp_wa($phone, $message)
+    {
+        try {
+            $configPath = FCPATH . '../../bot/bot_config.json';
+            $cfg = [];
+            if (file_exists($configPath)) {
+                $content = file_get_contents($configPath);
+                $cfg = json_decode($content, true) ?: [];
+            }
+
+            $token = trim($cfg['wablas_token'] ?? '');
+            $baseUrl = rtrim($cfg['wablas_url'] ?? 'https://sby.wablas.com', '/');
+            $url = $baseUrl . '/api/send-message';
+
+            if (empty($token)) {
+                return 'Konfigurasi WhatsApp Gateway belum tersedia.';
+            }
+
+            $curl = curl_init();
+            curl_setopt_array($curl, [
+                CURLOPT_URL            => $url,
+                CURLOPT_RETURNTRANSFER => true,
+                CURLOPT_POST           => true,
+                CURLOPT_POSTFIELDS     => http_build_query(['phone' => $phone, 'message' => $message]),
+                CURLOPT_HTTPHEADER     => ["Authorization: $token"],
+                CURLOPT_SSL_VERIFYHOST => 0,
+                CURLOPT_SSL_VERIFYPEER => 0,
+                CURLOPT_CONNECTTIMEOUT => 15,
+                CURLOPT_TIMEOUT        => 15,
+            ]);
+
+            $result    = curl_exec($curl);
+            $http_code = curl_getinfo($curl, CURLINFO_HTTP_CODE);
+            $curl_err  = curl_error($curl);
+            curl_close($curl);
+
+            if ($curl_err) return 'CURL Error: ' . $curl_err;
+            if ($http_code != 200) return 'Error Gateway (' . $http_code . ')';
+
+            $json = json_decode($result, true);
+            if (isset($json['status']) && $json['status'] === false) {
+                return $json['message'] ?? 'Gagal kirim';
+            }
+
+            return true;
+        } catch (\Throwable $e) {
+            return 'Helper Error: ' . $e->getMessage();
         }
     }
 

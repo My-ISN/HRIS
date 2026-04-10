@@ -760,6 +760,8 @@ $routes->post('erp/app-version/delete_version', 'App_version::delete_version', [
 $routes->group('mobileapi', ['filter' => 'mobile_maintenance'], function ($routes) {
 	$routes->post('login', 'MobileApi::login');
 	$routes->post('register', 'MobileApi::register');
+	$routes->post('send_otp', 'MobileApi::send_otp');
+	$routes->post('verify_otp', 'MobileApi::verify_otp');
 	$routes->post('register_biometric', 'MobileApi::register_biometric');
 	$routes->post('login_biometric', 'MobileApi::login_biometric');
 	$routes->get('get_dashboard_data', 'MobileApi::get_dashboard_data');

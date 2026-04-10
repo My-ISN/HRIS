@@ -204,7 +204,7 @@ $setup_modules = unserialize($xin_com_system['setup_modules']);
 
                                                 prevUndoneCount = json.length;
                                             });
-                                        setTimeout(refreshUndoneCount, 15000);
+                                        setTimeout(refreshUndoneCount, 60000);
                                     }
 
                                     refreshUndoneCount();
@@ -521,7 +521,7 @@ $setup_modules = unserialize($xin_com_system['setup_modules']);
                                         })
                                     });
 
-                                setTimeout(onlineUsersList, 5000);
+                                setTimeout(onlineUsersList, 30000);
                             }
 
                             onlineUsersList();
@@ -624,7 +624,7 @@ $setup_modules = unserialize($xin_com_system['setup_modules']);
                                         console.error("[NOTIFICATIONS] Fetch error:", err);
                                     });
 
-                                setTimeout(getUnreadTickets, 10000);
+                                setTimeout(getUnreadTickets, 60000);
                             }
 
                             function loadTicketDropdown() {
