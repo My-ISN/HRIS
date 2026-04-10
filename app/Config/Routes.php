@@ -907,6 +907,11 @@ $routes->group('mobileapi', ['filter' => 'mobile_maintenance'], function ($route
 	// Maintenance Settings (Developer Mode)
 	$routes->get('get_maintenance_settings', 'MobileApi::get_maintenance_settings');
 	$routes->post('update_maintenance_settings', 'MobileApi::update_maintenance_settings');
+
+	// AI Knowledge Base
+	$routes->get('get_ai_knowledge', 'MobileApi::get_ai_knowledge');
+	$routes->post('save_ai_knowledge', 'MobileApi::save_ai_knowledge');
+	$routes->post('delete_ai_knowledge', 'MobileApi::delete_ai_knowledge');
 });
 
 

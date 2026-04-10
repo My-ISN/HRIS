@@ -6715,4 +6715,121 @@ INSTRUKSI PENTING:
             return $this->respond(['status' => false, 'message' => $e->getMessage()], 500);
         }
     }
+
+    public function get_ai_knowledge()
+    {
+        try {
+            $limit = $this->request->getGet('limit') ?: 10;
+            $page  = $this->request->getGet('page') ?: 1;
+            $offset = ($page - 1) * $limit;
+            $search = $this->request->getGet('search');
+
+            $knowledgeModel = new \App\Models\AIKnowledgeModel();
+            
+            $builder = $knowledgeModel->where('aktif', 1);
+
+            if ($search) {
+                $builder->groupStart()
+                        ->like('judul', $search)
+                        ->orLike('isi', $search)
+                        ->orLike('kategori', $search)
+                        ->groupEnd();
+            }
+
+            $total = $builder->countAllResults(false);
+            $list  = $builder->orderBy('kategori', 'ASC')
+                             ->orderBy('judul', 'ASC')
+                             ->limit($limit, $offset)
+                             ->findAll();
+
+            return $this->respond([
+                'status' => true,
+                'data'   => $list,
+                'pagination' => [
+                    'total' => $total,
+                    'limit' => (int)$limit,
+                    'page'  => (int)$page
+                ]
+            ]);
+        } catch (\Exception $e) {
+            return $this->respond([
+                'status'  => false,
+                'message' => $e->getMessage()
+            ], 500);
+        }
+    }
+
+    public function save_ai_knowledge()
+    {
+        try {
+            $id       = $this->request->getPost('id');
+            $kategori = $this->request->getPost('kategori');
+            $judul    = $this->request->getPost('judul');
+            $isi      = $this->request->getPost('isi');
+            $user_id  = $this->request->getPost('user_id');
+
+            if (!$kategori || !$judul || !$isi) {
+                return $this->respond([
+                    'status'  => false,
+                    'message' => 'Kategori, Judul, dan Isi wajib diisi'
+                ], 400);
+            }
+
+            $knowledgeModel = new \App\Models\AIKnowledgeModel();
+            
+            $data = [
+                'kategori'   => $kategori,
+                'judul'      => $judul,
+                'isi'        => $isi,
+                'user_id'    => $user_id,
+                'aktif'      => 1,
+                'updated_at' => date('Y-m-d H:i:s'),
+            ];
+
+            if ($id) {
+                $knowledgeModel->update($id, $data);
+                $message = 'Knowledge berhasil diperbarui';
+            } else {
+                $data['created_at'] = date('Y-m-d H:i:s');
+                $knowledgeModel->insert($data);
+                $message = 'Knowledge berhasil ditambahkan';
+            }
+
+            return $this->respond([
+                'status'  => true,
+                'message' => $message
+            ]);
+        } catch (\Exception $e) {
+            return $this->respond([
+                'status'  => false,
+                'message' => $e->getMessage()
+            ], 500);
+        }
+    }
+
+    public function delete_ai_knowledge()
+    {
+        try {
+            $id = $this->request->getPost('id');
+            if (!$id) {
+                return $this->respond([
+                    'status'  => false,
+                    'message' => 'ID required'
+                ], 400);
+            }
+
+            $knowledgeModel = new \App\Models\AIKnowledgeModel();
+            $knowledgeModel->update($id, ['aktif' => 0]);
+
+            return $this->respond([
+                'status'  => true,
+                'message' => 'Knowledge berhasil dihapus'
+            ]);
+        } catch (\Exception $e) {
+            return $this->respond([
+                'status'  => false,
+                'message' => $e->getMessage()
+            ], 500);
+        }
+    }
 }
