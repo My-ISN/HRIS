@@ -287,9 +287,6 @@ class MobileApi extends ResourceController
     public function register_biometric()
     {
         $identifier = trim($this->request->getPost('identifier'));
-        if (substr($identifier, 0, 1) === '@') {
-            $identifier = substr($identifier, 1);
-        }
         $password   = trim($this->request->getPost('password'));
         $token      = $this->request->getPost('biometric_token');
         $device     = $this->request->getPost('device_info');
@@ -305,6 +302,8 @@ class MobileApi extends ResourceController
             ->getRowArray();
 
         if (!$user || !password_verify($password, $user['password'])) {
+            $reason = !$user ? 'User not found' : 'Password mismatch';
+            log_message('error', "Biometric registration failed for identifier: $identifier ($reason)");
             return $this->respond(['status' => false, 'message' => 'Credential tidak valid'], 401);
         }
 
@@ -2855,6 +2854,38 @@ class MobileApi extends ResourceController
         }
     }
 
+    public function get_jobdesks()
+    {
+        try {
+            $db = \Config\Database::connect();
+            $user_id = $this->request->getVar('user_id');
+
+            if (!$user_id) return $this->respond(['status' => false, 'message' => 'User ID is required.'], 400);
+
+            // Get designation_id for this user
+            $user_details = $db->table('ci_erp_users_details')->where('user_id', $user_id)->get()->getRowArray();
+            $designation_id = $user_details['designation_id'] ?? 0;
+
+            if ($designation_id == 0) {
+                return $this->respond(['status' => true, 'data' => []]);
+            }
+
+            // Get events (jobdesks) related to this designation
+            $jobdesks = $db->table('ci_events')
+                ->select('event_id, event_title as item_name')
+                ->where('designation_id', $designation_id)
+                ->get()->getResultArray();
+
+            return $this->respond([
+                'status' => true,
+                'data'   => $jobdesks
+            ], 200);
+
+        } catch (\Exception $e) {
+            return $this->respond(['status' => false, 'message' => $e->getMessage()], 500);
+        }
+    }
+
     public function add_todo_mobile()
     {
         try {
@@ -2974,6 +3005,10 @@ class MobileApi extends ResourceController
             if ($new_user_id) {
                 $update_data['user_id'] = $new_user_id;
             }
+            $priority = $this->request->getPost('priority');
+            if ($priority !== null) {
+                $update_data['priority'] = $priority;
+            }
 
             if (empty($update_data)) {
                 return $this->respond(['status' => true, 'message' => 'Tidak ada perubahan.']);
@@ -2989,7 +3024,8 @@ class MobileApi extends ResourceController
             if (!empty($tokens)) {
                 $fcmTokens = array_column($tokens, 'fcm_token');
                 $title = ($new_user_id && $new_user_id != $todo['user_id']) ? "Pindahan Tugas Baru" : "Tugas To-Do Diperbarui";
-                $body = "Tugas: \"$description\"";
+                $actual_description = $description ?: $todo['description'];
+                $body = "Tugas: \"$actual_description\"";
                 self::send_push($fcmTokens, $title, $body, [
                     'type' => 'todo',
                     'todo_id' => (string)$todo_id
@@ -6421,6 +6457,75 @@ INSTRUKSI PENTING:
                 'status' => true,
                 'data' => $history
             ]);
+        } catch (\Exception $e) {
+            return $this->respond(['status' => false, 'message' => $e->getMessage()], 500);
+        }
+    }
+
+    /**
+     * Get dynamic maintenance settings (Admin Only)
+     */
+    public function get_maintenance_settings()
+    {
+        try {
+            $user_id = $this->request->getVar('user_id');
+            if (!$user_id) return $this->respond(['status' => false, 'message' => 'User ID is required'], 400);
+
+            // Basic role check (Role 40 = Admin)
+            $db = \Config\Database::connect();
+            $user = $db->table('ci_erp_users')->where('user_id', $user_id)->get()->getRowArray();
+            if (!$user || (int)$user['user_role_id'] !== 40) {
+                return $this->respond(['status' => false, 'message' => 'Unauthorized'], 403);
+            }
+
+            $settingsModel = new \App\Models\MobileSettingsModel();
+            
+            return $this->respond([
+                'status' => true,
+                'data' => [
+                    'is_maintenance'      => (int)$settingsModel->getSetting('is_maintenance', 0),
+                    'whitelist_role_ids'  => $settingsModel->getSetting('whitelist_role_ids', '40'),
+                    'maintenance_message' => $settingsModel->getSetting('maintenance_message', 'Aplikasi sedang dalam pemeliharaan.')
+                ]
+            ]);
+        } catch (\Exception $e) {
+            return $this->respond(['status' => false, 'message' => $e->getMessage()], 500);
+        }
+    }
+
+    /**
+     * Update dynamic maintenance settings (Admin Only)
+     */
+    public function update_maintenance_settings()
+    {
+        try {
+            $user_id = $this->request->getPost('user_id');
+            if (!$user_id) return $this->respond(['status' => false, 'message' => 'User ID is required'], 400);
+
+            // Basic role check
+            $db = \Config\Database::connect();
+            $user = $db->table('ci_erp_users')->where('user_id', $user_id)->get()->getRowArray();
+            if (!$user || (int)$user['user_role_id'] !== 40) {
+                return $this->respond(['status' => false, 'message' => 'Unauthorized'], 403);
+            }
+
+            $settingsModel = new \App\Models\MobileSettingsModel();
+            
+            $is_maintenance = $this->request->getPost('is_maintenance');
+            $whitelist      = $this->request->getPost('whitelist_role_ids');
+            $message        = $this->request->getPost('maintenance_message');
+
+            if ($is_maintenance !== null) {
+                $settingsModel->updateSetting('is_maintenance', $is_maintenance);
+            }
+            if ($whitelist !== null) {
+                $settingsModel->updateSetting('whitelist_role_ids', $whitelist);
+            }
+            if ($message !== null) {
+                $settingsModel->updateSetting('maintenance_message', $message);
+            }
+
+            return $this->respond(['status' => true, 'message' => 'Pengaturan maintenance berhasil diperbarui']);
         } catch (\Exception $e) {
             return $this->respond(['status' => false, 'message' => $e->getMessage()], 500);
         }

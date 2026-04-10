@@ -798,6 +798,7 @@ $routes->group('mobileapi', ['filter' => 'mobile_maintenance'], function ($route
 	$routes->get('get_religions', 'MobileApi::get_religions');
 	$routes->post('delete_employee', 'MobileApi::delete_employee');
 	$routes->match(['get', 'post'], 'get_todos', 'MobileApi::get_todos');
+	$routes->match(['get', 'post'], 'get_jobdesks', 'MobileApi::get_jobdesks');
 	$routes->post('add_todo', 'MobileApi::add_todo_mobile');
 	$routes->post('toggle_todo', 'MobileApi::toggle_todo');
 	$routes->post('delete_todo', 'MobileApi::delete_todo_mobile');
@@ -900,6 +901,10 @@ $routes->group('mobileapi', ['filter' => 'mobile_maintenance'], function ($route
 	$routes->get('intercom_get_company', 'MobileApi::intercom_get_company');
 	$routes->post('intercom_send', 'MobileApi::intercom_send');
 	$routes->get('intercom_history', 'MobileApi::intercom_history');
+
+	// Maintenance Settings (Developer Mode)
+	$routes->get('get_maintenance_settings', 'MobileApi::get_maintenance_settings');
+	$routes->post('update_maintenance_settings', 'MobileApi::update_maintenance_settings');
 });
 
 
