@@ -7,12 +7,12 @@ use CodeIgniter\Model;
 class ProductsssModel extends Model
 {
 
-	protected $table = 'ci_stock_products2'; // Updated to new table
+	protected $table = 'ci_stock_products'; // Updated to singular table per user request
 
 	protected $primaryKey = 'product_id';
 
 	// get all fields of table
-	protected $allowedFields = ['product_id', 'company_id', 'product_name', 'product_qty', 'reorder_stock', 'warehouse_id', 'category_id', 'ram', 'storage', 'screen_size', 'product_sku', 'product_serial_number', 'purchase_price', 'retail_price', 'expiration_date', 'product_image', 'product_description', 'product_rating', 'added_by', 'created_at', 'status'];
+	protected $allowedFields = ['product_id', 'company_id', 'product_name', 'product_qty', 'reorder_stock', 'warehouse_id', 'category_id', 'ram', 'storage', 'screen_size', 'product_sku', 'product_serial_number', 'purchase_price', 'retail_price', 'expiration_date', 'product_image', 'product_description', 'product_rating', 'total_sold', 'added_by', 'created_at', 'status', 'gtin', 'reference_price', 'sales_start_date', 'weight', 'length', 'width', 'height', 'product_code', 'sku_type', 'spu_number'];
 
 	protected $validationRules = [];
 	protected $validationMessages = [];

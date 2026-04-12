@@ -2,7 +2,7 @@ $(document).ready(function() {
    var xin_table = $('#xin_table').dataTable({
         "bDestroy": true,
 		"ajax": {
-            url : main_url+'products/out_of_stock_list',
+            url : main_url+'productss/out_of_stock_list',
             type : 'GET'
         },
 		"language": {

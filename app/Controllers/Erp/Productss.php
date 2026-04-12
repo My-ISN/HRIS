@@ -26,7 +26,7 @@ use App\Models\RolesModel;
 use App\Models\UsersModel;
 use App\Models\MainModel;
 use App\Models\CountryModel;
-use App\Models\ProductsModel;
+use App\Models\ProductsssModel;
 use App\Models\ConstantsModel;
 use App\Models\WarehouseModel;
 use App\Models\Moduleattributes;
@@ -136,7 +136,7 @@ class Productss extends BaseController {
 		$RolesModel = new RolesModel();
 		$UsersModel = new UsersModel();
 		$SystemModel = new SystemModel();
-		$ProductsModel = new ProductsModel();
+		$ProductsModel = new ProductsssModel();
 		$session = \Config\Services::session();		
 		$usession = $session->get('sup_username');
 		$request = \Config\Services::request();
@@ -180,7 +180,7 @@ class Productss extends BaseController {
 		$RolesModel     = new RolesModel();
 		$UsersModel     = new UsersModel();
 		$SystemModel    = new SystemModel();
-		$ProductsModel  = new ProductsModel();
+		$ProductsModel  = new ProductsssModel();
 		$ConstantsModel = new ConstantsModel();
 		$WarehouseModel = new WarehouseModel();
 		$xin_system     = erp_company_settings();
@@ -214,38 +214,33 @@ class Productss extends BaseController {
 							. 'data-record-id="'. uencode($r['product_id']) .'">'
 							. '<i class="feather icon-trash-2"></i></button></span>';
 				}
-	
-				// Category
-				$category_name = isset($r['category_name']) && $r['category_name'] !== ''
-					? esc($r['category_name'])
-					: '--';
+					// Category fallback
+				$category_name = '--';
+				if (isset($r['category_name']) && $r['category_name'] !== '') {
+					$category_name = esc($r['category_name']);
+				} elseif (isset($r['category_id']) && $r['category_id'] > 0) {
+					$category_info = $ConstantsModel->where('constants_id', $r['category_id'])->first();
+					if ($category_info) {
+						$category_name = esc($category_info['category_name']);
+					}
+				}
 	
 				// Currency formatting (guard against null)
-				$purchase_price = number_to_currency(
-					$r['purchase_price'] ?? 0.0,
-					$xin_system['default_currency'], null, 2
-				);
-				$retail_price   = number_to_currency(
-					$r['retail_price']  ?? 0.0,
-					$xin_system['default_currency'], null, 2
-				);
-
-				// Harga Referensi
 				$reference_price = number_to_currency(
 					$r['reference_price'] ?? 0.0,
 					$xin_system['default_currency'], null, 2
 				);
 	
 				// Product image & name
-				$iproduct = '<img src="'. base_url('/uploads/products/'.$r['product_image'] ?? '') .'" height="48" class="rounded mr-3">'
+				$iproduct = '<img src="'. base_url('/uploads/products/'.($r['product_image'] ?? 'default.png')) .'" height="48" class="rounded mr-3">'
 						  . '<p class="m-0 d-inline-block align-middle font-16">'
-						  . '<a href="#!" class="text-body">'. esc($r['product_name'] ?? '') .'</a><br></p>';
+						  . '<a href="#!" class="text-body">'. esc($r['product_name'] ?? '--') .'</a><br></p>';
 	
 				// Other fields with fallback
-				$sku          = isset($r['product_sku'])      ? esc($r['product_sku']) : '--';
-				$sales_start  = isset($r['sales_start_date']) ? set_date_format($r['sales_start_date']) : '--';
-				$sku_type     = isset($r['sku_type'])     ? esc($r['sku_type'])     : '--';
-				$product_code = isset($r['product_code']) ? esc($r['product_code']) : '--';
+				$sku          = (isset($r['product_sku']) && $r['product_sku'] !== '') ? esc($r['product_sku']) : '--';
+				$sales_start  = (isset($r['sales_start_date']) && $r['sales_start_date'] !== '') ? set_date_format($r['sales_start_date']) : '--';
+				$sku_type     = (isset($r['sku_type']) && $r['sku_type'] !== '') ? esc($r['sku_type']) : '--';
+				$product_code = (isset($r['product_code']) && $r['product_code'] !== '') ? esc($r['product_code']) : '--';
 	
 				// Stock / expiration status with fallback
 				$expDate = isset($r['expiration_date']) ? strtotime($r['expiration_date']) : 0;
@@ -303,7 +298,7 @@ class Productss extends BaseController {
 		$RolesModel = new RolesModel();
 		$UsersModel = new UsersModel();
 		$SystemModel = new SystemModel();
-		$ProductsModel = new ProductsModel();
+		$ProductsModel = new ProductsssModel();
 		$ConstantsModel = new ConstantsModel();
 		$WarehouseModel = new WarehouseModel();
 		$xin_system = erp_company_settings();
@@ -315,64 +310,54 @@ class Productss extends BaseController {
 		}
 		$data = array();
 		
-          foreach($get_data as $r) {
+		foreach($get_data as $r) {
 			  
 			$edit = '<span data-toggle="tooltip" data-placement="top" data-state="primary" title="'.lang('Main.xin_view_details').'"><a href="'.site_url().'erp/product-view/'.uencode($r['product_id']).'"><button type="button" class="btn icon-btn btn-sm btn-light-primary waves-effect waves-light"><span class="fa fa-arrow-circle-right"></span></button></a></span>';
 			
-			$created_at = set_date_format($r['created_at']);
-			// category
-			$category_info = $ConstantsModel->where('constants_id', $r['category_id'])->first();
-			if($category_info){
-				$category_name = $category_info['category_name'];
-			} else {
-				$category_name = '--';
-			}
-			// warehouse
-			$warehouse_info = $WarehouseModel->where('warehouse_id', $r['warehouse_id'])->first();
-			if($warehouse_info){
-				$warehouse_name = $warehouse_info['warehouse_name'];
-			} else {
-				$warehouse_name = '--';
-			}
-			// purchase price
-			$purchase_price = number_to_currency($r['purchase_price'], $xin_system['default_currency'],null,2);
-			// selling price
-			$retail_price = number_to_currency($r['retail_price'], $xin_system['default_currency'],null,2);
-			// product rating
-			$rating_val = $r['product_rating'];
-			$total_stars = '<span class="overall-stars">';
-			for ( $i = 1; $i <= 5; $i++ ) {
-				if ( round( $rating_val - .49 ) >= $i ) {
-					$total_stars .= "<span class='text-warning feather icon-star-on'></span>"; //fas fa-star for v5
-				} elseif ( round( $rating_val + .49 ) >= $i ) {
-					$total_stars .= "<span class='text-warning feather icon-star'></span>"; //fas fa-star-half-alt for v5
-				} else {
-					$total_stars .= "<span class='text-warning feather icon-star'></span>"; //far fa-star for v5
+			// Category fallback
+			$category_name = '--';
+			if (isset($r['category_name']) && $r['category_name'] !== '') {
+				$category_name = esc($r['category_name']);
+			} elseif (isset($r['category_id']) && $r['category_id'] > 0) {
+				$category_info = $ConstantsModel->where('constants_id', $r['category_id'])->first();
+				if ($category_info) {
+					$category_name = esc($category_info['category_name']);
 				}
 			}
-			$total_stars .= '</span> ';
-			$iproduct = '<img src="'.base_url().'/uploads/products/'.$r['product_image'].'" alt="" title="" class="rounded mr-3" height="48">
-			<p class="m-0 d-inline-block align-middle font-16">
-				<a href="#!" class="text-body">'.$r['product_name'].'</a>
-				<br>
-				'.$total_stars.'
-			</p>';
-			$combhr = $edit;
-			$ivisitor_name = '
-				'.$iproduct.'
-				<div class="overlay-edit">
-					'.$combhr.'
-				</div>';
-			$data[] = array(
-				$ivisitor_name,
-				$warehouse_name,
-				$category_name,
-				$r['product_qty'],
-				$purchase_price,
-				$retail_price,
-				$created_at
+
+			// Harga Referensi
+			$reference_price = number_to_currency(
+				$r['reference_price'] ?? 0.0,
+				$xin_system['default_currency'], null, 2
 			);
-			
+
+			// Product image & name
+			$iproduct = '<img src="'. base_url('/uploads/products/'.($r['product_image'] ?? 'default.png')) .'" height="48" class="rounded mr-3">'
+					  . '<p class="m-0 d-inline-block align-middle font-16">'
+					  . '<a href="#!" class="text-body">'. esc($r['product_name'] ?? '--') .'</a><br></p>';
+
+			// Other fields with fallback
+			$sku          = (isset($r['product_sku']) && $r['product_sku'] !== '') ? esc($r['product_sku']) : '--';
+			$sales_start  = (isset($r['sales_start_date']) && $r['sales_start_date'] !== '') ? set_date_format($r['sales_start_date']) : '--';
+			$sku_type     = (isset($r['sku_type']) && $r['sku_type'] !== '') ? esc($r['sku_type']) : '--';
+			$product_code = (isset($r['product_code']) && $r['product_code'] !== '') ? esc($r['product_code']) : '--';
+
+			$status = '<span class="badge badge-light-warning">'.lang('Inventory.xin_out_of_stock').'</span>';
+			$created_at = (isset($r['created_at']) ? set_date_format($r['created_at']) : '--') . '<br>' . $status;
+
+			$combhr        = $edit;
+			$ivisitor_name = $iproduct . '<div class="overlay-edit">'. $combhr .'</div>';
+
+			$data[] = [
+				$ivisitor_name,
+				$sku,
+				$category_name,
+				$reference_price,
+				$sales_start,
+				$sku_type,
+				$product_code,
+				$created_at
+			];
 		}
           $output = array(
                //"draw" => $draw,
@@ -392,7 +377,7 @@ class Productss extends BaseController {
 		$RolesModel = new RolesModel();
 		$UsersModel = new UsersModel();
 		$SystemModel = new SystemModel();
-		$ProductsModel = new ProductsModel();
+		$ProductsModel = new ProductsssModel();
 		$ConstantsModel = new ConstantsModel();
 		$WarehouseModel = new WarehouseModel();
 		$xin_system = erp_company_settings();
@@ -404,64 +389,54 @@ class Productss extends BaseController {
 		}
 		$data = array();
 		
-          foreach($get_data as $r) {
+		foreach($get_data as $r) {
 			  
 			$edit = '<span data-toggle="tooltip" data-placement="top" data-state="primary" title="'.lang('Main.xin_view_details').'"><a href="'.site_url().'erp/product-view/'.uencode($r['product_id']).'"><button type="button" class="btn icon-btn btn-sm btn-light-primary waves-effect waves-light"><span class="fa fa-arrow-circle-right"></span></button></a></span>';
 			
-			$created_at = set_date_format($r['created_at']);
-			// category
-			$category_info = $ConstantsModel->where('constants_id', $r['category_id'])->first();
-			if($category_info){
-				$category_name = $category_info['category_name'];
-			} else {
-				$category_name = '--';
-			}
-			// warehouse
-			$warehouse_info = $WarehouseModel->where('warehouse_id', $r['warehouse_id'])->first();
-			if($warehouse_info){
-				$warehouse_name = $warehouse_info['warehouse_name'];
-			} else {
-				$warehouse_name = '--';
-			}
-			// purchase price
-			$purchase_price = number_to_currency($r['purchase_price'], $xin_system['default_currency'],null,2);
-			// selling price
-			$retail_price = number_to_currency($r['retail_price'], $xin_system['default_currency'],null,2);
-			// product rating
-			$rating_val = $r['product_rating'];
-			$total_stars = '<span class="overall-stars">';
-			for ( $i = 1; $i <= 5; $i++ ) {
-				if ( round( $rating_val - .49 ) >= $i ) {
-					$total_stars .= "<span class='text-warning feather icon-star-on'></span>"; //fas fa-star for v5
-				} elseif ( round( $rating_val + .49 ) >= $i ) {
-					$total_stars .= "<span class='text-warning feather icon-star'></span>"; //fas fa-star-half-alt for v5
-				} else {
-					$total_stars .= "<span class='text-warning feather icon-star'></span>"; //far fa-star for v5
+			// Category fallback
+			$category_name = '--';
+			if (isset($r['category_name']) && $r['category_name'] !== '') {
+				$category_name = esc($r['category_name']);
+			} elseif (isset($r['category_id']) && $r['category_id'] > 0) {
+				$category_info = $ConstantsModel->where('constants_id', $r['category_id'])->first();
+				if ($category_info) {
+					$category_name = esc($category_info['category_name']);
 				}
 			}
-			$total_stars .= '</span> ';
-			$iproduct = '<img src="'.base_url().'/uploads/products/'.$r['product_image'].'" alt="" title="" class="rounded mr-3" height="48">
-			<p class="m-0 d-inline-block align-middle font-16">
-				<a href="#!" class="text-body">'.$r['product_name'].'</a>
-				<br>
-				'.$total_stars.'
-			</p>';
-			$combhr = $edit;
-			$ivisitor_name = '
-				'.$iproduct.'
-				<div class="overlay-edit">
-					'.$combhr.'
-				</div>';
-			$data[] = array(
-				$ivisitor_name,
-				$warehouse_name,
-				$category_name,
-				$r['product_qty'],
-				$purchase_price,
-				$retail_price,
-				$created_at
+
+			// Harga Referensi
+			$reference_price = number_to_currency(
+				$r['reference_price'] ?? 0.0,
+				$xin_system['default_currency'], null, 2
 			);
-			
+
+			// Product image & name
+			$iproduct = '<img src="'. base_url('/uploads/products/'.($r['product_image'] ?? 'default.png')) .'" height="48" class="rounded mr-3">'
+					  . '<p class="m-0 d-inline-block align-middle font-16">'
+					  . '<a href="#!" class="text-body">'. esc($r['product_name'] ?? '--') .'</a><br></p>';
+
+			// Other fields with fallback
+			$sku          = (isset($r['product_sku']) && $r['product_sku'] !== '') ? esc($r['product_sku']) : '--';
+			$sales_start  = (isset($r['sales_start_date']) && $r['sales_start_date'] !== '') ? set_date_format($r['sales_start_date']) : '--';
+			$sku_type     = (isset($r['sku_type']) && $r['sku_type'] !== '') ? esc($r['sku_type']) : '--';
+			$product_code = (isset($r['product_code']) && $r['product_code'] !== '') ? esc($r['product_code']) : '--';
+
+			$status = '<span class="badge badge-light-danger">'.lang('Inventory.xin_stock_expired').'</span>';
+			$created_at = (isset($r['created_at']) ? set_date_format($r['created_at']) : '--') . '<br>' . $status;
+
+			$combhr        = $edit;
+			$ivisitor_name = $iproduct . '<div class="overlay-edit">'. $combhr .'</div>';
+
+			$data[] = [
+				$ivisitor_name,
+				$sku,
+				$category_name,
+				$reference_price,
+				$sales_start,
+				$sku_type,
+				$product_code,
+				$created_at
+			];
 		}
           $output = array(
                //"draw" => $draw,
@@ -637,7 +612,7 @@ class Productss extends BaseController {
 					'created_at' => date('d-m-Y h:i:s'),
 					'status'  => 1,
 				];
-				$ProductsModel = new ProductsModel();
+				$ProductsModel = new ProductsssModel();
 				$result = $ProductsModel->insert($data);	
 				$Return['csrf_hash'] = csrf_hash();	
 				if ($result == TRUE) {
@@ -765,7 +740,7 @@ class Productss extends BaseController {
         }
 
         // Insert into DB
-        $Products = new ProductsModel();
+        $Products = new ProductsssModel();
         if (! empty($dataInsert)) {
             $Products->insertBatch($dataInsert);
         }
@@ -812,7 +787,7 @@ class Productss extends BaseController {
 				$this->output($Return);
 			}
 			$id = udecode($this->request->getPost('token',FILTER_SANITIZE_STRING));
-			$ProductsModel = new ProductsModel();
+			$ProductsModel = new ProductsssModel();
 			if ($validated) {
 				$data = [
 					'product_image'  => $file_name
@@ -998,7 +973,7 @@ class Productss extends BaseController {
 					'sku_type'          => $sku_type,
 					'spu_number'        => $spu_number,
 				];
-				$ProductsModel = new ProductsModel();
+				$ProductsModel = new ProductsssModel();
 				$result = $ProductsModel->update($id,$data);	
 				$Return['csrf_hash'] = csrf_hash();	
 				if ($result == TRUE) {
@@ -1078,7 +1053,7 @@ class Productss extends BaseController {
 				$data = [
 					'product_rating' => $product_rating,
 				];
-				$ProductsModel = new ProductsModel();
+				$ProductsModel = new ProductsssModel();
 				$result = $ProductsModel->update($id,$data);	
 				$Return['csrf_hash'] = csrf_hash();	
 				if ($result == TRUE) {
@@ -1124,7 +1099,7 @@ class Productss extends BaseController {
 			$usession = $session->get('sup_username');
 			$id = udecode($this->request->getPost('_token',FILTER_SANITIZE_STRING));
 			$Return['csrf_hash'] = csrf_hash();
-			$ProductsModel = new ProductsModel();
+			$ProductsModel = new ProductsssModel();
 			$result = $ProductsModel->where('product_id', $id)->delete($id);
 			if ($result == TRUE) {
 				$Return['result'] = lang('Success.ci_product_deleted_msg');

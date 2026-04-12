@@ -85,6 +85,10 @@ $setup_modules = unserialize($xin_com_system['setup_modules']);
             <?= lang('Dashboard.xin_overtime_request'); ?></span></a> </li>
     </ul>
   </li>
+  <!-- Products -->
+  <li class="pc-item"><a href="<?= site_url('erp/product-list-aja'); ?>" class="pc-link "><span class="pc-micon"><i data-feather="box"></i></span><span class="pc-mtext">
+        <?= lang('Inventory.xin_product'); ?>
+      </span></a></li>
   <!-- Finance -->
   <li class="pc-item"> <a href="<?= site_url('erp/accounts-list'); ?>" class="pc-link"> <span class="pc-micon"><i data-feather="trending-up"></i></span><span class="pc-mtext">
         <?= lang('Dashboard.xin_hr_finance'); ?>
@@ -147,7 +151,9 @@ $setup_modules = unserialize($xin_com_system['setup_modules']);
       <li class="pc-item pc-hasmenu">
         <a href="#!" class="pc-link"><span class="pc-micon"><i data-feather="monitor"></i></span><span class="pc-mtext">Laptop Rental</span><span class="pc-arrow"><i data-feather="chevron-right"></i></span></a>
         <ul class="pc-submenu">
+
           <li class="pc-item"><a class="pc-link" href="<?= site_url('erp/rentals-list'); ?>"><span class="pc-micon"><i data-feather="monitor"></i></span><span class="pc-mtext"><?= lang('Dashboard.left_projects'); ?></span></a></li>
+
           <?php if (in_array('rental_clients', staff_role_resource()) || in_array('rent_plan', staff_role_resource()) || $user_info['user_type'] == 'company'): ?><li class="pc-item"><a class="pc-link" href="<?= site_url('erp/clients-list'); ?>"><span class="pc-micon"><i data-feather="users"></i></span><span class="pc-mtext"><?= lang('Projects.xin_manage_clients'); ?></span></a></li><?php endif; ?>
           <?php if (in_array('rental_checking', staff_role_resource()) || in_array('rent_plan', staff_role_resource()) || $user_info['user_type'] == 'company'): ?><li class="pc-item"><a class="pc-link" href="<?= site_url('erp/pengecekan-list'); ?>"><span class="pc-micon"><i data-feather="search"></i></span><span class="pc-mtext">Checking</span></a></li><?php endif; ?>
           <?php if (in_array('rental_agreement', staff_role_resource()) || in_array('rent_plan', staff_role_resource()) || $user_info['user_type'] == 'company'): ?><li class="pc-item"><a class="pc-link" href="<?= site_url('erp/agreement-list'); ?>"><span class="pc-micon"><i data-feather="file-text"></i></span><span class="pc-mtext"><?= lang('Inventory.xin_agreement'); ?></span></a></li><?php endif; ?>

@@ -47,13 +47,21 @@
               <?= lang('Dashboard.projects'); ?>
             </span></a></li>
       <?php } ?>
+      <?php if (in_array('inv_products', staff_role_resource()) || $user_info['user_type'] == 'company') { ?>
+        <!-- Products -->
+        <li class="pc-item"><a href="<?= site_url('erp/product-list-aja'); ?>" class="pc-link "><span class="pc-micon"><i data-feather="box"></i></span><span class="pc-mtext">
+              <?= lang('Inventory.xin_product'); ?>
+            </span></a></li>
+      <?php } ?>
       <!-- Laptop Rental -->
       <?php if (in_array('rent_plan', staff_role_resource())): ?>
       <li class="pc-item pc-hasmenu">
         <a href="#!" class="pc-link"><span class="pc-micon"><i data-feather="monitor"></i></span><span class="pc-mtext">Laptop Rental</span><span class="pc-arrow"><i data-feather="chevron-right"></i></span></a>
         <ul class="pc-submenu">
+
           <li class="pc-item"><a class="pc-link" href="<?= site_url('erp/rentals-list'); ?>"><span class="pc-micon"><i data-feather="list"></i></span><span class="pc-mtext">Rent Plan</span></a></li>
           <?php if (in_array('rental_clients', staff_role_resource())): ?>
+
           <li class="pc-item"><a class="pc-link" href="<?= site_url('erp/clients-list'); ?>"><span class="pc-micon"><i data-feather="users"></i></span><span class="pc-mtext">Manage Clients</span></a></li>
           <?php endif; ?>
           <?php if (in_array('rental_checking', staff_role_resource())): ?>

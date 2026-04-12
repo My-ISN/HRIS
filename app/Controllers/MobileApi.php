@@ -4400,89 +4400,114 @@ class MobileApi extends ResourceController
                 return $this->respond(['status' => false, 'message' => 'User ID is required'], 400);
             }
 
+            $rental_offset = (int)($this->request->getGet('rental_offset') ?? 0);
+            $purchase_offset = (int)($this->request->getGet('purchase_offset') ?? 0);
+            $limit = 10;
+            $is_initial = ($rental_offset == 0 && $purchase_offset == 0);
+
             $db = \Config\Database::connect();
 
-            // 1. Stats
-            $active_rentals = $db->table('ci_rentals')
-                ->where('renter_id', $user_id)
-                ->where('status', 'confirmed')
-                ->countAllResults();
+            $data = [];
 
-            $total_invoice = $db->table('ci_rentals')
-                ->where('renter_id', $user_id)
-                ->countAllResults();
+            if ($is_initial) {
+                // 1. Stats
+                $active_rentals = $db->table('ci_rentals')
+                    ->where('renter_id', $user_id)
+                    ->where('status', 'confirmed')
+                    ->countAllResults();
 
-            // Sum paid/unpaid from ci_invoices linked to user's rentals
-            $rentals = $db->table('ci_rentals')
-                ->select('rental_id')
-                ->where('renter_id', $user_id)
-                ->get()->getResultArray();
+                $total_invoice = $db->table('ci_rentals')
+                    ->where('renter_id', $user_id)
+                    ->countAllResults();
 
-            $rental_ids = array_column($rentals, 'rental_id');
+                // Sum paid/unpaid from ci_invoices linked to user's rentals
+                $rentals = $db->table('ci_rentals')
+                    ->select('rental_id')
+                    ->where('renter_id', $user_id)
+                    ->get()->getResultArray();
 
-            $total_paid = 0;
-            $total_unpaid = 0;
+                $rental_ids = array_column($rentals, 'rental_id');
 
-            if (!empty($rental_ids)) {
-                $paid_res = $db->table('ci_invoices')
-                    ->selectSum('grand_total')
-                    ->whereIn('rental_id', $rental_ids)
-                    ->where('status', 1)
-                    ->get()->getRowArray();
-                $total_paid = (int)($paid_res['grand_total'] ?? 0);
+                $total_paid = 0;
+                $total_unpaid = 0;
 
-                $unpaid_res = $db->table('ci_invoices')
-                    ->selectSum('grand_total')
-                    ->whereIn('rental_id', $rental_ids)
-                    ->where('status', 0)
-                    ->get()->getRowArray();
-                $total_unpaid = (int)($unpaid_res['grand_total'] ?? 0);
-            }
-
-            // 2. Rental History
-            $history = $db->table('ci_rentals r')
-                ->select('r.rental_id, r.invoice_number, r.status, r.invoice_date, r.invoice_due_date, r.laptop_id')
-                ->where('r.renter_id', $user_id)
-                ->orderBy('r.rental_id', 'DESC')
-                ->limit(5)
-                ->get()->getResultArray();
-
-            foreach ($history as &$h) {
-                if (!empty($h['laptop_id'])) {
-                    $laptop = $db->table('mas_laptop')
-                        ->where('kode_laptop', $h['laptop_id'])
-                        ->orWhere('id', $h['laptop_id'])
+                if (!empty($rental_ids)) {
+                    $paid_res = $db->table('ci_invoices')
+                        ->selectSum('grand_total')
+                        ->whereIn('rental_id', $rental_ids)
+                        ->where('status', 1)
                         ->get()->getRowArray();
-                    $h['nama_laptop'] = $laptop['nama_laptop'] ?? 'Laptop';
-                } else {
-                    $h['nama_laptop'] = '-';
+                    $total_paid = (int)($paid_res['grand_total'] ?? 0);
+
+                    $unpaid_res = $db->table('ci_invoices')
+                        ->selectSum('grand_total')
+                        ->whereIn('rental_id', $rental_ids)
+                        ->where('status', 0)
+                        ->get()->getRowArray();
+                    $total_unpaid = (int)($unpaid_res['grand_total'] ?? 0);
                 }
-            }
 
-            // 3. Products Available
-            $products = $db->table('mas_laptop')
-                ->orderBy('id', 'DESC')
-                ->limit(4)
-                ->get()->getResultArray();
-
-            // 4. Contact Help (Static from screenshot)
-            $contact = [
-                'company_name' => 'PT. ISKOM SARANA NUSANTARA',
-                'address' => 'Jl. Bukti No 29 B, Kp. Makasar, Jakarta Timur',
-                'whatsapp' => '628123456789' // Placeholder
-            ];
-
-            $data = [
-                'stats' => [
+                $data['stats'] = [
                     'active_rentals' => $active_rentals,
                     'total_paid' => $total_paid,
                     'total_unpaid' => $total_unpaid,
                     'total_invoice' => $total_invoice,
-                ],
-                'rental_history' => $history,
-                'products' => $products,
-                'contact' => $contact
-            ];
+                ];
+
+                // 2. Rental History
+                $history = $db->table('ci_rentals r')
+                    ->select('r.rental_id, r.invoice_number, r.status, r.invoice_date, r.invoice_due_date, r.laptop_id')
+                    ->where('r.renter_id', $user_id)
+                    ->orderBy('r.rental_id', 'DESC')
+                    ->limit(5)
+                    ->get()->getResultArray();
+
+                foreach ($history as &$h) {
+                    if (!empty($h['laptop_id'])) {
+                        $laptop = $db->table('mas_laptop')
+                            ->where('kode_laptop', $h['laptop_id'])
+                            ->orWhere('id', $h['laptop_id'])
+                            ->get()->getRowArray();
+                        $h['nama_laptop'] = $laptop['nama_laptop'] ?? 'Laptop';
+                    } else {
+                        $h['nama_laptop'] = '-';
+                    }
+                }
+                $data['rental_history'] = $history;
+
+                // 4. Contact Help
+                $data['contact'] = [
+                    'company_name' => 'PT. ISKOM SARANA NUSANTARA',
+                    'address' => 'Jl. Bukti No 29 B, Kp. Makasar, Jakarta Timur',
+                    'whatsapp' => '628123456789'
+                ];
+            }
+
+            // 3. Products Available (Rental)
+            $products_query = $db->table('mas_laptop')->orderBy('id', 'DESC');
+            $data['products'] = $products_query->get($limit, $rental_offset)->getResultArray();
+            $data['has_more_rental'] = count($data['products']) == $limit;
+
+            // 3b. Products Available (Purchase)
+            $purchase_query = $db->table('ci_stock_products')->orderBy('product_id', 'DESC');
+            $purchase_products_raw = $purchase_query->get($limit, $purchase_offset)->getResultArray();
+            
+            $purchase_products = [];
+            foreach ($purchase_products_raw as $p) {
+                $purchase_products[] = [
+                    'id'            => $p['product_id'],
+                    'nama_laptop'   => $p['product_name'],
+                    'gambar'        => $p['product_image'],
+                    'harga_beli'    => $p['retail_price'],
+                    'harga_sewa_ke_1' => 0, // Not for rent
+                    'product_sku'   => $p['product_sku'],
+                    'product_rating' => (float)($p['product_rating'] ?? 0),
+                    'total_sold'    => (int)($p['total_sold'] ?? 0),
+                    'is_purchase'   => true
+                ];
+            }
+            $data['purchase_products'] = $purchase_products;
+            $data['has_more_purchase'] = count($purchase_products) == $limit;
 
             return $this->respond(['status' => true, 'data' => $data]);
         } catch (\Throwable $e) {

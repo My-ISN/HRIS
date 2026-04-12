@@ -248,6 +248,9 @@ $routes->get('erp/ai',                      'Erp\AIAssistant::index');
 $routes->post('erp/ai/send',                'Erp\AIAssistant::send');
 $routes->post('erp/ai/knowledge/save',      'Erp\AIAssistant::saveKnowledge');
 $routes->post('erp/ai/knowledge/update',    'Erp\AIAssistant::updateKnowledge');
+
+
+
 $routes->post('erp/ai/knowledge/delete',    'Erp\AIAssistant::deleteKnowledge');
 $routes->get('erp/ai/knowledge/list',       'Erp\AIAssistant::knowledgeList');
 $routes->post('erp/ai/clear',               'Erp\AIAssistant::clearHistory');
@@ -627,6 +630,9 @@ $routes->get('erp/add-product/', 'Productss::add_product', ['namespace' => 'App\
 $routes->get('erp/productss/edit_voucher/(:num)', 'Productss::edit_voucher/$1', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
 $routes->post('erp/productss/update_voucher/(:num)', 'Productss::update_voucher/$1', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
 $routes->get('erp/productss/delete_voucher/(:num)', 'Productss::delete_voucher/$1', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->get('erp/productss/product_list', 'Productss::product_list', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->get('erp/productss/out_of_stock_list', 'Productss::out_of_stock_list', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->get('erp/productss/expired_product_list', 'Productss::expired_product_list', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
 
 // purchases
 $routes->get('erp/create-purchase/', 'Purchases::create_purchase', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
