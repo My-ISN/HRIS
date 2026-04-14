@@ -807,6 +807,8 @@ $routes->group('mobileapi', ['filter' => 'mobile_maintenance'], function ($route
 	$routes->post('delete_employee', 'MobileApi::delete_employee');
 	$routes->match(['get', 'post'], 'get_todos', 'MobileApi::get_todos');
 	$routes->match(['get', 'post'], 'get_jobdesks', 'MobileApi::get_jobdesks');
+	$routes->post('save_jobdesk', 'MobileApi::save_jobdesk');
+	$routes->post('delete_jobdesk', 'MobileApi::delete_jobdesk');
 	$routes->post('add_todo', 'MobileApi::add_todo_mobile');
 	$routes->post('toggle_todo', 'MobileApi::toggle_todo');
 	$routes->post('delete_todo', 'MobileApi::delete_todo_mobile');

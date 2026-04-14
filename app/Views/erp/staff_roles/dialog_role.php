@@ -3505,6 +3505,37 @@ if (!empty($field_id)) {
 						},
 					]
 				},
+				// Job Desk
+				{
+					id: "m_jobdesk_0",
+					class: "role-checkbox-modal custom-control-input input-light-primary",
+					text: "Job Desk",
+					value: "mobile_jobdesk_view",
+					check: "<?php if (isset($role_id)) { echo in_array('mobile_jobdesk_view', $role_resources_ids) ? 'checked' : ''; } ?>",
+					items: [
+						{
+							id: "m_jobdesk_1",
+							class: "role-checkbox-modal custom-control-input input-light-primary",
+							text: "View",
+							value: "mobile_jobdesk_view",
+							check: "<?php if (isset($role_id)) { echo in_array('mobile_jobdesk_view', $role_resources_ids) ? 'checked' : ''; } ?>",
+						},
+						{
+							id: "m_jobdesk_2",
+							class: "role-checkbox-modal custom-control-input input-light-primary",
+							text: "Add",
+							value: "mobile_jobdesk_add",
+							check: "<?php if (isset($role_id)) { echo in_array('mobile_jobdesk_add', $role_resources_ids) ? 'checked' : ''; } ?>",
+						},
+						{
+							id: "m_jobdesk_3",
+							class: "role-checkbox-modal custom-control-input input-light-primary",
+							text: "Delete",
+							value: "mobile_jobdesk_delete",
+							check: "<?php if (isset($role_id)) { echo in_array('mobile_jobdesk_delete', $role_resources_ids) ? 'checked' : ''; } ?>",
+						},
+					]
+				},
 				// Intercom Rumah
 				{
 					id: "m_intercom_0",

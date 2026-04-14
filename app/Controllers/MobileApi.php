@@ -3066,27 +3066,141 @@ class MobileApi extends ResourceController
         try {
             $db = \Config\Database::connect();
             $user_id = $this->request->getVar('user_id');
+            $f_designation_id = $this->request->getVar('designation_id'); // Optional filter
 
             if (!$user_id) return $this->respond(['status' => false, 'message' => 'User ID is required.'], 400);
-
-            // Get designation_id for this user
-            $user_details = $db->table('ci_erp_users_details')->where('user_id', $user_id)->get()->getRowArray();
-            $designation_id = $user_details['designation_id'] ?? 0;
-
-            if ($designation_id == 0) {
-                return $this->respond(['status' => true, 'data' => []]);
+            
+            // Access Control
+            if (!$this->check_mobile_resource($user_id, 'mobile_jobdesk_view')) {
+                return $this->respond(['status' => false, 'message' => 'Unauthorized: Your role does not have permission to view Job Desk items.'], 403);
             }
 
-            // Get events (jobdesks) related to this designation
-            $jobdesks = $db->table('ci_events')
-                ->select('event_id, event_title as item_name')
-                ->where('designation_id', $designation_id)
+            // Get user info and company_id
+            $user = $db->table('ci_erp_users')->where('user_id', $user_id)->get()->getRowArray();
+            if (!$user) return $this->respond(['status' => false, 'message' => 'User not found.'], 404);
+            $company_id = ($user['user_type'] == 'staff') ? $user['company_id'] : $user['user_id'];
+
+            // Get all designations for this company
+            $designations = $db->table('ci_designations')
+                ->select('designation_id, designation_name')
+                ->where('company_id', $company_id)
                 ->get()->getResultArray();
+
+            // Count events per designation
+            $counts = $db->table('ci_events')
+                ->select('designation_id, count(*) as total')
+                ->where('company_id', $company_id)
+                ->groupBy('designation_id')
+                ->get()->getResultArray();
+            
+            $count_map = [];
+            foreach ($counts as $c) {
+                $count_map[$c['designation_id']] = $c['total'];
+            }
+
+            // Enhance designations with count
+            foreach ($designations as &$d) {
+                $d['total_count'] = $count_map[$d['designation_id']] ?? 0;
+            }
+
+            // Get actual jobdesks
+            $builder = $db->table('ci_events')
+                ->select('event_id, event_title as item_name, event_note as item_note, event_color as item_color, designation_id')
+                ->where('company_id', $company_id);
+
+            if ($f_designation_id && $f_designation_id != 0) {
+                $builder->where('designation_id', $f_designation_id);
+            }
+
+            $jobdesks = $builder->orderBy('event_id', 'DESC')->get()->getResultArray();
 
             return $this->respond([
                 'status' => true,
-                'data'   => $jobdesks
+                'data'   => $jobdesks,
+                'designations' => $designations
             ], 200);
+
+        } catch (\Exception $e) {
+            return $this->respond(['status' => false, 'message' => $e->getMessage()], 500);
+        }
+    }
+
+    public function save_jobdesk()
+    {
+        try {
+            $db = \Config\Database::connect();
+            $user_id = $this->request->getPost('user_id');
+            $title = $this->request->getPost('title');
+            $note = $this->request->getPost('note');
+            $color = $this->request->getPost('color');
+            $designation_id = $this->request->getPost('designation_id');
+
+            if (!$user_id || !$title || !$designation_id) {
+                return $this->respond(['status' => false, 'message' => 'Missing required fields (user_id, title, designation_id).'], 400);
+            }
+
+            $user = $db->table('ci_erp_users')->where('user_id', $user_id)->get()->getRowArray();
+            if (!$user) return $this->respond(['status' => false, 'message' => 'User not found.'], 404);
+
+            // Access Control
+            if (!$this->check_mobile_resource($user_id, 'mobile_jobdesk_add')) {
+                return $this->respond(['status' => false, 'message' => 'Unauthorized: Your role does not have permission to add Job Desk items.'], 403);
+            }
+
+            $company_id = ($user['user_type'] == 'staff') ? $user['company_id'] : $user['user_id'];
+
+            $data = [
+                'company_id'     => $company_id,
+                'event_title'    => $title,
+                'event_note'     => $note,
+                'event_color'    => $color ?: '#673AB7', // Default purple
+                'designation_id' => $designation_id,
+                'event_date'     => date('Y-m-d'),
+                'event_time'     => date('H:i:s'),
+                'created_at'     => date('Y-m-d H:i:s')
+            ];
+
+            $db->table('ci_events')->insert($data);
+            
+            return $this->respond([
+                'status' => true,
+                'message' => 'Job Desk successfully saved.'
+            ], 200);
+
+        } catch (\Exception $e) {
+            return $this->respond(['status' => false, 'message' => $e->getMessage()], 500);
+        }
+    }
+
+    public function delete_jobdesk()
+    {
+        try {
+            $db = \Config\Database::connect();
+            $user_id = $this->request->getPost('user_id');
+            $jobdesk_id = $this->request->getPost('jobdesk_id');
+
+            if (!$user_id || !$jobdesk_id) {
+                return $this->respond(['status' => false, 'message' => 'Missing required fields (user_id, jobdesk_id).'], 400);
+            }
+
+            // Access Control
+            if (!$this->check_mobile_resource($user_id, 'mobile_jobdesk_delete')) {
+                return $this->respond(['status' => false, 'message' => 'Unauthorized: Your role does not have permission to delete Job Desk items.'], 403);
+            }
+
+            $user = $db->table('ci_erp_users')->where('user_id', $user_id)->get()->getRowArray();
+            if (!$user) return $this->respond(['status' => false, 'message' => 'User not found.'], 404);
+            $company_id = ($user['user_type'] == 'staff') ? $user['company_id'] : $user['user_id'];
+
+            // Verify ownership
+            $check = $db->table('ci_events')->where(['event_id' => $jobdesk_id, 'company_id' => $company_id])->countAllResults();
+            if ($check == 0) {
+                return $this->respond(['status' => false, 'message' => 'Job desk not found or access denied.'], 404);
+            }
+
+            $db->table('ci_events')->where('event_id', $jobdesk_id)->delete();
+            
+            return $this->respond(['status' => true, 'message' => 'Job Desk successfully deleted.'], 200);
 
         } catch (\Exception $e) {
             return $this->respond(['status' => false, 'message' => $e->getMessage()], 500);

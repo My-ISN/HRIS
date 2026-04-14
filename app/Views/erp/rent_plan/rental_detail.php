@@ -878,15 +878,15 @@
 
                                     <div class="col-md-4">
                                         <div class="form-group">
-                                            <label for="invoice_date">Invoice Date <span class="text-danger">*</span></label>
+                                            <label for="invoice_date">Mulai Sewa <span class="text-danger">*</span></label>
                                             <div class="input-group">
-                                                <input class="form-control date" placeholder="Invoice Date" name="invoice_date" type="text" value="<?= esc($rental['invoice_date']) ?>" data-dtp="dtp_invoice_date">
+                                                <input class="form-control date" placeholder="Mulai Sewa" name="invoice_date" type="text" value="<?= esc($rental['invoice_date']) ?>" data-dtp="dtp_invoice_date" oninput="syncDueDateFromLama()">
                                                 <div class="input-group-append"><span class="input-group-text"><i class="fas fa-calendar-alt"></i></span></div>
                                             </div>
                                         </div>
                                     </div>
 
-                                    <div class="col-md-4">
+                                    <div class="col-md-4" style="display:none;">
                                         <div class="form-group">
                                             <label for="invoice_due_date">Due Date <span class="text-danger">*</span></label>
                                             <div class="input-group">
@@ -929,7 +929,7 @@
                                     </div>
 
                                     <!-- Add this after the Due Date field -->
-                                    <div class="col-md-12">
+                                    <div class="col-md-12" style="display:none;">
                                         <div class="form-group">
                                             <label for="edit_extend_days">Extend Rental By (Days)</label>
                                             <input class="form-control" placeholder="Additional days" name="extend_days" type="number" min="0" id="edit_extend_days">

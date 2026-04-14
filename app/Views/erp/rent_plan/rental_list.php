@@ -58,8 +58,8 @@ function getStatusColor($due_date)
 }
 
 // Get rental data
-if ($_uinf['user_type'] == 'staff' || $_uinf['user_type'] == 'customer') {
-  // Staff/customer: lihat data milik sendiri saja
+if ($_uinf['user_type'] == 'customer') {
+  // Customer: lihat data milik sendiri saja
   $mkBase = function($status) use ($RentalModel, $usession) {
     return $RentalModel->where('status', $status)
       ->where('renter_id', $usession['sup_user_id'])

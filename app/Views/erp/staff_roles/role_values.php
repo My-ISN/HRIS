@@ -3385,24 +3385,32 @@ $user_info = $UsersModel->where('user_id', $usession['sup_user_id'])->first();
 					},
 				]
 			},
-			// Intercom Rumah
 			{
 				id: "",
-				class: "role-checkbox-modal custom-control-input input-light-primary",
-				text: "Intercom Rumah",
-				value: "mobile_intercom_view",
-				items: [{
-						id: "",
 						class: "role-checkbox-modal custom-control-input input-light-primary",
-						text: "View",
-						value: "mobile_intercom_view",
+						text: "Job Desk",
+						value: "mobile_jobdesk_view",
+						items: [{
+								id: "",
+								class: "role-checkbox-modal custom-control-input input-light-primary",
+								text: "View",
+								value: "mobile_jobdesk_view",
+							},
+							{
+								id: "",
+								class: "role-checkbox-modal custom-control-input input-light-primary",
+								text: "Add",
+								value: "mobile_jobdesk_add",
+							},
+							{
+								id: "",
+								class: "role-checkbox-modal custom-control-input input-light-primary",
+								text: "Delete",
+								value: "mobile_jobdesk_delete",
+							},
+						]
 					},
-					{
-						id: "",
-						class: "role-checkbox-modal custom-control-input input-light-primary",
-						text: "Send Message",
-						value: "mobile_intercom_send",
-					},
+				]
 			},
 			// QuickSend
 			{
