@@ -73,7 +73,6 @@ class App_version extends BaseController
             $link = $this->request->getPost('manual_link');
             $app_size = $this->request->getPost('app_size');
 
-            $gdrive_file_id = null;
             if ($file && $file->isValid() && !$file->hasMoved()) {
                 // Manual extension check
                 $ext = $file->getClientExtension();
@@ -82,39 +81,16 @@ class App_version extends BaseController
                     return $this->response->setJSON($Return);
                 }
 
-                $version = $this->request->getPost('version');
                 $tempName = $file->getRandomName();
                 $uploadPath = FCPATH . 'uploads/apk/';
                 $file->move($uploadPath, $tempName);
-                $fullPath = $uploadPath . $tempName;
-
-                // --- INTEGRASI GOOGLE DRIVE ---
-                helper('gdrive_helper');
-                $folderId = env('GOOGLE_DRIVE_APK_FOLDER_ID'); // Ambil dari .env
-                if (!$folderId) {
-                    $Return['error'] = 'Folder ID Google Drive untuk APK belum diset di .env';
-                    unlink($fullPath);
-                    return $this->response->setJSON($Return);
-                }
-                $remoteName = "My-ISN-V{$version}.apk";
-
-                log_message('info', "[GDrive] Uploading APK: $remoteName to folder $folderId");
-                $gdrive_file_id = gdrive_upload_file($fullPath, $remoteName, $folderId);
-
-                if ($gdrive_file_id) {
-                    // Tautan unduhan langsung dari Google Drive
-                    $link = "https://drive.google.com/uc?export=download&id=" . $gdrive_file_id;
-                    if (!$app_size) {
-                        $app_size = round(filesize($fullPath) / (1024 * 1024), 2) . ' MB';
-                    }
-                    // Hapus file lokal setelah berhasil upload ke GDrive
-                    unlink($fullPath);
-                    log_message('info', "[GDrive] Upload successful. ID: $gdrive_file_id");
-                } else {
-                    $Return['error'] = 'Gagal mengunggah file ke Google Drive.';
-                    // Hapus file lokal jika upload GDrive gagal agar tidak nyampah
-                    unlink($fullPath);
-                    return $this->response->setJSON($Return);
+                
+                // Set link to local URL
+                $link = base_url('uploads/apk/' . $tempName);
+                
+                if (!$app_size) {
+                    $fullPath = $uploadPath . $tempName;
+                    $app_size = round(filesize($fullPath) / (1024 * 1024), 2) . ' MB';
                 }
             } else if (!$link) {
                 $Return['error'] = 'Gagal mengunggah file. Silakan gunakan opsi Link APK jika ukuran file terlalu besar.';
@@ -124,7 +100,7 @@ class App_version extends BaseController
             $data = [
                 'version' => $this->request->getPost('version'),
                 'link'    => $link,
-                'gdrive_file_id' => $gdrive_file_id,
+                'gdrive_file_id' => null,
                 'force_update' => $this->request->getPost('force_update') ? 1 : 0,
                 'app_size' => $app_size ?: 'N/A',
                 'notes'   => $this->request->getPost('notes'),
@@ -135,21 +111,17 @@ class App_version extends BaseController
             $AppVersionModel = new AppVersionModel();
             $AppVersionModel->insert($data);
 
-            // --- PEMBERSIHAN OTOMATIS (Maksimal 5 Versi) ---
+
             try {
                 $allVersions = $AppVersionModel->orderBy('id', 'DESC')->findAll();
                 if (count($allVersions) > 5) {
                     $toDelete = array_slice($allVersions, 5); // Ambil semua setelah index 4 (versi ke-6 dst)
                     foreach ($toDelete as $old) {
-                        // Hapus dari GDrive
-                        if (!empty($old['gdrive_file_id'])) {
-                            helper('gdrive_helper');
-                            gdrive_delete_file($old['gdrive_file_id']);
-                        }
-                        // Hapus file lokal jika ada
+                        // Hapus file lokal jika ada (cek apakah itu link internal)
                         $fileName = basename($old['link']);
-                        if (strpos($old['link'], base_url()) !== false && file_exists(FCPATH . 'uploads/apk/' . $fileName)) {
-                            unlink(FCPATH . 'uploads/apk/' . $fileName);
+                        $localPath = FCPATH . 'uploads/apk/' . $fileName;
+                        if (strpos($old['link'], base_url()) !== false && file_exists($localPath)) {
+                            unlink($localPath);
                         }
                         // Hapus dari Database
                         $AppVersionModel->delete($old['id']);
@@ -159,6 +131,7 @@ class App_version extends BaseController
             } catch (\Exception $e) {
                 log_message('error', 'Auto-purge Error: ' . $e->getMessage());
             }
+
 
             // --- PUSH NOTIFICATION BROADCAST (Optimized) ---
             try {
@@ -194,22 +167,18 @@ class App_version extends BaseController
             $record = $AppVersionModel->find($id);
 
             if ($record) {
-                // Delete from Google Drive if exists
-                if (!empty($record['gdrive_file_id'])) {
-                    helper('gdrive_helper');
-                    log_message('info', "[GDrive] Deleting APK from Drive: " . $record['gdrive_file_id']);
-                    gdrive_delete_file($record['gdrive_file_id']);
-                }
-
                 // Delete local file if it was a local path
                 $fileName = basename($record['link']);
-                if (strpos($record['link'], base_url()) !== false && file_exists(FCPATH . 'uploads/apk/' . $fileName)) {
-                    unlink(FCPATH . 'uploads/apk/' . $fileName);
+                $localPath = FCPATH . 'uploads/apk/' . $fileName;
+                if (strpos($record['link'], base_url()) !== false && file_exists($localPath)) {
+                    unlink($localPath);
+                    log_message('info', "[AppVersion] Deleted local file: " . $localPath);
                 }
 
                 $AppVersionModel->delete($id);
                 return $this->response->setJSON(['result' => 'Data berhasil dihapus', 'csrf_hash' => csrf_hash()]);
             }
+
         }
         return $this->response->setJSON(['error' => 'Gagal menghapus data', 'csrf_hash' => csrf_hash()]);
     }

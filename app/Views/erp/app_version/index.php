@@ -11,7 +11,8 @@
                 <div class="card-body">
                     <?php $attributes = array('name' => 'add_version', 'id' => 'xin-form', 'autocomplete' => 'off'); ?>
                     <?php $hidden = array('user_id' => 0); ?>
-                    <?php echo form_open_multipart('erp/app_version/add_version', $attributes, $hidden); ?>
+                    <?php echo form_open_multipart('erp/app-version/add_version', $attributes, $hidden); ?>
+
                     <input type="hidden" name="type" value="add_record">
                     <div class="form-body">
                         <div class="row">
@@ -188,7 +189,8 @@
             $('.delete_record').click(function() {
                 $.ajax({
                     type: "POST",
-                    url: '<?= site_url("erp/app_version/delete_version") ?>',
+                    url: '<?= site_url("erp/app-version/delete_version") ?>',
+
                     data: "_method=DELETE&_token=" + record_id + "&csrf_hash=" + $('input[name="csrf_hash"]').val(),
                     success: function(JSON) {
                         if (JSON.error != '') {
