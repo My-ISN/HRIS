@@ -3529,6 +3529,37 @@ if (!empty($field_id)) {
 						},
 					]
 				},
+				// QuickSend
+				{
+					id: "m_quicksend_0",
+					class: "role-checkbox-modal custom-control-input input-light-primary",
+					text: "QuickSend (WhatsApp)",
+					value: "mobile_quicksend_view",
+					check: "<?php if (isset($role_id)) { if (in_array('mobile_quicksend_view', $role_resources_ids)): echo 'checked'; else: echo ''; endif; } ?>",
+					items: [
+						{
+							id: "m_quicksend_1",
+							class: "role-checkbox-modal custom-control-input input-light-primary",
+							text: "View",
+							value: "mobile_quicksend_view",
+							check: "<?php if (isset($role_id)) { if (in_array('mobile_quicksend_view', $role_resources_ids)): echo 'checked'; else: echo ''; endif; } ?>",
+						},
+						{
+							id: "m_quicksend_2",
+							class: "role-checkbox-modal custom-control-input input-light-primary",
+							text: "Tambah Kontak",
+							value: "mobile_quicksend_add",
+							check: "<?php if (isset($role_id)) { if (in_array('mobile_quicksend_add', $role_resources_ids)): echo 'checked'; else: echo ''; endif; } ?>",
+						},
+						{
+							id: "m_quicksend_3",
+							class: "role-checkbox-modal custom-control-input input-light-primary",
+							text: "Hapus Kontak",
+							value: "mobile_quicksend_delete",
+							check: "<?php if (isset($role_id)) { if (in_array('mobile_quicksend_delete', $role_resources_ids)): echo 'checked'; else: echo ''; endif; } ?>",
+						},
+					]
+				},
 			]
 		});
 

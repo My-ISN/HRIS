@@ -626,7 +626,8 @@
                     'district_id' => $rental['district_current_id'] ?? '',
                     'village_id' => $rental['village_current_id'] ?? ''
                 ]
-            ]
+            ],
+            'breadcrumbs' => '<a href="' . site_url('erp/rentals-list') . '">Rental List</a> / Detail',
         ];
 
         $data['subview'] = view('erp/rent_plan/rental_detail', $data);

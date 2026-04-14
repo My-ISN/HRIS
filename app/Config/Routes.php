@@ -918,6 +918,12 @@ $routes->group('mobileapi', ['filter' => 'mobile_maintenance'], function ($route
 	$routes->get('get_ai_knowledge', 'MobileApi::get_ai_knowledge');
 	$routes->post('save_ai_knowledge', 'MobileApi::save_ai_knowledge');
 	$routes->post('delete_ai_knowledge', 'MobileApi::delete_ai_knowledge');
+
+	// QuickSend
+	$routes->get('get_quicksend_data', 'MobileApi::get_quicksend_data');
+	$routes->post('send_quicksend_wa', 'MobileApi::send_quicksend_wa');
+	$routes->post('save_quicksend_contact', 'MobileApi::save_quicksend_contact');
+	$routes->post('delete_quicksend_contact', 'MobileApi::delete_quicksend_contact');
 });
 
 

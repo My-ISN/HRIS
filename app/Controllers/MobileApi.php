@@ -7,6 +7,8 @@ use CodeIgniter\API\ResponseTrait;
 use CodeIgniter\HTTP\RequestInterface;
 use CodeIgniter\HTTP\ResponseInterface;
 use Psr\Log\LoggerInterface;
+use Dompdf\Dompdf;
+use Dompdf\Options;
 
 class MobileApi extends ResourceController
 {
@@ -127,8 +129,18 @@ class MobileApi extends ResourceController
         ini_set('display_errors', '0');
 
         try {
-            $identifier = trim($this->request->getPost('identifier')); // email or username
+            $identifier = trim($this->request->getPost('identifier')); // email, username, or phone
             $password = trim($this->request->getPost('password'));
+
+            // Phone normalization for login
+            $normalized_phone = preg_replace('/\D/', '', $identifier);
+            if (!empty($normalized_phone)) {
+                if (substr($normalized_phone, 0, 1) === '0') {
+                    $normalized_phone = '62' . substr($normalized_phone, 1);
+                } elseif (substr($normalized_phone, 0, 2) !== '62' && strlen($normalized_phone) >= 9) {
+                    $normalized_phone = '62' . $normalized_phone;
+                }
+            }
 
             $db = \Config\Database::connect();
 
@@ -139,6 +151,8 @@ class MobileApi extends ResourceController
                 ->groupStart()
                 ->where('u.email', $identifier)
                 ->orWhere('u.username', $identifier)
+                ->orWhere('u.contact_number', $identifier)
+                ->orWhere('u.contact_number', $normalized_phone)
                 ->groupEnd()
                 ->get()
                 ->getRowArray();
@@ -224,7 +238,15 @@ class MobileApi extends ResourceController
                 ], 400);
             }
 
-            $contact = $this->request->getPost('contact_number') ?? '';
+            $contact = trim($this->request->getPost('contact_number') ?? '');
+            if (!empty($contact)) {
+                $contact = preg_replace('/\D/', '', $contact);
+                if (substr($contact, 0, 1) === '0') {
+                    $contact = '62' . substr($contact, 1);
+                } elseif (substr($contact, 0, 2) !== '62' && strlen($contact) >= 9) {
+                    $contact = '62' . $contact;
+                }
+            }
 
             // Check OTP only if registration method is 'phone'
             if ($regMethod === 'phone') {
@@ -6330,7 +6352,7 @@ INSTRUKSI PENTING:
         try {
             $type = $this->request->getVar('transaction_type');
             $data = [
-                'user_id' => 2, // Default Universal ID for now, or you can allow NULL if DB supports
+                'user_id' => 2, // Universal Default ID
                 'category' => $this->request->getVar('category'),
                 'amount' => $this->request->getVar('amount'),
                 'description' => $this->request->getVar('description'),
@@ -6420,7 +6442,7 @@ INSTRUKSI PENTING:
             // Format month YYYY-MM-01
             $budget_date = $month . "-01";
 
-            // Check if already exists for this category and month (Global)
+            // Check if already exists for this category and month (Global/Universal)
             $existing = $BudgetModel
                 ->where('category', $category)
                 ->where("DATE_FORMAT(budget_month, '%Y-%m')", $month)
@@ -6434,7 +6456,7 @@ INSTRUKSI PENTING:
                 $msg = 'Anggaran berhasil ditambahkan (akumulasi)';
             } else {
                 $BudgetModel->insert([
-                    'user_id' => 2, // Default Universal ID
+                    'user_id' => 2, // Universal Default ID
                     'category' => $category,
                     'amount' => $amount,
                     'budget_month' => $budget_date
@@ -6487,7 +6509,7 @@ INSTRUKSI PENTING:
             // Format month YYYY-MM-01
             $budget_date = $month . "-01";
 
-            // Update existing budget for this category and month (Global)
+            // Update existing budget for this category and month (Universal)
             $BudgetModel
                 ->where('category', $category)
                 ->where("DATE_FORMAT(budget_month, '%Y-%m')", $month)
@@ -6508,7 +6530,7 @@ INSTRUKSI PENTING:
             $IncomeModel  = new \App\Models\PersonalIncomeModel();
             $ExpenseModel = new \App\Models\PersonalExpenseModel();
 
-            // 1. Monthly Summary for the Year
+            // 1. Monthly Summary for the Year (Universal: no user_id filter)
             $monthly = [];
             for ($i = 1; $i <= 12; $i++) {
                 $m = $year . '-' . str_pad($i, 2, '0', STR_PAD_LEFT);
@@ -6533,9 +6555,18 @@ INSTRUKSI PENTING:
             $total_income = array_sum(array_column($monthly, 'income'));
             $total_expense = array_sum(array_column($monthly, 'expense'));
 
-            // 3. Yearly Category Breakdown (Universal: all users in those tables)
-            $income_by_cat = $IncomeModel->yearlyByCategory(null, $year);
-            $expense_by_cat = $ExpenseModel->yearlyByCategory(null, $year);
+            // 3. Yearly Category Breakdown (Bypass Model methods to avoid TypeError & filter)
+            $income_by_cat = $IncomeModel->select('category, SUM(amount) as total')
+                ->where("YEAR(income_date)", $year)
+                ->groupBy('category')
+                ->orderBy('total', 'DESC')
+                ->findAll();
+
+            $expense_by_cat = $ExpenseModel->select('category, SUM(amount) as total')
+                ->where("YEAR(expense_date)", $year)
+                ->groupBy('category')
+                ->orderBy('total', 'DESC')
+                ->findAll();
 
             return $this->respond([
                 'status' => true,
@@ -6551,6 +6582,176 @@ INSTRUKSI PENTING:
                     'expense_by_cat' => $expense_by_cat
                 ]
             ]);
+        } catch (\Exception $e) {
+            return $this->respond(['status' => false, 'message' => $e->getMessage()], 500);
+        }
+    }
+
+    public function export_personal_finance()
+    {
+        try {
+            $year = $this->request->getVar('year') ?: date('Y');
+            $format = $this->request->getVar('format') ?: 'excel';
+
+            $IncomeModel  = new \App\Models\PersonalIncomeModel();
+            $ExpenseModel = new \App\Models\PersonalExpenseModel();
+
+            // Fetch Data (Universal)
+            $monthly = [];
+            for ($i = 1; $i <= 12; $i++) {
+                $m = $year . '-' . str_pad($i, 2, '0', STR_PAD_LEFT);
+                $m_label = date('M', mktime(0, 0, 0, $i, 1));
+                $inc = $IncomeModel->where("DATE_FORMAT(income_date, '%Y-%m')", $m)->selectSum('amount')->get()->getRow()->amount ?? 0;
+                $exp = $ExpenseModel->where("DATE_FORMAT(expense_date, '%Y-%m')", $m)->selectSum('amount')->get()->getRow()->amount ?? 0;
+                $monthly[] = ['label' => $m_label, 'income' => (float)$inc, 'expense' => (float)$exp, 'net' => (float)($inc - $exp)];
+            }
+
+            $income_by_cat = $IncomeModel->select('category, SUM(amount) as total')->where("YEAR(income_date)", $year)->groupBy('category')->orderBy('total', 'DESC')->findAll();
+            $expense_by_cat = $ExpenseModel->select('category, SUM(amount) as total')->where("YEAR(expense_date)", $year)->groupBy('category')->orderBy('total', 'DESC')->findAll();
+
+            $total_income = array_sum(array_column($monthly, 'income'));
+            $total_expense = array_sum(array_column($monthly, 'expense'));
+
+            // Build HTML
+            $html = '
+            <html>
+            <head>
+                <style>
+                    body { font-family: sans-serif; color: #333; }
+                    .header { text-align: center; margin-bottom: 30px; }
+                    .header h1 { margin: 0; color: #1a73e8; }
+                    .header p { margin: 5px 0; color: #666; }
+                    table { width: 100%; border-collapse: collapse; margin-bottom: 20px; }
+                    th, td { border: 1px solid #ddd; padding: 12px 8px; text-align: left; }
+                    th { background-color: #f8f9fa; font-weight: bold; }
+                    .text-right { text-align: right; }
+                    .income { color: #28a745; }
+                    .expense { color: #dc3545; }
+                    .total-row { font-weight: bold; background-color: #f1f3f4; }
+                    .section-title { font-size: 18px; font-weight: bold; margin: 20px 0 10px 0; border-bottom: 2px solid #1a73e8; padding-bottom: 5px; }
+                </style>
+            </head>
+            <body>
+                <div class="header">
+                    <h1>Laporan Keuangan Pribadi</h1>
+                    <p>Tahun Anggaran: ' . $year . '</p>
+                    <p>Dicetak pada: ' . date('d M Y H:i') . '</p>
+                </div>
+
+                <div class="section-title">Ringkasan Tahunan</div>
+                <table>
+                    <tr>
+                        <th>Deskripsi</th>
+                        <th class="text-right">Jumlah</th>
+                    </tr>
+                    <tr>
+                        <td>Total Pemasukan</td>
+                        <td class="text-right income">Rp ' . number_format($total_income, 0, ',', '.') . '</td>
+                    </tr>
+                    <tr>
+                        <td>Total Pengeluaran</td>
+                        <td class="text-right expense">Rp ' . number_format($total_expense, 0, ',', '.') . '</td>
+                    </tr>
+                    <tr class="total-row">
+                        <td>Saldo Bersih</td>
+                        <td class="text-right ' . ($total_income >= $total_expense ? 'income' : 'expense') . '">Rp ' . number_format($total_income - $total_expense, 0, ',', '.') . '</td>
+                    </tr>
+                </table>
+
+                <div class="section-title">Rincian Bulanan</div>
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Bulan</th>
+                            <th class="text-right">Pemasukan</th>
+                            <th class="text-right">Pengeluaran</th>
+                            <th class="text-right">Saldo</th>
+                        </tr>
+                    </thead>
+                    <tbody>';
+            foreach ($monthly as $row) {
+                $html .= '
+                        <tr>
+                            <td>' . $row['label'] . '</td>
+                            <td class="text-right income">Rp ' . number_format($row['income'], 0, ',', '.') . '</td>
+                            <td class="text-right expense">Rp ' . number_format($row['expense'], 0, ',', '.') . '</td>
+                            <td class="text-right">Rp ' . number_format($row['net'], 0, ',', '.') . '</td>
+                        </tr>';
+            }
+            $html .= '
+                    </tbody>
+                </table>
+
+                <div style="page-break-before: always;"></div>
+
+                <div class="section-title">Pemasukan Per Kategori</div>
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Kategori</th>
+                            <th class="text-right">Total</th>
+                        </tr>
+                    </thead>
+                    <tbody>';
+            foreach ($income_by_cat as $cat) {
+                $html .= '
+                        <tr>
+                            <td>' . ($cat['category'] ?: 'Lainnya') . '</td>
+                            <td class="text-right income">Rp ' . number_format($cat['total'], 0, ',', '.') . '</td>
+                        </tr>';
+            }
+            $html .= '
+                    </tbody>
+                </table>
+
+                <div class="section-title">Pengeluaran Per Kategori</div>
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Kategori</th>
+                            <th class="text-right">Total</th>
+                        </tr>
+                    </thead>
+                    <tbody>';
+            foreach ($expense_by_cat as $cat) {
+                $html .= '
+                        <tr>
+                            <td>' . ($cat['category'] ?: 'Lainnya') . '</td>
+                            <td class="text-right expense">Rp ' . number_format($cat['total'], 0, ',', '.') . '</td>
+                        </tr>';
+            }
+            $html .= '
+                    </tbody>
+                </table>
+            </body>
+            </html>';
+
+            $filename = "Laporan_Keuangan_Pribadi_" . $year . "_" . date('YmdHis');
+
+            if ($format == 'pdf') {
+                $options = new Options();
+                $options->set('isHtml5ParserEnabled', true);
+                $options->set('isRemoteEnabled', true);
+                
+                $dompdf = new Dompdf($options);
+                $dompdf->loadHtml($html);
+                $dompdf->setPaper('A4', 'portrait');
+                $dompdf->render();
+                
+                header('Content-Type: application/pdf');
+                header('Content-Disposition: attachment; filename="' . $filename . '.pdf"');
+                echo $dompdf->output();
+                exit;
+            } else {
+                // Excel Mode (HTML table approach)
+                header("Content-type: application/vnd.ms-excel");
+                header("Content-Disposition: attachment; filename=" . $filename . ".xls");
+                header("Pragma: no-cache");
+                header("Expires: 0");
+                echo $html;
+                exit;
+            }
+
         } catch (\Exception $e) {
             return $this->respond(['status' => false, 'message' => $e->getMessage()], 500);
         }
@@ -6855,6 +7056,212 @@ INSTRUKSI PENTING:
                 'status'  => false,
                 'message' => $e->getMessage()
             ], 500);
+        }
+    }
+
+    public function get_quicksend_data()
+    {
+        $user_id = $this->request->getGet('user_id');
+        if (!$user_id) {
+            return $this->respond(['status' => false, 'message' => 'User ID required'], 400);
+        }
+
+        if (!$this->check_mobile_resource($user_id, 'mobile_quicksend_view')) {
+            return $this->respond(['status' => false, 'message' => 'Anda tidak memiliki hak akses untuk melihat modul ini.'], 200);
+        }
+
+        try {
+            $db = \Config\Database::connect();
+            $user = $db->table('ci_erp_users')->where('user_id', $user_id)->get()->getRowArray();
+            if (!$user) {
+                return $this->respond(['status' => false, 'message' => 'User not found'], 404);
+            }
+
+            $company_id = $user['company_id'];
+
+            $contacts = $db->table('ci_qs_contacts')
+                ->where('company_id', $company_id)
+                ->where('is_active', 1)
+                ->orderBy('urutan', 'ASC')
+                ->get()->getResultArray();
+
+            foreach ($contacts as &$con) {
+                $con['items'] = $db->table('ci_qs_items')
+                    ->where('contact_id', $con['id'])
+                    ->orderBy('urutan', 'ASC')
+                    ->get()->getResultArray();
+            }
+
+            return $this->respond([
+                'status' => true,
+                'data' => $contacts
+            ], 200);
+        } catch (\Exception $e) {
+            return $this->respond(['status' => false, 'message' => $e->getMessage()], 500);
+        }
+    }
+
+    public function send_quicksend_wa()
+    {
+        $user_id    = $this->request->getPost('user_id');
+        $contact_id = $this->request->getPost('contact_id');
+        $phone      = $this->request->getPost('phone');
+        $message    = $this->request->getPost('message');
+
+        if (!$user_id || !$phone || !$message) {
+            return $this->respond(['status' => false, 'message' => 'Missing required fields'], 400);
+        }
+
+        try {
+            $db = \Config\Database::connect();
+            $user = $db->table('ci_erp_users')->where('user_id', $user_id)->get()->getRowArray();
+            
+            // Re-use _send_otp_wa helper for general messaging
+            $result = $this->_send_otp_wa($phone, $message);
+
+            if ($result === true) {
+                $db->table('ci_qs_history')->insert([
+                    'company_id' => $user['company_id'] ?? 0,
+                    'contact_id' => $contact_id,
+                    'user_id'    => $user_id,
+                    'no_hp'      => $phone,
+                    'isi_pesan'  => $message,
+                    'status'     => 'success',
+                    'created_at' => date('Y-m-d H:i:s')
+                ]);
+
+                return $this->respond(['status' => true, 'message' => 'Message sent'], 200);
+            } else {
+                $db->table('ci_qs_history')->insert([
+                    'company_id' => $user['company_id'] ?? 0,
+                    'contact_id' => $contact_id,
+                    'user_id'    => $user_id,
+                    'no_hp'      => $phone,
+                    'isi_pesan'  => $message,
+                    'status'     => 'failed',
+                    'error_msg'  => (string)$result,
+                    'created_at' => date('Y-m-d H:i:s')
+                ]);
+
+                return $this->respond(['status' => false, 'message' => 'Failed to send: ' . $result], 500);
+            }
+        } catch (\Exception $e) {
+            return $this->respond(['status' => false, 'message' => $e->getMessage()], 500);
+        }
+    }
+
+    public function save_quicksend_contact()
+    {
+        try {
+            $userId = $this->request->getPost('user_id');
+            if (!$userId) {
+                return $this->respond(['status' => false, 'message' => 'User ID is required'], 400);
+            }
+
+            $UsersModel = new \App\Models\UsersModel();
+            $user = $UsersModel->where('user_id', $userId)->first();
+            if (!$user) {
+                return $this->respond(['status' => false, 'message' => 'User not found'], 404);
+            }
+
+            if (!$this->check_mobile_resource($userId, 'mobile_quicksend_add')) {
+                return $this->respond(['status' => false, 'message' => 'Anda tidak memiliki hak akses untuk menambah kontak.'], 200);
+            }
+
+            $company_id = ($user['user_type'] === 'staff') ? $user['company_id'] : $user['user_id'];
+
+            $nama     = $this->request->getPost('nama');
+            $no_hp    = $this->request->getPost('no_hp');
+            $greeting = $this->request->getPost('greeting') ?: 'Halo';
+            $icon     = $this->request->getPost('icon_emoji') ?: '💬';
+            $color    = $this->request->getPost('color') ?: '#7E57C2';
+            $template = $this->request->getPost('msg_template') ?: '';
+
+            $itemsJson = $this->request->getPost('items');
+            $items     = json_decode($itemsJson, true) ?? [];
+
+            if (empty($nama) || empty($no_hp)) {
+                return $this->respond(['status' => false, 'message' => 'Nama dan No HP wajib diisi.'], 400);
+            }
+
+            $db = \Config\Database::connect();
+            $db->transStart();
+
+            $max = $db->table('ci_qs_contacts')->where('company_id', $company_id)->selectMax('urutan')->get()->getRow();
+
+            $db->table('ci_qs_contacts')->insert([
+                'company_id'   => $company_id,
+                'nama'         => $nama,
+                'no_hp'        => $no_hp,
+                'greeting'     => $greeting,
+                'icon_emoji'   => $icon,
+                'color'        => $color,
+                'msg_template' => $template,
+                'is_active'    => 1,
+                'urutan'       => ($max->urutan ?? 0) + 1,
+                'created_at'   => date('Y-m-d H:i:s'),
+            ]);
+            $contactId = $db->insertID();
+
+            foreach ($items as $idx => $item) {
+                if (!empty($item['nama_item'])) {
+                    $db->table('ci_qs_items')->insert([
+                        'contact_id' => $contactId,
+                        'nama_item'  => $item['nama_item'],
+                        'satuan'     => isset($item['satuan']) ? trim(strval($item['satuan'])) : '',
+                        'urutan'     => $idx + 1,
+                        'created_at' => date('Y-m-d H:i:s'),
+                    ]);
+                }
+            }
+
+            $db->transComplete();
+
+            if ($db->transStatus() === false) {
+                return $this->respond(['status' => false, 'message' => 'Gagal menyimpan data.'], 500);
+            }
+            
+            return $this->respond([
+                'status' => true, 
+                'message' => 'Kontak dan pesanan berhasil disimpan.',
+                'contact_id' => $contactId
+            ], 200);
+
+        } catch (\Exception $e) {
+            return $this->respond(['status' => false, 'message' => $e->getMessage()], 500);
+        }
+    }
+    public function delete_quicksend_contact()
+    {
+        $contactId = $this->request->getPost('contact_id');
+        $userId    = $this->request->getPost('user_id');
+        if (!$contactId || !$userId) {
+            return $this->respond(['status' => false, 'message' => 'ID kontak dan User ID wajib diisi'], 400);
+        }
+
+        if (!$this->check_mobile_resource($userId, 'mobile_quicksend_delete')) {
+            return $this->respond(['status' => false, 'message' => 'Anda tidak memiliki hak akses untuk menghapus kontak.'], 200);
+        }
+
+        try {
+            $db = \Config\Database::connect();
+            $db->transStart();
+            
+            // Delete items first
+            $db->table('ci_qs_items')->where('contact_id', $contactId)->delete();
+            
+            // Delete contact
+            $db->table('ci_qs_contacts')->where('id', $contactId)->delete();
+            
+            $db->transComplete();
+
+            if ($db->transStatus() === false) {
+                return $this->respond(['status' => false, 'message' => 'Gagal menghapus data dari database.'], 500);
+            }
+
+            return $this->respond(['status' => true, 'message' => 'Kontak berhasil dihapus.'], 200);
+        } catch (\Exception $e) {
+            return $this->respond(['status' => false, 'message' => $e->getMessage()], 500);
         }
     }
 }

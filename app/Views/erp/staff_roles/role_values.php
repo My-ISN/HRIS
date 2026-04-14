@@ -3403,9 +3403,33 @@ $user_info = $UsersModel->where('user_id', $usession['sup_user_id'])->first();
 						text: "Send Message",
 						value: "mobile_intercom_send",
 					},
+			},
+			// QuickSend
+			{
+				id: "",
+				class: "role-checkbox-modal custom-control-input input-light-primary",
+				text: "QuickSend (WhatsApp)",
+				value: "mobile_quicksend_view",
+				items: [{
+						id: "",
+						class: "role-checkbox-modal custom-control-input input-light-primary",
+						text: "<?= lang('Main.xin_role_enable'); ?>",
+						value: "mobile_quicksend_view",
+					},
+					{
+						id: "",
+						class: "role-checkbox-modal custom-control-input input-light-primary",
+						text: "Tambah Kontak",
+						value: "mobile_quicksend_add",
+					},
+					{
+						id: "",
+						class: "role-checkbox-modal custom-control-input input-light-primary",
+						text: "Hapus Kontak",
+						value: "mobile_quicksend_delete",
+					},
 				]
 			}
-
 		]
 	});
 	//});
