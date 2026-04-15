@@ -429,9 +429,9 @@ $jaminan = $ConstantsModel
               $today   = new \DateTime('today');
               $diff    = $today->diff($dueDate);
               $days    = $diff->invert ? -$diff->days : $diff->days;
-              if ($days > 0) { $sisaket = $days . ' hari'; }
-              elseif ($days === 0) { $sisaket = 'Hari ini'; }
-              else { $sisaket = abs($days).' hari telat'; }
+              if ($days > 0) { $sisaket = $days . ' hari | ' . $dueDate->format('d/m/Y'); }
+              elseif ($days === 0) { $sisaket = 'Hari ini | ' . $dueDate->format('d/m/Y'); }
+              else { $sisaket = abs($days).' hari telat | ' . $dueDate->format('d/m/Y'); }
               $boxColor = '#333'; $boxBg = '#f8f9fa'; $boxIcon = '';
               $bayar   = $r['status_pembayaran'] ?? 'belum';
               $rak     = (int)($r['rak'] ?? 0);
@@ -495,8 +495,6 @@ $jaminan = $ConstantsModel
                   <?php endif; ?>
                   <?php if ($approve === 'approved' || $approve === 'disetujui'): ?>
                     <span class="status-box sb-primary" title="Disetujui"><i class="feather icon-user-check"></i></span>
-                  <?php elseif ($approve === 'pending'): ?>
-                    <span class="status-box sb-purple" title="Review"><i class="feather icon-rotate-cw"></i></span>
                   <?php endif; ?>
                   <?php if ($bayar === 'belum'): ?>
                     <button class="btn-flip-pay"
@@ -591,9 +589,9 @@ $jaminan = $ConstantsModel
               $today_x   = new \DateTime('today');
               $diff_x    = $today_x->diff($dueDate_x);
               $days_x    = $diff_x->invert ? -$diff_x->days : $diff_x->days;
-              if ($days_x > 0) { $sisa_x='+'.$days_x.' hari'; }
-              elseif ($days_x === 0) { $sisa_x='Hari ini'; }
-              else { $sisa_x=abs($days_x).' hari telat'; }
+              if ($days_x > 0) { $sisa_x='+'.$days_x.' hari | ' . $dueDate_x->format('d/m/Y'); }
+              elseif ($days_x === 0) { $sisa_x='Hari ini | ' . $dueDate_x->format('d/m/Y'); }
+              else { $sisa_x=abs($days_x).' hari telat | ' . $dueDate_x->format('d/m/Y'); }
               $bc='#333'; $bg='#f8f9fa';
               $bayar_x   = $r['status_pembayaran'] ?? 'belum';
               $denda_x   = $r['status_denda']      ?? 'no';
@@ -632,16 +630,6 @@ $jaminan = $ConstantsModel
               <td style="min-width:90px;">
                 <div>
                   <?php if ($bayar_x === 'sudah'): ?>
-                    <span class="status-box sb-success" title="Lunas"><i class="feather icon-check-circle"></i></span>
-                  <?php else: ?>
-                    <span class="status-box sb-warning" title="Belum Bayar"><i class="feather icon-clock"></i></span>
-                  <?php endif; ?>
-                  <?php if ($approve_x === 'disetujui' || $approve_x === 'approved'): ?>
-                    <span class="status-box sb-primary" title="Disetujui"><i class="feather icon-user-check"></i></span>
-                  <?php elseif ($approve_x === 'pending'): ?>
-                    <span class="status-box sb-secondary" title="Review"><i class="feather icon-pause-circle"></i></span>
-                  <?php endif; ?>
-                  <?php if ($bayar_x === 'belum'): ?>
                   <button class="btn-flip-pay"
                     data-rental-id="<?= $r['rental_id'] ?>"
                     data-invoice="<?= esc($r['invoice_number'] ?? '') ?>"
@@ -726,9 +714,9 @@ $jaminan = $ConstantsModel
               $today   = new \DateTime('today');
               $diff    = $today->diff($dueDate);
               $days    = $diff->invert ? -$diff->days : $diff->days;
-              if ($days > 0) { $sisaket = $days . 'd'; }
-              elseif ($days === 0) { $sisaket = 'Hari ini'; }
-              else { $sisaket = 'Telat '.abs($days).'d'; }
+              if ($days > 0) { $sisaket = $days . ' hari | ' . $dueDate->format('d/m/Y'); }
+              elseif ($days === 0) { $sisaket = 'Hari ini | ' . $dueDate->format('d/m/Y'); }
+              else { $sisaket = 'Telat '.abs($days).' hari | ' . $dueDate->format('d/m/Y'); }
               $boxColor = '#333'; $boxBg = '#f8f9fa';
               $bayar   = $r['status_pembayaran'] ?? 'belum';
               $rak     = (int)($r['rak'] ?? 0);
@@ -784,8 +772,6 @@ $jaminan = $ConstantsModel
                 <?php endif; ?>
                 <?php if ($approve === 'approved' || $approve === 'disetujui'): ?>
                   <span class="status-box sb-primary" title="Disetujui"><i class="feather icon-user-check"></i></span>
-                <?php elseif ($approve === 'pending'): ?>
-                  <span class="status-box sb-purple" title="Review"><i class="feather icon-rotate-cw"></i></span>
                 <?php endif; ?>
               </td>
               <td style="min-width:100px;">
@@ -864,9 +850,9 @@ $jaminan = $ConstantsModel
               $today   = new \DateTime('today');
               $diff    = $today->diff($dueDate);
               $days    = $diff->invert ? -$diff->days : $diff->days;
-              if ($days > 0) { $sisaket = $days . 'd'; }
-              elseif ($days === 0) { $sisaket = 'Hari ini'; }
-              else { $sisaket = 'Telat '.abs($days).'d'; }
+              if ($days > 0) { $sisaket = $days . ' hari | ' . $dueDate->format('d/m/Y'); }
+              elseif ($days === 0) { $sisaket = 'Hari ini | ' . $dueDate->format('d/m/Y'); }
+              else { $sisaket = 'Telat '.abs($days).' hari | ' . $dueDate->format('d/m/Y'); }
               $boxColor = '#333'; $boxBg = '#f8f9fa';
               $bayar   = $r['status_pembayaran'] ?? 'belum';
               $rak     = (int)($r['rak'] ?? 0);
@@ -922,8 +908,6 @@ $jaminan = $ConstantsModel
                 <?php endif; ?>
                 <?php if ($approve === 'approved'): ?>
                   <i class="feather icon-user-check text-primary" title="Disetujui" style="font-size:15px;"></i>
-                <?php elseif ($approve === 'pending'): ?>
-                  <i class="feather icon-rotate-cw text-primary" title="Review" style="font-size:13px;display:block;margin-top:2px;"></i>
                 <?php endif; ?>
               </td>
               <td style="min-width:100px;">

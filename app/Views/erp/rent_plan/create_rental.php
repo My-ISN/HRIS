@@ -261,7 +261,7 @@ $priceRanges = $price_ranges;
               <div class="col-md-4">
                 <div class="form-group">
                   <label>Nama Lengkap <span class="text-danger">*</span></label>
-                  <input type="text" name="nama_pribadi" class="form-control">
+                  <input type="text" name="nama_pribadi" class="form-control" style="text-transform: uppercase;">
                 </div>
               </div>
               <div class="col-md-4">
@@ -595,7 +595,7 @@ $priceRanges = $price_ranges;
                   <tr>
                     <th width="40%">Produk</th>
                     <th width="20%">Qty</th>
-                    <th width="30%">Harga Total (Estimasi)</th>
+                    <th width="30%">Harga Sewa</th>
                     <th width="10%">Aksi</th>
                   </tr>
                 </thead>
@@ -659,21 +659,43 @@ $priceRanges = $price_ranges;
               function calculateTotalPrice(row) {
                 const lamaSewa = parseInt(document.getElementById('lama-sewa').value || '0');
                 const qty = parseInt(row.querySelector('.qty-input').value || '1');
+                const biayaAdmin = 7000; // Fixed admin fee
 
                 if (isNaN(lamaSewa) || lamaSewa <= 0) {
                   row.querySelector('.unit-price-display').value = 'IDR 0';
                   row.querySelector('.unit-price-hidden').value = 0;
+                  updateTotalSummary();
                   return;
                 }
 
                 fetchUnitPrice(lamaSewa, row, function(unitPrice) {
-                  const total = unitPrice * lamaSewa * qty;
+                  const total = (unitPrice * lamaSewa * qty);
                   row.querySelector('.unit-price-display').value = 'IDR ' + total.toLocaleString('id-ID');
                   row.querySelector('.unit-price-hidden').value = total;
+                  updateTotalSummary();
                 });
               }
 
-              // 3. Calculate All Rows (Used when duration changes)
+              // 3. Update Total Summary
+              function updateTotalSummary() {
+                let subtotalSewa = 0;
+                document.querySelectorAll('#item_table_body tr').forEach(row => {
+                  const hiddenValue = parseInt(row.querySelector('.unit-price-hidden').value || '0');
+                  subtotalSewa += hiddenValue;
+                });
+
+                const biayaOngkir = parseInt(document.getElementById('biaya_kirim').value || '0');
+                const biayaAdmin = 7000;
+                const totalKeseluruhan = subtotalSewa + biayaOngkir + biayaAdmin;
+
+                // Update display
+                document.getElementById('subtotal-sewa').textContent = 'Rp ' + subtotalSewa.toLocaleString('id-ID');
+                document.getElementById('biaya-ongkir-display').textContent = 'Rp ' + biayaOngkir.toLocaleString('id-ID');
+                document.getElementById('biaya-admin-display').textContent = 'Rp ' + biayaAdmin.toLocaleString('id-ID');
+                document.getElementById('total-keseluruhan').textContent = 'Rp ' + totalKeseluruhan.toLocaleString('id-ID');
+              }
+
+              // 4. Calculate All Rows (Used when duration changes)
               function calculateAllRows() {
                 document.querySelectorAll('#item_table_body tr').forEach(row => {
                   calculateTotalPrice(row);
@@ -689,6 +711,7 @@ $priceRanges = $price_ranges;
                   biayaSelect.addEventListener('change', function() {
                     var opt = this.options[this.selectedIndex];
                     document.getElementById('tipe_pengiriman').value = opt.getAttribute('data-location') || '';
+                    updateTotalSummary(); // Update total when shipping changes
                   });
                 }
 
@@ -766,7 +789,7 @@ $priceRanges = $price_ranges;
         </div>
 
         <div class="row mb-4" style="margin-left: 0; margin-right:0;">
-          <div class="col-md-6" style="padding-left:0;">
+          <div class="col-md-4" style="padding-left:0;">
             <div class="form-group">
               <label>Biaya Ongkir</label>
               <select name="biaya_kirim" id="biaya_kirim" class="form-control">
@@ -774,7 +797,7 @@ $priceRanges = $price_ranges;
                 <?php if (!empty($shipping_costs)): ?>
                   <?php foreach ($shipping_costs as $ship): ?>
                   <option value="<?= (int)$ship['field_one'] ?>" data-location="<?= esc($ship['category_name']) ?>">
-                    <?= esc($ship['category_name']) ?> — Rp <?= number_format((int)$ship['field_one'], 0, ',', '.') ?>
+                    <?= esc($ship['category_name']) ?> - Rp <?= number_format((int)$ship['field_one'], 0, ',', '.') ?>
                   </option>
                   <?php endforeach; ?>
                 <?php endif; ?>
@@ -782,10 +805,53 @@ $priceRanges = $price_ranges;
               <input type="hidden" name="tipe_pengiriman" id="tipe_pengiriman" value="">
             </div>
           </div>
-          <div class="col-md-6" style="padding-right:0;">
+          <div class="col-md-4">
+            <div class="form-group">
+              <label>Biaya Administrasi</label>
+              <input type="text" name="biaya_administrasi" class="form-control" value="Rp 7.000" readonly>
+              <small class="text-muted">Biaya administrasi tetap Rp 7.000</small>
+            </div>
+          </div>
+          <div class="col-md-4" style="padding-right:0;">
             <div class="form-group">
               <label>Catatan / Notes</label>
               <textarea name="notes" class="form-control" rows="3"></textarea>
+            </div>
+          </div>
+        </div>
+
+        <div class="row mb-4" style="margin-left: 0; margin-right:0;">
+          <div class="col-12">
+            <div class="card bg-light">
+              <div class="card-body">
+                <h5 class="card-title mb-3">Ringkasan Biaya</h5>
+                <div class="row">
+                  <div class="col-md-3">
+                    <div class="d-flex justify-content-between">
+                      <span>Subtotal Harga Sewa:</span>
+                      <strong id="subtotal-sewa">Rp 0</strong>
+                    </div>
+                  </div>
+                  <div class="col-md-3">
+                    <div class="d-flex justify-content-between">
+                      <span>Biaya Ongkir:</span>
+                      <strong id="biaya-ongkir-display">Rp 0</strong>
+                    </div>
+                  </div>
+                  <div class="col-md-3">
+                    <div class="d-flex justify-content-between">
+                      <span>Biaya Administrasi:</span>
+                      <strong id="biaya-admin-display">Rp 7.000</strong>
+                    </div>
+                  </div>
+                  <div class="col-md-3">
+                    <div class="d-flex justify-content-between border-top pt-2">
+                      <span>Total:</span>
+                      <strong class="text-primary" id="total-keseluruhan">Rp 0</strong>
+                    </div>
+                  </div>
+                </div>
+              </div>
             </div>
           </div>
         </div>

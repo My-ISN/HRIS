@@ -689,6 +689,10 @@
                                         <div class="val" style="font-size:18px;color:<?= $isPaid ? '#16a34a' : '#dc2626' ?>;">Rp <?= number_format($totalPrice, 0, ',', '.') ?></div>
                                     </div>
                                     <div class="ov-item">
+                                        <div class="lbl">Biaya Ongkir</div>
+                                        <div class="val">Rp <?= number_format($rental['biaya_kirim'] ?? 0, 0, ',', '.') ?></div>
+                                    </div>
+                                    <div class="ov-item">
                                         <div class="lbl">Status Pembayaran</div>
                                         <div class="val">
                                             <?php if ($isPaid): ?>
@@ -906,6 +910,7 @@
                                                 name="<?= $rental['jenis_sewa'] === 'pribadi' ? 'nama_pribadi' : 'nama_perusahaan' ?>"
                                                 id="edit_nama_input"
                                                 type="text"
+                                                style="text-transform: uppercase;"
                                                 value="<?= esc($rental['jenis_sewa'] === 'pribadi' ? $rental['nama_pribadi'] : $rental['nama_perusahaan']) ?>">
                                         </div>
                                     </div>
@@ -1090,6 +1095,7 @@
                                         <div class="form-group">
                                             <label for="status">Status <span class="text-danger">*</span></label>
                                             <select class="form-control" name="status">
+                                                <option value="new" <?= $rental['status'] == 'new' ? 'selected' : '' ?>>New</option>
                                                 <option value="pending" <?= $rental['status'] == 'pending' ? 'selected' : '' ?>>Pending</option>
                                                 <option value="active" <?= $rental['status'] == 'active' ? 'selected' : '' ?>>Active</option>
                                                 <option value="completed" <?= $rental['status'] == 'completed' ? 'selected' : '' ?>>Completed</option>

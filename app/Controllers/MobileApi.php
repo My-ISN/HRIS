@@ -144,16 +144,20 @@ class MobileApi extends ResourceController
 
             $db = \Config\Database::connect();
 
-            $user = $db->table('ci_erp_users u')
+            $builder = $db->table('ci_erp_users u')
                 ->select('u.*, r.role_name, ud.department_id, ud.designation_id')
                 ->join('ci_staff_roles r', 'u.user_role_id = r.role_id', 'left')
                 ->join('ci_erp_users_details ud', 'u.user_id = ud.user_id', 'left')
                 ->groupStart()
                 ->where('u.email', $identifier)
                 ->orWhere('u.username', $identifier)
-                ->orWhere('u.contact_number', $identifier)
-                ->orWhere('u.contact_number', $normalized_phone)
-                ->groupEnd()
+                ->orWhere('u.contact_number', $identifier);
+
+            if (!empty($normalized_phone)) {
+                $builder->orWhere('u.contact_number', $normalized_phone);
+            }
+
+            $user = $builder->groupEnd()
                 ->get()
                 ->getRowArray();
 
@@ -3079,6 +3083,16 @@ class MobileApi extends ResourceController
             $user = $db->table('ci_erp_users')->where('user_id', $user_id)->get()->getRowArray();
             if (!$user) return $this->respond(['status' => false, 'message' => 'User not found.'], 404);
             $company_id = ($user['user_type'] == 'staff') ? $user['company_id'] : $user['user_id'];
+
+            // Automatically filter by user's designation if not provided
+            if (!$f_designation_id || $f_designation_id == 0) {
+                $userDetails = $db->table('ci_erp_users_details')
+                    ->where('user_id', $user_id)
+                    ->get()->getRowArray();
+                if ($userDetails) {
+                    $f_designation_id = $userDetails['designation_id'];
+                }
+            }
 
             // Get all designations for this company
             $designations = $db->table('ci_designations')
@@ -6981,6 +6995,73 @@ INSTRUKSI PENTING:
             return $this->respond([
                 'status' => true,
                 'data' => $history
+            ]);
+        } catch (\Exception $e) {
+            return $this->respond(['status' => false, 'message' => $e->getMessage()], 500);
+        }
+    }
+
+    public function intercom_presets()
+    {
+        try {
+            $user_id = $this->request->getVar('user_id');
+            if (!$user_id) return $this->respond(['status' => false, 'message' => 'User ID is required'], 400);
+
+            $db = \Config\Database::connect();
+            $user = $db->table('ci_erp_users')->where('user_id', $user_id)->get()->getRowArray();
+            $company_id = ($user['user_type'] === 'staff') ? $user['company_id'] : $user_id;
+
+            $presets = $db->table('intercom_presets')
+                ->select('id, company_id, icon, message, message as name, created_at')
+                ->where('company_id', $company_id)
+                ->orderBy('id', 'ASC')
+                ->get()->getResultArray();
+
+            return $this->respond([
+                'status' => true,
+                'data' => $presets
+            ]);
+        } catch (\Exception $e) {
+            return $this->respond(['status' => false, 'message' => $e->getMessage()], 500);
+        }
+    }
+
+    public function intercom_add_preset()
+    {
+        try {
+            $user_id = $this->request->getPost('user_id');
+            $message = trim((string) $this->request->getPost('message'));
+            $icon = trim((string) $this->request->getPost('icon')) ?: '💬';
+
+            if (!$user_id) {
+                return $this->respond(['status' => false, 'message' => 'User ID is required'], 400);
+            }
+
+            if ($message === '') {
+                return $this->respond(['status' => false, 'message' => 'Preset message is required'], 400);
+            }
+
+            if (!$this->check_mobile_resource($user_id, 'mobile_intercom_send')) {
+                return $this->respond(['status' => false, 'message' => 'Anda tidak memiliki izin untuk menambah preset intercom'], 403);
+            }
+
+            $db = \Config\Database::connect();
+            $user = $db->table('ci_erp_users')->where('user_id', $user_id)->get()->getRowArray();
+            if (!$user) {
+                return $this->respond(['status' => false, 'message' => 'User not found'], 404);
+            }
+
+            $company_id = ($user['user_type'] === 'staff') ? $user['company_id'] : $user_id;
+
+            $db->table('intercom_presets')->insert([
+                'company_id' => $company_id,
+                'icon' => $icon,
+                'message' => $message,
+            ]);
+
+            return $this->respond([
+                'status' => true,
+                'message' => 'Preset berhasil ditambahkan',
             ]);
         } catch (\Exception $e) {
             return $this->respond(['status' => false, 'message' => $e->getMessage()], 500);

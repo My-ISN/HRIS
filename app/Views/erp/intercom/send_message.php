@@ -9,184 +9,237 @@ $user_info  = $UsersModel->where('user_id', $usession['sup_user_id'])->first();
 $company_id = ($user_info['user_type'] === 'staff') ? $user_info['company_id'] : $usession['sup_user_id'];
 ?>
 
+<!-- Sub Nav Tabs for consistency -->
+<div id="smartwizard-2" class="border-bottom smartwizard-example sw-main sw-theme-default mt-2">
+  <ul class="nav nav-tabs step-anchor">
+    <li class="nav-item <?= ($path_url === 'intercom') ? 'active' : '' ?>">
+      <a href="<?= site_url('erp/intercom'); ?>" class="mb-3 nav-link">
+        <span class="sw-icon fas fa-bullhorn"></span> Intercom
+        <div class="text-muted small">Kirim Pesan Suara</div>
+      </a>
+    </li>
+    <li class="nav-item <?= ($path_url === 'intercom_manage') ? 'active' : '' ?>">
+      <a href="<?= site_url('erp/intercom/manage-presets'); ?>" class="mb-3 nav-link">
+        <span class="sw-icon fas fa-cog"></span> Atur Preset
+        <div class="text-muted small">Kelola Pesan Cepat</div>
+      </a>
+    </li>
+  </ul>
+</div>
+<hr class="border-light m-0 mb-3">
+
 <style>
 /* ── Card utama ── */
-.ic-wrap { max-width: 720px; margin: 0 auto; }
+.ic-wrap { max-width: 800px; margin: 0 auto; }
 .ic-card {
     background: #fff;
-    border-radius: 18px;
-    box-shadow: 0 4px 24px rgba(99,102,241,.10);
+    border-radius: 20px;
+    box-shadow: 0 10px 30px rgba(0,0,0,0.05);
+    border: 1px solid rgba(0,0,0,0.03);
     overflow: hidden;
     margin-bottom: 24px;
+    transition: transform .3s ease;
 }
 .ic-card-header {
-    background: linear-gradient(135deg,#6366f1,#8b5cf6);
-    padding: 20px 24px;
+    background: linear-gradient(135deg, #4f46e5, #7c3aed);
+    padding: 24px 28px;
     display: flex;
     align-items: center;
-    gap: 14px;
+    gap: 16px;
 }
 .ic-card-header .ic-icon {
-    width: 48px; height: 48px;
-    background: rgba(255,255,255,.18);
-    border-radius: 14px;
+    width: 52px; height: 52px;
+    background: rgba(255,255,255,0.2);
+    backdrop-filter: blur(8px);
+    border-radius: 16px;
     display: flex; align-items: center; justify-content: center;
-    font-size: 22px;
+    font-size: 24px;
+    color: #fff;
 }
 .ic-card-header h5 {
     color: #fff;
     font-weight: 700;
-    font-size: 17px;
-    margin: 0 0 2px;
+    font-size: 18px;
+    margin: 0 0 4px;
 }
-.ic-card-header p { color: rgba(255,255,255,.75); font-size: 12px; margin: 0; }
+.ic-card-header p { color: rgba(255,255,255,0.8); font-size: 13px; margin: 0; }
 
-.ic-body { padding: 24px; }
+.ic-body { padding: 28px; }
 
 /* ── Textarea ── */
 .ic-textarea {
     width: 100%;
-    border: 2px solid #e2e8f0;
-    border-radius: 12px;
-    padding: 14px 16px;
+    border: 2px solid #f1f5f9;
+    background: #f8fafc;
+    border-radius: 16px;
+    padding: 16px 20px;
     font-size: 15px;
-    resize: vertical;
-    min-height: 100px;
-    transition: border-color .2s;
+    resize: none;
+    min-height: 110px;
+    transition: all .3s ease;
     outline: none;
     font-family: inherit;
     color: #1e293b;
+    box-shadow: inset 0 2px 4px rgba(0,0,0,0.02);
 }
-.ic-textarea:focus { border-color: #6366f1; box-shadow: 0 0 0 3px rgba(99,102,241,.12); }
+.ic-textarea:focus { 
+    border-color: #4f46e5; 
+    background: #fff;
+    box-shadow: 0 0 0 4px rgba(79,70,229,0.1); 
+}
 
 /* ── Preset pesan cepat ── */
-.ic-presets { display: flex; flex-wrap: wrap; gap: 8px; margin: 14px 0; }
+.ic-presets { display: flex; flex-wrap: wrap; gap: 10px; margin: 20px 0; }
 .ic-preset-btn {
-    background: #f1f5f9;
+    background: #fff;
     border: 1.5px solid #e2e8f0;
-    border-radius: 20px;
-    padding: 5px 14px;
-    font-size: 12.5px;
+    border-radius: 30px;
+    padding: 8px 18px;
+    font-size: 13px;
+    font-weight: 500;
     cursor: pointer;
-    color: #475569;
-    transition: all .15s;
+    color: #64748b;
+    transition: all .2s cubic-bezier(0.4, 0, 0.2, 1);
     white-space: nowrap;
 }
 .ic-preset-btn:hover {
-    background: #ede9fe;
-    border-color: #a78bfa;
-    color: #6366f1;
+    background: #f5f3ff;
+    border-color: #7c3aed;
+    color: #7c3aed;
+    transform: translateY(-2px);
+    box-shadow: 0 4px 12px rgba(124,58,237,0.1);
 }
 
 /* ── Tombol kirim ── */
 .ic-send-btn {
     width: 100%;
-    padding: 13px;
+    padding: 15px;
     border: none;
-    border-radius: 12px;
-    background: linear-gradient(135deg,#6366f1,#8b5cf6);
+    border-radius: 16px;
+    background: linear-gradient(135deg, #4f46e5, #7c3aed);
     color: #fff;
-    font-size: 15px;
-    font-weight: 600;
+    font-size: 16px;
+    font-weight: 700;
     cursor: pointer;
-    transition: opacity .2s, transform .1s;
+    transition: all .2s;
     display: flex;
     align-items: center;
     justify-content: center;
-    gap: 8px;
+    gap: 10px;
+    box-shadow: 0 10px 20px -5px rgba(79,70,229,0.4);
 }
-.ic-send-btn:hover { opacity: .9; transform: translateY(-1px); }
+.ic-send-btn:hover { 
+    transform: translateY(-2px);
+    box-shadow: 0 15px 25px -5px rgba(79,70,229,0.5);
+    filter: brightness(1.1);
+}
 .ic-send-btn:active { transform: translateY(0); }
-.ic-send-btn:disabled { opacity: .6; cursor: not-allowed; transform: none; }
+.ic-send-btn:disabled { opacity: .6; cursor: not-allowed; transform: none; box-shadow: none; }
 
 /* ── Status toast ── */
 .ic-toast {
-    padding: 12px 16px;
-    border-radius: 10px;
-    margin-top: 14px;
-    font-size: 13.5px;
-    font-weight: 500;
+    padding: 14px 20px;
+    border-radius: 12px;
+    margin-top: 18px;
+    font-size: 14px;
+    font-weight: 600;
     display: none;
     align-items: center;
-    gap: 8px;
+    gap: 10px;
+    animation: slideUp .3s ease-out;
 }
-.ic-toast.success { background: #dcfce7; color: #15803d; border: 1px solid #bbf7d0; }
-.ic-toast.error   { background: #fee2e2; color: #dc2626; border: 1px solid #fecaca; }
+@keyframes slideUp { from { transform: translateY(10px); opacity: 0; } to { transform: translateY(0); opacity: 1; } }
+.ic-toast.success { background: #f0fdf4; color: #166534; border: 1px solid #bbf7d0; }
+.ic-toast.error   { background: #fef2f2; color: #991b1b; border: 1px solid #fecaca; }
 
 /* ── Link Listener ── */
 .ic-listener-card {
     background: #f8fafc;
     border: 2px dashed #cbd5e1;
-    border-radius: 14px;
-    padding: 18px 20px;
+    border-radius: 20px;
+    padding: 24px;
     margin-bottom: 24px;
+    transition: border-color .3s;
 }
+.ic-listener-card:hover { border-color: #7c3aed; }
 .ic-listener-card h6 {
     font-size: 13px;
     font-weight: 700;
     color: #475569;
     text-transform: uppercase;
-    letter-spacing: .05em;
-    margin: 0 0 10px;
+    letter-spacing: .1em;
+    margin: 0 0 14px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
 }
 .ic-listener-link {
     display: flex;
     align-items: center;
-    gap: 8px;
+    gap: 10px;
 }
 .ic-listener-url {
     flex: 1;
     background: #fff;
     border: 1.5px solid #e2e8f0;
-    border-radius: 8px;
-    padding: 8px 12px;
-    font-size: 12px;
+    border-radius: 10px;
+    padding: 10px 15px;
+    font-size: 13px;
     color: #64748b;
     word-break: break-all;
+    font-family: monospace;
 }
 .ic-copy-btn {
-    background: #6366f1;
+    background: #4f46e5;
     color: #fff;
     border: none;
-    border-radius: 8px;
-    padding: 8px 14px;
-    font-size: 12px;
+    border-radius: 10px;
+    padding: 10px 18px;
+    font-size: 13px;
+    font-weight: 600;
     cursor: pointer;
     white-space: nowrap;
-    transition: opacity .2s;
+    transition: all .2s;
 }
-.ic-copy-btn:hover { opacity: .85; }
+.ic-copy-btn:hover { background: #4338ca; transform: translateY(-1px); }
 
 /* ── Riwayat ── */
-.ic-history-card { background: #fff; border-radius: 18px; box-shadow: 0 4px 24px rgba(99,102,241,.10); overflow: hidden; }
+.ic-history-card { background: #fff; border-radius: 20px; box-shadow: 0 10px 30px rgba(0,0,0,0.05); border: 1px solid rgba(0,0,0,0.03); overflow: hidden; }
 .ic-history-header {
-    padding: 16px 20px;
+    padding: 20px 24px;
     border-bottom: 1px solid #f1f5f9;
     display: flex;
     align-items: center;
     justify-content: space-between;
+    background: #fafafa;
 }
-.ic-history-header h6 { margin: 0; font-size: 14px; font-weight: 700; color: #1e293b; }
+.ic-history-header h6 { margin: 0; font-size: 15px; font-weight: 700; color: #1e293b; }
 .ic-history-item {
-    padding: 12px 20px;
+    padding: 16px 24px;
     border-bottom: 1px solid #f8fafc;
     display: flex;
-    align-items: flex-start;
-    gap: 12px;
+    align-items: center;
+    gap: 16px;
+    transition: background .2s;
 }
+.ic-history-item:hover { background: #f8fafc; }
 .ic-history-item:last-child { border-bottom: none; }
 .ic-history-icon {
-    width: 34px; height: 34px;
-    border-radius: 10px;
+    width: 42px; height: 42px;
+    border-radius: 12px;
     display: flex; align-items: center; justify-content: center;
     flex-shrink: 0;
-    font-size: 14px;
+    font-size: 18px;
+    box-shadow: 0 4px 10px rgba(0,0,0,0.05);
 }
-.ic-history-icon.played   { background: #dcfce7; color: #15803d; }
-.ic-history-icon.unplayed { background: #fef3c7; color: #d97706; }
-.ic-history-msg   { font-size: 14px; color: #1e293b; margin: 0 0 3px; }
-.ic-history-meta  { font-size: 11px; color: #94a3b8; }
-.ic-history-empty { padding: 32px; text-align: center; color: #94a3b8; font-size: 13px; }
+.ic-history-icon.played   { background: #f0fdf4; color: #166534; border: 1px solid #dcfce7; }
+.ic-history-icon.unplayed { background: #fffbeb; color: #92400e; border: 1px solid #fef3c7; }
+.ic-history-msg   { font-size: 15px; color: #1e293b; font-weight: 600; margin: 0 0 4px; }
+.ic-history-meta  { font-size: 12px; color: #64748b; display: flex; align-items: center; gap: 8px; }
+.ic-badge { padding: 2px 8px; border-radius: 6px; font-size: 10px; font-weight: 700; text-transform: uppercase; }
+.ic-badge-success { background: #dcfce7; color: #166534; }
+.ic-badge-warning { background: #fef3c7; color: #92400e; }
+.ic-history-empty { padding: 48px; text-align: center; color: #94a3b8; font-size: 14px; }
 </style>
 
 <div class="row animated fadeInRight">
@@ -207,13 +260,8 @@ $company_id = ($user_info['user_type'] === 'staff') ? $user_info['company_id'] :
         <textarea id="ic_message" class="ic-textarea" placeholder="Ketik pesan yang akan diucapkan… contoh: Ada paket di depan pintu" rows="3"></textarea>
 
         <!-- Preset cepat -->
-        <div class="ic-presets">
-          <span class="ic-preset-btn" onclick="setPreset(this)">📦 Ada paket di depan pintu</span>
-          <span class="ic-preset-btn" onclick="setPreset(this)">🔔 Ada tamu</span>
-          <span class="ic-preset-btn" onclick="setPreset(this)">🍽️ Makan sudah siap</span>
-          <span class="ic-preset-btn" onclick="setPreset(this)">🚗 Mau berangkat, pintu dikunci</span>
-          <span class="ic-preset-btn" onclick="setPreset(this)">💡 Tolong matikan lampu dapur</span>
-          <span class="ic-preset-btn" onclick="setPreset(this)">📞 Ada telepon penting</span>
+        <div class="ic-presets" id="ic_presets_container">
+          <div class="text-muted small">Memuat preset...</div>
         </div>
 
         <!-- Tombol Kirim -->
@@ -273,9 +321,27 @@ var IC_BASE = '<?= site_url() ?>';
   document.getElementById('ic_listener_open').href = url;
 })();
 
-function setPreset(el){
-  document.getElementById('ic_message').value = el.textContent.trim().replace(/^[^\s]+ /, '');
+function setPreset(msg){
+  document.getElementById('ic_message').value = msg;
   document.getElementById('ic_message').focus();
+}
+
+function loadPresets(){
+  fetch(IC_BASE + 'erp/intercom/presets')
+  .then(r => r.json())
+  .then(function(d){
+    var el = document.getElementById('ic_presets_container');
+    if(!d.data || d.data.length === 0){
+      el.innerHTML = '<div class="text-muted small">Belum ada preset</div>';
+      return;
+    }
+    var html = '';
+    d.data.forEach(function(p){
+      html += '<span class="ic-preset-btn" onclick="setPreset(\'' + p.message.replace(/'/g, "\\'") + '\')">' 
+           + (p.icon || '💬') + ' ' + escHtml(p.message) + '</span>';
+    });
+    el.innerHTML = html;
+  });
 }
 
 function showToast(type, text){
@@ -368,7 +434,11 @@ function loadHistory(){
         + (played ? '✅' : '⏳') + '</div>'
         + '<div style="flex:1">'
         + '<div class="ic-history-msg">' + escHtml(m.message) + '</div>'
-        + '<div class="ic-history-meta">' + timeStr + ' · ' + escHtml(m.sender_name.trim()) + ' · ' + (played ? '<span style="color:#15803d">Sudah diputar</span>' : '<span style="color:#d97706">Belum diputar</span>') + '</div>'
+        + '<div class="ic-history-meta">' 
+        + '<span><i class="feather icon-clock mr-1"></i>' + timeStr + '</span>'
+        + '<span><i class="feather icon-user mr-1 ml-2"></i>' + escHtml(m.sender_name.trim()) + '</span>'
+        + (played ? '<span class="ic-badge ic-badge-success ml-2">Selesai</span>' : '<span class="ic-badge ic-badge-warning ml-2">Antri</span>') 
+        + '</div>'
         + '</div></div>';
     });
     el.innerHTML = html;
@@ -384,6 +454,7 @@ document.getElementById('ic_message').addEventListener('keydown', function(e){
   if(e.ctrlKey && e.key === 'Enter'){ sendMessage(); }
 });
 
+loadPresets();
 loadHistory();
 setInterval(loadHistory, 15000);
 </script>

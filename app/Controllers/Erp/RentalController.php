@@ -168,7 +168,6 @@
             'invoice_due_date' => $invoiceDueDate,
             'nama_pribadi' => $post['nama_pribadi'] ?? null,
             'whatsapp' => $post['whatsapp'],
-            'status' => $post['status'],
             'provinsi_ktp' => $post['province_ktp_name'] ?? '',
             'kabupaten_ktp' => $post['regency_ktp_name'] ?? '',
             'kecamatan_ktp' => $post['district_ktp_name'] ?? '',
@@ -187,6 +186,15 @@
             'biaya_kirim'     => (int)($post['biaya_kirim'] ?? 0),
             'tipe_pengiriman' => $post['tipe_pengiriman'] ?? '',
         ];
+        
+        // Only update status if it's not 'new' or if explicitly changed
+        $currentRental = $RentalModel->find($id);
+        if ($currentRental && $currentRental['status'] !== 'new') {
+            $data['status'] = $post['status'];
+        } elseif (isset($post['status']) && $post['status'] !== 'new') {
+            // Only change from 'new' if explicitly set to something else
+            $data['status'] = $post['status'];
+        }
 
         $RentalModel->update($id, $data);
 
@@ -1143,7 +1151,20 @@
             $request = \Config\Services::request();
 
             $updateData = [];
-            if (isset($post['status']))            $updateData['status']             = $post['status'];
+            
+            // Get current rental data to check status
+            $currentRental = $rentalModel->find($id);
+            
+            // Only update status if it's not 'new' or if explicitly changed to something other than 'new'
+            if (isset($post['status'])) {
+                if ($currentRental && $currentRental['status'] !== 'new') {
+                    $updateData['status'] = $post['status'];
+                } elseif (isset($post['status']) && $post['status'] !== 'new') {
+                    // Only change from 'new' if explicitly set to something else
+                    $updateData['status'] = $post['status'];
+                }
+            }
+            
             if (isset($post['status_pembayaran'])) $updateData['status_pembayaran']  = $post['status_pembayaran'];
             if (isset($post['status_denda']))      $updateData['status_denda']       = $post['status_denda'];
             if (isset($post['status_approve']))    $updateData['status_approve']     = $post['status_approve'];

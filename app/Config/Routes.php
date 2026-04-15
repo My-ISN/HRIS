@@ -37,11 +37,14 @@ $routes->get( 'erp/intercom',                'Intercom::index',         ['namesp
 $routes->post('erp/intercom/send',           'Intercom::send',          ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
 $routes->get( 'erp/intercom/history',        'Intercom::history',       ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
 $routes->post('erp/intercom/clear-history',  'Intercom::clear_history', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
-$routes->get( 'erp/intercom/get-my-company', 'Intercom::get_my_company',['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->get( 'erp/intercom/get-my-company', 'Intercom::get_my_company', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->get( 'erp/intercom/manage-presets',  'Intercom::manage_presets',  ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->post('erp/intercom/add-preset',     'Intercom::add_preset',     ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->post('erp/intercom/delete-preset/(:num)', 'Intercom::delete_preset/$1', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
 // Listener: NO login required (dibuka di device rumah)
-$routes->get( 'erp/intercom/fetch-unplayed', 'Intercom::fetch_unplayed',['namespace' => 'App\Controllers\Erp']);
-$routes->post('erp/intercom/mark-played',    'Intercom::mark_played',   ['namespace' => 'App\Controllers\Erp']);
-$routes->get( 'erp/intercom/listener',       'Intercom::listener',      ['namespace' => 'App\Controllers\Erp']);
+$routes->get( 'erp/intercom/fetch-unplayed', 'Intercom::fetch_unplayed', ['namespace' => 'App\Controllers\Erp']);
+$routes->post('erp/intercom/mark-played',    'Intercom::mark_played',    ['namespace' => 'App\Controllers\Erp']);
+$routes->get( 'erp/intercom/listener',       'Intercom::listener',       ['namespace' => 'App\Controllers\Erp']);
 // ────────────────────────────────────────────────────────────────────────────
 
 // Personal Finance
@@ -911,6 +914,8 @@ $routes->group('mobileapi', ['filter' => 'mobile_maintenance'], function ($route
 	$routes->get('intercom_get_company', 'MobileApi::intercom_get_company');
 	$routes->post('intercom_send', 'MobileApi::intercom_send');
 	$routes->get('intercom_history', 'MobileApi::intercom_history');
+	$routes->get('intercom_presets', 'MobileApi::intercom_presets');
+	$routes->post('intercom_add_preset', 'MobileApi::intercom_add_preset');
 
 	// Maintenance Settings (Developer Mode)
 	$routes->get('get_maintenance_settings', 'MobileApi::get_maintenance_settings');

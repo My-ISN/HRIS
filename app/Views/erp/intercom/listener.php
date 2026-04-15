@@ -7,116 +7,174 @@
 <style>
   * { box-sizing: border-box; margin: 0; padding: 0; }
   body {
-    background: #0f0f1a; color: #fff;
-    font-family: 'Segoe UI', system-ui, sans-serif;
+    background: radial-gradient(circle at top right, #1e1b4b, #0f172a); 
+    color: #f8fafc;
+    font-family: 'Inter', system-ui, -apple-system, sans-serif;
     min-height: 100vh; display: flex; flex-direction: column;
-    align-items: center; justify-content: center; padding: 20px;
+    align-items: center; justify-content: center; padding: 40px 20px;
+    overflow-x: hidden;
+  }
+  
+  /* ── Radar / Status Ring ── */
+  .status-ring-container {
+    position: relative;
+    width: 180px; height: 180px;
+    margin-bottom: 40px;
+    display: flex; align-items: center; justify-content: center;
   }
   .status-ring {
-    width: 140px; height: 140px; border-radius: 50%;
-    border: 4px solid #1e1e3a;
+    width: 120px; height: 120px; border-radius: 50%;
+    background: rgba(79, 70, 229, 0.1);
+    border: 2px solid rgba(99, 102, 241, 0.3);
     display: flex; align-items: center; justify-content: center;
-    margin-bottom: 28px; transition: border-color .3s;
+    position: relative; z-index: 2;
+    transition: all .5s cubic-bezier(0.4, 0, 0.2, 1);
   }
-  .status-ring.active {
-    border-color: #6366f1;
-    animation: pulse-ring 1.2s ease-out infinite;
+  .pulse-layer {
+    position: absolute;
+    inset: 0; border-radius: 50%;
+    border: 2px solid #6366f1;
+    opacity: 0; z-index: 1;
   }
-  @keyframes pulse-ring {
-    0%   { box-shadow: 0 0 0 0 rgba(99,102,241,.6); }
-    70%  { box-shadow: 0 0 0 30px rgba(99,102,241,0); }
-    100% { box-shadow: 0 0 0 0 rgba(99,102,241,0); }
+  .status-ring-container.active .status-ring {
+    border-color: #818cf8;
+    box-shadow: 0 0 30px rgba(99, 102, 241, 0.4);
+    transform: scale(1.05);
   }
-  .status-icon { font-size: 56px; }
-  h1 { font-size: 22px; font-weight: 700; color: #e2e8f0; margin-bottom: 8px; text-align: center; }
-  .subtitle { font-size: 13px; color: #64748b; text-align: center; margin-bottom: 32px; line-height: 1.6; }
+  .status-ring-container.active .pulse-layer {
+    animation: radar-pulse 2s infinite;
+  }
+  .status-ring-container.active .pulse-layer:nth-child(2) { animation-delay: 0.6s; }
+  .status-ring-container.active .pulse-layer:nth-child(3) { animation-delay: 1.2s; }
+
+  @keyframes radar-pulse {
+    0%   { transform: scale(0.8); opacity: 0.8; }
+    100% { transform: scale(2.2); opacity: 0; }
+  }
+
+  .status-icon { font-size: 50px; filter: drop-shadow(0 0 10px rgba(255,255,255,0.3)); }
+  
+  h1 { 
+    font-size: 28px; font-weight: 800; color: #f1f5f9; 
+    margin-bottom: 12px; text-align: center; 
+    letter-spacing: -0.02em;
+  }
+  .subtitle { 
+    font-size: 14px; color: #94a3b8; text-align: center; 
+    margin-bottom: 40px; line-height: 1.6; max-width: 320px;
+  }
+
+  /* ── Status Bar ── */
   .status-bar {
+    display: flex; align-items: center; gap: 12px;
+    background: rgba(30, 41, 59, 0.5); 
+    backdrop-filter: blur(12px);
+    border-radius: 40px;
+    padding: 12px 24px; font-size: 14px; color: #cbd5e1;
+    margin-bottom: 32px; border: 1px solid rgba(255,255,255,0.08);
+    box-shadow: 0 4px 20px rgba(0,0,0,0.2);
+  }
+  .dot { width: 10px; height: 10px; border-radius: 50%; background: #475569; position: relative; }
+  .dot.online  { background: #22c55e; box-shadow: 0 0 10px #22c55e; }
+  .dot.online::after {
+    content: ''; position: absolute; inset: -4px; border-radius: 50%;
+    border: 2px solid #22c55e; animation: blink 2s infinite;
+  }
+  .dot.playing { background: #6366f1; box-shadow: 0 0 10px #6366f1; animation: blink .6s infinite; }
+  @keyframes blink { 0%,100%{ opacity:1; transform: scale(1); } 50%{ opacity:0; transform: scale(1.5); } }
+
+  /* ── Glass Boxes ── */
+  .glass-card {
+    background: rgba(30, 41, 59, 0.4);
+    backdrop-filter: blur(16px);
+    border: 1px solid rgba(255, 255, 255, 0.05);
+    border-radius: 24px;
+    padding: 24px; max-width: 480px; width: 100%;
+    margin-bottom: 24px;
+    box-shadow: 0 20px 40px rgba(0,0,0,0.3);
+  }
+  .card-label { 
+    font-size: 11px; color: #64748b; font-weight: 700;
+    text-transform: uppercase; letter-spacing: 0.15em; margin-bottom: 16px; 
     display: flex; align-items: center; gap: 8px;
-    background: #1a1a2e; border-radius: 30px;
-    padding: 10px 18px; font-size: 13px; color: #94a3b8;
-    margin-bottom: 24px; border: 1px solid #1e1e3a;
   }
-  .dot { width: 8px; height: 8px; border-radius: 50%; background: #475569; }
-  .dot.online  { background: #22c55e; animation: blink 2s infinite; }
-  .dot.playing { background: #6366f1; animation: blink .6s infinite; }
-  .dot.waiting { background: #f59e0b; }
-  @keyframes blink { 0%,100%{ opacity:1 } 50%{ opacity:.3 } }
-  .last-msg-box {
-    background: #1a1a2e; border: 1px solid #1e1e3a; border-radius: 16px;
-    padding: 18px 22px; max-width: 440px; width: 100%;
-    text-align: center; margin-bottom: 24px; min-height: 80px;
-    display: flex; flex-direction: column; align-items: center; justify-content: center;
-  }
-  .last-msg-label { font-size: 11px; color: #475569; text-transform: uppercase; letter-spacing: .08em; margin-bottom: 8px; }
-  .last-msg-text  { font-size: 18px; color: #c7d2fe; font-weight: 600; line-height: 1.4; }
-  .last-msg-time  { font-size: 11px; color: #475569; margin-top: 6px; }
-  .queue-box {
-    background: #1a1a2e; border: 1px solid #1e1e3a; border-radius: 16px;
-    padding: 14px 18px; max-width: 440px; width: 100%; margin-bottom: 24px;
-  }
-  .queue-label { font-size: 11px; color: #475569; text-transform: uppercase; letter-spacing: .08em; margin-bottom: 10px; }
+  .last-msg-text  { font-size: 20px; color: #e2e8f0; font-weight: 700; line-height: 1.4; text-align: center; }
+  .last-msg-time  { font-size: 12px; color: #475569; margin-top: 10px; text-align: center; }
+
+  .queue-box { display: none; }
   .queue-item {
-    font-size: 13px; color: #64748b; padding: 6px 0;
-    border-bottom: 1px solid #1e1e3a;
+    font-size: 14px; color: #94a3b8; padding: 12px 0;
+    border-top: 1px solid rgba(255,255,255,0.05);
+    display: flex; align-items: center; gap: 12px;
   }
-  .queue-item:last-child { border-bottom: none; }
+  .queue-item:first-child { border-top: none; padding-top: 0; }
+  .q-index { color: #6366f1; font-weight: 800; font-size: 12px; width: 20px; }
+
   .error-bar {
-    background: #450a0a; border: 1px solid #7f1d1d; color: #fca5a5;
-    border-radius: 10px; padding: 10px 16px; font-size: 13px;
-    margin-bottom: 16px; max-width: 440px; width: 100%; text-align: center; display: none;
+    background: #450a0a; border: 1px solid #991b1b; color: #fecaca;
+    border-radius: 12px; padding: 14px 20px; font-size: 14px;
+    margin-bottom: 20px; max-width: 440px; width: 100%; text-align: center; display: none;
   }
-  /* Tombol unlock — WAJIB tap sekali saja saat pertama buka */
+
+  /* ── Unlock ── */
   .unlock-overlay {
     position: fixed; inset: 0;
-    background: rgba(15,15,26,.97);
+    background: radial-gradient(circle at center, #1e1b4b, #0f172a);
     display: flex; flex-direction: column;
     align-items: center; justify-content: center;
     z-index: 999;
   }
-  .unlock-overlay h2 { font-size: 24px; font-weight: 700; margin-bottom: 12px; }
-  .unlock-overlay p  { font-size: 14px; color: #64748b; margin-bottom: 32px; text-align: center; line-height: 1.6; }
   .unlock-btn {
-    background: linear-gradient(135deg,#6366f1,#8b5cf6);
-    color: #fff; border: none; border-radius: 16px;
-    padding: 20px 48px; font-size: 18px; font-weight: 700;
-    cursor: pointer; box-shadow: 0 4px 24px rgba(99,102,241,.5);
+    background: linear-gradient(135deg, #4f46e5, #7c3aed);
+    color: #fff; border: none; border-radius: 20px;
+    padding: 24px 60px; font-size: 20px; font-weight: 800;
+    cursor: pointer; box-shadow: 0 20px 40px rgba(79, 70, 229, 0.3);
+    transition: all .3s;
+    text-transform: uppercase; letter-spacing: 0.05em;
   }
-  .unlock-btn:active { opacity: .85; transform: scale(.97); }
-  .info-footer { font-size: 11px; color: #334155; text-align: center; line-height: 1.7; }
+  .unlock-btn:hover { transform: translateY(-4px); box-shadow: 0 25px 50px rgba(79, 70, 229, 0.4); }
+  .unlock-btn:active { transform: translateY(0); }
+
+  .info-footer { font-size: 12px; color: #475569; text-align: center; margin-top: 20px; }
 </style>
 </head>
 <body>
 
 <!-- Overlay ini tampil saat pertama buka — satu kali klik, selamanya aktif -->
 <div class="unlock-overlay" id="unlock_overlay">
-  <div style="font-size:64px;margin-bottom:20px">🔊</div>
-  <h2>Intercom Listener</h2>
-  <p>Tap sekali untuk mengaktifkan suara.<br>Setelah ini halaman akan berbunyi otomatis.</p>
-  <button class="unlock-btn" onclick="doUnlock()">Aktifkan Suara</button>
+  <div style="font-size:80px;margin-bottom:30px;filter:drop-shadow(0 0 20px rgba(99,102,241,0.5))">🔊</div>
+  <h2 style="font-size:32px;font-weight:800;margin-bottom:16px;letter-spacing:-0.02em">Intercom Dashboard</h2>
+  <p style="font-size:16px;color:#64748b;margin-bottom:40px;text-align:center;line-height:1.6;max-width:300px">Tap below to initialize the audio engine and start receiving messages.</p>
+  <button class="unlock-btn" onclick="doUnlock()">Initialize Intercom</button>
 </div>
 
-<div class="status-ring" id="status_ring">
-  <span class="status-icon" id="status_icon">🔊</span>
+<div class="status-ring-container" id="status_ring_container">
+  <div class="pulse-layer"></div>
+  <div class="pulse-layer"></div>
+  <div class="pulse-layer"></div>
+  <div class="status-ring" id="status_ring">
+    <span class="status-icon" id="status_icon">📡</span>
+  </div>
 </div>
 
 <h1>Intercom Listener</h1>
-<p class="subtitle">Halaman ini berbunyi otomatis saat ada pesan masuk<br>Biarkan tab ini tetap terbuka</p>
+<p class="subtitle">Standing by for incoming voice announcements. Keep this tab active.</p>
 
 <div class="status-bar">
   <span class="dot online" id="status_dot"></span>
-  <span id="status_text">Menunggu pesan...</span>
+  <span id="status_text">System Ready — Monitoring...</span>
 </div>
 
 <div class="error-bar" id="error_bar"></div>
 
-<div class="last-msg-box">
-  <div class="last-msg-label">Pesan Terakhir</div>
-  <div class="last-msg-text" id="last_msg_text" style="color:#475569">Belum ada pesan</div>
+<div class="glass-card last-msg-box">
+  <div class="card-label"><i class="fas fa-comment-dots" style="color:#6366f1"></i> Live Feedback</div>
+  <div class="last-msg-text" id="last_msg_text" style="color:#475569">Waiting for data...</div>
   <div class="last-msg-time" id="last_msg_time"></div>
 </div>
 
-<div class="queue-box" id="queue_box" style="display:none">
-  <div class="queue-label">⏳ Antrian</div>
+<div class="glass-card queue-box" id="queue_box">
+  <div class="card-label"><i class="fas fa-list-ul" style="color:#6366f1"></i> Announcement Queue</div>
   <div id="queue_list"></div>
 </div>
 
@@ -153,7 +211,7 @@ var audioCtx      = null;  // AudioContext untuk beep
 var elOverlay = document.getElementById('unlock_overlay');
 var elDot     = document.getElementById('status_dot');
 var elText    = document.getElementById('status_text');
-var elRing    = document.getElementById('status_ring');
+var elRing    = document.getElementById('status_ring_container');
 var elIcon    = document.getElementById('status_icon');
 var elErr     = document.getElementById('error_bar');
 var elMsg     = document.getElementById('last_msg_text');
@@ -183,7 +241,7 @@ function doUnlock() {
   function afterUnlock() {
     audioUnlocked = true;
     elOverlay.style.display = 'none';
-    setStatus('online', 'Siap — menunggu pesan');
+    setStatus('online', 'System Ready — Monitoring...');
     console.log('[Intercom] Unlock selesai. Queue:', speakQueue.length, 'isSpeaking:', isSpeaking);
     if (speakQueue.length > 0 && !isSpeaking) {
       isSpeaking = true;
@@ -291,9 +349,9 @@ function poll() {
 function speakNext() {
   if (speakQueue.length === 0 || !audioUnlocked) {
     isSpeaking = false;
-    setStatus('online', 'Siap — menunggu pesan');
+    setStatus('online', 'System Ready — Monitoring...');
     elRing.classList.remove('active');
-    elIcon.textContent = '🔊';
+    elIcon.textContent = '📡';
     updateQueueUI();
     return;
   }
@@ -309,7 +367,7 @@ function speakNext() {
     elTime.textContent = dt.toLocaleString('id-ID', { day:'2-digit', month:'short', hour:'2-digit', minute:'2-digit' });
   } catch(e) { elTime.textContent = ''; }
 
-  setStatus('playing', '🎙️ Sedang berbunyi...');
+  setStatus('playing', '🎙️ Receiving Announcement...');
   elRing.classList.add('active');
   elIcon.textContent = '📢';
 
@@ -381,7 +439,7 @@ function updateQueueUI() {
   elQBox.style.display = 'block';
   var html = '';
   speakQueue.slice(0, 5).forEach(function(m, i) {
-    html += '<div class="queue-item"><span style="color:#6366f1;font-weight:600">#' + (i+1) + '</span> ' + escHtml(m.message) + '</div>';
+    html += '<div class="queue-item"><span class="q-index">0' + (i+1) + '</span> <span>' + escHtml(m.message) + '</span></div>';
   });
   elQLst.innerHTML = html;
 }

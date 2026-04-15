@@ -144,7 +144,7 @@ $user_info  = $UsersModel->where('user_id', $usession['sup_user_id'])->first();
             <div class="form-group">
               <label>Status Rental</label>
               <select name="status" class="form-control">
-                <?php foreach (['pending' => 'Pending', 'confirmed' => 'Confirmed', 'completed' => 'Completed', 'problem' => 'Problem'] as $val => $label): ?>
+                <?php foreach (['new' => 'New', 'pending' => 'Pending', 'confirmed' => 'Confirmed', 'completed' => 'Completed', 'problem' => 'Problem'] as $val => $label): ?>
                   <option value="<?= $val ?>" <?= ($rental['status'] === $val) ? 'selected' : '' ?>><?= $label ?></option>
                 <?php endforeach; ?>
               </select>
@@ -186,7 +186,7 @@ $user_info  = $UsersModel->where('user_id', $usession['sup_user_id'])->first();
             <div class="col-md-4">
               <div class="form-group">
                 <label>Nama Lengkap</label>
-                <input type="text" name="nama_pribadi" class="form-control"
+                <input type="text" name="nama_pribadi" class="form-control" style="text-transform: uppercase;"
                   value="<?= esc($rental['nama_pribadi'] ?? '') ?>">
               </div>
             </div>
