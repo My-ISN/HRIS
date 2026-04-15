@@ -867,19 +867,18 @@
             $html = view('erp/rent_plan/rental_invoice', $data);
 
             // Generate PDF
-            $mpdf = new \Mpdf\Mpdf([
-                'tempDir' => WRITEPATH . 'cache',
-                'margin_left' => 10,
-                'margin_right' => 10,
-                'margin_top' => 10,
-                'margin_bottom' => 10,
-            ]);
-            $mpdf->WriteHTML($html);
+            $dompdf = new \Dompdf\Dompdf();
+            $options = $dompdf->getOptions();
+            $options->setIsRemoteEnabled(true);
+            $dompdf->setOptions($options);
+            $dompdf->loadHtml($html);
+            $dompdf->setPaper('A4', 'portrait');
+            $dompdf->render();
 
             // Stream download
             return $this->response->setHeader('Content-Type', 'application/pdf')
                                   ->setHeader('Content-Disposition', 'attachment; filename="Invoice-'.$rental['invoice_number'].'.pdf"')
-                                  ->setBody($mpdf->Output('', 'S'));
+                                  ->setBody($dompdf->output());
         }
 
         public function ktp($id)

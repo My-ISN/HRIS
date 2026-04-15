@@ -346,27 +346,25 @@ class Invoices extends BaseController
 		$request = \Config\Services::request();
 		$ifield_id = udecode($request->uri->getSegment(3));
 		$isegment_val = $InvoicesModel->where('invoice_id', $ifield_id)->first();
-		$result = $InvoicesModel->where('invoice_id', $ifield_id)->first();
-		if (!$result) {
+		if (!$isegment_val) {
 			return redirect()->back();
 		}
 		$xin_system = $SystemModel->where('setting_id', 1)->first();
 		$data['title'] = lang('Invoices.xin_view_invoice') . ' | ' . $xin_system['application_name'];
+
 		$html = view('erp/invoices/view_project_invoice', $data);
-		// Generate PDF
-		$mpdf = new \Mpdf\Mpdf([
-			'tempDir' => WRITEPATH . 'cache',
-			'margin_left' => 10,
-			'margin_right' => 10,
-			'margin_top' => 10,
-			'margin_bottom' => 10,
-		]);
-		$mpdf->WriteHTML($html);
+
+		$dompdf = new \Dompdf\Dompdf();
+		$options = $dompdf->getOptions();
+		$options->setIsRemoteEnabled(true);
+		$dompdf->setOptions($options);
+		$dompdf->loadHtml($html);
+		$dompdf->setPaper('A4', 'portrait');
+		$dompdf->render();
 
 		return $this->response->setHeader('Content-Type', 'application/pdf')
-							  ->setHeader('Content-Disposition', 'attachment; filename="Invoice-'.$result['invoice_number'].'.pdf"')
-							  ->setBody($mpdf->Output('', 'S'));
-
+							  ->setHeader('Content-Disposition', 'attachment; filename="Invoice-' . $isegment_val['invoice_number'] . '.pdf"')
+							  ->setBody($dompdf->output());
 	}
 	// list
 	public function invoices_list()

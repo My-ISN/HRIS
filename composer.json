@@ -15,7 +15,7 @@
 		"psr/log": "^1.1",
 		"google/apiclient": "*",
 		"dompdf/dompdf": "^3.1",
-		"mpdf/mpdf": "8.1"
+		"mpdf/mpdf": "8.2"
 	},
 	"require-dev": {
 		"codeigniter4/codeigniter4-standard": "^1.0",
