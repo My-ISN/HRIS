@@ -583,7 +583,9 @@ $routes->get('erp/my-projects-list-aja/', 'Projectss::projects_client', ['namesp
 // rentals
 $routes->get('erp/get-client-invoice-payment', 'RentalController::get_client_invoice_payment', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
 $routes->get('erp/rentals/ktp/(:num)', 'RentalController::ktp/$1', ['namespace' => 'App\Controllers\Erp']);
+$routes->get('erp/rentals/download-invoice/(:num)', 'RentalController::download_invoice/$1', ['namespace' => 'App\Controllers\Erp']);
 $routes->get('erp/rentals/invoice/(:num)', 'RentalController::invoice/$1', ['namespace' => 'App\Controllers\Erp']);
+$routes->get('erp/invoices/download-pdf/(:any)', 'Invoices::download_pdf/$1', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
 $routes->get('erp/rentals/detail/(:num)', 'RentalController::detail/$1', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
 $routes->get('erp/rentals/handover/(:num)', 'RentalController::handover/$1', ['namespace' => 'App\Controllers\Erp']);
 $routes->get('erp/rentals/agreement/(:num)', 'RentalController::agreement/$1', ['namespace' => 'App\Controllers\Erp']);

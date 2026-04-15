@@ -64,8 +64,7 @@ $pager        = $InvoicesModel->pager;
             <td><?= $badge ?></td>
             <td>
               <?php if (!empty($inv['rental_id'])): ?>
-              <a href="<?= site_url('erp/rentals/invoice/'.$inv['rental_id']) ?>"
-                 target="_blank"
+              <a href="<?= site_url('erp/rentals/download-invoice/'.$inv['rental_id']) ?>"
                  class="btn btn-<?= $isPaid ? 'success' : 'secondary' ?> btn-sm"
                  title="Download Invoice">
                 <i class="fas fa-download m-0"></i>

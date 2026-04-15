@@ -774,6 +774,114 @@
             return view('erp/rent_plan/rental_invoice', $data);
         }
 
+        public function download_invoice($id)
+        {
+            require_once ROOTPATH . 'vendor/autoload.php';
+            $session = \Config\Services::session();
+            if (!$session->has('sup_username')) {
+                return redirect()->to(site_url('erp/login'));
+            }
+
+            $RentalModel = new \App\Models\RentalModel();
+            $rental = $RentalModel->find($id);
+
+            if (!$rental) {
+                return redirect()->back()->with('error', 'Rental not found');
+            }
+
+            $ConstantsModel = new \App\Models\ConstantsModel();
+            $UsersModel = new \App\Models\UsersModel();
+            $user_info = $UsersModel->where('user_id', $rental['renter_id'])->first();
+
+            $db = \Config\Database::connect();
+            $laptops = [];
+            try {
+                if ($db->tableExists('mas_laptop')) {
+                    $laptops = $db->table('mas_laptop')->orderBy('id', 'ASC')->get()->getResultArray();
+                }
+            } catch (\Throwable $e) {}
+
+            $laptopNames = [];
+            foreach ($laptops as $laptop) {
+                $laptopNames[$laptop['kode_laptop']] = $laptop['nama_laptop'];
+            }
+
+            $jaminanNames = [];
+            if (!empty($rental['jaminan_tambahan'])) {
+                $jaminanIds = json_decode($rental['jaminan_tambahan'], true);
+                if (is_array($jaminanIds) && !empty($jaminanIds)) { 
+                    $jaminans = $ConstantsModel->whereIn('constants_id', $jaminanIds)->findAll();
+                    foreach ($jaminans as $j) {
+                        $jaminanNames[] = $j['category_name'];
+                    }
+                }
+            }
+
+            $startDate = new \DateTime($rental['invoice_date']);
+            $endDate = new \DateTime($rental['invoice_due_date']);
+            $interval = $startDate->diff($endDate);
+            $totalHari = $interval->days > 0 ? $interval->days : 1;
+
+            $builder = $db->table('ci_laptop_prices');
+            $builder->where('min_qty <=', $totalHari);
+            $builder->groupStart()
+                ->where('max_qty >=', $totalHari)
+                ->orWhere('max_qty IS NULL')
+                ->groupEnd();
+            $builder->orderBy('min_qty', 'DESC');
+            $priceRow = $builder->get(1)->getRow();
+
+            $unitPrice = $priceRow ? (int)$priceRow->price_per_unit : 0;
+            $invoiceRow = $db->table('ci_invoices')->where('rental_id', $id)->get()->getRow();
+            $grandTotal = $invoiceRow ? (int)$invoiceRow->grand_total : 0;
+
+            if ($grandTotal == 0) {
+                $items = $db->table('ci_rental_items')->where('rental_id', $id)->get()->getResultArray();
+                foreach ($items as $it) { $grandTotal += (int)($it['total_price'] ?? 0); }
+            }
+
+            $biayaKirim = (int)($rental['biaya_kirim'] ?? 0);
+            $subTotal = preg_replace('/[^0-9]/', '', $grandTotal) - $biayaKirim;
+            if ($subTotal < 0) $subTotal = $grandTotal;
+
+            $data = [
+                'title'          => 'Rental Invoice',
+                'rental'         => $rental,
+                'laptops'        => $laptops,
+                'laptopNames'    => $laptopNames,
+                'jaminanNames'   => $jaminanNames,
+                'user_info'      => $user_info,
+                'totalHari'      => $totalHari,
+                'totalPrice'     => $grandTotal,
+                'subTotal'       => $subTotal,
+                'biayaKirim'     => $biayaKirim,
+                'tipePengiriman' => $rental['tipe_pengiriman'] ?? '',
+                'unitPrice'      => $unitPrice,
+                'region_data'    => [
+                    'ktp'     => ['province_id' => $rental['province_ktp_id'] ?? '', 'regency_id' => $rental['regency_ktp_id'] ?? '', 'district_id' => $rental['district_ktp_id'] ?? '', 'village_id' => $rental['village_ktp_id'] ?? ''],
+                    'current' => ['province_id' => $rental['province_current_id'] ?? '', 'regency_id' => $rental['regency_current_id'] ?? '', 'district_id' => $rental['district_current_id'] ?? '', 'village_id' => $rental['village_current_id'] ?? '']
+                ]
+            ];
+
+            // Render view to HTML
+            $html = view('erp/rent_plan/rental_invoice', $data);
+
+            // Generate PDF
+            $mpdf = new \Mpdf\Mpdf([
+                'tempDir' => WRITEPATH . 'cache',
+                'margin_left' => 10,
+                'margin_right' => 10,
+                'margin_top' => 10,
+                'margin_bottom' => 10,
+            ]);
+            $mpdf->WriteHTML($html);
+
+            // Stream download
+            return $this->response->setHeader('Content-Type', 'application/pdf')
+                                  ->setHeader('Content-Disposition', 'attachment; filename="Invoice-'.$rental['invoice_number'].'.pdf"')
+                                  ->setBody($mpdf->Output('', 'S'));
+        }
+
         public function ktp($id)
         {
             $session = \Config\Services::session();

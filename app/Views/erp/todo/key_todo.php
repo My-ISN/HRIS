@@ -249,7 +249,7 @@
                     </form>
 
                     <div class="overlay-edit d-flex align-items-center">
-                      <a href="#!" class="btn btn-sm btn-icon btn-light-primary mr-1" onclick="openEditModal('<?= $etodo['todo_item_id'] ?>', '<?= addslashes($etodo['description']); ?>');" title="View Detail"><i class="feather icon-eye"></i></a>
+
                       <a href="#!" class="btn btn-sm btn-icon btn-light-success mr-1" onclick="openEditModal('<?= $etodo['todo_item_id'] ?>', '<?= addslashes($etodo['description']); ?>');" title="Edit"><i class="feather icon-edit"></i></a>
                       
                       <?php if ($user_info['user_type'] == 'company'): ?>
@@ -421,7 +421,7 @@
                       </form>
 
                       <div class="overlay-edit d-flex align-items-center">
-                        <a href="#!" class="btn btn-sm btn-icon btn-light-primary mr-1" onclick="openEditModal('<?= $items['todo_item_id'] ?>', '<?= addslashes($items['description']); ?>');" title="View Detail"><i class="feather icon-eye"></i></a>
+
                         <a href="#!" class="btn btn-sm btn-icon btn-light-success mr-1" onclick="openEditModal('<?= $items['todo_item_id'] ?>', '<?= addslashes($items['description']); ?>');" title="Edit"><i class="feather icon-edit"></i></a>
                         <a href="#!" class="btn btn-sm btn-icon btn-light-info mr-1" onclick="copyText(this, '<?= addslashes($items['description']); ?>');" title="Copy"><i class="feather icon-copy"></i></a>
                         
@@ -470,7 +470,7 @@
                     </form>
 
                     <div class="overlay-edit d-flex align-items-center">
-                      <a href="#!" class="btn btn-sm btn-icon btn-light-primary mr-1" onclick="openEditModal('<?= $items['todo_item_id'] ?>', '<?= addslashes($items['description']); ?>');" title="View Detail"><i class="feather icon-eye"></i></a>
+
                       <a href="#!" class="btn btn-sm btn-icon btn-light-success mr-1" onclick="openEditModal('<?= $items['todo_item_id'] ?>', '<?= addslashes($items['description']); ?>');" title="Edit"><i class="feather icon-edit"></i></a>
                       <a href="#!" class="btn btn-sm btn-icon btn-light-info mr-1" onclick="copyText(this, '<?= addslashes($items['description']); ?>');" title="Copy"><i class="feather icon-copy"></i></a>
                       
@@ -642,7 +642,7 @@
       <div class="modal-content">
         <div class="modal-header">
           <h5 class="modal-title" id="editTodoModalLabel"><i class="fa fa-pencil-alt mr-2 text-primary"></i> Edit Todo</h5>
-          <button type="button" class="close" data-dismiss="modal" aria-label="Close"><span>&times;</span></button>
+          <button type="button" class="close" data-bs-dismiss="modal" aria-label="Close"><span>&times;</span></button>
         </div>
         <div class="modal-body">
           <input type="hidden" id="edit_todo_id">
@@ -652,7 +652,7 @@
           </div>
         </div>
         <div class="modal-footer">
-          <button type="button" class="btn btn-light" data-dismiss="modal">Batal</button>
+          <button type="button" class="btn btn-light" data-bs-dismiss="modal">Batal</button>
           <button type="button" class="btn btn-primary" id="saveEditTodoBtn">
             <i class="fa fa-save mr-1"></i> Simpan
           </button>
@@ -685,7 +685,7 @@
           </div>
           <div class="modal-footer">
             <button type="submit" class="btn btn-primary">Transfer</button>
-            <button type="button" id="transferCancelBtn" class="btn btn-secondary" data-dismiss="modal">Batal</button>
+            <button type="button" id="transferCancelBtn" class="btn btn-secondary" data-bs-dismiss="modal">Batal</button>
           </div>
         </form>
       </div>

@@ -28,6 +28,7 @@ use App\Models\ProjectsModel;
 use App\Models\InvoicesModel;
 use App\Models\InvoiceitemsModel;
 use App\Models\ProductsModel;
+use Dompdf\Dompdf;
 
 class Invoices extends BaseController
 {
@@ -336,6 +337,37 @@ class Invoices extends BaseController
 		$data['subview'] = view('erp/invoices/view_project_invoice', $data);
 		return view('erp/layout/pre_layout_main', $data); //page load
 	}
+	public function download_pdf()
+	{
+		require_once ROOTPATH . 'vendor/autoload.php';
+		$session = \Config\Services::session();
+		$SystemModel = new SystemModel();
+		$InvoicesModel = new InvoicesModel();
+		$request = \Config\Services::request();
+		$ifield_id = udecode($request->uri->getSegment(3));
+		$isegment_val = $InvoicesModel->where('invoice_id', $ifield_id)->first();
+		$result = $InvoicesModel->where('invoice_id', $ifield_id)->first();
+		if (!$result) {
+			return redirect()->back();
+		}
+		$xin_system = $SystemModel->where('setting_id', 1)->first();
+		$data['title'] = lang('Invoices.xin_view_invoice') . ' | ' . $xin_system['application_name'];
+		$html = view('erp/invoices/view_project_invoice', $data);
+		// Generate PDF
+		$mpdf = new \Mpdf\Mpdf([
+			'tempDir' => WRITEPATH . 'cache',
+			'margin_left' => 10,
+			'margin_right' => 10,
+			'margin_top' => 10,
+			'margin_bottom' => 10,
+		]);
+		$mpdf->WriteHTML($html);
+
+		return $this->response->setHeader('Content-Type', 'application/pdf')
+							  ->setHeader('Content-Disposition', 'attachment; filename="Invoice-'.$result['invoice_number'].'.pdf"')
+							  ->setBody($mpdf->Output('', 'S'));
+
+	}
 	// list
 	public function invoices_list()
 	{
@@ -428,7 +460,7 @@ class Invoices extends BaseController
 			}
 			$view = '<a href="' . site_url('erp/invoice-detail/') . uencode($r['invoice_id']) . '"><button type="button" class="btn btn-sm btn-icon btn-light-success"><i class="feather icon-eye"></i></button></a>';
 			if ($r['status'] == 1) {
-				$download = '<a href="' . site_url('erp/print-invoice/') . uencode($r['invoice_id']) . '"><button type="button" class="btn btn-sm btn-icon btn-light-primary"><i class="feather icon-download"></i></button></a>';
+				$download = '<a href="' . site_url('erp/invoices/download-pdf/') . uencode($r['invoice_id']) . '"><button type="button" class="btn btn-sm btn-icon btn-light-primary"><i class="feather icon-download"></i></button></a>';
 			} else {
 				$download = '';
 			}
@@ -496,7 +528,7 @@ class Invoices extends BaseController
 			$links = '
 				' . $invoice_id . '
 				<div class="overlay-edit">
-					<a href="' . site_url('erp/invoice-detail/') . uencode($r['invoice_id']) . '"><button type="button" class="btn btn-sm btn-icon btn-light-primary"><i class="feather icon-download"></i></button></a>
+					<a href="' . site_url('erp/invoices/download-pdf/') . uencode($r['invoice_id']) . '"><button type="button" class="btn btn-sm btn-icon btn-light-primary"><i class="feather icon-download"></i></button></a>
 				</div>
 			';
 			$data[] = array(
