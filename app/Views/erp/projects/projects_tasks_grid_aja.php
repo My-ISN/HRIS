@@ -342,8 +342,7 @@ $department = $DepartmentModel->where('department_id', $department_id)->first();
                     </div>
 
                     <select multiple name="assigned_to[]" class="form-control" data-plugin="select_hrm" data-placeholder="<?php echo lang('Projects.xin_project_users'); ?>">
-                      <option value=""></option>
-                      <?php foreach ($staff_info as $staff) { ?>
+<?php foreach ($staff_info as $staff) { ?>
                         <option value="<?= $staff['user_id'] ?>">
                           <?= $staff['first_name'] . ' ' . $staff['last_name'] ?>
                         </option>
@@ -358,7 +357,9 @@ $department = $DepartmentModel->where('department_id', $department_id)->first();
                     var sel = document.querySelector('#employee_ajax select[name="assigned_to[]"]');
                     if (!sel) return;
                     Array.from(sel.options).forEach(function(opt) {
-                      opt.selected = true;
+                      if (opt.value !== "") {
+                        opt.selected = true;
+                      }
                     });
                     sel.dispatchEvent(new Event('change', {
                       bubbles: true
