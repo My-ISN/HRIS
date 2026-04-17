@@ -686,6 +686,37 @@ if (!empty($field_id)) {
 					},
 										],
 				},
+				// Simpanan Koperasi
+				{
+					id: "kp_0",
+					class: "role-checkbox custom-control-input input-light-primary",
+					text: "Simpanan Koperasi",
+					value: "koperasi",
+					check: "<?php if (isset($role_id)) { if (in_array('koperasi', $role_resources_ids)): echo 'checked'; else: echo ''; endif; } ?>",
+					items: [
+						{
+							id: "kp_1",
+							class: "role-checkbox-modal custom-control-input input-light-primary",
+							text: "View Module",
+							value: "koperasi1",
+							check: "<?php if (isset($role_id)) { if (in_array('koperasi1', $role_resources_ids)): echo 'checked'; else: echo ''; endif; } ?>",
+						},
+						{
+							id: "kp_2",
+							class: "role-checkbox-modal custom-control-input input-light-primary",
+							text: "View",
+							value: "koperasi2",
+							check: "<?php if (isset($role_id)) { if (in_array('koperasi2', $role_resources_ids)): echo 'checked'; else: echo ''; endif; } ?>",
+						},
+						{
+							id: "kp_3",
+							class: "role-checkbox-modal custom-control-input input-light-primary",
+							text: "Action",
+							value: "koperasi3",
+							check: "<?php if (isset($role_id)) { if (in_array('koperasi3', $role_resources_ids)): echo 'checked'; else: echo ''; endif; } ?>",
+						},
+					]
+				},
 				//Tasks
 				{
 					id: "",

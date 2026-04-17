@@ -1093,7 +1093,7 @@ class Finance extends BaseController
 					]
 				],
 				'attachment' => [
-					'rules'  => 'mime_in[attachment,image/jpg,image/jpeg,image/gif,image/png]|max_size[attachment,3072]',
+					'rules'  => 'permit_empty|mime_in[attachment,image/jpg,image/jpeg,image/gif,image/png]|max_size[attachment,3072]',
 					'errors' => [
 						'uploaded' => lang('Main.xin_error_field_text'),
 						'mime_in' => 'wrong size'

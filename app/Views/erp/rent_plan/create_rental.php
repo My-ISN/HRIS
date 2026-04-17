@@ -45,7 +45,7 @@ $priceRanges = $price_ranges;
           <div class="col-md-4">
             <div class="form-group">
               <label>Nama Pelanggan<span class="text-danger">*</span></label>
-              <select name="customer" class="form-control" required>
+              <select name="customer" id="customer_id" class="form-control" required>
                 <?php foreach ($customers as $c): ?>
                   <option value="<?= $c['user_id'] ?>"><?= $c['first_name'] . ' ' . $c['last_name'] ?></option>
                 <?php endforeach; ?>
@@ -55,8 +55,16 @@ $priceRanges = $price_ranges;
           <div class="col-md-4">
             <div class="form-group">
               <label>Nomor WhatsApp <span class="text-danger">*</span></label>
-              <input type="tel" name="whatsapp" class="form-control"
+              <input type="tel" id="whatsapp" name="whatsapp" class="form-control"
                 value="<?php echo isset($user['contact_number']) ? htmlspecialchars($user['contact_number']) : '' ?>"
+                required>
+            </div>
+          </div>
+          <div class="col-md-4">
+            <div class="form-group">
+              <label>Nomor Keluarga (Darurat) <span class="text-danger">*</span></label>
+              <input type="tel" id="emergency_contact_number" name="emergency_contact_number" class="form-control"
+                value="<?php echo isset($user['emergency_contact_number']) ? htmlspecialchars($user['emergency_contact_number']) : '' ?>"
                 required>
             </div>
           </div>
@@ -376,6 +384,27 @@ $priceRanges = $price_ranges;
 
           // Toggling Form requirements and Jaminan
           $(document).ready(function() {
+            // Autofill Customer Info
+            $('#customer_id').on('change', function() {
+              const userId = $(this).val();
+              if (userId) {
+                $.ajax({
+                  url: '<?= site_url('erp/rentals/get_customer_info/') ?>' + userId,
+                  type: 'GET',
+                  dataType: 'json',
+                  success: function(res) {
+                    if (res.success) {
+                      $('#whatsapp').val(res.whatsapp);
+                      $('#emergency_contact_number').val(res.emergency_contact_number);
+                    }
+                  }
+                });
+              } else {
+                $('#whatsapp').val('');
+                $('#emergency_contact_number').val('');
+              }
+            });
+
             $('#jaminan_pribadi, #jaminan_perusahaan').select2({
               placeholder: "Pilih jaminan",
               width: '100%',

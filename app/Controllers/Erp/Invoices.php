@@ -351,20 +351,26 @@ class Invoices extends BaseController
 		}
 		$xin_system = $SystemModel->where('setting_id', 1)->first();
 		$data['title'] = lang('Invoices.xin_view_invoice') . ' | ' . $xin_system['application_name'];
+		$data['is_pdf'] = true;
 
 		$html = view('erp/invoices/view_project_invoice', $data);
 
-		$dompdf = new \Dompdf\Dompdf();
-		$options = $dompdf->getOptions();
-		$options->setIsRemoteEnabled(true);
-		$dompdf->setOptions($options);
-		$dompdf->loadHtml($html);
-		$dompdf->setPaper('A4', 'portrait');
-		$dompdf->render();
+		// Generate PDF menggunakan mPDF
+		$mpdf = new \Mpdf\Mpdf([
+			'tempDir' => WRITEPATH . 'cache',
+			'margin_left' => 10,
+			'margin_right' => 10,
+			'margin_top' => 10,
+			'margin_bottom' => 10,
+			'format' => 'A4'
+		]);
+		
+		$mpdf->SetTitle('Invoice '.$isegment_val['invoice_number']);
+		$mpdf->WriteHTML($html);
 
 		return $this->response->setHeader('Content-Type', 'application/pdf')
-							  ->setHeader('Content-Disposition', 'attachment; filename="Invoice-' . $isegment_val['invoice_number'] . '.pdf"')
-							  ->setBody($dompdf->output());
+							  ->setHeader('Content-Disposition', 'attachment; filename="Invoice-'.$isegment_val['invoice_number'].'.pdf"')
+							  ->setBody($mpdf->Output('', 'S'));
 	}
 	// list
 	public function invoices_list()

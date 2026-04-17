@@ -216,6 +216,33 @@ $user_info = $UsersModel->where('user_id', $usession['sup_user_id'])->first();
 					},
 				],
 			},
+			// Simpanan Koperasi
+			{
+				id: "kp_0",
+				class: "role-checkbox custom-control-input input-light-primary",
+				text: "Simpanan Koperasi",
+				value: "koperasi",
+				items: [
+					{
+						id: "kp_1",
+						class: "role-checkbox custom-control-input input-light-primary",
+						text: "View Module",
+						value: "koperasi1",
+					},
+					{
+						id: "kp_2",
+						class: "role-checkbox custom-control-input input-light-primary",
+						text: "View",
+						value: "koperasi2",
+					},
+					{
+						id: "kp_3",
+						class: "role-checkbox custom-control-input input-light-primary",
+						text: "Action",
+						value: "koperasi3",
+					},
+				]
+			},
 			//Tasks
 			{
 				id: "",

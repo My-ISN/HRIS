@@ -98,6 +98,10 @@
         </ul>
       </li>
       <?php endif; ?>
+      <!-- Simpanan Koperasi -->
+      <?php if (in_array('koperasi1', staff_role_resource()) || $user_info['user_type'] == 'company'): ?>
+      <li class="pc-item"><a href="<?= site_url('erp/koperasi'); ?>" class="pc-link "><span class="pc-micon"><i data-feather="briefcase" style="color:#4CAF50;"></i></span><span class="pc-mtext">Simpanan Koperasi</span></a></li>
+      <?php endif; ?>
       <!-- Tasks -->
       <?php if (in_array('task1', staff_role_resource())) { ?>
         <li class="pc-item"><a href="<?= site_url('erp/tasks-list'); ?>" class="pc-link "><span class="pc-micon"><i data-feather="check-square" style="color:#66BB6A"></i></span><span class="pc-mtext">
@@ -255,6 +259,13 @@
         </a>
       </li>
       <?php } ?>
+      <!-- Simpanan Koperasi -->
+      <li class="pc-item">
+        <a href="<?= site_url('erp/koperasi'); ?>" class="pc-link">
+          <span class="pc-micon"><i data-feather="briefcase" style="color:#4CAF50;"></i></span>
+          <span class="pc-mtext">Simpanan Koperasi</span>
+        </a>
+      </li>
       <?php if (isset($setup_modules['performance'])): if ($setup_modules['performance'] == 1): ?>
           <?php if (in_array('indicator1', staff_role_resource()) || in_array('appraisal1', staff_role_resource()) || in_array('competency1', staff_role_resource()) || in_array('tracking1', staff_role_resource()) || in_array('track_type1', staff_role_resource()) || in_array('track_calendar', staff_role_resource())) { ?>
             <!-- Performance -->

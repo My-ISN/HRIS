@@ -100,6 +100,15 @@ $setup_modules = unserialize($xin_com_system['setup_modules']);
       <span class="pc-mtext">Keuangan Pribadi</span>
     </a>
   </li>
+  <!-- Simpanan Koperasi -->
+  <?php if (in_array('koperasi1', staff_role_resource()) || $user_info['user_type'] == 'company'): ?>
+  <li class="pc-item">
+    <a href="<?= site_url('erp/koperasi'); ?>" class="pc-link">
+      <span class="pc-micon"><i data-feather="briefcase" style="color:#4CAF50;"></i></span>
+      <span class="pc-mtext">Simpanan Koperasi</span>
+    </a>
+  </li>
+  <?php endif; ?>
   <!-- Payroll -->
   <?php
   // =======================================================

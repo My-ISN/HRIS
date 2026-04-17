@@ -60,6 +60,7 @@ if($_payment_method){
 	$ipayment_method = '--';
 }
 ?>
+<?php<?php if (!isset($is_pdf) || !$is_pdf): ?>
 <div class="row justify-content-md-center d-print-none m-b-10">
 <div class="card-body">
   <div class="col-lg-12 col-md-12 invoice-btn-group text-center">
@@ -69,6 +70,41 @@ if($_payment_method){
   </div>
   </div>
 </div>
+<?php endif; ?>
+
+<?php if (isset($is_pdf) && $is_pdf): ?>
+<style>
+    body { font-family: 'Helvetica', 'Arial', sans-serif; font-size: 11px; }
+    .table { width: 100%; border-collapse: collapse; margin-bottom: 20px; }
+    .table th, .table td { padding: 8px; vertical-align: top; }
+    .invoice-detail-table th { background: #f8fafc; border-bottom: 2px solid #e2e8f0; text-align: left; }
+    .invoice-detail-table td { border-bottom: 1px solid #f1f5f9; }
+    .text-right { text-align: right; }
+    .nowrap { white-space: nowrap; }
+    .invoice-total { width: 300px; margin-left: auto; }
+    
+    @page {
+        margin-top: 10mm;
+        margin-bottom: 20mm;
+        margin-header: 5mm;
+        margin-footer: 5mm;
+        footer: html_ProjectFooter;
+    }
+    .inv-foot { background:#f8fafc; border-top:1px solid #e2e8f0; padding:12px 30px; font-size:10px; color:#94a3b8; }
+</style>
+<?php endif; ?>
+
+<?php
+if (isset($is_pdf) && $is_pdf) {
+    $_logo = FCPATH . 'uploads/logo/other/' . $ci_erp_settings['other_logo'];
+    if (!file_exists($_logo)) {
+        $_logo = '';
+    }
+} else {
+    $_logo = base_url() . '/uploads/logo/other/' . $ci_erp_settings['other_logo'];
+}
+?>
+
 <div class="row justify-content-md-center print-invoice"> 
   <!-- [ basic-alert ] start -->
   <div class="col-md-10"> 
@@ -82,118 +118,88 @@ if($_payment_method){
             </h5>
           </div>
           <div class="card-body">
-            <div class="row ">
-              <div class="col-md-8 invoice-contact">
-                <div class="invoice-box row">
-                  <div class="col-sm-12">
-                    <table class="table table-responsive invoice-table table-borderless">
-                      <tbody>
-                        <tr>
-                          <td><a href="#!"><img class="img-fluid" width="171" height="30" src="<?= base_url();?>/uploads/logo/other/<?= $ci_erp_settings['other_logo'];?>" alt="<?= $inv_company_info['company_name'];?>"></a></td>
-                        </tr>
-                        <tr>
-                          <td><?= $inv_company_info['company_name'];?></td>
-                        </tr>
-                        <tr>
-                          <td><?= $inv_company_info['address_1'];?>
-                            , <br>
-                            <?= $inv_company_info['address_2'];?></td>
-                        </tr>
-                        <tr>
-                          <td><a class="text-secondary" href="mailto:<?= $inv_company_info['email'];?>" target="_top">
-                            <?= $inv_company_info['email'];?>
-                            </a></td>
-                        </tr>
-                        <tr>
-                          <td><?= $inv_company_info['contact_number'];?></td>
-                        </tr>
-                      </tbody>
-                    </table>
-                  </div>
-                </div>
-              </div>
-              <div class="col-md-4"></div>
-            </div>
-            <div class="row invoive-info d-print-inline-flex">
-              <div class="col-sm-4 invoice-client-info">
-                <h6>
-                  <?= lang('Main.xin_client_info');?>
-                  :</h6>
-                <h6 class="m-0">
-                  <?= $company_contact;?>
-                </h6>
-                <p class="m-0 m-t-10">
-                  <?= $address_1;?>
-                  <br>
-                  <?= $csz;?>
-                </p>
-                <p class="m-0">
-                  <?= $ccontact_number;?>
-                </p>
-                <p><a class="text-secondary" href="mailto:<?= $cemail;?>" target="_top">
-                  <?= $cemail;?>
-                  </a></p>
-              </div>
-              <div class="col-sm-4">
-                <h6>
-                  <?= lang('Main.xin_order_info');?>
-                  :</h6>
-                <table class="table table-responsive invoice-table invoice-order table-borderless">
-                  <tbody>
-                    <tr>
-                      <th><?= lang('Main.xin_e_details_date');?>
-                        :</th>
-                      <td><?= $result['created_at'];?></td>
-                    </tr>
-                    <tr>
-                      <th><?= lang('Main.dashboard_xin_status');?>
-                        :</th>
-                      <td><?= $status;?></td>
-                    </tr>
-                    <?php if($result['status'] == 1) { ?>
-                    <tr>
-                      <th><?= lang('Invoices.xin_payment');?>
-                        :</th>
-                      <td><?= $ipayment_method;?></td>
-                    </tr>
-                   <?php } ?> 
-                  </tbody>
-                </table>
-              </div>
-              <div class="col-sm-4">
-                <h6 class="m-b-20">
-                  <?= lang('Invoices.xin_invoice_number');?>
-                  <span>#
-                  <?= $result['invoice_number'];?>
-                  </span></h6>
-                <h6 class="text-uppercase text-primary">
-                  <?= lang('Main.xin_total');?>
-                  : <span>
-                  <?= number_to_currency($result['grand_total'],$xin_system['default_currency'],null,0);?>
-                  </span> </h6>
-              </div>
-            </div>
+            <table style="width: 100%; border-collapse: collapse; margin-bottom: 30px;">
+                <tr>
+                    <td style="width: 70%;">
+                        <div class="invoice-box">
+                            <?php if ($_logo): ?>
+                            <img class="img-fluid" width="171" height="30" src="<?= $_logo ?>" alt="<?= $inv_company_info['company_name'];?>">
+                            <?php endif; ?>
+                            <div style="margin-top: 10px;">
+                                <strong><?= $inv_company_info['company_name'];?></strong><br>
+                                <?= $inv_company_info['address_1'];?>, <?= $inv_company_info['address_2'];?><br>
+                                <?= $inv_company_info['email'];?><br>
+                                <?= $inv_company_info['contact_number'];?>
+                            </div>
+                        </div>
+                    </td>
+                    <td style="width: 30%; text-align: right; vertical-align: top;">
+                        <h6 class="m-b-20">
+                            <?= lang('Invoices.xin_invoice_number');?>
+                            <span>#<?= $result['invoice_number'];?></span>
+                        </h6>
+                        <h6 class="text-uppercase text-primary">
+                            <?= lang('Main.xin_total');?>: 
+                            <span class="nowrap"><?= number_to_currency($result['grand_total'],$xin_system['default_currency'],null,0);?></span>
+                        </h6>
+                    </td>
+                </tr>
+            </table>
+
+            <table style="width: 100%; border-collapse: collapse; margin-bottom: 30px;">
+                <tr>
+                    <td style="width: 33%; vertical-align: top;">
+                        <h6><?= lang('Main.xin_client_info');?>:</h6>
+                        <strong><?= $company_contact;?></strong><br>
+                        <?= $address_1;?><br>
+                        <?= $csz;?><br>
+                        <?= $ccontact_number;?><br>
+                        <?= $cemail;?>
+                    </td>
+                    <td style="width: 33%; vertical-align: top;">
+                        <h6><?= lang('Main.xin_order_info');?>:</h6>
+                        <table class="table table-borderless" style="margin: 0; padding: 0;">
+                            <tr>
+                                <th style="padding: 2px 0;"><?= lang('Main.xin_e_details_date');?>:</th>
+                                <td style="padding: 2px 0;"><?= $result['created_at'];?></td>
+                            </tr>
+                            <tr>
+                                <th style="padding: 2px 0;"><?= lang('Main.dashboard_xin_status');?>:</th>
+                                <td style="padding: 2px 0;"><?= $status;?></td>
+                            </tr>
+                            <?php if($result['status'] == 1) { ?>
+                            <tr>
+                                <th style="padding: 2px 0;"><?= lang('Invoices.xin_payment');?>:</th>
+                                <td style="padding: 2px 0;"><?= $ipayment_method;?></td>
+                            </tr>
+                            <?php } ?>
+                        </table>
+                    </td>
+                    <td style="width: 33%;"></td>
+                </tr>
+            </table>
+
             <div class="row">
               <div class="col-sm-12">
                 <div class="table-responsive">
                   <table class="table invoice-detail-table">
                     <thead>
                       <tr class="thead-default">
-                        <th><?= lang('Main.xin_description');?></th>
-                        <th><?= lang('Main.xin_qty');?></th>
-                        <th><?= lang('Invoices.xin_amount');?></th>
-                        <th><?= lang('Main.xin_total');?></th>
+                        <th style="width: 50%;"><?= lang('Main.xin_description');?></th>
+                        <th style="width: 10%;" class="text-right"><?= lang('Main.xin_qty');?></th>
+                        <th style="width: 20%;" class="text-right"><?= lang('Invoices.xin_amount');?></th>
+                        <th style="width: 20%;" class="text-right"><?= lang('Main.xin_total');?></th>
                       </tr>
                     </thead>
                     <tbody>
                       <?php foreach($invoice_items as $item){?>
                       <tr>
-                        <td><h6>
-                            <?= $item['item_name'];?>
-                          </h6></td>
-                        <td><?= $item['item_qty'];?></td>
-                        <td><?= number_to_currency($item['item_unit_price'],$xin_system['default_currency'],null,0);?></td>
-                        <td><?= number_to_currency($item['item_sub_total'],$xin_system['default_currency'],null,0);?></td>
+                        <td>
+                            <strong><?= $item['item_name'];?></strong>
+                        </td>
+                        <td class="text-right"><?= $item['item_qty'];?></td>
+                        <td class="text-right nowrap"><?= number_to_currency($item['item_unit_price'],$xin_system['default_currency'],null,0);?></td>
+                        <td class="text-right nowrap"><?= number_to_currency($item['item_sub_total'],$xin_system['default_currency'],null,0);?></td>
                       </tr>
                       <?php } ?>
                     </tbody>
@@ -203,53 +209,57 @@ if($_payment_method){
             </div>
             <div class="row">
               <div class="col-sm-12">
-                <table class="table table-responsive invoice-table invoice-total">
+                <table class="table invoice-total" style="width: 300px; float: right;">
                   <tbody>
                     <tr>
-                      <th><?= lang('Invoices.xin_subtotal');?>
-                        :</th>
-                      <td><?= number_to_currency($result['sub_total_amount'],$xin_system['default_currency'],null,0);?></td>
+                      <th class="text-right"><?= lang('Invoices.xin_subtotal');?>:</th>
+                      <td class="text-right nowrap"><?= number_to_currency($result['sub_total_amount'],$xin_system['default_currency'],null,0);?></td>
                     </tr>
                     <tr>
-                      <th><?= lang('Invoices.xin_tax');?>
-                        (0%) :</th>
-                      <td><?= number_to_currency($result['total_tax'],$xin_system['default_currency'],null,0);?></td>
+                      <th class="text-right"><?= lang('Invoices.xin_tax');?> (0%):</th>
+                      <td class="text-right nowrap"><?= number_to_currency($result['total_tax'],$xin_system['default_currency'],null,0);?></td>
                     </tr>
                     <tr>
-                      <th><?= lang('Invoices.xin_discount');?>
-                        (0%) :</th>
-                      <td><?= number_to_currency($result['total_discount'],$xin_system['default_currency'],null,0);?></td>
+                      <th class="text-right"><?= lang('Invoices.xin_discount');?> (0%):</th>
+                      <td class="text-right nowrap"><?= number_to_currency($result['total_discount'],$xin_system['default_currency'],null,0);?></td>
                     </tr>
                     <tr class="text-info">
-                      <td><hr />
-                        <h5 class="text-primary m-r-10">
-                          <?= lang('Main.xin_total');?>
-                          :</h5></td>
-                      <td><hr />
-                        <h5 class="text-primary">
-                          <?= number_to_currency($result['grand_total'],$xin_system['default_currency'],null,0);?>
-                        </h5></td>
+                      <th class="text-right" style="border-top: 2px solid #1e3a5f;">
+                        <h5 class="text-primary"><?= lang('Main.xin_total');?>:</h5>
+                      </th>
+                      <td class="text-right nowrap" style="border-top: 2px solid #1e3a5f;">
+                        <h5 class="text-primary"><?= number_to_currency($result['grand_total'],$xin_system['default_currency'],null,0);?></h5>
+                      </td>
                     </tr>
                   </tbody>
                 </table>
+                <div style="clear: both;"></div>
               </div>
             </div>
-            <div class="row">
+            <div class="row" style="margin-top: 20px;">
               <div class="col-sm-12">
-                <h6>
-                  <?= lang('Invoices.xin_terms_condition');?>
-                  :</h6>
-                <p>
-                  <?= $xin_system['invoice_terms_condition'];?>
-                </p>
+                <h6><?= lang('Invoices.xin_terms_condition');?>:</h6>
+                <p><?= $xin_system['invoice_terms_condition'];?></p>
               </div>
             </div>
           </div>
         </div>
-        
       </div>
     </div>
     <!-- [ Invoice ] end --> 
   </div>
-  <!-- [ basic-alert ] end --> 
+</div>
+
+<?php if (isset($is_pdf) && $is_pdf): ?>
+<htmlpagefooter name="ProjectFooter">
+    <div class="inv-foot">
+        <table style="width:100%; border-collapse:collapse;">
+            <tr>
+                <td style="width:70%;"><?= $inv_company_info['company_name'];?> | <?= $inv_company_info['email'];?> | <?= $inv_company_info['contact_number'];?></td>
+                <td style="width:30%; text-align:right;">Invoice #<?= $result['invoice_number'];?></td>
+            </tr>
+        </table>
+    </div>
+</htmlpagefooter>
+<?php endif; ?>
 </div>

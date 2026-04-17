@@ -146,8 +146,8 @@ if($user_info['user_type'] == 'staff'){
     <div class="col-md-4">
       <div class="form-group">
         <label for="logo">
-          <?= lang('Finance.xin_attachment_deposit');?>
-          <span class="text-danger">*</span> </label>
+          <?= lang('Finance.xin_attachment_deposit');?> (opsional)
+        </label>
         <div class="custom-file">
           <input type="file" class="custom-file-input" name="attachment_file">
           <label class="custom-file-label">
@@ -161,7 +161,7 @@ if($user_info['user_type'] == 'staff'){
     <div class="col-md-4">
       <div class="form-group">
         <label for="logo">
-          <?= lang('Main.xin_attachment');?> <span class="text-danger">*</span>
+          <?= lang('Main.xin_attachment');?> (opsional)
         </label>
         <br />
         <?php if($result['attachment_file']!='' && $result['attachment_file']!='no_file'):?>
@@ -393,8 +393,8 @@ if($user_info['user_type'] == 'staff'){
     <div class="col-md-4">
       <div class="form-group">
         <label for="logo">
-          <?= lang('Finance.xin_attachment_expense');?>
-          <span class="text-danger">*</span> </label>
+          <?= lang('Finance.xin_attachment_expense');?> (opsional)
+        </label>
         <div class="custom-file">
           <input type="file" class="custom-file-input" name="attachment_file">
           <label class="custom-file-label">
@@ -408,7 +408,7 @@ if($user_info['user_type'] == 'staff'){
     <div class="col-md-4">
       <div class="form-group">
         <label for="logo">
-          <?= lang('Main.xin_attachment');?>
+          <?= lang('Main.xin_attachment');?> (opsional)
         </label>
         <br />
         <?php if($result['attachment_file']!='' && $result['attachment_file']!='no_file'):?>

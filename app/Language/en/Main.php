@@ -37,6 +37,7 @@ return [
 	'xin_below_required_info_add_record' => 'We need below required information to add this record.',
 	'xin_below_required_info_specific' => 'You can view all records of',
 	'xin_contact_number' => 'Contact Number',
+	'xin_emergency_contact_number' => 'Emergency Contact Number',
 	'xin_shop_name' => 'Shop Name',
 	'xin_select_one' => 'Select One',
 	'xin_email' => 'Email',

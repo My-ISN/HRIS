@@ -1,6 +1,7 @@
 $(document).ready(function() {
 var xin_table = $('#xin_table').dataTable({
 	"bDestroy": true,
+	"order": [],
 	"ajax": {
 		url : main_url+"timesheet/attendance_list",
 		type : 'GET'

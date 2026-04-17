@@ -440,6 +440,21 @@ class Timesheet extends BaseController
 				->where('is_active', 1)
 				->findAll();
 		}
+		
+		// CUSTOM SORT: Urutkan Karyawan yang Hadir hari ini di paling atas
+		$today_attendance_date = date('Y-m-d');
+		$present_ids = $TimesheetModel->where('attendance_date', $today_attendance_date)->findColumn('employee_id') ?: [];
+		
+		usort($get_data, function($a, $b) use ($present_ids) {
+			$a_is_present = in_array($a['user_id'], $present_ids) ? 1 : 0;
+			$b_is_present = in_array($b['user_id'], $present_ids) ? 1 : 0;
+			
+			if ($a_is_present != $b_is_present) {
+				return $b_is_present <=> $a_is_present; // Prioritaskan 1 (Present)
+			}
+			// Urutan sekunder berdasarkan Nama
+			return strcasecmp($a['first_name'], $b['first_name']);
+		});
 
 		$data = array();
 		//$attendance_date = date('Y-m-d');

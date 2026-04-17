@@ -529,6 +529,15 @@ $routes->get('erp/transaction-details/(:segment)', 'Finance::transaction_details
 $routes->post('erp/delete-transaction/', 'Finance::delete_transaction', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
 $routes->get('erp/get-total-zakat', 'Finance::get_total_zakat', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
 $routes->post('erp/reset-zakat', 'Finance::reset_zakat', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+// Simpanan Koperasi
+$routes->get('erp/koperasi', 'Koperasi::index', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->get('erp/koperasi/koperasi_list', 'Koperasi::koperasi_list', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->post('erp/koperasi/add_request', 'Koperasi::add_request', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->get('erp/koperasi/update_status', 'Koperasi::update_status', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->post('erp/koperasi/add_saving', 'Koperasi::add_saving', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->get('erp/koperasi/read_request', 'Koperasi::read_request', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->get('erp/koperasi/delete_request', 'Koperasi::delete_request', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->get('erp/koperasi/get_total_balance', 'Koperasi::get_total_balance', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
 // HR System
 $routes->get('erp/system-reports/', 'Application::reports', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
 $routes->get('erp/attendance-report/', 'Reports::attendance_report', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
@@ -865,6 +874,7 @@ $routes->group('mobileapi', ['filter' => 'mobile_maintenance'], function ($route
 	
 	// Add Rent Plan
 	$routes->get('get_rent_form_data', 'MobileApi::get_rent_form_data');
+	$routes->get('get_customer_info', 'MobileApi::get_customer_info');
 	$routes->get('get_districts', 'MobileApi::get_districts');
 	$routes->get('get_villages', 'MobileApi::get_villages');
 	$routes->post('store_rent_plan', 'MobileApi::store_rent_plan');

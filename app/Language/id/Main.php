@@ -37,6 +37,7 @@ return [
 	'xin_below_required_info_add_record' => 'Kami membutuhkan informasi berikut untuk menambah catatan ini.',
 	'xin_below_required_info_specific' => 'Anda dapat melihat semua catatan dari',
 	'xin_contact_number' => 'Nomor Kontak',
+	'xin_emergency_contact_number' => 'Nomor Keluarga yang bisa dihubungi',
 	'xin_shop_name' => 'Nama Toko',
 	'xin_select_one' => 'Pilih Satu',
 	'xin_email' => 'Email',

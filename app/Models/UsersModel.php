@@ -26,6 +26,7 @@ class UsersModel extends Model
         'company_type_id',
         'profile_photo',
         'contact_number',
+        'emergency_contact_number',
         'gender',
         'address_1',
         'address_2',

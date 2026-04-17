@@ -4409,7 +4409,8 @@ class MobileApi extends ResourceController
                         'tipe_pengiriman' => 'tipe_pengiriman',
                         'biaya_kirim' => 'biaya_kirim',
                         'invoice_date' => 'invoice_date',
-                        'jaminan_ids' => 'jaminan_tambahan'
+                        'jaminan_ids' => 'jaminan_tambahan',
+                        'emergency_contact_number' => 'emergency_contact_number'
                     ];
 
                     $allowed = $rentalModel->allowedFields;
@@ -4816,6 +4817,36 @@ class MobileApi extends ResourceController
         }
     }
 
+    public function get_customer_info()
+    {
+        try {
+            $user_id = $this->request->getGet('user_id');
+            if (!$user_id) {
+                return $this->respond(['status' => false, 'message' => 'User ID is required'], 400);
+            }
+
+            $db = \Config\Database::connect();
+            $user = $db->table('ci_erp_users')
+                ->select('contact_number, emergency_contact_number')
+                ->where('user_id', $user_id)
+                ->get()->getRowArray();
+
+            if (!$user) {
+                return $this->respond(['status' => false, 'message' => 'User not found'], 404);
+            }
+
+            return $this->respond([
+                'status' => true,
+                'data' => [
+                    'whatsapp' => $user['contact_number'] ?? '',
+                    'emergency_contact_number' => $user['emergency_contact_number'] ?? ''
+                ]
+            ]);
+        } catch (\Throwable $e) {
+            return $this->respond(['status' => false, 'message' => $e->getMessage()], 500);
+        }
+    }
+
     public function get_villages()
     {
         $district_id = $this->request->getGet('district_id');
@@ -4910,6 +4941,7 @@ class MobileApi extends ResourceController
                 'harga_harian'      => $harga_harian,
                 'biaya_kirim'       => (int)($post['biaya_kirim'] ?? 0),
                 'tipe_pengiriman'   => $post['tipe_pengiriman'] ?? '',
+                'emergency_contact_number' => $post['emergency_contact_number'] ?? null,
                 'status'            => 'new',
                 'created_at'        => date('Y-m-d H:i:s')
             ];
@@ -4984,6 +5016,18 @@ class MobileApi extends ResourceController
                 'status'           => 'unpaid',
                 'created_at'       => date('Y-m-d H:i:s'),
             ]);
+
+            // 6. Push Notification to User
+            $tokens = $db->table('ci_user_fcm_tokens')->where('user_id', $post['customer_id'])->get()->getResultArray();
+            if (!empty($tokens)) {
+                $fcmTokens = array_column($tokens, 'fcm_token');
+                $title = "Pesanan Rental Berhasil Dibuat";
+                $body = "Pesanan #{$post['order_number']} telah berhasil diterbitkan. Silakan cek detail untuk langkah selanjutnya.";
+                self::send_push($fcmTokens, $title, $body, [
+                    'type' => 'rental_order',
+                    'rental_id' => $rentalId
+                ]);
+            }
 
             return $this->respond([
                 'status' => true,

@@ -172,6 +172,14 @@ if($result['is_active'] == 1){
               </div>
               <div class="col-md-4">
                 <div class="form-group">
+                  <label for="emergency_contact_number">
+                    <?= lang('Main.xin_emergency_contact_number');?>
+                  </label>
+                  <input class="form-control" placeholder="<?= lang('Main.xin_emergency_contact_number');?>" name="emergency_contact_number" type="text" value="<?= $result['emergency_contact_number'];?>">
+                </div>
+              </div>
+              <div class="col-md-4">
+                <div class="form-group">
                   <label for="gender" class="control-label">
                     <?= lang('Main.xin_employee_gender');?>
                   </label>

@@ -635,6 +635,10 @@
                                         <div class="val"><?= esc($rental['whatsapp'] ?? '-') ?></div>
                                     </div>
                                     <div class="ov-item">
+                                        <div class="lbl">Nomor Keluarga (Darurat)</div>
+                                        <div class="val"><?= esc($rental['emergency_contact_number'] ?? '-') ?></div>
+                                    </div>
+                                    <div class="ov-item">
                                         <div class="lbl">Alamat KTP</div>
                                         <div class="val" style="font-size:12px;"><?= esc($rental['provinsi_ktp'] ?? '') ?><?= !empty($rental['kabupaten_ktp']) ? ', ' . esc($rental['kabupaten_ktp']) : '' ?><?= !empty($rental['kecamatan_ktp']) ? ', ' . esc($rental['kecamatan_ktp']) : '' ?></div>
                                     </div>
@@ -1087,7 +1091,14 @@
                                     <div class="col-md-6">
                                         <div class="form-group">
                                             <label for="edit_whatsapp">WhatsApp Number <span class="text-danger">*</span></label>
-                                            <input class="form-control" placeholder="WhatsApp Number" name="whatsapp" id="edit_whatsapp" type="text" value="<?= esc($rental['whatsapp']) ?>">
+                                            <input class="form-control" placeholder="WhatsApp Number" name="whatsapp" id="edit_whatsapp" type="text" value="<?= esc($rental['whatsapp']) ?>" required>
+                                        </div>
+                                    </div>
+
+                                    <div class="col-md-6">
+                                        <div class="form-group">
+                                            <label for="edit_emergency_contact_number">Nomor Keluarga (Darurat) <span class="text-danger">*</span></label>
+                                            <input class="form-control" placeholder="Nomor Keluarga (Darurat)" name="emergency_contact_number" id="edit_emergency_contact_number" type="text" value="<?= esc($rental['emergency_contact_number'] ?? '') ?>" required>
                                         </div>
                                     </div>
 

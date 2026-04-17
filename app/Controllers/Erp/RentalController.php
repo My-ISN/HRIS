@@ -136,6 +136,24 @@
         }
 
 
+        public function get_customer_info($id)
+        {
+            $UsersModel = new \App\Models\UsersModel();
+            $user = $UsersModel->find($id);
+            if ($user) {
+                return $this->response->setJSON([
+                    'success' => true,
+                    'whatsapp' => $user['contact_number'] ?? '',
+                    'emergency_contact_number' => $user['emergency_contact_number'] ?? ''
+                ]);
+            } else {
+                return $this->response->setJSON([
+                    'success' => false,
+                    'message' => 'User not found'
+                ]);
+            }
+        }
+
         public function update($id)
     {
         $RentalModel = new \App\Models\RentalModel();
@@ -185,6 +203,7 @@
             'total_laptop' => $post['total_laptop'],
             'biaya_kirim'     => (int)($post['biaya_kirim'] ?? 0),
             'tipe_pengiriman' => $post['tipe_pengiriman'] ?? '',
+            'emergency_contact_number' => $post['emergency_contact_number'] ?? '',
         ];
         
         // Only update status if it's not 'new' or if explicitly changed
@@ -566,19 +585,19 @@
 
         // 1. Calculate Default System Price (Fallback for Old Records)
         $fallbackUnitPrice = 0;
+        $priceRanges = [];
         $db = \Config\Database::connect();
         try {
             $builder = $db->table('ci_laptop_prices');
-            $builder->where('min_qty <=', $totalHari);
-            $builder->groupStart()
-                ->where('max_qty >=', $totalHari)
-                ->orWhere('max_qty IS NULL')
-                ->groupEnd();
-            $builder->orderBy('min_qty', 'DESC');
-            $priceRow = $builder->get(1)->getRow();
-
-            if ($priceRow) {
-                $fallbackUnitPrice = (int) $priceRow->price_per_unit;
+            $priceRanges = $builder->get()->getResultArray();
+            
+            // Recalculate fallback from the fetchedRanges for current totalHari
+            foreach ($priceRanges as $r) {
+                $min = (int)($r['min_qty'] ?? 0);
+                $max = $r['max_qty'] ? (int)$r['max_qty'] : 99999;
+                if ($totalHari >= $min && $totalHari <= $max) {
+                    $fallbackUnitPrice = (int)$r['price_per_unit'];
+                }
             }
         } catch (\Throwable $e) {}
 
@@ -595,14 +614,24 @@
         }
 
         // 4. Determine Final Price (Custom vs System Default)
+        $unitPrice = (int)($rental['harga_harian'] ?? 0);
+        if ($unitPrice <= 0 && $savedItem) {
+            $unitPrice = (int)($savedItem['unit_price'] ?? 0);
+        }
+
         if ($savedItem && isset($savedItem['total_price']) && $savedItem['total_price'] > 0) {
-            // New/Edited Records: Use Custom Saved Price
+            // New/Edited Records: Use Custom Saved Total Price
             $totalPrice = $savedItem['total_price'];
-            $unitPrice = $totalPrice / $qty / $totalHari;
+            
+            // Jika unitPrice nol (kasus data lama transisi), baru kita hitung dari total (dikurangi ongkir)
+            if ($unitPrice <= 0) {
+                $biayaKirim = (int)($rental['biaya_kirim'] ?? 0);
+                $unitPrice = ($totalPrice - $biayaKirim) / $qty / $totalHari;
+            }
         } else {
             // Old Records: Auto-Calculate System Default Price!
             $unitPrice = $fallbackUnitPrice;
-            $totalPrice = $unitPrice * $qty * $totalHari;
+            $totalPrice = ($unitPrice * $qty * $totalHari) + (int)($rental['biaya_kirim'] ?? 0);
         }
         // --- THE BOSS'S EXACT FORMULA END ---
 
@@ -619,6 +648,7 @@
             'tipe_penyewa' => $rental['jenis_sewa'],
             'totalPrice' => $totalPrice, // Real Total
             'unitPrice' => $unitPrice,   // Real Per Day
+            'priceRanges' => $priceRanges, // Added for JS auto-fill
             'laptops' => $data['laptops'],
             'path_url' => 'rental',
             'region_data' => [
@@ -863,22 +893,30 @@
                 ]
             ];
 
+            // Tambahkan flag PDF
+            $data['is_pdf'] = true;
+
             // Render view to HTML
             $html = view('erp/rent_plan/rental_invoice', $data);
 
-            // Generate PDF
-            $dompdf = new \Dompdf\Dompdf();
-            $options = $dompdf->getOptions();
-            $options->setIsRemoteEnabled(true);
-            $dompdf->setOptions($options);
-            $dompdf->loadHtml($html);
-            $dompdf->setPaper('A4', 'portrait');
-            $dompdf->render();
+            // Generate PDF menggunakan mPDF
+            $mpdf = new \Mpdf\Mpdf([
+                'tempDir' => WRITEPATH . 'cache',
+                'margin_left' => 0,
+                'margin_right' => 0,
+                'margin_top' => 0,
+                'margin_bottom' => 0,
+                'format' => 'A4'
+            ]);
+            
+            // mPDF setup
+            $mpdf->SetTitle('Invoice '.$rental['invoice_number']);
+            $mpdf->WriteHTML($html);
 
             // Stream download
             return $this->response->setHeader('Content-Type', 'application/pdf')
                                   ->setHeader('Content-Disposition', 'attachment; filename="Invoice-'.$rental['invoice_number'].'.pdf"')
-                                  ->setBody($dompdf->output());
+                                  ->setBody($mpdf->Output('', 'S'));
         }
 
         public function ktp($id)
@@ -984,6 +1022,7 @@
                 'harga_harian'      => $harga_harian,
                 'biaya_kirim'       => (int)($post['biaya_kirim'] ?? 0),
                 'tipe_pengiriman'   => $post['tipe_pengiriman'] ?? '',
+                'emergency_contact_number' => $post['emergency_contact_number'] ?? '',
                 'status'            => 'new',            ];
 
             // 3. Upload KTP

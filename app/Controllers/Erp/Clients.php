@@ -734,6 +734,7 @@ class Clients extends BaseController {
 			$username = $this->request->getPost('username',FILTER_SANITIZE_STRING);
 			$password = $this->request->getPost('password',FILTER_SANITIZE_STRING);
 			$contact_number = $this->request->getPost('contact_number',FILTER_SANITIZE_STRING);
+			$emergency_contact_number = $this->request->getPost('emergency_contact_number',FILTER_SANITIZE_STRING);
 			$gender = $this->request->getPost('gender',FILTER_SANITIZE_STRING);
 			$options = array('cost' => 12);
 			$password_hash = password_hash($password, PASSWORD_BCRYPT, $options);
@@ -758,6 +759,7 @@ class Clients extends BaseController {
 				'username'  => $username,
 				'password'  => $password_hash,
 				'contact_number'  => $contact_number,
+				'emergency_contact_number' => $emergency_contact_number,
 				'country'  => 0,
 				'user_role_id' => 0,
 				'address_1'  => '',
@@ -1085,6 +1087,7 @@ class Clients extends BaseController {
 			// $email = $this->request->getPost('email',FILTER_SANITIZE_STRING);
 			$username = $this->request->getPost('username',FILTER_SANITIZE_STRING);
 			$contact_number = $this->request->getPost('contact_number',FILTER_SANITIZE_STRING);
+			$emergency_contact_number = $this->request->getPost('emergency_contact_number',FILTER_SANITIZE_STRING);
 			$country = $this->request->getPost('country',FILTER_SANITIZE_STRING);
 			$gender = $this->request->getPost('gender',FILTER_SANITIZE_STRING);
 			$address_1 = $this->request->getPost('address_1',FILTER_SANITIZE_STRING);
@@ -1101,6 +1104,7 @@ class Clients extends BaseController {
 				// 'email'  => $email,
 				'username'  => $username,
 				'contact_number'  => $contact_number,
+				'emergency_contact_number' => $emergency_contact_number,
 				'country'  => $country,
 				'user_role_id' => $role ?? 0,
 				'address_1'  => $address_1,
