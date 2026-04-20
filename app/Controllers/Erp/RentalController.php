@@ -37,6 +37,36 @@
     {
         // app/Controllers/Erp/RentalController.php
 
+        public function transactions_list()
+        {
+            helper(['invoice', 'gdrive_helper']);
+            $UsersModel = new UsersModel();
+            $SystemModel = new SystemModel();
+            $session = \Config\Services::session();
+            $usession = $session->get('sup_username');
+            $user_info = $UsersModel->where('user_id', $usession['sup_user_id'])->first();
+            
+            if (!$session->has('sup_username')) {
+                return redirect()->to(site_url('erp/login'));
+            }
+
+            $rentalModel = new \App\Models\RentalModel();
+            if ($user_info['user_type'] === 'customer') {
+                $data['rentals'] = $rentalModel->where('renter_id', $usession['sup_user_id'])->orderBy('created_at', 'DESC')->paginate(10);
+            } else {
+                $data['rentals'] = $rentalModel->orderBy('created_at', 'DESC')->paginate(10);
+            }
+            
+            $data['pager'] = $rentalModel->pager;
+            $xin_system = $SystemModel->where('setting_id', 1)->first();
+            $data['title'] = lang('Dashboard.xin_all_order_history') . ' | ' . $xin_system['application_name'];
+            $data['path_url'] = 'orders_history';
+            $data['breadcrumbs'] = lang('Dashboard.xin_all_order_history');
+
+            $data['subview'] = view('erp/rent_plan/rental_list', $data);
+            return view('erp/layout/layout_main', $data);
+        }
+
         public function index()
         {
             // load helper agar fungsi tersedia
@@ -80,9 +110,15 @@
             // ambil data rental — customer hanya lihat data miliknya sendiri
             $rentalModel = new \App\Models\RentalModel();
             if ($user_info['user_type'] === 'customer') {
-                $data['rentals'] = $rentalModel->where('renter_id', $usession['sup_user_id'])->orderBy('created_at', 'DESC')->paginate(10);
+                $data['rentals'] = $rentalModel->where('renter_id', $usession['sup_user_id'])
+                    ->where('jenis_sewa !=', 'beli')
+                    ->orderBy('created_at', 'DESC')
+                    ->paginate(10);
             } else {
-                $data['rentals'] = $rentalModel->orderBy('created_at', 'DESC')->paginate(10);
+                $data['rentals'] = $rentalModel
+                    ->where('jenis_sewa !=', 'beli')
+                    ->orderBy('created_at', 'DESC')
+                    ->paginate(10);
             }
             $data['pager'] = $rentalModel->pager;
 
@@ -336,35 +372,45 @@
         }
 
         // [NEW] Wablas API Call
-        private function sendWablasMessage($phone, $message)
-        {
-            // --- WABLAS CONFIGURATION ---
-            $domain = "https://solo.wablas.com"; // Change if you use a different node
-            $token  = "Iu1IqPOmzszT4MGrlgrsz4S6UbCkR1R603UD8hxT23Qz5CPe7XmiguS"; // <--- PUT YOUR TOKEN HERE
-            // ----------------------------
-
-            $curl = curl_init();
-            $data = [
-                'phone' => $phone,
-                'message' => $message,
-            ];
-
-            curl_setopt($curl, CURLOPT_HTTPHEADER, [
-                "Authorization: $token",
-                "Content-Type: application/x-www-form-urlencoded"
-            ]);
-            curl_setopt($curl, CURLOPT_URL, $domain . "/api/send-message");
-            curl_setopt($curl, CURLOPT_CUSTOMREQUEST, "POST");
-            curl_setopt($curl, CURLOPT_RETURNTRANSFER, true);
-            curl_setopt($curl, CURLOPT_POSTFIELDS, http_build_query($data));
-            curl_setopt($curl, CURLOPT_SSL_VERIFYHOST, 0);
-            curl_setopt($curl, CURLOPT_SSL_VERIFYPEER, 0);
-            
-            $result = curl_exec($curl);
-            curl_close($curl);
-            
-            return $result;
+    protected function sendWablasMessage($phone, $message)
+    {
+        // Normalisasi nomor telepon ke format 62...
+        $phone = preg_replace('/\D/', '', $phone);
+        if (substr($phone, 0, 2) != '62') {
+            $phone = '62' . ltrim($phone, '0');
         }
+
+        // --- WABLAS CONFIGURATION ---
+        $domain = "https://sby.wablas.com"; // Menggunakan sby node sesuai callback
+        $token  = "femEN3DkBCpAzG2Hv5rvqfmMG4wVIoDMs8ZUpNVs8W5MhOJVtmkSTKh"; 
+        // ----------------------------
+
+        $curl = curl_init();
+        $data = [
+            'phone' => $phone,
+            'message' => $message,
+        ];
+
+        curl_setopt($curl, CURLOPT_HTTPHEADER, [
+            "Authorization: $token",
+            "Content-Type: application/x-www-form-urlencoded"
+        ]);
+        curl_setopt($curl, CURLOPT_URL, $domain . "/api/send-message");
+        curl_setopt($curl, CURLOPT_CUSTOMREQUEST, "POST");
+        curl_setopt($curl, CURLOPT_RETURNTRANSFER, true);
+        curl_setopt($curl, CURLOPT_POSTFIELDS, http_build_query($data));
+        curl_setopt($curl, CURLOPT_SSL_VERIFYHOST, 0);
+        curl_setopt($curl, CURLOPT_SSL_VERIFYPEER, 0);
+        
+        $result = curl_exec($curl);
+        $httpCode = curl_getinfo($curl, CURLINFO_HTTP_CODE);
+        curl_close($curl);
+        
+        // LOG UNTUK DEBUGGING WA
+        log_message('error', "WABLAS_SEND_LOG: Phone: $phone, HTTP_Code: $httpCode, Result: $result");
+        
+        return ($httpCode == 200);
+    }
 
     public function create()
     {
@@ -1982,16 +2028,28 @@
             $FlipService = new \App\Libraries\FlipService();
 
             $title = 'Pembayaran Sewa ' . ($rental['invoice_number'] ?? 'Invoice');
-            $bill  = $FlipService->createBill($title, $totalAmount);
+            
+            // Prepare sender data to match new_apps logic
+            $senderName = !empty($rental['nama_pribadi']) ? $rental['nama_pribadi'] : ($rental['nama_perusahaan'] ?? 'Penyewa');
+            $senderPhone = $rental['whatsapp'] ?? '';
+            
+            $bill = $FlipService->createBill($title, $totalAmount, [
+                'name'  => $senderName,
+                'phone' => $senderPhone
+            ]);
 
             // LOG RESPONSE FOR DEBUG
             log_message('error', 'FLIP_BILL_RESPONSE: ' . json_encode($bill));
 
             if (!$bill || (!isset($bill->link_url) && !isset($bill->payment_url))) {
                 $errMsg = 'Gagal membuat link pembayaran Flip.';
-                if (isset($bill->message))            $errMsg = $bill->message;
-                elseif (isset($bill->errors[0]->message)) $errMsg = $bill->errors[0]->message;
-                elseif (is_string($bill))             $errMsg = $bill;
+                if (isset($bill->message)) {
+                    $errMsg = $bill->message;
+                } elseif (isset($bill->errors) && is_array($bill->errors) && isset($bill->errors[0]->message)) {
+                    $errMsg = $bill->errors[0]->message;
+                } elseif (isset($bill->errors) && is_object($bill->errors) && isset($bill->errors->message)) {
+                    $errMsg = $bill->errors->message;
+                }
                 
                 $Return['message'] = $errMsg;
                 return $this->response->setJSON($Return);
@@ -1999,6 +2057,11 @@
 
             $paymentUrl = $bill->link_url ?? $bill->payment_url;
             $billId     = $bill->link_id  ?? $bill->id ?? null;
+
+            // Pastikan URL memiliki protokol https:// (Flip V2 sering mengembalikan tanpa protokol)
+            if (!empty($paymentUrl) && !preg_match("~^(?:f|ht)tps?://~i", $paymentUrl)) {
+                $paymentUrl = "https://" . $paymentUrl;
+            }
 
             // Simpan bill_id dan preferensi metode ke rental
             $rentalModel->update($rentalId, [
@@ -2021,10 +2084,7 @@
                 $waMsg .= "Silakan klik link di atas untuk menyelesaikan pembayaran. Terima kasih 🙏";
 
                 // Gunakan helper atau method send WA yang ada
-                if (method_exists($this, 'sendWablasMessage')) {
-                    $this->sendWablasMessage($rental['whatsapp'], $waMsg);
-                }
-                $waSent = true;
+                $waSent = $this->sendWablasMessage($rental['whatsapp'], $waMsg);
             }
 
             $Return['success']     = true;

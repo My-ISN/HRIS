@@ -3464,6 +3464,62 @@ $user_info = $UsersModel->where('user_id', $usession['sup_user_id'])->first();
 						value: "mobile_quicksend_delete",
 					},
 				]
+			},
+			{
+				id: "m_reports_0",
+				class: "role-checkbox-modal custom-control-input input-light-primary",
+				text: "Reports",
+				value: "mobile_reports_enable",
+				items: [
+					{
+						id: "m_reports_1",
+						class: "role-checkbox-modal custom-control-input input-light-primary",
+						text: "View Module",
+						value: "mobile_reports_enable",
+					},
+					{
+						id: "m_reports_2",
+						class: "role-checkbox-modal custom-control-input input-light-primary",
+						text: "Income",
+						value: "mobile_reports_income",
+					},
+					{
+						id: "m_reports_3",
+						class: "role-checkbox-modal custom-control-input input-light-primary",
+						text: "Expense",
+						value: "mobile_reports_expense",
+					},
+					{
+						id: "m_reports_4",
+						class: "role-checkbox-modal custom-control-input input-light-primary",
+						text: "Deposit",
+						value: "mobile_reports_deposit",
+					},
+					{
+						id: "m_reports_5",
+						class: "role-checkbox-modal custom-control-input input-light-primary",
+						text: "Payroll",
+						value: "mobile_reports_payroll",
+					},
+					{
+						id: "m_reports_6",
+						class: "role-checkbox-modal custom-control-input input-light-primary",
+						text: "Online Sales",
+						value: "mobile_reports_online_sales",
+					},
+					{
+						id: "m_reports_7",
+						class: "role-checkbox-modal custom-control-input input-light-primary",
+						text: "Personal Rent",
+						value: "mobile_reports_personal_rent",
+					},
+					{
+						id: "m_reports_8",
+						class: "role-checkbox-modal custom-control-input input-light-primary",
+						text: "Company Rent",
+						value: "mobile_reports_company_rent",
+					},
+				]
 			}
 		]
 	});

@@ -1101,54 +1101,6 @@ $jaminan = $ConstantsModel
               </div>
             </div>
 
-            <!-- Sub-selection Grid (Appears below) -->
-            <div id="payment-sub-grid" class="mt-4">
-              <label style="font-size:12px;font-weight:700;color:#64748b;text-transform:uppercase;letter-spacing:0.5px;">Pilih Bank / E-Wallet</label>
-              <div class="payment-grid">
-                <!-- Bank -->
-                <div class="method-item" onclick="selectSubMethod(this, 'bca')">
-                  <div class="icon-wrapper"><i class="fas fa-university text-primary"></i></div>
-                  <div class="method-name">Bank BCA</div>
-                  <i class="feather icon-check-circle check-icon"></i>
-                </div>
-                <div class="method-item" onclick="selectSubMethod(this, 'mandiri')">
-                  <div class="icon-wrapper"><i class="fas fa-university text-warning"></i></div>
-                  <div class="method-name">Bank Mandiri</div>
-                  <i class="feather icon-check-circle check-icon"></i>
-                </div>
-                <div class="method-item" onclick="selectSubMethod(this, 'bni')">
-                  <div class="icon-wrapper"><i class="fas fa-university text-info"></i></div>
-                  <div class="method-name">Bank BNI</div>
-                  <i class="feather icon-check-circle check-icon"></i>
-                </div>
-                <div class="method-item" onclick="selectSubMethod(this, 'bri')">
-                  <div class="icon-wrapper"><i class="fas fa-university text-danger"></i></div>
-                  <div class="method-name">Bank BRI</div>
-                  <i class="feather icon-check-circle check-icon"></i>
-                </div>
-                <!-- E-Wallet -->
-                <div class="method-item" onclick="selectSubMethod(this, 'qris')">
-                  <div class="icon-wrapper"><i class="fas fa-qrcode text-purple"></i></div>
-                  <div class="method-name">QRIS (Semua)</div>
-                  <i class="feather icon-check-circle check-icon"></i>
-                </div>
-                <div class="method-item" onclick="selectSubMethod(this, 'gopay')">
-                  <div class="icon-wrapper"><i class="fas fa-wallet text-success"></i></div>
-                  <div class="method-name">GoPay / Dana</div>
-                  <i class="feather icon-check-circle check-icon"></i>
-                </div>
-                <div class="method-item" onclick="selectSubMethod(this, 'shopeepay')">
-                  <div class="icon-wrapper"><i class="fas fa-wallet text-danger"></i></div>
-                  <div class="method-name">ShopeePay</div>
-                  <i class="feather icon-check-circle check-icon"></i>
-                </div>
-                <div class="method-item" onclick="selectSubMethod(this, 'cc')">
-                  <div class="icon-wrapper"><i class="fas fa-credit-card text-secondary"></i></div>
-                  <div class="method-name">Kartu Kredit</div>
-                  <i class="feather icon-check-circle check-icon"></i>
-                </div>
-              </div>
-            </div>
           </div>
 
           <div class="form-group mb-0" id="wa-section">
@@ -1192,13 +1144,11 @@ function selectMajorMethod(method) {
     $('.pay-method-item:has(#method-transfer)').addClass('active');
     $('#method-transfer').prop('checked', true);
     $('#wa-section').fadeIn();
-    $('#payment-sub-grid').slideDown();
     $('#flipSubmitBtn').html('<i class="feather icon-link mr-1"></i> Buat & Kirim Link Bayar');
   } else {
     $('.pay-method-item:has(#method-cash)').addClass('active');
     $('#method-cash').prop('checked', true);
     $('#wa-section').fadeOut();
-    $('#payment-sub-grid').slideUp();
     $('#flipSubmitBtn').html('<i class="feather icon-check mr-1"></i> Konfirmasi Bayar Tunai');
   }
 }
@@ -1222,9 +1172,7 @@ function openFlipModal(btn) {
   $('.pay-method-item').removeClass('active');
   $('#method-transfer').prop('checked', true);
   $('.pay-method-item:has(#method-transfer)').addClass('active');
-  $('#payment-sub-grid').show();
   $('#wa-section').show();
-  $('.method-item').removeClass('selected');
 
   $('#flip-invoice').text(invoice);
   $('#flip-nama').text(nama);
@@ -1243,14 +1191,9 @@ function submitFlipPayment() {
   if (!_flipRentalId) { toastr.error('Rental ID tidak ditemukan.'); return; }
 
   var payMethod = $('input[name="pay_method"]:checked').attr('id') === 'method-cash' ? 'cash' : 'transfer';
-  var subMethod = $('.method-item.selected .method-name').text().trim() || '';
+  var subMethod = '';
   var sendWa    = $('#flipSendWa').val(); // Always 1 based on current UI
   var $btn      = $('#flipSubmitBtn');
-
-  if (payMethod === 'transfer' && !subMethod) {
-    toastr.warning('Silakan pilih salah satu Bank / E-Wallet.');
-    return;
-  }
 
   $btn.prop('disabled', true)
       .html('<i class="feather icon-loader mr-1" style="animation:spin 1s linear infinite"></i> Memproses...');

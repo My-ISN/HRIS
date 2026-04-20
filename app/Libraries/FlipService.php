@@ -29,27 +29,32 @@ class FlipService
         return false;
     }
 
-    public function createBill($title, $amount, $remark = '')
+    public function createBill($title, $amount, $sender = [])
     {
-        log_message('error', 'FLIP_SERVICE_CREATEBILL_REQUEST: ' . $title . ' - ' . $amount);
-        $client = \Config\Services::curlrequest();
-        $amount = (int) $amount;
-
         $payload = [
             'title'  => substr($title, 0, 100),
-            'amount' => $amount,
+            'amount' => (int) $amount,
             'type'   => 'SINGLE',
-            'step'   => 3,
+            'step'   => 2, // Step 2: Review and Pay (Matches working new_apps)
         ];
 
+        // Add mandatory sender data
+        $payload['sender_name']         = !empty($sender['name']) ? $sender['name'] : 'Penyewa';
+        $payload['sender_email']        = !empty($sender['email']) ? $sender['email'] : 'admin@istanakomputer.com';
+        $payload['sender_phone_number'] = !empty($sender['phone']) ? $sender['phone'] : '';
+
+        log_message('debug', 'FLIP_SERVICE_CREATEBILL_REQUEST: ' . json_encode($payload));
+
         try {
+            $client = \Config\Services::curlrequest();
             $response = $client->request('POST', $this->baseUrl . '/pwf/bill', [
                 'auth' => [$this->secretKey, ''],
                 'headers' => [
                     'Content-Type' => 'application/x-www-form-urlencoded',
                 ],
                 'form_params' => $payload,
-                'http_errors' => false
+                'http_errors' => false,
+                'verify'      => false // Disable SSL verification to match working new_apps
             ]);
 
             $body = $response->getBody();

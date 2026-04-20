@@ -282,4 +282,5 @@ return [
 	'xin_close' => 'Close',
 	'rent_plan' => 'Rent Plan',
 	'xin_view_all_coins_title' => 'Best Staff',
+	'xin_all_order_history' => 'Order History',
 ];

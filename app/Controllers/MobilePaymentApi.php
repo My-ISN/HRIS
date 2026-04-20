@@ -61,9 +61,14 @@ class MobilePaymentApi extends BaseController
         ];
         $rentalModel->update($rentalId, $updateData);
 
-        // Sync invoice
         $db = \Config\Database::connect();
         $db->table('ci_invoices')->where('rental_id', $rentalId)->update(['status' => 1]);
+
+        // Sync with Tracking System
+        $db->table('ci_mobile_orders')->where('rental_id', $rentalId)->update([
+            'order_status' => 'waiting',
+            'updated_at' => date('Y-m-d H:i:s')
+        ]);
 
         // Send WhatsApp
         if (!empty($rental['whatsapp'])) {
@@ -90,21 +95,38 @@ class MobilePaymentApi extends BaseController
 
         $FlipService = new FlipService();
         $title = 'Pembayaran Sewa ' . ($rental['invoice_number'] ?? 'Invoice');
-        $bill  = $FlipService->createBill($title, $totalAmount);
+        
+        $senderName = !empty($rental['nama_pribadi']) ? $rental['nama_pribadi'] : ($rental['nama_perusahaan'] ?? 'Penyewa');
+        $senderPhone = $rental['whatsapp'] ?? '';
+
+        $bill = $FlipService->createBill($title, $totalAmount, [
+            'name'  => $senderName,
+            'phone' => $senderPhone
+        ]);
 
         // Log response untuk debug
         log_message('error', 'MOBILE_FLIP_BILL_RESPONSE: ' . json_encode($bill));
 
         if (!$bill || (!isset($bill->link_url) && !isset($bill->payment_url))) {
             $errMsg = 'Gagal membuat link pembayaran Flip.';
-            if (isset($bill->message)) $errMsg = $bill->message;
-            elseif (isset($bill->errors[0]->message)) $errMsg = $bill->errors[0]->message;
+            if (isset($bill->message)) {
+                $errMsg = $bill->message;
+            } elseif (isset($bill->errors) && is_array($bill->errors) && isset($bill->errors[0]->message)) {
+                $errMsg = $bill->errors[0]->message;
+            } elseif (isset($bill->errors) && is_object($bill->errors) && isset($bill->errors->message)) {
+                $errMsg = $bill->errors->message;
+            }
             
             return $this->respond(['status' => false, 'message' => $errMsg], 500);
         }
 
         $paymentUrl = $bill->link_url ?? $bill->payment_url;
         $billId     = $bill->link_id  ?? $bill->id ?? null;
+
+        // Pastikan URL memiliki protokol https:// (Flip V2 sering mengembalikan tanpa protokol)
+        if (!empty($paymentUrl) && !preg_match("~^(?:f|ht)tps?://~i", $paymentUrl)) {
+            $paymentUrl = "https://" . $paymentUrl;
+        }
 
         // Simpan info pembayaran (sebagai pending/pilihan)
         $rentalModel = new RentalModel();

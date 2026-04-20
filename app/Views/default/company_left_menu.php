@@ -160,7 +160,7 @@ $setup_modules = unserialize($xin_com_system['setup_modules']);
       <li class="pc-item pc-hasmenu">
         <a href="#!" class="pc-link"><span class="pc-micon"><i data-feather="monitor"></i></span><span class="pc-mtext">Laptop Rental</span><span class="pc-arrow"><i data-feather="chevron-right"></i></span></a>
         <ul class="pc-submenu">
-
+          <li class="pc-item"><a class="pc-link" href="<?= site_url('erp/orders-history'); ?>"><span class="pc-micon"><i data-feather="database"></i></span><span class="pc-mtext"><?= lang('Dashboard.xin_all_order_history'); ?></span></a></li>
           <li class="pc-item"><a class="pc-link" href="<?= site_url('erp/rentals-list'); ?>"><span class="pc-micon"><i data-feather="monitor"></i></span><span class="pc-mtext"><?= lang('Dashboard.left_projects'); ?></span></a></li>
 
           <?php if (in_array('rental_clients', staff_role_resource()) || in_array('rent_plan', staff_role_resource()) || $user_info['user_type'] == 'company'): ?><li class="pc-item"><a class="pc-link" href="<?= site_url('erp/clients-list'); ?>"><span class="pc-micon"><i data-feather="users"></i></span><span class="pc-mtext"><?= lang('Projects.xin_manage_clients'); ?></span></a></li><?php endif; ?>

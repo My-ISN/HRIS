@@ -601,6 +601,7 @@ $routes->get('erp/rentals/agreement/(:num)', 'RentalController::agreement/$1', [
 $routes->get('erp/rentals/sp1/(:num)', 'RentalController::sp1/$1', ['namespace' => 'App\\Controllers\\Erp']);
 $routes->get('erp/rentals/sp3/(:num)', 'RentalController::sp3/$1', ['namespace' => 'App\\Controllers\\Erp']);
 $routes->get('erp/rentals-list/', 'RentalController::index', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->get('erp/orders-history/', 'RentalController::transactions_list', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
 $routes->get('erp/rentals/create', 'RentalController::create', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
 $routes->get('erp/rentals/edit/(:num)', 'RentalController::edit/$1', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
 $routes->post('erp/rentals/update/(:num)', 'RentalController::update/$1', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
@@ -785,6 +786,7 @@ $routes->group('mobileapi', ['filter' => 'mobile_maintenance'], function ($route
 	$routes->post('register_biometric', 'MobileApi::register_biometric');
 	$routes->post('login_biometric', 'MobileApi::login_biometric');
 	$routes->get('get_dashboard_data', 'MobileApi::get_dashboard_data');
+	$routes->get('get_reports_data', 'MobileApi::get_reports_data');
 	$routes->get('get_profile_details', 'MobileApi::get_profile_details');
 	$routes->get('get_provinces', 'MobileApi::get_provinces');
 	$routes->get('get_regencies', 'MobileApi::get_regencies');
@@ -867,6 +869,7 @@ $routes->group('mobileapi', ['filter' => 'mobile_maintenance'], function ($route
 
 	// Rent Plan
 	$routes->get('get_rent_plans', 'MobileApi::get_rent_plans');
+	$routes->get('get_order_history', 'MobileApi::get_order_history');
 	$routes->get('get_rent_plan_detail', 'MobileApi::get_rent_plan_detail');
 	$routes->post('update_rent_plan_status', 'MobileApi::update_rent_plan_status');
 	$routes->post('update_rent_plan_detail', 'MobileApi::update_rent_plan_detail');

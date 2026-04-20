@@ -815,6 +815,21 @@ $(document).ready(function() {
       const jIndex = index + 1;
       const existing = existingPhotos[index];
       const hasExisting = existing && existing !== '';
+
+      // [MODIFIED] Skip file upload for Deposit
+      if (text.toUpperCase().indexOf('DEPOSIT') !== -1) {
+          const skipHtml = `
+            <div class="col-md-4 mb-3">
+              <label style="font-size:11px;">Jaminan: <strong>${text}</strong></label>
+              <div class="alert alert-info py-2 mb-0" style="font-size:11px;">
+                <i class="fas fa-info-circle mr-1"></i> Tidak perlu upload file
+                <input type="hidden" name="foto_jaminan${jIndex}_skipped" value="1">
+              </div>
+            </div>
+          `;
+          container.append(skipHtml);
+          return;
+      }
       
       let existingHtml = '';
       if (hasExisting) {

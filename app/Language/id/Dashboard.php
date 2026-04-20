@@ -103,6 +103,8 @@ return [
 	'left_payroll' => 'Daftar Gaji',
 	'xin_payslip_history' => 'Riwayat Daftar Gaji',
 	'left_projects' => 'Rencana Sewa',
+	'left_transactions' => 'Daftar Transaksi',
+	'xin_all_order_history' => 'Riwayat Pesanan',
 	'xin_project_clients' => 'Klien',
 	'xin_project_timelogs' => 'Catatan Waktu',
 	'xin_projects_scrm_board' => 'Papan Kanban',

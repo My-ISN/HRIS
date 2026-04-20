@@ -3622,6 +3622,72 @@ if (!empty($field_id)) {
 						},
 					]
 				},
+				// Mobile Reports
+				{
+					id: "m_reports_0",
+					class: "role-checkbox-modal custom-control-input input-light-primary",
+					text: "Reports",
+					value: "mobile_reports_enable",
+					check: "<?php if (isset($role_id)) { echo in_array('mobile_reports_enable', $role_resources_ids) ? 'checked' : ''; } ?>",
+					items: [
+						{
+							id: "m_reports_1",
+							class: "role-checkbox-modal custom-control-input input-light-primary",
+							text: "View Module",
+							value: "mobile_reports_enable",
+							check: "<?php if (isset($role_id)) { echo in_array('mobile_reports_enable', $role_resources_ids) ? 'checked' : ''; } ?>",
+						},
+						{
+							id: "m_reports_2",
+							class: "role-checkbox-modal custom-control-input input-light-primary",
+							text: "Income",
+							value: "mobile_reports_income",
+							check: "<?php if (isset($role_id)) { echo in_array('mobile_reports_income', $role_resources_ids) ? 'checked' : ''; } ?>",
+						},
+						{
+							id: "m_reports_3",
+							class: "role-checkbox-modal custom-control-input input-light-primary",
+							text: "Expense",
+							value: "mobile_reports_expense",
+							check: "<?php if (isset($role_id)) { echo in_array('mobile_reports_expense', $role_resources_ids) ? 'checked' : ''; } ?>",
+						},
+						{
+							id: "m_reports_4",
+							class: "role-checkbox-modal custom-control-input input-light-primary",
+							text: "Deposit",
+							value: "mobile_reports_deposit",
+							check: "<?php if (isset($role_id)) { echo in_array('mobile_reports_deposit', $role_resources_ids) ? 'checked' : ''; } ?>",
+						},
+						{
+							id: "m_reports_5",
+							class: "role-checkbox-modal custom-control-input input-light-primary",
+							text: "Payroll",
+							value: "mobile_reports_payroll",
+							check: "<?php if (isset($role_id)) { echo in_array('mobile_reports_payroll', $role_resources_ids) ? 'checked' : ''; } ?>",
+						},
+						{
+							id: "m_reports_6",
+							class: "role-checkbox-modal custom-control-input input-light-primary",
+							text: "Online Sales",
+							value: "mobile_reports_online_sales",
+							check: "<?php if (isset($role_id)) { echo in_array('mobile_reports_online_sales', $role_resources_ids) ? 'checked' : ''; } ?>",
+						},
+						{
+							id: "m_reports_7",
+							class: "role-checkbox-modal custom-control-input input-light-primary",
+							text: "Personal Rent",
+							value: "mobile_reports_personal_rent",
+							check: "<?php if (isset($role_id)) { echo in_array('mobile_reports_personal_rent', $role_resources_ids) ? 'checked' : ''; } ?>",
+						},
+						{
+							id: "m_reports_8",
+							class: "role-checkbox-modal custom-control-input input-light-primary",
+							text: "Company Rent",
+							value: "mobile_reports_company_rent",
+							check: "<?php if (isset($role_id)) { echo in_array('mobile_reports_company_rent', $role_resources_ids) ? 'checked' : ''; } ?>",
+						},
+					]
+				},
 			]
 		});
 
