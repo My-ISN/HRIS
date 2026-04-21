@@ -602,6 +602,8 @@ $routes->get('erp/rentals/sp1/(:num)', 'RentalController::sp1/$1', ['namespace' 
 $routes->get('erp/rentals/sp3/(:num)', 'RentalController::sp3/$1', ['namespace' => 'App\\Controllers\\Erp']);
 $routes->get('erp/rentals-list/', 'RentalController::index', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
 $routes->get('erp/orders-history/', 'RentalController::transactions_list', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->get('erp/app-orders/detail/(:num)', 'Orders::app_order_detail/$1', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+
 $routes->get('erp/rentals/create', 'RentalController::create', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
 $routes->get('erp/rentals/edit/(:num)', 'RentalController::edit/$1', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
 $routes->post('erp/rentals/update/(:num)', 'RentalController::update/$1', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);

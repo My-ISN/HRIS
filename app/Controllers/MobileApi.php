@@ -9,6 +9,7 @@ use CodeIgniter\HTTP\ResponseInterface;
 use Psr\Log\LoggerInterface;
 use Dompdf\Dompdf;
 use Dompdf\Options;
+use App\Libraries\FlipService;
 
 class MobileApi extends ResourceController
 {
@@ -4337,6 +4338,77 @@ class MobileApi extends ResourceController
         }
     }
 
+    public function get_order_history()
+    {
+        try {
+            $user_id = $this->request->getGet('user_id');
+            $filter = $this->request->getGet('filter') ?? 'all';
+            
+            if (!$user_id) {
+                return $this->respond(['status' => false, 'message' => 'User ID is required'], 400);
+            }
+
+            $db = \Config\Database::connect();
+            
+            $builder = $db->table('ci_app_orders');
+            $builder->where('user_id', $user_id);
+            
+            if ($filter !== 'all') {
+                if ($filter == 'unpaid') {
+                    $builder->where('payment_status', 'unpaid');
+                } else if ($filter == 'waiting') {
+                    // Assuming waiting means 'pending' order status and COD/paid
+                    $builder->where('order_status', 'pending');
+                    $builder->where('payment_status !=', 'unpaid');
+                } else {
+                    $builder->where('order_status', $filter);
+                }
+            }
+            
+            $builder->orderBy('created_at', 'DESC');
+            $orders = $builder->get()->getResultArray();
+            
+            // Format order for flutter app
+            foreach ($orders as &$order) {
+                // Map columns to match flutter expectations
+                $order['invoice_number'] = $order['order_number'];
+                $order['status'] = $order['order_status'];
+                $order['status_pembayaran'] = ($order['payment_status'] == 'unpaid' && $order['payment_method'] != 'COD') ? 'belum' : 'sudah';
+                
+                // Fetch items
+                $items = $db->table('ci_app_order_items')->where('order_id', $order['id'])->get()->getResultArray();
+                
+                // Enhance items with image
+                foreach ($items as &$item) {
+                    $item['nama_laptop'] = $item['product_name'];
+                    $item['image_url'] = null; // Default null
+                    
+                    // Try to get image from mas_laptop
+                    $laptop = $db->table('mas_laptop')->where('kode_laptop', $item['product_id'])->orWhere('id', $item['product_id'])->get()->getRowArray();
+                    if ($laptop && !empty($laptop['gambar'])) {
+                        $item['image_url'] = base_url('uploads/laptop/' . $laptop['gambar']);
+                    } else {
+                        // Try from ci_stock_products
+                        $stock = $db->table('ci_stock_products')->where('product_sku', $item['product_id'])->orWhere('product_id', $item['product_id'])->get()->getRowArray();
+                        if ($stock && !empty($stock['product_image'])) {
+                            $item['image_url'] = base_url('uploads/products/' . $stock['product_image']);
+                        }
+                    }
+                }
+                
+                $order['items'] = $items;
+            }
+            
+            return $this->respond([
+                'status' => true,
+                'data' => $orders
+            ]);
+            
+        } catch (\Throwable $e) {
+            return $this->respond(['status' => false, 'message' => $e->getMessage()], 500);
+        }
+    }
+
     public function get_rent_plan_detail()
     {
         try {
@@ -4426,8 +4498,19 @@ class MobileApi extends ResourceController
             $rental['tanggal_berakhir'] = $tanggal_berakhir;
 
             // Calculate Total Biaya (Grand Total)
+            $app_order = $db->table('ci_app_orders')->where('rental_id', $rental_id)->get()->getRowArray();
+            if ($app_order) {
+                $items = $db->table('ci_app_order_items')->where('order_id', $app_order['id'])->get()->getResultArray();
+                // Map keys for visibility in mobile app calculation
+                foreach ($items as &$it) {
+                    $it['nama_laptop'] = $it['product_name'];
+                    $it['total_price'] = $it['subtotal'];
+                }
+            } else {
+                $items = $db->table('ci_rental_items')->where('rental_id', $rental_id)->get()->getResultArray();
+            }
+            
             $total_harga = 0;
-            $items = $db->table('ci_rental_items')->where('rental_id', $rental_id)->get()->getResultArray();
             foreach ($items as $it) {
                 if (!empty($it['total_price']) && $it['total_price'] > 0) {
                     $total_harga += (int)$it['total_price'];
@@ -5014,8 +5097,6 @@ class MobileApi extends ResourceController
     {
         try {
             $db = \Config\Database::connect();
-            $rentalModel      = new \App\Models\RentalModel();
-            $rentalItemModel  = new \App\Models\RentalItemModel();
             $InvoicesModel    = new \App\Models\InvoicesModel();
             $UsersModel       = new \App\Models\UsersModel();
 
@@ -5023,20 +5104,23 @@ class MobileApi extends ResourceController
             $post = $this->request->getPost();
             $order_number = $post['order_number'] ?? '';
 
-            // CEK APAKAH INVOICE SUDAH ADA (Antisipasi Retry/Timeout)
-            $existing = $rentalModel->where('invoice_number', $order_number)->first();
-            if ($existing) {
-                // Jika sudah ada, panggil sinkronisasi lagi (just in case belum selesai) dan return sukses
-                $this->syncRentalFilesToGDrive($existing['rental_id'], $post); // Gunakan data post untuk update jika ada yang baru
+            // CEK APAKAH ORDER SUDAH ADA
+            $existingOrder = $db->table('ci_app_orders')->where('order_number', $order_number)->get()->getRowArray();
+            if ($existingOrder) {
+                if ($existingOrder['rental_id']) {
+                    $this->syncRentalFilesToGDrive($existingOrder['rental_id'], $post);
+                }
                 return $this->respond([
                     'status' => true,
-                    'message' => 'Sewa sudah terdaftar (Retry Success)',
-                    'rental_id' => $existing['rental_id']
+                    'message' => 'Pesanan sudah terdaftar (Retry Success)',
+                    'order_id' => $existingOrder['id']
                 ]);
             }
+            
             $laptop_codes = json_decode($post['laptop_codes'] ?? '[]', true);
             $quantities   = json_decode($post['quantities'] ?? '[]', true);
-            $unit_prices  = json_decode($post['unit_prices'] ?? '[]', true); // Total price per row (price_per_day * qty * days)
+            $unit_prices  = json_decode($post['unit_prices'] ?? '[]', true);
+            $is_rentals   = json_decode($post['is_rentals'] ?? '[]', true);
 
             $lama_sewa    = (int)($post['lama_sewa'] ?? 0);
             $is_sale      = ($post['is_sale'] ?? '0') === '1' || ($post['jenis_sewa'] ?? '') === 'beli';
@@ -5045,53 +5129,24 @@ class MobileApi extends ResourceController
             if (!$is_sale && $lama_sewa <= 0) {
                 return $this->respond(['status' => false, 'message' => 'Lama sewa harus lebih dari 0'], 400);
             }
-            if ($is_sale && $lama_sewa <= 0) $lama_sewa = 1; // Default to 1 for sale
+            if ($is_sale && $lama_sewa <= 0) $lama_sewa = 1;
 
             $total_all_laptops = array_sum($quantities);
-            $grand_total_price = array_sum($unit_prices);
-            $harga_harian = ($total_all_laptops > 0) ? (int)($grand_total_price / $total_all_laptops) : 0;
-            $primary_laptop = null;
-            if (!empty($laptop_codes)) {
-                $laptop = $db->table('mas_laptop')->where('id', $laptop_codes[0])->get()->getRowArray();
-                $primary_laptop = $laptop['kode_laptop'] ?? $laptop_codes[0];
+            
+            // Calculate rental-specific quantities for ci_rentals
+            $rental_qty_count = 0;
+            for ($i = 0; $i < count($laptop_codes); $i++) {
+                if (isset($is_rentals[$i]) && $is_rentals[$i] == 1) {
+                    $rental_qty_count += (int)($quantities[$i] ?? 0);
+                }
             }
 
-            $jaminan_ids = json_decode($post['jaminan_ids'] ?? '[]', true); // Array of 3 IDs
-
-            $rentalData = [
-                'renter_id'         => $post['customer_id'],
-                'invoice_number'    => $post['order_number'],
-                'invoice_date'      => $post['invoice_date'],
-                'invoice_due_date'  => date('Y-m-d', strtotime($post['invoice_date'] . ' + ' . $lama_sewa . ' days')),
-                'notes'             => $post['notes'] ?? '',
-                'whatsapp'          => $post['whatsapp'] ?? '',
-                'jenis_sewa'        => $post['jenis_sewa'],
-                'nama_pribadi'      => $post['nama_lengkap'] ?? null,
-                'nik_pribadi'       => $post['nik'] ?? null,
-                'nama_perusahaan'   => $post['nama_perusahaan'] ?? null,
-                'npwp'              => $post['npwp'] ?? null,
-                'provinsi_ktp'      => $post['province_ktp_name'] ?? '',
-                'kabupaten_ktp'     => $post['regency_ktp_name'] ?? '',
-                'kecamatan_ktp'     => $post['district_ktp_name'] ?? '',
-                'desa_ktp'          => $post['village_ktp_name'] ?? '',
-                'desa_current'      => $post['village_current_name'] ?? $post['address_1'] ?? '',
-                'provinsi_current'  => $post['province_current_name'] ?? $post['state'] ?? '',
-                'kabupaten_current' => $post['regency_current_name'] ?? $post['city'] ?? '',
-                'kecamatan_current' => $post['district_current_name'] ?? '',
-                'total_laptop'      => $total_all_laptops,
-                'laptop_id'         => $primary_laptop,
-                'jaminan_tambahan'  => json_encode($jaminan_ids),
-                'lama_sewa'         => $lama_sewa,
-                'harga_harian'      => $harga_harian,
-                'biaya_kirim'       => (int)($post['biaya_kirim'] ?? 0),
-                'tipe_pengiriman'   => $post['tipe_pengiriman'] ?? '',
-                'emergency_contact_number' => $post['emergency_contact_number'] ?? null,
-                'status'            => 'new',
-                'status_pembayaran' => ($payment_method == 'cash') ? 'sudah' : 'belum',
-                'created_at'        => date('Y-m-d H:i:s')
-            ];
-
-            // UPDATE USER PROFILE ADDRESS IF PROVIDED
+            $sub_total_price = array_sum($unit_prices);
+            $biaya_kirim = (int)($post['biaya_kirim'] ?? 0);
+            $admin_fee = (int)($post['admin_fee'] ?? 0);
+            $grand_total = $sub_total_price + $biaya_kirim + $admin_fee;
+            
+            // 1. UPDATE USER PROFILE ADDRESS IF PROVIDED
             if (!empty($post['address_1'])) {
                 $userDataToUpdate = [
                     'address_1' => $post['address_1'],
@@ -5103,103 +5158,213 @@ class MobileApi extends ResourceController
                 $UsersModel->update($post['customer_id'], $userDataToUpdate);
             }
 
-            // 2. Handle File Uploads
-            $files = [
-                'file_ktp' => $this->request->getFile('file_ktp'),
-                'file_jaminan_1' => $this->request->getFile('file_jaminan_1'),
-                'file_jaminan_2' => $this->request->getFile('file_jaminan_2'),
-                'file_jaminan_3' => $this->request->getFile('file_jaminan_3'),
-                'file_npwp' => $this->request->getFile('file_npwp'),
-                'file_po' => $this->request->getFile('file_po'),
-                'file_ktp_pimpinan' => $this->request->getFile('file_ktp_pimpinan'),
-                'file_domisili_perusahaan' => $this->request->getFile('file_domisili_perusahaan'),
+            // 2. CREATE APP ORDER HEADER (Master)
+            $orderStatus = 'pending';
+            $paymentStatus = 'unpaid';
+            if ($payment_method == 'cash') {
+                $payment_method = 'COD';
+                $orderStatus = 'pending'; // Cash order needs validation/processing
+            }
+
+            $orderData = [
+                'order_number'      => $order_number,
+                'user_id'           => $post['customer_id'],
+                'order_type'        => $is_sale ? 'purchase' : 'rental',
+                'subtotal_amount'   => $sub_total_price,
+                'shipping_amount'   => $biaya_kirim,
+                'admin_fee'         => $admin_fee,
+                'grand_total'       => $grand_total,
+                'payment_method'    => $payment_method,
+                'payment_status'    => $paymentStatus,
+                'order_status'      => $orderStatus,
+                'shipping_address'  => $post['address_1'] ?? ($post['village_current_name'] ?? ''),
+                'shipping_village'  => $post['village_current_name'] ?? '',
+                'shipping_district' => $post['district_current_name'] ?? '',
+                'shipping_city'     => $post['regency_current_name'] ?? $post['city'] ?? '',
+                'shipping_state'    => $post['province_current_name'] ?? $post['state'] ?? '',
+                'shipping_zipcode'  => $post['zipcode'] ?? '',
+                'notes'             => $post['notes'] ?? '',
+                'created_at'        => date('Y-m-d H:i:s'),
+                'updated_at'        => date('Y-m-d H:i:s')
             ];
+            $db->table('ci_app_orders')->insert($orderData);
+            $orderId = $db->insertID();
 
-            foreach ($files as $key => $file) {
-                if ($file && $file->isValid()) {
-                    $newName = $file->getRandomName();
-                    $file->move($uploadPath, $newName);
-
-                    // Map key to database column
-                    if ($key == 'file_jaminan_1') $rentalData['foto_jaminan1'] = $newName;
-                    elseif ($key == 'file_jaminan_2') $rentalData['foto_jaminan2'] = $newName;
-                    elseif ($key == 'file_jaminan_3') $rentalData['foto_jaminan3'] = $newName;
-                    elseif ($key == 'file_domisili_perusahaan') $rentalData['domisili'] = $newName;
-                    else $rentalData[$key] = $newName;
+            // 3. IF RENTAL, CREATE RENTAL RECORD FOR DOCS
+            $rentalId = null;
+            if (!$is_sale) {
+                $harga_harian = ($total_all_laptops > 0) ? (int)($sub_total_price / $total_all_laptops) : 0;
+                $primary_laptop = null;
+                if (!empty($laptop_codes)) {
+                    $laptop = $db->table('mas_laptop')->where('id', $laptop_codes[0])->get()->getRowArray();
+                    $primary_laptop = $laptop['kode_laptop'] ?? $laptop_codes[0];
                 }
+                $jaminan_ids = json_decode($post['jaminan_ids'] ?? '[]', true);
+
+                $rentalData = [
+                    'renter_id'         => $post['customer_id'],
+                    'invoice_number'    => $order_number,
+                    'invoice_date'      => $post['invoice_date'],
+                    'invoice_due_date'  => date('Y-m-d', strtotime($post['invoice_date'] . ' + ' . $lama_sewa . ' days')),
+                    'notes'             => $post['notes'] ?? '',
+                    'whatsapp'          => $post['whatsapp'] ?? '',
+                    'jenis_sewa'        => $post['jenis_sewa'],
+                    'nama_pribadi'      => $post['nama_lengkap'] ?? null,
+                    'nik_pribadi'       => $post['nik'] ?? null,
+                    'nama_perusahaan'   => $post['nama_perusahaan'] ?? null,
+                    'npwp'              => $post['npwp'] ?? null,
+                    'provinsi_ktp'      => $post['province_ktp_name'] ?? '',
+                    'kabupaten_ktp'     => $post['regency_ktp_name'] ?? '',
+                    'kecamatan_ktp'     => $post['district_ktp_name'] ?? '',
+                    'desa_ktp'          => $post['village_ktp_name'] ?? '',
+                    'desa_current'      => $post['village_current_name'] ?? $post['address_1'] ?? '',
+                    'provinsi_current'  => $post['province_current_name'] ?? $post['state'] ?? '',
+                    'kabupaten_current' => $post['regency_current_name'] ?? $post['city'] ?? '',
+                    'kecamatan_current' => $post['district_current_name'] ?? '',
+                    'total_laptop'      => $rental_qty_count,
+                    'laptop_id'         => $primary_laptop,
+                    'jaminan_tambahan'  => json_encode($jaminan_ids),
+                    'lama_sewa'         => $lama_sewa,
+                    'harga_harian'      => $harga_harian,
+                    'biaya_kirim'       => $biaya_kirim,
+                    'tipe_pengiriman'   => $post['tipe_pengiriman'] ?? '',
+                    'emergency_contact_number' => $post['emergency_contact_number'] ?? null,
+                    'status'            => 'new',
+                    'status_pembayaran' => ($payment_method == 'COD') ? 'sudah' : 'belum',
+                    'created_at'        => date('Y-m-d H:i:s')
+                ];
+
+                $files = ['file_ktp', 'file_jaminan_1', 'file_jaminan_2', 'file_jaminan_3', 'file_npwp', 'file_po', 'file_ktp_pimpinan', 'file_domisili_perusahaan'];
+                foreach ($files as $key) {
+                    $file = $this->request->getFile($key);
+                    if ($file && $file->isValid()) {
+                        $newName = $file->getRandomName();
+                        $file->move($uploadPath, $newName);
+                        if ($key == 'file_jaminan_1') $rentalData['foto_jaminan1'] = $newName;
+                        elseif ($key == 'file_jaminan_2') $rentalData['foto_jaminan2'] = $newName;
+                        elseif ($key == 'file_jaminan_3') $rentalData['foto_jaminan3'] = $newName;
+                        elseif ($key == 'file_domisili_perusahaan') $rentalData['domisili'] = $newName;
+                        else $rentalData[$key] = $newName;
+                    }
+                }
+
+                $rentalModel = new \App\Models\RentalModel();
+                $rentalModel->insert($rentalData);
+                $rentalId = $rentalModel->getInsertID();
+
+                // Update Order with rental_id
+                $db->table('ci_app_orders')->where('id', $orderId)->update(['rental_id' => $rentalId]);
+
+                // Sync GDrive
+                $this->syncRentalFilesToGDrive($rentalId, $rentalData);
+                
+                // Save to ci_rental_items just for backward compatibility on ERP Detail
+                $rentalItemModel  = new \App\Models\RentalItemModel();
             }
 
-            // 3. Save Master Rental
-            if (!$rentalModel->insert($rentalData)) {
-                return $this->respond(['status' => false, 'message' => 'Gagal menyimpan data sewa'], 500);
-            }
-            $rentalId = $rentalModel->getInsertID();
-            
-            // 3.5. Create Shadow Record in Tracking System
-            $db->table('ci_mobile_orders')->insert([
-                'rental_id'    => $rentalId,
-                'user_id'      => $post['customer_id'],
-                'order_status' => ($payment_method == 'cash') ? 'waiting' : 'unpaid',
-                'created_at'   => date('Y-m-d H:i:s'),
-                'updated_at'   => date('Y-m-d H:i:s')
-            ]);
-
-            // SINKRONISASI GDRIVE
-            $this->syncRentalFilesToGDrive($rentalId, $rentalData);
-
-            // 4. Save Rental Items
-            $totalRentalPrice = 0;
+            // 4. SAVE ORDER ITEMS
+            $invoiceItemModel = new \App\Models\InvoiceitemsModel();
             for ($i = 0; $i < count($laptop_codes); $i++) {
                 $qty = (int)($quantities[$i] ?? 1);
                 $row_total = (int)($unit_prices[$i] ?? 0);
-                $unit_price_per_hari = ($lama_sewa > 0 && $qty > 0) ? (int)($row_total / ($lama_sewa * $qty)) : 0;
-
                 $laptop = $db->table('mas_laptop')->where('id', $laptop_codes[$i])->get()->getRowArray();
                 $kode_laptop = $laptop['kode_laptop'] ?? $laptop_codes[$i];
+                $nama_laptop = $laptop['nama_laptop'] ?? 'Produk';
+                $is_item_rental = isset($is_rentals[$i]) ? (int)$is_rentals[$i] : (!$is_sale ? 1 : 0);
+                
+                // Real unit price (without duration multiplication if rental)
+                $unit_price = ($is_item_rental == 1) 
+                    ? (($lama_sewa > 0 && $qty > 0) ? (int)($row_total / ($lama_sewa * $qty)) : 0)
+                    : (($qty > 0) ? (int)($row_total / $qty) : 0);
 
-                $rentalItemModel->insert([
-                    'rental_id'  => $rentalId,
-                    'product_id' => $kode_laptop,
-                    'quantity'   => $qty,
-                    'unit_price' => $is_sale ? $row_total / $qty : $unit_price_per_hari,
+                // Insert to unified items array
+                $db->table('ci_app_order_items')->insert([
+                    'order_id'     => $orderId,
+                    'product_id'   => $kode_laptop,
+                    'product_name' => $nama_laptop,
+                    'is_rental'    => $is_item_rental,
+                    'quantity'     => $qty,
+                    'unit_price'   => $unit_price,
+                    'subtotal'     => $row_total
                 ]);
-                $totalRentalPrice += $row_total;
+
+                // Insert to ERP Invoice Items for compatibility with billing views
+                $invoiceItemModel->insert([
+                    'invoice_id'      => $invoiceId,
+                    'project_id'      => 0, // Not project-based
+                    'item_name'       => $nama_laptop . ($is_item_rental == 1 ? " (Sewa $lama_sewa Hari)" : " (Beli)"),
+                    'item_qty'        => $qty,
+                    'item_unit_price' => ($is_item_rental == 1) ? $unit_price * $lama_sewa : $unit_price,
+                    'item_sub_total'  => $row_total,
+                    'created_at'      => date('d-m-Y H:i:s')
+                ]);
+                
+                // Insert to ci_rental_items specifically for rental tracking
+                if ($is_item_rental == 1 && $rentalId && isset($rentalItemModel)) {
+                    $rentalItemModel->insert([
+                        'rental_id'  => $rentalId,
+                        'product_id' => $kode_laptop,
+                        'quantity'   => $qty,
+                        'unit_price' => $unit_price, // Stores daily rate
+                    ]);
+                }
             }
 
-            // 5. Create Invoice
+            // 5. CREATE INVOICE
             $renterInfo = $UsersModel->find($post['customer_id']);
-            $companyId  = $renterInfo['company_id'] ?? 2; // Fallback to default company
+            $companyId  = $renterInfo['company_id'] ?? 2;
 
             $InvoicesModel->insert([
-                'invoice_number'   => $post['order_number'],
+                'invoice_number'   => $order_number,
                 'company_id'       => $companyId,
                 'client_id'        => $post['customer_id'],
-                'rental_id'        => $rentalId,
+                'rental_id'        => $rentalId, // Bisa null untuk purchase
+                'order_id'         => $orderId, // Link ke unified order
                 'invoice_date'     => $post['invoice_date'],
                 'invoice_due_date' => date('Y-m-d', strtotime($post['invoice_date'] . ' + ' . $lama_sewa . ' days')),
-                'grand_total'      => $totalRentalPrice + (int)($post['biaya_kirim'] ?? 0) + (int)($post['admin_fee'] ?? 0),
-                'sub_total_amount' => $totalRentalPrice,
-                'total_tax'        => (int)($post['admin_fee'] ?? 0), // Use total_tax to store admin fee temporarily if needed, or just grand_total
-                'status'           => ($payment_method == 'cash') ? 'paid' : 'unpaid',
+                'grand_total'      => $grand_total,
+                'sub_total_amount' => $sub_total_price,
+                'total_tax'        => $admin_fee,
+                'status'           => ($payment_method == 'COD') ? 'paid' : 'unpaid',
                 'created_at'       => date('Y-m-d H:i:s'),
             ]);
+
+            // 5a. GENERATE FLIP PAYMENT IF TRANSFER
+            $paymentUrl = null;
+            if ($payment_method == 'transfer' && $grand_total >= 10000) {
+                $flipService = new FlipService();
+                $title = 'Pembayaran Pesanan #' . $order_number;
+                $sender = [
+                    'name'  => $post['nama_lengkap'] ?? $post['nama_perusahaan'] ?? $renterInfo['first_name'] ?? 'Penyewa',
+                    'phone' => $post['whatsapp'] ?? $renterInfo['contact_number'] ?? ''
+                ];
+                $bill = $flipService->createBill($title, $grand_total, $sender);
+                if ($bill && ($bill->link_url ?? $bill->payment_url ?? null)) {
+                    $paymentUrl = $bill->link_url ?? $bill->payment_url;
+                    if (!empty($paymentUrl) && !preg_match("~^(?:f|ht)tps?://~i", $paymentUrl)) {
+                        $paymentUrl = "https://" . $paymentUrl;
+                    }
+                }
+            }
 
             // 6. Push Notification to User
             $tokens = $db->table('ci_user_fcm_tokens')->where('user_id', $post['customer_id'])->get()->getResultArray();
             if (!empty($tokens)) {
                 $fcmTokens = array_column($tokens, 'fcm_token');
-                $title = "Pesanan Rental Berhasil Dibuat";
-                $body = "Pesanan #{$post['order_number']} telah berhasil diterbitkan. Silakan cek detail untuk langkah selanjutnya.";
+                $title = $is_sale ? "Pesanan Pembelian Berhasil" : "Pesanan Rental Dibuat";
+                $body = "Pesanan #{$order_number} telah berhasil diterbitkan.";
                 self::send_push($fcmTokens, $title, $body, [
-                    'type' => 'rental_order',
-                    'rental_id' => $rentalId
+                    'type' => 'unified_order',
+                    'order_id' => $orderId
                 ]);
             }
 
             return $this->respond([
                 'status' => true,
-                'message' => 'Sewa berhasil dibuat',
-                'rental_id' => $rentalId
+                'message' => 'Pesanan berhasil dibuat',
+                'rental_id' => $rentalId,
+                'order_id' => $orderId,
+                'payment_url' => $paymentUrl
             ]);
         } catch (\Throwable $e) {
             return $this->respond(['status' => false, 'message' => $e->getMessage()], 500);
@@ -7670,138 +7835,5 @@ INSTRUKSI PENTING:
             return $this->respond(['status' => false, 'message' => $e->getMessage()], 500);
         }
     }
-    public function get_order_history()
-    {
-        try {
-            $user_id = $this->request->getGet('user_id');
-            $filter = $this->request->getGet('filter') ?? 'all';
-            
-            $db = \Config\Database::connect();
-            
-            // LAZY TABLE CREATION
-            $db->query("CREATE TABLE IF NOT EXISTS ci_mobile_orders (
-                id INT AUTO_INCREMENT PRIMARY KEY, 
-                rental_id INT, 
-                user_id INT, 
-                order_status VARCHAR(50) DEFAULT 'unpaid', 
-                tracking_number VARCHAR(100), 
-                courier_name VARCHAR(100), 
-                notes TEXT, 
-                created_at DATETIME, 
-                updated_at DATETIME
-            ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;");
 
-            $builder = $db->table('ci_rentals r');
-            $builder->select('r.*, t.order_status as tracking_status, t.tracking_number, t.courier_name, i.grand_total as invoice_total, i.sub_total_amount as invoice_subtotal, i.total_tax as invoice_admin_fee');
-            $builder->join('ci_mobile_orders t', 'r.rental_id = t.rental_id', 'left');
-            $builder->join('ci_invoices i', 'r.rental_id = i.rental_id', 'left');
-            $builder->where('r.renter_id', $user_id);
-            $builder->orderBy('r.created_at', 'DESC');
-            
-            // Map Categories & Status Labeling logic
-            if ($filter == 'unpaid') {
-                $builder->where('r.status_pembayaran', 'belum');
-            } elseif ($filter == 'waiting') {
-                $builder->groupStart()
-                    ->where('r.status', 'new')
-                    ->orWhere('t.order_status', 'waiting')
-                    ->groupEnd();
-                $builder->where('r.status_pembayaran', 'sudah');
-            } elseif ($filter == 'processed') {
-                $builder->where('t.order_status', 'processed');
-            } elseif ($filter == 'shipping') {
-                $builder->where('t.order_status', 'shipping');
-            } elseif ($filter == 'arrived') {
-                $builder->where('t.order_status', 'arrived');
-            } elseif ($filter == 'success') {
-                $builder->where('t.order_status', 'success');
-            } elseif ($filter == 'failed') {
-                $builder->where('t.order_status', 'failed');
-            }
-
-            $orders = $builder->get()->getResultArray();
-            
-            foreach ($orders as &$order) {
-                // Get Items with Laptop Details
-                $itemsArr = $db->table('ci_rental_items i')
-                    ->select('i.*, l.nama_laptop, l.gambar')
-                    ->join('mas_laptop l', 'i.product_id = l.id', 'left')
-                    ->where('i.rental_id', $order['rental_id'])
-                    ->get()
-                    ->getResultArray();
-                
-                // Fallback join if numeric ID failed (check by kode_laptop)
-                if (empty($itemsArr) || (isset($itemsArr[0]) && empty($itemsArr[0]['nama_laptop']))) {
-                    $itemsArr = $db->table('ci_rental_items i')
-                        ->select('i.*, l.nama_laptop, l.gambar')
-                        ->join('mas_laptop l', 'i.product_id = l.kode_laptop', 'left')
-                        ->where('i.rental_id', $order['rental_id'])
-                        ->get()
-                        ->getResultArray();
-                }
-
-                foreach ($itemsArr as &$it) {
-                    $it['image_url'] = !empty($it['gambar']) 
-                        ? "https://istanakomputer.com/HRIS/uploads/laptops/" . $it['gambar']
-                        : null;
-                }
-                
-                $order['items'] = $itemsArr;
-                $order['grand_total'] = $order['invoice_total'] ?? $order['grand_total'];
-                $order['sub_total_amount'] = $order['invoice_subtotal'] ?? 0;
-                $order['admin_fee'] = $order['invoice_admin_fee'] ?? 0;
-                
-                // Construct Address
-                $order['full_address'] = implode(', ', array_filter([
-                    $order['address_1'] ?? null,
-                    $order['desa_current'] ?? null,
-                    $order['kecamatan_current'] ?? null,
-                    $order['kabupaten_current'] ?? null,
-                    $order['provinsi_current'] ?? null,
-                    $order['zipcode'] ?? null
-                ]));
-                
-                // Remove redundant address_1 if it matches desa_current (cleaner look)
-                if (isset($order['address_1']) && isset($order['desa_current']) && $order['address_1'] == $order['desa_current']) {
-                     $order['full_address'] = implode(', ', array_filter([
-                        $order['address_1'] ?? null,
-                        $order['kecamatan_current'] ?? null,
-                        $order['kabupaten_current'] ?? null,
-                        $order['provinsi_current'] ?? null,
-                        $order['zipcode'] ?? null
-                    ]));
-                }
-                
-                // Determine Status Label
-                $status = $order['tracking_status'] ?? 'pending';
-                if ($order['status_pembayaran'] == 'belum') {
-                    $order['status_label'] = 'Belum Bayar';
-                } else {
-                    switch($status) {
-                        case 'waiting': $order['status_label'] = 'Menunggu Konfirmasi'; break;
-                        case 'processed': $order['status_label'] = 'Diproses'; break;
-                        case 'shipping': $order['status_label'] = 'Dikirim'; break;
-                        case 'arrived': $order['status_label'] = 'Tiba di Tujuan'; break;
-                        case 'success': $order['status_label'] = 'Selesai'; break;
-                        case 'failed': $order['status_label'] = 'Gagal'; break;
-                        default: $order['status_label'] = 'Menunggu Konfirmasi'; break;
-                    }
-                }
-            }
-
-            return $this->respond(['status' => true, 'data' => $orders]);
-        } catch (\Exception $e) {
-            return $this->respond(['status' => false, 'message' => $e->getMessage()], 500);
-        }
-    }
-
-    private function get_status_label($order) {
-        if ($order['status_pembayaran'] == 'belum') return 'Belum Bayar';
-        if ($order['order_status'] == 'shipping') return 'Dikirim';
-        if ($order['order_status'] == 'arrived') return 'Tiba di Tujuan';
-        if ($order['status'] == 'completed') return 'Berhasil';
-        if ($order['status'] == 'masalah') return 'Gagal';
-        if ($order['status'] == 'new') return 'Menunggu Konfirmasi';
-        return 'Diproses';
-    }
 }

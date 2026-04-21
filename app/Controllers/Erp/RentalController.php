@@ -50,20 +50,20 @@
                 return redirect()->to(site_url('erp/login'));
             }
 
-            $rentalModel = new \App\Models\RentalModel();
+            $appOrdersModel = new \App\Models\AppOrdersModel();
             if ($user_info['user_type'] === 'customer') {
-                $data['rentals'] = $rentalModel->where('renter_id', $usession['sup_user_id'])->orderBy('created_at', 'DESC')->paginate(10);
+                $data['orders'] = $appOrdersModel->where('user_id', $usession['sup_user_id'])->orderBy('created_at', 'DESC')->paginate(10);
             } else {
-                $data['rentals'] = $rentalModel->orderBy('created_at', 'DESC')->paginate(10);
+                $data['orders'] = $appOrdersModel->orderBy('created_at', 'DESC')->paginate(10);
             }
             
-            $data['pager'] = $rentalModel->pager;
+            $data['pager'] = $appOrdersModel->pager;
             $xin_system = $SystemModel->where('setting_id', 1)->first();
             $data['title'] = lang('Dashboard.xin_all_order_history') . ' | ' . $xin_system['application_name'];
             $data['path_url'] = 'orders_history';
             $data['breadcrumbs'] = lang('Dashboard.xin_all_order_history');
 
-            $data['subview'] = view('erp/rent_plan/rental_list', $data);
+            $data['subview'] = view('erp/rent_plan/orders_list', $data);
             return view('erp/layout/layout_main', $data);
         }
 

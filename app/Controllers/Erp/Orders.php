@@ -315,4 +315,35 @@ class Orders extends BaseController
         return $this->response->setJSON(['error' => 'Invalid request']);
     }
 
+    public function app_order_detail($id)
+    {
+        $usession = $this->_session();
+        [$user_info, $xin_system, $company_id] = $this->_baseData($usession);
+
+        $db = \Config\Database::connect();
+        $order = $db->table('ci_app_orders')->where('id', $id)->get()->getRowArray();
+        
+        if (!$order) {
+            return redirect()->to(site_url('erp/orders-history'))->with('error', 'Order tidak ditemukan');
+        }
+
+        // Pastikan hanya owner atau super_admin yang bisa lihat (opsional, tergantung logic Anda)
+        // if ($user_info['user_type'] == 'customer' && $order['user_id'] != $usession['sup_user_id']) { return redirect()->to(site_url('erp/orders-history')); }
+
+        $items = $db->table('ci_app_order_items')->where('order_id', $id)->get()->getResultArray();
+        $customer = $db->table('ci_erp_users')->where('user_id', $order['user_id'])->get()->getRowArray();
+
+        $data = [
+            'title'    => 'Order Detail',
+            'path_url' => 'orders_history',
+            'subview'  => view('erp/rent_plan/app_order_detail', [
+                'user_info'  => $user_info,
+                'xin_system' => $xin_system,
+                'order'      => $order,
+                'items'      => $items,
+                'customer'   => $customer
+            ]),
+        ];
+        return view('erp/layout/layout_main', $data);
+    }
 }
