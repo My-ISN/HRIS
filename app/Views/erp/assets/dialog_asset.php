@@ -112,8 +112,7 @@ $result = $AssetsModel->where('assets_id', $assets_id)->first();
         <div class="col-md-9">
           <div class="form-group">
             <label for="logo">
-              <?= lang('Asset.xin_asset_image');?>
-              <span class="text-danger">*</span> </label>
+              <?= lang('Asset.xin_asset_image');?> </label>
             <div class="custom-file">
               <input type="file" class="custom-file-input" name="asset_image">
               <label class="custom-file-label">

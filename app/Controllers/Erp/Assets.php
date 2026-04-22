@@ -148,9 +148,8 @@ class Assets extends BaseController
 					]
 				],
 				'asset_image' => [
-					'rules'  => 'uploaded[asset_image]|mime_in[asset_image,image/jpg,image/jpeg,image/gif,image/png]|max_size[asset_image,3072]',
+					'rules'  => 'permit_empty|mime_in[asset_image,image/jpg,image/jpeg,image/gif,image/png]|max_size[asset_image,3072]',
 					'errors' => [
-						'uploaded' => lang('Asset.xin_error_asset_image_field'),
 						'mime_in' => 'wrong size'
 					]
 				]
@@ -172,8 +171,12 @@ class Assets extends BaseController
 			} else {
 				// upload file
 				$asset_image = $this->request->getFile('asset_image');
-				$file_name = $asset_image->getName();
-				$asset_image->move('uploads/asset_image/');
+				if ($asset_image->isValid() && !$asset_image->hasMoved()) {
+					$file_name = $asset_image->getName();
+					$asset_image->move('uploads/asset_image/');
+				} else {
+					$file_name = '';
+				}
 
 				$asset_name = $this->request->getPost('asset_name', FILTER_SANITIZE_STRING);
 				$category_id = $this->request->getPost('category_id', FILTER_SANITIZE_STRING);

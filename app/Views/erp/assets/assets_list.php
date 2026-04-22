@@ -338,8 +338,7 @@ $get_animate = '';
                   <div class="col-md-12">
                     <div class="form-group">
                       <label for="logo">
-                        <?= lang('Main.xin_attachment'); ?>
-                        <span class="text-danger">*</span> </label>
+                        <?= lang('Main.xin_attachment'); ?> </label>
                       <div class="custom-file">
                         <input type="file" class="custom-file-input" name="asset_image">
                         <label class="custom-file-label">

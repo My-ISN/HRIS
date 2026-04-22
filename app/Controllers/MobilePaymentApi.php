@@ -5,7 +5,6 @@ namespace App\Controllers;
 use App\Controllers\BaseController;
 use CodeIgniter\API\ResponseTrait;
 use App\Models\RentalModel;
-use App\Models\InvoicesModel;
 use App\Libraries\FlipService;
 
 class MobilePaymentApi extends BaseController
@@ -18,6 +17,7 @@ class MobilePaymentApi extends BaseController
         $method    = $this->request->getPost('method'); // 'cash' or 'transfer'
         $subMethod = $this->request->getPost('sub_method'); // e.g., 'BCA', 'QRIS'
         $userId    = $this->request->getPost('user_id');
+        $retry     = $this->request->getPost('retry') ?? false; // Retry flag
 
         if (!$rentalId || !$method) {
             return $this->respond(['status' => false, 'message' => 'Rental ID and Method are required.'], 400);
@@ -28,6 +28,11 @@ class MobilePaymentApi extends BaseController
 
         if (!$rental) {
             return $this->respond(['status' => false, 'message' => 'Rental not found.'], 404);
+        }
+
+        // Check if payment is already processed
+        if ($rental['status_pembayaran'] === 'sudah' && !$retry) {
+            return $this->respond(['status' => false, 'message' => 'Payment already processed.'], 400);
         }
 
         // Ambil total tagihan dari Invoice (paling akurat)
@@ -93,32 +98,37 @@ class MobilePaymentApi extends BaseController
             return $this->respond(['status' => false, 'message' => 'Minimal pembayaran via Flip adalah Rp 10.000'], 400);
         }
 
-        $FlipService = new FlipService();
-        $title = 'Pembayaran Sewa ' . ($rental['invoice_number'] ?? 'Invoice');
-        
-        $senderName = !empty($rental['nama_pribadi']) ? $rental['nama_pribadi'] : ($rental['nama_perusahaan'] ?? 'Penyewa');
-        $senderPhone = $rental['whatsapp'] ?? '';
-
-        $bill = $FlipService->createBill($title, $totalAmount, [
-            'name'  => $senderName,
-            'phone' => $senderPhone
-        ]);
-
-        // Log response untuk debug
-        log_message('error', 'MOBILE_FLIP_BILL_RESPONSE: ' . json_encode($bill));
-
-        if (!$bill || (!isset($bill->link_url) && !isset($bill->payment_url))) {
-            $errMsg = 'Gagal membuat link pembayaran Flip.';
-            if (isset($bill->message)) {
-                $errMsg = $bill->message;
-            } elseif (isset($bill->errors) && is_array($bill->errors) && isset($bill->errors[0]->message)) {
-                $errMsg = $bill->errors[0]->message;
-            } elseif (isset($bill->errors) && is_object($bill->errors) && isset($bill->errors->message)) {
-                $errMsg = $bill->errors->message;
-            }
+        try {
+            $FlipService = new FlipService();
+            $title = 'Pembayaran Sewa ' . ($rental['invoice_number'] ?? 'Invoice');
             
-            return $this->respond(['status' => false, 'message' => $errMsg], 500);
-        }
+            $senderName = !empty($rental['nama_pribadi']) ? $rental['nama_pribadi'] : ($rental['nama_perusahaan'] ?? 'Penyewa');
+            $senderPhone = $rental['whatsapp'] ?? '';
+
+            $bill = $FlipService->createBill($title, $totalAmount, [
+                'name'  => $senderName,
+                'phone' => $senderPhone
+            ]);
+
+            // Log response untuk debug
+            log_message('error', 'MOBILE_FLIP_BILL_RESPONSE: ' . json_encode($bill));
+
+            if (!$bill || (!isset($bill->link_url) && !isset($bill->payment_url))) {
+                $errMsg = 'Gagal membuat link pembayaran Flip. Silakan coba lagi.';
+                if (isset($bill->message)) {
+                    $errMsg = 'Flip API Error: ' . $bill->message;
+                } elseif (isset($bill->errors) && is_array($bill->errors) && isset($bill->errors[0]->message)) {
+                    $errMsg = 'Flip API Error: ' . $bill->errors[0]->message;
+                } elseif (isset($bill->errors) && is_object($bill->errors) && isset($bill->errors->message)) {
+                    $errMsg = 'Flip API Error: ' . $bill->errors->message;
+                }
+                
+                return $this->respond([
+                    'status' => false, 
+                    'message' => $errMsg,
+                    'can_retry' => true // Indicate that retry is possible
+                ], 500);
+            }
 
         $paymentUrl = $bill->link_url ?? $bill->payment_url;
         $billId     = $bill->link_id  ?? $bill->id ?? null;
@@ -129,21 +139,31 @@ class MobilePaymentApi extends BaseController
         }
 
         // Simpan info pembayaran (sebagai pending/pilihan)
-        $rentalModel = new RentalModel();
-        $rentalModel->update($rental['rental_id'], [
-            'flip_bill_id'      => $billId,
-            'metode_pembayaran' => 'Transfer (' . ($subMethod ?? 'Flip') . ')'
-        ]);
+            $rentalModel = new RentalModel();
+            $rentalModel->update($rental['rental_id'], [
+                'flip_bill_id'      => $billId,
+                'metode_pembayaran' => 'Transfer (' . ($subMethod ?? 'Flip') . ')'
+            ]);
 
-        return $this->respond([
-            'status' => true,
-            'message' => 'Link pembayaran berhasil dibuat.',
-            'data' => [
-                'payment_type' => 'transfer',
-                'payment_url'  => $paymentUrl,
-                'bill_id'      => $billId
-            ]
-        ]);
+            return $this->respond([
+                'status' => true,
+                'message' => 'Link pembayaran berhasil dibuat.',
+                'data' => [
+                    'payment_type' => 'transfer',
+                    'payment_url'  => $paymentUrl,
+                    'bill_id'      => $billId
+                ]
+            ]);
+            
+        } catch (\Exception $e) {
+            log_message('error', 'FLIP_PAYMENT_ERROR: ' . $e->getMessage());
+            return $this->respond([
+                'status' => false, 
+                'message' => 'Terjadi kesalahan saat membuat link pembayaran. Silakan coba lagi.',
+                'can_retry' => true,
+                'debug_info' => $e->getMessage()
+            ], 500);
+        }
     }
 
     private function _sendWablasMessage($phone, $message)

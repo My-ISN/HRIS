@@ -4386,13 +4386,22 @@ class MobileApi extends ResourceController
                     // Try to get image from mas_laptop
                     $laptop = $db->table('mas_laptop')->where('kode_laptop', $item['product_id'])->orWhere('id', $item['product_id'])->get()->getRowArray();
                     if ($laptop && !empty($laptop['gambar'])) {
-                        $item['image_url'] = base_url('uploads/laptop/' . $laptop['gambar']);
+                        // Fix URL encoding for spaces and special characters
+                        $imagePath = 'uploads/laptop/' . $laptop['gambar'];
+                        $item['image_url'] = base_url(str_replace(' ', '%20', $imagePath));
                     } else {
                         // Try from ci_stock_products
                         $stock = $db->table('ci_stock_products')->where('product_sku', $item['product_id'])->orWhere('product_id', $item['product_id'])->get()->getRowArray();
                         if ($stock && !empty($stock['product_image'])) {
-                            $item['image_url'] = base_url('uploads/products/' . $stock['product_image']);
+                            // Fix URL encoding for spaces and special characters
+                            $imagePath = 'uploads/products/' . $stock['product_image'];
+                            $item['image_url'] = base_url(str_replace(' ', '%20', $imagePath));
                         }
+                    }
+                    
+                    // Add fallback image if still null
+                    if (empty($item['image_url'])) {
+                        $item['image_url'] = base_url('uploads/laptop/default-laptop.jpg');
                     }
                 }
                 
