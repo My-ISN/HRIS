@@ -75,7 +75,7 @@ $get_animate = staff_role_resource();
                             <span class="d-block text-white-50 small">Estimasi Total Tabungan</span>
                             <h2 class="m-0" id="sim_result">Rp 0</h2>
                             <hr style="border-top: 1px solid rgba(255,255,255,0.2)">
-                            <?php if (in_array('koperasi1', $get_animate) || $user_info['user_type'] == 'company'): ?>
+                            <?php if (in_array('koperasi1', $get_animate)): ?>
                             <button class="btn btn-light btn-sm btn-block" style="border-radius: 10px; font-weight: bold; color: #764ba2;" data-toggle="collapse" data-target="#add_form">Mulai Menabung Sekarang</button>
                             <?php endif; ?>
                         </div>
@@ -87,7 +87,7 @@ $get_animate = staff_role_resource();
 </div>
 
 <!-- Add Request Form (Hidden by default) -->
-<?php if (in_array('koperasi1', $get_animate) || $user_info['user_type'] == 'company'): ?>
+<?php if (in_array('koperasi1', $get_animate)): ?>
 <div id="add_form" class="collapse add-form">
     <div class="card">
         <div class="card-header">

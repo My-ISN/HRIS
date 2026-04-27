@@ -9,6 +9,8 @@ $SystemModel    = new SystemModel();
 $UsersModel     = new UsersModel();
 $ProjectssModel = new ProjectssModel();
 $LanguageModel  = new LanguageModel();
+$DepartmentModel = new \App\Models\DepartmentModel();
+$UsersDetailsModel = new \App\Models\UsersDetailsModel();
 
 $session  = \Config\Services::session();
 $usession = $session->get('sup_username');
@@ -26,14 +28,60 @@ if ($user_info['user_type'] == 'staff') {
 $staff_info   = $UsersModel->where('company_id', $company_id)->where('user_type', 'staff')->findAll();
 $all_clients  = $UsersModel->where('company_id', $company_id)->where('user_type', 'customer')->findAll();
 
-$get_projects   = $ProjectssModel->where('company_id', $company_id)->orderBy('project_id', 'DESC')->paginate(9);
-$total_projects = $ProjectssModel->where('company_id', $company_id)->countAllResults();
-$not_started    = $ProjectssModel->where('company_id', $company_id)->where('status', 0)->countAllResults();
-$in_progress    = $ProjectssModel->where('company_id', $company_id)->where('status', 1)->countAllResults();
-$completed      = $ProjectssModel->where('company_id', $company_id)->where('status', 2)->countAllResults();
-$cancelled      = $ProjectssModel->where('company_id', $company_id)->where('status', 3)->countAllResults();
-$hold           = $ProjectssModel->where('company_id', $company_id)->where('status', 4)->countAllResults();
+// [FILTER] Get department from URL
+$dept_filter = (int)service('request')->getVar('dept_id');
+
+$project_query = $ProjectssModel->where('company_id', $company_id);
+$stats_query   = $ProjectssModel->where('company_id', $company_id);
+
+if ($user_info['user_type'] == 'company') {
+    $departments = $DepartmentModel->where('company_id', $company_id)->orderBy('department_id', 'ASC')->findAll();
+    if ($dept_filter > 0) {
+        $project_query->where('department_id', $dept_filter);
+        $stats_query->where('department_id', $dept_filter);
+    }
+} else {
+    // Staff logic
+    $user_detail = $UsersDetailsModel->where('user_id', $user_info['user_id'])->first();
+    $staff_dept_id = $user_detail['department_id'] ?? 0;
+    $departments = [];
+    if ($staff_dept_id != 0) {
+        $dept_row = $DepartmentModel->find($staff_dept_id);
+        if ($dept_row) $departments[] = $dept_row;
+    }
+    
+    if (in_array('projects_department', staff_role_resource())) {
+        $project_query->where('department_id', $staff_dept_id);
+        $stats_query->where('department_id', $staff_dept_id);
+    } else {
+        $project_query->where("FIND_IN_SET('".$user_info['user_id']."', assigned_to)");
+        $stats_query->where("FIND_IN_SET('".$user_info['user_id']."', assigned_to)");
+    }
+}
+
+$get_projects   = $project_query->orderBy('project_id', 'DESC')->paginate(9);
 $pager          = $ProjectssModel->pager;
+
+// Reset stats query for accurate counts
+$stats_base = $ProjectssModel->where('company_id', $company_id);
+if ($user_info['user_type'] == 'company') {
+    if ($dept_filter > 0) {
+        $stats_base->where('department_id', $dept_filter);
+    }
+} else {
+    if (in_array('projects_department', staff_role_resource())) {
+        $stats_base->where('department_id', $staff_dept_id);
+    } else {
+        $stats_base->where("FIND_IN_SET('".$user_info['user_id']."', assigned_to)");
+    }
+}
+
+$total_projects = (clone $stats_base)->countAllResults();
+$not_started    = (clone $stats_base)->where('status', 0)->countAllResults();
+$in_progress    = (clone $stats_base)->where('status', 1)->countAllResults();
+$completed      = (clone $stats_base)->where('status', 2)->countAllResults();
+$cancelled      = (clone $stats_base)->where('status', 3)->countAllResults();
+$hold           = (clone $stats_base)->where('status', 4)->countAllResults();
 
 $get_animate = '';
 ?>
@@ -89,6 +137,28 @@ $get_animate = '';
 </div>
 <hr class="border-light m-0 mb-3">
 <?php } ?>
+<style>
+.dept-pill {
+  background: #f4f7fa;
+  color: #6c757d;
+  border: 1px solid #dfe5ef;
+  transition: all 0.2s ease;
+  cursor: pointer;
+}
+.dept-pill:hover {
+  background: #e9ecef;
+  color: #4680ff;
+}
+.active-pill {
+  background: #4680ff !important;
+  color: #fff !important;
+  border-color: #4680ff !important;
+  box-shadow: 0 2px 6px rgba(70, 128, 255, 0.3);
+}
+@media (max-width: 767px) {
+  .filter-bar .nav { margin-bottom: 15px; }
+}
+</style>
 
 <!-- Stats Cards -->
 <div class="row">
@@ -158,12 +228,33 @@ $get_animate = '';
 <div class="row">
   <div class="col-xl-12 col-lg-12 filter-bar">
     <nav class="navbar m-b-30 p-10">
-      <ul class="nav">
-        <li class="nav-item dropdown">
-          <a class="nav-link text-secondary" href="#" id="bydate" data-toggle="dropdown" aria-haspopup="true" aria-expanded="false">
-            <strong>All projects</strong>
-          </a>
+      <ul class="nav align-items-center flex-wrap" style="gap:8px;">
+        <li class="nav-item">
+          <span class="text-muted mr-1" style="font-size:13px;">Filter:</span>
         </li>
+        <?php if ($user_info['user_type'] == 'company'): ?>
+          <li class="nav-item">
+            <a href="<?= site_url('erp/projects-grid') ?>" class="btn btn-sm dept-pill <?= ($dept_filter == 0) ? 'active-pill' : '' ?>" style="border-radius:20px; padding:4px 14px; font-size:13px;">
+              <i class="feather icon-layers mr-1"></i> Semua
+            </a>
+          </li>
+          <?php foreach ($departments as $d): ?>
+          <li class="nav-item">
+            <a href="<?= site_url('erp/projects-grid') ?>?dept_id=<?= $d['department_id'] ?>" class="btn btn-sm dept-pill <?= ($dept_filter == $d['department_id']) ? 'active-pill' : '' ?>" style="border-radius:20px; padding:4px 14px; font-size:13px;">
+              <?= $d['department_name'] ?>
+            </a>
+          </li>
+          <?php endforeach; ?>
+        <?php else: ?>
+          <?php
+            $staff_dept_name = $departments[0]['department_name'] ?? '-';
+          ?>
+          <li class="nav-item">
+            <span class="badge" style="background:#4680ff; color:#fff; border-radius:20px; padding:6px 14px; font-size:13px; font-weight:500;">
+              <i class="feather icon-briefcase mr-1"></i> <?= $staff_dept_name ?>
+            </span>
+          </li>
+        <?php endif; ?>
       </ul>
       <div class="nav-item nav-grid f-view">
         <span class="m-r-15"><?= lang('Projects.xin_view_mode'); ?> :</span>
@@ -205,7 +296,23 @@ $get_animate = '';
                   <input class="form-control" placeholder="<?= lang('Dashboard.xin_title'); ?>" name="title" type="text">
                 </div>
               </div>
-              <div class="col-md-3">
+              <div class="col-md-4">
+                <div class="form-group">
+                  <label for="department_id"><?php echo lang('Dashboard.xin_department'); ?> <span class="text-danger">*</span></label>
+                  <?php if ($user_info['user_type'] == 'company') { ?>
+                    <select name="department_id" class="form-control" data-plugin="select_hrm" data-placeholder="<?php echo lang('Dashboard.xin_department'); ?>">
+                      <option value=""></option>
+                      <?php foreach ($departments as $d) { ?>
+                        <option value="<?= $d['department_id'] ?>"><?= $d['department_name'] ?></option>
+                      <?php } ?>
+                    </select>
+                  <?php } else { ?>
+                    <input type="text" class="form-control" value="<?= $departments[0]['department_name'] ?? '-' ?>" readonly>
+                    <input type="hidden" name="department_id" value="<?= $departments[0]['department_id'] ?? '' ?>">
+                  <?php } ?>
+                </div>
+              </div>
+              <div class="col-md-4">
                 <div class="form-group">
                   <label><?= lang('Projects.xin_client'); ?> <span class="text-danger">*</span></label>
                   <select name="client_id" id="client_id" class="form-control" data-plugin="select_hrm" data-placeholder="<?= lang('Projects.xin_client'); ?>">
@@ -298,6 +405,10 @@ $get_animate = '';
         $start_date = set_date_format($r['start_date']);
         $end_date   = set_date_format($r['end_date']);
         $client     = $UsersModel->where('user_id', $r['client_id'])->first();
+        
+        // Fetch department name
+        $proj_dept = $DepartmentModel->find($r['department_id']);
+        $proj_dept_name = $proj_dept ? $proj_dept['department_name'] : '-';
 
         if ($r['status'] == 0) {
           $status = '<button class="btn waves-effect waves-light btn-light-warning btn-sm" type="button">' . lang('Projects.xin_not_started') . '</button>';
@@ -329,7 +440,10 @@ $get_animate = '';
             <a href="<?= site_url('erp/project-detail') . '/' . uencode($r['project_id']); ?>" class="text-secondary">
               #<?= $i; ?>. <?= $r['title']; ?>
             </a>
-            <span class="label label-primary float-right"><?= $start_date; ?></span>
+            <div class="text-muted" style="font-size: 11px; margin-top: 2px;">
+                <i class="feather icon-briefcase mr-1"></i><?= $proj_dept_name ?>
+            </div>
+            <span class="label label-primary float-right" style="position: absolute; top: 15px; right: 15px;"><?= $start_date; ?></span>
           </div>
           <div class="card-body card-task">
             <div class="row">

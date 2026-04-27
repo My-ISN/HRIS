@@ -396,7 +396,7 @@ if (!function_exists('staff_role_resource')) {
 		// get userinfo and role
 		$user_info = $UsersModel->where('user_id', $usession['sup_user_id'])->first();
 		$role_user = $RolesModel->where('role_id', $user_info['user_role_id'])->first();
-		if ($user_info['user_type'] == 'staff' || $user_info['user_type'] == 'customer') {
+		if ($user_info['user_type'] == 'staff' || $user_info['user_type'] == 'customer' || $user_info['user_type'] == 'company') {
 			$role_resources_ids = explode(',', ($role_user != null) ? $role_user['role_resources'] : "0,0");
 		} else {
 			$role_resources_ids = array(0, 0);

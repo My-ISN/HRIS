@@ -3214,6 +3214,31 @@ $user_info = $UsersModel->where('user_id', $usession['sup_user_id'])->first();
 			{
 				id: "",
 				class: "role-checkbox-modal custom-control-input input-light-primary",
+				text: "Mobile App",
+				value: "mobile_app1",
+				items: [{
+						id: "",
+						class: "role-checkbox-modal custom-control-input input-light-primary",
+						text: "<?= lang('Main.xin_role_enable'); ?>",
+						value: "mobile_app1",
+					},
+					{
+						id: "",
+						class: "role-checkbox-modal custom-control-input input-light-primary",
+						text: "<?= lang('Main.xin_add'); ?>",
+						value: "mobile_app2",
+					},
+					{
+						id: "",
+						class: "role-checkbox-modal custom-control-input input-light-primary",
+						text: "<?= lang('Main.xin_delete'); ?>",
+						value: "mobile_app3",
+					},
+				]
+			},
+			{
+				id: "",
+				class: "role-checkbox-modal custom-control-input input-light-primary",
 				text: "Work Log",
 				value: "mobile_worklog_enable",
 				items: [{

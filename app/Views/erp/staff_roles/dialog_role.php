@@ -3049,6 +3049,52 @@ if (!empty($field_id)) {
 					text: "<?= lang('Dashboard.dashboard_profile_complete') ?>",
 					value: "profile_completeness",
 					check: "<?= (isset($role_id) && in_array('profile_completeness', $role_resources_ids)) ? 'checked' : '' ?>"
+				},
+				//Mobile App Dashboard Menu
+				{
+					id: "",
+					class: "role-checkbox-modal custom-control-input input-light-primary",
+					text: "Mobile App",
+					value: "mobile_app1",
+					check: "<?php if (isset($role_id)) {
+								if (in_array('mobile_app1', $role_resources_ids)): echo 'checked';
+								else: echo '';
+								endif;
+							} ?>",
+					items: [{
+							id: "",
+							class: "role-checkbox-modal custom-control-input input-light-primary",
+							text: "<?= lang('Main.xin_role_enable'); ?>",
+							value: "mobile_app1",
+							check: "<?php if (isset($role_id)) {
+										if (in_array('mobile_app1', $role_resources_ids)): echo 'checked';
+										else: echo '';
+										endif;
+									} ?>",
+						},
+						{
+							id: "",
+							class: "role-checkbox-modal custom-control-input input-light-primary",
+							text: "<?= lang('Main.xin_add'); ?>",
+							value: "mobile_app2",
+							check: "<?php if (isset($role_id)) {
+										if (in_array('mobile_app2', $role_resources_ids)): echo 'checked';
+										else: echo '';
+										endif;
+									} ?>",
+						},
+						{
+							id: "",
+							class: "role-checkbox-modal custom-control-input input-light-primary",
+							text: "<?= lang('Main.xin_delete'); ?>",
+							value: "mobile_app3",
+							check: "<?php if (isset($role_id)) {
+										if (in_array('mobile_app3', $role_resources_ids)): echo 'checked';
+										else: echo '';
+										endif;
+									} ?>",
+						},
+					]
 				}
 			]
 		});

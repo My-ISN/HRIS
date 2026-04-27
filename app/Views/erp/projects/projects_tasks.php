@@ -154,6 +154,79 @@ $department = $DepartmentModel->where('department_id', $department_id)->first();
   </ul>
 </div>
 <hr class="border-light m-0 mb-3">
+<style>
+.dept-pill {
+  background: #f4f7fa;
+  color: #6c757d;
+  border: 1px solid #dfe5ef;
+  transition: all 0.2s ease;
+  cursor: pointer !important;
+  pointer-events: auto !important;
+  user-select: none;
+}
+.dept-pill:hover {
+  background: #e9ecef;
+  color: #4680ff;
+  border-color: #4680ff;
+}
+.active-pill {
+  background: #4680ff !important;
+  color: #fff !important;
+  border-color: #4680ff !important;
+  box-shadow: 0 2px 6px rgba(70, 128, 255, 0.3);
+}
+.stat-updating {
+  opacity: 0.5;
+  transition: opacity 0.2s ease;
+}
+@media (max-width: 767px) {
+  .filter-bar .navbar {
+    flex-direction: column;
+    align-items: flex-start !important;
+  }
+  .filter-bar .nav {
+    margin-bottom: 15px;
+  }
+}
+</style>
+
+<div class="row mb-4">
+  <div class="col-12">
+    <div class="filter-bar">
+      <nav class="navbar navbar-light bg-white rounded p-2 shadow-sm">
+        <div class="d-flex align-items-center flex-wrap">
+          <div class="nav-item d-flex align-items-center mr-3 mb-2 mb-md-0">
+            <i class="feather icon-filter mr-2 text-primary"></i>
+            <span class="font-weight-bold text-dark">Filter Departemen:</span>
+          </div>
+          <div class="d-flex flex-wrap align-items-center">
+            <div class="dept-pill badge badge-pill mr-2 mb-1 active-pill p-2 px-3" data-dept-id="">
+              Semua Departemen
+            </div>
+            <?php 
+            $visible_depts = array_slice($all_departments, 0, 5);
+            $hidden_depts = array_slice($all_departments, 5);
+            foreach($visible_depts as $dept): ?>
+              <div class="dept-pill badge badge-pill mr-2 mb-1 p-2 px-3" data-dept-id="<?= $dept['department_id'] ?>">
+                <?= $dept['department_name'] ?>
+              </div>
+            <?php endforeach; ?>
+
+            <?php if (!empty($hidden_depts)): ?>
+              <select class="form-control form-control-sm d-inline-block ml-2 mb-1" id="filter-department-select" style="width: auto; height: 32px; border-radius: 20px;">
+                <option value="">Lainnya...</option>
+                <?php foreach($hidden_depts as $dept): ?>
+                  <option value="<?= $dept['department_id'] ?>"><?= $dept['department_name'] ?></option>
+                <?php endforeach; ?>
+              </select>
+            <?php endif; ?>
+            <input type="hidden" id="filter-department" value="">
+          </div>
+        </div>
+      </nav>
+    </div>
+  </div>
+</div>
 <div class="row">
   <div class="col-xl-3 col-md-6">
     <div class="card feed-card">
@@ -162,7 +235,7 @@ $department = $DepartmentModel->where('department_id', $department_id)->first();
           <div class="col-4 bg-success border-feed"> <i class="fas fa-user-tie f-40"></i> </div>
           <div class="col-8">
             <div class="p-t-25 p-b-25">
-              <h2 class="f-w-400 m-b-10">
+              <h2 class="f-w-400 m-b-10" id="stat-completed">
                 <?= $completed; ?>
               </h2>
               <p class="text-muted m-0">
@@ -184,7 +257,7 @@ $department = $DepartmentModel->where('department_id', $department_id)->first();
           <div class="col-4 bg-primary border-feed"> <i class="fas fa-wallet f-40"></i> </div>
           <div class="col-8">
             <div class="p-t-25 p-b-25">
-              <h2 class="f-w-400 m-b-10">
+              <h2 class="f-w-400 m-b-10" id="stat-in-progress">
                 <?= $in_progress; ?>
               </h2>
               <p class="text-muted m-0">
@@ -206,7 +279,7 @@ $department = $DepartmentModel->where('department_id', $department_id)->first();
           <div class="col-4 bg-info border-feed"> <i class="fas fa-sitemap f-40"></i> </div>
           <div class="col-8">
             <div class="p-t-25 p-b-25">
-              <h2 class="f-w-400 m-b-10">
+              <h2 class="f-w-400 m-b-10" id="stat-not-started">
                 <?= $not_started; ?>
               </h2>
               <p class="text-muted m-0">
@@ -228,7 +301,7 @@ $department = $DepartmentModel->where('department_id', $department_id)->first();
           <div class="col-4 bg-danger border-feed"> <i class="fas fa-users f-40"></i> </div>
           <div class="col-8">
             <div class="p-t-25 p-b-25">
-              <h2 class="f-w-400 m-b-10">
+              <h2 class="f-w-400 m-b-10" id="stat-hold">
                 <?= $hold; ?>
               </h2>
               <p class="text-muted m-0">
@@ -337,18 +410,18 @@ $department = $DepartmentModel->where('department_id', $department_id)->first();
                 </div>
 
 
-                <script>
-                  document.getElementById('selectAllUsers').addEventListener('click', function() {
-                    var sel = document.querySelector('#employee_ajax select[name="assigned_to[]"]');
-                    if (!sel) return;
-                    Array.from(sel.options).forEach(function(opt) {
-                      if (opt.value !== "") {
-                        opt.selected = true;
-                      }
+                <script type="text/javascript">
+                  $(document).ready(function() {
+                    $(document).off('click', '#selectAllUsers').on('click', '#selectAllUsers', function() {
+                      var $select = $('#employee_ajax select[name="assigned_to[]"]');
+                      var allValues = [];
+                      $select.find('option').each(function() {
+                        if ($(this).val() !== "") {
+                          allValues.push($(this).val());
+                        }
+                      });
+                      $select.val(allValues).trigger('change');
                     });
-                    sel.dispatchEvent(new Event('change', {
-                      bubbles: true
-                    }));
                   });
                 </script>
 
@@ -394,9 +467,10 @@ $department = $DepartmentModel->where('department_id', $department_id)->first();
             <thead>
               <tr>
                 <th><?php echo lang('Dashboard.xin_title'); ?></th>
+                <th>Assign Member</th>
                 <th><i class="fa fa-user"></i> <?php echo lang('Projects.xin_project_users'); ?></th>
                 <th><i class="fa fa-calendar"></i> <?php echo lang('Projects.xin_start_date'); ?></th>
-                <th><i class="fa fa-calendar"></i> <?php echo lang('Projects.xin_end_date'); ?></th>
+                <th><i class="fa fa-calendar"></i> Sisa Hari</th>
                 <th><?php echo lang('Projects.xin_status'); ?></th>
                 <th><?php echo lang('Projects.dashboard_xin_progress'); ?></th>
               </tr>

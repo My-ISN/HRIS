@@ -318,14 +318,30 @@ public function project_estimates()
             }
         }
 
-        // 2. Fetch Completed Todos for Today
+        // 2. Fetch Completed Todos (Personal & Project) for Today
         $today = date('Y-m-d');
-        $todos = $TodoModel->where('user_id', $usession['sup_user_id'])
-                           ->where('is_done', 1)
-                           ->where('DATE(done_at)', $today)
-                           ->findAll();
+        $all_todos = [];
+
+        // Source 1: Personal Todo
+        $personal_todos = $TodoModel->where('user_id', $usession['sup_user_id'])
+                                    ->where('is_done', 1)
+                                    ->where('DATE(done_at)', $today)
+                                    ->findAll();
+        foreach($personal_todos as $t) {
+            $all_todos[] = ['description' => $t['description']];
+        }
         
-        $data['todos'] = $todos; // Pass to View
+        // Source 2: Project Todo Items
+        $ProjecttodosModel = new \App\Models\ProjecttodosModel();
+        $project_todos = $ProjecttodosModel->where('is_completed', 1)
+                                           ->where('completed_by', $usession['sup_user_id'])
+                                           ->where('DATE(completed_at)', $today)
+                                           ->findAll();
+        foreach($project_todos as $pt) {
+            $all_todos[] = ['description' => $pt['todo_text']];
+        }
+        
+        $data['todos'] = $all_todos; // Pass to View
 
         // FETCH JOB DESKS (Events)
         $UsersDetailsModel = new \App\Models\UsersDetailsModel();
@@ -363,20 +379,144 @@ public function project_estimates()
             $date = $this->normalizeDate($date);
         }
 
-        $todos = $TodoModel->where('user_id', $usession['sup_user_id'])
-                           ->where('is_done', 1)
-                           ->where('DATE(done_at)', $date)
-                           ->findAll();
+        $all_todos = [];
 
-        $result = [];
-        foreach ($todos as $todo) {
-            $result[] = [
-                'description' => $todo['description']
-            ];
+        // Personal Todo
+        $personal_todos = $TodoModel->where('user_id', $usession['sup_user_id'])
+                                    ->where('is_done', 1)
+                                    ->where('DATE(done_at)', $date)
+                                    ->findAll();
+        foreach($personal_todos as $t) {
+            $all_todos[] = ['description' => $t['description']];
         }
 
-        return $this->response->setJSON($result);
+        // Project Todo
+        $ProjecttodosModel = new \App\Models\ProjecttodosModel();
+        $project_todos = $ProjecttodosModel->where('is_completed', 1)
+                                           ->where('completed_by', $usession['sup_user_id'])
+                                           ->where('DATE(completed_at)', $date)
+                                           ->findAll();
+        foreach($project_todos as $pt) {
+            $all_todos[] = ['description' => $pt['todo_text']];
+        }
+
+        return $this->response->setJSON($all_todos);
     }
+
+    public function save_task_timelog()
+    {
+        $session  = \Config\Services::session();
+        $request  = \Config\Services::request();
+        $usession = $session->get('sup_username');
+
+        $Return = [
+            'result'    => '',
+            'error'     => '',
+            'csrf_hash' => csrf_hash()
+        ];
+
+        if (!$session->has('sup_username')) {
+            $Return['error'] = 'Unauthorized';
+            return $this->response->setJSON($Return);
+        }
+
+        $UsersModel = new \App\Models\UsersModel();
+        $user_info  = $UsersModel->where('user_id', $usession['sup_user_id'])->first();
+
+        $company_id  = ($user_info['user_type'] == 'staff') ? $user_info['company_id'] : $usession['sup_user_id'];
+        $employee_id = $usession['sup_user_id'];
+
+        $task_name     = $request->getPost('task_name',     FILTER_SANITIZE_STRING);
+        $total_seconds = (int) $request->getPost('total_seconds');
+        $estimate_date = $this->normalizeDate($request->getPost('estimate_date', FILTER_SANITIZE_STRING));
+
+        if (empty($task_name) || $total_seconds <= 0) {
+            $Return['error'] = 'Invalid data';
+            return $this->response->setJSON($Return);
+        }
+
+        $total_hours = round($total_seconds / 3600, 4);
+
+        $end_seconds = $total_seconds % 86400;
+        $end_time = sprintf('%02d:%02d:%02d',
+            floor($end_seconds / 3600),
+            floor(($end_seconds % 3600) / 60),
+            $end_seconds % 60
+        );
+
+        $ProjecttimelogsModel = new \App\Models\ProjecttimelogsModel();
+
+        $data = [
+            'company_id'    => $company_id,
+            'project_id'    => 0,
+            'employee_id'   => $employee_id,
+            'start_time'    => '00:00:00',
+            'end_time'      => $end_time,
+            'start_date'    => $estimate_date,
+            'end_date'      => $estimate_date,
+            'total_hours'   => $total_hours,
+            'timelogs_memo' => $task_name,
+            'created_at'    => date('Y-m-d H:i:s'),
+        ];
+
+        $result = $ProjecttimelogsModel->insert($data);
+
+        if ($result) {
+            $Return['result']     = 'Timelog saved';
+            $Return['timelog_id'] = $ProjecttimelogsModel->insertID();
+            $Return['duration']   = gmdate('H:i:s', $total_seconds);
+        } else {
+            $Return['error'] = 'Failed to save timelog';
+        }
+
+        $Return['csrf_hash'] = csrf_hash();
+        return $this->response->setJSON($Return);
+    }
+
+    public function get_time_summary()
+    {
+        $session  = \Config\Services::session();
+        $usession = $session->get('sup_username');
+
+        if (!$session->has('sup_username')) {
+            return $this->response->setJSON(['today_label' => '0 menit', 'month_label' => '0 menit']);
+        }
+
+        $employee_id = $usession['sup_user_id'];
+        $today       = date('Y-m-d');
+        $month_start = date('Y-m-01');
+        $month_end   = date('Y-m-t');
+
+        $ProjecttimelogsModel = new \App\Models\ProjecttimelogsModel();
+
+        $hours_today = $ProjecttimelogsModel
+            ->selectSum('total_hours')
+            ->where('employee_id', $employee_id)
+            ->where('start_date', $today)
+            ->first()['total_hours'] ?? 0;
+
+        $hours_month = $ProjecttimelogsModel
+            ->selectSum('total_hours')
+            ->where('employee_id', $employee_id)
+            ->where('start_date >=', $month_start)
+            ->where('start_date <=', $month_end)
+            ->first()['total_hours'] ?? 0;
+
+        $fmt = function($decimal) {
+            $h = floor($decimal);
+            $m = round(($decimal - $h) * 60);
+            if ($h > 0 && $m > 0) return "{$h}j {$m}m";
+            if ($h > 0) return "{$h} jam";
+            return "{$m} menit";
+        };
+
+        return $this->response->setJSON([
+            'today_label' => $fmt((float)$hours_today),
+            'month_label' => $fmt((float)$hours_month),
+            'csrf_hash'   => csrf_hash(),
+        ]);
+    }
+
 	//estimate_details
 	public function estimate_details()
 	{
@@ -454,17 +594,32 @@ public function project_estimates()
             }
         }
 
-        // [2] FETCH COMPLETED TODOS FOR THIS ESTIMATE DATE
+        // [2] FETCH COMPLETED TODOS (Personal & Project) FOR THIS ESTIMATE DATE
         $TodoModel = new \App\Models\TodoModel();
+        $ProjecttodosModel = new \App\Models\ProjecttodosModel();
         
         $estimate_date = $isegment_val['estimate_date'];
+        $all_todos = [];
+
+        // Personal
+        $personal_todos = $TodoModel->where('user_id', $usession['sup_user_id'])
+                                    ->where('is_done', 1)
+                                    ->where('DATE(done_at)', $estimate_date)
+                                    ->findAll();
+        foreach($personal_todos as $t) {
+            $all_todos[] = ['description' => $t['description']];
+        }
+
+        // Project
+        $project_todos = $ProjecttodosModel->where('is_completed', 1)
+                                           ->where('completed_by', $usession['sup_user_id'])
+                                           ->where('DATE(completed_at)', $estimate_date)
+                                           ->findAll();
+        foreach($project_todos as $pt) {
+            $all_todos[] = ['description' => $pt['todo_text']];
+        }
         
-        $todos = $TodoModel->where('user_id', $usession['sup_user_id'])
-                           ->where('is_done', 1)
-                           ->where('DATE(done_at)', $estimate_date)
-                           ->findAll();
-        
-        $data['todos'] = $todos;
+        $data['todos'] = $all_todos;
 
         // FETCH JOB DESKS (Events)
         $UsersDetailsModel = new \App\Models\UsersDetailsModel();

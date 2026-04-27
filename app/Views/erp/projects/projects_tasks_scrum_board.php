@@ -60,7 +60,8 @@ if ($user_info['user_type'] == 'staff') {
   </ul>
 </div>
 <hr class="border-light m-0 mb-3">
-<div class="form-row">
+<div class="kanban-wrapper" style="overflow-x: auto; padding-bottom: 15px;">
+<div class="form-row flex-nowrap" style="min-width: 1200px; margin: 0;">
   <div class="col-md">
     <div class="card mb-3">
       <h6 class="card-header"><i class="ion ion-md-football text-info"></i> &nbsp;
@@ -345,6 +346,7 @@ if ($user_info['user_type'] == 'staff') {
       <?php } ?>
     </div>
   </div>
+</div>
 </div>
 
 <style>

@@ -1,7 +1,8 @@
 <div class="row m-b-1">
     <div class="col-md-12">
         <div id="add_form" class="collapse add-form <?php echo (isset($field_id)) ? 'show' : ''; ?> mb-2">
-            <div class="card">
+            <?php if (in_array('mobile_app2', staff_role_resource())) { ?>
+                <div class="card">
                 <div class="card-header">
                     <h5><i class="feather icon-plus mr-1"></i> Unggah Versi Baru</h5>
                     <div class="card-header-right">
@@ -66,6 +67,7 @@
                     <?php echo form_close(); ?>
                 </div>
             </div>
+            <?php } ?>
         </div>
     </div>
 </div>
@@ -76,7 +78,9 @@
             <div class="card-header">
                 <h5>Daftar Versi Aplikasi</h5>
                 <div class="card-header-right">
-                    <a data-toggle="collapse" href="#add_form" aria-expanded="false" class="collapsed btn btn-sm waves-effect waves-light btn-primary m-0">Unggah APK</a>
+                    <?php if (in_array('mobile_app2', staff_role_resource())) { ?>
+                        <a data-toggle="collapse" href="#add_form" aria-expanded="false" class="collapsed btn btn-sm waves-effect waves-light btn-primary m-0">Unggah APK</a>
+                    <?php } ?>
                 </div>
             </div>
             <div class="card-body">
@@ -108,9 +112,11 @@
                                         <a href="<?= $r['link'] ?>" class="btn btn-sm btn-light-primary" title="Download">
                                             <i class="feather icon-download"></i>
                                         </a>
-                                        <button type="button" class="btn btn-sm btn-light-danger delete" data-toggle="modal" data-target=".delete-modal" data-record-id="<?= uencode($r['id']) ?>">
-                                            <i class="feather icon-trash-2"></i>
-                                        </button>
+                                        <?php if (in_array('mobile_app3', staff_role_resource())) { ?>
+                                            <button type="button" class="btn btn-sm btn-light-danger delete" data-toggle="modal" data-target=".delete-modal" data-record-id="<?= uencode($r['id']) ?>">
+                                                <i class="feather icon-trash-2"></i>
+                                            </button>
+                                        <?php } ?>
                                     </td>
                                 </tr>
                             <?php endforeach; ?>

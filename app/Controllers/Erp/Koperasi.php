@@ -28,7 +28,7 @@ class Koperasi extends BaseController
         }
         
         $user_info = $UsersModel->where('user_id', $usession['sup_user_id'])->first();
-        if (!in_array('koperasi1', staff_role_resource()) && $user_info['user_type'] != 'company' && $user_info['user_type'] != 'super_user') {
+        if (!in_array('koperasi1', staff_role_resource()) && $user_info['user_type'] != 'super_user') {
             return redirect()->to(site_url('erp/desk'));
         }
         $xin_system = $SystemModel->where('setting_id', 1)->first();
@@ -83,7 +83,7 @@ class Koperasi extends BaseController
             
             // Actions
             $actions = '';
-            $has_action_perm = in_array('koperasi3', staff_role_resource()) || $user_info['user_type'] == 'company' || $user_info['user_type'] == 'super_user';
+            $has_action_perm = in_array('koperasi3', staff_role_resource()) || $user_info['user_type'] == 'super_user';
 
             if ($has_action_perm && $r['is_approved'] == 0) {
                 $actions .= '<span data-toggle="tooltip" data-placement="top" title="Approve"><button type="button" class="btn icon-btn btn-sm btn-light-success approve-request" data-id="'.uencode($r['request_id']).'"><i class="feather icon-check"></i></button></span>';
@@ -173,7 +173,7 @@ class Koperasi extends BaseController
         
         $KoperasirequestModel = new KoperasirequestModel();
         $user_info = $UsersModel->where('user_id', $usession['sup_user_id'])->first();
-        if (!in_array('koperasi3', staff_role_resource()) && $user_info['user_type'] != 'company' && $user_info['user_type'] != 'super_user') {
+        if (!in_array('koperasi3', staff_role_resource()) && $user_info['user_type'] != 'super_user') {
             $this->output(array('error' => 'Anda tidak memiliki akses untuk melakukan tindakan ini.'));
         }
 
@@ -222,7 +222,7 @@ class Koperasi extends BaseController
             $KoperasisavingModel = new KoperasisavingModel();
             $UsersModel = new UsersModel();
             $user_info = $UsersModel->where('user_id', $usession['sup_user_id'])->first();
-            if (!in_array('koperasi3', staff_role_resource()) && $user_info['user_type'] != 'company' && $user_info['user_type'] != 'super_user') {
+            if (!in_array('koperasi3', staff_role_resource()) && $user_info['user_type'] != 'super_user') {
                 $this->output(array('error' => 'Anda tidak memiliki akses untuk melakukan tindakan ini.'));
             }
 
@@ -267,7 +267,7 @@ class Koperasi extends BaseController
         $KoperasisavingModel = new KoperasisavingModel();
         $UsersModel = new UsersModel();
         $user_info = $UsersModel->where('user_id', $usession['sup_user_id'])->first();
-        if (!in_array('koperasi3', staff_role_resource()) && $user_info['user_type'] != 'company' && $user_info['user_type'] != 'super_user') {
+        if (!in_array('koperasi3', staff_role_resource()) && $user_info['user_type'] != 'super_user') {
             $this->output(array('error' => 'Anda tidak memiliki akses untuk melakukan tindakan ini.'));
         }
 

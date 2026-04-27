@@ -8,11 +8,34 @@ $usession = $session->get('sup_username');
 $user_info = $UsersModel->where('user_id', $usession['sup_user_id'])->first();
 
 $priority_labels = [
-    'low'    => ['label' => 'Low',    'class' => 'badge-light-success'],
-    'medium' => ['label' => 'Medium', 'class' => 'badge-light-warning'],
-    'high'   => ['label' => 'High',   'class' => 'badge-light-danger'],
+    1 => ['label' => 'Highest', 'class' => 'badge-light-danger'],
+    2 => ['label' => 'High',    'class' => 'badge-light-danger'],
+    3 => ['label' => 'Normal',  'class' => 'badge-light-primary'],
+    4 => ['label' => 'Low',     'class' => 'badge-light-success'],
 ];
 ?>
+<style>
+.dept-pill {
+  background: #f4f7fa;
+  color: #6c757d;
+  border: 1px solid #dfe5ef;
+  transition: all 0.2s ease;
+  cursor: pointer;
+}
+.dept-pill:hover {
+  background: #e9ecef;
+  color: #4680ff;
+}
+.active-pill {
+  background: #4680ff !important;
+  color: #fff !important;
+  border-color: #4680ff !important;
+  box-shadow: 0 2px 6px rgba(70, 128, 255, 0.3);
+}
+.kanban-box {
+    min-height: 200px;
+}
+</style>
 
 <div id="smartwizard-2" class="border-bottom smartwizard-example sw-main sw-theme-default mt-2">
   <ul class="nav nav-tabs step-anchor">
@@ -47,6 +70,30 @@ $priority_labels = [
       </li>
     <?php } ?>
   </ul>
+</div>
+
+<!-- Filter Bar -->
+<div class="row mt-3 mb-2">
+  <div class="col-md-12">
+    <div class="d-flex align-items-center flex-wrap" style="gap:8px;">
+      <span class="text-muted mr-1" style="font-size:13px;">Filter:</span>
+      <?php if ($user_info['user_type'] == 'company'): ?>
+        <a href="<?= site_url('erp/projects-scrum-board') ?>" class="btn btn-sm dept-pill <?= ($dept_filter == 0) ? 'active-pill' : '' ?>" style="border-radius:20px; padding:4px 14px; font-size:13px;">
+          <i class="feather icon-layers mr-1"></i> Semua
+        </a>
+        <?php foreach ($departments as $d): ?>
+        <a href="<?= site_url('erp/projects-scrum-board') ?>?dept_id=<?= $d['department_id'] ?>" class="btn btn-sm dept-pill <?= ($dept_filter == $d['department_id']) ? 'active-pill' : '' ?>" style="border-radius:20px; padding:4px 14px; font-size:13px;">
+          <?= $d['department_name'] ?>
+        </a>
+        <?php endforeach; ?>
+      <?php else: ?>
+        <?php $staff_dept_name = $departments[0]['department_name'] ?? '-'; ?>
+        <span class="badge" style="background:#4680ff; color:#fff; border-radius:20px; padding:6px 14px; font-size:13px; font-weight:500;">
+          <i class="feather icon-briefcase mr-1"></i> <?= $staff_dept_name ?>
+        </span>
+      <?php endif; ?>
+    </div>
+  </div>
 </div>
 
 <div class="form-row mt-3">

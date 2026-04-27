@@ -99,7 +99,7 @@
       </li>
       <?php endif; ?>
       <!-- Simpanan Koperasi -->
-      <?php if (in_array('koperasi1', staff_role_resource()) || $user_info['user_type'] == 'company'): ?>
+      <?php if (in_array('koperasi1', staff_role_resource())): ?>
       <li class="pc-item"><a href="<?= site_url('erp/koperasi'); ?>" class="pc-link "><span class="pc-micon"><i data-feather="briefcase" style="color:#4CAF50;"></i></span><span class="pc-mtext">Simpanan Koperasi</span></a></li>
       <?php endif; ?>
       <!-- Tasks -->
@@ -259,13 +259,7 @@
         </a>
       </li>
       <?php } ?>
-      <!-- Simpanan Koperasi -->
-      <li class="pc-item">
-        <a href="<?= site_url('erp/koperasi'); ?>" class="pc-link">
-          <span class="pc-micon"><i data-feather="briefcase" style="color:#4CAF50;"></i></span>
-          <span class="pc-mtext">Simpanan Koperasi</span>
-        </a>
-      </li>
+
       <?php if (isset($setup_modules['performance'])): if ($setup_modules['performance'] == 1): ?>
           <?php if (in_array('indicator1', staff_role_resource()) || in_array('appraisal1', staff_role_resource()) || in_array('competency1', staff_role_resource()) || in_array('tracking1', staff_role_resource()) || in_array('track_type1', staff_role_resource()) || in_array('track_calendar', staff_role_resource())) { ?>
             <!-- Performance -->
@@ -598,10 +592,12 @@
               <?= lang('Dashboard.left_warnings'); ?>
             </span> </a> </li>
       <?php } ?>
-      <li class="pc-item">
-        <a href="<?= site_url('erp/app-version'); ?>" class="pc-link">
-          <span class="pc-micon"><i data-feather="smartphone" style="color:#4DB6AC"></i></span>
-          <span class="pc-mtext">Mobile app</span>
-        </a>
-      </li>
+      <?php if (in_array('mobile_app1', staff_role_resource())) { ?>
+        <li class="pc-item">
+          <a href="<?= site_url('erp/app-version'); ?>" class="pc-link">
+            <span class="pc-micon"><i data-feather="smartphone" style="color:#4DB6AC"></i></span>
+            <span class="pc-mtext">Mobile app</span>
+          </a>
+        </li>
+      <?php } ?>
     </ul>

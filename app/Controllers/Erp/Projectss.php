@@ -1,4 +1,5 @@
 <?php
+
 /**
  * NOTICE OF LICENSE
  *
@@ -14,13 +15,15 @@
  * @author-email  timehrm.official@gmail.com
  * @copyright  Copyright © timehrm.com All Rights Reserved
  */
+
 namespace App\Controllers\Erp;
+
 use CodeIgniter\I18n\Time;
 use App\Controllers\BaseController;
 use CodeIgniter\HTTP\RequestInterface;
 use CodeIgniter\HTTP\ResponseInterface;
 use CodeIgniter\HTTP\Files\UploadedFile;
- 
+
 use App\Models\SystemModel;
 use App\Models\RolesModel;
 use App\Models\UsersModel;
@@ -39,10 +42,11 @@ use App\Models\ConstantsModel;
 use App\Models\ProductsModel;
 
 
-class Projects extends BaseController {
+class Projects extends BaseController
+{
 
 	public function projects_dashboard()
-	{		
+	{
 		$RolesModel = new RolesModel();
 		$UsersModel = new UsersModel();
 		$SystemModel = new SystemModel();
@@ -50,15 +54,15 @@ class Projects extends BaseController {
 		$session = \Config\Services::session();
 		$usession = $session->get('sup_username');
 		$user_info = $UsersModel->where('user_id', $usession['sup_user_id'])->first();
-		if(!$session->has('sup_username')){ 
+		if (!$session->has('sup_username')) {
 			return redirect()->to(site_url('erp/login'));
 		}
-		if($user_info['user_type'] != 'company' && $user_info['user_type']!='staff'){
+		if ($user_info['user_type'] != 'company' && $user_info['user_type'] != 'staff') {
 			return redirect()->to(site_url('erp/desk'));
 		}
 		$usession = $session->get('sup_username');
 		$xin_system = $SystemModel->where('setting_id', 1)->first();
-		$data['title'] = lang('Dashboard.dashboard_employees').' | '.$xin_system['application_name'];
+		$data['title'] = lang('Dashboard.dashboard_employees') . ' | ' . $xin_system['application_name'];
 		$data['path_url'] = 'employees';
 		$data['breadcrumbs'] = lang('Dashboard.dashboard_employees');
 
@@ -66,7 +70,7 @@ class Projects extends BaseController {
 		return view('erp/layout/layout_main', $data); //page load
 	}
 	public function projects()
-	{		
+	{
 		$RolesModel = new RolesModel();
 		$UsersModel = new UsersModel();
 		$SystemModel = new SystemModel();
@@ -74,23 +78,23 @@ class Projects extends BaseController {
 		$session = \Config\Services::session();
 		$usession = $session->get('sup_username');
 		$user_info = $UsersModel->where('user_id', $usession['sup_user_id'])->first();
-		if(!$session->has('sup_username')){ 
-			$session->setFlashdata('err_not_logged_in',lang('Dashboard.err_not_logged_in'));
+		if (!$session->has('sup_username')) {
+			$session->setFlashdata('err_not_logged_in', lang('Dashboard.err_not_logged_in'));
 			return redirect()->to(site_url('erp/login'));
 		}
-		if($user_info['user_type'] != 'company' && $user_info['user_type']!='staff'){
-			$session->setFlashdata('unauthorized_module',lang('Dashboard.xin_error_unauthorized_module'));
+		if ($user_info['user_type'] != 'company' && $user_info['user_type'] != 'staff') {
+			$session->setFlashdata('unauthorized_module', lang('Dashboard.xin_error_unauthorized_module'));
 			return redirect()->to(site_url('erp/desk'));
 		}
-		if($user_info['user_type'] != 'company'){
-			if(!in_array('project1',staff_role_resource())) {
-				$session->setFlashdata('unauthorized_module',lang('Dashboard.xin_error_unauthorized_module'));
+		if ($user_info['user_type'] != 'company') {
+			if (!in_array('project1', staff_role_resource())) {
+				$session->setFlashdata('unauthorized_module', lang('Dashboard.xin_error_unauthorized_module'));
 				return redirect()->to(site_url('erp/desk'));
 			}
 		}
 		$usession = $session->get('sup_username');
 		$xin_system = $SystemModel->where('setting_id', 1)->first();
-		$data['title'] = lang('Dashboard.left_projects').' | '.$xin_system['application_name'];
+		$data['title'] = lang('Dashboard.left_projects') . ' | ' . $xin_system['application_name'];
 		$data['path_url'] = 'projectss';
 		$data['breadcrumbs'] = lang('Dashboard.left_projects');
 
@@ -98,7 +102,7 @@ class Projects extends BaseController {
 		return view('erp/layout/layout_main', $data); //page load
 	}
 	public function projects_grid()
-	{		
+	{
 		$RolesModel = new RolesModel();
 		$UsersModel = new UsersModel();
 		$SystemModel = new SystemModel();
@@ -106,23 +110,23 @@ class Projects extends BaseController {
 		$session = \Config\Services::session();
 		$usession = $session->get('sup_username');
 		$user_info = $UsersModel->where('user_id', $usession['sup_user_id'])->first();
-		if(!$session->has('sup_username')){ 
-			$session->setFlashdata('err_not_logged_in',lang('Dashboard.err_not_logged_in'));
+		if (!$session->has('sup_username')) {
+			$session->setFlashdata('err_not_logged_in', lang('Dashboard.err_not_logged_in'));
 			return redirect()->to(site_url('erp/login'));
 		}
-		if($user_info['user_type'] != 'company' && $user_info['user_type']!='staff'){
-			$session->setFlashdata('unauthorized_module',lang('Dashboard.xin_error_unauthorized_module'));
+		if ($user_info['user_type'] != 'company' && $user_info['user_type'] != 'staff') {
+			$session->setFlashdata('unauthorized_module', lang('Dashboard.xin_error_unauthorized_module'));
 			return redirect()->to(site_url('erp/desk'));
 		}
-		if($user_info['user_type'] != 'company'){
-			if(!in_array('project1',staff_role_resource())) {
-				$session->setFlashdata('unauthorized_module',lang('Dashboard.xin_error_unauthorized_module'));
+		if ($user_info['user_type'] != 'company') {
+			if (!in_array('project1', staff_role_resource())) {
+				$session->setFlashdata('unauthorized_module', lang('Dashboard.xin_error_unauthorized_module'));
 				return redirect()->to(site_url('erp/desk'));
 			}
 		}
 		$usession = $session->get('sup_username');
 		$xin_system = $SystemModel->where('setting_id', 1)->first();
-		$data['title'] = lang('Dashboard.left_projects').' | '.$xin_system['application_name'];
+		$data['title'] = lang('Dashboard.left_projects') . ' | ' . $xin_system['application_name'];
 		$data['path_url'] = 'projects_grid';
 		$data['breadcrumbs'] = lang('Dashboard.left_projects');
 
@@ -130,7 +134,7 @@ class Projects extends BaseController {
 		return view('erp/layout/layout_main', $data); //page load
 	}
 	public function projects_client()
-	{		
+	{
 		$RolesModel = new RolesModel();
 		$UsersModel = new UsersModel();
 		$SystemModel = new SystemModel();
@@ -138,15 +142,15 @@ class Projects extends BaseController {
 		$session = \Config\Services::session();
 		$usession = $session->get('sup_username');
 		$user_info = $UsersModel->where('user_id', $usession['sup_user_id'])->first();
-		if(!$session->has('sup_username')){ 
+		if (!$session->has('sup_username')) {
 			return redirect()->to(site_url('erp/login'));
 		}
-		if($user_info['user_type'] !=='customer'){
+		if ($user_info['user_type'] !== 'customer') {
 			return redirect()->to(site_url('erp/desk'));
 		}
 		$usession = $session->get('sup_username');
 		$xin_system = $SystemModel->where('setting_id', 1)->first();
-		$data['title'] = lang('Dashboard.left_projects').' | '.$xin_system['application_name'];
+		$data['title'] = lang('Dashboard.left_projects') . ' | ' . $xin_system['application_name'];
 		$data['path_url'] = 'projects_client';
 		$data['breadcrumbs'] = lang('Dashboard.left_projects');
 
@@ -154,20 +158,20 @@ class Projects extends BaseController {
 		return view('erp/layout/layout_main', $data); //page load
 	}
 	public function project_details()
-	{		
+	{
 		$RolesModel = new RolesModel();
 		$UsersModel = new UsersModel();
 		$SystemModel = new SystemModel();
 		$ProjectssModel = new ProjectssModel();
 		$request = \Config\Services::request();
 		$session = \Config\Services::session();
-		
+
 		$usession = $session->get('sup_username');
 		$user_info = $UsersModel->where('user_id', $usession['sup_user_id'])->first();
-		if(!$session->has('sup_username')){ 
+		if (!$session->has('sup_username')) {
 			return redirect()->to(site_url('erp/login'));
 		}
-		if($user_info['user_type'] != 'company' && $user_info['user_type']!='staff'){
+		if ($user_info['user_type'] != 'company' && $user_info['user_type'] != 'staff') {
 			return redirect()->to(site_url('erp/desk'));
 		}
 		$usession = $session->get('sup_username');
@@ -175,17 +179,17 @@ class Projects extends BaseController {
 		$segment_id = $request->uri->getSegment(3);
 		$ifield_id = udecode($segment_id);
 		$isegment_val = $ProjectssModel->where('project_id', $ifield_id)->first();
-		if(!$isegment_val){
-			$session->setFlashdata('unauthorized_module',lang('Dashboard.xin_error_unauthorized_module'));
+		if (!$isegment_val) {
+			$session->setFlashdata('unauthorized_module', lang('Dashboard.xin_error_unauthorized_module'));
 			return redirect()->to(site_url('erp/desk'));
 		}
-		if($user_info['user_type'] == 'staff'){
-			$project_data = $ProjectssModel->where('company_id',$user_info['company_id'])->where('project_id',$ifield_id)->first();
+		if ($user_info['user_type'] == 'staff') {
+			$project_data = $ProjectssModel->where('company_id', $user_info['company_id'])->where('project_id', $ifield_id)->first();
 		} else {
-			$project_data = $ProjectssModel->where('company_id',$usession['sup_user_id'])->where('project_id', $ifield_id)->first();
+			$project_data = $ProjectssModel->where('company_id', $usession['sup_user_id'])->where('project_id', $ifield_id)->first();
 		}
 		$data['progress'] = $project_data['project_progress'];
-		$data['title'] = lang('Projects.xin_project_details').' | '.$xin_system['application_name'];
+		$data['title'] = lang('Projects.xin_project_details') . ' | ' . $xin_system['application_name'];
 		$data['path_url'] = 'project_details';
 		$data['breadcrumbs'] = lang('Projects.xin_project_details');
 
@@ -193,20 +197,20 @@ class Projects extends BaseController {
 		return view('erp/layout/layout_main', $data); //page load
 	}
 	public function client_project_details()
-	{		
+	{
 		$RolesModel = new RolesModel();
 		$UsersModel = new UsersModel();
 		$SystemModel = new SystemModel();
 		$ProjectssModel = new ProjectssModel();
 		$request = \Config\Services::request();
 		$session = \Config\Services::session();
-		
+
 		$usession = $session->get('sup_username');
 		$user_info = $UsersModel->where('user_id', $usession['sup_user_id'])->first();
-		if(!$session->has('sup_username')){ 
+		if (!$session->has('sup_username')) {
 			return redirect()->to(site_url('erp/login'));
 		}
-		if($user_info['user_type'] !='customer'){
+		if ($user_info['user_type'] != 'customer') {
 			return redirect()->to(site_url('erp/desk'));
 		}
 		$usession = $session->get('sup_username');
@@ -214,12 +218,12 @@ class Projects extends BaseController {
 		$segment_id = $request->uri->getSegment(3);
 		$ifield_id = udecode($segment_id);
 		$isegment_val = $ProjectssModel->where('project_id', $ifield_id)->first();
-		if(!$isegment_val){
-			$session->setFlashdata('unauthorized_module',lang('Dashboard.xin_error_unauthorized_module'));
+		if (!$isegment_val) {
+			$session->setFlashdata('unauthorized_module', lang('Dashboard.xin_error_unauthorized_module'));
 			return redirect()->to(site_url('erp/desk'));
-		}		
+		}
 		//$data['progress'] = $project_data['project_progress'];
-		$data['title'] = lang('Projects.xin_project_details').' | '.$xin_system['application_name'];
+		$data['title'] = lang('Projects.xin_project_details') . ' | ' . $xin_system['application_name'];
 		$data['path_url'] = 'project_details';
 		$data['breadcrumbs'] = lang('Projects.xin_project_details');
 
@@ -227,7 +231,7 @@ class Projects extends BaseController {
 		return view('erp/layout/layout_main', $data); //page load
 	}
 	public function projects_calendar()
-	{		
+	{
 		$RolesModel = new RolesModel();
 		$UsersModel = new UsersModel();
 		$SystemModel = new SystemModel();
@@ -235,23 +239,23 @@ class Projects extends BaseController {
 		$session = \Config\Services::session();
 		$usession = $session->get('sup_username');
 		$user_info = $UsersModel->where('user_id', $usession['sup_user_id'])->first();
-		if(!$session->has('sup_username')){ 
-			$session->setFlashdata('err_not_logged_in',lang('Dashboard.err_not_logged_in'));
+		if (!$session->has('sup_username')) {
+			$session->setFlashdata('err_not_logged_in', lang('Dashboard.err_not_logged_in'));
 			return redirect()->to(site_url('erp/login'));
 		}
-		if($user_info['user_type'] != 'company' && $user_info['user_type']!='staff'){
-			$session->setFlashdata('unauthorized_module',lang('Dashboard.xin_error_unauthorized_module'));
+		if ($user_info['user_type'] != 'company' && $user_info['user_type'] != 'staff') {
+			$session->setFlashdata('unauthorized_module', lang('Dashboard.xin_error_unauthorized_module'));
 			return redirect()->to(site_url('erp/desk'));
 		}
-		if($user_info['user_type'] != 'company'){
-			if(!in_array('projects_calendar',staff_role_resource())) {
-				$session->setFlashdata('unauthorized_module',lang('Dashboard.xin_error_unauthorized_module'));
+		if ($user_info['user_type'] != 'company') {
+			if (!in_array('projects_calendar', staff_role_resource())) {
+				$session->setFlashdata('unauthorized_module', lang('Dashboard.xin_error_unauthorized_module'));
 				return redirect()->to(site_url('erp/desk'));
 			}
 		}
 		$usession = $session->get('sup_username');
 		$xin_system = $SystemModel->where('setting_id', 1)->first();
-		$data['title'] = lang('Dashboard.xin_acc_calendar').' | '.$xin_system['application_name'];
+		$data['title'] = lang('Dashboard.xin_acc_calendar') . ' | ' . $xin_system['application_name'];
 		$data['path_url'] = 'projectss';
 		$data['breadcrumbs'] = lang('Dashboard.xin_acc_calendar');
 
@@ -259,7 +263,7 @@ class Projects extends BaseController {
 		return view('erp/layout/layout_main', $data); //page load
 	}
 	public function project_timelogs()
-	{		
+	{
 		$RolesModel = new RolesModel();
 		$UsersModel = new UsersModel();
 		$SystemModel = new SystemModel();
@@ -267,15 +271,15 @@ class Projects extends BaseController {
 		$session = \Config\Services::session();
 		$usession = $session->get('sup_username');
 		$user_info = $UsersModel->where('user_id', $usession['sup_user_id'])->first();
-		if(!$session->has('sup_username')){ 
+		if (!$session->has('sup_username')) {
 			return redirect()->to(site_url('erp/login'));
 		}
-		if($user_info['user_type'] != 'company' && $user_info['user_type']!='staff'){
+		if ($user_info['user_type'] != 'company' && $user_info['user_type'] != 'staff') {
 			return redirect()->to(site_url('erp/desk'));
 		}
 		$usession = $session->get('sup_username');
 		$xin_system = $SystemModel->where('setting_id', 1)->first();
-		$data['title'] = lang('Dashboard.dashboard_employees').' | '.$xin_system['application_name'];
+		$data['title'] = lang('Dashboard.dashboard_employees') . ' | ' . $xin_system['application_name'];
 		$data['path_url'] = 'employees';
 		$data['breadcrumbs'] = lang('Dashboard.dashboard_employees');
 
@@ -283,7 +287,7 @@ class Projects extends BaseController {
 		return view('erp/layout/layout_main', $data); //page load
 	}
 	public function projects_scrum_board()
-	{		
+	{
 		$RolesModel = new RolesModel();
 		$UsersModel = new UsersModel();
 		$SystemModel = new SystemModel();
@@ -291,23 +295,23 @@ class Projects extends BaseController {
 		$session = \Config\Services::session();
 		$usession = $session->get('sup_username');
 		$user_info = $UsersModel->where('user_id', $usession['sup_user_id'])->first();
-		if(!$session->has('sup_username')){ 
-			$session->setFlashdata('err_not_logged_in',lang('Dashboard.err_not_logged_in'));
+		if (!$session->has('sup_username')) {
+			$session->setFlashdata('err_not_logged_in', lang('Dashboard.err_not_logged_in'));
 			return redirect()->to(site_url('erp/login'));
 		}
-		if($user_info['user_type'] != 'company' && $user_info['user_type']!='staff'){
-			$session->setFlashdata('unauthorized_module',lang('Dashboard.xin_error_unauthorized_module'));
+		if ($user_info['user_type'] != 'company' && $user_info['user_type'] != 'staff') {
+			$session->setFlashdata('unauthorized_module', lang('Dashboard.xin_error_unauthorized_module'));
 			return redirect()->to(site_url('erp/desk'));
 		}
-		if($user_info['user_type'] != 'company'){
-			if(!in_array('projects_sboard',staff_role_resource())) {
-				$session->setFlashdata('unauthorized_module',lang('Dashboard.xin_error_unauthorized_module'));
+		if ($user_info['user_type'] != 'company') {
+			if (!in_array('projects_sboard', staff_role_resource())) {
+				$session->setFlashdata('unauthorized_module', lang('Dashboard.xin_error_unauthorized_module'));
 				return redirect()->to(site_url('erp/desk'));
 			}
 		}
 		$usession = $session->get('sup_username');
 		$xin_system = $SystemModel->where('setting_id', 1)->first();
-		$data['title'] = lang('Dashboard.xin_projects_scrm_board').' | '.$xin_system['application_name'];
+		$data['title'] = lang('Dashboard.xin_projects_scrm_board') . ' | ' . $xin_system['application_name'];
 		$data['path_url'] = 'projects_scrum_board';
 		$data['breadcrumbs'] = lang('Dashboard.xin_projects_scrm_board');
 
@@ -315,7 +319,7 @@ class Projects extends BaseController {
 		return view('erp/layout/layout_main', $data); //page load
 	}
 	public function invoices()
-	{		
+	{
 		$RolesModel = new RolesModel();
 		$UsersModel = new UsersModel();
 		$SystemModel = new SystemModel();
@@ -323,15 +327,15 @@ class Projects extends BaseController {
 		$session = \Config\Services::session();
 		$usession = $session->get('sup_username');
 		$user_info = $UsersModel->where('user_id', $usession['sup_user_id'])->first();
-		if(!$session->has('sup_username')){ 
+		if (!$session->has('sup_username')) {
 			return redirect()->to(site_url('erp/login'));
 		}
-		if($user_info['user_type'] != 'company' && $user_info['user_type']!='staff'){
+		if ($user_info['user_type'] != 'company' && $user_info['user_type'] != 'staff') {
 			return redirect()->to(site_url('erp/desk'));
 		}
 		$usession = $session->get('sup_username');
 		$xin_system = $SystemModel->where('setting_id', 1)->first();
-		$data['title'] = lang('Dashboard.dashboard_employees').' | '.$xin_system['application_name'];
+		$data['title'] = lang('Dashboard.dashboard_employees') . ' | ' . $xin_system['application_name'];
 		$data['path_url'] = 'employees';
 		$data['breadcrumbs'] = lang('Dashboard.dashboard_employees');
 
@@ -339,7 +343,7 @@ class Projects extends BaseController {
 		return view('erp/layout/layout_main', $data); //page load
 	}
 	public function payments_history()
-	{		
+	{
 		$RolesModel = new RolesModel();
 		$UsersModel = new UsersModel();
 		$SystemModel = new SystemModel();
@@ -347,15 +351,15 @@ class Projects extends BaseController {
 		$session = \Config\Services::session();
 		$usession = $session->get('sup_username');
 		$user_info = $UsersModel->where('user_id', $usession['sup_user_id'])->first();
-		if(!$session->has('sup_username')){ 
+		if (!$session->has('sup_username')) {
 			return redirect()->to(site_url('erp/login'));
 		}
-		if($user_info['user_type'] != 'company' && $user_info['user_type']!='staff'){
+		if ($user_info['user_type'] != 'company' && $user_info['user_type'] != 'staff') {
 			return redirect()->to(site_url('erp/desk'));
 		}
 		$usession = $session->get('sup_username');
 		$xin_system = $SystemModel->where('setting_id', 1)->first();
-		$data['title'] = lang('Dashboard.dashboard_employees').' | '.$xin_system['application_name'];
+		$data['title'] = lang('Dashboard.dashboard_employees') . ' | ' . $xin_system['application_name'];
 		$data['path_url'] = 'employees';
 		$data['breadcrumbs'] = lang('Dashboard.dashboard_employees');
 
@@ -363,7 +367,7 @@ class Projects extends BaseController {
 		return view('erp/layout/layout_main', $data); //page load
 	}
 	public function invoice_taxes()
-	{		
+	{
 		$RolesModel = new RolesModel();
 		$UsersModel = new UsersModel();
 		$SystemModel = new SystemModel();
@@ -371,15 +375,15 @@ class Projects extends BaseController {
 		$session = \Config\Services::session();
 		$usession = $session->get('sup_username');
 		$user_info = $UsersModel->where('user_id', $usession['sup_user_id'])->first();
-		if(!$session->has('sup_username')){ 
+		if (!$session->has('sup_username')) {
 			return redirect()->to(site_url('erp/login'));
 		}
-		if($user_info['user_type'] != 'company' && $user_info['user_type']!='staff'){
+		if ($user_info['user_type'] != 'company' && $user_info['user_type'] != 'staff') {
 			return redirect()->to(site_url('erp/desk'));
 		}
 		$usession = $session->get('sup_username');
 		$xin_system = $SystemModel->where('setting_id', 1)->first();
-		$data['title'] = lang('Dashboard.dashboard_employees').' | '.$xin_system['application_name'];
+		$data['title'] = lang('Dashboard.dashboard_employees') . ' | ' . $xin_system['application_name'];
 		$data['path_url'] = 'employees';
 		$data['breadcrumbs'] = lang('Dashboard.dashboard_employees');
 
@@ -387,7 +391,7 @@ class Projects extends BaseController {
 		return view('erp/layout/layout_main', $data); //page load
 	}
 	public function quotes()
-	{		
+	{
 		$RolesModel = new RolesModel();
 		$UsersModel = new UsersModel();
 		$SystemModel = new SystemModel();
@@ -395,15 +399,15 @@ class Projects extends BaseController {
 		$session = \Config\Services::session();
 		$usession = $session->get('sup_username');
 		$user_info = $UsersModel->where('user_id', $usession['sup_user_id'])->first();
-		if(!$session->has('sup_username')){ 
+		if (!$session->has('sup_username')) {
 			return redirect()->to(site_url('erp/login'));
 		}
-		if($user_info['user_type'] != 'company' && $user_info['user_type']!='staff'){
+		if ($user_info['user_type'] != 'company' && $user_info['user_type'] != 'staff') {
 			return redirect()->to(site_url('erp/desk'));
 		}
 		$usession = $session->get('sup_username');
 		$xin_system = $SystemModel->where('setting_id', 1)->first();
-		$data['title'] = lang('Dashboard.dashboard_employees').' | '.$xin_system['application_name'];
+		$data['title'] = lang('Dashboard.dashboard_employees') . ' | ' . $xin_system['application_name'];
 		$data['path_url'] = 'employees';
 		$data['breadcrumbs'] = lang('Dashboard.dashboard_employees');
 
@@ -411,8 +415,9 @@ class Projects extends BaseController {
 		return view('erp/layout/layout_main', $data); //page load
 	}
 	// record list
-	public function projects_list() {
-/*
+	public function projects_list()
+	{
+		/*
         $session = session();
         $usession = $session->get('sup_username');
         $UsersModel = new UsersModel();
@@ -472,93 +477,93 @@ class Projects extends BaseController {
         return view('erp/projects/projects_list', $data);*/
 		$session = \Config\Services::session();
 		$usession = $session->get('sup_username');
-		if(!$session->has('sup_username')){ 
+		if (!$session->has('sup_username')) {
 			return redirect()->to(site_url('erp/login'));
-		}		
+		}
 		$RolesModel = new RolesModel();
 		$UsersModel = new UsersModel();
 		$SystemModel = new SystemModel();
 		//$AssetsModel = new AssetsModel();
 		$ProjectssModel = new ProjectssModel();
 		$user_info = $UsersModel->where('user_id', $usession['sup_user_id'])->first();
-		if($user_info['user_type'] == 'staff'){
+		if ($user_info['user_type'] == 'staff') {
 			$get_data = assigned_staff_projects($usession['sup_user_id']);
 		} else {
-			$get_data = $ProjectssModel->where('company_id',$usession['sup_user_id'])->orderBy('project_id', 'ASC')->findAll();
+			$get_data = $ProjectssModel->where('company_id', $usession['sup_user_id'])->orderBy('project_id', 'ASC')->findAll();
 		}
 		$data = array();
-		
-          foreach($get_data as $r) {
-			  
-			if(in_array('project4',staff_role_resource()) || $user_info['user_type'] == 'company') { //delete
-				$delete = '<span data-toggle="tooltip" data-placement="top" data-state="danger" title="'.lang('Main.xin_delete').'"><button type="button" class="btn icon-btn btn-sm btn-light-danger waves-effect waves-light delete" data-toggle="modal" data-target=".delete-modal" data-record-id="'. uencode($r['project_id']) . '"><i class="feather icon-trash-2"></i></button></span>';
+
+		foreach ($get_data as $r) {
+
+			if (in_array('project4', staff_role_resource()) || $user_info['user_type'] == 'company') { //delete
+				$delete = '<span data-toggle="tooltip" data-placement="top" data-state="danger" title="' . lang('Main.xin_delete') . '"><button type="button" class="btn icon-btn btn-sm btn-light-danger waves-effect waves-light delete" data-toggle="modal" data-target=".delete-modal" data-record-id="' . uencode($r['project_id']) . '"><i class="feather icon-trash-2"></i></button></span>';
 			} else {
 				$delete = '';
 			}
-			$view = '<span data-toggle="tooltip" data-placement="top" data-state="primary" title="'.lang('Main.xin_view_details').'"><a href="'.site_url('erp/project-detail').'/'.uencode($r['project_id']).'"><button type="button" class="btn icon-btn btn-sm btn-light-primary waves-effect waves-light"><i class="feather icon-arrow-right"></i></button></a></span>';
+			$view = '<span data-toggle="tooltip" data-placement="top" data-state="primary" title="' . lang('Main.xin_view_details') . '"><a href="' . site_url('erp/project-detail') . '/' . uencode($r['project_id']) . '"><button type="button" class="btn icon-btn btn-sm btn-light-primary waves-effect waves-light"><i class="feather icon-arrow-right"></i></button></a></span>';
 			//assigned user
-			$assigned_to = explode(',',$r['assigned_to']);
+			$assigned_to = explode(',', $r['assigned_to']);
 			$multi_users = multi_user_profile_photo($assigned_to);
-			
+
 			$start_date = set_date_format($r['start_date']);
 			$end_date = set_date_format($r['end_date']);
-			
+
 			// project progress
-			if($r['project_progress'] <= 20) {
+			if ($r['project_progress'] <= 20) {
 				$progress_class = 'bg-danger';
-			} else if($r['project_progress'] > 20 && $r['project_progress'] <= 50){
+			} else if ($r['project_progress'] > 20 && $r['project_progress'] <= 50) {
 				$progress_class = 'bg-warning';
-			} else if($r['project_progress'] > 50 && $r['project_progress'] <= 75){
+			} else if ($r['project_progress'] > 50 && $r['project_progress'] <= 75) {
 				$progress_class = 'bg-info';
 			} else {
 				$progress_class = 'bg-success';
 			}
-			
-			$progress_bar = '<div class="progress" style="height: 10px;"><div class="progress-bar '.$progress_class.' progress-bar-striped" role="progressbar" style="width: '.$r['project_progress'].'%;" aria-valuenow="'.$r['project_progress'].'" aria-valuemin="0" aria-valuemax="100">'.$r['project_progress'].'%</div></div>';
+
+			$progress_bar = '<div class="progress" style="height: 10px;"><div class="progress-bar ' . $progress_class . ' progress-bar-striped" role="progressbar" style="width: ' . $r['project_progress'] . '%;" aria-valuenow="' . $r['project_progress'] . '" aria-valuemin="0" aria-valuemax="100">' . $r['project_progress'] . '%</div></div>';
 			// status			
-			if($r['status'] == 0) {
-				$status = '<span class="label label-warning">'.lang('Projects.xin_not_started').'</span>';
-			} else if($r['status'] ==1){
-				$status = '<span class="label label-primary">'.lang('Projects.xin_in_progress').'</span>';
-			} else if($r['status'] ==2){
-				$status = '<span class="label label-success">'.lang('Projects.xin_completed').'</span>';
-			} else if($r['status'] ==3){
-				$status = '<span class="label label-danger">'.lang('Projects.xin_project_cancelled').'</span>';
+			if ($r['status'] == 0) {
+				$status = '<span class="label label-warning">' . lang('Projects.xin_not_started') . '</span>';
+			} else if ($r['status'] == 1) {
+				$status = '<span class="label label-primary">' . lang('Projects.xin_in_progress') . '</span>';
+			} else if ($r['status'] == 2) {
+				$status = '<span class="label label-success">' . lang('Projects.xin_completed') . '</span>';
+			} else if ($r['status'] == 3) {
+				$status = '<span class="label label-danger">' . lang('Projects.xin_project_cancelled') . '</span>';
 			} else {
-				$status = '<span class="label label-danger">'.lang('Projects.xin_project_hold').'</span>';
+				$status = '<span class="label label-danger">' . lang('Projects.xin_project_hold') . '</span>';
 			}
 			// priority
-			if($r['priority'] == 1) {
-				$priority = '<span class="badge badge-light-danger">'.lang('Projects.xin_highest').'</span>';
-			} else if($r['priority'] ==2){
-				$priority = '<span class="badge badge-light-danger">'.lang('Projects.xin_high').'</span>';
-			} else if($r['priority'] ==3){
-				$priority = '<span class="badge badge-light-primary">'.lang('Projects.xin_normal').'</span>';
+			if ($r['priority'] == 1) {
+				$priority = '<span class="badge badge-light-danger">' . lang('Projects.xin_highest') . '</span>';
+			} else if ($r['priority'] == 2) {
+				$priority = '<span class="badge badge-light-danger">' . lang('Projects.xin_high') . '</span>';
+			} else if ($r['priority'] == 3) {
+				$priority = '<span class="badge badge-light-primary">' . lang('Projects.xin_normal') . '</span>';
 			} else {
-				$priority = '<span class="badge badge-light-success">'.lang('Projects.xin_low').'</span>';
+				$priority = '<span class="badge badge-light-success">' . lang('Projects.xin_low') . '</span>';
 			}
-				
+
 			$project_summary = $r['title'];
 			// create by
-			$created_by = $UsersModel->where('user_id',$r['added_by'])->first();
-			if($created_by){
-				$u_name = $created_by['first_name'].' '.$created_by['last_name'];
+			$created_by = $UsersModel->where('user_id', $r['added_by'])->first();
+			if ($created_by) {
+				$u_name = $created_by['first_name'] . ' ' . $created_by['last_name'];
 			} else {
 				$u_name = '--';
 			}
 			// client
-			$client_info = $UsersModel->where('user_id', $r['client_id'])->where('user_type','customer')->first();	
-			if($client_info){
-				$iclient = $client_info['first_name'].' '.$client_info['last_name'];
+			$client_info = $UsersModel->where('user_id', $r['client_id'])->where('user_type', 'customer')->first();
+			if ($client_info) {
+				$iclient = $client_info['first_name'] . ' ' . $client_info['last_name'];
 			} else {
 				$iclient = '--';
 			}
-			
-			$combhr = $view.$delete;
+
+			$combhr = $view . $delete;
 			$ititle = '
-				'.$project_summary.'
+				' . $project_summary . '
 				<div class="overlay-edit">
-					'.$combhr.'
+					' . $combhr . '
 				</div>';
 			$data[] = array(
 				$ititle,
@@ -569,72 +574,71 @@ class Projects extends BaseController {
 				$priority,
 				$progress_bar
 			);
-			
 		}
-          $output = array(
-               //"draw" => $draw,
-			   "data" => $data
-            );
-          echo json_encode($output);
-          exit();
-
-    }
+		$output = array(
+			//"draw" => $draw,
+			"data" => $data
+		);
+		echo json_encode($output);
+		exit();
+	}
 	// record list
-	public function timelogs_list() {
+	public function timelogs_list()
+	{
 
 		$session = \Config\Services::session();
 		$usession = $session->get('sup_username');
-		if(!$session->has('sup_username')){ 
+		if (!$session->has('sup_username')) {
 			return redirect()->to(site_url('erp/login'));
-		}		
+		}
 		$RolesModel = new RolesModel();
 		$UsersModel = new UsersModel();
 		$SystemModel = new SystemModel();
 		//$AssetsModel = new AssetsModel();
 		$ProjecttimelogsModel = new ProjecttimelogsModel();
-		$segment_id = $this->request->getVar('project_val',FILTER_SANITIZE_STRING);
+		$segment_id = $this->request->getVar('project_val', FILTER_SANITIZE_STRING);
 		$ifield_id = udecode($segment_id);
 		$user_info = $UsersModel->where('user_id', $usession['sup_user_id'])->first();
-		if($user_info['user_type'] == 'staff'){
-			$get_data = $ProjecttimelogsModel->where('company_id',$user_info['company_id'])->where('project_id',$ifield_id)->orderBy('timelogs_id', 'ASC')->findAll();
+		if ($user_info['user_type'] == 'staff') {
+			$get_data = $ProjecttimelogsModel->where('company_id', $user_info['company_id'])->where('project_id', $ifield_id)->orderBy('timelogs_id', 'ASC')->findAll();
 		} else {
-			$get_data = $ProjecttimelogsModel->where('company_id',$usession['sup_user_id'])->where('project_id',$ifield_id)->orderBy('timelogs_id', 'ASC')->findAll();
+			$get_data = $ProjecttimelogsModel->where('company_id', $usession['sup_user_id'])->where('project_id', $ifield_id)->orderBy('timelogs_id', 'ASC')->findAll();
 		}
 		$data = array();
-		
-          foreach($get_data as $r) {
-			  
-			if(in_array('hr_event3',staff_role_resource()) || $user_info['user_type'] == 'company') { //edit
-				$edit = '<span data-toggle="tooltip" data-placement="top" data-state="primary" title="'.lang('Main.xin_edit').'"><button type="button" class="btn icon-btn btn-sm btn-light-primary waves-effect waves-light" data-toggle="modal" data-target=".view-modal-data" data-field_id="'. uencode($r['timelogs_id']) . '"><i class="feather icon-edit"></i></button></span>';
+
+		foreach ($get_data as $r) {
+
+			if (in_array('hr_event3', staff_role_resource()) || $user_info['user_type'] == 'company') { //edit
+				$edit = '<span data-toggle="tooltip" data-placement="top" data-state="primary" title="' . lang('Main.xin_edit') . '"><button type="button" class="btn icon-btn btn-sm btn-light-primary waves-effect waves-light" data-toggle="modal" data-target=".view-modal-data" data-field_id="' . uencode($r['timelogs_id']) . '"><i class="feather icon-edit"></i></button></span>';
 			} else {
 				$edit = '';
 			}
-			if(in_array('hr_event4',staff_role_resource()) || $user_info['user_type'] == 'company') { //delete
-				$delete = '<span data-toggle="tooltip" data-placement="top" data-state="danger" title="'.lang('Main.xin_delete').'"><button type="button" class="btn icon-btn btn-sm btn-light-danger waves-effect waves-light delete_timelog" data-toggle="modal" data-target=".delete-modal" data-record-id="'. uencode($r['timelogs_id']) . '"><i class="feather icon-trash-2"></i></button></span>';
+			if (in_array('hr_event4', staff_role_resource()) || $user_info['user_type'] == 'company') { //delete
+				$delete = '<span data-toggle="tooltip" data-placement="top" data-state="danger" title="' . lang('Main.xin_delete') . '"><button type="button" class="btn icon-btn btn-sm btn-light-danger waves-effect waves-light delete_timelog" data-toggle="modal" data-target=".delete-modal" data-record-id="' . uencode($r['timelogs_id']) . '"><i class="feather icon-trash-2"></i></button></span>';
 			} else {
 				$delete = '';
 			}
-			
+
 			//assigned user
 			$iuser = $UsersModel->where('user_id', $r['employee_id'])->first();
-			if($iuser){
-				$employee_name = $iuser['first_name'].' '.$iuser['last_name'];
-				$combhr = $edit.$delete;	
+			if ($iuser) {
+				$employee_name = $iuser['first_name'] . ' ' . $iuser['last_name'];
+				$combhr = $edit . $delete;
 			} else {
 				$employee_name = lang('Users.xin_user_data_removed');
-				$combhr = $delete;	
+				$combhr = $delete;
 			}
-			
+
 			$start_date = set_date_format($r['start_date']);
 			$end_date = set_date_format($r['end_date']);
 			$total_hours = $r['total_hours'];
-			
-			if(in_array('hr_event3',staff_role_resource()) || in_array('hr_event4',staff_role_resource()) || $user_info['user_type'] == 'company') {
+
+			if (in_array('hr_event3', staff_role_resource()) || in_array('hr_event4', staff_role_resource()) || $user_info['user_type'] == 'company') {
 				$iemployee_name = '
-				'.$employee_name.'
+				' . $employee_name . '
 				<div class="overlay-edit">
-					'.$combhr.'
-				</div>'; 			  				
+					' . $combhr . '
+				</div>';
 			} else {
 				$iemployee_name = $employee_name;
 			}
@@ -644,184 +648,221 @@ class Projects extends BaseController {
 				$end_date,
 				$total_hours
 			);
-			
 		}
-          $output = array(
-               //"draw" => $draw,
-			   "data" => $data
-            );
-          echo json_encode($output);
-          exit();
-     }
+		$output = array(
+			//"draw" => $draw,
+			"data" => $data
+		);
+		echo json_encode($output);
+		exit();
+	}
 	// record list
-	public function project_tasks_list() {
+	public function project_tasks_list()
+	{
 
 		$session = \Config\Services::session();
 		$usession = $session->get('sup_username');
 		$request = \Config\Services::request();
-		if(!$session->has('sup_username')){ 
+		if (!$session->has('sup_username')) {
 			return redirect()->to(site_url('erp/login'));
-		}		
+		}
 		$RolesModel = new RolesModel();
 		$UsersModel = new UsersModel();
 		$SystemModel = new SystemModel();
-		$TasksModel = new TasksModel();		
-		$segment_id = $this->request->getVar('project_val',FILTER_SANITIZE_STRING);
+		$TasksModel = new TasksModel();
+		$segment_id = $this->request->getVar('project_val', FILTER_SANITIZE_STRING);
 		$ifield_id = udecode($segment_id);
-		
+
 		$user_info = $UsersModel->where('user_id', $usession['sup_user_id'])->first();
-		if($user_info['user_type'] == 'staff'){
-			$get_data = $TasksModel->where('company_id',$user_info['company_id'])->where('project_id',$ifield_id)->orderBy('task_id', 'ASC')->findAll();
-		} else if($user_info['user_type'] == 'customer'){
-			$get_data = $TasksModel->where('company_id',$user_info['company_id'])->where('project_id',$ifield_id)->orderBy('task_id', 'ASC')->findAll();
+		if ($user_info['user_type'] == 'staff') {
+			$get_data = $TasksModel->where('company_id', $user_info['company_id'])->where('project_id', $ifield_id)->orderBy('task_id', 'ASC')->findAll();
+		} else if ($user_info['user_type'] == 'customer') {
+			$get_data = $TasksModel->where('company_id', $user_info['company_id'])->where('project_id', $ifield_id)->orderBy('task_id', 'ASC')->findAll();
 		} else {
-			$get_data = $TasksModel->where('company_id',$usession['sup_user_id'])->where('project_id',$ifield_id)->orderBy('task_id', 'ASC')->findAll();
+			$get_data = $TasksModel->where('company_id', $usession['sup_user_id'])->where('project_id', $ifield_id)->orderBy('task_id', 'ASC')->findAll();
 		}
 		$data = array();
-		
-          foreach($get_data as $r) {
-			  
-			if(in_array('project4',staff_role_resource()) || $user_info['user_type'] == 'company') { //delete
-				$delete = '<span data-toggle="tooltip" data-placement="top" data-state="danger" title="'.lang('Main.xin_delete').'"><button type="button" class="btn icon-btn btn-sm btn-light-danger waves-effect waves-light delete" data-toggle="modal" data-target=".delete-modal" data-record-id="'. uencode($r['task_id']) . '"><i class="feather icon-trash-2"></i></button></span>';
+
+		foreach ($get_data as $r) {
+
+			if (in_array('project4', staff_role_resource()) || $user_info['user_type'] == 'company') { //delete
+				$delete = '<span data-toggle="tooltip" data-placement="top" data-state="danger" title="' . lang('Main.xin_delete') . '"><button type="button" class="btn icon-btn btn-sm btn-light-danger waves-effect waves-light delete" data-toggle="modal" data-target=".delete-modal" data-record-id="' . uencode($r['task_id']) . '"><i class="feather icon-trash-2"></i></button></span>';
 			} else {
 				$delete = '';
 			}
-			$view = '<span data-toggle="tooltip" data-placement="top" data-state="primary" title="'.lang('Main.xin_view_details').'"><a target="_blank" href="'.site_url('erp/task-detail').'/'.uencode($r['task_id']).'"><button type="button" class="btn icon-btn btn-sm btn-light-primary waves-effect waves-light"><i class="feather icon-arrow-right"></i></button></a></span>';
+			$view = '<span data-toggle="tooltip" data-placement="top" data-state="primary" title="' . lang('Main.xin_view_details') . '"><a target="_blank" href="' . site_url('erp/task-detail') . '/' . uencode($r['task_id']) . '"><button type="button" class="btn icon-btn btn-sm btn-light-primary waves-effect waves-light"><i class="feather icon-arrow-right"></i></button></a></span>';
 			//assigned user
-			$assigned_to = explode(',',$r['assigned_to']);
+			$assigned_to = explode(',', $r['assigned_to']);
 			$multi_users = multi_user_profile_photo($assigned_to);
-						
+
 			$start_date = set_date_format($r['start_date']);
 			$end_date = set_date_format($r['end_date']);
-			
+
+			// task progress
+			if ($r['task_progress'] <= 20) {
+				$progress_class = 'bg-danger';
+			} else if ($r['task_progress'] > 20 && $r['task_progress'] <= 50) {
+				$progress_class = 'bg-warning';
+			} else if ($r['task_progress'] > 50 && $r['task_progress'] <= 75) {
+				$progress_class = 'bg-info';
+			} else {
+				$progress_class = 'bg-success';
+			}
+
+			$progress_bar = '<div class="progress" style="height: 10px;"><div class="progress-bar ' . $progress_class . ' progress-bar-striped" role="progressbar" style="width: ' . $r['task_progress'] . '%;" aria-valuenow="' . $r['task_progress'] . '" aria-valuemin="0" aria-valuemax="100">' . $r['task_progress'] . '%</div></div>';
+			// task status			
+			if ($r['task_status'] == 0) {
+				$status = '<span class="badge badge-light-warning">' . lang('Projects.xin_not_started') . '</span>';
+			} else if ($r['task_status'] == 1) {
+				$status = '<span class="badge badge-light-primary">' . lang('Projects.xin_in_progress') . '</span>';
+			} else if ($r['task_status'] == 2) {
+				$status = '<span class="badge badge-light-success">' . lang('Projects.xin_completed') . '</span>';
+			} else if ($r['task_status'] == 3) {
+				$status = '<span class="badge badge-light-danger">' . lang('Projects.xin_project_cancelled') . '</span>';
+			} else {
+				$status = '<span class="badge badge-light-danger">' . lang('Projects.xin_project_hold') . '</span>';
+			}
 			// task progress
 			if($r['task_progress'] <= 20) {
 				$progress_class = 'bg-danger';
-			} else if($r['task_progress'] > 20 && $r['task_progress'] <= 50){
+			} else if($r['task_progress'] > 20 && $r['task_progress'] <= 50 ){
 				$progress_class = 'bg-warning';
-			} else if($r['task_progress'] > 50 && $r['task_progress'] <= 75){
+			} else if($r['task_progress'] > 50 && $r['task_progress'] <= 75 ){
 				$progress_class = 'bg-info';
 			} else {
 				$progress_class = 'bg-success';
 			}
 			
-			$progress_bar = '<div class="progress" style="height: 10px;"><div class="progress-bar '.$progress_class.' progress-bar-striped" role="progressbar" style="width: '.$r['task_progress'].'%;" aria-valuenow="'.$r['task_progress'].'" aria-valuemin="0" aria-valuemax="100">'.$r['task_progress'].'%</div></div>';
-			// task status			
-			if($r['task_status'] == 0) {
-				$status = '<span class="badge badge-light-warning">'.lang('Projects.xin_not_started').'</span>';
-			} else if($r['task_status'] ==1){
-				$status = '<span class="badge badge-light-primary">'.lang('Projects.xin_in_progress').'</span>';
-			} else if($r['task_status'] ==2){
-				$status = '<span class="badge badge-light-success">'.lang('Projects.xin_completed').'</span>';
-			} else if($r['task_status'] ==3){
-				$status = '<span class="badge badge-light-danger">'.lang('Projects.xin_project_cancelled').'</span>';
+			$overall_progress = '
+			<div class="progress" style="height: 10px;">
+				<div class="progress-bar '.$progress_class.'" role="progressbar" style="width: '.$r['task_progress'].'%;" aria-valuenow="'.$r['task_progress'].'" aria-valuemin="0" aria-valuemax="100"></div>
+			</div>
+			'.$r['task_progress'].'% '.lang('Projects.xin_completed');
+
+			// sisa hari
+			$end_date_raw = $r['end_date'];
+			$now = strtotime(date('Y-m-d'));
+			$end = strtotime($end_date_raw);
+			$diff = $end - $now;
+			$days_remaining = floor($diff / (60 * 60 * 24));
+			
+			if ($days_remaining < 0) {
+				$remaining_text = '<span class="text-danger">Terlambat ' . abs($days_remaining) . ' hari</span>';
+			} else if ($days_remaining == 0) {
+				$remaining_text = '<span class="text-danger">Hari ini</span>';
 			} else {
-				$status = '<span class="badge badge-light-danger">'.lang('Projects.xin_project_hold').'</span>';
+				$remaining_text = '<span class="text-danger">' . $days_remaining . ' hari lagi</span>';
 			}
-			$created_by = $UsersModel->where('user_id',$r['created_by'])->first();
-			$u_name = $created_by['first_name'].' '.$created_by['last_name'];
-			$ttask_date = lang('xin_start_date').': '.$start_date.'<br>'.lang('xin_end_date').': '.$end_date;	
-			$combhr = $view.$delete;
-			$overall_progress = $progress_bar.$status;
-			if(in_array('erp9',staff_role_resource()) || in_array('erp10',staff_role_resource()) || $user_info['user_type'] == 'company') {
+
+			// task assignees
+			$task_assignees = explode(',', $r['task_assignees']);
+			$multi_assignees = $this->teamAvatarGrid($task_assignees);
+
+			// project users
+			$assigned_to = explode(',', $r['assigned_to']);
+			$multi_users = $this->teamAvatarGrid($assigned_to);
+
+			if (in_array('erp9', staff_role_resource()) || in_array('erp10', staff_role_resource()) || $user_info['user_type'] == 'company') {
 				$itask_name = '
-				'.$r['task_name'].'
+				' . $r['task_name'] . '
 				<div class="overlay-edit">
-					'.$combhr.'
-				</div>';		 			  				
+					' . $combhr . '
+				</div>';
 			} else {
 				$itask_name = $r['task_name'];
 			}
-			$data[] = array(
+
+			$data[] = [
 				$itask_name,
+				$multi_assignees,
 				$multi_users,
-				$start_date,
-				$end_date,
+				$r['start_date'],
+				$remaining_text,
 				$overall_progress
-			);
-			
+			];
 		}
-          $output = array(
-               //"draw" => $draw,
-			   "data" => $data
-            );
-          echo json_encode($output);
-          exit();
-     } 
+		$output = array(
+			//"draw" => $draw,
+			"data" => $data
+		);
+		echo json_encode($output);
+		exit();
+	}
 	// record list
-	public function client_projects_list() {
+	public function client_projects_list()
+	{
 
 		$session = \Config\Services::session();
 		$usession = $session->get('sup_username');
-		if(!$session->has('sup_username')){ 
+		if (!$session->has('sup_username')) {
 			return redirect()->to(site_url('erp/login'));
-		}		
+		}
 		$RolesModel = new RolesModel();
 		$UsersModel = new UsersModel();
 		$SystemModel = new SystemModel();
 		//$AssetsModel = new AssetsModel();
 		$ProjectssModel = new ProjectssModel();
 		$user_info = $UsersModel->where('user_id', $usession['sup_user_id'])->first();
-		$get_data = $ProjectssModel->where('company_id',$user_info['company_id'])->where('client_id',$usession['sup_user_id'])->orderBy('project_id', 'ASC')->findAll();
+		$get_data = $ProjectssModel->where('company_id', $user_info['company_id'])->where('client_id', $usession['sup_user_id'])->orderBy('project_id', 'ASC')->findAll();
 		$data = array();
-		
-          foreach($get_data as $r) {
-			  
-				$delete = '<span data-toggle="tooltip" data-placement="top" data-state="danger" title="'.lang('Main.xin_delete').'"><button type="button" class="btn icon-btn btn-sm btn-light-danger waves-effect waves-light delete" data-toggle="modal" data-target=".delete-modal" data-record-id="'. uencode($r['project_id']) . '"><i class="feather icon-trash-2"></i></button></span>';
 
-				$view = '<span data-toggle="tooltip" data-placement="top" data-state="primary" title="'.lang('Main.xin_view_details').'"><a href="'.site_url('erp/project-details').'/'.uencode($r['project_id']).'"><button type="button" class="btn icon-btn btn-sm btn-light-primary waves-effect waves-light"><i class="feather icon-arrow-right"></i></button></a></span>';
-						
+		foreach ($get_data as $r) {
+
+			$delete = '<span data-toggle="tooltip" data-placement="top" data-state="danger" title="' . lang('Main.xin_delete') . '"><button type="button" class="btn icon-btn btn-sm btn-light-danger waves-effect waves-light delete" data-toggle="modal" data-target=".delete-modal" data-record-id="' . uencode($r['project_id']) . '"><i class="feather icon-trash-2"></i></button></span>';
+
+			$view = '<span data-toggle="tooltip" data-placement="top" data-state="primary" title="' . lang('Main.xin_view_details') . '"><a href="' . site_url('erp/project-details') . '/' . uencode($r['project_id']) . '"><button type="button" class="btn icon-btn btn-sm btn-light-primary waves-effect waves-light"><i class="feather icon-arrow-right"></i></button></a></span>';
+
 			//assigned user
-			$assigned_to = explode(',',$r['assigned_to']);
+			$assigned_to = explode(',', $r['assigned_to']);
 			$multi_users = multi_user_profile_photo($assigned_to);
-			
+
 			$start_date = set_date_format($r['start_date']);
 			$end_date = set_date_format($r['end_date']);
-			
+
 			// project progress
-			if($r['project_progress'] <= 20) {
+			if ($r['project_progress'] <= 20) {
 				$progress_class = 'bg-danger';
-			} else if($r['project_progress'] > 20 && $r['project_progress'] <= 50){
+			} else if ($r['project_progress'] > 20 && $r['project_progress'] <= 50) {
 				$progress_class = 'bg-warning';
-			} else if($r['project_progress'] > 50 && $r['project_progress'] <= 75){
+			} else if ($r['project_progress'] > 50 && $r['project_progress'] <= 75) {
 				$progress_class = 'bg-info';
 			} else {
 				$progress_class = 'bg-success';
 			}
-			
-			$progress_bar = '<div class="progress" style="height: 10px;"><div class="progress-bar '.$progress_class.' progress-bar-striped" role="progressbar" style="width: '.$r['project_progress'].'%;" aria-valuenow="'.$r['project_progress'].'" aria-valuemin="0" aria-valuemax="100">'.$r['project_progress'].'%</div></div>';
-			
+
+			$progress_bar = '<div class="progress" style="height: 10px;"><div class="progress-bar ' . $progress_class . ' progress-bar-striped" role="progressbar" style="width: ' . $r['project_progress'] . '%;" aria-valuenow="' . $r['project_progress'] . '" aria-valuemin="0" aria-valuemax="100">' . $r['project_progress'] . '%</div></div>';
+
 			// project status			
-			if($r['status'] == 0) {
-				$status = '<span class="label bg-warning">'.lang('xin_not_started').'</span>';
-			} else if($r['status'] ==1){
-				$status = '<span class="label bg-primary">'.lang('xin_in_progress').'</span>';
-			} else if($r['status'] ==2){
-				$status = '<span class="label bg-success">'.lang('xin_completed').'</span>';
-			} else if($r['status'] ==3){
-				$status = '<span class="label bg-danger">'.lang('xin_project_cancelled').'</span>';
+			if ($r['status'] == 0) {
+				$status = '<span class="label bg-warning">' . lang('xin_not_started') . '</span>';
+			} else if ($r['status'] == 1) {
+				$status = '<span class="label bg-primary">' . lang('xin_in_progress') . '</span>';
+			} else if ($r['status'] == 2) {
+				$status = '<span class="label bg-success">' . lang('xin_completed') . '</span>';
+			} else if ($r['status'] == 3) {
+				$status = '<span class="label bg-danger">' . lang('xin_project_cancelled') . '</span>';
 			} else {
-				$status = '<span class="label bg-danger">'.lang('xin_project_hold').'</span>';
+				$status = '<span class="label bg-danger">' . lang('xin_project_hold') . '</span>';
 			}
 			// priority
-			if($r['priority'] == 1) {
-				$priority = '<span class="badge badge-light-danger">'.lang('Projects.xin_highest').'</span>';
-			} else if($r['priority'] ==2){
-				$priority = '<span class="badge badge-light-danger">'.lang('Projects.xin_high').'</span>';
-			} else if($r['priority'] ==3){
-				$priority = '<span class="badge badge-light-primary">'.lang('Projects.xin_normal').'</span>';
+			if ($r['priority'] == 1) {
+				$priority = '<span class="badge badge-light-danger">' . lang('Projects.xin_highest') . '</span>';
+			} else if ($r['priority'] == 2) {
+				$priority = '<span class="badge badge-light-danger">' . lang('Projects.xin_high') . '</span>';
+			} else if ($r['priority'] == 3) {
+				$priority = '<span class="badge badge-light-primary">' . lang('Projects.xin_normal') . '</span>';
 			} else {
-				$priority = '<span class="badge badge-light-success">'.lang('Projects.xin_low').'</span>';
+				$priority = '<span class="badge badge-light-success">' . lang('Projects.xin_low') . '</span>';
 			}
-			
-			$created_by = $UsersModel->where('user_id',$r['added_by'])->first();
-			$u_name = $created_by['first_name'].' '.$created_by['last_name'];	
-			$combhr = $view.$delete;
-			
+
+			$created_by = $UsersModel->where('user_id', $r['added_by'])->first();
+			$u_name = $created_by['first_name'] . ' ' . $created_by['last_name'];
+			$combhr = $view . $delete;
+
 			$ititle = '
-			'.$r['title'].'
+			' . $r['title'] . '
 			<div class="overlay-edit">
-				'.$combhr.'
+				' . $combhr . '
 			</div>';
 			$data[] = array(
 				$ititle,
@@ -831,94 +872,94 @@ class Projects extends BaseController {
 				$priority,
 				$progress_bar
 			);
-			
 		}
-          $output = array(
-               //"draw" => $draw,
-			   "data" => $data
-            );
-          echo json_encode($output);
-          exit();
-     }
-	 // record list
-	public function client_profile_projects_list() {
+		$output = array(
+			//"draw" => $draw,
+			"data" => $data
+		);
+		echo json_encode($output);
+		exit();
+	}
+	// record list
+	public function client_profile_projects_list()
+	{
 
 		$session = \Config\Services::session();
 		$usession = $session->get('sup_username');
-		if(!$session->has('sup_username')){ 
+		if (!$session->has('sup_username')) {
 			return redirect()->to(site_url('erp/login'));
-		}		
+		}
 		$request = \Config\Services::request();
 		$RolesModel = new RolesModel();
 		$UsersModel = new UsersModel();
 		$SystemModel = new SystemModel();
 		//$AssetsModel = new AssetsModel();
 		$ProjectssModel = new ProjectssModel();
-		$client_id = udecode($this->request->getVar('client_id',FILTER_SANITIZE_STRING));
+		$client_id = udecode($this->request->getVar('client_id', FILTER_SANITIZE_STRING));
 		$user_info = $UsersModel->where('user_id', $usession['sup_user_id'])->first();
-		if($user_info['user_type'] == 'staff'){
+		if ($user_info['user_type'] == 'staff') {
 			$company_id = $user_info['company_id'];
 		} else {
 			$company_id = $usession['sup_user_id'];
 		}
-		$get_data = $ProjectssModel->where('company_id',$company_id)->where('client_id',$client_id)->orderBy('project_id', 'ASC')->findAll();
+		$get_data = $ProjectssModel->where('company_id', $company_id)->where('client_id', $client_id)->orderBy('project_id', 'ASC')->findAll();
 		$data = array();
-		
-          foreach($get_data as $r) {
-			  
-				$view = '<span data-toggle="tooltip" data-placement="top" data-state="primary" title="'.lang('Main.xin_view_details').'"><a href="'.site_url('erp/project-detail').'/'.uencode($r['project_id']).'"><button type="button" class="btn icon-btn btn-sm btn-light-primary waves-effect waves-light"><i class="feather icon-arrow-right"></i></button></a></span>';
-			
+
+		foreach ($get_data as $r) {
+
+			$view = '<span data-toggle="tooltip" data-placement="top" data-state="primary" title="' . lang('Main.xin_view_details') . '"><a href="' . site_url('erp/project-detail') . '/' . uencode($r['project_id']) . '"><button type="button" class="btn icon-btn btn-sm btn-light-primary waves-effect waves-light"><i class="feather icon-arrow-right"></i></button></a></span>';
+
 			//assigned user
-			$assigned_to = explode(',',$r['assigned_to']);
+			$assigned_to = explode(',', $r['assigned_to']);
 			$multi_users = multi_user_profile_photo($assigned_to);
-			
+
 			$start_date = set_date_format($r['start_date']);
 			$end_date = set_date_format($r['end_date']);
-			
+
 			// project progress
-			if($r['project_progress'] <= 20) {
+			if ($r['project_progress'] <= 20) {
 				$progress_class = 'bg-danger';
-			} else if($r['project_progress'] > 20 && $r['project_progress'] <= 50){
+			} else if ($r['project_progress'] > 20 && $r['project_progress'] <= 50) {
 				$progress_class = 'bg-warning';
-			} else if($r['project_progress'] > 50 && $r['project_progress'] <= 75){
+			} else if ($r['project_progress'] > 50 && $r['project_progress'] <= 75) {
 				$progress_class = 'bg-info';
 			} else {
 				$progress_class = 'bg-success';
 			}
-			
-			$progress_bar = '<div class="progress" style="height: 10px;"><div class="progress-bar '.$progress_class.' progress-bar-striped" role="progressbar" style="width: '.$r['project_progress'].'%;" aria-valuenow="'.$r['project_progress'].'" aria-valuemin="0" aria-valuemax="100">'.$r['project_progress'].'%</div></div>';
+
+			$progress_bar = '<div class="progress" style="height: 10px;"><div class="progress-bar ' . $progress_class . ' progress-bar-striped" role="progressbar" style="width: ' . $r['project_progress'] . '%;" aria-valuenow="' . $r['project_progress'] . '" aria-valuemin="0" aria-valuemax="100">' . $r['project_progress'] . '%</div></div>';
 			// task status			
-			if($r['status'] == 0) {
-				$status = '<span class="label label-warning">'.lang('xin_not_started').'</span>';
-			} else if($r['status'] ==1){
-				$status = '<span class="label label-primary">'.lang('xin_in_progress').'</span>';
-			} else if($r['status'] ==2){
-				$status = '<span class="label label-success">'.lang('xin_completed').'</span>';
-			} else if($r['status'] ==3){
-				$status = '<span class="label label-danger">'.lang('xin_project_cancelled').'</span>';
+			if ($r['status'] == 0) {
+				$status = '<span class="label label-warning">' . lang('xin_not_started') . '</span>';
+			} else if ($r['status'] == 1) {
+				$status = '<span class="label label-primary">' . lang('xin_in_progress') . '</span>';
+			} else if ($r['status'] == 2) {
+				$status = '<span class="label label-success">' . lang('xin_completed') . '</span>';
+			} else if ($r['status'] == 3) {
+				$status = '<span class="label label-danger">' . lang('xin_project_cancelled') . '</span>';
 			} else {
-				$status = '<span class="label label-danger">'.lang('xin_project_hold').'</span>';
+				$status = '<span class="label label-danger">' . lang('xin_project_hold') . '</span>';
 			}
 			// priority
-			if($r['priority'] == 1) {
-				$priority = '<span class="badge badge-light-danger">'.lang('Projects.xin_highest').'</span>';
-			} else if($r['priority'] ==2){
-				$priority = '<span class="badge badge-light-danger">'.lang('Projects.xin_high').'</span>';
-			} else if($r['priority'] ==3){
-				$priority = '<span class="badge badge-light-primary">'.lang('Projects.xin_normal').'</span>';
+			if ($r['priority'] == 1) {
+				$priority = '<span class="badge badge-light-danger">' . lang('Projects.xin_highest') . '</span>';
+			} else if ($r['priority'] == 2) {
+				$priority = '<span class="badge badge-light-danger">' . lang('Projects.xin_high') . '</span>';
+			} else if ($r['priority'] == 3) {
+				$priority = '<span class="badge badge-light-primary">' . lang('Projects.xin_normal') . '</span>';
 			} else {
-				$priority = '<span class="badge badge-light-success">'.lang('Projects.xin_low').'</span>';
+				$priority = '<span class="badge badge-light-success">' . lang('Projects.xin_low') . '</span>';
 			}
-				
-			$project_summary = '<a href="'.site_url().'erp/project/detail/'.$r['project_id'] . '">'.$r['title'].'</a>';
-			
-			$created_by = $UsersModel->where('user_id',$r['added_by'])->first();
-			$u_name = $created_by['first_name'].' '.$created_by['last_name'];
+
+			$project_summary = '<a href="' . site_url() . 'erp/project/detail/' . $r['project_id'] . '">' . $r['title'] . '</a>';
+
+			$created_by = $UsersModel->where('user_id', $r['added_by'])->first();
+			$u_name = $created_by['first_name'] . ' ' . $created_by['last_name'];
 			$combhr = $view;
 			$ititle = '
-				'.$project_summary.'
+				' . $project_summary . '
 				<div class="overlay-edit">
-					'.$combhr.'
+					' . $combhr . '
 				</div>';
 			$data[] = array(
 				$ititle,
@@ -928,24 +969,24 @@ class Projects extends BaseController {
 				$end_date,
 				$progress_bar
 			);
-			
 		}
-          $output = array(
-               //"draw" => $draw,
-			   "data" => $data
-            );
-          echo json_encode($output);
-          exit();
-     }
+		$output = array(
+			//"draw" => $draw,
+			"data" => $data
+		);
+		echo json_encode($output);
+		exit();
+	}
 	// |||add record|||
-	public function add_project() {
-			
+	public function add_project()
+	{
+
 		$validation =  \Config\Services::validation();
 		$session = \Config\Services::session();
 		$request = \Config\Services::request();
-		$usession = $session->get('sup_username');	
+		$usession = $session->get('sup_username');
 		if ($this->request->getPost('type') === 'add_record') {
-			$Return = array('result'=>'', 'error'=>'', 'csrf_hash'=>'');
+			$Return = array('result' => '', 'error' => '', 'csrf_hash' => '');
 			$Return['csrf_hash'] = csrf_hash();
 			// set rules
 			$rules = [
@@ -980,38 +1021,38 @@ class Projects extends BaseController {
 					]
 				]
 			];
-			if(!$this->validate($rules)){
+			if (!$this->validate($rules)) {
 				$ruleErrors = [
-                    "title" => $validation->getError('title'),
+					"title" => $validation->getError('title'),
 					"client_id" => $validation->getError('client_id'),
 					"start_date" => $validation->getError('start_date'),
 					"end_date" => $validation->getError('end_date'),
 					"summary" => $validation->getError('summary')
-                ];
-				foreach($ruleErrors as $err){
+				];
+				foreach ($ruleErrors as $err) {
 					$Return['error'] = $err;
-					if($Return['error']!=''){
+					if ($Return['error'] != '') {
 						$this->output($Return);
 					}
 				}
 			} else {
-				$title = $this->request->getPost('title',FILTER_SANITIZE_STRING);
-				$start_date = $this->request->getPost('start_date',FILTER_SANITIZE_STRING);
-				$end_date = $this->request->getPost('end_date',FILTER_SANITIZE_STRING);
-				$client_id = $this->request->getPost('client_id',FILTER_SANITIZE_STRING);
-				$summary = $this->request->getPost('summary',FILTER_SANITIZE_STRING);
-				$description = $this->request->getPost('description',FILTER_SANITIZE_STRING);
-				$priority = $this->request->getPost('priority',FILTER_SANITIZE_STRING);
-				$budget_hours = $this->request->getPost('budget_hours',FILTER_SANITIZE_STRING);
-				$assigned_ids = implode(',',$this->request->getPost('assigned_to',FILTER_SANITIZE_STRING));
-				$employee_ids = $assigned_ids;			
+				$title = $this->request->getPost('title', FILTER_SANITIZE_STRING);
+				$start_date = $this->request->getPost('start_date', FILTER_SANITIZE_STRING);
+				$end_date = $this->request->getPost('end_date', FILTER_SANITIZE_STRING);
+				$client_id = $this->request->getPost('client_id', FILTER_SANITIZE_STRING);
+				$summary = $this->request->getPost('summary', FILTER_SANITIZE_STRING);
+				$description = $this->request->getPost('description', FILTER_SANITIZE_STRING);
+				$priority = $this->request->getPost('priority', FILTER_SANITIZE_STRING);
+				$budget_hours = $this->request->getPost('budget_hours', FILTER_SANITIZE_STRING);
+				$assigned_ids = implode(',', $this->request->getPost('assigned_to', FILTER_SANITIZE_STRING));
+				$employee_ids = $assigned_ids;
 				$UsersModel = new UsersModel();
 				$SystemModel = new SystemModel();
 				$SmstemplatesModel = new SmstemplatesModel();
 				$EmailtemplatesModel = new EmailtemplatesModel();
 				$xin_system = $SystemModel->where('setting_id', 1)->first();
 				$user_info = $UsersModel->where('user_id', $usession['sup_user_id'])->first();
-				if($user_info['user_type'] == 'staff'){
+				if ($user_info['user_type'] == 'staff') {
 					$company_id = $user_info['company_id'];
 					$company_info = $UsersModel->where('company_id', $company_id)->first();
 				} else {
@@ -1037,33 +1078,33 @@ class Projects extends BaseController {
 					'created_at' => date('d-m-Y h:i:s')
 				];
 				$ProjectssModel = new ProjectssModel();
-				$result = $ProjectssModel->insert($data);	
+				$result = $ProjectssModel->insert($data);
 				$module_id = $ProjectssModel->insertID();
-				$Return['csrf_hash'] = csrf_hash();	
+				$Return['csrf_hash'] = csrf_hash();
 				if ($result == TRUE) {
 					$Return['result'] = lang('Success.ci_project_added_msg');
-					if($xin_system['enable_email_notification'] == 1){
+					if ($xin_system['enable_email_notification'] == 1) {
 						// Send mail start
 						$itemplate = $EmailtemplatesModel->where('template_id', 9)->first();
 						$isubject = $itemplate['subject'];
 						$ibody = html_entity_decode($itemplate['message']);
-						$fbody = str_replace(array("{site_name}","{project_name}","{project_due_date}"),array($company_info['company_name'],$title,$end_date),$ibody);
-						foreach($this->request->getPost('assigned_to') as $_staff_id){
+						$fbody = str_replace(array("{site_name}", "{project_name}", "{project_due_date}"), array($company_info['company_name'], $title, $end_date), $ibody);
+						foreach ($this->request->getPost('assigned_to') as $_staff_id) {
 							$staff_info = $UsersModel->where('user_id', $_staff_id)->first();
-							
+
 							if ($company_info != null && $staff_info != null) {
-								timehrm_mail_data($company_info['email'],$company_info['company_name'],$staff_info['email'],$isubject,$fbody);
+								timehrm_mail_data($company_info['email'], $company_info['company_name'], $staff_info['email'], $isubject, $fbody);
 							}
 						}
 						// Send mail end
 					}
-					if($xin_system['enable_sms_notification'] == 1){
+					if ($xin_system['enable_sms_notification'] == 1) {
 						$stemplate = $SmstemplatesModel->where('template_id', 1)->first();
 						$sbody = html_entity_decode($stemplate['message']);
-						foreach($this->request->getPost('assigned_to') as $_staff_id){
+						foreach ($this->request->getPost('assigned_to') as $_staff_id) {
 							$staff_info = $UsersModel->where('user_id', $_staff_id)->first();
-							$fbody = str_replace(array("{firstname}","{project_name}"),array($staff_info['first_name'],$title),$sbody);
-							timehrm_sms_data($staff_info['contact_number'],$fbody);
+							$fbody = str_replace(array("{firstname}", "{project_name}"), array($staff_info['first_name'], $title), $sbody);
+							timehrm_sms_data($staff_info['contact_number'], $fbody);
 						}
 					}
 				} else {
@@ -1079,14 +1120,15 @@ class Projects extends BaseController {
 		}
 	}
 	// |||add record|||
-	public function update_project() {
-			
+	public function update_project()
+	{
+
 		$validation =  \Config\Services::validation();
 		$session = \Config\Services::session();
 		$request = \Config\Services::request();
-		$usession = $session->get('sup_username');	
+		$usession = $session->get('sup_username');
 		if ($this->request->getPost('type') === 'edit_record') {
-			$Return = array('result'=>'', 'error'=>'', 'csrf_hash'=>'');
+			$Return = array('result' => '', 'error' => '', 'csrf_hash' => '');
 			$Return['csrf_hash'] = csrf_hash();
 			// set rules
 			$rules = [
@@ -1121,35 +1163,35 @@ class Projects extends BaseController {
 					]
 				]
 			];
-			if(!$this->validate($rules)){
+			if (!$this->validate($rules)) {
 				$ruleErrors = [
-                    "title" => $validation->getError('title'),
+					"title" => $validation->getError('title'),
 					"client_id" => $validation->getError('client_id'),
 					"start_date" => $validation->getError('start_date'),
 					"end_date" => $validation->getError('end_date'),
 					"summary" => $validation->getError('summary')
-                ];
-				foreach($ruleErrors as $err){
+				];
+				foreach ($ruleErrors as $err) {
 					$Return['error'] = $err;
-					if($Return['error']!=''){
+					if ($Return['error'] != '') {
 						$this->output($Return);
 					}
 				}
 			} else {
-				$title = $this->request->getPost('title',FILTER_SANITIZE_STRING);
-				$start_date = $this->request->getPost('start_date',FILTER_SANITIZE_STRING);
-				$end_date = $this->request->getPost('end_date',FILTER_SANITIZE_STRING);
-				$client_id = $this->request->getPost('client_id',FILTER_SANITIZE_STRING);
-				$summary = $this->request->getPost('summary',FILTER_SANITIZE_STRING);
-				$description = $this->request->getPost('description',FILTER_SANITIZE_STRING);
-				$budget_hours = $this->request->getPost('budget_hours',FILTER_SANITIZE_STRING);
-				$assigned_ids = implode(',',$this->request->getPost('assigned_to',FILTER_SANITIZE_STRING));
-				$associated_goals = implode(',',$this->request->getPost('associated_goals',FILTER_SANITIZE_STRING));
+				$title = $this->request->getPost('title', FILTER_SANITIZE_STRING);
+				$start_date = $this->request->getPost('start_date', FILTER_SANITIZE_STRING);
+				$end_date = $this->request->getPost('end_date', FILTER_SANITIZE_STRING);
+				$client_id = $this->request->getPost('client_id', FILTER_SANITIZE_STRING);
+				$summary = $this->request->getPost('summary', FILTER_SANITIZE_STRING);
+				$description = $this->request->getPost('description', FILTER_SANITIZE_STRING);
+				$budget_hours = $this->request->getPost('budget_hours', FILTER_SANITIZE_STRING);
+				$assigned_ids = implode(',', $this->request->getPost('assigned_to', FILTER_SANITIZE_STRING));
+				$associated_goals = implode(',', $this->request->getPost('associated_goals', FILTER_SANITIZE_STRING));
 				$employee_ids = $assigned_ids;
-				$id = udecode($this->request->getPost('token',FILTER_SANITIZE_STRING));			
+				$id = udecode($this->request->getPost('token', FILTER_SANITIZE_STRING));
 				$UsersModel = new UsersModel();
 				$user_info = $UsersModel->where('user_id', $usession['sup_user_id'])->first();
-				if($user_info['user_type'] == 'staff'){
+				if ($user_info['user_type'] == 'staff') {
 					$company_id = $user_info['company_id'];
 				} else {
 					$company_id = $usession['sup_user_id'];
@@ -1166,8 +1208,8 @@ class Projects extends BaseController {
 					'description'  => $description
 				];
 				$ProjectssModel = new ProjectssModel();
-				$result = $ProjectssModel->update($id,$data);	
-				$Return['csrf_hash'] = csrf_hash();	
+				$result = $ProjectssModel->update($id, $data);
+				$Return['csrf_hash'] = csrf_hash();
 				if ($result == TRUE) {
 					$Return['result'] = lang('Success.ci_project_updated_msg');
 				} else {
@@ -1183,14 +1225,15 @@ class Projects extends BaseController {
 		}
 	}
 	// |||update record|||
-	public function update_project_progress() {
-			
+	public function update_project_progress()
+	{
+
 		$validation =  \Config\Services::validation();
 		$session = \Config\Services::session();
 		$request = \Config\Services::request();
-		$usession = $session->get('sup_username');	
+		$usession = $session->get('sup_username');
 		if ($this->request->getPost('type') === 'edit_record') {
-			$Return = array('result'=>'', 'error'=>'', 'csrf_hash'=>'');
+			$Return = array('result' => '', 'error' => '', 'csrf_hash' => '');
 			$Return['csrf_hash'] = csrf_hash();
 			// set rules
 			$rules = [
@@ -1213,31 +1256,31 @@ class Projects extends BaseController {
 					]
 				]
 			];
-			if(!$this->validate($rules)){
+			if (!$this->validate($rules)) {
 				$ruleErrors = [
-                    "progres_val" => $validation->getError('progres_val'),
+					"progres_val" => $validation->getError('progres_val'),
 					"status" => $validation->getError('status'),
 					"priority" => $validation->getError('priority'),
-                ];
-				foreach($ruleErrors as $err){
+				];
+				foreach ($ruleErrors as $err) {
 					$Return['error'] = $err;
-					if($Return['error']!=''){
+					if ($Return['error'] != '') {
 						$this->output($Return);
 					}
 				}
 			} else {
-				$progres_val = $this->request->getPost('progres_val',FILTER_SANITIZE_STRING);
-				$status = $this->request->getPost('status',FILTER_SANITIZE_STRING);
-				$priority = $this->request->getPost('priority',FILTER_SANITIZE_STRING);
-				$id = udecode($this->request->getPost('token',FILTER_SANITIZE_STRING));
+				$progres_val = $this->request->getPost('progres_val', FILTER_SANITIZE_STRING);
+				$status = $this->request->getPost('status', FILTER_SANITIZE_STRING);
+				$priority = $this->request->getPost('priority', FILTER_SANITIZE_STRING);
+				$id = udecode($this->request->getPost('token', FILTER_SANITIZE_STRING));
 				$data = [
 					'project_progress' => $progres_val,
 					'status'  => $status,
 					'priority'  => $priority
 				];
 				$ProjectssModel = new ProjectssModel();
-				$result = $ProjectssModel->update($id,$data);	
-				$Return['csrf_hash'] = csrf_hash();	
+				$result = $ProjectssModel->update($id, $data);
+				$Return['csrf_hash'] = csrf_hash();
 				if ($result == TRUE) {
 					$Return['result'] = lang('Success.ci_project_status_updated_msg');
 				} else {
@@ -1253,14 +1296,15 @@ class Projects extends BaseController {
 		}
 	}
 	// |||add record|||
-	public function add_note() {
-			
+	public function add_note()
+	{
+
 		$validation =  \Config\Services::validation();
 		$session = \Config\Services::session();
 		$request = \Config\Services::request();
-		$usession = $session->get('sup_username');	
+		$usession = $session->get('sup_username');
 		if ($this->request->getPost('type') === 'add_record') {
-			$Return = array('result'=>'', 'error'=>'', 'csrf_hash'=>'');
+			$Return = array('result' => '', 'error' => '', 'csrf_hash' => '');
 			$Return['csrf_hash'] = csrf_hash();
 			// set rules
 			$rules = [
@@ -1271,26 +1315,26 @@ class Projects extends BaseController {
 					]
 				]
 			];
-			if(!$this->validate($rules)){
+			if (!$this->validate($rules)) {
 				$ruleErrors = [
-                    "description" => $validation->getError('description')
-                ];
-				foreach($ruleErrors as $err){
+					"description" => $validation->getError('description')
+				];
+				foreach ($ruleErrors as $err) {
 					$Return['error'] = $err;
-					if($Return['error']!=''){
+					if ($Return['error'] != '') {
 						$this->output($Return);
 					}
 				}
 			} else {
 				$UsersModel = new UsersModel();
 				$user_info = $UsersModel->where('user_id', $usession['sup_user_id'])->first();
-				if($user_info['user_type'] == 'staff'){
+				if ($user_info['user_type'] == 'staff') {
 					$company_id = $user_info['company_id'];
 				} else {
 					$company_id = $usession['sup_user_id'];
 				}
-				$description = $this->request->getPost('description',FILTER_SANITIZE_STRING);
-				$id = udecode($this->request->getPost('token',FILTER_SANITIZE_STRING));
+				$description = $this->request->getPost('description', FILTER_SANITIZE_STRING);
+				$id = udecode($this->request->getPost('token', FILTER_SANITIZE_STRING));
 				$data = [
 					'company_id' => $company_id,
 					'project_id' => $id,
@@ -1299,8 +1343,8 @@ class Projects extends BaseController {
 					'created_at' => date('d-m-Y h:i:s')
 				];
 				$ProjectnotesModel = new ProjectnotesModel();
-				$result = $ProjectnotesModel->insert($data);	
-				$Return['csrf_hash'] = csrf_hash();	
+				$result = $ProjectnotesModel->insert($data);
+				$Return['csrf_hash'] = csrf_hash();
 				if ($result == TRUE) {
 					$Return['result'] = lang('Success.ci_project_note_added_msg');
 				} else {
@@ -1316,14 +1360,15 @@ class Projects extends BaseController {
 		}
 	}
 	// |||add record|||
-	public function add_bug() {
-			
+	public function add_bug()
+	{
+
 		$validation =  \Config\Services::validation();
 		$session = \Config\Services::session();
 		$request = \Config\Services::request();
-		$usession = $session->get('sup_username');	
+		$usession = $session->get('sup_username');
 		if ($this->request->getPost('type') === 'add_record') {
-			$Return = array('result'=>'', 'error'=>'', 'csrf_hash'=>'');
+			$Return = array('result' => '', 'error' => '', 'csrf_hash' => '');
 			$Return['csrf_hash'] = csrf_hash();
 			// set rules
 			$rules = [
@@ -1334,26 +1379,26 @@ class Projects extends BaseController {
 					]
 				]
 			];
-			if(!$this->validate($rules)){
+			if (!$this->validate($rules)) {
 				$ruleErrors = [
-                    "description" => $validation->getError('description')
-                ];
-				foreach($ruleErrors as $err){
+					"description" => $validation->getError('description')
+				];
+				foreach ($ruleErrors as $err) {
 					$Return['error'] = $err;
-					if($Return['error']!=''){
+					if ($Return['error'] != '') {
 						$this->output($Return);
 					}
 				}
 			} else {
 				$UsersModel = new UsersModel();
 				$user_info = $UsersModel->where('user_id', $usession['sup_user_id'])->first();
-				if($user_info['user_type'] == 'staff'){
+				if ($user_info['user_type'] == 'staff') {
 					$company_id = $user_info['company_id'];
 				} else {
 					$company_id = $usession['sup_user_id'];
 				}
-				$description = $this->request->getPost('description',FILTER_SANITIZE_STRING);
-				$id = udecode($this->request->getPost('token',FILTER_SANITIZE_STRING));
+				$description = $this->request->getPost('description', FILTER_SANITIZE_STRING);
+				$id = udecode($this->request->getPost('token', FILTER_SANITIZE_STRING));
 				$data = [
 					'company_id' => $company_id,
 					'project_id' => $id,
@@ -1362,8 +1407,8 @@ class Projects extends BaseController {
 					'created_at' => date('d-m-Y h:i:s')
 				];
 				$ProjectbugsModel = new ProjectbugsModel();
-				$result = $ProjectbugsModel->insert($data);	
-				$Return['csrf_hash'] = csrf_hash();	
+				$result = $ProjectbugsModel->insert($data);
+				$Return['csrf_hash'] = csrf_hash();
 				if ($result == TRUE) {
 					$Return['result'] = lang('Success.ci_project_bug_added_msg');
 				} else {
@@ -1379,14 +1424,15 @@ class Projects extends BaseController {
 		}
 	}
 	// |||add record|||
-	public function add_timelogs() {
-			
+	public function add_timelogs()
+	{
+
 		$validation =  \Config\Services::validation();
 		$session = \Config\Services::session();
 		$request = \Config\Services::request();
-		$usession = $session->get('sup_username');	
+		$usession = $session->get('sup_username');
 		if ($this->request->getPost('type') === 'add_timelogs') {
-			$Return = array('result'=>'', 'error'=>'', 'csrf_hash'=>'');
+			$Return = array('result' => '', 'error' => '', 'csrf_hash' => '');
 			$Return['csrf_hash'] = csrf_hash();
 			// set rules
 			$rules = [
@@ -1421,45 +1467,45 @@ class Projects extends BaseController {
 					]
 				]
 			];
-			if(!$this->validate($rules)){
+			if (!$this->validate($rules)) {
 				$ruleErrors = [
-                    "start_time" => $validation->getError('start_time'),
+					"start_time" => $validation->getError('start_time'),
 					"end_time" => $validation->getError('end_time'),
 					"start_date" => $validation->getError('start_date'),
 					"end_date" => $validation->getError('end_date'),
 					"memo" => $validation->getError('memo')
-                ];
-				foreach($ruleErrors as $err){
+				];
+				foreach ($ruleErrors as $err) {
 					$Return['error'] = $err;
-					if($Return['error']!=''){
+					if ($Return['error'] != '') {
 						$this->output($Return);
 					}
 				}
 			} else {
 				$UsersModel = new UsersModel();
 				$user_info = $UsersModel->where('user_id', $usession['sup_user_id'])->first();
-				if($user_info['user_type'] == 'staff'){
+				if ($user_info['user_type'] == 'staff') {
 					$company_id = $user_info['company_id'];
 					$employee_id = $usession['sup_user_id'];
 				} else {
 					$company_id = $usession['sup_user_id'];
-					$employee_id = $this->request->getPost('employee_id',FILTER_SANITIZE_STRING);
+					$employee_id = $this->request->getPost('employee_id', FILTER_SANITIZE_STRING);
 				}
-				$start_time = $this->request->getPost('start_time',FILTER_SANITIZE_STRING);
-				$end_time = $this->request->getPost('end_time',FILTER_SANITIZE_STRING);
-				$start_date = $this->request->getPost('start_date',FILTER_SANITIZE_STRING);
-				$end_date = $this->request->getPost('end_date',FILTER_SANITIZE_STRING);
-				$memo = $this->request->getPost('memo',FILTER_SANITIZE_STRING);
-				$id = udecode($this->request->getPost('token',FILTER_SANITIZE_STRING));
+				$start_time = $this->request->getPost('start_time', FILTER_SANITIZE_STRING);
+				$end_time = $this->request->getPost('end_time', FILTER_SANITIZE_STRING);
+				$start_date = $this->request->getPost('start_date', FILTER_SANITIZE_STRING);
+				$end_date = $this->request->getPost('end_date', FILTER_SANITIZE_STRING);
+				$memo = $this->request->getPost('memo', FILTER_SANITIZE_STRING);
+				$id = udecode($this->request->getPost('token', FILTER_SANITIZE_STRING));
 				// total hours
-				$start_time_opt = Time::parse($start_date.' '.$start_time);
-				$end_time_opt    = Time::parse($end_date.' '.$end_time);
+				$start_time_opt = Time::parse($start_date . ' ' . $start_time);
+				$end_time_opt    = Time::parse($end_date . ' ' . $end_time);
 				$diff = $start_time_opt->difference($end_time_opt);
 				$getHours = $diff->getHours();
 				$getMinutes = $diff->getMinutes();
 				$hours = floor($getMinutes / 60);
 				$min = $getMinutes - ($hours * 60);
-				$total_hours = $hours.":".$min;
+				$total_hours = $hours . ":" . $min;
 				$data = [
 					'company_id' => $company_id,
 					'project_id' => $id,
@@ -1473,8 +1519,8 @@ class Projects extends BaseController {
 					'created_at' => date('d-m-Y h:i:s')
 				];
 				$ProjecttimelogsModel = new ProjecttimelogsModel();
-				$result = $ProjecttimelogsModel->insert($data);	
-				$Return['csrf_hash'] = csrf_hash();	
+				$result = $ProjecttimelogsModel->insert($data);
+				$Return['csrf_hash'] = csrf_hash();
 				if ($result == TRUE) {
 					$Return['result'] = lang('Success.ci_timelog_added_msg');
 				} else {
@@ -1490,14 +1536,15 @@ class Projects extends BaseController {
 		}
 	}
 	// |||update record|||
-	public function update_timelog() {
-			
+	public function update_timelog()
+	{
+
 		$validation =  \Config\Services::validation();
 		$session = \Config\Services::session();
 		$request = \Config\Services::request();
-		$usession = $session->get('sup_username');	
+		$usession = $session->get('sup_username');
 		if ($this->request->getPost('type') === 'edit_record') {
-			$Return = array('result'=>'', 'error'=>'', 'csrf_hash'=>'');
+			$Return = array('result' => '', 'error' => '', 'csrf_hash' => '');
 			$Return['csrf_hash'] = csrf_hash();
 			// set rules
 			$rules = [
@@ -1532,45 +1579,45 @@ class Projects extends BaseController {
 					]
 				]
 			];
-			if(!$this->validate($rules)){
+			if (!$this->validate($rules)) {
 				$ruleErrors = [
-                    "start_time" => $validation->getError('start_time'),
+					"start_time" => $validation->getError('start_time'),
 					"end_time" => $validation->getError('end_time'),
 					"start_date" => $validation->getError('start_date'),
 					"end_date" => $validation->getError('end_date'),
 					"memo" => $validation->getError('memo')
-                ];
-				foreach($ruleErrors as $err){
+				];
+				foreach ($ruleErrors as $err) {
 					$Return['error'] = $err;
-					if($Return['error']!=''){
+					if ($Return['error'] != '') {
 						$this->output($Return);
 					}
 				}
 			} else {
 				$UsersModel = new UsersModel();
 				$user_info = $UsersModel->where('user_id', $usession['sup_user_id'])->first();
-				if($user_info['user_type'] == 'staff'){
+				if ($user_info['user_type'] == 'staff') {
 					$company_id = $user_info['company_id'];
 					$employee_id = $usession['sup_user_id'];
 				} else {
 					$company_id = $usession['sup_user_id'];
-					$employee_id = $this->request->getPost('employee_id',FILTER_SANITIZE_STRING);
+					$employee_id = $this->request->getPost('employee_id', FILTER_SANITIZE_STRING);
 				}
-				$start_time = $this->request->getPost('start_time',FILTER_SANITIZE_STRING);
-				$end_time = $this->request->getPost('end_time',FILTER_SANITIZE_STRING);
-				$start_date = $this->request->getPost('start_date',FILTER_SANITIZE_STRING);
-				$end_date = $this->request->getPost('end_date',FILTER_SANITIZE_STRING);
-				$memo = $this->request->getPost('memo',FILTER_SANITIZE_STRING);
-				$id = udecode($this->request->getPost('token',FILTER_SANITIZE_STRING));
+				$start_time = $this->request->getPost('start_time', FILTER_SANITIZE_STRING);
+				$end_time = $this->request->getPost('end_time', FILTER_SANITIZE_STRING);
+				$start_date = $this->request->getPost('start_date', FILTER_SANITIZE_STRING);
+				$end_date = $this->request->getPost('end_date', FILTER_SANITIZE_STRING);
+				$memo = $this->request->getPost('memo', FILTER_SANITIZE_STRING);
+				$id = udecode($this->request->getPost('token', FILTER_SANITIZE_STRING));
 				// total hours
-				$start_time_opt = Time::parse($start_date.' '.$start_time);
-				$end_time_opt    = Time::parse($end_date.' '.$end_time);
+				$start_time_opt = Time::parse($start_date . ' ' . $start_time);
+				$end_time_opt    = Time::parse($end_date . ' ' . $end_time);
 				$diff = $start_time_opt->difference($end_time_opt);
 				$getHours = $diff->getHours();
 				$getMinutes = $diff->getMinutes();
 				$hours = floor($getMinutes / 60);
 				$min = $getMinutes - ($hours * 60);
-				$total_hours = $hours.":".$min;
+				$total_hours = $hours . ":" . $min;
 				$data = [
 					'employee_id'  => $employee_id,
 					'start_time'  => $start_time,
@@ -1581,8 +1628,8 @@ class Projects extends BaseController {
 					'timelogs_memo'  => $memo
 				];
 				$ProjecttimelogsModel = new ProjecttimelogsModel();
-				$result = $ProjecttimelogsModel->update($id,$data);
-				$Return['csrf_hash'] = csrf_hash();	
+				$result = $ProjecttimelogsModel->update($id, $data);
+				$Return['csrf_hash'] = csrf_hash();
 				if ($result == TRUE) {
 					$Return['result'] = lang('Success.ci_timelog_updated_msg');
 				} else {
@@ -1598,14 +1645,15 @@ class Projects extends BaseController {
 		}
 	}
 	// |||add record|||
-	public function add_discussion() {
-			
+	public function add_discussion()
+	{
+
 		$validation =  \Config\Services::validation();
 		$session = \Config\Services::session();
 		$request = \Config\Services::request();
-		$usession = $session->get('sup_username');	
+		$usession = $session->get('sup_username');
 		if ($this->request->getPost('type') === 'add_record') {
-			$Return = array('result'=>'', 'error'=>'', 'csrf_hash'=>'');
+			$Return = array('result' => '', 'error' => '', 'csrf_hash' => '');
 			$Return['csrf_hash'] = csrf_hash();
 			// set rules
 			$rules = [
@@ -1616,26 +1664,26 @@ class Projects extends BaseController {
 					]
 				]
 			];
-			if(!$this->validate($rules)){
+			if (!$this->validate($rules)) {
 				$ruleErrors = [
-                    "description" => $validation->getError('description')
-                ];
-				foreach($ruleErrors as $err){
+					"description" => $validation->getError('description')
+				];
+				foreach ($ruleErrors as $err) {
 					$Return['error'] = $err;
-					if($Return['error']!=''){
+					if ($Return['error'] != '') {
 						$this->output($Return);
 					}
 				}
 			} else {
 				$UsersModel = new UsersModel();
 				$user_info = $UsersModel->where('user_id', $usession['sup_user_id'])->first();
-				if($user_info['user_type'] == 'staff'){
+				if ($user_info['user_type'] == 'staff') {
 					$company_id = $user_info['company_id'];
 				} else {
 					$company_id = $usession['sup_user_id'];
 				}
-				$description = $this->request->getPost('description',FILTER_SANITIZE_STRING);
-				$id = udecode($this->request->getPost('token',FILTER_SANITIZE_STRING));
+				$description = $this->request->getPost('description', FILTER_SANITIZE_STRING);
+				$id = udecode($this->request->getPost('token', FILTER_SANITIZE_STRING));
 				$data = [
 					'company_id' => $company_id,
 					'project_id' => $id,
@@ -1644,8 +1692,8 @@ class Projects extends BaseController {
 					'created_at' => date('d-m-Y h:i:s')
 				];
 				$ProjectdiscussionModel = new ProjectdiscussionModel();
-				$result = $ProjectdiscussionModel->insert($data);	
-				$Return['csrf_hash'] = csrf_hash();	
+				$result = $ProjectdiscussionModel->insert($data);
+				$Return['csrf_hash'] = csrf_hash();
 				if ($result == TRUE) {
 					$Return['result'] = lang('Success.ci_project_discussion_added_msg');
 				} else {
@@ -1661,14 +1709,15 @@ class Projects extends BaseController {
 		}
 	}
 	// |||add record|||
-	public function add_attachment() {
-			
+	public function add_attachment()
+	{
+
 		$validation =  \Config\Services::validation();
 		$session = \Config\Services::session();
 		$request = \Config\Services::request();
 		$usession = $session->get('sup_username');
 		if ($this->request->getPost('type') === 'add_record') {
-			$Return = array('result'=>'', 'error'=>'', 'csrf_hash'=>'');
+			$Return = array('result' => '', 'error' => '', 'csrf_hash' => '');
 			$Return['csrf_hash'] = csrf_hash();
 			// set rules
 			$rules = [
@@ -1686,14 +1735,14 @@ class Projects extends BaseController {
 					]
 				]
 			];
-			if(!$this->validate($rules)){
+			if (!$this->validate($rules)) {
 				$ruleErrors = [
-                    "file_name" => $validation->getError('file_name'),
+					"file_name" => $validation->getError('file_name'),
 					"attachment_file" => $validation->getError('attachment_file')
-                ];
-				foreach($ruleErrors as $err){
+				];
+				foreach ($ruleErrors as $err) {
 					$Return['error'] = $err;
-					if($Return['error']!=''){
+					if ($Return['error'] != '') {
 						$this->output($Return);
 					}
 				}
@@ -1702,12 +1751,12 @@ class Projects extends BaseController {
 				$attachment = $this->request->getFile('attachment_file');
 				$file_name = $attachment->getName();
 				$attachment->move('uploads/project_files/');
-				
-				$file_title = $this->request->getPost('file_name',FILTER_SANITIZE_STRING);
-				$id = udecode($this->request->getPost('token',FILTER_SANITIZE_STRING));
+
+				$file_title = $this->request->getPost('file_name', FILTER_SANITIZE_STRING);
+				$id = udecode($this->request->getPost('token', FILTER_SANITIZE_STRING));
 				$UsersModel = new UsersModel();
 				$user_info = $UsersModel->where('user_id', $usession['sup_user_id'])->first();
-				if($user_info['user_type'] == 'staff'){
+				if ($user_info['user_type'] == 'staff') {
 					$company_id = $user_info['company_id'];
 				} else {
 					$company_id = $usession['sup_user_id'];
@@ -1721,8 +1770,8 @@ class Projects extends BaseController {
 					'created_at' => date('d-m-Y h:i:s')
 				];
 				$ProjectfilesModel = new ProjectfilesModel();
-				$result = $ProjectfilesModel->insert($data);	
-				$Return['csrf_hash'] = csrf_hash();	
+				$result = $ProjectfilesModel->insert($data);
+				$Return['csrf_hash'] = csrf_hash();
 				if ($result == TRUE) {
 					$Return['result'] = lang('Success.ci_project_file_added_msg');
 				} else {
@@ -1730,7 +1779,7 @@ class Projects extends BaseController {
 				}
 				$this->output($Return);
 				exit;
-			}			
+			}
 		} else {
 			$Return['error'] = lang('Main.xin_error_msg');
 			$this->output($Return);
@@ -1738,20 +1787,21 @@ class Projects extends BaseController {
 		}
 	}
 	// update record
-	public function update_project_status() {
-		
-		if($this->request->getVar('xfieldid')) {
+	public function update_project_status()
+	{
+
+		if ($this->request->getVar('xfieldid')) {
 			/* Define return | here result is used to return user data and error for error message */
-			$Return = array('result'=>'', 'error'=>'', 'csrf_hash'=>'');
+			$Return = array('result' => '', 'error' => '', 'csrf_hash' => '');
 			$session = \Config\Services::session();
 			$request = \Config\Services::request();
 			$usession = $session->get('sup_username');
-			$id = $this->request->getVar('xfieldid',FILTER_SANITIZE_STRING);
-			$status = $this->request->getVar('xfieldst',FILTER_SANITIZE_STRING);
+			$id = $this->request->getVar('xfieldid', FILTER_SANITIZE_STRING);
+			$status = $this->request->getVar('xfieldst', FILTER_SANITIZE_STRING);
 			$Return['csrf_hash'] = csrf_hash();
 			$UsersModel = new UsersModel();
 			$user_info = $UsersModel->where('user_id', $usession['sup_user_id'])->first();
-			if($user_info['user_type'] == 'staff'){
+			if ($user_info['user_type'] == 'staff') {
 				$company_id = $user_info['company_id'];
 			} else {
 				$company_id = $usession['sup_user_id'];
@@ -1760,7 +1810,7 @@ class Projects extends BaseController {
 				'status' => $status,
 			];
 			$ProjectssModel = new ProjectssModel();
-			$result = $ProjectssModel->update($id,$data);
+			$result = $ProjectssModel->update($id, $data);
 			if ($result == TRUE) {
 				$Return['result'] = lang('Success.ci_project_status_updated_msg');
 			} else {
@@ -1769,62 +1819,63 @@ class Projects extends BaseController {
 			$this->output($Return);
 		}
 	}
-	public function project_status_chart() {
-		
+	public function project_status_chart()
+	{
+
 		$session = \Config\Services::session();
 		$usession = $session->get('sup_username');
-		if(!$session->has('sup_username')){ 
+		if (!$session->has('sup_username')) {
 			return redirect()->to(site_url('erp/login'));
-		}		
+		}
 		$RolesModel = new RolesModel();
 		$UsersModel = new UsersModel();
 		$SystemModel = new SystemModel();
 		//$ConstantsModel = new ConstantsModel();
 		$ProjectssModel = new ProjectssModel();
 		$user_info = $UsersModel->where('user_id', $usession['sup_user_id'])->first();
-		if($user_info['user_type'] == 'staff'){
-			$get_projects = $ProjectssModel->where('company_id',$user_info['company_id'])->countAllResults();
-			$not_started = $ProjectssModel->where('company_id',$user_info['company_id'])->where('status', 0)->countAllResults();
-			$in_progress = $ProjectssModel->where('company_id',$user_info['company_id'])->where('status', 1)->countAllResults();
-			$completed = $ProjectssModel->where('company_id',$user_info['company_id'])->where('status', 2)->countAllResults();
-			$cancelled = $ProjectssModel->where('company_id',$user_info['company_id'])->where('status', 3)->countAllResults();
-			$hold = $ProjectssModel->where('company_id',$user_info['company_id'])->where('status', 4)->countAllResults();
+		if ($user_info['user_type'] == 'staff') {
+			$get_projects = $ProjectssModel->where('company_id', $user_info['company_id'])->countAllResults();
+			$not_started = $ProjectssModel->where('company_id', $user_info['company_id'])->where('status', 0)->countAllResults();
+			$in_progress = $ProjectssModel->where('company_id', $user_info['company_id'])->where('status', 1)->countAllResults();
+			$completed = $ProjectssModel->where('company_id', $user_info['company_id'])->where('status', 2)->countAllResults();
+			$cancelled = $ProjectssModel->where('company_id', $user_info['company_id'])->where('status', 3)->countAllResults();
+			$hold = $ProjectssModel->where('company_id', $user_info['company_id'])->where('status', 4)->countAllResults();
 		} else {
-			$get_projects = $ProjectssModel->where('company_id',$usession['sup_user_id'])->countAllResults();
-			$not_started = $ProjectssModel->where('company_id',$usession['sup_user_id'])->where('status', 0)->countAllResults();
-			$in_progress = $ProjectssModel->where('company_id',$usession['sup_user_id'])->where('status', 1)->countAllResults();
-			$completed = $ProjectssModel->where('company_id',$usession['sup_user_id'])->where('status', 2)->countAllResults();
-			$cancelled = $ProjectssModel->where('company_id',$usession['sup_user_id'])->where('status', 3)->countAllResults();
-			$hold = $ProjectssModel->where('company_id',$usession['sup_user_id'])->where('status', 4)->countAllResults();
+			$get_projects = $ProjectssModel->where('company_id', $usession['sup_user_id'])->countAllResults();
+			$not_started = $ProjectssModel->where('company_id', $usession['sup_user_id'])->where('status', 0)->countAllResults();
+			$in_progress = $ProjectssModel->where('company_id', $usession['sup_user_id'])->where('status', 1)->countAllResults();
+			$completed = $ProjectssModel->where('company_id', $usession['sup_user_id'])->where('status', 2)->countAllResults();
+			$cancelled = $ProjectssModel->where('company_id', $usession['sup_user_id'])->where('status', 3)->countAllResults();
+			$hold = $ProjectssModel->where('company_id', $usession['sup_user_id'])->where('status', 4)->countAllResults();
 		}
 		/* Define return | here result is used to return user data and error for error message */
-		$Return = array('not_started'=>'', 'in_progress'=>'','completed'=>'', 'cancelled'=>'','hold'=>'', 'not_started_lb'=>'', 'in_progress_lb'=>'','completed_lb'=>'', 'cancelled_lb'=>'','hold_lb'=>'',);
+		$Return = array('not_started' => '', 'in_progress' => '', 'completed' => '', 'cancelled' => '', 'hold' => '', 'not_started_lb' => '', 'in_progress_lb' => '', 'completed_lb' => '', 'cancelled_lb' => '', 'hold_lb' => '',);
 		$total = $not_started + $in_progress + $completed + $cancelled + $hold;;
-		if($not_started > 0) {
+		if ($not_started > 0) {
 			$not_started = $not_started / $get_projects * 100;
 			$not_started = number_format((float)$not_started, 1, '.', '');
 		} else {
 			$not_started = $not_started;
 		}
-		if($in_progress > 0) {
+		if ($in_progress > 0) {
 			$in_progress = $in_progress / $get_projects * 100;
 			$in_progress = number_format((float)$in_progress, 1, '.', '');
 		} else {
 			$in_progress = $in_progress;
 		}
-		if($completed > 0) {
+		if ($completed > 0) {
 			$completed = $completed / $get_projects * 100;
 			$completed = number_format((float)$completed, 1, '.', '');
 		} else {
 			$completed = $completed;
 		}
-		if($cancelled > 0) {
+		if ($cancelled > 0) {
 			$cancelled = $cancelled / $get_projects * 100;
 			$cancelled = number_format((float)$cancelled, 1, '.', '');
 		} else {
 			$cancelled = $cancelled;
 		}
-		if($hold > 0) {
+		if ($hold > 0) {
 			$hold = $hold / $get_projects * 100;
 			$hold = number_format((float)$hold, 1, '.', '');
 		} else {
@@ -1850,36 +1901,37 @@ class Projects extends BaseController {
 		$this->output($Return);
 		exit;
 	}
-	public function staff_project_status_chart() {
-		
+	public function staff_project_status_chart()
+	{
+
 		$session = \Config\Services::session();
 		$usession = $session->get('sup_username');
-		if(!$session->has('sup_username')){ 
+		if (!$session->has('sup_username')) {
 			return redirect()->to(site_url('erp/login'));
-		}		
+		}
 		$RolesModel = new RolesModel();
 		$UsersModel = new UsersModel();
 		$SystemModel = new SystemModel();
 		//$ConstantsModel = new ConstantsModel();
 		$ProjectssModel = new ProjectssModel();
 		$user_info = $UsersModel->where('user_id', $usession['sup_user_id'])->first();
-		if($user_info['user_type'] == 'staff'){
-			$get_projects = $ProjectssModel->where('company_id',$user_info['company_id'])->countAllResults();
-			$not_started = $ProjectssModel->where('company_id',$user_info['company_id'])->where('status', 0)->countAllResults();
-			$in_progress = $ProjectssModel->where('company_id',$user_info['company_id'])->where('status', 1)->countAllResults();
-			$completed = $ProjectssModel->where('company_id',$user_info['company_id'])->where('status', 2)->countAllResults();
-			$cancelled = $ProjectssModel->where('company_id',$user_info['company_id'])->where('status', 3)->countAllResults();
-			$hold = $ProjectssModel->where('company_id',$user_info['company_id'])->where('status', 4)->countAllResults();
+		if ($user_info['user_type'] == 'staff') {
+			$get_projects = $ProjectssModel->where('company_id', $user_info['company_id'])->countAllResults();
+			$not_started = $ProjectssModel->where('company_id', $user_info['company_id'])->where('status', 0)->countAllResults();
+			$in_progress = $ProjectssModel->where('company_id', $user_info['company_id'])->where('status', 1)->countAllResults();
+			$completed = $ProjectssModel->where('company_id', $user_info['company_id'])->where('status', 2)->countAllResults();
+			$cancelled = $ProjectssModel->where('company_id', $user_info['company_id'])->where('status', 3)->countAllResults();
+			$hold = $ProjectssModel->where('company_id', $user_info['company_id'])->where('status', 4)->countAllResults();
 		} else {
-			$get_projects = $ProjectssModel->where('company_id',$usession['sup_user_id'])->countAllResults();
-			$not_started = $ProjectssModel->where('company_id',$usession['sup_user_id'])->where('status', 0)->countAllResults();
-			$in_progress = $ProjectssModel->where('company_id',$usession['sup_user_id'])->where('status', 1)->countAllResults();
-			$completed = $ProjectssModel->where('company_id',$usession['sup_user_id'])->where('status', 2)->countAllResults();
-			$cancelled = $ProjectssModel->where('company_id',$usession['sup_user_id'])->where('status', 3)->countAllResults();
-			$hold = $ProjectssModel->where('company_id',$usession['sup_user_id'])->where('status', 4)->countAllResults();
+			$get_projects = $ProjectssModel->where('company_id', $usession['sup_user_id'])->countAllResults();
+			$not_started = $ProjectssModel->where('company_id', $usession['sup_user_id'])->where('status', 0)->countAllResults();
+			$in_progress = $ProjectssModel->where('company_id', $usession['sup_user_id'])->where('status', 1)->countAllResults();
+			$completed = $ProjectssModel->where('company_id', $usession['sup_user_id'])->where('status', 2)->countAllResults();
+			$cancelled = $ProjectssModel->where('company_id', $usession['sup_user_id'])->where('status', 3)->countAllResults();
+			$hold = $ProjectssModel->where('company_id', $usession['sup_user_id'])->where('status', 4)->countAllResults();
 		}
 		/* Define return | here result is used to return user data and error for error message */
-		$Return = array('not_started'=>'', 'in_progress'=>'','completed'=>'', 'cancelled'=>'','hold'=>'', 'not_started_lb'=>'', 'in_progress_lb'=>'','completed_lb'=>'', 'cancelled_lb'=>'','hold_lb'=>'',);
+		$Return = array('not_started' => '', 'in_progress' => '', 'completed' => '', 'cancelled' => '', 'hold' => '', 'not_started_lb' => '', 'in_progress_lb' => '', 'completed_lb' => '', 'cancelled_lb' => '', 'hold_lb' => '',);
 		// not_started
 		$Return['not_started_lb'] = lang('Projects.xin_not_started');
 		$Return['not_started'] = $not_started;
@@ -1899,27 +1951,28 @@ class Projects extends BaseController {
 		$this->output($Return);
 		exit;
 	}
-	public function client_project_status_chart() {
-		
+	public function client_project_status_chart()
+	{
+
 		$session = \Config\Services::session();
 		$usession = $session->get('sup_username');
-		if(!$session->has('sup_username')){ 
+		if (!$session->has('sup_username')) {
 			return redirect()->to(site_url('erp/login'));
-		}		
+		}
 		$RolesModel = new RolesModel();
 		$UsersModel = new UsersModel();
 		$SystemModel = new SystemModel();
 		//$ConstantsModel = new ConstantsModel();
 		$ProjectssModel = new ProjectssModel();
 		$user_info = $UsersModel->where('user_id', $usession['sup_user_id'])->first();
-		$get_projects = $ProjectssModel->where('client_id',$usession['sup_user_id'])->countAllResults();
-		$not_started = $ProjectssModel->where('client_id',$usession['sup_user_id'])->where('status', 0)->countAllResults();
-		$in_progress = $ProjectssModel->where('client_id',$usession['sup_user_id'])->where('status', 1)->countAllResults();
-		$completed = $ProjectssModel->where('client_id',$usession['sup_user_id'])->where('status', 2)->countAllResults();
-		$cancelled = $ProjectssModel->where('client_id',$usession['sup_user_id'])->where('status', 3)->countAllResults();
-		$hold = $ProjectssModel->where('client_id',$usession['sup_user_id'])->where('status', 4)->countAllResults();
+		$get_projects = $ProjectssModel->where('client_id', $usession['sup_user_id'])->countAllResults();
+		$not_started = $ProjectssModel->where('client_id', $usession['sup_user_id'])->where('status', 0)->countAllResults();
+		$in_progress = $ProjectssModel->where('client_id', $usession['sup_user_id'])->where('status', 1)->countAllResults();
+		$completed = $ProjectssModel->where('client_id', $usession['sup_user_id'])->where('status', 2)->countAllResults();
+		$cancelled = $ProjectssModel->where('client_id', $usession['sup_user_id'])->where('status', 3)->countAllResults();
+		$hold = $ProjectssModel->where('client_id', $usession['sup_user_id'])->where('status', 4)->countAllResults();
 		/* Define return | here result is used to return user data and error for error message */
-		$Return = array('not_started'=>'', 'in_progress'=>'','completed'=>'', 'cancelled'=>'','hold'=>'', 'not_started_lb'=>'', 'in_progress_lb'=>'','completed_lb'=>'', 'cancelled_lb'=>'','hold_lb'=>'',);
+		$Return = array('not_started' => '', 'in_progress' => '', 'completed' => '', 'cancelled' => '', 'hold' => '', 'not_started_lb' => '', 'in_progress_lb' => '', 'completed_lb' => '', 'cancelled_lb' => '', 'hold_lb' => '',);
 		// not_started
 		$Return['not_started_lb'] = lang('Projects.xin_not_started');
 		$Return['not_started'] = $not_started;
@@ -1939,32 +1992,33 @@ class Projects extends BaseController {
 		$this->output($Return);
 		exit;
 	}
-	public function projects_priority_chart() {
-		
+	public function projects_priority_chart()
+	{
+
 		$session = \Config\Services::session();
 		$usession = $session->get('sup_username');
-		if(!$session->has('sup_username')){ 
+		if (!$session->has('sup_username')) {
 			return redirect()->to(site_url('erp/login'));
-		}		
+		}
 		$RolesModel = new RolesModel();
 		$UsersModel = new UsersModel();
-		$SystemModel = new SystemModel();		
+		$SystemModel = new SystemModel();
 		$ProjectssModel = new ProjectssModel();
 		$user_info = $UsersModel->where('user_id', $usession['sup_user_id'])->first();
-		if($user_info['user_type'] == 'staff'){
-			$highest = $ProjectssModel->where('company_id',$user_info['company_id'])->where('priority', 1)->countAllResults();
-			$high = $ProjectssModel->where('company_id',$user_info['company_id'])->where('priority', 2)->countAllResults();
-			$normal = $ProjectssModel->where('company_id',$user_info['company_id'])->where('priority', 3)->countAllResults();
-			$low = $ProjectssModel->where('company_id',$user_info['company_id'])->where('priority', 4)->countAllResults();
+		if ($user_info['user_type'] == 'staff') {
+			$highest = $ProjectssModel->where('company_id', $user_info['company_id'])->where('priority', 1)->countAllResults();
+			$high = $ProjectssModel->where('company_id', $user_info['company_id'])->where('priority', 2)->countAllResults();
+			$normal = $ProjectssModel->where('company_id', $user_info['company_id'])->where('priority', 3)->countAllResults();
+			$low = $ProjectssModel->where('company_id', $user_info['company_id'])->where('priority', 4)->countAllResults();
 		} else {
-			$highest = $ProjectssModel->where('company_id',$usession['sup_user_id'])->where('priority', 1)->countAllResults();
-			$high = $ProjectssModel->where('company_id',$usession['sup_user_id'])->where('priority', 2)->countAllResults();
-			$normal = $ProjectssModel->where('company_id',$usession['sup_user_id'])->where('priority', 3)->countAllResults();
-			$low = $ProjectssModel->where('company_id',$usession['sup_user_id'])->where('priority', 4)->countAllResults();
+			$highest = $ProjectssModel->where('company_id', $usession['sup_user_id'])->where('priority', 1)->countAllResults();
+			$high = $ProjectssModel->where('company_id', $usession['sup_user_id'])->where('priority', 2)->countAllResults();
+			$normal = $ProjectssModel->where('company_id', $usession['sup_user_id'])->where('priority', 3)->countAllResults();
+			$low = $ProjectssModel->where('company_id', $usession['sup_user_id'])->where('priority', 4)->countAllResults();
 		}
 		/* Define return | here result is used to return user data and error for error message */
-		$Return = array('highest'=>'','high'=>'','normal'=>'','low'=>'','highest_lb'=>'','high_lb'=>'','normal_lb'=>'','low_lb'=>'');
-		
+		$Return = array('highest' => '', 'high' => '', 'normal' => '', 'low' => '', 'highest_lb' => '', 'high_lb' => '', 'normal_lb' => '', 'low_lb' => '');
+
 		// highest
 		$Return['highest_lb'] = lang('Projects.xin_highest');
 		$Return['highest'] = $highest;
@@ -1985,29 +2039,30 @@ class Projects extends BaseController {
 	{
 		$session = \Config\Services::session();
 		$request = \Config\Services::request();
-		if(!$session->has('sup_username')){ 
+		if (!$session->has('sup_username')) {
 			return redirect()->to(site_url('erp/login'));
 		}
 		$id = $request->getGet('field_id');
 		$data = [
-				'field_id' => $id,
-			];
-		if($session->has('sup_username')){
+			'field_id' => $id,
+		];
+		if ($session->has('sup_username')) {
 			return view('erp/projectss/dialog_timelog', $data);
 		} else {
 			return redirect()->to(site_url('erp/login'));
 		}
 	}
 	// delete record
-	public function delete_project() {
-		
-		if($this->request->getPost('type')=='delete_record') {
+	public function delete_project()
+	{
+
+		if ($this->request->getPost('type') == 'delete_record') {
 			/* Define return | here result is used to return user data and error for error message */
-			$Return = array('result'=>'', 'error'=>'', 'csrf_hash'=>'');
+			$Return = array('result' => '', 'error' => '', 'csrf_hash' => '');
 			$session = \Config\Services::session();
 			$request = \Config\Services::request();
 			$usession = $session->get('sup_username');
-			$id = udecode($this->request->getPost('_token',FILTER_SANITIZE_STRING));
+			$id = udecode($this->request->getPost('_token', FILTER_SANITIZE_STRING));
 			$Return['csrf_hash'] = csrf_hash();
 			$ProjectssModel = new ProjectssModel();
 			$result = $ProjectssModel->where('project_id', $id)->delete($id);
@@ -2020,15 +2075,16 @@ class Projects extends BaseController {
 		}
 	}
 	// delete record
-	public function delete_project_note() {
-		
-		if($this->request->getVar('field_id')) {
+	public function delete_project_note()
+	{
+
+		if ($this->request->getVar('field_id')) {
 			/* Define return | here result is used to return user data and error for error message */
-			$Return = array('result'=>'', 'error'=>'', 'csrf_hash'=>'');
+			$Return = array('result' => '', 'error' => '', 'csrf_hash' => '');
 			$session = \Config\Services::session();
 			$request = \Config\Services::request();
 			$usession = $session->get('sup_username');
-			$id = $this->request->getVar('field_id',FILTER_SANITIZE_STRING);
+			$id = $this->request->getVar('field_id', FILTER_SANITIZE_STRING);
 			$Return['csrf_hash'] = csrf_hash();
 			$ProjectnotesModel = new ProjectnotesModel();
 			$result = $ProjectnotesModel->where('project_note_id', $id)->delete($id);
@@ -2041,15 +2097,16 @@ class Projects extends BaseController {
 		}
 	}
 	// delete record
-	public function delete_project_bug() {
-		
-		if($this->request->getVar('field_id')) {
+	public function delete_project_bug()
+	{
+
+		if ($this->request->getVar('field_id')) {
 			/* Define return | here result is used to return user data and error for error message */
-			$Return = array('result'=>'', 'error'=>'', 'csrf_hash'=>'');
+			$Return = array('result' => '', 'error' => '', 'csrf_hash' => '');
 			$session = \Config\Services::session();
 			$request = \Config\Services::request();
 			$usession = $session->get('sup_username');
-			$id = $this->request->getVar('field_id',FILTER_SANITIZE_STRING);
+			$id = $this->request->getVar('field_id', FILTER_SANITIZE_STRING);
 			$Return['csrf_hash'] = csrf_hash();
 			$ProjectbugsModel = new ProjectbugsModel();
 			$result = $ProjectbugsModel->where('project_bug_id', $id)->delete($id);
@@ -2062,15 +2119,16 @@ class Projects extends BaseController {
 		}
 	}
 	// delete record
-	public function delete_project_discussion() {
-		
-		if($this->request->getVar('field_id')) {
+	public function delete_project_discussion()
+	{
+
+		if ($this->request->getVar('field_id')) {
 			/* Define return | here result is used to return user data and error for error message */
-			$Return = array('result'=>'', 'error'=>'', 'csrf_hash'=>'');
+			$Return = array('result' => '', 'error' => '', 'csrf_hash' => '');
 			$session = \Config\Services::session();
 			$request = \Config\Services::request();
 			$usession = $session->get('sup_username');
-			$id = $this->request->getVar('field_id',FILTER_SANITIZE_STRING);
+			$id = $this->request->getVar('field_id', FILTER_SANITIZE_STRING);
 			$Return['csrf_hash'] = csrf_hash();
 			$ProjectdiscussionModel = new ProjectdiscussionModel();
 			$result = $ProjectdiscussionModel->where('project_discussion_id', $id)->delete($id);
@@ -2083,15 +2141,16 @@ class Projects extends BaseController {
 		}
 	}
 	// delete record
-	public function delete_timelog() {
-		
-		if($this->request->getPost('type')=='delete_record') {
+	public function delete_timelog()
+	{
+
+		if ($this->request->getPost('type') == 'delete_record') {
 			/* Define return | here result is used to return user data and error for error message */
-			$Return = array('result'=>'', 'error'=>'', 'csrf_hash'=>'');
+			$Return = array('result' => '', 'error' => '', 'csrf_hash' => '');
 			$session = \Config\Services::session();
 			$request = \Config\Services::request();
 			$usession = $session->get('sup_username');
-			$id = udecode($this->request->getPost('_token',FILTER_SANITIZE_STRING));
+			$id = udecode($this->request->getPost('_token', FILTER_SANITIZE_STRING));
 			$Return['csrf_hash'] = csrf_hash();
 			$ProjecttimelogsModel = new ProjecttimelogsModel();
 			$result = $ProjecttimelogsModel->where('timelogs_id', $id)->delete($id);
@@ -2104,15 +2163,16 @@ class Projects extends BaseController {
 		}
 	}
 	// delete record
-	public function delete_project_file() {
-		
-		if($this->request->getVar('field_id')) {
+	public function delete_project_file()
+	{
+
+		if ($this->request->getVar('field_id')) {
 			/* Define return | here result is used to return user data and error for error message */
-			$Return = array('result'=>'', 'error'=>'', 'csrf_hash'=>'');
+			$Return = array('result' => '', 'error' => '', 'csrf_hash' => '');
 			$session = \Config\Services::session();
 			$request = \Config\Services::request();
 			$usession = $session->get('sup_username');
-			$id = $this->request->getVar('field_id',FILTER_SANITIZE_STRING);
+			$id = $this->request->getVar('field_id', FILTER_SANITIZE_STRING);
 			$Return['csrf_hash'] = csrf_hash();
 			$ProjectfilesModel = new ProjectfilesModel();
 			$result = $ProjectfilesModel->where('project_file_id', $id)->delete($id);
@@ -2123,5 +2183,67 @@ class Projects extends BaseController {
 			}
 			$this->output($Return);
 		}
+	}
+
+	private function teamAvatarGrid(array $userIds): string
+	{
+		$UsersModel = new \App\Models\UsersModel();
+		$base_url   = base_url();
+		$avatars    = [];
+
+		foreach ($userIds as $uid) {
+			$uid = trim($uid);
+			if (empty($uid)) continue;
+			$u = $UsersModel->find($uid);
+			if (!$u) continue;
+
+			$photo = $u['profile_photo'] ?? '';
+			$name  = trim(($u['first_name'] ?? '') . ' ' . ($u['last_name'] ?? ''));
+
+			if (empty($photo) || in_array($photo, ['default.png', 'default/perbaiki_profilmu2.jpg'])) {
+				$src = 'https://ui-avatars.com/api/?name=' . urlencode($name) . '&background=random&color=fff&rounded=true&size=36';
+			} elseif (strpos($photo, 'http') === 0) {
+				$src = $photo;
+			} else {
+				$src = $base_url . '/uploads/users/thumb/' . $photo;
+			}
+
+			$avatars[] = [
+				'src'  => $src,
+				'name' => $name,
+			];
+		}
+
+		if (empty($avatars)) return '<span class="text-muted">-</span>';
+
+		$visible = array_slice($avatars, 0, 3);
+		$hidden  = array_slice($avatars, 3);
+		$uid_key = 'tg_' . uniqid();
+
+		$html = '<div class="team-grid">';
+
+		// 3 avatar pertama selalu tampil
+		foreach ($visible as $a) {
+			$html .= '<img src="' . $a['src'] . '" title="' . htmlspecialchars($a['name'], ENT_QUOTES) . '" '
+				. 'onerror="this.src=\'https://ui-avatars.com/api/?name=' . urlencode($a['name']) . '&background=random&color=fff&rounded=true&size=36\'" '
+				. 'class="team-grid-avatar">';
+		}
+
+		// Sisanya hide dulu
+		if (!empty($hidden)) {
+			$html .= '<span class="team-hidden" id="' . $uid_key . '">';
+			foreach ($hidden as $a) {
+				$html .= '<img src="' . $a['src'] . '" title="' . htmlspecialchars($a['name'], ENT_QUOTES) . '" '
+					. 'onerror="this.src=\'https://ui-avatars.com/api/?name=' . urlencode($a['name']) . '&background=random&color=fff&rounded=true&size=36\'" '
+					. 'class="team-grid-avatar">';
+			}
+			$html .= '</span>';
+
+			$count = count($hidden);
+			$html .= '<span class="team-toggle-btn" onclick="toggleTeam(\'' . $uid_key . '\', this)" data-count="+' . $count . '">+' . $count . '</span>';
+		}
+
+		$html .= '</div>';
+		return $html;
 	}
 }

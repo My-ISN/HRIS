@@ -28,6 +28,13 @@ class App_version extends BaseController
             return redirect()->to(site_url('erp/desk'));
         }
 
+        if ($user_info['user_type'] != 'company') {
+            if (!in_array('mobile_app1', staff_role_resource())) {
+                $session->setFlashdata('unauthorized_module', lang('Dashboard.xin_error_unauthorized_module'));
+                return redirect()->to(site_url('erp/desk'));
+            }
+        }
+
         $xin_system = $SystemModel->where('setting_id', 1)->first();
         $data['title'] = 'Manajemen Versi Aplikasi | ' . $xin_system['application_name'];
         $data['path_url'] = 'app_versions';
@@ -48,6 +55,19 @@ class App_version extends BaseController
 
         if (!$session->has('sup_username')) {
             return redirect()->to(site_url('erp/login'));
+        }
+        $UsersModel = new UsersModel();
+        $user_info = $UsersModel->where('user_id', $usession['sup_user_id'])->first();
+        if ($user_info['user_type'] != 'company' && $user_info['user_type'] != 'staff') {
+            $Return['error'] = lang('Dashboard.xin_error_unauthorized_module');
+            return $this->response->setJSON($Return);
+        }
+
+        if ($user_info['user_type'] != 'company') {
+            if (!in_array('mobile_app2', staff_role_resource())) {
+                $Return['error'] = lang('Dashboard.xin_error_unauthorized_module');
+                return $this->response->setJSON($Return);
+            }
         }
 
         if ($this->request->getPost('type') === 'add_record') {
@@ -162,6 +182,20 @@ class App_version extends BaseController
     public function delete_version()
     {
         if ($this->request->getPost('_method') == 'DELETE') {
+            $session = \Config\Services::session();
+            $usession = $session->get('sup_username');
+            $UsersModel = new UsersModel();
+            $user_info = $UsersModel->where('user_id', $usession['sup_user_id'])->first();
+            if ($user_info['user_type'] != 'company' && $user_info['user_type'] != 'staff') {
+                return $this->response->setJSON(['error' => lang('Dashboard.xin_error_unauthorized_module'), 'csrf_hash' => csrf_hash()]);
+            }
+
+            if ($user_info['user_type'] != 'company') {
+                if (!in_array('mobile_app3', staff_role_resource())) {
+                    return $this->response->setJSON(['error' => lang('Dashboard.xin_error_unauthorized_module'), 'csrf_hash' => csrf_hash()]);
+                }
+            }
+
             $id = udecode($this->request->getPost('_token'));
             $AppVersionModel = new AppVersionModel();
             $record = $AppVersionModel->find($id);

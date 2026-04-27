@@ -12,7 +12,7 @@ class TasksModel extends Model
 	protected $primaryKey = 'task_id';
 
 	// get all fields of table
-	protected $allowedFields = ['task_id', 'company_id', 'project_id', 'task_name', 'assigned_to', 'associated_goals', 'start_date', 'end_date', 'task_hour', 'task_progress', 'summary', 'description', 'task_status', 'task_note', 'created_by', 'created_at', 'current_worker'];
+	protected $allowedFields = ['task_id', 'company_id', 'project_id', 'task_name', 'assigned_to', 'task_assignees', 'associated_goals', 'start_date', 'end_date', 'task_hour', 'task_progress', 'summary', 'description', 'task_status', 'task_note', 'created_by', 'created_at', 'current_worker'];
 
 	protected $validationRules = [];
 	protected $validationMessages = [];

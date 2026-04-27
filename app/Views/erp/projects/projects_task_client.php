@@ -132,7 +132,7 @@ $get_animate ='';
                 <th><?php echo lang('Dashboard.xin_title');?></th>
                 <th><i class="fa fa-user"></i> <?php echo lang('Projects.xin_project_users');?></th>
                 <th><i class="fa fa-calendar"></i> <?php echo lang('Projects.xin_start_date');?></th>
-                <th><i class="fa fa-calendar"></i> <?php echo lang('Projects.xin_end_date');?></th>
+                <th><i class="fa fa-calendar"></i> Sisa Hari</th>
                 <th><?php echo lang('Projects.xin_project');?></th>
                 <th><?php echo lang('Projects.dashboard_xin_progress');?></th>
               </tr>

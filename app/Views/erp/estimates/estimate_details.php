@@ -15,38 +15,25 @@ $ProjectsModel       = new ProjectsModel();
 $ConstantsModel      = new ConstantsModel();
 $EstimatesitemsModel = new EstimatesitemsModel();
 
-// Ambil session dan data user yang login
 $session   = \Config\Services::session();
 $usession  = $session->get('sup_username');
 $segment_id = $request->uri->getSegment(3);
 $user_info  = $UsersModel->where('user_id', $usession['sup_user_id'])->first();
 
-// Decode segment menjadi ID estimate
 $invoice_id = udecode($segment_id);
 
-// Ambil pengaturan sistem dan info perusahaan
 $xin_system       = erp_company_settings();
 $inv_company_info = $UsersModel->where('user_id', $xin_system['company_id'])->first();
 
-// Ambil data estimate berdasarkan ID
 $result = $EstimatesModel->where('estimate_id', $invoice_id)->first();
 
-// 1) Ganti `user_id` → `client_id`
-// 2) Buat sistem untuk mencari nama client berdasarkan `client_id`
 $client_data = $UsersModel->where('user_id', $result['client_id'])->first();
-if ($client_data) {
-  $client_name = trim($client_data['first_name'] . ' ' . $client_data['last_name']);
-} else {
-  $client_name = '--';
-}
+$client_name = $client_data ? trim($client_data['first_name'] . ' ' . $client_data['last_name']) : '--';
 
-// Ambil item-item di dalam estimate
 $invoice_items = $EstimatesitemsModel->where('estimate_id', $invoice_id)->findAll();
 
-// Ambil setting ERP
 $ci_erp_settings = $SystemModel->where('setting_id', 1)->first();
 
-// (Opsional) Siapkan data status
 if ($result['status'] == 0) {
   $status = '<span class="badge badge-light-primary">' . lang('Main.xin_estimated') . '</span>';
 } else if ($result['status'] == 1) {
@@ -55,33 +42,87 @@ if ($result['status'] == 0) {
   $status = '<span class="badge badge-light-danger">' . lang('Projects.xin_project_cancelled') . '</span>';
 }
 
-// (Opsional) Metode pembayaran
-$_payment_method = $ConstantsModel
-  ->where('type', 'payment_method')
-  ->where('constants_id', $result['payment_method'])
-  ->first();
+$_payment_method = $ConstantsModel->where('type','payment_method')->where('constants_id',$result['payment_method'])->first();
+$ipayment_method = $_payment_method ? $_payment_method['category_name'] : '--';
 
-if ($_payment_method) {
-  $ipayment_method = $_payment_method['category_name'];
-} else {
-  $ipayment_method = '--';
+// ── Timelog summary (hari ini & bulan ini) ────────────────────────────────
+$ProjecttimelogsModel = new \App\Models\ProjecttimelogsModel();
+$employee_id = $usession['sup_user_id'];
+$today       = date('Y-m-d');
+$month_start = date('Y-m-01');
+$month_end   = date('Y-m-t');
+
+$hours_today = $ProjecttimelogsModel
+    ->selectSum('total_hours')
+    ->where('employee_id', $employee_id)
+    ->where('start_date', $today)
+    ->first()['total_hours'] ?? 0;
+
+$hours_month = $ProjecttimelogsModel
+    ->selectSum('total_hours')
+    ->where('employee_id', $employee_id)
+    ->where('start_date >=', $month_start)
+    ->where('start_date <=', $month_end)
+    ->first()['total_hours'] ?? 0;
+
+function formatHoursDetail($decimal) {
+    $h = floor($decimal);
+    $m = round(($decimal - $h) * 60);
+    if ($h > 0 && $m > 0) return "{$h}j {$m}m";
+    if ($h > 0) return "{$h} jam";
+    return "{$m} menit";
 }
+$today_label = formatHoursDetail((float)$hours_today);
+$month_label = formatHoursDetail((float)$hours_month);
 ?>
 
 <div class="row justify-content-md-center print-invoice">
   <div class="col-md-10">
     <div class="container">
+
+      <!-- ── Summary Jam Produktif ──────────────────────────────────────── -->
+      <div class="row mb-3">
+        <div class="col-md-4 col-sm-6 mb-2">
+          <div class="card" style="border-left:4px solid #6366f1;border-radius:10px">
+            <div class="card-body py-3 px-3">
+              <div style="font-size:11px;font-weight:700;color:#94a3b8;text-transform:uppercase;letter-spacing:.5px;margin-bottom:4px">
+                <i class="feather icon-clock mr-1" style="color:#6366f1"></i> Jam Produktif Hari Ini
+              </div>
+              <div id="summary-today" style="font-size:24px;font-weight:800;color:#6366f1"><?= $today_label ?></div>
+              <div style="font-size:11px;color:#94a3b8"><?= date('d M Y') ?></div>
+            </div>
+          </div>
+        </div>
+        <div class="col-md-4 col-sm-6 mb-2">
+          <div class="card" style="border-left:4px solid #10b981;border-radius:10px">
+            <div class="card-body py-3 px-3">
+              <div style="font-size:11px;font-weight:700;color:#94a3b8;text-transform:uppercase;letter-spacing:.5px;margin-bottom:4px">
+                <i class="feather icon-calendar mr-1" style="color:#10b981"></i> Jam Produktif Bulan Ini
+              </div>
+              <div id="summary-month" style="font-size:24px;font-weight:800;color:#10b981"><?= $month_label ?></div>
+              <div style="font-size:11px;color:#94a3b8"><?= date('M Y') ?></div>
+            </div>
+          </div>
+        </div>
+        <div class="col-md-4 col-sm-6 mb-2">
+          <div class="card" style="border-left:4px solid #f59e0b;border-radius:10px">
+            <div class="card-body py-3 px-3">
+              <div style="font-size:11px;font-weight:700;color:#94a3b8;text-transform:uppercase;letter-spacing:.5px;margin-bottom:4px">
+                <i class="feather icon-list mr-1" style="color:#f59e0b"></i> Total Task Work Log Ini
+              </div>
+              <div style="font-size:24px;font-weight:800;color:#f59e0b"><?= count($invoice_items) ?></div>
+              <div style="font-size:11px;color:#94a3b8">task</div>
+            </div>
+          </div>
+        </div>
+      </div>
+      <!-- ── End Summary ───────────────────────────────────────────────── -->
+
       <div>
         <div class="card" id="printTable">
           <div class="card-header">
-            <!-- Tampilkan client_id (jika diperlukan) -->
             <p>Client ID: <?= $result['client_id']; ?></p>
-
-            <?php
-            // Hitung jumlah work log (item) yang ada
-            $total_logs = count($invoice_items);
-            ?>
-            <!-- Nama client + jumlah work log -->
+            <?php $total_logs = count($invoice_items); ?>
             <h5>
               <?= esc($client_name); ?>
               <strong>(<?= $total_logs; ?> Work Log<?= $total_logs !== 1 ? 's' : ''; ?>)</strong>
@@ -89,43 +130,27 @@ if ($_payment_method) {
           </div>
 
           <div class="card-body">
-            <!-- 
-              Bagian detail lain (logo perusahaan, dsb.) bisa dihapus atau disembunyikan 
-              sesuai kebutuhan. Pastikan "view work log" tidak terhapus total.
-            -->
-
-            <!-- Bagian untuk menampilkan item (deskripsi pekerjaan atau log) -->
             <div class="table-responsive">
               <table class="table invoice-detail-table">
                 <thead>
                   <tr class="thead-default">
-                    <th>No</th> <!-- Kolom nomor -->
+                    <th>No</th>
                     <th><?= lang('Main.xin_description'); ?></th>
                   </tr>
                 </thead>
                 <tbody>
-                  <?php
-                  $i = 1; // Mulai hitungan dari 1
-                  foreach ($invoice_items as $item) {
-                  ?>
+                  <?php $i = 1; foreach ($invoice_items as $item): ?>
                     <tr>
-                      <td><?= $i; ?></td> <!-- Tampilkan nomor urut -->
-                      <td>
-                        <h6><?= $item['item_name']; ?></h6>
-                      </td>
+                      <td><?= $i; ?></td>
+                      <td><h6><?= $item['item_name']; ?></h6></td>
                     </tr>
-                  <?php
-                    $i++; // Tambahkan 1 setiap kali loop berakhir
-                  }
-                  ?>
+                  <?php $i++; endforeach; ?>
                 </tbody>
               </table>
             </div>
-
-            <!-- Bagian Terms & Conditions -->
           </div><!-- /.card-body -->
         </div><!-- /.card -->
-      </div><!-- /.div -->
+      </div>
     </div><!-- /.container -->
   </div><!-- /.col-md-10 -->
 </div><!-- /.row -->

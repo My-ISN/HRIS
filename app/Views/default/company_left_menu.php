@@ -101,7 +101,7 @@ $setup_modules = unserialize($xin_com_system['setup_modules']);
     </a>
   </li>
   <!-- Simpanan Koperasi -->
-  <?php if (in_array('koperasi1', staff_role_resource()) || $user_info['user_type'] == 'company'): ?>
+  <?php if (in_array('koperasi1', staff_role_resource())): ?>
   <li class="pc-item">
     <a href="<?= site_url('erp/koperasi'); ?>" class="pc-link">
       <span class="pc-micon"><i data-feather="briefcase" style="color:#4CAF50;"></i></span>
@@ -270,6 +270,12 @@ $setup_modules = unserialize($xin_com_system['setup_modules']);
       <li class="pc-item"> <a class="pc-link" href="<?= site_url('erp/ai'); ?>"><span class="pc-micon"><i data-feather="cpu"></i></span><span class="pc-mtext">AI Assistant</span></a></li>
       <li class="pc-item"> <a class="pc-link" href="<?= site_url('erp/bot-wa'); ?>"><span class="pc-micon"><i data-feather="message-square"></i></span><span class="pc-mtext">WhatsApp Bot</span></a></li>
     </ul>
+  </li>
+  <li class="pc-item">
+    <a href="<?= site_url('erp/app-version'); ?>" class="pc-link">
+      <span class="pc-micon"><i data-feather="smartphone" style="color:#4DB6AC"></i></span>
+      <span class="pc-mtext">Mobile app</span>
+    </a>
   </li>
 
   <!-- Tasks -->

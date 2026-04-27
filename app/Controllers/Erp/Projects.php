@@ -44,6 +44,7 @@ use App\Models\ProjectfilesModel;
 use App\Models\EmailtemplatesModel;
 use App\Models\ProjecttimelogsModel;
 use App\Models\ProjectdiscussionModel;
+use App\Models\ProjecttodosModel;
 
 
 class Projects extends BaseController
@@ -296,6 +297,10 @@ class Projects extends BaseController
 		$data['title']           = lang('Projects.xin_project_details') . ' | ' . $xin_system['application_name'];
 		$data['path_url']        = 'project_details';
 		$data['breadcrumbs']     = lang('Projects.xin_project_details');
+		
+		// Fetch data for Add Task form
+		$data['staff_info'] = $UsersModel->where('company_id', $company_id)->where('user_type', 'staff')->findAll();
+		$data['projects'] = $ProjectssModel->where('company_id', $company_id)->findAll();
 
 		$data['subview'] = view('erp/projects/project_details', $data);
 		return view('erp/layout/layout_main', $data);
@@ -393,14 +398,15 @@ class Projects extends BaseController
 	}
 	public function projects_scrum_board()
 	{
-		$ProjectsModel = new \App\Models\ProjectsModel();
+		$ProjectssModel = new \App\Models\ProjectssModel();
 		$UsersModel = new UsersModel();
 		$SystemModel = new \App\Models\SystemModel();
-		$request = \Config\Services::request();
+		$UsersDetailsModel = new \App\Models\UsersDetailsModel();
 		$session = \Config\Services::session();
 
 		$usession = $session->get('sup_username');
 		$user_info = $UsersModel->where('user_id', $usession['sup_user_id'])->first();
+		
 		if (!$session->has('sup_username')) {
 			$session->setFlashdata('err_not_logged_in', lang('Dashboard.err_not_logged_in'));
 			return redirect()->to(site_url('erp/login'));
@@ -416,38 +422,56 @@ class Projects extends BaseController
 			}
 		}
 
-		$perPage = 5;
-		$company_id = $usession['sup_user_id'];
+		$perPage = 10;
+		$company_id = ($user_info['user_type'] == 'staff') ? $user_info['company_id'] : $usession['sup_user_id'];
+		$dept_filter = (int)$this->request->getVar('dept_id');
 
-		// Pending projects
-		$q1 = new \App\Models\ProjectsModel();
-		if ($user_info['user_type'] == 'staff') {
-			$q1->where('assigned_to', $usession['sup_user_id']);
-		} elseif ($user_info['user_type'] == 'customer') {
-			$q1->where('client_id', $usession['sup_user_id']);
-		}
-		$data['pending_projects'] = $q1->where('status', 'not_started')->orderBy('project_id', 'DESC')->paginate($perPage, 'pending_group');
+		// Base query function
+		$getQuery = function($status) use ($ProjectssModel, $company_id, $user_info, $dept_filter, $UsersDetailsModel) {
+			$q = $ProjectssModel->where('company_id', $company_id)->where('status', $status);
+			
+			if ($dept_filter > 0) {
+				$q->where('department_id', $dept_filter);
+			}
+
+			if ($user_info['user_type'] == 'staff') {
+				if (in_array('projects_department', staff_role_resource())) {
+					$user_detail = $UsersDetailsModel->where('user_id', $user_info['user_id'])->first();
+					$q->where('department_id', $user_detail['department_id'] ?? 0);
+				} else {
+					$q->where("FIND_IN_SET('".$user_info['user_id']."', assigned_to)");
+				}
+			} elseif ($user_info['user_type'] == 'customer') {
+				$q->where('client_id', $user_info['user_id']);
+			}
+			return $q;
+		};
+
+		// 0: Not Started
+		$q1 = $getQuery(0);
+		$data['pending_projects'] = $q1->orderBy('project_id', 'DESC')->paginate($perPage, 'pending_group');
 		$data['pending_pager'] = $q1->pager;
 
-		// In-progress projects
-		$q2 = new \App\Models\ProjectsModel();
-		if ($user_info['user_type'] == 'staff') {
-			$q2->where('assigned_to', $usession['sup_user_id']);
-		} elseif ($user_info['user_type'] == 'customer') {
-			$q2->where('client_id', $usession['sup_user_id']);
-		}
-		$data['inprogress_projects'] = $q2->where('status', 'in_progress')->orderBy('project_id', 'DESC')->paginate($perPage, 'inprogress_group');
+		// 1: In Progress
+		$q2 = $getQuery(1);
+		$data['inprogress_projects'] = $q2->orderBy('project_id', 'DESC')->paginate($perPage, 'inprogress_group');
 		$data['inprogress_pager'] = $q2->pager;
 
-		// Completed projects
-		$q3 = new \App\Models\ProjectsModel();
-		if ($user_info['user_type'] == 'staff') {
-			$q3->where('assigned_to', $usession['sup_user_id']);
-		} elseif ($user_info['user_type'] == 'customer') {
-			$q3->where('client_id', $usession['sup_user_id']);
-		}
-		$data['completed_projects'] = $q3->where('status', 'completed')->orderBy('project_id', 'DESC')->paginate($perPage, 'completed_group');
+		// 2: Completed
+		$q3 = $getQuery(2);
+		$data['completed_projects'] = $q3->orderBy('project_id', 'DESC')->paginate($perPage, 'completed_group');
 		$data['completed_pager'] = $q3->pager;
+
+		// For department pills (similar to grid/list)
+		$DepartmentModel = new \App\Models\DepartmentModel();
+		if ($user_info['user_type'] == 'company') {
+			$data['departments'] = $DepartmentModel->where('company_id', $company_id)->orderBy('department_id', 'ASC')->findAll();
+		} else {
+			$user_detail = $UsersDetailsModel->where('user_id', $user_info['user_id'])->first();
+			$dept_id = $user_detail['department_id'] ?? 0;
+			$data['departments'] = $DepartmentModel->where('department_id', $dept_id)->findAll();
+		}
+		$data['dept_filter'] = $dept_filter;
 
 		$xin_system = $SystemModel->where('setting_id', 1)->first();
 		$data['title'] = lang('Dashboard.xin_projects_scrm_board') . ' | ' . $xin_system['application_name'];
@@ -573,21 +597,31 @@ class Projects extends BaseController
 		$user_info = $UsersModel->where('user_id', $usession['sup_user_id'])->first();
 		$user_dept = $UsersDetailsModel->where('user_id', $usession['sup_user_id'])->first();
 
-		// Ambil semua data project
-		$get_data = $ProjectssModel->orderBy('project_id', 'ASC')->findAll();
+		$company_id = ($user_info['user_type'] == 'staff') ? $user_info['company_id'] : $usession['sup_user_id'];
+		$dept_filter = $this->request->getPost('department_filter');
+
+		// Ambil data project berdasarkan company_id
+		$query = $ProjectssModel->where('company_id', $company_id)->orderBy('project_id', 'ASC');
+		
+		// Jika ada filter department dari AJAX
+		if (!empty($dept_filter)) {
+			$query->where('department_id', $dept_filter);
+		}
+		
+		$get_data = $query->findAll();
 
 		// Siapkan variabel data akhir
 		$filtered_data = [];
 
 		if ($user_info['user_type'] == 'company') {
-			// Jika user adalah company, tampilkan semua proyek
+			// Jika user adalah company, tampilkan hasil query (sudah terfilter dept jika ada)
 			$filtered_data = $get_data;
 		} else {
 			foreach ($get_data as $r) {
 				// Cek apakah user punya akses ke proyek berdasarkan department
 				if (in_array('projects_department', staff_role_resource())) {
-					// Filter berdasarkan department user
-					if ($r['department_id'] == $user_dept['department_id']) {
+					// Filter berdasarkan department user (untuk staff yang hanya boleh lihat deptnya)
+					if ($r['department_id'] == ($user_dept['department_id'] ?? 0)) {
 						$filtered_data[] = $r;
 					}
 				} else {
@@ -683,6 +717,54 @@ class Projects extends BaseController
 		echo json_encode($output);
 		exit();
 	}
+
+	public function projects_stats()
+	{
+		$session = \Config\Services::session();
+		$usession = $session->get('sup_username');
+		if (!$session->has('sup_username')) {
+			return $this->response->setJSON(['error' => 'Not logged in']);
+		}
+
+		$UsersModel = new UsersModel();
+		$ProjectssModel = new ProjectssModel();
+		$user_info = $UsersModel->where('user_id', $usession['sup_user_id'])->first();
+
+		$company_id = ($user_info['user_type'] == 'staff') ? $user_info['company_id'] : $usession['sup_user_id'];
+		$dept_id = $this->request->getPost('department_filter');
+
+		$query = $ProjectssModel->where('company_id', $company_id);
+		if (!empty($dept_id)) {
+			$query->where('department_id', $dept_id);
+		}
+
+		$get_data = $query->findAll();
+
+		$not_started = 0;
+		$in_progress = 0;
+		$completed = 0;
+		$hold = 0;
+
+		foreach ($get_data as $r) {
+			if ($r['status'] == 0) {
+				$not_started++;
+			} else if ($r['status'] == 1) {
+				$in_progress++;
+			} else if ($r['status'] == 2) {
+				$completed++;
+			} else if ($r['status'] == 4) {
+				$hold++;
+			}
+		}
+
+		return $this->response->setJSON([
+			'not_started' => $not_started,
+			'in_progress' => $in_progress,
+			'completed'   => $completed,
+			'hold'        => $hold
+		]);
+	}
+
 
 	// record list
 	public function timelogs_list()
@@ -787,8 +869,8 @@ class Projects extends BaseController
 
 		foreach ($get_data as $r) {
 
-			if (in_array('project4', staff_role_resource()) || $user_info['user_type'] == 'company') { //delete
-				$delete = '<span data-toggle="tooltip" data-placement="top" data-state="danger" title="' . lang('Main.xin_delete') . '"><button type="button" class="btn icon-btn btn-sm btn-light-danger waves-effect waves-light delete" data-toggle="modal" data-target=".delete-modal" data-record-id="' . uencode($r['task_id']) . '"><i class="feather icon-trash-2"></i></button></span>';
+			if (in_array('task4', staff_role_resource()) || $user_info['user_type'] == 'company') { //delete
+				$delete = '<span data-toggle="tooltip" data-placement="top" data-state="danger" title="' . lang('Main.xin_delete') . '"><button type="button" class="btn icon-btn btn-sm btn-light-danger waves-effect waves-light delete-task" data-toggle="modal" data-target=".delete-modal" data-record-id="' . uencode($r['task_id']) . '"><i class="feather icon-trash-2"></i></button></span>';
 			} else {
 				$delete = '';
 			}
@@ -796,6 +878,10 @@ class Projects extends BaseController
 			//assigned user
 			$assigned_to = explode(',', $r['assigned_to']);
 			$multi_users = $this->teamAvatarGrid($assigned_to);
+			
+			// task assignees
+			$task_assignees = explode(',', $r['task_assignees']);
+			$multi_assignees = $this->teamAvatarGrid($task_assignees);
 
 			$start_date = set_date_format($r['start_date']);
 			$end_date = set_date_format($r['end_date']);
@@ -829,7 +915,7 @@ class Projects extends BaseController
 			$ttask_date = lang('xin_start_date') . ': ' . $start_date . '<br>' . lang('xin_end_date') . ': ' . $end_date;
 			$combhr = $view . $delete;
 			$overall_progress = $progress_bar . $status;
-			if (in_array('erp9', staff_role_resource()) || in_array('erp10', staff_role_resource()) || $user_info['user_type'] == 'company') {
+			if (in_array('task1', staff_role_resource()) || $user_info['user_type'] == 'company') {
 				$itask_name = '
 				' . $r['task_name'] . '
 				<div class="overlay-edit">
@@ -838,11 +924,26 @@ class Projects extends BaseController
 			} else {
 				$itask_name = $r['task_name'];
 			}
+			$end_date_raw = $r['end_date'];
+			$now = strtotime(date('Y-m-d'));
+			$end = strtotime($end_date_raw);
+			$diff = $end - $now;
+			$days_remaining = floor($diff / (60 * 60 * 24));
+			
+			if ($days_remaining < 0) {
+				$remaining_text = '<span class="text-danger">Terlambat ' . abs($days_remaining) . ' hari</span>';
+			} else if ($days_remaining == 0) {
+				$remaining_text = '<span class="text-danger">Hari ini</span>';
+			} else {
+				$remaining_text = '<span class="text-danger">' . $days_remaining . ' hari lagi</span>';
+			}
+
 			$data[] = array(
 				$itask_name,
+				$multi_assignees,
 				$multi_users,
 				$start_date,
-				$end_date,
+				$remaining_text,
 				$overall_progress
 			);
 		}
@@ -2221,6 +2322,165 @@ class Projects extends BaseController
 				$Return['error'] = lang('Main.xin_error_msg');
 			}
 			$this->output($Return);
+		}
+	}
+	public function add_project_todo()
+	{
+		$validation =  \Config\Services::validation();
+		$session = \Config\Services::session();
+		$request = \Config\Services::request();
+		$usession = $session->get('sup_username');
+		
+		// Check if this is an AJAX request
+		$is_ajax = $this->request->getPost('is_ajax') || $request->isAJAX();
+		
+		if ($this->request->getPost('type') === 'add_record') {
+			$Return = array('result' => '', 'error' => '', 'csrf_hash' => '');
+			$Return['csrf_hash'] = csrf_hash();
+			$rules = [
+				'todo_text' => [
+					'rules'  => 'required',
+					'errors' => [
+						'required' => 'The todo field is required.'
+					]
+				]
+			];
+			if (!$this->validate($rules)) {
+				$Return['error'] = $validation->getError('todo_text');
+				if ($is_ajax) {
+					$this->output($Return);
+				} else {
+					$session->setFlashdata('error', $Return['error']);
+					return redirect()->back();
+				}
+			} else {
+				$UsersModel = new UsersModel();
+				$user_info = $UsersModel->where('user_id', $usession['sup_user_id'])->first();
+				$company_id = ($user_info['user_type'] == 'staff') ? $user_info['company_id'] : $usession['sup_user_id'];
+				
+				$todo_text = $this->request->getPost('todo_text', FILTER_SANITIZE_STRING);
+				$project_id = udecode($this->request->getPost('token', FILTER_SANITIZE_STRING));
+				$task_id = udecode($this->request->getPost('task_token', FILTER_SANITIZE_STRING));
+				
+				$data = [
+					'project_id' => $project_id,
+					'task_id' => $task_id,
+					'company_id' => $company_id,
+					'employee_id' => $usession['sup_user_id'],
+					'todo_text' => $todo_text,
+					'is_completed' => 0,
+					'created_at' => date('Y-m-d H:i:s')
+				];
+				$ProjecttodosModel = new ProjecttodosModel();
+				$result = $ProjecttodosModel->insert($data);
+				if ($result) {
+					$Return['result'] = 'Todo added successfully.';
+					if ($is_ajax) {
+						$this->output($Return);
+					} else {
+						$session->setFlashdata('success', $Return['result']);
+						return redirect()->back();
+					}
+				} else {
+					$Return['error'] = lang('Main.xin_error_msg');
+					if ($is_ajax) {
+						$this->output($Return);
+					} else {
+						$session->setFlashdata('error', $Return['error']);
+						return redirect()->back();
+					}
+				}
+			}
+		}
+		
+		// If not an AJAX request and no form submission, redirect back
+		if (!$is_ajax) {
+			return redirect()->back();
+		}
+	}
+	public function toggle_project_todo()
+	{
+		$session = \Config\Services::session();
+		$usession = $session->get('sup_username');
+		if (!$session->has('sup_username')) {
+			return redirect()->to(site_url('erp/login'));
+		}
+		$Return = array('result' => '', 'error' => '', 'csrf_hash' => '');
+		$Return['csrf_hash'] = csrf_hash();
+		
+		$todo_id = $this->request->getPost('todo_id', FILTER_SANITIZE_STRING);
+		$is_completed = $this->request->getPost('is_completed', FILTER_SANITIZE_STRING);
+		
+		$ProjecttodosModel = new ProjecttodosModel();
+		$data = [
+			'is_completed' => $is_completed
+		];
+		if ($is_completed == 1) {
+			$data['completed_by'] = $usession['sup_user_id'];
+			$data['completed_at'] = date('Y-m-d H:i:s');
+		} else {
+			$data['completed_by'] = 0;
+			$data['completed_at'] = null;
+		}
+		$result = $ProjecttodosModel->update($todo_id, $data);
+		if ($result) {
+			$Return['result'] = 'Todo updated successfully.';
+		} else {
+			$Return['error'] = lang('Main.xin_error_msg');
+		}
+		$this->output($Return);
+	}
+	public function delete_project_todo()
+	{
+		if($this->request->getVar('field_id')) {
+			$Return = array('result' => '', 'error' => '', 'csrf_hash' => '');
+			$Return['csrf_hash'] = csrf_hash();
+			$todo_id = $this->request->getVar('field_id', FILTER_SANITIZE_STRING);
+			$ProjecttodosModel = new ProjecttodosModel();
+			$result = $ProjecttodosModel->delete($todo_id);
+			if ($result) {
+				$Return['result'] = 'Todo deleted successfully.';
+			} else {
+				$Return['error'] = lang('Main.xin_error_msg');
+			}
+			$this->output($Return);
+		}
+	}
+	public function edit_project_todo()
+	{
+		$validation =  \Config\Services::validation();
+		$session = \Config\Services::session();
+		$usession = $session->get('sup_username');
+		if ($this->request->getPost('type') === 'edit_record') {
+			$Return = array('result' => '', 'error' => '', 'csrf_hash' => '');
+			$Return['csrf_hash'] = csrf_hash();
+			$rules = [
+				'todo_text' => [
+					'rules'  => 'required',
+					'errors' => [
+						'required' => 'The todo field is required.'
+					]
+				]
+			];
+			if (!$this->validate($rules)) {
+				$Return['error'] = $validation->getError('todo_text');
+				$this->output($Return);
+			} else {
+				$todo_text = $this->request->getPost('todo_text', FILTER_SANITIZE_STRING);
+				$todo_id = $this->request->getPost('todo_id', FILTER_SANITIZE_STRING);
+				
+				$ProjecttodosModel = new ProjecttodosModel();
+				$data = [
+					'todo_text' => $todo_text
+				];
+				$result = $ProjecttodosModel->update($todo_id, $data);
+				if ($result) {
+					$Return['result'] = 'Todo updated successfully.';
+				} else {
+					$Return['error'] = lang('Main.xin_error_msg');
+				}
+				$this->output($Return);
+			}
 		}
 	}
 }

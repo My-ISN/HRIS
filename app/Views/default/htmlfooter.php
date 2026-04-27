@@ -67,13 +67,17 @@ if ($usession) {
 	<script src="<?= base_url('module_scripts/finance_deposit.js') ?>"></script>
 	<script type="text/javascript">
 		$(document).ready(function() {
-			$("#range_grid").ionRangeSlider({
+			var range_grid = $("#range_grid");
+			var is_disabled = range_grid.data('disable') === true;
+			range_grid.ionRangeSlider({
 				type: "single",
 				min: 0,
 				max: 100,
 				from: '<?php echo $progress; ?>',
 				grid: true,
 				force_edges: true,
+				animate: true,
+				block: is_disabled,
 				onChange: function(data) {
 					$('#progres_val').val(data.from);
 				}

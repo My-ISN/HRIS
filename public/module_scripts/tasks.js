@@ -3,7 +3,10 @@ $(document).ready(function() {
 		"bDestroy": true,
 		"ajax": {
 			url : main_url+"tasks/tasks_list",
-			type : 'GET'
+			type : 'GET',
+			data: function(d) {
+				d.department_filter = $('#filter-department').val();
+			}
 		},
 		"language": {
 			"lengthMenu": dt_lengthMenu,
@@ -23,6 +26,63 @@ $(document).ready(function() {
 		$('[data-toggle="tooltip"]').tooltip();          
 		}
 	});
+
+	// Handle Department Filter Pills
+	$(document).on('click', '.dept-pill', function() {
+		$('.dept-pill').removeClass('active-pill');
+		$(this).addClass('active-pill');
+		
+		var deptId = $(this).attr('data-dept-id');
+		$('#filter-department').val(deptId);
+		
+		// Reset select if a pill is clicked
+		if($('#filter-department-select').length) {
+			$('#filter-department-select').val('');
+		}
+		
+		reload_tasks_data();
+	});
+
+	// Handle Department Select (Lainnya)
+	$(document).on('change', '#filter-department-select', function() {
+		var deptId = $(this).val();
+		$('.dept-pill').removeClass('active-pill');
+		
+		// If "Lainnya" is reset, highlight "Semua"
+		if (deptId === "" || deptId === null) {
+			$('.dept-pill[data-dept-id=""]').addClass('active-pill');
+		}
+		
+		$('#filter-department').val(deptId);
+		reload_tasks_data();
+	});
+
+	function reload_tasks_data() {
+		xin_table.api().ajax.reload();
+		update_tasks_stats();
+	}
+
+	function update_tasks_stats() {
+		// Add subtle loading effect
+		$('.feed-card h2').addClass('stat-updating');
+		
+		$.ajax({
+			url: main_url + "tasks/tasks_stats",
+			type: "GET",
+			data: { 
+				department_filter: $('#filter-department').val()
+			},
+			success: function(JSON) {
+				if(JSON.completed !== undefined) {
+					$('#stat-completed').text(JSON.completed);
+					$('#stat-in-progress').text(JSON.in_progress);
+					$('#stat-not-started').text(JSON.not_started);
+					$('#stat-hold').text(JSON.hold);
+				}
+				$('.feed-card h2').removeClass('stat-updating');
+			}
+		});
+	}
 		
 	$('[data-plugin="select_hrm"]').select2($(this).attr('data-options'));
 	$('[data-plugin="select_hrm"]').select2({ width:'100%' });
