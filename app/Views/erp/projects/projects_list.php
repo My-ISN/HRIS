@@ -43,7 +43,6 @@ if ($user_info['user_type'] == 'company') {
   $hold           = $ProjectssModel->where('company_id', $company_id)->where('status', 4)->countAllResults();
 
   $projects = $ProjectssModel->where('company_id', $company_id)->orderBy('project_id', 'DESC')->findAll();
-
 } else {
   // Staff: hanya lihat project assigned ke dirinya sendiri
   $current_uid = (string)$user_info['user_id'];
@@ -54,7 +53,9 @@ if ($user_info['user_type'] == 'company') {
   $departments = [];
   if ($department_id != 0) {
     $department = $DepartmentModel->where('department_id', $department_id)->first();
-    if ($department) { $departments[] = $department; }
+    if ($department) {
+      $departments[] = $department;
+    }
   }
 
   $dept_users_details = $UsersDetailsModel->where('department_id', $department_id)->findAll();
@@ -86,11 +87,17 @@ if ($user_info['user_type'] == 'company') {
     }
     $projects[] = $proj;
     $total_projects++;
-    if ($proj['status'] == 0)      { $not_started++; }
-    elseif ($proj['status'] == 1)  { $in_progress++; }
-    elseif ($proj['status'] == 2)  { $completed++; }
-    elseif ($proj['status'] == 3)  { $cancelled++; }
-    elseif ($proj['status'] == 4)  { $hold++; }
+    if ($proj['status'] == 0) {
+      $not_started++;
+    } elseif ($proj['status'] == 1) {
+      $in_progress++;
+    } elseif ($proj['status'] == 2) {
+      $completed++;
+    } elseif ($proj['status'] == 3) {
+      $cancelled++;
+    } elseif ($proj['status'] == 4) {
+      $hold++;
+    }
   }
 }
 
@@ -133,36 +140,41 @@ $department = $DepartmentModel->where('department_id', $department_id)->first();
   </div>
 <?php } ?>
 <style>
-.dept-pill {
-  background: #f4f7fa;
-  color: #6c757d;
-  border: 1px solid #dfe5ef;
-  transition: all 0.2s ease;
-  cursor: pointer;
-}
-.dept-pill:hover {
-  background: #e9ecef;
-  color: #4680ff;
-}
-.active-pill {
-  background: #4680ff !important;
-  color: #fff !important;
-  border-color: #4680ff !important;
-  box-shadow: 0 2px 6px rgba(70, 128, 255, 0.3);
-}
-.stat-updating {
-  opacity: 0.5;
-  transition: opacity 0.2s ease;
-}
-@media (max-width: 767px) {
-  .filter-bar .navbar {
-    flex-direction: column;
-    align-items: flex-start !important;
+  .dept-pill {
+    background: #f4f7fa;
+    color: #6c757d;
+    border: 1px solid #dfe5ef;
+    transition: all 0.2s ease;
+    cursor: pointer;
   }
-  .filter-bar .nav {
-    margin-bottom: 15px;
+
+  .dept-pill:hover {
+    background: #e9ecef;
+    color: #4680ff;
   }
-}
+
+  .active-pill {
+    background: #4680ff !important;
+    color: #fff !important;
+    border-color: #4680ff !important;
+    box-shadow: 0 2px 6px rgba(70, 128, 255, 0.3);
+  }
+
+  .stat-updating {
+    opacity: 0.5;
+    transition: opacity 0.2s ease;
+  }
+
+  @media (max-width: 767px) {
+    .filter-bar .navbar {
+      flex-direction: column;
+      align-items: flex-start !important;
+    }
+
+    .filter-bar .nav {
+      margin-bottom: 15px;
+    }
+  }
 </style>
 <div class="row" id="stats-row">
   <div class="col-xl-3 col-md-6">
@@ -270,31 +282,31 @@ $department = $DepartmentModel->where('department_id', $department_id)->first();
             </button>
           </li>
           <?php foreach ($departments as $d): ?>
-          <li class="nav-item">
-            <button type="button" class="btn btn-sm dept-pill" data-dept-id="<?= $d['department_id'] ?>" style="border-radius:20px; padding:4px 14px; font-size:13px;">
-              <?= $d['department_name'] ?>
-            </button>
-          </li>
+            <li class="nav-item">
+              <button type="button" class="btn btn-sm dept-pill" data-dept-id="<?= $d['department_id'] ?>" style="border-radius:20px; padding:4px 14px; font-size:13px;">
+                <?= $d['department_name'] ?>
+              </button>
+            </li>
           <?php endforeach; ?>
           <?php if (count($departments) > 5): ?>
-          <li class="nav-item ml-1">
-            <select id="filter-department-select" class="form-control form-control-sm" style="min-width:160px; border-radius:20px;">
-              <option value="">— Semua —</option>
-              <?php foreach ($departments as $d): ?>
-                <option value="<?= $d['department_id'] ?>"><?= $d['department_name'] ?></option>
-              <?php endforeach; ?>
-            </select>
-          </li>
+            <li class="nav-item ml-1">
+              <select id="filter-department-select" class="form-control form-control-sm" style="min-width:160px; border-radius:20px;">
+                <option value="">— Semua —</option>
+                <?php foreach ($departments as $d): ?>
+                  <option value="<?= $d['department_id'] ?>"><?= $d['department_name'] ?></option>
+                <?php endforeach; ?>
+              </select>
+            </li>
           <?php endif; ?>
           <input type="hidden" id="filter-department" value="">
 
         <?php else: ?>
           <!-- Staff: tampilkan department sendiri sebagai label statis, tidak bisa diubah -->
           <?php
-            $staff_detail_nav = $UsersDetailsModel->where('user_id', $user_info['user_id'])->first();
-            $staff_dept_id    = $staff_detail_nav['department_id'] ?? 0;
-            $staff_dept_row   = $DepartmentModel->find($staff_dept_id);
-            $staff_dept_name  = $staff_dept_row ? $staff_dept_row['department_name'] : '-';
+          $staff_detail_nav = $UsersDetailsModel->where('user_id', $user_info['user_id'])->first();
+          $staff_dept_id    = $staff_detail_nav['department_id'] ?? 0;
+          $staff_dept_row   = $DepartmentModel->find($staff_dept_id);
+          $staff_dept_name  = $staff_dept_row ? $staff_dept_row['department_name'] : '-';
           ?>
           <li class="nav-item">
             <span class="badge" style="background:#4680ff; color:#fff; border-radius:20px; padding:6px 14px; font-size:13px; font-weight:500;">
@@ -518,40 +530,59 @@ $department = $DepartmentModel->where('department_id', $department_id)->first();
     color: #555;
     transition: all .2s;
   }
+
   .dept-pill:hover {
     background: #e0e8ff;
     border-color: #7c9ef5;
     color: #3a5bd9;
   }
+
   .dept-pill.active-pill {
     background: #4680ff;
     border-color: #4680ff;
     color: #fff !important;
-    box-shadow: 0 3px 8px rgba(70,128,255,.35);
+    box-shadow: 0 3px 8px rgba(70, 128, 255, .35);
   }
-  #stat-completed, #stat-in-progress, #stat-not-started, #stat-hold {
+
+  #stat-completed,
+  #stat-in-progress,
+  #stat-not-started,
+  #stat-hold {
     transition: all .3s;
   }
+
   .stat-updating {
     opacity: .4;
   }
+
   .team-grid {
     display: inline-flex;
     align-items: center;
     flex-wrap: nowrap;
     gap: 3px;
   }
+
   .team-grid-avatar {
     width: 30px;
     height: 30px;
     border-radius: 50%;
     border: 2px solid #fff;
     object-fit: cover;
-    box-shadow: 0 1px 3px rgba(0,0,0,0.2);
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.2);
     flex-shrink: 0;
   }
-  .team-hidden { display:none; gap:3px; align-items:center; flex-wrap:nowrap; }
-  .team-hidden.open { display:inline-flex; }
+
+  .team-hidden {
+    display: none;
+    gap: 3px;
+    align-items: center;
+    flex-wrap: nowrap;
+  }
+
+  .team-hidden.open {
+    display: inline-flex;
+  }
+
   .team-toggle-btn {
     display: inline-flex;
     align-items: center;
@@ -568,7 +599,11 @@ $department = $DepartmentModel->where('department_id', $department_id)->first();
     user-select: none;
     transition: background 0.2s;
   }
-  .team-toggle-btn:hover { background: #bdbdbd; }
+
+  .team-toggle-btn:hover {
+    background: #bdbdbd;
+  }
+
   #xin_table td:nth-child(5) {
     overflow: visible !important;
     white-space: nowrap;
@@ -577,120 +612,142 @@ $department = $DepartmentModel->where('department_id', $department_id)->first();
 </style>
 
 <script>
-function toggleTeam(id, btn) {
-  var el = document.getElementById(id);
-  if (!el) return;
-  if (el.classList.contains('open')) {
-    el.classList.remove('open');
-    btn.textContent = btn.dataset.count;
-  } else {
-    el.classList.add('open');
-    btn.textContent = '−';
+  function toggleTeam(id, btn) {
+    var el = document.getElementById(id);
+    if (!el) return;
+    if (el.classList.contains('open')) {
+      el.classList.remove('open');
+      btn.textContent = btn.dataset.count;
+    } else {
+      el.classList.add('open');
+      btn.textContent = '−';
+    }
   }
-}
 </script>
 
 <script>
-$(document).ready(function() {
+  $(document).ready(function() {
 
-  // --- DataTable ---
-  var table = $('#xin_table').DataTable({
-    processing: true,
-    serverSide: false,
-    ajax: {
-      url: '<?= site_url("erp/projects/projects_list") ?>',
-      type: 'POST',
-      data: function(d) {
-        d['<?= csrf_token() ?>'] = '<?= csrf_hash() ?>';
-        d.department_filter = $('#filter-department').val() || '';
-      }
-    },
-    columns: [
-      { data: 0 },
-      { data: 1 },
-      { data: 2 },
-      { data: 3 },
-      { data: 4 },
-      { data: 5 },
-      { data: 6 }
-    ],
-    columnDefs: [
-      { orderable: false, targets: [4, 6] }
-    ],
-    language: {
-      processing: '<i class="fas fa-spinner fa-spin"></i> Loading...'
-    }
-  });
-
-  // --- Update summary cards ---
-  function updateStats(deptId) {
-    // Dim cards saat loading
-    $('#stat-completed, #stat-in-progress, #stat-not-started, #stat-hold').addClass('stat-updating');
-
-    $.ajax({
-      url: '<?= site_url("erp/projects/projects_stats") ?>',
-      type: 'POST',
-      data: {
-        '<?= csrf_token() ?>': '<?= csrf_hash() ?>',
-        department_filter: deptId || ''
-      },
-      success: function(res) {
-        // Animate counter update
-        function animateCount(el, newVal) {
-          var old = parseInt($(el).text()) || 0;
-          $({ val: old }).animate({ val: newVal }, {
-            duration: 400,
-            step: function() { $(el).text(Math.ceil(this.val)); },
-            complete: function() { $(el).text(newVal); }
-          });
+    // --- DataTable ---
+    var table = $('#xin_table').DataTable({
+      processing: true,
+      serverSide: false,
+      ajax: {
+        url: '<?= site_url("erp/projects/projects_list") ?>',
+        type: 'POST',
+        data: function(d) {
+          d['<?= csrf_token() ?>'] = '<?= csrf_hash() ?>';
+          d.department_filter = $('#filter-department').val() || '';
         }
-        animateCount('#stat-completed',   res.completed);
-        animateCount('#stat-in-progress', res.in_progress);
-        animateCount('#stat-not-started', res.not_started);
-        animateCount('#stat-hold',        res.hold);
-        $('#stat-completed, #stat-in-progress, #stat-not-started, #stat-hold').removeClass('stat-updating');
+      },
+      columns: [{
+          data: 0
+        },
+        {
+          data: 1
+        },
+        {
+          data: 2
+        },
+        {
+          data: 3
+        },
+        {
+          data: 4
+        },
+        {
+          data: 5
+        },
+        {
+          data: 6
+        }
+      ],
+      columnDefs: [{
+        orderable: false,
+        targets: [4, 6]
+      }],
+      language: {
+        processing: '<i class="fas fa-spinner fa-spin"></i> Loading...'
       }
     });
-  }
 
-  // --- Pill click handler ---
-  $(document).on('click', '.dept-pill', function() {
-    var deptId = $(this).data('dept-id');
-    $('.dept-pill').removeClass('active-pill');
-    $(this).addClass('active-pill');
-    $('#filter-department').val(deptId);
-    // Sync select jika ada
-    if ($('#filter-department-select').length) {
-      $('#filter-department-select').val(deptId);
+    // --- Update summary cards ---
+    function updateStats(deptId) {
+      // Dim cards saat loading
+      $('#stat-completed, #stat-in-progress, #stat-not-started, #stat-hold').addClass('stat-updating');
+
+      $.ajax({
+        url: '<?= site_url("erp/projects/projects_stats") ?>',
+        type: 'POST',
+        data: {
+          '<?= csrf_token() ?>': '<?= csrf_hash() ?>',
+          department_filter: deptId || ''
+        },
+        success: function(res) {
+          // Animate counter update
+          function animateCount(el, newVal) {
+            var old = parseInt($(el).text()) || 0;
+            $({
+              val: old
+            }).animate({
+              val: newVal
+            }, {
+              duration: 400,
+              step: function() {
+                $(el).text(Math.ceil(this.val));
+              },
+              complete: function() {
+                $(el).text(newVal);
+              }
+            });
+          }
+          animateCount('#stat-completed', res.completed);
+          animateCount('#stat-in-progress', res.in_progress);
+          animateCount('#stat-not-started', res.not_started);
+          animateCount('#stat-hold', res.hold);
+          $('#stat-completed, #stat-in-progress, #stat-not-started, #stat-hold').removeClass('stat-updating');
+        }
+      });
     }
-    updateStats(deptId);
-    table.ajax.reload();
-  });
 
-  // --- Fallback select (untuk banyak dept) ---
-  $('#filter-department-select').on('change', function() {
-    var deptId = $(this).val();
-    $('#filter-department').val(deptId);
-    $('.dept-pill').removeClass('active-pill');
-    $('.dept-pill[data-dept-id="' + deptId + '"]').addClass('active-pill');
-    if (!deptId) $('.dept-pill[data-dept-id=""]').addClass('active-pill');
-    updateStats(deptId);
-    table.ajax.reload();
-  });
-
-  // --- Reset form on page load ---
-  const form = $('#xin-form')[0];
-  if (form) {
-    form.reset();
-    $('select[data-plugin="select_hrm"]').each(function() {
-      $(this).val(null).trigger('change');
+    // --- Pill click handler ---
+    $(document).on('click', '.dept-pill', function() {
+      var deptId = $(this).data('dept-id');
+      $('.dept-pill').removeClass('active-pill');
+      $(this).addClass('active-pill');
+      $('#filter-department').val(deptId);
+      // Sync select jika ada
+      if ($('#filter-department-select').length) {
+        $('#filter-department-select').val(deptId);
+      }
+      updateStats(deptId);
+      table.ajax.reload();
     });
-    $('select[name="assigned_to[]"]').val(null).trigger('change');
-    $('.date').each(function() {
-      $(this).datepicker('setDate', null);
-    });
-    $('#add_form').collapse('hide');
-  }
 
-});
+    // --- Fallback select (untuk banyak dept) ---
+    $('#filter-department-select').on('change', function() {
+      var deptId = $(this).val();
+      $('#filter-department').val(deptId);
+      $('.dept-pill').removeClass('active-pill');
+      $('.dept-pill[data-dept-id="' + deptId + '"]').addClass('active-pill');
+      if (!deptId) $('.dept-pill[data-dept-id=""]').addClass('active-pill');
+      updateStats(deptId);
+      table.ajax.reload();
+    });
+
+    // --- Reset form on page load ---
+    const form = $('#xin-form')[0];
+    if (form) {
+      form.reset();
+      $('select[data-plugin="select_hrm"]').each(function() {
+        $(this).val(null).trigger('change');
+      });
+      $('select[name="assigned_to[]"]').val(null).trigger('change');
+      $('.date').each(function() {
+        $(this).datepicker('setDate', null);
+      });
+      $('#add_form').collapse('hide');
+    }
+
+  });
 </script>

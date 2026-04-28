@@ -98,7 +98,7 @@ if ($user_info['user_type'] == 'company') {
 
   $projects = [];
   // FIXED: Removed Double 'S' below
-  $ProjectsModel = new ProjectsModel(); 
+  $ProjectsModel = new ProjectsModel();
   $all_projects = $ProjectsModel->where('company_id', $user_info['company_id'])->orderBy('project_id', 'DESC')->findAll();
 
   foreach ($all_projects as $proj) {
@@ -155,39 +155,44 @@ $department = $DepartmentModel->where('department_id', $department_id)->first();
 </div>
 <hr class="border-light m-0 mb-3">
 <style>
-.dept-pill {
-  background: #f4f7fa;
-  color: #6c757d;
-  border: 1px solid #dfe5ef;
-  transition: all 0.2s ease;
-  cursor: pointer !important;
-  pointer-events: auto !important;
-  user-select: none;
-}
-.dept-pill:hover {
-  background: #e9ecef;
-  color: #4680ff;
-  border-color: #4680ff;
-}
-.active-pill {
-  background: #4680ff !important;
-  color: #fff !important;
-  border-color: #4680ff !important;
-  box-shadow: 0 2px 6px rgba(70, 128, 255, 0.3);
-}
-.stat-updating {
-  opacity: 0.5;
-  transition: opacity 0.2s ease;
-}
-@media (max-width: 767px) {
-  .filter-bar .navbar {
-    flex-direction: column;
-    align-items: flex-start !important;
+  .dept-pill {
+    background: #f4f7fa;
+    color: #6c757d;
+    border: 1px solid #dfe5ef;
+    transition: all 0.2s ease;
+    cursor: pointer !important;
+    pointer-events: auto !important;
+    user-select: none;
   }
-  .filter-bar .nav {
-    margin-bottom: 15px;
+
+  .dept-pill:hover {
+    background: #e9ecef;
+    color: #4680ff;
+    border-color: #4680ff;
   }
-}
+
+  .active-pill {
+    background: #4680ff !important;
+    color: #fff !important;
+    border-color: #4680ff !important;
+    box-shadow: 0 2px 6px rgba(70, 128, 255, 0.3);
+  }
+
+  .stat-updating {
+    opacity: 0.5;
+    transition: opacity 0.2s ease;
+  }
+
+  @media (max-width: 767px) {
+    .filter-bar .navbar {
+      flex-direction: column;
+      align-items: flex-start !important;
+    }
+
+    .filter-bar .nav {
+      margin-bottom: 15px;
+    }
+  }
 </style>
 
 <div class="row mb-4">
@@ -203,10 +208,10 @@ $department = $DepartmentModel->where('department_id', $department_id)->first();
             <div class="dept-pill badge badge-pill mr-2 mb-1 active-pill p-2 px-3" data-dept-id="">
               Semua Departemen
             </div>
-            <?php 
+            <?php
             $visible_depts = array_slice($all_departments, 0, 5);
             $hidden_depts = array_slice($all_departments, 5);
-            foreach($visible_depts as $dept): ?>
+            foreach ($visible_depts as $dept): ?>
               <div class="dept-pill badge badge-pill mr-2 mb-1 p-2 px-3" data-dept-id="<?= $dept['department_id'] ?>">
                 <?= $dept['department_name'] ?>
               </div>
@@ -215,7 +220,7 @@ $department = $DepartmentModel->where('department_id', $department_id)->first();
             <?php if (!empty($hidden_depts)): ?>
               <select class="form-control form-control-sm d-inline-block ml-2 mb-1" id="filter-department-select" style="width: auto; height: 32px; border-radius: 20px;">
                 <option value="">Lainnya...</option>
-                <?php foreach($hidden_depts as $dept): ?>
+                <?php foreach ($hidden_depts as $dept): ?>
                   <option value="<?= $dept['department_id'] ?>"><?= $dept['department_name'] ?></option>
                 <?php endforeach; ?>
               </select>
@@ -400,7 +405,7 @@ $department = $DepartmentModel->where('department_id', $department_id)->first();
                     </div>
 
                     <select multiple name="assigned_to[]" class="form-control" data-plugin="select_hrm" data-placeholder="<?php echo lang('Projects.xin_project_users'); ?>">
-<?php foreach ($staff_info as $staff) { ?>
+                      <?php foreach ($staff_info as $staff) { ?>
                         <option value="<?= $staff['user_id'] ?>">
                           <?= $staff['first_name'] . ' ' . $staff['last_name'] ?>
                         </option>
@@ -480,15 +485,73 @@ $department = $DepartmentModel->where('department_id', $department_id)->first();
       </div>
     </div>
   </div>
-</div><style>
-  .team-grid { display:inline-flex; align-items:center; flex-wrap:nowrap; gap:3px; }
-  .team-grid-avatar { width:30px; height:30px; border-radius:50%; border:2px solid #fff; object-fit:cover; box-shadow:0 1px 3px rgba(0,0,0,.2); flex-shrink:0; }
-  .team-hidden { display:none; gap:3px; align-items:center; flex-wrap:nowrap; }
-  .team-hidden.open { display:inline-flex; }
-  .team-toggle-btn { display:inline-flex; align-items:center; justify-content:center; width:30px; height:30px; border-radius:50%; background:#e0e0e0; color:#555; font-size:10px; font-weight:600; cursor:pointer; flex-shrink:0; user-select:none; transition:background .2s; }
-  .team-toggle-btn:hover { background:#bdbdbd; }
-  #xin_table td:nth-child(2) { overflow:visible !important; white-space:nowrap; vertical-align:middle; }
+</div>
+<style>
+  .team-grid {
+    display: inline-flex;
+    align-items: center;
+    flex-wrap: nowrap;
+    gap: 3px;
+  }
+
+  .team-grid-avatar {
+    width: 30px;
+    height: 30px;
+    border-radius: 50%;
+    border: 2px solid #fff;
+    object-fit: cover;
+    box-shadow: 0 1px 3px rgba(0, 0, 0, .2);
+    flex-shrink: 0;
+  }
+
+  .team-hidden {
+    display: none;
+    gap: 3px;
+    align-items: center;
+    flex-wrap: nowrap;
+  }
+
+  .team-hidden.open {
+    display: inline-flex;
+  }
+
+  .team-toggle-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 30px;
+    height: 30px;
+    border-radius: 50%;
+    background: #e0e0e0;
+    color: #555;
+    font-size: 10px;
+    font-weight: 600;
+    cursor: pointer;
+    flex-shrink: 0;
+    user-select: none;
+    transition: background .2s;
+  }
+
+  .team-toggle-btn:hover {
+    background: #bdbdbd;
+  }
+
+  #xin_table td:nth-child(2) {
+    overflow: visible !important;
+    white-space: nowrap;
+    vertical-align: middle;
+  }
 </style>
 <script>
-function toggleTeam(id,btn){var el=document.getElementById(id);if(!el)return;if(el.classList.contains('open')){el.classList.remove('open');btn.textContent=btn.dataset.count;}else{el.classList.add('open');btn.textContent='−';}}
+  function toggleTeam(id, btn) {
+    var el = document.getElementById(id);
+    if (!el) return;
+    if (el.classList.contains('open')) {
+      el.classList.remove('open');
+      btn.textContent = btn.dataset.count;
+    } else {
+      el.classList.add('open');
+      btn.textContent = '−';
+    }
+  }
 </script>

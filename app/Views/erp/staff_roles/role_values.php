@@ -3545,6 +3545,84 @@ $user_info = $UsersModel->where('user_id', $usession['sup_user_id'])->first();
 						value: "mobile_reports_company_rent",
 					},
 				]
+			},
+			// Projects Mobile
+			{
+				id: "m_projects_0",
+				class: "role-checkbox-modal custom-control-input input-light-primary",
+				text: "Projects",
+				value: "mobile_projects_view",
+				items: [
+					{
+						id: "m_projects_1",
+						class: "role-checkbox-modal custom-control-input input-light-primary",
+						text: "View Module",
+						value: "mobile_projects_view",
+					},
+					{
+						id: "m_projects_2",
+						class: "role-checkbox-modal custom-control-input input-light-primary",
+						text: "View All Data",
+						value: "mobile_projects_view_all",
+					},
+					{
+						id: "m_projects_3",
+						class: "role-checkbox-modal custom-control-input input-light-primary",
+						text: "Tambah",
+						value: "mobile_projects_add",
+					},
+					{
+						id: "m_projects_4",
+						class: "role-checkbox-modal custom-control-input input-light-primary",
+						text: "Edit",
+						value: "mobile_projects_edit",
+					},
+					{
+						id: "m_projects_5",
+						class: "role-checkbox-modal custom-control-input input-light-primary",
+						text: "Hapus",
+						value: "mobile_projects_delete",
+					},
+				]
+			},
+			// Tasks Mobile
+			{
+				id: "m_tasks_0",
+				class: "role-checkbox-modal custom-control-input input-light-primary",
+				text: "Tasks",
+				value: "mobile_tasks_view",
+				items: [
+					{
+						id: "m_tasks_1",
+						class: "role-checkbox-modal custom-control-input input-light-primary",
+						text: "View Module",
+						value: "mobile_tasks_view",
+					},
+					{
+						id: "m_tasks_2",
+						class: "role-checkbox-modal custom-control-input input-light-primary",
+						text: "View All Data",
+						value: "mobile_tasks_view_all",
+					},
+					{
+						id: "m_tasks_3",
+						class: "role-checkbox-modal custom-control-input input-light-primary",
+						text: "Tambah",
+						value: "mobile_tasks_add",
+					},
+					{
+						id: "m_tasks_4",
+						class: "role-checkbox-modal custom-control-input input-light-primary",
+						text: "Edit",
+						value: "mobile_tasks_edit",
+					},
+					{
+						id: "m_tasks_5",
+						class: "role-checkbox-modal custom-control-input input-light-primary",
+						text: "Hapus",
+						value: "mobile_tasks_delete",
+					},
+				]
 			}
 		]
 	});

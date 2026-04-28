@@ -63,7 +63,8 @@ class RentalModel extends Model
         'gdrive_jaminan3_id',
         'metode_pembayaran',
         'flip_bill_id',
-        'emergency_contact_number'
+        'emergency_contact_number',
+        'reminder_expiry_sent'
     ];
     // otomatis kelola timestamp created_at & updated_at
     protected $useTimestamps = true;

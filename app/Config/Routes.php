@@ -144,6 +144,8 @@ $routes->group('broadcast', function($routes) {
 // $routes->get('erp/demo-ranking', 'Auth::demoRanking', ['namespace' => 'App\Controllers\Erp']);
 
 $routes->get('erp/test-activity-ranking', 'Auth::testActivityRanking', ['namespace' => 'App\Controllers\Erp']);
+$routes->get('erp/rentalcron/remind_expiry', 'RentalCron::remind_expiry', ['namespace' => 'App\Controllers\Erp']);
+$routes->get('erp/rentalcron/test_remind_by_id/(:num)', 'RentalCron::test_remind_by_id/$1', ['namespace' => 'App\Controllers\Erp']);
 $routes->get('erp/desk', 'Dashboard::index', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
 $routes->get('erp/set-language/(:any)', 'Dashboard::language/$1', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
 $routes->get('erp/forgot-password/', 'Auth::forgot_password', ['namespace' => 'App\Controllers\Erp']);
@@ -819,6 +821,7 @@ $routes->group('mobileapi', ['filter' => 'mobile_maintenance'], function ($route
 	$routes->post('get_employee_detail', 'MobileApi::get_employee_detail');
 	$routes->post('update_employee', 'MobileApi::update_employee');
 	$routes->get('get_departments', 'MobileApi::get_departments');
+	$routes->get('get_clients', 'MobileApi::get_clients');
 	$routes->get('get_designations', 'MobileApi::get_designations');
 	$routes->get('get_shifts', 'MobileApi::get_shifts');
 	$routes->get('get_religions', 'MobileApi::get_religions');
@@ -832,6 +835,35 @@ $routes->group('mobileapi', ['filter' => 'mobile_maintenance'], function ($route
 	$routes->post('delete_todo', 'MobileApi::delete_todo_mobile');
 	$routes->post('edit_todo', 'MobileApi::edit_todo_mobile');
 	$routes->post('delete_account', 'MobileApi::delete_account');
+
+	// Projects & Tasks
+	$routes->get('get_projects', 'MobileApi::get_projects');
+	$routes->get('get_project_stats', 'MobileApi::get_project_stats');
+	$routes->get('get_project_details', 'MobileApi::get_project_details');
+	$routes->post('add_project', 'MobileApi::add_project');
+	$routes->post('update_project_details', 'MobileApi::update_project_details');
+	$routes->post('delete_project', 'MobileApi::delete_project');
+	$routes->get('get_tasks', 'MobileApi::get_tasks');
+	$routes->get('get_task_details', 'MobileApi::get_task_details');
+	$routes->post('add_task', 'MobileApi::add_task');
+	$routes->post('update_task_status', 'MobileApi::update_task_status');
+	$routes->post('delete_task', 'MobileApi::delete_task');
+	$routes->get('get_all_projects', 'MobileApi::get_all_projects');
+	$routes->post('update_task_details', 'MobileApi::update_task_details');
+	$routes->get('get_task_discussions', 'MobileApi::get_task_discussions');
+	$routes->post('add_task_discussion', 'MobileApi::add_task_discussion');
+	$routes->post('delete_task_discussion', 'MobileApi::delete_task_discussion');
+	$routes->get('get_task_notes', 'MobileApi::get_task_notes');
+	$routes->post('add_task_note', 'MobileApi::add_task_note');
+	$routes->post('delete_task_note', 'MobileApi::delete_task_note');
+	$routes->get('get_task_files', 'MobileApi::get_task_files');
+	$routes->post('upload_task_file', 'MobileApi::upload_task_file');
+	$routes->post('delete_task_file', 'MobileApi::delete_task_file');
+	$routes->get('get_project_todos', 'MobileApi::get_project_todos');
+	$routes->post('add_project_todo', 'MobileApi::add_project_todo');
+	$routes->post('edit_project_todo', 'MobileApi::edit_project_todo');
+	$routes->post('toggle_project_todo', 'MobileApi::toggle_project_todo');
+	$routes->post('delete_project_todo', 'MobileApi::delete_project_todo');
 
 	// Helpdesk
 	$routes->post('get_tickets', 'MobileApi::get_tickets');

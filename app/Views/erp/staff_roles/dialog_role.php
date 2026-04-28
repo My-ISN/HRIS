@@ -3734,6 +3734,96 @@ if (!empty($field_id)) {
 						},
 					]
 				},
+				// Projects Mobile
+				{
+					id: "m_projects_0",
+					class: "role-checkbox-modal custom-control-input input-light-primary",
+					text: "Projects",
+					value: "mobile_projects_view",
+					check: "<?php if (isset($role_id)) { echo in_array('mobile_projects_view', $role_resources_ids) ? 'checked' : ''; } ?>",
+					items: [
+						{
+							id: "m_projects_1",
+							class: "role-checkbox-modal custom-control-input input-light-primary",
+							text: "View Module",
+							value: "mobile_projects_view",
+							check: "<?php if (isset($role_id)) { echo in_array('mobile_projects_view', $role_resources_ids) ? 'checked' : ''; } ?>",
+						},
+						{
+							id: "m_projects_2",
+							class: "role-checkbox-modal custom-control-input input-light-primary",
+							text: "View All Data",
+							value: "mobile_projects_view_all",
+							check: "<?php if (isset($role_id)) { echo in_array('mobile_projects_view_all', $role_resources_ids) ? 'checked' : ''; } ?>",
+						},
+						{
+							id: "m_projects_3",
+							class: "role-checkbox-modal custom-control-input input-light-primary",
+							text: "Tambah",
+							value: "mobile_projects_add",
+							check: "<?php if (isset($role_id)) { echo in_array('mobile_projects_add', $role_resources_ids) ? 'checked' : ''; } ?>",
+						},
+						{
+							id: "m_projects_4",
+							class: "role-checkbox-modal custom-control-input input-light-primary",
+							text: "Edit",
+							value: "mobile_projects_edit",
+							check: "<?php if (isset($role_id)) { echo in_array('mobile_projects_edit', $role_resources_ids) ? 'checked' : ''; } ?>",
+						},
+						{
+							id: "m_projects_5",
+							class: "role-checkbox-modal custom-control-input input-light-primary",
+							text: "Hapus",
+							value: "mobile_projects_delete",
+							check: "<?php if (isset($role_id)) { echo in_array('mobile_projects_delete', $role_resources_ids) ? 'checked' : ''; } ?>",
+						},
+					]
+				},
+				// Tasks Mobile
+				{
+					id: "m_tasks_0",
+					class: "role-checkbox-modal custom-control-input input-light-primary",
+					text: "Tasks",
+					value: "mobile_tasks_view",
+					check: "<?php if (isset($role_id)) { echo in_array('mobile_tasks_view', $role_resources_ids) ? 'checked' : ''; } ?>",
+					items: [
+						{
+							id: "m_tasks_1",
+							class: "role-checkbox-modal custom-control-input input-light-primary",
+							text: "View Module",
+							value: "mobile_tasks_view",
+							check: "<?php if (isset($role_id)) { echo in_array('mobile_tasks_view', $role_resources_ids) ? 'checked' : ''; } ?>",
+						},
+						{
+							id: "m_tasks_2",
+							class: "role-checkbox-modal custom-control-input input-light-primary",
+							text: "View All Data",
+							value: "mobile_tasks_view_all",
+							check: "<?php if (isset($role_id)) { echo in_array('mobile_tasks_view_all', $role_resources_ids) ? 'checked' : ''; } ?>",
+						},
+						{
+							id: "m_tasks_3",
+							class: "role-checkbox-modal custom-control-input input-light-primary",
+							text: "Tambah",
+							value: "mobile_tasks_add",
+							check: "<?php if (isset($role_id)) { echo in_array('mobile_tasks_add', $role_resources_ids) ? 'checked' : ''; } ?>",
+						},
+						{
+							id: "m_tasks_4",
+							class: "role-checkbox-modal custom-control-input input-light-primary",
+							text: "Edit",
+							value: "mobile_tasks_edit",
+							check: "<?php if (isset($role_id)) { echo in_array('mobile_tasks_edit', $role_resources_ids) ? 'checked' : ''; } ?>",
+						},
+						{
+							id: "m_tasks_5",
+							class: "role-checkbox-modal custom-control-input input-light-primary",
+							text: "Hapus",
+							value: "mobile_tasks_delete",
+							check: "<?php if (isset($role_id)) { echo in_array('mobile_tasks_delete', $role_resources_ids) ? 'checked' : ''; } ?>",
+						},
+					]
+				},
 			]
 		});
 
