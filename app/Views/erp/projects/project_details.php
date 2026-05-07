@@ -82,7 +82,10 @@ if ($user_info['user_type'] == 'staff') {
     ->orderBy('tracking_id', 'ASC')
     ->findAll();
 
-  $projects      = $ProjectssModel->where('company_id', $user_info['company_id'])->findAll();
+  $projects = array_values(array_filter(
+    $ProjectssModel->where('company_id', $user_info['company_id'])->findAll(),
+    fn($p) => $department_id == 0 || $p['department_id'] == $department_id
+  ));
 
   $timelog_data  = $ProjecttimelogsModel->where('company_id', $user_info['company_id'])
     ->where('project_id', $project_id)
@@ -322,12 +325,17 @@ $get_animate = '';
         </h5>
       </div>
       <div class="card-body pt-0">
+        <?php 
+        // Initialize chart variables with safe defaults so script block below never hits "Undefined variable"
+        $completed_total  = 0;
+        $remaining_tasks  = 0;
+        $chart_labels     = [];
+        $chart_series     = [];
+        $final_colors     = [];
+        ?>
         <?php if ($total_project_todos > 0): ?>
           <?php 
-          $chart_labels = [];
-          $chart_series = [];
           $chart_colors_list = ['#6c5ce7', '#00b894', '#0984e3', '#fdcb6e', '#e17055', '#d63031', '#e84393'];
-          $final_colors = [];
           
           $completed_total = 0;
           $color_index = 0;

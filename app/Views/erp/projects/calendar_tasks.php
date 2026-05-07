@@ -1,3 +1,50 @@
+<?php
+// Filter tasks di view — memastikan staff hanya lihat task yang sesuai
+// (independen dari controller, antisipasi controller cache/lama)
+use App\Models\UsersModel as CalUsersModel;
+use App\Models\UsersDetailsModel as CalUsersDetailsModel;
+use App\Models\ProjectssModel as CalProjectssModel;
+use App\Models\TasksModel as CalTasksModel;
+
+$_cal_session   = \Config\Services::session();
+$_cal_usession  = $_cal_session->get('sup_username');
+$_cal_UsersModel = new CalUsersModel();
+$_cal_user = $_cal_UsersModel->where('user_id', $_cal_usession['sup_user_id'])->first();
+
+if ($_cal_user['user_type'] == 'staff') {
+    $_cal_UDModel  = new CalUsersDetailsModel();
+    $_cal_PModel   = new CalProjectssModel();
+    $_cal_TModel   = new CalTasksModel();
+
+    $_cal_detail   = $_cal_UDModel->where('user_id', $_cal_user['user_id'])->first();
+    $_cal_dept_id  = $_cal_detail['department_id'] ?? 0;
+    $_cal_cid      = $_cal_user['company_id'];
+    $_cal_has_t9   = in_array('task9', staff_role_resource());
+
+    if ($_cal_has_t9 && $_cal_dept_id != 0) {
+        $_cal_dept_uids = array_column(
+            $_cal_UDModel->where('department_id', $_cal_dept_id)->findAll(), 'user_id'
+        );
+    } else {
+        $_cal_dept_uids = [$_cal_user['user_id']];
+    }
+
+    $_cal_dept_pids = $_cal_dept_id != 0
+        ? array_column($_cal_PModel->where('company_id', $_cal_cid)->where('department_id', $_cal_dept_id)->findAll(), 'project_id')
+        : [];
+
+    // Fetch semua task company, filter PHP-side
+    $_cal_all = $_cal_TModel->where('company_id', $_cal_cid)->findAll();
+    $tasks = array_values(array_filter($_cal_all, function($t) use ($_cal_dept_uids, $_cal_dept_pids, $_cal_has_t9, $_cal_dept_id, $_cal_user) {
+        $aids = array_map('trim', explode(',', $t['assigned_to'] ?? ''));
+        if ($_cal_has_t9 && $_cal_dept_id != 0) {
+            return in_array($t['project_id'], $_cal_dept_pids) && !empty(array_intersect($aids, $_cal_dept_uids));
+        }
+        return in_array((string)$_cal_user['user_id'], $aids);
+    }));
+}
+?>
+<!-- DEBUG: tasks_count=<?= count($tasks) ?> user=<?= $_cal_user['user_id'] ?? 'N/A' ?> dept=<?= $_cal_dept_id ?? 'N/A' ?> dept_pids=<?= implode(',', $_cal_dept_pids ?? []) ?> -->
 <div id="smartwizard-2" class="border-bottom smartwizard-example sw-main sw-theme-default mt-2">
   <ul class="nav nav-tabs step-anchor">
     <li class="nav-item clickable"> <a href="<?= site_url('erp/tasks-grid');?>" class="mb-3 nav-link"> <span class="sw-done-icon feather icon-check-circle"></span> <span class="sw-icon feather icon-edit"></span>
@@ -178,16 +225,11 @@
     });
 
     function apply_filters() {
-      var deptId = $('#filter-department').val() || "";
-      var projectId = $('#filter-project').val() || "";
+      var deptId = $('#filter-department').val();
+      var projectId = $('#filter-project').val();
       var url = new URL(window.location.href);
-      
-      if (deptId) url.searchParams.set('department_filter', deptId);
-      else url.searchParams.delete('department_filter');
-      
-      if (projectId) url.searchParams.set('project_filter', projectId);
-      else url.searchParams.delete('project_filter');
-      
+      url.searchParams.set('department_filter', deptId);
+      url.searchParams.set('project_filter', projectId);
       window.location.href = url.href;
     }
 
@@ -208,19 +250,27 @@
         case '4': $color = '#f4c22b'; break; // Hold
       }
       return [
-          'title' => $task['task_name'],
-          'start' => $task['start_date'],
-          'end'   => $task['end_date'],
-          'color' => $color,
+          'title'   => $task['task_name'],
+          'start'   => $task['start_date'],
+          'end'     => $task['end_date'],
+          'color'   => $color,
+          'urllink' => site_url('erp/task-detail/' . uencode($task['task_id'])),
       ];
   }, $tasks)) ?>;
 
-  document.addEventListener('DOMContentLoaded', function () {
-    var calendarEl = document.getElementById('calendar_hr');
-    var calendar = new FullCalendar.Calendar(calendarEl, {
-      initialView: 'dayGridMonth',
-      events: tasks
-    });
-    calendar.render();
+  // Override FullCalendar v3 events setelah global employees.js selesai init
+  $(window).on('load', function() {
+    var cal = $('#calendar_hr');
+    if (!cal.length) return;
+    cal.fullCalendar('removeEvents');
+    cal.fullCalendar('addEventSource', tasks.map(function(t) {
+      return {
+        title:   t.title,
+        start:   t.start,
+        end:     t.end,
+        color:   t.color,
+        urllink: t.urllink,
+      };
+    }));
   });
 </script>

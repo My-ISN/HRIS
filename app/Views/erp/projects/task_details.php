@@ -38,7 +38,11 @@ $task_id = udecode($segment_id);
 
 $user_info = $UsersModel->where('user_id', $usession['sup_user_id'])->first();
 if ($user_info['user_type'] == 'staff') {
-  $projects = $ProjectsModel->where('company_id', $user_info['company_id'])->findAll();
+  $_UDModel = new \App\Models\UsersDetailsModel();
+  $_ud = $_UDModel->where('user_id', $user_info['user_id'])->first();
+  $_dept_id = $_ud['department_id'] ?? 0;
+  $_all_proj = $ProjectsModel->where('company_id', $user_info['company_id'])->findAll();
+  $projects = array_values(array_filter($_all_proj, fn($p) => $_dept_id == 0 || $p['department_id'] == $_dept_id));
   $task_data = $TasksModel->where('company_id', $user_info['company_id'])->where('task_id', $task_id)->first();
   $staff_info = $UsersModel->where('company_id', $user_info['company_id'])->where('user_type', 'staff')->findAll();
   $track_goals = $TrackgoalsModel->where('company_id', $user_info['company_id'])->orderBy('tracking_id', 'ASC')->findAll();
@@ -82,26 +86,7 @@ $project_todos = $ProjecttodosModel->where('task_id', $task_id)->orderBy('projec
     }
 }
 </style>
-<?php $associated_goals = explode(',', $task_data['associated_goals']); ?>
-<div class="col-md-12">
-  <div class="form-group">
-    <label for="employee"><?php echo lang('Main.xin_associated_goals'); ?></label>
-    <select multiple name="associated_goals[]" class="form-control" data-plugin="select_hrm" data-placeholder="<?php echo lang('Main.xin_associated_goals'); ?>">
-      <option value=""></option>
-      <?php foreach ($track_goals as $track_goal): ?>
-        <?php
-        $tracking_type = $ConstantsModel->where('constants_id', $track_goal['tracking_type_id'])->first();
-        if (!$tracking_type) continue;
-        ?>
-        <option value="<?= esc($tracking_type['constants_id']) ?>"
-          <?= in_array($tracking_type['constants_id'], $associated_goals) ? 'selected="selected"' : '' ?>>
-          <?= esc($tracking_type['category_name']) ?>
-        </option>
-      <?php endforeach; ?>
-
-    </select>
-  </div>
-</div>
+<?php $associated_goals = explode(',', $task_data['associated_goals'] ?? ''); ?>
 
 <div class="row">
   <div class="col-lg-4">
@@ -290,38 +275,13 @@ $project_todos = $ProjecttodosModel->where('task_id', $task_id)->orderBy('projec
                 </tbody>
               </table>
             </div>
-            <?php $associated_goals = explode(',', $task_data['associated_goals']); ?>
-            <div class="m-b-20 m-t-20">
-              <h6><?php echo lang('Main.xin_associated_goals'); ?></h6>
+            <?php /* Associated Goals - disembunyikan */ ?>
+            <?php /* 
               <hr>
               <div class="table-responsive">
-                <table class="table table-borderless">
-                  <tbody class="text-muted">
-                    <?php $gi = 1;
-                    foreach ($track_goals as $track_goal) { ?>
-                      <?php
-                      $tracking_type = $ConstantsModel->where('constants_id', $track_goal['tracking_type_id'])->first();
-                      if (!$tracking_type) {
-                        continue;
-                      }
-                      if (!in_array($tracking_type['constants_id'], $associated_goals)) {
-                        continue;
-                      }
-                      ?>
-                      <tr>
-                        <td>
-                          <a target="_blank" href="<?= site_url('erp/goal-details/') . uencode($track_goal['tracking_id']); ?>">
-                            <?= esc($tracking_type['category_name']) ?>
-                          </a>
-                        </td>
-                      </tr>
-
-                    <?php $gi++;
-                    } ?>
-                  </tbody>
-                </table>
+                ...goals table...
               </div>
-            </div>
+            */ ?>
             <div class="m-b-30 m-t-15">
               <h6><?php echo lang('Main.xin_summary'); ?></h6>
               <hr>
@@ -417,26 +377,6 @@ $project_todos = $ProjecttodosModel->where('task_id', $task_id)->orderBy('projec
                   </div>
                 </div>
                 <input type="hidden" value="0" name="associated_goals[]" />
-                <?php $associated_goals = explode(',', $task_data['associated_goals']); ?>
-                <div class="col-md-12">
-                  <div class="form-group">
-                    <label for="employee"><?php echo lang('Main.xin_associated_goals'); ?></label>
-                    <select multiple name="associated_goals[]" class="form-control" data-plugin="select_hrm" data-placeholder="<?php echo lang('Main.xin_associated_goals'); ?>">
-                      <option value=""></option>
-                      <?php foreach ($track_goals as $track_goal): ?>
-                        <?php
-                        $tracking_type = $ConstantsModel->where('constants_id', $track_goal['tracking_type_id'])->first();
-                        if (!$tracking_type) continue;
-                        ?>
-                        <option value="<?= esc($tracking_type['constants_id']) ?>"
-                          <?= in_array($tracking_type['constants_id'], $associated_goals) ? 'selected="selected"' : '' ?>>
-                          <?= esc($tracking_type['category_name']) ?>
-                        </option>
-                      <?php endforeach; ?>
-
-                    </select>
-                  </div>
-                </div>
                 <div class="col-md-12">
                   <div class="form-group">
                     <label for="summary"><?php echo lang('Main.xin_summary'); ?> <span class="text-danger">*</span></label>
@@ -609,44 +549,158 @@ $project_todos = $ProjecttodosModel->where('task_id', $task_id)->orderBy('projec
         <?php } ?>
         <div class="tab-pane fade <?php if ($get_type == 'todo'): ?>show active<?php endif; ?>" id="pills-todo" role="tabpanel" aria-labelledby="pills-todo-tab">
           <div class="card-body">
-            <div class="todo-list">
-              <ul class="list-group list-group-flush" id="todo-items-list">
-                <?php $ti = 1; foreach ($project_todos as $todo) { ?>
-                  <li class="list-group-item d-flex justify-content-between align-items-center" id="todo_id_<?= $todo['project_todo_id']; ?>">
-                    <div class="d-flex align-items-center">
-                      <span class="mr-2" style="font-weight: 600; min-width: 20px;"><?= $ti++; ?>.</span>
-                      <div class="custom-control custom-checkbox">
-                        <input type="checkbox" class="custom-control-input toggle-todo" id="todo_check_<?= $todo['project_todo_id']; ?>" data-id="<?= $todo['project_todo_id']; ?>" <?= $todo['is_completed'] ? 'checked' : ''; ?>>
-                        <label class="custom-control-label <?= $todo['is_completed'] ? 'text-muted' : ''; ?>" for="todo_check_<?= $todo['project_todo_id']; ?>" id="todo_text_label_<?= $todo['project_todo_id']; ?>" style="<?= $todo['is_completed'] ? 'text-decoration: line-through;' : ''; ?>">
-                          <?= esc($todo['todo_text']); ?>
-                          <br>
-                          <small class="text-muted" style="font-size: 10px;">
-                            <i class="far fa-calendar-alt mr-1"></i> <?= date('d M Y H:i', strtotime($todo['created_at'])); ?>
-                          </small>
-                        </label>
+            <?php
+            // Setup team IDs dan staff map — harus di atas, dipakai di list dan modal
+            $task_team_ids = array_values(array_filter(array_map('trim', explode(',', $task_data['assigned_to'] ?? ''))));
+            $_UDM_todo = new \App\Models\UsersDetailsModel();
+            $_staff_map = [];
+            foreach ($staff_info as $sm) {
+              $_ud2 = $_UDM_todo->where('user_id', $sm['user_id'])->first();
+              $_photo = $_ud2['profile_photo'] ?? ($sm['profile_photo'] ?? '');
+              $_staff_map[(string)$sm['user_id']] = array_merge($sm, ['photo' => $_photo]);
+            }
+
+            $total_todos     = count($project_todos);
+            $completed_todos = count(array_filter($project_todos, fn($t) => $t['is_completed']));
+            $remaining_todos = $total_todos - $completed_todos;
+            $pct = $total_todos > 0 ? round(($completed_todos / $total_todos) * 100) : 0;
+            $todos_done    = array_filter($project_todos, fn($t) => $t['is_completed']);
+            $todos_pending = array_filter($project_todos, fn($t) => !$t['is_completed']);
+            ?>
+
+            <!-- Summary Cards -->
+            <div class="row mb-3" style="margin:0 -6px;">
+              <div class="col-4 px-2">
+                <div class="card mb-0" style="border-radius:12px;border:none;background:linear-gradient(135deg,#6c5ce7,#a29bfe);color:#fff;box-shadow:0 4px 15px rgba(108,92,231,.3);">
+                  <div class="card-body py-3 px-3">
+                    <div class="d-flex align-items-center justify-content-between">
+                      <div>
+                        <div style="font-size:11px;opacity:.85;font-weight:600;letter-spacing:.5px;text-transform:uppercase;">Total Todo</div>
+                        <div style="font-size:28px;font-weight:700;line-height:1.1;"><?= $total_todos ?></div>
                       </div>
+                      <i class="feather icon-list" style="font-size:28px;opacity:.6;"></i>
                     </div>
-                    <div>
-                      <a href="#!" class="text-primary mr-2 edit-todo" data-id="<?= $todo['project_todo_id']; ?>" data-text="<?= esc($todo['todo_text']); ?>"><i class="fas fa-edit"></i></a>
-                      <a href="#!" class="text-danger delete-project-todo" data-id="<?= $todo['project_todo_id']; ?>"><i class="fas fa-trash-alt"></i></a>
+                  </div>
+                </div>
+              </div>
+              <div class="col-4 px-2">
+                <div class="card mb-0" style="border-radius:12px;border:none;background:linear-gradient(135deg,#00b894,#55efc4);color:#fff;box-shadow:0 4px 15px rgba(0,184,148,.3);">
+                  <div class="card-body py-3 px-3">
+                    <div class="d-flex align-items-center justify-content-between">
+                      <div>
+                        <div style="font-size:11px;opacity:.85;font-weight:600;letter-spacing:.5px;text-transform:uppercase;">Selesai</div>
+                        <div style="font-size:28px;font-weight:700;line-height:1.1;"><?= $completed_todos ?></div>
+                      </div>
+                      <i class="feather icon-check-circle" style="font-size:28px;opacity:.6;"></i>
+                    </div>
+                  </div>
+                </div>
+              </div>
+              <div class="col-4 px-2">
+                <div class="card mb-0" style="border-radius:12px;border:none;background:linear-gradient(135deg,#fd7906,#fdcb6e);color:#fff;box-shadow:0 4px 15px rgba(253,121,6,.3);">
+                  <div class="card-body py-3 px-3">
+                    <div class="d-flex align-items-center justify-content-between">
+                      <div>
+                        <div style="font-size:11px;opacity:.85;font-weight:600;letter-spacing:.5px;text-transform:uppercase;">Belum Selesai</div>
+                        <div style="font-size:28px;font-weight:700;line-height:1.1;"><?= $remaining_todos ?></div>
+                      </div>
+                      <i class="feather icon-clock" style="font-size:28px;opacity:.6;"></i>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <div class="todo-list">
+              <ul class="list-group list-group-flush" id="todo-items-list" style="gap:0;">
+                <?php
+                $ti = 1;
+                foreach ($project_todos as $todo) {
+                  $todo_assignee = null;
+                  $_assigned_id  = (string)($todo['assigned_to'] ?? '');
+                  if ($_assigned_id !== '') {
+                    // Query langsung dari DB untuk pastikan dapat data
+                    $_auser = $UsersModel->where('user_id', $_assigned_id)->first();
+                    if ($_auser) {
+                      $_adetail = (new \App\Models\UsersDetailsModel())->where('user_id', $_assigned_id)->first();
+                      $_aphoto  = $_adetail['profile_photo'] ?? ($_auser['profile_photo'] ?? '');
+                      $todo_assignee = array_merge($_auser, ['photo' => $_aphoto]);
+                    }
+                  }
+                ?>
+                  <li class="list-group-item px-0 py-2" id="todo_id_<?= $todo['project_todo_id']; ?>" style="border-bottom:1px solid #f1f5f9;">
+                    <div class="d-flex align-items-center justify-content-between">
+                      <div class="d-flex align-items-center" style="gap:10px;flex:1;">
+                        <span style="font-size:12px;color:#94a3b8;font-weight:700;min-width:22px;"><?= $ti++; ?></span>
+                        <div class="custom-control custom-checkbox mb-0">
+                          <input type="checkbox" class="custom-control-input toggle-todo"
+                            id="todo_check_<?= $todo['project_todo_id']; ?>"
+                            data-id="<?= $todo['project_todo_id']; ?>"
+                            <?= $todo['is_completed'] ? 'checked' : ''; ?>>
+                          <label class="custom-control-label mb-0"
+                            for="todo_check_<?= $todo['project_todo_id']; ?>"
+                            id="todo_text_label_<?= $todo['project_todo_id']; ?>"
+                            style="cursor:pointer;<?= $todo['is_completed'] ? 'text-decoration:line-through;color:#94a3b8;' : 'color:#1e293b;'; ?>font-size:14px;line-height:1.4;">
+                            <?= esc($todo['todo_text']); ?>
+                          </label>
+                        </div>
+                      </div>
+                      <div class="d-flex align-items-center" style="gap:8px;flex-shrink:0;">
+                        <?php if ($todo_assignee):
+                          $_aname  = trim($todo_assignee['first_name'].' '.$todo_assignee['last_name']);
+                          $_aphoto = trim($todo_assignee['photo'] ?? '');
+                          $_avatar_url = $_aphoto
+                            ? site_url('uploads/users/thumb/'.$_aphoto)
+                            : 'https://ui-avatars.com/api/?name='.urlencode($_aname).'&size=32&background=6c5ce7&color=fff&rounded=true';
+                        ?>
+                          <span style="display:inline-flex;align-items:center;gap:5px;background:#ede9fe;border-radius:20px;padding:3px 10px 3px 4px;font-size:11px;color:#5b21b6;font-weight:600;white-space:nowrap;" title="Dikerjakan oleh: <?= esc($_aname) ?>">
+                            <img src="<?= $_avatar_url ?>"
+                              onerror="this.onerror=null;this.src='https://ui-avatars.com/api/?name=<?= urlencode($_aname) ?>&size=32&background=6c5ce7&color=fff&rounded=true'"
+                              style="width:22px;height:22px;border-radius:50%;object-fit:cover;border:2px solid #c4b5fd;">
+                            <?= esc($todo_assignee['first_name']) ?>
+                          </span>
+                        <?php endif; ?>
+                        <small class="text-muted" style="font-size:11px;white-space:nowrap;">
+                          <?= date('d M Y', strtotime($todo['created_at'])); ?>
+                        </small>
+                        <a href="#!" class="text-primary edit-todo"
+                          data-id="<?= $todo['project_todo_id']; ?>"
+                          data-text="<?= esc($todo['todo_text']); ?>"
+                          data-assigned="<?= $todo['assigned_to'] ?? '' ?>"
+                          title="Edit"><i class="fas fa-edit fa-sm"></i></a>
+                        <a href="#!" class="text-danger delete-project-todo" data-id="<?= $todo['project_todo_id']; ?>" title="Hapus">
+                          <i class="fas fa-trash-alt fa-sm"></i>
+                        </a>
+                      </div>
                     </div>
                   </li>
                 <?php } ?>
               </ul>
               <hr>
-              <?php $attributes = array('name' => 'add_project_todo', 'id' => 'add_project_todo', 'autocomplete' => 'off'); ?>
-              <?php $hidden = array('token' => uencode($task_data['project_id']), 'task_token' => $segment_id); ?>
-              <?= form_open('erp/tasks/add_project_todo', $attributes, $hidden); ?>
-              <div class="input-group mb-2">
-                <input type="text" name="todo_text" class="form-control" placeholder="Add new todo...">
-                <div class="input-group-append">
-                  <button class="btn btn-primary" type="submit"><i class="fa fa-plus"></i></button>
-                  <button type="button" class="btn btn-warning" id="btn-bulk-open" title="Bulk insert todo" style="border-radius:0 6px 6px 0;font-size:12px;font-weight:700;padding:0 12px">
-                    <i class="feather icon-copy mr-1"></i> Bulk
+              <div id="add-todo-form" class="mb-2">
+              <div class="row">
+                <div class="col-md-6 pr-1">
+                  <input type="text" id="add_todo_text" style="width:100%;padding:8px 12px;border:1px solid #ced4da;border-radius:6px;font-size:13px;" placeholder="Tambah todo baru...">
+                </div>
+                <div class="col-md-4 px-1">
+                  <select id="add_todo_assigned" style="width:100%;padding:8px;border:1px solid #ced4da;border-radius:6px;font-size:13px;">
+                    <option value="">-- Assign ke (opsional) --</option>
+                    <?php foreach ($staff_info as $sm):
+                      if (!in_array((string)$sm['user_id'], $task_team_ids)) continue; ?>
+                      <option value="<?= $sm['user_id'] ?>">
+                        <?= esc(trim($sm['first_name'] . ' ' . $sm['last_name'])) ?>
+                      </option>
+                    <?php endforeach; ?>
+                  </select>
+                </div>
+                <div class="col-md-2 pl-1 d-flex" style="gap:4px;">
+                  <button id="btn-add-todo" class="btn btn-primary flex-fill"><i class="fa fa-plus"></i></button>
+                  <button type="button" class="btn btn-warning" id="btn-bulk-open" style="font-size:12px;font-weight:700;padding:0 10px">
+                    <i class="feather icon-copy"></i>
                   </button>
                 </div>
               </div>
-              <?= form_close(); ?>
+              </div>
 
               <!-- Bulk Insert Panel -->
               <div id="bulk-panel" style="display:none;background:#f8fafc;border:1.5px solid #e2e8f0;border-radius:10px;padding:16px;margin-top:8px">
@@ -703,8 +757,20 @@ $project_todos = $ProjecttodosModel->where('task_id', $task_id)->orderBy('projec
             <input type="hidden" name="todo_id" id="edit_todo_id">
             <div class="modal-body pt-3">
                 <div class="form-group">
-                    <label for="edit_todo_text" class="text-muted mb-2" style="font-size: 13px; font-weight: 600; text-uppercase: uppercase; letter-spacing: 0.5px;">Deskripsi</label>
-                    <textarea class="form-control" name="todo_text" id="edit_todo_text" rows="5" style="border-radius: 8px; border: 1px solid #e1e1e1; padding: 12px; resize: none;"></textarea>
+                    <label class="text-muted mb-2" style="font-size:13px;font-weight:600;">Deskripsi</label>
+                    <textarea class="form-control" name="todo_text" id="edit_todo_text" rows="4" style="border-radius:8px;resize:none;"></textarea>
+                </div>
+                <div class="form-group">
+                    <label class="text-muted mb-2" style="font-size:13px;font-weight:600;">Assign ke</label>
+                    <select name="todo_assigned_to" id="edit_todo_assigned" style="font-size:13px;border-radius:8px;width:100%;padding:8px;border:1px solid #ced4da;">
+                      <option value="">-- Tidak di-assign --</option>
+                      <?php foreach ($staff_info as $sm):
+                        if (!in_array((string)$sm['user_id'], $task_team_ids ?? [])) continue; ?>
+                        <option value="<?= $sm['user_id'] ?>">
+                          <?= esc(trim($sm['first_name'].' '.$sm['last_name'])) ?>
+                        </option>
+                      <?php endforeach; ?>
+                    </select>
                 </div>
             </div>
             <div class="modal-footer border-0 pt-0">
@@ -723,41 +789,97 @@ $(document).ready(function(){
     // Handle Edit Todo Click
     $(document).on('click', '.edit-todo', function(e) {
         e.preventDefault();
-        var id = $(this).data('id');
-        var text = $(this).data('text');
+        var id       = $(this).data('id');
+        var text     = $(this).data('text');
+        var assigned = String($(this).data('assigned') || '');
         $('#edit_todo_id').val(id);
         $('#edit_todo_text').val(text);
+        // Simpan assigned ke modal sebagai data attribute
+        $('#editTodoModal').data('assigned', assigned);
         $('#editTodoModal').modal('show');
+    });
+
+    // Set value setelah modal benar-benar terbuka
+    $('#editTodoModal').on('shown.bs.modal', function() {
+        var assigned = String($(this).data('assigned') || '');
+        var $sel = $('#edit_todo_assigned');
+        // Destroy select2 kalau ada supaya bisa set value normal
+        if ($sel.hasClass('select2-hidden-accessible')) {
+            $sel.select2('destroy');
+        }
+        $sel.val(assigned);
     });
 
     // Submit Edit Todo via AJAX
     $("#edit_project_todo").submit(function(e){
         e.preventDefault();
-        var obj = $(this), action = obj.attr('name');
+        var action      = $(this).attr('name');
+        var assignedVal = $('#edit_todo_assigned').val() || '';
+        var serialized  = $(this).serialize()
+                        + '&is_ajax=1&type=edit_record&form=' + action
+                        + '&todo_assigned_to=' + encodeURIComponent(assignedVal);
         $.ajax({
             type: "POST",
             url: e.target.action,
-            data: obj.serialize() + "&is_ajax=1&type=edit_record&form="+action,
+            data: serialized,
             cache: false,
-            success: function (JSON) {
-                if (JSON.error != '') {
-                    toastr.error(JSON.error);
+            success: function (res) {
+                if (res.error != '') {
+                    toastr.error(res.error);
                 } else {
-                    toastr.success(JSON.result);
+                    toastr.success(res.result);
                     $('#editTodoModal').modal('hide');
-                    setTimeout(function(){
-                        location.reload();
-                    }, 800);
+                    setTimeout(function(){ location.reload(); }, 800);
                 }
             }
         });
     });
 
-    // ── BULK INSERT TODO ───────────────────────────────────────────────────
+
+    // ── ADD TODO via AJAX ──────────────────────────────────────────────────
     var csrfName = '<?= csrf_token() ?>';
     var csrfHash = '<?= csrf_hash() ?>';
-    var projectToken  = '<?= uencode($task_data['project_id']) ?>';
-    var taskToken     = '<?= $segment_id ?>';
+    var projectToken = '<?= uencode($task_data['project_id']) ?>';
+    var taskToken    = '<?= $segment_id ?>';
+
+    $('#btn-add-todo').on('click', function() {
+        var todoText   = $.trim($('#add_todo_text').val());
+        var assignedTo = $('#add_todo_assigned').val() || '';
+        if (!todoText) { toastr.warning('Isi teks todo dulu!'); $('#add_todo_text').focus(); return; }
+
+        var postData = {
+            todo_text       : todoText,
+            todo_assigned_to: assignedTo,
+            token           : projectToken,
+            task_token      : taskToken,
+            type            : 'add_record',
+            is_ajax         : 1
+        };
+        postData[csrfName] = csrfHash;
+
+        $.ajax({
+            url  : '<?= site_url("erp/tasks/add_project_todo") ?>',
+            type : 'POST',
+            data : postData,
+            success: function(res) {
+                if (res.csrf_hash) csrfHash = res.csrf_hash;
+                if (res.error) {
+                    toastr.error(res.error);
+                } else {
+                    toastr.success('Todo berhasil ditambahkan!');
+                    $('#add_todo_text').val('');
+                    $('#add_todo_assigned').val('');
+                    setTimeout(function(){ location.reload(); }, 800);
+                }
+            },
+            error: function() { toastr.error('Gagal menambahkan todo.'); }
+        });
+    });
+
+    // Enter key on todo text input
+    $('#add_todo_text').on('keypress', function(e) {
+        if (e.which === 13) { e.preventDefault(); $('#btn-add-todo').click(); }
+    });
 
     $('#btn-bulk-open').on('click', function(){
         $('#bulk-panel').slideToggle(200);

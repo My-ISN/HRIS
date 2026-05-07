@@ -31,98 +31,86 @@ $department_id = $user_detail['department_id'] ?? 0;
 
 $get_animate = '';
 
+// --- Determine company_id ---
+$cid = ($user_info['user_type'] == 'company') ? $user_info['user_id'] : $user_info['company_id'];
+
+// --- Get filters from URL ---
+$request    = \Config\Services::request();
+$dept_filter    = $request->getGet('department_filter');
+$project_filter = $request->getGet('project_filter');
+
+// --- Projects for add-task form ---
+$ProjectssModel = new \App\Models\ProjectssModel();
 if ($user_info['user_type'] == 'company') {
-  $id = $usession['sup_user_id'];
-  $projects = $ProjectsModel->where('company_id', $usession['sup_user_id'])->findAll();
-
-  // PAGINATION SET TO 6
-  $get_tasks = $TasksModel->where('company_id', $user_info['company_id'])->where("assigned_to like '%$id,%' or assigned_to like '%,$id%' or assigned_to = '$id' or created_by = '$id'")->paginate(6);
-  
-  $total_tasks = $TasksModel->where('company_id', $user_info['company_id'])->orderBy('task_id', 'ASC')->countAllResults();
-  $not_started = $TasksModel->where('company_id', $user_info['company_id'])->where('task_status', 0)->countAllResults();
-  $in_progress = $TasksModel->where('company_id', $user_info['company_id'])->where('task_status', 1)->countAllResults();
-  $completed = $TasksModel->where('company_id', $user_info['company_id'])->where('task_status', 2)->countAllResults();
-  $cancelled = $TasksModel->where('company_id', $user_info['company_id'])->where('task_status', 3)->countAllResults();
-  $hold = $TasksModel->where('company_id', $user_info['company_id'])->where('task_status', 4)->countAllResults();
-  $pager = $TasksModel->pager;
+  $projects = $ProjectssModel->where('company_id', $cid)->orderBy('project_id', 'DESC')->findAll();
 } else {
-  // Ambil detail user dan departemennya
-  $user_detail = $UsersDetailsModel->where('user_id', $user_info['user_id'])->first();
+  $all_projects_raw = $ProjectssModel->where('company_id', $cid)->orderBy('project_id', 'DESC')->findAll();
+  $projects = [];
+  foreach ($all_projects_raw as $proj) {
+    $assigned_ids = array_map('trim', explode(',', $proj['assigned_to']));
+    if (array_intersect($assigned_ids, [$user_info['user_id']])) {
+      $projects[] = $proj;
+    }
+  }
+}
 
-  // Cek apakah user memiliki akses task9
+// --- Determine staff_user_ids (same as tasks_list) ---
+if ($user_info['user_type'] == 'staff') {
   $has_task9_access = in_array('task9', staff_role_resource());
-
-  // Jika punya akses task9 → ambil semua user di departemennya
-  // Jika tidak → hanya ambil ID user itu sendiri
   if ($has_task9_access && $department_id != 0) {
     $dept_users_details = $UsersDetailsModel->where('department_id', $department_id)->findAll();
     $staff_user_ids = array_column($dept_users_details, 'user_id');
   } else {
     $staff_user_ids = [$user_info['user_id']];
   }
-
-  // Inisialisasi count
-  $total_projects = 0;
-  $not_started = 0;
-  $in_progress = 0;
-  $completed = 0;
-  $cancelled = 0;
-  $hold = 0;
-
-  // Ambil semua task
-  $all_tasks = $TasksModel->findAll();
-
-  foreach ($all_tasks as $task) {
-    if (empty($task['assigned_to'])) {
-      continue;
-    }
-
-    $assigned_ids = array_map('trim', explode(',', $task['assigned_to']));
-
-    if (array_intersect($assigned_ids, $staff_user_ids)) {
-      $total_projects++;
-      switch ((string)$task['task_status']) {
-        case '0':
-          $not_started++;
-          break;
-        case '1':
-          $in_progress++;
-          break;
-        case '2':
-          $completed++;
-          break;
-        case '3':
-          $cancelled++;
-          break;
-        case '4':
-          $hold++;
-          break;
-      }
-    }
-  }
-
-  // 🔍 Filter proyek
-  $project_user_ids = $staff_user_ids;
-
-  $projects = [];
-  // Use the Model defined at the top
-  $all_projects = $ProjectsModel->where('company_id', $user_info['company_id'])->orderBy('project_id', 'DESC')->findAll();
-
-  foreach ($all_projects as $proj) {
-    $assigned_ids = array_map('trim', explode(',', $proj['assigned_to']));
-    if (array_intersect($assigned_ids, $project_user_ids)) {
-      $projects[] = $proj;
-    }
-  }
-  
-  // PAGINATION FOR STAFF
-  $id = $usession['sup_user_id'];
-  $where_assigned = "(assigned_to LIKE '$id,%' OR assigned_to LIKE '%,$id,%' OR assigned_to LIKE '%,$id' OR assigned_to = '$id')";
-  
-  // PAGINATION SET TO 6
-  $get_tasks = $TasksModel->where($where_assigned)->orderBy('task_id', 'ASC')->paginate(6);
-  $pager = $TasksModel->pager;
+} else {
+  $staff_user_ids = [];
 }
+
+// --- Fetch ALL tasks then filter PHP-side ---
+if ($user_info['user_type'] == 'company') {
+  $all_tasks_raw = $TasksModel->where('company_id', $cid)->orderBy('task_id', 'DESC')->findAll();
+} else {
+  $all_tasks_raw = $TasksModel->orderBy('task_id', 'DESC')->findAll();
+}
+
+// Pre-compute dept project IDs if filter active
+$dept_project_ids = [];
+if (!empty($dept_filter)) {
+  $projects_in_dept = $ProjectssModel->where('department_id', $dept_filter)->findAll();
+  $dept_project_ids = array_column($projects_in_dept, 'project_id');
+}
+
+$filtered_tasks = [];
+foreach ($all_tasks_raw as $task) {
+  if (empty($task['assigned_to'])) continue;
+  $assigned_ids = array_map('trim', explode(',', $task['assigned_to']));
+  if ($user_info['user_type'] == 'staff') {
+    if (!array_intersect($assigned_ids, $staff_user_ids)) continue;
+  }
+  if (!empty($dept_filter) && !in_array($task['project_id'], $dept_project_ids)) continue;
+  if (!empty($project_filter) && $task['project_id'] != $project_filter) continue;
+  $filtered_tasks[] = $task;
+}
+
+// --- Stats ---
+$not_started = 0; $in_progress = 0; $completed = 0; $cancelled = 0; $hold = 0;
+foreach ($filtered_tasks as $task) {
+  switch ((string)$task['task_status']) {
+    case '0': $not_started++; break;
+    case '1': $in_progress++; break;
+    case '2': $completed++; break;
+    case '3': $cancelled++; break;
+    case '4': $hold++; break;
+  }
+}
+
+// --- Manual Pagination ---
+$per_page     = 6;
+$current_page = max(1, (int)($request->getGet('page') ?? 1));
+$offset       = ($current_page - 1) * $per_page;
+$get_tasks    = array_slice($filtered_tasks, $offset, $per_page);
+$total_pages  = (int)ceil(count($filtered_tasks) / $per_page);
 
 if ($user_info['user_type'] != 'company') {
   $staff_info = $UsersModel

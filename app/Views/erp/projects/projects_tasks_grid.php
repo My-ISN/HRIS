@@ -48,53 +48,8 @@ $project_filter = $request->getGet('project_filter');
 // --- Determine Base Identity ---
 $cid = ($user_info['user_type'] == 'company') ? $user_info['user_id'] : $user_info['company_id'];
 
-// --- Main Grid Query (Pagination) ---
-if ($user_info['user_type'] == 'company') {
-  $query = $TasksModel->where('company_id', $cid);
-} else {
-  $id = $usession['sup_user_id'];
-  $where_assigned = "(assigned_to LIKE '$id,%' OR assigned_to LIKE '%,$id,%' OR assigned_to LIKE '%,$id' OR assigned_to = '$id')";
-  $query = $TasksModel->where($where_assigned);
-}
-
-// Apply common filters to main query
-if (!empty($project_filter)) {
-  $query->where('project_id', $project_filter);
-}
-if (!empty($dept_filter)) {
-  $projects_in_dept = $ProjectssModel->where('department_id', $dept_filter)->findAll();
-  $project_ids = array_column($projects_in_dept, 'project_id');
-  if (!empty($project_ids)) {
-    $query->whereIn('project_id', $project_ids);
-  } else {
-    $query->where('task_id', -1);
-  }
-}
-
-$get_tasks = $query->orderBy('task_id', 'DESC')->paginate(6);
-$pager = $TasksModel->pager;
-
-// --- Robust Stats Calculation (matching controller tasks_stats) ---
-$stats_query_builder = $TasksModel->where('company_id', $cid);
-if (!empty($project_filter)) {
-  $stats_query_builder->where('project_id', $project_filter);
-}
-if (!empty($dept_filter)) {
-  $projects_in_dept = $ProjectssModel->where('department_id', $dept_filter)->findAll();
-  $project_ids = array_column($projects_in_dept, 'project_id');
-  if (!empty($project_ids)) {
-    $stats_query_builder->whereIn('project_id', $project_ids);
-  } else {
-    $stats_query_builder->where('task_id', -1);
-  }
-}
-
-$all_stats_tasks = $stats_query_builder->findAll();
-$not_started = 0; $in_progress = 0; $completed = 0; $hold = 0;
-
+// --- Determine staff_user_ids ---
 if ($user_info['user_type'] == 'staff') {
-  $user_detail = $UsersDetailsModel->where('user_id', $user_info['user_id'])->first();
-  $department_id = $user_detail['department_id'] ?? 0;
   $has_task9_access = in_array('task9', staff_role_resource());
   if ($has_task9_access && $department_id != 0) {
     $dept_users_details = $UsersDetailsModel->where('department_id', $department_id)->findAll();
@@ -102,31 +57,83 @@ if ($user_info['user_type'] == 'staff') {
   } else {
     $staff_user_ids = [$user_info['user_id']];
   }
-  foreach ($all_stats_tasks as $task) {
-    if (empty($task['assigned_to'])) continue;
-    $assigned_ids = array_map('trim', explode(',', $task['assigned_to']));
-    if (array_intersect($assigned_ids, $staff_user_ids)) {
-      switch ((string)$task['task_status']) {
-        case '0': $not_started++; break;
-        case '1': $in_progress++; break;
-        case '2': $completed++; break;
-        case '4': $hold++; break;
-      }
-    }
+  // Project ID yang ada di department staff
+  $staff_dept_project_ids = [];
+  if ($department_id != 0) {
+    $dept_projs = $ProjectssModel->where('company_id', $cid)->where('department_id', $department_id)->findAll();
+    $staff_dept_project_ids = array_column($dept_projs, 'project_id');
   }
 } else {
-  foreach ($all_stats_tasks as $task) {
-    switch ((string)$task['task_status']) {
-      case '0': $not_started++; break;
-      case '1': $in_progress++; break;
-      case '2': $completed++; break;
-      case '4': $hold++; break;
+  $staff_user_ids = [];
+  $staff_dept_project_ids = [];
+}
+
+// --- Fetch ALL tasks then filter PHP-side (identical to tasks_list) ---
+if ($user_info['user_type'] == 'company') {
+  $all_tasks_raw = $TasksModel->where('company_id', $cid)->orderBy('task_id', 'DESC')->findAll();
+} else {
+  $all_tasks_raw = $TasksModel->orderBy('task_id', 'DESC')->findAll();
+}
+
+// Pre-compute dept project IDs if dept filter active
+$dept_project_ids = [];
+if (!empty($dept_filter)) {
+  $projects_in_dept = $ProjectssModel->where('department_id', $dept_filter)->findAll();
+  $dept_project_ids = array_column($projects_in_dept, 'project_id');
+}
+
+$filtered_tasks = [];
+foreach ($all_tasks_raw as $task) {
+  $assigned_ids = array_map('trim', explode(',', $task['assigned_to'] ?? ''));
+
+  if ($user_info['user_type'] == 'staff') {
+    $task_in_dept = in_array($task['project_id'], $staff_dept_project_ids);
+    $has_task9    = in_array('task9', staff_role_resource());
+
+    if ($has_task9 && $department_id != 0) {
+      // task9: tampilkan task dari project di dept sendiri, yang ada anggota dept di-assign
+      if (!$task_in_dept) continue;
+      if (!array_intersect($assigned_ids, $staff_user_ids)) continue;
+    } else {
+      // Tanpa task9: hanya task yang user sendiri di-assign
+      if (!in_array((string)$user_info['user_id'], $assigned_ids)) continue;
     }
+  }
+
+  // Dept filter (URL param, untuk company)
+  if (!empty($dept_filter) && !in_array($task['project_id'], $dept_project_ids)) continue;
+
+  // Project filter
+  if (!empty($project_filter) && $task['project_id'] != $project_filter) continue;
+
+  $filtered_tasks[] = $task;
+}
+
+// --- Stats from full filtered set ---
+$not_started = 0; $in_progress = 0; $completed = 0; $hold = 0;
+foreach ($filtered_tasks as $task) {
+  switch ((string)$task['task_status']) {
+    case '0': $not_started++; break;
+    case '1': $in_progress++; break;
+    case '2': $completed++; break;
+    case '4': $hold++; break;
   }
 }
 
-// --- Fetch Filter Data ---
-$projects = $ProjectssModel->where('company_id', $cid)->orderBy('project_id', 'DESC')->findAll();
+// --- Manual Pagination ---
+$per_page          = 6;
+$current_page      = max(1, (int)($request->getGet('page') ?? 1));
+$offset            = ($current_page - 1) * $per_page;
+$get_tasks         = array_slice($filtered_tasks, $offset, $per_page);
+$total_pages       = (int)ceil(count($filtered_tasks) / $per_page);
+
+$_all_proj = $ProjectssModel->where('company_id', $cid)->orderBy('project_id', 'DESC')->findAll();
+if ($user_info['user_type'] == 'staff' && $department_id != 0) {
+  $projects = array_filter($_all_proj, fn($p) => $p['department_id'] == $department_id);
+  $projects = array_values($projects);
+} else {
+  $projects = $_all_proj;
+}
 if ($user_info['user_type'] == 'company') {
   $departments = $DepartmentModel->where('company_id', $cid)->orderBy('department_id', 'ASC')->findAll();
 } else {
@@ -293,6 +300,71 @@ $get_animate = '';
   </div>
 </div>
 
+<!-- Todo Summary -->
+<?php
+use App\Models\ProjecttodosModel;
+$_TodoModel2  = new ProjecttodosModel();
+$_TasksModel2 = new \App\Models\TasksModel();
+
+if ($user_info['user_type'] == 'company') {
+  $_vis2 = $_TasksModel2->where('company_id', $cid)->findAll();
+} else {
+  $_vis2_raw = $_TasksModel2->findAll();
+  $_has_t9   = in_array('task9', staff_role_resource());
+  $_d_uids   = $_has_t9 && $department_id != 0
+    ? array_column($UsersDetailsModel->where('department_id', $department_id)->findAll(), 'user_id')
+    : [$user_info['user_id']];
+  $_d_pids   = $department_id != 0
+    ? array_column($ProjectssModel->where('company_id', $cid)->where('department_id', $department_id)->findAll(), 'project_id')
+    : [];
+  $_vis2 = array_filter($_vis2_raw, function($t) use ($_d_uids, $_d_pids, $_has_t9, $department_id) {
+    $aids = array_map('trim', explode(',', $t['assigned_to'] ?? ''));
+    if ($_has_t9 && $department_id != 0) {
+      return in_array($t['project_id'], $_d_pids) && !empty(array_intersect($aids, $_d_uids));
+    }
+    return in_array((string)$_d_uids[0], $aids);
+  });
+}
+$_tids2 = array_column(array_values($_vis2), 'task_id');
+$_done2 = $_pending2 = 0;
+if (!empty($_tids2)) {
+  foreach ($_TodoModel2->whereIn('task_id', $_tids2)->findAll() as $_t2) {
+    if ($_t2['is_completed']) $_done2++; else $_pending2++;
+  }
+}
+$_total2 = $_done2 + $_pending2;
+?>
+<div class="row mb-3">
+  <div class="col-md-6">
+    <div class="card" style="border-radius:14px;border:none;background:linear-gradient(135deg,#00b894,#55efc4);color:#fff;box-shadow:0 4px 18px rgba(0,184,148,.25);">
+      <div class="card-body py-3 px-4">
+        <div class="d-flex align-items-center justify-content-between">
+          <div>
+            <div style="font-size:11px;opacity:.85;font-weight:600;letter-spacing:.5px;text-transform:uppercase;">Total Todo Selesai</div>
+            <div style="font-size:34px;font-weight:800;line-height:1.1;"><?= $_done2 ?></div>
+            <div style="font-size:12px;opacity:.8;">dari <?= $_total2 ?> total todo</div>
+          </div>
+          <i class="feather icon-check-circle" style="font-size:48px;opacity:.4;"></i>
+        </div>
+      </div>
+    </div>
+  </div>
+  <div class="col-md-6">
+    <div class="card" style="border-radius:14px;border:none;background:linear-gradient(135deg,#fd7906,#fdcb6e);color:#fff;box-shadow:0 4px 18px rgba(253,121,6,.25);">
+      <div class="card-body py-3 px-4">
+        <div class="d-flex align-items-center justify-content-between">
+          <div>
+            <div style="font-size:11px;opacity:.85;font-weight:600;letter-spacing:.5px;text-transform:uppercase;">Total Todo Belum Selesai</div>
+            <div style="font-size:34px;font-weight:800;line-height:1.1;"><?= $_pending2 ?></div>
+            <div style="font-size:12px;opacity:.8;">dari <?= $_total2 ?> total todo</div>
+          </div>
+          <i class="feather icon-clock" style="font-size:48px;opacity:.4;"></i>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
 <div class="row">
   <div class="col-xl-12 col-lg-12 filter-bar">
     <nav class="navbar m-b-30 p-10 d-block">
@@ -355,41 +427,12 @@ $get_animate = '';
         </div>
       </div>
 
-      <div class="pt-2 border-top w-100">
-        <ul class="nav align-items-center">
-          <li class="nav-item d-flex align-items-center">
-            <span class="text-muted mr-2" style="font-size:13px;">Proyek:</span>
-            <select id="filter-project-select" class="form-control form-control-sm select2" style="width: 350px;">
-              <option value="">Semua Proyek</option>
-              <?php foreach ($projects as $p): ?>
-                <option value="<?= $p['project_id'] ?>" data-dept-id="<?= $p['department_id'] ?>" <?= $project_filter == $p['project_id'] ? 'selected' : '' ?>><?= $p['title'] ?></option>
-              <?php endforeach; ?>
-            </select>
-          </li>
-        </ul>
-      </div>
+
     </nav>
   </div>
 </div>
 <div class="row">
   <div class="col-xl-12 col-lg-12 filter-bar">
-    <nav class="navbar m-b-30 p-10">
-      <ul class="nav">
-        <li class="nav-item dropdown"> <a class="nav-link text-secondary" href="#" id="bydate" data-toggle="dropdown" aria-haspopup="true" aria-expanded="false"><strong>
-              <?= lang('Main.xin_list_all'); ?>
-              <?= lang('Projects.xin_tasks'); ?>
-            </strong></a> </li>
-      </ul>
-      <div class="nav-item nav-grid f-view"> <span class="m-r-15">
-          <?= lang('Projects.xin_view_mode'); ?>
-          :</span> <a href="<?= site_url() . 'erp/tasks-list'; ?>" class="btn btn-sm waves-effect waves-light btn-primary btn-icon m-0" data-toggle="tooltip" data-placement="top" title="<?= lang('Projects.xin_list_view'); ?>"> <i class="fas fa-list-ul"></i> </a> <a href="<?= site_url() . 'erp/tasks-grid'; ?>" class="btn btn-sm waves-effect waves-light btn-primary btn-icon m-0" data-toggle="tooltip" data-placement="top" title="<?= lang('Projects.xin_grid_view'); ?>"> <i class="fas fa-th-large"></i> </a>
-        <?php if (in_array('task2', staff_role_resource()) || $user_info['user_type'] == 'company') { ?>
-          <a data-toggle="collapse" href="#add_form" aria-expanded="false" class="collapsed btn waves-effect waves-light btn-primary btn-sm m-0"> <i data-feather="plus"></i>
-            <?= lang('Projects.xin_add_task'); ?>
-          </a>
-        <?php } ?>
-      </div>
-    </nav>
     <?php if (in_array('task2', staff_role_resource()) || $user_info['user_type'] == 'company') { ?>
       <div id="add_form" class="collapse add-form" data-parent="#accordion" style="">
         <div class="card">
@@ -509,184 +552,130 @@ $get_animate = '';
         </div>
       </div>
     <?php } ?>
-    <div class="row">
-      <?php $i = 1;
-      foreach ($get_tasks as $r) { ?>
-        <?php
-        $start_date = set_date_format($r['start_date']);
-        $end_date = set_date_format($r['end_date']);
-        // task status			
-        if ($r['task_status'] == 0) {
-          $status = '<button class="btn waves-effect waves-light btn-light-warning btn-sm" type="button">' . lang('Projects.xin_not_started') . '</button>';
-        } else if ($r['task_status'] == 1) {
-          $status = '<button class="btn waves-effect waves-light btn-light-primary btn-sm" type="button">' . lang('Projects.xin_in_progress') . '</button>';
-        } else if ($r['task_status'] == 2) {
-          $status = '<button class="btn waves-effect waves-light btn-light-success btn-sm" type="button">' . lang('Projects.xin_completed') . '</button>';
-        } else if ($r['task_status'] == 3) {
-          $status = '<button class="btn waves-effect waves-light btn-light-danger btn-sm" type="button">' . lang('Projects.xin_project_cancelled') . '</button>';
-        } else {
-          $status = '<button class="btn waves-effect waves-light btn-light-danger btn-sm" type="button">' . lang('Projects.xin_project_hold') . '</button>';
-        }
-        // task progress
-        if ($r['task_progress'] <= 20) {
-          $progress_class = 'progress-bar bg-danger';
-        } else if ($r['task_progress'] > 20 && $r['task_progress'] <= 50) {
-          $progress_class = 'progress-bar bg-warning';
-        } else if ($r['task_progress'] > 50 && $r['task_progress'] <= 75) {
-          $progress_class = 'progress-bar bg-info';
-        } else {
-          $progress_class = 'progress-bar bg-success';
-        }
-        //assigned user
-        $assigned_to = explode(',', $r['assigned_to']);
-        ?>
-        <div class="col-md-4 col-sm-12">
-          <div class="card card-border-c-blue">
-            <div class="card-header"> <a href="<?= site_url('erp/task-detail') . '/' . uencode($r['task_id']); ?>" class="text-secondary">#
-                <?= $i; ?>
-                .
-                <?= $r['task_name']; ?>
-              </a> <span class="label label-primary float-right">
-                <?= $start_date; ?>
-              </span> </div>
-            <div class="card-body card-task">
-              <div class="row">
-                <div class="col-sm-12">
-                  <p class="task-detail">
-                    <?= substr($r['summary'], 0, 70); ?>
-                  </p>
-                  <p class="task-due"><strong>
-                      <?= lang('Invoices.xin_due'); ?>
-                      : </strong><strong class="label label-primary">
-                      <?= $end_date; ?>
-                    </strong></p>
-                </div>
-                <div class="col-sm-12">
-                  <div class="progress" style="height: 10px;">
-                    <div class="<?= $progress_class; ?>" role="progressbar" style="width: <?= $r['task_progress']; ?>%;" aria-valuenow="<?= $r['task_progress']; ?>" aria-valuemin="0" aria-valuemax="100">
-                      <?= $r['task_progress']; ?>
-                      %</div>
-                  </div>
-                </div>
-              </div>
-              <hr>
-              <div class="task-list-table">
-                <?= multi_user_profile_photo($assigned_to); ?>
-                <a href="#!"><i class="fas fa-plus"></i></a>
-              </div>
-              <div class="task-board" style="float: inherit;">
-                <div class="dropdown-secondary dropdown"> <a href="<?= site_url('erp/task-detail') . '/' . uencode($r['task_id']); ?>">
-                    <?= $status ?>
-                  </a> </div>
-                <div class="dropdown-secondary dropdown"> <a href="<?= site_url('erp/task-detail') . '/' . uencode($r['task_id']); ?>">
-                    <button class="btn waves-effect waves-light btn-primary btn-sm b-none txt-muted" type="button"><i data-toggle="tooltip" data-placement="top" title="<?= lang('Projects.xin_view_task'); ?>" class="fas fa-eye m-0"></i></button>
-                  </a> </div>
-                <div class="dropdown-secondary dropdown">
-                  <button class="btn waves-effect waves-light btn-primary btn-sm dropdown-toggle b-none txt-muted" type="button" id="dropdown3" data-toggle="dropdown" aria-haspopup="true" aria-expanded="false"><i
-                      class="fas fa-bars"></i></button>
-                  <div class="dropdown-menu" aria-labelledby="dropdown3" data-dropdown-in="fadeIn" data-dropdown-out="fadeOut"> <a class="dropdown-item" href="<?= site_url('erp/task-detail') . '/' . uencode($r['task_id']); ?>"> <i class="feather icon-eye"></i>
-                      <?= lang('Projects.xin_view_task'); ?>
-                    </a>
-                    <?php if (in_array('task2', staff_role_resource()) || $user_info['user_type'] == 'company') { ?>
-                      <a class="dropdown-item" href="<?= site_url('erp/task-detail') . '/' . uencode($r['task_id']); ?>?type=edit"> <i class="feather icon-edit"></i>
-                        <?= lang('Projects.xin_edit_task'); ?>
-                      </a>
-                    <?php } ?>
-                    <?php if (in_array('task4', staff_role_resource()) || $user_info['user_type'] == 'company') { ?>
-                      <div class="dropdown-divider"></div>
-                      <a href="#!" class="dropdown-item delete" data-toggle="modal" data-target=".delete-modal" data-record-id="<?= uencode($r['task_id']); ?>"><i class="feather icon-trash-2"></i>
-                        <?= lang('Projects.xin_remove_task'); ?>
-                      </a>
-                    <?php } ?>
-                  </div>
-                </div>
-                <div class="dropdown-secondary dropdown"> </div>
-              </div>
-            </div>
-          </div>
+    <div class="card user-profile-list">
+      <div class="card-body">
+        <div class="box-datatable table-responsive">
+          <table class="table table-striped table-bordered" id="xin_table_grid">
+            <thead>
+              <tr>
+                <th><?= lang('Dashboard.xin_title') ?></th>
+                <th>Assign Member</th>
+                <th><i class="fa fa-user"></i> <?= lang('Projects.xin_project_users') ?></th>
+                <th><i class="fa fa-calendar"></i> <?= lang('Projects.xin_start_date') ?></th>
+                <th><i class="fa fa-calendar"></i> Sisa Hari</th>
+                <th><?= lang('Projects.xin_status') ?></th>
+                <th><?= lang('Projects.dashboard_xin_progress') ?></th>
+              </tr>
+            </thead>
+            <tbody>
+              <?php foreach ($get_tasks as $r):
+                $start_date = set_date_format($r['start_date']);
+                $now        = strtotime(date('Y-m-d'));
+                $end        = strtotime($r['end_date']);
+                $diff       = $end - $now;
+                $days_remaining = floor($diff / (60 * 60 * 24));
+                if ($days_remaining < 0) {
+                  $remaining_text = '<span class="text-danger">Terlambat ' . abs($days_remaining) . ' hari</span>';
+                } elseif ($days_remaining == 0) {
+                  $remaining_text = '<span class="text-danger">Hari ini</span>';
+                } else {
+                  $remaining_text = '<span class="text-danger">' . $days_remaining . ' hari lagi</span>';
+                }
+
+                $progress = (int)$r['task_progress'];
+                if ($progress <= 20) $pc = 'bg-danger';
+                elseif ($progress <= 50) $pc = 'bg-warning';
+                elseif ($progress <= 75) $pc = 'bg-info';
+                else $pc = 'bg-success';
+                $progress_bar = '<div class="progress" style="height:10px"><div class="progress-bar '.$pc.'" role="progressbar" style="width:'.$progress.'%" aria-valuenow="'.$progress.'" aria-valuemin="0" aria-valuemax="100">'.$progress.'%</div></div>';
+
+                $status_labels = [
+                  '0' => '<span class="badge badge-light-warning">Not Started</span>',
+                  '1' => '<span class="badge badge-light-primary">In Progress</span>',
+                  '2' => '<span class="badge badge-light-success">Completed</span>',
+                  '3' => '<span class="badge badge-light-danger">Cancelled</span>',
+                  '4' => '<span class="badge badge-light-danger">On Hold</span>',
+                ];
+                $status = $status_labels[(string)$r['task_status']] ?? '-';
+
+                $assigned_to     = explode(',', $r['assigned_to']);
+                $task_assignees  = explode(',', $r['task_assignees'] ?? '');
+                $multi_users     = multi_user_profile_photo($assigned_to);
+                $assign_member   = multi_user_profile_photo($task_assignees);
+
+                $view   = '<span data-toggle="tooltip" title="Detail"><a href="'.site_url('erp/task-detail').'/'.uencode($r['task_id']).'"><button type="button" class="btn btn-sm btn-light-primary"><i class="feather icon-arrow-right"></i></button></a></span>';
+                $delete = (in_array('task4', staff_role_resource()) || $user_info['user_type'] == 'company')
+                  ? '<span data-toggle="tooltip" title="Hapus"><button type="button" class="btn btn-sm btn-light-danger delete" data-toggle="modal" data-target=".delete-modal" data-record-id="'.uencode($r['task_id']).'"><i class="feather icon-trash-2"></i></button></span>'
+                  : '';
+                $task_name_cell = $r['task_name'] . '<div class="overlay-edit">'.$view.$delete.'</div>';
+              ?>
+              <tr>
+                <td><?= $task_name_cell ?></td>
+                <td><?= $assign_member ?></td>
+                <td><?= $multi_users ?></td>
+                <td><?= $start_date ?></td>
+                <td><?= $remaining_text ?></td>
+                <td><?= $status ?></td>
+                <td><?= $progress_bar ?></td>
+              </tr>
+              <?php endforeach; ?>
+              <?php if (empty($get_tasks)): ?>
+              <tr><td colspan="7" class="text-center">No records available</td></tr>
+              <?php endif; ?>
+            </tbody>
+          </table>
         </div>
-      <?php $i++;
-      } ?>
+
+        <!-- Pagination & Info -->
+        <div class="d-flex justify-content-between align-items-center mt-3 flex-wrap">
+          <div class="text-muted" style="font-size:13px;">
+            <?php
+            $total_count = count($filtered_tasks);
+            $from = $total_count > 0 ? $offset + 1 : 0;
+            $to   = min($offset + $per_page, $total_count);
+            echo "Showing $from to $to of $total_count records";
+            ?>
+          </div>
+          <ul class="pagination mb-0">
+            <?php
+            $base_url = site_url('erp/tasks-grid') . '?'
+              . (!empty($dept_filter)    ? 'department_filter=' . $dept_filter . '&' : '')
+              . (!empty($project_filter) ? 'project_filter='   . $project_filter . '&' : '');
+            ?>
+            <li class="page-item <?= $current_page <= 1 ? 'disabled' : '' ?>">
+              <a class="page-link" href="<?= $base_url ?>page=<?= $current_page - 1 ?>">&laquo;</a>
+            </li>
+            <?php for ($p = 1; $p <= $total_pages; $p++): ?>
+              <li class="page-item <?= $p == $current_page ? 'active' : '' ?>">
+                <a class="page-link" href="<?= $base_url ?>page=<?= $p ?>"><?= $p ?></a>
+              </li>
+            <?php endfor; ?>
+            <li class="page-item <?= $current_page >= $total_pages ? 'disabled' : '' ?>">
+              <a class="page-link" href="<?= $base_url ?>page=<?= $current_page + 1 ?>">&raquo;</a>
+            </li>
+          </ul>
+        </div>
+      </div>
     </div>
   </div>
-  </div>
-<hr>
-
-<style>
-/* 1. Container: Right Aligned */
-.erp-custom-pagination {
-    display: flex;
-    justify-content: flex-end;
-}
-
-/* 2. Style the List Items (li) from default pager */
-.erp-custom-pagination li {
-    display: inline-block;
-    margin: 0; /* Remove gaps */
-}
-
-/* 3. Style the Anchors (a) and Spans (active/disabled) */
-.erp-custom-pagination li a, 
-.erp-custom-pagination li span {
-    position: relative;
-    display: block;
-    padding: 0.5rem 0.75rem;
-    margin-left: -1px; /* Overlap borders */
-    line-height: 1.25;
-    color: #8898aa; /* Grey text */
-    background-color: #fff;
-    border: 1px solid #dee2e6;
-    text-decoration: none;
-    cursor: pointer;
-}
-
-/* 4. Rounded Corners for start and end */
-.erp-custom-pagination li:first-child a, 
-.erp-custom-pagination li:first-child span {
-    border-top-left-radius: 0.25rem;
-    border-bottom-left-radius: 0.25rem;
-    margin-left: 0;
-}
-.erp-custom-pagination li:last-child a, 
-.erp-custom-pagination li:last-child span {
-    border-top-right-radius: 0.25rem;
-    border-bottom-right-radius: 0.25rem;
-}
-
-/* 5. Hover State */
-.erp-custom-pagination li a:hover {
-    z-index: 2;
-    color: #5e72e4; /* Purple text on hover */
-    text-decoration: none;
-    background-color: #e9ecef;
-    border-color: #dee2e6;
-}
-
-/* 6. Active State (Purple Button) */
-.erp-custom-pagination li.active a, 
-.erp-custom-pagination li.active span {
-    z-index: 3;
-    color: #fff;
-    background-color: #5e72e4; /* Purple background */
-    border-color: #5e72e4;
-}
-
-/* 7. Disabled State */
-.erp-custom-pagination li.disabled a, 
-.erp-custom-pagination li.disabled span {
-    color: #8898aa;
-    pointer-events: none;
-    cursor: auto;
-    background-color: #fff;
-    border-color: #dee2e6;
-}
-</style>
-
-<div class="p-2 erp-custom-pagination">
-  <?= $pager->links() ?>
 </div>
+<hr>
 <script type="text/javascript">
   $(document).ready(function() {
+    // Init DataTable untuk grid agar ada show entries, search, pagination
+    if ($('#xin_table_grid').length) {
+      $('#xin_table_grid').DataTable({
+        order: [],
+        pageLength: 10,
+        lengthMenu: [[10, 25, 50, -1], [10, 25, 50, "All"]],
+        dom: "<'row'<'col-sm-6'l><'col-sm-6'f>>" +
+             "<'row'<'col-sm-12'tr>>" +
+             "<'row'<'col-sm-5'i><'col-sm-7'p>>",
+        responsive: true,
+        language: { emptyTable: "No records available" }
+      });
+    }
+
     var $teamSelect = $('#grid_task_team_select');
     var $assignSelect = $('#grid_task_assignees_select');
     
@@ -753,40 +742,6 @@ $get_animate = '';
     }
 
     // --- Task Filters Logic ---
-    
-    // Backup all project options for cascading
-    var all_project_options = $('#filter-project-select').find('option').clone();
-
-    function filter_projects_by_dept(deptId) {
-      var projectSelect = $('#filter-project-select');
-      var currentVal = projectSelect.val();
-      
-      projectSelect.empty();
-      all_project_options.each(function() {
-        var optionDeptId = $(this).data('dept-id');
-        if (deptId === "" || optionDeptId == deptId || $(this).val() === "") {
-          projectSelect.append($(this).clone());
-        }
-      });
-
-      // Restore value if it still exists in the filtered list
-      if (projectSelect.find('option[value="' + currentVal + '"]').length > 0) {
-        projectSelect.val(currentVal).trigger('change.select2');
-      } else {
-        projectSelect.val('').trigger('change.select2');
-      }
-
-      projectSelect.select2({
-        minimumResultsForSearch: 0
-      }); // Refresh select2
-    }
-
-    // Initialize project select2 with search
-    $('#filter-project-select').select2({
-      placeholder: "Semua Proyek",
-      allowClear: true,
-      minimumResultsForSearch: 0 // Always show search box
-    });
 
     // Dept Pill Click
     $(document).on('click', '.dept-pill', function() {
@@ -800,29 +755,14 @@ $get_animate = '';
       window.location.href = "<?= site_url('erp/tasks-grid') ?>?department_filter=" + deptId;
     });
 
-    // Project Select Change
-    $('#filter-project-select').on('change', function() {
-      var deptId = '<?= $dept_filter ?>';
-      var projectId = $(this).val();
-      window.location.href = "<?= site_url('erp/tasks-grid') ?>?department_filter=" + deptId + "&project_filter=" + projectId;
-    });
-
-    // On Load: Filter project dropdown if dept is selected
-    var initialDeptId = '<?= $dept_filter ?>';
-    if (initialDeptId !== "") {
-      filter_projects_by_dept(initialDeptId);
-    }
-
     // Function to update stats via AJAX for consistency
     function update_task_stats() {
       var deptId = '<?= $dept_filter ?>';
-      var projectId = '<?= $project_filter ?>';
       $.ajax({
         url: main_url + "tasks/tasks_stats",
         type: "GET",
         data: {
           department_filter: deptId,
-          project_filter: projectId
         },
         success: function(res) {
           $('#stat-not-started').text(res.not_started);

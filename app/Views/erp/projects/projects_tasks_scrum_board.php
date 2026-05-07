@@ -1,27 +1,39 @@
 <?php
+
+use App\Models\RolesModel;
+use App\Models\UsersModel;
+use App\Models\SystemModel;
+use App\Models\ConstantsModel;
+use App\Models\TasksModel;
+//$encrypter = \Config\Services::encrypter();
+$SystemModel = new SystemModel();
+$RolesModel = new RolesModel();
+$UsersModel = new UsersModel();
+$ConstantsModel = new ConstantsModel();
+$TasksModel = new TasksModel();
+
 $session = \Config\Services::session();
 $usession = $session->get('sup_username');
-?>
+$request = \Config\Services::request();
 
-<style>
-  .dept-pill {
-    background: #f4f7fa;
-    color: #6c757d;
-    border: 1px solid #dfe5ef;
-    transition: all 0.2s ease;
-    cursor: pointer;
-  }
-  .dept-pill:hover {
-    background: #e2e7f1;
-    color: #333;
-  }
-  .active-pill {
-    background: #4680ff !important;
-    color: #fff !important;
-    border-color: #4680ff !important;
-    box-shadow: 0 2px 6px rgba(70, 128, 255, 0.3);
-  }
-</style>
+$user_info = $UsersModel->where('user_id', $usession['sup_user_id'])->first();
+if ($user_info['user_type'] == 'staff') {
+  $staff_tasks_board = assigned_staff_tasks_board($usession['sup_user_id']);
+  $not_started_tasks = $staff_tasks_board['not_started_tasks'];
+  $inprogress_tasks = $staff_tasks_board['inprogress_tasks'];
+  $completed_tasks = $staff_tasks_board['completed_tasks'];
+  $cancelled_tasks = $staff_tasks_board['cancelled_tasks'];
+  $hold_tasks = $staff_tasks_board['hold_tasks'];
+} else {
+  $companyId = $user_info['company_id'];
+
+  $not_started_tasks = $TasksModel->where('company_id', $companyId)->where('task_status', 0)->orderBy('task_id', 'ASC')->findAll();
+  $inprogress_tasks = $TasksModel->where('company_id', $companyId)->where('task_status', 1)->orderBy('task_id', 'ASC')->findAll();
+  $completed_tasks = $TasksModel->where('company_id', $companyId)->where('task_status', 2)->orderBy('task_id', 'ASC')->findAll();
+  $cancelled_tasks = $TasksModel->where('company_id', $companyId)->where('task_status', 3)->orderBy('task_id', 'ASC')->findAll();
+  $hold_tasks = $TasksModel->where('company_id', $companyId)->where('task_status', 4)->orderBy('task_id', 'ASC')->findAll();
+}
+?>
 
 <div id="smartwizard-2" class="border-bottom smartwizard-example sw-main sw-theme-default mt-2">
   <ul class="nav nav-tabs step-anchor">
@@ -47,76 +59,6 @@ $usession = $session->get('sup_username');
       </a> </li>
   </ul>
 </div>
-
-<div class="col-xl-12 col-lg-12 filter-bar mb-3">
-  <nav class="navbar p-10 d-block card">
-    <div class="d-flex align-items-center justify-content-between flex-wrap w-100" style="gap:20px;">
-      <!-- Departemen Filter -->
-      <ul class="nav align-items-center flex-wrap" style="gap:8px;">
-        <li class="nav-item">
-          <span class="text-muted mr-1" style="font-size:13px;">Filter:</span>
-        </li>
-
-        <?php if ($user_info['user_type'] == 'company'): ?>
-          <li class="nav-item">
-            <button type="button" class="btn btn-sm dept-pill <?= $dept_filter == '' ? 'btn-primary active-pill' : 'btn-light' ?>" data-dept-id="" style="border-radius:20px; padding:4px 14px; font-size:13px;">
-              <i class="feather icon-layers mr-1"></i> Semua
-            </button>
-          </li>
-          <?php foreach (array_slice($departments, 0, 5) as $d): ?>
-            <li class="nav-item">
-              <button type="button" class="btn btn-sm dept-pill <?= $dept_filter == $d['department_id'] ? 'btn-primary active-pill' : 'btn-light' ?>" data-dept-id="<?= $d['department_id'] ?>" style="border-radius:20px; padding:4px 14px; font-size:13px;">
-                <?= $d['department_name'] ?>
-              </button>
-            </li>
-          <?php endforeach; ?>
-          <?php if (count($departments) > 5): ?>
-            <li class="nav-item ml-1">
-              <select id="filter-department-select" class="form-control form-control-sm" style="min-width:160px; border-radius:20px;">
-                <option value="">— Lainnya —</option>
-                <?php foreach (array_slice($departments, 5) as $d): ?>
-                  <option value="<?= $d['department_id'] ?>" <?= $dept_filter == $d['department_id'] ? 'selected' : '' ?>><?= $d['department_name'] ?></option>
-                <?php endforeach; ?>
-              </select>
-            </li>
-          <?php endif; ?>
-          <input type="hidden" id="filter-department" value="<?= $dept_filter ?>">
-
-        <?php else: ?>
-          <?php
-          $UsersDetailsModel = new \App\Models\UsersDetailsModel();
-          $DepartmentModel = new \App\Models\DepartmentModel();
-          $staff_detail_nav = $UsersDetailsModel->where('user_id', $user_info['user_id'])->first();
-          $staff_dept_id    = $staff_detail_nav['department_id'] ?? 0;
-          $staff_dept_row   = $DepartmentModel->find($staff_dept_id);
-          $staff_dept_name  = $staff_dept_row ? $staff_dept_row['department_name'] : '-';
-          ?>
-          <li class="nav-item">
-            <span class="badge" style="background:#4680ff; color:#fff; border-radius:20px; padding:6px 14px; font-size:13px; font-weight:500;">
-              <i class="feather icon-briefcase mr-1"></i> <?= $staff_dept_name ?>
-            </span>
-          </li>
-          <input type="hidden" id="filter-department" value="<?= $staff_dept_id ?>">
-        <?php endif; ?>
-      </ul>
-
-
-      <!-- Project Filter -->
-      <div class="d-flex align-items-center">
-        <label class="text-muted mb-0 mr-2" style="font-size:13px;">Proyek:</label>
-        <select id="filter-project" class="form-control select2" style="width:250px;">
-          <option value="">Semua Proyek</option>
-          <?php foreach ($projects as $p): ?>
-            <option value="<?= $p['project_id'] ?>" data-dept="<?= $p['department_id'] ?? '' ?>" <?= $project_filter == $p['project_id'] ? 'selected' : '' ?>>
-              <?= $p['title'] ?>
-            </option>
-          <?php endforeach; ?>
-        </select>
-      </div>
-    </div>
-  </nav>
-</div>
-
 <hr class="border-light m-0 mb-3">
 <div class="form-row">
   <div class="col-md">
@@ -451,13 +393,12 @@ $usession = $session->get('sup_username');
 (function() {
   const PER_PAGE = 5;
 
-  // Kolom-kolom kanban yang perlu dipaginasi
   const columns = [
-    { boxId: 'first-notstarted',  cardClass: '.ui-bordered[data-status="0"]' },
-    { boxId: 'first-inprogress',  cardClass: '.ui-bordered[data-status="1"]' },
-    { boxId: 'first-completed',   cardClass: '.ui-bordered[data-status="2"]' },
-    { boxId: 'first-cancelled',   cardClass: '.ui-bordered[data-status="3"]' },
-    { boxId: 'first-hold',        cardClass: '.ui-bordered[data-status="4"]' },
+    { boxId: 'first-notstarted' },
+    { boxId: 'first-inprogress' },
+    { boxId: 'first-completed'  },
+    { boxId: 'first-cancelled'  },
+    { boxId: 'first-hold'       },
   ];
 
   columns.forEach(function(col) {
@@ -465,16 +406,27 @@ $usession = $session->get('sup_username');
     if (!box) return;
 
     var cards = Array.from(box.querySelectorAll('.ui-bordered'));
-    if (cards.length <= PER_PAGE) return; // tidak perlu pagination
+    var total = cards.length;
+
+    // Badge jumlah task di header kolom
+    var header = box.closest('.card') ? box.closest('.card').querySelector('.card-header') : null;
+    if (header) {
+      var badge = document.createElement('span');
+      badge.className = 'badge badge-pill badge-light float-right';
+      badge.style.cssText = 'font-size:12px;font-weight:700;margin-top:2px;';
+      badge.textContent = total;
+      header.appendChild(badge);
+    }
+
+    if (total <= PER_PAGE) return;
 
     var currentPage = 1;
-    var totalPages = Math.ceil(cards.length / PER_PAGE);
+    var totalPages  = Math.ceil(total / PER_PAGE);
 
-    // Buat container pagination di dalam card (setelah kanban-box)
+    // Pagination di DALAM box kanban
     var paginationDiv = document.createElement('div');
     paginationDiv.className = 'kanban-pagination';
-    paginationDiv.id = 'pagination-' + col.boxId;
-    box.parentNode.insertBefore(paginationDiv, box.nextSibling);
+    box.appendChild(paginationDiv);
 
     function showPage(page) {
       currentPage = page;
@@ -489,14 +441,12 @@ $usession = $session->get('sup_username');
     function renderPagination() {
       paginationDiv.innerHTML = '';
 
-      // Prev button
       var prev = document.createElement('button');
       prev.innerHTML = '&laquo;';
-      prev.disabled = (currentPage === 1);
-      prev.addEventListener('click', function() { if (currentPage > 1) showPage(currentPage - 1); });
+      prev.disabled  = (currentPage === 1);
+      prev.addEventListener('click', function(e) { e.preventDefault(); if (currentPage > 1) showPage(currentPage - 1); });
       paginationDiv.appendChild(prev);
 
-      // Page buttons (max 5 shown)
       var startPage = Math.max(1, currentPage - 2);
       var endPage   = Math.min(totalPages, startPage + 4);
       if (endPage - startPage < 4) startPage = Math.max(1, endPage - 4);
@@ -506,95 +456,26 @@ $usession = $session->get('sup_username');
           var btn = document.createElement('button');
           btn.textContent = pg;
           if (pg === currentPage) btn.classList.add('active');
-          btn.addEventListener('click', function() { showPage(pg); });
+          btn.addEventListener('click', function(e) { e.preventDefault(); showPage(pg); });
           paginationDiv.appendChild(btn);
         })(p);
       }
 
-      // Next button
       var next = document.createElement('button');
       next.innerHTML = '&raquo;';
-      next.disabled = (currentPage === totalPages);
-      next.addEventListener('click', function() { if (currentPage < totalPages) showPage(currentPage + 1); });
+      next.disabled  = (currentPage === totalPages);
+      next.addEventListener('click', function(e) { e.preventDefault(); if (currentPage < totalPages) showPage(currentPage + 1); });
       paginationDiv.appendChild(next);
 
-      // Info
       var info = document.createElement('span');
-      info.className = 'kanban-page-info';
-      var start = (currentPage - 1) * PER_PAGE + 1;
-      var end   = Math.min(currentPage * PER_PAGE, cards.length);
-      info.textContent = start + '–' + end + ' / ' + cards.length;
+      info.className   = 'kanban-page-info';
+      var s  = (currentPage - 1) * PER_PAGE + 1;
+      var e2 = Math.min(currentPage * PER_PAGE, total);
+      info.textContent = s + '–' + e2 + ' / ' + total;
       paginationDiv.appendChild(info);
     }
 
     showPage(1);
   });
 })();
-
-$(document).ready(function() {
-  var main_url = '<?= site_url('erp/') ?>';
-  // Cascading Filter Logic
-  function filter_projects_by_dept(deptId) {
-    $('#filter-project option').each(function() {
-      var optDept = $(this).data('dept');
-      if (deptId === "" || optDept === undefined || optDept == deptId) {
-        $(this).show();
-      } else {
-        $(this).hide();
-      }
-    });
-    // Reset project if not in list
-    var currentProj = $('#filter-project').val();
-    if (currentProj !== "") {
-      var isVisible = $('#filter-project option[value="' + currentProj + '"]').is(':visible');
-      if (!isVisible) {
-        $('#filter-project').val('').trigger('change.select2');
-      }
-    }
-  }
-
-  $('.dept-pill').on('click', function() {
-    var deptId = $(this).data('dept-id');
-    $('.dept-pill').removeClass('btn-primary active-pill').addClass('btn-light');
-    $(this).removeClass('btn-light').addClass('btn-primary active-pill');
-    $('#filter-department').val(deptId);
-    $('#filter-department-select').val('');
-    
-    filter_projects_by_dept(deptId);
-    apply_filters();
-  });
-
-  $('#filter-department-select').on('change', function() {
-    var deptId = $(this).val();
-    $('.dept-pill').removeClass('btn-primary active-pill').addClass('btn-light');
-    $('#filter-department').val(deptId);
-    
-    filter_projects_by_dept(deptId);
-    apply_filters();
-  });
-
-  $('#filter-project').on('change', function() {
-    apply_filters();
-  });
-
-  function apply_filters() {
-    var deptId = $('#filter-department').val() || "";
-    var projectId = $('#filter-project').val() || "";
-    var url = new URL(window.location.href);
-    
-    if (deptId) url.searchParams.set('department_filter', deptId);
-    else url.searchParams.delete('department_filter');
-    
-    if (projectId) url.searchParams.set('project_filter', projectId);
-    else url.searchParams.delete('project_filter');
-    
-    window.location.href = url.href;
-  }
-
-  // Initial filtering for projects
-  var initialDeptId = '<?= $dept_filter ?>';
-  if (initialDeptId !== "") {
-    filter_projects_by_dept(initialDeptId);
-  }
-});
 </script>
