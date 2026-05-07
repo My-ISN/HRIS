@@ -323,6 +323,7 @@ class Tasks extends BaseController
 		$UsersDetailsModel = new UsersDetailsModel();
 
 		$user_info = $UsersModel->where('user_id', $usession['sup_user_id'])->first();
+		$user_detail = $UsersDetailsModel->where('user_id', $user_info['user_id'])->first();
 
 		if ($user_info['user_type'] != 'company' && $user_info['user_type'] != 'staff') {
 			$session->setFlashdata('unauthorized_module', lang('Dashboard.xin_error_unauthorized_module'));
@@ -336,31 +337,75 @@ class Tasks extends BaseController
 			}
 		}
 
-		// Ambil detail user (untuk dapat department_id)
-		$user_detail = $UsersDetailsModel->where('user_id', $user_info['user_id'])->first();
-		$department_id = $user_detail['department_id'] ?? 0;
+		$xin_system = $SystemModel->where('setting_id', 1)->first();
+		$ProjectssModel = new \App\Models\ProjectsModel();
 
-		// Ambil semua user di departemen tersebut
-		$dept_users = $UsersDetailsModel->where('department_id', $department_id)->findAll();
-		$staff_user_ids = array_column($dept_users, 'user_id');
+		$dept_filter = $this->request->getVar('department_filter');
+		$project_filter = $this->request->getVar('project_filter');
 
-		// Ambil task yang assigned ke user di departemen
-		$all_tasks = $TasksModel->where('company_id', $user_info['company_id'])->findAll();
-		$tasks = [];
-
-		foreach ($all_tasks as $task) {
-			$assigned_ids = explode(',', $task['assigned_to']);
-			if (array_intersect($assigned_ids, $staff_user_ids)) {
-				$tasks[] = $task;
+		$cid = ($user_info['user_type'] == 'company') ? $user_info['user_id'] : $user_info['company_id'];
+		
+		// Base Query for tasks
+		$tasks_query = $TasksModel->where('company_id', $cid);
+		if (!empty($project_filter)) {
+			$tasks_query->where('project_id', $project_filter);
+		}
+		if (!empty($dept_filter)) {
+			$projects_in_dept = $ProjectssModel->where('department_id', $dept_filter)->findAll();
+			$project_ids = array_column($projects_in_dept, 'project_id');
+			if (!empty($project_ids)) {
+				$tasks_query->whereIn('project_id', $project_ids);
+			} else {
+				$tasks_query->where('task_id', -1);
 			}
 		}
 
-		// Setup tampilan
-		$xin_system = $SystemModel->where('setting_id', 1)->first();
+		$all_tasks = $tasks_query->findAll();
+		$filtered_tasks = [];
+
+		if ($user_info['user_type'] == 'staff') {
+			$department_id = $user_detail['department_id'] ?? 0;
+			$has_task9_access = in_array('task9', staff_role_resource());
+
+			if ($has_task9_access && $department_id != 0) {
+				$dept_users_details = $UsersDetailsModel->where('department_id', $department_id)->findAll();
+				$staff_user_ids = array_column($dept_users_details, 'user_id');
+			} else {
+				$staff_user_ids = [$user_info['user_id']];
+			}
+
+			foreach ($all_tasks as $task) {
+				if (empty($task['assigned_to'])) continue;
+				$assigned_ids = array_map('trim', explode(',', $task['assigned_to']));
+				if (array_intersect($assigned_ids, $staff_user_ids)) {
+					$filtered_tasks[] = $task;
+				}
+			}
+		} else {
+			$filtered_tasks = $all_tasks;
+		}
+
+		// Fetch Filter Data
+		$data['projects'] = $ProjectssModel->where('company_id', $cid)->orderBy('project_id', 'DESC')->findAll();
+		if ($user_info['user_type'] == 'company') {
+			$data['departments'] = $DepartmentModel->where('company_id', $cid)->orderBy('department_id', 'ASC')->findAll();
+		} else {
+			$data['departments'] = [];
+			$user_detail = $UsersDetailsModel->where('user_id', $user_info['user_id'])->first();
+			$department_id = $user_detail['department_id'] ?? 0;
+			if ($department_id != 0) {
+				$department = $DepartmentModel->where('department_id', $department_id)->first();
+				if ($department) $data['departments'][] = $department;
+			}
+		}
+
 		$data['title'] = lang('Dashboard.xin_acc_calendar') . ' | ' . $xin_system['application_name'];
 		$data['path_url'] = 'employees';
 		$data['breadcrumbs'] = lang('Dashboard.xin_acc_calendar');
-		$data['tasks'] = $tasks;
+		$data['tasks'] = $filtered_tasks;
+		$data['user_info'] = $user_info;
+		$data['dept_filter'] = $dept_filter;
+		$data['project_filter'] = $project_filter;
 
 		$data['subview'] = view('erp/projects/calendar_tasks', $data);
 		return view('erp/layout/layout_main', $data);
@@ -381,27 +426,31 @@ class Tasks extends BaseController
 		$usession = $session->get('sup_username');
 
 		$user_info = $UsersModel->where('user_id', $usession['sup_user_id'])->first();
-		if ($user_info['user_type'] == 'staff') {
-			$user_detail = $UsersDetailsModel->where('user_id', $user_info['user_id'])->first();
-			$department_id = $user_detail['department_id'] ?? 0;
-			$dept_users = $UsersDetailsModel->where('department_id', $department_id)->findAll();
-			$staff_user_ids = array_column($dept_users, 'user_id');
+		$ProjectssModel = new \App\Models\ProjectsModel();
+		$DepartmentModel = new \App\Models\DepartmentModel();
+
+		$dept_filter = $this->request->getGet('department_filter');
+		$project_filter = $this->request->getGet('project_filter');
+
+		$cid = ($user_info['user_type'] == 'company') ? $user_info['user_id'] : $user_info['company_id'];
+
+		// Base Query for tasks
+		$tasks_query = $TasksModel->where('company_id', $cid);
+		if (!empty($project_filter)) {
+			$tasks_query->where('project_id', $project_filter);
 		}
-		if (!$session->has('sup_username')) {
-			$session->setFlashdata('err_not_logged_in', lang('Dashboard.err_not_logged_in'));
-			return redirect()->to(site_url('erp/login'));
-		}
-		if ($user_info['user_type'] != 'company' && $user_info['user_type'] != 'staff') {
-			$session->setFlashdata('unauthorized_module', lang('Dashboard.xin_error_unauthorized_module'));
-			return redirect()->to(site_url('erp/desk'));
-		}
-		if ($user_info['user_type'] != 'company') {
-			if (!in_array('tasks_sboard', staff_role_resource())) {
-				$session->setFlashdata('unauthorized_module', lang('Dashboard.xin_error_unauthorized_module'));
-				return redirect()->to(site_url('erp/desk'));
+		if (!empty($dept_filter)) {
+			$projects_in_dept = $ProjectssModel->where('department_id', $dept_filter)->findAll();
+			$project_ids = array_column($projects_in_dept, 'project_id');
+			if (!empty($project_ids)) {
+				$tasks_query->whereIn('project_id', $project_ids);
+			} else {
+				$tasks_query->where('task_id', -1);
 			}
 		}
 
+		$all_tasks = $tasks_query->findAll();
+		
 		$not_started_tasks = [];
 		$inprogress_tasks = [];
 		$completed_tasks = [];
@@ -409,39 +458,54 @@ class Tasks extends BaseController
 		$hold_tasks = [];
 
 		if ($user_info['user_type'] == 'staff') {
-			$tasks = $TasksModel->where('company_id', $user_info['company_id'])->orderBy('task_id', 'ASC')->findAll();
-			foreach ($tasks as $task) {
-				$assigned_ids = explode(',', $task['assigned_to']);
-				foreach ($assigned_ids as $aid) {
-					if (in_array($aid, $staff_user_ids)) {
-						switch ($task['task_status']) {
-							case 0:
-								$not_started_tasks[] = $task;
-								break;
-							case 1:
-								$inprogress_tasks[] = $task;
-								break;
-							case 2:
-								$completed_tasks[] = $task;
-								break;
-							case 3:
-								$cancelled_tasks[] = $task;
-								break;
-							case 4:
-								$hold_tasks[] = $task;
-								break;
-						}
-						break;
+			$user_detail = $UsersDetailsModel->where('user_id', $user_info['user_id'])->first();
+			$department_id = $user_detail['department_id'] ?? 0;
+			$has_task9_access = in_array('task9', staff_role_resource());
+
+			if ($has_task9_access && $department_id != 0) {
+				$dept_users_details = $UsersDetailsModel->where('department_id', $department_id)->findAll();
+				$staff_user_ids = array_column($dept_users_details, 'user_id');
+			} else {
+				$staff_user_ids = [$user_info['user_id']];
+			}
+
+			foreach ($all_tasks as $task) {
+				if (empty($task['assigned_to'])) continue;
+				$assigned_ids = array_map('trim', explode(',', $task['assigned_to']));
+				if (array_intersect($assigned_ids, $staff_user_ids)) {
+					switch ($task['task_status']) {
+						case 0: $not_started_tasks[] = $task; break;
+						case 1: $inprogress_tasks[] = $task; break;
+						case 2: $completed_tasks[] = $task; break;
+						case 3: $cancelled_tasks[] = $task; break;
+						case 4: $hold_tasks[] = $task; break;
 					}
 				}
 			}
 		} else {
-			// untuk user company, tampilkan semua
-			$not_started_tasks = $TasksModel->where('company_id', $usession['sup_user_id'])->where('task_status', 0)->orderBy('task_id', 'ASC')->findAll();
-			$inprogress_tasks = $TasksModel->where('company_id', $usession['sup_user_id'])->where('task_status', 1)->orderBy('task_id', 'ASC')->findAll();
-			$completed_tasks = $TasksModel->where('company_id', $usession['sup_user_id'])->where('task_status', 2)->orderBy('task_id', 'ASC')->findAll();
-			$cancelled_tasks = $TasksModel->where('company_id', $usession['sup_user_id'])->where('task_status', 3)->orderBy('task_id', 'ASC')->findAll();
-			$hold_tasks = $TasksModel->where('company_id', $usession['sup_user_id'])->where('task_status', 4)->orderBy('task_id', 'ASC')->findAll();
+			foreach ($all_tasks as $task) {
+				switch ($task['task_status']) {
+					case 0: $not_started_tasks[] = $task; break;
+					case 1: $inprogress_tasks[] = $task; break;
+					case 2: $completed_tasks[] = $task; break;
+					case 3: $cancelled_tasks[] = $task; break;
+					case 4: $hold_tasks[] = $task; break;
+				}
+			}
+		}
+
+		// Fetch Filter Data
+		$data['projects'] = $ProjectssModel->where('company_id', $cid)->orderBy('project_id', 'DESC')->findAll();
+		if ($user_info['user_type'] == 'company') {
+			$data['departments'] = $DepartmentModel->where('company_id', $cid)->orderBy('department_id', 'ASC')->findAll();
+		} else {
+			$data['departments'] = [];
+			$user_detail = $UsersDetailsModel->where('user_id', $user_info['user_id'])->first();
+			$department_id = $user_detail['department_id'] ?? 0;
+			if ($department_id != 0) {
+				$department = $DepartmentModel->where('department_id', $department_id)->first();
+				if ($department) $data['departments'][] = $department;
+			}
 		}
 
 		$usession = $session->get('sup_username');
@@ -456,6 +520,8 @@ class Tasks extends BaseController
 		$data['cancelled_tasks'] = $cancelled_tasks;
 		$data['hold_tasks'] = $hold_tasks;
 		$data['user_info'] = $user_info;
+		$data['dept_filter'] = $dept_filter;
+		$data['project_filter'] = $project_filter;
 
 		$data['subview'] = view('erp/projects/projects_tasks_scrum_board', $data);
 		return view('erp/layout/layout_main', $data);
@@ -477,6 +543,7 @@ class Tasks extends BaseController
 
 		$user_info = $UsersModel->where('user_id', $usession['sup_user_id'])->first();
 		$dept_filter = $this->request->getVar('department_filter');
+		$project_filter = $this->request->getVar('project_filter');
 
 		if ($user_info['user_type'] == 'staff') {
 			// Ambil detail user dan departemennya
@@ -497,6 +564,11 @@ class Tasks extends BaseController
 
 			// Build query for all tasks
 			$tasks_query = $TasksModel->orderBy('task_id', 'ASC');
+			
+			// Apply project filter
+			if (!empty($project_filter)) {
+				$tasks_query->where('project_id', $project_filter);
+			}
 			
 			// Apply department filter via Project ID
 			if (!empty($dept_filter)) {
@@ -526,6 +598,11 @@ class Tasks extends BaseController
 		} else {
 			// Jika company, tampilkan semua task milik company
 			$query = $TasksModel->where('company_id', $user_info['user_id'])->orderBy('task_id', 'ASC');
+			
+			// Apply project filter
+			if (!empty($project_filter)) {
+				$query->where('project_id', $project_filter);
+			}
 			
 			// Apply department filter via Project ID
 			if (!empty($dept_filter)) {
@@ -626,10 +703,15 @@ class Tasks extends BaseController
 
 		$user_info = $UsersModel->where('user_id', $usession['sup_user_id'])->first();
 		$dept_filter = $this->request->getVar('department_filter');
+		$project_filter = $this->request->getVar('project_filter');
 
 		$company_id = ($user_info['user_type'] == 'staff') ? $user_info['company_id'] : $usession['sup_user_id'];
 
 		$query = $TasksModel->where('company_id', $company_id);
+		
+		if (!empty($project_filter)) {
+			$query->where('project_id', $project_filter);
+		}
 		
 		if (!empty($dept_filter)) {
 			$projects = $ProjectssModel->where('department_id', $dept_filter)->findAll();

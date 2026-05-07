@@ -1,39 +1,27 @@
 <?php
-
-use App\Models\RolesModel;
-use App\Models\UsersModel;
-use App\Models\SystemModel;
-use App\Models\ConstantsModel;
-use App\Models\TasksModel;
-//$encrypter = \Config\Services::encrypter();
-$SystemModel = new SystemModel();
-$RolesModel = new RolesModel();
-$UsersModel = new UsersModel();
-$ConstantsModel = new ConstantsModel();
-$TasksModel = new TasksModel();
-
 $session = \Config\Services::session();
 $usession = $session->get('sup_username');
-$request = \Config\Services::request();
-
-$user_info = $UsersModel->where('user_id', $usession['sup_user_id'])->first();
-if ($user_info['user_type'] == 'staff') {
-  $staff_tasks_board = assigned_staff_tasks_board($usession['sup_user_id']);
-  $not_started_tasks = $staff_tasks_board['not_started_tasks'];
-  $inprogress_tasks = $staff_tasks_board['inprogress_tasks'];
-  $completed_tasks = $staff_tasks_board['completed_tasks'];
-  $cancelled_tasks = $staff_tasks_board['cancelled_tasks'];
-  $hold_tasks = $staff_tasks_board['hold_tasks'];
-} else {
-  $companyId = $user_info['company_id'];
-
-  $not_started_tasks = $TasksModel->where('company_id', $companyId)->where('task_status', 0)->orderBy('task_id', 'ASC')->findAll();
-  $inprogress_tasks = $TasksModel->where('company_id', $companyId)->where('task_status', 1)->orderBy('task_id', 'ASC')->findAll();
-  $completed_tasks = $TasksModel->where('company_id', $companyId)->where('task_status', 2)->orderBy('task_id', 'ASC')->findAll();
-  $cancelled_tasks = $TasksModel->where('company_id', $companyId)->where('task_status', 3)->orderBy('task_id', 'ASC')->findAll();
-  $hold_tasks = $TasksModel->where('company_id', $companyId)->where('task_status', 4)->orderBy('task_id', 'ASC')->findAll();
-}
 ?>
+
+<style>
+  .dept-pill {
+    background: #f4f7fa;
+    color: #6c757d;
+    border: 1px solid #dfe5ef;
+    transition: all 0.2s ease;
+    cursor: pointer;
+  }
+  .dept-pill:hover {
+    background: #e2e7f1;
+    color: #333;
+  }
+  .active-pill {
+    background: #4680ff !important;
+    color: #fff !important;
+    border-color: #4680ff !important;
+    box-shadow: 0 2px 6px rgba(70, 128, 255, 0.3);
+  }
+</style>
 
 <div id="smartwizard-2" class="border-bottom smartwizard-example sw-main sw-theme-default mt-2">
   <ul class="nav nav-tabs step-anchor">
@@ -59,6 +47,76 @@ if ($user_info['user_type'] == 'staff') {
       </a> </li>
   </ul>
 </div>
+
+<div class="col-xl-12 col-lg-12 filter-bar mb-3">
+  <nav class="navbar p-10 d-block card">
+    <div class="d-flex align-items-center justify-content-between flex-wrap w-100" style="gap:20px;">
+      <!-- Departemen Filter -->
+      <ul class="nav align-items-center flex-wrap" style="gap:8px;">
+        <li class="nav-item">
+          <span class="text-muted mr-1" style="font-size:13px;">Filter:</span>
+        </li>
+
+        <?php if ($user_info['user_type'] == 'company'): ?>
+          <li class="nav-item">
+            <button type="button" class="btn btn-sm dept-pill <?= $dept_filter == '' ? 'btn-primary active-pill' : 'btn-light' ?>" data-dept-id="" style="border-radius:20px; padding:4px 14px; font-size:13px;">
+              <i class="feather icon-layers mr-1"></i> Semua
+            </button>
+          </li>
+          <?php foreach (array_slice($departments, 0, 5) as $d): ?>
+            <li class="nav-item">
+              <button type="button" class="btn btn-sm dept-pill <?= $dept_filter == $d['department_id'] ? 'btn-primary active-pill' : 'btn-light' ?>" data-dept-id="<?= $d['department_id'] ?>" style="border-radius:20px; padding:4px 14px; font-size:13px;">
+                <?= $d['department_name'] ?>
+              </button>
+            </li>
+          <?php endforeach; ?>
+          <?php if (count($departments) > 5): ?>
+            <li class="nav-item ml-1">
+              <select id="filter-department-select" class="form-control form-control-sm" style="min-width:160px; border-radius:20px;">
+                <option value="">— Lainnya —</option>
+                <?php foreach (array_slice($departments, 5) as $d): ?>
+                  <option value="<?= $d['department_id'] ?>" <?= $dept_filter == $d['department_id'] ? 'selected' : '' ?>><?= $d['department_name'] ?></option>
+                <?php endforeach; ?>
+              </select>
+            </li>
+          <?php endif; ?>
+          <input type="hidden" id="filter-department" value="<?= $dept_filter ?>">
+
+        <?php else: ?>
+          <?php
+          $UsersDetailsModel = new \App\Models\UsersDetailsModel();
+          $DepartmentModel = new \App\Models\DepartmentModel();
+          $staff_detail_nav = $UsersDetailsModel->where('user_id', $user_info['user_id'])->first();
+          $staff_dept_id    = $staff_detail_nav['department_id'] ?? 0;
+          $staff_dept_row   = $DepartmentModel->find($staff_dept_id);
+          $staff_dept_name  = $staff_dept_row ? $staff_dept_row['department_name'] : '-';
+          ?>
+          <li class="nav-item">
+            <span class="badge" style="background:#4680ff; color:#fff; border-radius:20px; padding:6px 14px; font-size:13px; font-weight:500;">
+              <i class="feather icon-briefcase mr-1"></i> <?= $staff_dept_name ?>
+            </span>
+          </li>
+          <input type="hidden" id="filter-department" value="<?= $staff_dept_id ?>">
+        <?php endif; ?>
+      </ul>
+
+
+      <!-- Project Filter -->
+      <div class="d-flex align-items-center">
+        <label class="text-muted mb-0 mr-2" style="font-size:13px;">Proyek:</label>
+        <select id="filter-project" class="form-control select2" style="width:250px;">
+          <option value="">Semua Proyek</option>
+          <?php foreach ($projects as $p): ?>
+            <option value="<?= $p['project_id'] ?>" data-dept="<?= $p['department_id'] ?? '' ?>" <?= $project_filter == $p['project_id'] ? 'selected' : '' ?>>
+              <?= $p['title'] ?>
+            </option>
+          <?php endforeach; ?>
+        </select>
+      </div>
+    </div>
+  </nav>
+</div>
+
 <hr class="border-light m-0 mb-3">
 <div class="form-row">
   <div class="col-md">
@@ -472,4 +530,71 @@ if ($user_info['user_type'] == 'staff') {
     showPage(1);
   });
 })();
+
+$(document).ready(function() {
+  var main_url = '<?= site_url('erp/') ?>';
+  // Cascading Filter Logic
+  function filter_projects_by_dept(deptId) {
+    $('#filter-project option').each(function() {
+      var optDept = $(this).data('dept');
+      if (deptId === "" || optDept === undefined || optDept == deptId) {
+        $(this).show();
+      } else {
+        $(this).hide();
+      }
+    });
+    // Reset project if not in list
+    var currentProj = $('#filter-project').val();
+    if (currentProj !== "") {
+      var isVisible = $('#filter-project option[value="' + currentProj + '"]').is(':visible');
+      if (!isVisible) {
+        $('#filter-project').val('').trigger('change.select2');
+      }
+    }
+  }
+
+  $('.dept-pill').on('click', function() {
+    var deptId = $(this).data('dept-id');
+    $('.dept-pill').removeClass('btn-primary active-pill').addClass('btn-light');
+    $(this).removeClass('btn-light').addClass('btn-primary active-pill');
+    $('#filter-department').val(deptId);
+    $('#filter-department-select').val('');
+    
+    filter_projects_by_dept(deptId);
+    apply_filters();
+  });
+
+  $('#filter-department-select').on('change', function() {
+    var deptId = $(this).val();
+    $('.dept-pill').removeClass('btn-primary active-pill').addClass('btn-light');
+    $('#filter-department').val(deptId);
+    
+    filter_projects_by_dept(deptId);
+    apply_filters();
+  });
+
+  $('#filter-project').on('change', function() {
+    apply_filters();
+  });
+
+  function apply_filters() {
+    var deptId = $('#filter-department').val() || "";
+    var projectId = $('#filter-project').val() || "";
+    var url = new URL(window.location.href);
+    
+    if (deptId) url.searchParams.set('department_filter', deptId);
+    else url.searchParams.delete('department_filter');
+    
+    if (projectId) url.searchParams.set('project_filter', projectId);
+    else url.searchParams.delete('project_filter');
+    
+    window.location.href = url.href;
+  }
+
+  // Initial filtering for projects
+  var initialDeptId = '<?= $dept_filter ?>';
+  if (initialDeptId !== "") {
+    filter_projects_by_dept(initialDeptId);
+  }
+});
 </script>

@@ -810,9 +810,12 @@ $get_animate = '';
                             </div>
                           </div>
                         <div class="col-md-12">
-                          <div class="form-group">
-                            <label for="employee">Assign <span class="text-danger">*</span></label>
-                            <select multiple name="task_assignees[]" class="form-control" data-plugin="select_hrm" data-placeholder="Assign Member">
+                          <div class="form-group" id="task_employee_ajax">
+                            <label for="employee"><?php echo lang('Projects.xin_project_users'); ?></label>
+                            <div class="mb-2">
+                              <button type="button" id="taskSelectAllUsers" class="btn btn-primary btn-sm">Select All</button>
+                            </div>
+                            <select multiple name="assigned_to[]" id="task_team_select" class="form-control" data-plugin="select_hrm" data-placeholder="<?php echo lang('Projects.xin_project_users'); ?>">
                               <?php foreach ($staff_info as $staff) { ?>
                                 <option value="<?= $staff['user_id'] ?>">
                                   <?= $staff['first_name'] . ' ' . $staff['last_name'] ?>
@@ -822,12 +825,9 @@ $get_animate = '';
                           </div>
                         </div>
                         <div class="col-md-12">
-                          <div class="form-group" id="employee_ajax">
-                            <label for="employee"><?php echo lang('Projects.xin_project_users'); ?></label>
-                            <div class="mb-2">
-                              <button type="button" id="selectAllUsers" class="btn btn-primary btn-sm">Select All</button>
-                            </div>
-                            <select multiple name="assigned_to[]" class="form-control" data-plugin="select_hrm" data-placeholder="<?php echo lang('Projects.xin_project_users'); ?>">
+                          <div class="form-group">
+                            <label for="employee">Assign <span class="text-danger">*</span></label>
+                            <select multiple name="task_assignees[]" id="task_assignees_select" class="form-control" data-plugin="select_hrm" data-placeholder="Assign Member">
                               <?php foreach ($staff_info as $staff) { ?>
                                 <option value="<?= $staff['user_id'] ?>">
                                   <?= $staff['first_name'] . ' ' . $staff['last_name'] ?>
@@ -846,16 +846,73 @@ $get_animate = '';
                     </div>
                     <script type="text/javascript">
                       $(document).ready(function() {
-                        $(document).off('click', '#selectAllUsers').on('click', '#selectAllUsers', function() {
-                          var $select = $('#employee_ajax select[name="assigned_to[]"]');
+                        var $teamSelect = $('#task_team_select');
+                        var $assignSelect = $('#task_assignees_select');
+                        
+                        // Store all original options of assign select
+                        var assignOptions = [];
+                        // We use a clone to ensure we have all options even if some are removed initially
+                        var $originalAssign = $assignSelect.clone();
+                        $originalAssign.find('option').each(function() {
+                          var val = $(this).val();
+                          if (val) {
+                            assignOptions.push({
+                              value: val.toString(),
+                              text: $(this).text()
+                            });
+                          }
+                        });
+
+                        function updateAssignOptions() {
+                          var selectedTeam = $teamSelect.val() || [];
+                          if (!Array.isArray(selectedTeam)) {
+                            selectedTeam = [selectedTeam];
+                          }
+                          selectedTeam = selectedTeam.map(function(v) { return v.toString(); });
+                          
+                          var currentAssignValues = $assignSelect.val() || [];
+                          if (!Array.isArray(currentAssignValues)) {
+                            currentAssignValues = [currentAssignValues];
+                          }
+                          currentAssignValues = currentAssignValues.map(function(v) { return v.toString(); });
+                          
+                          // Clear and rebuild
+                          $assignSelect.empty();
+                          
+                          // Add back only those in the selected team
+                          var hasOptions = false;
+                          $.each(assignOptions, function(i, opt) {
+                            if (selectedTeam.indexOf(opt.value) !== -1) {
+                              var isSelected = (currentAssignValues.indexOf(opt.value) !== -1);
+                              var newOption = new Option(opt.text, opt.value, isSelected, isSelected);
+                              $assignSelect.append(newOption);
+                              hasOptions = true;
+                            }
+                          });
+                          
+                          // If no options, add a placeholder or keep it empty
+                          $assignSelect.trigger('change');
+                        }
+
+                        // Listen for change on Team select
+                        $teamSelect.on('change select2:select select2:unselect', function() {
+                          updateAssignOptions();
+                        });
+
+                        $(document).off('click', '#taskSelectAllUsers').on('click', '#taskSelectAllUsers', function() {
                           var allValues = [];
-                          $select.find('option').each(function() {
+                          $teamSelect.find('option').each(function() {
                             if ($(this).val() !== "") {
                               allValues.push($(this).val());
                             }
                           });
-                          $select.val(allValues).trigger('change');
+                          $teamSelect.val(allValues).trigger('change');
                         });
+
+                        // Initial filter on load - use a slightly longer delay to ensure select2 is ready
+                        setTimeout(function() {
+                          updateAssignOptions();
+                        }, 1000);
                       });
                     </script>
                     <div class="card-footer text-right">

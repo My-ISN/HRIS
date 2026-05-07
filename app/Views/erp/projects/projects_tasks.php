@@ -4,14 +4,14 @@ use App\Models\SystemModel;
 use App\Models\UsersModel;
 use App\Models\LanguageModel;
 use App\Models\TasksModel;
-use App\Models\ProjectsModel; // FIXED: Single 'S'
+use App\Models\ProjectssModel;
 use App\Models\UsersDetailsModel;
 use App\Models\DepartmentModel;
 
 $SystemModel = new SystemModel();
 $UsersModel = new UsersModel();
 $LanguageModel = new LanguageModel();
-$ProjectsModel = new ProjectsModel(); // FIXED: Single 'S'
+$ProjectssModel = new ProjectssModel();
 $TasksModel = new TasksModel();
 $UsersDetailsModel = new UsersDetailsModel();
 $DepartmentModel = new DepartmentModel();
@@ -22,22 +22,35 @@ $router = service('router');
 $xin_system = $SystemModel->where('setting_id', 1)->first();
 $locale = service('request')->getLocale();
 $user_info = $UsersModel->where('user_id', $usession['sup_user_id'])->first();
+$get_animate = '';
+if ($user_info['user_type'] == 'company') {
+  $cid = $user_info['user_id'];
+} else {
+  $cid = $user_info['company_id'];
+}
 $user_detail = $UsersDetailsModel->where('user_id', $user_info['user_id'])->first();
 $department_id = $user_detail['department_id'] ?? 0;
-
-
 $get_animate = '';
 
-if ($user_info['user_type'] == 'company') {
-  $projects = $ProjectsModel->where('company_id', $usession['sup_user_id'])->findAll();
+$all_projects = $ProjectssModel->where('company_id', $cid)->orderBy('project_id', 'DESC')->findAll();
 
-  $total_tasks = $TasksModel->where('company_id', $user_info['company_id'])->orderBy('task_id', 'ASC')->countAllResults();
-  $not_started = $TasksModel->where('company_id', $user_info['company_id'])->where('task_status', 0)->countAllResults();
-  $in_progress = $TasksModel->where('company_id', $user_info['company_id'])->where('task_status', 1)->countAllResults();
-  $completed = $TasksModel->where('company_id', $user_info['company_id'])->where('task_status', 2)->countAllResults();
-  $cancelled = $TasksModel->where('company_id', $user_info['company_id'])->where('task_status', 3)->countAllResults();
-  $hold = $TasksModel->where('company_id', $user_info['company_id'])->where('task_status', 4)->countAllResults();
+if ($user_info['user_type'] == 'company') {
+  $projects = $all_projects;
+  $total_tasks = $TasksModel->where('company_id', $cid)->countAllResults();
+  $not_started = $TasksModel->where('company_id', $cid)->where('task_status', 0)->countAllResults();
+  $in_progress = $TasksModel->where('company_id', $cid)->where('task_status', 1)->countAllResults();
+  $completed = $TasksModel->where('company_id', $cid)->where('task_status', 2)->countAllResults();
+  $cancelled = $TasksModel->where('company_id', $cid)->where('task_status', 3)->countAllResults();
+  $hold = $TasksModel->where('company_id', $cid)->where('task_status', 4)->countAllResults();
+  $departments = $DepartmentModel->where('company_id', $cid)->orderBy('department_id', 'ASC')->findAll();
 } else {
+  $departments = [];
+  if ($department_id != 0) {
+    $department = $DepartmentModel->where('department_id', $department_id)->first();
+    if ($department) {
+      $departments[] = $department;
+    }
+  }
   // Ambil detail user dan departemennya
   $user_detail = $UsersDetailsModel->where('user_id', $user_info['user_id'])->first();
 
@@ -98,8 +111,8 @@ if ($user_info['user_type'] == 'company') {
 
   $projects = [];
   // FIXED: Removed Double 'S' below
-  $ProjectsModel = new ProjectsModel();
-  $all_projects = $ProjectsModel->where('company_id', $user_info['company_id'])->orderBy('project_id', 'DESC')->findAll();
+  $ProjectssModel = new ProjectssModel();
+  $all_projects = $ProjectssModel->where('company_id', $user_info['company_id'])->orderBy('project_id', 'DESC')->findAll();
 
   foreach ($all_projects as $proj) {
     $assigned_ids = array_map('trim', explode(',', $proj['assigned_to']));
@@ -160,15 +173,12 @@ $department = $DepartmentModel->where('department_id', $department_id)->first();
     color: #6c757d;
     border: 1px solid #dfe5ef;
     transition: all 0.2s ease;
-    cursor: pointer !important;
-    pointer-events: auto !important;
-    user-select: none;
+    cursor: pointer;
   }
 
   .dept-pill:hover {
     background: #e9ecef;
     color: #4680ff;
-    border-color: #4680ff;
   }
 
   .active-pill {
@@ -195,43 +205,6 @@ $department = $DepartmentModel->where('department_id', $department_id)->first();
   }
 </style>
 
-<div class="row mb-4">
-  <div class="col-12">
-    <div class="filter-bar">
-      <nav class="navbar navbar-light bg-white rounded p-2 shadow-sm">
-        <div class="d-flex align-items-center flex-wrap">
-          <div class="nav-item d-flex align-items-center mr-3 mb-2 mb-md-0">
-            <i class="feather icon-filter mr-2 text-primary"></i>
-            <span class="font-weight-bold text-dark">Filter Departemen:</span>
-          </div>
-          <div class="d-flex flex-wrap align-items-center">
-            <div class="dept-pill badge badge-pill mr-2 mb-1 active-pill p-2 px-3" data-dept-id="">
-              Semua Departemen
-            </div>
-            <?php
-            $visible_depts = array_slice($all_departments, 0, 5);
-            $hidden_depts = array_slice($all_departments, 5);
-            foreach ($visible_depts as $dept): ?>
-              <div class="dept-pill badge badge-pill mr-2 mb-1 p-2 px-3" data-dept-id="<?= $dept['department_id'] ?>">
-                <?= $dept['department_name'] ?>
-              </div>
-            <?php endforeach; ?>
-
-            <?php if (!empty($hidden_depts)): ?>
-              <select class="form-control form-control-sm d-inline-block ml-2 mb-1" id="filter-department-select" style="width: auto; height: 32px; border-radius: 20px;">
-                <option value="">Lainnya...</option>
-                <?php foreach ($hidden_depts as $dept): ?>
-                  <option value="<?= $dept['department_id'] ?>"><?= $dept['department_name'] ?></option>
-                <?php endforeach; ?>
-              </select>
-            <?php endif; ?>
-            <input type="hidden" id="filter-department" value="">
-          </div>
-        </div>
-      </nav>
-    </div>
-  </div>
-</div>
 <div class="row">
   <div class="col-xl-3 col-md-6">
     <div class="card feed-card">
@@ -322,6 +295,84 @@ $department = $DepartmentModel->where('department_id', $department_id)->first();
     </div>
   </div>
 </div>
+<div class="row">
+  <div class="col-xl-12 col-lg-12 filter-bar">
+    <nav class="navbar m-b-30 p-10 d-block">
+      <div class="d-flex align-items-center justify-content-between w-100 mb-2 flex-wrap">
+        <ul class="nav align-items-center flex-wrap" style="gap:8px;">
+          <li class="nav-item">
+            <span class="text-muted mr-1" style="font-size:13px;">Filter:</span>
+          </li>
+
+          <?php if ($user_info['user_type'] == 'company'): ?>
+            <li class="nav-item">
+              <button type="button" class="btn btn-sm dept-pill active-pill" data-dept-id="" style="border-radius:20px; padding:4px 14px; font-size:13px;">
+                <i class="feather icon-layers mr-1"></i> Semua
+              </button>
+            </li>
+            <?php foreach (array_slice($departments, 0, 5) as $d): ?>
+              <li class="nav-item">
+                <button type="button" class="btn btn-sm dept-pill" data-dept-id="<?= $d['department_id'] ?>" style="border-radius:20px; padding:4px 14px; font-size:13px;">
+                  <?= $d['department_name'] ?>
+                </button>
+              </li>
+            <?php endforeach; ?>
+            <?php if (count($departments) > 5): ?>
+              <li class="nav-item ml-1">
+                <select id="filter-department-select" class="form-control form-control-sm" style="min-width:160px; border-radius:20px;">
+                  <option value="">— Lainnya —</option>
+                  <?php foreach (array_slice($departments, 5) as $d): ?>
+                    <option value="<?= $d['department_id'] ?>"><?= $d['department_name'] ?></option>
+                  <?php endforeach; ?>
+                </select>
+              </li>
+            <?php endif; ?>
+            <input type="hidden" id="filter-department" value="">
+
+          <?php else: ?>
+            <?php
+            $staff_detail_nav = $UsersDetailsModel->where('user_id', $user_info['user_id'])->first();
+            $staff_dept_id    = $staff_detail_nav['department_id'] ?? 0;
+            $staff_dept_row   = $DepartmentModel->find($staff_dept_id);
+            $staff_dept_name  = $staff_dept_row ? $staff_dept_row['department_name'] : '-';
+            ?>
+            <li class="nav-item">
+              <span class="badge" style="background:#4680ff; color:#fff; border-radius:20px; padding:6px 14px; font-size:13px; font-weight:500;">
+                <i class="feather icon-briefcase mr-1"></i> <?= $staff_dept_name ?>
+              </span>
+            </li>
+            <input type="hidden" id="filter-department" value="<?= $staff_dept_id ?>">
+          <?php endif; ?>
+        </ul>
+
+        <div class="nav-item nav-grid f-view"> 
+          <span class="m-r-15"><?= lang('Projects.xin_view_mode'); ?>:</span> 
+          <a href="<?= site_url() . 'erp/tasks-list'; ?>" class="btn btn-sm waves-effect waves-light btn-primary btn-icon m-0" data-toggle="tooltip" data-placement="top" title="<?= lang('Projects.xin_list_view'); ?>"> <i class="fas fa-list-ul"></i> </a> 
+          <a href="<?= site_url() . 'erp/tasks-grid'; ?>" class="btn btn-sm waves-effect waves-light btn-primary btn-icon m-0" data-toggle="tooltip" data-placement="top" title="<?= lang('Projects.xin_grid_view'); ?>"> <i class="fas fa-th-large"></i> </a>
+          <?php if (in_array('task2', staff_role_resource()) || $user_info['user_type'] == 'company') { ?>
+            <a data-toggle="collapse" href="#add_form" aria-expanded="false" class="collapsed btn waves-effect waves-light btn-primary btn-sm m-0"> <i data-feather="plus"></i>
+              <?= lang('Main.xin_add_new'); ?> Task
+            </a>
+          <?php } ?>
+        </div>
+      </div>
+
+      <div class="pt-2 border-top w-100">
+        <ul class="nav align-items-center">
+          <li class="nav-item d-flex align-items-center">
+            <span class="text-muted mr-2" style="font-size:13px;">Proyek:</span>
+            <select id="filter-project-select" class="form-control form-control-sm select2" style="width: 350px;">
+              <option value="">Semua Proyek</option>
+              <?php foreach ($projects as $p): ?>
+                <option value="<?= $p['project_id'] ?>" data-dept-id="<?= $p['department_id'] ?>"><?= $p['title'] ?></option>
+              <?php endforeach; ?>
+            </select>
+          </li>
+        </ul>
+      </div>
+    </nav>
+  </div>
+</div>
 <div class="row m-b-1 animated fadeInRight">
   <div class="col-md-12">
     <?php if (in_array('task2', staff_role_resource()) || $user_info['user_type'] == 'company') { ?>
@@ -380,7 +431,7 @@ $department = $DepartmentModel->where('department_id', $department_id)->first();
                     <label for="project_ajax" class="control-label"><?php echo lang('Projects.xin_project'); ?> <span class="text-danger">*</span></label>
                     <select class="form-control" name="project_id" data-plugin="select_hrm" data-placeholder="<?php echo lang('Projects.xin_project'); ?>">
                       <option value=""></option>
-                      <?php foreach ($projects as $iprojects) { ?>
+                      <?php foreach ($all_projects as $iprojects) { ?>
                         <option value="<?= $iprojects['project_id'] ?>">
                           <?= $iprojects['title'] ?>
                         </option>
@@ -397,14 +448,12 @@ $department = $DepartmentModel->where('department_id', $department_id)->first();
                 </div>
 
                 <div class="col-md-12">
-                  <div class="form-group" id="employee_ajax">
+                  <div class="form-group" id="list_task_employee_ajax">
                     <label for="employee"><?php echo lang('Projects.xin_project_users'); ?></label>
-
                     <div class="mb-2">
-                      <button type="button" id="selectAllUsers" class="btn btn-primary">Select All</button>
+                      <button type="button" id="listTaskSelectAllUsers" class="btn btn-primary btn-sm">Select All</button>
                     </div>
-
-                    <select multiple name="assigned_to[]" class="form-control" data-plugin="select_hrm" data-placeholder="<?php echo lang('Projects.xin_project_users'); ?>">
+                    <select multiple name="assigned_to[]" id="list_task_team_select" class="form-control" data-plugin="select_hrm" data-placeholder="<?php echo lang('Projects.xin_project_users'); ?>">
                       <?php foreach ($staff_info as $staff) { ?>
                         <option value="<?= $staff['user_id'] ?>">
                           <?= $staff['first_name'] . ' ' . $staff['last_name'] ?>
@@ -413,20 +462,78 @@ $department = $DepartmentModel->where('department_id', $department_id)->first();
                     </select>
                   </div>
                 </div>
-
-
+                <div class="col-md-12">
+                  <div class="form-group">
+                    <label for="employee">Assign <span class="text-danger">*</span></label>
+                    <select multiple name="task_assignees[]" id="list_task_assignees_select" class="form-control" data-plugin="select_hrm" data-placeholder="Assign Member">
+                      <?php foreach ($staff_info as $staff) { ?>
+                        <option value="<?= $staff['user_id'] ?>">
+                          <?= $staff['first_name'] . ' ' . $staff['last_name'] ?>
+                        </option>
+                      <?php } ?>
+                    </select>
+                  </div>
+                </div>
                 <script type="text/javascript">
                   $(document).ready(function() {
-                    $(document).off('click', '#selectAllUsers').on('click', '#selectAllUsers', function() {
-                      var $select = $('#employee_ajax select[name="assigned_to[]"]');
+                    var $teamSelect = $('#list_task_team_select');
+                    var $assignSelect = $('#list_task_assignees_select');
+                    
+                    var assignOptions = [];
+                    var $originalAssign = $assignSelect.clone();
+                    $originalAssign.find('option').each(function() {
+                      var val = $(this).val();
+                      if (val) {
+                        assignOptions.push({
+                          value: val.toString(),
+                          text: $(this).text()
+                        });
+                      }
+                    });
+
+                    function updateAssignOptions() {
+                      var selectedTeam = $teamSelect.val() || [];
+                      if (!Array.isArray(selectedTeam)) {
+                        selectedTeam = [selectedTeam];
+                      }
+                      selectedTeam = selectedTeam.map(function(v) { return v.toString(); });
+                      
+                      var currentAssignValues = $assignSelect.val() || [];
+                      if (!Array.isArray(currentAssignValues)) {
+                        currentAssignValues = [currentAssignValues];
+                      }
+                      currentAssignValues = currentAssignValues.map(function(v) { return v.toString(); });
+                      
+                      $assignSelect.empty();
+                      
+                      $.each(assignOptions, function(i, opt) {
+                        if (selectedTeam.indexOf(opt.value) !== -1) {
+                          var isSelected = (currentAssignValues.indexOf(opt.value) !== -1);
+                          var newOption = new Option(opt.text, opt.value, isSelected, isSelected);
+                          $assignSelect.append(newOption);
+                        }
+                      });
+                      
+                      $assignSelect.trigger('change');
+                    }
+
+                    $teamSelect.on('change select2:select select2:unselect', function() {
+                      updateAssignOptions();
+                    });
+
+                    $(document).off('click', '#listTaskSelectAllUsers').on('click', '#listTaskSelectAllUsers', function() {
                       var allValues = [];
-                      $select.find('option').each(function() {
+                      $teamSelect.find('option').each(function() {
                         if ($(this).val() !== "") {
                           allValues.push($(this).val());
                         }
                       });
-                      $select.val(allValues).trigger('change');
+                      $teamSelect.val(allValues).trigger('change');
                     });
+
+                    setTimeout(function() {
+                      updateAssignOptions();
+                    }, 1000);
                   });
                 </script>
 
@@ -554,4 +661,93 @@ $department = $DepartmentModel->where('department_id', $department_id)->first();
       btn.textContent = '−';
     }
   }
+
+  $(document).ready(function() {
+    // Backup all project options for cascading
+    var all_project_options = $('#filter-project-select').find('option').clone();
+
+    // Initialize project select2 with search
+    $('#filter-project-select').select2({
+      placeholder: "Semua Proyek",
+      allowClear: true,
+      minimumResultsForSearch: 0 // Always show search box
+    });
+
+    // Dept Pill Click
+    $(document).on('click', '.dept-pill', function() {
+      var deptId = $(this).data('dept-id');
+      $('.dept-pill').removeClass('active-pill');
+      $(this).addClass('active-pill');
+      $('#filter-department').val(deptId);
+      $('#filter-department-select').val('');
+      filter_projects_by_dept(deptId);
+      reload_task_data();
+    });
+
+    // Dept Select Change
+    $('#filter-department-select').on('change', function() {
+      var deptId = $(this).val();
+      $('.dept-pill').removeClass('active-pill');
+      if (deptId === "") {
+        $('.dept-pill[data-dept-id=""]').addClass('active-pill');
+      }
+      $('#filter-department').val(deptId);
+      filter_projects_by_dept(deptId);
+      reload_task_data();
+    });
+
+    function filter_projects_by_dept(deptId) {
+      var projectSelect = $('#filter-project-select');
+      var currentVal = projectSelect.val();
+      
+      projectSelect.empty();
+      all_project_options.each(function() {
+        var optionDeptId = $(this).data('dept-id');
+        if (deptId === "" || optionDeptId == deptId || $(this).val() === "") {
+          projectSelect.append($(this).clone());
+        }
+      });
+
+      // Restore value if it still exists in the filtered list
+      if (projectSelect.find('option[value="' + currentVal + '"]').length > 0) {
+        projectSelect.val(currentVal);
+      } else {
+        projectSelect.val('');
+      }
+      
+      projectSelect.select2({
+        minimumResultsForSearch: 0
+      }); // Refresh select2
+    }
+
+    // Project Select Change
+    $('#filter-project-select').on('change', function() {
+      reload_task_data();
+    });
+
+    function reload_task_data() {
+      var deptId = $('#filter-department').val();
+      var projectId = $('#filter-project-select').val();
+      var xin_table = $('#xin_table').DataTable();
+
+      // Reload DataTable
+      xin_table.ajax.url(main_url + "tasks/tasks_list?department_filter=" + deptId + "&project_filter=" + projectId).load();
+
+      // Update Stats
+      $.ajax({
+        url: main_url + "tasks/tasks_stats",
+        type: "GET",
+        data: {
+          department_filter: deptId,
+          project_filter: projectId
+        },
+        success: function(res) {
+          $('#stat-not-started').text(res.not_started);
+          $('#stat-in-progress').text(res.in_progress);
+          $('#stat-completed').text(res.completed);
+          $('#stat-hold').text(res.hold);
+        }
+      });
+    }
+  });
 </script>

@@ -93,7 +93,7 @@ $staff_info = $UsersModel->where('company_id', $company_id)
         <div class="col-md-6">
           <div class="form-group">
             <label for="clock_out">
-              <?= lang('Employees.xin_shift_out_time');?> <span class="text-danger">*</span>
+              <?= lang('Employees.xin_shift_out_time');?>
             </label>
             <div class="input-group">
               <input class="form-control timepicker_m" placeholder="<?= lang('Employees.xin_shift_out_time');?>" name="clock_out_m" type="text">
@@ -176,7 +176,7 @@ $staff_info = $UsersModel->where('company_id', $company_id)
 							var xin_table = $('#xin_table').dataTable({
 								"bDestroy": true,
 								"ajax": {
-									url : "<?php echo site_url("erp/timesheet/update_attendance_list") ?>",
+									url : "<?php echo site_url("erp/timesheet/attendance_list") ?>",
 									type : 'GET'
 								},
 								"language": {
@@ -210,7 +210,7 @@ $staff_info = $UsersModel->where('company_id', $company_id)
   </script>
 <?php
 } elseif($request->getGet('data') === 'edit_attendance' && $request->getGet('field_id')){
-$ifield_id = udecode($field_id);
+$ifield_id = udecode($request->getGet('field_id'));
 $result = $TimesheetModel->where('time_attendance_id', $ifield_id)->first();
 $user_info = $UsersModel->where('user_id', $usession['sup_user_id'])->first();
 ?>
@@ -297,7 +297,7 @@ if(in_array($user_info['user_type'], ['company','staff','super_user'])) {
         <div class="col-md-6">
           <div class="form-group">
             <label for="clock_out">
-              <?= lang('Employees.xin_shift_out_time');?> <span class="text-danger">*</span>
+              <?= lang('Employees.xin_shift_out_time');?>
             </label>
             <div class="input-group">
               <input class="form-control timepicker" placeholder="<?= lang('Employees.xin_shift_out_time');?>" readonly="true" name="clock_out_m" type="text" value="<?php echo $fclckOut;?>">
@@ -383,7 +383,7 @@ $(document).ready(function(){
 					var xin_table2 = $('#xin_table').dataTable({
 							"bDestroy": true,
 							"ajax": {
-								url : "<?php echo site_url("erp/timesheet/update_attendance_list") ?>",
+								url : "<?php echo site_url("erp/timesheet/attendance_list") ?>",
 								type : 'GET'
 							},
 							"language": {

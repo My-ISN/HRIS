@@ -985,19 +985,12 @@ class Timesheet extends BaseController
 						'required' => lang('Success.xin_clock_in_field_error')
 					]
 				],
-				'clock_out_m' => [
-					'rules'  => 'required',
-					'errors' => [
-						'required' => lang('Success.xin_clock_out_field_error')
-					]
-				]
 			];
 
 			if (!$this->validate($rules)) {
 				$ruleErrors = [
 					"attendance_date_m" => $validation->getError('attendance_date_m'),
-					"clock_in_m" => $validation->getError('clock_in_m'),
-					"clock_out_m" => $validation->getError('clock_out_m')
+					"clock_in_m" => $validation->getError('clock_in_m')
 				];
 				foreach ($ruleErrors as $err) {
 					$Return['error'] = $err;
@@ -1019,14 +1012,19 @@ class Timesheet extends BaseController
 					$company_id = $usession['sup_user_id'];
 				}
 				$clock_in2 = $attendance_date . ' ' . $clock_in . ':00';
-				$clock_out2 = $attendance_date . ' ' . $clock_out . ':00';
-
-				$total_work_cin = date_create($clock_in2);
-				$total_work_cout = date_create($clock_out2);
-				$interval_cin = date_diff($total_work_cin, $total_work_cout);
-				$hours_in   = $interval_cin->format('%h');
-				$minutes_in = $interval_cin->format('%i');
-				$total_work = $hours_in . ":" . $minutes_in;
+				if(!empty($clock_out)) {
+					$clock_out2 = $attendance_date . ' ' . $clock_out . ':00';
+	
+					$total_work_cin = date_create($clock_in2);
+					$total_work_cout = date_create($clock_out2);
+					$interval_cin = date_diff($total_work_cin, $total_work_cout);
+					$hours_in   = $interval_cin->format('%h');
+					$minutes_in = $interval_cin->format('%i');
+					$total_work = $hours_in . ":" . $minutes_in;
+				} else {
+					$clock_out2 = '';
+					$total_work = '00:00';
+				}
 
 				$data = [
 					'company_id' => $company_id,
@@ -1198,19 +1196,12 @@ class Timesheet extends BaseController
 						'required' => lang('Success.xin_clock_in_field_error')
 					]
 				],
-				'clock_out_m' => [
-					'rules'  => 'required',
-					'errors' => [
-						'required' => lang('Success.xin_clock_out_field_error')
-					]
-				]
 			];
 
 			if (!$this->validate($rules)) {
 				$ruleErrors = [
 					"attendance_date_m" => $validation->getError('attendance_date_m'),
-					"clock_in_m" => $validation->getError('clock_in_m'),
-					"clock_out_m" => $validation->getError('clock_out_m')
+					"clock_in_m" => $validation->getError('clock_in_m')
 				];
 				foreach ($ruleErrors as $err) {
 					$Return['error'] = $err;
@@ -1233,14 +1224,19 @@ class Timesheet extends BaseController
 					$employee_id = $this->request->getPost('employee_id', FILTER_SANITIZE_STRING);
 				}
 				$clock_in2 = $attendance_date . ' ' . $clock_in . ':00';
-				$clock_out2 = $attendance_date . ' ' . $clock_out . ':00';
-
-				$total_work_cin = date_create($clock_in2);
-				$total_work_cout = date_create($clock_out2);
-				$interval_cin = date_diff($total_work_cin, $total_work_cout);
-				$hours_in   = $interval_cin->format('%h');
-				$minutes_in = $interval_cin->format('%i');
-				$total_work = $hours_in . ":" . $minutes_in;
+				if(!empty($clock_out)) {
+					$clock_out2 = $attendance_date . ' ' . $clock_out . ':00';
+	
+					$total_work_cin = date_create($clock_in2);
+					$total_work_cout = date_create($clock_out2);
+					$interval_cin = date_diff($total_work_cin, $total_work_cout);
+					$hours_in   = $interval_cin->format('%h');
+					$minutes_in = $interval_cin->format('%i');
+					$total_work = $hours_in . ":" . $minutes_in;
+				} else {
+					$clock_out2 = '';
+					$total_work = '00:00';
+				}
 
 				$data = [
 					'company_id' => $company_id,
