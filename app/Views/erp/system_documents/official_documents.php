@@ -34,6 +34,13 @@ $user_info = $UsersModel->where('user_id', $usession['sup_user_id'])->first();
       </div>
       </a> </li>
    <?php } ?>
+   <li class="nav-item clickable"> <a href="<?= site_url('erp/expired-documents'); ?>" class="mb-3 nav-link"> <span class="sw-done-icon feather icon-check-circle"></span> <span class="sw-icon fas fa-calendar-times"></span>
+      <?= lang('Employees.xin_expired_documents'); ?>
+      <div class="text-muted small">
+        <?= lang('Employees.xin_expired_documents'); ?>
+        <?= lang('Main.xin_list_all'); ?>
+      </div>
+    </a> </li>
   </ul>
 </div>
 <hr class="border-light m-0 mb-3">
@@ -160,3 +167,4 @@ $user_info = $UsersModel->where('user_id', $usession['sup_user_id'])->first();
     </div>
   </div>
 </div>
+<?= view('erp/system_documents/viewer_modal'); ?>

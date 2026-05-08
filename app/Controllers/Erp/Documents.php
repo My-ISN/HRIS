@@ -98,6 +98,37 @@ class Documents extends BaseController
 		$data['subview'] = view('erp/system_documents/official_documents', $data);
 		return view('erp/layout/layout_main', $data); //page load
 	}
+
+	public function expired_documents()
+	{
+		$RolesModel = new RolesModel();
+		$UsersModel = new UsersModel();
+		$SystemModel = new SystemModel();
+		$session = \Config\Services::session();
+		$usession = $session->get('sup_username');
+		$user_info = $UsersModel->where('user_id', $usession['sup_user_id'])->first();
+		if (!$session->has('sup_username')) {
+			$session->setFlashdata('err_not_logged_in', lang('Dashboard.err_not_logged_in'));
+			return redirect()->to(site_url('erp/login'));
+		}
+		if ($user_info['user_type'] != 'company' && $user_info['user_type'] != 'staff') {
+			$session->setFlashdata('unauthorized_module', lang('Dashboard.xin_error_unauthorized_module'));
+			return redirect()->to(site_url('erp/desk'));
+		}
+		if ($user_info['user_type'] != 'company') {
+			if (!in_array('officialfile1', staff_role_resource())) {
+				$session->setFlashdata('unauthorized_module', lang('Dashboard.xin_error_unauthorized_module'));
+				return redirect()->to(site_url('erp/desk'));
+			}
+		}
+		$xin_system = $SystemModel->where('setting_id', 1)->first();
+		$data['title'] = lang('Employees.xin_expired_documents') . ' | ' . $xin_system['application_name'];
+		$data['path_url'] = 'expired_documents';
+		$data['breadcrumbs'] = lang('Employees.xin_expired_documents');
+
+		$data['subview'] = view('erp/system_documents/expired_documents', $data);
+		return view('erp/layout/layout_main', $data); //page load
+	}
 	// record list
 	// record list
 
@@ -252,32 +283,115 @@ class Documents extends BaseController
 				$edit = '';
 			}
 			if (in_array('officialfile4', staff_role_resource()) || $user_info['user_type'] == 'company') {
-				$delete = '<span data-toggle="tooltip" data-placement="top" data-state="danger" title="' . lang('Main.xin_delete') . '"><button type="button" class="btn icon-btn btn-sm btn-light-danger waves-effect waves-light delete" data-toggle="modal" data-target=".delete-modal" data-field_type="document" data-record-id="' . uencode($r['document_id']) . '"><i class="feather icon-trash-2"></i></button></span>';
+				$delete = '<span data-toggle="tooltip" data-placement="top" data-state="danger" title="' . lang('Main.xin_delete') . '"><button type="button" class="btn icon-btn btn-sm btn-light-danger waves-effect waves-light delete" data-toggle="modal" data-target=".delete-modal" data-record-id="' . uencode($r['document_id']) . '"><i class="feather icon-trash-2"></i></button></span>';
 			} else {
 				$delete = '';
 			}
-
 			$combhr = $edit . $delete;
-			$download_link = '<a href="' . site_url() . 'download?type=official_documents&filename=' . uencode($r['document_file']) . '">' . lang('Main.xin_download') . '</a>';
-			if (in_array('officialfile3', staff_role_resource()) || in_array('officialfile4', staff_role_resource()) || $user_info['user_type'] == 'company') {
-				$document_type = '
-					' . $r['document_type'] . '
-					<div class="overlay-edit">
-						' . $combhr . '
-					</div>';
-			} else {
-				$document_type = $r['document_type'];
-			}
+			// File handling
+			$file_ext = pathinfo($r['document_file'], PATHINFO_EXTENSION);
+			$doctype = in_array($file_ext, ['jpg', 'jpeg', 'png', 'gif']) ? 'img' : 'doc';
+
+			// View & Download logic
+			$has_file = (!empty($r['document_file']) && file_exists('uploads/official_documents/' . $r['document_file'])) ? 'yes' : 'no';
+
+			$view_button = '<button class="btn btn-sm btn-info view-doc-btn ml-1" 
+                data-toggle="modal" 
+                data-target="#viewModal" 
+                data-docurl="' . site_url("uploads/official_documents/") . $r['document_file'] . '" 
+                data-docname="' . htmlspecialchars($r['license_name'], ENT_QUOTES, 'UTF-8') . '" 
+                data-department="Official Document" 
+                data-description="' . lang('Employees.xin_license_number') . ': ' . $r['license_no'] . '<br>' . lang('Employees.xin_document_doe') . ': ' . $r['expiry_date'] . '" 
+                data-hasfile="' . $has_file . '">
+                <i class="fa fa-eye"></i> ' . lang('Main.xin_view') . '
+            </button>';
+
 			$data[] = array(
-				$document_type,
-				$r['license_name'],
+				$r['license_name'] . '<div class="overlay-edit">' . $combhr . '</div>',
+				$r['document_type'],
 				$r['license_no'],
 				$r['expiry_date'],
-				$download_link
+				$view_button
 			);
 		}
 		$output = array(
-			//"draw" => $draw,
+			"draw" => intval($request->getGet('draw')),
+			"recordsTotal" => count($get_data),
+			"recordsFiltered" => count($get_data),
+			"data" => $data
+		);
+		echo json_encode($output);
+		exit();
+	}
+
+	public function expired_documents_list()
+	{
+
+		$session = \Config\Services::session();
+		$usession = $session->get('sup_username');
+		if (!$session->has('sup_username')) {
+			return redirect()->to(site_url('erp/login'));
+		}
+		$UsersModel = new UsersModel();
+		$request = \Config\Services::request();
+		$OfficialdocumentsModel = new OfficialdocumentsModel();
+		$user_info = $UsersModel->where('user_id', $usession['sup_user_id'])->first();
+		if ($user_info['user_type'] == 'staff') {
+			$company_id = $user_info['company_id'];
+		} else {
+			$company_id = $usession['sup_user_id'];
+		}
+
+		// Filter for expired documents
+		$today = date('Y-m-d');
+		$get_data = $OfficialdocumentsModel->where('company_id', $company_id)
+			->where('expiry_date <', $today)
+			->orderBy('document_id', 'ASC')
+			->findAll();
+
+		$data = array();
+
+		foreach ($get_data as $r) {
+
+			if (in_array('officialfile3', staff_role_resource()) || $user_info['user_type'] == 'company') {
+				$edit = '<span data-toggle="tooltip" data-placement="top" data-state="primary" title="' . lang('Main.xin_edit') . '"><button type="button" class="btn icon-btn btn-sm btn-light-primary waves-effect waves-light" data-toggle="modal" data-target=".edit-modal-data" data-field_type="document" data-field_id="' . uencode($r['document_id']) . '"><i class="feather icon-edit"></i></button></span>';
+			} else {
+				$edit = '';
+			}
+			if (in_array('officialfile4', staff_role_resource()) || $user_info['user_type'] == 'company') {
+				$delete = '<span data-toggle="tooltip" data-placement="top" data-state="danger" title="' . lang('Main.xin_delete') . '"><button type="button" class="btn icon-btn btn-sm btn-light-danger waves-effect waves-light delete" data-toggle="modal" data-target=".delete-modal" data-record-id="' . uencode($r['document_id']) . '"><i class="feather icon-trash-2"></i></button></span>';
+			} else {
+				$delete = '';
+			}
+			$combhr = $edit . $delete;
+
+			$file_ext = pathinfo($r['document_file'], PATHINFO_EXTENSION);
+			$doctype = in_array($file_ext, ['jpg', 'jpeg', 'png', 'gif']) ? 'img' : 'doc';
+			$has_file = (!empty($r['document_file']) && file_exists('uploads/official_documents/' . $r['document_file'])) ? 'yes' : 'no';
+
+			$view_button = '<button class="btn btn-sm btn-info view-doc-btn ml-1" 
+                data-toggle="modal" 
+                data-target="#viewModal" 
+                data-docurl="' . site_url("uploads/official_documents/") . $r['document_file'] . '" 
+                data-docname="' . htmlspecialchars($r['license_name'], ENT_QUOTES, 'UTF-8') . '" 
+                data-department="Official Document" 
+                data-description="' . lang('Employees.xin_license_number') . ': ' . $r['license_no'] . '<br>' . lang('Employees.xin_document_doe') . ': ' . $r['expiry_date'] . '" 
+                data-hasfile="' . $has_file . '">
+                <i class="fa fa-eye"></i> ' . lang('Main.xin_view') . '
+            </button>';
+
+			$data[] = array(
+				$r['license_name'] . '<div class="overlay-edit">' . $combhr . '</div>',
+				$r['document_type'],
+				$r['license_no'],
+				'<span class="badge badge-light-danger">' . $r['expiry_date'] . '</span>',
+				$view_button
+			);
+		}
+		$output = array(
+			"draw" => intval($request->getGet('draw')),
+			"recordsTotal" => count($get_data),
+			"recordsFiltered" => count($get_data),
 			"data" => $data
 		);
 		echo json_encode($output);

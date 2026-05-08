@@ -507,23 +507,31 @@ class MobileApi extends ResourceController
     {
         $identifier = trim($this->request->getPost('identifier'));
         $password   = trim($this->request->getPost('password'));
+        $user_id    = $this->request->getPost('user_id');
         $token      = $this->request->getPost('biometric_token');
         $device     = $this->request->getPost('device_info');
 
         $db = \Config\Database::connect();
 
-        $user = $db->table('ci_erp_users')
-            ->groupStart()
-            ->where('email', $identifier)
-            ->orWhere('username', $identifier)
-            ->groupEnd()
-            ->get()
-            ->getRowArray();
+        if ($user_id) {
+            $user = $db->table('ci_erp_users')->where('user_id', $user_id)->get()->getRowArray();
+            if (!$user) {
+                return $this->respond(['status' => false, 'message' => 'User not found'], 404);
+            }
+        } else {
+            $user = $db->table('ci_erp_users')
+                ->groupStart()
+                ->where('email', $identifier)
+                ->orWhere('username', $identifier)
+                ->groupEnd()
+                ->get()
+                ->getRowArray();
 
-        if (!$user || !password_verify($password, $user['password'])) {
-            $reason = !$user ? 'User not found' : 'Password mismatch';
-            log_message('error', "Biometric registration failed for identifier: $identifier ($reason)");
-            return $this->respond(['status' => false, 'message' => 'Credential tidak valid'], 401);
+            if (!$user || !password_verify($password, $user['password'])) {
+                $reason = !$user ? 'User not found' : 'Password mismatch';
+                log_message('error', "Biometric registration failed for identifier: $identifier ($reason)");
+                return $this->respond(['status' => false, 'message' => 'Credential tidak valid'], 401);
+            }
         }
 
         $db->table('ci_erp_users')->where('user_id', $user['user_id'])->update([
@@ -1959,7 +1967,7 @@ class MobileApi extends ResourceController
         $fcm_token = $this->request->getPost('fcm_token');
         $device_id = $this->request->getPost('device_id');
         $device_name = $this->request->getPost('device_name');
-        $notification_channel = $this->request->getPost('notification_channel') ?: 'foxgeen_push_channel';
+        $notification_channel = $this->request->getPost('notification_channel') ?: 'myisn_push_channel';
 
         if (!$user_id || !$fcm_token) {
             return $this->respond(['status' => false, 'message' => 'User ID and FCM Token are required'], 400);
@@ -2001,7 +2009,7 @@ class MobileApi extends ResourceController
         $accessToken = self::get_google_access_token();
         if (!$accessToken) return ['status' => false, 'message' => 'Failed to get access token'];
 
-        $project_id = 'foxgeen-c0a20'; // From service account
+        $project_id = 'my-isn'; // From service account
         $url = "https://fcm.googleapis.com/v1/projects/{$project_id}/messages:send";
 
         $client = \Config\Services::curlrequest([], null, null, false);
@@ -2017,7 +2025,7 @@ class MobileApi extends ResourceController
                 ->select('notification_channel')
                 ->where('fcm_token', $token)
                 ->get()->getRow();
-            $channel_id = ($channel_row && $channel_row->notification_channel) ? $channel_row->notification_channel : 'foxgeen_push_channel_notification_tone_swift_gesture';
+            $channel_id = ($channel_row && $channel_row->notification_channel) ? $channel_row->notification_channel : 'myisn_push_channel_notification_tone_swift_gesture';
 
             $payload = [
                 'message' => [
@@ -2081,7 +2089,7 @@ class MobileApi extends ResourceController
         $accessToken = self::get_google_access_token();
         if (!$accessToken) return ['status' => false, 'message' => 'Failed to get access token'];
 
-        $project_id = 'foxgeen-c0a20'; // From service account
+        $project_id = 'my-isn'; // From service account
         $url = "https://fcm.googleapis.com/v1/projects/{$project_id}/messages:send";
 
         $client = \Config\Services::curlrequest([], null, null, false);
@@ -2099,7 +2107,7 @@ class MobileApi extends ResourceController
                     'priority' => 'HIGH',
                     'notification' => [
                         'icon' => 'ic_notification',
-                        'channel_id' => 'foxgeen_push_channel',
+                        'channel_id' => 'myisn_push_channel',
                         'notification_priority' => 'PRIORITY_MAX'
                     ]
                 ]
@@ -2141,7 +2149,7 @@ class MobileApi extends ResourceController
 
     private static function get_google_access_token()
     {
-        $file = APPPATH . 'Config/foxgeen-firebase.json';
+        $file = APPPATH . 'Config/myisn-firebase.json';
         if (!file_exists($file)) {
             log_message('error', "Firebase JSON file not found at: $file");
             return false;
@@ -2193,7 +2201,7 @@ class MobileApi extends ResourceController
 
     public function fcm_diagnostics()
     {
-        $file = APPPATH . 'Config/foxgeen-firebase.json';
+        $file = APPPATH . 'Config/myisn-firebase.json';
         $exists = file_exists($file);
         $readable = $exists ? is_readable($file) : false;
 

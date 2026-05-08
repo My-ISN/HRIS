@@ -191,6 +191,7 @@ return [
     'xin_holidays_calendar' => 'Kalender Liburan',
     'xin_general_documents' => 'Dokumen Umum',
     'xin_official_documents' => 'Dokumen Resmi',
+    'xin_expired_documents' => 'Dokumen Kadaluarsa',
     'xin_license_name' => 'Nama Lisensi',
     'xin_license_number' => 'Nomor Lisensi',
     'xin_complaint_against' => 'Keluhan Terhadap',

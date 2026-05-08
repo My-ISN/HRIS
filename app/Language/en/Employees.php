@@ -192,6 +192,7 @@ return [
 	'xin_holidays_calendar' => 'Holidays Calendar',
 	'xin_general_documents' => 'General Documents',
 	'xin_official_documents' => 'Official Documents',
+	'xin_expired_documents' => 'Expired Documents',
 	'xin_license_name' => 'License Name',
 	'xin_license_number' => 'License Number',
 	'xin_complaint_against' => 'Complaint Against',

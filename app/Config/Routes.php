@@ -344,6 +344,26 @@ $routes->get('erp/support-tickets/', 'Tickets::tickets_page', ['namespace' => 'A
 $routes->get('erp/create-ticket/', 'Tickets::create_ticket', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
 $routes->get('erp/helpdesk-dashboard/', 'Tickets::helpdesk_dashboard', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
 $routes->get('erp/ticket-view/(:segment)', 'Tickets::ticket_details', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+// bugs
+$routes->get('erp/bugs/create-tables', 'Bugs::create_tables', ['namespace' => 'App\Controllers\Erp']);
+$routes->get('erp/bugs-list/', 'Bugs::index', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->get('erp/bug-status/', 'Bugs::bug_status', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->get('erp/bugs/bugs_list', 'Bugs::bugs_list', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->get('erp/bugs/bug_status_list', 'Bugs::bug_status_list', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->get('erp/bugs/read_bug', 'Bugs::read_bug', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->get('erp/bugs/read_bug_status', 'Bugs::read_bug_status', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->post('erp/bugs/add_bug', 'Bugs::add_bug', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->post('erp/bugs/update_bug', 'Bugs::update_bug', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->post('erp/bugs/delete_bug', 'Bugs::delete_bug', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->post('erp/bugs/add_bug_status', 'Bugs::add_bug_status', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->post('erp/bugs/update_bug_status', 'Bugs::update_bug_status', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->post('erp/bugs/delete_bug_status', 'Bugs::delete_bug_status', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->get('erp/bugs/dialog_bug', 'Bugs::dialog_bug', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->get('erp/bugs/dialog_bug_status', 'Bugs::dialog_bug_status', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->post('erp/bugs/add_comment', 'Bugs::add_comment', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->post('erp/bugs/delete_comment', 'Bugs::delete_comment', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->post('erp/bugs/add_attachment', 'Bugs::add_attachment', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->post('erp/bugs/delete_attachment', 'Bugs::delete_attachment', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
 // training
 $routes->get('erp/training-sessions/', 'Training::index', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
 $routes->get('erp/training-details/(:segment)', 'Training::training_details', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);

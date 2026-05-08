@@ -724,7 +724,7 @@
             // 1. [FIX] ADD THE SESSION TO THE CONTROLLER
             $session = \Config\Services::session();
             $token = trim($this->request->getVar('token') ?? '');
-            $expectedToken = md5((string)$id . 'foxgeen_mobile_invoice_secret_2024');
+            $expectedToken = md5((string)$id . 'myisn_mobile_invoice_secret_2024');
 
             if (!$session->has('sup_username') && $token !== $expectedToken) {
                 return redirect()->to(site_url('erp/login'));
@@ -969,7 +969,7 @@
         {
             $session = \Config\Services::session();
             $token = $this->request->getGet('token');
-            $expectedToken = md5($id . 'foxgeen_mobile_invoice_secret_2024');
+            $expectedToken = md5($id . 'myisn_mobile_invoice_secret_2024');
 
             if (!$session->has('sup_username') && $token !== $expectedToken) {
                 return redirect()->to(site_url('erp/login'));
@@ -1656,7 +1656,7 @@
         {
             $session = \Config\Services::session();
             $token = trim($this->request->getVar('token') ?? '');
-            $expectedToken = md5((string)$id . 'foxgeen_mobile_invoice_secret_2024');
+            $expectedToken = md5((string)$id . 'myisn_mobile_invoice_secret_2024');
 
             if (!$session->has('sup_username') && $token !== $expectedToken) {
                 return redirect()->to(site_url('erp/login'));
@@ -1681,7 +1681,7 @@
         {
             $session = \Config\Services::session();
             $token = trim($this->request->getVar('token') ?? '');
-            $expectedToken = md5((string)$id . 'foxgeen_mobile_invoice_secret_2024');
+            $expectedToken = md5((string)$id . 'myisn_mobile_invoice_secret_2024');
 
             if (!$session->has('sup_username') && $token !== $expectedToken) {
                 return redirect()->to(site_url('erp/login'));
@@ -1706,7 +1706,7 @@
         {
             $session = \Config\Services::session();
             $token = trim($this->request->getVar('token') ?? '');
-            $expectedToken = md5((string)$id . 'foxgeen_mobile_invoice_secret_2024');
+            $expectedToken = md5((string)$id . 'myisn_mobile_invoice_secret_2024');
 
             if (!$session->has('sup_username') && $token !== $expectedToken) {
                 return redirect()->to(site_url('erp/login'));
@@ -1813,7 +1813,7 @@
         {
             $session = \Config\Services::session();
             $token = trim($this->request->getVar('token') ?? '');
-            $expectedToken = md5((string)$id . 'foxgeen_mobile_invoice_secret_2024');
+            $expectedToken = md5((string)$id . 'myisn_mobile_invoice_secret_2024');
 
             if (!$session->has('sup_username') && $token !== $expectedToken) {
                 return redirect()->to(site_url('erp/login'));

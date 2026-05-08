@@ -112,7 +112,7 @@ class Finance extends BaseController
 		
 		// Mobile Token Authentication
 		$token = $request->getGet('token');
-		$secret = 'foxgeen_mobile_transaction_secret_2024';
+		$secret = 'myisn_mobile_transaction_secret_2024';
 		$expected_token = md5($ifield_id . $secret);
 		$is_token_valid = ($token === $expected_token);
 
@@ -192,7 +192,7 @@ class Finance extends BaseController
 		
 		// Mobile Token Authentication
 		$token = $request->getGet('token');
-		$secret = 'foxgeen_mobile_transaction_secret_2024';
+		$secret = 'myisn_mobile_transaction_secret_2024';
 		$expected_token = md5($ifield_id . $secret);
 		$is_token_valid = ($token === $expected_token);
 

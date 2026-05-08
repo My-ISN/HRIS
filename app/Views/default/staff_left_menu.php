@@ -178,12 +178,23 @@
           </ul>
         </li>
       <?php } ?>
-      <!-- Tickets -->
       <?php if (in_array('helpdesk1', staff_role_resource())) { ?>
         <li class="pc-item"><a href="<?= site_url('erp/support-tickets'); ?>" class="pc-link "><span class="pc-micon"><i data-feather="message-circle" style="color:#26A69A"></i></span><span class="pc-mtext">
               <?= lang('Dashboard.dashboard_helpdesk'); ?>
             </span></a></li>
       <?php } ?>
+      <!-- Bugs -->
+      <li class="pc-item pc-hasmenu <?php if($path_url=='bugs' || $path_url=='bug_status') echo 'active pc-trigger';?>">
+        <a href="#!" class="pc-link">
+          <span class="pc-micon"><i data-feather="zap" style="color:#f1c40f"></i></span>
+          <span class="pc-mtext"><?= lang('Bugs.xin_bugs'); ?></span>
+          <span class="pc-arrow"><i data-feather="chevron-right"></i></span>
+        </a>
+        <ul class="pc-submenu" <?php if($path_url=='bugs' || $path_url=='bug_status') echo 'style="display:block;"';?>>
+          <li class="pc-item <?php if($path_url=='bugs') echo 'active';?>"><a class="pc-link" href="<?= site_url('erp/bugs-list'); ?>"><?= lang('Bugs.xin_all_bugs'); ?></a></li>
+          <li class="pc-item <?php if($path_url=='bug_status') echo 'active';?>"><a class="pc-link" href="<?= site_url('erp/bug-status'); ?>"><?= lang('Bugs.xin_bug_statuses'); ?></a></li>
+        </ul>
+      </li>
       <?php if (isset($setup_modules['training'])): if ($setup_modules['training'] == 1): ?>
           <?php if (in_array('training1', staff_role_resource()) || in_array('trainer1', staff_role_resource()) || in_array('training_skill1', staff_role_resource()) || in_array('training_calendar', staff_role_resource())) { ?>
             <!-- Training Session -->
