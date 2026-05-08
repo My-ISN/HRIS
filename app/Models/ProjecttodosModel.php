@@ -16,6 +16,7 @@ class ProjecttodosModel extends Model {
         'company_id',
         'employee_id',
         'todo_text',
+        'assigned_to',
         'is_completed',
         'completed_by',
         'completed_at',

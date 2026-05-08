@@ -2361,6 +2361,7 @@ class Projects extends BaseController
 				$todo_text = $this->request->getPost('todo_text', FILTER_SANITIZE_STRING);
 				$project_id = udecode($this->request->getPost('token', FILTER_SANITIZE_STRING));
 				$task_id = udecode($this->request->getPost('task_token', FILTER_SANITIZE_STRING));
+				$assigned_to = $this->request->getPost('todo_assigned_to') ?: null;
 				
 				$data = [
 					'project_id' => $project_id,
@@ -2368,6 +2369,7 @@ class Projects extends BaseController
 					'company_id' => $company_id,
 					'employee_id' => $usession['sup_user_id'],
 					'todo_text' => $todo_text,
+					'assigned_to' => $assigned_to,
 					'is_completed' => 0,
 					'created_at' => date('Y-m-d H:i:s')
 				];
@@ -2471,7 +2473,8 @@ class Projects extends BaseController
 				
 				$ProjecttodosModel = new ProjecttodosModel();
 				$data = [
-					'todo_text' => $todo_text
+					'todo_text' => $todo_text,
+					'assigned_to' => $this->request->getPost('todo_assigned_to') ?: null
 				];
 				$result = $ProjecttodosModel->update($todo_id, $data);
 				if ($result) {
