@@ -813,7 +813,9 @@ $routes->get('erp/app-version', 'App_version::index', ['namespace' => 'App\Contr
 $routes->post('erp/app-version/add_version', 'App_version::add_version', ['namespace' => 'App\Controllers\Erp']);
 $routes->post('erp/app-version/delete_version', 'App_version::delete_version', ['namespace' => 'App\Controllers\Erp']);
 
-// Foxgeen Mobile Routes (Bypass Authentication Filter)
+// ╔════════════════════════════════════════════════════════════════════════════╗
+// ║                		  MY ISN MOBILE API ROUTES                          ║
+// ╚════════════════════════════════════════════════════════════════════════════╝
 $routes->group('mobileapi', ['filter' => 'mobile_maintenance'], function ($routes) {
 	$routes->post('login', 'MobileApi::login');
 	$routes->post('register', 'MobileApi::register');
@@ -1012,7 +1014,7 @@ $routes->group('mobileapi', ['filter' => 'mobile_maintenance'], function ($route
 	$routes->post('send_quicksend_wa', 'MobileApi::send_quicksend_wa');
 	$routes->post('save_quicksend_contact', 'MobileApi::save_quicksend_contact');
 	$routes->post('delete_quicksend_contact', 'MobileApi::delete_quicksend_contact');
-});
+}); // ── END OF MOBILE API ROUTES ──────────────────────────────────────────────────
 
 
 /**
