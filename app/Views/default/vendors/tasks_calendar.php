@@ -16,18 +16,93 @@ $usession = $session->get('sup_username');
 $request = \Config\Services::request();
 
 $user_info = $UsersModel->where('user_id', $usession['sup_user_id'])->first();
-if($user_info['user_type'] == 'staff'){
-	$not_started_tasks = $TasksModel->where('company_id',$user_info['company_id'])->where('task_status',0)->orderBy('task_id', 'ASC')->findAll();
-	$inprogress_tasks = $TasksModel->where('company_id',$user_info['company_id'])->where('task_status',1)->orderBy('task_id', 'ASC')->findAll();
-	$completed_tasks = $TasksModel->where('company_id',$user_info['company_id'])->where('task_status',2)->orderBy('task_id', 'ASC')->findAll();
-	$cancelled_tasks = $TasksModel->where('company_id',$user_info['company_id'])->where('task_status',3)->orderBy('task_id', 'ASC')->findAll();
-	$hold_tasks = $TasksModel->where('company_id',$user_info['company_id'])->where('task_status',4)->orderBy('task_id', 'ASC')->findAll();
+$UsersDetailsModel = new \App\Models\UsersDetailsModel();
+$user_detail = $UsersDetailsModel->where('user_id', $user_info['user_id'])->first();
+
+$dept_filter = $request->getGet('department_filter');
+$project_filter = $request->getGet('project_filter');
+$staff_filter = $request->getGet('staff_filter');
+
+$cid = ($user_info['user_type'] == 'company') ? $user_info['user_id'] : $user_info['company_id'];
+
+// Base Query
+$tasks_query = $TasksModel->where('company_id', $cid);
+
+if (!empty($project_filter)) {
+    $tasks_query->where('project_id', $project_filter);
+}
+if (!empty($dept_filter)) {
+    $ProjectssModel = new \App\Models\ProjectssModel();
+    $projects_in_dept = $ProjectssModel->where('department_id', $dept_filter)->findAll();
+    $project_ids = array_column($projects_in_dept, 'project_id');
+    if (!empty($project_ids)) {
+        $tasks_query->whereIn('project_id', $project_ids);
+    } else {
+        $tasks_query->where('task_id', -1);
+    }
+}
+
+$all_tasks = $tasks_query->findAll();
+$filtered_tasks = [];
+
+if ($user_info['user_type'] == 'staff') {
+    $department_id    = $user_detail['department_id'] ?? 0;
+    $has_task9_access = in_array('task9', staff_role_resource());
+
+    if ($has_task9_access && $department_id != 0) {
+        $dept_users_details = $UsersDetailsModel->where('department_id', $department_id)->findAll();
+        $staff_user_ids     = array_column($dept_users_details, 'user_id');
+    } else {
+        $staff_user_ids = [$user_info['user_id']];
+    }
+
+    $ProjectssModel = new \App\Models\ProjectssModel();
+    $dept_project_ids = [];
+    if ($department_id != 0) {
+        $dept_projs       = $ProjectssModel->where('company_id', $cid)->where('department_id', $department_id)->findAll();
+        $dept_project_ids = array_column($dept_projs, 'project_id');
+    }
+
+    foreach ($all_tasks as $task) {
+        $assigned_ids = array_map('trim', explode(',', $task['assigned_to'] ?? ''));
+
+        if ($has_task9_access && $department_id != 0) {
+            if (!in_array($task['project_id'], $dept_project_ids)) continue;
+            if (!array_intersect($assigned_ids, $staff_user_ids)) continue;
+        } else {
+            if ($department_id != 0 && !empty($dept_project_ids)) {
+                if (!in_array($task['project_id'], $dept_project_ids)) continue;
+            }
+            if (!in_array((string)$user_info['user_id'], $assigned_ids)) continue;
+        }
+        $filtered_tasks[] = $task;
+    }
 } else {
-	$not_started_tasks = $TasksModel->where('company_id',$usession['sup_user_id'])->where('task_status',0)->orderBy('task_id', 'ASC')->findAll();
-	$inprogress_tasks = $TasksModel->where('company_id',$usession['sup_user_id'])->where('task_status',1)->orderBy('task_id', 'ASC')->findAll();
-	$completed_tasks = $TasksModel->where('company_id',$usession['sup_user_id'])->where('task_status',2)->orderBy('task_id', 'ASC')->findAll();
-	$cancelled_tasks = $TasksModel->where('company_id',$usession['sup_user_id'])->where('task_status',3)->orderBy('task_id', 'ASC')->findAll();
-	$hold_tasks = $TasksModel->where('company_id',$usession['sup_user_id'])->where('task_status',4)->orderBy('task_id', 'ASC')->findAll();
+    // Company — filter by staff jika ada
+    foreach ($all_tasks as $task) {
+        if (!empty($staff_filter)) {
+            $assigned_ids = array_map('trim', explode(',', $task['assigned_to'] ?? ''));
+            if (!in_array((string)$staff_filter, $assigned_ids)) continue;
+        }
+        $filtered_tasks[] = $task;
+    }
+}
+
+// Split into status arrays for view
+$not_started_tasks = [];
+$inprogress_tasks = [];
+$completed_tasks = [];
+$cancelled_tasks = [];
+$hold_tasks = [];
+
+foreach ($filtered_tasks as $t) {
+    switch ((int)$t['task_status']) {
+        case 0: $not_started_tasks[] = $t; break;
+        case 1: $inprogress_tasks[] = $t; break;
+        case 2: $completed_tasks[] = $t; break;
+        case 3: $cancelled_tasks[] = $t; break;
+        case 4: $hold_tasks[] = $t; break;
+    }
 }
 $xin_com_system = erp_company_settings();
 ?>

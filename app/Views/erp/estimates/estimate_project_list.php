@@ -101,68 +101,391 @@ $today_worklogs = $today_worklogs ?? [];
   <?php endif; ?>
 </div>
 
+<!-- ═══════════════════════════════════════════════════
+     FILTER PANEL — Premium Revamp
+════════════════════════════════════════════════════ -->
+<style>
+.wl-filter-card {
+  background: #fff;
+  border: 1px solid #e8eaf0;
+  border-radius: 14px;
+  box-shadow: 0 2px 12px rgba(99,102,241,0.07);
+  padding: 14px 20px;
+  margin-bottom: 22px;
+}
+.wl-filter-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 12px;
+  padding-bottom: 10px;
+  border-bottom: 1px solid #f1f3f9;
+}
+.wl-filter-title {
+  font-size: 13px;
+  font-weight: 700;
+  color: #1e293b;
+  letter-spacing: .02em;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+.wl-filter-title .dot {
+  width: 8px; height: 8px;
+  background: linear-gradient(135deg,#6366f1,#8b5cf6);
+  border-radius: 50%;
+  display: inline-block;
+}
+.wl-filter-body {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+/* Filter group: label + control */
+.wl-filter-group {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+.wl-filter-label {
+  font-size: 10px;
+  font-weight: 600;
+  color: #94a3b8;
+  letter-spacing: .06em;
+  text-transform: uppercase;
+  padding-left: 2px;
+}
+.wl-select {
+  height: 34px;
+  border: 1.5px solid #e2e8f0;
+  border-radius: 8px;
+  font-size: 12.5px;
+  color: #374151;
+  padding: 0 28px 0 10px;
+  background: #f8fafc;
+  appearance: none;
+  -webkit-appearance: none;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6' fill='none' viewBox='0 0 10 6'%3E%3Cpath d='M1 1l4 4 4-4' stroke='%236366f1' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 9px center;
+  cursor: pointer;
+  transition: border-color .15s, box-shadow .15s;
+  min-width: 145px;
+}
+.wl-select:focus {
+  outline: none;
+  border-color: #6366f1;
+  box-shadow: 0 0 0 3px rgba(99,102,241,.12);
+  background-color: #fff;
+}
+/* Date range pill */
+.wl-date-pill {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  height: 34px;
+  background: #f8fafc;
+  border: 1.5px solid #e2e8f0;
+  border-radius: 8px;
+  padding: 0 10px;
+  transition: border-color .15s, box-shadow .15s;
+}
+.wl-date-pill:focus-within {
+  border-color: #6366f1;
+  box-shadow: 0 0 0 3px rgba(99,102,241,.12);
+  background: #fff;
+}
+.wl-date-pill .cal-icon {
+  color: #6366f1;
+  font-size: 11px;
+  flex-shrink: 0;
+}
+.wl-date-pill input[type="date"] {
+  border: none;
+  background: transparent;
+  font-size: 12px;
+  color: #374151;
+  outline: none;
+  width: 120px;
+  cursor: pointer;
+  padding: 0;
+}
+.wl-date-pill .sep {
+  color: #cbd5e1;
+  font-size: 12px;
+  font-weight: 600;
+  flex-shrink: 0;
+  padding: 0 2px;
+}
+.wl-date-pill .clear-btn {
+  background: none;
+  border: none;
+  color: #94a3b8;
+  padding: 0;
+  cursor: pointer;
+  font-size: 12px;
+  line-height: 1;
+  flex-shrink: 0;
+  transition: color .15s;
+}
+.wl-date-pill .clear-btn:hover { color: #ef4444; }
+/* Search box */
+.wl-search-wrap {
+  display: flex;
+  align-items: center;
+  height: 34px;
+  background: #f8fafc;
+  border: 1.5px solid #e2e8f0;
+  border-radius: 8px;
+  padding: 0 10px;
+  gap: 6px;
+  transition: border-color .15s, box-shadow .15s;
+}
+.wl-search-wrap:focus-within {
+  border-color: #6366f1;
+  box-shadow: 0 0 0 3px rgba(99,102,241,.12);
+  background: #fff;
+}
+.wl-search-wrap input {
+  border: none;
+  background: transparent;
+  font-size: 12.5px;
+  color: #374151;
+  outline: none;
+  width: 165px;
+}
+.wl-search-wrap input::placeholder { color: #94a3b8; }
+.wl-search-wrap .search-icon { color: #94a3b8; font-size: 12px; }
+/* Divider */
+.wl-vdiv {
+  width: 1px;
+  height: 26px;
+  background: #e8eaf0;
+  flex-shrink: 0;
+}
+/* Create button revamp */
+.wl-btn-create {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 34px;
+  padding: 0 16px;
+  border-radius: 8px;
+  background: linear-gradient(135deg, #6366f1, #8b5cf6);
+  color: #fff !important;
+  font-size: 12.5px;
+  font-weight: 600;
+  border: none;
+  text-decoration: none;
+  white-space: nowrap;
+  box-shadow: 0 2px 8px rgba(99,102,241,.3);
+  transition: box-shadow .2s, transform .15s;
+}
+.wl-btn-create:hover {
+  box-shadow: 0 4px 14px rgba(99,102,241,.45);
+  transform: translateY(-1px);
+  color: #fff !important;
+  text-decoration: none;
+}
+/* Search submit btn */
+.wl-btn-search {
+  height: 34px;
+  padding: 0 14px;
+  border-radius: 8px;
+  background: #6366f1;
+  color: #fff;
+  border: none;
+  font-size: 12.5px;
+  font-weight: 600;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  transition: background .15s, box-shadow .15s;
+  white-space: nowrap;
+}
+.wl-btn-search:hover { background: #5558e3; box-shadow: 0 2px 8px rgba(99,102,241,.3); }
+.wl-btn-reset {
+  height: 34px;
+  width: 34px;
+  border-radius: 8px;
+  border: 1.5px solid #e2e8f0;
+  background: #f8fafc;
+  color: #94a3b8;
+  font-size: 13px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  text-decoration: none;
+  transition: border-color .15s, color .15s;
+}
+.wl-btn-reset:hover { border-color: #ef4444; color: #ef4444; }
+/* Active filter badge */
+.wl-active-filters {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  margin-top: 8px;
+  padding-top: 8px;
+  border-top: 1px dashed #e8eaf0;
+}
+.wl-filter-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  background: #ede9fe;
+  color: #6366f1;
+  font-size: 11px;
+  font-weight: 600;
+  border-radius: 99px;
+  padding: 2px 10px 2px 8px;
+}
+</style>
+
 <div class="row">
-  <div class="col-xl-12 col-lg-12 filter-bar invoice-list">
-    <nav class="navbar m-b-30 p-10">
-      <ul class="nav">
-        <li class="nav-item f-text active"><?= lang('Main.xin_list_all'); ?> <?= lang('Dashboard.xin_estimates'); ?></li>
-      </ul>
-      
-      <div class="nav-item nav-grid f-view d-flex">
-        <?php if (in_array('estimate3', staff_role_resource()) || $user_info['user_type'] == 'company') { ?>
-          <a href="<?= site_url() . 'erp/create-new-estimate'; ?>" class="btn waves-effect waves-light btn-primary btn-sm m-0 text-nowrap mr-1">
-            <i data-feather="plus"></i> <?= lang('Main.xin_create_new_estimate'); ?>
+  <div class="col-12">
+    <div class="wl-filter-card">
+
+      <!-- Header -->
+      <div class="wl-filter-header">
+        <div class="wl-filter-title">
+          <span class="dot"></span>
+          <i class="fas fa-layer-group" style="color:#6366f1; font-size:13px;"></i>
+          List All Work Log
+        </div>
+        <?php if (in_array('estimate3', staff_role_resource()) || $user_info['user_type'] == 'company'): ?>
+          <a href="<?= site_url('erp/create-new-estimate') ?>" class="wl-btn-create">
+            <i class="fas fa-plus" style="font-size:11px;"></i>
+            <?= lang('Main.xin_create_new_estimate') ?>
           </a>
-        <?php } ?>
+        <?php endif; ?>
+      </div>
+
+      <!-- Filter Controls -->
+      <div class="wl-filter-body">
 
         <?php if ($user_info['user_type'] == 'super_user'): ?>
-          <select id="company_select" class="form-control form-control-sm mr-2" style="width:200px;">
-            <option value="">Pilih Company</option>
-            <?php foreach ($companies as $c): ?>
-              <option value="<?= $c['user_id'] ?>" <?= ($c['user_id'] == $selected_company_id) ? 'selected' : '' ?>>
-                <?= esc(trim($c['first_name'] . ' ' . $c['last_name'])) ?>
-              </option>
-            <?php endforeach; ?>
-          </select>
+          <div class="wl-filter-group">
+            <span class="wl-filter-label"><i class="fas fa-building" style="margin-right:3px;"></i>Company</span>
+            <select id="company_select" class="wl-select">
+              <option value="">Semua Company</option>
+              <?php foreach ($companies as $c): ?>
+                <option value="<?= $c['user_id'] ?>" <?= ($c['user_id'] == $selected_company_id) ? 'selected' : '' ?>>
+                  <?= esc(trim($c['first_name'] . ' ' . $c['last_name'])) ?>
+                </option>
+              <?php endforeach; ?>
+            </select>
+          </div>
         <?php endif; ?>
 
         <?php if ($user_info['user_type'] == 'company' || $user_info['user_type'] == 'super_user'): ?>
-          <select id="designation_select" class="form-control form-control-sm mr-2" style="width: 200px;">
-            <option value="">Filter by Role (All)</option>
-            <?php foreach ($designations as $des): ?>
-              <option value="<?= $des['designation_id'] ?>" <?= ($des['designation_id'] == $selected_designation) ? "selected" : "" ?>>
-                <?= $des['designation_name'] ?>
-              </option>
-            <?php endforeach; ?>
-          </select>
 
-          <!-- FILTER BY EMPLOYEE -->
-          <select id="employee_select" class="form-control form-control-sm mr-2" style="width: 200px;">
-            <option value="">Filter by Employee (All)</option>
-            <?php foreach ($employees as $emp): ?>
-              <option value="<?= $emp['user_id'] ?>" <?= ($emp['user_id'] == $selected_employee) ? "selected" : "" ?>>
-                <?= esc(trim($emp['first_name'] . ' ' . $emp['last_name'])) ?>
-              </option>
-            <?php endforeach; ?>
-          </select>
-        <?php endif; ?>
-      </div>
-
-      <div class="nav-item nav-grid f-view d-flex">
-        <?php if (!empty($search)): ?>
-          <a href="<?= site_url('erp/estimates-list'); ?>" class="btn btn-outline-secondary mr-1" title="Reset"><i class="fas fa-times"></i></a>
-        <?php endif; ?>
-        <form method="get" action="<?= site_url('erp/estimates-list'); ?>" class="w-100">
-          <?php if(!empty($selected_designation)): ?><input type="hidden" name="designation_id" value="<?= $selected_designation ?>"><?php endif; ?>
-          <?php if(!empty($selected_employee)): ?><input type="hidden" name="employee_id" value="<?= $selected_employee ?>"><?php endif; ?>
-          <div class="d-flex align-items-center" style="gap: 0.5rem;">
-            <input type="text" name="search" class="form-control form-control-sm" value="<?= esc($search) ?>" placeholder="Search..." style="max-width: 250px;">
-            <button class="btn btn-sm btn-primary" type="submit">Search</button>
+          <div class="wl-filter-group">
+            <span class="wl-filter-label"><i class="fas fa-id-badge" style="margin-right:3px;"></i>Role</span>
+            <select id="designation_select" class="wl-select">
+              <option value="">Semua Role</option>
+              <?php foreach ($designations as $des): ?>
+                <option value="<?= $des['designation_id'] ?>" <?= ($des['designation_id'] == $selected_designation) ? "selected" : "" ?>>
+                  <?= $des['designation_name'] ?>
+                </option>
+              <?php endforeach; ?>
+            </select>
           </div>
-        </form>
-      </div>
-    </nav>
+
+          <div class="wl-filter-group">
+            <span class="wl-filter-label"><i class="fas fa-user" style="margin-right:3px;"></i>Karyawan</span>
+            <select id="employee_select" class="wl-select">
+              <option value="">Semua Karyawan</option>
+              <?php foreach ($employees as $emp): ?>
+                <option value="<?= $emp['user_id'] ?>" <?= ($emp['user_id'] == $selected_employee) ? "selected" : "" ?>>
+                  <?= esc(trim($emp['first_name'] . ' ' . $emp['last_name'])) ?>
+                </option>
+              <?php endforeach; ?>
+            </select>
+          </div>
+
+          <div class="wl-vdiv"></div>
+
+          <!-- Date Range -->
+          <div class="wl-filter-group">
+            <span class="wl-filter-label"><i class="fas fa-calendar-alt" style="margin-right:3px;"></i>Rentang Tanggal</span>
+            <div class="wl-date-pill">
+              <i class="fas fa-calendar cal-icon"></i>
+              <input type="date" id="date_from" value="<?= esc($date_from ?? '') ?>">
+              <span class="sep">→</span>
+              <input type="date" id="date_to" value="<?= esc($date_to ?? '') ?>">
+              <button id="btn_clear_date" class="clear-btn" title="Hapus filter tanggal"
+                style="<?= (empty($date_from) && empty($date_to)) ? 'display:none;' : '' ?>">
+                <i class="fas fa-times-circle"></i>
+              </button>
+            </div>
+          </div>
+
+        <?php endif; ?>
+
+        <div class="wl-vdiv"></div>
+
+        <!-- Search -->
+        <div class="wl-filter-group">
+          <span class="wl-filter-label"><i class="fas fa-search" style="margin-right:3px;"></i>Cari</span>
+          <form method="get" action="<?= site_url('erp/estimates-list') ?>" style="display:flex; align-items:center; gap:6px;">
+            <?php if(!empty($selected_designation)): ?><input type="hidden" name="designation_id" value="<?= $selected_designation ?>"><?php endif; ?>
+            <?php if(!empty($selected_employee)): ?><input type="hidden" name="employee_id" value="<?= $selected_employee ?>"><?php endif; ?>
+            <?php if(!empty($date_from ?? '')): ?><input type="hidden" name="date_from" value="<?= esc($date_from) ?>"><?php endif; ?>
+            <?php if(!empty($date_to ?? '')): ?><input type="hidden" name="date_to" value="<?= esc($date_to) ?>"><?php endif; ?>
+            <div class="wl-search-wrap">
+              <i class="fas fa-search search-icon"></i>
+              <input type="text" name="search" value="<?= esc($search) ?>" placeholder="Cari nama, tanggal...">
+            </div>
+            <button class="wl-btn-search" type="submit">
+              <i class="fas fa-search" style="font-size:11px;"></i> Search
+            </button>
+            <?php if (!empty($search)): ?>
+              <a href="<?= site_url('erp/estimates-list') ?>" class="wl-btn-reset" title="Reset pencarian">
+                <i class="fas fa-times"></i>
+              </a>
+            <?php endif; ?>
+          </form>
+        </div>
+
+      </div><!-- /wl-filter-body -->
+
+      <?php
+        $hasActiveFilter = !empty($date_from) || !empty($date_to) || !empty($selected_designation) || !empty($selected_employee) || !empty($search);
+      ?>
+      <?php if ($hasActiveFilter): ?>
+        <div class="wl-active-filters">
+          <span style="font-size:11px; color:#94a3b8; font-weight:600;">Filter aktif:</span>
+          <?php if (!empty($date_from) || !empty($date_to)): ?>
+            <span class="wl-filter-chip">
+              <i class="fas fa-calendar-alt"></i>
+              <?= esc($date_from ?? '...') ?> → <?= esc($date_to ?? '...') ?>
+            </span>
+          <?php endif; ?>
+          <?php if (!empty($selected_designation)): ?>
+            <?php $des_label = ''; foreach($designations as $d) { if($d['designation_id'] == $selected_designation) $des_label = $d['designation_name']; } ?>
+            <span class="wl-filter-chip"><i class="fas fa-id-badge"></i> <?= esc($des_label) ?></span>
+          <?php endif; ?>
+          <?php if (!empty($selected_employee)): ?>
+            <?php $emp_label = ''; foreach($employees as $e) { if($e['user_id'] == $selected_employee) $emp_label = trim($e['first_name'].' '.$e['last_name']); } ?>
+            <span class="wl-filter-chip"><i class="fas fa-user"></i> <?= esc($emp_label) ?></span>
+          <?php endif; ?>
+          <?php if (!empty($search)): ?>
+            <span class="wl-filter-chip"><i class="fas fa-search"></i> "<?= esc($search) ?>"</span>
+          <?php endif; ?>
+          <a href="<?= site_url('erp/estimates-list') ?>" style="font-size:11px; color:#ef4444; font-weight:600; text-decoration:none; margin-left:4px;">
+            <i class="fas fa-times-circle"></i> Reset semua
+          </a>
+        </div>
+      <?php endif; ?>
+
+    </div><!-- /wl-filter-card -->
   </div>
+</div>
+
+<div class="row">
 
   <div class="container-fluid">
     <div class="row">
@@ -295,6 +618,49 @@ $today_worklogs = $today_worklogs ?? [];
       }
       window.location.href = url.toString();
     });
+
+    // Filter by Date Range
+    function applyDateFilter() {
+      let from = $('#date_from').val();
+      let to   = $('#date_to').val();
+      let url  = new URL(window.location.href);
+      if (from) {
+        url.searchParams.set('date_from', from);
+      } else {
+        url.searchParams.delete('date_from');
+      }
+      if (to) {
+        url.searchParams.set('date_to', to);
+      } else {
+        url.searchParams.delete('date_to');
+      }
+      window.location.href = url.toString();
+    }
+
+    // Apply on change (both fields)
+    $('#date_from').on('change', function() {
+      // If date_to is not set, default to same day
+      if (!$('#date_to').val() && $(this).val()) {
+        $('#date_to').val($(this).val());
+      }
+      applyDateFilter();
+    });
+
+    $('#date_to').on('change', function() {
+      applyDateFilter();
+    });
+
+    // Clear date filter
+    $('#btn_clear_date').on('click', function() {
+      $('#date_from').val('');
+      $('#date_to').val('');
+      applyDateFilter();
+    });
+
+    // Show/hide clear button
+    if ($('#date_from').val() || $('#date_to').val()) {
+      $('#btn_clear_date').show();
+    }
   });
 </script>
 

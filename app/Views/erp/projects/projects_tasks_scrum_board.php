@@ -17,70 +17,6 @@ $usession = $session->get('sup_username');
 $request = \Config\Services::request();
 
 $user_info = $UsersModel->where('user_id', $usession['sup_user_id'])->first();
-
-if ($user_info['user_type'] == 'staff') {
-  // Filter by departemen sendiri — sama persis dengan tasks_list
-  $UsersDetailsModel = new \App\Models\UsersDetailsModel();
-  $ProjectssModel    = new \App\Models\ProjectssModel();
-
-  $user_detail    = $UsersDetailsModel->where('user_id', $user_info['user_id'])->first();
-  $department_id  = $user_detail['department_id'] ?? 0;
-  $has_task9      = in_array('task9', staff_role_resource());
-  $cid            = $user_info['company_id'];
-
-  // Ambil project IDs di departemen staff
-  $dept_project_ids = [];
-  if ($department_id != 0) {
-    $dept_projs       = $ProjectssModel->where('company_id', $cid)->where('department_id', $department_id)->findAll();
-    $dept_project_ids = array_column($dept_projs, 'project_id');
-  }
-
-  // Ambil user IDs di departemen (untuk task9)
-  $staff_user_ids = [$user_info['user_id']];
-  if ($has_task9 && $department_id != 0) {
-    $dept_users    = $UsersDetailsModel->where('department_id', $department_id)->findAll();
-    $staff_user_ids = array_column($dept_users, 'user_id');
-  }
-
-  // Ambil semua task company
-  $all_tasks = $TasksModel->where('company_id', $cid)->findAll();
-
-  $not_started_tasks = [];
-  $inprogress_tasks  = [];
-  $completed_tasks   = [];
-  $cancelled_tasks   = [];
-  $hold_tasks        = [];
-
-  foreach ($all_tasks as $task) {
-    $assigned_ids = array_map('trim', explode(',', $task['assigned_to'] ?? ''));
-
-    if ($has_task9 && $department_id != 0) {
-      if (!in_array($task['project_id'], $dept_project_ids)) continue;
-      if (!array_intersect($assigned_ids, array_map('strval', $staff_user_ids))) continue;
-    } else {
-      if ($department_id != 0 && !empty($dept_project_ids)) {
-        if (!in_array($task['project_id'], $dept_project_ids)) continue;
-      }
-      if (!in_array((string)$user_info['user_id'], $assigned_ids)) continue;
-    }
-
-    switch ((int)$task['task_status']) {
-      case 0: $not_started_tasks[] = $task; break;
-      case 1: $inprogress_tasks[]  = $task; break;
-      case 2: $completed_tasks[]   = $task; break;
-      case 3: $cancelled_tasks[]   = $task; break;
-      case 4: $hold_tasks[]        = $task; break;
-    }
-  }
-} else {
-  $companyId = ($user_info['user_type'] == 'company') ? $user_info['user_id'] : $user_info['company_id'];
-
-  $not_started_tasks = $TasksModel->where('company_id', $companyId)->where('task_status', 0)->orderBy('task_id', 'ASC')->findAll();
-  $inprogress_tasks  = $TasksModel->where('company_id', $companyId)->where('task_status', 1)->orderBy('task_id', 'ASC')->findAll();
-  $completed_tasks   = $TasksModel->where('company_id', $companyId)->where('task_status', 2)->orderBy('task_id', 'ASC')->findAll();
-  $cancelled_tasks   = $TasksModel->where('company_id', $companyId)->where('task_status', 3)->orderBy('task_id', 'ASC')->findAll();
-  $hold_tasks        = $TasksModel->where('company_id', $companyId)->where('task_status', 4)->orderBy('task_id', 'ASC')->findAll();
-}
 ?>
 
 <div id="smartwizard-2" class="border-bottom smartwizard-example sw-main sw-theme-default mt-2">
@@ -108,19 +44,6 @@ if ($user_info['user_type'] == 'staff') {
   </ul>
 </div>
 <hr class="border-light m-0 mb-3">
-
-<?php if ($user_info['user_type'] == 'company' && !empty($staff_info)): ?>
-<div class="d-flex align-items-center mb-3" style="gap:10px;flex-wrap:wrap;">
-  <span style="font-size:12px;color:#94a3b8;font-weight:600;">Filter Staff:</span>
-  <select id="kb-staff-filter" class="form-control form-control-sm" style="max-width:200px;border-radius:20px;">
-    <option value="">Semua Staff</option>
-    <?php foreach ($staff_info as $_sf): ?>
-      <option value="<?= $_sf['user_id'] ?>"><?= esc(trim($_sf['first_name'].' '.$_sf['last_name'])) ?></option>
-    <?php endforeach; ?>
-  </select>
-  <span id="kb-overdue-badge" style="display:none;background:#f8d7da;color:#842029;border-radius:20px;padding:3px 12px;font-size:11px;font-weight:700;"></span>
-</div>
-<?php endif; ?>
 
 <?php
 // Hitung stats dari task yang sudah difilter
@@ -238,6 +161,80 @@ $_todo_pending = $_todo_total - $_todo_done;
           <div style="font-size:12px;opacity:.8;">dari <?= $_todo_total ?> total todo</div>
         </div>
         <i class="feather icon-clock" style="font-size:40px;opacity:.4;"></i>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="row mb-3">
+  <div class="col-xl-12 col-lg-12">
+    <div class="card" style="border-radius:10px; border:none; box-shadow:0 2px 10px rgba(0,0,0,.08); background:#fff;">
+      <div class="card-body p-2 px-3">
+        <div class="d-flex align-items-center justify-content-between flex-wrap" style="gap:12px;">
+          <ul class="nav align-items-center flex-wrap" style="gap:8px;">
+            <li class="nav-item">
+              <span class="text-muted mr-1" style="font-size:13px; font-weight:600;">Filter:</span>
+            </li>
+
+            <?php if ($user_info['user_type'] == 'company'): ?>
+              <li class="nav-item">
+                <button type="button" class="btn btn-sm dept-pill <?= ($dept_filter == '') ? 'active-pill' : '' ?>" data-dept-id="" style="border-radius:20px; padding:4px 14px; font-size:13px;">
+                  <i class="feather icon-layers mr-1"></i> Semua
+                </button>
+              </li>
+              <?php foreach (array_slice($departments, 0, 5) as $d): ?>
+                <li class="nav-item">
+                  <button type="button" class="btn btn-sm dept-pill <?= ($dept_filter == $d['department_id']) ? 'active-pill' : '' ?>" data-dept-id="<?= $d['department_id'] ?>" style="border-radius:20px; padding:4px 14px; font-size:13px;">
+                    <?= $d['department_name'] ?>
+                  </button>
+                </li>
+              <?php endforeach; ?>
+              <?php if (count($departments) > 5): ?>
+                <li class="nav-item ml-1">
+                  <select id="filter-department-select" class="form-control form-control-sm" style="min-width:160px; border-radius:20px;">
+                    <option value="">— Lainnya —</option>
+                    <?php foreach (array_slice($departments, 5) as $d): ?>
+                      <option value="<?= $d['department_id'] ?>" <?= ($dept_filter == $d['department_id']) ? 'selected' : '' ?>><?= $d['department_name'] ?></option>
+                    <?php endforeach; ?>
+                  </select>
+                </li>
+              <?php endif; ?>
+              <input type="hidden" id="filter-department" value="<?= esc($dept_filter) ?>">
+              <?php if ($user_info['user_type'] == 'company' && !empty($staff_info)): ?>
+              <li class="nav-item">
+                <select id="filter-staff" class="form-control form-control-sm" style="min-width:160px;border-radius:20px;">
+                  <option value="">Semua Staff</option>
+                  <?php foreach ($staff_info as $sf): ?>
+                    <option value="<?= $sf['user_id'] ?>" <?= ($staff_filter == $sf['user_id']) ? 'selected' : '' ?>>
+                      <?= esc(trim($sf['first_name'].' '.$sf['last_name'])) ?>
+                    </option>
+                  <?php endforeach; ?>
+                </select>
+              </li>
+              <?php endif; ?>
+
+            <?php else: ?>
+              <?php
+              $UsersDetailsModel = new \App\Models\UsersDetailsModel();
+              $DepartmentModel = new \App\Models\DepartmentModel();
+              $staff_detail_nav = $UsersDetailsModel->where('user_id', $user_info['user_id'])->first();
+              $staff_dept_id    = $staff_detail_nav['department_id'] ?? 0;
+              $staff_dept_row   = $DepartmentModel->find($staff_dept_id);
+              $staff_dept_name  = $staff_dept_row ? $staff_dept_row['department_name'] : '-';
+              ?>
+              <li class="nav-item">
+                <span class="badge" style="background:#4680ff; color:#fff; border-radius:20px; padding:6px 14px; font-size:13px; font-weight:500;">
+                  <i class="feather icon-briefcase mr-1"></i> <?= $staff_dept_name ?>
+                </span>
+              </li>
+              <input type="hidden" id="filter-department" value="<?= $staff_dept_id ?>">
+            <?php endif; ?>
+            
+            <li class="nav-item ml-2">
+              <span id="kb-overdue-badge" style="display:none;background:#f8d7da;color:#842029;border-radius:20px;padding:3px 12px;font-size:11px;font-weight:700;"></span>
+            </li>
+          </ul>
+        </div>
       </div>
     </div>
   </div>
@@ -698,6 +695,34 @@ $_todo_pending = $_todo_total - $_todo_done;
   white-space: nowrap;
   padding: 0 4px;
 }
+
+/* Department Pills Styling */
+.dept-pill {
+  background: #f8f9fa;
+  color: #495057;
+  border: 1px solid #ced4da;
+  transition: all 0.2s ease;
+  cursor: pointer;
+}
+
+.dept-pill:hover {
+  background: #e9ecef;
+  color: #4680ff;
+}
+
+.active-pill {
+  background: #4680ff !important;
+  color: #fff !important;
+  border-color: #4680ff !important;
+  box-shadow: 0 2px 6px rgba(70, 128, 255, 0.3);
+}
+
+@media (max-width: 767px) {
+  .filter-bar .navbar {
+    flex-direction: column;
+    align-items: flex-start !important;
+  }
+}
 </style>
 
 <script>
@@ -715,34 +740,6 @@ document.addEventListener('DOMContentLoaded', function() {
     }
   }
 
-  // Staff filter
-  var staffSelect = document.getElementById('kb-staff-filter');
-  if (staffSelect) {
-    staffSelect.addEventListener('change', function() {
-      var staffId = this.value;
-      document.querySelectorAll('.ui-bordered').forEach(function(card) {
-        if (!staffId) {
-          card.style.display = '';
-          return;
-        }
-        // Check if card has this staff in assignee badges
-        var badges = card.querySelectorAll('span[style*="border-radius:20px"]');
-        var found = false;
-        badges.forEach(function(b) {
-          if (b.dataset && b.dataset.uid == staffId) found = true;
-        });
-        // Fallback: check data attribute
-        if (!found) {
-          var assignText = card.querySelector('.d-flex.flex-wrap');
-          if (assignText) {
-            // Try to match via PHP-rendered name - not possible without server
-            // Use URL reload with filter param
-          }
-        }
-        card.style.display = found ? '' : 'none';
-      });
-    });
-  }
   const PER_PAGE = 5;
 
   const columns = [
@@ -849,8 +846,36 @@ document.addEventListener('DOMContentLoaded', function() {
     }, 500);
   }
 
+  // Department pills filter — redirect dengan param
+  document.querySelectorAll('.dept-pill').forEach(function(pill) {
+    pill.addEventListener('click', function() {
+      var deptId = this.getAttribute('data-dept-id');
+      var url = new URL(window.location.href);
+      if (deptId) {
+        url.searchParams.set('department_filter', deptId);
+      } else {
+        url.searchParams.delete('department_filter');
+      }
+      window.location.href = url.toString();
+    });
+  });
+
+  // Department select filter (Lainnya dropdown) — redirect dengan param
+  var deptSelect = document.getElementById('filter-department-select');
+  if (deptSelect) {
+    deptSelect.addEventListener('change', function() {
+      var url = new URL(window.location.href);
+      if (this.value) {
+        url.searchParams.set('department_filter', this.value);
+      } else {
+        url.searchParams.delete('department_filter');
+      }
+      window.location.href = url.toString();
+    });
+  }
+
   // Staff filter — redirect dengan param
-  var staffSel = document.getElementById('kb-staff-filter');
+  var staffSel = document.getElementById('filter-staff');
   if (staffSel) {
     staffSel.addEventListener('change', function() {
       var url = new URL(window.location.href);
@@ -861,11 +886,6 @@ document.addEventListener('DOMContentLoaded', function() {
       }
       window.location.href = url.toString();
     });
-    // Set current value from URL
-    var params = new URLSearchParams(window.location.search);
-    if (params.get('staff_filter')) {
-      staffSel.value = params.get('staff_filter');
-    }
   }
 });
 </script>

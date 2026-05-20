@@ -252,7 +252,7 @@ if(in_array($user_info['user_type'], ['company','staff','super_user'])) {
       </label>
       <select class="form-control" name="employee_id" required>
         <?php foreach($staff_info as $staff): ?>
-          <option value="<?= $staff['user_id'] ?>">
+          <option value="<?= $staff['user_id'] ?>" <?php if($staff['user_id'] == $result['employee_id']):?> selected <?php endif;?>>
             <?= $staff['first_name'].' '.$staff['last_name'] ?> 
             - <?= $staff['username'] ?>
           </option>

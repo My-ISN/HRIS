@@ -97,6 +97,8 @@ public function project_estimates()
         $designation_id = $request->getGet('designation_id');
         $search         = $request->getGet('search');
         $employee_id    = $request->getGet('employee_id');
+        $date_from      = $request->getGet('date_from');
+        $date_to        = $request->getGet('date_to');
 
         // Load employees untuk dropdown (admin & super_user)
         $can_filter = $is_admin || $is_super;
@@ -256,6 +258,14 @@ public function project_estimates()
             $builder->where('ci_estimates.client_id', $employee_id);
         }
 
+        // 4b. Apply Date Range Filter
+        if (!empty($date_from)) {
+            $builder->where('ci_estimates.estimate_date >=', $date_from);
+        }
+        if (!empty($date_to)) {
+            $builder->where('ci_estimates.estimate_date <=', $date_to);
+        }
+
         // 4. Apply Search (Optimized with EXISTS)
         if (!empty($search)) {
             $builder->groupStart()
@@ -331,6 +341,8 @@ public function project_estimates()
         $data['target_worklogs'] = $target_worklogs;
         $data['selected_designation'] = $designation_id;
         $data['search'] = $search;
+        $data['date_from'] = $date_from;
+        $data['date_to']   = $date_to;
 
         $data['path_url'] = 'estimates';
         $data['breadcrumbs'] = lang('Dashboard.xin_estimates');

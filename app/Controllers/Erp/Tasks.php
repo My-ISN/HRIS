@@ -518,6 +518,7 @@ class Tasks extends BaseController
 
 		$dept_filter = $this->request->getGet('department_filter');
 		$project_filter = $this->request->getGet('project_filter');
+		$staff_filter = $this->request->getGet('staff_filter');
 
 		$cid = ($user_info['user_type'] == 'company') ? $user_info['user_id'] : $user_info['company_id'];
 
@@ -584,7 +585,6 @@ class Tasks extends BaseController
 				}
 			}
 		} else {
-			$staff_filter = $this->request->getGet('staff_filter');
 			foreach ($all_tasks as $task) {
 				// Filter by staff jika ada
 				if (!empty($staff_filter)) {
@@ -628,6 +628,8 @@ class Tasks extends BaseController
 		$data['user_info'] = $user_info;
 		$data['dept_filter'] = $dept_filter;
 		$data['project_filter'] = $project_filter;
+		$data['staff_filter'] = $staff_filter;
+		$data['staff_info'] = $UsersModel->where('company_id', $cid)->where('user_type', 'staff')->findAll();
 
 		$data['subview'] = view('erp/projects/projects_tasks_scrum_board', $data);
 		return view('erp/layout/layout_main', $data);
