@@ -33,10 +33,10 @@
         /* Detail 3 kolom */
         .detail { width:100%; border-collapse:collapse; font-size:9pt; margin-bottom:2mm; }
         .detail td { padding:0.8px 3px; vertical-align:top; }
-        .detail .lbl { width:32mm; }
-        .detail .sep { width:4mm; text-align:center; }
-        .detail .val { width:28mm; }
-        .detail .gap { width:4mm; }
+        .detail .lbl { width:28mm; white-space:nowrap; }
+        .detail .sep { width:3mm; text-align:center; }
+        .detail .val { width:26mm; white-space:nowrap; }
+        .detail .gap { width:3mm; }
 
         /* Pasal */
         .pasal-list { font-size:9pt; }
@@ -87,7 +87,7 @@
             <div class="info-col"><span class="lbl">Tanggal Sewa</span>: <?= !empty($rental['invoice_date']) ? date('d F Y', strtotime($rental['invoice_date'])) : '-' ?> s.d <?= !empty($rental['invoice_due_date']) ? date('d F Y', strtotime($rental['invoice_due_date'])) : '-' ?></div>
         </div>
         <div class="info-row">
-            <div class="info-col"><span class="lbl">Penyewa</span>: <strong><?= esc($rental['nama_pribadi'] ?: ($rental['nama_perusahaan'] ?: ($renter ? $renter['first_name'].' '.$renter['last_name'] : '-'))) ?></strong></div>
+            <div class="info-col"><span class="lbl">Penyewa</span>: <strong><?= esc(strtoupper($rental['nama_pribadi'] ?: ($rental['nama_perusahaan'] ?: ($renter ? $renter['first_name'].' '.$renter['last_name'] : '-')))) ?></strong></div>
             <div class="info-col"><span class="lbl">Pihak Istana Komputer</span>: <strong>RIDWAN</strong></div>
         </div>
 
@@ -98,25 +98,48 @@
         <!-- Detail 3 kolom per baris -->
         <table class="detail">
             <tr>
-                <td class="lbl">Jenis / Merek</td><td class="sep">:</td>
+                <td class="lbl" style="white-space:nowrap">Jenis / Merek</td><td class="sep">:</td>
                 <td class="val"><?= esc($laptopNames[$rental['laptop_id']] ?? 'Laptop') ?></td>
                 <td class="gap"></td>
-                <td class="lbl">Jumlah Unit</td><td class="sep">:</td>
-                <td class="val"><?= $qty ?> Unit</td>
+                <td class="lbl" style="white-space:nowrap">Jumlah Unit</td><td class="sep">:</td>
+                <td class="val" style="white-space:nowrap"><?= $qty ?> Unit</td>
                 <td class="gap"></td>
-                <td class="lbl">Lama Sewa</td><td class="sep">:</td>
-                <td><?= $totalHari ?> hari</td>
+                <td class="lbl" style="white-space:nowrap">Lama Sewa</td><td class="sep">:</td>
+                <td style="white-space:nowrap"><?= $totalHari ?> hari</td>
             </tr>
             <tr>
-                <td class="lbl">Harga Sewa</td><td class="sep">:</td>
-                <td class="val"><strong>Rp. <?= number_format($totalPrice, 0, ',', '.') ?></strong></td>
+                <td class="lbl" style="white-space:nowrap">Harga Sewa</td><td class="sep">:</td>
+                <td class="val" style="white-space:nowrap"><strong>Rp. <?= number_format($totalPrice, 0, ',', '.') ?></strong></td>
                 <td class="gap"></td>
+                <td class="lbl" style="white-space:nowrap">Biaya Kirim</td><td class="sep">:</td>
+                <td class="val" style="white-space:nowrap">Rp. <?= number_format($biayaKirim ?? 0, 0, ',', '.') ?></td>
+                <td class="gap"></td>
+                <td class="lbl" style="white-space:nowrap"><strong>Total Bayar</strong></td><td class="sep">:</td>
+                <td style="white-space:nowrap"><strong>Rp. <?= number_format($grandTotal ?? $totalPrice, 0, ',', '.') ?></strong></td>
+            </tr>
+            <tr>
                 <?php if (!empty($jaminanNames)): ?>
-                <td class="lbl">Jaminan</td><td class="sep">:</td>
-                <td colspan="5"><?= esc(implode(', ', $jaminanNames)) ?></td>
+                <td class="lbl" style="white-space:nowrap">Jaminan</td><td class="sep">:</td>
+                <td colspan="3"><?= esc(implode(', ', $jaminanNames)) ?></td>
                 <?php else: ?>
-                <td colspan="7"></td>
+                <td colspan="5"></td>
                 <?php endif; ?>
+                <td class="gap"></td>
+                <td class="lbl" style="white-space:nowrap">Tipe Pengiriman</td><td class="sep">:</td>
+                <td colspan="3"><?= esc($rental['tipe_pengiriman'] ?? '-') ?></td>
+            </tr>
+            <?php if (!empty($accessoriesNames)): ?>
+            <tr>
+                <td class="lbl" style="white-space:nowrap">Aksesoris</td><td class="sep">:</td>
+                <td colspan="3"><?= esc(implode(', ', $accessoriesNames)) ?></td>
+                <td class="gap"></td>
+                <td class="lbl" style="white-space:nowrap">Biaya Aksesoris</td><td class="sep">:</td>
+                <td colspan="3">Rp. <?= number_format($accessoriesTotal ?? 0, 0, ',', '.') ?></td>
+            </tr>
+            <?php endif; ?>
+            <tr>
+                <td class="lbl" style="white-space:nowrap">Deposit</td><td class="sep">:</td>
+                <td colspan="9">Rp. 700.000 <span style="font-size:8pt;color:#666;">(dikembalikan saat laptop dikembalikan)</span></td>
             </tr>
         </table>
 
@@ -134,8 +157,6 @@
                 <?php endif; ?>
             </ol>
         </div>
-
-        <hr class="tipis">
 
         <!-- TTD -->
         <div class="ttd">

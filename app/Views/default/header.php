@@ -235,7 +235,7 @@ $setup_modules = unserialize($xin_com_system['setup_modules']);
                                 </a>
                             <?php } ?>
                             <?php if (in_array('visitor1', staff_role_resource()) || $user['user_type'] == 'company') { ?>
-                                <a href="<?= site_url('erp/receivable-list'); ?>" class="dropdown-item">
+                                <a href="<?= site_url('erp/visitors-list'); ?>" class="dropdown-item">
                                     <i data-feather="user-plus"></i>
                                     <span><?= lang('Main.xin_visitor_book'); ?></span>
                                 </a>
@@ -347,14 +347,6 @@ $setup_modules = unserialize($xin_com_system['setup_modules']);
                         </li>
                 <?php }
                 } ?>
-
-                <?php if (in_array('chat', staff_role_resource()) || in_array($user['user_type'], ['company', 'super_user'])) { ?>
-                    <li class="dropdown pc-h-item">
-                        <a class="pc-head-link active arrow-none mr-0" href="<?= site_url('erp/ai') ?>" title="AI Assistant">
-                            <i data-feather="cpu"></i>
-                        </a>
-                    </li>
-                <?php } ?>
 
                 <?php if ($user['user_type'] == 'customer') { ?>
                     <li class="pc-h-item">

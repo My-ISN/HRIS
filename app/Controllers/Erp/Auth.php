@@ -57,12 +57,13 @@ class Auth extends BaseController
             $Return = array('result' => '', 'error' => '', 'csrf_hash' => '');
             $Return['csrf_hash'] = csrf_hash();
 
-            // Ambil input username dan password, disanitasi
-            $username = $this->request->getPost('iusername', FILTER_SANITIZE_STRING);
-            $password = $this->request->getPost('password', FILTER_SANITIZE_STRING);
+            // Ambil input username dan password
+            // Jangan gunakan FILTER_SANITIZE_STRING karena akan mengenkode karakter seperti '&'
+            $username = $this->request->getPost('iusername');
+            $password = $this->request->getPost('password');
             
-            // Hapus spasi di awal/akhir username untuk pengecekan konsisten
-            $username = trim($username);
+            // Hapus spasi dan lowercase (agar konsisten dengan Mobile API)
+            $username = strtolower(trim($username));
 
             // --- MULAI PENGECEKAN BYPASS / PIN ---
 
@@ -195,10 +196,31 @@ class Auth extends BaseController
                 );
                 $throttler = \Config\Services::throttler();
                 $is_allow = $throttler->check('auth', 5, MINUTE);
-                $iuser = $UsersModel->where('username', $username)->where('is_active', 1)->first();
+                
+                // Cari user berdasarkan username ATAU email (konsisten dengan Mobile API)
+                $iuser = $UsersModel->groupStart()
+                    ->where('username', $username)
+                    ->orWhere('email', $username)
+                    ->groupEnd()
+                    ->where('is_active', 1)
+                    ->first();
+
                 if ($is_allow) {
                     if ($iuser) {
                         if (password_verify($password, $iuser['password'])) {
+                            
+                            // --- [START] REMEMBER ME LOGIC ---
+                            if ($this->request->getPost('remember_me')) {
+                                // Set cookie username selama 30 hari
+                                // Jangan simpan password di cookie (tidak aman dan bisa menyebabkan konflik autofill)
+                                setcookie('rem_username', $username, time() + (86400 * 30), "/");
+                            } else {
+                                // Hapus cookie jika tidak dicentang
+                                setcookie('rem_username', '', time() - 3600, "/");
+                                setcookie('rem_password', '', time() - 3600, "/");
+                            }
+                            // --- [END] REMEMBER ME LOGIC ---
+                            
                             // check company membership plan expiry date
                             $user_info = $UsersModel->where('user_id', $iuser['user_id'])->first();
 
@@ -605,7 +627,7 @@ public function check_password() {
 				$throttler = \Config\Services::throttler();
 				$is_allow = $throttler->check('auth', 5, MINUTE);
 				$iuser = $UsersModel->where('user_id', $usession['sup_user_id'], 'is_active', 1)->first();
-				$password = $this->request->getPost('password', FILTER_SANITIZE_STRING);
+				$password = $this->request->getPost('password');
 				$username = $iuser['username'];
 				$user_info = $UsersModel->where('username', $username)->where('is_active', 1)->first();
 				$data = array(
@@ -619,7 +641,6 @@ public function check_password() {
                         if ($this->request->getPost('remember_me')) {
                             // Set cookies for 30 days
                             setcookie('rem_username', $username, time() + (86400 * 30), "/");
-                            setcookie('rem_password', $password, time() + (86400 * 30), "/");
                         } else {
                             // Destroy cookies if unchecked
                             setcookie('rem_username', '', time() - 3600, "/");
@@ -749,7 +770,7 @@ public function check_password() {
 			$first_name = strtoupper($this->request->getPost('first_name', FILTER_SANITIZE_STRING));
 			$last_name  = strtoupper($this->request->getPost('last_name', FILTER_SANITIZE_STRING));
 			$username       = $this->request->getPost('username', FILTER_SANITIZE_STRING);
-			$password       = $this->request->getPost('password', FILTER_SANITIZE_STRING);
+			$password       = $this->request->getPost('password');
 			$contact_number = $this->request->getPost('contact_number', FILTER_SANITIZE_STRING);
 			$gender         = $this->request->getPost('gender', FILTER_SANITIZE_STRING);
 
@@ -878,7 +899,7 @@ public function check_password() {
 				'last_name'       => $lastName,
 				'email'           => $email,
 				'username'        => $username,
-				'password'        => md5(bin2hex(random_bytes(16))), // password random
+				'password'        => password_hash(bin2hex(random_bytes(16)), PASSWORD_BCRYPT), // password random
 				'user_type'       => 'customer',
 				'profile_photo'   => $picture,
 				'company_id'      => 2,

@@ -4439,8 +4439,26 @@ public function read_biaya_kirim()
 		}
 	}
 	// delete record
-	public function delete_type() {
-		
+	public function delete_type($token = null) {
+
+		// Handle GET request — hapus langsung dari URL
+		if ($this->request->getMethod() !== 'post') {
+			if (!$token) return redirect()->to(site_url('erp/goal-type'));
+
+			$session    = \Config\Services::session();
+			$usession   = $session->get('sup_username');
+			$UsersModel = new UsersModel();
+			$user_info  = $UsersModel->where('user_id', $usession['sup_user_id'])->first();
+			$company_id = ($user_info['user_type'] == 'staff') ? $user_info['company_id'] : $usession['sup_user_id'];
+
+			$id = udecode($token);
+			$ConstantsModel = new ConstantsModel();
+			$ConstantsModel->where('constants_id', $id)->where('company_id', $company_id)->delete($id);
+
+			// Redirect ke halaman sebelumnya
+			return redirect()->back();
+		}
+
 		if($this->request->getPost('type')=='delete_record') {
 			/* Define return | here result is used to return user data and error for error message */
 			$Return = array('result'=>'', 'error'=>'', 'csrf_hash'=>'');

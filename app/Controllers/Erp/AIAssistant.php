@@ -36,17 +36,23 @@ class AIAssistant extends BaseController
     // -- GET /erp/ai ------------------------------------------------------
     public function index()
     {
-        $session = \Config\Services::session();
+        $session  = \Config\Services::session();
+        $usession = $session->get('sup_username');
         if (!$session->has('sup_username')) {
             return redirect()->to(site_url('erp/login'));
         }
 
-        $knowledgeStats = $this->knowledgeModel->getStats();
+        $UsersModel = new \App\Models\UsersModel();
+        $user_info  = $UsersModel->where('user_id', $usession['sup_user_id'])->first();
+        $company_id = ($user_info['user_type'] == 'company') ? $user_info['user_id'] : $user_info['company_id'];
+
+        $knowledgeStats = $this->knowledgeModel->getStats($company_id);
         $chatStats      = $this->chatModel->getDailyStats();
 
         // Ambil daftar knowledge untuk tab "Ngajarin AI"
         $knowledgeList  = $this->knowledgeModel
             ->where('aktif', 1)
+            ->where('company_id', $company_id)
             ->orderBy('kategori')
             ->orderBy('judul')
             ->findAll();
@@ -86,8 +92,13 @@ class AIAssistant extends BaseController
         $this->chatModel->saveMessage($this->sessionId, 'user', $userMsg, 'web');
 
         // Bangun konteks
-        $knowledge    = $this->knowledgeModel->getForPrompt();
-        $chatHistory  = $this->chatModel->getHistory($this->sessionId, 6); 
+        $supUser    = session()->get('sup_username');
+        $UsersModel = new \App\Models\UsersModel();
+        $user_info  = $UsersModel->where('user_id', $supUser['sup_user_id'])->first();
+        $company_id = ($user_info['user_type'] == 'company') ? $user_info['user_id'] : $user_info['company_id'];
+
+        $knowledge    = $this->knowledgeModel->getForPrompt($company_id);
+        $chatHistory  = $this->chatModel->getHistory($this->sessionId, 6);
 
         $reply = $this->_callGemini($userMsg, $knowledge, $chatHistory);
 
@@ -115,16 +126,20 @@ class AIAssistant extends BaseController
             return $this->response->setJSON(['success' => false, 'message' => 'Semua field wajib diisi.']);
         }
 
-        $supUser = session()->get('sup_username');
-        $userId  = (int) ($supUser['sup_user_id'] ?? session()->get('user_id') ?? 0);
+        $supUser    = session()->get('sup_username');
+        $userId     = (int) ($supUser['sup_user_id'] ?? session()->get('user_id') ?? 0);
+        $UsersModel = new \App\Models\UsersModel();
+        $user_info  = $UsersModel->where('user_id', $userId)->first();
+        $company_id = ($user_info['user_type'] == 'company') ? $user_info['user_id'] : $user_info['company_id'];
 
         try {
             $db = \Config\Database::connect();
 
-            // Cek apakah judul sudah ada
+            // Cek apakah judul sudah ada (per company)
             $existing = $db->table('ai_knowledge')
                 ->where('judul', $judul)
                 ->where('aktif', 1)
+                ->where('company_id', $company_id)
                 ->get()->getRowArray();
 
             if ($existing) {
@@ -133,6 +148,7 @@ class AIAssistant extends BaseController
                     'kategori'   => $kategori,
                     'isi'        => $isi,
                     'user_id'    => $userId,
+                    'company_id' => $company_id,
                     'updated_at' => date('Y-m-d H:i:s'),
                 ]);
             } else {
@@ -143,6 +159,7 @@ class AIAssistant extends BaseController
                     'isi'        => $isi,
                     'aktif'      => 1,
                     'user_id'    => $userId,
+                    'company_id' => $company_id,
                     'created_at' => date('Y-m-d H:i:s'),
                     'updated_at' => date('Y-m-d H:i:s'),
                 ]);

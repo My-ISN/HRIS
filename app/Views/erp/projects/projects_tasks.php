@@ -212,9 +212,7 @@ $department = $DepartmentModel->where('department_id', $department_id)->first();
           <div class="col-4 bg-success border-feed"> <i class="fas fa-user-tie f-40"></i> </div>
           <div class="col-8">
             <div class="p-t-25 p-b-25">
-              <h2 class="f-w-400 m-b-10" id="stat-completed">
-                <?= $completed; ?>
-              </h2>
+              <h2 class="f-w-400 m-b-10" id="stat-completed">...</h2>
               <p class="text-muted m-0">
                 <?= lang('Main.xin_total'); ?>
                 <span class="text-success f-w-400">
@@ -234,9 +232,7 @@ $department = $DepartmentModel->where('department_id', $department_id)->first();
           <div class="col-4 bg-primary border-feed"> <i class="fas fa-wallet f-40"></i> </div>
           <div class="col-8">
             <div class="p-t-25 p-b-25">
-              <h2 class="f-w-400 m-b-10" id="stat-in-progress">
-                <?= $in_progress; ?>
-              </h2>
+              <h2 class="f-w-400 m-b-10" id="stat-in-progress">...</h2>
               <p class="text-muted m-0">
                 <?= lang('Main.xin_total'); ?>
                 <span class="text-primary f-w-400">
@@ -256,9 +252,7 @@ $department = $DepartmentModel->where('department_id', $department_id)->first();
           <div class="col-4 bg-info border-feed"> <i class="fas fa-sitemap f-40"></i> </div>
           <div class="col-8">
             <div class="p-t-25 p-b-25">
-              <h2 class="f-w-400 m-b-10" id="stat-not-started">
-                <?= $not_started; ?>
-              </h2>
+              <h2 class="f-w-400 m-b-10" id="stat-not-started">...</h2>
               <p class="text-muted m-0">
                 <?= lang('Main.xin_total'); ?>
                 <span class="text-info f-w-400">
@@ -278,9 +272,7 @@ $department = $DepartmentModel->where('department_id', $department_id)->first();
           <div class="col-4 bg-danger border-feed"> <i class="fas fa-users f-40"></i> </div>
           <div class="col-8">
             <div class="p-t-25 p-b-25">
-              <h2 class="f-w-400 m-b-10" id="stat-hold">
-                <?= $hold; ?>
-              </h2>
+              <h2 class="f-w-400 m-b-10" id="stat-hold">...</h2>
               <p class="text-muted m-0">
                 <?= lang('Main.xin_total'); ?>
                 <span class="text-danger f-w-400">
@@ -294,6 +286,44 @@ $department = $DepartmentModel->where('department_id', $department_id)->first();
     </div>
   </div>
 </div>
+
+<?php if ($user_info['user_type'] == 'company'): ?>
+<!-- Overdue Stats -->
+<?php
+$_TasksM = new \App\Models\TasksModel();
+$_all_co_tasks = $_TasksM->where('company_id', $user_info['user_id'])->findAll();
+$_overdue = 0; $_no_assign = 0;
+$_now = strtotime(date('Y-m-d'));
+foreach ($_all_co_tasks as $_t) {
+  if ($_t['task_status'] != 2 && !empty($_t['end_date']) && strtotime($_t['end_date']) < $_now) $_overdue++;
+  if (empty(trim($_t['assigned_to'] ?? ''))) $_no_assign++;
+}
+?>
+<div class="row mb-2">
+  <div class="col-md-6">
+    <div class="card mb-2" style="border-left:4px solid #e74c3c;border-radius:10px;">
+      <div class="card-body py-2 px-3 d-flex align-items-center justify-content-between">
+        <div>
+          <div style="font-size:11px;color:#94a3b8;font-weight:600;text-transform:uppercase;">Task Overdue</div>
+          <div style="font-size:24px;font-weight:800;color:#e74c3c;" id="stat-overdue"><?= $_overdue ?></div>
+        </div>
+        <i class="feather icon-alert-circle" style="font-size:32px;color:#e74c3c;opacity:.4;"></i>
+      </div>
+    </div>
+  </div>
+  <div class="col-md-6">
+    <div class="card mb-2" style="border-left:4px solid #f39c12;border-radius:10px;">
+      <div class="card-body py-2 px-3 d-flex align-items-center justify-content-between">
+        <div>
+          <div style="font-size:11px;color:#94a3b8;font-weight:600;text-transform:uppercase;">Belum Di-assign</div>
+          <div style="font-size:24px;font-weight:800;color:#f39c12;" id="stat-no-assign"><?= $_no_assign ?></div>
+        </div>
+        <i class="feather icon-user-x" style="font-size:32px;color:#f39c12;opacity:.4;"></i>
+      </div>
+    </div>
+  </div>
+</div>
+<?php endif; ?>
 
 <!-- Todo Summary Row -->
 <?php
@@ -339,7 +369,21 @@ if (!empty($_visible_task_ids)) {
 $_todo_total = $_todo_done + $_todo_pending;
 ?>
 <div class="row mb-3">
-  <div class="col-md-6">
+  <div class="col-md-4">
+    <div class="card" style="border-radius:14px;border:none;background:linear-gradient(135deg,#6c5ce7,#a29bfe);color:#fff;box-shadow:0 4px 18px rgba(108,92,231,.25);">
+      <div class="card-body py-3 px-4">
+        <div class="d-flex align-items-center justify-content-between">
+          <div>
+            <div style="font-size:11px;opacity:.85;font-weight:600;letter-spacing:.5px;text-transform:uppercase;">Total Keseluruhan Todo</div>
+            <div style="font-size:34px;font-weight:800;line-height:1.1;" id="todo-stat-total"><?= $_todo_total ?></div>
+            <div style="font-size:12px;opacity:.8;"><?= $_todo_done ?> selesai · <?= $_todo_pending ?> belum</div>
+          </div>
+          <i class="feather icon-list" style="font-size:48px;opacity:.4;"></i>
+        </div>
+      </div>
+    </div>
+  </div>
+  <div class="col-md-4">
     <div class="card" style="border-radius:14px;border:none;background:linear-gradient(135deg,#00b894,#55efc4);color:#fff;box-shadow:0 4px 18px rgba(0,184,148,.25);">
       <div class="card-body py-3 px-4">
         <div class="d-flex align-items-center justify-content-between">
@@ -353,7 +397,7 @@ $_todo_total = $_todo_done + $_todo_pending;
       </div>
     </div>
   </div>
-  <div class="col-md-6">
+  <div class="col-md-4">
     <div class="card" style="border-radius:14px;border:none;background:linear-gradient(135deg,#fd7906,#fdcb6e);color:#fff;box-shadow:0 4px 18px rgba(253,121,6,.25);">
       <div class="card-body py-3 px-4">
         <div class="d-flex align-items-center justify-content-between">
@@ -368,6 +412,58 @@ $_todo_total = $_todo_done + $_todo_pending;
     </div>
   </div>
 </div>
+
+<?php if ($user_info['user_type'] == 'company' && !empty($staff_info)): ?>
+<!-- Workload per Staff -->
+<?php
+$_TasksM2 = new \App\Models\TasksModel();
+$_co_tasks2 = $_TasksM2->where('company_id', $user_info['user_id'])->findAll();
+$_workload = [];
+foreach ($staff_info as $_sf) {
+  $_uid = (string)$_sf['user_id'];
+  $_name = trim($_sf['first_name'].' '.$_sf['last_name']);
+  $_active = $_done = $_overdue2 = 0;
+  $_now2 = strtotime(date('Y-m-d'));
+  foreach ($_co_tasks2 as $_t) {
+    $_aids = array_map('trim', explode(',', $_t['assigned_to'] ?? ''));
+    if (!in_array($_uid, $_aids)) continue;
+    if ($_t['task_status'] == 2) { $_done++; }
+    else {
+      $_active++;
+      if (!empty($_t['end_date']) && strtotime($_t['end_date']) < $_now2) $_overdue2++;
+    }
+  }
+  if ($_active + $_done > 0) {
+    $_workload[] = ['name' => $_name, 'active' => $_active, 'done' => $_done, 'overdue' => $_overdue2];
+  }
+}
+usort($_workload, fn($a,$b) => $b['active'] - $a['active']);
+?>
+<?php if (!empty($_workload)): ?>
+<div class="card mb-3">
+  <div class="card-header py-2 d-flex align-items-center justify-content-between" style="cursor:pointer;" onclick="$('#workload-body').slideToggle()">
+    <span style="font-weight:700;font-size:13px;"><i class="feather icon-bar-chart-2 mr-1"></i> Workload Staff</span>
+    <i class="feather icon-chevron-down"></i>
+  </div>
+  <div class="card-body py-2 px-3" id="workload-body">
+    <?php foreach ($_workload as $_wl): ?>
+    <div class="d-flex align-items-center mb-2" style="gap:10px;">
+      <span style="min-width:130px;font-size:12px;font-weight:600;color:#475569;"><?= esc($_wl['name']) ?></span>
+      <div style="flex:1;background:#f1f5f9;border-radius:10px;height:16px;position:relative;overflow:hidden;">
+        <?php $_max = max(array_column($_workload, 'active') ?: [1]); $_pct2 = $_max > 0 ? round(($_wl['active']/$_max)*100) : 0; ?>
+        <div style="width:<?= $_pct2 ?>%;height:100%;background:<?= $_wl['overdue'] > 0 ? '#e74c3c' : '#6c5ce7' ?>;border-radius:10px;transition:width .4s;"></div>
+      </div>
+      <span style="font-size:11px;min-width:90px;color:#475569;">
+        <b style="color:#6c5ce7;"><?= $_wl['active'] ?></b> aktif
+        <?php if ($_wl['overdue'] > 0): ?> · <b style="color:#e74c3c;"><?= $_wl['overdue'] ?></b> overdue<?php endif; ?>
+        · <b style="color:#00b894;"><?= $_wl['done'] ?></b> selesai
+      </span>
+    </div>
+    <?php endforeach; ?>
+  </div>
+</div>
+<?php endif; ?>
+<?php endif; ?>
 
 <div class="row">
   <div class="col-xl-12 col-lg-12 filter-bar">
@@ -402,6 +498,18 @@ $_todo_total = $_todo_done + $_todo_pending;
               </li>
             <?php endif; ?>
             <input type="hidden" id="filter-department" value="">
+            <?php if ($user_info['user_type'] == 'company'): ?>
+            <li class="nav-item">
+              <select id="filter-staff" class="form-control form-control-sm" style="min-width:160px;border-radius:20px;">
+                <option value="">Semua Staff</option>
+                <?php foreach ($staff_info as $sf): ?>
+                  <option value="<?= $sf['user_id'] ?>">
+                    <?= esc(trim($sf['first_name'].' '.$sf['last_name'])) ?>
+                  </option>
+                <?php endforeach; ?>
+              </select>
+            </li>
+            <?php endif; ?>
 
           <?php else: ?>
             <?php
@@ -422,7 +530,6 @@ $_todo_total = $_todo_done + $_todo_pending;
         <div class="nav-item nav-grid f-view"> 
           <span class="m-r-15"><?= lang('Projects.xin_view_mode'); ?>:</span> 
           <a href="<?= site_url() . 'erp/tasks-list'; ?>" class="btn btn-sm waves-effect waves-light btn-primary btn-icon m-0" data-toggle="tooltip" data-placement="top" title="<?= lang('Projects.xin_list_view'); ?>"> <i class="fas fa-list-ul"></i> </a> 
-          <a href="<?= site_url() . 'erp/tasks-grid'; ?>" class="btn btn-sm waves-effect waves-light btn-primary btn-icon m-0" data-toggle="tooltip" data-placement="top" title="<?= lang('Projects.xin_grid_view'); ?>"> <i class="fas fa-th-large"></i> </a>
           <?php if (in_array('task2', staff_role_resource()) || $user_info['user_type'] == 'company') { ?>
             <a data-toggle="collapse" href="#add_form" aria-expanded="false" class="collapsed btn waves-effect waves-light btn-primary btn-sm m-0"> <i data-feather="plus"></i>
               <?= lang('Main.xin_add_new'); ?> Task
@@ -595,7 +702,48 @@ $_todo_total = $_todo_done + $_todo_pending;
 
                     setTimeout(function() {
                       updateAssignOptions();
-                    }, 1000);
+
+                      // Auto-populate team saat project dipilih
+                      $('select[name="project_id"]').on('select2:select', function() {
+                        var projectId = $(this).val();
+                        if (!projectId) return;
+                        $.ajax({
+                          url: '<?= site_url("erp/tasks/get_project_members") ?>',
+                          type: 'GET',
+                          data: { project_id: projectId },
+                          success: function(res) {
+                            if (res.member_ids && res.member_ids.length > 0) {
+                              $teamSelect.val(res.member_ids.map(String)).trigger('change');
+                            }
+                          }
+                        });
+                      });
+
+                      // Reset form + select2 saat tombol cancel/reset diklik
+                      $('[type="reset"]').on('click', function() {
+                        setTimeout(function() {
+                          $teamSelect.val(null).trigger('change');
+                          $assignSelect.val(null).trigger('change');
+                          $('select[name="project_id"]').val(null).trigger('change');
+                        }, 100);
+                      });
+
+                      // Reset setelah form submit sukses (page reload)
+                      // Global JS handle submit — kita intercept sebelum submit
+                      $('#xin-form').on('submit', function() {
+                        // Tandai bahwa form baru saja disubmit
+                        sessionStorage.setItem('task_just_submitted', '1');
+                      });
+
+                      // Cek setelah reload
+                      if (sessionStorage.getItem('task_just_submitted') === '1') {
+                        sessionStorage.removeItem('task_just_submitted');
+                        $teamSelect.val(null).trigger('change');
+                        $assignSelect.val(null).trigger('change');
+                        $('select[name="project_id"]').val(null).trigger('change');
+                      }
+
+                    }, 800);
                   });
                 </script>
 
@@ -629,11 +777,11 @@ $_todo_total = $_todo_done + $_todo_pending;
               <tr>
                 <th><?php echo lang('Dashboard.xin_title'); ?></th>
                 <th>Assign Member</th>
-                <th><i class="fa fa-user"></i> <?php echo lang('Projects.xin_project_users'); ?></th>
+                <th><i class="feather icon-check-circle"></i> Todo</th>
+                <th><?php echo lang('Projects.dashboard_xin_progress'); ?></th>
+                <th><?php echo lang('Projects.xin_status'); ?></th>
                 <th><i class="fa fa-calendar"></i> <?php echo lang('Projects.xin_start_date'); ?></th>
                 <th><i class="fa fa-calendar"></i> Sisa Hari</th>
-                <th><?php echo lang('Projects.xin_status'); ?></th>
-                <th><?php echo lang('Projects.dashboard_xin_progress'); ?></th>
               </tr>
             </thead>
           </table>
@@ -712,12 +860,26 @@ $_todo_total = $_todo_done + $_todo_pending;
     }
   }
 
+  // Event delegation untuk DataTable re-render
+  $(document).on('click', '.team-toggle-btn', function() {
+    var id = $(this).data('target');
+    var el = document.getElementById(id);
+    if (!el) return;
+    if (el.classList.contains('open')) {
+      el.classList.remove('open');
+      $(this).text($(this).data('count'));
+    } else {
+      el.classList.add('open');
+      $(this).text('−');
+    }
+  });
+
 
 
   $(document).ready(function() {
     var initialDeptId = $('#filter-department').val();
 
-    // Update stats on page load
+    // Update stats IMMEDIATELY — sebelum apapun
     $.ajax({
       url: main_url + "tasks/tasks_stats",
       type: "GET",
@@ -729,6 +891,30 @@ $_todo_total = $_todo_done + $_todo_pending;
         $('#stat-hold').text(res.hold);
       }
     });
+
+    // Staff filter
+    $('#filter-staff').on('change', function() {
+      var staffId = $(this).val();
+      var deptId  = $('#filter-department').val();
+      var url     = main_url + 'tasks/tasks_list?department_filter=' + deptId + '&staff_filter=' + staffId;
+      xin_table.ajax.url(url).load();
+      updateStats(deptId, staffId);
+    });
+
+    function updateStats(deptId, staffId) {
+      $.ajax({
+        url: main_url + "tasks/tasks_stats",
+        type: "GET",
+        data: { department_filter: deptId, staff_filter: staffId },
+        success: function(res) {
+          $('#stat-not-started').text(res.not_started);
+          $('#stat-in-progress').text(res.in_progress);
+          $('#stat-completed').text(res.completed);
+          $('#stat-hold').text(res.hold);
+        }
+      });
+    }
+
 
     // Destroy DataTable yang diinit global JS (tanpa AJAX), reinit dengan AJAX
     if ($.fn.DataTable.isDataTable('#xin_table')) {
@@ -751,7 +937,19 @@ $_todo_total = $_todo_done + $_todo_pending;
         { data: 5 },
         { data: 6 }
       ],
-      order: [],
+      order: [[3, 'desc']],
+      columnDefs: [
+        {
+          targets: 3,
+          render: function(data, type) {
+            if (type === 'sort' || type === 'type') {
+              var match = data.match(/aria-valuenow="(\d+)"/);
+              return match ? parseInt(match[1]) : 0;
+            }
+            return data;
+          }
+        }
+      ],
       pageLength: 10,
       lengthMenu: [[10, 25, 50, -1], [10, 25, 50, "All"]],
       dom: "<'row'<'col-sm-6'l><'col-sm-6'f>>" +

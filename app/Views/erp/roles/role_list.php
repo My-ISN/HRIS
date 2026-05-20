@@ -237,8 +237,7 @@
           <tr>
             <th><?= lang('Users.xin_role_name'); ?></th>
             <th><?= lang('Users.xin_role_menu_per'); ?></th>
-            <th><i class="fa fa-calendar"></i>
-              <?= lang('Users.xin_role_added_date'); ?></th>
+            <th>Resources</th>
           </tr>
         </thead>
       </table>

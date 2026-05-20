@@ -112,12 +112,12 @@
             if ($user_info['user_type'] === 'customer') {
                 $data['rentals'] = $rentalModel->where('renter_id', $usession['sup_user_id'])
                     ->where('jenis_sewa !=', 'beli')
-                    ->orderBy('created_at', 'DESC')
+                    ->orderBy('invoice_due_date', 'ASC')
                     ->paginate(10);
             } else {
                 $data['rentals'] = $rentalModel
                     ->where('jenis_sewa !=', 'beli')
-                    ->orderBy('created_at', 'DESC')
+                    ->orderBy('invoice_due_date', 'ASC')
                     ->paginate(10);
             }
             $data['pager'] = $rentalModel->pager;
@@ -326,6 +326,64 @@
                     $invoiceStatus = (strtolower($status) === 'paid') ? 1 : 0;
                     $db = \Config\Database::connect();
                     $db->table('ci_invoices')->where('rental_id', $rentalId)->update(['status' => $invoiceStatus]);
+
+                    // Hapus finance transaction jika status kembali ke belum/half
+                    if (in_array(strtolower($status), ['not-paid', 'half-paid']) && $rental) {
+                        $db->table('ci_finance_transactions')
+                            ->where('reference', $rental['invoice_number'])
+                            ->where('transaction_type', 'income')
+                            ->delete();
+                    }
+
+                    // Insert ke ci_finance_transactions jika status jadi paid
+                    if (strtolower($status) === 'paid' && $rental) {
+                        // Hitung total dari harga_harian x lama_sewa + biaya_kirim
+                        $totalAmount = (int)($rental['harga_harian'] ?? 0) * max(1, (int)($rental['lama_sewa'] ?? 1))
+                                     + (int)($rental['biaya_kirim'] ?? 0);
+
+                        // Cek dari ci_invoices jika ada
+                        $inv = $db->table('ci_invoices')->where('rental_id', $rentalId)->get()->getRowArray();
+                        if ($inv && (int)$inv['grand_total'] > 0) {
+                            $totalAmount = (int)$inv['grand_total'];
+                        }
+
+                        // Kategori: Sewa Pribadi (177) atau Sewa Perusahaan (178)
+                        $categoryId = ($rental['jenis_sewa'] === 'perusahaan') ? 178 : 177;
+
+                        // Cek supaya tidak double insert
+                        $existing = $db->table('ci_finance_transactions')
+                            ->where('reference', $rental['invoice_number'])
+                            ->where('transaction_type', 'income')
+                            ->get()->getRowArray();
+
+                        log_message('info', '[FINANCE_DEBUG] rental_id='.$rentalId.' status='.$status.' totalAmount='.$totalAmount.' categoryId='.$categoryId.' existing='.($existing ? 'YES ref='.$existing['reference'] : 'NO').' invoice_number='.$rental['invoice_number']);
+
+                        if (!$existing && $totalAmount > 0) {
+                            $session   = \Config\Services::session();
+                            $usession  = $session->get('sup_username');
+                            $payerId   = $usession['sup_user_id'] ?? ($rental['renter_id'] ?? 0);
+                            $companyId = $db->table('ci_erp_users')->where('user_id', $payerId)->get()->getRowArray()['company_id'] ?? 2;
+
+                            log_message('info', '[FINANCE_DEBUG] Inserting: payerId='.$payerId.' companyId='.$companyId.' amount='.$totalAmount);
+
+                            $inserted = $db->table('ci_finance_transactions')->insert([
+                                'company_id'         => $companyId,
+                                'account_id'         => 22,
+                                'transaction_type'   => 'income',
+                                'entity_id'          => $payerId,
+                                'entity_type'        => 'client',
+                                'entity_category_id' => $categoryId,
+                                'transaction_date'   => date('Y-m-d'),
+                                'description'        => 'Sewa Laptop (' . ($rental['nama_pribadi'] ?? $rental['nama_penanggung_jawab'] ?? '-') . ')',
+                                'amount'             => $totalAmount,
+                                'dr_cr'              => 'cr',
+                                'payment_method_id'  => 1,
+                                'reference'          => $rental['invoice_number'],
+                                'created_at'         => date('Y-m-d H:i:s'),
+                            ]);
+                            log_message('info', '[FINANCE_DEBUG] Insert result='.($inserted ? 'OK' : 'FAIL').' error='.$db->error()['message']);
+                        }
+                    }
                 }
 
                 // [NEW] Send WhatsApp if Status is 'paid'
@@ -565,6 +623,47 @@
             }
         }
 
+
+    public function deleteRental($id)
+    {
+        $session  = \Config\Services::session();
+        $usession = $session->get('sup_username');
+        if (!$usession) {
+            return $this->response->setJSON(['success' => false, 'message' => 'Tidak terautentikasi.']);
+        }
+
+        $UsersModel = new UsersModel();
+        $user_info  = $UsersModel->find($usession['sup_user_id']);
+        $userType   = $user_info['user_type'] ?? '';
+
+        // Boleh hapus: semua kecuali customer
+        if ($userType === 'customer') {
+            return $this->response->setJSON(['success' => false, 'message' => 'Tidak punya akses.']);
+        }
+
+        $db = \Config\Database::connect();
+        try {
+            $rental = $db->table('ci_rentals')->where('rental_id', $id)->get()->getRowArray();
+            if (!$rental) {
+                return $this->response->setJSON(['success' => false, 'message' => 'Data tidak ditemukan.']);
+            }
+            // Hapus finance transaction terkait
+            $db->table('ci_finance_transactions')
+                ->where('reference', $rental['invoice_number'])
+                ->where('transaction_type', 'income')
+                ->delete();
+            // Hapus invoice terkait
+            $db->table('ci_invoices')->where('rental_id', $id)->delete();
+            // Hapus rental items
+            $db->table('ci_rental_items')->where('rental_id', $id)->delete();
+            // Hapus data rental
+            $db->table('ci_rentals')->where('rental_id', $id)->delete();
+
+            return $this->response->setJSON(['success' => true, 'message' => 'Data berhasil dihapus.']);
+        } catch (\Throwable $e) {
+            return $this->response->setJSON(['success' => false, 'message' => $e->getMessage()]);
+        }
+    }
 
     public function detail($id)
     {
@@ -1370,14 +1469,95 @@
                 $InvoicesModel = new \App\Models\InvoicesModel();
                 $invoiceStatus = $post['status_pembayaran'] === 'sudah' ? 1 : 0;
                 $InvoicesModel->where('rental_id', $id)->set(['status' => $invoiceStatus])->update();
+
+                // Hapus finance transaction jika kembali ke belum bayar
+                if ($post['status_pembayaran'] === 'belum') {
+                    $db = \Config\Database::connect();
+                    $rental = $rentalModel->find($id);
+                    if ($rental) {
+                        $db->table('ci_finance_transactions')
+                            ->where('reference', $rental['invoice_number'])
+                            ->where('transaction_type', 'income')
+                            ->delete();
+                    }
+                }
+
+                // Insert finance transaction jika jadi lunas
+                if ($post['status_pembayaran'] === 'sudah') {
+                    $db = \Config\Database::connect();
+                    $rental = $rentalModel->find($id);
+                    $debugInfo = ['rental_found' => $rental ? 'yes' : 'no'];
+                    if ($rental) {
+                        $totalAmount = (int)($rental['harga_harian'] ?? 0) * max(1, (int)($rental['lama_sewa'] ?? 1))
+                                     + (int)($rental['biaya_kirim'] ?? 0);
+                        $inv = $db->table('ci_invoices')->where('rental_id', $id)->get()->getRowArray();
+                        if ($inv && (int)$inv['grand_total'] > 0) $totalAmount = (int)$inv['grand_total'];
+
+                        $categoryId = ($rental['jenis_sewa'] === 'perusahaan') ? 178 : 177;
+                        $existing = $db->table('ci_finance_transactions')
+                            ->where('reference', $rental['invoice_number'])
+                            ->where('transaction_type', 'income')
+                            ->get()->getRowArray();
+
+                        $debugInfo['totalAmount'] = $totalAmount;
+                        $debugInfo['categoryId']  = $categoryId;
+                        $debugInfo['existing']    = $existing ? 'yes_ref='.$existing['reference'] : 'no';
+                        $debugInfo['invoice_number'] = $rental['invoice_number'];
+
+                        if (!$existing && $totalAmount > 0) {
+                            $session   = \Config\Services::session();
+                            $usession  = $session->get('sup_username');
+                            $payerId   = $usession['sup_user_id'] ?? ($rental['renter_id'] ?? 0);
+                            $staffId   = $usession['sup_user_id'] ?? 0;
+                            $userRow   = $db->table('ci_erp_users')->where('user_id', $payerId)->get()->getRowArray();
+                            $companyId = $userRow['company_id'] ?? 2;
+                            // Cek nama payer dari ci_erp_users
+                            $payerRow   = $db->table('ci_erp_users')->where('user_id', $staffId)->get()->getRowArray();
+                            $payerName  = strtoupper(trim(($payerRow['first_name'] ?? '') . ' ' . ($payerRow['last_name'] ?? ''))) ?: 'SUPER ADMIN';
+                            $clientName = strtoupper($rental['nama_pribadi'] ?? $rental['nama_penanggung_jawab'] ?? '-');
+                            // company_id selalu 2 untuk transaksi rental
+                            $finalCompanyId = 2;
+
+                            $debugInfo['staffId']        = $staffId;
+                            $debugInfo['payerRow']       = $payerRow ? 'found:'.$payerName : 'NOT_FOUND';
+                            $debugInfo['companyId']      = $companyId;
+                            $debugInfo['finalCompanyId'] = $finalCompanyId;
+
+                            $inserted  = $db->table('ci_finance_transactions')->insert([
+                                'company_id'         => $finalCompanyId,
+                                'account_id'         => 22,
+                                'staff_id'           => $staffId,
+                                'transaction_type'   => 'income',
+                                'entity_id'          => $staffId,
+                                'entity_type'        => 'staff',
+                                'entity_category_id' => $categoryId,
+                                'transaction_date'   => date('Y-m-d'),
+                                'description'        => 'Sewa Laptop (' . $clientName . ')',
+                                'amount'             => $totalAmount,
+                                'zakat_penghasilan'  => 0,
+                                'dr_cr'              => 'cr',
+                                'payment_method_id'  => 1,
+                                'reference'          => $rental['invoice_number'],
+                                'created_at'         => date('Y-m-d H:i:s'),
+                            ]);
+                            $debugInfo['insert_result'] = $inserted ? 'OK' : 'FAIL';
+                            $debugInfo['db_error']      = $db->error()['message'] ?? '';
+                        } else {
+                            $debugInfo['skip_reason'] = $existing ? 'already_exists' : 'amount_zero';
+                        }
+                    }
+                    // Tambahkan debug ke response
+                    $GLOBALS['_finance_debug'] = $debugInfo;
+                }
             }
 
             // AJAX request → return JSON
             if ($request->isAJAX() || $request->getHeaderLine('X-Requested-With') === 'XMLHttpRequest') {
                 return $this->response->setJSON([
-                    'error' => '',
-                    'result' => 'Status berhasil diperbarui.',
-                    'csrf_hash' => csrf_hash()
+                    'error'          => '',
+                    'result'         => 'Status berhasil diperbarui.',
+                    'csrf_hash'      => csrf_hash(),
+                    'finance_debug'  => $GLOBALS['_finance_debug'] ?? 'not_triggered',
                 ]);
             }
 
@@ -1544,7 +1724,7 @@
 
                 // Query dasar dengan join
                 $builder = $rModel->select('ci_rentals.*, ci_erp_users.first_name, ci_erp_users.last_name, ci_invoices.grand_total')
-                    ->join('ci_erp_users', 'ci_erp_users.user_id = ci_rentals.renter_id')
+                    ->join('ci_erp_users', 'ci_erp_users.user_id = ci_rentals.renter_id', 'left')
                     ->join('ci_invoices', 'ci_invoices.rental_id = ci_rentals.rental_id', 'left');
 
                 // Customer hanya lihat data miliknya sendiri
@@ -1567,22 +1747,33 @@
                 // Total setelah filter
                 $totalFiltered = $builder->countAllResults(false);
 
-                // Ambil data
-                $data = $builder->orderBy('ci_rentals.created_at', 'DESC')
+                // Ambil data - order by sisa waktu terkecil
+                $data = $builder->orderBy('ci_rentals.invoice_due_date', 'ASC')
                     ->findAll($length, $start);
 
                 // Format response
                 $response = [];
                 foreach ($data as $row) {
+                    $sisaHari = 0;
+                    if (!empty($row['invoice_due_date'])) {
+                        $due  = new \DateTime($row['invoice_due_date']);
+                        $now  = new \DateTime(date('Y-m-d'));
+                        $diff = $now->diff($due);
+                        $sisaHari = $diff->invert ? -$diff->days : $diff->days;
+                    }
+                    $namaCustomer = !empty($row['first_name'])
+                        ? trim($row['first_name'] . ' ' . $row['last_name'])
+                        : ($row['nama_pribadi'] ?? $row['nama_penanggung_jawab'] ?? '-');
                     $response[] = [
-                        "invoice_number" => $row['invoice_number'],
-                        "file_ktp" => $row['file_ktp'],
-                        "customer_name" => $row['first_name'] . ' ' . $row['last_name'],
-                        "invoice_date" => $row['invoice_date'],
+                        "invoice_number"   => $row['invoice_number'],
+                        "file_ktp"         => $row['file_ktp'],
+                        "customer_name"    => strtoupper($namaCustomer),
+                        "invoice_date"     => $row['invoice_date'],
                         "invoice_due_date" => $row['invoice_due_date'],
-                        "grand_total" => 'Rp ' . number_format($row['grand_total'] ?? 0, 0, ',', '.'),
-                        "status" => $row['status'],
-                        "actions" => view('erp/rentals/_actions', ['rental' => $row])
+                        "sisa_hari"        => $sisaHari,
+                        "grand_total"      => 'Rp ' . number_format($row['grand_total'] ?? 0, 0, ',', '.'),
+                        "status"           => $row['status'],
+                        "actions"          => view('erp/rentals/_actions', ['rental' => $row])
                     ];
                 }
 
@@ -1746,6 +1937,27 @@
                     $totalPrice += ($it['unit_price'] * ($it['quantity'] ?? 1) * $totalHari);
                 }
             }
+            // Fallback: hitung dari harga_harian jika tidak ada rental_items
+            if ($totalPrice <= 0 && !empty($rental['harga_harian'])) {
+                $totalPrice = (int)$rental['harga_harian'] * $totalHari;
+            }
+            $biayaKirim  = (int)($rental['biaya_kirim'] ?? 0);
+            $deposit     = 700000;
+
+            // Aksesoris
+            $accessoriesTotal = 0;
+            $accessoriesNames = [];
+            if (!empty($rental['accessories'])) {
+                $accArr = json_decode($rental['accessories'], true);
+                if (is_array($accArr)) {
+                    foreach ($accArr as $acc) {
+                        $accessoriesTotal += (int)($acc['harga'] ?? 0);
+                        if (!empty($acc['nama'])) $accessoriesNames[] = $acc['nama'];
+                    }
+                }
+            }
+
+            $grandTotal = $totalPrice + $biayaKirim + $accessoriesTotal + $deposit;
 
             // Nama laptop
             $laptopNames = [];
@@ -1787,23 +1999,38 @@
             }
 
             // Ambil poin perjanjian dari ci_rental_agreement
-            $company_id       = $renter['company_id'] ?? $usession['sup_user_id'] ?? 1;
-            $agreementPoints  = $RentalAgreementModel
+            $company_id = $renter['company_id'] ?? null;
+            if (empty($company_id)) {
+                $company_id = $xin_system['company_id'] ?? 2;
+            }
+            $agreementPoints = $RentalAgreementModel
                 ->where('company_id', $company_id)
                 ->orderBy('agreement_id', 'ASC')
                 ->findAll();
 
+            // Fallback: kalau kosong, ambil semua agreement yang ada
+            if (empty($agreementPoints)) {
+                $agreementPoints = $RentalAgreementModel
+                    ->orderBy('agreement_id', 'ASC')
+                    ->findAll();
+            }
+
             $data = [
-                'rental'          => $rental,
-                'renter'          => $renter,
-                'xin_system'      => $xin_system,
-                'qty'             => $qty,
-                'totalHari'       => $totalHari,
-                'totalPrice'      => $totalPrice,
-                'laptopNames'     => $laptopNames,
-                'jaminanNames'    => $jaminanNames,
-                'agreementPoints' => $agreementPoints,
-                'title'           => 'Surat Perjanjian Sewa',
+                'rental'            => $rental,
+                'renter'            => $renter,
+                'xin_system'        => $xin_system,
+                'qty'               => $qty,
+                'totalHari'         => $totalHari,
+                'totalPrice'        => $totalPrice,
+                'biayaKirim'        => $biayaKirim,
+                'grandTotal'        => $grandTotal,
+                'deposit'           => $deposit,
+                'accessoriesTotal'  => $accessoriesTotal,
+                'accessoriesNames'  => $accessoriesNames,
+                'laptopNames'       => $laptopNames,
+                'jaminanNames'      => $jaminanNames,
+                'agreementPoints'   => $agreementPoints,
+                'title'             => 'Surat Perjanjian Sewa',
             ];
 
             return view('erp/rentalagreement/rental_agreement_print', $data);

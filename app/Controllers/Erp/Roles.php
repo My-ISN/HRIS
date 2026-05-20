@@ -231,14 +231,16 @@ class Roles extends BaseController
 				->where('company_id', $user_info['company_id'])
 				->orderBy('role_id', 'ASC')
 				->findAll();
-		} else {
+		} elseif ($user_info['user_type'] === 'company') {
 			$roles = $RolesModel
 				->where('company_id', $usession['sup_user_id'])
 				->orderBy('role_id', 'ASC')
 				->findAll();
+		} else {
+			// super_user — tampilkan semua
+			$roles = $RolesModel->orderBy('role_id', 'ASC')->findAll();
 		}
 
-		// Resource Mapping
 		$main_resources = [
 			'attendance'           => lang('Dashboard.left_attendance'),
 			'hr_projects'          => lang('Dashboard.left_projects'),
@@ -276,6 +278,7 @@ class Roles extends BaseController
 			'hr_leads'             => lang('Dashboard.xin_leads'),
 			'hr_invoices'          => lang('Dashboard.xin_invoices_title'),
 			'estimate1'            => lang('Dashboard.xin_estimates'),
+			'estimate_dept'        => 'Work Log: Lihat Se-Departemen',
 			'hr_events'            => lang('Dashboard.xin_hr_events'),
 			'hr_conference'        => lang('Dashboard.xin_hr_meetings'),
 			'hr_holidays'          => lang('Dashboard.left_holidays'),

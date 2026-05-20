@@ -560,11 +560,11 @@ $_total2 = $_done2 + $_pending2;
               <tr>
                 <th><?= lang('Dashboard.xin_title') ?></th>
                 <th>Assign Member</th>
-                <th><i class="fa fa-user"></i> <?= lang('Projects.xin_project_users') ?></th>
+                <th><i class="feather icon-check-circle"></i> Todo</th>
+                <th><?= lang('Projects.dashboard_xin_progress') ?></th>
+                <th><?= lang('Projects.xin_status') ?></th>
                 <th><i class="fa fa-calendar"></i> <?= lang('Projects.xin_start_date') ?></th>
                 <th><i class="fa fa-calendar"></i> Sisa Hari</th>
-                <th><?= lang('Projects.xin_status') ?></th>
-                <th><?= lang('Projects.dashboard_xin_progress') ?></th>
               </tr>
             </thead>
             <tbody>
@@ -600,23 +600,59 @@ $_total2 = $_done2 + $_pending2;
 
                 $assigned_to     = explode(',', $r['assigned_to']);
                 $task_assignees  = explode(',', $r['task_assignees'] ?? '');
-                $multi_users     = multi_user_profile_photo($assigned_to);
-                $assign_member   = multi_user_profile_photo($task_assignees);
+                // Tampilkan nama assign member (bukan foto)
+                $_assign_names = [];
+                foreach ($task_assignees as $_aid) {
+                  $_aid = trim($_aid);
+                  if (empty($_aid)) continue;
+                  $_au = $UsersModel->find($_aid);
+                  if ($_au) $_assign_names[] = trim($_au['first_name'].' '.$_au['last_name']);
+                }
+                if (!empty($_assign_names)) {
+                  $assign_member = '<div style="display:flex;flex-wrap:wrap;gap:4px;">';
+                  foreach ($_assign_names as $_n) {
+                    $assign_member .= '<span style="background:#ede9fe;color:#5b21b6;border-radius:20px;padding:2px 10px;font-size:11px;font-weight:600;white-space:nowrap;">'.esc($_n).'</span>';
+                  }
+                  $assign_member .= '</div>';
+                } else {
+                  $assign_member = '<span class="text-muted">-</span>';
+                }
+
+                // Todo progress
+                $_PTM = new \App\Models\ProjecttodosModel();
+                $_ttotal = $_PTM->where('task_id', $r['task_id'])->countAllResults();
+                $_tdone  = $_PTM->where('task_id', $r['task_id'])->where('is_completed', 1)->countAllResults();
+                if ($_ttotal > 0) {
+                  $_tpct = round(($_tdone / $_ttotal) * 100);
+                  $todo_col = '<span style="font-size:12px;font-weight:700;color:' . ($_tpct == 100 ? '#00b894' : ($_tpct > 0 ? '#4680ff' : '#94a3b8')) . ';">'
+                    . $_tdone . '/' . $_ttotal . '</span>'
+                    . ' <small style="color:#94a3b8;font-size:10px;">(' . $_tpct . '%)</small>';
+                } else {
+                  $todo_col = '<span style="color:#94a3b8;font-size:12px;">-</span>';
+                }
 
                 $view   = '<span data-toggle="tooltip" title="Detail"><a href="'.site_url('erp/task-detail').'/'.uencode($r['task_id']).'"><button type="button" class="btn btn-sm btn-light-primary"><i class="feather icon-arrow-right"></i></button></a></span>';
                 $delete = (in_array('task4', staff_role_resource()) || $user_info['user_type'] == 'company')
                   ? '<span data-toggle="tooltip" title="Hapus"><button type="button" class="btn btn-sm btn-light-danger delete" data-toggle="modal" data-target=".delete-modal" data-record-id="'.uencode($r['task_id']).'"><i class="feather icon-trash-2"></i></button></span>'
                   : '';
-                $task_name_cell = $r['task_name'] . '<div class="overlay-edit">'.$view.$delete.'</div>';
+
+                // Badge
+                $_badges = '';
+                if (empty(trim($r['assigned_to'] ?? ''))) $_badges .= ' <span style="background:#fff3cd;color:#856404;border-radius:10px;padding:1px 7px;font-size:10px;font-weight:700;">⚠ Unassigned</span>';
+                $_end_ts = strtotime($r['end_date'] ?? '');
+                if ($_end_ts && $_end_ts < strtotime(date('Y-m-d')) && $r['task_status'] != 2) $_badges .= ' <span style="background:#f8d7da;color:#842029;border-radius:10px;padding:1px 7px;font-size:10px;font-weight:700;">🔴 Overdue</span>';
+
+                $task_name_cell = $r['task_name'] . $_badges . '<div class="overlay-edit">'.$view.$delete.'</div>';
               ?>
               <tr>
                 <td><?= $task_name_cell ?></td>
                 <td><?= $assign_member ?></td>
-                <td><?= $multi_users ?></td>
+                <td><?= $todo_col ?></td>
+                <td><?= $progress_bar ?></td>
+                <td><?= $status ?></td>
                 <td><?= $start_date ?></td>
                 <td><?= $remaining_text ?></td>
-                <td><?= $status ?></td>
-                <td><?= $progress_bar ?></td>
+              </tr>
               </tr>
               <?php endforeach; ?>
               <?php if (empty($get_tasks)): ?>
@@ -738,7 +774,44 @@ $_total2 = $_done2 + $_pending2;
 
       setTimeout(function() {
         updateAssignOptions();
-      }, 1000);
+
+        // Auto-populate team saat project dipilih
+        $('select[name="project_id"]').on('select2:select', function() {
+          var projectId = $(this).val();
+          if (!projectId) return;
+          $.ajax({
+            url: '<?= site_url("erp/tasks/get_project_members") ?>',
+            type: 'GET',
+            data: { project_id: projectId },
+            success: function(res) {
+              if (res.member_ids && res.member_ids.length > 0) {
+                $teamSelect.val(res.member_ids.map(String)).trigger('change');
+              }
+            }
+          });
+        });
+
+        // Reset select2 setelah submit
+        $('#xin-form-grid').on('submit', function() {
+          sessionStorage.setItem('grid_task_submitted', '1');
+        });
+        if (sessionStorage.getItem('grid_task_submitted') === '1') {
+          sessionStorage.removeItem('grid_task_submitted');
+          $teamSelect.val(null).trigger('change');
+          $assignSelect.val(null).trigger('change');
+          $('select[name="project_id"]').val(null).trigger('change');
+        }
+
+        // Reset tombol cancel
+        $('[type="reset"]').on('click', function() {
+          setTimeout(function() {
+            $teamSelect.val(null).trigger('change');
+            $assignSelect.val(null).trigger('change');
+            $('select[name="project_id"]').val(null).trigger('change');
+          }, 100);
+        });
+
+      }, 800);
     }
 
     // --- Task Filters Logic ---

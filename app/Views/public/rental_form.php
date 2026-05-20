@@ -1,0 +1,1715 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title><?= $title ?? 'Form Sewa Laptop' ?></title>
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+* { box-sizing: border-box; margin: 0; padding: 0; }
+
+:root {
+  --primary: #6C3CE1;
+  --primary-light: #EDE9FF;
+  --accent: #FF6B35;
+  --success: #00C896;
+  --bg: #F5F4FB;
+  --card: #FFFFFF;
+  --text: #1A1A2E;
+  --muted: #8B8B9E;
+  --border: #E8E6F0;
+  --radius: 16px;
+}
+
+body {
+  font-family: 'Plus Jakarta Sans', sans-serif;
+  background: var(--bg);
+  color: var(--text);
+  min-height: 100vh;
+  padding-bottom: 100px;
+}
+
+/* Header */
+.header {
+  background: linear-gradient(135deg, var(--primary) 0%, #9B5FF4 100%);
+  padding: 48px 20px 28px;
+  text-align: center;
+  position: relative;
+  overflow: hidden;
+}
+.header::before {
+  content: '';
+  position: absolute;
+  width: 200px; height: 200px;
+  border-radius: 50%;
+  background: rgba(255,255,255,.08);
+  top: -60px; right: -40px;
+}
+.header::after {
+  content: '';
+  position: absolute;
+  width: 120px; height: 120px;
+  border-radius: 50%;
+  background: rgba(255,255,255,.06);
+  bottom: -20px; left: 20px;
+}
+.header-icon {
+  width: 56px; height: 56px;
+  background: rgba(255,255,255,.2);
+  border-radius: 18px;
+  display: flex; align-items: center; justify-content: center;
+  margin: 0 auto 12px;
+  font-size: 26px;
+}
+.header h1 {
+  color: #fff;
+  font-size: 22px;
+  font-weight: 800;
+  letter-spacing: -.3px;
+}
+.header p {
+  color: rgba(255,255,255,.75);
+  font-size: 13px;
+  margin-top: 4px;
+}
+
+/* Step indicator */
+.steps {
+  display: flex;
+  gap: 0;
+  padding: 0 20px;
+  margin: -1px 0 0;
+  background: var(--primary);
+  padding-bottom: 16px;
+  justify-content: center;
+  gap: 8px;
+}
+.step {
+  display: flex; align-items: center; gap: 6px;
+  font-size: 11px; color: rgba(255,255,255,.6);
+  font-weight: 600;
+}
+.step.active { color: #fff; }
+.step-num {
+  width: 22px; height: 22px;
+  border-radius: 50%;
+  background: rgba(255,255,255,.2);
+  display: flex; align-items: center; justify-content: center;
+  font-size: 10px; font-weight: 700; color: rgba(255,255,255,.6);
+}
+.step.active .step-num {
+  background: #fff;
+  color: var(--primary);
+}
+.step.done .step-num { background: var(--success); color: #fff; }
+.step-line { width: 24px; height: 1px; background: rgba(255,255,255,.2); }
+
+/* Content */
+.content { padding: 16px; max-width: 480px; margin: 0 auto; }
+
+/* Section card */
+.card {
+  background: var(--card);
+  border-radius: var(--radius);
+  padding: 20px;
+  margin-bottom: 12px;
+  box-shadow: 0 2px 12px rgba(108,60,225,.06);
+}
+.card-title {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--primary);
+  text-transform: uppercase;
+  letter-spacing: .5px;
+  margin-bottom: 16px;
+  display: flex; align-items: center; gap: 8px;
+}
+.card-title span { font-size: 16px; }
+
+/* Form elements */
+.form-group { margin-bottom: 14px; }
+label {
+  display: block;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--muted);
+  margin-bottom: 6px;
+  text-transform: uppercase;
+  letter-spacing: .4px;
+}
+input, select, textarea {
+  width: 100%;
+  padding: 13px 15px;
+  border: 1.5px solid var(--border);
+  border-radius: 12px;
+  font-size: 15px;
+  font-family: inherit;
+  color: var(--text);
+  background: #FAFAFA;
+  transition: all .2s;
+  outline: none;
+  -webkit-appearance: none;
+}
+input:focus, select:focus, textarea:focus {
+  border-color: var(--primary);
+  background: #fff;
+  box-shadow: 0 0 0 3px rgba(108,60,225,.1);
+}
+textarea { min-height: 80px; resize: vertical; }
+
+/* Laptop selector */
+.laptop-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.laptop-card {
+  border: 2px solid var(--border);
+  border-radius: 14px;
+  cursor: pointer;
+  transition: all .2s;
+  position: relative;
+  overflow: hidden;
+  background: #fff;
+}
+.laptop-card.selected {
+  border-color: var(--primary);
+  box-shadow: 0 0 0 3px rgba(108,60,225,.15);
+}
+.laptop-card.selected .laptop-check {
+  opacity: 1; transform: scale(1);
+}
+.laptop-check {
+  position: absolute;
+  top: 8px; right: 8px;
+  width: 22px; height: 22px;
+  background: var(--primary);
+  border-radius: 50%;
+  display: flex; align-items: center; justify-content: center;
+  color: #fff; font-size: 11px; font-weight: 800;
+  opacity: 0; transform: scale(.6);
+  transition: all .2s;
+  z-index: 2;
+}
+.laptop-img-wrap {
+  width: 100%; height: 110px;
+  background: #F5F4FF;
+  display: flex; align-items: center; justify-content: center;
+  overflow: hidden;
+  border-bottom: 1px solid var(--border);
+}
+.laptop-img-wrap img {
+  width: 100%; height: 100%;
+  object-fit: cover;
+  transition: transform .3s;
+}
+.laptop-card:active .laptop-img-wrap img { transform: scale(1.04); }
+.laptop-img-placeholder {
+  font-size: 36px; color: var(--border);
+}
+.laptop-info { padding: 10px; }
+.laptop-code {
+  font-size: 10px; font-weight: 700;
+  color: var(--primary); margin-bottom: 3px;
+  text-transform: uppercase; letter-spacing: .4px;
+}
+.laptop-name {
+  font-size: 13px; font-weight: 700;
+  color: var(--text); line-height: 1.3;
+}
+.laptop-spec {
+  font-size: 11px; color: var(--muted);
+  margin-top: 4px;
+}
+
+/* Lightbox */
+#lightbox {
+  display: none; position: fixed; inset: 0; z-index: 9999;
+  background: rgba(0,0,0,.92);
+  align-items: center; justify-content: center;
+  padding: 20px;
+}
+#lightbox.open { display: flex; }
+#lightbox-close {
+  position: fixed; top: 16px; right: 16px;
+  width: 44px; height: 44px; border-radius: 50%;
+  background: #fff; border: none;
+  color: #333; font-size: 20px; font-weight: 700; cursor: pointer;
+  display: flex; align-items: center; justify-content: center;
+  z-index: 10000;
+  box-shadow: 0 2px 12px rgba(0,0,0,.3);
+}
+
+/* Price display */
+.price-display {
+  background: linear-gradient(135deg, #1A1A2E, #2D2D5E);
+  border-radius: 14px;
+  padding: 18px;
+  color: #fff;
+  margin-bottom: 12px;
+}
+.price-row {
+  display: flex; justify-content: space-between; align-items: center;
+  padding: 4px 0;
+  font-size: 13px;
+  color: rgba(255,255,255,.7);
+}
+.price-total {
+  display: flex; justify-content: space-between; align-items: center;
+  padding-top: 12px; margin-top: 8px;
+  border-top: 1px solid rgba(255,255,255,.15);
+}
+.price-total .label { font-size: 14px; font-weight: 600; }
+.price-total .amount {
+  font-size: 22px; font-weight: 800;
+  color: #fff;
+}
+
+/* Duration pills */
+.duration-grid { display: grid; grid-template-columns: repeat(3,1fr); gap: 8px; }
+.duration-pill {
+  text-align: center;
+  border: 2px solid var(--border);
+  border-radius: 10px;
+  padding: 10px 4px;
+  cursor: pointer;
+  transition: all .2s;
+}
+.duration-pill.selected {
+  border-color: var(--primary);
+  background: var(--primary-light);
+  color: var(--primary);
+}
+.duration-pill .days { font-size: 16px; font-weight: 800; }
+.duration-pill .price-per { font-size: 10px; color: var(--muted); }
+.duration-pill.selected .price-per { color: var(--primary); }
+
+/* Radio group */
+.radio-group { display: flex; flex-direction: column; gap: 8px; }
+.radio-item {
+  display: flex; align-items: center; gap: 12px;
+  padding: 13px 15px;
+  border: 2px solid var(--border);
+  border-radius: 12px;
+  cursor: pointer;
+  transition: all .2s;
+}
+.radio-item.selected {
+  border-color: var(--primary);
+  background: var(--primary-light);
+}
+.radio-dot {
+  width: 18px; height: 18px;
+  border: 2px solid var(--border);
+  border-radius: 50%;
+  flex-shrink: 0;
+  display: flex; align-items: center; justify-content: center;
+}
+.radio-item.selected .radio-dot {
+  border-color: var(--primary);
+  background: var(--primary);
+}
+.radio-item.selected .radio-dot::after {
+  content: '';
+  width: 6px; height: 6px;
+  border-radius: 50%;
+  background: #fff;
+}
+.radio-label { font-size: 14px; font-weight: 600; }
+.radio-desc { font-size: 12px; color: var(--muted); }
+
+/* Submit button */
+.btn-submit {
+  position: fixed;
+  bottom: 0; left: 0; right: 0;
+  padding: 16px 20px;
+  background: #fff;
+  border-top: 1px solid var(--border);
+  max-width: 480px;
+  margin: 0 auto;
+  z-index: 100;
+}
+.btn {
+  width: 100%;
+  padding: 16px;
+  background: linear-gradient(135deg, var(--primary), #9B5FF4);
+  color: #fff;
+  border: none;
+  border-radius: 14px;
+  font-size: 16px;
+  font-weight: 700;
+  font-family: inherit;
+  cursor: pointer;
+  display: flex; align-items: center; justify-content: center; gap: 8px;
+  transition: transform .15s, box-shadow .15s;
+  box-shadow: 0 4px 20px rgba(108,60,225,.4);
+}
+.btn:active { transform: scale(.98); }
+
+/* Success screen */
+.success-screen {
+  display: none;
+  text-align: center;
+  padding: 60px 20px;
+}
+.success-icon {
+  width: 80px; height: 80px;
+  background: linear-gradient(135deg, var(--success), #00E5A8);
+  border-radius: 50%;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 36px;
+  margin: 0 auto 20px;
+  box-shadow: 0 8px 24px rgba(0,200,150,.3);
+}
+.success-screen h2 { font-size: 24px; font-weight: 800; margin-bottom: 8px; }
+.success-screen p { color: var(--muted); font-size: 14px; line-height: 1.6; }
+.order-badge {
+  display: inline-block;
+  background: var(--primary-light);
+  color: var(--primary);
+  font-weight: 700;
+  font-size: 13px;
+  padding: 8px 20px;
+  border-radius: 20px;
+  margin: 16px 0;
+}
+
+@media (min-width: 481px) {
+  body { max-width: 480px; margin: 0 auto; }
+  .btn-submit { left: 50%; transform: translateX(-50%); width: 480px; }
+}
+
+/* Force mobile feel on all screens */
+html { font-size: 16px; }
+* { -webkit-tap-highlight-color: transparent; }
+input, select, textarea, button { -webkit-appearance: none; appearance: none; }
+body { -webkit-font-smoothing: antialiased; }
+
+.acc-item.selected {
+  border-color: var(--primary);
+  background: var(--primary-light) !important;
+}
+.acc-item.selected .acc-check {
+  background: var(--primary);
+  border-color: var(--primary);
+}
+.acc-item.selected .acc-check::after {
+  content: '✓';
+  color: #fff;
+  font-size: 11px;
+  font-weight: 800;
+}
+
+/* Address grid */
+.addr-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+.custom-select-wrap {
+  position: relative;
+}
+.custom-select-wrap .select-arrow {
+  position: absolute;
+  right: 12px; top: 50%;
+  transform: translateY(-50%);
+  color: var(--muted);
+  pointer-events: none;
+  font-size: 12px;
+}
+.custom-select {
+  padding-right: 32px !important;
+  cursor: pointer;
+}
+.custom-select:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+/* Ktp tag chips */
+.jaminan-tag {
+  display: inline-flex; align-items: center; gap: 5px;
+  background: var(--primary); color: #fff;
+  border-radius: 20px; padding: 4px 10px 4px 12px;
+  font-size: 12px; font-weight: 600;
+}
+.jaminan-tag button {
+  background: rgba(255,255,255,.3); border: none; color: #fff;
+  border-radius: 50%; width: 16px; height: 16px;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 10px; cursor: pointer; padding: 0;
+}
+.jaminan-option:hover { background: var(--primary-light); }
+.jaminan-option.checked .jaminan-check {
+  background: var(--primary); border-color: var(--primary);
+}
+.jaminan-option.checked .jaminan-check::after {
+  content: '✓'; color: #fff; font-size: 10px; font-weight: 800;
+}
+.ktp-preview-img {
+  width: 100%; border-radius: 8px; margin-top: 8px;
+  max-height: 160px; object-fit: cover;
+}
+</style>
+</head>
+<body>
+
+<div id="main-form">
+  <!-- Header -->
+  <div class="header">
+    <div class="header-icon">💻</div>
+    <h1>Form Sewa Laptop</h1>
+    <p>Foxgeen Laptop Rental • Jakarta Timur</p>
+  </div>
+
+  <!-- Steps -->
+  <div class="steps">
+    <div class="step active" id="step-ind-1">
+      <div class="step-num">1</div>
+      <span>Laptop</span>
+    </div>
+    <div class="step-line"></div>
+    <div class="step" id="step-ind-2">
+      <div class="step-num">2</div>
+      <span>Durasi</span>
+    </div>
+    <div class="step-line"></div>
+    <div class="step" id="step-ind-3">
+      <div class="step-num">3</div>
+      <span>Data Diri</span>
+    </div>
+    <div class="step-line"></div>
+    <div class="step" id="step-ind-4">
+      <div class="step-num">4</div>
+      <span>Konfirmasi</span>
+    </div>
+  </div>
+
+  <div class="content">
+
+    <!-- Step 1: Pilih Laptop -->
+    <div id="section-1">
+      <div class="card">
+        <div class="card-title"><span>💻</span> Pilih Unit Laptop</div>
+        <div class="laptop-grid" id="laptop-grid">
+          <?php foreach ($laptops as $lp):
+            $imgUrl = !empty($lp['gambar'])
+              ? base_url('uploads/products/' . $lp['gambar'])
+              : '';
+            $kode  = esc($lp['kode_laptop'] ?? ('KDL'.$lp['id']));
+            $nama  = esc($lp['nama_laptop'] ?? $lp['type'] ?? 'Laptop');
+            $ram   = !empty($lp['ram']) ? preg_replace('/\s*gb\s*/i', '', $lp['ram']) . ' GB' : '';
+            $proc  = esc($lp['procesor'] ?? $lp['processor'] ?? '');
+            $hdd   = !empty($lp['hardisk']) ? esc($lp['hardisk']) : '';
+          ?>
+          <div class="laptop-card" onclick="selectLaptop(this, '<?= $lp['id'] ?>', '<?= $kode ?>', '<?= addslashes($nama) ?>')">
+            <div class="laptop-check">✓</div>
+            <div class="laptop-img-wrap">
+              <?php if ($imgUrl): ?>
+              <img src="<?= $imgUrl ?>" alt="<?= $nama ?>"
+                onclick="event.stopPropagation(); openLightbox('<?= $imgUrl ?>', '<?= addslashes($nama) ?>', '<?= $lp['id'] ?>', '<?= addslashes($nama) ?>')"
+                loading="lazy">
+              <?php else: ?>
+              <div class="laptop-img-placeholder" onclick="event.stopPropagation(); selectLaptop(this.closest('.laptop-card'), '<?= $lp['id'] ?>', '<?= $kode ?>', '<?= addslashes($nama) ?>')">💻</div>
+              <?php endif; ?>
+            </div>
+            <div class="laptop-info">
+              <div class="laptop-code"><?= $kode ?></div>
+              <div class="laptop-name"><?= $nama ?></div>
+              <div class="laptop-spec">
+                <?= $proc ?>
+                <?= $ram ? ' · ' . $ram : '' ?>
+                <?= $hdd ? ' · ' . $hdd : '' ?>
+              </div>
+            </div>
+          </div>
+          <?php endforeach; ?>
+          <?php if (empty($laptops)): ?>
+          <div style="grid-column:1/-1;text-align:center;color:var(--muted);padding:20px;font-size:13px;">Memuat unit laptop...</div>
+          <?php endif; ?>
+        </div>
+        <input type="hidden" id="selected_laptop_id" name="laptop_id">
+        <input type="hidden" id="selected_laptop_name" name="laptop_name">
+      </div>
+
+<!-- Lightbox -->
+<div id="lightbox" onclick="handleLightboxClick(event)">
+  <button id="lightbox-close" onclick="closeLightbox()">✕</button>
+  <div id="lightbox-inner" style="display:flex;flex-direction:column;align-items:center;gap:16px;max-width:92vw;">
+    <img id="lightbox-img" src="" alt="" style="max-width:92vw;max-height:65vh;border-radius:12px;object-fit:contain;">
+    <div id="lightbox-name" style="color:rgba(255,255,255,.85);font-size:14px;font-weight:600;text-align:center;"></div>
+    <button id="lightbox-pilih" onclick="pilihDariLightbox()"
+      style="background:var(--primary);color:#fff;border:none;border-radius:14px;padding:14px 32px;font-size:15px;font-weight:700;cursor:pointer;display:flex;align-items:center;gap:8px;box-shadow:0 4px 16px rgba(108,60,225,.4);">
+      ✓ Pilih Unit Ini
+    </button>
+  </div>
+</div>
+    </div>
+
+    <?php if (!empty($accessories)): ?>
+    <!-- Aksesoris -->
+    <div class="card">
+      <div class="card-title"><span>🖱️</span> Aksesoris Tambahan <span style="font-size:12px;font-weight:400;color:var(--muted);">(opsional)</span></div>
+      <div style="display:flex;flex-direction:column;gap:8px;">
+        <?php foreach ($accessories as $acc): ?>
+        <div class="acc-item" data-id="<?= $acc['id'] ?>" data-nama="<?= esc($acc['nama']) ?>" data-harga="<?= (int)$acc['harga_sewa'] ?>"
+          onclick="toggleAccessory(this)"
+          style="display:flex;align-items:center;justify-content:space-between;padding:12px 14px;border:1.5px solid var(--border);border-radius:12px;cursor:pointer;transition:all .2s;background:#fff;">
+          <div style="display:flex;align-items:center;gap:10px;">
+            <div class="acc-check" style="width:20px;height:20px;border:2px solid var(--border);border-radius:6px;flex-shrink:0;display:flex;align-items:center;justify-content:center;transition:all .2s;"></div>
+            <div>
+              <div style="font-size:13px;font-weight:600;color:var(--text);"><?= esc($acc['nama']) ?></div>
+              <?php if (!empty($acc['deskripsi'])): ?>
+              <div style="font-size:11px;color:var(--muted);"><?= esc($acc['deskripsi']) ?></div>
+              <?php endif; ?>
+            </div>
+          </div>
+          <div style="font-size:13px;font-weight:700;color:var(--primary);white-space:nowrap;margin-left:8px;">+<?= 'Rp ' . number_format((int)$acc['harga_sewa'], 0, ',', '.') ?></div>
+        </div>
+        <?php endforeach; ?>
+      </div>
+      <input type="hidden" id="accessories_json" name="accessories_json" value="[]">
+    </div>
+    <?php endif; ?>
+
+    <!-- Step 2: Durasi -->
+    <div id="section-2">
+      <div class="card">
+        <div class="card-title"><span>📅</span> Durasi Sewa</div>
+        <div class="form-group">
+          <label>Tanggal Mulai</label>
+          <input type="date" id="start_date" name="start_date" min="<?= date('Y-m-d') ?>" onchange="calcDuration()">
+        </div>
+        <div class="form-group">
+          <label>Lama Sewa (Hari)</label>
+          <div style="display:flex;align-items:center;gap:10px;">
+            <button type="button" onclick="changeDuration(-1)" style="width:44px;height:44px;border:2px solid var(--border);border-radius:10px;background:#fff;font-size:20px;font-weight:700;cursor:pointer;color:var(--primary);flex-shrink:0;">−</button>
+            <input type="number" id="duration_input" name="duration_input" value="1" min="1" max="365"
+              style="text-align:center;font-size:22px;font-weight:800;color:var(--primary);"
+              oninput="calcDuration()">
+            <button type="button" onclick="changeDuration(1)" style="width:44px;height:44px;border:2px solid var(--border);border-radius:10px;background:#fff;font-size:20px;font-weight:700;cursor:pointer;color:var(--primary);flex-shrink:0;">+</button>
+          </div>
+        </div>
+        <div style="display:flex;align-items:center;justify-content:space-between;padding:12px;background:var(--primary-light);border-radius:12px;margin-top:4px;">
+          <span style="font-size:13px;color:var(--muted);">Selesai Tanggal</span>
+          <span id="end-date-display" style="font-size:15px;font-weight:700;color:var(--primary);">—</span>
+        </div>
+        <input type="hidden" id="duration_val" name="duration">
+        <input type="hidden" id="end_date" name="end_date">
+      </div>
+
+      <!-- Pengiriman — di bawah durasi -->
+      <div class="card">
+        <div class="card-title"><span>🚚</span> Pengiriman</div>
+        <div class="radio-group" id="shipping-radio-group">
+          <?php foreach ($shipping_costs as $sc): ?>
+          <div class="radio-item" onclick="selectShipping(this, <?= (int)($sc['field_one'] ?? 0) ?>, '<?= esc($sc['category_name']) ?>')">
+            <div class="radio-dot"></div>
+            <div>
+              <div class="radio-label"><?= esc($sc['category_name']) ?></div>
+              <div class="radio-desc">Rp <?= number_format((int)($sc['field_one'] ?? 0), 0, ',', '.') ?></div>
+            </div>
+          </div>
+          <?php endforeach; ?>
+          <?php if (empty($shipping_costs)): ?>
+          <div class="radio-item" onclick="selectShipping(this, 25000, 'Antar ke Lokasi')">
+            <div class="radio-dot"></div>
+            <div>
+              <div class="radio-label">Antar ke Lokasi</div>
+              <div class="radio-desc">Rp 25.000</div>
+            </div>
+          </div>
+          <div class="radio-item" onclick="selectShipping(this, 0, 'Ambil di Toko')">
+            <div class="radio-dot"></div>
+            <div>
+              <div class="radio-label">Ambil di Toko</div>
+              <div class="radio-desc">Gratis</div>
+            </div>
+          </div>
+          <?php endif; ?>
+        </div>
+        <input type="hidden" id="shipping_cost" name="shipping_cost" value="0">
+        <input type="hidden" id="shipping_type" name="shipping_type">
+      </div>
+
+      <!-- Ringkasan Harga (biru tua) -->
+      <div class="price-display" id="price-display" style="display:none;">
+        <div style="font-size:11px;font-weight:700;color:rgba(255,255,255,.5);text-transform:uppercase;letter-spacing:.6px;margin-bottom:12px;">📋 Ringkasan Pesanan</div>
+        <div id="summary-laptop-line" style="padding:0 0 10px;margin-bottom:10px;border-bottom:1px solid rgba(255,255,255,.12);">
+          <div style="font-size:11px;color:rgba(255,255,255,.5);margin-bottom:2px;">Laptop</div>
+          <div style="font-size:15px;font-weight:700;color:#fff;" id="summary-laptop-name">—</div>
+        </div>
+        <div class="price-row">
+          <span>Nama</span>
+          <span id="summary-renter-name" style="color:#fff;font-weight:600;text-align:right;max-width:55%;">—</span>
+        </div>
+        <div class="price-row">
+          <span>Tanggal Mulai</span>
+          <span id="summary-start-date" style="color:#fff;font-weight:600;">—</span>
+        </div>
+        <div class="price-row">
+          <span>Lama Sewa</span>
+          <span id="price-days">—</span>
+        </div>
+        <div class="price-row">
+          <span>Selesai</span>
+          <span id="summary-end-date" style="color:#fff;font-weight:600;">—</span>
+        </div>
+        <div style="height:1px;background:rgba(255,255,255,.12);margin:10px 0;"></div>
+        <div class="price-row">
+          <span>Harga sewa</span>
+          <span id="price-per-day">—</span>
+        </div>
+        <div class="price-row" id="shipping-row" style="display:none;">
+          <span>Ongkir</span>
+          <span id="price-shipping">—</span>
+        </div>
+        <div class="price-row" id="accessories-row" style="display:none;">
+          <span>Aksesoris</span>
+          <span id="price-accessories">—</span>
+        </div>
+        <div class="price-row">
+          <span>Deposit</span>
+          <span style="color:rgba(255,255,255,.7);">Rp 700.000</span>
+        </div>
+        <div class="price-total">
+          <span class="label">Total</span>
+          <span class="amount" id="price-total">Rp 0</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- Step 3: Jaminan & Jenis Penyewa -->
+    <div id="section-3">
+
+      <div class="card">
+        <div class="card-title"><span>🔒</span> Jenis Penyewa</div>
+        <div class="radio-group">
+          <div class="radio-item selected" onclick="selectRentalType(this, 'pribadi')">
+            <div class="radio-dot"></div>
+            <div>
+              <div class="radio-label">Pribadi</div>
+              <div class="radio-desc">Untuk kebutuhan personal</div>
+            </div>
+          </div>
+          <div class="radio-item" onclick="selectRentalType(this, 'perusahaan')">
+            <div class="radio-dot"></div>
+            <div>
+              <div class="radio-label">Perusahaan</div>
+              <div class="radio-desc">Untuk kebutuhan bisnis/kantor</div>
+            </div>
+          </div>
+        </div>
+        <input type="hidden" id="rental_type" name="rental_type" value="pribadi">
+      </div>
+
+      <div class="card" id="card-jaminan">
+        <div class="card-title"><span>🪪</span> Jaminan</div>
+
+        <!-- Deposit selalu aktif -->
+        <div style="background:#EDE9FF;border:2px solid #6C3CE1;border-radius:12px;padding:12px 15px;margin-bottom:12px;display:flex;align-items:center;gap:10px;">
+          <span style="font-size:18px;">💰</span>
+          <div>
+            <div style="font-size:13px;font-weight:700;color:#6C3CE1;">Deposit Uang Rp 700.000</div>
+            <div style="font-size:11px;color:#8B8B9E;">Wajib dibayar, dikembalikan saat laptop dikembalikan</div>
+          </div>
+          <span style="margin-left:auto;background:#6C3CE1;color:#fff;border-radius:20px;padding:3px 10px;font-size:11px;font-weight:700;">✓ Aktif</span>
+        </div>
+        <input type="hidden" name="deposit_uang" value="700000" id="deposit_uang">
+
+        <!-- Jaminan tambahan dropdown multiple -->
+        <div class="form-group">
+          <label>Jaminan Tambahan <span style="font-weight:400;color:#FF6B35;">minimal 2</span></label>
+
+          <!-- Tag chips -->
+          <div id="jaminan-tags" onclick="toggleJaminanDropdown()"
+            style="display:flex;flex-wrap:wrap;gap:6px;min-height:44px;padding:8px 10px;border:1.5px solid var(--border);border-radius:12px;background:#FAFAFA;cursor:pointer;margin-bottom:6px;align-items:center;">
+            <span id="jaminan-placeholder" style="color:#8B8B9E;font-size:14px;">Pilih jaminan tambahan...</span>
+          </div>
+
+          <!-- Dropdown -->
+          <div id="jaminan-dropdown" style="display:none;border:1.5px solid var(--primary);border-radius:12px;background:#fff;overflow:hidden;box-shadow:0 4px 16px rgba(108,60,225,.12);margin-bottom:12px;">
+            <?php
+            $jaminan_list = $rental_type_default === 'pribadi' ? $jaminan_pribadi : array_merge($jaminan_pribadi, $jaminan_perusahaan);
+            foreach ($jaminan_list as $j):
+              $catname = esc($j['category_name']);
+            ?>
+            <div class="jaminan-option" data-value="<?= $catname ?>" onclick="toggleJaminanItem(this, '<?= $catname ?>')"
+              style="padding:12px 15px;cursor:pointer;display:flex;align-items:center;gap:10px;font-size:14px;border-bottom:1px solid var(--border);">
+              <div class="jaminan-check" style="width:18px;height:18px;border:2px solid var(--border);border-radius:5px;flex-shrink:0;display:flex;align-items:center;justify-content:center;"></div>
+              <span><?= $catname ?></span>
+            </div>
+            <?php endforeach; ?>
+            <?php if (empty($jaminan_list)): ?>
+            <div style="padding:12px 15px;color:var(--muted);font-size:13px;">Tidak ada data jaminan</div>
+            <?php endif; ?>
+          </div>
+
+          <input type="hidden" id="jaminan_types_json" name="jaminan_types_json" value="[]">
+          <input type="hidden" id="jaminan_type" name="jaminan_type" value="">
+          <input type="hidden" id="jaminan_detail" name="jaminan_detail" value="">
+        </div>
+
+        <!-- Upload dokumen per jaminan yang dipilih -->
+        <div id="jaminan-uploads-container"></div>
+
+      </div>
+
+      <!-- Alamat KTP -->
+      <div class="card">
+        <div class="card-title"><span>🪪</span> Alamat KTP</div>
+        <div class="addr-grid">
+          <div class="form-group">
+            <label>Provinsi <span style="color:#FF6B35;">*</span></label>
+            <div class="custom-select-wrap">
+              <select id="ktp_province" name="ktp_province" class="custom-select">
+                <option value="">Pilih Provinsi</option>
+              </select>
+              <span class="select-arrow">▾</span>
+            </div>
+          </div>
+          <div class="form-group">
+            <label>Kabupaten <span style="color:#FF6B35;">*</span></label>
+            <div class="custom-select-wrap">
+              <select id="ktp_regency" name="ktp_regency" class="custom-select" disabled>
+                <option value="">Pilih Kabupaten</option>
+              </select>
+              <span class="select-arrow">▾</span>
+            </div>
+          </div>
+          <div class="form-group">
+            <label>Kecamatan <span style="color:#FF6B35;">*</span></label>
+            <div class="custom-select-wrap">
+              <select id="ktp_district" name="ktp_district" class="custom-select" disabled>
+                <option value="">Pilih Kecamatan</option>
+              </select>
+              <span class="select-arrow">▾</span>
+            </div>
+          </div>
+          <div class="form-group">
+            <label>Desa <span style="color:#FF6B35;">*</span></label>
+            <div class="custom-select-wrap">
+              <select id="ktp_village" name="ktp_village" class="custom-select" disabled>
+                <option value="">Pilih Desa</option>
+              </select>
+              <span class="select-arrow">▾</span>
+            </div>
+          </div>
+        </div>
+        <div class="form-group" style="margin-top:4px;">
+          <label>Detail Alamat KTP</label>
+          <textarea id="ktp_address_detail" name="ktp_address_detail" placeholder="Jl., RT/RW, No. Rumah..."></textarea>
+        </div>
+        <input type="hidden" id="ktp_province_name" name="ktp_province_name">
+        <input type="hidden" id="ktp_regency_name" name="ktp_regency_name">
+        <input type="hidden" id="ktp_district_name" name="ktp_district_name">
+        <input type="hidden" id="ktp_village_name" name="ktp_village_name">
+      </div>
+
+      <!-- Alamat Domisili -->
+      <div class="card">
+        <div class="card-title"><span>🏠</span> Alamat Domisili Saat Ini</div>
+        <label style="display:flex;align-items:center;gap:12px;padding:12px;background:var(--primary-light);border-radius:12px;cursor:pointer;margin-bottom:12px;border:1.5px solid var(--border);" onclick="toggleSameAddress()">
+          <div id="same_address_box" style="width:22px;height:22px;border:2px solid var(--primary);border-radius:6px;flex-shrink:0;display:flex;align-items:center;justify-content:center;background:#fff;transition:all .2s;">
+            <span id="same_address_check" style="display:none;color:#fff;font-size:13px;font-weight:800;">✓</span>
+          </div>
+          <input type="checkbox" id="same_address" style="display:none;">
+          <span style="font-size:13px;font-weight:600;color:var(--text);">Sama dengan alamat KTP</span>
+        </label>
+        <div id="domisili-fields">
+          <div class="addr-grid">
+            <div class="form-group">
+              <label>Provinsi <span style="color:#FF6B35;">*</span></label>
+              <div class="custom-select-wrap">
+                <select id="dom_province" name="dom_province" class="custom-select">
+                  <option value="">Pilih Provinsi</option>
+                </select>
+                <span class="select-arrow">▾</span>
+              </div>
+            </div>
+            <div class="form-group">
+              <label>Kabupaten <span style="color:#FF6B35;">*</span></label>
+              <div class="custom-select-wrap">
+                <select id="dom_regency" name="dom_regency" class="custom-select" disabled>
+                  <option value="">Pilih Kabupaten</option>
+                </select>
+                <span class="select-arrow">▾</span>
+              </div>
+            </div>
+            <div class="form-group">
+              <label>Kecamatan <span style="color:#FF6B35;">*</span></label>
+              <div class="custom-select-wrap">
+                <select id="dom_district" name="dom_district" class="custom-select" disabled>
+                  <option value="">Pilih Kecamatan</option>
+                </select>
+                <span class="select-arrow">▾</span>
+              </div>
+            </div>
+            <div class="form-group">
+              <label>Desa <span style="color:#FF6B35;">*</span></label>
+              <div class="custom-select-wrap">
+                <select id="dom_village" name="dom_village" class="custom-select" disabled>
+                  <option value="">Pilih Desa</option>
+                </select>
+                <span class="select-arrow">▾</span>
+              </div>
+            </div>
+          </div>
+          <div class="form-group" style="margin-top:4px;">
+            <label>Detail Alamat Domisili</label>
+            <textarea id="dom_address_detail" name="dom_address_detail" placeholder="Jl., RT/RW, No. Rumah..."></textarea>
+          </div>
+        </div>
+        <input type="hidden" id="dom_province_name" name="dom_province_name">
+        <input type="hidden" id="dom_regency_name" name="dom_regency_name">
+        <input type="hidden" id="dom_district_name" name="dom_district_name">
+        <input type="hidden" id="dom_village_name" name="dom_village_name">
+        <input type="hidden" id="address" name="address">
+      </div>
+    </div>
+
+    <!-- Step 4: Data Diri -->
+    <div id="section-4">
+      <div class="card">
+        <div class="card-title"><span>👤</span> Data Diri</div>
+        <div class="form-group">
+          <label>Nama Lengkap</label>
+          <input type="text" id="renter_name" name="renter_name" placeholder="Nama sesuai KTP">
+        </div>
+        <div class="form-group">
+          <label>NIK <span style="color:#8B8B9E;font-weight:400;">(opsional)</span></label>
+          <input type="text" id="nik_pribadi" name="nik_pribadi" placeholder="16 digit NIK" maxlength="16" inputmode="numeric">
+        </div>
+        <div class="form-group">
+          <label>Keperluan Sewa <span style="color:#8B8B9E;font-weight:400;">(opsional)</span></label>
+          <input type="text" id="keperluan" name="keperluan" placeholder="Contoh: Kerja, Ujian, Pribadi...">
+        </div>
+        <div class="form-group">
+          <label>Nomor WhatsApp</label>
+          <input type="tel" id="renter_phone" name="renter_phone" placeholder="628xxxxx">
+        </div>
+        <div class="form-group">
+          <label>Nomor WA Keluarga <span style="color:#8B8B9E;font-weight:400;">(darurat)</span></label>
+          <input type="tel" id="family_phone" name="family_phone" placeholder="628xxxxx">
+        </div>
+        <div class="form-group">
+          <label>Email</label>
+          <input type="email" id="renter_email" name="renter_email" placeholder="email@gmail.com">
+        </div>
+      </div>
+
+      <!-- Summary -->
+    </div>
+
+    <input type="hidden" id="order_number" name="order_number" value="<?= $order_number ?? '' ?>">
+    <input type="hidden" id="total_price" name="total_price" value="0">
+
+  </div><!-- /content -->
+
+  <!-- Submit -->
+  <div class="btn-submit">
+    <button class="btn" onclick="submitForm()">
+      <span>🚀</span> Kirim Pesanan
+    </button>
+  </div>
+</div>
+
+<!-- Success Screen -->
+<div id="success-screen" style="display:none;min-height:100vh;background:#F7F6FF;padding-bottom:40px;">
+
+  <!-- Header -->
+  <div style="background:linear-gradient(135deg,#00C896,#00A878);padding:40px 20px 28px;text-align:center;">
+    <div style="width:72px;height:72px;background:rgba(255,255,255,.25);border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:38px;margin:0 auto 14px;">✅</div>
+    <h2 style="color:#fff;font-size:22px;font-weight:800;margin:0 0 6px;">Pesanan Terkirim!</h2>
+    <p style="color:rgba(255,255,255,.85);font-size:13px;margin:0;">Silakan screenshot halaman ini sebagai bukti pesanan</p>
+  </div>
+
+  <div style="padding:16px;max-width:480px;margin:0 auto;">
+
+    <!-- Instruksi screenshot -->
+    <div style="background:#FFF8E1;border:2px solid #FFC107;border-radius:14px;padding:14px 16px;margin-bottom:14px;display:flex;gap:12px;align-items:center;">
+      <span style="font-size:28px;">📸</span>
+      <div>
+        <div style="font-size:13px;font-weight:700;color:#856404;">Screenshot halaman ini!</div>
+        <div style="font-size:12px;color:#856404;line-height:1.5;">Tunjukkan ke admin saat pengiriman laptop.</div>
+      </div>
+    </div>
+
+    <!-- Kartu bukti pesanan -->
+    <div style="background:#fff;border-radius:18px;overflow:hidden;box-shadow:0 4px 24px rgba(0,0,0,.08);margin-bottom:14px;">
+
+      <!-- Header kartu -->
+      <div style="background:linear-gradient(135deg,#6C3CE1,#9B5FF4);padding:14px 18px;display:flex;justify-content:space-between;align-items:center;">
+        <div>
+          <div style="font-size:10px;color:rgba(255,255,255,.7);font-weight:600;text-transform:uppercase;letter-spacing:.5px;">No. Pesanan</div>
+          <div style="font-size:14px;font-weight:800;color:#fff;" id="success-order-number">—</div>
+        </div>
+        <div style="background:rgba(255,255,255,.15);border-radius:20px;padding:4px 12px;font-size:11px;font-weight:700;color:#fff;">PENDING</div>
+      </div>
+
+      <div style="padding:18px;">
+
+        <!-- Laptop -->
+        <div style="display:flex;align-items:center;gap:12px;padding-bottom:14px;margin-bottom:14px;border-bottom:1.5px dashed #EEE;">
+          <div style="width:44px;height:44px;background:#F0EEFF;border-radius:12px;display:flex;align-items:center;justify-content:center;font-size:22px;flex-shrink:0;">💻</div>
+          <div>
+            <div style="font-size:11px;color:#8B8B9E;font-weight:600;text-transform:uppercase;letter-spacing:.4px;">Unit Laptop</div>
+            <div style="font-size:15px;font-weight:700;color:#1A1A2E;" id="ss-laptop">—</div>
+          </div>
+        </div>
+
+        <!-- Grid info -->
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-bottom:14px;">
+          <div>
+            <div style="font-size:10px;color:#8B8B9E;font-weight:700;text-transform:uppercase;letter-spacing:.4px;margin-bottom:3px;">Nama</div>
+            <div style="font-size:13px;font-weight:700;color:#1A1A2E;" id="ss-name">—</div>
+          </div>
+          <div>
+            <div style="font-size:10px;color:#8B8B9E;font-weight:700;text-transform:uppercase;letter-spacing:.4px;margin-bottom:3px;">Lama Sewa</div>
+            <div style="font-size:13px;font-weight:700;color:#1A1A2E;" id="ss-duration">—</div>
+          </div>
+          <div>
+            <div style="font-size:10px;color:#8B8B9E;font-weight:700;text-transform:uppercase;letter-spacing:.4px;margin-bottom:3px;">Mulai</div>
+            <div style="font-size:13px;font-weight:700;color:#1A1A2E;" id="ss-start">—</div>
+          </div>
+          <div>
+            <div style="font-size:10px;color:#8B8B9E;font-weight:700;text-transform:uppercase;letter-spacing:.4px;margin-bottom:3px;">Selesai</div>
+            <div style="font-size:13px;font-weight:700;color:#1A1A2E;" id="ss-end">—</div>
+          </div>
+        </div>
+
+        <!-- Rincian harga -->
+        <div style="background:#F7F6FF;border-radius:12px;padding:14px;">
+          <div style="font-size:11px;font-weight:700;color:#6C3CE1;text-transform:uppercase;letter-spacing:.4px;margin-bottom:10px;">💰 Rincian Pembayaran</div>
+          <div style="display:flex;justify-content:space-between;font-size:12px;color:#555;margin-bottom:6px;">
+            <span>Harga Sewa</span><span id="ss-price-per-day">—</span>
+          </div>
+          <div id="ss-shipping-row" style="display:none;justify-content:space-between;font-size:12px;color:#555;margin-bottom:6px;">
+            <span>Ongkir</span><span id="ss-shipping">—</span>
+          </div>
+          <div id="ss-accessories-row" style="display:none;justify-content:space-between;font-size:12px;color:#555;margin-bottom:6px;">
+            <span>Aksesoris</span><span id="ss-accessories">—</span>
+          </div>
+          <div style="display:flex;justify-content:space-between;font-size:12px;color:#555;margin-bottom:6px;">
+            <span>Deposit</span><span>Rp 700.000</span>
+          </div>
+          <div style="height:1px;background:#E0DCF7;margin:8px 0;"></div>
+          <div style="display:flex;justify-content:space-between;align-items:center;">
+            <span style="font-size:13px;font-weight:700;color:#1A1A2E;">Total Bayar</span>
+            <span style="font-size:20px;font-weight:800;color:#6C3CE1;" id="ss-total">Rp 0</span>
+          </div>
+          <div style="margin-top:8px;font-size:11px;color:#8B8B9E;text-align:center;">Deposit dikembalikan saat laptop dikembalikan</div>
+        </div>
+
+      </div>
+    </div>
+
+    <!-- Timestamp -->
+    <div style="text-align:center;font-size:11px;color:#8B8B9E;margin-bottom:16px;" id="ss-timestamp"></div>
+
+    <!-- Tombol WA -->
+    <a id="btn-wa-admin" href="#"
+      style="display:flex;align-items:center;justify-content:center;gap:10px;padding:16px;background:linear-gradient(135deg,#25D366,#128C7E);color:#fff;border-radius:14px;font-weight:700;text-decoration:none;font-size:15px;box-shadow:0 4px 16px rgba(37,211,102,.3);">
+      <span style="font-size:20px;">💬</span> Chat Admin WhatsApp
+    </a>
+
+  </div>
+</div>
+
+<script>
+// State
+let selectedLaptopId = '';
+let shippingCost = 0;
+let dailyPrice = 0;
+let durationDays = 0;
+
+// Price ranges dari PHP
+const priceRanges = <?= json_encode($price_ranges ?? []) ?>;
+
+function getPricePerDay(days) {
+  for (let r of priceRanges) {
+    const min = parseInt(r.min_qty) || 0;
+    const max = parseInt(r.max_qty) || 9999;
+    if (days >= min && days <= max) return parseInt(r.price_per_unit) || 0;
+  }
+  return 0;
+}
+
+function formatRp(n) {
+  return 'Rp ' + parseInt(n).toLocaleString('id-ID');
+}
+
+function selectLaptop(el, id, code, name) {
+  document.querySelectorAll('.laptop-card').forEach(c => c.classList.remove('selected'));
+  el.classList.add('selected');
+  selectedLaptopId = id;
+  document.getElementById('selected_laptop_id').value = id;
+  document.getElementById('selected_laptop_name').value = name;
+  document.getElementById('summary-laptop-name').textContent = name;
+  document.getElementById('summary-laptop-line').style.display = 'block';
+  updateSummary();
+}
+
+function openLightbox(src, name, laptopId, laptopName) {
+  document.getElementById('lightbox-img').src = src;
+  document.getElementById('lightbox-name').textContent = name;
+  document.getElementById('lightbox').dataset.laptopId   = laptopId;
+  document.getElementById('lightbox').dataset.laptopName = laptopName;
+  document.getElementById('lightbox').classList.add('open');
+  document.body.style.overflow = 'hidden';
+}
+
+function closeLightbox() {
+  document.getElementById('lightbox').classList.remove('open');
+  document.getElementById('lightbox-img').src = '';
+  document.body.style.overflow = '';
+}
+
+function handleLightboxClick(e) {
+  // Tutup hanya jika klik di background (bukan inner content)
+  if (e.target === document.getElementById('lightbox')) closeLightbox();
+}
+
+function pilihDariLightbox() {
+  const lb   = document.getElementById('lightbox');
+  const id   = lb.dataset.laptopId;
+  const name = lb.dataset.laptopName;
+  // Temukan card yang sesuai dan pilih
+  document.querySelectorAll('.laptop-card').forEach(card => {
+    const oc = card.getAttribute('onclick') || '';
+    if (oc.includes("'" + id + "'")) {
+      selectLaptop(card, id, '', name);
+    }
+  });
+  closeLightbox();
+}
+
+// Tutup dengan ESC
+document.addEventListener('keydown', e => { if (e.key === 'Escape') closeLightbox(); });
+
+function changeDuration(delta) {
+  const inp = document.getElementById('duration_input');
+  let val = parseInt(inp.value) || 1;
+  val = Math.max(1, Math.min(365, val + delta));
+  inp.value = val;
+  calcDuration();
+}
+
+function calcDuration() {
+  const start = document.getElementById('start_date').value;
+  const days  = parseInt(document.getElementById('duration_input').value) || 0;
+  if (!start || days <= 0) return;
+
+  // Compute end date
+  const startD = new Date(start);
+  const endD   = new Date(startD);
+  endD.setDate(endD.getDate() + days);
+  const endStr = endD.toISOString().slice(0, 10);
+
+  document.getElementById('duration_val').value  = days;
+  document.getElementById('end_date').value       = endStr;
+
+  // Show end date label
+  const opts = { day:'numeric', month:'long', year:'numeric' };
+  document.getElementById('end-date-display').textContent = endD.toLocaleDateString('id-ID', opts);
+
+  durationDays = days;
+  dailyPrice   = getPricePerDay(days);
+  const subtotal  = dailyPrice * days;
+  const accTotal  = getAccessoriesTotal();
+  const deposit   = 700000;
+  const total     = subtotal + shippingCost + accTotal + deposit;
+  document.getElementById('total_price').value = total;
+
+  const pc = document.getElementById('price-display');
+  pc.style.display = 'block';
+  document.getElementById('price-per-day').textContent = formatRp(dailyPrice) + '/hari';
+  document.getElementById('price-days').textContent    = days + ' hari';
+  document.getElementById('price-total').textContent   = formatRp(total);
+
+  if (shippingCost > 0) {
+    document.getElementById('shipping-row').style.display = 'flex';
+    document.getElementById('price-shipping').textContent = formatRp(shippingCost);
+  } else {
+    document.getElementById('shipping-row').style.display = 'none';
+  }
+
+  const accRow = document.getElementById('accessories-row');
+  if (accRow) {
+    accRow.style.display = accTotal > 0 ? 'flex' : 'none';
+    if (accTotal > 0) document.getElementById('price-accessories').textContent = formatRp(accTotal);
+  }
+
+  updateSummary();
+}
+
+function selectShipping(el, cost, type) {
+  document.querySelectorAll('#shipping-radio-group .radio-item').forEach(r => r.classList.remove('selected'));
+  el.classList.add('selected');
+  shippingCost = cost;
+  document.getElementById('shipping_cost').value = cost;
+  document.getElementById('shipping_type').value = type;
+  if (durationDays > 0) calcDuration();
+  calcDuration();
+}
+
+function selectRentalType(el, type) {
+  document.querySelectorAll('#section-4 ~ * .radio-item, #section-3 .radio-item').forEach(r => {
+    if (r.closest('.card') === el.closest('.card')) r.classList.remove('selected');
+  });
+  el.classList.add('selected');
+  document.getElementById('rental_type').value = type;
+
+  // Rebuild jaminan dropdown options based on type
+  rebuildJaminanOptions(type);
+}
+
+// === JAMINAN MULTIPLE SELECT ===
+let selectedJaminan = []; // array of strings
+
+const allJaminanPribadi    = <?= json_encode($jaminan_pribadi) ?>;
+const allJaminanPerusahaan = <?= json_encode($jaminan_perusahaan) ?>;
+
+function rebuildJaminanOptions(type) {
+  const dropdown = document.getElementById('jaminan-dropdown');
+  const list = type === 'pribadi' ? allJaminanPribadi : [...allJaminanPribadi, ...allJaminanPerusahaan];
+  dropdown.innerHTML = '';
+  list.forEach(j => {
+    const catname = j.category_name;
+    const isChecked = selectedJaminan.includes(catname);
+    const div = document.createElement('div');
+    div.className = 'jaminan-option' + (isChecked ? ' checked' : '');
+    div.dataset.value = catname;
+    div.style.cssText = 'padding:12px 15px;cursor:pointer;display:flex;align-items:center;gap:10px;font-size:14px;border-bottom:1px solid var(--border);';
+    div.innerHTML = `<div class="jaminan-check" style="width:18px;height:18px;border:2px solid var(--border);border-radius:5px;flex-shrink:0;display:flex;align-items:center;justify-content:center;"></div><span>${catname}</span>`;
+    div.addEventListener('click', () => toggleJaminanItem(div, catname));
+    dropdown.appendChild(div);
+  });
+  if (!list.length) dropdown.innerHTML = '<div style="padding:12px 15px;color:var(--muted);font-size:13px;">Tidak ada data jaminan</div>';
+}
+
+function toggleJaminanDropdown() {
+  const dd = document.getElementById('jaminan-dropdown');
+  dd.style.display = dd.style.display === 'none' ? 'block' : 'none';
+}
+
+// Close dropdown if click outside
+document.addEventListener('click', function(e) {
+  const card = document.getElementById('card-jaminan');
+  if (card && !card.contains(e.target)) {
+    const dd = document.getElementById('jaminan-dropdown');
+    if (dd) dd.style.display = 'none';
+  }
+});
+
+function toggleJaminanItem(el, value) {
+  const idx = selectedJaminan.indexOf(value);
+  if (idx === -1) {
+    selectedJaminan.push(value);
+    el.classList.add('checked');
+  } else {
+    selectedJaminan.splice(idx, 1);
+    el.classList.remove('checked');
+  }
+  renderJaminanTags();
+  checkKtpVisibility();
+}
+
+function removeJaminanTag(value) {
+  selectedJaminan = selectedJaminan.filter(v => v !== value);
+  // uncheck in dropdown
+  document.querySelectorAll('.jaminan-option').forEach(opt => {
+    if (opt.dataset.value === value) opt.classList.remove('checked');
+  });
+  renderJaminanTags();
+  checkKtpVisibility();
+}
+
+function renderJaminanTags() {
+  const container = document.getElementById('jaminan-tags');
+  const placeholder = document.getElementById('jaminan-placeholder');
+  // Clear existing tags
+  container.querySelectorAll('.jaminan-tag').forEach(t => t.remove());
+
+  if (selectedJaminan.length === 0) {
+    placeholder.style.display = 'inline';
+  } else {
+    placeholder.style.display = 'none';
+    selectedJaminan.forEach(val => {
+      const tag = document.createElement('span');
+      tag.className = 'jaminan-tag';
+      tag.innerHTML = `${val} <button type="button" onclick="event.stopPropagation();removeJaminanTag('${val.replace(/'/g,"\\'")}')">✕</button>`;
+      container.appendChild(tag);
+    });
+  }
+
+  // Update hidden fields
+  document.getElementById('jaminan_types_json').value = JSON.stringify(selectedJaminan);
+  document.getElementById('jaminan_type').value = selectedJaminan.join(', ');
+}
+
+function checkKtpVisibility() {
+  renderJaminanUploads();
+}
+
+function renderJaminanUploads() {
+  const container = document.getElementById('jaminan-uploads-container');
+  if (!container) return;
+  container.innerHTML = '';
+
+  selectedJaminan.forEach((val, idx) => {
+    const slug = val.toLowerCase().replace(/[^a-z0-9]/g, '_');
+    const isDeposit = val.toUpperCase().includes('DEPOSIT');
+    if (isDeposit) return; // deposit tidak perlu upload
+
+    const inputId = 'jaminan_upload_' + slug;
+    const div = document.createElement('div');
+    div.className = 'form-group';
+    div.style.marginBottom = '12px';
+    div.innerHTML = `
+      <label style="font-size:13px;font-weight:600;color:var(--text);">
+        Upload <span style="color:var(--primary);">${val}</span>
+        <span style="color:#FF6B35;">*</span>
+      </label>
+      <div style="border:2px dashed var(--primary);border-radius:12px;padding:14px;text-align:center;background:var(--primary-light);position:relative;cursor:pointer;">
+        <input type="file" id="${inputId}" name="jaminan_doc_${slug}" accept="image/*,.pdf"
+          style="position:absolute;inset:0;opacity:0;cursor:pointer;width:100%;height:100%;"
+          onchange="previewJaminanDoc(this, '${inputId}_preview')">
+        <div id="${inputId}_preview">
+          <div style="font-size:22px;margin-bottom:4px;">📄</div>
+          <div style="font-size:12px;font-weight:600;color:var(--primary);">Tap untuk upload ${val}</div>
+          <div style="font-size:11px;color:var(--muted);margin-top:2px;">JPG, PNG, atau PDF • Maks 5MB</div>
+        </div>
+      </div>
+    `;
+    container.appendChild(div);
+  });
+}
+
+function previewJaminanDoc(input, previewId) {
+  const area = document.getElementById(previewId);
+  if (!area || !input.files || !input.files[0]) return;
+  const file = input.files[0];
+  if (file.type.startsWith('image/')) {
+    const reader = new FileReader();
+    reader.onload = e => {
+      area.innerHTML = `<img src="${e.target.result}" style="width:100%;max-height:140px;object-fit:cover;border-radius:8px;" alt="preview"><div style="font-size:11px;color:var(--primary);font-weight:600;margin-top:6px;">✓ ${file.name}</div>`;
+    };
+    reader.readAsDataURL(file);
+  } else {
+    area.innerHTML = `<div style="font-size:22px;">📄</div><div style="font-size:12px;font-weight:600;color:var(--primary);">✓ ${file.name}</div>`;
+  }
+}
+
+function previewKtp(input) {
+  const area = document.getElementById('ktp-preview-area');
+  if (input.files && input.files[0]) {
+    const file = input.files[0];
+    if (file.type.startsWith('image/')) {
+      const reader = new FileReader();
+      reader.onload = e => {
+        area.innerHTML = `<img src="${e.target.result}" class="ktp-preview-img" alt="Preview KTP"><div style="font-size:11px;color:var(--primary);font-weight:600;margin-top:6px;">✓ ${file.name}</div>`;
+      };
+      reader.readAsDataURL(file);
+    } else {
+      area.innerHTML = `<div style="font-size:28px;">📄</div><div style="font-size:13px;font-weight:600;color:var(--primary);">✓ ${file.name}</div>`;
+    }
+  }
+}
+
+// =========== ACCESSORIES ===========
+let selectedAccessories = [];
+
+function toggleAccessory(el) {
+  const id    = el.dataset.id;
+  const nama  = el.dataset.nama;
+  const harga = parseInt(el.dataset.harga) || 0;
+  const idx   = selectedAccessories.findIndex(a => a.id === id);
+  if (idx === -1) {
+    selectedAccessories.push({ id, nama, harga });
+    el.classList.add('selected');
+  } else {
+    selectedAccessories.splice(idx, 1);
+    el.classList.remove('selected');
+  }
+  const accEl = document.getElementById('accessories_json');
+  if (accEl) accEl.value = JSON.stringify(selectedAccessories);
+  calcDuration();
+}
+
+function getAccessoriesTotal() {
+  return selectedAccessories.reduce((sum, a) => sum + a.harga, 0);
+}
+
+// =========== WILAYAH ===========
+// Sama persis dengan create_rental.php - pakai emsifa.com
+
+function initWilayah(provinceId, regencyId, districtId, villageId) {
+  const provinceEl  = document.getElementById(provinceId);
+  const regencyEl   = document.getElementById(regencyId);
+  const districtEl  = document.getElementById(districtId);
+  const villageEl   = document.getElementById(villageId);
+
+  const nameId = (id) => id + '_name';
+
+  function setText(el, nId) {
+    const nameInput = document.getElementById(nId);
+    if (nameInput && el.selectedIndex >= 0) {
+      nameInput.value = el.options[el.selectedIndex].text;
+    }
+  }
+
+  // Load Provinsi
+  fetch('https://www.emsifa.com/api-wilayah-indonesia/api/provinces.json')
+    .then(res => res.json())
+    .then(data => {
+      provinceEl.innerHTML = '<option value="">Pilih Provinsi</option>';
+      data.forEach(item => {
+        provinceEl.innerHTML += `<option value="${item.id}">${item.name}</option>`;
+      });
+      provinceEl.disabled = false;
+    })
+    .catch(() => {
+      provinceEl.innerHTML = '<option value="">Gagal memuat - refresh halaman</option>';
+    });
+
+  provinceEl.addEventListener('change', function() {
+    setText(this, nameId(provinceId));
+    regencyEl.innerHTML  = '<option value="">Memuat...</option>';
+    districtEl.innerHTML = '<option value="">Pilih Kecamatan</option>';
+    villageEl.innerHTML  = '<option value="">Pilih Desa</option>';
+    regencyEl.disabled   = true;
+    districtEl.disabled  = true;
+    villageEl.disabled   = true;
+
+    fetch(`https://www.emsifa.com/api-wilayah-indonesia/api/regencies/${this.value}.json`)
+      .then(res => res.json())
+      .then(data => {
+        regencyEl.innerHTML = '<option value="">Pilih Kabupaten</option>';
+        data.forEach(item => { regencyEl.innerHTML += `<option value="${item.id}">${item.name}</option>`; });
+        regencyEl.disabled = false;
+      });
+  });
+
+  regencyEl.addEventListener('change', function() {
+    setText(this, nameId(regencyId));
+    districtEl.innerHTML = '<option value="">Memuat...</option>';
+    villageEl.innerHTML  = '<option value="">Pilih Desa</option>';
+    districtEl.disabled  = true;
+    villageEl.disabled   = true;
+
+    fetch(`https://www.emsifa.com/api-wilayah-indonesia/api/districts/${this.value}.json`)
+      .then(res => res.json())
+      .then(data => {
+        districtEl.innerHTML = '<option value="">Pilih Kecamatan</option>';
+        data.forEach(item => { districtEl.innerHTML += `<option value="${item.id}">${item.name}</option>`; });
+        districtEl.disabled = false;
+      });
+  });
+
+  districtEl.addEventListener('change', function() {
+    setText(this, nameId(districtId));
+    villageEl.innerHTML = '<option value="">Memuat...</option>';
+    villageEl.disabled  = true;
+
+    fetch(`https://www.emsifa.com/api-wilayah-indonesia/api/villages/${this.value}.json`)
+      .then(res => res.json())
+      .then(data => {
+        villageEl.innerHTML = '<option value="">Pilih Desa</option>';
+        data.forEach(item => { villageEl.innerHTML += `<option value="${item.id}">${item.name}</option>`; });
+        villageEl.disabled = false;
+      });
+  });
+
+  villageEl.addEventListener('change', function() {
+    setText(this, nameId(villageId));
+  });
+}
+
+function toggleSameAddress() {
+  const cb   = document.getElementById('same_address');
+  const box  = document.getElementById('same_address_box');
+  const chk  = document.getElementById('same_address_check');
+  const same = !cb.checked;
+  cb.checked = same;
+
+  // Update visual
+  if (same) {
+    box.style.background = 'var(--primary)';
+    box.style.borderColor = 'var(--primary)';
+    chk.style.display = 'inline';
+  } else {
+    box.style.background = '#fff';
+    box.style.borderColor = 'var(--primary)';
+    chk.style.display = 'none';
+  }
+
+  document.getElementById('domisili-fields').style.display = same ? 'none' : 'block';
+
+  if (same) {
+    // Copy hidden name values
+    ['province','regency','district','village'].forEach(f => {
+      const ktpName = document.getElementById('ktp_' + f + '_name');
+      const domName = document.getElementById('dom_' + f + '_name');
+      if (ktpName && domName) domName.value = ktpName.value;
+    });
+    // Copy detail address
+    const ktpDet = document.getElementById('ktp_address_detail');
+    const domDet = document.getElementById('dom_address_detail');
+    if (ktpDet && domDet) domDet.value = ktpDet.value;
+
+    // Copy select values (untuk dropdown wilayah)
+    ['province','regency','district','village'].forEach(f => {
+      const ktpSel = document.getElementById('ktp_' + f);
+      const domSel = document.getElementById('dom_' + f);
+      if (ktpSel && domSel) {
+        domSel.value = ktpSel.value;
+      }
+    });
+  }
+}
+
+// Init on load
+window.addEventListener('DOMContentLoaded', () => {
+  initWilayah('ktp_province', 'ktp_regency', 'ktp_district', 'ktp_village');
+  initWilayah('dom_province', 'dom_regency', 'dom_district', 'dom_village');
+});
+
+function updateSummary() {
+  const laptopName = document.getElementById('selected_laptop_name').value;
+  const start      = document.getElementById('start_date').value;
+  const end        = document.getElementById('end_date').value;
+  const total      = parseInt(document.getElementById('total_price').value) || 0;
+  const renterName = (document.getElementById('renter_name')?.value || '').trim();
+
+  // Format tanggal singkat
+  const fmtDate = (d) => {
+    if (!d) return '—';
+    const dt = new Date(d);
+    return dt.toLocaleDateString('id-ID', {day:'2-digit', month:'2-digit', year:'numeric'});
+  };
+
+  // Laptop name
+  if (laptopName) document.getElementById('summary-laptop-name').textContent = laptopName;
+
+  // Nama penyewa
+  const rnEl = document.getElementById('summary-renter-name');
+  if (rnEl) rnEl.textContent = renterName || '—';
+
+  // Tanggal
+  const sdEl = document.getElementById('summary-start-date');
+  const edEl = document.getElementById('summary-end-date');
+  if (sdEl) sdEl.textContent = fmtDate(start);
+  if (edEl) edEl.textContent = fmtDate(end);
+
+  // Durasi
+  const pdEl = document.getElementById('price-days');
+  if (pdEl && durationDays) pdEl.textContent = durationDays + ' hari';
+
+  // Harga/hari
+  const ppEl = document.getElementById('price-per-day');
+  if (ppEl && dailyPrice) ppEl.textContent = formatRp(dailyPrice) + '/hari';
+
+  // Ongkir
+  if (shippingCost > 0) {
+    document.getElementById('shipping-row').style.display = 'flex';
+    document.getElementById('price-shipping').textContent = formatRp(shippingCost);
+  } else {
+    document.getElementById('shipping-row').style.display = 'none';
+  }
+
+  // Total
+  const ptEl = document.getElementById('price-total');
+  if (ptEl && total > 0) ptEl.textContent = formatRp(total);
+}
+
+function normalizePhone(p) {
+  p = p.replace(/\D/g, '');
+  if (p.startsWith('0')) p = '62' + p.slice(1);
+  if (!p.startsWith('62')) p = '62' + p;
+  return '+' + p;
+}
+
+function submitForm() {
+  const name       = document.getElementById('renter_name').value.trim();
+  const phone      = document.getElementById('renter_phone').value.trim();
+  const familyPhone= document.getElementById('family_phone').value.trim();
+  const laptopId   = document.getElementById('selected_laptop_id').value;
+  const start      = document.getElementById('start_date').value;
+  const days       = parseInt(document.getElementById('duration_input').value) || 0;
+  const ktpProv    = document.getElementById('ktp_province_name').value;
+
+  if (!laptopId)    { alert('Pilih laptop terlebih dahulu'); return; }
+  if (!name)        { alert('Nama lengkap wajib diisi'); return; }
+  if (!phone)       { alert('Nomor WhatsApp wajib diisi'); return; }
+  if (!familyPhone) { alert('Nomor WA keluarga wajib diisi'); return; }
+  if (!start)       { alert('Tanggal mulai wajib diisi'); return; }
+  if (days < 1)     { alert('Lama sewa minimal 1 hari'); return; }
+  if (!ktpProv)     { alert('Alamat KTP wajib diisi (minimal Provinsi)'); return; }
+
+  // Validasi jaminan minimal 2
+  if (selectedJaminan.length < 2) {
+    alert('Pilih minimal 2 jaminan tambahan (selain Deposit 700.000)');
+    return;
+  }
+
+  // Cek semua dokumen jaminan wajib diupload
+  let missingDok = [];
+  selectedJaminan.forEach(val => {
+    if (val.toUpperCase().includes('DEPOSIT')) return;
+    const slug = val.toLowerCase().replace(/[^a-z0-9]/g, '_');
+    const inp = document.getElementById('jaminan_upload_' + slug);
+    if (!inp || !inp.files || !inp.files[0]) missingDok.push(val);
+  });
+  if (missingDok.length > 0) {
+    alert('Harap upload dokumen untuk: ' + missingDok.join(', '));
+    return;
+  }
+
+  // Normalize phone
+  document.getElementById('renter_phone').value = normalizePhone(phone);
+  document.getElementById('family_phone').value  = normalizePhone(familyPhone);
+
+  // Build full address from wilayah
+  const ktpReg  = document.getElementById('ktp_regency_name').value;
+  const ktpDis  = document.getElementById('ktp_district_name').value;
+  const ktpVil  = document.getElementById('ktp_village_name').value;
+  const ktpDet  = document.getElementById('ktp_address_detail').value;
+  document.getElementById('address').value = [ktpDet, ktpVil, ktpDis, ktpReg, ktpProv].filter(Boolean).join(', ');
+
+  const btn = document.querySelector('.btn');
+  btn.disabled = true;
+  btn.innerHTML = '⏳ Mengirim...';
+
+  const formData = new FormData();
+
+  // Manual append untuk field dengan ID berbeda dari name
+  formData.append('renter_name',    document.getElementById('renter_name')?.value || '');
+  formData.append('nik_pribadi',    document.getElementById('nik_pribadi')?.value || '');
+  formData.append('keperluan',      document.getElementById('keperluan')?.value || 'Sewa Pribadi');
+  formData.append('renter_phone',   document.getElementById('renter_phone')?.value || '');
+  formData.append('family_phone',   document.getElementById('family_phone')?.value || '');
+  formData.append('renter_email',   document.getElementById('renter_email')?.value || '');
+  formData.append('laptop_id',      document.getElementById('selected_laptop_id')?.value || '');
+  formData.append('laptop_name',    document.getElementById('selected_laptop_name')?.value || '');
+  formData.append('start_date',     document.getElementById('start_date')?.value || '');
+  formData.append('end_date',       document.getElementById('end_date')?.value || '');
+  formData.append('duration',       document.getElementById('duration_val')?.value || '');
+  formData.append('total_price',    document.getElementById('total_price')?.value || '');
+  formData.append('shipping_cost',  document.getElementById('shipping_cost')?.value || '');
+  formData.append('shipping_type',  document.getElementById('shipping_type')?.value || '');
+  formData.append('address',        document.getElementById('address')?.value || '');
+  formData.append('ktp_address_detail',   document.getElementById('ktp_address_detail')?.value || '');
+  formData.append('ktp_province_name',    document.getElementById('ktp_province_name')?.value || '');
+  formData.append('ktp_regency_name',     document.getElementById('ktp_regency_name')?.value || '');
+  formData.append('ktp_district_name',    document.getElementById('ktp_district_name')?.value || '');
+  formData.append('ktp_village_name',     document.getElementById('ktp_village_name')?.value || '');
+  formData.append('dom_province_name',    document.getElementById('dom_province_name')?.value || '');
+  formData.append('dom_regency_name',     document.getElementById('dom_regency_name')?.value || '');
+  formData.append('dom_district_name',    document.getElementById('dom_district_name')?.value || '');
+  formData.append('dom_village_name',     document.getElementById('dom_village_name')?.value || '');
+  formData.append('dom_address_detail',   document.getElementById('dom_address_detail')?.value || '');
+  formData.append('accessories_json',   document.getElementById('accessories_json')?.value || '[]');
+  formData.append('jaminan_types_json',   document.getElementById('jaminan_types_json')?.value || '[]');
+  formData.append('deposit_uang',         document.getElementById('deposit_uang')?.value || '');
+  formData.append('rental_type',          document.getElementById('rental_type')?.value || 'pribadi');
+  formData.append('order_number',         document.getElementById('order_number')?.value || '');
+
+  // Attach dokumen jaminan dinamis
+  selectedJaminan.forEach(val => {
+    if (val.toUpperCase().includes('DEPOSIT')) return;
+    const slug = val.toLowerCase().replace(/[^a-z0-9]/g, '_');
+    const inp = document.getElementById('jaminan_upload_' + slug);
+    if (inp && inp.files && inp.files[0]) {
+      formData.append('jaminan_doc_' + slug, inp.files[0]);
+    }
+  });
+
+  fetch('<?= site_url("rental-public/submit") ?>', {
+    method: 'POST',
+    body: formData
+  })
+  .then(r => r.text())
+  .then(text => {
+    // Strip any whitespace/BOM before JSON
+    const clean = text.trim().replace(/^\uFEFF/, '');
+    const jsonStart = clean.indexOf('{');
+    const jsonStr = jsonStart > 0 ? clean.slice(jsonStart) : clean;
+    let data;
+    try { data = JSON.parse(jsonStr); } catch(e) {
+      alert('Server error: ' + clean.slice(0, 200));
+      btn.disabled = false;
+      btn.innerHTML = '<span>🚀</span> Kirim Pesanan';
+      return;
+    }
+    if (data.success) {
+      const setEl = (id, val) => { const el = document.getElementById(id); if (el) el.textContent = val; };
+      const fmtD  = d => d ? new Date(d).toLocaleDateString('id-ID',{day:'2-digit',month:'short',year:'numeric'}) : '—';
+
+      const orderNum  = data.order_number ?? '';
+      const laptop    = document.getElementById('selected_laptop_name')?.value || '—';
+      const nama      = document.getElementById('renter_name')?.value || '—';
+      const startVal  = document.getElementById('start_date')?.value || '';
+      const endVal    = document.getElementById('end_date')?.value || '';
+      const total     = parseInt(document.getElementById('total_price')?.value) || 0;
+
+      setEl('success-order-number', orderNum);
+      setEl('ss-laptop',   laptop);
+      setEl('ss-name',     nama);
+      setEl('ss-duration', durationDays + ' hari');
+      setEl('ss-start',    fmtD(startVal));
+      setEl('ss-end',      fmtD(endVal));
+      setEl('ss-price-per-day', formatRp(dailyPrice) + '/hari x ' + durationDays + ' hari');
+      setEl('ss-total',    formatRp(total));
+      setEl('ss-timestamp', 'Dicetak: ' + new Date().toLocaleString('id-ID'));
+
+      if (shippingCost > 0) {
+        const sr = document.getElementById('ss-shipping-row');
+        if (sr) sr.style.display = 'flex';
+        setEl('ss-shipping', formatRp(shippingCost));
+      }
+
+      const accTotal = getAccessoriesTotal();
+      if (accTotal > 0) {
+        const ar = document.getElementById('ss-accessories-row');
+        if (ar) ar.style.display = 'flex';
+        setEl('ss-accessories', formatRp(accTotal));
+      }
+
+      // Build WA message otomatis
+      const waMsg = [
+        '🖥️ *PESANAN SEWA LAPTOP*',
+        '━━━━━━━━━━━━━━━━━━━',
+        '📋 No. Pesanan: ' + orderNum,
+        '👤 Nama: ' + nama,
+        '💻 Laptop: ' + laptop,
+        '📅 Mulai: ' + fmtD(startVal),
+        '📅 Selesai: ' + fmtD(endVal),
+        '⏱️ Durasi: ' + durationDays + ' hari',
+        '━━━━━━━━━━━━━━━━━━━',
+        '💰 Harga sewa: ' + formatRp(dailyPrice) + '/hari',
+        (shippingCost > 0 ? '🚚 Ongkir: ' + formatRp(shippingCost) : ''),
+        (accTotal > 0 ? '🖱️ Aksesoris: ' + selectedAccessories.map(a => a.nama).join(', ') + ' (' + formatRp(accTotal) + ')' : ''),
+        '🔒 Deposit: Rp 700.000',
+        '💵 *Total Bayar (termasuk deposit): ' + formatRp(total) + '*',
+        '━━━━━━━━━━━━━━━━━━━',
+        'Mohon konfirmasi pesanan saya. Terima kasih! 🙏'
+      ].filter(Boolean).join('\n');
+
+      const waLink = document.getElementById('btn-wa-admin');
+      if (waLink) waLink.href = 'https://wa.me/6281210846420?text=' + encodeURIComponent(waMsg);
+
+      document.getElementById('main-form').style.display = 'none';
+      document.getElementById('success-screen').style.display = 'block';
+      window.scrollTo(0,0);
+    } else {
+      alert('Gagal: ' + (data.message || 'Terjadi kesalahan'));
+      btn.disabled = false;
+      btn.innerHTML = '<span>🚀</span> Kirim Pesanan';
+    }
+  })
+  .catch(err => {
+    alert('Terjadi kesalahan koneksi, coba lagi.');
+    btn.disabled = false;
+    btn.innerHTML = '<span>🚀</span> Kirim Pesanan';
+  });
+}
+</script>
+</body>
+</html>

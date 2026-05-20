@@ -517,6 +517,14 @@
                                 </button>
                             </li>
                         <?php endif; ?>
+                        <?php if (!$_isCli): ?>
+                            <li class="nav-item mb-2">
+                                <button type="button" class="btn btn-shadow btn-secondary text-uppercase"
+                                    onclick="confirmDeleteRental(<?= $rental['rental_id'] ?>, '<?= esc($rental['invoice_number']) ?>')">
+                                    <i class="feather icon-trash-2 mr-1"></i> Hapus
+                                </button>
+                            </li>
+                        <?php endif; ?>
                         <?php if ($_canPerjanjian): ?>
                             <li class="nav-item mb-2">
                                 <a href="<?= site_url('erp/rentals/agreement/' . $rental['rental_id']) ?>" target="_blank" class="btn btn-shadow btn-secondary text-uppercase">
@@ -2038,4 +2046,46 @@
                 $('#docViewerModal').modal('hide');
             }
         });
+
+        function confirmDeleteRental(rentalId, invoiceNumber) {
+            if (!confirm('Hapus data rental ' + invoiceNumber + '?\n\nSemua data akan dihapus permanen. Lanjutkan?')) return;
+
+            const form = document.createElement('form');
+            form.method = 'POST';
+            form.action = '<?= site_url("erp/rentals/delete") ?>/' + rentalId;
+
+            const csrf = document.createElement('input');
+            csrf.type = 'hidden';
+            csrf.name = '<?= csrf_token() ?>';
+            csrf.value = '<?= csrf_hash() ?>';
+            form.appendChild(csrf);
+
+            const ajax = document.createElement('input');
+            ajax.type = 'hidden';
+            ajax.name = 'X-Requested-With';
+            ajax.value = 'XMLHttpRequest';
+            form.appendChild(ajax);
+
+            document.body.appendChild(form);
+
+            fetch(form.action, {
+                method: 'POST',
+                headers: { 'X-Requested-With': 'XMLHttpRequest' },
+                body: new FormData(form)
+            })
+            .then(r => r.json())
+            .then(data => {
+                document.body.removeChild(form);
+                if (data.success) {
+                    toastr.success('Data rental berhasil dihapus');
+                    setTimeout(() => { window.location.href = '<?= site_url("erp/rentals-list") ?>'; }, 1500);
+                } else {
+                    toastr.error('Gagal: ' + (data.message || 'Terjadi kesalahan'));
+                }
+            })
+            .catch(err => {
+                document.body.removeChild(form);
+                toastr.error('Gagal menghapus: ' + err.message);
+            });
+        }
     </script>

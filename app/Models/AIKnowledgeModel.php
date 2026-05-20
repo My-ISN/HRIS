@@ -27,9 +27,13 @@ class AIKnowledgeModel extends Model
     ];
 
     // -- Ambil semua knowledge aktif diformat untuk AI prompt --------------
-    public function getForPrompt(): string
+    public function getForPrompt(int $company_id = 0): string
     {
-        $rows = $this->where('aktif', 1)
+        $query = $this->where('aktif', 1);
+        if ($company_id) {
+            $query->where('company_id', $company_id);
+        }
+        $rows = $query
                      ->orderBy('kategori')
                      ->orderBy('judul')
                      ->findAll();
@@ -79,13 +83,14 @@ class AIKnowledgeModel extends Model
     }
 
     // -- Statistik ---------------------------------------------------------
-    public function getStats(): array
+    public function getStats(int $company_id = 0): array
     {
         $db = \Config\Database::connect();
+        $where = $company_id ? "WHERE aktif=1 AND company_id=$company_id" : "WHERE aktif=1";
         return [
-            'total'      => $this->countAll(),
-            'aktif'      => $this->where('aktif', 1)->countAllResults(),
-            'kategori'   => $db->query("SELECT COUNT(DISTINCT kategori) c FROM ai_knowledge WHERE aktif=1")->getRow()->c,
+            'total'    => $company_id ? $this->where('company_id', $company_id)->countAllResults() : $this->countAll(),
+            'aktif'    => $this->where('aktif', 1)->where('company_id', $company_id)->countAllResults(),
+            'kategori' => $db->query("SELECT COUNT(DISTINCT kategori) c FROM ai_knowledge $where")->getRow()->c,
         ];
     }
 }

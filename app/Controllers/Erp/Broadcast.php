@@ -87,8 +87,14 @@ class Broadcast extends BaseController
     // ─────────────────────────────────────────────────────────────────
     public function list()
     {
+        $session  = \Config\Services::session();
+        $usession = $session->get('sup_username');
+        $UsersModel = new UsersModel();
+        $user_info  = $UsersModel->where('user_id', $usession['sup_user_id'])->first();
+        $company_id = ($user_info['user_type'] == 'company') ? $user_info['user_id'] : $user_info['company_id'];
+
         $db   = \Config\Database::connect();
-        $rows = $db->query("SELECT * FROM ci_broadcast_config ORDER BY id ASC")->getResultArray();
+        $rows = $db->query("SELECT * FROM ci_broadcast_config WHERE company_id = ? ORDER BY id ASC", [$company_id])->getResultArray();
         return $this->response->setJSON($rows);
     }
 
@@ -97,18 +103,27 @@ class Broadcast extends BaseController
     // ─────────────────────────────────────────────────────────────────
     public function toggle()
     {
+        $session    = \Config\Services::session();
+        $usession   = $session->get('sup_username');
+        $UsersModel = new UsersModel();
+        $user_info  = $UsersModel->where('user_id', $usession['sup_user_id'])->first();
+        $company_id = ($user_info['user_type'] == 'company') ? $user_info['user_id'] : $user_info['company_id'];
+
         $db  = \Config\Database::connect();
         $id  = (int) $this->request->getPost('id');
         $val = (int) $this->request->getPost('is_active');
-        $db->query("UPDATE ci_broadcast_config SET is_active = ? WHERE id = ?", [$val, $id]);
+        $db->query("UPDATE ci_broadcast_config SET is_active = ? WHERE id = ? AND company_id = ?", [$val, $id, $company_id]);
         return $this->response->setJSON(['success' => true]);
     }
 
-    // ─────────────────────────────────────────────────────────────────
-    // API: update template + setting
-    // ─────────────────────────────────────────────────────────────────
     public function update()
     {
+        $session    = \Config\Services::session();
+        $usession   = $session->get('sup_username');
+        $UsersModel = new UsersModel();
+        $user_info  = $UsersModel->where('user_id', $usession['sup_user_id'])->first();
+        $company_id = ($user_info['user_type'] == 'company') ? $user_info['user_id'] : $user_info['company_id'];
+
         $db              = \Config\Database::connect();
         $id              = (int) $this->request->getPost('id');
         $template        = $this->request->getPost('template');
@@ -124,8 +139,8 @@ class Broadcast extends BaseController
         }
 
         $db->query(
-            "UPDATE ci_broadcast_config SET template=?, jam_kirim=?, penerima_type=?, penerima_custom=?, extra_config=? WHERE id=?",
-            [$template, $jam_kirim, $penerima_type, $penerima_custom, $extra, $id]
+            "UPDATE ci_broadcast_config SET template=?, jam_kirim=?, penerima_type=?, penerima_custom=?, extra_config=? WHERE id=? AND company_id=?",
+            [$template, $jam_kirim, $penerima_type, $penerima_custom, $extra, $id, $company_id]
         );
         return $this->response->setJSON(['success' => true]);
     }

@@ -176,33 +176,55 @@ $(document).ready(function() {
   });
 
   // ── Delete - pakai modal global dari modal_erp.php ─────────────────
+  var biayaKirimDeleteId = null;
+
   $(document).on('click', '.delete', function() {
-    var recordId = $(this).data('record-id');
+    biayaKirimDeleteId = $(this).data('record-id');
     // Set action form delete global
     $('#delete_record').attr('action', '<?= site_url("erp/types/delete_type") ?>');
     // Set _token di hidden field
-    $('#delete_record input[name="_token"]').val(recordId);
-    // Set token_type juga (dipakai sistem lama)
-    $('#token_type').val(recordId);
+    $('#delete_record input[name="_token"]').val(biayaKirimDeleteId);
+    $('#token_type').val(biayaKirimDeleteId);
     // Set type = delete_record
     if ($('#delete_record input[name="type"]').length === 0) {
       $('#delete_record').append('<input type="hidden" name="type" value="delete_record">');
+    } else {
+      $('#delete_record input[name="type"]').val('delete_record');
     }
-    // Intercept submit - reload DataTable setelah sukses
-    $('#delete_record').off('submit.biaya').on('submit.biaya', function(e) {
-      e.preventDefault();
-      $.post($(this).attr('action'), $(this).serialize(), function(res) {
+    // Tampilkan modal
+    $('.delete-modal').modal('show');
+  });
+
+  // Intercept tombol konfirmasi di modal SEBELUM submit
+  $(document).off('click.biayaConfirm').on('click.biayaConfirm', '.delete-modal .btn-primary', function(e) {
+    e.preventDefault();
+    e.stopImmediatePropagation();
+    var $btn = $(this);
+    $btn.prop('disabled', true).text('Menghapus...');
+
+    $.post(
+      '<?= site_url("erp/types/delete_type") ?>',
+      {
+        '_token'        : biayaKirimDeleteId,
+        'token_type'    : biayaKirimDeleteId,
+        'type'          : 'delete_record',
+        '<?= csrf_token() ?>' : '<?= csrf_hash() ?>'
+      },
+      function(res) {
         $('.delete-modal').modal('hide');
-        if (res.error && res.error !== '') {
+        $btn.prop('disabled', false).text('<?= lang("Main.xin_confirm_del") ?>');
+        if (res && res.error && res.error !== '') {
           toastr.error(res.error);
         } else {
           toastr.success('Data berhasil dihapus');
-          dt.ajax.reload(null, false);
+          if (typeof dt !== 'undefined') dt.ajax.reload(null, false);
         }
-      }, 'json').fail(function() {
-        // Jika AJAX gagal, submit form biasa
-        document.getElementById('delete_record').submit();
-      });
+      },
+      'json'
+    ).fail(function() {
+      $('.delete-modal').modal('hide');
+      $btn.prop('disabled', false).text('<?= lang("Main.xin_confirm_del") ?>');
+      toastr.error('Gagal menghapus, coba lagi.');
     });
   });
 

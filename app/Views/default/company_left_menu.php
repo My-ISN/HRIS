@@ -269,6 +269,7 @@ $setup_modules = unserialize($xin_com_system['setup_modules']);
     <ul class="pc-submenu">
       <li class="pc-item"> <a class="pc-link" href="<?= site_url('erp/ai'); ?>"><span class="pc-micon"><i data-feather="cpu"></i></span><span class="pc-mtext">AI Assistant</span></a></li>
       <li class="pc-item"> <a class="pc-link" href="<?= site_url('erp/bot-wa'); ?>"><span class="pc-micon"><i data-feather="message-square"></i></span><span class="pc-mtext">WhatsApp Bot</span></a></li>
+      <li class="pc-item"> <a class="pc-link" href="<?= site_url('broadcast'); ?>"><span class="pc-micon"><i data-feather="send"></i></span><span class="pc-mtext">Broadcast WA</span></a></li>
     </ul>
   </li>
   <li class="pc-item">
@@ -331,18 +332,6 @@ $setup_modules = unserialize($xin_com_system['setup_modules']);
   <li class="pc-item"> <a href="<?= site_url('erp/support-tickets'); ?>" class="pc-link"> <span class="pc-micon"><i data-feather="message-circle"></i></span><span class="pc-mtext">
         <?= lang('Dashboard.dashboard_helpdesk'); ?>
       </span> </a> </li>
-  <!-- Bugs -->
-  <li class="pc-item pc-hasmenu <?php if($path_url=='bugs' || $path_url=='bug_status') echo 'active pc-trigger';?>">
-    <a href="#!" class="pc-link">
-      <span class="pc-micon"><i data-feather="zap"></i></span>
-      <span class="pc-mtext"><?= lang('Bugs.xin_bugs'); ?></span>
-      <span class="pc-arrow"><i data-feather="chevron-right"></i></span>
-    </a>
-    <ul class="pc-submenu" <?php if($path_url=='bugs' || $path_url=='bug_status') echo 'style="display:block;"';?>>
-      <li class="pc-item <?php if($path_url=='bugs') echo 'active';?>"><a class="pc-link" href="<?= site_url('erp/bugs-list'); ?>"><?= lang('Bugs.xin_all_bugs'); ?></a></li>
-      <li class="pc-item <?php if($path_url=='bug_status') echo 'active';?>"><a class="pc-link" href="<?= site_url('erp/bug-status'); ?>"><?= lang('Bugs.xin_bug_statuses'); ?></a></li>
-    </ul>
-  </li>
   <!-- Invoices -->
   <li class="pc-item"><a href="<?= site_url('erp/invoices-list'); ?>" class="pc-link "><span class="pc-micon"><i data-feather="file-text"></i></span><span class="pc-mtext">
         <?= lang('Dashboard.xin_invoices_title'); ?>

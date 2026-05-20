@@ -462,9 +462,7 @@ class Finance extends BaseController
 			} else {
 				$account_name = '';
 			}
-			//$f_entity = $PayeesModel->where('entity_id', $r['entity_id'])->where('type', 'payer')->first();
-			// user info
-			$f_entity = $UsersModel->where('user_id', $r['entity_id'])->where('user_type', 'staff')->first();
+			$f_entity = $UsersModel->where('user_id', $r['entity_id'])->first();
 			if ($f_entity) {
 				$payer_name = $f_entity['first_name'] . ' ' . $f_entity['last_name'];
 			} else {
@@ -555,7 +553,7 @@ class Finance extends BaseController
 				$account_name = '';
 			}
 			//$f_entity = $PayeesModel->where('entity_id', $r['entity_id'])->where('type', 'payee')->first();
-			$f_entity = $UsersModel->where('user_id', $r['entity_id'])->where('user_type', 'staff')->first();
+			$f_entity = $UsersModel->where('user_id', $r['entity_id'])->first();
 			if ($f_entity) {
 				$payer_name = $f_entity['first_name'] . ' ' . $f_entity['last_name'];
 			} else {

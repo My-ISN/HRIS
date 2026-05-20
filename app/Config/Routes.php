@@ -3,7 +3,13 @@
 namespace Config;
 
 // Create a new instance of our RouteCollection class.
+
 $routes = Services::routes();
+
+// ── PUBLIC ROUTES (tanpa login) ──
+$routes->get('rental-public', 'RentalPublic::form', ['namespace' => 'App\\Controllers']);
+$routes->get('rental-public/form', 'RentalPublic::form', ['namespace' => 'App\\Controllers']);
+$routes->post('rental-public/submit', 'RentalPublic::submit', ['namespace' => 'App\\Controllers']);
 
 // Load the system's routing file first, so that the app and ENVIRONMENT
 // can override as needed.
@@ -206,7 +212,13 @@ $routes->match(['get', 'post'], 'erp/roles/add_role/', 'Roles::add_role', ['name
 $routes->match(['get', 'post'], 'erp/roles/update_role/', 'Roles::update_role', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin', 'filter' => 'companyauth']);
 $routes->match(['get', 'post'], 'erp/roles/delete_role/', 'Roles::delete_role', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin', 'filter' => 'companyauth']);
 $routes->get('erp/roles/read_role', 'Roles::read_role', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->get('erp/roles/staff_roles_list', 'Roles::staff_roles_list', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
 //2: Assets
+$routes->get('erp/roles/get_presets', 'Roles::get_presets', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->post('erp/roles/save_preset', 'Roles::save_preset', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->post('erp/roles/delete_preset', 'Roles::delete_preset', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->post('erp/roles/update_preset', 'Roles::update_preset', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->get('erp/users/roles_list', 'Users::roles_list', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
 $routes->get('erp/assets-list/', 'Assets::index', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin', 'filter' => 'companyauth']);
 $routes->get('erp/asset-view/(:segment)', 'Assets::asset_view', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin', 'filter' => 'companyauth']);
 $routes->match(['get', 'post'], 'erp/assets/assets_list/', 'Assets::assets_list', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin', 'filter' => 'companyauth']);
@@ -234,6 +246,8 @@ $routes->get('erp/training-skills/', 'Types::training_type', ['namespace' => 'Ap
 $routes->get('erp/case-type/', 'Types::case_type', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
 $routes->get('erp/tax-type/', 'Types::tax_type', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
 $routes->get('erp/tax-type-aja/', 'Typess::tax_type', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->get('erp/types/delete_type/(:segment)', 'Types::delete_type/$1', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->post('erp/types/delete_type', 'Types::delete_type', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
 $routes->get('erp/jobs-categories/', 'Types::jobs_categories', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
 $routes->get('erp/customers-group/', 'Types::customers_group', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
 $routes->get('erp/products-category/', 'Types::product_category', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
@@ -337,6 +351,17 @@ $routes->get('erp/employee-exit/', 'Leaving::index', ['namespace' => 'App\Contro
 $routes->get('erp/upload-files/', 'Documents::upload_files', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
 $routes->get('erp/official-documents/', 'Documents::official_documents', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
 $routes->get('erp/expired-documents/', 'Documents::expired_documents', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->get('erp/documents/system_documents_list/(:any)', 'Documents::system_documents_list/$1', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->get('erp/documents/system_documents_list', 'Documents::system_documents_list', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->get('erp/documents/official_documents_list', 'Documents::official_documents_list', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->get('erp/documents/read_document', 'Documents::read_document', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->get('erp/documents/read_official_document', 'Documents::read_official_document', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->match(['get','post'], 'erp/documents/add_document', 'Documents::add_document', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->match(['get','post'], 'erp/documents/update_document', 'Documents::update_document', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->match(['get','post'], 'erp/documents/delete_document', 'Documents::delete_document', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->match(['get','post'], 'erp/documents/add_official_document', 'Documents::add_official_document', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->match(['get','post'], 'erp/documents/update_official_document', 'Documents::update_official_document', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->match(['get','post'], 'erp/documents/delete_official_document', 'Documents::delete_official_document', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
 // warning
 $routes->get('erp/disciplinary-cases/', 'Warning::index', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
 // tickets
@@ -344,26 +369,6 @@ $routes->get('erp/support-tickets/', 'Tickets::tickets_page', ['namespace' => 'A
 $routes->get('erp/create-ticket/', 'Tickets::create_ticket', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
 $routes->get('erp/helpdesk-dashboard/', 'Tickets::helpdesk_dashboard', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
 $routes->get('erp/ticket-view/(:segment)', 'Tickets::ticket_details', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
-// bugs
-$routes->get('erp/bugs/create-tables', 'Bugs::create_tables', ['namespace' => 'App\Controllers\Erp']);
-$routes->get('erp/bugs-list/', 'Bugs::index', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
-$routes->get('erp/bug-status/', 'Bugs::bug_status', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
-$routes->get('erp/bugs/bugs_list', 'Bugs::bugs_list', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
-$routes->get('erp/bugs/bug_status_list', 'Bugs::bug_status_list', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
-$routes->get('erp/bugs/read_bug', 'Bugs::read_bug', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
-$routes->get('erp/bugs/read_bug_status', 'Bugs::read_bug_status', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
-$routes->post('erp/bugs/add_bug', 'Bugs::add_bug', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
-$routes->post('erp/bugs/update_bug', 'Bugs::update_bug', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
-$routes->post('erp/bugs/delete_bug', 'Bugs::delete_bug', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
-$routes->post('erp/bugs/add_bug_status', 'Bugs::add_bug_status', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
-$routes->post('erp/bugs/update_bug_status', 'Bugs::update_bug_status', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
-$routes->post('erp/bugs/delete_bug_status', 'Bugs::delete_bug_status', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
-$routes->get('erp/bugs/dialog_bug', 'Bugs::dialog_bug', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
-$routes->get('erp/bugs/dialog_bug_status', 'Bugs::dialog_bug_status', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
-$routes->post('erp/bugs/add_comment', 'Bugs::add_comment', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
-$routes->post('erp/bugs/delete_comment', 'Bugs::delete_comment', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
-$routes->post('erp/bugs/add_attachment', 'Bugs::add_attachment', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
-$routes->post('erp/bugs/delete_attachment', 'Bugs::delete_attachment', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
 // training
 $routes->get('erp/training-sessions/', 'Training::index', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
 $routes->get('erp/training-details/(:segment)', 'Training::training_details', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
@@ -421,6 +426,11 @@ $routes->get('erp/receivable', 'Receivable::index', ['namespace' => 'App\Control
 $routes->get('erp/receivable/receivable_list', 'Receivable::receivable_list', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
 
 $routes->get('erp/visitors-list/', 'Visitors::index', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->get('erp/visitors/visitors_list', 'Visitors::visitors_list', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->get('erp/visitors/read_visitor', 'Visitors::read_visitor', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->match(['get','post'], 'erp/visitors/add_visitor', 'Visitors::add_visitor', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->match(['get','post'], 'erp/visitors/update_visitor', 'Visitors::update_visitor', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->match(['get','post'], 'erp/visitors/delete_visitor', 'Visitors::delete_visitor', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
 // todo
 $routes->get('erp/todo-list/', 'Todo::index', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
 $routes->get('erp/todo/calendar', 'Todo::calendar', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
@@ -596,6 +606,7 @@ $routes->get('erp/projects-calendar/', 'Projects::projects_calendar', ['namespac
 $routes->get('erp/projects-scrum-board/', 'Projects::projects_scrum_board', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
 $routes->get('erp/project-detail/(:segment)', 'Projects::project_details', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
 $routes->get('erp/projects-grid/', 'Projects::projects_grid', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->get('erp/projects/get_project_members', 'Projectss::get_project_members', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
 // projects||Clients
 $routes->get('erp/my-projects-list/', 'Projects::projects_client', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
 $routes->get('erp/project-details/(:segment)', 'Projects::client_project_details', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
@@ -618,6 +629,7 @@ $routes->get('erp/rentals/download-invoice/(:num)', 'RentalController::download_
 $routes->get('erp/rentals/invoice/(:num)', 'RentalController::invoice/$1', ['namespace' => 'App\Controllers\Erp']);
 $routes->get('erp/invoices/download-pdf/(:any)', 'Invoices::download_pdf/$1', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
 $routes->get('erp/rentals/detail/(:num)', 'RentalController::detail/$1', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->post('erp/rentals/delete/(:num)', 'RentalController::deleteRental/$1', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
 $routes->get('erp/rentals/handover/(:num)', 'RentalController::handover/$1', ['namespace' => 'App\Controllers\Erp']);
 $routes->get('erp/rentals/agreement/(:num)', 'RentalController::agreement/$1', ['namespace' => 'App\Controllers\Erp']);
 $routes->get('erp/rentals/sp1/(:num)', 'RentalController::sp1/$1', ['namespace' => 'App\\Controllers\\Erp']);

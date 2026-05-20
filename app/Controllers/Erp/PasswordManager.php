@@ -50,8 +50,9 @@ class PasswordManager extends BaseController
         $data['breadcrumbs'] = 'Accounts';
         $data['path_url'] = 'accounts_list'; // Used by JS for active menu highlights
 
-        // Fetch Accounts Data directly to pass to view
-        $data['all_accounts'] = $this->AccountModel->orderBy('id_acc', 'ASC')->findAll();
+        // Fetch Accounts Data filtered by company
+        $company_id = ($user_info['user_type'] == 'company') ? $user_info['user_id'] : $user_info['company_id'];
+        $data['all_accounts'] = $this->AccountModel->where('company_id', $company_id)->orderBy('id_acc', 'ASC')->findAll();
 
         $data['subview'] = view('erp/passwords/account_list', $data);
         return view('erp/layout/layout_main', $data);
@@ -81,14 +82,16 @@ class PasswordManager extends BaseController
 
         // Fetch Services Data WITH Account Name (JOIN)
         // We join 'account' so we can show the account Name instead of just id_acc
+        $company_id = ($user_info['user_type'] == 'company') ? $user_info['user_id'] : $user_info['company_id'];
+
         $data['all_services'] = $this->ServicesModel
             ->select('services.*, account.name as account_name')
             ->join('account', 'account.id_acc = services.id_acc', 'left')
+            ->where('account.company_id', $company_id)
             ->orderBy('services.id_service', 'ASC')
             ->findAll();
 
-        // ADD THIS NEW LINE:
-        $data['all_accounts'] = $this->AccountModel->orderBy('name', 'ASC')->findAll();
+        $data['all_accounts'] = $this->AccountModel->where('company_id', $company_id)->orderBy('name', 'ASC')->findAll();
 
         $data['subview'] = view('erp/passwords/services_list', $data);
         return view('erp/layout/layout_main', $data);
@@ -100,8 +103,10 @@ class PasswordManager extends BaseController
     public function add_account()
     {
         $name = $this->request->getPost('name');
+        $user_info = $this->UsersModel->where('user_id', $this->usession['sup_user_id'])->first();
+        $company_id = ($user_info['user_type'] == 'company') ? $user_info['user_id'] : $user_info['company_id'];
         if (!empty($name)) {
-            $this->AccountModel->insert(['name' => $name]);
+            $this->AccountModel->insert(['name' => $name, 'company_id' => $company_id]);
         }
         return redirect()->to(site_url('erp/password-account-list'));
     }

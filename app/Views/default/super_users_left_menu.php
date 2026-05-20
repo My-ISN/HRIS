@@ -63,6 +63,19 @@ $xin_system = $SystemModel->where('setting_id', 1)->first();
   <li class="pc-item"><a href="<?= site_url('erp/currency-converter');?>" class="pc-link "><span class="pc-micon"><i data-feather="pocket"></i></span><span class="pc-mtext">
     <?= lang('Main.xin_currency_converter');?>
     </span></a></li>
+  <!-- AI Bots -->
+  <li class="pc-item pc-hasmenu">
+    <a href="#" class="pc-link sidenav-toggle">
+      <span class="pc-micon"><i data-feather="zap"></i></span>
+      <span class="pc-mtext">AI Bots</span>
+      <span class="pc-arrow"><i data-feather="chevron-right"></i></span>
+    </a>
+    <ul class="pc-submenu">
+      <li class="pc-item"><a class="pc-link" href="<?= site_url('erp/ai'); ?>"><span class="pc-micon"><i data-feather="cpu"></i></span><span class="pc-mtext">AI Assistant</span></a></li>
+      <li class="pc-item"><a class="pc-link" href="<?= site_url('erp/bot-wa'); ?>"><span class="pc-micon"><i data-feather="message-square"></i></span><span class="pc-mtext">WhatsApp Bot</span></a></li>
+      <li class="pc-item"><a class="pc-link" href="<?= site_url('broadcast'); ?>"><span class="pc-micon"><i data-feather="send"></i></span><span class="pc-mtext">Broadcast WA</span></a></li>
+    </ul>
+  </li>
   <!-- Database Backup -->
   <li class="pc-item"><a href="<?= site_url('erp/system-backup');?>" class="pc-link "><span class="pc-micon"><i data-feather="download-cloud"></i></span><span class="pc-mtext">
     <?= lang('Main.header_db_log');?>

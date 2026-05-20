@@ -7,20 +7,45 @@ use App\Models\SystemModel;
 
 class BotWA extends \App\Controllers\BaseController
 {
-    private string $configPath;
-
-    public function __construct()
+    private function getCompanyId(): int
     {
-        $this->configPath = FCPATH . '../../bot/bot_config.json';
+        $session    = \Config\Services::session();
+        $usession   = $session->get('sup_username');
+        $UsersModel = new UsersModel();
+        $user_info  = $UsersModel->where('user_id', $usession['sup_user_id'])->first();
+        return ($user_info['user_type'] == 'company') ? (int)$user_info['user_id'] : (int)$user_info['company_id'];
     }
 
-    private function loadConfig(): array
+    private function loadConfig(int $company_id = 0): array
     {
-        if (!file_exists($this->configPath)) {
-            return $this->defaultConfig();
+        $db  = \Config\Database::connect();
+        $row = $db->table('ci_bot_wa_config')->where('company_id', $company_id)->get()->getRowArray();
+        if ($row && !empty($row['config_json'])) {
+            $cfg = json_decode($row['config_json'], true);
+            return $cfg ?? $this->defaultConfig();
         }
-        $cfg = json_decode(file_get_contents($this->configPath), true);
-        return $cfg ?? $this->defaultConfig();
+        return $this->defaultConfig();
+    }
+
+    private function saveConfig(array $cfg, int $company_id = 0): bool
+    {
+        $cfg['updated_at'] = date('Y-m-d H:i:s');
+        $db   = \Config\Database::connect();
+        $row  = $db->table('ci_bot_wa_config')->where('company_id', $company_id)->get()->getRowArray();
+        $json = json_encode($cfg, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+        if ($row) {
+            $result = $db->table('ci_bot_wa_config')->where('company_id', $company_id)->update(['config_json' => $json, 'updated_at' => date('Y-m-d H:i:s')]);
+        } else {
+            $result = $db->table('ci_bot_wa_config')->insert(['company_id' => $company_id, 'config_json' => $json, 'updated_at' => date('Y-m-d H:i:s')]);
+        }
+
+        // Sync ke bot_config.json agar webhook_wa.php bisa baca
+        $botConfigPath = FCPATH . '../../bot/bot_config.json';
+        if (is_writable(dirname($botConfigPath))) {
+            file_put_contents($botConfigPath, $json);
+        }
+
+        return (bool) $result;
     }
 
     private function defaultConfig(): array
@@ -34,29 +59,22 @@ class BotWA extends \App\Controllers\BaseController
                 'gemini'   => ['api_key' => '', 'model' => 'gemini-1.5-flash',      'endpoint' => 'https://generativelanguage.googleapis.com/v1/openai/chat/completions'],
                 'deepseek' => ['api_key' => '', 'model' => 'deepseek-chat',         'endpoint' => 'https://api.deepseek.com/v1/chat/completions'],
             ],
-            'wablas_token' => '',
-            'wablas_url'   => 'https://sby.wablas.com',
-            'wa_provider'  => 'wablas',
-            'fonnte_token' => '',
+            'wablas_token'        => '',
+            'wablas_url'          => 'https://sby.wablas.com',
+            'wablas_number'       => '',
+            'wa_provider'         => 'wablas',
+            'fonnte_token'        => '',
             'wa_cloud_token'      => '',
             'wa_phone_number_id'  => '',
             'wa_verify_token'     => 'hris2024bot',
-            'updated_at'   => '',
+            'updated_at'          => '',
         ];
-    }
-
-    private function saveConfig(array $cfg): bool
-    {
-        $cfg['updated_at'] = date('Y-m-d H:i:s');
-        $dir = dirname($this->configPath);
-        if (!is_dir($dir)) mkdir($dir, 0755, true);
-        return (bool) file_put_contents($this->configPath, json_encode($cfg, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES));
     }
 
     public function index()
     {
-        $session   = \Config\Services::session();
-        $usession  = $session->get('sup_username');
+        $session     = \Config\Services::session();
+        $usession    = $session->get('sup_username');
         $UsersModel  = new UsersModel();
         $SystemModel = new SystemModel();
 
@@ -69,13 +87,15 @@ class BotWA extends \App\Controllers\BaseController
             return redirect()->to(site_url('erp/desk'));
         }
 
+        $company_id = $this->getCompanyId();
         $xin_system = $SystemModel->where('setting_id', 1)->first();
-        $data['title']       = 'WhatsApp Bot | ' . $xin_system['application_name'];
-        $data['path_url']    = 'bot_wa';
-        $data['breadcrumbs'] = 'WhatsApp Bot';
-        $data['config']      = $this->loadConfig();
-        $data['debug_path']  = $this->configPath . ' | exists:' . (file_exists($this->configPath) ? 'YES' : 'NO') . ' | writable:' . (is_writable($this->configPath) ? 'YES' : 'NO');
-        $data['config_writable'] = is_writable(dirname($this->configPath)) || is_writable($this->configPath);
+
+        $data['title']           = 'WhatsApp Bot | ' . $xin_system['application_name'];
+        $data['path_url']        = 'bot_wa';
+        $data['breadcrumbs']     = 'WhatsApp Bot';
+        $data['config']          = $this->loadConfig($company_id);
+        $data['config_writable'] = true;
+        $data['debug_path']      = 'DB: ci_bot_wa_config | company_id=' . $company_id;
 
         $data['subview'] = view('erp/bot/bot_wa', $data);
         return view('erp/layout/layout_main', $data);
@@ -83,8 +103,8 @@ class BotWA extends \App\Controllers\BaseController
 
     public function save()
     {
-        $session  = \Config\Services::session();
-        $usession = $session->get('sup_username');
+        $session    = \Config\Services::session();
+        $usession   = $session->get('sup_username');
         $UsersModel = new UsersModel();
 
         if (!$session->has('sup_username')) {
@@ -95,55 +115,48 @@ class BotWA extends \App\Controllers\BaseController
             return $this->response->setJSON(['error' => 'Unauthorized']);
         }
 
-        $request = \Config\Services::request();
-        $cfg     = $this->loadConfig();
+        $company_id = $this->getCompanyId();
+        $request    = \Config\Services::request();
+        $cfg        = $this->loadConfig($company_id);
 
-        // -- Trial only save --
+        // Trial only
         if ($request->getPost('trial_only') === '1') {
             $cfg['trial_mode'] = $request->getPost('trial_mode') === '1';
             $numbersJson = $request->getPost('trial_numbers_json');
             if ($numbersJson !== null) {
                 $numbers = json_decode($numbersJson, true);
-                $cfg['trial_numbers'] = is_array($numbers)
-                    ? array_values(array_filter(array_map('trim', $numbers)))
-                    : [];
+                $cfg['trial_numbers'] = is_array($numbers) ? array_values(array_filter(array_map('trim', $numbers))) : [];
             }
-            if ($this->saveConfig($cfg)) {
-                return $this->response->setJSON(['success' => true, 'message' => 'Trial config disimpan.']);
-            }
-            return $this->response->setJSON(['error' => 'Gagal menyimpan.']);
+            return $this->saveConfig($cfg, $company_id)
+                ? $this->response->setJSON(['success' => true, 'message' => 'Trial config disimpan.'])
+                : $this->response->setJSON(['error' => 'Gagal menyimpan.']);
         }
 
-        // -- Blacklist only save --
+        // Blacklist only
         if ($request->getPost('blacklist_only') === '1') {
             $numbersJson = $request->getPost('blacklist_numbers_json');
             if ($numbersJson !== null) {
                 $numbers = json_decode($numbersJson, true);
-                $cfg['blacklist_numbers'] = is_array($numbers)
-                    ? array_values(array_filter(array_map('trim', $numbers)))
-                    : [];
+                $cfg['blacklist_numbers'] = is_array($numbers) ? array_values(array_filter(array_map('trim', $numbers))) : [];
             }
-            if ($this->saveConfig($cfg)) {
-                return $this->response->setJSON(['success' => true, 'message' => 'Blacklist disimpan.']);
-            }
-            return $this->response->setJSON(['error' => 'Gagal menyimpan.']);
+            return $this->saveConfig($cfg, $company_id)
+                ? $this->response->setJSON(['success' => true, 'message' => 'Blacklist disimpan.'])
+                : $this->response->setJSON(['error' => 'Gagal menyimpan.']);
         }
 
-        // -- Prompt only save --
+        // Prompt only
         if ($request->getPost('prompt_only') === '1') {
             $prompt = $request->getPost('system_prompt');
             if ($prompt !== null) $cfg['system_prompt'] = trim($prompt);
-            if ($this->saveConfig($cfg)) {
-                return $this->response->setJSON(['success' => true, 'message' => 'System prompt disimpan.']);
-            }
-            return $this->response->setJSON(['error' => 'Gagal menyimpan.']);
+            return $this->saveConfig($cfg, $company_id)
+                ? $this->response->setJSON(['success' => true, 'message' => 'System prompt disimpan.'])
+                : $this->response->setJSON(['error' => 'Gagal menyimpan.']);
         }
 
-        // -- Full config save --
+        // Full config
         $cfg['bot_active'] = $request->getPost('bot_active') === '1';
         $cfg['provider']   = $request->getPost('provider') ?? $cfg['provider'];
 
-        // FIX: tambah deepseek
         foreach (['groq', 'openai', 'gemini', 'deepseek'] as $prov) {
             $key      = $request->getPost("api_key_{$prov}");
             $model    = $request->getPost("model_{$prov}");
@@ -155,10 +168,11 @@ class BotWA extends \App\Controllers\BaseController
 
         $wToken = $request->getPost('wablas_token');
         $wUrl   = $request->getPost('wablas_url');
-        if ($wToken !== null) $cfg['wablas_token'] = trim($wToken);
-        if ($wUrl   !== null) $cfg['wablas_url']   = trim($wUrl);
+        $wNum   = $request->getPost('wablas_number');
+        if ($wToken !== null) $cfg['wablas_token']  = trim($wToken);
+        if ($wUrl   !== null) $cfg['wablas_url']    = trim($wUrl);
+        if ($wNum   !== null) $cfg['wablas_number'] = trim($wNum);
 
-        // WA provider selector + additional providers
         $waProvider = $request->getPost('wa_provider');
         if ($waProvider !== null) $cfg['wa_provider'] = trim($waProvider);
 
@@ -177,17 +191,15 @@ class BotWA extends \App\Controllers\BaseController
         $prompt = $request->getPost('system_prompt');
         if ($prompt !== null) $cfg['system_prompt'] = trim($prompt);
 
-        if ($this->saveConfig($cfg)) {
-            return $this->response->setJSON(['success' => true, 'message' => 'Konfigurasi disimpan.']);
-        } else {
-            return $this->response->setJSON(['error' => 'Gagal menyimpan. Cek permission file bot_config.json.']);
-        }
+        return $this->saveConfig($cfg, $company_id)
+            ? $this->response->setJSON(['success' => true, 'message' => 'Konfigurasi disimpan.'])
+            : $this->response->setJSON(['error' => 'Gagal menyimpan ke database.']);
     }
 
     public function savetrial()
     {
-        $session  = \Config\Services::session();
-        $usession = $session->get('sup_username');
+        $session    = \Config\Services::session();
+        $usession   = $session->get('sup_username');
         $UsersModel = new UsersModel();
 
         if (!$session->has('sup_username')) {
@@ -198,29 +210,26 @@ class BotWA extends \App\Controllers\BaseController
             return $this->response->setJSON(['error' => 'Unauthorized']);
         }
 
-        $request = \Config\Services::request();
-        $cfg = $this->loadConfig();
+        $company_id  = $this->getCompanyId();
+        $request     = \Config\Services::request();
+        $cfg         = $this->loadConfig($company_id);
 
         $cfg['trial_mode'] = $request->getPost('trial_mode') === '1';
-
         $numbersJson = $request->getPost('trial_numbers_json');
         if ($numbersJson !== null) {
             $numbers = json_decode($numbersJson, true);
-            $cfg['trial_numbers'] = is_array($numbers)
-                ? array_values(array_filter(array_map('trim', $numbers)))
-                : [];
+            $cfg['trial_numbers'] = is_array($numbers) ? array_values(array_filter(array_map('trim', $numbers))) : [];
         }
 
-        if ($this->saveConfig($cfg)) {
-            return $this->response->setJSON(['success' => true, 'message' => 'Trial config disimpan.']);
-        }
-        return $this->response->setJSON(['error' => 'Gagal menyimpan.']);
+        return $this->saveConfig($cfg, $company_id)
+            ? $this->response->setJSON(['success' => true, 'message' => 'Trial config disimpan.'])
+            : $this->response->setJSON(['error' => 'Gagal menyimpan.']);
     }
 
     public function toggle()
     {
-        $session  = \Config\Services::session();
-        $usession = $session->get('sup_username');
+        $session    = \Config\Services::session();
+        $usession   = $session->get('sup_username');
         $UsersModel = new UsersModel();
 
         if (!$session->has('sup_username')) {
@@ -231,10 +240,11 @@ class BotWA extends \App\Controllers\BaseController
             return $this->response->setJSON(['error' => 'Unauthorized']);
         }
 
-        $cfg = $this->loadConfig();
+        $company_id        = $this->getCompanyId();
+        $cfg               = $this->loadConfig($company_id);
         $cfg['bot_active'] = !$cfg['bot_active'];
 
-        if ($this->saveConfig($cfg)) {
+        if ($this->saveConfig($cfg, $company_id)) {
             return $this->response->setJSON([
                 'success'    => true,
                 'bot_active' => $cfg['bot_active'],

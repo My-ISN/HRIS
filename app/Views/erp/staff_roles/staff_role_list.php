@@ -203,7 +203,7 @@ $get_animate = '';
     </div>
   </div>
 </div>
-<<<<<<< HEAD
+
 
 <!-- Delete Modal -->
 <div class="modal fade delete-modal" tabindex="-1" role="dialog">

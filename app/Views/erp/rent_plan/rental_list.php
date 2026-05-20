@@ -93,10 +93,10 @@ if ($_uinf['user_type'] == 'customer') {
 
 } else {
   // Company: lihat semua data
-  $rentals           = $RentalModel->where('status', 'new')->orderBy('created_at', 'DESC')->findAll();
-  $rentals_completed = $RentalModel->where('status', 'completed')->orderBy('created_at', 'DESC')->findAll();
-  $rentals_masalah   = $RentalModel->where('status', 'masalah')->orderBy('created_at', 'DESC')->findAll();
-  $rentals_pending   = $RentalModel->where('status', 'pending')->orderBy('created_at', 'DESC')->findAll();
+  $rentals           = $RentalModel->where('status', 'new')->orderBy('(invoice_due_date >= CURDATE()) DESC, invoice_due_date ASC', false)->findAll();
+  $rentals_completed = $RentalModel->where('status', 'completed')->orderBy('(invoice_due_date >= CURDATE()) DESC, invoice_due_date ASC', false)->findAll();
+  $rentals_masalah   = $RentalModel->where('status', 'masalah')->orderBy('(invoice_due_date >= CURDATE()) DESC, invoice_due_date ASC', false)->findAll();
+  $rentals_pending   = $RentalModel->where('status', 'pending')->orderBy('(invoice_due_date >= CURDATE()) DESC, invoice_due_date ASC', false)->findAll();
   $total_rentals = $RentalModel->countAllResults();
   $pending       = $RentalModel->where('status', 'pending')->countAllResults();
   $confirmed     = $RentalModel->where('status', 'confirmed')->countAllResults();
@@ -416,22 +416,25 @@ $jaminan = $ConstantsModel
                   $inv_r = $db_rl->table('ci_invoices')->where('rental_id', $r['rental_id'])->get()->getRow();
                   if ($inv_r && $inv_r->grand_total > 0) $total_harga_r = (int)$inv_r->grand_total;
               }
+              if ($total_harga_r <= 0 && !empty($r['harga_harian'])) {
+                  $total_harga_r = (int)$r['harga_harian'] * max(1, (int)$r['lama_sewa']);
+              }
               $cust_raw  = !empty($r['renter_id']) ? $UsersModel->find($r['renter_id']) : null;
               $cust      = is_object($cust_raw) ? (array)$cust_raw : $cust_raw;
               $fileName  = $r['file_ktp'] ?? '';
               $placeholder = base_url('assets/images/placeholder.png');
-              if ($cust)                               { $client_name = esc($cust['first_name'] . ' ' . $cust['last_name']); }
-              elseif (!empty($r['nama_pribadi']))      { $client_name = esc($r['nama_pribadi']); }
-              elseif (!empty($r['nama_perusahaan']))   { $client_name = esc($r['nama_perusahaan']); }
-              elseif (!empty($r['id_customer_native'])){ $client_name = esc($r['id_customer_native']); }
+              if (!empty($r['nama_pribadi']))          { $client_name = strtoupper(esc($r['nama_pribadi'])); }
+              elseif (!empty($r['nama_perusahaan']))   { $client_name = strtoupper(esc($r['nama_perusahaan'])); }
+              elseif ($cust)                           { $client_name = strtoupper(esc($cust['first_name'] . ' ' . $cust['last_name'])); }
+              elseif (!empty($r['id_customer_native'])){ $client_name = strtoupper(esc($r['id_customer_native'])); }
               else                                     { $client_name = '-'; }
               $dueDate = new \DateTime(!empty($r['invoice_due_date']) ? $r['invoice_due_date'] : 'now');
               $today   = new \DateTime('today');
               $diff    = $today->diff($dueDate);
               $days    = $diff->invert ? -$diff->days : $diff->days;
-              if ($days > 0) { $sisaket = $days . ' hari | ' . $dueDate->format('d/m/Y'); }
-              elseif ($days === 0) { $sisaket = 'Hari ini | ' . $dueDate->format('d/m/Y'); }
-              else { $sisaket = abs($days).' hari telat | ' . $dueDate->format('d/m/Y'); }
+              if ($days > 0) { $sisaket = $days . ' hari | ' . $dueDate->format('d/m/Y'); $sisa_color = $days <= 3 ? 'danger' : ($days <= 7 ? 'warning' : 'secondary'); }
+              elseif ($days === 0) { $sisaket = 'Hari ini | ' . $dueDate->format('d/m/Y'); $sisa_color = 'danger'; }
+              else { $sisaket = abs($days).' hari telat | ' . $dueDate->format('d/m/Y'); $sisa_color = 'danger'; }
               $boxColor = '#333'; $boxBg = '#f8f9fa'; $boxIcon = '';
               $bayar   = $r['status_pembayaran'] ?? 'belum';
               $rak     = (int)($r['rak'] ?? 0);
@@ -478,7 +481,7 @@ $jaminan = $ConstantsModel
               </td>
               <!-- ── Sisa Hari Cell ── -->
               <td style="min-width:130px;padding:10px 12px;">
-                <span class="badge badge-light text-dark border" style="font-size:11px;"><?= $sisaket ?></span>
+                <span class="badge badge-<?= $sisa_color ?? 'secondary' ?>" style="font-size:11px;"><?= $sisaket ?></span>
               </td>
               <!-- ── Harga Cell ── -->
               <td style="min-width:140px;padding:10px 12px;">
@@ -575,23 +578,26 @@ $jaminan = $ConstantsModel
                   $inv_x = $db_rl->table('ci_invoices')->where('rental_id', $r['rental_id'])->get()->getRow();
                   if ($inv_x && $inv_x->grand_total > 0) $total_harga_x = (int)$inv_x->grand_total;
               }
+              if ($total_harga_x <= 0 && !empty($r['harga_harian'])) {
+                  $total_harga_x = (int)$r['harga_harian'] * max(1, (int)$r['lama_sewa']);
+              }
               $cust_x_raw  = !empty($r['renter_id']) ? $UsersModel->find($r['renter_id']) : null;
               $cust_x      = is_object($cust_x_raw) ? (array)$cust_x_raw : $cust_x_raw;
               $fileName_x  = $r['file_ktp'] ?? '';
               $ph_x        = base_url('assets/images/placeholder.png');
               $avatar_x    = !empty($fileName_x) ? site_url('uploads/rentals/'.$fileName_x) : $ph_x;
-              if ($cust_x)                                { $cname = esc($cust_x['first_name'].' '.$cust_x['last_name']); }
-              elseif (!empty($r['nama_pribadi']))         { $cname = esc($r['nama_pribadi']); }
-              elseif (!empty($r['nama_perusahaan']))      { $cname = esc($r['nama_perusahaan']); }
-              elseif (!empty($r['id_customer_native']))   { $cname = esc($r['id_customer_native']); }
+              if (!empty($r['nama_pribadi']))             { $cname = strtoupper(esc($r['nama_pribadi'])); }
+              elseif (!empty($r['nama_perusahaan']))      { $cname = strtoupper(esc($r['nama_perusahaan'])); }
+              elseif ($cust_x)                            { $cname = strtoupper(esc($cust_x['first_name'].' '.$cust_x['last_name'])); }
+              elseif (!empty($r['id_customer_native']))   { $cname = strtoupper(esc($r['id_customer_native'])); }
               else                                        { $cname = '-'; }
               $dueDate_x = new \DateTime(!empty($r['invoice_due_date']) ? $r['invoice_due_date'] : 'now');
               $today_x   = new \DateTime('today');
               $diff_x    = $today_x->diff($dueDate_x);
               $days_x    = $diff_x->invert ? -$diff_x->days : $diff_x->days;
-              if ($days_x > 0) { $sisa_x='+'.$days_x.' hari | ' . $dueDate_x->format('d/m/Y'); }
-              elseif ($days_x === 0) { $sisa_x='Hari ini | ' . $dueDate_x->format('d/m/Y'); }
-              else { $sisa_x=abs($days_x).' hari telat | ' . $dueDate_x->format('d/m/Y'); }
+              if ($days_x > 0) { $sisa_x='+'.$days_x.' hari | ' . $dueDate_x->format('d/m/Y'); $sisa_color_x = $days_x <= 3 ? 'danger' : ($days_x <= 7 ? 'warning' : 'secondary'); }
+              elseif ($days_x === 0) { $sisa_x='Hari ini | ' . $dueDate_x->format('d/m/Y'); $sisa_color_x = 'danger'; }
+              else { $sisa_x=abs($days_x).' hari telat | ' . $dueDate_x->format('d/m/Y'); $sisa_color_x = 'danger'; }
               $bc='#333'; $bg='#f8f9fa';
               $bayar_x   = $r['status_pembayaran'] ?? 'belum';
               $denda_x   = $r['status_denda']      ?? 'no';
@@ -621,7 +627,7 @@ $jaminan = $ConstantsModel
                 </div>
               </td>
               <td style="min-width:110px;">
-                <span class="badge badge-light text-dark border" style="font-size:11px;"><?= $sisa_x ?></span>
+                <span class="badge badge-<?= $sisa_color_x ?? 'secondary' ?>" style="font-size:11px;"><?= $sisa_x ?></span>
               </td>
               <td style="min-width:120px;padding:8px 12px;">
                 <div style="font-weight:700;font-size:12px;">Rp <?= number_format($total_harga_x, 0, ',', '.') ?></div>
@@ -701,14 +707,17 @@ $jaminan = $ConstantsModel
                   $inv_m = $db_rl->table('ci_invoices')->where('rental_id', $r['rental_id'])->get()->getRow();
                   if ($inv_m && $inv_m->grand_total > 0) $total_harga_m = (int)$inv_m->grand_total;
               }
+              if ($total_harga_m <= 0 && !empty($r['harga_harian'])) {
+                  $total_harga_m = (int)$r['harga_harian'] * max(1, (int)$r['lama_sewa']);
+              }
               $cust_raw  = !empty($r['renter_id']) ? $UsersModel->find($r['renter_id']) : null;
               $cust      = is_object($cust_raw) ? (array)$cust_raw : $cust_raw;
               $fileName  = $r['file_ktp'] ?? '';
               $placeholder = base_url('assets/images/placeholder.png');
-              if ($cust)                              { $client_name = esc($cust['first_name'] . ' ' . $cust['last_name']); }
-              elseif (!empty($r['nama_pribadi']))     { $client_name = esc($r['nama_pribadi']); }
-              elseif (!empty($r['nama_perusahaan'])) { $client_name = esc($r['nama_perusahaan']); }
-              elseif (!empty($r['id_customer_native'])){ $client_name = esc($r['id_customer_native']); }
+              if (!empty($r['nama_pribadi']))     { $client_name = strtoupper(esc($r['nama_pribadi'])); }
+              elseif (!empty($r['nama_perusahaan']))  { $client_name = strtoupper(esc($r['nama_perusahaan'])); }
+              elseif ($cust)                          { $client_name = strtoupper(esc($cust['first_name'] . ' ' . $cust['last_name'])); }
+              elseif (!empty($r['id_customer_native'])){ $client_name = strtoupper(esc($r['id_customer_native'])); }
               else                                    { $client_name = '-'; }
               $dueDate = new \DateTime(!empty($r['invoice_due_date']) ? $r['invoice_due_date'] : 'now');
               $today   = new \DateTime('today');
@@ -745,7 +754,7 @@ $jaminan = $ConstantsModel
                 </div>
               </td>
               <td style="min-width:110px;">
-                <span class="badge badge-light text-dark border" style="font-size:11px;"><?= $sisaket ?></span>
+                <span class="badge badge-<?= $sisa_color ?? 'secondary' ?>" style="font-size:11px;"><?= $sisaket ?></span>
               </td>
               <td style="min-width:140px;padding:10px 12px;">
                 <div style="font-weight:700;font-size:12px;">Rp <?= number_format($total_harga_m, 0, ',', '.') ?></div>
@@ -837,14 +846,17 @@ $jaminan = $ConstantsModel
                   $inv_c = $db_rl->table('ci_invoices')->where('rental_id', $r['rental_id'])->get()->getRow();
                   if ($inv_c && $inv_c->grand_total > 0) $total_harga_c = (int)$inv_c->grand_total;
               }
+              if ($total_harga_c <= 0 && !empty($r['harga_harian'])) {
+                  $total_harga_c = (int)$r['harga_harian'] * max(1, (int)$r['lama_sewa']);
+              }
               $cust_raw  = !empty($r['renter_id']) ? $UsersModel->find($r['renter_id']) : null;
               $cust      = is_object($cust_raw) ? (array)$cust_raw : $cust_raw;
               $fileName  = $r['file_ktp'] ?? '';
               $placeholder = base_url('assets/images/placeholder.png');
-              if ($cust)                              { $client_name = esc($cust['first_name'] . ' ' . $cust['last_name']); }
-              elseif (!empty($r['nama_pribadi']))     { $client_name = esc($r['nama_pribadi']); }
-              elseif (!empty($r['nama_perusahaan'])) { $client_name = esc($r['nama_perusahaan']); }
-              elseif (!empty($r['id_customer_native'])){ $client_name = esc($r['id_customer_native']); }
+              if (!empty($r['nama_pribadi']))     { $client_name = strtoupper(esc($r['nama_pribadi'])); }
+              elseif (!empty($r['nama_perusahaan']))  { $client_name = strtoupper(esc($r['nama_perusahaan'])); }
+              elseif ($cust)                          { $client_name = strtoupper(esc($cust['first_name'] . ' ' . $cust['last_name'])); }
+              elseif (!empty($r['id_customer_native'])){ $client_name = strtoupper(esc($r['id_customer_native'])); }
               else                                    { $client_name = '-'; }
               $dueDate = new \DateTime(!empty($r['invoice_due_date']) ? $r['invoice_due_date'] : 'now');
               $today   = new \DateTime('today');
@@ -881,7 +893,7 @@ $jaminan = $ConstantsModel
                 </div>
               </td>
               <td style="min-width:110px;">
-                <span class="badge badge-light text-dark border" style="font-size:11px;"><?= $sisaket ?></span>
+                <span class="badge badge-<?= $sisa_color ?? 'secondary' ?>" style="font-size:11px;"><?= $sisaket ?></span>
               </td>
               <td style="min-width:140px;padding:10px 12px;">
                 <div style="font-weight:700;font-size:12px;">Rp <?= number_format($total_harga_c, 0, ',', '.') ?></div>

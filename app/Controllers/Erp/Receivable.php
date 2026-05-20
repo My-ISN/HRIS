@@ -30,6 +30,8 @@ class Receivable extends BaseController {
                                        ->findAll();
 
         $data['title']       = 'Receivable | ' . $xin_system['application_name'];
+        $data['path_url']    = 'receivable';
+        $data['breadcrumbs'] = 'Receivable';
         $data['receivables'] = $receivables;
         // Load view key_receivable melalui layout utama
         $data['subview']     = view('erp/receivable/key_receivable', $data);

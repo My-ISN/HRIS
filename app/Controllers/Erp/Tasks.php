@@ -65,10 +65,7 @@ class Tasks extends BaseController
 				$src = $base_url . '/uploads/users/thumb/' . $photo;
 			}
 
-			$avatars[] = [
-				'src'  => $src,
-				'name' => $name,
-			];
+			$avatars[] = ['src' => $src, 'name' => $name];
 		}
 
 		if (empty($avatars)) return '<span class="text-muted">-</span>';
@@ -78,15 +75,11 @@ class Tasks extends BaseController
 		$uid_key = 'tg_' . uniqid();
 
 		$html = '<div class="team-grid">';
-
-		// 3 avatar pertama selalu tampil
 		foreach ($visible as $a) {
 			$html .= '<img src="' . $a['src'] . '" title="' . htmlspecialchars($a['name'], ENT_QUOTES) . '" '
 				. 'onerror="this.src=\'https://ui-avatars.com/api/?name=' . urlencode($a['name']) . '&background=random&color=fff&rounded=true&size=36\'" '
 				. 'class="team-grid-avatar">';
 		}
-
-		// Sisanya hide dulu
 		if (!empty($hidden)) {
 			$html .= '<span class="team-hidden" id="' . $uid_key . '">';
 			foreach ($hidden as $a) {
@@ -95,18 +88,88 @@ class Tasks extends BaseController
 					. 'class="team-grid-avatar">';
 			}
 			$html .= '</span>';
-
 			$count = count($hidden);
-			$html .= '<span class="team-toggle-btn" onclick="toggleTeam(\'' . $uid_key . '\', this)" data-count="+' . $count . '">+' . $count . '</span>';
+			$html .= '<span class="team-toggle-btn" data-target="' . $uid_key . '" data-count="+' . $count . '">+' . $count . '</span>';
+		}
+		$html .= '</div>';
+		return $html;
+	}
+
+	private function teamNameBadges(array $userIds, int $task_id = 0): string
+	{
+		$UsersModel = new \App\Models\UsersModel();
+		$names = [];
+
+		$colors = [
+			['bg' => '#ede9fe', 'text' => '#5b21b6'],
+			['bg' => '#dcfce7', 'text' => '#166534'],
+			['bg' => '#dbeafe', 'text' => '#1e40af'],
+			['bg' => '#fce7f3', 'text' => '#9d174d'],
+			['bg' => '#fef3c7', 'text' => '#92400e'],
+			['bg' => '#f0f9ff', 'text' => '#0369a1'],
+			['bg' => '#fdf4ff', 'text' => '#7e22ce'],
+			['bg' => '#ecfdf5', 'text' => '#065f46'],
+			['bg' => '#fff1f2', 'text' => '#9f1239'],
+			['bg' => '#fff7ed', 'text' => '#9a3412'],
+			['bg' => '#f0fdf4', 'text' => '#14532d'],
+			['bg' => '#eef2ff', 'text' => '#3730a3'],
+		];
+
+		// Ambil todo per user kalau ada task_id
+		$todo_stats = [];
+		if ($task_id > 0) {
+			$ProjecttodosModel = new ProjecttodosModel();
+			$all_todos = $ProjecttodosModel->where('task_id', $task_id)->findAll();
+			foreach ($all_todos as $todo) {
+				$uid = trim($todo['assigned_to'] ?? '');
+				if (empty($uid)) continue;
+				if (!isset($todo_stats[$uid])) $todo_stats[$uid] = ['total' => 0, 'done' => 0];
+				$todo_stats[$uid]['total']++;
+				if ($todo['is_completed']) $todo_stats[$uid]['done']++;
+			}
 		}
 
+		foreach ($userIds as $uid) {
+			$uid = trim($uid);
+			if (empty($uid)) continue;
+			$u = $UsersModel->find($uid);
+			if (!$u) continue;
+			$name = trim(($u['first_name'] ?? '') . ' ' . ($u['last_name'] ?? ''));
+			if ($name) $names[] = ['name' => $name, 'uid' => $uid];
+		}
+
+		if (empty($names)) return '<span class="text-muted">-</span>';
+
+		$html = '<div style="display:flex;flex-wrap:wrap;gap:4px;">';
+		foreach ($names as $item) {
+			$hash = 0;
+			$uidStr = (string)$item['uid'];
+			for ($j = 0; $j < strlen($uidStr); $j++) {
+				$hash = ($hash * 31 + ord($uidStr[$j])) % 999983;
+			}
+			$idx = $hash % count($colors);
+			$c   = $colors[$idx];
+
+			// Todo percentage for this user
+			$pct_html = '';
+			if (isset($todo_stats[$item['uid']]) && $todo_stats[$item['uid']]['total'] > 0) {
+				$done  = $todo_stats[$item['uid']]['done'];
+				$total = $todo_stats[$item['uid']]['total'];
+				$pct   = round(($done / $total) * 100);
+				$pct_color = $pct == 100 ? '#00b894' : ($pct > 0 ? '#4680ff' : '#94a3b8');
+				$pct_html = ' <span style="font-size:9px;font-weight:700;color:'.$pct_color.';">'.$done.'/'.$total.'</span>';
+			}
+
+			$html .= '<span style="background:'.$c['bg'].';color:'.$c['text'].';border-radius:20px;padding:2px 10px;font-size:11px;font-weight:600;white-space:nowrap;">'
+				. htmlspecialchars($item['name'], ENT_QUOTES) . $pct_html . '</span>';
+		}
 		$html .= '</div>';
 		return $html;
 	}
 	public function index()
 	{
-		$RolesModel = new RolesModel();
-		$UsersModel = new UsersModel();
+		$RolesModel  = new RolesModel();
+		$UsersModel  = new UsersModel();
 		$SystemModel = new SystemModel();
 		//$AssetsModel = new AssetsModel();
 		$session = \Config\Services::session();
@@ -363,6 +426,7 @@ class Tasks extends BaseController
 
 		$all_tasks = $tasks_query->findAll();
 		$filtered_tasks = [];
+		$staff_filter = $this->request->getVar('staff_filter');
 
 		if ($user_info['user_type'] == 'staff') {
 			$department_id    = $user_detail['department_id'] ?? 0;
@@ -383,27 +447,38 @@ class Tasks extends BaseController
 
 			foreach ($all_tasks as $task) {
 				$assigned_ids = array_map('trim', explode(',', $task['assigned_to'] ?? ''));
-				$task_in_dept = in_array($task['project_id'], $dept_project_ids);
 
 				if ($has_task9_access && $department_id != 0) {
-					if (!$task_in_dept) continue;
+					if (!in_array($task['project_id'], $dept_project_ids)) continue;
 					if (!array_intersect($assigned_ids, $staff_user_ids)) continue;
 				} else {
+					if ($department_id != 0 && !empty($dept_project_ids)) {
+						if (!in_array($task['project_id'], $dept_project_ids)) continue;
+					}
 					if (!in_array((string)$user_info['user_id'], $assigned_ids)) continue;
 				}
 				$filtered_tasks[] = $task;
 			}
-
-			$filtered_tasks = $all_tasks;
+		} else {
+			// Company — filter by staff jika ada
+			foreach ($all_tasks as $task) {
+				if (!empty($staff_filter)) {
+					$assigned_ids = array_map('trim', explode(',', $task['assigned_to'] ?? ''));
+					if (!in_array((string)$staff_filter, $assigned_ids)) continue;
+				}
+				$filtered_tasks[] = $task;
+			}
 		}
 
 		// Fetch Filter Data
 		$data['projects'] = $ProjectssModel->where('company_id', $cid)->orderBy('project_id', 'DESC')->findAll();
 		if ($user_info['user_type'] == 'company') {
 			$data['departments'] = $DepartmentModel->where('company_id', $cid)->orderBy('department_id', 'ASC')->findAll();
+			$data['staff_info']  = $UsersModel->where('company_id', $cid)->where('user_type', 'staff')->findAll();
 		} else {
 			$data['departments'] = [];
 			$user_detail = $UsersDetailsModel->where('user_id', $user_info['user_id'])->first();
+			$data['staff_info']  = [];
 			$department_id = $user_detail['department_id'] ?? 0;
 			if ($department_id != 0) {
 				$department = $DepartmentModel->where('department_id', $department_id)->first();
@@ -462,7 +537,6 @@ class Tasks extends BaseController
 		}
 
 		$all_tasks = $tasks_query->findAll();
-		
 		$not_started_tasks = [];
 		$inprogress_tasks  = [];
 		$completed_tasks   = [];
@@ -489,12 +563,15 @@ class Tasks extends BaseController
 
 			foreach ($all_tasks as $task) {
 				$assigned_ids = array_map('trim', explode(',', $task['assigned_to'] ?? ''));
-				$task_in_dept = in_array($task['project_id'], $dept_project_ids);
 
 				if ($has_task9_access && $department_id != 0) {
-					if (!$task_in_dept) continue;
+					if (!in_array($task['project_id'], $dept_project_ids)) continue;
 					if (!array_intersect($assigned_ids, $staff_user_ids)) continue;
 				} else {
+					// Tanpa task9 — filter by dept project AND assigned to self
+					if ($department_id != 0 && !empty($dept_project_ids)) {
+						if (!in_array($task['project_id'], $dept_project_ids)) continue;
+					}
 					if (!in_array((string)$user_info['user_id'], $assigned_ids)) continue;
 				}
 
@@ -507,7 +584,13 @@ class Tasks extends BaseController
 				}
 			}
 		} else {
+			$staff_filter = $this->request->getGet('staff_filter');
 			foreach ($all_tasks as $task) {
+				// Filter by staff jika ada
+				if (!empty($staff_filter)) {
+					$assigned_ids = array_map('trim', explode(',', $task['assigned_to'] ?? ''));
+					if (!in_array((string)$staff_filter, $assigned_ids)) continue;
+				}
 				switch ($task['task_status']) {
 					case 0: $not_started_tasks[] = $task; break;
 					case 1: $inprogress_tasks[]  = $task; break;
@@ -567,6 +650,7 @@ class Tasks extends BaseController
 		$user_info = $UsersModel->where('user_id', $usession['sup_user_id'])->first();
 		$dept_filter = $this->request->getVar('department_filter');
 		$project_filter = $this->request->getVar('project_filter');
+		$staff_filter   = $this->request->getVar('staff_filter');
 
 		if ($user_info['user_type'] == 'staff') {
 			// Ambil detail user dan departemennya
@@ -587,7 +671,7 @@ class Tasks extends BaseController
 
 
 			// Build query for all tasks
-			$tasks_query = $TasksModel->orderBy('task_id', 'ASC');
+			$tasks_query = $TasksModel->orderBy('task_progress', 'DESC')->orderBy('task_id', 'ASC');
 			
 			if (!empty($project_filter)) {
 				$tasks_query->where('project_id', $project_filter);
@@ -621,7 +705,7 @@ class Tasks extends BaseController
 			}
 		} else {
 			// Jika company, tampilkan semua task milik company
-			$query = $TasksModel->where('company_id', $user_info['user_id'])->orderBy('task_id', 'ASC');
+			$query = $TasksModel->where('company_id', $user_info['user_id'])->orderBy('task_progress', 'DESC')->orderBy('task_id', 'ASC');
 			
 			// Apply project filter
 			if (!empty($project_filter)) {
@@ -639,7 +723,18 @@ class Tasks extends BaseController
 				}
 			}
 			
-			$get_data = $query->findAll();
+			$get_data_raw = $query->findAll();
+
+			// Apply staff filter
+			if (!empty($staff_filter)) {
+				$get_data = array_filter($get_data_raw, function($t) use ($staff_filter) {
+					$aids = array_map('trim', explode(',', $t['assigned_to'] ?? ''));
+					return in_array((string)$staff_filter, $aids);
+				});
+				$get_data = array_values($get_data);
+			} else {
+				$get_data = $get_data_raw;
+			}
 		}
 
 		$data = [];
@@ -649,7 +744,7 @@ class Tasks extends BaseController
 				'<span data-toggle="tooltip" title="Hapus"><button type="button" class="btn btn-sm btn-light-danger delete" data-toggle="modal" data-target=".delete-modal" data-record-id="' . uencode($r['task_id']) . '"><i class="feather icon-trash-2"></i></button></span>' :
 				'';
 
-			$view = '<span data-toggle="tooltip" title="Detail"><a href="' . site_url('erp/task-detail') . '/' . uencode($r['task_id']) . '"><button type="button" class="btn btn-sm btn-light-primary"><i class="feather icon-arrow-right"></i></button></a></span>';
+			$view = '<span data-toggle="tooltip" title="Detail"><a href="' . site_url('erp/task-detail') . '/' . uencode($r['task_id']) . '" target="_blank"><button type="button" class="btn btn-sm btn-light-primary"><i class="feather icon-arrow-right"></i></button></a></span>';
 
 			// Assigned to
 			$assigned_to = explode(',', $r['assigned_to']);
@@ -675,8 +770,16 @@ class Tasks extends BaseController
 			$status = $status_labels[(string)$r['task_status']] ?? '-';
 
 			// Tampilkan data ke table
+			$_badges = '';
+			if (empty(trim($r['assigned_to'] ?? ''))) {
+				$_badges .= ' <span style="background:#fff3cd;color:#856404;border-radius:10px;padding:1px 7px;font-size:10px;font-weight:700;">⚠ Unassigned</span>';
+			}
+			$_end_ts = strtotime($r['end_date'] ?? '');
+			if ($_end_ts && $_end_ts < strtotime(date('Y-m-d')) && $r['task_status'] != 2) {
+				$_badges .= ' <span style="background:#f8d7da;color:#842029;border-radius:10px;padding:1px 7px;font-size:10px;font-weight:700;">🔴 Overdue</span>';
+			}
 			$itask_name = '
-				' . $r['task_name'] . '
+				' . $r['task_name'] . $_badges . '
 				<div class="overlay-edit">' . $view . $delete . '</div>
 			';
 			$end_date_raw = $r['end_date'];
@@ -694,16 +797,29 @@ class Tasks extends BaseController
 			}
 
 			$assign_member = explode(',', $r['task_assignees']);
-			$assign_member_user = $this->teamAvatarGrid($assign_member);
+			$assign_member_user = $this->teamNameBadges($assign_member, $r['task_id']);
+
+			// Todo progress
+			$ProjecttodosModel = new ProjecttodosModel();
+			$total_todos     = $ProjecttodosModel->where('task_id', $r['task_id'])->countAllResults();
+			$completed_todos = $ProjecttodosModel->where('task_id', $r['task_id'])->where('is_completed', 1)->countAllResults();
+			if ($total_todos > 0) {
+				$todo_pct = round(($completed_todos / $total_todos) * 100);
+				$todo_progress = '<span style="font-size:12px;font-weight:700;color:' . ($todo_pct == 100 ? '#00b894' : ($todo_pct > 0 ? '#4680ff' : '#94a3b8')) . ';">'
+					. $completed_todos . '/' . $total_todos . '</span>'
+					. ' <small style="color:#94a3b8;font-size:10px;">(' . $todo_pct . '%)</small>';
+			} else {
+				$todo_progress = '<span style="color:#94a3b8;font-size:12px;">-</span>';
+			}
 
 			$data[] = [
 				$itask_name,
 				$assign_member_user,
-				$multi_users,
+				$todo_progress,
+				$progress_bar,
+				$status,
 				set_date_format($r['start_date']),
 				$remaining_text,
-				$status,
-				$progress_bar
 			];
 		}
 
@@ -938,7 +1054,7 @@ class Tasks extends BaseController
 		}
 		//	$project_data = $ProjectsModel->where('company_id',$company_id)->where('client_id',$client_id)->first();
 		$get_data = $MainModel->get_client_tasks($client_id);
-		//$get_data = $TasksModel->where('company_id',$company_id)->where('project_id',$project_data['project_id'])->orderBy('task_id', 'ASC')->findAll();
+		//$get_data = $TasksModel->where('company_id',$company_id)->where('project_id',$project_data['project_id'])->orderBy('task_progress', 'DESC')->orderBy('task_id', 'ASC')->findAll();
 
 		$data = array();
 
@@ -2044,14 +2160,28 @@ class Tasks extends BaseController
 		
 		$task_info = $TasksModel->find($task_id);
 		$total_todos = $ProjecttodosModel->where('task_id', $task_id)->countAllResults();
+
+		$update_data = [];
+
 		if ($total_todos > 0) {
 			$completed_todos = $ProjecttodosModel->where('task_id', $task_id)->where('is_completed', 1)->countAllResults();
 			$progress = round(($completed_todos / $total_todos) * 100);
+
+			// Auto status berdasarkan todo
+			if ($completed_todos == $total_todos) {
+				$update_data['task_status'] = 2; // Completed
+			} elseif ($completed_todos > 0) {
+				$update_data['task_status'] = 1; // In Progress
+			} else {
+				$update_data['task_status'] = 0; // Not Started
+			}
 		} else {
 			$progress = 0;
 		}
 		
-		$TasksModel->update($task_id, ['task_progress' => $progress]);
+		$update_data['task_progress'] = $progress;
+		$TasksModel->update($task_id, $update_data);
+
 		if ($task_info && $task_info['project_id'] > 0) {
 			$this->recalculate_project_progress($task_info['project_id']);
 		}
@@ -2137,5 +2267,20 @@ class Tasks extends BaseController
 				$this->output($Return);
 			}
 		}
+	}
+
+	public function get_project_members()
+	{
+		$project_id = $this->request->getGet('project_id');
+		if (!$project_id) {
+			return $this->response->setJSON(['member_ids' => []]);
+		}
+		$ProjectssModel = new \App\Models\ProjectssModel();
+		$project = $ProjectssModel->find($project_id);
+		if (!$project) {
+			return $this->response->setJSON(['member_ids' => []]);
+		}
+		$member_ids = array_values(array_filter(array_map('trim', explode(',', $project['assigned_to'] ?? ''))));
+		return $this->response->setJSON(['member_ids' => $member_ids]);
 	}
 }

@@ -854,8 +854,38 @@ $get_animate = '';
                     </div>
                     <script type="text/javascript">
                       $(document).ready(function() {
+                        var $projectSelect = $('select[name="project_id"]');
                         var $teamSelect = $('#task_team_select');
                         var $assignSelect = $('#task_assignees_select');
+
+                        // Auto-populate team saat project dipilih
+                        function populateTeamFromProject(projectId) {
+                          if (!projectId) return;
+                          $.ajax({
+                            url: '<?= site_url("erp/tasks/get_project_members") ?>',
+                            type: 'GET',
+                            data: { project_id: projectId },
+                            success: function(res) {
+                              if (res.member_ids && res.member_ids.length > 0) {
+                                // Select semua anggota project di team
+                                $teamSelect.val(res.member_ids.map(String)).trigger('change');
+                                updateAssignOptions();
+                              }
+                            }
+                          });
+                        }
+
+                        // Trigger saat project dropdown berubah
+                        $projectSelect.on('change', function() {
+                          populateTeamFromProject($(this).val());
+                        });
+
+                        // Auto-populate saat page load (project sudah terpilih)
+                        var initialProject = $projectSelect.val();
+                        if (initialProject) {
+                          populateTeamFromProject(initialProject);
+                        }
+
                         
                         // Store all original options of assign select
                         var assignOptions = [];

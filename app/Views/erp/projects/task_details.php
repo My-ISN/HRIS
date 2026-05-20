@@ -677,28 +677,36 @@ $project_todos = $ProjecttodosModel->where('task_id', $task_id)->orderBy('projec
                 <?php } ?>
               </ul>
               <hr>
-              <div id="add-todo-form" class="mb-2">
-              <div class="row">
-                <div class="col-md-6 pr-1">
-                  <input type="text" id="add_todo_text" style="width:100%;padding:8px 12px;border:1px solid #ced4da;border-radius:6px;font-size:13px;" placeholder="Tambah todo baru...">
-                </div>
-                <div class="col-md-4 px-1">
-                  <select id="add_todo_assigned" style="width:100%;padding:8px;border:1px solid #ced4da;border-radius:6px;font-size:13px;">
-                    <option value="">-- Assign ke (opsional) --</option>
-                    <?php foreach ($staff_info as $sm):
-                      if (!in_array((string)$sm['user_id'], $task_team_ids)) continue; ?>
-                      <option value="<?= $sm['user_id'] ?>">
-                        <?= esc(trim($sm['first_name'] . ' ' . $sm['last_name'])) ?>
-                      </option>
-                    <?php endforeach; ?>
-                  </select>
-                </div>
-                <div class="col-md-2 pl-1 d-flex" style="gap:4px;">
-                  <button id="btn-add-todo" class="btn btn-primary flex-fill"><i class="fa fa-plus"></i></button>
-                  <button type="button" class="btn btn-warning" id="btn-bulk-open" style="font-size:12px;font-weight:700;padding:0 10px">
-                    <i class="feather icon-copy"></i>
-                  </button>
-                </div>
+              <div id="add-todo-form" class="mb-3">
+              <div class="d-flex align-items-center" style="gap:8px;">
+                <input type="text" id="add_todo_text"
+                  style="flex:1;padding:8px 12px;border:1px solid #ced4da;border-radius:8px;font-size:13px;outline:none;"
+                  placeholder="Tambah todo baru...">
+                <select id="add_todo_assigned"
+                  style="width:180px;padding:8px;border:1px solid #ced4da;border-radius:8px;font-size:12px;color:#475569;background:#fff;">
+                  <option value="">👤 Assign ke...</option>
+                  <?php
+                  // Hanya tampilkan assign member (task_assignees), bukan semua staff
+                  $assign_member_ids = array_filter(array_map('trim', explode(',', $task_data['task_assignees'] ?? '')));
+                  if (empty($assign_member_ids)) {
+                    // Fallback ke task_team_ids kalau task_assignees kosong
+                    $assign_member_ids = $task_team_ids;
+                  }
+                  foreach ($staff_info as $sm):
+                    if (!in_array((string)$sm['user_id'], $assign_member_ids)) continue;
+                  ?>
+                    <option value="<?= $sm['user_id'] ?>">
+                      <?= esc(trim($sm['first_name'] . ' ' . $sm['last_name'])) ?>
+                    </option>
+                  <?php endforeach; ?>
+                </select>
+                <button id="btn-add-todo" class="btn btn-primary btn-sm" style="border-radius:8px;padding:8px 14px;">
+                  <i class="fa fa-plus"></i>
+                </button>
+                <button type="button" class="btn btn-warning btn-sm" id="btn-bulk-open"
+                  style="border-radius:8px;padding:8px 10px;" title="Bulk insert">
+                  <i class="feather icon-copy"></i>
+                </button>
               </div>
               </div>
 
@@ -762,15 +770,38 @@ $project_todos = $ProjecttodosModel->where('task_id', $task_id)->orderBy('projec
                 </div>
                 <div class="form-group">
                     <label class="text-muted mb-2" style="font-size:13px;font-weight:600;">Assign ke</label>
-                    <select name="todo_assigned_to" id="edit_todo_assigned" style="font-size:13px;border-radius:8px;width:100%;padding:8px;border:1px solid #ced4da;">
+                    <select name="todo_assigned_to" id="edit_todo_assigned" style="display:none;">
                       <option value="">-- Tidak di-assign --</option>
                       <?php foreach ($staff_info as $sm):
-                        if (!in_array((string)$sm['user_id'], $task_team_ids ?? [])) continue; ?>
-                        <option value="<?= $sm['user_id'] ?>">
+                        if (!in_array((string)$sm['user_id'], $assign_member_ids ?? $task_team_ids ?? [])) continue;
+                        $_ud3 = (new \App\Models\UsersDetailsModel())->where('user_id', $sm['user_id'])->first();
+                        $_ph3 = $_ud3['profile_photo'] ?? ($sm['profile_photo'] ?? '');
+                        $_av3 = $_ph3 ? site_url('uploads/users/thumb/'.$_ph3) : 'https://ui-avatars.com/api/?name='.urlencode(trim($sm['first_name'].' '.$sm['last_name'])).'&size=32&background=6c5ce7&color=fff&rounded=true';
+                      ?>
+                        <option value="<?= $sm['user_id'] ?>" data-avatar="<?= $_av3 ?>">
                           <?= esc(trim($sm['first_name'].' '.$sm['last_name'])) ?>
                         </option>
                       <?php endforeach; ?>
                     </select>
+                    <!-- Custom assign picker -->
+                    <div id="assign-picker" style="display:flex;flex-wrap:wrap;gap:8px;padding:8px;border:1px solid #ced4da;border-radius:10px;background:#f8f9fa;min-height:48px;">
+                      <div class="assign-option" data-value="" style="display:inline-flex;align-items:center;gap:6px;padding:5px 12px;border-radius:20px;cursor:pointer;background:#fff;border:2px solid #dee2e6;font-size:12px;transition:all .2s;">
+                        <i class="feather icon-user-x" style="font-size:13px;color:#94a3b8;"></i>
+                        <span style="color:#94a3b8;">Tidak di-assign</span>
+                      </div>
+                      <?php foreach ($staff_info as $sm):
+                        if (!in_array((string)$sm['user_id'], $assign_member_ids ?? $task_team_ids ?? [])) continue;
+                        $_ud4 = (new \App\Models\UsersDetailsModel())->where('user_id', $sm['user_id'])->first();
+                        $_ph4 = $_ud4['profile_photo'] ?? ($sm['profile_photo'] ?? '');
+                        $_nm4 = trim($sm['first_name'].' '.$sm['last_name']);
+                        $_av4 = $_ph4 ? site_url('uploads/users/thumb/'.$_ph4) : 'https://ui-avatars.com/api/?name='.urlencode($_nm4).'&size=32&background=6c5ce7&color=fff&rounded=true';
+                      ?>
+                      <div class="assign-option" data-value="<?= $sm['user_id'] ?>" style="display:inline-flex;align-items:center;gap:6px;padding:5px 12px;border-radius:20px;cursor:pointer;background:#fff;border:2px solid #dee2e6;font-size:12px;transition:all .2s;">
+                        <img src="<?= $_av4 ?>" onerror="this.src='https://ui-avatars.com/api/?name=<?= urlencode($_nm4) ?>&size=32&background=6c5ce7&color=fff&rounded=true'" style="width:24px;height:24px;border-radius:50%;object-fit:cover;">
+                        <span><?= esc($sm['first_name']) ?></span>
+                      </div>
+                      <?php endforeach; ?>
+                    </div>
                 </div>
             </div>
             <div class="modal-footer border-0 pt-0">
@@ -786,6 +817,17 @@ $project_todos = $ProjecttodosModel->where('task_id', $task_id)->orderBy('projec
 
 <script type="text/javascript">
 $(document).ready(function(){
+    // Assign picker click handler
+    $(document).on('click', '.assign-option', function() {
+      var val = $(this).data('value');
+      // Update hidden select
+      $('#edit_todo_assigned').val(val);
+      // Update UI
+      $('.assign-option').css({'border-color':'#dee2e6','background':'#fff'})
+        .find('span').css('color','');
+      $(this).css({'border-color':'#6c5ce7','background':'#ede9fe'});
+    });
+
     // Handle Edit Todo Click
     $(document).on('click', '.edit-todo', function(e) {
         e.preventDefault();
@@ -803,11 +845,13 @@ $(document).ready(function(){
     $('#editTodoModal').on('shown.bs.modal', function() {
         var assigned = String($(this).data('assigned') || '');
         var $sel = $('#edit_todo_assigned');
-        // Destroy select2 kalau ada supaya bisa set value normal
         if ($sel.hasClass('select2-hidden-accessible')) {
             $sel.select2('destroy');
         }
         $sel.val(assigned);
+        // Highlight assign picker
+        $('.assign-option').css({'border-color':'#dee2e6','background':'#fff'});
+        $('.assign-option[data-value="'+assigned+'"]').css({'border-color':'#6c5ce7','background':'#ede9fe'});
     });
 
     // Submit Edit Todo via AJAX
@@ -829,7 +873,7 @@ $(document).ready(function(){
                 } else {
                     toastr.success(res.result);
                     $('#editTodoModal').modal('hide');
-                    setTimeout(function(){ location.reload(); }, 800);
+                    setTimeout(function(){ window.location.href = window.location.pathname + "?type=todo"; }, 800);
                 }
             }
         });
@@ -869,7 +913,7 @@ $(document).ready(function(){
                     toastr.success('Todo berhasil ditambahkan!');
                     $('#add_todo_text').val('');
                     $('#add_todo_assigned').val('');
-                    setTimeout(function(){ location.reload(); }, 800);
+                    setTimeout(function(){ window.location.href = window.location.pathname + "?type=todo"; }, 800);
                 }
             },
             error: function() { toastr.error('Gagal menambahkan todo.'); }
@@ -912,7 +956,7 @@ $(document).ready(function(){
                 $('#bulk-status').text('Selesai! ' + done + ' todo berhasil ditambahkan.');
                 $('#btn-bulk-submit').prop('disabled', false).html('<i class="feather icon-zap mr-1"></i> Insert');
                 toastr.success(done + ' todo berhasil ditambahkan!');
-                setTimeout(function(){ location.reload(); }, 1000);
+                setTimeout(function(){ window.location.href = window.location.pathname + "?type=todo"; }, 800);
                 return;
             }
 

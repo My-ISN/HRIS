@@ -40,18 +40,18 @@ $rem_password = get_cookie('rem_password') ?? '';
                   <?= lang('Login.xin_welcome_back_please_login');?>
                 </p>
               </div>
-              <?php $attributes = array('class' => 'form-timehrm', 'name' => 'erp-form', 'id' => 'erp-form', 'autocomplete' => 'off');?>
+              <?php $attributes = array('class' => 'form-timehrm', 'name' => 'erp-form', 'id' => 'erp-form');?>
               <?php $hidden = array('user_id' => 0);?>
               <?= form_open('erp/auth/login', $attributes, $hidden);?>
               <div class="input-group mb-3">
                 <div class="input-group-prepend"> <span class="input-group-text"><i data-feather="user"></i></span> </div>
-                <input type="text" class="form-control" name="iusername" id="iusername" value="<?= esc($rem_username) ?>" placeholder="<?= lang('Login.xin_login_username');?>">
+                <input type="text" class="form-control" name="iusername" id="iusername" value="<?= esc($rem_username) ?>" placeholder="<?= lang('Login.xin_login_username');?>" autocomplete="username">
               </div>
                 <div class="input-group mb-2">
                     <div class="input-group-prepend"> 
                         <span class="input-group-text"><i data-feather="lock"></i></span> 
                     </div>
-                    <input type="password" class="form-control" id="ipassword" name="password" value="<?= esc($rem_password) ?>" placeholder="<?= lang('Login.xin_login_enter_password');?>">
+                    <input type="password" class="form-control" id="ipassword" name="password" placeholder="<?= lang('Login.xin_login_enter_password');?>" autocomplete="current-password">
                     <div class="input-group-append">
                         <button class="btn" type="button" id="togglePassword" style="border: 1px solid #ced4da; border-left: none; background: transparent;">
                             <i data-feather="eye" style="width: 16px; height: 16px;"></i>

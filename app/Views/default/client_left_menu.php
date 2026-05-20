@@ -57,15 +57,6 @@ $hasCustomRole = !empty($resources) && count($resources) > 0;
   <!-- LAPTOP RENTAL - tampil jika punya rent_plan atau rental_client -->
   <?php if (in_array('rent_plan', $resources) || in_array('rental_client', $resources)): ?>
   <li class="pc-item pc-caption">
-    <label><?= lang('Dashboard.xin_all_order_history'); ?></label>
-  </li>
-  <li class="pc-item">
-    <a href="<?= site_url('erp/orders-history'); ?>" class="pc-link">
-      <span class="pc-micon"><i data-feather="database" style="color:#26A69A"></i></span>
-      <span class="pc-mtext"><?= lang('Dashboard.xin_all_order_history'); ?></span>
-    </a>
-  </li>
-  <li class="pc-item pc-caption">
     <label>Rent Plan</label>
   </li>
   <li class="pc-item">

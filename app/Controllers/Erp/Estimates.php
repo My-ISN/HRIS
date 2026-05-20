@@ -100,50 +100,92 @@ public function project_estimates()
 
         // Load employees untuk dropdown (admin & super_user)
         $can_filter = $is_admin || $is_super;
-        $data['employees'] = ($can_filter && $company_id)
-            ? $UsersModel->where('company_id', $company_id)->where('user_type', 'staff')->orderBy('first_name', 'ASC')->findAll()
-            : [];
+
+        // Staff dengan role view_department bisa lihat worklog se-departemen
+        $UsersDetailsModel = new \App\Models\UsersDetailsModel();
+        $has_view_dept = in_array('estimate_dept', staff_role_resource());
+
+        // DEBUG
+        if ($this->request->getGet('debug') == '1') {
+            die(json_encode([
+                'user_id'        => $user_info['user_id'],
+                'user_type'      => $user_info['user_type'],
+                'is_staff'       => $is_staff,
+                'has_view_dept'  => $has_view_dept,
+                'estimate_dept_in_resources' => in_array('estimate_dept', staff_role_resource()),
+                'role_resources' => staff_role_resource(),
+            ], JSON_PRETTY_PRINT));
+        }
+
+
+
+        if ($is_staff && $has_view_dept) {
+            $staff_detail = $UsersDetailsModel->where('user_id', $user_info['user_id'])->first();
+            $staff_dept_id = $staff_detail['department_id'] ?? 0;
+            // Ambil semua staff di departemen yang sama
+            $dept_user_ids = array_column(
+                $UsersDetailsModel->where('department_id', $staff_dept_id)->findAll(), 'user_id'
+            );
+            $data['employees'] = !empty($dept_user_ids)
+                ? $UsersModel->whereIn('user_id', $dept_user_ids)->where('user_type', 'staff')->orderBy('first_name', 'ASC')->findAll()
+                : [];
+            $can_filter = true;
+        } else {
+            $data['employees'] = ($can_filter && $company_id)
+                ? $UsersModel->where('company_id', $company_id)->where('user_type', 'staff')->orderBy('first_name', 'ASC')->findAll()
+                : [];
+        }
         $data['selected_employee'] = $can_filter ? $employee_id : null;
 
         // Worklog per staff jika designation dipilih (admin & super_user)
+        // ATAU jika staff punya view_department
         $data['staff_worklogs'] = [];
-        if ($can_filter && !empty($designation_id)) {
-            $db = \Config\Database::connect();
+        $db = \Config\Database::connect();
 
+        // Tentukan staff yang perlu ditampilkan
+        $staff_to_show = [];
+        if ($is_staff && $has_view_dept) {
+            // Staff view_department — tampilkan semua staff se-departemen
+            $staff_to_show = $data['employees'];
+        } elseif ($can_filter && !empty($designation_id)) {
+            // Admin/super dengan filter designation
             $staff_query = $db->table('ci_erp_users')
                 ->select('ci_erp_users.user_id, ci_erp_users.first_name, ci_erp_users.last_name, ci_erp_users.profile_photo, COALESCE(ci_erp_users_details.worklog, 0) as target')
                 ->join('ci_erp_users_details', 'ci_erp_users_details.user_id = ci_erp_users.user_id', 'left')
                 ->where('ci_erp_users.user_type', 'staff')
                 ->where('ci_erp_users_details.designation_id', $designation_id);
-
-            // Jika ada company_id, filter per company. Kalau super_user tanpa pilih company, tampilkan semua
             if ($company_id) {
                 $staff_query->where('ci_erp_users.company_id', $company_id);
             }
+            $staff_to_show = $staff_query->get()->getResultArray();
+        }
 
-            $staff_in_desig = $staff_query->get()->getResultArray();
+        foreach ($staff_to_show as $s) {
+            $done = (int)($db->table('ci_estimates')
+                ->select('COUNT(ci_estimates_items.estimate_item_id) as total')
+                ->join('ci_estimates_items', 'ci_estimates_items.estimate_id = ci_estimates.estimate_id', 'left')
+                ->where('ci_estimates.client_id', $s['user_id'])
+                ->where('MONTH(ci_estimates.estimate_date)', date('m'))
+                ->where('YEAR(ci_estimates.estimate_date)', date('Y'))
+                ->get()->getRowArray()['total'] ?? 0);
 
-            foreach ($staff_in_desig as $s) {
-                $done = (int)($db->table('ci_estimates')
-                    ->select('COUNT(ci_estimates_items.estimate_item_id) as total')
-                    ->join('ci_estimates_items', 'ci_estimates_items.estimate_id = ci_estimates.estimate_id', 'left')
-                    ->where('ci_estimates.client_id', $s['user_id'])
-                    ->where('MONTH(ci_estimates.estimate_date)', date('m'))
-                    ->where('YEAR(ci_estimates.estimate_date)', date('Y'))
-                    ->get()->getRowArray()['total'] ?? 0);
-
-                $target = (int)$s['target'];
-                $pct    = ($target > 0) ? min(100, round(($done / $target) * 100)) : ($done > 0 ? 100 : 0);
-
-                $data['staff_worklogs'][] = [
-                    'user_id' => $s['user_id'],
-                    'name'    => trim($s['first_name'] . ' ' . $s['last_name']),
-                    'photo'   => $s['profile_photo'],
-                    'done'    => $done,
-                    'target'  => $target,
-                    'percent' => $pct,
-                ];
+            // Get target from users_details if not already in $s
+            $target_val = $s['target'] ?? null;
+            if ($target_val === null) {
+                $ud = $db->table('ci_erp_users_details')->where('user_id', $s['user_id'])->get()->getRowArray();
+                $target_val = $ud['worklog'] ?? 0;
             }
+            $target = (int)$target_val;
+            $pct    = ($target > 0) ? min(100, round(($done / $target) * 100)) : ($done > 0 ? 100 : 0);
+
+            $data['staff_worklogs'][] = [
+                'user_id' => $s['user_id'],
+                'name'    => trim($s['first_name'] . ' ' . $s['last_name']),
+                'photo'   => $s['profile_photo'] ?? '',
+                'done'    => $done,
+                'target'  => $target,
+                'percent' => $pct,
+            ];
         }
 
 		
@@ -225,8 +267,15 @@ public function project_estimates()
 
         // 5. User Visibility Rules
         if ($user_info['user_type'] == 'staff') {
-            $builder->where('ci_estimates.client_id', $user_info['user_id']);
-        } 
+            if ($has_view_dept && !empty($data['employees'])) {
+                // Staff view_department — tampilkan semua work log se-departemen
+                $dept_ids = array_column($data['employees'], 'user_id');
+                $builder->whereIn('ci_estimates.client_id', $dept_ids);
+            } else {
+                // Staff biasa — hanya work log sendiri
+                $builder->where('ci_estimates.client_id', $user_info['user_id']);
+            }
+        }
 
         // 6. Pagination
         $data['get_invoices'] = $builder->orderBy('ci_estimates.estimate_date', 'DESC')

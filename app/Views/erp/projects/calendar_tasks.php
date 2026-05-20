@@ -142,6 +142,21 @@ if ($_cal_user['user_type'] == 'staff') {
       </ul>
 
 
+      <!-- Staff Filter (company only) -->
+      <?php if ($user_info['user_type'] == 'company' && !empty($staff_info)): ?>
+      <div class="d-flex align-items-center">
+        <label class="text-muted mb-0 mr-2" style="font-size:13px;">Staff:</label>
+        <select id="filter-staff-cal" class="form-control form-control-sm" style="min-width:180px;border-radius:20px;">
+          <option value="">Semua Staff</option>
+          <?php foreach ($staff_info as $_sf): ?>
+            <option value="<?= $_sf['user_id'] ?>" <?= (isset($_GET['staff_filter']) && $_GET['staff_filter'] == $_sf['user_id']) ? 'selected' : '' ?>>
+              <?= esc(trim($_sf['first_name'].' '.$_sf['last_name'])) ?>
+            </option>
+          <?php endforeach; ?>
+        </select>
+      </div>
+      <?php endif; ?>
+
       <!-- Project Filter -->
       <div class="d-flex align-items-center">
         <label class="text-muted mb-0 mr-2" style="font-size:13px;">Proyek:</label>
@@ -224,6 +239,15 @@ if ($_cal_user['user_type'] == 'staff') {
       apply_filters();
     });
 
+    // Staff filter
+    $('#filter-staff-cal').on('change', function() {
+      var url = new URL(window.location.href);
+      var val = $(this).val();
+      if (val) url.searchParams.set('staff_filter', val);
+      else url.searchParams.delete('staff_filter');
+      window.location.href = url.href;
+    });
+
     function apply_filters() {
       var deptId = $('#filter-department').val();
       var projectId = $('#filter-project').val();
@@ -243,18 +267,31 @@ if ($_cal_user['user_type'] == 'staff') {
   var tasks = <?= json_encode(array_map(function($task) {
       $color = '#3ebfea';
       switch((string)$task['task_status']) {
-        case '0': $color = '#3ebfea'; break; // Not Started
-        case '1': $color = '#4680ff'; break; // In Progress (Custom color)
-        case '2': $color = '#1de9b6'; break; // Completed
-        case '3': $color = '#f44236'; break; // Cancelled
-        case '4': $color = '#f4c22b'; break; // Hold
+        case '0': $color = '#3ebfea'; break;
+        case '1': $color = '#4680ff'; break;
+        case '2': $color = '#1de9b6'; break;
+        case '3': $color = '#f44236'; break;
+        case '4': $color = '#f4c22b'; break;
+      }
+      // Ambil nama assignee
+      $assignee_names = [];
+      if (!empty($task['task_assignees'])) {
+        $aids = array_filter(array_map('trim', explode(',', $task['task_assignees'])));
+        foreach ($aids as $aid) {
+          $au = (new \App\Models\UsersModel())->find($aid);
+          if ($au) $assignee_names[] = trim($au['first_name'].' '.$au['last_name']);
+        }
       }
       return [
-          'title'   => $task['task_name'],
-          'start'   => $task['start_date'],
-          'end'     => $task['end_date'],
-          'color'   => $color,
-          'urllink' => site_url('erp/task-detail/' . uencode($task['task_id'])),
+          'title'     => $task['task_name'],
+          'start'     => $task['start_date'],
+          'end'       => $task['end_date'],
+          'color'     => $color,
+          'urllink'   => site_url('erp/task-detail/' . uencode($task['task_id'])),
+          'progress'  => (int)($task['task_progress'] ?? 0),
+          'assignees' => implode(', ', $assignee_names),
+          'end_date'  => $task['end_date'] ?? '',
+          'task_id'   => $task['task_id'],
       ];
   }, $tasks)) ?>;
 
@@ -265,12 +302,48 @@ if ($_cal_user['user_type'] == 'staff') {
     cal.fullCalendar('removeEvents');
     cal.fullCalendar('addEventSource', tasks.map(function(t) {
       return {
-        title:   t.title,
-        start:   t.start,
-        end:     t.end,
-        color:   t.color,
-        urllink: t.urllink,
+        title:     t.title,
+        start:     t.start,
+        end:       t.end,
+        color:     t.color,
+        urllink:   t.urllink,
+        progress:  t.progress,
+        assignees: t.assignees,
+        end_date:  t.end_date,
       };
     }));
+
+    // Tooltip + progress bar via eventRender
+    cal.fullCalendar('option', 'eventRender', function(event, element) {
+      element.attr('href', event.urllink || '#');
+      element.attr('target', '_blank');
+
+      // Progress bar
+      if (event.progress !== undefined) {
+        var pct = event.progress;
+        element.find('.fc-content').append(
+          '<div style="font-size:9px;opacity:.85;line-height:1.2;">' + pct + '%</div>' +
+          '<div style="height:3px;background:rgba(255,255,255,.3);border-radius:2px;margin-top:1px;">' +
+          '<div style="width:' + pct + '%;height:100%;background:#fff;border-radius:2px;"></div></div>'
+        );
+      }
+
+      // Tooltip
+      var tooltipContent =
+        '<strong>' + event.title + '</strong><br>' +
+        (event.assignees ? '<i class="feather icon-user"></i> ' + event.assignees + '<br>' : '') +
+        '<i class="feather icon-bar-chart-2"></i> Progress: ' + (event.progress || 0) + '%<br>' +
+        (event.end_date ? '<i class="feather icon-calendar"></i> Deadline: ' + event.end_date : '');
+
+      element.tooltip({
+        title:     tooltipContent,
+        html:      true,
+        placement: 'top',
+        container: 'body',
+        trigger:   'hover',
+      });
+    });
+
+    cal.fullCalendar('rerenderEvents');
   });
 </script>

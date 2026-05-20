@@ -51,10 +51,14 @@ class Notes extends BaseController
         $pinnedNotes = array_filter($notes, fn($n) => !empty($n['is_pinned']));
         $otherNotes  = array_filter($notes, fn($n) => empty($n['is_pinned']));
 
-        // Get ALL users (active ones)
+        // Get users hanya dari company yang sama
+        $user_info = $userModel->find($userId);
+        $company_id = ($user_info['user_type'] == 'company') ? $user_info['user_id'] : $user_info['company_id'];
+
         $users = $userModel
             ->join('ci_erp_users_details', 'ci_erp_users_details.user_id = ci_erp_users.user_id')
             ->where('ci_erp_users.is_active', 1)
+            ->where('ci_erp_users.company_id', $company_id)
             ->orderBy('ci_erp_users.first_name', 'ASC')
             ->findAll();
 

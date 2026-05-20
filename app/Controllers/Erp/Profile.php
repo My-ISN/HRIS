@@ -295,7 +295,7 @@ class Profile extends BaseController
 			$validation->withRequest($this->request)->run();
 			$user_info = $UsersModel->where('user_id', $usession['sup_user_id'])->first();
 			//check error
-			$new_password = $this->request->getPost('new_password', FILTER_SANITIZE_STRING);
+			$new_password = $this->request->getPost('new_password');
 			if ($validation->hasError('new_password')) {
 				$Return['error'] = $validation->getError('new_password');
 			} elseif ($validation->hasError('confirm_password')) {

@@ -5,7 +5,7 @@ use App\Models\UsersModel;
 use App\Models\SystemModel;
 use App\Models\ConstantsModel;
 use App\Models\TasksModel;
-//$encrypter = \Config\Services::encrypter();
+
 $SystemModel = new SystemModel();
 $RolesModel = new RolesModel();
 $UsersModel = new UsersModel();
@@ -17,27 +17,75 @@ $usession = $session->get('sup_username');
 $request = \Config\Services::request();
 
 $user_info = $UsersModel->where('user_id', $usession['sup_user_id'])->first();
+
 if ($user_info['user_type'] == 'staff') {
-  $staff_tasks_board = assigned_staff_tasks_board($usession['sup_user_id']);
-  $not_started_tasks = $staff_tasks_board['not_started_tasks'];
-  $inprogress_tasks = $staff_tasks_board['inprogress_tasks'];
-  $completed_tasks = $staff_tasks_board['completed_tasks'];
-  $cancelled_tasks = $staff_tasks_board['cancelled_tasks'];
-  $hold_tasks = $staff_tasks_board['hold_tasks'];
+  // Filter by departemen sendiri — sama persis dengan tasks_list
+  $UsersDetailsModel = new \App\Models\UsersDetailsModel();
+  $ProjectssModel    = new \App\Models\ProjectssModel();
+
+  $user_detail    = $UsersDetailsModel->where('user_id', $user_info['user_id'])->first();
+  $department_id  = $user_detail['department_id'] ?? 0;
+  $has_task9      = in_array('task9', staff_role_resource());
+  $cid            = $user_info['company_id'];
+
+  // Ambil project IDs di departemen staff
+  $dept_project_ids = [];
+  if ($department_id != 0) {
+    $dept_projs       = $ProjectssModel->where('company_id', $cid)->where('department_id', $department_id)->findAll();
+    $dept_project_ids = array_column($dept_projs, 'project_id');
+  }
+
+  // Ambil user IDs di departemen (untuk task9)
+  $staff_user_ids = [$user_info['user_id']];
+  if ($has_task9 && $department_id != 0) {
+    $dept_users    = $UsersDetailsModel->where('department_id', $department_id)->findAll();
+    $staff_user_ids = array_column($dept_users, 'user_id');
+  }
+
+  // Ambil semua task company
+  $all_tasks = $TasksModel->where('company_id', $cid)->findAll();
+
+  $not_started_tasks = [];
+  $inprogress_tasks  = [];
+  $completed_tasks   = [];
+  $cancelled_tasks   = [];
+  $hold_tasks        = [];
+
+  foreach ($all_tasks as $task) {
+    $assigned_ids = array_map('trim', explode(',', $task['assigned_to'] ?? ''));
+
+    if ($has_task9 && $department_id != 0) {
+      if (!in_array($task['project_id'], $dept_project_ids)) continue;
+      if (!array_intersect($assigned_ids, array_map('strval', $staff_user_ids))) continue;
+    } else {
+      if ($department_id != 0 && !empty($dept_project_ids)) {
+        if (!in_array($task['project_id'], $dept_project_ids)) continue;
+      }
+      if (!in_array((string)$user_info['user_id'], $assigned_ids)) continue;
+    }
+
+    switch ((int)$task['task_status']) {
+      case 0: $not_started_tasks[] = $task; break;
+      case 1: $inprogress_tasks[]  = $task; break;
+      case 2: $completed_tasks[]   = $task; break;
+      case 3: $cancelled_tasks[]   = $task; break;
+      case 4: $hold_tasks[]        = $task; break;
+    }
+  }
 } else {
-  $companyId = $user_info['company_id'];
+  $companyId = ($user_info['user_type'] == 'company') ? $user_info['user_id'] : $user_info['company_id'];
 
   $not_started_tasks = $TasksModel->where('company_id', $companyId)->where('task_status', 0)->orderBy('task_id', 'ASC')->findAll();
-  $inprogress_tasks = $TasksModel->where('company_id', $companyId)->where('task_status', 1)->orderBy('task_id', 'ASC')->findAll();
-  $completed_tasks = $TasksModel->where('company_id', $companyId)->where('task_status', 2)->orderBy('task_id', 'ASC')->findAll();
-  $cancelled_tasks = $TasksModel->where('company_id', $companyId)->where('task_status', 3)->orderBy('task_id', 'ASC')->findAll();
-  $hold_tasks = $TasksModel->where('company_id', $companyId)->where('task_status', 4)->orderBy('task_id', 'ASC')->findAll();
+  $inprogress_tasks  = $TasksModel->where('company_id', $companyId)->where('task_status', 1)->orderBy('task_id', 'ASC')->findAll();
+  $completed_tasks   = $TasksModel->where('company_id', $companyId)->where('task_status', 2)->orderBy('task_id', 'ASC')->findAll();
+  $cancelled_tasks   = $TasksModel->where('company_id', $companyId)->where('task_status', 3)->orderBy('task_id', 'ASC')->findAll();
+  $hold_tasks        = $TasksModel->where('company_id', $companyId)->where('task_status', 4)->orderBy('task_id', 'ASC')->findAll();
 }
 ?>
 
 <div id="smartwizard-2" class="border-bottom smartwizard-example sw-main sw-theme-default mt-2">
   <ul class="nav nav-tabs step-anchor">
-    <li class="nav-item clickable"> <a href="<?= site_url('erp/tasks-grid'); ?>" class="mb-3 nav-link"> <span class="sw-done-icon feather icon-check-circle"></span> <span class="sw-icon feather icon-edit"></span>
+    <li class="nav-item clickable"> <a href="<?= site_url('erp/tasks-list'); ?>" class="mb-3 nav-link"> <span class="sw-done-icon feather icon-check-circle"></span> <span class="sw-icon feather icon-edit"></span>
         <?= lang('Dashboard.left_tasks'); ?>
         <div class="text-muted small">
           <?= lang('Main.xin_add'); ?>
@@ -60,6 +108,141 @@ if ($user_info['user_type'] == 'staff') {
   </ul>
 </div>
 <hr class="border-light m-0 mb-3">
+
+<?php if ($user_info['user_type'] == 'company' && !empty($staff_info)): ?>
+<div class="d-flex align-items-center mb-3" style="gap:10px;flex-wrap:wrap;">
+  <span style="font-size:12px;color:#94a3b8;font-weight:600;">Filter Staff:</span>
+  <select id="kb-staff-filter" class="form-control form-control-sm" style="max-width:200px;border-radius:20px;">
+    <option value="">Semua Staff</option>
+    <?php foreach ($staff_info as $_sf): ?>
+      <option value="<?= $_sf['user_id'] ?>"><?= esc(trim($_sf['first_name'].' '.$_sf['last_name'])) ?></option>
+    <?php endforeach; ?>
+  </select>
+  <span id="kb-overdue-badge" style="display:none;background:#f8d7da;color:#842029;border-radius:20px;padding:3px 12px;font-size:11px;font-weight:700;"></span>
+</div>
+<?php endif; ?>
+
+<?php
+// Hitung stats dari task yang sudah difilter
+$_kb_completed   = count($completed_tasks);
+$_kb_inprogress  = count($inprogress_tasks);
+$_kb_notstarted  = count($not_started_tasks);
+$_kb_hold        = count($hold_tasks);
+
+// Hitung todo stats
+$_PTM2 = new \App\Models\ProjecttodosModel();
+$_all_filtered_ids = array_merge(
+    array_column($not_started_tasks, 'task_id'),
+    array_column($inprogress_tasks, 'task_id'),
+    array_column($completed_tasks, 'task_id'),
+    array_column($cancelled_tasks, 'task_id'),
+    array_column($hold_tasks, 'task_id')
+);
+$_todo_total = 0; $_todo_done = 0;
+if (!empty($_all_filtered_ids)) {
+    $_all_todos2 = $_PTM2->whereIn('task_id', $_all_filtered_ids)->findAll();
+    $_todo_total = count($_all_todos2);
+    $_todo_done  = count(array_filter($_all_todos2, fn($t) => $t['is_completed']));
+}
+$_todo_pending = $_todo_total - $_todo_done;
+?>
+
+<!-- Stats Cards -->
+<div class="row mb-3">
+  <div class="col-md-3 col-6">
+    <div class="card" style="border-radius:10px;border:none;box-shadow:0 2px 10px rgba(0,0,0,.08);">
+      <div class="card-body py-3 d-flex align-items-center">
+        <div style="width:48px;height:48px;border-radius:10px;background:#1de9b6;display:flex;align-items:center;justify-content:center;margin-right:12px;">
+          <i class="feather icon-check" style="color:#fff;font-size:22px;"></i>
+        </div>
+        <div>
+          <div style="font-size:22px;font-weight:800;line-height:1;"><?= $_kb_completed ?></div>
+          <div style="font-size:12px;color:#94a3b8;">Total <span style="color:#1de9b6;font-weight:600;">Completed</span></div>
+        </div>
+      </div>
+    </div>
+  </div>
+  <div class="col-md-3 col-6">
+    <div class="card" style="border-radius:10px;border:none;box-shadow:0 2px 10px rgba(0,0,0,.08);">
+      <div class="card-body py-3 d-flex align-items-center">
+        <div style="width:48px;height:48px;border-radius:10px;background:#6c5ce7;display:flex;align-items:center;justify-content:center;margin-right:12px;">
+          <i class="feather icon-activity" style="color:#fff;font-size:22px;"></i>
+        </div>
+        <div>
+          <div style="font-size:22px;font-weight:800;line-height:1;"><?= $_kb_inprogress ?></div>
+          <div style="font-size:12px;color:#94a3b8;">Total <span style="color:#6c5ce7;font-weight:600;">In Progress</span></div>
+        </div>
+      </div>
+    </div>
+  </div>
+  <div class="col-md-3 col-6">
+    <div class="card" style="border-radius:10px;border:none;box-shadow:0 2px 10px rgba(0,0,0,.08);">
+      <div class="card-body py-3 d-flex align-items-center">
+        <div style="width:48px;height:48px;border-radius:10px;background:#3ebfea;display:flex;align-items:center;justify-content:center;margin-right:12px;">
+          <i class="feather icon-clock" style="color:#fff;font-size:22px;"></i>
+        </div>
+        <div>
+          <div style="font-size:22px;font-weight:800;line-height:1;"><?= $_kb_notstarted ?></div>
+          <div style="font-size:12px;color:#94a3b8;">Total <span style="color:#3ebfea;font-weight:600;">Not Started</span></div>
+        </div>
+      </div>
+    </div>
+  </div>
+  <div class="col-md-3 col-6">
+    <div class="card" style="border-radius:10px;border:none;box-shadow:0 2px 10px rgba(0,0,0,.08);">
+      <div class="card-body py-3 d-flex align-items-center">
+        <div style="width:48px;height:48px;border-radius:10px;background:#f44236;display:flex;align-items:center;justify-content:center;margin-right:12px;">
+          <i class="feather icon-users" style="color:#fff;font-size:22px;"></i>
+        </div>
+        <div>
+          <div style="font-size:22px;font-weight:800;line-height:1;"><?= $_kb_hold ?></div>
+          <div style="font-size:12px;color:#94a3b8;">Total <span style="color:#f44236;font-weight:600;">On Hold</span></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Todo Stats -->
+<div class="row mb-3">
+  <div class="col-md-4">
+    <div class="card" style="border-radius:14px;border:none;background:linear-gradient(135deg,#6c5ce7,#a29bfe);color:#fff;box-shadow:0 4px 18px rgba(108,92,231,.25);">
+      <div class="card-body py-3 px-4 d-flex align-items-center justify-content-between">
+        <div>
+          <div style="font-size:11px;opacity:.85;font-weight:600;text-transform:uppercase;">Total Keseluruhan Todo</div>
+          <div style="font-size:30px;font-weight:800;line-height:1.1;"><?= $_todo_total ?></div>
+          <div style="font-size:12px;opacity:.8;"><?= $_todo_done ?> selesai · <?= $_todo_pending ?> belum</div>
+        </div>
+        <i class="feather icon-list" style="font-size:40px;opacity:.4;"></i>
+      </div>
+    </div>
+  </div>
+  <div class="col-md-4">
+    <div class="card" style="border-radius:14px;border:none;background:linear-gradient(135deg,#00b894,#55efc4);color:#fff;box-shadow:0 4px 18px rgba(0,184,148,.25);">
+      <div class="card-body py-3 px-4 d-flex align-items-center justify-content-between">
+        <div>
+          <div style="font-size:11px;opacity:.85;font-weight:600;text-transform:uppercase;">Total Todo Selesai</div>
+          <div style="font-size:30px;font-weight:800;line-height:1.1;"><?= $_todo_done ?></div>
+          <div style="font-size:12px;opacity:.8;">dari <?= $_todo_total ?> total todo</div>
+        </div>
+        <i class="feather icon-check-circle" style="font-size:40px;opacity:.4;"></i>
+      </div>
+    </div>
+  </div>
+  <div class="col-md-4">
+    <div class="card" style="border-radius:14px;border:none;background:linear-gradient(135deg,#fd7906,#fdcb6e);color:#fff;box-shadow:0 4px 18px rgba(253,121,6,.25);">
+      <div class="card-body py-3 px-4 d-flex align-items-center justify-content-between">
+        <div>
+          <div style="font-size:11px;opacity:.85;font-weight:600;text-transform:uppercase;">Total Todo Belum Selesai</div>
+          <div style="font-size:30px;font-weight:800;line-height:1.1;"><?= $_todo_pending ?></div>
+          <div style="font-size:12px;opacity:.8;">dari <?= $_todo_total ?> total todo</div>
+        </div>
+        <i class="feather icon-clock" style="font-size:40px;opacity:.4;"></i>
+      </div>
+    </div>
+  </div>
+</div>
+
 <div class="form-row">
   <div class="col-md">
     <div class="card mb-3">
@@ -91,18 +274,52 @@ if ($user_info['user_type'] == 'staff') {
               $progress_class = 'bg-success';
             }
             ?>
-            <div class="ui-bordered notstarted_<?php echo $hltask['task_id']; ?> p-2 mb-2" data-id="<?php echo $hltask['task_id']; ?>" data-status="0" id="notstarted"> <a href="<?= site_url('erp/task-detail') . '/' . uencode($hltask['task_id']); ?>"><?php echo $hltask['task_name']; ?></a>
+            <?php
+            $_kb_overdue = !empty($hltask['end_date']) && strtotime($hltask['end_date']) < strtotime(date('Y-m-d')) && $hltask['task_status'] != 2;
+            $_kb_badge = $_kb_overdue ? ' <span style="background:#f8d7da;color:#842029;border-radius:8px;padding:1px 6px;font-size:9px;font-weight:700;">🔴 Overdue</span>' : '';
+            ?>
+            <div class="ui-bordered notstarted_<?php echo $hltask['task_id']; ?> p-2 mb-2" data-id="<?php echo $hltask['task_id']; ?>" data-status="0" id="notstarted"> <a href="<?= site_url('erp/task-detail') . '/' . uencode($hltask['task_id']); ?>" target="_blank"><?php echo $hltask['task_name']; ?></a><?= $_kb_badge ?>
               <div><small class="text-muted">
                   <?= lang('Projects.xin_completed'); ?>
                   <?php echo $hltask['task_progress']; ?>%</small></div>
               <div class="progress" style="height: 10px;">
                 <div class="progress-bar progress-bar-striped <?php echo $progress_class; ?>" style="width: <?php echo $hltask['task_progress']; ?>%"></div>
               </div>
-              <div class="text-muted small mb-1 mt-2">
-                <?= lang('Projects.xin_project_users'); ?>
-              </div>
-              <div class="d-flex flex-wrap mt-1">
-                <?= multi_user_profile_photo($cc); ?>
+              <div class="text-muted small mb-1 mt-2">Assign Member</div>
+              <div class="d-flex flex-wrap mt-1" style="gap:4px;">
+                <?php
+                $_colors_kb = [['#ede9fe','#5b21b6'],['#dcfce7','#166534'],['#dbeafe','#1e40af'],['#fce7f3','#9d174d'],['#fef3c7','#92400e'],['#f0f9ff','#0369a1'],['#fdf4ff','#7e22ce'],['#ecfdf5','#065f46'],['#fff1f2','#9f1239'],['#fff7ed','#9a3412'],['#eef2ff','#3730a3'],['#f0fdf4','#14532d']];
+                $_asm_ids = array_filter(array_map('trim', explode(',', $hltask['task_assignees'] ?? '')));
+                if (empty($_asm_ids)): ?>
+                  <span class="text-muted" style="font-size:11px;">-</span>
+                <?php else:
+                  // Get todo stats per assignee
+                  $_kb_todos = (new \App\Models\ProjecttodosModel())->where('task_id', $hltask['task_id'])->findAll();
+                  $_kb_todo_stats = [];
+                  foreach ($_kb_todos as $_kbt) {
+                    $_uid = trim($_kbt['assigned_to'] ?? '');
+                    if (!$_uid) continue;
+                    if (!isset($_kb_todo_stats[$_uid])) $_kb_todo_stats[$_uid] = ['total'=>0,'done'=>0];
+                    $_kb_todo_stats[$_uid]['total']++;
+                    if ($_kbt['is_completed']) $_kb_todo_stats[$_uid]['done']++;
+                  }
+                  foreach ($_asm_ids as $_amid):
+                    $_au = $UsersModel->find($_amid);
+                    if (!$_au) continue;
+                    $_aname = trim($_au['first_name'].' '.$_au['last_name']);
+                    $_hash = 0;
+                    foreach (str_split((string)$_amid) as $_ch) $_hash = ($_hash * 31 + ord($_ch)) % 999983;
+                    $_c = $_colors_kb[$_hash % count($_colors_kb)];
+                    // Todo pct for this user
+                    $_pct_str = '';
+                    if (isset($_kb_todo_stats[$_amid]) && $_kb_todo_stats[$_amid]['total'] > 0) {
+                      $_d = $_kb_todo_stats[$_amid]['done']; $_t = $_kb_todo_stats[$_amid]['total'];
+                      $_pct_col = $_d==$_t ? '#00b894' : ($_d>0 ? '#4680ff' : '#94a3b8');
+                      $_pct_str = ' <span style="font-size:9px;font-weight:700;color:'.$_pct_col.';">'.$_d.'/'.$_t.'</span>';
+                    }
+                  ?>
+                    <span data-uid="<?= $_amid ?>" style="background:<?= $_c[0] ?>;color:<?= $_c[1] ?>;border-radius:20px;padding:2px 10px;font-size:11px;font-weight:600;white-space:nowrap;"><?= esc($_aname) ?><?= $_pct_str ?></span>
+                  <?php endforeach; endif; ?>
               </div>
 
             </div>
@@ -110,7 +327,7 @@ if ($user_info['user_type'] == 'staff') {
         <?php } ?>
       </div>
       <?php if (in_array('task2', staff_role_resource()) || $user_info['user_type'] == 'company') { ?>
-        <div class="card-footer text-center py-2"> <a href="<?= site_url('erp/tasks-grid'); ?>" class="edit-data add-task"><?= lang('Projects.xin_add_task'); ?>
+        <div class="card-footer text-center py-2"> <a href="<?= site_url('erp/tasks-list'); ?>" class="edit-data add-task"><?= lang('Projects.xin_add_task'); ?>
           </a> </div>
       <?php } ?>
     </div>
@@ -144,18 +361,41 @@ if ($user_info['user_type'] == 'staff') {
               $progress_class = 'bg-success';
             }
             ?>
-            <div class="ui-bordered in-progress_<?php echo $hltask['task_id']; ?> p-2 mb-2" data-id="<?php echo $hltask['task_id']; ?>" data-status="1" id="in-progress"> <a href="<?= site_url('erp/task-detail') . '/' . uencode($hltask['task_id']); ?>"><?php echo $hltask['task_name']; ?></a>
+            <?php
+            $_kb_overdue = !empty($hltask['end_date']) && strtotime($hltask['end_date']) < strtotime(date('Y-m-d')) && $hltask['task_status'] != 2;
+            $_kb_badge = $_kb_overdue ? ' <span style="background:#f8d7da;color:#842029;border-radius:8px;padding:1px 6px;font-size:9px;font-weight:700;">🔴 Overdue</span>' : '';
+            ?>
+            <div class="ui-bordered in-progress_<?php echo $hltask['task_id']; ?> p-2 mb-2" data-id="<?php echo $hltask['task_id']; ?>" data-status="1" id="in-progress"> <a href="<?= site_url('erp/task-detail') . '/' . uencode($hltask['task_id']); ?>" target="_blank"><?php echo $hltask['task_name']; ?></a><?= $_kb_badge ?>
               <div><small class="text-muted">
                   <?= lang('Projects.xin_completed'); ?>
                   <?php echo $hltask['task_progress']; ?>%</small></div>
               <div class="progress" style="height: 10px;">
                 <div class="progress-bar progress-bar-striped <?php echo $progress_class; ?>" style="width: <?php echo $hltask['task_progress']; ?>%"></div>
               </div>
-              <div class="text-muted small mb-1 mt-2">
-                <?= lang('Projects.xin_project_users'); ?>
-              </div>
-              <div class="d-flex flex-wrap mt-1">
-                <?= multi_user_profile_photo($cc); ?>
+              <div class="text-muted small mb-1 mt-2">Assign Member</div>
+              <div class="d-flex flex-wrap mt-1" style="gap:4px;">
+                <?php
+                $_asm_ids = array_filter(array_map('trim', explode(',', $hltask['task_assignees'] ?? '')));
+                if (empty($_asm_ids)): ?>
+                  <span class="text-muted" style="font-size:11px;">-</span>
+                <?php else:
+                  foreach ($_asm_ids as $_amid):
+                    $_au = $UsersModel->find($_amid);
+                    if (!$_au) continue;
+                    $_aname = trim($_au['first_name'].' '.$_au['last_name']);
+                    $_aphoto = $_au['profile_photo'] ?? '';
+                    if (empty($_aphoto) || in_array($_aphoto, ['default.png','default/perbaiki_profilmu2.jpg'])):
+                      $_asrc = 'https://ui-avatars.com/api/?name='.urlencode($_aname).'&background=random&color=fff&rounded=true&size=36';
+                    elseif (strpos($_aphoto,'http')===0):
+                      $_asrc = $_aphoto;
+                    else:
+                      $_asrc = site_url('uploads/users/thumb/'.$_aphoto);
+                    endif;
+                  ?>
+                    <img src="<?= $_asrc ?>" title="<?= esc($_aname) ?>"
+                      onerror="this.src='https://ui-avatars.com/api/?name=<?= urlencode($_aname) ?>&background=random&color=fff&rounded=true&size=36'"
+                      style="width:30px;height:30px;border-radius:50%;object-fit:cover;border:2px solid #fff;box-shadow:0 1px 3px rgba(0,0,0,.2);">
+                  <?php endforeach; endif; ?>
               </div>
               <div class="text-muted small mb-1 mt-2">
                 <?= lang('Projects.xin_in_progress'); ?>
@@ -168,7 +408,7 @@ if ($user_info['user_type'] == 'staff') {
         <?php } ?>
       </div>
       <?php if (in_array('task2', staff_role_resource()) || $user_info['user_type'] == 'company') { ?>
-        <div class="card-footer text-center py-2"> <a href="<?= site_url('erp/tasks-grid'); ?>" class="edit-data add-task"><?= lang('Projects.xin_add_task'); ?>
+        <div class="card-footer text-center py-2"> <a href="<?= site_url('erp/tasks-list'); ?>" class="edit-data add-task"><?= lang('Projects.xin_add_task'); ?>
           </a> </div>
       <?php } ?>
     </div>
@@ -202,18 +442,38 @@ if ($user_info['user_type'] == 'staff') {
               $progress_class = 'bg-success';
             }
             ?>
-            <div class="ui-bordered complete_<?php echo $hltask['task_id']; ?> p-2 mb-2" data-id="<?php echo $hltask['task_id']; ?>" data-status="2" id="complete"> <a href="<?= site_url('erp/task-detail') . '/' . uencode($hltask['task_id']); ?>"><?php echo $hltask['task_name']; ?></a>
+            <?php $_kb_badge = ''; ?>
+            <div class="ui-bordered complete_<?php echo $hltask['task_id']; ?> p-2 mb-2" data-id="<?php echo $hltask['task_id']; ?>" data-status="2" id="complete"> <a href="<?= site_url('erp/task-detail') . '/' . uencode($hltask['task_id']); ?>" target="_blank"><?php echo $hltask['task_name']; ?></a>
               <div><small class="text-muted">
                   <?= lang('Projects.xin_completed'); ?>
                   <?php echo $hltask['task_progress']; ?>%</small></div>
               <div class="progress" style="height: 10px;">
                 <div class="progress-bar progress-bar-striped <?php echo $progress_class; ?>" style="width: <?php echo $hltask['task_progress']; ?>%"></div>
               </div>
-              <div class="text-muted small mb-1 mt-2">
-                <?= lang('Projects.xin_project_users'); ?>
-              </div>
-              <div class="d-flex flex-wrap mt-1">
-                <?= multi_user_profile_photo($cc); ?>
+              <div class="text-muted small mb-1 mt-2">Assign Member</div>
+              <div class="d-flex flex-wrap mt-1" style="gap:4px;">
+                <?php
+                $_asm_ids = array_filter(array_map('trim', explode(',', $hltask['task_assignees'] ?? '')));
+                if (empty($_asm_ids)): ?>
+                  <span class="text-muted" style="font-size:11px;">-</span>
+                <?php else:
+                  foreach ($_asm_ids as $_amid):
+                    $_au = $UsersModel->find($_amid);
+                    if (!$_au) continue;
+                    $_aname = trim($_au['first_name'].' '.$_au['last_name']);
+                    $_aphoto = $_au['profile_photo'] ?? '';
+                    if (empty($_aphoto) || in_array($_aphoto, ['default.png','default/perbaiki_profilmu2.jpg'])):
+                      $_asrc = 'https://ui-avatars.com/api/?name='.urlencode($_aname).'&background=random&color=fff&rounded=true&size=36';
+                    elseif (strpos($_aphoto,'http')===0):
+                      $_asrc = $_aphoto;
+                    else:
+                      $_asrc = site_url('uploads/users/thumb/'.$_aphoto);
+                    endif;
+                  ?>
+                    <img src="<?= $_asrc ?>" title="<?= esc($_aname) ?>"
+                      onerror="this.src='https://ui-avatars.com/api/?name=<?= urlencode($_aname) ?>&background=random&color=fff&rounded=true&size=36'"
+                      style="width:30px;height:30px;border-radius:50%;object-fit:cover;border:2px solid #fff;box-shadow:0 1px 3px rgba(0,0,0,.2);">
+                  <?php endforeach; endif; ?>
               </div>
               <div class="text-muted small mb-1 mt-2">
                 <?= lang('Projects.xin_completed'); ?>
@@ -226,7 +486,7 @@ if ($user_info['user_type'] == 'staff') {
         <?php } ?>
       </div>
       <?php if (in_array('task2', staff_role_resource()) || $user_info['user_type'] == 'company') { ?>
-        <div class="card-footer text-center py-2"> <a href="<?= site_url('erp/tasks-grid'); ?>" class="edit-data add-task"><?= lang('Projects.xin_add_task'); ?>
+        <div class="card-footer text-center py-2"> <a href="<?= site_url('erp/tasks-list'); ?>" class="edit-data add-task"><?= lang('Projects.xin_add_task'); ?>
           </a> </div>
       <?php } ?>
     </div>
@@ -258,18 +518,41 @@ if ($user_info['user_type'] == 'staff') {
               $progress_class = 'bg-success';
             }
             ?>
-            <div class="ui-bordered cancelled_<?php echo $hltask['task_id']; ?> p-2 mb-2" data-id="<?php echo $hltask['task_id']; ?>" data-status="3" id="cancelled"> <a href="<?= site_url('erp/task-detail') . '/' . uencode($hltask['task_id']); ?>"><?php echo $hltask['task_name']; ?></a>
+            <?php
+            $_kb_overdue = !empty($hltask['end_date']) && strtotime($hltask['end_date']) < strtotime(date('Y-m-d')) && $hltask['task_status'] != 2;
+            $_kb_badge = $_kb_overdue ? ' <span style="background:#f8d7da;color:#842029;border-radius:8px;padding:1px 6px;font-size:9px;font-weight:700;">🔴 Overdue</span>' : '';
+            ?>
+            <div class="ui-bordered cancelled_<?php echo $hltask['task_id']; ?> p-2 mb-2" data-id="<?php echo $hltask['task_id']; ?>" data-status="3" id="cancelled"> <a href="<?= site_url('erp/task-detail') . '/' . uencode($hltask['task_id']); ?>" target="_blank"><?php echo $hltask['task_name']; ?></a><?= $_kb_badge ?>
               <div><small class="text-muted">
                   <?= lang('Projects.xin_completed'); ?>
                   <?php echo $hltask['task_progress']; ?>%</small></div>
               <div class="progress" style="height: 10px;">
                 <div class="progress-bar progress-bar-striped <?php echo $progress_class; ?>" style="width: <?php echo $hltask['task_progress']; ?>%"></div>
               </div>
-              <div class="text-muted small mb-1 mt-2">
-                <?= lang('Projects.xin_project_users'); ?>
-              </div>
-              <div class="d-flex flex-wrap mt-1">
-                <?= multi_user_profile_photo($cc); ?>
+              <div class="text-muted small mb-1 mt-2">Assign Member</div>
+              <div class="d-flex flex-wrap mt-1" style="gap:4px;">
+                <?php
+                $_asm_ids = array_filter(array_map('trim', explode(',', $hltask['task_assignees'] ?? '')));
+                if (empty($_asm_ids)): ?>
+                  <span class="text-muted" style="font-size:11px;">-</span>
+                <?php else:
+                  foreach ($_asm_ids as $_amid):
+                    $_au = $UsersModel->find($_amid);
+                    if (!$_au) continue;
+                    $_aname = trim($_au['first_name'].' '.$_au['last_name']);
+                    $_aphoto = $_au['profile_photo'] ?? '';
+                    if (empty($_aphoto) || in_array($_aphoto, ['default.png','default/perbaiki_profilmu2.jpg'])):
+                      $_asrc = 'https://ui-avatars.com/api/?name='.urlencode($_aname).'&background=random&color=fff&rounded=true&size=36';
+                    elseif (strpos($_aphoto,'http')===0):
+                      $_asrc = $_aphoto;
+                    else:
+                      $_asrc = site_url('uploads/users/thumb/'.$_aphoto);
+                    endif;
+                  ?>
+                    <img src="<?= $_asrc ?>" title="<?= esc($_aname) ?>"
+                      onerror="this.src='https://ui-avatars.com/api/?name=<?= urlencode($_aname) ?>&background=random&color=fff&rounded=true&size=36'"
+                      style="width:30px;height:30px;border-radius:50%;object-fit:cover;border:2px solid #fff;box-shadow:0 1px 3px rgba(0,0,0,.2);">
+                  <?php endforeach; endif; ?>
               </div>
               <div class="text-muted small mb-1 mt-2">
                 <?= lang('Projects.xin_project_cancelled'); ?>
@@ -282,7 +565,7 @@ if ($user_info['user_type'] == 'staff') {
         <?php } ?>
       </div>
       <?php if (in_array('task2', staff_role_resource()) || $user_info['user_type'] == 'company') { ?>
-        <div class="card-footer text-center py-2"> <a href="<?= site_url('erp/tasks-grid'); ?>" class="edit-data add-task"><?= lang('Projects.xin_add_task'); ?>
+        <div class="card-footer text-center py-2"> <a href="<?= site_url('erp/tasks-list'); ?>" class="edit-data add-task"><?= lang('Projects.xin_add_task'); ?>
           </a> </div>
       <?php } ?>
     </div>
@@ -316,18 +599,41 @@ if ($user_info['user_type'] == 'staff') {
               $progress_class = 'bg-success';
             }
             ?>
-            <div class="ui-bordered hold_<?php echo $hltask['task_id']; ?> p-2 mb-2" data-id="<?php echo $hltask['task_id']; ?>" data-status="4" id="hold"> <a href="<?= site_url('erp/task-detail') . '/' . uencode($hltask['task_id']); ?>"><?php echo $hltask['task_name']; ?></a>
+            <?php
+            $_kb_overdue = !empty($hltask['end_date']) && strtotime($hltask['end_date']) < strtotime(date('Y-m-d')) && $hltask['task_status'] != 2;
+            $_kb_badge = $_kb_overdue ? ' <span style="background:#f8d7da;color:#842029;border-radius:8px;padding:1px 6px;font-size:9px;font-weight:700;">🔴 Overdue</span>' : '';
+            ?>
+            <div class="ui-bordered hold_<?php echo $hltask['task_id']; ?> p-2 mb-2" data-id="<?php echo $hltask['task_id']; ?>" data-status="4" id="hold"> <a href="<?= site_url('erp/task-detail') . '/' . uencode($hltask['task_id']); ?>" target="_blank"><?php echo $hltask['task_name']; ?></a><?= $_kb_badge ?>
               <div><small class="text-muted">
                   <?= lang('Projects.xin_completed'); ?>
                   <?php echo $hltask['task_progress']; ?>%</small></div>
               <div class="progress" style="height: 10px;">
                 <div class="progress-bar progress-bar-striped <?php echo $progress_class; ?>" style="width: <?php echo $hltask['task_progress']; ?>%"></div>
               </div>
-              <div class="text-muted small mb-1 mt-2">
-                <?= lang('Projects.xin_project_users'); ?>
-              </div>
-              <div class="d-flex flex-wrap mt-1">
-                <?= multi_user_profile_photo($cc); ?>
+              <div class="text-muted small mb-1 mt-2">Assign Member</div>
+              <div class="d-flex flex-wrap mt-1" style="gap:4px;">
+                <?php
+                $_asm_ids = array_filter(array_map('trim', explode(',', $hltask['task_assignees'] ?? '')));
+                if (empty($_asm_ids)): ?>
+                  <span class="text-muted" style="font-size:11px;">-</span>
+                <?php else:
+                  foreach ($_asm_ids as $_amid):
+                    $_au = $UsersModel->find($_amid);
+                    if (!$_au) continue;
+                    $_aname = trim($_au['first_name'].' '.$_au['last_name']);
+                    $_aphoto = $_au['profile_photo'] ?? '';
+                    if (empty($_aphoto) || in_array($_aphoto, ['default.png','default/perbaiki_profilmu2.jpg'])):
+                      $_asrc = 'https://ui-avatars.com/api/?name='.urlencode($_aname).'&background=random&color=fff&rounded=true&size=36';
+                    elseif (strpos($_aphoto,'http')===0):
+                      $_asrc = $_aphoto;
+                    else:
+                      $_asrc = site_url('uploads/users/thumb/'.$_aphoto);
+                    endif;
+                  ?>
+                    <img src="<?= $_asrc ?>" title="<?= esc($_aname) ?>"
+                      onerror="this.src='https://ui-avatars.com/api/?name=<?= urlencode($_aname) ?>&background=random&color=fff&rounded=true&size=36'"
+                      style="width:30px;height:30px;border-radius:50%;object-fit:cover;border:2px solid #fff;box-shadow:0 1px 3px rgba(0,0,0,.2);">
+                  <?php endforeach; endif; ?>
               </div>
               <div class="text-muted small mb-1 mt-2">
                 <?= lang('Projects.xin_project_hold'); ?>
@@ -340,7 +646,7 @@ if ($user_info['user_type'] == 'staff') {
         <?php } ?>
       </div>
       <?php if (in_array('task2', staff_role_resource()) || $user_info['user_type'] == 'company') { ?>
-        <div class="card-footer text-center py-2"> <a href="<?= site_url('erp/tasks-grid'); ?>" class="edit-data add-task"><?= lang('Projects.xin_add_task'); ?>
+        <div class="card-footer text-center py-2"> <a href="<?= site_url('erp/tasks-list'); ?>" class="edit-data add-task"><?= lang('Projects.xin_add_task'); ?>
           </a> </div>
       <?php } ?>
     </div>
@@ -352,19 +658,23 @@ if ($user_info['user_type'] == 'staff') {
   display: flex;
   justify-content: center;
   align-items: center;
-  gap: 6px;
-  padding: 8px 10px;
+  flex-wrap: wrap;
+  gap: 4px;
+  padding: 8px 6px;
   border-top: 1px solid #e9ecef;
   background: #f8f9fa;
+  border-radius: 0 0 8px 8px;
 }
 .kanban-pagination button {
-  padding: 3px 10px;
-  font-size: 12px;
+  padding: 2px 8px;
+  font-size: 11px;
   border: 1px solid #dee2e6;
   background: #fff;
-  border-radius: 4px;
+  border-radius: 20px;
   cursor: pointer;
   color: #6c757d;
+  min-width: 28px;
+  line-height: 1.6;
   transition: all 0.15s;
 }
 .kanban-pagination button:hover:not(:disabled) {
@@ -376,21 +686,63 @@ if ($user_info['user_type'] == 'staff') {
   background: #5e72e4;
   color: #fff;
   border-color: #5e72e4;
-  font-weight: 600;
+  font-weight: 700;
 }
 .kanban-pagination button:disabled {
-  opacity: 0.4;
+  opacity: 0.3;
   cursor: not-allowed;
 }
 .kanban-page-info {
-  font-size: 11px;
+  font-size: 10px;
   color: #8898aa;
   white-space: nowrap;
+  padding: 0 4px;
 }
 </style>
 
 <script>
-(function() {
+document.addEventListener('DOMContentLoaded', function() {
+
+  // Count overdue
+  var overdueCount = document.querySelectorAll('.🔴, [style*="f8d7da"]').length;
+  // Count by checking overdue badges
+  var allBadges = document.querySelectorAll('span[style*="f8d7da"]');
+  if (allBadges.length > 0) {
+    var badge = document.getElementById('kb-overdue-badge');
+    if (badge) {
+      badge.style.display = 'inline-block';
+      badge.textContent = '🔴 ' + allBadges.length + ' Task Overdue';
+    }
+  }
+
+  // Staff filter
+  var staffSelect = document.getElementById('kb-staff-filter');
+  if (staffSelect) {
+    staffSelect.addEventListener('change', function() {
+      var staffId = this.value;
+      document.querySelectorAll('.ui-bordered').forEach(function(card) {
+        if (!staffId) {
+          card.style.display = '';
+          return;
+        }
+        // Check if card has this staff in assignee badges
+        var badges = card.querySelectorAll('span[style*="border-radius:20px"]');
+        var found = false;
+        badges.forEach(function(b) {
+          if (b.dataset && b.dataset.uid == staffId) found = true;
+        });
+        // Fallback: check data attribute
+        if (!found) {
+          var assignText = card.querySelector('.d-flex.flex-wrap');
+          if (assignText) {
+            // Try to match via PHP-rendered name - not possible without server
+            // Use URL reload with filter param
+          }
+        }
+        card.style.display = found ? '' : 'none';
+      });
+    });
+  }
   const PER_PAGE = 5;
 
   const columns = [
@@ -477,5 +829,43 @@ if ($user_info['user_type'] == 'staff') {
 
     showPage(1);
   });
-})();
+});
+</script>
+
+<script>
+// Disable drag & drop dari employees.js — status berubah via todo list
+document.addEventListener('DOMContentLoaded', function() {
+  // Remove draggable dari semua card
+  document.querySelectorAll('.ui-bordered').forEach(function(card) {
+    card.setAttribute('draggable', 'false');
+    card.style.cursor = 'default';
+  });
+  // Override jQuery UI sortable kalau ada
+  if (typeof $ !== 'undefined') {
+    setTimeout(function() {
+      $('.kanban-box').each(function() {
+        try { $(this).sortable('disable'); } catch(e) {}
+      });
+    }, 500);
+  }
+
+  // Staff filter — redirect dengan param
+  var staffSel = document.getElementById('kb-staff-filter');
+  if (staffSel) {
+    staffSel.addEventListener('change', function() {
+      var url = new URL(window.location.href);
+      if (this.value) {
+        url.searchParams.set('staff_filter', this.value);
+      } else {
+        url.searchParams.delete('staff_filter');
+      }
+      window.location.href = url.toString();
+    });
+    // Set current value from URL
+    var params = new URLSearchParams(window.location.search);
+    if (params.get('staff_filter')) {
+      staffSel.value = params.get('staff_filter');
+    }
+  }
+});
 </script>
