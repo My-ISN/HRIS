@@ -236,6 +236,15 @@ if (!empty($_preview['active'])):
     <script src="<?= base_url('module_scripts/ai_chat.js') ?>"></script>
   <?php endif; ?>
 
+  <!-- Modal Container for AJAX Views -->
+  <div class="modal fade view-modal-data" id="ajax_view_modal" tabindex="-1" role="dialog" aria-hidden="true">
+    <div class="modal-dialog modal-lg" role="document">
+      <div class="modal-content">
+        <!-- Content will be loaded via AJAX -->
+      </div>
+    </div>
+  </div>
+
   <?= view('default/htmlfooter') ?>
 <!-- CHAT BTN OVERRIDE: kecil + draggable -->
 <style>

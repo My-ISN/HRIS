@@ -823,6 +823,52 @@ $routes->get('erp/app-version', 'App_version::index', ['namespace' => 'App\Contr
 $routes->post('erp/app-version/add_version', 'App_version::add_version', ['namespace' => 'App\Controllers\Erp']);
 $routes->post('erp/app-version/delete_version', 'App_version::delete_version', ['namespace' => 'App\Controllers\Erp']);
 
+// ============================================================
+// BUDGET & EXPENSES MODULE
+// ============================================================
+$routes->get('erp/budget-dashboard',              'Budget::budget_dashboard',         ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->get('erp/budgets',                       'Budget::budgets',                  ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->get('erp/budget/budget_grid_list',       'Budget::budget_grid_list',         ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->get('erp/budget/budget_stats',           'Budget::budget_stats',             ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->get('erp/budget/read_budget',            'Budget::read_budget',              ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->post('erp/budget/add_budget',            'Budget::add_budget',               ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->post('erp/budget/update_budget',         'Budget::update_budget',            ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->post('erp/budget/delete_budget',         'Budget::delete_budget',            ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->get('erp/expenses',                      'Budget::expenses',                 ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->get('erp/budget/expense_grid_list',      'Budget::expense_grid_list',        ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->get('erp/budget/expense_stats',          'Budget::expense_stats',            ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->get('erp/budget/read_expense',           'Budget::read_expense',             ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->post('erp/budget/add_expense',           'Budget::add_expense',              ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->post('erp/budget/update_expense',        'Budget::update_expense',           ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->post('erp/budget/delete_expense',        'Budget::delete_expense',           ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->get('erp/expense-approvals',             'Budget::expense_approvals',        ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->get('erp/budget/approval_list',          'Budget::approval_list',            ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->get('erp/budget/approval_stats',         'Budget::approval_stats',           ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->post('erp/budget/approve_expense',       'Budget::approve_expense',          ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->post('erp/budget/reject_expense',        'Budget::reject_expense',           ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->get('erp/budget/dashboard_stats',        'Budget::dashboard_stats',          ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->get('erp/budget/get_budgets_by_project', 'Budget::get_budgets_by_project',   ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->get('erp/budget/get_tasks_by_project',   'Budget::get_tasks_by_project',     ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+
+// ============================================================
+// BUGS MODULE
+// ============================================================
+$routes->get('erp/bugs',                            'Bugs::index',                      ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->get('erp/bugs/bugs_list',                  'Bugs::bugs_list',                  ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->post('erp/bugs/add_bug',                   'Bugs::add_bug',                    ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->get('erp/bugs/read_bug',                   'Bugs::read_bug',                   ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->get('erp/bugs/dialog_bug',                 'Bugs::dialog_bug',                 ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->post('erp/bugs/delete_bug',                'Bugs::delete_bug',                 ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->post('erp/bugs/add_comment',               'Bugs::add_comment',                ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->post('erp/bugs/delete_comment',            'Bugs::delete_comment',             ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->post('erp/bugs/add_attachment',            'Bugs::add_attachment',             ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->post('erp/bugs/delete_attachment',         'Bugs::delete_attachment',          ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->get('erp/bugs/get_milestones',             'Bugs::get_milestones',             ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->get('erp/bug-status',                      'Bugs::bug_status',                 ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->get('erp/bugs/bug_status_list',            'Bugs::bug_status_list',            ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->post('erp/bugs/add_bug_status',            'Bugs::add_bug_status',             ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->get('erp/bugs/create_tables',              'Bugs::create_tables',              ['namespace' => 'App\Controllers\Erp']);
+
 // ╔════════════════════════════════════════════════════════════════════════════╗
 // ║               FOXGEEN MOBILE API ROUTES (Bypass Auth Filter)               ║
 // ╚════════════════════════════════════════════════════════════════════════════╝
