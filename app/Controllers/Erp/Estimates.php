@@ -105,7 +105,7 @@ public function project_estimates()
 
         // Staff dengan role view_department bisa lihat worklog se-departemen
         $UsersDetailsModel = new \App\Models\UsersDetailsModel();
-        $has_view_dept = in_array('estimate_dept', staff_role_resource());
+        $has_view_dept = in_array('estimate8', staff_role_resource());
 
         // DEBUG
         if ($this->request->getGet('debug') == '1') {
@@ -114,7 +114,7 @@ public function project_estimates()
                 'user_type'      => $user_info['user_type'],
                 'is_staff'       => $is_staff,
                 'has_view_dept'  => $has_view_dept,
-                'estimate_dept_in_resources' => in_array('estimate_dept', staff_role_resource()),
+                'estimate8_in_resources' => in_array('estimate8', staff_role_resource()),
                 'role_resources' => staff_role_resource(),
             ], JSON_PRETTY_PRINT));
         }
@@ -147,8 +147,23 @@ public function project_estimates()
         // Tentukan staff yang perlu ditampilkan
         $staff_to_show = [];
         if ($is_staff && $has_view_dept) {
-            // Staff view_department — tampilkan semua staff se-departemen
-            $staff_to_show = $data['employees'];
+            // Staff view_department — tampilkan semua staff se-departemen (atau terfilter)
+            $staff_detail = $UsersDetailsModel->where('user_id', $user_info['user_id'])->first();
+            $staff_dept_id = $staff_detail['department_id'] ?? 0;
+
+            $staff_query = $db->table('ci_erp_users')
+                ->select('ci_erp_users.user_id, ci_erp_users.first_name, ci_erp_users.last_name, ci_erp_users.profile_photo, COALESCE(ci_erp_users_details.worklog, 0) as target')
+                ->join('ci_erp_users_details', 'ci_erp_users_details.user_id = ci_erp_users.user_id', 'left')
+                ->where('ci_erp_users.user_type', 'staff')
+                ->where('ci_erp_users_details.department_id', $staff_dept_id);
+
+            if (!empty($designation_id)) {
+                $staff_query->where('ci_erp_users_details.designation_id', $designation_id);
+            }
+            if (!empty($employee_id)) {
+                $staff_query->where('ci_erp_users.user_id', $employee_id);
+            }
+            $staff_to_show = $staff_query->get()->getResultArray();
         } elseif ($can_filter && !empty($designation_id)) {
             // Admin/super dengan filter designation
             $staff_query = $db->table('ci_erp_users')
@@ -343,6 +358,7 @@ public function project_estimates()
         $data['search'] = $search;
         $data['date_from'] = $date_from;
         $data['date_to']   = $date_to;
+        $data['has_view_dept'] = $has_view_dept;
 
         $data['path_url'] = 'estimates';
         $data['breadcrumbs'] = lang('Dashboard.xin_estimates');

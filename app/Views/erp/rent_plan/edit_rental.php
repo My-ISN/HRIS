@@ -510,6 +510,26 @@ $user_info  = $UsersModel->where('user_id', $usession['sup_user_id'])->first();
           </button>
         </div>
 
+        <!-- ===== AKSESORIS TAMBAHAN ===== -->
+        <?php if (!empty($accessories)): ?>
+        <h6 class="text-primary border-bottom pb-2 mb-3"><i class="fas fa-plug mr-1"></i> Aksesoris Tambahan <small class="text-muted font-weight-normal">(Opsional)</small></h6>
+        <div class="form-group mb-4">
+          <select name="accessories_select[]" id="accessories_select" class="form-control" multiple>
+            <?php foreach ($accessories as $acc): ?>
+              <option
+                value="<?= esc($acc['id']) ?>"
+                data-nama="<?= esc($acc['nama']) ?>"
+                data-harga="<?= (int)($acc['harga_sewa'] ?? 0) ?>"
+                <?= in_array((string)($acc['id']), $selected_accessories ?? []) ? 'selected' : '' ?>>
+                <?= esc($acc['nama']) ?> &mdash; Rp <?= number_format((int)($acc['harga_sewa'] ?? 0), 0, ',', '.') ?>/hari
+              </option>
+            <?php endforeach; ?>
+          </select>
+          <input type="hidden" name="accessories_json" id="accessories_json" value="<?= esc($rental['accessories'] ?? '[]') ?>">
+          <small class="text-muted"><i class="fas fa-info-circle"></i> Harga aksesoris dihitung per hari &times; lama sewa</small>
+        </div>
+        <?php endif; ?>
+
         <!-- ===== CATATAN ===== -->
         <div class="form-group mb-4">
           <label>Catatan / Notes</label>
@@ -736,6 +756,33 @@ document.addEventListener('DOMContentLoaded', function() {
     newRow.querySelector('.qty-input').addEventListener('input', () => calculateTotalPrice(newRow));
     calculateTotalPrice(newRow);
   });
+
+  // ===== SELECT2 ACCESSORIES =====
+  if ($('#accessories_select').length) {
+    $('#accessories_select').select2({
+      placeholder: 'Pilih aksesoris (bisa pilih lebih dari 1)',
+      width: '100%',
+      allowClear: true
+    });
+
+    // Serialize pre-selected accessories on page load
+    function updateAccessoriesJson() {
+      var selected = [];
+      $('#accessories_select option:selected').each(function() {
+        selected.push({
+          id:    $(this).val(),
+          nama:  $(this).data('nama') || $(this).text().split(' —')[0].trim(),
+          harga: parseInt($(this).data('harga') || 0)
+        });
+      });
+      $('#accessories_json').val(JSON.stringify(selected));
+    }
+
+    // Initialize JSON on page load from pre-selected options
+    updateAccessoriesJson();
+    // Re-serialize on change
+    $('#accessories_select').on('change', updateAccessoriesJson);
+  }
 
   // ===== CUSTOM FILE LABEL =====
   document.querySelectorAll('.custom-file-input').forEach(input => {

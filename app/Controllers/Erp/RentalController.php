@@ -159,11 +159,37 @@
         public function edit($id)
         {
             $RentalModel = new \App\Models\RentalModel();
+            $db = \Config\Database::connect();
 
             $rental = $RentalModel->find($id);
 
             if (!$rental) {
                 return 'Rental tidak ditemukan.';
+            }
+
+            // Fetch all published accessories
+            try {
+                $data['accessories'] = $db->tableExists('ci_rental_accessories')
+                    ? $db->table('ci_rental_accessories')
+                        ->where('is_published', 1)
+                        ->orderBy('nama', 'ASC')
+                        ->get()->getResultArray()
+                    : [];
+            } catch (\Throwable $e) {
+                $data['accessories'] = [];
+            }
+
+            // Decode currently selected accessories for pre-population
+            $data['selected_accessories'] = [];
+            if (!empty($rental['accessories'])) {
+                $decoded = json_decode($rental['accessories'], true);
+                if (is_array($decoded)) {
+                    foreach ($decoded as $acc) {
+                        if (!empty($acc['id'])) {
+                            $data['selected_accessories'][] = (string)$acc['id'];
+                        }
+                    }
+                }
             }
 
             $data['rental'] = $rental;
@@ -263,9 +289,19 @@
         $hargaPerHari = $post['harga_per_hari'] ?? 0;
         $qty = $post['total_laptop'] ?? 1;
         $biayaKirim = (int)($post['biaya_kirim'] ?? 0);
-        
-        // Formula: Harga Per Hari * Quantity * Jumlah Hari + Ongkir
-        $totalPrice = ($hargaPerHari * $qty * $daysRent) + $biayaKirim;
+
+        // Parse accessories
+        $accessoriesJson = $post['accessories_json'] ?? '[]';
+        $accessoriesArr  = json_decode($accessoriesJson, true);
+        if (!is_array($accessoriesArr)) $accessoriesArr = [];
+        $accessoriesTotal = 0;
+        foreach ($accessoriesArr as $acc) {
+            $accessoriesTotal += (int)($acc['harga'] ?? 0);
+        }
+        $accessoriesTotal *= $daysRent; // daily price × duration
+
+        // Formula: Harga Per Hari * Quantity * Jumlah Hari + Ongkir + Accessories
+        $totalPrice = ($hargaPerHari * $qty * $daysRent) + $biayaKirim + $accessoriesTotal;
 
         // 5. Save the updated items and price to the database
         $RentalItemModel->where('rental_id', $id)->delete();
@@ -289,10 +325,11 @@
             ]);
         }
 
-        // 7. Update lama_sewa dan harga_harian di ci_rentals
+        // 7. Update lama_sewa, harga_harian, and accessories di ci_rentals
         $RentalModel->update($id, [
             'lama_sewa'    => $daysRent,
             'harga_harian' => $hargaPerHari,
+            'accessories'  => $accessoriesJson,
         ]);
 
         return redirect()->to('erp/rentals/detail/' . $id)->with('success', 'Data & Harga Rental berhasil diperbarui.');
@@ -592,6 +629,18 @@
         $data['jaminan_perusahaan'] = !empty($jaminan_perusahaan) ? $jaminan_perusahaan : $all_jaminan;
         $data['jaminan'] = $all_jaminan;
 
+        // Fetch accessories
+        try {
+            $data['accessories'] = $db->tableExists('ci_rental_accessories')
+                ? $db->table('ci_rental_accessories')
+                    ->where('is_published', 1)
+                    ->orderBy('nama', 'ASC')
+                    ->get()->getResultArray()
+                : [];
+        } catch (\Throwable $e) {
+            $data['accessories'] = [];
+        }
+
         $data['user'] = $user_info;
         $data['title'] = lang('Inventory.xin_create_new_rental') . ' | ' . ($xin_system['application_name'] ?? 'HRIS');
         $data['path_url'] = 'create_order';
@@ -815,6 +864,39 @@
 
         $data['subview'] = view('erp/rent_plan/rental_detail', $data);
         return view('erp/layout/layout_main', $data);
+    }
+
+    public function gdrive_file($fileId)
+    {
+        $session = \Config\Services::session();
+        if (!$session->has('sup_username')) {
+            return redirect()->to(site_url('erp/login'));
+        }
+
+        helper('gdrive_helper');
+        $service = gdrive_init();
+        if (!$service) {
+            return $this->response->setStatusCode(500, 'Google Drive client not initialized');
+        }
+
+        try {
+            // Get file metadata to read name and mimeType
+            $fileMetadata = $service->files->get($fileId, ['fields' => 'name, mimeType']);
+            $mimeType = $fileMetadata->getMimeType();
+            $fileName = $fileMetadata->getName();
+
+            // Download file content
+            $response = $service->files->get($fileId, ['alt' => 'media']);
+            $content = $response->getBody()->getContents();
+
+            return $this->response
+                ->setHeader('Content-Type', $mimeType)
+                ->setHeader('Content-Disposition', 'inline; filename="' . $fileName . '"')
+                ->setBody($content);
+        } catch (\Throwable $e) {
+            log_message('error', '[GDrive Proxy] Error fetching file ' . $fileId . ': ' . $e->getMessage());
+            return $this->response->setStatusCode(404, 'File not found on Google Drive: ' . $e->getMessage());
+        }
     }
 
 
@@ -1138,6 +1220,15 @@
                 ? ($post['jaminan_pribadi'] ?? [])
                 : ($post['jaminan_perusahaan'] ?? []);
 
+            // Parse accessories
+            $accessoriesJson  = $post['accessories_json'] ?? '[]';
+            $accessoriesArr   = json_decode($accessoriesJson, true);
+            if (!is_array($accessoriesArr)) $accessoriesArr = [];
+            $accessoriesTotalDaily = 0;
+            foreach ($accessoriesArr as $acc) {
+                $accessoriesTotalDaily += (int)($acc['harga'] ?? 0);
+            }
+
             // 2. Prepare Master Rental Data
             $rentalData = [
                 'renter_id'         => $post['customer'],
@@ -1168,7 +1259,9 @@
                 'biaya_kirim'       => (int)($post['biaya_kirim'] ?? 0),
                 'tipe_pengiriman'   => $post['tipe_pengiriman'] ?? '',
                 'emergency_contact_number' => $post['emergency_contact_number'] ?? '',
-                'status'            => 'new',            ];
+                'accessories'       => $accessoriesJson,
+                'status'            => 'new',
+            ];
 
             // 3. Upload KTP
             $ktpFile = ($post['jenis_sewa'] === 'pribadi') 
@@ -1244,6 +1337,9 @@
             }
 
             // 7. AUTO-GENERATE INVOICE di ci_invoices
+            // Add accessories total cost (daily sum × duration)
+            $totalRentalPrice += ($accessoriesTotalDaily * $lama_sewa);
+
             $InvoicesModel = new \App\Models\InvoicesModel();
             $companyId = $post['customer']; // renter_id = client_id
             // Ambil company_id dari user customer
@@ -1439,6 +1535,9 @@
         {
             $rentalModel = new \App\Models\RentalModel();
             $post = $this->request->getPost();
+            if (isset($post['status']) && $post['status'] === 'completed') {
+                $post['status_pembayaran'] = 'sudah';
+            }
             $request = \Config\Services::request();
 
             $updateData = [];
@@ -1515,8 +1614,8 @@
                             $payerRow   = $db->table('ci_erp_users')->where('user_id', $staffId)->get()->getRowArray();
                             $payerName  = strtoupper(trim(($payerRow['first_name'] ?? '') . ' ' . ($payerRow['last_name'] ?? ''))) ?: 'SUPER ADMIN';
                             $clientName = strtoupper($rental['nama_pribadi'] ?? $rental['nama_penanggung_jawab'] ?? '-');
-                            // company_id selalu 2 untuk transaksi rental
-                            $finalCompanyId = 2;
+                            // company_id dynamically resolved to match active dashboard/company context
+                            $finalCompanyId = user_company_info() ?: ($companyId ?? 2);
 
                             $debugInfo['staffId']        = $staffId;
                             $debugInfo['payerRow']       = $payerRow ? 'found:'.$payerName : 'NOT_FOUND';

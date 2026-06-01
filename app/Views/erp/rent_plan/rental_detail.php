@@ -780,18 +780,33 @@
                                     $hasLocal  = !empty($file);
                                     $ext2      = $hasLocal ? strtolower(pathinfo($file, PATHINFO_EXTENSION)) : '';
                                     $localUrl  = $hasLocal ? $baseRentals2 . $file : '';
-                                    $gdrivePreview = $hasGdrive ? 'https://drive.google.com/file/d/' . esc($gdriveId, 'attr') . '/preview' : '';
-                                    $gdriveView    = $hasGdrive ? 'https://drive.google.com/file/d/' . esc($gdriveId, 'attr') . '/view' : '';
 
-                                    // Determine view URL and type
+                                    // Determine proxy/view/download URLs and types
                                     if ($hasGdrive) {
-                                        $viewUrl = $gdrivePreview;
-                                        $isFrame = true;
-                                        $downloadUrl = $gdriveView;
+                                        $proxyUrl    = site_url('erp/rentals/gdrive_file/' . esc($gdriveId, 'url'));
+                                        $viewUrl     = $proxyUrl;
+                                        $downloadUrl = $proxyUrl;
+                                        
+                                        // Determine if it is an image or PDF
+                                        $isImage = in_array($ext2, $imgExts2);
+                                        $isPdf = ($ext2 === 'pdf');
+                                        if (!$hasLocal || empty($ext2)) {
+                                            $labelLower = strtolower($label);
+                                            if (strpos($labelLower, 'ktp') !== false || strpos($labelLower, 'npwp') !== false || strpos($labelLower, 'jaminan') !== false) {
+                                                $isImage = true;
+                                                $isPdf = false;
+                                            } else {
+                                                $isImage = false;
+                                                $isPdf = true;
+                                            }
+                                        }
+                                        $isFrame = $isPdf;
                                     } else {
-                                        $viewUrl = $localUrl;
-                                        $isFrame = ($ext2 === 'pdf');
+                                        $viewUrl     = $localUrl;
                                         $downloadUrl = $localUrl;
+                                        $isImage     = in_array($ext2, $imgExts2);
+                                        $isPdf       = ($ext2 === 'pdf');
+                                        $isFrame     = $isPdf;
                                     }
                                 ?>
                                     <div class="col-md-4 mb-3">
@@ -803,28 +818,35 @@
 
                                             <!-- Preview Area (Static for grid) -->
                                             <div style="height:200px;background:#f8fafc;display:flex;align-items:center;justify-content:center;overflow:hidden;position:relative;">
-                                                <?php if ($hasGdrive): ?>
-                                                    <!-- Gunakan iframe preview agar isi gambar dari GDrive tetap terlihat secara visual -->
-                                                    <div style="width:100%;height:100%;position:relative;overflow:hidden;cursor:pointer;"
-                                                        onclick="viewDocument('<?= esc($viewUrl, 'js') ?>', '<?= esc($label, 'js') ?>', true)">
-                                                        <!-- Margin-top negatif untuk menghilangkan header Google Drive yang mengganggu di preview kecil -->
-                                                        <iframe src="<?= $gdrivePreview ?>"
-                                                            style="width:100%;height:320px;border:none;margin-top:-60px;pointer-events:none;"
-                                                            scrolling="no">
-                                                        </iframe>
-                                                        <!-- Overlay transparan agar seluruh area kartu bisa diklik untuk membuka modal popup -->
-                                                        <div style="position:absolute;inset:0;z-index:2;background:transparent;"></div>
-                                                    </div>
-                                                <?php elseif ($hasLocal && in_array($ext2, $imgExts2)): ?>
-                                                    <img src="<?= esc($localUrl, 'attr') ?>"
+                                                <?php if ($hasGdrive && $isImage): ?>
+                                                    <!-- Google Drive Image via Proxy -->
+                                                    <img src="<?= esc($viewUrl, 'attr') ?>"
                                                         style="width:100%;height:100%;object-fit:cover;cursor:pointer;"
-                                                        onclick="viewDocument('<?= esc($viewUrl, 'js') ?>', '<?= esc($label, 'js') ?>', <?= $isFrame ? 'true' : 'false' ?>)"
+                                                        onclick="viewDocument('<?= esc($viewUrl, 'js') ?>', '<?= esc($label, 'js') ?>', false)"
                                                         onerror="this.style.display='none';this.nextElementSibling.style.display='flex'">
                                                     <div style="display:none;text-align:center;color:#94a3b8;flex-direction:column;align-items:center;justify-content:center;">
                                                         <i class="feather icon-alert-circle" style="font-size:2rem;color:#e74c3c;"></i>
                                                         <p style="font-size:11px;margin-top:6px;">File tidak ditemukan</p>
                                                     </div>
-                                                <?php elseif ($hasLocal && $ext2 === 'pdf'): ?>
+                                                <?php elseif ($hasGdrive && $isPdf): ?>
+                                                    <!-- Google Drive PDF Card -->
+                                                    <div style="text-align:center;color:#ff4d4d;cursor:pointer;width:100%;height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;"
+                                                        onclick="viewDocument('<?= esc($viewUrl, 'js') ?>', '<?= esc($label, 'js') ?>', true)">
+                                                        <i class="feather icon-file-text" style="font-size:3rem;"></i>
+                                                        <p style="font-size:11px;margin-top:6px;font-weight:600;">File PDF (GDrive)</p>
+                                                    </div>
+                                                <?php elseif ($hasLocal && $isImage): ?>
+                                                    <!-- Local Image -->
+                                                    <img src="<?= esc($localUrl, 'attr') ?>"
+                                                        style="width:100%;height:100%;object-fit:cover;cursor:pointer;"
+                                                        onclick="viewDocument('<?= esc($viewUrl, 'js') ?>', '<?= esc($label, 'js') ?>', false)"
+                                                        onerror="this.style.display='none';this.nextElementSibling.style.display='flex'">
+                                                    <div style="display:none;text-align:center;color:#94a3b8;flex-direction:column;align-items:center;justify-content:center;">
+                                                        <i class="feather icon-alert-circle" style="font-size:2rem;color:#e74c3c;"></i>
+                                                        <p style="font-size:11px;margin-top:6px;">File tidak ditemukan</p>
+                                                    </div>
+                                                <?php elseif ($hasLocal && $isPdf): ?>
+                                                    <!-- Local PDF -->
                                                     <div style="text-align:center;color:#ff4d4d;cursor:pointer;width:100%;height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;"
                                                         onclick="viewDocument('<?= esc($viewUrl, 'js') ?>', '<?= esc($label, 'js') ?>', true)">
                                                         <i class="feather icon-file-text" style="font-size:3rem;"></i>
@@ -844,7 +866,7 @@
                                                     <button type="button"
                                                         class="btn btn-sm btn-outline-primary"
                                                         style="font-size:11px;"
-                                                        onclick="viewDocument('<?= esc($viewUrl, 'js') ?>', '<?= esc($label, 'js') ?>', <?= ($hasGdrive || $isFrame) ? 'true' : 'false' ?>)">
+                                                        onclick="viewDocument('<?= esc($viewUrl, 'js') ?>', '<?= esc($label, 'js') ?>', <?= $isFrame ? 'true' : 'false' ?>)">
                                                         <i class="feather icon-eye"></i> Lihat
                                                     </button>
                                                     <a href="<?= esc($downloadUrl, 'attr') ?>"

@@ -807,6 +807,7 @@ $routes->post( 'erp/quicksend/send_wa',         'QuickSend::send_wa',        ['n
 $routes->post( 'erp/quicksend/log',             'QuickSend::log',            ['namespace'=>'App\Controllers\Erp','filter'=>'checklogin']);
 // ────────────────────────────────────────────────────────────────────
 $routes->post('erp/rentals/extend', 'RentalController::extend', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->get('erp/rentals/gdrive_file/(:any)', 'RentalController::gdrive_file/$1', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
 
 $routes->get('erp/download', 'Download::index', ['namespace' => 'App\Controllers\Erp']);
 $routes->get('erp/app-version', 'App_version::index', ['namespace' => 'App\Controllers\Erp']);
@@ -814,7 +815,7 @@ $routes->post('erp/app-version/add_version', 'App_version::add_version', ['names
 $routes->post('erp/app-version/delete_version', 'App_version::delete_version', ['namespace' => 'App\Controllers\Erp']);
 
 // ╔════════════════════════════════════════════════════════════════════════════╗
-// ║                		  MY ISN MOBILE API ROUTES                          ║
+// ║             📱 FOXGEEN MOBILE API ROUTES (Bypass Auth Filter)              ║
 // ╚════════════════════════════════════════════════════════════════════════════╝
 $routes->group('mobileapi', ['filter' => 'mobile_maintenance'], function ($routes) {
 	$routes->post('login', 'MobileApi::login');

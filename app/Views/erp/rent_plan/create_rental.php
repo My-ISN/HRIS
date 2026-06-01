@@ -592,6 +592,30 @@ $priceRanges = $price_ranges;
             $('#jaminan_pribadi, #jaminan_perusahaan').on('change', validateJaminan);
 
             toggleForms();
+
+            // ===== SELECT2 ACCESSORIES =====
+            if ($('#accessories_select').length) {
+              $('#accessories_select').select2({
+                placeholder: 'Pilih aksesoris (bisa pilih lebih dari 1)',
+                width: '100%',
+                allowClear: true
+              });
+
+              function updateAccessoriesJson() {
+                var selected = [];
+                $('#accessories_select option:selected').each(function() {
+                  selected.push({
+                    id:    $(this).val(),
+                    nama:  $(this).data('nama') || $(this).text().split(' —')[0].trim(),
+                    harga: parseInt($(this).data('harga') || 0)
+                  });
+                });
+                $('#accessories_json').val(JSON.stringify(selected));
+                if (typeof updateTotalSummary === 'function') updateTotalSummary();
+              }
+
+              $('#accessories_select').on('change', updateAccessoriesJson);
+            }
           });
         </script>
 
@@ -728,14 +752,26 @@ $priceRanges = $price_ranges;
                   subtotalSewa += hiddenValue;
                 });
 
+                // Accessories subtotal
+                const accSelect = document.getElementById('accessories_select');
+                let subtotalAksesoris = 0;
+                const lamaSewa = parseInt(document.getElementById('lama-sewa').value || '0');
+                if (accSelect && lamaSewa > 0) {
+                  Array.from(accSelect.selectedOptions).forEach(opt => {
+                    subtotalAksesoris += parseInt(opt.getAttribute('data-harga') || '0');
+                  });
+                  subtotalAksesoris *= lamaSewa;
+                }
+
                 const biayaOngkir = parseInt(document.getElementById('biaya_kirim').value || '0');
                 const biayaAdmin = 7000;
-                const totalKeseluruhan = subtotalSewa + biayaOngkir + biayaAdmin;
+                const totalKeseluruhan = subtotalSewa + biayaOngkir + biayaAdmin + subtotalAksesoris;
 
                 // Update display
                 document.getElementById('subtotal-sewa').textContent = 'Rp ' + subtotalSewa.toLocaleString('id-ID');
                 document.getElementById('biaya-ongkir-display').textContent = 'Rp ' + biayaOngkir.toLocaleString('id-ID');
                 document.getElementById('biaya-admin-display').textContent = 'Rp ' + biayaAdmin.toLocaleString('id-ID');
+                document.getElementById('biaya-aksesoris-display').textContent = 'Rp ' + subtotalAksesoris.toLocaleString('id-ID');
                 document.getElementById('total-keseluruhan').textContent = 'Rp ' + totalKeseluruhan.toLocaleString('id-ID');
               }
 
@@ -832,6 +868,29 @@ $priceRanges = $price_ranges;
           </div>
         </div>
 
+        <!-- ===== AKSESORIS TAMBAHAN ===== -->
+        <?php if (!empty($accessories)): ?>
+        <div class="row mb-4" style="margin-left: 0; margin-right: 0;">
+          <div class="col-12" style="padding: 0;">
+            <h5><i class="fas fa-plug mr-2 text-secondary"></i>Aksesoris Tambahan <small class="text-muted font-weight-normal">(Opsional)</small></h5>
+            <div class="form-group">
+              <select name="accessories_select[]" id="accessories_select" class="form-control" multiple>
+                <?php foreach ($accessories as $acc): ?>
+                  <option
+                    value="<?= esc($acc['id']) ?>"
+                    data-nama="<?= esc($acc['nama']) ?>"
+                    data-harga="<?= (int)($acc['harga_sewa'] ?? 0) ?>">
+                    <?= esc($acc['nama']) ?> &mdash; Rp <?= number_format((int)($acc['harga_sewa'] ?? 0), 0, ',', '.') ?>/hari
+                  </option>
+                <?php endforeach; ?>
+              </select>
+              <input type="hidden" name="accessories_json" id="accessories_json" value="[]">
+              <small class="text-muted"><i class="fas fa-info-circle"></i> Harga aksesoris dihitung per hari × lama sewa</small>
+            </div>
+          </div>
+        </div>
+        <?php endif; ?>
+
         <div class="row mb-4" style="margin-left: 0; margin-right:0;">
           <div class="col-md-4" style="padding-left:0;">
             <div class="form-group">
@@ -876,19 +935,25 @@ $priceRanges = $price_ranges;
                       <strong id="subtotal-sewa">Rp 0</strong>
                     </div>
                   </div>
+                  <div class="col-md-2">
+                    <div class="d-flex justify-content-between">
+                      <span>Aksesoris:</span>
+                      <strong id="biaya-aksesoris-display">Rp 0</strong>
+                    </div>
+                  </div>
                   <div class="col-md-3">
                     <div class="d-flex justify-content-between">
                       <span>Biaya Ongkir:</span>
                       <strong id="biaya-ongkir-display">Rp 0</strong>
                     </div>
                   </div>
-                  <div class="col-md-3">
+                  <div class="col-md-2">
                     <div class="d-flex justify-content-between">
                       <span>Biaya Administrasi:</span>
                       <strong id="biaya-admin-display">Rp 7.000</strong>
                     </div>
                   </div>
-                  <div class="col-md-3">
+                  <div class="col-md-2">
                     <div class="d-flex justify-content-between border-top pt-2">
                       <span>Total:</span>
                       <strong class="text-primary" id="total-keseluruhan">Rp 0</strong>

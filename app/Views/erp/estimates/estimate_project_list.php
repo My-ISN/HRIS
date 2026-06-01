@@ -8,6 +8,7 @@ $UsersModel = new UsersModel();
 $ConstantsModel = new ConstantsModel();
 $EstimatesitemsModel = new EstimatesitemsModel();
 $today_worklogs = $today_worklogs ?? [];
+$has_view_dept = $has_view_dept ?? false;
 ?>
 
 <?php if (in_array('invoice2', staff_role_resource()) || in_array('invoice_calendar', staff_role_resource()) || $user_info['user_type'] == 'company' || $user_info['user_type'] == 'super_user') { ?>
@@ -380,7 +381,7 @@ $today_worklogs = $today_worklogs ?? [];
           </div>
         <?php endif; ?>
 
-        <?php if ($user_info['user_type'] == 'company' || $user_info['user_type'] == 'super_user'): ?>
+        <?php if ($user_info['user_type'] == 'company' || $user_info['user_type'] == 'super_user' || $has_view_dept): ?>
 
           <div class="wl-filter-group">
             <span class="wl-filter-label"><i class="fas fa-id-badge" style="margin-right:3px;"></i>Role</span>

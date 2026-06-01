@@ -64,7 +64,8 @@ class RentalModel extends Model
         'metode_pembayaran',
         'flip_bill_id',
         'emergency_contact_number',
-        'reminder_expiry_sent'
+        'reminder_expiry_sent',
+        'accessories'
     ];
     // otomatis kelola timestamp created_at & updated_at
     protected $useTimestamps = true;
