@@ -824,7 +824,7 @@ $routes->post('erp/app-version/add_version', 'App_version::add_version', ['names
 $routes->post('erp/app-version/delete_version', 'App_version::delete_version', ['namespace' => 'App\Controllers\Erp']);
 
 // ╔════════════════════════════════════════════════════════════════════════════╗
-// ║                FOXGEEN MOBILE API ROUTES (Bypass Auth Filter)              ║
+// ║               FOXGEEN MOBILE API ROUTES (Bypass Auth Filter)               ║
 // ╚════════════════════════════════════════════════════════════════════════════╝
 $routes->group('mobileapi', ['filter' => 'mobile_maintenance'], function ($routes) {
 	$routes->post('login', 'MobileApi::login');
