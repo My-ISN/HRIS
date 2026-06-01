@@ -33,6 +33,7 @@ $routes->setAutoRoute(true);
 $routes->get( 'erp/rentals/debt/(:num)',        'Debt::index/$1',          ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
 $routes->post('erp/rentals/debt/store',         'Debt::store',             ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
 $routes->post('erp/rentals/debt/pay',           'Debt::pay',               ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->post('erp/rentals/debt/delete_installment', 'Debt::deleteInstallment', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
 $routes->post('erp/rentals/debt/delete',        'Debt::delete',            ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
 $routes->post('erp/rentals/debt/edit_installment', 'Debt::editInstallment', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
 $routes->post('erp/rentals/debt/add_installment','Debt::addInstallment',   ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
@@ -127,6 +128,12 @@ $routes->match(['get', 'post'], 'erp/auth/login/', 'Auth::login', ['namespace' =
 $routes->match(['get', 'post'], '/register', 'Auth::register', ['as' => 'register', 'namespace' => 'App\Controllers\Erp']);
 
 // API for fingerscan(localhost)
+// ── ADMS Routes — ZKTeco X100C Push Protocol ─────────────────────────────
+$routes->get('iclock/cdata',      'Adms::cdata_get',  ['namespace' => 'App\Controllers\Erp']);
+$routes->post('iclock/cdata',     'Adms::cdata_post', ['namespace' => 'App\Controllers\Erp']);
+$routes->get('iclock/getrequest', 'Adms::getrequest', ['namespace' => 'App\Controllers\Erp']);
+$routes->post('iclock/devicecmd', 'Adms::devicecmd',  ['namespace' => 'App\Controllers\Erp']);
+$routes->get('iclock/debug',      'Adms::debug',      ['namespace' => 'App\Controllers\Erp']);
 $routes->post('api/login', 'Api::login');
 
 $routes->get('erp/privacy', 'Privacy::index', ['namespace' => 'App\Controllers\Erp']);
@@ -175,6 +182,8 @@ $routes->get('erp/notifications/count-unread', 'Notifications::count_unread_noti
 $routes->get('erp/currency-converter/', 'Settings::currency_converter', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
 //STD
 $routes->get('erp/system-settings/', 'Settings::index', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->post('erp/update-header-color', 'Settings::updateHeaderColor', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->get('erp/flip-balance', 'Settings::flipBalance', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
 $routes->match(['get', 'post'], 'erp/settings/system_info/', 'Settings::system_info', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin',]);
 $routes->match(['get', 'post'], 'erp/settings/add_logo/', 'Settings::add_logo', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin',]);
 $routes->match(['get', 'post'], 'erp/settings/add_favicon/', 'Settings::add_favicon', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin',]);
@@ -279,7 +288,7 @@ $routes->get('erp/view_coins', 'Coins::index', ['namespace' => 'App\Controllers\
 $routes->get('erp/coins/list', 'Coins::coins_list', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
 
 // Log User
-$routes->get('erp/userlogs', 'Userlogs::index', ['namespace' => 'App\Controllers\Erp', 'filter'    => 'checklogin']);
+$routes->get('erp/userlogs', 'UserLogs::index', ['namespace' => 'App\Controllers\Erp', 'filter'    => 'checklogin']);
 // core hr dashboard
 $routes->get('erp/corehr-dashboard/', 'Department::corehr_dashboard', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
 // department
@@ -299,7 +308,7 @@ $routes->get('erp/all-policies/', 'Policies::staff_policies_all', ['namespace' =
 $routes->get('erp/agreement-list', 'RentalAgreement::index', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
 $routes->get('erp/rentalagreement/agreement_list', 'RentalAgreement::agreement_list', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
 $routes->get('erp/read_agreement', 'RentalAgreement::read_agreement', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
-$routes->get('read_agreement', 'RentalAgreement::read_agreement', ['namespace' => 'App\\Controllers\\Erp', 'filter' => 'checklogin']);
+$routes->get('read_agreement', 'RentalAgreement::read_agreement', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
 $routes->post('erp/delete_agreement', 'RentalAgreement::delete_agreement', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
 $routes->get('erp/rent-plan', 'RentPlan::index', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
 $routes->post('erp/rentals/flip-pay', 'RentalController::flip_pay', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
@@ -630,10 +639,11 @@ $routes->get('erp/rentals/invoice/(:num)', 'RentalController::invoice/$1', ['nam
 $routes->get('erp/invoices/download-pdf/(:any)', 'Invoices::download_pdf/$1', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
 $routes->get('erp/rentals/detail/(:num)', 'RentalController::detail/$1', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
 $routes->post('erp/rentals/delete/(:num)', 'RentalController::deleteRental/$1', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->post('erp/rentals/return-deposit/(:num)', 'RentalController::returnDeposit/$1', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
 $routes->get('erp/rentals/handover/(:num)', 'RentalController::handover/$1', ['namespace' => 'App\Controllers\Erp']);
 $routes->get('erp/rentals/agreement/(:num)', 'RentalController::agreement/$1', ['namespace' => 'App\Controllers\Erp']);
-$routes->get('erp/rentals/sp1/(:num)', 'RentalController::sp1/$1', ['namespace' => 'App\\Controllers\\Erp']);
-$routes->get('erp/rentals/sp3/(:num)', 'RentalController::sp3/$1', ['namespace' => 'App\\Controllers\\Erp']);
+$routes->get('erp/rentals/sp1/(:num)', 'RentalController::sp1/$1', ['namespace' => 'App\Controllers\Erp']);
+$routes->get('erp/rentals/sp3/(:num)', 'RentalController::sp3/$1', ['namespace' => 'App\Controllers\Erp']);
 $routes->get('erp/rentals-list/', 'RentalController::index', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
 $routes->get('erp/orders-history/', 'RentalController::transactions_list', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
 $routes->get('erp/app-orders/detail/(:num)', 'Orders::app_order_detail/$1', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
@@ -696,7 +706,7 @@ $routes->get('erp/create-order/', 'Orders::create_order', ['namespace' => 'App\C
 $routes->get('erp/stock-orders/', 'Orders::stock_orders', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
 $routes->get('erp/paid-orders/', 'Orders::paid_orders', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
 $routes->get('erp/unpaid-orders/', 'Orders::unpaid_orders', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
-$routes->post('erp/delete_invoice', 'Orders::delete_invoice', ['namespace' => 'App\\Controllers\\Erp', 'filter' => 'checklogin']);
+$routes->post('erp/delete_invoice', 'Orders::delete_invoice', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
 $routes->get('erp/packed-orders/', 'Orders::packed_orders', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
 $routes->get('erp/delivered-orders/', 'Orders::delivered_orders', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
 $routes->get('erp/cancelled-orders/', 'Orders::cancelled_orders', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
@@ -771,13 +781,13 @@ $routes->get('erp/chat/(:num)', 'Chat::index/$1', ['namespace' => 'App\Controlle
 
 // rental price
 // Rental Accessories
-$routes->get( 'erp/accessories',               'RentalAccessory::index',          ['namespace' => 'App\\Controllers\\Erp', 'filter' => 'checklogin']);
-$routes->get( 'erp/accessories/list',          'RentalAccessory::list',           ['namespace' => 'App\\Controllers\\Erp', 'filter' => 'checklogin']);
-$routes->get( 'erp/accessories/read',          'RentalAccessory::read',           ['namespace' => 'App\\Controllers\\Erp', 'filter' => 'checklogin']);
-$routes->post('erp/accessories/store',         'RentalAccessory::store',          ['namespace' => 'App\\Controllers\\Erp', 'filter' => 'checklogin']);
-$routes->post('erp/accessories/update',        'RentalAccessory::update',         ['namespace' => 'App\\Controllers\\Erp', 'filter' => 'checklogin']);
-$routes->post('erp/accessories/toggle-publish','RentalAccessory::toggle_publish', ['namespace' => 'App\\Controllers\\Erp', 'filter' => 'checklogin']);
-$routes->get( 'erp/accessories/delete',        'RentalAccessory::delete',         ['namespace' => 'App\\Controllers\\Erp', 'filter' => 'checklogin']);
+$routes->get( 'erp/accessories',               'RentalAccessory::index',          ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->get( 'erp/accessories/list',          'RentalAccessory::list',           ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->get( 'erp/accessories/read',          'RentalAccessory::read',           ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->post('erp/accessories/store',         'RentalAccessory::store',          ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->post('erp/accessories/update',        'RentalAccessory::update',         ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->post('erp/accessories/toggle-publish','RentalAccessory::toggle_publish', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->get( 'erp/accessories/delete',        'RentalAccessory::delete',         ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
 
 $routes->get('erp/laptop-price', 'Laptopprice::index', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
 $routes->get('erp/laptop-price/list', 'Laptopprice::price_list', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
@@ -807,7 +817,6 @@ $routes->post( 'erp/quicksend/send_wa',         'QuickSend::send_wa',        ['n
 $routes->post( 'erp/quicksend/log',             'QuickSend::log',            ['namespace'=>'App\Controllers\Erp','filter'=>'checklogin']);
 // ────────────────────────────────────────────────────────────────────
 $routes->post('erp/rentals/extend', 'RentalController::extend', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
-$routes->get('erp/rentals/gdrive_file/(:any)', 'RentalController::gdrive_file/$1', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
 
 $routes->get('erp/download', 'Download::index', ['namespace' => 'App\Controllers\Erp']);
 $routes->get('erp/app-version', 'App_version::index', ['namespace' => 'App\Controllers\Erp']);
@@ -815,7 +824,7 @@ $routes->post('erp/app-version/add_version', 'App_version::add_version', ['names
 $routes->post('erp/app-version/delete_version', 'App_version::delete_version', ['namespace' => 'App\Controllers\Erp']);
 
 // ╔════════════════════════════════════════════════════════════════════════════╗
-// ║             📱 FOXGEEN MOBILE API ROUTES (Bypass Auth Filter)              ║
+// ║                FOXGEEN MOBILE API ROUTES (Bypass Auth Filter)              ║
 // ╚════════════════════════════════════════════════════════════════════════════╝
 $routes->group('mobileapi', ['filter' => 'mobile_maintenance'], function ($routes) {
 	$routes->post('login', 'MobileApi::login');

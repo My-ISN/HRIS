@@ -517,14 +517,6 @@
                                 </button>
                             </li>
                         <?php endif; ?>
-                        <?php if (!$_isCli): ?>
-                            <li class="nav-item mb-2">
-                                <button type="button" class="btn btn-shadow btn-secondary text-uppercase"
-                                    onclick="confirmDeleteRental(<?= $rental['rental_id'] ?>, '<?= esc($rental['invoice_number']) ?>')">
-                                    <i class="feather icon-trash-2 mr-1"></i> Hapus
-                                </button>
-                            </li>
-                        <?php endif; ?>
                         <?php if ($_canPerjanjian): ?>
                             <li class="nav-item mb-2">
                                 <a href="<?= site_url('erp/rentals/agreement/' . $rental['rental_id']) ?>" target="_blank" class="btn btn-shadow btn-secondary text-uppercase">
@@ -552,6 +544,56 @@
                             </li>
                         <?php endif; ?>
                     </ul>
+                    <!-- Tombol aksi tambahan di luar nav pills -->
+                    <div class="mt-2 d-flex flex-wrap" style="gap:5px;">
+                        <?php if (!$_isCli): ?>
+                        <button type="button" class="btn btn-shadow btn-secondary text-uppercase"
+                            onclick="confirmDeleteRental(<?= $rental['rental_id'] ?>, '<?= esc($rental['invoice_number']) ?>')">
+                            <i class="feather icon-trash-2 mr-1"></i> Hapus
+                        </button>
+                        <?php endif; ?>
+                        <?php if (in_array('deposit_return', staff_role_resource()) || ($user_info['user_type'] ?? '') === 'superadmin' || ($user_info['user_type'] ?? '') === 'company'): ?>
+                        <button type="button" class="btn btn-shadow btn-secondary text-uppercase"
+                            onclick="var p=document.getElementById('deposit-panel');if(p){p.style.display=p.style.display==='none'||p.style.display===''?'block':'none';}">
+                            <i class="feather icon-dollar-sign mr-1"></i> Kembalikan Deposit
+                        </button>
+                        <?php endif; ?>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Deposit Return Panel -->
+            <?php
+                $namaBank   = $rental['nama_bank']      ?? '';
+                $nomorRek   = $rental['nomor_rekening'] ?? '';
+                $namaRek    = $rental['nama_rekening']  ?? '';
+            ?>
+            <div id="deposit-panel" style="display:none;" class="card border-success mb-3">
+                <div class="card-body">
+                    <h6 class="font-weight-bold text-success mb-3"><i class="feather icon-dollar-sign mr-1"></i> Pengembalian Deposit Rp <?= number_format((int)($rental['jumlah_deposit'] ?? 700000), 0, ',', '.') ?> <!-- v3 --></h6>
+                    <?php if (!empty($nomorRek)): ?>
+                    <table class="table table-sm table-borderless mb-3">
+                        <tr><td class="text-muted" style="width:140px;">Nama Bank</td><td><strong><?= esc($namaBank) ?></strong></td></tr>
+                        <tr><td class="text-muted">No. Rekening</td><td><strong><?= esc($nomorRek) ?></strong></td></tr>
+                        <tr><td class="text-muted">Nama Penerima</td><td><strong><?= esc($namaRek) ?></strong></td></tr>
+                        <tr><td class="text-muted">Jumlah</td><td><strong class="text-success">Rp <?= number_format((int)($rental['jumlah_deposit'] ?? 700000), 0, ',', '.') ?></strong></td></tr>
+                    </table>
+                    <button type="button" class="btn btn-success"
+                        onclick="
+                            fetch('<?= site_url('erp/rentals/return-deposit/'.$rental['rental_id']) ?>', {method:'POST',headers:{'X-Requested-With':'XMLHttpRequest'}})
+                            .then(r=>r.json())
+                            .then(d=>{
+                                if(d.success){toastr.success(d.message);document.getElementById('deposit-panel').style.display='none';}
+                                else{toastr.error(d.message);}
+                            }).catch(()=>toastr.error('Gagal, coba lagi.'))">
+                        <i class="feather icon-send mr-1"></i> Transfer Sekarang
+                    </button>
+                    <button type="button" class="btn btn-secondary ml-2" onclick="document.getElementById('deposit-panel').style.display='none'">
+                        Batal
+                    </button>
+                    <?php else: ?>
+                    <div class="alert alert-warning">Data rekening pengembalian deposit tidak tersedia.</div>
+                    <?php endif; ?>
                 </div>
             </div>
 
@@ -780,33 +822,18 @@
                                     $hasLocal  = !empty($file);
                                     $ext2      = $hasLocal ? strtolower(pathinfo($file, PATHINFO_EXTENSION)) : '';
                                     $localUrl  = $hasLocal ? $baseRentals2 . $file : '';
+                                    $gdrivePreview = $hasGdrive ? 'https://drive.google.com/file/d/' . esc($gdriveId, 'attr') . '/preview' : '';
+                                    $gdriveView    = $hasGdrive ? 'https://drive.google.com/file/d/' . esc($gdriveId, 'attr') . '/view' : '';
 
-                                    // Determine proxy/view/download URLs and types
+                                    // Determine view URL and type
                                     if ($hasGdrive) {
-                                        $proxyUrl    = site_url('erp/rentals/gdrive_file/' . esc($gdriveId, 'url'));
-                                        $viewUrl     = $proxyUrl;
-                                        $downloadUrl = $proxyUrl;
-                                        
-                                        // Determine if it is an image or PDF
-                                        $isImage = in_array($ext2, $imgExts2);
-                                        $isPdf = ($ext2 === 'pdf');
-                                        if (!$hasLocal || empty($ext2)) {
-                                            $labelLower = strtolower($label);
-                                            if (strpos($labelLower, 'ktp') !== false || strpos($labelLower, 'npwp') !== false || strpos($labelLower, 'jaminan') !== false) {
-                                                $isImage = true;
-                                                $isPdf = false;
-                                            } else {
-                                                $isImage = false;
-                                                $isPdf = true;
-                                            }
-                                        }
-                                        $isFrame = $isPdf;
+                                        $viewUrl = $gdrivePreview;
+                                        $isFrame = true;
+                                        $downloadUrl = $gdriveView;
                                     } else {
-                                        $viewUrl     = $localUrl;
+                                        $viewUrl = $localUrl;
+                                        $isFrame = ($ext2 === 'pdf');
                                         $downloadUrl = $localUrl;
-                                        $isImage     = in_array($ext2, $imgExts2);
-                                        $isPdf       = ($ext2 === 'pdf');
-                                        $isFrame     = $isPdf;
                                     }
                                 ?>
                                     <div class="col-md-4 mb-3">
@@ -818,35 +845,28 @@
 
                                             <!-- Preview Area (Static for grid) -->
                                             <div style="height:200px;background:#f8fafc;display:flex;align-items:center;justify-content:center;overflow:hidden;position:relative;">
-                                                <?php if ($hasGdrive && $isImage): ?>
-                                                    <!-- Google Drive Image via Proxy -->
-                                                    <img src="<?= esc($viewUrl, 'attr') ?>"
-                                                        style="width:100%;height:100%;object-fit:cover;cursor:pointer;"
-                                                        onclick="viewDocument('<?= esc($viewUrl, 'js') ?>', '<?= esc($label, 'js') ?>', false)"
-                                                        onerror="this.style.display='none';this.nextElementSibling.style.display='flex'">
-                                                    <div style="display:none;text-align:center;color:#94a3b8;flex-direction:column;align-items:center;justify-content:center;">
-                                                        <i class="feather icon-alert-circle" style="font-size:2rem;color:#e74c3c;"></i>
-                                                        <p style="font-size:11px;margin-top:6px;">File tidak ditemukan</p>
-                                                    </div>
-                                                <?php elseif ($hasGdrive && $isPdf): ?>
-                                                    <!-- Google Drive PDF Card -->
-                                                    <div style="text-align:center;color:#ff4d4d;cursor:pointer;width:100%;height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;"
+                                                <?php if ($hasGdrive): ?>
+                                                    <!-- Gunakan iframe preview agar isi gambar dari GDrive tetap terlihat secara visual -->
+                                                    <div style="width:100%;height:100%;position:relative;overflow:hidden;cursor:pointer;"
                                                         onclick="viewDocument('<?= esc($viewUrl, 'js') ?>', '<?= esc($label, 'js') ?>', true)">
-                                                        <i class="feather icon-file-text" style="font-size:3rem;"></i>
-                                                        <p style="font-size:11px;margin-top:6px;font-weight:600;">File PDF (GDrive)</p>
+                                                        <!-- Margin-top negatif untuk menghilangkan header Google Drive yang mengganggu di preview kecil -->
+                                                        <iframe src="<?= $gdrivePreview ?>"
+                                                            style="width:100%;height:320px;border:none;margin-top:-60px;pointer-events:none;"
+                                                            scrolling="no">
+                                                        </iframe>
+                                                        <!-- Overlay transparan agar seluruh area kartu bisa diklik untuk membuka modal popup -->
+                                                        <div style="position:absolute;inset:0;z-index:2;background:transparent;"></div>
                                                     </div>
-                                                <?php elseif ($hasLocal && $isImage): ?>
-                                                    <!-- Local Image -->
+                                                <?php elseif ($hasLocal && in_array($ext2, $imgExts2)): ?>
                                                     <img src="<?= esc($localUrl, 'attr') ?>"
                                                         style="width:100%;height:100%;object-fit:cover;cursor:pointer;"
-                                                        onclick="viewDocument('<?= esc($viewUrl, 'js') ?>', '<?= esc($label, 'js') ?>', false)"
+                                                        onclick="viewDocument('<?= esc($viewUrl, 'js') ?>', '<?= esc($label, 'js') ?>', <?= $isFrame ? 'true' : 'false' ?>)"
                                                         onerror="this.style.display='none';this.nextElementSibling.style.display='flex'">
                                                     <div style="display:none;text-align:center;color:#94a3b8;flex-direction:column;align-items:center;justify-content:center;">
                                                         <i class="feather icon-alert-circle" style="font-size:2rem;color:#e74c3c;"></i>
                                                         <p style="font-size:11px;margin-top:6px;">File tidak ditemukan</p>
                                                     </div>
-                                                <?php elseif ($hasLocal && $isPdf): ?>
-                                                    <!-- Local PDF -->
+                                                <?php elseif ($hasLocal && $ext2 === 'pdf'): ?>
                                                     <div style="text-align:center;color:#ff4d4d;cursor:pointer;width:100%;height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;"
                                                         onclick="viewDocument('<?= esc($viewUrl, 'js') ?>', '<?= esc($label, 'js') ?>', true)">
                                                         <i class="feather icon-file-text" style="font-size:3rem;"></i>
@@ -866,7 +886,7 @@
                                                     <button type="button"
                                                         class="btn btn-sm btn-outline-primary"
                                                         style="font-size:11px;"
-                                                        onclick="viewDocument('<?= esc($viewUrl, 'js') ?>', '<?= esc($label, 'js') ?>', <?= $isFrame ? 'true' : 'false' ?>)">
+                                                        onclick="viewDocument('<?= esc($viewUrl, 'js') ?>', '<?= esc($label, 'js') ?>', <?= ($hasGdrive || $isFrame) ? 'true' : 'false' ?>)">
                                                         <i class="feather icon-eye"></i> Lihat
                                                     </button>
                                                     <a href="<?= esc($downloadUrl, 'attr') ?>"
@@ -1844,6 +1864,8 @@
                                 'rental'       => $rental,
                                 'debt'         => $_debt,
                                 'installments' => $_installments,
+                                '_isComp'      => $_isComp,
+                                '_userType'    => $user_info['user_type'] ?? '',
                             ]);
                             ?>
                         </div>
@@ -1858,6 +1880,14 @@
         $(document).ready(function() {
 
             // Status disimpan otomatis via autoSaveSg()
+
+            // Restore tab hutang jika redirect dari aksi hutang
+            var urlParams = new URLSearchParams(window.location.search);
+            if (urlParams.get('tab') === 'hutang') {
+                $('a[href="#pills-hutang"]').tab('show');
+                // Bersihkan query string tanpa reload
+                history.replaceState(null, null, window.location.pathname);
+            }
 
         });
     </script>
@@ -1955,6 +1985,44 @@
                                     </div>
                                 </div>
                             <?php endforeach; ?>
+                        </div>
+
+                        <!-- Rekening Pengembalian Deposit -->
+                        <div class="card mt-3" style="border-left:4px solid #6C3CE1;">
+                            <div class="card-body py-3">
+                                <h6 class="font-weight-bold mb-3">🏦 Rekening Pengembalian Deposit</h6>
+                                <div class="row">
+                                    <div class="col-md-4">
+                                        <div class="form-group">
+                                            <label>Nama Bank</label>
+                                            <select name="nama_bank" class="form-control">
+                                                <option value="">-- Pilih Bank --</option>
+                                                <?php foreach (['BCA','BNI','BRI','Mandiri','CIMB Niaga','Danamon','Permata','BTN','Maybank','OCBC NISP','Bank Jago','Jenius (BTPN)','GoPay','OVO','Dana','ShopeePay'] as $bank): ?>
+                                                <option value="<?= $bank ?>" <?= ($rental['nama_bank'] ?? '') === $bank ? 'selected' : '' ?>><?= $bank ?></option>
+                                                <?php endforeach; ?>
+                                            </select>
+                                        </div>
+                                    </div>
+                                    <div class="col-md-4">
+                                        <div class="form-group">
+                                            <label>Jumlah Deposit (Rp)</label>
+                                            <input type="number" name="jumlah_deposit" class="form-control" value="<?= esc($rental['jumlah_deposit'] ?? 700000) ?>" min="0" step="50000">
+                                        </div>
+                                    </div>
+                                    <div class="col-md-4">
+                                        <div class="form-group">
+                                            <label>Nomor Rekening</label>
+                                            <input type="text" name="nomor_rekening" class="form-control" value="<?= esc($rental['nomor_rekening'] ?? '') ?>" placeholder="Nomor rekening">
+                                        </div>
+                                    </div>
+                                    <div class="col-md-4">
+                                        <div class="form-group">
+                                            <label>Nama Pemilik Rekening</label>
+                                            <input type="text" name="nama_rekening" class="form-control" value="<?= esc($rental['nama_rekening'] ?? '') ?>" placeholder="Sesuai nama di rekening">
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
                         </div>
 
                         <p class="text-muted small">* Kosongkan field jika tidak ingin mengubah file tersebut.</p>
@@ -2071,25 +2139,15 @@
 
         function confirmDeleteRental(rentalId, invoiceNumber) {
             if (!confirm('Hapus data rental ' + invoiceNumber + '?\n\nSemua data akan dihapus permanen. Lanjutkan?')) return;
-
             const form = document.createElement('form');
             form.method = 'POST';
             form.action = '<?= site_url("erp/rentals/delete") ?>/' + rentalId;
-
             const csrf = document.createElement('input');
             csrf.type = 'hidden';
             csrf.name = '<?= csrf_token() ?>';
             csrf.value = '<?= csrf_hash() ?>';
             form.appendChild(csrf);
-
-            const ajax = document.createElement('input');
-            ajax.type = 'hidden';
-            ajax.name = 'X-Requested-With';
-            ajax.value = 'XMLHttpRequest';
-            form.appendChild(ajax);
-
             document.body.appendChild(form);
-
             fetch(form.action, {
                 method: 'POST',
                 headers: { 'X-Requested-With': 'XMLHttpRequest' },
@@ -2105,9 +2163,31 @@
                     toastr.error('Gagal: ' + (data.message || 'Terjadi kesalahan'));
                 }
             })
-            .catch(err => {
-                document.body.removeChild(form);
-                toastr.error('Gagal menghapus: ' + err.message);
-            });
+            .catch(err => { toastr.error('Gagal: ' + err.message); });
+        }
+
+        function showDepositPanel() {
+            const panel = document.getElementById('deposit-panel');
+            panel.style.display = panel.style.display === 'none' ? 'block' : 'none';
+            if (panel.style.display === 'block') {
+                panel.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+            }
+        }
+
+        function kembalikanDeposit(rentalId, namaPenyewa) {
+            fetch('<?= site_url("erp/rentals/return-deposit") ?>/' + rentalId, {
+                method: 'POST',
+                headers: { 'X-Requested-With': 'XMLHttpRequest' },
+            })
+            .then(r => r.json())
+            .then(d => {
+                if (d.success) {
+                    toastr.success('Deposit berhasil dicatat sebagai dikembalikan.');
+                    document.getElementById('deposit-panel').style.display = 'none';
+                } else {
+                    toastr.error('Gagal: ' + (d.message || 'Terjadi kesalahan'));
+                }
+            })
+            .catch(() => toastr.error('Gagal, coba lagi.'));
         }
     </script>

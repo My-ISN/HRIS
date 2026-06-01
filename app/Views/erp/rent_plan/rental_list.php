@@ -122,6 +122,12 @@ if ($_uinf['user_type'] == 'customer') {
 $active = $confirmed;
 $pending_client = $pending;
 
+// Stok per laptop dari mas_laptop
+$stok_laptops = $db->table('mas_laptop')
+    ->select('kode_laptop, nama_laptop, stok')
+    ->orderBy('nama_laptop', 'ASC')
+    ->get()->getResultArray();
+
 // Paths for file_ktp uploads
 $thumbPath   = FCPATH . 'uploads/rentals/';
 $thumbUrl    = base_url('uploads/rentals/');
@@ -253,6 +259,29 @@ $jaminan = $ConstantsModel
 </div>
 <?php endif; ?>
 
+<?php if (!empty($stok_laptops)): ?>
+<div class="row mb-3">
+  <?php foreach ($stok_laptops as $sl): ?>
+  <?php $stok = (int)($sl['stok'] ?? 0); ?>
+  <div class="col-xl-3 col-md-6 mb-2">
+    <div class="card" style="border-left: 4px solid <?= $stok == 0 ? '#dc3545' : ($stok <= 1 ? '#ffc107' : '#28a745') ?>; margin-bottom:0;">
+      <div class="card-body py-2 px-3 d-flex align-items-center justify-content-between">
+        <div>
+          <div style="font-size:11px;color:#888;font-weight:600;text-transform:uppercase;letter-spacing:.5px;">Unit Laptop</div>
+          <div style="font-size:13px;font-weight:700;color:#333;"><?= esc($sl['nama_laptop']) ?></div>
+          <div style="font-size:10px;color:#aaa;"><?= esc($sl['kode_laptop']) ?></div>
+        </div>
+        <div class="text-right">
+          <div style="font-size:28px;font-weight:800;color:<?= $stok == 0 ? '#dc3545' : ($stok <= 1 ? '#ffc107' : '#28a745') ?>;"><?= $stok ?></div>
+          <div style="font-size:10px;color:#aaa;"><?= $stok == 0 ? 'Habis' : ($stok <= 1 ? 'Hampir Habis' : 'Tersedia') ?></div>
+        </div>
+      </div>
+    </div>
+  </div>
+  <?php endforeach; ?>
+</div>
+<?php endif; ?>
+
 
 
 <script>
@@ -368,6 +397,16 @@ $jaminan = $ConstantsModel
             <a class="nav-link" id="tab-completed-tab" data-toggle="tab" href="#tab-completed" role="tab">
               Old Client
               <span class="badge badge-dark ml-1"><?= count($rentals_completed) ?></span>
+            </a>
+          </li>
+          <?php endif; ?>
+          <?php if ($_isComp || $_uinf['user_type'] === 'staff'): ?>
+          <li class="nav-item">
+            <a class="nav-link" id="tab-hutang-tab" data-toggle="tab" href="#tab-hutang" role="tab">
+              Hutang
+              <?php if (!empty($recv_jml_belum)): ?>
+              <span class="badge badge-danger ml-1"><?= $recv_jml_belum ?></span>
+              <?php endif; ?>
             </a>
           </li>
           <?php endif; ?>
@@ -948,6 +987,163 @@ $jaminan = $ConstantsModel
             </div>
           </div>
           <?php endif; ?>
+
+          <!-- ── Tab Hutang ─────────────────────────────────────────────── -->
+          <?php if ($_isComp || $_uinf['user_type'] === 'staff'): ?>
+          <div class="tab-pane fade" id="tab-hutang" role="tabpanel">
+          <?php
+            $recv_all    = $debts ?? [];
+            $totalHutang = $recv_total_hutang ?? 0;
+            $totalLunas  = $recv_total_lunas  ?? 0;
+            $totalBelum  = $recv_total_belum  ?? 0;
+            $jmlLunas    = $recv_jml_lunas    ?? 0;
+            $jmlBelum    = $recv_jml_belum    ?? 0;
+            $jmlTotal    = count($recv_all);
+          ?>
+
+          <!-- Summary Cards -->
+          <div class="row mt-3 mb-3">
+            <div class="col-sm-6 col-xl-3">
+              <div class="card" style="border-left:4px solid #6366f1">
+                <div class="card-body py-3">
+                  <div class="d-flex align-items-center justify-content-between">
+                    <div>
+                      <p class="text-muted mb-1" style="font-size:12px">Total Hutang</p>
+                      <h5 class="mb-0 font-weight-bold">Rp <?= number_format($totalHutang, 0, ',', '.') ?></h5>
+                    </div>
+                    <span style="font-size:28px">💰</span>
+                  </div>
+                  <small class="text-muted"><?= $jmlTotal ?> debitur</small>
+                </div>
+              </div>
+            </div>
+            <div class="col-sm-6 col-xl-3">
+              <div class="card" style="border-left:4px solid #ef4444">
+                <div class="card-body py-3">
+                  <div class="d-flex align-items-center justify-content-between">
+                    <div>
+                      <p class="text-muted mb-1" style="font-size:12px">Belum Lunas</p>
+                      <h5 class="mb-0 font-weight-bold text-danger">Rp <?= number_format($totalBelum, 0, ',', '.') ?></h5>
+                    </div>
+                    <span style="font-size:28px">⚠️</span>
+                  </div>
+                  <small class="text-muted"><?= $jmlBelum ?> orang</small>
+                </div>
+              </div>
+            </div>
+            <div class="col-sm-6 col-xl-3">
+              <div class="card" style="border-left:4px solid #22c55e">
+                <div class="card-body py-3">
+                  <div class="d-flex align-items-center justify-content-between">
+                    <div>
+                      <p class="text-muted mb-1" style="font-size:12px">Sudah Lunas</p>
+                      <h5 class="mb-0 font-weight-bold text-success">Rp <?= number_format($totalLunas, 0, ',', '.') ?></h5>
+                    </div>
+                    <span style="font-size:28px">✅</span>
+                  </div>
+                  <small class="text-muted"><?= $jmlLunas ?> orang</small>
+                </div>
+              </div>
+            </div>
+            <div class="col-sm-6 col-xl-3">
+              <div class="card" style="border-left:4px solid #f59e0b">
+                <div class="card-body py-3">
+                  <div class="d-flex align-items-center justify-content-between">
+                    <div>
+                      <p class="text-muted mb-1" style="font-size:12px">Recovery Rate</p>
+                      <?php $rate = $totalHutang > 0 ? round(($totalLunas / $totalHutang) * 100) : 0; ?>
+                      <h5 class="mb-0 font-weight-bold"><?= $rate ?>%</h5>
+                    </div>
+                    <span style="font-size:28px">📊</span>
+                  </div>
+                  <div class="progress mt-1" style="height:4px">
+                    <div class="progress-bar bg-warning" style="width:<?= $rate ?>%"></div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Tabel -->
+          <div class="box-datatable table-responsive">
+            <table id="table_tab_hutang" class="table table-striped table-bordered" style="width:100%">
+              <thead>
+                <tr>
+                  <th>#</th>
+                  <th>Nama Penyewa</th>
+                  <th>No Invoice</th>
+                  <th>Alasan</th>
+                  <th>Total Hutang</th>
+                  <th>Sudah Bayar</th>
+                  <th>Sisa</th>
+                  <th>Status</th>
+                  <th>Cicilan</th>
+                  <th>Aksi</th>
+                </tr>
+              </thead>
+              <tbody>
+              <?php if (!empty($recv_all)): ?>
+                <?php foreach ($recv_all as $i => $debt):
+                  $totalD   = (float)($debt['total_amount'] ?? 0);
+                  $paidD    = (float)($debt['paid_amount']  ?? 0);
+                  $sisaD    = max(0, $totalD - $paidD);
+                  $isLunas  = $debt['status'] === 'lunas';
+                  $nama     = !empty($debt['nama_pribadi']) ? $debt['nama_pribadi'] : ($debt['nama_perusahaan'] ?? '-');
+                  $installs = $debt['installments'] ?? [];
+                  $jmlCicil = count($installs);
+                  $jmlBelumCicil = count(array_filter($installs, fn($x) => $x['status'] !== 'lunas'));
+                  $hasOverdue = false;
+                  foreach ($installs as $ins) {
+                      if ($ins['status'] === 'terlambat' || ($ins['status'] !== 'lunas' && !empty($ins['due_date']) && $ins['due_date'] < date('Y-m-d'))) {
+                          $hasOverdue = true; break;
+                      }
+                  }
+                ?>
+                <tr class="<?= $hasOverdue ? 'table-danger' : '' ?>">
+                  <td><?= $i + 1 ?></td>
+                  <td>
+                    <strong><?= esc($nama) ?></strong>
+                    <?php if ($hasOverdue): ?><br><span class="badge badge-danger" style="font-size:10px">Overdue</span><?php endif; ?>
+                    <?php if (!empty($debt['whatsapp'])): ?><br><small class="text-muted"><?= esc($debt['whatsapp']) ?></small><?php endif; ?>
+                  </td>
+                  <td><small><?= esc($debt['invoice_number'] ?? '-') ?></small></td>
+                  <td><small><?= esc($debt['reason'] ?? '-') ?></small></td>
+                  <td>Rp <?= number_format($totalD, 0, ',', '.') ?></td>
+                  <td class="text-success">Rp <?= number_format($paidD, 0, ',', '.') ?></td>
+                  <td class="<?= $sisaD > 0 ? 'text-danger font-weight-bold' : 'text-success' ?>">Rp <?= number_format($sisaD, 0, ',', '.') ?></td>
+                  <td>
+                    <?php if ($isLunas): ?>
+                      <span class="badge badge-success">Lunas</span>
+                    <?php elseif ($hasOverdue): ?>
+                      <span class="badge badge-danger">Overdue</span>
+                    <?php else: ?>
+                      <span class="badge badge-warning">Aktif</span>
+                    <?php endif; ?>
+                  </td>
+                  <td class="text-center">
+                    <?php if ($jmlCicil > 0): ?>
+                      <span class="badge badge-light"><?= $jmlBelumCicil ?>/<?= $jmlCicil ?> belum</span>
+                    <?php else: ?>
+                      <span class="text-muted" style="font-size:11px">-</span>
+                    <?php endif; ?>
+                  </td>
+                  <td>
+                    <a href="<?= site_url('erp/rentals/detail/' . ($debt['rental_id'] ?? '')) ?>"
+                       class="btn btn-xs btn-light" title="Lihat Detail Rental" target="_blank">
+                      <i class="feather icon-eye"></i>
+                    </a>
+                  </td>
+                </tr>
+                <?php endforeach; ?>
+              <?php else: ?>
+                <tr><td colspan="10" class="text-center text-muted py-4">Belum ada data hutang.</td></tr>
+              <?php endif; ?>
+              </tbody>
+            </table>
+          </div>
+          </div><!-- end tab-hutang -->
+          <?php endif; ?>
+
         </div><!-- end tab-content -->
       </div><!-- end card-body -->
     </div>
@@ -968,10 +1164,40 @@ $jaminan = $ConstantsModel
     var tableMasalah   = $('#table_tab-masalah').DataTable({ language: { url: '<?= base_url() ?>/assets/json/en.json' }, order: [], dom: 'Blfrtip', pageLength: 25, lengthMenu: [[10,25,50,100,-1],['10','25','50','100','Semua']], buttons: [{extend:'copy',text:'<i class="feather icon-copy"></i>'},{extend:'csv',text:'<i class="feather icon-file-text"></i>'},{extend:'excel',text:'<i class="feather icon-file"></i>'},{extend:'print',text:'<i class="feather icon-printer"></i>'}] });
     var tableCompleted = $('#table_tab-completed').DataTable({ language: { url: '<?= base_url() ?>/assets/json/en.json' }, order: [], dom: 'Blfrtip', pageLength: 25, lengthMenu: [[10,25,50,100,-1],['10','25','50','100','Semua']], buttons: [{extend:'copy',text:'<i class="feather icon-copy"></i>'},{extend:'csv',text:'<i class="feather icon-file-text"></i>'},{extend:'excel',text:'<i class="feather icon-file"></i>'},{extend:'print',text:'<i class="feather icon-printer"></i>'}] });
 
+    // Init DataTable tab Hutang (delay karena konten dipindah via JS)
+    $('#tab-hutang-tab').on('shown.bs.tab', function() {
+      if (!$.fn.DataTable.isDataTable('#table_tab_hutang')) {
+        $('#table_tab_hutang').DataTable({
+          language: { url: '<?= base_url() ?>/assets/json/en.json' },
+          order: [[6, 'asc']], // urutkan by status dulu
+          dom: 'Blfrtip',
+          pageLength: 25,
+          lengthMenu: [[10,25,50,100,-1],['10','25','50','100','Semua']],
+          buttons: [
+            {extend:'copy',text:'<i class="feather icon-copy"></i>'},
+            {extend:'csv',text:'<i class="feather icon-file-text"></i>'},
+            {extend:'excel',text:'<i class="feather icon-file"></i>'},
+            {extend:'print',text:'<i class="feather icon-printer"></i>'}
+          ]
+        });
+      }
+    });
+
     // Adjust columns when tab becomes visible
     $('a[data-toggle="tab"]').on('shown.bs.tab', function(e) {
       $.fn.dataTable.tables({ visible: true, api: true }).columns.adjust();
+      // Simpan tab aktif ke URL hash agar persist saat refresh
+      history.replaceState(null, null, '#' + $(e.target).attr('href').replace('#', ''));
     });
+
+    // Restore tab aktif dari URL hash saat halaman load
+    var hash = window.location.hash;
+    if (hash) {
+      var targetTab = $('a[href="' + hash + '"][data-toggle="tab"]');
+      if (targetTab.length) {
+        targetTab.tab('show');
+      }
+    }
 
     // Simpan view mode
     localStorage.setItem('rental_view_mode', 'list');

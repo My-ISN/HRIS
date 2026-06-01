@@ -591,6 +591,9 @@ if ($usession) {
     <div class="tp-sub">Gelap &amp; Terang</div>
     <div class="theme-grid" id="theme-swatches"></div>
     <hr class="tp-sep">
+    <div class="tp-sub">🖥️ Warna Header</div>
+    <div class="theme-grid" id="header-color-swatches" style="margin-bottom:8px;"></div>
+    <hr class="tp-sep">
     <div class="dm-row">
       <span>🌙 Mode Gelap</span>
       <label class="dm-switch">
@@ -884,6 +887,50 @@ if ($usession) {
       // Dark toggle
       const dmTog = document.getElementById('dark-mode-toggle');
       if (dmTog) dmTog.addEventListener('change', () => applyDark(dmTog.checked, true));
+
+      // ── Header Color Picker ──────────────────────────────────────
+      const HEADER_COLORS = [
+        { id:'bg-dark',      name:'Hitam',    color:'#1e293b' },
+        { id:'bg-primary',   name:'Biru',     color:'#1d4ed8' },
+        { id:'bg-success',   name:'Hijau',    color:'#16a34a' },
+        { id:'bg-danger',    name:'Merah',    color:'#dc2626' },
+        { id:'bg-warning',   name:'Kuning',   color:'#d97706' },
+        { id:'bg-info',      name:'Cyan',     color:'#0891b2' },
+        { id:'bg-secondary', name:'Abu',      color:'#475569' },
+        { id:'bg-purple',    name:'Ungu',     color:'#7c3aed' },
+      ];
+      const currentHeaderBg = '<?= $xin_com_system["header_background"] ?? "bg-dark" ?>';
+      const hGrid = document.getElementById('header-color-swatches');
+      if (hGrid) {
+        HEADER_COLORS.forEach(hc => {
+          const sw = document.createElement('div');
+          sw.className = 'ts';
+          sw.title = hc.name;
+          sw.style.background = hc.color;
+          sw.style.borderColor = currentHeaderBg === hc.id ? '#1e293b' : 'transparent';
+          sw.style.borderWidth = currentHeaderBg === hc.id ? '3px' : '2px';
+          sw.onclick = () => {
+            // Update via AJAX ke DB
+            fetch('<?= site_url("erp/update-header-color") ?>', {
+              method: 'POST',
+              headers: {'Content-Type':'application/json','X-Requested-With':'XMLHttpRequest'},
+              body: JSON.stringify({color: hc.id, '<?= csrf_token() ?>': '<?= csrf_hash() ?>'})
+            }).then(r => r.json()).then(d => {
+              if (d.success) {
+                // Apply langsung tanpa reload
+                const header = document.querySelector('.pc-header');
+                if (header) {
+                  ['bg-dark','bg-primary','bg-success','bg-danger','bg-warning','bg-info','bg-secondary'].forEach(c => header.classList.remove(c));
+                  header.classList.add(hc.id);
+                }
+                hGrid.querySelectorAll('.ts').forEach(s => { s.style.borderColor='transparent'; s.style.borderWidth='2px'; });
+                sw.style.borderColor = '#1e293b'; sw.style.borderWidth = '3px';
+              }
+            });
+          };
+          hGrid.appendChild(sw);
+        });
+      }
     });
   })();
   </script>

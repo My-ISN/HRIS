@@ -130,6 +130,73 @@
             $data['path_url'] = 'rental';
             $data['breadcrumbs'] = lang('Dashboard.left_projects');
 
+            // ── Tab Hutang: ambil dari ci_debt + ci_debt_installments ──────
+            $db_debt = \Config\Database::connect();
+            $company_id_debt = ($user_info['user_type'] == 'staff')
+                ? $user_info['company_id']
+                : $usession['sup_user_id'];
+
+            $debts_all         = [];
+            $recv_total_hutang = 0;
+            $recv_total_lunas  = 0;
+            $recv_total_belum  = 0;
+            $recv_jml_lunas    = 0;
+            $recv_jml_belum    = 0;
+
+            try {
+                // Ambil semua debt — company owner lihat semua (tidak filter company_id)
+                $debtQuery = $db_debt->table('ci_rental_debts d')
+                    ->select('d.*, r.nama_pribadi, r.nama_perusahaan, r.invoice_number,
+                              r.whatsapp, r.invoice_due_date, r.jenis_sewa,
+                              r.harga_harian, r.lama_sewa')
+                    ->join('ci_rentals r', 'r.rental_id = d.rental_id', 'inner')
+                    ->orderBy('d.status', 'ASC')
+                    ->orderBy('d.created_at', 'DESC');
+
+                // Hanya filter company_id untuk staff
+                if ($user_info['user_type'] === 'staff') {
+                    $debtQuery->where('d.company_id', $company_id_debt);
+                }
+
+                $debts_all = $debtQuery->get()->getResultArray();
+
+                foreach ($debts_all as $debt) {
+                    $total = (float)($debt['total_amount'] ?? 0);
+                    $paid  = (float)($debt['paid_amount']  ?? 0);
+                    $sisa  = max(0, $total - $paid);
+
+                    $recv_total_hutang += $total;
+
+                    if ($debt['status'] === 'lunas') {
+                        $recv_total_lunas += $total;
+                        $recv_jml_lunas++;
+                    } else {
+                        $recv_total_belum += $sisa;
+                        $recv_jml_belum++;
+                    }
+                }
+
+                // Ambil cicilan per debt
+                foreach ($debts_all as &$debt) {
+                    $debt['installments'] = $db_debt->table('ci_debt_installments')
+                        ->where('debt_id', $debt['debt_id'])
+                        ->orderBy('due_date', 'ASC')
+                        ->get()->getResultArray();
+                }
+                unset($debt);
+
+            } catch (\Exception $e) {
+                log_message('error', 'Tab Hutang query error: ' . $e->getMessage());
+            }
+
+            $data['debts']              = $debts_all;
+            $data['recv_total_hutang']  = $recv_total_hutang;
+            $data['recv_total_lunas']   = $recv_total_lunas;
+            $data['recv_total_belum']   = $recv_total_belum;
+            $data['recv_jml_lunas']     = $recv_jml_lunas;
+            $data['recv_jml_belum']     = $recv_jml_belum;
+            // ── End Tab Hutang ──────────────────────────────────────────────
+
             $data['subview'] = view('erp/rent_plan/rental_list', $data);
             return view('erp/layout/layout_main', $data);
         }
@@ -159,37 +226,11 @@
         public function edit($id)
         {
             $RentalModel = new \App\Models\RentalModel();
-            $db = \Config\Database::connect();
 
             $rental = $RentalModel->find($id);
 
             if (!$rental) {
                 return 'Rental tidak ditemukan.';
-            }
-
-            // Fetch all published accessories
-            try {
-                $data['accessories'] = $db->tableExists('ci_rental_accessories')
-                    ? $db->table('ci_rental_accessories')
-                        ->where('is_published', 1)
-                        ->orderBy('nama', 'ASC')
-                        ->get()->getResultArray()
-                    : [];
-            } catch (\Throwable $e) {
-                $data['accessories'] = [];
-            }
-
-            // Decode currently selected accessories for pre-population
-            $data['selected_accessories'] = [];
-            if (!empty($rental['accessories'])) {
-                $decoded = json_decode($rental['accessories'], true);
-                if (is_array($decoded)) {
-                    foreach ($decoded as $acc) {
-                        if (!empty($acc['id'])) {
-                            $data['selected_accessories'][] = (string)$acc['id'];
-                        }
-                    }
-                }
             }
 
             $data['rental'] = $rental;
@@ -266,6 +307,9 @@
             'biaya_kirim'     => (int)($post['biaya_kirim'] ?? 0),
             'tipe_pengiriman' => $post['tipe_pengiriman'] ?? '',
             'emergency_contact_number' => $post['emergency_contact_number'] ?? '',
+            'nama_bank'       => $post['nama_bank'] ?? '',
+            'nomor_rekening'  => $post['nomor_rekening'] ?? '',
+            'nama_rekening'   => $post['nama_rekening'] ?? '',
         ];
         
         // Only update status if it's not 'new' or if explicitly changed
@@ -279,6 +323,14 @@
 
         $RentalModel->update($id, $data);
 
+        // Update rekening deposit langsung via DB (bypass allowedFields)
+        $db = \Config\Database::connect();
+        $db->table('ci_rentals')->where('rental_id', $id)->update([
+            'nama_bank'      => $post['nama_bank'] ?? '',
+            'nomor_rekening' => $post['nomor_rekening'] ?? '',
+            'nama_rekening'  => $post['nama_rekening'] ?? '',
+        ]);
+
         // 4. APPLY THE NEW PRICE FORMULA
         $startDate = new \DateTime($post['invoice_date']);
         $endDate = new \DateTime($invoiceDueDate);
@@ -289,19 +341,9 @@
         $hargaPerHari = $post['harga_per_hari'] ?? 0;
         $qty = $post['total_laptop'] ?? 1;
         $biayaKirim = (int)($post['biaya_kirim'] ?? 0);
-
-        // Parse accessories
-        $accessoriesJson = $post['accessories_json'] ?? '[]';
-        $accessoriesArr  = json_decode($accessoriesJson, true);
-        if (!is_array($accessoriesArr)) $accessoriesArr = [];
-        $accessoriesTotal = 0;
-        foreach ($accessoriesArr as $acc) {
-            $accessoriesTotal += (int)($acc['harga'] ?? 0);
-        }
-        $accessoriesTotal *= $daysRent; // daily price × duration
-
-        // Formula: Harga Per Hari * Quantity * Jumlah Hari + Ongkir + Accessories
-        $totalPrice = ($hargaPerHari * $qty * $daysRent) + $biayaKirim + $accessoriesTotal;
+        
+        // Formula: Harga Per Hari * Quantity * Jumlah Hari + Ongkir
+        $totalPrice = ($hargaPerHari * $qty * $daysRent) + $biayaKirim;
 
         // 5. Save the updated items and price to the database
         $RentalItemModel->where('rental_id', $id)->delete();
@@ -325,11 +367,10 @@
             ]);
         }
 
-        // 7. Update lama_sewa, harga_harian, and accessories di ci_rentals
+        // 7. Update lama_sewa dan harga_harian di ci_rentals
         $RentalModel->update($id, [
             'lama_sewa'    => $daysRent,
             'harga_harian' => $hargaPerHari,
-            'accessories'  => $accessoriesJson,
         ]);
 
         return redirect()->to('erp/rentals/detail/' . $id)->with('success', 'Data & Harga Rental berhasil diperbarui.');
@@ -629,18 +670,6 @@
         $data['jaminan_perusahaan'] = !empty($jaminan_perusahaan) ? $jaminan_perusahaan : $all_jaminan;
         $data['jaminan'] = $all_jaminan;
 
-        // Fetch accessories
-        try {
-            $data['accessories'] = $db->tableExists('ci_rental_accessories')
-                ? $db->table('ci_rental_accessories')
-                    ->where('is_published', 1)
-                    ->orderBy('nama', 'ASC')
-                    ->get()->getResultArray()
-                : [];
-        } catch (\Throwable $e) {
-            $data['accessories'] = [];
-        }
-
         $data['user'] = $user_info;
         $data['title'] = lang('Inventory.xin_create_new_rental') . ' | ' . ($xin_system['application_name'] ?? 'HRIS');
         $data['path_url'] = 'create_order';
@@ -672,6 +701,120 @@
             }
         }
 
+
+    public function returnDeposit($id)
+    {
+        $session  = \Config\Services::session();
+        $usession = $session->get('sup_username');
+        $db       = \Config\Database::connect();
+
+        $rental = $db->table('ci_rentals')->where('rental_id', $id)->get()->getRowArray();
+        if (!$rental) {
+            return $this->response->setJSON(['success' => false, 'message' => 'Data tidak ditemukan.']);
+        }
+
+        $namaBank    = $rental['nama_bank']      ?? '';
+        $nomorRek    = $rental['nomor_rekening'] ?? '';
+        $namaRek     = $rental['nama_rekening']  ?? '';
+        $namaPenyewa = $rental['nama_pribadi']   ?? '-';
+        $depositAmount = (int)($rental['jumlah_deposit'] ?? 700000);
+
+        if (empty($namaBank) || empty($nomorRek)) {
+            return $this->response->setJSON(['success' => false, 'message' => 'Data rekening pengembalian tidak tersedia.']);
+        }
+
+        // Transfer via Flip - langsung curl bypass FlipService
+        $secretKey  = env('FLIP_SECRET_KEY', '');
+        $isProduction = env('FLIP_IS_PRODUCTION', false);
+        $baseUrl    = ($isProduction === true || $isProduction === 'true') 
+            ? 'https://bigflip.id/api/v2' 
+            : 'https://bigflip.id/big_sandbox_api/v2';
+
+        // Map bank name ke bank code
+        $bankMap = [
+            'bca'=>'bca','mandiri'=>'mandiri','bni'=>'bni','bri'=>'bri',
+            'cimb'=>'cimb','niaga'=>'cimb','permata'=>'permata','danamon'=>'danamon',
+            'jago'=>'artos','jenius'=>'btpn','btpn'=>'btpn','gopay'=>'gopay',
+            'ovo'=>'ovo','shopeepay'=>'shopeepay','dana'=>'dana','seabank'=>'seabank',
+        ];
+        $bankInput = strtolower(preg_replace('/[^a-zA-Z0-9]/', '', $namaBank));
+        $bankCode  = null;
+        foreach ($bankMap as $key => $code) {
+            if (strpos($bankInput, $key) !== false) { $bankCode = $code; break; }
+        }
+        if (!$bankCode) {
+            return $this->response->setJSON(['success' => false, 'message' => 'Bank tidak dikenali: ' . $namaBank]);
+        }
+
+        $idempotencyKey = 'dep_' . time() . '_' . rand(1000, 9999);
+        
+        // Coba beberapa endpoint yang mungkin benar
+        $endpoints = [
+            '/disbursements',
+            '/disbursement', 
+            '/money-transfer/disbursements',
+        ];
+        
+        $rawResponse = null;
+        $usedEndpoint = null;
+        foreach ($endpoints as $ep) {
+            $ch = curl_init($baseUrl . $ep);
+            curl_setopt_array($ch, [
+                CURLOPT_RETURNTRANSFER => true,
+                CURLOPT_POST           => true,
+                CURLOPT_USERPWD        => $secretKey . ':',
+                CURLOPT_POSTFIELDS     => http_build_query([
+                    'bank_code'      => $bankCode,
+                    'account_number' => $nomorRek,
+                    'amount'         => $depositAmount,
+                    'remark'         => substr('Deposit ' . $namaPenyewa, 0, 18),
+                ]),
+                CURLOPT_HTTPHEADER     => [
+                    'Content-Type: application/x-www-form-urlencoded',
+                    'idempotency-key: ' . $idempotencyKey,
+                ],
+                CURLOPT_TIMEOUT        => 30,
+            ]);
+            $rawResponse = curl_exec($ch);
+            $httpCode    = curl_getinfo($ch, CURLINFO_HTTP_CODE);
+            curl_close($ch);
+            $usedEndpoint = $ep;
+            if ($httpCode !== 404) break; // Stop jika bukan 404
+        }
+
+        $flipResponse = json_decode($rawResponse);
+
+        if (!$flipResponse || !isset($flipResponse->id)) {
+            $errMsg = isset($flipResponse->errors) ? json_encode($flipResponse->errors) : 'Response tidak valid dari Flip';
+            return $this->response->setJSON([
+                'success'      => false,
+                'message'      => 'Transfer gagal: ' . $errMsg,
+                'flip_raw'     => $rawResponse,
+                'bank_code'    => $bankCode,
+                'base_url'     => $baseUrl,
+                'endpoint'     => $usedEndpoint,
+                'amount'       => $depositAmount,
+            ]);
+        }
+
+        // Log ke userlog
+        try {
+            $db->table('ci_user_activity_logs')->insert([
+                'user_id'     => $usession['sup_user_id'] ?? 0,
+                'action'      => 'RETURN_DEPOSIT',
+                'table_name'  => 'ci_rentals',
+                'record_id'   => $id,
+                'description' => "Deposit Rp700.000 ditransfer ke {$namaBank} - {$nomorRek} a.n. {$namaRek} | Flip ID: {$flipResponse->id}",
+                'created_at'  => date('Y-m-d H:i:s'),
+            ]);
+        } catch (\Throwable $e) {}
+
+        return $this->response->setJSON([
+            'success'  => true,
+            'message'  => "Deposit Rp700.000 berhasil ditransfer ke {$namaRek} ({$namaBank} {$nomorRek})",
+            'flip_id'  => $flipResponse->id,
+        ]);
+    }
 
     public function deleteRental($id)
     {
@@ -864,39 +1007,6 @@
 
         $data['subview'] = view('erp/rent_plan/rental_detail', $data);
         return view('erp/layout/layout_main', $data);
-    }
-
-    public function gdrive_file($fileId)
-    {
-        $session = \Config\Services::session();
-        if (!$session->has('sup_username')) {
-            return redirect()->to(site_url('erp/login'));
-        }
-
-        helper('gdrive_helper');
-        $service = gdrive_init();
-        if (!$service) {
-            return $this->response->setStatusCode(500, 'Google Drive client not initialized');
-        }
-
-        try {
-            // Get file metadata to read name and mimeType
-            $fileMetadata = $service->files->get($fileId, ['fields' => 'name, mimeType']);
-            $mimeType = $fileMetadata->getMimeType();
-            $fileName = $fileMetadata->getName();
-
-            // Download file content
-            $response = $service->files->get($fileId, ['alt' => 'media']);
-            $content = $response->getBody()->getContents();
-
-            return $this->response
-                ->setHeader('Content-Type', $mimeType)
-                ->setHeader('Content-Disposition', 'inline; filename="' . $fileName . '"')
-                ->setBody($content);
-        } catch (\Throwable $e) {
-            log_message('error', '[GDrive Proxy] Error fetching file ' . $fileId . ': ' . $e->getMessage());
-            return $this->response->setStatusCode(404, 'File not found on Google Drive: ' . $e->getMessage());
-        }
     }
 
 
@@ -1220,15 +1330,6 @@
                 ? ($post['jaminan_pribadi'] ?? [])
                 : ($post['jaminan_perusahaan'] ?? []);
 
-            // Parse accessories
-            $accessoriesJson  = $post['accessories_json'] ?? '[]';
-            $accessoriesArr   = json_decode($accessoriesJson, true);
-            if (!is_array($accessoriesArr)) $accessoriesArr = [];
-            $accessoriesTotalDaily = 0;
-            foreach ($accessoriesArr as $acc) {
-                $accessoriesTotalDaily += (int)($acc['harga'] ?? 0);
-            }
-
             // 2. Prepare Master Rental Data
             $rentalData = [
                 'renter_id'         => $post['customer'],
@@ -1259,9 +1360,7 @@
                 'biaya_kirim'       => (int)($post['biaya_kirim'] ?? 0),
                 'tipe_pengiriman'   => $post['tipe_pengiriman'] ?? '',
                 'emergency_contact_number' => $post['emergency_contact_number'] ?? '',
-                'accessories'       => $accessoriesJson,
-                'status'            => 'new',
-            ];
+                'status'            => 'new',            ];
 
             // 3. Upload KTP
             $ktpFile = ($post['jenis_sewa'] === 'pribadi') 
@@ -1337,9 +1436,6 @@
             }
 
             // 7. AUTO-GENERATE INVOICE di ci_invoices
-            // Add accessories total cost (daily sum × duration)
-            $totalRentalPrice += ($accessoriesTotalDaily * $lama_sewa);
-
             $InvoicesModel = new \App\Models\InvoicesModel();
             $companyId = $post['customer']; // renter_id = client_id
             // Ambil company_id dari user customer
@@ -1528,6 +1624,15 @@
                 }
             }
 
+            // Simpan rekening pengembalian deposit
+            $db = \Config\Database::connect();
+            $db->table('ci_rentals')->where('rental_id', $id)->update([
+                'nama_bank'      => $this->request->getPost('nama_bank') ?? '',
+                'nomor_rekening' => $this->request->getPost('nomor_rekening') ?? '',
+                'nama_rekening'  => $this->request->getPost('nama_rekening') ?? '',
+                'jumlah_deposit' => (int)($this->request->getPost('jumlah_deposit') ?? 700000),
+            ]);
+
             return redirect()->to(site_url("erp/rentals/detail/$id"))->with('success', 'Dokumen berhasil diperbarui.');
         }
 
@@ -1535,9 +1640,6 @@
         {
             $rentalModel = new \App\Models\RentalModel();
             $post = $this->request->getPost();
-            if (isset($post['status']) && $post['status'] === 'completed') {
-                $post['status_pembayaran'] = 'sudah';
-            }
             $request = \Config\Services::request();
 
             $updateData = [];
@@ -1614,8 +1716,8 @@
                             $payerRow   = $db->table('ci_erp_users')->where('user_id', $staffId)->get()->getRowArray();
                             $payerName  = strtoupper(trim(($payerRow['first_name'] ?? '') . ' ' . ($payerRow['last_name'] ?? ''))) ?: 'SUPER ADMIN';
                             $clientName = strtoupper($rental['nama_pribadi'] ?? $rental['nama_penanggung_jawab'] ?? '-');
-                            // company_id dynamically resolved to match active dashboard/company context
-                            $finalCompanyId = user_company_info() ?: ($companyId ?? 2);
+                            // company_id selalu 2 untuk transaksi rental
+                            $finalCompanyId = 2;
 
                             $debugInfo['staffId']        = $staffId;
                             $debugInfo['payerRow']       = $payerRow ? 'found:'.$payerName : 'NOT_FOUND';

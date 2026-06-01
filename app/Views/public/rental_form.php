@@ -455,7 +455,7 @@ body { -webkit-font-smoothing: antialiased; }
   <div class="header">
     <div class="header-icon">💻</div>
     <h1>Form Sewa Laptop</h1>
-    <p>Foxgeen Laptop Rental • Jakarta Timur</p>
+    <p>Istana Komputer Laptop Rental • Jakarta Timur</p>
   </div>
 
   <!-- Steps -->
@@ -488,7 +488,10 @@ body { -webkit-font-smoothing: antialiased; }
       <div class="card">
         <div class="card-title"><span>💻</span> Pilih Unit Laptop</div>
         <div class="laptop-grid" id="laptop-grid">
-          <?php foreach ($laptops as $lp):
+          <?php foreach ($laptops as $lp): ?>
+          <?php if ((int)($lp['stok'] ?? 1) <= 0) { continue; } ?>
+          <?php /* DEBUG: stok=<?= $lp['stok'] ?> kode=<?= $lp['kode_laptop'] ?> */ ?>
+          <?php
             $imgUrl = !empty($lp['gambar'])
               ? base_url('uploads/products/' . $lp['gambar'])
               : '';
@@ -888,9 +891,41 @@ body { -webkit-font-smoothing: antialiased; }
           <label>Nomor WA Keluarga <span style="color:#8B8B9E;font-weight:400;">(darurat)</span></label>
           <input type="tel" id="family_phone" name="family_phone" placeholder="628xxxxx">
         </div>
+      </div>
+
+      <!-- Rekening Pengembalian Deposit -->
+      <div class="card" style="margin-top:12px;border:2px solid #6C3CE1;">
+        <div class="card-title"><span>🏦</span> Rekening Pengembalian Deposit</div>
+        <p style="font-size:12px;color:#8B8B9E;margin:-8px 0 12px;">Deposit Rp700.000 akan dikembalikan ke rekening ini setelah laptop kembali dalam kondisi baik.</p>
         <div class="form-group">
-          <label>Email</label>
-          <input type="email" id="renter_email" name="renter_email" placeholder="email@gmail.com">
+          <label>Nama Bank <span style="color:#FF6B35;">*</span></label>
+          <select id="nama_bank" name="nama_bank" class="form-control" style="padding:12px 14px;border:1.5px solid var(--border);border-radius:12px;font-size:14px;width:100%;">
+            <option value="">-- Pilih Bank --</option>
+            <option value="BCA">BCA</option>
+            <option value="BNI">BNI</option>
+            <option value="BRI">BRI</option>
+            <option value="Mandiri">Mandiri</option>
+            <option value="CIMB Niaga">CIMB Niaga</option>
+            <option value="Danamon">Danamon</option>
+            <option value="Permata">Permata</option>
+            <option value="BTN">BTN</option>
+            <option value="Maybank">Maybank</option>
+            <option value="OCBC NISP">OCBC NISP</option>
+            <option value="Bank Jago">Bank Jago</option>
+            <option value="Jenius (BTPN)">Jenius (BTPN)</option>
+            <option value="GoPay">GoPay</option>
+            <option value="OVO">OVO</option>
+            <option value="Dana">Dana</option>
+            <option value="ShopeePay">ShopeePay</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label>Nomor Rekening <span style="color:#FF6B35;">*</span></label>
+          <input type="text" id="nomor_rekening" name="nomor_rekening" placeholder="Contoh: 1234567890" inputmode="numeric">
+        </div>
+        <div class="form-group">
+          <label>Nama Pemilik Rekening <span style="color:#FF6B35;">*</span></label>
+          <input type="text" id="nama_rekening" name="nama_rekening" placeholder="Sesuai nama di rekening bank">
         </div>
       </div>
 
@@ -1573,6 +1608,16 @@ function submitForm() {
   const ktpDet  = document.getElementById('ktp_address_detail').value;
   document.getElementById('address').value = [ktpDet, ktpVil, ktpDis, ktpReg, ktpProv].filter(Boolean).join(', ');
 
+  // Validasi rekening deposit
+  const namaBank = document.getElementById('nama_bank')?.value || '';
+  const nomorRek = document.getElementById('nomor_rekening')?.value?.trim() || '';
+  const namaRek  = document.getElementById('nama_rekening')?.value?.trim() || '';
+  if (!namaBank || !nomorRek || !namaRek) {
+    alert('Mohon lengkapi data rekening pengembalian deposit (nama bank, nomor rekening, nama pemilik).');
+    document.getElementById('nama_bank')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    return;
+  }
+
   const btn = document.querySelector('.btn');
   btn.disabled = true;
   btn.innerHTML = '⏳ Mengirim...';
@@ -1585,7 +1630,9 @@ function submitForm() {
   formData.append('keperluan',      document.getElementById('keperluan')?.value || 'Sewa Pribadi');
   formData.append('renter_phone',   document.getElementById('renter_phone')?.value || '');
   formData.append('family_phone',   document.getElementById('family_phone')?.value || '');
-  formData.append('renter_email',   document.getElementById('renter_email')?.value || '');
+  formData.append('nama_bank',      document.getElementById('nama_bank')?.value || '');
+  formData.append('nomor_rekening', document.getElementById('nomor_rekening')?.value || '');
+  formData.append('nama_rekening',  document.getElementById('nama_rekening')?.value || '');
   formData.append('laptop_id',      document.getElementById('selected_laptop_id')?.value || '');
   formData.append('laptop_name',    document.getElementById('selected_laptop_name')?.value || '');
   formData.append('start_date',     document.getElementById('start_date')?.value || '');

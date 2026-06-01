@@ -56,6 +56,17 @@
                     <input type="text" class="form-control" name="uid" value="<?= old('uid', $laptop['uid'] ?? '') ?>">
                 </div>
             </div>
+
+            <div class="row mt-3">
+                <div class="col-md-4">
+                    <div class="form-group">
+                        <label for="stok"><strong>Jumlah Stok</strong> <span class="text-danger">*</span></label>
+                        <input type="number" class="form-control" name="stok" id="stok" min="0"
+                               value="<?= old('stok', $laptop['stok'] ?? 1) ?>" required>
+                        <small class="text-muted">Stok 0 = tidak tampil di form sewa publik & bot WA</small>
+                    </div>
+                </div>
+            </div>
             
             <div class="row">
                 <div class="col-12">

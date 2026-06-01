@@ -216,6 +216,51 @@ $user_info = $UsersModel->where('user_id', $usession['sup_user_id'])->first();
 					},
 				],
 			},
+			// Kembalikan Deposit
+			{
+				id: "",
+				class: "role-checkbox custom-control-input input-light-primary",
+				text: "Kembalikan Deposit",
+				value: "deposit_return",
+				items: [{
+					id: "",
+					class: "role-checkbox custom-control-input input-light-primary",
+					text: "<?= lang('Main.xin_role_enable'); ?>",
+					value: "deposit_return",
+				}]
+			},
+			// Laptop (Product)
+			{
+				id: "",
+				class: "role-checkbox custom-control-input input-light-primary",
+				text: "Laptop (Unit)",
+				value: "product1",
+				items: [{
+						id: "",
+						class: "role-checkbox custom-control-input input-light-primary",
+						text: "<?= lang('Main.xin_role_enable'); ?>",
+						value: "product1",
+					},
+					{
+						id: "",
+						class: "role-checkbox custom-control-input input-light-primary",
+						text: "<?= lang('Main.xin_add'); ?>",
+						value: "product2",
+					},
+					{
+						id: "",
+						class: "role-checkbox custom-control-input input-light-primary",
+						text: "<?= lang('Main.xin_edit'); ?>",
+						value: "product3",
+					},
+					{
+						id: "",
+						class: "role-checkbox custom-control-input input-light-primary",
+						text: "<?= lang('Main.xin_delete'); ?>",
+						value: "product4",
+					},
+				]
+			},
 			// Simpanan Koperasi
 			{
 				id: "kp_0",

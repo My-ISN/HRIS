@@ -7,8 +7,11 @@ class FlipService
 
     public function __construct()
     {
-        $this->secretKey = env('FLIP_SECRET_KEY', 'JDJ5JDEzJHk1UHZLUWw1eXZTM0hFcDVWZ3pOSi53YW1ZZWRnamx5c1c2UU5xTVVtQmU4QmdwdTEwUG9X');
-        $this->baseUrl   = 'https://bigflip.id/api/v2'; // Alamat tetap untuk Flip for Business
+        $this->secretKey = env('FLIP_SECRET_KEY', '');
+        $isProduction    = env('FLIP_IS_PRODUCTION', false);
+        $this->baseUrl   = $isProduction 
+            ? 'https://bigflip.id/api/v2' 
+            : 'https://bigflip.id/big_sandbox_api/v2';
     }
 
     public function getBankCode($inputName)
@@ -35,11 +38,10 @@ class FlipService
             'title'  => substr($title, 0, 100),
             'amount' => (int) $amount,
             'type'   => 'SINGLE',
-            'step'   => 2, // Step 2: Review and Pay (Matches working new_apps)
+            'step'   => 2,
         ];
 
-        // Add mandatory sender data
-        $payload['sender_name']         = !empty($sender['name']) ? $sender['name'] : 'Penyewa';
+        $payload['sender_name']         = !empty($sender['name'])  ? $sender['name']  : 'Penyewa';
         $payload['sender_email']        = !empty($sender['email']) ? $sender['email'] : 'admin@istanakomputer.com';
         $payload['sender_phone_number'] = !empty($sender['phone']) ? $sender['phone'] : '';
 
@@ -48,18 +50,15 @@ class FlipService
         try {
             $client = \Config\Services::curlrequest();
             $response = $client->request('POST', $this->baseUrl . '/pwf/bill', [
-                'auth' => [$this->secretKey, ''],
-                'headers' => [
-                    'Content-Type' => 'application/x-www-form-urlencoded',
-                ],
+                'auth'        => [$this->secretKey, ''],
+                'headers'     => ['Content-Type' => 'application/x-www-form-urlencoded'],
                 'form_params' => $payload,
                 'http_errors' => false,
-                'verify'      => false // Disable SSL verification to match working new_apps
+                'verify'      => false
             ]);
 
             $body = $response->getBody();
             log_message('error', 'FLIP_SERVICE_CREATEBILL_RAW_RESPONSE: ' . $body);
-            
             return json_decode($body);
 
         } catch (\Exception $e) {
@@ -78,22 +77,23 @@ class FlipService
         $payload = [
             'bank_code'      => $bankCode,
             'account_number' => $accountNumber,
-            'account_number' => $accountNumber,
             'amount'         => $amount,
-            'remark'         => substr($remark, 0, 18) 
+            'remark'         => substr($remark, 0, 18),
         ];
 
         $idempotencyKey = 'pay_' . time() . '_' . rand(1000, 9999);
 
+        log_message('info', 'FLIP_DISBURSEMENT: url='.$this->baseUrl.'/disbursements bank='.$bankCode.' account='.$accountNumber.' amount='.$amount);
+
         try {
             $response = $client->request('POST', $this->baseUrl . '/disbursements', [
-                'auth' => [$this->secretKey, ''],
-                'headers' => [
-                    'Content-Type' => 'application/x-www-form-urlencoded',
-                    'idempotency-key' => $idempotencyKey
+                'auth'        => [$this->secretKey, ''],
+                'headers'     => [
+                    'Content-Type'    => 'application/x-www-form-urlencoded',
+                    'idempotency-key' => $idempotencyKey,
                 ],
                 'form_params' => $payload,
-                'http_errors' => false 
+                'http_errors' => false,
             ]);
 
             return json_decode($response->getBody());

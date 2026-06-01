@@ -65,7 +65,12 @@ class RentalModel extends Model
         'flip_bill_id',
         'emergency_contact_number',
         'reminder_expiry_sent',
-        'accessories'
+        'nama_bank',
+        'nomor_rekening',
+        'nama_rekening',
+        'jumlah_deposit',
+        'accessories',
+        'stok',
     ];
     // otomatis kelola timestamp created_at & updated_at
     protected $useTimestamps = true;

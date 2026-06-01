@@ -746,9 +746,27 @@ $rules = [
 				];
 				
 				$ProductsModel = new \App\Models\ProductsModel();
+
+				// Ambil stok lama sebelum update untuk log
+				$oldProduct = $ProductsModel->find($id);
+				$oldStok    = $oldProduct['stok'] ?? 0;
+
 				$result = $ProductsModel->update($id, $data);
 				$Return['csrf_hash'] = csrf_hash();	
 				if ($result == TRUE) {
+					// Log perubahan stok jika berubah
+					if ((int)$oldStok !== (int)$qty) {
+						$UserlogsModel = new \App\Models\UserlogsModel();
+						$namaLaptop = $oldProduct['nama_laptop'] ?? $oldProduct['kode_laptop'] ?? $id;
+						$UserlogsModel->insert([
+							'user_id'     => $usession['sup_user_id'],
+							'action'      => 'UPDATE_STOK',
+							'table_name'  => 'mas_laptop',
+							'record_id'   => $id,
+							'description' => "Stok laptop [{$namaLaptop}] diubah dari {$oldStok} menjadi {$qty}",
+							'created_at'  => date('Y-m-d H:i:s'),
+						]);
+					}
 					$Return['result'] = lang('Success.ci_product_updated_msg');
 					if($count_module_attributes > 0){
 					foreach($module_attributes as $mattribute) {

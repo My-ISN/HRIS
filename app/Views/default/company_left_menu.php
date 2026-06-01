@@ -28,7 +28,12 @@ if ($user_info['user_type'] == 'staff') {
 //$mem_info = $MembershipModel->where('membership_id', $cmembership['membership_id'])->first();
 //$modules_permission = unserialize($mem_info['modules_permission']);
 $xin_com_system = erp_company_settings();
-$setup_modules = unserialize($xin_com_system['setup_modules']);
+$setup_modules = unserialize($xin_com_system['setup_modules'] ?? '');
+if (!is_array($setup_modules)) $setup_modules = [];
+// Aktifkan inventory untuk superadmin
+if (($user_info['user_type'] ?? '') === 'superadmin' || ($user_info['user_type'] ?? '') === 'company') {
+    $setup_modules['inventory'] = 1;
+}
 ?>
 
 <ul class="pc-navbar">
@@ -178,6 +183,7 @@ $setup_modules = unserialize($xin_com_system['setup_modules']);
             </ul>
           </li>
           <?php if (in_array('rental_shipping', staff_role_resource()) || in_array('rent_plan', staff_role_resource()) || $user_info['user_type'] == 'company'): ?><li class="pc-item"><a class="pc-link" href="<?= site_url('erp/biaya-kirim'); ?>"><span class="pc-micon"><i data-feather="send"></i></span><span class="pc-mtext"><?= lang('Inventory.xin_shipping_cost'); ?></span></a></li><?php endif; ?>
+          <?php if (in_array('rent_plan', staff_role_resource()) || in_array('product1', staff_role_resource()) || $user_info['user_type'] == 'company' || $user_info['user_type'] == 'superadmin'): ?><li class="pc-item"><a class="pc-link" href="<?= site_url('erp/products'); ?>"><span class="pc-micon"><i data-feather="monitor"></i></span><span class="pc-mtext">Laptop</span></a></li><?php endif; ?>
           <?php if (in_array('rent_plan', staff_role_resource()) || $user_info['user_type'] == 'company'): ?><li class="pc-item"><a class="pc-link" href="<?= site_url('erp/diskon'); ?>"><span class="pc-micon"><i data-feather="tag"></i></span><span class="pc-mtext">Diskon</span></a></li><?php endif; ?>
           <?php if (in_array('rent_plan', staff_role_resource()) || $user_info['user_type'] == 'company'): ?><li class="pc-item"><a class="pc-link" href="<?= site_url('erp/rak'); ?>"><span class="pc-micon"><i data-feather="archive"></i></span><span class="pc-mtext">Rak Dokumen</span></a></li><?php endif; ?>
           <li class="pc-item"><a class="pc-link" href="<?= site_url('erp/accessories'); ?>"><span class="pc-micon"><i data-feather="headphones"></i></span><span class="pc-mtext">Aksesoris</span></a></li>

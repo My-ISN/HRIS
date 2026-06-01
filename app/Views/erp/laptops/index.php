@@ -15,6 +15,7 @@
                     <th>Nama Laptop</th>
                     <th>Spesifikasi</th>
                     <th>Kondisi</th>
+                    <th>Stok</th>
                     <th>Aksi</th>
                 </tr>
             </thead>
@@ -29,6 +30,15 @@
                         Processor: <?= $laptop['procesor'] ?>
                     </td>
                     <td><?= $laptop['kondisi'] ?></td>
+                    <td>
+                        <?php $stok = (int)($laptop['stok'] ?? 0); ?>
+                        <span class="badge badge-<?= $stok > 0 ? 'success' : 'danger' ?>" style="font-size:13px;">
+                            <?= $stok ?>
+                        </span>
+                        <?php if ($stok == 0): ?>
+                            <small class="text-danger d-block">Tidak tampil di form</small>
+                        <?php endif; ?>
+                    </td>
                     <td>
                         <a href="laptops/view/<?= $laptop['id'] ?>" class="btn btn-info btn-sm">
                             <i class="fas fa-eye"></i>

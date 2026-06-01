@@ -35,7 +35,7 @@ class RentalPublic extends BaseController
         // Laptops
         try {
             $data['laptops'] = $db->tableExists('mas_laptop')
-                ? $db->table('mas_laptop')->orderBy('id','ASC')->get()->getResultArray()
+                ? $db->table('mas_laptop')->where('stok >', 0)->orderBy('id','ASC')->get()->getResultArray()
                 : [];
         } catch (\Throwable $e) { $data['laptops'] = []; }
 
@@ -178,6 +178,9 @@ class RentalPublic extends BaseController
                 'total_laptop'             => 1,
                 'whatsapp'                 => $phone,
                 'emergency_contact_number' => $familyPhone,
+                'nama_bank'                => $request->getPost('nama_bank') ?? '',
+                'nomor_rekening'           => $request->getPost('nomor_rekening') ?? '',
+                'nama_rekening'            => $request->getPost('nama_rekening') ?? '',
                 'laptop_id'                => $kodeLaptop,
                 'jenis_sewa'               => $request->getPost('rental_type') ?? 'pribadi',
                 'invoice_date'             => $request->getPost('start_date'),

@@ -20,7 +20,11 @@
     <?php $arr_mod = select_module_class($router->controllerName(), $router->methodName()); ?>
     <?php
     $xin_com_system = erp_company_settings();
-    $setup_modules = unserialize($xin_com_system['setup_modules']);
+    $setup_modules = unserialize($xin_com_system['setup_modules'] ?? '');
+    if (!is_array($setup_modules)) $setup_modules = [];
+    if (($user_info['user_type'] ?? '') === 'superadmin' || ($user_info['user_type'] ?? '') === 'company') {
+        $setup_modules['inventory'] = 1;
+    }
     ?>
     <ul class="pc-navbar">
       <li class="pc-item pc-caption">

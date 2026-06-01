@@ -108,7 +108,7 @@ $statusDebt = [
             <button class="btn btn-primary btn-sm" data-toggle="modal" data-target="#modalTambahCicilan">
                 <i class="feather icon-plus mr-1"></i> Tambah Cicilan Manual
             </button>
-            <?php if (isset($_isComp) && $_isComp): ?>
+            <?php if (!empty($_isComp) || ($_userType ?? '') === 'staff'): ?>
             <button class="btn btn-outline-danger btn-sm" id="btnHapusHutang" data-debt-id="<?= $debtId ?>">
                 <i class="feather icon-trash-2 mr-1"></i> Hapus
             </button>
@@ -280,6 +280,13 @@ $statusDebt = [
                     )">
                     <i class="feather icon-edit"></i>
                 </button>
+                <?php if (!$isLunas): ?>
+                <button class="btn-edit-cicilan" title="Hapus cicilan ini"
+                    style="border-color:#dc3545;color:#dc3545;margin-left:4px"
+                    onclick="hapusCicilan(<?= $inst['installment_id'] ?>, <?= $inst['installment_no'] ?>)">
+                    <i class="feather icon-trash-2"></i>
+                </button>
+                <?php endif; ?>
                 <?php if ($isLunas): ?>
                 <span class="text-success" style="font-size:12px;margin-left:4px"><i class="feather icon-check"></i> Lunas</span>
                 <?php endif; ?>
@@ -669,7 +676,7 @@ function submitTambahHutang() {
         success: function(res) {
             if (res.result) {
                 $('#hutangFormAlert').removeClass('alert-danger').addClass('alert-success').text(res.result).show();
-                setTimeout(function() { location.reload(); }, 1200);
+                setTimeout(function() { window.location.href = window.location.pathname + '?tab=hutang'; }, 1200);
             } else {
                 $('#hutangFormAlert').removeClass('alert-success').addClass('alert-danger').text(res.error || 'Gagal menyimpan.').show();
             }
@@ -705,7 +712,7 @@ function submitBayarCicilan() {
         success: function(res) {
             if (res.result) {
                 $('#bayarAlert').removeClass('alert-danger').addClass('alert-success').text(res.result).show();
-                setTimeout(function() { location.reload(); }, 1400);
+                setTimeout(function() { window.location.href = window.location.pathname + '?tab=hutang'; }, 1400);
             } else {
                 $('#bayarAlert').removeClass('alert-success').addClass('alert-danger').text(res.error || 'Gagal.').show();
                 $('#btnSubmitBayar').prop('disabled', false).html('<i class="feather icon-check mr-1"></i>Konfirmasi Pembayaran');
@@ -728,7 +735,7 @@ function submitManualCicilan() {
         success: function(res) {
             if (res.result) {
                 $('#manualCicilanAlert').removeClass('alert-danger').addClass('alert-success').text(res.result).show();
-                setTimeout(function() { location.reload(); }, 1000);
+                setTimeout(function() { window.location.href = window.location.pathname + '?tab=hutang'; }, 1000);
             } else {
                 $('#manualCicilanAlert').removeClass('alert-success').addClass('alert-danger').text(res.error || 'Gagal.').show();
             }
@@ -744,7 +751,7 @@ $('#btnHapusHutang').on('click', function() {
         debt_id: debtId,
         '<?= csrf_token() ?>': '<?= csrf_hash() ?>'
     }, function(res) {
-        if (res.result) { location.reload(); }
+        if (res.result) { window.location.href = window.location.pathname + '?tab=hutang'; }
         else { alert(res.error || 'Gagal menghapus.'); }
     });
 });
@@ -785,7 +792,7 @@ function submitEditCicilan() {
             if (res.result) {
                 $('#editCicilanAlert').removeClass('alert-danger').addClass('alert-success')
                     .text(res.result).show();
-                setTimeout(function() { location.reload(); }, 1000);
+                setTimeout(function() { window.location.href = window.location.pathname + '?tab=hutang'; }, 1000);
             } else {
                 $('#editCicilanAlert').removeClass('alert-success').addClass('alert-danger')
                     .text(res.error || 'Gagal menyimpan.').show();
@@ -795,6 +802,26 @@ function submitEditCicilan() {
             $('#editCicilanAlert').removeClass('alert-success').addClass('alert-danger')
                 .text('Terjadi kesalahan server.').show();
         }
+    });
+}
+
+// ── Hapus cicilan per baris ──────────────────────────────────
+function hapusCicilan(installmentId, no) {
+    if (!confirm('Hapus cicilan #' + no + ' ini?\n\nTotal hutang akan disesuaikan otomatis.')) return;
+    $.post('<?= site_url('erp/rentals/debt/delete_installment') ?>', {
+        installment_id: installmentId,
+        '<?= csrf_token() ?>': '<?= csrf_hash() ?>'
+    }, function(res) {
+        if (res.result) {
+            toastr.success(res.result);
+            setTimeout(function() {
+                window.location.href = window.location.pathname + '?tab=hutang';
+            }, 1000);
+        } else {
+            toastr.error(res.error || 'Gagal menghapus cicilan.');
+        }
+    }, 'json').fail(function() {
+        toastr.error('Terjadi kesalahan server.');
     });
 }
 </script>

@@ -32,6 +32,50 @@ use App\Models\RingtonesModel;
 require_once('Backup_erp.php');
 class Settings extends BaseController {
 
+	public function updateHeaderColor()
+	{
+		$db   = \Config\Database::connect();
+		$data = $this->request->getJSON(true);
+		$allowed = ['bg-dark','bg-primary','bg-success','bg-danger','bg-warning','bg-info','bg-secondary','bg-purple'];
+		$color = $data['color'] ?? '';
+		if (!in_array($color, $allowed)) {
+			return $this->response->setJSON(['success' => false, 'message' => 'Invalid color']);
+		}
+		$db->table('ci_erp_company_settings')->where('setting_id', 1)->update(['header_background' => $color]);
+		return $this->response->setJSON(['success' => true]);
+	}
+
+	public function flipBalance()
+	{
+		$db       = \Config\Database::connect();
+		$settings = $db->table('ci_erp_company_settings')->where('setting_id', 1)->get()->getRowArray();
+		$apiKey   = trim($settings['flip_api_key'] ?? '');
+		$secretKey = env('FLIP_SECRET_KEY', '');
+		$isProduction = env('FLIP_IS_PRODUCTION', false);
+		$baseUrl = ($isProduction === true || $isProduction === 'true') 
+			? 'https://bigflip.id/api/v2' 
+			: 'https://bigflip.id/big_sandbox_api/v2';
+
+		// Test balance endpoint
+		$ch = curl_init($baseUrl . '/general/balance');
+		curl_setopt_array($ch, [
+			CURLOPT_RETURNTRANSFER => true,
+			CURLOPT_USERPWD        => $secretKey . ':',
+			CURLOPT_TIMEOUT        => 10,
+		]);
+		$response = curl_exec($ch);
+		$httpCode = curl_getinfo($ch, CURLINFO_HTTP_CODE);
+		curl_close($ch);
+
+		return $this->response->setJSON([
+			'base_url'    => $baseUrl,
+			'is_prod'     => $isProduction,
+			'http_code'   => $httpCode,
+			'response'    => $response,
+			'secret_key'  => substr($secretKey, 0, 20) . '...',
+		]);
+	}
+
 	public function index()
 	{		
 		$SystemModel = new SystemModel();

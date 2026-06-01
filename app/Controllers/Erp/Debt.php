@@ -352,6 +352,62 @@ class Debt extends BaseController
     }
 
     // ─────────────────────────────────────────────────────────────
+    // POST /erp/rentals/debt/delete_installment
+    // Hapus satu cicilan + kurangi total_amount di debt induk
+    // ─────────────────────────────────────────────────────────────
+    public function deleteInstallment()
+    {
+        $Return = ['result' => '', 'error' => '', 'csrf_hash' => csrf_hash()];
+        [$usession, $user_info] = $this->_auth();
+
+        try {
+            $installmentId = (int)($this->request->getPost('installment_id') ?? 0);
+            if ($installmentId <= 0) {
+                $Return['error'] = 'ID cicilan tidak valid.';
+                return $this->response->setJSON($Return);
+            }
+
+            $InstallmentModel = new DebtInstallmentModel();
+            $installment      = $InstallmentModel->find($installmentId);
+
+            if (!$installment) {
+                $Return['error'] = 'Cicilan tidak ditemukan.';
+                return $this->response->setJSON($Return);
+            }
+
+            if ($installment['status'] === 'lunas') {
+                $Return['error'] = 'Cicilan yang sudah lunas tidak bisa dihapus.';
+                return $this->response->setJSON($Return);
+            }
+
+            $debtId  = $installment['debt_id'];
+            $amount  = (float)$installment['amount'];
+
+            // Hapus cicilan
+            $InstallmentModel->delete($installmentId);
+
+            // Kurangi total_amount di debt induk
+            $db = \Config\Database::connect();
+            $db->table('ci_rental_debts')
+               ->where('debt_id', $debtId)
+               ->set('total_amount', "GREATEST(0, total_amount - {$amount})", false)
+               ->update();
+
+            // Sync paid_amount
+            $DebtModel = new DebtModel();
+            $DebtModel->syncPaidAmount($debtId);
+
+            $Return['result']    = 'Cicilan #' . $installment['installment_no'] . ' berhasil dihapus.';
+            $Return['csrf_hash'] = csrf_hash();
+
+        } catch (\Throwable $e) {
+            $Return['error'] = 'Server error: ' . $e->getMessage();
+        }
+
+        return $this->response->setJSON($Return);
+    }
+
+    // ─────────────────────────────────────────────────────────────
     // GET  /erp/debt/due-today
     // API untuk notifikasi dashboard: cicilan jatuh tempo hari ini
     // ─────────────────────────────────────────────────────────────

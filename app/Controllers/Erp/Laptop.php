@@ -100,6 +100,7 @@ class Laptop extends BaseController
             'kode_pengecekan' => $this->request->getPost('kode_pengecekan'),
             'kondisi' => $this->request->getPost('kondisi'),
             'uid' => $this->request->getPost('uid'),
+            'stok' => (int)($this->request->getPost('stok') ?? 1),
             'gambar' => $fileName
         ]);
 
@@ -147,7 +148,8 @@ class Laptop extends BaseController
                 'catatan' => $this->request->getPost('catatan'),
                 'kode_pengecekan' => $this->request->getPost('kode_pengecekan'),
                 'kondisi' => $this->request->getPost('kondisi'),
-                'uid' => $this->request->getPost('uid')
+                'uid' => $this->request->getPost('uid'),
+                'stok' => (int)($this->request->getPost('stok') ?? 1),
             ];
 
             // Handle file upload
