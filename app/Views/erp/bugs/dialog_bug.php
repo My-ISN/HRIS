@@ -186,6 +186,18 @@ $user_info = $UsersModel->where('user_id', $usession['sup_user_id'])->first();
         <div class="tab-content" id="bugTabsContent" style="padding: 5px 0;">
             <!-- Tab 1: Details -->
             <div class="tab-pane fade show active" id="details" role="tabpanel" aria-labelledby="details-tab">
+                <?php
+                $can_save = false;
+                if ($user_info['user_type'] == 'company') {
+                    $can_save = true;
+                } else {
+                    if ($field_id > 0) {
+                        $can_save = in_array('bug3', staff_role_resource());
+                    } else {
+                        $can_save = in_array('bug2', staff_role_resource());
+                    }
+                }
+                ?>
                 <?php $attributes = array('name' => 'add_bug', 'id' => 'edit_bug_modal', 'autocomplete' => 'off');?>
                 <?php echo form_open('erp/bugs/add_bug', $attributes);?>
                 <input type="hidden" name="type" value="add_record">
@@ -304,7 +316,9 @@ $user_info = $UsersModel->where('user_id', $usession['sup_user_id'])->first();
 
                 <div class="modal-footer px-0 pb-0 bg-white" style="border-top: 1px solid rgba(0,0,0,.06);">
                     <button type="button" class="btn btn-light" data-dismiss="modal"><?php echo lang('Main.xin_close');?></button>
+                    <?php if ($can_save) { ?>
                     <button type="submit" class="btn btn-primary"><?php echo lang('Main.xin_save');?></button>
+                    <?php } ?>
                 </div>
                 <?php echo form_close(); ?>
             </div>

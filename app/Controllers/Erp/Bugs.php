@@ -118,8 +118,11 @@ class Bugs extends BaseController
 			return redirect()->to(site_url('erp/login'));
 		}
 		$user_info = $UsersModel->where('user_id', $usession['sup_user_id'])->first();
-		if ($user_info['user_type'] != 'company' && $user_info['user_type'] != 'staff') {
-			return redirect()->to(site_url('erp/desk'));
+		if ($user_info['user_type'] != 'company') {
+			if ($user_info['user_type'] != 'staff' || !in_array('bug1', staff_role_resource())) {
+				$session->setFlashdata('unauthorized_module', lang('Dashboard.xin_error_unauthorized_module'));
+				return redirect()->to(site_url('erp/desk'));
+			}
 		}
 		
 		$company_id = ($user_info['user_type'] == 'staff') ? $user_info['company_id'] : $usession['sup_user_id'];
@@ -169,8 +172,11 @@ class Bugs extends BaseController
 			return redirect()->to(site_url('erp/login'));
 		}
 		$user_info = $UsersModel->where('user_id', $usession['sup_user_id'])->first();
-		if ($user_info['user_type'] != 'company' && $user_info['user_type'] != 'staff') {
-			return redirect()->to(site_url('erp/desk'));
+		if ($user_info['user_type'] != 'company') {
+			if ($user_info['user_type'] != 'staff' || !in_array('bug1', staff_role_resource())) {
+				$session->setFlashdata('unauthorized_module', lang('Dashboard.xin_error_unauthorized_module'));
+				return redirect()->to(site_url('erp/desk'));
+			}
 		}
 		
 		$company_id = ($user_info['user_type'] == 'staff') ? $user_info['company_id'] : $usession['sup_user_id'];
@@ -232,6 +238,8 @@ class Bugs extends BaseController
 		
 		$user_info = $UsersModel->where('user_id', $usession['sup_user_id'])->first();
 		$company_id = ($user_info['user_type'] == 'staff') ? $user_info['company_id'] : $usession['sup_user_id'];
+		$can_edit = ($user_info['user_type'] == 'company' || in_array('bug3', staff_role_resource()));
+		$can_delete = ($user_info['user_type'] == 'company' || in_array('bug4', staff_role_resource()));
 
 		$search = $this->request->getVar('search');
 		$project_id = $this->request->getVar('project_id');
@@ -324,8 +332,12 @@ class Bugs extends BaseController
 					$html .= '          <div class="d-flex justify-content-between align-items-start mb-2">';
 					$html .= '            <span class="text-muted" style="font-size: 78%; font-weight: 500;"><i class="feather icon-folder mr-1"></i>' . esc($proj_name) . '</span>';
 					$html .= '            <div class="card-actions ml-2" style="z-index: 10;">';
-					$html .= '              <a href="#" class="text-muted mr-1 edit-bug-btn" data-toggle="modal" data-target=".view-modal-data" data-field_id="' . uencode($bug['bug_id']) . '" onclick="event.stopPropagation();"><i class="feather icon-edit" style="font-size: 12px;"></i></a>';
-					$html .= '              <a href="#" class="text-danger delete-bug-btn" data-record-id="' . uencode($bug['bug_id']) . '" onclick="event.stopPropagation(); deleteBug(this);"><i class="feather icon-trash-2" style="font-size: 12px;"></i></a>';
+					if ($can_edit) {
+						$html .= '              <a href="#" class="text-muted mr-1 edit-bug-btn" data-toggle="modal" data-target=".view-modal-data" data-field_id="' . uencode($bug['bug_id']) . '" onclick="event.stopPropagation();"><i class="feather icon-edit" style="font-size: 12px;"></i></a>';
+					}
+					if ($can_delete) {
+						$html .= '              <a href="#" class="text-danger delete-bug-btn" data-record-id="' . uencode($bug['bug_id']) . '" onclick="event.stopPropagation(); deleteBug(this);"><i class="feather icon-trash-2" style="font-size: 12px;"></i></a>';
+					}
 					$html .= '            </div>';
 					$html .= '          </div>';
 					$html .= '          <h6 class="card-title font-weight-bold mb-2" style="font-size: 88%; color: #2e3a59; line-height: 1.4;">' . esc($bug['bug_title']) . '</h6>';
@@ -393,6 +405,20 @@ class Bugs extends BaseController
 			$company_id = ($user_info['user_type'] == 'staff') ? $user_info['company_id'] : $usession['sup_user_id'];
 
 			$id = udecode($this->request->getPost('token'));
+
+			if ($user_info['user_type'] != 'company') {
+				if ($id > 0) {
+					if (!in_array('bug3', staff_role_resource())) {
+						$Return['error'] = lang('Dashboard.xin_error_unauthorized_module');
+						return $this->response->setJSON($Return);
+					}
+				} else {
+					if (!in_array('bug2', staff_role_resource())) {
+						$Return['error'] = lang('Dashboard.xin_error_unauthorized_module');
+						return $this->response->setJSON($Return);
+					}
+				}
+			}
 
 			$data = [
 				'project_id' => $this->request->getPost('project_id'),
@@ -502,6 +528,8 @@ class Bugs extends BaseController
 		
 		$user_info = $UsersModel->where('user_id', $usession['sup_user_id'])->first();
 		$company_id = ($user_info['user_type'] == 'staff') ? $user_info['company_id'] : $usession['sup_user_id'];
+		$can_edit = ($user_info['user_type'] == 'company' || in_array('bug3', staff_role_resource()));
+		$can_delete = ($user_info['user_type'] == 'company' || in_array('bug4', staff_role_resource()));
 
 		$get_data = $BugstatusModel->where('company_id', $company_id)->orderBy('status_id', 'ASC')->findAll();
 
@@ -509,8 +537,8 @@ class Bugs extends BaseController
 		$order = 1;
 
 		foreach ($get_data as $r) {
-			$edit = '<span data-toggle="tooltip" data-placement="top" title="' . lang('Main.xin_edit') . '"><button type="button" class="btn icon-btn btn-sm btn-light-primary waves-effect waves-light edit-status-btn" data-field_id="' . uencode($r['status_id']) . '"><i class="feather icon-edit"></i></button></span>';
-			$delete = '<span data-toggle="tooltip" data-placement="top" title="' . lang('Main.xin_delete') . '"><button type="button" class="btn icon-btn btn-sm btn-light-danger waves-effect waves-light delete-status-btn" data-record-id="' . uencode($r['status_id']) . '"><i class="feather icon-trash-2"></i></button></span>';
+			$edit = $can_edit ? '<span data-toggle="tooltip" data-placement="top" title="' . lang('Main.xin_edit') . '"><button type="button" class="btn icon-btn btn-sm btn-light-primary waves-effect waves-light edit-status-btn" data-field_id="' . uencode($r['status_id']) . '"><i class="feather icon-edit"></i></button></span>' : '';
+			$delete = $can_delete ? '<span data-toggle="tooltip" data-placement="top" title="' . lang('Main.xin_delete') . '"><button type="button" class="btn icon-btn btn-sm btn-light-danger waves-effect waves-light delete-status-btn" data-record-id="' . uencode($r['status_id']) . '"><i class="feather icon-trash-2"></i></button></span>' : '';
 			
 			$status_dot = '<span class="badge badge-dot mr-2" style="background-color: ' . $r['status_color'] . '; width: 12px; height: 12px; border-radius: 50%; display: inline-block; vertical-align: middle;"></span>';
 			$status_display = $status_dot . '<span class="font-weight-bold" style="vertical-align: middle;">' . esc($r['status_name']) . '</span>';
@@ -563,6 +591,12 @@ class Bugs extends BaseController
 
 			$UsersModel = new UsersModel();
 			$user_info = $UsersModel->where('user_id', $usession['sup_user_id'])->first();
+			if ($user_info['user_type'] != 'company') {
+				if (!in_array('bug2', staff_role_resource())) {
+					$Return['error'] = lang('Dashboard.xin_error_unauthorized_module');
+					return $this->response->setJSON($Return);
+				}
+			}
 			$company_id = ($user_info['user_type'] == 'staff') ? $user_info['company_id'] : $usession['sup_user_id'];
 
 			$data = [
@@ -605,6 +639,14 @@ class Bugs extends BaseController
 			}
 
 			$id = udecode($this->request->getPost('token'));
+			$UsersModel = new UsersModel();
+			$user_info = $UsersModel->where('user_id', $usession['sup_user_id'])->first();
+			if ($user_info['user_type'] != 'company') {
+				if (!in_array('bug3', staff_role_resource())) {
+					$Return['error'] = lang('Dashboard.xin_error_unauthorized_module');
+					return $this->response->setJSON($Return);
+				}
+			}
 			$BugstatusModel = new BugstatusModel();
 			
 			$data = [
@@ -632,6 +674,14 @@ class Bugs extends BaseController
 				return $this->response->setJSON(['error' => 'Not logged in']);
 			}
 			$id = udecode($this->request->getPost('_token'));
+			$UsersModel = new UsersModel();
+			$user_info = $UsersModel->where('user_id', $usession['sup_user_id'])->first();
+			if ($user_info['user_type'] != 'company') {
+				if (!in_array('bug4', staff_role_resource())) {
+					$Return['error'] = lang('Dashboard.xin_error_unauthorized_module');
+					return $this->response->setJSON($Return);
+				}
+			}
 			$BugstatusModel = new BugstatusModel();
 			
 			$BugsModel = new BugsModel();
@@ -853,6 +903,14 @@ class Bugs extends BaseController
 				return $this->response->setJSON(['error' => 'Not logged in']);
 			}
 			$id = udecode($this->request->getPost('_token', FILTER_SANITIZE_STRING));
+			$UsersModel = new UsersModel();
+			$user_info = $UsersModel->where('user_id', $usession['sup_user_id'])->first();
+			if ($user_info['user_type'] != 'company') {
+				if (!in_array('bug4', staff_role_resource())) {
+					$Return['error'] = lang('Dashboard.xin_error_unauthorized_module');
+					return $this->response->setJSON($Return);
+				}
+			}
 			$BugsModel = new BugsModel();
 			
 			// Delete comments & attachments related to this bug

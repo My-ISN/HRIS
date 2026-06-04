@@ -864,6 +864,76 @@ if (!empty($field_id)) {
 						},
 					]
 				},
+				//Bugs
+				{
+					id: "",
+					class: "role-checkbox-modal custom-control-input input-light-primary",
+					text: "<?= lang('Bugs.xin_bugs'); ?>",
+					add_info: "",
+					check: "<?php if (isset($role_id)) {
+								if (in_array('hr_bugs', $role_resources_ids)): echo 'checked';
+								else: echo '';
+								endif;
+							} ?>",
+					value: "hr_bugs",
+					items: [{
+							id: "",
+							class: "role-checkbox-modal custom-control-input input-light-primary",
+							text: "<?= lang('Bugs.xin_bugs'); ?>",
+							value: "bug1",
+							check: "<?php if (isset($role_id)) {
+										if (in_array('bug1', $role_resources_ids)): echo 'checked';
+										else: echo '';
+										endif;
+									} ?>",
+							items: [{
+									id: "",
+									class: "role-checkbox-modal custom-control-input input-light-primary",
+									text: "<?= lang('Main.xin_role_enable'); ?>",
+									value: "bug1",
+									check: "<?php if (isset($role_id)) {
+												if (in_array('bug1', $role_resources_ids)): echo 'checked';
+												else: echo '';
+												endif;
+											} ?>",
+								},
+								{
+									id: "",
+									class: "role-checkbox-modal custom-control-input input-light-primary",
+									text: "<?= lang('Main.xin_add'); ?>",
+									value: "bug2",
+									check: "<?php if (isset($role_id)) {
+												if (in_array('bug2', $role_resources_ids)): echo 'checked';
+												else: echo '';
+												endif;
+											} ?>",
+								},
+								{
+									id: "",
+									class: "role-checkbox-modal custom-control-input input-light-primary",
+									text: "<?= lang('Main.xin_edit'); ?>",
+									value: "bug3",
+									check: "<?php if (isset($role_id)) {
+												if (in_array('bug3', $role_resources_ids)): echo 'checked';
+												else: echo '';
+												endif;
+											} ?>",
+								},
+								{
+									id: "",
+									class: "role-checkbox-modal custom-control-input input-light-primary",
+									text: "<?= lang('Main.xin_delete'); ?>",
+									value: "bug4",
+									check: "<?php if (isset($role_id)) {
+												if (in_array('bug4', $role_resources_ids)): echo 'checked';
+												else: echo '';
+												endif;
+											} ?>",
+								},
+							]
+						}
+					]
+				},
 				//Payroll
 				{
 					id: "",

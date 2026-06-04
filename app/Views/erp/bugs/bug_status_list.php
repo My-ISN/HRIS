@@ -114,9 +114,11 @@ $avg_bugs = ($total_statuses > 0) ? round($total_bugs / $total_statuses, 1) : 0;
 <div class="card" style="border-radius: 8px; box-shadow: 0 2px 4px rgba(0,0,0,.04);">
     <div class="card-header bg-white py-3 d-flex justify-content-between align-items-center" style="border-bottom: 1px solid rgba(0,0,0,.06);">
         <h5 class="m-0 font-weight-bold" style="color: #2e3a59;"><i class="feather icon-settings mr-2 text-primary"></i>Bug Workflow Status</h5>
+        <?php if ($user_info['user_type'] == 'company' || in_array('bug2', staff_role_resource())) { ?>
         <a data-toggle="collapse" href="#add_form" aria-expanded="false" class="collapsed btn btn-success btn-sm m-0" style="border-radius: 6px; background-color: #28a745; border-color: #28a745;">
             <i class="feather icon-plus mr-1"></i> Add Status
         </a>
+        <?php } ?>
     </div>
     <div class="card-body">
         <div class="box-datatable table-responsive">

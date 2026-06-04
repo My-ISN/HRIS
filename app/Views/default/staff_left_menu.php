@@ -51,6 +51,7 @@
               <?= lang('Dashboard.projects'); ?>
             </span></a></li>
       <?php } ?>
+      <?php if (in_array('bug1', staff_role_resource())) { ?>
       <!-- Bugs -->
       <li class="pc-item pc-hasmenu <?php if (in_array($arr_mod['path_url'] ?? '', ['bugs', 'bug_status'])) echo 'pc-trigger'; ?>">
         <a href="#" class="pc-link sidenav-toggle">
@@ -73,6 +74,7 @@
           </li>
         </ul>
       </li>
+      <?php } ?>
       <!-- Budget & Expenses -->
       <li class="pc-item pc-hasmenu">
         <a href="#" class="pc-link sidenav-toggle">

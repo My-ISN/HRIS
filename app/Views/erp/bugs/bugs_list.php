@@ -31,9 +31,11 @@ $user_info = $UsersModel->where('user_id', $usession['sup_user_id'])->first();
       <h4 class="mb-0" style="font-weight:700;color:#1a202c;">
         Bugs
       </h4>
+      <?php if ($user_info['user_type'] == 'company' || in_array('bug2', staff_role_resource())) { ?>
       <a data-toggle="collapse" href="#add_form" aria-expanded="false" class="collapsed btn btn-primary" style="border-radius:8px;font-weight:600;display:inline-flex;align-items:center;justify-content:center;height:38px;padding:8px 16px;">
         <i data-feather="plus" style="width:15px;height:15px;margin-right:4px;"></i> <?php echo lang('Bugs.xin_report_bug');?>
       </a>
+      <?php } ?>
     </div>
   </div>
 </div>
