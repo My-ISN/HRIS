@@ -230,45 +230,6 @@ $user_info = $UsersModel->where('user_id', $usession['sup_user_id'])->first();
 					},
 				]
 			},
-			//Bugs
-			{
-				id: "",
-				class: "role-checkbox custom-control-input input-light-primary",
-				text: "<?= lang('Bugs.xin_bugs'); ?>",
-				value: "hr_bugs",
-				items: [{
-						id: "",
-						class: "role-checkbox custom-control-input input-light-primary",
-						text: "<?= lang('Bugs.xin_bugs'); ?>",
-						value: "bug1",
-						items: [{
-								id: "",
-								class: "role-checkbox custom-control-input input-light-primary",
-								text: "<?= lang('Main.xin_role_enable'); ?>",
-								value: "bug1",
-							},
-							{
-								id: "",
-								class: "role-checkbox custom-control-input input-light-primary",
-								text: "<?= lang('Main.xin_add'); ?>",
-								value: "bug2",
-							},
-							{
-								id: "",
-								class: "role-checkbox custom-control-input input-light-primary",
-								text: "<?= lang('Main.xin_edit'); ?>",
-								value: "bug3",
-							},
-							{
-								id: "",
-								class: "role-checkbox custom-control-input input-light-primary",
-								text: "<?= lang('Main.xin_delete'); ?>",
-								value: "bug4",
-							},
-						]
-					}
-				]
-			},
 			//Payroll
 			{
 				id: "",

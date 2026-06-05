@@ -76,31 +76,41 @@
       </li>
       <?php } ?>
       <!-- Budget & Expenses -->
-      <li class="pc-item pc-hasmenu">
+      <?php if (in_array('bgt_dash', staff_role_resource()) || in_array('bgt1', staff_role_resource()) || in_array('exp1', staff_role_resource()) || in_array('exp_app', staff_role_resource())) { ?>
+      <li class="pc-item pc-hasmenu <?php if (in_array($arr_mod['path_url'] ?? '', ['budget_dashboard', 'budgets', 'expenses', 'expense_approvals'])) echo 'pc-trigger'; ?>">
         <a href="#" class="pc-link sidenav-toggle">
           <span class="pc-micon"><i data-feather="dollar-sign" style="color:#6366f1;"></i></span>
           <span class="pc-mtext">Budget & Expenses</span>
           <span class="pc-arrow"><i data-feather="chevron-right"></i></span>
         </a>
         <ul class="pc-submenu">
-          <li class="pc-item"><a class="pc-link" href="<?= site_url('erp/budget-dashboard'); ?>">
+          <?php if (in_array('bgt_dash', staff_role_resource())) { ?>
+          <li class="pc-item <?php if (($arr_mod['path_url'] ?? '') === 'budget_dashboard') echo 'active'; ?>"><a class="pc-link" href="<?= site_url('erp/budget-dashboard'); ?>">
             <span class="pc-micon"><i data-feather="grid"></i></span>
             <span class="pc-mtext">Budget Dashboard</span></a>
           </li>
-          <li class="pc-item"><a class="pc-link" href="<?= site_url('erp/budgets'); ?>">
+          <?php } ?>
+          <?php if (in_array('bgt1', staff_role_resource())) { ?>
+          <li class="pc-item <?php if (($arr_mod['path_url'] ?? '') === 'budgets') echo 'active'; ?>"><a class="pc-link" href="<?= site_url('erp/budgets'); ?>">
             <span class="pc-micon"><i data-feather="briefcase"></i></span>
             <span class="pc-mtext">Budgets</span></a>
           </li>
-          <li class="pc-item"><a class="pc-link" href="<?= site_url('erp/expenses'); ?>">
+          <?php } ?>
+          <?php if (in_array('exp1', staff_role_resource())) { ?>
+          <li class="pc-item <?php if (($arr_mod['path_url'] ?? '') === 'expenses') echo 'active'; ?>"><a class="pc-link" href="<?= site_url('erp/expenses'); ?>">
             <span class="pc-micon"><i data-feather="credit-card"></i></span>
             <span class="pc-mtext">Expenses</span></a>
           </li>
-          <li class="pc-item"><a class="pc-link" href="<?= site_url('erp/expense-approvals'); ?>">
+          <?php } ?>
+          <?php if (in_array('exp_app', staff_role_resource())) { ?>
+          <li class="pc-item <?php if (($arr_mod['path_url'] ?? '') === 'expense_approvals') echo 'active'; ?>"><a class="pc-link" href="<?= site_url('erp/expense-approvals'); ?>">
             <span class="pc-micon"><i data-feather="check-circle"></i></span>
             <span class="pc-mtext">Expense Approvals</span></a>
           </li>
+          <?php } ?>
         </ul>
       </li>
+      <?php } ?>
       <?php if (in_array('inv_products', staff_role_resource()) || $user_info['user_type'] == 'company') { ?>
         <!-- Products -->
         <li class="pc-item"><a href="<?= site_url('erp/product-list-aja'); ?>" class="pc-link "><span class="pc-micon"><i data-feather="box"></i></span><span class="pc-mtext">

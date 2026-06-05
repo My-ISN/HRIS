@@ -1,4 +1,9 @@
-<?php defined('BASEPATH') or defined('FCPATH') or exit('No direct script access allowed'); ?>
+<?php defined('BASEPATH') or defined('FCPATH') or exit('No direct script access allowed'); 
+$session = \Config\Services::session();
+$usession = $session->get('sup_username');
+$UsersModel = new \App\Models\UsersModel();
+$user_info = $UsersModel->where('user_id', $usession['sup_user_id'])->first();
+?>
 <style>
 /* Expense Grid Styles */
 .exp-stat-card { background:#fff; border-radius:12px; padding:16px 20px; box-shadow:0 1px 5px rgba(0,0,0,.07); }
@@ -32,9 +37,11 @@
       <h4 class="mb-0" style="font-weight:700;color:#1a202c;">
         Expenses
       </h4>
+      <?php if ($user_info['user_type'] === 'company' || in_array('exp2', staff_role_resource())): ?>
       <button class="btn btn-primary" id="btn-add-expense" style="border-radius:8px;font-weight:600;">
         <i data-feather="plus" style="width:15px;height:15px;margin-right:4px;"></i>Add Expense
       </button>
+      <?php endif; ?>
     </div>
   </div>
 </div>
@@ -116,6 +123,10 @@
 const EXP_PROJECTS = <?= json_encode($projects) ?>;
 const EXP_CATEGORIES = <?= json_encode($categories) ?>;
 
+const CAN_ADD_EXPENSE = <?= ($user_info['user_type'] === 'company' || in_array('exp2', staff_role_resource())) ? 'true' : 'false' ?>;
+const CAN_EDIT_EXPENSE = <?= ($user_info['user_type'] === 'company' || in_array('exp3', staff_role_resource())) ? 'true' : 'false' ?>;
+const CAN_DELETE_EXPENSE = <?= ($user_info['user_type'] === 'company' || in_array('exp4', staff_role_resource())) ? 'true' : 'false' ?>;
+
 function formatRp(val) {
   return 'Rp ' + parseFloat(val||0).toLocaleString('id-ID', {minimumFractionDigits:0,maximumFractionDigits:0});
 }
@@ -125,11 +136,11 @@ function loadExpenseStats() {
   fetch('<?= site_url('erp/budget/expense_stats') ?>')
     .then(r => r.json())
     .then(s => {
-      document.getElementById('es-total').textContent    = s.total;
-      document.getElementById('es-pending').textContent  = s.pending;
-      document.getElementById('es-approved').textContent = s.approved;
-      document.getElementById('es-rejected').textContent = s.rejected;
-      document.getElementById('es-amount').textContent   = s.total_amount_fmt;
+      document.getElementById('es-total').textContent    = s.total || '0';
+      document.getElementById('es-pending').textContent  = s.pending || '0';
+      document.getElementById('es-approved').textContent = s.approved || '0';
+      document.getElementById('es-rejected').textContent = s.rejected || '0';
+      document.getElementById('es-amount').textContent   = s.total_amount_fmt || '—';
     });
 }
 
@@ -144,9 +155,10 @@ function loadExpenses() {
     .then(r => r.json())
     .then(data => {
       if (!data.length) {
+        const createLink = CAN_ADD_EXPENSE ? '<p class="mt-3 text-muted">No expenses found. <a href="#" onclick="openAddExpense()">Add one!</a></p>' : '<p class="mt-3 text-muted">No expenses found.</p>';
         grid.innerHTML = `<div class="col-12 text-center py-5">
           <i data-feather="inbox" style="width:48px;height:48px;opacity:.2;"></i>
-          <p class="mt-3 text-muted">No expenses found. <a href="#" onclick="openAddExpense()">Add one!</a></p>
+          ${createLink}
         </div>`;
         feather && feather.replace();
         return;
@@ -154,6 +166,19 @@ function loadExpenses() {
 
       grid.innerHTML = data.map(e => {
         const statusHtml = `<span class="exp-status ${e.status}">${e.status.charAt(0).toUpperCase()+e.status.slice(1)}</span>`;
+        
+        let actionsHtml = '';
+        if (CAN_EDIT_EXPENSE || CAN_DELETE_EXPENSE) {
+          actionsHtml += '<div class="ms-auto d-flex gap-1">';
+          if (CAN_EDIT_EXPENSE) {
+            actionsHtml += `<button class="btn btn-sm btn-light-primary" onclick="editExpense(${e.expense_id})" title="Edit"><i data-feather="edit-2" style="width:12px;height:12px;"></i></button> `;
+          }
+          if (CAN_DELETE_EXPENSE) {
+            actionsHtml += `<button class="btn btn-sm btn-light-danger" onclick="deleteExpense(${e.expense_id})" title="Delete"><i data-feather="trash-2" style="width:12px;height:12px;"></i></button>`;
+          }
+          actionsHtml += '</div>';
+        }
+
         return `<div class="col-xl-3 col-lg-4 col-md-6 mb-4">
           <div class="exp-card">
             <div class="exp-card-title text-truncate">${e.title}</div>
@@ -173,14 +198,7 @@ function loadExpenses() {
             </div>
             <div class="exp-card-actions">
               ${statusHtml}
-              <div class="ms-auto d-flex gap-1">
-                <button class="btn btn-sm btn-light-primary" onclick="editExpense(${e.expense_id})" title="Edit">
-                  <i data-feather="edit-2" style="width:12px;height:12px;"></i>
-                </button>
-                <button class="btn btn-sm btn-light-danger" onclick="deleteExpense(${e.expense_id})" title="Delete">
-                  <i data-feather="trash-2" style="width:12px;height:12px;"></i>
-                </button>
-              </div>
+              ${actionsHtml}
             </div>
           </div>
         </div>`;
@@ -190,9 +208,17 @@ function loadExpenses() {
 }
 
 function openAddExpense() {
+  if (!CAN_ADD_EXPENSE) return;
   document.getElementById('expense-modal-title').textContent = 'Add Expense';
   document.getElementById('form-add-expense').reset();
   document.getElementById('edit-expense-id').value = '';
+  const submitBtn = document.querySelector('#form-add-expense button[type="submit"]');
+  if (submitBtn) {
+    submitBtn.style.display = 'inline-block';
+  }
+  document.querySelectorAll('#form-add-expense input, #form-add-expense select, #form-add-expense textarea').forEach(el => {
+    el.disabled = false;
+  });
   $('#modalExpense').modal('show');
 }
 
@@ -200,7 +226,7 @@ function editExpense(id) {
   fetch(`<?= site_url('erp/budget/read_expense') ?>?expense_id=${id}`)
     .then(r => r.json())
     .then(e => {
-      document.getElementById('expense-modal-title').textContent = 'Edit Expense';
+      document.getElementById('expense-modal-title').textContent = CAN_EDIT_EXPENSE ? 'Edit Expense' : 'View Expense';
       document.getElementById('edit-expense-id').value   = e.expense_id;
       document.getElementById('exp-project').value       = e.project_id;
       document.getElementById('exp-category').value      = e.category_id || '';
@@ -212,11 +238,25 @@ function editExpense(id) {
       // load budgets for project
       loadBudgetsForExpense(e.project_id, e.budget_id);
       loadTasksForExpense(e.project_id, e.task_id);
+      
+      const submitBtn = document.querySelector('#form-add-expense button[type="submit"]');
+      if (submitBtn) {
+        submitBtn.style.display = CAN_EDIT_EXPENSE ? 'inline-block' : 'none';
+      }
+      
+      // Disable form fields if cannot edit
+      document.querySelectorAll('#form-add-expense input, #form-add-expense select, #form-add-expense textarea').forEach(el => {
+        if (el.id !== 'edit-expense-id') {
+          el.disabled = !CAN_EDIT_EXPENSE;
+        }
+      });
+
       $('#modalExpense').modal('show');
     });
 }
 
 function deleteExpense(id) {
+  if (!CAN_DELETE_EXPENSE) return;
   if (!confirm('Hapus expense ini?')) return;
   const fd = new FormData();
   fd.append('expense_id', id);
@@ -234,6 +274,9 @@ function deleteExpense(id) {
 document.getElementById('form-add-expense').addEventListener('submit', function(e) {
   e.preventDefault();
   const id  = document.getElementById('edit-expense-id').value;
+  if (id && !CAN_EDIT_EXPENSE) return;
+  if (!id && !CAN_ADD_EXPENSE) return;
+
   const url = id ? '<?= site_url('erp/budget/update_expense') ?>' : '<?= site_url('erp/budget/add_expense') ?>';
   const fd  = new FormData(this);
   if (id) fd.append('expense_id', id);
@@ -252,7 +295,9 @@ document.getElementById('form-add-expense').addEventListener('submit', function(
     });
 });
 
-document.getElementById('btn-add-expense').addEventListener('click', openAddExpense);
+const btnAddExpense = document.getElementById('btn-add-expense');
+if (btnAddExpense) btnAddExpense.addEventListener('click', openAddExpense);
+
 document.getElementById('exp-search').addEventListener('keyup', function(e) { if (e.key==='Enter') loadExpenses(); });
 
 // Dynamic budget & task load when project changes

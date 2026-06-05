@@ -236,11 +236,6 @@ $get_animate = '';
     gap: 4px;
     margin-left: 8px;
     vertical-align: middle;
-=======
-<style type="text/css">
-  .k-in {
-    display: none !important;
->>>>>>> 3284b9ef3dd0ca7461d1f20711b31384c9ee08dd
   }
 </style>
 <script>

@@ -879,59 +879,172 @@ if (!empty($field_id)) {
 					items: [{
 							id: "",
 							class: "role-checkbox-modal custom-control-input input-light-primary",
-							text: "<?= lang('Bugs.xin_bugs'); ?>",
+							text: "<?= lang('Main.xin_role_enable'); ?>",
 							value: "bug1",
 							check: "<?php if (isset($role_id)) {
 										if (in_array('bug1', $role_resources_ids)): echo 'checked';
 										else: echo '';
 										endif;
 									} ?>",
-							items: [{
-									id: "",
-									class: "role-checkbox-modal custom-control-input input-light-primary",
-									text: "<?= lang('Main.xin_role_enable'); ?>",
-									value: "bug1",
-									check: "<?php if (isset($role_id)) {
-												if (in_array('bug1', $role_resources_ids)): echo 'checked';
-												else: echo '';
-												endif;
-											} ?>",
-								},
-								{
-									id: "",
-									class: "role-checkbox-modal custom-control-input input-light-primary",
-									text: "<?= lang('Main.xin_add'); ?>",
-									value: "bug2",
-									check: "<?php if (isset($role_id)) {
-												if (in_array('bug2', $role_resources_ids)): echo 'checked';
-												else: echo '';
-												endif;
-											} ?>",
-								},
-								{
-									id: "",
-									class: "role-checkbox-modal custom-control-input input-light-primary",
-									text: "<?= lang('Main.xin_edit'); ?>",
-									value: "bug3",
-									check: "<?php if (isset($role_id)) {
-												if (in_array('bug3', $role_resources_ids)): echo 'checked';
-												else: echo '';
-												endif;
-											} ?>",
-								},
-								{
-									id: "",
-									class: "role-checkbox-modal custom-control-input input-light-primary",
-									text: "<?= lang('Main.xin_delete'); ?>",
-									value: "bug4",
-									check: "<?php if (isset($role_id)) {
-												if (in_array('bug4', $role_resources_ids)): echo 'checked';
-												else: echo '';
-												endif;
-											} ?>",
-								},
-							]
-						}
+						},
+						{
+							id: "",
+							class: "role-checkbox-modal custom-control-input input-light-primary",
+							text: "<?= lang('Main.xin_add'); ?>",
+							value: "bug2",
+							check: "<?php if (isset($role_id)) {
+										if (in_array('bug2', $role_resources_ids)): echo 'checked';
+										else: echo '';
+										endif;
+									} ?>",
+						},
+						{
+							id: "",
+							class: "role-checkbox-modal custom-control-input input-light-primary",
+							text: "<?= lang('Main.xin_edit'); ?>",
+							value: "bug3",
+							check: "<?php if (isset($role_id)) {
+										if (in_array('bug3', $role_resources_ids)): echo 'checked';
+										else: echo '';
+										endif;
+									} ?>",
+						},
+						{
+							id: "",
+							class: "role-checkbox-modal custom-control-input input-light-primary",
+							text: "<?= lang('Main.xin_delete'); ?>",
+							value: "bug4",
+							check: "<?php if (isset($role_id)) {
+										if (in_array('bug4', $role_resources_ids)): echo 'checked';
+										else: echo '';
+										endif;
+									} ?>",
+						},
+					]
+				},
+				//Budget & Expenses
+				{
+					id: "",
+					class: "role-checkbox-modal custom-control-input input-light-primary",
+					text: "Budget & Expenses",
+					add_info: "",
+					check: "<?php if (isset($role_id)) {
+								if (in_array('hr_budget_expense', $role_resources_ids)): echo 'checked';
+								else: echo '';
+								endif;
+							} ?>",
+					value: "hr_budget_expense",
+					items: [
+						{
+							id: "",
+							class: "role-checkbox-modal custom-control-input input-light-primary",
+							text: "Dashboard Enable",
+							value: "bgt_dash",
+							check: "<?php if (isset($role_id)) {
+										if (in_array('bgt_dash', $role_resources_ids)): echo 'checked';
+										else: echo '';
+										endif;
+									} ?>",
+						},
+						{
+							id: "",
+							class: "role-checkbox-modal custom-control-input input-light-primary",
+							text: "Budgets View",
+							value: "bgt1",
+							check: "<?php if (isset($role_id)) {
+										if (in_array('bgt1', $role_resources_ids)): echo 'checked';
+										else: echo '';
+										endif;
+									} ?>",
+						},
+						{
+							id: "",
+							class: "role-checkbox-modal custom-control-input input-light-primary",
+							text: "Budgets Add",
+							value: "bgt2",
+							check: "<?php if (isset($role_id)) {
+										if (in_array('bgt2', $role_resources_ids)): echo 'checked';
+										else: echo '';
+										endif;
+									} ?>",
+						},
+						{
+							id: "",
+							class: "role-checkbox-modal custom-control-input input-light-primary",
+							text: "Budgets Edit",
+							value: "bgt3",
+							check: "<?php if (isset($role_id)) {
+										if (in_array('bgt3', $role_resources_ids)): echo 'checked';
+										else: echo '';
+										endif;
+									} ?>",
+						},
+						{
+							id: "",
+							class: "role-checkbox-modal custom-control-input input-light-primary",
+							text: "Budgets Delete",
+							value: "bgt4",
+							check: "<?php if (isset($role_id)) {
+										if (in_array('bgt4', $role_resources_ids)): echo 'checked';
+										else: echo '';
+										endif;
+									} ?>",
+						},
+						{
+							id: "",
+							class: "role-checkbox-modal custom-control-input input-light-primary",
+							text: "Expenses View",
+							value: "exp1",
+							check: "<?php if (isset($role_id)) {
+										if (in_array('exp1', $role_resources_ids)): echo 'checked';
+										else: echo '';
+										endif;
+									} ?>",
+						},
+						{
+							id: "",
+							class: "role-checkbox-modal custom-control-input input-light-primary",
+							text: "Expenses Add",
+							value: "exp2",
+							check: "<?php if (isset($role_id)) {
+										if (in_array('exp2', $role_resources_ids)): echo 'checked';
+										else: echo '';
+										endif;
+									} ?>",
+						},
+						{
+							id: "",
+							class: "role-checkbox-modal custom-control-input input-light-primary",
+							text: "Expenses Edit",
+							value: "exp3",
+							check: "<?php if (isset($role_id)) {
+										if (in_array('exp3', $role_resources_ids)): echo 'checked';
+										else: echo '';
+										endif;
+									} ?>",
+						},
+						{
+							id: "",
+							class: "role-checkbox-modal custom-control-input input-light-primary",
+							text: "Expenses Delete",
+							value: "exp4",
+							check: "<?php if (isset($role_id)) {
+										if (in_array('exp4', $role_resources_ids)): echo 'checked';
+										else: echo '';
+										endif;
+									} ?>",
+						},
+						{
+							id: "",
+							class: "role-checkbox-modal custom-control-input input-light-primary",
+							text: "Expense Approvals",
+							value: "exp_app",
+							check: "<?php if (isset($role_id)) {
+										if (in_array('exp_app', $role_resources_ids)): echo 'checked';
+										else: echo '';
+										endif;
+									} ?>",
+						},
 					]
 				},
 				//Payroll

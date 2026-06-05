@@ -1,4 +1,9 @@
-<?php defined('BASEPATH') or defined('FCPATH') or exit('No direct script access allowed'); ?>
+<?php defined('BASEPATH') or defined('FCPATH') or exit('No direct script access allowed'); 
+$session = \Config\Services::session();
+$usession = $session->get('sup_username');
+$UsersModel = new \App\Models\UsersModel();
+$user_info = $UsersModel->where('user_id', $usession['sup_user_id'])->first();
+?>
 <style>
 .bg-card { background:#fff; border-radius:14px; border:none; box-shadow:0 1px 6px rgba(0,0,0,.07); padding:20px; transition:transform .18s,box-shadow .18s; }
 .bg-card:hover { transform:translateY(-3px); box-shadow:0 6px 20px rgba(0,0,0,.10); }
@@ -35,9 +40,11 @@
       <h4 class="mb-0" style="font-weight:700;color:#1a202c;">
         Budget
       </h4>
+      <?php if ($user_info['user_type'] === 'company' || in_array('bgt2', staff_role_resource())): ?>
       <button class="btn btn-primary" id="btn-create-budget" style="border-radius:8px;font-weight:600;">
         <i data-feather="plus" style="width:15px;height:15px;margin-right:4px;"></i> Create Budget
       </button>
+      <?php endif; ?>
     </div>
   </div>
 </div>
@@ -113,6 +120,10 @@
 const PROJECTS_DATA = <?= json_encode($projects) ?>;
 const CATEGORIES_DATA = <?= json_encode($categories) ?>;
 
+const CAN_ADD_BUDGET = <?= ($user_info['user_type'] === 'company' || in_array('bgt2', staff_role_resource())) ? 'true' : 'false' ?>;
+const CAN_EDIT_BUDGET = <?= ($user_info['user_type'] === 'company' || in_array('bgt3', staff_role_resource())) ? 'true' : 'false' ?>;
+const CAN_DELETE_BUDGET = <?= ($user_info['user_type'] === 'company' || in_array('bgt4', staff_role_resource())) ? 'true' : 'false' ?>;
+
 function formatRp(val) {
   return 'Rp ' + parseFloat(val).toLocaleString('id-ID', {minimumFractionDigits:0, maximumFractionDigits:0});
 }
@@ -121,11 +132,11 @@ function loadBudgetStats() {
   fetch('<?= site_url('erp/budget/budget_stats') ?>')
     .then(r => r.json())
     .then(s => {
-      document.getElementById('bs-total').textContent       = s.total_budget_fmt;
-      document.getElementById('bs-spent').textContent       = s.total_spent_fmt;
-      document.getElementById('bs-remaining').textContent   = s.remaining_fmt;
-      document.getElementById('bs-utilization').textContent = s.utilization + '%';
-      document.getElementById('bs-active').textContent      = s.active_budgets;
+      document.getElementById('bs-total').textContent       = s.total_budget_fmt || '—';
+      document.getElementById('bs-spent').textContent       = s.total_spent_fmt || '—';
+      document.getElementById('bs-remaining').textContent   = s.remaining_fmt || '—';
+      document.getElementById('bs-utilization').textContent = (s.utilization || 0) + '%';
+      document.getElementById('bs-active').textContent      = s.active_budgets || '0';
     });
 }
 
@@ -139,9 +150,10 @@ function loadBudgets() {
     .then(r => r.json())
     .then(data => {
       if (!data.length) {
+        const createLink = CAN_ADD_BUDGET ? '<p class="mt-3 text-muted">No budgets found. <a href="#" onclick="openAddBudget()">Create one!</a></p>' : '<p class="mt-3 text-muted">No budgets found.</p>';
         grid.innerHTML = `<div class="col-12 text-center py-5">
           <i data-feather="briefcase" style="width:48px;height:48px;opacity:.2;"></i>
-          <p class="mt-3 text-muted">No budgets found. <a href="#" onclick="openAddBudget()">Create one!</a></p>
+          ${createLink}
         </div>`;
         if (typeof feather !== 'undefined') feather.replace();
         return;
@@ -153,6 +165,18 @@ function loadBudgets() {
           : '<span class="bg-badge inactive">Inactive</span>';
 
         const utilColor = b.utilization >= 90 ? '#ef4444' : b.utilization >= 60 ? '#f59e0b' : '#10b981';
+
+        let actionsHtml = '';
+        if (CAN_EDIT_BUDGET || CAN_DELETE_BUDGET) {
+          actionsHtml += '<div class="bg-actions">';
+          if (CAN_EDIT_BUDGET) {
+            actionsHtml += `<button class="btn btn-sm btn-light-primary" onclick="editBudget(${b.budget_id})" title="Edit"><i data-feather="edit-2" style="width:13px;height:13px;"></i></button> `;
+          }
+          if (CAN_DELETE_BUDGET) {
+            actionsHtml += `<button class="btn btn-sm btn-light-danger" onclick="deleteBudget(${b.budget_id})" title="Delete"><i data-feather="trash-2" style="width:13px;height:13px;"></i></button>`;
+          }
+          actionsHtml += '</div>';
+        }
 
         return `<div class="col-xl-3 col-lg-4 col-md-6 mb-4">
           <div class="bg-card">
@@ -186,14 +210,7 @@ function loadBudgets() {
             <div class="d-flex align-items-center gap-1 mt-2">
               ${b.start_date ? `<span class="bg-date">${b.start_date}</span>` : ''}
             </div>
-            <div class="bg-actions">
-              <button class="btn btn-sm btn-light-primary" onclick="editBudget(${b.budget_id})" title="Edit">
-                <i data-feather="edit-2" style="width:13px;height:13px;"></i>
-              </button>
-              <button class="btn btn-sm btn-light-danger" onclick="deleteBudget(${b.budget_id})" title="Delete">
-                <i data-feather="trash-2" style="width:13px;height:13px;"></i>
-              </button>
-            </div>
+            ${actionsHtml}
           </div>
         </div>`;
       }).join('');
@@ -207,18 +224,26 @@ function loadBudgets() {
 
 // Open add modal
 function openAddBudget() {
+  if (!CAN_ADD_BUDGET) return;
   document.getElementById('budget-modal-title').textContent = 'Add Budget';
   document.getElementById('form-add-budget').reset();
   document.getElementById('edit-budget-id').value = '';
+  const submitBtn = document.querySelector('#form-add-budget button[type="submit"]');
+  if (submitBtn) {
+    submitBtn.style.display = 'inline-block';
+  }
+  document.querySelectorAll('#form-add-budget input, #form-add-budget select, #form-add-budget textarea').forEach(el => {
+    el.disabled = false;
+  });
   $('#modalBudget').modal('show');
 }
 
-// Edit budget
+// Edit/View budget
 function editBudget(id) {
   fetch(`<?= site_url('erp/budget/read_budget') ?>?budget_id=${id}`)
     .then(r => r.json())
     .then(b => {
-      document.getElementById('budget-modal-title').textContent = 'Edit Budget';
+      document.getElementById('budget-modal-title').textContent = CAN_EDIT_BUDGET ? 'Edit Budget' : 'View Budget';
       document.getElementById('edit-budget-id').value     = b.budget_id;
       document.getElementById('bgt-project').value        = b.project_id;
       document.getElementById('bgt-total').value          = parseFloat(b.total_budget || 0).toLocaleString('id-ID');
@@ -227,12 +252,26 @@ function editBudget(id) {
       document.getElementById('bgt-end').value            = b.end_date || '';
       document.getElementById('bgt-desc').value           = b.description || '';
       document.getElementById('bgt-category').value       = b.category || '';
+      
+      const submitBtn = document.querySelector('#form-add-budget button[type="submit"]');
+      if (submitBtn) {
+        submitBtn.style.display = CAN_EDIT_BUDGET ? 'inline-block' : 'none';
+      }
+      
+      // Disable form fields if cannot edit
+      document.querySelectorAll('#form-add-budget input, #form-add-budget select, #form-add-budget textarea').forEach(el => {
+        if (el.id !== 'edit-budget-id') {
+          el.disabled = !CAN_EDIT_BUDGET;
+        }
+      });
+
       $('#modalBudget').modal('show');
     });
 }
 
 // Delete budget
 function deleteBudget(id) {
+  if (!CAN_DELETE_BUDGET) return;
   if (!confirm('Hapus budget ini? Data tidak dapat dikembalikan.')) return;
   const fd = new FormData();
   fd.append('budget_id', id);
@@ -251,6 +290,9 @@ function deleteBudget(id) {
 document.getElementById('form-add-budget').addEventListener('submit', function(e) {
   e.preventDefault();
   const id  = document.getElementById('edit-budget-id').value;
+  if (id && !CAN_EDIT_BUDGET) return;
+  if (!id && !CAN_ADD_BUDGET) return;
+
   const url = id
     ? '<?= site_url('erp/budget/update_budget') ?>'
     : '<?= site_url('erp/budget/add_budget') ?>';
@@ -271,7 +313,9 @@ document.getElementById('form-add-budget').addEventListener('submit', function(e
     });
 });
 
-document.getElementById('btn-create-budget').addEventListener('click', openAddBudget);
+const btnCreate = document.getElementById('btn-create-budget');
+if (btnCreate) btnCreate.addEventListener('click', openAddBudget);
+
 document.getElementById('budget-search').addEventListener('keyup', function(e) {
   if (e.key === 'Enter') loadBudgets();
 });

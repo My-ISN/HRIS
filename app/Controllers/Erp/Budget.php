@@ -61,6 +61,10 @@ class Budget extends BaseController
         $user_info = $this->_checkLogin();
         if (!$user_info) return;
 
+        if ($user_info['user_type'] === 'staff' && !in_array('bgt_dash', staff_role_resource())) {
+            return redirect()->to(site_url('erp/desk'));
+        }
+
         $SystemModel = new SystemModel();
         $xin_system  = $SystemModel->where('setting_id', 1)->first();
 
@@ -80,6 +84,10 @@ class Budget extends BaseController
     {
         $user_info = $this->_checkLogin();
         if (!$user_info) return;
+
+        if ($user_info['user_type'] === 'staff' && !in_array('bgt1', staff_role_resource())) {
+            return redirect()->to(site_url('erp/desk'));
+        }
 
         $SystemModel       = new SystemModel();
         $ProjectssModel    = new ProjectssModel();
@@ -107,6 +115,10 @@ class Budget extends BaseController
         $user_info = $this->_checkLogin();
         if (!$user_info) return;
 
+        if ($user_info['user_type'] === 'staff' && !in_array('exp1', staff_role_resource())) {
+            return redirect()->to(site_url('erp/desk'));
+        }
+
         $SystemModel    = new SystemModel();
         $ProjectssModel = new ProjectssModel();
         $BudgetCatModel = new BudgetCategoryModel();
@@ -133,6 +145,10 @@ class Budget extends BaseController
         $user_info = $this->_checkLogin();
         if (!$user_info) return;
 
+        if ($user_info['user_type'] === 'staff' && !in_array('exp_app', staff_role_resource())) {
+            return redirect()->to(site_url('erp/desk'));
+        }
+
         $SystemModel = new SystemModel();
         $xin_system  = $SystemModel->where('setting_id', 1)->first();
 
@@ -152,6 +168,10 @@ class Budget extends BaseController
     {
         $user_info  = $this->_checkLogin();
         if (!$user_info) return $this->response->setJSON(['error' => 'Unauthorized']);
+
+        if ($user_info['user_type'] === 'staff' && !in_array('bgt_dash', staff_role_resource()) && !in_array('bgt1', staff_role_resource()) && !in_array('exp1', staff_role_resource()) && !in_array('exp_app', staff_role_resource())) {
+            return $this->response->setJSON(['error' => 'Unauthorized']);
+        }
 
         $company_id    = $this->_getCompanyId($user_info);
         $BudgetModel   = new BudgetModel();
@@ -177,6 +197,10 @@ class Budget extends BaseController
         $user_info  = $this->_checkLogin();
         if (!$user_info) return $this->response->setJSON([]);
 
+        if ($user_info['user_type'] === 'staff' && !in_array('bgt1', staff_role_resource())) {
+            return $this->response->setJSON([]);
+        }
+
         $company_id  = $this->_getCompanyId($user_info);
         $BudgetModel = new BudgetModel();
         $stats       = $BudgetModel->getDashboardStats($company_id);
@@ -196,6 +220,10 @@ class Budget extends BaseController
     {
         $user_info  = $this->_checkLogin();
         if (!$user_info) return $this->response->setJSON([]);
+
+        if ($user_info['user_type'] === 'staff' && !in_array('bgt1', staff_role_resource())) {
+            return $this->response->setJSON([]);
+        }
 
         $company_id  = $this->_getCompanyId($user_info);
         $BudgetModel = new BudgetModel();
@@ -234,6 +262,10 @@ class Budget extends BaseController
         $user_info  = $this->_checkLogin();
         if (!$user_info) return $this->response->setJSON([]);
 
+        if ($user_info['user_type'] === 'staff' && !in_array('bgt1', staff_role_resource())) {
+            return $this->response->setJSON([]);
+        }
+
         $id          = (int)$this->request->getGet('budget_id');
         $BudgetModel = new BudgetModel();
         $budget      = $BudgetModel->find($id);
@@ -250,6 +282,10 @@ class Budget extends BaseController
     {
         $user_info  = $this->_checkLogin();
         if (!$user_info) return $this->response->setJSON(['status' => 0]);
+
+        if ($user_info['user_type'] === 'staff' && !in_array('bgt2', staff_role_resource())) {
+            return $this->response->setJSON(['status' => 0, 'message' => 'Unauthorized']);
+        }
 
         $session    = \Config\Services::session();
         $usession   = $session->get('sup_username');
@@ -283,6 +319,10 @@ class Budget extends BaseController
         $user_info = $this->_checkLogin();
         if (!$user_info) return $this->response->setJSON(['status' => 0]);
 
+        if ($user_info['user_type'] === 'staff' && !in_array('bgt3', staff_role_resource())) {
+            return $this->response->setJSON(['status' => 0, 'message' => 'Unauthorized']);
+        }
+
         $id          = (int)$this->request->getPost('budget_id');
         $BudgetModel = new BudgetModel();
 
@@ -310,6 +350,10 @@ class Budget extends BaseController
         $user_info = $this->_checkLogin();
         if (!$user_info) return $this->response->setJSON(['status' => 0]);
 
+        if ($user_info['user_type'] === 'staff' && !in_array('bgt4', staff_role_resource())) {
+            return $this->response->setJSON(['status' => 0, 'message' => 'Unauthorized']);
+        }
+
         $id          = (int)$this->request->getPost('budget_id');
         $BudgetModel = new BudgetModel();
         $BudgetModel->delete($id);
@@ -325,6 +369,10 @@ class Budget extends BaseController
     {
         $user_info = $this->_checkLogin();
         if (!$user_info) return $this->response->setJSON([]);
+
+        if ($user_info['user_type'] === 'staff' && !in_array('exp1', staff_role_resource())) {
+            return $this->response->setJSON([]);
+        }
 
         $company_id   = $this->_getCompanyId($user_info);
         $ExpenseModel = new ExpenseModel();
@@ -358,6 +406,10 @@ class Budget extends BaseController
         $user_info = $this->_checkLogin();
         if (!$user_info) return $this->response->setJSON([]);
 
+        if ($user_info['user_type'] === 'staff' && !in_array('exp1', staff_role_resource())) {
+            return $this->response->setJSON([]);
+        }
+
         $company_id   = $this->_getCompanyId($user_info);
         $ExpenseModel = new ExpenseModel();
         $stats        = $ExpenseModel->getStatsByCompany($company_id);
@@ -375,6 +427,10 @@ class Budget extends BaseController
         $user_info = $this->_checkLogin();
         if (!$user_info) return $this->response->setJSON([]);
 
+        if ($user_info['user_type'] === 'staff' && !in_array('exp1', staff_role_resource())) {
+            return $this->response->setJSON([]);
+        }
+
         $id           = (int)$this->request->getGet('expense_id');
         $ExpenseModel = new ExpenseModel();
         $expense      = $ExpenseModel->find($id);
@@ -391,6 +447,10 @@ class Budget extends BaseController
     {
         $user_info = $this->_checkLogin();
         if (!$user_info) return $this->response->setJSON(['status' => 0]);
+
+        if ($user_info['user_type'] === 'staff' && !in_array('exp2', staff_role_resource())) {
+            return $this->response->setJSON(['status' => 0, 'message' => 'Unauthorized']);
+        }
 
         $session    = \Config\Services::session();
         $usession   = $session->get('sup_username');
@@ -425,6 +485,10 @@ class Budget extends BaseController
         $user_info = $this->_checkLogin();
         if (!$user_info) return $this->response->setJSON(['status' => 0]);
 
+        if ($user_info['user_type'] === 'staff' && !in_array('exp3', staff_role_resource())) {
+            return $this->response->setJSON(['status' => 0, 'message' => 'Unauthorized']);
+        }
+
         $id           = (int)$this->request->getPost('expense_id');
         $ExpenseModel = new ExpenseModel();
 
@@ -452,6 +516,10 @@ class Budget extends BaseController
         $user_info = $this->_checkLogin();
         if (!$user_info) return $this->response->setJSON(['status' => 0]);
 
+        if ($user_info['user_type'] === 'staff' && !in_array('exp4', staff_role_resource())) {
+            return $this->response->setJSON(['status' => 0, 'message' => 'Unauthorized']);
+        }
+
         $id           = (int)$this->request->getPost('expense_id');
         $ExpenseModel = new ExpenseModel();
         $ExpenseModel->delete($id);
@@ -467,6 +535,10 @@ class Budget extends BaseController
     {
         $user_info = $this->_checkLogin();
         if (!$user_info) return $this->response->setJSON([]);
+
+        if ($user_info['user_type'] === 'staff' && !in_array('exp_app', staff_role_resource())) {
+            return $this->response->setJSON([]);
+        }
 
         $company_id   = $this->_getCompanyId($user_info);
         $ExpenseModel = new ExpenseModel();
@@ -491,6 +563,10 @@ class Budget extends BaseController
         $user_info = $this->_checkLogin();
         if (!$user_info) return $this->response->setJSON(['status' => 0]);
 
+        if ($user_info['user_type'] === 'staff' && !in_array('exp_app', staff_role_resource())) {
+            return $this->response->setJSON(['status' => 0, 'message' => 'Unauthorized']);
+        }
+
         $session    = \Config\Services::session();
         $usession   = $session->get('sup_username');
         $id         = (int)$this->request->getPost('expense_id');
@@ -513,6 +589,10 @@ class Budget extends BaseController
     {
         $user_info = $this->_checkLogin();
         if (!$user_info) return $this->response->setJSON(['status' => 0]);
+
+        if ($user_info['user_type'] === 'staff' && !in_array('exp_app', staff_role_resource())) {
+            return $this->response->setJSON(['status' => 0, 'message' => 'Unauthorized']);
+        }
 
         $session    = \Config\Services::session();
         $usession   = $session->get('sup_username');
@@ -538,6 +618,10 @@ class Budget extends BaseController
     {
         $user_info = $this->_checkLogin();
         if (!$user_info) return $this->response->setJSON([]);
+
+        if ($user_info['user_type'] === 'staff' && !in_array('exp_app', staff_role_resource())) {
+            return $this->response->setJSON([]);
+        }
 
         $company_id   = $this->_getCompanyId($user_info);
         $db           = \Config\Database::connect();
@@ -574,6 +658,10 @@ class Budget extends BaseController
         $user_info = $this->_checkLogin();
         if (!$user_info) return $this->response->setJSON([]);
 
+        if ($user_info['user_type'] === 'staff' && !in_array('exp1', staff_role_resource()) && !in_array('bgt1', staff_role_resource()) && !in_array('exp2', staff_role_resource())) {
+            return $this->response->setJSON([]);
+        }
+
         $project_id  = (int)$this->request->getGet('project_id');
         $company_id  = $this->_getCompanyId($user_info);
         $BudgetModel = new BudgetModel();
@@ -594,6 +682,10 @@ class Budget extends BaseController
     {
         $user_info = $this->_checkLogin();
         if (!$user_info) return $this->response->setJSON([]);
+
+        if ($user_info['user_type'] === 'staff' && !in_array('exp1', staff_role_resource()) && !in_array('bgt1', staff_role_resource()) && !in_array('exp2', staff_role_resource())) {
+            return $this->response->setJSON([]);
+        }
 
         $project_id = (int)$this->request->getGet('project_id');
         $db         = \Config\Database::connect();

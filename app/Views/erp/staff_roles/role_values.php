@@ -379,34 +379,96 @@ $user_info = $UsersModel->where('user_id', $usession['sup_user_id'])->first();
 				items: [{
 						id: "",
 						class: "role-checkbox custom-control-input input-light-primary",
-						text: "<?= lang('Bugs.xin_bugs'); ?>",
+						text: "<?= lang('Main.xin_role_enable'); ?>",
 						value: "bug1",
-						items: [{
-								id: "",
-								class: "role-checkbox custom-control-input input-light-primary",
-								text: "<?= lang('Main.xin_role_enable'); ?>",
-								value: "bug1",
-							},
-							{
-								id: "",
-								class: "role-checkbox custom-control-input input-light-primary",
-								text: "<?= lang('Main.xin_add'); ?>",
-								value: "bug2",
-							},
-							{
-								id: "",
-								class: "role-checkbox custom-control-input input-light-primary",
-								text: "<?= lang('Main.xin_edit'); ?>",
-								value: "bug3",
-							},
-							{
-								id: "",
-								class: "role-checkbox custom-control-input input-light-primary",
-								text: "<?= lang('Main.xin_delete'); ?>",
-								value: "bug4",
-							},
-						]
-					}
+					},
+					{
+						id: "",
+						class: "role-checkbox custom-control-input input-light-primary",
+						text: "<?= lang('Main.xin_add'); ?>",
+						value: "bug2",
+					},
+					{
+						id: "",
+						class: "role-checkbox custom-control-input input-light-primary",
+						text: "<?= lang('Main.xin_edit'); ?>",
+						value: "bug3",
+					},
+					{
+						id: "",
+						class: "role-checkbox custom-control-input input-light-primary",
+						text: "<?= lang('Main.xin_delete'); ?>",
+						value: "bug4",
+					},
+				]
+			},
+			//Budget & Expenses
+			{
+				id: "",
+				class: "role-checkbox custom-control-input input-light-primary",
+				text: "Budget & Expenses",
+				value: "hr_budget_expense",
+				items: [
+					{
+						id: "",
+						class: "role-checkbox custom-control-input input-light-primary",
+						text: "Dashboard Enable",
+						value: "bgt_dash",
+					},
+					{
+						id: "",
+						class: "role-checkbox custom-control-input input-light-primary",
+						text: "Budgets View",
+						value: "bgt1",
+					},
+					{
+						id: "",
+						class: "role-checkbox custom-control-input input-light-primary",
+						text: "Budgets Add",
+						value: "bgt2",
+					},
+					{
+						id: "",
+						class: "role-checkbox custom-control-input input-light-primary",
+						text: "Budgets Edit",
+						value: "bgt3",
+					},
+					{
+						id: "",
+						class: "role-checkbox custom-control-input input-light-primary",
+						text: "Budgets Delete",
+						value: "bgt4",
+					},
+					{
+						id: "",
+						class: "role-checkbox custom-control-input input-light-primary",
+						text: "Expenses View",
+						value: "exp1",
+					},
+					{
+						id: "",
+						class: "role-checkbox custom-control-input input-light-primary",
+						text: "Expenses Add",
+						value: "exp2",
+					},
+					{
+						id: "",
+						class: "role-checkbox custom-control-input input-light-primary",
+						text: "Expenses Edit",
+						value: "exp3",
+					},
+					{
+						id: "",
+						class: "role-checkbox custom-control-input input-light-primary",
+						text: "Expenses Delete",
+						value: "exp4",
+					},
+					{
+						id: "",
+						class: "role-checkbox custom-control-input input-light-primary",
+						text: "Expense Approvals",
+						value: "exp_app",
+					},
 				]
 			},
 			//Payroll
