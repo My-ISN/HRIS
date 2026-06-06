@@ -3375,14 +3375,22 @@ class MobileApi extends ResourceController
     {
         try {
             $db = \Config\Database::connect();
-            $user_id = $this->request->getPost('user_id');
+            $user_id = $this->request->getPost('user_id'); // assignee ID
+            $logged_in_user_id = $this->request->getPost('logged_in_user_id') ?: $user_id; // requester ID
             $description = $this->request->getPost('description', FILTER_SANITIZE_STRING);
 
             if (!$user_id || !$description) return $this->respond(['status' => false, 'message' => 'User ID and Description are required.'], 400);
 
-            // Access Control
-            if (!$this->check_mobile_resource($user_id, 'mobile_todo_add')) {
+            // Access Control: check if requester has permission to add Todo items
+            if (!$this->check_mobile_resource($logged_in_user_id, 'mobile_todo_add')) {
                 return $this->respond(['status' => false, 'message' => 'Unauthorized: Your role does not have permission to add Todo items.'], 403);
+            }
+
+            // If assigning task to someone else, check if requester has permission to manage team todos
+            if ($user_id != $logged_in_user_id) {
+                if (!$this->check_mobile_resource($logged_in_user_id, 'mobile_todo_team')) {
+                    return $this->respond(['status' => false, 'message' => 'Unauthorized: Your role does not have permission to add Todo items for other team members.'], 403);
+                }
             }
 
             $user = $db->table('ci_erp_users')->where('user_id', $user_id)->get()->getRowArray();
@@ -3474,6 +3482,7 @@ class MobileApi extends ResourceController
             $db = \Config\Database::connect();
             $todo_id = $this->request->getPost('todo_item_id');
             $new_user_id = $this->request->getPost('user_id'); // Handle reassignment
+            $logged_in_user_id = $this->request->getPost('logged_in_user_id');
             $description = $this->request->getPost('description'); // Removed deprecated FILTER
 
             if (!$todo_id) {
@@ -3482,6 +3491,17 @@ class MobileApi extends ResourceController
 
             $todo = $db->table('ci_todo_items')->where('todo_item_id', $todo_id)->get()->getRowArray();
             if (!$todo) return $this->respond(['status' => false, 'message' => 'Todo item not found.'], 404);
+
+            // Access Control: check if requester has permission to edit/reassign
+            if ($logged_in_user_id) {
+                $is_editing_others = ($todo['user_id'] != $logged_in_user_id);
+                $is_reassigning_to_others = ($new_user_id && $new_user_id != $logged_in_user_id);
+                if ($is_editing_others || $is_reassigning_to_others) {
+                    if (!$this->check_mobile_resource($logged_in_user_id, 'mobile_todo_team')) {
+                        return $this->respond(['status' => false, 'message' => 'Unauthorized: Your role does not have permission to edit/reassign team member todos.'], 403);
+                    }
+                }
+            }
 
             $update_data = [];
             if ($description !== null) {
