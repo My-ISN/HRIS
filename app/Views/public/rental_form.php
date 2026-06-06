@@ -934,6 +934,7 @@ body { -webkit-font-smoothing: antialiased; }
 
     <input type="hidden" id="order_number" name="order_number" value="<?= $order_number ?? '' ?>">
     <input type="hidden" id="total_price" name="total_price" value="0">
+    <input type="hidden" id="rental_price" name="rental_price" value="0">
 
   </div><!-- /content -->
 
@@ -1151,6 +1152,7 @@ function calcDuration() {
   const deposit   = 700000;
   const total     = subtotal + shippingCost + accTotal + deposit;
   document.getElementById('total_price').value = total;
+  document.getElementById('rental_price').value = subtotal; // harga sewa murni, tanpa deposit & ongkir
 
   const pc = document.getElementById('price-display');
   pc.style.display = 'block';

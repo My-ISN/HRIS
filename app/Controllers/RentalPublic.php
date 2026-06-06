@@ -133,10 +133,20 @@ class RentalPublic extends BaseController
         }
 
         // Hitung harga harian
+        // rental_price = harga sewa murni (tanpa deposit & ongkir), dikirim dari form.
+        // Jika ada, gunakan rental_price; jika tidak (fallback), kurangi total_price dengan shipping & deposit.
+        $DEPOSIT_AMOUNT = 700000;
+        $rentalPriceField = (int)($request->getPost('rental_price') ?? 0);
         $totalPrice  = (int)($request->getPost('total_price') ?? 0);
         $duration    = max(1, (int)($request->getPost('duration') ?? 1));
         $shipping    = (int)($request->getPost('shipping_cost') ?? 0);
-        $hargaHarian = $duration > 0 ? (int)(($totalPrice - $shipping) / $duration) : 0;
+        if ($rentalPriceField > 0) {
+            // Harga sewa murni tersedia dari form — gunakan langsung
+            $hargaHarian = $duration > 0 ? (int)($rentalPriceField / $duration) : 0;
+        } else {
+            // Fallback: kurangi deposit dan ongkir dari total
+            $hargaHarian = $duration > 0 ? (int)(($totalPrice - $shipping - $DEPOSIT_AMOUNT) / $duration) : 0;
+        }
 
         // Upload KTP
         $ktpPath = '';
@@ -169,6 +179,20 @@ class RentalPublic extends BaseController
         // Ambil kode laptop
         $laptop     = $db->table('mas_laptop')->where('id', $laptopId)->get()->getRowArray();
         $kodeLaptop = $laptop['kode_laptop'] ?? $laptopId;
+
+        // --- Pilih rak dokumen secara random (background, tidak ditampilkan ke user) ---
+        $rakId = 0;
+        try {
+            $rakRows = $db->table('ci_rak_dokumen')
+                ->where('company_id', 2)
+                ->get()->getResultArray();
+            if (!empty($rakRows)) {
+                $randomRak = $rakRows[array_rand($rakRows)];
+                $rakId = (int)($randomRak['rak_id'] ?? 0);
+            }
+        } catch (\Throwable $rakErr) {
+            log_message('error', '[RentalPublic] Gagal ambil rak: ' . $rakErr->getMessage());
+        }
 
         try {
             $db->table('ci_rentals')->insert([
@@ -207,6 +231,7 @@ class RentalPublic extends BaseController
                 'accessories'              => $request->getPost('accessories_json') ?? '[]',
                 'nik_pribadi'              => $request->getPost('nik_pribadi') ?? '',
                 'tau_dari'                 => 'rental-public',
+                'rak'                      => $rakId,
                 'status'                   => 'pending',
                 'status_pembayaran'        => 'belum',
                 'payment_status'           => 'not-paid',

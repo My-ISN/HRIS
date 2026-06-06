@@ -731,6 +731,28 @@
                                         <div class="lbl">Durasi</div>
                                         <div class="val"><?= $totalHari ?> hari</div>
                                     </div>
+                                    <?php if (!empty($rak_info)): ?>
+                                    <?php
+                                        $warnaMap = [
+                                            'merah'  => ['bg' => '#fef2f2', 'border' => '#fca5a5', 'text' => '#dc2626', 'dot' => '🔴'],
+                                            'jingga' => ['bg' => '#fff7ed', 'border' => '#fdba74', 'text' => '#ea580c', 'dot' => '🟠'],
+                                            'kuning' => ['bg' => '#fefce8', 'border' => '#fde047', 'text' => '#ca8a04', 'dot' => '🟡'],
+                                            'hijau'  => ['bg' => '#f0fdf4', 'border' => '#86efac', 'text' => '#16a34a', 'dot' => '🟢'],
+                                            'biru'   => ['bg' => '#eff6ff', 'border' => '#93c5fd', 'text' => '#2563eb', 'dot' => '🔵'],
+                                            'nila'   => ['bg' => '#eef2ff', 'border' => '#818cf8', 'text' => '#4338ca', 'dot' => '🟣'],
+                                            'ungu'   => ['bg' => '#faf5ff', 'border' => '#c084fc', 'text' => '#9333ea', 'dot' => '🟣'],
+                                        ];
+                                        $warna = strtolower($rak_info['warna'] ?? '');
+                                        $ws = $warnaMap[$warna] ?? ['bg' => '#f8fafc', 'border' => '#e2e8f0', 'text' => '#475569', 'dot' => '📁'];
+                                    ?>
+                                    <div class="ov-item full" style="background:<?= $ws['bg'] ?>;border-color:<?= $ws['border'] ?>;">
+                                        <div class="lbl" style="color:<?= $ws['text'] ?>;"><i class="feather icon-archive" style="width:10px;height:10px;"></i> Lokasi Rak Dokumen</div>
+                                        <div class="val" style="color:<?= $ws['text'] ?>;font-size:15px;">
+                                            <?= $ws['dot'] ?> <?= esc($rak_info['nama_rak']) ?>
+                                            <span style="font-size:11px;font-weight:400;margin-left:6px;opacity:.75;text-transform:capitalize;">(<?= esc($rak_info['warna']) ?>)</span>
+                                        </div>
+                                    </div>
+                                    <?php endif; ?>
                                 </div>
                             </div>
 

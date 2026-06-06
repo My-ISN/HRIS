@@ -972,6 +972,17 @@
         }
         // --- THE BOSS'S EXACT FORMULA END ---
 
+        // --- Ambil info rak dokumen ---
+        $rakInfo = null;
+        try {
+            $rakIdVal = (int)($rental['rak'] ?? 0);
+            if ($rakIdVal > 0) {
+                $rakInfo = $db->table('ci_rak_dokumen')
+                    ->where('rak_id', $rakIdVal)
+                    ->get()->getRowArray();
+            }
+        } catch (\Throwable $e) {}
+
         $data = [
             'title' => 'Rental Details',
             'rental' => $rental,
@@ -988,6 +999,7 @@
             'priceRanges' => $priceRanges, // Added for JS auto-fill
             'laptops' => $data['laptops'],
             'path_url' => 'rental',
+            'rak_info' => $rakInfo, // Info rak dokumen
             'region_data' => [
                 'ktp' => [
                     'province_id' => $rental['province_ktp_id'] ?? '',
