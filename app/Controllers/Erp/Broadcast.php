@@ -499,4 +499,50 @@ class Broadcast extends BaseController
         }
         return $count;
     }
+
+    // ─────────────────────────────────────────────────────────────────
+    // Cron Job: dijalankan otomatis via CLI atau URL (e.g. setiap jam)
+    // ─────────────────────────────────────────────────────────────────
+    public function cron()
+    {
+        // 1. SET TIMEZONE
+        date_default_timezone_set('Asia/Jakarta');
+        
+        $db = \Config\Database::connect();
+        
+        // Ambil semua config broadcast yang aktif
+        $cfgs = $db->query("SELECT * FROM ci_broadcast_config WHERE is_active = 1")->getResultArray();
+        
+        if (empty($cfgs)) {
+            return $this->response->setJSON([
+                'success' => true,
+                'message' => 'Tidak ada broadcast aktif.'
+            ]);
+        }
+        
+        $wa = $this->getWaConfig();
+        $results = [];
+        $current_hour = date('H');
+        $force = $this->request->getGet('force') === '1';
+        
+        foreach ($cfgs as $cfg) {
+            $scheduled_hour = date('H', strtotime($cfg['jam_kirim']));
+            
+            // Jalankan jika jam kirim cocok dengan jam sekarang atau jika di-force
+            if ($force || $scheduled_hour === $current_hour) {
+                $sent = $this->runBroadcast($cfg, $wa, $db);
+                $results[$cfg['broadcast_key']] = [
+                    'name' => $cfg['broadcast_name'],
+                    'sent' => $sent
+                ];
+            }
+        }
+        
+        return $this->response->setJSON([
+            'success' => true,
+            'time'    => date('Y-m-d H:i:s'),
+            'run'     => $results
+        ]);
+    }
 }
+

@@ -612,7 +612,7 @@
       <?php endif; ?>
 
       <!-- AI Bots -->
-      <?php if (in_array('ai_bots', staff_role_resource()) || in_array('ai_assistant', staff_role_resource()) || in_array('whatsapp_bot', staff_role_resource())) { ?>
+      <?php if (in_array('ai_bots', staff_role_resource()) || in_array('ai_assistant', staff_role_resource()) || in_array('whatsapp_bot', staff_role_resource()) || in_array('broadcast_wa', staff_role_resource())) { ?>
       <li class="pc-item pc-hasmenu">
         <a href="#" class="pc-link sidenav-toggle">
           <span class="pc-micon"><i data-feather="zap" style="color:#AB47BC"></i></span>

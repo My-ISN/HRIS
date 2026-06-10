@@ -146,8 +146,20 @@ class Laptopprice extends BaseController
             </div>';
             $price_display = $pad_price . $price_html; // Inject hidden span
 
+            // --- Calculate Total Stock from mas_laptop ---
+            $db_conn = \Config\Database::connect();
+            $group_name = $r['nama_group'] ?? '';
+            $stok_row = $db_conn->query("SELECT SUM(stok) as total_stok FROM mas_laptop WHERE price_group = ?", [$group_name])->getRowArray();
+            $total_stok = (int)($stok_row['total_stok'] ?? 0);
+
+            if ($total_stok > 0) {
+                $stok_display = '<span class="badge badge-light-success">' . $total_stok . ' Unit</span>';
+            } else {
+                $stok_display = '<span class="badge badge-light-danger">Habis / Kosong</span>';
+            }
+
             // Add the updated displays to the array
-            $data[] = array($kode_harga, $nama_group, $min_qty_display, $max_qty_display, $price_display);
+            $data[] = array($kode_harga, $nama_group, $min_qty_display, $max_qty_display, $price_display, $stok_display);
         }
 		echo json_encode(array("data" => $data));
 		exit();

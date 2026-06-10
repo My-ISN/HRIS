@@ -151,6 +151,7 @@ $routes->group('broadcast', function($routes) {
     $routes->post('update', 'Erp\Broadcast::update');
     $routes->get('logs', 'Erp\Broadcast::logs');
     $routes->post('send_now', 'Erp\Broadcast::send_now');
+    $routes->get('cron', 'Erp\Broadcast::cron');
 });
 
 // demo

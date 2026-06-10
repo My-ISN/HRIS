@@ -109,6 +109,7 @@ $get_animate = '';
 						<th>MIN. QTY</th>
 						<th>MAX. QTY</th>
 						<th>PRICE PER UNIT</th>
+						<th>Stok Saat Ini</th>
 					</tr>
 				</thead>
 			</table>
