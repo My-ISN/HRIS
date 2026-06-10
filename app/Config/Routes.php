@@ -86,7 +86,7 @@ $routes->post('erp/diskon/store',  'Discount::store',  ['namespace' => 'App\Cont
 $routes->post('erp/diskon/update', 'Discount::update', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
 $routes->post('erp/diskon/delete', 'Discount::delete', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
 $routes->get( 'erp/diskon/aktif',  'Discount::aktif',  ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
-
+$routes->get('sync/bigseller', 'Sync::bigseller');
 // ── Mind Map ──────────────────────────────────────────────────
 $routes->get( 'erp/mindmap',              'Mindmap::index',   ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
 $routes->get( 'erp/mindmap/editor/(:any)', 'Mindmap::editor/$1', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
