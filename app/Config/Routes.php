@@ -526,6 +526,7 @@ $routes->get('erp/estimates-calendar/', 'Estimates::estimates_calendar', ['names
 $routes->get('erp/estimate-detail/(:segment)', 'Estimates::estimate_details', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
 $routes->get('erp/edit-estimate/(:segment)', 'Estimates::edit_estimate', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
 $routes->get('erp/print-estimate/(:segment)', 'Estimates::view_project_estimate', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->post('erp/estimates/get_completed_todos', 'Estimates::get_completed_todos', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
 // pengecekan || idk
 $routes->get('erp/pengecekan-list/', 'Pengecekan::pengecekan', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
 $routes->get('erp/create-new-estimate/', 'Estimates::create_estimate', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);

@@ -432,5 +432,49 @@ $(document).ready(function(){
     var val = $(this).data('value');
     fillOrAddRow(val);
   });
+
+  // ── Autofill todos saat tanggal diubah ────────────────────────────────────
+  $('input[name="estimate_date"]').on('change', function(){
+    var selectedDate = $(this).val();
+    if (!selectedDate) return;
+
+    // Cek apakah ada baris yang sudah diisi
+    var hasExistingData = false;
+    $('.item_name').each(function(){
+      if ($(this).val().trim()) { hasExistingData = true; return false; }
+    });
+
+    if (hasExistingData) {
+      var ok = confirm('Tanggal diubah ke ' + selectedDate + '.\nMuat ulang todo yang sudah selesai pada tanggal tersebut?\n(Baris yang sudah diisi akan diganti)');
+      if (!ok) return;
+    }
+
+    $.ajax({
+      url: '<?= site_url("erp/estimates/get_completed_todos") ?>',
+      type: 'POST',
+      data: $.extend({ date: selectedDate }, getCsrfData()),
+      success: function(res) {
+        updateCsrf(res);
+        // Kosongkan semua baris yang ada
+        $('#xin-items-create').empty();
+
+        if (res && res.length > 0) {
+          $.each(res, function(i, todo) {
+            addRow(todo.description || '');
+          });
+        } else {
+          // Tidak ada todo pada tanggal ini — tambah 1 baris kosong
+          addRow('');
+        }
+        renumber();
+        refreshPills();
+      },
+      error: function() {
+        // Jika AJAX gagal, tetap tambah baris kosong
+        addRow('');
+        renumber();
+      }
+    });
+  });
 });
 </script>
