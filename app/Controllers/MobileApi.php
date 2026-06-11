@@ -5630,7 +5630,7 @@ class MobileApi extends ResourceController
             $newRentalData['harga_harian'] = $hargaPerHari;
             $newRentalData['jaminan_tambahan'] = json_encode($jaminan_ids);
             $newRentalData['notes'] = $notes ?: ($original['notes'] . " (Extension of " . $original['invoice_number'] . ")");
-            $newRentalData['status'] = 'pending';
+            $newRentalData['status'] = 'new';
             $newRentalData['status_pembayaran'] = 'belum';
             $newRentalData['created_at'] = date('Y-m-d H:i:s');
             $newRentalData['updated_at'] = date('Y-m-d H:i:s');

@@ -275,11 +275,19 @@
         }
 
         // 2. Safe Guarantee mapping
+        $currentRentalForGuard = $RentalModel->find($id);
         $jaminan = [];
-        if ($post['jenis_sewa'] === 'pribadi') {
-            $jaminan = $post['jaminan_pribadi'] ?? [];
-        } else {
-            $jaminan = $post['jaminan_perusahaan'] ?? [];
+        $jaminanSubmitted = false;
+        if (!empty($post['jaminan_pribadi']) && is_array($post['jaminan_pribadi']) && count($post['jaminan_pribadi']) > 0) {
+            $jaminan = $post['jaminan_pribadi'];
+            $jaminanSubmitted = true;
+        } elseif (!empty($post['jaminan_perusahaan']) && is_array($post['jaminan_perusahaan']) && count($post['jaminan_perusahaan']) > 0) {
+            $jaminan = $post['jaminan_perusahaan'];
+            $jaminanSubmitted = true;
+        }
+        // Jika tidak ada jaminan yang dikirim form, pertahankan nilai lama
+        if (!$jaminanSubmitted) {
+            $jaminan = json_decode($currentRentalForGuard['jaminan_tambahan'] ?? '[]', true) ?: [];
         }
 
         // 3. Update Master Rental Table
@@ -287,7 +295,6 @@
             'invoice_number' => $post['order_number'],
             'invoice_date' => $post['invoice_date'],
             'invoice_due_date' => $invoiceDueDate,
-            'nama_pribadi' => $post['nama_pribadi'] ?? null,
             'whatsapp' => $post['whatsapp'],
             'provinsi_ktp' => $post['province_ktp_name'] ?? '',
             'kabupaten_ktp' => $post['regency_ktp_name'] ?? '',
@@ -310,10 +317,26 @@
             'nama_bank'       => $post['nama_bank'] ?? '',
             'nomor_rekening'  => $post['nomor_rekening'] ?? '',
             'nama_rekening'   => $post['nama_rekening'] ?? '',
+            'accessories'     => (isset($post['accessories_json']) && $post['accessories_json'] !== '[]' && $post['accessories_json'] !== '' && $post['accessories_json'] !== null)
+                                    ? $post['accessories_json']
+                                    : ($currentRentalForGuard['accessories'] ?? '[]'),
         ];
+
+        if (isset($post['nama_pribadi'])) {
+            $data['nama_pribadi'] = $post['nama_pribadi'];
+        }
+        if (isset($post['nama_perusahaan'])) {
+            $data['nama_perusahaan'] = $post['nama_perusahaan'];
+        }
+        if (isset($post['nik_pribadi'])) {
+            $data['nik_pribadi'] = $post['nik_pribadi'];
+        }
+        if (isset($post['npwp'])) {
+            $data['npwp'] = $post['npwp'];
+        }
         
         // Only update status if it's not 'new' or if explicitly changed
-        $currentRental = $RentalModel->find($id);
+        $currentRental = $currentRentalForGuard;
         if ($currentRental && $currentRental['status'] !== 'new') {
             $data['status'] = $post['status'];
         } elseif (isset($post['status']) && $post['status'] !== 'new') {
@@ -329,6 +352,9 @@
             'nama_bank'      => $post['nama_bank'] ?? '',
             'nomor_rekening' => $post['nomor_rekening'] ?? '',
             'nama_rekening'  => $post['nama_rekening'] ?? '',
+            'accessories'    => (isset($post['accessories_json']) && $post['accessories_json'] !== '[]' && $post['accessories_json'] !== '' && $post['accessories_json'] !== null)
+                                    ? $post['accessories_json']
+                                    : ($currentRentalForGuard['accessories'] ?? '[]'),
         ]);
 
         // 4. APPLY THE NEW PRICE FORMULA
@@ -342,17 +368,28 @@
         $qty = $post['total_laptop'] ?? 1;
         $biayaKirim = (int)($post['biaya_kirim'] ?? 0);
         
-        // Formula: Harga Per Hari * Quantity * Jumlah Hari + Ongkir
-        $totalPrice = ($hargaPerHari * $qty * $daysRent) + $biayaKirim;
+        // Calculate accessories cost per day * days
+        $accessoriesTotal = 0;
+        if (!empty($post['accessories_json'])) {
+            $accArr = json_decode($post['accessories_json'], true);
+            if (is_array($accArr)) {
+                foreach ($accArr as $acc) {
+                    $accessoriesTotal += (int)($acc['harga'] ?? 0);
+                }
+            }
+        }
+        $accessoriesTotal *= $daysRent;
+
+        // Formula: Harga Per Hari * Quantity * Jumlah Hari + Ongkir + Aksesoris
+        $totalPrice = ($hargaPerHari * $qty * $daysRent) + $biayaKirim + $accessoriesTotal;
 
         // 5. Save the updated items and price to the database
         $RentalItemModel->where('rental_id', $id)->delete();
         $RentalItemModel->insert([
             'rental_id'   => $id,
-            'laptop_id'   => $post['kode_laptop'],
+            'product_id'  => $post['kode_laptop'],
             'quantity'    => $qty,
             'unit_price'  => $hargaPerHari,
-            'total_price' => $totalPrice,
         ]);
 
         // 6. Update ci_invoices grand_total
@@ -361,7 +398,7 @@
         if ($existingInv) {
             $db->table('ci_invoices')->where('rental_id', $id)->update([
                 'grand_total'      => $totalPrice,
-                'sub_total_amount' => $totalPrice,
+                'sub_total_amount' => $totalPrice - $biayaKirim,
                 'invoice_date'     => $post['invoice_date'],
                 'invoice_due_date' => $invoiceDueDate,
             ]);
@@ -956,19 +993,25 @@
             $unitPrice = (int)($savedItem['unit_price'] ?? 0);
         }
 
-        if ($savedItem && isset($savedItem['total_price']) && $savedItem['total_price'] > 0) {
-            // New/Edited Records: Use Custom Saved Total Price
-            $totalPrice = $savedItem['total_price'];
-            
-            // Jika unitPrice nol (kasus data lama transisi), baru kita hitung dari total (dikurangi ongkir)
-            if ($unitPrice <= 0) {
-                $biayaKirim = (int)($rental['biaya_kirim'] ?? 0);
-                $unitPrice = ($totalPrice - $biayaKirim) / $qty / $totalHari;
+        // Calculate accessories total
+        $accessoriesTotal = 0;
+        if (!empty($rental['accessories'])) {
+            $accArr = json_decode($rental['accessories'], true);
+            if (is_array($accArr)) {
+                foreach ($accArr as $acc) {
+                    $accessoriesTotal += (int)($acc['harga'] ?? 0);
+                }
             }
+        }
+        $accessoriesTotal *= $totalHari;
+
+        if ($unitPrice > 0) {
+            // New/Edited Records: Use Custom Saved Unit Price
+            $totalPrice = ($unitPrice * $qty * $totalHari) + (int)($rental['biaya_kirim'] ?? 0) + $accessoriesTotal;
         } else {
             // Old Records: Auto-Calculate System Default Price!
             $unitPrice = $fallbackUnitPrice;
-            $totalPrice = ($unitPrice * $qty * $totalHari) + (int)($rental['biaya_kirim'] ?? 0);
+            $totalPrice = ($unitPrice * $qty * $totalHari) + (int)($rental['biaya_kirim'] ?? 0) + $accessoriesTotal;
         }
         // --- THE BOSS'S EXACT FORMULA END ---
 
@@ -1085,24 +1128,29 @@
             $interval = $startDate->diff($endDate);
             $totalHari = $interval->days > 0 ? $interval->days : 1; // Minimum 1 hari
 
-            // Ambil Harga dari DB
-            $builder = $db->table('ci_laptop_prices');
-            $builder->where('min_qty <=', $totalHari);
-            $builder->groupStart()
-                ->where('max_qty >=', $totalHari)
-                ->orWhere('max_qty IS NULL')
-                ->groupEnd();
-            $builder->orderBy('min_qty', 'DESC');
-
-            $query = $builder->get(1);
-            $priceRow = $query->getRow();
-
-            if ($priceRow) {
-                $unitPrice = (int) $priceRow->price_per_unit;
-                $totalPrice = $unitPrice * $totalHari; 
+            // Ambil Harga (Kustom vs DB)
+            $unitPrice = (int)($rental['harga_harian'] ?? 0);
+            if ($unitPrice > 0) {
+                $totalPrice = $unitPrice * $totalHari;
             } else {
-                $unitPrice = 0;
-                $totalPrice = 0;
+                $builder = $db->table('ci_laptop_prices');
+                $builder->where('min_qty <=', $totalHari);
+                $builder->groupStart()
+                    ->where('max_qty >=', $totalHari)
+                    ->orWhere('max_qty IS NULL')
+                    ->groupEnd();
+                $builder->orderBy('min_qty', 'DESC');
+
+                $query = $builder->get(1);
+                $priceRow = $query->getRow();
+
+                if ($priceRow) {
+                    $unitPrice = (int) $priceRow->price_per_unit;
+                    $totalPrice = $unitPrice * $totalHari; 
+                } else {
+                    $unitPrice = 0;
+                    $totalPrice = 0;
+                }
             }
 
             // Ambil grand_total dari ci_invoices
@@ -1201,16 +1249,18 @@
             $interval = $startDate->diff($endDate);
             $totalHari = $interval->days > 0 ? $interval->days : 1;
 
-            $builder = $db->table('ci_laptop_prices');
-            $builder->where('min_qty <=', $totalHari);
-            $builder->groupStart()
-                ->where('max_qty >=', $totalHari)
-                ->orWhere('max_qty IS NULL')
-                ->groupEnd();
-            $builder->orderBy('min_qty', 'DESC');
-            $priceRow = $builder->get(1)->getRow();
-
-            $unitPrice = $priceRow ? (int)$priceRow->price_per_unit : 0;
+            $unitPrice = (int)($rental['harga_harian'] ?? 0);
+            if ($unitPrice <= 0) {
+                $builder = $db->table('ci_laptop_prices');
+                $builder->where('min_qty <=', $totalHari);
+                $builder->groupStart()
+                    ->where('max_qty >=', $totalHari)
+                    ->orWhere('max_qty IS NULL')
+                    ->groupEnd();
+                $builder->orderBy('min_qty', 'DESC');
+                $priceRow = $builder->get(1)->getRow();
+                $unitPrice = $priceRow ? (int)$priceRow->price_per_unit : 0;
+            }
             $invoiceRow = $db->table('ci_invoices')->where('rental_id', $id)->get()->getRow();
             $grandTotal = $invoiceRow ? (int)$invoiceRow->grand_total : 0;
 
@@ -1372,6 +1422,7 @@
                 'biaya_kirim'       => (int)($post['biaya_kirim'] ?? 0),
                 'tipe_pengiriman'   => $post['tipe_pengiriman'] ?? '',
                 'emergency_contact_number' => $post['emergency_contact_number'] ?? '',
+                'accessories'       => $post['accessories_json'] ?? '[]',
                 'status'            => 'new',            ];
 
             // 3. Upload KTP
@@ -1455,6 +1506,22 @@
             $renterInfo = $UsersModel->find($post['customer']);
             $companyId  = $renterInfo['company_id'] ?? $usession['sup_user_id'];
 
+            // Calculate accessories total cost
+            $accessoriesTotal = 0;
+            if (!empty($post['accessories_json'])) {
+                $accArr = json_decode($post['accessories_json'], true);
+                if (is_array($accArr)) {
+                    foreach ($accArr as $acc) {
+                        $accessoriesTotal += (int)($acc['harga'] ?? 0);
+                    }
+                }
+            }
+            $accessoriesTotal *= $lama_sewa;
+
+            $biayaKirim = (int)($post['biaya_kirim'] ?? 0);
+            $biayaAdmin = 7000; // admin fee
+            $invoiceGrandTotal = $totalRentalPrice + $biayaKirim + $accessoriesTotal + $biayaAdmin;
+
             $InvoicesModel->insert([
                 'invoice_number'   => $post['order_number'],
                 'company_id'       => $companyId,
@@ -1462,8 +1529,8 @@
                 'rental_id'        => $rentalId,
                 'invoice_date'     => $post['invoice_date'],
                 'invoice_due_date' => date('Y-m-d', strtotime($post['invoice_date'] . ' + ' . ($post['invoice_due_date'] ?? 0) . ' days')),
-                'grand_total'      => $totalRentalPrice,
-                'sub_total_amount' => $totalRentalPrice,
+                'grand_total'      => $invoiceGrandTotal,
+                'sub_total_amount' => $totalRentalPrice + $accessoriesTotal,
                 'status'           => 'unpaid',
                 'created_at'       => date('Y-m-d H:i:s'),
             ]);
@@ -1666,6 +1733,12 @@
                 } elseif (isset($post['status']) && $post['status'] !== 'new') {
                     // Only change from 'new' if explicitly set to something else
                     $updateData['status'] = $post['status'];
+                }
+                
+                // Automatically mark as paid and trigger transaction sync when status is changed to completed
+                if ($post['status'] === 'completed') {
+                    $updateData['status_pembayaran'] = 'sudah';
+                    $post['status_pembayaran'] = 'sudah';
                 }
             }
             
@@ -1879,7 +1952,7 @@
                 'laptop_id'          => $kode_laptop,
                 'lama_sewa'          => $extendDays,
                 'harga_harian'       => $hargaPerHari,
-                'status'             => 'pending',
+                'status'             => 'new',
                 'status_pembayaran'  => 'belum',
                 'jaminan_tambahan'   => json_encode($jaminan),
                 'company_id'         => $usession['sup_user_id'],
@@ -2163,9 +2236,29 @@
             if (!empty($rental['accessories'])) {
                 $accArr = json_decode($rental['accessories'], true);
                 if (is_array($accArr)) {
-                    foreach ($accArr as $acc) {
-                        $accessoriesTotal += (int)($acc['harga'] ?? 0);
-                        if (!empty($acc['nama'])) $accessoriesNames[] = $acc['nama'];
+                    // Cek apakah format lama (array of IDs) atau format baru (array of objects)
+                    $firstItem = reset($accArr);
+                    if (is_array($firstItem)) {
+                        // Format baru: [{"id":"1","nama":"Mouse","harga":5000}, ...]
+                        foreach ($accArr as $acc) {
+                            $accessoriesTotal += (int)($acc['harga'] ?? 0) * $totalHari;
+                            if (!empty($acc['nama'])) $accessoriesNames[] = $acc['nama'];
+                        }
+                    } else {
+                        // Format lama: array of IDs, lookup ke ci_erp_constants
+                        $accIds = array_filter($accArr, fn($v) => is_numeric($v));
+                        if (!empty($accIds)) {
+                            try {
+                                $accRecords = $db->table('ci_erp_constants')
+                                    ->whereIn('constants_id', $accIds)
+                                    ->get()->getResultArray();
+                                foreach ($accRecords as $acc) {
+                                    $accessoriesNames[] = $acc['category_name'] ?? '';
+                                    // field_one menyimpan harga aksesoris per hari
+                                    $accessoriesTotal += (int)($acc['field_one'] ?? 0) * $totalHari;
+                                }
+                            } catch (\Throwable $e) {}
+                        }
                     }
                 }
             }
@@ -2182,46 +2275,50 @@
                 }
             } catch (\Throwable $e) {}
 
-            // Jaminan
+            // Jaminan - lookup dari ci_erp_constants
             $jaminanNames = [];
             if (!empty($rental['jaminan_tambahan'])) {
-                $jaminan = json_decode($rental['jaminan_tambahan'], true);
-                if (is_array($jaminan)) {
-                    foreach ($jaminan as $j) {
-                        if (empty($j)) continue;
-                        $found = false;
-                        // Coba beberapa tabel kemungkinan
-                        foreach (['ci_constants', 'ci_jaminan', 'ci_guarantee'] as $tbl) {
-                            try {
-                                if ($db->tableExists($tbl)) {
-                                    $row = $db->table($tbl)->where('id', $j)->get()->getRow();
-                                    if ($row) {
-                                        $jaminanNames[] = $row->category_name ?? $row->name ?? $row->nama ?? $j;
-                                        $found = true;
-                                        break;
-                                    }
-                                }
-                            } catch (\Throwable $e) {}
-                        }
-                        // Kalau tidak ketemu di DB dan bukan angka, tampilkan as-is
-                        if (!$found && !is_numeric($j)) {
-                            $jaminanNames[] = $j;
-                        }
+                $jaminanIds = json_decode($rental['jaminan_tambahan'], true);
+                if (is_array($jaminanIds) && !empty($jaminanIds)) {
+                    $numericIds = array_filter($jaminanIds, fn($v) => is_numeric($v));
+                    $stringIds  = array_filter($jaminanIds, fn($v) => !is_numeric($v) && !empty($v));
+                    // Lookup ID numerik ke ci_erp_constants
+                    if (!empty($numericIds)) {
+                        try {
+                            $jaminans = $db->table('ci_erp_constants')
+                                ->whereIn('constants_id', $numericIds)
+                                ->get()->getResultArray();
+                            foreach ($jaminans as $j) {
+                                $jaminanNames[] = $j['category_name'] ?? $j['name'] ?? '';
+                            }
+                        } catch (\Throwable $e) {}
+                    }
+                    // String langsung (bukan ID), tampilkan as-is
+                    foreach ($stringIds as $s) {
+                        $jaminanNames[] = $s;
                     }
                 }
             }
 
             // Ambil poin perjanjian dari ci_rental_agreement
-            $company_id = $renter['company_id'] ?? null;
-            if (empty($company_id)) {
-                $company_id = $xin_system['company_id'] ?? 2;
+            // company_id di ci_rental_agreement = sup_user_id pemilik (company user)
+            $session  = \Config\Services::session();
+            $usession = $session->get('sup_username');
+            $agreementPoints = [];
+            $tryCompanyIds = array_unique(array_filter([
+                $usession['sup_user_id'] ?? null,       // logged-in company user
+                $renter['company_id'] ?? null,          // dari renter
+                $xin_system['company_id'] ?? null,      // dari system settings
+                2,                                      // default fallback
+            ]));
+            foreach ($tryCompanyIds as $cid) {
+                $agreementPoints = $RentalAgreementModel
+                    ->where('company_id', $cid)
+                    ->orderBy('agreement_id', 'ASC')
+                    ->findAll();
+                if (!empty($agreementPoints)) break;
             }
-            $agreementPoints = $RentalAgreementModel
-                ->where('company_id', $company_id)
-                ->orderBy('agreement_id', 'ASC')
-                ->findAll();
-
-            // Fallback: kalau kosong, ambil semua agreement yang ada
+            // Fallback terakhir: ambil semua agreement yang ada
             if (empty($agreementPoints)) {
                 $agreementPoints = $RentalAgreementModel
                     ->orderBy('agreement_id', 'ASC')
@@ -2456,7 +2553,18 @@
             }
             // Backup 2: Manual calculation from rental fields
             if ($totalAmount <= 0) {
-                $totalAmount = ((float)($rental['harga_harian'] ?? 0) * (int)($rental['total_laptop'] ?? 1) * (int)($rental['lama_sewa'] ?? 1)) + (float)($rental['biaya_kirim'] ?? 0);
+                $accTotal = 0;
+                if (!empty($rental['accessories'])) {
+                    $accArr = json_decode($rental['accessories'], true);
+                    if (is_array($accArr)) {
+                        foreach ($accArr as $acc) {
+                            $accTotal += (int)($acc['harga'] ?? 0);
+                        }
+                    }
+                }
+                $accTotal *= (int)($rental['lama_sewa'] ?? 1);
+
+                $totalAmount = ((float)($rental['harga_harian'] ?? 0) * (int)($rental['total_laptop'] ?? 1) * (int)($rental['lama_sewa'] ?? 1)) + (float)($rental['biaya_kirim'] ?? 0) + $accTotal;
             }
         }
         if ($totalAmount <= 0) {

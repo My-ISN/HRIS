@@ -707,6 +707,25 @@
                                         <div class="lbl">Laptop</div>
                                         <div class="val"><?= esc($safe_laptop_name) ?></div>
                                     </div>
+                                    <?php 
+                                    $accessoriesNames = [];
+                                    if (!empty($rental['accessories'])) {
+                                        $accArr = json_decode($rental['accessories'], true);
+                                        if (is_array($accArr)) {
+                                            foreach ($accArr as $acc) {
+                                                if (!empty($acc['nama'])) {
+                                                    $accessoriesNames[] = esc($acc['nama']);
+                                                }
+                                            }
+                                        }
+                                    }
+                                    ?>
+                                    <?php if (!empty($accessoriesNames)): ?>
+                                    <div class="ov-item full">
+                                        <div class="lbl">Aksesoris Tambahan</div>
+                                        <div class="val"><?= implode(', ', $accessoriesNames) ?></div>
+                                    </div>
+                                    <?php endif; ?>
                                     <div class="ov-item">
                                         <div class="lbl">Invoice Number</div>
                                         <div class="val" style="font-size:11.5px;"><?= esc($rental['invoice_number']) ?></div>
@@ -1000,7 +1019,7 @@
                                                 class="form-control"
                                                 name="<?= $rental['jenis_sewa'] === 'pribadi' ? 'nik_pribadi' : 'npwp' ?>"
                                                 id="edit_identitas_input"
-                                                type="<?= $rental['jenis_sewa'] === 'pribadi' ? 'number' : 'text' ?>"
+                                                type="text"
                                                 value="<?= esc($rental['jenis_sewa'] === 'pribadi' ? $rental['nik_pribadi'] : $rental['npwp']) ?>"
                                                 <?= $rental['jenis_sewa'] === 'pribadi'
                                                     ? 'maxlength="16" inputmode="numeric" pattern="\\d*" oninput="this.value = this.value.replace(/\\D/g, \'\').slice(0, 16);" placeholder="Masukkan 16 digit NIK"'
@@ -1061,11 +1080,10 @@
                                         </div>
                                     </div>
 
-
                                     <div class="col-md-6">
                                         <div class="form-group">
                                             <label>Quantity <span class="text-danger">*</span></label>
-                                            <input type="number" name="total_laptop" class="form-control" value="<?= esc($rental['total_laptop']) ?>" min="1" required>
+                                            <input type="number" name="total_laptop" class="form-control" value="<?= esc($rental['total_laptop']) ?>" min="1" required oninput="calcEditTotal()">
                                         </div>
                                     </div>
 
@@ -1104,6 +1122,44 @@
                                             <input type="hidden" name="tipe_pengiriman" id="edit_tipe_pengiriman" value="<?= esc($rental['tipe_pengiriman'] ?? '') ?>">
                                         </div>
                                     </div>
+
+                                    <!-- Aksesoris Tambahan -->
+                                    <?php
+                                    $db_acc = \Config\Database::connect();
+                                    $cid_acc = ($user_info && $user_info['user_type'] == 'staff') ? $user_info['company_id'] : $usession['sup_user_id'];
+                                    $accessories_list = $db_acc->table('ci_erp_constants')
+                                        ->where('type', 'accessories')
+                                        ->where('company_id', $cid_acc)
+                                        ->orderBy('constants_id', 'ASC')
+                                        ->get()->getResultArray();
+
+                                    $selectedAccIds = [];
+                                    if (!empty($rental['accessories'])) {
+                                        $selectedAccArr = json_decode($rental['accessories'], true);
+                                        if (is_array($selectedAccArr)) {
+                                            $selectedAccIds = array_column($selectedAccArr, 'id');
+                                        }
+                                    }
+                                    ?>
+                                    <?php if (!empty($accessories_list)): ?>
+                                    <div class="col-md-12 mb-3">
+                                        <div class="form-group">
+                                            <label>Aksesoris Tambahan <small class="text-muted">(Opsional)</small></label>
+                                            <select name="accessories_select[]" id="edit_accessories_select" class="form-control select2" multiple>
+                                                <?php foreach ($accessories_list as $acc): ?>
+                                                    <option value="<?= esc($acc['constants_id']) ?>" 
+                                                            data-nama="<?= esc($acc['category_name']) ?>" 
+                                                            data-harga="<?= (int)$acc['field_one'] ?>"
+                                                            <?= in_array($acc['constants_id'], $selectedAccIds) ? 'selected' : '' ?>>
+                                                        <?= esc($acc['category_name']) ?> — Rp <?= number_format((int)$acc['field_one'], 0, ',', '.') ?> /hari
+                                                    </option>
+                                                <?php endforeach; ?>
+                                            </select>
+                                            <input type="hidden" name="accessories_json" id="edit_accessories_json" value="<?= esc($rental['accessories'] ?? '[]') ?>">
+                                            <small class="text-muted"><i class="fas fa-info-circle"></i> Harga aksesoris dihitung per hari x lama sewa</small>
+                                        </div>
+                                    </div>
+                                    <?php endif; ?>
 
                                     <!-- Preview Total -->
                                     <div class="col-md-12">
@@ -1145,7 +1201,18 @@
                                             var harga = parseInt(document.getElementById('edit_harga_per_hari').value) || 0;
                                             var qty = parseInt(document.querySelector('#pills-edit input[name="total_laptop"]').value) || 1;
                                             var ongkir = parseInt(document.getElementById('edit_biaya_kirim').value) || 0;
-                                            var total = harga * days * qty + ongkir;
+                                            
+                                            // Accessories cost
+                                            var accTotal = 0;
+                                            var accSelect = document.getElementById('edit_accessories_select');
+                                            if (accSelect && days > 0) {
+                                                Array.from(accSelect.selectedOptions).forEach(function(opt) {
+                                                    accTotal += parseInt(opt.getAttribute('data-harga') || '0');
+                                                });
+                                                accTotal *= days;
+                                            }
+
+                                            var total = (harga * days * qty) + ongkir + accTotal;
                                             var prev = document.getElementById('edit_total_preview');
                                             var txt = document.getElementById('edit_total_text');
                                             if (total > 0) {
@@ -1153,8 +1220,35 @@
                                                 txt.textContent = 'Rp ' + total.toLocaleString('id-ID');
                                             }
                                         }
-                                        document.addEventListener('DOMContentLoaded', function() {
-                                            calcEditTotal();
+
+                                        $(document).ready(function() {
+                                            if ($('#edit_accessories_select').length) {
+                                                if (!$('#edit_accessories_select').hasClass('select2-hidden-accessible')) {
+                                                    $('#edit_accessories_select').select2({
+                                                        placeholder: 'Pilih aksesoris (bisa pilih lebih dari 1)',
+                                                        width: '100%',
+                                                        allowClear: true
+                                                    });
+                                                }
+
+                                                function updateEditAccessoriesJson() {
+                                                    var selected = [];
+                                                    $('#edit_accessories_select option:selected').each(function() {
+                                                        selected.push({
+                                                            id:    $(this).val(),
+                                                            nama:  $(this).data('nama') || $(this).text().split(' —')[0].trim(),
+                                                            harga: parseInt($(this).data('harga') || 0)
+                                                        });
+                                                    });
+                                                    $('#edit_accessories_json').val(JSON.stringify(selected));
+                                                    calcEditTotal();
+                                                }
+
+                                                $('#edit_accessories_select').on('change', updateEditAccessoriesJson);
+                                                updateEditAccessoriesJson();
+                                            } else {
+                                                calcEditTotal();
+                                            }
                                         });
                                     </script>
 
@@ -1682,21 +1776,21 @@
                                 pribadi: [
                                     <?php foreach ($jaminan_pribadi as $j): ?> {
                                             id: '<?= $j['constants_id'] ?>',
-                                            text: '<?= $j['category_name'] ?>'
+                                            text: '<?= addslashes($j['category_name']) ?>'
                                         },
                                     <?php endforeach; ?>
                                 ],
                                 perusahaan: [
                                     <?php foreach ($jaminan_perusahaan as $j): ?> {
                                             id: '<?= $j['constants_id'] ?>',
-                                            text: '<?= $j['category_name'] ?>'
+                                            text: '<?= addslashes($j['category_name']) ?>'
                                         },
                                     <?php endforeach; ?>
                                 ]
                             };
 
-                            // 2. Initial selected IDs from server
-                            const initialSelectedIds = <?= json_encode($selectedJaminanIds ?? []) ?>;
+                            // 2. Initial selected IDs from server (using string values for select2 matching)
+                            const initialSelectedIds = <?= json_encode(array_map('strval', $selectedJaminanIds ?? [])) ?>;
 
                             function setupJaminanValidation(tipeSelectId, jaminanSelectSelector, formId, isExtend = false) {
                                 const $tenantType = $(`#${tipeSelectId}`);
@@ -1717,9 +1811,12 @@
                                         dropdownParent: $form // Ensures dropdown stays within form context
                                     });
 
+                                    // Set dynamic name attribute so matching post parameter is sent
+                                    $jaminanSelect.attr('name', tenantType === 'pribadi' ? 'jaminan_pribadi[]' : 'jaminan_perusahaan[]');
+
                                     if (isInitial) {
                                         const validSelections = initialSelectedIds.filter(id =>
-                                            options.some(opt => opt.id == id)
+                                            options.some(opt => String(opt.id) === String(id))
                                         ).map(id => String(id));
                                         $jaminanSelect.val(validSelections).trigger('change');
                                     }

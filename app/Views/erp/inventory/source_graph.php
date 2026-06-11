@@ -3,10 +3,9 @@
         <div class="card">
             <div class="card-header">
                 <h5>Information Source (Tau Dari Mana)</h5>
-                <span class="d-block m-t-5">Based on the <code>data_penyewa_perusah aan</code> records.</span>
             </div>
             <div class="card-body d-flex justify-content-center">
-                <div id="source-pie-chart" style="width: 100%; max-width: 600px; min-height: 400px;"></div>
+                <div id="source-pie-chart" style="width: 100%; max-width: 500px; min-height: 350px;"></div>
             </div>
         </div>
     </div>
@@ -32,7 +31,7 @@
             labels: rawLabels,
             chart: {
                 type: 'pie',
-                height: 400,
+                height: 350,
                 toolbar: {
                     show: true,
                     position: 'bottom'

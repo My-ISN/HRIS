@@ -210,9 +210,9 @@ class Laptop extends BaseController
 
         $db = \Config\Database::connect();
         
-        // 1. Get the grouped data from data_penyewa_perusahaan
+        // 1. Get the grouped data from ci_rentals
         $sql = "SELECT tau_dari, COUNT(*) as total_count 
-                FROM data_penyewa_perusahaan 
+                FROM ci_rentals 
                 WHERE tau_dari IS NOT NULL AND tau_dari != '' 
                 GROUP BY tau_dari";
                 

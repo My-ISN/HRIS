@@ -891,6 +891,23 @@ body { -webkit-font-smoothing: antialiased; }
           <label>Nomor WA Keluarga <span style="color:#8B8B9E;font-weight:400;">(darurat)</span></label>
           <input type="tel" id="family_phone" name="family_phone" placeholder="628xxxxx">
         </div>
+        <div class="form-group">
+          <label>Tahu dari mana? <span style="color:#FF6B35;">*</span></label>
+          <div class="custom-select-wrap">
+            <select id="tau_dari" name="tau_dari" class="custom-select">
+              <option value="">-- Pilih --</option>
+              <option value="fb grup">fb grup</option>
+              <option value="fb marketplace">fb marketplace</option>
+              <option value="website">website</option>
+              <option value="teman">teman</option>
+              <option value="google">google</option>
+              <option value="ig">ig</option>
+              <option value="youtube">youtube</option>
+              <option value="lain lain">lain lain</option>
+            </select>
+            <span class="select-arrow">▾</span>
+          </div>
+        </div>
       </div>
 
       <!-- Rekening Pengembalian Deposit -->
@@ -976,7 +993,7 @@ body { -webkit-font-smoothing: antialiased; }
           <div style="font-size:10px;color:rgba(255,255,255,.7);font-weight:600;text-transform:uppercase;letter-spacing:.5px;">No. Pesanan</div>
           <div style="font-size:14px;font-weight:800;color:#fff;" id="success-order-number">—</div>
         </div>
-        <div style="background:rgba(255,255,255,.15);border-radius:20px;padding:4px 12px;font-size:11px;font-weight:700;color:#fff;">PENDING</div>
+        <div style="background:rgba(255,255,255,.15);border-radius:20px;padding:4px 12px;font-size:11px;font-weight:700;color:#fff;">NEW CLIENT</div>
       </div>
 
       <div style="padding:18px;">
@@ -1238,8 +1255,18 @@ document.addEventListener('click', function(e) {
 function toggleJaminanItem(el, value) {
   const idx = selectedJaminan.indexOf(value);
   if (idx === -1) {
+    if (selectedJaminan.length >= 2) {
+      alert('Maksimal pilih 2 jaminan tambahan');
+      return;
+    }
     selectedJaminan.push(value);
     el.classList.add('checked');
+    
+    // Auto close dropdown when exactly 2 items selected
+    if (selectedJaminan.length === 2) {
+      const dd = document.getElementById('jaminan-dropdown');
+      if (dd) dd.style.display = 'none';
+    }
   } else {
     selectedJaminan.splice(idx, 1);
     el.classList.remove('checked');
@@ -1567,6 +1594,7 @@ function submitForm() {
   const name       = document.getElementById('renter_name').value.trim();
   const phone      = document.getElementById('renter_phone').value.trim();
   const familyPhone= document.getElementById('family_phone').value.trim();
+  const tauDari    = document.getElementById('tau_dari')?.value || '';
   const laptopId   = document.getElementById('selected_laptop_id').value;
   const start      = document.getElementById('start_date').value;
   const days       = parseInt(document.getElementById('duration_input').value) || 0;
@@ -1576,13 +1604,14 @@ function submitForm() {
   if (!name)        { alert('Nama lengkap wajib diisi'); return; }
   if (!phone)       { alert('Nomor WhatsApp wajib diisi'); return; }
   if (!familyPhone) { alert('Nomor WA keluarga wajib diisi'); return; }
+  if (!tauDari)     { alert('Kolom "Tahu dari mana" wajib diisi'); return; }
   if (!start)       { alert('Tanggal mulai wajib diisi'); return; }
   if (days < 1)     { alert('Lama sewa minimal 1 hari'); return; }
   if (!ktpProv)     { alert('Alamat KTP wajib diisi (minimal Provinsi)'); return; }
 
-  // Validasi jaminan minimal 2
-  if (selectedJaminan.length < 2) {
-    alert('Pilih minimal 2 jaminan tambahan (selain Deposit 700.000)');
+  // Validasi jaminan minimal & maksimal 2
+  if (selectedJaminan.length !== 2) {
+    alert('Pilih minimal & maksimal 2 jaminan tambahan (selain Deposit 700.000)');
     return;
   }
 
@@ -1632,6 +1661,7 @@ function submitForm() {
   formData.append('keperluan',      document.getElementById('keperluan')?.value || 'Sewa Pribadi');
   formData.append('renter_phone',   document.getElementById('renter_phone')?.value || '');
   formData.append('family_phone',   document.getElementById('family_phone')?.value || '');
+  formData.append('tau_dari',       document.getElementById('tau_dari')?.value || '');
   formData.append('nama_bank',      document.getElementById('nama_bank')?.value || '');
   formData.append('nomor_rekening', document.getElementById('nomor_rekening')?.value || '');
   formData.append('nama_rekening',  document.getElementById('nama_rekening')?.value || '');
