@@ -87,17 +87,56 @@ class RentalPublic extends BaseController
         $familyPhone = trim($request->getPost('family_phone') ?? '');
         $email       = trim($request->getPost('renter_email') ?? '');
         $laptopId    = trim($request->getPost('laptop_id') ?? '');
+        $startDate   = trim($request->getPost('start_date') ?? '');
+        $endDate     = trim($request->getPost('end_date') ?? '');
+        $duration    = (int)($request->getPost('duration') ?? 0);
+        $ktpProv     = trim($request->getPost('ktp_province_name') ?? '');
 
-        if (empty($name) || empty($phone) || empty($laptopId)) {
-            ob_clean(); return $this->response->setJSON(['success' => false, 'message' => 'Data tidak lengkap: name='.$name.' phone='.$phone.' laptopId='.$laptopId]);
+        // Validation of primary fields
+        if (empty($name) || empty($phone) || empty($familyPhone) || empty($laptopId) || empty($startDate) || empty($endDate) || $duration < 1 || empty($ktpProv)) {
+            ob_clean();
+            return $this->response->setJSON([
+                'success' => false,
+                'message' => 'Mohon lengkapi seluruh data diri, tanggal sewa, dan alamat KTP Anda.'
+            ]);
         }
-        $phone       = trim($request->getPost('renter_phone') ?? '');
-        $familyPhone = trim($request->getPost('family_phone') ?? '');
-        $email       = trim($request->getPost('renter_email') ?? '');
-        $laptopId    = trim($request->getPost('laptop_id') ?? '');
 
-        if (empty($name) || empty($phone) || empty($laptopId)) {
-            ob_clean(); return $this->response->setJSON(['success' => false, 'message' => 'Data tidak lengkap.']);
+        // Validation of deposit bank account
+        $namaBank = trim($request->getPost('nama_bank') ?? '');
+        $nomorRek = trim($request->getPost('nomor_rekening') ?? '');
+        $namaRek  = trim($request->getPost('nama_rekening') ?? '');
+        if (empty($namaBank) || empty($nomorRek) || empty($namaRek)) {
+            ob_clean();
+            return $this->response->setJSON([
+                'success' => false,
+                'message' => 'Mohon lengkapi data rekening pengembalian deposit.'
+            ]);
+        }
+
+        // Validation of guarantees count
+        $jaminan_arr = json_decode($request->getPost('jaminan_types_json') ?? '[]', true) ?: [];
+        if (count($jaminan_arr) !== 2) {
+            ob_clean();
+            return $this->response->setJSON([
+                'success' => false,
+                'message' => 'Pilih minimal & maksimal 2 jaminan tambahan (selain Deposit 700.000).'
+            ]);
+        }
+
+        // Validation of guarantee file uploads
+        foreach ($jaminan_arr as $val) {
+            if (stripos($val, 'DEPOSIT') !== false) {
+                continue;
+            }
+            $slug = preg_replace('/[^a-z0-9]/', '_', strtolower($val));
+            $file = $this->request->getFile('jaminan_doc_' . $slug);
+            if (!$file || !$file->isValid()) {
+                ob_clean();
+                return $this->response->setJSON([
+                    'success' => false,
+                    'message' => 'Harap upload dokumen untuk jaminan: ' . $val
+                ]);
+            }
         }
 
         // Normalize phone
@@ -116,7 +155,6 @@ class RentalPublic extends BaseController
 
         // Upload dokumen jaminan
         $fotoJaminan = ['', '', ''];
-        $jaminan_arr = json_decode($request->getPost('jaminan_types_json') ?? '[]', true) ?: [];
         $uploadDir   = WRITEPATH . 'uploads/jaminan/';
         if (!is_dir($uploadDir)) mkdir($uploadDir, 0755, true);
         $fileIdx = 0;
