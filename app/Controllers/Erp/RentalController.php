@@ -944,9 +944,16 @@
         if (!empty($rental['jaminan_tambahan'])) {
             $jaminanIds = json_decode($rental['jaminan_tambahan'], true);
             if (is_array($jaminanIds) && !empty($jaminanIds)) {
-                $jaminans = $ConstantsModel->whereIn('constants_id', $jaminanIds)->findAll();
-                foreach ($jaminans as $j) {
-                    $jaminanNames[] = $j['category_name'];
+                $numericIds = array_filter($jaminanIds, fn($v) => is_numeric($v));
+                $stringIds  = array_filter($jaminanIds, fn($v) => !is_numeric($v) && !empty($v));
+                if (!empty($numericIds)) {
+                    $jaminans = $ConstantsModel->whereIn('constants_id', $numericIds)->findAll();
+                    foreach ($jaminans as $j) {
+                        $jaminanNames[] = $j['category_name'];
+                    }
+                }
+                foreach ($stringIds as $s) {
+                    $jaminanNames[] = $s;
                 }
             }
         }
@@ -1094,12 +1101,16 @@
             if (!empty($rental['jaminan_tambahan'])) {
                 $jaminanIds = json_decode($rental['jaminan_tambahan'], true);
                 if (is_array($jaminanIds) && !empty($jaminanIds)) { 
-                    $jaminans = $ConstantsModel
-                        ->whereIn('constants_id', $jaminanIds)
-                        ->findAll();
-
-                    foreach ($jaminans as $j) {
-                        $jaminanNames[] = $j['category_name'];
+                    $numericIds = array_filter($jaminanIds, fn($v) => is_numeric($v));
+                    $stringIds  = array_filter($jaminanIds, fn($v) => !is_numeric($v) && !empty($v));
+                    if (!empty($numericIds)) {
+                        $jaminans = $ConstantsModel->whereIn('constants_id', $numericIds)->findAll();
+                        foreach ($jaminans as $j) {
+                            $jaminanNames[] = $j['category_name'];
+                        }
+                    }
+                    foreach ($stringIds as $s) {
+                        $jaminanNames[] = $s;
                     }
                 }
             }
@@ -1237,9 +1248,16 @@
             if (!empty($rental['jaminan_tambahan'])) {
                 $jaminanIds = json_decode($rental['jaminan_tambahan'], true);
                 if (is_array($jaminanIds) && !empty($jaminanIds)) { 
-                    $jaminans = $ConstantsModel->whereIn('constants_id', $jaminanIds)->findAll();
-                    foreach ($jaminans as $j) {
-                        $jaminanNames[] = $j['category_name'];
+                    $numericIds = array_filter($jaminanIds, fn($v) => is_numeric($v));
+                    $stringIds  = array_filter($jaminanIds, fn($v) => !is_numeric($v) && !empty($v));
+                    if (!empty($numericIds)) {
+                        $jaminans = $ConstantsModel->whereIn('constants_id', $numericIds)->findAll();
+                        foreach ($jaminans as $j) {
+                            $jaminanNames[] = $j['category_name'];
+                        }
+                    }
+                    foreach ($stringIds as $s) {
+                        $jaminanNames[] = $s;
                     }
                 }
             }

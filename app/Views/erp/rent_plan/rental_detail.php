@@ -750,6 +750,10 @@
                                         <div class="lbl">Durasi</div>
                                         <div class="val"><?= $totalHari ?> hari</div>
                                     </div>
+                                    <div class="ov-item full">
+                                        <div class="lbl">Jaminan</div>
+                                        <div class="val"><?= !empty($jaminanNames) ? implode(', ', array_map('strtoupper', $jaminanNames)) : '-' ?></div>
+                                    </div>
                                     <?php if (!empty($rak_info)): ?>
                                     <?php
                                         $warnaMap = [
@@ -1429,7 +1433,14 @@
                                                 });
                                                 $sel.attr('name', tipe === 'pribadi' ? 'jaminan_pribadi[]' : 'jaminan_perusahaan[]');
                                                 if (preselect && preselect.length) {
-                                                    $sel.val(preselect);
+                                                    var mappedPreselect = preselect.map(function(val) {
+                                                        var matched = options.find(function(opt) {
+                                                            return String(opt.id) === String(val) || 
+                                                                   String(opt.text).trim().toLowerCase() === String(val).trim().toLowerCase();
+                                                        });
+                                                        return matched ? String(matched.id) : null;
+                                                    }).filter(Boolean);
+                                                    $sel.val(mappedPreselect);
                                                 }
                                                 $sel.trigger('change');
                                             }
@@ -1801,7 +1812,7 @@
                                 function initializeSelect2(isInitial = false) {
                                     const tenantType = $tenantType.val();
                                     const options = tenantType === 'pribadi' ? jaminanOptions.pribadi : jaminanOptions.perusahaan;
-                                    const minSelection = tenantType === 'pribadi' ? 3 : 1;
+                                    const minSelection = tenantType === 'pribadi' ? 2 : 1;
 
                                     $jaminanSelect.empty().select2({
                                         placeholder: `Pilih jaminan ${tenantType}`,
@@ -1815,16 +1826,20 @@
                                     $jaminanSelect.attr('name', tenantType === 'pribadi' ? 'jaminan_pribadi[]' : 'jaminan_perusahaan[]');
 
                                     if (isInitial) {
-                                        const validSelections = initialSelectedIds.filter(id =>
-                                            options.some(opt => String(opt.id) === String(id))
-                                        ).map(id => String(id));
-                                        $jaminanSelect.val(validSelections).trigger('change');
-                                    }
+                                         const validSelections = initialSelectedIds.map(id => {
+                                             const matchedOpt = options.find(opt => 
+                                                 String(opt.id) === String(id) || 
+                                                 String(opt.text).trim().toLowerCase() === String(id).trim().toLowerCase()
+                                             );
+                                             return matchedOpt ? String(matchedOpt.id) : null;
+                                         }).filter(Boolean);
+                                         $jaminanSelect.val(validSelections).trigger('change');
+                                     }
                                 }
 
                                 function validateSelection() {
                                     const tenantType = $tenantType.val();
-                                    const requiredMin = tenantType === 'pribadi' ? 3 : 1;
+                                    const requiredMin = tenantType === 'pribadi' ? 2 : 1;
                                     const selectedCount = $jaminanSelect.val()?.length || 0;
                                     const isValid = selectedCount >= requiredMin;
                                     const formGroup = $jaminanSelect.closest('.form-group');
@@ -1853,7 +1868,7 @@
                                     if (!validateSelection()) {
                                         e.preventDefault();
                                         alert($tenantType.val() === 'pribadi' ?
-                                            'Anda harus memilih minimal 3 jaminan pribadi' :
+                                            'Anda harus memilih minimal 2 jaminan pribadi' :
                                             'Anda harus memilih minimal 1 jaminan perusahaan');
                                     }
                                 });
