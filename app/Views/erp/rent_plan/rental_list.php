@@ -19,6 +19,14 @@ $_uinf   = $UsersModel->where('user_id', $usession['sup_user_id'])->first();
 $_isComp = ($_uinf['user_type'] ?? '') == 'company';
 $_isCli  = ($_uinf['user_type'] ?? '') === 'customer';
 
+// Load WhatsApp Bot config status
+$botConfigPath = FCPATH . '../../bot/bot_config.json';
+$bot_active = true;
+if (file_exists($botConfigPath)) {
+    $cfg = json_decode(file_get_contents($botConfigPath), true);
+    $bot_active = isset($cfg['bot_active']) ? (bool)$cfg['bot_active'] : true;
+}
+
 // Customer pakai RolesModel (ci_staff_roles), staff pakai staff_role_resource()
 if ($_isCli) {
     $RolesModel = new \App\Models\RolesModel();
@@ -282,7 +290,43 @@ $jaminan = $ConstantsModel
 </div>
 <?php endif; ?>
 
-
+<style>
+  /* WA Bot Toggle Custom Styles */
+  .wa-bot-toggle-container {
+    transition: all 0.3s ease;
+  }
+  .wa-bot-toggle-container:hover {
+    border-color: #cbd5e1 !important;
+    background: #ffffff !important;
+    box-shadow: 0 2px 5px rgba(0,0,0,0.08) !important;
+  }
+  .wa-bot-status-dot.active {
+    background-color: #10b981 !important;
+    box-shadow: 0 0 8px #10b981;
+  }
+  .wa-bot-status-dot.inactive {
+    background-color: #ef4444 !important;
+    box-shadow: 0 0 8px #ef4444;
+  }
+  .wa-slider:before {
+    position: absolute;
+    content: "";
+    height: 12px;
+    width: 12px;
+    left: 3px;
+    bottom: 3px;
+    background-color: white;
+    transition: .4s;
+    border-radius: 50%;
+    box-shadow: 0 1px 3px rgba(0,0,0,0.2);
+  }
+  input:checked + .wa-slider {
+    background-color: #10b981 !important;
+  }
+  input:checked + .wa-slider:before {
+    transform: translateX(16px);
+  }
+</style>
 
 <script>
   $(document).ready(function() {
@@ -300,6 +344,50 @@ $jaminan = $ConstantsModel
       if (selectedRentalId) {
         window.location.href = "<?= site_url('erp/rentals/delete/') ?>" + selectedRentalId;
       }
+    });
+
+    // Handle WA Bot toggle change
+    $(document).on('change', '#waBotToggle', function() {
+      var isChecked = $(this).is(':checked');
+      var statusDot = $('.wa-bot-status-dot');
+      var statusText = $('#waBotStatusText');
+      var csrfName = $('#csrf_wa_bot').attr('name');
+      var csrfHash = $('#csrf_wa_bot').val();
+
+      var postData = {};
+      postData[csrfName] = csrfHash;
+
+      // Temporarily disable the switch during AJAX request
+      $(this).prop('disabled', true);
+
+      $.ajax({
+        url: "<?= site_url('erp/bot-wa/toggle') ?>",
+        type: "POST",
+        dataType: "json",
+        data: postData,
+        success: function(response) {
+          $('#waBotToggle').prop('disabled', false);
+          if (response.success) {
+            if (response.bot_active) {
+              statusDot.removeClass('inactive').addClass('active');
+              statusText.text('Bot WA: Aktif');
+              toastr.success(response.message || 'Bot WA berhasil dinyalakan');
+            } else {
+              statusDot.removeClass('active').addClass('inactive');
+              statusText.text('Bot WA: Nonaktif');
+              toastr.warning(response.message || 'Bot WA berhasil dimatikan');
+            }
+          } else {
+            // Revert toggle switch state
+            $('#waBotToggle').prop('checked', !isChecked);
+            toastr.error(response.error || 'Gagal mengubah status Bot WA');
+          }
+        },
+        error: function() {
+          $('#waBotToggle').prop('disabled', false).prop('checked', !isChecked);
+          toastr.error('Terjadi kesalahan koneksi saat memproses permintaan');
+        }
+      });
     });
   });
 </script>
@@ -343,7 +431,21 @@ $jaminan = $ConstantsModel
           </a> 
         </li>
       </ul>
-      <div class="nav-item nav-grid f-view"> 
+      <div class="nav-item nav-grid f-view" style="display: inline-flex; align-items: center; gap: 12px; float: right;"> 
+        <?php if ($_isComp): ?>
+          <div class="wa-bot-toggle-container d-inline-flex align-items-center" style="gap: 8px; background: rgba(255, 255, 255, 0.85); padding: 5px 12px; border-radius: 20px; border: 1px solid #e2e8f0; box-shadow: 0 1px 3px rgba(0,0,0,0.05);">
+            <span class="wa-bot-label" style="font-size: 11px; font-weight: 600; color: #475569; display: flex; align-items: center; gap: 6px; user-select: none;">
+              <span class="wa-bot-status-dot <?= $bot_active ? 'active' : 'inactive' ?>" style="width: 7px; height: 7px; border-radius: 50%; display: inline-block; transition: all 0.3s ease;"></span>
+              <span id="waBotStatusText">Bot WA: <?= $bot_active ? 'Aktif' : 'Nonaktif' ?></span>
+            </span>
+            <label class="wa-switch" style="position: relative; display: inline-block; width: 34px; height: 18px; margin: 0; cursor: pointer;">
+              <input type="checkbox" id="waBotToggle" <?= $bot_active ? 'checked' : '' ?> style="opacity: 0; width: 0; height: 0;">
+              <span class="wa-slider" style="position: absolute; cursor: pointer; top: 0; left: 0; right: 0; bottom: 0; background-color: #cbd5e1; transition: .4s; border-radius: 34px;"></span>
+            </label>
+            <input type="hidden" id="csrf_wa_bot" name="<?= csrf_token() ?>" value="<?= csrf_hash() ?>" />
+          </div>
+        <?php endif; ?>
+
         <span class="m-r-15"><?= lang('Projects.xin_view_mode'); ?>:</span> 
         <a href="<?= site_url('erp/rentals-list'); ?>" class="btn btn-sm waves-effect waves-light btn-primary btn-icon m-0" data-toggle="tooltip" data-placement="top" title="<?= lang('Projects.xin_list_view'); ?>"> 
           <i class="fas fa-list-ul"></i> 
