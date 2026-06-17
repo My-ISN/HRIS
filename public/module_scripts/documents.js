@@ -24,10 +24,11 @@ $(document).ready(function () {
       $('[data-toggle="tooltip"]').tooltip();
     },
   });
-  /* Add data */ /*Form Submit*/ $("#system_document").submit(function (e) {
+
+  /* Add data */
+  $("#system_document").submit(function (e) {
     var fd = new FormData(this);
-    var obj = $(this),
-      action = obj.attr("name");
+    var obj = $(this), action = obj.attr("name");
     fd.append("is_ajax", 1);
     fd.append("type", "add_record");
     fd.append("form", action);
@@ -60,7 +61,7 @@ $(document).ready(function () {
             toastr.success(JSON.result);
           }, true);
           $('input[name="csrf_token"]').val(JSON.csrf_hash);
-          $("#system_document")[0].reset(); // To reset form fields
+          $("#system_document")[0].reset();
           $(".add-form").removeClass("show");
           Ladda.stopAll();
         }
@@ -72,6 +73,7 @@ $(document).ready(function () {
       },
     });
   });
+
   // get department files
   $(".department-file").click(function () {
     var dep_id = $(this).data("department-id");
@@ -100,12 +102,11 @@ $(document).ready(function () {
       },
     });
   });
+
   /* Delete data */
   $("#delete_record").submit(function (e) {
-    /*Form Submit*/
     e.preventDefault();
-    var obj = $(this),
-      action = obj.attr("name");
+    var obj = $(this), action = obj.attr("name");
     $.ajax({
       type: "POST",
       url: e.target.action,
@@ -145,40 +146,71 @@ $(document).ready(function () {
     });
   });
 
-  // Handler yang benar untuk elemen DataTables yang dinamis
+  // Handler untuk view-doc-btn
   $(document).on("click", ".view-doc-btn", function () {
     const docUrl = $(this).data("docurl");
     const docName = $(this).data("docname");
     const department = $(this).data("department");
     const description = $(this).data("description");
-    const hasFile = $(this).data("hasfile"); // ambil status file
+    const hasFile = $(this).data("hasfile");
 
     $("#doc-department").text(department || "-");
     $("#doc-name").text(docName || "-");
-    $("#doc-description").text(description || "-");
-    $("#viewModalLabel").text(`Dokumen: ${docName}`);
+    $("#viewModalLabel").text("Dokumen: " + docName);
 
-    let contentHtml = "";
+    // Decode HTML entities (bisa triple-encoded dari DB)
+    function decodeHTMLEntities(str) {
+      var el = document.createElement("div");
+      var decoded = str;
+      for (var i = 0; i < 3; i++) {
+        el.innerHTML = decoded;
+        var next = el.textContent || el.innerText || "";
+        if (next === decoded) break;
+        decoded = next;
+      }
+      return decoded;
+    }
 
-    if (hasFile === "yes") {
-      const fileExt = docUrl.split(".").pop().toLowerCase();
-      const docType = ["jpg", "jpeg", "png", "gif"].includes(fileExt) ? "img" : "doc";
+    // Render description sebagai HTML
+    var decodedDesc = decodeHTMLEntities(description || "");
+    $("#doc-description").html(decodedDesc).css({
+      "max-height": "400px",
+      "overflow-y": "auto",
+      "padding": "12px",
+      "border": "1px solid #e9ecef",
+      "border-radius": "6px",
+      "background": "#fafafa",
+      "margin-top": "10px"
+    });
 
-      if (docType === "img") {
-        contentHtml = `<img src="${docUrl}" class="img-fluid" alt="Preview Dokumen">`;
+    // Preview file dengan loading indicator
+    var contentHtml = "";
+    if (hasFile === "yes" && docUrl) {
+      var urlPart = docUrl.split("?")[0].split("#")[0];
+      var lastDot = urlPart.lastIndexOf(".");
+      var ext = lastDot !== -1 ? urlPart.substring(lastDot + 1).toLowerCase().trim() : "";
+
+      var loadingHtml = '<div style="text-align:center;padding:30px;"><div style="border:4px solid #f3f3f3;border-top:4px solid #5e72e4;border-radius:50%;width:40px;height:40px;animation:spin 1s linear infinite;margin:0 auto;"></div><p class="mt-3 text-muted">Memuat dokumen...</p></div><style>@keyframes spin{0%{transform:rotate(0deg)}100%{transform:rotate(360deg)}}</style>';
+
+      if (["jpg","jpeg","png","gif","webp"].includes(ext)) {
+        contentHtml = '<div class="loading-indicator">' + loadingHtml + '</div><img src="' + docUrl + '" style="max-width:100%;display:none;border-radius:8px;" onload="this.previousElementSibling.remove();this.style.display=\'block\'">';
+      } else if (ext === "pdf") {
+        contentHtml = loadingHtml + '<iframe src="' + docUrl + '" width="100%" height="500px" style="border:none;border-radius:8px;display:none;" onload="this.previousElementSibling.remove();this.style.display=\'block\';"></iframe>';
+      } else if (["xls","xlsx","doc","docx"].includes(ext)) {
+        var officeUrl = "https://view.officeapps.live.com/op/embed.aspx?src=" + encodeURIComponent(docUrl);
+        contentHtml = loadingHtml + '<iframe src="' + officeUrl + '" width="100%" height="500px" style="border:none;border-radius:8px;display:none;" onload="this.previousElementSibling.remove();this.style.display=\'block\';"></iframe>';
       } else {
-        const gview = `https://docs.google.com/viewer?url=${encodeURIComponent(docUrl)}&embedded=true`;
-        contentHtml = `<iframe src="${gview}" style="width:100%;height:70vh;" frameborder="0"></iframe>`;
+        contentHtml = '<div class="alert alert-info">File: <strong>' + urlPart.split("/").pop() + '</strong> <a href="' + docUrl + '" target="_blank" class="btn btn-sm btn-primary ml-2"><i class="fa fa-download"></i> Download</a></div>';
       }
     } else {
-      contentHtml = `<div class="text-muted text-center p-4">📂 Dokumen belum tersedia atau belum diunggah.</div>`;
+      contentHtml = '<div class="text-muted text-center p-4"><i class="feather icon-folder" style="font-size:32px;"></i><p class="mt-2">Dokumen belum tersedia atau belum diunggah.</p></div>';
     }
 
     $("#doc-view-content").html(contentHtml);
     $("#viewModal").modal("show");
   });
-  // }
 });
+
 $(document).on("click", ".delete", function () {
   $("input[name=_token]").val($(this).data("record-id"));
   $("#delete_record").attr("action", main_url + "documents/delete_document");

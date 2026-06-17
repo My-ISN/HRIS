@@ -945,7 +945,7 @@
                                                 class="form-control"
                                                 name="<?= $rental['jenis_sewa'] === 'pribadi' ? 'nik_pribadi' : 'npwp' ?>"
                                                 id="edit_identitas_input"
-                                                type="text"
+                                                type="<?= $rental['jenis_sewa'] === 'pribadi' ? 'number' : 'text' ?>"
                                                 value="<?= esc($rental['jenis_sewa'] === 'pribadi' ? $rental['nik_pribadi'] : $rental['npwp']) ?>"
                                                 <?= $rental['jenis_sewa'] === 'pribadi'
                                                     ? 'maxlength="16" inputmode="numeric" pattern="\\d*" oninput="this.value = this.value.replace(/\\D/g, \'\').slice(0, 16);" placeholder="Masukkan 16 digit NIK"'

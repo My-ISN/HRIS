@@ -187,7 +187,7 @@ if (($user_info['user_type'] ?? '') === 'superadmin' || ($user_info['user_type']
           <?php if (in_array('rent_plan', staff_role_resource()) || $user_info['user_type'] == 'company'): ?><li class="pc-item"><a class="pc-link" href="<?= site_url('erp/diskon'); ?>"><span class="pc-micon"><i data-feather="tag"></i></span><span class="pc-mtext">Diskon</span></a></li><?php endif; ?>
           <?php if (in_array('rent_plan', staff_role_resource()) || $user_info['user_type'] == 'company'): ?><li class="pc-item"><a class="pc-link" href="<?= site_url('erp/rak'); ?>"><span class="pc-micon"><i data-feather="archive"></i></span><span class="pc-mtext">Rak Dokumen</span></a></li><?php endif; ?>
           <li class="pc-item"><a class="pc-link" href="<?= site_url('erp/accessories'); ?>"><span class="pc-micon"><i data-feather="headphones"></i></span><span class="pc-mtext">Aksesoris</span></a></li>
-          <?php if ($user_info['user_type'] == 'company' || $user_info['user_type'] == 'superadmin' || in_array('rent_plan', staff_role_resource())): ?>
+          <?php if (in_array('rent_plan', staff_role_resource()) || $user_info['user_type'] == 'company'): ?>
           <li class="pc-item"><a class="pc-link" href="<?= site_url('erp/inventory/source_graph'); ?>"><span class="pc-micon"><i data-feather="bar-chart-2"></i></span><span class="pc-mtext">Grafik Iklan</span></a></li>
           <?php endif; ?>
           <li class="pc-item pc-hasmenu">
