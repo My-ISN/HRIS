@@ -252,6 +252,7 @@
     
     .note-resizebar { display: none !important; }
     .note-status-output { display: none !important; }
+    .note-statusbar { display: none !important; }
 
     /* ---- Modal Styling ---- */
     #keep-app .modal-container { max-height: 300px; overflow-y: auto; }
@@ -264,7 +265,7 @@
         font-weight: 500;
         line-height: 1.5rem;
         border: 0;
-        border-bottom: 1px solid #f0f0f0;
+        border-bottom: none;
     }
     #keep-app .modal-text {
         width: 100%;
@@ -423,13 +424,15 @@
         justify-content: flex-start;
     }
     #keep-app .modal-close-button {
-        position: absolute;
-        top: 10px;
-        right: 15px;
         font-size: 24px;
         font-weight: bold;
         color: #888;
         cursor: pointer;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        line-height: 1;
+        margin-top: -4px;
     }
     #keep-app .modal-close-button:hover { color: #000; }
     #keep-app .modal.open-modal {
@@ -661,6 +664,78 @@
     /* Smooth color transition on note */
     #keep-app .note { transition: background 0.25s ease; }
 
+    /* Modal Header Actions */
+    #keep-app .modal-header-actions {
+        position: absolute;
+        top: 12px;
+        right: 15px;
+        display: flex;
+        align-items: center;
+        gap: 15px;
+        z-index: 10;
+    }
+    #keep-app .modal-fullscreen-button {
+        color: #888;
+        cursor: pointer;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        transition: color 0.2s;
+        line-height: 1;
+    }
+    #keep-app .modal-fullscreen-button:hover {
+        color: #000;
+    }
+    #keep-app .modal-fullscreen-button svg {
+        width: 18px;
+        height: 18px;
+    }
+
+    #keep-app .modal-content.fullscreen {
+        width: 90vw !important;
+        height: 85vh !important;
+        max-width: 900px !important;
+        max-height: 85vh !important;
+        top: 50% !important;
+        left: 50% !important;
+        transform: translate(-50%, -50%) !important;
+        border-radius: 0.75rem !important;
+        padding: 1.5rem 2rem !important;
+        box-sizing: border-box;
+        box-shadow: 0 12px 36px rgba(0, 0, 0, 0.25) !important;
+    }
+    #keep-app .modal-content.fullscreen .modal-container {
+        max-height: none !important;
+        height: auto !important;
+        flex-grow: 1 !important;
+        display: flex !important;
+        flex-direction: column !important;
+    }
+    #keep-app .modal-content.fullscreen #scrollable-inputs {
+        max-height: none !important;
+        height: auto !important;
+        display: flex !important;
+        flex-direction: column !important;
+        flex-grow: 1 !important;
+        overflow-y: visible !important;
+    }
+    #keep-app .modal-content.fullscreen .note-editor.note-frame {
+        display: flex !important;
+        flex-direction: column !important;
+        flex-grow: 1 !important;
+        height: auto !important;
+    }
+    #keep-app .modal-content.fullscreen .note-editing-area {
+        display: flex !important;
+        flex-direction: column !important;
+        flex-grow: 1 !important;
+    }
+    #keep-app .modal-content.fullscreen .note-editable {
+        flex-grow: 1 !important;
+        height: auto !important;
+        overflow-y: auto !important;
+    }
+
 </style>
 
 <body>
@@ -671,7 +746,12 @@
 
             <div class="modals" id="edit-modal" style="z-index: 9999;">
                 <div class="modal-content">
-                    <span class="modal-close-button" id="modal-close">&times;</span>
+                    <div class="modal-header-actions">
+                        <span class="modal-fullscreen-button" id="modal-fullscreen" title="Fullscreen">
+                            <i data-feather="maximize-2"></i>
+                        </span>
+                        <span class="modal-close-button" id="modal-close">&times;</span>
+                    </div>
                     <div class="modal-container">
                         <div id="scrollable-inputs">
                             <input type="hidden" name="<?= csrf_token() ?>" id="csrf_token" value="<?= csrf_hash() ?>" />
@@ -956,10 +1036,37 @@ document.addEventListener('DOMContentLoaded', () => {
         });
     });
 
-    // CLOSE MODAL
-    modalClose.addEventListener('click', () => { modal.classList.remove('open-modal'); });
+    // CLOSE MODAL & FULLSCREEN TOGGLE
+    const modalContent = modal.querySelector('.modal-content');
+    const modalFullscreenBtn = document.getElementById('modal-fullscreen');
+
+    modalFullscreenBtn.addEventListener('click', function() {
+        const isFullscreen = modalContent.classList.toggle('fullscreen');
+        if (isFullscreen) {
+            modalFullscreenBtn.innerHTML = '<i data-feather="minimize-2"></i>';
+            modalFullscreenBtn.title = "Exit Fullscreen";
+        } else {
+            modalFullscreenBtn.innerHTML = '<i data-feather="maximize-2"></i>';
+            modalFullscreenBtn.title = "Fullscreen";
+        }
+        feather.replace();
+    });
+
+    modalClose.addEventListener('click', () => { 
+        modal.classList.remove('open-modal'); 
+        modalContent.classList.remove('fullscreen');
+        modalFullscreenBtn.innerHTML = '<i data-feather="maximize-2"></i>';
+        modalFullscreenBtn.title = "Fullscreen";
+        feather.replace();
+    });
     window.addEventListener('click', (e) => {
-        if (e.target === modal) modal.classList.remove('open-modal');
+        if (e.target === modal) {
+            modal.classList.remove('open-modal');
+            modalContent.classList.remove('fullscreen');
+            modalFullscreenBtn.innerHTML = '<i data-feather="maximize-2"></i>';
+            modalFullscreenBtn.title = "Fullscreen";
+            feather.replace();
+        }
     });
 
     // =====================
