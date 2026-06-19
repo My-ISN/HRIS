@@ -1740,8 +1740,12 @@
                                         <div class="card-body d-flex flex-column justify-content-between">
                                             <div>
                                                 <h6 class="card-title font-weight-bold"><?= $label ?></h6>
-                                                <?php if (!empty($file)): ?>
-                                                    <img src="<?= base_url('uploads/rentals/' . esc($file)) ?>"
+                                                <?php if (!empty($file)):
+                                                    $url = (strpos($file, 'writable/') === 0 || strpos($file, 'uploads/') === 0) 
+                                                        ? base_url($file) 
+                                                        : base_url('uploads/rentals/' . $file);
+                                                ?>
+                                                    <img src="<?= esc($url, 'attr') ?>"
                                                         alt="<?= esc($label) ?> Image"
                                                         class="img-fluid rounded mb-3 w-100"
                                                         style="max-height: 250px; object-fit: contain; border: 1px solid #ddd;">
@@ -1751,7 +1755,7 @@
                                             </div>
                                             <?php if (!empty($file)): ?>
                                                 <button type="button"
-                                                    data-src="<?= base_url('uploads/rentals/' . esc($file)) ?>"
+                                                    data-src="<?= esc($url, 'attr') ?>"
                                                     class="btn btn-outline-primary btn-sm mt-auto view-full-size">
                                                     Lihat Full Size
                                                 </button>

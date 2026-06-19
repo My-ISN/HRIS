@@ -328,4 +328,30 @@ class RentalPublic extends BaseController
             ]);
         }
     }
+
+    public function serveFile($folder, $filename)
+    {
+        $session = \Config\Services::session();
+        $usession = $session->get('sup_username');
+        if (!$usession) {
+            return $this->response->setStatusCode(403)->setBody('Access Denied');
+        }
+
+        // Sanitize folder and filename to prevent directory traversal
+        $folder = str_replace(['..', '/', '\\'], '', $folder);
+        $filename = str_replace(['..', '/', '\\'], '', $filename);
+
+        $path = WRITEPATH . 'uploads/' . $folder . '/' . $filename;
+        if (empty($folder) || empty($filename) || !file_exists($path)) {
+            throw \CodeIgniter\Exceptions\PageNotFoundException::forPageNotFound();
+        }
+
+        $mimeType = mime_content_type($path);
+        
+        return $this->response
+            ->setHeader('Content-Type', $mimeType)
+            ->setHeader('Content-Disposition', 'inline; filename="' . $filename . '"')
+            ->setBody(file_get_contents($path));
+    }
 }
+

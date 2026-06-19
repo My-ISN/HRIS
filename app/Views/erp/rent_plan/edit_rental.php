@@ -880,9 +880,15 @@ $(document).ready(function() {
       
       let existingHtml = '';
       if (hasExisting) {
+        let viewUrl = '';
+        if (existing.indexOf('writable/') === 0 || existing.indexOf('uploads/') === 0) {
+          viewUrl = '<?= base_url() ?>' + '/' + existing;
+        } else {
+          viewUrl = '<?= base_url('uploads/rentals/') ?>/' + existing;
+        }
         existingHtml = `
           <div class="mb-1">
-            <a href="<?= base_url('uploads/rentals/') ?>/${existing}" target="_blank" class="btn btn-xs btn-outline-info py-0" style="font-size:10px;">
+            <a href="${viewUrl}" target="_blank" class="btn btn-xs btn-outline-info py-0" style="font-size:10px;">
               <i class="fas fa-eye"></i> Lihat Lama
             </a>
           </div>

@@ -861,36 +861,39 @@ $user_info = $UsersModel->where('user_id', $usession['sup_user_id'])->first();
                                 $hasGdrive = !empty($gdriveId);
                                 $hasLocal  = !empty($file);
                                 $ext2      = $hasLocal ? strtolower(pathinfo($file, PATHINFO_EXTENSION)) : '';
-                                $localUrl  = $hasLocal ? $baseRentals2 . $file : '';
+                                
+                                $localUrl  = '';
+                                if ($hasLocal) {
+                                    if (strpos($file, 'writable/') === 0 || strpos($file, 'uploads/') === 0) {
+                                        $localUrl = base_url($file);
+                                    } else {
+                                        $localUrl = base_url('uploads/rentals/' . $file);
+                                    }
+                                }
                                 $gdrivePreview = $hasGdrive ? 'https://drive.google.com/file/d/' . esc($gdriveId, 'attr') . '/preview' : '';
                                 $gdriveView    = $hasGdrive ? 'https://drive.google.com/file/d/' . esc($gdriveId, 'attr') . '/view' : '';
 
-                                if ($hasGdrive) {
+                                if ($hasLocal) {
+                                    $viewUrl = $localUrl;
+                                    $isFrame = ($ext2 === 'pdf');
+                                    $downloadUrl = $localUrl;
+                                } elseif ($hasGdrive) {
                                     $viewUrl = $gdrivePreview;
                                     $isFrame = true;
                                     $downloadUrl = $gdriveView;
                                 } else {
-                                    $viewUrl = $localUrl;
-                                    $isFrame = ($ext2 === 'pdf');
-                                    $downloadUrl = $localUrl;
+                                    $viewUrl = '';
+                                    $isFrame = false;
+                                    $downloadUrl = '';
                                 }
                             ?>
                                 <div class="col-md-4 mb-3">
                                     <div style="border:1px solid #e9ecef;border-radius:10px;overflow:hidden;">
                                         <div style="background:#f8fafc;padding:8px 14px;border-bottom:1px solid #e9ecef;display:flex;align-items:center;justify-content:space-between;">
-                                            <span style="font-weight:700;font-size:12px;"><?= $label ?></span>
+                                            <span style="font-weight:700;font-size:12px;"><?= esc($label) ?></span>
                                         </div>
                                         <div style="height:200px;background:#f8fafc;display:flex;align-items:center;justify-content:center;overflow:hidden;position:relative;">
-                                            <?php if ($hasGdrive): ?>
-                                                <div style="width:100%;height:100%;position:relative;overflow:hidden;cursor:pointer;"
-                                                    onclick="viewDocument('<?= esc($viewUrl, 'js') ?>', '<?= esc($label, 'js') ?>', true)">
-                                                    <iframe src="<?= $gdrivePreview ?>"
-                                                        style="width:100%;height:320px;border:none;margin-top:-60px;pointer-events:none;"
-                                                        scrolling="no">
-                                                    </iframe>
-                                                    <div style="position:absolute;inset:0;z-index:2;background:transparent;"></div>
-                                                </div>
-                                            <?php elseif ($hasLocal && in_array($ext2, $imgExts2)): ?>
+                                            <?php if ($hasLocal && in_array($ext2, $imgExts2)): ?>
                                                 <img src="<?= esc($localUrl, 'attr') ?>"
                                                     style="width:100%;height:100%;object-fit:cover;cursor:pointer;"
                                                     onclick="viewDocument('<?= esc($viewUrl, 'js') ?>', '<?= esc($label, 'js') ?>', <?= $isFrame ? 'true' : 'false' ?>)"
@@ -903,7 +906,16 @@ $user_info = $UsersModel->where('user_id', $usession['sup_user_id'])->first();
                                                 <div style="text-align:center;color:#ff4d4d;cursor:pointer;width:100%;height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;"
                                                     onclick="viewDocument('<?= esc($viewUrl, 'js') ?>', '<?= esc($label, 'js') ?>', true)">
                                                     <i class="feather icon-file-text" style="font-size:3rem;"></i>
-                                                    <p style="font-size:11px;margin-top:6px;font-weight:600;">File PDF</p>
+                                                    <p style="font-size:11px;margin-top:6px;font-weight:600;">File PDF (Local)</p>
+                                                </div>
+                                            <?php elseif ($hasGdrive): ?>
+                                                <div style="width:100%;height:100%;position:relative;overflow:hidden;cursor:pointer;"
+                                                    onclick="viewDocument('<?= esc($viewUrl, 'js') ?>', '<?= esc($label, 'js') ?>', true)">
+                                                    <iframe src="<?= $gdrivePreview ?>"
+                                                        style="width:100%;height:320px;border:none;margin-top:-60px;pointer-events:none;"
+                                                        scrolling="no">
+                                                    </iframe>
+                                                    <div style="position:absolute;inset:0;z-index:2;background:transparent;"></div>
                                                 </div>
                                             <?php else: ?>
                                                 <div style="text-align:center;color:#94a3b8;display:flex;flex-direction:column;align-items:center;justify-content:center;">
@@ -913,16 +925,16 @@ $user_info = $UsersModel->where('user_id', $usession['sup_user_id'])->first();
                                             <?php endif; ?>
                                         </div>
                                         <div style="padding:8px;border-top:1px solid #e9ecef;display:flex;gap:6px;justify-content:flex-end;">
-                                            <?php if ($hasGdrive || $hasLocal): ?>
+                                            <?php if ($hasLocal || $hasGdrive): ?>
                                                 <button type="button"
                                                     class="btn btn-sm btn-outline-primary"
                                                     style="font-size:11px;"
-                                                    onclick="viewDocument('<?= esc($viewUrl, 'js') ?>', '<?= esc($label, 'js') ?>', <?= ($hasGdrive || $isFrame) ? 'true' : 'false' ?>)">
+                                                    onclick="viewDocument('<?= esc($viewUrl, 'js') ?>', '<?= esc($label, 'js') ?>', <?= $isFrame ? 'true' : 'false' ?>)">
                                                     <i class="feather icon-eye"></i> Lihat
                                                 </button>
                                                 <a href="<?= esc($downloadUrl, 'attr') ?>"
                                                     target="_blank"
-                                                    <?= !$hasGdrive ? 'download' : '' ?>
+                                                    <?= $hasLocal ? 'download' : '' ?>
                                                     class="btn btn-sm btn-outline-secondary"
                                                     style="font-size:11px;">
                                                     <i class="feather icon-download"></i> Download
@@ -939,13 +951,18 @@ $user_info = $UsersModel->where('user_id', $usession['sup_user_id'])->first();
                             $fotoPengembalianGdrive = $rental['gdrive_foto_pengembalian_id'] ?? '';
                             $hasFotoPengembalian = !empty($fotoPengembalian) || !empty($fotoPengembalianGdrive);
                             if ($hasFotoPengembalian):
-                                $fpPreview = !empty($fotoPengembalianGdrive)
-                                    ? 'https://drive.google.com/file/d/' . esc($fotoPengembalianGdrive, 'attr') . '/preview'
-                                    : $baseRentals2 . $fotoPengembalian;
-                                $fpView = !empty($fotoPengembalianGdrive)
-                                    ? 'https://drive.google.com/file/d/' . esc($fotoPengembalianGdrive, 'attr') . '/view'
-                                    : $baseRentals2 . $fotoPengembalian;
-                                $fpIsFrame = !empty($fotoPengembalianGdrive);
+                                $fpHasLocal = !empty($fotoPengembalian);
+                                $fpLocalUrl = $fpHasLocal ? $baseRentals2 . $fotoPengembalian : '';
+                                
+                                if ($fpHasLocal) {
+                                    $fpPreview = $fpLocalUrl;
+                                    $fpView    = $fpLocalUrl;
+                                    $fpIsFrame = false;
+                                } else {
+                                    $fpPreview = 'https://drive.google.com/file/d/' . esc($fotoPengembalianGdrive, 'attr') . '/preview';
+                                    $fpView    = 'https://drive.google.com/file/d/' . esc($fotoPengembalianGdrive, 'attr') . '/view';
+                                    $fpIsFrame = true;
+                                }
                             ?>
                             <div class="col-md-4 mb-3">
                                 <div style="border:2px solid #fd7e14;border-radius:10px;overflow:hidden;">
@@ -953,15 +970,15 @@ $user_info = $UsersModel->where('user_id', $usession['sup_user_id'])->first();
                                         <span style="font-weight:700;font-size:12px;color:#fd7e14;"><i class="feather icon-camera mr-1"></i> Foto Pengembalian Client</span>
                                     </div>
                                     <div style="height:200px;background:#fff8f0;display:flex;align-items:center;justify-content:center;overflow:hidden;position:relative;">
-                                        <?php if (!empty($fotoPengembalianGdrive)): ?>
+                                        <?php if ($fpHasLocal): ?>
+                                            <img src="<?= esc($fpLocalUrl, 'attr') ?>" style="width:100%;height:100%;object-fit:cover;cursor:pointer;"
+                                                onclick="viewDocument('<?= esc($fpLocalUrl,'js') ?>', 'Foto Pengembalian Client', false)">
+                                        <?php elseif (!empty($fotoPengembalianGdrive)): ?>
                                             <div style="width:100%;height:100%;position:relative;overflow:hidden;cursor:pointer;"
                                                 onclick="viewDocument('<?= esc($fpPreview,'js') ?>', 'Foto Pengembalian Client', true)">
                                                 <iframe src="<?= $fpPreview ?>" style="width:100%;height:320px;border:none;margin-top:-60px;pointer-events:none;" scrolling="no"></iframe>
                                                 <div style="position:absolute;inset:0;z-index:2;background:transparent;"></div>
                                             </div>
-                                        <?php elseif (!empty($fotoPengembalian)): ?>
-                                            <img src="<?= esc($baseRentals2 . $fotoPengembalian, 'attr') ?>" style="width:100%;height:100%;object-fit:cover;cursor:pointer;"
-                                                onclick="viewDocument('<?= esc($fpView,'js') ?>', 'Foto Pengembalian Client', false)">
                                         <?php endif; ?>
                                     </div>
                                     <div style="padding:8px;border-top:1px solid #fd7e14;display:flex;gap:6px;justify-content:flex-end;">
@@ -969,7 +986,7 @@ $user_info = $UsersModel->where('user_id', $usession['sup_user_id'])->first();
                                             onclick="viewDocument('<?= esc($fpPreview,'js') ?>', 'Foto Pengembalian Client', <?= $fpIsFrame ? 'true' : 'false' ?>)">
                                             <i class="feather icon-eye"></i> Lihat
                                         </button>
-                                        <a href="<?= esc($fpView,'attr') ?>" target="_blank" class="btn btn-sm btn-outline-secondary" style="font-size:11px;">
+                                        <a href="<?= esc($fpView,'attr') ?>" target="_blank" <?= $fpHasLocal ? 'download' : '' ?> class="btn btn-sm btn-outline-secondary" style="font-size:11px;">
                                             <i class="feather icon-download"></i> Download
                                         </a>
                                     </div>
@@ -983,13 +1000,18 @@ $user_info = $UsersModel->where('user_id', $usession['sup_user_id'])->first();
                             $fotoGudangGdrive = $rental['gdrive_foto_tiba_gudang_id'] ?? '';
                             $hasFotoGudang = !empty($fotoGudang) || !empty($fotoGudangGdrive);
                             if ($hasFotoGudang):
-                                $fgPreview = !empty($fotoGudangGdrive)
-                                    ? 'https://drive.google.com/file/d/' . esc($fotoGudangGdrive, 'attr') . '/preview'
-                                    : $baseRentals2 . $fotoGudang;
-                                $fgView = !empty($fotoGudangGdrive)
-                                    ? 'https://drive.google.com/file/d/' . esc($fotoGudangGdrive, 'attr') . '/view'
-                                    : $baseRentals2 . $fotoGudang;
-                                $fgIsFrame = !empty($fotoGudangGdrive);
+                                $fgHasLocal = !empty($fotoGudang);
+                                $fgLocalUrl = $fgHasLocal ? $baseRentals2 . $fotoGudang : '';
+                                
+                                if ($fgHasLocal) {
+                                    $fgPreview = $fgLocalUrl;
+                                    $fgView    = $fgLocalUrl;
+                                    $fgIsFrame = false;
+                                } else {
+                                    $fgPreview = 'https://drive.google.com/file/d/' . esc($fotoGudangGdrive, 'attr') . '/preview';
+                                    $fgView    = 'https://drive.google.com/file/d/' . esc($fotoGudangGdrive, 'attr') . '/view';
+                                    $fgIsFrame = true;
+                                }
                             ?>
                             <div class="col-md-4 mb-3">
                                 <div style="border:2px solid #17a2b8;border-radius:10px;overflow:hidden;">
@@ -997,15 +1019,15 @@ $user_info = $UsersModel->where('user_id', $usession['sup_user_id'])->first();
                                         <span style="font-weight:700;font-size:12px;color:#17a2b8;"><i class="feather icon-package mr-1"></i> Foto Tiba Gudang</span>
                                     </div>
                                     <div style="height:200px;background:#f0fafc;display:flex;align-items:center;justify-content:center;overflow:hidden;position:relative;">
-                                        <?php if (!empty($fotoGudangGdrive)): ?>
+                                        <?php if ($fgHasLocal): ?>
+                                            <img src="<?= esc($fgLocalUrl, 'attr') ?>" style="width:100%;height:100%;object-fit:cover;cursor:pointer;"
+                                                onclick="viewDocument('<?= esc($fgLocalUrl,'js') ?>', 'Foto Tiba Gudang', false)">
+                                        <?php elseif (!empty($fotoGudangGdrive)): ?>
                                             <div style="width:100%;height:100%;position:relative;overflow:hidden;cursor:pointer;"
                                                 onclick="viewDocument('<?= esc($fgPreview,'js') ?>', 'Foto Tiba Gudang', true)">
                                                 <iframe src="<?= $fgPreview ?>" style="width:100%;height:320px;border:none;margin-top:-60px;pointer-events:none;" scrolling="no"></iframe>
                                                 <div style="position:absolute;inset:0;z-index:2;background:transparent;"></div>
                                             </div>
-                                        <?php elseif (!empty($fotoGudang)): ?>
-                                            <img src="<?= esc($baseRentals2 . $fotoGudang, 'attr') ?>" style="width:100%;height:100%;object-fit:cover;cursor:pointer;"
-                                                onclick="viewDocument('<?= esc($fgView,'js') ?>', 'Foto Tiba Gudang', false)">
                                         <?php endif; ?>
                                     </div>
                                     <div style="padding:8px;border-top:1px solid #17a2b8;display:flex;gap:6px;justify-content:flex-end;">
@@ -1013,7 +1035,7 @@ $user_info = $UsersModel->where('user_id', $usession['sup_user_id'])->first();
                                             onclick="viewDocument('<?= esc($fgPreview,'js') ?>', 'Foto Tiba Gudang', <?= $fgIsFrame ? 'true' : 'false' ?>)">
                                             <i class="feather icon-eye"></i> Lihat
                                         </button>
-                                        <a href="<?= esc($fgView,'attr') ?>" target="_blank" class="btn btn-sm btn-outline-secondary" style="font-size:11px;">
+                                        <a href="<?= esc($fgView,'attr') ?>" target="_blank" <?= $fgHasLocal ? 'download' : '' ?> class="btn btn-sm btn-outline-secondary" style="font-size:11px;">
                                             <i class="feather icon-download"></i> Download
                                         </a>
                                     </div>

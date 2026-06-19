@@ -10,6 +10,8 @@ $routes = Services::routes();
 $routes->get('rental-public', 'RentalPublic::form', ['namespace' => 'App\\Controllers']);
 $routes->get('rental-public/form', 'RentalPublic::form', ['namespace' => 'App\\Controllers']);
 $routes->post('rental-public/submit', 'RentalPublic::submit', ['namespace' => 'App\\Controllers']);
+$routes->get('writable/uploads/(:any)/(:any)', 'RentalPublic::serveFile/$1/$2', ['namespace' => 'App\\Controllers']);
+
 
 // Load the system's routing file first, so that the app and ENVIRONMENT
 // can override as needed.
