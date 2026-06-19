@@ -2984,7 +2984,7 @@
         $file->move($uploadPath, $newName);
 
         // Upload ke Google Drive
-        $folderId        = !empty($rental['gdrive_folder_id']) ? $rental['gdrive_folder_id'] : '1ZtWAHeWbClS3yPHwtSN4_ivC4IXAIOGc';
+        $folderId        = '1ZtWAHeWbClS3yPHwtSN4_ivC4IXAIOGc';
         $gdriveFileName  = 'PENGEMBALIAN - ' . ($rental['invoice_number'] ?? 'R'.$id) . '.' . $file->getClientExtension();
         $gdriveFileId    = gdrive_upload_file($uploadPath . $newName, $gdriveFileName, $folderId);
 
@@ -3062,7 +3062,7 @@
         $file->move($uploadPath, $newName);
 
         // Upload ke Google Drive
-        $folderId        = !empty($rental['gdrive_folder_id']) ? $rental['gdrive_folder_id'] : '1ZtWAHeWbClS3yPHwtSN4_ivC4IXAIOGc';
+        $folderId        = '1ZtWAHeWbClS3yPHwtSN4_ivC4IXAIOGc';
         $gdriveFileName  = 'TIBA GUDANG - ' . ($rental['invoice_number'] ?? 'R'.$id) . '.' . $file->getClientExtension();
         $gdriveFileId    = gdrive_upload_file($uploadPath . $newName, $gdriveFileName, $folderId);
 

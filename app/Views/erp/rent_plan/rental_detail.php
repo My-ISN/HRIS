@@ -1,58 +1,3 @@
-    <?php
-
-    use CodeIgniter\I18n\Time;
-    use App\Models\SystemModel;
-    use App\Models\UsersModel;
-    use App\Models\TasksModel;
-    use App\Models\LanguageModel;
-    use App\Models\RentalModel;
-    use App\Models\ConstantsModel;
-    use App\Models\ProjectsModel;
-    use App\Models\TasknotesModel;
-    use App\Models\TaskfilesModel;
-    use App\Models\TrackgoalsModel;
-    use App\Models\TaskdiscussionModel;
-    use App\Models\ProductsssModel;
-
-    $SystemModel = new SystemModel();
-    $UsersModel = new UsersModel();
-    $TasksModel = new TasksModel();
-    $LanguageModel = new LanguageModel();
-    $ProjectsModel = new ProjectsModel();
-    $TasknotesModel = new TasknotesModel();
-    $ConstantsModel = new ConstantsModel();
-    $TaskfilesModel = new TaskfilesModel();
-    $RentalModel = new RentalModel();
-    $TrackgoalsModel = new TrackgoalsModel();
-    $TaskdiscussionModel = new TaskdiscussionModel();
-    $ProductsssModel = new ProductsssModel();
-
-    $session = \Config\Services::session();
-    $usession = $session->get('sup_username');
-    $router = service('router');
-    $request = \Config\Services::request();
-    $xin_system = $SystemModel->where('setting_id', 1)->first();
-    $user = $UsersModel->where('user_id', $usession['sup_user_id'])->first();
-    $locale = service('request')->getLocale();
-    $request = \Config\Services::request();
-
-    $segment_id = $request->uri->getSegment(3);
-    $task_id = udecode($segment_id);
-    $user_info  = $UsersModel->find($usession['sup_user_id']);
-    if (is_object($user_info)) $user_info = (array)$user_info;
-
-    // ── Permission block ──────────────────────────────────────────
-    $_isComp = ($user_info['user_type'] ?? '') === 'company';
-    $_isCli  = ($user_info['user_type'] ?? '') === 'customer';
-    if ($_isCli) {
-        $_rm = new \App\Models\RolesModel();
-        $_cr = $_rm->where('role_id', $user_info['user_role_id'])->first();
-        $_res = !empty($_cr['role_resources']) ? explode(',', $_cr['role_resources']) : [];
-    } else {
-        $_res = staff_role_resource();
-    }
-    $_canEdit      = $_isComp || in_array('rental3', $_res);
-    $_canExtend    = $_isComp || in_array('rental3', $_res);
 <?php
 
 use CodeIgniter\I18n\Time;
@@ -1078,16 +1023,6 @@ $user_info = $UsersModel->where('user_id', $usession['sup_user_id'])->first();
                         </div>
                     </div>
                 </div><!-- end pills-dokumen -->
-
-                <div class="tab-pane fade" id="pills-edit" role="tabpanel" aria-labelledby="pills-edit-tab">
-                    <form action="<?= site_url('erp/rentals/update/' . $rental['rental_id']) ?>" name="update_rental" id="update_rental_form" method="post" autocomplete="off" accept-charset="utf-8">
-                        <input type="hidden" name="csrf_token" value="<?= csrf_hash() ?>">
-                        <input type="hidden" name="rental_id" value="<?= esc($rental['rental_id']) ?>">
-
-                        <div class="card-body">
-                            <div class="row">
-                        </div>
-                    </div><!-- end pills-dokumen -->
 
                     <?php if (session('errors')): ?>
                         <div class="alert alert-danger">
@@ -2162,6 +2097,255 @@ $user_info = $UsersModel->where('user_id', $usession['sup_user_id'])->first();
                 history.replaceState(null, null, window.location.pathname);
             }
 
+        });
+    </script>
+
+    <!-- Modal Foto Pengembalian Client (Step 1) -->
+    <?php if ($_canFotoPengembalian): ?>
+    <div class="modal fade" id="modalFotoPengembalian" tabindex="-1" role="dialog">
+        <div class="modal-dialog modal-dialog-centered" role="document">
+            <div class="modal-content" style="border-radius:12px;overflow:hidden;">
+                <div class="modal-header" style="background:#fd7e14;border:none;padding:14px 20px;">
+                    <h5 class="modal-title" style="color:#fff;font-weight:700;">
+                        <i class="feather icon-camera mr-2"></i>Foto Pengembalian Client
+                    </h5>
+                    <button type="button" class="close" data-dismiss="modal" style="color:#fff;opacity:.8;"><span>&times;</span></button>
+                </div>
+                <form id="formFotoPengembalian" enctype="multipart/form-data">
+                    <?= csrf_field() ?>
+                    <div class="modal-body p-4">
+                        <div class="text-center mb-3">
+                            <p class="text-muted small">Ambil foto client bersama laptop yang dikembalikan sebagai bukti fisik.</p>
+                        </div>
+                        
+                        <div class="row text-center mb-3">
+                            <div class="col-6">
+                                <label class="btn btn-outline-warning btn-block py-3" style="cursor:pointer; border-radius:10px;">
+                                    <i class="feather icon-camera d-block mb-1" style="font-size: 20px;"></i>
+                                    <span>Gunakan Kamera</span>
+                                    <input type="file" name="foto_pengembalian_client" id="btnCaptureClient" accept="image/*" capture="environment" style="display:none;" onchange="previewFoto(this, 'previewClientContainer', 'previewClientImg')">
+                                </label>
+                            </div>
+                            <div class="col-6">
+                                <label class="btn btn-outline-secondary btn-block py-3" style="cursor:pointer; border-radius:10px;">
+                                    <i class="feather icon-image d-block mb-1" style="font-size: 20px;"></i>
+                                    <span>Pilih dari Galeri</span>
+                                    <input type="file" name="foto_pengembalian_client" id="btnUploadClient" accept="image/*" style="display:none;" onchange="previewFoto(this, 'previewClientContainer', 'previewClientImg')">
+                                </label>
+                            </div>
+                        </div>
+
+                        <div id="previewClientContainer" class="text-center p-2" style="display:none; border:2px dashed #fd7e14; border-radius:10px; background:#fffbf0;">
+                            <img id="previewClientImg" src="#" alt="Preview" style="max-width:100%; max-height:220px; object-fit:contain; border-radius:6px; box-shadow:0 4px 10px rgba(0,0,0,0.1);">
+                            <div class="mt-2">
+                                <small id="clientFileName" class="text-muted d-block"></small>
+                                <button type="button" class="btn btn-sm btn-link text-danger mt-1" onclick="clearPreview('btnCaptureClient', 'btnUploadClient', 'previewClientContainer', 'previewClientImg', 'clientFileName')">Hapus Foto</button>
+                            </div>
+                        </div>
+
+                        <div class="alert alert-info mt-3 mb-0" style="border-left: 4px solid #fd7e14; background: #fff8f0; color: #b45309; border-radius: 6px;">
+                            <i class="feather icon-info mr-1"></i> Setelah diupload, status sewa laptop ini akan otomatis berubah menjadi <strong>Pengembalian</strong>.
+                        </div>
+                    </div>
+                    <div class="modal-footer" style="background:#f8fafc; border-top:1px solid #e2e8f0;">
+                        <button type="button" class="btn btn-secondary" data-dismiss="modal">Batal</button>
+                        <button type="submit" id="btnSubmitClient" class="btn btn-warning text-white" disabled><i class="feather icon-upload mr-1"></i> Upload & Konfirmasi</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+    <?php endif; ?>
+
+    <!-- Modal Foto Tiba Gudang (Step 2) -->
+    <?php if ($_canFotoPengembalian): ?>
+    <div class="modal fade" id="modalFotoGudang" tabindex="-1" role="dialog">
+        <div class="modal-dialog modal-dialog-centered" role="document">
+            <div class="modal-content" style="border-radius:12px;overflow:hidden;">
+                <div class="modal-header" style="background:#17a2b8;border:none;padding:14px 20px;">
+                    <h5 class="modal-title" style="color:#fff;font-weight:700;">
+                        <i class="feather icon-package mr-2"></i>Foto Tiba Gudang
+                    </h5>
+                    <button type="button" class="close" data-dismiss="modal" style="color:#fff;opacity:.8;"><span>&times;</span></button>
+                </div>
+                <form id="formFotoGudang" enctype="multipart/form-data">
+                    <?= csrf_field() ?>
+                    <div class="modal-body p-4">
+                        <div class="text-center mb-3">
+                            <p class="text-muted small">Ambil foto laptop saat sudah sampai dan diterima di gudang sebagai bukti akhir.</p>
+                        </div>
+                        
+                        <div class="row text-center mb-3">
+                            <div class="col-6">
+                                <label class="btn btn-outline-info btn-block py-3" style="cursor:pointer; border-radius:10px;">
+                                    <i class="feather icon-camera d-block mb-1" style="font-size: 20px;"></i>
+                                    <span>Gunakan Kamera</span>
+                                    <input type="file" name="foto_tiba_gudang" id="btnCaptureGudang" accept="image/*" capture="environment" style="display:none;" onchange="previewFoto(this, 'previewGudangContainer', 'previewGudangImg')">
+                                </label>
+                            </div>
+                            <div class="col-6">
+                                <label class="btn btn-outline-secondary btn-block py-3" style="cursor:pointer; border-radius:10px;">
+                                    <i class="feather icon-image d-block mb-1" style="font-size: 20px;"></i>
+                                    <span>Pilih dari Galeri</span>
+                                    <input type="file" name="foto_tiba_gudang" id="btnUploadGudang" accept="image/*" style="display:none;" onchange="previewFoto(this, 'previewGudangContainer', 'previewGudangImg')">
+                                </label>
+                            </div>
+                        </div>
+
+                        <div id="previewGudangContainer" class="text-center p-2" style="display:none; border:2px dashed #17a2b8; border-radius:10px; background:#f0fcfd;">
+                            <img id="previewGudangImg" src="#" alt="Preview" style="max-width:100%; max-height:220px; object-fit:contain; border-radius:6px; box-shadow:0 4px 10px rgba(0,0,0,0.1);">
+                            <div class="mt-2">
+                                <small id="gudangFileName" class="text-muted d-block"></small>
+                                <button type="button" class="btn btn-sm btn-link text-danger mt-1" onclick="clearPreview('btnCaptureGudang', 'btnUploadGudang', 'previewGudangContainer', 'previewGudangImg', 'gudangFileName')">Hapus Foto</button>
+                            </div>
+                        </div>
+
+                        <div class="alert alert-info mt-3 mb-0" style="border-left: 4px solid #17a2b8; background: #f0fafc; color: #0891b2; border-radius: 6px;">
+                            <i class="feather icon-info mr-1"></i> Setelah diupload, status sewa laptop ini akan berubah menjadi <strong>Selesai</strong>.
+                        </div>
+                    </div>
+                    <div class="modal-footer" style="background:#f8fafc; border-top:1px solid #e2e8f0;">
+                        <button type="button" class="btn btn-secondary" data-dismiss="modal">Batal</button>
+                        <button type="submit" id="btnSubmitGudang" class="btn btn-info" disabled><i class="feather icon-check mr-1"></i> Konfirmasi Selesai</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+    <?php endif; ?>
+
+    <script>
+        function previewFoto(input, containerId, imgId) {
+            if (input.files && input.files[0]) {
+                var reader = new FileReader();
+                reader.onload = function(e) {
+                    $('#' + imgId).attr('src', e.target.result);
+                    $('#' + containerId).show();
+                    
+                    if (containerId === 'previewClientContainer') {
+                        $('#btnSubmitClient').prop('disabled', false);
+                        if (input.id === 'btnCaptureClient') {
+                            document.getElementById('btnUploadClient').value = "";
+                            $('#clientFileName').text("Kamera: " + input.files[0].name);
+                        } else {
+                            document.getElementById('btnCaptureClient').value = "";
+                            $('#clientFileName').text("Galeri: " + input.files[0].name);
+                        }
+                    } else if (containerId === 'previewGudangContainer') {
+                        $('#btnSubmitGudang').prop('disabled', false);
+                        if (input.id === 'btnCaptureGudang') {
+                            document.getElementById('btnUploadGudang').value = "";
+                            $('#gudangFileName').text("Kamera: " + input.files[0].name);
+                        } else {
+                            document.getElementById('btnCaptureGudang').value = "";
+                            $('#gudangFileName').text("Galeri: " + input.files[0].name);
+                        }
+                    }
+                };
+                reader.readAsDataURL(input.files[0]);
+            }
+        }
+
+        function clearPreview(captureId, uploadId, containerId, imgId, nameId) {
+            document.getElementById(captureId).value = "";
+            document.getElementById(uploadId).value = "";
+            $('#' + imgId).attr('src', '#');
+            $('#' + containerId).hide();
+            $('#' + nameId).text("");
+            
+            if (containerId === 'previewClientContainer') {
+                $('#btnSubmitClient').prop('disabled', true);
+            } else {
+                $('#btnSubmitGudang').prop('disabled', true);
+            }
+        }
+
+        $(document).ready(function() {
+            $('#formFotoPengembalian').on('submit', function(e) {
+                e.preventDefault();
+                var btn = $('#btnSubmitClient');
+                btn.prop('disabled', true).html('<i class="fas fa-spinner fa-spin mr-1"></i> Mengupload...');
+                
+                var formData = new FormData(this);
+                var fileCapture = document.getElementById('btnCaptureClient').files[0];
+                var fileUpload = document.getElementById('btnUploadClient').files[0];
+                var fileToSend = fileCapture || fileUpload;
+                
+                if (!fileToSend) {
+                    toastr.error('Silakan pilih atau ambil foto terlebih dahulu.');
+                    btn.prop('disabled', false).html('<i class="feather icon-upload mr-1"></i> Upload & Konfirmasi');
+                    return;
+                }
+                
+                formData.delete('foto_pengembalian_client');
+                formData.append('foto_pengembalian_client', fileToSend);
+
+                $.ajax({
+                    url: '<?= site_url("erp/rentals/upload-foto-pengembalian/" . $rental["rental_id"]) ?>',
+                    type: 'POST',
+                    data: formData,
+                    contentType: false,
+                    processData: false,
+                    success: function(res) {
+                        if (res.success) {
+                            toastr.success(res.message);
+                            setTimeout(function() {
+                                window.location.reload();
+                            }, 1500);
+                        } else {
+                            toastr.error(res.message || 'Terjadi kesalahan.');
+                            btn.prop('disabled', false).html('<i class="feather icon-upload mr-1"></i> Upload & Konfirmasi');
+                        }
+                    },
+                    error: function() {
+                        toastr.error('Koneksi server gagal.');
+                        btn.prop('disabled', false).html('<i class="feather icon-upload mr-1"></i> Upload & Konfirmasi');
+                    }
+                });
+            });
+
+            $('#formFotoGudang').on('submit', function(e) {
+                e.preventDefault();
+                var btn = $('#btnSubmitGudang');
+                btn.prop('disabled', true).html('<i class="fas fa-spinner fa-spin mr-1"></i> Mengupload...');
+                
+                var formData = new FormData(this);
+                var fileCapture = document.getElementById('btnCaptureGudang').files[0];
+                var fileUpload = document.getElementById('btnUploadGudang').files[0];
+                var fileToSend = fileCapture || fileUpload;
+                
+                if (!fileToSend) {
+                    toastr.error('Silakan pilih atau ambil foto terlebih dahulu.');
+                    btn.prop('disabled', false).html('<i class="feather icon-check mr-1"></i> Konfirmasi Selesai');
+                    return;
+                }
+                
+                formData.delete('foto_tiba_gudang');
+                formData.append('foto_tiba_gudang', fileToSend);
+
+                $.ajax({
+                    url: '<?= site_url("erp/rentals/upload-foto-gudang/" . $rental["rental_id"]) ?>',
+                    type: 'POST',
+                    data: formData,
+                    contentType: false,
+                    processData: false,
+                    success: function(res) {
+                        if (res.success) {
+                            toastr.success(res.message);
+                            setTimeout(function() {
+                                window.location.reload();
+                            }, 1500);
+                        } else {
+                            toastr.error(res.message || 'Terjadi kesalahan.');
+                            btn.prop('disabled', false).html('<i class="feather icon-check mr-1"></i> Konfirmasi Selesai');
+                        }
+                    },
+                    error: function() {
+                        toastr.error('Koneksi server gagal.');
+                        btn.prop('disabled', false).html('<i class="feather icon-check mr-1"></i> Konfirmasi Selesai');
+                    }
+                });
+            });
         });
     </script>
 
