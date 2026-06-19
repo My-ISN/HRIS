@@ -2927,4 +2927,161 @@
         $Return['csrf_hash'] = csrf_hash();
         return $this->response->setJSON($Return);
     }
+
+    // ─────────────────────────────────────────────────────────────────────────
+    // FOTO PENGEMBALIAN — Step 1: client mengembalikan laptop
+    // Status: aktif/confirmed/new → pengembalian
+    // ─────────────────────────────────────────────────────────────────────────
+    public function upload_foto_pengembalian($id)
+    {
+        helper(['gdrive_helper']);
+        $session     = \Config\Services::session();
+        $usession    = $session->get('sup_username');
+        $UsersModel  = new \App\Models\UsersModel();
+        $RentalModel = new \App\Models\RentalModel();
+
+        // Guard: harus login
+        if (!$session->has('sup_username')) {
+            return $this->response->setJSON(['success' => false, 'message' => 'Belum login.']);
+        }
+
+        $user_info = $UsersModel->find($usession['sup_user_id']);
+        $isComp    = ($user_info['user_type'] ?? '') === 'company';
+        $res       = staff_role_resource();
+        $canFoto   = $isComp || in_array('rental_det_foto_pengembalian', $res);
+
+        if (!$canFoto) {
+            return $this->response->setJSON(['success' => false, 'message' => 'Tidak punya izin untuk fitur ini.']);
+        }
+
+        $rental = $RentalModel->find($id);
+        if (!$rental) {
+            return $this->response->setJSON(['success' => false, 'message' => 'Data rental tidak ditemukan.']);
+        }
+
+        // Hanya bisa jika status masih aktif (new/pending/confirmed)
+        $allowedStatuses = ['new', 'pending', 'confirmed', 'aktif'];
+        if (!in_array($rental['status'], $allowedStatuses)) {
+            return $this->response->setJSON(['success' => false, 'message' => 'Status rental tidak valid untuk proses ini. Status saat ini: ' . $rental['status']]);
+        }
+
+        // Validasi file
+        $file = $this->request->getFile('foto_pengembalian_client');
+        if (!$file || !$file->isValid()) {
+            return $this->response->setJSON(['success' => false, 'message' => 'File foto tidak ditemukan atau tidak valid.']);
+        }
+        if ($file->getSize() > 5 * 1024 * 1024) {
+            return $this->response->setJSON(['success' => false, 'message' => 'Ukuran file maksimal 5MB.']);
+        }
+        $allowedTypes = ['image/jpeg', 'image/png', 'image/gif', 'image/webp'];
+        if (!in_array($file->getMimeType(), $allowedTypes)) {
+            return $this->response->setJSON(['success' => false, 'message' => 'Tipe file harus berupa gambar (jpg, png, gif, webp).']);
+        }
+
+        // Simpan file lokal
+        $uploadPath = FCPATH . 'uploads/rentals/';
+        $newName    = 'pengembalian_' . $id . '_' . time() . '.' . $file->getClientExtension();
+        $file->move($uploadPath, $newName);
+
+        // Upload ke Google Drive
+        $folderId        = !empty($rental['gdrive_folder_id']) ? $rental['gdrive_folder_id'] : '1ZtWAHeWbClS3yPHwtSN4_ivC4IXAIOGc';
+        $gdriveFileName  = 'PENGEMBALIAN - ' . ($rental['invoice_number'] ?? 'R'.$id) . '.' . $file->getClientExtension();
+        $gdriveFileId    = gdrive_upload_file($uploadPath . $newName, $gdriveFileName, $folderId);
+
+        // Update database
+        $updateData = [
+            'foto_pengembalian_client' => $newName,
+            'status'                   => 'pengembalian',
+        ];
+        if (!empty($gdriveFileId)) {
+            $updateData['gdrive_foto_pengembalian_id'] = $gdriveFileId;
+        }
+        $RentalModel->update($id, $updateData);
+
+        log_message('info', '[FotoPengembalian] rental_id=' . $id . ' file=' . $newName . ' gdrive=' . ($gdriveFileId ?? 'GAGAL'));
+
+        return $this->response->setJSON([
+            'success'  => true,
+            'message'  => 'Foto pengembalian berhasil diupload. Status rental berubah menjadi Pengembalian.',
+            'gdrive_id'=> $gdriveFileId ?? '',
+        ]);
+    }
+
+    // ─────────────────────────────────────────────────────────────────────────
+    // FOTO TIBA GUDANG — Step 2: laptop sudah tiba di gudang
+    // Status: pengembalian → selesai (completed)
+    // ─────────────────────────────────────────────────────────────────────────
+    public function upload_foto_gudang($id)
+    {
+        helper(['gdrive_helper']);
+        $session     = \Config\Services::session();
+        $usession    = $session->get('sup_username');
+        $UsersModel  = new \App\Models\UsersModel();
+        $RentalModel = new \App\Models\RentalModel();
+
+        // Guard: harus login
+        if (!$session->has('sup_username')) {
+            return $this->response->setJSON(['success' => false, 'message' => 'Belum login.']);
+        }
+
+        $user_info = $UsersModel->find($usession['sup_user_id']);
+        $isComp    = ($user_info['user_type'] ?? '') === 'company';
+        $res       = staff_role_resource();
+        $canFoto   = $isComp || in_array('rental_det_foto_pengembalian', $res);
+
+        if (!$canFoto) {
+            return $this->response->setJSON(['success' => false, 'message' => 'Tidak punya izin untuk fitur ini.']);
+        }
+
+        $rental = $RentalModel->find($id);
+        if (!$rental) {
+            return $this->response->setJSON(['success' => false, 'message' => 'Data rental tidak ditemukan.']);
+        }
+
+        // Hanya bisa jika status pengembalian
+        if ($rental['status'] !== 'pengembalian') {
+            return $this->response->setJSON(['success' => false, 'message' => 'Status rental harus "pengembalian" untuk proses ini. Status saat ini: ' . $rental['status']]);
+        }
+
+        // Validasi file
+        $file = $this->request->getFile('foto_tiba_gudang');
+        if (!$file || !$file->isValid()) {
+            return $this->response->setJSON(['success' => false, 'message' => 'File foto tidak ditemukan atau tidak valid.']);
+        }
+        if ($file->getSize() > 5 * 1024 * 1024) {
+            return $this->response->setJSON(['success' => false, 'message' => 'Ukuran file maksimal 5MB.']);
+        }
+        $allowedTypes = ['image/jpeg', 'image/png', 'image/gif', 'image/webp'];
+        if (!in_array($file->getMimeType(), $allowedTypes)) {
+            return $this->response->setJSON(['success' => false, 'message' => 'Tipe file harus berupa gambar (jpg, png, gif, webp).']);
+        }
+
+        // Simpan file lokal
+        $uploadPath = FCPATH . 'uploads/rentals/';
+        $newName    = 'tiba_gudang_' . $id . '_' . time() . '.' . $file->getClientExtension();
+        $file->move($uploadPath, $newName);
+
+        // Upload ke Google Drive
+        $folderId        = !empty($rental['gdrive_folder_id']) ? $rental['gdrive_folder_id'] : '1ZtWAHeWbClS3yPHwtSN4_ivC4IXAIOGc';
+        $gdriveFileName  = 'TIBA GUDANG - ' . ($rental['invoice_number'] ?? 'R'.$id) . '.' . $file->getClientExtension();
+        $gdriveFileId    = gdrive_upload_file($uploadPath . $newName, $gdriveFileName, $folderId);
+
+        // Update database
+        $updateData = [
+            'foto_tiba_gudang' => $newName,
+            'status'           => 'completed',
+        ];
+        if (!empty($gdriveFileId)) {
+            $updateData['gdrive_foto_tiba_gudang_id'] = $gdriveFileId;
+        }
+        $RentalModel->update($id, $updateData);
+
+        log_message('info', '[FotoGudang] rental_id=' . $id . ' file=' . $newName . ' gdrive=' . ($gdriveFileId ?? 'GAGAL'));
+
+        return $this->response->setJSON([
+            'success'  => true,
+            'message'  => 'Foto tiba gudang berhasil diupload. Status rental berubah menjadi Selesai.',
+            'gdrive_id'=> $gdriveFileId ?? '',
+        ]);
+    }
 }

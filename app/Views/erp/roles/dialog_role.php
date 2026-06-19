@@ -584,6 +584,13 @@ if ($request->getGet('data') === 'role' && $request->getGet('field_id')) {
 						value: "rental_det_status",
 						check: "<?php if (isset($role_id)) { if (in_array('rental_det_status', $role_resources_ids)): echo 'checked'; else: echo ''; endif; } ?>",
 					},
+					{
+						id: "",
+						class: "role-checkbox-modal custom-control-input input-light-primary",
+						text: "Detail: Foto Pengembalian",
+						value: "rental_det_foto_pengembalian",
+						check: "<?php if (isset($role_id)) { if (in_array('rental_det_foto_pengembalian', $role_resources_ids)): echo 'checked'; else: echo ''; endif; } ?>",
+					},
 					],
 				},
 				//Tasks

@@ -71,6 +71,10 @@ class RentalModel extends Model
         'jumlah_deposit',
         'accessories',
         'stok',
+        'foto_pengembalian_client',
+        'gdrive_foto_pengembalian_id',
+        'foto_tiba_gudang',
+        'gdrive_foto_tiba_gudang_id',
     ];
     // otomatis kelola timestamp created_at & updated_at
     protected $useTimestamps = true;

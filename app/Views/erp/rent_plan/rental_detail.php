@@ -53,877 +53,1039 @@
     }
     $_canEdit      = $_isComp || in_array('rental3', $_res);
     $_canExtend    = $_isComp || in_array('rental3', $_res);
-    $_canInvoice   = $_isComp || in_array('rental_det_invoice', $_res);
-    $_canDokumen   = $_isComp || in_array('rental_det_dokumen', $_res);
-    $_canHandover  = $_isComp || in_array('rental_det_handover', $_res);
-    $_canPerjanjian = $_isComp || in_array('rental_det_perjanjian', $_res);
-    $_canSeeStatus  = $_isComp || in_array('rental_det_status',  $_res);
-    $_canSeeBayar   = $_isComp || in_array('rental_det_bayar',   $_res);
-    $_canSeeDenda   = $_isComp || in_array('rental_det_denda',   $_res);
-    $_canSeeApprove = $_isComp || in_array('rental_det_approve', $_res);
-    $_canChangeStatus  = !$_isCli && ($_isComp || in_array('rental_det_status',  $_res));
-    $_canChangeBayar   = !$_isCli && ($_isComp || in_array('rental_det_bayar',   $_res));
-    $_canChangeDenda   = !$_isCli && ($_isComp || in_array('rental_det_denda',   $_res));
-    $_canChangeApprove = !$_isCli && ($_isComp || in_array('rental_det_approve', $_res));
-    // ── End Permission block ──────────────────────────────────────
+<?php
 
-    // Get rental data
-    if ($user_info['user_type'] == 'staff') {
-        $rentals = $RentalModel->where('renter_id', $usession['sup_user_id'])->paginate(9);
-        $total_rentals = $RentalModel->where('renter_id', $usession['sup_user_id'])->countAllResults();
-        $pending = $RentalModel->where('renter_id', $usession['sup_user_id'])->where('status', 'pending')->countAllResults();
-        $confirmed = $RentalModel->where('renter_id', $usession['sup_user_id'])->where('status', 'confirmed')->countAllResults();
-        $completed = $RentalModel->where('renter_id', $usession['sup_user_id'])->where('status', 'completed')->countAllResults();
-        $users = $UsersModel->where('company_id', $user_info['company_id'])->where('user_type', 'staff')->findAll();
-    } else {
-        $rentals = $RentalModel->paginate(9);
-        $total_rentals = $RentalModel->countAllResults();
-        $pending = $RentalModel->where('status', 'pending')->countAllResults();
-        $confirmed = $RentalModel->where('status', 'confirmed')->countAllResults();
-        $completed = $RentalModel->where('status', 'completed')->countAllResults();
-        $users = $UsersModel->where('company_id', $user_info['company_id'])->where('user_type', 'staff')->findAll();
+use CodeIgniter\I18n\Time;
+use App\Models\SystemModel;
+use App\Models\UsersModel;
+use App\Models\TasksModel;
+use App\Models\LanguageModel;
+use App\Models\RentalModel;
+use App\Models\ConstantsModel;
+use App\Models\ProjectsModel;
+use App\Models\TasknotesModel;
+use App\Models\TaskfilesModel;
+use App\Models\TrackgoalsModel;
+use App\Models\TaskdiscussionModel;
+use App\Models\ProductsssModel;
+
+$SystemModel = new SystemModel();
+$UsersModel = new UsersModel();
+$TasksModel = new TasksModel();
+$LanguageModel = new LanguageModel();
+$ProjectsModel = new ProjectsModel();
+$TasknotesModel = new TasknotesModel();
+$ConstantsModel = new ConstantsModel();
+$TaskfilesModel = new TaskfilesModel();
+$RentalModel = new RentalModel();
+$TrackgoalsModel = new TrackgoalsModel();
+$TaskdiscussionModel = new TaskdiscussionModel();
+$ProductsssModel = new ProductsssModel();
+
+$session = \Config\Services::session();
+$usession = $session->get('sup_username');
+$router = service('router');
+$request = \Config\Services::request();
+$xin_system = $SystemModel->where('setting_id', 1)->first();
+$user = $UsersModel->where('user_id', $usession['sup_user_id'])->first();
+$locale = service('request')->getLocale();
+$request = \Config\Services::request();
+
+$segment_id = $request->uri->getSegment(3);
+$task_id = udecode($segment_id);
+$user_info  = $UsersModel->find($usession['sup_user_id']);
+if (is_object($user_info)) $user_info = (array)$user_info;
+
+// ── Permission block ──────────────────────────────────────────
+$_isComp = ($user_info['user_type'] ?? '') === 'company';
+$_isCli  = ($user_info['user_type'] ?? '') === 'customer';
+if ($_isCli) {
+    $_rm = new \App\Models\RolesModel();
+    $_cr = $_rm->where('role_id', $user_info['user_role_id'])->first();
+    $_res = !empty($_cr['role_resources']) ? explode(',', $_cr['role_resources']) : [];
+} else {
+    $_res = staff_role_resource();
+}
+$_canEdit      = $_isComp || in_array('rental3', $_res);
+$_canExtend    = $_isComp || in_array('rental3', $_res);
+$_canInvoice   = $_isComp || in_array('rental_det_invoice', $_res);
+$_canDokumen   = $_isComp || in_array('rental_det_dokumen', $_res);
+$_canHandover  = $_isComp || in_array('rental_det_handover', $_res);
+$_canPerjanjian = $_isComp || in_array('rental_det_perjanjian', $_res);
+$_canSeeStatus  = $_isComp || in_array('rental_det_status',  $_res);
+$_canSeeBayar   = $_isComp || in_array('rental_det_bayar',   $_res);
+$_canSeeDenda   = $_isComp || in_array('rental_det_denda',   $_res);
+$_canSeeApprove = $_isComp || in_array('rental_det_approve', $_res);
+$_canChangeStatus  = !$_isCli && ($_isComp || in_array('rental_det_status',  $_res));
+$_canChangeBayar   = !$_isCli && ($_isComp || in_array('rental_det_bayar',   $_res));
+$_canChangeDenda   = !$_isCli && ($_isComp || in_array('rental_det_denda',   $_res));
+$_canChangeApprove = !$_isCli && ($_isComp || in_array('rental_det_approve', $_res));
+$_canFotoPengembalian = !$_isCli && ($_isComp || in_array('rental_det_foto_pengembalian', $_res));
+// ── End Permission block ──────────────────────────────────────
+
+// Get rental data
+if ($user_info['user_type'] == 'staff') {
+    $rentals = $RentalModel->where('renter_id', $usession['sup_user_id'])->paginate(9);
+    $total_rentals = $RentalModel->where('renter_id', $usession['sup_user_id'])->countAllResults();
+    $pending = $RentalModel->where('renter_id', $usession['sup_user_id'])->where('status', 'pending')->countAllResults();
+    $confirmed = $RentalModel->where('renter_id', $usession['sup_user_id'])->where('status', 'confirmed')->countAllResults();
+    $completed = $RentalModel->where('renter_id', $usession['sup_user_id'])->where('status', 'completed')->countAllResults();
+    $users = $UsersModel->where('company_id', $user_info['company_id'])->where('user_type', 'staff')->findAll();
+} else {
+    $rentals = $RentalModel->paginate(9);
+    $total_rentals = $RentalModel->countAllResults();
+    $pending = $RentalModel->where('status', 'pending')->countAllResults();
+    $confirmed = $RentalModel->where('status', 'confirmed')->countAllResults();
+    $completed = $RentalModel->where('status', 'completed')->countAllResults();
+    $users = $UsersModel->where('company_id', $user_info['company_id'])->where('user_type', 'staff')->findAll();
+}
+
+$products = $ProductsssModel->orderBy('product_id', 'ASC')->findAll();
+
+$laptops = $products;
+
+// Paths for file_ktp uploads
+$thumbPath   = FCPATH . 'uploads/rentals/';
+$thumbUrl    = base_url('uploads/rentals/');
+$placeholder = base_url('assets/images/placeholder.png');
+
+// dd($rental);
+$laptop_id = $rental['laptop_id'] ?? null;
+$db = \Config\Database::connect();
+
+$laptop_info = null;
+
+// ── PATCH: Load data hutang ──────────────────────────────────
+use App\Models\DebtModel;
+use App\Models\DebtInstallmentModel;
+
+$DebtModel_tab        = new DebtModel();
+$InstallmentModel_tab = new DebtInstallmentModel();
+$InstallmentModel_tab->updateOverdue();
+$_debt         = $DebtModel_tab->getByRental((int)$rental['rental_id']);
+$_installments = $_debt ? $InstallmentModel_tab->getByDebt($_debt['debt_id']) : [];
+$_debtCount    = $_debt ? count(array_filter($_installments, fn($i) => $i['status'] !== 'lunas')) : 0;
+// ── END PATCH ────────────────────────────────────────────────
+if ($laptop_id) {
+    try {
+        // Try the new table first
+        $laptop_info = $db->table('mas_laptop')
+            ->where('kode_laptop', $laptop_id)
+            ->orWhere('id', $laptop_id)
+            ->get()
+            ->getRowArray();
+    } catch (\Throwable $e) {
     }
+}
 
-    $products = $ProductsssModel->orderBy('product_id', 'ASC')->findAll();
+// Fallback to the old table for older rent plans
+if (!$laptop_info) {
+    $laptop_info = $ProductsssModel->where('product_id', $laptop_id)->first();
+}
 
-    $laptops = $products;
-
-    // Paths for file_ktp uploads
-    $thumbPath   = FCPATH . 'uploads/rentals/';
-    $thumbUrl    = base_url('uploads/rentals/');
-    $placeholder = base_url('assets/images/placeholder.png');
-
-    // dd($rental);
-    $laptop_id = $rental['laptop_id'] ?? null;
-    $db = \Config\Database::connect();
-
-    $laptop_info = null;
-
-    // ── PATCH: Load data hutang ──────────────────────────────────
-    use App\Models\DebtModel;
-    use App\Models\DebtInstallmentModel;
-
-    $DebtModel_tab        = new DebtModel();
-    $InstallmentModel_tab = new DebtInstallmentModel();
-    $InstallmentModel_tab->updateOverdue();
-    $_debt         = $DebtModel_tab->getByRental((int)$rental['rental_id']);
-    $_installments = $_debt ? $InstallmentModel_tab->getByDebt($_debt['debt_id']) : [];
-    $_debtCount    = $_debt ? count(array_filter($_installments, fn($i) => $i['status'] !== 'lunas')) : 0;
-    // ── END PATCH ────────────────────────────────────────────────
-    if ($laptop_id) {
-        try {
-            // Try the new table first
-            $laptop_info = $db->table('mas_laptop')
-                ->where('kode_laptop', $laptop_id)
-                ->orWhere('id', $laptop_id)
-                ->get()
-                ->getRowArray();
-        } catch (\Throwable $e) {
-        }
-    }
-
-    // Fallback to the old table for older rent plans
-    if (!$laptop_info) {
-        $laptop_info = $ProductsssModel->where('product_id', $laptop_id)->first();
-    }
-
-    // Create a crash-proof display name
-    $safe_laptop_name = $laptop_info['nama_laptop'] ?? $laptop_info['product_name'] ?? 'Unknown Laptop / Deleted';
+// Create a crash-proof display name
+$safe_laptop_name = $laptop_info['nama_laptop'] ?? $laptop_info['product_name'] ?? 'Unknown Laptop / Deleted';
 
 
-    // List jaminan - ambil berdasarkan company yang memiliki data
-    $jaminan_company_id = $user_info['user_type'] === 'staff'
-        ? $user_info['company_id']
-        : ($user_info['user_type'] === 'customer'
-            ? $user_info['company_id']  // customer punya company_id = perusahaan pemilik
-            : $usession['sup_user_id']); // company login langsung
+// List jaminan - ambil berdasarkan company yang memiliki data
+$jaminan_company_id = $user_info['user_type'] === 'staff'
+    ? $user_info['company_id']
+    : ($user_info['user_type'] === 'customer'
+        ? $user_info['company_id']  // customer punya company_id = perusahaan pemilik
+        : $usession['sup_user_id']); // company login langsung
 
-    $jaminan_pribadi = $ConstantsModel
-        ->where('company_id', $jaminan_company_id)
-        ->where('type', 'guarantee')
-        ->where('field_one', 'pribadi')
-        ->orderBy('constants_id', 'ASC')
-        ->findAll();
+$jaminan_pribadi = $ConstantsModel
+    ->where('company_id', $jaminan_company_id)
+    ->where('type', 'guarantee')
+    ->where('field_one', 'pribadi')
+    ->orderBy('constants_id', 'ASC')
+    ->findAll();
 
-    $jaminan_perusahaan = $ConstantsModel
-        ->where('company_id', $jaminan_company_id)
-        ->where('type', 'guarantee')
-        ->where('field_one', 'perusahaan')
-        ->orderBy('constants_id', 'ASC')
-        ->findAll();
+$jaminan_perusahaan = $ConstantsModel
+    ->where('company_id', $jaminan_company_id)
+    ->where('type', 'guarantee')
+    ->where('field_one', 'perusahaan')
+    ->orderBy('constants_id', 'ASC')
+    ->findAll();
 
-    $user_info = $UsersModel->where('user_id', $usession['sup_user_id'])->first();
-    if ($user_info['user_type'] == 'staff') {
-        $projects = $ProjectsModel->where('company_id', $user_info['company_id'])->findAll();
-        $task_data = $TasksModel->where('company_id', $user_info['company_id'])->where('task_id', $task_id)->first();
-        $staff_info = $UsersModel->where('company_id', $user_info['company_id'])->where('user_type', 'staff')->findAll();
-        $track_goals = $TrackgoalsModel->where('company_id', $user_info['company_id'])->orderBy('tracking_id', 'ASC')->findAll();
-    } else {
-        $projects = $ProjectsModel->where('company_id', $usession['sup_user_id'])->findAll();
-        $task_data = $TasksModel->where('company_id', $usession['sup_user_id'])->where('task_id', $task_id)->first();
-        $staff_info = $UsersModel->where('company_id', $usession['sup_user_id'])->where('user_type', 'staff')->findAll();
-        $track_goals = $TrackgoalsModel->where('company_id', $usession['sup_user_id'])->orderBy('tracking_id', 'ASC')->findAll();
-    }
+$user_info = $UsersModel->where('user_id', $usession['sup_user_id'])->first();
+if ($user_info['user_type'] == 'staff') {
+    $projects = $ProjectsModel->where('company_id', $user_info['company_id'])->findAll();
+    $task_data = $TasksModel->where('company_id', $user_info['company_id'])->where('task_id', $task_id)->first();
+    $staff_info = $UsersModel->where('company_id', $user_info['company_id'])->where('user_type', 'staff')->findAll();
+    $track_goals = $TrackgoalsModel->where('company_id', $user_info['company_id'])->orderBy('tracking_id', 'ASC')->findAll();
+} else {
+    $projects = $ProjectsModel->where('company_id', $usession['sup_user_id'])->findAll();
+    $task_data = $TasksModel->where('company_id', $usession['sup_user_id'])->where('task_id', $task_id)->first();
+    $staff_info = $UsersModel->where('company_id', $usession['sup_user_id'])->where('user_type', 'staff')->findAll();
+    $track_goals = $TrackgoalsModel->where('company_id', $usession['sup_user_id'])->orderBy('tracking_id', 'ASC')->findAll();
+}
 
-    $user_info = $UsersModel->where('user_id', $usession['sup_user_id'])->first();
+$user_info = $UsersModel->where('user_id', $usession['sup_user_id'])->first();
 
-    ?>
+?>
 
-    <div class="row">
-        <div class="col-lg-4">
-            <div class="card hdd-right-inner">
-                <div class="card-header">
-                    <h5>
-                        Rental Details
-                    </h5>
-                </div>
-                <form action="<?= site_url('erp/rentals/update_status/' . $rental['rental_id']) ?>"
-                    name="update_rental_status"
-                    id="update_rental_status"
-                    autocomplete="off"
-                    method="post"
-                    accept-charset="utf-8">
+<div class="row">
+    <div class="col-lg-4">
+        <div class="card hdd-right-inner">
+            <div class="card-header">
+                <h5>
+                    Rental Details
+                </h5>
+            </div>
+            <form action="<?= site_url('erp/rentals/update_status/' . $rental['rental_id']) ?>"
+                name="update_rental_status"
+                id="update_rental_status"
+                autocomplete="off"
+                method="post"
+                accept-charset="utf-8">
 
-                    <?= csrf_field() ?>
-                    <?php if (session()->getFlashdata('success')): ?>
-                        <div class="alert alert-success mt-2 mr-2 ml-2"><?= session()->getFlashdata('success') ?></div>
-                    <?php endif; ?>
-                    <?php if (session()->getFlashdata('error')): ?>
-                        <div class="alert alert-danger mt-2 mr-2 ml-2"><?= session()->getFlashdata('error') ?></div>
-                    <?php endif; ?>
-                    <div class="card-body">
-                        <div class="row justify-content-md-center">
-                            <!-- <div class="col-md-12">
+                <?= csrf_field() ?>
+                <?php if (session()->getFlashdata('success')): ?>
+                    <div class="alert alert-success mt-2 mr-2 ml-2"><?= session()->getFlashdata('success') ?></div>
+                <?php endif; ?>
+                <?php if (session()->getFlashdata('error')): ?>
+                    <div class="alert alert-danger mt-2 mr-2 ml-2"><?= session()->getFlashdata('error') ?></div>
+                <?php endif; ?>
+                <div class="card-body">
+                    <div class="row justify-content-md-center">
+                        <div class="col-md-12">
                             <div class="form-group">
-                                <label for="status">Progress</label>
-                                <input type="hidden" id="progres_val" name="progres_val" value="0">
-                                <span class="irs js-irs-0 irs-with-grid"><span class="irs"><span class="irs-line" tabindex="-1"><span class="irs-line-left"></span><span class="irs-line-mid"></span><span class="irs-line-right"></span></span><span class="irs-min" style="visibility: hidden;">0</span><span class="irs-max" style="visibility: visible;">100</span><span class="irs-from" style="visibility: hidden;">0</span><span class="irs-to" style="visibility: hidden;">0</span><span class="irs-single" style="left: 0%;">0</span></span><span class="irs-grid" style="width: 95.3351%; left: 2.23247%;"><span class="irs-grid-pol" style="left: 0%"></span><span class="irs-grid-text js-grid-text-0" style="left: 0%; margin-left: -1.69469%;">0</span><span class="irs-grid-pol small" style="left: 20%"></span><span class="irs-grid-pol small" style="left: 15%"></span><span class="irs-grid-pol small" style="left: 10%"></span><span class="irs-grid-pol small" style="left: 5%"></span><span class="irs-grid-pol" style="left: 25%"></span><span class="irs-grid-text js-grid-text-1" style="left: 25%; visibility: visible; margin-left: -2.46686%;">25</span><span class="irs-grid-pol small" style="left: 45%"></span><span class="irs-grid-pol small" style="left: 40%"></span><span class="irs-grid-pol small" style="left: 35%"></span><span class="irs-grid-pol small" style="left: 30%"></span><span class="irs-grid-pol" style="left: 50%"></span><span class="irs-grid-text js-grid-text-2" style="left: 50%; visibility: visible; margin-left: -2.4942%;">50</span><span class="irs-grid-pol small" style="left: 70%"></span><span class="irs-grid-pol small" style="left: 65%"></span><span class="irs-grid-pol small" style="left: 60%"></span><span class="irs-grid-pol small" style="left: 55%"></span><span class="irs-grid-pol" style="left: 75%"></span><span class="irs-grid-text js-grid-text-3" style="left: 75%; visibility: visible; margin-left: -2.40991%;">75</span><span class="irs-grid-pol small" style="left: 95%"></span><span class="irs-grid-pol small" style="left: 90%"></span><span class="irs-grid-pol small" style="left: 85%"></span><span class="irs-grid-pol small" style="left: 80%"></span><span class="irs-grid-pol" style="left: 100%"></span><span class="irs-grid-text js-grid-text-4" style="left: 100%; margin-left: -4.01782%;">100</span></span><span class="irs-bar" style="left: 2.33247%; width: 0%;"></span><span class="irs-bar-edge"></span><span class="irs-shadow shadow-single" style="display: none;"></span><span class="irs-slider single" style="left: 0%;"></span></span><input type="text" id="range_grid" class="irs-hidden-input" readonly="">
-                            </div>
-                        </div> -->
-                            <div class="col-md-12">
-                                <div class="form-group">
-                                    <label class="d-flex justify-content-between align-items-center mb-1">
-                                        <span>Progress Sewa</span>
-                                        <small class="text-muted">
-                                            Hari ke-<strong><?= $rental['progress_day'] ?></strong> dari <strong><?= $totalHari ?></strong> hari
-                                        </small>
-                                    </label>
-                                    <?php
-                                    $pct = $totalHari > 0 ? min(100, round(($rental['progress_day'] / $totalHari) * 100)) : 0;
-                                    $barColor = $pct >= 100 ? '#28a745' : ($pct >= 70 ? '#fd7e14' : '#4680ff');
-                                    ?>
-                                    <div style="background:#e9ecef;border-radius:99px;height:10px;overflow:hidden;position:relative;">
-                                        <div style="width:<?= $pct ?>%;background:<?= $barColor ?>;height:100%;border-radius:99px;transition:width .4s ease;"></div>
-                                    </div>
-                                    <div class="d-flex justify-content-between mt-1">
-                                        <small style="color:#94a3b8;">Hari 1</small>
-                                        <small style="color:<?= $barColor ?>;font-weight:700;"><?= $pct ?>%</small>
-                                        <small style="color:#94a3b8;">Hari <?= $totalHari ?></small>
-                                    </div>
+                                <label class="d-flex justify-content-between align-items-center mb-1">
+                                    <span>Progress Sewa</span>
+                                    <small class="text-muted">
+                                        Hari ke-<strong><?= $rental['progress_day'] ?></strong> dari <strong><?= $totalHari ?></strong> hari
+                                    </small>
+                                </label>
+                                <?php
+                                $pct = $totalHari > 0 ? min(100, round(($rental['progress_day'] / $totalHari) * 100)) : 0;
+                                $barColor = $pct >= 100 ? '#28a745' : ($pct >= 70 ? '#fd7e14' : '#4680ff');
+                                ?>
+                                <div style="background:#e9ecef;border-radius:99px;height:10px;overflow:hidden;position:relative;">
+                                    <div style="width:<?= $pct ?>%;background:<?= $barColor ?>;height:100%;border-radius:99px;transition:width .4s ease;"></div>
+                                </div>
+                                <div class="d-flex justify-content-between mt-1">
+                                    <small style="color:#94a3b8;">Hari 1</small>
+                                    <small style="color:<?= $barColor ?>;font-weight:700;"><?= $pct ?>%</small>
+                                    <small style="color:#94a3b8;">Hari <?= $totalHari ?></small>
                                 </div>
                             </div>
-                            <style>
-                                .sc-wrap {
-                                    display: flex;
-                                    flex-direction: column;
-                                    gap: 10px;
-                                    margin-bottom: 4px;
-                                }
-
-                                .sc-card {
-                                    border: 1px solid #e9ecef;
-                                    border-radius: 10px;
-                                    padding: 12px 14px;
-                                    background: #fff;
-                                }
-
-                                .sc-label {
-                                    font-size: 10px;
-                                    font-weight: 700;
-                                    text-transform: uppercase;
-                                    letter-spacing: .6px;
-                                    color: #94a3b8;
-                                    margin-bottom: 8px;
-                                    display: flex;
-                                    align-items: center;
-                                    gap: 5px;
-                                }
-
-                                .sc-options {
-                                    display: flex;
-                                    gap: 6px;
-                                    flex-wrap: wrap;
-                                }
-
-                                .sc-btn {
-                                    flex: 1;
-                                    min-width: 0;
-                                    padding: 8px 6px;
-                                    border-radius: 8px;
-                                    border: 1.5px solid #e2e8f0;
-                                    background: #f8fafc;
-                                    font-size: 12px;
-                                    font-weight: 600;
-                                    color: #64748b;
-                                    cursor: pointer;
-                                    transition: all .15s;
-                                    user-select: none;
-                                    display: flex;
-                                    align-items: center;
-                                    justify-content: center;
-                                    gap: 5px;
-                                    text-align: center;
-                                }
-
-                                .sc-btn:hover {
-                                    border-color: #cbd5e1;
-                                    background: #f1f5f9;
-                                    color: #1e293b;
-                                }
-
-                                .sc-btn.sc-green {
-                                    background: #f0fdf4;
-                                    border-color: #22c55e;
-                                    color: #16a34a;
-                                }
-
-                                .sc-btn.sc-red {
-                                    background: #fef2f2;
-                                    border-color: #ef4444;
-                                    color: #dc2626;
-                                }
-
-                                .sc-btn.sc-blue {
-                                    background: #eff6ff;
-                                    border-color: #3b82f6;
-                                    color: #2563eb;
-                                }
-
-                                .sc-btn.sc-yellow {
-                                    background: #fffbeb;
-                                    border-color: #f59e0b;
-                                    color: #d97706;
-                                }
-
-                                .sc-btn.sc-purple {
-                                    background: #faf5ff;
-                                    border-color: #a855f7;
-                                    color: #9333ea;
-                                }
-
-                                .sc-btn.sc-gray {
-                                    background: #f1f5f9;
-                                    border-color: #94a3b8;
-                                    color: #475569;
-                                }
-
-                                .sc-saving {
-                                    font-size: 10px;
-                                    color: #94a3b8;
-                                    margin-top: 6px;
-                                    min-height: 14px;
-                                    transition: opacity .3s;
-                                }
-                            </style>
-
-                            <?php
-                            $_bayar   = $rental['status_pembayaran'] ?? 'belum';
-                            $_denda   = $rental['status_denda']      ?? 'no';
-                            $_approve = $rental['status_approve']    ?? 'pending';
-                            $_sts     = $rental['status']            ?? 'pending';
-                            ?>
-                            <div class="sc-wrap">
-
-                                <!-- Pembayaran -->
-                                <?php if ($_canSeeBayar): ?>
-                                    <div class="sc-card">
-                                        <div class="sc-label"><i class="feather icon-credit-card" style="width:12px;height:12px;"></i> Status Pembayaran</div>
-                                        <div class="sc-options" id="sg-pembayaran" <?= !$_canChangeBayar ? ' style="pointer-events:none;opacity:.6;"' : '' ?>>
-                                            <div class="sc-btn <?= $_bayar === 'belum' ? 'sc-yellow' : '' ?>"
-                                                onclick="autoSaveSg('pembayaran','belum',this,'sc-yellow')">
-                                                <i class="feather icon-clock" style="width:12px;height:12px;"></i> Belum Bayar
-                                            </div>
-                                            <div class="sc-btn <?= $_bayar === 'sudah' ? 'sc-green' : '' ?>"
-                                                onclick="autoSaveSg('pembayaran','sudah',this,'sc-green')">
-                                                <i class="feather icon-check-circle" style="width:12px;height:12px;"></i> Lunas
-                                            </div>
-                                        </div>
-                                        <div class="sc-saving" id="save-pembayaran"></div>
-                                    </div>
-                                <?php endif; ?>
-
-                                <!-- Denda -->
-                                <?php if ($_canSeeDenda): ?>
-                                    <div class="sc-card">
-                                        <div class="sc-label"><i class="feather icon-alert-triangle" style="width:12px;height:12px;"></i> Status Denda</div>
-                                        <div class="sc-options" id="sg-denda" <?= !$_canChangeDenda ? ' style="pointer-events:none;opacity:.6;"' : '' ?>>
-                                            <div class="sc-btn <?= $_denda === 'no' ? 'sc-green' : '' ?>"
-                                                onclick="autoSaveSg('denda','no',this,'sc-green')">
-                                                <i class="feather icon-shield" style="width:12px;height:12px;"></i> Aman
-                                            </div>
-                                            <div class="sc-btn <?= $_denda === 'yes' ? 'sc-red' : '' ?>"
-                                                onclick="autoSaveSg('denda','yes',this,'sc-red')">
-                                                <i class="feather icon-alert-triangle" style="width:12px;height:12px;"></i> Kena Denda
-                                            </div>
-                                        </div>
-                                        <div class="sc-saving" id="save-denda"></div>
-                                    </div>
-                                <?php endif; ?>
-
-                                <!-- Approve -->
-                                <?php if ($_canSeeApprove): ?>
-                                    <div class="sc-card">
-                                        <div class="sc-label"><i class="feather icon-user-check" style="width:12px;height:12px;"></i> Status Approve</div>
-                                        <div class="sc-options" id="sg-approve" <?= !$_canChangeApprove ? ' style="pointer-events:none;opacity:.6;"' : '' ?>>
-                                            <div class="sc-btn <?= $_approve === 'pending' ? 'sc-gray' : '' ?>"
-                                                onclick="autoSaveSg('approve','pending',this,'sc-gray')">
-                                                <i class="feather icon-clock" style="width:12px;height:12px;"></i> Pending
-                                            </div>
-                                            <div class="sc-btn <?= $_approve === 'disetujui' ? 'sc-blue' : '' ?>"
-                                                onclick="autoSaveSg('approve','disetujui',this,'sc-blue')">
-                                                <i class="feather icon-user-check" style="width:12px;height:12px;"></i> Disetujui
-                                            </div>
-                                        </div>
-                                        <div class="sc-saving" id="save-approve"></div>
-                                    </div>
-                                <?php endif; ?>
-
-                                <!-- Status Rental -->
-                                <?php if ($_canSeeStatus): ?>
-                                    <div class="sc-card">
-                                        <div class="sc-label"><i class="feather icon-tag" style="width:12px;height:12px;"></i> Status Rental</div>
-                                        <div class="sc-options" id="sg-status" style="flex-wrap:wrap;<?= !$_canChangeStatus ? 'pointer-events:none;opacity:.6;' : '' ?>">
-                                            <div class="sc-btn <?= $_sts === 'new' ? 'sc-blue' : '' ?>" onclick="autoSaveSg('status','new',this,'sc-blue')" style="flex:none;min-width:80px;">
-                                                <i class="feather icon-star" style="width:12px;height:12px;"></i> New
-                                            </div>
-                                            <div class="sc-btn <?= $_sts === 'pending' ? 'sc-yellow' : '' ?>" onclick="autoSaveSg('status','pending',this,'sc-yellow')" style="flex:none;min-width:80px;">
-                                                <i class="feather icon-clock" style="width:12px;height:12px;"></i> Pending
-                                            </div>
-                                            <div class="sc-btn <?= $_sts === 'confirmed' ? 'sc-green' : '' ?>" onclick="autoSaveSg('status','confirmed',this,'sc-green')" style="flex:none;min-width:80px;">
-                                                <i class="feather icon-check" style="width:12px;height:12px;"></i> Aktif
-                                            </div>
-                                            <div class="sc-btn <?= $_sts === 'masalah' ? 'sc-red' : '' ?>" onclick="autoSaveSg('status','masalah',this,'sc-red')" style="flex:none;min-width:80px;">
-                                                <i class="feather icon-alert-circle" style="width:12px;height:12px;"></i> Masalah
-                                            </div>
-                                            <div class="sc-btn <?= $_sts === 'completed' ? 'sc-purple' : '' ?>" onclick="autoSaveSg('status','completed',this,'sc-purple')" style="flex:none;min-width:80px;">
-                                                <i class="feather icon-archive" style="width:12px;height:12px;"></i> Selesai
-                                            </div>
-                                        </div>
-                                        <div class="sc-saving" id="save-status"></div>
-                                    </div>
-                                <?php endif; ?>
-
-                            </div><!-- end sc-wrap -->
-
-                            <script>
-                                var _sgState = {
-                                    pembayaran: '<?= $_bayar ?>',
-                                    denda: '<?= $_denda ?>',
-                                    approve: '<?= $_approve ?>',
-                                    status: '<?= $_sts ?>'
-                                };
-                                var _rentalId = '<?= $rental["rental_id"] ?>';
-
-                                function autoSaveSg(field, val, el, cls) {
-                                    // Reset all btn - remove active color class
-                                    var ac = ['sc-green', 'sc-red', 'sc-blue', 'sc-yellow', 'sc-purple', 'sc-gray'];
-                                    el.closest('.sc-options').querySelectorAll('.sc-btn').forEach(function(b) {
-                                        ac.forEach(function(a) {
-                                            b.classList.remove(a);
-                                        });
-                                    });
-                                    el.classList.add(cls);
-                                    _sgState[field] = val;
-
-                                    // Show saving
-                                    var saveEl = document.getElementById('save-' + field);
-                                    saveEl.innerHTML = '<i class="fas fa-spinner fa-spin mr-1"></i> Menyimpan...';
-
-                                    // AJAX save
-                                    var data = {
-                                        status: _sgState.status,
-                                        status_pembayaran: _sgState.pembayaran,
-                                        status_denda: _sgState.denda,
-                                        status_approve: _sgState.approve
-                                    };
-                                    data[$('input[name="<?= csrf_token() ?>"]').attr('name') || 'csrf_token'] =
-                                        $('input[name="<?= csrf_token() ?>"]').val() || '<?= csrf_hash() ?>';
-
-                                    $.post('<?= site_url("erp/rentals/update_status/" . $rental["rental_id"]) ?>',
-                                        data,
-                                        function(res) {
-                                            if (res.error === '' || !res.error) {
-                                                saveEl.innerHTML = '<i class="feather icon-check" style="width:11px;height:11px;color:#22c55e;"></i> Tersimpan';
-                                                setTimeout(function() {
-                                                    saveEl.innerHTML = '';
-                                                }, 2000);
-                                            } else {
-                                                saveEl.innerHTML = '<span style="color:#ef4444;"><i class="feather icon-x" style="width:11px;height:11px;"></i> Gagal</span>';
-                                            }
-                                            if (res.csrf_hash) {
-                                                $('input[name="<?= csrf_token() ?>"]').val(res.csrf_hash);
-                                            }
-                                        }, 'json'
-                                    ).fail(function() {
-                                        saveEl.innerHTML = '<span style="color:#ef4444;"><i class="feather icon-x" style="width:11px;height:11px;"></i> Error</span>';
-                                    });
-                                }
-                            </script>
                         </div>
-                    </div>
+                        <style>
+                            .sc-wrap {
+                                display: flex;
+                                flex-direction: column;
+                                gap: 10px;
+                                margin-bottom: 4px;
+                            }
 
-                </form>
+                            .sc-card {
+                                border: 1px solid #e9ecef;
+                                border-radius: 10px;
+                                padding: 12px 14px;
+                                background: #fff;
+                            }
+
+                            .sc-label {
+                                font-size: 10px;
+                                font-weight: 700;
+                                text-transform: uppercase;
+                                letter-spacing: .6px;
+                                color: #94a3b8;
+                                margin-bottom: 8px;
+                                display: flex;
+                                align-items: center;
+                                gap: 5px;
+                            }
+
+                            .sc-options {
+                                display: flex;
+                                gap: 6px;
+                                flex-wrap: wrap;
+                            }
+
+                            .sc-btn {
+                                flex: 1;
+                                min-width: 0;
+                                padding: 8px 6px;
+                                border-radius: 8px;
+                                border: 1.5px solid #e2e8f0;
+                                background: #f8fafc;
+                                font-size: 12px;
+                                font-weight: 600;
+                                color: #64748b;
+                                cursor: pointer;
+                                transition: all .15s;
+                                user-select: none;
+                                display: flex;
+                                align-items: center;
+                                justify-content: center;
+                                gap: 5px;
+                                text-align: center;
+                            }
+
+                            .sc-btn:hover {
+                                border-color: #cbd5e1;
+                                background: #f1f5f9;
+                                color: #1e293b;
+                            }
+
+                            .sc-btn.sc-green {
+                                background: #f0fdf4;
+                                border-color: #22c55e;
+                                color: #16a34a;
+                            }
+
+                            .sc-btn.sc-red {
+                                background: #fef2f2;
+                                border-color: #ef4444;
+                                color: #dc2626;
+                            }
+
+                            .sc-btn.sc-blue {
+                                background: #eff6ff;
+                                border-color: #3b82f6;
+                                color: #2563eb;
+                            }
+
+                            .sc-btn.sc-yellow {
+                                background: #fffbeb;
+                                border-color: #f59e0b;
+                                color: #d97706;
+                            }
+
+                            .sc-btn.sc-purple {
+                                background: #faf5ff;
+                                border-color: #a855f7;
+                                color: #9333ea;
+                            }
+
+                            .sc-btn.sc-orange {
+                                background: #fff7ed;
+                                border-color: #fd7e14;
+                                color: #c2410c;
+                            }
+
+                            .sc-btn.sc-gray {
+                                background: #f1f5f9;
+                                border-color: #94a3b8;
+                                color: #475569;
+                            }
+
+                            .sc-saving {
+                                font-size: 10px;
+                                color: #94a3b8;
+                                margin-top: 6px;
+                                min-height: 14px;
+                                transition: opacity .3s;
+                            }
+                        </style>
+
+                        <?php
+                        $_bayar   = $rental['status_pembayaran'] ?? 'belum';
+                        $_denda   = $rental['status_denda']      ?? 'no';
+                        $_approve = $rental['status_approve']    ?? 'pending';
+                        $_sts     = $rental['status']            ?? 'pending';
+                        ?>
+                        <div class="sc-wrap">
+
+                            <!-- Pembayaran -->
+                            <?php if ($_canSeeBayar): ?>
+                                <div class="sc-card">
+                                    <div class="sc-label"><i class="feather icon-credit-card" style="width:12px;height:12px;"></i> Status Pembayaran</div>
+                                    <div class="sc-options" id="sg-pembayaran" <?= !$_canChangeBayar ? ' style="pointer-events:none;opacity:.6;"' : '' ?>>
+                                        <div class="sc-btn <?= $_bayar === 'belum' ? 'sc-yellow' : '' ?>"
+                                            onclick="autoSaveSg('pembayaran','belum',this,'sc-yellow')">
+                                            <i class="feather icon-clock" style="width:12px;height:12px;"></i> Belum Bayar
+                                        </div>
+                                        <div class="sc-btn <?= $_bayar === 'sudah' ? 'sc-green' : '' ?>"
+                                            onclick="autoSaveSg('pembayaran','sudah',this,'sc-green')">
+                                            <i class="feather icon-check-circle" style="width:12px;height:12px;"></i> Lunas
+                                        </div>
+                                    </div>
+                                    <div class="sc-saving" id="save-pembayaran"></div>
+                                </div>
+                            <?php endif; ?>
+
+                            <!-- Denda -->
+                            <?php if ($_canSeeDenda): ?>
+                                <div class="sc-card">
+                                    <div class="sc-label"><i class="feather icon-alert-triangle" style="width:12px;height:12px;"></i> Status Denda</div>
+                                    <div class="sc-options" id="sg-denda" <?= !$_canChangeDenda ? ' style="pointer-events:none;opacity:.6;"' : '' ?>>
+                                        <div class="sc-btn <?= $_denda === 'no' ? 'sc-green' : '' ?>"
+                                            onclick="autoSaveSg('denda','no',this,'sc-green')">
+                                            <i class="feather icon-shield" style="width:12px;height:12px;"></i> Aman
+                                        </div>
+                                        <div class="sc-btn <?= $_denda === 'yes' ? 'sc-red' : '' ?>"
+                                            onclick="autoSaveSg('denda','yes',this,'sc-red')">
+                                            <i class="feather icon-alert-triangle" style="width:12px;height:12px;"></i> Kena Denda
+                                        </div>
+                                    </div>
+                                    <div class="sc-saving" id="save-denda"></div>
+                                </div>
+                            <?php endif; ?>
+
+                            <!-- Approve -->
+                            <?php if ($_canSeeApprove): ?>
+                                <div class="sc-card">
+                                    <div class="sc-label"><i class="feather icon-user-check" style="width:12px;height:12px;"></i> Status Approve</div>
+                                    <div class="sc-options" id="sg-approve" <?= !$_canChangeApprove ? ' style="pointer-events:none;opacity:.6;"' : '' ?>>
+                                        <div class="sc-btn <?= $_approve === 'pending' ? 'sc-gray' : '' ?>"
+                                            onclick="autoSaveSg('approve','pending',this,'sc-gray')">
+                                            <i class="feather icon-clock" style="width:12px;height:12px;"></i> Pending
+                                        </div>
+                                        <div class="sc-btn <?= $_approve === 'disetujui' ? 'sc-blue' : '' ?>"
+                                            onclick="autoSaveSg('approve','disetujui',this,'sc-blue')">
+                                            <i class="feather icon-user-check" style="width:12px;height:12px;"></i> Disetujui
+                                        </div>
+                                    </div>
+                                    <div class="sc-saving" id="save-approve"></div>
+                                </div>
+                            <?php endif; ?>
+
+                            <!-- Status Rental -->
+                            <?php if ($_canSeeStatus): ?>
+                                <div class="sc-card">
+                                    <div class="sc-label"><i class="feather icon-tag" style="width:12px;height:12px;"></i> Status Rental</div>
+                                    <div class="sc-options" id="sg-status" style="flex-wrap:wrap;<?= !$_canChangeStatus ? 'pointer-events:none;opacity:.6;' : '' ?>">
+                                        <div class="sc-btn <?= $_sts === 'new' ? 'sc-blue' : '' ?>" onclick="autoSaveSg('status','new',this,'sc-blue')" style="flex:none;min-width:80px;">
+                                            <i class="feather icon-star" style="width:12px;height:12px;"></i> New
+                                        </div>
+                                        <div class="sc-btn <?= $_sts === 'pending' ? 'sc-yellow' : '' ?>" onclick="autoSaveSg('status','pending',this,'sc-yellow')" style="flex:none;min-width:80px;">
+                                            <i class="feather icon-clock" style="width:12px;height:12px;"></i> Pending
+                                        </div>
+                                        <div class="sc-btn <?= $_sts === 'confirmed' ? 'sc-green' : '' ?>" onclick="autoSaveSg('status','confirmed',this,'sc-green')" style="flex:none;min-width:80px;">
+                                            <i class="feather icon-check" style="width:12px;height:12px;"></i> Aktif
+                                        </div>
+                                        <div class="sc-btn <?= $_sts === 'masalah' ? 'sc-red' : '' ?>" onclick="autoSaveSg('status','masalah',this,'sc-red')" style="flex:none;min-width:80px;">
+                                            <i class="feather icon-alert-circle" style="width:12px;height:12px;"></i> Masalah
+                                        </div>
+                                        <div class="sc-btn <?= $_sts === 'pengembalian' ? 'sc-orange' : '' ?>" onclick="autoSaveSg('status','pengembalian',this,'sc-orange')" style="flex:none;min-width:80px;">
+                                            <i class="feather icon-truck" style="width:12px;height:12px;"></i> Pengembalian
+                                        </div>
+                                        <div class="sc-btn <?= $_sts === 'completed' ? 'sc-purple' : '' ?>" onclick="autoSaveSg('status','completed',this,'sc-purple')" style="flex:none;min-width:80px;">
+                                            <i class="feather icon-archive" style="width:12px;height:12px;"></i> Selesai
+                                        </div>
+                                    </div>
+                                    <div class="sc-saving" id="save-status"></div>
+                                </div>
+                            <?php endif; ?>
+
+                        </div><!-- end sc-wrap -->
+
+                        <script>
+                            var _sgState = {
+                                pembayaran: '<?= $_bayar ?>',
+                                denda: '<?= $_denda ?>',
+                                approve: '<?= $_approve ?>',
+                                status: '<?= $_sts ?>'
+                            };
+                            var _rentalId = '<?= $rental["rental_id"] ?>';
+
+                            function autoSaveSg(field, val, el, cls) {
+                                // Reset all btn - remove active color class
+                                var ac = ['sc-green', 'sc-red', 'sc-blue', 'sc-yellow', 'sc-purple', 'sc-gray', 'sc-orange'];
+                                el.closest('.sc-options').querySelectorAll('.sc-btn').forEach(function(b) {
+                                    ac.forEach(function(a) {
+                                        b.classList.remove(a);
+                                    });
+                                });
+                                el.classList.add(cls);
+                                _sgState[field] = val;
+
+                                // Show saving
+                                var saveEl = document.getElementById('save-' + field);
+                                saveEl.innerHTML = '<i class="fas fa-spinner fa-spin mr-1"></i> Menyimpan...';
+
+                                // AJAX save
+                                var data = {
+                                    status: _sgState.status,
+                                    status_pembayaran: _sgState.pembayaran,
+                                    status_denda: _sgState.denda,
+                                    status_approve: _sgState.approve
+                                };
+                                data[$('input[name="<?= csrf_token() ?>"]').attr('name') || 'csrf_token'] =
+                                    $('input[name="<?= csrf_token() ?>"]').val() || '<?= csrf_hash() ?>';
+
+                                $.post('<?= site_url("erp/rentals/update_status/" . $rental["rental_id"]) ?>',
+                                    data,
+                                    function(res) {
+                                        if (res.error === '' || !res.error) {
+                                            saveEl.innerHTML = '<i class="feather icon-check" style="width:11px;height:11px;color:#22c55e;"></i> Tersimpan';
+                                            setTimeout(function() {
+                                                saveEl.innerHTML = '';
+                                            }, 2000);
+                                        } else {
+                                            saveEl.innerHTML = '<span style="color:#ef4444;"><i class="feather icon-x" style="width:11px;height:11px;"></i> Gagal</span>';
+                                        }
+                                        if (res.csrf_hash) {
+                                            $('input[name="<?= csrf_token() ?>"]').val(res.csrf_hash);
+                                        }
+                                    }, 'json'
+                                ).fail(function() {
+                                    saveEl.innerHTML = '<span style="color:#ef4444;"><i class="feather icon-x" style="width:11px;height:11px;"></i> Error</span>';
+                                });
+                            }
+                        </script>
+                    </div>
+                </div>
+
+            </form>
+        </div>
+    </div>
+    <div class="col-lg-8">
+        <div class="bg-light card mb-2">
+            <div class="card-body">
+                <div class="nav" style="display: flex; flex-wrap: wrap; gap: 8px; align-items: center;">
+                    <a href="#pills-overview" data-toggle="tab" class="btn btn-shadow btn-secondary text-uppercase active">
+                        Overview
+                    </a>
+                    <?php if ($_canEdit): ?>
+                        <a href="#pills-edit" data-toggle="tab" class="btn btn-shadow btn-secondary text-uppercase">
+                            Edit
+                        </a>
+                    <?php endif; ?>
+                    <?php if ($_canExtend): ?>
+                        <a href="#pills-extend" data-toggle="tab" class="btn btn-shadow btn-secondary text-uppercase">
+                            Rental Extend
+                        </a>
+                    <?php endif; ?>
+                    <?php if ($_canInvoice): ?>
+                        <a href="<?= site_url('erp/rentals/invoice/' . $rental['rental_id']) ?>" class="btn btn-shadow btn-secondary text-uppercase">
+                            Invoice
+                        </a>
+                    <?php endif; ?>
+                    <?php if ($_canDokumen): ?>
+                        <a href="#pills-dokumen" data-toggle="tab" class="btn btn-shadow btn-secondary text-uppercase">
+                            <i class="feather icon-file-text mr-1"></i> View Dokumen
+                        </a>
+                        <button type="button" class="btn btn-shadow btn-secondary text-uppercase" data-toggle="modal" data-target="#editDokumenModal">
+                            <i class="feather icon-edit mr-1"></i> Edit Dokumen
+                        </button>
+                    <?php endif; ?>
+                    <?php if ($_canPerjanjian): ?>
+                        <a href="<?= site_url('erp/rentals/agreement/' . $rental['rental_id']) ?>" target="_blank" class="btn btn-shadow btn-secondary text-uppercase">
+                            <i class="feather icon-file-minus mr-1"></i> Perjanjian Sewa
+                        </a>
+                        <a href="<?= site_url('erp/rentals/sp1/' . $rental['rental_id']) ?>" target="_blank" class="btn btn-shadow btn-secondary text-uppercase">
+                            <i class="feather icon-alert-triangle mr-1"></i> SP-1
+                        </a>
+                        <a href="<?= site_url('erp/rentals/sp3/' . $rental['rental_id']) ?>" target="_blank" class="btn btn-shadow btn-secondary text-uppercase">
+                            <i class="feather icon-alert-octagon mr-1"></i> SP-3 / Somasi
+                        </a>
+                        <!-- TAB HUTANG -->
+                        <a href="#pills-hutang" data-toggle="tab" class="btn btn-shadow btn-secondary text-uppercase <?= $_debt ? 'btn-danger' : '' ?>">
+                            <i class="feather icon-alert-circle mr-1"></i> Hutang
+                            <?php if (!empty($_debtCount) && $_debtCount > 0): ?>
+                                <span class="badge badge-light ml-1" style="font-size:10px;"><?= $_debtCount ?></span>
+                            <?php endif; ?>
+                        </a>
+                    <?php endif; ?>
+                    <?php if (!$_isCli): ?>
+                        <button type="button" class="btn btn-shadow btn-secondary text-uppercase"
+                            onclick="confirmDeleteRental(<?= $rental['rental_id'] ?>, '<?= esc($rental['invoice_number']) ?>')">
+                            <i class="feather icon-trash-2 mr-1"></i> Hapus
+                        </button>
+                    <?php endif; ?>
+                    <?php if (in_array('deposit_return', staff_role_resource()) || ($user_info['user_type'] ?? '') === 'superadmin' || ($user_info['user_type'] ?? '') === 'company'): ?>
+                        <button type="button" class="btn btn-shadow btn-secondary text-uppercase"
+                            onclick="var p=document.getElementById('deposit-panel');if(p){p.style.display=p.style.display==='none'||p.style.display===''?'block':'none';}">
+                            <i class="feather icon-dollar-sign mr-1"></i> Kembalikan Deposit
+                        </button>
+                    <?php endif; ?>
+                    <?php
+                        $_sts_now = $rental['status'] ?? '';
+                        if ($_canFotoPengembalian):
+                            if (in_array($_sts_now, ['new','pending','confirmed','aktif'])):
+                    ?>
+                        <button type="button" class="btn btn-shadow btn-warning text-uppercase"
+                            data-toggle="modal" data-target="#modalFotoPengembalian">
+                            <i class="feather icon-camera mr-1"></i> Foto Pengembalian
+                        </button>
+                    <?php
+                            elseif ($_sts_now === 'pengembalian'):
+                    ?>
+                        <button type="button" class="btn btn-shadow btn-info text-uppercase"
+                            data-toggle="modal" data-target="#modalFotoGudang">
+                            <i class="feather icon-package mr-1"></i> Foto Tiba Gudang
+                        </button>
+                    <?php
+                            endif;
+                        endif;
+                    ?>
+                </div>
             </div>
         </div>
-        <div class="col-lg-8">
-            <div class="bg-light card mb-2">
-                <div class="card-body">
-                    <div class="nav" style="display: flex; flex-wrap: wrap; gap: 8px; align-items: center;">
-                        <a href="#pills-overview" data-toggle="tab" class="btn btn-shadow btn-secondary text-uppercase active">
-                            Overview
-                        </a>
-                        <?php if ($_canEdit): ?>
-                            <a href="#pills-edit" data-toggle="tab" class="btn btn-shadow btn-secondary text-uppercase">
-                                Edit
-                            </a>
-                        <?php endif; ?>
-                        <?php if ($_canExtend): ?>
-                            <a href="#pills-extend" data-toggle="tab" class="btn btn-shadow btn-secondary text-uppercase">
-                                Rental Extend
-                            </a>
-                        <?php endif; ?>
-                        <?php if ($_canInvoice): ?>
-                            <a href="<?= site_url('erp/rentals/invoice/' . $rental['rental_id']) ?>" class="btn btn-shadow btn-secondary text-uppercase">
-                                Invoice
-                            </a>
-                        <?php endif; ?>
-                        <?php if ($_canDokumen): ?>
-                            <a href="#pills-dokumen" data-toggle="tab" class="btn btn-shadow btn-secondary text-uppercase">
-                                <i class="feather icon-file-text mr-1"></i> View Dokumen
-                            </a>
-                            <button type="button" class="btn btn-shadow btn-secondary text-uppercase" data-toggle="modal" data-target="#editDokumenModal">
-                                <i class="feather icon-edit mr-1"></i> Edit Dokumen
-                            </button>
-                        <?php endif; ?>
-                        <?php if ($_canPerjanjian): ?>
-                            <a href="<?= site_url('erp/rentals/agreement/' . $rental['rental_id']) ?>" target="_blank" class="btn btn-shadow btn-secondary text-uppercase">
-                                <i class="feather icon-file-minus mr-1"></i> Perjanjian Sewa
-                            </a>
-                            <a href="<?= site_url('erp/rentals/sp1/' . $rental['rental_id']) ?>" target="_blank" class="btn btn-shadow btn-secondary text-uppercase">
-                                <i class="feather icon-alert-triangle mr-1"></i> SP-1
-                            </a>
-                            <a href="<?= site_url('erp/rentals/sp3/' . $rental['rental_id']) ?>" target="_blank" class="btn btn-shadow btn-secondary text-uppercase">
-                                <i class="feather icon-alert-octagon mr-1"></i> SP-3 / Somasi
-                            </a>
-                            <!-- TAB HUTANG -->
-                            <a href="#pills-hutang" data-toggle="tab" class="btn btn-shadow btn-secondary text-uppercase <?= $_debt ? 'btn-danger' : '' ?>">
-                                <i class="feather icon-alert-circle mr-1"></i> Hutang
-                                <?php if (!empty($_debtCount) && $_debtCount > 0): ?>
-                                    <span class="badge badge-light ml-1" style="font-size:10px;"><?= $_debtCount ?></span>
-                                <?php endif; ?>
-                            </a>
-                        <?php endif; ?>
-                        <?php if (!$_isCli): ?>
-                            <button type="button" class="btn btn-shadow btn-secondary text-uppercase"
-                                onclick="confirmDeleteRental(<?= $rental['rental_id'] ?>, '<?= esc($rental['invoice_number']) ?>')">
-                                <i class="feather icon-trash-2 mr-1"></i> Hapus
-                            </button>
-                        <?php endif; ?>
-                        <?php if (in_array('deposit_return', staff_role_resource()) || ($user_info['user_type'] ?? '') === 'superadmin' || ($user_info['user_type'] ?? '') === 'company'): ?>
-                            <button type="button" class="btn btn-shadow btn-secondary text-uppercase"
-                                onclick="var p=document.getElementById('deposit-panel');if(p){p.style.display=p.style.display==='none'||p.style.display===''?'block':'none';}">
-                                <i class="feather icon-dollar-sign mr-1"></i> Kembalikan Deposit
-                            </button>
-                        <?php endif; ?>
-                    </div>
-                </div>
+
+        <!-- Deposit Return Panel -->
+        <?php
+            $namaBank   = $rental['nama_bank']      ?? '';
+            $nomorRek   = $rental['nomor_rekening'] ?? '';
+            $namaRek    = $rental['nama_rekening']  ?? '';
+        ?>
+        <div id="deposit-panel" style="display:none;" class="card border-success mb-3">
+            <div class="card-body">
+                <h6 class="font-weight-bold text-success mb-3"><i class="feather icon-dollar-sign mr-1"></i> Pengembalian Deposit Rp <?= number_format((int)($rental['jumlah_deposit'] ?? 700000), 0, ',', '.') ?></h6>
+                <?php if (!empty($nomorRek)): ?>
+                <table class="table table-sm table-borderless mb-3">
+                    <tr><td class="text-muted" style="width:140px;">Nama Bank</td><td><strong><?= esc($namaBank) ?></strong></td></tr>
+                    <tr><td class="text-muted">No. Rekening</td><td><strong><?= esc($nomorRek) ?></strong></td></tr>
+                    <tr><td class="text-muted">Nama Penerima</td><td><strong><?= esc($namaRek) ?></strong></td></tr>
+                    <tr><td class="text-muted">Jumlah</td><td><strong class="text-success">Rp <?= number_format((int)($rental['jumlah_deposit'] ?? 700000), 0, ',', '.') ?></strong></td></tr>
+                </table>
+                <button type="button" class="btn btn-success"
+                    onclick="
+                        fetch('<?= site_url('erp/rentals/return-deposit/'.$rental['rental_id']) ?>', {method:'POST',headers:{'X-Requested-With':'XMLHttpRequest'}})
+                        .then(r=>r.json())
+                        .then(d=>{
+                            if(d.success){toastr.success(d.message);document.getElementById('deposit-panel').style.display='none';}
+                            else{toastr.error(d.message);}
+                        }).catch(()=>toastr.error('Gagal, coba lagi.'))">
+                    <i class="feather icon-send mr-1"></i> Transfer Sekarang
+                </button>
+                <button type="button" class="btn btn-secondary ml-2" onclick="document.getElementById('deposit-panel').style.display='none'">
+                    Batal
+                </button>
+                <?php else: ?>
+                <div class="alert alert-warning">Data rekening pengembalian deposit tidak tersedia.</div>
+                <?php endif; ?>
             </div>
+        </div>
 
-            <!-- Deposit Return Panel -->
-            <?php
-                $namaBank   = $rental['nama_bank']      ?? '';
-                $nomorRek   = $rental['nomor_rekening'] ?? '';
-                $namaRek    = $rental['nama_rekening']  ?? '';
-            ?>
-            <div id="deposit-panel" style="display:none;" class="card border-success mb-3">
-                <div class="card-body">
-                    <h6 class="font-weight-bold text-success mb-3"><i class="feather icon-dollar-sign mr-1"></i> Pengembalian Deposit Rp <?= number_format((int)($rental['jumlah_deposit'] ?? 700000), 0, ',', '.') ?> <!-- v3 --></h6>
-                    <?php if (!empty($nomorRek)): ?>
-                    <table class="table table-sm table-borderless mb-3">
-                        <tr><td class="text-muted" style="width:140px;">Nama Bank</td><td><strong><?= esc($namaBank) ?></strong></td></tr>
-                        <tr><td class="text-muted">No. Rekening</td><td><strong><?= esc($nomorRek) ?></strong></td></tr>
-                        <tr><td class="text-muted">Nama Penerima</td><td><strong><?= esc($namaRek) ?></strong></td></tr>
-                        <tr><td class="text-muted">Jumlah</td><td><strong class="text-success">Rp <?= number_format((int)($rental['jumlah_deposit'] ?? 700000), 0, ',', '.') ?></strong></td></tr>
-                    </table>
-                    <button type="button" class="btn btn-success"
-                        onclick="
-                            fetch('<?= site_url('erp/rentals/return-deposit/'.$rental['rental_id']) ?>', {method:'POST',headers:{'X-Requested-With':'XMLHttpRequest'}})
-                            .then(r=>r.json())
-                            .then(d=>{
-                                if(d.success){toastr.success(d.message);document.getElementById('deposit-panel').style.display='none';}
-                                else{toastr.error(d.message);}
-                            }).catch(()=>toastr.error('Gagal, coba lagi.'))">
-                        <i class="feather icon-send mr-1"></i> Transfer Sekarang
-                    </button>
-                    <button type="button" class="btn btn-secondary ml-2" onclick="document.getElementById('deposit-panel').style.display='none'">
-                        Batal
-                    </button>
-                    <?php else: ?>
-                    <div class="alert alert-warning">Data rekening pengembalian deposit tidak tersedia.</div>
-                    <?php endif; ?>
-                </div>
-            </div>
+        <div class="card">
+            <div class="tab-content" id="pills-tabContent">
+                <div class="tab-pane fade active show" id="pills-overview" role="tabpanel" aria-labelledby="pills-overview-tab">
+                    <div class="card-body" style="padding:20px;">
+                        <?php
+                        $startDate = new Time($rental['invoice_date']);
+                        $endDate   = new Time($rental['invoice_due_date']);
+                        $totalHari = abs($startDate->difference($endDate)->getDays());
+                        $isPaid    = ($rental['status_pembayaran'] ?? '') === 'sudah';
+                        ?>
+                        <style>
+                            .ov-section {
+                                margin-bottom: 18px;
+                            }
 
-            <div class="card">
-                <!-- <div class="card-header">
-                <h5>Nama Pelanggan: <?= esc(($rental['first_name'] ?? '') . ' ' . ($rental['last_name'] ?? '')) ?></h5>
-            </div> -->
-                <div class="tab-content" id="pills-tabContent">
-                    <div class="tab-pane fade active show" id="pills-overview" role="tabpanel" aria-labelledby="pills-overview-tab">
-                        <div class="card-body" style="padding:20px;">
-                            <?php
-                            $startDate = new Time($rental['invoice_date']);
-                            $endDate   = new Time($rental['invoice_due_date']);
-                            $totalHari = abs($startDate->difference($endDate)->getDays());
-                            $isPaid    = ($rental['status_pembayaran'] ?? '') === 'sudah';
-                            ?>
-                            <style>
-                                .ov-section {
-                                    margin-bottom: 18px;
-                                }
+                            .ov-section-title {
+                                font-size: 10px;
+                                font-weight: 700;
+                                text-transform: uppercase;
+                                letter-spacing: 1px;
+                                color: #94a3b8;
+                                margin-bottom: 10px;
+                                display: flex;
+                                align-items: center;
+                                gap: 6px;
+                            }
 
-                                .ov-section-title {
-                                    font-size: 10px;
-                                    font-weight: 700;
-                                    text-transform: uppercase;
-                                    letter-spacing: 1px;
-                                    color: #94a3b8;
-                                    margin-bottom: 10px;
-                                    display: flex;
-                                    align-items: center;
-                                    gap: 6px;
-                                }
+                            .ov-grid {
+                                display: grid;
+                                grid-template-columns: 1fr 1fr;
+                                gap: 10px;
+                            }
 
-                                .ov-grid {
-                                    display: grid;
-                                    grid-template-columns: 1fr 1fr;
-                                    gap: 10px;
-                                }
+                            .ov-item {
+                                background: #f8fafc;
+                                border: 1px solid #e9ecef;
+                                border-radius: 8px;
+                                padding: 10px 14px;
+                            }
 
-                                .ov-item {
-                                    background: #f8fafc;
-                                    border: 1px solid #e9ecef;
-                                    border-radius: 8px;
-                                    padding: 10px 14px;
-                                }
+                            .ov-item .lbl {
+                                font-size: 10px;
+                                font-weight: 600;
+                                color: #94a3b8;
+                                text-transform: uppercase;
+                                letter-spacing: .5px;
+                                margin-bottom: 3px;
+                            }
 
-                                .ov-item .lbl {
-                                    font-size: 10px;
-                                    font-weight: 600;
-                                    color: #94a3b8;
-                                    text-transform: uppercase;
-                                    letter-spacing: .5px;
-                                    margin-bottom: 3px;
-                                }
+                            .ov-item .val {
+                                font-size: 13px;
+                                font-weight: 600;
+                                color: #1e293b;
+                            }
 
-                                .ov-item .val {
-                                    font-size: 13px;
-                                    font-weight: 600;
-                                    color: #1e293b;
-                                }
+                            .ov-item.full {
+                                grid-column: 1/-1;
+                            }
 
-                                .ov-item.full {
-                                    grid-column: 1/-1;
-                                }
+                            .ov-badge {
+                                display: inline-block;
+                                padding: 2px 10px;
+                                border-radius: 20px;
+                                font-size: 11px;
+                                font-weight: 700;
+                            }
+                        </style>
 
-                                .ov-badge {
-                                    display: inline-block;
-                                    padding: 2px 10px;
-                                    border-radius: 20px;
-                                    font-size: 11px;
-                                    font-weight: 700;
-                                }
-                            </style>
-
-                            <!-- Identitas -->
-                            <div class="ov-section">
-                                <div class="ov-section-title"><i class="feather icon-user" style="width:14px;"></i> Identitas Penyewa</div>
-                                <div class="ov-grid">
-                                    <div class="ov-item full">
-                                        <div class="lbl"><?= $rental['jenis_sewa'] === 'pribadi' ? 'Nama Pelanggan' : 'Nama Perusahaan' ?></div>
-                                        <div class="val" style="font-size:15px;"><?= esc($rental['jenis_sewa'] === 'pribadi' ? $rental['nama_pribadi'] : $rental['nama_perusahaan']) ?></div>
-                                    </div>
-                                    <div class="ov-item">
-                                        <div class="lbl"><?= $rental['jenis_sewa'] === 'pribadi' ? 'NIK' : 'NPWP' ?></div>
-                                        <div class="val"><?= esc($rental['jenis_sewa'] === 'pribadi' ? ($rental['nik_pribadi'] ?? '-') : ($rental['npwp'] ?? '-')) ?></div>
-                                    </div>
-                                    <div class="ov-item">
-                                        <div class="lbl">WhatsApp</div>
-                                        <div class="val"><?= esc($rental['whatsapp'] ?? '-') ?></div>
-                                    </div>
-                                    <div class="ov-item">
-                                        <div class="lbl">Nomor Keluarga (Darurat)</div>
-                                        <div class="val"><?= esc($rental['emergency_contact_number'] ?? '-') ?></div>
-                                    </div>
-                                    <div class="ov-item">
-                                        <div class="lbl">Alamat KTP</div>
-                                        <div class="val" style="font-size:12px;"><?= esc($rental['provinsi_ktp'] ?? '') ?><?= !empty($rental['kabupaten_ktp']) ? ', ' . esc($rental['kabupaten_ktp']) : '' ?><?= !empty($rental['kecamatan_ktp']) ? ', ' . esc($rental['kecamatan_ktp']) : '' ?></div>
-                                    </div>
-                                    <div class="ov-item">
-                                        <div class="lbl">Alamat Domisili</div>
-                                        <div class="val" style="font-size:12px;"><?= esc($rental['provinsi_current'] ?? '') ?><?= !empty($rental['kabupaten_current']) ? ', ' . esc($rental['kabupaten_current']) : '' ?><?= !empty($rental['kecamatan_current']) ? ', ' . esc($rental['kecamatan_current']) : '' ?></div>
-                                    </div>
+                        <!-- Identitas -->
+                        <div class="ov-section">
+                            <div class="ov-section-title"><i class="feather icon-user" style="width:14px;"></i> Identitas Penyewa</div>
+                            <div class="ov-grid">
+                                <div class="ov-item full">
+                                    <div class="lbl"><?= $rental['jenis_sewa'] === 'pribadi' ? 'Nama Pelanggan' : 'Nama Perusahaan' ?></div>
+                                    <div class="val" style="font-size:15px;"><?= esc($rental['jenis_sewa'] === 'pribadi' ? $rental['nama_pribadi'] : $rental['nama_perusahaan']) ?></div>
+                                </div>
+                                <div class="ov-item">
+                                    <div class="lbl"><?= $rental['jenis_sewa'] === 'pribadi' ? 'NIK' : 'NPWP' ?></div>
+                                    <div class="val"><?= esc($rental['jenis_sewa'] === 'pribadi' ? ($rental['nik_pribadi'] ?? '-') : ($rental['npwp'] ?? '-')) ?></div>
+                                </div>
+                                <div class="ov-item">
+                                    <div class="lbl">WhatsApp</div>
+                                    <div class="val"><?= esc($rental['whatsapp'] ?? '-') ?></div>
+                                </div>
+                                <div class="ov-item">
+                                    <div class="lbl">Nomor Keluarga (Darurat)</div>
+                                    <div class="val"><?= esc($rental['emergency_contact_number'] ?? '-') ?></div>
+                                </div>
+                                <div class="ov-item">
+                                    <div class="lbl">Alamat KTP</div>
+                                    <div class="val" style="font-size:12px;"><?= esc($rental['provinsi_ktp'] ?? '') ?><?= !empty($rental['kabupaten_ktp']) ? ', ' . esc($rental['kabupaten_ktp']) : '' ?><?= !empty($rental['kecamatan_ktp']) ? ', ' . esc($rental['kecamatan_ktp']) : '' ?></div>
+                                </div>
+                                <div class="ov-item">
+                                    <div class="lbl">Alamat Domisili</div>
+                                    <div class="val" style="font-size:12px;"><?= esc($rental['provinsi_current'] ?? '') ?><?= !empty($rental['kabupaten_current']) ? ', ' . esc($rental['kabupaten_current']) : '' ?><?= !empty($rental['kecamatan_current']) ? ', ' . esc($rental['kecamatan_current']) : '' ?></div>
                                 </div>
                             </div>
+                        </div>
 
-                            <!-- Detail Sewa -->
-                            <div class="ov-section">
-                                <div class="ov-section-title"><i class="feather icon-monitor" style="width:14px;"></i> Detail Sewa</div>
-                                <div class="ov-grid">
-                                    <div class="ov-item full">
-                                        <div class="lbl">Laptop</div>
-                                        <div class="val"><?= esc($safe_laptop_name) ?></div>
-                                    </div>
-                                    <?php 
-                                    $accessoriesNames = [];
-                                    if (!empty($rental['accessories'])) {
-                                        $accArr = json_decode($rental['accessories'], true);
-                                        if (is_array($accArr)) {
-                                            foreach ($accArr as $acc) {
-                                                if (!empty($acc['nama'])) {
-                                                    $accessoriesNames[] = esc($acc['nama']);
-                                                }
+                        <!-- Detail Sewa -->
+                        <div class="ov-section">
+                            <div class="ov-section-title"><i class="feather icon-monitor" style="width:14px;"></i> Detail Sewa</div>
+                            <div class="ov-grid">
+                                <div class="ov-item full">
+                                    <div class="lbl">Laptop</div>
+                                    <div class="val"><?= esc($safe_laptop_name) ?></div>
+                                </div>
+                                <?php 
+                                $accessoriesNames = [];
+                                if (!empty($rental['accessories'])) {
+                                    $accArr = json_decode($rental['accessories'], true);
+                                    if (is_array($accArr)) {
+                                        foreach ($accArr as $acc) {
+                                            if (!empty($acc['nama'])) {
+                                                $accessoriesNames[] = esc($acc['nama']);
                                             }
                                         }
                                     }
-                                    ?>
-                                    <?php if (!empty($accessoriesNames)): ?>
-                                    <div class="ov-item full">
-                                        <div class="lbl">Aksesoris Tambahan</div>
-                                        <div class="val"><?= implode(', ', $accessoriesNames) ?></div>
-                                    </div>
-                                    <?php endif; ?>
-                                    <div class="ov-item">
-                                        <div class="lbl">Invoice Number</div>
-                                        <div class="val" style="font-size:11.5px;"><?= esc($rental['invoice_number']) ?></div>
-                                    </div>
-                                    <div class="ov-item">
-                                        <div class="lbl">Jenis Penyewa</div>
-                                        <div class="val" style="text-transform:capitalize;"><?= esc($rental['jenis_sewa']) ?></div>
-                                    </div>
-                                    <div class="ov-item">
-                                        <div class="lbl">Tanggal Mulai</div>
-                                        <div class="val"><?= !empty($rental['invoice_date']) ? date('d M Y', strtotime($rental['invoice_date'])) : '-' ?></div>
-                                    </div>
-                                    <div class="ov-item">
-                                        <div class="lbl">Tanggal Selesai</div>
-                                        <div class="val"><?= !empty($rental['invoice_due_date']) ? date('d M Y', strtotime($rental['invoice_due_date'])) : '-' ?></div>
-                                    </div>
-                                    <div class="ov-item">
-                                        <div class="lbl">Jumlah Unit</div>
-                                        <div class="val"><?= esc($rental['total_laptop']) ?> unit</div>
-                                    </div>
-                                    <div class="ov-item">
-                                        <div class="lbl">Durasi</div>
-                                        <div class="val"><?= $totalHari ?> hari</div>
-                                    </div>
-                                    <div class="ov-item full">
-                                        <div class="lbl">Jaminan</div>
-                                        <div class="val"><?= !empty($jaminanNames) ? implode(', ', array_map('strtoupper', $jaminanNames)) : '-' ?></div>
-                                    </div>
-                                    <?php if (!empty($rak_info)): ?>
-                                    <?php
-                                        $warnaMap = [
-                                            'merah'  => ['bg' => '#fef2f2', 'border' => '#fca5a5', 'text' => '#dc2626', 'dot' => '🔴'],
-                                            'jingga' => ['bg' => '#fff7ed', 'border' => '#fdba74', 'text' => '#ea580c', 'dot' => '🟠'],
-                                            'kuning' => ['bg' => '#fefce8', 'border' => '#fde047', 'text' => '#ca8a04', 'dot' => '🟡'],
-                                            'hijau'  => ['bg' => '#f0fdf4', 'border' => '#86efac', 'text' => '#16a34a', 'dot' => '🟢'],
-                                            'biru'   => ['bg' => '#eff6ff', 'border' => '#93c5fd', 'text' => '#2563eb', 'dot' => '🔵'],
-                                            'nila'   => ['bg' => '#eef2ff', 'border' => '#818cf8', 'text' => '#4338ca', 'dot' => '🟣'],
-                                            'ungu'   => ['bg' => '#faf5ff', 'border' => '#c084fc', 'text' => '#9333ea', 'dot' => '🟣'],
-                                        ];
-                                        $warna = strtolower($rak_info['warna'] ?? '');
-                                        $ws = $warnaMap[$warna] ?? ['bg' => '#f8fafc', 'border' => '#e2e8f0', 'text' => '#475569', 'dot' => '📁'];
-                                    ?>
-                                    <div class="ov-item full" style="background:<?= $ws['bg'] ?>;border-color:<?= $ws['border'] ?>;">
-                                        <div class="lbl" style="color:<?= $ws['text'] ?>;"><i class="feather icon-archive" style="width:10px;height:10px;"></i> Lokasi Rak Dokumen</div>
-                                        <div class="val" style="color:<?= $ws['text'] ?>;font-size:15px;">
-                                            <?= $ws['dot'] ?> <?= esc($rak_info['nama_rak']) ?>
-                                            <span style="font-size:11px;font-weight:400;margin-left:6px;opacity:.75;text-transform:capitalize;">(<?= esc($rak_info['warna']) ?>)</span>
-                                        </div>
-                                    </div>
-                                    <?php endif; ?>
-                                </div>
-                            </div>
-
-                            <!-- Harga & Status -->
-                            <div class="ov-section">
-                                <div class="ov-section-title"><i class="feather icon-dollar-sign" style="width:14px;"></i> Harga & Status</div>
-                                <div class="ov-grid">
-                                    <div class="ov-item full" style="background:<?= $isPaid ? '#f0fdf4' : '#fef2f2' ?>;border-color:<?= $isPaid ? '#86efac' : '#fca5a5' ?>;">
-                                        <div class="lbl">Total Biaya</div>
-                                        <div class="val" style="font-size:18px;color:<?= $isPaid ? '#16a34a' : '#dc2626' ?>;">Rp <?= number_format($totalPrice, 0, ',', '.') ?></div>
-                                    </div>
-                                    <div class="ov-item">
-                                        <div class="lbl">Biaya Ongkir</div>
-                                        <div class="val">Rp <?= number_format($rental['biaya_kirim'] ?? 0, 0, ',', '.') ?></div>
-                                    </div>
-                                    <div class="ov-item">
-                                        <div class="lbl">Status Pembayaran</div>
-                                        <div class="val">
-                                            <?php if ($isPaid): ?>
-                                                <span class="ov-badge" style="background:#dcfce7;color:#16a34a;">✓ Lunas</span>
-                                            <?php else: ?>
-                                                <span class="ov-badge" style="background:#fef2f2;color:#dc2626;">✗ Belum Lunas</span>
-                                            <?php endif; ?>
-                                        </div>
-                                    </div>
-                                    <div class="ov-item">
-                                        <div class="lbl">Status Denda</div>
-                                        <div class="val">
-                                            <?php if (($rental['status_denda'] ?? '') === 'yes'): ?>
-                                                <span class="ov-badge" style="background:#fef2f2;color:#dc2626;">⚠ Kena Denda</span>
-                                            <?php else: ?>
-                                                <span class="ov-badge" style="background:#f0fdf4;color:#16a34a;">✓ Aman</span>
-                                            <?php endif; ?>
-                                        </div>
-                                    </div>
-                                    <div class="ov-item">
-                                        <div class="lbl">Status Approval</div>
-                                        <div class="val" style="text-transform:capitalize;"><?= esc($rental['status_approve'] ?? 'pending') ?></div>
-                                    </div>
-                                    <div class="ov-item">
-                                        <div class="lbl">Status Rental</div>
-                                        <div class="val" style="text-transform:capitalize;"><?= esc($rental['status'] ?? '-') ?></div>
-                                    </div>
-                                    <?php if (!empty($rental['notes'])): ?>
-                                        <div class="ov-item full">
-                                            <div class="lbl">Catatan</div>
-                                            <div class="val" style="font-weight:400;"><?= esc($rental['notes']) ?></div>
-                                        </div>
-                                    <?php endif; ?>
-                                </div>
-                            </div>
-
-                        </div>
-                    </div><!-- end pills-overview -->
-
-                    <!-- View Dokumen Tab -->
-                    <div class="tab-pane fade" id="pills-dokumen" role="tabpanel">
-                        <div class="card-body" style="padding:20px;">
-                            <?php
-                            // Data dokumen: label => [file_lokal, gdrive_id]
-                            $isPribadi = ($rental['jenis_sewa'] ?? 'pribadi') === 'pribadi';
-                            $docFiles2 = [
-                                'KTP' => ['file' => $rental['file_ktp'] ?? '', 'gdrive' => $rental['gdrive_ktp_id'] ?? ''],
-                            ];
-
-                            if (!$isPribadi) {
-                                $docFiles2['NPWP']     = ['file' => $rental['file_npwp'] ?? '', 'gdrive' => $rental['gdrive_npwp_id'] ?? ''];
-                                $docFiles2['PO']       = ['file' => $rental['file_po']   ?? '', 'gdrive' => $rental['gdrive_po_id']   ?? ''];
-                                $docFiles2['Domisili'] = ['file' => $rental['domisili']  ?? '', 'gdrive' => $rental['gdrive_domisili_id'] ?? ''];
-                            }
-
-                            // Add Jaminan (Pribadi: 3, Perusahaan: 2)
-                            $maxJam = $isPribadi ? 3 : 2;
-                            foreach ($jaminanNames as $index => $name) {
-                                if ($index >= $maxJam) break;
-                                $jNum = $index + 1;
-                                $colLocal  = "foto_jaminan$jNum";
-                                $colGdrive = "gdrive_jaminan{$jNum}_id";
-                                $docFiles2[$name] = ['file' => $rental[$colLocal] ?? '', 'gdrive' => $rental[$colGdrive] ?? ''];
-                            }
-                            $baseRentals2 = base_url('uploads/rentals/');
-                            $imgExts2 = ['jpg', 'jpeg', 'png', 'gif', 'webp'];
-                            ?>
-                            <div class="row">
-                                <?php foreach ($docFiles2 as $label => $doc):
-                                    $file      = trim($doc['file'] ?? '');
-                                    $gdriveId  = trim($doc['gdrive'] ?? '');
-                                    $hasGdrive = !empty($gdriveId);
-                                    $hasLocal  = !empty($file);
-                                    $ext2      = $hasLocal ? strtolower(pathinfo($file, PATHINFO_EXTENSION)) : '';
-                                    $localUrl  = $hasLocal ? $baseRentals2 . $file : '';
-                                    $gdrivePreview = $hasGdrive ? 'https://drive.google.com/file/d/' . esc($gdriveId, 'attr') . '/preview' : '';
-                                    $gdriveView    = $hasGdrive ? 'https://drive.google.com/file/d/' . esc($gdriveId, 'attr') . '/view' : '';
-
-                                    // Determine view URL and type
-                                    if ($hasGdrive) {
-                                        $viewUrl = $gdrivePreview;
-                                        $isFrame = true;
-                                        $downloadUrl = $gdriveView;
-                                    } else {
-                                        $viewUrl = $localUrl;
-                                        $isFrame = ($ext2 === 'pdf');
-                                        $downloadUrl = $localUrl;
-                                    }
+                                }
                                 ?>
-                                    <div class="col-md-4 mb-3">
-                                        <div style="border:1px solid #e9ecef;border-radius:10px;overflow:hidden;">
-                                            <!-- Header -->
-                                            <div style="background:#f8fafc;padding:8px 14px;border-bottom:1px solid #e9ecef;display:flex;align-items:center;justify-content:space-between;">
-                                                <span style="font-weight:700;font-size:12px;"><?= $label ?></span>
-                                            </div>
+                                <?php if (!empty($accessoriesNames)): ?>
+                                <div class="ov-item full">
+                                    <div class="lbl">Aksesoris Tambahan</div>
+                                    <div class="val"><?= implode(', ', $accessoriesNames) ?></div>
+                                </div>
+                                <?php endif; ?>
+                                <div class="ov-item">
+                                    <div class="lbl">Invoice Number</div>
+                                    <div class="val" style="font-size:11.5px;"><?= esc($rental['invoice_number']) ?></div>
+                                </div>
+                                <div class="ov-item">
+                                    <div class="lbl">Jenis Penyewa</div>
+                                    <div class="val" style="text-transform:capitalize;"><?= esc($rental['jenis_sewa']) ?></div>
+                                </div>
+                                <div class="ov-item">
+                                    <div class="lbl">Tanggal Mulai</div>
+                                    <div class="val"><?= !empty($rental['invoice_date']) ? date('d M Y', strtotime($rental['invoice_date'])) : '-' ?></div>
+                                </div>
+                                <div class="ov-item">
+                                    <div class="lbl">Tanggal Selesai</div>
+                                    <div class="val"><?= !empty($rental['invoice_due_date']) ? date('d M Y', strtotime($rental['invoice_due_date'])) : '-' ?></div>
+                                </div>
+                                <div class="ov-item">
+                                    <div class="lbl">Jumlah Unit</div>
+                                    <div class="val"><?= esc($rental['total_laptop']) ?> unit</div>
+                                </div>
+                                <div class="ov-item">
+                                    <div class="lbl">Durasi</div>
+                                    <div class="val"><?= $totalHari ?> hari</div>
+                                </div>
+                                <div class="ov-item full">
+                                    <div class="lbl">Jaminan</div>
+                                    <div class="val"><?= !empty($jaminanNames) ? implode(', ', array_map('strtoupper', $jaminanNames)) : '-' ?></div>
+                                </div>
+                                <?php if (!empty($rak_info)): ?>
+                                <?php
+                                    $warnaMap = [
+                                        'merah'  => ['bg' => '#fef2f2', 'border' => '#fca5a5', 'text' => '#dc2626', 'dot' => '🔴'],
+                                        'jingga' => ['bg' => '#fff7ed', 'border' => '#fdba74', 'text' => '#ea580c', 'dot' => '🟠'],
+                                        'kuning' => ['bg' => '#fefce8', 'border' => '#fde047', 'text' => '#ca8a04', 'dot' => '🟡'],
+                                        'hijau'  => ['bg' => '#f0fdf4', 'border' => '#86efac', 'text' => '#16a34a', 'dot' => '🟢'],
+                                        'biru'   => ['bg' => '#eff6ff', 'border' => '#93c5fd', 'text' => '#2563eb', 'dot' => '🔵'],
+                                        'nila'   => ['bg' => '#eef2ff', 'border' => '#818cf8', 'text' => '#4338ca', 'dot' => '🟣'],
+                                        'ungu'   => ['bg' => '#faf5ff', 'border' => '#c084fc', 'text' => '#9333ea', 'dot' => '🟣'],
+                                    ];
+                                    $warna = strtolower($rak_info['warna'] ?? '');
+                                    $ws = $warnaMap[$warna] ?? ['bg' => '#f8fafc', 'border' => '#e2e8f0', 'text' => '#475569', 'dot' => '📁'];
+                                ?>
+                                <div class="ov-item full" style="background:<?= $ws['bg'] ?>;border-color:<?= $ws['border'] ?>;">
+                                    <div class="lbl" style="color:<?= $ws['text'] ?>;"><i class="feather icon-archive" style="width:10px;height:10px;"></i> Lokasi Rak Dokumen</div>
+                                    <div class="val" style="color:<?= $ws['text'] ?>;font-size:15px;">
+                                        <?= $ws['dot'] ?> <?= esc($rak_info['nama_rak']) ?>
+                                        <span style="font-size:11px;font-weight:400;margin-left:6px;opacity:.75;text-transform:capitalize;">(<?= esc($rak_info['warna']) ?>)</span>
+                                    </div>
+                                </div>
+                                <?php endif; ?>
+                            </div>
+                        </div>
 
-                                            <!-- Preview Area (Static for grid) -->
-                                            <div style="height:200px;background:#f8fafc;display:flex;align-items:center;justify-content:center;overflow:hidden;position:relative;">
-                                                <?php if ($hasGdrive): ?>
-                                                    <!-- Gunakan iframe preview agar isi gambar dari GDrive tetap terlihat secara visual -->
-                                                    <div style="width:100%;height:100%;position:relative;overflow:hidden;cursor:pointer;"
-                                                        onclick="viewDocument('<?= esc($viewUrl, 'js') ?>', '<?= esc($label, 'js') ?>', true)">
-                                                        <!-- Margin-top negatif untuk menghilangkan header Google Drive yang mengganggu di preview kecil -->
-                                                        <iframe src="<?= $gdrivePreview ?>"
-                                                            style="width:100%;height:320px;border:none;margin-top:-60px;pointer-events:none;"
-                                                            scrolling="no">
-                                                        </iframe>
-                                                        <!-- Overlay transparan agar seluruh area kartu bisa diklik untuk membuka modal popup -->
-                                                        <div style="position:absolute;inset:0;z-index:2;background:transparent;"></div>
-                                                    </div>
-                                                <?php elseif ($hasLocal && in_array($ext2, $imgExts2)): ?>
-                                                    <img src="<?= esc($localUrl, 'attr') ?>"
-                                                        style="width:100%;height:100%;object-fit:cover;cursor:pointer;"
-                                                        onclick="viewDocument('<?= esc($viewUrl, 'js') ?>', '<?= esc($label, 'js') ?>', <?= $isFrame ? 'true' : 'false' ?>)"
-                                                        onerror="this.style.display='none';this.nextElementSibling.style.display='flex'">
-                                                    <div style="display:none;text-align:center;color:#94a3b8;flex-direction:column;align-items:center;justify-content:center;">
-                                                        <i class="feather icon-alert-circle" style="font-size:2rem;color:#e74c3c;"></i>
-                                                        <p style="font-size:11px;margin-top:6px;">File tidak ditemukan</p>
-                                                    </div>
-                                                <?php elseif ($hasLocal && $ext2 === 'pdf'): ?>
-                                                    <div style="text-align:center;color:#ff4d4d;cursor:pointer;width:100%;height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;"
-                                                        onclick="viewDocument('<?= esc($viewUrl, 'js') ?>', '<?= esc($label, 'js') ?>', true)">
-                                                        <i class="feather icon-file-text" style="font-size:3rem;"></i>
-                                                        <p style="font-size:11px;margin-top:6px;font-weight:600;">File PDF</p>
-                                                    </div>
-                                                <?php else: ?>
-                                                    <div style="text-align:center;color:#94a3b8;display:flex;flex-direction:column;align-items:center;justify-content:center;">
-                                                        <i class="feather icon-upload" style="font-size:2.5rem;"></i>
-                                                        <p style="font-size:11px;margin-top:6px;">Belum diupload</p>
-                                                    </div>
-                                                <?php endif; ?>
-                                            </div>
+                        <!-- Harga & Status -->
+                        <div class="ov-section">
+                            <div class="ov-section-title"><i class="feather icon-dollar-sign" style="width:14px;"></i> Harga & Status</div>
+                            <div class="ov-grid">
+                                <div class="ov-item full" style="background:<?= $isPaid ? '#f0fdf4' : '#fef2f2' ?>;border-color:<?= $isPaid ? '#86efac' : '#fca5a5' ?>;">
+                                    <div class="lbl">Total Biaya</div>
+                                    <div class="val" style="font-size:18px;color:<?= $isPaid ? '#16a34a' : '#dc2626' ?>;">Rp <?= number_format($totalPrice, 0, ',', '.') ?></div>
+                                </div>
+                                <div class="ov-item">
+                                    <div class="lbl">Biaya Ongkir</div>
+                                    <div class="val">Rp <?= number_format($rental['biaya_kirim'] ?? 0, 0, ',', '.') ?></div>
+                                </div>
+                                <div class="ov-item">
+                                    <div class="lbl">Status Pembayaran</div>
+                                    <div class="val">
+                                        <?php if ($isPaid): ?>
+                                            <span class="ov-badge" style="background:#dcfce7;color:#16a34a;">✓ Lunas</span>
+                                        <?php else: ?>
+                                            <span class="ov-badge" style="background:#fef2f2;color:#dc2626;">✗ Belum Lunas</span>
+                                        <?php endif; ?>
+                                    </div>
+                                </div>
+                                <div class="ov-item">
+                                    <div class="lbl">Status Denda</div>
+                                    <div class="val">
+                                        <?php if (($rental['status_denda'] ?? '') === 'yes'): ?>
+                                            <span class="ov-badge" style="background:#fef2f2;color:#dc2626;">⚠ Kena Denda</span>
+                                        <?php else: ?>
+                                            <span class="ov-badge" style="background:#f0fdf4;color:#16a34a;">✓ Aman</span>
+                                        <?php endif; ?>
+                                    </div>
+                                </div>
+                                <div class="ov-item">
+                                    <div class="lbl">Status Approval</div>
+                                    <div class="val" style="text-transform:capitalize;"><?= esc($rental['status_approve'] ?? 'pending') ?></div>
+                                </div>
+                                <div class="ov-item">
+                                    <div class="lbl">Status Rental</div>
+                                    <div class="val" style="text-transform:capitalize;"><?= esc($rental['status'] ?? '-') ?></div>
+                                </div>
+                                <?php if (!empty($rental['notes'])): ?>
+                                    <div class="ov-item full">
+                                        <div class="lbl">Catatan</div>
+                                        <div class="val" style="font-weight:400;"><?= esc($rental['notes']) ?></div>
+                                    </div>
+                                <?php endif; ?>
+                            </div>
+                        </div>
 
-                                            <!-- Action Buttons -->
-                                            <div style="padding:8px;border-top:1px solid #e9ecef;display:flex;gap:6px;justify-content:flex-end;">
-                                                <?php if ($hasGdrive || $hasLocal): ?>
-                                                    <button type="button"
-                                                        class="btn btn-sm btn-outline-primary"
-                                                        style="font-size:11px;"
-                                                        onclick="viewDocument('<?= esc($viewUrl, 'js') ?>', '<?= esc($label, 'js') ?>', <?= ($hasGdrive || $isFrame) ? 'true' : 'false' ?>)">
-                                                        <i class="feather icon-eye"></i> Lihat
-                                                    </button>
-                                                    <a href="<?= esc($downloadUrl, 'attr') ?>"
-                                                        target="_blank"
-                                                        <?= !$hasGdrive ? 'download' : '' ?>
-                                                        class="btn btn-sm btn-outline-secondary"
-                                                        style="font-size:11px;">
-                                                        <i class="feather icon-download"></i> Download
-                                                    </a>
-                                                <?php endif; ?>
-                                            </div>
+                    </div>
+                </div><!-- end pills-overview -->
+
+                <!-- View Dokumen Tab -->
+                <div class="tab-pane fade" id="pills-dokumen" role="tabpanel">
+                    <div class="card-body" style="padding:20px;">
+                        <?php
+                        $isPribadi = ($rental['jenis_sewa'] ?? 'pribadi') === 'pribadi';
+                        $docFiles2 = [
+                            'KTP' => ['file' => $rental['file_ktp'] ?? '', 'gdrive' => $rental['gdrive_ktp_id'] ?? ''],
+                        ];
+
+                        if (!$isPribadi) {
+                            $docFiles2['NPWP']     = ['file' => $rental['file_npwp'] ?? '', 'gdrive' => $rental['gdrive_npwp_id'] ?? ''];
+                            $docFiles2['PO']       = ['file' => $rental['file_po']   ?? '', 'gdrive' => $rental['gdrive_po_id']   ?? ''];
+                            $docFiles2['Domisili'] = ['file' => $rental['domisili']  ?? '', 'gdrive' => $rental['gdrive_domisili_id'] ?? ''];
+                        }
+
+                        $maxJam = $isPribadi ? 3 : 2;
+                        foreach ($jaminanNames as $index => $name) {
+                            if ($index >= $maxJam) break;
+                            $jNum = $index + 1;
+                            $colLocal  = "foto_jaminan$jNum";
+                            $colGdrive = "gdrive_jaminan{$jNum}_id";
+                            $docFiles2[$name] = ['file' => $rental[$colLocal] ?? '', 'gdrive' => $rental[$colGdrive] ?? ''];
+                        }
+                        $baseRentals2 = base_url('uploads/rentals/');
+                        $imgExts2 = ['jpg', 'jpeg', 'png', 'gif', 'webp'];
+                        ?>
+                        <div class="row">
+                            <?php foreach ($docFiles2 as $label => $doc):
+                                $file      = trim($doc['file'] ?? '');
+                                $gdriveId  = trim($doc['gdrive'] ?? '');
+                                $hasGdrive = !empty($gdriveId);
+                                $hasLocal  = !empty($file);
+                                $ext2      = $hasLocal ? strtolower(pathinfo($file, PATHINFO_EXTENSION)) : '';
+                                $localUrl  = $hasLocal ? $baseRentals2 . $file : '';
+                                $gdrivePreview = $hasGdrive ? 'https://drive.google.com/file/d/' . esc($gdriveId, 'attr') . '/preview' : '';
+                                $gdriveView    = $hasGdrive ? 'https://drive.google.com/file/d/' . esc($gdriveId, 'attr') . '/view' : '';
+
+                                if ($hasGdrive) {
+                                    $viewUrl = $gdrivePreview;
+                                    $isFrame = true;
+                                    $downloadUrl = $gdriveView;
+                                } else {
+                                    $viewUrl = $localUrl;
+                                    $isFrame = ($ext2 === 'pdf');
+                                    $downloadUrl = $localUrl;
+                                }
+                            ?>
+                                <div class="col-md-4 mb-3">
+                                    <div style="border:1px solid #e9ecef;border-radius:10px;overflow:hidden;">
+                                        <div style="background:#f8fafc;padding:8px 14px;border-bottom:1px solid #e9ecef;display:flex;align-items:center;justify-content:space-between;">
+                                            <span style="font-weight:700;font-size:12px;"><?= $label ?></span>
+                                        </div>
+                                        <div style="height:200px;background:#f8fafc;display:flex;align-items:center;justify-content:center;overflow:hidden;position:relative;">
+                                            <?php if ($hasGdrive): ?>
+                                                <div style="width:100%;height:100%;position:relative;overflow:hidden;cursor:pointer;"
+                                                    onclick="viewDocument('<?= esc($viewUrl, 'js') ?>', '<?= esc($label, 'js') ?>', true)">
+                                                    <iframe src="<?= $gdrivePreview ?>"
+                                                        style="width:100%;height:320px;border:none;margin-top:-60px;pointer-events:none;"
+                                                        scrolling="no">
+                                                    </iframe>
+                                                    <div style="position:absolute;inset:0;z-index:2;background:transparent;"></div>
+                                                </div>
+                                            <?php elseif ($hasLocal && in_array($ext2, $imgExts2)): ?>
+                                                <img src="<?= esc($localUrl, 'attr') ?>"
+                                                    style="width:100%;height:100%;object-fit:cover;cursor:pointer;"
+                                                    onclick="viewDocument('<?= esc($viewUrl, 'js') ?>', '<?= esc($label, 'js') ?>', <?= $isFrame ? 'true' : 'false' ?>)"
+                                                    onerror="this.style.display='none';this.nextElementSibling.style.display='flex'">
+                                                <div style="display:none;text-align:center;color:#94a3b8;flex-direction:column;align-items:center;justify-content:center;">
+                                                    <i class="feather icon-alert-circle" style="font-size:2rem;color:#e74c3c;"></i>
+                                                    <p style="font-size:11px;margin-top:6px;">File tidak ditemukan</p>
+                                                </div>
+                                            <?php elseif ($hasLocal && $ext2 === 'pdf'): ?>
+                                                <div style="text-align:center;color:#ff4d4d;cursor:pointer;width:100%;height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;"
+                                                    onclick="viewDocument('<?= esc($viewUrl, 'js') ?>', '<?= esc($label, 'js') ?>', true)">
+                                                    <i class="feather icon-file-text" style="font-size:3rem;"></i>
+                                                    <p style="font-size:11px;margin-top:6px;font-weight:600;">File PDF</p>
+                                                </div>
+                                            <?php else: ?>
+                                                <div style="text-align:center;color:#94a3b8;display:flex;flex-direction:column;align-items:center;justify-content:center;">
+                                                    <i class="feather icon-upload" style="font-size:2.5rem;"></i>
+                                                    <p style="font-size:11px;margin-top:6px;">Belum diupload</p>
+                                                </div>
+                                            <?php endif; ?>
+                                        </div>
+                                        <div style="padding:8px;border-top:1px solid #e9ecef;display:flex;gap:6px;justify-content:flex-end;">
+                                            <?php if ($hasGdrive || $hasLocal): ?>
+                                                <button type="button"
+                                                    class="btn btn-sm btn-outline-primary"
+                                                    style="font-size:11px;"
+                                                    onclick="viewDocument('<?= esc($viewUrl, 'js') ?>', '<?= esc($label, 'js') ?>', <?= ($hasGdrive || $isFrame) ? 'true' : 'false' ?>)">
+                                                    <i class="feather icon-eye"></i> Lihat
+                                                </button>
+                                                <a href="<?= esc($downloadUrl, 'attr') ?>"
+                                                    target="_blank"
+                                                    <?= !$hasGdrive ? 'download' : '' ?>
+                                                    class="btn btn-sm btn-outline-secondary"
+                                                    style="font-size:11px;">
+                                                    <i class="feather icon-download"></i> Download
+                                                </a>
+                                            <?php endif; ?>
                                         </div>
                                     </div>
-                                <?php endforeach; ?>
+                                </div>
+                            <?php endforeach; ?>
+
+                            <?php
+                            // ── Foto Pengembalian Client ───────────────────────────
+                            $fotoPengembalian = $rental['foto_pengembalian_client'] ?? '';
+                            $fotoPengembalianGdrive = $rental['gdrive_foto_pengembalian_id'] ?? '';
+                            $hasFotoPengembalian = !empty($fotoPengembalian) || !empty($fotoPengembalianGdrive);
+                            if ($hasFotoPengembalian):
+                                $fpPreview = !empty($fotoPengembalianGdrive)
+                                    ? 'https://drive.google.com/file/d/' . esc($fotoPengembalianGdrive, 'attr') . '/preview'
+                                    : $baseRentals2 . $fotoPengembalian;
+                                $fpView = !empty($fotoPengembalianGdrive)
+                                    ? 'https://drive.google.com/file/d/' . esc($fotoPengembalianGdrive, 'attr') . '/view'
+                                    : $baseRentals2 . $fotoPengembalian;
+                                $fpIsFrame = !empty($fotoPengembalianGdrive);
+                            ?>
+                            <div class="col-md-4 mb-3">
+                                <div style="border:2px solid #fd7e14;border-radius:10px;overflow:hidden;">
+                                    <div style="background:#fff3e0;padding:8px 14px;border-bottom:1px solid #fd7e14;display:flex;align-items:center;justify-content:space-between;">
+                                        <span style="font-weight:700;font-size:12px;color:#fd7e14;"><i class="feather icon-camera mr-1"></i> Foto Pengembalian Client</span>
+                                    </div>
+                                    <div style="height:200px;background:#fff8f0;display:flex;align-items:center;justify-content:center;overflow:hidden;position:relative;">
+                                        <?php if (!empty($fotoPengembalianGdrive)): ?>
+                                            <div style="width:100%;height:100%;position:relative;overflow:hidden;cursor:pointer;"
+                                                onclick="viewDocument('<?= esc($fpPreview,'js') ?>', 'Foto Pengembalian Client', true)">
+                                                <iframe src="<?= $fpPreview ?>" style="width:100%;height:320px;border:none;margin-top:-60px;pointer-events:none;" scrolling="no"></iframe>
+                                                <div style="position:absolute;inset:0;z-index:2;background:transparent;"></div>
+                                            </div>
+                                        <?php elseif (!empty($fotoPengembalian)): ?>
+                                            <img src="<?= esc($baseRentals2 . $fotoPengembalian, 'attr') ?>" style="width:100%;height:100%;object-fit:cover;cursor:pointer;"
+                                                onclick="viewDocument('<?= esc($fpView,'js') ?>', 'Foto Pengembalian Client', false)">
+                                        <?php endif; ?>
+                                    </div>
+                                    <div style="padding:8px;border-top:1px solid #fd7e14;display:flex;gap:6px;justify-content:flex-end;">
+                                        <button type="button" class="btn btn-sm btn-outline-warning" style="font-size:11px;"
+                                            onclick="viewDocument('<?= esc($fpPreview,'js') ?>', 'Foto Pengembalian Client', <?= $fpIsFrame ? 'true' : 'false' ?>)">
+                                            <i class="feather icon-eye"></i> Lihat
+                                        </button>
+                                        <a href="<?= esc($fpView,'attr') ?>" target="_blank" class="btn btn-sm btn-outline-secondary" style="font-size:11px;">
+                                            <i class="feather icon-download"></i> Download
+                                        </a>
+                                    </div>
+                                </div>
                             </div>
+                            <?php endif; ?>
+
+                            <?php
+                            // ── Foto Tiba Gudang ───────────────────────────────────
+                            $fotoGudang = $rental['foto_tiba_gudang'] ?? '';
+                            $fotoGudangGdrive = $rental['gdrive_foto_tiba_gudang_id'] ?? '';
+                            $hasFotoGudang = !empty($fotoGudang) || !empty($fotoGudangGdrive);
+                            if ($hasFotoGudang):
+                                $fgPreview = !empty($fotoGudangGdrive)
+                                    ? 'https://drive.google.com/file/d/' . esc($fotoGudangGdrive, 'attr') . '/preview'
+                                    : $baseRentals2 . $fotoGudang;
+                                $fgView = !empty($fotoGudangGdrive)
+                                    ? 'https://drive.google.com/file/d/' . esc($fotoGudangGdrive, 'attr') . '/view'
+                                    : $baseRentals2 . $fotoGudang;
+                                $fgIsFrame = !empty($fotoGudangGdrive);
+                            ?>
+                            <div class="col-md-4 mb-3">
+                                <div style="border:2px solid #17a2b8;border-radius:10px;overflow:hidden;">
+                                    <div style="background:#e0f7fa;padding:8px 14px;border-bottom:1px solid #17a2b8;display:flex;align-items:center;justify-content:space-between;">
+                                        <span style="font-weight:700;font-size:12px;color:#17a2b8;"><i class="feather icon-package mr-1"></i> Foto Tiba Gudang</span>
+                                    </div>
+                                    <div style="height:200px;background:#f0fafc;display:flex;align-items:center;justify-content:center;overflow:hidden;position:relative;">
+                                        <?php if (!empty($fotoGudangGdrive)): ?>
+                                            <div style="width:100%;height:100%;position:relative;overflow:hidden;cursor:pointer;"
+                                                onclick="viewDocument('<?= esc($fgPreview,'js') ?>', 'Foto Tiba Gudang', true)">
+                                                <iframe src="<?= $fgPreview ?>" style="width:100%;height:320px;border:none;margin-top:-60px;pointer-events:none;" scrolling="no"></iframe>
+                                                <div style="position:absolute;inset:0;z-index:2;background:transparent;"></div>
+                                            </div>
+                                        <?php elseif (!empty($fotoGudang)): ?>
+                                            <img src="<?= esc($baseRentals2 . $fotoGudang, 'attr') ?>" style="width:100%;height:100%;object-fit:cover;cursor:pointer;"
+                                                onclick="viewDocument('<?= esc($fgView,'js') ?>', 'Foto Tiba Gudang', false)">
+                                        <?php endif; ?>
+                                    </div>
+                                    <div style="padding:8px;border-top:1px solid #17a2b8;display:flex;gap:6px;justify-content:flex-end;">
+                                        <button type="button" class="btn btn-sm btn-outline-info" style="font-size:11px;"
+                                            onclick="viewDocument('<?= esc($fgPreview,'js') ?>', 'Foto Tiba Gudang', <?= $fgIsFrame ? 'true' : 'false' ?>)">
+                                            <i class="feather icon-eye"></i> Lihat
+                                        </button>
+                                        <a href="<?= esc($fgView,'attr') ?>" target="_blank" class="btn btn-sm btn-outline-secondary" style="font-size:11px;">
+                                            <i class="feather icon-download"></i> Download
+                                        </a>
+                                    </div>
+                                </div>
+                            </div>
+                            <?php endif; ?>
+                        </div>
+                    </div>
+                </div><!-- end pills-dokumen -->
+
+                <div class="tab-pane fade" id="pills-edit" role="tabpanel" aria-labelledby="pills-edit-tab">
+                    <form action="<?= site_url('erp/rentals/update/' . $rental['rental_id']) ?>" name="update_rental" id="update_rental_form" method="post" autocomplete="off" accept-charset="utf-8">
+                        <input type="hidden" name="csrf_token" value="<?= csrf_hash() ?>">
+                        <input type="hidden" name="rental_id" value="<?= esc($rental['rental_id']) ?>">
+
+                        <div class="card-body">
+                            <div class="row">
                         </div>
                     </div><!-- end pills-dokumen -->
 

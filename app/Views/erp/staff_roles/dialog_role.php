@@ -622,6 +622,13 @@ if (!empty($field_id)) {
 						check: "<?php if (isset($role_id)) { if (in_array('rental_det_status', $role_resources_ids)): echo 'checked'; else: echo ''; endif; } ?>",
 					},
 					{
+						id: "lr_18b",
+						class: "role-checkbox-modal custom-control-input input-light-primary",
+						text: "Detail: Foto Pengembalian",
+						value: "rental_det_foto_pengembalian",
+						check: "<?php if (isset($role_id)) { if (in_array('rental_det_foto_pengembalian', $role_resources_ids)): echo 'checked'; else: echo ''; endif; } ?>",
+					},
+					{
 						id: "lr_19",
 						class: "role-checkbox-modal custom-control-input input-light-primary",
 						text: "Billing Invoice",

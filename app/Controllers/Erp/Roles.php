@@ -333,6 +333,7 @@ class Roles extends BaseController
 			'rental_det_denda'     => 'Laptop Rental: Detail Ubah Status Denda',
 			'rental_det_approve'   => 'Laptop Rental: Detail Ubah Status Approve',
 			'rental_det_status'    => 'Laptop Rental: Detail Ubah Status Rental',
+			'rental_det_foto_pengembalian' => 'Laptop Rental: Detail Foto Pengembalian',
 			'my_invoices'          => 'Laptop Rental: Billing Invoice',
 			'rental_clients'       => 'Laptop Rental: Manage Clients',
 			'rental_checking'      => 'Laptop Rental: Checking',
