@@ -252,9 +252,18 @@ $statusDebt = [
                 <?php if (!empty($inst['payment_proof'])): ?>
                 <a href="<?= base_url('uploads/debt_proofs/' . $inst['payment_proof']) ?>" target="_blank" class="btn-proof-link">
                     <i class="feather icon-image"></i> Lihat
+                </a><br>
+                <?php endif; ?>
+
+                <?php if ($isLunas || $isSebagian || $instPaid > 0): ?>
+                <a href="<?= site_url('erp/rentals/debt/kwitansi/' . $inst['installment_id']) ?>" target="_blank"
+                   class="btn-proof-link" style="color:#28a745;white-space:nowrap;" title="Lihat Kwitansi">
+                    <i class="feather icon-file-text"></i> Kwitansi
                 </a>
                 <?php else: ?>
+                <?php if (empty($inst['payment_proof'])): ?>
                 <span class="text-muted">—</span>
+                <?php endif; ?>
                 <?php endif; ?>
             </td>
 
@@ -276,7 +285,8 @@ $statusDebt = [
                         <?= $inst['installment_id'] ?>,
                         <?= $inst['installment_no'] ?>,
                         <?= $instAmount ?>,
-                        '<?= $inst['due_date'] ?>'
+                        '<?= $inst['due_date'] ?>',
+                        '<?= $inst['paid_date'] ?? '' ?>'
                     )">
                     <i class="feather icon-edit"></i>
                 </button>
@@ -457,6 +467,12 @@ $statusDebt = [
             </div>
           </div>
 
+          <!-- Input tanggal bayar -->
+          <div class="form-group">
+            <label><strong>Tanggal Bayar</strong> <span class="text-danger">*</span></label>
+            <input type="date" name="paid_date" id="inputPaidDate" class="form-control" required>
+          </div>
+
           <div class="form-group">
             <label><strong>Bukti Pembayaran</strong> <small class="text-muted">(opsional)</small></label>
             <div class="custom-file">
@@ -553,6 +569,12 @@ $statusDebt = [
             <input type="date" name="due_date" id="editDueDate" class="form-control">
           </div>
 
+          <div class="form-group">
+            <label><strong>Tanggal Bayar</strong></label>
+            <input type="date" name="paid_date" id="editPaidDate" class="form-control">
+            <small class="text-muted">Isi hanya jika cicilan sudah dibayar (lunas/sebagian)</small>
+          </div>
+
           <div class="alert alert-warning" style="font-size:12px;padding:8px 12px">
             <i class="feather icon-alert-triangle mr-1"></i>
             <strong>Catatan:</strong> Mengubah nominal akan menyesuaikan sisa yang harus dibayar. Pastikan total semua cicilan sesuai total hutang.
@@ -623,6 +645,8 @@ function openBayarModal(installmentId, no, sisa, total) {
     $('#bayarProofFile').val('');
     $('.custom-file-label[for="bayarProofFile"]').text('Pilih file...');
     $('input[name="catatan"]', '#formBayarCicilan').val('');
+    var today = new Date().toISOString().split('T')[0];
+    $('#inputPaidDate').val(today);
     $('#btnSubmitBayar').prop('disabled', true);
     $('#modalBayarCicilan').modal('show');
 }
@@ -763,11 +787,12 @@ $(document).on('change', '.custom-file-input', function() {
 });
 
 // ── Buka modal edit cicilan ──────────────────────────────────
-function openEditModal(installmentId, no, amount, dueDate) {
+function openEditModal(installmentId, no, amount, dueDate, paidDate) {
     $('#editInstallmentId').val(installmentId);
     $('#editCicilanNo').text(no);
     $('#editAmount').val(amount);
     $('#editDueDate').val(dueDate);
+    $('#editPaidDate').val(paidDate || '');
     $('#editCicilanAlert').hide();
     $('#modalEditCicilan').modal('show');
 }

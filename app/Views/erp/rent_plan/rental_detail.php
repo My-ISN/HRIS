@@ -478,85 +478,62 @@
         <div class="col-lg-8">
             <div class="bg-light card mb-2">
                 <div class="card-body">
-                    <ul class="nav nav-pills mb-0" style="display: flex; flex-wrap: wrap; gap: 5px;">
-                        <li class="nav-item mb-2">
-                            <a href="#pills-overview" data-toggle="tab" class="btn btn-shadow btn-secondary text-uppercase active">
-                                Overview
-                            </a>
-                        </li>
+                    <div class="nav" style="display: flex; flex-wrap: wrap; gap: 8px; align-items: center;">
+                        <a href="#pills-overview" data-toggle="tab" class="btn btn-shadow btn-secondary text-uppercase active">
+                            Overview
+                        </a>
                         <?php if ($_canEdit): ?>
-                            <li class="nav-item mb-2">
-                                <a href="#pills-edit" data-toggle="tab" class="btn btn-shadow btn-secondary text-uppercase">
-                                    Edit
-                                </a>
-                            </li>
+                            <a href="#pills-edit" data-toggle="tab" class="btn btn-shadow btn-secondary text-uppercase">
+                                Edit
+                            </a>
                         <?php endif; ?>
                         <?php if ($_canExtend): ?>
-                            <li class="nav-item mb-2">
-                                <a href="#pills-extend" data-toggle="tab" class="btn btn-shadow btn-secondary text-uppercase">
-                                    Rental Extend
-                                </a>
-                            </li>
+                            <a href="#pills-extend" data-toggle="tab" class="btn btn-shadow btn-secondary text-uppercase">
+                                Rental Extend
+                            </a>
                         <?php endif; ?>
                         <?php if ($_canInvoice): ?>
-                            <li class="nav-item mb-2">
-                                <a href="<?= site_url('erp/rentals/invoice/' . $rental['rental_id']) ?>" class="btn btn-shadow btn-secondary text-uppercase">
-                                    Invoice
-                                </a>
-                            </li>
+                            <a href="<?= site_url('erp/rentals/invoice/' . $rental['rental_id']) ?>" class="btn btn-shadow btn-secondary text-uppercase">
+                                Invoice
+                            </a>
                         <?php endif; ?>
                         <?php if ($_canDokumen): ?>
-                            <li class="nav-item mb-2">
-                                <a href="#pills-dokumen" data-toggle="tab" class="btn btn-shadow btn-secondary text-uppercase">
-                                    <i class="feather icon-file-text mr-1"></i> View Dokumen
-                                </a>
-                            </li>
-                            <li class="nav-item mb-2">
-                                <button type="button" class="btn btn-shadow btn-secondary text-uppercase" data-toggle="modal" data-target="#editDokumenModal">
-                                    <i class="feather icon-edit mr-1"></i> Edit Dokumen
-                                </button>
-                            </li>
+                            <a href="#pills-dokumen" data-toggle="tab" class="btn btn-shadow btn-secondary text-uppercase">
+                                <i class="feather icon-file-text mr-1"></i> View Dokumen
+                            </a>
+                            <button type="button" class="btn btn-shadow btn-secondary text-uppercase" data-toggle="modal" data-target="#editDokumenModal">
+                                <i class="feather icon-edit mr-1"></i> Edit Dokumen
+                            </button>
                         <?php endif; ?>
                         <?php if ($_canPerjanjian): ?>
-                            <li class="nav-item mb-2">
-                                <a href="<?= site_url('erp/rentals/agreement/' . $rental['rental_id']) ?>" target="_blank" class="btn btn-shadow btn-secondary text-uppercase">
-                                    <i class="feather icon-file-minus mr-1"></i> Perjanjian Sewa
-                                </a>
-                            </li>
-                            <li class="nav-item mb-2">
-                                <a href="<?= site_url('erp/rentals/sp1/' . $rental['rental_id']) ?>" target="_blank" class="btn btn-shadow btn-secondary text-uppercase">
-                                    <i class="feather icon-alert-triangle mr-1"></i> SP-1
-                                </a>
-                            </li>
-                            <li class="nav-item mb-2">
-                                <a href="<?= site_url('erp/rentals/sp3/' . $rental['rental_id']) ?>" target="_blank" class="btn btn-shadow btn-secondary text-uppercase">
-                                    <i class="feather icon-alert-octagon mr-1"></i> SP-3 / Somasi
-                                </a>
-                            </li>
+                            <a href="<?= site_url('erp/rentals/agreement/' . $rental['rental_id']) ?>" target="_blank" class="btn btn-shadow btn-secondary text-uppercase">
+                                <i class="feather icon-file-minus mr-1"></i> Perjanjian Sewa
+                            </a>
+                            <a href="<?= site_url('erp/rentals/sp1/' . $rental['rental_id']) ?>" target="_blank" class="btn btn-shadow btn-secondary text-uppercase">
+                                <i class="feather icon-alert-triangle mr-1"></i> SP-1
+                            </a>
+                            <a href="<?= site_url('erp/rentals/sp3/' . $rental['rental_id']) ?>" target="_blank" class="btn btn-shadow btn-secondary text-uppercase">
+                                <i class="feather icon-alert-octagon mr-1"></i> SP-3 / Somasi
+                            </a>
                             <!-- TAB HUTANG -->
-                            <li class="nav-item mb-2">
-                                <a href="#pills-hutang" data-toggle="tab" class="btn btn-shadow btn-secondary text-uppercase <?= $_debt ? 'btn-danger' : '' ?>">
-                                    <i class="feather icon-alert-circle mr-1"></i> Hutang
-                                    <?php if (!empty($_debtCount) && $_debtCount > 0): ?>
-                                        <span class="badge badge-light ml-1" style="font-size:10px;"><?= $_debtCount ?></span>
-                                    <?php endif; ?>
-                                </a>
-                            </li>
+                            <a href="#pills-hutang" data-toggle="tab" class="btn btn-shadow btn-secondary text-uppercase <?= $_debt ? 'btn-danger' : '' ?>">
+                                <i class="feather icon-alert-circle mr-1"></i> Hutang
+                                <?php if (!empty($_debtCount) && $_debtCount > 0): ?>
+                                    <span class="badge badge-light ml-1" style="font-size:10px;"><?= $_debtCount ?></span>
+                                <?php endif; ?>
+                            </a>
                         <?php endif; ?>
-                    </ul>
-                    <!-- Tombol aksi tambahan di luar nav pills -->
-                    <div class="mt-2 d-flex flex-wrap" style="gap:5px;">
                         <?php if (!$_isCli): ?>
-                        <button type="button" class="btn btn-shadow btn-secondary text-uppercase"
-                            onclick="confirmDeleteRental(<?= $rental['rental_id'] ?>, '<?= esc($rental['invoice_number']) ?>')">
-                            <i class="feather icon-trash-2 mr-1"></i> Hapus
-                        </button>
+                            <button type="button" class="btn btn-shadow btn-secondary text-uppercase"
+                                onclick="confirmDeleteRental(<?= $rental['rental_id'] ?>, '<?= esc($rental['invoice_number']) ?>')">
+                                <i class="feather icon-trash-2 mr-1"></i> Hapus
+                            </button>
                         <?php endif; ?>
                         <?php if (in_array('deposit_return', staff_role_resource()) || ($user_info['user_type'] ?? '') === 'superadmin' || ($user_info['user_type'] ?? '') === 'company'): ?>
-                        <button type="button" class="btn btn-shadow btn-secondary text-uppercase"
-                            onclick="var p=document.getElementById('deposit-panel');if(p){p.style.display=p.style.display==='none'||p.style.display===''?'block':'none';}">
-                            <i class="feather icon-dollar-sign mr-1"></i> Kembalikan Deposit
-                        </button>
+                            <button type="button" class="btn btn-shadow btn-secondary text-uppercase"
+                                onclick="var p=document.getElementById('deposit-panel');if(p){p.style.display=p.style.display==='none'||p.style.display===''?'block':'none';}">
+                                <i class="feather icon-dollar-sign mr-1"></i> Kembalikan Deposit
+                            </button>
                         <?php endif; ?>
                     </div>
                 </div>

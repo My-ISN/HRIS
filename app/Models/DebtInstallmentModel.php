@@ -51,7 +51,7 @@ class DebtInstallmentModel extends Model
      * Proses pembayaran — bisa lunas sekaligus atau sebagian.
      * Jika bayar < sisa → status jadi "sebagian" + auto buat cicilan baru untuk sisa.
      */
-    public function processPayment(int $installmentId, float $bayarAmount, int $paidBy, string $catatan = '', ?string $proofFile = null): array
+    public function processPayment(int $installmentId, float $bayarAmount, int $paidBy, string $catatan = '', ?string $proofFile = null, ?string $paidDate = null): array
     {
         $installment = $this->find($installmentId);
         if (!$installment) return ['error' => 'Cicilan tidak ditemukan.'];
@@ -67,11 +67,13 @@ class DebtInstallmentModel extends Model
         $newRemaining = round($remaining - $bayarAmount, 2);
         $isLunas      = $newRemaining <= 0;
 
+        $resolvedPaidDate = !empty($paidDate) ? $paidDate : date('Y-m-d');
+
         $updateData = [
             'paid_amount'      => $newPaid,
             'remaining_amount' => max(0, $newRemaining),
             'status'           => $isLunas ? 'lunas' : 'sebagian',
-            'paid_date'        => $isLunas ? date('Y-m-d') : null,
+            'paid_date'        => $resolvedPaidDate,
             'paid_by'          => $paidBy,
             'catatan'          => $catatan,
         ];

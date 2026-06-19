@@ -143,6 +143,7 @@ class Debt extends BaseController
             $installmentId = (int)($post['installment_id'] ?? 0);
             $bayarAmount   = (float)str_replace(['.', ','], ['', '.'], $post['bayar_amount'] ?? 0);
             $catatan       = trim($post['catatan'] ?? '');
+            $paidDate      = trim($post['paid_date'] ?? '');
 
             if ($installmentId <= 0 || $bayarAmount <= 0) {
                 $Return['error'] = 'Isi nominal pembayaran dengan benar.';
@@ -166,7 +167,8 @@ class Debt extends BaseController
                 $bayarAmount,
                 $usession['sup_user_id'],
                 $catatan,
-                $proofFile
+                $proofFile,
+                $paidDate
             );
 
             if (isset($result['error'])) {
@@ -249,6 +251,11 @@ class Debt extends BaseController
             $installmentId = (int)($this->request->getPost('installment_id') ?? 0);
             $amount        = (float)($this->request->getPost('amount')         ?? 0);
             $dueDate       = trim($this->request->getPost('due_date')          ?? '');
+            $paidDate      = $this->request->getPost('paid_date');
+
+            if ($paidDate === '') {
+                $paidDate = null;
+            }
 
             if ($installmentId <= 0 || $amount <= 0 || empty($dueDate)) {
                 $Return['error'] = 'Isi semua field dengan benar.';
@@ -271,6 +278,7 @@ class Debt extends BaseController
                 'amount'           => $amount,
                 'remaining_amount' => $newRemaining,
                 'due_date'         => $dueDate,
+                'paid_date'        => $paidDate,
             ]);
 
             // Jika nominal berubah, update juga total_amount di tabel debt
@@ -405,6 +413,98 @@ class Debt extends BaseController
         }
 
         return $this->response->setJSON($Return);
+    }
+
+    // ─────────────────────────────────────────────────────────────
+    // GET  /erp/rentals/debt/kwitansi/{installment_id}
+    // Tampilkan kwitansi pembayaran cicilan hutang
+    // ─────────────────────────────────────────────────────────────
+    public function kwitansiCicilan(int $installmentId)
+    {
+        [$usession, $user_info] = $this->_auth();
+
+        $db               = \Config\Database::connect();
+        $InstallmentModel = new DebtInstallmentModel();
+        $DebtModel        = new DebtModel();
+        $RentalModel      = new RentalModel();
+        $UsersModel       = new UsersModel();
+
+        $installment = $InstallmentModel->find($installmentId);
+        if (!$installment) {
+            return redirect()->back()->with('error', 'Cicilan tidak ditemukan.');
+        }
+
+        $debt   = $DebtModel->find($installment['debt_id']);
+        $rental = $RentalModel->find($debt['rental_id'] ?? 0);
+        $renter = $UsersModel->where('user_id', $rental['renter_id'] ?? 0)->first();
+
+        // Hitung total cicilan hutang
+        $allInstallments = $InstallmentModel->getByDebt($installment['debt_id']);
+        $totalCicilan    = count($allInstallments);
+
+        return view('erp/debt/kwitansi_cicilan', [
+            'installment'  => $installment,
+            'debt'         => $debt,
+            'rental'       => $rental,
+            'renter'       => $renter,
+            'totalCicilan' => $totalCicilan,
+            'is_pdf'       => false,
+        ]);
+    }
+
+    // ─────────────────────────────────────────────────────────────
+    // GET  /erp/rentals/debt/download-kwitansi/{installment_id}
+    // Download PDF kwitansi pembayaran cicilan hutang
+    // ─────────────────────────────────────────────────────────────
+    public function downloadKwitansiCicilan(int $installmentId)
+    {
+        require_once ROOTPATH . 'vendor/autoload.php';
+        [$usession, $user_info] = $this->_auth();
+
+        $db               = \Config\Database::connect();
+        $InstallmentModel = new DebtInstallmentModel();
+        $DebtModel        = new DebtModel();
+        $RentalModel      = new RentalModel();
+        $UsersModel       = new UsersModel();
+
+        $installment = $InstallmentModel->find($installmentId);
+        if (!$installment) {
+            return redirect()->back()->with('error', 'Cicilan tidak ditemukan.');
+        }
+
+        $debt   = $DebtModel->find($installment['debt_id']);
+        $rental = $RentalModel->find($debt['rental_id'] ?? 0);
+        $renter = $UsersModel->where('user_id', $rental['renter_id'] ?? 0)->first();
+        $allInstallments = $InstallmentModel->getByDebt($installment['debt_id']);
+        $totalCicilan    = count($allInstallments);
+
+        $data = [
+            'installment'  => $installment,
+            'debt'         => $debt,
+            'rental'       => $rental,
+            'renter'       => $renter,
+            'totalCicilan' => $totalCicilan,
+            'is_pdf'       => true,
+        ];
+
+        $html = view('erp/debt/kwitansi_cicilan', $data);
+
+        $mpdf = new \Mpdf\Mpdf([
+            'tempDir'       => WRITEPATH . 'cache',
+            'margin_left'   => 0,
+            'margin_right'  => 0,
+            'margin_top'    => 0,
+            'margin_bottom' => 0,
+            'format'        => 'A5',
+        ]);
+        $mpdf->SetTitle('Kwitansi Cicilan #' . $installment['installment_no'] . ' - ' . ($rental['invoice_number'] ?? $installmentId));
+        $mpdf->WriteHTML($html);
+
+        $filename = 'Kwitansi-Cicilan-' . $installment['installment_no'] . '-' . ($rental['invoice_number'] ?? $installmentId) . '.pdf';
+        return $this->response
+            ->setHeader('Content-Type', 'application/pdf')
+            ->setHeader('Content-Disposition', 'attachment; filename="' . $filename . '"')
+            ->setBody($mpdf->Output('', 'S'));
     }
 
     // ─────────────────────────────────────────────────────────────

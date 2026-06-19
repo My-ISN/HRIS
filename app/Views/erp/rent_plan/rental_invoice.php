@@ -17,7 +17,7 @@ if ($_is_pdf) {
         $sys_row = $SystemModel->where('setting_id', 1)->first();
         $_logo_file = ($sys_row && !empty($sys_row['other_logo'])) 
             ? 'uploads/logo/other/' . $sys_row['other_logo'] 
-            : 'uploads/logo/other/isn_logo.png';
+            : 'uploads/logo/favicon/isn_logo.png';
         
         $_logo = FCPATH . $_logo_file;
         $_ttd  = FCPATH . 'uploads/signatures/ridwan_ttd.png';
@@ -30,7 +30,7 @@ if ($_is_pdf) {
         $_ttd = '';
     }
 } else {
-    $_logo = base_url('uploads/logo/other/isn_logo.png');
+    $_logo = base_url('uploads/logo/favicon/isn_logo.png');
     $_ttd = base_url('uploads/signatures/ridwan_ttd.png');
 }
 ?>
