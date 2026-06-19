@@ -73,16 +73,24 @@ class Debt extends BaseController
                 return $this->response->setJSON($Return);
             }
 
-            $rentalId    = (int)($post['rental_id']    ?? 0);
-            $totalAmount = (float)str_replace(['.', ','], ['', '.'], $post['total_amount'] ?? 0);
-            $jumlahBulan = (int)($post['jumlah_bulan'] ?? 1);
-            $dayOfMonth  = (int)($post['day_of_month'] ?? 1);
-            $reason      = trim($post['reason']        ?? 'kabur');
-            $keterangan  = trim($post['keterangan']    ?? '');
-            $mulaiDate   = $post['mulai_date']         ?? date('Y-m-d');
+            $rentalId      = (int)($post['rental_id']         ?? 0);
+            $totalAmount   = (float)str_replace(['.', ','], ['', '.'], $post['total_amount']      ?? 0);
+            $cicilanPerBln = (float)str_replace(['.', ','], ['', '.'], $post['cicilan_per_bulan'] ?? 0);
+            $dayOfMonth    = (int)($post['day_of_month']       ?? 1);
+            $reason        = trim($post['reason']              ?? 'kabur');
+            $keterangan    = trim($post['keterangan']          ?? '');
+            $mulaiDate     = $post['mulai_date']               ?? date('Y-m-d');
 
-            if ($rentalId <= 0 || $totalAmount <= 0 || $jumlahBulan <= 0) {
-                $Return['error'] = 'Isi semua field dengan benar.';
+            if ($rentalId <= 0 || $totalAmount <= 0 || $cicilanPerBln <= 0) {
+                $Return['error'] = 'Isi semua field dengan benar (total hutang & cicilan per bulan wajib diisi).';
+                return $this->response->setJSON($Return);
+            }
+
+            // Hitung otomatis jumlah bulan dari cicilan per bulan
+            $jumlahBulan = (int)ceil($totalAmount / $cicilanPerBln);
+
+            if ($jumlahBulan <= 0) {
+                $Return['error'] = 'Cicilan per bulan terlalu besar dari total hutang.';
                 return $this->response->setJSON($Return);
             }
 
@@ -114,11 +122,19 @@ class Debt extends BaseController
                 return $this->response->setJSON($Return);
             }
 
-            // Generate jadwal cicilan
+            // Generate jadwal cicilan otomatis berdasarkan cicilan per bulan
             $InstallmentModel = new DebtInstallmentModel();
-            $InstallmentModel->generateSchedule($debtId, $totalAmount, $jumlahBulan, $mulaiDate, $dayOfMonth);
+            $InstallmentModel->generateSchedule($debtId, $totalAmount, $jumlahBulan, $mulaiDate, $dayOfMonth, $cicilanPerBln);
 
-            $Return['result']    = 'Data hutang berhasil disimpan. Jadwal ' . $jumlahBulan . ' cicilan telah dibuat.';
+            // Hitung cicilan terakhir (selisih)
+            $sisaAkhir   = $totalAmount - ($cicilanPerBln * ($jumlahBulan - 1));
+            $selisihInfo = '';
+            if (abs($sisaAkhir - $cicilanPerBln) > 0.01) {
+                $selisihInfo = ' (cicilan terakhir Rp ' . number_format($sisaAkhir, 0, ',', '.') . ')';
+            }
+
+            $Return['result']    = 'Data hutang berhasil disimpan. ' . $jumlahBulan . ' cicilan @ Rp '
+                . number_format($cicilanPerBln, 0, ',', '.') . '/bulan telah dibuat' . $selisihInfo . '.';
             $Return['csrf_hash'] = csrf_hash();
 
         } catch (\Throwable $e) {

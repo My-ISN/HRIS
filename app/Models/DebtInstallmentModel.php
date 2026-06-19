@@ -22,17 +22,32 @@ class DebtInstallmentModel extends Model
                     ->findAll();
     }
 
-    public function generateSchedule(int $debtId, float $totalAmount, int $jumlahBulan, string $tanggalMulai, int $dayOfMonth): void
+    /**
+     * Generate jadwal cicilan.
+     * 
+     * Jika $cicilanPerBulan diisi → cicilan 1 s/d (n-1) = $cicilanPerBulan, cicilan terakhir = sisa.
+     * Jika $cicilanPerBulan null  → bagi rata (total ÷ jumlahBulan), selisih ke cicilan terakhir.
+     */
+    public function generateSchedule(int $debtId, float $totalAmount, int $jumlahBulan, string $tanggalMulai, int $dayOfMonth, ?float $cicilanPerBulan = null): void
     {
-        $perCicilan = round($totalAmount / $jumlahBulan, 2);
-        $sisaBeda   = round($totalAmount - ($perCicilan * $jumlahBulan), 2);
-        $startDate  = new \DateTime($tanggalMulai);
+        if ($cicilanPerBulan !== null && $cicilanPerBulan > 0) {
+            // Mode baru: nominal per bulan tetap, cicilan terakhir dapat sisa
+            $perCicilan = $cicilanPerBulan;
+            $sisaAkhir  = round($totalAmount - ($cicilanPerBulan * ($jumlahBulan - 1)), 2);
+        } else {
+            // Mode lama: bagi rata, selisih ke cicilan terakhir
+            $perCicilan = round($totalAmount / $jumlahBulan, 2);
+            $sisaBeda   = round($totalAmount - ($perCicilan * $jumlahBulan), 2);
+            $sisaAkhir  = $perCicilan + $sisaBeda;
+        }
+
+        $startDate = new \DateTime($tanggalMulai);
 
         for ($i = 1; $i <= $jumlahBulan; $i++) {
             $due = clone $startDate;
             $due->modify('+' . ($i - 1) . ' month');
             $due->setDate((int)$due->format('Y'), (int)$due->format('m'), min($dayOfMonth, (int)$due->format('t')));
-            $amount = ($i === $jumlahBulan) ? ($perCicilan + $sisaBeda) : $perCicilan;
+            $amount = ($i === $jumlahBulan) ? $sisaAkhir : $perCicilan;
 
             $this->insert([
                 'debt_id'          => $debtId,

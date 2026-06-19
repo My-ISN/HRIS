@@ -354,9 +354,10 @@ $statusDebt = [
           <div class="row">
             <div class="col-md-4">
               <div class="form-group">
-                <label><strong>Jumlah Cicilan (bulan) <span class="text-danger">*</span></strong></label>
-                <input type="number" name="jumlah_bulan" id="inputJumlahBulan" class="form-control"
-                       value="3" min="1" max="60" oninput="hitungPreview()">
+                <label><strong>Cicilan per Bulan (Rp) <span class="text-danger">*</span></strong></label>
+                <input type="text" name="cicilan_per_bulan" id="inputCicilanPerBulan" class="form-control"
+                       placeholder="cth: 200000" oninput="hitungPreview()" inputmode="numeric">
+                <small class="text-muted">Kemampuan bayar per bulan</small>
               </div>
             </div>
             <div class="col-md-4">
@@ -600,32 +601,46 @@ $statusDebt = [
 <script>
 // ── Preview jadwal cicilan di form tambah hutang ─────────────
 function hitungPreview() {
-    var total = parseFloat($('#inputTotalAmount').val()) || 0;
-    var bulan = parseInt($('#inputJumlahBulan').val())   || 1;
-    var tgl   = parseInt($('#inputDayOfMonth').val())    || 1;
-    var mulai = $('#inputMulaiDate').val();
+    var total       = parseFloat($('#inputTotalAmount').val().replace(/\./g,'').replace(',','.')) || 0;
+    var perBulan    = parseFloat($('#inputCicilanPerBulan').val().replace(/\./g,'').replace(',','.')) || 0;
+    var tgl         = parseInt($('#inputDayOfMonth').val()) || 1;
+    var mulai       = $('#inputMulaiDate').val();
 
-    if (total <= 0 || bulan <= 0) { $('#previewCicilan').hide(); return; }
+    if (total <= 0 || perBulan <= 0) { $('#previewCicilan').hide(); return; }
 
-    var perCicilan = Math.round(total / bulan);
+    // Hitung jumlah cicilan otomatis
+    var bulan     = Math.ceil(total / perBulan);   // bulan = ceil(5jt / 200rb) = 25
+    var sisaAkhir = total - (perBulan * (bulan - 1)); // sisa yang masuk cicilan terakhir
+
     var html = '';
     var startDate = mulai ? new Date(mulai + 'T00:00:00') : new Date();
+    var tampil    = Math.min(bulan, 6);
 
-    for (var i = 1; i <= Math.min(bulan, 6); i++) {
+    for (var i = 1; i <= tampil; i++) {
         var d = new Date(startDate);
         d.setMonth(d.getMonth() + (i - 1));
         var maxDay = new Date(d.getFullYear(), d.getMonth() + 1, 0).getDate();
         d.setDate(Math.min(tgl, maxDay));
-        var nominal = (i === bulan) ? (total - perCicilan * (bulan - 1)) : perCicilan;
-        var dateStr = d.toLocaleDateString('id-ID', {day:'2-digit', month:'short', year:'numeric'});
-        html += '<div style="display:flex;justify-content:space-between;padding:5px 0;border-bottom:1px solid #e9ecef;font-size:12px">'
-              + '<span style="color:#6c757d">Cicilan ' + i + ' &nbsp;–&nbsp; ' + dateStr + '</span>'
-              + '<strong>Rp ' + nominal.toLocaleString('id-ID') + '</strong>'
+        var nominal  = (i === bulan) ? sisaAkhir : perBulan;
+        var dateStr  = d.toLocaleDateString('id-ID', {day:'2-digit', month:'short', year:'numeric'});
+        var isLast   = (i === bulan);
+        html += '<div style="display:flex;justify-content:space-between;padding:5px 0;border-bottom:1px solid #e9ecef;font-size:12px' + (isLast ? ';background:#fff8e1;padding:5px 6px;border-radius:4px' : '') + '">'
+              + '<span style="color:#6c757d">Cicilan ' + i + ' &nbsp;–&nbsp; ' + dateStr + (isLast ? ' <span style="color:#e65100;font-size:10px">(terakhir + selisih)</span>' : '') + '</span>'
+              + '<strong style="' + (isLast && nominal !== perBulan ? 'color:#e65100' : '') + '">Rp ' + Math.round(nominal).toLocaleString('id-ID') + '</strong>'
               + '</div>';
     }
     if (bulan > 6) {
         html += '<div style="font-size:11px;color:#6c757d;padding-top:4px">... dan ' + (bulan - 6) + ' cicilan lagi</div>';
     }
+    // Info ringkasan
+    var selisih = sisaAkhir - perBulan;
+    html += '<div style="margin-top:8px;padding:8px 10px;background:#e3f2fd;border-radius:6px;font-size:12px">'
+          + '📊 <strong>' + bulan + ' cicilan</strong> &nbsp;·&nbsp; '
+          + 'Rp ' + Math.round(perBulan).toLocaleString('id-ID') + '/bulan &nbsp;·&nbsp; '
+          + 'Cicilan terakhir: <strong>Rp ' + Math.round(sisaAkhir).toLocaleString('id-ID') + '</strong>'
+          + (selisih !== 0 ? ' <span style="color:#e65100">(selisih ' + (selisih > 0 ? '+' : '') + Math.round(selisih).toLocaleString('id-ID') + ')</span>' : '')
+          + '</div>';
+
     $('#previewContent').html(html);
     $('#previewCicilan').show();
 }
