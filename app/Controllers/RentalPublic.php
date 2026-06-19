@@ -281,15 +281,17 @@ class RentalPublic extends BaseController
             // --- INTEGRASI GOOGLE DRIVE ---
             try {
                 helper('gdrive_helper');
-                $folderId = gdrive_get_or_create_folder($order_number);
+                $clientName = strtoupper(trim($name));
+                $folderName = !empty($clientName) ? ($clientName . ' - ' . $order_number) : $order_number;
+                $folderId = gdrive_get_or_create_folder($folderName);
                 if ($folderId) {
                     $gdriveData = ['gdrive_folder_id' => $folderId];
 
                     // Upload KTP
                     if (!empty($ktpPath)) {
                         $ktpGdriveId = gdrive_upload_file(
-                            WRITEPATH . $ktpPath,
-                            'KTP - ' . $order_number . '.' . pathinfo($ktpPath, PATHINFO_EXTENSION),
+                            ROOTPATH . $ktpPath,
+                            'KTP - ' . $folderName . '.' . pathinfo($ktpPath, PATHINFO_EXTENSION),
                             $folderId
                         );
                         if (!empty($ktpGdriveId)) $gdriveData['gdrive_ktp_id'] = $ktpGdriveId;
@@ -300,8 +302,8 @@ class RentalPublic extends BaseController
                         $jamPath = $fotoJaminan[$j-1];
                         if (!empty($jamPath)) {
                             $jamGdriveId = gdrive_upload_file(
-                                WRITEPATH . $jamPath,
-                                'JAMINAN' . $j . ' - ' . $order_number . '.' . pathinfo($jamPath, PATHINFO_EXTENSION),
+                                ROOTPATH . $jamPath,
+                                'JAMINAN' . $j . ' - ' . $folderName . '.' . pathinfo($jamPath, PATHINFO_EXTENSION),
                                 $folderId
                             );
                             if (!empty($jamGdriveId)) $gdriveData["gdrive_jaminan{$j}_id"] = $jamGdriveId;

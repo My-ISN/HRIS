@@ -721,12 +721,19 @@
             $RentalModel = new \App\Models\RentalModel();
 
             // Check if rental exists
-            if (!$RentalModel->find($id)) {
+            $rental = $RentalModel->find($id);
+            if (!$rental) {
                 return redirect()->to(site_url('erp/rentals-list'))
                     ->with('error', 'Data tidak ditemukan.');
             }
 
             try {
+                // Delete GDrive folder if exists
+                if (!empty($rental['gdrive_folder_id'])) {
+                    helper('gdrive_helper');
+                    gdrive_delete_file($rental['gdrive_folder_id']);
+                }
+
                 // Delete the rental
                 $RentalModel->delete($id);
 
@@ -876,6 +883,12 @@
             if (!$rental) {
                 return $this->response->setJSON(['success' => false, 'message' => 'Data tidak ditemukan.']);
             }
+            // Delete GDrive folder if exists
+            if (!empty($rental['gdrive_folder_id'])) {
+                helper('gdrive_helper');
+                gdrive_delete_file($rental['gdrive_folder_id']);
+            }
+
             // Hapus finance transaction terkait
             $db->table('ci_finance_transactions')
                 ->where('reference', $rental['invoice_number'])
@@ -1818,7 +1831,9 @@
             // --- INTEGRASI GOOGLE DRIVE ---
             log_message('error', '[GDrive] Memulai integrasi GDrive untuk rental_id=' . (string)$rentalId);
             helper('gdrive_helper');
-            $folderName = $post['order_number']; // Nama folder = Nomor Invoice
+            $clientName = ($post['jenis_sewa'] === 'pribadi') ? ($post['nama_pribadi'] ?? '') : ($post['nama_perusahaan'] ?? '');
+            $clientName = strtoupper(trim($clientName));
+            $folderName = !empty($clientName) ? ($clientName . ' - ' . $post['order_number']) : $post['order_number'];
             $folderId = gdrive_get_or_create_folder($folderName);
             
             if ($folderId) {
@@ -1945,7 +1960,9 @@
 
                 // --- INTEGRASI GOOGLE DRIVE (SINKRONISASI UPDATE) ---
                 helper('gdrive_helper');
-                $folderName = $currentRental['invoice_number'];
+                $clientName = ($currentRental['jenis_sewa'] === 'pribadi') ? ($currentRental['nama_pribadi'] ?? '') : ($currentRental['nama_perusahaan'] ?? '');
+                $clientName = strtoupper(trim($clientName));
+                $folderName = !empty($clientName) ? ($clientName . ' - ' . $currentRental['invoice_number']) : $currentRental['invoice_number'];
                 
                 // 1. Pastikan folder GDrive ada
                 $folderId = $currentRental['gdrive_folder_id'] ?: gdrive_get_or_create_folder($folderName);
@@ -2984,7 +3001,18 @@
         $file->move($uploadPath, $newName);
 
         // Upload ke Google Drive
-        $folderId        = '1ZtWAHeWbClS3yPHwtSN4_ivC4IXAIOGc';
+        $folderId = !empty($rental['gdrive_folder_id']) ? $rental['gdrive_folder_id'] : '';
+        if (empty($folderId)) {
+            $clientName = ($rental['jenis_sewa'] === 'pribadi') ? ($rental['nama_pribadi'] ?? '') : ($rental['nama_perusahaan'] ?? '');
+            $clientName = strtoupper(trim($clientName));
+            $folderName = !empty($clientName) ? ($clientName . ' - ' . $rental['invoice_number']) : $rental['invoice_number'];
+            $folderId = gdrive_get_or_create_folder($folderName);
+            if (empty($folderId)) {
+                $folderId = '1ZtWAHeWbClS3yPHwtSN4_ivC4IXAIOGc'; // absolute fallback
+            } else {
+                $RentalModel->update($id, ['gdrive_folder_id' => $folderId]);
+            }
+        }
         $gdriveFileName  = 'PENGEMBALIAN - ' . ($rental['invoice_number'] ?? 'R'.$id) . '.' . $file->getClientExtension();
         $gdriveFileId    = gdrive_upload_file($uploadPath . $newName, $gdriveFileName, $folderId);
 
@@ -3062,7 +3090,18 @@
         $file->move($uploadPath, $newName);
 
         // Upload ke Google Drive
-        $folderId        = '1ZtWAHeWbClS3yPHwtSN4_ivC4IXAIOGc';
+        $folderId = !empty($rental['gdrive_folder_id']) ? $rental['gdrive_folder_id'] : '';
+        if (empty($folderId)) {
+            $clientName = ($rental['jenis_sewa'] === 'pribadi') ? ($rental['nama_pribadi'] ?? '') : ($rental['nama_perusahaan'] ?? '');
+            $clientName = strtoupper(trim($clientName));
+            $folderName = !empty($clientName) ? ($clientName . ' - ' . $rental['invoice_number']) : $rental['invoice_number'];
+            $folderId = gdrive_get_or_create_folder($folderName);
+            if (empty($folderId)) {
+                $folderId = '1ZtWAHeWbClS3yPHwtSN4_ivC4IXAIOGc'; // absolute fallback
+            } else {
+                $RentalModel->update($id, ['gdrive_folder_id' => $folderId]);
+            }
+        }
         $gdriveFileName  = 'TIBA GUDANG - ' . ($rental['invoice_number'] ?? 'R'.$id) . '.' . $file->getClientExtension();
         $gdriveFileId    = gdrive_upload_file($uploadPath . $newName, $gdriveFileName, $folderId);
 
