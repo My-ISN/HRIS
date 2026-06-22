@@ -1493,6 +1493,37 @@ $user_info = $UsersModel->where('user_id', $usession['sup_user_id'])->first();
 					{
 						id: "",
 						class: "role-checkbox custom-control-input input-light-primary",
+						text: "Unit Laptop",
+						value: "laptop_unit1",
+						items: [{
+								id: "",
+								class: "role-checkbox custom-control-input input-light-primary",
+								text: "<?= lang('Main.xin_role_enable'); ?>",
+								value: "laptop_unit1",
+							},
+							{
+								id: "",
+								class: "role-checkbox custom-control-input input-light-primary",
+								text: "<?= lang('Main.xin_add'); ?>",
+								value: "laptop_unit2",
+							},
+							{
+								id: "",
+								class: "role-checkbox custom-control-input input-light-primary",
+								text: "<?= lang('Main.xin_edit'); ?>",
+								value: "laptop_unit3",
+							},
+							{
+								id: "",
+								class: "role-checkbox custom-control-input input-light-primary",
+								text: "<?= lang('Main.xin_delete'); ?>",
+								value: "laptop_unit4",
+							},
+						]
+					},
+					{
+						id: "",
+						class: "role-checkbox custom-control-input input-light-primary",
 						text: "<?= lang('Inventory.xin_out_of_stock'); ?>",
 						value: "out_of_stock",
 					},

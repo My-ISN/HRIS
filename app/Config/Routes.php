@@ -689,6 +689,15 @@ $routes->get('erp/product-list/', 'Products::index', ['namespace' => 'App\Contro
 $routes->get('erp/product-view/(:segment)', 'Products::product_view', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
 $routes->get('erp/out-of-stock-products/', 'Products::out_of_stock', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
 $routes->get('erp/expired-products/', 'Products::expired_stock', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+
+// laptop units
+$routes->get('erp/laptop-units', 'LaptopUnits::index', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->get('erp/laptop-units/list', 'LaptopUnits::unit_list', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->post('erp/laptop-units/store', 'LaptopUnits::store', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->get('erp/laptop-units/read', 'LaptopUnits::read_unit', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->post('erp/laptop-units/update', 'LaptopUnits::update', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->post('erp/laptop-units/delete', 'LaptopUnits::delete', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+
 // real inventory frfr
 $routes->get('erp/suppliers-list-aja/', 'Supplierss::index', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
 $routes->get('erp/warehouse-list-aja', 'Warehousee::index', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);

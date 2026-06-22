@@ -378,12 +378,15 @@
                     <a href="<?= site_url("erp/address") ?>" class="pc-link"><?= lang("Main.xin_address") ?></a>
                   </li>
                 <?php } ?>
-                <?php if (in_array('product1', staff_role_resource()) || in_array('out_of_stock', staff_role_resource()) || in_array('expired_product', staff_role_resource()) || in_array('product_category1', staff_role_resource()) || in_array('tax_type1', staff_role_resource())) { ?>
+                <?php if (in_array('product1', staff_role_resource()) || in_array('laptop_unit1', staff_role_resource()) || in_array('out_of_stock', staff_role_resource()) || in_array('expired_product', staff_role_resource()) || in_array('product_category1', staff_role_resource()) || in_array('tax_type1', staff_role_resource())) { ?>
                   <li class="pc-item pc-hasmenu">
                     <a href="#!" class="pc-link"><?= lang('Inventory.xin_laptop'); ?><span class="pc-arrow"><i data-feather="chevron-right"></i></span></a>
                     <ul class="pc-submenu">
                       <?php if (in_array('product1', staff_role_resource())) { ?>
                         <li class="pc-item"><a class="pc-link" href="<?= site_url('erp/product-list'); ?>"><span class="pc-micon"><i data-feather="box" style="color:#FF7043"></i></span><span class="pc-mtext"><?= lang('Inventory.xin_laptops'); ?></span></a></li>
+                      <?php } ?>
+                      <?php if (in_array('product1', staff_role_resource()) || in_array('laptop_unit1', staff_role_resource())) { ?>
+                        <li class="pc-item"><a class="pc-link" href="<?= site_url('erp/laptop-units'); ?>"><span class="pc-micon"><i data-feather="cpu" style="color:#FF7043"></i></span><span class="pc-mtext">Unit Laptop</span></a></li>
                       <?php } ?>
                       <?php if (in_array('out_of_stock', staff_role_resource())) { ?>
                         <li class="pc-item"><a class="pc-link" href="<?= site_url('erp/out-of-stock-products'); ?>"><span class="pc-micon"><i data-feather="alert-triangle" style="color:#EF5350"></i></span><span class="pc-mtext"><?= lang('Inventory.xin_program_marketplace'); ?></span></a></li>

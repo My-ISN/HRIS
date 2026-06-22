@@ -2808,6 +2808,62 @@ if (!empty($field_id)) {
 						{
 							id: "",
 							class: "role-checkbox-modal custom-control-input input-light-primary",
+							text: "Unit Laptop",
+							value: "laptop_unit1",
+							check: "<?php if (isset($role_id)) {
+										if (in_array('laptop_unit1', $role_resources_ids)): echo 'checked';
+										else: echo '';
+										endif;
+									} ?>",
+							items: [{
+									id: "",
+									class: "role-checkbox-modal custom-control-input input-light-primary",
+									text: "<?= lang('Main.xin_role_enable'); ?>",
+									value: "laptop_unit1",
+									check: "<?php if (isset($role_id)) {
+												if (in_array('laptop_unit1', $role_resources_ids)): echo 'checked';
+												else: echo '';
+												endif;
+											} ?>",
+								},
+								{
+									id: "",
+									class: "role-checkbox-modal custom-control-input input-light-primary",
+									text: "<?= lang('Main.xin_add'); ?>",
+									value: "laptop_unit2",
+									check: "<?php if (isset($role_id)) {
+												if (in_array('laptop_unit2', $role_resources_ids)): echo 'checked';
+												else: echo '';
+												endif;
+											} ?>",
+								},
+								{
+									id: "",
+									class: "role-checkbox-modal custom-control-input input-light-primary",
+									text: "<?= lang('Main.xin_edit'); ?>",
+									value: "laptop_unit3",
+									check: "<?php if (isset($role_id)) {
+												if (in_array('laptop_unit3', $role_resources_ids)): echo 'checked';
+												else: echo '';
+												endif;
+											} ?>",
+								},
+								{
+									id: "",
+									class: "role-checkbox-modal custom-control-input input-light-primary",
+									text: "<?= lang('Main.xin_delete'); ?>",
+									value: "laptop_unit4",
+									check: "<?php if (isset($role_id)) {
+												if (in_array('laptop_unit4', $role_resources_ids)): echo 'checked';
+												else: echo '';
+												endif;
+											} ?>",
+								},
+							]
+						},
+						{
+							id: "",
+							class: "role-checkbox-modal custom-control-input input-light-primary",
 							text: "<?= lang('Inventory.xin_out_of_stock'); ?>",
 							value: "out_of_stock",
 							check: "<?php if (isset($role_id)) {
