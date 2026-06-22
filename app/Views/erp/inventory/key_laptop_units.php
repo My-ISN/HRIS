@@ -130,13 +130,12 @@ $xin_system = erp_company_settings();
           <table class="datatables-demo table table-striped table-bordered" id="xin_table">
             <thead>
               <tr>
+                <th width="50" class="text-center">#</th>
                 <th width="250">Model Laptop</th>
-                <th>Barcode / QR</th>
-                <th>Serial Number (SN)</th>
-                <th>Kondisi</th>
-                <th>Status</th>
-                <th>Tanggal Masuk</th>
-                <th>Catatan</th>
+                <th class="text-center">Total Unit</th>
+                <th class="text-center">Tersedia</th>
+                <th class="text-center">Disewa</th>
+                <th class="text-center">Rusak</th>
               </tr>
             </thead>
           </table>
@@ -242,6 +241,52 @@ $xin_system = erp_company_settings();
 
 <script>
 $(document).ready(function() {
+    // Helper function to format the detail row (child table)
+    function format(d) {
+        var subTable = '<div class="p-3 bg-light rounded border shadow-sm" style="margin: 10px 0;">' +
+            '<div class="d-flex justify-content-between align-items-center mb-3">' +
+                '<h6 class="mb-0 text-primary font-weight-bold"><i class="feather icon-list mr-1"></i> Detail Unit Laptop:</h6>' +
+                '<div class="input-group input-group-sm" style="max-width: 250px;">' +
+                    '<div class="input-group-prepend">' +
+                        '<span class="input-group-text bg-white border-right-0" style="border-top-left-radius: 4px; border-bottom-left-radius: 4px;"><i class="feather icon-search text-muted"></i></span>' +
+                    '</div>' +
+                    '<input type="text" class="form-control border-left-0 unit-search-input" placeholder="Cari Barcode atau SN..." style="border-top-right-radius: 4px; border-bottom-right-radius: 4px;" />' +
+                '</div>' +
+            '</div>' +
+            '<table class="table table-sm table-striped table-bordered table-hover mb-0 bg-white">' +
+                '<thead>' +
+                    '<tr style="background-color: #37474f !important; color: #ffffff !important;">' +
+                        '<th style="color: #ffffff !important; background-color: #37474f !important;">Barcode / QR</th>' +
+                        '<th style="color: #ffffff !important; background-color: #37474f !important;">Serial Number (SN)</th>' +
+                        '<th class="text-center" style="color: #ffffff !important; background-color: #37474f !important;">Kondisi</th>' +
+                        '<th class="text-center" style="color: #ffffff !important; background-color: #37474f !important;">Status</th>' +
+                        '<th style="color: #ffffff !important; background-color: #37474f !important;">Tanggal Masuk</th>' +
+                        '<th style="color: #ffffff !important; background-color: #37474f !important;">Catatan</th>' +
+                        '<th class="text-center" style="color: #ffffff !important; background-color: #37474f !important; width: 100px;">Aksi</th>' +
+                    '</tr>' +
+                '</thead>' +
+                '<tbody>';
+        
+        if (d.units && d.units.length > 0) {
+            $.each(d.units, function(i, unit) {
+                subTable += '<tr>' +
+                    '<td>' + unit.barcode + '</td>' +
+                    '<td>' + unit.serial_number + '</td>' +
+                    '<td class="text-center">' + unit.kondisi_badge + '</td>' +
+                    '<td class="text-center">' + unit.status_badge + '</td>' +
+                    '<td>' + unit.tanggal_masuk + '</td>' +
+                    '<td>' + unit.catatan + '</td>' +
+                    '<td class="text-center">' + unit.actions + '</td>' +
+                '</tr>';
+            });
+        } else {
+            subTable += '<tr><td colspan="7" class="text-center text-muted">Tidak ada unit untuk tipe ini.</td></tr>';
+        }
+        
+        subTable += '</tbody></table></div>';
+        return subTable;
+    }
+
     // ── DataTable Initialization ─────────────────────────────────────
     var xin_table = $('#xin_table').dataTable({
         "bDestroy": true,
@@ -249,6 +294,20 @@ $(document).ready(function() {
             url : '<?= site_url("erp/laptop-units/list") ?>',
             type : 'GET'
         },
+        "columns": [
+            {
+                "className":      'details-control text-center',
+                "orderable":      false,
+                "data":           null,
+                "defaultContent": '<button type="button" class="btn btn-sm btn-light-primary btn-icon waves-effect waves-light"><i class="feather icon-plus"></i></button>'
+            },
+            { "data": "model_laptop" },
+            { "data": "total_units", "className": "text-center font-weight-bold" },
+            { "data": "tersedia", "className": "text-center font-weight-bold" },
+            { "data": "disewa", "className": "text-center font-weight-bold" },
+            { "data": "rusak", "className": "text-center font-weight-bold" }
+        ],
+        "order": [[1, 'asc']],
         "language": {
             "lengthMenu": dt_lengthMenu,
             "zeroRecords": dt_zeroRecords,
@@ -266,6 +325,46 @@ $(document).ready(function() {
         "fnDrawCallback": function(settings){
             $('[data-toggle="tooltip"]').tooltip();          
         }
+    });
+
+    // Add event listener for opening and closing details
+    $('#xin_table tbody').on('click', 'td.details-control button', function () {
+        var tr = $(this).closest('tr');
+        var row = $('#xin_table').DataTable().row(tr);
+ 
+        if (row.child.isShown()) {
+            // This row is already open - close it
+            row.child.hide();
+            tr.removeClass('shown');
+            $(this).find('i').removeClass('icon-minus').addClass('icon-plus');
+            $(this).removeClass('btn-light-danger').addClass('btn-light-primary');
+        } else {
+            // Open this row
+            row.child(format(row.data())).show();
+            tr.addClass('shown');
+            $(this).find('i').removeClass('icon-plus').addClass('icon-minus');
+            $(this).removeClass('btn-light-primary').addClass('btn-light-danger');
+            
+            // Re-initialize tooltips in the child row
+            $('[data-toggle="tooltip"]').tooltip();
+        }
+    });
+
+    // Filter units in the sub-table based on search query
+    $(document).on('input', '.unit-search-input', function() {
+        var query = $(this).val().toLowerCase();
+        var subTableBody = $(this).closest('.p-3').find('table tbody');
+        
+        subTableBody.find('tr').each(function() {
+            var barcode = $(this).find('td:nth-child(1)').text().toLowerCase();
+            var sn = $(this).find('td:nth-child(2)').text().toLowerCase();
+            
+            if (barcode.indexOf(query) !== -1 || sn.indexOf(query) !== -1) {
+                $(this).show();
+            } else {
+                $(this).hide();
+            }
+        });
     });
 
     // ── Barcode Scanner UX Improvements ──────────────────────────────

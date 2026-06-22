@@ -74,15 +74,28 @@ class LaptopUnits extends BaseController
         $query = $builder->get();
         $get_data = $query->getResultArray();
 
-        $data = array();
-
+        $grouped = [];
         foreach ($get_data as $r) {
+            $laptop_id = $r['laptop_id'];
+            if (!isset($grouped[$laptop_id])) {
+                $grouped[$laptop_id] = [
+                    'laptop_id' => $laptop_id,
+                    'nama_laptop' => $r['nama_laptop'],
+                    'kode_laptop' => $r['kode_laptop'],
+                    'total_units' => 0,
+                    'tersedia' => 0,
+                    'disewa' => 0,
+                    'rusak' => 0,
+                    'units' => []
+                ];
+            }
+
             $unit_id_encoded = uencode($r['id']);
             
             // Edit & Delete actions
             $edit = '';
             if (in_array('product3', staff_role_resource()) || in_array('laptop_unit3', staff_role_resource()) || $user_info['user_type'] == 'company') {
-                $edit = '<span data-toggle="tooltip" data-placement="top" title="Edit"><button type="button" class="btn icon-btn btn-sm btn-light-warning waves-effect waves-light btn-edit-unit" data-id="' . $r['id'] . '" data-token="' . $unit_id_encoded . '"><i class="feather icon-edit"></i></button></span>';
+                $edit = '<span data-toggle="tooltip" data-placement="top" title="Edit"><button type="button" class="btn icon-btn btn-sm btn-light-warning waves-effect waves-light btn-edit-unit mr-1" data-id="' . $r['id'] . '" data-token="' . $unit_id_encoded . '"><i class="feather icon-edit"></i></button></span>';
             }
             $delete = '';
             if (in_array('product4', staff_role_resource()) || in_array('laptop_unit4', staff_role_resource()) || $user_info['user_type'] == 'company') {
@@ -98,28 +111,40 @@ class LaptopUnits extends BaseController
             $status = trim($r['status']);
             if ($status == 'Tersedia') {
                 $status_badge = '<span class="badge badge-light-success">Tersedia</span>';
+                $grouped[$laptop_id]['tersedia']++;
             } elseif ($status == 'Disewa') {
                 $status_badge = '<span class="badge badge-light-info">Disewa</span>';
+                $grouped[$laptop_id]['disewa']++;
             } elseif ($status == 'Rusak') {
                 $status_badge = '<span class="badge badge-light-danger">Rusak</span>';
+                $grouped[$laptop_id]['rusak']++;
             } else {
                 $status_badge = '<span class="badge badge-light-secondary">' . esc($status) . '</span>';
             }
 
-            $combhr = $edit . $delete;
-            $action_html = '<div class="overlay-edit">' . $combhr . '</div>';
+            $grouped[$laptop_id]['total_units']++;
 
-            $product_name_cell = esc($r['nama_laptop']) . '<br><small class="text-muted">' . esc($r['kode_laptop']) . '</small>' . $action_html;
+            $grouped[$laptop_id]['units'][] = [
+                'barcode' => esc($r['barcode']),
+                'serial_number' => esc($r['serial_number']),
+                'kondisi_badge' => $condisi_badge,
+                'status_badge' => $status_badge,
+                'tanggal_masuk' => set_date_format($r['tanggal_masuk']),
+                'catatan' => esc($r['catatan'] ?? '--'),
+                'actions' => $edit . $delete
+            ];
+        }
 
-            $data[] = array(
-                $product_name_cell,
-                esc($r['barcode']),
-                esc($r['serial_number']),
-                $condisi_badge,
-                $status_badge,
-                set_date_format($r['tanggal_masuk']),
-                esc($r['catatan'] ?? '--')
-            );
+        $data = [];
+        foreach ($grouped as $g) {
+            $data[] = [
+                'model_laptop' => '<strong>' . esc($g['nama_laptop']) . '</strong><br><small class="text-muted">' . esc($g['kode_laptop']) . '</small>',
+                'total_units' => '<span class="badge badge-primary font-weight-bold" style="font-size: 13px;">' . $g['total_units'] . ' Unit</span>',
+                'tersedia' => '<span class="badge badge-success font-weight-bold" style="font-size: 13px;">' . $g['tersedia'] . ' Unit</span>',
+                'disewa' => '<span class="badge badge-info font-weight-bold" style="font-size: 13px;">' . $g['disewa'] . ' Unit</span>',
+                'rusak' => '<span class="badge badge-danger font-weight-bold" style="font-size: 13px;">' . $g['rusak'] . ' Unit</span>',
+                'units' => $g['units']
+            ];
         }
 
         $output = array(
