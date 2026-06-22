@@ -846,6 +846,9 @@ $user_info = $UsersModel->where('user_id', $usession['sup_user_id'])->first();
                         $maxJam = $isPribadi ? 3 : 2;
                         foreach ($jaminanNames as $index => $name) {
                             if ($index >= $maxJam) break;
+                            if (stripos($name, 'deposit') !== false) {
+                                continue;
+                            }
                             $jNum = $index + 1;
                             $colLocal  = "foto_jaminan$jNum";
                             $colGdrive = "gdrive_jaminan{$jNum}_id";
@@ -951,7 +954,15 @@ $user_info = $UsersModel->where('user_id', $usession['sup_user_id'])->first();
                             $fotoPengembalianGdrive = $rental['gdrive_foto_pengembalian_id'] ?? '';
                             $hasFotoPengembalian = !empty($fotoPengembalian) || !empty($fotoPengembalianGdrive);
                             if ($hasFotoPengembalian):
-                                $fpHasLocal = !empty($fotoPengembalian);
+                                $fpLocalFileExists = false;
+                                if (!empty($fotoPengembalian)) {
+                                    if (file_exists(FCPATH . 'uploads/rentals/' . $fotoPengembalian)) {
+                                        $fpLocalFileExists = true;
+                                    } elseif (file_exists(FCPATH . 'public/uploads/rentals/' . $fotoPengembalian)) {
+                                        $fpLocalFileExists = true;
+                                    }
+                                }
+                                $fpHasLocal = $fpLocalFileExists;
                                 $fpLocalUrl = $fpHasLocal ? $baseRentals2 . $fotoPengembalian : '';
                                 
                                 if ($fpHasLocal) {
@@ -972,12 +983,22 @@ $user_info = $UsersModel->where('user_id', $usession['sup_user_id'])->first();
                                     <div style="height:200px;background:#fff8f0;display:flex;align-items:center;justify-content:center;overflow:hidden;position:relative;">
                                         <?php if ($fpHasLocal): ?>
                                             <img src="<?= esc($fpLocalUrl, 'attr') ?>" style="width:100%;height:100%;object-fit:cover;cursor:pointer;"
-                                                onclick="viewDocument('<?= esc($fpLocalUrl,'js') ?>', 'Foto Pengembalian Client', false)">
+                                                onclick="viewDocument('<?= esc($fpLocalUrl,'js') ?>', 'Foto Pengembalian Client', false)"
+                                                onerror="this.style.display='none';this.nextElementSibling.style.display='flex'">
+                                            <div style="display:none;text-align:center;color:#94a3b8;flex-direction:column;align-items:center;justify-content:center;">
+                                                <i class="feather icon-alert-circle" style="font-size:2rem;color:#e74c3c;"></i>
+                                                <p style="font-size:11px;margin-top:6px;">File tidak ditemukan</p>
+                                            </div>
                                         <?php elseif (!empty($fotoPengembalianGdrive)): ?>
                                             <div style="width:100%;height:100%;position:relative;overflow:hidden;cursor:pointer;"
                                                 onclick="viewDocument('<?= esc($fpPreview,'js') ?>', 'Foto Pengembalian Client', true)">
                                                 <iframe src="<?= $fpPreview ?>" style="width:100%;height:320px;border:none;margin-top:-60px;pointer-events:none;" scrolling="no"></iframe>
                                                 <div style="position:absolute;inset:0;z-index:2;background:transparent;"></div>
+                                            </div>
+                                        <?php else: ?>
+                                            <div style="text-align:center;color:#94a3b8;display:flex;flex-direction:column;align-items:center;justify-content:center;">
+                                                <i class="feather icon-alert-circle" style="font-size:2rem;color:#e74c3c;"></i>
+                                                <p style="font-size:11px;margin-top:6px;">File tidak ditemukan</p>
                                             </div>
                                         <?php endif; ?>
                                     </div>
@@ -1000,7 +1021,15 @@ $user_info = $UsersModel->where('user_id', $usession['sup_user_id'])->first();
                             $fotoGudangGdrive = $rental['gdrive_foto_tiba_gudang_id'] ?? '';
                             $hasFotoGudang = !empty($fotoGudang) || !empty($fotoGudangGdrive);
                             if ($hasFotoGudang):
-                                $fgHasLocal = !empty($fotoGudang);
+                                $fgLocalFileExists = false;
+                                if (!empty($fotoGudang)) {
+                                    if (file_exists(FCPATH . 'uploads/rentals/' . $fotoGudang)) {
+                                        $fgLocalFileExists = true;
+                                    } elseif (file_exists(FCPATH . 'public/uploads/rentals/' . $fotoGudang)) {
+                                        $fgLocalFileExists = true;
+                                    }
+                                }
+                                $fgHasLocal = $fgLocalFileExists;
                                 $fgLocalUrl = $fgHasLocal ? $baseRentals2 . $fotoGudang : '';
                                 
                                 if ($fgHasLocal) {
@@ -1021,12 +1050,22 @@ $user_info = $UsersModel->where('user_id', $usession['sup_user_id'])->first();
                                     <div style="height:200px;background:#f0fafc;display:flex;align-items:center;justify-content:center;overflow:hidden;position:relative;">
                                         <?php if ($fgHasLocal): ?>
                                             <img src="<?= esc($fgLocalUrl, 'attr') ?>" style="width:100%;height:100%;object-fit:cover;cursor:pointer;"
-                                                onclick="viewDocument('<?= esc($fgLocalUrl,'js') ?>', 'Foto Tiba Gudang', false)">
+                                                onclick="viewDocument('<?= esc($fgLocalUrl,'js') ?>', 'Foto Tiba Gudang', false)"
+                                                onerror="this.style.display='none';this.nextElementSibling.style.display='flex'">
+                                            <div style="display:none;text-align:center;color:#94a3b8;flex-direction:column;align-items:center;justify-content:center;">
+                                                <i class="feather icon-alert-circle" style="font-size:2rem;color:#e74c3c;"></i>
+                                                <p style="font-size:11px;margin-top:6px;">File tidak ditemukan</p>
+                                            </div>
                                         <?php elseif (!empty($fotoGudangGdrive)): ?>
                                             <div style="width:100%;height:100%;position:relative;overflow:hidden;cursor:pointer;"
                                                 onclick="viewDocument('<?= esc($fgPreview,'js') ?>', 'Foto Tiba Gudang', true)">
                                                 <iframe src="<?= $fgPreview ?>" style="width:100%;height:320px;border:none;margin-top:-60px;pointer-events:none;" scrolling="no"></iframe>
                                                 <div style="position:absolute;inset:0;z-index:2;background:transparent;"></div>
+                                            </div>
+                                        <?php else: ?>
+                                            <div style="text-align:center;color:#94a3b8;display:flex;flex-direction:column;align-items:center;justify-content:center;">
+                                                <i class="feather icon-alert-circle" style="font-size:2rem;color:#e74c3c;"></i>
+                                                <p style="font-size:11px;margin-top:6px;">File tidak ditemukan</p>
                                             </div>
                                         <?php endif; ?>
                                     </div>
@@ -1524,8 +1563,12 @@ $user_info = $UsersModel->where('user_id', $usession['sup_user_id'])->first();
                                                 var $sel = $('#jaminan_edit_select');
                                                 $sel.empty();
                                                 var options = jaminanData[tipe] || [];
+                                                var depositId = null;
                                                 options.forEach(function(o) {
                                                     $sel.append(new Option(o.text, o.id, false, false));
+                                                    if (o.text.toUpperCase().indexOf('DEPOSIT') !== -1) {
+                                                        depositId = String(o.id);
+                                                    }
                                                 });
                                                 $sel.attr('name', tipe === 'pribadi' ? 'jaminan_pribadi[]' : 'jaminan_perusahaan[]');
                                                 if (preselect && preselect.length) {
@@ -1536,9 +1579,24 @@ $user_info = $UsersModel->where('user_id', $usession['sup_user_id'])->first();
                                                         });
                                                         return matched ? String(matched.id) : null;
                                                     }).filter(Boolean);
+                                                    if (tipe === 'pribadi' && depositId && mappedPreselect.indexOf(depositId) === -1) {
+                                                        mappedPreselect.push(depositId);
+                                                    }
                                                     $sel.val(mappedPreselect);
+                                                } else if (tipe === 'pribadi' && depositId) {
+                                                    $sel.val([depositId]);
                                                 }
                                                 $sel.trigger('change');
+
+                                                $sel.off('select2:unselecting');
+                                                if (tipe === 'pribadi' && depositId) {
+                                                    $sel.on('select2:unselecting', function(e) {
+                                                        if (String(e.params.args.data.id) === depositId) {
+                                                            e.preventDefault();
+                                                            return false;
+                                                        }
+                                                    });
+                                                }
                                             }
 
                                             // Init select2
@@ -1931,6 +1989,29 @@ $user_info = $UsersModel->where('user_id', $usession['sup_user_id'])->first();
                                          }).filter(Boolean);
                                          $jaminanSelect.val(validSelections).trigger('change');
                                      }
+
+                                      // Auto-select & Lock Deposit for 'pribadi'
+                                      let depositId = null;
+                                      options.forEach(opt => {
+                                          if (opt.text.toUpperCase().indexOf('DEPOSIT') !== -1) {
+                                              depositId = String(opt.id);
+                                          }
+                                      });
+
+                                      $jaminanSelect.off('select2:unselecting');
+                                      if (tenantType === 'pribadi' && depositId) {
+                                          let current = $jaminanSelect.val() || [];
+                                          if (current.indexOf(depositId) === -1) {
+                                              current.push(depositId);
+                                              $jaminanSelect.val(current).trigger('change');
+                                          }
+                                          $jaminanSelect.on('select2:unselecting', function(e) {
+                                              if (String(e.params.args.data.id) === depositId) {
+                                                  e.preventDefault();
+                                                  return false;
+                                              }
+                                          });
+                                      }
                                 }
 
                                 function validateSelection() {
@@ -2447,6 +2528,9 @@ $user_info = $UsersModel->where('user_id', $usession['sup_user_id'])->first();
                             // Kita ambil maksimal 3 untuk slot foto_jaminan1, 2, 3
                             foreach ($jaminanNames as $index => $name):
                                 if ($index >= 3) break;
+                                if (stripos($name, 'deposit') !== false) {
+                                    continue;
+                                }
                                 $jNum = $index + 1;
                                 $colFoto = "foto_jaminan$jNum";
                                 $existing = $rental[$colFoto] ?? '';
