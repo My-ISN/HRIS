@@ -696,7 +696,7 @@ $routes->get('erp/laptop-units/list', 'LaptopUnits::unit_list', ['namespace' => 
 $routes->post('erp/laptop-units/store', 'LaptopUnits::store', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
 $routes->get('erp/laptop-units/read', 'LaptopUnits::read_unit', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
 $routes->post('erp/laptop-units/update', 'LaptopUnits::update', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
-$routes->post('erp/laptop-units/delete', 'LaptopUnits::delete', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->match(['post', 'delete'], 'erp/laptop-units/delete', 'LaptopUnits::delete', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
 
 // real inventory frfr
 $routes->get('erp/suppliers-list-aja/', 'Supplierss::index', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
@@ -813,6 +813,7 @@ $routes->get('erp/laptop-price/list', 'Laptopprice::price_list', ['namespace' =>
 $routes->get('erp/laptop-price/edit', 'Laptopprice::update_laptop_price', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
 $routes->post('erp/laptop-price/add-price', 'Laptopprice::add_price', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
 $routes->get('erp/laptop-price/delete', 'Laptopprice::delete', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+
 
 // wilayah
 $routes->get('erp/wilayah/regencies/(:num)', 'WilayahController::getRegencies/$1', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);

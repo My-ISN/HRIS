@@ -16,7 +16,8 @@ $xin_system = erp_company_settings();
     <!-- Collapse Add Form -->
     <div id="add_form" class="collapse add-form" data-parent="#accordion" style="">
       <div class="card mb-2">
-        <div class="card-header">
+        <div id="accordion">
+          <div class="card-header">
           <h5>Tambah Unit Laptop</h5>
           <div class="card-header-right">
             <a data-toggle="collapse" href="#add_form" aria-expanded="false" class="collapsed btn btn-sm btn-primary m-0">
@@ -108,6 +109,7 @@ $xin_system = erp_company_settings();
             </button>
           </div>
         </form>
+        </div>
       </div>
     </div>
 
@@ -266,6 +268,28 @@ $(document).ready(function() {
         }
     });
 
+    // ── Barcode Scanner UX Improvements ──────────────────────────────
+    // 1. Auto-focus barcode input when the "Tambah Unit" form is opened
+    $('#add_form').on('shown.bs.collapse', function() {
+        $('input[name="barcode"]').focus();
+    });
+
+    // 2. Prevent Enter key from submitting form on barcode input, instead move focus to serial number
+    $('input[name="barcode"]').on('keydown', function(e) {
+        if (e.which === 13) {
+            e.preventDefault();
+            $('input[name="serial_number"]').focus();
+        }
+    });
+
+    // 3. Prevent Enter key on edit form barcode input as well
+    $('#edit-barcode').on('keydown', function(e) {
+        if (e.which === 13) {
+            e.preventDefault();
+            $('#edit-serial_number').focus();
+        }
+    });
+
     // ── Add Record AJAX Submit ───────────────────────────────────────
     $("#xin-form").submit(function(e) {
         e.preventDefault();
@@ -385,6 +409,11 @@ $(document).ready(function() {
                         }, true);
                     }
                     $('input[name="<?= csrf_token() ?>"]').val(JSON.csrf_hash);
+                    Ladda.stopAll();
+                },
+                error: function(xhr, status, error) {
+                    toastr.error('Terjadi kesalahan (' + xhr.status + '): ' + (xhr.responseJSON ? xhr.responseJSON.error : xhr.statusText));
+                    Ladda.stopAll();
                 }
             });
         }

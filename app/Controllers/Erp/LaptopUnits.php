@@ -186,12 +186,12 @@ class LaptopUnits extends BaseController
                 $this->output($Return);
             } else {
                 $laptop_id = $this->request->getPost('laptop_id', FILTER_SANITIZE_NUMBER_INT);
-                $barcode = $this->request->getPost('barcode', FILTER_SANITIZE_STRING);
-                $serial_number = $this->request->getPost('serial_number', FILTER_SANITIZE_STRING);
-                $kondisi = $this->request->getPost('kondisi', FILTER_SANITIZE_STRING);
-                $status = $this->request->getPost('status', FILTER_SANITIZE_STRING);
-                $tanggal_masuk = $this->request->getPost('tanggal_masuk', FILTER_SANITIZE_STRING);
-                $catatan = $this->request->getPost('catatan', FILTER_SANITIZE_STRING);
+                $barcode = $this->request->getPost('barcode', FILTER_SANITIZE_FULL_SPECIAL_CHARS);
+                $serial_number = $this->request->getPost('serial_number', FILTER_SANITIZE_FULL_SPECIAL_CHARS);
+                $kondisi = $this->request->getPost('kondisi', FILTER_SANITIZE_FULL_SPECIAL_CHARS);
+                $status = $this->request->getPost('status', FILTER_SANITIZE_FULL_SPECIAL_CHARS);
+                $tanggal_masuk = $this->request->getPost('tanggal_masuk', FILTER_SANITIZE_FULL_SPECIAL_CHARS);
+                $catatan = $this->request->getPost('catatan', FILTER_SANITIZE_FULL_SPECIAL_CHARS);
 
                 $LaptopUnitsModel = new LaptopUnitsModel();
 
@@ -313,14 +313,14 @@ class LaptopUnits extends BaseController
                     ?: $validation->getError('tanggal_masuk');
                 $this->output($Return);
             } else {
-                $id = udecode($this->request->getPost('token', FILTER_SANITIZE_STRING));
+                $id = udecode($this->request->getPost('token', FILTER_SANITIZE_FULL_SPECIAL_CHARS));
                 $laptop_id = $this->request->getPost('laptop_id', FILTER_SANITIZE_NUMBER_INT);
-                $barcode = $this->request->getPost('barcode', FILTER_SANITIZE_STRING);
-                $serial_number = $this->request->getPost('serial_number', FILTER_SANITIZE_STRING);
-                $kondisi = $this->request->getPost('kondisi', FILTER_SANITIZE_STRING);
-                $status = $this->request->getPost('status', FILTER_SANITIZE_STRING);
-                $tanggal_masuk = $this->request->getPost('tanggal_masuk', FILTER_SANITIZE_STRING);
-                $catatan = $this->request->getPost('catatan', FILTER_SANITIZE_STRING);
+                $barcode = $this->request->getPost('barcode', FILTER_SANITIZE_FULL_SPECIAL_CHARS);
+                $serial_number = $this->request->getPost('serial_number', FILTER_SANITIZE_FULL_SPECIAL_CHARS);
+                $kondisi = $this->request->getPost('kondisi', FILTER_SANITIZE_FULL_SPECIAL_CHARS);
+                $status = $this->request->getPost('status', FILTER_SANITIZE_FULL_SPECIAL_CHARS);
+                $tanggal_masuk = $this->request->getPost('tanggal_masuk', FILTER_SANITIZE_FULL_SPECIAL_CHARS);
+                $catatan = $this->request->getPost('catatan', FILTER_SANITIZE_FULL_SPECIAL_CHARS);
 
                 $LaptopUnitsModel = new LaptopUnitsModel();
 
@@ -364,6 +364,7 @@ class LaptopUnits extends BaseController
                 return redirect()->to(site_url('erp/login'));
             }
 
+            $usession = $session->get('sup_username');
             $UsersModel = new UsersModel();
             $user_info = $UsersModel->where('user_id', $usession['sup_user_id'])->first();
             if ($user_info['user_type'] != 'company' && !in_array('product4', staff_role_resource()) && !in_array('laptop_unit4', staff_role_resource())) {
@@ -371,7 +372,7 @@ class LaptopUnits extends BaseController
                 $this->output($Return);
             }
 
-            $id = udecode($this->request->getPost('_token', FILTER_SANITIZE_STRING));
+            $id = udecode($this->request->getPost('_token', FILTER_SANITIZE_FULL_SPECIAL_CHARS));
             $LaptopUnitsModel = new LaptopUnitsModel();
             
             $result = $LaptopUnitsModel->delete($id);
