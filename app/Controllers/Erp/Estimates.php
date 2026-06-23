@@ -164,13 +164,18 @@ public function project_estimates()
                 $staff_query->where('ci_erp_users.user_id', $employee_id);
             }
             $staff_to_show = $staff_query->get()->getResultArray();
-        } elseif ($can_filter && !empty($designation_id)) {
-            // Admin/super dengan filter designation
+        } elseif ($can_filter) {
+            // Admin/super dengan atau tanpa filter designation/employee
             $staff_query = $db->table('ci_erp_users')
                 ->select('ci_erp_users.user_id, ci_erp_users.first_name, ci_erp_users.last_name, ci_erp_users.profile_photo, COALESCE(ci_erp_users_details.worklog, 0) as target')
                 ->join('ci_erp_users_details', 'ci_erp_users_details.user_id = ci_erp_users.user_id', 'left')
-                ->where('ci_erp_users.user_type', 'staff')
-                ->where('ci_erp_users_details.designation_id', $designation_id);
+                ->where('ci_erp_users.user_type', 'staff');
+            if (!empty($designation_id)) {
+                $staff_query->where('ci_erp_users_details.designation_id', $designation_id);
+            }
+            if (!empty($employee_id)) {
+                $staff_query->where('ci_erp_users.user_id', $employee_id);
+            }
             if ($company_id) {
                 $staff_query->where('ci_erp_users.company_id', $company_id);
             }
@@ -1274,7 +1279,31 @@ public function project_estimates()
 
         $UsersModel = new \App\Models\UsersModel();
         $user_info  = $UsersModel->where('user_id', $usession['sup_user_id'])->first();
-        if (!in_array($user_info['user_type'], ['company', 'super_user'])) {
+        
+        $is_allowed = false;
+        if (in_array($user_info['user_type'], ['company', 'super_user'])) {
+            $is_allowed = true;
+        } elseif ($user_info['user_type'] == 'staff') {
+            $staff_resources = staff_role_resource();
+            if (in_array('estimate1', $staff_resources) || in_array('estimate2', $staff_resources) || in_array('estimate8', $staff_resources)) {
+                $target_uid = $this->request->getPost('user_id');
+                if ($target_uid == $user_info['user_id']) {
+                    $is_allowed = true;
+                } elseif (in_array('estimate8', $staff_resources)) {
+                    $UsersDetailsModel = new \App\Models\UsersDetailsModel();
+                    $staff_detail = $UsersDetailsModel->where('user_id', $user_info['user_id'])->first();
+                    $target_detail = $UsersDetailsModel->where('user_id', $target_uid)->first();
+                    
+                    if ($staff_detail && $target_detail && isset($staff_detail['department_id']) && isset($target_detail['department_id'])) {
+                        if ($staff_detail['department_id'] == $target_detail['department_id']) {
+                            $is_allowed = true;
+                        }
+                    }
+                }
+            }
+        }
+
+        if (!$is_allowed) {
             return $this->response->setJSON(['error' => 'Akses ditolak']);
         }
 

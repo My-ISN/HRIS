@@ -793,7 +793,7 @@ class Todo extends BaseController
         $userSession = $session->get('sup_username');
 
         if (!isset($userSession['sup_user_id'])) {
-            log_message('error', 'Session sup_username kosong atau tidak berisi user_id.');
+            log_message('info', 'Session sup_username kosong atau tidak berisi user_id.');
             return $this->response->setStatusCode(401)->setJSON([
                 'success' => false,
                 'message' => 'Session expired'

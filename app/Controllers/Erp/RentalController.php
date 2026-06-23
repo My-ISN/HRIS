@@ -1655,7 +1655,7 @@
             $usession         = $session->get('sup_username');
 
             if (!$usession || !isset($usession['sup_user_id'])) {
-                log_message('error', '[RentalController] Session sup_username kosong atau tidak berisi user_id.');
+                log_message('info', '[RentalController] Session sup_username kosong atau tidak berisi user_id.');
                 if ($this->request->isAJAX()) {
                     return $this->response->setJSON(['error' => 'Session expired. Please login again.']);
                 }

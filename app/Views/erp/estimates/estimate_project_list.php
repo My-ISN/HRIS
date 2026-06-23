@@ -34,73 +34,102 @@ $has_view_dept = $has_view_dept ?? false;
 <?php } ?>
 
 <div class="card" style="border:1px solid #ccc; padding:20px; border-radius:10px; background:#f9f9f9;">
-  <h4 style="margin-bottom:10px;">📊 Worklog Bulan Ini</h4>
+  <div style="display:flex; align-items:center; justify-content:space-between; cursor:pointer; user-select:none;" id="toggleWorklogHeader">
+    <h4 style="margin:0; display:flex; align-items:center; gap:8px;">📊 Worklog Bulan Ini</h4>
+    <button class="btn btn-sm btn-link text-secondary p-0" style="font-size:16px; text-decoration:none;" type="button">
+      <i class="fas fa-chevron-up" id="toggleWorklogIcon" style="transition: transform 0.2s;"></i>
+    </button>
+  </div>
 
-  <?php if (!empty($staff_worklogs)): ?>
-    <!-- Mode admin/super_user: tampilkan per staff -->
-    <div class="row mt-2">
-      <?php foreach ($staff_worklogs as $sw): ?>
-        <?php
-          $pct    = $sw['percent'];
-          $done   = $sw['done'];
-          $target = $sw['target'];
-          $color  = $pct >= 100 ? '#28a745' : ($pct >= 60 ? '#fd7e14' : '#dc3545');
-          $photo  = $sw['photo'];
-          $fallback = 'https://ui-avatars.com/api/?name=' . urlencode($sw['name']) . '&background=random&color=fff&rounded=true';
-          if (!$photo || $photo === 'default.png') {
-              $imgSrc = $fallback;
-          } elseif (str_starts_with($photo, 'http')) {
-              $imgSrc = $photo;
-          } else {
-              $imgSrc = base_url('uploads/users/thumb/' . $photo);
-          }
-        ?>
-        <div class="col-md-4 col-sm-6 mb-3">
-          <div style="background:white; border:1px solid <?= $color ?>55; border-radius:10px; padding:12px;">
-            <div style="display:flex; align-items:center; gap:10px; margin-bottom:8px;">
-              <img src="<?= $imgSrc ?>"
-                   onerror="this.onerror=null;this.src='<?= $fallback ?>'"
-                   style="width:32px;height:32px;border-radius:50%;object-fit:cover;border:2px solid <?= $color ?>;">
-              <div style="flex:1; min-width:0;">
-                <div style="font-weight:600; font-size:13px; color:#1e293b; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;"><?= esc($sw['name']) ?></div>
-                <div style="font-size:11px; color:#64748b;"><?= $done ?> / <?= $target > 0 ? $target : '∞' ?> worklog</div>
+  <div id="worklogContent" style="margin-top:15px;">
+    <?php if (!empty($staff_worklogs)): ?>
+      <!-- Mode admin/super_user: tampilkan per staff -->
+      <div class="row mt-2">
+        <?php foreach ($staff_worklogs as $sw): ?>
+          <?php
+            $pct    = $sw['percent'];
+            $done   = $sw['done'];
+            $target = $sw['target'];
+            $color  = $pct >= 100 ? '#28a745' : ($pct >= 60 ? '#fd7e14' : '#dc3545');
+            $photo  = $sw['photo'];
+            $fallback = 'https://ui-avatars.com/api/?name=' . urlencode($sw['name']) . '&background=random&color=fff&rounded=true';
+            if (!$photo || $photo === 'default.png') {
+                $imgSrc = $fallback;
+            } elseif (str_starts_with($photo, 'http')) {
+                $imgSrc = $photo;
+            } else {
+                $imgSrc = base_url('uploads/users/thumb/' . $photo);
+            }
+          ?>
+          <div class="col-md-4 col-sm-6 mb-3">
+            <div style="background:white; border:1px solid <?= $color ?>55; border-radius:10px; padding:12px;">
+              <div style="display:flex; align-items:center; gap:10px; margin-bottom:8px;">
+                <img src="<?= $imgSrc ?>"
+                     onerror="this.onerror=null;this.src='<?= $fallback ?>'"
+                     style="width:32px;height:32px;border-radius:50%;object-fit:cover;border:2px solid <?= $color ?>;">
+                <div style="flex:1; min-width:0;">
+                  <div style="font-weight:600; font-size:13px; color:#1e293b; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;"><?= esc($sw['name']) ?></div>
+                  <div style="font-size:11px; color:#64748b;"><?= $done ?> / <?= $target > 0 ? $target : '∞' ?> worklog</div>
+                </div>
+                <div style="font-weight:700; font-size:15px; color:<?= $color ?>; flex-shrink:0;"><?= $pct ?>%</div>
               </div>
-              <div style="font-weight:700; font-size:15px; color:<?= $color ?>; flex-shrink:0;"><?= $pct ?>%</div>
-            </div>
-            <div style="background:#e9ecef; border-radius:99px; height:7px; overflow:hidden;">
-              <div style="width:<?= $pct ?>%; background:<?= $color ?>; height:100%; border-radius:99px;"></div>
-            </div>
-            <div style="margin-top:5px; font-size:11px; color:<?= $color ?>; text-align:right;">
-              <?php if ($pct >= 100): ?>✅ Target tercapai
-              <?php elseif ($target == 0): ?>⚠️ Belum ada target
-              <?php else: ?>🎯 Kurang <?= max(0, $target - $done) ?> lagi
-              <?php endif; ?>
-            </div>
-            <div style="margin-top:8px;">
-              <button class="btn btn-sm btn-outline-primary w-100 btn-ai-summary"
-                style="font-size:11px; padding:3px 0; border-radius:6px;"
-                data-userid="<?= esc($sw['user_id']) ?>"
-                data-name="<?= esc($sw['name']) ?>"
-                data-done="<?= $done ?>"
-                data-target="<?= $target ?>"
-                data-pct="<?= $pct ?>">
-                <i class="feather icon-cpu" style="width:12px;height:12px;"></i> AI Summary
-              </button>
+              <div style="background:#e9ecef; border-radius:99px; height:7px; overflow:hidden;">
+                <div style="width:<?= $pct ?>%; background:<?= $color ?>; height:100%; border-radius:99px;"></div>
+              </div>
+              <div style="margin-top:5px; font-size:11px; color:<?= $color ?>; text-align:right;">
+                <?php if ($pct >= 100): ?>✅ Target tercapai
+                <?php elseif ($target == 0): ?>⚠️ Belum ada target
+                <?php else: ?>🎯 Kurang <?= max(0, $target - $done) ?> lagi
+                <?php endif; ?>
+              </div>
+              <div style="margin-top:8px;">
+                <button class="btn btn-sm btn-outline-primary w-100 btn-ai-summary"
+                  style="font-size:11px; padding:3px 0; border-radius:6px;"
+                  data-userid="<?= esc($sw['user_id']) ?>"
+                  data-name="<?= esc($sw['name']) ?>"
+                  data-done="<?= $done ?>"
+                  data-target="<?= $target ?>"
+                  data-pct="<?= $pct ?>">
+                  <i class="feather icon-cpu" style="width:12px;height:12px;"></i> AI Summary
+                </button>
+              </div>
             </div>
           </div>
-        </div>
-      <?php endforeach; ?>
-    </div>
+        <?php endforeach; ?>
+      </div>
 
-  <?php else: ?>
-    <!-- Mode staff: tampilkan worklog diri sendiri -->
-    <div style="margin-bottom:8px;">✅ <strong>Dikerjakan:</strong> <?= $completed_worklogs; ?></div>
-    <div>🎯 <strong>Target Bulanan:</strong> <?= $target_worklogs; ?></div>
-    <div style="margin-top:10px;">
-      <progress value="<?= $completed_worklogs; ?>" max="<?= $target_worklogs; ?>" style="width:100%; height:20px;"></progress>
-    </div>
-  <?php endif; ?>
+    <?php else: ?>
+      <!-- Mode staff: tampilkan worklog diri sendiri -->
+      <div style="margin-bottom:8px;">✅ <strong>Dikerjakan:</strong> <?= $completed_worklogs; ?></div>
+      <div>🎯 <strong>Target Bulanan:</strong> <?= $target_worklogs; ?></div>
+      <div style="margin-top:10px;">
+        <progress value="<?= $completed_worklogs; ?>" max="<?= $target_worklogs; ?>" style="width:100%; height:20px;"></progress>
+      </div>
+    <?php endif; ?>
+  </div>
 </div>
+
+<script>
+  $(document).ready(function() {
+    let isCollapsed = localStorage.getItem('worklog_collapsed') === 'true';
+    if (isCollapsed) {
+      $('#worklogContent').hide();
+      $('#toggleWorklogIcon').css('transform', 'rotate(180deg)');
+    }
+
+    $('#toggleWorklogHeader').on('click', function() {
+      $('#worklogContent').slideToggle(200, function() {
+        let nowCollapsed = !$(this).is(':visible');
+        localStorage.setItem('worklog_collapsed', nowCollapsed);
+        if (nowCollapsed) {
+          $('#toggleWorklogIcon').css('transform', 'rotate(180deg)');
+        } else {
+          $('#toggleWorklogIcon').css('transform', 'rotate(0deg)');
+        }
+      });
+    });
+  });
+</script>
 
 <!-- ═══════════════════════════════════════════════════
      FILTER PANEL — Premium Revamp

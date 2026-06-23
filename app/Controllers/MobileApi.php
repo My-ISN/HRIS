@@ -1992,10 +1992,10 @@ class MobileApi extends ResourceController
                 $db->table('ci_user_fcm_tokens')
                     ->where('fcm_token', $fcm_token)
                     ->update($data);
-                log_message('error', "FCM Token Updated for User ID: $user_id");
+                log_message('info', "FCM Token Updated for User ID: $user_id");
             } else {
                 $db->table('ci_user_fcm_tokens')->insert($data);
-                log_message('error', "FCM Token Saved for User ID: $user_id");
+                log_message('info', "FCM Token Saved for User ID: $user_id");
             }
             return $this->respond(['status' => true, 'message' => 'FCM Token saved successfully'], 200);
         } catch (\Exception $e) {
@@ -2187,7 +2187,7 @@ class MobileApi extends ResourceController
             ]);
             $resData = json_decode($response->getBody(), true);
             if (isset($resData['access_token'])) {
-                log_message('error', 'Google Auth Success.');
+                log_message('info', 'Google Auth Success.');
                 return $resData['access_token'];
             } else {
                 log_message('error', 'Google Auth Fail. Response: ' . $response->getBody());

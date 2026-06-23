@@ -57,7 +57,7 @@ class Chat extends BaseController {
 
 		$usession = session()->get('sup_username');
 		if (!$usession || !isset($usession["sup_user_id"])) {
-			log_message('error', 'Session sup_username kosong atau tidak berisi user_id.');
+			log_message('info', 'Session sup_username kosong atau tidak berisi user_id.');
 			return $this->response->setStatusCode(401)->setJSON(['error' => 'Unauthorized']);
 		}
 		$user_id = $usession["sup_user_id"];
