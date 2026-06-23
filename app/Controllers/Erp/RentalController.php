@@ -2936,6 +2936,7 @@
             $Return['message']     = 'Link pembayaran berhasil dibuat.';
             $Return['payment_url'] = $paymentUrl;
             $Return['wa_sent']     = $waSent;
+            $Return['whatsapp']    = $rental['whatsapp'] ?? '';
 
         } catch (\Throwable $e) {
             $Return['message'] = 'Server error: ' . $e->getMessage();

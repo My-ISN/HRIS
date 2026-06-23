@@ -1,4 +1,4 @@
-<?php namespace App\Controllers;
+<?php namespace App\Controllers\Erp;
 
 use CodeIgniter\Controller;
 use App\Models\SystemModel;
@@ -9,6 +9,8 @@ class FlipCallback extends Controller
 {
     public function index()
     {
+        helper(['number']);
+
         // 1. Get the data sent by Flip
         $json_data = file_get_contents('php://input');
         $data = json_decode($json_data, true);
@@ -38,12 +40,25 @@ class FlipCallback extends Controller
         // -------------------------------------------------------------
         if ($data['status'] === 'SUCCESSFUL') {
             
-            // 4a. Check if it's a Bill (Invoices)
+            // 4a. Check if it's a Bill (Invoices / Rental payments)
             if (isset($data['bill_id'])) {
                 $title = $data['title'] ?? '';
-                // Format: "Pembayaran Invoice #INV-EXT-00001"
-                preg_match('/#([A-Z0-9-]+)/', $title, $matches);
-                $invoice_number = $matches[1] ?? '';
+                $invoice_number = '';
+
+                // Try to find the rental by flip_bill_id first (most accurate for Flip-initiated rentals)
+                $RentalModel = new \App\Models\RentalModel();
+                $rental = $RentalModel->where('flip_bill_id', $data['bill_id'])->first();
+
+                if ($rental) {
+                    $invoice_number = $rental['invoice_number'];
+                } else {
+                    // Fallback to regex matching from title
+                    if (preg_match('/#([A-Z0-9-]+)/i', $title, $matches)) {
+                        $invoice_number = $matches[1];
+                    } elseif (preg_match('/\b(INV[A-Z0-9-]+|PUR[A-Z0-9-]+)\b/i', $title, $matches)) {
+                        $invoice_number = $matches[1];
+                    }
+                }
 
                 if ($invoice_number) {
                     // 1. Cek di ci_invoices (invoice biasa)
@@ -58,15 +73,28 @@ class FlipCallback extends Controller
                     }
 
                     // 2. Cek di ci_rentals (rental invoice)
-                    $RentalModel = new \App\Models\RentalModel();
-                    $rental = $RentalModel->where('invoice_number', $invoice_number)
-                                          ->orWhere('flip_bill_id', $data['bill_id'] ?? '')
-                                          ->first();
+                    if (!$rental) {
+                        $rental = $RentalModel->where('invoice_number', $invoice_number)
+                                              ->orWhere('flip_bill_id', $data['bill_id'] ?? '')
+                                              ->first();
+                    }
                     if ($rental && ($rental['status_pembayaran'] ?? 'belum') === 'belum') {
                         $RentalModel->update($rental['rental_id'], [
                             'status_pembayaran' => 'sudah',
+                            'payment_status'    => 'paid'
                         ]);
                         log_message('info', "FlipCallback: Rental $invoice_number marked as PAID.");
+                        
+                        // Sync invoice status associated with rental_id
+                        $InvoicesModel->where('rental_id', $rental['rental_id'])->set(['status' => 1])->update();
+                        
+                        // Sync with Tracking System (ci_mobile_orders)
+                        $db = \Config\Database::connect();
+                        $db->table('ci_mobile_orders')->where('rental_id', $rental['rental_id'])->update([
+                            'order_status' => 'waiting',
+                            'updated_at' => date('Y-m-d H:i:s')
+                        ]);
+
                         // Kirim notif WA ke penyewa
                         if (!empty($rental['whatsapp'])) {
                             $namaCustomer = $rental['nama_pribadi'] ?? $rental['nama_perusahaan'] ?? 'Penyewa';
