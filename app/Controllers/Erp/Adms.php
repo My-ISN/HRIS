@@ -182,7 +182,7 @@ class Adms extends BaseController
             try {
                 // Coba match fingerprint_no dulu
                 $user = $this->db->query(
-                    "SELECT user_id, company_id FROM ci_users 
+                    "SELECT user_id, company_id FROM ci_erp_users 
                      WHERE (fingerprint_no = ? OR employee_id = ?) AND is_active = 1 LIMIT 1",
                     [$pin, $pin]
                 )->getRow();
@@ -191,7 +191,7 @@ class Adms extends BaseController
             }
 
             if (!$user) {
-                log_message('warning', "[ADMS] PIN=$pin tidak ditemukan di ci_users");
+                log_message('warning', "[ADMS] PIN=$pin tidak ditemukan di ci_erp_users");
                 $errors++;
                 continue;
             }

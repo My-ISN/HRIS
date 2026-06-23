@@ -111,7 +111,7 @@ class MobilePaymentApi extends BaseController
             ]);
 
             // Log response untuk debug
-            log_message('error', 'MOBILE_FLIP_BILL_RESPONSE: ' . json_encode($bill));
+            log_message('debug', 'MOBILE_FLIP_BILL_RESPONSE: ' . json_encode($bill));
 
             if (!$bill || (!isset($bill->link_url) && !isset($bill->payment_url))) {
                 $errMsg = 'Gagal membuat link pembayaran Flip. Silakan coba lagi.';

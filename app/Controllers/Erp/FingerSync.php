@@ -49,7 +49,7 @@ class FingerSync extends BaseController
 
         // NISN = employee_id langsung (tidak perlu lookup fingerprint_no)
         $user = $db->query(
-            "SELECT user_id, company_id FROM ci_users WHERE employee_id = ? AND is_active = 1 LIMIT 1",
+            "SELECT user_id, company_id FROM ci_erp_users WHERE employee_id = ? AND is_active = 1 LIMIT 1",
             [$nisn]
         )->getRow();
 

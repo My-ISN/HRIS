@@ -617,16 +617,16 @@ $currency = $xin_system['default_currency'] ?? 'IDR';
 
           // Map: [label, permission_value_or_null, table_to_count]
           $profile_checks = [
-              ['Basic Info',      null,            'ci_erp_users',         'user_id',  $uid, 'first_name'],
-              ['Personal Info',   'hr_personal_info','ci_erp_users_details','user_id',  $uid, null],
-              ['Profile Picture', 'hr_picture',    'ci_erp_users',         'user_id',  $uid, 'profile_photo'],
-              ['Account Info',    'account_info',  'ci_erp_users',         'user_id',  $uid, 'bank_account_number'],
-              ['Documents',       'hr_documents',  'ci_staff_documents',   'user_id',  $uid, null],
-              ['Work Experience', 'staff_exp1',    'ci_staff_experience',  'user_id',  $uid, null],
-              ['Education',       'staff_edu1',    'ci_staff_education',   'user_id',  $uid, null],
-              ['Family Info',     'staff_fam1',    'ci_staff_family',      'user_id',  $uid, null],
-              ['Borrowing Goods', 'staff_borrow1', 'ci_staff_borrowing',   'user_id',  $uid, null],
-              ['Tanda Tangan',    'ttk_contract',  'ci_staff_contract',    'user_id',  $uid, null],
+              ['Basic Info',      null,            'ci_erp_users',         'user_id',     $uid, 'first_name'],
+              ['Personal Info',   'hr_personal_info','ci_erp_users_details','user_id',     $uid, null],
+              ['Profile Picture', 'hr_picture',    'ci_erp_users',         'user_id',     $uid, 'profile_photo'],
+              ['Account Info',    'account_info',  'ci_erp_users_details', 'user_id',     $uid, 'account_number'],
+              ['Documents',       'hr_documents',  'ci_users_documents',   'user_id',     $uid, null],
+              ['Work Experience', 'staff_exp1',    'ci_erp_employee_experience', 'user_id',  $uid, null],
+              ['Education',       'staff_edu1',    'ci_erp_employee_education',  'user_id',  $uid, null],
+              ['Family Info',     'staff_fam1',    'ci_erp_employee_family',     'user_id',  $uid, null],
+              ['Borrowing Goods', 'staff_borrow1', 'ci_erp_asset_borrowing',     'employee_id', $uid, null],
+              ['Tanda Tangan',    'ttk_contract',  'ci_employee_contracts_signed', 'user_id', $uid, null],
           ];
 
           $applicable   = [];

@@ -58,7 +58,7 @@ class FlipService
             ]);
 
             $body = $response->getBody();
-            log_message('error', 'FLIP_SERVICE_CREATEBILL_RAW_RESPONSE: ' . $body);
+            log_message('debug', 'FLIP_SERVICE_CREATEBILL_RAW_RESPONSE: ' . $body);
             return json_decode($body);
 
         } catch (\Exception $e) {

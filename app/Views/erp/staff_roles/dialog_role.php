@@ -20,6 +20,11 @@ $field_id = $field_id ?? $request->getGet('field_id');
 if (!empty($field_id)) {
 	$role_id = udecode($field_id);
 	$result = $RolesModel->where('role_id', $role_id)->first();
+	if (empty($result)) {
+		echo '<div class="modal-header"><h5 class="modal-title">Error</h5><button type="button" class="close" data-dismiss="modal" aria-label="Close"> <span aria-hidden="true">×</span> </button></div>';
+		echo '<div class="modal-body"><div class="alert alert-danger">Role tidak ditemukan atau token tidak valid.</div></div>';
+		return;
+	}
 	$role_resources_ids = explode(',', $result['role_resources']);
 ?>
 	<?php

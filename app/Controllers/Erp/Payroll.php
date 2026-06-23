@@ -1213,8 +1213,58 @@ class Payroll extends BaseController {
             // Tambahkan uang makan ke total allowances
             $allowance_amount += $uang_makan_total;
 
+            // [Potongan Absensi — hari tidak masuk berdasarkan jadwal Office Shift]
+            // Sumber jadwal: ci_office_shifts (via staff_details.office_shift_id)
+            // Sumber aktual: ci_timesheet (clock_in / clock_out)
+            $POTONGAN_PER_HARI_ALPHA = 70000;
+            $hari_kerja_wajib = 0;
+            $hari_tidak_masuk = 0;
+            $potongan_absensi_total = 0;
+            $shift_belum_diset = true;
+
+            $day_field_map = [
+                'Monday'    => ['monday_in_time', 'monday_out_time'],
+                'Tuesday'   => ['tuesday_in_time', 'tuesday_out_time'],
+                'Wednesday' => ['wednesday_in_time', 'wednesday_out_time'],
+                'Thursday'  => ['thursday_in_time', 'thursday_out_time'],
+                'Friday'    => ['friday_in_time', 'friday_out_time'],
+                'Saturday'  => ['saturday_in_time', 'saturday_out_time'],
+                'Sunday'    => ['sunday_in_time', 'sunday_out_time'],
+            ];
+
+            $office_shift_id = $user_detail['office_shift_id'] ?? null;
+            if (!empty($office_shift_id)) {
+                $db_shift = \Config\Database::connect();
+                $shift_row = $db_shift->table('ci_office_shifts')
+                    ->where('office_shift_id', $office_shift_id)
+                    ->get()->getRowArray();
+
+                if ($shift_row) {
+                    $shift_belum_diset = false;
+                    $period = new \DatePeriod(
+                        new \DateTime($meal_month_start),
+                        new \DateInterval('P1D'),
+                        (new \DateTime($meal_month_end))->modify('+1 day')
+                    );
+                    foreach ($period as $dt) {
+                        $day_name = $dt->format('l');
+                        [$in_field, $out_field] = $day_field_map[$day_name];
+                        if (!empty($shift_row[$in_field]) && !empty($shift_row[$out_field])) {
+                            $hari_kerja_wajib++;
+                        }
+                    }
+                    $hari_tidak_masuk = max(0, $hari_kerja_wajib - $hari_hadir);
+                    $potongan_absensi_total = $hari_tidak_masuk * $POTONGAN_PER_HARI_ALPHA;
+                }
+            }
+
+            if ($shift_belum_diset) {
+                $Return['error'] = 'Gagal: Office Shift belum diset untuk karyawan ini. Mohon lengkapi Office Shift terlebih dahulu sebelum membuat slip gaji.';
+                $this->output($Return); exit;
+            }
+
             // [Final Calculation]
-            $inet_salary = $ibasic_salary + $allowance_amount + $commissions_amount + $other_payments_amount - $statutory_deductions_amount - $deduct_salary - $lo_deduct_salary - $optional_deductions_amount;
+            $inet_salary = $ibasic_salary + $allowance_amount + $commissions_amount + $other_payments_amount - $statutory_deductions_amount - $deduct_salary - $lo_deduct_salary - $optional_deductions_amount - $potongan_absensi_total;
 
             if($inet_salary <= 0) {
                 $Return['error'] = 'Gagal: Nominal gaji bersih 0 atau minus.';
@@ -1276,7 +1326,7 @@ class Payroll extends BaseController {
                 'total_other_payments'       => $other_payments_amount,
                 'net_salary'                 => $inet_salary,
                 'payment_method'             => 1,
-                'pay_comments'               => $payslip_comments . " [Flip ID: $flip_transaction_id]",
+                'pay_comments'               => $payslip_comments . ($hari_tidak_masuk > 0 ? " [Potongan Absensi: $hari_tidak_masuk hari x Rp " . number_format($POTONGAN_PER_HARI_ALPHA,0,',','.') . "]" : "") . " [Flip ID: $flip_transaction_id]",
                 'is_payment'                 => 1,
                 'is_advance_salary_deduct'   => $is_advance_deducted,
                 'advance_salary_amount'      => $deduct_salary,
@@ -1343,6 +1393,18 @@ class Payroll extends BaseController {
                 $PaystatutorydeductionsModel = new PaystatutorydeductionsModel();
                 foreach($statutory_deductions as $sl) {
                     $PaystatutorydeductionsModel->insert([ 'payslip_id' => $payroll_id, 'staff_id' => $id, 'salary_month' => date('Y-m'), 'pay_title' => $sl['option_title'], 'pay_amount' => $sl['contract_amount'], 'is_fixed' => $sl['is_fixed'], 'created_at' => date('d-m-Y h:i:s') ]);
+                }
+                // Insert Potongan Absensi otomatis dari data kehadiran vs Office Shift
+                if ($hari_tidak_masuk > 0) {
+                    $PaystatutorydeductionsModel->insert([
+                        'payslip_id'   => $payroll_id,
+                        'staff_id'     => $id,
+                        'salary_month' => date('Y-m'),
+                        'pay_title'    => 'Potongan Absensi (' . $hari_tidak_masuk . ' hari x Rp ' . number_format($POTONGAN_PER_HARI_ALPHA, 0, ',', '.') . ')',
+                        'pay_amount'   => $potongan_absensi_total,
+                        'is_fixed'     => 0,
+                        'created_at'   => date('d-m-Y h:i:s'),
+                    ]);
                 }
                 
                 // -----------------------------------------------------------
