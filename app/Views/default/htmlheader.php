@@ -221,10 +221,24 @@ $xin_com_system = erp_company_settings();
 
     if (tid && tid !== 'none' && THEMES[tid]) {
       var t = THEMES[tid];
+      css += ':root {';
+      css += '  --theme-sidebar: ' + t.sidebar + ' !important;';
+      css += '  --theme-header: ' + t.header + ' !important;';
+      css += '  --theme-hover: ' + t.hover + ' !important;';
+      css += '  --theme-sub: ' + t.sub + ' !important;';
+      css += '  --theme-active-bg: ' + t.hover + ' !important;';
+      css += '  --theme-active-text: #ffffff !important;';
+      css += '  --theme-hover-bg: rgba(255, 255, 255, 0.08) !important;';
+      css += '  --theme-hover-text: #ffffff !important;';
+      css += '  --theme-indicator: #ffffff !important;';
+      css += '  --theme-sub-active-text: #ffffff !important;';
+      css += '  --theme-link-color: rgba(255,255,255,0.85) !important;';
+      css += '}';
       css += '#pc-sidebar{background:' + t.sidebar + '!important}';
       css += '.pc-header{background:' + t.header + '!important;border-bottom:none!important}';
       css += '#pc-sidebar .pc-submenu{background-color:' + t.sub + '!important}';
       css += '#pc-sidebar .pc-link,#pc-sidebar .pc-mtext,#pc-sidebar .pc-micon,#pc-sidebar i,#pc-sidebar .pc-caption,#pc-sidebar .navbar-brand span{color:rgba(255,255,255,0.9)!important}';
+      css += '#pc-sidebar .pc-micon svg,#pc-sidebar .pc-micon i{color:rgba(255,255,255,0.6)!important;stroke:rgba(255,255,255,0.6)!important}';
       css += '.pc-header .pc-head-link,.pc-header .pc-head-link i,.pc-header h6,.pc-header span:not(.badge){color:#fff!important}';
       css += '.pc-header [data-feather],.pc-header svg{stroke:#fff!important;color:#fff!important}';
       css += '.pc-header .pc-h-dropdown,.pc-header .dropdown-menu.pc-h-dropdown{background:' + t.sidebar + '!important}';
