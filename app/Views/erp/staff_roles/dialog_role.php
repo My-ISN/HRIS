@@ -932,6 +932,17 @@ if (!empty($field_id)) {
 										endif;
 									} ?>",
 						},
+						{
+							id: "",
+							class: "role-checkbox-modal custom-control-input input-light-primary",
+							text: "System Logs",
+							value: "bug5",
+							check: "<?php if (isset($role_id)) {
+										if (in_array('bug5', $role_resources_ids)): echo 'checked';
+										else: echo '';
+										endif;
+									} ?>",
+						},
 					]
 				},
 				//Budget & Expenses

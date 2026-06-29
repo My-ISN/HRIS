@@ -935,4 +935,175 @@ class Bugs extends BaseController
 			return $this->response->setJSON($Return);
 		}
 	}
+
+	public function logs()
+	{
+		$this->check_and_create_tables();
+		$UsersModel = new UsersModel();
+		$SystemModel = new SystemModel();
+		$session = \Config\Services::session();
+
+		$usession = $session->get('sup_username');
+		if (!$session->has('sup_username')) {
+			return redirect()->to(site_url('erp/login'));
+		}
+		$user_info = $UsersModel->where('user_id', $usession['sup_user_id'])->first();
+		if ($user_info['user_type'] != 'company') {
+			if ($user_info['user_type'] != 'staff' || !in_array('bug5', staff_role_resource())) {
+				$session->setFlashdata('unauthorized_module', lang('Dashboard.xin_error_unauthorized_module'));
+				return redirect()->to(site_url('erp/desk'));
+			}
+		}
+
+		// Selected date parameter
+		$selected_date = $this->request->getVar('date') ?? date('Y-m-d');
+		if (!preg_match('/^\d{4}-\d{2}-\d{2}$/', $selected_date)) {
+			$selected_date = date('Y-m-d');
+		}
+
+		$selected_filepath = WRITEPATH . 'logs/log-' . $selected_date . '.log';
+
+		// Support direct download
+		if ($this->request->getVar('download') == '1') {
+			if (file_exists($selected_filepath)) {
+				return $this->response->download($selected_filepath, null);
+			} else {
+				$session->setFlashdata('error', 'File log tidak ditemukan.');
+				return redirect()->to(site_url('erp/bugs/logs'));
+			}
+		}
+
+		$xin_system = $SystemModel->where('setting_id', 1)->first();
+		$data['title'] = 'System Logs | ' . $xin_system['application_name'];
+		$data['path_url'] = 'system_logs';
+		$data['breadcrumbs'] = 'System Logs';
+
+		// Get last 5 days including today
+		$logs = [];
+		for ($i = 0; $i < 5; $i++) {
+			$date = date('Y-m-d', strtotime("-$i days"));
+			$filename = "log-{$date}.log";
+			$filepath = WRITEPATH . 'logs/' . $filename;
+			
+			$logs[] = [
+				'date' => $date,
+				'filename' => $filename,
+				'exists' => file_exists($filepath),
+				'size' => file_exists($filepath) ? filesize($filepath) : 0,
+			];
+		}
+
+		$log_content = '';
+		if (file_exists($selected_filepath)) {
+			$file_size = filesize($selected_filepath);
+			if ($file_size > 1024 * 1024) { // > 1MB
+				$log_content = "File log terlalu besar (" . round($file_size / 1024 / 1024, 2) . " MB). Menampilkan 1 MB terakhir saja:\n\n";
+				// Read last 1MB of file
+				$handle = fopen($selected_filepath, 'r');
+				fseek($handle, -1024 * 1024, SEEK_END);
+				$log_content .= fread($handle, 1024 * 1024);
+				fclose($handle);
+			} else {
+				$log_content = file_get_contents($selected_filepath);
+			}
+		} else {
+			$log_content = 'Tidak ada log untuk tanggal ini.';
+		}
+
+		$data['logs'] = $logs;
+		$data['selected_date'] = $selected_date;
+		$data['log_content'] = htmlspecialchars($log_content);
+
+		$data['subview'] = view('erp/bugs/system_logs', $data);
+		return view('erp/layout/layout_main', $data);
+	}
+
+	private function erp_format_bytes($bytes, $precision = 2)
+	{
+		$units = array('B', 'KB', 'MB', 'GB');
+		$bytes = max($bytes, 0);
+		$pow = floor(($bytes ? log($bytes) : 0) / log(1024));
+		$pow = min($pow, count($units) - 1);
+		$bytes /= pow(1024, $pow);
+		return round($bytes, $precision) . ' ' . $units[$pow];
+	}
+
+	public function clear_log()
+	{
+		$UsersModel = new UsersModel();
+		$session = \Config\Services::session();
+		$usession = $session->get('sup_username');
+
+		if (!$session->has('sup_username')) {
+			return $this->response->setJSON(['error' => 'Not logged in']);
+		}
+		$user_info = $UsersModel->where('user_id', $usession['sup_user_id'])->first();
+		if ($user_info['user_type'] != 'company') {
+			if ($user_info['user_type'] != 'staff' || !in_array('bug5', staff_role_resource())) {
+				return $this->response->setJSON(['error' => 'Unauthorized']);
+			}
+		}
+
+		$date = $this->request->getVar('date') ?? date('Y-m-d');
+		if (!preg_match('/^\d{4}-\d{2}-\d{2}$/', $date)) {
+			return $this->response->setJSON(['error' => 'Invalid date']);
+		}
+
+		$filepath = WRITEPATH . 'logs/log-' . $date . '.log';
+		if (file_exists($filepath)) {
+			// Clear file content
+			file_put_contents($filepath, '');
+			return $this->response->setJSON([
+				'success' => true,
+				'size_formatted' => $this->erp_format_bytes(0)
+			]);
+		}
+
+		return $this->response->setJSON(['error' => 'File log tidak ditemukan']);
+	}
+
+	public function fetch_log_content()
+	{
+		$UsersModel = new UsersModel();
+		$session = \Config\Services::session();
+		$usession = $session->get('sup_username');
+
+		if (!$session->has('sup_username')) {
+			return $this->response->setJSON(['error' => 'Not logged in']);
+		}
+		$user_info = $UsersModel->where('user_id', $usession['sup_user_id'])->first();
+		if ($user_info['user_type'] != 'company') {
+			if ($user_info['user_type'] != 'staff' || !in_array('bug5', staff_role_resource())) {
+				return $this->response->setJSON(['error' => 'Unauthorized']);
+			}
+		}
+
+		$selected_date = $this->request->getVar('date') ?? date('Y-m-d');
+		if (!preg_match('/^\d{4}-\d{2}-\d{2}$/', $selected_date)) {
+			return $this->response->setJSON(['error' => 'Invalid date']);
+		}
+
+		$selected_filepath = WRITEPATH . 'logs/log-' . $selected_date . '.log';
+		$log_content = '';
+		if (file_exists($selected_filepath)) {
+			$file_size = filesize($selected_filepath);
+			if ($file_size > 1024 * 1024) { // > 1MB
+				$log_content = "File log terlalu besar (" . round($file_size / 1024 / 1024, 2) . " MB). Menampilkan 1 MB terakhir saja:\n\n";
+				$handle = fopen($selected_filepath, 'r');
+				fseek($handle, -1024 * 1024, SEEK_END);
+				$log_content .= fread($handle, 1024 * 1024);
+				fclose($handle);
+			} else {
+				$log_content = file_get_contents($selected_filepath);
+			}
+		} else {
+			$log_content = 'Tidak ada log untuk tanggal ini.';
+		}
+
+		return $this->response->setJSON([
+			'content' => htmlspecialchars($log_content),
+			'size' => file_exists($selected_filepath) ? filesize($selected_filepath) : 0,
+			'size_formatted' => file_exists($selected_filepath) ? $this->erp_format_bytes(filesize($selected_filepath)) : 'Kosong'
+		]);
+	}
 }

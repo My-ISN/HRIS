@@ -264,7 +264,7 @@ if ($is_company) {
 
   <!-- Bugs -->
   <?php if ($is_company || $has_access('bug1')) { ?>
-    <li class="pc-item pc-hasmenu <?php if (in_array($arr_mod['path_url'] ?? '', ['bugs', 'bug_status'])) echo 'pc-trigger'; ?>">
+    <li class="pc-item pc-hasmenu <?php if (in_array($arr_mod['path_url'] ?? '', ['bugs', 'bug_status', 'system_logs'])) echo 'pc-trigger'; ?>">
       <a href="#" class="pc-link sidenav-toggle">
         <span class="pc-micon"><i data-feather="alert-circle" style="color:#e11d48;"></i></span>
         <span class="pc-mtext"><?= lang('Bugs.xin_bugs'); ?></span>
@@ -283,6 +283,14 @@ if ($is_company) {
             <span class="pc-mtext"><?= lang('Bugs.xin_bug_statuses'); ?></span>
           </a>
         </li>
+        <?php if ($is_company || $has_access('bug5')) { ?>
+        <li class="pc-item <?php if (($arr_mod['path_url'] ?? '') === 'system_logs') echo 'active'; ?>">
+          <a class="pc-link" href="<?= site_url('erp/bugs/logs'); ?>">
+            <span class="pc-micon"><i data-feather="file-text"></i></span>
+            <span class="pc-mtext">System Logs</span>
+          </a>
+        </li>
+        <?php } ?>
       </ul>
     </li>
   <?php } ?>

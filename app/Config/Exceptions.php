@@ -31,7 +31,7 @@ class Exceptions extends BaseConfig
 	 *
 	 * @var array
 	 */
-	public $ignoreCodes = [404];
+	public $ignoreCodes = [404, 403];
 
 	/**
 	 * --------------------------------------------------------------------------

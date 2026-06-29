@@ -400,6 +400,12 @@ $user_info = $UsersModel->where('user_id', $usession['sup_user_id'])->first();
 						text: "<?= lang('Main.xin_delete'); ?>",
 						value: "bug4",
 					},
+					{
+						id: "",
+						class: "role-checkbox custom-control-input input-light-primary",
+						text: "System Logs",
+						value: "bug5",
+					},
 				]
 			},
 			//Budget & Expenses

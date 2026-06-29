@@ -30,6 +30,7 @@ class Filters extends BaseConfig
 		'companyauth' => CompanyAuth::class,
 		'languagefilter' => \App\Filters\LanguageFilter::class,
 		'mobile_maintenance' => \App\Filters\MobileMaintenance::class,
+		'throttle' => \App\Filters\Throttle::class,
 	];
 
 	/**
@@ -71,6 +72,7 @@ class Filters extends BaseConfig
 	 * @var array
 	 */
 	public $filters = [
-		'mobile_maintenance' => ['before' => ['mobileapi/*']]
+		'mobile_maintenance' => ['before' => ['mobileapi/*']],
+		'throttle'           => ['before' => ['erp/login*', 'erp/auth*', 'mobileapi/login*', 'api/*']]
 	];
 }

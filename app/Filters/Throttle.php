@@ -20,12 +20,35 @@ class Throttle implements FilterInterface
         {
                 $throttler = Services::throttler();
 
-                // Restrict an IP address to no more
-                // than 1 request per second across the
-                // entire site.
-                if ($throttler->check('auth', 2, MINUTE) === false)
+                // Buat key unik gabungan dari IP Address + Path URI agar tidak memblokir rute lain
+                $ip = $request->getIPAddress();
+                $path = $request->getUri()->getPath();
+                $key = md5($ip . $path);
+
+                // Default limit: 20 request per menit jika tidak ditentukan di route/filter config
+                $limit     = isset($arguments[0]) ? (int) $arguments[0] : 20;
+                $timeframe = isset($arguments[1]) ? (int) $arguments[1] : MINUTE;
+
+                if ($throttler->check($key, $limit, $timeframe) === false)
                 {
-                        return Services::response()->setStatusCode(429)->setBody('here..');
+                        // Jika request berupa AJAX atau mengarah ke API, kembalikan respons JSON
+                        if ($request->isAJAX() || strpos($path, 'api') !== false || strpos($path, 'webhook') !== false)
+                        {
+                                return Services::response()
+                                        ->setStatusCode(429)
+                                        ->setJSON([
+                                                'error'   => 'Too Many Requests',
+                                                'message' => 'Anda terlalu cepat mengirim permintaan. Silakan tunggu sebentar.'
+                                        ]);
+                        }
+
+                        // Untuk request web biasa, kembalikan halaman error HTML
+                        return Services::response()
+                                ->setStatusCode(429)
+                                ->setBody('<div style="text-align:center; margin-top:100px; font-family:sans-serif;">
+                                    <h1>429 Too Many Requests</h1>
+                                    <p>Anda melakukan terlalu banyak permintaan dalam waktu singkat. Silakan tunggu beberapa saat lalu muat ulang halaman.</p>
+                                </div>');
                 }
         }
 

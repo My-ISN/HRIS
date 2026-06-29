@@ -72,7 +72,7 @@ class Security extends BaseConfig
 	 *
 	 * @var boolean
 	 */
-	public $redirect = false;
+	public $redirect = true;
 
 	/**
 	 * --------------------------------------------------------------------------
