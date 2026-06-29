@@ -160,6 +160,12 @@ if (($user_info['user_type'] ?? '') === 'superadmin' || ($user_info['user_type']
         <span class="pc-mtext"><?= lang('Thr.xin_thr'); ?></span>
       </a>
     </li>
+    <li class="pc-item">
+      <a href="<?= site_url('erp/StaffDna'); ?>" class="pc-link">
+        <span class="pc-micon"><i data-feather="activity" style="color:#7c3aed"></i></span>
+        <span class="pc-mtext" style="color:#7c3aed;font-weight:600">Staff DNA</span>
+      </a>
+    </li>
   <?php endif; ?>
   <?php if (isset($setup_modules['inventory'])): if ($setup_modules['inventory'] == 1): ?>
       <li class="pc-item pc-hasmenu">

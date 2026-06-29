@@ -45,6 +45,8 @@
               <?= lang('Dashboard.left_attendance'); ?>
             </span></a></li>
       <?php } ?>
+      <!-- Staff DNA Assessment — tampil untuk semua staff -->
+      <li class="pc-item"><a href="<?= site_url('erp/StaffDna/assessment'); ?>" class="pc-link"><span class="pc-micon"><i data-feather="activity" style="color:#7c3aed"></i></span><span class="pc-mtext" style="color:#7c3aed;font-weight:600">Staff DNA</span></a></li>
       <?php if (in_array('project1', staff_role_resource())) { ?>
         <!-- Projects -->
         <li class="pc-item"><a href="<?= site_url('erp/projects-list'); ?>" class="pc-link "><span class="pc-micon"><i data-feather="folder" style="color:#FF7043"></i></span><span class="pc-mtext">
