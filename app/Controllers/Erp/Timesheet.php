@@ -89,6 +89,109 @@ class Timesheet extends BaseController
 		$data['path_url'] = 'timesheet_attendance';
 		$data['breadcrumbs'] = lang('Dashboard.left_attendance');
 
+		// Ambil list staff sesuai hak akses
+		if ($user_info['user_type'] == 'staff') {
+			$role_res = staff_role_resource();
+			if (in_array('all_employee_monthly_report', $role_res)) {
+				$staff_list = $UsersModel
+					->where('company_id', $user_info['company_id'])
+					->where('user_type', 'staff')
+					->where('is_active', 1)
+					->findAll();
+			} else {
+				$staff_list = $UsersModel
+					->where('user_id', $usession['sup_user_id'])
+					->where('is_active', 1)
+					->findAll();
+			}
+		} else {
+			$staff_list = $UsersModel
+				->where('company_id', $usession['sup_user_id'])
+				->where('user_type', 'staff')
+				->where('is_active', 1)
+				->findAll();
+		}
+
+		$db = \Config\Database::connect();
+		$current_month = date('m');
+		$current_year = date('Y');
+		$today_day = date('j');
+
+		// Hitung target hari kerja (Senin - Jumat) di bulan berjalan s.d. hari ini
+		$target_days = 0;
+		for ($d = 1; $d <= $today_day; $d++) {
+			$time = mktime(0, 0, 0, (int)$current_month, $d, (int)$current_year);
+			$day_of_week = date('N', $time);
+			if ($day_of_week >= 1 && $day_of_week <= 5) {
+				$target_days++;
+			}
+		}
+		if ($target_days == 0) {
+			$target_days = 1;
+		}
+
+		$staff_attendances = [];
+		foreach ($staff_list as $staff) {
+			// Hitung hari hadir (clock_in terisi)
+			$done = (int)($db->table('ci_timesheet')
+				->where('employee_id', $staff['user_id'])
+				->where('MONTH(attendance_date)', $current_month)
+				->where('YEAR(attendance_date)', $current_year)
+				->where('clock_in !=', '')
+				->where('clock_in IS NOT NULL')
+				->countAllResults());
+
+			$pct = ($target_days > 0) ? min(100, round(($done / $target_days) * 100)) : 0;
+
+			// Ambil nama departemen karyawan
+			$dept = $db->table('ci_erp_users_details')
+				->select('ci_departments.department_name')
+				->join('ci_departments', 'ci_departments.department_id = ci_erp_users_details.department_id', 'left')
+				->where('ci_erp_users_details.user_id', $staff['user_id'])
+				->get()
+				->getRowArray();
+			$dept_name = $dept['department_name'] ?? '';
+
+			$staff_attendances[] = [
+				'user_id' => $staff['user_id'],
+				'name'    => trim($staff['first_name'] . ' ' . $staff['last_name']),
+				'photo'   => $staff['profile_photo'] ?? '',
+				'done'    => $done,
+				'target'  => $target_days,
+				'percent' => $pct,
+				'department' => $dept_name,
+			];
+		}
+
+		// Urutkan dari persentase terbesar ke terkecil (agar tau staff siapa yang absensinya bagus)
+		usort($staff_attendances, function($a, $b) {
+			if ($b['percent'] === $a['percent']) {
+				return strcasecmp($a['name'], $b['name']);
+			}
+			return $b['percent'] <=> $a['percent'];
+		});
+
+		$data['staff_attendances'] = $staff_attendances;
+
+		// Ambil departemen user login untuk default dropdown
+		$user_dept = $db->table('ci_erp_users_details')
+			->select('ci_departments.department_name')
+			->join('ci_departments', 'ci_departments.department_id = ci_erp_users_details.department_id', 'left')
+			->where('ci_erp_users_details.user_id', $usession['sup_user_id'])
+			->get()
+			->getRowArray();
+		$default_dept = $user_dept['department_name'] ?? '';
+
+		$default_select = 'all';
+		if (!empty($default_dept)) {
+			if (stripos($default_dept, 'ISKOM') !== false) {
+				$default_select = 'ISKOM SARANA NUSANTARA';
+			} elseif (stripos($default_dept, 'BUDI LUHUR') !== false) {
+				$default_select = 'BUDI LUHUR';
+			}
+		}
+		$data['default_department'] = $default_select;
+
 		$data['subview'] = view('erp/timesheet/timesheet_attendance', $data);
 		return view('erp/layout/layout_main', $data); //page load
 	}

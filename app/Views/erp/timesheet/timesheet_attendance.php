@@ -86,6 +86,137 @@ if ($user['user_type'] == 'staff') {
   </div>
   <hr class="border-light m-0 mb-3">
 <?php } ?>
+
+<!-- Rekap Kehadiran Bulan Ini -->
+<div class="card" style="border:1px solid #ccc; padding:20px; border-radius:10px; background:#f9f9f9; margin-bottom: 20px;">
+  <div style="display:flex; align-items:center; justify-content:space-between; cursor:pointer; user-select:none;" id="toggleAttendanceHeader">
+    <h4 style="margin:0; display:flex; align-items:center; gap:8px;">Persentase Kehadiran Bulan Ini</h4>
+    <div style="display:flex; align-items:center; gap:10px;" class="header-controls">
+      <select id="attendanceDeptFilter" class="form-control form-control-sm" style="width:auto; min-width:240px; font-size:12.5px; font-weight:600; border-radius:6px; border:1px solid #ccc; height:31px; padding:2px 30px 2px 10px; cursor:pointer;">
+        <option value="all">VIEW ALL</option>
+        <option value="ISKOM SARANA NUSANTARA" <?= ($default_department === 'ISKOM SARANA NUSANTARA') ? 'selected' : '' ?>>ISKOM SARANA NUSANTARA</option>
+        <option value="BUDI LUHUR" <?= ($default_department === 'BUDI LUHUR') ? 'selected' : '' ?>>BUDI LUHUR</option>
+      </select>
+      <button class="btn btn-sm btn-link text-secondary p-0" style="font-size:16px; text-decoration:none;" type="button">
+        <i class="fas fa-chevron-up" id="toggleAttendanceIcon" style="transition: transform 0.2s;"></i>
+      </button>
+    </div>
+  </div>
+
+  <div id="attendanceContent" style="margin-top:15px;">
+    <?php if (!empty($staff_attendances)): ?>
+      <div class="row mt-2">
+        <?php foreach ($staff_attendances as $sa): ?>
+          <?php
+            $pct    = $sa['percent'];
+            $done   = $sa['done'];
+            $target = $sa['target'];
+            // Normalisasi nama departemen untuk filter client-side
+            $sa_dept = $sa['department'];
+            $sa_normalized = '';
+            if (!empty($sa_dept)) {
+                if (stripos($sa_dept, 'ISKOM') !== false) {
+                    $sa_normalized = 'ISKOM SARANA NUSANTARA';
+                } elseif (stripos($sa_dept, 'BUDI LUHUR') !== false) {
+                    $sa_normalized = 'BUDI LUHUR';
+                }
+            }
+            // Color based on attendance percentage
+            $color  = $pct >= 90 ? '#28a745' : ($pct >= 75 ? '#fd7e14' : '#dc3545');
+            $photo  = $sa['photo'];
+            $fallback = 'https://ui-avatars.com/api/?name=' . urlencode($sa['name']) . '&background=random&color=fff&rounded=true';
+            if (!$photo || $photo === 'default.png') {
+                $imgSrc = $fallback;
+            } elseif (str_starts_with($photo, 'http')) {
+                $imgSrc = $photo;
+            } else {
+                $imgSrc = base_url('uploads/users/thumb/' . $photo);
+            }
+          ?>
+          <div class="col-md-4 col-sm-6 mb-3 staff-card" data-dept="<?= esc($sa_normalized) ?>">
+            <div style="background:white; border:1px solid <?= $color ?>55; border-radius:10px; padding:12px;">
+              <div style="display:flex; align-items:center; gap:10px; margin-bottom:8px;">
+                <img src="<?= $imgSrc ?>"
+                     onerror="this.onerror=null;this.src='<?= $fallback ?>'"
+                     style="width:32px;height:32px;border-radius:50%;object-fit:cover;border:2px solid <?= $color ?>;">
+                <div style="flex:1; min-width:0;">
+                  <div style="font-weight:600; font-size:13px; color:#1e293b; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;"><?= esc($sa['name']) ?></div>
+                  <div style="font-size:11px; color:#64748b;"><?= $done ?> / <?= $target ?> hari hadir</div>
+                </div>
+                <div style="font-weight:700; font-size:15px; color:<?= $color ?>; flex-shrink:0;"><?= $pct ?>%</div>
+              </div>
+              <div style="background:#e9ecef; border-radius:99px; height:7px; overflow:hidden;">
+                <div style="width:<?= $pct ?>%; background:<?= $color ?>; height:100%; border-radius:99px;"></div>
+              </div>
+              <div style="margin-top:5px; font-size:11px; color:<?= $color ?>; text-align:right; font-weight: 600;">
+                <?php if ($pct >= 90): ?>✅ Absensi Bagus
+                <?php elseif ($pct >= 75): ?>⚠️ Cukup
+                <?php else: ?>❌ Kurang
+                <?php endif; ?>
+              </div>
+            </div>
+          </div>
+        <?php endforeach; ?>
+      </div>
+    <?php else: ?>
+      <div class="text-muted text-center py-3">Belum ada data kehadiran untuk bulan ini.</div>
+    <?php endif; ?>
+  </div>
+</div>
+
+<script>
+  $(document).ready(function() {
+    let isCollapsed = localStorage.getItem('attendance_collapsed') === 'true';
+    if (isCollapsed) {
+      $('#attendanceContent').hide();
+      $('#toggleAttendanceIcon').css('transform', 'rotate(180deg)');
+    }
+
+    // Toggle collapse/expand header
+    $('#toggleAttendanceHeader').on('click', function() {
+      $('#attendanceContent').slideToggle(200, function() {
+        let nowCollapsed = !$(this).is(':visible');
+        localStorage.setItem('attendance_collapsed', nowCollapsed);
+        if (nowCollapsed) {
+          $('#toggleAttendanceIcon').css('transform', 'rotate(180deg)');
+        } else {
+          $('#toggleAttendanceIcon').css('transform', 'rotate(0deg)');
+        }
+      });
+    });
+
+    // Cegah event click di dropdown memicu slideToggle header
+    $('#attendanceDeptFilter').on('click', function(e) {
+      e.stopPropagation();
+    });
+
+    // Fungsi filter departemen harian
+    function filterAttendanceDept() {
+      let selectedVal = $('#attendanceDeptFilter').val();
+      if (selectedVal === 'all') {
+        $('.staff-card').show();
+      } else {
+        $('.staff-card').each(function() {
+          let cardDept = $(this).data('dept');
+          if (cardDept === selectedVal) {
+            $(this).show();
+          } else {
+            $(this).hide();
+          }
+        });
+      }
+    }
+
+    // Jalankan filter saat halaman pertama kali dibuka
+    filterAttendanceDept();
+
+    // Jalankan filter saat nilai dropdown berubah
+    $('#attendanceDeptFilter').on('change', function() {
+      filterAttendanceDept();
+    });
+  });
+</script>
+
 <div class="card user-profile-list">
   <div id="accordion">
     <div class="card-header">
