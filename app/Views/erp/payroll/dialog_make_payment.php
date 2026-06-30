@@ -163,6 +163,7 @@ $field_id = $request->getGet('field_id'); // Ensure this variable exists
           'pulang_cepat_count' => 0,
           'telat_istirahat_menit' => 0,
           'telat_istirahat_count' => 0,
+          'absent_dates_str'   => '',
       ];
       $potongan_absensi_total = 0;
 
@@ -268,6 +269,28 @@ $field_id = $request->getGet('field_id'); // Ensure this variable exists
                   }
               }
           }
+
+          // 4. Hitung tanggal tidak masuk
+          $present_dates = [];
+          foreach ($att_rows as $att) {
+              if (!empty($att['clock_in']) || !empty($att['clock_out'])) {
+                  $present_dates[] = $att['attendance_date'];
+              }
+          }
+          $absent_dates = [];
+          foreach (array_keys($jadwal_per_tanggal) as $scheduled_date) {
+              if (!in_array($scheduled_date, $present_dates)) {
+                  $absent_dates[] = $scheduled_date;
+              }
+          }
+          sort($absent_dates);
+          $formatted_absent_dates = [];
+          foreach ($absent_dates as $ad) {
+              $formatted_absent_dates[] = date('j', strtotime($ad));
+          }
+          if (count($formatted_absent_dates) > 0) {
+              $attendance_recap['absent_dates_str'] = 'tgl ' . implode(', ', $formatted_absent_dates);
+          }
       }
 
       // net salary
@@ -359,7 +382,7 @@ $field_id = $request->getGet('field_id'); // Ensure this variable exists
                 <div class="font-weight-bold <?= $attendance_recap['hari_tidak_masuk'] > 0 ? 'text-danger' : ''; ?>">
                   <?= $attendance_recap['hari_tidak_masuk']; ?> hari
                 </div>
-                <div class="text-muted" style="font-size:0.75rem;">&nbsp;</div>
+                <div class="text-muted" style="font-size:0.75rem;"><?= !empty($attendance_recap['absent_dates_str']) ? $attendance_recap['absent_dates_str'] : '&nbsp;'; ?></div>
               </div>
             </div>
           </div>
@@ -528,7 +551,7 @@ $field_id = $request->getGet('field_id'); // Ensure this variable exists
             <tr style="background-color: #fff5f5;">
                 <td class="pl-4 text-muted" style="font-size: 0.85rem;">
                     <i class="feather icon-corner-down-right mr-2"></i>
-                    Tidak Masuk (<?= $attendance_recap['hari_tidak_masuk']; ?> hari × Rp <?= number_format($POTONGAN_PER_HARI_ALPHA, 0, ',', '.'); ?>)
+                    Tidak Masuk (<?= $attendance_recap['hari_tidak_masuk']; ?> hari<?= !empty($attendance_recap['absent_dates_str']) ? ' - ' . $attendance_recap['absent_dates_str'] : ''; ?> × Rp <?= number_format($POTONGAN_PER_HARI_ALPHA, 0, ',', '.'); ?>)
                 </td>
                 <td class="text-right text-danger" style="font-size: 0.85rem;">
                     - <?= number_to_currency($potongan_absensi_total, $xin_system['default_currency'], null, 0);?>

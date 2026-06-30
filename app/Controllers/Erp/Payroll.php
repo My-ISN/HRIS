@@ -1233,6 +1233,7 @@ class Payroll extends BaseController {
             ];
 
             $office_shift_id = $user_detail['office_shift_id'] ?? null;
+            $absent_dates_str = '';
             if (!empty($office_shift_id)) {
                 $db_shift = \Config\Database::connect();
                 $shift_row = $db_shift->table('ci_office_shifts')
@@ -1246,15 +1247,47 @@ class Payroll extends BaseController {
                         new \DateInterval('P1D'),
                         (new \DateTime($meal_month_end))->modify('+1 day')
                     );
+                    $jadwal_per_tanggal = [];
                     foreach ($period as $dt) {
                         $day_name = $dt->format('l');
                         [$in_field, $out_field] = $day_field_map[$day_name];
                         if (!empty($shift_row[$in_field]) && !empty($shift_row[$out_field])) {
                             $hari_kerja_wajib++;
+                            $jadwal_per_tanggal[$dt->format('Y-m-d')] = true;
                         }
                     }
                     $hari_tidak_masuk = max(0, $hari_kerja_wajib - $hari_hadir);
                     $potongan_absensi_total = $hari_tidak_masuk * $POTONGAN_PER_HARI_ALPHA;
+
+                    // Hitung tanggal tidak masuk
+                    $att_rows = $db_shift->table('ci_timesheet')
+                        ->where('employee_id', $id)
+                        ->where('attendance_date >=', $meal_month_start)
+                        ->where('attendance_date <=', $meal_month_end)
+                        ->get()->getResultArray();
+                    
+                    $present_dates = [];
+                    foreach ($att_rows as $att) {
+                        if (!empty($att['clock_in']) || !empty($att['clock_out'])) {
+                            $present_dates[] = $att['attendance_date'];
+                        }
+                    }
+                    
+                    $absent_dates = [];
+                    foreach (array_keys($jadwal_per_tanggal) as $scheduled_date) {
+                        if (!in_array($scheduled_date, $present_dates)) {
+                            $absent_dates[] = $scheduled_date;
+                        }
+                    }
+                    sort($absent_dates);
+                    
+                    $formatted_absent_dates = [];
+                    foreach ($absent_dates as $ad) {
+                        $formatted_absent_dates[] = date('j', strtotime($ad));
+                    }
+                    if (count($formatted_absent_dates) > 0) {
+                        $absent_dates_str = 'tgl ' . implode(', ', $formatted_absent_dates);
+                    }
                 }
             }
 
@@ -1326,7 +1359,7 @@ class Payroll extends BaseController {
                 'total_other_payments'       => $other_payments_amount,
                 'net_salary'                 => $inet_salary,
                 'payment_method'             => 1,
-                'pay_comments'               => $payslip_comments . ($hari_tidak_masuk > 0 ? " [Potongan Absensi: $hari_tidak_masuk hari x Rp " . number_format($POTONGAN_PER_HARI_ALPHA,0,',','.') . "]" : "") . " [Flip ID: $flip_transaction_id]",
+                'pay_comments'               => $payslip_comments . ($hari_tidak_masuk > 0 ? " [Potongan Absensi: $hari_tidak_masuk hari" . (!empty($absent_dates_str) ? " ($absent_dates_str)" : "") . " x Rp " . number_format($POTONGAN_PER_HARI_ALPHA,0,',','.') . "]" : "") . " [Flip ID: $flip_transaction_id]",
                 'is_payment'                 => 1,
                 'is_advance_salary_deduct'   => $is_advance_deducted,
                 'advance_salary_amount'      => $deduct_salary,
