@@ -69,7 +69,7 @@ class StaffDna extends BaseController
     }
 
     // ── DeepSeek API ────────────────────────────────────────────────────
-    private function callDeepSeek(string $prompt, int $company_id): string
+    private function callDeepSeekChat(array $messages, int $company_id): string
     {
         $db  = \Config\Database::connect();
         $cfg = $db->table('ci_bot_wa_config')
@@ -85,10 +85,7 @@ class StaffDna extends BaseController
 
         $payload = json_encode([
             'model'    => 'deepseek-chat',
-            'messages' => [
-                ['role' => 'system', 'content' => 'Kamu adalah HR Analyst ahli yang menganalisis kepribadian dan talenta karyawan berdasarkan hasil asesmen psikologi. Berikan analisis yang mendalam, profesional, dan actionable dalam Bahasa Indonesia.'],
-                ['role' => 'user',   'content' => $prompt],
-            ],
+            'messages' => $messages,
             'max_tokens'  => 2000,
             'temperature' => 0.7,
         ]);
@@ -116,6 +113,15 @@ class StaffDna extends BaseController
 
         $resp = json_decode($raw, true);
         return $resp['choices'][0]['message']['content'] ?? 'Tidak ada respons dari AI.';
+    }
+
+    private function callDeepSeek(string $prompt, int $company_id): string
+    {
+        $messages = [
+            ['role' => 'system', 'content' => 'Kamu adalah HR Analyst ahli yang menganalisis kepribadian dan talenta karyawan berdasarkan hasil asesmen psikologi. Berikan analisis yang mendalam, profesional, dan actionable dalam Bahasa Indonesia.'],
+            ['role' => 'user',   'content' => $prompt]
+        ];
+        return $this->callDeepSeekChat($messages, $company_id);
     }
 
     // ── HALAMAN ADMIN: List semua staff + status DNA ────────────────────
@@ -383,6 +389,7 @@ document.querySelectorAll('.dna-slider').forEach(s=>{
     saving=true;this.disabled=true;
     const fd=new FormData();
     fd.append('dna_id',this.dataset.dna);fd.append('question_no',no);fd.append('value',val);
+    fd.append('<?= csrf_token() ?>', '<?= csrf_hash() ?>'); // Penambahan CSRF Token
     fetch(BASE_URL+'erp/StaffDna/save_answer',{method:'POST',body:fd})
     .then(r=>r.json()).then(res=>{
       saving=false;this.disabled=false;
@@ -538,6 +545,22 @@ document.querySelectorAll('.dna-slider').forEach(s=>{
 
         $UsersModel = new UsersModel();
         $staffInfo  = $UsersModel->where('user_id', $staff_id)->first();
+        $staffName  = trim(($staffInfo['first_name'] ?? '') . ' ' . ($staffInfo['last_name'] ?? ''));
+
+        // Parse riwayat chat dari ai_analysis
+        $chatHistory = json_decode($dna['ai_analysis'] ?? '', true);
+        if (!is_array($chatHistory)) {
+            if (!empty($dna['ai_analysis'])) {
+                // Fallback jika berupa text analisis lama
+                $chatHistory = [
+                    ['role' => 'assistant', 'content' => $dna['ai_analysis']]
+                ];
+            } else {
+                $chatHistory = [
+                    ['role' => 'assistant', 'content' => "Halo! Saya adalah AI HR Analyst. Saya siap membantu Anda menganalisis dan menjawab pertanyaan seputar talenta, kepribadian, serta hasil asesmen dari **" . $staffName . "**. Silakan ajukan pertanyaan Anda."]
+                ];
+            }
+        }
 
         $data = [
             'title'       => 'Staff DNA — ' . ($staffInfo['first_name'] ?? ''),
@@ -547,6 +570,7 @@ document.querySelectorAll('.dna-slider').forEach(s=>{
             'answeredMap' => $answeredMap,
             'staffInfo'   => $staffInfo,
             'questions'   => $this->getQuestions(),
+            'chatHistory' => $chatHistory,
         ];
         $data['subview'] = $this->renderDetailView($data);
         return view('erp/layout/layout_main', $data);
@@ -559,6 +583,7 @@ document.querySelectorAll('.dna-slider').forEach(s=>{
         $dna         = $d['dna'];
         $staffInfo   = $d['staffInfo'];
         $staffName   = trim(($staffInfo['first_name']??'').' '.($staffInfo['last_name']??''));
+        $chatHistory = $d['chatHistory'] ?? [];
 
         $catScores = [];
         foreach ($questions as $no => $q) {
@@ -579,11 +604,101 @@ document.querySelectorAll('.dna-slider').forEach(s=>{
 .cat-bar-wrap{height:10px;background:#f0f0f0;border-radius:5px;overflow:hidden}
 .cat-bar-fill{height:100%;border-radius:5px;background:linear-gradient(90deg,#4f46e5,#7c3aed)}
 .talent-pill{display:inline-block;background:#f0f0ff;color:#4f46e5;border-radius:99px;padding:4px 14px;font-size:12px;font-weight:700;margin:3px}
-.ai-result-box{background:#f8f7ff;border-left:4px solid #4f46e5;border-radius:0 10px 10px 0;padding:20px;font-size:14px;line-height:1.8}
 .mini-slider-bar{height:5px;background:#e9ecef;border-radius:3px}
 .mini-slider-fill{height:100%;border-radius:3px;background:linear-gradient(90deg,#4f46e5,#7c3aed)}
 .q-row-answered{border-left:3px solid #4f46e5}
 .q-row-unanswered{border-left:3px solid #e9ecef;opacity:.6}
+
+/* Chat styles */
+#chatArea {
+    height: 380px;
+    overflow-y: auto;
+    padding: 15px;
+    background: #f8f9fa;
+    border-bottom: 1px solid #eef2f6;
+}
+.chat-msg-user, .chat-msg-ai {
+    display: flex;
+    margin-bottom: 15px;
+    align-items: flex-end;
+}
+.chat-msg-user {
+    justify-content: flex-end;
+}
+.chat-msg-ai {
+    justify-content: flex-start;
+}
+.msg-bubble {
+    max-width: 80%;
+    padding: 10px 14px;
+    border-radius: 14px;
+    font-size: 13px;
+    line-height: 1.5;
+    position: relative;
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.05);
+}
+.chat-msg-user .msg-bubble {
+    background: linear-gradient(135deg, #4f46e5, #7c3aed);
+    color: #ffffff;
+    border-bottom-right-radius: 2px;
+}
+.chat-msg-ai .msg-bubble {
+    background: #ffffff;
+    color: #2d3748;
+    border: 1px solid #e2e8f0;
+    border-bottom-left-radius: 2px;
+}
+.chat-avatar {
+    width: 28px;
+    height: 28px;
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 11px;
+    flex-shrink: 0;
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.05);
+}
+.chat-avatar-ai {
+    background: #ffffff;
+    color: #4f46e5;
+    border: 1px solid #e2e8f0;
+    margin-right: 8px;
+}
+.chat-avatar-user {
+    background: linear-gradient(135deg, #4f46e5, #7c3aed);
+    color: #ffffff;
+    margin-left: 8px;
+}
+#chatInput {
+    border-radius: 20px;
+    padding: 8px 16px;
+    border: 1px solid #cbd5e0;
+    font-size: 13px;
+    transition: all 0.2s ease;
+}
+#chatInput:focus {
+    border-color: #4f46e5;
+    box-shadow: 0 0 0 3px rgba(79, 70, 229, 0.15);
+    outline: none;
+}
+#btnSendChat {
+    border-radius: 50%;
+    width: 34px;
+    height: 34px;
+    padding: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    margin-left: 8px;
+    background: linear-gradient(135deg, #4f46e5, #7c3aed);
+    border: none;
+    color: #fff;
+    transition: transform 0.1s ease;
+}
+#btnSendChat:active {
+    transform: scale(0.95);
+}
 </style>
 <div class="dna-detail-header">
   <div class="d-flex align-items-center">
@@ -622,26 +737,52 @@ document.querySelectorAll('.dna-slider').forEach(s=>{
     </div>
   </div>
   <div class="col-md-8">
+    <!-- Chat AI Box -->
     <div class="card border-0 shadow-sm mb-3" style="border-top:3px solid #4f46e5!important">
-      <div class="card-body">
-        <div class="d-flex justify-content-between align-items-center mb-3">
+      <div class="card-body p-0">
+        <!-- Header Chat -->
+        <div class="p-3 border-bottom d-flex justify-content-between align-items-center">
           <div>
-            <h6 class="font-weight-700 mb-0"><i class="feather icon-cpu mr-1 text-primary"></i>Analisa AI (DeepSeek)</h6>
-            <small class="text-muted"><?= $dna['analyzed_at']?'Terakhir: '.date('d M Y H:i',strtotime($dna['analyzed_at'])):'Belum dianalisa' ?></small>
+            <h6 class="font-weight-700 mb-0"><i class="feather icon-message-square mr-2 text-primary"></i>Tanya AI tentang <?= esc($staffInfo['first_name'] ?? '') ?></h6>
+            <small class="text-muted">Chat AI berbasis hasil asesmen</small>
           </div>
-          <button class="btn btn-primary" id="btnAnalyze" onclick="analyzeNow()">
-            <i class="feather icon-zap mr-1"></i><?= $dna['ai_analysis']?'Analisa Ulang':'Analisa Sekarang' ?>
+          <button class="btn btn-sm btn-outline-danger" id="btnResetChat" onclick="resetChat()" title="Reset Chat History">
+            <i class="feather icon-rotate-ccw mr-1"></i>Reset Chat
           </button>
         </div>
-        <div id="analyzeLoader" style="display:none" class="text-center py-4">
-          <div class="spinner-border text-primary"></div>
-          <p class="mt-2 text-muted small">DeepSeek sedang menganalisa...</p>
+
+        <!-- Chat Area -->
+        <div id="chatArea">
+          <!-- Messages will load here via JS -->
         </div>
-        <div id="aiResult" <?= $dna['ai_analysis']?'':'style="display:none"' ?>>
-          <div class="ai-result-box" id="aiResultText"><?= $dna['ai_analysis']?nl2br(esc($dna['ai_analysis'])):'' ?></div>
+
+        <!-- Typing Indicator -->
+        <div id="typingIndicator" style="display:none; padding: 0 15px 15px 15px; background: #f8f9fa;">
+          <div class="chat-msg-ai">
+            <div class="chat-avatar chat-avatar-ai"><i class="feather icon-cpu"></i></div>
+            <div class="msg-bubble" style="background:#fff; border: 1px solid #e2e8f0;">
+              <div class="d-flex align-items-center py-1">
+                <span class="spinner-grow spinner-grow-sm text-primary mr-1" role="status" style="width: 6px; height: 6px; animation-duration: 0.75s;"></span>
+                <span class="spinner-grow spinner-grow-sm text-primary mr-1" role="status" style="width: 6px; height: 6px; animation-duration: 0.75s; animation-delay: 0.2s;"></span>
+                <span class="spinner-grow spinner-grow-sm text-primary" role="status" style="width: 6px; height: 6px; animation-duration: 0.75s; animation-delay: 0.4s;"></span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Input Area -->
+        <div class="p-3 border-top bg-white">
+          <div class="d-flex">
+            <input type="text" id="chatInput" class="form-control flex-grow-1" placeholder="Tanyakan sesuatu tentang talenta staff ini..." onkeydown="if(event.key === 'Enter') sendChatMessage()">
+            <button class="btn btn-primary" id="btnSendChat" onclick="sendChatMessage()">
+              <i class="feather icon-send"></i>
+            </button>
+          </div>
         </div>
       </div>
     </div>
+
+    <!-- Detail Jawaban -->
     <div class="card border-0 shadow-sm">
       <div class="card-body">
         <h6 class="font-weight-700 mb-3"><i class="feather icon-list mr-1 text-primary"></i>Detail Jawaban (90 Pertanyaan)</h6>
@@ -669,29 +810,149 @@ document.querySelectorAll('.dna-slider').forEach(s=>{
     </div>
   </div>
 </div>
+
 <script>
-function analyzeNow(){
-  document.getElementById('btnAnalyze').disabled=true;
-  document.getElementById('analyzeLoader').style.display='block';
-  document.getElementById('aiResult').style.display='none';
-  const fd=new FormData();
-  fd.append('staff_id',<?= (int)$dna['staff_id'] ?>);
-  fetch('<?= site_url('erp/StaffDna/analyze') ?>',{method:'POST',body:fd})
-  .then(r=>r.json()).then(res=>{
-    document.getElementById('analyzeLoader').style.display='none';
-    document.getElementById('btnAnalyze').disabled=false;
-    document.getElementById('btnAnalyze').innerHTML='<i class="feather icon-zap mr-1"></i>Analisa Ulang';
-    if(res.status==='ok'){document.getElementById('aiResultText').innerHTML=res.analysis;document.getElementById('aiResult').style.display='block'}
-    else alert('Error: '+(res.message||'Gagal'));
-  }).catch(()=>{document.getElementById('analyzeLoader').style.display='none';document.getElementById('btnAnalyze').disabled=false;alert('Koneksi error')});
+let chatHistory = <?= json_encode($chatHistory) ?>;
+const chatArea = document.getElementById('chatArea');
+const chatInput = document.getElementById('chatInput');
+const btnSendChat = document.getElementById('btnSendChat');
+const btnResetChat = document.getElementById('btnResetChat');
+const typingIndicator = document.getElementById('typingIndicator');
+
+function formatMarkdown(text) {
+    if (!text) return '';
+    let escaped = text
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;")
+        .replace(/'/g, "&#039;");
+    
+    escaped = escaped.replace(/\n/g, '<br>');
+    escaped = escaped.replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>');
+    escaped = escaped.replace(/(?:^|<br>)\s*[-*]\s+(.*?)(?=$|<br>)/g, function(match, p1) {
+        return '<div class="pl-3 d-flex align-items-start"><span class="mr-2">•</span><span>' + p1 + '</span></div>';
+    });
+    return escaped;
 }
+
+function appendMessageUI(role, content, scroll = true) {
+    const isUser = role === 'user';
+    const div = document.createElement('div');
+    div.className = isUser ? 'chat-msg-user' : 'chat-msg-ai';
+    
+    const formatted = formatMarkdown(content);
+    
+    if (isUser) {
+        div.innerHTML = `
+            <div class="msg-bubble">${formatted}</div>
+            <div class="chat-avatar chat-avatar-user"><i class="feather icon-user"></i></div>
+        `;
+    } else {
+        div.innerHTML = `
+            <div class="chat-avatar chat-avatar-ai"><i class="feather icon-cpu"></i></div>
+            <div class="msg-bubble">${formatted}</div>
+        `;
+    }
+    
+    chatArea.appendChild(div);
+    if (scroll) {
+        chatArea.scrollTop = chatArea.scrollHeight;
+    }
+}
+
+function renderChat() {
+    chatArea.innerHTML = '';
+    chatHistory.forEach(msg => {
+        appendMessageUI(msg.role, msg.content, false);
+    });
+    chatArea.scrollTop = chatArea.scrollHeight;
+}
+
+function sendChatMessage() {
+    const text = chatInput.value.trim();
+    if (!text) return;
+    
+    chatInput.value = '';
+    chatInput.disabled = true;
+    btnSendChat.disabled = true;
+    
+    // UI Update immediately
+    appendMessageUI('user', text, true);
+    
+    // Show Typing Indicator
+    typingIndicator.style.display = 'block';
+    chatArea.scrollTop = chatArea.scrollHeight;
+    
+    const fd = new FormData();
+    fd.append('staff_id', <?= (int)$dna['staff_id'] ?>);
+    fd.append('message', text);
+    fd.append('<?= csrf_token() ?>', '<?= csrf_hash() ?>');
+    
+    fetch('<?= site_url('erp/StaffDna/send_chat') ?>', { method: 'POST', body: fd })
+    .then(r => r.json())
+    .then(res => {
+        typingIndicator.style.display = 'none';
+        chatInput.disabled = false;
+        btnSendChat.disabled = false;
+        chatInput.focus();
+        
+        if (res.status === 'ok') {
+            chatHistory = res.history;
+            appendMessageUI('assistant', res.response, true);
+        } else {
+            alert('Gagal: ' + (res.message || 'Coba lagi'));
+        }
+    })
+    .catch(() => {
+        typingIndicator.style.display = 'none';
+        chatInput.disabled = false;
+        btnSendChat.disabled = false;
+        alert('Koneksi error, silakan coba lagi.');
+    });
+}
+
+function resetChat() {
+    if (!confirm('Apakah Anda yakin ingin mengatur ulang percakapan ini?')) return;
+    
+    btnResetChat.disabled = true;
+    const fd = new FormData();
+    fd.append('staff_id', <?= (int)$dna['staff_id'] ?>);
+    fd.append('<?= csrf_token() ?>', '<?= csrf_hash() ?>');
+    
+    fetch('<?= site_url('erp/StaffDna/reset_chat') ?>', { method: 'POST', body: fd })
+    .then(r => r.json())
+    .then(res => {
+        btnResetChat.disabled = false;
+        if (res.status === 'ok') {
+            chatHistory = [
+                {
+                    role: 'assistant',
+                    content: "Halo! Saya adalah AI HR Analyst. Saya siap membantu Anda menganalisis dan menjawab pertanyaan seputar talenta, kepribadian, serta hasil asesmen dari **<?= esc(addslashes($staffName)) ?>**. Silakan ajukan pertanyaan Anda."
+                }
+            ];
+            renderChat();
+        } else {
+            alert('Gagal reset: ' + (res.message || 'Coba lagi'));
+        }
+    })
+    .catch(() => {
+        btnResetChat.disabled = false;
+        alert('Koneksi error, silakan coba lagi.');
+    });
+}
+
+// Initial render
+document.addEventListener('DOMContentLoaded', () => {
+    renderChat();
+});
 </script>
 <?php
         return ob_get_clean();
     }
 
-    // ── AJAX: Analisa AI ────────────────────────────────────────────────
-    public function analyze()
+    // ── AJAX: Kirim Pesan Chat ──────────────────────────────────────────
+    public function send_chat()
     {
         $usession = $this->getSession();
         if (!$usession) {
@@ -705,6 +966,11 @@ function analyzeNow(){
 
         $company_id = $this->getCompanyId($user_info, $usession);
         $staff_id   = (int)$this->request->getPost('staff_id');
+        $message    = trim($this->request->getPost('message') ?? '');
+
+        if (empty($message)) {
+            return $this->response->setJSON(['status' => 'error', 'message' => 'Pesan tidak boleh kosong']);
+        }
 
         $db  = \Config\Database::connect();
         $dna = $db->table('ci_staff_dna')
@@ -732,39 +998,108 @@ function analyzeNow(){
             $answeredMap[$a['question_no']] = $a['slider_value'];
         }
 
-        // Bangun prompt untuk DeepSeek
-        $prompt = "Berikut adalah hasil asesmen kepribadian karyawan bernama **{$staffName}**.\n";
-        $prompt .= "Skala jawaban: 0 = Sangat Tidak Setuju, 50 = Netral, 100 = Sangat Setuju.\n\n";
-        $prompt .= "JAWABAN ASESMEN:\n";
+        // Bangun context jawaban asesmen
+        $context = "Nama Staff: {$staffName}\n";
+        $context .= "Skala jawaban: 0 = Sangat Tidak Setuju, 50 = Netral, 100 = Sangat Setuju.\n\n";
+        $context .= "JAWABAN ASESMEN:\n";
         foreach ($questions as $no => $q) {
             $val = $answeredMap[$no] ?? 50;
             $label = $val < 30 ? 'Tidak Setuju' : ($val < 45 ? 'Agak Tidak Setuju' : ($val > 70 ? 'Sangat Setuju' : ($val > 55 ? 'Setuju' : 'Netral')));
-            $prompt .= "{$no}. [{$q['category']}] {$q['text']} → {$val}/100 ({$label})\n";
+            $context .= "{$no}. [{$q['category']}] {$q['text']} → {$val}/100 ({$label})\n";
         }
 
-        $prompt .= "\nBerdasarkan data di atas, berikan analisis mendalam yang mencakup:\n";
-        $prompt .= "1. **Top 5 Talenta Dominan** — sebutkan nama talenta dan penjelasannya\n";
-        $prompt .= "2. **Profil Kepribadian** — bagaimana karakter karyawan ini dalam bekerja dan berinteraksi\n";
-        $prompt .= "3. **Kekuatan Utama** — 3-5 kekuatan yang paling menonjol\n";
-        $prompt .= "4. **Area Pengembangan** — 2-3 hal yang perlu dikembangkan\n";
-        $prompt .= "5. **Rekomendasi Posisi/Peran** — jenis pekerjaan atau peran yang paling cocok\n";
-        $prompt .= "6. **Tips untuk Manager** — cara terbaik memimpin/bekerja sama dengan karyawan ini\n";
-        $prompt .= "\nGunakan format yang rapi dengan bullet points dan heading. Gunakan Bahasa Indonesia yang profesional.";
+        // Ambil riwayat chat lama
+        $chatHistory = json_decode($dna['ai_analysis'] ?? '', true);
+        if (!is_array($chatHistory)) {
+            if (!empty($dna['ai_analysis'])) {
+                $chatHistory = [
+                    ['role' => 'assistant', 'content' => $dna['ai_analysis']]
+                ];
+            } else {
+                $chatHistory = [
+                    ['role' => 'assistant', 'content' => "Halo! Saya adalah AI HR Analyst. Saya siap membantu Anda menganalisis dan menjawab pertanyaan seputar talenta, kepribadian, serta hasil asesmen dari **" . $staffName . "**. Silakan ajukan pertanyaan Anda."]
+                ];
+            }
+        }
 
-        $analysis = $this->callDeepSeek($prompt, $company_id);
+        // Tambah pesan user ke riwayat
+        $chatHistory[] = ['role' => 'user', 'content' => $message];
 
-        // Simpan hasil analisis
+        // Bangun payload messages untuk API
+        $apiMessages = [
+            [
+                'role' => 'system',
+                'content' => "Kamu adalah HR Analyst ahli yang menganalisis kepribadian dan talenta karyawan bernama {$staffName} berdasarkan hasil asesmen psikologinya.\n\nBerikut adalah data hasil asesmen kepribadian karyawan tersebut:\n" . $context . "\n\nTugasmu adalah menjawab pertanyaan Super Admin seputar kepribadian, potensi, kekuatan, area pengembangan, dan kecocokan peran staff tersebut berdasarkan data asesmen di atas. Jawablah secara santun, solutif, profesional, terstruktur (gunakan bullet points jika perlu), dan langsung pada intinya dalam Bahasa Indonesia."
+            ]
+        ];
+
+        // Masukkan riwayat percakapan sebelumnya
+        foreach ($chatHistory as $msg) {
+            $apiMessages[] = [
+                'role' => $msg['role'],
+                'content' => $msg['content']
+            ];
+        }
+
+        // Panggil API
+        $aiResponse = $this->callDeepSeekChat($apiMessages, $company_id);
+
+        if (strpos($aiResponse, 'ERROR:') === 0) {
+            return $this->response->setJSON(['status' => 'error', 'message' => $aiResponse]);
+        }
+
+        // Tambah respons AI ke riwayat
+        $chatHistory[] = ['role' => 'assistant', 'content' => $aiResponse];
+
+        // Simpan ke db
         $db->table('ci_staff_dna')
             ->where('dna_id', $dna['dna_id'])
             ->update([
-                'ai_analysis' => $analysis,
+                'ai_analysis' => json_encode($chatHistory),
                 'analyzed_at' => date('Y-m-d H:i:s'),
             ]);
 
         return $this->response->setJSON([
             'status'   => 'ok',
-            'analysis' => nl2br(htmlspecialchars($analysis)),
+            'response' => $aiResponse,
+            'history'  => $chatHistory,
         ]);
+    }
+
+    // ── AJAX: Reset Chat ────────────────────────────────────────────────
+    public function reset_chat()
+    {
+        $usession = $this->getSession();
+        if (!$usession) {
+            return $this->response->setJSON(['status' => 'error', 'message' => 'Not logged in']);
+        }
+
+        $user_info = $this->getUserInfo($usession);
+        if (!$this->isAdmin($user_info)) {
+            return $this->response->setJSON(['status' => 'error', 'message' => 'Akses ditolak']);
+        }
+
+        $company_id = $this->getCompanyId($user_info, $usession);
+        $staff_id   = (int)$this->request->getPost('staff_id');
+
+        $db  = \Config\Database::connect();
+        $dna = $db->table('ci_staff_dna')
+            ->where('staff_id', $staff_id)
+            ->where('company_id', $company_id)
+            ->get()->getRowArray();
+
+        if (!$dna) {
+            return $this->response->setJSON(['status' => 'error', 'message' => 'Data tidak ditemukan']);
+        }
+
+        $db->table('ci_staff_dna')
+            ->where('dna_id', $dna['dna_id'])
+            ->update([
+                'ai_analysis' => null,
+                'analyzed_at' => null,
+            ]);
+
+        return $this->response->setJSON(['status' => 'ok']);
     }
 
     // ── 90 Pertanyaan TalentDNA (dari PDF) ─────────────────────────────
