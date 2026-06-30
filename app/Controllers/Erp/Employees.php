@@ -899,8 +899,8 @@ class Employees extends BaseController
 			$office_shift_id = $this->request->getPost('office_shift_id', FILTER_SANITIZE_STRING);
 			$department_id = $this->request->getPost('department_id', FILTER_SANITIZE_STRING);
 			$designation_id = $this->request->getPost('designation_id', FILTER_SANITIZE_STRING);
-			$basic_salary = $this->request->getPost('basic_salary', FILTER_SANITIZE_STRING);
-			$hourly_rate = $this->request->getPost('hourly_rate', FILTER_SANITIZE_STRING);
+			$basic_salary = str_replace('.', '', $this->request->getPost('basic_salary', FILTER_SANITIZE_STRING));
+			$hourly_rate = str_replace('.', '', $this->request->getPost('hourly_rate', FILTER_SANITIZE_STRING));
 			$salay_type = $this->request->getPost('salay_type', FILTER_SANITIZE_STRING);
 			$options = array('cost' => 12);
 			$password_hash = password_hash($password, PASSWORD_BCRYPT, $options);
@@ -1251,7 +1251,8 @@ class Employees extends BaseController
 				$contract_tax_option = $this->request->getPost('contract_tax_option', FILTER_SANITIZE_STRING);
 				$is_fixed = $this->request->getPost('is_fixed', FILTER_SANITIZE_STRING);
 				$option_title = $this->request->getPost('option_title', FILTER_SANITIZE_STRING);
-				$contract_amount = $this->request->getPost('contract_amount', FILTER_SANITIZE_STRING);
+				$contract_amount_raw = $this->request->getPost('contract_amount', FILTER_SANITIZE_STRING);
+				$contract_amount = str_replace('.', '', $contract_amount_raw);
 				$id = udecode($this->request->getPost('token', FILTER_SANITIZE_STRING));
 				$UsersModel = new UsersModel();
 				$ContractModel = new ContractModel();
@@ -1340,7 +1341,8 @@ class Employees extends BaseController
 				$contract_tax_option = $this->request->getPost('contract_tax_option', FILTER_SANITIZE_STRING);
 				$is_fixed = $this->request->getPost('is_fixed', FILTER_SANITIZE_STRING);
 				$option_title = $this->request->getPost('option_title', FILTER_SANITIZE_STRING);
-				$contract_amount = $this->request->getPost('contract_amount', FILTER_SANITIZE_STRING);
+				$contract_amount_raw = $this->request->getPost('contract_amount', FILTER_SANITIZE_STRING);
+				$contract_amount = str_replace('.', '', $contract_amount_raw);
 				$id = udecode($this->request->getPost('token', FILTER_SANITIZE_STRING));
 				$UsersModel = new UsersModel();
 				$ContractModel = new ContractModel();
@@ -1502,7 +1504,8 @@ class Employees extends BaseController
 			} else {
 				$is_fixed = $this->request->getPost('is_fixed', FILTER_SANITIZE_STRING);
 				$option_title = $this->request->getPost('option_title', FILTER_SANITIZE_STRING);
-				$contract_amount = $this->request->getPost('contract_amount', FILTER_SANITIZE_STRING);
+				$contract_amount_raw = $this->request->getPost('contract_amount', FILTER_SANITIZE_STRING);
+				$contract_amount = str_replace('.', '', $contract_amount_raw);
 				$id = udecode($this->request->getPost('token', FILTER_SANITIZE_STRING));
 				$UsersModel = new UsersModel();
 				$ContractModel = new ContractModel();
@@ -1763,7 +1766,8 @@ class Employees extends BaseController
 				$contract_tax_option = $this->request->getPost('contract_tax_option', FILTER_SANITIZE_STRING);
 				$is_fixed = $this->request->getPost('is_fixed', FILTER_SANITIZE_STRING);
 				$option_title = $this->request->getPost('option_title', FILTER_SANITIZE_STRING);
-				$contract_amount = $this->request->getPost('contract_amount', FILTER_SANITIZE_STRING);
+				$contract_amount_raw = $this->request->getPost('contract_amount', FILTER_SANITIZE_STRING);
+				$contract_amount = str_replace('.', '', $contract_amount_raw);
 				$id = udecode($this->request->getPost('token', FILTER_SANITIZE_STRING));
 				$UsersModel = new UsersModel();
 				$ContractModel = new ContractModel();
@@ -1852,7 +1856,8 @@ class Employees extends BaseController
 				$contract_tax_option = $this->request->getPost('contract_tax_option', FILTER_SANITIZE_STRING);
 				$is_fixed = $this->request->getPost('is_fixed', FILTER_SANITIZE_STRING);
 				$option_title = $this->request->getPost('option_title', FILTER_SANITIZE_STRING);
-				$contract_amount = $this->request->getPost('contract_amount', FILTER_SANITIZE_STRING);
+				$contract_amount_raw = $this->request->getPost('contract_amount', FILTER_SANITIZE_STRING);
+				$contract_amount = str_replace('.', '', $contract_amount_raw);
 				$id = udecode($this->request->getPost('token', FILTER_SANITIZE_STRING));
 				$UsersModel = new UsersModel();
 				$ContractModel = new ContractModel();

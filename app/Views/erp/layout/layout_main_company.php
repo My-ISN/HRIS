@@ -237,9 +237,9 @@ if (!empty($_preview['active'])):
   <?php endif; ?>
 
   <!-- Modal Container for AJAX Views -->
-  <div class="modal fade view-modal-data" id="ajax_view_modal" tabindex="-1" role="dialog" aria-hidden="true">
+  <div class="modal fade view-modal-data" id="ajax_view_modal_root" tabindex="-1" role="dialog" aria-hidden="true">
     <div class="modal-dialog modal-lg" role="document">
-      <div class="modal-content">
+      <div class="modal-content" id="ajax_view_modal">
         <!-- Content will be loaded via AJAX -->
       </div>
     </div>

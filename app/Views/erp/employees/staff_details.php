@@ -2862,10 +2862,12 @@ $_pfp_fb  = 'https://ui-avatars.com/api/?name=' . urlencode($result['first_name'
       });
 
       // 2) Hapus semua titik sebelum submit, agar terkirim sebagai "1234"
-      const form = document.getElementById('commissions_form');
-      form.addEventListener('submit', function() {
-        el.value = el.value.replace(/\./g, '');
-      });
+      const form = document.getElementById('user_commissions');
+      if (form) {
+        form.addEventListener('submit', function() {
+          el.value = el.value.replace(/\./g, '');
+        });
+      }
     });
   </script>
   <script src="https://cdn.jsdelivr.net/npm/signature_pad@4.0.0/dist/signature_pad.umd.min.js"></script>

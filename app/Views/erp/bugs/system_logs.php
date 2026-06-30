@@ -34,40 +34,84 @@ if (!function_exists('format_bytes')) {
     display: flex;
     justify-content: space-between;
     align-items: center;
-    padding: 12px 16px;
-    border-radius: 8px;
+    padding: 10px 12px;
+    border-radius: 10px;
     margin-bottom: 8px;
     transition: all 0.2s ease-in-out;
     text-decoration: none !important;
     color: #4e5d78;
     border: 1.5px solid #f1f5f9;
+    background-color: #fff;
 }
 .log-date-item:hover {
     background-color: #f8fafc;
-    border-color: #cbd5e1;
+    border-color: #e2e8f0;
     transform: translateY(-1px);
 }
 .log-date-item.active {
-    background-color: #6366f1;
+    background: linear-gradient(135deg, #4f46e5 0%, #6366f1 100%);
     color: #ffffff;
-    border-color: #6366f1;
-    box-shadow: 0 4px 12px rgba(99, 102, 241, 0.2);
+    border-color: #4f46e5;
+    box-shadow: 0 4px 12px rgba(99, 102, 241, 0.25);
 }
-.log-date-item.active .badge-size {
-    background-color: rgba(255,255,255,0.2) !important;
-    color: #fff !important;
+.log-icon-wrapper {
+    width: 32px;
+    height: 32px;
+    border-radius: 8px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background-color: #f1f5f9;
+    color: #64748b;
+    font-size: 14px;
+    margin-right: 10px;
+    transition: all 0.2s ease;
+}
+.log-date-item.active .log-icon-wrapper {
+    background-color: rgba(255, 255, 255, 0.18);
+    color: #ffffff;
+}
+.log-date-content {
+    display: flex;
+    flex-direction: column;
+}
+.log-date-title {
+    font-size: 13px;
+    font-weight: 600;
+    color: #1e293b;
+    line-height: 1.3;
+}
+.log-date-item.active .log-date-title {
+    color: #ffffff;
+}
+.log-date-subtitle {
+    font-size: 11px;
+    color: #64748b;
+    margin-top: 2px;
+    line-height: 1.2;
+}
+.log-date-item.active .log-date-subtitle {
+    color: rgba(255, 255, 255, 0.75);
 }
 .badge-size {
     background-color: #f1f5f9;
-    color: #64748b;
+    color: #475569;
     font-size: 11px;
     font-weight: 600;
+    border: 1px solid #e2e8f0;
 }
 .badge-empty {
-    background-color: #fee2e2;
-    color: #ef4444;
+    background-color: #f1f5f9;
+    color: #94a3b8;
     font-size: 11px;
     font-weight: 600;
+    border: 1px solid #e2e8f0;
+}
+.log-date-item.active .badge-size,
+.log-date-item.active .badge-empty {
+    background-color: rgba(255, 255, 255, 0.2) !important;
+    color: #ffffff !important;
+    border-color: transparent !important;
 }
 
 /* Log Content Box Styling */
@@ -120,16 +164,51 @@ if (!function_exists('format_bytes')) {
                 <?php foreach ($logs as $log): ?>
                     <?php 
                     $isActive = ($selected_date === $log['date']) ? 'active' : ''; 
-                    $formattedDate = date('d M Y', strtotime($log['date']));
+                    $timestamp = strtotime($log['date']);
+                    
+                    // Indonesian day name helper
+                    $dayNames = [
+                        'Sunday' => 'Minggu',
+                        'Monday' => 'Senin',
+                        'Tuesday' => 'Selasa',
+                        'Wednesday' => 'Rabu',
+                        'Thursday' => 'Kamis',
+                        'Friday' => 'Jumat',
+                        'Saturday' => 'Sabtu'
+                    ];
+                    $dayEnglish = date('l', $timestamp);
+                    $dayIndo = isset($dayNames[$dayEnglish]) ? $dayNames[$dayEnglish] : $dayEnglish;
+                    
+                    // Indonesian month name helper
+                    $monthNames = [
+                        'Jan' => 'Jan', 'Feb' => 'Feb', 'Mar' => 'Mar', 'Apr' => 'Apr',
+                        'May' => 'Mei', 'Jun' => 'Jun', 'Jul' => 'Jul', 'Aug' => 'Agt',
+                        'Sep' => 'Sep', 'Oct' => 'Okt', 'Nov' => 'Nov', 'Dec' => 'Des'
+                    ];
+                    $monthEnglish = date('M', $timestamp);
+                    $monthIndo = isset($monthNames[$monthEnglish]) ? $monthNames[$monthEnglish] : $monthEnglish;
+                    
+                    $dateTitle = date('d', $timestamp) . ' ' . $monthIndo . ' ' . date('Y', $timestamp);
+                    
+                    // Relative subtitle
                     if ($log['date'] === date('Y-m-d')) {
-                        $formattedDate .= ' (Hari Ini)';
+                        $dateSubtitle = 'Hari Ini';
+                    } elseif ($log['date'] === date('Y-m-d', strtotime('-1 day'))) {
+                        $dateSubtitle = 'Kemarin';
+                    } else {
+                        $dateSubtitle = $dayIndo;
                     }
                     ?>
                     <a href="?date=<?= $log['date']; ?>" class="log-date-item <?= $isActive; ?>">
-                        <span>
-                            <i class="feather icon-file-text mr-1" style="font-size: 14px;"></i>
-                            <?= $formattedDate; ?>
-                        </span>
+                        <div class="d-flex align-items-center">
+                            <div class="log-icon-wrapper">
+                                <i class="feather icon-file-text"></i>
+                            </div>
+                            <div class="log-date-content">
+                                <span class="log-date-title"><?= $dateTitle; ?></span>
+                                <span class="log-date-subtitle"><?= $dateSubtitle; ?></span>
+                            </div>
+                        </div>
                         <?php if ($log['exists'] && $log['size'] > 0): ?>
                             <span class="badge badge-size px-2 py-1 rounded-pill">
                                 <?= format_bytes($log['size']); ?>

@@ -145,8 +145,147 @@ $field_id = $request->getGet('field_id'); // Ensure this variable exists
       $uang_makan_total = $hari_hadir * $UANG_MAKAN_PER_HARI;
       $allowance_amount += $uang_makan_total;
 
+      // [Rekap Absensi — Telat Masuk, Pulang Cepat, Telat Istirahat, Tidak Masuk]
+      // Sumber jadwal: ci_office_shifts (via staff_details.office_shift_id)
+      // Sumber aktual: ci_timesheet (clock_in, clock_out, break_out, break_in)
+      $POTONGAN_PER_HARI_ALPHA = 70000;
+      $DURASI_ISTIRAHAT_NORMAL_MENIT = 60;
+
+      $attendance_recap = [
+          'shift_ready'        => false,
+          'shift_name'         => '',
+          'hari_kerja_wajib'   => 0,
+          'hari_hadir'         => $hari_hadir,
+          'hari_tidak_masuk'   => 0,
+          'telat_menit'        => 0,
+          'telat_count'        => 0,
+          'pulang_cepat_menit' => 0,
+          'pulang_cepat_count' => 0,
+          'telat_istirahat_menit' => 0,
+          'telat_istirahat_count' => 0,
+      ];
+      $potongan_absensi_total = 0;
+
+      $day_field_map = [
+          'Monday'    => ['monday_in_time', 'monday_out_time'],
+          'Tuesday'   => ['tuesday_in_time', 'tuesday_out_time'],
+          'Wednesday' => ['wednesday_in_time', 'wednesday_out_time'],
+          'Thursday'  => ['thursday_in_time', 'thursday_out_time'],
+          'Friday'    => ['friday_in_time', 'friday_out_time'],
+          'Saturday'  => ['saturday_in_time', 'saturday_out_time'],
+          'Sunday'    => ['sunday_in_time', 'sunday_out_time'],
+      ];
+
+      $office_shift_id = $user_detail['office_shift_id'] ?? null;
+      $shift_row = null;
+      if (!empty($office_shift_id)) {
+          $db_shift = \Config\Database::connect();
+          $shift_row = $db_shift->table('ci_office_shifts')
+              ->where('office_shift_id', $office_shift_id)
+              ->get()->getRowArray();
+      }
+
+      if ($shift_row) {
+          $attendance_recap['shift_ready'] = true;
+          $attendance_recap['shift_name']  = $shift_row['shift_name'];
+
+          // 1. Hitung hari kerja wajib dalam bulan ini berdasarkan jadwal shift
+          $hari_kerja_wajib = 0;
+          $period = new \DatePeriod(
+              new \DateTime($meal_month_start),
+              new \DateInterval('P1D'),
+              (new \DateTime($meal_month_end))->modify('+1 day')
+          );
+          $jadwal_per_tanggal = []; // tanggal => [in_time, out_time]
+          foreach ($period as $dt) {
+              $day_name = $dt->format('l'); // Monday, Tuesday, ...
+              [$in_field, $out_field] = $day_field_map[$day_name];
+              $in_time  = $shift_row[$in_field] ?? '';
+              $out_time = $shift_row[$out_field] ?? '';
+              if (!empty($in_time) && !empty($out_time)) {
+                  $hari_kerja_wajib++;
+                  $jadwal_per_tanggal[$dt->format('Y-m-d')] = ['in' => $in_time, 'out' => $out_time];
+              }
+          }
+          $attendance_recap['hari_kerja_wajib'] = $hari_kerja_wajib;
+
+          // 2. Tidak Masuk = hari kerja wajib - hari hadir aktual (tidak boleh negatif)
+          $hari_tidak_masuk = max(0, $hari_kerja_wajib - $hari_hadir);
+          $attendance_recap['hari_tidak_masuk'] = $hari_tidak_masuk;
+          $potongan_absensi_total = $hari_tidak_masuk * $POTONGAN_PER_HARI_ALPHA;
+
+          // 3. Ambil semua record absensi aktual bulan ini untuk hitung telat/cepat/istirahat
+          $db_att = \Config\Database::connect();
+          $att_rows = $db_att->table('ci_timesheet')
+              ->where('employee_id', $user_id)
+              ->where('attendance_date >=', $meal_month_start)
+              ->where('attendance_date <=', $meal_month_end)
+              ->get()->getResultArray();
+
+          foreach ($att_rows as $att) {
+              $tgl = $att['attendance_date'];
+              if (!isset($jadwal_per_tanggal[$tgl])) continue; // hari libur shift, lewati
+
+              $jadwal_in  = $jadwal_per_tanggal[$tgl]['in'];
+              $jadwal_out = $jadwal_per_tanggal[$tgl]['out'];
+
+              // Telat Masuk
+              if (!empty($att['clock_in'])) {
+                  $jadwal_masuk_dt = \DateTime::createFromFormat('Y-m-d H:i', $tgl . ' ' . substr($jadwal_in, 0, 5));
+                  $clock_in_dt = date_create($att['clock_in']);
+                  if ($jadwal_masuk_dt && $clock_in_dt && $clock_in_dt > $jadwal_masuk_dt) {
+                      $selisih = ($clock_in_dt->getTimestamp() - $jadwal_masuk_dt->getTimestamp()) / 60;
+                      if ($selisih > 0) {
+                          $attendance_recap['telat_menit'] += (int)$selisih;
+                          $attendance_recap['telat_count']++;
+                      }
+                  }
+              }
+
+              // Pulang Cepat
+              if (!empty($att['clock_out'])) {
+                  $jadwal_pulang_dt = \DateTime::createFromFormat('Y-m-d H:i', $tgl . ' ' . substr($jadwal_out, 0, 5));
+                  $clock_out_dt = date_create($att['clock_out']);
+                  if ($jadwal_pulang_dt && $clock_out_dt && $clock_out_dt < $jadwal_pulang_dt) {
+                      $selisih = ($jadwal_pulang_dt->getTimestamp() - $clock_out_dt->getTimestamp()) / 60;
+                      if ($selisih > 0) {
+                          $attendance_recap['pulang_cepat_menit'] += (int)$selisih;
+                          $attendance_recap['pulang_cepat_count']++;
+                      }
+                  }
+              }
+
+              // Telat Istirahat
+              if (!empty($att['break_out']) && !empty($att['break_in'])) {
+                  $break_out_dt = date_create($att['break_out']);
+                  $break_in_dt  = date_create($att['break_in']);
+                  if ($break_out_dt && $break_in_dt && $break_in_dt > $break_out_dt) {
+                      $durasi_menit = ($break_in_dt->getTimestamp() - $break_out_dt->getTimestamp()) / 60;
+                      if ($durasi_menit > $DURASI_ISTIRAHAT_NORMAL_MENIT) {
+                          $attendance_recap['telat_istirahat_menit'] += (int)($durasi_menit - $DURASI_ISTIRAHAT_NORMAL_MENIT);
+                          $attendance_recap['telat_istirahat_count']++;
+                      }
+                  }
+              }
+          }
+      }
+
       // net salary
-      $inet_salary = $ibasic_salary + $allowance_amount + $commissions_amount + $other_payments_amount + $advance_salary + $loan - $statutory_deductions_amount - $optional_deductions_amount;
+      $inet_salary = $ibasic_salary + $allowance_amount + $commissions_amount + $other_payments_amount + $advance_salary + $loan - $statutory_deductions_amount - $optional_deductions_amount - $potongan_absensi_total;
+
+      // helper kecil untuk format menit -> "Xj Ym"
+      if (!function_exists('format_menit_ke_jam')) {
+          function format_menit_ke_jam($menit) {
+              $menit = (int)$menit;
+              if ($menit <= 0) return '0 menit';
+              $j = intdiv($menit, 60);
+              $m = $menit % 60;
+              $parts = [];
+              if ($j > 0) $parts[] = $j . ' jam';
+              if ($m > 0) $parts[] = $m . ' menit';
+              return implode(' ', $parts);
+          }
+      }
   ?>
 <div class="modal-header">
   <h5 class="modal-title">
@@ -176,6 +315,55 @@ $field_id = $request->getGet('field_id'); // Ensure this variable exists
                   readonly="readonly" value="<?= number_format($ibasic_salary, 0, ',', '.'); ?>">
           </div>
         </div>
+      </div>
+    </div>
+
+    <!-- Rekap Absensi -->
+    <div class="row">
+      <div class="col-md-12">
+        <?php if (!$attendance_recap['shift_ready']): ?>
+          <div class="alert alert-warning py-2 px-3 mb-3" style="font-size: 0.85rem;">
+            <i class="fas fa-exclamation-triangle mr-1"></i>
+            Office Shift belum diset untuk karyawan ini. Rekap absensi &amp; potongan tidak dapat dihitung. Mohon lengkapi Office Shift terlebih dahulu.
+          </div>
+        <?php else: ?>
+          <div class="mb-3" style="background:#f8f9fa; border:1px solid #e9ecef; border-radius:6px; padding:10px 14px;">
+            <p class="m-0 mb-2 text-muted" style="font-size:0.8rem;">
+              <i class="fas fa-clipboard-list mr-1"></i> Rekap Absensi — <?= $attendance_recap['shift_name']; ?>
+              (<?= $attendance_recap['hari_hadir']; ?> / <?= $attendance_recap['hari_kerja_wajib']; ?> hari kerja)
+            </p>
+            <div class="row text-center" style="font-size:0.8rem;">
+              <div class="col-3">
+                <div class="text-muted">Telat Masuk</div>
+                <div class="font-weight-bold <?= $attendance_recap['telat_menit'] > 0 ? 'text-warning' : ''; ?>">
+                  <?= format_menit_ke_jam($attendance_recap['telat_menit']); ?>
+                </div>
+                <div class="text-muted" style="font-size:0.75rem;"><?= $attendance_recap['telat_count']; ?> hari</div>
+              </div>
+              <div class="col-3">
+                <div class="text-muted">Pulang Cepat</div>
+                <div class="font-weight-bold <?= $attendance_recap['pulang_cepat_menit'] > 0 ? 'text-warning' : ''; ?>">
+                  <?= format_menit_ke_jam($attendance_recap['pulang_cepat_menit']); ?>
+                </div>
+                <div class="text-muted" style="font-size:0.75rem;"><?= $attendance_recap['pulang_cepat_count']; ?> hari</div>
+              </div>
+              <div class="col-3">
+                <div class="text-muted">Telat Istirahat</div>
+                <div class="font-weight-bold <?= $attendance_recap['telat_istirahat_menit'] > 0 ? 'text-warning' : ''; ?>">
+                  <?= format_menit_ke_jam($attendance_recap['telat_istirahat_menit']); ?>
+                </div>
+                <div class="text-muted" style="font-size:0.75rem;"><?= $attendance_recap['telat_istirahat_count']; ?> hari</div>
+              </div>
+              <div class="col-3">
+                <div class="text-muted">Tidak Masuk</div>
+                <div class="font-weight-bold <?= $attendance_recap['hari_tidak_masuk'] > 0 ? 'text-danger' : ''; ?>">
+                  <?= $attendance_recap['hari_tidak_masuk']; ?> hari
+                </div>
+                <div class="text-muted" style="font-size:0.75rem;">&nbsp;</div>
+              </div>
+            </div>
+          </div>
+        <?php endif; ?>
       </div>
     </div>
     
@@ -325,6 +513,33 @@ $field_id = $request->getGet('field_id'); // Ensure this variable exists
         </table>
       </div>
     </li>
+    <?php if ($attendance_recap['shift_ready']): ?>
+    <li class="list-group-item py-0" style="border:0">
+      <div class="table-responsive">
+        <table class="table table-borderless mb-0">
+          <tbody>
+            <tr>
+              <td><p class="m-0 d-inline-block align-middle">Potongan Absensi</p></td>
+              <td class="text-right">
+                  <strong<?= $potongan_absensi_total > 0 ? ' class="text-danger"' : ''; ?>><?= number_to_currency($potongan_absensi_total, $xin_system['default_currency'], null, 0);?></strong>
+              </td>
+            </tr>
+            <?php if ($attendance_recap['hari_tidak_masuk'] > 0): ?>
+            <tr style="background-color: #fff5f5;">
+                <td class="pl-4 text-muted" style="font-size: 0.85rem;">
+                    <i class="feather icon-corner-down-right mr-2"></i>
+                    Tidak Masuk (<?= $attendance_recap['hari_tidak_masuk']; ?> hari × Rp <?= number_format($POTONGAN_PER_HARI_ALPHA, 0, ',', '.'); ?>)
+                </td>
+                <td class="text-right text-danger" style="font-size: 0.85rem;">
+                    - <?= number_to_currency($potongan_absensi_total, $xin_system['default_currency'], null, 0);?>
+                </td>
+            </tr>
+            <?php endif; ?>
+          </tbody>
+        </table>
+      </div>
+    </li>
+    <?php endif; ?>
       <li class="list-group-item py-0" style="border:0">
         <div class="table-responsive">
           <table class="table table-borderless mb-0">
@@ -336,6 +551,7 @@ $field_id = $request->getGet('field_id'); // Ensure this variable exists
             </tbody>
           </table>
         </div>
+
       </li>
       <li class="list-group-item py-0" style="border:0">
         <div class="table-responsive">
@@ -429,8 +645,12 @@ $field_id = $request->getGet('field_id'); // Ensure this variable exists
     
   </div>
   <div class="modal-footer">
-    <!-- Tampilkan tombol Make Payment hanya jika net salary > 0 dan account_number tidak kosong -->
-    <?php if($inet_salary > 0 && !empty($user_detail['account_number'])) { ?>
+    <!-- Tampilkan tombol Make Payment hanya jika net salary > 0, account_number tidak kosong, dan Office Shift sudah diset -->
+    <?php if(!$attendance_recap['shift_ready']) { ?>
+      <div class="alert alert-danger" role="alert">
+        Office Shift belum diset. Pembayaran tidak dapat dilakukan sebelum Office Shift dilengkapi.
+      </div>
+    <?php } elseif($inet_salary > 0 && !empty($user_detail['account_number'])) { ?>
       <button type="submit" class="btn btn-success"><?= lang('Payroll.xin_payroll_make_payment');?></button>
     <?php } elseif(empty($user_detail['account_number'])) { ?>
       <div class="alert alert-danger" role="alert">
