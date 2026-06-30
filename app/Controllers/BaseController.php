@@ -65,8 +65,11 @@ class BaseController extends Controller
 					date_default_timezone_set($xin_system['system_timezone']);
 				}
 
-				if (!empty($session->lang)) {
-					$language->setLocale($session->lang);
+				// Session lang overrides system default (use get() for CI4 compatibility)
+				$sessionLang = $session->get('lang');
+				if (!empty($sessionLang)) {
+					$language->setLocale($sessionLang);
+					$this->request->setLocale($sessionLang);
 				}
 
 				$user_info['activity_ranking'] = $UsersModel->getUserActivityRanking($user_info['user_id']);

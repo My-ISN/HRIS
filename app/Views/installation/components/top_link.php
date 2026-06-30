@@ -21,7 +21,7 @@ if($user['user_type'] == 'super_user'){
 } else {
 	$xin_system = erp_company_settings();
 }
-$session_lang = $session->lang;
+$session_lang = $session->get('lang');
 if(!empty($session_lang)):
 	$lang_code = $LanguageModel->where('language_code', $session_lang)->first();
 	$flg_icn = '<img src="'.base_url().'/uploads/languages_flag/'.$lang_code['language_flag'].'"> '.$lang_code['language_name'];

@@ -43,7 +43,7 @@ class Filters extends BaseConfig
 		'before' => [
 			'honeypot',
 			'csrf' => ['except' => ['api/*', 'mobileapi/*', 'erp/ai/*', 'erp/quicksend/*', 'erp/todo/*', 'rental-public/submit', 'erp/rentals/delete/*', 'erp/rentals/return-deposit/*', 'erp/update-header-color', 'iclock/*', 'erp/budget/*', 'erp/bugs/*']],
-			// 'languagefilter',
+			'languagefilter',
 		],
 		'after'  => [
 			'toolbar',

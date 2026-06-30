@@ -251,7 +251,7 @@ if ($is_company) {
   <li class="pc-item">
     <a href="<?= $is_company ? site_url('erp/StaffDna') : site_url('erp/StaffDna/assessment'); ?>" class="pc-link">
       <span class="pc-micon"><i data-feather="activity" style="color:#7c3aed"></i></span>
-      <span class="pc-mtext" style="color:#7c3aed;font-weight:500">Staff DNA</span>
+      <span class="pc-mtext" style="color:#7c3aed;font-weight:500"><?= lang('Dashboard.left_staff_dna'); ?></span>
     </a>
   </li>
 
@@ -287,7 +287,7 @@ if ($is_company) {
         <li class="pc-item <?php if (($arr_mod['path_url'] ?? '') === 'system_logs') echo 'active'; ?>">
           <a class="pc-link" href="<?= site_url('erp/bugs/logs'); ?>">
             <span class="pc-micon"><i data-feather="file-text"></i></span>
-            <span class="pc-mtext">System Logs</span>
+            <span class="pc-mtext"><?= lang('Dashboard.left_system_logs'); ?></span>
           </a>
         </li>
         <?php } ?>
@@ -300,32 +300,32 @@ if ($is_company) {
     <li class="pc-item pc-hasmenu <?php if (in_array($arr_mod['path_url'] ?? '', ['budget_dashboard','budgets','expenses','expense_approvals'])) echo 'pc-trigger'; ?>">
       <a href="#" class="pc-link sidenav-toggle">
         <span class="pc-micon"><i data-feather="dollar-sign" style="color:#6366f1;"></i></span>
-        <span class="pc-mtext">Budget & Expenses</span>
+        <span class="pc-mtext"><?= lang('Dashboard.left_budget_expenses'); ?></span>
         <span class="pc-arrow"><i data-feather="chevron-right"></i></span>
       </a>
       <ul class="pc-submenu">
         <?php if ($is_company || $has_access('bgt_dash')) { ?>
           <li class="pc-item <?php if (($arr_mod['path_url'] ?? '') === 'budget_dashboard') echo 'active'; ?>"><a class="pc-link" href="<?= site_url('erp/budget-dashboard'); ?>">
             <span class="pc-micon"><i data-feather="grid" style="color:#6366f1"></i></span>
-            <span class="pc-mtext">Budget Dashboard</span></a>
+            <span class="pc-mtext"><?= lang('Dashboard.left_budget_dashboard'); ?></span></a>
           </li>
         <?php } ?>
         <?php if ($is_company || $has_access('bgt1')) { ?>
           <li class="pc-item <?php if (($arr_mod['path_url'] ?? '') === 'budgets') echo 'active'; ?>"><a class="pc-link" href="<?= site_url('erp/budgets'); ?>">
             <span class="pc-micon"><i data-feather="briefcase" style="color:#6366f1"></i></span>
-            <span class="pc-mtext">Budgets</span></a>
+            <span class="pc-mtext"><?= lang('Dashboard.left_budgets'); ?></span></a>
           </li>
         <?php } ?>
         <?php if ($is_company || $has_access('exp1')) { ?>
           <li class="pc-item <?php if (($arr_mod['path_url'] ?? '') === 'expenses') echo 'active'; ?>"><a class="pc-link" href="<?= site_url('erp/expenses'); ?>">
             <span class="pc-micon"><i data-feather="credit-card" style="color:#6366f1"></i></span>
-            <span class="pc-mtext">Expenses</span></a>
+            <span class="pc-mtext"><?= lang('Dashboard.left_expenses_menu'); ?></span></a>
           </li>
         <?php } ?>
         <?php if ($is_company || $has_access('exp_app')) { ?>
           <li class="pc-item <?php if (($arr_mod['path_url'] ?? '') === 'expense_approvals') echo 'active'; ?>"><a class="pc-link" href="<?= site_url('erp/expense-approvals'); ?>">
             <span class="pc-micon"><i data-feather="check-circle" style="color:#6366f1"></i></span>
-            <span class="pc-mtext">Expense Approvals</span></a>
+            <span class="pc-mtext"><?= lang('Dashboard.left_expense_approvals'); ?></span></a>
           </li>
         <?php } ?>
       </ul>
@@ -342,48 +342,48 @@ if ($is_company) {
   <!-- Laptop Rental -->
   <?php if ($is_company || $has_access('rent_plan')): ?>
     <li class="pc-item pc-hasmenu">
-      <a href="#!" class="pc-link"><span class="pc-micon"><i data-feather="monitor" style="color:#78909C"></i></span><span class="pc-mtext">Laptop Rental</span><span class="pc-arrow"><i data-feather="chevron-right"></i></span></a>
+      <a href="#!" class="pc-link"><span class="pc-micon"><i data-feather="monitor" style="color:#78909C"></i></span><span class="pc-mtext"><?= lang('Dashboard.left_laptop_rental'); ?></span><span class="pc-arrow"><i data-feather="chevron-right"></i></span></a>
       <ul class="pc-submenu">
         <?php if ($is_company || $has_access('rental_invoice_paid') || $has_access('rental_invoice_unpaid')): ?>
           <li class="pc-item pc-hasmenu">
-            <a href="#!" class="pc-link"><span class="pc-micon"><i data-feather="file-text" style="color:#78909C"></i></span><span class="pc-mtext">Invoice</span><span class="pc-arrow"><i data-feather="chevron-right"></i></span></a>
+            <a href="#!" class="pc-link"><span class="pc-micon"><i data-feather="file-text" style="color:#78909C"></i></span><span class="pc-mtext"><?= lang('Dashboard.left_invoice_menu'); ?></span><span class="pc-arrow"><i data-feather="chevron-right"></i></span></a>
             <ul class="pc-submenu">
               <?php if ($is_company || $has_access('rental_invoice_paid')): ?>
-                <li class="pc-item"><a class="pc-link" href="<?= site_url('erp/paid-orders'); ?>"><span class="pc-micon"><i data-feather="check-circle" style="color:#66BB6A"></i></span><span class="pc-mtext">Invoice Paid</span></a></li>
+                <li class="pc-item"><a class="pc-link" href="<?= site_url('erp/paid-orders'); ?>"><span class="pc-micon"><i data-feather="check-circle" style="color:#66BB6A"></i></span><span class="pc-mtext"><?= lang('Dashboard.left_invoice_paid'); ?></span></a></li>
               <?php endif; ?>
               <?php if ($is_company || $has_access('rental_invoice_unpaid')): ?>
-                <li class="pc-item"><a class="pc-link" href="<?= site_url('erp/unpaid-orders'); ?>"><span class="pc-micon"><i data-feather="x-circle" style="color:#EF5350"></i></span><span class="pc-mtext">Invoice Unpaid</span></a></li>
+                <li class="pc-item"><a class="pc-link" href="<?= site_url('erp/unpaid-orders'); ?>"><span class="pc-micon"><i data-feather="x-circle" style="color:#EF5350"></i></span><span class="pc-mtext"><?= lang('Dashboard.left_invoice_unpaid'); ?></span></a></li>
               <?php endif; ?>
             </ul>
           </li>
         <?php endif; ?>
-        <li class="pc-item"><a class="pc-link" href="<?= site_url('erp/rentals-list'); ?>"><span class="pc-micon"><i data-feather="list" style="color:#66BB6A"></i></span><span class="pc-mtext">Rent Plan</span></a></li>
+        <li class="pc-item"><a class="pc-link" href="<?= site_url('erp/rentals-list'); ?>"><span class="pc-micon"><i data-feather="list" style="color:#66BB6A"></i></span><span class="pc-mtext"><?= lang('Dashboard.left_rent_plan'); ?></span></a></li>
         <li class="pc-item"><a class="pc-link" href="<?= site_url('erp/orders-history'); ?>"><span class="pc-micon"><i data-feather="database" style="color:#29B6F6"></i></span><span class="pc-mtext"><?= lang('Dashboard.xin_all_order_history'); ?></span></a></li>
         <?php if ($is_company || $has_access('rental_clients')): ?>
-          <li class="pc-item"><a class="pc-link" href="<?= site_url('erp/clients-list'); ?>"><span class="pc-micon"><i data-feather="users" style="color:#8D6E63"></i></span><span class="pc-mtext">Manage Clients</span></a></li>
+          <li class="pc-item"><a class="pc-link" href="<?= site_url('erp/clients-list'); ?>"><span class="pc-micon"><i data-feather="users" style="color:#8D6E63"></i></span><span class="pc-mtext"><?= lang('Dashboard.left_manage_clients'); ?></span></a></li>
         <?php endif; ?>
         <?php if ($is_company || $has_access('rental_checking')): ?>
-          <li class="pc-item"><a class="pc-link" href="<?= site_url('erp/pengecekan-list'); ?>"><span class="pc-micon"><i data-feather="search" style="color:#FFA726"></i></span><span class="pc-mtext">Checking</span></a></li>
+          <li class="pc-item"><a class="pc-link" href="<?= site_url('erp/pengecekan-list'); ?>"><span class="pc-micon"><i data-feather="search" style="color:#FFA726"></i></span><span class="pc-mtext"><?= lang('Dashboard.left_checking'); ?></span></a></li>
         <?php endif; ?>
         <?php if ($is_company || $has_access('rental_agreement')): ?>
-          <li class="pc-item"><a class="pc-link" href="<?= site_url('erp/agreement-list'); ?>"><span class="pc-micon"><i data-feather="file-text" style="color:#FF7043"></i></span><span class="pc-mtext">Rental Agreement</span></a></li>
+          <li class="pc-item"><a class="pc-link" href="<?= site_url('erp/agreement-list'); ?>"><span class="pc-micon"><i data-feather="file-text" style="color:#FF7043"></i></span><span class="pc-mtext"><?= lang('Dashboard.left_rental_agreement'); ?></span></a></li>
         <?php endif; ?>
         <?php if ($is_company || $has_access('rental_guarantees')): ?>
-          <li class="pc-item"><a class="pc-link" href="<?= site_url('erp/guarantees'); ?>"><span class="pc-micon"><i data-feather="shield" style="color:#66BB6A"></i></span><span class="pc-mtext">Guarantees</span></a></li>
+          <li class="pc-item"><a class="pc-link" href="<?= site_url('erp/guarantees'); ?>"><span class="pc-micon"><i data-feather="shield" style="color:#66BB6A"></i></span><span class="pc-mtext"><?= lang('Dashboard.left_guarantees'); ?></span></a></li>
         <?php endif; ?>
         <?php if ($is_company || $has_access('rental_prices')): ?>
-          <li class="pc-item"><a class="pc-link" href="<?= site_url('erp/laptop-price'); ?>"><span class="pc-micon"><i data-feather="tag" style="color:#FF8A65"></i></span><span class="pc-mtext">Rental Prices</span></a></li>
+          <li class="pc-item"><a class="pc-link" href="<?= site_url('erp/laptop-price'); ?>"><span class="pc-micon"><i data-feather="tag" style="color:#FF8A65"></i></span><span class="pc-mtext"><?= lang('Dashboard.left_rental_prices'); ?></span></a></li>
         <?php endif; ?>
         <?php if ($is_company || $has_access('rental_shipping')): ?>
-          <li class="pc-item"><a class="pc-link" href="<?= site_url('erp/biaya-kirim'); ?>"><span class="pc-micon"><i data-feather="send" style="color:#5C6BC0"></i></span><span class="pc-mtext">Shipping Cost</span></a></li>
+          <li class="pc-item"><a class="pc-link" href="<?= site_url('erp/biaya-kirim'); ?>"><span class="pc-micon"><i data-feather="send" style="color:#5C6BC0"></i></span><span class="pc-mtext"><?= lang('Dashboard.left_shipping_cost'); ?></span></a></li>
         <?php endif; ?>
         <?php if ($is_company || $has_access('rent_plan')): ?>
-          <li class="pc-item"><a class="pc-link" href="<?= site_url('erp/diskon'); ?>"><span class="pc-micon"><i data-feather="tag" style="color:#FF8A65"></i></span><span class="pc-mtext">Diskon</span></a></li>
-          <li class="pc-item"><a class="pc-link" href="<?= site_url('erp/rak'); ?>"><span class="pc-micon"><i data-feather="archive" style="color:#78909C"></i></span><span class="pc-mtext">Rak Dokumen</span></a></li>
+          <li class="pc-item"><a class="pc-link" href="<?= site_url('erp/diskon'); ?>"><span class="pc-micon"><i data-feather="tag" style="color:#FF8A65"></i></span><span class="pc-mtext"><?= lang('Dashboard.left_discount'); ?></span></a></li>
+          <li class="pc-item"><a class="pc-link" href="<?= site_url('erp/rak'); ?>"><span class="pc-micon"><i data-feather="archive" style="color:#78909C"></i></span><span class="pc-mtext"><?= lang('Dashboard.left_rak_dokumen'); ?></span></a></li>
         <?php endif; ?>
-        <li class="pc-item"><a class="pc-link" href="<?= site_url('erp/accessories'); ?>"><span class="pc-micon"><i data-feather="headphones" style="color:#EF5350"></i></span><span class="pc-mtext">Aksesoris</span></a></li>
+        <li class="pc-item"><a class="pc-link" href="<?= site_url('erp/accessories'); ?>"><span class="pc-micon"><i data-feather="headphones" style="color:#EF5350"></i></span><span class="pc-mtext"><?= lang('Dashboard.left_accessories'); ?></span></a></li>
         <?php if ($is_company || $has_access('rent_plan')): ?>
-          <li class="pc-item"><a class="pc-link" href="<?= site_url('erp/inventory/source_graph'); ?>"><span class="pc-micon"><i data-feather="bar-chart-2" style="color:#6366f1"></i></span><span class="pc-mtext">Grafik Iklan</span></a></li>
+          <li class="pc-item"><a class="pc-link" href="<?= site_url('erp/inventory/source_graph'); ?>"><span class="pc-micon"><i data-feather="bar-chart-2" style="color:#6366f1"></i></span><span class="pc-mtext"><?= lang('Dashboard.left_ad_graph'); ?></span></a></li>
         <?php endif; ?>
       </ul>
     </li>
@@ -394,7 +394,7 @@ if ($is_company) {
     <li class="pc-item">
       <a href="<?= site_url('erp/koperasi'); ?>" class="pc-link">
         <span class="pc-micon"><i data-feather="briefcase" style="color:#4CAF50;"></i></span>
-        <span class="pc-mtext">Simpanan Koperasi</span>
+        <span class="pc-mtext"><?= lang('Dashboard.left_koperasi'); ?></span>
       </a>
     </li>
   <?php endif; ?>
@@ -528,7 +528,7 @@ if ($is_company) {
     <li class="pc-item">
       <a href="<?= site_url('erp/personal-finance'); ?>" class="pc-link">
         <span class="pc-micon"><i data-feather="user-check" style="color:#AB47BC;"></i></span>
-        <span class="pc-mtext">Keuangan Pribadi</span>
+        <span class="pc-mtext"><?= lang('Dashboard.left_personal_finance'); ?></span>
       </a>
     </li>
   <?php } ?>
@@ -582,7 +582,7 @@ if ($is_company) {
                 <li class="pc-item"><a class="pc-link" href="<?= site_url('erp/product-list'); ?>"><span class="pc-micon"><i data-feather="box" style="color:#FF7043"></i></span><span class="pc-mtext"><?= lang('Inventory.xin_laptops'); ?></span></a></li>
               <?php endif; ?>
               <?php if ($is_company || $has_access('product1') || $has_access('laptop_unit1')): ?>
-                <li class="pc-item"><a class="pc-link" href="<?= site_url('erp/laptop-units'); ?>"><span class="pc-micon"><i data-feather="cpu" style="color:#FF7043"></i></span><span class="pc-mtext">Unit Laptop</span></a></li>
+                <li class="pc-item"><a class="pc-link" href="<?= site_url('erp/laptop-units'); ?>"><span class="pc-micon"><i data-feather="cpu" style="color:#FF7043"></i></span><span class="pc-mtext"><?= lang('Dashboard.left_unit_laptop'); ?></span></a></li>
               <?php endif; ?>
               <?php if ($is_company || $has_access('out_of_stock')): ?>
                 <li class="pc-item"><a class="pc-link" href="<?= site_url('erp/out-of-stock-products'); ?>"><span class="pc-micon"><i data-feather="alert-triangle" style="color:#EF5350"></i></span><span class="pc-mtext"><?= lang('Inventory.xin_program_marketplace'); ?></span></a></li>
@@ -603,7 +603,7 @@ if ($is_company) {
                 <li class="pc-item"><a class="pc-link" href="<?= site_url('erp/storage'); ?>"><span class="pc-micon"><i data-feather="database" style="color:#78909C"></i></span><span class="pc-mtext"><?= lang('Inventory.xin_storage'); ?></span></a></li>
               <?php endif; ?>
               <?php if ($is_company || $has_access('product_category1')): ?>
-                <li class="pc-item"><a class="pc-link" href="<?= site_url('erp/processor'); ?>"><span class="pc-micon"><i data-feather="cpu" style="color:#7E57C2"></i></span><span class="pc-mtext">Processor</span></a></li>
+                <li class="pc-item"><a class="pc-link" href="<?= site_url('erp/processor'); ?>"><span class="pc-micon"><i data-feather="cpu" style="color:#7E57C2"></i></span><span class="pc-mtext"><?= lang('Dashboard.left_processor'); ?></span></a></li>
               <?php endif; ?>
             </ul>
           </li>
@@ -754,31 +754,31 @@ if ($is_company) {
 
   <!-- Mind Map -->
   <?php if ($is_company || $has_access('mindmap')) { ?>
-    <li class="pc-item"><a href="<?= site_url('erp/mindmap'); ?>" class="pc-link "><span class="pc-micon"><i data-feather="share-2" style="color:#FFA726"></i></span><span class="pc-mtext">Mind Map</span></a></li>
+    <li class="pc-item"><a href="<?= site_url('erp/mindmap'); ?>" class="pc-link "><span class="pc-micon"><i data-feather="share-2" style="color:#FFA726"></i></span><span class="pc-mtext"><?= lang('Dashboard.left_mindmap'); ?></span></a></li>
   <?php } ?>
 
   <!-- QuickSend -->
   <?php if ($is_company || $has_access('quicksend')) { ?>
-    <li class="pc-item"><a href="<?= site_url('erp/quicksend'); ?>" class="pc-link "><span class="pc-micon"><i data-feather="send" style="color:#42A5F5"></i></span><span class="pc-mtext">QuickSend</span></a></li>
+    <li class="pc-item"><a href="<?= site_url('erp/quicksend'); ?>" class="pc-link "><span class="pc-micon"><i data-feather="send" style="color:#42A5F5"></i></span><span class="pc-mtext"><?= lang('Dashboard.left_quicksend'); ?></span></a></li>
   <?php } ?>
 
   <!-- Intercom Rumah -->
   <?php if ($is_company || $has_access('intercom_rumah')) { ?>
-    <li class="pc-item"><a href="<?= site_url('erp/intercom'); ?>" class="pc-link <?= (isset($path_url) && $path_url == 'intercom') ? 'active' : '' ?>"><span class="pc-micon"><i data-feather="speaker" style="color:#6366f1"></i></span><span class="pc-mtext">Intercom Rumah</span></a></li>
+    <li class="pc-item"><a href="<?= site_url('erp/intercom'); ?>" class="pc-link <?= (isset($path_url) && $path_url == 'intercom') ? 'active' : '' ?>"><span class="pc-micon"><i data-feather="speaker" style="color:#6366f1"></i></span><span class="pc-mtext"><?= lang('Dashboard.left_intercom'); ?></span></a></li>
   <?php } ?>
 
   <!-- AI Bots -->
   <?php if ($is_company || $has_access('ai_bots') || $has_access('ai_assistant') || $has_access('whatsapp_bot') || $has_access('broadcast_wa')) { ?>
-    <li class="pc-item pc-hasmenu"> <a href="#" class="pc-link sidenav-toggle"><span class="pc-micon"><i data-feather="zap" style="color:#FFCA28"></i></span><span class="pc-mtext">AI Bots</span><span class="pc-arrow"><i data-feather="chevron-right"></i></span></a>
+    <li class="pc-item pc-hasmenu"> <a href="#" class="pc-link sidenav-toggle"><span class="pc-micon"><i data-feather="zap" style="color:#FFCA28"></i></span><span class="pc-mtext"><?= lang('Dashboard.left_ai_bots'); ?></span><span class="pc-arrow"><i data-feather="chevron-right"></i></span></a>
       <ul class="pc-submenu">
         <?php if ($is_company || $has_access('ai_assistant') || $has_access('ai_bots')) { ?>
-          <li class="pc-item"> <a class="pc-link" href="<?= site_url('erp/ai'); ?>"><span class="pc-micon"><i data-feather="cpu" style="color:#6366f1"></i></span><span class="pc-mtext">AI Assistant</span></a></li>
+          <li class="pc-item"> <a class="pc-link" href="<?= site_url('erp/ai'); ?>"><span class="pc-micon"><i data-feather="cpu" style="color:#6366f1"></i></span><span class="pc-mtext"><?= lang('Dashboard.left_ai_assistant'); ?></span></a></li>
         <?php } ?>
         <?php if ($is_company || $has_access('whatsapp_bot') || $has_access('ai_bots')) { ?>
-          <li class="pc-item"> <a class="pc-link" href="<?= site_url('erp/bot-wa'); ?>"><span class="pc-micon"><i data-feather="message-square" style="color:#42A5F5"></i></span><span class="pc-mtext">WhatsApp Bot</span></a></li>
+          <li class="pc-item"> <a class="pc-link" href="<?= site_url('erp/bot-wa'); ?>"><span class="pc-micon"><i data-feather="message-square" style="color:#42A5F5"></i></span><span class="pc-mtext"><?= lang('Dashboard.left_whatsapp_bot'); ?></span></a></li>
         <?php } ?>
         <?php if ($is_company || $has_access('broadcast_wa')) { ?>
-          <li class="pc-item"> <a class="pc-link" href="<?= site_url('broadcast'); ?>"><span class="pc-micon"><i data-feather="send" style="color:#EF5350"></i></span><span class="pc-mtext">Broadcast WA</span></a></li>
+          <li class="pc-item"> <a class="pc-link" href="<?= site_url('broadcast'); ?>"><span class="pc-micon"><i data-feather="send" style="color:#EF5350"></i></span><span class="pc-mtext"><?= lang('Dashboard.left_broadcast_wa'); ?></span></a></li>
         <?php } ?>
       </ul>
     </li>
@@ -803,7 +803,7 @@ if ($is_company) {
     <li class="pc-item">
       <a href="<?= site_url('erp/app-version'); ?>" class="pc-link">
         <span class="pc-micon"><i data-feather="smartphone" style="color:#4DB6AC"></i></span>
-        <span class="pc-mtext">Mobile app</span>
+        <span class="pc-mtext"><?= lang('Dashboard.left_mobile_app'); ?></span>
       </a>
     </li>
   <?php } ?>

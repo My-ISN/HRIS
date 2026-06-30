@@ -128,7 +128,7 @@ $has_report_access = count(array_intersect($staff_resources, $report_resources))
 </script>
 
 <?php
-$session_lang = $session->lang;
+$session_lang = $session->get('lang');
 
 if (!empty($session_lang)) {
     $lang_code = $LanguageModel->where('language_code', $session_lang)->first();
