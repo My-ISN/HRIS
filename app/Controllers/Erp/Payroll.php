@@ -310,14 +310,40 @@ class Payroll extends BaseController {
 				$name = $r['first_name'].' '.$r['last_name'];
 				$uname = '<div class="d-inline-block align-middle"><img src="'.base_url().'/uploads/users/thumb/'.$r['profile_photo'].'" class="img-radius align-top m-r-15" style="width:40px;"><div class="d-inline-block"><h6 class="m-b-0">'.$name.'</h6><p class="m-b-0">'.$r['email'].'</p></div></div>';
 				
+				// Translate Month (e.g. 2026-02 -> februari)
+				$decoded_date = $payment_date; 
+				$english_month = date('F', strtotime($decoded_date));
+				
+				$month_map = [
+					'January' => 'januari', 'February' => 'februari', 'March' => 'maret',
+					'April' => 'april', 'May' => 'mei', 'June' => 'juni',
+					'July' => 'juli', 'August' => 'agustus', 'September' => 'september',
+					'October' => 'oktober', 'November' => 'november', 'December' => 'desember'
+				];
+				$target_month = isset($month_map[$english_month]) ? $month_map[$english_month] : strtolower($english_month);
+
 				// Totals
-				$salary_allowances = $ContractModel->where('user_id',$r['user_id'])->where('salay_type','allowances')->findAll();
+				$salary_allowances = $ContractModel->where('user_id',$r['user_id'])
+					->where('salay_type','allowances')
+					->groupStart()
+						->where('month_year', null)
+						->orWhere('month_year', '')
+						->orWhere('month_year', $target_month)
+					->groupEnd()
+					->findAll();
 				foreach($salary_allowances as $sl) { $allowance_amount += $sl['contract_amount']; }
 
 				$salary_commissions = $ContractModel->where('user_id',$r['user_id'])->where('salay_type','commissions')->findAll();
 				foreach($salary_commissions as $sl) { $commissions_amount += $sl['contract_amount']; }
 
-				$other_payments = $ContractModel->where('user_id',$r['user_id'])->where('salay_type','other_payments')->findAll();
+				$other_payments = $ContractModel->where('user_id',$r['user_id'])
+					->where('salay_type','other_payments')
+					->groupStart()
+						->where('month_year', null)
+						->orWhere('month_year', '')
+						->orWhere('month_year', $target_month)
+					->groupEnd()
+					->findAll();
 				foreach($other_payments as $sl) { $other_payments_amount += $sl['contract_amount']; }
 
 // ------------------------------------------------------
@@ -334,18 +360,6 @@ class Payroll extends BaseController {
 				// 2. Optional Deductions (Added Missing Logic)
 				$optional_deductions_amount = 0;
 				$EmployeeOptionalDeductionsModel = new \App\Models\EmployeeOptionalDeductionsModel();
-				
-				// Translate Month (e.g. 2026-02 -> februari)
-				$decoded_date = $payment_date; 
-				$english_month = date('F', strtotime($decoded_date));
-				
-				$month_map = [
-					'January' => 'januari', 'February' => 'februari', 'March' => 'maret',
-					'April' => 'april', 'May' => 'mei', 'June' => 'juni',
-					'July' => 'juli', 'August' => 'agustus', 'September' => 'september',
-					'October' => 'oktober', 'November' => 'november', 'December' => 'desember'
-				];
-				$target_month = isset($month_map[$english_month]) ? $month_map[$english_month] : strtolower($english_month);
 				
 				$optional_deductions = $EmployeeOptionalDeductionsModel
 					->where('user_id', $r['user_id'])
@@ -1157,9 +1171,25 @@ class Payroll extends BaseController {
                 $lo_is_advance_deducted = 1;
             }
 
+            // [Translate Month for Optional Deductions, Allowances & Reimbursements]
+            $english_month = date('F', strtotime($salary_month));
+            $month_map = [
+                'January' => 'januari', 'February' => 'februari', 'March' => 'maret', 'April' => 'april', 
+                'May' => 'mei', 'June' => 'juni', 'July' => 'juli', 'August' => 'agustus', 
+                'September' => 'september', 'October' => 'oktober', 'November' => 'november', 'December' => 'desember'
+            ];
+            $target_month = isset($month_map[$english_month]) ? $month_map[$english_month] : strtolower($english_month);
+
             // [Allowances & Deductions]
             $allowance_amount = 0;
-            $salary_allowances = $ContractModel->where('user_id',$id)->where('salay_type','allowances')->findAll();
+            $salary_allowances = $ContractModel->where('user_id',$id)
+                ->where('salay_type','allowances')
+                ->groupStart()
+                    ->where('month_year', null)
+                    ->orWhere('month_year', '')
+                    ->orWhere('month_year', $target_month)
+                ->groupEnd()
+                ->findAll();
             foreach($salary_allowances as $sl) { $allowance_amount += $sl['contract_amount']; }
             
             $commissions_amount = 0;
@@ -1167,7 +1197,14 @@ class Payroll extends BaseController {
             foreach($salary_commissions as $sl) { $commissions_amount += $sl['contract_amount']; }
             
             $other_payments_amount = 0;
-            $other_payments = $ContractModel->where('user_id',$id)->where('salay_type','other_payments')->findAll();
+            $other_payments = $ContractModel->where('user_id',$id)
+                ->where('salay_type','other_payments')
+                ->groupStart()
+                    ->where('month_year', null)
+                    ->orWhere('month_year', '')
+                    ->orWhere('month_year', $target_month)
+                ->groupEnd()
+                ->findAll();
             foreach($other_payments as $sl) { $other_payments_amount += $sl['contract_amount']; }
             
             $statutory_deductions_amount = 0;
@@ -1176,13 +1213,6 @@ class Payroll extends BaseController {
 
             // [Optional Deductions]
             $EmployeeOptionalDeductionsModel = new \App\Models\EmployeeOptionalDeductionsModel();
-            $english_month = date('F', strtotime($salary_month));
-            $month_map = [
-                'January' => 'januari', 'February' => 'februari', 'March' => 'maret', 'April' => 'april', 
-                'May' => 'mei', 'June' => 'juni', 'July' => 'juli', 'August' => 'agustus', 
-                'September' => 'september', 'October' => 'oktober', 'November' => 'november', 'December' => 'desember'
-            ];
-            $target_month = isset($month_map[$english_month]) ? $month_map[$english_month] : strtolower($english_month);
             $optional_deductions = $EmployeeOptionalDeductionsModel->where('user_id', $id)->where('month', $target_month)->findAll();
             $optional_deductions_amount = 0;
             foreach($optional_deductions as $sl) { $optional_deductions_amount += $sl['contract_amount']; }

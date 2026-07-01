@@ -572,6 +572,7 @@ class Employees extends BaseController
 				number_format($r['contract_amount'], 0, '', '.'),
 				$contract_tax_option,
 				$is_fixed,
+				ucfirst($r['month_year'] ?: '-'),
 			);
 		}
 		$output = array(
@@ -676,9 +677,10 @@ class Employees extends BaseController
 			';
 			$data[] = array(
 				$salary_option,
-				$r['contract_amount'],
+				number_format($r['contract_amount'], 0, '', '.'),
 				$contract_tax_option,
 				$is_fixed,
+				ucfirst($r['month_year'] ?: '-'),
 			);
 		}
 		$output = array(
@@ -1090,6 +1092,7 @@ class Employees extends BaseController
 					'contract_tax_option' => $contract_tax_option,
 					'is_fixed'  => $is_fixed,
 					'option_title'  => $option_title,
+					'month_year' => $this->request->getPost('month_year', FILTER_SANITIZE_STRING),
 					'contract_amount'  => str_replace('.', '', $contract_amount)
 				];
 				$result = $ContractModel->insert($data);
@@ -1178,6 +1181,7 @@ class Employees extends BaseController
 					'contract_tax_option' => $contract_tax_option,
 					'is_fixed'  => $is_fixed,
 					'option_title'  => $option_title,
+					'month_year' => $this->request->getPost('month_year', FILTER_SANITIZE_STRING),
 					'contract_amount'  => str_replace('.', '', $contract_amount)
 				];
 				$result = $ContractModel->update($id, $data);
@@ -1783,6 +1787,7 @@ class Employees extends BaseController
 					'contract_tax_option' => $contract_tax_option,
 					'is_fixed'  => $is_fixed,
 					'option_title'  => $option_title,
+					'month_year' => $this->request->getPost('month_year', FILTER_SANITIZE_STRING),
 					'contract_amount'  => $contract_amount
 				];
 				$result = $ContractModel->insert($data);
@@ -1872,6 +1877,7 @@ class Employees extends BaseController
 					'contract_tax_option' => $contract_tax_option,
 					'is_fixed'  => $is_fixed,
 					'option_title'  => $option_title,
+					'month_year' => $this->request->getPost('month_year', FILTER_SANITIZE_STRING),
 					'contract_amount'  => $contract_amount
 				];
 				$result = $ContractModel->update($id, $data);

@@ -533,6 +533,16 @@ if ($is_company) {
     </li>
   <?php } ?>
 
+  <!-- Hutang -->
+  <?php if ($is_company || $has_access('hutang1')) { ?>
+    <li class="pc-item">
+      <a href="<?= site_url('erp/hutang'); ?>" class="pc-link">
+        <span class="pc-micon"><i data-feather="credit-card" style="color:#EF5350;"></i></span>
+        <span class="pc-mtext">Hutang</span>
+      </a>
+    </li>
+  <?php } ?>
+
   <!-- Performance -->
   <?php if (isset($setup_modules['performance']) && $setup_modules['performance'] == 1): ?>
     <?php if ($is_company || $has_access('indicator1') || $has_access('appraisal1') || $has_access('competency1') || $has_access('tracking1') || $has_access('track_type1') || $has_access('track_calendar')) { ?>

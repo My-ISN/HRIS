@@ -678,6 +678,7 @@ $_pfp_fb  = 'https://ui-avatars.com/api/?name=' . urlencode($result['first_name'
                             <th><?= lang('Invoices.xin_amount'); ?></th>
                             <th><?= lang('Employees.xin_allowance_option'); ?></th>
                             <th><?= lang('Employees.xin_amount_option'); ?></th>
+                            <th>Bulan</th>
                           </tr>
                         </thead>
                       </table>
@@ -748,6 +749,26 @@ $_pfp_fb  = 'https://ui-avatars.com/api/?name=' . urlencode($result['first_name'
                                         ? number_format(intval($invoice_detail['contract_amount']), 0, ',', '.')
                                         : ''; ?>">
                           </div>
+                        </div>
+                      </div>
+                      <div class="col-md-6">
+                        <div class="form-group">
+                          <label for="month_year">Bulan (Opsional)</label>
+                          <select name="month_year" class="form-control" data-plugin="select_hrm">
+                            <option value="">-- Semua Bulan (Rutin) --</option>
+                            <option value="januari"><?= lang('potongan.januari'); ?></option>
+                            <option value="februari"><?= lang('potongan.februari'); ?></option>
+                            <option value="maret"><?= lang('potongan.maret'); ?></option>
+                            <option value="april"><?= lang('potongan.april'); ?></option>
+                            <option value="mei"><?= lang('potongan.mei'); ?></option>
+                            <option value="juni"><?= lang('potongan.juni'); ?></option>
+                            <option value="juli"><?= lang('potongan.juli'); ?></option>
+                            <option value="agustus"><?= lang('potongan.agustus'); ?></option>
+                            <option value="september"><?= lang('potongan.september'); ?></option>
+                            <option value="oktober"><?= lang('potongan.oktober'); ?></option>
+                            <option value="november"><?= lang('potongan.november'); ?></option>
+                            <option value="desember"><?= lang('potongan.desember'); ?></option>
+                          </select>
                         </div>
                       </div>
                     </div>
@@ -1085,6 +1106,7 @@ $_pfp_fb  = 'https://ui-avatars.com/api/?name=' . urlencode($result['first_name'
                             <th><?= lang('Invoices.xin_amount'); ?></th>
                             <th><?= lang('Employees.xin_reimbursements_option'); ?></th>
                             <th><?= lang('Employees.xin_amount_option'); ?></th>
+                            <th>Bulan</th>
                           </tr>
                         </thead>
                       </table>
@@ -1156,6 +1178,26 @@ $_pfp_fb  = 'https://ui-avatars.com/api/?name=' . urlencode($result['first_name'
                                         ? number_format(intval($invoice_detail['contract_amount']), 0, ',', '.')
                                         : ''; ?>">
                           </div>
+                        </div>
+                      </div>
+                      <div class="col-md-6">
+                        <div class="form-group">
+                          <label for="month_year">Bulan (Opsional)</label>
+                          <select name="month_year" class="form-control" data-plugin="select_hrm">
+                            <option value="">-- Semua Bulan (Rutin) --</option>
+                            <option value="januari"><?= lang('potongan.januari'); ?></option>
+                            <option value="februari"><?= lang('potongan.februari'); ?></option>
+                            <option value="maret"><?= lang('potongan.maret'); ?></option>
+                            <option value="april"><?= lang('potongan.april'); ?></option>
+                            <option value="mei"><?= lang('potongan.mei'); ?></option>
+                            <option value="juni"><?= lang('potongan.juni'); ?></option>
+                            <option value="juli"><?= lang('potongan.juli'); ?></option>
+                            <option value="agustus"><?= lang('potongan.agustus'); ?></option>
+                            <option value="september"><?= lang('potongan.september'); ?></option>
+                            <option value="oktober"><?= lang('potongan.oktober'); ?></option>
+                            <option value="november"><?= lang('potongan.november'); ?></option>
+                            <option value="desember"><?= lang('potongan.desember'); ?></option>
+                          </select>
                         </div>
                       </div>
                     </div>

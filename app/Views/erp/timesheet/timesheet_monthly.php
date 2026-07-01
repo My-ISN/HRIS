@@ -39,6 +39,13 @@ if ($user_info['user_type'] === 'staff') {
     $all_staff = $UsersModel->where('company_id', $cid)->where('user_type', 'staff')->findAll();
 }
 
+$shifts_by_staff = [];
+foreach ($all_staff as $s) {
+    $emp_id = $s['user_id'];
+    $udetail = $StaffdetailsModel->where('user_id', $emp_id)->first();
+    $shifts_by_staff[$emp_id] = $udetail ? $ShiftModel->where('office_shift_id', $udetail['office_shift_id'])->first() : null;
+}
+
 // ── Ambil data timesheet ──────────────────────────────────────────
 $tsBuilder = $TimesheetModel->where('company_id', $cid)
     ->where('attendance_date >=', $date_start)
@@ -54,12 +61,49 @@ foreach ($all_ts as $ts) {
     $ts_by_staff[$ts['employee_id']][$ts['attendance_date']][] = $ts;
 }
 
-// ── Helper: hitung total menit dari string jam "H:i" ─────────────
-function toMinutes(string $time): int {
-    if (!$time || $time === '00:00' || $time === '0:00') return 0;
-    $parts = explode(':', $time);
-    return (int)($parts[0]) * 60 + (int)($parts[1] ?? 0);
-}
+// ── Helper: hitung total menit dari string jam / datetime ─────────
+$toMinutes = function(string $time, string $date = '', int $emp_id = 0, string $field_type = 'late') use ($shifts_by_staff) {
+    if (!$time || $time === '00:00' || $time === '0:00' || $time === '-') return 0;
+    
+    // Jika formatnya datetime (misal: "2026-07-01 07:51:00")
+    if (preg_match('/^\d{4}-\d{2}-\d{2}\s+(.+)$/', $time, $matches)) {
+        $time_val = strtotime($time);
+        $shift = $shifts_by_staff[$emp_id] ?? null;
+        if ($shift && $date) {
+            $day_key = strtolower(date('l', strtotime($date)));
+            if ($field_type === 'late') {
+                $in_time = $shift[$day_key . '_in_time'] ?? null;
+                if ($in_time && $in_time !== '00:00:00' && $in_time !== '00:00') {
+                    $office_time = strtotime($date . ' ' . $in_time);
+                    if ($time_val > $office_time) {
+                        return (int)(($time_val - $office_time) / 60);
+                    }
+                }
+            } elseif ($field_type === 'early') {
+                $out_time = $shift[$day_key . '_out_time'] ?? null;
+                if ($out_time && $out_time !== '00:00:00' && $out_time !== '00:00') {
+                    $office_time = strtotime($date . ' ' . $out_time);
+                    if ($time_val < $office_time) {
+                        return (int)(($office_time - $time_val) / 60);
+                    }
+                }
+            }
+        }
+        return 0;
+    }
+    
+    // Jika formatnya adalah "1h 30m"
+    if (preg_match('/(\d+)h\s*(\d+)m/', $time, $matches)) {
+        return (int)$matches[1] * 60 + (int)$matches[2];
+    }
+    
+    // Jika formatnya adalah "HH:i" atau "H:i"
+    if (preg_match('/^(\d+):(\d+)(:\d+)?$/', $time, $matches)) {
+        return (int)$matches[1] * 60 + (int)$matches[2];
+    }
+    
+    return 0;
+};
 
 function minutesToHM(int $m): string {
     if ($m <= 0) return '0j 0m';
@@ -80,9 +124,9 @@ foreach ($ts_by_staff as $emp_id => $dates) {
             elseif (in_array($status, ['sick','sakit'])) $sakit++;
             elseif (in_array($status, ['absent','alfa','absen'])) $alfa++;
             else $hadir++;
-            $total_menit       += toMinutes($r['total_work'] ?? '');
-            $total_telat_menit += toMinutes($r['time_late'] ?? '');
-            $total_early_menit += toMinutes($r['early_leaving'] ?? '');
+            $total_menit       += $toMinutes($r['total_work'] ?? '', $date, $emp_id, 'work');
+            $total_telat_menit += $toMinutes($r['time_late'] ?? '', $date, $emp_id, 'late');
+            $total_early_menit += $toMinutes($r['early_leaving'] ?? '', $date, $emp_id, 'early');
         }
     }
     $summaries[$emp_id] = compact('hadir','telat','izin','sakit','alfa','total_menit','total_telat_menit','total_early_menit');
@@ -98,7 +142,7 @@ for ($d = 1; $d <= $days_in_month; $d++) {
         if (isset($dates[$date_str])) {
             foreach ($dates[$date_str] as $r) {
                 $cnt_hadir++;
-                if (toMinutes($r['time_late'] ?? '') > 0) $cnt_telat++;
+                if ($toMinutes($r['time_late'] ?? '', $date_str, $emp_id, 'late') > 0) $cnt_telat++;
             }
         }
     }
@@ -108,6 +152,39 @@ for ($d = 1; $d <= $days_in_month; $d++) {
 
 $months_id = ['01'=>'Januari','02'=>'Februari','03'=>'Maret','04'=>'April','05'=>'Mei','06'=>'Juni',
               '07'=>'Juli','08'=>'Agustus','09'=>'September','10'=>'Oktober','11'=>'November','12'=>'Desember'];
+
+// ── Data untuk Timeline Chart (dynamic JS) ────────────────────────
+$js_attendance_data = [];
+foreach ($all_staff as $s) {
+    $emp_id = $s['user_id'];
+    $js_attendance_data[$emp_id] = [
+        'name' => esc($s['first_name'] . ' ' . $s['last_name']),
+        'records' => []
+    ];
+}
+
+foreach ($all_ts as $ts) {
+    $emp_id = $ts['employee_id'];
+    if (!isset($js_attendance_data[$emp_id])) {
+        continue;
+    }
+    
+    $parseTime = function($val) {
+        if (!$val || $val === '-' || $val === '00:00:00' || $val === '00:00') return null;
+        if (preg_match('/^\d{4}-\d{2}-\d{2}\s+(.+)$/', $val, $matches)) {
+            $val = $matches[1];
+        }
+        return date('H:i', strtotime($val));
+    };
+
+    $day = (int)date('d', strtotime($ts['attendance_date']));
+    $js_attendance_data[$emp_id]['records'][$day] = [
+        'clock_in'  => $parseTime($ts['clock_in']),
+        'break_out' => $parseTime($ts['break_out']),
+        'break_in'  => $parseTime($ts['break_in']),
+        'clock_out' => $parseTime($ts['clock_out']),
+    ];
+}
 ?>
 
 <?php
@@ -303,6 +380,41 @@ if (in_array('attendance', staff_role_resource()) || in_array('timesheet', staff
   </div>
 </div>
 
+<!-- ══ TIMELINE PERGERAKAN JAM ABSENSI ════════════════════════════ -->
+<div class="card mb-3 shadow-sm border-0">
+  <div class="card-header bg-white border-bottom d-flex align-items-center justify-content-between py-3">
+    <h5 class="mb-0 text-primary font-weight-bold">
+      <i class="feather icon-clock mr-2"></i>Timeline Pergerakan Jam Absensi — <?= $months_id[$sel_month] ?> <?= $sel_year ?>
+    </h5>
+    <div class="d-flex align-items-center">
+      <label class="mr-2 mb-0 text-muted small font-weight-bold">Pilih Staff:</label>
+      <select id="timelineStaffSelector" class="form-control form-control-sm" style="width:220px; border-radius:6px; border:1px solid #ced4da;">
+        <!-- Dinamis diisi JS -->
+      </select>
+    </div>
+  </div>
+  <div class="card-body">
+    <!-- Legend -->
+    <div class="d-flex flex-wrap align-items-center mb-3" style="gap: 15px; font-size: 13px;">
+      <span class="d-flex align-items-center">
+        <span class="mr-2" style="display:inline-block; width:15px; height:15px; background:linear-gradient(135deg, #81c784, #4caf50); border-radius:3px; box-shadow: 0 2px 4px rgba(76,175,80,0.2);"></span>
+        Jam Kerja (Sebelum Istirahat)
+      </span>
+      <span class="d-flex align-items-center">
+        <span class="mr-2" style="display:inline-block; width:15px; height:15px; background:linear-gradient(135deg, #ffb74d, #ff9800); border-radius:3px; box-shadow: 0 2px 4px rgba(255,152,0,0.2);"></span>
+        Istirahat (Break)
+      </span>
+      <span class="d-flex align-items-center">
+        <span class="mr-2" style="display:inline-block; width:15px; height:15px; background:linear-gradient(135deg, #4caf50, #2e7d32); border-radius:3px; box-shadow: 0 2px 4px rgba(46,125,50,0.2);"></span>
+        Jam Kerja (Setelah Istirahat)
+      </span>
+    </div>
+    <div style="position: relative; height: 600px;">
+      <canvas id="chartTimelineAttendance"></canvas>
+    </div>
+  </div>
+</div>
+
 <!-- ══ TABEL DETAIL ════════════════════════════════════════════════ -->
 <div class="card">
   <div class="card-header d-flex align-items-center justify-content-between">
@@ -336,8 +448,8 @@ if (in_array('attendance', staff_role_resource()) || in_array('timesheet', staff
             $emp = $UsersModel->find($row['employee_id']);
             $nama_emp = $emp ? esc($emp['first_name'] . ' ' . $emp['last_name']) : '-';
             $status = strtolower($row['attendance_status'] ?? 'present');
-            $telat_menit = toMinutes($row['time_late'] ?? '');
-            $early_menit = toMinutes($row['early_leaving'] ?? '');
+            $telat_menit = $toMinutes($row['time_late'] ?? '', $row['attendance_date'], $row['employee_id'], 'late');
+            $early_menit = $toMinutes($row['early_leaving'] ?? '', $row['attendance_date'], $row['employee_id'], 'early');
 
             // Warna baris
             if ($telat_menit > 0) $row_class = 'table-warning';
@@ -481,6 +593,188 @@ $(document).ready(function() {
     }
   });
 
+  // ── Timeline Chart ────────────────────────────────────────────────
+  (function() {
+    var timelineCtx = document.getElementById('chartTimelineAttendance').getContext('2d');
+    if (!timelineCtx) return;
+
+    function timeToDecimal(timeStr) {
+      if (!timeStr || timeStr === '-' || timeStr === '00:00') return null;
+      var parts = timeStr.split(':');
+      var hours = parseInt(parts[0], 10);
+      var minutes = parseInt(parts[1], 10) || 0;
+      return hours + (minutes / 60);
+    }
+
+    var attendanceData = <?= json_encode($js_attendance_data) ?>;
+    var daysInMonth = <?= $days_in_month ?>;
+    var timelineLabels = [];
+    for (var i = 1; i <= daysInMonth; i++) {
+      timelineLabels.push('Tgl ' + i);
+    }
+
+    var gradWork1 = timelineCtx.createLinearGradient(0, 0, 600, 0);
+    gradWork1.addColorStop(0, '#81c784');
+    gradWork1.addColorStop(1, '#4caf50');
+    
+    var gradBreak = timelineCtx.createLinearGradient(0, 0, 600, 0);
+    gradBreak.addColorStop(0, '#ffb74d');
+    gradBreak.addColorStop(1, '#ff9800');
+    
+    var gradWork2 = timelineCtx.createLinearGradient(0, 0, 600, 0);
+    gradWork2.addColorStop(0, '#4caf50');
+    gradWork2.addColorStop(1, '#2e7d32');
+
+    var timelineChart = new Chart(timelineCtx, {
+      type: 'bar',
+      data: {
+        labels: timelineLabels,
+        datasets: [
+          {
+            label: 'Jam Kerja (Sebelum Istirahat)',
+            data: [],
+            backgroundColor: gradWork1,
+            borderRadius: 4,
+            borderSkipped: false
+          },
+          {
+            label: 'Istirahat (Break)',
+            data: [],
+            backgroundColor: gradBreak,
+            borderRadius: 4,
+            borderSkipped: false
+          },
+          {
+            label: 'Jam Kerja (Setelah Istirahat)',
+            data: [],
+            backgroundColor: gradWork2,
+            borderRadius: 4,
+            borderSkipped: false
+          }
+        ]
+      },
+      options: {
+        indexAxis: 'y',
+        responsive: true,
+        maintainAspectRatio: false,
+        plugins: {
+          legend: { display: false },
+          tooltip: {
+            callbacks: {
+              label: function(context) {
+                var label = context.dataset.label || '';
+                var val = context.raw;
+                if (val && Array.isArray(val)) {
+                  var formatTime = function(dec) {
+                    var h = Math.floor(dec);
+                    var m = Math.round((dec - h) * 60);
+                    return String(h).padStart(2, '0') + ':' + String(m).padStart(2, '0');
+                  };
+                  return label + ': ' + formatTime(val[0]) + ' - ' + formatTime(val[1]);
+                }
+                return null;
+              }
+            }
+          }
+        },
+        scales: {
+          x: {
+            stacked: true,
+            min: 0,
+            max: 24,
+            grid: { color: '#eef2f5' },
+            ticks: {
+              stepSize: 1,
+              color: '#94a3b8',
+              callback: function(val) {
+                return String(val).padStart(2, '0') + ':00';
+              }
+            }
+          },
+          y: {
+            stacked: true,
+            grid: { display: false },
+            ticks: {
+              color: '#475569',
+              font: { weight: 'bold' }
+            }
+          }
+        }
+      }
+    });
+
+    function updateTimelineChart(empId) {
+      var empData = attendanceData[empId];
+      if (!empData) return;
+      
+      var work1Data = [];
+      var breakData = [];
+      var work2Data = [];
+      
+      for (var d = 1; d <= daysInMonth; d++) {
+        var rec = empData.records[d];
+        if (rec && rec.clock_in) {
+          var ci = timeToDecimal(rec.clock_in);
+          var bo = timeToDecimal(rec.break_out);
+          var bi = timeToDecimal(rec.break_in);
+          var co = timeToDecimal(rec.clock_out);
+          
+          if (bo && bi) {
+            work1Data.push([ci, bo]);
+            breakData.push([bo, bi]);
+            if (co) {
+              work2Data.push([bi, co]);
+            } else {
+              work2Data.push(null);
+            }
+          } else if (co) {
+            work1Data.push([ci, co]);
+            breakData.push(null);
+            work2Data.push(null);
+          } else {
+            work1Data.push([ci, ci + 0.1]);
+            breakData.push(null);
+            work2Data.push(null);
+          }
+        } else {
+          work1Data.push(null);
+          breakData.push(null);
+          work2Data.push(null);
+        }
+      }
+      
+      timelineChart.data.datasets[0].data = work1Data;
+      timelineChart.data.datasets[1].data = breakData;
+      timelineChart.data.datasets[2].data = work2Data;
+      timelineChart.update();
+    }
+
+    var selector = $('#timelineStaffSelector');
+    selector.empty();
+    var firstEmpId = null;
+    for (var empId in attendanceData) {
+      if (firstEmpId === null) firstEmpId = empId;
+      selector.append($('<option>', {
+        value: empId,
+        text: attendanceData[empId].name
+      }));
+    }
+
+    selector.on('change', function() {
+      updateTimelineChart($(this).val());
+    });
+
+    <?php if ($sel_staff !== 'all'): ?>
+      selector.val("<?= $sel_staff ?>");
+      updateTimelineChart("<?= $sel_staff ?>");
+    <?php else: ?>
+      if (firstEmpId) {
+        selector.val(firstEmpId);
+        updateTimelineChart(firstEmpId);
+      }
+    <?php endif; ?>
+  })();
+
   // Export Excel custom
   document.getElementById('btnExportExcel').addEventListener('click', function() {
     var wb = XLSX.utils.book_new();
@@ -501,7 +795,7 @@ $(document).ready(function() {
 
 <style>
 @media print {
-  .sw-main, hr, form, #btnExportExcel, .btn-success { display: none !important; }
+  .sw-main, hr, form, #btnExportExcel, .btn-success, #timelineStaffSelector, label { display: none !important; }
   .card { border: none !important; box-shadow: none !important; }
   #summaryCards .col-4 { break-inside: avoid; }
 }

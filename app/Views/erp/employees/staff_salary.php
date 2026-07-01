@@ -125,6 +125,7 @@ $selected_shift = $ShiftModel->where('office_shift_id', $employee_detail['office
                                 <th><?= lang('xin_amount');?></th>
                                 <th><?= lang('xin_salary_allowance_options');?></th>
                                 <th><?= lang('xin_amount_option');?></th>
+                                <th>Bulan</th>
                               </tr>
                             </thead>
                           </table>

@@ -408,6 +408,38 @@ $user_info = $UsersModel->where('user_id', $usession['sup_user_id'])->first();
 					},
 				]
 			},
+			//Hutang
+			{
+				id: "",
+				class: "role-checkbox custom-control-input input-light-primary",
+				text: "Hutang",
+				value: "hr_hutang",
+				items: [{
+						id: "",
+						class: "role-checkbox custom-control-input input-light-primary",
+						text: "<?= lang('Main.xin_role_enable'); ?>",
+						value: "hutang1",
+					},
+					{
+						id: "",
+						class: "role-checkbox custom-control-input input-light-primary",
+						text: "<?= lang('Main.xin_add'); ?>",
+						value: "hutang2",
+					},
+					{
+						id: "",
+						class: "role-checkbox custom-control-input input-light-primary",
+						text: "<?= lang('Main.xin_edit'); ?>",
+						value: "hutang3",
+					},
+					{
+						id: "",
+						class: "role-checkbox custom-control-input input-light-primary",
+						text: "<?= lang('Main.xin_delete'); ?>",
+						value: "hutang4",
+					},
+				]
+			},
 			//Budget & Expenses
 			{
 				id: "",

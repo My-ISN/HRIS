@@ -92,6 +92,26 @@ if ($request->getGet('data') === 'user_allowance' && $request->getGet('field_id'
           </div>
         </div>
       </div>
+      <div class="col-md-6">
+        <div class="form-group">
+          <label for="month_year">Bulan (Opsional)</label>
+          <select name="month_year" class="form-control" data-plugin="select_hrm">
+            <option value="" <?php if (empty($result['month_year'])): ?> selected <?php endif; ?>>-- Semua Bulan (Rutin) --</option>
+            <option value="januari" <?php if ($result['month_year'] === 'januari'): ?> selected <?php endif; ?>><?= lang('potongan.januari'); ?></option>
+            <option value="februari" <?php if ($result['month_year'] === 'februari'): ?> selected <?php endif; ?>><?= lang('potongan.februari'); ?></option>
+            <option value="maret" <?php if ($result['month_year'] === 'maret'): ?> selected <?php endif; ?>><?= lang('potongan.maret'); ?></option>
+            <option value="april" <?php if ($result['month_year'] === 'april'): ?> selected <?php endif; ?>><?= lang('potongan.april'); ?></option>
+            <option value="mei" <?php if ($result['month_year'] === 'mei'): ?> selected <?php endif; ?>><?= lang('potongan.mei'); ?></option>
+            <option value="juni" <?php if ($result['month_year'] === 'juni'): ?> selected <?php endif; ?>><?= lang('potongan.juni'); ?></option>
+            <option value="juli" <?php if ($result['month_year'] === 'juli'): ?> selected <?php endif; ?>><?= lang('potongan.juli'); ?></option>
+            <option value="agustus" <?php if ($result['month_year'] === 'agustus'): ?> selected <?php endif; ?>><?= lang('potongan.agustus'); ?></option>
+            <option value="september" <?php if ($result['month_year'] === 'september'): ?> selected <?php endif; ?>><?= lang('potongan.september'); ?></option>
+            <option value="oktober" <?php if ($result['month_year'] === 'oktober'): ?> selected <?php endif; ?>><?= lang('potongan.oktober'); ?></option>
+            <option value="november" <?php if ($result['month_year'] === 'november'): ?> selected <?php endif; ?>><?= lang('potongan.november'); ?></option>
+            <option value="desember" <?php if ($result['month_year'] === 'desember'): ?> selected <?php endif; ?>><?= lang('potongan.desember'); ?></option>
+          </select>
+        </div>
+      </div>
     </div>
   </div>
   <div class="modal-footer">
@@ -516,6 +536,26 @@ if ($request->getGet('data') === 'user_allowance' && $request->getGet('field_id'
               </span></div>
             <input class="form-control" placeholder="<?= lang('Invoices.xin_amount'); ?>" name="contract_amount" type="text" value="<?= $result['contract_amount']; ?>">
           </div>
+        </div>
+      </div>
+      <div class="col-md-6">
+        <div class="form-group">
+          <label for="month_year">Bulan (Opsional)</label>
+          <select name="month_year" class="form-control" data-plugin="select_hrm">
+            <option value="" <?php if (empty($result['month_year'])): ?> selected <?php endif; ?>>-- Semua Bulan (Rutin) --</option>
+            <option value="januari" <?php if ($result['month_year'] === 'januari'): ?> selected <?php endif; ?>><?= lang('potongan.januari'); ?></option>
+            <option value="februari" <?php if ($result['month_year'] === 'februari'): ?> selected <?php endif; ?>><?= lang('potongan.februari'); ?></option>
+            <option value="maret" <?php if ($result['month_year'] === 'maret'): ?> selected <?php endif; ?>><?= lang('potongan.maret'); ?></option>
+            <option value="april" <?php if ($result['month_year'] === 'april'): ?> selected <?php endif; ?>><?= lang('potongan.april'); ?></option>
+            <option value="mei" <?php if ($result['month_year'] === 'mei'): ?> selected <?php endif; ?>><?= lang('potongan.mei'); ?></option>
+            <option value="juni" <?php if ($result['month_year'] === 'juni'): ?> selected <?php endif; ?>><?= lang('potongan.juni'); ?></option>
+            <option value="juli" <?php if ($result['month_year'] === 'juli'): ?> selected <?php endif; ?>><?= lang('potongan.juli'); ?></option>
+            <option value="agustus" <?php if ($result['month_year'] === 'agustus'): ?> selected <?php endif; ?>><?= lang('potongan.agustus'); ?></option>
+            <option value="september" <?php if ($result['month_year'] === 'september'): ?> selected <?php endif; ?>><?= lang('potongan.september'); ?></option>
+            <option value="oktober" <?php if ($result['month_year'] === 'oktober'): ?> selected <?php endif; ?>><?= lang('potongan.oktober'); ?></option>
+            <option value="november" <?php if ($result['month_year'] === 'november'): ?> selected <?php endif; ?>><?= lang('potongan.november'); ?></option>
+            <option value="desember" <?php if ($result['month_year'] === 'desember'): ?> selected <?php endif; ?>><?= lang('potongan.desember'); ?></option>
+          </select>
         </div>
       </div>
     </div>

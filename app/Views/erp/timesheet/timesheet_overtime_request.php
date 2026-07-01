@@ -83,6 +83,9 @@ $user_info = $UsersModel->where('user_id', $usession['sup_user_id'])->first();
                 <th><?= lang('Employees.xin_shift_in_time'); ?></th>
                 <th><?= lang('Employees.xin_shift_out_time'); ?></th>
                 <th><?= lang('Attendance.xin_overtime_thours'); ?></th>
+                <?php if ($user_info['user_type'] == 'company') { ?>
+                <th>Nominal Lembur</th>
+                <?php } ?>
                 <th><?= lang('Main.dashboard_xin_status'); ?></th>
               </tr>
             </thead>

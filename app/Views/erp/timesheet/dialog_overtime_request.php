@@ -275,6 +275,19 @@ $user_info = $UsersModel->where('user_id', $usession['sup_user_id'])->first();
             </div>
           </div>
         </div>
+        <?php if($user_info['user_type'] == 'company'){ ?>
+        <div class="row">
+          <div class="col-md-12">
+            <div class="form-group">
+              <label for="overtime_amount"><i class="feather icon-dollar-sign mr-1 text-primary"></i> Nominal Uang Lembur <small class="text-muted">(Opsional – otomatis masuk ke Allowances jika Accepted)</small></label>
+              <div class="input-group">
+                <div class="input-group-prepend"><span class="input-group-text">Rp</span></div>
+                <input class="form-control" id="overtime_amount_input" name="overtime_amount" type="text" placeholder="Contoh: 500.000" value="<?= $result['overtime_amount'] ? number_format((int)$result['overtime_amount'], 0, ',', '.') : ''; ?>">
+              </div>
+            </div>
+          </div>
+        </div>
+        <?php } ?>
       </div>
     </div>
   </div>
@@ -300,8 +313,15 @@ $(document).ready(function(){
 	});
   	$('[data-plugin="select_hrm"]').select2($(this).attr('data-options'));
 	$('[data-plugin="select_hrm"]').select2({ width:'100%' });
-	/* Edit Attendance*/
+	/* Format nominal uang lembur with thousand separator */
+	$('#overtime_amount_input').on('input', function(){
+		var val = $(this).val().replace(/\D/g, '');
+		$(this).val(val.replace(/\B(?=(\d{3})+(?!\d))/g, '.'));
+	});
+	/* Edit Attendance: strip dots from nominal before submit */
 	$("#edit_attendance").submit(function(e){
+		var rawVal = $('#overtime_amount_input').val().replace(/\./g, '');
+		$('#overtime_amount_input').val(rawVal);
 	
 	/*Form Submit*/
 	e.preventDefault();

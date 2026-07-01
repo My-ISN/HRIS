@@ -32,6 +32,7 @@ use App\Models\ShiftModel;
 use App\Models\TimesheetModel;
 use App\Models\StaffdetailsModel;
 use App\Models\OvertimerequestModel;
+use App\Models\ContractModel;
 
 class Timesheet extends BaseController
 {
@@ -1038,14 +1039,19 @@ class Timesheet extends BaseController
 					<div class="overlay-edit">
 						' . $combhr . '
 					</div>';
-			$data[] = array(
-				$ifname,
-				$attendance_date,
-				$fclckIn,
-				$fclckOut,
-				$r['total_hours'],
-				$status
-			);
+			// nominal lembur — hanya tampil untuk company (admin)
+			$nominal = '';
+			if ($user_info['user_type'] == 'company') {
+				$nominal = $r['overtime_amount'] > 0
+					? '<span class="badge badge-light-primary">Rp ' . number_format((int)$r['overtime_amount'], 0, ',', '.') . '</span>'
+					: '<span class="text-muted">-</span>';
+			}
+			$row = [$ifname, $attendance_date, $fclckIn, $fclckOut, $r['total_hours']];
+			if ($user_info['user_type'] == 'company') {
+				$row[] = $nominal;
+			}
+			$row[] = $status;
+			$data[] = $row;
 		}
 		$output = array(
 			"csrf_hash" => csrf_hash(),
@@ -1129,6 +1135,42 @@ class Timesheet extends BaseController
 					$total_work = '00:00';
 				}
 
+				$StaffdetailsModel = new \App\Models\StaffdetailsModel();
+				$ShiftModel = new \App\Models\ShiftModel();
+				$udetail = $StaffdetailsModel->where('user_id', $employee_id)->first();
+				$shift = $udetail ? $ShiftModel->where('office_shift_id', $udetail['office_shift_id'])->first() : null;
+				$day_key = strtolower(date('l', strtotime($attendance_date)));
+				
+				$late = '00:00';
+				if ($shift) {
+					$in_time = $shift[$day_key . '_in_time'] ?? null;
+					if ($in_time && $in_time !== '00:00:00') {
+						$office_ts = strtotime($attendance_date . ' ' . $in_time);
+						$in_ts     = strtotime($clock_in2);
+						if ($in_ts > $office_ts) {
+							$diff = $in_ts - $office_ts;
+							$late = floor($diff/3600).'h '.floor(($diff%3600)/60).'m';
+						}
+					}
+				}
+
+				$early = '00:00';
+				$overtime = '00:00';
+				if ($shift && !empty($clock_out)) {
+					$out_time = $shift[$day_key . '_out_time'] ?? null;
+					if ($out_time && $out_time !== '00:00:00') {
+						$office_ts = strtotime($attendance_date . ' ' . $out_time);
+						$out_ts    = strtotime($clock_out2);
+						if ($out_ts < $office_ts) {
+							$diff = $office_ts - $out_ts;
+							$early = floor($diff/3600).'h '.floor(($diff%3600)/60).'m';
+						} elseif ($out_ts > $office_ts) {
+							$diff = $out_ts - $office_ts;
+							$overtime = floor($diff/3600).'h '.floor(($diff%3600)/60).'m';
+						}
+					}
+				}
+
 				$data = [
 					'company_id' => $company_id,
 					'employee_id'  => $employee_id,
@@ -1142,12 +1184,12 @@ class Timesheet extends BaseController
 					'clock_in_longitude'  => 1,
 					'clock_out_latitude'  => 1,
 					'clock_out_longitude'  => 1,
-					'time_late'  => $clock_in2,
-					'early_leaving'  => $clock_out2,
-					'overtime' => $clock_out2,
+					'time_late'  => $late,
+					'early_leaving'  => $early,
+					'overtime' => $overtime,
 					'total_work'  => $total_work,
 					'total_rest'  => 0,
-					'attendance_status'  => 'Present',
+					'attendance_status'  => $late !== '00:00' ? 'Present (Late)' : 'Present',
 				];
 				$TimesheetModel = new TimesheetModel();
 				$result = $TimesheetModel->insert($data);
@@ -1341,17 +1383,53 @@ class Timesheet extends BaseController
 					$total_work = '00:00';
 				}
 
+				$StaffdetailsModel = new \App\Models\StaffdetailsModel();
+				$ShiftModel = new \App\Models\ShiftModel();
+				$udetail = $StaffdetailsModel->where('user_id', $employee_id)->first();
+				$shift = $udetail ? $ShiftModel->where('office_shift_id', $udetail['office_shift_id'])->first() : null;
+				$day_key = strtolower(date('l', strtotime($attendance_date)));
+				
+				$late = '00:00';
+				if ($shift) {
+					$in_time = $shift[$day_key . '_in_time'] ?? null;
+					if ($in_time && $in_time !== '00:00:00') {
+						$office_ts = strtotime($attendance_date . ' ' . $in_time);
+						$in_ts     = strtotime($clock_in2);
+						if ($in_ts > $office_ts) {
+							$diff = $in_ts - $office_ts;
+							$late = floor($diff/3600).'h '.floor(($diff%3600)/60).'m';
+						}
+					}
+				}
+
+				$early = '00:00';
+				$overtime = '00:00';
+				if ($shift && !empty($clock_out)) {
+					$out_time = $shift[$day_key . '_out_time'] ?? null;
+					if ($out_time && $out_time !== '00:00:00') {
+						$office_ts = strtotime($attendance_date . ' ' . $out_time);
+						$out_ts    = strtotime($clock_out2);
+						if ($out_ts < $office_ts) {
+							$diff = $office_ts - $out_ts;
+							$early = floor($diff/3600).'h '.floor(($diff%3600)/60).'m';
+						} elseif ($out_ts > $office_ts) {
+							$diff = $out_ts - $office_ts;
+							$overtime = floor($diff/3600).'h '.floor(($diff%3600)/60).'m';
+						}
+					}
+				}
+
 				$data = [
 					'company_id' => $company_id,
 					'employee_id'  => $employee_id,
 					'attendance_date'  => $attendance_date,
 					'clock_in'  => $clock_in2,
 					'clock_out'  => $clock_out2,
-					'time_late'  => $clock_in2,
-					'early_leaving'  => $clock_out2,
-					'overtime' => $clock_out2,
+					'time_late'  => $late,
+					'early_leaving'  => $early,
+					'overtime' => $overtime,
 					'total_work'  => $total_work,
-					'attendance_status'  => 'Present',
+					'attendance_status'  => $late !== '00:00' ? 'Present (Late)' : 'Present',
 				];
 				$TimesheetModel = new TimesheetModel();
 				$result = $TimesheetModel->update($id, $data);
@@ -1428,6 +1506,7 @@ class Timesheet extends BaseController
 				$clock_out = $this->request->getPost('clock_out_m', FILTER_SANITIZE_STRING);
 				$reason = $this->request->getPost('reason', FILTER_SANITIZE_STRING);
 				$status = $this->request->getPost('status', FILTER_SANITIZE_STRING);
+				$overtime_amount = (int) str_replace(['.', ','], ['', ''], $this->request->getPost('overtime_amount', FILTER_SANITIZE_STRING));
 				$id = udecode($this->request->getPost('token', FILTER_SANITIZE_STRING));
 				$UsersModel = new UsersModel();
 				$user_info = $UsersModel->where('user_id', $usession['sup_user_id'])->first();
@@ -1454,11 +1533,38 @@ class Timesheet extends BaseController
 					'clock_in'  => $clock_in2,
 					'clock_out'  => $clock_out2,
 					'total_hours'  => $total_work,
+					'overtime_amount' => $overtime_amount,
 					'request_reason'  => $reason,
 					'is_approved'  => $status
 				];
 				$OvertimerequestModel = new OvertimerequestModel();
 				$result = $OvertimerequestModel->update($id, $data);
+				// --- Auto-insert allowance when status is Accepted and amount > 0 ---
+				if ($result && (int)$status === 1 && $overtime_amount > 0 && $user_info['user_type'] == 'company') {
+					$ContractModel = new ContractModel();
+					$target_month = date('Y-m', strtotime($attendance_date));
+					$allowance_title = 'Uang Lembur (' . $attendance_date . ')';
+					// Prevent duplicate: cek apakah allowance dgn judul & user yg sama di bulan tsb sudah ada
+					$existing = $ContractModel
+						->where('user_id', $employee_id)
+						->where('salay_type', 'allowances')
+						->where('option_title', $allowance_title)
+						->where('month_year', $target_month)
+						->first();
+					if (!$existing) {
+						$ContractModel->insert([
+							'user_id'            => $employee_id,
+							'salay_type'         => 'allowances',
+							'contract_tax_option'=> 1,
+							'is_fixed'           => 1,
+							'option_title'       => $allowance_title,
+							'month_year'         => $target_month,
+							'contract_amount'    => $overtime_amount,
+							'created_at'         => date('Y-m-d H:i:s')
+						]);
+					}
+				}
+				// ---------------------------------------------------------------
 				$Return['csrf_hash'] = csrf_hash();
 				if ($result == TRUE) {
 					$Return['result'] = lang('Success.ci_overtime_updated_msg');

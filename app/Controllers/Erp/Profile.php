@@ -949,6 +949,7 @@ class Profile extends BaseController
 				$r['contract_amount'],
 				$contract_tax_option,
 				$is_fixed,
+				ucfirst($r['month_year'] ?: '-'),
 			);
 		}
 		$output = array(
@@ -1083,6 +1084,7 @@ class Profile extends BaseController
 				$r['contract_amount'],
 				$contract_tax_option,
 				$is_fixed,
+				ucfirst($r['month_year'] ?: '-'),
 			);
 		}
 		$output = array(

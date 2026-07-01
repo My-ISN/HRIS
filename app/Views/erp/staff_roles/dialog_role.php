@@ -945,6 +945,64 @@ if (!empty($field_id)) {
 						},
 					]
 				},
+				//Hutang
+				{
+					id: "",
+					class: "role-checkbox-modal custom-control-input input-light-primary",
+					text: "Hutang",
+					add_info: "",
+					check: "<?php if (isset($role_id)) {
+								if (in_array('hr_hutang', $role_resources_ids)): echo 'checked';
+								else: echo '';
+								endif;
+							} ?>",
+					value: "hr_hutang",
+					items: [{
+							id: "",
+							class: "role-checkbox-modal custom-control-input input-light-primary",
+							text: "<?= lang('Main.xin_role_enable'); ?>",
+							value: "hutang1",
+							check: "<?php if (isset($role_id)) {
+										if (in_array('hutang1', $role_resources_ids)): echo 'checked';
+										else: echo '';
+										endif;
+									} ?>",
+						},
+						{
+							id: "",
+							class: "role-checkbox-modal custom-control-input input-light-primary",
+							text: "<?= lang('Main.xin_add'); ?>",
+							value: "hutang2",
+							check: "<?php if (isset($role_id)) {
+										if (in_array('hutang2', $role_resources_ids)): echo 'checked';
+										else: echo '';
+										endif;
+									} ?>",
+						},
+						{
+							id: "",
+							class: "role-checkbox-modal custom-control-input input-light-primary",
+							text: "<?= lang('Main.xin_edit'); ?>",
+							value: "hutang3",
+							check: "<?php if (isset($role_id)) {
+										if (in_array('hutang3', $role_resources_ids)): echo 'checked';
+										else: echo '';
+										endif;
+									} ?>",
+						},
+						{
+							id: "",
+							class: "role-checkbox-modal custom-control-input input-light-primary",
+							text: "<?= lang('Main.xin_delete'); ?>",
+							value: "hutang4",
+							check: "<?php if (isset($role_id)) {
+										if (in_array('hutang4', $role_resources_ids)): echo 'checked';
+										else: echo '';
+										endif;
+									} ?>",
+						},
+					]
+				},
 				//Budget & Expenses
 				{
 					id: "",
