@@ -1753,7 +1753,7 @@ $_pfp_fb  = 'https://ui-avatars.com/api/?name=' . urlencode($result['first_name'
                             <span class="text-danger">*</span></label>
                           <?php
                           $current_bank = strtolower($employee_detail['bank_name'] ?? '');
-                          $known_banks = ['bca', 'mandiri', 'bni', 'bri', 'bsi', 'bsm', 'bank syariah indonesia', 'cimb', 'cimb niaga', 'niaga', 'permata', 'danamon', 'muamalat', 'bank jago', 'jago', 'artos', 'btpn', 'jenius', 'bank neo commerce', 'neo', 'bby', 'seabank', 'sea', 'gopay', 'ovo', 'shopeepay', 'dana', 'linkaja'];
+                          $known_banks = ['bca', 'mandiri', 'bni', 'bri', 'bsi', 'bsm', 'bank syariah indonesia', 'cimb', 'cimb niaga', 'niaga', 'permata', 'danamon', 'muamalat', 'bank jago syariah', 'jago syariah', 'artos_syr', 'bank jago', 'jago', 'artos', 'btpn', 'jenius', 'bank neo commerce', 'neo', 'bby', 'seabank', 'sea', 'gopay', 'ovo', 'shopeepay', 'dana', 'linkaja'];
                           $is_known = in_array($current_bank, $known_banks) || empty($current_bank);
                           ?>
                           <select class="form-control" name="bank_name">
@@ -1768,6 +1768,7 @@ $_pfp_fb  = 'https://ui-avatars.com/api/?name=' . urlencode($result['first_name'
                               <option value="Danamon" <?= $current_bank === 'danamon' ? 'selected' : ''; ?>>Danamon</option>
                               <option value="Muamalat" <?= $current_bank === 'muamalat' ? 'selected' : ''; ?>>Muamalat</option>
                               <option value="Bank Jago" <?= in_array($current_bank, ['bank jago', 'jago', 'artos']) ? 'selected' : ''; ?>>Bank Jago</option>
+                              <option value="Bank Jago Syariah" <?= in_array($current_bank, ['bank jago syariah', 'jago syariah', 'artos_syr', 'artos syariah']) ? 'selected' : ''; ?>>Bank Jago Syariah</option>
                               <option value="BTPN" <?= in_array($current_bank, ['btpn', 'jenius']) ? 'selected' : ''; ?>>BTPN / Jenius</option>
                               <option value="Bank Neo Commerce" <?= in_array($current_bank, ['bank neo commerce', 'neo', 'bby']) ? 'selected' : ''; ?>>Bank Neo Commerce</option>
                               <option value="SeaBank" <?= in_array($current_bank, ['seabank', 'sea']) ? 'selected' : ''; ?>>SeaBank</option>

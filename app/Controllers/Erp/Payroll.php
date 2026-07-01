@@ -1094,11 +1094,6 @@ class Payroll extends BaseController {
 	} 
 	public function add_pay_monthly() {
         
-        $Return = array('result'=>'', 'error'=>'Fitur pembayaran gaji sedang dinonaktifkan sementara (ERP). Silakan hubungi admin.', 'csrf_hash'=>csrf_hash());
-        header('Content-Type: application/json');
-        echo json_encode($Return);
-        exit;
-
         $validation =  \Config\Services::validation();
         $session = \Config\Services::session();
         $request = \Config\Services::request();
@@ -1192,35 +1187,20 @@ class Payroll extends BaseController {
             $optional_deductions_amount = 0;
             foreach($optional_deductions as $sl) { $optional_deductions_amount += $sl['contract_amount']; }
 
-            // [Uang Makan — hitung dari ci_timesheet bulan ini]
+            // [Office Shift & Attendance & Uang Makan & Potongan Absensi]
             $UANG_MAKAN_PER_HARI = 20000;
+            $POTONGAN_PER_HARI_ALPHA = 70000;
             $db_meal = \Config\Database::connect();
             $salary_month_date = date('Y-m', strtotime($salary_month));
             $meal_month_start  = $salary_month_date . '-01';
             $meal_month_end    = date('Y-m-t', strtotime($meal_month_start));
-            $meal_row = $db_meal->query(
-                "SELECT COUNT(DISTINCT attendance_date) as hari_hadir FROM ci_timesheet
-                 WHERE employee_id = ? AND attendance_date BETWEEN ? AND ?
-                 AND (
-                     (clock_in  IS NOT NULL AND clock_in  != '') OR
-                     (clock_out IS NOT NULL AND clock_out != '')
-                 )",
-                [$id, $meal_month_start, $meal_month_end]
-            )->getRow();
-            $hari_hadir        = $meal_row ? (int)$meal_row->hari_hadir : 0;
-            $uang_makan_total  = $hari_hadir * $UANG_MAKAN_PER_HARI;
 
-            // Tambahkan uang makan ke total allowances
-            $allowance_amount += $uang_makan_total;
-
-            // [Potongan Absensi — hari tidak masuk berdasarkan jadwal Office Shift]
-            // Sumber jadwal: ci_office_shifts (via staff_details.office_shift_id)
-            // Sumber aktual: ci_timesheet (clock_in / clock_out)
-            $POTONGAN_PER_HARI_ALPHA = 70000;
             $hari_kerja_wajib = 0;
             $hari_tidak_masuk = 0;
             $potongan_absensi_total = 0;
             $shift_belum_diset = true;
+            $hari_hadir = 0;
+            $absent_dates_str = '';
 
             $day_field_map = [
                 'Monday'    => ['monday_in_time', 'monday_out_time'],
@@ -1232,8 +1212,28 @@ class Payroll extends BaseController {
                 'Sunday'    => ['sunday_in_time', 'sunday_out_time'],
             ];
 
+            // Ambil tanggal merah / hari libur dari calendar
+            $HolidaysModel = new \App\Models\HolidaysModel();
+            $logged_in_user = $UsersModel->where('user_id', $usession['sup_user_id'])->first();
+            $emp_company_id = ($logged_in_user['user_type'] == 'staff') ? $logged_in_user['company_id'] : $usession['sup_user_id'];
+            $holidays = $HolidaysModel->where('company_id', $emp_company_id)
+                                       ->where('is_publish', 1)
+                                       ->where('start_date <=', $meal_month_end)
+                                       ->where('end_date >=', $meal_month_start)
+                                       ->findAll();
+            $holiday_dates = [];
+            foreach ($holidays as $h) {
+                $h_period = new \DatePeriod(
+                    new \DateTime($h['start_date']),
+                    new \DateInterval('P1D'),
+                    (new \DateTime($h['end_date']))->modify('+1 day')
+                );
+                foreach ($h_period as $h_dt) {
+                    $holiday_dates[] = $h_dt->format('Y-m-d');
+                }
+            }
+
             $office_shift_id = $user_detail['office_shift_id'] ?? null;
-            $absent_dates_str = '';
             if (!empty($office_shift_id)) {
                 $db_shift = \Config\Database::connect();
                 $shift_row = $db_shift->table('ci_office_shifts')
@@ -1252,14 +1252,16 @@ class Payroll extends BaseController {
                         $day_name = $dt->format('l');
                         [$in_field, $out_field] = $day_field_map[$day_name];
                         if (!empty($shift_row[$in_field]) && !empty($shift_row[$out_field])) {
+                            $date_str = $dt->format('Y-m-d');
+                            if (in_array($date_str, $holiday_dates)) {
+                                continue; // Tanggal merah, lewati
+                            }
                             $hari_kerja_wajib++;
-                            $jadwal_per_tanggal[$dt->format('Y-m-d')] = true;
+                            $jadwal_per_tanggal[$date_str] = true;
                         }
                     }
-                    $hari_tidak_masuk = max(0, $hari_kerja_wajib - $hari_hadir);
-                    $potongan_absensi_total = $hari_tidak_masuk * $POTONGAN_PER_HARI_ALPHA;
 
-                    // Hitung tanggal tidak masuk
+                    // Ambil record timesheet
                     $att_rows = $db_shift->table('ci_timesheet')
                         ->where('employee_id', $id)
                         ->where('attendance_date >=', $meal_month_start)
@@ -1268,28 +1270,41 @@ class Payroll extends BaseController {
                     
                     $present_dates = [];
                     foreach ($att_rows as $att) {
-                        if (!empty($att['clock_in']) || !empty($att['clock_out'])) {
-                            $present_dates[] = $att['attendance_date'];
+                        $tgl = $att['attendance_date'];
+                        if (isset($jadwal_per_tanggal[$tgl])) {
+                            if (!empty($att['clock_in']) || !empty($att['clock_out'])) {
+                                $hari_hadir++;
+                                $present_dates[] = $tgl;
+                            }
                         }
                     }
-                    
-                    $absent_dates = [];
-                    foreach (array_keys($jadwal_per_tanggal) as $scheduled_date) {
-                        if (!in_array($scheduled_date, $present_dates)) {
-                            $absent_dates[] = $scheduled_date;
+
+                    if ($hari_kerja_wajib > 0) {
+                        $hari_tidak_masuk = max(0, $hari_kerja_wajib - $hari_hadir);
+                        $potongan_absensi_total = $hari_tidak_masuk * $POTONGAN_PER_HARI_ALPHA;
+
+                        $absent_dates = [];
+                        foreach (array_keys($jadwal_per_tanggal) as $scheduled_date) {
+                            if (!in_array($scheduled_date, $present_dates)) {
+                                $absent_dates[] = $scheduled_date;
+                            }
                         }
-                    }
-                    sort($absent_dates);
-                    
-                    $formatted_absent_dates = [];
-                    foreach ($absent_dates as $ad) {
-                        $formatted_absent_dates[] = date('j', strtotime($ad));
-                    }
-                    if (count($formatted_absent_dates) > 0) {
-                        $absent_dates_str = 'tgl ' . implode(', ', $formatted_absent_dates);
+                        sort($absent_dates);
+                        
+                        $formatted_absent_dates = [];
+                        foreach ($absent_dates as $ad) {
+                            $formatted_absent_dates[] = date('j', strtotime($ad));
+                        }
+                        if (count($formatted_absent_dates) > 0) {
+                            $absent_dates_str = 'tgl ' . implode(', ', $formatted_absent_dates);
+                        }
                     }
                 }
             }
+
+            // Hitung Uang Makan & Update Allowance
+            $uang_makan_total = $hari_hadir * $UANG_MAKAN_PER_HARI;
+            $allowance_amount += $uang_makan_total;
 
             if ($shift_belum_diset) {
                 $Return['error'] = 'Gagal: Office Shift belum diset untuk karyawan ini. Mohon lengkapi Office Shift terlebih dahulu sebelum membuat slip gaji.';
@@ -1466,6 +1481,13 @@ class Payroll extends BaseController {
                             $this->sendWablasMessage($staff_phone, $wa_message);
                         } else {
                             log_message('error', 'CRITICAL: sendWablasMessage function is missing!');
+                        }
+
+                        if (method_exists($this, 'sendWablasDocument')) {
+                            $documentUrl = base_url('payroll/pdf/' . uencode($payroll_id));
+                            $this->sendWablasDocument($staff_phone, $documentUrl);
+                        } else {
+                            log_message('error', 'CRITICAL: sendWablasDocument function is missing!');
                         }
                     }
                 } catch (\Throwable $e) {
@@ -1721,25 +1743,30 @@ class Payroll extends BaseController {
 		}
 	}
 
-	 /*
-     * Helper to send WhatsApp via Wablas (FIXED: Added SSL Bypass & Timeout)
-     */
-   /**
-     * Helper to send WhatsApp via Wablas (DEBUG VERSION)
-     */
     private function sendWablasMessage($phone, $message)
     {
-        // 1. Formatting Logic (Exact match to your working broadcast_denda.php)
         $phone = preg_replace('/\D/', '', $phone);
         if (substr($phone, 0, 2) != '62') {
             $phone = '62' . ltrim($phone, '0');
         }
 
-        // 2. Configuration
-        $url   = 'https://sby.wablas.com/api/send-message';
-        $token = 'Iu1IqPOmzszT4MGrlgrsz4S6UbCkR1R603UD8hxT23Qz5CPe7XmiguS'; // <--- PASTE YOUR REAL TOKEN HERE
+        // Load config from bot_config.json
+        $configPath = FCPATH . '../../bot/bot_config.json';
+        $cfg = [];
+        if (file_exists($configPath)) {
+            $content = file_get_contents($configPath);
+            $cfg = json_decode($content, true) ?: [];
+        }
 
-        // 3. Send using curl
+        $token = trim($cfg['wablas_token'] ?? '');
+        $baseUrl = rtrim($cfg['wablas_url'] ?? 'https://sby.wablas.com', '/');
+        $url = $baseUrl . '/api/send-message';
+
+        if (empty($token)) {
+            log_message('error', 'Wablas: Token is empty');
+            return false;
+        }
+
         $curl = curl_init();
         curl_setopt_array($curl, [
             CURLOPT_URL => $url,
@@ -1750,8 +1777,6 @@ class Payroll extends BaseController {
                 'message' => $message
             ]),
             CURLOPT_HTTPHEADER => ["Authorization: $token"],
-            
-            // Safety settings
             CURLOPT_SSL_VERIFYHOST => 0,
             CURLOPT_SSL_VERIFYPEER => 0,
             CURLOPT_CONNECTTIMEOUT => 15,
@@ -1760,19 +1785,123 @@ class Payroll extends BaseController {
 
         $result = curl_exec($curl);
         $err = curl_error($curl);
-        $http_code = curl_getinfo($curl, CURLINFO_HTTP_CODE);
         curl_close($curl);
 
-        // DEBUG: Return the specific error
         if ($err) {
-            return "CURL Error: $err";
-        }
-        
-        // If Wablas says it's not 200 OK (e.g. 401 Unauthorized)
-        if ($http_code != 200) {
-            return "HTTP Error $http_code: $result";
+            log_message('error', "Wablas Message CURL Error: $err");
+            return false;
         }
 
-        return $result; // Returns the JSON string from Wablas (e.g., {"status":true...})
+        return $result;
+    }
+
+    private function sendWablasDocument($phone, $documentUrl)
+    {
+        $phone = preg_replace('/\D/', '', $phone);
+        if (substr($phone, 0, 2) != '62') {
+            $phone = '62' . ltrim($phone, '0');
+        }
+
+        // Load config from bot_config.json
+        $configPath = FCPATH . '../../bot/bot_config.json';
+        $cfg = [];
+        if (file_exists($configPath)) {
+            $content = file_get_contents($configPath);
+            $cfg = json_decode($content, true) ?: [];
+        }
+
+        $token = trim($cfg['wablas_token'] ?? '');
+        $baseUrl = rtrim($cfg['wablas_url'] ?? 'https://sby.wablas.com', '/');
+        $url = $baseUrl . '/api/send-document';
+
+        if (empty($token)) {
+            log_message('error', 'Wablas: Token is empty');
+            return false;
+        }
+
+        $curl = curl_init();
+        curl_setopt_array($curl, [
+            CURLOPT_URL => $url,
+            CURLOPT_RETURNTRANSFER => true,
+            CURLOPT_POST => true,
+            CURLOPT_POSTFIELDS => http_build_query([
+                'phone' => $phone,
+                'document' => $documentUrl
+            ]),
+            CURLOPT_HTTPHEADER => ["Authorization: $token"],
+            CURLOPT_SSL_VERIFYHOST => 0,
+            CURLOPT_SSL_VERIFYPEER => 0,
+            CURLOPT_CONNECTTIMEOUT => 15,
+            CURLOPT_TIMEOUT => 15
+        ]);
+
+        $result = curl_exec($curl);
+        $err = curl_error($curl);
+        curl_close($curl);
+
+        if ($err) {
+            log_message('error', "Wablas Document CURL Error: $err");
+            return false;
+        }
+
+        return $result;
+    }
+
+    public function download_payslip_public($encoded_id)
+    {
+        $RolesModel = new \App\Models\RolesModel();
+        $UsersModel = new \App\Models\UsersModel();
+        $SystemModel = new \App\Models\SystemModel();
+        $PayrollModel = new \App\Models\PayrollModel();
+        $ContractModel = new \App\Models\ContractModel();
+        $ConstantsModel = new \App\Models\ConstantsModel();
+        $DepartmentModel = new \App\Models\DepartmentModel();
+        $DesignationModel = new \App\Models\DesignationModel();
+        $StaffdetailsModel = new \App\Models\StaffdetailsModel();
+        $PayallowancesModel = new \App\Models\PayallowancesModel();
+        $PaycommissionsModel = new \App\Models\PaycommissionsModel();
+        $PayotherpaymentsModel = new \App\Models\PayotherpaymentsModel();
+        $PaystatutorydeductionsModel = new \App\Models\PaystatutorydeductionsModel();
+        $EmployeeOptionalDeductionsModel = new \App\Models\EmployeeOptionalDeductionsModel();
+
+        $payslip_id = udecode($encoded_id);
+        $payslip_data = $PayrollModel->where('payslip_id', $payslip_id)->first();
+        if (!$payslip_data) {
+            return "Payslip tidak ditemukan.";
+        }
+
+        $user_data = $UsersModel->where('user_id', $payslip_data['staff_id'])->first();
+        if (!$user_data) {
+            return "Karyawan tidak ditemukan.";
+        }
+
+        $data = [
+            'is_pdf' => true,
+            'title' => 'Payslip',
+            'path_url' => 'payroll',
+            'breadcrumbs' => 'Payslip'
+        ];
+
+        $html = view('erp/payroll/erp_payroll_view', $data);
+
+        if (ob_get_length()) {
+            ob_clean();
+        }
+
+        $mpdf = new \Mpdf\Mpdf([
+            'tempDir' => WRITEPATH . 'cache',
+            'margin_left' => 10,
+            'margin_right' => 10,
+            'margin_top' => 10,
+            'margin_bottom' => 10,
+            'format' => 'A4'
+        ]);
+
+        $mpdf->SetTitle('Payslip-' . $payslip_data['payslip_key']);
+        $mpdf->WriteHTML($html);
+
+        return $this->response->setHeader('Content-Type', 'application/pdf')
+                              ->setHeader('Content-Disposition', 'inline; filename="Payslip-'.$payslip_data['payslip_key'].'.pdf"')
+                              ->setBody($mpdf->Output('', 'S'));
     }
 }

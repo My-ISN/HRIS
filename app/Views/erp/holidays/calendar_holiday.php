@@ -54,6 +54,12 @@ $user_info = $UsersModel->where('user_id', $usession['sup_user_id'])->first();
         </div>
       </div>
       <div class="col-xl-10 col-md-12">
+        <div class="d-flex justify-content-end align-items-center mb-3 flex-wrap" style="gap: 8px;">
+          <label class="m-0 text-muted" style="font-size: 13px; font-weight: 500;">
+            <i class="feather icon-search mr-1 text-primary"></i> Cari Tanggal:
+          </label>
+          <input type="date" id="calendarSearchDate" class="form-control" style="width: 170px; border-radius: 8px; display: inline-block; padding: 6px 12px; font-size: 13px; border: 1.5px solid #e2e8f0; outline: none; height: 35px;" />
+        </div>
         <div id='calendar_hr'></div>
       </div>
     </div>

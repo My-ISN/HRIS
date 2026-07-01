@@ -35,9 +35,13 @@ $request    = \Config\Services::request();
 
 $segment_id = $request->uri->getSegment(3);
 $payslip_id = udecode($segment_id);
-$user_info  = $UsersModel->where('user_id', $usession['sup_user_id'])->first();
+if ($usession && isset($usession['sup_user_id'])) {
+    $user_info  = $UsersModel->where('user_id', $usession['sup_user_id'])->first();
+} else {
+    $user_info = null;
+}
 
-if ($user_info['user_type'] == 'staff') {
+if ($user_info && $user_info['user_type'] == 'staff') {
     $payslip_data = $PayrollModel->where('company_id', $user_info['company_id'])->where('payslip_id', $payslip_id)->first();
     $user_data    = $UsersModel->where('company_id', $user_info['company_id'])->where('user_id', $payslip_data['staff_id'])->first();
     if ($user_data) {
@@ -49,14 +53,19 @@ if ($user_info['user_type'] == 'staff') {
         $designation_name = '--'; $date_of_joining = '--';
     }
 } else {
-    $payslip_data = $PayrollModel->where('company_id', $usession['sup_user_id'])->where('payslip_id', $payslip_id)->first();
-    $user_data    = $UsersModel->where('company_id', $usession['sup_user_id'])->where('user_id', $payslip_data['staff_id'])->first();
-    if ($user_data) {
-        $employee_detail  = $StaffdetailsModel->where('user_id', $user_data['user_id'])->first();
-        $idesignations    = $DesignationModel->where('company_id', $usession['sup_user_id'])->where('designation_id', $employee_detail['designation_id'])->first();
-        $designation_name = $idesignations['designation_name'];
-        $date_of_joining  = $employee_detail['date_of_joining'];
+    $payslip_data = $PayrollModel->where('payslip_id', $payslip_id)->first();
+    if ($payslip_data) {
+        $user_data    = $UsersModel->where('user_id', $payslip_data['staff_id'])->first();
+        if ($user_data) {
+            $employee_detail  = $StaffdetailsModel->where('user_id', $user_data['user_id'])->first();
+            $idesignations    = $DesignationModel->where('company_id', $payslip_data['company_id'])->where('designation_id', $employee_detail['designation_id'])->first();
+            $designation_name = $idesignations ? $idesignations['designation_name'] : '--';
+            $date_of_joining  = $employee_detail['date_of_joining'] ?? '--';
+        } else {
+            $designation_name = '--'; $date_of_joining = '--';
+        }
     } else {
+        $user_data = null;
         $designation_name = '--'; $date_of_joining = '--';
     }
 }
@@ -375,7 +384,16 @@ $period_label = ($bulan_id[$period_parts[1] ?? ''] ?? '') . ' ' . ($period_parts
         <div>
           <?php if ($ci_erp_settings['other_logo']): ?>
           <div class="slip-logo mb-3">
-            <img src="<?= base_url() ?>/uploads/logo/other/<?= $ci_erp_settings['other_logo'] ?>" alt="Logo">
+            <?php 
+            $_logo_src = base_url() . '/uploads/logo/other/' . $ci_erp_settings['other_logo'];
+            if (isset($is_pdf) && $is_pdf) {
+                $_logo_path = FCPATH . 'uploads/logo/other/' . $ci_erp_settings['other_logo'];
+                if (file_exists($_logo_path)) {
+                    $_logo_src = $_logo_path;
+                }
+            }
+            ?>
+            <img src="<?= $_logo_src ?>" alt="Logo">
           </div>
           <?php else: ?>
           <div class="slip-logo-text mb-3"><?= esc($ci_erp_settings['application_name'] ?? 'HRIS') ?></div>
@@ -572,6 +590,7 @@ $period_label = ($bulan_id[$period_parts[1] ?? ''] ?? '') . ' ' . ($period_parts
 
   </div><!-- /#printTable -->
 
+  <?php if (!isset($is_pdf) || !$is_pdf): ?>
   <!-- ═══ ACTION BUTTONS ══════════════════════════════════════════ -->
   <div class="slip-actions d-print-none">
     <button type="button" class="btn btn-primary waves-effect waves-light"
@@ -583,5 +602,6 @@ $period_label = ($bulan_id[$period_parts[1] ?? ''] ?? '') . ' ' . ($period_parts
       <i class="feather icon-arrow-left mr-2"></i><?= lang('Main.xin_cancel') ?>
     </button>
   </div>
+  <?php endif; ?>
 
 </div><!-- /#slip-wrap -->

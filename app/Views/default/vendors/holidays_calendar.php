@@ -129,6 +129,14 @@ $(document).ready(function(){
 
 	});
 
+	// Go to date on search input change
+	$('#calendarSearchDate').on('change', function() {
+		var selectedDate = $(this).val();
+		if (selectedDate) {
+			$('#calendar_hr').fullCalendar('gotoDate', selectedDate);
+		}
+	});
+
 
 });
 </script>

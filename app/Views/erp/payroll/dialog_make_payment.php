@@ -132,40 +132,12 @@ $field_id = $request->getGet('field_id'); // Ensure this variable exists
       $meal_month     = date('Y-m', strtotime(udecode($payment_date)));
       $meal_month_start = $meal_month . '-01';
       $meal_month_end   = date('Y-m-t', strtotime($meal_month_start));
-      $meal_row = $db_meal->query(
-          "SELECT COUNT(DISTINCT attendance_date) as hari_hadir FROM ci_timesheet
-           WHERE employee_id = ? AND attendance_date BETWEEN ? AND ?
-           AND (
-               (clock_in  IS NOT NULL AND clock_in  != '') OR
-               (clock_out IS NOT NULL AND clock_out != '')
-           )",
-          [$user_id, $meal_month_start, $meal_month_end]
-      )->getRow();
-      $hari_hadir       = $meal_row ? (int)$meal_row->hari_hadir : 0;
-      $uang_makan_total = $hari_hadir * $UANG_MAKAN_PER_HARI;
-      $allowance_amount += $uang_makan_total;
 
       // [Rekap Absensi — Telat Masuk, Pulang Cepat, Telat Istirahat, Tidak Masuk]
       // Sumber jadwal: ci_office_shifts (via staff_details.office_shift_id)
       // Sumber aktual: ci_timesheet (clock_in, clock_out, break_out, break_in)
       $POTONGAN_PER_HARI_ALPHA = 70000;
       $DURASI_ISTIRAHAT_NORMAL_MENIT = 60;
-
-      $attendance_recap = [
-          'shift_ready'        => false,
-          'shift_name'         => '',
-          'hari_kerja_wajib'   => 0,
-          'hari_hadir'         => $hari_hadir,
-          'hari_tidak_masuk'   => 0,
-          'telat_menit'        => 0,
-          'telat_count'        => 0,
-          'pulang_cepat_menit' => 0,
-          'pulang_cepat_count' => 0,
-          'telat_istirahat_menit' => 0,
-          'telat_istirahat_count' => 0,
-          'absent_dates_str'   => '',
-      ];
-      $potongan_absensi_total = 0;
 
       $day_field_map = [
           'Monday'    => ['monday_in_time', 'monday_out_time'],
@@ -177,6 +149,26 @@ $field_id = $request->getGet('field_id'); // Ensure this variable exists
           'Sunday'    => ['sunday_in_time', 'sunday_out_time'],
       ];
 
+      $HolidaysModel = new \App\Models\HolidaysModel();
+      $logged_in_user = $UsersModel->where('user_id', $usession['sup_user_id'])->first();
+      $emp_company_id = ($logged_in_user['user_type'] == 'staff') ? $logged_in_user['company_id'] : $usession['sup_user_id'];
+      $holidays = $HolidaysModel->where('company_id', $emp_company_id)
+                                 ->where('is_publish', 1)
+                                 ->where('start_date <=', $meal_month_end)
+                                 ->where('end_date >=', $meal_month_start)
+                                 ->findAll();
+      $holiday_dates = [];
+      foreach ($holidays as $h) {
+          $h_period = new \DatePeriod(
+              new \DateTime($h['start_date']),
+              new \DateInterval('P1D'),
+              (new \DateTime($h['end_date']))->modify('+1 day')
+          );
+          foreach ($h_period as $h_dt) {
+              $holiday_dates[] = $h_dt->format('Y-m-d');
+          }
+      }
+
       $office_shift_id = $user_detail['office_shift_id'] ?? null;
       $shift_row = null;
       if (!empty($office_shift_id)) {
@@ -186,42 +178,85 @@ $field_id = $request->getGet('field_id'); // Ensure this variable exists
               ->get()->getRowArray();
       }
 
+      $hari_kerja_wajib = 0;
+      $jadwal_per_tanggal = [];
+      $shift_ready = false;
+      $shift_name = '';
+
       if ($shift_row) {
-          $attendance_recap['shift_ready'] = true;
-          $attendance_recap['shift_name']  = $shift_row['shift_name'];
+          $shift_ready = true;
+          $shift_name  = $shift_row['shift_name'];
 
           // 1. Hitung hari kerja wajib dalam bulan ini berdasarkan jadwal shift
-          $hari_kerja_wajib = 0;
           $period = new \DatePeriod(
               new \DateTime($meal_month_start),
               new \DateInterval('P1D'),
               (new \DateTime($meal_month_end))->modify('+1 day')
           );
-          $jadwal_per_tanggal = []; // tanggal => [in_time, out_time]
           foreach ($period as $dt) {
               $day_name = $dt->format('l'); // Monday, Tuesday, ...
               [$in_field, $out_field] = $day_field_map[$day_name];
               $in_time  = $shift_row[$in_field] ?? '';
               $out_time = $shift_row[$out_field] ?? '';
               if (!empty($in_time) && !empty($out_time)) {
+                  $date_str = $dt->format('Y-m-d');
+                  if (in_array($date_str, $holiday_dates)) {
+                      continue; // Tanggal merah, lewati
+                  }
                   $hari_kerja_wajib++;
-                  $jadwal_per_tanggal[$dt->format('Y-m-d')] = ['in' => $in_time, 'out' => $out_time];
+                  $jadwal_per_tanggal[$date_str] = ['in' => $in_time, 'out' => $out_time];
               }
           }
-          $attendance_recap['hari_kerja_wajib'] = $hari_kerja_wajib;
+      }
 
-          // 2. Tidak Masuk = hari kerja wajib - hari hadir aktual (tidak boleh negatif)
+      // 2. Ambil semua record absensi aktual bulan ini
+      $db_att = \Config\Database::connect();
+      $att_rows = $db_att->table('ci_timesheet')
+          ->where('employee_id', $user_id)
+          ->where('attendance_date >=', $meal_month_start)
+          ->where('attendance_date <=', $meal_month_end)
+          ->get()->getResultArray();
+
+      // 3. Hitung hari hadir (hanya pada hari kerja terjadwal)
+      $hari_hadir = 0;
+      $present_dates = [];
+      foreach ($att_rows as $att) {
+          $tgl = $att['attendance_date'];
+          if (isset($jadwal_per_tanggal[$tgl])) {
+              if (!empty($att['clock_in']) || !empty($att['clock_out'])) {
+                  $hari_hadir++;
+                  $present_dates[] = $tgl;
+              }
+          }
+      }
+
+      // Hitung uang makan total
+      $uang_makan_total = $hari_hadir * $UANG_MAKAN_PER_HARI;
+      $allowance_amount += $uang_makan_total;
+
+      // 4. Hitung rekap absensi & potongan
+      $hari_tidak_masuk = 0;
+      $potongan_absensi_total = 0;
+
+      $attendance_recap = [
+          'shift_ready'        => $shift_ready,
+          'shift_name'         => $shift_name,
+          'hari_kerja_wajib'   => $hari_kerja_wajib,
+          'hari_hadir'         => $hari_hadir,
+          'hari_tidak_masuk'   => 0,
+          'telat_menit'        => 0,
+          'telat_count'        => 0,
+          'pulang_cepat_menit' => 0,
+          'pulang_cepat_count' => 0,
+          'telat_istirahat_menit' => 0,
+          'telat_istirahat_count' => 0,
+          'absent_dates_str'   => '',
+      ];
+
+      if ($shift_ready && $hari_kerja_wajib > 0) {
           $hari_tidak_masuk = max(0, $hari_kerja_wajib - $hari_hadir);
           $attendance_recap['hari_tidak_masuk'] = $hari_tidak_masuk;
           $potongan_absensi_total = $hari_tidak_masuk * $POTONGAN_PER_HARI_ALPHA;
-
-          // 3. Ambil semua record absensi aktual bulan ini untuk hitung telat/cepat/istirahat
-          $db_att = \Config\Database::connect();
-          $att_rows = $db_att->table('ci_timesheet')
-              ->where('employee_id', $user_id)
-              ->where('attendance_date >=', $meal_month_start)
-              ->where('attendance_date <=', $meal_month_end)
-              ->get()->getResultArray();
 
           foreach ($att_rows as $att) {
               $tgl = $att['attendance_date'];
@@ -270,13 +305,7 @@ $field_id = $request->getGet('field_id'); // Ensure this variable exists
               }
           }
 
-          // 4. Hitung tanggal tidak masuk
-          $present_dates = [];
-          foreach ($att_rows as $att) {
-              if (!empty($att['clock_in']) || !empty($att['clock_out'])) {
-                  $present_dates[] = $att['attendance_date'];
-              }
-          }
+          // 5. Hitung tanggal tidak masuk
           $absent_dates = [];
           foreach (array_keys($jadwal_per_tanggal) as $scheduled_date) {
               if (!in_array($scheduled_date, $present_dates)) {

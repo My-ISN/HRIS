@@ -21,10 +21,16 @@ class FlipService
             'bca' => 'bca', 'mandiri' => 'mandiri', 'bni' => 'bni', 'bri' => 'bri',
             'cimb' => 'cimb', 'niaga' => 'cimb', 'permata' => 'permata', 'danamon' => 'danamon',
             'bsi' => 'bsm', 'syariah' => 'bsm', 'muamalat' => 'muamalat',
+            'jagosyariah' => 'artos_syr', 'artossyariah' => 'artos_syr', 'artossyr' => 'artos_syr',
             'jago' => 'artos', 'artos' => 'artos', 'jenius' => 'btpn', 'btpn' => 'btpn',
             'neo' => 'bby', 'yudha' => 'bby', 'sea' => 'seabank', 'seabank' => 'seabank',
             'gopay' => 'gopay', 'ovo' => 'ovo', 'shopeepay' => 'shopeepay', 'dana' => 'dana', 'linkaja' => 'linkaja'
         ];
+
+        // Sort map keys by length descending to match specific prefixes first (e.g. 'jagosyariah' before 'syariah')
+        uksort($map, function($a, $b) {
+            return strlen($b) - strlen($a);
+        });
 
         foreach ($map as $key => $code) {
             if (strpos($input, $key) !== false) return $code;
@@ -83,10 +89,10 @@ class FlipService
 
         $idempotencyKey = 'pay_' . time() . '_' . rand(1000, 9999);
 
-        log_message('info', 'FLIP_DISBURSEMENT: url='.$this->baseUrl.'/disbursements bank='.$bankCode.' account='.$accountNumber.' amount='.$amount);
+        log_message('info', 'FLIP_DISBURSEMENT: url='.$this->baseUrl.'/disbursement bank='.$bankCode.' account='.$accountNumber.' amount='.$amount);
 
         try {
-            $response = $client->request('POST', $this->baseUrl . '/disbursements', [
+            $response = $client->request('POST', $this->baseUrl . '/disbursement', [
                 'auth'        => [$this->secretKey, ''],
                 'headers'     => [
                     'Content-Type'    => 'application/x-www-form-urlencoded',
@@ -94,6 +100,7 @@ class FlipService
                 ],
                 'form_params' => $payload,
                 'http_errors' => false,
+                'verify'      => false,
             ]);
 
             return json_decode($response->getBody());

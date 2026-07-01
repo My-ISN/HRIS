@@ -3951,8 +3951,6 @@ class MobileApi extends ResourceController
 
     public function execute_payroll_payment()
     {
-        return $this->respond(['status' => false, 'message' => 'Fitur pembayaran gaji sedang dinonaktifkan sementara karena pemeliharaan sistem. Silakan hubungi admin.'], 403);
-
         error_reporting(0);
         ini_set('display_errors', '0');
         while (ob_get_level() > 0) ob_end_clean();
@@ -4095,6 +4093,10 @@ class MobileApi extends ResourceController
                     $wa_message .= "Mohon cek rekening Anda. Terima kasih!";
 
                     $this->sendWablasMessage($staff_phone, $wa_message);
+
+                    // Kirim PDF bukti pembayaran
+                    $documentUrl = base_url('payroll/pdf/' . uencode($payslip_id));
+                    $this->sendWablasDocument($staff_phone, $documentUrl);
                 }
             } catch (\Throwable $e) {
                 log_message('error', 'Mobile WA Failed: ' . $e->getMessage());
@@ -4788,8 +4790,22 @@ class MobileApi extends ResourceController
             $phone = '62' . ltrim($phone, '0');
         }
 
-        $url   = 'https://sby.wablas.com/api/send-message';
-        $token = 'Iu1IqPOmzszT4MGrlgrsz4S6UbCkR1R603UD8hxT23Qz5CPe7XmiguS';
+        // Load config from bot_config.json
+        $configPath = FCPATH . '../../bot/bot_config.json';
+        $cfg = [];
+        if (file_exists($configPath)) {
+            $content = file_get_contents($configPath);
+            $cfg = json_decode($content, true) ?: [];
+        }
+
+        $token = trim($cfg['wablas_token'] ?? '');
+        $baseUrl = rtrim($cfg['wablas_url'] ?? 'https://sby.wablas.com', '/');
+        $url = $baseUrl . '/api/send-message';
+
+        if (empty($token)) {
+            log_message('error', 'Wablas: Token is empty');
+            return false;
+        }
 
         $curl = curl_init();
         curl_setopt_array($curl, [
@@ -4802,7 +4818,54 @@ class MobileApi extends ResourceController
             ]),
             CURLOPT_HTTPHEADER => ["Authorization: $token"],
             CURLOPT_SSL_VERIFYHOST => 0,
-            CURLOPT_SSL_VERIFYPEER => 0
+            CURLOPT_SSL_VERIFYPEER => 0,
+            CURLOPT_CONNECTTIMEOUT => 15,
+            CURLOPT_TIMEOUT => 15
+        ]);
+
+        $result = curl_exec($curl);
+        curl_close($curl);
+        return $result;
+    }
+
+    private function sendWablasDocument($phone, $documentUrl)
+    {
+        $phone = preg_replace('/\D/', '', $phone);
+        if (substr($phone, 0, 2) != '62') {
+            $phone = '62' . ltrim($phone, '0');
+        }
+
+        // Load config from bot_config.json
+        $configPath = FCPATH . '../../bot/bot_config.json';
+        $cfg = [];
+        if (file_exists($configPath)) {
+            $content = file_get_contents($configPath);
+            $cfg = json_decode($content, true) ?: [];
+        }
+
+        $token = trim($cfg['wablas_token'] ?? '');
+        $baseUrl = rtrim($cfg['wablas_url'] ?? 'https://sby.wablas.com', '/');
+        $url = $baseUrl . '/api/send-document';
+
+        if (empty($token)) {
+            log_message('error', 'Wablas: Token is empty');
+            return false;
+        }
+
+        $curl = curl_init();
+        curl_setopt_array($curl, [
+            CURLOPT_URL => $url,
+            CURLOPT_RETURNTRANSFER => true,
+            CURLOPT_POST => true,
+            CURLOPT_POSTFIELDS => http_build_query([
+                'phone' => $phone,
+                'document' => $documentUrl
+            ]),
+            CURLOPT_HTTPHEADER => ["Authorization: $token"],
+            CURLOPT_SSL_VERIFYHOST => 0,
+            CURLOPT_SSL_VERIFYPEER => 0,
+            CURLOPT_CONNECTTIMEOUT => 15,
+            CURLOPT_TIMEOUT => 15
         ]);
 
         $result = curl_exec($curl);

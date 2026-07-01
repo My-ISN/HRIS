@@ -505,6 +505,7 @@ $routes->get('erp/contact-support/', 'Contact::index', ['namespace' => 'App\Cont
 // payroll
 $routes->get('erp/payroll-list/', 'Payroll::index', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
 $routes->get('erp/payroll-view/(:segment)', 'Payroll::payroll_view', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->get('payroll/pdf/(:segment)', 'Payroll::download_payslip_public/$1', ['namespace' => 'App\Controllers\Erp']);
 $routes->get('erp/payslip-history/', 'Payroll::payroll_history', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
 $routes->get('erp/advance-salary/', 'Payroll::advance_salary', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
 $routes->get('erp/loan-request/', 'Payroll::request_loan', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
