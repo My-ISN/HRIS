@@ -533,10 +533,16 @@ $user_info = $UsersModel->where('user_id', $usession['sup_user_id'])->first();
                         </button>
                     <?php endif; ?>
                     <?php if (in_array('deposit_return', staff_role_resource()) || ($user_info['user_type'] ?? '') === 'superadmin' || ($user_info['user_type'] ?? '') === 'company'): ?>
-                        <button type="button" class="btn btn-shadow btn-secondary text-uppercase"
-                            onclick="var p=document.getElementById('deposit-panel');if(p){p.style.display=p.style.display==='none'||p.style.display===''?'block':'none';}">
-                            <i class="feather icon-dollar-sign mr-1"></i> Kembalikan Deposit
-                        </button>
+                        <?php if (($rental['status_deposit'] ?? 'belum') === 'sudah'): ?>
+                            <button type="button" class="btn btn-shadow btn-success text-uppercase" disabled>
+                                <i class="feather icon-check-circle mr-1"></i> Deposit Dikembalikan
+                            </button>
+                        <?php else: ?>
+                            <button type="button" class="btn btn-shadow btn-secondary text-uppercase"
+                                onclick="var p=document.getElementById('deposit-panel');if(p){p.style.display=p.style.display==='none'||p.style.display===''?'block':'none';}">
+                                <i class="feather icon-dollar-sign mr-1"></i> Kembalikan Deposit
+                            </button>
+                        <?php endif; ?>
                     <?php endif; ?>
                     <?php
                         $_sts_now = $rental['status'] ?? '';
@@ -571,28 +577,46 @@ $user_info = $UsersModel->where('user_id', $usession['sup_user_id'])->first();
         <div id="deposit-panel" style="display:none;" class="card border-success mb-3">
             <div class="card-body">
                 <h6 class="font-weight-bold text-success mb-3"><i class="feather icon-dollar-sign mr-1"></i> Pengembalian Deposit Rp <?= number_format((int)($rental['jumlah_deposit'] ?? 700000), 0, ',', '.') ?></h6>
-                <?php if (!empty($nomorRek)): ?>
-                <table class="table table-sm table-borderless mb-3">
-                    <tr><td class="text-muted" style="width:140px;">Nama Bank</td><td><strong><?= esc($namaBank) ?></strong></td></tr>
-                    <tr><td class="text-muted">No. Rekening</td><td><strong><?= esc($nomorRek) ?></strong></td></tr>
-                    <tr><td class="text-muted">Nama Penerima</td><td><strong><?= esc($namaRek) ?></strong></td></tr>
-                    <tr><td class="text-muted">Jumlah</td><td><strong class="text-success">Rp <?= number_format((int)($rental['jumlah_deposit'] ?? 700000), 0, ',', '.') ?></strong></td></tr>
-                </table>
-                <button type="button" class="btn btn-success"
-                    onclick="
-                        fetch('<?= site_url('erp/rentals/return-deposit/'.$rental['rental_id']) ?>', {method:'POST',headers:{'X-Requested-With':'XMLHttpRequest'}})
-                        .then(r=>r.json())
-                        .then(d=>{
-                            if(d.success){toastr.success(d.message);document.getElementById('deposit-panel').style.display='none';}
-                            else{toastr.error(d.message);}
-                        }).catch(()=>toastr.error('Gagal, coba lagi.'))">
-                    <i class="feather icon-send mr-1"></i> Transfer Sekarang
-                </button>
-                <button type="button" class="btn btn-secondary ml-2" onclick="document.getElementById('deposit-panel').style.display='none'">
-                    Batal
-                </button>
+                <?php if (($rental['status_deposit'] ?? 'belum') === 'sudah'): ?>
+                    <div class="alert alert-success mb-3"><i class="feather icon-check-circle mr-1"></i> Deposit sudah berhasil ditransfer untuk rental ini.</div>
+                    <button type="button" class="btn btn-secondary" onclick="document.getElementById('deposit-panel').style.display='none'">
+                        Tutup
+                    </button>
+                <?php elseif (!empty($nomorRek)): ?>
+                    <table class="table table-sm table-borderless mb-3">
+                        <tr><td class="text-muted" style="width:140px;">Nama Bank</td><td><strong><?= esc($namaBank) ?></strong></td></tr>
+                        <tr><td class="text-muted">No. Rekening</td><td><strong><?= esc($nomorRek) ?></strong></td></tr>
+                        <tr><td class="text-muted">Nama Penerima</td><td><strong><?= esc($namaRek) ?></strong></td></tr>
+                        <tr><td class="text-muted">Jumlah</td><td><strong class="text-success">Rp <?= number_format((int)($rental['jumlah_deposit'] ?? 700000), 0, ',', '.') ?></strong></td></tr>
+                    </table>
+                    <button type="button" class="btn btn-success" id="btn-transfer-deposit"
+                        onclick="
+                            this.disabled=true;
+                            this.innerHTML='<i class=\"feather icon-loader mr-1\"></i> Memproses...';
+                            fetch('<?= site_url('erp/rentals/return-deposit/'.$rental['rental_id']) ?>', {method:'POST',headers:{'X-Requested-With':'XMLHttpRequest'}})
+                            .then(r=>r.json())
+                            .then(d=>{
+                                if(d.success){
+                                    toastr.success(d.message);
+                                    setTimeout(() => location.reload(), 1500);
+                                }
+                                else{
+                                    toastr.error(d.message);
+                                    this.disabled=false;
+                                    this.innerHTML='<i class=\"feather icon-send mr-1\"></i> Transfer Sekarang';
+                                }
+                            }).catch(()=>{
+                                toastr.error('Gagal, coba lagi.');
+                                this.disabled=false;
+                                this.innerHTML='<i class=\"feather icon-send mr-1\"></i> Transfer Sekarang';
+                            })">
+                        <i class="feather icon-send mr-1"></i> Transfer Sekarang
+                    </button>
+                    <button type="button" class="btn btn-secondary ml-2" onclick="document.getElementById('deposit-panel').style.display='none'">
+                        Batal
+                    </button>
                 <?php else: ?>
-                <div class="alert alert-warning">Data rekening pengembalian deposit tidak tersedia.</div>
+                    <div class="alert alert-warning">Data rekening pengembalian deposit tidak tersedia.</div>
                 <?php endif; ?>
             </div>
         </div>

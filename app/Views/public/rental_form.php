@@ -919,21 +919,24 @@ body { -webkit-font-smoothing: antialiased; }
           <select id="nama_bank" name="nama_bank" class="form-control" style="padding:12px 14px;border:1.5px solid var(--border);border-radius:12px;font-size:14px;width:100%;">
             <option value="">-- Pilih Bank --</option>
             <option value="BCA">BCA</option>
+            <option value="Mandiri">Mandiri</option>
             <option value="BNI">BNI</option>
             <option value="BRI">BRI</option>
-            <option value="Mandiri">Mandiri</option>
+            <option value="BSI">BSI (Bank Syariah Indonesia)</option>
             <option value="CIMB Niaga">CIMB Niaga</option>
+            <option value="Permata Bank">Permata Bank</option>
             <option value="Danamon">Danamon</option>
-            <option value="Permata">Permata</option>
-            <option value="BTN">BTN</option>
-            <option value="Maybank">Maybank</option>
-            <option value="OCBC NISP">OCBC NISP</option>
+            <option value="Muamalat">Muamalat</option>
             <option value="Bank Jago">Bank Jago</option>
-            <option value="Jenius (BTPN)">Jenius (BTPN)</option>
+            <option value="Bank Jago Syariah">Bank Jago Syariah</option>
+            <option value="BTPN">BTPN / Jenius</option>
+            <option value="Bank Neo Commerce">Bank Neo Commerce</option>
+            <option value="SeaBank">SeaBank</option>
             <option value="GoPay">GoPay</option>
             <option value="OVO">OVO</option>
-            <option value="Dana">Dana</option>
             <option value="ShopeePay">ShopeePay</option>
+            <option value="DANA">DANA</option>
+            <option value="LinkAja">LinkAja</option>
           </select>
         </div>
         <div class="form-group">

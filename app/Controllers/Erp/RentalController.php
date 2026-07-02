@@ -757,6 +757,16 @@
             return $this->response->setJSON(['success' => false, 'message' => 'Data tidak ditemukan.']);
         }
 
+        // Ensure status_deposit column exists dynamically
+        if (!$db->fieldExists('status_deposit', 'ci_rentals')) {
+            $db->query("ALTER TABLE ci_rentals ADD COLUMN status_deposit VARCHAR(50) DEFAULT 'belum'");
+            $rental = $db->table('ci_rentals')->where('rental_id', $id)->get()->getRowArray();
+        }
+
+        if (($rental['status_deposit'] ?? 'belum') === 'sudah') {
+            return $this->response->setJSON(['success' => false, 'message' => 'Deposit untuk rental ini sudah dikembalikan.']);
+        }
+
         $namaBank    = $rental['nama_bank']      ?? '';
         $nomorRek    = $rental['nomor_rekening'] ?? '';
         $namaRek     = $rental['nama_rekening']  ?? '';
@@ -853,6 +863,9 @@
             ]);
         } catch (\Throwable $e) {}
 
+        // Update status_deposit di ci_rentals
+        $db->table('ci_rentals')->where('rental_id', $id)->update(['status_deposit' => 'sudah']);
+
         return $this->response->setJSON([
             'success'  => true,
             'message'  => "Deposit Rp700.000 berhasil ditransfer ke {$namaRek} ({$namaBank} {$nomorRek})",
@@ -916,6 +929,10 @@
         }
 
         $RentalModel = new \App\Models\RentalModel();
+        $db = \Config\Database::connect();
+        if (!$db->fieldExists('status_deposit', 'ci_rentals')) {
+            $db->query("ALTER TABLE ci_rentals ADD COLUMN status_deposit VARCHAR(50) DEFAULT 'belum'");
+        }
         $rental = $RentalModel->find($id);
 
         if (!$rental) {

@@ -1551,22 +1551,13 @@ function submitFlipPayment() {
       var linkUrl = res.payment_url || res.link_url || '';
       
       if (payMethod === 'transfer' && linkUrl) {
-        html += '<br><a href="' + linkUrl + '" target="_blank" style="word-break:break-all;font-size:12px;color:#15803d;">'
+        html += '<br><a href="' + linkUrl + '" target="_blank" style="word-break:break-all;font-size:13px;color:#0077b6;font-weight:600;">'
               + linkUrl + '</a>';
-        html += '<br><small>Membuka WhatsApp client...</small>';
-        
-        var targetUrl = linkUrl;
-        if (res.whatsapp) {
-          var formattedPhone = res.whatsapp.replace(/\D/g, '');
-          if (formattedPhone.startsWith('0')) {
-            formattedPhone = '62' + formattedPhone.slice(1);
-          } else if (!formattedPhone.startsWith('62')) {
-            formattedPhone = '62' + formattedPhone;
-          }
-          var waText = "Silahkan lakukan pembayaran ke link berikut ini:\n" + linkUrl;
-          targetUrl = "https://api.whatsapp.com/send?phone=" + formattedPhone + "&text=" + encodeURIComponent(waText);
+        if (res.wa_sent) {
+          html += '<br><span class="text-success" style="font-size:12px;"><i class="feather icon-check-circle mr-1"></i> Link pembayaran telah otomatis dikirim ke WhatsApp client (' + res.whatsapp + ') via Wablas!</span>';
+        } else {
+          html += '<br><span class="text-warning" style="font-size:12px;"><i class="feather icon-info mr-1"></i> Link pembayaran gagal dikirim otomatis via WhatsApp. Silakan bagikan link di atas secara manual.</span>';
         }
-        setTimeout(function() { window.open(targetUrl, '_blank'); }, 800);
       } else if (payMethod === 'cash') {
         html += '<br><small>Status pembayaran telah diperbarui menjadi Bayar di Tempat.</small>';
       }
