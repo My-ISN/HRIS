@@ -502,7 +502,7 @@ $currency = $xin_system['default_currency'] ?? 'IDR';
           $wd_month = $m_month[1] ?? 0;
           $wd_day   = $m_day[1]  ?? 0;
         ?>
-        <div class="card background-pattern-white" style="background:linear-gradient(135deg,#1a237e 0%,#283593 60%,#3949ab 100%); border-radius:16px; overflow:hidden; border:none; min-height:130px;">
+        <div class="card background-pattern-white" style="background:linear-gradient(135deg,#1a237e 0%,#283593 60%,#3949ab 100%); border-radius:16px; overflow:hidden; border:none; min-height:130px; height:calc(100% - 24px);">
           <div class="card-body" style="padding:18px 20px; position:relative;">
             <div style="position:absolute;top:-18px;right:-18px;width:90px;height:90px;background:rgba(255,255,255,0.06);border-radius:50%;"></div>
             <div style="position:absolute;bottom:-30px;right:20px;width:70px;height:70px;background:rgba(255,255,255,0.04);border-radius:50%;"></div>
@@ -565,7 +565,7 @@ $currency = $xin_system['default_currency'] ?? 'IDR';
           $rating_color = $overall_rating >= 4 ? '#28a745' : ($overall_rating >= 2.5 ? '#fd7e14' : '#dc3545');
           $rating_label = $overall_rating >= 4 ? 'Excellent' : ($overall_rating >= 3 ? 'Good' : ($overall_rating >= 2 ? 'Fair' : ($overall_rating > 0 ? 'Poor' : 'N/A')));
         ?>
-        <div class="card" style="border-radius:16px; background:linear-gradient(135deg,#fff8e1 0%,#fffde7 100%); border:1.5px solid #fdd835; min-height:130px;">
+        <div class="card" style="border-radius:16px; background:linear-gradient(135deg,#fff8e1 0%,#fffde7 100%); border:1.5px solid #fdd835; min-height:130px; height:calc(100% - 24px);">
           <div class="card-body" style="padding:18px 20px;">
             <div style="display:flex;align-items:center;gap:8px;margin-bottom:8px;">
               <div style="background:#fdd83520;border-radius:8px;padding:6px 8px;">
@@ -587,16 +587,17 @@ $currency = $xin_system['default_currency'] ?? 'IDR';
         </div>
       </div>
       <div class="col-sm-6">
-        <div class="card prod-p-card background-pattern">
-          <div class="card-body">
-            <div class="row align-items-center m-b-0">
-              <div class="col">
-                <h6 class="m-b-5"><?= lang('Dashboard.dashboard_my_leave'); ?></h6>
-                <h3 class="m-b-0">
-                  <?= staff_leave(); ?>
-                </h3>
+        <div class="card" style="border-radius:16px; background:#ffffff; border:1.5px solid rgba(99, 102, 241, 0.25); min-height:130px; box-shadow: 0 4px 15px -3px rgba(99, 102, 241, 0.05); height:calc(100% - 24px);">
+          <div class="card-body" style="padding:18px 20px;">
+            <div style="display:flex;align-items:center;gap:8px;margin-bottom:12px;">
+              <div style="background:rgba(99, 102, 241, 0.12);border-radius:8px;padding:6px 8px;display:flex;align-items:center;justify-content:center;">
+                <i class="fas fa-tags" style="color:#6366f1;font-size:14px;"></i>
               </div>
-              <div class="col-auto"> <i class="fas fa-tags text-primary"></i> </div>
+              <span style="color:#64748b;font-size:11px;font-weight:700;letter-spacing:0.5px;text-transform:uppercase;"><?= lang('Dashboard.dashboard_my_leave'); ?></span>
+            </div>
+            <div style="display:flex;align-items:baseline;gap:6px;margin-top:4px;">
+              <span style="font-size:32px;font-weight:800;color:#4f46e5;line-height:1;"><?= staff_leave(); ?></span>
+              <span style="font-size:13px;color:#6366f1;font-weight:600;">Hari</span>
             </div>
           </div>
         </div>
@@ -664,7 +665,7 @@ $currency = $xin_system['default_currency'] ?? 'IDR';
           $show_missing   = array_slice($missing_labels, 0, 3);
           $extra_missing  = max(0, count($missing_labels) - 3);
         ?>
-        <div class="card" style="border-radius:16px;border:1.5px solid <?= $pc_color ?>44;min-height:130px;">
+        <div class="card" style="border-radius:16px;border:1.5px solid <?= $pc_color ?>44;min-height:130px; height:calc(100% - 24px);">
           <div class="card-body" style="padding:14px 16px;">
             <div style="display:flex;align-items:center;gap:8px;margin-bottom:8px;">
               <div style="background:<?= $pc_color ?>18;border-radius:8px;padding:5px 7px;flex-shrink:0;">

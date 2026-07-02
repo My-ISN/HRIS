@@ -113,21 +113,50 @@
     margin-bottom: 5px !important;
     padding-left: 15px !important;
 }
-/* Top caption (Your Apps) override */
-#sidebar-top-caption label {
-    font-size: 13px !important;
-    letter-spacing: 0.03em !important;
+/* Sidebar Top Header & Toggle Styles */
+#sidebar-top-caption {
+    padding-right: 16px !important;
+    margin-top: 12px !important;
+    margin-bottom: 12px !important;
 }
-/* Sidebar Toggle button styling */
+.sidebar-top-label {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    width: 100%;
+    margin: 0;
+    color: inherit;
+}
+.sidebar-top-title {
+    font-size: 12.5px !important;
+    font-weight: 700 !important;
+    text-transform: uppercase !important;
+    letter-spacing: 0.05em !important;
+    color: var(--theme-link-color) !important;
+    opacity: 0.85;
+}
 #sidebar-toggle-btn {
-    border: none !important;
+    width: 28px;
+    height: 28px;
+    border-radius: 8px !important;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    padding: 0;
+    flex-shrink: 0;
+    border: 1px solid var(--toggle-border, rgba(100, 116, 139, 0.15)) !important;
     background: transparent !important;
-    color: #64748b !important;
-    transition: all 0.2s ease !important;
+    color: inherit !important;
+    opacity: 0.65;
+    transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1) !important;
 }
 #sidebar-toggle-btn:hover {
-    color: #4f46e5 !important;
-    background: rgba(99, 102, 241, 0.08) !important;
+    opacity: 1;
+    background: var(--theme-hover-bg) !important;
+    color: var(--theme-hover-text) !important;
+    border-color: var(--theme-indicator) !important;
+    transform: scale(1.05);
 }
 </style>
 
@@ -171,11 +200,13 @@ if ($is_company) {
 
 <ul class="pc-navbar">
   <li class="pc-item pc-caption" id="sidebar-top-caption">
-    <label style="display:flex;align-items:center;justify-content:space-between;width:100%;margin:0;font-size:13px;font-weight:700;letter-spacing:0.05em;">
-      <span><?= ($is_company && !empty($xin_system['company_name'])) ? esc($xin_system['company_name']) : lang('Main.xin_your_apps'); ?></span>
-      <button id="sidebar-toggle-btn" style="width:28px;height:28px;border-radius:6px;display:flex;align-items:center;justify-content:center;cursor:pointer;padding:0;flex-shrink:0;" title="Sembunyikan Sidebar"><svg id="sidebar-toggle-icon" xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+    <label class="sidebar-top-label">
+      <span class="sidebar-top-title"><?= ($is_company && !empty($xin_system['company_name'])) ? esc($xin_system['company_name']) : lang('Main.xin_your_apps'); ?></span>
+      <button id="sidebar-toggle-btn" title="Sembunyikan Sidebar">
+        <svg id="sidebar-toggle-icon" xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
           <polyline points="15 18 9 12 15 6"></polyline>
-        </svg></button>
+        </svg>
+      </button>
     </label>
   </li>
 

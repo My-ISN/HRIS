@@ -527,7 +527,7 @@ $setup_modules = unserialize($xin_com_system['setup_modules']);
                     </a>
                     <div class="dropdown-menu dropdown-menu-right pc-h-dropdown">
                         <?php foreach ($language as $lang): ?>
-                            <a href="<?= site_url('erp/set-language/'); ?><?= $lang['language_code']; ?>" class="dropdown-item">
+                            <a href="<?= site_url('erp/set-language/'); ?><?= $lang['language_code']; ?>" class="dropdown-item <?= ($lg_code == $lang['language_code']) ? 'active' : ''; ?>">
                                 <img src="<?= base_url(); ?>/uploads/languages_flag/<?= $lang['language_flag']; ?>" width="16" height="11" />
                                 <span><?= $lang['language_name']; ?></span>
                             </a>
@@ -748,6 +748,356 @@ $setup_modules = unserialize($xin_com_system['setup_modules']);
     </div>
 </header>
 <style>
+    :root {
+        --nav-btn-bg: rgba(100, 116, 139, 0.06);
+        --nav-btn-hover-bg: rgba(100, 116, 139, 0.12);
+        --nav-btn-text: #475569;
+        --nav-border-color: rgba(100, 116, 139, 0.08);
+        --nav-profile-bg: rgba(100, 116, 139, 0.04);
+        --nav-profile-border: rgba(100, 116, 139, 0.08);
+        --nav-shadow: 0 4px 20px -2px rgba(100, 116, 139, 0.05);
+
+        /* Dropdown variables */
+        --nav-dropdown-bg: #ffffff;
+        --nav-dropdown-border: rgba(100, 116, 139, 0.08);
+        --nav-dropdown-text: #475569;
+        --nav-dropdown-hover-bg: rgba(79, 70, 229, 0.06);
+        --nav-dropdown-hover-text: var(--theme-hover, #4f46e5);
+    }
+    
+    /* Dark navbar class support */
+    .pc-header.bg-dark,
+    .pc-header.bg-primary {
+        --nav-btn-bg: rgba(255, 255, 255, 0.08);
+        --nav-btn-hover-bg: rgba(255, 255, 255, 0.15);
+        --nav-btn-text: #ffffff;
+        --nav-border-color: rgba(255, 255, 255, 0.08);
+        --nav-profile-bg: rgba(255, 255, 255, 0.05);
+        --nav-profile-border: rgba(255, 255, 255, 0.08);
+        --nav-shadow: 0 4px 20px -2px rgba(0, 0, 0, 0.15);
+    }
+
+    /* Modern Glassmorphic Header styling */
+    .pc-header {
+        backdrop-filter: blur(8px);
+        -webkit-backdrop-filter: blur(8px);
+        border-bottom: 1px solid var(--nav-border-color) !important;
+        box-shadow: var(--nav-shadow) !important;
+        transition: all 0.25s cubic-bezier(0.4, 0, 0.2, 1) !important;
+    }
+
+    /* Left Side: Styled Quick Access buttons */
+    .pc-header .pc-mob-drp .pc-head-link {
+        border-radius: 8px !important;
+        background: var(--nav-btn-bg) !important;
+        color: var(--nav-btn-text) !important;
+        border: 1px solid var(--nav-border-color) !important;
+        padding: 8px 14px !important;
+        height: 38px;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1) !important;
+        box-shadow: 0 2px 4px rgba(0, 0, 0, 0.02);
+    }
+    
+    /* Left Side: Circular for icon-only buttons (Calendar, Settings, Reports) */
+    .pc-header .pc-mob-drp .pc-head-link:not(:has(span)) {
+        width: 38px !important;
+        padding: 0 !important;
+        border-radius: 50% !important;
+    }
+
+    .pc-header .pc-mob-drp .pc-head-link:hover {
+        background: var(--nav-btn-hover-bg) !important;
+        transform: translateY(-1.5px);
+        box-shadow: 0 4px 8px rgba(0, 0, 0, 0.06);
+    }
+
+    /* Active page style for quick access buttons (High Contrast, Clean integration) */
+    .pc-header .pc-head-link.active-page {
+        background: rgba(100, 116, 139, 0.12) !important;
+        color: #334155 !important;
+        border-color: rgba(100, 116, 139, 0.22) !important;
+        box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.04) !important;
+    }
+    
+    .pc-header .pc-head-link.active-page i,
+    .pc-header .pc-head-link.active-page svg,
+    .pc-header .pc-head-link.active-page [data-feather] {
+        opacity: 1 !important;
+        color: #334155 !important;
+        stroke: #334155 !important;
+    }
+
+    .pc-header.bg-dark .pc-head-link.active-page,
+    .pc-header.bg-primary .pc-head-link.active-page {
+        background: rgba(255, 255, 255, 0.18) !important;
+        color: #ffffff !important;
+        border-color: rgba(255, 255, 255, 0.3) !important;
+        box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.1) !important;
+    }
+
+    .pc-header.bg-dark .pc-head-link.active-page i,
+    .pc-header.bg-dark .pc-head-link.active-page svg,
+    .pc-header.bg-dark .pc-head-link.active-page [data-feather],
+    .pc-header.bg-primary .pc-head-link.active-page i,
+    .pc-header.bg-primary .pc-head-link.active-page svg,
+    .pc-header.bg-primary .pc-head-link.active-page [data-feather] {
+        opacity: 1 !important;
+        color: #ffffff !important;
+        stroke: #ffffff !important;
+    }
+
+    /* Right Side: Clean, borderless items by default */
+    .pc-header .ml-auto .pc-head-link {
+        background: transparent !important;
+        border: none !important;
+        color: var(--nav-btn-text) !important;
+        transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1) !important;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        box-shadow: none !important;
+        border-radius: 8px !important;
+        padding: 6px 12px !important;
+        height: 38px;
+    }
+
+    /* Right Side: Hover background for all links */
+    .pc-header .ml-auto .pc-head-link:hover {
+        background: var(--nav-btn-hover-bg) !important;
+    }
+
+    /* Right Side: Circular styling only for icon-only items (Language, Bell, Coins) */
+    .pc-header .ml-auto .pc-h-item:not(:last-child) .pc-head-link:not(:has(span:not(.unread-badge))) {
+        width: 38px !important;
+        height: 38px !important;
+        border-radius: 50% !important;
+        padding: 0 !important;
+    }
+
+    /* Modern Premium Dropdown Container */
+    .pc-header .dropdown-menu {
+        background: var(--nav-dropdown-bg) !important;
+        border: 1px solid var(--nav-dropdown-border) !important;
+        border-radius: 14px !important;
+        box-shadow: 0 12px 30px -4px rgba(0, 0, 0, 0.08), 0 4px 12px -2px rgba(0, 0, 0, 0.03) !important;
+        overflow: hidden;
+        padding: 8px !important;
+        margin-top: 8px !important;
+        
+        /* Premium Scale/Fade entry animation */
+        display: block !important;
+        opacity: 0 !important;
+        visibility: hidden !important;
+        pointer-events: none !important;
+        transform: scale(0.95) translateY(-10px);
+        transition: opacity 0.22s cubic-bezier(0.4, 0, 0.2, 1), transform 0.22s cubic-bezier(0.4, 0, 0.2, 1), visibility 0.22s !important;
+    }
+
+    .pc-header .dropdown.show .dropdown-menu,
+    .pc-header .dropdown-menu.show {
+        opacity: 1 !important;
+        visibility: visible !important;
+        pointer-events: auto !important;
+        transform: scale(1) translateY(0) !important;
+    }
+
+    /* Dropdown Items styling */
+    .pc-header .dropdown-menu .dropdown-item {
+        border-radius: 8px !important;
+        padding: 10px 14px !important;
+        margin: 2px 0 !important;
+        color: var(--nav-dropdown-text) !important;
+        font-weight: 500 !important;
+        font-size: 13.5px !important;
+        display: flex !important;
+        align-items: center !important;
+        gap: 10px !important;
+        background: transparent !important;
+        transition: all 0.15s ease-in-out !important;
+        border: none !important;
+    }
+
+    .pc-header .dropdown-menu .dropdown-item:hover {
+        background: var(--nav-dropdown-hover-bg) !important;
+        color: var(--nav-dropdown-hover-text) !important;
+    }
+
+    /* Icon states inside dropdown items */
+    .pc-header .dropdown-menu .dropdown-item i,
+    .pc-header .dropdown-menu .dropdown-item svg,
+    .pc-header .dropdown-menu .dropdown-item [data-feather] {
+        margin-right: 0 !important;
+        width: 16px !important;
+        height: 16px !important;
+        opacity: 0.7;
+        color: var(--nav-dropdown-text) !important;
+        stroke: var(--nav-dropdown-text) !important;
+        transition: all 0.15s ease-in-out !important;
+        fill: none !important;
+    }
+
+    .pc-header .dropdown-menu .dropdown-item:hover i,
+    .pc-header .dropdown-menu .dropdown-item:hover svg,
+    .pc-header .dropdown-menu .dropdown-item:hover [data-feather] {
+        opacity: 1 !important;
+        transform: scale(1.08) translateX(1px);
+        color: var(--nav-dropdown-hover-text) !important;
+        stroke: var(--nav-dropdown-hover-text) !important;
+    }
+
+    /* Dropdown Headers & Dividers styling */
+    .pc-header .dropdown-menu .dropdown-header {
+        font-size: 10px !important;
+        text-transform: uppercase !important;
+        letter-spacing: 0.08em !important;
+        font-weight: 700 !important;
+        color: #94a3b8 !important;
+        padding: 8px 14px 4px 14px !important;
+        margin-bottom: 2px !important;
+        background: transparent !important;
+    }
+
+    .pc-header .dropdown-menu .dropdown-divider {
+        border-top: 1px solid rgba(100, 116, 139, 0.15) !important;
+        margin: 8px 0 !important;
+    }
+
+    /* Active State for Dropdown Items (e.g. Current Page match) */
+    .pc-header .dropdown-menu .dropdown-item.active {
+        background: var(--nav-dropdown-hover-bg) !important;
+        color: var(--nav-dropdown-hover-text) !important;
+        font-weight: 600 !important;
+    }
+
+    .pc-header .dropdown-menu .dropdown-item.active i,
+    .pc-header .dropdown-menu .dropdown-item.active svg,
+    .pc-header .dropdown-menu .dropdown-item.active [data-feather] {
+        opacity: 1 !important;
+        color: var(--nav-dropdown-hover-text) !important;
+        stroke: var(--nav-dropdown-hover-text) !important;
+    }
+
+    /* Profile Card specific layout */
+    .pc-header .ml-auto .pc-h-item:last-child .pc-head-link {
+        background: transparent !important;
+        border: none !important;
+        border-radius: 12px !important;
+        padding: 6px 12px !important;
+        height: 48px !important;
+        gap: 10px;
+        text-decoration: none;
+        display: inline-flex !important;
+        align-items: center;
+        width: auto !important;
+        box-shadow: none !important;
+    }
+
+    .pc-header .ml-auto .pc-h-item:last-child .pc-head-link:hover {
+        background: var(--nav-btn-hover-bg) !important;
+        transform: translateY(-1px);
+    }
+
+    .pc-header .ml-auto .pc-h-item:last-child .pc-head-link > span {
+        display: flex;
+        flex-direction: column;
+        align-items: flex-start;
+        line-height: 1.2;
+    }
+
+    .pc-header .ml-auto .pc-h-item:last-child .pc-head-link .user-name {
+        font-size: 13.5px;
+        font-weight: 600;
+        color: var(--nav-btn-text);
+        letter-spacing: -0.01em;
+    }
+
+    .pc-header .ml-auto .pc-h-item:last-child .pc-head-link .user-desc {
+        font-size: 10.5px;
+        color: var(--nav-btn-text);
+        opacity: 0.65;
+        font-weight: 400;
+    }
+
+    /* Online indicator badge for user avatar */
+    .pc-header .avatar-wrapper {
+        position: relative;
+    }
+    
+    .pc-header .avatar-wrapper::after {
+        content: "";
+        position: absolute;
+        bottom: 0;
+        right: 0;
+        width: 9.5px;
+        height: 9.5px;
+        background: #2ecc71;
+        border: 1.5px solid var(--theme-sidebar, #fff);
+        border-radius: 50%;
+        box-shadow: 0 0 4px rgba(46, 204, 113, 0.4);
+        z-index: 11;
+        transition: border-color 0.2s ease;
+    }
+
+    /* Smooth transitions for all icons/elements inside header links */
+    .pc-header .pc-head-link i,
+    .pc-header .pc-head-link svg,
+    .pc-header .pc-head-link img,
+    .pc-header .pc-head-link [data-feather] {
+        transition: all 0.25s cubic-bezier(0.4, 0, 0.2, 1) !important;
+    }
+
+    /* Elegant, Subtle Micro-interactions on Hover (No Bouncing Loops) */
+    
+    /* 1. Lonceng Notifikasi: Soft tilt */
+    .pc-header .pc-head-link:hover i[data-feather="bell"] {
+        transform: rotate(15deg);
+    }
+
+    /* 2. Koin: Soft lift */
+    .pc-header .pc-head-link:hover .fa-coins {
+        transform: translateY(-2px);
+    }
+
+    /* 3. Ide Kreatif Lightbulb: Soft scale & glow */
+    .pc-header .pc-h-item:hover .fa-lightbulb {
+        transform: scale(1.1);
+        filter: drop-shadow(0 0 4px rgba(255, 193, 7, 0.6));
+    }
+
+    /* 4. Settings Gear: Soft 45-degree rotation */
+    .pc-header .pc-head-link:hover i[data-feather="settings"] {
+        transform: rotate(45deg);
+    }
+    
+    /* 5. Calendar icon: Soft lift */
+    .pc-header .pc-head-link:hover i[data-feather="calendar"] {
+        transform: translateY(-1.5px);
+    }
+
+    /* 6. Reports/Chart icon: Soft scale */
+    .pc-header .pc-head-link:hover i[data-feather="pie-chart"] {
+        transform: scale(1.1);
+    }
+
+    @media (max-width: 991px) {
+        .pc-header .ml-auto .pc-h-item:last-child .pc-head-link > span {
+            display: none !important;
+        }
+        .pc-header .ml-auto .pc-h-item:last-child .pc-head-link::after {
+            display: none !important;
+        }
+        .pc-header .ml-auto .pc-h-item:last-child .pc-head-link {
+            padding: 0 !important;
+            width: 40px !important;
+            height: 40px !important;
+            border-radius: 50% !important;
+            justify-content: center;
+        }
+    }
+
     /* RANKING STARS POSITIONING CSS */
     .avatar-wrapper {
         position: relative;
@@ -962,5 +1312,33 @@ $setup_modules = unserialize($xin_com_system['setup_modules']);
                 localStorage.setItem('xin_sidebar_hidden', '0');
             });
         }
+
+        // Dynamic Dropdown & Navigation URL Highlighter
+        var currentUrl = window.location.href.split('?')[0].split('#')[0].replace(/\/$/, "");
+        
+        // Match all dropdown items in the header (Apps, Profile, Language)
+        var dropdownItems = document.querySelectorAll('.pc-header .dropdown-menu .dropdown-item');
+        dropdownItems.forEach(function(item) {
+            var itemUrl = item.href ? item.href.split('?')[0].split('#')[0].replace(/\/$/, "") : "";
+            if (itemUrl && itemUrl !== window.location.origin) {
+                if (currentUrl === itemUrl || currentUrl.startsWith(itemUrl + '/')) {
+                    item.classList.add('active');
+                }
+            }
+        });
+
+        // Match quick-access navigation buttons (Calendar, Reports, Settings)
+        var headLinks = document.querySelectorAll('.pc-header .pc-mob-drp .pc-head-link, .pc-header .ml-auto .pc-head-link');
+        headLinks.forEach(function(link) {
+            var rawHref = link.getAttribute('href');
+            if (rawHref && rawHref !== '#' && rawHref !== 'javascript:void(0)' && !link.classList.contains('dropdown-toggle')) {
+                var linkUrl = link.href ? link.href.split('?')[0].split('#')[0].replace(/\/$/, "") : "";
+                if (linkUrl && linkUrl !== window.location.origin) {
+                    if (currentUrl === linkUrl || currentUrl.startsWith(linkUrl + '/')) {
+                        link.classList.add('active-page');
+                    }
+                }
+            }
+        });
     });
 </script>
