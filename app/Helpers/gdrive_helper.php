@@ -127,25 +127,79 @@ if (!function_exists('gdrive_upload_file')) {
             }
 
             $mimeType = mime_content_type($localFilePath) ?: 'application/octet-stream';
-            $content  = file_get_contents($localFilePath);
+            $fileSize = filesize($localFilePath);
+
+            // Jika ukuran file kurang dari 20MB, gunakan upload langsung biasa untuk kecepatan
+            if ($fileSize < 20 * 1024 * 1024) {
+                $content  = file_get_contents($localFilePath);
+                $fileMeta = new DriveFile();
+                $fileMeta->setName($remoteFileName);
+                $fileMeta->setParents([$folderId]);
+
+                $uploaded = $service->files->create($fileMeta, [
+                    'data'              => $content,
+                    'mimeType'          => $mimeType,
+                    'uploadType'        => 'multipart',
+                    'fields'            => 'id',
+                    'supportsAllDrives' => true,
+                ]);
+
+                log_message('info', '[GDrive] Upload langsung berhasil: ' . $remoteFileName . ' | ID: ' . $uploaded->id);
+                return $uploaded->id;
+            }
+
+            // Jika ukuran file >= 20MB, gunakan Resumable Chunked Upload (Hemat RAM!)
+            log_message('info', '[GDrive] File berukuran besar (' . round($fileSize/1024/1024, 2) . ' MB). Menggunakan chunked upload...');
+
+            $client = $service->getClient();
+            $client->setDefer(true);
 
             $fileMeta = new DriveFile();
             $fileMeta->setName($remoteFileName);
             $fileMeta->setParents([$folderId]);
 
-            $uploaded = $service->files->create($fileMeta, [
-                'data'              => $content,
-                'mimeType'          => $mimeType,
-                'uploadType'        => 'multipart',
+            $request = $service->files->create($fileMeta, [
                 'fields'            => 'id',
                 'supportsAllDrives' => true,
             ]);
 
-            log_message('info', '[GDrive] Upload berhasil: ' . $remoteFileName . ' | ID: ' . $uploaded->id);
-            return $uploaded->id;
+            $client->setDefer(false);
+
+            // Chunk size harus kelipatan 262144 (256 KB) - kita pakai 10MB
+            $chunkSize = 10 * 1024 * 1024; 
+            $media = new \Google\Http\MediaFileUpload(
+                $client,
+                $request,
+                $mimeType,
+                null,
+                true,
+                $chunkSize
+            );
+            $media->setFileSize($fileSize);
+
+            $handle = fopen($localFilePath, 'rb');
+            if ($handle === false) {
+                log_message('error', '[GDrive] Gagal membuka handle file lokal untuk chunked upload.');
+                return null;
+            }
+
+            $uploadedFile = false;
+            while (!$uploadedFile && !feof($handle)) {
+                $chunk = fread($handle, $chunkSize);
+                $uploadedFile = $media->nextChunk($chunk);
+            }
+            fclose($handle);
+
+            if ($uploadedFile !== false && isset($uploadedFile->id)) {
+                log_message('info', '[GDrive] Chunked upload berhasil: ' . $remoteFileName . ' | ID: ' . $uploadedFile->id);
+                return $uploadedFile->id;
+            }
+
+            log_message('error', '[GDrive] Gagal menyelesaikan chunked upload.');
+            return null;
 
         } catch (\Throwable $e) {
-            log_message('error', '[GDrive] Gagal upload "' . $remoteFileName . '": ' . $e->getMessage());
+            log_message('error', '[GDrive] Gagal upload "' . $remoteFileName . '": ' . $e->getMessage() . "\n" . $e->getTraceAsString());
             return null;
         }
     }
