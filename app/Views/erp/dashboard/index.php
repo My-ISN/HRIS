@@ -45,4 +45,4 @@ if(!empty($user) && $user['user_type'] == 'customer'){
     echo view('erp/dashboard/staff_dashboard');
 }
 ?>
-<? //= $inf;?>PKW�7PP
+ 

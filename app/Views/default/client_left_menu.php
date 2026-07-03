@@ -1,3 +1,164 @@
+<style>
+:root {
+    --theme-active-bg: linear-gradient(135deg, rgba(99, 102, 241, 0.12), rgba(139, 92, 246, 0.04));
+    --theme-active-text: #4f46e5;
+    --theme-hover-bg: rgba(99, 102, 241, 0.06);
+    --theme-hover-text: #4f46e5;
+    --theme-indicator: #6366f1;
+    --theme-sub-active-text: #4f46e5;
+    --theme-link-color: #475569;
+}
+/* Premium Sidebar Style Override */
+.pc-navbar {
+    padding-top: 10px;
+}
+.pc-navbar .pc-item {
+    margin: 2px 8px;
+}
+.pc-navbar .pc-link {
+    border-radius: 8px !important;
+    padding: 10px 14px !important;
+    transition: all 0.15s ease-in-out;
+    color: var(--theme-link-color) !important;
+    display: flex;
+    align-items: center;
+}
+.pc-navbar .pc-link:hover {
+    background: var(--theme-hover-bg) !important;
+    color: var(--theme-hover-text) !important;
+    transform: translateX(2px);
+    text-decoration: none;
+}
+.pc-navbar .pc-link:hover .pc-micon svg,
+.pc-navbar .pc-link:hover .pc-micon i {
+    color: var(--theme-hover-text) !important;
+    stroke: var(--theme-hover-text) !important;
+    transform: scale(1.03);
+}
+.pc-navbar .pc-micon svg {
+    fill: none !important;
+}
+.pc-navbar .pc-micon svg,
+.pc-navbar .pc-micon i {
+    transition: all 0.15s ease-in-out;
+}
+/* Active item style */
+.pc-navbar .pc-item.active > .pc-link {
+    background: var(--theme-active-bg) !important;
+    color: var(--theme-active-text) !important;
+    font-weight: 600 !important;
+    position: relative;
+    box-shadow: 0 4px 12px rgba(99, 102, 241, 0.03);
+}
+.pc-navbar .pc-item.active > .pc-link::before {
+    content: "";
+    position: absolute;
+    left: 0;
+    top: 6px;
+    bottom: 6px;
+    width: 3px;
+    background: var(--theme-indicator);
+    border-radius: 0 4px 4px 0;
+}
+.pc-navbar .pc-item.active > .pc-link .pc-micon svg,
+.pc-navbar .pc-item.active > .pc-link .pc-micon i {
+    color: var(--theme-active-text) !important;
+    stroke: var(--theme-active-text) !important;
+}
+/* Submenu styles */
+.pc-navbar .pc-submenu {
+    padding-left: 12px !important;
+    border-left: 1px dashed #cbd5e1 !important;
+    margin-left: 24px !important;
+    margin-top: 4px !important;
+    margin-bottom: 6px !important;
+}
+.pc-navbar .pc-submenu .pc-item::before {
+    display: none !important;
+    content: none !important;
+}
+.pc-navbar .pc-submenu .pc-link,
+.pc-navbar .pc-item.active .pc-submenu .pc-link,
+.pc-navbar .pc-item .pc-submenu .pc-link {
+    padding: 6px 12px !important;
+    font-size: 13px !important;
+    background: transparent !important;
+    box-shadow: none !important;
+    border-left: none !important;
+}
+.pc-navbar .pc-submenu .pc-item.active > .pc-link {
+    border-left: none !important;
+    background: transparent !important;
+    color: var(--theme-sub-active-text) !important;
+    font-weight: 600 !important;
+}
+.pc-navbar .pc-submenu .pc-item.active > .pc-link .pc-micon svg,
+.pc-navbar .pc-submenu .pc-item.active > .pc-link .pc-micon i,
+.pc-navbar .pc-submenu .pc-link:hover .pc-micon svg,
+.pc-navbar .pc-submenu .pc-link:hover .pc-micon i {
+    color: var(--theme-sub-active-text) !important;
+    stroke: var(--theme-sub-active-text) !important;
+}
+.pc-navbar .pc-submenu .pc-item.active > .pc-link::before {
+    display: none !important;
+}
+/* Caption / Section header styling */
+.pc-navbar .pc-caption {
+    font-size: 11px !important;
+    font-weight: 700 !important;
+    text-transform: uppercase !important;
+    letter-spacing: 0.06em !important;
+    color: #94a3b8 !important;
+    margin-top: 15px !important;
+    margin-bottom: 5px !important;
+    padding-left: 15px !important;
+}
+/* Sidebar Top Header & Toggle Styles */
+#sidebar-top-caption {
+    padding-right: 16px !important;
+    margin-top: 12px !important;
+    margin-bottom: 12px !important;
+}
+.sidebar-top-label {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    width: 100%;
+    margin: 0;
+    color: inherit;
+}
+.sidebar-top-title {
+    font-size: 12.5px !important;
+    font-weight: 700 !important;
+    text-transform: uppercase !important;
+    letter-spacing: 0.05em !important;
+    color: var(--theme-link-color) !important;
+    opacity: 0.85;
+}
+#sidebar-toggle-btn {
+    width: 28px;
+    height: 28px;
+    border-radius: 8px !important;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    padding: 0;
+    flex-shrink: 0;
+    border: 1px solid var(--toggle-border, rgba(100, 116, 139, 0.15)) !important;
+    background: transparent !important;
+    color: inherit !important;
+    opacity: 0.65;
+    transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1) !important;
+}
+#sidebar-toggle-btn:hover {
+    opacity: 1;
+    background: var(--theme-hover-bg) !important;
+    color: var(--theme-hover-text) !important;
+    border-color: var(--theme-indicator) !important;
+    transform: scale(1.05);
+}
+</style>
 <?php
 
 use App\Models\SystemModel;
@@ -34,8 +195,15 @@ $hasCustomRole = !empty($resources) && count($resources) > 0;
 ?>
 
 <ul class="pc-navbar">
-  <li class="pc-item pc-caption">
-    <label><?= lang('Main.xin_your_apps'); ?></label>
+  <li class="pc-item pc-caption" id="sidebar-top-caption">
+    <label class="sidebar-top-label">
+      <span class="sidebar-top-title"><?= lang('Main.xin_your_apps'); ?></span>
+      <button id="sidebar-toggle-btn" title="Sembunyikan Sidebar">
+        <svg id="sidebar-toggle-icon" xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+          <polyline points="15 18 9 12 15 6"></polyline>
+        </svg>
+      </button>
+    </label>
   </li>
 
   <!-- Home -->

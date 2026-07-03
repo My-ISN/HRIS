@@ -114,8 +114,25 @@ endif; ?>
           <div class="position-relative d-inline-block"> <?php
 $_pfp     = trim($result['profile_photo'] ?? '');
 $_pfp_bad = empty($_pfp) || $_pfp === 'default.png' || $_pfp === 'default/perbaiki_profilmu2.jpg';
-$_pfp_url = stripos($_pfp, 'http') === 0 ? $_pfp : base_url('uploads/users/' . $_pfp);
 $_pfp_fb  = 'https://ui-avatars.com/api/?name=' . urlencode($result['first_name'] . ' ' . $result['last_name']) . '&background=random&color=fff&rounded=true&size=80';
+
+if ($_pfp_bad) {
+    $_pfp_url = $_pfp_fb;
+} else if (stripos($_pfp, 'http') === 0) {
+    $_pfp_url = $_pfp;
+} else {
+    $is_customer = ($result['user_type'] === 'customer');
+    $folder_thumb = $is_customer ? 'clients/thumb/' : 'users/thumb/';
+    $folder_orig  = $is_customer ? 'clients/' : 'users/';
+
+    if (file_exists(FCPATH . 'uploads/' . $folder_thumb . $_pfp)) {
+        $_pfp_url = base_url('uploads/' . $folder_thumb . $_pfp);
+    } else if (file_exists(FCPATH . 'uploads/' . $folder_orig . $_pfp)) {
+        $_pfp_url = base_url('uploads/' . $folder_orig . $_pfp);
+    } else {
+        $_pfp_url = $_pfp_fb;
+    }
+}
 ?>
 <img class="img-radius img-fluid wid-80"
      src="<?= $_pfp_bad ? $_pfp_fb : $_pfp_url ?>"

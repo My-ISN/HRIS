@@ -214,6 +214,12 @@ $user_info = $UsersModel->where('user_id', $usession['sup_user_id'])->first();
 						text: "Tab Old Client",
 						value: "rental_tab_completed",
 					},
+					{
+						id: "",
+						class: "role-checkbox custom-control-input input-light-primary",
+						text: "Sumber Informasi",
+						value: "rental_sources",
+					},
 				],
 			},
 			// Kembalikan Deposit

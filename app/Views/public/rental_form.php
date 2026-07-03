@@ -892,18 +892,13 @@ body { -webkit-font-smoothing: antialiased; }
           <input type="tel" id="family_phone" name="family_phone" placeholder="628xxxxx">
         </div>
         <div class="form-group">
-          <label>Tahu dari mana? <span style="color:#FF6B35;">*</span></label>
+          <label>Sumber Informasi <span style="color:#FF6B35;">*</span></label>
           <div class="custom-select-wrap">
             <select id="tau_dari" name="tau_dari" class="custom-select">
               <option value="">-- Pilih --</option>
-              <option value="fb grup">fb grup</option>
-              <option value="fb marketplace">fb marketplace</option>
-              <option value="website">website</option>
-              <option value="teman">teman</option>
-              <option value="google">google</option>
-              <option value="ig">ig</option>
-              <option value="youtube">youtube</option>
-              <option value="lain lain">lain lain</option>
+              <?php foreach ($tau_dari_options as $option): ?>
+                <option value="<?= esc($option) ?>"><?= esc($option) ?></option>
+              <?php endforeach; ?>
             </select>
             <span class="select-arrow">▾</span>
           </div>
@@ -1607,7 +1602,7 @@ function submitForm() {
   if (!name)        { alert('Nama lengkap wajib diisi'); return; }
   if (!phone)       { alert('Nomor WhatsApp wajib diisi'); return; }
   if (!familyPhone) { alert('Nomor WA keluarga wajib diisi'); return; }
-  if (!tauDari)     { alert('Kolom "Tahu dari mana" wajib diisi'); return; }
+  if (!tauDari)     { alert('Kolom "Sumber Informasi" wajib diisi'); return; }
   if (!start)       { alert('Tanggal mulai wajib diisi'); return; }
   if (days < 1)     { alert('Lama sewa minimal 1 hari'); return; }
   if (!ktpProv)     { alert('Alamat KTP wajib diisi (minimal Provinsi)'); return; }

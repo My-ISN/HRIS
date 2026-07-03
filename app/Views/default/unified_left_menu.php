@@ -415,6 +415,9 @@ if ($is_company) {
         <li class="pc-item"><a class="pc-link" href="<?= site_url('erp/accessories'); ?>"><span class="pc-micon"><i data-feather="headphones" style="color:#EF5350"></i></span><span class="pc-mtext"><?= lang('Dashboard.left_accessories'); ?></span></a></li>
         <?php if ($is_company || $has_access('rent_plan')): ?>
           <li class="pc-item"><a class="pc-link" href="<?= site_url('erp/inventory/source_graph'); ?>"><span class="pc-micon"><i data-feather="bar-chart-2" style="color:#6366f1"></i></span><span class="pc-mtext"><?= lang('Dashboard.left_ad_graph'); ?></span></a></li>
+          <?php if ($is_company || $has_access('rental_sources')): ?>
+            <li class="pc-item"><a class="pc-link" href="<?= site_url('erp/inventory/customer_sources'); ?>"><span class="pc-micon"><i data-feather="settings" style="color:#7c3aed"></i></span><span class="pc-mtext">Sumber Informasi</span></a></li>
+          <?php endif; ?>
         <?php endif; ?>
       </ul>
     </li>

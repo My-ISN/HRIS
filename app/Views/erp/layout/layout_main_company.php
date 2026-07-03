@@ -24,15 +24,25 @@ $company_types = $ConstantsModel->where('type', 'company_type')->orderBy('consta
 // --- THE EXACT PATH FIX FOR BREADCRUMB HEADER ---
 $name = $user_info['first_name'] . ' ' . $user_info['last_name'];
 $pfp_variable = trim($user_info['profile_photo']); 
+$fallback_avatar = 'https://ui-avatars.com/api/?name=' . urlencode($name) . '&background=random&color=fff&rounded=true';
 
 if (empty($pfp_variable) || $pfp_variable === 'default.png' || $pfp_variable === 'default/perbaiki_profilmu2.jpg') {
-    $header_photo = base_url('uploads/users/default.png');
+    $header_photo = $fallback_avatar;
 } else if (stripos($pfp_variable, 'http') === 0) {
     $header_photo = $pfp_variable;
 } else {
-    // Dynamically check if the logged in user is a customer or staff
-    $folder = ($user_info['user_type'] === 'customer') ? 'clients/' : 'users/';
-    $header_photo = base_url('uploads/' . $folder . $pfp_variable);
+    // Dynamically check folder locations (clients vs users) and thumb vs original
+    $is_customer = ($user_info['user_type'] === 'customer');
+    $folder_thumb = $is_customer ? 'clients/thumb/' : 'users/thumb/';
+    $folder_orig  = $is_customer ? 'clients/' : 'users/';
+
+    if (file_exists(FCPATH . 'uploads/' . $folder_thumb . $pfp_variable)) {
+        $header_photo = base_url('uploads/' . $folder_thumb . $pfp_variable);
+    } else if (file_exists(FCPATH . 'uploads/' . $folder_orig . $pfp_variable)) {
+        $header_photo = base_url('uploads/' . $folder_orig . $pfp_variable);
+    } else {
+        $header_photo = $fallback_avatar;
+    }
 }
 // ------------------------------------------------
 ?>
@@ -157,7 +167,7 @@ if (!empty($_preview['active'])):
                 <?php if ($router->controllerName() == '\App\Controllers\Erp\Dashboard') { ?>
                   <li class="breadcrumb-item">
                     <div class="align-middle">
-                      <img src="<?= $header_photo; ?>" onerror="this.onerror=null; this.src='<?= base_url('uploads/users/default.png') ?>';" alt="user image" class="img-radius wid-40 align-top m-r-15" style="height:40px; object-fit:cover;">
+                      <img src="<?= $header_photo; ?>" onerror="this.onerror=null; this.src='<?= $fallback_avatar ?>';" alt="user image" class="img-radius wid-40 align-top m-r-15" style="height:40px; width:40px; object-fit:cover; border-radius:50%;">
                       <div class="d-inline-block">
                         <a href="<?= site_url('erp/my-profile'); ?>">
                           <h6><?= $name; ?>

@@ -339,14 +339,28 @@ $(document).ready(function() {
             updateCSRF(d.csrf_hash);
             if (d.error) { $('#modal_detail_body').html('<div class="alert alert-danger">' + d.error + '</div>'); return; }
             var h = d.hutang;
-            var pct = h.jumlah_hutang > 0 ? Math.min(Math.round(d.total_bayar / h.jumlah_hutang * 100), 100) : 0;
+            var totalHutangAkhir = d.total_hutang_akhir || parseInt(h.jumlah_hutang);
+            var pct = totalHutangAkhir > 0 ? Math.min(Math.round(d.total_bayar / totalHutangAkhir * 100), 100) : 0;
             var bc = d.sisa <= 0 ? 'success' : (pct >= 50 ? 'warning' : 'danger');
             $('#modal_detail_title').html('<i class="feather icon-credit-card mr-2"></i>' + h.judul_hutang);
 
             var rows = '';
             $.each(d.bayars, function(i, b) {
-                rows += '<tr><td>' + (i+1) + '</td><td>' + b.tanggal_bayar + '</td><td>Rp ' + parseInt(b.jumlah).toLocaleString('id-ID') + '</td><td>' + (b.catatan || '-') + '</td>' +
-                    '<td><button class="btn btn-xs btn-light-danger" onclick="deleteBayar(' + b.bayar_id + ',' + id + ')"><i class="feather icon-x"></i></button></td></tr>';
+                var tipe = b.tipe || 'bayar';
+                var badge = tipe === 'tambah' 
+                    ? '<span class="badge badge-light-danger">Hutang Tambahan</span>' 
+                    : '<span class="badge badge-light-success">Pembayaran</span>';
+                var amountSign = tipe === 'tambah' ? '+' : '-';
+                var amountColor = tipe === 'tambah' ? 'text-danger' : 'text-success';
+
+                rows += '<tr>' +
+                    '<td>' + (i+1) + '</td>' +
+                    '<td>' + b.tanggal_bayar + '</td>' +
+                    '<td>' + badge + '</td>' +
+                    '<td class="' + amountColor + ' font-weight-bold">' + amountSign + ' Rp ' + parseInt(b.jumlah).toLocaleString('id-ID') + '</td>' +
+                    '<td>' + (b.catatan || '-') + '</td>' +
+                    '<td><button class="btn btn-xs btn-light-danger" onclick="deleteBayar(' + b.bayar_id + ',' + id + ')"><i class="feather icon-x"></i></button></td>' +
+                    '</tr>';
             });
 
             $('#modal_detail_body').html(`
@@ -354,7 +368,7 @@ $(document).ready(function() {
                     <div class="col-md-4">
                         <div class="exp-stat-card text-center">
                             <div class="exp-stat-label">Total Hutang</div>
-                            <div class="exp-stat-value text-danger">Rp ${parseInt(h.jumlah_hutang).toLocaleString('id-ID')}</div>
+                            <div class="exp-stat-value text-danger">Rp ${totalHutangAkhir.toLocaleString('id-ID')}</div>
                         </div>
                     </div>
                     <div class="col-md-4">
@@ -380,20 +394,29 @@ $(document).ready(function() {
                     </div>
                 </div>
                 <hr>
-                <h6 class="font-weight-bold mb-3"><i class="feather icon-list mr-1"></i>Riwayat Pembayaran</h6>
+                <h6 class="font-weight-bold mb-3"><i class="feather icon-list mr-1"></i>Riwayat Transaksi</h6>
                 <div class="table-responsive mb-3">
                     <table class="table table-sm table-bordered" id="tbl_bayar_${id}">
-                        <thead class="thead-light"><tr><th>#</th><th>Tanggal</th><th>Jumlah</th><th>Catatan</th><th></th></tr></thead>
-                        <tbody>${rows || '<tr><td colspan="5" class="text-center text-muted">Belum ada pembayaran</td></tr>'}</tbody>
+                        <thead class="thead-light">
+                            <tr>
+                                <th>#</th>
+                                <th>Tanggal</th>
+                                <th>Tipe</th>
+                                <th>Jumlah</th>
+                                <th>Catatan</th>
+                                <th>Aksi</th>
+                            </tr>
+                        </thead>
+                        <tbody>${rows || '<tr><td colspan="6" class="text-center text-muted">Belum ada riwayat transaksi</td></tr>'}</tbody>
                     </table>
                 </div>
-                <div class="card" style="border-radius:10px;border:2px dashed #e2e8f0;">
-                    <div class="card-body py-3">
-                        <h6 class="font-weight-bold mb-3"><i class="feather icon-plus-circle mr-1 text-primary"></i>Catat Pembayaran Baru</h6>
-                        <form id="form_bayar_${id}">
-                            <input type="hidden" name="hutang_id" value="${id}">
-                            <div class="row">
-                                <div class="col-md-5">
+                <div class="row">
+                    <div class="col-md-6 mb-3">
+                        <div class="card h-100" style="border-radius:10px;border:2px dashed #28a745;background:#fcfdfc;">
+                            <div class="card-body py-3">
+                                <h6 class="font-weight-bold mb-3 text-success"><i class="feather icon-minus-circle mr-1"></i>Catat Pembayaran Baru</h6>
+                                <form id="form_bayar_${id}">
+                                    <input type="hidden" name="hutang_id" value="${id}">
                                     <div class="form-group mb-2">
                                         <label class="form-label-sm">Jumlah Bayar <span class="text-danger">*</span></label>
                                         <div class="input-group">
@@ -401,24 +424,48 @@ $(document).ready(function() {
                                             <input class="form-control rp-format" name="jumlah_bayar" placeholder="0" type="text" required>
                                         </div>
                                     </div>
-                                </div>
-                                <div class="col-md-4">
                                     <div class="form-group mb-2">
                                         <label class="form-label-sm">Tanggal <span class="text-danger">*</span></label>
                                         <input class="form-control" name="tanggal_bayar" type="date" required value="${new Date().toISOString().split('T')[0]}">
                                     </div>
-                                </div>
-                                <div class="col-md-3">
                                     <div class="form-group mb-2">
                                         <label class="form-label-sm">Catatan</label>
                                         <input class="form-control" name="catatan_bayar" type="text" placeholder="Opsional">
                                     </div>
-                                </div>
+                                    <div class="text-right">
+                                        <button type="submit" class="btn btn-sm btn-success"><i class="feather icon-save mr-1"></i>Catat Bayar</button>
+                                    </div>
+                                </form>
                             </div>
-                            <div class="text-right">
-                                <button type="submit" class="btn btn-sm btn-primary"><i class="feather icon-save mr-1"></i>Catat Bayar</button>
+                        </div>
+                    </div>
+                    <div class="col-md-6 mb-3">
+                        <div class="card h-100" style="border-radius:10px;border:2px dashed #dc3545;background:#fdfcfc;">
+                            <div class="card-body py-3">
+                                <h6 class="font-weight-bold mb-3 text-danger"><i class="feather icon-plus-circle mr-1"></i>Catat Hutang Tambahan</h6>
+                                <form id="form_tambah_${id}">
+                                    <input type="hidden" name="hutang_id" value="${id}">
+                                    <div class="form-group mb-2">
+                                        <label class="form-label-sm">Jumlah Hutang <span class="text-danger">*</span></label>
+                                        <div class="input-group">
+                                            <div class="input-group-prepend"><span class="input-group-text">Rp</span></div>
+                                            <input class="form-control rp-format" name="jumlah_tambah" placeholder="0" type="text" required>
+                                        </div>
+                                    </div>
+                                    <div class="form-group mb-2">
+                                        <label class="form-label-sm">Tanggal <span class="text-danger">*</span></label>
+                                        <input class="form-control" name="tanggal_tambah" type="date" required value="${new Date().toISOString().split('T')[0]}">
+                                    </div>
+                                    <div class="form-group mb-2">
+                                        <label class="form-label-sm">Catatan</label>
+                                        <input class="form-control" name="catatan_tambah" type="text" placeholder="Opsional">
+                                    </div>
+                                    <div class="text-right">
+                                        <button type="submit" class="btn btn-sm btn-danger"><i class="feather icon-save mr-1"></i>Catat Hutang</button>
+                                    </div>
+                                </form>
                             </div>
-                        </form>
+                        </div>
                     </div>
                 </div>
             `);
@@ -435,6 +482,39 @@ $(document).ready(function() {
                 
                 $.ajax({
                     url: main_url + 'hutang/add_bayar',
+                    type: 'POST',
+                    data: form.serialize() + '&csrf_token=' + $('input[name="csrf_token"]').first().val(),
+                    dataType: 'json',
+                    success: function(r) {
+                        updateCSRF(r.csrf_hash);
+                        if (r.error) { 
+                            toastr.error(r.error); 
+                            rawInput.val(originalVal);
+                        } else { 
+                            toastr.success(r.result); 
+                            showDetail(id); 
+                            tbl.ajax.reload(); 
+                            loadStats(); 
+                        }
+                    },
+                    error: function() {
+                        toastr.error('Terjadi kesalahan koneksi.');
+                        rawInput.val(originalVal);
+                    }
+                });
+            });
+
+            $('#form_tambah_' + id).on('submit', function(e) {
+                e.preventDefault();
+                var form = $(this);
+                var rawInput = form.find('input[name="jumlah_tambah"]');
+                var originalVal = rawInput.val();
+                
+                var rawVal = originalVal.replace(/\./g,'');
+                rawInput.val(rawVal);
+                
+                $.ajax({
+                    url: main_url + 'hutang/add_tambah',
                     type: 'POST',
                     data: form.serialize() + '&csrf_token=' + $('input[name="csrf_token"]').first().val(),
                     dataType: 'json',

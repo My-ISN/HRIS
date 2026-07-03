@@ -238,4 +238,109 @@ class Laptop extends BaseController
         $data['subview'] = view('erp/inventory/source_graph', $data); 
         return view('erp/layout/layout_main', $data); 
     }   
+
+    // ===============================================
+    // CUSTOMER SOURCES MANAGEMENT (TAU DARI MANA)
+    // ===============================================
+    public function customer_sources()
+    {
+        $session = \Config\Services::session();
+        if (!$session->has('sup_username')) {
+            return redirect()->to(site_url('erp/login'));
+        }
+
+        $usession = $session->get('sup_username');
+        $UsersModel = new \App\Models\UsersModel();
+        $user_info = $UsersModel->where('user_id', $usession['sup_user_id'])->first();
+
+        if ($user_info['user_type'] == 'staff') {
+            if (!in_array('rental_sources', staff_role_resource())) {
+                $session->setFlashdata('unauthorized_module', lang('Dashboard.xin_error_unauthorized_module'));
+                return redirect()->to(site_url('erp/desk'));
+            }
+        }
+
+        $ConstantsModel = new \App\Models\ConstantsModel();
+        $data['sources'] = $ConstantsModel->where('type', 'tau_dari')->orderBy('category_name', 'ASC')->findAll();
+
+        $data['title'] = 'Manajemen Sumber Informasi';
+        $data['breadcrumbs'] = 'Sumber Informasi';
+        $data['path_url'] = 'laptop/customer_sources';
+
+        $data['subview'] = view('erp/inventory/customer_sources', $data); 
+        return view('erp/layout/layout_main', $data); 
+    }
+
+    public function add_customer_source()
+    {
+        $session = \Config\Services::session();
+        if (!$session->has('sup_username')) {
+            return redirect()->to(site_url('erp/login'));
+        }
+
+        $usession = $session->get('sup_username');
+        $UsersModel = new \App\Models\UsersModel();
+        $user_info = $UsersModel->where('user_id', $usession['sup_user_id'])->first();
+
+        if ($user_info['user_type'] == 'staff') {
+            if (!in_array('rental_sources', staff_role_resource())) {
+                $session->setFlashdata('unauthorized_module', lang('Dashboard.xin_error_unauthorized_module'));
+                return redirect()->to(site_url('erp/desk'));
+            }
+        }
+
+        $ConstantsModel = new \App\Models\ConstantsModel();
+
+        $source = trim($this->request->getPost('category_name') ?? '');
+        if (empty($source)) {
+            return redirect()->to(site_url('erp/inventory/customer_sources'))->with('error', 'Nama sumber tidak boleh kosong.');
+        }
+
+        // Check if exists
+        $existing = $ConstantsModel->where('type', 'tau_dari')->where('category_name', $source)->first();
+        if ($existing) {
+            return redirect()->to(site_url('erp/inventory/customer_sources'))->with('error', 'Sumber informasi sudah terdaftar.');
+        }
+
+        $ConstantsModel->insert([
+            'company_id'    => $usession['sup_user_id'],
+            'type'          => 'tau_dari',
+            'category_name' => $source,
+            'field_one'     => 'Null',
+            'field_two'     => 'Null',
+            'created_at'    => date('d-m-Y H:i:s')
+        ]);
+
+        return redirect()->to(site_url('erp/inventory/customer_sources'))->with('success', 'Sumber informasi berhasil ditambahkan.');
+    }
+
+    public function delete_customer_source($id)
+    {
+        $session = \Config\Services::session();
+        if (!$session->has('sup_username')) {
+            return redirect()->to(site_url('erp/login'));
+        }
+
+        $usession = $session->get('sup_username');
+        $UsersModel = new \App\Models\UsersModel();
+        $user_info = $UsersModel->where('user_id', $usession['sup_user_id'])->first();
+
+        if ($user_info['user_type'] == 'staff') {
+            if (!in_array('rental_sources', staff_role_resource())) {
+                $session->setFlashdata('unauthorized_module', lang('Dashboard.xin_error_unauthorized_module'));
+                return redirect()->to(site_url('erp/desk'));
+            }
+        }
+
+        $ConstantsModel = new \App\Models\ConstantsModel();
+        $source = $ConstantsModel->find($id);
+
+        if (!$source || $source['type'] !== 'tau_dari') {
+            return redirect()->to(site_url('erp/inventory/customer_sources'))->with('error', 'Data tidak ditemukan.');
+        }
+
+        $ConstantsModel->delete($id);
+
+        return redirect()->to(site_url('erp/inventory/customer_sources'))->with('success', 'Sumber informasi berhasil dihapus.');
+    }
 }

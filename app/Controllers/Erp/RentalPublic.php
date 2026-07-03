@@ -1,10 +1,11 @@
 <?php
 
-namespace App\Controllers;
+namespace App\Controllers\Erp;
 
 use App\Models\SystemModel;
 use App\Models\UsersModel;
 use App\Models\ConstantsModel;
+use App\Controllers\BaseController;
 
 class RentalPublic extends BaseController
 {
@@ -68,6 +69,25 @@ class RentalPublic extends BaseController
         }
 
         $data['rental_type_default'] = 'pribadi';
+
+        $data['tau_dari_options'] = [];
+        foreach ($all_constants as $c) {
+            if (strtolower($c['type'] ?? '') === 'tau_dari') {
+                $data['tau_dari_options'][] = $c['category_name'];
+            }
+        }
+        if (empty($data['tau_dari_options'])) {
+            $data['tau_dari_options'] = [
+                'fb grup',
+                'fb marketplace',
+                'website',
+                'teman',
+                'google',
+                'ig',
+                'youtube',
+                'lain lain'
+            ];
+        }
 
         helper('invoice');
         $data['order_number'] = generate_random_transaction_id();
@@ -171,10 +191,20 @@ class RentalPublic extends BaseController
         }
 
         // Hitung harga harian
+        // rental_price = harga sewa murni (tanpa deposit & ongkir), dikirim dari form.
+        // Jika ada, gunakan rental_price; jika tidak (fallback), kurangi total_price dengan shipping & deposit.
+        $DEPOSIT_AMOUNT = 700000;
+        $rentalPriceField = (int)($request->getPost('rental_price') ?? 0);
         $totalPrice  = (int)($request->getPost('total_price') ?? 0);
         $duration    = max(1, (int)($request->getPost('duration') ?? 1));
         $shipping    = (int)($request->getPost('shipping_cost') ?? 0);
-        $hargaHarian = $duration > 0 ? (int)(($totalPrice - $shipping) / $duration) : 0;
+        if ($rentalPriceField > 0) {
+            // Harga sewa murni tersedia dari form — gunakan langsung
+            $hargaHarian = $duration > 0 ? (int)($rentalPriceField / $duration) : 0;
+        } else {
+            // Fallback: kurangi deposit dan ongkir dari total
+            $hargaHarian = $duration > 0 ? (int)(($totalPrice - $shipping - $DEPOSIT_AMOUNT) / $duration) : 0;
+        }
 
         // Upload KTP
         $ktpPath = '';
@@ -207,6 +237,20 @@ class RentalPublic extends BaseController
         // Ambil kode laptop
         $laptop     = $db->table('mas_laptop')->where('id', $laptopId)->get()->getRowArray();
         $kodeLaptop = $laptop['kode_laptop'] ?? $laptopId;
+
+        // --- Pilih rak dokumen secara random (background, tidak ditampilkan ke user) ---
+        $rakId = 0;
+        try {
+            $rakRows = $db->table('ci_rak_dokumen')
+                ->where('company_id', 2)
+                ->get()->getResultArray();
+            if (!empty($rakRows)) {
+                $randomRak = $rakRows[array_rand($rakRows)];
+                $rakId = (int)($randomRak['rak_id'] ?? 0);
+            }
+        } catch (\Throwable $rakErr) {
+            log_message('error', '[RentalPublic] Gagal ambil rak: ' . $rakErr->getMessage());
+        }
 
         try {
             $db->table('ci_rentals')->insert([
@@ -245,6 +289,7 @@ class RentalPublic extends BaseController
                 'accessories'              => $request->getPost('accessories_json') ?? '[]',
                 'nik_pribadi'              => $request->getPost('nik_pribadi') ?? '',
                 'tau_dari'                 => trim($request->getPost('tau_dari') ?? '') ?: 'rental-public',
+                'rak'                      => $rakId,
                 'status'                   => 'new',
                 'status_pembayaran'        => 'belum',
                 'payment_status'           => 'not-paid',
@@ -256,15 +301,17 @@ class RentalPublic extends BaseController
             // --- INTEGRASI GOOGLE DRIVE ---
             try {
                 helper('gdrive_helper');
-                $folderId = gdrive_get_or_create_folder($order_number);
+                $clientName = strtoupper(trim($name));
+                $folderName = !empty($clientName) ? ($clientName . ' - ' . $order_number) : $order_number;
+                $folderId = gdrive_get_or_create_folder($folderName);
                 if ($folderId) {
                     $gdriveData = ['gdrive_folder_id' => $folderId];
 
                     // Upload KTP
                     if (!empty($ktpPath)) {
                         $ktpGdriveId = gdrive_upload_file(
-                            WRITEPATH . $ktpPath,
-                            'KTP - ' . $order_number . '.' . pathinfo($ktpPath, PATHINFO_EXTENSION),
+                            ROOTPATH . $ktpPath,
+                            'KTP - ' . $folderName . '.' . pathinfo($ktpPath, PATHINFO_EXTENSION),
                             $folderId
                         );
                         if (!empty($ktpGdriveId)) $gdriveData['gdrive_ktp_id'] = $ktpGdriveId;
@@ -275,8 +322,8 @@ class RentalPublic extends BaseController
                         $jamPath = $fotoJaminan[$j-1];
                         if (!empty($jamPath)) {
                             $jamGdriveId = gdrive_upload_file(
-                                WRITEPATH . $jamPath,
-                                'JAMINAN' . $j . ' - ' . $order_number . '.' . pathinfo($jamPath, PATHINFO_EXTENSION),
+                                ROOTPATH . $jamPath,
+                                'JAMINAN' . $j . ' - ' . $folderName . '.' . pathinfo($jamPath, PATHINFO_EXTENSION),
                                 $folderId
                             );
                             if (!empty($jamGdriveId)) $gdriveData["gdrive_jaminan{$j}_id"] = $jamGdriveId;
@@ -292,7 +339,7 @@ class RentalPublic extends BaseController
             ob_clean(); return $this->response->setJSON([
                 'success'      => true,
                 'order_number' => $order_number,
-                'message'      => 'Pesanan berhasil dikirim!'
+                'message' => 'Pesanan berhasil dikirim!'
             ]);
         } catch (\Throwable $e) {
             ob_clean(); return $this->response->setJSON([
@@ -300,5 +347,30 @@ class RentalPublic extends BaseController
                 'message' => 'Gagal menyimpan: ' . $e->getMessage()
             ]);
         }
+    }
+
+    public function serveFile($folder, $filename)
+    {
+        $session = \Config\Services::session();
+        $usession = $session->get('sup_username');
+        if (!$usession) {
+            return $this->response->setStatusCode(403)->setBody('Access Denied');
+        }
+
+        // Sanitize folder and filename to prevent directory traversal
+        $folder = str_replace(['..', '/', '\\'], '', $folder);
+        $filename = str_replace(['..', '/', '\\'], '', $filename);
+
+        $path = WRITEPATH . 'uploads/' . $folder . '/' . $filename;
+        if (empty($folder) || empty($filename) || !file_exists($path)) {
+            throw \CodeIgniter\Exceptions\PageNotFoundException::forPageNotFound();
+        }
+
+        $mimeType = mime_content_type($path);
+        
+        return $this->response
+            ->setHeader('Content-Type', $mimeType)
+            ->setHeader('Content-Disposition', 'inline; filename="' . $filename . '"')
+            ->setBody(file_get_contents($path));
     }
 }

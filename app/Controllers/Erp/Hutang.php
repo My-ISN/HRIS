@@ -73,12 +73,12 @@ class Hutang extends BaseController
             }
         }
 
-        $db  = \Config\Database::connect();
+        $db = \Config\Database::connect();
 
         $rows = $db->query("
             SELECT h.*,
-                COALESCE((SELECT SUM(p.jumlah) FROM ci_hutang_bayar p WHERE p.hutang_id = h.hutang_id), 0) as total_bayar,
-                (h.jumlah_hutang - COALESCE((SELECT SUM(p.jumlah) FROM ci_hutang_bayar p WHERE p.hutang_id = h.hutang_id), 0)) as sisa_hutang
+                COALESCE((SELECT SUM(p.jumlah) FROM ci_hutang_bayar p WHERE p.hutang_id = h.hutang_id AND p.tipe = 'bayar'), 0) as total_bayar,
+                COALESCE((SELECT SUM(p.jumlah) FROM ci_hutang_bayar p WHERE p.hutang_id = h.hutang_id AND p.tipe = 'tambah'), 0) as total_tambah
             FROM ci_hutang h
             WHERE h.user_id = ?
             ORDER BY h.created_at DESC
@@ -86,8 +86,11 @@ class Hutang extends BaseController
 
         $data = [];
         foreach ($rows as $r) {
-            $status_pct  = $r['jumlah_hutang'] > 0 ? min(round(($r['total_bayar'] / $r['jumlah_hutang']) * 100), 100) : 0;
-            $is_lunas    = $r['sisa_hutang'] <= 0;
+            $total_hutang_akhir = (int)$r['jumlah_hutang'] + (int)$r['total_tambah'];
+            $sisa_hutang        = max($total_hutang_akhir - (int)$r['total_bayar'], 0);
+
+            $status_pct  = $total_hutang_akhir > 0 ? min(round(($r['total_bayar'] / $total_hutang_akhir) * 100), 100) : 0;
+            $is_lunas    = $sisa_hutang <= 0;
             $badge_color = $is_lunas ? 'success' : ($status_pct >= 50 ? 'warning' : 'danger');
             $badge_label = $is_lunas ? 'Lunas' : 'Belum Lunas';
 
@@ -96,7 +99,7 @@ class Hutang extends BaseController
                 $actions .= '<button class="btn btn-sm btn-light-primary btn-icon mr-1" onclick="showDetail(' . $r['hutang_id'] . ')" data-toggle="tooltip" title="Detail & Bayar"><i class="feather icon-eye"></i></button>';
             }
             if ($user_info['user_type'] == 'company' || in_array('hutang3', staff_role_resource())) {
-                $actions .= '<button class="btn btn-sm btn-light-warning btn-icon mr-1" onclick="editHutang(' . $r['hutang_id'] . ',\'' . esc($r['judul_hutang']) . '\',' . $r['jumlah_hutang'] . ',\'' . $r['tanggal_hutang'] . '\',\'' . esc(addslashes($r['keterangan'])) . '\')" data-toggle="tooltip" title="Edit"><i class="feather icon-edit"></i></button>';
+                $actions .= '<button class="btn btn-sm btn-light-warning btn-icon mr-1" onclick="editHutang(' . $r['hutang_id'] . ',\'' . esc($r['judul_hutang']) . '\',' . $r['jumlah_hutang'] . ',\'' . $r['tanggal_hutang'] . '\',\'' . esc(addslashes($r['keterangan'] ?? '')) . '\')" data-toggle="tooltip" title="Edit"><i class="feather icon-edit"></i></button>';
             }
             if ($user_info['user_type'] == 'company' || in_array('hutang4', staff_role_resource())) {
                 $actions .= '<button class="btn btn-sm btn-light-danger btn-icon" onclick="deleteHutang(' . $r['hutang_id'] . ')" data-toggle="tooltip" title="Hapus"><i class="feather icon-trash-2"></i></button>';
@@ -109,10 +112,10 @@ class Hutang extends BaseController
                 <small class="text-muted">' . $status_pct . '%</small></div>';
 
             $data[] = [
-                '<div><strong>' . esc($r['judul_hutang']) . '</strong><br><small class="text-muted">' . esc($r['keterangan']) . '</small></div>',
-                'Rp ' . number_format((int)$r['jumlah_hutang'], 0, ',', '.'),
+                '<div><strong>' . esc($r['judul_hutang']) . '</strong><br><small class="text-muted">' . esc($r['keterangan'] ?? '') . '</small></div>',
+                'Rp ' . number_format($total_hutang_akhir, 0, ',', '.'),
                 '<span class="text-success">Rp ' . number_format((int)$r['total_bayar'], 0, ',', '.') . '</span>',
-                '<span class="text-danger font-weight-bold">Rp ' . number_format((int)max($r['sisa_hutang'], 0), 0, ',', '.') . '</span>',
+                '<span class="text-danger font-weight-bold">Rp ' . number_format($sisa_hutang, 0, ',', '.') . '</span>',
                 $progress,
                 '<span class="badge badge-light-' . $badge_color . '">' . $badge_label . '</span>',
                 date('d M Y', strtotime($r['tanggal_hutang'])),
@@ -137,14 +140,24 @@ class Hutang extends BaseController
         $db = \Config\Database::connect();
 
         $total_hutang = (int)($db->table('ci_hutang')->selectSum('jumlah_hutang')->where('user_id', $s['user_id'])->get()->getRow()->jumlah_hutang ?? 0);
-        $total_bayar  = (int)($db->query("SELECT COALESCE(SUM(p.jumlah),0) as jml FROM ci_hutang_bayar p JOIN ci_hutang h ON h.hutang_id = p.hutang_id WHERE h.user_id = ?", [$s['user_id']])->getRow()->jml ?? 0);
+        $total_bayar  = (int)($db->query("SELECT COALESCE(SUM(p.jumlah),0) as jml FROM ci_hutang_bayar p JOIN ci_hutang h ON h.hutang_id = p.hutang_id WHERE h.user_id = ? AND p.tipe = 'bayar'", [$s['user_id']])->getRow()->jml ?? 0);
+        $total_tambah = (int)($db->query("SELECT COALESCE(SUM(p.jumlah),0) as jml FROM ci_hutang_bayar p JOIN ci_hutang h ON h.hutang_id = p.hutang_id WHERE h.user_id = ? AND p.tipe = 'tambah'", [$s['user_id']])->getRow()->jml ?? 0);
+        
+        $total_hutang_akhir = $total_hutang + $total_tambah;
         $total_count  = (int)$db->table('ci_hutang')->where('user_id', $s['user_id'])->countAllResults();
-        $lunas_count  = (int)($db->query("SELECT COUNT(*) as c FROM ci_hutang h WHERE h.user_id = ? AND h.jumlah_hutang <= COALESCE((SELECT SUM(p.jumlah) FROM ci_hutang_bayar p WHERE p.hutang_id = h.hutang_id),0)", [$s['user_id']])->getRow()->c ?? 0);
+        
+        $lunas_count  = (int)($db->query("
+            SELECT COUNT(*) as c 
+            FROM ci_hutang h 
+            WHERE h.user_id = ? 
+              AND (h.jumlah_hutang + COALESCE((SELECT SUM(p.jumlah) FROM ci_hutang_bayar p WHERE p.hutang_id = h.hutang_id AND p.tipe = 'tambah'),0)) 
+                  <= COALESCE((SELECT SUM(p.jumlah) FROM ci_hutang_bayar p WHERE p.hutang_id = h.hutang_id AND p.tipe = 'bayar'),0)
+        ", [$s['user_id']])->getRow()->c ?? 0);
 
         return $this->response->setJSON([
-            'total_hutang' => $total_hutang,
+            'total_hutang' => $total_hutang_akhir,
             'total_bayar'  => $total_bayar,
-            'sisa_hutang'  => max($total_hutang - $total_bayar, 0),
+            'sisa_hutang'  => max($total_hutang_akhir - $total_bayar, 0),
             'total_count'  => $total_count,
             'lunas_count'  => $lunas_count,
         ]);
@@ -249,14 +262,29 @@ class Hutang extends BaseController
         if (!$hutang) return $this->response->setJSON(['error' => 'Data tidak ditemukan']);
 
         $bayars      = $db->table('ci_hutang_bayar')->where('hutang_id', $id)->orderBy('tanggal_bayar', 'ASC')->get()->getResultArray();
-        $total_bayar = array_sum(array_column($bayars, 'jumlah'));
+        
+        $total_bayar = 0;
+        $total_tambah = 0;
+        foreach ($bayars as $b) {
+            $tipe = isset($b['tipe']) ? $b['tipe'] : 'bayar';
+            if ($tipe === 'tambah') {
+                $total_tambah += $b['jumlah'];
+            } else {
+                $total_bayar += $b['jumlah'];
+            }
+        }
+        
+        $total_hutang_akhir = (int)$hutang['jumlah_hutang'] + $total_tambah;
+        $sisa = max($total_hutang_akhir - $total_bayar, 0);
 
         return $this->response->setJSON([
-            'hutang'      => $hutang,
-            'bayars'      => $bayars,
-            'total_bayar' => (int)$total_bayar,
-            'sisa'        => (int)max($hutang['jumlah_hutang'] - $total_bayar, 0),
-            'csrf_hash'   => csrf_hash(),
+            'hutang'             => $hutang,
+            'bayars'             => $bayars,
+            'total_hutang_akhir' => (int)$total_hutang_akhir,
+            'total_bayar'        => (int)$total_bayar,
+            'total_tambah'       => (int)$total_tambah,
+            'sisa'               => (int)$sisa,
+            'csrf_hash'          => csrf_hash(),
         ]);
     }
 
@@ -285,9 +313,41 @@ class Hutang extends BaseController
         $db->table('ci_hutang_bayar')->insert([
             'hutang_id' => $hutang_id, 'jumlah' => $jumlah,
             'tanggal_bayar' => $tanggal, 'catatan' => $catatan,
+            'tipe' => 'bayar',
             'created_at' => date('Y-m-d H:i:s'),
         ]);
         return $this->response->setJSON(['result' => 'Pembayaran berhasil dicatat.', 'error' => '', 'csrf_hash' => csrf_hash()]);
+    }
+
+    public function add_tambah()
+    {
+        $s  = $this->getSession();
+        if (!$s) return $this->response->setJSON(['error' => 'Session expired', 'csrf_hash' => csrf_hash()]);
+        
+        $user_info = $s['user_info'];
+        if ($user_info['user_type'] != 'company') {
+            if ($user_info['user_type'] != 'staff' || !in_array('hutang2', staff_role_resource())) {
+                return $this->response->setJSON(['error' => 'Anda tidak memiliki akses untuk menambah data hutang.', 'csrf_hash' => csrf_hash()]);
+            }
+        }
+
+        $db = \Config\Database::connect();
+
+        $hutang_id = (int)$this->request->getPost('hutang_id');
+        $jumlah    = (int) str_replace(['.', ','], '', $this->request->getPost('jumlah_tambah'));
+        $tanggal   = $this->request->getPost('tanggal_tambah');
+        $catatan   = $this->request->getPost('catatan_tambah');
+
+        if ($hutang_id <= 0 || $jumlah <= 0 || empty($tanggal)) {
+            return $this->response->setJSON(['error' => 'Jumlah dan tanggal wajib diisi.', 'csrf_hash' => csrf_hash()]);
+        }
+        $db->table('ci_hutang_bayar')->insert([
+            'hutang_id' => $hutang_id, 'jumlah' => $jumlah,
+            'tanggal_bayar' => $tanggal, 'catatan' => $catatan,
+            'tipe' => 'tambah',
+            'created_at' => date('Y-m-d H:i:s'),
+        ]);
+        return $this->response->setJSON(['result' => 'Hutang tambahan berhasil dicatat.', 'error' => '', 'csrf_hash' => csrf_hash()]);
     }
 
     public function delete_bayar()

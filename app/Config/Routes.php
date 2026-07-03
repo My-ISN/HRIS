@@ -7,10 +7,10 @@ namespace Config;
 $routes = Services::routes();
 
 // ── PUBLIC ROUTES (tanpa login) ──
-$routes->get('rental-public', 'RentalPublic::form', ['namespace' => 'App\\Controllers']);
-$routes->get('rental-public/form', 'RentalPublic::form', ['namespace' => 'App\\Controllers']);
-$routes->post('rental-public/submit', 'RentalPublic::submit', ['namespace' => 'App\\Controllers']);
-$routes->get('writable/uploads/(:any)/(:any)', 'RentalPublic::serveFile/$1/$2', ['namespace' => 'App\\Controllers']);
+$routes->get('rental-public', 'RentalPublic::form', ['namespace' => 'App\\Controllers\\Erp']);
+$routes->get('rental-public/form', 'RentalPublic::form', ['namespace' => 'App\\Controllers\\Erp']);
+$routes->post('rental-public/submit', 'RentalPublic::submit', ['namespace' => 'App\\Controllers\\Erp']);
+$routes->get('writable/uploads/(:any)/(:any)', 'RentalPublic::serveFile/$1/$2', ['namespace' => 'App\\Controllers\\Erp']);
 
 
 // Load the system's routing file first, so that the app and ENVIRONMENT
@@ -686,6 +686,9 @@ $routes->get('erp/rentals/getPriceByDuration', 'RentalController::getPriceByDura
 $routes->get('erp/rentals/calendar', 'Erp\RentalController::calendar');
 // Graph Menu Route
 $routes->get('erp/inventory/source_graph', 'Laptop::source_graph', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->get('erp/inventory/customer_sources', 'Laptop::customer_sources', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->post('erp/inventory/add_customer_source', 'Laptop::add_customer_source', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->get('erp/inventory/delete_customer_source/(:num)', 'Laptop::delete_customer_source/$1', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
 
 // Assets & Borrowing
 $routes->get('erp/borrowing-goods', 'Assets::borrowing_goods', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);

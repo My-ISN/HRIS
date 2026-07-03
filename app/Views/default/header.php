@@ -39,8 +39,8 @@ $header_pfp_variable = trim($user['profile_photo'] ?? '');
 $fallback_avatar = 'https://ui-avatars.com/api/?name=' . urlencode($header_name) . '&background=random&color=fff&rounded=true';
 
 if (empty($header_pfp_variable) || $header_pfp_variable === 'default.png' || $header_pfp_variable === 'default/perbaiki_profilmu2.jpg') {
-    $header_photo = base_url('uploads/users/default.png');
-    $header_photo_original = base_url('uploads/users/default.png');
+    $header_photo = $fallback_avatar;
+    $header_photo_original = $fallback_avatar;
 } else if (stripos($header_pfp_variable, 'http') === 0) {
     $header_photo = $header_pfp_variable;
     $header_photo_original = $header_pfp_variable;
@@ -50,9 +50,17 @@ if (empty($header_pfp_variable) || $header_pfp_variable === 'default.png' || $he
     $folder_thumb = $is_customer ? 'clients/thumb/' : 'users/thumb/';
     $folder_orig  = $is_customer ? 'clients/' : 'users/';
 
-    // We create TWO paths. The thumb, and the original.
-    $header_photo = base_url('uploads/' . $folder_thumb . $header_pfp_variable);
-    $header_photo_original = base_url('uploads/' . $folder_orig . $header_pfp_variable);
+    if (file_exists(FCPATH . 'uploads/' . $folder_thumb . $header_pfp_variable)) {
+        $header_photo = base_url('uploads/' . $folder_thumb . $header_pfp_variable);
+    } else {
+        $header_photo = base_url('uploads/' . $folder_orig . $header_pfp_variable);
+    }
+    
+    if (file_exists(FCPATH . 'uploads/' . $folder_orig . $header_pfp_variable)) {
+        $header_photo_original = base_url('uploads/' . $folder_orig . $header_pfp_variable);
+    } else {
+        $header_photo_original = base_url('uploads/' . $folder_thumb . $header_pfp_variable);
+    }
 }
 // -------------------------------------------
 
