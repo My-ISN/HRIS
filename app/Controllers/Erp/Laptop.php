@@ -210,34 +210,115 @@ class Laptop extends BaseController
 
         $db = \Config\Database::connect();
         
-        // 1. Get the grouped data from ci_rentals
+        // 1. Get official sources from ci_erp_constants
+        $constants = $db->table('ci_erp_constants')
+            ->where('type', 'tau_dari')
+            ->get()->getResultArray();
+            
+        $official_sources = [];
+        foreach ($constants as $c) {
+            $name = trim($c['category_name'] ?? '');
+            if ($name !== '') {
+                $official_sources[] = $name;
+            }
+        }
+        
+        // Fallback if no constants in DB
+        if (empty($official_sources)) {
+            $official_sources = ['fb grup', 'fb marketplace', 'website', 'teman', 'google', 'ig', 'youtube', 'lain lain'];
+        }
+
+        // 2. Fetch all rental data counts
         $sql = "SELECT tau_dari, COUNT(*) as total_count 
                 FROM ci_rentals 
                 WHERE tau_dari IS NOT NULL AND tau_dari != '' 
                 GROUP BY tau_dari";
-                
         $results = $db->query($sql)->getResultArray();
 
-        // 2. Format the data for the Pie Chart
-        $labels = [];
-        $series = [];
-
-        foreach ($results as $row) {
-            $labels[] = $row['tau_dari'];
-            $series[] = (int) $row['total_count'];
+        // 3. Map/Group raw values to official sources
+        $chart_data = [];
+        foreach ($official_sources as $src) {
+            $chart_data[strtolower($src)] = 0;
         }
 
-        // 3. Send data to the View
+        // We will track unmatched counts to put them in "lain lain"
+        $unmatched_count = 0;
+
+        // Helper to normalize strings for matching
+        $normalize = function($str) {
+            $str = strtolower(trim($str));
+            $str = str_replace(['_', '-'], ' ', $str);
+            // Common aliases mapping
+            if ($str === 'fb group') $str = 'fb grup';
+            if ($str === 'fb_group') $str = 'fb grup';
+            return $str;
+        };
+
+        $normalized_officials = [];
+        foreach ($official_sources as $src) {
+            $normalized_officials[$normalize($src)] = strtolower($src);
+        }
+
+        foreach ($results as $row) {
+            $raw_val = $row['tau_dari'] ?? '';
+            $count = (int)$row['total_count'];
+            $norm_val = $normalize($raw_val);
+
+            if (isset($normalized_officials[$norm_val])) {
+                $official_key = $normalized_officials[$norm_val];
+                $chart_data[$official_key] += $count;
+            } else {
+                // If it doesn't match any official sources, check if there's a "lain" / "lain lain" category
+                $found_lain = false;
+                foreach ($normalized_officials as $norm_off => $off_key) {
+                    if (strpos($norm_off, 'lain') !== false) {
+                        $chart_data[$off_key] += $count;
+                        $found_lain = true;
+                        break;
+                    }
+                }
+                if (!$found_lain) {
+                    $unmatched_count += $count;
+                }
+            }
+        }
+
+        // If there are unmatched counts and no "lain" category exists, add it dynamically
+        if ($unmatched_count > 0) {
+            $chart_data['lain lain'] = ($chart_data['lain lain'] ?? 0) + $unmatched_count;
+        }
+
+        // Prepare labels and series for ApexCharts, filtering out 0 counts
+        $labels = [];
+        $series = [];
+        
+        // Find original casing for labels
+        $original_casing = [];
+        foreach ($official_sources as $src) {
+            $original_casing[strtolower($src)] = $src;
+        }
+        if (!isset($original_casing['lain lain'])) {
+            $original_casing['lain lain'] = 'Lain-lain';
+        }
+
+        foreach ($chart_data as $key => $count) {
+            if ($count > 0) {
+                $labels[] = $original_casing[$key] ?? ucwords($key);
+                $series[] = $count;
+            }
+        }
+
+        // 4. Send data to the View
         $data['title'] = 'Customer Source Graph';
         $data['breadcrumbs'] = 'Source Graph';
         $data['path_url'] = 'laptop/source_graph';
         $data['chart_labels'] = json_encode($labels);
         $data['chart_series'] = json_encode($series);
 
-        // Put it in the laptops view folder
         $data['subview'] = view('erp/inventory/source_graph', $data); 
         return view('erp/layout/layout_main', $data); 
-    }   
+    }
+   
 
     // ===============================================
     // CUSTOMER SOURCES MANAGEMENT (TAU DARI MANA)

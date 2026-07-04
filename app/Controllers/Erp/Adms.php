@@ -180,18 +180,19 @@ class Adms extends BaseController
             // Cari employee berdasarkan fingerprint PIN
             $user = null;
             try {
-                // Coba match fingerprint_no dulu
                 $user = $this->db->query(
-                    "SELECT user_id, company_id FROM ci_erp_users 
-                     WHERE (fingerprint_no = ? OR employee_id = ?) AND is_active = 1 LIMIT 1",
-                    [$pin, $pin]
+                    "SELECT u.user_id, u.company_id 
+                     FROM ci_users u 
+                     JOIN ci_erp_users_details d ON u.user_id = d.user_id 
+                     WHERE d.employee_id = ? AND u.is_active = 1 LIMIT 1",
+                    [$pin]
                 )->getRow();
             } catch (\Throwable $e) {
                 log_message('error', "[ADMS] User lookup error PIN=$pin: " . $e->getMessage());
             }
 
             if (!$user) {
-                log_message('warning', "[ADMS] PIN=$pin tidak ditemukan di ci_erp_users");
+                log_message('warning', "[ADMS] PIN=$pin tidak ditemukan");
                 $errors++;
                 continue;
             }

@@ -313,7 +313,7 @@ class StaffDna extends BaseController
             'user_info'    => $user_info,
             'questions'    => $this->getQuestions(),
         ];
-        $data['subview'] = $this->renderAssessmentView($data);
+        $data['subview'] = view('erp/staff_dna/staff_dna_assessment', $data);
         return view('erp/layout/layout_main', $data);
     }
 

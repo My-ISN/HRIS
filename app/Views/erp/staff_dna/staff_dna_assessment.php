@@ -1,33 +1,33 @@
 <?php /* Views/erp/staff_dna/assessment.php */ ?>
 <style>
 /* ── Assessment Layout ─────────────────────────────── */
-.dna-wrap          { max-width: 620px; margin: 0 auto; }
-.dna-progress-bar  { height: 5px; background: #e9ecef; border-radius: 3px; margin-bottom: 24px; }
-.dna-progress-fill { height: 100%; background: linear-gradient(90deg,#4f46e5,#7c3aed); border-radius: 3px; transition: width .4s ease; }
-.dna-card          { background: #fff; border-radius: 14px; padding: 22px 24px 18px; margin-bottom: 14px; box-shadow: 0 1px 6px rgba(0,0,0,.07); border: 2px solid transparent; transition: border-color .2s, box-shadow .2s; position: relative; }
-.dna-card.answered { border-color: #4f46e5; }
+.dna-wrap          { max-width: 800px; margin: 0 auto; }
+.dna-progress-bar  { height: 6px; background: #e2e8f0; border-radius: 4px; margin-top: 10px; }
+.dna-progress-fill { height: 100%; background: linear-gradient(135deg, var(--theme-indicator, #6366f1), var(--theme-hover, #4f46e5)); border-radius: 4px; transition: width .4s ease; }
+.dna-card          { background: #fff; border-radius: 12px; padding: 24px; margin-bottom: 16px; box-shadow: 0 1px 4px rgba(0,0,0,.06); border: 1.5px solid transparent; transition: border-color .2s, box-shadow .2s; position: relative; }
+.dna-card.answered { border-color: var(--theme-indicator, #6366f1); }
 .dna-card.locked   { opacity: .45; pointer-events: none; }
-.dna-qno           { font-size: 11px; font-weight: 700; color: #9ca3af; text-transform: uppercase; letter-spacing: .6px; margin-bottom: 6px; }
-.dna-qtext         { font-size: 15px; color: #1f2937; font-weight: 500; line-height: 1.5; margin-bottom: 18px; }
+.dna-qno           { font-size: 11px; font-weight: 700; color: #64748b; text-transform: uppercase; letter-spacing: .6px; margin-bottom: 6px; }
+.dna-qtext         { font-size: 15px; color: #1e293b; font-weight: 500; line-height: 1.6; margin-bottom: 18px; }
 .dna-slider-wrap   { position: relative; }
-.dna-slider        { -webkit-appearance: none; width: 100%; height: 6px; border-radius: 3px; outline: none; cursor: pointer; background: linear-gradient(to right, #4f46e5 0%, #4f46e5 50%, #e5e7eb 50%, #e5e7eb 100%); transition: background .15s; }
-.dna-slider::-webkit-slider-thumb { -webkit-appearance:none; width:22px; height:22px; border-radius:50%; background:#4f46e5; cursor:pointer; box-shadow:0 2px 6px rgba(79,70,229,.4); border:2px solid #fff; transition:transform .15s; }
+.dna-slider        { -webkit-appearance: none; width: 100%; height: 6px; border-radius: 3px; outline: none; cursor: pointer; background: linear-gradient(to right, var(--theme-indicator, #6366f1) 0%, var(--theme-indicator, #6366f1) 50%, #e2e8f0 50%, #e2e8f0 100%); transition: background .15s; }
+.dna-slider::-webkit-slider-thumb { -webkit-appearance:none; width:22px; height:22px; border-radius:50%; background:var(--theme-indicator, #6366f1); cursor:pointer; box-shadow:0 2px 6px rgba(99,102,241,.4); border:2px solid #fff; transition:transform .15s; }
 .dna-slider::-webkit-slider-thumb:hover { transform: scale(1.2); }
-.dna-labels        { display:flex; justify-content:space-between; font-size:10px; color:#9ca3af; font-weight:600; margin-top:6px; text-transform:uppercase; letter-spacing:.5px; }
-.dna-checkmark     { position:absolute; top:20px; right:20px; width:22px; height:22px; background:#4f46e5; border-radius:50%; display:flex; align-items:center; justify-content:center; color:#fff; font-size:12px; display:none; }
+.dna-labels        { display:flex; justify-content:space-between; font-size:10px; color:#64748b; font-weight:600; margin-top:8px; text-transform:uppercase; letter-spacing:.5px; }
+.dna-checkmark     { position:absolute; top:24px; right:24px; width:22px; height:22px; background:var(--theme-indicator, #6366f1); border-radius:50%; display:flex; align-items:center; justify-content:center; color:#fff; font-size:12px; display:none; }
 .dna-card.answered .dna-checkmark { display:flex; }
-.dna-category-tag  { display:inline-block; font-size:10px; background:#f0f0ff; color:#4f46e5; border-radius:99px; padding:2px 8px; font-weight:600; margin-bottom:10px; }
-.dna-completed-banner { background:linear-gradient(135deg,#4f46e5,#7c3aed); color:#fff; border-radius:14px; padding:24px; text-align:center; display:none; }
+.dna-category-tag  { display:inline-block; font-size:10px; background:rgba(99, 102, 241, 0.1); color:var(--theme-indicator, #6366f1); border-radius:99px; padding:2px 10px; font-weight:600; margin-bottom:12px; text-transform:uppercase; letter-spacing:0.5px; }
+.dna-completed-banner { background:linear-gradient(135deg, var(--theme-indicator, #6366f1), var(--theme-hover, #4f46e5)); color:#fff; border-radius:12px; padding:24px; text-align:center; display:none; margin-bottom: 16px; box-shadow: 0 4px 12px rgba(99, 102, 241, 0.15); }
 .dna-completed-banner.show { display:block; }
-.sticky-progress { position:sticky; top:64px; z-index:99; background:#fff; padding:10px 0 8px; border-bottom:1px solid #f0f0f0; margin-bottom:20px; }
+.sticky-progress { position:sticky; top:64px; z-index:99; background:#fff; padding:16px 20px 14px; border-radius:12px; box-shadow: 0 4px 20px rgba(0,0,0,.08); border: 1px solid rgba(0,0,0,.03); margin-bottom:24px; }
 </style>
 
 <div class="dna-wrap">
   <!-- Sticky Progress Header -->
   <div class="sticky-progress">
-    <div class="d-flex justify-content-between align-items-center mb-2">
-      <span class="font-weight-600" style="font-size:15px"><i class="feather icon-activity mr-1 text-primary"></i>Staff DNA Assessment</span>
-      <span class="text-muted small" id="progressText"><?= $totalAnswered ?>/90 terjawab</span>
+    <div class="d-flex justify-content-between align-items-center mb-1">
+      <span class="font-weight-600" style="font-size:15px; color: #1e293b;"><i class="feather icon-activity mr-1 text-primary"></i>Staff DNA Assessment</span>
+      <span class="text-muted small font-weight-600" id="progressText"><?= $totalAnswered ?>/90 terjawab</span>
     </div>
     <div class="dna-progress-bar">
       <div class="dna-progress-fill" id="progressFill" style="width:<?= round($totalAnswered/90*100) ?>%"></div>
@@ -43,7 +43,6 @@
 
   <!-- Pertanyaan -->
   <?php
-  $questions = $this->getQuestions();
   foreach ($questions as $no => $q):
       $ans        = $answeredMap[$no] ?? null;
       $isAnswered = $ans && $ans['is_answered'] == 1;
@@ -81,7 +80,7 @@ let saving       = false;
 function updateSliderBackground(slider) {
     const val = slider.value;
     const pct = val + '%';
-    slider.style.background = `linear-gradient(to right, #4f46e5 0%, #4f46e5 ${pct}, #e5e7eb ${pct}, #e5e7eb 100%)`;
+    slider.style.background = `linear-gradient(to right, var(--theme-indicator, #6366f1) 0%, var(--theme-indicator, #6366f1) ${pct}, #e2e8f0 ${pct}, #e2e8f0 100%)`;
 }
 
 // Init semua slider

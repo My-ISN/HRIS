@@ -47,9 +47,12 @@ class FingerSync extends BaseController
             return $this->response->setJSON(['status' => 'error', 'message' => 'Data tidak lengkap']);
         }
 
-        // NISN = employee_id langsung (tidak perlu lookup fingerprint_no)
+        // NISN = employee_id langsung dari detail user
         $user = $db->query(
-            "SELECT user_id, company_id FROM ci_erp_users WHERE employee_id = ? AND is_active = 1 LIMIT 1",
+            "SELECT u.user_id, u.company_id 
+             FROM ci_users u 
+             JOIN ci_erp_users_details d ON u.user_id = d.user_id 
+             WHERE d.employee_id = ? AND u.is_active = 1 LIMIT 1",
             [$nisn]
         )->getRow();
 

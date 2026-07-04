@@ -537,6 +537,11 @@ class Timesheet extends BaseController
 					->where('is_active', 1)
 					->findAll();
 			}
+		} elseif ($user_info['user_type'] == 'super_user') {
+			$get_data = $UsersModel
+				->where('user_type', 'staff')
+				->where('is_active', 1)
+				->findAll();
 		} else {
 			$get_data = $UsersModel
 				->where('company_id', $usession['sup_user_id'])
@@ -561,6 +566,16 @@ class Timesheet extends BaseController
 		});
 
 		$data = array();
+		$format_time = function($val) {
+			if (empty($val) || $val === '00:00' || $val === '00:00:00' || $val === '00:00:00.000' || str_contains($val, '0000-00-00')) {
+				return '00:00';
+			}
+			$ts = strtotime($val);
+			if (!$ts) {
+				return '00:00';
+			}
+			return date("h:i a", $ts);
+		};
 		//$attendance_date = date('Y-m-d');
 		foreach ($get_data as $r) {
 			// Inisialisasi variabel default di setiap baris
@@ -654,8 +669,7 @@ class Timesheet extends BaseController
 				// for clock-in
 				$attendance = $TimesheetModel->where('employee_id', $r['user_id'])->where('attendance_date', $attendance_date)->first();
 				// clock in time
-				$clock_in_time = strtotime($attendance['clock_in']);
-				$fclock_in = date("h:i a", $clock_in_time);
+				$fclock_in = $format_time($attendance['clock_in']);
 				//time diff > total time late
 				$office_time_new = strtotime($in_time . ' ' . $attendance_date);
 				$clock_in_time_new = strtotime($attendance['clock_in']);
@@ -720,8 +734,8 @@ class Timesheet extends BaseController
 
 				// check attendance status
 				$status = '<span class="badge badge-light-success">' . $attendance['attendance_status'] . '</span>';
-				$fbreak_out = $attendance['break_out'] ?: '00:00';
-				$fbreak_in = $attendance['break_in'] ?: '00:00';
+				$fbreak_out = $format_time($attendance['break_out']);
+				$fbreak_in = $format_time($attendance['break_in']);
 				if ($total_time_rs == '') {
 					$Trest = '00:00';
 				} else {
@@ -792,8 +806,7 @@ class Timesheet extends BaseController
 				// clock out time
 				$clock_out = strtotime($first_out[0]->clock_out);
 				if ($first_out[0]->clock_out != '') {
-					$clock_out2 = date("h:i a", $clock_out);
-					$fclock_out = $clock_out2;
+					$fclock_out = $format_time($first_out[0]->clock_out);
 					//time diff > // early leaving
 					$early_new_time = strtotime($out_time . ' ' . $attendance_date);
 					$clock_out_time_new = strtotime($first_out[0]->clock_out);
@@ -866,13 +879,29 @@ class Timesheet extends BaseController
 		if ($user_info['user_type'] == 'staff') {
 			$role_res = staff_role_resource();
 			if (in_array('all_employee_monthly_report', $role_res)) {
-				$get_data = $TimesheetModel->where('company_id', $user_info['company_id'])->orderBy('time_attendance_id', 'ASC')->findAll();
+				// Get all staff in same company, then query by employee_id IN (...)
+				$staff_ids_all = array_column(
+					$UsersModel->where('company_id', $user_info['company_id'])->where('user_type', 'staff')->findAll(),
+					'user_id'
+				);
+				$get_data = !empty($staff_ids_all)
+					? $TimesheetModel->whereIn('employee_id', $staff_ids_all)->orderBy('time_attendance_id', 'ASC')->findAll()
+					: [];
 			} else {
 				// Staff biasa hanya lihat absensi dirinya sendiri
-				$get_data = $TimesheetModel->where('company_id', $user_info['company_id'])->where('employee_id', $usession['sup_user_id'])->orderBy('time_attendance_id', 'ASC')->findAll();
+				$get_data = $TimesheetModel->where('employee_id', $usession['sup_user_id'])->orderBy('time_attendance_id', 'ASC')->findAll();
 			}
+		} elseif ($user_info['user_type'] == 'super_user') {
+			$get_data = $TimesheetModel->orderBy('time_attendance_id', 'ASC')->findAll();
 		} else {
-			$get_data = $TimesheetModel->where('company_id', $usession['sup_user_id'])->orderBy('time_attendance_id', 'ASC')->findAll();
+			// Company type: staff list is all staff where company_id = usession user_id
+			$staff_ids_co = array_column(
+				$UsersModel->where('company_id', $usession['sup_user_id'])->where('user_type', 'staff')->findAll(),
+				'user_id'
+			);
+			$get_data = !empty($staff_ids_co)
+				? $TimesheetModel->whereIn('employee_id', $staff_ids_co)->orderBy('time_attendance_id', 'ASC')->findAll()
+				: [];
 		}
 		if ($this->request->getGet('user')) {
 			if ($user_info['user_type'] == 'staff') {
@@ -884,7 +913,16 @@ class Timesheet extends BaseController
 			$get_data = $TimesheetModel->where('employee_id', $uid)->where('attendance_date', $date)->findAll();
 		}
 		$data = array();
-
+		$format_time = function($val) {
+			if (empty($val) || $val === '00:00' || $val === '00:00:00' || $val === '00:00:00.000' || str_contains($val, '0000-00-00')) {
+				return '00:00';
+			}
+			$ts = strtotime($val);
+			if (!$ts) {
+				return '00:00';
+			}
+			return date("h:i a", $ts);
+		};
 		foreach ($get_data as $r) {
 			// Inisialisasi variabel default
 			$view_info = '';
@@ -929,17 +967,12 @@ class Timesheet extends BaseController
 			}
 
 			// Format Data Tampilan
-			$clock_in_time = strtotime($r['clock_in']);
-			$fclckIn = date("h:i a", $clock_in_time);
-			if ($r['clock_out'] != '') {
-				$clock_out_time = strtotime($r['clock_out']);
-				$fclckOut = date("h:i a", $clock_out_time);
-			}
-			
+			$fclckIn = $format_time($r['clock_in']);
+			$fclckOut = $format_time($r['clock_out']);
 			$attendance_date_fmt = set_date_format($r['attendance_date']);
 			$status = '<span class="badge badge-light-success">' . $r['attendance_status'] . '</span>';
-			$fbreak_out = $r['break_out'] ?: '00:00';
-			$fbreak_in = $r['break_in'] ?: '00:00';
+			$fbreak_out = $format_time($r['break_out']);
+			$fbreak_in = $format_time($r['break_in']);
 			$total_work = $r['total_work'] ?: '00:00';
 			$total_time_l = $r['time_late'] ?: '00:00';
 			$total_time_e = $r['early_leaving'] ?: '00:00';
@@ -1111,6 +1144,8 @@ class Timesheet extends BaseController
 				$attendance_date = $this->request->getPost('attendance_date_m', FILTER_SANITIZE_STRING);
 				$clock_in = $this->request->getPost('clock_in_m', FILTER_SANITIZE_STRING);
 				$clock_out = $this->request->getPost('clock_out_m', FILTER_SANITIZE_STRING);
+				$break_out = $this->request->getPost('break_out_m', FILTER_SANITIZE_STRING);
+				$break_in = $this->request->getPost('break_in_m', FILTER_SANITIZE_STRING);
 
 				$UsersModel = new UsersModel();
 				$user_info = $UsersModel->where('user_id', $usession['sup_user_id'])->first();
@@ -1133,6 +1168,18 @@ class Timesheet extends BaseController
 				} else {
 					$clock_out2 = '';
 					$total_work = '00:00';
+				}
+
+				$break_out2 = !empty($break_out) ? $attendance_date . ' ' . $break_out . ':00' : '';
+				$break_in2 = !empty($break_in) ? $attendance_date . ' ' . $break_in . ':00' : '';
+				$total_rest = '00:00';
+				if (!empty($break_out) && !empty($break_in)) {
+					$tb_out = date_create($break_out2);
+					$tb_in = date_create($break_in2);
+					$interval_rest = date_diff($tb_out, $tb_in);
+					$hours_rs = $interval_rest->format('%h');
+					$minutes_rs = $interval_rest->format('%i');
+					$total_rest = $hours_rs . ":" . $minutes_rs;
 				}
 
 				$StaffdetailsModel = new \App\Models\StaffdetailsModel();
@@ -1188,7 +1235,9 @@ class Timesheet extends BaseController
 					'early_leaving'  => $early,
 					'overtime' => $overtime,
 					'total_work'  => $total_work,
-					'total_rest'  => 0,
+					'break_out' => $break_out2,
+					'break_in'  => $break_in2,
+					'total_rest'  => $total_rest,
 					'attendance_status'  => $late !== '00:00' ? 'Present (Late)' : 'Present',
 				];
 				$TimesheetModel = new TimesheetModel();
@@ -1358,6 +1407,8 @@ class Timesheet extends BaseController
 				$attendance_date = $this->request->getPost('attendance_date_m', FILTER_SANITIZE_STRING);
 				$clock_in = $this->request->getPost('clock_in_m', FILTER_SANITIZE_STRING);
 				$clock_out = $this->request->getPost('clock_out_m', FILTER_SANITIZE_STRING);
+				$break_out = $this->request->getPost('break_out_m', FILTER_SANITIZE_STRING);
+				$break_in = $this->request->getPost('break_in_m', FILTER_SANITIZE_STRING);
 				$id = udecode($this->request->getPost('token', FILTER_SANITIZE_STRING));
 				$UsersModel = new UsersModel();
 				$user_info = $UsersModel->where('user_id', $usession['sup_user_id'])->first();
@@ -1381,6 +1432,18 @@ class Timesheet extends BaseController
 				} else {
 					$clock_out2 = '';
 					$total_work = '00:00';
+				}
+
+				$break_out2 = !empty($break_out) ? $attendance_date . ' ' . $break_out . ':00' : '';
+				$break_in2 = !empty($break_in) ? $attendance_date . ' ' . $break_in . ':00' : '';
+				$total_rest = '00:00';
+				if (!empty($break_out) && !empty($break_in)) {
+					$tb_out = date_create($break_out2);
+					$tb_in = date_create($break_in2);
+					$interval_rest = date_diff($tb_out, $tb_in);
+					$hours_rs = $interval_rest->format('%h');
+					$minutes_rs = $interval_rest->format('%i');
+					$total_rest = $hours_rs . ":" . $minutes_rs;
 				}
 
 				$StaffdetailsModel = new \App\Models\StaffdetailsModel();
@@ -1425,6 +1488,9 @@ class Timesheet extends BaseController
 					'attendance_date'  => $attendance_date,
 					'clock_in'  => $clock_in2,
 					'clock_out'  => $clock_out2,
+					'break_out' => $break_out2,
+					'break_in'  => $break_in2,
+					'total_rest'  => $total_rest,
 					'time_late'  => $late,
 					'early_leaving'  => $early,
 					'overtime' => $overtime,
@@ -1539,29 +1605,55 @@ class Timesheet extends BaseController
 				];
 				$OvertimerequestModel = new OvertimerequestModel();
 				$result = $OvertimerequestModel->update($id, $data);
-				// --- Auto-insert allowance when status is Accepted and amount > 0 ---
-				if ($result && (int)$status === 1 && $overtime_amount > 0 && $user_info['user_type'] == 'company') {
+				// --- Auto-insert/Sync allowance when status is Accepted and amount > 0 ---
+				if ($result && $user_info['user_type'] == 'company') {
 					$ContractModel = new ContractModel();
-					$target_month = date('Y-m', strtotime($attendance_date));
 					$allowance_title = 'Uang Lembur (' . $attendance_date . ')';
-					// Prevent duplicate: cek apakah allowance dgn judul & user yg sama di bulan tsb sudah ada
-					$existing = $ContractModel
-						->where('user_id', $employee_id)
-						->where('salay_type', 'allowances')
-						->where('option_title', $allowance_title)
-						->where('month_year', $target_month)
-						->first();
-					if (!$existing) {
-						$ContractModel->insert([
-							'user_id'            => $employee_id,
-							'salay_type'         => 'allowances',
-							'contract_tax_option'=> 1,
-							'is_fixed'           => 1,
-							'option_title'       => $allowance_title,
-							'month_year'         => $target_month,
-							'contract_amount'    => $overtime_amount,
-							'created_at'         => date('Y-m-d H:i:s')
-						]);
+					
+					// Determine target month in Indonesian (januari, februari, maret, etc.)
+					$m_num = date('m', strtotime($attendance_date));
+					$month_map = [
+						'01' => 'januari', '02' => 'februari', '03' => 'maret',
+						'04' => 'april', '05' => 'mei', '06' => 'juni',
+						'07' => 'juli', '08' => 'agustus', '09' => 'september',
+						'10' => 'oktober', '11' => 'november', '12' => 'desember'
+					];
+					$target_month = isset($month_map[$m_num]) ? $month_map[$m_num] : '';
+
+					if ((int)$status === 1 && $overtime_amount > 0) {
+						// Accepted: Insert or Update
+						$existing = $ContractModel
+							->where('user_id', $employee_id)
+							->where('salay_type', 'allowances')
+							->where('option_title', $allowance_title)
+							->first();
+						if (!$existing) {
+							$ContractModel->insert([
+								'user_id'            => $employee_id,
+								'salay_type'         => 'allowances',
+								'contract_tax_option'=> 1,
+								'is_fixed'           => 1,
+								'option_title'       => $allowance_title,
+								'month_year'         => $target_month,
+								'contract_amount'    => $overtime_amount,
+								'created_at'         => date('Y-m-d H:i:s')
+							]);
+						} else {
+							$ContractModel->update($existing['contract_option_id'], [
+								'contract_amount' => $overtime_amount,
+								'month_year'      => $target_month
+							]);
+						}
+					} else {
+						// Pending or Rejected or 0 amount: Delete existing if any
+						$existing = $ContractModel
+							->where('user_id', $employee_id)
+							->where('salay_type', 'allowances')
+							->where('option_title', $allowance_title)
+							->first();
+						if ($existing) {
+							$ContractModel->delete($existing['contract_option_id']);
+						}
 					}
 				}
 				// ---------------------------------------------------------------
@@ -1629,8 +1721,17 @@ class Timesheet extends BaseController
 			$id = udecode($this->request->getPost('_token', FILTER_SANITIZE_STRING));
 			$Return['csrf_hash'] = csrf_hash();
 			$OvertimerequestModel = new OvertimerequestModel();
+			$overtime_info = $OvertimerequestModel->where('time_request_id', $id)->first();
 			$result = $OvertimerequestModel->where('time_request_id', $id)->delete($id);
 			if ($result == TRUE) {
+				if ($overtime_info) {
+					$ContractModel = new ContractModel();
+					$allowance_title = 'Uang Lembur (' . $overtime_info['request_date'] . ')';
+					$ContractModel->where('user_id', $overtime_info['staff_id'])
+						->where('salay_type', 'allowances')
+						->where('option_title', $allowance_title)
+						->delete();
+				}
 				$Return['result'] = lang('Success.ci_overtime_deleted_msg');
 			} else {
 				$Return['error'] = lang('Main.xin_error_msg');

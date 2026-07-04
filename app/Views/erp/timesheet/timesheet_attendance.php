@@ -38,15 +38,17 @@ $router = service('router');
 $user = $UsersModel->where('user_id', $usession['sup_user_id'])->first();
 if ($user['user_type'] == 'staff') {
   $staff_info = $UsersModel->where('company_id', $user['company_id'])->where('user_type', 'staff')->findAll();
+} elseif ($user['user_type'] == 'super_user') {
+  $staff_info = $UsersModel->where('user_type', 'staff')->findAll();
 } else {
   $staff_info = $UsersModel->where('company_id', $usession['sup_user_id'])->where('user_type', 'staff')->findAll();
 }
 // ==============================================================
 ?>
-<?php if (in_array('attendance', staff_role_resource()) || in_array('timesheet', staff_role_resource()) || in_array('upattendance1', staff_role_resource()) || in_array('monthly_time', staff_role_resource()) || in_array('overtime_req1', staff_role_resource()) || $user['user_type'] == 'company') { ?>
+<?php if (in_array('attendance', staff_role_resource()) || in_array('timesheet', staff_role_resource()) || in_array('upattendance1', staff_role_resource()) || in_array('monthly_time', staff_role_resource()) || in_array('overtime_req1', staff_role_resource()) || $user['user_type'] == 'company' || $user['user_type'] == 'super_user') { ?>
   <div id="smartwizard-2" class="border-bottom smartwizard-example sw-main sw-theme-default mt-2">
     <ul class="nav nav-tabs step-anchor">
-      <?php if (in_array('attendance', staff_role_resource()) || in_array('timesheet', staff_role_resource()) || in_array('upattendance1', staff_role_resource()) || in_array('monthly_time', staff_role_resource()) || in_array('overtime_req1', staff_role_resource()) || $user['user_type'] == 'company') { ?>
+      <?php if (in_array('attendance', staff_role_resource()) || in_array('timesheet', staff_role_resource()) || in_array('upattendance1', staff_role_resource()) || in_array('monthly_time', staff_role_resource()) || in_array('overtime_req1', staff_role_resource()) || $user['user_type'] == 'company' || $user['user_type'] == 'super_user') { ?>
         <li class="nav-item active"> <a href="<?= site_url('erp/attendance-list'); ?>" class="mb-3 nav-link"> <span class="sw-done-icon feather icon-check-circle"></span> <span class="sw-icon feather icon-clock"></span>
             <?= lang('Dashboard.left_attendance'); ?>
             <div class="text-muted small">
@@ -55,7 +57,7 @@ if ($user['user_type'] == 'staff') {
             </div>
           </a> </li>
       <?php } ?>
-      <?php if (in_array('upattendance1', staff_role_resource()) || $user['user_type'] == 'company') { ?>
+      <?php if (in_array('upattendance1', staff_role_resource()) || $user['user_type'] == 'company' || $user['user_type'] == 'super_user') { ?>
         <li class="nav-item clickable"> <a href="<?= site_url('erp/manual-attendance'); ?>" class="mb-3 nav-link"> <span class="sw-done-icon feather icon-check-circle"></span> <span class="sw-icon feather icon-edit"></span>
             <?= lang('Dashboard.left_update_attendance'); ?>
             <div class="text-muted small">
@@ -64,7 +66,7 @@ if ($user['user_type'] == 'staff') {
             </div>
           </a> </li>
       <?php } ?>
-      <?php if (in_array('attendance', staff_role_resource()) || in_array('timesheet', staff_role_resource()) || in_array('upattendance1', staff_role_resource()) || in_array('monthly_time', staff_role_resource()) || in_array('overtime_req1', staff_role_resource()) || $user['user_type'] == 'company') { ?>
+      <?php if (in_array('attendance', staff_role_resource()) || in_array('timesheet', staff_role_resource()) || in_array('upattendance1', staff_role_resource()) || in_array('monthly_time', staff_role_resource()) || in_array('overtime_req1', staff_role_resource()) || $user['user_type'] == 'company' || $user['user_type'] == 'super_user') { ?>
         <li class="nav-item clickable"> <a href="<?= site_url('erp/monthly-attendance'); ?>" class="mb-3 nav-link"> <span class="sw-done-icon feather icon-check-circle"></span> <span class="sw-icon feather icon-calendar"></span>
             <?= lang('Dashboard.xin_month_timesheet_title'); ?>
             <div class="text-muted small">
@@ -73,7 +75,7 @@ if ($user['user_type'] == 'staff') {
             </div>
           </a> </li>
       <?php } ?>
-      <?php if (in_array('overtime_req1', staff_role_resource()) || $user['user_type'] == 'company') { ?>
+      <?php if (in_array('overtime_req1', staff_role_resource()) || $user['user_type'] == 'company' || $user['user_type'] == 'super_user') { ?>
         <li class="nav-item clickable"> <a href="<?= site_url('erp/overtime-request'); ?>" class="mb-3 nav-link"> <span class="sw-done-icon feather icon-check-circle"></span> <span class="sw-icon feather icon-plus-square"></span>
             <?= lang('Dashboard.xin_overtime_request'); ?>
             <div class="text-muted small">

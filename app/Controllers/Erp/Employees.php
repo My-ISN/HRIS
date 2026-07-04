@@ -510,10 +510,10 @@ class Employees extends BaseController
 			';
 			$data[] = array(
 				$salary_option,
-				$r['month_year'], // <--- ADD THIS LINE (It will appear in the 2nd column)
 				number_format($r['contract_amount'], 0, '', '.'),
 				$contract_tax_option,
 				$is_fixed,
+				ucfirst($r['month_year'] ?: '-'),
 			);
 		}
 		$output = array(

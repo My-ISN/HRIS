@@ -179,8 +179,26 @@ $jaminan = $ConstantsModel
       <div class="card-body">
         <div class="row align-items-center m-b-0">
           <div class="col">
-            <h6 class="m-b-5 text-white">Income</h6>
-            <h3 class="m-b-0 text-white">Rp <?= number_format($income, 0, ',', '.') ?></h3>
+            <h6 class="m-b-5 text-white">Income <i class="fas fa-eye text-white ml-2 toggle-income-btn" style="cursor: pointer; font-size: 14px;" id="toggle-income-icon" title="Show/Hide Income"></i></h6>
+            <h3 class="m-b-0 text-white" id="income-amount-display"
+                data-income="Rp <?= number_format($income, 0, ',', '.') ?>"
+                style="visibility:hidden">—</h3>
+            <script>
+            (function(){
+              var el = document.getElementById('income-amount-display');
+              var icon = document.getElementById('toggle-income-icon');
+              var hidden = localStorage.getItem('hide_income') === 'true';
+              if (el) {
+                el.textContent = hidden ? 'Rp \u2022\u2022\u2022\u2022\u2022\u2022' : el.dataset.income;
+                el.style.visibility = 'visible';
+              }
+              if (icon) {
+                icon.className = hidden
+                  ? 'fas fa-eye-slash text-white ml-2 toggle-income-btn'
+                  : 'fas fa-eye text-white ml-2 toggle-income-btn';
+              }
+            })();
+            </script>
           </div>
           <div class="col-auto">
             <i class="fas fa-money-bill-wave text-white"></i>
@@ -1204,7 +1222,7 @@ $jaminan = $ConstantsModel
                 <tr class="<?= $hasOverdue ? 'table-danger' : '' ?>">
                   <td><?= $i + 1 ?></td>
                   <td>
-                    <strong><?= esc($nama) ?></strong>
+                    <strong><?= strtoupper(esc($nama)) ?></strong>
                     <?php if ($hasOverdue): ?><br><span class="badge badge-danger" style="font-size:10px">Overdue</span><?php endif; ?>
                     <?php if (!empty($debt['whatsapp'])): ?><br><small class="text-muted"><?= esc($debt['whatsapp']) ?></small><?php endif; ?>
                   </td>
@@ -1584,4 +1602,26 @@ function submitFlipPayment() {
     toastr.error(msg);
   });
 }
+
+// Toggle income display — click handler only (initial state set by inline script above)
+document.addEventListener('DOMContentLoaded', function() {
+  var incomeDisplay = document.getElementById('income-amount-display');
+  var toggleIcon    = document.getElementById('toggle-income-icon');
+  var maskedIncome  = 'Rp \u2022\u2022\u2022\u2022\u2022\u2022';
+
+  if (toggleIcon) {
+    toggleIcon.addEventListener('click', function() {
+      var isHidden = localStorage.getItem('hide_income') === 'true';
+      isHidden = !isHidden;
+      localStorage.setItem('hide_income', isHidden);
+      if (incomeDisplay) {
+        incomeDisplay.textContent = isHidden ? maskedIncome : incomeDisplay.dataset.income;
+      }
+      toggleIcon.className = isHidden
+        ? 'fas fa-eye-slash text-white ml-2 toggle-income-btn'
+        : 'fas fa-eye text-white ml-2 toggle-income-btn';
+    });
+  }
+});
 </script>
+

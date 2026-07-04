@@ -21,7 +21,8 @@ $usession = $session->get('sup_username');
 $request  = \Config\Services::request();
 
 $user_info = $UsersModel->where('user_id', $usession['sup_user_id'])->first();
-$cid       = ($user_info['user_type'] === 'company') ? $usession['sup_user_id'] : $user_info['company_id'];
+$user_type = $user_info['user_type'] ?? '';
+$cid       = ($user_type === 'company') ? $usession['sup_user_id'] : $user_info['company_id'];
 
 // ── Filter bulan & tahun & staff ──────────────────────────────────
 $sel_month  = $request->getGet('month') ?? date('m');
@@ -32,9 +33,11 @@ $date_end   = date('Y-m-t', strtotime($date_start));
 $days_in_month = (int) date('t', strtotime($date_start));
 
 // ── List staff ────────────────────────────────────────────────────
-if ($user_info['user_type'] === 'staff') {
+if ($user_type === 'staff') {
     $all_staff = [$user_info];
     $sel_staff = $usession['sup_user_id'];
+} elseif ($user_type === 'super_user') {
+    $all_staff = $UsersModel->where('user_type', 'staff')->findAll();
 } else {
     $all_staff = $UsersModel->where('company_id', $cid)->where('user_type', 'staff')->findAll();
 }
@@ -47,11 +50,16 @@ foreach ($all_staff as $s) {
 }
 
 // ── Ambil data timesheet ──────────────────────────────────────────
-$tsBuilder = $TimesheetModel->where('company_id', $cid)
+// Filter by employee_id IN (...) instead of company_id to ensure fingerprint
+// records (which may be stored with any company_id) are always included.
+$staff_ids = array_column($all_staff, 'user_id');
+$tsBuilder = $TimesheetModel
     ->where('attendance_date >=', $date_start)
     ->where('attendance_date <=', $date_end);
 if ($sel_staff !== 'all') {
     $tsBuilder = $tsBuilder->where('employee_id', $sel_staff);
+} elseif (!empty($staff_ids)) {
+    $tsBuilder = $tsBuilder->whereIn('employee_id', $staff_ids);
 }
 $all_ts = $tsBuilder->orderBy('attendance_date', 'ASC')->findAll();
 
@@ -189,7 +197,7 @@ foreach ($all_ts as $ts) {
 
 <?php
 // Tab navigation (sama seperti timesheet_attendance.php)
-if (in_array('attendance', staff_role_resource()) || in_array('timesheet', staff_role_resource()) || in_array('monthly_time', staff_role_resource()) || $user_info['user_type'] == 'company'):
+if (in_array('attendance', staff_role_resource()) || in_array('timesheet', staff_role_resource()) || in_array('monthly_time', staff_role_resource()) || $user_info['user_type'] == 'company' || $user_info['user_type'] == 'super_user'):
 ?>
 <div id="smartwizard-2" class="border-bottom smartwizard-example sw-main sw-theme-default mt-2">
   <ul class="nav nav-tabs step-anchor">
@@ -201,7 +209,7 @@ if (in_array('attendance', staff_role_resource()) || in_array('timesheet', staff
         <div class="text-muted small"><?= lang('Main.xin_view'); ?> <?= lang('Dashboard.left_attendance'); ?></div>
       </a>
     </li>
-    <?php if (in_array('upattendance1', staff_role_resource()) || $user_info['user_type'] == 'company'): ?>
+    <?php if (in_array('upattendance1', staff_role_resource()) || $user_info['user_type'] == 'company' || $user_info['user_type'] == 'super_user'): ?>
     <li class="nav-item clickable">
       <a href="<?= site_url('erp/manual-attendance'); ?>" class="mb-3 nav-link">
         <span class="sw-done-icon feather icon-check-circle"></span>
@@ -219,7 +227,7 @@ if (in_array('attendance', staff_role_resource()) || in_array('timesheet', staff
         <div class="text-muted small"><?= lang('Main.xin_view'); ?> <?= lang('Dashboard.xin_month_timesheet_title'); ?></div>
       </a>
     </li>
-    <?php if (in_array('overtime_req1', staff_role_resource()) || $user_info['user_type'] == 'company'): ?>
+    <?php if (in_array('overtime_req1', staff_role_resource()) || $user_info['user_type'] == 'company' || $user_info['user_type'] == 'super_user'): ?>
     <li class="nav-item clickable">
       <a href="<?= site_url('erp/overtime-request'); ?>" class="mb-3 nav-link">
         <span class="sw-done-icon feather icon-check-circle"></span>
@@ -254,7 +262,7 @@ if (in_array('attendance', staff_role_resource()) || in_array('timesheet', staff
           <?php endfor; ?>
         </select>
       </div>
-      <?php if ($user_info['user_type'] === 'company'): ?>
+      <?php if ($user_info['user_type'] === 'company' || $user_info['user_type'] === 'super_user'): ?>
       <div class="col-auto">
         <label class="form-label mb-1 text-muted small">Staff</label>
         <select name="staff" class="form-control form-control-sm" style="min-width:180px;">
