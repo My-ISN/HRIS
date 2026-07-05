@@ -326,6 +326,16 @@ if ($is_company) {
     </li>
   <?php } ?>
 
+  <!-- Masa Aktif Langganan -->
+  <?php if ($is_company || $has_access('subscription1')) { ?>
+    <li class="pc-item <?php if (($arr_mod['path_url'] ?? '') === 'subscriptions') echo 'active'; ?>">
+      <a href="<?= site_url('erp/subscriptions'); ?>" class="pc-link">
+        <span class="pc-micon"><i data-feather="calendar" style="color:#10b981;"></i></span>
+        <span class="pc-mtext">Subscription</span>
+      </a>
+    </li>
+  <?php } ?>
+
   <!-- Budget & Expenses -->
   <?php if ($is_company || $has_access('bgt_dash') || $has_access('bgt1') || $has_access('exp1') || $has_access('exp_app')) { ?>
     <li class="pc-item pc-hasmenu <?php if (in_array($arr_mod['path_url'] ?? '', ['budget_dashboard','budgets','expenses','expense_approvals'])) echo 'pc-trigger'; ?>">
@@ -418,6 +428,10 @@ if ($is_company) {
           <?php if ($is_company || $has_access('rental_sources')): ?>
             <li class="pc-item"><a class="pc-link" href="<?= site_url('erp/inventory/customer_sources'); ?>"><span class="pc-micon"><i data-feather="settings" style="color:#7c3aed"></i></span><span class="pc-mtext">Sumber Informasi</span></a></li>
           <?php endif; ?>
+        <?php endif; ?>
+        <!-- Review Pelanggan -->
+        <?php if ($is_company || $has_access('rental_reviews')): ?>
+          <li class="pc-item"><a class="pc-link" href="<?= site_url('erp/rental-reviews'); ?>"><span class="pc-micon"><i data-feather="star" style="color:#FFB800"></i></span><span class="pc-mtext">Review Pelanggan</span></a></li>
         <?php endif; ?>
       </ul>
     </li>

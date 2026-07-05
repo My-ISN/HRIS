@@ -3,6 +3,7 @@ namespace App\Controllers\Erp;
 
 use App\Controllers\BaseController;
 use App\Models\AccountModel;
+use App\Models\AccountShareModel;
 use App\Models\ServicesModel;
 use App\Models\SystemModel;
 use App\Models\UsersModel;
@@ -13,6 +14,7 @@ class PasswordManager extends BaseController
     protected $UsersModel;
     protected $AccountModel;
     protected $ServicesModel;
+    protected $AccountShareModel;
     protected $session;
     protected $usession;
 
@@ -22,6 +24,7 @@ class PasswordManager extends BaseController
         $this->UsersModel = new UsersModel();
         $this->AccountModel = new AccountModel();
         $this->ServicesModel = new ServicesModel();
+        $this->AccountShareModel = new AccountShareModel();
         $this->session = \Config\Services::session();
         $this->usession = $this->session->get('sup_username');
     }
@@ -333,5 +336,81 @@ class PasswordManager extends BaseController
             $db->table('saved_passwords')->where('id_pass', $id_pass)->delete();
         }
         return redirect()->to(site_url('erp/password-detail/'.$id_acc));
+    }
+
+
+    // ===========================
+    // SHARE ACCOUNT TO STAFF
+    // ===========================
+
+    /**
+     * GET AJAX: ambil daftar staff yang sudah di-share untuk akun tertentu
+     */
+    public function get_share_list($id_acc)
+    {
+        if (!$this->session->has('sup_username')) {
+            return $this->response->setJSON(['error' => 'Unauthorized']);
+        }
+        $user_info = $this->UsersModel->where('user_id', $this->usession['sup_user_id'])->first();
+        if ($user_info['user_type'] != 'company') {
+            return $this->response->setJSON(['error' => 'Forbidden']);
+        }
+
+        // Shared user IDs for this account
+        $shared = $this->AccountShareModel->getSharedUsers($id_acc);
+        $shared_ids = array_column($shared, 'user_id');
+
+        // All active staff for this company
+        $company_id = $user_info['user_id'];
+        $all_staff = $this->UsersModel
+            ->where('company_id', $company_id)
+            ->where('user_type', 'staff')
+            ->where('is_active', 1)
+            ->orderBy('first_name', 'ASC')
+            ->findAll();
+
+        return $this->response->setJSON([
+            'all_staff'  => $all_staff,
+            'shared_ids' => $shared_ids,
+        ]);
+    }
+
+    /**
+     * POST: simpan share akun ke staff (replace existing)
+     */
+    public function share_account()
+    {
+        if (!$this->session->has('sup_username')) {
+            return $this->response->setJSON(['error' => 'Unauthorized']);
+        }
+        $user_info = $this->UsersModel->where('user_id', $this->usession['sup_user_id'])->first();
+        if ($user_info['user_type'] != 'company') {
+            return $this->response->setJSON(['error' => 'Forbidden']);
+        }
+
+        $id_acc    = (int) $this->request->getPost('id_acc');
+        $user_ids  = $this->request->getPost('user_ids'); // array or null
+        $shared_by = $user_info['user_id'];
+
+        $db = \Config\Database::connect();
+
+        // Hapus semua share lama untuk akun ini
+        $db->table('account_shares')->where('id_acc', $id_acc)->delete();
+
+        // Insert share baru
+        if (!empty($user_ids) && is_array($user_ids)) {
+            $rows = [];
+            foreach ($user_ids as $uid) {
+                $rows[] = [
+                    'id_acc'    => $id_acc,
+                    'user_id'   => (int) $uid,
+                    'shared_by' => $shared_by,
+                    'created_at'=> date('Y-m-d H:i:s'),
+                ];
+            }
+            $db->table('account_shares')->insertBatch($rows);
+        }
+
+        return $this->response->setJSON(['success' => true]);
     }
 }

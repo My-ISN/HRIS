@@ -81,8 +81,25 @@ $pending    = $total - $completed - $inProgress;
           <td class="text-muted"><?= $i + 1 ?></td>
           <td>
             <div class="d-flex align-items-center">
-              <?php if (!empty($s['profile_photo'])): ?>
-                <img src="<?= base_url('uploads/' . $s['profile_photo']) ?>" class="rounded-circle mr-2" width="32" height="32" style="object-fit:cover">
+              <?php 
+              $pfp = trim($s['profile_photo'] ?? '');
+              $fallback_avatar = 'https://ui-avatars.com/api/?name=' . urlencode($nama) . '&background=random&color=fff&rounded=true&size=32';
+              $photo_url = '';
+
+              if (!empty($pfp) && $pfp !== 'default.png' && $pfp !== 'default/perbaiki_profilmu2.jpg') {
+                  $is_customer = (($s['user_type'] ?? '') === 'customer');
+                  $folder_thumb = $is_customer ? 'clients/thumb/' : 'users/thumb/';
+                  $folder_orig  = $is_customer ? 'clients/' : 'users/';
+
+                  if (file_exists(FCPATH . 'uploads/' . $folder_thumb . $pfp)) {
+                      $photo_url = base_url('uploads/' . $folder_thumb . $pfp);
+                  } else if (file_exists(FCPATH . 'uploads/' . $folder_orig . $pfp)) {
+                      $photo_url = base_url('uploads/' . $folder_orig . $pfp);
+                  }
+              }
+              ?>
+              <?php if (!empty($photo_url)): ?>
+                <img src="<?= $photo_url ?>" onerror="this.onerror=null; this.src='<?= $fallback_avatar ?>';" class="rounded-circle mr-2" width="32" height="32" style="width:32px;height:32px;object-fit:cover">
               <?php else: ?>
                 <div class="rounded-circle mr-2 bg-primary d-flex align-items-center justify-content-center text-white" style="width:32px;height:32px;font-size:13px;font-weight:600">
                   <?= strtoupper(substr($nama, 0, 1)) ?>
@@ -114,7 +131,7 @@ $pending    = $total - $completed - $inProgress;
           </td>
           <td>
             <?php if ($status === 'completed'): ?>
-              <a href="<?= site_url('erp/staff-dna/detail/' . $s['user_id']) ?>"
+              <a href="<?= site_url('erp/StaffDna/detail/' . $s['user_id']) ?>"
                  class="btn btn-sm btn-primary px-3">
                 <i class="feather icon-eye mr-1"></i> Lihat Hasil
               </a>

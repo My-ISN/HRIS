@@ -162,7 +162,7 @@ class StaffDna extends BaseController
             'staffList'  => $staffList,
             'company_id' => $company_id,
         ];
-        $data['subview'] = $this->renderIndexView($staffList);
+        $data['subview'] = view('erp/staff_dna/staff_dna_index', $data);
         return view('erp/layout/layout_main', $data);
     }
 
@@ -530,7 +530,7 @@ document.querySelectorAll('.dna-slider').forEach(s=>{
             ->get()->getRowArray();
 
         if (!$dna) {
-            return redirect()->to(site_url('erp/staff-dna'))->with('error', 'Data tidak ditemukan');
+            return redirect()->to(site_url('erp/StaffDna'))->with('error', 'Data tidak ditemukan');
         }
 
         $answers = $db->table('ci_staff_dna_answers')
@@ -572,7 +572,7 @@ document.querySelectorAll('.dna-slider').forEach(s=>{
             'questions'   => $this->getQuestions(),
             'chatHistory' => $chatHistory,
         ];
-        $data['subview'] = $this->renderDetailView($data);
+        $data['subview'] = view('erp/staff_dna/staff_dna_detail', $data);
         return view('erp/layout/layout_main', $data);
     }
 

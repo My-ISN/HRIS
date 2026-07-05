@@ -220,6 +220,12 @@ $user_info = $UsersModel->where('user_id', $usession['sup_user_id'])->first();
 						text: "Sumber Informasi",
 						value: "rental_sources",
 					},
+					{
+						id: "",
+						class: "role-checkbox custom-control-input input-light-primary",
+						text: "Review Pelanggan",
+						value: "rental_reviews",
+					},
 				],
 			},
 			// Kembalikan Deposit
@@ -411,6 +417,38 @@ $user_info = $UsersModel->where('user_id', $usession['sup_user_id'])->first();
 						class: "role-checkbox custom-control-input input-light-primary",
 						text: "System Logs",
 						value: "bug5",
+					},
+				]
+			},
+			//Masa Aktif Langganan
+			{
+				id: "",
+				class: "role-checkbox custom-control-input input-light-primary",
+				text: "Subscription",
+				value: "hr_subscriptions",
+				items: [{
+						id: "",
+						class: "role-checkbox custom-control-input input-light-primary",
+						text: "<?= lang('Main.xin_role_enable'); ?>",
+						value: "subscription1",
+					},
+					{
+						id: "",
+						class: "role-checkbox custom-control-input input-light-primary",
+						text: "<?= lang('Main.xin_add'); ?>",
+						value: "subscription2",
+					},
+					{
+						id: "",
+						class: "role-checkbox custom-control-input input-light-primary",
+						text: "<?= lang('Main.xin_edit'); ?>",
+						value: "subscription3",
+					},
+					{
+						id: "",
+						class: "role-checkbox custom-control-input input-light-primary",
+						text: "<?= lang('Main.xin_delete'); ?>",
+						value: "subscription4",
 					},
 				]
 			},

@@ -703,6 +703,13 @@ if (!empty($field_id)) {
 						value: "rental_sources",
 						check: "<?php if (isset($role_id)) { if (in_array('rental_sources', $role_resources_ids)): echo 'checked'; else: echo ''; endif; } ?>",
 					},
+					{
+						id: "lr_29",
+						class: "role-checkbox-modal custom-control-input input-light-primary",
+						text: "Review Pelanggan",
+						value: "rental_reviews",
+						check: "<?php if (isset($role_id)) { if (in_array('rental_reviews', $role_resources_ids)): echo 'checked'; else: echo ''; endif; } ?>",
+					},
 										],
 				},
 				// Simpanan Koperasi
@@ -946,6 +953,64 @@ if (!empty($field_id)) {
 							value: "bug5",
 							check: "<?php if (isset($role_id)) {
 										if (in_array('bug5', $role_resources_ids)): echo 'checked';
+										else: echo '';
+										endif;
+									} ?>",
+						},
+					]
+				},
+				//Masa Aktif Langganan
+				{
+					id: "",
+					class: "role-checkbox-modal custom-control-input input-light-primary",
+					text: "Subscription",
+					add_info: "",
+					check: "<?php if (isset($role_id)) {
+								if (in_array('hr_subscriptions', $role_resources_ids)): echo 'checked';
+								else: echo '';
+								endif;
+							} ?>",
+					value: "hr_subscriptions",
+					items: [{
+							id: "",
+							class: "role-checkbox-modal custom-control-input input-light-primary",
+							text: "<?= lang('Main.xin_role_enable'); ?>",
+							value: "subscription1",
+							check: "<?php if (isset($role_id)) {
+										if (in_array('subscription1', $role_resources_ids)): echo 'checked';
+										else: echo '';
+										endif;
+									} ?>",
+						},
+						{
+							id: "",
+							class: "role-checkbox-modal custom-control-input input-light-primary",
+							text: "<?= lang('Main.xin_add'); ?>",
+							value: "subscription2",
+							check: "<?php if (isset($role_id)) {
+										if (in_array('subscription2', $role_resources_ids)): echo 'checked';
+										else: echo '';
+										endif;
+									} ?>",
+						},
+						{
+							id: "",
+							class: "role-checkbox-modal custom-control-input input-light-primary",
+							text: "<?= lang('Main.xin_edit'); ?>",
+							value: "subscription3",
+							check: "<?php if (isset($role_id)) {
+										if (in_array('subscription3', $role_resources_ids)): echo 'checked';
+										else: echo '';
+										endif;
+									} ?>",
+						},
+						{
+							id: "",
+							class: "role-checkbox-modal custom-control-input input-light-primary",
+							text: "<?= lang('Main.xin_delete'); ?>",
+							value: "subscription4",
+							check: "<?php if (isset($role_id)) {
+										if (in_array('subscription4', $role_resources_ids)): echo 'checked';
 										else: echo '';
 										endif;
 									} ?>",

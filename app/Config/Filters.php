@@ -42,7 +42,7 @@ class Filters extends BaseConfig
 	public $globals = [
 		'before' => [
 			'honeypot',
-			'csrf' => ['except' => ['api/*', 'mobileapi/*', 'erp/ai/*', 'erp/quicksend/*', 'erp/todo/*', 'rental-public/submit', 'erp/rentals/delete/*', 'erp/rentals/return-deposit/*', 'erp/update-header-color', 'iclock/*', 'erp/budget/*', 'erp/bugs/*']],
+			'csrf' => ['except' => ['api/*', 'mobileapi/*', 'erp/ai/*', 'erp/quicksend/*', 'erp/todo/*', 'rental-public/submit', 'rental-review/submit', 'erp/rentals/delete/*', 'erp/rentals/return-deposit/*', 'erp/update-header-color', 'iclock/*', 'erp/budget/*', 'erp/bugs/*']],
 			'languagefilter',
 		],
 		'after'  => [

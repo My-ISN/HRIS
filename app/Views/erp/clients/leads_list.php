@@ -1,14 +1,9 @@
 <?php
-use App\Models\UsersModel;
-use App\Models\SystemModel;
-
-$UsersModel       = new UsersModel();
-$SystemModel      = new SystemModel();
-$session          = \Config\Services::session();
-$usession         = $session->get('sup_username');
-$user_info        = $UsersModel->where('user_id', $usession['sup_user_id'])->first();
-$xin_system       = $SystemModel->where('setting_id', 1)->first();
+// user_info dikirim dari controller, tidak perlu query ulang
+// pastikan $user_info tersedia dari $data['user_info']
+$xin_system = \Config\Services::session(); // dummy, tidak dipakai
 ?>
+
 
 <div id="smartwizard-2" class="border-bottom smartwizard-example sw-main sw-theme-default mt-2">
     <ul class="nav nav-tabs step-anchor">
@@ -57,7 +52,7 @@ $xin_system       = $SystemModel->where('setting_id', 1)->first();
           <div class="col-md-6">
             <div class="form-group">
               <label>Select Account <span class="text-danger">*</span></label>
-              <select name="id_acc" id="account_selector" class="form-control" required>
+              <select name="id_acc" id="account_selector" class="form-control" data-plugin="select_hrm" required>
                 <option value="">-- Choose an Account --</option>
                 <?php foreach($all_accounts as $acc): ?>
                   <option value="<?= $acc['id_acc']; ?>"><?= $acc['name']; ?></option>
@@ -91,6 +86,14 @@ $xin_system       = $SystemModel->where('setting_id', 1)->first();
   <div class="card-header">
     <h5>List All Password</h5>
     <div class="card-header-right">
+      <div class="d-inline-block align-middle mr-2">
+        <div class="input-group input-group-sm">
+          <div class="input-group-prepend">
+            <span class="input-group-text"><i class="fas fa-search"></i></span>
+          </div>
+          <input type="text" id="search_password" class="form-control form-control-sm" placeholder="Search account..." style="width: 200px;">
+        </div>
+      </div>
       <a data-toggle="collapse" href="#add_form" aria-expanded="false" class="collapsed btn waves-effect waves-light btn-primary btn-sm m-0">
         <i data-feather="plus"></i> Add New
       </a>
@@ -104,26 +107,49 @@ $xin_system       = $SystemModel->where('setting_id', 1)->first();
           <tr>
             <th>ACCOUNT</th>
             <th>JUMLAH AKUN</th>
+            <?php if($user_info['user_type'] == 'company'): ?>
+            <th style="width:120px;">ACTION</th>
+            <?php endif; ?>
           </tr>
         </thead>
         <tbody>
             <?php if(isset($all_accounts) && !empty($all_accounts)): ?>
                 <?php foreach($all_accounts as $acc): ?>
                 
-                <tr onclick="window.location='<?= site_url('erp/password-detail/'.$acc['id_acc']); ?>';" style="cursor: pointer;" title="Click to view details">
+                <tr>
                     
-                    <td>
+                    <td onclick="window.location='<?= site_url('erp/password-detail/'.$acc['id_acc']); ?>';" style="cursor: pointer;" title="Click to view details">
                         <strong style="color: #4b4b4b;">
                             <?= strtoupper($acc['name']); ?>
                         </strong>
                     </td>
-                    <td>
+                    <td onclick="window.location='<?= site_url('erp/password-detail/'.$acc['id_acc']); ?>';" style="cursor: pointer;">
                         <span class="text-muted"><?= $acc['total_passwords']; ?> akun</span>
                     </td>
+                    <?php if($user_info['user_type'] == 'company'): ?>
+                    <td>
+                        <button type="button"
+                            class="btn btn-sm btn-outline-info"
+                            onclick="openShareModal(<?= $acc['id_acc']; ?>, '<?= addslashes(strtoupper($acc['name'])); ?>')"
+                            title="Share akun ini ke staff">
+                            <i class="fas fa-share-alt"></i> Share
+                        </button>
+                    </td>
+                    <?php endif; ?>
                     
                 </tr>
                 
                 <?php endforeach; ?>
+            <?php else: ?>
+                <tr>
+                    <td colspan="<?= ($user_info['user_type'] == 'company') ? 3 : 2; ?>" class="text-center text-muted py-4">
+                        <?php if($user_info['user_type'] == 'company'): ?>
+                            <i class="fas fa-folder-open fa-2x mb-2 d-block"></i> Belum ada akun. Tambah akun di tab <strong>Account</strong>.
+                        <?php else: ?>
+                            <i class="fas fa-lock fa-2x mb-2 d-block"></i> Belum ada akun yang di-share ke Anda.
+                        <?php endif; ?>
+                    </td>
+                </tr>
             <?php endif; ?>
         </tbody>
       </table>
@@ -131,9 +157,21 @@ $xin_system       = $SystemModel->where('setting_id', 1)->first();
   </div>
 </div>
 
+<?php if($user_info['user_type'] == 'company'): ?>
+<?= view('erp/passwords/dialog_share') ?>
+<?php endif; ?>
+
 <script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
 <script>
 $(document).ready(function() {
+    // Real-time Search / Filter
+    $('#search_password').on('keyup', function() {
+        var value = $(this).val().toLowerCase();
+        $('#xin_table_passwords tbody tr').filter(function() {
+            $(this).toggle($(this).text().toLowerCase().indexOf(value) > -1)
+        });
+    });
+
     $('#account_selector').change(function() {
         var id_acc = $(this).val();
         var container = $('#dynamic_services_container');

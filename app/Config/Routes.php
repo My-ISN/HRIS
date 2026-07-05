@@ -11,6 +11,9 @@ $routes->get('rental-public', 'RentalPublic::form', ['namespace' => 'App\\Contro
 $routes->get('rental-public/form', 'RentalPublic::form', ['namespace' => 'App\\Controllers\\Erp']);
 $routes->post('rental-public/submit', 'RentalPublic::submit', ['namespace' => 'App\\Controllers\\Erp']);
 $routes->get('writable/uploads/(:any)/(:any)', 'RentalPublic::serveFile/$1/$2', ['namespace' => 'App\\Controllers\\Erp']);
+// Review / Feedback Pelanggan (PUBLIC)
+$routes->get('rental-review', 'RentalReview::form', ['namespace' => 'App\\Controllers\\Erp']);
+$routes->post('rental-review/submit', 'RentalReview::submit', ['namespace' => 'App\\Controllers\\Erp']);
 
 
 // Load the system's routing file first, so that the app and ENVIRONMENT
@@ -31,6 +34,9 @@ $routes->setTranslateURIDashes(false);
 $routes->set404Override();
 $routes->setAutoRoute(true);
 
+
+// Review Dashboard (Admin)
+$routes->get('erp/rental-reviews', 'RentalReview::dashboard', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
 
 $routes->get( 'erp/rentals/debt/(:num)',        'Debt::index/$1',          ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
 $routes->post('erp/rentals/debt/store',         'Debt::store',             ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
@@ -87,6 +93,16 @@ $routes->post('erp/hutang/update',      'Hutang::update',      ['namespace' => '
 $routes->post('erp/hutang/delete',      'Hutang::delete',      ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
 $routes->post('erp/hutang/add_bayar',   'Hutang::add_bayar',   ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
 $routes->post('erp/hutang/delete_bayar','Hutang::delete_bayar',['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+
+// Masa Aktif Langganan
+$routes->get('erp/subscriptions', 'Subscriptions::index', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->post('erp/subscriptions/add_subscription', 'Subscriptions::add_subscription', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->post('erp/subscriptions/edit_subscription', 'Subscriptions::edit_subscription', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->post('erp/subscriptions/delete_subscription', 'Subscriptions::delete_subscription', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->get('erp/subscriptions/read_subscription', 'Subscriptions::read_subscription', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->get('erp/subscriptions/dialog_subscription', 'Subscriptions::dialog_subscription', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->get('erp/subscriptions/renew_dialog', 'Subscriptions::renew_dialog', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->post('erp/subscriptions/renew', 'Subscriptions::renew', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
 
 
 /**
@@ -491,6 +507,9 @@ $routes->get('erp/password-detail/(:num)', 'PasswordManager::password_detail/$1'
 $routes->get('erp/get-service-fields/(:num)', 'PasswordManager::get_service_fields/$1', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
 // Route to actually save the form
 $routes->post('erp/save-password-entry', 'PasswordManager::save_password_entry', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+// Share account to staff
+$routes->get('erp/password/get-share-list/(:num)', 'PasswordManager::get_share_list/$1', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->post('erp/password/share-account', 'PasswordManager::share_account', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
 
 // AI
 $routes->post('erp/ai/handle', 'AIAssistant::handle', ['namespace' => 'App\Controllers\Erp']);

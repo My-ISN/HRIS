@@ -74,9 +74,17 @@ $user_info = $UsersModel->where('user_id', $usession['sup_user_id'])->first();
   <div class="card-header">
     <h5>List All Accounts</h5>
     <div class="card-header-right">
-        <a data-toggle="collapse" href="#add_form" aria-expanded="false" class="collapsed btn waves-effect waves-light btn-primary btn-sm m-0"> 
-            <i data-feather="plus"></i> Add New Account
-        </a> 
+      <div class="d-inline-block align-middle mr-2">
+        <div class="input-group input-group-sm">
+          <div class="input-group-prepend">
+            <span class="input-group-text"><i class="fas fa-search"></i></span>
+          </div>
+          <input type="text" id="search_account" class="form-control form-control-sm" placeholder="Search account..." style="width: 200px;">
+        </div>
+      </div>
+      <a data-toggle="collapse" href="#add_form" aria-expanded="false" class="collapsed btn waves-effect waves-light btn-primary btn-sm m-0"> 
+          <i data-feather="plus"></i> Add New Account
+      </a> 
     </div>
   </div>
   <div class="card-body">
@@ -171,6 +179,14 @@ $user_info = $UsersModel->where('user_id', $usession['sup_user_id'])->first();
 </div>
 <script>
 $(document).ready(function(){
+    // Real-time Search / Filter
+    $('#search_account').on('keyup', function() {
+        var value = $(this).val().toLowerCase();
+        $('#xin_table_accounts tbody tr').filter(function() {
+            $(this).toggle($(this).text().toLowerCase().indexOf(value) > -1)
+        });
+    });
+
     // When Edit button is clicked, fill the modal
     $('.edit-account-btn').on('click', function(){
         var id = $(this).data('id');

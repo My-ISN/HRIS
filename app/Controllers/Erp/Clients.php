@@ -91,11 +91,25 @@ class Clients extends BaseController {
 		$data['title'] = lang('Dashboard.xin_leads').' | '.$xin_system['application_name'];
 		$data['path_url'] = 'leads';
 		$data['breadcrumbs'] = lang('Dashboard.xin_leads');
+		$data['user_info'] = $user_info;
 
 		// FETCH ACCOUNTS AND COUNT PASSWORDS
         $AccountModel = new \App\Models\AccountModel();
+        $AccountShareModel = new \App\Models\AccountShareModel();
         $company_id = ($user_info['user_type'] == 'company') ? $user_info['user_id'] : $user_info['company_id'];
-        $all_accounts = $AccountModel->where('company_id', $company_id)->orderBy('name', 'ASC')->findAll();
+
+        if ($user_info['user_type'] == 'company') {
+            // Company: tampilkan semua akun miliknya
+            $all_accounts = $AccountModel->where('company_id', $company_id)->orderBy('name', 'ASC')->findAll();
+        } else {
+            // Staff: hanya tampilkan akun yang di-share ke dia
+            $shared_ids = $AccountShareModel->getSharedAccountIds($user_info['user_id']);
+            if (!empty($shared_ids)) {
+                $all_accounts = $AccountModel->whereIn('id_acc', $shared_ids)->orderBy('name', 'ASC')->findAll();
+            } else {
+                $all_accounts = [];
+            }
+        }
 
         $db = \Config\Database::connect();
         foreach ($all_accounts as &$acc) {

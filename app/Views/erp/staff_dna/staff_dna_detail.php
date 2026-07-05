@@ -36,14 +36,14 @@ if (!is_array($chatHistory)) {
 ?>
 
 <style>
-.dna-detail-header { background:linear-gradient(135deg,#4f46e5,#7c3aed); border-radius:14px; padding:24px; color:#fff; margin-bottom:24px; }
-.cat-bar-wrap  { height:10px; background:#f0f0f0; border-radius:5px; overflow:hidden; }
-.cat-bar-fill  { height:100%; border-radius:5px; background:linear-gradient(90deg,#4f46e5,#7c3aed); transition:width .6s ease; }
-.talent-pill   { display:inline-block; background:#f0f0ff; color:#4f46e5; border-radius:99px; padding:4px 14px; font-size:12px; font-weight:700; margin:3px; }
-.q-row-answered { border-left: 3px solid #4f46e5; }
-.q-row-unanswered { border-left: 3px solid #e9ecef; opacity:.6; }
-.mini-slider-bar { height: 5px; background:#e9ecef; border-radius:3px; }
-.mini-slider-fill { height:100%; border-radius:3px; background:linear-gradient(90deg,#4f46e5,#7c3aed); }
+.dna-detail-header { background:linear-gradient(135deg, var(--theme-indicator, #6366f1), var(--theme-hover, #4f46e5)); border-radius:14px; padding:24px; color:#fff; margin-bottom:24px; }
+.cat-bar-wrap  { height:10px; background:#e2e8f0; border-radius:5px; overflow:hidden; }
+.cat-bar-fill  { height:100%; border-radius:5px; background:linear-gradient(90deg, var(--theme-indicator, #6366f1), var(--theme-hover, #4f46e5)); transition:width .6s ease; }
+.talent-pill   { display:inline-block; background:rgba(99, 102, 241, 0.1); color:var(--theme-indicator, #6366f1); border-radius:99px; padding:4px 14px; font-size:12px; font-weight:700; margin:3px; }
+.q-row-answered { border-left: 3px solid var(--theme-indicator, #6366f1); }
+.q-row-unanswered { border-left: 3px solid #e2e8f0; opacity:.6; }
+.mini-slider-bar { height: 5px; background:#e2e8f0; border-radius:3px; }
+.mini-slider-fill { height:100%; border-radius:3px; background:linear-gradient(90deg, var(--theme-indicator, #6366f1), var(--theme-hover, #4f46e5)); }
 
 /* Chat styles */
 #chatArea {
@@ -74,7 +74,7 @@ if (!is_array($chatHistory)) {
     box-shadow: 0 1px 3px rgba(0, 0, 0, 0.05);
 }
 .chat-msg-user .msg-bubble {
-    background: linear-gradient(135deg, #4f46e5, #7c3aed);
+    background: linear-gradient(135deg, var(--theme-indicator, #6366f1), var(--theme-hover, #4f46e5));
     color: #ffffff;
     border-bottom-right-radius: 2px;
 }
@@ -97,12 +97,12 @@ if (!is_array($chatHistory)) {
 }
 .chat-avatar-ai {
     background: #ffffff;
-    color: #4f46e5;
+    color: var(--theme-indicator, #6366f1);
     border: 1px solid #e2e8f0;
     margin-right: 8px;
 }
 .chat-avatar-user {
-    background: linear-gradient(135deg, #4f46e5, #7c3aed);
+    background: linear-gradient(135deg, var(--theme-indicator, #6366f1), var(--theme-hover, #4f46e5));
     color: #ffffff;
     margin-left: 8px;
 }
@@ -114,8 +114,8 @@ if (!is_array($chatHistory)) {
     transition: all 0.2s ease;
 }
 #chatInput:focus {
-    border-color: #4f46e5;
-    box-shadow: 0 0 0 3px rgba(79, 70, 229, 0.15);
+    border-color: var(--theme-indicator, #6366f1);
+    box-shadow: 0 0 0 3px rgba(99, 102, 241, 0.15);
     outline: none;
 }
 #btnSendChat {
@@ -127,7 +127,7 @@ if (!is_array($chatHistory)) {
     align-items: center;
     justify-content: center;
     margin-left: 8px;
-    background: linear-gradient(135deg, #4f46e5, #7c3aed);
+    background: linear-gradient(135deg, var(--theme-indicator, #6366f1), var(--theme-hover, #4f46e5));
     border: none;
     color: #fff;
     transition: transform 0.1s ease;
@@ -140,10 +140,31 @@ if (!is_array($chatHistory)) {
 <!-- Header Profil -->
 <div class="dna-detail-header">
   <div class="d-flex align-items-center">
-    <div class="rounded-circle bg-white d-flex align-items-center justify-content-center mr-3"
-         style="width:52px;height:52px;font-size:22px;font-weight:700;color:#4f46e5;flex-shrink:0">
-      <?= strtoupper(substr($staffName, 0, 1)) ?>
-    </div>
+    <?php 
+    $pfp = trim($staffInfo['profile_photo'] ?? '');
+    $photo_url = '';
+    $fallback_avatar = 'https://ui-avatars.com/api/?name=' . urlencode($staffName) . '&background=random&color=fff&rounded=true&size=52';
+
+    if (!empty($pfp) && $pfp !== 'default.png' && $pfp !== 'default/perbaiki_profilmu2.jpg') {
+        $is_customer = (($staffInfo['user_type'] ?? '') === 'customer');
+        $folder_thumb = $is_customer ? 'clients/thumb/' : 'users/thumb/';
+        $folder_orig  = $is_customer ? 'clients/' : 'users/';
+
+        if (file_exists(FCPATH . 'uploads/' . $folder_thumb . $pfp)) {
+            $photo_url = base_url('uploads/' . $folder_thumb . $pfp);
+        } else if (file_exists(FCPATH . 'uploads/' . $folder_orig . $pfp)) {
+            $photo_url = base_url('uploads/' . $folder_orig . $pfp);
+        }
+    }
+    ?>
+    <?php if (!empty($photo_url)): ?>
+      <img src="<?= $photo_url ?>" onerror="this.onerror=null; this.src='<?= $fallback_avatar ?>';" class="rounded-circle mr-3" width="52" height="52" style="width:52px;height:52px;object-fit:cover;border: 2px solid #fff;flex-shrink:0;">
+    <?php else: ?>
+      <div class="rounded-circle bg-white d-flex align-items-center justify-content-center mr-3"
+           style="width:52px;height:52px;font-size:22px;font-weight:700;color:var(--theme-indicator, #6366f1);flex-shrink:0;border: 2px solid #fff;">
+        <?= strtoupper(substr($staffName, 0, 1)) ?>
+      </div>
+    <?php endif; ?>
     <div>
       <h5 class="mb-0 font-weight-700"><?= esc($staffName) ?></h5>
       <small class="opacity-75">
