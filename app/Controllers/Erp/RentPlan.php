@@ -195,7 +195,17 @@ class RentPlan extends BaseController
                         'lama_sewa' => (int)$lama_sewa,
                         'status' => $request->getPost('status') ?: 'pending',
                         'jenis' => 'Pribadi',
-                        'rak' => 0,
+                        'rak' => (function() {
+                            try {
+                                $db = \Config\Database::connect();
+                                $rakRows = $db->table('ci_rak_dokumen')->where('company_id', 2)->get()->getResultArray();
+                                if (!empty($rakRows)) {
+                                    $randomRak = $rakRows[array_rand($rakRows)];
+                                    return (int)($randomRak['rak_id'] ?? 0);
+                                }
+                            } catch (\Throwable $e) {}
+                            return 0;
+                        })(),
                         'selisih' => '',
                         'lokasi' => '',
                         'gambar' => $gambar,
@@ -345,6 +355,7 @@ class RentPlan extends BaseController
                     'gambar' => $gambar,
                     'jaminan2' => $jaminan2,
                     'jaminan3' => $jaminan3,
+                    'rak' => $request->getPost('rak') !== null ? (int)$request->getPost('rak') : ($current['rak'] ?? 0),
                 ];
 
                 $result = $DataPenyewaPerusahaanModel->update($id, $data);
@@ -445,6 +456,19 @@ class RentPlan extends BaseController
         if ($progress_day > $result['lama_sewa']) $progress_day = $result['lama_sewa'];
 
         $data['progress_day'] = $progress_day;
+
+        // Ambil info rak dokumen
+        $db = \Config\Database::connect();
+        $rakInfo = null;
+        try {
+            $rakIdVal = (int)($result['rak'] ?? 0);
+            if ($rakIdVal > 0) {
+                $rakInfo = $db->table('ci_rak_dokumen')
+                    ->where('rak_id', $rakIdVal)
+                    ->get()->getRowArray();
+            }
+        } catch (\Throwable $e) {}
+        $data['rak_info'] = $rakInfo;
 
         $data['subview'] = view('erp/rent_plan/detail', $data);
         return view('erp/layout/layout_main', $data);

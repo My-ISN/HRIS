@@ -1818,7 +1818,6 @@ $user_info = $UsersModel->where('user_id', $usession['sup_user_id'])->first();
                             <input type="hidden" name="rental_id" value="<?= esc($rental['rental_id']) ?>">
                             <input type="hidden" name="customer" value="<?= esc($rental['renter_id']) ?>">
                             <input type="hidden" name="jenis_sewa" value="<?= esc($rental['jenis_sewa']) ?>">
-                            <input type="hidden" name="invoice_date" value="<?= date('Y-m-d') ?>">
                             <input type="hidden" name="whatsapp" value="<?= esc($rental['whatsapp']) ?>">
                             <input type="hidden" name="total_laptop" value="<?= esc($rental['total_laptop']) ?>">
                             <input type="hidden" name="kode_laptop" value="<?= esc($rental['laptop_id']) ?>">
@@ -1874,6 +1873,17 @@ $user_info = $UsersModel->where('user_id', $usession['sup_user_id'])->first();
                             </script>
 
                             <div class="row">
+                                <!-- Tanggal Mulai Sewa -->
+                                <div class="col-md-6">
+                                    <div class="form-group">
+                                        <label for="extend_invoice_date">Tanggal Mulai Sewa <span class="text-danger">*</span></label>
+                                        <div class="input-group">
+                                            <input class="form-control date" placeholder="Tanggal Mulai Sewa" name="invoice_date" type="text" value="<?= esc($rental['invoice_due_date']) ?>" id="extend_invoice_date" required>
+                                            <div class="input-group-append"><span class="input-group-text"><i class="fas fa-calendar-alt"></i></span></div>
+                                        </div>
+                                    </div>
+                                </div>
+
                                 <!-- Lama Sewa -->
                                 <div class="col-md-6">
                                     <div class="form-group">
@@ -1928,22 +1938,43 @@ $user_info = $UsersModel->where('user_id', $usession['sup_user_id'])->first();
                                 <script>
                                     document.addEventListener('DOMContentLoaded', function() {
                                         const extendDaysInput = document.getElementById('extend_extend_days');
+                                        const startDateInput = document.getElementById('extend_invoice_date');
                                         const dueDateInput = document.getElementById('extend_invoice_due_date');
 
-                                        extendDaysInput.addEventListener('input', function() {
-                                            if (this.value && parseInt(this.value) > 0) {
-                                                const originalDueDate = new Date('<?= esc($rental['invoice_due_date']) ?>');
-                                                const extendedDueDate = new Date(originalDueDate);
-                                                extendedDueDate.setDate(originalDueDate.getDate() + parseInt(this.value));
+                                        function calculateExtendedDueDate() {
+                                            const days = parseInt(extendDaysInput.value) || 0;
+                                            const startVal = startDateInput.value;
+                                            if (startVal && days > 0) {
+                                                const parts = startVal.split('-');
+                                                let startDate;
+                                                if (parts.length === 3) {
+                                                    const year = parseInt(parts[0], 10);
+                                                    const month = parseInt(parts[1], 10) - 1;
+                                                    const day = parseInt(parts[2], 10);
+                                                    startDate = new Date(year, month, day);
+                                                } else {
+                                                    startDate = new Date(startVal);
+                                                }
 
-                                                const year = extendedDueDate.getFullYear();
-                                                const month = String(extendedDueDate.getMonth() + 1).padStart(2, '0');
-                                                const day = String(extendedDueDate.getDate()).padStart(2, '0');
-                                                dueDateInput.value = `${year}-${month}-${day}`;
-                                            } else {
-                                                dueDateInput.value = '<?= esc($rental['invoice_due_date']) ?>';
+                                                if (!isNaN(startDate.getTime())) {
+                                                    startDate.setDate(startDate.getDate() + days);
+                                                    const year = startDate.getFullYear();
+                                                    const month = String(startDate.getMonth() + 1).padStart(2, '0');
+                                                    const day = String(startDate.getDate()).padStart(2, '0');
+                                                    dueDateInput.value = `${year}-${month}-${day}`;
+                                                    return;
+                                                }
                                             }
-                                        });
+                                            dueDateInput.value = startVal || '<?= esc($rental['invoice_due_date']) ?>';
+                                        }
+
+                                        extendDaysInput.addEventListener('input', calculateExtendedDueDate);
+                                        
+                                        if (typeof $ !== 'undefined') {
+                                            $(startDateInput).on('change', calculateExtendedDueDate);
+                                        } else {
+                                            startDateInput.addEventListener('change', calculateExtendedDueDate);
+                                        }
                                     });
                                 </script>
                             </div>

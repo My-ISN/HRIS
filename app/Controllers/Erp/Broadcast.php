@@ -509,33 +509,42 @@ class Broadcast extends BaseController
         date_default_timezone_set('Asia/Jakarta');
         
         $db = \Config\Database::connect();
-        
-        // Ambil semua config broadcast yang aktif
-        $cfgs = $db->query("SELECT * FROM ci_broadcast_config WHERE is_active = 1")->getResultArray();
-        
-        if (empty($cfgs)) {
-            return $this->response->setJSON([
-                'success' => true,
-                'message' => 'Tidak ada broadcast aktif.'
-            ]);
-        }
-        
         $wa = $this->getWaConfig();
         $results = [];
         $current_hour = date('H');
         $force = $this->request->getGet('force') === '1';
         
-        foreach ($cfgs as $cfg) {
-            $scheduled_hour = date('H', strtotime($cfg['jam_kirim']));
-            
-            // Jalankan jika jam kirim cocok dengan jam sekarang atau jika di-force
-            if ($force || $scheduled_hour === $current_hour) {
-                $sent = $this->runBroadcast($cfg, $wa, $db);
-                $results[$cfg['broadcast_key']] = [
-                    'name' => $cfg['broadcast_name'],
-                    'sent' => $sent
-                ];
+        // Ambil semua config broadcast yang aktif
+        $cfgs = $db->query("SELECT * FROM ci_broadcast_config WHERE is_active = 1")->getResultArray();
+        
+        if (!empty($cfgs)) {
+            foreach ($cfgs as $cfg) {
+                $scheduled_hour = date('H', strtotime($cfg['jam_kirim']));
+                
+                // Jalankan jika jam kirim cocok dengan jam sekarang atau jika di-force
+                if ($force || $scheduled_hour === $current_hour) {
+                    $sent = $this->runBroadcast($cfg, $wa, $db);
+                    $results[$cfg['broadcast_key']] = [
+                        'name' => $cfg['broadcast_name'],
+                        'sent' => $sent
+                    ];
+                }
             }
+        }
+        
+        // Jalankan automatic follow-up sewa
+        try {
+            $followup_count = $this->doFollowUpSewa($wa, $db);
+            $results['follow_up_sewa'] = [
+                'name' => 'Follow Up Sewa (Keberatan Harga/Jaminan)',
+                'sent' => $followup_count
+            ];
+        } catch (\Throwable $e) {
+            log_message('error', 'Cron Follow Up Sewa Error: ' . $e->getMessage());
+            $results['follow_up_sewa'] = [
+                'name' => 'Follow Up Sewa (Keberatan Harga/Jaminan)',
+                'error' => $e->getMessage()
+            ];
         }
         
         return $this->response->setJSON([
@@ -543,6 +552,109 @@ class Broadcast extends BaseController
             'time'    => date('Y-m-d H:i:s'),
             'run'     => $results
         ]);
+    }
+
+    // ─────────────────────────────────────────────────────────────────
+    // Follow Up Sewa: Hubungi pengguna jika tidak balas setelah 2 jam
+    // ─────────────────────────────────────────────────────────────────
+    private function doFollowUpSewa(array $wa, $db): int
+    {
+        // Pastikan kolom created_at di bot_wa_history ada
+        try {
+            $db->query("ALTER TABLE bot_wa_history ADD COLUMN created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP");
+        } catch (\Throwable $e) {}
+
+        // Query nomor yang memenuhi syarat follow-up
+        $sql = "
+            SELECT h1.phone, h1.content
+            FROM bot_wa_history h1
+            JOIN (
+                SELECT phone, MAX(id) as max_id
+                FROM bot_wa_history
+                GROUP BY phone
+            ) h2 ON h1.id = h2.max_id
+            WHERE h1.role = 'assistant'
+              AND h1.created_at <= DATE_SUB(NOW(), INTERVAL 2 HOUR)
+              AND h1.created_at >= DATE_SUB(NOW(), INTERVAL 24 HOUR)
+              AND h1.content NOT LIKE '%keberatan dengan harga atau jaminan%'
+              AND h1.phone NOT IN (
+                  SELECT phone FROM bot_paused_phones WHERE status = 'paused' AND created_at > DATE_SUB(NOW(), INTERVAL 1 HOUR)
+              )
+              AND EXISTS (
+                  SELECT 1 FROM bot_wa_history h3
+                  WHERE h3.phone = h1.phone
+                    AND h3.role = 'user'
+                    AND (h3.content LIKE '%sewa%'
+                         OR h3.content LIKE '%rental%'
+                         OR h3.content LIKE '%harga%'
+                         OR h3.content LIKE '%katalog%'
+                         OR h3.content LIKE '%stok%'
+                         OR h3.content LIKE '%laptop%')
+              )
+        ";
+        $rows = $db->query($sql)->getResultArray();
+
+        $count = 0;
+        foreach ($rows as $r) {
+            $phone = $this->normalizePhone($r['phone']);
+            if (!$phone) continue;
+
+            $pesan = "Halo kak, rencana sewa laptopnya kemarin bagaimana ya? Apakah ada keberatan dengan harga atau jaminannya? Barangkali ada yang bisa kami bantu sesuaikan 😊";
+            
+            // Kirim WA
+            $success = $this->kirimWA_followup($wa, $phone, $pesan, $db);
+            if ($success) {
+                $count++;
+            }
+        }
+        return $count;
+    }
+
+    private function kirimWA_followup(array $wa, string $phone, string $pesan, $db): bool
+    {
+        $key = 'follow_up_sewa';
+        
+        // Cek apakah sudah terkirim hari ini (mencegah double kirim jika cron dijalankan berulang)
+        $cek = $db->query(
+            "SELECT id FROM ci_broadcast_log
+             WHERE broadcast_key = ? AND phone = ? AND status = 'success'
+               AND DATE(sent_at) = CURDATE()
+             LIMIT 1",
+            [$key, $phone]
+        )->getRowArray();
+
+        if ($cek) return true;
+
+        $curl = curl_init();
+        curl_setopt_array($curl, [
+            CURLOPT_URL            => $wa['url'],
+            CURLOPT_RETURNTRANSFER => true,
+            CURLOPT_POST           => true,
+            CURLOPT_POSTFIELDS     => http_build_query(['phone' => $phone, 'message' => $pesan]),
+            CURLOPT_HTTPHEADER     => ["Authorization: " . $wa['token']],
+            CURLOPT_TIMEOUT        => 15,
+            CURLOPT_SSL_VERIFYPEER => false,
+            CURLOPT_SSL_VERIFYHOST => 0
+        ]);
+        $response = curl_exec($curl);
+        $err      = curl_error($curl);
+        curl_close($curl);
+
+        $status = $err ? 'failed' : 'success';
+        $db->query(
+            "INSERT INTO ci_broadcast_log (broadcast_key, phone, nama, status, response) VALUES (?,?,?,?,?)",
+            [$key, $phone, 'Pelanggan', $status, $err ?: $response]
+        );
+
+        if (!$err) {
+            // Catat ke riwayat chat bot agar bot tahu follow-up ini dikirim
+            $db->query(
+                "INSERT INTO bot_wa_history (phone, role, content) VALUES (?, 'assistant', ?)",
+                [$phone, $pesan]
+            );
+            return true;
+        }
+        return false;
     }
 }
 

@@ -320,6 +320,7 @@
             'accessories'     => (isset($post['accessories_json']) && $post['accessories_json'] !== '[]' && $post['accessories_json'] !== '' && $post['accessories_json'] !== null)
                                     ? $post['accessories_json']
                                     : ($currentRentalForGuard['accessories'] ?? '[]'),
+            'rak'             => (int)($post['rak'] ?? 0),
         ];
 
         if (isset($post['nama_pribadi'])) {
@@ -1733,7 +1734,19 @@
                 'tipe_pengiriman'   => $post['tipe_pengiriman'] ?? '',
                 'emergency_contact_number' => $post['emergency_contact_number'] ?? '',
                 'accessories'       => $post['accessories_json'] ?? '[]',
-                'status'            => 'new',            ];
+                'status'            => 'new',
+                'rak'               => (function() {
+                    try {
+                        $db = \Config\Database::connect();
+                        $rakRows = $db->table('ci_rak_dokumen')->where('company_id', 2)->get()->getResultArray();
+                        if (!empty($rakRows)) {
+                            $randomRak = $rakRows[array_rand($rakRows)];
+                            return (int)($randomRak['rak_id'] ?? 0);
+                        }
+                    } catch (\Throwable $e) {}
+                    return 0;
+                })()
+            ];
 
             // 3. Upload KTP
             $ktpFile = ($post['jenis_sewa'] === 'pribadi') 
@@ -2214,7 +2227,7 @@
 
             // Hitung tanggal
             $extendDays    = (int)($post['extend_days'] ?? 0);
-            $invoiceDate   = date('Y-m-d'); // mulai hari ini
+            $invoiceDate   = !empty($post['invoice_date']) ? $post['invoice_date'] : date('Y-m-d');
             $invoiceDueDate = date('Y-m-d', strtotime($invoiceDate . ' + ' . $extendDays . ' days'));
 
             // Jaminan

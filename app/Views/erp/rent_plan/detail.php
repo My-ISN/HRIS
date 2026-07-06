@@ -229,6 +229,18 @@ $lokasi_provinsi = $lokasi_parts[3] ?? '';
                                         <td>Status Approve</td>
                                         <td style="text-transform:capitalize;"><?= esc($r['status_approve'] ?? 'pending') ?></td>
                                     </tr>
+                                    <tr>
+                                        <td>Lokasi Rak Dokumen</td>
+                                        <td>
+                                            <?php if (!empty($rak_info)): ?>
+                                                <span class="badge" style="background-color: <?= esc(strtolower($rak_info['warna'] ?? '#64748b')) ?>; color: #fff; font-size: 13px; padding: 6px 10px;">
+                                                    <i class="feather icon-archive"></i> <?= esc($rak_info['nama_rak']) ?> (<?= esc($rak_info['warna']) ?>)
+                                                </span>
+                                            <?php else: ?>
+                                                <span class="text-muted">-</span>
+                                            <?php endif; ?>
+                                        </td>
+                                    </tr>
                                 </tbody>
                             </table>
                         </div>
@@ -374,6 +386,12 @@ $lokasi_provinsi = $lokasi_parts[3] ?? '';
                                         <option value="canceled" <?= $r['status'] == 'canceled' ? 'selected' : '' ?>>Canceled</option>
                                         <option value="completed" <?= $r['status'] == 'completed' ? 'selected' : '' ?>>Completed</option>
                                     </select>
+                                </div>
+                            </div>
+                            <div class="col-md-4">
+                                <div class="form-group">
+                                    <label>Rak Jaminan</label>
+                                    <input class="form-control" name="rak" type="number" value="<?= esc($r['rak'] ?? 0) ?>">
                                 </div>
                             </div>
 
