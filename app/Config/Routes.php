@@ -98,6 +98,11 @@ $routes->post('erp/hutang/delete_bayar','Hutang::delete_bayar',['namespace' => '
 $routes->get('erp/subscriptions', 'Subscriptions::index', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
 $routes->post('erp/subscriptions/add_subscription', 'Subscriptions::add_subscription', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
 $routes->post('erp/subscriptions/edit_subscription', 'Subscriptions::edit_subscription', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+
+// Chat AI ISN (Super Admin Only)
+$routes->get('erp/ai-chat-isn', 'AIChatISN::index', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->post('erp/ai-chat-isn/send', 'AIChatISN::send', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->post('erp/ai-chat-isn/clear', 'AIChatISN::clearHistory', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
 $routes->post('erp/subscriptions/delete_subscription', 'Subscriptions::delete_subscription', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
 $routes->get('erp/subscriptions/read_subscription', 'Subscriptions::read_subscription', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
 $routes->get('erp/subscriptions/dialog_subscription', 'Subscriptions::dialog_subscription', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);

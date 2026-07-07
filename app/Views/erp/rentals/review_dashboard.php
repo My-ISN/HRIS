@@ -125,12 +125,42 @@ if (!function_exists('render_dashboard_stars')) {
 <div class="card mb-3" style="border-radius: 8px; box-shadow: 0 2px 8px rgba(0,0,0,.06);">
   <div class="card-header bg-white py-3 d-flex justify-content-between align-items-center" style="border-bottom: 1px solid rgba(0,0,0,.06);">
     <h5 class="m-0 font-weight-bold" style="color: #2e3a59;"><i class="feather icon-star mr-2 text-warning"></i>Semua Review Pelanggan</h5>
-    <div style="width:220px;">
-      <input type="text" id="review-search" class="form-control" placeholder="Cari ulasan..." style="border-radius:8px;font-size:13px;height:34px;padding:6px 12px;" oninput="filterReviews(this.value)">
-    </div>
   </div>
   
   <div class="card-body">
+    <!-- Top Controls (Show Entries & Search) -->
+    <div class="row mb-4 align-items-center">
+      <div class="col-md-6 col-sm-12 mb-2 mb-md-0">
+        <form method="get" class="d-flex align-items-center">
+          <div class="input-group input-group-sm w-auto">
+            <div class="input-group-prepend">
+              <span class="input-group-text bg-white border-right-0" style="color:#64748b;font-weight:500;">Show</span>
+            </div>
+            <select name="perPage" class="form-control form-control-sm border-left-0" style="width:70px;border-radius:0 4px 4px 0;" onchange="this.form.submit()">
+              <?php foreach ([5, 10, 25, 50] as $option): ?>
+                <option value="<?= $option ?>" <?= $perPage == $option ? 'selected' : '' ?>><?= $option ?></option>
+              <?php endforeach; ?>
+            </select>
+            <span class="ml-2 text-muted" style="font-size:13px;line-height:31px;">entries</span>
+          </div>
+          <?php if ($search): ?>
+            <input type="hidden" name="search" value="<?= esc($search) ?>">
+          <?php endif; ?>
+        </form>
+      </div>
+      <div class="col-md-6 col-sm-12">
+        <form method="get" class="d-flex justify-content-md-end">
+          <div class="input-group input-group-sm" style="max-width:280px;">
+            <div class="input-group-prepend">
+              <span class="input-group-text bg-white border-right-0"><i class="feather icon-search" style="color:#94a3b8;"></i></span>
+            </div>
+            <input type="search" name="search" class="form-control form-control-sm border-left-0" placeholder="Cari ulasan..." value="<?= esc($search) ?>" onchange="this.form.submit()">
+            <input type="hidden" name="perPage" value="<?= $perPage ?>">
+          </div>
+        </form>
+      </div>
+    </div>
+
     <?php if(empty($reviews)): ?>
     <div class="text-center py-5 text-muted">
       <i class="fas fa-star fa-3x mb-3 d-block" style="opacity:.2;"></i>
@@ -157,7 +187,7 @@ if (!function_exists('render_dashboard_stars')) {
         <tbody>
           <?php foreach($reviews as $i => $rv): ?>
           <tr>
-            <td><?= $i + 1 ?></td>
+            <td><?= isset($pager) ? ($pager->getCurrentPage('default') - 1) * $perPage + $i + 1 : $i + 1 ?></td>
             <td><strong><?= esc($rv['nama_penyewa']) ?></strong></td>
             <td><?= !empty($rv['no_hp']) ? esc($rv['no_hp']) : '<span class="text-muted">—</span>' ?></td>
             <td style="text-align:center;">
@@ -196,6 +226,23 @@ if (!function_exists('render_dashboard_stars')) {
         </tbody>
       </table>
     </div>
+    
+    <?php if (isset($pager) && $pager->getPageCount() > 0): 
+      $currentPage = $pager->getCurrentPage('default');
+      $totalEntries = $pager->getTotal('default');
+      $start = $totalEntries > 0 ? ($currentPage - 1) * $perPage + 1 : 0;
+      $end = min($currentPage * $perPage, $totalEntries);
+    ?>
+      <div class="row align-items-center mt-4">
+        <div class="col-md-6 text-muted" style="font-size: 13px;">
+          Showing <?= $start ?> to <?= $end ?> of <?= $totalEntries ?> entries
+        </div>
+        <div class="col-md-6 d-flex justify-content-end">
+          <?= $pager->links('default', 'datatables_pagination') ?>
+        </div>
+      </div>
+    <?php endif; ?>
+    
     <?php endif; ?>
   </div>
 </div>

@@ -98,6 +98,8 @@ if ($_uinf['user_type'] == 'customer') {
   $jumlah_laptop = $laptop_row ? $laptop_row->total_laptop : 0;
   
   $no_paid = $RentalModel->where('renter_id', $usession['sup_user_id'])->where('status_pembayaran', 'belum')->countAllResults();
+  $net_pribadi = 0;
+  $net_perusahaan = 0;
 
 } else {
   // Company: lihat semua data
@@ -118,6 +120,37 @@ if ($_uinf['user_type'] == 'customer') {
     ->where('status', 1)
     ->get()->getRow();
   $income = $income_row ? $income_row->grand_total : 0;
+
+  // Monthly Net Income for Pribadi (177) and Perusahaan (178)
+  $company_id = $user_info['user_type'] === 'staff' ? $user_info['company_id'] : $usession['sup_user_id'];
+  $start_of_month = date('Y-m-01');
+  $end_of_month   = date('Y-m-t');
+
+  $pribadi_row = $db->query(
+    "SELECT COALESCE(SUM(t.amount - COALESCE(r.biaya_kirim, 0)), 0) as total
+     FROM ci_finance_transactions t
+     LEFT JOIN ci_rentals r ON t.reference = r.invoice_number
+     WHERE t.company_id = ?
+       AND t.transaction_type = 'income'
+       AND t.entity_category_id = 177
+       AND t.transaction_date >= ?
+       AND t.transaction_date <= ?",
+    [$company_id, $start_of_month, $end_of_month]
+  )->getRow();
+  $net_pribadi = $pribadi_row ? (float)$pribadi_row->total : 0;
+
+  $perusahaan_row = $db->query(
+    "SELECT COALESCE(SUM(t.amount - COALESCE(r.biaya_kirim, 0)), 0) as total
+     FROM ci_finance_transactions t
+     LEFT JOIN ci_rentals r ON t.reference = r.invoice_number
+     WHERE t.company_id = ?
+       AND t.transaction_type = 'income'
+       AND t.entity_category_id = 178
+       AND t.transaction_date >= ?
+       AND t.transaction_date <= ?",
+    [$company_id, $start_of_month, $end_of_month]
+  )->getRow();
+  $net_perusahaan = $perusahaan_row ? (float)$perusahaan_row->total : 0;
   
   $client_pribadi = $RentalModel->where('jenis_sewa', 'pribadi')->countAllResults();
   
@@ -172,30 +205,46 @@ $jaminan = $ConstantsModel
 <hr class="border-light m-0 mb-3">
 
 <?php if ($_canStats): ?>
+<!-- Toggle Show/Hide Button -->
+<div class="row mb-3">
+  <div class="col-12 text-right">
+    <button id="toggleMoneyBtn"
+      title="Tampilkan / Sembunyikan Nominal"
+      style="width:36px;height:36px;padding:0;border-radius:50%;border:1.5px solid #dee2e6;background:transparent;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;transition:all .2s;color:#6c757d"
+      onmouseover="this.style.background='#f8f9fa';this.style.borderColor='#adb5bd'"
+      onmouseout="this.style.background='transparent';this.style.borderColor='#dee2e6'">
+      <i class="fas fa-eye" id="global-toggle-icon" style="font-size:15px"></i>
+    </button>
+  </div>
+</div>
+<script>
+(function(){
+  var icon = document.getElementById('global-toggle-icon');
+  var hidden = localStorage.getItem('hide_income') === 'true';
+  if (icon) {
+    icon.className = hidden ? 'fas fa-eye-slash' : 'fas fa-eye';
+  }
+})();
+</script>
+
 <!-- Dashboard Cards -->
 <div class="row">
-  <div class="col-xl-4 col-md-6">
+  <div class="col-xl-3 col-md-6">
     <div class="card prod-p-card bg-success background-pattern-white">
       <div class="card-body">
         <div class="row align-items-center m-b-0">
           <div class="col">
-            <h6 class="m-b-5 text-white">Income <i class="fas fa-eye text-white ml-2 toggle-income-btn" style="cursor: pointer; font-size: 14px;" id="toggle-income-icon" title="Show/Hide Income"></i></h6>
+            <h6 class="m-b-5 text-white">Income</h6>
             <h3 class="m-b-0 text-white" id="income-amount-display"
                 data-income="Rp <?= number_format($income, 0, ',', '.') ?>"
                 style="visibility:hidden">—</h3>
             <script>
             (function(){
               var el = document.getElementById('income-amount-display');
-              var icon = document.getElementById('toggle-income-icon');
               var hidden = localStorage.getItem('hide_income') === 'true';
               if (el) {
                 el.textContent = hidden ? 'Rp \u2022\u2022\u2022\u2022\u2022\u2022' : el.dataset.income;
                 el.style.visibility = 'visible';
-              }
-              if (icon) {
-                icon.className = hidden
-                  ? 'fas fa-eye-slash text-white ml-2 toggle-income-btn'
-                  : 'fas fa-eye text-white ml-2 toggle-income-btn';
               }
             })();
             </script>
@@ -207,7 +256,64 @@ $jaminan = $ConstantsModel
       </div>
     </div>
   </div>
-  <div class="col-xl-4 col-md-6">
+
+  <div class="col-xl-3 col-md-6">
+    <div class="card prod-p-card bg-success background-pattern-white">
+      <div class="card-body">
+        <div class="row align-items-center m-b-0">
+          <div class="col">
+            <h6 class="m-b-5 text-white">Sewa Pribadi (Monthly)</h6>
+            <h3 class="m-b-0 text-white" id="pribadi-amount-display"
+                data-pribadi="Rp <?= number_format($net_pribadi, 0, ',', '.') ?>"
+                style="visibility:hidden">—</h3>
+            <script>
+            (function(){
+              var el = document.getElementById('pribadi-amount-display');
+              var hidden = localStorage.getItem('hide_income') === 'true';
+              if (el) {
+                el.textContent = hidden ? 'Rp \u2022\u2022\u2022\u2022\u2022\u2022' : el.dataset.pribadi;
+                el.style.visibility = 'visible';
+              }
+            })();
+            </script>
+          </div>
+          <div class="col-auto">
+            <i class="fas fa-wallet text-white"></i>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="col-xl-3 col-md-6">
+    <div class="card prod-p-card bg-success background-pattern-white">
+      <div class="card-body">
+        <div class="row align-items-center m-b-0">
+          <div class="col">
+            <h6 class="m-b-5 text-white">Sewa Perusahaan (Monthly)</h6>
+            <h3 class="m-b-0 text-white" id="perusahaan-amount-display"
+                data-perusahaan="Rp <?= number_format($net_perusahaan, 0, ',', '.') ?>"
+                style="visibility:hidden">—</h3>
+            <script>
+            (function(){
+              var el = document.getElementById('perusahaan-amount-display');
+              var hidden = localStorage.getItem('hide_income') === 'true';
+              if (el) {
+                el.textContent = hidden ? 'Rp \u2022\u2022\u2022\u2022\u2022\u2022' : el.dataset.perusahaan;
+                el.style.visibility = 'visible';
+              }
+            })();
+            </script>
+          </div>
+          <div class="col-auto">
+            <i class="fas fa-building text-white"></i>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="col-xl-3 col-md-6">
     <div class="card prod-p-card bg-primary background-pattern-white">
       <div class="card-body">
         <div class="row align-items-center m-b-0">
@@ -222,7 +328,8 @@ $jaminan = $ConstantsModel
       </div>
     </div>
   </div>
-  <div class="col-xl-4 col-md-6">
+
+  <div class="col-xl-3 col-md-6">
     <div class="card prod-p-card bg-info background-pattern-white">
       <div class="card-body">
         <div class="row align-items-center m-b-0">
@@ -237,7 +344,8 @@ $jaminan = $ConstantsModel
       </div>
     </div>
   </div>
-  <div class="col-xl-4 col-md-6">
+
+  <div class="col-xl-3 col-md-6">
     <div class="card prod-p-card bg-dark background-pattern-white">
       <div class="card-body">
         <div class="row align-items-center m-b-0">
@@ -252,7 +360,8 @@ $jaminan = $ConstantsModel
       </div>
     </div>
   </div>
-  <div class="col-xl-4 col-md-6">
+
+  <div class="col-xl-3 col-md-6">
     <div class="card prod-p-card bg-warning background-pattern-white">
       <div class="card-body">
         <div class="row align-items-center m-b-0">
@@ -267,7 +376,8 @@ $jaminan = $ConstantsModel
       </div>
     </div>
   </div>
-  <div class="col-xl-4 col-md-6">
+
+  <div class="col-xl-3 col-md-6">
     <div class="card prod-p-card bg-danger background-pattern-white">
       <div class="card-body">
         <div class="row align-items-center m-b-0">
@@ -1605,21 +1715,32 @@ function submitFlipPayment() {
 
 // Toggle income display — click handler only (initial state set by inline script above)
 document.addEventListener('DOMContentLoaded', function() {
-  var incomeDisplay = document.getElementById('income-amount-display');
-  var toggleIcon    = document.getElementById('toggle-income-icon');
+  var toggleBtn     = document.getElementById('toggleMoneyBtn');
+  var toggleIcon    = document.getElementById('global-toggle-icon');
   var maskedIncome  = 'Rp \u2022\u2022\u2022\u2022\u2022\u2022';
 
-  if (toggleIcon) {
-    toggleIcon.addEventListener('click', function() {
+  function updateIncomeDisplay(isHidden) {
+    var displays = [
+      { el: document.getElementById('income-amount-display'), key: 'income' },
+      { el: document.getElementById('pribadi-amount-display'), key: 'pribadi' },
+      { el: document.getElementById('perusahaan-amount-display'), key: 'perusahaan' }
+    ];
+    displays.forEach(function(item) {
+      if (item.el) {
+        item.el.textContent = isHidden ? maskedIncome : item.el.dataset[item.key];
+      }
+    });
+    if (toggleIcon) {
+      toggleIcon.className = isHidden ? 'fas fa-eye-slash' : 'fas fa-eye';
+    }
+  }
+
+  if (toggleBtn) {
+    toggleBtn.addEventListener('click', function() {
       var isHidden = localStorage.getItem('hide_income') === 'true';
       isHidden = !isHidden;
       localStorage.setItem('hide_income', isHidden);
-      if (incomeDisplay) {
-        incomeDisplay.textContent = isHidden ? maskedIncome : incomeDisplay.dataset.income;
-      }
-      toggleIcon.className = isHidden
-        ? 'fas fa-eye-slash text-white ml-2 toggle-income-btn'
-        : 'fas fa-eye text-white ml-2 toggle-income-btn';
+      updateIncomeDisplay(isHidden);
     });
   }
 });

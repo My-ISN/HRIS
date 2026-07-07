@@ -333,6 +333,24 @@ $setup_modules = unserialize($xin_com_system['setup_modules']);
                             <?php } ?>
                         </div>
                     </li>
+                    <?php 
+                    $is_super_admin = false;
+                    if ($user['user_type'] == 'super_user' || $user['user_type'] == 'company') {
+                        $is_super_admin = true;
+                    } else if ($user['user_type'] == 'staff') {
+                        $db = \Config\Database::connect();
+                        $role = $db->table('ci_staff_roles')->where('role_id', $user['user_role_id'])->get()->getRow();
+                        if ($role && strtolower($role->role_name) === 'super admin') {
+                            $is_super_admin = true;
+                        }
+                    }
+                    if ($is_super_admin) { ?>
+                        <li class="pc-h-item">
+                            <a class="pc-head-link active arrow-none mr-0" data-toggle="tooltip" data-placement="top" title="Chat AI ISN" href="<?= site_url('erp/ai-chat-isn'); ?>">
+                                <i data-feather="cpu"></i>
+                            </a>
+                        </li>
+                    <?php } ?>
                     <?php if (in_array('system_calendar', staff_role_resource()) || $user['user_type'] == 'company') { ?>
                         <li class="pc-h-item">
                             <a class="pc-head-link active arrow-none mr-0" data-toggle="tooltip" data-placement="top" title="<?= lang('Dashboard.xin_system_calendar'); ?>" href="<?= site_url('erp/system-calendar'); ?>">

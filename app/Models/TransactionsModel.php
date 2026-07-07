@@ -89,18 +89,19 @@ class TransactionsModel extends Model {
     /**
      * Mengambil total deposit (income) untuk bulan berjalan.
      */
-    public function monthlyDeposit(int $company_id, string $month = null): float
+    public function monthlyDeposit(int $company_id, ?string $month = null): float
     {
         $month = $month ?: date('Y-m');
         $start_date = $month . '-01';
         $end_date   = date('Y-m-t', strtotime($start_date));
 
-        $builder = $this->db->table($this->table);
-        $builder->selectSum('amount', 'total_amount')
-                ->where('company_id', $company_id)
-                ->where('transaction_type', 'income')
-                ->where("DATE(transaction_date) >=", $start_date)
-                ->where("DATE(transaction_date) <=", $end_date);
+        $builder = $this->db->table($this->table . ' t');
+        $builder->select("COALESCE(SUM(t.amount - COALESCE(r.biaya_kirim, 0)), 0) as total_amount", false)
+                ->join('ci_rentals r', 't.reference = r.invoice_number', 'left')
+                ->where('t.company_id', $company_id)
+                ->where('t.transaction_type', 'income')
+                ->where("DATE(t.transaction_date) >=", $start_date)
+                ->where("DATE(t.transaction_date) <=", $end_date);
 
         $query = $builder->get();
         $row   = $query->getRow();
@@ -110,7 +111,7 @@ class TransactionsModel extends Model {
     /**
      * Mengambil total expense (pengeluaran) untuk bulan berjalan.
      */
-    public function monthlyExpense(int $company_id, string $month = null): float
+    public function monthlyExpense(int $company_id, ?string $month = null): float
     {
         $month = $month ?: date('Y-m');
         $start_date = $month . '-01';

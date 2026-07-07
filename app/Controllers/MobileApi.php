@@ -667,26 +667,34 @@ class MobileApi extends ResourceController
             $monthlyExpense = $TransactionsModel->monthlyExpense($company_id);
             $monthlyNetIncome = $monthlyDeposit - $monthlyExpense;
 
-            // Yearly Net Income
+            // Yearly Net Income (excluding shipping cost)
             $current_year = date('Y');
-            $y_inc = $TransactionsModel->where('company_id', $company_id)
-                ->where('transaction_type', 'income')
-                ->where('YEAR(transaction_date)', $current_year)
-                ->selectSum('amount', 'total')->first();
+            $y_inc_row = $db->query(
+                "SELECT COALESCE(SUM(t.amount - COALESCE(r.biaya_kirim, 0)), 0) as total
+                 FROM ci_finance_transactions t
+                 LEFT JOIN ci_rentals r ON t.reference = r.invoice_number
+                 WHERE t.company_id = ?
+                   AND t.transaction_type = 'income'
+                   AND YEAR(t.transaction_date) = ?",
+                [$company_id, $current_year]
+            )->getRowArray();
+            $y_inc = ['total' => $y_inc_row['total'] ?? 0];
+
             $y_exp = $TransactionsModel->where('company_id', $company_id)
                 ->where('transaction_type', 'expense')
                 ->where('YEAR(transaction_date)', $current_year)
                 ->selectSum('amount', 'total')->first();
             $yearlyNetIncome = ($y_inc['total'] ?? 0) - ($y_exp['total'] ?? 0);
 
-            // 2. Categorized Income (Penjualan Online, Sewa Pribadi, Perusahaan)
+            // 2. Categorized Income (Penjualan Online, Sewa Pribadi, Perusahaan) (excluding shipping cost)
             $categories = ['Penjualan Online', 'Sewa Pribadi', 'Perusahaan'];
             $cat_data = [];
             foreach ($categories as $cat_name) {
                 $row = $db->query(
-                    "SELECT COALESCE(SUM(t.amount), 0) as total 
+                    "SELECT COALESCE(SUM(t.amount - COALESCE(r.biaya_kirim, 0)), 0) as total 
                      FROM ci_finance_transactions t
                      JOIN ci_erp_constants c ON t.entity_category_id = c.constants_id
+                     LEFT JOIN ci_rentals r ON t.reference = r.invoice_number
                      WHERE t.company_id = ? AND t.transaction_type = 'income'
                      AND c.category_name = ? AND MONTH(t.transaction_date) = ? AND YEAR(t.transaction_date) = ?",
                     [$company_id, $cat_name, date('m'), date('Y')]

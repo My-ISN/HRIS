@@ -4,6 +4,7 @@ namespace App\Controllers\Erp;
 use App\Controllers\BaseController;
 use App\Models\SystemModel;
 use App\Models\UsersModel;
+use App\Models\RentalReviewsModel;
 
 class RentalReview extends BaseController
 {
@@ -76,8 +77,8 @@ class RentalReview extends BaseController
             }
         }
 
-        $db          = \Config\Database::connect();
-        $SystemModel = new SystemModel();
+        $RentalReviewsModel = new RentalReviewsModel();
+        $SystemModel        = new SystemModel();
 
         try { $xin_system = $SystemModel->where('setting_id', 1)->first(); }
         catch (\Throwable $e) { $xin_system = ['application_name' => 'HRIS']; }
@@ -86,26 +87,45 @@ class RentalReview extends BaseController
         $data['breadcrumbs'] = 'Review Pelanggan';
         $data['path_url']    = 'rental-reviews';
 
-        // Semua review terbaru
-        $data['reviews'] = $db->table('rental_reviews')
-            ->orderBy('created_at', 'DESC')
-            ->get()->getResultArray();
+        // Semua review terbaru (untuk statistik keseluruhan)
+        $allReviews = $RentalReviewsModel->orderBy('created_at', 'DESC')->findAll();
 
         // Statistik
-        $data['total']       = count($data['reviews']);
+        $data['total']       = count($allReviews);
         $data['avg_kurir']   = $data['total'] > 0
-            ? round(array_sum(array_column($data['reviews'], 'rating_kurir')) / $data['total'], 1)
+            ? round(array_sum(array_column($allReviews, 'rating_kurir')) / $data['total'], 1)
             : 0;
         $data['avg_laptop']  = $data['total'] > 0
-            ? round(array_sum(array_column($data['reviews'], 'rating_laptop')) / $data['total'], 1)
+            ? round(array_sum(array_column($allReviews, 'rating_laptop')) / $data['total'], 1)
             : 0;
         $data['avg_overall'] = $data['total'] > 0
             ? round(($data['avg_kurir'] + $data['avg_laptop']) / 2, 1)
             : 0;
 
         // Hitung yang rekomendasikan
-        $data['rekomen_ya']   = count(array_filter($data['reviews'], fn($r) => $r['rekomendasi'] == 1));
-        $data['rekomen_tidak']= count(array_filter($data['reviews'], fn($r) => $r['rekomendasi'] == 0));
+        $data['rekomen_ya']   = count(array_filter($allReviews, fn($r) => $r['rekomendasi'] == 1));
+        $data['rekomen_tidak']= count(array_filter($allReviews, fn($r) => $r['rekomendasi'] == 0));
+
+        // Pagination & Pencarian (menyamakan style key_todo.php)
+        $perPage = $this->request->getGet('perPage') ?? 10;
+        $perPage = is_numeric($perPage) && $perPage > 0 ? (int)$perPage : 10;
+        $search  = $this->request->getGet('search', FILTER_SANITIZE_STRING);
+
+        $reviewsBuilder = $RentalReviewsModel->orderBy('created_at', 'DESC');
+        if ($search) {
+            $reviewsBuilder->groupStart()
+                ->like('nama_penyewa', $search)
+                ->orLike('no_hp', $search)
+                ->orLike('ulasan_kurir', $search)
+                ->orLike('ulasan_laptop', $search)
+                ->orLike('saran', $search)
+            ->groupEnd();
+        }
+
+        $data['reviews'] = $reviewsBuilder->paginate($perPage, 'default');
+        $data['pager']   = $RentalReviewsModel->pager;
+        $data['perPage'] = $perPage;
+        $data['search']  = $search;
 
         $data['subview'] = view('erp/rentals/review_dashboard', $data);
         return view('erp/layout/layout_main', $data);

@@ -22,18 +22,22 @@ use App\Models\CompanymembershipModel;
  */
 function monthly_deposit($company_id)
 {
-  $TransactionsModel = new TransactionsModel();
+  $db = \Config\Database::connect();
   $start_of_month = date('Y-m-01');
   $end_of_month   = date('Y-m-t');
 
-  $data = $TransactionsModel->where('company_id', $company_id)
-    ->where('transaction_type', 'income')
-    ->where('transaction_date >=', $start_of_month)
-    ->where('transaction_date <=', $end_of_month)
-    ->selectSum('amount', 'total_amount')
-    ->first();
+  $row = $db->query(
+    "SELECT COALESCE(SUM(t.amount - COALESCE(r.biaya_kirim, 0)), 0) as total_amount
+     FROM ci_finance_transactions t
+     LEFT JOIN ci_rentals r ON t.reference = r.invoice_number
+     WHERE t.company_id = ?
+       AND t.transaction_type = 'income'
+       AND t.transaction_date >= ?
+       AND t.transaction_date <= ?",
+    [$company_id, $start_of_month, $end_of_month]
+  )->getRow();
 
-  return isset($data['total_amount']) ? (float)$data['total_amount'] : 0;
+  return $row ? (float)$row->total_amount : 0;
 }
 
 /**
@@ -117,18 +121,25 @@ $year_total_profit = 0;
 $year_total_expense = 0; 
 $current_year = date('Y');
 
+$db_cat = \Config\Database::connect();
+
 // Loop through Jan to Dec
 for ($i = 1; $i <= 12; $i++) {
     $timestamp = mktime(0, 0, 0, $i, 1, $current_year);
     $month_start = date("Y-m-01", $timestamp);
     $month_end   = date("Y-m-t", $timestamp);
     
-    // 1. Get Monthly Income
-    $inc_query = $TransactionsModel->where('company_id', $company_id)
-        ->where('transaction_type', 'income')
-        ->where('transaction_date >=', $month_start)
-        ->where('transaction_date <=', $month_end)
-        ->selectSum('amount', 'total')->first();
+    // 1. Get Monthly Income (excluding shipping cost)
+    $inc_query = $db_cat->query(
+        "SELECT COALESCE(SUM(t.amount - COALESCE(r.biaya_kirim, 0)), 0) as total
+         FROM ci_finance_transactions t
+         LEFT JOIN ci_rentals r ON t.reference = r.invoice_number
+         WHERE t.company_id = ?
+           AND t.transaction_type = 'income'
+           AND t.transaction_date >= ?
+           AND t.transaction_date <= ?",
+        [$company_id, $month_start, $month_end]
+    )->getRowArray();
     $income = $inc_query['total'] ?? 0;
 
     // 2. Get Monthly Expense
@@ -160,12 +171,17 @@ for ($y = $start_year_loop; $y <= $current_year; $y++) {
     $y_start = $y . '-01-01';
     $y_end = $y . '-12-31';
     
-    // Yearly Income
-    $y_inc = $TransactionsModel->where('company_id', $company_id)
-        ->where('transaction_type', 'income')
-        ->where('transaction_date >=', $y_start)
-        ->where('transaction_date <=', $y_end)
-        ->selectSum('amount', 'total')->first();
+    // Yearly Income (excluding shipping cost)
+    $y_inc = $db_cat->query(
+        "SELECT COALESCE(SUM(t.amount - COALESCE(r.biaya_kirim, 0)), 0) as total
+         FROM ci_finance_transactions t
+         LEFT JOIN ci_rentals r ON t.reference = r.invoice_number
+         WHERE t.company_id = ?
+           AND t.transaction_type = 'income'
+           AND t.transaction_date >= ?
+           AND t.transaction_date <= ?",
+        [$company_id, $y_start, $y_end]
+    )->getRowArray();
     
     // Yearly Expense
     $y_exp = $TransactionsModel->where('company_id', $company_id)
@@ -182,25 +198,26 @@ for ($y = $start_year_loop; $y <= $current_year; $y++) {
 // --- [END] GRAPH CALCULATIONS ---
 
 // --- [START] INCOME BY CATEGORY ---
-$db_cat = \Config\Database::connect();
 
-// Ambil semua kategori income milik company ini + total bulanan & tahunan
+// Ambil semua kategori income milik company ini + total bulanan & tahunan (excluding shipping cost)
 $income_categories = $db_cat->query(
     "SELECT c.constants_id, c.category_name,
-            COALESCE(SUM(CASE WHEN t.transaction_date >= ? AND t.transaction_date <= ? THEN t.amount ELSE 0 END), 0) as monthly_total,
-            COALESCE(SUM(CASE WHEN YEAR(t.transaction_date) = ? THEN t.amount ELSE 0 END), 0) as yearly_total
+            COALESCE(SUM(CASE WHEN t.transaction_date >= ? AND t.transaction_date <= ? THEN (t.amount - COALESCE(r.biaya_kirim, 0)) ELSE 0 END), 0) as monthly_total,
+            COALESCE(SUM(CASE WHEN YEAR(t.transaction_date) = ? THEN (t.amount - COALESCE(r.biaya_kirim, 0)) ELSE 0 END), 0) as yearly_total
      FROM ci_erp_constants c
      LEFT JOIN ci_finance_transactions t
         ON t.entity_category_id = c.constants_id
        AND t.company_id = ?
        AND t.transaction_type = 'income'
+     LEFT JOIN ci_rentals r
+        ON t.reference = r.invoice_number
      WHERE c.company_id = ? AND c.type = 'income_type'
      GROUP BY c.constants_id, c.category_name
      ORDER BY monthly_total DESC",
     [date('Y-m-01'), date('Y-m-t'), date('Y'), $company_id, $company_id]
 )->getResultArray();
 
-// Data chart per kategori per bulan (12 bulan tahun ini)
+// Data chart per kategori per bulan (12 bulan tahun ini) (excluding shipping cost)
 $cat_chart_series = [];
 $cat_colors       = ['#4680ff','#f4c542','#2dce89','#fb6340','#a855f7','#06b6d4','#f97316'];
 foreach ($income_categories as $idx => $cat) {
@@ -210,9 +227,10 @@ foreach ($income_categories as $idx => $cat) {
         $ms  = date('Y-m-01', $ts);
         $me  = date('Y-m-t', $ts);
         $row = $db_cat->query(
-            "SELECT COALESCE(SUM(amount),0) as total FROM ci_finance_transactions
-             WHERE company_id = ? AND transaction_type = 'income'
-             AND entity_category_id = ? AND transaction_date >= ? AND transaction_date <= ?",
+            "SELECT COALESCE(SUM(t.amount - COALESCE(r.biaya_kirim, 0)), 0) as total FROM ci_finance_transactions t
+             LEFT JOIN ci_rentals r ON t.reference = r.invoice_number
+             WHERE t.company_id = ? AND t.transaction_type = 'income'
+             AND t.entity_category_id = ? AND t.transaction_date >= ? AND t.transaction_date <= ?",
             [$company_id, $cat['constants_id'], $ms, $me]
         )->getRow();
         $monthly_data[] = (float)($row->total ?? 0);
