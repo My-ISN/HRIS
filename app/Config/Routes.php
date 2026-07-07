@@ -37,6 +37,10 @@ $routes->setAutoRoute(true);
 
 // Review Dashboard (Admin)
 $routes->get('erp/rental-reviews', 'RentalReview::dashboard', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->get('erp/rental-reviews/questions', 'RentalReview::questions_index', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->post('erp/rental-reviews/add-question', 'RentalReview::add_question', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->post('erp/rental-reviews/delete-question', 'RentalReview::delete_question', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->get('erp/rental-reviews/get-details/(:num)', 'RentalReview::get_details/$1', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
 
 $routes->get( 'erp/rentals/debt/(:num)',        'Debt::index/$1',          ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
 $routes->post('erp/rentals/debt/store',         'Debt::store',             ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);

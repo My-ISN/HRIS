@@ -278,6 +278,15 @@ textarea.form-control {
           <label for="no_hp">NO. WHATSAPP / TELEPON <span class="text-muted">(opsional)</span></label>
           <input type="text" id="no_hp" class="form-control" placeholder="Contoh: 08123456789" oninput="this.value = this.value.replace(/[^0-9]/g, '');">
         </div>
+        <?php
+          $diri_questions = array_filter($questions, fn($q) => $q['category'] === 'data_diri');
+          foreach ($diri_questions as $q):
+        ?>
+          <div class="form-group">
+            <label for="answer-<?= $q['id'] ?>"><?= strtoupper(esc($q['question_text'])) ?> <span class="text-muted">(opsional)</span></label>
+            <textarea id="answer-<?= $q['id'] ?>" class="form-control text-input" data-qid="<?= $q['id'] ?>" placeholder="<?= esc($q['placeholder']) ?>"></textarea>
+          </div>
+        <?php endforeach; ?>
         <div class="alert alert-info mt-4 mb-0" style="border-radius:8px; border:none; background: #EDE9FF; color: #6C3CE1; font-size:13px;">
           <strong>🙏 Terima kasih telah menyewa unit kami!</strong> Ulasan Anda sangat penting bagi kami untuk terus meningkatkan kualitas pelayanan kami.
         </div>
@@ -285,40 +294,66 @@ textarea.form-control {
 
       <!-- Step 2: Rating Kurir -->
       <div class="step-section" id="step-2">
-        <div class="form-group mb-4">
-          <label class="d-block">BAGAIMANA PELAYANAN KURIR PENGIRIMAN? <span class="text-danger">*</span></label>
-          <div class="star-rating-container" id="stars-kurir">
-            <i class="fas fa-star star-btn" data-val="1" onclick="selectStar('kurir', 1)"></i>
-            <i class="fas fa-star star-btn" data-val="2" onclick="selectStar('kurir', 2)"></i>
-            <i class="fas fa-star star-btn" data-val="3" onclick="selectStar('kurir', 3)"></i>
-            <i class="fas fa-star star-btn" data-val="4" onclick="selectStar('kurir', 4)"></i>
-            <i class="fas fa-star star-btn" data-val="5" onclick="selectStar('kurir', 5)"></i>
-          </div>
-          <div class="star-feedback" id="feedback-kurir">Ketuk bintang untuk menilai</div>
-        </div>
-        <div class="form-group mb-0">
-          <label for="ulasan_kurir">ULASAN / KOMENTAR UNTUK KURIR <span class="text-muted">(opsional)</span></label>
-          <textarea id="ulasan_kurir" class="form-control" placeholder="Tulis masukan Anda tentang keramahan, kecepatan, atau ketepatan kurir kami..."></textarea>
-        </div>
+        <?php 
+          $kurir_questions = array_filter($questions, fn($q) => $q['category'] === 'kurir');
+          if (empty($kurir_questions)):
+        ?>
+          <p class="text-muted text-center py-4">Tidak ada pertanyaan untuk kategori ini.</p>
+        <?php else: ?>
+          <?php foreach ($kurir_questions as $q): ?>
+            <?php if ($q['question_type'] === 'rating'): ?>
+              <div class="form-group mb-4">
+                <label class="d-block"><?= strtoupper(esc($q['question_text'])) ?> <span class="text-danger">*</span></label>
+                <div class="star-rating-container" id="stars-<?= $q['id'] ?>">
+                  <i class="fas fa-star star-btn" data-val="1" onclick="selectDynamicStar(<?= $q['id'] ?>, 1)"></i>
+                  <i class="fas fa-star star-btn" data-val="2" onclick="selectDynamicStar(<?= $q['id'] ?>, 2)"></i>
+                  <i class="fas fa-star star-btn" data-val="3" onclick="selectDynamicStar(<?= $q['id'] ?>, 3)"></i>
+                  <i class="fas fa-star star-btn" data-val="4" onclick="selectDynamicStar(<?= $q['id'] ?>, 4)"></i>
+                  <i class="fas fa-star star-btn" data-val="5" onclick="selectDynamicStar(<?= $q['id'] ?>, 5)"></i>
+                </div>
+                <input type="hidden" id="answer-<?= $q['id'] ?>" class="rating-input" data-qid="<?= $q['id'] ?>" value="">
+                <div class="star-feedback" id="feedback-<?= $q['id'] ?>">Ketuk bintang untuk menilai</div>
+              </div>
+            <?php else: ?>
+              <div class="form-group mb-4">
+                <label for="answer-<?= $q['id'] ?>"><?= strtoupper(esc($q['question_text'])) ?> <span class="text-muted">(opsional)</span></label>
+                <textarea id="answer-<?= $q['id'] ?>" class="form-control text-input" data-qid="<?= $q['id'] ?>" placeholder="<?= esc($q['placeholder']) ?>"></textarea>
+              </div>
+            <?php endif; ?>
+          <?php endforeach; ?>
+        <?php endif; ?>
       </div>
 
       <!-- Step 3: Rating Laptop -->
       <div class="step-section" id="step-3">
-        <div class="form-group mb-4">
-          <label class="d-block">BAGAIMANA KONDISI & PERFORMA UNIT LAPTOP? <span class="text-danger">*</span></label>
-          <div class="star-rating-container" id="stars-laptop">
-            <i class="fas fa-star star-btn" data-val="1" onclick="selectStar('laptop', 1)"></i>
-            <i class="fas fa-star star-btn" data-val="2" onclick="selectStar('laptop', 2)"></i>
-            <i class="fas fa-star star-btn" data-val="3" onclick="selectStar('laptop', 3)"></i>
-            <i class="fas fa-star star-btn" data-val="4" onclick="selectStar('laptop', 4)"></i>
-            <i class="fas fa-star star-btn" data-val="5" onclick="selectStar('laptop', 5)"></i>
-          </div>
-          <div class="star-feedback" id="feedback-laptop">Ketuk bintang untuk menilai</div>
-        </div>
-        <div class="form-group mb-0">
-          <label for="ulasan_laptop">ULASAN / KOMENTAR UNIT LAPTOP <span class="text-muted">(opsional)</span></label>
-          <textarea id="ulasan_laptop" class="form-control" placeholder="Tulis masukan Anda tentang kelengkapan unit, performa, atau kemudahan penggunaan laptop..."></textarea>
-        </div>
+        <?php 
+          $laptop_questions = array_filter($questions, fn($q) => $q['category'] === 'laptop');
+          if (empty($laptop_questions)):
+        ?>
+          <p class="text-muted text-center py-4">Tidak ada pertanyaan untuk kategori ini.</p>
+        <?php else: ?>
+          <?php foreach ($laptop_questions as $q): ?>
+            <?php if ($q['question_type'] === 'rating'): ?>
+              <div class="form-group mb-4">
+                <label class="d-block"><?= strtoupper(esc($q['question_text'])) ?> <span class="text-danger">*</span></label>
+                <div class="star-rating-container" id="stars-<?= $q['id'] ?>">
+                  <i class="fas fa-star star-btn" data-val="1" onclick="selectDynamicStar(<?= $q['id'] ?>, 1)"></i>
+                  <i class="fas fa-star star-btn" data-val="2" onclick="selectDynamicStar(<?= $q['id'] ?>, 2)"></i>
+                  <i class="fas fa-star star-btn" data-val="3" onclick="selectDynamicStar(<?= $q['id'] ?>, 3)"></i>
+                  <i class="fas fa-star star-btn" data-val="4" onclick="selectDynamicStar(<?= $q['id'] ?>, 4)"></i>
+                  <i class="fas fa-star star-btn" data-val="5" onclick="selectDynamicStar(<?= $q['id'] ?>, 5)"></i>
+                </div>
+                <input type="hidden" id="answer-<?= $q['id'] ?>" class="rating-input" data-qid="<?= $q['id'] ?>" value="">
+                <div class="star-feedback" id="feedback-<?= $q['id'] ?>">Ketuk bintang untuk menilai</div>
+              </div>
+            <?php else: ?>
+              <div class="form-group mb-4">
+                <label for="answer-<?= $q['id'] ?>"><?= strtoupper(esc($q['question_text'])) ?> <span class="text-muted">(opsional)</span></label>
+                <textarea id="answer-<?= $q['id'] ?>" class="form-control text-input" data-qid="<?= $q['id'] ?>" placeholder="<?= esc($q['placeholder']) ?>"></textarea>
+              </div>
+            <?php endif; ?>
+          <?php endforeach; ?>
+        <?php endif; ?>
       </div>
 
       <!-- Step 4: Saran & Rekomendasi -->
@@ -327,6 +362,15 @@ textarea.form-control {
           <label for="saran">SARAN PERBAIKAN LAYANAN KAMI <span class="text-muted">(opsional)</span></label>
           <textarea id="saran" class="form-control" placeholder="Tulis ide atau saran agar kami bisa memberikan pelayanan sewa yang lebih baik lagi..."></textarea>
         </div>
+        <?php
+          $saran_questions = array_filter($questions, fn($q) => $q['category'] === 'saran');
+          foreach ($saran_questions as $q):
+        ?>
+          <div class="form-group mb-4">
+            <label for="answer-<?= $q['id'] ?>"><?= strtoupper(esc($q['question_text'])) ?> <span class="text-muted">(opsional)</span></label>
+            <textarea id="answer-<?= $q['id'] ?>" class="form-control text-input" data-qid="<?= $q['id'] ?>" placeholder="<?= esc($q['placeholder']) ?>"></textarea>
+          </div>
+        <?php endforeach; ?>
         <div class="form-group mb-0">
           <label class="d-block">APAKAH ANDA AKAN MEREKOMENDASIKAN ISTANA KOMPUTER? <span class="text-danger">*</span></label>
           <div class="recom-btn-group">
@@ -370,7 +414,6 @@ textarea.form-control {
 <script>
 var currentStep = 1;
 var totalSteps = 4;
-var ratings = { kurir: 0, laptop: 0 };
 var recommendation = null;
 
 var starText  = ['', 'Sangat Kurang 😞', 'Kurang Memuaskan 😐', 'Cukup Baik 🙂', 'Bagus! 😊', 'Luar Biasa! 🤩'];
@@ -390,15 +433,17 @@ var headerIcons = [
   'fa-lightbulb text-warning'
 ];
 
-function selectStar(type, val) {
-  ratings[type] = val;
-  var container = document.getElementById('stars-' + type);
+function selectDynamicStar(qid, val) {
+  var container = document.getElementById('stars-' + qid);
   var stars = container.querySelectorAll('.star-btn');
   stars.forEach(function(star, idx) {
     star.classList.toggle('active', (idx + 1) <= val);
   });
   
-  var feedback = document.getElementById('feedback-' + type);
+  // Set value of hidden input
+  document.getElementById('answer-' + qid).value = val;
+  
+  var feedback = document.getElementById('feedback-' + qid);
   feedback.textContent = starText[val];
   feedback.className = 'star-feedback ' + starColor[val];
 }
@@ -444,15 +489,33 @@ function nextStep() {
     var name = document.getElementById('nama_penyewa').value.trim();
     if (!name) { shakeField(document.getElementById('nama_penyewa')); return; }
   }
-  if (currentStep === 2 && ratings.kurir === 0) {
-    shakeStars('stars-kurir');
-    return;
+  if (currentStep === 2) {
+    var valid = true;
+    document.querySelectorAll('#step-2 .rating-input').forEach(function(el) {
+      if (!el.value) {
+        var qid = el.getAttribute('data-qid');
+        shakeStars('stars-' + qid);
+        valid = false;
+      }
+    });
+    if (!valid) return;
   }
-  if (currentStep === 3 && ratings.laptop === 0) {
-    shakeStars('stars-laptop');
-    return;
+  if (currentStep === 3) {
+    var valid = true;
+    document.querySelectorAll('#step-3 .rating-input').forEach(function(el) {
+      if (!el.value) {
+        var qid = el.getAttribute('data-qid');
+        shakeStars('stars-' + qid);
+        valid = false;
+      }
+    });
+    if (!valid) return;
   }
   if (currentStep === totalSteps) {
+    if (recommendation === null) {
+      alert('Silakan pilih rekomendasi terlebih dahulu.');
+      return;
+    }
     submitReview();
     return;
   }
@@ -491,13 +554,16 @@ function submitReview() {
   var payload = {
     nama_penyewa : document.getElementById('nama_penyewa').value.trim(),
     no_hp        : document.getElementById('no_hp').value.trim(),
-    rating_kurir : ratings.kurir,
-    ulasan_kurir : document.getElementById('ulasan_kurir').value.trim(),
-    rating_laptop: ratings.laptop,
-    ulasan_laptop: document.getElementById('ulasan_laptop').value.trim(),
     saran        : document.getElementById('saran').value.trim(),
     rekomendasi  : (recommendation !== null ? recommendation : ''),
   };
+
+  // Append dynamic answers
+  document.querySelectorAll('.rating-input, .text-input').forEach(function(el) {
+    var qid = el.getAttribute('data-qid');
+    var val = el.value.trim();
+    payload['answers[' + qid + ']'] = val;
+  });
 
   fetch('<?= site_url('rental-review/submit') ?>', {
     method: 'POST',

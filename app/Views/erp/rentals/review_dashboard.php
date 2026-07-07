@@ -1,5 +1,5 @@
 <style>
-/* Stat Cards Styles (Same as Bugs) */
+/* Stat Cards Styles */
 .exp-stat-card {
   background:#fff;
   border-radius:12px;
@@ -59,6 +59,9 @@
       <h4 class="mb-0" style="font-weight:700;color:#1a202c;">
         Review Pelanggan
       </h4>
+      <a href="<?= site_url('erp/rental-reviews/questions') ?>" class="btn btn-primary btn-sm">
+        <i class="feather icon-list mr-1"></i> Kelola Pertanyaan Form
+      </a>
     </div>
   </div>
 </div>
@@ -89,7 +92,7 @@ if (!function_exists('render_dashboard_stars')) {
 }
 ?>
 
-<!-- Statistics Cards (Same structure as Bugs) -->
+<!-- Statistics Cards -->
 <div class="row mb-3">
   <div class="col-xl col-md-4 col-sm-6 mb-2">
     <div class="exp-stat-card">
@@ -121,7 +124,7 @@ if (!function_exists('render_dashboard_stars')) {
   </div>
 </div>
 
-<!-- Table Card (Same design as Bugs list card) -->
+<!-- Table Card -->
 <div class="card mb-3" style="border-radius: 8px; box-shadow: 0 2px 8px rgba(0,0,0,.06);">
   <div class="card-header bg-white py-3 d-flex justify-content-between align-items-center" style="border-bottom: 1px solid rgba(0,0,0,.06);">
     <h5 class="m-0 font-weight-bold" style="color: #2e3a59;"><i class="feather icon-star mr-2 text-warning"></i>Semua Review Pelanggan</h5>
@@ -172,16 +175,15 @@ if (!function_exists('render_dashboard_stars')) {
       <table class="table table-hover" id="reviews-table">
         <thead>
           <tr>
-            <th>#</th>
+            <th style="width:50px;">#</th>
             <th>Nama Penyewa</th>
             <th>No. HP</th>
-            <th style="text-align:center;">Kurir</th>
-            <th style="text-align:center;">Laptop</th>
-            <th>Komentar Kurir</th>
-            <th>Komentar Laptop</th>
+            <th style="text-align:center; width:100px;">Rating Kurir</th>
+            <th style="text-align:center; width:100px;">Rating Laptop</th>
             <th>Saran</th>
-            <th style="text-align:center;">Rekomendasi</th>
+            <th style="text-align:center; width:120px;">Rekomendasi</th>
             <th>Tanggal</th>
+            <th style="text-align:center; width:80px;">Aksi</th>
           </tr>
         </thead>
         <tbody>
@@ -200,13 +202,7 @@ if (!function_exists('render_dashboard_stars')) {
                 ★ <?= $rv['rating_laptop'] ?>/5
               </span>
             </td>
-            <td style="max-width:180px;font-size:12px;color:#555;word-wrap: break-word;white-space: normal;">
-              <?= !empty($rv['ulasan_kurir']) ? esc($rv['ulasan_kurir']) : '<span class="text-muted">—</span>' ?>
-            </td>
-            <td style="max-width:180px;font-size:12px;color:#555;word-wrap: break-word;white-space: normal;">
-              <?= !empty($rv['ulasan_laptop']) ? esc($rv['ulasan_laptop']) : '<span class="text-muted">—</span>' ?>
-            </td>
-            <td style="max-width:180px;font-size:12px;color:#555;word-wrap: break-word;white-space: normal;">
+            <td>
               <?= !empty($rv['saran']) ? esc($rv['saran']) : '<span class="text-muted">—</span>' ?>
             </td>
             <td style="text-align:center;">
@@ -220,6 +216,11 @@ if (!function_exists('render_dashboard_stars')) {
             </td>
             <td style="font-size:12px;white-space:nowrap;color:#8B8B9E;">
               <?= date('d M Y H:i', strtotime($rv['created_at'])) ?>
+            </td>
+            <td style="text-align:center;">
+              <button type="button" class="btn btn-sm btn-icon btn-light-primary" onclick="viewDetail(<?= $rv['review_id'] ?? $rv['id'] ?? 0 ?>)" title="Lihat Detail Ulasan">
+                <i class="feather icon-eye"></i>
+              </button>
             </td>
           </tr>
           <?php endforeach; ?>
@@ -247,6 +248,44 @@ if (!function_exists('render_dashboard_stars')) {
   </div>
 </div>
 
+<!-- Modal Detail Review -->
+<div class="modal fade" id="reviewDetailModal" tabindex="-1" role="dialog" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered" role="document">
+    <div class="modal-content" style="border-radius: 12px; border: none; box-shadow: 0 5px 20px rgba(0,0,0,.15);">
+      <div class="modal-header bg-primary text-white">
+        <h5 class="modal-title font-weight-bold"><i class="feather icon-star mr-2"></i>Detail Ulasan Pelanggan</h5>
+        <button type="button" class="close text-white" data-dismiss="modal" aria-label="Close">
+          <span aria-hidden="true">&times;</span>
+        </button>
+      </div>
+      <div class="modal-body" style="background:#f8fafc; max-height: 480px; overflow-y: auto;">
+        <div id="modal_loading" class="text-center py-4">
+          <i class="fas fa-spinner fa-spin fa-2x text-primary"></i>
+          <p class="mt-2 text-muted">Memuat detail...</p>
+        </div>
+        <div id="modal_content" style="display:none;">
+          <!-- Customer Info -->
+          <div class="card mb-3 border-0 shadow-sm" style="border-radius:10px;">
+            <div class="card-body py-3">
+              <h6 class="font-weight-bold text-primary mb-3">Informasi Pelanggan</h6>
+              <div class="mb-1 text-muted" style="font-size:13px;">Nama Penyewa: <strong class="text-dark" id="det_nama"></strong></div>
+              <div class="mb-1 text-muted" style="font-size:13px;">No. HP / Whatsapp: <strong class="text-dark" id="det_hp"></strong></div>
+              <div class="mb-0 text-muted" style="font-size:13px;">Saran / Feedback: <span class="text-dark font-weight-bold" id="det_saran"></span></div>
+            </div>
+          </div>
+
+          <h6 class="font-weight-bold text-muted mb-2 px-1" style="font-size:13px;">Pertanyaan & Jawaban Form</h6>
+          <div id="det_answers_container"></div>
+        </div>
+      </div>
+      <div class="modal-footer bg-light">
+        <button type="button" class="btn btn-secondary" data-dismiss="modal">Tutup</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
 <script>
 function copyLink() {
   var url = document.getElementById('public-review-url').textContent;
@@ -257,11 +296,69 @@ function copyLink() {
   });
 }
 
-function filterReviews(q) {
-  q = q.toLowerCase();
-  var rows = document.querySelectorAll('#reviews-table tbody tr');
-  rows.forEach(function(r) {
-    r.style.display = r.textContent.toLowerCase().includes(q) ? '' : 'none';
+function viewDetail(id) {
+  $('#modal_loading').show();
+  $('#modal_content').hide();
+  $('#reviewDetailModal').modal('show');
+  
+  $.ajax({
+    url: '<?= site_url("erp/rental-reviews/get-details") ?>/' + id,
+    type: 'GET',
+    dataType: 'json',
+    success: function(response) {
+      if (response.error) {
+        toastr.error(response.error);
+        $('#reviewDetailModal').modal('hide');
+        return;
+      }
+      
+      // Populate customer info
+      $('#det_nama').text(response.review.nama_penyewa);
+      $('#det_hp').text(response.review.no_hp || '—');
+      $('#det_saran').text(response.review.saran || '—');
+      
+      // Populate answers
+      var container = $('#det_answers_container');
+      container.empty();
+      
+      $.each(response.answers, function(index, ans) {
+        var categoryLabel = ans.category === 'kurir' ? '🚚 Kurir' : '💻 Laptop';
+        var categoryClass = ans.category === 'kurir' ? 'text-success' : 'text-info';
+        
+        var answerHtml = '';
+        if (ans.question_type === 'rating') {
+          var stars = '';
+          var rating = parseInt(ans.answer_value || 0);
+          for (var i = 1; i <= 5; i++) {
+            if (i <= rating) {
+              stars += '<span style="color: #FFB800; font-size: 18px;">★</span>';
+            } else {
+              stars += '<span style="color: #e2e8f0; font-size: 18px;">★</span>';
+            }
+          }
+          answerHtml = '<div style="margin-top: 4px;">' + stars + ' <span class="badge badge-light ml-2" style="font-weight:700;">' + rating + '/5</span></div>';
+        } else {
+          answerHtml = '<p class="mb-0 mt-1 text-dark" style="font-size:13px; font-style:italic;">"' + (ans.answer_value || '—') + '"</p>';
+        }
+        
+        var borderLeftColor = ans.category === 'kurir' ? '#00C896' : '#1E88E5';
+        var card = '<div class="card mb-2 border-0 shadow-sm" style="border-radius:10px; border-left: 4px solid ' + borderLeftColor + ' !important;">' +
+                     '<div class="card-body py-2 px-3">' +
+                       '<span class="font-weight-bold ' + categoryClass + '" style="font-size:10px; text-transform:uppercase; letter-spacing:.5px;">' + categoryLabel + '</span>' +
+                       '<div class="font-weight-bold mt-1" style="font-size:13px; color:#2e3a59;">' + ans.question_text + '</div>' +
+                       answerHtml +
+                     '</div>' +
+                   '</div>';
+        container.append(card);
+      });
+      
+      $('#modal_loading').hide();
+      $('#modal_content').show();
+    },
+    error: function() {
+      toastr.error('Gagal mengambil data detail.');
+      $('#reviewDetailModal').modal('hide');
+    }
   });
 }
 </script>

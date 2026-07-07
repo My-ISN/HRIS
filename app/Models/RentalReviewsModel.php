@@ -7,7 +7,7 @@ use CodeIgniter\Model;
 class RentalReviewsModel extends Model
 {
     protected $table            = 'rental_reviews';
-    protected $primaryKey       = 'review_id';
+    protected $primaryKey       = 'id';
     protected $useAutoIncrement = true;
     protected $returnType       = 'array';
 
