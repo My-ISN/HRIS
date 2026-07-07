@@ -30,11 +30,16 @@ $can_delete = ($user_info['user_type'] === 'company' || in_array('subscription4'
       <h4 class="mb-0" style="font-weight:700;color:#1a202c;">
         Masa Aktif Langganan
       </h4>
-      <?php if ($can_add): ?>
-      <a data-toggle="collapse" href="#add_form" aria-expanded="false" class="collapsed btn btn-primary" style="border-radius:8px;font-weight:600;display:inline-flex;align-items:center;justify-content:center;height:38px;padding:8px 16px;">
-        <i data-feather="plus" style="width:15px;height:15px;margin-right:4px;"></i> Tambah Langganan
-      </a>
-      <?php endif; ?>
+      <div class="d-flex align-items-center">
+        <a href="<?= site_url('erp/subscriptions/categories'); ?>" class="btn btn-light-secondary mr-2" style="border-radius:8px;font-weight:600;display:inline-flex;align-items:center;justify-content:center;height:38px;padding:8px 16px;">
+          <i data-feather="settings" style="width:15px;height:15px;margin-right:4px;"></i> Kelola Kategori
+        </a>
+        <?php if ($can_add): ?>
+        <a data-toggle="collapse" href="#add_form" aria-expanded="false" class="collapsed btn btn-primary" style="border-radius:8px;font-weight:600;display:inline-flex;align-items:center;justify-content:center;height:38px;padding:8px 16px;">
+          <i data-feather="plus" style="width:15px;height:15px;margin-right:4px;"></i> Tambah Langganan
+        </a>
+        <?php endif; ?>
+      </div>
     </div>
   </div>
 </div>
@@ -99,12 +104,9 @@ $can_delete = ($user_info['user_type'] === 'company' || in_array('subscription4'
                             <label for="category" class="font-weight-bold" style="font-size: 90%; color: #4e5d78;">Kategori <span class="text-danger">*</span></label>
                             <select name="category" id="category" class="form-control" data-plugin="select_hrm">
                                 <option value="">Pilih Kategori</option>
-                                <option value="HP">Paket HP / Internet</option>
-                                <option value="Iklan Google">Iklan Google (Ads)</option>
-                                <option value="Iklan OLX">Iklan OLX</option>
-                                <option value="Iklan Facebook">Iklan Facebook / Instagram</option>
-                                <option value="SaaS / AI">SaaS / AI (Gemini, ChatGPT, dll)</option>
-                                <option value="Lainnya">Lainnya</option>
+                                <?php foreach($categories_list as $cat): ?>
+                                    <option value="<?= esc($cat['category_name']) ?>"><?= esc($cat['category_name']) ?></option>
+                                <?php endforeach; ?>
                             </select>
                         </div>
                     </div>
@@ -157,12 +159,9 @@ $can_delete = ($user_info['user_type'] === 'company' || in_array('subscription4'
           <div style="width:200px;">
             <select name="category" id="filter_category" class="form-control" style="border-radius:8px;font-size:13px;">
               <option value="">Semua Kategori</option>
-              <option value="HP" <?= $category_filter==='HP'?'selected':'' ?>>Paket HP / Internet</option>
-              <option value="Iklan Google" <?= $category_filter==='Iklan Google'?'selected':'' ?>>Iklan Google (Ads)</option>
-              <option value="Iklan OLX" <?= $category_filter==='Iklan OLX'?'selected':'' ?>>Iklan OLX</option>
-              <option value="Iklan Facebook" <?= $category_filter==='Iklan Facebook'?'selected':'' ?>>Iklan Facebook / Instagram</option>
-              <option value="SaaS / AI" <?= $category_filter==='SaaS / AI'?'selected':'' ?>>SaaS / AI (Gemini, ChatGPT, dll)</option>
-              <option value="Lainnya" <?= $category_filter==='Lainnya'?'selected':'' ?>>Lainnya</option>
+              <?php foreach($categories_list as $cat): ?>
+                  <option value="<?= esc($cat['category_name']) ?>" <?= $category_filter===$cat['category_name']?'selected':'' ?>><?= esc($cat['category_name']) ?></option>
+              <?php endforeach; ?>
             </select>
           </div>
           <button type="submit" class="btn btn-primary btn-sm" style="border-radius:8px;height:38px;">
@@ -339,38 +338,40 @@ $(document).ready(function() {
     // Delete Subscription sweetalert Trigger
     $(document).on('click', '.delete-sub-btn', function() {
         var record_id = $(this).data('record-id');
-        swal({
+        Swal.fire({
             title: "Apakah Anda yakin?",
             text: "Data tracking langganan ini akan dihapus permanen!",
-            type: "warning",
+            icon: "warning",
             showCancelButton: true,
-            confirmButtonColor: "#DD6B55",
+            confirmButtonColor: "#3085d6",
+            cancelButtonColor: "#d33",
             confirmButtonText: "Ya, Hapus!",
-            cancelButtonText: "Batal",
-            closeOnConfirm: false
-        }, function(isConfirm) {
-            if (!isConfirm) return;
-            $.ajax({
-                type: "POST",
-                url: "<?= site_url('erp/subscriptions/delete_subscription') ?>",
-                data: {
-                    _token: record_id,
-                    type: 'delete_record'
-                },
-                cache: false,
-                success: function(JSON) {
-                    if (JSON.error != '') {
-                        toastr.error(JSON.error);
-                        swal("Error", JSON.error, "error");
-                    } else {
-                        toastr.success(JSON.result);
-                        swal("Terhapus!", "Data langganan berhasil dihapus.", "success");
-                        setTimeout(function(){
-                            window.location.reload();
-                        }, 1000);
+            cancelButtonText: "Batal"
+        }).then((result) => {
+            if (result.isConfirmed) {
+                $.ajax({
+                    type: "POST",
+                    url: "<?= site_url('erp/subscriptions/delete_subscription') ?>",
+                    data: {
+                        _token: record_id,
+                        type: 'delete_record',
+                        '<?= csrf_token() ?>': '<?= csrf_hash() ?>'
+                    },
+                    cache: false,
+                    success: function(JSON) {
+                        if (JSON.error != '') {
+                            toastr.error(JSON.error);
+                            Swal.fire("Error", JSON.error, "error");
+                        } else {
+                            toastr.success(JSON.result);
+                            Swal.fire("Terhapus!", "Data langganan berhasil dihapus.", "success");
+                            setTimeout(function(){
+                                window.location.reload();
+                            }, 1000);
+                        }
                     }
-                }
-            });
+                });
+            }
         });
     });
 });

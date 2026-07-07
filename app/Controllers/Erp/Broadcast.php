@@ -288,17 +288,18 @@ class Broadcast extends BaseController
     }
 
     /**
-     * Jatuh Tempo H-1: invoice_due_date = besok (format Y-m-d)
+     * Jatuh Tempo: invoice_due_date = 12 jam dari sekarang (format Y-m-d)
      */
     private function doJatuhTempo(array $cfg, array $wa, $db): int
     {
-        $besok = date('Y-m-d', strtotime('+1 day'));
+        $targetDate = date('Y-m-d', strtotime('+12 hours'));
         $rows  = $db->query(
             "SELECT rental_id, nama_pribadi, nama_perusahaan, whatsapp, invoice_due_date
              FROM ci_rentals
              WHERE LOWER(status_approve) = 'disetujui'
+               AND status != 'cancelled'
                AND DATE(invoice_due_date) = ?"
-        , [$besok])->getResultArray();
+        , [$targetDate])->getResultArray();
 
         $sent = []; $count = 0;
         foreach ($rows as $row) {
@@ -309,7 +310,8 @@ class Broadcast extends BaseController
             $nama  = $this->getNamaClient($row);
             $pesan = $this->render($cfg['template'], [
                 'nama'    => $nama,
-                'tanggal' => date('d/m/Y', strtotime('+1 day')),
+                'tanggal' => date('d/m/Y', strtotime($targetDate)),
+                'jam'     => date('H:i', strtotime('+12 hours')),
             ]);
             if ($this->kirimWA($wa, $phone, $pesan, $cfg['broadcast_key'], $nama, $db)) $count++;
         }

@@ -107,6 +107,7 @@ $xin_system = \Config\Services::session(); // dummy, tidak dipakai
           <tr>
             <th>ACCOUNT</th>
             <th>JUMLAH AKUN</th>
+            <th>DIBAGIKAN KE</th>
             <?php if($user_info['user_type'] == 'company'): ?>
             <th style="width:120px;">ACTION</th>
             <?php endif; ?>
@@ -126,6 +127,16 @@ $xin_system = \Config\Services::session(); // dummy, tidak dipakai
                     <td onclick="window.location='<?= site_url('erp/password-detail/'.$acc['id_acc']); ?>';" style="cursor: pointer;">
                         <span class="text-muted"><?= $acc['total_passwords']; ?> akun</span>
                     </td>
+                    <td onclick="window.location='<?= site_url('erp/password-detail/'.$acc['id_acc']); ?>';" style="cursor: pointer;">
+                        <?php if(!empty($acc['shared_to_staff'])): ?>
+                            <span class="badge badge-light-success mr-1" data-toggle="tooltip" title="<?= implode(', ', $acc['shared_to_staff']) ?>">
+                                <i class="fas fa-user-friends mr-1"></i> <?= count($acc['shared_to_staff']) ?> Staff
+                            </span>
+                            <small class="text-muted"><?= implode(', ', $acc['shared_to_staff']) ?></small>
+                        <?php else: ?>
+                            <span class="text-muted"><i class="fas fa-lock mr-1"></i> Private</span>
+                        <?php endif; ?>
+                    </td>
                     <?php if($user_info['user_type'] == 'company'): ?>
                     <td>
                         <button type="button"
@@ -142,7 +153,7 @@ $xin_system = \Config\Services::session(); // dummy, tidak dipakai
                 <?php endforeach; ?>
             <?php else: ?>
                 <tr>
-                    <td colspan="<?= ($user_info['user_type'] == 'company') ? 3 : 2; ?>" class="text-center text-muted py-4">
+                    <td colspan="<?= ($user_info['user_type'] == 'company') ? 4 : 3; ?>" class="text-center text-muted py-4">
                         <?php if($user_info['user_type'] == 'company'): ?>
                             <i class="fas fa-folder-open fa-2x mb-2 d-block"></i> Belum ada akun. Tambah akun di tab <strong>Account</strong>.
                         <?php else: ?>

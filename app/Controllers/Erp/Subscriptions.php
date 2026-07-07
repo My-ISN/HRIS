@@ -5,9 +5,33 @@ use App\Controllers\BaseController;
 use App\Models\UsersModel;
 use App\Models\SystemModel;
 use App\Models\SubscriptionsModel;
+use App\Models\SubscriptionCategoriesModel;
 
 class Subscriptions extends BaseController
 {
+    private function auto_seed_categories($company_id)
+    {
+        $CategoriesModel = new SubscriptionCategoriesModel();
+        $existing_cats = $CategoriesModel->where('company_id', $company_id)->countAllResults();
+        if ($existing_cats == 0) {
+            $default_cats = [
+                'Paket HP / Internet',
+                'Iklan Google (Ads)',
+                'Iklan OLX',
+                'Iklan Facebook / Instagram',
+                'SaaS / AI',
+                'Lainnya'
+            ];
+            foreach ($default_cats as $cat) {
+                $CategoriesModel->insert([
+                    'company_id' => $company_id,
+                    'category_name' => $cat,
+                    'created_at' => date('Y-m-d H:i:s')
+                ]);
+            }
+        }
+    }
+
     public function index()
     {
         $session = \Config\Services::session();
@@ -26,7 +50,11 @@ class Subscriptions extends BaseController
         }
         $company_id = ($user_info['user_type'] == 'staff') ? $user_info['company_id'] : $usession['sup_user_id'];
 
+        // Seed default categories if none exist
+        $this->auto_seed_categories($company_id);
+
         $SubscriptionsModel = new SubscriptionsModel();
+        $CategoriesModel = new SubscriptionCategoriesModel();
         
         // Handle Search and Category Filter
         $search = $this->request->getGet('search') ?? '';
@@ -64,12 +92,16 @@ class Subscriptions extends BaseController
 
         $SystemModel = new SystemModel();
         $xin_system = $SystemModel->where('setting_id', 1)->first();
+        
+        // Dynamic categories for view dropdowns
+        $categories_list = $CategoriesModel->where('company_id', $company_id)->orderBy('category_name', 'ASC')->findAll();
 
         $data = [
             'title' => 'Masa Aktif Langganan | ' . $xin_system['application_name'],
             'path_url' => 'subscriptions',
             'breadcrumbs' => 'Masa Aktif Langganan',
             'subscriptions' => $subscriptions,
+            'categories_list' => $categories_list,
             'total' => $total,
             'active' => $active,
             'expiring_soon' => $expiring_soon,
@@ -248,10 +280,18 @@ class Subscriptions extends BaseController
         }
 
         $SubscriptionsModel = new SubscriptionsModel();
+        $CategoriesModel = new SubscriptionCategoriesModel();
         $id = udecode($this->request->getGet('field_id'));
+        
+        $usession = $session->get('sup_username');
+        $UsersModel = new UsersModel();
+        $user_info = $UsersModel->where('user_id', $usession['sup_user_id'])->first();
+        $company_id = ($user_info['user_type'] == 'staff') ? $user_info['company_id'] : $usession['sup_user_id'];
+
         $data = [
             'field_id' => $id,
-            'sub_info' => $SubscriptionsModel->where('subscription_id', $id)->first()
+            'sub_info' => $SubscriptionsModel->where('subscription_id', $id)->first(),
+            'categories_list' => $CategoriesModel->where('company_id', $company_id)->orderBy('category_name', 'ASC')->findAll()
         ];
 
         return view('erp/subscriptions/dialog_subscription', $data);
@@ -340,5 +380,201 @@ class Subscriptions extends BaseController
 
             return $this->response->setJSON($Return);
         }
+    }
+
+    // ── KATEGORI DINAMIS ────────────────────────────────────────────────
+    public function categories()
+    {
+        $session = \Config\Services::session();
+        $usession = $session->get('sup_username');
+        if (!$session->has('sup_username')) {
+            return redirect()->to(site_url('erp/login'));
+        }
+
+        $UsersModel = new UsersModel();
+        $user_info = $UsersModel->where('user_id', $usession['sup_user_id'])->first();
+        if ($user_info['user_type'] != 'company') {
+            if ($user_info['user_type'] != 'staff' || !in_array('subscription1', staff_role_resource())) {
+                $session->setFlashdata('unauthorized_module', lang('Dashboard.xin_error_unauthorized_module'));
+                return redirect()->to(site_url('erp/desk'));
+            }
+        }
+        $company_id = ($user_info['user_type'] == 'staff') ? $user_info['company_id'] : $usession['sup_user_id'];
+
+        // Seed default categories if none exist
+        $this->auto_seed_categories($company_id);
+
+        $CategoriesModel = new SubscriptionCategoriesModel();
+        $categories = $CategoriesModel->where('company_id', $company_id)->orderBy('category_name', 'ASC')->findAll();
+
+        $SystemModel = new SystemModel();
+        $xin_system = $SystemModel->where('setting_id', 1)->first();
+
+        $data = [
+            'title' => 'Kategori Langganan | ' . $xin_system['application_name'],
+            'path_url' => 'subscription_categories',
+            'breadcrumbs' => 'Kategori Langganan',
+            'categories' => $categories,
+        ];
+
+        $data['subview'] = view('erp/subscriptions/categories_list', $data);
+        return view('erp/layout/layout_main', $data);
+    }
+
+    public function add_category()
+    {
+        $validation = \Config\Services::validation();
+        $session = \Config\Services::session();
+        if (!$session->has('sup_username')) {
+            return $this->response->setJSON(['error' => 'Not logged in']);
+        }
+
+        if ($this->request->getPost('type') === 'add_record') {
+            $Return = array('result' => '', 'error' => '', 'csrf_hash' => csrf_hash());
+
+            $rules = [
+                'category_name' => 'required',
+            ];
+
+            if (!$this->validate($rules)) {
+                $Return['error'] = $validation->getError('category_name');
+                return $this->response->setJSON($Return);
+            }
+
+            $usession = $session->get('sup_username');
+            $UsersModel = new UsersModel();
+            $user_info = $UsersModel->where('user_id', $usession['sup_user_id'])->first();
+            if ($user_info['user_type'] != 'company') {
+                if (!in_array('subscription2', staff_role_resource())) {
+                    $Return['error'] = lang('Dashboard.xin_error_unauthorized_module');
+                    return $this->response->setJSON($Return);
+                }
+            }
+            $company_id = ($user_info['user_type'] == 'staff') ? $user_info['company_id'] : $usession['sup_user_id'];
+
+            $data = [
+                'company_id' => $company_id,
+                'category_name' => $this->request->getPost('category_name'),
+                'created_at' => date('Y-m-d H:i:s'),
+            ];
+
+            $CategoriesModel = new SubscriptionCategoriesModel();
+            if ($CategoriesModel->insert($data)) {
+                $Return['result'] = lang('Main.xin_success_msg');
+            } else {
+                $Return['error'] = lang('Main.xin_error_msg');
+            }
+
+            return $this->response->setJSON($Return);
+        }
+    }
+
+    public function edit_category()
+    {
+        $validation = \Config\Services::validation();
+        $session = \Config\Services::session();
+        if (!$session->has('sup_username')) {
+            return $this->response->setJSON(['error' => 'Not logged in']);
+        }
+
+        if ($this->request->getPost('type') === 'edit_record') {
+            $Return = array('result' => '', 'error' => '', 'csrf_hash' => csrf_hash());
+
+            $rules = [
+                'category_name' => 'required',
+            ];
+
+            if (!$this->validate($rules)) {
+                $Return['error'] = $validation->getError('category_name');
+                return $this->response->setJSON($Return);
+            }
+
+            $usession = $session->get('sup_username');
+            $UsersModel = new UsersModel();
+            $user_info = $UsersModel->where('user_id', $usession['sup_user_id'])->first();
+            if ($user_info['user_type'] != 'company') {
+                if (!in_array('subscription3', staff_role_resource())) {
+                    $Return['error'] = lang('Dashboard.xin_error_unauthorized_module');
+                    return $this->response->setJSON($Return);
+                }
+            }
+            $id = udecode($this->request->getPost('token'));
+            $data = [
+                'category_name' => $this->request->getPost('category_name')
+            ];
+
+            $CategoriesModel = new SubscriptionCategoriesModel();
+            if ($CategoriesModel->update($id, $data)) {
+                $Return['result'] = lang('Main.xin_success_msg');
+            } else {
+                $Return['error'] = lang('Main.xin_error_msg');
+            }
+
+            return $this->response->setJSON($Return);
+        }
+    }
+
+    public function delete_category()
+    {
+        $session = \Config\Services::session();
+        if (!$session->has('sup_username')) {
+            return $this->response->setJSON(['error' => 'Not logged in']);
+        }
+
+        if ($this->request->getPost('type') === 'delete_record') {
+            $Return = array('result' => '', 'error' => '', 'csrf_hash' => csrf_hash());
+            $usession = $session->get('sup_username');
+            $UsersModel = new UsersModel();
+            $user_info = $UsersModel->where('user_id', $usession['sup_user_id'])->first();
+            if ($user_info['user_type'] != 'company') {
+                if (!in_array('subscription4', staff_role_resource())) {
+                    $Return['error'] = lang('Dashboard.xin_error_unauthorized_module');
+                    return $this->response->setJSON($Return);
+                }
+            }
+            $id = udecode($this->request->getPost('_token'));
+
+            $CategoriesModel = new SubscriptionCategoriesModel();
+            if ($CategoriesModel->delete($id)) {
+                $Return['result'] = lang('Main.xin_success_msg');
+            } else {
+                $Return['error'] = lang('Main.xin_error_msg');
+            }
+
+            return $this->response->setJSON($Return);
+        }
+    }
+
+    public function read_category()
+    {
+        $session = \Config\Services::session();
+        if (!$session->has('sup_username')) {
+            return $this->response->setJSON(['error' => 'Not logged in']);
+        }
+        $id = udecode($this->request->getGet('field_id'));
+        $CategoriesModel = new SubscriptionCategoriesModel();
+        $data = $CategoriesModel->where('category_id', $id)->first();
+        if ($data) {
+            $data['category_id_encoded'] = uencode($data['category_id']);
+        }
+        echo json_encode($data);
+        exit();
+    }
+
+    public function dialog_category()
+    {
+        $session = \Config\Services::session();
+        if (!$session->has('sup_username')) {
+            return redirect()->to(site_url('erp/login'));
+        }
+
+        $CategoriesModel = new SubscriptionCategoriesModel();
+        $id = udecode($this->request->getGet('field_id'));
+        $data = [
+            'field_id' => $id,
+            'category_info' => $CategoriesModel->where('category_id', $id)->first()
+        ];
+
+        return view('erp/subscriptions/dialog_category', $data);
     }
 }

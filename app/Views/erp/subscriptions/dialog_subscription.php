@@ -34,12 +34,9 @@ $usession = $session->get('sup_username');
           <div class="form-group">
             <label for="category" class="font-weight-bold" style="font-size: 90%; color: #4e5d78;">Kategori <span class="text-danger">*</span></label>
             <select name="category" class="form-control" data-plugin="select_hrm">
-              <option value="HP" <?= $sub_info['category'] === 'HP' ? 'selected' : '' ?>>Paket HP / Internet</option>
-              <option value="Iklan Google" <?= $sub_info['category'] === 'Iklan Google' ? 'selected' : '' ?>>Iklan Google (Ads)</option>
-              <option value="Iklan OLX" <?= $sub_info['category'] === 'Iklan OLX' ? 'selected' : '' ?>>Iklan OLX</option>
-              <option value="Iklan Facebook" <?= $sub_info['category'] === 'Iklan Facebook' ? 'selected' : '' ?>>Iklan Facebook / Instagram</option>
-              <option value="SaaS / AI" <?= $sub_info['category'] === 'SaaS / AI' ? 'selected' : '' ?>>SaaS / AI (Gemini, ChatGPT, dll)</option>
-              <option value="Lainnya" <?= $sub_info['category'] === 'Lainnya' ? 'selected' : '' ?>>Lainnya</option>
+              <?php foreach($categories_list as $cat): ?>
+                <option value="<?= esc($cat['category_name']) ?>" <?= $sub_info['category'] === $cat['category_name'] ? 'selected' : '' ?>><?= esc($cat['category_name']) ?></option>
+              <?php endforeach; ?>
             </select>
           </div>
         </div>

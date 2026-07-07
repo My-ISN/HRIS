@@ -115,6 +115,14 @@ class Clients extends BaseController {
         foreach ($all_accounts as &$acc) {
             $count = $db->table('saved_passwords')->where('id_acc', $acc['id_acc'])->countAllResults();
             $acc['total_passwords'] = $count;
+
+            // Fetch shared staff names
+            $shared_users = $AccountShareModel->getSharedUsers($acc['id_acc']);
+            $staff_names = [];
+            foreach ($shared_users as $su) {
+                $staff_names[] = $su['first_name'] . ' ' . $su['last_name'];
+            }
+            $acc['shared_to_staff'] = $staff_names;
         }
         $data['all_accounts'] = $all_accounts;
 

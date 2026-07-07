@@ -274,6 +274,14 @@ class PasswordManager extends BaseController
         }
         $data['entries'] = $entries;
 
+        // Fetch shared staff names
+        $shared_users = $this->AccountShareModel->getSharedUsers($id_acc);
+        $staff_names = [];
+        foreach ($shared_users as $su) {
+            $staff_names[] = $su['first_name'] . ' ' . $su['last_name'];
+        }
+        $data['shared_staff'] = $staff_names;
+
         $data['subview'] = view('erp/clients/password_detail', $data);
         return view('erp/layout/layout_main', $data);
     }

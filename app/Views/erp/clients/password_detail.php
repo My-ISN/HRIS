@@ -17,6 +17,15 @@ $user_info = $UsersModel->where('user_id', $usession['sup_user_id'])->first();
 <div class="card user-profile-list">
   <div class="card-header">
     <h5>Details for: <strong class="text-primary"><?= strtoupper($account['name']); ?></strong></h5>
+    <?php if(!empty($shared_staff)): ?>
+        <small class="text-muted d-block mt-1">
+            <i class="fas fa-share-alt mr-1"></i> Dibagikan ke: <strong><?= implode(', ', $shared_staff) ?></strong>
+        </small>
+    <?php else: ?>
+        <small class="text-muted d-block mt-1">
+            <i class="fas fa-lock mr-1"></i> Private (Hanya Anda)
+        </small>
+    <?php endif; ?>
   </div>
   
   <div class="card-body">

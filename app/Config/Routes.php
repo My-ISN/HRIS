@@ -109,6 +109,14 @@ $routes->get('erp/subscriptions/dialog_subscription', 'Subscriptions::dialog_sub
 $routes->get('erp/subscriptions/renew_dialog', 'Subscriptions::renew_dialog', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
 $routes->post('erp/subscriptions/renew', 'Subscriptions::renew', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
 
+// Kategori Langganan
+$routes->get('erp/subscriptions/categories', 'Subscriptions::categories', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->post('erp/subscriptions/add_category', 'Subscriptions::add_category', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->post('erp/subscriptions/edit_category', 'Subscriptions::edit_category', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->post('erp/subscriptions/delete_category', 'Subscriptions::delete_category', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->get('erp/subscriptions/read_category', 'Subscriptions::read_category', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->get('erp/subscriptions/dialog_category', 'Subscriptions::dialog_category', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+
 
 /**
  * --------------------------------------------------------------------

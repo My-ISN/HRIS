@@ -125,6 +125,9 @@ function saveShare() {
             if (response.success) {
                 $('#shareAccountModal').modal('hide');
                 toastr.success('Share akun berhasil disimpan!');
+                setTimeout(function() {
+                    window.location.reload();
+                }, 1000);
             } else {
                 toastr.error('Gagal menyimpan share akun.');
             }
