@@ -76,6 +76,7 @@ class RentalModel extends Model
         'foto_tiba_gudang',
         'gdrive_foto_tiba_gudang_id',
         'rak',
+        'kurir_id',
     ];
     // otomatis kelola timestamp created_at & updated_at
     protected $useTimestamps = true;

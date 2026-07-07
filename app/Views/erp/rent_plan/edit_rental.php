@@ -420,6 +420,19 @@ $user_info  = $UsersModel->where('user_id', $usession['sup_user_id'])->first();
           </div>
           <div class="col-md-2">
             <div class="form-group">
+              <label>Kurir</label>
+              <select name="kurir_id" class="form-control">
+                <option value="">-- Pilih Kurir --</option>
+                <?php foreach ($couriers_list ?? [] as $kurir): ?>
+                  <option value="<?= $kurir['user_id'] ?>" <?= ($rental['kurir_id'] ?? '') == $kurir['user_id'] ? 'selected' : '' ?>>
+                    <?= esc($kurir['name']) ?>
+                  </option>
+                <?php endforeach; ?>
+              </select>
+            </div>
+          </div>
+          <div class="col-md-2">
+            <div class="form-group">
               <label>Selisih</label>
               <input type="text" name="selisih" class="form-control"
                 value="<?= esc($rental['selisih'] ?? '') ?>">

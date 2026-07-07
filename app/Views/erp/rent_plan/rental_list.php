@@ -12,6 +12,9 @@ $UsersModel  = new UsersModel();
 $ConstantsModel = new ConstantsModel();
 $RentalModel = new RentalModel();
 
+// Inisialisasi couriers_map (dikirim dari controller, fallback ke array kosong)
+$couriers_map = $couriers_map ?? [];
+
 $session    = \Config\Services::session();
 $usession   = $session->get('sup_username');
 // Permission check berdasarkan role
@@ -651,11 +654,12 @@ $jaminan = $ConstantsModel
           <div class="tab-pane fade show active" id="tab-new" role="tabpanel">
             <div class="box-datatable table-responsive">
               <table id="table_tab_new" class="table table-striped table-bordered" style="width:100%">
-                <thead>
+                 <thead>
                   <tr>
                     <th>Customer</th>
                     <th>Sisa Waktu</th>
                     <th>Harga</th>
+                    <th>Kurir</th>
                     <th>Status</th>
                     <th>Aksi</th>
                   </tr>
@@ -757,6 +761,18 @@ $jaminan = $ConstantsModel
                 <div style="font-weight:700;font-size:12px;">Rp <?= number_format($total_harga_r, 0, ',', '.') ?></div>
                 <div style="font-size:10px;color:#999;margin-top:2px;"><?= $lama_sewa_r ?> hari</div>
               </td>
+              <!-- ── Kurir Cell ── -->
+              <td style="min-width:120px;padding:10px 12px;">
+                <?php $kurir_name_r = !empty($r['kurir_id']) && isset($couriers_map[(int)$r['kurir_id']]) ? $couriers_map[(int)$r['kurir_id']] : null; ?>
+                <?php if ($kurir_name_r): ?>
+                  <span style="display:inline-flex;align-items:center;gap:5px;background:#f0fdf4;color:#16a34a;font-size:10px;padding:3px 8px;border-radius:99px;font-weight:600;">
+                    <i class="fas fa-motorcycle" style="font-size:9px;"></i><?= esc($kurir_name_r) ?>
+                  </span>
+                <?php else: ?>
+                  <span style="color:#cbd5e1;font-size:11px;">—</span>
+                <?php endif; ?>
+              </td>
+
               <!-- ── Status Cell ── -->
               <td style="min-width:160px;padding:10px 12px;">
                 <div class="d-flex align-items-center" style="gap:4px;">
@@ -820,6 +836,7 @@ $jaminan = $ConstantsModel
                     <th>Customer</th>
                     <th>Sisa Waktu</th>
                     <th>Harga</th>
+                    <th>Kurir</th>
                     <th>Status</th>
                     <th>Aksi</th>
                   </tr>
@@ -902,6 +919,17 @@ $jaminan = $ConstantsModel
                 <div style="font-weight:700;font-size:12px;">Rp <?= number_format($total_harga_x, 0, ',', '.') ?></div>
                 <div style="font-size:10px;color:#999;"><?= $lama_sewa_x ?> hari</div>
               </td>
+              <!-- ── Kurir Cell (Pending) ── -->
+              <td style="min-width:120px;padding:8px 12px;">
+                <?php $kurir_name_x = !empty($r['kurir_id']) && isset($couriers_map[(int)$r['kurir_id']]) ? $couriers_map[(int)$r['kurir_id']] : null; ?>
+                <?php if ($kurir_name_x): ?>
+                  <span style="display:inline-flex;align-items:center;gap:5px;background:#f0fdf4;color:#16a34a;font-size:10px;padding:3px 8px;border-radius:99px;font-weight:600;">
+                    <i class="fas fa-motorcycle" style="font-size:9px;"></i><?= esc($kurir_name_x) ?>
+                  </span>
+                <?php else: ?>
+                  <span style="color:#cbd5e1;font-size:11px;">—</span>
+                <?php endif; ?>
+              </td>
               <td style="min-width:90px;">
                 <div>
                   <?php if ($bayar_x === 'sudah'): ?>
@@ -949,6 +977,7 @@ $jaminan = $ConstantsModel
                     <th>Customer</th>
                     <th>Sisa Waktu</th>
                     <th>Harga</th>
+                    <th>Kurir</th>
                     <th>Status</th>
                     <th>Aksi</th>
                   </tr>
@@ -1029,6 +1058,17 @@ $jaminan = $ConstantsModel
                 <div style="font-weight:700;font-size:12px;">Rp <?= number_format($total_harga_m, 0, ',', '.') ?></div>
                 <div style="font-size:10px;color:#999;margin-top:2px;"><?= $lama_sewa_m ?> hari</div>
               </td>
+              <!-- ── Kurir Cell (Masalah) ── -->
+              <td style="min-width:120px;padding:10px 12px;">
+                <?php $kurir_name_m = !empty($r['kurir_id']) && isset($couriers_map[(int)$r['kurir_id']]) ? $couriers_map[(int)$r['kurir_id']] : null; ?>
+                <?php if ($kurir_name_m): ?>
+                  <span style="display:inline-flex;align-items:center;gap:5px;background:#f0fdf4;color:#16a34a;font-size:10px;padding:3px 8px;border-radius:99px;font-weight:600;">
+                    <i class="fas fa-motorcycle" style="font-size:9px;"></i><?= esc($kurir_name_m) ?>
+                  </span>
+                <?php else: ?>
+                  <span style="color:#cbd5e1;font-size:11px;">—</span>
+                <?php endif; ?>
+              </td>
               <td style="min-width:120px;">
                 <?php if ($bayar === 'sudah'): ?>
                   <span class="status-box sb-success" title="Lunas"><i class="feather icon-check-circle"></i></span>
@@ -1088,6 +1128,7 @@ $jaminan = $ConstantsModel
                     <th>Customer</th>
                     <th>Sisa Waktu</th>
                     <th>Harga</th>
+                    <th>Kurir</th>
                     <th>Status</th>
                     <th>Aksi</th>
                   </tr>
@@ -1167,6 +1208,17 @@ $jaminan = $ConstantsModel
               <td style="min-width:140px;padding:10px 12px;">
                 <div style="font-weight:700;font-size:12px;">Rp <?= number_format($total_harga_c, 0, ',', '.') ?></div>
                 <div style="font-size:10px;color:#999;margin-top:2px;"><?= $lama_sewa_c ?> hari</div>
+              </td>
+              <!-- ── Kurir Cell (Old Client) ── -->
+              <td style="min-width:120px;padding:10px 12px;">
+                <?php $kurir_name_c = !empty($r['kurir_id']) && isset($couriers_map[(int)$r['kurir_id']]) ? $couriers_map[(int)$r['kurir_id']] : null; ?>
+                <?php if ($kurir_name_c): ?>
+                  <span style="display:inline-flex;align-items:center;gap:5px;background:#f0fdf4;color:#16a34a;font-size:10px;padding:3px 8px;border-radius:99px;font-weight:600;">
+                    <i class="fas fa-motorcycle" style="font-size:9px;"></i><?= esc($kurir_name_c) ?>
+                  </span>
+                <?php else: ?>
+                  <span style="color:#cbd5e1;font-size:11px;">—</span>
+                <?php endif; ?>
               </td>
               <td style="min-width:120px;">
                 <?php if ($bayar === 'sudah'): ?>

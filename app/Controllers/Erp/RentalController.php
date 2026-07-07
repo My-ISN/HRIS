@@ -197,6 +197,28 @@
             $data['recv_jml_belum']     = $recv_jml_belum;
             // ── End Tab Hutang ──────────────────────────────────────────────
 
+            // ── Ambil daftar kurir (employees dengan designation COURIER) ──
+            $db_kurir = \Config\Database::connect();
+            $couriers_raw = $db_kurir->query("
+                SELECT u.user_id, u.first_name, u.last_name
+                FROM ci_erp_users u
+                JOIN ci_erp_users_details ud ON ud.user_id = u.user_id
+                JOIN ci_designations d ON d.designation_id = ud.designation_id
+                WHERE UPPER(d.designation_name) LIKE '%COURIER%'
+                ORDER BY u.first_name ASC
+            ")->getResultArray();
+            // Buat lookup array kurir_id => nama
+            $couriers_map = [];
+            $couriers_list = [];
+            foreach ($couriers_raw as $c) {
+                $fullname = trim($c['first_name'] . ' ' . $c['last_name']);
+                $couriers_map[(int)$c['user_id']] = $fullname;
+                $couriers_list[] = ['user_id' => $c['user_id'], 'name' => $fullname];
+            }
+            $data['couriers_map']  = $couriers_map;
+            $data['couriers_list'] = $couriers_list;
+            // ── End Kurir ──────────────────────────────────────────────────
+
             $data['subview'] = view('erp/rent_plan/rental_list', $data);
             return view('erp/layout/layout_main', $data);
         }
@@ -234,6 +256,21 @@
             }
 
             $data['rental'] = $rental;
+
+            // Ambil daftar kurir untuk dropdown
+            $db_kurir_e = \Config\Database::connect();
+            $couriers_raw_e = $db_kurir_e->query("
+                SELECT u.user_id, u.first_name, u.last_name
+                FROM ci_erp_users u
+                JOIN ci_erp_users_details ud ON ud.user_id = u.user_id
+                JOIN ci_designations d ON d.designation_id = ud.designation_id
+                WHERE UPPER(d.designation_name) LIKE '%COURIER%'
+                ORDER BY u.first_name ASC
+            ")->getResultArray();
+            $data['couriers_list'] = array_map(function($c) {
+                return ['user_id' => $c['user_id'], 'name' => trim($c['first_name'] . ' ' . $c['last_name'])];
+            }, $couriers_raw_e);
+
             $data['subview'] = view('erp/rent_plan/edit_rental', $data);
             return view('erp/layout/layout_main', $data);
         }
@@ -321,6 +358,7 @@
                                     ? $post['accessories_json']
                                     : ($currentRentalForGuard['accessories'] ?? '[]'),
             'rak'             => (int)($post['rak'] ?? 0),
+            'kurir_id'        => !empty($post['kurir_id']) ? (int)$post['kurir_id'] : null,
         ];
 
         if (isset($post['nama_pribadi'])) {
@@ -1064,9 +1102,24 @@
             }
         } catch (\Throwable $e) {}
 
+        // Ambil daftar kurir untuk dropdown di edit tab
+        $db_kurir_d = \Config\Database::connect();
+        $couriers_raw_d = $db_kurir_d->query("
+            SELECT u.user_id, u.first_name, u.last_name
+            FROM ci_erp_users u
+            JOIN ci_erp_users_details ud ON ud.user_id = u.user_id
+            JOIN ci_designations d ON d.designation_id = ud.designation_id
+            WHERE UPPER(d.designation_name) LIKE '%COURIER%'
+            ORDER BY u.first_name ASC
+        ")->getResultArray();
+        $couriers_list_d = array_map(function($c) {
+            return ['user_id' => $c['user_id'], 'name' => trim($c['first_name'] . ' ' . $c['last_name'])];
+        }, $couriers_raw_d);
+
         $data = [
             'title' => 'Rental Details',
             'rental' => $rental,
+            'couriers_list' => $couriers_list_d,
             'laptopNames' => $laptopNames,
             'jaminanNames' => $jaminanNames,
             'user_info' => $user_info,

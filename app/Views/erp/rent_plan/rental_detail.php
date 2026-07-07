@@ -771,6 +771,21 @@ $user_info = $UsersModel->where('user_id', $usession['sup_user_id'])->first();
                                     <div class="lbl">Durasi</div>
                                     <div class="val"><?= $totalHari ?> hari</div>
                                 </div>
+                                <div class="ov-item">
+                                    <div class="lbl">Kurir</div>
+                                    <?php
+                                    $assigned_kurir_name = null;
+                                    if (!empty($rental['kurir_id'])) {
+                                        foreach ($couriers_list ?? [] as $kurir) {
+                                            if ($kurir['user_id'] == $rental['kurir_id']) {
+                                                $assigned_kurir_name = $kurir['name'];
+                                                break;
+                                            }
+                                        }
+                                    }
+                                    ?>
+                                    <div class="val"><?= esc($assigned_kurir_name ?? '—') ?></div>
+                                </div>
                                 <div class="ov-item full">
                                     <div class="lbl">Jaminan</div>
                                     <div class="val"><?= !empty($jaminanNames) ? implode(', ', array_map('strtoupper', $jaminanNames)) : '-' ?></div>
@@ -1440,6 +1455,18 @@ $user_info = $UsersModel->where('user_id', $usession['sup_user_id'])->first();
                                                 <option value="active" <?= $rental['status'] == 'active' ? 'selected' : '' ?>>Active</option>
                                                 <option value="completed" <?= $rental['status'] == 'completed' ? 'selected' : '' ?>>Completed</option>
                                                 <option value="cancelled" <?= $rental['status'] == 'cancelled' ? 'selected' : '' ?>>Cancelled</option>
+                                            </select>
+                                        </div>
+                                    </div>
+
+                                    <div class="col-md-6">
+                                        <div class="form-group">
+                                            <label for="kurir_id">Kurir</label>
+                                            <select class="form-control" name="kurir_id">
+                                                <option value="">-- Pilih Kurir --</option>
+                                                <?php foreach ($couriers_list ?? [] as $kurir): ?>
+                                                    <option value="<?= $kurir['user_id'] ?>" <?= ($rental['kurir_id'] ?? '') == $kurir['user_id'] ? 'selected' : '' ?>><?= esc($kurir['name']) ?></option>
+                                                <?php endforeach; ?>
                                             </select>
                                         </div>
                                     </div>
