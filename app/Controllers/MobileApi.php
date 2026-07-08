@@ -4816,7 +4816,7 @@ class MobileApi extends ResourceController
         }
 
         $curl = curl_init();
-        curl_setopt_array($curl, [
+        $curl_opts = [
             CURLOPT_URL => $url,
             CURLOPT_RETURNTRANSFER => true,
             CURLOPT_POST => true,
@@ -4829,7 +4829,11 @@ class MobileApi extends ResourceController
             CURLOPT_SSL_VERIFYPEER => 0,
             CURLOPT_CONNECTTIMEOUT => 15,
             CURLOPT_TIMEOUT => 15
-        ]);
+        ];
+        if (defined('CURL_IPRESOLVE_V4')) {
+            $curl_opts[CURLOPT_IPRESOLVE] = CURL_IPRESOLVE_V4;
+        }
+        curl_setopt_array($curl, $curl_opts);
 
         $result = curl_exec($curl);
         curl_close($curl);
@@ -4861,7 +4865,7 @@ class MobileApi extends ResourceController
         }
 
         $curl = curl_init();
-        curl_setopt_array($curl, [
+        $curl_opts = [
             CURLOPT_URL => $url,
             CURLOPT_RETURNTRANSFER => true,
             CURLOPT_POST => true,
@@ -4874,7 +4878,11 @@ class MobileApi extends ResourceController
             CURLOPT_SSL_VERIFYPEER => 0,
             CURLOPT_CONNECTTIMEOUT => 15,
             CURLOPT_TIMEOUT => 15
-        ]);
+        ];
+        if (defined('CURL_IPRESOLVE_V4')) {
+            $curl_opts[CURLOPT_IPRESOLVE] = CURL_IPRESOLVE_V4;
+        }
+        curl_setopt_array($curl, $curl_opts);
 
         $result = curl_exec($curl);
         curl_close($curl);

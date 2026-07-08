@@ -294,11 +294,16 @@
             }
         }
 
-        public function update($id)
+    public function update($id)
     {
         $RentalModel = new \App\Models\RentalModel();
         $RentalItemModel = new \App\Models\RentalItemModel();
         $post = $this->request->getPost();
+
+        $db = \Config\Database::connect();
+        if (!$db->fieldExists('barcode', 'ci_rentals')) {
+            $db->query("ALTER TABLE ci_rentals ADD COLUMN barcode VARCHAR(100) DEFAULT NULL");
+        }
 
         // 1. Calculate dates
         $invoiceDueDate = $post['invoice_due_date'];
@@ -347,6 +352,7 @@
             
             // Link the selected laptop and qty to the master record
             'laptop_id' => $post['kode_laptop'],
+            'barcode' => !empty($post['barcode']) ? $post['barcode'] : null,
             'total_laptop' => $post['total_laptop'],
             'biaya_kirim'     => (int)($post['biaya_kirim'] ?? 0),
             'tipe_pengiriman' => $post['tipe_pengiriman'] ?? '',
@@ -386,11 +392,11 @@
         $RentalModel->update($id, $data);
 
         // Update rekening deposit langsung via DB (bypass allowedFields)
-        $db = \Config\Database::connect();
         $db->table('ci_rentals')->where('rental_id', $id)->update([
             'nama_bank'      => $post['nama_bank'] ?? '',
             'nomor_rekening' => $post['nomor_rekening'] ?? '',
             'nama_rekening'  => $post['nama_rekening'] ?? '',
+            'barcode'        => !empty($post['barcode']) ? $post['barcode'] : null,
             'accessories'    => (isset($post['accessories_json']) && $post['accessories_json'] !== '[]' && $post['accessories_json'] !== '' && $post['accessories_json'] !== null)
                                     ? $post['accessories_json']
                                     : ($currentRentalForGuard['accessories'] ?? '[]'),
@@ -592,10 +598,16 @@
             $phone = '62' . ltrim($phone, '0');
         }
 
-        // --- WABLAS CONFIGURATION ---
-        $domain = "https://sby.wablas.com"; // Menggunakan sby node sesuai callback
-        $token  = "femEN3DkBCpAzG2Hv5rvqfmMG4wVIoDMs8ZUpNVs8W5MhOJVtmkSTKh"; 
-        // ----------------------------
+        // Load config from bot_config.json
+        $configPath = FCPATH . '../../bot/bot_config.json';
+        $cfg = [];
+        if (file_exists($configPath)) {
+            $content = file_get_contents($configPath);
+            $cfg = json_decode($content, true) ?: [];
+        }
+
+        $token = trim($cfg['wablas_token'] ?? 'femEN3DkBCpAzG2Hv5rvqfmMG4wVIoDMs8ZUpNVs8W5MhOJVtmkSTKh');
+        $domain = rtrim($cfg['wablas_url'] ?? 'https://sby.wablas.com', '/');
 
         $curl = curl_init();
         $data = [
@@ -613,6 +625,7 @@
         curl_setopt($curl, CURLOPT_POSTFIELDS, http_build_query($data));
         curl_setopt($curl, CURLOPT_SSL_VERIFYHOST, 0);
         curl_setopt($curl, CURLOPT_SSL_VERIFYPEER, 0);
+        curl_setopt($curl, CURLOPT_IPRESOLVE, CURL_IPRESOLVE_V4);
         
         $result = curl_exec($curl);
         $httpCode = curl_getinfo($curl, CURLINFO_HTTP_CODE);
@@ -971,6 +984,9 @@
         $db = \Config\Database::connect();
         if (!$db->fieldExists('status_deposit', 'ci_rentals')) {
             $db->query("ALTER TABLE ci_rentals ADD COLUMN status_deposit VARCHAR(50) DEFAULT 'belum'");
+        }
+        if (!$db->fieldExists('barcode', 'ci_rentals')) {
+            $db->query("ALTER TABLE ci_rentals ADD COLUMN barcode VARCHAR(100) DEFAULT NULL");
         }
         $rental = $RentalModel->find($id);
 

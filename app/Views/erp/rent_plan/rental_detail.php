@@ -728,6 +728,12 @@ $user_info = $UsersModel->where('user_id', $usession['sup_user_id'])->first();
                                     <div class="lbl">Laptop</div>
                                     <div class="val"><?= esc($safe_laptop_name) ?></div>
                                 </div>
+                                <?php if (!empty($rental['barcode'])): ?>
+                                <div class="ov-item full">
+                                    <div class="lbl">Barcode Unit</div>
+                                    <div class="val"><strong><?= esc($rental['barcode']) ?></strong></div>
+                                </div>
+                                <?php endif; ?>
                                 <?php 
                                 $accessoriesNames = [];
                                 if (!empty($rental['accessories'])) {
@@ -1237,6 +1243,32 @@ $user_info = $UsersModel->where('user_id', $usession['sup_user_id'])->first();
                                         });
                                     </script>
 
+                                    <!-- Barcode Laptop Dropdown -->
+                                    <div class="col-md-12">
+                                        <div class="form-group">
+                                            <label>Barcode Laptop <small class="text-muted">(Scan/Ketik Barcode untuk set Laptop)</small></label>
+                                            <select name="barcode" id="edit_barcode_select" class="form-control select2">
+                                                <option value="">-- Tanpa Barcode --</option>
+                                                <?php
+                                                $db = \Config\Database::connect();
+                                                $units = $db->table('ci_laptop_units u')
+                                                    ->select('u.barcode, u.serial_number, p.nama_laptop, p.kode_laptop')
+                                                    ->join('mas_laptop p', 'u.laptop_id = p.id', 'left')
+                                                    ->orderBy('u.barcode', 'ASC')
+                                                    ->get()->getResultArray();
+                                                foreach ($units as $unit):
+                                                    $displayText = $unit['barcode'] . ' - ' . $unit['nama_laptop'] . ' (' . ($unit['serial_number'] ?? '-') . ')';
+                                                ?>
+                                                    <option value="<?= esc($unit['barcode']) ?>" 
+                                                            data-laptop-code="<?= esc($unit['kode_laptop']) ?>"
+                                                            <?= ($rental['barcode'] ?? '') === $unit['barcode'] ? 'selected' : '' ?>>
+                                                        <?= esc($displayText) ?>
+                                                    </option>
+                                                <?php endforeach; ?>
+                                            </select>
+                                        </div>
+                                    </div>
+
                                     <div class="col-md-12">
                                         <div class="form-group">
                                             <label>Pilih Laptop <span class="text-danger">*</span></label>
@@ -1400,6 +1432,26 @@ $user_info = $UsersModel->where('user_id', $usession['sup_user_id'])->first();
                                         }
 
                                         $(document).ready(function() {
+                                            if ($('#edit_barcode_select').length) {
+                                                if (!$('#edit_barcode_select').hasClass('select2-hidden-accessible')) {
+                                                    $('#edit_barcode_select').select2({
+                                                        placeholder: 'Cari atau Scan Barcode...',
+                                                        width: '100%',
+                                                        allowClear: true
+                                                    });
+                                                }
+                                                // Handle barcode dropdown change
+                                                $('#edit_barcode_select').on('change', function() {
+                                                    var laptopCode = $(this).find(':selected').data('laptop-code');
+                                                    if (laptopCode) {
+                                                        var laptopSelect = $('select[name="kode_laptop"]');
+                                                        if (laptopSelect.length) {
+                                                            laptopSelect.val(laptopCode).trigger('change');
+                                                        }
+                                                    }
+                                                });
+                                            }
+
                                             if ($('#edit_accessories_select').length) {
                                                 if (!$('#edit_accessories_select').hasClass('select2-hidden-accessible')) {
                                                     $('#edit_accessories_select').select2({

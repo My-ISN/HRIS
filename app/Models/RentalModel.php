@@ -23,6 +23,7 @@ class RentalModel extends Model
         'provinsi_ktp',
         'total_laptop',
         'laptop_id',
+        'barcode',
         'jenis_sewa',
         'kabupaten_ktp',
         'kecamatan_ktp',

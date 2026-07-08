@@ -168,8 +168,16 @@ class MobilePaymentApi extends BaseController
 
     private function _sendWablasMessage($phone, $message)
     {
-        $domain = "https://solo.wablas.com"; 
-        $token  = "Iu1IqPOmzszT4MGrlgrsz4S6UbCkR1R603UD8hxT23Qz5CPe7XmiguS"; 
+        // Load config from bot_config.json
+        $configPath = FCPATH . '../../bot/bot_config.json';
+        $cfg = [];
+        if (file_exists($configPath)) {
+            $content = file_get_contents($configPath);
+            $cfg = json_decode($content, true) ?: [];
+        }
+
+        $token = trim($cfg['wablas_token'] ?? 'Iu1IqPOmzszT4MGrlgrsz4S6UbCkR1R603UD8hxT23Qz5CPe7XmiguS');
+        $domain = rtrim($cfg['wablas_url'] ?? 'https://solo.wablas.com', '/');
 
         $curl = curl_init();
         $data = [
@@ -187,6 +195,7 @@ class MobilePaymentApi extends BaseController
         curl_setopt($curl, CURLOPT_POSTFIELDS, http_build_query($data));
         curl_setopt($curl, CURLOPT_SSL_VERIFYHOST, 0);
         curl_setopt($curl, CURLOPT_SSL_VERIFYPEER, 0);
+        curl_setopt($curl, CURLOPT_IPRESOLVE, CURL_IPRESOLVE_V4);
         
         $result = curl_exec($curl);
         curl_close($curl);

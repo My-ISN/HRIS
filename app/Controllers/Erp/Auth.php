@@ -537,8 +537,16 @@ public function check_password() {
                 $UsersModel->update($check_user['user_id'], ['password' => $password_hash]);
 
                 // 4. Konfigurasi API Wablas
-                $token = 'Iu1IqPOmzszT4MGrlgrsz4S6UbCkR1R603UD8hxT23Qz5CPe7XmiguS';
-                $url   = 'https://sby.wablas.com/api/send-message';
+                $configPath = FCPATH . '../../bot/bot_config.json';
+                $cfg = [];
+                if (file_exists($configPath)) {
+                    $content = file_get_contents($configPath);
+                    $cfg = json_decode($content, true) ?: [];
+                }
+
+                $token = trim($cfg['wablas_token'] ?? 'Iu1IqPOmzszT4MGrlgrsz4S6UbCkR1R603UD8hxT23Qz5CPe7XmiguS');
+                $baseUrl = rtrim($cfg['wablas_url'] ?? 'https://sby.wablas.com', '/');
+                $url = $baseUrl . '/api/send-message';
                 $xin_system = $SystemModel->where('setting_id', 1)->first();
 
                 $pesan  = "*RESET PASSWORD " . strtoupper($xin_system['company_name']) . "*\n\n";
@@ -553,7 +561,7 @@ public function check_password() {
 
                 $data = ['phone' => $target, 'message' => $pesan];
                 $curl = curl_init();
-                curl_setopt_array($curl, [
+                $curl_opts = [
                     CURLOPT_URL => $url,
                     CURLOPT_RETURNTRANSFER => true,
                     CURLOPT_POST => true,
@@ -564,7 +572,11 @@ public function check_password() {
                     ],
                     CURLOPT_SSL_VERIFYPEER => false, // Penting agar tidak macet/loading terus di Lokal
                     CURLOPT_SSL_VERIFYHOST => false
-                ]);
+                ];
+                if (defined('CURL_IPRESOLVE_V4')) {
+                    $curl_opts[CURLOPT_IPRESOLVE] = CURL_IPRESOLVE_V4;
+                }
+                curl_setopt_array($curl, $curl_opts);
 
                 $response = curl_exec($curl);
                 $err = curl_error($curl);
