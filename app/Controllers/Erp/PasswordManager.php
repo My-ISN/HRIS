@@ -281,6 +281,7 @@ class PasswordManager extends BaseController
             $staff_names[] = $su['first_name'] . ' ' . $su['last_name'];
         }
         $data['shared_staff'] = $staff_names;
+        $data['shared_users'] = $shared_users;
 
         $data['subview'] = view('erp/clients/password_detail', $data);
         return view('erp/layout/layout_main', $data);
@@ -420,5 +421,30 @@ class PasswordManager extends BaseController
         }
 
         return $this->response->setJSON(['success' => true]);
+    }
+
+    /**
+     * POST/AJAX: Hapus share akun ke staff tertentu
+     */
+    public function revoke_share($id_acc, $user_id)
+    {
+        if (!$this->session->has('sup_username')) {
+            return $this->response->setJSON(['success' => false, 'error' => 'Unauthorized']);
+        }
+        $user_info = $this->UsersModel->where('user_id', $this->usession['sup_user_id'])->first();
+        if ($user_info['user_type'] != 'company') {
+            return $this->response->setJSON(['success' => false, 'error' => 'Forbidden']);
+        }
+
+        $db = \Config\Database::connect();
+        $db->table('account_shares')
+            ->where('id_acc', (int) $id_acc)
+            ->where('user_id', (int) $user_id)
+            ->delete();
+
+        return $this->response->setJSON([
+            'success'   => true,
+            'csrf_hash' => csrf_hash()
+        ]);
     }
 }

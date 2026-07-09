@@ -345,6 +345,13 @@ $(document).ready(function() {
             $(this).find('i').removeClass('icon-plus').addClass('icon-minus');
             $(this).removeClass('btn-light-primary').addClass('btn-light-danger');
             
+            // Auto-filter sub-table if there is a global search query
+            var globalSearchVal = $('#xin_table').DataTable().search();
+            var childNode = row.child();
+            if (globalSearchVal && childNode) {
+                childNode.find('.unit-search-input').val(globalSearchVal).trigger('input');
+            }
+            
             // Re-initialize tooltips in the child row
             $('[data-toggle="tooltip"]').tooltip();
         }
@@ -412,9 +419,11 @@ $(document).ready(function() {
                 }
                 // Update CSRF token
                 $('input[name="<?= csrf_token() ?>"]').val(JSON.csrf_hash);
+                Ladda.stopAll();
             },
             error: function() {
                 toastr.error('Terjadi kesalahan, silakan coba lagi.');
+                Ladda.stopAll();
             }
         });
     });

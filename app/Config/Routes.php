@@ -527,6 +527,7 @@ $routes->post('erp/save-password-entry', 'PasswordManager::save_password_entry',
 // Share account to staff
 $routes->get('erp/password/get-share-list/(:num)', 'PasswordManager::get_share_list/$1', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
 $routes->post('erp/password/share-account', 'PasswordManager::share_account', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->post('erp/password/revoke-share/(:num)/(:num)', 'PasswordManager::revoke_share/$1/$2', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
 
 // AI
 $routes->post('erp/ai/handle', 'AIAssistant::handle', ['namespace' => 'App\Controllers\Erp']);

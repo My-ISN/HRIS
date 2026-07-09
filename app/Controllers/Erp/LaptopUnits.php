@@ -137,8 +137,15 @@ class LaptopUnits extends BaseController
 
         $data = [];
         foreach ($grouped as $g) {
+            $search_keys = [];
+            foreach ($g['units'] as $u) {
+                $search_keys[] = $u['barcode'];
+                $search_keys[] = $u['serial_number'];
+            }
+            $search_str = implode(' ', $search_keys);
+
             $data[] = [
-                'model_laptop' => '<strong>' . esc($g['nama_laptop']) . '</strong><br><small class="text-muted">' . esc($g['kode_laptop']) . '</small>',
+                'model_laptop' => '<strong>' . esc($g['nama_laptop']) . '</strong><br><small class="text-muted">' . esc($g['kode_laptop']) . '</small><span style="display:none !important;">' . esc($search_str) . '</span>',
                 'total_units' => '<span class="badge badge-primary font-weight-bold" style="font-size: 13px;">' . $g['total_units'] . ' Unit</span>',
                 'tersedia' => '<span class="badge badge-success font-weight-bold" style="font-size: 13px;">' . $g['tersedia'] . ' Unit</span>',
                 'disewa' => '<span class="badge badge-info font-weight-bold" style="font-size: 13px;">' . $g['disewa'] . ' Unit</span>',

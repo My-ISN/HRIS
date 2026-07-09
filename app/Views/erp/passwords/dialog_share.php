@@ -97,6 +97,41 @@ function openShareModal(id_acc, acc_name) {
                 width: '100%'
             });
 
+            // Bind change event to dynamically update current badges with remove button
+            select.off('change').on('change', function() {
+                var selectedIds = $(this).val() || [];
+                selectedIds = selectedIds.map(Number);
+
+                var currentList = $('#share_current_badges');
+                currentList.empty();
+
+                var hasShared = false;
+                var listContainer = $('<div class="d-flex flex-wrap" style="gap: 6px;"></div>');
+                
+                $.each(response.all_staff, function(i, staff) {
+                    var fullname = staff.first_name + ' ' + staff.last_name;
+                    var isSelected = selectedIds.includes(parseInt(staff.user_id));
+                    if (isSelected) {
+                        hasShared = true;
+                        var badge = $('<span class="badge badge-light-primary p-2 mr-1 mb-1 d-inline-flex align-items-center" style="font-size:11px;">' +
+                            '<i class="fas fa-user mr-1"></i> ' + fullname + 
+                            '<a href="javascript:void(0)" class="text-danger ml-2 font-weight-bold" style="text-decoration:none;font-size:13px;" onclick="removeSingleShare(' + staff.user_id + ')" title="Hapus Akses">&times;</a>' +
+                            '</span>');
+                        listContainer.append(badge);
+                    }
+                });
+
+                if (hasShared) {
+                    currentList.append('<label class="font-weight-bold mb-2 d-block"><i class="feather icon-check-circle mr-1"></i> Staff yang diberi akses:</label>');
+                    currentList.append(listContainer);
+                } else {
+                    currentList.html('<span class="text-muted small"><i class="feather icon-lock mr-1"></i> Belum dibagikan ke staff manapun (Private)</span>');
+                }
+            });
+
+            // Trigger change to populate badges initially
+            select.trigger('change');
+
             $('#share_loading').hide();
             $('#share_staff_list').show();
         },
@@ -104,6 +139,15 @@ function openShareModal(id_acc, acc_name) {
             $('#share_loading').html('<p class="text-danger">Gagal memuat daftar staff.</p>');
         }
     });
+}
+
+function removeSingleShare(userId) {
+    var select = $('#share_staff_select');
+    var currentValues = select.val() || [];
+    var newValues = currentValues.filter(function(val) {
+        return parseInt(val) !== parseInt(userId);
+    });
+    select.val(newValues).trigger('change');
 }
 
 function saveShare() {

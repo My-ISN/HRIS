@@ -17,15 +17,23 @@ $user_info = $UsersModel->where('user_id', $usession['sup_user_id'])->first();
 <div class="card user-profile-list">
   <div class="card-header">
     <h5>Details for: <strong class="text-primary"><?= strtoupper($account['name']); ?></strong></h5>
-    <?php if(!empty($shared_staff)): ?>
-        <small class="text-muted d-block mt-1">
-            <i class="fas fa-share-alt mr-1"></i> Dibagikan ke: <strong><?= implode(', ', $shared_staff) ?></strong>
-        </small>
-    <?php else: ?>
-        <small class="text-muted d-block mt-1">
+    <small class="text-muted d-block mt-1 shared-staff-container">
+        <?php if(!empty($shared_users)): ?>
+            <i class="fas fa-share-alt mr-1"></i> Dibagikan ke: 
+            <span class="shared-staff-badges">
+                <?php foreach($shared_users as $su): ?>
+                    <span class="badge badge-light-primary mr-1 mb-1 p-2 align-items-center" style="font-size: 11px;">
+                        <i class="fas fa-user mr-1"></i> <?= esc($su['first_name'] . ' ' . $su['last_name']); ?>
+                        <?php if($user_info['user_type'] == 'company'): ?>
+                            <a href="javascript:void(0)" class="text-danger ml-2 font-weight-bold" onclick="revokeAccess(<?= $account['id_acc']; ?>, <?= $su['user_id']; ?>, this)" style="text-decoration:none;font-size:13px;" title="Hapus Akses">&times;</a>
+                        <?php endif; ?>
+                    </span>
+                <?php endforeach; ?>
+            </span>
+        <?php else: ?>
             <i class="fas fa-lock mr-1"></i> Private (Hanya Anda)
-        </small>
-    <?php endif; ?>
+        <?php endif; ?>
+    </small>
   </div>
   
   <div class="card-body">
@@ -194,4 +202,39 @@ $(document).ready(function(){
     });
     
 });
+
+function revokeAccess(idAcc, userId, element) {
+    if (confirm('Apakah Anda yakin ingin menghapus akses staff ini dari akun password ini?')) {
+        var csrfName = '<?= csrf_token() ?>';
+        var csrfHash = $('input[name="' + csrfName + '"]').first().val() || '';
+        
+        var postData = {};
+        postData[csrfName] = csrfHash;
+
+        $.ajax({
+            url: '<?= site_url("erp/password/revoke-share") ?>/' + idAcc + '/' + userId,
+            type: 'POST',
+            data: postData,
+            dataType: 'json',
+            success: function(response) {
+                if (response.csrf_hash) {
+                    $('input[name="' + csrfName + '"]').val(response.csrf_hash);
+                }
+                if (response.success) {
+                    toastr.success('Akses staff berhasil dicabut!');
+                    $(element).closest('.badge').remove();
+                    // If no badges left, show Private label
+                    if ($('.shared-staff-badges').children().length === 0) {
+                        $('.shared-staff-container').html('<i class="fas fa-lock mr-1"></i> Private (Hanya Anda)');
+                    }
+                } else {
+                    toastr.error('Gagal mencabut akses.');
+                }
+            },
+            error: function() {
+                toastr.error('Terjadi kesalahan, coba lagi.');
+            }
+        });
+    }
+}
 </script>

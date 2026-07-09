@@ -561,7 +561,20 @@ $setup_modules = unserialize($xin_com_system['setup_modules']);
                     </div>
                 </li>
 
-                <?php if (in_array('notif', staff_role_resource())) { ?>
+                <?php 
+                $is_superadmin_notif = false;
+                if (isset($user)) {
+                    if ($user['user_type'] === 'super_user') {
+                        $is_superadmin_notif = true;
+                    } else if ($user['user_type'] === 'staff') {
+                        $db = \Config\Database::connect();
+                        $role = $db->table('ci_staff_roles')->where('role_id', $user['user_role_id'])->get()->getRow();
+                        if ($role && strtolower($role->role_name) === 'super admin') {
+                            $is_superadmin_notif = true;
+                        }
+                    }
+                }
+                if (in_array('notif', staff_role_resource()) || $is_superadmin_notif) { ?>
                     <li class="pc-h-item dropdown">
                         <a class="pc-head-link arrow-none mr-0 position-relative dropdown-toggle"
                             href="#"
@@ -658,7 +671,7 @@ $setup_modules = unserialize($xin_com_system['setup_modules']);
                                             list.innerHTML = '<div class="px-3 py-2 text-muted small text-center">Tidak ada notifikasi.</div>';
                                             return;
                                         }
-                                        const colorMap = {idea:'warning',todo:'success',jobdesk:'primary',task:'info',note:'secondary',system:'danger'};
+                                        const colorMap = {idea:'warning',todo:'success',jobdesk:'primary',task:'info',note:'secondary',system:'danger',staff_action:'warning'};
                                         data.forEach(n => {
                                             const color = colorMap[n.type] || 'secondary';
                                             const div = document.createElement('a');

@@ -592,7 +592,7 @@ $user_info = $UsersModel->where('user_id', $usession['sup_user_id'])->first();
                     <button type="button" class="btn btn-success" id="btn-transfer-deposit"
                         onclick="
                             this.disabled=true;
-                            this.innerHTML='<i class=\"feather icon-loader mr-1\"></i> Memproses...';
+                            this.innerHTML='<i class=\'feather icon-loader mr-1\'></i> Memproses...';
                             fetch('<?= site_url('erp/rentals/return-deposit/'.$rental['rental_id']) ?>', {method:'POST',headers:{'X-Requested-With':'XMLHttpRequest'}})
                             .then(r=>r.json())
                             .then(d=>{
@@ -603,12 +603,12 @@ $user_info = $UsersModel->where('user_id', $usession['sup_user_id'])->first();
                                 else{
                                     toastr.error(d.message);
                                     this.disabled=false;
-                                    this.innerHTML='<i class=\"feather icon-send mr-1\"></i> Transfer Sekarang';
+                                    this.innerHTML='<i class=\'feather icon-send mr-1\'></i> Transfer Sekarang';
                                 }
                             }).catch(()=>{
                                 toastr.error('Gagal, coba lagi.');
                                 this.disabled=false;
-                                this.innerHTML='<i class=\"feather icon-send mr-1\"></i> Transfer Sekarang';
+                                this.innerHTML='<i class=\'feather icon-send mr-1\'></i> Transfer Sekarang';
                             })">
                         <i class="feather icon-send mr-1"></i> Transfer Sekarang
                     </button>

@@ -1,11 +1,12 @@
 <?php
 $typeLabels = [
-    'idea'    => ['label' => 'Ide Kreatif',      'bg' => 'badge-light-warning',   'border' => '#f59e0b'],
-    'todo'    => ['label' => 'Todolist',          'bg' => 'badge-light-success',   'border' => '#16a34a'],
-    'jobdesk' => ['label' => 'Job Desk',          'bg' => 'badge-light-primary',   'border' => '#3b82f6'],
-    'task'    => ['label' => 'Task',              'bg' => 'badge-light-info',      'border' => '#0ea5e9'],
-    'note'    => ['label' => 'Catatan Dibagikan', 'bg' => 'badge-light-secondary', 'border' => '#6b7280'],
-    'system'  => ['label' => 'Sistem',            'bg' => 'badge-light-danger',    'border' => '#ef4444'],
+    'idea'         => ['label' => 'Ide Kreatif',      'bg' => 'badge-light-warning',   'border' => '#f59e0b'],
+    'todo'         => ['label' => 'Todolist',          'bg' => 'badge-light-success',   'border' => '#16a34a'],
+    'jobdesk'      => ['label' => 'Job Desk',          'bg' => 'badge-light-primary',   'border' => '#3b82f6'],
+    'task'         => ['label' => 'Task',              'bg' => 'badge-light-info',      'border' => '#0ea5e9'],
+    'note'         => ['label' => 'Catatan Dibagikan', 'bg' => 'badge-light-secondary', 'border' => '#6b7280'],
+    'system'       => ['label' => 'Sistem',            'bg' => 'badge-light-danger',    'border' => '#ef4444'],
+    'staff_action' => ['label' => 'Aktivitas Staff',   'bg' => 'badge-light-warning',   'border' => '#f59e0b'],
 ];
 $activeFilter = $_GET['type'] ?? 'all';
 ?>

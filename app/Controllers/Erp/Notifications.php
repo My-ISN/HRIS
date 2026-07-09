@@ -61,104 +61,179 @@ class Notifications extends BaseController
 
         $items = [];
 
-        // 1. Creative Idea APPROVED (milik staff ini)
-        try {
-            $rows = $db->query("
-                SELECT c.complaint_id, c.title, c.created_at
-                FROM ci_complaints c
-                WHERE c.company_id = ? AND c.status = 1 AND c.complaint_from = ?
-                ORDER BY c.created_at DESC LIMIT 5
-            ", [$cid, $uid])->getResultArray();
-            foreach ($rows as $r) {
-                $items[] = ['type'=>'idea','icon'=>'💡','title'=>'Ide Kreatif Disetujui',
-                    'message'=>'"'.($r['title'] ?? '').'" telah disetujui',
-                    'date'=>$r['created_at'],'url'=>site_url('erp/creative-ideas')];
+        // Check if user is superadmin
+        $is_superadmin = ($user_info['user_type'] === 'super_user');
+        if ($user_info['user_type'] === 'staff') {
+            $role = $db->table('ci_staff_roles')->where('role_id', $user_info['user_role_id'])->get()->getRow();
+            if ($role && strtolower($role->role_name) === 'super admin') {
+                $is_superadmin = true;
             }
-        } catch (\Throwable $e) { log_message('error','notif idea: '.$e->getMessage()); }
+        }
 
-        // 2. Todolist belum selesai milik staff ini
-        try {
-            $rows = $db->query("
-                SELECT description, created_at FROM ci_todo_items
-                WHERE user_id = ? AND is_done = 0
-                ORDER BY created_at DESC LIMIT 5
-            ", [$uid])->getResultArray();
-            foreach ($rows as $r) {
-                $items[] = ['type'=>'todo','icon'=>'✅','title'=>'Todolist Baru',
-                    'message'=>substr($r['description'],0,80),
-                    'date'=>$r['created_at'],'url'=>site_url('erp/todo')];
-            }
-        } catch (\Throwable $e) { log_message('error','notif todo: '.$e->getMessage()); }
+        if ($is_superadmin) {
+            // 1. Staff action logs
+            try {
+                $rows = $db->query("
+                    SELECT l.id, l.action, l.description, l.created_at, u.first_name, u.last_name, u.profile_photo
+                    FROM ci_user_activity_logs l
+                    JOIN ci_erp_users u ON u.user_id = l.user_id
+                    WHERE u.user_type = 'staff'
+                    ORDER BY l.created_at DESC LIMIT ?
+                ", [$limit])->getResultArray();
+                foreach ($rows as $r) {
+                    $staff_name = trim(($r['first_name'] ?? '') . ' ' . ($r['last_name'] ?? ''));
+                    
+                    $pfp = trim($r['profile_photo'] ?? '');
+                    $fallback = 'https://ui-avatars.com/api/?name=' . urlencode($staff_name) . '&background=6366f1&color=fff&rounded=true';
+                    $avatar_url = $fallback;
+                    
+                    if (!empty($pfp) && $pfp !== 'default.png') {
+                        if (stripos($pfp, 'http') === 0) {
+                            $avatar_url = $pfp;
+                        } else {
+                            if (file_exists(FCPATH . 'uploads/users/thumb/' . $pfp)) {
+                                $avatar_url = base_url('uploads/users/thumb/' . $pfp);
+                            } else if (file_exists(FCPATH . 'uploads/users/' . $pfp)) {
+                                $avatar_url = base_url('uploads/users/' . $pfp);
+                            }
+                        }
+                    }
+                    
+                    $icon_html = '<img src="' . $avatar_url . '" style="width: 28px; height: 28px; border-radius: 50%; object-fit: cover; vertical-align: middle;" alt="Avatar">';
 
-        // 3. Job Desk sesuai designation
-        try {
-            $desig_id = null;
-            if ($user_info['user_type'] === 'staff') {
-                $sd = $db->table('ci_erp_users_details')->where('user_id',$uid)->get()->getRowArray();
-                $desig_id = $sd['designation_id'] ?? null;
+                    $items[] = [
+                        'type' => 'staff_action',
+                        'icon' => $icon_html,
+                        'title' => $r['action'] ?? 'Aksi Staff',
+                        'message' => $staff_name . ': ' . ($r['description'] ?? ''),
+                        'date' => $r['created_at'],
+                        'url' => site_url('erp/userlogs')
+                    ];
+                }
+            } catch (\Throwable $e) { 
+                log_message('error', 'notif staff action: ' . $e->getMessage()); 
             }
-            $qWhere = $desig_id ? "company_id = ? AND designation_id = ?" : "company_id = ?";
-            $qParams = $desig_id ? [$cid, $desig_id] : [$cid];
-            $rows = $db->query("
-                SELECT event_title, COALESCE(created_at, event_date) as date_val
-                FROM ci_events WHERE $qWhere
-                ORDER BY date_val DESC LIMIT 5
-            ", $qParams)->getResultArray();
-            foreach ($rows as $r) {
-                $items[] = ['type'=>'jobdesk','icon'=>'📋','title'=>'Job Desk Baru',
-                    'message'=>$r['event_title'],
-                    'date'=>$r['date_val'],'url'=>site_url('erp/estimates')];
-            }
-        } catch (\Throwable $e) { log_message('error','notif jobdesk: '.$e->getMessage()); }
 
-        // 4. Task di-assign ke staff ini
-        try {
-            $rows = $db->query("
-                SELECT t.task_name, t.created_at, u.first_name, u.last_name
-                FROM ci_tasks t
-                LEFT JOIN ci_erp_users u ON u.user_id = t.created_by
-                WHERE t.company_id = ? AND t.assigned_to = ?
-                ORDER BY t.created_at DESC LIMIT 5
-            ", [$cid, $uid])->getResultArray();
-            foreach ($rows as $r) {
-                $by = trim(($r['first_name']??'').' '.($r['last_name']??''));
-                $items[] = ['type'=>'task','icon'=>'🎯','title'=>'Task Ditugaskan',
-                    'message'=>'"'.$r['task_name'].'"'.($by?' oleh '.$by:''),
-                    'date'=>$r['created_at'],'url'=>site_url('erp/projects')];
+            // 2. System notifications (global)
+            try {
+                $rows = $db->query("
+                    SELECT subject, description, created_at FROM ci_notifications
+                    WHERE (company_id = 0 OR company_id IS NULL)
+                    ORDER BY created_at DESC LIMIT 5
+                ")->getResultArray();
+                foreach ($rows as $r) {
+                    $items[] = [
+                        'type' => 'system',
+                        'icon' => '🔔',
+                        'title' => $r['subject'],
+                        'message' => substr(strip_tags($r['description']), 0, 80),
+                        'date' => $r['created_at'],
+                        'url' => '#'
+                    ];
+                }
+            } catch (\Throwable $e) { 
+                log_message('error', 'notif system: ' . $e->getMessage()); 
             }
-        } catch (\Throwable $e) { log_message('error','notif task: '.$e->getMessage()); }
+        } else {
+            // 1. Creative Idea APPROVED (milik staff ini)
+            try {
+                $rows = $db->query("
+                    SELECT c.complaint_id, c.title, c.created_at
+                    FROM ci_complaints c
+                    WHERE c.company_id = ? AND c.status = 1 AND c.complaint_from = ?
+                    ORDER BY c.created_at DESC LIMIT 5
+                ", [$cid, $uid])->getResultArray();
+                foreach ($rows as $r) {
+                    $items[] = ['type'=>'idea','icon'=>'💡','title'=>'Ide Kreatif Disetujui',
+                        'message'=>'"'.($r['title'] ?? '').'" telah disetujui',
+                        'date'=>$r['created_at'],'url'=>site_url('erp/creative-ideas')];
+                }
+            } catch (\Throwable $e) { log_message('error','notif idea: '.$e->getMessage()); }
 
-        // 5. Notes dibagikan ke staff ini
-        try {
-            $rows = $db->query("
-                SELECT n.title, ns.created_at, u.first_name, u.last_name
-                FROM ci_note_share ns
-                JOIN ci_notes n ON n.note_id = ns.note_id
-                LEFT JOIN ci_erp_users u ON u.user_id = ns.shared_by
-                WHERE ns.user_id = ?
-                ORDER BY ns.created_at DESC LIMIT 5
-            ", [$uid])->getResultArray();
-            foreach ($rows as $r) {
-                $by = trim(($r['first_name']??'').' '.($r['last_name']??''));
-                $items[] = ['type'=>'note','icon'=>'📝','title'=>'Catatan Dibagikan',
-                    'message'=>'"'.($r['title']??'').'"'.($by?' dari '.$by:''),
-                    'date'=>$r['created_at'],'url'=>site_url('erp/notes')];
-            }
-        } catch (\Throwable $e) { log_message('error','notif note: '.$e->getMessage()); }
+            // 2. Todolist belum selesai milik staff ini
+            try {
+                $rows = $db->query("
+                    SELECT description, created_at FROM ci_todo_items
+                    WHERE user_id = ? AND is_done = 0
+                    ORDER BY created_at DESC LIMIT 5
+                ", [$uid])->getResultArray();
+                foreach ($rows as $r) {
+                    $items[] = ['type'=>'todo','icon'=>'✅','title'=>'Todolist Baru',
+                        'message'=>substr($r['description'],0,80),
+                        'date'=>$r['created_at'],'url'=>site_url('erp/todo')];
+                }
+            } catch (\Throwable $e) { log_message('error','notif todo: '.$e->getMessage()); }
 
-        // 6. Notifikasi sistem
-        try {
-            $rows = $db->query("
-                SELECT subject, description, created_at FROM ci_notifications
-                WHERE company_id = ? AND (employee_id IS NULL OR employee_id = ?)
-                ORDER BY created_at DESC LIMIT 5
-            ", [$cid, $uid])->getResultArray();
-            foreach ($rows as $r) {
-                $items[] = ['type'=>'system','icon'=>'🔔','title'=>$r['subject'],
-                    'message'=>substr(strip_tags($r['description']),0,80),
-                    'date'=>$r['created_at'],'url'=>'#'];
-            }
-        } catch (\Throwable $e) { log_message('error','notif system: '.$e->getMessage()); }
+            // 3. Job Desk sesuai designation
+            try {
+                $desig_id = null;
+                if ($user_info['user_type'] === 'staff') {
+                    $sd = $db->table('ci_erp_users_details')->where('user_id',$uid)->get()->getRowArray();
+                    $desig_id = $sd['designation_id'] ?? null;
+                }
+                $qWhere = $desig_id ? "company_id = ? AND designation_id = ?" : "company_id = ?";
+                $qParams = $desig_id ? [$cid, $desig_id] : [$cid];
+                $rows = $db->query("
+                    SELECT event_title, COALESCE(created_at, event_date) as date_val
+                    FROM ci_events WHERE $qWhere
+                    ORDER BY date_val DESC LIMIT 5
+                ", $qParams)->getResultArray();
+                foreach ($rows as $r) {
+                    $items[] = ['type'=>'jobdesk','icon'=>'📋','title'=>'Job Desk Baru',
+                        'message'=>$r['event_title'],
+                        'date'=>$r['date_val'],'url'=>site_url('erp/estimates')];
+                }
+            } catch (\Throwable $e) { log_message('error','notif jobdesk: '.$e->getMessage()); }
+
+            // 4. Task di-assign ke staff ini
+            try {
+                $rows = $db->query("
+                    SELECT t.task_name, t.created_at, u.first_name, u.last_name
+                    FROM ci_tasks t
+                    LEFT JOIN ci_erp_users u ON u.user_id = t.created_by
+                    WHERE t.company_id = ? AND t.assigned_to = ?
+                    ORDER BY t.created_at DESC LIMIT 5
+                ", [$cid, $uid])->getResultArray();
+                foreach ($rows as $r) {
+                    $by = trim(($r['first_name']??'').' '.($r['last_name']??''));
+                    $items[] = ['type'=>'task','icon'=>'🎯','title'=>'Task Ditugaskan',
+                        'message'=>'"'.$r['task_name'].'"'.($by?' oleh '.$by:''),
+                        'date'=>$r['created_at'],'url'=>site_url('erp/projects')];
+                }
+            } catch (\Throwable $e) { log_message('error','notif task: '.$e->getMessage()); }
+
+            // 5. Notes dibagikan ke staff ini
+            try {
+                $rows = $db->query("
+                    SELECT n.title, ns.created_at, u.first_name, u.last_name
+                    FROM ci_note_share ns
+                    JOIN ci_notes n ON n.note_id = ns.note_id
+                    LEFT JOIN ci_erp_users u ON u.user_id = ns.shared_by
+                    WHERE ns.user_id = ?
+                    ORDER BY ns.created_at DESC LIMIT 5
+                ", [$uid])->getResultArray();
+                foreach ($rows as $r) {
+                    $by = trim(($r['first_name']??'').' '.($r['last_name']??''));
+                    $items[] = ['type'=>'note','icon'=>'📝','title'=>'Catatan Dibagikan',
+                        'message'=>'"'.($r['title']??'').'"'.($by?' dari '.$by:''),
+                        'date'=>$r['created_at'],'url'=>site_url('erp/notes')];
+                }
+            } catch (\Throwable $e) { log_message('error','notif note: '.$e->getMessage()); }
+
+            // 6. Notifikasi sistem
+            try {
+                $rows = $db->query("
+                    SELECT subject, description, created_at FROM ci_notifications
+                    WHERE company_id = ? AND (employee_id IS NULL OR employee_id = ?)
+                    ORDER BY created_at DESC LIMIT 5
+                ", [$cid, $uid])->getResultArray();
+                foreach ($rows as $r) {
+                    $items[] = ['type'=>'system','icon'=>'🔔','title'=>$r['subject'],
+                        'message'=>substr(strip_tags($r['description']),0,80),
+                        'date'=>$r['created_at'],'url'=>'#'];
+                }
+            } catch (\Throwable $e) { log_message('error','notif system: '.$e->getMessage()); }
+        }
 
         // Sort by date DESC
         usort($items, fn($a,$b) => strtotime($b['date']) <=> strtotime($a['date']));
