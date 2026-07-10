@@ -9516,4 +9516,28 @@ INSTRUKSI PENTING:
         }
     }
 
+    public function get_laptop_unit_by_barcode()
+    {
+        try {
+            $barcode = $this->request->getVar('barcode');
+            if (!$barcode) {
+                return $this->respond(['status' => false, 'message' => 'Missing barcode'], 400);
+            }
+
+            $db = \Config\Database::connect();
+            $unit = $db->table('ci_laptop_units u')
+                ->select('u.barcode, u.serial_number, u.kondisi, u.status, p.nama_laptop, p.kode_laptop')
+                ->join('mas_laptop p', 'u.laptop_id = p.id', 'left')
+                ->where('u.barcode', $barcode)
+                ->get()->getRowArray();
+
+            if ($unit) {
+                return $this->respond(['status' => true, 'data' => $unit]);
+            } else {
+                return $this->respond(['status' => false, 'message' => 'Laptop tidak ditemukan']);
+            }
+        } catch (\Throwable $e) {
+            return $this->respond(['status' => false, 'message' => $e->getMessage()], 500);
+        }
+    }
 }

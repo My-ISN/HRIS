@@ -1150,6 +1150,7 @@ $routes->group('mobileapi', ['filter' => 'mobile_maintenance'], function ($route
 
 	// Rental Plan Barcode Scan Update
 	$routes->post('update_rental_barcode', 'MobileApi::update_rental_barcode');
+	$routes->get('get_laptop_unit_by_barcode', 'MobileApi::get_laptop_unit_by_barcode');
 }); // ── END OF MOBILE API ROUTES ──────────────────────────────────────────────────
 
 
