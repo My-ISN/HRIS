@@ -323,7 +323,7 @@ $field_id = $request->getGet('field_id'); // Ensure this variable exists
       }
 
       // net salary
-      $inet_salary = $ibasic_salary + $allowance_amount + $commissions_amount + $other_payments_amount + $advance_salary + $loan - $statutory_deductions_amount - $optional_deductions_amount - $potongan_absensi_total;
+      $inet_salary = $ibasic_salary + $allowance_amount + $commissions_amount + $other_payments_amount - $advance_salary - $loan - $statutory_deductions_amount - $optional_deductions_amount - $potongan_absensi_total;
 
       // helper kecil untuk format menit -> "Xj Ym"
       if (!function_exists('format_menit_ke_jam')) {

@@ -872,6 +872,81 @@ class Payroll extends BaseController {
 					'created_at' => date('d-m-Y h:i:s')
 				];
 				$AdvancesalaryModel = new AdvancesalaryModel();
+				
+				// Get old status to prevent duplicate Flip transfer
+				$oldRecord = $AdvancesalaryModel->find($id);
+				$wasApproved = ($oldRecord && (int)$oldRecord['status'] === 1);
+				
+				if ($status == 1 && !$wasApproved) {
+					// Fetch employee details from ci_staff_details
+					$StaffdetailsModel = new \App\Models\StaffdetailsModel();
+					$staff_detail = $StaffdetailsModel->where('user_id', $staff_id)->first();
+					
+					if (!$staff_detail || empty($staff_detail['account_number']) || empty($staff_detail['bank_name'])) {
+						$Return['error'] = 'Gagal: Data rekening bank karyawan belum lengkap di profil mereka.';
+						$this->output($Return);
+						exit;
+					}
+
+					// Get staff name
+					$staff_user = $UsersModel->where('user_id', $staff_id)->first();
+					$staff_name = $staff_user ? ($staff_user['first_name'] . ' ' . $staff_user['last_name']) : 'Karyawan';
+
+					$FlipService = new \App\Libraries\FlipService();
+					$bank_code = $FlipService->getBankCode($staff_detail['bank_name']);
+					if (!$bank_code) {
+						$Return['error'] = 'Gagal: Bank "' . $staff_detail['bank_name'] . '" tidak dikenali oleh Flip.';
+						$this->output($Return);
+						exit;
+					}
+
+					$account_number = preg_replace('/[^0-9]/', '', $staff_detail['account_number']);
+					$remark = 'Kasbon ' . substr($staff_name, 0, 10);
+
+					// Call Flip API to disburse
+					$flipResponse = $FlipService->createDisbursement($bank_code, $account_number, $advance_amount, $remark);
+
+					if (!$flipResponse || !isset($flipResponse->id)) {
+						$msg = 'Gagal transfer via Flip.';
+						if (isset($flipResponse->errors)) {
+							$msg .= ' ' . json_encode($flipResponse->errors);
+						}
+						$Return['error'] = $msg;
+						$this->output($Return);
+						exit;
+					}
+
+					// Check if Flip response status is FAILED or CANCELLED
+					$flipStatus = isset($flipResponse->status) ? strtoupper($flipResponse->status) : '';
+					if ($flipStatus === 'FAILED' || $flipStatus === 'CANCELLED') {
+						$reason = $flipResponse->reason ?? 'Transfer gagal di Flip';
+						$friendlyMsg = $reason;
+						if ($reason === 'RECIPIENT_ACCOUNT_NOT_FOUND' || $reason === 'INVALID_RECIPIENT_ACCOUNT') {
+							$friendlyMsg = 'Nomor rekening tidak ditemukan atau salah';
+						} elseif ($reason === 'INSUFFICIENT_BALANCE') {
+							$friendlyMsg = 'Saldo Flip tidak mencukupi';
+						} elseif ($reason === 'INVALID_RECIPIENT_CHARACTERS') {
+							$friendlyMsg = 'Nama rekening mengandung karakter tidak valid';
+						}
+						$Return['error'] = 'Transfer gagal: ' . $friendlyMsg . ' (' . $reason . ')';
+						$this->output($Return);
+						exit;
+					}
+
+					// Log activity
+					try {
+						$db = \Config\Database::connect();
+						$db->table('ci_user_activity_logs')->insert([
+							'user_id'     => $usession['sup_user_id'] ?? 0,
+							'action'      => 'APPROVE_ADVANCE_SALARY',
+							'table_name'  => 'ci_advance_salary',
+							'record_id'   => $id,
+							'description' => "Kasbon sebesar Rp " . number_format($advance_amount, 0, ',', '.') . " disetujui dan ditransfer ke {$staff_detail['bank_name']} - {$account_number} a.n. {$staff_name} | Flip ID: {$flipResponse->id}",
+							'created_at'  => date('Y-m-d H:i:s'),
+						]);
+					} catch (\Throwable $e) {}
+				}
+
 				$result = $AdvancesalaryModel->update($id,$data);	
 				$Return['csrf_hash'] = csrf_hash();	
 				if ($result == TRUE) {

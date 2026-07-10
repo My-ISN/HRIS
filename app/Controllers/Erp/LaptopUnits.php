@@ -45,6 +45,19 @@ class LaptopUnits extends BaseController
 
         // Load all product models from mas_laptop to populate select dropdown
         $data['products'] = $ProductsModel->orderBy('nama_laptop', 'ASC')->findAll();
+
+        // Synchronize mas_laptop stock with ci_laptop_units available count
+        $db = \Config\Database::connect();
+        $all_laptops = $db->table('mas_laptop')->get()->getResultArray();
+        foreach ($all_laptops as $lp) {
+            $count = $db->table('ci_laptop_units')
+                ->where('laptop_id', $lp['id'])
+                ->where('status', 'Tersedia')
+                ->countAllResults();
+            $db->table('mas_laptop')
+                ->where('id', $lp['id'])
+                ->update(['stok' => $count]);
+        }
         
         $data['subview'] = view('erp/inventory/key_laptop_units', $data);
         return view('erp/layout/layout_main', $data);
@@ -255,6 +268,13 @@ class LaptopUnits extends BaseController
                 $Return['csrf_hash'] = csrf_hash();
                 if ($result) {
                     $Return['result'] = "Unit Laptop berhasil ditambahkan.";
+                    // Sync stock
+                    $db = \Config\Database::connect();
+                    $count = $db->table('ci_laptop_units')
+                        ->where('laptop_id', $laptop_id)
+                        ->where('status', 'Tersedia')
+                        ->countAllResults();
+                    $db->table('mas_laptop')->where('id', $laptop_id)->update(['stok' => $count]);
                 } else {
                     $Return['error'] = lang('Main.xin_error_msg');
                 }
@@ -355,6 +375,8 @@ class LaptopUnits extends BaseController
                 $catatan = $this->request->getPost('catatan', FILTER_SANITIZE_FULL_SPECIAL_CHARS);
 
                 $LaptopUnitsModel = new LaptopUnitsModel();
+                $oldUnit = $LaptopUnitsModel->find($id);
+                $oldLaptopId = $oldUnit ? $oldUnit['laptop_id'] : null;
 
                 // Manual unique check for barcode excluding current ID
                 $check = $LaptopUnitsModel->where('barcode', $barcode)->where('id !=', $id)->first();
@@ -378,6 +400,23 @@ class LaptopUnits extends BaseController
                 $Return['csrf_hash'] = csrf_hash();
                 if ($result) {
                     $Return['result'] = "Unit Laptop berhasil diperbarui.";
+                    
+                    // Sync stock for current laptop_id
+                    $db = \Config\Database::connect();
+                    $countCurrent = $db->table('ci_laptop_units')
+                        ->where('laptop_id', $laptop_id)
+                        ->where('status', 'Tersedia')
+                        ->countAllResults();
+                    $db->table('mas_laptop')->where('id', $laptop_id)->update(['stok' => $countCurrent]);
+
+                    // Sync stock for old laptop_id if it was different
+                    if ($oldLaptopId && $oldLaptopId != $laptop_id) {
+                        $countOld = $db->table('ci_laptop_units')
+                            ->where('laptop_id', $oldLaptopId)
+                            ->where('status', 'Tersedia')
+                            ->countAllResults();
+                        $db->table('mas_laptop')->where('id', $oldLaptopId)->update(['stok' => $countOld]);
+                    }
                 } else {
                     $Return['error'] = lang('Main.xin_error_msg');
                 }
@@ -407,11 +446,24 @@ class LaptopUnits extends BaseController
             $id = udecode($this->request->getPost('_token', FILTER_SANITIZE_FULL_SPECIAL_CHARS));
             $LaptopUnitsModel = new LaptopUnitsModel();
             
+            // Get old unit for stock syncing
+            $unit = $LaptopUnitsModel->find($id);
+            $laptop_id = $unit ? $unit['laptop_id'] : null;
+
             $result = $LaptopUnitsModel->delete($id);
             $Return['csrf_hash'] = csrf_hash();
             
             if ($result) {
                 $Return['result'] = "Unit Laptop berhasil dihapus.";
+                if ($laptop_id) {
+                    // Sync stock
+                    $db = \Config\Database::connect();
+                    $count = $db->table('ci_laptop_units')
+                        ->where('laptop_id', $laptop_id)
+                        ->where('status', 'Tersedia')
+                        ->countAllResults();
+                    $db->table('mas_laptop')->where('id', $laptop_id)->update(['stok' => $count]);
+                }
             } else {
                 $Return['error'] = lang('Main.xin_error_msg');
             }

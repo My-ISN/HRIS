@@ -903,6 +903,30 @@
             ]);
         }
 
+        // Cek status disbursement dari Flip
+        $flipStatus = isset($flipResponse->status) ? strtoupper($flipResponse->status) : '';
+        if ($flipStatus === 'FAILED' || $flipStatus === 'CANCELLED') {
+            $reason = $flipResponse->reason ?? 'Transfer gagal di Flip';
+            $friendlyMsg = $reason;
+            if ($reason === 'RECIPIENT_ACCOUNT_NOT_FOUND' || $reason === 'INVALID_RECIPIENT_ACCOUNT') {
+                $friendlyMsg = 'Nomor rekening tidak ditemukan atau salah';
+            } elseif ($reason === 'INSUFFICIENT_BALANCE') {
+                $friendlyMsg = 'Saldo Flip tidak mencukupi';
+            } elseif ($reason === 'INVALID_RECIPIENT_CHARACTERS') {
+                $friendlyMsg = 'Nama rekening mengandung karakter tidak valid';
+            }
+            
+            return $this->response->setJSON([
+                'success'      => false,
+                'message'      => 'Transfer gagal: ' . $friendlyMsg . ' (' . $reason . ')',
+                'flip_raw'     => $rawResponse,
+                'bank_code'    => $bankCode,
+                'base_url'     => $baseUrl,
+                'endpoint'     => $usedEndpoint,
+                'amount'       => $depositAmount,
+            ]);
+        }
+
         // Log ke userlog
         try {
             $db->table('ci_user_activity_logs')->insert([
