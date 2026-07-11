@@ -582,7 +582,7 @@ $setup_modules = unserialize($xin_com_system['setup_modules']);
                             data-toggle="dropdown"
                             aria-haspopup="true"
                             aria-expanded="false"
-                            title="<?= lang('Dashboard.dashboard_helpdesk'); ?>">
+                            title="<?= lang('Main.xin_notifications'); ?>">
 
                             <i data-feather="bell"></i>
                             <span class="badge badge-danger badge-pill unread-badge" id="unreadTickets"></span>
@@ -701,40 +701,31 @@ $setup_modules = unserialize($xin_com_system['setup_modules']);
                     </li>
                 <?php } ?>
 
-                <?php if (in_array('coin', staff_role_resource())) { ?>
 
-                    <li class="pc-h-item dropdown">
-                        <a class="pc-head-link arrow-none mr-0 position-relative dropdown-toggle"
-                            href="#"
-                            id="coinsDropdown"
-                            data-toggle="dropdown"
-                            aria-haspopup="true"
-                            aria-expanded="false"
+
+                <?php if (in_array('coin', staff_role_resource()) || $user['user_type'] == 'company') { ?>
+                    <li class="pc-h-item">
+                        <a class="pc-head-link arrow-none mr-0"
+                            href="<?= site_url('erp/view_coins'); ?>"
                             title="Your Coins">
-
-                            <i class="fas fa-coins"></i>
+                            <i class="fas fa-coins text-white"></i>
+                            <span class="ml-2 font-weight-bold text-white"><?= esc($userCoins) ?></span>
                         </a>
-
-                        <div class="dropdown-menu dropdown-menu-right pc-h-dropdown" aria-labelledby="coinsDropdown" style="min-width: 130px; max-width: 100vw; padding-bottom: 0;">
-                            <h6 class="dropdown-header text-dark">Your Coins</h6>
-                            <div class="px-3 text-center">
-                                <h5><?= esc($userCoins) ?> Coins</h5>
-                            </div>
-                        </div>
                     </li>
                 <?php } ?>
 
                 <?php if (in_array('complaint1', staff_role_resource()) || $user['user_type'] == 'company') { ?>
                     <li class="pc-h-item">
                         <a class="pc-head-link arrow-none mr-0"
-                            href="#"
-                            title="Your creative ideas"
-                            style="cursor: default;">
-                            <i class="fas fa-lightbulb text-warning"></i>
-                            <span class="ml-2 font-weight-bold"><?= $approvedIdeasCount; ?></span>
+                            href="<?= site_url('erp/creative-ideas'); ?>"
+                            title="Your creative ideas">
+                            <i class="fas fa-lightbulb text-white"></i>
+                            <span class="ml-2 font-weight-bold text-white"><?= $approvedIdeasCount; ?></span>
                         </a>
                     </li>
                 <?php } ?>
+
+
 
                 <li class="dropdown pc-h-item">
                     <a class="pc-head-link dropdown-toggle arrow-none mr-0" data-toggle="dropdown" href="#" role="button" aria-haspopup="false" aria-expanded="false">

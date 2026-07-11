@@ -275,13 +275,17 @@ $currency = $xin_system['default_currency'] ?? 'IDR';
 
             <!-- Absensi Hari Ini -->
             <div style="background:#f8fafc;border-radius:10px;padding:10px 8px 6px;margin-bottom:8px;border:1px solid #e2e8f0">
-              <div style="font-size:10px;font-weight:700;color:#64748b;letter-spacing:1px;margin-bottom:6px;text-align:center">📅 ABSENSI HARI INI — <?= date('d M Y') ?></div>
+              <div style="font-size:10px;font-weight:700;color:#64748b;letter-spacing:1px;margin-bottom:6px;text-align:center">
+                <i class="fas fa-calendar-day mr-1" style="color:#5c6bc0;"></i> ABSENSI HARI INI — <?= date('d M Y') ?>
+              </div>
 
               <!-- Baris 1: Clock In & Status -->
               <div class="row text-center mb-1" style="margin:0">
                 <div class="col-6 px-1">
                   <div style="background:#fff;border-radius:8px;padding:8px 4px;border:1px solid #bbf7d0">
-                    <div style="font-size:10px;color:#6b7280;font-weight:600">🟢 MASUK</div>
+                    <div style="font-size:10px;color:#6b7280;font-weight:600">
+                      <i class="fas fa-sign-in-alt mr-1" style="color:#2ecc71;"></i> MASUK
+                    </div>
                     <?php if ($clock_in_time): ?>
                       <div style="font-size:22px;font-weight:700;color:#16a34a;line-height:1.2"><?= $clock_in_time ?></div>
                       <div style="font-size:9px;color:#16a34a">✓ Tercatat</div>
@@ -293,7 +297,9 @@ $currency = $xin_system['default_currency'] ?? 'IDR';
                 </div>
                 <div class="col-6 px-1">
                   <div style="background:#fff;border-radius:8px;padding:8px 4px;border:1px solid #fde68a">
-                    <div style="font-size:10px;color:#6b7280;font-weight:600">🔴 PULANG</div>
+                    <div style="font-size:10px;color:#6b7280;font-weight:600">
+                      <i class="fas fa-sign-out-alt mr-1" style="color:#e74c3c;"></i> PULANG
+                    </div>
                     <?php if ($clock_out_time): ?>
                       <div style="font-size:22px;font-weight:700;color:#dc2626;line-height:1.2"><?= $clock_out_time ?></div>
                       <div style="font-size:9px;color:#dc2626">✓ Tercatat</div>
@@ -309,7 +315,9 @@ $currency = $xin_system['default_currency'] ?? 'IDR';
               <div class="row text-center" style="margin:0">
                 <div class="col-6 px-1">
                   <div style="background:#fff;border-radius:8px;padding:8px 4px;border:1px solid #fde68a">
-                    <div style="font-size:11px;color:#6b7280;font-weight:600">☕ ISTIRAHAT</div>
+                    <div style="font-size:11px;color:#6b7280;font-weight:600">
+                      <i class="fas fa-coffee mr-1" style="color:#f39c12;"></i> ISTIRAHAT
+                    </div>
                     <?php if ($break_out_time): ?>
                       <div style="font-size:22px;font-weight:700;color:#d97706;line-height:1.2"><?= $break_out_time ?></div>
                       <div style="font-size:10px;color:#d97706">✓ Tercatat</div>
@@ -321,7 +329,9 @@ $currency = $xin_system['default_currency'] ?? 'IDR';
                 </div>
                 <div class="col-6 px-1">
                   <div style="background:#fff;border-radius:8px;padding:8px 4px;border:1px solid #bfdbfe">
-                    <div style="font-size:11px;color:#6b7280;font-weight:600">🔙 KEMBALI</div>
+                    <div style="font-size:11px;color:#6b7280;font-weight:600">
+                      <i class="fas fa-undo-alt mr-1" style="color:#3498db;"></i> KEMBALI
+                    </div>
                     <?php if ($break_in_time): ?>
                       <div style="font-size:22px;font-weight:700;color:#2563eb;line-height:1.2"><?= $break_in_time ?></div>
                       <div style="font-size:10px;color:#2563eb">✓ Tercatat</div>
@@ -337,7 +347,9 @@ $currency = $xin_system['default_currency'] ?? 'IDR';
 
             <!-- Rekap Bulanan -->
             <div style="background:#f8fafc;border-radius:10px;padding:10px 8px 6px;border:1px solid #e2e8f0">
-              <div style="font-size:10px;font-weight:700;color:#64748b;letter-spacing:1px;margin-bottom:6px;text-align:center">📊 REKAP BULAN <?= strtoupper(date('F Y')) ?></div>
+              <div style="font-size:10px;font-weight:700;color:#64748b;letter-spacing:1px;margin-bottom:6px;text-align:center">
+                <i class="fas fa-chart-bar mr-1" style="color:#9c27b0;"></i> REKAP BULAN <?= strtoupper(date('F Y')) ?>
+              </div>
               <div class="row text-center" style="margin:0">
                 <div class="col-4 px-1">
                   <div style="background:#fff;border-radius:8px;padding:6px 2px;border:1px solid #bbf7d0">
@@ -347,7 +359,9 @@ $currency = $xin_system['default_currency'] ?? 'IDR';
                 </div>
                 <div class="col-4 px-1">
                   <div style="background:#fff;border-radius:8px;padding:6px 4px 6px;border:1px solid #fde68a;text-align:center;">
-                    <div style="font-size:9px;font-weight:700;color:#d97706;letter-spacing:.5px;margin-bottom:4px;">⚠️ TERLAMBAT</div>
+                    <div style="font-size:9px;font-weight:700;color:#d97706;letter-spacing:.5px;margin-bottom:4px;">
+                      <i class="fas fa-exclamation-triangle mr-1" style="color:#f39c12;"></i> TERLAMBAT
+                    </div>
 
                     <!-- Hari Ini -->
                     <div style="background:#fffbeb;border-radius:6px;padding:5px 4px 4px;margin-bottom:4px;">
@@ -360,7 +374,7 @@ $currency = $xin_system['default_currency'] ?? 'IDR';
                           <?php if ($menit_telat_istirahat_hari_ini > 0): ?><span>Istirahat: <?= format_minutes($menit_telat_istirahat_hari_ini) ?></span><?php endif; ?>
                         </div>
                       <?php else: ?>
-                        <div style="font-size:15px;font-weight:800;color:#86efac;line-height:1.2;">✓</div>
+                        <div style="font-size:13px;font-weight:800;color:#16a34a;line-height:1.2;"><i class="fas fa-check-circle"></i></div>
                         <div style="font-size:7.5px;color:#16a34a;font-weight:600;">Tepat Waktu</div>
                       <?php endif; ?>
                     </div>
@@ -377,7 +391,7 @@ $currency = $xin_system['default_currency'] ?? 'IDR';
                           Masuk: <?= format_minutes($menit_telat_masuk_bulan) ?><br>Istirahat: <?= format_minutes($menit_telat_istirahat_bulan) ?>
                         </div>
                       <?php else: ?>
-                        <div style="font-size:15px;font-weight:800;color:#86efac;line-height:1.2;">✓</div>
+                        <div style="font-size:13px;font-weight:800;color:#16a34a;line-height:1.2;"><i class="fas fa-check-circle"></i></div>
                         <div style="font-size:7.5px;color:#16a34a;font-weight:600;">Belum Ada</div>
                       <?php endif; ?>
                     </div>
@@ -401,39 +415,37 @@ $currency = $xin_system['default_currency'] ?? 'IDR';
       <div class="col-xl-12 col-md-12">
         <div class="row">
           <div class="col-sm-6">
-            <div class="card prod-p-card background-pattern">
-              <div class="card-body">
-                <div class="row align-items-center m-b-0">
-                  <div class="col">
-                    <h6 class="m-b-5"><?= lang('Dashboard.xin_overtime_request'); ?></h6>
-                    <h3 class="m-b-0">
-                      <?= staff_overtime_request(); ?>
-                    </h3>
-                  </div>
-                  <div class="col-auto"> <i class="fas fa-money-bill-alt text-primary"></i> </div>
+            <div class="card" style="border-radius:16px; background:#ffffff; border:1.5px solid rgba(239, 83, 80, 0.25); min-height:130px; box-shadow: 0 4px 15px -3px rgba(239, 83, 80, 0.05); height:calc(100% - 24px);">
+              <div class="card-body" style="padding:18px 20px;">
+                <div style="margin-bottom:12px;">
+                  <span style="color:#64748b;font-size:11px;font-weight:700;letter-spacing:0.5px;text-transform:uppercase;"><?= lang('Dashboard.xin_overtime_request'); ?></span>
+                </div>
+                <div style="display:flex;align-items:baseline;gap:6px;margin-top:4px;">
+                  <span style="font-size:32px;font-weight:800;color:#E53935;line-height:1;"><?= staff_overtime_request(); ?></span>
+                  <span style="font-size:13px;color:#EF5350;font-weight:600;">Pengajuan</span>
                 </div>
               </div>
             </div>
           </div>
           <div class="col-sm-6">
-            <div class="card prod-p-card bg-primary background-pattern-white">
-              <div class="card-body">
-                <div class="row align-items-center m-b-0">
-                  <div class="col">
-                    <h6 class="m-b-5 text-white"><?= lang('Dashboard.dashboard_travel_request'); ?></h6>
-                    <h3 class="m-b-0 text-white">
-                      <?= staff_travel_request(); ?>
-                    </h3>
-                  </div>
-                  <div class="col-auto"> <i class="fas fa-database text-white"></i> </div>
+            <div class="card" style="border-radius:16px; background:#ffffff; border:1.5px solid rgba(59, 130, 246, 0.25); min-height:130px; box-shadow: 0 4px 15px -3px rgba(59, 130, 246, 0.05); height:calc(100% - 24px);">
+              <div class="card-body" style="padding:18px 20px;">
+                <div style="margin-bottom:12px;">
+                  <span style="color:#64748b;font-size:11px;font-weight:700;letter-spacing:0.5px;text-transform:uppercase;"><?= lang('Dashboard.dashboard_travel_request'); ?></span>
+                </div>
+                <div style="display:flex;align-items:baseline;gap:6px;margin-top:4px;">
+                  <span style="font-size:32px;font-weight:800;color:#1D4ED8;line-height:1;"><?= staff_travel_request(); ?></span>
+                  <span style="font-size:13px;color:#3B82F6;font-weight:600;">Pengajuan</span>
                 </div>
               </div>
             </div>
           </div>
         </div>
-        <div class="card">
-          <div class="card-body">
-            <h6><?= lang('Projects.xin_tasks_status'); ?></h6>
+        <div class="card" style="border-radius:16px; border:1.5px solid rgba(99, 102, 241, 0.25); box-shadow: 0 4px 15px -3px rgba(99, 102, 241, 0.05); margin-bottom: 24px;">
+          <div class="card-body" style="padding:20px;">
+            <div style="margin-bottom:16px;">
+              <span style="color:#475569;font-size:13px;font-weight:700;letter-spacing:0.5px;text-transform:uppercase;"><?= lang('Projects.xin_tasks_status'); ?></span>
+            </div>
             <div class="row d-flex justify-content-center align-items-center">
               <div class="col">
                 <div id="staff-task-status-chart"></div>
@@ -443,31 +455,27 @@ $currency = $xin_system['default_currency'] ?? 'IDR';
         </div>
         <div class="row">
           <div class="col-sm-6">
-            <div class="card prod-p-card bg-primary background-pattern-white">
-              <div class="card-body">
-                <div class="row align-items-center m-b-0">
-                  <div class="col">
-                    <h6 class="m-b-5 text-white"><?= lang('Dashboard.dashboard_my_awards'); ?></h6>
-                    <h3 class="m-b-0 text-white">
-                      <?= staff_awards(); ?>
-                    </h3>
-                  </div>
-                  <div class="col-auto"> <i class="fas fa-dollar-sign text-white"></i> </div>
+            <div class="card" style="border-radius:16px; background:#ffffff; border:1.5px solid rgba(99, 102, 241, 0.25); min-height:130px; box-shadow: 0 4px 15px -3px rgba(99, 102, 241, 0.05); height:calc(100% - 24px);">
+              <div class="card-body" style="padding:18px 20px;">
+                <div style="margin-bottom:12px;">
+                  <span style="color:#64748b;font-size:11px;font-weight:700;letter-spacing:0.5px;text-transform:uppercase;"><?= lang('Dashboard.dashboard_my_awards'); ?></span>
+                </div>
+                <div style="display:flex;align-items:baseline;gap:6px;margin-top:4px;">
+                  <span style="font-size:32px;font-weight:800;color:#4f46e5;line-height:1;"><?= staff_awards(); ?></span>
+                  <span style="font-size:13px;color:#6366f1;font-weight:600;">Award</span>
                 </div>
               </div>
             </div>
           </div>
           <div class="col-sm-6">
-            <div class="card prod-p-card background-pattern">
-              <div class="card-body">
-                <div class="row align-items-center m-b-0">
-                  <div class="col">
-                    <h6 class="m-b-5"><?= lang('Dashboard.xin_total_assets'); ?></h6>
-                    <h3 class="m-b-0">
-                      <?= staff_assets(); ?>
-                    </h3>
-                  </div>
-                  <div class="col-auto"> <i class="fas fa-tags text-primary"></i> </div>
+            <div class="card" style="border-radius:16px; background:#ffffff; border:1.5px solid rgba(244, 63, 94, 0.25); min-height:130px; box-shadow: 0 4px 15px -3px rgba(244, 63, 94, 0.05); height:calc(100% - 24px);">
+              <div class="card-body" style="padding:18px 20px;">
+                <div style="margin-bottom:12px;">
+                  <span style="color:#64748b;font-size:11px;font-weight:700;letter-spacing:0.5px;text-transform:uppercase;"><?= lang('Dashboard.xin_total_assets'); ?></span>
+                </div>
+                <div style="display:flex;align-items:baseline;gap:6px;margin-top:4px;">
+                  <span style="font-size:32px;font-weight:800;color:#e11d48;line-height:1;"><?= staff_assets(); ?></span>
+                  <span style="font-size:13px;color:#fb7185;font-weight:600;">Aset</span>
                 </div>
               </div>
             </div>
@@ -475,9 +483,11 @@ $currency = $xin_system['default_currency'] ?? 'IDR';
         </div>
         <div class="row">
           <div class="col-xl-12 col-md-12">
-            <div class="card">
-              <div class="card-body">
-                <h6><?= lang('Dashboard.left_ticket_priority'); ?></h6>
+            <div class="card" style="border-radius:16px; border:1.5px solid rgba(245, 158, 11, 0.25); box-shadow: 0 4px 15px -3px rgba(245, 158, 11, 0.05); margin-bottom: 24px;">
+              <div class="card-body" style="padding:20px;">
+                <div style="margin-bottom:16px;">
+                  <span style="color:#475569;font-size:13px;font-weight:700;letter-spacing:0.5px;text-transform:uppercase;"><?= lang('Dashboard.left_ticket_priority'); ?></span>
+                </div>
                 <div class="row d-flex justify-content-center align-items-center">
                   <div class="col">
                     <div id="staff-ticket-priority-chart"></div>
@@ -711,52 +721,59 @@ $currency = $xin_system['default_currency'] ?? 'IDR';
       $wl_pct = ($wl_target > 0) ? min(100, round(($wl_done / $wl_target) * 100)) : ($wl_done > 0 ? 100 : 0);
       $wl_color = $wl_pct >= 100 ? '#28a745' : ($wl_pct >= 60 ? '#fd7e14' : '#dc3545');
     ?>
-    <div class="card" style="border-radius:12px; border:1px solid <?= $wl_color ?>44; margin-bottom:16px;">
-      <div class="card-body" style="padding:16px 20px;">
-        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
-          <h6 style="margin:0; font-weight:700;">📋 Worklog Bulan <?= date('M Y') ?></h6>
+    <div class="card" style="border-radius:16px; border:1.5px solid <?= $wl_color ?>44; box-shadow: 0 4px 15px -3px rgba(0,0,0,0.02); margin-bottom:24px;">
+      <div class="card-body" style="padding:18px 20px;">
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px;">
+          <h6 style="margin:0; font-weight:700;">
+            <i class="fas fa-clipboard-list mr-2" style="color: <?= $wl_color ?>;"></i>Worklog Bulan <?= date('M Y') ?>
+          </h6>
           <span style="font-weight:800; font-size:18px; color:<?= $wl_color ?>;"><?= $wl_pct ?>%</span>
         </div>
-        <div style="background:#e9ecef; border-radius:99px; height:10px; overflow:hidden; margin-bottom:8px;">
+        <div style="background:#e9ecef; border-radius:99px; height:10px; overflow:hidden; margin-bottom:12px;">
           <div style="width:<?= $wl_pct ?>%; background:<?= $wl_color ?>; height:100%; border-radius:99px; transition:width 0.5s;"></div>
         </div>
         <div style="display:flex; justify-content:space-between; font-size:12px; color:#64748b;">
-          <span>✅ Dikerjakan: <strong style="color:#1e293b;"><?= $wl_done ?></strong></span>
-          <span>🎯 Target: <strong style="color:#1e293b;"><?= $wl_target > 0 ? $wl_target : '—' ?></strong></span>
+          <span><i class="fas fa-check-circle mr-1" style="color: #10b981;"></i> Dikerjakan: <strong style="color:#1e293b;"><?= $wl_done ?></strong></span>
+          <span><i class="fas fa-bullseye mr-1" style="color: #3b82f6;"></i> Target: <strong style="color:#1e293b;"><?= $wl_target > 0 ? $wl_target : '—' ?></strong></span>
           <span style="color:<?= $wl_color ?>; font-weight:600;">
-            <?php if ($wl_pct >= 100): ?>✅ Tercapai!
-            <?php elseif ($wl_target == 0): ?>⚠️ Belum ada target
-            <?php else: ?>🎯 Kurang <?= max(0, $wl_target - $wl_done) ?> lagi
+            <?php if ($wl_pct >= 100): ?>
+              <i class="fas fa-check mr-1" style="color:#10b981;"></i>Tercapai!
+            <?php elseif ($wl_target == 0): ?>
+              <i class="fas fa-info-circle mr-1" style="color:#f59e0b;"></i>Belum ada target
+            <?php else: ?>
+              <i class="fas fa-exclamation-circle mr-1" style="color: #ef4444;"></i>Kurang <?= max(0, $wl_target - $wl_done) ?> lagi
             <?php endif; ?>
           </span>
         </div>
       </div>
     </div>
-    <div class="card">
-      <div class="card-header">
-        <h5><?= lang('Payroll.xin_my_payroll_monthly_report'); ?></h5>
-      </div>
-      <div class="card-body">
-        <div class="row pb-2">
-          <div class="col-auto m-b-10">
-            <h3 class="mb-1">
-              <?= number_to_currency(staff_total_payroll(), $currency, null, 0); ?>
-            </h3>
-            <span><?= lang('Main.xin_total'); ?></span>
+    <div class="card" style="border-radius:16px; border:1.5px solid rgba(16, 185, 129, 0.25); box-shadow: 0 4px 15px -3px rgba(16, 185, 129, 0.05); margin-bottom: 24px;">
+      <div class="card-body" style="padding:20px;">
+        <div style="margin-bottom:16px;">
+          <span style="color:#475569;font-size:13px;font-weight:700;letter-spacing:0.5px;text-transform:uppercase;"><?= lang('Payroll.xin_my_payroll_monthly_report'); ?></span>
+        </div>
+        <div class="row pb-2 mb-3" style="margin:0;">
+          <div class="col-6 px-1">
+            <div style="background:#f0fdf4; border-radius:12px; padding:12px; border:1px solid #bbf7d0;">
+              <div style="font-size:10px; color:#16a34a; font-weight:700; text-transform:uppercase; margin-bottom:4px;"><?= lang('Main.xin_total'); ?></div>
+              <div style="font-size:15px; font-weight:800; color:#15803d; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;"><?= number_to_currency(staff_total_payroll(), $currency, null, 0); ?></div>
+            </div>
           </div>
-          <div class="col-auto m-b-10">
-            <h3 class="mb-1">
-              <?= number_to_currency(staff_payroll_this_month(), $currency, null, 0); ?>
-            </h3>
-            <span><?= lang('Payroll.xin_payroll_this_month'); ?></span>
+          <div class="col-6 px-1">
+            <div style="background:#eff6ff; border-radius:12px; padding:12px; border:1px solid #bfdbfe;">
+              <div style="font-size:10px; color:#2563eb; font-weight:700; text-transform:uppercase; margin-bottom:4px;"><?= lang('Payroll.xin_payroll_this_month'); ?></div>
+              <div style="font-size:15px; font-weight:800; color:#1d4ed8; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;"><?= number_to_currency(staff_payroll_this_month(), $currency, null, 0); ?></div>
+            </div>
           </div>
         </div>
         <div id="staff-payroll-chart"></div>
       </div>
     </div>
-    <div class="card">
-      <div class="card-body">
-        <h6><?= lang('Projects.xin_projects_status'); ?></h6>
+    <div class="card" style="border-radius:16px; border:1.5px solid rgba(16, 185, 129, 0.25); box-shadow: 0 4px 15px -3px rgba(16, 185, 129, 0.05); margin-bottom: 24px;">
+      <div class="card-body" style="padding:20px;">
+        <div style="margin-bottom:16px;">
+          <span style="color:#475569;font-size:13px;font-weight:700;letter-spacing:0.5px;text-transform:uppercase;"><?= lang('Projects.xin_projects_status'); ?></span>
+        </div>
         <div class="row d-flex justify-content-center align-items-center">
           <div class="col">
             <div id="staff-project-status-chart"></div>
@@ -764,47 +781,4 @@ $currency = $xin_system['default_currency'] ?? 'IDR';
         </div>
       </div>
     </div>
-    
-    <div class="card">
-      <div class="card-body">
-        <h6>Work Log Status </h6>
-        <div class="row d-flex justify-content-center align-items-center">
-          <div class="col">
-            <div id="staff-worklog-status-chart"></div>
-          </div>
-        </div>
-      </div>
-    </div>
 </div>
-
-<script>
-document.addEventListener("DOMContentLoaded", function() {
-    var options = {
-        // Pass the PHP variables directly into the JavaScript
-        series: [<?= $finished_worklogs ?>, <?= $pending_worklogs ?>],
-        chart: {
-            width: 380,
-            type: 'pie',
-        },
-        labels: ['Finished', 'Pending'],
-        colors: ['#28a745', '#ffc107'], // Green for Finished, Yellow for Pending
-        dataLabels: {
-            enabled: true
-        },
-        responsive: [{
-            breakpoint: 480,
-            options: {
-                chart: {
-                    width: 200
-                },
-                legend: {
-                    position: 'bottom'
-                }
-            }
-        }]
-    };
-
-    var chart = new ApexCharts(document.querySelector("#staff-worklog-status-chart"), options);
-    chart.render();
-});
-</script>
