@@ -258,7 +258,7 @@ foreach ($income_categories as $idx => $cat) {
 <div class="row mb-3">
   <div class="col-12 text-right text-md-right">
     <button id="toggleMoneyBtn"
-      title="Tampilkan / Sembunyikan Nominal"
+      title="<?= lang('Dashboard.dashboard_show_hide_amount'); ?>"
       style="width:36px;height:36px;padding:0;border-radius:50%;border:1.5px solid #dee2e6;background:transparent;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;transition:all .2s;color:#6c757d"
       onmouseover="this.style.background='#f8f9fa';this.style.borderColor='#adb5bd'"
       onmouseout="this.style.background='transparent';this.style.borderColor='#dee2e6'">
@@ -273,7 +273,7 @@ foreach ($income_categories as $idx => $cat) {
       <div class="card-body">
         <div class="row align-items-center m-b-0">
           <div class="col">
-            <h6 class="m-b-5 text-white">Keuntungan Bersih (Monthly)</h6>
+            <h6 class="m-b-5 text-white"><?= lang('Dashboard.dashboard_net_profit_monthly'); ?></h6>
             <h3 class="m-b-0 text-white toggle-money" data-original="<?= number_to_currency($monthlyNetIncome, $currency, null, 0); ?>">
               <?= number_to_currency($monthlyNetIncome, $currency, null, 0); ?>
             </h3>
@@ -291,7 +291,7 @@ foreach ($income_categories as $idx => $cat) {
       <div class="card-body">
         <div class="row align-items-center m-b-0">
           <div class="col">
-            <h6 class="m-b-5 text-white">Keuntungan Bersih (Yearly)</h6>
+            <h6 class="m-b-5 text-white"><?= lang('Dashboard.dashboard_net_profit_yearly'); ?></h6>
             <h3 class="m-b-0 text-white toggle-money" data-original="<?= number_to_currency($year_total_profit, $currency, null, 0); ?>">
               <?= number_to_currency($year_total_profit, $currency, null, 0); ?>
             </h3>
@@ -354,7 +354,7 @@ foreach ($income_categories as $idx => $cat) {
 <div class="row mb-1">
   <div class="col-12">
     <div style="font-size:11px;font-weight:700;color:#64748b;letter-spacing:1px;margin-bottom:6px;">
-      📂 PENDAPATAN PER KATEGORI — <?= strtoupper(date('F Y')) ?>
+      📂 <?= strtoupper(lang('Dashboard.dashboard_income_by_category')); ?> — <?= strtoupper(date('F Y')) ?>
     </div>
   </div>
   <?php
@@ -373,7 +373,7 @@ foreach ($income_categories as $idx => $cat) {
               <?= number_to_currency((float)$cat['monthly_total'], $currency, null, 0) ?>
             </h4>
             <div style="font-size:10px;color:rgba(255,255,255,.75);margin-top:3px;">
-              Tahun ini: <span class="toggle-money"
+              <?= lang('Dashboard.dashboard_this_year'); ?>: <span class="toggle-money"
                 data-original="<?= number_to_currency((float)$cat['yearly_total'], $currency, null, 0) ?>">
                 <?= number_to_currency((float)$cat['yearly_total'], $currency, null, 0) ?>
               </span>
@@ -394,7 +394,7 @@ foreach ($income_categories as $idx => $cat) {
   <div class="col-12">
     <div class="card">
       <div class="card-header d-flex justify-content-between align-items-center">
-        <h5 class="mb-0">📊 Pendapatan per Kategori (<?= $current_year ?>)</h5>
+        <h5 class="mb-0">📊 <?= lang('Dashboard.dashboard_income_by_category'); ?> (<?= $current_year ?>)</h5>
       </div>
       <div class="card-body">
         <div id="income-category-chart" style="min-height:320px;"></div>
@@ -410,7 +410,7 @@ foreach ($income_categories as $idx => $cat) {
       <div class="card-body">
         <div class="row align-items-center m-b-0">
           <div class="col">
-            <h6 class="m-b-5 text-white">Zakat Penghasilan</h6>
+            <h6 class="m-b-5 text-white"><?= lang('Dashboard.dashboard_income_zakat'); ?></h6>
             <h3 class="m-b-0 text-white toggle-money" data-original="<?= number_to_currency($zakat_penghasilan, $currency, null, 0); ?>">
               <?= number_to_currency($zakat_penghasilan, $currency, null, 0); ?>
             </h3>
@@ -483,7 +483,7 @@ foreach ($income_categories as $idx => $cat) {
 
     <div class="card">
         <div class="card-header">
-            <h5>Net Profit Report (Last 5 Years)</h5>
+            <h5><?= lang('Dashboard.dashboard_net_profit_report_5_years'); ?></h5>
         </div>
         <div class="card-body">
             <div id="net-profit-yearly-chart" style="min-height: 350px;"></div>
@@ -544,7 +544,7 @@ foreach ($income_categories as $idx => $cat) {
     
     <div class="card">
       <div class="card-header">
-        <h5>Net Profit Report (Monthly - <?= $current_year ?>)</h5>
+        <h5><?= lang('Dashboard.dashboard_net_profit_report_monthly'); ?> - <?= $current_year ?></h5>
       </div>
       <div class="card-body">
         <div class="row pb-2">
@@ -552,7 +552,7 @@ foreach ($income_categories as $idx => $cat) {
             <h3 class="mb-1 toggle-money" data-original="<?= number_to_currency($year_total_profit, $currency, null, 0); ?>">
               <?= number_to_currency($year_total_profit, $currency, null, 0); ?>
             </h3>
-            <span>Total Keuntungan Bersih (YTD)</span>
+            <span><?= lang('Dashboard.dashboard_total_net_profit_ytd'); ?></span>
           </div>
         </div>
         <div id="net-profit-chart" style="min-height: 350px;"></div>
@@ -560,12 +560,12 @@ foreach ($income_categories as $idx => $cat) {
     </div>
 
     <div class="card">
-      <div class="card-header"><h5>Total Expenses Report (Monthly)</h5></div>
+      <div class="card-header"><h5><?= lang('Dashboard.dashboard_total_expenses_report_monthly'); ?></h5></div>
       <div class="card-body">
         <div class="row pb-2">
           <div class="col-auto m-b-10">
             <h3 class="mb-1 toggle-money"><?= number_to_currency($year_total_expense, $currency, null, 0); ?></h3>
-            <span>Total Expenses (YTD)</span>
+            <span><?= lang('Dashboard.dashboard_total_expenses_ytd'); ?></span>
           </div>
         </div>
         <div id="total-expense-chart" style="min-height: 350px;"></div>
@@ -662,7 +662,7 @@ document.addEventListener("DOMContentLoaded", function() {
 
     // 1. CHART MONTHLY PROFIT
     var profitOptions = {
-        series: [{ name: 'Keuntungan Bersih', data: [<?= implode(',', $chart_profit); ?>] }],
+        series: [{ name: "<?= lang('Dashboard.dashboard_net_profit_monthly'); ?>", data: [<?= implode(',', $chart_profit); ?>] }],
         chart: { type: 'bar', height: 350, fontFamily: 'inherit', toolbar: { show: false } },
         plotOptions: { bar: { borderRadius: 4, columnWidth: '55%' } },
         dataLabels: { enabled: false },
@@ -685,7 +685,7 @@ document.addEventListener("DOMContentLoaded", function() {
 
     // 2. CHART MONTHLY EXPENSE
     var expenseOptions = {
-        series: [{ name: 'Total Expense', data: [<?= implode(',', $chart_expense); ?>] }],
+        series: [{ name: "<?= lang('Finance.xin_total_expense'); ?>", data: [<?= implode(',', $chart_expense); ?>] }],
         chart: { type: 'bar', height: 350, fontFamily: 'inherit', toolbar: { show: false } },
         plotOptions: { bar: { borderRadius: 4, columnWidth: '55%' } },
         dataLabels: { enabled: false },
@@ -707,7 +707,7 @@ document.addEventListener("DOMContentLoaded", function() {
 
     // 3. [NEW] CHART YEARLY PROFIT (LAST 5 YEARS)
     var yearlyProfitOptions = {
-        series: [{ name: 'Net Profit (Yearly)', data: [<?= implode(',', $chart_yearly_net); ?>] }],
+        series: [{ name: "<?= lang('Dashboard.dashboard_net_profit_yearly'); ?>", data: [<?= implode(',', $chart_yearly_net); ?>] }],
         chart: { type: 'bar', height: 350, fontFamily: 'inherit', toolbar: { show: false } },
         plotOptions: { bar: { borderRadius: 4, columnWidth: '40%' } },
         dataLabels: { enabled: true, style: { fontSize: '10px' } },

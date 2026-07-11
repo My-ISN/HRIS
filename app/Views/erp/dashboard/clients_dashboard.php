@@ -69,8 +69,8 @@ $products = $ProductsModel->orderBy('nama_laptop','ASC')->findAll();
 <div class="alert alert-danger d-flex align-items-center mb-3" style="border-radius:10px;border-left:4px solid #dc3545;">
   <i class="feather icon-alert-triangle mr-3" style="font-size:20px;"></i>
   <div>
-    <strong>Perhatian!</strong> Anda memiliki <strong><?= count($overdueRentals) ?> rental yang melewati jatuh tempo.</strong>
-    Segera hubungi kami untuk menghindari denda.
+    <strong><?= lang('Dashboard.dashboard_attention'); ?></strong> <?= str_replace('{0}', '<strong>' . count($overdueRentals) . '</strong>', lang('Dashboard.dashboard_overdue_rentals_msg')); ?>
+    <?= lang('Dashboard.dashboard_overdue_contact_msg'); ?>
   </div>
 </div>
 <?php endif; ?>
@@ -79,7 +79,7 @@ $products = $ProductsModel->orderBy('nama_laptop','ASC')->findAll();
 <div class="alert alert-warning d-flex align-items-center mb-3" style="border-radius:10px;border-left:4px solid #ffc107;">
   <i class="feather icon-clock mr-3" style="font-size:20px;"></i>
   <div>
-    <strong>Segera!</strong> <strong><?= count($nearDueRentals) ?> rental</strong> akan jatuh tempo dalam 3 hari ke depan.
+    <strong><?= lang('Dashboard.dashboard_soon'); ?></strong> <?= str_replace('{0}', '<strong>' . count($nearDueRentals) . '</strong>', lang('Dashboard.dashboard_near_due_msg')); ?>
   </div>
 </div>
 <?php endif; ?>
@@ -93,7 +93,7 @@ $products = $ProductsModel->orderBy('nama_laptop','ASC')->findAll();
           <i class="feather icon-monitor" style="color:#4680ff;font-size:20px;"></i>
         </div>
         <div>
-          <div style="font-size:11px;color:#94a3b8;font-weight:600;text-transform:uppercase;letter-spacing:.5px;">Rental Aktif</div>
+          <div style="font-size:11px;color:#94a3b8;font-weight:600;text-transform:uppercase;letter-spacing:.5px;"><?= lang('Dashboard.dashboard_active_rental'); ?></div>
           <div style="font-size:24px;font-weight:800;color:#1e293b;line-height:1.2;"><?= count($activeRentals) + count($nearDueRentals) ?></div>
         </div>
       </div>
@@ -106,7 +106,7 @@ $products = $ProductsModel->orderBy('nama_laptop','ASC')->findAll();
           <i class="feather icon-check-circle" style="color:#16a34a;font-size:20px;"></i>
         </div>
         <div>
-          <div style="font-size:11px;color:#94a3b8;font-weight:600;text-transform:uppercase;letter-spacing:.5px;">Total Lunas</div>
+          <div style="font-size:11px;color:#94a3b8;font-weight:600;text-transform:uppercase;letter-spacing:.5px;"><?= lang('Dashboard.dashboard_total_paid'); ?></div>
           <div style="font-size:20px;font-weight:800;color:#1e293b;line-height:1.2;">Rp <?= number_format($totalPaid,0,',','.') ?></div>
         </div>
       </div>
@@ -119,7 +119,7 @@ $products = $ProductsModel->orderBy('nama_laptop','ASC')->findAll();
           <i class="feather icon-alert-circle" style="color:#dc2626;font-size:20px;"></i>
         </div>
         <div>
-          <div style="font-size:11px;color:#94a3b8;font-weight:600;text-transform:uppercase;letter-spacing:.5px;">Belum Lunas</div>
+          <div style="font-size:11px;color:#94a3b8;font-weight:600;text-transform:uppercase;letter-spacing:.5px;"><?= lang('Dashboard.dashboard_unpaid'); ?></div>
           <div style="font-size:20px;font-weight:800;color:#1e293b;line-height:1.2;">Rp <?= number_format($totalUnpaid,0,',','.') ?></div>
         </div>
       </div>
@@ -132,7 +132,7 @@ $products = $ProductsModel->orderBy('nama_laptop','ASC')->findAll();
           <i class="feather icon-file-text" style="color:#6366f1;font-size:20px;"></i>
         </div>
         <div>
-          <div style="font-size:11px;color:#94a3b8;font-weight:600;text-transform:uppercase;letter-spacing:.5px;">Total Invoice</div>
+          <div style="font-size:11px;color:#94a3b8;font-weight:600;text-transform:uppercase;letter-spacing:.5px;"><?= lang('Dashboard.dashboard_total_invoice'); ?></div>
           <div style="font-size:24px;font-weight:800;color:#1e293b;line-height:1.2;"><?= $totalInvoices ?></div>
         </div>
       </div>
@@ -148,7 +148,7 @@ $products = $ProductsModel->orderBy('nama_laptop','ASC')->findAll();
     <?php if (!empty($overdueRentals) || !empty($nearDueRentals) || !empty($activeRentals)): ?>
     <div class="card mb-3" style="border-radius:12px;border:none;box-shadow:0 2px 12px rgba(0,0,0,.07);">
       <div class="card-header" style="background:#fff;border-radius:12px 12px 0 0;border-bottom:1px solid #f1f5f9;padding:14px 20px;">
-        <h6 style="margin:0;font-weight:700;color:#1e293b;font-size:13px;"><i class="feather icon-activity mr-2 text-primary"></i>Status Rental Aktif</h6>
+        <h6 style="margin:0;font-weight:700;color:#1e293b;font-size:13px;"><i class="feather icon-activity mr-2 text-primary"></i><?= lang('Dashboard.dashboard_active_rental_status'); ?></h6>
       </div>
       <div class="card-body" style="padding:12px 16px;">
         <?php
@@ -172,13 +172,13 @@ $products = $ProductsModel->orderBy('nama_laptop','ASC')->findAll();
           </div>
           <div class="text-right">
             <?php if ($isOverdue): ?>
-              <span class="badge badge-danger"><?= $absDays ?> hari telat</span>
+              <span class="badge badge-danger"><?= $absDays ?> <?= lang('Dashboard.dashboard_days_overdue'); ?></span>
             <?php elseif ($isNearDue): ?>
-              <span class="badge badge-warning"><?= $absDays ?> hari lagi</span>
+              <span class="badge badge-warning"><?= $absDays ?> <?= lang('Dashboard.dashboard_days_left'); ?></span>
             <?php else: ?>
-              <span class="badge badge-primary"><?= $absDays ?> hari lagi</span>
+              <span class="badge badge-primary"><?= $absDays ?> <?= lang('Dashboard.dashboard_days_left'); ?></span>
             <?php endif; ?>
-            <div style="font-size:10px;color:#94a3b8;margin-top:2px;"><?= $isPaid ? '<span style="color:#16a34a;">● Lunas</span>' : '<span style="color:#dc2626;">● Belum Lunas</span>' ?></div>
+            <div style="font-size:10px;color:#94a3b8;margin-top:2px;"><?= $isPaid ? '<span style="color:#16a34a;">● ' . lang('Dashboard.dashboard_paid_status') . '</span>' : '<span style="color:#dc2626;">● ' . lang('Dashboard.dashboard_unpaid_status') . '</span>' ?></div>
           </div>
         </div>
         <?php endforeach; ?>
@@ -189,7 +189,7 @@ $products = $ProductsModel->orderBy('nama_laptop','ASC')->findAll();
     <!-- History -->
     <div class="card" style="border-radius:12px;border:none;box-shadow:0 2px 12px rgba(0,0,0,.07);">
       <div class="card-header" style="background:#fff;border-radius:12px 12px 0 0;border-bottom:1px solid #f1f5f9;padding:14px 20px;">
-        <h6 style="margin:0;font-weight:700;color:#1e293b;font-size:13px;"><i class="feather icon-clock mr-2 text-primary"></i>Riwayat Rental</h6>
+        <h6 style="margin:0;font-weight:700;color:#1e293b;font-size:13px;"><i class="feather icon-clock mr-2 text-primary"></i><?= lang('Dashboard.dashboard_rental_history'); ?></h6>
       </div>
       <div class="card-body p-0">
         <div style="max-height:280px;overflow-y:auto;">
@@ -198,17 +198,17 @@ $products = $ProductsModel->orderBy('nama_laptop','ASC')->findAll();
               <tr>
                 <th style="padding:10px 16px;font-size:10px;text-transform:uppercase;letter-spacing:.5px;color:#94a3b8;font-weight:700;">Invoice</th>
                 <th style="padding:10px 16px;font-size:10px;text-transform:uppercase;letter-spacing:.5px;color:#94a3b8;font-weight:700;">Laptop</th>
-                <th style="padding:10px 16px;font-size:10px;text-transform:uppercase;letter-spacing:.5px;color:#94a3b8;font-weight:700;">Selesai</th>
+                <th style="padding:10px 16px;font-size:10px;text-transform:uppercase;letter-spacing:.5px;color:#94a3b8;font-weight:700;"><?= lang('Dashboard.dashboard_due'); ?></th>
                 <th style="padding:10px 16px;font-size:10px;text-transform:uppercase;letter-spacing:.5px;color:#94a3b8;font-weight:700;">Status</th>
               </tr>
             </thead>
             <tbody>
               <?php if (empty($allRentals)): ?>
-              <tr><td colspan="4" class="text-center text-muted py-4">Belum ada riwayat rental</td></tr>
+              <tr><td colspan="4" class="text-center text-muted py-4"><?= lang('Dashboard.dashboard_no_rental_history'); ?></td></tr>
               <?php else: ?>
               <?php foreach (array_slice($allRentals, 0, 10) as $r):
                 $isPaid = ($r['status_pembayaran'] ?? '') === 'sudah';
-                $statusMap = ['new'=>'New','pending'=>'Pending','confirmed'=>'Confirmed','completed'=>'Selesai','masalah'=>'Masalah'];
+                $statusMap = ['new'=>'New','pending'=>'Pending','confirmed'=>'Confirmed','completed'=>lang('Dashboard.dashboard_complete'),'masalah'=>'Problem'];
                 $sLabel = $statusMap[$r['status']] ?? ucfirst($r['status'] ?? '-');
                 $sBadge = match($r['status'] ?? '') {
                   'completed' => 'badge-success',
@@ -224,7 +224,7 @@ $products = $ProductsModel->orderBy('nama_laptop','ASC')->findAll();
                 <td style="padding:10px 16px;"><?= !empty($r['invoice_due_date']) ? date('d M Y', strtotime($r['invoice_due_date'])) : '-' ?></td>
                 <td style="padding:10px 16px;">
                   <span class="badge <?= $sBadge ?>"><?= $sLabel ?></span>
-                  <?= $isPaid ? '<span class="badge badge-light" style="color:#16a34a;">Lunas</span>' : '<span class="badge badge-light" style="color:#dc2626;">Belum</span>' ?>
+                  <?= $isPaid ? '<span class="badge badge-light" style="color:#16a34a;">' . lang('Dashboard.dashboard_paid_status') . '</span>' : '<span class="badge badge-light" style="color:#dc2626;">' . lang('Dashboard.dashboard_not_yet') . '</span>' ?>
                 </td>
               </tr>
               <?php endforeach; ?>
@@ -243,13 +243,13 @@ $products = $ProductsModel->orderBy('nama_laptop','ASC')->findAll();
     <!-- Kontak Admin -->
     <div class="card mb-3" style="border-radius:12px;border:none;background:linear-gradient(135deg,#1e3a5f,#4680ff);box-shadow:0 4px 16px rgba(70,128,255,.25);">
       <div class="card-body" style="padding:18px 20px;">
-        <div style="color:rgba(255,255,255,.7);font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:1px;margin-bottom:8px;">Butuh Bantuan?</div>
+        <div style="color:rgba(255,255,255,.7);font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:1px;margin-bottom:8px;"><?= lang('Dashboard.dashboard_need_help'); ?></div>
         <div style="color:#fff;font-size:14px;font-weight:700;margin-bottom:4px;">PT. ISKOM SARANA NUSANTARA</div>
         <div style="color:rgba(255,255,255,.8);font-size:12px;margin-bottom:14px;">Jl. Bukti No 29 B, Kp. Makasar, Jakarta Timur</div>
         <a href="https://wa.me/6281210846420?text=Halo+Admin+ISN,+saya+ingin+bertanya+tentang+rental+laptop"
            target="_blank"
            style="display:inline-flex;align-items:center;gap:8px;background:#25D366;color:#fff;padding:8px 18px;border-radius:8px;font-size:12px;font-weight:700;text-decoration:none;">
-          <i class="feather icon-message-circle"></i> Hubungi via WhatsApp
+          <i class="feather icon-message-circle"></i> <?= lang('Dashboard.dashboard_contact_whatsapp'); ?>
         </a>
       </div>
     </div>
@@ -257,12 +257,12 @@ $products = $ProductsModel->orderBy('nama_laptop','ASC')->findAll();
     <!-- Produk Tersedia -->
     <div class="card" style="border-radius:12px;border:none;box-shadow:0 2px 12px rgba(0,0,0,.07);">
       <div class="card-header" style="background:#fff;border-radius:12px 12px 0 0;border-bottom:1px solid #f1f5f9;padding:14px 20px;">
-        <h6 style="margin:0;font-weight:700;color:#1e293b;font-size:13px;"><i class="feather icon-package mr-2 text-primary"></i>Produk Tersedia</h6>
+        <h6 style="margin:0;font-weight:700;color:#1e293b;font-size:13px;"><i class="feather icon-package mr-2 text-primary"></i><?= lang('Dashboard.dashboard_available_products'); ?></h6>
       </div>
       <div class="card-body p-0">
         <div style="max-height:320px;overflow-y:auto;">
           <?php if (empty($products)): ?>
-          <div class="text-center text-muted py-4" style="font-size:12px;">Tidak ada produk tersedia</div>
+          <div class="text-center text-muted py-4" style="font-size:12px;"><?= lang('Dashboard.dashboard_no_products'); ?></div>
           <?php else: ?>
           <?php foreach ($products as $product): ?>
           <div class="d-flex align-items-center justify-content-between px-3 py-2" style="border-bottom:1px solid #f8fafc;">
@@ -288,7 +288,7 @@ $products = $ProductsModel->orderBy('nama_laptop','ASC')->findAll();
             <button type="button" class="btn btn-sm btn-light-primary"
               style="font-size:11px;padding:4px 10px;border-radius:6px;"
               data-toggle="modal" data-target="#prodModal<?= $product['id'] ?>">
-              Detail
+              <?= lang('Dashboard.dashboard_detail'); ?>
             </button>
           </div>
           <?php endforeach; ?>
@@ -306,7 +306,7 @@ $products = $ProductsModel->orderBy('nama_laptop','ASC')->findAll();
   <div class="modal-dialog modal-dialog-centered">
     <div class="modal-content" style="border-radius:12px;border:none;">
       <div class="modal-header" style="background:linear-gradient(135deg,#4680ff,#6366f1);border-radius:12px 12px 0 0;">
-        <h5 class="modal-title text-white" style="font-size:14px;font-weight:700;"><?= esc($product['nama_laptop'] ?? 'Detail Produk') ?></h5>
+        <h5 class="modal-title text-white" style="font-size:14px;font-weight:700;"><?= esc($product['nama_laptop'] ?? lang('Dashboard.dashboard_product_detail')) ?></h5>
         <button type="button" class="close text-white" data-dismiss="modal"><span>&times;</span></button>
       </div>
       <div class="modal-body">
@@ -322,7 +322,7 @@ $products = $ProductsModel->orderBy('nama_laptop','ASC')->findAll();
           <?php if (!empty($product['ram'])): ?><tr><td class="text-muted">RAM</td><td><strong><?= esc($product['ram']) ?></strong></td></tr><?php endif; ?>
           <?php if (!empty($product['hardisk'])): ?><tr><td class="text-muted">Storage</td><td><strong><?= esc($product['hardisk']) ?></strong></td></tr><?php endif; ?>
           <?php if (!empty($product['kondisi'])): ?><tr><td class="text-muted">Kondisi</td><td><strong><?= esc($product['kondisi']) ?></strong></td></tr><?php endif; ?>
-          <?php if (!empty($product['stok'])): ?><tr><td class="text-muted">Stok</td><td><strong><?= esc($product['stok']) ?> Unit</strong></td></tr><?php endif; ?>
+          <?php if (!empty($product['stok'])): ?><tr><td class="text-muted">Stok</td><td><strong><?= esc($product['stok']) ?> <?= ($product['stok'] > 1) ? lang('Dashboard.dashboard_units') : lang('Dashboard.dashboard_unit'); ?></strong></td></tr><?php endif; ?>
           <?php if (!empty($product['catatan'])): ?><tr><td class="text-muted">Catatan</td><td><?= esc($product['catatan']) ?></td></tr><?php endif; ?>
         </table>
       </div>

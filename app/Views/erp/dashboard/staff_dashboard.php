@@ -276,7 +276,7 @@ $currency = $xin_system['default_currency'] ?? 'IDR';
             <!-- Absensi Hari Ini -->
             <div style="background:#f8fafc;border-radius:10px;padding:10px 8px 6px;margin-bottom:8px;border:1px solid #e2e8f0">
               <div style="font-size:10px;font-weight:700;color:#64748b;letter-spacing:1px;margin-bottom:6px;text-align:center">
-                <i class="fas fa-calendar-day mr-1" style="color:#5c6bc0;"></i> ABSENSI HARI INI — <?= date('d M Y') ?>
+                <i class="fas fa-calendar-day mr-1" style="color:#5c6bc0;"></i> <?= strtoupper(lang('Dashboard.dashboard_today_attendance')); ?> — <?= date('d M Y') ?>
               </div>
 
               <!-- Baris 1: Clock In & Status -->
@@ -284,28 +284,28 @@ $currency = $xin_system['default_currency'] ?? 'IDR';
                 <div class="col-6 px-1">
                   <div style="background:#fff;border-radius:8px;padding:8px 4px;border:1px solid #bbf7d0">
                     <div style="font-size:10px;color:#6b7280;font-weight:600">
-                      <i class="fas fa-sign-in-alt mr-1" style="color:#2ecc71;"></i> MASUK
+                      <i class="fas fa-sign-in-alt mr-1" style="color:#2ecc71;"></i> <?= lang('Dashboard.dashboard_in'); ?>
                     </div>
                     <?php if ($clock_in_time): ?>
                       <div style="font-size:22px;font-weight:700;color:#16a34a;line-height:1.2"><?= $clock_in_time ?></div>
-                      <div style="font-size:9px;color:#16a34a">✓ Tercatat</div>
+                      <div style="font-size:9px;color:#16a34a">✓ <?= lang('Dashboard.dashboard_recorded'); ?></div>
                     <?php else: ?>
                       <div style="font-size:20px;font-weight:700;color:#cbd5e1;line-height:1.2">--:--</div>
-                      <div style="font-size:9px;color:#94a3b8">Belum absen</div>
+                      <div style="font-size:9px;color:#94a3b8"><?= lang('Dashboard.dashboard_not_yet_attendance'); ?></div>
                     <?php endif; ?>
                   </div>
                 </div>
                 <div class="col-6 px-1">
                   <div style="background:#fff;border-radius:8px;padding:8px 4px;border:1px solid #fde68a">
                     <div style="font-size:10px;color:#6b7280;font-weight:600">
-                      <i class="fas fa-sign-out-alt mr-1" style="color:#e74c3c;"></i> PULANG
+                      <i class="fas fa-sign-out-alt mr-1" style="color:#e74c3c;"></i> <?= lang('Dashboard.dashboard_out'); ?>
                     </div>
                     <?php if ($clock_out_time): ?>
                       <div style="font-size:22px;font-weight:700;color:#dc2626;line-height:1.2"><?= $clock_out_time ?></div>
-                      <div style="font-size:9px;color:#dc2626">✓ Tercatat</div>
+                      <div style="font-size:9px;color:#dc2626">✓ <?= lang('Dashboard.dashboard_recorded'); ?></div>
                     <?php else: ?>
                       <div style="font-size:20px;font-weight:700;color:#cbd5e1;line-height:1.2">--:--</div>
-                      <div style="font-size:9px;color:#94a3b8">Belum pulang</div>
+                      <div style="font-size:9px;color:#94a3b8"><?= lang('Dashboard.dashboard_not_yet_clock_out'); ?></div>
                     <?php endif; ?>
                   </div>
                 </div>
@@ -316,28 +316,28 @@ $currency = $xin_system['default_currency'] ?? 'IDR';
                 <div class="col-6 px-1">
                   <div style="background:#fff;border-radius:8px;padding:8px 4px;border:1px solid #fde68a">
                     <div style="font-size:11px;color:#6b7280;font-weight:600">
-                      <i class="fas fa-coffee mr-1" style="color:#f39c12;"></i> ISTIRAHAT
+                      <i class="fas fa-coffee mr-1" style="color:#f39c12;"></i> <?= lang('Dashboard.dashboard_break'); ?>
                     </div>
                     <?php if ($break_out_time): ?>
                       <div style="font-size:22px;font-weight:700;color:#d97706;line-height:1.2"><?= $break_out_time ?></div>
-                      <div style="font-size:10px;color:#d97706">✓ Tercatat</div>
+                      <div style="font-size:10px;color:#d97706">✓ <?= lang('Dashboard.dashboard_recorded'); ?></div>
                     <?php else: ?>
                       <div style="font-size:22px;font-weight:700;color:#cbd5e1;line-height:1.2">--:--</div>
-                      <div style="font-size:10px;color:#94a3b8">Belum tap</div>
+                      <div style="font-size:10px;color:#94a3b8"><?= lang('Dashboard.dashboard_not_yet_tapped'); ?></div>
                     <?php endif; ?>
                   </div>
                 </div>
                 <div class="col-6 px-1">
                   <div style="background:#fff;border-radius:8px;padding:8px 4px;border:1px solid #bfdbfe">
                     <div style="font-size:11px;color:#6b7280;font-weight:600">
-                      <i class="fas fa-undo-alt mr-1" style="color:#3498db;"></i> KEMBALI
+                      <i class="fas fa-undo-alt mr-1" style="color:#3498db;"></i> <?= lang('Dashboard.dashboard_return'); ?>
                     </div>
                     <?php if ($break_in_time): ?>
                       <div style="font-size:22px;font-weight:700;color:#2563eb;line-height:1.2"><?= $break_in_time ?></div>
-                      <div style="font-size:10px;color:#2563eb">✓ Tercatat</div>
+                      <div style="font-size:10px;color:#2563eb">✓ <?= lang('Dashboard.dashboard_recorded'); ?></div>
                     <?php else: ?>
                       <div style="font-size:22px;font-weight:700;color:#cbd5e1;line-height:1.2">--:--</div>
-                      <div style="font-size:10px;color:#94a3b8">Belum tap</div>
+                      <div style="font-size:10px;color:#94a3b8"><?= lang('Dashboard.dashboard_not_yet_tapped'); ?></div>
                     <?php endif; ?>
                   </div>
                 </div>
@@ -348,24 +348,24 @@ $currency = $xin_system['default_currency'] ?? 'IDR';
             <!-- Rekap Bulanan -->
             <div style="background:#f8fafc;border-radius:10px;padding:10px 8px 6px;border:1px solid #e2e8f0">
               <div style="font-size:10px;font-weight:700;color:#64748b;letter-spacing:1px;margin-bottom:6px;text-align:center">
-                <i class="fas fa-chart-bar mr-1" style="color:#9c27b0;"></i> REKAP BULAN <?= strtoupper(date('F Y')) ?>
+                <i class="fas fa-chart-bar mr-1" style="color:#9c27b0;"></i> <?= strtoupper(lang('Dashboard.dashboard_monthly_recap')); ?> <?= strtoupper(date('F Y')) ?>
               </div>
               <div class="row text-center" style="margin:0">
                 <div class="col-4 px-1">
                   <div style="background:#fff;border-radius:8px;padding:6px 2px;border:1px solid #bbf7d0">
                     <div style="font-size:24px;font-weight:800;color:#16a34a;line-height:1"><?= $total_hadir ?></div>
-                    <div style="font-size:9px;color:#16a34a;font-weight:600">Hari Hadir</div>
+                    <div style="font-size:9px;color:#16a34a;font-weight:600"><?= lang('Dashboard.dashboard_days_present'); ?></div>
                   </div>
                 </div>
                 <div class="col-4 px-1">
                   <div style="background:#fff;border-radius:8px;padding:6px 4px 6px;border:1px solid #fde68a;text-align:center;">
                     <div style="font-size:9px;font-weight:700;color:#d97706;letter-spacing:.5px;margin-bottom:4px;">
-                      <i class="fas fa-exclamation-triangle mr-1" style="color:#f39c12;"></i> TERLAMBAT
+                      <i class="fas fa-exclamation-triangle mr-1" style="color:#f39c12;"></i> <?= strtoupper(lang('Dashboard.dashboard_late')); ?>
                     </div>
 
                     <!-- Hari Ini -->
                     <div style="background:#fffbeb;border-radius:6px;padding:5px 4px 4px;margin-bottom:4px;">
-                      <div style="font-size:8px;color:#92400e;font-weight:600;margin-bottom:2px;">Hari Ini</div>
+                      <div style="font-size:8px;color:#92400e;font-weight:600;margin-bottom:2px;"><?= lang('Dashboard.dashboard_today'); ?></div>
                       <?php if ($menit_telat_hari_ini > 0): ?>
                         <div style="font-size:13px;font-weight:800;color:#d97706;line-height:1.2;"><?= format_minutes($menit_telat_hari_ini) ?></div>
                         <div style="font-size:7px;color:#94a3b8;line-height:1.5;margin-top:1px;">
@@ -375,7 +375,7 @@ $currency = $xin_system['default_currency'] ?? 'IDR';
                         </div>
                       <?php else: ?>
                         <div style="font-size:13px;font-weight:800;color:#16a34a;line-height:1.2;"><i class="fas fa-check-circle"></i></div>
-                        <div style="font-size:7.5px;color:#16a34a;font-weight:600;">Tepat Waktu</div>
+                        <div style="font-size:7.5px;color:#16a34a;font-weight:600;"><?= lang('Dashboard.dashboard_on_time'); ?></div>
                       <?php endif; ?>
                     </div>
 
@@ -384,7 +384,7 @@ $currency = $xin_system['default_currency'] ?? 'IDR';
 
                     <!-- Bulan Ini -->
                     <div style="padding:2px 0;">
-                      <div style="font-size:8px;color:#92400e;font-weight:600;margin-bottom:2px;">Bulan Ini</div>
+                      <div style="font-size:8px;color:#92400e;font-weight:600;margin-bottom:2px;"><?= lang('Dashboard.dashboard_this_month'); ?></div>
                       <?php if ($menit_telat_all_bulan > 0): ?>
                         <div style="font-size:13px;font-weight:700;color:#f59e0b;line-height:1.2;"><?= format_minutes($menit_telat_all_bulan) ?></div>
                         <div style="font-size:7px;color:#94a3b8;line-height:1.5;margin-top:1px;">
@@ -392,7 +392,7 @@ $currency = $xin_system['default_currency'] ?? 'IDR';
                         </div>
                       <?php else: ?>
                         <div style="font-size:13px;font-weight:800;color:#16a34a;line-height:1.2;"><i class="fas fa-check-circle"></i></div>
-                        <div style="font-size:7.5px;color:#16a34a;font-weight:600;">Belum Ada</div>
+                        <div style="font-size:7.5px;color:#16a34a;font-weight:600;"><?= lang('Dashboard.dashboard_none'); ?></div>
                       <?php endif; ?>
                     </div>
                   </div>
@@ -400,7 +400,7 @@ $currency = $xin_system['default_currency'] ?? 'IDR';
                 <div class="col-4 px-1">
                   <div style="background:#fff;border-radius:8px;padding:6px 2px;border:1px solid #fecaca">
                     <div style="font-size:24px;font-weight:800;color:#dc2626;line-height:1"><?= $total_absen ?></div>
-                    <div style="font-size:9px;color:#dc2626;font-weight:600">Tidak Masuk</div>
+                    <div style="font-size:9px;color:#dc2626;font-weight:600"><?= lang('Dashboard.dashboard_days_absent'); ?></div>
                   </div>
                 </div>
               </div>
@@ -422,7 +422,7 @@ $currency = $xin_system['default_currency'] ?? 'IDR';
                 </div>
                 <div style="display:flex;align-items:baseline;gap:6px;margin-top:4px;">
                   <span style="font-size:32px;font-weight:800;color:#E53935;line-height:1;"><?= staff_overtime_request(); ?></span>
-                  <span style="font-size:13px;color:#EF5350;font-weight:600;">Pengajuan</span>
+                  <span style="font-size:13px;color:#EF5350;font-weight:600;"><?= lang('Dashboard.dashboard_requests'); ?></span>
                 </div>
               </div>
             </div>
@@ -435,7 +435,7 @@ $currency = $xin_system['default_currency'] ?? 'IDR';
                 </div>
                 <div style="display:flex;align-items:baseline;gap:6px;margin-top:4px;">
                   <span style="font-size:32px;font-weight:800;color:#1D4ED8;line-height:1;"><?= staff_travel_request(); ?></span>
-                  <span style="font-size:13px;color:#3B82F6;font-weight:600;">Pengajuan</span>
+                  <span style="font-size:13px;color:#3B82F6;font-weight:600;"><?= lang('Dashboard.dashboard_requests'); ?></span>
                 </div>
               </div>
             </div>
@@ -462,7 +462,7 @@ $currency = $xin_system['default_currency'] ?? 'IDR';
                 </div>
                 <div style="display:flex;align-items:baseline;gap:6px;margin-top:4px;">
                   <span style="font-size:32px;font-weight:800;color:#4f46e5;line-height:1;"><?= staff_awards(); ?></span>
-                  <span style="font-size:13px;color:#6366f1;font-weight:600;">Award</span>
+                  <span style="font-size:13px;color:#6366f1;font-weight:600;"><?= (staff_awards() > 1) ? lang('Dashboard.dashboard_awards') : lang('Dashboard.dashboard_award'); ?></span>
                 </div>
               </div>
             </div>
@@ -475,7 +475,7 @@ $currency = $xin_system['default_currency'] ?? 'IDR';
                 </div>
                 <div style="display:flex;align-items:baseline;gap:6px;margin-top:4px;">
                   <span style="font-size:32px;font-weight:800;color:#e11d48;line-height:1;"><?= staff_assets(); ?></span>
-                  <span style="font-size:13px;color:#fb7185;font-weight:600;">Aset</span>
+                  <span style="font-size:13px;color:#fb7185;font-weight:600;"><?= (staff_assets() > 1) ? lang('Dashboard.dashboard_assets') : lang('Dashboard.dashboard_asset'); ?></span>
                 </div>
               </div>
             </div>
@@ -504,13 +504,17 @@ $currency = $xin_system['default_currency'] ?? 'IDR';
     <div class="row">
       <div class="col-sm-6">
         <?php
-          // Parse working duration untuk tampilan menarik
-          preg_match('/(\d+)\s*Thn/', $working_duration, $m_year);
-          preg_match('/(\d+)\s*Bln/', $working_duration, $m_month);
-          preg_match('/(\d+)\s*Hari/', $working_duration, $m_day);
-          $wd_year  = $m_year[1]  ?? 0;
-          $wd_month = $m_month[1] ?? 0;
-          $wd_day   = $m_day[1]  ?? 0;
+          $wd_year = 0;
+          $wd_month = 0;
+          $wd_day = 0;
+          if (!empty($employee_detail['date_of_joining'])) {
+              $join_date = new DateTime($employee_detail['date_of_joining']);
+              $today = new DateTime();
+              $diff = $join_date->diff($today);
+              $wd_year = $diff->y;
+              $wd_month = $diff->m;
+              $wd_day = $diff->d;
+          }
         ?>
         <div class="card background-pattern-white" style="background:linear-gradient(135deg,#1a237e 0%,#283593 60%,#3949ab 100%); border-radius:16px; overflow:hidden; border:none; min-height:130px; height:calc(100% - 24px);">
           <div class="card-body" style="padding:18px 20px; position:relative;">
@@ -520,26 +524,26 @@ $currency = $xin_system['default_currency'] ?? 'IDR';
               <div style="background:rgba(255,255,255,0.15);border-radius:8px;padding:6px 8px;display:flex;align-items:center;">
                 <i class="fas fa-clock" style="color:#90caf9;font-size:14px;"></i>
               </div>
-              <span style="color:rgba(255,255,255,0.75);font-size:12px;font-weight:600;letter-spacing:0.5px;">WORKING DURATION</span>
+              <span style="color:rgba(255,255,255,0.75);font-size:12px;font-weight:600;letter-spacing:0.5px;"><?= strtoupper(lang('Dashboard.dashboard_working_duration')); ?></span>
             </div>
             <div style="display:flex;gap:10px;align-items:flex-end;">
               <?php if ($wd_year > 0): ?>
               <div style="text-align:center;">
                 <div style="font-size:26px;font-weight:800;color:white;line-height:1;"><?= $wd_year ?></div>
-                <div style="font-size:10px;color:rgba(255,255,255,0.6);margin-top:2px;">Tahun</div>
+                <div style="font-size:10px;color:rgba(255,255,255,0.6);margin-top:2px;"><?= ($wd_year > 1) ? lang('Dashboard.dashboard_years') : lang('Dashboard.dashboard_year'); ?></div>
               </div>
               <div style="color:rgba(255,255,255,0.3);font-size:20px;margin-bottom:4px;">·</div>
               <?php endif; ?>
               <?php if ($wd_month > 0): ?>
               <div style="text-align:center;">
                 <div style="font-size:26px;font-weight:800;color:#90caf9;line-height:1;"><?= $wd_month ?></div>
-                <div style="font-size:10px;color:rgba(255,255,255,0.6);margin-top:2px;">Bulan</div>
+                <div style="font-size:10px;color:rgba(255,255,255,0.6);margin-top:2px;"><?= ($wd_month > 1) ? lang('Dashboard.dashboard_months') : lang('Dashboard.dashboard_month'); ?></div>
               </div>
               <div style="color:rgba(255,255,255,0.3);font-size:20px;margin-bottom:4px;">·</div>
               <?php endif; ?>
               <div style="text-align:center;">
                 <div style="font-size:26px;font-weight:800;color:#a5d6a7;line-height:1;"><?= $wd_day ?></div>
-                <div style="font-size:10px;color:rgba(255,255,255,0.6);margin-top:2px;">Hari</div>
+                <div style="font-size:10px;color:rgba(255,255,255,0.6);margin-top:2px;"><?= ($wd_day > 1) ? lang('Dashboard.dashboard_days') : lang('Dashboard.dashboard_day'); ?></div>
               </div>
             </div>
           </div>
@@ -573,7 +577,7 @@ $currency = $xin_system['default_currency'] ?? 'IDR';
               }
           }
           $rating_color = $overall_rating >= 4 ? '#28a745' : ($overall_rating >= 2.5 ? '#fd7e14' : '#dc3545');
-          $rating_label = $overall_rating >= 4 ? 'Excellent' : ($overall_rating >= 3 ? 'Good' : ($overall_rating >= 2 ? 'Fair' : ($overall_rating > 0 ? 'Poor' : 'N/A')));
+          $rating_label = $overall_rating >= 4 ? lang('Dashboard.dashboard_excellent') : ($overall_rating >= 3 ? lang('Dashboard.dashboard_good') : ($overall_rating >= 2 ? lang('Dashboard.dashboard_fair') : ($overall_rating > 0 ? lang('Dashboard.dashboard_poor') : 'N/A')));
         ?>
         <div class="card" style="border-radius:16px; background:linear-gradient(135deg,#fff8e1 0%,#fffde7 100%); border:1.5px solid #fdd835; min-height:130px; height:calc(100% - 24px);">
           <div class="card-body" style="padding:18px 20px;">
@@ -581,7 +585,7 @@ $currency = $xin_system['default_currency'] ?? 'IDR';
               <div style="background:#fdd83520;border-radius:8px;padding:6px 8px;">
                 <i class="fas fa-medal" style="color:#f9a825;font-size:14px;"></i>
               </div>
-              <span style="color:#795548;font-size:12px;font-weight:600;letter-spacing:0.5px;">OVERALL RATING</span>
+              <span style="color:#795548;font-size:12px;font-weight:600;letter-spacing:0.5px;"><?= strtoupper(lang('Dashboard.dashboard_overall_rating')); ?></span>
             </div>
             <?php if ($overall_rating > 0): ?>
               <div style="margin-bottom:4px;"><?= $overall_stars_html ?></div>
@@ -591,7 +595,7 @@ $currency = $xin_system['default_currency'] ?? 'IDR';
                 <span style="font-size:11px;font-weight:700;color:<?= $rating_color ?>;background:<?= $rating_color ?>18;padding:2px 8px;border-radius:99px;"><?= $rating_label ?></span>
               </div>
             <?php else: ?>
-              <div style="color:#aaa;font-size:13px;margin-top:8px;"><i class="fas fa-info-circle"></i> Belum ada appraisal</div>
+              <div style="color:#aaa;font-size:13px;margin-top:8px;"><i class="fas fa-info-circle"></i> <?= lang('Dashboard.dashboard_no_appraisal'); ?></div>
             <?php endif; ?>
           </div>
         </div>
@@ -607,7 +611,7 @@ $currency = $xin_system['default_currency'] ?? 'IDR';
             </div>
             <div style="display:flex;align-items:baseline;gap:6px;margin-top:4px;">
               <span style="font-size:32px;font-weight:800;color:#4f46e5;line-height:1;"><?= staff_leave(); ?></span>
-              <span style="font-size:13px;color:#6366f1;font-weight:600;">Hari</span>
+              <span style="font-size:13px;color:#6366f1;font-weight:600;"><?= lang('Dashboard.dashboard_days'); ?></span>
             </div>
           </div>
         </div>
@@ -628,16 +632,16 @@ $currency = $xin_system['default_currency'] ?? 'IDR';
 
           // Map: [label, permission_value_or_null, table_to_count]
           $profile_checks = [
-              ['Basic Info',      null,            'ci_erp_users',         'user_id',     $uid, 'first_name'],
-              ['Personal Info',   'hr_personal_info','ci_erp_users_details','user_id',     $uid, null],
-              ['Profile Picture', 'hr_picture',    'ci_erp_users',         'user_id',     $uid, 'profile_photo'],
-              ['Account Info',    'account_info',  'ci_erp_users_details', 'user_id',     $uid, 'account_number'],
-              ['Documents',       'hr_documents',  'ci_users_documents',   'user_id',     $uid, null],
-              ['Work Experience', 'staff_exp1',    'ci_erp_employee_experience', 'user_id',  $uid, null],
-              ['Education',       'staff_edu1',    'ci_erp_employee_education',  'user_id',  $uid, null],
-              ['Family Info',     'staff_fam1',    'ci_erp_employee_family',     'user_id',  $uid, null],
-              ['Borrowing Goods', 'staff_borrow1', 'ci_erp_asset_borrowing',     'employee_id', $uid, null],
-              ['Tanda Tangan',    'ttk_contract',  'ci_employee_contracts_signed', 'user_id', $uid, null],
+              [lang('Dashboard.dashboard_basic_info'),      null,            'ci_erp_users',         'user_id',     $uid, 'first_name'],
+              [lang('Dashboard.dashboard_personal_info'),   'hr_personal_info','ci_erp_users_details','user_id',     $uid, null],
+              [lang('Dashboard.dashboard_profile_picture'), 'hr_picture',    'ci_erp_users',         'user_id',     $uid, 'profile_photo'],
+              [lang('Dashboard.dashboard_account_info'),    'account_info',  'ci_erp_users_details', 'user_id',     $uid, 'account_number'],
+              [lang('Dashboard.dashboard_documents'),       'hr_documents',  'ci_users_documents',   'user_id',     $uid, null],
+              [lang('Dashboard.dashboard_work_experience'), 'staff_exp1',    'ci_erp_employee_experience', 'user_id',  $uid, null],
+              [lang('Dashboard.dashboard_education'),       'staff_edu1',    'ci_erp_employee_education',  'user_id',  $uid, null],
+              [lang('Dashboard.dashboard_family_info'),     'staff_fam1',    'ci_erp_employee_family',     'user_id',  $uid, null],
+              [lang('Dashboard.dashboard_borrowing_goods'), 'staff_borrow1', 'ci_erp_asset_borrowing',     'employee_id', $uid, null],
+              [lang('Dashboard.dashboard_signature'),       'ttk_contract',  'ci_employee_contracts_signed', 'user_id', $uid, null],
           ];
 
           $applicable   = [];
@@ -670,7 +674,7 @@ $currency = $xin_system['default_currency'] ?? 'IDR';
           $pc_pct   = $total_fields > 0 ? round($filled_fields / $total_fields * 100) : 0;
           $pc_color = $pc_pct >= 90 ? '#16a34a' : ($pc_pct >= 60 ? '#d97706' : '#dc2626');
           $pc_bg    = $pc_pct >= 90 ? '#dcfce7' : ($pc_pct >= 60 ? '#fef9c3' : '#fee2e2');
-          $pc_label = $pc_pct >= 90 ? 'Lengkap' : ($pc_pct >= 60 ? 'Hampir' : 'Perlu Dilengkapi');
+          $pc_label = $pc_pct >= 90 ? lang('Dashboard.dashboard_complete') : ($pc_pct >= 60 ? lang('Dashboard.dashboard_almost_complete') : lang('Dashboard.dashboard_incomplete'));
           $missing_labels = array_column(array_filter($field_status, fn($x) => !$x[1]), 0);
           $show_missing   = array_slice($missing_labels, 0, 3);
           $extra_missing  = max(0, count($missing_labels) - 3);
@@ -681,23 +685,23 @@ $currency = $xin_system['default_currency'] ?? 'IDR';
               <div style="background:<?= $pc_color ?>18;border-radius:8px;padding:5px 7px;flex-shrink:0;">
                 <i class="fas fa-id-card" style="color:<?= $pc_color ?>;font-size:13px;"></i>
               </div>
-              <span style="font-size:11px;font-weight:700;color:#64748b;letter-spacing:0.5px;flex:1;">KELENGKAPAN PROFIL</span>
+              <span style="font-size:11px;font-weight:700;color:#64748b;letter-spacing:0.5px;flex:1;"><?= strtoupper(lang('Dashboard.dashboard_profile_completeness')); ?></span>
               <span style="font-weight:800;font-size:16px;color:<?= $pc_color ?>;"><?= $pc_pct ?>%</span>
             </div>
             <div style="background:#e9ecef;border-radius:99px;height:8px;overflow:hidden;margin-bottom:8px;">
               <div style="width:<?= $pc_pct ?>%;background:<?= $pc_color ?>;height:100%;border-radius:99px;"></div>
             </div>
             <div style="display:flex;align-items:center;gap:6px;margin-bottom:5px;">
-              <span style="font-size:11px;color:#555;"><?= $filled_fields ?>/<?= $total_fields ?> field terisi</span>
+              <span style="font-size:11px;color:#555;"><?= $filled_fields ?>/<?= $total_fields ?> <?= lang('Dashboard.dashboard_field_filled'); ?></span>
               <span style="margin-left:auto;font-size:10px;font-weight:700;color:<?= $pc_color ?>;background:<?= $pc_bg ?>;padding:2px 8px;border-radius:99px;"><?= $pc_label ?></span>
             </div>
             <?php if (!empty($show_missing)): ?>
             <div style="font-size:9.5px;color:#94a3b8;line-height:1.5;">
               <i class="fas fa-exclamation-circle" style="color:#f59e0b;"></i>
-              Belum: <?= implode(', ', $show_missing) ?><?= $extra_missing > 0 ? ' +' . $extra_missing . ' lagi' : '' ?>
+              <?= lang('Dashboard.dashboard_not_yet'); ?>: <?= implode(', ', $show_missing) ?><?= $extra_missing > 0 ? ' +' . $extra_missing . ' ' . lang('Dashboard.dashboard_left') : '' ?>
             </div>
             <?php else: ?>
-            <div style="font-size:9.5px;color:#16a34a;"><i class="fas fa-check-circle"></i> Semua field sudah terisi!</div>
+            <div style="font-size:9.5px;color:#16a34a;"><i class="fas fa-check-circle"></i> <?= lang('Dashboard.dashboard_all_fields_filled'); ?></div>
             <?php endif; ?>
           </div>
         </div>
@@ -725,7 +729,7 @@ $currency = $xin_system['default_currency'] ?? 'IDR';
       <div class="card-body" style="padding:18px 20px;">
         <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px;">
           <h6 style="margin:0; font-weight:700;">
-            <i class="fas fa-clipboard-list mr-2" style="color: <?= $wl_color ?>;"></i>Worklog Bulan <?= date('M Y') ?>
+            <i class="fas fa-clipboard-list mr-2" style="color: <?= $wl_color ?>;"></i><?= lang('Dashboard.dashboard_worklog_month'); ?> <?= date('M Y') ?>
           </h6>
           <span style="font-weight:800; font-size:18px; color:<?= $wl_color ?>;"><?= $wl_pct ?>%</span>
         </div>
@@ -733,15 +737,15 @@ $currency = $xin_system['default_currency'] ?? 'IDR';
           <div style="width:<?= $wl_pct ?>%; background:<?= $wl_color ?>; height:100%; border-radius:99px; transition:width 0.5s;"></div>
         </div>
         <div style="display:flex; justify-content:space-between; font-size:12px; color:#64748b;">
-          <span><i class="fas fa-check-circle mr-1" style="color: #10b981;"></i> Dikerjakan: <strong style="color:#1e293b;"><?= $wl_done ?></strong></span>
-          <span><i class="fas fa-bullseye mr-1" style="color: #3b82f6;"></i> Target: <strong style="color:#1e293b;"><?= $wl_target > 0 ? $wl_target : '—' ?></strong></span>
+          <span><i class="fas fa-check-circle mr-1" style="color: #10b981;"></i> <?= lang('Dashboard.dashboard_done'); ?>: <strong style="color:#1e293b;"><?= $wl_done ?></strong></span>
+          <span><i class="fas fa-bullseye mr-1" style="color: #3b82f6;"></i> <?= lang('Dashboard.dashboard_target'); ?>: <strong style="color:#1e293b;"><?= $wl_target > 0 ? $wl_target : '—' ?></strong></span>
           <span style="color:<?= $wl_color ?>; font-weight:600;">
             <?php if ($wl_pct >= 100): ?>
-              <i class="fas fa-check mr-1" style="color:#10b981;"></i>Tercapai!
+              <i class="fas fa-check mr-1" style="color:#10b981;"></i><?= lang('Dashboard.dashboard_achieved'); ?>
             <?php elseif ($wl_target == 0): ?>
-              <i class="fas fa-info-circle mr-1" style="color:#f59e0b;"></i>Belum ada target
+              <i class="fas fa-info-circle mr-1" style="color:#f59e0b;"></i><?= lang('Dashboard.dashboard_no_target'); ?>
             <?php else: ?>
-              <i class="fas fa-exclamation-circle mr-1" style="color: #ef4444;"></i>Kurang <?= max(0, $wl_target - $wl_done) ?> lagi
+              <i class="fas fa-exclamation-circle mr-1" style="color: #ef4444;"></i><?= str_replace('{0}', max(0, $wl_target - $wl_done), lang('Dashboard.dashboard_need_more')); ?>
             <?php endif; ?>
           </span>
         </div>

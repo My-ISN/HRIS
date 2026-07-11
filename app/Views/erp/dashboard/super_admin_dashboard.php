@@ -123,7 +123,7 @@ $total_yearly_profit = $yearly_payments['membership_price'] ?? 0;
     <div class="col-xl-6 col-md-12">
         <div class="card">
             <div class="card-header">
-                <h5>Net Profit (Yearly <?= $current_year ?>)</h5>
+                <h5><?= lang('Dashboard.dashboard_net_profit_yearly'); ?> <?= $current_year ?></h5>
             </div>
             <div class="card-body">
                 <div class="row pb-2">
@@ -131,7 +131,7 @@ $total_yearly_profit = $yearly_payments['membership_price'] ?? 0;
                         <h3 class="mb-1 text-success">
                             <?= number_to_currency($total_yearly_profit, $xin_system['default_currency'], null, 0);?>
                         </h3>
-                        <span>Total Net Profit This Year</span> 
+                        <span><?= lang('Dashboard.dashboard_total_net_profit_this_year'); ?></span> 
                     </div>
                 </div>
                 <div id="company-yearly-invoice-chart" style="height: 300px;"></div> 

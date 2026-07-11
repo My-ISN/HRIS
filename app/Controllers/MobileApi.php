@@ -4139,11 +4139,99 @@ class MobileApi extends ResourceController
             $others = $ContractModel->where(['user_id' => $staff_id, 'salay_type' => 'other_payments'])->findAll();
             $statutory = $ContractModel->where(['user_id' => $staff_id, 'salay_type' => 'statutory'])->findAll();
 
-            $attendance_count = $db->table('ci_timesheet')
-                ->where('employee_id', $staff_id)
-                ->like('attendance_date', $salary_month, 'after')
-                ->countAllResults();
-            $total_uang_makan = $attendance_count * 20000;
+            // [Office Shift & Attendance & Uang Makan & Potongan Absensi]
+            $UANG_MAKAN_PER_HARI = 20000;
+            $POTONGAN_PER_HARI_ALPHA = 70000;
+
+            $meal_month_start = $salary_month . '-01';
+            $meal_month_end   = date('Y-m-t', strtotime($meal_month_start));
+
+            $day_field_map = [
+                'Monday'    => ['monday_in_time', 'monday_out_time'],
+                'Tuesday'   => ['tuesday_in_time', 'tuesday_out_time'],
+                'Wednesday' => ['wednesday_in_time', 'wednesday_out_time'],
+                'Thursday'  => ['thursday_in_time', 'thursday_out_time'],
+                'Friday'    => ['friday_in_time', 'friday_out_time'],
+                'Saturday'  => ['saturday_in_time', 'saturday_out_time'],
+                'Sunday'    => ['sunday_in_time', 'sunday_out_time'],
+            ];
+
+            // 1. Get holidays
+            $holidays = $db->table('ci_holidays')
+                ->where('company_id', $user_info['company_id'])
+                ->where('is_publish', 1)
+                ->where('start_date <=', $meal_month_end)
+                ->where('end_date >=', $meal_month_start)
+                ->get()->getResultArray();
+            $holiday_dates = [];
+            foreach ($holidays as $h) {
+                $h_period = new \DatePeriod(
+                    new \DateTime($h['start_date']),
+                    new \DateInterval('P1D'),
+                    (new \DateTime($h['end_date']))->modify('+1 day')
+                );
+                foreach ($h_period as $h_dt) {
+                    $holiday_dates[] = $h_dt->format('Y-m-d');
+                }
+            }
+
+            // 2. Fetch office shift details
+            $office_shift_id = $details['office_shift_id'] ?? null;
+            $hari_kerja_wajib = 0;
+            $hari_hadir = 0;
+            $potongan_absensi_total = 0;
+            $jadwal_per_tanggal = [];
+
+            if (!empty($office_shift_id)) {
+                $shift_row = $db->table('ci_office_shifts')
+                    ->where('office_shift_id', $office_shift_id)
+                    ->get()->getRowArray();
+
+                if ($shift_row) {
+                    $period = new \DatePeriod(
+                        new \DateTime($meal_month_start),
+                        new \DateInterval('P1D'),
+                        (new \DateTime($meal_month_end))->modify('+1 day')
+                    );
+                    foreach ($period as $dt) {
+                        $day_name = $dt->format('l');
+                        [$in_field, $out_field] = $day_field_map[$day_name];
+                        if (!empty($shift_row[$in_field]) && !empty($shift_row[$out_field])) {
+                            $date_str = $dt->format('Y-m-d');
+                            if (in_array($date_str, $holiday_dates)) {
+                                continue;
+                            }
+                            $hari_kerja_wajib++;
+                            $jadwal_per_tanggal[$date_str] = true;
+                        }
+                    }
+
+                    // 3. Count days present matching scheduled dates
+                    $att_rows = $db->table('ci_timesheet')
+                        ->where('employee_id', $staff_id)
+                        ->where('attendance_date >=', $meal_month_start)
+                        ->where('attendance_date <=', $meal_month_end)
+                        ->get()->getResultArray();
+
+                    $present_dates = [];
+                    foreach ($att_rows as $att) {
+                        $tgl = $att['attendance_date'];
+                        if (isset($jadwal_per_tanggal[$tgl])) {
+                            if (!empty($att['clock_in']) || !empty($att['clock_out'])) {
+                                $hari_hadir++;
+                                $present_dates[] = $tgl;
+                            }
+                        }
+                    }
+
+                    if ($hari_kerja_wajib > 0) {
+                        $hari_tidak_masuk = max(0, $hari_kerja_wajib - $hari_hadir);
+                        $potongan_absensi_total = $hari_tidak_masuk * $POTONGAN_PER_HARI_ALPHA;
+                    }
+                }
+            }
+
+            $total_uang_makan = $hari_hadir * $UANG_MAKAN_PER_HARI;
 
             $total_allowance = 0;
             foreach ($allowances as $a) $total_allowance += $a['contract_amount'];
@@ -4178,17 +4266,18 @@ class MobileApi extends ResourceController
             $total_optional = 0;
             foreach ($optional_deductions as $od) $total_optional += $od['contract_amount'];
 
-            $net_salary = ($basic_salary + $total_allowance + $total_commission + $total_others) - ($total_statutory + $deduct_salary + $lo_deduct_salary + $total_optional);
+            $net_salary = ($basic_salary + $total_allowance + $total_commission + $total_others) - ($total_statutory + $deduct_salary + $lo_deduct_salary + $total_optional + $potongan_absensi_total);
 
             $breakdown = [
                 'basic_salary' => $basic_salary,
-                'allowances' => array_merge(array_map(fn($a) => ['title' => $a['option_title'], 'amount' => $a['contract_amount']], $allowances), [['title' => "Uang Makan ($attendance_count hari)", 'amount' => $total_uang_makan]]),
+                'allowances' => array_merge(array_map(fn($a) => ['title' => $a['option_title'], 'amount' => $a['contract_amount']], $allowances), [['title' => "Uang Makan ($hari_hadir hari)", 'amount' => $total_uang_makan]]),
                 'commissions' => array_map(fn($c) => ['title' => $c['option_title'], 'amount' => $c['contract_amount']], $commissions),
                 'other_payments' => array_map(fn($o) => ['title' => $o['option_title'], 'amount' => $o['contract_amount']], $others),
                 'statutory_deductions' => array_map(fn($s) => ['title' => $s['option_title'], 'amount' => $s['contract_amount']], $statutory),
                 'optional_deductions' => array_map(fn($od) => ['title' => $od['option_title'], 'amount' => $od['contract_amount']], $optional_deductions),
                 'advance_salary_deduct' => $deduct_salary,
                 'loan_deduct' => $lo_deduct_salary,
+                'potongan_absensi' => $potongan_absensi_total,
                 'net_salary' => $net_salary
             ];
 

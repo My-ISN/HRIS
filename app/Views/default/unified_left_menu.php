@@ -330,11 +330,11 @@ if ($is_company) {
           <li class="pc-item"><a class="pc-link" href="<?= site_url('erp/rak'); ?>"><span class="pc-micon"><i data-feather="archive" style="color:#78909C"></i></span><span class="pc-mtext"><?= lang('Dashboard.left_rak_dokumen'); ?></span></a></li>
           <li class="pc-item"><a class="pc-link" href="<?= site_url('erp/inventory/source_graph'); ?>"><span class="pc-micon"><i data-feather="bar-chart-2" style="color:#6366f1"></i></span><span class="pc-mtext"><?= lang('Dashboard.left_ad_graph'); ?></span></a></li>
           <?php if ($is_company || $has_access('rental_sources')): ?>
-            <li class="pc-item"><a class="pc-link" href="<?= site_url('erp/inventory/customer_sources'); ?>"><span class="pc-micon"><i data-feather="settings" style="color:#7c3aed"></i></span><span class="pc-mtext">Sumber Informasi</span></a></li>
+            <li class="pc-item"><a class="pc-link" href="<?= site_url('erp/inventory/customer_sources'); ?>"><span class="pc-micon"><i data-feather="settings" style="color:#7c3aed"></i></span><span class="pc-mtext"><?= lang('Dashboard.left_customer_sources'); ?></span></a></li>
           <?php endif; ?>
         <?php endif; ?>
         <?php if ($is_company || $has_access('rental_reviews')): ?>
-          <li class="pc-item"><a class="pc-link" href="<?= site_url('erp/rental-reviews'); ?>"><span class="pc-micon"><i data-feather="star" style="color:#FFB800"></i></span><span class="pc-mtext">Review Pelanggan</span></a></li>
+          <li class="pc-item"><a class="pc-link" href="<?= site_url('erp/rental-reviews'); ?>"><span class="pc-micon"><i data-feather="star" style="color:#FFB800"></i></span><span class="pc-mtext"><?= lang('Dashboard.left_rental_reviews'); ?></span></a></li>
         <?php endif; ?>
       </ul>
     </li>
@@ -654,7 +654,7 @@ if ($is_company) {
     <li class="pc-item">
       <a href="<?= site_url('erp/hutang'); ?>" class="pc-link">
         <span class="pc-micon"><i data-feather="credit-card" style="color:#EF5350;"></i></span>
-        <span class="pc-mtext">Hutang</span>
+        <span class="pc-mtext"><?= lang('Dashboard.left_hutang'); ?></span>
       </a>
     </li>
   <?php } ?>
@@ -798,7 +798,7 @@ if ($is_company) {
     <li class="pc-item <?php if (($arr_mod['path_url'] ?? '') === 'subscriptions') echo 'active'; ?>">
       <a href="<?= site_url('erp/subscriptions'); ?>" class="pc-link">
         <span class="pc-micon"><i data-feather="calendar" style="color:#10b981;"></i></span>
-        <span class="pc-mtext">Subscription</span>
+        <span class="pc-mtext"><?= lang('Membership.xin_subscription'); ?></span>
       </a>
     </li>
   <?php } ?>
