@@ -311,6 +311,8 @@ return [
 	'left_whatsapp_bot' => 'Bot WhatsApp',
 	'left_broadcast_wa' => 'Siaran WA',
 	'left_mobile_app' => 'Aplikasi Mobile',
+	'left_mobile_app_version' => 'Manajemen Versi',
+	'left_mobile_app_tracking' => 'App Tracking',
 	'left_customer_sources' => 'Sumber Informasi',
 	'left_rental_reviews' => 'Review Pelanggan',
 	'left_hutang' => 'Hutang',

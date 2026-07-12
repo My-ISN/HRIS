@@ -849,7 +849,7 @@ if ($is_company) {
         <li class="pc-item <?php if (($arr_mod['path_url'] ?? '') === 'app_versions') echo 'active'; ?>">
           <a class="pc-link" href="<?= site_url('erp/app-version'); ?>">
             <span class="pc-micon"><i data-feather="list" style="font-size:12px; margin-right:5px;"></i></span>
-            <span class="pc-mtext">Manajemen Versi</span>
+            <span class="pc-mtext"><?= lang('Dashboard.left_mobile_app_version'); ?></span>
           </a>
         </li>
         <?php } ?>
@@ -857,7 +857,7 @@ if ($is_company) {
         <li class="pc-item <?php if (($arr_mod['path_url'] ?? '') === 'app_tracking') echo 'active'; ?>">
           <a class="pc-link" href="<?= site_url('erp/app-tracking'); ?>">
             <span class="pc-micon"><i data-feather="activity" style="font-size:12px; margin-right:5px;"></i></span>
-            <span class="pc-mtext">App Tracking</span>
+            <span class="pc-mtext"><?= lang('Dashboard.left_mobile_app_tracking'); ?></span>
           </a>
         </li>
         <?php } ?>

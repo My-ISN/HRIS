@@ -318,6 +318,8 @@ return [
 	'left_whatsapp_bot' => 'WhatsApp Bot',
 	'left_broadcast_wa' => 'Broadcast WA',
 	'left_mobile_app' => 'Mobile App',
+	'left_mobile_app_version' => 'App Version Management',
+	'left_mobile_app_tracking' => 'App Tracking & Telemetry',
 	'left_customer_sources' => 'Customer Sources',
 	'left_rental_reviews' => 'Customer Reviews',
 	'left_hutang' => 'Payables',
