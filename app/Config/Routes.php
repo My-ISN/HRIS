@@ -950,6 +950,13 @@ $routes->get('erp/app-version/download/(:any)', 'App_version::download/$1', ['na
 // ╚════════════════════════════════════════════════════════════════════════════╝
 $routes->group('mobileapi', ['filter' => 'mobile_maintenance'], function ($routes) {
 	$routes->post('login', 'MobileApi::login');
+	
+	// Password Manager Routes
+	$routes->get('get_passwords', 'MobileApi::get_passwords');
+	$routes->get('get_password_details', 'MobileApi::get_password_details');
+	$routes->get('get_password_share_list', 'MobileApi::get_password_share_list');
+	$routes->post('share_password_account', 'MobileApi::share_password_account');
+	$routes->post('revoke_password_share', 'MobileApi::revoke_password_share');
 	$routes->post('register', 'MobileApi::register');
 	$routes->post('send_otp', 'MobileApi::send_otp');
 	$routes->post('verify_otp', 'MobileApi::verify_otp');
