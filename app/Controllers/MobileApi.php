@@ -204,7 +204,15 @@ class MobileApi extends ResourceController
     {
         try {
             $appVersionModel = new \App\Models\AppVersionModel();
-            $latest = $appVersionModel->orderBy('id', 'DESC')->first();
+            $now = date('Y-m-d H:i:s');
+            $latest = $appVersionModel->groupStart()
+                                          ->where('scheduled_at <=', $now)
+                                          ->orWhere('scheduled_at', null)
+                                          ->orWhere('scheduled_at', '')
+                                          ->orWhere('scheduled_at', '0000-00-00 00:00:00')
+                                      ->groupEnd()
+                                      ->orderBy('id', 'DESC')
+                                      ->first();
 
             $data = [
                 'status' => true,

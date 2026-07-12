@@ -43,6 +43,12 @@
             <textarea class="form-control" name="notes" rows="4" placeholder="Apa saja yang baru di versi ini?" required></textarea>
           </div>
 
+          <div class="form-group">
+            <label class="font-weight-bold" for="scheduled_at">Jadwal Rilis (Opsional)</label>
+            <input class="form-control" name="scheduled_at" type="datetime-local">
+            <small class="text-muted d-block mt-1">Kosongkan jika ingin langsung dirilis sekarang.</small>
+          </div>
+
           <div class="form-group mb-4">
             <div class="custom-control custom-switch">
               <input type="checkbox" class="custom-control-input" id="force_update" name="force_update">
@@ -112,8 +118,13 @@
                     <?php endif; ?>
                   </td>
                   <td>
-                    <?= date('d M Y', strtotime($r['created_at'])) ?>
-                    <div class="text-xs text-muted"><?= date('H:i', strtotime($r['created_at'])) ?> WIB</div>
+                    <?php if (!empty($r['scheduled_at']) && strtotime($r['scheduled_at']) > time()): ?>
+                      <span class="badge badge-warning mb-1" style="font-size: 10px;">📅 TERJADWAL</span>
+                      <div class="text-xs font-weight-bold text-warning"><?= date('d M Y, H:i', strtotime($r['scheduled_at'])) ?> WIB</div>
+                    <?php else: ?>
+                      <span class="badge badge-success mb-1" style="font-size: 10px;">🟢 AKTIF</span>
+                      <div class="text-xs text-muted"><?= date('d M Y, H:i', strtotime($r['created_at'])) ?> WIB</div>
+                    <?php endif; ?>
                   </td>
                   <td class="text-center">
                     <div class="btn-group" role="group">

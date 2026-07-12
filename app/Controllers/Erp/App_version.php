@@ -56,6 +56,7 @@ class App_version extends BaseController
         if (!$session->has('sup_username')) {
             return redirect()->to(site_url('erp/login'));
         }
+        $usession = $session->get('sup_username');
         $UsersModel = new UsersModel();
         $user_info = $UsersModel->where('user_id', $usession['sup_user_id'])->first();
         if ($user_info['user_type'] != 'company' && $user_info['user_type'] != 'staff') {
@@ -117,6 +118,13 @@ class App_version extends BaseController
                 return $this->response->setJSON($Return);
             }
 
+            $scheduled_at = $this->request->getPost('scheduled_at');
+            if (!empty($scheduled_at)) {
+                $scheduled_at = str_replace('T', ' ', $scheduled_at) . ':00';
+            } else {
+                $scheduled_at = null;
+            }
+
             $data = [
                 'version' => $this->request->getPost('version'),
                 'link'    => $link,
@@ -124,6 +132,7 @@ class App_version extends BaseController
                 'force_update' => $this->request->getPost('force_update') ? 1 : 0,
                 'app_size' => $app_size ?: 'N/A',
                 'notes'   => $this->request->getPost('notes'),
+                'scheduled_at' => $scheduled_at,
                 'created_at' => date('Y-m-d H:i:s'),
                 'updated_at' => date('Y-m-d H:i:s')
             ];
@@ -154,26 +163,31 @@ class App_version extends BaseController
 
 
             // --- PUSH NOTIFICATION BROADCAST (Optimized) ---
-            try {
-                $version = $data['version'];
-                $title = "🚀 Update Aplikasi Tersedia!";
-                $body = "Versi $version sudah tersedia. Silakan update aplikasi Anda untuk mendapatkan fitur terbaru.";
-                
-                \App\Controllers\MobileApi::send_push_to_topic(
-                    'app_updates',
-                    $title,
-                    $body,
-                    [
-                        'type' => 'app_update',
-                        'version' => (string)$version
-                    ]
-                );
-                log_message('error', "Push Broadcast - App Update $version sent via topic 'app_updates'.");
-            } catch (\Exception $e) {
-                log_message('error', 'Push Broadcast Error: ' . $e->getMessage());
+            // Only send immediately if it is scheduled for now/past or has no scheduled release time
+            if (empty($scheduled_at) || strtotime($scheduled_at) <= time()) {
+                try {
+                    $version = $data['version'];
+                    $title = "🚀 Update Aplikasi Tersedia!";
+                    $body = "Versi $version sudah tersedia. Silakan update aplikasi Anda untuk mendapatkan fitur terbaru.";
+                    
+                    \App\Controllers\MobileApi::send_push_to_topic(
+                        'app_updates',
+                        $title,
+                        $body,
+                        [
+                            'type' => 'app_update',
+                            'version' => (string)$version
+                        ]
+                    );
+                    log_message('error', "Push Broadcast - App Update $version sent via topic 'app_updates'.");
+                } catch (\Exception $e) {
+                    log_message('error', 'Push Broadcast Error: ' . $e->getMessage());
+                }
+                $Return['result'] = 'Data versi aplikasi berhasil disimpan dan notifikasi telah dikirim.';
+            } else {
+                log_message('info', "Push Broadcast deferred: App Update $version is scheduled for $scheduled_at.");
+                $Return['result'] = 'Data versi aplikasi berhasil dijadwalkan (notifikasi ditunda).';
             }
-
-            $Return['result'] = 'Data versi aplikasi berhasil disimpan dan notifikasi telah dikirim.';
 
             return $this->response->setJSON($Return);
         }
