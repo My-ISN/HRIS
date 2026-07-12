@@ -46,6 +46,160 @@ class MobileApi extends ResourceController
         return $this->respond(['status' => true, 'message' => 'pong', 'time' => date('Y-m-d H:i:s')], 200);
     }
 
+    public function track_session()
+    {
+        $session_id = $this->request->getPost('session_id');
+        if (empty($session_id)) {
+            return $this->respond(['status' => false, 'message' => 'session_id is required'], 400);
+        }
+
+        $ip_address = $this->request->getIPAddress();
+        $city = 'Localhost';
+        $country = 'Localhost';
+
+        if ($ip_address !== '127.0.0.1' && $ip_address !== '::1' && !empty($ip_address)) {
+            try {
+                $client = \Config\Services::curlrequest();
+                $response = $client->request('GET', "http://ip-api.com/json/{$ip_address}", [
+                    'timeout' => 2,
+                    'http_errors' => false
+                ]);
+                if ($response->getStatusCode() === 200) {
+                    $geo = json_decode($response->getBody(), true);
+                    if ($geo && isset($geo['status']) && $geo['status'] === 'success') {
+                        $city = $geo['city'] ?? 'Unknown';
+                        $country = $geo['country'] ?? 'Unknown';
+                    }
+                }
+            } catch (\Exception $e) {
+                log_message('error', 'GeoIP error: ' . $e->getMessage());
+                $city = 'Error';
+                $country = 'Error';
+            }
+        }
+
+        $db = \Config\Database::connect();
+        $now = date('Y-m-d H:i:s');
+
+        $session_data = [
+            'session_id' => $session_id,
+            'user_id' => $this->request->getPost('user_id') ?: null,
+            'device_id' => $this->request->getPost('device_id') ?: 'Unknown',
+            'device_model' => $this->request->getPost('device_model') ?: 'Unknown',
+            'os_name' => $this->request->getPost('os_name') ?: 'Unknown',
+            'os_version' => $this->request->getPost('os_version') ?: 'Unknown',
+            'app_version' => $this->request->getPost('app_version') ?: 'Unknown',
+            'ip_address' => $ip_address,
+            'location_city' => $city,
+            'location_country' => $country,
+            'session_start' => $now,
+            'last_ping' => $now,
+            'battery_start' => $this->request->getPost('battery_start') !== null ? (int)$this->request->getPost('battery_start') : null,
+            'created_at' => $now,
+            'updated_at' => $now
+        ];
+
+        try {
+            $existing = $db->table('ci_app_sessions')->where('session_id', $session_id)->get()->getRowArray();
+            if ($existing) {
+                unset($session_data['created_at']);
+                unset($session_data['session_start']);
+                $db->table('ci_app_sessions')->where('session_id', $session_id)->update($session_data);
+            } else {
+                $db->table('ci_app_sessions')->insert($session_data);
+            }
+            return $this->respond(['status' => true, 'message' => 'Session tracked successfully'], 200);
+        } catch (\Exception $e) {
+            return $this->respond(['status' => false, 'message' => 'Database error: ' . $e->getMessage()], 500);
+        }
+    }
+
+    public function track_events_batch()
+    {
+        $session_id = $this->request->getPost('session_id');
+        if (empty($session_id)) {
+            return $this->respond(['status' => false, 'message' => 'session_id is required'], 400);
+        }
+
+        $db = \Config\Database::connect();
+        $now = date('Y-m-d H:i:s');
+
+        $update_data = [
+            'last_ping' => $now,
+            'updated_at' => $now
+        ];
+
+        $current_feature = $this->request->getPost('current_feature');
+        if ($current_feature !== null) {
+            $update_data['current_feature'] = $current_feature;
+        }
+
+        $battery_level = $this->request->getPost('battery_level');
+        if ($battery_level !== null) {
+            $update_data['battery_end'] = (int)$battery_level;
+        }
+
+        try {
+            $db->table('ci_app_sessions')->where('session_id', $session_id)->update($update_data);
+        } catch (\Exception $e) {
+            log_message('error', 'Session ping update failed: ' . $e->getMessage());
+        }
+
+        // Process Events
+        $events_raw = $this->request->getPost('events');
+        if (!empty($events_raw)) {
+            $events = json_decode($events_raw, true);
+            if (is_array($events)) {
+                $events_to_insert = [];
+                foreach ($events as $evt) {
+                    $events_to_insert[] = [
+                        'session_id' => $session_id,
+                        'event_name' => $evt['event_name'] ?? 'Unknown',
+                        'event_metadata' => isset($evt['event_metadata']) ? (is_array($evt['event_metadata']) ? json_encode($evt['event_metadata']) : $evt['event_metadata']) : null,
+                        'created_at' => $evt['created_at'] ?? $now
+                    ];
+                }
+                if (!empty($events_to_insert)) {
+                    try {
+                        $db->table('ci_app_events')->insertBatch($events_to_insert);
+                    } catch (\Exception $e) {
+                        log_message('error', 'Batch events insert failed: ' . $e->getMessage());
+                    }
+                }
+            }
+        }
+
+        // Process Health Logs
+        $logs_raw = $this->request->getPost('health_logs');
+        if (!empty($logs_raw)) {
+            $logs = json_decode($logs_raw, true);
+            if (is_array($logs)) {
+                $logs_to_insert = [];
+                foreach ($logs as $log) {
+                    $logs_to_insert[] = [
+                        'session_id' => $session_id,
+                        'log_type' => $log['log_type'] ?? 'info',
+                        'message' => $log['message'] ?? '',
+                        'stack_trace' => $log['stack_trace'] ?? null,
+                        'loading_time_ms' => isset($log['loading_time_ms']) ? (int)$log['loading_time_ms'] : null,
+                        'memory_used_mb' => isset($log['memory_used_mb']) ? (float)$log['memory_used_mb'] : null,
+                        'battery_level' => isset($log['battery_level']) ? (int)$log['battery_level'] : null,
+                        'created_at' => $log['created_at'] ?? $now
+                    ];
+                }
+                if (!empty($logs_to_insert)) {
+                    try {
+                        $db->table('ci_app_health_logs')->insertBatch($logs_to_insert);
+                    } catch (\Exception $e) {
+                        log_message('error', 'Batch health logs insert failed: ' . $e->getMessage());
+                    }
+                }
+            }
+        }
+
+        return $this->respond(['status' => true, 'message' => 'Batch tracked successfully'], 200);
+    }
+
     public function status()
     {
         try {

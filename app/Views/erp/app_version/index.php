@@ -109,7 +109,7 @@
                                     </td>
                                     <td><?= date('d M Y, H:i', strtotime($r['created_at'])) ?></td>
                                     <td>
-                                        <a href="<?= $r['link'] ?>" class="btn btn-sm btn-light-primary" title="Download">
+                                        <a href="<?= site_url('erp/app-version/download/' . uencode($r['id'])) ?>" class="btn btn-sm btn-light-primary" title="Download">
                                             <i class="feather icon-download"></i>
                                         </a>
                                         <?php if (in_array('mobile_app3', staff_role_resource())) { ?>

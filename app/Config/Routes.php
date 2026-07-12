@@ -941,6 +941,10 @@ $routes->get('erp/bugs/bug_status_list',            'Bugs::bug_status_list',    
 $routes->post('erp/bugs/add_bug_status',            'Bugs::add_bug_status',             ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
 $routes->get('erp/bugs/create_tables',              'Bugs::create_tables',              ['namespace' => 'App\Controllers\Erp']);
 
+$routes->get('erp/app-tracking', 'AppTracking::index', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->get('erp/app-tracking/realtime-data', 'AppTracking::get_realtime_data', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->get('erp/app-version/download/(:any)', 'App_version::download/$1', ['namespace' => 'App\Controllers\Erp']);
+
 // ╔════════════════════════════════════════════════════════════════════════════╗
 // ║               FOXGEEN MOBILE API ROUTES (Bypass Auth Filter)               ║
 // ╚════════════════════════════════════════════════════════════════════════════╝
@@ -1151,6 +1155,10 @@ $routes->group('mobileapi', ['filter' => 'mobile_maintenance'], function ($route
 	// Rental Plan Barcode Scan Update
 	$routes->post('update_rental_barcode', 'MobileApi::update_rental_barcode');
 	$routes->get('get_laptop_unit_by_barcode', 'MobileApi::get_laptop_unit_by_barcode');
+
+	// Telemetry Tracking
+	$routes->post('track_session', 'MobileApi::track_session');
+	$routes->post('track_events_batch', 'MobileApi::track_events_batch');
 }); // ── END OF MOBILE API ROUTES ──────────────────────────────────────────────────
 
 

@@ -3493,6 +3493,12 @@ $user_info = $UsersModel->where('user_id', $usession['sup_user_id'])->first();
 						text: "<?= lang('Main.xin_delete'); ?>",
 						value: "mobile_app3",
 					},
+					{
+						id: "",
+						class: "role-checkbox-modal custom-control-input input-light-primary",
+						text: "App Tracking",
+						value: "mobile_app4",
+					},
 				]
 			},
 			{

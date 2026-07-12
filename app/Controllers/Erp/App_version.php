@@ -216,4 +216,43 @@ class App_version extends BaseController
         }
         return $this->response->setJSON(['error' => 'Gagal menghapus data', 'csrf_hash' => csrf_hash()]);
     }
+
+    public function download($id = null)
+    {
+        if (empty($id)) {
+            return redirect()->to(site_url('erp/desk'));
+        }
+
+        $version_id = udecode($id);
+        $AppVersionModel = new AppVersionModel();
+        $record = $AppVersionModel->find($version_id);
+
+        if (!$record) {
+            return redirect()->to(site_url('erp/desk'))->with('error', 'Versi aplikasi tidak ditemukan.');
+        }
+
+        $session = \Config\Services::session();
+        $usession = $session->get('sup_username');
+        $user_id = $usession ? $usession['sup_user_id'] : null;
+
+        $request = \Config\Services::request();
+        $ip_address = $request->getIPAddress();
+        $user_agent = $request->getUserAgent()->getAgentString();
+
+        // Log the download history
+        try {
+            $db = \Config\Database::connect();
+            $db->table('ci_app_downloads')->insert([
+                'version_id' => $version_id,
+                'user_id' => $user_id,
+                'ip_address' => $ip_address,
+                'user_agent' => $user_agent,
+                'created_at' => date('Y-m-d H:i:s')
+            ]);
+        } catch (\Exception $e) {
+            log_message('error', 'Failed to log APK download: ' . $e->getMessage());
+        }
+
+        return redirect()->to($record['link']);
+    }
 }

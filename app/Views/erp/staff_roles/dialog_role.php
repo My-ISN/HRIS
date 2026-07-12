@@ -3486,6 +3486,17 @@ if (!empty($field_id)) {
 										endif;
 									} ?>",
 						},
+						{
+							id: "",
+							class: "role-checkbox-modal custom-control-input input-light-primary",
+							text: "App Tracking",
+							value: "mobile_app4",
+							check: "<?php if (isset($role_id)) {
+										if (in_array('mobile_app4', $role_resources_ids)): echo 'checked';
+										else: echo '';
+										endif;
+									} ?>",
+						},
 					]
 				}
 			]

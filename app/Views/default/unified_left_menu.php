@@ -837,12 +837,31 @@ if ($is_company) {
   <?php } ?>
 
   <!-- 34. Mobile App (paling bawah) -->
-  <?php if ($is_company || $has_access('mobile_app1')) { ?>
-    <li class="pc-item">
-      <a href="<?= site_url('erp/app-version'); ?>" class="pc-link">
+  <?php if ($is_company || $has_access('mobile_app1') || $has_access('mobile_app4')) { ?>
+    <li class="pc-item pc-hasmenu <?php if (in_array(($arr_mod['path_url'] ?? ''), ['app_versions', 'app_tracking'])) echo 'pc-trigger active'; ?>">
+      <a href="#" class="pc-link sidenav-toggle">
         <span class="pc-micon"><i data-feather="smartphone" style="color:#4DB6AC"></i></span>
         <span class="pc-mtext"><?= lang('Dashboard.left_mobile_app'); ?></span>
+        <span class="pc-arrow"><i data-feather="chevron-right"></i></span>
       </a>
+      <ul class="pc-submenu">
+        <?php if ($is_company || $has_access('mobile_app1')) { ?>
+        <li class="pc-item <?php if (($arr_mod['path_url'] ?? '') === 'app_versions') echo 'active'; ?>">
+          <a class="pc-link" href="<?= site_url('erp/app-version'); ?>">
+            <span class="pc-micon"><i data-feather="list" style="font-size:12px; margin-right:5px;"></i></span>
+            <span class="pc-mtext">Manajemen Versi</span>
+          </a>
+        </li>
+        <?php } ?>
+        <?php if ($is_company || $has_access('mobile_app4')) { ?>
+        <li class="pc-item <?php if (($arr_mod['path_url'] ?? '') === 'app_tracking') echo 'active'; ?>">
+          <a class="pc-link" href="<?= site_url('erp/app-tracking'); ?>">
+            <span class="pc-micon"><i data-feather="activity" style="font-size:12px; margin-right:5px;"></i></span>
+            <span class="pc-mtext">App Tracking</span>
+          </a>
+        </li>
+        <?php } ?>
+      </ul>
     </li>
   <?php } ?>
 
