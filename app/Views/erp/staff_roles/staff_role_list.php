@@ -278,6 +278,17 @@ $get_animate = '';
       }).catch(() => {});
   }
 
+  // ── FIX: Kendo TreeView tidak render di dalam Bootstrap collapse yang tersembunyi
+  // Setiap kali panel Add dibuka, refresh ketiga TreeView agar muncul dengan benar
+  $('#add_form').on('shown.bs.collapse', function() {
+    ['treeview_r1','treeview_r2','treeview_r3'].forEach(function(id) {
+      var tv = jQuery('#' + id).data('kendoTreeView');
+      if (tv) {
+        tv.refresh();
+      }
+    });
+  });
+
   document.addEventListener('DOMContentLoaded', function() {
     const sel = document.getElementById('preset_select_add');
     if (sel) loadPresets(sel);
@@ -318,13 +329,15 @@ $get_animate = '';
 
 // ── EDIT ROLE MODAL ──────────────────────────────────────────────────────────
 $(document).on('click', '[data-target=".edit-modal-data"]', function() {
-  var fieldId = $(this).data('field_id');
-  if (!fieldId) { console.error('field_id kosong'); return; }
+  var fieldId   = $(this).data('field_id');
+  var plainId   = $(this).data('role-id-plain');
+  if (!fieldId && !plainId) { console.error('role id kosong'); return; }
 
   $('#ajax_modal').html('<div class="text-center p-4"><div class="spinner-border text-primary"></div><p class="mt-2">Memuat...</p></div>');
   $('.edit-modal-data').modal('show');
 
   var url = '<?= site_url("erp/roles/read_role") ?>?data=role&field_id=' + encodeURIComponent(fieldId);
+  if (plainId) url += '&role_id_plain=' + encodeURIComponent(plainId);
   console.log('[edit role] URL:', url);
 
   $.ajax({

@@ -10080,4 +10080,110 @@ INSTRUKSI PENTING:
             return $this->respond(['status' => false, 'message' => $e->getMessage()], 500);
         }
     }
+
+    // -----------------------------------------------------------------------
+    // MOBILE PASSWORD ENTRY: SAVE
+    // -----------------------------------------------------------------------
+    public function save_password_entry()
+    {
+        $user_id     = $this->request->getPost('user_id');
+        $id_acc      = $this->request->getPost('id_acc');
+        $description = $this->request->getPost('description');
+        // fields is a JSON string: {"id_service": "value", ...}
+        $fields_json = $this->request->getPost('fields');
+
+        if (!$user_id || !$id_acc) {
+            return $this->respond(['status' => false, 'message' => 'Missing parameter'], 400);
+        }
+
+        try {
+            $db   = \Config\Database::connect();
+            $user = $db->table('ci_erp_users')->where('user_id', $user_id)->get()->getRowArray();
+            if (!$user) {
+                return $this->respond(['status' => false, 'message' => 'User not found'], 404);
+            }
+
+            // Verify ownership: company user must own the account
+            if ($user['user_type'] == 'company') {
+                $account = $db->table('account')->where('id_acc', (int)$id_acc)->where('company_id', $user['user_id'])->get()->getRowArray();
+            } else {
+                // Staff can only add entry to accounts shared with them
+                $shared = $db->table('account_shares')->where('id_acc', (int)$id_acc)->where('user_id', $user_id)->get()->getRowArray();
+                $account = $shared ? $db->table('account')->where('id_acc', (int)$id_acc)->get()->getRowArray() : null;
+            }
+            if (!$account) {
+                return $this->respond(['status' => false, 'message' => 'Account not found or access denied'], 403);
+            }
+
+            // Insert main password row
+            $db->table('saved_passwords')->insert([
+                'id_acc'      => (int)$id_acc,
+                'description' => $description ?? ''
+            ]);
+            $id_pass = $db->insertID();
+
+            // Insert dynamic field values
+            $fields = $fields_json ? json_decode($fields_json, true) : [];
+            if (!empty($fields) && is_array($fields)) {
+                $rows = [];
+                foreach ($fields as $id_service => $field_value) {
+                    if ($field_value !== null && $field_value !== '') {
+                        $rows[] = [
+                            'id_pass'     => $id_pass,
+                            'id_service'  => (int)$id_service,
+                            'field_value' => $field_value
+                        ];
+                    }
+                }
+                if (!empty($rows)) {
+                    $db->table('saved_password_values')->insertBatch($rows);
+                }
+            }
+
+            return $this->respond(['status' => true, 'message' => 'Password entry saved', 'id_pass' => $id_pass]);
+        } catch (\Exception $e) {
+            return $this->respond(['status' => false, 'message' => $e->getMessage()], 500);
+        }
+    }
+
+    // -----------------------------------------------------------------------
+    // MOBILE PASSWORD ENTRY: DELETE
+    // -----------------------------------------------------------------------
+    public function delete_password_entry()
+    {
+        $user_id = $this->request->getPost('user_id');
+        $id_pass = $this->request->getPost('id_pass');
+        $id_acc  = $this->request->getPost('id_acc');
+
+        if (!$user_id || !$id_pass) {
+            return $this->respond(['status' => false, 'message' => 'Missing parameter'], 400);
+        }
+
+        try {
+            $db   = \Config\Database::connect();
+            $user = $db->table('ci_erp_users')->where('user_id', $user_id)->get()->getRowArray();
+            if (!$user) {
+                return $this->respond(['status' => false, 'message' => 'User not found'], 404);
+            }
+
+            // Verify ownership
+            if ($user['user_type'] == 'company') {
+                $account = $db->table('account')->where('id_acc', (int)$id_acc)->where('company_id', $user['user_id'])->get()->getRowArray();
+            } else {
+                $shared  = $db->table('account_shares')->where('id_acc', (int)$id_acc)->where('user_id', $user_id)->get()->getRowArray();
+                $account = $shared ? $db->table('account')->where('id_acc', (int)$id_acc)->get()->getRowArray() : null;
+            }
+            if (!$account) {
+                return $this->respond(['status' => false, 'message' => 'Account not found or access denied'], 403);
+            }
+
+            // Delete values first, then the entry
+            $db->table('saved_password_values')->where('id_pass', (int)$id_pass)->delete();
+            $db->table('saved_passwords')->where('id_pass', (int)$id_pass)->delete();
+
+            return $this->respond(['status' => true, 'message' => 'Password entry deleted']);
+        } catch (\Exception $e) {
+            return $this->respond(['status' => false, 'message' => $e->getMessage()], 500);
+        }
+    }
 }

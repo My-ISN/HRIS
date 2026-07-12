@@ -206,16 +206,39 @@ class Roles extends BaseController
 	{
 		$session = \Config\Services::session();
 		$request = \Config\Services::request();
-		$id = $request->getGet('field_id');
-		$data = [
-			'field_id' => $id,
-		];
-		if ($session->has('sup_username')) {
-			return view('erp/staff_roles/dialog_role', $data);
-		} else {
+
+		if (!$session->has('sup_username')) {
 			return redirect()->to(site_url('erp/login'));
 		}
+
+		// Support both: encrypted token (field_id) and plain role_id (role_id_plain)
+		$field_id   = $request->getGet('field_id');
+		$plain_id   = $request->getGet('role_id_plain');
+
+		// Try plain first (more reliable), then fall back to encrypted
+		if (!empty($plain_id) && is_numeric($plain_id)) {
+			// Verify ownership
+			$RolesModel = new \App\Models\RolesModel();
+			$usession   = $session->get('sup_username');
+			$UsersModel = new \App\Models\UsersModel();
+			$user_info  = $UsersModel->where('user_id', $usession['sup_user_id'])->first();
+			$company_id = ($user_info['user_type'] === 'company') ? $user_info['user_id'] : $user_info['company_id'];
+
+			$role = $RolesModel->where('role_id', (int)$plain_id)->where('company_id', $company_id)->first();
+			if (empty($role)) {
+				// super_user can see all
+				if ($user_info['user_type'] !== 'super_user') {
+					return $this->response->setBody('<div class="modal-header"><h5 class="modal-title">Error</h5><button type="button" class="close" data-dismiss="modal"><span>&times;</span></button></div><div class="modal-body"><div class="alert alert-danger">Role tidak ditemukan.</div></div>');
+				}
+			}
+			$data = ['field_id' => uencode($plain_id)];
+		} else {
+			$data = ['field_id' => $field_id];
+		}
+
+		return view('erp/staff_roles/dialog_role', $data);
 	}
+
 
 	// record list
 	public function staff_roles_list()
@@ -350,6 +373,7 @@ class Roles extends BaseController
 			'creative_status'      => 'Creative Ideas: Status Field', // Added this so it shows in list!
 			'pass_account'         => 'Password: Account Tab',
 			'pass_services'         => 'Password: Services Tab',
+			'mobile_pass_account'  => 'Mobile: Password Manager',
 			'all_employee_monthly_report' => 'Report All Employee',
 			'individual_attendance' => 'Attendance: Individual Only',
 			'mindmap'              => 'Mind Map',
@@ -367,7 +391,7 @@ class Roles extends BaseController
 
 			$edit = '<span data-toggle="tooltip" title="' . lang('Main.xin_edit') . '">'
 				. '<button class="btn btn-sm btn-light-primary" data-toggle="modal" '
-				. 'data-target=".edit-modal-data" data-field_id="' . uencode($r['role_id']) . '">'
+				. 'data-target=".edit-modal-data" data-field_id="' . uencode($r['role_id']) . '" data-role-id-plain="' . (int)$r['role_id'] . '">'
 				. '<i class="feather icon-edit"></i></button></span>';
 			$delete = $isProtected
 				? '<span data-toggle="tooltip" title="Role ini dilindungi, tidak bisa dihapus">'

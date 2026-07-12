@@ -957,6 +957,8 @@ $routes->group('mobileapi', ['filter' => 'mobile_maintenance'], function ($route
 	$routes->get('get_password_share_list', 'MobileApi::get_password_share_list');
 	$routes->post('share_password_account', 'MobileApi::share_password_account');
 	$routes->post('revoke_password_share', 'MobileApi::revoke_password_share');
+	$routes->post('save_password_entry', 'MobileApi::save_password_entry');
+	$routes->post('delete_password_entry', 'MobileApi::delete_password_entry');
 	$routes->post('register', 'MobileApi::register');
 	$routes->post('send_otp', 'MobileApi::send_otp');
 	$routes->post('verify_otp', 'MobileApi::verify_otp');
