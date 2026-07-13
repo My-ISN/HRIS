@@ -707,3 +707,136 @@ window.addEventListener('load', function() {
 });
 </script>
 <!-- ── End Chat Button Override ── -->
+
+<!-- ── Web Tracking & Telemetry Script ── -->
+<?php if ($usession): ?>
+<script type="text/javascript">
+(function() {
+    // 1. Establish unique session ID per tab/session storage
+    var sessionId = sessionStorage.getItem('hris_web_session_id');
+    if (!sessionId) {
+        sessionId = 'ws_' + Math.random().toString(36).substring(2, 15) + '_' + Date.now().toString(36);
+        sessionStorage.setItem('hris_web_session_id', sessionId);
+    }
+
+    // 2. Parse basic Browser & OS info
+    function getBrowserInfo() {
+        var ua = navigator.userAgent, tem,
+        M = ua.match(/(opera|chrome|safari|firefox|msie|trident(?=\/))\/?\s*(\d+)/i) || [];
+        if(/trident/i.test(M[1])){
+            tem = /\brv[ :]+(\d+)/g.exec(ua) || [];
+            return { name: 'IE', version: (tem[1] || '') };
+        }
+        if(M[1]=== 'Chrome'){
+            tem = ua.match(/\b(OPR|Edge|Edg)\/(\d+)/);
+            if(tem!= null) return { name: tem[1].replace('OPR', 'Opera').replace('Edg', 'Edge'), version: tem[2] };
+        }
+        M = M[2]? [M[1], M[2]]: [navigator.appName, navigator.appVersion, '-?'];
+        if((tem = ua.match(/version\/(\d+)/i))!= null) M.splice(1, 1, tem[1]);
+        return { name: M[0], version: M[1] };
+    }
+
+    var browser = getBrowserInfo();
+    var os = (function() {
+        var ua = navigator.userAgent;
+        if (ua.indexOf("Win") != -1) return "Windows";
+        if (ua.indexOf("Mac") != -1) return "macOS";
+        if (ua.indexOf("X11") != -1) return "UNIX";
+        if (ua.indexOf("Linux") != -1) return "Linux";
+        if (/Android/.test(ua)) return "Android";
+        if (/iPhone|iPad|iPod/.test(ua)) return "iOS";
+        return "Unknown";
+    })();
+    // 3. Telemetry Ping Function
+    function sendPing() {
+        $.ajax({
+            url: '<?= site_url("api/web-tracking/ping") ?>',
+            type: 'POST',
+            data: {
+                session_id: sessionId,
+                browser_name: browser.name,
+                browser_version: browser.version,
+                os_name: os,
+                os_version: 'Unknown',
+                current_url: window.location.pathname
+            },
+            dataType: 'json',
+            success: function() {},
+            error: function() {}
+        });
+    }
+
+    // Initial ping and start interval (every 30 seconds)
+    sendPing();
+    setInterval(sendPing, 30000);
+
+    // 4. Measure Page Load Speed
+    window.addEventListener('load', function() {
+        setTimeout(function() {
+            var performance = window.performance || window.webkitPerformance || window.msPerformance || window.mozPerformance;
+            if (performance && performance.timing) {
+                var t = performance.timing;
+                var pageLoadTime = t.loadEventEnd - t.navigationStart;
+                if (pageLoadTime > 0 && pageLoadTime < 30000) { // filter out buggy numbers
+                    $.ajax({
+                        url: '<?= site_url("api/web-tracking/log-health") ?>',
+                        type: 'POST',
+                        data: {
+                            session_id: sessionId,
+                            log_type: 'performance',
+                            message: 'Page load speed: ' + pageLoadTime + 'ms',
+                            page_load_time_ms: pageLoadTime,
+                            current_url: window.location.pathname
+                        }
+                    });
+                }
+            }
+        }, 200);
+    });
+
+    // 5. Global Javascript Error Logger
+    window.addEventListener('error', function(e) {
+        var message = e.message || 'Error occurred';
+        var source = e.filename || 'Unknown source';
+        var lineno = e.lineno || 0;
+        var colno = e.colno || 0;
+        var errorObj = e.error;
+        var stack = errorObj ? errorObj.stack : '';
+
+        // Prevent infinite loops if jQuery/ajax fails
+        if (source.indexOf('jquery') > -1 && message.indexOf('ajax') > -1) return;
+
+        $.ajax({
+            url: '<?= site_url("api/web-tracking/log-health") ?>',
+            type: 'POST',
+            data: {
+                session_id: sessionId,
+                log_type: 'js_error',
+                message: message + ' at ' + source + ':' + lineno + ':' + colno,
+                stack_trace: stack,
+                current_url: window.location.pathname
+            }
+        });
+    });
+
+    window.addEventListener('unhandledrejection', function(e) {
+        var message = e.reason ? (e.reason.message || String(e.reason)) : 'Unhandled promise rejection';
+        var stack = (e.reason && e.reason.stack) ? e.reason.stack : '';
+
+        $.ajax({
+            url: '<?= site_url("api/web-tracking/log-health") ?>',
+            type: 'POST',
+            data: {
+                session_id: sessionId,
+                log_type: 'js_error',
+                message: 'Unhandled Promise Rejection: ' + message,
+                stack_trace: stack,
+                current_url: window.location.pathname
+            }
+        });
+    });
+})();
+</script>
+<?php endif; ?>
+<!-- ── End Web Tracking & Telemetry Script ── -->
+

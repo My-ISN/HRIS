@@ -147,7 +147,7 @@ if (!function_exists('format_bytes')) {
   <div class="col-12">
     <div class="d-flex align-items-center justify-content-between flex-wrap gap-2">
       <h4 class="mb-0" style="font-weight:700;color:#1a202c;">
-        System Logs
+        <?= lang('Telemetry.title_system_logs') ?>
       </h4>
     </div>
   </div>
@@ -158,7 +158,7 @@ if (!function_exists('format_bytes')) {
     <div class="col-lg-3 col-md-4">
         <div class="card log-sidebar-card mb-3">
             <div class="card-header bg-white py-3" style="border-bottom: 1px solid #f1f5f9;">
-                <h5 class="m-0 font-weight-bold" style="color: #2e3a59;"><i class="feather icon-calendar mr-2 text-primary"></i>Daftar Tanggal</h5>
+                <h5 class="m-0 font-weight-bold" style="color: #2e3a59;"><i class="feather icon-calendar mr-2 text-primary"></i><?= lang('Telemetry.list_dates') ?></h5>
             </div>
             <div class="card-body p-3">
                 <?php foreach ($logs as $log): ?>
@@ -166,37 +166,23 @@ if (!function_exists('format_bytes')) {
                     $isActive = ($selected_date === $log['date']) ? 'active' : ''; 
                     $timestamp = strtotime($log['date']);
                     
-                    // Indonesian day name helper
-                    $dayNames = [
-                        'Sunday' => 'Minggu',
-                        'Monday' => 'Senin',
-                        'Tuesday' => 'Selasa',
-                        'Wednesday' => 'Rabu',
-                        'Thursday' => 'Kamis',
-                        'Friday' => 'Jumat',
-                        'Saturday' => 'Sabtu'
-                    ];
                     $dayEnglish = date('l', $timestamp);
-                    $dayIndo = isset($dayNames[$dayEnglish]) ? $dayNames[$dayEnglish] : $dayEnglish;
+                    $dayTransKey = 'Telemetry.day_' . strtolower($dayEnglish);
+                    $dayLabel = lang($dayTransKey);
                     
-                    // Indonesian month name helper
-                    $monthNames = [
-                        'Jan' => 'Jan', 'Feb' => 'Feb', 'Mar' => 'Mar', 'Apr' => 'Apr',
-                        'May' => 'Mei', 'Jun' => 'Jun', 'Jul' => 'Jul', 'Aug' => 'Agt',
-                        'Sep' => 'Sep', 'Oct' => 'Okt', 'Nov' => 'Nov', 'Dec' => 'Des'
-                    ];
                     $monthEnglish = date('M', $timestamp);
-                    $monthIndo = isset($monthNames[$monthEnglish]) ? $monthNames[$monthEnglish] : $monthEnglish;
+                    $monthTransKey = 'Telemetry.month_' . strtolower($monthEnglish);
+                    $monthLabel = lang($monthTransKey);
                     
-                    $dateTitle = date('d', $timestamp) . ' ' . $monthIndo . ' ' . date('Y', $timestamp);
+                    $dateTitle = date('d', $timestamp) . ' ' . $monthLabel . ' ' . date('Y', $timestamp);
                     
                     // Relative subtitle
                     if ($log['date'] === date('Y-m-d')) {
-                        $dateSubtitle = 'Hari Ini';
+                        $dateSubtitle = lang('Telemetry.today');
                     } elseif ($log['date'] === date('Y-m-d', strtotime('-1 day'))) {
-                        $dateSubtitle = 'Kemarin';
+                        $dateSubtitle = lang('Telemetry.yesterday');
                     } else {
-                        $dateSubtitle = $dayIndo;
+                        $dateSubtitle = $dayLabel;
                     }
                     ?>
                     <a href="?date=<?= $log['date']; ?>" class="log-date-item <?= $isActive; ?>">
@@ -214,7 +200,7 @@ if (!function_exists('format_bytes')) {
                                 <?= format_bytes($log['size']); ?>
                             </span>
                         <?php else: ?>
-                            <span class="badge badge-empty px-2 py-1 rounded-pill">Kosong</span>
+                            <span class="badge badge-empty px-2 py-1 rounded-pill"><?= lang('Telemetry.empty') ?></span>
                         <?php endif; ?>
                     </a>
                 <?php endforeach; ?>
@@ -229,7 +215,7 @@ if (!function_exists('format_bytes')) {
             <div class="card-body py-3 d-flex justify-content-between align-items-center flex-wrap" style="gap: 15px;">
                 <!-- Search bar style matches bugs_list.php -->
                 <div class="d-flex align-items-center" style="flex: 1; min-width: 220px; margin-right: 10px;">
-                    <input type="text" id="logSearch" placeholder="Cari kata kunci..." style="padding: 8px 14px; border: 1.5px solid #e2e8f0; border-radius: 8px; font-size: 13px; outline: none; width: 100%;" />
+                    <input type="text" id="logSearch" placeholder="<?= lang('Telemetry.search_keyword') ?>" style="padding: 8px 14px; border: 1.5px solid #e2e8f0; border-radius: 8px; font-size: 13px; outline: none; width: 100%;" />
                 </div>
 
                 <!-- Controls & Actions -->
@@ -237,17 +223,17 @@ if (!function_exists('format_bytes')) {
                     <!-- Live Refresh Checkbox Switch -->
                     <div class="custom-control custom-switch text-left" style="margin-right: 15px; padding-top: 4px;">
                         <input type="checkbox" class="custom-control-input" id="autoRefreshToggle" style="cursor: pointer;">
-                        <label class="custom-control-label text-muted" for="autoRefreshToggle" style="font-size: 13px; cursor: pointer; user-select: none;">Live Update</label>
+                        <label class="custom-control-label text-muted" for="autoRefreshToggle" style="font-size: 13px; cursor: pointer; user-select: none;"><?= lang('Telemetry.live_update') ?></label>
                     </div>
 
                     <!-- Tombol Clear Log -->
                     <button type="button" id="btnClearLog" class="btn btn-outline-danger btn-sm" style="border-radius:8px; font-weight:600; height:34px; padding: 0 12px; display:inline-flex; align-items:center; justify-content:center; margin-right: 5px;">
-                        <i class="feather icon-trash-2 mr-1" style="width:14px;height:14px;"></i> Clear Log
+                        <i class="feather icon-trash-2 mr-1" style="width:14px;height:14px;"></i> <?= lang('Telemetry.clear_log') ?>
                     </button>
 
                     <!-- Tombol Unduh File -->
                     <a href="?date=<?= $selected_date; ?>&download=1" class="btn btn-primary btn-sm" style="border-radius:8px; font-weight:600; height:34px; padding: 0 12px; display:inline-flex; align-items:center; justify-content:center;">
-                        <i class="feather icon-download mr-1" style="width:14px;height:14px;"></i> Download
+                        <i class="feather icon-download mr-1" style="width:14px;height:14px;"></i> <?= lang('Telemetry.download') ?>
                     </a>
                 </div>
             </div>
@@ -324,7 +310,7 @@ document.addEventListener('DOMContentLoaded', function() {
         }
 
         if (filteredLines.length === 0) {
-            logContent.innerHTML = '<span style="color: #64748b; font-style: italic;">Tidak ada baris log yang cocok.</span>';
+            logContent.innerHTML = '<span style="color: #64748b; font-style: italic;"><?= lang('Telemetry.no_matching_logs') ?></span>';
         } else {
             logContent.innerHTML = filteredLines.join('\n');
         }
@@ -355,14 +341,14 @@ document.addEventListener('DOMContentLoaded', function() {
                     rawLines = doc.documentElement.textContent.split('\n');
                     
                     renderLogs();
-
+ 
                     // Update badge di sidebar kiri
                     const activeItemBadge = document.querySelector('.log-date-item.active .badge');
                     if (activeItemBadge) {
                         activeItemBadge.textContent = response.size_formatted;
                         if (response.size === 0) {
                             activeItemBadge.className = 'badge badge-empty px-2 py-1 rounded-pill';
-                            activeItemBadge.textContent = 'Kosong';
+                            activeItemBadge.textContent = '<?= lang('Telemetry.empty') ?>';
                         } else {
                             activeItemBadge.className = 'badge badge-size px-2 py-1 rounded-pill';
                         }
@@ -384,10 +370,10 @@ document.addEventListener('DOMContentLoaded', function() {
 
     // Clear log via AJAX
     btnClearLog.addEventListener('click', function() {
-        if (confirm("Apakah Anda yakin ingin mengosongkan file log tanggal " + selectedDate + "?")) {
+        if (confirm("<?= lang('Telemetry.confirm_clear_log', ['']) ?>".replace('{0}', selectedDate))) {
             const btn = this;
             btn.disabled = true;
-            btn.innerHTML = '<i class="feather icon-loader mr-1"></i> Clearing...';
+            btn.innerHTML = '<i class="feather icon-loader mr-1"></i> <?= lang('Telemetry.clearing') ?>';
 
             $.ajax({
                 url: "<?= site_url('erp/bugs/clear_log'); ?>",
@@ -399,27 +385,27 @@ document.addEventListener('DOMContentLoaded', function() {
                 dataType: "json",
                 success: function(response) {
                     btn.disabled = false;
-                    btn.innerHTML = '<i class="feather icon-trash-2 mr-1"></i> Clear Log';
+                    btn.innerHTML = '<i class="feather icon-trash-2 mr-1"></i> <?= lang('Telemetry.clear_log') ?>';
 
                     if (response.success) {
-                        toastr.success("File log berhasil dikosongkan.");
-                        rawLines = ['Tidak ada log untuk tanggal ini.'];
+                        toastr.success("<?= lang('Telemetry.clear_success') ?>");
+                        rawLines = ['<?= lang('Telemetry.no_log_for_date') ?>'];
                         renderLogs();
 
                         // update badge di sidebar
                         const activeItemBadge = document.querySelector('.log-date-item.active .badge');
                         if (activeItemBadge) {
                             activeItemBadge.className = 'badge badge-empty px-2 py-1 rounded-pill';
-                            activeItemBadge.textContent = 'Kosong';
+                            activeItemBadge.textContent = '<?= lang('Telemetry.empty') ?>';
                         }
                     } else {
-                        toastr.error(response.error || "Gagal mengosongkan file log.");
+                        toastr.error(response.error || "<?= lang('Telemetry.clear_failed') ?>");
                     }
                 },
                 error: function() {
                     btn.disabled = false;
-                    btn.innerHTML = '<i class="feather icon-trash-2 mr-1"></i> Clear Log';
-                    toastr.error("Gagal menghubungi server.");
+                    btn.innerHTML = '<i class="feather icon-trash-2 mr-1"></i> <?= lang('Telemetry.clear_log') ?>';
+                    toastr.error("<?= lang('Telemetry.server_error') ?>");
                 }
             });
         }

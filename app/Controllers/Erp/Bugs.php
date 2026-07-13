@@ -1014,7 +1014,7 @@ class Bugs extends BaseController
 		$data['selected_date'] = $selected_date;
 		$data['log_content'] = htmlspecialchars($log_content);
 
-		$data['subview'] = view('erp/bugs/system_logs', $data);
+		$data['subview'] = view('erp/telemetry/system_logs', $data);
 		return view('erp/layout/layout_main', $data);
 	}
 

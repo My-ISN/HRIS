@@ -945,6 +945,11 @@ $routes->get('erp/app-tracking', 'AppTracking::index', ['namespace' => 'App\Cont
 $routes->get('erp/app-tracking/realtime-data', 'AppTracking::get_realtime_data', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
 $routes->get('erp/app-version/download/(:any)', 'App_version::download/$1', ['namespace' => 'App\Controllers\Erp']);
 
+$routes->get('erp/web-tracking', 'WebTracking::index', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->get('erp/web-tracking/realtime-data', 'WebTracking::get_realtime_data', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->post('api/web-tracking/ping', 'WebTracking::ping', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->post('api/web-tracking/log-health', 'WebTracking::log_health', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+
 // ╔════════════════════════════════════════════════════════════════════════════╗
 // ║               FOXGEEN MOBILE API ROUTES (Bypass Auth Filter)               ║
 // ╚════════════════════════════════════════════════════════════════════════════╝

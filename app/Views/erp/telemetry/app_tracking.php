@@ -3,20 +3,24 @@
 if (!function_exists('timeago')) {
     function timeago($time) {
         $diff = time() - $time;
-        if ($diff < 1) { return 'Baru saja'; }
+        if ($diff < 5) { return lang('Telemetry.time_just_now'); }
         $sec = array(
-            12 * 30 * 24 * 60 * 60 => 'tahun',
-            30 * 24 * 60 * 60 => 'bulan',
-            24 * 60 * 60 => 'hari',
-            60 * 60 => 'jam',
-            60 => 'menit',
-            1 => 'detik'
+            12 * 30 * 24 * 60 * 60 => lang('Telemetry.year'),
+            30 * 24 * 60 * 60 => lang('Telemetry.month'),
+            24 * 60 * 60 => lang('Telemetry.day'),
+            60 * 60 => lang('Telemetry.hour'),
+            60 => lang('Telemetry.minute'),
+            1 => lang('Telemetry.second')
         );
         foreach ($sec as $secs => $str) {
             $d = $diff / $secs;
             if ($d >= 1) {
                 $r = round($d);
-                return $r . ' ' . $str . ' yang lalu';
+                $suffix = lang('Telemetry.time_suffix_ago');
+                if (service('request')->getLocale() === 'en' && $r > 1) {
+                    $str .= 's';
+                }
+                return $r . ' ' . $str . ' ' . $suffix;
             }
         }
         return date('d-m-Y', $time);
@@ -157,7 +161,7 @@ if (!function_exists('timeago')) {
   <div class="col-12">
     <div class="d-flex align-items-center justify-content-between flex-wrap gap-2">
       <h4 class="mb-0" style="font-weight:700;color:#1a202c;">
-        App Tracking & Telemetri
+        <?= lang('Telemetry.title_app_tracking') ?>
       </h4>
     </div>
   </div>
@@ -167,30 +171,30 @@ if (!function_exists('timeago')) {
 <div class="row mb-4">
   <div class="col-xl col-md-6 mb-2">
     <div class="exp-stat-card" style="border-left: 3px solid #10b981;">
-      <div class="exp-stat-label">Pengguna Online</div>
+      <div class="exp-stat-label"><?= lang('Telemetry.online_users') ?></div>
       <div class="exp-stat-value text-success" id="live-online-count"><?= $online_users ?></div>
-      <div class="exp-stat-sub">Aktif 3 menit terakhir</div>
+      <div class="exp-stat-sub"><?= lang('Telemetry.active_3_mins') ?></div>
     </div>
   </div>
   <div class="col-xl col-md-6 mb-2">
     <div class="exp-stat-card" style="border-left: 3px solid #6366f1;">
-      <div class="exp-stat-label">Sesi Dibuat (Total)</div>
+      <div class="exp-stat-label"><?= lang('Telemetry.sessions_created') ?></div>
       <div class="exp-stat-value text-primary"><?= number_format($total_sessions) ?></div>
-      <div class="exp-stat-sub">Akumulasi buka aplikasi</div>
+      <div class="exp-stat-sub"><?= lang('Telemetry.app_open_sub') ?></div>
     </div>
   </div>
   <div class="col-xl col-md-6 mb-2">
     <div class="exp-stat-card" style="border-left: 3px solid #06b6d4;">
-      <div class="exp-stat-label">Rata-rata Durasi Sesi</div>
-      <div class="exp-stat-value text-info"><?= $avg_session_duration_min ?> <span style="font-size: 13px; font-weight: normal;">menit</span></div>
-      <div class="exp-stat-sub">Interaksi per sesi buka</div>
+      <div class="exp-stat-label"><?= lang('Telemetry.avg_session_duration') ?></div>
+      <div class="exp-stat-value text-info"><?= $avg_session_duration_min ?> <span style="font-size: 13px; font-weight: normal;"><?= lang('Telemetry.minute') ?></span></div>
+      <div class="exp-stat-sub"><?= lang('Telemetry.interactions_per_session') ?></div>
     </div>
   </div>
   <div class="col-xl col-md-6 mb-2">
     <div class="exp-stat-card" style="border-left: 3px solid #ef4444;">
-      <div class="exp-stat-label">Crash Rate</div>
+      <div class="exp-stat-label"><?= lang('Telemetry.crash_rate') ?></div>
       <div class="exp-stat-value text-danger"><?= $crash_rate ?>%</div>
-      <div class="exp-stat-sub">Total: <?= $total_crashes ?> crash terdeteksi</div>
+      <div class="exp-stat-sub"><?= lang('Telemetry.crashes_detected_sub', [$total_crashes]) ?></div>
     </div>
   </div>
 </div>
@@ -204,22 +208,22 @@ if (!function_exists('timeago')) {
           <li class="nav-item">
             <a class="nav-link active" id="realtime-tab" data-toggle="tab" href="#realtime" role="tab" aria-controls="realtime" aria-selected="true">
               <i class="feather icon-radio" style="color: #10b981;"></i>
-              <strong>Realtime & Lokasi</strong>
-              <div class="text-muted small" style="font-size:10px; margin-top:2px;">Online users & active screens</div>
+              <strong><?= lang('Telemetry.realtime_location') ?></strong>
+              <div class="text-muted small" style="font-size:10px; margin-top:2px;"><?= lang('Telemetry.online_users_active_screens') ?></div>
             </a>
           </li>
           <li class="nav-item">
             <a class="nav-link" id="engagement-tab" data-toggle="tab" href="#engagement" role="tab" aria-controls="engagement" aria-selected="false">
               <i class="feather icon-trending-up" style="color: #6366f1;"></i>
-              <strong>Tren & Unduhan</strong>
-              <div class="text-muted small" style="font-size:10px; margin-top:2px;">Engagement charts & downloads</div>
+              <strong><?= lang('Telemetry.trends_downloads') ?></strong>
+              <div class="text-muted small" style="font-size:10px; margin-top:2px;"><?= lang('Telemetry.engagement_downloads') ?></div>
             </a>
           </li>
           <li class="nav-item">
             <a class="nav-link" id="health-tab" data-toggle="tab" href="#health" role="tab" aria-controls="health" aria-selected="false">
               <i class="feather icon-activity" style="color: #e11d48;"></i>
-              <strong>Kesehatan & Log Crash</strong>
-              <div class="text-muted small" style="font-size:10px; margin-top:2px;">Crash stack traces & resource usage</div>
+              <strong><?= lang('Telemetry.health_crash_logs') ?></strong>
+              <div class="text-muted small" style="font-size:10px; margin-top:2px;"><?= lang('Telemetry.crash_stack_traces') ?></div>
             </a>
           </li>
         </ul>
@@ -228,151 +232,151 @@ if (!function_exists('timeago')) {
   </div>
 </div>
 
-<!-- Tab Contents -->
+<!-- <!-- Tab Contents -->
 <div class="tab-content" id="appTrackingTabContent">
   
   <!-- TAB 1: REALTIME & LOKASI -->
   <div class="tab-pane fade show active" id="realtime" role="tabpanel" aria-labelledby="realtime-tab">
-    <div class="row">
-      <!-- Left side: Live Features & Live Users Table -->
-      <div class="col-lg-8">
-        
-        <!-- Live Features -->
-        <div class="card metrics-card mb-4">
-          <div class="card-header bg-white py-3 border-bottom-0">
-            <h6 class="m-0 font-weight-bold text-primary"><span class="online-indicator"></span>Fitur Populer Saat Ini (Live)</h6>
-          </div>
-          <div class="card-body py-1">
-            <div id="live-features-container">
-              <?php if (empty($current_features)): ?>
-                <p class="text-center text-muted py-5">Tidak ada aktivitas pengguna saat ini.</p>
-              <?php else: ?>
-                <div class="table-responsive">
-                  <table class="table table-borderless table-striped">
-                    <thead>
-                      <tr>
-                        <th>Fitur/Layar</th>
-                        <th class="text-right">Pengguna Mengakses</th>
-                      </tr>
-                    </thead>
-                    <tbody id="live-features-tbody">
-                      <?php foreach ($current_features as $cf): ?>
-                        <tr>
-                          <td><span class="feature-tag"><?= esc($cf['current_feature']) ?></span></td>
-                          <td class="text-right font-weight-bold"><?= $cf['count'] ?> User</td>
-                        </tr>
-                      <?php endforeach; ?>
-                    </tbody>
-                  </table>
-                </div>
-              <?php endif; ?>
-            </div>
-          </div>
-        </div>
+     <div class="row">
+       <!-- Left side: Live Features & Live Users Table -->
+       <div class="col-lg-8">
+         
+         <!-- Live Features -->
+         <div class="card metrics-card mb-4">
+           <div class="card-header bg-white py-3 border-bottom-0">
+             <h6 class="m-0 font-weight-bold text-primary"><span class="online-indicator"></span><?= lang('Telemetry.popular_features_live') ?></h6>
+           </div>
+           <div class="card-body py-1">
+             <div id="live-features-container">
+               <?php if (empty($current_features)): ?>
+                 <p class="text-center text-muted py-5"><?= lang('Telemetry.no_active_users') ?></p>
+               <?php else: ?>
+                 <div class="table-responsive">
+                   <table class="table table-borderless table-striped">
+                     <thead>
+                       <tr>
+                         <th><?= lang('Telemetry.feature_screen') ?></th>
+                         <th class="text-right"><?= lang('Telemetry.users_accessing') ?></th>
+                       </tr>
+                     </thead>
+                     <tbody id="live-features-tbody">
+                       <?php foreach ($current_features as $cf): ?>
+                         <tr>
+                           <td><span class="feature-tag"><?= esc($cf['current_feature']) ?></span></td>
+                           <td class="text-right font-weight-bold"><?= $cf['count'] ?> User</td>
+                         </tr>
+                       <?php endforeach; ?>
+                     </tbody>
+                   </table>
+                 </div>
+               <?php endif; ?>
+             </div>
+           </div>
+         </div>
 
-        <!-- Live Users List -->
-        <div class="card metrics-card mb-4">
-          <div class="card-header bg-white py-3 border-bottom-0">
-            <h6 class="m-0 font-weight-bold text-primary">Daftar Pengguna Online (Detail)</h6>
-          </div>
-          <div class="card-body">
-            <div class="table-responsive">
-              <table class="table table-hover align-middle" id="online-users-table">
-                <thead class="thead-light">
-                  <tr>
-                    <th>Pengguna</th>
-                    <th>Perangkat / OS</th>
-                    <th>App Version</th>
-                    <th>IP & Lokasi</th>
-                    <th>Layar Saat Ini</th>
-                    <th>Baterai</th>
-                    <th>Ping Terakhir</th>
-                  </tr>
-                </thead>
-                <tbody id="online-users-tbody">
-                  <?php if (empty($online_users_list)): ?>
-                    <tr>
-                      <td colspan="7" class="text-center text-muted py-4">Tidak ada pengguna online saat ini</td>
-                    </tr>
-                  <?php else: ?>
-                    <?php foreach ($online_users_list as $user): ?>
-                      <tr>
-                        <td>
-                          <strong><?= $user['first_name'] ? esc($user['first_name'] . ' ' . $user['last_name']) : 'Guest' ?></strong>
-                          <div class="text-xs text-muted">@<?= esc($user['username'] ?: 'guest') ?></div>
-                        </td>
-                        <td>
-                          <?= esc($user['device_model']) ?>
-                          <div class="text-xs text-secondary"><?= esc($user['os_name']) ?> v<?= esc($user['os_version']) ?></div>
-                        </td>
-                        <td><span class="badge badge-light-primary"><?= esc($user['app_version']) ?></span></td>
-                        <td>
-                          <?= esc($user['ip_address']) ?>
-                          <div class="text-xs text-muted"><?= esc($user['location_city']) ? esc($user['location_city'] . ', ' . $user['location_country']) : 'Unknown' ?></div>
-                        </td>
-                        <td><span class="feature-tag"><?= esc($user['current_feature'] ?: 'Dashboard') ?></span></td>
-                        <td>
-                          <?php if ($user['battery_end'] !== null): ?>
-                            <div class="d-flex align-items-center">
-                              <span class="mr-1"><?= $user['battery_end'] ?>%</span>
-                              <i class="feather icon-battery text-<?= $user['battery_end'] < 20 ? 'danger' : 'success' ?>" style="font-size: 14px;"></i>
-                            </div>
-                          <?php else: ?>
-                            -
-                          <?php endif; ?>
-                        </td>
-                        <td id="ping-<?= esc($user['session_id']) ?>" data-timestamp="<?= strtotime($user['last_ping']) ?>">
-                          <?= timeago(strtotime($user['last_ping'])) ?>
-                        </td>
-                      </tr>
-                    <?php endforeach; ?>
-                  <?php endif; ?>
-                </tbody>
-              </table>
-            </div>
-          </div>
-        </div>
+         <!-- Live Users List -->
+         <div class="card metrics-card mb-4">
+           <div class="card-header bg-white py-3 border-bottom-0">
+             <h6 class="m-0 font-weight-bold text-primary"><?= lang('Telemetry.online_app_users_detail') ?></h6>
+           </div>
+           <div class="card-body">
+             <div class="table-responsive">
+               <table class="table table-hover align-middle" id="online-users-table">
+                 <thead class="thead-light">
+                   <tr>
+                     <th><?= lang('Telemetry.user') ?></th>
+                     <th><?= lang('Telemetry.device_os') ?></th>
+                     <th><?= lang('Telemetry.app_version_label') ?></th>
+                     <th><?= lang('Telemetry.ip_location') ?></th>
+                     <th><?= lang('Telemetry.current_screen') ?></th>
+                     <th><?= lang('Telemetry.battery') ?></th>
+                     <th><?= lang('Telemetry.last_ping') ?></th>
+                   </tr>
+                 </thead>
+                 <tbody id="online-users-tbody">
+                   <?php if (empty($online_users_list)): ?>
+                     <tr>
+                       <td colspan="7" class="text-center text-muted py-4"><?= lang('Telemetry.no_online_users') ?></td>
+                     </tr>
+                   <?php else: ?>
+                     <?php foreach ($online_users_list as $user): ?>
+                       <tr>
+                         <td>
+                           <strong><?= $user['first_name'] ? esc($user['first_name'] . ' ' . $user['last_name']) : 'Guest' ?></strong>
+                           <div class="text-xs text-muted">@<?= esc($user['username'] ?: 'guest') ?></div>
+                         </td>
+                         <td>
+                           <?= esc($user['device_model']) ?>
+                           <div class="text-xs text-secondary"><?= esc($user['os_name']) ?> v<?= esc($user['os_version']) ?></div>
+                         </td>
+                         <td><span class="badge badge-light-primary"><?= esc($user['app_version']) ?></span></td>
+                         <td>
+                           <?= esc($user['ip_address']) ?>
+                           <div class="text-xs text-muted"><?= esc($user['location_city']) ? esc($user['location_city'] . ', ' . $user['location_country']) : 'Unknown' ?></div>
+                         </td>
+                         <td><span class="feature-tag"><?= esc($user['current_feature'] ?: 'Dashboard') ?></span></td>
+                         <td>
+                           <?php if ($user['battery_end'] !== null): ?>
+                             <div class="d-flex align-items-center">
+                               <span class="mr-1"><?= $user['battery_end'] ?>%</span>
+                               <i class="feather icon-battery text-<?= $user['battery_end'] < 20 ? 'danger' : 'success' ?>" style="font-size: 14px;"></i>
+                             </div>
+                           <?php else: ?>
+                             -
+                           <?php endif; ?>
+                         </td>
+                         <td id="ping-<?= esc($user['session_id']) ?>" data-timestamp="<?= strtotime($user['last_ping']) ?>">
+                           <?= timeago(strtotime($user['last_ping'])) ?>
+                         </td>
+                       </tr>
+                     <?php endforeach; ?>
+                   <?php endif; ?>
+                 </tbody>
+               </table>
+             </div>
+           </div>
+         </div>
 
-      </div>
+       </div>
 
-      <!-- Right side: Live Access Locations -->
-      <div class="col-lg-4">
-        <div class="card metrics-card mb-4">
-          <div class="card-header bg-white py-3 border-bottom-0">
-            <h6 class="m-0 font-weight-bold text-primary">Lokasi Akses Pengguna (Live)</h6>
-          </div>
-          <div class="card-body">
-            <div class="table-responsive">
-              <table class="table table-sm table-borderless table-striped">
-                <thead>
-                  <tr>
-                    <th>Kota / Negara</th>
-                    <th class="text-right">Akses</th>
-                  </tr>
-                </thead>
-                <tbody id="live-locations-tbody">
-                  <?php if (empty($current_locations)): ?>
-                    <tr>
-                      <td colspan="2" class="text-center text-muted py-5">Belum ada data lokasi online</td>
-                    </tr>
-                  <?php else: ?>
-                    <?php foreach ($current_locations as $loc): ?>
-                      <tr>
-                        <td>
-                          <strong><?= esc($loc['location_city'] ?: 'Unknown') ?></strong>
-                          <div class="text-xs text-muted"><?= esc($loc['location_country'] ?: 'Unknown') ?></div>
-                        </td>
-                        <td class="text-right font-weight-bold text-gradient-purple" style="font-size: 14px;"><?= $loc['count'] ?> Sesi</td>
-                      </tr>
-                    <?php endforeach; ?>
-                  <?php endif; ?>
-                </tbody>
-              </table>
-            </div>
-          </div>
-        </div>
-      </div>
-    </div>
+       <!-- Right side: Live Access Locations -->
+       <div class="col-lg-4">
+         <div class="card metrics-card mb-4">
+           <div class="card-header bg-white py-3 border-bottom-0">
+             <h6 class="m-0 font-weight-bold text-primary"><?= lang('Telemetry.live_user_location') ?></h6>
+           </div>
+           <div class="card-body">
+             <div class="table-responsive">
+               <table class="table table-sm table-borderless table-striped">
+                 <thead>
+                   <tr>
+                     <th><?= lang('Telemetry.city_country') ?></th>
+                     <th class="text-right"><?= lang('Telemetry.access_count') ?></th>
+                   </tr>
+                 </thead>
+                 <tbody id="live-locations-tbody">
+                   <?php if (empty($current_locations)): ?>
+                     <tr>
+                       <td colspan="2" class="text-center text-muted py-5"><?= lang('Telemetry.no_location_data') ?></td>
+                     </tr>
+                   <?php else: ?>
+                     <?php foreach ($current_locations as $loc): ?>
+                       <tr>
+                         <td>
+                           <strong><?= esc($loc['location_city'] ?: 'Unknown') ?></strong>
+                           <div class="text-xs text-muted"><?= esc($loc['location_country'] ?: 'Unknown') ?></div>
+                         </td>
+                         <td class="text-right font-weight-bold text-gradient-purple" style="font-size: 14px;"><?= $loc['count'] ?> <?= lang('Telemetry.sessions') ?></td>
+                       </tr>
+                     <?php endforeach; ?>
+                   <?php endif; ?>
+                 </tbody>
+               </table>
+             </div>
+           </div>
+         </div>
+       </div>
+     </div>
   </div>
 
   <!-- TAB 2: TREN & ENGAGEMENT -->
@@ -382,7 +386,7 @@ if (!function_exists('timeago')) {
       <div class="col-xl-8 col-lg-7">
         <div class="card metrics-card mb-4">
           <div class="card-header bg-white py-3 border-bottom-0">
-            <h6 class="m-0 font-weight-bold text-primary">Tren Keaktifan Harian (DAU & Unduhan)</h6>
+            <h6 class="m-0 font-weight-bold text-primary"><?= lang('Telemetry.dau_downloads_trend') ?></h6>
           </div>
           <div class="card-body">
             <div id="activity-trend-chart" style="height: 320px;"></div>
@@ -394,11 +398,11 @@ if (!function_exists('timeago')) {
       <div class="col-xl-4 col-lg-5">
         <div class="card metrics-card mb-4">
           <div class="card-header bg-white py-3 border-bottom-0">
-            <h6 class="m-0 font-weight-bold text-primary">Unduhan APK per Versi</h6>
+            <h6 class="m-0 font-weight-bold text-primary"><?= lang('Telemetry.apk_downloads_per_version') ?></h6>
           </div>
           <div class="card-body">
             <?php if (empty($version_downloads)): ?>
-              <div class="text-center py-5 text-muted">Belum ada data unduhan APK</div>
+              <div class="text-center py-5 text-muted"><?= lang('Telemetry.no_apk_downloads') ?></div>
             <?php else: ?>
               <div id="downloads-donut-chart" style="height: 250px;"></div>
               <div class="mt-2 text-center text-xs">
@@ -420,23 +424,23 @@ if (!function_exists('timeago')) {
     <div class="row mb-3">
       <div class="col-md-4 mb-2">
         <div class="exp-stat-card" style="border-left: 3px solid #7e57c2; border-radius: 8px;">
-          <div class="exp-stat-label">Rata-rata Booting</div>
+          <div class="exp-stat-label"><?= lang('Telemetry.avg_boot_time') ?></div>
           <div class="exp-stat-value text-gradient-purple"><?= $avg_loading_time_ms ?> ms</div>
-          <div class="exp-stat-sub">Kecepatan loading startup</div>
+          <div class="exp-stat-sub"><?= lang('Telemetry.startup_load_sub') ?></div>
         </div>
       </div>
       <div class="col-md-4 mb-2">
         <div class="exp-stat-card" style="border-left: 3px solid #06b6d4; border-radius: 8px;">
-          <div class="exp-stat-label">Rata-rata Memori RSS</div>
+          <div class="exp-stat-label"><?= lang('Telemetry.avg_rss_memory') ?></div>
           <div class="exp-stat-value text-info"><?= $avg_memory_used_mb ?> MB</div>
-          <div class="exp-stat-sub">Penggunaan memori RAM HP</div>
+          <div class="exp-stat-sub"><?= lang('Telemetry.ram_usage_sub') ?></div>
         </div>
       </div>
       <div class="col-md-4 mb-2">
         <div class="exp-stat-card" style="border-left: 3px solid #ef4444; border-radius: 8px;">
-          <div class="exp-stat-label">Total Kejadian Crash</div>
+          <div class="exp-stat-label"><?= lang('Telemetry.total_crashes') ?></div>
           <div class="exp-stat-value text-danger"><?= $total_crashes ?></div>
-          <div class="exp-stat-sub">Jumlah total crash log</div>
+          <div class="exp-stat-sub"><?= lang('Telemetry.crashes_count_sub') ?></div>
         </div>
       </div>
     </div>
@@ -446,11 +450,11 @@ if (!function_exists('timeago')) {
       <div class="col-lg-7">
         <div class="card metrics-card mb-4 border-left-danger">
           <div class="card-header bg-white py-3 border-bottom-0">
-            <h6 class="m-0 font-weight-bold text-danger"><i class="feather icon-alert-octagon mr-2"></i>Log Crash Terkini (App Health)</h6>
+            <h6 class="m-0 font-weight-bold text-danger"><i class="feather icon-alert-octagon mr-2"></i><?= lang('Telemetry.recent_crashes_title') ?></h6>
           </div>
           <div class="card-body">
             <?php if (empty($recent_crashes)): ?>
-              <div class="text-center py-5 text-muted">Bagus! Tidak ada crash terdeteksi baru-baru ini.</div>
+              <div class="text-center py-5 text-muted"><?= lang('Telemetry.no_crashes_desc') ?></div>
             <?php else: ?>
               <div class="accordion" id="crashAccordion">
                 <?php foreach ($recent_crashes as $index => $crash): ?>
@@ -491,14 +495,14 @@ if (!function_exists('timeago')) {
       <div class="col-lg-5">
         <div class="card metrics-card mb-4" style="min-height: 350px;">
           <div class="card-header bg-white py-3 border-bottom-0">
-            <h6 class="m-0 font-weight-bold text-primary">Daftar Fitur Paling Sering Digunakan (Engagement)</h6>
+            <h6 class="m-0 font-weight-bold text-primary"><?= lang('Telemetry.most_used_features') ?></h6>
           </div>
           <div class="card-body">
             <div class="table-responsive">
               <table class="table table-sm table-borderless table-hover">
                 <tbody>
                   <?php if (empty($favorite_features)): ?>
-                    <tr><td class="text-center text-muted py-5">Belum ada log penggunaan fitur</td></tr>
+                    <tr><td class="text-center text-muted py-5"><?= lang('Telemetry.no_features_log') ?></td></tr>
                   <?php else: ?>
                     <?php foreach ($favorite_features as $ff): ?>
                       <tr>
@@ -613,15 +617,13 @@ $(document).ready(function() {
       type: 'GET',
       dataType: 'json',
       success: function(data) {
-        if (data.error) return;
-
-        // Update counts
+        i        // Update counts
         $('#live-online-count').text(data.online_users);
 
         // Update popular features table
         var featuresTbody = $('#live-features-tbody');
         if (data.current_features.length === 0) {
-          $('#live-features-container').html('<p class="text-center text-muted py-5">Tidak ada aktivitas pengguna saat ini.</p>');
+          $('#live-features-container').html('<p class="text-center text-muted py-5"><?= lang('Telemetry.no_active_users') ?></p>');
         } else {
           var tbodyContent = '';
           $.each(data.current_features, function(i, cf) {
@@ -634,7 +636,7 @@ $(document).ready(function() {
           if (featuresTbody.length) {
             featuresTbody.html(tbodyContent);
           } else {
-            var tableHTML = '<div class="table-responsive"><table class="table table-borderless table-striped"><thead><tr><th>Fitur/Layar</th><th class="text-right">Pengguna Mengakses</th></tr></thead><tbody id="live-features-tbody">' + tbodyContent + '</tbody></table></div>';
+            var tableHTML = '<div class="table-responsive"><table class="table table-borderless table-striped"><thead><tr><th><?= lang('Telemetry.feature_screen') ?></th><th class="text-right"><?= lang('Telemetry.users_accessing') ?></th></tr></thead><tbody id="live-features-tbody">' + tbodyContent + '</tbody></table></div>';
             $('#live-features-container').html(tableHTML);
           }
         }
@@ -642,7 +644,7 @@ $(document).ready(function() {
         // Update active locations
         var locationsTbody = $('#live-locations-tbody');
         if (data.current_locations.length === 0) {
-          locationsTbody.html('<tr><td colspan="2" class="text-center text-muted py-5">Belum ada data lokasi online</td></tr>');
+          locationsTbody.html('<tr><td colspan="2" class="text-center text-muted py-5"><?= lang('Telemetry.no_location_data') ?></td></tr>');
         } else {
           var locationsContent = '';
           $.each(data.current_locations, function(i, l) {
@@ -650,7 +652,7 @@ $(document).ready(function() {
             var country = l.location_country ? l.location_country : 'Unknown';
             locationsContent += '<tr>' +
               '<td><strong>' + escapeHtml(city) + '</strong><div class="text-xs text-muted">' + escapeHtml(country) + '</div></td>' +
-              '<td class="text-right font-weight-bold text-gradient-purple" style="font-size: 14px;">' + l.count + ' Sesi</td>' +
+              '<td class="text-right font-weight-bold text-gradient-purple" style="font-size: 14px;">' + l.count + ' <?= lang('Telemetry.sessions') ?></td>' +
               '</tr>';
           });
           locationsTbody.html(locationsContent);
@@ -659,7 +661,7 @@ $(document).ready(function() {
         // Update Online Users List Table
         var usersTbody = $('#online-users-tbody');
         if (data.online_users_list.length === 0) {
-          usersTbody.html('<tr><td colspan="7" class="text-center text-muted py-4">Tidak ada pengguna online saat ini</td></tr>');
+          usersTbody.html('<tr><td colspan="7" class="text-center text-muted py-4"><?= lang('Telemetry.no_online_users') ?></td></tr>');
         } else {
           var usersContent = '';
           $.each(data.online_users_list, function(i, u) {
@@ -706,24 +708,29 @@ $(document).ready(function() {
 
   function timeAgoJs(timestamp) {
     var diff = Math.floor(Date.now() / 1000) - timestamp;
-    if (diff < 5) return 'Baru saja';
+    if (diff < 5) return '<?= lang('Telemetry.time_just_now') ?>';
     var sec = [
-      [12 * 30 * 24 * 60 * 60, 'tahun'],
-      [30 * 24 * 60 * 60, 'bulan'],
-      [24 * 60 * 60, 'hari'],
-      [60 * 60, 'jam'],
-      [60, 'menit'],
-      [1, 'detik']
+      [12 * 30 * 24 * 60 * 60, '<?= lang('Telemetry.year') ?>'],
+      [30 * 24 * 60 * 60, '<?= lang('Telemetry.month') ?>'],
+      [24 * 60 * 60, '<?= lang('Telemetry.day') ?>'],
+      [60 * 60, '<?= lang('Telemetry.hour') ?>'],
+      [60, '<?= lang('Telemetry.minute') ?>'],
+      [1, '<?= lang('Telemetry.second') ?>']
     ];
     for (var i = 0; i < sec.length; i++) {
       var secs = sec[i][0];
       var str = sec[i][1];
       var d = diff / secs;
       if (d >= 1) {
-        return Math.round(d) + ' ' + str + ' yang lalu';
+        var r = Math.round(d);
+        var suffix = '<?= lang('Telemetry.time_suffix_ago') ?>';
+        if ('<?= service('request')->getLocale() ?>' === 'en' && r > 1) {
+          str += 's';
+        }
+        return r + ' ' + str + ' ' + suffix;
       }
     }
-    return 'Baru saja';
+    return '<?= lang('Telemetry.time_just_now') ?>';
   }
 });
 </script>

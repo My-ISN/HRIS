@@ -805,7 +805,7 @@ if ($is_company) {
 
   <!-- 33. Bugs (admin-tool, paling bawah) -->
   <?php if ($is_company || $has_access('bug1')) { ?>
-    <li class="pc-item pc-hasmenu <?php if (in_array($arr_mod['path_url'] ?? '', ['bugs', 'bug_status', 'system_logs'])) echo 'pc-trigger'; ?>">
+    <li class="pc-item pc-hasmenu <?php if (in_array($arr_mod['path_url'] ?? '', ['bugs', 'bug_status'])) echo 'pc-trigger'; ?>">
       <a href="#" class="pc-link sidenav-toggle">
         <span class="pc-micon"><i data-feather="alert-circle" style="color:#e11d48;"></i></span>
         <span class="pc-mtext"><?= lang('Bugs.xin_bugs'); ?></span>
@@ -824,40 +824,55 @@ if ($is_company) {
             <span class="pc-mtext"><?= lang('Bugs.xin_bug_statuses'); ?></span>
           </a>
         </li>
-        <?php if ($is_company || $has_access('bug5')) { ?>
-        <li class="pc-item <?php if (($arr_mod['path_url'] ?? '') === 'system_logs') echo 'active'; ?>">
-          <a class="pc-link" href="<?= site_url('erp/bugs/logs'); ?>">
-            <span class="pc-micon"><i data-feather="file-text"></i></span>
-            <span class="pc-mtext"><?= lang('Dashboard.left_system_logs'); ?></span>
-          </a>
-        </li>
-        <?php } ?>
       </ul>
     </li>
   <?php } ?>
 
-  <!-- 34. Mobile App (paling bawah) -->
-  <?php if ($is_company || $has_access('mobile_app1') || $has_access('mobile_app4')) { ?>
-    <li class="pc-item pc-hasmenu <?php if (in_array(($arr_mod['path_url'] ?? ''), ['app_versions', 'app_tracking'])) echo 'pc-trigger active'; ?>">
+  <!-- 34. Telemetri & Log Sistem -->
+  <?php if ($is_company || $has_access('mobile_app1') || $has_access('mobile_app4') || $has_access('bug5')) { ?>
+    <li class="pc-item pc-hasmenu <?php if (in_array(($arr_mod['path_url'] ?? ''), ['app_versions', 'app_tracking', 'web_tracking', 'system_logs'])) echo 'pc-trigger active'; ?>">
       <a href="#" class="pc-link sidenav-toggle">
-        <span class="pc-micon"><i data-feather="smartphone" style="color:#4DB6AC"></i></span>
-        <span class="pc-mtext"><?= lang('Dashboard.left_mobile_app'); ?></span>
+        <span class="pc-micon"><i data-feather="activity" style="color:#6366f1"></i></span>
+        <span class="pc-mtext"><?= lang('Dashboard.left_telemetry_logs'); ?></span>
         <span class="pc-arrow"><i data-feather="chevron-right"></i></span>
       </a>
       <ul class="pc-submenu">
+        <!-- Web Tracking -->
+        <?php if ($is_company || $has_access('mobile_app4')) { ?>
+        <li class="pc-item <?php if (($arr_mod['path_url'] ?? '') === 'web_tracking') echo 'active'; ?>">
+          <a class="pc-link" href="<?= site_url('erp/web-tracking'); ?>">
+            <span class="pc-micon"><i data-feather="monitor" style="font-size:12px; margin-right:5px;"></i></span>
+            <span class="pc-mtext"><?= lang('Dashboard.left_web_tracking'); ?></span>
+          </a>
+        </li>
+        <?php } ?>
+        
+        <!-- Mobile App Tracking -->
+        <?php if ($is_company || $has_access('mobile_app4')) { ?>
+        <li class="pc-item <?php if (($arr_mod['path_url'] ?? '') === 'app_tracking') echo 'active'; ?>">
+          <a class="pc-link" href="<?= site_url('erp/app-tracking'); ?>">
+            <span class="pc-micon"><i data-feather="smartphone" style="font-size:12px; margin-right:5px;"></i></span>
+            <span class="pc-mtext"><?= lang('Dashboard.left_mobile_tracking'); ?></span>
+          </a>
+        </li>
+        <?php } ?>
+        
+        <!-- Mobile App Versions -->
         <?php if ($is_company || $has_access('mobile_app1')) { ?>
         <li class="pc-item <?php if (($arr_mod['path_url'] ?? '') === 'app_versions') echo 'active'; ?>">
           <a class="pc-link" href="<?= site_url('erp/app-version'); ?>">
             <span class="pc-micon"><i data-feather="list" style="font-size:12px; margin-right:5px;"></i></span>
-            <span class="pc-mtext"><?= lang('Dashboard.left_mobile_app_version'); ?></span>
+            <span class="pc-mtext"><?= lang('Dashboard.left_mobile_versions'); ?></span>
           </a>
         </li>
         <?php } ?>
-        <?php if ($is_company || $has_access('mobile_app4')) { ?>
-        <li class="pc-item <?php if (($arr_mod['path_url'] ?? '') === 'app_tracking') echo 'active'; ?>">
-          <a class="pc-link" href="<?= site_url('erp/app-tracking'); ?>">
-            <span class="pc-micon"><i data-feather="activity" style="font-size:12px; margin-right:5px;"></i></span>
-            <span class="pc-mtext"><?= lang('Dashboard.left_mobile_app_tracking'); ?></span>
+        
+        <!-- System Logs -->
+        <?php if ($is_company || $has_access('bug5')) { ?>
+        <li class="pc-item <?php if (($arr_mod['path_url'] ?? '') === 'system_logs') echo 'active'; ?>">
+          <a class="pc-link" href="<?= site_url('erp/bugs/logs'); ?>">
+            <span class="pc-micon"><i data-feather="file-text" style="font-size:12px; margin-right:5px;"></i></span>
+            <span class="pc-mtext"><?= lang('Dashboard.left_system_logs'); ?></span>
           </a>
         </li>
         <?php } ?>
@@ -886,6 +901,13 @@ if ($is_company) {
       if (container) {
         localStorage.setItem('sidebar_scroll_position', container.scrollTop);
       }
+    });
+
+    // Perbaiki height sidebar (PerfectScrollbar) setelah submenu di-toggle (expand/collapse)
+    $(document).on('click', '.pc-sidebar .sidenav-toggle', function() {
+      setTimeout(function() {
+        window.dispatchEvent(new Event('resize'));
+      }, 350);
     });
 
     // Simpan juga secara berkala saat user melakukan scroll manual

@@ -44,6 +44,10 @@ class AppTracking extends BaseController
 
         $db = \Config\Database::connect();
 
+        // Auto clean up data older than 30 days to prevent table growth
+        $cleanup_date = date('Y-m-d H:i:s', strtotime('-30 days'));
+        $db->table('ci_app_sessions')->where('created_at <', $cleanup_date)->delete();
+
         // ── 1. REALTIME METRICS ──
         $three_mins_ago = date('Y-m-d H:i:s', time() - 180);
         
@@ -179,7 +183,7 @@ class AppTracking extends BaseController
             ->get()
             ->getResultArray();
 
-        $data['subview'] = view('erp/app_tracking/index', $data);
+        $data['subview'] = view('erp/telemetry/app_tracking', $data);
         return view('erp/layout/layout_main', $data);
     }
 

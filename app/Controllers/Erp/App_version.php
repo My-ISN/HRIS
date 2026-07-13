@@ -43,7 +43,7 @@ class App_version extends BaseController
         $AppVersionModel = new AppVersionModel();
         $data['get_data'] = $AppVersionModel->orderBy('id', 'DESC')->findAll();
 
-        $data['subview'] = view('erp/app_version/index', $data);
+        $data['subview'] = view('erp/telemetry/app_version', $data);
         return view('erp/layout/layout_main', $data);
     }
 
