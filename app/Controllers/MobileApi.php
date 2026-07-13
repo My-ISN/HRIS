@@ -2032,7 +2032,11 @@ class MobileApi extends ResourceController
 
         try {
             /** @var \CodeIgniter\HTTP\Response $response */
-            $response = $client->get($url, ['verify' => false]);
+            $response = $client->get($url, [
+                'verify' => false,
+                'timeout' => 5,
+                'connect_timeout' => 3
+            ]);
             $data = json_decode($response->getBody(), true);
             return $this->respond(['status' => true, 'data' => $data], 200);
         } catch (\Throwable $e) {
@@ -2223,7 +2227,9 @@ class MobileApi extends ResourceController
                     ],
                     'json' => $payload,
                     'verify' => false,
-                    'http_errors' => false
+                    'http_errors' => false,
+                    'timeout' => 5,
+                    'connect_timeout' => 3
                 ]);
 
                 $status = $response->getStatusCode();
@@ -2291,7 +2297,9 @@ class MobileApi extends ResourceController
                 ],
                 'json' => $payload,
                 'verify' => false,
-                'http_errors' => false
+                'http_errors' => false,
+                'timeout' => 5,
+                'connect_timeout' => 3
             ]);
 
             $status = $response->getStatusCode();
@@ -2353,7 +2361,9 @@ class MobileApi extends ResourceController
                     'grant_type' => 'urn:ietf:params:oauth:grant-type:jwt-bearer',
                     'assertion' => $jwt
                 ],
-                'verify' => false
+                'verify' => false,
+                'timeout' => 5,
+                'connect_timeout' => 3
             ]);
             $resData = json_decode($response->getBody(), true);
             if (isset($resData['access_token'])) {

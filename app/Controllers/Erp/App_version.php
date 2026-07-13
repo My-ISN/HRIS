@@ -170,7 +170,7 @@ class App_version extends BaseController
                     $title = "🚀 Update Aplikasi Tersedia!";
                     $body = "Versi $version sudah tersedia. Silakan update aplikasi Anda untuk mendapatkan fitur terbaru.";
                     
-                    \App\Controllers\MobileApi::send_push_to_topic(
+                    $pushResult = \App\Controllers\MobileApi::send_push_to_topic(
                         'app_updates',
                         $title,
                         $body,
@@ -179,9 +179,13 @@ class App_version extends BaseController
                             'version' => (string)$version
                         ]
                     );
-                    log_message('error', "Push Broadcast - App Update $version sent via topic 'app_updates'.");
+                    if (isset($pushResult['success']) && $pushResult['success']) {
+                        log_message('info', "Push Broadcast - App Update $version successfully sent via topic 'app_updates'. Result: " . json_encode($pushResult));
+                    } else {
+                        log_message('error', "Push Broadcast - App Update $version failed to send. Error: " . json_encode($pushResult));
+                    }
                 } catch (\Exception $e) {
-                    log_message('error', 'Push Broadcast Error: ' . $e->getMessage());
+                    log_message('error', 'Push Broadcast Exception: ' . $e->getMessage());
                 }
                 $Return['result'] = 'Data versi aplikasi berhasil disimpan dan notifikasi telah dikirim.';
             } else {
@@ -224,7 +228,7 @@ class App_version extends BaseController
                 }
 
                 $AppVersionModel->delete($id);
-                return $this->response->setJSON(['result' => 'Data berhasil dihapus', 'csrf_hash' => csrf_hash()]);
+                return $this->response->setJSON(['result' => 'Data berhasil dihapus', 'error' => '', 'csrf_hash' => csrf_hash()]);
             }
 
         }

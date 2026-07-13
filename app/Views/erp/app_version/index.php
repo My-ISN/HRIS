@@ -31,6 +31,17 @@
             <label class="font-weight-bold" for="manual_link">Link APK (Alternatif)</label>
             <input class="form-control" placeholder="https://.../app.apk" name="manual_link" type="text">
             <small class="text-muted d-block mt-1">Gunakan jika upload langsung gagal</small>
+            
+            <!-- Local upload link helper template -->
+            <div class="mt-2 p-2 bg-light rounded border" style="font-size: 11px;">
+              <div class="font-weight-bold text-muted mb-1">Format Link Manual:</div>
+              <div class="d-flex align-items-center justify-content-between">
+                <code class="text-break text-primary" id="local-template" style="font-size: 10.5px;"><?= base_url('uploads/apk/file.apk') ?></code>
+                <button type="button" class="btn btn-xs btn-outline-primary ml-2 px-2 py-1" id="copy-template-btn" style="font-size: 10px; border-radius: 4px; white-space: nowrap;">
+                  <i class="feather icon-copy"></i> Copy
+                </button>
+              </div>
+            </div>
           </div>
 
           <div class="form-group">
@@ -237,23 +248,34 @@
         // Delete record
         $(document).on("click", ".delete", function() {
             var record_id = $(this).data('record-id');
-            $(".delete-modal").modal('show');
-            $('.delete_record').click(function() {
+            $('#delete_record').attr('action', '<?= site_url("erp/app-version/delete_version") ?>');
+            $('#delete_record input[name="_token"]').val(record_id);
+            $('#token_type').val(record_id);
+            if ($('#delete_record input[name="type"]').length === 0) {
+              $('#delete_record').append('<input type="hidden" name="type" value="delete_record">');
+            }
+            
+            $('#delete_record').off('submit.app_version').on('submit.app_version', function (e) {
+                e.preventDefault();
                 $.ajax({
                     type: "POST",
-                    url: '<?= site_url("erp/app-version/delete_version") ?>',
-                    data: "_method=DELETE&_token=" + record_id + "&csrf_hash=" + $('input[name="csrf_hash"]').val(),
+                    url: $(this).attr('action'),
+                    data: $(this).serialize() + "&csrf_hash=" + $('input[name="csrf_token"]').val(),
                     success: function(JSON) {
-                        if (JSON.error != '') {
+                        $('.delete-modal').modal('hide');
+                        if (JSON.error) {
                             toastr.error(JSON.error);
-                            $('input[name="csrf_hash"]').val(JSON.csrf_hash);
+                            $('input[name="csrf_token"]').val(JSON.csrf_hash);
                         } else {
                             toastr.success(JSON.result);
-                            $('input[name="csrf_hash"]').val(JSON.csrf_hash);
+                            $('input[name="csrf_token"]').val(JSON.csrf_hash);
                             setTimeout(function() {
                                 window.location.reload();
                             }, 1000);
                         }
+                    },
+                    error: function(xhr) {
+                        toastr.error("Gagal menghapus data: " + xhr.status + " " + xhr.responseText);
                     }
                 });
             });
@@ -267,5 +289,28 @@
                 $('input[name="app_size"]').val(fileSizeMB + ' MB');
             }
         });
+
+        // Copy manual link template to clipboard
+        $('#copy-template-btn').click(function() {
+            var tempText = $('#local-template').text();
+            if (navigator.clipboard && window.isSecureContext) {
+                navigator.clipboard.writeText(tempText).then(function() {
+                    toastr.success("Template link berhasil disalin!");
+                }, function() {
+                    copyFallback(tempText);
+                });
+            } else {
+                copyFallback(tempText);
+            }
+        });
+
+        function copyFallback(text) {
+            var $temp = $("<input>");
+            $("body").append($temp);
+            $temp.val(text).select();
+            document.execCommand("copy");
+            $temp.remove();
+            toastr.success("Template link berhasil disalin!");
+        }
     });
 </script>

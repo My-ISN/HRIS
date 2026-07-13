@@ -893,7 +893,7 @@ $routes->post('erp/rentals/extend', 'RentalController::extend', ['namespace' => 
 $routes->get('erp/download', 'Download::index', ['namespace' => 'App\Controllers\Erp']);
 $routes->get('erp/app-version', 'App_version::index', ['namespace' => 'App\Controllers\Erp']);
 $routes->post('erp/app-version/add_version', 'App_version::add_version', ['namespace' => 'App\Controllers\Erp']);
-$routes->post('erp/app-version/delete_version', 'App_version::delete_version', ['namespace' => 'App\Controllers\Erp']);
+$routes->match(['post', 'delete'], 'erp/app-version/delete_version', 'App_version::delete_version', ['namespace' => 'App\Controllers\Erp']);
 
 // ============================================================
 // BUDGET & EXPENSES MODULE
