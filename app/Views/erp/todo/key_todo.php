@@ -235,7 +235,7 @@
               <hr class="mb-4">
               <?php if (!empty($employee_todos)): ?>
                 <?php foreach ($employee_todos as $etodo): ?>
-                  <div class="d-flex justify-content-between align-items-center todo-item-row mb-1">
+                  <div class="d-flex justify-content-between align-items-center todo-item-row mb-1 p-2">
                     <form method="POST" action="<?= site_url('erp/todo/update_item/' . $etodo['todo_item_id']) ?>" class="w-100">
                       <?= csrf_field() ?>
                       <label class="custom-control custom-checkbox mb-0 w-100 <?= $etodo['is_done'] ? 'done-task' : '' ?>">
@@ -243,6 +243,9 @@
                         <span class="custom-control-label"><?= $etodo['description'] ?>
                           <?php if (isset($etodo['is_recurring']) && $etodo['is_recurring'] == 1): ?>
                             <span class="badge badge-info ml-2"><?= lang('Dashboard.xin_recurring') ?></span>
+                          <?php endif; ?>
+                          <?php if (!empty($etodo['created_at'])): ?>
+                            <span style="font-size:10px;padding:1px 7px;border-radius:99px;margin-left:6px;font-weight:500;<?= todoAgeBadgeStyle($etodo['created_at'], $etodo['is_done']) ?>"><?= todoTimeAgo($etodo['created_at']) ?></span>
                           <?php endif; ?>
                         </span>
                       </label>
