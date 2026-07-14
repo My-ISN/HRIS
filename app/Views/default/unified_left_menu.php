@@ -829,7 +829,7 @@ if ($is_company) {
   <?php } ?>
 
   <!-- 34. Telemetri & Log Sistem -->
-  <?php if ($is_company || $has_access('mobile_app1') || $has_access('mobile_app4') || $has_access('bug5')) { ?>
+  <?php if ($is_company || $has_access('web_tracking1') || $has_access('mobile_app1') || $has_access('mobile_app4') || $has_access('bug5')) { ?>
     <li class="pc-item pc-hasmenu <?php if (in_array(($arr_mod['path_url'] ?? ''), ['app_versions', 'app_tracking', 'web_tracking', 'system_logs'])) echo 'pc-trigger active'; ?>">
       <a href="#" class="pc-link sidenav-toggle">
         <span class="pc-micon"><i data-feather="activity" style="color:#6366f1"></i></span>
@@ -838,7 +838,7 @@ if ($is_company) {
       </a>
       <ul class="pc-submenu">
         <!-- Web Tracking -->
-        <?php if ($is_company || $has_access('mobile_app4')) { ?>
+        <?php if ($is_company || $has_access('web_tracking1')) { ?>
         <li class="pc-item <?php if (($arr_mod['path_url'] ?? '') === 'web_tracking') echo 'active'; ?>">
           <a class="pc-link" href="<?= site_url('erp/web-tracking'); ?>">
             <span class="pc-micon"><i data-feather="monitor" style="font-size:12px; margin-right:5px;"></i></span>

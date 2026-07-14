@@ -26,6 +26,13 @@ class WebTracking extends BaseController
             return redirect()->to(site_url('erp/desk'));
         }
 
+        if ($user_info['user_type'] != 'company') {
+            if (!in_array('web_tracking1', staff_role_resource())) {
+                $session->setFlashdata('unauthorized_module', lang('Dashboard.xin_error_unauthorized_module'));
+                return redirect()->to(site_url('erp/desk'));
+            }
+        }
+
         // Auto Setup/Verify Database Tables
         $this->initDatabase();
 

@@ -524,13 +524,6 @@ $p = $role_class_prefix ?? 'role-checkbox';
 							value: "bug4", check: "<?= get_role_check("bug4", $role_resources_ids) ?>",
 							
 						},
-						{
-							id: "",
-							class: "<?= $p ?> custom-control-input input-light-primary",
-							text: "System Logs",
-							value: "bug5", check: "<?= get_role_check("bug5", $role_resources_ids) ?>",
-							
-						},
 					]
 				},
 				//Masa Aktif Langganan
@@ -2150,40 +2143,51 @@ $p = $role_class_prefix ?? 'role-checkbox';
 					text: "<?= lang('Dashboard.dashboard_profile_complete') ?>",
 					value: "profile_completeness", check: "<?= get_role_check("profile_completeness", $role_resources_ids) ?>",
 				},
-				//Mobile App Dashboard Menu
+				//Telemetri & Log Menu
 				{
 					id: "",
 					class: "<?= $p ?> custom-control-input input-light-primary",
-					text: "Mobile App",
-					value: "mobile_app1", check: "<?= get_role_check("mobile_app1", $role_resources_ids) ?>",
+					text: "<?= lang('Dashboard.left_telemetry_logs') ?>",
+					value: "telemetry_logs_enable", check: "<?= get_role_check("web_tracking1", $role_resources_ids) || get_role_check("mobile_app4", $role_resources_ids) || get_role_check("mobile_app1", $role_resources_ids) || get_role_check("bug5", $role_resources_ids) ? 'checked' : '' ?>",
 					
-					items: [{
+					items: [
+						{
 							id: "",
 							class: "<?= $p ?> custom-control-input input-light-primary",
-							text: "<?= lang('Main.xin_role_enable'); ?>",
-							value: "mobile_app1", check: "<?= get_role_check("mobile_app1", $role_resources_ids) ?>",
-							
+							text: "<?= lang('Dashboard.left_web_tracking') ?>",
+							value: "web_tracking1", check: "<?= get_role_check("web_tracking1", $role_resources_ids) ?>",
 						},
 						{
 							id: "",
 							class: "<?= $p ?> custom-control-input input-light-primary",
-							text: "<?= lang('Main.xin_add'); ?>",
-							value: "mobile_app2", check: "<?= get_role_check("mobile_app2", $role_resources_ids) ?>",
-							
-						},
-						{
-							id: "",
-							class: "<?= $p ?> custom-control-input input-light-primary",
-							text: "<?= lang('Main.xin_delete'); ?>",
-							value: "mobile_app3", check: "<?= get_role_check("mobile_app3", $role_resources_ids) ?>",
-							
-						},
-						{
-							id: "",
-							class: "<?= $p ?> custom-control-input input-light-primary",
-							text: "App Tracking",
+							text: "<?= lang('Dashboard.left_mobile_tracking') ?>",
 							value: "mobile_app4", check: "<?= get_role_check("mobile_app4", $role_resources_ids) ?>",
-							
 						},
+						{
+							id: "",
+							class: "<?= $p ?> custom-control-input input-light-primary",
+							text: "<?= lang('Dashboard.left_mobile_versions') ?>",
+							value: "mobile_app1", check: "<?= get_role_check("mobile_app1", $role_resources_ids) ?>",
+							items: [
+								{
+									id: "",
+									class: "<?= $p ?> custom-control-input input-light-primary",
+									text: "<?= lang('Main.xin_add'); ?>",
+									value: "mobile_app2", check: "<?= get_role_check("mobile_app2", $role_resources_ids) ?>",
+								},
+								{
+									id: "",
+									class: "<?= $p ?> custom-control-input input-light-primary",
+									text: "<?= lang('Main.xin_delete'); ?>",
+									value: "mobile_app3", check: "<?= get_role_check("mobile_app3", $role_resources_ids) ?>",
+								}
+							]
+						},
+						{
+							id: "",
+							class: "<?= $p ?> custom-control-input input-light-primary",
+							text: "System Logs",
+							value: "bug5", check: "<?= get_role_check("bug5", $role_resources_ids) ?>",
+						}
 					]
 				}
