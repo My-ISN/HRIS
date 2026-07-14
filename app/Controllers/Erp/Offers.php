@@ -74,10 +74,16 @@ class Offers extends BaseController
 
     public function offers_list()
     {
-        $user_info = $this->get_user_info();
-        if (!$user_info) {
-            return $this->response->setJSON(['data' => []]);
-        }
+        try {
+            log_message('info', '[Offers::offers_list] Called. isAJAX=' . ($this->request->isAJAX() ? 'true' : 'false'));
+
+            $user_info = $this->get_user_info();
+            if (!$user_info) {
+                log_message('warning', '[Offers::offers_list] No user_info - returning empty data');
+                return $this->response->setJSON(['data' => []]);
+            }
+
+            log_message('info', '[Offers::offers_list] user_info OK, user_id=' . ($user_info['user_id'] ?? 'N/A'));
 
         $OffersModel = new OffersModel();
         $UsersModel = new UsersModel();
@@ -138,7 +144,12 @@ class Offers extends BaseController
             ];
         }
 
-        return $this->response->setJSON(['data' => $data]);
+            return $this->response->setJSON(['data' => $data]);
+        } catch (\Throwable $e) {
+            log_message('critical', '[Offers::offers_list] EXCEPTION: ' . $e->getMessage() . ' in ' . $e->getFile() . ':' . $e->getLine());
+            log_message('critical', '[Offers::offers_list] Trace: ' . $e->getTraceAsString());
+            return $this->response->setStatusCode(500)->setJSON(['error' => $e->getMessage()]);
+        }
     }
 
     public function client_offers_list()

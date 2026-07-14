@@ -9,9 +9,8 @@ $(document).ready(function() {
                 d.status = $('#filter_status').val();
                 d.client_id = $('#filter_client').val();
             },
-            error: function(xhr, error, thrown) {
-                console.log("AJAX Error: ", xhr.status, xhr.responseText);
-                alert("AJAX Error Status: " + xhr.status + "\nResponse: " + xhr.responseText);
+            beforeSend: function(xhr) {
+                xhr.setRequestHeader('X-Requested-With', 'XMLHttpRequest');
             }
         },
         "columns": [
