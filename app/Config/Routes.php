@@ -471,6 +471,30 @@ $routes->get('erp/clients/read_lead', 'Clients::read_lead', ['namespace' => 'App
 $routes->match(['get', 'post'], 'erp/add_lead', 'Clients::add_lead', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
 $routes->match(['get', 'post'], 'erp/update_lead', 'Clients::update_lead', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
 $routes->match(['get', 'post'], 'erp/delete_lead', 'Clients::delete_lead', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+
+// CRM Lead Management Routes
+$routes->group('erp/crm-leads', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin'], function($routes) {
+    $routes->get('/', 'CrmLeads::index');
+    $routes->get('categories', 'CrmLeads::categories');
+    $routes->get('get-leads', 'CrmLeads::get_leads');
+    $routes->get('get-categories', 'CrmLeads::get_categories');
+    $routes->get('read-lead', 'CrmLeads::read_lead');
+    $routes->get('read-category', 'CrmLeads::read_category');
+    
+    $routes->post('add-lead', 'CrmLeads::add_lead');
+    $routes->post('edit-lead', 'CrmLeads::edit_lead');
+    $routes->match(['post', 'delete'], 'delete-lead', 'CrmLeads::delete_lead');
+    
+    $routes->post('add-category', 'CrmLeads::add_category');
+    $routes->post('edit-category', 'CrmLeads::edit_category');
+    $routes->match(['post', 'delete'], 'delete-category', 'CrmLeads::delete_category');
+    
+    $routes->post('import-excel', 'CrmLeads::import_excel');
+    $routes->post('add-followup', 'CrmLeads::add_followup');
+    $routes->get('send-wa/(:num)', 'CrmLeads::send_wa/$1');
+    $routes->post('ai-generate-draft', 'CrmLeads::ai_generate_draft');
+    $routes->post('ai-generate-score', 'CrmLeads::ai_generate_score');
+});
 // performance
 $routes->get('erp/performance-indicator-list', 'Talent::performance_indicator', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
 $routes->get('erp/kpi-details/(:segment)', 'Talent::indicator_details', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);

@@ -690,6 +690,13 @@ if ($is_company) {
         </span></a></li>
   <?php } ?>
 
+  <!-- CRM Lead Management -->
+  <?php if ($is_company || $has_access('crm_leads1')) { ?>
+    <li class="pc-item"><a href="<?= site_url('erp/crm-leads'); ?>" class="pc-link "><span class="pc-micon"><i data-feather="users" style="color:#4CAF50"></i></span><span class="pc-mtext">
+          CRM Lead
+        </span></a></li>
+  <?php } ?>
+
   <!-- 22. Helpdesk Tickets -->
   <?php if ($is_company || $has_access('helpdesk1')) { ?>
     <li class="pc-item"><a href="<?= site_url('erp/support-tickets'); ?>" class="pc-link "><span class="pc-micon"><i data-feather="message-circle" style="color:#26A69A"></i></span><span class="pc-mtext">
