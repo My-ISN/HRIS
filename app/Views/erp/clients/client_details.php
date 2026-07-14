@@ -96,7 +96,7 @@ if($result['is_active'] == 1){
         <?= lang('Dashboard.left_tasks');?>
         </span> <span class="float-right"><i class="feather icon-chevron-right"></i></span> </a> <a class="nav-link list-group-item list-group-item-action" id="user-invoices-tab" data-toggle="pill" href="#user-invoices" role="tab" aria-controls="user-invoices" aria-selected="false"> <span class="f-w-500"><i class="feather icon-calendar m-r-10 h5 "></i>
         <?= lang('Dashboard.xin_invoices_title');?>
-        </span> <span class="float-right"><i class="feather icon-chevron-right"></i></span> </a> <a class="nav-link list-group-item list-group-item-action" id="user-set-password-tab" data-toggle="pill" href="#user-set-password" role="tab" aria-controls="user-set-password" aria-selected="false"> <span class="f-w-500"><i class="feather icon-shield m-r-10 h5 "></i>
+        </span> <span class="float-right"><i class="feather icon-chevron-right"></i></span> </a> <a class="nav-link list-group-item list-group-item-action" id="user-offers-tab" data-toggle="pill" href="#user-offers" role="tab" aria-controls="user-offers" aria-selected="false"> <span class="f-w-500"><i class="feather icon-file-text m-r-10 h5 "></i> Riwayat Penawaran</span> <span class="float-right"><i class="feather icon-chevron-right"></i></span> </a> <a class="nav-link list-group-item list-group-item-action" id="user-set-password-tab" data-toggle="pill" href="#user-set-password" role="tab" aria-controls="user-set-password" aria-selected="false"> <span class="f-w-500"><i class="feather icon-shield m-r-10 h5 "></i>
         <?= lang('Main.header_change_password');?>
         </span> <span class="float-right"><i class="feather icon-chevron-right"></i></span> </a> </div>
     </div>
@@ -348,6 +348,29 @@ if($result['is_active'] == 1){
                     <th><?= lang('Invoices.xin_invoice_date');?></th>
                     <th><?= lang('Invoices.xin_amount');?></th>
                     <th><?= lang('Main.dashboard_xin_status');?></th>
+                  </tr>
+                </thead>
+              </table>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="tab-pane fade" id="user-offers" role="tabpanel" aria-labelledby="user-offers-tab">
+        <div class="card user-profile-list">
+          <div class="card-header with-elements">
+            <span class="card-header-title mr-2"><strong>Riwayat</strong> Penawaran</span>
+          </div>
+          <div class="card-body">
+            <div class="box-datatable table-responsive">
+              <table class="datatables-demo table table-striped table-hover" id="xin_offers_table" style="width:100%;">
+                <thead>
+                  <tr>
+                    <th>No. Penawaran</th>
+                    <th>Tanggal Penawaran</th>
+                    <th>Tanggal Expired</th>
+                    <th>Nilai Penawaran</th>
+                    <th>Status</th>
+                    <th class="text-center" width="80px">Aksi</th>
                   </tr>
                 </thead>
               </table>

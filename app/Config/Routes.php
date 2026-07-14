@@ -495,6 +495,27 @@ $routes->group('erp/crm-leads', ['namespace' => 'App\Controllers\Erp', 'filter' 
     $routes->post('ai-generate-draft', 'CrmLeads::ai_generate_draft');
     $routes->post('ai-generate-score', 'CrmLeads::ai_generate_score');
 });
+
+// Offers Management Routes
+$routes->group('erp/offers', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin'], function($routes) {
+    $routes->get('/', 'Offers::index');
+    $routes->get('list', 'Offers::offers_list');
+    $routes->get('client_offers_list', 'Offers::client_offers_list');
+    $routes->get('create', 'Offers::create');
+    $routes->post('store', 'Offers::store');
+    $routes->get('edit/(:num)', 'Offers::edit/$1');
+    $routes->post('update/(:num)', 'Offers::update/$1');
+    $routes->get('view/(:num)', 'Offers::view/$1');
+    $routes->post('update_status', 'Offers::update_status');
+    $routes->get('duplicate/(:num)', 'Offers::duplicate/$1');
+    $routes->get('revise/(:num)', 'Offers::revise/$1');
+    $routes->get('generate_pdf/(:num)', 'Offers::generate_pdf/$1');
+    $routes->get('get_items', 'Offers::get_items');
+});
+
+// Public reminder cron route for Offers (no auth required)
+$routes->get('erp/offers/check_reminders', 'Offers::check_reminders', ['namespace' => 'App\Controllers\Erp']);
+
 // performance
 $routes->get('erp/performance-indicator-list', 'Talent::performance_indicator', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
 $routes->get('erp/kpi-details/(:segment)', 'Talent::indicator_details', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);

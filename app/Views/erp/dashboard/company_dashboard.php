@@ -92,6 +92,19 @@ $total_tickets  = $TicketsModel->where('company_id', $company_id)->countAllResul
 $open           = $TicketsModel->where('company_id', $company_id)->where('ticket_status', 1)->countAllResults();
 $closed         = $TicketsModel->where('company_id', $company_id)->where('ticket_status', 2)->countAllResults();
 
+// Offers status summary queries
+$OffersModel = new \App\Models\OffersModel();
+$offer_draft = $OffersModel->where('company_id', $company_id)->where('status', 0)->countAllResults();
+$offer_sent = $OffersModel->where('company_id', $company_id)->where('status', 1)->countAllResults();
+$offer_waiting = $OffersModel->where('company_id', $company_id)->where('status', 2)->countAllResults();
+$offer_followup = $OffersModel->where('company_id', $company_id)->where('status', 3)->countAllResults();
+$offer_negotiation = $OffersModel->where('company_id', $company_id)->where('status', 4)->countAllResults();
+$offer_revision = $OffersModel->where('company_id', $company_id)->where('status', 5)->countAllResults();
+$offer_deal = $OffersModel->where('company_id', $company_id)->where('status', 6)->countAllResults();
+$offer_nodeal = $OffersModel->where('company_id', $company_id)->where('status', 7)->countAllResults();
+$offer_expired = $OffersModel->where('company_id', $company_id)->where('status', 8)->countAllResults();
+$offer_total = $OffersModel->where('company_id', $company_id)->countAllResults();
+
 // Zakat Penghasilan (menggunakan method di TransactionsModel)
 $zakat_penghasilan = $TransactionsModel->getTotalZakat($company_id);
 
@@ -340,6 +353,41 @@ foreach ($income_categories as $idx => $cat) {
           </div>
           <div class="col-auto">
             <i class="fas fa-database text-white"></i>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ═══════════════════════════════════════════════════════ -->
+<!-- OFFERS STATUS SUMMARY                                   -->
+<!-- ═══════════════════════════════════════════════════════ -->
+<div class="row mb-1">
+  <div class="col-12">
+    <div style="font-size:11px;font-weight:700;color:#64748b;letter-spacing:1px;margin-bottom:6px;">
+      💼 RINGKASAN PENAWARAN (OFFERS SUMMARY)
+    </div>
+  </div>
+  <div class="col-md-12 mb-3">
+    <div class="card border-0 shadow-sm" style="border-radius: 12px; background: #fff;">
+      <div class="card-body py-3">
+        <div class="row align-items-center text-center">
+          <div class="col-sm-3 border-right">
+            <h6 class="text-muted mb-1" style="font-size: 11px;">Total Penawaran</h6>
+            <h3 class="mb-0 font-weight-bold text-primary"><a href="<?= site_url('erp/offers'); ?>"><?= $offer_total; ?></a></h3>
+          </div>
+          <div class="col-sm-3 border-right">
+            <h6 class="text-muted mb-1" style="font-size: 11px;">Deal (Sukses)</h6>
+            <h3 class="mb-0 font-weight-bold text-success"><a href="<?= site_url('erp/offers?status=6'); ?>"><?= $offer_deal; ?></a></h3>
+          </div>
+          <div class="col-sm-3 border-right">
+            <h6 class="text-muted mb-1" style="font-size: 11px;">Aktif (Sent & Nego)</h6>
+            <h3 class="mb-0 font-weight-bold text-warning"><a href="<?= site_url('erp/offers'); ?>"><?= $offer_sent + $offer_waiting + $offer_followup + $offer_negotiation; ?></a></h3>
+          </div>
+          <div class="col-sm-3">
+            <h6 class="text-muted mb-1" style="font-size: 11px;">Expired / Tidak Deal</h6>
+            <h3 class="mb-0 font-weight-bold text-danger"><a href="<?= site_url('erp/offers'); ?>"><?= $offer_expired + $offer_nodeal; ?></a></h3>
           </div>
         </div>
       </div>

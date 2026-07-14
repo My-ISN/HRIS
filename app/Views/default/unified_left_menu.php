@@ -697,6 +697,13 @@ if ($is_company) {
         </span></a></li>
   <?php } ?>
 
+  <!-- Penawaran & Tracking -->
+  <?php if ($is_company || $has_access('offers1') || $has_access('invoice2')) { ?>
+    <li class="pc-item <?php if (!empty($path_url) && $path_url === 'offers') echo 'active'; ?>"><a href="<?= site_url('erp/offers'); ?>" class="pc-link "><span class="pc-micon"><i data-feather="file-text" style="color:#6366f1"></i></span><span class="pc-mtext">
+          Penawaran & Tracking
+        </span></a></li>
+  <?php } ?>
+
   <!-- 22. Helpdesk Tickets -->
   <?php if ($is_company || $has_access('helpdesk1')) { ?>
     <li class="pc-item"><a href="<?= site_url('erp/support-tickets'); ?>" class="pc-link "><span class="pc-micon"><i data-feather="message-circle" style="color:#26A69A"></i></span><span class="pc-mtext">
