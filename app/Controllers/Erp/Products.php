@@ -65,6 +65,10 @@ class Products extends BaseController {
 		$data['path_url'] = 'products';
 		$data['breadcrumbs'] = lang('Inventory.xin_products');
 
+		$LaptoppriceModel = new \App\Models\LaptoppriceModel();
+		$price_groups = $LaptoppriceModel->select('nama_group')->distinct()->findAll();
+		$data['price_groups']  = array_unique(array_column($price_groups, 'nama_group'));
+
 		$data['subview'] = view('erp/inventory/key_products', $data);
 		return view('erp/layout/layout_main', $data); //page load
 	}
@@ -235,6 +239,7 @@ class Products extends BaseController {
             
 			$data[] = array(
 				$ivisitor_name,
+				$r['price_group'] ?: '-',
 				strtoupper($r['procesor']),
 				$r['stok'],
 				$r['ram'],    
@@ -520,6 +525,8 @@ $rules = [
 					if (count($baik_codes) > 0) { $kode_pengecekan_final = implode(',', $baik_codes); }
 				}
 
+				$price_group = $this->request->getPost('price_group', FILTER_SANITIZE_STRING) ?: null;
+
 				$data = [
 					'kode_laptop'     => $newKode,
 					'nama_laptop'     => $name,
@@ -531,7 +538,8 @@ $rules = [
 					'kondisi'         => 'baik',
 					'kode_pengecekan' => $kode_pengecekan_final, // Now saves the checklist!
 					'uid'             => $usession['sup_user_id'], // Automatically tag the creator
-					'gambar'          => $file_name
+					'gambar'          => $file_name,
+					'price_group'     => $price_group
 				];
 				
 				$result = $ProductsssModel->insert($data);	
@@ -860,6 +868,38 @@ $rules = [
 			exit;
 		}
 	}
+	// read product record
+	public function read_product() {
+		$session = \Config\Services::session();
+		$request = \Config\Services::request();
+		if(!$session->has('sup_username')){ 
+			return $this->response->setJSON(['error' => 'Not logged in']);
+		}
+		$id = $request->getGet('id');
+		$ProductsModel = new \App\Models\ProductsModel();
+		$product = $ProductsModel->find($id);
+		if(!$product){
+			return $this->response->setJSON(['error' => 'Product not found']);
+		}
+		
+		$gambar = !empty($product['gambar']) ? $product['gambar'] : 'default.png'; 
+		$gambar_url = base_url() . '/uploads/products/' . $gambar;
+		
+		$data = [
+			'token' => uencode($product['id']),
+			'nama_laptop' => $product['nama_laptop'],
+			'stok' => $product['stok'],
+			'catatan' => $product['catatan'],
+			'gambar_url' => $gambar_url,
+			'procesor' => $product['procesor'],
+			'ram' => $product['ram'],
+			'hardisk' => $product['hardisk'],
+			'kode_pengecekan' => $product['kode_pengecekan'],
+			'price_group' => $product['price_group'] ?? '',
+		];
+		return $this->response->setJSON($data);
+	}
+
 	// read record
 	public function read_warehouse()
 	{

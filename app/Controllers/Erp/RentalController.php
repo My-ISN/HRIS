@@ -1267,17 +1267,49 @@
             // Ambil Harga (Kustom vs DB)
             $unitPrice = (int)($rental['harga_harian'] ?? 0);
             if ($unitPrice <= 0) {
-                // Lookup harga berdasarkan KUANTITAS laptop (bukan hari)
-                $builder = $db->table('ci_laptop_prices');
-                $builder->where('min_qty <=', $qty);
+                // Lookup group
+                $price_group = null;
+                $kode_laptop = $rental['laptop_id'] ?? '';
+                if (!empty($kode_laptop)) {
+                    $laptop = $db->table('mas_laptop')
+                        ->groupStart()
+                            ->where('kode_laptop', $kode_laptop)
+                            ->orWhere('id', $kode_laptop)
+                        ->groupEnd()
+                        ->get()->getRowArray();
+                    if ($laptop) {
+                        $price_group = $laptop['price_group'] ?? null;
+                    }
+                }
+                
+                $builder = $db->table('mas_harga');
+                $builder->where('nama_harga <=', $totalHari);
                 $builder->groupStart()
-                    ->where('max_qty >=', $qty)
-                    ->orWhere('max_qty IS NULL')
+                    ->where('nama_harga2 >=', $totalHari)
+                    ->orWhere('nama_harga2 IS NULL')
+                    ->orWhere('nama_harga2', '')
                     ->groupEnd();
-                $builder->orderBy('min_qty', 'DESC');
-
+                if (!empty($price_group)) {
+                    $builder->where('nama_group', $price_group);
+                }
+                $builder->orderBy('nama_harga', 'DESC');
                 $priceRow = $builder->get(1)->getRow();
-                $unitPrice = $priceRow ? (int)$priceRow->price_per_unit : 0;
+                
+                if ($priceRow) {
+                    $unitPrice = (int)$priceRow->harga;
+                } else {
+                    // Try without group
+                    $builder = $db->table('mas_harga');
+                    $builder->where('nama_harga <=', $totalHari);
+                    $builder->groupStart()
+                        ->where('nama_harga2 >=', $totalHari)
+                        ->orWhere('nama_harga2 IS NULL')
+                        ->orWhere('nama_harga2', '')
+                        ->groupEnd();
+                    $builder->orderBy('nama_harga', 'DESC');
+                    $priceRow = $builder->get(1)->getRow();
+                    $unitPrice = $priceRow ? (int)$priceRow->harga : 0;
+                }
             }
 
             // Ambil grand_total dari ci_invoices
@@ -1392,16 +1424,49 @@
 
             $unitPrice = (int)($rental['harga_harian'] ?? 0);
             if ($unitPrice <= 0) {
-                // Lookup harga berdasarkan KUANTITAS laptop (bukan hari)
-                $builder = $db->table('ci_laptop_prices');
-                $builder->where('min_qty <=', $qty);
+                // Lookup group
+                $price_group = null;
+                $kode_laptop = $rental['laptop_id'] ?? '';
+                if (!empty($kode_laptop)) {
+                    $laptop = $db->table('mas_laptop')
+                        ->groupStart()
+                            ->where('kode_laptop', $kode_laptop)
+                            ->orWhere('id', $kode_laptop)
+                        ->groupEnd()
+                        ->get()->getRowArray();
+                    if ($laptop) {
+                        $price_group = $laptop['price_group'] ?? null;
+                    }
+                }
+                
+                $builder = $db->table('mas_harga');
+                $builder->where('nama_harga <=', $totalHari);
                 $builder->groupStart()
-                    ->where('max_qty >=', $qty)
-                    ->orWhere('max_qty IS NULL')
+                    ->where('nama_harga2 >=', $totalHari)
+                    ->orWhere('nama_harga2 IS NULL')
+                    ->orWhere('nama_harga2', '')
                     ->groupEnd();
-                $builder->orderBy('min_qty', 'DESC');
+                if (!empty($price_group)) {
+                    $builder->where('nama_group', $price_group);
+                }
+                $builder->orderBy('nama_harga', 'DESC');
                 $priceRow = $builder->get(1)->getRow();
-                $unitPrice = $priceRow ? (int)$priceRow->price_per_unit : 0;
+                
+                if ($priceRow) {
+                    $unitPrice = (int)$priceRow->harga;
+                } else {
+                    // Try without group
+                    $builder = $db->table('mas_harga');
+                    $builder->where('nama_harga <=', $totalHari);
+                    $builder->groupStart()
+                        ->where('nama_harga2 >=', $totalHari)
+                        ->orWhere('nama_harga2 IS NULL')
+                        ->orWhere('nama_harga2', '')
+                        ->groupEnd();
+                    $builder->orderBy('nama_harga', 'DESC');
+                    $priceRow = $builder->get(1)->getRow();
+                    $unitPrice = $priceRow ? (int)$priceRow->harga : 0;
+                }
             }
             $invoiceRow = $db->table('ci_invoices')->where('rental_id', $id)->get()->getRow();
             $grandTotal = $invoiceRow ? (int)$invoiceRow->grand_total : 0;
@@ -1531,17 +1596,49 @@
 
             $unitPrice = (int)($rental['harga_harian'] ?? 0);
             if ($unitPrice <= 0) {
-                // Lookup harga berdasarkan KUANTITAS laptop (bukan hari)
-                $builder = $db->table('ci_laptop_prices');
-                $builder->where('min_qty <=', $qty);
+                // Lookup group
+                $price_group = null;
+                $kode_laptop = $rental['laptop_id'] ?? '';
+                if (!empty($kode_laptop)) {
+                    $laptop = $db->table('mas_laptop')
+                        ->groupStart()
+                            ->where('kode_laptop', $kode_laptop)
+                            ->orWhere('id', $kode_laptop)
+                        ->groupEnd()
+                        ->get()->getRowArray();
+                    if ($laptop) {
+                        $price_group = $laptop['price_group'] ?? null;
+                    }
+                }
+                
+                $builder = $db->table('mas_harga');
+                $builder->where('nama_harga <=', $totalHari);
                 $builder->groupStart()
-                    ->where('max_qty >=', $qty)
-                    ->orWhere('max_qty IS NULL')
+                    ->where('nama_harga2 >=', $totalHari)
+                    ->orWhere('nama_harga2 IS NULL')
+                    ->orWhere('nama_harga2', '')
                     ->groupEnd();
-                $builder->orderBy('min_qty', 'DESC');
-
+                if (!empty($price_group)) {
+                    $builder->where('nama_group', $price_group);
+                }
+                $builder->orderBy('nama_harga', 'DESC');
                 $priceRow = $builder->get(1)->getRow();
-                $unitPrice = $priceRow ? (int)$priceRow->price_per_unit : 0;
+                
+                if ($priceRow) {
+                    $unitPrice = (int)$priceRow->harga;
+                } else {
+                    // Try without group
+                    $builder = $db->table('mas_harga');
+                    $builder->where('nama_harga <=', $totalHari);
+                    $builder->groupStart()
+                        ->where('nama_harga2 >=', $totalHari)
+                        ->orWhere('nama_harga2 IS NULL')
+                        ->orWhere('nama_harga2', '')
+                        ->groupEnd();
+                    $builder->orderBy('nama_harga', 'DESC');
+                    $priceRow = $builder->get(1)->getRow();
+                    $unitPrice = $priceRow ? (int)$priceRow->harga : 0;
+                }
             }
 
             $invoiceRow = $db->table('ci_invoices')->where('rental_id', $id)->get()->getRow();
@@ -1653,16 +1750,49 @@
 
             $unitPrice = (int)($rental['harga_harian'] ?? 0);
             if ($unitPrice <= 0) {
-                // Lookup harga berdasarkan KUANTITAS laptop (bukan hari)
-                $builder = $db->table('ci_laptop_prices');
-                $builder->where('min_qty <=', $qty);
+                // Lookup group
+                $price_group = null;
+                $kode_laptop = $rental['laptop_id'] ?? '';
+                if (!empty($kode_laptop)) {
+                    $laptop = $db->table('mas_laptop')
+                        ->groupStart()
+                            ->where('kode_laptop', $kode_laptop)
+                            ->orWhere('id', $kode_laptop)
+                        ->groupEnd()
+                        ->get()->getRowArray();
+                    if ($laptop) {
+                        $price_group = $laptop['price_group'] ?? null;
+                    }
+                }
+                
+                $builder = $db->table('mas_harga');
+                $builder->where('nama_harga <=', $totalHari);
                 $builder->groupStart()
-                    ->where('max_qty >=', $qty)
-                    ->orWhere('max_qty IS NULL')
+                    ->where('nama_harga2 >=', $totalHari)
+                    ->orWhere('nama_harga2 IS NULL')
+                    ->orWhere('nama_harga2', '')
                     ->groupEnd();
-                $builder->orderBy('min_qty', 'DESC');
+                if (!empty($price_group)) {
+                    $builder->where('nama_group', $price_group);
+                }
+                $builder->orderBy('nama_harga', 'DESC');
                 $priceRow = $builder->get(1)->getRow();
-                $unitPrice = $priceRow ? (int)$priceRow->price_per_unit : 0;
+                
+                if ($priceRow) {
+                    $unitPrice = (int)$priceRow->harga;
+                } else {
+                    // Try without group
+                    $builder = $db->table('mas_harga');
+                    $builder->where('nama_harga <=', $totalHari);
+                    $builder->groupStart()
+                        ->where('nama_harga2 >=', $totalHari)
+                        ->orWhere('nama_harga2 IS NULL')
+                        ->orWhere('nama_harga2', '')
+                        ->groupEnd();
+                    $builder->orderBy('nama_harga', 'DESC');
+                    $priceRow = $builder->get(1)->getRow();
+                    $unitPrice = $priceRow ? (int)$priceRow->harga : 0;
+                }
             }
             $invoiceRow = $db->table('ci_invoices')->where('rental_id', $id)->get()->getRow();
             $grandTotal = $invoiceRow ? (int)$invoiceRow->grand_total : 0;
@@ -2273,27 +2403,73 @@
         public function getPriceByDuration()
         {
             $request = \Config\Services::request();
-            $days = (int) $request->getGet('days'); // atau getPost jika kamu pakai POST
+            $days = (int) $request->getGet('days');
+            $kode_laptop = $request->getGet('kode_laptop');
 
             $db = \Config\Database::connect();
-            $builder = $db->table('ci_laptop_prices');
 
-            $builder->where('min_qty <=', $days);
+            // Find price_group for the laptop
+            $price_group = null;
+            if (!empty($kode_laptop)) {
+                $laptop = $db->table('mas_laptop')
+                    ->groupStart()
+                        ->where('kode_laptop', $kode_laptop)
+                        ->orWhere('id', $kode_laptop)
+                    ->groupEnd()
+                    ->get()->getRowArray();
+                if ($laptop) {
+                    $price_group = $laptop['price_group'] ?? null;
+                }
+            }
+
+            // Find in mas_harga
+            $builder = $db->table('mas_harga');
+            $builder->where('nama_harga <=', $days);
             $builder->groupStart()
-                ->where('max_qty >=', $days)
-                ->orWhere('max_qty IS NULL')
+                ->where('nama_harga2 >=', $days)
+                ->orWhere('nama_harga2 IS NULL')
+                ->orWhere('nama_harga2', '')
                 ->groupEnd();
-            $builder->orderBy('min_qty', 'DESC'); // ambil yang paling sesuai
+            
+            if (!empty($price_group)) {
+                $builder->where('nama_group', $price_group);
+            }
+
+            $builder->orderBy('nama_harga', 'DESC'); // ambil yang paling sesuai
 
             $query = $builder->get(1);
-            $result = $query->getRow();
+            $result = $query->getRowArray();
+
+            $logMsg = date('Y-m-d H:i:s') . " - getPriceByDuration: days=$days, kode_laptop=$kode_laptop, price_group=" . ($price_group ?? 'NULL') . ", result=" . json_encode($result) . "\n";
+            file_put_contents(FCPATH . 'log_price.txt', $logMsg, FILE_APPEND);
 
             if ($result) {
                 return $this->response->setJSON([
                     'status' => 'success',
-                    'price_per_unit' => (int) $result->price_per_unit
+                    'price_per_unit' => (int) $result['harga']
                 ]);
             } else {
+                // Try fallback to any matching range without group
+                $builder = $db->table('mas_harga');
+                $builder->where('nama_harga <=', $days);
+                $builder->groupStart()
+                    ->where('nama_harga2 >=', $days)
+                    ->orWhere('nama_harga2 IS NULL')
+                    ->orWhere('nama_harga2', '')
+                    ->groupEnd();
+                $builder->orderBy('nama_harga', 'DESC');
+                $fallbackResult = $builder->get(1)->getRowArray();
+
+                $logMsgFallback = date('Y-m-d H:i:s') . " - getPriceByDuration fallback: fallbackResult=" . json_encode($fallbackResult) . "\n";
+                file_put_contents(FCPATH . 'log_price.txt', $logMsgFallback, FILE_APPEND);
+
+                if ($fallbackResult) {
+                    return $this->response->setJSON([
+                        'status' => 'success',
+                        'price_per_unit' => (int) $fallbackResult['harga']
+                    ]);
+                }
+
                 return $this->response->setJSON([
                     'status' => 'error',
                     'message' => 'Harga tidak ditemukan'
@@ -2336,11 +2512,48 @@
             $qty          = (int)($post['total_laptop'] ?? 1);
             if ($hargaPerHari <= 0 && $extendDays > 0) {
                 $db = \Config\Database::connect();
-                $pr = $db->table('ci_laptop_prices')
-                    ->where('min_qty <=', $extendDays)
-                    ->groupStart()->where('max_qty >=', $extendDays)->orWhere('max_qty IS NULL')->groupEnd()
-                    ->orderBy('min_qty','DESC')->get(1)->getRow();
-                if ($pr) $hargaPerHari = (int)$pr->price_per_unit;
+                // Get laptop group
+                $price_group = null;
+                if (!empty($kode_laptop)) {
+                    $laptop = $db->table('mas_laptop')
+                        ->groupStart()
+                            ->where('kode_laptop', $kode_laptop)
+                            ->orWhere('id', $kode_laptop)
+                        ->groupEnd()
+                        ->get()->getRowArray();
+                    if ($laptop) {
+                        $price_group = $laptop['price_group'] ?? null;
+                    }
+                }
+                
+                $builder = $db->table('mas_harga');
+                $builder->where('nama_harga <=', $extendDays);
+                $builder->groupStart()
+                    ->where('nama_harga2 >=', $extendDays)
+                    ->orWhere('nama_harga2 IS NULL')
+                    ->orWhere('nama_harga2', '')
+                    ->groupEnd();
+                if (!empty($price_group)) {
+                    $builder->where('nama_group', $price_group);
+                }
+                $builder->orderBy('nama_harga', 'DESC');
+                $pr = $builder->get(1)->getRow();
+                
+                if ($pr) {
+                    $hargaPerHari = (int)$pr->harga;
+                } else {
+                    // fallback
+                    $builder = $db->table('mas_harga');
+                    $builder->where('nama_harga <=', $extendDays);
+                    $builder->groupStart()
+                        ->where('nama_harga2 >=', $extendDays)
+                        ->orWhere('nama_harga2 IS NULL')
+                        ->orWhere('nama_harga2', '')
+                        ->groupEnd();
+                    $builder->orderBy('nama_harga', 'DESC');
+                    $pr = $builder->get(1)->getRow();
+                    if ($pr) $hargaPerHari = (int)$pr->harga;
+                }
             }
             $totalPrice = $hargaPerHari * $extendDays * $qty;
 

@@ -140,7 +140,8 @@ $staff_info = $UsersModel->where('company_id', $company_id)
 		// Clock
 		$('.timepicker_m').bootstrapMaterialDatePicker({
 			date: false,
-			format: 'HH:mm'
+			format: 'HH:mm',
+			clearButton: true
 		});	 
 		Ladda.bind('button[type=submit]');
 		// attendance date
@@ -291,8 +292,8 @@ if(in_array($user_info['user_type'], ['company','staff','super_user'])) {
           </div>
         </div>
         <?php
-			$clock_out_time = strtotime($result['clock_out']);
-			$fclckOut = date("H:i", $clock_out_time);
+			$clock_out_time = !empty($result['clock_out']) && $result['clock_out'] !== '0000-00-00 00:00:00' ? strtotime($result['clock_out']) : null;
+			$fclckOut = $clock_out_time ? date("H:i", $clock_out_time) : '';
 			?>
         <div class="col-md-6">
           <div class="form-group">
@@ -356,7 +357,8 @@ $(document).ready(function(){
 	Ladda.bind('button[type=submit]'); 
 	$('.timepicker').bootstrapMaterialDatePicker({
 		date: false,
-		format: 'HH:mm'
+		format: 'HH:mm',
+		clearButton: true
 	});
   	$('[data-plugin="select_hrm"]').select2($(this).attr('data-options'));
 	$('[data-plugin="select_hrm"]').select2({ width:'100%' });

@@ -712,7 +712,9 @@ $priceRanges = $price_ranges;
             <script>
               // 1. Fetch Price from Database
               function fetchUnitPrice(days, row, callback) {
-                fetch(`<?= site_url('erp/rentals/getPriceByDuration') ?>?days=${days}`)
+                const itemSelect = row.querySelector('.item-select');
+                const kode_laptop = itemSelect ? itemSelect.value : '';
+                fetch(`<?= site_url('erp/rentals/getPriceByDuration') ?>?days=${days}&kode_laptop=${encodeURIComponent(kode_laptop)}`)
                   .then(response => response.json())
                   .then(data => {
                     if (data.status === 'success') {

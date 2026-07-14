@@ -686,8 +686,10 @@ document.addEventListener('DOMContentLoaded', function() {
   tipePenyewaEl.addEventListener('change', function() { toggleJenisSewa(this.value); });
 
   // ===== HITUNG HARGA ITEM =====
-  function fetchUnitPrice(days, callback) {
-    fetch(`<?= site_url('erp/rentals/getPriceByDuration') ?>?days=${days}`)
+  function fetchUnitPrice(days, row, callback) {
+    const itemSelect = row.querySelector('.item-select');
+    const kode_laptop = itemSelect ? itemSelect.value : '';
+    fetch(`<?= site_url('erp/rentals/getPriceByDuration') ?>?days=${days}&kode_laptop=${encodeURIComponent(kode_laptop)}`)
       .then(r => r.json())
       .then(d => callback(d.status === 'success' ? d.price_per_unit : 0))
       .catch(() => callback(0));
@@ -701,7 +703,7 @@ document.addEventListener('DOMContentLoaded', function() {
       row.querySelector('.unit-price-hidden').value  = 0;
       return;
     }
-    fetchUnitPrice(lamaSewa, function(unitPrice) {
+    fetchUnitPrice(lamaSewa, row, function(unitPrice) {
       const total = unitPrice * lamaSewa * qty;
       row.querySelector('.unit-price-display').value = 'IDR ' + total.toLocaleString('id-ID');
       row.querySelector('.unit-price-hidden').value  = total;
@@ -715,7 +717,9 @@ document.addEventListener('DOMContentLoaded', function() {
   document.getElementById('lama-sewa').addEventListener('input', function() {
     var days = parseInt(this.value);
     if (!days || days <= 0) return;
-    fetch('<?= site_url("erp/rentals/getPriceByDuration") ?>?days=' + days)
+    var firstSelect = document.querySelector('#item_table_body .item-select');
+    var kode_laptop = firstSelect ? firstSelect.value : '';
+    fetch('<?= site_url("erp/rentals/getPriceByDuration") ?>?days=' + days + '&kode_laptop=' + encodeURIComponent(kode_laptop))
       .then(r => r.json())
       .then(data => {
         var hargaHidden  = document.getElementById('harga-harian');

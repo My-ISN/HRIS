@@ -1380,16 +1380,28 @@ $user_info = $UsersModel->where('user_id', $usession['sup_user_id'])->first();
                                     </div>
 
                                     <script>
-                                        var editPriceRanges = <?= json_encode($priceRanges ?? []) ?>;
+                                        function fetchEditUnitPrice(days, kode_laptop, callback) {
+                                            fetch(`<?= site_url('erp/rentals/getPriceByDuration') ?>?days=${days}&kode_laptop=${encodeURIComponent(kode_laptop)}`)
+                                                .then(r => r.json())
+                                                .then(d => callback(d.status === 'success' ? d.price_per_unit : 0))
+                                                .catch(() => callback(0));
+                                        }
 
-                                        function getEditPriceForDays(days) {
-                                            var price = 0;
-                                            editPriceRanges.forEach(function(r) {
-                                                var min = parseInt(r.min_qty) || 0,
-                                                    max = r.max_qty ? parseInt(r.max_qty) : 99999;
-                                                if (days >= min && days <= max) price = parseInt(r.price_per_unit) || 0;
-                                            });
-                                            return price;
+                                        function updateEditPrice() {
+                                            var days = parseInt(document.getElementById('lama_sewa_edit').value) || 0;
+                                            var laptopSelect = document.querySelector('select[name="kode_laptop"]');
+                                            var kode_laptop = laptopSelect ? laptopSelect.value : '';
+                                            
+                                            if (days > 0 && kode_laptop) {
+                                                fetchEditUnitPrice(days, kode_laptop, function(price) {
+                                                    if (price > 0) {
+                                                        document.getElementById('edit_harga_per_hari').value = price;
+                                                    }
+                                                    calcEditTotal();
+                                                });
+                                            } else {
+                                                calcEditTotal();
+                                            }
                                         }
 
                                         function syncDueDateFromLama() {
@@ -1400,10 +1412,7 @@ $user_info = $UsersModel->where('user_id', $usession['sup_user_id'])->first();
                                                 d.setDate(d.getDate() + days);
                                                 document.querySelector('#pills-edit input[name="invoice_due_date"]').value = d.toISOString().split('T')[0];
                                             }
-                                            // Auto-fill harga dari price ranges
-                                            var price = getEditPriceForDays(days);
-                                            if (price > 0) document.getElementById('edit_harga_per_hari').value = price;
-                                            calcEditTotal();
+                                            updateEditPrice();
                                         }
 
                                         function calcEditTotal() {
@@ -1432,6 +1441,10 @@ $user_info = $UsersModel->where('user_id', $usession['sup_user_id'])->first();
                                         }
 
                                         $(document).ready(function() {
+                                            $('select[name="kode_laptop"]').on('change', function() {
+                                                updateEditPrice();
+                                            });
+
                                             if ($('#edit_barcode_select').length) {
                                                 if (!$('#edit_barcode_select').hasClass('select2-hidden-accessible')) {
                                                     $('#edit_barcode_select').select2({
@@ -1918,7 +1931,45 @@ $user_info = $UsersModel->where('user_id', $usession['sup_user_id'])->first();
 
                             <?php
                             $db_ext = \Config\Database::connect();
-                            $priceRangesExt = $db_ext->table('ci_laptop_prices')->orderBy('min_qty', 'ASC')->get()->getResultArray();
+                            $laptop_id = $rental['laptop_id'] ?? '';
+                            $price_group = null;
+                            if (!empty($laptop_id)) {
+                                $laptop = $db_ext->table('mas_laptop')
+                                    ->groupStart()
+                                        ->where('kode_laptop', $laptop_id)
+                                        ->orWhere('id', $laptop_id)
+                                    ->groupEnd()
+                                    ->get()->getRowArray();
+                                if ($laptop) {
+                                    $price_group = $laptop['price_group'] ?? null;
+                                }
+                            }
+                            
+                            $builder_ext = $db_ext->table('mas_harga');
+                            if (!empty($price_group)) {
+                                $builder_ext->where('nama_group', $price_group);
+                            }
+                            $priceRangesExtRaw = $builder_ext->orderBy('nama_harga', 'ASC')->get()->getResultArray();
+                            
+                            $priceRangesExt = [];
+                            foreach ($priceRangesExtRaw as $r) {
+                                $priceRangesExt[] = [
+                                    'min_qty' => $r['nama_harga'],
+                                    'max_qty' => $r['nama_harga2'] !== '' && $r['nama_harga2'] !== null ? $r['nama_harga2'] : null,
+                                    'price_per_unit' => $r['harga']
+                                ];
+                            }
+                            
+                            if (empty($priceRangesExt)) {
+                                $priceRangesExtRaw = $db_ext->table('mas_harga')->orderBy('nama_harga', 'ASC')->get()->getResultArray();
+                                foreach ($priceRangesExtRaw as $r) {
+                                    $priceRangesExt[] = [
+                                        'min_qty' => $r['nama_harga'],
+                                        'max_qty' => $r['nama_harga2'] !== '' && $r['nama_harga2'] !== null ? $r['nama_harga2'] : null,
+                                        'price_per_unit' => $r['harga']
+                                    ];
+                                }
+                            }
                             ?>
                             <script>
                                 var extendPriceRanges = <?= json_encode($priceRangesExt) ?>;

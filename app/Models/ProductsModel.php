@@ -20,7 +20,8 @@ class ProductsModel extends Model {
         'kode_pengecekan', 
         'kondisi', 
         'uid', 
-        'gambar'
+        'gambar',
+        'price_group'
     ];
 	
 	protected $validationRules = [];

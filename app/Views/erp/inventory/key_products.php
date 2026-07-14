@@ -205,6 +205,22 @@ $get_animate = '';
                       </div>
                     </div>
 
+                    <div class="col-md-4">
+                      <div class="form-group">
+                        <label for="price_group">
+                          Group Harga Rental
+                        </label>
+                        <select class="form-control" name="price_group" data-plugin="select_hrm" data-placeholder="Pilih Group Harga">
+                          <option value=""></option>
+                          <?php foreach(($price_groups ?? []) as $grp) {?>
+                          <option value="<?= esc($grp) ?>">
+                            <?= esc($grp) ?>
+                          </option>
+                          <?php } ?>
+                        </select>
+                      </div>
+                    </div>
+
                     <input type="hidden" name="screen_size" value="N/A">
                     <input type="hidden" name="purchase_price" value="0">
                     
@@ -308,6 +324,7 @@ $get_animate = '';
             <thead>
               <tr>
                 <th width="220"><?= lang('Inventory.xin_product_name');?></th>
+                <th>Group Harga</th>
                 <th><?= lang('Inventory.xin_processor');?></th>
                 <th><?= lang('Inventory.xin_qty');?></th>
                 <th><?= lang('Inventory.xin_ram');?></th>
@@ -420,6 +437,17 @@ document.querySelectorAll('#xin_table img').forEach(function(img) {
                 </div>
                 <div class="col-md-12">
                   <div class="form-group">
+                    <label class="font-weight-bold">Group Harga Rental</label>
+                    <select name="price_group" id="edit-price-group" class="form-control">
+                      <option value=""></option>
+                      <?php foreach(($price_groups ?? []) as $grp): ?>
+                        <option value="<?= esc($grp) ?>"><?= esc($grp) ?></option>
+                      <?php endforeach; ?>
+                    </select>
+                  </div>
+                </div>
+                <div class="col-md-12">
+                  <div class="form-group">
                     <label class="font-weight-bold">Catatan</label>
                     <textarea name="product_description" id="edit-catatan" class="form-control" rows="2"></textarea>
                   </div>
@@ -523,6 +551,7 @@ $(document).ready(function() {
       setSelect('edit-processor', d.procesor);
       setSelect('edit-ram', d.ram);
       setSelect('edit-storage', d.hardisk);
+      setSelect('edit-price-group', d.price_group);
 
       // Pengecekan
       $('#edit-pengecekan-wrap select').each(function() {
