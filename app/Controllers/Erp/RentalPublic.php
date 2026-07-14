@@ -373,4 +373,75 @@ class RentalPublic extends BaseController
             ->setHeader('Content-Disposition', 'inline; filename="' . $filename . '"')
             ->setBody(file_get_contents($path));
     }
+
+    public function getPriceByDuration()
+    {
+        $request = \Config\Services::request();
+        $days = (int) $request->getGet('days');
+        $kode_laptop = $request->getGet('kode_laptop');
+
+        $db = \Config\Database::connect();
+
+        // Find price_group for the laptop
+        $price_group = null;
+        if (!empty($kode_laptop)) {
+            $laptop = $db->table('mas_laptop')
+                ->groupStart()
+                    ->where('kode_laptop', $kode_laptop)
+                    ->orWhere('id', $kode_laptop)
+                ->groupEnd()
+                ->get()->getRowArray();
+            if ($laptop) {
+                $price_group = $laptop['price_group'] ?? null;
+            }
+        }
+
+        // Find in mas_harga
+        $builder = $db->table('mas_harga');
+        $builder->where('nama_harga <=', $days);
+        $builder->groupStart()
+            ->where('nama_harga2 >=', $days)
+            ->orWhere('nama_harga2 IS NULL')
+            ->orWhere('nama_harga2', '')
+            ->groupEnd();
+        
+        if (!empty($price_group)) {
+            $builder->where('nama_group', $price_group);
+        }
+
+        $builder->orderBy('nama_harga', 'DESC'); // ambil yang paling sesuai
+
+        $query = $builder->get(1);
+        $result = $query->getRowArray();
+
+        if ($result) {
+            return $this->response->setJSON([
+                'status' => 'success',
+                'price_per_unit' => (int) $result['harga']
+            ]);
+        } else {
+            // Try fallback to any matching range without group
+            $builder = $db->table('mas_harga');
+            $builder->where('nama_harga <=', $days);
+            $builder->groupStart()
+                ->where('nama_harga2 >=', $days)
+                ->orWhere('nama_harga2 IS NULL')
+                ->orWhere('nama_harga2', '')
+                ->groupEnd();
+            $builder->orderBy('nama_harga', 'DESC');
+            $fallbackResult = $builder->get(1)->getRowArray();
+
+            if ($fallbackResult) {
+                return $this->response->setJSON([
+                    'status' => 'success',
+                    'price_per_unit' => (int) $fallbackResult['harga']
+                ]);
+            } else {
+                return $this->response->setJSON([
+                    'status' => 'error',
+                    'price_per_unit' => 0
+                ]);
+            }
+        }
+    }
 }

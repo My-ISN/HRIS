@@ -1502,3 +1502,33 @@ if (!function_exists('all_timezones')) {
 		}
 	}
 }
+
+if (!function_exists('timeago')) {
+	function timeago($time) {
+		$diff = time() - $time;
+		if ($diff < 5) {
+			return lang('Telemetry.time_just_now');
+		}
+		$sec = array(
+			12 * 30 * 24 * 60 * 60 => lang('Telemetry.year'),
+			30 * 24 * 60 * 60 => lang('Telemetry.month'),
+			24 * 60 * 60 => lang('Telemetry.day'),
+			60 * 60 => lang('Telemetry.hour'),
+			60 => lang('Telemetry.minute'),
+			1 => lang('Telemetry.second')
+		);
+		foreach ($sec as $secs => $str) {
+			$d = $diff / $secs;
+			if ($d >= 1) {
+				$r = round($d);
+				$suffix = lang('Telemetry.time_suffix_ago');
+				if (service('request')->getLocale() === 'en' && $r > 1) {
+					$str .= 's';
+				}
+				return $r . ' ' . $str . ' ' . $suffix;
+			}
+		}
+		return date('d-m-Y', $time);
+	}
+}
+

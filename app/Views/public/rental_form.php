@@ -506,7 +506,7 @@ body { -webkit-font-smoothing: antialiased; }
             <div class="laptop-img-wrap">
               <?php if ($imgUrl): ?>
               <img src="<?= $imgUrl ?>" alt="<?= $nama ?>"
-                onclick="event.stopPropagation(); openLightbox('<?= $imgUrl ?>', '<?= addslashes($nama) ?>', '<?= $lp['id'] ?>', '<?= addslashes($nama) ?>')"
+                onclick="event.stopPropagation(); openLightbox('<?= $imgUrl ?>', '<?= addslashes($nama) ?>', '<?= $lp['id'] ?>', '<?= addslashes($nama) ?>', '<?= $kode ?>')"
                 loading="lazy">
               <?php else: ?>
               <div class="laptop-img-placeholder" onclick="event.stopPropagation(); selectLaptop(this.closest('.laptop-card'), '<?= $lp['id'] ?>', '<?= $kode ?>', '<?= addslashes($nama) ?>')">💻</div>
@@ -631,51 +631,6 @@ body { -webkit-font-smoothing: antialiased; }
         <input type="hidden" id="shipping_type" name="shipping_type">
       </div>
 
-      <!-- Ringkasan Harga (biru tua) -->
-      <div class="price-display" id="price-display" style="display:none;">
-        <div style="font-size:11px;font-weight:700;color:rgba(255,255,255,.5);text-transform:uppercase;letter-spacing:.6px;margin-bottom:12px;">📋 Ringkasan Pesanan</div>
-        <div id="summary-laptop-line" style="padding:0 0 10px;margin-bottom:10px;border-bottom:1px solid rgba(255,255,255,.12);">
-          <div style="font-size:11px;color:rgba(255,255,255,.5);margin-bottom:2px;">Laptop</div>
-          <div style="font-size:15px;font-weight:700;color:#fff;" id="summary-laptop-name">—</div>
-        </div>
-        <div class="price-row">
-          <span>Nama</span>
-          <span id="summary-renter-name" style="color:#fff;font-weight:600;text-align:right;max-width:55%;">—</span>
-        </div>
-        <div class="price-row">
-          <span>Tanggal Mulai</span>
-          <span id="summary-start-date" style="color:#fff;font-weight:600;">—</span>
-        </div>
-        <div class="price-row">
-          <span>Lama Sewa</span>
-          <span id="price-days">—</span>
-        </div>
-        <div class="price-row">
-          <span>Selesai</span>
-          <span id="summary-end-date" style="color:#fff;font-weight:600;">—</span>
-        </div>
-        <div style="height:1px;background:rgba(255,255,255,.12);margin:10px 0;"></div>
-        <div class="price-row">
-          <span>Harga sewa</span>
-          <span id="price-per-day">—</span>
-        </div>
-        <div class="price-row" id="shipping-row" style="display:none;">
-          <span>Ongkir</span>
-          <span id="price-shipping">—</span>
-        </div>
-        <div class="price-row" id="accessories-row" style="display:none;">
-          <span>Aksesoris</span>
-          <span id="price-accessories">—</span>
-        </div>
-        <div class="price-row">
-          <span>Deposit</span>
-          <span style="color:rgba(255,255,255,.7);">Rp 700.000</span>
-        </div>
-        <div class="price-total">
-          <span class="label">Total</span>
-          <span class="amount" id="price-total">Rp 0</span>
-        </div>
-      </div>
     </div>
 
     <!-- Step 3: Jaminan & Jenis Penyewa -->
@@ -947,6 +902,52 @@ body { -webkit-font-smoothing: antialiased; }
       <!-- Summary -->
     </div>
 
+    <!-- Ringkasan Harga (biru tua) -->
+    <div class="price-display" id="price-display" style="display:none;">
+      <div style="font-size:11px;font-weight:700;color:rgba(255,255,255,.5);text-transform:uppercase;letter-spacing:.6px;margin-bottom:12px;">📋 Ringkasan Pesanan</div>
+      <div id="summary-laptop-line" style="padding:0 0 10px;margin-bottom:10px;border-bottom:1px solid rgba(255,255,255,.12);">
+        <div style="font-size:11px;color:rgba(255,255,255,.5);margin-bottom:2px;">Laptop</div>
+        <div style="font-size:15px;font-weight:700;color:#fff;" id="summary-laptop-name">—</div>
+      </div>
+      <div class="price-row">
+        <span>Nama</span>
+        <span id="summary-renter-name" style="color:#fff;font-weight:600;text-align:right;max-width:55%;">—</span>
+      </div>
+      <div class="price-row">
+        <span>Tanggal Mulai</span>
+        <span id="summary-start-date" style="color:#fff;font-weight:600;">—</span>
+      </div>
+      <div class="price-row">
+        <span>Lama Sewa</span>
+        <span id="price-days">—</span>
+      </div>
+      <div class="price-row">
+        <span>Selesai</span>
+        <span id="summary-end-date" style="color:#fff;font-weight:600;">—</span>
+      </div>
+      <div style="height:1px;background:rgba(255,255,255,.12);margin:10px 0;"></div>
+      <div class="price-row">
+        <span>Harga sewa</span>
+        <span id="price-per-day">—</span>
+      </div>
+      <div class="price-row" id="shipping-row" style="display:none;">
+        <span>Ongkir</span>
+        <span id="price-shipping">—</span>
+      </div>
+      <div class="price-row" id="accessories-row" style="display:none;">
+        <span>Aksesoris</span>
+        <span id="price-accessories">—</span>
+      </div>
+      <div class="price-row">
+        <span>Deposit</span>
+        <span style="color:rgba(255,255,255,.7);">Rp 700.000</span>
+      </div>
+      <div class="price-total">
+        <span class="label">Total</span>
+        <span class="amount" id="price-total">Rp 0</span>
+      </div>
+    </div>
+
     <input type="hidden" id="order_number" name="order_number" value="<?= $order_number ?? '' ?>">
     <input type="hidden" id="total_price" name="total_price" value="0">
     <input type="hidden" id="rental_price" name="rental_price" value="0">
@@ -1023,6 +1024,10 @@ body { -webkit-font-smoothing: antialiased; }
             <div style="font-size:10px;color:#8B8B9E;font-weight:700;text-transform:uppercase;letter-spacing:.4px;margin-bottom:3px;">Selesai</div>
             <div style="font-size:13px;font-weight:700;color:#1A1A2E;" id="ss-end">—</div>
           </div>
+          <div style="grid-column: span 2;">
+            <div style="font-size:10px;color:#8B8B9E;font-weight:700;text-transform:uppercase;letter-spacing:.4px;margin-bottom:3px;">Jaminan</div>
+            <div style="font-size:13px;font-weight:700;color:#1A1A2E;" id="ss-jaminan">—</div>
+          </div>
         </div>
 
         <!-- Rincian harga -->
@@ -1066,6 +1071,7 @@ body { -webkit-font-smoothing: antialiased; }
 <script>
 // State
 let selectedLaptopId = '';
+let selectedLaptopCode = '';
 let shippingCost = 0;
 let dailyPrice = 0;
 let durationDays = 0;
@@ -1090,18 +1096,21 @@ function selectLaptop(el, id, code, name) {
   document.querySelectorAll('.laptop-card').forEach(c => c.classList.remove('selected'));
   el.classList.add('selected');
   selectedLaptopId = id;
+  selectedLaptopCode = code || id;
   document.getElementById('selected_laptop_id').value = id;
   document.getElementById('selected_laptop_name').value = name;
   document.getElementById('summary-laptop-name').textContent = name;
   document.getElementById('summary-laptop-line').style.display = 'block';
+  if (durationDays > 0) calcDuration();
   updateSummary();
 }
 
-function openLightbox(src, name, laptopId, laptopName) {
+function openLightbox(src, name, laptopId, laptopName, laptopCode) {
   document.getElementById('lightbox-img').src = src;
   document.getElementById('lightbox-name').textContent = name;
   document.getElementById('lightbox').dataset.laptopId   = laptopId;
   document.getElementById('lightbox').dataset.laptopName = laptopName;
+  document.getElementById('lightbox').dataset.laptopCode = laptopCode || '';
   document.getElementById('lightbox').classList.add('open');
   document.body.style.overflow = 'hidden';
 }
@@ -1121,11 +1130,12 @@ function pilihDariLightbox() {
   const lb   = document.getElementById('lightbox');
   const id   = lb.dataset.laptopId;
   const name = lb.dataset.laptopName;
+  const code = lb.dataset.laptopCode;
   // Temukan card yang sesuai dan pilih
   document.querySelectorAll('.laptop-card').forEach(card => {
     const oc = card.getAttribute('onclick') || '';
     if (oc.includes("'" + id + "'")) {
-      selectLaptop(card, id, '', name);
+      selectLaptop(card, id, code, name);
     }
   });
   closeLightbox();
@@ -1161,8 +1171,27 @@ function calcDuration() {
   document.getElementById('end-date-display').textContent = endD.toLocaleDateString('id-ID', opts);
 
   durationDays = days;
-  dailyPrice   = getPricePerDay(days);
-  const subtotal  = dailyPrice * days;
+  
+  // Fetch price from server via public getPriceByDuration
+  const laptopCode = typeof selectedLaptopCode !== 'undefined' ? selectedLaptopCode : selectedLaptopId;
+  fetch(`<?= site_url('rental-public/getPriceByDuration') ?>?days=${days}&kode_laptop=${encodeURIComponent(laptopCode)}`)
+    .then(res => res.json())
+    .then(data => {
+      if (data.status === 'success') {
+        dailyPrice = parseInt(data.price_per_unit) || 0;
+      } else {
+        dailyPrice = 0;
+      }
+      updatePriceDisplays();
+    })
+    .catch(() => {
+      dailyPrice = 0;
+      updatePriceDisplays();
+    });
+}
+
+function updatePriceDisplays() {
+  const subtotal  = dailyPrice * durationDays;
   const accTotal  = getAccessoriesTotal();
   const deposit   = 700000;
   const total     = subtotal + shippingCost + accTotal + deposit;
@@ -1172,7 +1201,7 @@ function calcDuration() {
   const pc = document.getElementById('price-display');
   pc.style.display = 'block';
   document.getElementById('price-per-day').textContent = formatRp(dailyPrice) + '/hari';
-  document.getElementById('price-days').textContent    = days + ' hari';
+  document.getElementById('price-days').textContent    = durationDays + ' hari';
   document.getElementById('price-total').textContent   = formatRp(total);
 
   if (shippingCost > 0) {
@@ -1732,6 +1761,7 @@ function submitForm() {
       setEl('ss-duration', durationDays + ' hari');
       setEl('ss-start',    fmtD(startVal));
       setEl('ss-end',      fmtD(endVal));
+      setEl('ss-jaminan',  selectedJaminan.join(', '));
       setEl('ss-price-per-day', formatRp(dailyPrice) + '/hari x ' + durationDays + ' hari');
       setEl('ss-total',    formatRp(total));
       setEl('ss-timestamp', 'Dicetak: ' + new Date().toLocaleString('id-ID'));
@@ -1764,6 +1794,7 @@ function submitForm() {
         (shippingCost > 0 ? '🚚 Ongkir: ' + formatRp(shippingCost) : ''),
         (accTotal > 0 ? '🖱️ Aksesoris: ' + selectedAccessories.map(a => a.nama).join(', ') + ' (' + formatRp(accTotal) + ')' : ''),
         '🔒 Deposit: Rp 700.000',
+        '🪪 Jaminan: ' + selectedJaminan.join(', '),
         '💵 *Total Bayar (termasuk deposit): ' + formatRp(total) + '*',
         '━━━━━━━━━━━━━━━━━━━',
         'Mohon konfirmasi pesanan saya. Terima kasih! 🙏'

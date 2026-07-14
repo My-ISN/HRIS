@@ -324,26 +324,3 @@ class AppTracking extends BaseController
     }
 }
 
-// Simple timeago helper locally if not loaded globally
-if (!function_exists('timeago')) {
-    function timeago($time) {
-        $diff = time() - $time;
-        if ($diff < 1) { return 'Baru saja'; }
-        $sec = array(
-            12 * 30 * 24 * 60 * 60 => 'tahun',
-            30 * 24 * 60 * 60 => 'bulan',
-            24 * 60 * 60 => 'hari',
-            60 * 60 => 'jam',
-            60 => 'menit',
-            1 => 'detik'
-        );
-        foreach ($sec as $secs => $str) {
-            $d = $diff / $secs;
-            if ($d >= 1) {
-                $r = round($d);
-                return $r . ' ' . $str . ' yang lalu';
-            }
-        }
-        return date('d-m-Y', $time);
-    }
-}

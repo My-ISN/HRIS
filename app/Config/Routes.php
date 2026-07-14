@@ -10,6 +10,7 @@ $routes = Services::routes();
 $routes->get('rental-public', 'RentalPublic::form', ['namespace' => 'App\\Controllers\\Erp']);
 $routes->get('rental-public/form', 'RentalPublic::form', ['namespace' => 'App\\Controllers\\Erp']);
 $routes->post('rental-public/submit', 'RentalPublic::submit', ['namespace' => 'App\\Controllers\\Erp']);
+$routes->get('rental-public/getPriceByDuration', 'RentalPublic::getPriceByDuration', ['namespace' => 'App\\Controllers\\Erp']);
 $routes->get('writable/uploads/(:any)/(:any)', 'RentalPublic::serveFile/$1/$2', ['namespace' => 'App\\Controllers\\Erp']);
 // Review / Feedback Pelanggan (PUBLIC)
 $routes->get('rental-review', 'RentalReview::form', ['namespace' => 'App\\Controllers\\Erp']);
