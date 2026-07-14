@@ -24,8 +24,9 @@ class CheckLogin implements FilterInterface
             // ✅ JIKA REQUEST AJAX
             if ($request->isAJAX()) {
                 return service('response')
-                    ->setStatusCode(401)
+                    ->setStatusCode(200)
                     ->setJSON([
+                        'data'    => [],
                         'status'  => false,
                         'message' => 'Unauthorized / Session expired'
                     ]);

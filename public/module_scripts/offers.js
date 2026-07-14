@@ -11,6 +11,11 @@ $(document).ready(function() {
             },
             beforeSend: function(xhr) {
                 xhr.setRequestHeader('X-Requested-With', 'XMLHttpRequest');
+            },
+            error: function(xhr) {
+                if (xhr.status === 401) {
+                    window.location.href = main_url.replace('/erp/', '/erp/login');
+                }
             }
         },
         "columns": [
