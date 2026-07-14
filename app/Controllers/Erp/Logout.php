@@ -16,7 +16,6 @@
  */
 namespace App\Controllers\Erp;
 use App\Controllers\BaseController;
-use App\Models\TimesheetModel;
 use App\Models\UsersModel;
 
 class Logout extends BaseController
@@ -24,26 +23,11 @@ class Logout extends BaseController
 	public function index()
 	{
 		$UsersModel = new UsersModel();
-		$TimesheetModel = new TimesheetModel();
 		$session = \Config\Services::session();
 		$usession = $session->get('sup_username');
 
 		if ($usession) {
 			$user_id = $usession['sup_user_id'];
-			$today = date('Y-m-d');
-
-			// Update jam keluar (clock_out) jika belum dicatat
-			$attendance = $TimesheetModel
-				->where('employee_id', $user_id)
-				->where('attendance_date', $today)
-				->first();
-
-			if ($attendance && empty($attendance['clock_out'])) {
-				$TimesheetModel->update($attendance['time_attendance_id'], [
-					'clock_out' => date('H:i:s'),
-					'clock_out_ip_address' => $this->request->getIPAddress()
-				]);
-			}
 
 			// Update users table: is_logged_in dan last_logout_date
 			$UsersModel->update($user_id, [
