@@ -172,6 +172,7 @@ class Api extends ResourceController
         // Simpan ke kolom biometric_token di tabel ci_erp_users
         $updateData = [
             'biometric_token' => $token,
+            'biometric_enabled' => 1,
             'device_info'     => $device ?? 'Android Device'
         ];
 

@@ -4762,11 +4762,15 @@ class MobileApi extends ResourceController
 
                 if ($laptop) {
                     $rental['nama_laptop'] = $laptop['nama_laptop'];
+                    $rental['price_group'] = $laptop['price_group'];
                 } else {
                     // Fallback to ci_erp_products
                     $product = $db->table('ci_erp_products')->where('product_id', $rental['laptop_id'])->get()->getRowArray();
                     if ($product) $rental['nama_laptop'] = $product['product_name'];
+                    $rental['price_group'] = '';
                 }
+            } else {
+                $rental['price_group'] = '';
             }
 
             // Format Addresses (with deduplication)
@@ -5309,7 +5313,7 @@ class MobileApi extends ResourceController
 
             // 3. Laptops
             $laptops = $db->table('mas_laptop')
-                ->select('id, kode_laptop, nama_laptop, procesor, ram, hardisk, gambar')
+                ->select('id, kode_laptop, nama_laptop, procesor, ram, hardisk, gambar, price_group')
                 ->get()->getResultArray();
 
             // 4. Jaminan (Flexible lookup like ERP)
