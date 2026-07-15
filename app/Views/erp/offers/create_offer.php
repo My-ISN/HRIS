@@ -274,38 +274,69 @@ $currency = $xin_system['default_currency_symbol'] ?? 'Rp';
   </div>
 </div>
 
-<script type="text/javascript">
-var main_url = "<?= site_url(); ?>";
-</script>
 <script src="<?= base_url('module_scripts/create_offer.js'); ?>" type="text/javascript"></script>
-
-<!-- If not prefilled, add at least 1 empty row on page load -->
 <script type="text/javascript">
+var main_url = "<?= site_url('erp/'); ?>";
+
 $(document).ready(function(){
+  // Remove the submit handler attached by create_offer.js to avoid old redirect
+  $('#xin-form').off('submit');
+
+
+  // ─── Load item baru di page load (jika tidak ada prefill) ───
   <?php if (empty($prefill_items)): ?>
-    jQuery.get(main_url+"erp/offers/get_items", function(data, status){
+    jQuery.get(main_url + "offers/get_items", function(data, status){
       $('#item-list-container').append(data).fadeIn(500);
       update_total();
     });
   <?php else: ?>
-    // Initialize select2 on prefilled items
-    $('[data-plugin="select_hrms"]').select2({ width:'100%' }); 
+    $('[data-plugin="select_hrms"]').select2({ width:'100%' });
     update_total();
   <?php endif; ?>
-  
-  // Custom date pickers
+
+  // ─── Date pickers ───
   $('.date-picker').bootstrapMaterialDatePicker({
     weekStart: 0,
     time: false,
     clearButton: false,
     format: 'YYYY-MM-DD'
   });
-  
-  // Add item on click
-  $('#add-offer-item').click(function () {
-    jQuery.get(main_url+"erp/offers/get_items", function(data, status){
+
+  // ─── Tombol Tambah Item ───
+  $('#add-offer-item').on('click', function(e) {
+    e.preventDefault();
+    jQuery.get(main_url + "offers/get_items", function(data, status){
       $('#item-list-container').append(data).fadeIn(500);
     });
   });
+
+  // ─── Form Submit (Simpan Penawaran) ───
+  $('#xin-form').on('submit', function(e){
+    e.preventDefault();
+    var form = $(this);
+    $('.save').prop('disabled', true);
+    $.ajax({
+      type: 'POST',
+      url: '<?= site_url('erp/offers/store'); ?>',
+      data: form.serialize(),
+      success: function(json) {
+        if (json.error && json.error !== '') {
+          toastr.error(json.error);
+          $('input[name="csrf_token"]').val(json.csrf_hash);
+          $('.save').prop('disabled', false);
+        } else {
+          toastr.success(json.result);
+          setTimeout(function(){
+            window.location = '<?= site_url('erp/offers/view/'); ?>' + json.offer_id;
+          }, 1000);
+        }
+      },
+      error: function(xhr) {
+        toastr.error('Gagal menyimpan penawaran. Silakan coba lagi.');
+        $('.save').prop('disabled', false);
+      }
+    });
+  });
+
 });
 </script>

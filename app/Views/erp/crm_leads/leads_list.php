@@ -185,7 +185,7 @@ $usession = $session->get('sup_username');
           <div class="col-md-4">
             <div class="form-group">
               <label class="font-weight-bold" style="font-size: 90%; color: #4e5d78;">Nomor HP / WhatsApp <span class="text-danger">*</span></label>
-              <input class="form-control" placeholder="Contoh: 08123456789" name="contact_number" type="text" required>
+              <input class="form-control" placeholder="Contoh: 08123456789" name="contact_number" type="text" pattern="[0-9]*" inputmode="numeric" oninput="this.value = this.value.replace(/[^0-9]/g, '');" required>
             </div>
           </div>
           <div class="col-md-4">
@@ -357,4 +357,4 @@ $usession = $session->get('sup_username');
 <script type="text/javascript">
   var main_url = "<?= site_url('erp/'); ?>";
 </script>
-<script src="<?= base_url('module_scripts/crm_leads.js'); ?>"></script>
+<script src="<?= base_url('module_scripts/crm_leads.js'); ?>?v=<?= time(); ?>"></script>

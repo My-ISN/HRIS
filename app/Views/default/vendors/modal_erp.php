@@ -15,7 +15,7 @@
     z-index: 1100 !important;
   }
 </style>
-<div class="modal fade show delete-modal" role="dialog" aria-hidden="true">
+<div class="modal fade delete-modal" id="delete-confirm-modal" tabindex="-1" role="dialog" aria-hidden="true">
   <div class="modal-dialog">
     <div class="modal-content">
       <div class="modal-header">
@@ -43,7 +43,7 @@
         ?>
         <?= form_input($del_token); ?>
         <button type="button" class="btn btn-light" data-dismiss="modal"><?= lang('Main.xin_close'); ?></button>
-        <button type="submit" class="btn btn-primary"><?= lang('Main.xin_confirm_del'); ?></button>
+        <button type="button" class="btn btn-primary" id="btn-confirm-delete"><?= lang('Main.xin_confirm_del'); ?></button>
         <?= form_close(); ?>
       </div>
     </div>

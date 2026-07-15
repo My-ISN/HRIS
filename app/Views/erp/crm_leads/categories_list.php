@@ -95,4 +95,4 @@
 <script type="text/javascript">
   var main_url = "<?= site_url('erp/'); ?>";
 </script>
-<script src="<?= base_url('module_scripts/crm_categories.js'); ?>"></script>
+<script src="<?= base_url('module_scripts/crm_categories.js'); ?>?v=<?= time(); ?>"></script>

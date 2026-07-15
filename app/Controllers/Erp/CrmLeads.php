@@ -268,10 +268,10 @@ class CrmLeads extends BaseController {
     {
         $ctx = $this->get_company_context();
         if (!$ctx) {
-            return $this->response->setJSON(['error' => 'Unauthorized']);
+            return $this->response->setJSON(['error' => 'Unauthorized', 'csrf_hash' => csrf_hash()]);
         }
         if ($ctx['user_type'] == 'staff' && !in_array('crm_leads2', staff_role_resource())) {
-            return $this->response->setJSON(['error' => 'Akses ditolak. Anda tidak memiliki izin untuk menambah data.']);
+            return $this->response->setJSON(['error' => 'Akses ditolak. Anda tidak memiliki izin untuk menambah data.', 'csrf_hash' => csrf_hash()]);
         }
 
         $CrmLeadsModel = new CrmLeadsModel();
@@ -281,7 +281,7 @@ class CrmLeads extends BaseController {
         $email = $this->request->getPost('email');
         
         if (empty($client_name) || empty($contact_number)) {
-            return $this->response->setJSON(['error' => 'Nama Client dan Nomor HP wajib diisi.']);
+            return $this->response->setJSON(['error' => 'Nama Client dan Nomor HP wajib diisi.', 'csrf_hash' => csrf_hash()]);
         }
 
         // Duplicate checks
@@ -289,7 +289,7 @@ class CrmLeads extends BaseController {
             ->where('contact_number', $contact_number)
             ->first();
         if ($check_phone) {
-            return $this->response->setJSON(['error' => 'Nomor HP sudah terdaftar di database prospek.']);
+            return $this->response->setJSON(['error' => 'Nomor HP sudah terdaftar di database prospek.', 'csrf_hash' => csrf_hash()]);
         }
 
         if (!empty($email)) {
@@ -297,7 +297,7 @@ class CrmLeads extends BaseController {
                 ->where('email', $email)
                 ->first();
             if ($check_email) {
-                return $this->response->setJSON(['error' => 'Email sudah terdaftar di database prospek.']);
+                return $this->response->setJSON(['error' => 'Email sudah terdaftar di database prospek.', 'csrf_hash' => csrf_hash()]);
             }
         }
 
@@ -329,10 +329,10 @@ class CrmLeads extends BaseController {
     {
         $ctx = $this->get_company_context();
         if (!$ctx) {
-            return $this->response->setJSON(['error' => 'Unauthorized']);
+            return $this->response->setJSON(['error' => 'Unauthorized', 'csrf_hash' => csrf_hash()]);
         }
         if ($ctx['user_type'] == 'staff' && !in_array('crm_leads3', staff_role_resource())) {
-            return $this->response->setJSON(['error' => 'Akses ditolak. Anda tidak memiliki izin untuk mengedit data.']);
+            return $this->response->setJSON(['error' => 'Akses ditolak. Anda tidak memiliki izin untuk mengedit data.', 'csrf_hash' => csrf_hash()]);
         }
 
         $CrmLeadsModel = new CrmLeadsModel();
@@ -343,7 +343,7 @@ class CrmLeads extends BaseController {
         $email = $this->request->getPost('email');
         
         if (empty($client_name) || empty($contact_number)) {
-            return $this->response->setJSON(['error' => 'Nama Client dan Nomor HP wajib diisi.']);
+            return $this->response->setJSON(['error' => 'Nama Client dan Nomor HP wajib diisi.', 'csrf_hash' => csrf_hash()]);
         }
 
         // Duplicate checks
@@ -352,7 +352,7 @@ class CrmLeads extends BaseController {
             ->where('lead_id !=', $lead_id)
             ->first();
         if ($check_phone) {
-            return $this->response->setJSON(['error' => 'Nomor HP sudah digunakan oleh lead lain.']);
+            return $this->response->setJSON(['error' => 'Nomor HP sudah digunakan oleh lead lain.', 'csrf_hash' => csrf_hash()]);
         }
 
         if (!empty($email)) {
@@ -361,7 +361,7 @@ class CrmLeads extends BaseController {
                 ->where('lead_id !=', $lead_id)
                 ->first();
             if ($check_email) {
-                return $this->response->setJSON(['error' => 'Email sudah digunakan oleh lead lain.']);
+                return $this->response->setJSON(['error' => 'Email sudah digunakan oleh lead lain.', 'csrf_hash' => csrf_hash()]);
             }
         }
 
@@ -392,10 +392,10 @@ class CrmLeads extends BaseController {
     {
         $ctx = $this->get_company_context();
         if (!$ctx) {
-            return $this->response->setJSON(['error' => 'Unauthorized']);
+            return $this->response->setJSON(['error' => 'Unauthorized', 'csrf_hash' => csrf_hash()]);
         }
         if ($ctx['user_type'] == 'staff' && !in_array('crm_leads4', staff_role_resource())) {
-            return $this->response->setJSON(['error' => 'Akses ditolak. Anda tidak memiliki izin untuk menghapus data.']);
+            return $this->response->setJSON(['error' => 'Akses ditolak. Anda tidak memiliki izin untuk menghapus data.', 'csrf_hash' => csrf_hash()]);
         }
 
         $lead_id = udecode($this->request->getPost('field_id'));
@@ -408,7 +408,7 @@ class CrmLeads extends BaseController {
         
         $lead = $CrmLeadsModel->where('lead_id', $lead_id)->where('company_id', $ctx['company_id'])->first();
         if (!$lead) {
-            return $this->response->setJSON(['error' => 'Lead tidak ditemukan.']);
+            return $this->response->setJSON(['error' => 'Lead tidak ditemukan.', 'csrf_hash' => csrf_hash()]);
         }
 
         // Delete followups
@@ -425,24 +425,24 @@ class CrmLeads extends BaseController {
     {
         $ctx = $this->get_company_context();
         if (!$ctx) {
-            return $this->response->setJSON(['error' => 'Unauthorized']);
+            return $this->response->setJSON(['error' => 'Unauthorized', 'csrf_hash' => csrf_hash()]);
         }
         if ($ctx['user_type'] == 'staff' && !in_array('crm_leads2', staff_role_resource())) {
-            return $this->response->setJSON(['error' => 'Akses ditolak. Anda tidak memiliki izin untuk menambah kategori.']);
+            return $this->response->setJSON(['error' => 'Akses ditolak. Anda tidak memiliki izin untuk menambah kategori.', 'csrf_hash' => csrf_hash()]);
         }
 
         $CrmCategoriesModel = new CrmCategoriesModel();
         
         $name = trim($this->request->getPost('name') ?? '');
         if (empty($name)) {
-            return $this->response->setJSON(['error' => 'Nama kategori wajib diisi.']);
+            return $this->response->setJSON(['error' => 'Nama kategori wajib diisi.', 'csrf_hash' => csrf_hash()]);
         }
 
         $check = $CrmCategoriesModel->where('name', $name)
             ->where('company_id', $ctx['company_id'])
             ->first();
         if ($check) {
-            return $this->response->setJSON(['error' => 'Kategori ini sudah ada.']);
+            return $this->response->setJSON(['error' => 'Kategori ini sudah ada.', 'csrf_hash' => csrf_hash()]);
         }
 
         $data = [
@@ -462,10 +462,10 @@ class CrmLeads extends BaseController {
     {
         $ctx = $this->get_company_context();
         if (!$ctx) {
-            return $this->response->setJSON(['error' => 'Unauthorized']);
+            return $this->response->setJSON(['error' => 'Unauthorized', 'csrf_hash' => csrf_hash()]);
         }
         if ($ctx['user_type'] == 'staff' && !in_array('crm_leads3', staff_role_resource())) {
-            return $this->response->setJSON(['error' => 'Akses ditolak. Anda tidak memiliki izin untuk mengedit kategori.']);
+            return $this->response->setJSON(['error' => 'Akses ditolak. Anda tidak memiliki izin untuk mengedit kategori.', 'csrf_hash' => csrf_hash()]);
         }
 
         $CrmCategoriesModel = new CrmCategoriesModel();
@@ -474,7 +474,7 @@ class CrmLeads extends BaseController {
         $name = trim($this->request->getPost('name') ?? '');
         
         if (empty($name)) {
-            return $this->response->setJSON(['error' => 'Nama kategori wajib diisi.']);
+            return $this->response->setJSON(['error' => 'Nama kategori wajib diisi.', 'csrf_hash' => csrf_hash()]);
         }
 
         $check = $CrmCategoriesModel->where('name', $name)
@@ -482,7 +482,7 @@ class CrmLeads extends BaseController {
             ->where('category_id !=', $category_id)
             ->first();
         if ($check) {
-            return $this->response->setJSON(['error' => 'Kategori ini sudah ada.']);
+            return $this->response->setJSON(['error' => 'Kategori ini sudah ada.', 'csrf_hash' => csrf_hash()]);
         }
 
         $data = [
@@ -500,10 +500,10 @@ class CrmLeads extends BaseController {
     {
         $ctx = $this->get_company_context();
         if (!$ctx) {
-            return $this->response->setJSON(['error' => 'Unauthorized']);
+            return $this->response->setJSON(['error' => 'Unauthorized', 'csrf_hash' => csrf_hash()]);
         }
         if ($ctx['user_type'] == 'staff' && !in_array('crm_leads4', staff_role_resource())) {
-            return $this->response->setJSON(['error' => 'Akses ditolak. Anda tidak memiliki izin untuk menghapus kategori.']);
+            return $this->response->setJSON(['error' => 'Akses ditolak. Anda tidak memiliki izin untuk menghapus kategori.', 'csrf_hash' => csrf_hash()]);
         }
 
         $category_id = udecode($this->request->getPost('field_id'));
@@ -514,10 +514,10 @@ class CrmLeads extends BaseController {
         $CrmCategoriesModel = new CrmCategoriesModel();
         $cat = $CrmCategoriesModel->where('category_id', $category_id)->first();
         if (!$cat) {
-            return $this->response->setJSON(['error' => 'Kategori tidak ditemukan.']);
+            return $this->response->setJSON(['error' => 'Kategori tidak ditemukan.', 'csrf_hash' => csrf_hash()]);
         }
         if ($cat['company_id'] == 0) {
-            return $this->response->setJSON(['error' => 'Kategori sistem tidak dapat dihapus.']);
+            return $this->response->setJSON(['error' => 'Kategori sistem tidak dapat dihapus.', 'csrf_hash' => csrf_hash()]);
         }
 
         if ($CrmCategoriesModel->delete($category_id)) {
@@ -598,10 +598,10 @@ class CrmLeads extends BaseController {
     {
         $ctx = $this->get_company_context();
         if (!$ctx) {
-            return $this->response->setJSON(['error' => 'Unauthorized']);
+            return $this->response->setJSON(['error' => 'Unauthorized', 'csrf_hash' => csrf_hash()]);
         }
         if ($ctx['user_type'] == 'staff' && !in_array('crm_leads3', staff_role_resource())) {
-            return $this->response->setJSON(['error' => 'Akses ditolak. Anda tidak memiliki izin untuk menambah catatan follow-up.']);
+            return $this->response->setJSON(['error' => 'Akses ditolak. Anda tidak memiliki izin untuk menambah catatan follow-up.', 'csrf_hash' => csrf_hash()]);
         }
 
         $lead_id = $this->request->getPost('lead_id');
@@ -610,7 +610,7 @@ class CrmLeads extends BaseController {
         $next_followup = $this->request->getPost('next_followup') ?: null;
 
         if (empty($notes) || empty($status)) {
-            return $this->response->setJSON(['error' => 'Catatan dan Status wajib diisi.']);
+            return $this->response->setJSON(['error' => 'Catatan dan Status wajib diisi.', 'csrf_hash' => csrf_hash()]);
         }
 
         $CrmLeadsFollowupModel = new CrmLeadsFollowupModel();
@@ -618,7 +618,7 @@ class CrmLeads extends BaseController {
 
         $lead = $CrmLeadsModel->where('lead_id', $lead_id)->where('company_id', $ctx['company_id'])->first();
         if (!$lead) {
-            return $this->response->setJSON(['error' => 'Lead tidak ditemukan.']);
+            return $this->response->setJSON(['error' => 'Lead tidak ditemukan.', 'csrf_hash' => csrf_hash()]);
         }
 
         $data_followup = [

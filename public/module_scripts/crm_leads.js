@@ -45,24 +45,52 @@ $(document).ready(function() {
     });
 
     // 3. Add Lead AJAX Form Submission
-    $("#xin-form").submit(function(e) {
+    // Use button click (not form submit) to avoid double-firing with global Ladda.bind()
+    var _leadSubmitting = false;
+    $(document).off('click', '#xin-form button[type=submit]').on('click', '#xin-form button[type=submit]', function(e) {
         e.preventDefault();
-        var obj = $(this), action = obj.attr('name');
+        e.stopImmediatePropagation();
+
+        if (_leadSubmitting) return;
+
+        var form = $('#xin-form');
+        // Trigger HTML5 validation check
+        if (form[0].checkValidity && !form[0].checkValidity()) {
+            form[0].reportValidity();
+            return;
+        }
+
+        _leadSubmitting = true;
+        Ladda.stopAll();
+        var laddaBtn = Ladda.create(this);
+        laddaBtn.start();
+
         $.ajax({
-            url: e.target.action,
+            url: form.attr('action'),
             type: "POST",
-            data: obj.serialize(),
-            success: function (JSON) {
-                if (JSON.error != '') {
-                    toastr.error(JSON.error);
+            data: form.serialize(),
+            success: function (res) {
+                _leadSubmitting = false;
+                laddaBtn.stop();
+                if (res.error) {
+                    toastr.error(res.error);
+                    if (res.csrf_hash) {
+                        $('input[name="csrf_token"]').val(res.csrf_hash);
+                    }
                 } else {
-                    toastr.success(JSON.result);
-                    // Reset form & collapse
-                    obj[0].reset();
+                    toastr.success(res.result);
+                    form[0].reset();
                     $('#add_form').collapse('hide');
-                    // Reload table
                     window.xin_table.api().ajax.reload();
+                    if (res.csrf_hash) {
+                        $('input[name="csrf_token"]').val(res.csrf_hash);
+                    }
                 }
+            },
+            error: function() {
+                _leadSubmitting = false;
+                laddaBtn.stop();
+                toastr.error("Terjadi kesalahan pada server.");
             }
         });
     });
@@ -102,43 +130,53 @@ $(document).ready(function() {
     });
 
     // 6. Delete Confirm & Action
+    var _deleteSubmitting = false;
     $('.delete-modal').on('show.bs.modal', function (event) {
         var button = $(event.relatedTarget);
         var record_id = button.data('record-id');
         var modal = $(this);
         $('#delete_record').attr('action', main_url + 'crm-leads/delete-lead');
         $('input[name="token_type"]').val(record_id);
+        _deleteSubmitting = false; // reset flag setiap modal dibuka
     });
 
-    $(document).off("submit", "#delete_record").on("submit", "#delete_record", function(e){
+    // Gunakan click (bukan submit) karena button sudah diubah ke type="button"
+    // sehingga Ladda.bind() tidak menangkapnya lagi
+    $(document).off('click', '#btn-confirm-delete').on('click', '#btn-confirm-delete', function(e) {
         e.preventDefault();
-        var obj = $(this);
+        e.stopImmediatePropagation();
+
+        if (_deleteSubmitting) return;
+        _deleteSubmitting = true;
+
+        var form = $('#delete_record');
         $.ajax({
             type: "POST",
-            url: obj.attr('action'),
-            data: obj.serialize() + "&field_id=" + $('input[name="token_type"]').val(),
-            success: function (JSON) {
-                if (JSON.error != '') {
-                    toastr.error(JSON.error);
-                    if (JSON.csrf_hash) {
-                        $('input[name="csrf_token"]').val(JSON.csrf_hash);
+            url: form.attr('action'),
+            data: form.serialize() + "&field_id=" + $('input[name="token_type"]').val(),
+            success: function (res) {
+                _deleteSubmitting = false;
+                if (res.error) {
+                    toastr.error(res.error);
+                    if (res.csrf_hash) {
+                        $('input[name="csrf_token"]').val(res.csrf_hash);
                     }
-                    Ladda.stopAll();
                 } else {
-                    $('.delete-modal').modal('hide');
-                    toastr.success(JSON.result);
+                    $('#delete-confirm-modal').modal('hide');
+                    toastr.success(res.result);
                     window.xin_table.api().ajax.reload();
-                    if (JSON.csrf_hash) {
-                        $('input[name="csrf_token"]').val(JSON.csrf_hash);
+                    if (res.csrf_hash) {
+                        $('input[name="csrf_token"]').val(res.csrf_hash);
                     }
-                    Ladda.stopAll();
                 }
             },
             error: function() {
-                Ladda.stopAll();
+                _deleteSubmitting = false;
+                toastr.error("Terjadi kesalahan pada server.");
             }
         });
     });
+
 
     // 7. Client-side CSV/Excel Sample Template Generator
     $('#download_sample_excel').click(function() {

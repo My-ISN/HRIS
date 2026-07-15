@@ -31,15 +31,27 @@
         success: function(JSON){
           if(JSON.error) {
             toastr.error(JSON.error);
+            if (JSON.csrf_hash) {
+              $('input[name="csrf_token"]').val(JSON.csrf_hash);
+            }
+            Ladda.stopAll();
           } else {
             $('.edit-modal-data').modal('hide');
             toastr.success(JSON.result);
+            if (JSON.csrf_hash) {
+              $('input[name="csrf_token"]').val(JSON.csrf_hash);
+            }
+            Ladda.stopAll();
             if (typeof window.xin_table !== 'undefined') {
               window.xin_table.api().ajax.reload();
             } else {
               location.reload();
             }
           }
+        },
+        error: function() {
+          toastr.error("Terjadi kesalahan pada server.");
+          Ladda.stopAll();
         }
       });
     });

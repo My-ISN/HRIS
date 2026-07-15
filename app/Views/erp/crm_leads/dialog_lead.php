@@ -40,7 +40,7 @@ if ($type == 'edit') {
         <div class="col-md-6">
           <div class="form-group">
             <label class="font-weight-bold">Nomor HP / WhatsApp <span class="text-danger">*</span></label>
-            <input class="form-control" name="contact_number" type="text" value="<?= esc($lead['contact_number']) ?>" required>
+            <input class="form-control" name="contact_number" type="text" pattern="[0-9]*" inputmode="numeric" oninput="this.value = this.value.replace(/[^0-9]/g, '');" value="<?= esc($lead['contact_number']) ?>" required>
           </div>
         </div>
         <div class="col-md-6">
@@ -120,9 +120,17 @@ if ($type == 'edit') {
             success: function(JSON){
               if(JSON.error) {
                 toastr.error(JSON.error);
+                if (JSON.csrf_hash) {
+                  $('input[name="csrf_token"]').val(JSON.csrf_hash);
+                }
+                Ladda.stopAll();
               } else {
                 $('.edit-modal-data').modal('hide');
                 toastr.success(JSON.result);
+                if (JSON.csrf_hash) {
+                  $('input[name="csrf_token"]').val(JSON.csrf_hash);
+                }
+                Ladda.stopAll();
                 // Reload datatable and counts
                 if (typeof window.xin_table !== 'undefined') {
                   window.xin_table.api().ajax.reload();
@@ -130,6 +138,10 @@ if ($type == 'edit') {
                   location.reload();
                 }
               }
+            },
+            error: function() {
+              toastr.error("Terjadi kesalahan pada server.");
+              Ladda.stopAll();
             }
           });
         });
@@ -372,9 +384,17 @@ if ($type == 'edit') {
             success: function(JSON){
               if(JSON.error) {
                 toastr.error(JSON.error);
+                if (JSON.csrf_hash) {
+                  $('input[name="csrf_token"]').val(JSON.csrf_hash);
+                }
+                Ladda.stopAll();
               } else {
                 $('.view-modal-data').modal('hide');
                 toastr.success(JSON.result);
+                if (JSON.csrf_hash) {
+                  $('input[name="csrf_token"]').val(JSON.csrf_hash);
+                }
+                Ladda.stopAll();
                 // Reload datatable
                 if (typeof window.xin_table !== 'undefined') {
                   window.xin_table.api().ajax.reload();
@@ -382,6 +402,10 @@ if ($type == 'edit') {
                   location.reload();
                 }
               }
+            },
+            error: function() {
+              toastr.error("Terjadi kesalahan pada server.");
+              Ladda.stopAll();
             }
           });
         });
