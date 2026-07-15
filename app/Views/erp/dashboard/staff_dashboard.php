@@ -12,6 +12,7 @@ use App\Models\DesignationModel;
 use App\Models\TransactionsModel;
 use App\Models\StaffdetailsModel;
 use App\Models\EstimatesModel; // [ADDED] For Work Log Data
+use App\Models\TodoModel;
 
 //$encrypter = \Config\Services::encrypter();
 $SystemModel = new SystemModel();
@@ -26,6 +27,7 @@ $DesignationModel = new DesignationModel();
 $TransactionsModel = new TransactionsModel();
 $StaffdetailsModel = new StaffdetailsModel();
 $EstimatesModel = new EstimatesModel(); // [ADDED] Initialize Model
+$TodoModel = new TodoModel();
 
 $session = \Config\Services::session();
 $usession = $session->get('sup_username');
@@ -70,6 +72,14 @@ if ($user_info['user_type'] == 'staff') {
   $_company_id = $usession['sup_user_id'];
 }
 $employee_detail = $StaffdetailsModel->where('user_id', $usession['sup_user_id'])->first();
+
+// [ADDED] Fetch Pending Todo Items Count
+$pending_todos = $TodoModel->where([
+    'yeeted_at' => null,
+    'user_id'   => $usession['sup_user_id'],
+    'is_done'   => 0
+])->countAllResults();
+
 // [ADDED] Calculate Working Duration
 $working_duration = '-';
 if (!empty($employee_detail['date_of_joining'])) {
@@ -173,7 +183,7 @@ $currency = $xin_system['default_currency'] ?? 'IDR';
   <div class="col-xl-6 col-md-12">
     <div class="row">
       <div class="col-xl-12 col-md-12">
-        <div class="card proj-t-card">
+        <div class="card proj-t-card" style="border-radius: 16px; border: 1.5px solid rgba(99, 102, 241, 0.25); box-shadow: 0 4px 15px -3px rgba(99, 102, 241, 0.08); margin-bottom: 24px;">
           <div class="card-body">
             <div class="row align-items-center m-b-30">
               <div class="col-auto">
@@ -276,7 +286,7 @@ $currency = $xin_system['default_currency'] ?? 'IDR';
             <!-- Absensi Hari Ini -->
             <div style="background:#f8fafc;border-radius:10px;padding:10px 8px 6px;margin-bottom:8px;border:1px solid #e2e8f0">
               <div style="font-size:10px;font-weight:700;color:#64748b;letter-spacing:1px;margin-bottom:6px;text-align:center">
-                <i class="fas fa-calendar-day mr-1" style="color:#5c6bc0;"></i> <?= strtoupper(lang('Dashboard.dashboard_today_attendance')); ?> — <?= date('d M Y') ?>
+                <i class="fas fa-calendar-day mr-1" style="color:#64748b;"></i> <?= strtoupper(lang('Dashboard.dashboard_today_attendance')); ?> — <?= date('d M Y') ?>
               </div>
 
               <!-- Baris 1: Clock In & Status -->
@@ -284,7 +294,7 @@ $currency = $xin_system['default_currency'] ?? 'IDR';
                 <div class="col-6 px-1">
                   <div style="background:#fff;border-radius:8px;padding:8px 4px;border:1px solid #bbf7d0">
                     <div style="font-size:10px;color:#6b7280;font-weight:600">
-                      <i class="fas fa-sign-in-alt mr-1" style="color:#2ecc71;"></i> <?= lang('Dashboard.dashboard_in'); ?>
+                      <i class="fas fa-sign-in-alt mr-1" style="color:#64748b;"></i> <?= lang('Dashboard.dashboard_in'); ?>
                     </div>
                     <?php if ($clock_in_time): ?>
                       <div style="font-size:22px;font-weight:700;color:#16a34a;line-height:1.2"><?= $clock_in_time ?></div>
@@ -298,7 +308,7 @@ $currency = $xin_system['default_currency'] ?? 'IDR';
                 <div class="col-6 px-1">
                   <div style="background:#fff;border-radius:8px;padding:8px 4px;border:1px solid #fde68a">
                     <div style="font-size:10px;color:#6b7280;font-weight:600">
-                      <i class="fas fa-sign-out-alt mr-1" style="color:#e74c3c;"></i> <?= lang('Dashboard.dashboard_out'); ?>
+                      <i class="fas fa-sign-out-alt mr-1" style="color:#64748b;"></i> <?= lang('Dashboard.dashboard_out'); ?>
                     </div>
                     <?php if ($clock_out_time): ?>
                       <div style="font-size:22px;font-weight:700;color:#dc2626;line-height:1.2"><?= $clock_out_time ?></div>
@@ -316,7 +326,7 @@ $currency = $xin_system['default_currency'] ?? 'IDR';
                 <div class="col-6 px-1">
                   <div style="background:#fff;border-radius:8px;padding:8px 4px;border:1px solid #fde68a">
                     <div style="font-size:11px;color:#6b7280;font-weight:600">
-                      <i class="fas fa-coffee mr-1" style="color:#f39c12;"></i> <?= lang('Dashboard.dashboard_break'); ?>
+                      <i class="fas fa-coffee mr-1" style="color:#64748b;"></i> <?= lang('Dashboard.dashboard_break'); ?>
                     </div>
                     <?php if ($break_out_time): ?>
                       <div style="font-size:22px;font-weight:700;color:#d97706;line-height:1.2"><?= $break_out_time ?></div>
@@ -330,7 +340,7 @@ $currency = $xin_system['default_currency'] ?? 'IDR';
                 <div class="col-6 px-1">
                   <div style="background:#fff;border-radius:8px;padding:8px 4px;border:1px solid #bfdbfe">
                     <div style="font-size:11px;color:#6b7280;font-weight:600">
-                      <i class="fas fa-undo-alt mr-1" style="color:#3498db;"></i> <?= lang('Dashboard.dashboard_return'); ?>
+                      <i class="fas fa-undo-alt mr-1" style="color:#64748b;"></i> <?= lang('Dashboard.dashboard_return'); ?>
                     </div>
                     <?php if ($break_in_time): ?>
                       <div style="font-size:22px;font-weight:700;color:#2563eb;line-height:1.2"><?= $break_in_time ?></div>
@@ -348,7 +358,7 @@ $currency = $xin_system['default_currency'] ?? 'IDR';
             <!-- Rekap Bulanan -->
             <div style="background:#f8fafc;border-radius:10px;padding:10px 8px 6px;border:1px solid #e2e8f0">
               <div style="font-size:10px;font-weight:700;color:#64748b;letter-spacing:1px;margin-bottom:6px;text-align:center">
-                <i class="fas fa-chart-bar mr-1" style="color:#9c27b0;"></i> <?= strtoupper(lang('Dashboard.dashboard_monthly_recap')); ?> <?= strtoupper(date('F Y')) ?>
+                <i class="fas fa-chart-bar mr-1" style="color:#64748b;"></i> <?= strtoupper(lang('Dashboard.dashboard_monthly_recap')); ?> <?= strtoupper(date('F Y')) ?>
               </div>
               <div class="row text-center" style="margin:0">
                 <div class="col-4 px-1">
@@ -706,6 +716,8 @@ $currency = $xin_system['default_currency'] ?? 'IDR';
           </div>
         </div>
       </div>
+
+
     </div>
 
     <?php
@@ -748,6 +760,24 @@ $currency = $xin_system['default_currency'] ?? 'IDR';
               <i class="fas fa-exclamation-circle mr-1" style="color: #ef4444;"></i><?= str_replace('{0}', max(0, $wl_target - $wl_done), lang('Dashboard.dashboard_need_more')); ?>
             <?php endif; ?>
           </span>
+        </div>
+
+        <!-- Divider -->
+        <hr style="border-top: 1px solid #e2e8f0; margin: 16px 0 12px 0;">
+        
+        <!-- Todo List Status -->
+        <div style="display:flex; justify-content:space-between; align-items:center;">
+          <a href="<?= site_url('erp/todo'); ?>" style="text-decoration:none; display:flex; align-items:center; gap:8px; color:#64748b; font-size:12.5px; transition: color 0.2s;" onmouseover="this.querySelector('.todo-title-text').style.color='#7c3aed'; this.querySelector('.todo-icon').style.transform='scale(1.15)';" onmouseout="this.querySelector('.todo-title-text').style.color='#64748b'; this.querySelector('.todo-icon').style.transform='scale(1)';">
+            <div class="todo-icon" style="background:rgba(139, 92, 246, 0.12); border-radius:8px; padding:6px 8px; display:flex; align-items:center; justify-content:center; transition: transform 0.2s;">
+              <i class="fas fa-clipboard-list" style="color:#8b5cf6; font-size:13px;"></i>
+            </div>
+            <span class="todo-title-text" style="font-weight:600; color:#64748b; transition: color 0.2s;"><?= lang('Main.xin_todo_ist'); ?>: <strong style="color:#1e293b;"><?= $pending_todos ?> <?= lang('Main.xin_pending'); ?></strong></span>
+          </a>
+          <a href="<?= site_url('erp/todo'); ?>" style="text-decoration:none;">
+            <span style="font-size:11px; font-weight:700; color:#8b5cf6; background:rgba(139, 92, 246, 0.08); padding:4px 12px; border-radius:99px; transition: all 0.2s; display:inline-block;" onmouseover="this.style.background='rgba(139, 92, 246, 0.18)'; this.style.color='#7c3aed'; this.style.transform='translateX(2px)';" onmouseout="this.style.background='rgba(139, 92, 246, 0.08)'; this.style.color='#8b5cf6'; this.style.transform='translateX(0)';">
+              <?= lang('Main.xin_view_all'); ?> →
+            </span>
+          </a>
         </div>
       </div>
     </div>
