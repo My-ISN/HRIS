@@ -9806,6 +9806,138 @@ INSTRUKSI PENTING:
         }
     }
 
+    public function get_active_rental_by_barcode()
+    {
+        try {
+            $barcode = $this->request->getVar('barcode');
+            if (!$barcode) {
+                return $this->respond(['status' => false, 'message' => 'Missing barcode'], 400);
+            }
+
+            $db = \Config\Database::connect();
+            
+            // 1. Fetch laptop unit info
+            $unit = $db->table('ci_laptop_units u')
+                ->select('u.barcode, u.serial_number, u.kondisi, u.status, p.nama_laptop, p.kode_laptop')
+                ->join('mas_laptop p', 'u.laptop_id = p.id', 'left')
+                ->where('u.barcode', $barcode)
+                ->get()->getRowArray();
+
+            if (!$unit) {
+                return $this->respond(['status' => false, 'message' => 'Laptop unit tidak ditemukan'], 404);
+            }
+
+            // 2. Fetch active rental info for this barcode
+            // Rental is active if status is 'active', 'pengembalian', or 'problem'
+            $activeRental = $db->table('ci_rentals r')
+                ->select('r.rental_id, r.invoice_number, r.status as rental_status, r.jenis_sewa, r.nama_pribadi, r.nama_perusahaan, u.first_name, u.last_name, u.contact_number')
+                ->join('ci_erp_users u', 'r.renter_id = u.user_id', 'left')
+                ->where('r.barcode', $barcode)
+                ->whereIn('r.status', ['active', 'pengembalian', 'problem'])
+                ->orderBy('r.rental_id', 'DESC')
+                ->get()->getRowArray();
+
+            if ($activeRental) {
+                $renterName = '';
+                if ($activeRental['jenis_sewa'] === 'pribadi') {
+                    $renterName = !empty($activeRental['nama_pribadi']) ? $activeRental['nama_pribadi'] : trim($activeRental['first_name'] . ' ' . $activeRental['last_name']);
+                } else {
+                    $renterName = !empty($activeRental['nama_perusahaan']) ? $activeRental['nama_perusahaan'] : trim($activeRental['first_name'] . ' ' . $activeRental['last_name']);
+                }
+                
+                $unit['active_rental'] = [
+                    'rental_id' => $activeRental['rental_id'],
+                    'invoice_number' => $activeRental['invoice_number'],
+                    'rental_status' => $activeRental['rental_status'],
+                    'renter_name' => $renterName,
+                    'contact_number' => $activeRental['contact_number'] ?? '-'
+                ];
+            } else {
+                $unit['active_rental'] = null;
+            }
+
+            return $this->respond(['status' => true, 'data' => $unit]);
+        } catch (\Throwable $e) {
+            return $this->respond(['status' => false, 'message' => $e->getMessage()], 500);
+        }
+    }
+
+    public function receive_rental_laptop()
+    {
+        try {
+            $barcode = $this->request->getPost('barcode');
+            $rental_id = $this->request->getPost('rental_id');
+            $kondisi = $this->request->getPost('kondisi'); // optional
+
+            if (!$barcode) {
+                return $this->respond(['status' => false, 'message' => 'Missing barcode'], 400);
+            }
+
+            $db = \Config\Database::connect();
+            $db->transStart();
+
+            // 1. Verify laptop unit exists
+            $unit = $db->table('ci_laptop_units')
+                ->where('barcode', $barcode)
+                ->get()->getRowArray();
+
+            if (!$unit) {
+                return $this->respond(['status' => false, 'message' => 'Laptop unit tidak ditemukan'], 404);
+            }
+
+            // 2. Identify the rental record
+            if ($rental_id) {
+                $rental = $db->table('ci_rentals')
+                    ->where('rental_id', $rental_id)
+                    ->get()->getRowArray();
+            } else {
+                // Find latest active rental
+                $rental = $db->table('ci_rentals')
+                    ->where('barcode', $barcode)
+                    ->whereIn('status', ['active', 'pengembalian', 'problem'])
+                    ->orderBy('rental_id', 'DESC')
+                    ->get()->getRowArray();
+            }
+
+            if (!$rental) {
+                return $this->respond(['status' => false, 'message' => 'Tidak ada rental aktif untuk laptop ini.'], 400);
+            }
+
+            // 3. Update rental status to completed
+            $db->table('ci_rentals')
+                ->where('rental_id', $rental['rental_id'])
+                ->update([
+                    'status' => 'completed',
+                    'updated_at' => date('Y-m-d H:i:s')
+                ]);
+
+            // 4. Update laptop unit status to Tersedia (Ready) and optionally condition
+            $unitUpdate = [
+                'status' => 'Tersedia',
+                'updated_at' => date('Y-m-d H:i:s')
+            ];
+            if ($kondisi) {
+                $unitUpdate['kondisi'] = $kondisi;
+            }
+            $db->table('ci_laptop_units')
+                ->where('barcode', $barcode)
+                ->update($unitUpdate);
+
+            $db->transComplete();
+
+            if ($db->transStatus() === false) {
+                return $this->respond(['status' => false, 'message' => 'Gagal memproses penerimaan laptop.'], 500);
+            }
+
+            return $this->respond([
+                'status' => true, 
+                'message' => 'Laptop berhasil diterima. Status laptop ready kembali dan status rental selesai.'
+            ]);
+        } catch (\Throwable $e) {
+            return $this->respond(['status' => false, 'message' => $e->getMessage()], 500);
+        }
+    }
+
     public function get_passwords()
     {
         error_reporting(0);

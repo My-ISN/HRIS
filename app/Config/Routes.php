@@ -768,7 +768,9 @@ $routes->get('erp/rentals/agreement/(:num)', 'RentalController::agreement/$1', [
 $routes->get('erp/rentals/sp1/(:num)', 'RentalController::sp1/$1', ['namespace' => 'App\Controllers\Erp']);
 $routes->get('erp/rentals/sp3/(:num)', 'RentalController::sp3/$1', ['namespace' => 'App\Controllers\Erp']);
 $routes->get('erp/rentals-list/', 'RentalController::index', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->get('erp/rentals-list', 'RentalController::index', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
 $routes->get('erp/orders-history/', 'RentalController::transactions_list', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->get('erp/orders-history', 'RentalController::transactions_list', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
 $routes->get('erp/app-orders/detail/(:num)', 'Orders::app_order_detail/$1', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
 
 $routes->get('erp/rentals/create', 'RentalController::create', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
@@ -1233,6 +1235,8 @@ $routes->group('mobileapi', ['filter' => 'mobile_maintenance'], function ($route
 	// Rental Plan Barcode Scan Update
 	$routes->post('update_rental_barcode', 'MobileApi::update_rental_barcode');
 	$routes->get('get_laptop_unit_by_barcode', 'MobileApi::get_laptop_unit_by_barcode');
+	$routes->get('get_active_rental_by_barcode', 'MobileApi::get_active_rental_by_barcode');
+	$routes->post('receive_rental_laptop', 'MobileApi::receive_rental_laptop');
 
 	// Telemetry Tracking
 	$routes->post('track_session', 'MobileApi::track_session');
