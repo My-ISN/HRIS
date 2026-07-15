@@ -260,4 +260,5 @@ return [
 	'left_catat_modal' => 'Записать капитал',
 	'left_tutup_periode' => 'Закрыть период',
 	'left_import_excel' => 'Импорт Excel',
+	'left_crm_offers' => 'CRM и продажи',
 ];

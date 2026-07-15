@@ -260,4 +260,5 @@ return [
 	'left_catat_modal' => 'Sermaye Kaydet',
 	'left_tutup_periode' => 'Dönemi Kapat',
 	'left_import_excel' => 'Excel İçe Aktar',
+	'left_crm_offers' => 'CRM ve Satış',
 ];

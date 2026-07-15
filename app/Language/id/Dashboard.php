@@ -425,6 +425,7 @@ return [
 	'left_catat_modal' => 'Catat Modal',
 	'left_tutup_periode' => 'Tutup Periode',
 	'left_import_excel' => 'Impor Excel',
+	'left_crm_offers' => 'CRM & Penawaran',
 ];
 
 

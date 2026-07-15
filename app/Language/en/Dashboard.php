@@ -432,6 +432,7 @@ return [
 	'left_catat_modal' => 'Record Capital',
 	'left_tutup_periode' => 'Close Period',
 	'left_import_excel' => 'Import Excel',
+	'left_crm_offers' => 'CRM & Sales',
 ];
 
 

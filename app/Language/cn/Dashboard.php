@@ -259,4 +259,5 @@ return [
 	'left_catat_modal' => '记录资金',
 	'left_tutup_periode' => '结账期',
 	'left_import_excel' => '导入 Excel',
+	'left_crm_offers' => 'CRM 与销售',
 ];

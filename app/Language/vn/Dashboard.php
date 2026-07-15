@@ -260,4 +260,5 @@ return [
 	'left_catat_modal' => 'Ghi nhận vốn',
 	'left_tutup_periode' => 'Đóng kỳ',
 	'left_import_excel' => 'Nhập Excel',
+	'left_crm_offers' => 'CRM & Bán hàng',
 ];

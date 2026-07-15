@@ -401,6 +401,44 @@ $p = $role_class_prefix ?? 'role-checkbox';
 						},
 					]
 				},
+				//Bagi Hasil Investor
+				{
+					id: "",
+					class: "<?= $p ?> custom-control-input input-light-primary",
+					text: "<?= lang('Dashboard.left_bagi_hasil_investor'); ?>",
+					add_info: "",
+					
+					value: "hr_bagihasil", check: "<?= get_role_check("hr_bagihasil", $role_resources_ids) ?>",
+					items: [{
+						id: "",
+						class: "<?= $p ?> custom-control-input input-light-primary",
+						text: "<?= lang('Main.xin_role_enable'); ?>",
+						value: "bagihasil1", check: "<?= get_role_check("bagihasil1", $role_resources_ids) ?>",
+						
+					},
+					{
+						id: "",
+						class: "<?= $p ?> custom-control-input input-light-primary",
+						text: "<?= lang('Main.xin_add'); ?> / <?= lang('Main.xin_edit'); ?> / <?= lang('Dashboard.left_catat_modal'); ?>",
+						value: "bagihasil2", check: "<?= get_role_check("bagihasil2", $role_resources_ids) ?>",
+						
+					},
+					{
+						id: "",
+						class: "<?= $p ?> custom-control-input input-light-primary",
+						text: "<?= lang('Dashboard.left_tutup_periode'); ?>",
+						value: "bagihasil3", check: "<?= get_role_check("bagihasil3", $role_resources_ids) ?>",
+						
+					},
+					{
+						id: "",
+						class: "<?= $p ?> custom-control-input input-light-primary",
+						text: "<?= lang('Main.xin_delete'); ?>",
+						value: "bagihasil4", check: "<?= get_role_check("bagihasil4", $role_resources_ids) ?>",
+						
+					},
+					]
+				},
 				//Tasks
 				{
 					id: "",
@@ -608,44 +646,6 @@ $p = $role_class_prefix ?? 'role-checkbox';
 							value: "hutang4", check: "<?= get_role_check("hutang4", $role_resources_ids) ?>",
 							
 						},
-					]
-				},
-				//Bagi Hasil Investor
-				{
-					id: "",
-					class: "<?= $p ?> custom-control-input input-light-primary",
-					text: "<?= lang('Dashboard.left_bagi_hasil_investor'); ?>",
-					add_info: "",
-					
-					value: "hr_bagihasil", check: "<?= get_role_check("hr_bagihasil", $role_resources_ids) ?>",
-					items: [{
-						id: "",
-						class: "<?= $p ?> custom-control-input input-light-primary",
-						text: "<?= lang('Main.xin_role_enable'); ?>",
-						value: "bagihasil1", check: "<?= get_role_check("bagihasil1", $role_resources_ids) ?>",
-						
-					},
-					{
-						id: "",
-						class: "<?= $p ?> custom-control-input input-light-primary",
-						text: "<?= lang('Main.xin_add'); ?> / <?= lang('Main.xin_edit'); ?> / <?= lang('Dashboard.left_catat_modal'); ?>",
-						value: "bagihasil2", check: "<?= get_role_check("bagihasil2", $role_resources_ids) ?>",
-						
-					},
-					{
-						id: "",
-						class: "<?= $p ?> custom-control-input input-light-primary",
-						text: "<?= lang('Dashboard.left_tutup_periode'); ?>",
-						value: "bagihasil3", check: "<?= get_role_check("bagihasil3", $role_resources_ids) ?>",
-						
-					},
-					{
-						id: "",
-						class: "<?= $p ?> custom-control-input input-light-primary",
-						text: "<?= lang('Main.xin_delete'); ?>",
-						value: "bagihasil4", check: "<?= get_role_check("bagihasil4", $role_resources_ids) ?>",
-						
-					},
 					]
 				},
 				//Budget & Expenses

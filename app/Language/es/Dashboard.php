@@ -260,4 +260,5 @@ return [
 	'left_catat_modal' => 'Registrar Capital',
 	'left_tutup_periode' => 'Cerrar Período',
 	'left_import_excel' => 'Importar Excel',
+	'left_crm_offers' => 'CRM y Ventas',
 ];

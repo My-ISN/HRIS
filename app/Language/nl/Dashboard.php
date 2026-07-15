@@ -260,4 +260,5 @@ return [
 	'left_catat_modal' => 'Kapitaal Registreren',
 	'left_tutup_periode' => 'Periode Sluiten',
 	'left_import_excel' => 'Excel Importeren',
+	'left_crm_offers' => 'CRM & Verkoop',
 ];
