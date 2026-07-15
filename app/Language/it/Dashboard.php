@@ -262,4 +262,10 @@ return [
     'left_login' => 'Accesso Utente',
     'rent_plan' => 'Piano di noleggio',
 	'xin_view_all_coins_title' => 'Best Staff',
+	'left_crm_lead' => 'CRM Lead',
+	'left_offers_tracking' => 'Offerte & Monitoraggio',
+	'left_bagi_hasil_investor' => 'Partecipazione agli Utili dell\'Investitore',
+	'left_catat_modal' => 'Registra Capitale',
+	'left_tutup_periode' => 'Chiudi Periodo',
+	'left_import_excel' => 'Importa Excel',
 ];

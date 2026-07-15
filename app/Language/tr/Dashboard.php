@@ -254,4 +254,10 @@ return [
     'left_login' => 'Kullanıcı Girişi',
     'rent_plan' => 'Kiralama Planı',
 	'xin_view_all_coins_title' => 'Best Staff',
+	'left_crm_lead' => 'CRM Adayı',
+	'left_offers_tracking' => 'Teklifler ve Takip',
+	'left_bagi_hasil_investor' => 'Yatırımcı Kar Paylaşımı',
+	'left_catat_modal' => 'Sermaye Kaydet',
+	'left_tutup_periode' => 'Dönemi Kapat',
+	'left_import_excel' => 'Excel İçe Aktar',
 ];

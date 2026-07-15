@@ -114,6 +114,62 @@ $priceRanges = $price_ranges;
 
         <script>
           document.addEventListener('DOMContentLoaded', function() {
+            const sameAsKtpCheckbox = document.getElementById('same_as_ktp');
+            const provinceCurrent = document.getElementById('province_current');
+            const regencyCurrent = document.getElementById('regency_current');
+            const districtCurrent = document.getElementById('district_current');
+            const villageCurrent = document.getElementById('village_current');
+
+            function syncCurrentToKtp() {
+              const provinceKtp = document.getElementById('province_ktp');
+              const regencyKtp = document.getElementById('regency_ktp');
+              const districtKtp = document.getElementById('district_ktp');
+              const villageKtp = document.getElementById('village_ktp');
+
+              // Sync Province
+              provinceCurrent.value = provinceKtp.value;
+              const provNameKtp = document.getElementById('province_ktp_name');
+              const provNameCur = document.getElementById('province_current_name');
+              if (provNameKtp && provNameCur) provNameCur.value = provNameKtp.value;
+
+              // Sync Regency
+              regencyCurrent.innerHTML = regencyKtp.innerHTML;
+              regencyCurrent.value = regencyKtp.value;
+              const regNameKtp = document.getElementById('regency_ktp_name');
+              const regNameCur = document.getElementById('regency_current_name');
+              if (regNameKtp && regNameCur) regNameCur.value = regNameKtp.value;
+
+              // Sync District
+              districtCurrent.innerHTML = districtKtp.innerHTML;
+              districtCurrent.value = districtKtp.value;
+              const distNameKtp = document.getElementById('district_ktp_name');
+              const distNameCur = document.getElementById('district_current_name');
+              if (distNameKtp && distNameCur) distNameCur.value = distNameKtp.value;
+
+              // Sync Village
+              villageCurrent.innerHTML = villageKtp.innerHTML;
+              villageCurrent.value = villageKtp.value;
+              const vilNameKtp = document.getElementById('village_ktp_name');
+              const vilNameCur = document.getElementById('village_current_name');
+              if (vilNameKtp && vilNameCur) vilNameCur.value = vilNameKtp.value;
+            }
+
+            function toggleDomicileFields() {
+              const isChecked = sameAsKtpCheckbox ? sameAsKtpCheckbox.checked : false;
+              provinceCurrent.disabled = isChecked;
+              regencyCurrent.disabled = isChecked;
+              districtCurrent.disabled = isChecked;
+              villageCurrent.disabled = isChecked;
+
+              if (isChecked) {
+                syncCurrentToKtp();
+              }
+            }
+
+            if (sameAsKtpCheckbox) {
+              sameAsKtpCheckbox.addEventListener('change', toggleDomicileFields);
+            }
+
             function loadWilayah(provinceId, regencyId, districtId, villageId) {
               const provinceEl = document.getElementById(provinceId);
               const regencyEl = document.getElementById(regencyId);
@@ -148,6 +204,10 @@ $priceRanges = $price_ranges;
                     });
                     districtEl.innerHTML = '<option value="">Pilih Kecamatan</option>';
                     villageEl.innerHTML = '<option value="">Pilih Desa</option>';
+
+                    if (provinceId === 'province_ktp' && sameAsKtpCheckbox && sameAsKtpCheckbox.checked) {
+                      syncCurrentToKtp();
+                    }
                   });
               });
 
@@ -161,6 +221,10 @@ $priceRanges = $price_ranges;
                       districtEl.innerHTML += `<option value="${item.id}">${item.name}</option>`;
                     });
                     villageEl.innerHTML = '<option value="">Pilih Desa</option>';
+
+                    if (provinceId === 'province_ktp' && sameAsKtpCheckbox && sameAsKtpCheckbox.checked) {
+                      syncCurrentToKtp();
+                    }
                   });
               });
 
@@ -173,11 +237,19 @@ $priceRanges = $price_ranges;
                     data.forEach(item => {
                       villageEl.innerHTML += `<option value="${item.id}">${item.name}</option>`;
                     });
+
+                    if (provinceId === 'province_ktp' && sameAsKtpCheckbox && sameAsKtpCheckbox.checked) {
+                      syncCurrentToKtp();
+                    }
                   });
               });
 
               villageEl.addEventListener('change', function() {
                 setText(this, villageId + '_name');
+
+                if (provinceId === 'province_ktp' && sameAsKtpCheckbox && sameAsKtpCheckbox.checked) {
+                  syncCurrentToKtp();
+                }
               });
             }
 
@@ -187,8 +259,12 @@ $priceRanges = $price_ranges;
         </script>
 
         <div class="row mb-4">
-          <div class="col-12">
-            <h5>Alamat Domisili Saat Ini</h5>
+          <div class="col-12 d-flex align-items-center justify-content-between mb-2">
+            <h5 class="mb-0">Alamat Domisili Saat Ini</h5>
+            <div class="custom-control custom-checkbox">
+              <input type="checkbox" class="custom-control-input" id="same_as_ktp">
+              <label class="custom-control-label" for="same_as_ktp" style="cursor: pointer;">Sama dengan Alamat KTP</label>
+            </div>
           </div>
           <div class="col-md-3">
             <div class="form-group">
@@ -1042,6 +1118,7 @@ $priceRanges = $price_ranges;
 
     // Tombol Konfirmasi di popup dipencet
     $('#btn-final-save').on('click', function() {
+      $('#province_current, #regency_current, #district_current, #village_current').prop('disabled', false);
       $('#rental-form').unbind('submit').submit();
     });
   });

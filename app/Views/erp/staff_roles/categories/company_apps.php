@@ -1316,7 +1316,7 @@ $p = $role_class_prefix ?? 'role-checkbox';
 				{
 					id: "",
 					class: "<?= $p ?> custom-control-input input-light-primary",
-					text: "CRM Leads",
+					text: "<?= lang('Dashboard.left_crm_lead'); ?>",
 					value: "hr_crm_leads", check: "<?= get_role_check("hr_crm_leads", $role_resources_ids) ?>",
 					
 					items: [{
@@ -1350,7 +1350,7 @@ $p = $role_class_prefix ?? 'role-checkbox';
 						{
 							id: "",
 							class: "<?= $p ?> custom-control-input input-light-primary",
-							text: "Import Excel",
+							text: "<?= lang('Dashboard.left_import_excel'); ?>",
 							value: "crm_leads5", check: "<?= get_role_check("crm_leads5", $role_resources_ids) ?>",
 							
 						},
@@ -1360,7 +1360,7 @@ $p = $role_class_prefix ?? 'role-checkbox';
 				{
 					id: "",
 					class: "<?= $p ?> custom-control-input input-light-primary",
-					text: "Penawaran & Tracking",
+					text: "<?= lang('Dashboard.left_offers_tracking'); ?>",
 					value: "hr_offers", check: "<?= get_role_check("hr_offers", $role_resources_ids) ?>",
 					
 					items: [{

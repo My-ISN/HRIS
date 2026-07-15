@@ -141,6 +141,23 @@ $routes->get( 'erp/mindmap',              'Mindmap::index',   ['namespace' => 'A
 $routes->get( 'erp/mindmap/editor/(:any)', 'Mindmap::editor/$1', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
 $routes->post('erp/mindmap/save',         'Mindmap::save',    ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
 $routes->post('erp/mindmap/delete',       'Mindmap::delete',  ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+// ── Bagi Hasil Investor ──────────────────────────────────────────────────────
+$routes->get( 'erp/bagi-hasil',                        'BagiHasil::index',                  ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->get( 'erp/bagi-hasil/investor-list',          'BagiHasil::investor_list',          ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->get( 'erp/bagi-hasil/investor-stats',         'BagiHasil::investor_stats',         ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->get( 'erp/bagi-hasil/get-investor',           'BagiHasil::get_investor',           ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->post('erp/bagi-hasil/add-investor',           'BagiHasil::add_investor',           ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->post('erp/bagi-hasil/update-investor',        'BagiHasil::update_investor',        ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->post('erp/bagi-hasil/delete-investor',        'BagiHasil::delete_investor',        ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->get( 'erp/bagi-hasil/modal-history',          'BagiHasil::modal_history',          ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->post('erp/bagi-hasil/add-modal-transaction',  'BagiHasil::add_modal_transaction',  ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->get( 'erp/bagi-hasil/periode-list',           'BagiHasil::periode_list',           ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->get( 'erp/bagi-hasil/get-periode-detail',     'BagiHasil::get_periode_detail',     ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->post('erp/bagi-hasil/create-periode',         'BagiHasil::create_periode',         ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->post('erp/bagi-hasil/recalculate-periode',    'BagiHasil::recalculate_periode',    ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->post('erp/bagi-hasil/close-periode',          'BagiHasil::close_periode',          ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->post('erp/bagi-hasil/delete-periode',         'BagiHasil::delete_periode',         ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->post('erp/bagi-hasil/update-payment-status',  'BagiHasil::update_payment_status',  ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
 
  
  

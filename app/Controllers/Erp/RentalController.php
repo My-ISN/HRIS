@@ -678,7 +678,14 @@
 
         // 3b. SHIPPING COSTS dari ci_erp_constants type=biaya_kirim
         try {
-            $cid = ($user_info && $user_info['user_type'] == 'staff') ? $user_info['company_id'] : $usession['sup_user_id'];
+            $cid = 2;
+            if ($user_info) {
+                if ($user_info['user_type'] == 'company') {
+                    $cid = $user_info['user_id'];
+                } else if (!empty($user_info['company_id'])) {
+                    $cid = $user_info['company_id'];
+                }
+            }
             $data['shipping_costs'] = $db->table('ci_erp_constants')
                 ->where('type', 'biaya_kirim')
                 ->where('company_id', $cid)

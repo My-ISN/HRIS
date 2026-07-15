@@ -693,14 +693,14 @@ if ($is_company) {
   <!-- CRM Lead Management -->
   <?php if ($is_company || $has_access('crm_leads1')) { ?>
     <li class="pc-item"><a href="<?= site_url('erp/crm-leads'); ?>" class="pc-link "><span class="pc-micon"><i data-feather="users" style="color:#4CAF50"></i></span><span class="pc-mtext">
-          CRM Lead
+          <?= lang('Dashboard.left_crm_lead'); ?>
         </span></a></li>
   <?php } ?>
 
   <!-- Penawaran & Tracking -->
   <?php if ($is_company || $has_access('offers1') || $has_access('invoice2')) { ?>
     <li class="pc-item <?php if (!empty($path_url) && $path_url === 'offers') echo 'active'; ?>"><a href="<?= site_url('erp/offers'); ?>" class="pc-link "><span class="pc-micon"><i data-feather="file-text" style="color:#6366f1"></i></span><span class="pc-mtext">
-          Penawaran & Tracking
+          <?= lang('Dashboard.left_offers_tracking'); ?>
         </span></a></li>
   <?php } ?>
 
@@ -891,6 +891,16 @@ if ($is_company) {
         </li>
         <?php } ?>
       </ul>
+    </li>
+  <?php } ?>
+
+  <!-- 35. Bagi Hasil Investor -->
+  <?php if ($is_company || $has_access('bagihasil1')) { ?>
+    <li class="pc-item <?php if (($arr_mod['path_url'] ?? '') === 'bagi_hasil') echo 'active'; ?>">
+      <a href="<?= site_url('erp/bagi-hasil'); ?>" class="pc-link">
+        <span class="pc-micon"><i data-feather="trending-up" style="color:#4f46e5;"></i></span>
+        <span class="pc-mtext"><?= lang('Dashboard.left_bagi_hasil_investor'); ?></span>
+      </a>
     </li>
   <?php } ?>
 

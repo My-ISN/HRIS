@@ -254,4 +254,10 @@ return [
 	'left_login' => 'Вход пользователя',
 	'rent_plan' => 'План аренды',
 	'xin_view_all_coins_title' => 'Best Staff',
+	'left_crm_lead' => 'CRM Лид',
+	'left_offers_tracking' => 'Предложения и отслеживание',
+	'left_bagi_hasil_investor' => 'Распределение прибыли инвесторов',
+	'left_catat_modal' => 'Записать капитал',
+	'left_tutup_periode' => 'Закрыть период',
+	'left_import_excel' => 'Импорт Excel',
 ];

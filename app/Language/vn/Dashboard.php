@@ -254,4 +254,10 @@ return [
 	'left_login' => 'Đăng nhập người dùng',
 	'rent_plan' => 'Kế hoạch cho thuê',
 	'xin_view_all_coins_title' => 'Best Staff',
+	'left_crm_lead' => 'Cơ hội CRM',
+	'left_offers_tracking' => 'Ưu đãi & Theo dõi',
+	'left_bagi_hasil_investor' => 'Chia sẻ lợi nhuận nhà đầu tư',
+	'left_catat_modal' => 'Ghi nhận vốn',
+	'left_tutup_periode' => 'Đóng kỳ',
+	'left_import_excel' => 'Nhập Excel',
 ];

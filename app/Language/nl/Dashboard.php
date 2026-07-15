@@ -254,4 +254,10 @@ return [
 	'left_login' => 'Gebruikerslogin',
 	'rent_plan' => 'Huurplan',
 	'xin_view_all_coins_title' => 'Best Staff',
+	'left_crm_lead' => 'CRM Lead',
+	'left_offers_tracking' => 'Aanbiedingen & Tracking',
+	'left_bagi_hasil_investor' => 'Winstdeling van Investeerders',
+	'left_catat_modal' => 'Kapitaal Registreren',
+	'left_tutup_periode' => 'Periode Sluiten',
+	'left_import_excel' => 'Excel Importeren',
 ];

@@ -23,7 +23,6 @@ $(document).ready(function() {
 		$('[data-toggle="tooltip"]').tooltip();          
 		}
     });
-	
 	/* Delete data */
 	$("#delete_record").submit(function(e){
 	/*Form Submit*/

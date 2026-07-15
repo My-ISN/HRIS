@@ -254,4 +254,10 @@ return [
     'left_login' => 'Inicio de sesión',
     'rent_plan' => 'Plan de alquiler',
 	'xin_view_all_coins_title' => 'Best Staff',
+	'left_crm_lead' => 'Lead de CRM',
+	'left_offers_tracking' => 'Ofertas y Seguimiento',
+	'left_bagi_hasil_investor' => 'Participación en las Ganancias del Inversor',
+	'left_catat_modal' => 'Registrar Capital',
+	'left_tutup_periode' => 'Cerrar Período',
+	'left_import_excel' => 'Importar Excel',
 ];

@@ -419,6 +419,12 @@ return [
 	'dashboard_total_net_profit_ytd' => 'Total Keuntungan Bersih (YTD)',
 	'dashboard_total_expenses_report_monthly' => 'Laporan Total Pengeluaran (Bulanan)',
 	'dashboard_total_expenses_ytd' => 'Total Pengeluaran (YTD)',
+	'left_crm_lead' => 'CRM Lead',
+	'left_offers_tracking' => 'Penawaran & Tracking',
+	'left_bagi_hasil_investor' => 'Bagi Hasil Investor',
+	'left_catat_modal' => 'Catat Modal',
+	'left_tutup_periode' => 'Tutup Periode',
+	'left_import_excel' => 'Impor Excel',
 ];
 
 

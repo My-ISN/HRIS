@@ -4442,7 +4442,7 @@ public function read_biaya_kirim()
 	public function delete_type($token = null) {
 
 		// Handle GET request — hapus langsung dari URL
-		if ($this->request->getMethod() !== 'post') {
+		if ($this->request->getMethod() !== 'post' && $this->request->getMethod() !== 'delete') {
 			if (!$token) return redirect()->to(site_url('erp/goal-type'));
 
 			$session    = \Config\Services::session();

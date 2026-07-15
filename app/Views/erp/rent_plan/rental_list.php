@@ -398,7 +398,7 @@ $jaminan = $ConstantsModel
 </div>
 <?php endif; ?>
 
-<?php if (!empty($stok_laptops)): ?>
+<?php if (!$_isCli && !empty($stok_laptops)): ?>
 <div class="row mb-3">
   <?php foreach ($stok_laptops as $sl): ?>
   <?php $stok = (int)($sl['stok'] ?? 0); ?>

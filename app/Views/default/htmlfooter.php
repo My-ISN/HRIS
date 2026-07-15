@@ -209,6 +209,14 @@ if ($usession) {
 		toastr.options.timeOut = 3000;
 		toastr.options.preventDuplicates = true;
 		toastr.options.positionClass = "<?= $xin_system['notification_position']; ?>";
+
+		// Global handler for #btn-confirm-delete to submit #delete_record form (fixes 58+ modules)
+		$(document).on('click', '#btn-confirm-delete', function(e) {
+			var form = $('#delete_record');
+			if (form.length) {
+				form.submit();
+			}
+		});
 	});
 </script>
 <?php if ($router->methodName() != 'reports'): ?>

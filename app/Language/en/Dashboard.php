@@ -426,6 +426,12 @@ return [
 	'dashboard_total_net_profit_ytd' => 'Total Net Profit (YTD)',
 	'dashboard_total_expenses_report_monthly' => 'Total Expenses Report (Monthly)',
 	'dashboard_total_expenses_ytd' => 'Total Expenses (YTD)',
+	'left_crm_lead' => 'CRM Lead',
+	'left_offers_tracking' => 'Offers & Tracking',
+	'left_bagi_hasil_investor' => 'Investor Profit Sharing',
+	'left_catat_modal' => 'Record Capital',
+	'left_tutup_periode' => 'Close Period',
+	'left_import_excel' => 'Import Excel',
 ];
 
 

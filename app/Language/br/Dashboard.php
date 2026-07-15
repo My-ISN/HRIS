@@ -253,4 +253,10 @@ return [
     'xin_close' => 'Fechar',
     'rent_plan' => 'Plano de aluguel',
 	'xin_view_all_coins_title' => 'Best Staff',
+	'left_crm_lead' => 'CRM Lead',
+	'left_offers_tracking' => 'Ofertas & Rastreamento',
+	'left_bagi_hasil_investor' => 'Participação nos Lucros do Investidor',
+	'left_catat_modal' => 'Registrar Capital',
+	'left_tutup_periode' => 'Fechar Período',
+	'left_import_excel' => 'Importar Excel',
 ];

@@ -253,4 +253,10 @@ return [
     'left_login' => '用户登录',
     'rent_plan' => '租赁计划',
 	'xin_view_all_coins_title' => 'Best Staff',
+	'left_crm_lead' => 'CRM 销售线索',
+	'left_offers_tracking' => '报价与跟踪',
+	'left_bagi_hasil_investor' => '投资者利润分享',
+	'left_catat_modal' => '记录资金',
+	'left_tutup_periode' => '结账期',
+	'left_import_excel' => '导入 Excel',
 ];
