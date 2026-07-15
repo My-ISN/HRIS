@@ -511,6 +511,7 @@ $routes->group('erp/offers', ['namespace' => 'App\Controllers\Erp', 'filter' => 
     $routes->get('revise/(:num)', 'Offers::revise/$1');
     $routes->get('generate_pdf/(:num)', 'Offers::generate_pdf/$1');
     $routes->get('get_items', 'Offers::get_items');
+    $routes->match(['post', 'delete'], 'delete', 'Offers::delete_offer');
 });
 
 // Public reminder cron route for Offers (no auth required)

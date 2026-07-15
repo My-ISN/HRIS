@@ -132,7 +132,7 @@ $currency = $xin_system['default_currency_symbol'] ?? 'Rp';
               </div>
               <div class="form-group mb-1 col-sm-12 col-md-2">
                 <label>Harga Satuan</label><br>
-                <input class="form-control unit_price" type="text" name="unit_price[]" value="<?= $item['item_unit_price']; ?>" />
+                <input class="form-control unit_price" type="number" step="any" min="0" name="unit_price[]" value="<?= $item['item_unit_price']; ?>" />
               </div>
               <div class="form-group mb-1 col-sm-12 col-md-2">
                 <label>Subtotal</label><br>
@@ -187,7 +187,7 @@ $currency = $xin_system['default_currency_symbol'] ?? 'Rp';
                           </select>
                         </div>
                         <div class="col-6 pl-1">
-                          <input type="text" name="discount_figure" class="form-control form-control-sm text-right discount_figure" 
+                          <input type="number" step="any" min="0" name="discount_figure" class="form-control form-control-sm text-right discount_figure" 
                             value="<?= floatval($offer['discount_figure']); ?>">
                         </div>
                       </div>
@@ -204,7 +204,7 @@ $currency = $xin_system['default_currency_symbol'] ?? 'Rp';
                     <td class="p-2 align-middle">
                       <div class="d-flex align-items-center">
                         <span class="mr-2">Pajak (PPN)</span>
-                        <select name="tax_type" class="form-control form-control-sm tax_type" style="width: 120px;">
+                        <select name="tax_type" class="form-control form-control-sm tax_type" style="width: 150px;">
                           <option value="0" <?php if($offer['tax_type'] == '0') echo 'selected'; ?>>Tanpa PPN (0%)</option>
                           <option value="11" <?php if($offer['tax_type'] == '11') echo 'selected'; ?>>PPN 11%</option>
                           <option value="12" <?php if($offer['tax_type'] == '12') echo 'selected'; ?>>PPN 12%</option>
@@ -250,9 +250,6 @@ $currency = $xin_system['default_currency_symbol'] ?? 'Rp';
 var main_url = "<?= site_url('erp/'); ?>";
 
 $(document).ready(function(){
-  // Remove the submit handler attached by create_offer.js to avoid old redirect
-  $('#xin-form').off('submit');
-
   // Initialize select2 on prefilled items
   $('[data-plugin="select_hrms"]').select2({ width:'100%' }); 
   update_total();
@@ -270,34 +267,6 @@ $(document).ready(function(){
     e.preventDefault();
     jQuery.get(main_url + "offers/get_items", function(data, status){
       $('#item-list-container').append(data).fadeIn(500);
-    });
-  });
-
-  // ─── Form Submit (Update Penawaran) ───
-  $('#xin-form').on('submit', function(e){
-    e.preventDefault();
-    var form = $(this);
-    $('.save').prop('disabled', true);
-    $.ajax({
-      type: 'POST',
-      url: form.attr('action'),
-      data: form.serialize(),
-      success: function(json) {
-        if (json.error && json.error !== '') {
-          toastr.error(json.error);
-          $('input[name="csrf_token"]').val(json.csrf_hash);
-          $('.save').prop('disabled', false);
-        } else {
-          toastr.success(json.result);
-          setTimeout(function(){
-            window.location = '<?= site_url('erp/offers/view/'); ?>' + json.offer_id;
-          }, 1000);
-        }
-      },
-      error: function(xhr) {
-        toastr.error('Gagal memperbarui penawaran. Silakan coba lagi.');
-        $('.save').prop('disabled', false);
-      }
     });
   });
 });

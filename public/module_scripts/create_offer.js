@@ -1,138 +1,82 @@
 function update_total() { 
 	var sub_total = 0;
-	var st_tax = 0;
-	var grand_total = 0;
-	var gdTotal = 0;
-	var rdiscount = 0;
 	
-	i = 1;
-	// sub items
-	$('.sub-total-item').each(function(i) {
-        var total = $(this).val();
-		
-		total = parseFloat(total);
-		
-		sub_total = total+sub_total;
+	// calculate subtotal from all items
+	$('.sub-total-item').each(function() {
+        var total = parseFloat($(this).val());
+		if (isNaN(total)) {
+			total = 0;
+		}
+		sub_total = total + sub_total;
     });
-	// discount
-	var discount_figure = $('.discount_figure').val();
-	if($('.discount_type').val() == '1'){
-		 var fsub_total = sub_total - discount_figure;
-		  $('.discount_amount').val(discount_figure); 
-	 } else {
-		 var discount_percent = sub_total / 100 * discount_figure;
-		 var fsub_total = sub_total - discount_percent;
-		$('.discount_amount').val(discount_percent.toFixed(2));	 
-	 }
-	// tax type/rate
-	var element = $(".tax_type option:selected");
-	var tax_type = element.attr("tax-type");
-	if(tax_type == 'fixed'){
-		var st_tax = element.attr("tax-rate");
-		$('.tax_rate').val(st_tax);
-	} else {
-		var st_tax = element.attr("tax-rate");
-		var perc_tax = sub_total / 100 * st_tax;
-		var perc_tax = perc_tax.toFixed(2);
-		$('.tax_rate').val(perc_tax);
-	 }
+
+	// calculate discount
+	var discount_figure = parseFloat($('.discount_figure').val());
+	if (isNaN(discount_figure) || discount_figure < 0) {
+		discount_figure = 0;
+	}
+	var discount_amount = 0;
+	if ($('.discount_type').val() == '1') { // Fixed
+		discount_amount = discount_figure;
+	} else { // Percentage
+		discount_amount = sub_total / 100 * discount_figure;
+	}
+	$('.discount_amount').val(discount_amount.toFixed(2));
+
+	// calculate tax (PPN)
+	var tax_rate_val = parseFloat($(".tax_type").val());
+	if (isNaN(tax_rate_val)) {
+		tax_rate_val = 0;
+	}
+	var base_amount = sub_total - discount_amount;
+	if (base_amount < 0) {
+		base_amount = 0;
+	}
+	var tax_amount = base_amount / 100 * tax_rate_val;
+	$('.tax_rate').val(tax_amount.toFixed(2));
+
+	// grand total
+	var grand_total = base_amount + tax_amount;
 	
-	var discount_amount = $('.discount_amount').val();
-	
-	var tax_rate = $('.tax_rate').val();
-	
-	var gdTotal = parseFloat(sub_total) - parseFloat(discount_amount);
-	var grand_total = parseFloat(gdTotal) + parseFloat(tax_rate);
 	jQuery('.sub_total').html(sub_total);
 	jQuery('.items-sub-total').val(sub_total);
 	$('.fgrand_total').val(grand_total.toFixed(2));
 	$('.grand_total').html(grand_total.toFixed(2));
 }
 //Update total function ends here.
-  // for qty
- jQuery(document).on('click keyup change','.qty_hrs,.unit_price',function() {
-	 var qty = 0;
-	 var unit_price = 0;
-	 var tax_rate = 0;
-	 var qty = $(this).closest('.item-row').find('.qty_hrs').val();
-	 var unit_price = $(this).closest('.item-row').find('.unit_price').val();
-	 if(qty == ''){
-		 var qty = 0;
-	 } if(unit_price == ''){
-		 var unit_price = 0;
-	 }
-	 // calculation
-	 var sbT = (qty * unit_price);
-	 var sub_total = sbT;
-	jQuery(this).closest('.item-row').find('.sub-total-item').val(sub_total); 
-	jQuery(this).closest('.item-row').find('.sub-total-item').val(sub_total);
-	
-	update_total();
-	//$('.tax-rate-item').html(taxPP.toFixed(2));
-});
-jQuery(document).on('change click','.discount_type',function() {
-	 var qty = 0;
-	 var unit_price = 0;
-	 var tax_rate = 0;
-	 var discount_figure = $('.discount_figure').val();
-	 var discount_type = $('.discount_type').val(); 
-	 var sub_total = $('.items-sub-total').val();
 
-	 if($('.discount_type').val() == '1'){
-		 var grand_total = sub_total - discount_figure;
-		  var discount_amval = discount_figure;
-		  $('.discount_amount').val(discount_amval); 
-	 } else {
-		 var discount_percent = sub_total / 100 * discount_figure;
-		 var grand_total = sub_total - discount_percent;
-		 var discount_amval = discount_percent.toFixed(2);
-		 $('.discount_amount').val(discount_amval);	 
-	 }
-	update_total();
-});
-jQuery(document).on('click keyup change','.discount_figure',function() {
-	 var qty = 0;
-	 var unit_price = 0;
-	 var tax_rate = 0;
-	 var discount_figure = $('.discount_figure').val();
-	 var discount_type = $('.discount_type').val(); 
-	 var sub_total = $('.items-sub-total').val();
-
-	if(parseFloat(discount_figure) <= parseFloat(sub_total)) {
-	 if($('.discount_type').val() == '1'){
-		 var grand_total = sub_total - discount_figure;
-		  var discount_amval = discount_figure;
-		  $('.discount_amount').val(discount_amval);
-	 } else {
-		 var discount_percent = sub_total / 100 * discount_figure;
-		 var grand_total = sub_total - discount_percent;
-		 var discount_amval = discount_percent.toFixed(2);
-		 $('.discount_amount').val(discount_amval);
-	 }
-	} else {
-		//
-		$('.discount_amount').val(0);
-		$('.discount_figure').val(0)
-		alert('Discount price should be less than Sub Total.');
+// for qty / unit price changes
+jQuery(document).on('click keyup change', '.qty_hrs,.unit_price', function() {
+	var row = $(this).closest('.item-row');
+	var qty = parseFloat(row.find('.qty_hrs').val());
+	var unit_price = parseFloat(row.find('.unit_price').val());
+	if (isNaN(qty) || qty < 0) {
+		qty = 0;
 	}
+	if (isNaN(unit_price) || unit_price < 0) {
+		unit_price = 0;
+	}
+	var sub_total = qty * unit_price;
+	row.find('.sub-total-item').val(sub_total); 
 	update_total();
 });
-jQuery(document).on('change click','.tax_type',function() {
-	 var qty = 0;
-	 var unit_price = 0;
-	 var tax_rate = 0;
-	 var sub_total = $('.items-sub-total').val();
-	 var element = $(".tax_type option:selected");
-	 var tax_type = element.attr("tax-type");
-	 if(tax_type == 'fixed'){
-		var st_tax = element.attr("tax-rate");
-		$('.tax_rate').val(st_tax);
-	 } else {
-		var st_tax = element.attr("tax-rate");
-		var perc_tax = sub_total / 100 * st_tax;
-		var perc_tax = perc_tax.toFixed(2);
-		$('.tax_rate').val(perc_tax);
-	 }
+
+// for discount type / figure / tax changes
+jQuery(document).on('click keyup change', '.discount_type, .discount_figure, .tax_type', function() {
+	// Sanitize discount figure to not exceed subtotal if it is fixed discount
+	var discount_figure_el = $('.discount_figure');
+	var discount_figure = parseFloat(discount_figure_el.val());
+	var sub_total = parseFloat($('.items-sub-total').val()) || 0;
+	
+	if (isNaN(discount_figure) || discount_figure < 0) {
+		discount_figure = 0;
+	}
+	
+	if ($('.discount_type').val() == '1' && discount_figure > sub_total) {
+		discount_figure_el.val(0);
+		toastr.warning('Diskon nominal tidak boleh melebihi subtotal.');
+	}
+	
 	update_total();
 });
 jQuery(document).on('click','.remove-invoice-item', function () {
@@ -162,35 +106,47 @@ $(document).ready(function(){
 	});	
 });
 $(document).ready(function() {	
-	/* create an invoice */
-	$("#xin-form").submit(function(e){
-	/*Form Submit*/
-	e.preventDefault();
-		var obj = $(this), action = obj.attr('name');
-		$('.save').prop('disabled', true);
-		
+	var _submitting = false;
+
+	// Use click event on submit button with propagation blocking to bypass Ladda double-submits
+	$('#xin-form').find('.save').on('click', function(e) {
+		e.preventDefault();
+		e.stopImmediatePropagation();
+
+		if (_submitting) return false;
+		_submitting = true;
+
+		var form = $('#xin-form');
+		var laddaBtn = Ladda.create(this);
+		laddaBtn.start();
+
 		$.ajax({
 			type: "POST",
-			url: e.target.action,
-			data: obj.serialize()+"&is_ajax=1&type=add_record&form="+action,
+			url: form.attr('action'),
+			data: form.serialize() + "&is_ajax=1&type=add_record",
 			cache: false,
 			success: function (JSON) {
+				_submitting = false;
+				laddaBtn.stop();
 				if (JSON.error != '') {
 					toastr.error(JSON.error);
 					$('input[name="csrf_token"]').val(JSON.csrf_hash);
-					$('.save').prop('disabled', false);
-					Ladda.stopAll();
 				} else {
 					toastr.success(JSON.result);
-					$('.save').prop('disabled', false);
 					$('input[name="csrf_token"]').val(JSON.csrf_hash);
-					Ladda.stopAll();
-					window.location = main_url+'/price-offers';
+					setTimeout(function() {
+						window.location = main_url + 'offers';
+					}, 1000);
 				}
+			},
+			error: function() {
+				_submitting = false;
+				laddaBtn.stop();
+				toastr.error("Terjadi kesalahan pada server. Silakan coba lagi.");
 			}
 		});
-	});	
-	
+		return false;
+	});
 });
 jQuery(document).on('click','.remove-invoice-item-ol', function () {
 	var record_id = $(this).data('record-id');

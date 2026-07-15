@@ -43,6 +43,10 @@ class Offers extends BaseController
         if (!$user_info) {
             return redirect()->to(site_url('erp/login'));
         }
+        if ($user_info['user_type'] != 'company' && !in_array('offers1', staff_role_resource())) {
+            $this->session->setFlashdata('unauthorized_module', lang('Dashboard.xin_error_unauthorized_module'));
+            return redirect()->to(site_url('erp/desk'));
+        }
 
         $SystemModel = new SystemModel();
         $xin_system = $SystemModel->where('setting_id', 1)->first();
@@ -80,6 +84,9 @@ class Offers extends BaseController
             $user_info = $this->get_user_info();
             if (!$user_info) {
                 log_message('warning', '[Offers::offers_list] No user_info - returning empty data');
+                return $this->response->setJSON(['data' => []]);
+            }
+            if ($user_info['user_type'] != 'company' && !in_array('offers1', staff_role_resource())) {
                 return $this->response->setJSON(['data' => []]);
             }
 
@@ -122,13 +129,22 @@ class Offers extends BaseController
                 $client_name .= ' (' . $client['company_name'] . ')';
             }
 
+            $is_company = ($user_info['user_type'] == 'company');
+            $has_edit = $is_company || in_array('offers3', staff_role_resource());
+            $has_delete = $is_company || in_array('offers4', staff_role_resource());
+
             $actions = '<div class="btn-group">';
             $actions .= '<a href="' . site_url('erp/offers/view/' . $offer['offer_id']) . '" class="btn btn-sm btn-icon btn-outline-primary" title="Detail"><i class="feather icon-eye"></i></a>';
-            if ($offer['status'] == 0 || $offer['status'] == 5) {
+            if ($has_edit && ($offer['status'] == 0 || $offer['status'] == 5)) {
                 $actions .= '<a href="' . site_url('erp/offers/edit/' . $offer['offer_id']) . '" class="btn btn-sm btn-icon btn-outline-secondary" title="Edit"><i class="feather icon-edit"></i></a>';
             }
-            $actions .= '<a href="' . site_url('erp/offers/duplicate/' . $offer['offer_id']) . '" class="btn btn-sm btn-icon btn-outline-success" title="Duplikasi"><i class="feather icon-copy"></i></a>';
+            if ($is_company || in_array('offers2', staff_role_resource())) {
+                $actions .= '<a href="' . site_url('erp/offers/duplicate/' . $offer['offer_id']) . '" class="btn btn-sm btn-icon btn-outline-success" title="Duplikasi"><i class="feather icon-copy"></i></a>';
+            }
             $actions .= '<a href="' . site_url('erp/offers/generate_pdf/' . $offer['offer_id']) . '" target="_blank" class="btn btn-sm btn-icon btn-outline-danger" title="Download PDF"><i class="feather icon-file-text"></i></a>';
+            if ($has_delete) {
+                $actions .= '<button type="button" class="btn btn-sm btn-icon btn-outline-danger delete-btn" data-record-id="' . $offer['offer_id'] . '" title="Hapus"><i class="feather icon-trash-2"></i></button>';
+            }
             $actions .= '</div>';
 
             $formatted_total = "Rp " . number_format($offer['grand_total'], 0, ',', '.');
@@ -212,6 +228,10 @@ class Offers extends BaseController
         $user_info = $this->get_user_info();
         if (!$user_info) {
             return redirect()->to(site_url('erp/login'));
+        }
+        if ($user_info['user_type'] != 'company' && !in_array('offers2', staff_role_resource())) {
+            $this->session->setFlashdata('unauthorized_module', lang('Dashboard.xin_error_unauthorized_module'));
+            return redirect()->to(site_url('erp/desk'));
         }
 
         $SystemModel = new SystemModel();
@@ -307,7 +327,7 @@ class Offers extends BaseController
         $html .= '  </div>';
         $html .= '  <div class="form-group mb-1 col-sm-12 col-md-2">';
         $html .= '    <label for="unit_price">Harga Satuan</label><br>';
-        $html .= '    <input class="form-control unit_price" type="text" name="unit_price[]" value="0" />';
+        $html .= '    <input class="form-control unit_price" type="number" step="any" min="0" name="unit_price[]" value="0" />';
         $html .= '  </div>';
         $html .= '  <div class="form-group mb-1 col-sm-12 col-md-2">';
         $html .= '    <label for="subtotal">Subtotal</label><br>';
@@ -331,6 +351,9 @@ class Offers extends BaseController
         $user_info = $this->get_user_info();
         if (!$user_info) {
             return $this->response->setJSON(['error' => 'Not authenticated', 'csrf_hash' => csrf_hash()]);
+        }
+        if ($user_info['user_type'] != 'company' && !in_array('offers2', staff_role_resource())) {
+            return $this->response->setJSON(['error' => lang('Dashboard.xin_error_unauthorized_module'), 'csrf_hash' => csrf_hash()]);
         }
 
         $company_id = $this->get_company_id($user_info);
@@ -476,6 +499,10 @@ class Offers extends BaseController
         if (!$user_info) {
             return redirect()->to(site_url('erp/login'));
         }
+        if ($user_info['user_type'] != 'company' && !in_array('offers3', staff_role_resource())) {
+            $this->session->setFlashdata('unauthorized_module', lang('Dashboard.xin_error_unauthorized_module'));
+            return redirect()->to(site_url('erp/desk'));
+        }
 
         $SystemModel = new SystemModel();
         $UsersModel = new UsersModel();
@@ -516,6 +543,9 @@ class Offers extends BaseController
         $user_info = $this->get_user_info();
         if (!$user_info) {
             return $this->response->setJSON(['error' => 'Not authenticated', 'csrf_hash' => csrf_hash()]);
+        }
+        if ($user_info['user_type'] != 'company' && !in_array('offers3', staff_role_resource())) {
+            return $this->response->setJSON(['error' => lang('Dashboard.xin_error_unauthorized_module'), 'csrf_hash' => csrf_hash()]);
         }
 
         $company_id = $this->get_company_id($user_info);
@@ -935,5 +965,83 @@ class Offers extends BaseController
 
         echo "<h3>Offer Reminders Cron</h3>";
         echo "Finished. Reminded $reminder_count offers and updated expired statuses.\n";
+    }
+
+    public function delete_offer()
+    {
+        try {
+            $user_info = $this->get_user_info();
+            if (!$user_info) {
+                return $this->response->setJSON(['error' => 'Not authenticated', 'csrf_hash' => csrf_hash()]);
+            }
+            if ($user_info['user_type'] != 'company' && !in_array('offers4', staff_role_resource())) {
+                return $this->response->setJSON(['error' => lang('Dashboard.xin_error_unauthorized_module'), 'csrf_hash' => csrf_hash()]);
+            }
+
+            $id = $this->request->getPost('field_id');
+            if (empty($id)) {
+                $id = $this->request->getVar('id');
+            }
+
+            $OffersModel = new OffersModel();
+            $OfferitemsModel = new OfferitemsModel();
+            $OfferStatusHistoryModel = new OfferStatusHistoryModel();
+
+            $offer = $OffersModel->find($id);
+            if (!$offer) {
+                return $this->response->setJSON([
+                    'error' => 'Data penawaran tidak ditemukan.',
+                    'csrf_hash' => csrf_hash()
+                ]);
+            }
+
+            $company_id = $this->get_company_id($user_info);
+            if ($offer['company_id'] != $company_id) {
+                return $this->response->setJSON([
+                    'error' => 'Anda tidak memiliki hak untuk menghapus data ini.',
+                    'csrf_hash' => csrf_hash()
+                ]);
+            }
+
+            // Perform deletion
+            $OfferitemsModel->where('offer_id', $id)->delete();
+            $OfferStatusHistoryModel->where('offer_id', $id)->delete();
+            $OffersModel->delete($id);
+
+            // Fetch new counts for real-time stats update
+            $count_all = $OffersModel->where('company_id', $company_id)->countAllResults();
+            $count_draft = $OffersModel->where('company_id', $company_id)->where('status', 0)->countAllResults();
+            $count_sent = $OffersModel->where('company_id', $company_id)->where('status', 1)->countAllResults();
+            $count_waiting = $OffersModel->where('company_id', $company_id)->where('status', 2)->countAllResults();
+            $count_followup = $OffersModel->where('company_id', $company_id)->where('status', 3)->countAllResults();
+            $count_negotiation = $OffersModel->where('company_id', $company_id)->where('status', 4)->countAllResults();
+            $count_revision = $OffersModel->where('company_id', $company_id)->where('status', 5)->countAllResults();
+            $count_deal = $OffersModel->where('company_id', $company_id)->where('status', 6)->countAllResults();
+            $count_nodeal = $OffersModel->where('company_id', $company_id)->where('status', 7)->countAllResults();
+            $count_expired = $OffersModel->where('company_id', $company_id)->where('status', 8)->countAllResults();
+
+            return $this->response->setJSON([
+                'result' => 'Data penawaran berhasil dihapus.',
+                'csrf_hash' => csrf_hash(),
+                'counts' => [
+                    'all' => $count_all,
+                    'draft' => $count_draft,
+                    'sent' => $count_sent,
+                    'waiting' => $count_waiting,
+                    'followup' => $count_followup,
+                    'negotiation' => $count_negotiation,
+                    'revision' => $count_revision,
+                    'deal' => $count_deal,
+                    'nodeal' => $count_nodeal,
+                    'expired' => $count_expired
+                ]
+            ]);
+        } catch (\Throwable $e) {
+            log_message('critical', '[Offers::delete_offer] EXCEPTION: ' . $e->getMessage());
+            return $this->response->setStatusCode(500)->setJSON([
+                'error' => $e->getMessage(),
+                'csrf_hash' => csrf_hash()
+            ]);
+        }
     }
 }

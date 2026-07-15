@@ -274,7 +274,7 @@ if ($usession) {
 <script type="text/javascript" src="<?php echo base_url(); ?>/assets/plugins/kendo/kendo.all.min.js"></script>
 <script src="<?php echo base_url(); ?>/assets/plugins/kendo/kendo.timezones.min.js"></script>
 <?php if (isset($path_url) && !empty($path_url)): ?>
-	<script type="application/javascript" src="<?= base_url() . '/module_scripts/' . $path_url . '.js'; ?>"></script>
+	<script type="application/javascript" src="<?= base_url() . '/module_scripts/' . $path_url . '.js?v=' . time(); ?>"></script>
 <?php endif; ?>
 <?php if ($router->controllerName() == '\App\Controllers\Erp\Dashboard') { ?>
 	<?php if ($user_info && $user_info['user_type'] == 'staff') { ?>

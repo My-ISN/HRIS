@@ -1356,6 +1356,43 @@ $p = $role_class_prefix ?? 'role-checkbox';
 						},
 					]
 				},
+				//Offers / Penawaran & Tracking
+				{
+					id: "",
+					class: "<?= $p ?> custom-control-input input-light-primary",
+					text: "Penawaran & Tracking",
+					value: "hr_offers", check: "<?= get_role_check("hr_offers", $role_resources_ids) ?>",
+					
+					items: [{
+							id: "",
+							class: "<?= $p ?> custom-control-input input-light-primary",
+							text: "<?= lang('Main.xin_role_enable'); ?>",
+							value: "offers1", check: "<?= get_role_check("offers1", $role_resources_ids) ?>",
+							
+						},
+						{
+							id: "",
+							class: "<?= $p ?> custom-control-input input-light-primary",
+							text: "<?= lang('Main.xin_add'); ?>",
+							value: "offers2", check: "<?= get_role_check("offers2", $role_resources_ids) ?>",
+							
+						},
+						{
+							id: "",
+							class: "<?= $p ?> custom-control-input input-light-primary",
+							text: "<?= lang('Main.xin_edit'); ?>",
+							value: "offers3", check: "<?= get_role_check("offers3", $role_resources_ids) ?>",
+							
+						},
+						{
+							id: "",
+							class: "<?= $p ?> custom-control-input input-light-primary",
+							text: "<?= lang('Main.xin_delete'); ?>",
+							value: "offers4", check: "<?= get_role_check("offers4", $role_resources_ids) ?>",
+							
+						},
+					]
+				},
 				//Invoices
 				{
 					id: "",
