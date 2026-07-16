@@ -423,29 +423,51 @@ $currency = $xin_system['default_currency'] ?? 'IDR';
     </div>
     <div class="row">
       <div class="col-xl-12 col-md-12">
-        <div class="row">
-          <div class="col-sm-6">
-            <div class="card" style="border-radius:16px; background:#ffffff; border:1.5px solid rgba(239, 83, 80, 0.25); min-height:130px; box-shadow: 0 4px 15px -3px rgba(239, 83, 80, 0.05); height:calc(100% - 24px);">
-              <div class="card-body" style="padding:18px 20px;">
-                <div style="margin-bottom:12px;">
-                  <span style="color:#64748b;font-size:11px;font-weight:700;letter-spacing:0.5px;text-transform:uppercase;"><?= lang('Dashboard.xin_overtime_request'); ?></span>
-                </div>
-                <div style="display:flex;align-items:baseline;gap:6px;margin-top:4px;">
-                  <span style="font-size:32px;font-weight:800;color:#E53935;line-height:1;"><?= staff_overtime_request(); ?></span>
-                  <span style="font-size:13px;color:#EF5350;font-weight:600;"><?= lang('Dashboard.dashboard_requests'); ?></span>
+
+        <style>
+          .stat-col {
+            padding: 20px 24px !important;
+          }
+          .stat-col:nth-child(odd) {
+            border-right: 1px solid #e2e8f0;
+          }
+          .stat-col:nth-child(1), .stat-col:nth-child(2) {
+            border-bottom: 1px solid #e2e8f0;
+          }
+        </style>
+        <div class="card" style="border-radius:16px; border:1.5px solid rgba(99, 102, 241, 0.2); box-shadow: 0 4px 15px -3px rgba(99, 102, 241, 0.05); margin-bottom: 24px; overflow: hidden;">
+          <div class="card-body" style="padding: 0;">
+            <div class="row m-0">
+              <!-- Overtime Request -->
+              <div class="col-6 stat-col">
+                <div style="font-size:10px; color:#64748b; font-weight:700; letter-spacing:0.5px; text-transform:uppercase; margin-bottom:8px;"><?= lang('Dashboard.xin_overtime_request'); ?></div>
+                <div style="display:flex; align-items:baseline; gap:6px;">
+                  <span style="font-size:28px; font-weight:800; color:#E53935; line-height:1;"><?= staff_overtime_request(); ?></span>
+                  <span style="font-size:12px; color:#EF5350; font-weight:600;"><?= lang('Dashboard.dashboard_requests'); ?></span>
                 </div>
               </div>
-            </div>
-          </div>
-          <div class="col-sm-6">
-            <div class="card" style="border-radius:16px; background:#ffffff; border:1.5px solid rgba(59, 130, 246, 0.25); min-height:130px; box-shadow: 0 4px 15px -3px rgba(59, 130, 246, 0.05); height:calc(100% - 24px);">
-              <div class="card-body" style="padding:18px 20px;">
-                <div style="margin-bottom:12px;">
-                  <span style="color:#64748b;font-size:11px;font-weight:700;letter-spacing:0.5px;text-transform:uppercase;"><?= lang('Dashboard.dashboard_travel_request'); ?></span>
+              <!-- Travel Request -->
+              <div class="col-6 stat-col">
+                <div style="font-size:10px; color:#64748b; font-weight:700; letter-spacing:0.5px; text-transform:uppercase; margin-bottom:8px;"><?= lang('Dashboard.dashboard_travel_request'); ?></div>
+                <div style="display:flex; align-items:baseline; gap:6px;">
+                  <span style="font-size:28px; font-weight:800; color:#1D4ED8; line-height:1;"><?= staff_travel_request(); ?></span>
+                  <span style="font-size:12px; color:#3B82F6; font-weight:600;"><?= lang('Dashboard.dashboard_requests'); ?></span>
                 </div>
-                <div style="display:flex;align-items:baseline;gap:6px;margin-top:4px;">
-                  <span style="font-size:32px;font-weight:800;color:#1D4ED8;line-height:1;"><?= staff_travel_request(); ?></span>
-                  <span style="font-size:13px;color:#3B82F6;font-weight:600;"><?= lang('Dashboard.dashboard_requests'); ?></span>
+              </div>
+              <!-- My Awards -->
+              <div class="col-6 stat-col">
+                <div style="font-size:10px; color:#64748b; font-weight:700; letter-spacing:0.5px; text-transform:uppercase; margin-bottom:8px;"><?= lang('Dashboard.dashboard_my_awards'); ?></div>
+                <div style="display:flex; align-items:baseline; gap:6px;">
+                  <span style="font-size:28px; font-weight:800; color:#4f46e5; line-height:1;"><?= staff_awards(); ?></span>
+                  <span style="font-size:12px; color:#6366f1; font-weight:600;"><?= (staff_awards() > 1) ? lang('Dashboard.dashboard_awards') : lang('Dashboard.dashboard_award'); ?></span>
+                </div>
+              </div>
+              <!-- Total Assets -->
+              <div class="col-6 stat-col">
+                <div style="font-size:10px; color:#64748b; font-weight:700; letter-spacing:0.5px; text-transform:uppercase; margin-bottom:8px;"><?= lang('Dashboard.xin_total_assets'); ?></div>
+                <div style="display:flex; align-items:baseline; gap:6px;">
+                  <span style="font-size:28px; font-weight:800; color:#e11d48; line-height:1;"><?= staff_assets(); ?></span>
+                  <span style="font-size:13px; color:#fb7185; font-weight:600;"><?= (staff_assets() > 1) ? lang('Dashboard.dashboard_assets') : lang('Dashboard.dashboard_asset'); ?></span>
                 </div>
               </div>
             </div>
@@ -459,34 +481,6 @@ $currency = $xin_system['default_currency'] ?? 'IDR';
             <div class="row d-flex justify-content-center align-items-center">
               <div class="col">
                 <div id="staff-task-status-chart"></div>
-              </div>
-            </div>
-          </div>
-        </div>
-        <div class="row">
-          <div class="col-sm-6">
-            <div class="card" style="border-radius:16px; background:#ffffff; border:1.5px solid rgba(99, 102, 241, 0.25); min-height:130px; box-shadow: 0 4px 15px -3px rgba(99, 102, 241, 0.05); height:calc(100% - 24px);">
-              <div class="card-body" style="padding:18px 20px;">
-                <div style="margin-bottom:12px;">
-                  <span style="color:#64748b;font-size:11px;font-weight:700;letter-spacing:0.5px;text-transform:uppercase;"><?= lang('Dashboard.dashboard_my_awards'); ?></span>
-                </div>
-                <div style="display:flex;align-items:baseline;gap:6px;margin-top:4px;">
-                  <span style="font-size:32px;font-weight:800;color:#4f46e5;line-height:1;"><?= staff_awards(); ?></span>
-                  <span style="font-size:13px;color:#6366f1;font-weight:600;"><?= (staff_awards() > 1) ? lang('Dashboard.dashboard_awards') : lang('Dashboard.dashboard_award'); ?></span>
-                </div>
-              </div>
-            </div>
-          </div>
-          <div class="col-sm-6">
-            <div class="card" style="border-radius:16px; background:#ffffff; border:1.5px solid rgba(244, 63, 94, 0.25); min-height:130px; box-shadow: 0 4px 15px -3px rgba(244, 63, 94, 0.05); height:calc(100% - 24px);">
-              <div class="card-body" style="padding:18px 20px;">
-                <div style="margin-bottom:12px;">
-                  <span style="color:#64748b;font-size:11px;font-weight:700;letter-spacing:0.5px;text-transform:uppercase;"><?= lang('Dashboard.xin_total_assets'); ?></span>
-                </div>
-                <div style="display:flex;align-items:baseline;gap:6px;margin-top:4px;">
-                  <span style="font-size:32px;font-weight:800;color:#e11d48;line-height:1;"><?= staff_assets(); ?></span>
-                  <span style="font-size:13px;color:#fb7185;font-weight:600;"><?= (staff_assets() > 1) ? lang('Dashboard.dashboard_assets') : lang('Dashboard.dashboard_asset'); ?></span>
-                </div>
               </div>
             </div>
           </div>
@@ -783,24 +777,69 @@ $currency = $xin_system['default_currency'] ?? 'IDR';
     </div>
     <div class="card" style="border-radius:16px; border:1.5px solid rgba(16, 185, 129, 0.25); box-shadow: 0 4px 15px -3px rgba(16, 185, 129, 0.05); margin-bottom: 24px;">
       <div class="card-body" style="padding:20px;">
-        <div style="margin-bottom:16px;">
+        <div style="margin-bottom:16px; display:flex; align-items:center; justify-content:space-between;">
           <span style="color:#475569;font-size:13px;font-weight:700;letter-spacing:0.5px;text-transform:uppercase;"><?= lang('Payroll.xin_my_payroll_monthly_report'); ?></span>
+          <button id="payroll-toggle-visibility" onclick="togglePayrollVisibility()" title="Sembunyikan/Tampilkan gaji"
+            style="background:none;border:none;cursor:pointer;padding:4px 6px;border-radius:8px;color:#94a3b8;transition:color .2s,background .2s;display:flex;align-items:center;"
+            onmouseover="this.style.background='#f1f5f9';this.style.color='#475569';"
+            onmouseout="this.style.background='none';this.style.color='#94a3b8';">
+            <i id="payroll-eye-icon" class="feather icon-eye" style="font-size:16px;"></i>
+          </button>
         </div>
         <div class="row pb-2 mb-3" style="margin:0;">
           <div class="col-6 px-1">
             <div style="background:#f0fdf4; border-radius:12px; padding:12px; border:1px solid #bbf7d0;">
               <div style="font-size:10px; color:#16a34a; font-weight:700; text-transform:uppercase; margin-bottom:4px;"><?= lang('Main.xin_total'); ?></div>
-              <div style="font-size:15px; font-weight:800; color:#15803d; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;"><?= number_to_currency(staff_total_payroll(), $currency, null, 0); ?></div>
+              <div id="payroll-total-val" style="font-size:15px; font-weight:800; color:#15803d; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;"><?= number_to_currency(staff_total_payroll(), $currency, null, 0); ?></div>
             </div>
           </div>
           <div class="col-6 px-1">
             <div style="background:#eff6ff; border-radius:12px; padding:12px; border:1px solid #bfdbfe;">
               <div style="font-size:10px; color:#2563eb; font-weight:700; text-transform:uppercase; margin-bottom:4px;"><?= lang('Payroll.xin_payroll_this_month'); ?></div>
-              <div style="font-size:15px; font-weight:800; color:#1d4ed8; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;"><?= number_to_currency(staff_payroll_this_month(), $currency, null, 0); ?></div>
+              <div id="payroll-month-val" style="font-size:15px; font-weight:800; color:#1d4ed8; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;"><?= number_to_currency(staff_payroll_this_month(), $currency, null, 0); ?></div>
             </div>
           </div>
         </div>
         <div id="staff-payroll-chart"></div>
+        <!-- Script diletakkan LANGSUNG setelah semua elemen termasuk grafik, berjalan synchronous tanpa menunggu DOMContentLoaded -->
+        <script>
+        (function() {
+          var DOTS  = '••••••';
+          var total = document.getElementById('payroll-total-val');
+          var month = document.getElementById('payroll-month-val');
+          var icon  = document.getElementById('payroll-eye-icon');
+          var chart = document.getElementById('staff-payroll-chart');
+
+          function applyState() {
+            if (!total || !month || !icon) return;
+            var hidden = localStorage.getItem('payrollHidden') === '1';
+            if (hidden) {
+              if (!total.dataset.original) total.dataset.original = total.textContent;
+              if (!month.dataset.original) month.dataset.original = month.textContent;
+              total.textContent = DOTS;
+              month.textContent = DOTS;
+              icon.classList.remove('icon-eye');
+              icon.classList.add('icon-eye-off');
+              if (chart) chart.style.display = 'none';
+            } else {
+              if (total.dataset.original) total.textContent = total.dataset.original;
+              if (month.dataset.original) month.textContent = month.dataset.original;
+              icon.classList.remove('icon-eye-off');
+              icon.classList.add('icon-eye');
+              if (chart) chart.style.display = 'block';
+            }
+          }
+
+          // Jalankan SEKARANG (elemen sudah ada karena script ada di bawah elemen)
+          applyState();
+
+          window.togglePayrollVisibility = function() {
+            var isHidden = localStorage.getItem('payrollHidden') === '1';
+            localStorage.setItem('payrollHidden', isHidden ? '0' : '1');
+            applyState();
+          };
+        })();
+        </script>
       </div>
     </div>
     <div class="card" style="border-radius:16px; border:1.5px solid rgba(16, 185, 129, 0.25); box-shadow: 0 4px 15px -3px rgba(16, 185, 129, 0.05); margin-bottom: 24px;">

@@ -69,6 +69,27 @@ class Todo extends BaseController
             }
             // --- END OPTIMIZATION ---
 
+            // --- SHORTCUT: 8 user dengan todo paling baru dikirim ---
+            $db = \Config\Database::connect();
+            $shortcutRows = $db->table('ci_todo_items t')
+                ->select('t.user_id, MAX(t.created_at) as last_sent')
+                ->where('t.yeeted_at', null)
+                ->groupBy('t.user_id')
+                ->orderBy('last_sent', 'DESC')
+                ->limit(8)
+                ->get()->getResultArray();
+
+            $shortcut_employees = [];
+            foreach ($shortcutRows as $row) {
+                $emp = $UsersModel->where('user_id', $row['user_id'])->first();
+                if ($emp) {
+                    $emp['last_sent']      = $row['last_sent'];
+                    $emp['incomplete_todo'] = $countsMap[$emp['user_id']] ?? 0;
+                    $shortcut_employees[]  = $emp;
+                }
+            }
+            // --- END SHORTCUT ---
+
             $selectedId = $this->request->getGet('employee_id');
             if ($selectedId) {
                 $selected_employee = $UsersModel->where('user_id', $selectedId)->first();
@@ -160,23 +181,24 @@ class Todo extends BaseController
 
         // Pass data to view
         $data = [
-            'title'             => lang('Dashboard.dashboard_to_do_list') . ' | ' . $xin_system['application_name'],
-            'path_url'          => 'todo',
-            'breadcrumbs'       => lang('Dashboard.dashboard_to_do_list'),
-            'employees'         => $employees,
-            'selected_employee' => $selected_employee,
-            'employee_todos'    => $employee_todos,
-            'todo'              => $todo,
-            'pager'             => $pager,
-            'employee_pager'    => $employee_pager ?? null,
-            'perPage'           => $perPage,
-            'search'            => $search,
-            'user_info'         => $user_info,
-            'all_users'         => $all_users,
-            'todo_total'        => $todo_total,
-            'todo_done'         => $todo_done,
-            'todo_pending'      => $todo_pending,
-            'todo_done_today'   => $todo_done_today,
+            'title'              => lang('Dashboard.dashboard_to_do_list') . ' | ' . $xin_system['application_name'],
+            'path_url'           => 'todo',
+            'breadcrumbs'        => lang('Dashboard.dashboard_to_do_list'),
+            'employees'          => $employees,
+            'selected_employee'  => $selected_employee,
+            'employee_todos'     => $employee_todos,
+            'todo'               => $todo,
+            'pager'              => $pager,
+            'employee_pager'     => $employee_pager ?? null,
+            'perPage'            => $perPage,
+            'search'             => $search,
+            'user_info'          => $user_info,
+            'all_users'          => $all_users,
+            'todo_total'         => $todo_total,
+            'todo_done'          => $todo_done,
+            'todo_pending'       => $todo_pending,
+            'todo_done_today'    => $todo_done_today,
+            'shortcut_employees' => $shortcut_employees ?? [],
         ];
 
         // Render the view with data

@@ -37,7 +37,7 @@ ol.legal li { margin-bottom:2mm; text-align:justify; }
 @media print {
     body { background:#fff; }
     .toolbar { display:none !important; }
-    .page { margin:0; box-shadow:none; width:100%; }
+    .page { margin:0; box-shadow:none; width:100%; min-height:auto; }
     .kop-hint, .footer-hint { display:none; }
     @page { size:A4; margin:0; }
 }

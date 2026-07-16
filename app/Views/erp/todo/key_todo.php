@@ -83,21 +83,42 @@
     <div class="col-xl-12">
       <?php if ($user_info['user_type'] == 'company' || in_array('todo_ist', staff_role_resource())): ?>
         <div class="card">
-          <div class="card-header">
-            <h5><?= lang('Dashboard.dashboard_to_do_list'); ?></h5>
-            <?php if ($user_info['user_type'] == 'company' && !empty($employees)): ?>
-              <div class="float-right">
-                <form method="get" action="<?= site_url('erp/todo') ?>">
-                  <select name="employee_id" id="employee_select" class="form-control-sm">
-                    <option value=""><?= lang('Dashboard.dashboard_view_employee_todo') ?></option>
-                    <?php foreach ($employees as $emp): ?>
-                      <option value="<?= $emp['user_id'] ?>"
-                        <?= (isset($selected_employee) && $emp['user_id'] == $selected_employee['user_id']) ? 'selected' : '' ?>>
-                        <?= $emp['first_name'] . ' ' . $emp['last_name'] ?> [<?= $emp['incomplete_todo'] ?> tasks]
-                      </option>
-                    <?php endforeach; ?>
-                  </select>
-                </form>
+          <div class="card-header" style="flex-direction:column;align-items:flex-start;gap:10px;">
+            <div class="d-flex w-100 align-items-center justify-content-between flex-wrap" style="gap:8px;">
+              <h5 class="mb-0"><?= lang('Dashboard.dashboard_to_do_list'); ?></h5>
+              <?php if ($user_info['user_type'] == 'company' && !empty($employees)): ?>
+                <div>
+                  <form method="get" action="<?= site_url('erp/todo') ?>">
+                    <select name="employee_id" id="employee_select" class="form-control-sm">
+                      <option value=""><?= lang('Main.xin_choose_an_employee') ?></option>
+                      <?php foreach ($employees as $emp): ?>
+                        <option value="<?= $emp['user_id'] ?>"
+                          <?= (isset($selected_employee) && $emp['user_id'] == $selected_employee['user_id']) ? 'selected' : '' ?>>
+                          <?= $emp['first_name'] . ' ' . $emp['last_name'] ?> [<?= $emp['incomplete_todo'] ?> tasks]
+                        </option>
+                      <?php endforeach; ?>
+                    </select>
+                  </form>
+                </div>
+              <?php endif; ?>
+            </div>
+
+            <?php if ($user_info['user_type'] == 'company' && !empty($shortcut_employees)): ?>
+              <div class="d-flex align-items-center flex-wrap" style="gap:6px;margin-top:4px;">
+                <span style="font-size:11px;font-weight:600;color:#94a3b8;letter-spacing:.06em;text-transform:uppercase;margin-right:4px;">Shortcut:</span>
+                <?php foreach ($shortcut_employees as $sc): ?>
+                  <?php
+                    $isActive = isset($selected_employee) && $selected_employee['user_id'] == $sc['user_id'];
+                    $badgeBg  = $isActive ? '#4680ff' : '#f1f5f9';
+                    $badgeClr = $isActive ? '#fff'    : '#475569';
+                    $name     = strtoupper($sc['first_name'] . (isset($sc['last_name']) ? ' ' . $sc['last_name'] : ''));
+                  ?>
+                  <a href="<?= site_url('erp/todo?employee_id=' . $sc['user_id']) ?>"
+                     title="<?= esc($name) ?> | Terakhir dikirim: <?= $sc['last_sent'] ?>"
+                     style="display:inline-flex;align-items:center;padding:3px 10px;border-radius:99px;font-size:11px;font-weight:600;background:<?= $badgeBg ?>;color:<?= $badgeClr ?>;text-decoration:none;transition:all .18s;white-space:nowrap;border:1.5px solid <?= $isActive ? '#4680ff' : '#e2e8f0' ?>;">
+                    <?= esc($name) ?>
+                  </a>
+                <?php endforeach; ?>
               </div>
             <?php endif; ?>
           </div>

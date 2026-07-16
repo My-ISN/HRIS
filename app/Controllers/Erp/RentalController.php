@@ -402,6 +402,10 @@
                                     : ($currentRentalForGuard['accessories'] ?? '[]'),
         ]);
 
+        // Sync laptop unit status
+        $oldBarcode = $currentRentalForGuard['barcode'] ?? null;
+        $this->syncLaptopUnitStatus($id, $oldBarcode);
+
         // 4. APPLY THE NEW PRICE FORMULA
         $startDate = new \DateTime($post['invoice_date']);
         $endDate = new \DateTime($invoiceDueDate);
@@ -979,6 +983,41 @@
             if (!$rental) {
                 return $this->response->setJSON(['success' => false, 'message' => 'Data tidak ditemukan.']);
             }
+
+            // Release laptop unit status
+            if (!empty($rental['barcode'])) {
+                $barcodes = array_filter(array_map('trim', explode(',', $rental['barcode'])));
+                if (!empty($barcodes)) {
+                    $activeRentals = $db->table('ci_rentals')
+                        ->whereIn('status', ['confirmed', 'aktif', 'pengembalian'])
+                        ->where('rental_id !=', $id)
+                        ->where('barcode IS NOT NULL')
+                        ->where('barcode !=', '')
+                        ->get()
+                        ->getResultArray();
+                    
+                    $rentedBarcodes = [];
+                    foreach ($activeRentals as $ar) {
+                        $bList = array_filter(array_map('trim', explode(',', $ar['barcode'])));
+                        foreach ($bList as $b) {
+                            $rentedBarcodes[$b] = true;
+                        }
+                    }
+                    
+                    $toRelease = [];
+                    foreach ($barcodes as $b) {
+                        if (!isset($rentedBarcodes[$b])) {
+                            $toRelease[] = $b;
+                        }
+                    }
+                    if (!empty($toRelease)) {
+                        $db->table('ci_laptop_units')
+                            ->whereIn('barcode', $toRelease)
+                            ->update(['status' => 'Tersedia']);
+                    }
+                }
+            }
+
             // Delete GDrive folder if exists
             if (!empty($rental['gdrive_folder_id'])) {
                 helper('gdrive_helper');
@@ -2307,6 +2346,9 @@
                 $rentalModel->update($id, $updateData);
             }
 
+            // Sync laptop unit status
+            $this->syncLaptopUnitStatus($id);
+
             // Sync status invoice jika pembayaran berubah
             if (isset($post['status_pembayaran'])) {
                 $InvoicesModel = new \App\Models\InvoicesModel();
@@ -2965,6 +3007,31 @@
                     ->findAll();
             }
 
+            // Ambil info unit laptop (termasuk serial_number) berdasarkan barcode
+            $serialNumber = '-';
+            if (!empty($rental['barcode'])) {
+                $barcodes = array_filter(array_map('trim', explode(',', $rental['barcode'])));
+                if (!empty($barcodes)) {
+                    try {
+                        $units = $db->table('ci_laptop_units')
+                            ->whereIn('barcode', $barcodes)
+                            ->get()
+                            ->getResultArray();
+                        if (!empty($units)) {
+                            $snList = [];
+                            foreach ($units as $u) {
+                                if (!empty($u['serial_number'])) {
+                                    $snList[] = $u['serial_number'];
+                                }
+                            }
+                            if (!empty($snList)) {
+                                $serialNumber = implode(', ', $snList);
+                            }
+                        }
+                    } catch (\Throwable $e) {}
+                }
+            }
+
             $data = [
                 'rental'            => $rental,
                 'renter'            => $renter,
@@ -2980,6 +3047,7 @@
                 'laptopNames'       => $laptopNames,
                 'jaminanNames'      => $jaminanNames,
                 'agreementPoints'   => $agreementPoints,
+                'serialNumber'      => $serialNumber,
                 'title'             => 'Surat Perjanjian Sewa',
             ];
 
@@ -3459,6 +3527,9 @@
         }
         $RentalModel->update($id, $updateData);
 
+        // Sync laptop unit status
+        $this->syncLaptopUnitStatus($id);
+
         log_message('info', '[FotoGudang] rental_id=' . $id . ' file=' . $newName . ' gdrive=' . ($gdriveFileId ?? 'GAGAL'));
 
         return $this->response->setJSON([
@@ -3466,5 +3537,73 @@
             'message'  => 'Foto tiba gudang berhasil diupload. Status rental berubah menjadi Selesai.',
             'gdrive_id'=> $gdriveFileId ?? '',
         ]);
+    }
+
+    private function syncLaptopUnitStatus($rentalId, $oldBarcode = null)
+    {
+        $db = \Config\Database::connect();
+        
+        $rental = $db->table('ci_rentals')->where('rental_id', $rentalId)->get()->getRowArray();
+        if (!$rental) {
+            return;
+        }
+        
+        $rentalStatus = $rental['status'] ?? 'new';
+        $newBarcode = $rental['barcode'] ?? null;
+        
+        $newBarcodes = !empty($newBarcode) ? array_filter(array_map('trim', explode(',', $newBarcode))) : [];
+        $oldBarcodes = !empty($oldBarcode) ? array_filter(array_map('trim', explode(',', $oldBarcode))) : [];
+        
+        // Temukan semua barcode yang disewa oleh rental aktif lainnya
+        $activeRentals = $db->table('ci_rentals')
+            ->whereIn('status', ['confirmed', 'aktif', 'pengembalian'])
+            ->where('rental_id !=', $rentalId)
+            ->where('barcode IS NOT NULL')
+            ->where('barcode !=', '')
+            ->get()
+            ->getResultArray();
+        
+        $rentedBarcodes = [];
+        foreach ($activeRentals as $ar) {
+            $bList = array_filter(array_map('trim', explode(',', $ar['barcode'])));
+            foreach ($bList as $b) {
+                $rentedBarcodes[$b] = true;
+            }
+        }
+        
+        if (in_array($rentalStatus, ['confirmed', 'aktif', 'pengembalian'])) {
+            // Tandai barcode baru sebagai 'Disewa'
+            if (!empty($newBarcodes)) {
+                $db->table('ci_laptop_units')
+                    ->whereIn('barcode', $newBarcodes)
+                    ->update(['status' => 'Disewa']);
+            }
+            
+            // Kembalikan barcode lama yang sudah tidak dipakai dan tidak disewa oleh rental aktif lainnya
+            $toRelease = [];
+            foreach ($oldBarcodes as $ob) {
+                if (!in_array($ob, $newBarcodes) && !isset($rentedBarcodes[$ob])) {
+                    $toRelease[] = $ob;
+                }
+            }
+            if (!empty($toRelease)) {
+                $db->table('ci_laptop_units')
+                    ->whereIn('barcode', $toRelease)
+                    ->update(['status' => 'Tersedia']);
+            }
+        } else {
+            // Jika rental bertatus selain aktif (misal completed, new, dll.), kembalikan semua barcode (jika tidak disewa rental aktif lain)
+            $toRelease = [];
+            foreach (array_unique(array_merge($newBarcodes, $oldBarcodes)) as $b) {
+                if (!isset($rentedBarcodes[$b])) {
+                    $toRelease[] = $b;
+                }
+            }
+            if (!empty($toRelease)) {
+                $db->table('ci_laptop_units')
+                    ->whereIn('barcode', $toRelease)
+                    ->update(['status' => 'Tersedia']);
+            }
+        }
     }
 }

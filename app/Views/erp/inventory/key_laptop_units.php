@@ -11,6 +11,61 @@ $user_info = $UsersModel->where('user_id', $usession['sup_user_id'])->first();
 $xin_system = erp_company_settings();
 ?>
 
+<style>
+/* Stat Cards Styles */
+.exp-stat-card { background:#fff; border-radius:12px; padding:16px 20px; box-shadow:0 1px 5px rgba(0,0,0,.07); border: none; }
+.exp-stat-label { font-size:11px; color:#8492a6; }
+.exp-stat-value { font-size:22px; font-weight:700; margin-top:4px; }
+.exp-stat-sub   { font-size:11px; color:#8492a6; margin-top:2px; }
+</style>
+
+<div class="row mb-3">
+  <div class="col-12">
+    <div class="d-flex align-items-center justify-content-between flex-wrap gap-2">
+      <h4 class="mb-0" style="font-weight:700;color:#1a202c;">
+        Unit Laptop
+      </h4>
+      <?php if(in_array('product2', staff_role_resource()) || in_array('laptop_unit2', staff_role_resource()) || $user_info['user_type'] == 'company'): ?>
+      <a data-toggle="collapse" href="#add_form" aria-expanded="false" class="collapsed btn btn-primary" style="border-radius:8px;font-weight:600;display:inline-flex;align-items:center;justify-content:center;height:38px;padding:8px 16px;">
+        <i data-feather="plus" style="width:15px;height:15px;margin-right:4px;"></i> Tambah Unit Baru
+      </a>
+      <?php endif; ?>
+    </div>
+  </div>
+</div>
+
+<!-- Statistics Overview Cards -->
+<div class="row mb-3">
+    <div class="col-xl col-md-4 col-sm-6 mb-2">
+        <div class="exp-stat-card">
+            <div class="exp-stat-label">Total Unit</div>
+            <div class="exp-stat-value text-primary" id="card-total-units">0</div>
+            <div class="exp-stat-sub">All registered units</div>
+        </div>
+    </div>
+    <div class="col-xl col-md-4 col-sm-6 mb-2">
+        <div class="exp-stat-card">
+            <div class="exp-stat-label">Tersedia</div>
+            <div class="exp-stat-value" style="color: #2ed8b6;" id="card-tersedia">0</div>
+            <div class="exp-stat-sub">Ready to rent</div>
+        </div>
+    </div>
+    <div class="col-xl col-md-4 col-sm-6 mb-2">
+        <div class="exp-stat-card">
+            <div class="exp-stat-label">Disewa</div>
+            <div class="exp-stat-value" style="color: #00bcd4;" id="card-disewa">0</div>
+            <div class="exp-stat-sub">Active rentals</div>
+        </div>
+    </div>
+    <div class="col-xl col-md-4 col-sm-6 mb-2">
+        <div class="exp-stat-card">
+            <div class="exp-stat-label">Rusak</div>
+            <div class="exp-stat-value" style="color: #ff5376;" id="card-rusak">0</div>
+            <div class="exp-stat-sub">Out of order</div>
+        </div>
+    </div>
+</div>
+
 <div class="row m-b-1 animated fadeInRight">
   <div class="col-md-12">
     <!-- Collapse Add Form -->
@@ -117,13 +172,6 @@ $xin_system = erp_company_settings();
     <div class="card user-profile-list">
       <div class="card-header">
         <h5>Daftar Unit Laptop</h5>
-        <?php if(in_array('product2', staff_role_resource()) || in_array('laptop_unit2', staff_role_resource()) || $user_info['user_type'] == 'company'): ?>
-          <div class="card-header-right">
-            <a data-toggle="collapse" href="#add_form" aria-expanded="false" class="collapsed btn btn-primary btn-sm m-0">
-              <i data-feather="plus"></i> Tambah Unit Baru
-            </a>
-          </div>
-        <?php endif; ?>
       </div>
       <div class="card-body">
         <div class="box-datatable table-responsive">
@@ -324,6 +372,50 @@ $(document).ready(function() {
         },
         "fnDrawCallback": function(settings){
             $('[data-toggle="tooltip"]').tooltip();          
+        },
+        "footerCallback": function (row, data, start, end, display) {
+            var api = this.api();
+ 
+            var intVal = function (i) {
+                if (typeof i === 'string') {
+                    var clean = i.replace(/<[^>]*>/g, '').replace(/[^\d]/g, '');
+                    return clean ? parseInt(clean, 10) : 0;
+                }
+                return typeof i === 'number' ? i : 0;
+            };
+ 
+            var totalUnits = api
+                .column(2, { search: 'applied' })
+                .data()
+                .reduce(function (a, b) {
+                    return intVal(a) + intVal(b);
+                }, 0);
+ 
+            var tersedia = api
+                .column(3, { search: 'applied' })
+                .data()
+                .reduce(function (a, b) {
+                    return intVal(a) + intVal(b);
+                }, 0);
+ 
+            var disewa = api
+                .column(4, { search: 'applied' })
+                .data()
+                .reduce(function (a, b) {
+                    return intVal(a) + intVal(b);
+                }, 0);
+ 
+            var rusak = api
+                .column(5, { search: 'applied' })
+                .data()
+                .reduce(function (a, b) {
+                    return intVal(a) + intVal(b);
+                }, 0);
+ 
+            $('#card-total-units').text(totalUnits + ' Unit');
+            $('#card-tersedia').text(tersedia + ' Unit');
+            $('#card-disewa').text(disewa + ' Unit');
+            $('#card-rusak').text(rusak + ' Unit');
         }
     });
 

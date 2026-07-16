@@ -81,7 +81,7 @@ class WebTracking extends BaseController
 
         // 6. ONLINE USERS LIST
         $data['online_users_list'] = $db->table('ci_web_sessions')
-            ->select('ci_web_sessions.*, ci_erp_users.first_name, ci_erp_users.last_name, ci_erp_users.username, ci_erp_users.user_type')
+            ->select('ci_web_sessions.*, ci_erp_users.first_name, ci_erp_users.last_name, ci_erp_users.username, ci_erp_users.user_type, ci_erp_users.profile_photo')
             ->join('ci_erp_users', 'ci_erp_users.user_id = ci_web_sessions.user_id', 'left')
             ->where('last_ping >=', $three_mins_ago)
             ->where('session_end IS NULL')
@@ -201,7 +201,7 @@ class WebTracking extends BaseController
 
         // Online Users List
         $online_users_list = $db->table('ci_web_sessions')
-            ->select('ci_web_sessions.*, ci_erp_users.first_name, ci_erp_users.last_name, ci_erp_users.username, ci_erp_users.user_type')
+            ->select('ci_web_sessions.*, ci_erp_users.first_name, ci_erp_users.last_name, ci_erp_users.username, ci_erp_users.user_type, ci_erp_users.profile_photo')
             ->join('ci_erp_users', 'ci_erp_users.user_id = ci_web_sessions.user_id', 'left')
             ->where('last_ping >=', $three_mins_ago)
             ->where('session_end IS NULL')

@@ -103,6 +103,13 @@
     background: #f1f5f9;
     color: #475569;
   }
+  .user-avatar {
+    width: 32px;
+    height: 32px;
+    border-radius: 50%;
+    object-fit: cover;
+    border: 1.5px solid #e2e8f0;
+  }
   
   .error-trace {
     font-family: monospace;
@@ -310,8 +317,13 @@
                       ?>
                       <tr>
                         <td>
-                          <strong><?= $user['first_name'] ? esc($user['first_name'] . ' ' . $user['last_name']) : 'Guest' ?></strong>
-                          <div class="text-xs text-muted">@<?= esc($user['username'] ?: 'guest') ?></div>
+                          <div class="d-flex align-items-center">
+                            <img class="user-avatar mr-2" src="<?= !empty($user['profile_photo']) ? base_url().'/uploads/users/thumb/'.$user['profile_photo'] : base_url().'/assets/images/user/avatar-1.jpg' ?>" alt="Avatar" onerror="this.onerror=null;this.src='<?= base_url() ?>/assets/images/user/avatar-1.jpg'">
+                            <div>
+                              <div class="font-weight-bold" style="line-height: 1.2;"><?= $user['first_name'] ? esc($user['first_name'] . ' ' . $user['last_name']) : 'Guest' ?></div>
+                              <div class="text-xs text-muted">@<?= esc($user['username'] ?: 'guest') ?></div>
+                            </div>
+                          </div>
                         </td>
                         <td>
                           <span class="browser-tag"><?= esc($user['browser_name']) ?> v<?= esc($user['browser_version']) ?></span>
@@ -648,8 +660,17 @@ $(document).ready(function() {
             }
             var roleBadge = '<span class="badge ' + badgeClass + '">' + role + '</span>';
 
+            var avatarUrl = u.profile_photo ? '<?= base_url() ?>/uploads/users/thumb/' + u.profile_photo : '<?= base_url() ?>/assets/images/user/avatar-1.jpg';
             usersContent += '<tr>' +
-              '<td><strong>' + escapeHtml(u.name) + '</strong><div class="text-xs text-muted">@' + escapeHtml(u.username || 'guest') + '</div></td>' +
+              '<td>' +
+                '<div class="d-flex align-items-center">' +
+                  '<img class="user-avatar mr-2" src="' + avatarUrl + '" alt="Avatar" onerror="this.onerror=null;this.src=\'<?= base_url() ?>/assets/images/user/avatar-1.jpg\'">' +
+                  '<div>' +
+                    '<div class="font-weight-bold" style="line-height: 1.2;">' + escapeHtml(u.name) + '</div>' +
+                    '<div class="text-xs text-muted">@' + escapeHtml(u.username || 'guest') + '</div>' +
+                  '</div>' +
+                '</div>' +
+              '</td>' +
               '<td><span class="browser-tag">' + escapeHtml(u.browser_name) + ' v' + escapeHtml(u.browser_version) + '</span><div class="text-xs text-secondary mt-1">' + escapeHtml(u.os_name) + '</div></td>' +
               '<td>' + roleBadge + '</td>' +
               '<td>' + escapeHtml(u.ip_address) + '<div class="text-xs text-muted">' + escapeHtml(location) + '</div></td>' +

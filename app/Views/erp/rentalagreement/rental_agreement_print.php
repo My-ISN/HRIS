@@ -8,7 +8,7 @@
         body { background:#e8e8e8; font-family:'Times New Roman',Times,serif; font-size:10pt; color:#000; line-height:1.45; }
 
         .page { width:210mm; min-height:297mm; margin:16px auto; background:#fff; box-shadow:0 0 16px rgba(0,0,0,.2); page-break-after:always; }
-        .page:last-child { page-break-after:auto; }
+        .page:last-of-type { page-break-after:auto; }
 
         .kop    { height:5cm; border-bottom:2.5px double #000; position:relative; }
         .footer { height:5cm; border-top:2.5px double #000; position:relative; }
@@ -59,7 +59,9 @@
         @media print {
             body { background:#fff; }
             .toolbar { display:none !important; }
-            .page { margin:0; box-shadow:none; width:100%; }
+            .page { margin:0; box-shadow:none; width:100%; min-height:auto; page-break-after:avoid; }
+            .kop { height:3.5cm !important; }
+            .footer { height:2cm !important; }
             .hint { display:none; }
             @page { size:A4; margin:0; }
         }
@@ -128,6 +130,13 @@
                 <td class="lbl" style="white-space:nowrap">Tipe Pengiriman</td><td class="sep">:</td>
                 <td colspan="3"><?= esc($rental['tipe_pengiriman'] ?? '-') ?></td>
             </tr>
+            <tr>
+                <td class="lbl" style="white-space:nowrap">Barcode Unit</td><td class="sep">:</td>
+                <td colspan="3"><?= esc($rental['barcode'] ?: '-') ?></td>
+                <td class="gap"></td>
+                <td class="lbl" style="white-space:nowrap">No. Seri (SN)</td><td class="sep">:</td>
+                <td colspan="3"><?= esc($serialNumber ?? '-') ?></td>
+            </tr>
             <?php if (!empty($accessoriesNames)): ?>
             <tr>
                 <td class="lbl" style="white-space:nowrap">Aksesoris</td><td class="sep">:</td>
@@ -176,7 +185,6 @@
 
     </div>
 
-    <div class="footer"><div class="hint">[ Area Footer / Stempel — 5 cm ]</div></div>
 </div>
 
 <script>
