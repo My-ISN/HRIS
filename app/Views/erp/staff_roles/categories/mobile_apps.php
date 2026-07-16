@@ -74,36 +74,7 @@ $p = $role_class_prefix ?? 'role-checkbox';
 						},
 					]
 				},
-				//Mobile Apps -> Laptop Unit
-				{
-					id: "",
-					class: "<?= $p ?> custom-control-input input-light-primary",
-					text: "Unit Laptop",
-					value: "mobile_laptop_unit_enable", check: "<?= get_role_check("mobile_laptop_unit_enable", $role_resources_ids) ?>",
-					
-					items: [{
-							id: "",
-							class: "<?= $p ?> custom-control-input input-light-primary",
-							text: "<?= lang('Main.xin_role_enable'); ?>",
-							value: "mobile_laptop_unit_enable", check: "<?= get_role_check("mobile_laptop_unit_enable", $role_resources_ids) ?>",
-							
-						},
-						{
-							id: "",
-							class: "<?= $p ?> custom-control-input input-light-primary",
-							text: "<?= lang('Main.xin_view'); ?>",
-							value: "mobile_laptop_unit_view", check: "<?= get_role_check("mobile_laptop_unit_view", $role_resources_ids) ?>",
-							
-						},
-						{
-							id: "",
-							class: "<?= $p ?> custom-control-input input-light-primary",
-							text: "<?= lang('Main.xin_add'); ?>",
-							value: "mobile_laptop_unit_add", check: "<?= get_role_check("mobile_laptop_unit_add", $role_resources_ids) ?>",
-							
-						},
-					]
-				},
+
 				//Mobile Apps -> Todo List
 				{
 					id: "",
@@ -637,6 +608,52 @@ $p = $role_class_prefix ?? 'role-checkbox';
 							class: "<?= $p ?> custom-control-input input-light-primary",
 							text: "Lihat Akun",
 							value: "mobile_pass_account", check: "<?= get_role_check("mobile_pass_account", $role_resources_ids) ?>",
+							
+						},
+					]
+				},
+				//Mobile Apps -> Terima Laptop
+				{
+					id: "",
+					class: "<?= $p ?> custom-control-input input-light-primary",
+					text: "Terima Laptop",
+					value: "mobile_receive_laptop_enable", check: "<?= get_role_check("mobile_receive_laptop_enable", $role_resources_ids) ?>",
+					
+					items: [{
+							id: "",
+							class: "<?= $p ?> custom-control-input input-light-primary",
+							text: "<?= lang('Main.xin_role_enable'); ?>",
+							value: "mobile_receive_laptop_enable", check: "<?= get_role_check("mobile_receive_laptop_enable", $role_resources_ids) ?>",
+							
+						}
+					]
+				},
+				//Mobile Apps -> Laptop Unit
+				{
+					id: "",
+					class: "<?= $p ?> custom-control-input input-light-primary",
+					text: "Unit Laptop",
+					value: "mobile_laptop_unit_enable", check: "<?= get_role_check("mobile_laptop_unit_enable", $role_resources_ids) ?>",
+					
+					items: [{
+							id: "",
+							class: "<?= $p ?> custom-control-input input-light-primary",
+							text: "<?= lang('Main.xin_role_enable'); ?>",
+							value: "mobile_laptop_unit_enable", check: "<?= get_role_check("mobile_laptop_unit_enable", $role_resources_ids) ?>",
+							
+						},
+						{
+							id: "",
+							class: "<?= $p ?> custom-control-input input-light-primary",
+							text: "<?= lang('Main.xin_view'); ?>",
+							value: "mobile_laptop_unit_view", check: "<?= get_role_check("mobile_laptop_unit_view", $role_resources_ids) ?>",
+							
+						},
+						{
+							id: "",
+							class: "<?= $p ?> custom-control-input input-light-primary",
+							text: "<?= lang('Main.xin_add'); ?>",
+							value: "mobile_laptop_unit_add", check: "<?= get_role_check("mobile_laptop_unit_add", $role_resources_ids) ?>",
 							
 						},
 					]
