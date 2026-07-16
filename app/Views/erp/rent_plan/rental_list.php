@@ -68,60 +68,115 @@ function getStatusColor($due_date)
   }
 }
 
+// Get date range parameters
+$request = \Config\Services::request();
+$start_date = isset($start_date) ? $start_date : $request->getGet('start_date');
+$end_date = isset($end_date) ? $end_date : $request->getGet('end_date');
+
 // Get rental data
 if ($_uinf['user_type'] == 'customer') {
   // Customer: lihat data milik sendiri saja
-  $mkBase = function($status) use ($RentalModel, $usession) {
-    return $RentalModel->where('status', $status)
-      ->where('renter_id', $usession['sup_user_id'])
-      ->orderBy('created_at', 'DESC')->findAll();
+  $mkBase = function($status) use ($RentalModel, $usession, $start_date, $end_date) {
+    $q = $RentalModel->where('status', $status)
+      ->where('renter_id', $usession['sup_user_id']);
+    if (!empty($start_date)) {
+      $q->where('invoice_date >=', $start_date);
+    }
+    if (!empty($end_date)) {
+      $q->where('invoice_date <=', $end_date);
+    }
+    return $q->orderBy('created_at', 'DESC')->findAll();
   };
   $rentals           = $mkBase('new');
   $rentals_completed = $mkBase('completed');
   $rentals_masalah   = $mkBase('masalah');
   $rentals_pending   = $mkBase('pending');
-  $total_rentals = $RentalModel->where('renter_id', $usession['sup_user_id'])->countAllResults();
-  $pending   = $RentalModel->where('renter_id', $usession['sup_user_id'])->where('status', 'pending')->countAllResults();
-  $confirmed = $RentalModel->where('renter_id', $usession['sup_user_id'])->where('status', 'confirmed')->countAllResults();
-  $completed = $RentalModel->where('renter_id', $usession['sup_user_id'])->where('status', 'completed')->countAllResults();
+
+  $mkCount = function($status = null, $jenis_sewa = null) use ($RentalModel, $usession, $start_date, $end_date) {
+    $q = $RentalModel->where('renter_id', $usession['sup_user_id']);
+    if ($status) $q->where('status', $status);
+    if ($jenis_sewa) $q->where('jenis_sewa', $jenis_sewa);
+    if (!empty($start_date)) $q->where('invoice_date >=', $start_date);
+    if (!empty($end_date)) $q->where('invoice_date <=', $end_date);
+    return $q->countAllResults();
+  };
+
+  $total_rentals = $mkCount();
+  $pending   = $mkCount('pending');
+  $confirmed = $mkCount('confirmed');
+  $completed = $mkCount('completed');
   
   // New Stats (Staff/Customer)
   $db = \Config\Database::connect();
-  $income_row = $db->table('ci_invoices')
-    ->selectSum('grand_total')
-    ->where('client_id', $usession['sup_user_id'])
-    ->where('rental_id >', 0)
-    ->where('status', 1)
-    ->get()->getRow();
+  $income_query = $db->table('ci_invoices i')
+    ->selectSum('i.grand_total')
+    ->join('ci_rentals r', 'i.rental_id = r.rental_id')
+    ->where('i.client_id', $usession['sup_user_id'])
+    ->where('i.rental_id >', 0)
+    ->where('i.status', 1);
+  if (!empty($start_date)) $income_query->where('r.invoice_date >=', $start_date);
+  if (!empty($end_date)) $income_query->where('r.invoice_date <=', $end_date);
+  $income_row = $income_query->get()->getRow();
   $income = $income_row ? $income_row->grand_total : 0;
   
-  $client_pribadi = $RentalModel->where('renter_id', $usession['sup_user_id'])->where('jenis_sewa', 'pribadi')->countAllResults();
+  $client_pribadi = $mkCount('new', 'pribadi');
+  $client_perusahaan = $mkCount('new', 'perusahaan');
   
-  $laptop_row = $RentalModel->selectSum('total_laptop')->where('renter_id', $usession['sup_user_id'])->get()->getRow();
+  $laptop_query = $RentalModel->selectSum('total_laptop')->where('renter_id', $usession['sup_user_id']);
+  if (!empty($start_date)) $laptop_query->where('invoice_date >=', $start_date);
+  if (!empty($end_date)) $laptop_query->where('invoice_date <=', $end_date);
+  $laptop_row = $laptop_query->get()->getRow();
   $jumlah_laptop = $laptop_row ? $laptop_row->total_laptop : 0;
   
-  $no_paid = $RentalModel->where('renter_id', $usession['sup_user_id'])->where('status_pembayaran', 'belum')->countAllResults();
+  $no_paid_query = $RentalModel->where('renter_id', $usession['sup_user_id'])->where('status_pembayaran', 'belum');
+  if (!empty($start_date)) $no_paid_query->where('invoice_date >=', $start_date);
+  if (!empty($end_date)) $no_paid_query->where('invoice_date <=', $end_date);
+  $no_paid = $no_paid_query->countAllResults();
   $net_pribadi = 0;
   $net_perusahaan = 0;
 
 } else {
   // Company: lihat semua data
-  $rentals           = $RentalModel->where('status', 'new')->orderBy('(invoice_due_date >= CURDATE()) DESC, invoice_due_date ASC', false)->findAll();
-  $rentals_completed = $RentalModel->where('status', 'completed')->orderBy('(invoice_due_date >= CURDATE()) DESC, invoice_due_date ASC', false)->findAll();
-  $rentals_masalah   = $RentalModel->where('status', 'masalah')->orderBy('(invoice_due_date >= CURDATE()) DESC, invoice_due_date ASC', false)->findAll();
-  $rentals_pending   = $RentalModel->where('status', 'pending')->orderBy('(invoice_due_date >= CURDATE()) DESC, invoice_due_date ASC', false)->findAll();
-  $total_rentals = $RentalModel->countAllResults();
-  $pending       = $RentalModel->where('status', 'pending')->countAllResults();
-  $confirmed     = $RentalModel->where('status', 'confirmed')->countAllResults();
-  $completed     = $RentalModel->where('status', 'completed')->countAllResults();
+  $mkBaseCompany = function($status) use ($RentalModel, $start_date, $end_date) {
+    $q = $RentalModel->where('status', $status);
+    if (!empty($start_date)) {
+      $q->where('invoice_date >=', $start_date);
+    }
+    if (!empty($end_date)) {
+      $q->where('invoice_date <=', $end_date);
+    }
+    return $q->orderBy('(invoice_due_date >= CURDATE()) DESC, invoice_due_date ASC', false)->findAll();
+  };
+
+  $rentals           = $mkBaseCompany('new');
+  $rentals_completed = $mkBaseCompany('completed');
+  $rentals_masalah   = $mkBaseCompany('masalah');
+  $rentals_pending   = $mkBaseCompany('pending');
+
+  $mkCountCompany = function($status = null, $jenis_sewa = null) use ($RentalModel, $start_date, $end_date) {
+    $q = $RentalModel;
+    if ($status) $q = $q->where('status', $status);
+    if ($jenis_sewa) $q = $q->where('jenis_sewa', $jenis_sewa);
+    if (!empty($start_date)) $q->where('invoice_date >=', $start_date);
+    if (!empty($end_date)) $q->where('invoice_date <=', $end_date);
+    return $q->countAllResults();
+  };
+
+  $total_rentals = $mkCountCompany();
+  $pending       = $mkCountCompany('pending');
+  $confirmed     = $mkCountCompany('confirmed');
+  $completed     = $mkCountCompany('completed');
   
   // New Stats (Company)
   $db = \Config\Database::connect();
-  $income_row = $db->table('ci_invoices')
-    ->selectSum('grand_total')
-    ->where('rental_id >', 0)
-    ->where('status', 1)
-    ->get()->getRow();
+  $income_query = $db->table('ci_invoices i')
+    ->selectSum('i.grand_total')
+    ->join('ci_rentals r', 'i.rental_id = r.rental_id')
+    ->where('i.rental_id >', 0)
+    ->where('i.status', 1);
+  if (!empty($start_date)) $income_query->where('r.invoice_date >=', $start_date);
+  if (!empty($end_date)) $income_query->where('r.invoice_date <=', $end_date);
+  $income_row = $income_query->get()->getRow();
   $income = $income_row ? $income_row->grand_total : 0;
 
   // Monthly Net Income for Pribadi (177) and Perusahaan (178)
@@ -155,12 +210,15 @@ if ($_uinf['user_type'] == 'customer') {
   )->getRow();
   $net_perusahaan = $perusahaan_row ? (float)$perusahaan_row->total : 0;
   
-  $client_pribadi = $RentalModel->where('jenis_sewa', 'pribadi')->countAllResults();
+  $client_pribadi = $mkCountCompany('new', 'pribadi');
+  $client_perusahaan = $mkCountCompany('new', 'perusahaan');
   
-  $laptop_row = $RentalModel->selectSum('total_laptop')->get()->getRow();
-  $jumlah_laptop = $laptop_row ? $laptop_row->total_laptop : 0;
+  $jumlah_laptop = $db->table('ci_laptop_units')->countAllResults();
   
-  $no_paid = $RentalModel->where('status_pembayaran', 'belum')->countAllResults();
+  $no_paid_query = $RentalModel->where('status_pembayaran', 'belum');
+  if (!empty($start_date)) $no_paid_query->where('invoice_date >=', $start_date);
+  if (!empty($end_date)) $no_paid_query->where('invoice_date <=', $end_date);
+  $no_paid = $no_paid_query->countAllResults();
 }
 
 $active = $confirmed;
@@ -230,167 +288,138 @@ $jaminan = $ConstantsModel
 })();
 </script>
 
-<!-- Dashboard Cards -->
-<div class="row">
-  <div class="col-xl-3 col-md-6">
-    <div class="card prod-p-card bg-success background-pattern-white">
-      <div class="card-body">
-        <div class="row align-items-center m-b-0">
-          <div class="col">
-            <h6 class="m-b-5 text-white">Income</h6>
-            <h3 class="m-b-0 text-white" id="income-amount-display"
-                data-income="Rp <?= number_format($income, 0, ',', '.') ?>"
-                style="visibility:hidden">—</h3>
-            <script>
-            (function(){
-              var el = document.getElementById('income-amount-display');
-              var hidden = localStorage.getItem('hide_income') === 'true';
-              if (el) {
-                el.textContent = hidden ? 'Rp \u2022\u2022\u2022\u2022\u2022\u2022' : el.dataset.income;
-                el.style.visibility = 'visible';
-              }
-            })();
-            </script>
-          </div>
-          <div class="col-auto">
-            <i class="fas fa-money-bill-wave text-white"></i>
-          </div>
+<!-- Dashboard Cards Row 1 -->
+<div class="row" style="margin-bottom:12px;">
+  <div class="col-xl-3 col-md-6 d-flex mb-3 mb-xl-0">
+    <div class="card prod-p-card bg-success background-pattern-white w-100" style="margin-bottom:0;">
+      <div class="card-body d-flex flex-column justify-content-between" style="height:110px;">
+        <h6 class="m-b-5 text-white">Income</h6>
+        <div class="d-flex align-items-end justify-content-between">
+          <h3 class="m-b-0 text-white" id="income-amount-display"
+              data-income="Rp <?= number_format($income, 0, ',', '.') ?>"
+              style="visibility:hidden">—</h3>
+          <script>
+          (function(){
+            var el = document.getElementById('income-amount-display');
+            var hidden = localStorage.getItem('hide_income') === 'true';
+            if (el) {
+              el.textContent = hidden ? 'Rp ••••••' : el.dataset.income;
+              el.style.visibility = 'visible';
+            }
+          })();
+          </script>
+          <i class="fas fa-money-bill-wave text-white" style="font-size:22px;opacity:.7;"></i>
         </div>
       </div>
     </div>
   </div>
 
-  <div class="col-xl-3 col-md-6">
-    <div class="card prod-p-card bg-success background-pattern-white">
-      <div class="card-body">
-        <div class="row align-items-center m-b-0">
-          <div class="col">
-            <h6 class="m-b-5 text-white">Sewa Pribadi (Monthly)</h6>
-            <h3 class="m-b-0 text-white" id="pribadi-amount-display"
-                data-pribadi="Rp <?= number_format($net_pribadi, 0, ',', '.') ?>"
-                style="visibility:hidden">—</h3>
-            <script>
-            (function(){
-              var el = document.getElementById('pribadi-amount-display');
-              var hidden = localStorage.getItem('hide_income') === 'true';
-              if (el) {
-                el.textContent = hidden ? 'Rp \u2022\u2022\u2022\u2022\u2022\u2022' : el.dataset.pribadi;
-                el.style.visibility = 'visible';
-              }
-            })();
-            </script>
-          </div>
-          <div class="col-auto">
-            <i class="fas fa-wallet text-white"></i>
-          </div>
+  <div class="col-xl-3 col-md-6 d-flex mb-3 mb-xl-0">
+    <div class="card prod-p-card background-pattern-white w-100" style="background:#0891b2;margin-bottom:0;">
+      <div class="card-body d-flex flex-column justify-content-between" style="height:110px;">
+        <h6 class="m-b-5 text-white">Sewa Pribadi (Monthly)</h6>
+        <div class="d-flex align-items-end justify-content-between">
+          <h3 class="m-b-0 text-white" id="pribadi-amount-display"
+              data-pribadi="Rp <?= number_format($net_pribadi, 0, ',', '.') ?>"
+              style="visibility:hidden">—</h3>
+          <script>
+          (function(){
+            var el = document.getElementById('pribadi-amount-display');
+            var hidden = localStorage.getItem('hide_income') === 'true';
+            if (el) {
+              el.textContent = hidden ? 'Rp ••••••' : el.dataset.pribadi;
+              el.style.visibility = 'visible';
+            }
+          })();
+          </script>
+          <i class="fas fa-wallet text-white" style="font-size:22px;opacity:.7;"></i>
         </div>
       </div>
     </div>
   </div>
 
-  <div class="col-xl-3 col-md-6">
-    <div class="card prod-p-card bg-success background-pattern-white">
-      <div class="card-body">
-        <div class="row align-items-center m-b-0">
-          <div class="col">
-            <h6 class="m-b-5 text-white">Sewa Perusahaan (Monthly)</h6>
-            <h3 class="m-b-0 text-white" id="perusahaan-amount-display"
-                data-perusahaan="Rp <?= number_format($net_perusahaan, 0, ',', '.') ?>"
-                style="visibility:hidden">—</h3>
-            <script>
-            (function(){
-              var el = document.getElementById('perusahaan-amount-display');
-              var hidden = localStorage.getItem('hide_income') === 'true';
-              if (el) {
-                el.textContent = hidden ? 'Rp \u2022\u2022\u2022\u2022\u2022\u2022' : el.dataset.perusahaan;
-                el.style.visibility = 'visible';
-              }
-            })();
-            </script>
-          </div>
-          <div class="col-auto">
-            <i class="fas fa-building text-white"></i>
-          </div>
+  <div class="col-xl-3 col-md-6 d-flex mb-3 mb-xl-0">
+    <div class="card prod-p-card background-pattern-white w-100" style="background:#7c3aed;margin-bottom:0;">
+      <div class="card-body d-flex flex-column justify-content-between" style="height:110px;">
+        <h6 class="m-b-5 text-white">Sewa Perusahaan (Monthly)</h6>
+        <div class="d-flex align-items-end justify-content-between">
+          <h3 class="m-b-0 text-white" id="perusahaan-amount-display"
+              data-perusahaan="Rp <?= number_format($net_perusahaan, 0, ',', '.') ?>"
+              style="visibility:hidden">—</h3>
+          <script>
+          (function(){
+            var el = document.getElementById('perusahaan-amount-display');
+            var hidden = localStorage.getItem('hide_income') === 'true';
+            if (el) {
+              el.textContent = hidden ? 'Rp ••••••' : el.dataset.perusahaan;
+              el.style.visibility = 'visible';
+            }
+          })();
+          </script>
+          <i class="fas fa-building text-white" style="font-size:22px;opacity:.7;"></i>
         </div>
       </div>
     </div>
   </div>
 
-  <div class="col-xl-3 col-md-6">
-    <div class="card prod-p-card bg-primary background-pattern-white">
-      <div class="card-body">
-        <div class="row align-items-center m-b-0">
-          <div class="col">
-            <h6 class="m-b-5 text-white">Active</h6>
-            <h3 class="m-b-0 text-white"><?= $active ?></h3>
-          </div>
-          <div class="col-auto">
-            <i class="fas fa-user-check text-white"></i>
-          </div>
+  <div class="col-xl-3 col-md-6 d-flex mb-3 mb-xl-0">
+    <div class="card prod-p-card bg-primary background-pattern-white w-100" style="margin-bottom:0;">
+      <div class="card-body d-flex flex-column justify-content-between" style="height:110px;">
+        <h6 class="m-b-5 text-white">Client Perusahaan</h6>
+        <div class="d-flex align-items-end justify-content-between">
+          <h3 class="m-b-0 text-white"><?= $client_perusahaan ?></h3>
+          <i class="fas fa-building text-white" style="font-size:22px;opacity:.7;"></i>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Dashboard Cards Row 2 -->
+<div class="row" style="margin-bottom:12px;">
+  <div class="col-xl-3 col-md-6 d-flex mb-3 mb-xl-0">
+    <div class="card prod-p-card bg-info background-pattern-white w-100" style="margin-bottom:0;">
+      <div class="card-body d-flex flex-column justify-content-between" style="height:110px;">
+        <h6 class="m-b-5 text-white">Client Pribadi</h6>
+        <div class="d-flex align-items-end justify-content-between">
+          <h3 class="m-b-0 text-white"><?= $client_pribadi ?></h3>
+          <i class="fas fa-users text-white" style="font-size:22px;opacity:.7;"></i>
         </div>
       </div>
     </div>
   </div>
 
-  <div class="col-xl-3 col-md-6">
-    <div class="card prod-p-card bg-info background-pattern-white">
-      <div class="card-body">
-        <div class="row align-items-center m-b-0">
-          <div class="col">
-            <h6 class="m-b-5 text-white">Client Pribadi</h6>
-            <h3 class="m-b-0 text-white"><?= $client_pribadi ?></h3>
-          </div>
-          <div class="col-auto">
-            <i class="fas fa-users text-white"></i>
-          </div>
+  <div class="col-xl-3 col-md-6 d-flex mb-3 mb-xl-0">
+    <div class="card prod-p-card bg-dark background-pattern-white w-100" style="margin-bottom:0;">
+      <div class="card-body d-flex flex-column justify-content-between" style="height:110px;">
+        <h6 class="m-b-5 text-white">Jumlah Laptop</h6>
+        <div class="d-flex align-items-end justify-content-between">
+          <h3 class="m-b-0 text-white"><?= $jumlah_laptop ?></h3>
+          <i class="fas fa-laptop text-white" style="font-size:22px;opacity:.7;"></i>
         </div>
       </div>
     </div>
   </div>
 
-  <div class="col-xl-3 col-md-6">
-    <div class="card prod-p-card bg-dark background-pattern-white">
-      <div class="card-body">
-        <div class="row align-items-center m-b-0">
-          <div class="col">
-            <h6 class="m-b-5 text-white">Jumlah Laptop</h6>
-            <h3 class="m-b-0 text-white"><?= $jumlah_laptop ?></h3>
-          </div>
-          <div class="col-auto">
-            <i class="fas fa-laptop text-white"></i>
-          </div>
+  <div class="col-xl-3 col-md-6 d-flex mb-3 mb-xl-0">
+    <div class="card prod-p-card bg-warning background-pattern-white w-100" style="margin-bottom:0;">
+      <div class="card-body d-flex flex-column justify-content-between" style="height:110px;">
+        <h6 class="m-b-5 text-white">Pending Client</h6>
+        <div class="d-flex align-items-end justify-content-between">
+          <h3 class="m-b-0 text-white"><?= $pending_client ?></h3>
+          <i class="fas fa-user-clock text-white" style="font-size:22px;opacity:.7;"></i>
         </div>
       </div>
     </div>
   </div>
 
-  <div class="col-xl-3 col-md-6">
-    <div class="card prod-p-card bg-warning background-pattern-white">
-      <div class="card-body">
-        <div class="row align-items-center m-b-0">
-          <div class="col">
-            <h6 class="m-b-5 text-white">Pending Client</h6>
-            <h3 class="m-b-0 text-white"><?= $pending_client ?></h3>
-          </div>
-          <div class="col-auto">
-            <i class="fas fa-user-clock text-white"></i>
-          </div>
-        </div>
-      </div>
-    </div>
-  </div>
-
-  <div class="col-xl-3 col-md-6">
-    <div class="card prod-p-card bg-danger background-pattern-white">
-      <div class="card-body">
-        <div class="row align-items-center m-b-0">
-          <div class="col">
-            <h6 class="m-b-5 text-white">No Paid</h6>
-            <h3 class="m-b-0 text-white"><?= $no_paid ?></h3>
-          </div>
-          <div class="col-auto">
-            <i class="fas fa-file-invoice-dollar text-white"></i>
-          </div>
+  <div class="col-xl-3 col-md-6 d-flex mb-3 mb-xl-0">
+    <div class="card prod-p-card bg-danger background-pattern-white w-100" style="margin-bottom:0;">
+      <div class="card-body d-flex flex-column justify-content-between" style="height:110px;">
+        <h6 class="m-b-5 text-white">No Paid</h6>
+        <div class="d-flex align-items-end justify-content-between">
+          <h3 class="m-b-0 text-white"><?= $no_paid ?></h3>
+          <i class="fas fa-file-invoice-dollar text-white" style="font-size:22px;opacity:.7;"></i>
         </div>
       </div>
     </div>
@@ -591,6 +620,34 @@ $jaminan = $ConstantsModel
         <?php endif; ?>
       </div>
     </nav>
+  </div>
+</div>
+
+<!-- Date Range Filter Card -->
+<div class="row mb-3">
+  <div class="col-12">
+    <div class="card shadow-sm" style="border-radius: 12px; border: none; margin-bottom: 0; background: #fff;">
+      <div class="card-body p-3">
+        <form method="GET" action="<?= site_url('erp/rentals-list') ?>" class="form-inline d-flex align-items-center justify-content-between flex-wrap gap-3">
+          <div class="d-flex align-items-center flex-wrap gap-2">
+            <span class="font-weight-bold text-dark mr-3" style="font-size: 13px;"><i class="feather icon-filter mr-1 text-primary"></i> Filter Tanggal Sewa:</span>
+            <input type="date" name="start_date" class="form-control form-control-sm mr-2" value="<?= esc($start_date ?? '') ?>" style="border-radius: 8px; border: 1.5px solid #cbd5e1; padding: 6px 12px; font-size: 12px; outline: none; height: auto;">
+            <span class="text-muted mr-2">s/d</span>
+            <input type="date" name="end_date" class="form-control form-control-sm mr-2" value="<?= esc($end_date ?? '') ?>" style="border-radius: 8px; border: 1.5px solid #cbd5e1; padding: 6px 12px; font-size: 12px; outline: none; height: auto;">
+          </div>
+          <div class="d-flex align-items-center gap-2 mt-2 mt-md-0">
+            <button type="submit" class="btn btn-primary btn-sm" style="border-radius: 8px; font-weight: 600; padding: 7px 18px; font-size: 12px;">
+              <i class="feather icon-search mr-1"></i> Cari
+            </button>
+            <?php if (!empty($start_date) || !empty($end_date)): ?>
+            <a href="<?= site_url('erp/rentals-list') ?>" class="btn btn-light btn-sm" style="border-radius: 8px; font-weight: 600; padding: 7px 18px; color: #475569; font-size: 12px; border: 1px solid #cbd5e1;">
+              <i class="feather icon-refresh-cw mr-1"></i> Reset
+            </a>
+            <?php endif; ?>
+          </div>
+        </form>
+      </div>
+    </div>
   </div>
 </div>
 

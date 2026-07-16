@@ -107,6 +107,12 @@
             // generate satu order number
             $data['order_number'] = generate_random_transaction_id();
 
+            // Get date range parameters
+            $startDate = $this->request->getVar('start_date');
+            $endDate = $this->request->getVar('end_date');
+            $data['start_date'] = $startDate;
+            $data['end_date'] = $endDate;
+
             // ambil data rental — customer hanya lihat data miliknya sendiri
             $rentalModel = new \App\Models\RentalModel();
             if ($user_info['user_type'] === 'customer') {
@@ -156,6 +162,13 @@
                 // Hanya filter company_id untuk staff
                 if ($user_info['user_type'] === 'staff') {
                     $debtQuery->where('d.company_id', $company_id_debt);
+                }
+
+                if (!empty($startDate)) {
+                    $debtQuery->where('r.invoice_date >=', $startDate);
+                }
+                if (!empty($endDate)) {
+                    $debtQuery->where('r.invoice_date <=', $endDate);
                 }
 
                 $debts_all = $debtQuery->get()->getResultArray();

@@ -687,6 +687,8 @@ body { -webkit-font-smoothing: antialiased; }
             $jaminan_list = $rental_type_default === 'pribadi' ? $jaminan_pribadi : array_merge($jaminan_pribadi, $jaminan_perusahaan);
             foreach ($jaminan_list as $j):
               $catname = esc($j['category_name']);
+              // Skip deposit dari dropdown - sudah hardcoded sebagai jaminan wajib
+              if (stripos($j['category_name'], 'deposit') !== false) continue;
             ?>
             <div class="jaminan-option" data-value="<?= $catname ?>" onclick="toggleJaminanItem(this, '<?= $catname ?>')"
               style="padding:12px 15px;cursor:pointer;display:flex;align-items:center;gap:10px;font-size:14px;border-bottom:1px solid var(--border);">
@@ -1249,7 +1251,9 @@ const allJaminanPerusahaan = <?= json_encode($jaminan_perusahaan) ?>;
 
 function rebuildJaminanOptions(type) {
   const dropdown = document.getElementById('jaminan-dropdown');
-  const list = type === 'pribadi' ? allJaminanPribadi : [...allJaminanPribadi, ...allJaminanPerusahaan];
+  const allList = type === 'pribadi' ? allJaminanPribadi : [...allJaminanPribadi, ...allJaminanPerusahaan];
+  // Filter out deposit items - already hardcoded as mandatory
+  const list = allList.filter(j => !j.category_name.toLowerCase().includes('deposit'));
   dropdown.innerHTML = '';
   list.forEach(j => {
     const catname = j.category_name;
@@ -1636,9 +1640,11 @@ function submitForm() {
   if (days < 1)     { alert('Lama sewa minimal 1 hari'); return; }
   if (!ktpProv)     { alert('Alamat KTP wajib diisi (minimal Provinsi)'); return; }
 
-  // Validasi jaminan minimal & maksimal 2
-  if (selectedJaminan.length !== 2) {
-    alert('Pilih minimal & maksimal 2 jaminan tambahan (selain Deposit 700.000)');
+  // Validasi jaminan: wajib pilih tepat 2 jaminan TAMBAHAN (di luar Deposit)
+  const nonDepositJaminan = selectedJaminan.filter(v => !v.toLowerCase().includes('deposit'));
+  if (nonDepositJaminan.length !== 2) {
+    alert('Wajib pilih tepat 2 jaminan tambahan (selain Deposit Rp 700.000).\nTotal jaminan: Deposit + Jaminan 1 + Jaminan 2.');
+    document.getElementById('card-jaminan')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
     return;
   }
 

@@ -133,21 +133,22 @@ class RentalPublic extends BaseController
             ]);
         }
 
-        // Validation of guarantees count
+        // Validation of guarantees count — must be exactly 2 NON-deposit items
         $jaminan_arr = json_decode($request->getPost('jaminan_types_json') ?? '[]', true) ?: [];
+        // Filter keluar item yang mengandung 'deposit' - deposit sudah hardcoded terpisah
+        $jaminan_arr = array_values(array_filter($jaminan_arr, function($v) {
+            return stripos($v, 'deposit') === false;
+        }));
         if (count($jaminan_arr) !== 2) {
             ob_clean();
             return $this->response->setJSON([
                 'success' => false,
-                'message' => 'Pilih minimal & maksimal 2 jaminan tambahan (selain Deposit 700.000).'
+                'message' => 'Wajib melampirkan tepat 2 jaminan tambahan (selain Deposit Rp 700.000). Total: Deposit + Jaminan 1 + Jaminan 2.'
             ]);
         }
 
         // Validation of guarantee file uploads
         foreach ($jaminan_arr as $val) {
-            if (stripos($val, 'DEPOSIT') !== false) {
-                continue;
-            }
             $slug = preg_replace('/[^a-z0-9]/', '_', strtolower($val));
             $file = $this->request->getFile('jaminan_doc_' . $slug);
             if (!$file || !$file->isValid()) {
