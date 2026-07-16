@@ -137,14 +137,20 @@ class LaptopUnits extends BaseController
 
             $grouped[$laptop_id]['total_units']++;
 
+            // Badge for Verified
+            $verified_badge = (isset($r['verified']) && $r['verified'] == 1)
+                ? '<span class="badge badge-light-success"><i class="feather icon-check-circle" style="font-size:11px;"></i> Verified</span>'
+                : '<span class="badge badge-light-danger"><i class="feather icon-x-circle" style="font-size:11px;"></i> Belum Verifikasi</span>';
+
             $grouped[$laptop_id]['units'][] = [
-                'barcode' => esc($r['barcode']),
-                'serial_number' => esc($r['serial_number']),
-                'kondisi_badge' => $condisi_badge,
-                'status_badge' => $status_badge,
-                'tanggal_masuk' => set_date_format($r['tanggal_masuk']),
-                'catatan' => esc($r['catatan'] ?? '--'),
-                'actions' => $edit . $delete
+                'barcode'        => esc($r['barcode']),
+                'serial_number'  => esc($r['serial_number']),
+                'kondisi_badge'  => $condisi_badge,
+                'status_badge'   => $status_badge,
+                'verified_badge' => $verified_badge,
+                'tanggal_masuk'  => set_date_format($r['tanggal_masuk']),
+                'catatan'        => esc($r['catatan'] ?? '--'),
+                'actions'        => $edit . $delete
             ];
         }
 

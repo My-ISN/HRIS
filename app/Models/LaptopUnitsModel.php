@@ -12,6 +12,7 @@ class LaptopUnitsModel extends Model
     protected $allowedFields = [
         'laptop_id',
         'barcode',
+        'verified',
         'serial_number',
         'kondisi',
         'status',

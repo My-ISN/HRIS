@@ -9989,6 +9989,185 @@ INSTRUKSI PENTING:
         }
     }
 
+    // ── Laptop Unit Management (Mobile) ───────────────────────────────────────
+
+    public function mobile_laptop_units()
+    {
+        try {
+            $user_id  = $this->request->getVar('user_id');
+            $search   = $this->request->getVar('search');
+            $limit    = (int) ($this->request->getVar('limit') ?? 20);
+            $offset   = (int) ($this->request->getVar('offset') ?? 0);
+
+            if (!$user_id) {
+                return $this->respond(['status' => false, 'message' => 'Missing user_id'], 400);
+            }
+
+            $db = \Config\Database::connect();
+
+            // Resolve company_id
+            $user = $db->table('ci_erp_users')->where('user_id', $user_id)->get()->getRowArray();
+            if (!$user) {
+                return $this->respond(['status' => false, 'message' => 'User not found'], 404);
+            }
+            $company_id = ($user['user_type'] === 'staff') ? $user['company_id'] : $user_id;
+
+            $builder = $db->table('ci_laptop_units u')
+                ->select('u.id, u.barcode, u.verified, u.serial_number, u.kondisi, u.status, u.tanggal_masuk, u.catatan, p.nama_laptop, p.kode_laptop, p.id as laptop_id')
+                ->join('mas_laptop p', 'u.laptop_id = p.id', 'left')
+                ->where('u.company_id', $company_id)
+                ->orderBy('u.id', 'DESC');
+
+            if ($search) {
+                $builder->groupStart()
+                    ->like('u.barcode', $search)
+                    ->orLike('u.serial_number', $search)
+                    ->orLike('p.nama_laptop', $search)
+                    ->groupEnd();
+            }
+
+            $total   = (clone $builder)->countAllResults(false);
+            $results = $builder->limit($limit, $offset)->get()->getResultArray();
+
+            return $this->respond([
+                'status' => true,
+                'total'  => $total,
+                'data'   => $results,
+            ]);
+        } catch (\Throwable $e) {
+            return $this->respond(['status' => false, 'message' => $e->getMessage()], 500);
+        }
+    }
+
+    public function verify_laptop_barcode()
+    {
+        try {
+            $barcode = $this->request->getPost('barcode');
+            $user_id = $this->request->getPost('user_id');
+
+            if (!$barcode || !$user_id) {
+                return $this->respond(['status' => false, 'message' => 'Missing barcode or user_id'], 400);
+            }
+
+            $db = \Config\Database::connect();
+
+            // Resolve company_id
+            $user = $db->table('ci_erp_users')->where('user_id', $user_id)->get()->getRowArray();
+            if (!$user) {
+                return $this->respond(['status' => false, 'message' => 'User not found'], 404);
+            }
+            $company_id = ($user['user_type'] === 'staff') ? $user['company_id'] : $user_id;
+
+            $unit = $db->table('ci_laptop_units u')
+                ->select('u.id, u.barcode, u.verified, u.serial_number, u.kondisi, u.status, u.tanggal_masuk, u.catatan, p.nama_laptop, p.kode_laptop, p.id as laptop_id')
+                ->join('mas_laptop p', 'u.laptop_id = p.id', 'left')
+                ->where('u.barcode', $barcode)
+                ->where('u.company_id', $company_id)
+                ->get()->getRowArray();
+
+            if ($unit) {
+                // Mark as verified
+                $db->table('ci_laptop_units')
+                    ->where('id', $unit['id'])
+                    ->update(['verified' => 1, 'updated_at' => date('Y-m-d H:i:s')]);
+
+                $unit['verified'] = 1;
+
+                return $this->respond([
+                    'status' => true,
+                    'action' => 'verified',
+                    'message' => 'Barcode ditemukan dan status telah diverifikasi.',
+                    'data'   => $unit,
+                ]);
+            } else {
+                return $this->respond([
+                    'status' => true,
+                    'action' => 'not_found',
+                    'message' => 'Barcode belum terdaftar di database.',
+                    'barcode' => $barcode,
+                ]);
+            }
+        } catch (\Throwable $e) {
+            return $this->respond(['status' => false, 'message' => $e->getMessage()], 500);
+        }
+    }
+
+    public function create_laptop_unit_from_scan()
+    {
+        try {
+            $user_id       = $this->request->getPost('user_id');
+            $barcode       = $this->request->getPost('barcode');
+            $laptop_id     = $this->request->getPost('laptop_id');
+            $serial_number = $this->request->getPost('serial_number');
+            $kondisi       = $this->request->getPost('kondisi');
+            $status        = $this->request->getPost('status') ?? 'Tersedia';
+            $tanggal_masuk = $this->request->getPost('tanggal_masuk');
+            $catatan       = $this->request->getPost('catatan') ?? '';
+
+            if (!$user_id || !$barcode || !$laptop_id || !$serial_number || !$kondisi || !$tanggal_masuk) {
+                return $this->respond(['status' => false, 'message' => 'Data tidak lengkap. Harap isi semua field yang wajib.'], 400);
+            }
+
+            $db = \Config\Database::connect();
+
+            // Resolve company_id
+            $user = $db->table('ci_erp_users')->where('user_id', $user_id)->get()->getRowArray();
+            if (!$user) {
+                return $this->respond(['status' => false, 'message' => 'User not found'], 404);
+            }
+            $company_id = ($user['user_type'] === 'staff') ? $user['company_id'] : $user_id;
+
+            // Cek duplikat barcode
+            $existing = $db->table('ci_laptop_units')->where('barcode', $barcode)->get()->getRowArray();
+            if ($existing) {
+                return $this->respond(['status' => false, 'message' => 'Barcode sudah terdaftar untuk unit lain.']);
+            }
+
+            // Validasi laptop_id
+            $laptop = $db->table('mas_laptop')->where('id', $laptop_id)->get()->getRowArray();
+            if (!$laptop) {
+                return $this->respond(['status' => false, 'message' => 'Model laptop tidak ditemukan.'], 404);
+            }
+
+            $data = [
+                'laptop_id'     => $laptop_id,
+                'barcode'       => $barcode,
+                'verified'      => 1,
+                'serial_number' => $serial_number,
+                'kondisi'       => $kondisi,
+                'status'        => $status,
+                'tanggal_masuk' => $tanggal_masuk,
+                'catatan'       => $catatan,
+                'company_id'    => $company_id,
+                'added_by'      => $user_id,
+                'created_at'    => date('Y-m-d H:i:s'),
+            ];
+
+            $db->table('ci_laptop_units')->insert($data);
+            $new_id = $db->insertID();
+
+            if (!$new_id) {
+                return $this->respond(['status' => false, 'message' => 'Gagal menyimpan unit laptop.'], 500);
+            }
+
+            // Sync stok mas_laptop
+            $count = $db->table('ci_laptop_units')
+                ->where('laptop_id', $laptop_id)
+                ->where('status', 'Tersedia')
+                ->countAllResults();
+            $db->table('mas_laptop')->where('id', $laptop_id)->update(['stok' => $count]);
+
+            return $this->respond([
+                'status'  => true,
+                'message' => 'Unit laptop berhasil didaftarkan dan diverifikasi.',
+                'data'    => array_merge($data, ['id' => $new_id, 'nama_laptop' => $laptop['nama_laptop']]),
+            ]);
+        } catch (\Throwable $e) {
+            return $this->respond(['status' => false, 'message' => $e->getMessage()], 500);
+        }
+    }
+
+
     public function get_passwords()
     {
         error_reporting(0);

@@ -74,6 +74,36 @@ $p = $role_class_prefix ?? 'role-checkbox';
 						},
 					]
 				},
+				//Mobile Apps -> Laptop Unit
+				{
+					id: "",
+					class: "<?= $p ?> custom-control-input input-light-primary",
+					text: "Unit Laptop",
+					value: "mobile_laptop_unit_enable", check: "<?= get_role_check("mobile_laptop_unit_enable", $role_resources_ids) ?>",
+					
+					items: [{
+							id: "",
+							class: "<?= $p ?> custom-control-input input-light-primary",
+							text: "<?= lang('Main.xin_role_enable'); ?>",
+							value: "mobile_laptop_unit_enable", check: "<?= get_role_check("mobile_laptop_unit_enable", $role_resources_ids) ?>",
+							
+						},
+						{
+							id: "",
+							class: "<?= $p ?> custom-control-input input-light-primary",
+							text: "<?= lang('Main.xin_view'); ?>",
+							value: "mobile_laptop_unit_view", check: "<?= get_role_check("mobile_laptop_unit_view", $role_resources_ids) ?>",
+							
+						},
+						{
+							id: "",
+							class: "<?= $p ?> custom-control-input input-light-primary",
+							text: "<?= lang('Main.xin_add'); ?>",
+							value: "mobile_laptop_unit_add", check: "<?= get_role_check("mobile_laptop_unit_add", $role_resources_ids) ?>",
+							
+						},
+					]
+				},
 				//Mobile Apps -> Todo List
 				{
 					id: "",

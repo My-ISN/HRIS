@@ -1238,6 +1238,11 @@ $routes->group('mobileapi', ['filter' => 'mobile_maintenance'], function ($route
 	$routes->get('get_active_rental_by_barcode', 'MobileApi::get_active_rental_by_barcode');
 	$routes->post('receive_rental_laptop', 'MobileApi::receive_rental_laptop');
 
+	// Laptop Unit Management (Mobile)
+	$routes->get('mobile_laptop_units', 'MobileApi::mobile_laptop_units');
+	$routes->post('verify_laptop_barcode', 'MobileApi::verify_laptop_barcode');
+	$routes->post('create_laptop_unit_from_scan', 'MobileApi::create_laptop_unit_from_scan');
+
 	// Telemetry Tracking
 	$routes->post('track_session', 'MobileApi::track_session');
 	$routes->post('track_events_batch', 'MobileApi::track_events_batch');

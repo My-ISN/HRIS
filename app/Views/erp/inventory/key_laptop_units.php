@@ -308,6 +308,7 @@ $(document).ready(function() {
                         '<th style="color: #ffffff !important; background-color: #37474f !important;">Serial Number (SN)</th>' +
                         '<th class="text-center" style="color: #ffffff !important; background-color: #37474f !important;">Kondisi</th>' +
                         '<th class="text-center" style="color: #ffffff !important; background-color: #37474f !important;">Status</th>' +
+                        '<th class="text-center" style="color: #ffffff !important; background-color: #37474f !important;">Verifikasi</th>' +
                         '<th style="color: #ffffff !important; background-color: #37474f !important;">Tanggal Masuk</th>' +
                         '<th style="color: #ffffff !important; background-color: #37474f !important;">Catatan</th>' +
                         '<th class="text-center" style="color: #ffffff !important; background-color: #37474f !important; width: 100px;">Aksi</th>' +
@@ -322,13 +323,14 @@ $(document).ready(function() {
                     '<td>' + unit.serial_number + '</td>' +
                     '<td class="text-center">' + unit.kondisi_badge + '</td>' +
                     '<td class="text-center">' + unit.status_badge + '</td>' +
+                    '<td class="text-center">' + (unit.verified_badge || '<span class="badge badge-light-danger"><i class="feather icon-x-circle" style="font-size:11px;"></i> Belum Verifikasi</span>') + '</td>' +
                     '<td>' + unit.tanggal_masuk + '</td>' +
                     '<td>' + unit.catatan + '</td>' +
                     '<td class="text-center">' + unit.actions + '</td>' +
                 '</tr>';
             });
         } else {
-            subTable += '<tr><td colspan="7" class="text-center text-muted">Tidak ada unit untuk tipe ini.</td></tr>';
+            subTable += '<tr><td colspan="8" class="text-center text-muted">Tidak ada unit untuk tipe ini.</td></tr>';
         }
         
         subTable += '</tbody></table></div>';
@@ -448,6 +450,58 @@ $(document).ready(function() {
             $('[data-toggle="tooltip"]').tooltip();
         }
     });
+
+    // ── Auto-Refresh Polling (Near Real-time Sync) ─────────────────────
+    setInterval(function() {
+        // Skip reload if the "Tambah Unit" form is open or if user is focusing on any input/select field
+        if ($('#add_form').hasClass('show') || $('input:focus, select:focus, textarea:focus').length > 0) {
+            return;
+        }
+        
+        // 1. Save list of currently expanded laptop models and their sub-table search query
+        var openModels = [];
+        $('#xin_table tbody tr.shown').each(function() {
+            var tr = $(this);
+            var modelText = tr.find('td').eq(1).text().trim();
+            var searchVal = tr.next().find('.unit-search-input').val();
+            if (modelText) {
+                openModels.push({
+                    text: modelText,
+                    search: searchVal
+                });
+            }
+        });
+
+        // 2. Reload the main DataTable data (null, false keeps paging index)
+        var table = $('#xin_table').DataTable();
+        table.ajax.reload(function(json) {
+            // 3. Re-open previously expanded rows
+            if (openModels.length > 0) {
+                $('#xin_table tbody tr').each(function() {
+                    var tr = $(this);
+                    var modelText = tr.find('td').eq(1).text().trim();
+                    var match = openModels.find(function(m) { return m.text === modelText; });
+                    if (match) {
+                        var row = table.row(tr);
+                        // Open the child row again
+                        row.child(format(row.data())).show();
+                        tr.addClass('shown');
+                        
+                        // Update button style to expanded state (minus icon, danger color)
+                        var btn = tr.find('td.details-control button');
+                        btn.find('i').removeClass('icon-plus').addClass('icon-minus');
+                        btn.removeClass('btn-light-primary').addClass('btn-light-danger');
+                        
+                        // Restore sub-table search query & filter
+                        if (match.search) {
+                            var childNode = row.child();
+                            childNode.find('.unit-search-input').val(match.search).trigger('input');
+                        }
+                    }
+                });
+            }
+        }, false);
+    }, 5000); // Poll every 5 seconds
 
     // Filter units in the sub-table based on search query
     $(document).on('input', '.unit-search-input', function() {
