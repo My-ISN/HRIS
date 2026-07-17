@@ -15,6 +15,7 @@ $routes->get('writable/uploads/(:any)/(:any)', 'RentalPublic::serveFile/$1/$2', 
 // Review / Feedback Pelanggan (PUBLIC)
 $routes->get('rental-review', 'RentalReview::form', ['namespace' => 'App\\Controllers\\Erp']);
 $routes->post('rental-review/submit', 'RentalReview::submit', ['namespace' => 'App\\Controllers\\Erp']);
+$routes->post('webhook-wa', 'BotWA::webhook', ['namespace' => 'App\\Controllers\\Erp']);
 
 
 // Load the system's routing file first, so that the app and ENVIRONMENT
