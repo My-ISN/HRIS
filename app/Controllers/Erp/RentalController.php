@@ -113,6 +113,11 @@
             $data['start_date'] = $startDate;
             $data['end_date'] = $endDate;
 
+            $db = \Config\Database::connect();
+            if (!$db->fieldExists('kurir_id', 'ci_rentals')) {
+                $db->query("ALTER TABLE ci_rentals ADD COLUMN kurir_id INT DEFAULT NULL");
+            }
+
             // ambil data rental — customer hanya lihat data miliknya sendiri
             $rentalModel = new \App\Models\RentalModel();
             if ($user_info['user_type'] === 'customer') {
@@ -218,6 +223,9 @@
                 JOIN ci_erp_users_details ud ON ud.user_id = u.user_id
                 JOIN ci_designations d ON d.designation_id = ud.designation_id
                 WHERE UPPER(d.designation_name) LIKE '%COURIER%'
+                   OR UPPER(d.designation_name) LIKE '%KURIR%'
+                   OR UPPER(d.designation_name) LIKE '%DRIVER%'
+                   OR u.user_id = 184
                 ORDER BY u.first_name ASC
             ")->getResultArray();
             // Buat lookup array kurir_id => nama
@@ -278,6 +286,9 @@
                 JOIN ci_erp_users_details ud ON ud.user_id = u.user_id
                 JOIN ci_designations d ON d.designation_id = ud.designation_id
                 WHERE UPPER(d.designation_name) LIKE '%COURIER%'
+                   OR UPPER(d.designation_name) LIKE '%KURIR%'
+                   OR UPPER(d.designation_name) LIKE '%DRIVER%'
+                   OR u.user_id = 184
                 ORDER BY u.first_name ASC
             ")->getResultArray();
             $data['couriers_list'] = array_map(function($c) {
@@ -316,6 +327,9 @@
         $db = \Config\Database::connect();
         if (!$db->fieldExists('barcode', 'ci_rentals')) {
             $db->query("ALTER TABLE ci_rentals ADD COLUMN barcode VARCHAR(100) DEFAULT NULL");
+        }
+        if (!$db->fieldExists('kurir_id', 'ci_rentals')) {
+            $db->query("ALTER TABLE ci_rentals ADD COLUMN kurir_id INT DEFAULT NULL");
         }
 
         // 1. Calculate dates
@@ -413,6 +427,7 @@
             'accessories'    => (isset($post['accessories_json']) && $post['accessories_json'] !== '[]' && $post['accessories_json'] !== '' && $post['accessories_json'] !== null)
                                     ? $post['accessories_json']
                                     : ($currentRentalForGuard['accessories'] ?? '[]'),
+            'kurir_id'       => !empty($post['kurir_id']) ? (int)$post['kurir_id'] : null,
         ]);
 
         // Sync laptop unit status
@@ -1071,6 +1086,9 @@
         if (!$db->fieldExists('barcode', 'ci_rentals')) {
             $db->query("ALTER TABLE ci_rentals ADD COLUMN barcode VARCHAR(100) DEFAULT NULL");
         }
+        if (!$db->fieldExists('kurir_id', 'ci_rentals')) {
+            $db->query("ALTER TABLE ci_rentals ADD COLUMN kurir_id INT DEFAULT NULL");
+        }
         $rental = $RentalModel->find($id);
 
         if (!$rental) {
@@ -1209,6 +1227,9 @@
             JOIN ci_erp_users_details ud ON ud.user_id = u.user_id
             JOIN ci_designations d ON d.designation_id = ud.designation_id
             WHERE UPPER(d.designation_name) LIKE '%COURIER%'
+               OR UPPER(d.designation_name) LIKE '%KURIR%'
+               OR UPPER(d.designation_name) LIKE '%DRIVER%'
+               OR u.user_id = 184
             ORDER BY u.first_name ASC
         ")->getResultArray();
         $couriers_list_d = array_map(function($c) {

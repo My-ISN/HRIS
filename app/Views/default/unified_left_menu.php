@@ -425,8 +425,8 @@ if ($is_company) {
     </li>
   <?php endif; ?>
 
-  <!-- 7. Inventory Aja -->
-  <?php if (isset($setup_modules['inventory']) && $setup_modules['inventory'] == 1 && ($is_company || $has_access('inventory'))): ?>
+  <!-- 7. Inventory Aja (DISABLED)
+  <?php if (false && isset($setup_modules['inventory']) && $setup_modules['inventory'] == 1 && ($is_company || $has_access('inventory'))): ?>
     <li class="pc-item pc-hasmenu">
       <a href="#!" class="pc-link"><span class="pc-micon"><i data-feather="package" style="color:#78909C"></i></span><span class="pc-mtext"><?= lang('Inventory.xin_inventory_aja'); ?></span><span class="pc-arrow"><i data-feather="chevron-right"></i></span></a>
       <ul class="pc-submenu">
@@ -479,6 +479,7 @@ if ($is_company) {
       </ul>
     </li>
   <?php endif; ?>
+  -->
 
   <!-- 8. Products standalone (for inv_products access only, no full inventory) -->
   <?php if (!isset($setup_modules['inventory']) || $setup_modules['inventory'] != 1): ?>

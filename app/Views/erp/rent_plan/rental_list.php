@@ -241,6 +241,39 @@ $jaminan = $ConstantsModel
   ->orderBy('constants_id', 'ASC')
   ->findAll();
 
+if (!function_exists('groupRentalsByClient')) {
+    function groupRentalsByClient($rentals, $UsersModel) {
+        $grouped = [];
+        foreach ($rentals as $r) {
+            $cust_raw = !empty($r['renter_id']) ? $UsersModel->find($r['renter_id']) : null;
+            $cust = is_object($cust_raw) ? (array)$cust_raw : $cust_raw;
+
+            if (!empty($r['nama_pribadi'])) {
+                $client_name = strtoupper(esc($r['nama_pribadi']));
+            } elseif (!empty($r['nama_perusahaan'])) {
+                $client_name = strtoupper(esc($r['nama_perusahaan']));
+            } elseif ($cust) {
+                $client_name = strtoupper(esc($cust['first_name'] . ' ' . $cust['last_name']));
+            } elseif (!empty($r['id_customer_native'])) {
+                $client_name = strtoupper(esc($r['id_customer_native']));
+            } else {
+                $client_name = '-';
+            }
+
+            $grouped[$client_name][] = [
+                'rental' => $r,
+                'client_name' => $client_name,
+                'cust' => $cust
+            ];
+        }
+        return $grouped;
+    }
+}
+
+$grouped_new = groupRentalsByClient($rentals, $UsersModel);
+$grouped_pending = groupRentalsByClient($rentals_pending, $UsersModel);
+$grouped_masalah = groupRentalsByClient($rentals_masalah, $UsersModel);
+$grouped_completed = groupRentalsByClient($rentals_completed, $UsersModel);
 ?>
 
 
@@ -486,6 +519,78 @@ $jaminan = $ConstantsModel
   input:checked + .wa-slider:before {
     transform: translateX(16px);
   }
+
+  /* Group row expand/collapse styles */
+  .group-row {
+    cursor: pointer;
+    transition: background-color 0.2s ease;
+  }
+  .group-row:hover {
+    background-color: #f1f5f9 !important;
+  }
+  .group-row .collapsed-info {
+    display: block;
+  }
+  .group-row .expanded-info {
+    display: none;
+  }
+  .group-row.expanded {
+    background-color: #f5f3ff !important;
+  }
+  .group-row.expanded td {
+    border-top: 1px solid #d8b4fe !important;
+    border-bottom: 1px solid #d8b4fe !important;
+    background-color: #f5f3ff !important;
+    vertical-align: top !important;
+  }
+  .group-row.expanded td:first-child {
+    border-left: 1px solid #d8b4fe !important;
+  }
+  .group-row.expanded td:last-child {
+    border-right: 1px solid #d8b4fe !important;
+  }
+  .group-row.expanded .collapsed-info {
+    display: none;
+  }
+  .group-row.expanded .expanded-info {
+    display: block;
+  }
+
+  /* Premium Light-Outline Badges for Rent Plan Dates */
+  .badge.badge-secondary {
+    background: #f8fafc !important;
+    color: #64748b !important;
+    border: 1px solid #cbd5e1 !important;
+    font-weight: 700 !important;
+    box-shadow: 0 1px 2px rgba(0,0,0,0.02) !important;
+    text-shadow: none !important;
+  }
+  .badge.badge-warning {
+    background: #fffbeb !important;
+    color: #d97706 !important;
+    border: 1px solid #fcd34d !important;
+    font-weight: 700 !important;
+    box-shadow: 0 1px 2px rgba(0,0,0,0.02) !important;
+    text-shadow: none !important;
+  }
+  .badge.badge-danger {
+    background: #fef2f2 !important;
+    color: #ef4444 !important;
+    border: 1px solid #fca5a5 !important;
+    font-weight: 700 !important;
+    box-shadow: 0 1px 2px rgba(0,0,0,0.02) !important;
+    text-shadow: none !important;
+  }
+
+  .group-item-row {
+    min-height: 54px;
+    display: flex;
+    align-items: center;
+    padding: 6px 0;
+  }
+  .group-item-row:not(:last-child) {
+    border-bottom: 1px solid #e2e8f0;
+  }
 </style>
 
 <script>
@@ -497,6 +602,15 @@ $jaminan = $ConstantsModel
       e.preventDefault();
       selectedRentalId = $(this).data('id');
       $('#deleteConfirmationModal').modal('show');
+    });
+
+    // Toggle expand/collapse when clicking anywhere on a group row background/text (except on interactive buttons/links/etc.)
+    $(document).on('click', 'tr.group-row', function(e) {
+      if ($(e.target).closest('button, a, input, select, textarea, .btn-flip-pay, .delete-rental, .toggle-group-btn').length === 0) {
+        var row = $(this);
+        row.toggleClass('expanded');
+        row.find('.toggle-group-btn i').toggleClass('fa-chevron-down fa-chevron-up');
+      }
     });
 
     // Handle confirm delete button
@@ -725,58 +839,56 @@ $jaminan = $ConstantsModel
 
             <?php
             $db_rl = \Config\Database::connect();
-            foreach ($rentals as $r):
-              $lama_sewa_r = (int)($r['lama_sewa'] ?? 0);
-              if ($lama_sewa_r <= 0 && !empty($r['invoice_date']) && !empty($r['invoice_due_date'])) {
-                  $d1 = new \DateTime($r['invoice_date']);
-                  $d2 = new \DateTime($r['invoice_due_date']);
-                  $lama_sewa_r = max(1, (int)$d1->diff($d2)->days);
-              }
-              $items_r = $db_rl->table('ci_rental_items')->where('rental_id', $r['rental_id'])->get()->getResultArray();
-              $total_harga_r = 0;
-              foreach ($items_r as $it_r) {
-                  if (!empty($it_r['total_price']) && $it_r['total_price'] > 0) {
-                      $total_harga_r += (int)$it_r['total_price'];
-                  } elseif (!empty($it_r['unit_price']) && $it_r['unit_price'] > 0) {
-                      $total_harga_r += ($it_r['unit_price'] * ($it_r['quantity'] ?? 1) * $lama_sewa_r);
-                  }
-              }
-              // Fallback: ambil dari ci_invoices.grand_total jika masih 0
-              if ($total_harga_r <= 0) {
-                  $inv_r = $db_rl->table('ci_invoices')->where('rental_id', $r['rental_id'])->get()->getRow();
-                  if ($inv_r && $inv_r->grand_total > 0) $total_harga_r = (int)$inv_r->grand_total;
-              }
-              if ($total_harga_r <= 0 && !empty($r['harga_harian'])) {
-                  $total_harga_r = (int)$r['harga_harian'] * max(1, (int)$r['lama_sewa']);
-              }
-              $cust_raw  = !empty($r['renter_id']) ? $UsersModel->find($r['renter_id']) : null;
-              $cust      = is_object($cust_raw) ? (array)$cust_raw : $cust_raw;
-              $fileName  = $r['file_ktp'] ?? '';
-              $placeholder = base_url('assets/images/placeholder.png');
-              if (!empty($r['nama_pribadi']))          { $client_name = strtoupper(esc($r['nama_pribadi'])); }
-              elseif (!empty($r['nama_perusahaan']))   { $client_name = strtoupper(esc($r['nama_perusahaan'])); }
-              elseif ($cust)                           { $client_name = strtoupper(esc($cust['first_name'] . ' ' . $cust['last_name'])); }
-              elseif (!empty($r['id_customer_native'])){ $client_name = strtoupper(esc($r['id_customer_native'])); }
-              else                                     { $client_name = '-'; }
-              $dueDate = new \DateTime(!empty($r['invoice_due_date']) ? $r['invoice_due_date'] : 'now');
-              $today   = new \DateTime('today');
-              $diff    = $today->diff($dueDate);
-              $days    = $diff->invert ? -$diff->days : $diff->days;
-              if ($days > 0) { $sisaket = $days . ' hari | ' . $dueDate->format('d/m/Y'); $sisa_color = $days <= 3 ? 'danger' : ($days <= 7 ? 'warning' : 'secondary'); }
-              elseif ($days === 0) { $sisaket = 'Hari ini | ' . $dueDate->format('d/m/Y'); $sisa_color = 'danger'; }
-              else { $sisaket = abs($days).' hari telat | ' . $dueDate->format('d/m/Y'); $sisa_color = 'danger'; }
-              $boxColor = '#333'; $boxBg = '#f8f9fa'; $boxIcon = '';
-              $bayar   = $r['status_pembayaran'] ?? 'belum';
-              $rak     = (int)($r['rak'] ?? 0);
-              $approve = $r['status_approve'] ?? '';
-              $denda   = $r['status_denda'] ?? 'no';
-              $laptop  = (int)($r['total_laptop'] ?? 0);
-              $jenis   = $r['jenis_sewa'] ?? 'pribadi';
-              $avatar  = !empty($fileName) ? site_url('uploads/rentals/' . $fileName) : $placeholder;
-              // Jenis color
-              $jenisBg = $jenis === 'perusahaan' ? '#f0f9ff' : '#faf5ff';
-              $jenisColor = $jenis === 'perusahaan' ? '#0284c7' : '#7c3aed';
-              $jenisIcon  = $jenis === 'perusahaan' ? 'fa-building' : 'fa-user';
+            foreach ($grouped_new as $client_key => $group):
+              if (count($group) === 1):
+                $r = $group[0]['rental'];
+                $client_name = $group[0]['client_name'];
+                $cust = $group[0]['cust'];
+
+                $lama_sewa_r = (int)($r['lama_sewa'] ?? 0);
+                if ($lama_sewa_r <= 0 && !empty($r['invoice_date']) && !empty($r['invoice_due_date'])) {
+                    $d1 = new \DateTime($r['invoice_date']);
+                    $d2 = new \DateTime($r['invoice_due_date']);
+                    $lama_sewa_r = max(1, (int)$d1->diff($d2)->days);
+                }
+                $items_r = $db_rl->table('ci_rental_items')->where('rental_id', $r['rental_id'])->get()->getResultArray();
+                $total_harga_r = 0;
+                foreach ($items_r as $it_r) {
+                    if (!empty($it_r['total_price']) && $it_r['total_price'] > 0) {
+                        $total_harga_r += (int)$it_r['total_price'];
+                    } elseif (!empty($it_r['unit_price']) && $it_r['unit_price'] > 0) {
+                        $total_harga_r += ($it_r['unit_price'] * ($it_r['quantity'] ?? 1) * $lama_sewa_r);
+                    }
+                }
+                // Fallback: ambil dari ci_invoices.grand_total jika masih 0
+                if ($total_harga_r <= 0) {
+                    $inv_r = $db_rl->table('ci_invoices')->where('rental_id', $r['rental_id'])->get()->getRow();
+                    if ($inv_r && $inv_r->grand_total > 0) $total_harga_r = (int)$inv_r->grand_total;
+                }
+                if ($total_harga_r <= 0 && !empty($r['harga_harian'])) {
+                    $total_harga_r = (int)$r['harga_harian'] * max(1, (int)$r['lama_sewa']);
+                }
+                $fileName  = $r['file_ktp'] ?? '';
+                $placeholder = base_url('assets/images/placeholder.png');
+                $dueDate = new \DateTime(!empty($r['invoice_due_date']) ? $r['invoice_due_date'] : 'now');
+                $today   = new \DateTime('today');
+                $diff    = $today->diff($dueDate);
+                $days    = $diff->invert ? -$diff->days : $diff->days;
+                if ($days > 0) { $sisaket = $days . ' hari | ' . $dueDate->format('d/m/Y'); $sisa_color = $days <= 3 ? 'danger' : ($days <= 7 ? 'warning' : 'secondary'); }
+                elseif ($days === 0) { $sisaket = 'Hari ini | ' . $dueDate->format('d/m/Y'); $sisa_color = 'danger'; }
+                else { $sisaket = abs($days).' hari telat | ' . $dueDate->format('d/m/Y'); $sisa_color = 'danger'; }
+                $boxColor = '#333'; $boxBg = '#f8f9fa'; $boxIcon = '';
+                $bayar   = $r['status_pembayaran'] ?? 'belum';
+                $rak     = (int)($r['rak'] ?? 0);
+                $approve = $r['status_approve'] ?? '';
+                $denda   = $r['status_denda'] ?? 'no';
+                $laptop  = (int)($r['total_laptop'] ?? 0);
+                $jenis   = $r['jenis_sewa'] ?? 'pribadi';
+                $avatar  = !empty($fileName) ? site_url('uploads/rentals/' . $fileName) : $placeholder;
+                // Jenis color
+                $jenisBg = $jenis === 'perusahaan' ? '#f0f9ff' : '#faf5ff';
+                $jenisColor = $jenis === 'perusahaan' ? '#0284c7' : '#7c3aed';
+                $jenisIcon  = $jenis === 'perusahaan' ? 'fa-building' : 'fa-user';
             ?>
             <tr style="vertical-align:middle;">
               <!-- ── Customer Cell ── -->
@@ -878,7 +990,344 @@ $jaminan = $ConstantsModel
                 </div>
               </td>
             </tr>
-            <?php endforeach; ?>
+            <?php else:
+              // Group rendering
+              $total_laptops = 0;
+              $total_harga_g = 0;
+              $jenis = 'pribadi';
+              $avatar = '';
+              $rak = 0;
+              $denda = 'no';
+
+              foreach ($group as $item) {
+                  $r_g = $item['rental'];
+                  $total_laptops += (int)($r_g['total_laptop'] ?? 0);
+                  if ($r_g['jenis_sewa'] === 'perusahaan') {
+                      $jenis = 'perusahaan';
+                  }
+                  if (empty($avatar) && !empty($r_g['file_ktp'])) {
+                      $avatar = site_url('uploads/rentals/' . $r_g['file_ktp']);
+                  }
+                  if ((int)($r_g['rak'] ?? 0) > 0) {
+                      $rak = (int)$r_g['rak'];
+                  }
+                  if (($r_g['status_denda'] ?? 'no') === 'yes') {
+                      $denda = 'yes';
+                  }
+
+                  $lama_sewa_g = (int)($r_g['lama_sewa'] ?? 0);
+                  if ($lama_sewa_g <= 0 && !empty($r_g['invoice_date']) && !empty($r_g['invoice_due_date'])) {
+                      $d1 = new \DateTime($r_g['invoice_date']);
+                      $d2 = new \DateTime($r_g['invoice_due_date']);
+                      $lama_sewa_g = max(1, (int)$d1->diff($d2)->days);
+                  }
+                  $items_g = $db_rl->table('ci_rental_items')->where('rental_id', $r_g['rental_id'])->get()->getResultArray();
+                  $item_price = 0;
+                  foreach ($items_g as $it_g) {
+                      if (!empty($it_g['total_price']) && $it_g['total_price'] > 0) {
+                          $item_price += (int)$it_g['total_price'];
+                      } elseif (!empty($it_g['unit_price']) && $it_g['unit_price'] > 0) {
+                          $item_price += ($it_g['unit_price'] * ($it_g['quantity'] ?? 1) * $lama_sewa_g);
+                      }
+                  }
+                  if ($item_price <= 0) {
+                      $inv_g = $db_rl->table('ci_invoices')->where('rental_id', $r_g['rental_id'])->get()->getRow();
+                      if ($inv_g && $inv_g->grand_total > 0) $item_price = (int)$inv_g->grand_total;
+                  }
+                  if ($item_price <= 0 && !empty($r_g['harga_harian'])) {
+                      $item_price = (int)$r_g['harga_harian'] * max(1, (int)$r_g['lama_sewa']);
+                  }
+                  $total_harga_g += $item_price;
+              }
+
+              if (empty($avatar)) {
+                  $avatar = base_url('assets/images/placeholder.png');
+              }
+
+              $jenisBg = $jenis === 'perusahaan' ? '#f0f9ff' : '#faf5ff';
+              $jenisColor = $jenis === 'perusahaan' ? '#0284c7' : '#7c3aed';
+              $jenisIcon  = $jenis === 'perusahaan' ? 'fa-building' : 'fa-user';
+            ?>
+            <tr class="group-row" style="vertical-align:middle; background-color: #faf5ff;">
+              <!-- ── Customer Cell (Group) ── -->
+              <td style="min-width:230px;padding:10px 12px;">
+                <div class="d-flex align-items-center" style="gap:11px;">
+                  <div style="position:relative;flex-shrink:0;">
+                    <img src="<?= $avatar ?>" onerror="this.src='<?= base_url('assets/images/placeholder.png') ?>'"
+                         style="width:44px;height:44px;border-radius:12px;object-fit:cover;box-shadow:0 2px 8px rgba(0,0,0,.1);">
+                    <?php if ($rak > 0): ?>
+                    <span title="Rak <?= $rak ?>"
+                          style="position:absolute;bottom:-5px;right:-5px;background:linear-gradient(135deg,#4680ff,#6366f1);color:#fff;font-size:9px;font-weight:800;border-radius:6px;padding:1px 5px;border:2px solid #fff;line-height:1.5;letter-spacing:.5px;"><?= $rak ?></span>
+                    <?php endif; ?>
+                  </div>
+                  <div style="min-width:0;flex:1;">
+                    <div style="font-weight:700;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:170px; display:inline-flex; align-items:center;">
+                      <?= $client_key ?>
+                      <span class="badge badge-primary ml-1" style="font-size:9px;">Grup</span>
+                      <button class="btn btn-xs btn-link toggle-group-btn" style="padding:0; margin-left:6px; color:#4680ff;" onclick="$(this).closest('tr').toggleClass('expanded'); $(this).find('i').toggleClass('fa-chevron-down fa-chevron-up'); event.stopPropagation();" title="Toggle Detail Unit">
+                        <i class="fas fa-chevron-down" style="font-size:10px;"></i>
+                      </button>
+                    </div>
+                    <div class="d-flex flex-wrap mt-1" style="gap:4px;align-items:center;">
+                      <span style="background:<?= $jenisBg ?>;color:<?= $jenisColor ?>;font-size:9px;padding:1px 7px;border-radius:99px;font-weight:600;letter-spacing:.3px;">
+                        <i class="fas <?= $jenisIcon ?>" style="font-size:8px;margin-right:2px;"></i><?= ucfirst($jenis) ?>
+                      </span>
+                      <?php if ($denda === 'yes'): ?>
+                      <span style="background:#fef2f2;color:#ef4444;font-size:9px;padding:1px 6px;border-radius:99px;font-weight:700;">⚠ Denda</span>
+                      <?php endif; ?>
+                      <span style="background:#e0f2fe;color:#0369a1;font-size:9px;padding:1px 6px;border-radius:99px;font-weight:600;">💻 <?= $total_laptops ?>u</span>
+                    </div>
+                  </div>
+                </div>
+              </td>
+              <!-- ── Sisa Hari Cell (Group) ── -->
+              <td style="min-width:130px;padding:10px 12px;">
+                <!-- Collapsed Info -->
+                <div class="collapsed-info">
+                  <?php
+                    $first_item = $group[0]['rental'];
+                    $dueDate_first = new \DateTime(!empty($first_item['invoice_due_date']) ? $first_item['invoice_due_date'] : 'now');
+                    $today_first   = new \DateTime('today');
+                    $diff_first    = $today_first->diff($dueDate_first);
+                    $days_first    = $diff_first->invert ? -$diff_first->days : $diff_first->days;
+                    if ($days_first > 0) { $sisaket_first = $days_first . ' hari'; $sisa_color_first = $days_first <= 3 ? 'danger' : ($days_first <= 7 ? 'warning' : 'secondary'); }
+                    elseif ($days_first === 0) { $sisaket_first = 'Hari ini'; $sisa_color_first = 'danger'; }
+                    else { $sisaket_first = abs($days_first).' hari telat'; $sisa_color_first = 'danger'; }
+                  ?>
+                  <span class="badge badge-<?= $sisa_color_first ?>" style="font-size:10px;">
+                    <?= $sisaket_first ?>
+                  </span>
+                  <span style="font-size:9px;color:#64748b;margin-left:2px;font-weight:700;">(+<?= count($group) - 1 ?> lainnya)</span>
+                </div>
+                <!-- Expanded Info -->
+                <div class="expanded-info">
+                  <div class="d-flex flex-column">
+                    <?php foreach ($group as $idx => $item):
+                       $r_g = $item['rental'];
+                       $dueDate = new \DateTime(!empty($r_g['invoice_due_date']) ? $r_g['invoice_due_date'] : 'now');
+                       $today   = new \DateTime('today');
+                       $diff    = $today->diff($dueDate);
+                       $days    = $diff->invert ? -$diff->days : $diff->days;
+                       if ($days > 0) { $sisaket = $days . ' hari | ' . $dueDate->format('d/m/Y'); $sisa_color = $days <= 3 ? 'danger' : ($days <= 7 ? 'warning' : 'secondary'); }
+                       elseif ($days === 0) { $sisaket = 'Hari ini | ' . $dueDate->format('d/m/Y'); $sisa_color = 'danger'; }
+                       else { $sisaket = abs($days).' hari telat | ' . $dueDate->format('d/m/Y'); $sisa_color = 'danger'; }
+                    ?>
+                      <div class="group-item-row" style="gap:8px; justify-content: flex-start; align-items: center;">
+                        <span class="badge badge-<?= $sisa_color ?>" style="font-size:11px;" title="Unit #<?= $idx+1 ?>">
+                          <?= $sisaket ?>
+                        </span>
+                        <span style="font-family: monospace; font-size:11px; color:#94a3b8; font-weight:700; min-width: 24px; text-align: left; display: inline-block;">#<?= $idx+1 ?></span>
+                      </div>
+                    <?php endforeach; ?>
+                  </div>
+                </div>
+              </td>
+              <!-- ── Harga Cell (Group) ── -->
+              <td style="min-width:140px;padding:10px 12px;">
+                <!-- Collapsed Info -->
+                <div class="collapsed-info">
+                  <div style="font-weight:700;font-size:12px;">Rp <?= number_format($total_harga_g, 0, ',', '.') ?></div>
+                  <div style="font-size:9px;color:#999;margin-top:2px;">Total (<?= count($group) ?> sewa)</div>
+                </div>
+                <!-- Expanded Info -->
+                <div class="expanded-info">
+                  <div class="d-flex flex-column">
+                    <?php foreach ($group as $idx => $item):
+                      $r_g = $item['rental'];
+                      $lama_sewa_g = (int)($r_g['lama_sewa'] ?? 0);
+                      if ($lama_sewa_g <= 0 && !empty($r_g['invoice_date']) && !empty($r_g['invoice_due_date'])) {
+                          $d1 = new \DateTime($r_g['invoice_date']);
+                          $d2 = new \DateTime($r_g['invoice_due_date']);
+                          $lama_sewa_g = max(1, (int)$d1->diff($d2)->days);
+                      }
+                      $items_g = $db_rl->table('ci_rental_items')->where('rental_id', $r_g['rental_id'])->get()->getResultArray();
+                      $item_price = 0;
+                      foreach ($items_g as $it_g) {
+                          if (!empty($it_g['total_price']) && $it_g['total_price'] > 0) {
+                              $item_price += (int)$it_g['total_price'];
+                          } elseif (!empty($it_g['unit_price']) && $it_g['unit_price'] > 0) {
+                              $item_price += ($it_g['unit_price'] * ($it_g['quantity'] ?? 1) * $lama_sewa_g);
+                          }
+                      }
+                      if ($item_price <= 0) {
+                          $inv_g = $db_rl->table('ci_invoices')->where('rental_id', $r_g['rental_id'])->get()->getRow();
+                          if ($inv_g && $inv_g->grand_total > 0) $item_price = (int)$inv_g->grand_total;
+                      }
+                      if ($item_price <= 0 && !empty($r_g['harga_harian'])) {
+                          $item_price = (int)$r_g['harga_harian'] * max(1, (int)$r_g['lama_sewa']);
+                      }
+                    ?>
+                      <div class="group-item-row" style="flex-direction: column; align-items: flex-start; justify-content: center; line-height: 1.3;">
+                        <div style="font-weight:700;font-size:12px;color:#333;">Rp <?= number_format($item_price, 0, ',', '.') ?></div>
+                        <div style="font-size:10px;color:#999;margin-top:2px;"><?= $lama_sewa_g ?> hari</div>
+                      </div>
+                    <?php endforeach; ?>
+                  </div>
+                </div>
+              </td>
+              <!-- ── Kurir Cell (Group) ── -->
+              <td style="min-width:120px;padding:10px 12px;">
+                <!-- Collapsed Info -->
+                <div class="collapsed-info">
+                  <?php
+                    $first_item = $group[0]['rental'];
+                    $kurir_name_first = !empty($first_item['kurir_id']) && isset($couriers_map[(int)$first_item['kurir_id']]) ? $couriers_map[(int)$first_item['kurir_id']] : null;
+                  ?>
+                  <div class="d-flex align-items-center" style="gap:3px; font-size:10px;">
+
+                    <?php if ($kurir_name_first): ?>
+                      <span style="background:#f0fdf4;color:#16a34a;font-size:9px;padding:1px 4px;border-radius:99px;font-weight:600;">
+                        <?= esc($kurir_name_first) ?>
+                      </span>
+                    <?php endif; ?>
+                    <?php if (!empty($first_item['barcode'])): ?>
+                      <span style="font-family: monospace; font-size: 9px; font-weight: 700; color: #475569; background: #f1f5f9; padding: 1px 4px; border-radius: 4px; border: 1px dashed #cbd5e1;">
+                        <?= esc($first_item['barcode']) ?>
+                      </span>
+                    <?php else: ?>
+                      <span style="color:#cbd5e1;">—</span>
+                    <?php endif; ?>
+                    <span style="font-size:9px;color:#94a3b8;font-weight:700;margin-left:2px;">(+<?= count($group) - 1 ?>)</span>
+                  </div>
+                </div>
+                <!-- Expanded Info -->
+                <div class="expanded-info">
+                  <div class="d-flex flex-column">
+                    <?php foreach ($group as $idx => $item):
+                      $r_g = $item['rental'];
+                      $kurir_name = !empty($r_g['kurir_id']) && isset($couriers_map[(int)$r_g['kurir_id']]) ? $couriers_map[(int)$r_g['kurir_id']] : null;
+                    ?>
+                      <div class="group-item-row" style="flex-direction: column; align-items: flex-start; justify-content: center; gap: 3px;">
+                        <?php if ($kurir_name): ?>
+                          <span style="display:inline-flex;align-items:center;gap:5px;background:#f0fdf4;color:#16a34a;font-size:10px;padding:3px 8px;border-radius:99px;font-weight:600;">
+                            <i class="fas fa-motorcycle" style="font-size:9px;"></i><?= esc($kurir_name) ?>
+                          </span>
+                        <?php endif; ?>
+                        <?php if (!empty($r_g['barcode'])): ?>
+                          <span style="font-family: monospace; font-size: 11px; font-weight: 700; color: #475569; background: #f1f5f9; padding: 2px 6px; border-radius: 4px; border: 1px dashed #cbd5e1; display: inline-flex; align-items: center; gap: 4px;" title="Barcode Laptop">
+                            <i class="fas fa-barcode" style="font-size: 10px; color: #64748b;"></i><?= esc($r_g['barcode']) ?>
+                          </span>
+                        <?php endif; ?>
+                        <?php if (!$kurir_name && empty($r_g['barcode'])): ?>
+                          <span style="color:#cbd5e1;font-size:11px;">—</span>
+                        <?php endif; ?>
+                      </div>
+                    <?php endforeach; ?>
+                  </div>
+                </div>
+              </td>
+              <!-- ── Status Cell (Group) ── -->
+              <td style="min-width:160px;padding:10px 12px;">
+                <!-- Collapsed Info -->
+                <div class="collapsed-info">
+                  <?php
+                    $first_item = $group[0]['rental'];
+                    $bayar_first = $first_item['status_pembayaran'] ?? 'belum';
+                    $approve_first = $first_item['status_approve'] ?? '';
+                  ?>
+                  <div class="d-flex align-items-center" style="gap:4px;">
+
+                    <?php if ($bayar_first === 'sudah'): ?>
+                      <span class="status-box sb-success" title="Lunas" style="padding:2px 4px;font-size:9px;"><i class="feather icon-check-circle" style="font-size:10px;"></i></span>
+                    <?php else: ?>
+                      <span class="status-box sb-warning" title="Belum Bayar" style="padding:2px 4px;font-size:9px;"><i class="feather icon-clock" style="font-size:10px;"></i></span>
+                    <?php endif; ?>
+                    <?php if ($approve_first === 'approved' || $approve_first === 'disetujui'): ?>
+                      <span class="status-box sb-primary" title="Disetujui" style="padding:2px 4px;font-size:9px;"><i class="feather icon-user-check" style="font-size:10px;"></i></span>
+                    <?php endif; ?>
+                    <span style="font-size:9px;color:#94a3b8;font-weight:700;margin-left:2px;">(+<?= count($group) - 1 ?>)</span>
+                  </div>
+                </div>
+                <!-- Expanded Info -->
+                <div class="expanded-info">
+                  <div class="d-flex flex-column">
+                    <?php foreach ($group as $idx => $item):
+                      $r_g = $item['rental'];
+                      $bayar = $r_g['status_pembayaran'] ?? 'belum';
+                      $approve = $r_g['status_approve'] ?? '';
+
+                      $lama_sewa_g = (int)($r_g['lama_sewa'] ?? 0);
+                      if ($lama_sewa_g <= 0 && !empty($r_g['invoice_date']) && !empty($r_g['invoice_due_date'])) {
+                          $d1 = new \DateTime($r_g['invoice_date']);
+                          $d2 = new \DateTime($r_g['invoice_due_date']);
+                          $lama_sewa_g = max(1, (int)$d1->diff($d2)->days);
+                      }
+                      $items_g = $db_rl->table('ci_rental_items')->where('rental_id', $r_g['rental_id'])->get()->getResultArray();
+                      $item_price = 0;
+                      foreach ($items_g as $it_g) {
+                          if (!empty($it_g['total_price']) && $it_g['total_price'] > 0) {
+                              $item_price += (int)$it_g['total_price'];
+                          } elseif (!empty($it_g['unit_price']) && $it_g['unit_price'] > 0) {
+                              $item_price += ($it_g['unit_price'] * ($it_g['quantity'] ?? 1) * $lama_sewa_g);
+                          }
+                      }
+                      if ($item_price <= 0) {
+                          $inv_g = $db_rl->table('ci_invoices')->where('rental_id', $r_g['rental_id'])->get()->getRow();
+                          if ($inv_g && $inv_g->grand_total > 0) $item_price = (int)$inv_g->grand_total;
+                      }
+                      if ($item_price <= 0 && !empty($r_g['harga_harian'])) {
+                          $item_price = (int)$r_g['harga_harian'] * max(1, (int)$r_g['lama_sewa']);
+                      }
+                    ?>
+                      <div class="group-item-row" style="gap:6px; justify-content: flex-start;">
+                        <?php if ($bayar === 'sudah'): ?>
+                          <span class="status-box sb-success" title="Lunas"><i class="feather icon-check-circle"></i></span>
+                        <?php else: ?>
+                          <span class="status-box sb-warning" title="Belum Bayar"><i class="feather icon-clock"></i></span>
+                        <?php endif; ?>
+                        <?php if ($approve === 'approved' || $approve === 'disetujui'): ?>
+                          <span class="status-box sb-primary" title="Disetujui"><i class="feather icon-user-check"></i></span>
+                        <?php endif; ?>
+                        <?php if ($bayar === 'belum'): ?>
+                          <button class="btn-flip-pay"
+                            data-rental-id="<?= $r_g['rental_id'] ?>"
+                            data-invoice="<?= esc($r_g['invoice_number'] ?? '') ?>"
+                            data-nama="<?= esc($client_key) ?>"
+                            data-whatsapp="<?= esc($r_g['whatsapp'] ?? '') ?>"
+                            data-total="<?= $item_price ?>"
+                            data-renter-id="<?= $r_g['renter_id'] ?? '' ?>"
+                            title="Transfer via Flip"
+                            onclick="openFlipModal(this)">
+                            <i class="feather icon-credit-card" style="font-size:16px;"></i>
+                          </button>
+                        <?php endif; ?>
+                      </div>
+                    <?php endforeach; ?>
+                  </div>
+                </div>
+              </td>
+              <!-- ── Aksi Cell (Group) ── -->
+              <td style="min-width:100px;">
+                <!-- Collapsed Info -->
+                <div class="collapsed-info">
+                  <button class="btn btn-xs btn-light-primary" style="font-size:10px;padding:3px 6px;border-radius:4px;font-weight:700;" onclick="$(this).closest('tr').toggleClass('expanded'); $(this).closest('tr').find('.toggle-group-btn i').toggleClass('fa-chevron-down fa-chevron-up'); event.stopPropagation();">
+                    <i class="fas fa-chevron-down mr-1" style="font-size:9px;"></i> Lihat (<?= count($group) ?>)
+                  </button>
+                </div>
+                <!-- Expanded Info -->
+                <div class="expanded-info">
+                  <div class="d-flex flex-column">
+                    <?php foreach ($group as $idx => $item):
+                      $r_g = $item['rental'];
+                    ?>
+                      <div class="group-item-row" style="gap:4px; justify-content: flex-start;">
+                        <a href="<?= site_url('erp/rentals/detail/' . $r_g['rental_id']) ?>"
+                           style="width:32px;height:32px;border-radius:8px;background:#eff6ff;color:#2563eb;display:inline-flex;align-items:center;justify-content:center;border:1px solid #bfdbfe;" title="Detail">
+                          <i class="fas fa-eye"></i>
+                        </a>
+                        <?php if ($_canDel): ?>
+                        <button class="delete-rental btn btn-sm btn-light-danger" style="height:32px; width:32px; padding:0; display:inline-flex; align-items:center; justify-content:center;" data-id="<?= $r_g['rental_id'] ?>" title="Hapus">
+                          <i class="fas fa-trash-alt"></i>
+                        </button>
+                        <?php endif; ?>
+                      </div>
+                    <?php endforeach; ?>
+                  </div>
+                </div>
+              </td>
+            </tr>
+            <?php endif;
+            endforeach; ?>
                   <?php if (empty($rentals)): ?>
                   <tr><td colspan="4" class="text-center text-muted py-4">
                     <i class="fas fa-inbox fa-2x mb-2 d-block" style="opacity:.3"></i>
@@ -907,55 +1356,51 @@ $jaminan = $ConstantsModel
                   </tr>
                 </thead>
                 <tbody>
-            <?php foreach ($rentals_pending as $r): ?>
-<?php
-              $lama_sewa_x = (int)($r['lama_sewa'] ?? 0);
-              if ($lama_sewa_x <= 0 && !empty($r['invoice_date']) && !empty($r['invoice_due_date'])) {
-                  $d1 = new \DateTime($r['invoice_date']);
-                  $d2 = new \DateTime($r['invoice_due_date']);
-                  $lama_sewa_x = max(1, (int)$d1->diff($d2)->days);
-              }
-              if (!isset($db_rl)) $db_rl = \Config\Database::connect();
-              $items_x = $db_rl->table('ci_rental_items')->where('rental_id', $r['rental_id'])->get()->getResultArray();
-              $total_harga_x = 0;
-              foreach ($items_x as $it_x) {
-                  if (!empty($it_x['total_price']) && $it_x['total_price'] > 0) {
-                      $total_harga_x += (int)$it_x['total_price'];
-                  } elseif (!empty($it_x['unit_price']) && $it_x['unit_price'] > 0) {
-                      $total_harga_x += ($it_x['unit_price'] * ($it_x['quantity'] ?? 1) * $lama_sewa_x);
-                  }
-              }
-              if ($total_harga_x <= 0) {
-                  $inv_x = $db_rl->table('ci_invoices')->where('rental_id', $r['rental_id'])->get()->getRow();
-                  if ($inv_x && $inv_x->grand_total > 0) $total_harga_x = (int)$inv_x->grand_total;
-              }
-              if ($total_harga_x <= 0 && !empty($r['harga_harian'])) {
-                  $total_harga_x = (int)$r['harga_harian'] * max(1, (int)$r['lama_sewa']);
-              }
-              $cust_x_raw  = !empty($r['renter_id']) ? $UsersModel->find($r['renter_id']) : null;
-              $cust_x      = is_object($cust_x_raw) ? (array)$cust_x_raw : $cust_x_raw;
-              $fileName_x  = $r['file_ktp'] ?? '';
-              $ph_x        = base_url('assets/images/placeholder.png');
-              $avatar_x    = !empty($fileName_x) ? site_url('uploads/rentals/'.$fileName_x) : $ph_x;
-              if (!empty($r['nama_pribadi']))             { $cname = strtoupper(esc($r['nama_pribadi'])); }
-              elseif (!empty($r['nama_perusahaan']))      { $cname = strtoupper(esc($r['nama_perusahaan'])); }
-              elseif ($cust_x)                            { $cname = strtoupper(esc($cust_x['first_name'].' '.$cust_x['last_name'])); }
-              elseif (!empty($r['id_customer_native']))   { $cname = strtoupper(esc($r['id_customer_native'])); }
-              else                                        { $cname = '-'; }
-              $dueDate_x = new \DateTime(!empty($r['invoice_due_date']) ? $r['invoice_due_date'] : 'now');
-              $today_x   = new \DateTime('today');
-              $diff_x    = $today_x->diff($dueDate_x);
-              $days_x    = $diff_x->invert ? -$diff_x->days : $diff_x->days;
-              if ($days_x > 0) { $sisa_x='+'.$days_x.' hari | ' . $dueDate_x->format('d/m/Y'); $sisa_color_x = $days_x <= 3 ? 'danger' : ($days_x <= 7 ? 'warning' : 'secondary'); }
-              elseif ($days_x === 0) { $sisa_x='Hari ini | ' . $dueDate_x->format('d/m/Y'); $sisa_color_x = 'danger'; }
-              else { $sisa_x=abs($days_x).' hari telat | ' . $dueDate_x->format('d/m/Y'); $sisa_color_x = 'danger'; }
-              $bc='#333'; $bg='#f8f9fa';
-              $bayar_x   = $r['status_pembayaran'] ?? 'belum';
-              $denda_x   = $r['status_denda']      ?? 'no';
-              $approve_x = $r['status_approve']    ?? '';
-              $laptop_x  = (int)($r['total_laptop'] ?? 0);
-              $rak_x     = (int)($r['rak'] ?? 0);
-              $jenis_x   = $r['jenis_sewa'] ?? 'pribadi';
+            <?php foreach ($grouped_pending as $client_key => $group):
+              if (count($group) === 1):
+                $r = $group[0]['rental'];
+                $cname = $group[0]['client_name'];
+                $cust_x = $group[0]['cust'];
+
+                $lama_sewa_x = (int)($r['lama_sewa'] ?? 0);
+                if ($lama_sewa_x <= 0 && !empty($r['invoice_date']) && !empty($r['invoice_due_date'])) {
+                    $d1 = new \DateTime($r['invoice_date']);
+                    $d2 = new \DateTime($r['invoice_due_date']);
+                    $lama_sewa_x = max(1, (int)$d1->diff($d2)->days);
+                }
+                if (!isset($db_rl)) $db_rl = \Config\Database::connect();
+                $items_x = $db_rl->table('ci_rental_items')->where('rental_id', $r['rental_id'])->get()->getResultArray();
+                $total_harga_x = 0;
+                foreach ($items_x as $it_x) {
+                    if (!empty($it_x['total_price']) && $it_x['total_price'] > 0) {
+                        $total_harga_x += (int)$it_x['total_price'];
+                    } elseif (!empty($it_x['unit_price']) && $it_x['unit_price'] > 0) {
+                        $total_harga_x += ($it_x['unit_price'] * ($it_x['quantity'] ?? 1) * $lama_sewa_x);
+                    }
+                }
+                if ($total_harga_x <= 0) {
+                    $inv_x = $db_rl->table('ci_invoices')->where('rental_id', $r['rental_id'])->get()->getRow();
+                    if ($inv_x && $inv_x->grand_total > 0) $total_harga_x = (int)$inv_x->grand_total;
+                }
+                if ($total_harga_x <= 0 && !empty($r['harga_harian'])) {
+                    $total_harga_x = (int)$r['harga_harian'] * max(1, (int)$r['lama_sewa']);
+                }
+                $fileName_x  = $r['file_ktp'] ?? '';
+                $ph_x        = base_url('assets/images/placeholder.png');
+                $avatar_x    = !empty($fileName_x) ? site_url('uploads/rentals/'.$fileName_x) : $ph_x;
+                $dueDate_x = new \DateTime(!empty($r['invoice_due_date']) ? $r['invoice_due_date'] : 'now');
+                $today_x   = new \DateTime('today');
+                $diff_x    = $today_x->diff($dueDate_x);
+                $days_x    = $diff_x->invert ? -$diff_x->days : $diff_x->days;
+                if ($days_x > 0) { $sisa_x='+'.$days_x.' hari | ' . $dueDate_x->format('d/m/Y'); $sisa_color_x = $days_x <= 3 ? 'danger' : ($days_x <= 7 ? 'warning' : 'secondary'); }
+                elseif ($days_x === 0) { $sisa_x='Hari ini | ' . $dueDate_x->format('d/m/Y'); $sisa_color_x = 'danger'; }
+                else { $sisa_x=abs($days_x).' hari telat | ' . $dueDate_x->format('d/m/Y'); $sisa_color_x = 'danger'; }
+                $bayar_x   = $r['status_pembayaran'] ?? 'belum';
+                $denda_x   = $r['status_denda']      ?? 'no';
+                $approve_x = $r['status_approve']    ?? '';
+                $laptop_x  = (int)($r['total_laptop'] ?? 0);
+                $rak_x     = (int)($r['rak'] ?? 0);
+                $jenis_x   = $r['jenis_sewa'] ?? 'pribadi';
             ?>
             <tr style="vertical-align:middle;">
               <td style="min-width:200px;padding:8px 12px;">
@@ -984,7 +1429,6 @@ $jaminan = $ConstantsModel
                 <div style="font-weight:700;font-size:12px;">Rp <?= number_format($total_harga_x, 0, ',', '.') ?></div>
                 <div style="font-size:10px;color:#999;"><?= $lama_sewa_x ?> hari</div>
               </td>
-              <!-- ── Kurir Cell (Pending) ── -->
               <td style="min-width:120px;padding:8px 12px;">
                 <div class="d-flex flex-column" style="gap:4px; align-items: flex-start;">
                   <?php $kurir_name_x = !empty($r['kurir_id']) && isset($couriers_map[(int)$r['kurir_id']]) ? $couriers_map[(int)$r['kurir_id']] : null; ?>
@@ -1005,7 +1449,7 @@ $jaminan = $ConstantsModel
               </td>
               <td style="min-width:90px;">
                 <div>
-                  <?php if ($bayar_x === 'sudah'): ?>
+                  <?php if ($bayar_x === 'belum'): ?>
                   <button class="btn-flip-pay"
                     data-rental-id="<?= $r['rental_id'] ?>"
                     data-invoice="<?= esc($r['invoice_number'] ?? '') ?>"
@@ -1017,6 +1461,8 @@ $jaminan = $ConstantsModel
                     onclick="openFlipModal(this)">
                     <i class="feather icon-credit-card" style="font-size:16px;"></i>
                   </button>
+                  <?php else: ?>
+                    <span class="status-box sb-success" title="Lunas"><i class="feather icon-check-circle"></i></span>
                   <?php endif; ?>
                 </div>
               </td>
@@ -1034,7 +1480,335 @@ $jaminan = $ConstantsModel
                 </div>
               </td>
             </tr>
-            <?php endforeach; ?>
+            <?php else:
+              // Group rendering
+              $total_laptops = 0;
+              $total_harga_g = 0;
+              $jenis = 'pribadi';
+              $avatar = '';
+              $rak = 0;
+              $denda = 'no';
+
+              foreach ($group as $item) {
+                  $r_g = $item['rental'];
+                  $total_laptops += (int)($r_g['total_laptop'] ?? 0);
+                  if ($r_g['jenis_sewa'] === 'perusahaan') {
+                      $jenis = 'perusahaan';
+                  }
+                  if (empty($avatar) && !empty($r_g['file_ktp'])) {
+                      $avatar = site_url('uploads/rentals/' . $r_g['file_ktp']);
+                  }
+                  if ((int)($r_g['rak'] ?? 0) > 0) {
+                      $rak = (int)$r_g['rak'];
+                  }
+                  if (($r_g['status_denda'] ?? 'no') === 'yes') {
+                      $denda = 'yes';
+                  }
+
+                  $lama_sewa_g = (int)($r_g['lama_sewa'] ?? 0);
+                  if ($lama_sewa_g <= 0 && !empty($r_g['invoice_date']) && !empty($r_g['invoice_due_date'])) {
+                      $d1 = new \DateTime($r_g['invoice_date']);
+                      $d2 = new \DateTime($r_g['invoice_due_date']);
+                      $lama_sewa_g = max(1, (int)$d1->diff($d2)->days);
+                  }
+                  $items_g = $db_rl->table('ci_rental_items')->where('rental_id', $r_g['rental_id'])->get()->getResultArray();
+                  $item_price = 0;
+                  foreach ($items_g as $it_g) {
+                      if (!empty($it_g['total_price']) && $it_g['total_price'] > 0) {
+                          $item_price += (int)$it_g['total_price'];
+                      } elseif (!empty($it_g['unit_price']) && $it_g['unit_price'] > 0) {
+                          $item_price += ($it_g['unit_price'] * ($it_g['quantity'] ?? 1) * $lama_sewa_g);
+                      }
+                  }
+                  if ($item_price <= 0) {
+                      $inv_g = $db_rl->table('ci_invoices')->where('rental_id', $r_g['rental_id'])->get()->getRow();
+                      if ($inv_g && $inv_g->grand_total > 0) $item_price = (int)$inv_g->grand_total;
+                  }
+                  if ($item_price <= 0 && !empty($r_g['harga_harian'])) {
+                      $item_price = (int)$r_g['harga_harian'] * max(1, (int)$r_g['lama_sewa']);
+                  }
+                  $total_harga_g += $item_price;
+              }
+
+              if (empty($avatar)) {
+                  $avatar = base_url('assets/images/placeholder.png');
+              }
+
+              $jenisBg = $jenis === 'perusahaan' ? '#f0f9ff' : '#faf5ff';
+              $jenisColor = $jenis === 'perusahaan' ? '#0284c7' : '#7c3aed';
+              $jenisIcon  = $jenis === 'perusahaan' ? 'fa-building' : 'fa-user';
+            ?>
+            <tr class="group-row" style="vertical-align:middle; background-color: #faf5ff;">
+              <!-- ── Customer Cell (Group) ── -->
+              <td style="min-width:200px;padding:8px 12px;">
+                <div class="d-flex align-items-center" style="gap:10px;">
+                  <div style="position:relative;flex-shrink:0;">
+                    <img src="<?= $avatar ?>" onerror="this.src='<?= base_url('assets/images/placeholder.png') ?>'"
+                         style="width:40px;height:40px;border-radius:10px;object-fit:cover;">
+                    <?php if ($rak > 0): ?>
+                    <span style="position:absolute;bottom:-4px;right:-4px;background:#4680ff;color:#fff;font-size:9px;font-weight:700;border-radius:99px;padding:1px 4px;border:2px solid #fff;"><?= $rak ?></span>
+                    <?php endif; ?>
+                  </div>
+                  <div>
+                    <div style="font-weight:700;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:160px; display:inline-flex; align-items:center;">
+                      <?= $client_key ?>
+                      <span class="badge badge-primary ml-1" style="font-size:9px;">Grup</span>
+                      <button class="btn btn-xs btn-link toggle-group-btn" style="padding:0; margin-left:6px; color:#4680ff;" onclick="$(this).closest('tr').toggleClass('expanded'); $(this).find('i').toggleClass('fa-chevron-down fa-chevron-up'); event.stopPropagation();" title="Toggle Detail Unit">
+                        <i class="fas fa-chevron-down" style="font-size:10px;"></i>
+                      </button>
+                    </div>
+                    <div class="d-flex flex-wrap mt-1" style="gap:3px;align-items:center;">
+                      <span style="background:<?= $jenisBg ?>;color:<?= $jenisColor ?>;font-size:9px;padding:1px 7px;border-radius:99px;font-weight:600;letter-spacing:.3px;">
+                        <i class="fas <?= $jenisIcon ?>" style="font-size:8px;margin-right:2px;"></i><?= ucfirst($jenis) ?>
+                      </span>
+                      <?php if ($denda === 'yes'): ?>
+                      <span style="background:#fef2f2;color:#ef4444;font-size:9px;padding:1px 6px;border-radius:99px;font-weight:700;">⚠ Denda</span>
+                      <?php endif; ?>
+                      <span style="background:#e0f2fe;color:#0369a1;font-size:9px;padding:1px 6px;border-radius:99px;font-weight:600;">💻 <?= $total_laptops ?>u</span>
+                    </div>
+                  </div>
+                </div>
+              </td>
+              <!-- ── Sisa Hari Cell (Group) ── -->
+              <td style="min-width:110px;padding:8px 12px;">
+                <!-- Collapsed Info -->
+                <div class="collapsed-info">
+                  <?php
+                    $first_item = $group[0]['rental'];
+                    $dueDate_first = new \DateTime(!empty($first_item['invoice_due_date']) ? $first_item['invoice_due_date'] : 'now');
+                    $today_first   = new \DateTime('today');
+                    $diff_first    = $today_first->diff($dueDate_first);
+                    $days_first    = $diff_first->invert ? -$diff_first->days : $diff_first->days;
+                    if ($days_first > 0) { $sisaket_first = $days_first . ' hari'; $sisa_color_first = $days_first <= 3 ? 'danger' : ($days_first <= 7 ? 'warning' : 'secondary'); }
+                    elseif ($days_first === 0) { $sisaket_first = 'Hari ini'; $sisa_color_first = 'danger'; }
+                    else { $sisaket_first = abs($days_first).' hari telat'; $sisa_color_first = 'danger'; }
+                  ?>
+                  <span class="badge badge-<?= $sisa_color_first ?>" style="font-size:10px;">
+
+                  </span>
+                  <span style="font-size:9px;color:#64748b;margin-left:2px;font-weight:700;">(+<?= count($group) - 1 ?> lainnya)</span>
+                </div>
+                <!-- Expanded Info -->
+                <div class="expanded-info">
+                  <div class="d-flex flex-column">
+                    <?php foreach ($group as $idx => $item):
+                      $r_g = $item['rental'];
+                      $dueDate = new \DateTime(!empty($r_g['invoice_due_date']) ? $r_g['invoice_due_date'] : 'now');
+                      $today   = new \DateTime('today');
+                      $diff    = $today->diff($dueDate);
+                      $days    = $diff->invert ? -$diff->days : $diff->days;
+                      if ($days > 0) { $sisaket = $days . ' hari | ' . $dueDate->format('d/m/Y'); $sisa_color = $days <= 3 ? 'danger' : ($days <= 7 ? 'warning' : 'secondary'); }
+                      elseif ($days === 0) { $sisaket = 'Hari ini | ' . $dueDate->format('d/m/Y'); $sisa_color = 'danger'; }
+                      else { $sisaket = abs($days).' hari telat | ' . $dueDate->format('d/m/Y'); $sisa_color = 'danger'; }
+                    ?>
+                      <div class="group-item-row" style="gap:8px; justify-content: flex-start; align-items: center;">
+                        <span class="badge badge-<?= $sisa_color ?>" style="font-size:11px;" title="Unit #<?= $idx+1 ?>">
+                          <?= $sisaket ?>
+                        </span>
+                        <span style="font-family: monospace; font-size:11px; color:#94a3b8; font-weight:700; min-width: 24px; text-align: left; display: inline-block;">#<?= $idx+1 ?></span>
+                      </div>
+                    <?php endforeach; ?>
+                  </div>
+                </div>
+              </td>
+              <!-- ── Harga Cell (Group) ── -->
+              <td style="min-width:120px;padding:8px 12px;">
+                <!-- Collapsed Info -->
+                <div class="collapsed-info">
+                  <div style="font-weight:700;font-size:12px;">Rp <?= number_format($total_harga_g, 0, ',', '.') ?></div>
+                  <div style="font-size:9px;color:#999;margin-top:2px;">Total (<?= count($group) ?> sewa)</div>
+                </div>
+                <!-- Expanded Info -->
+                <div class="expanded-info">
+                  <div class="d-flex flex-column">
+                    <?php foreach ($group as $idx => $item):
+                      $r_g = $item['rental'];
+                      $lama_sewa_g = (int)($r_g['lama_sewa'] ?? 0);
+                      if ($lama_sewa_g <= 0 && !empty($r_g['invoice_date']) && !empty($r_g['invoice_due_date'])) {
+                          $d1 = new \DateTime($r_g['invoice_date']);
+                          $d2 = new \DateTime($r_g['invoice_due_date']);
+                          $lama_sewa_g = max(1, (int)$d1->diff($d2)->days);
+                      }
+                      $items_g = $db_rl->table('ci_rental_items')->where('rental_id', $r_g['rental_id'])->get()->getResultArray();
+                      $item_price = 0;
+                      foreach ($items_g as $it_g) {
+                          if (!empty($it_g['total_price']) && $it_g['total_price'] > 0) {
+                              $item_price += (int)$it_g['total_price'];
+                          } elseif (!empty($it_g['unit_price']) && $it_g['unit_price'] > 0) {
+                              $item_price += ($it_g['unit_price'] * ($it_g['quantity'] ?? 1) * $lama_sewa_g);
+                          }
+                      }
+                      if ($item_price <= 0) {
+                          $inv_g = $db_rl->table('ci_invoices')->where('rental_id', $r_g['rental_id'])->get()->getRow();
+                          if ($inv_g && $inv_g->grand_total > 0) $item_price = (int)$inv_g->grand_total;
+                      }
+                      if ($item_price <= 0 && !empty($r_g['harga_harian'])) {
+                          $item_price = (int)$r_g['harga_harian'] * max(1, (int)$r_g['lama_sewa']);
+                      }
+                    ?>
+                      <div class="group-item-row" style="flex-direction: column; align-items: flex-start; justify-content: center; line-height: 1.3;">
+                        <div style="font-weight:700;font-size:12px;color:#333;">Rp <?= number_format($item_price, 0, ',', '.') ?></div>
+                        <div style="font-size:10px;color:#999;margin-top:2px;"><?= $lama_sewa_g ?> hari</div>
+                      </div>
+                    <?php endforeach; ?>
+                  </div>
+                </div>
+              </td>
+              <!-- ── Kurir Cell (Group) ── -->
+              <td style="min-width:120px;padding:8px 12px;">
+                <!-- Collapsed Info -->
+                <div class="collapsed-info">
+                  <?php
+                    $first_item = $group[0]['rental'];
+                    $kurir_name_first = !empty($first_item['kurir_id']) && isset($couriers_map[(int)$first_item['kurir_id']]) ? $couriers_map[(int)$first_item['kurir_id']] : null;
+                  ?>
+                  <div class="d-flex align-items-center" style="gap:3px; font-size:10px;">
+
+                    <?php if ($kurir_name_first): ?>
+                      <span style="background:#f0fdf4;color:#16a34a;font-size:9px;padding:1px 4px;border-radius:99px;font-weight:600;">
+                        <?= esc($kurir_name_first) ?>
+                      </span>
+                    <?php endif; ?>
+                    <?php if (!empty($first_item['barcode'])): ?>
+                      <span style="font-family: monospace; font-size: 9px; font-weight: 700; color: #475569; background: #f1f5f9; padding: 1px 4px; border-radius: 4px; border: 1px dashed #cbd5e1;">
+                        <?= esc($first_item['barcode']) ?>
+                      </span>
+                    <?php else: ?>
+                      <span style="color:#cbd5e1;">—</span>
+                    <?php endif; ?>
+                    <span style="font-size:9px;color:#94a3b8;font-weight:700;margin-left:2px;">(+<?= count($group) - 1 ?>)</span>
+                  </div>
+                </div>
+                <!-- Expanded Info -->
+                <div class="expanded-info">
+                  <div class="d-flex flex-column">
+                    <?php foreach ($group as $idx => $item):
+                      $r_g = $item['rental'];
+                      $kurir_name = !empty($r_g['kurir_id']) && isset($couriers_map[(int)$r_g['kurir_id']]) ? $couriers_map[(int)$r_g['kurir_id']] : null;
+                    ?>
+                      <div class="group-item-row" style="flex-direction: column; align-items: flex-start; justify-content: center; gap: 3px;">
+                        <?php if ($kurir_name): ?>
+                          <span style="display:inline-flex;align-items:center;gap:5px;background:#f0fdf4;color:#16a34a;font-size:10px;padding:3px 8px;border-radius:99px;font-weight:600;">
+                            <i class="fas fa-motorcycle" style="font-size:9px;"></i><?= esc($kurir_name) ?>
+                          </span>
+                        <?php endif; ?>
+                        <?php if (!empty($r_g['barcode'])): ?>
+                          <span style="font-family: monospace; font-size: 11px; font-weight: 700; color: #475569; background: #f1f5f9; padding: 2px 6px; border-radius: 4px; border: 1px dashed #cbd5e1; display: inline-flex; align-items: center; gap: 4px;" title="Barcode Laptop">
+                            <i class="fas fa-barcode" style="font-size: 10px; color: #64748b;"></i><?= esc($r_g['barcode']) ?>
+                          </span>
+                        <?php endif; ?>
+                        <?php if (!$kurir_name && empty($r_g['barcode'])): ?>
+                          <span style="color:#cbd5e1;font-size:11px;">—</span>
+                        <?php endif; ?>
+                      </div>
+                    <?php endforeach; ?>
+                  </div>
+                </div>
+              </td>
+              <!-- ── Status Cell (Group) ── -->
+              <td style="min-width:90px;padding:8px 12px;">
+                <!-- Collapsed Info -->
+                <div class="collapsed-info">
+                  <?php
+                    $first_item = $group[0]['rental'];
+                    $bayar_first = $first_item['status_pembayaran'] ?? 'belum';
+                  ?>
+                  <div class="d-flex align-items-center" style="gap:4px;">
+
+                    <?php if ($bayar_first === 'sudah'): ?>
+                      <span class="status-box sb-success" title="Lunas" style="padding:2px 4px;font-size:9px;"><i class="feather icon-check-circle" style="font-size:10px;"></i></span>
+                    <?php else: ?>
+                      <span class="status-box sb-warning" title="Belum Bayar" style="padding:2px 4px;font-size:9px;"><i class="feather icon-clock" style="font-size:10px;"></i></span>
+                    <?php endif; ?>
+                    <span style="font-size:9px;color:#94a3b8;font-weight:700;margin-left:2px;">(+<?= count($group) - 1 ?>)</span>
+                  </div>
+                </div>
+                <!-- Expanded Info -->
+                <div class="expanded-info">
+                  <div class="d-flex flex-column">
+                    <?php foreach ($group as $idx => $item):
+                      $r_g = $item['rental'];
+                      $bayar = $r_g['status_pembayaran'] ?? 'belum';
+
+                      $lama_sewa_g = (int)($r_g['lama_sewa'] ?? 0);
+                      if ($lama_sewa_g <= 0 && !empty($r_g['invoice_date']) && !empty($r_g['invoice_due_date'])) {
+                          $d1 = new \DateTime($r_g['invoice_date']);
+                          $d2 = new \DateTime($r_g['invoice_due_date']);
+                          $lama_sewa_g = max(1, (int)$d1->diff($d2)->days);
+                      }
+                      $items_g = $db_rl->table('ci_rental_items')->where('rental_id', $r_g['rental_id'])->get()->getResultArray();
+                      $item_price = 0;
+                      foreach ($items_g as $it_g) {
+                          if (!empty($it_g['total_price']) && $it_g['total_price'] > 0) {
+                              $item_price += (int)$it_g['total_price'];
+                          } elseif (!empty($it_g['unit_price']) && $it_g['unit_price'] > 0) {
+                              $item_price += ($it_g['unit_price'] * ($it_g['quantity'] ?? 1) * $lama_sewa_g);
+                          }
+                      }
+                      if ($item_price <= 0) {
+                          $inv_g = $db_rl->table('ci_invoices')->where('rental_id', $r_g['rental_id'])->get()->getRow();
+                          if ($inv_g && $inv_g->grand_total > 0) $item_price = (int)$inv_g->grand_total;
+                      }
+                      if ($item_price <= 0 && !empty($r_g['harga_harian'])) {
+                          $item_price = (int)$r_g['harga_harian'] * max(1, (int)$r_g['lama_sewa']);
+                      }
+                    ?>
+                      <div class="group-item-row" style="gap:6px; justify-content: flex-start;">
+                        <?php if ($bayar === 'sudah'): ?>
+                          <span class="status-box sb-success" title="Lunas"><i class="feather icon-check-circle"></i></span>
+                        <?php else: ?>
+                          <span class="status-box sb-warning" title="Belum Bayar"><i class="feather icon-clock"></i></span>
+                        <?php endif; ?>
+                        <?php if ($bayar === 'belum'): ?>
+                          <button class="btn-flip-pay"
+                            data-rental-id="<?= $r_g['rental_id'] ?>"
+                            data-invoice="<?= esc($r_g['invoice_number'] ?? '') ?>"
+                            data-nama="<?= esc($client_key) ?>"
+                            data-whatsapp="<?= esc($r_g['whatsapp'] ?? '') ?>"
+                            data-total="<?= $item_price ?>"
+                            data-renter-id="<?= $r_g['renter_id'] ?? '' ?>"
+                            title="Transfer via Flip"
+                            onclick="openFlipModal(this)">
+                            <i class="feather icon-credit-card" style="font-size:16px;"></i>
+                          </button>
+                        <?php endif; ?>
+                      </div>
+                    <?php endforeach; ?>
+                  </div>
+                </div>
+              </td>
+              <!-- ── Aksi Cell (Group) ── -->
+              <td style="min-width:80px;">
+                <!-- Collapsed Info -->
+                <div class="collapsed-info">
+                  <button class="btn btn-xs btn-light-primary" style="font-size:10px;padding:3px 6px;border-radius:4px;font-weight:700;" onclick="$(this).closest('tr').toggleClass('expanded'); $(this).closest('tr').find('.toggle-group-btn i').toggleClass('fa-chevron-down fa-chevron-up'); event.stopPropagation();">
+                    <i class="fas fa-chevron-down mr-1" style="font-size:9px;"></i> Lihat (<?= count($group) ?>)
+                  </button>
+                </div>
+                <!-- Expanded Info -->
+                <div class="expanded-info">
+                  <div class="d-flex flex-column">
+                    <?php foreach ($group as $idx => $item):
+                      $r_g = $item['rental'];
+                    ?>
+                      <div class="group-item-row" style="gap:4px; justify-content: flex-start;">
+                        <a href="<?= site_url('erp/rentals/detail/' . $r_g['rental_id']) ?>"
+                           style="width:32px;height:32px;border-radius:8px;background:#eff6ff;color:#2563eb;display:inline-flex;align-items:center;justify-content:center;border:1px solid #bfdbfe;" title="Detail">
+                          <i class="fas fa-eye"></i>
+                        </a>
+                        <?php if ($_canDel): ?>
+                        <button class="delete-rental btn btn-sm btn-light-danger" style="height:32px; width:32px; padding:0; display:inline-flex; align-items:center; justify-content:center;" data-id="<?= $r_g['rental_id'] ?>" title="Hapus">
+                          <i class="fas fa-trash-alt"></i>
+                        </button>
+                        <?php endif; ?>
+                      </div>
+                    <?php endforeach; ?>
+                  </div>
+                </div>
+              </td>
+            </tr>
+            <?php endif;
+            endforeach; ?>
             </tbody>
               </table>
             </div>
@@ -1057,53 +1831,52 @@ $jaminan = $ConstantsModel
                 </thead>
                 <tbody>
 
-            <?php foreach ($rentals_masalah as $r):
-              $lama_sewa_m = (int)($r['lama_sewa'] ?? 0);
-              if ($lama_sewa_m <= 0 && !empty($r['invoice_date']) && !empty($r['invoice_due_date'])) {
-                  $d1 = new \DateTime($r['invoice_date']);
-                  $d2 = new \DateTime($r['invoice_due_date']);
-                  $lama_sewa_m = max(1, (int)$d1->diff($d2)->days);
-              }
-              if (!isset($db_rl)) $db_rl = \Config\Database::connect();
-              $items_m = $db_rl->table('ci_rental_items')->where('rental_id', $r['rental_id'])->get()->getResultArray();
-              $total_harga_m = 0;
-              foreach ($items_m as $it_m) {
-                  if (!empty($it_m['total_price']) && $it_m['total_price'] > 0) {
-                      $total_harga_m += (int)$it_m['total_price'];
-                  } elseif (!empty($it_m['unit_price']) && $it_m['unit_price'] > 0) {
-                      $total_harga_m += ($it_m['unit_price'] * ($it_m['quantity'] ?? 1) * $lama_sewa_m);
-                  }
-              }
-              if ($total_harga_m <= 0) {
-                  $inv_m = $db_rl->table('ci_invoices')->where('rental_id', $r['rental_id'])->get()->getRow();
-                  if ($inv_m && $inv_m->grand_total > 0) $total_harga_m = (int)$inv_m->grand_total;
-              }
-              if ($total_harga_m <= 0 && !empty($r['harga_harian'])) {
-                  $total_harga_m = (int)$r['harga_harian'] * max(1, (int)$r['lama_sewa']);
-              }
-              $cust_raw  = !empty($r['renter_id']) ? $UsersModel->find($r['renter_id']) : null;
-              $cust      = is_object($cust_raw) ? (array)$cust_raw : $cust_raw;
-              $fileName  = $r['file_ktp'] ?? '';
-              $placeholder = base_url('assets/images/placeholder.png');
-              if (!empty($r['nama_pribadi']))     { $client_name = strtoupper(esc($r['nama_pribadi'])); }
-              elseif (!empty($r['nama_perusahaan']))  { $client_name = strtoupper(esc($r['nama_perusahaan'])); }
-              elseif ($cust)                          { $client_name = strtoupper(esc($cust['first_name'] . ' ' . $cust['last_name'])); }
-              elseif (!empty($r['id_customer_native'])){ $client_name = strtoupper(esc($r['id_customer_native'])); }
-              else                                    { $client_name = '-'; }
-              $dueDate = new \DateTime(!empty($r['invoice_due_date']) ? $r['invoice_due_date'] : 'now');
-              $today   = new \DateTime('today');
-              $diff    = $today->diff($dueDate);
-              $days    = $diff->invert ? -$diff->days : $diff->days;
-              if ($days > 0) { $sisaket = $days . ' hari | ' . $dueDate->format('d/m/Y'); }
-              elseif ($days === 0) { $sisaket = 'Hari ini | ' . $dueDate->format('d/m/Y'); }
-              else { $sisaket = 'Telat '.abs($days).' hari | ' . $dueDate->format('d/m/Y'); }
-              $boxColor = '#333'; $boxBg = '#f8f9fa';
-              $bayar   = $r['status_pembayaran'] ?? 'belum';
-              $rak     = (int)($r['rak'] ?? 0);
-              $approve = $r['status_approve'] ?? '';
-              $denda   = $r['status_denda'] ?? 'no';
-              $laptop  = (int)($r['total_laptop'] ?? 0);
-              $avatar  = !empty($fileName) ? site_url('uploads/rentals/' . $fileName) : $placeholder;
+            <?php foreach ($grouped_masalah as $client_key => $group):
+              if (count($group) === 1):
+                $r = $group[0]['rental'];
+                $client_name = $group[0]['client_name'];
+                $cust = $group[0]['cust'];
+
+                $lama_sewa_m = (int)($r['lama_sewa'] ?? 0);
+                if ($lama_sewa_m <= 0 && !empty($r['invoice_date']) && !empty($r['invoice_due_date'])) {
+                    $d1 = new \DateTime($r['invoice_date']);
+                    $d2 = new \DateTime($r['invoice_due_date']);
+                    $lama_sewa_m = max(1, (int)$d1->diff($d2)->days);
+                }
+                if (!isset($db_rl)) $db_rl = \Config\Database::connect();
+                $items_m = $db_rl->table('ci_rental_items')->where('rental_id', $r['rental_id'])->get()->getResultArray();
+                $total_harga_m = 0;
+                foreach ($items_m as $it_m) {
+                    if (!empty($it_m['total_price']) && $it_m['total_price'] > 0) {
+                        $total_harga_m += (int)$it_m['total_price'];
+                    } elseif (!empty($it_m['unit_price']) && $it_m['unit_price'] > 0) {
+                        $total_harga_m += ($it_m['unit_price'] * ($it_m['quantity'] ?? 1) * $lama_sewa_m);
+                    }
+                }
+                if ($total_harga_m <= 0) {
+                    $inv_m = $db_rl->table('ci_invoices')->where('rental_id', $r['rental_id'])->get()->getRow();
+                    if ($inv_m && $inv_m->grand_total > 0) $total_harga_m = (int)$inv_m->grand_total;
+                }
+                if ($total_harga_m <= 0 && !empty($r['harga_harian'])) {
+                    $total_harga_m = (int)$r['harga_harian'] * max(1, (int)$r['lama_sewa']);
+                }
+                $fileName  = $r['file_ktp'] ?? '';
+                $placeholder = base_url('assets/images/placeholder.png');
+                $dueDate = new \DateTime(!empty($r['invoice_due_date']) ? $r['invoice_due_date'] : 'now');
+                $today   = new \DateTime('today');
+                $diff    = $today->diff($dueDate);
+                $days    = $diff->invert ? -$diff->days : $diff->days;
+                if ($days > 0) { $sisaket = $days . ' hari | ' . $dueDate->format('d/m/Y'); }
+                elseif ($days === 0) { $sisaket = 'Hari ini | ' . $dueDate->format('d/m/Y'); }
+                else { $sisaket = 'Telat '.abs($days).' hari | ' . $dueDate->format('d/m/Y'); }
+                $sisa_color = $days > 7 ? 'secondary' : ($days > 3 ? 'warning' : 'danger');
+                $boxColor = '#333'; $boxBg = '#f8f9fa';
+                $bayar   = $r['status_pembayaran'] ?? 'belum';
+                $rak     = (int)($r['rak'] ?? 0);
+                $approve = $r['status_approve'] ?? '';
+                $denda   = $r['status_denda'] ?? 'no';
+                $laptop  = (int)($r['total_laptop'] ?? 0);
+                $avatar  = !empty($fileName) ? site_url('uploads/rentals/' . $fileName) : $placeholder;
             ?>
             <tr style="vertical-align:middle;">
               <td style="min-width:220px;">
@@ -1131,7 +1904,6 @@ $jaminan = $ConstantsModel
                 <div style="font-weight:700;font-size:12px;">Rp <?= number_format($total_harga_m, 0, ',', '.') ?></div>
                 <div style="font-size:10px;color:#999;margin-top:2px;"><?= $lama_sewa_m ?> hari</div>
               </td>
-              <!-- ── Kurir Cell (Masalah) ── -->
               <td style="min-width:120px;padding:10px 12px;">
                 <div class="d-flex flex-column" style="gap:4px; align-items: flex-start;">
                   <?php $kurir_name_m = !empty($r['kurir_id']) && isset($couriers_map[(int)$r['kurir_id']]) ? $couriers_map[(int)$r['kurir_id']] : null; ?>
@@ -1161,7 +1933,7 @@ $jaminan = $ConstantsModel
                     data-invoice="<?= esc($r['invoice_number'] ?? '') ?>"
                     data-nama="<?= esc($client_name ?? '') ?>"
                     data-whatsapp="<?= esc($r['whatsapp'] ?? '') ?>"
-                    data-total="<?= $total_harga_r ?? 0 ?>"
+                    data-total="<?= $total_harga_m ?>"
                     data-renter-id="<?= $r['renter_id'] ?? '' ?>"
                     title="Transfer via Flip"
                     onclick="openFlipModal(this)">
@@ -1187,7 +1959,340 @@ $jaminan = $ConstantsModel
                 </div>
               </td>
             </tr>
-            <?php endforeach; ?>
+            <?php else:
+              // Group rendering
+              $total_laptops = 0;
+              $total_harga_g = 0;
+              $jenis = 'pribadi';
+              $avatar = '';
+              $rak = 0;
+              $denda = 'no';
+
+              foreach ($group as $item) {
+                  $r_g = $item['rental'];
+                  $total_laptops += (int)($r_g['total_laptop'] ?? 0);
+                  if ($r_g['jenis_sewa'] === 'perusahaan') {
+                      $jenis = 'perusahaan';
+                  }
+                  if (empty($avatar) && !empty($r_g['file_ktp'])) {
+                      $avatar = site_url('uploads/rentals/' . $r_g['file_ktp']);
+                  }
+                  if ((int)($r_g['rak'] ?? 0) > 0) {
+                      $rak = (int)$r_g['rak'];
+                  }
+                  if (($r_g['status_denda'] ?? 'no') === 'yes') {
+                      $denda = 'yes';
+                  }
+
+                  $lama_sewa_g = (int)($r_g['lama_sewa'] ?? 0);
+                  if ($lama_sewa_g <= 0 && !empty($r_g['invoice_date']) && !empty($r_g['invoice_due_date'])) {
+                      $d1 = new \DateTime($r_g['invoice_date']);
+                      $d2 = new \DateTime($r_g['invoice_due_date']);
+                      $lama_sewa_g = max(1, (int)$d1->diff($d2)->days);
+                  }
+                  $items_g = $db_rl->table('ci_rental_items')->where('rental_id', $r_g['rental_id'])->get()->getResultArray();
+                  $item_price = 0;
+                  foreach ($items_g as $it_g) {
+                      if (!empty($it_g['total_price']) && $it_g['total_price'] > 0) {
+                          $item_price += (int)$it_g['total_price'];
+                      } elseif (!empty($it_g['unit_price']) && $it_g['unit_price'] > 0) {
+                          $item_price += ($it_g['unit_price'] * ($it_g['quantity'] ?? 1) * $lama_sewa_g);
+                      }
+                  }
+                  if ($item_price <= 0) {
+                      $inv_g = $db_rl->table('ci_invoices')->where('rental_id', $r_g['rental_id'])->get()->getRow();
+                      if ($inv_g && $inv_g->grand_total > 0) $item_price = (int)$inv_g->grand_total;
+                  }
+                  if ($item_price <= 0 && !empty($r_g['harga_harian'])) {
+                      $item_price = (int)$r_g['harga_harian'] * max(1, (int)$r_g['lama_sewa']);
+                  }
+                  $total_harga_g += $item_price;
+              }
+
+              if (empty($avatar)) {
+                  $avatar = base_url('assets/images/placeholder.png');
+              }
+
+              $jenisBg = $jenis === 'perusahaan' ? '#f0f9ff' : '#faf5ff';
+              $jenisColor = $jenis === 'perusahaan' ? '#0284c7' : '#7c3aed';
+              $jenisIcon  = $jenis === 'perusahaan' ? 'fa-building' : 'fa-user';
+            ?>
+            <tr class="group-row" style="vertical-align:middle; background-color: #faf5ff;">
+              <!-- ── Customer Cell (Group) ── -->
+              <td style="min-width:220px;padding:10px 12px;">
+                <div class="d-flex align-items-center" style="gap:10px;">
+                  <div style="position:relative;flex-shrink:0;">
+                    <img src="<?= $avatar ?>" onerror="this.src='<?= base_url('assets/images/placeholder.png') ?>'"
+                         style="width:42px;height:42px;border-radius:50%;object-fit:cover;border:2px solid #e9ecef;">
+                    <?php if ($rak > 0): ?>
+                    <span style="position:absolute;bottom:-4px;right:-4px;background:#4680ff;color:#fff;font-size:10px;font-weight:700;border-radius:99px;padding:1px 5px;border:2px solid #fff;line-height:1.4;"><?= $rak ?></span>
+                    <?php endif; ?>
+                  </div>
+                  <div style="min-width:0;flex:1;">
+                    <div style="font-weight:700;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:160px; display:inline-flex; align-items:center;">
+                      <?= $client_key ?>
+                      <span class="badge badge-primary ml-1" style="font-size:9px;">Grup</span>
+                      <button class="btn btn-xs btn-link toggle-group-btn" style="padding:0; margin-left:6px; color:#4680ff;" onclick="$(this).closest('tr').toggleClass('expanded'); $(this).find('i').toggleClass('fa-chevron-down fa-chevron-up'); event.stopPropagation();" title="Toggle Detail Unit">
+                        <i class="fas fa-chevron-down" style="font-size:10px;"></i>
+                      </button>
+                    </div>
+                    <div class="d-flex flex-wrap mt-1" style="gap:3px;align-items:center;">
+                      <span style="background:<?= $jenisBg ?>;color:<?= $jenisColor ?>;font-size:9px;padding:1px 7px;border-radius:99px;font-weight:600;letter-spacing:.3px;">
+                        <i class="fas <?= $jenisIcon ?>" style="font-size:8px;margin-right:2px;"></i><?= ucfirst($jenis) ?>
+                      </span>
+                      <?php if ($denda === 'yes'): ?>
+                      <span style="background:#fef2f2;color:#ef4444;font-size:10px;padding:1px 6px;border-radius:99px;font-weight:600;">⚠ Denda</span>
+                      <?php endif; ?>
+                      <span style="              <!-- ── Sisa Hari Cell (Group) ── -->
+              <td style="min-width:110px;padding:10px 12px;">
+                <!-- Collapsed Info -->
+                <div class="collapsed-info">
+                  <?php
+                    $first_item = $group[0]['rental'];
+                    $dueDate_first = new \DateTime(!empty($first_item['invoice_due_date']) ? $first_item['invoice_due_date'] : 'now');
+                    $today_first   = new \DateTime('today');
+                    $diff_first    = $today_first->diff($dueDate_first);
+                    $days_first    = $diff_first->invert ? -$diff_first->days : $diff_first->days;
+                    if ($days_first > 0) { $sisaket_first = $days_first . ' hari'; }
+                    elseif ($days_first === 0) { $sisaket_first = 'Hari ini'; }
+                    else { $sisaket_first = abs($days_first).' hari telat'; }
+                    $sisa_color_first = $days_first > 7 ? 'secondary' : ($days_first > 3 ? 'warning' : 'danger');
+                  ?>
+                  <span class="badge badge-<?= $sisa_color_first ?>" style="font-size:10px;">
+
+                  </span>
+                  <span style="font-size:9px;color:#64748b;margin-left:2px;font-weight:700;">(+<?= count($group) - 1 ?> lainnya)</span>
+                </div>
+                <!-- Expanded Info -->
+                <div class="expanded-info">
+                  <div class="d-flex flex-column">
+                    <?php foreach ($group as $idx => $item):
+                      $r_g = $item['rental'];
+                      $dueDate = new \DateTime(!empty($r_g['invoice_due_date']) ? $r_g['invoice_due_date'] : 'now');
+                      $today   = new \DateTime('today');
+                      $diff    = $today->diff($dueDate);
+                      $days    = $diff->invert ? -$diff->days : $diff->days;
+                      if ($days > 0) { $sisaket = $days . ' hari | ' . $dueDate->format('d/m/Y'); }
+                      elseif ($days === 0) { $sisaket = 'Hari ini | ' . $dueDate->format('d/m/Y'); }
+                      else { $sisaket = abs($days).' hari telat | ' . $dueDate->format('d/m/Y'); }
+                      $sisa_color = $days > 7 ? 'secondary' : ($days > 3 ? 'warning' : 'danger');
+                    ?>
+                      <div class="group-item-row" style="gap:8px; justify-content: flex-start; align-items: center;">
+                        <span class="badge badge-<?= $sisa_color ?>" style="font-size:11px;" title="Unit #<?= $idx+1 ?>">
+                          <?= $sisaket ?>
+                        </span>
+                        <span style="font-family: monospace; font-size:11px; color:#94a3b8; font-weight:700; min-width: 24px; text-align: left; display: inline-block;">#<?= $idx+1 ?></span>
+                      </div>
+                    <?php endforeach; ?>
+                  </div>
+                </div>
+              </td>
+              <!-- ── Harga Cell (Group) ── -->
+              <td style="min-width:140px;padding:10px 12px;">
+                <!-- Collapsed Info -->
+                <div class="collapsed-info">
+                  <div style="font-weight:700;font-size:12px;">Rp <?= number_format($total_harga_g, 0, ',', '.') ?></div>
+                  <div style="font-size:9px;color:#999;margin-top:2px;">Total (<?= count($group) ?> sewa)</div>
+                </div>
+                <!-- Expanded Info -->
+                <div class="expanded-info">
+                  <div class="d-flex flex-column">
+                    <?php foreach ($group as $idx => $item):
+                      $r_g = $item['rental'];
+                      $lama_sewa_g = (int)($r_g['lama_sewa'] ?? 0);
+                      if ($lama_sewa_g <= 0 && !empty($r_g['invoice_date']) && !empty($r_g['invoice_due_date'])) {
+                          $d1 = new \DateTime($r_g['invoice_date']);
+                          $d2 = new \DateTime($r_g['invoice_due_date']);
+                          $lama_sewa_g = max(1, (int)$d1->diff($d2)->days);
+                      }
+                      $items_g = $db_rl->table('ci_rental_items')->where('rental_id', $r_g['rental_id'])->get()->getResultArray();
+                      $item_price = 0;
+                      foreach ($items_g as $it_g) {
+                          if (!empty($it_g['total_price']) && $it_g['total_price'] > 0) {
+                              $item_price += (int)$it_g['total_price'];
+                          } elseif (!empty($it_g['unit_price']) && $it_g['unit_price'] > 0) {
+                              $item_price += ($it_g['unit_price'] * ($it_g['quantity'] ?? 1) * $lama_sewa_g);
+                          }
+                      }
+                      if ($item_price <= 0) {
+                          $inv_g = $db_rl->table('ci_invoices')->where('rental_id', $r_g['rental_id'])->get()->getRow();
+                          if ($inv_g && $inv_g->grand_total > 0) $item_price = (int)$inv_g->grand_total;
+                      }
+                      if ($item_price <= 0 && !empty($r_g['harga_harian'])) {
+                          $item_price = (int)$r_g['harga_harian'] * max(1, (int)$r_g['lama_sewa']);
+                      }
+                    ?>
+                      <div class="group-item-row" style="flex-direction: column; align-items: flex-start; justify-content: center; line-height: 1.3;">
+                        <div style="font-weight:700;font-size:12px;color:#333;">Rp <?= number_format($item_price, 0, ',', '.') ?></div>
+                        <div style="font-size:10px;color:#999;margin-top:2px;"><?= $lama_sewa_g ?> hari</div>
+                      </div>
+                    <?php endforeach; ?>
+                  </div>
+                </div>
+              </td>
+              <!-- ── Kurir Cell (Group) ── -->
+              <td style="min-width:120px;padding:10px 12px;">
+                <!-- Collapsed Info -->
+                <div class="collapsed-info">
+                  <?php
+                    $first_item = $group[0]['rental'];
+                    $kurir_name_first = !empty($first_item['kurir_id']) && isset($couriers_map[(int)$first_item['kurir_id']]) ? $couriers_map[(int)$first_item['kurir_id']] : null;
+                  ?>
+                  <div class="d-flex align-items-center" style="gap:3px; font-size:10px;">
+
+                    <?php if ($kurir_name_first): ?>
+                      <span style="background:#f0fdf4;color:#16a34a;font-size:9px;padding:1px 4px;border-radius:99px;font-weight:600;">
+                        <?= esc($kurir_name_first) ?>
+                      </span>
+                    <?php endif; ?>
+                    <?php if (!empty($first_item['barcode'])): ?>
+                      <span style="font-family: monospace; font-size: 9px; font-weight: 700; color: #475569; background: #f1f5f9; padding: 1px 4px; border-radius: 4px; border: 1px dashed #cbd5e1;">
+                        <?= esc($first_item['barcode']) ?>
+                      </span>
+                    <?php else: ?>
+                      <span style="color:#cbd5e1;">—</span>
+                    <?php endif; ?>
+                    <span style="font-size:9px;color:#94a3b8;font-weight:700;margin-left:2px;">(+<?= count($group) - 1 ?>)</span>
+                  </div>
+                </div>
+                <!-- Expanded Info -->
+                <div class="expanded-info">
+                  <div class="d-flex flex-column">
+                    <?php foreach ($group as $idx => $item):
+                      $r_g = $item['rental'];
+                      $kurir_name = !empty($r_g['kurir_id']) && isset($couriers_map[(int)$r_g['kurir_id']]) ? $couriers_map[(int)$r_g['kurir_id']] : null;
+                    ?>
+                      <div class="group-item-row" style="flex-direction: column; align-items: flex-start; justify-content: center; gap: 3px;">
+                        <?php if ($kurir_name): ?>
+                          <span style="display:inline-flex;align-items:center;gap:5px;background:#f0fdf4;color:#16a34a;font-size:10px;padding:3px 8px;border-radius:99px;font-weight:600;">
+                            <i class="fas fa-motorcycle" style="font-size:9px;"></i><?= esc($kurir_name) ?>
+                          </span>
+                        <?php endif; ?>
+                        <?php if (!empty($r_g['barcode'])): ?>
+                          <span style="font-family: monospace; font-size: 11px; font-weight: 700; color: #475569; background: #f1f5f9; padding: 2px 6px; border-radius: 4px; border: 1px dashed #cbd5e1; display: inline-flex; align-items: center; gap: 4px;" title="Barcode Laptop">
+                            <i class="fas fa-barcode" style="font-size: 10px; color: #64748b;"></i><?= esc($r_g['barcode']) ?>
+                          </span>
+                        <?php endif; ?>
+                        <?php if (!$kurir_name && empty($r_g['barcode'])): ?>
+                          <span style="color:#cbd5e1;font-size:11px;">—</span>
+                        <?php endif; ?>
+                      </div>
+                    <?php endforeach; ?>
+                  </div>
+                </div>
+              </td>
+              <!-- ── Status Cell (Group) ── -->
+              <td style="min-width:120px;padding:10px 12px;">
+                <!-- Collapsed Info -->
+                <div class="collapsed-info">
+                  <?php
+                    $first_item = $group[0]['rental'];
+                    $bayar_first = $first_item['status_pembayaran'] ?? 'belum';
+                    $approve_first = $first_item['status_approve'] ?? '';
+                  ?>
+                  <div class="d-flex align-items-center" style="gap:4px;">
+
+                    <?php if ($bayar_first === 'sudah'): ?>
+                      <span class="status-box sb-success" title="Lunas" style="padding:2px 4px;font-size:9px;"><i class="feather icon-check-circle" style="font-size:10px;"></i></span>
+                    <?php else: ?>
+                      <span class="status-box sb-warning" title="Belum Bayar" style="padding:2px 4px;font-size:9px;"><i class="feather icon-clock" style="font-size:10px;"></i></span>
+                    <?php endif; ?>
+                    <?php if ($approve_first === 'approved' || $approve_first === 'disetujui'): ?>
+                      <span class="status-box sb-primary" title="Disetujui" style="padding:2px 4px;font-size:9px;"><i class="feather icon-user-check" style="font-size:10px;"></i></span>
+                    <?php endif; ?>
+                    <span style="font-size:9px;color:#94a3b8;font-weight:700;margin-left:2px;">(+<?= count($group) - 1 ?>)</span>
+                  </div>
+                </div>
+                <!-- Expanded Info -->
+                <div class="expanded-info">
+                  <div class="d-flex flex-column">
+                    <?php foreach ($group as $idx => $item):
+                      $r_g = $item['rental'];
+                      $bayar = $r_g['status_pembayaran'] ?? 'belum';
+                      $approve = $r_g['status_approve'] ?? '';
+
+                      $lama_sewa_g = (int)($r_g['lama_sewa'] ?? 0);
+                      if ($lama_sewa_g <= 0 && !empty($r_g['invoice_date']) && !empty($r_g['invoice_due_date'])) {
+                          $d1 = new \DateTime($r_g['invoice_date']);
+                          $d2 = new \DateTime($r_g['invoice_due_date']);
+                          $lama_sewa_g = max(1, (int)$d1->diff($d2)->days);
+                      }
+                      $items_g = $db_rl->table('ci_rental_items')->where('rental_id', $r_g['rental_id'])->get()->getResultArray();
+                      $item_price = 0;
+                      foreach ($items_g as $it_g) {
+                          if (!empty($it_g['total_price']) && $it_g['total_price'] > 0) {
+                              $item_price += (int)$it_g['total_price'];
+                          } elseif (!empty($it_g['unit_price']) && $it_g['unit_price'] > 0) {
+                              $item_price += ($it_g['unit_price'] * ($it_g['quantity'] ?? 1) * $lama_sewa_g);
+                          }
+                      }
+                      if ($item_price <= 0) {
+                          $inv_g = $db_rl->table('ci_invoices')->where('rental_id', $r_g['rental_id'])->get()->getRow();
+                          if ($inv_g && $inv_g->grand_total > 0) $item_price = (int)$inv_g->grand_total;
+                      }
+                      if ($item_price <= 0 && !empty($r_g['harga_harian'])) {
+                          $item_price = (int)$r_g['harga_harian'] * max(1, (int)$r_g['lama_sewa']);
+                      }
+                    ?>
+                      <div class="group-item-row" style="gap:6px; justify-content: flex-start;">
+                        <?php if ($bayar === 'sudah'): ?>
+                          <span class="status-box sb-success" title="Lunas"><i class="feather icon-check-circle"></i></span>
+                        <?php else: ?>
+                          <span class="status-box sb-warning" title="Belum Bayar"><i class="feather icon-clock"></i></span>
+                        <?php endif; ?>
+                        <?php if ($approve === 'approved' || $approve === 'disetujui'): ?>
+                          <span class="status-box sb-primary" title="Disetujui"><i class="feather icon-user-check"></i></span>
+                        <?php endif; ?>
+                        <?php if ($bayar === 'belum'): ?>
+                          <button class="btn-flip-pay"
+                            data-rental-id="<?= $r_g['rental_id'] ?>"
+                            data-invoice="<?= esc($r_g['invoice_number'] ?? '') ?>"
+                            data-nama="<?= esc($client_key) ?>"
+                            data-whatsapp="<?= esc($r_g['whatsapp'] ?? '') ?>"
+                            data-total="<?= $item_price ?>"
+                            data-renter-id="<?= $r_g['renter_id'] ?? '' ?>"
+                            title="Transfer via Flip"
+                            onclick="openFlipModal(this)">
+                            <i class="feather icon-credit-card" style="font-size:16px;"></i>
+                          </button>
+                        <?php endif; ?>
+                      </div>
+                    <?php endforeach; ?>
+                  </div>
+                </div>
+              </td>
+              <!-- ── Aksi Cell (Group) ── -->
+              <td style="min-width:100px;">
+                <!-- Collapsed Info -->
+                <div class="collapsed-info">
+                  <button class="btn btn-xs btn-light-primary" style="font-size:10px;padding:3px 6px;border-radius:4px;font-weight:700;" onclick="$(this).closest('tr').toggleClass('expanded'); $(this).closest('tr').find('.toggle-group-btn i').toggleClass('fa-chevron-down fa-chevron-up'); event.stopPropagation();">
+                    <i class="fas fa-chevron-down mr-1" style="font-size:9px;"></i> Lihat (<?= count($group) ?>)
+                  </button>
+                </div>
+                <!-- Expanded Info -->
+                <div class="expanded-info">
+                  <div class="d-flex flex-column">
+                    <?php foreach ($group as $idx => $item):
+                      $r_g = $item['rental'];
+                    ?>
+                      <div class="group-item-row" style="gap:4px; justify-content: flex-start;">
+                        <a href="<?= site_url('erp/rentals/detail/' . $r_g['rental_id']) ?>"
+                           style="width:32px;height:32px;border-radius:8px;background:#eff6ff;color:#2563eb;display:inline-flex;align-items:center;justify-content:center;border:1px solid #bfdbfe;" title="Detail">
+                          <i class="fas fa-eye"></i>
+                        </a>
+                        <?php if ($_canDel): ?>
+                        <button class="delete-rental btn btn-sm btn-light-danger" style="height:32px; width:32px; padding:0; display:inline-flex; align-items:center; justify-content:center;" data-id="<?= $r_g['rental_id'] ?>" title="Hapus">
+                          <i class="fas fa-trash-alt"></i>
+                        </button>
+                        <?php endif; ?>
+                      </div>
+                    <?php endforeach; ?>
+                  </div>
+                </div>
+              </td>
+            </tr>
+            <?php endif;
+            endforeach; ?>
                   <?php if (empty($rentals_masalah)): ?>
                   <tr><td colspan="4" class="text-center text-muted py-4">
                     <i class="fas fa-inbox fa-2x mb-2 d-block" style="opacity:.3"></i>
@@ -1216,53 +2321,52 @@ $jaminan = $ConstantsModel
                 </thead>
                 <tbody>
 
-            <?php foreach ($rentals_completed as $r):
-              $lama_sewa_c = (int)($r['lama_sewa'] ?? 0);
-              if ($lama_sewa_c <= 0 && !empty($r['invoice_date']) && !empty($r['invoice_due_date'])) {
-                  $d1 = new \DateTime($r['invoice_date']);
-                  $d2 = new \DateTime($r['invoice_due_date']);
-                  $lama_sewa_c = max(1, (int)$d1->diff($d2)->days);
-              }
-              if (!isset($db_rl)) $db_rl = \Config\Database::connect();
-              $items_c = $db_rl->table('ci_rental_items')->where('rental_id', $r['rental_id'])->get()->getResultArray();
-              $total_harga_c = 0;
-              foreach ($items_c as $it_c) {
-                  if (!empty($it_c['total_price']) && $it_c['total_price'] > 0) {
-                      $total_harga_c += (int)$it_c['total_price'];
-                  } elseif (!empty($it_c['unit_price']) && $it_c['unit_price'] > 0) {
-                      $total_harga_c += ($it_c['unit_price'] * ($it_c['quantity'] ?? 1) * $lama_sewa_c);
-                  }
-              }
-              if ($total_harga_c <= 0) {
-                  $inv_c = $db_rl->table('ci_invoices')->where('rental_id', $r['rental_id'])->get()->getRow();
-                  if ($inv_c && $inv_c->grand_total > 0) $total_harga_c = (int)$inv_c->grand_total;
-              }
-              if ($total_harga_c <= 0 && !empty($r['harga_harian'])) {
-                  $total_harga_c = (int)$r['harga_harian'] * max(1, (int)$r['lama_sewa']);
-              }
-              $cust_raw  = !empty($r['renter_id']) ? $UsersModel->find($r['renter_id']) : null;
-              $cust      = is_object($cust_raw) ? (array)$cust_raw : $cust_raw;
-              $fileName  = $r['file_ktp'] ?? '';
-              $placeholder = base_url('assets/images/placeholder.png');
-              if (!empty($r['nama_pribadi']))     { $client_name = strtoupper(esc($r['nama_pribadi'])); }
-              elseif (!empty($r['nama_perusahaan']))  { $client_name = strtoupper(esc($r['nama_perusahaan'])); }
-              elseif ($cust)                          { $client_name = strtoupper(esc($cust['first_name'] . ' ' . $cust['last_name'])); }
-              elseif (!empty($r['id_customer_native'])){ $client_name = strtoupper(esc($r['id_customer_native'])); }
-              else                                    { $client_name = '-'; }
-              $dueDate = new \DateTime(!empty($r['invoice_due_date']) ? $r['invoice_due_date'] : 'now');
-              $today   = new \DateTime('today');
-              $diff    = $today->diff($dueDate);
-              $days    = $diff->invert ? -$diff->days : $diff->days;
-              if ($days > 0) { $sisaket = $days . ' hari | ' . $dueDate->format('d/m/Y'); }
-              elseif ($days === 0) { $sisaket = 'Hari ini | ' . $dueDate->format('d/m/Y'); }
-              else { $sisaket = 'Telat '.abs($days).' hari | ' . $dueDate->format('d/m/Y'); }
-              $boxColor = '#333'; $boxBg = '#f8f9fa';
-              $bayar   = $r['status_pembayaran'] ?? 'belum';
-              $rak     = (int)($r['rak'] ?? 0);
-              $approve = $r['status_approve'] ?? '';
-              $denda   = $r['status_denda'] ?? 'no';
-              $laptop  = (int)($r['total_laptop'] ?? 0);
-              $avatar  = !empty($fileName) ? site_url('uploads/rentals/' . $fileName) : $placeholder;
+            <?php foreach ($grouped_completed as $client_key => $group):
+              if (count($group) === 1):
+                $r = $group[0]['rental'];
+                $client_name = $group[0]['client_name'];
+                $cust = $group[0]['cust'];
+
+                $lama_sewa_c = (int)($r['lama_sewa'] ?? 0);
+                if ($lama_sewa_c <= 0 && !empty($r['invoice_date']) && !empty($r['invoice_due_date'])) {
+                    $d1 = new \DateTime($r['invoice_date']);
+                    $d2 = new \DateTime($r['invoice_due_date']);
+                    $lama_sewa_c = max(1, (int)$d1->diff($d2)->days);
+                }
+                if (!isset($db_rl)) $db_rl = \Config\Database::connect();
+                $items_c = $db_rl->table('ci_rental_items')->where('rental_id', $r['rental_id'])->get()->getResultArray();
+                $total_harga_c = 0;
+                foreach ($items_c as $it_c) {
+                    if (!empty($it_c['total_price']) && $it_c['total_price'] > 0) {
+                        $total_harga_c += (int)$it_c['total_price'];
+                    } elseif (!empty($it_c['unit_price']) && $it_c['unit_price'] > 0) {
+                        $total_harga_c += ($it_c['unit_price'] * ($it_c['quantity'] ?? 1) * $lama_sewa_c);
+                    }
+                }
+                if ($total_harga_c <= 0) {
+                    $inv_c = $db_rl->table('ci_invoices')->where('rental_id', $r['rental_id'])->get()->getRow();
+                    if ($inv_c && $inv_c->grand_total > 0) $total_harga_c = (int)$inv_c->grand_total;
+                }
+                if ($total_harga_c <= 0 && !empty($r['harga_harian'])) {
+                    $total_harga_c = (int)$r['harga_harian'] * max(1, (int)$r['lama_sewa']);
+                }
+                $fileName  = $r['file_ktp'] ?? '';
+                $placeholder = base_url('assets/images/placeholder.png');
+                $dueDate = new \DateTime(!empty($r['invoice_due_date']) ? $r['invoice_due_date'] : 'now');
+                $today   = new \DateTime('today');
+                $diff    = $today->diff($dueDate);
+                $days    = $diff->invert ? -$diff->days : $diff->days;
+                if ($days > 0) { $sisaket = $days . ' hari | ' . $dueDate->format('d/m/Y'); }
+                elseif ($days === 0) { $sisaket = 'Hari ini | ' . $dueDate->format('d/m/Y'); }
+                else { $sisaket = 'Telat '.abs($days).' hari | ' . $dueDate->format('d/m/Y'); }
+                $sisa_color = $days > 7 ? 'secondary' : ($days > 3 ? 'warning' : 'danger');
+                $boxColor = '#333'; $boxBg = '#f8f9fa';
+                $bayar   = $r['status_pembayaran'] ?? 'belum';
+                $rak     = (int)($r['rak'] ?? 0);
+                $approve = $r['status_approve'] ?? '';
+                $denda   = $r['status_denda'] ?? 'no';
+                $laptop  = (int)($r['total_laptop'] ?? 0);
+                $avatar  = !empty($fileName) ? site_url('uploads/rentals/' . $fileName) : $placeholder;
             ?>
             <tr style="vertical-align:middle;">
               <td style="min-width:220px;">
@@ -1290,7 +2394,6 @@ $jaminan = $ConstantsModel
                 <div style="font-weight:700;font-size:12px;">Rp <?= number_format($total_harga_c, 0, ',', '.') ?></div>
                 <div style="font-size:10px;color:#999;margin-top:2px;"><?= $lama_sewa_c ?> hari</div>
               </td>
-              <!-- ── Kurir Cell (Old Client) ── -->
               <td style="min-width:120px;padding:10px 12px;">
                 <div class="d-flex flex-column" style="gap:4px; align-items: flex-start;">
                   <?php $kurir_name_c = !empty($r['kurir_id']) && isset($couriers_map[(int)$r['kurir_id']]) ? $couriers_map[(int)$r['kurir_id']] : null; ?>
@@ -1320,7 +2423,7 @@ $jaminan = $ConstantsModel
                     data-invoice="<?= esc($r['invoice_number'] ?? '') ?>"
                     data-nama="<?= esc($client_name ?? '') ?>"
                     data-whatsapp="<?= esc($r['whatsapp'] ?? '') ?>"
-                    data-total="<?= $total_harga_r ?? 0 ?>"
+                    data-total="<?= $total_harga_c ?>"
                     data-renter-id="<?= $r['renter_id'] ?? '' ?>"
                     title="Transfer via Flip"
                     onclick="openFlipModal(this)">
@@ -1346,7 +2449,345 @@ $jaminan = $ConstantsModel
                 </div>
               </td>
             </tr>
-            <?php endforeach; ?>
+            <?php else:
+              // Group rendering
+              $total_laptops = 0;
+              $total_harga_g = 0;
+              $jenis = 'pribadi';
+              $avatar = '';
+              $rak = 0;
+              $denda = 'no';
+
+              foreach ($group as $item) {
+                  $r_g = $item['rental'];
+                  $total_laptops += (int)($r_g['total_laptop'] ?? 0);
+                  if ($r_g['jenis_sewa'] === 'perusahaan') {
+                      $jenis = 'perusahaan';
+                  }
+                  if (empty($avatar) && !empty($r_g['file_ktp'])) {
+                      $avatar = site_url('uploads/rentals/' . $r_g['file_ktp']);
+                  }
+                  if ((int)($r_g['rak'] ?? 0) > 0) {
+                      $rak = (int)$r_g['rak'];
+                  }
+                  if (($r_g['status_denda'] ?? 'no') === 'yes') {
+                      $denda = 'yes';
+                  }
+
+                  $lama_sewa_g = (int)($r_g['lama_sewa'] ?? 0);
+                  if ($lama_sewa_g <= 0 && !empty($r_g['invoice_date']) && !empty($r_g['invoice_due_date'])) {
+                      $d1 = new \DateTime($r_g['invoice_date']);
+                      $d2 = new \DateTime($r_g['invoice_due_date']);
+                      $lama_sewa_g = max(1, (int)$d1->diff($d2)->days);
+                  }
+                  $items_g = $db_rl->table('ci_rental_items')->where('rental_id', $r_g['rental_id'])->get()->getResultArray();
+                  $item_price = 0;
+                  foreach ($items_g as $it_g) {
+                      if (!empty($it_g['total_price']) && $it_g['total_price'] > 0) {
+                          $item_price += (int)$it_g['total_price'];
+                      } elseif (!empty($it_g['unit_price']) && $it_g['unit_price'] > 0) {
+                          $item_price += ($it_g['unit_price'] * ($it_g['quantity'] ?? 1) * $lama_sewa_g);
+                      }
+                  }
+                  if ($item_price <= 0) {
+                      $inv_g = $db_rl->table('ci_invoices')->where('rental_id', $r_g['rental_id'])->get()->getRow();
+                      if ($inv_g && $inv_g->grand_total > 0) $item_price = (int)$inv_g->grand_total;
+                  }
+                  if ($item_price <= 0 && !empty($r_g['harga_harian'])) {
+                      $item_price = (int)$r_g['harga_harian'] * max(1, (int)$r_g['lama_sewa']);
+                  }
+                  $total_harga_g += $item_price;
+              }
+
+              if (empty($avatar)) {
+                  $avatar = base_url('assets/images/placeholder.png');
+              }
+
+              $jenisBg = $jenis === 'perusahaan' ? '#f0f9ff' : '#faf5ff';
+              $jenisColor = $jenis === 'perusahaan' ? '#0284c7' : '#7c3aed';
+              $jenisIcon  = $jenis === 'perusahaan' ? 'fa-building' : 'fa-user';
+            ?>
+            <tr class="group-row" style="vertical-align:middle; background-color: #faf5ff;">
+              <!-- ── Customer Cell (Group) ── -->
+              <td style="min-width:220px;padding:10px 12px;">
+                <div class="d-flex align-items-center" style="gap:10px;">
+                  <div style="position:relative;flex-shrink:0;">
+                    <img src="<?= $avatar ?>" onerror="this.src='<?= base_url('assets/images/placeholder.png') ?>'"
+                         style="width:42px;height:42px;border-radius:50%;object-fit:cover;border:2px solid #e9ecef;">
+                    <?php if ($rak > 0): ?>
+                    <span style="position:absolute;bottom:-4px;right:-4px;background:#4680ff;color:#fff;font-size:10px;font-weight:700;border-radius:99px;padding:1px 5px;border:2px solid #fff;line-height:1.4;"><?= $rak ?></span>
+                    <?php endif; ?>
+                  </div>
+                  <div style="min-width:0;flex:1;">
+                    <div style="font-weight:700;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:160px; display:inline-flex; align-items:center;">
+                      <?= $client_key ?>
+                      <span class="badge badge-primary ml-1" style="font-size:9px;">Grup</span>
+                      <button class="btn btn-xs btn-link toggle-group-btn" style="padding:0; margin-left:6px; color:#4680ff;" onclick="$(this).closest('tr').toggleClass('expanded'); $(this).find('i').toggleClass('fa-chevron-down fa-chevron-up'); event.stopPropagation();" title="Toggle Detail Unit">
+                        <i class="fas fa-chevron-down" style="font-size:10px;"></i>
+                      </button>
+                    </div>
+                    <div class="d-flex flex-wrap mt-1" style="gap:3px;align-items:center;">
+                      <span style="background:<?= $jenisBg ?>;color:<?= $jenisColor ?>;font-size:9px;padding:1px 7px;border-radius:99px;font-weight:600;letter-spacing:.3px;">
+                        <i class="fas <?= $jenisIcon ?>" style="font-size:8px;margin-right:2px;"></i><?= ucfirst($jenis) ?>
+                      </span>
+                      <?php if ($denda === 'yes'): ?>
+                      <span style="background:#fef2f2;color:#ef4444;font-size:10px;padding:1px 6px;border-radius:99px;font-weight:600;">⚠ Denda</span>
+                      <?php endif; ?>
+                      <span style="background:#e0f2fe;color:#0369a1;font-size:10px;padding:1px 6px;border-radius:99px;font-weight:600;">💻 <?= $total_laptops ?>u</span>
+                    </div>
+                  </div>
+                </div>
+              </td>
+              <!-- ── Sisa Hari Cell (Group) ── -->
+              <td style="min-width:110px;padding:10px 12px;">
+                <!-- Collapsed Info -->
+                <div class="collapsed-info">
+                  <?php
+                    $first_item = $group[0]['rental'];
+                    $dueDate_first = new \DateTime(!empty($first_item['invoice_due_date']) ? $first_item['invoice_due_date'] : 'now');
+                    $today_first   = new \DateTime('today');
+                    $diff_first    = $today_first->diff($dueDate_first);
+                    $days_first    = $diff_first->invert ? -$diff_first->days : $diff_first->days;
+                    if ($days_first > 0) { $sisaket_first = $days_first . ' hari'; }
+                    elseif ($days_first === 0) { $sisaket_first = 'Hari ini'; }
+                    else { $sisaket_first = abs($days_first).' hari telat'; }
+                    $sisa_color_first = $days_first > 7 ? 'secondary' : ($days_first > 3 ? 'warning' : 'danger');
+                  ?>
+                  <span class="badge badge-<?= $sisa_color_first ?>" style="font-size:10px;">
+
+                  </span>
+                  <span style="font-size:9px;color:#64748b;margin-left:2px;font-weight:700;">(+<?= count($group) - 1 ?> lainnya)</span>
+                </div>
+                <!-- Expanded Info -->
+                <div class="expanded-info">
+                  <div class="d-flex flex-column">
+                    <?php foreach ($group as $idx => $item):
+                      $r_g = $item['rental'];
+                      $dueDate = new \DateTime(!empty($r_g['invoice_due_date']) ? $r_g['invoice_due_date'] : 'now');
+                      $today   = new \DateTime('today');
+                      $diff    = $today->diff($dueDate);
+                      $days    = $diff->invert ? -$diff->days : $diff->days;
+                      if ($days > 0) { $sisaket = $days . ' hari | ' . $dueDate->format('d/m/Y'); }
+                      elseif ($days === 0) { $sisaket = 'Hari ini | ' . $dueDate->format('d/m/Y'); }
+                      else { $sisaket = abs($days).' hari telat | ' . $dueDate->format('d/m/Y'); }
+                      $sisa_color = $days > 7 ? 'secondary' : ($days > 3 ? 'warning' : 'danger');
+                    ?>
+                      <div class="group-item-row" style="gap:8px; justify-content: flex-start; align-items: center;">
+                        <span class="badge badge-<?= $sisa_color ?>" style="font-size:11px;" title="Unit #<?= $idx+1 ?>">
+                          <?= $sisaket ?>
+                        </span>
+                        <span style="font-family: monospace; font-size:11px; color:#94a3b8; font-weight:700; min-width: 24px; text-align: left; display: inline-block;">#<?= $idx+1 ?></span>
+                      </div>
+                    <?php endforeach; ?>
+                  </div>
+                </div>
+              </td>
+              <!-- ── Harga Cell (Group) ── -->
+              <td style="min-width:140px;padding:10px 12px;">
+                <!-- Collapsed Info -->
+                <div class="collapsed-info">
+                  <div style="font-weight:700;font-size:12px;">Rp <?= number_format($total_harga_g, 0, ',', '.') ?></div>
+                  <div style="font-size:9px;color:#999;margin-top:2px;">Total (<?= count($group) ?> sewa)</div>
+                </div>
+                <!-- Expanded Info -->
+                <div class="expanded-info">
+                  <div class="d-flex flex-column">
+                    <?php foreach ($group as $idx => $item):
+                      $r_g = $item['rental'];
+                      $lama_sewa_g = (int)($r_g['lama_sewa'] ?? 0);
+                      if ($lama_sewa_g <= 0 && !empty($r_g['invoice_date']) && !empty($r_g['invoice_due_date'])) {
+                          $d1 = new \DateTime($r_g['invoice_date']);
+                          $d2 = new \DateTime($r_g['invoice_due_date']);
+                          $lama_sewa_g = max(1, (int)$d1->diff($d2)->days);
+                      }
+                      $items_g = $db_rl->table('ci_rental_items')->where('rental_id', $r_g['rental_id'])->get()->getResultArray();
+                      $item_price = 0;
+                      foreach ($items_g as $it_g) {
+                          if (!empty($it_g['total_price']) && $it_g['total_price'] > 0) {
+                              $item_price += (int)$it_g['total_price'];
+                          } elseif (!empty($it_g['unit_price']) && $it_g['unit_price'] > 0) {
+                              $item_price += ($it_g['unit_price'] * ($it_g['quantity'] ?? 1) * $lama_sewa_g);
+                          }
+                      }
+                      if ($item_price <= 0) {
+                          $inv_g = $db_rl->table('ci_invoices')->where('rental_id', $r_g['rental_id'])->get()->getRow();
+                          if ($inv_g && $inv_g->grand_total > 0) $item_price = (int)$inv_g->grand_total;
+                      }
+                      if ($item_price <= 0 && !empty($r_g['harga_harian'])) {
+                          $item_price = (int)$r_g['harga_harian'] * max(1, (int)$r_g['lama_sewa']);
+                      }
+                    ?>
+                      <div class="group-item-row" style="flex-direction: column; align-items: flex-start; justify-content: center; line-height: 1.3;">
+                        <div style="font-weight:700;font-size:12px;color:#333;">Rp <?= number_format($item_price, 0, ',', '.') ?></div>
+                        <div style="font-size:10px;color:#999;margin-top:2px;"><?= $lama_sewa_g ?> hari</div>
+                      </div>
+                    <?php endforeach; ?>
+                  </div>
+                </div>
+              </td>
+              <!-- ── Kurir Cell (Group) ── -->
+              <td style="min-width:120px;padding:10px 12px;">
+                <!-- Collapsed Info -->
+                <div class="collapsed-info">
+                  <?php
+                    $first_item = $group[0]['rental'];
+                    $kurir_name_first = !empty($first_item['kurir_id']) && isset($couriers_map[(int)$first_item['kurir_id']]) ? $couriers_map[(int)$first_item['kurir_id']] : null;
+                  ?>
+                  <div class="d-flex align-items-center" style="gap:3px; font-size:10px;">
+
+                    <?php if ($kurir_name_first): ?>
+                      <span style="background:#f0fdf4;color:#16a34a;font-size:9px;padding:1px 4px;border-radius:99px;font-weight:600;">
+                        <?= esc($kurir_name_first) ?>
+                      </span>
+                    <?php endif; ?>
+                    <?php if (!empty($first_item['barcode'])): ?>
+                      <span style="font-family: monospace; font-size: 9px; font-weight: 700; color: #475569; background: #f1f5f9; padding: 1px 4px; border-radius: 4px; border: 1px dashed #cbd5e1;">
+                        <?= esc($first_item['barcode']) ?>
+                      </span>
+                    <?php else: ?>
+                      <span style="color:#cbd5e1;">—</span>
+                    <?php endif; ?>
+                    <span style="font-size:9px;color:#94a3b8;font-weight:700;margin-left:2px;">(+<?= count($group) - 1 ?>)</span>
+                  </div>
+                </div>
+                <!-- Expanded Info -->
+                <div class="expanded-info">
+                  <div class="d-flex flex-column">
+                    <?php foreach ($group as $idx => $item):
+                      $r_g = $item['rental'];
+                      $kurir_name = !empty($r_g['kurir_id']) && isset($couriers_map[(int)$r_g['kurir_id']]) ? $couriers_map[(int)$r_g['kurir_id']] : null;
+                    ?>
+                      <div class="group-item-row" style="flex-direction: column; align-items: flex-start; justify-content: center; gap: 3px;">
+                        <?php if ($kurir_name): ?>
+                          <span style="display:inline-flex;align-items:center;gap:5px;background:#f0fdf4;color:#16a34a;font-size:10px;padding:3px 8px;border-radius:99px;font-weight:600;">
+                            <i class="fas fa-motorcycle" style="font-size:9px;"></i><?= esc($kurir_name) ?>
+                          </span>
+                        <?php endif; ?>
+                        <?php if (!empty($r_g['barcode'])): ?>
+                          <span style="font-family: monospace; font-size: 11px; font-weight: 700; color: #475569; background: #f1f5f9; padding: 2px 6px; border-radius: 4px; border: 1px dashed #cbd5e1; display: inline-flex; align-items: center; gap: 4px;" title="Barcode Laptop">
+                            <i class="fas fa-barcode" style="font-size: 10px; color: #64748b;"></i><?= esc($r_g['barcode']) ?>
+                          </span>
+                        <?php endif; ?>
+                        <?php if (!$kurir_name && empty($r_g['barcode'])): ?>
+                          <span style="color:#cbd5e1;font-size:11px;">—</span>
+                        <?php endif; ?>
+                      </div>
+                    <?php endforeach; ?>
+                  </div>
+                </div>
+              </td>
+              <!-- ── Status Cell (Group) ── -->
+              <td style="min-width:120px;padding:10px 12px;">
+                <!-- Collapsed Info -->
+                <div class="collapsed-info">
+                  <?php
+                    $first_item = $group[0]['rental'];
+                    $bayar_first = $first_item['status_pembayaran'] ?? 'belum';
+                    $approve_first = $first_item['status_approve'] ?? '';
+                  ?>
+                  <div class="d-flex align-items-center" style="gap:4px;">
+
+                    <?php if ($bayar_first === 'sudah'): ?>
+                      <i class="feather icon-check-circle text-success" title="Lunas" style="font-size:12px;"></i>
+                    <?php else: ?>
+                      <i class="feather icon-clock text-warning" title="Belum Bayar" style="font-size:12px;"></i>
+                    <?php endif; ?>
+                    <?php if ($approve_first === 'approved' || $approve_first === 'disetujui'): ?>
+                      <i class="feather icon-user-check text-primary" title="Disetujui" style="font-size:12px;"></i>
+                    <?php endif; ?>
+                    <span style="font-size:9px;color:#94a3b8;font-weight:700;margin-left:2px;">(+<?= count($group) - 1 ?>)</span>
+                  </div>
+                </div>
+                <!-- Expanded Info -->
+                <div class="expanded-info">
+                  <div class="d-flex flex-column">
+                    <?php foreach ($group as $idx => $item):
+                      $r_g = $item['rental'];
+                      $bayar = $r_g['status_pembayaran'] ?? 'belum';
+                      $approve = $r_g['status_approve'] ?? '';
+
+                      $lama_sewa_g = (int)($r_g['lama_sewa'] ?? 0);
+                      if ($lama_sewa_g <= 0 && !empty($r_g['invoice_date']) && !empty($r_g['invoice_due_date'])) {
+                          $d1 = new \DateTime($r_g['invoice_date']);
+                          $d2 = new \DateTime($r_g['invoice_due_date']);
+                          $lama_sewa_g = max(1, (int)$d1->diff($d2)->days);
+                      }
+                      $items_g = $db_rl->table('ci_rental_items')->where('rental_id', $r_g['rental_id'])->get()->getResultArray();
+                      $item_price = 0;
+                      foreach ($items_g as $it_g) {
+                          if (!empty($it_g['total_price']) && $it_g['total_price'] > 0) {
+                              $item_price += (int)$it_g['total_price'];
+                          } elseif (!empty($it_g['unit_price']) && $it_g['unit_price'] > 0) {
+                              $item_price += ($it_g['unit_price'] * ($it_g['quantity'] ?? 1) * $lama_sewa_g);
+                          }
+                      }
+                      if ($item_price <= 0) {
+                          $inv_g = $db_rl->table('ci_invoices')->where('rental_id', $r_g['rental_id'])->get()->getRow();
+                          if ($inv_g && $inv_g->grand_total > 0) $item_price = (int)$inv_g->grand_total;
+                      }
+                      if ($item_price <= 0 && !empty($r_g['harga_harian'])) {
+                          $item_price = (int)$r_g['harga_harian'] * max(1, (int)$r_g['lama_sewa']);
+                      }
+                    ?>
+                      <div class="group-item-row" style="gap:6px; justify-content: flex-start;">
+                        <?php if ($bayar === 'sudah'): ?>
+                          <span class="status-box sb-success" title="Lunas"><i class="feather icon-check-circle"></i></span>
+                        <?php else: ?>
+                          <span class="status-box sb-warning" title="Belum Bayar"><i class="feather icon-clock"></i></span>
+                        <?php endif; ?>
+                        <?php if ($approve === 'approved' || $approve === 'disetujui'): ?>
+                          <span class="status-box sb-primary" title="Disetujui"><i class="feather icon-user-check"></i></span>
+                        <?php endif; ?>
+                        <?php if ($bayar === 'belum'): ?>
+                          <button class="btn-flip-pay"
+                            data-rental-id="<?= $r_g['rental_id'] ?>"
+                            data-invoice="<?= esc($r_g['invoice_number'] ?? '') ?>"
+                            data-nama="<?= esc($client_key) ?>"
+                            data-whatsapp="<?= esc($r_g['whatsapp'] ?? '') ?>"
+                            data-total="<?= $item_price ?>"
+                            data-renter-id="<?= $r_g['renter_id'] ?? '' ?>"
+                            title="Transfer via Flip"
+                            onclick="openFlipModal(this)">
+                            <i class="feather icon-credit-card" style="font-size:16px;"></i>
+                          </button>
+                        <?php endif; ?>
+                      </div>
+                    <?php endforeach; ?>
+                  </div>
+                </div>
+              </td>
+              <!-- ── Aksi Cell (Group) ── -->
+              <td style="min-width:100px;">
+                <!-- Collapsed Info -->
+                <div class="collapsed-info">
+                  <button class="btn btn-xs btn-light-primary" style="font-size:10px;padding:3px 6px;border-radius:4px;font-weight:700;" onclick="$(this).closest('tr').toggleClass('expanded'); $(this).closest('tr').find('.toggle-group-btn i').toggleClass('fa-chevron-down fa-chevron-up'); event.stopPropagation();">
+                    <i class="fas fa-chevron-down mr-1" style="font-size:9px;"></i> Lihat (<?= count($group) ?>)
+                  </button>
+                </div>
+                <!-- Expanded Info -->
+                <div class="expanded-info">
+                  <div class="d-flex flex-column">
+                    <?php foreach ($group as $idx => $item):
+                      $r_g = $item['rental'];
+                    ?>
+                      <div class="group-item-row" style="gap:4px; justify-content: flex-start;">
+                        <a href="<?= site_url('erp/rentals/detail/' . $r_g['rental_id']) ?>"
+                           style="width:32px;height:32px;border-radius:8px;background:#eff6ff;color:#2563eb;display:inline-flex;align-items:center;justify-content:center;border:1px solid #bfdbfe;" title="Detail">
+                          <i class="fas fa-eye"></i>
+                        </a>
+                        <?php if ($_canDel): ?>
+                        <button class="delete-rental btn btn-sm btn-light-danger" style="height:32px; width:32px; padding:0; display:inline-flex; align-items:center; justify-content:center;" data-id="<?= $r_g['rental_id'] ?>" title="Hapus">
+                          <i class="fas fa-trash-alt"></i>
+                        </button>
+                        <?php endif; ?>
+                      </div>
+                    <?php endforeach; ?>
+                  </div>
+                </div>
+              </td>
+            </tr>
+            <?php endif;
+            endforeach; ?>
                   <?php if (empty($rentals_completed)): ?>
                   <tr><td colspan="4" class="text-center text-muted py-4">
                     <i class="fas fa-inbox fa-2x mb-2 d-block" style="opacity:.3"></i>

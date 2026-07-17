@@ -333,7 +333,11 @@ $isFromMe = !empty($data['isFromMe']);
 
 logIt("phone=$phone type=$type isGroup=".($isGroup?'true':'false')." msg=".substr($text, 0, 80));
 
-$isLocation = ($type === 'location');
+$isLocation = ($type === 'location') || 
+                   (stripos($text, 'maps.google.com') !== false || 
+                    stripos($text, 'google.com/maps') !== false || 
+                    stripos($text, 'maps.app.goo.gl') !== false || 
+                    stripos($text, 'goo.gl/maps') !== false);
 if ($isLocation) {
     $locData = parseLocation($data);
     if ($locData) {
@@ -589,6 +593,11 @@ $apiKey   = $provCfg['api_key']      ?? '';
 $model    = $provCfg['model']        ?? '';
 $endpoint = $provCfg['endpoint']     ?? '';
 
+// Save history immediately to prevent concurrency/forgetting issues
+if (!$isGroup && !empty($text) && !$isFromMe) {
+    saveHistory($pdo, $phone, 'user', $text);
+}
+
 
 
 // Check if the incoming message contains an invoice number (starts with INV followed by alphanumeric characters)
@@ -795,7 +804,6 @@ if ($pendingLoc !== null && isset($pendingLoc['jarak']) && !$isLocation) {
     }
 
     sendWA($phone, $replyMsg, $token, $url);
-    saveHistory($pdo, $phone, 'user', $text);
     saveHistory($pdo, $phone, 'assistant', $replyMsg);
     http_response_code(200); exit('OK');
 }
@@ -820,7 +828,6 @@ if ($isLocation) {
     }
 
     sendWA($phone, $replyMsg, $token, $url);
-    saveHistory($pdo, $phone, 'user', '[Mengirim lokasi]');
     saveHistory($pdo, $phone, 'assistant', $replyMsg);
     http_response_code(200); exit('OK');
 }
@@ -986,7 +993,6 @@ if ($pendingInstall !== null && isset($pendingInstall['waiting'])) {
         logIt("INSTALL pending: app not recognized from reply");
     }
     sendWA($phone, $replyMsg, $token, $url);
-    saveHistory($pdo, $phone, 'user', $text);
     saveHistory($pdo, $phone, 'assistant', $replyMsg);
     http_response_code(200); exit('OK');
 }
@@ -1013,7 +1019,6 @@ if (isInstallQuery($text) && !$isLocation) {
         logIt("INSTALL: asking for app name");
     }
     sendWA($phone, $replyMsg, $token, $url);
-    saveHistory($pdo, $phone, 'user', $text);
     saveHistory($pdo, $phone, 'assistant', $replyMsg);
     http_response_code(200); exit('OK');
 }
@@ -1059,7 +1064,6 @@ if ($isRetrievalQuery && !$isLocation) {
     sendWA($groupId, $groupMsg, $token, $url);
     
     sendWA($phone, $replyMsg, $token, $url);
-    saveHistory($pdo, $phone, 'user', $text);
     saveHistory($pdo, $phone, 'assistant', $replyMsg);
     
     logIt("RETRIEVAL REQUEST: $phone di-pause 1 jam + notify group");
@@ -1092,7 +1096,6 @@ if ($isPromoCheck && !$isLocation) {
     }
 
     sendWA($phone, $msg, $token, $url);
-    saveHistory($pdo, $phone, 'user',      $text);
     saveHistory($pdo, $phone, 'assistant', $msg);
     http_response_code(200); exit('OK');
 }
@@ -1148,7 +1151,6 @@ if (($isDataCheck || $isInvoiceOnly) && !$isLocation) {
         }
     }
     sendWA($phone, $msg, $token, $url);
-    saveHistory($pdo, $phone, 'user',      $text);
     saveHistory($pdo, $phone, 'assistant', $msg);
     logIt("DATA CHECK: customer=".($customer ? 'FOUND' : 'NOT FOUND'));
     http_response_code(200); exit('OK');
@@ -1199,7 +1201,6 @@ if (isLaptopQuery($text) && !$isLocation && !$isPerpanjang && !$alreadySentCatal
     $msg .= "Kalo ada unit yang kaka incer atau mau tanya-tanya spek lebih lanjut, kabari aja ya. \n\nOiya, rencananya mau sewa buat dipakai pribadi atau kantor nih kak?";
 
     sendWA($phone, $msg, $token, $url);
-    saveHistory($pdo, $phone, 'user', $text);
     saveHistory($pdo, $phone, 'assistant', $msg);
 
     logIt("CATALOG SENT (Natural Language)");
@@ -1243,6 +1244,18 @@ $system = str_replace('{knowledge}', $knowText, $system);
 if (strpos($system, $greeting) === false) $system .= "\n\nInfo pelanggan: $greeting";
 if (strpos($system, $knowText) === false) $system .= "\n\nKnowledge:\n$knowText";
 
+// Strict CS Chat Guidelines
+$system .= "\n\n" . implode("\n", [
+    "🤖 GAYA KOMUNIKASI (WAJIB DIIKUTI):",
+    "- Kamu adalah CS manusia asli dari Istana Komputer, bukan robot AI. Gaya bicara harus santai, ramah, dan singkat khas chat WhatsApp.",
+    "- Gunakan kata-kata santai seperti: 'kak', 'oke', 'siap', 'ya', 'aja', 'dulu', 'kok', 'habis', 'nanti'. Jangan terlalu formal seperti 'Baik, terima kasih atas pertanyaannya'.",
+    "- MAKSIMAL panjang balasan adalah 2-3 kalimat saja! Jangan menulis paragraf panjang.",
+    "- JANGAN PERNAH memberikan daftar harga/katalog lengkap sekaligus kecuali pelanggan secara spesifik memintanya. Jawab saja inti pertanyaannya terlebih dahulu secara singkat.",
+    "- JANGAN mengulang pertanyaan yang sudah dijawab oleh pelanggan di dalam riwayat percakapan di atas (misalnya, jika pelanggan sudah mengonfirmasi sewa pribadi, jangan tanya lagi).",
+    "- Jika pelanggan ingin memesan/booking, arahkan langsung dengan memberikan satu link resmi saja: https://istanakomputer.com/HRIS/rental-public",
+    "- Jangan gunakan bullet points atau daftar list kecuali benar-benar dibutuhkan."
+]);
+
 // Instruksi penting: cara jawab pertanyaan data pelanggan
 if ($customer && isset($customer['invoice_number'])) {
     $system .= "\n\nPENTING: Pelanggan ini SUDAH terdaftar dan memiliki sewa/rental aktif. JANGAN PERNAH menyuruh pelanggan ini mengisi form pendaftaran sewa lagi (https://istanakomputer.com/HRIS/rental-public) atau memposisikan/memperlakukannya sebagai pelanggan baru untuk urusan apa pun (seperti tukar dokumen jaminan, perpanjangan sewa, tanya status, dll). Layani langsung permintaan mereka karena data mereka sudah tercatat di sistem.";
@@ -1282,7 +1295,16 @@ try {
     $history = array();
 }
 
-$history[] = array('role' => 'user', 'content' => $text);
+$hasUserMsg = false;
+if (!empty($history)) {
+    $lastMsg = end($history);
+    if ($lastMsg['role'] === 'user' && $lastMsg['content'] === $text) {
+        $hasUserMsg = true;
+    }
+}
+if (!$hasUserMsg) {
+    $history[] = array('role' => 'user', 'content' => $text);
+}
 logIt("History dikirim ke AI: ".count($history)." pesan");
 
 $reply = callAI($endpoint, $apiKey, $model, $system, $history);
@@ -1333,7 +1355,6 @@ logIt("Reply: ".substr($reply, 0, 100));
 
 if ($reply) {
     sendWA($phone, $reply, $token, $url);
-    saveHistory($pdo, $phone, 'user',      $text);
     saveHistory($pdo, $phone, 'assistant', $reply);
 }
 
@@ -1915,15 +1936,72 @@ function buildFullKnowledge($pdo) {
     return $out;
 }
 
+function resolveShortenedUrl($url) {
+    if (filter_var($url, FILTER_VALIDATE_URL) === false) {
+        return $url;
+    }
+    $ch = curl_init($url);
+    curl_setopt_array($ch, [
+        CURLOPT_RETURNTRANSFER => true,
+        CURLOPT_HEADER         => true,
+        CURLOPT_NOBODY         => true,
+        CURLOPT_FOLLOWLOCATION => true,
+        CURLOPT_TIMEOUT        => 6,
+        CURLOPT_USERAGENT      => 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36',
+        CURLOPT_SSL_VERIFYPEER => false,
+        CURLOPT_SSL_VERIFYHOST => 0
+    ]);
+    curl_exec($ch);
+    $finalUrl = curl_getinfo($ch, CURLINFO_EFFECTIVE_URL);
+    curl_close($ch);
+    return $finalUrl ?: $url;
+}
+
 function parseLocation($data) {
+    // 1. If it's a native location message type from Wablas
     if (!empty($data['location'])) {
         $loc  = $data['location'];
         $lat  = $loc['latitude']  ?? $loc['lat']     ?? null;
         $lng  = $loc['longitude'] ?? $loc['lng']     ?? null;
         $name = $loc['name']      ?? $loc['address'] ?? '';
-        if ($lat && $lng) return array('lat' => $lat, 'lng' => $lng, 'name' => $name);
+        if ($lat && $lng) return array('lat' => (float)$lat, 'lng' => (float)$lng, 'name' => $name);
     }
+    
+    // 2. If it is sent in a text message / link
     $msg = $data['message'] ?? '';
+    if (empty($msg) && isset($data['caption'])) {
+        $msg = $data['caption'];
+    }
+    
+    // Check if it's a shortened google maps URL, resolve it first
+    if (preg_match('/(maps\\.app\\.goo\\.gl|goo\\.gl\\/maps)\\/[a-zA-Z0-9_-]+/i', $msg, $matches)) {
+        $resolved = resolveShortenedUrl($matches[0]);
+        if ($resolved) {
+            $msg = $resolved;
+        }
+    }
+    
+    // Pattern A: q=lat,lng
+    if (preg_match('/[?&]q=(-?\\d+\\.\\d+),(-?\\d+\\.\\d+)/i', $msg, $m)) {
+        return array('lat' => (float)$m[1], 'lng' => (float)$m[2], 'name' => '');
+    }
+    
+    // Pattern B: ll=lat,lng
+    if (preg_match('/[?&]ll=(-?\\d+\\.\\d+),(-?\\d+\\.\\d+)/i', $msg, $m)) {
+        return array('lat' => (float)$m[1], 'lng' => (float)$m[2], 'name' => '');
+    }
+    
+    // Pattern C: /@lat,lng
+    if (preg_match('/\\/@(-?\\d+\\.\\d+),(-?\\d+\\.\\d+)/i', $msg, $m)) {
+        return array('lat' => (float)$m[1], 'lng' => (float)$m[2], 'name' => '');
+    }
+    
+    // Pattern D: !3d(lat)!4d(lng)
+    if (preg_match('/!3d(-?\\d+\\.\\d+)!4d(-?\\d+\\.\\d+)/i', $msg, $m)) {
+        return array('lat' => (float)$m[1], 'lng' => (float)$m[2], 'name' => '');
+    }
+    
+    // Pattern E: Hash format
     if (strpos($msg, '#') !== false) {
         $parts  = explode('#', $msg);
         $lat    = null; $lng = null;
@@ -1931,16 +2009,19 @@ function parseLocation($data) {
         $alamat = $parts[1] ?? '';
         foreach ($parts as $p) {
             $p = trim($p);
-            if (preg_match('/^-?\d+\.\d{4,}$/', $p)) {
-                if ($lat === null) $lat = $p;
-                elseif ($lng === null) $lng = $p;
+            if (preg_match('/^-?\\d+\\.\\d{4,}$/', $p)) {
+                if ($lat === null) $lat = (float)$p;
+                elseif ($lng === null) $lng = (float)$p;
             }
         }
         if ($lat && $lng) return array('lat' => $lat, 'lng' => $lng, 'name' => $name, 'alamat' => $alamat);
     }
-    if (preg_match('/(-?\d+\.\d+)[,|](-?\d+\.\d+)/', $msg, $m)) {
-        return array('lat' => $m[1], 'lng' => $m[2], 'name' => '');
+    
+    // Pattern F: Fallback loose matching
+    if (preg_match('/(-?\\d+\\.\\d+)[,|](-?\\d+\\.\\d+)/', $msg, $m)) {
+        return array('lat' => (float)$m[1], 'lng' => (float)$m[2], 'name' => '');
     }
+    
     return null;
 }
 
