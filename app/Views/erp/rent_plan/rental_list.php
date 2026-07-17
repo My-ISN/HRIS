@@ -716,7 +716,7 @@ $jaminan = $ConstantsModel
                     <th>Customer</th>
                     <th>Sisa Waktu</th>
                     <th>Harga</th>
-                    <th>Kurir</th>
+                    <th>Kurir/Barcode</th>
                     <th>Status</th>
                     <th>Aksi</th>
                   </tr>
@@ -820,14 +820,22 @@ $jaminan = $ConstantsModel
               </td>
               <!-- ── Kurir Cell ── -->
               <td style="min-width:120px;padding:10px 12px;">
-                <?php $kurir_name_r = !empty($r['kurir_id']) && isset($couriers_map[(int)$r['kurir_id']]) ? $couriers_map[(int)$r['kurir_id']] : null; ?>
-                <?php if ($kurir_name_r): ?>
-                  <span style="display:inline-flex;align-items:center;gap:5px;background:#f0fdf4;color:#16a34a;font-size:10px;padding:3px 8px;border-radius:99px;font-weight:600;">
-                    <i class="fas fa-motorcycle" style="font-size:9px;"></i><?= esc($kurir_name_r) ?>
-                  </span>
-                <?php else: ?>
-                  <span style="color:#cbd5e1;font-size:11px;">—</span>
-                <?php endif; ?>
+                <div class="d-flex flex-column" style="gap:4px; align-items: flex-start;">
+                  <?php $kurir_name_r = !empty($r['kurir_id']) && isset($couriers_map[(int)$r['kurir_id']]) ? $couriers_map[(int)$r['kurir_id']] : null; ?>
+                  <?php if ($kurir_name_r): ?>
+                    <span style="display:inline-flex;align-items:center;gap:5px;background:#f0fdf4;color:#16a34a;font-size:10px;padding:3px 8px;border-radius:99px;font-weight:600;">
+                      <i class="fas fa-motorcycle" style="font-size:9px;"></i><?= esc($kurir_name_r) ?>
+                    </span>
+                  <?php else: ?>
+                    <span style="color:#cbd5e1;font-size:11px;">—</span>
+                  <?php endif; ?>
+
+                  <?php if (!empty($r['barcode'])): ?>
+                    <span style="font-family: monospace; font-size: 11px; font-weight: 700; color: #475569; background: #f1f5f9; padding: 2px 6px; border-radius: 4px; border: 1px dashed #cbd5e1; display: inline-flex; align-items: center; gap: 4px;" title="Barcode Laptop">
+                      <i class="fas fa-barcode" style="font-size: 10px; color: #64748b;"></i><?= esc($r['barcode']) ?>
+                    </span>
+                  <?php endif; ?>
+                </div>
               </td>
 
               <!-- ── Status Cell ── -->
@@ -893,7 +901,7 @@ $jaminan = $ConstantsModel
                     <th>Customer</th>
                     <th>Sisa Waktu</th>
                     <th>Harga</th>
-                    <th>Kurir</th>
+                    <th>Kurir/Barcode</th>
                     <th>Status</th>
                     <th>Aksi</th>
                   </tr>
@@ -978,14 +986,22 @@ $jaminan = $ConstantsModel
               </td>
               <!-- ── Kurir Cell (Pending) ── -->
               <td style="min-width:120px;padding:8px 12px;">
-                <?php $kurir_name_x = !empty($r['kurir_id']) && isset($couriers_map[(int)$r['kurir_id']]) ? $couriers_map[(int)$r['kurir_id']] : null; ?>
-                <?php if ($kurir_name_x): ?>
-                  <span style="display:inline-flex;align-items:center;gap:5px;background:#f0fdf4;color:#16a34a;font-size:10px;padding:3px 8px;border-radius:99px;font-weight:600;">
-                    <i class="fas fa-motorcycle" style="font-size:9px;"></i><?= esc($kurir_name_x) ?>
-                  </span>
-                <?php else: ?>
-                  <span style="color:#cbd5e1;font-size:11px;">—</span>
-                <?php endif; ?>
+                <div class="d-flex flex-column" style="gap:4px; align-items: flex-start;">
+                  <?php $kurir_name_x = !empty($r['kurir_id']) && isset($couriers_map[(int)$r['kurir_id']]) ? $couriers_map[(int)$r['kurir_id']] : null; ?>
+                  <?php if ($kurir_name_x): ?>
+                    <span style="display:inline-flex;align-items:center;gap:5px;background:#f0fdf4;color:#16a34a;font-size:10px;padding:3px 8px;border-radius:99px;font-weight:600;">
+                      <i class="fas fa-motorcycle" style="font-size:9px;"></i><?= esc($kurir_name_x) ?>
+                    </span>
+                  <?php else: ?>
+                    <span style="color:#cbd5e1;font-size:11px;">—</span>
+                  <?php endif; ?>
+
+                  <?php if (!empty($r['barcode'])): ?>
+                    <span style="font-family: monospace; font-size: 11px; font-weight: 700; color: #475569; background: #f1f5f9; padding: 2px 6px; border-radius: 4px; border: 1px dashed #cbd5e1; display: inline-flex; align-items: center; gap: 4px;" title="Barcode Laptop">
+                      <i class="fas fa-barcode" style="font-size: 10px; color: #64748b;"></i><?= esc($r['barcode']) ?>
+                    </span>
+                  <?php endif; ?>
+                </div>
               </td>
               <td style="min-width:90px;">
                 <div>
@@ -1034,7 +1050,7 @@ $jaminan = $ConstantsModel
                     <th>Customer</th>
                     <th>Sisa Waktu</th>
                     <th>Harga</th>
-                    <th>Kurir</th>
+                    <th>Kurir/Barcode</th>
                     <th>Status</th>
                     <th>Aksi</th>
                   </tr>
@@ -1117,14 +1133,22 @@ $jaminan = $ConstantsModel
               </td>
               <!-- ── Kurir Cell (Masalah) ── -->
               <td style="min-width:120px;padding:10px 12px;">
-                <?php $kurir_name_m = !empty($r['kurir_id']) && isset($couriers_map[(int)$r['kurir_id']]) ? $couriers_map[(int)$r['kurir_id']] : null; ?>
-                <?php if ($kurir_name_m): ?>
-                  <span style="display:inline-flex;align-items:center;gap:5px;background:#f0fdf4;color:#16a34a;font-size:10px;padding:3px 8px;border-radius:99px;font-weight:600;">
-                    <i class="fas fa-motorcycle" style="font-size:9px;"></i><?= esc($kurir_name_m) ?>
-                  </span>
-                <?php else: ?>
-                  <span style="color:#cbd5e1;font-size:11px;">—</span>
-                <?php endif; ?>
+                <div class="d-flex flex-column" style="gap:4px; align-items: flex-start;">
+                  <?php $kurir_name_m = !empty($r['kurir_id']) && isset($couriers_map[(int)$r['kurir_id']]) ? $couriers_map[(int)$r['kurir_id']] : null; ?>
+                  <?php if ($kurir_name_m): ?>
+                    <span style="display:inline-flex;align-items:center;gap:5px;background:#f0fdf4;color:#16a34a;font-size:10px;padding:3px 8px;border-radius:99px;font-weight:600;">
+                      <i class="fas fa-motorcycle" style="font-size:9px;"></i><?= esc($kurir_name_m) ?>
+                    </span>
+                  <?php else: ?>
+                    <span style="color:#cbd5e1;font-size:11px;">—</span>
+                  <?php endif; ?>
+
+                  <?php if (!empty($r['barcode'])): ?>
+                    <span style="font-family: monospace; font-size: 11px; font-weight: 700; color: #475569; background: #f1f5f9; padding: 2px 6px; border-radius: 4px; border: 1px dashed #cbd5e1; display: inline-flex; align-items: center; gap: 4px;" title="Barcode Laptop">
+                      <i class="fas fa-barcode" style="font-size: 10px; color: #64748b;"></i><?= esc($r['barcode']) ?>
+                    </span>
+                  <?php endif; ?>
+                </div>
               </td>
               <td style="min-width:120px;">
                 <?php if ($bayar === 'sudah'): ?>
@@ -1185,7 +1209,7 @@ $jaminan = $ConstantsModel
                     <th>Customer</th>
                     <th>Sisa Waktu</th>
                     <th>Harga</th>
-                    <th>Kurir</th>
+                    <th>Kurir/Barcode</th>
                     <th>Status</th>
                     <th>Aksi</th>
                   </tr>
@@ -1268,14 +1292,22 @@ $jaminan = $ConstantsModel
               </td>
               <!-- ── Kurir Cell (Old Client) ── -->
               <td style="min-width:120px;padding:10px 12px;">
-                <?php $kurir_name_c = !empty($r['kurir_id']) && isset($couriers_map[(int)$r['kurir_id']]) ? $couriers_map[(int)$r['kurir_id']] : null; ?>
-                <?php if ($kurir_name_c): ?>
-                  <span style="display:inline-flex;align-items:center;gap:5px;background:#f0fdf4;color:#16a34a;font-size:10px;padding:3px 8px;border-radius:99px;font-weight:600;">
-                    <i class="fas fa-motorcycle" style="font-size:9px;"></i><?= esc($kurir_name_c) ?>
-                  </span>
-                <?php else: ?>
-                  <span style="color:#cbd5e1;font-size:11px;">—</span>
-                <?php endif; ?>
+                <div class="d-flex flex-column" style="gap:4px; align-items: flex-start;">
+                  <?php $kurir_name_c = !empty($r['kurir_id']) && isset($couriers_map[(int)$r['kurir_id']]) ? $couriers_map[(int)$r['kurir_id']] : null; ?>
+                  <?php if ($kurir_name_c): ?>
+                    <span style="display:inline-flex;align-items:center;gap:5px;background:#f0fdf4;color:#16a34a;font-size:10px;padding:3px 8px;border-radius:99px;font-weight:600;">
+                      <i class="fas fa-motorcycle" style="font-size:9px;"></i><?= esc($kurir_name_c) ?>
+                    </span>
+                  <?php else: ?>
+                    <span style="color:#cbd5e1;font-size:11px;">—</span>
+                  <?php endif; ?>
+
+                  <?php if (!empty($r['barcode'])): ?>
+                    <span style="font-family: monospace; font-size: 11px; font-weight: 700; color: #475569; background: #f1f5f9; padding: 2px 6px; border-radius: 4px; border: 1px dashed #cbd5e1; display: inline-flex; align-items: center; gap: 4px;" title="Barcode Laptop">
+                      <i class="fas fa-barcode" style="font-size: 10px; color: #64748b;"></i><?= esc($r['barcode']) ?>
+                    </span>
+                  <?php endif; ?>
+                </div>
               </td>
               <td style="min-width:120px;">
                 <?php if ($bayar === 'sudah'): ?>
