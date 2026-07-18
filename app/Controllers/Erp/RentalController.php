@@ -3262,9 +3262,18 @@
                     ? $rental['nama_pribadi']
                     : ($rental['nama_perusahaan'] ?? 'Penyewa');
 
+                $InvoicesModel = new \App\Models\InvoicesModel();
+                $invoice       = $InvoicesModel->where('rental_id', $rentalId)->first();
+                $totalAmount   = $invoice ? (float)$invoice['grand_total'] : 0;
+
                 $waMsg  = "Halo *{$namaCustomer}*, berikut konfirmasi penyewaan laptop Anda:\n\n";
                 $waMsg .= "📋 *Invoice:* " . ($rental['invoice_number'] ?? '-') . "\n";
-                $waMsg .= "💰 *Total:* (Silakan cek invoice Anda)\n";
+                if ($totalAmount > 0) {
+                    $waMsg .= "⚙️ *Biaya Admin:* Rp 7.000\n";
+                    $waMsg .= "💰 *Total:* Rp " . number_format($totalAmount, 0, ',', '.') . "\n";
+                } else {
+                    $waMsg .= "💰 *Total:* (Silakan cek invoice Anda)\n";
+                }
                 $waMsg .= "💵 *Metode:* Bayar di Tempat (Tunai)\n\n";
                 $waMsg .= "Pesanan Anda sedang kami proses. Mohon siapkan dana tunai saat serah terima barang. Terima kasih 🙏";
 
@@ -3368,6 +3377,7 @@
 
                 $waMsg  = "Halo *{$namaCustomer}*, berikut link pembayaran sewa laptop Anda:\n\n";
                 $waMsg .= "📋 *Invoice:* " . ($rental['invoice_number'] ?? '-') . "\n";
+                $waMsg .= "⚙️ *Biaya Admin:* Rp 7.000\n";
                 $waMsg .= "💰 *Total:* Rp " . number_format($totalAmount, 0, ',', '.') . "\n";
                 $waMsg .= "🏛️ *Metode:* " . $subMethod . "\n\n";
                 $waMsg .= "🔗 *Link Bayar:*\n" . $paymentUrl . "\n\n";

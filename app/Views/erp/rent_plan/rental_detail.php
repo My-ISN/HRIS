@@ -834,6 +834,10 @@ $user_info = $UsersModel->where('user_id', $usession['sup_user_id'])->first();
                                     <div class="val">Rp <?= number_format($rental['biaya_kirim'] ?? 0, 0, ',', '.') ?></div>
                                 </div>
                                 <div class="ov-item">
+                                    <div class="lbl">Biaya Administrasi</div>
+                                    <div class="val">Rp 7.000</div>
+                                </div>
+                                <div class="ov-item">
                                     <div class="lbl">Status Pembayaran</div>
                                     <div class="val">
                                         <?php if ($isPaid): ?>

@@ -453,16 +453,16 @@ body { -webkit-font-smoothing: antialiased; }
 <div id="main-form">
   <!-- Header -->
   <div class="header">
-    <div class="header-icon">💻</div>
-    <h1>Form Sewa Laptop</h1>
-    <p>Istana Komputer Laptop Rental • Jakarta Timur</p>
+    <div class="header-icon">🗄️</div>
+    <h1>Form Sewa Server Rack</h1>
+    <p>Istana Komputer Server Rack Rental • Jakarta Timur</p>
   </div>
 
   <!-- Steps -->
   <div class="steps">
     <div class="step active" id="step-ind-1">
       <div class="step-num">1</div>
-      <span>Laptop</span>
+      <span>Unit Rak</span>
     </div>
     <div class="step-line"></div>
     <div class="step" id="step-ind-2">
@@ -486,7 +486,7 @@ body { -webkit-font-smoothing: antialiased; }
     <!-- Step 1: Pilih Laptop -->
     <div id="section-1">
       <div class="card">
-        <div class="card-title"><span>💻</span> Pilih Unit Laptop</div>
+        <div class="card-title"><span>🗄️</span> Pilih Unit Rak (U)</div>
         <div class="laptop-grid" id="laptop-grid">
           <?php foreach ($laptops as $lp): ?>
           <?php if ((int)($lp['stok'] ?? 1) <= 0) { continue; } ?>
@@ -509,7 +509,7 @@ body { -webkit-font-smoothing: antialiased; }
                 onclick="event.stopPropagation(); openLightbox('<?= $imgUrl ?>', '<?= addslashes($nama) ?>', '<?= $lp['id'] ?>', '<?= addslashes($nama) ?>', '<?= $kode ?>')"
                 loading="lazy">
               <?php else: ?>
-              <div class="laptop-img-placeholder" onclick="event.stopPropagation(); selectLaptop(this.closest('.laptop-card'), '<?= $lp['id'] ?>', '<?= $kode ?>', '<?= addslashes($nama) ?>')">💻</div>
+              <div class="laptop-img-placeholder" onclick="event.stopPropagation(); selectLaptop(this.closest('.laptop-card'), '<?= $lp['id'] ?>', '<?= $kode ?>', '<?= addslashes($nama) ?>')">🗄️</div>
               <?php endif; ?>
             </div>
             <div class="laptop-info">
@@ -1001,9 +1001,9 @@ body { -webkit-font-smoothing: antialiased; }
 
         <!-- Laptop -->
         <div style="display:flex;align-items:center;gap:12px;padding-bottom:14px;margin-bottom:14px;border-bottom:1.5px dashed #EEE;">
-          <div style="width:44px;height:44px;background:#F0EEFF;border-radius:12px;display:flex;align-items:center;justify-content:center;font-size:22px;flex-shrink:0;">💻</div>
+          <div style="width:44px;height:44px;background:#F0EEFF;border-radius:12px;display:flex;align-items:center;justify-content:center;font-size:22px;flex-shrink:0;">🗄️</div>
           <div>
-            <div style="font-size:11px;color:#8B8B9E;font-weight:600;text-transform:uppercase;letter-spacing:.4px;">Unit Laptop</div>
+            <div style="font-size:11px;color:#8B8B9E;font-weight:600;text-transform:uppercase;letter-spacing:.4px;">Unit Rak (U)</div>
             <div style="font-size:15px;font-weight:700;color:#1A1A2E;" id="ss-laptop">—</div>
           </div>
         </div>
@@ -1787,11 +1787,11 @@ function submitForm() {
 
       // Build WA message otomatis
       const waMsg = [
-        '🖥️ *PESANAN SEWA LAPTOP*',
+        '🗄️ *PESANAN SEWA SERVER RACK*',
         '━━━━━━━━━━━━━━━━━━━',
         '📋 No. Pesanan: ' + orderNum,
         '👤 Nama: ' + nama,
-        '💻 Laptop: ' + laptop,
+        '🗄️ Unit Rak (U): ' + laptop,
         '📅 Mulai: ' + fmtD(startVal),
         '📅 Selesai: ' + fmtD(endVal),
         '⏱️ Durasi: ' + durationDays + ' hari',

@@ -235,7 +235,7 @@ class PasswordManager extends BaseController
             }
         }
         
-        return redirect()->to(site_url('erp/leads-list'));
+        return redirect()->to(site_url('erp/password-detail/'.$id_acc));
     }
 
 

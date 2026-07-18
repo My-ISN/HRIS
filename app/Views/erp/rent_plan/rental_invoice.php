@@ -10,6 +10,13 @@ $_laptop = $laptopNames[$rental['laptop_id']] ?? 'Laptop / Notebook';
 
 $_is_pdf = isset($is_pdf) && $is_pdf;
 
+$biayaAdmin = 7000;
+$actualSubTotal = $subTotal - $biayaAdmin;
+if ($actualSubTotal < 0) {
+    $actualSubTotal = $subTotal;
+    $biayaAdmin = 0;
+}
+
 // Resolving images for PDF using FCPATH
 if ($_is_pdf) {
     try {
@@ -249,8 +256,8 @@ body {
                     </td>
                     <td class="text-right nowrap"><?= $_qty ?> unit</td>
                     <td class="text-right nowrap"><?= $totalHari ?> hari</td>
-                    <td class="text-right nowrap">Rp <?= number_format($_qty > 0 && $totalHari > 0 ? $subTotal / $_qty / $totalHari : 0, 0, ',', '.') ?></td>
-                    <td class="text-right nowrap">Rp <?= number_format($subTotal, 0, ',', '.') ?></td>
+                    <td class="text-right nowrap">Rp <?= number_format($_qty > 0 && $totalHari > 0 ? $actualSubTotal / $_qty / $totalHari : 0, 0, ',', '.') ?></td>
+                    <td class="text-right nowrap">Rp <?= number_format($actualSubTotal, 0, ',', '.') ?></td>
                 </tr>
                 <?php if ($biayaKirim > 0): ?>
                 <tr>
@@ -269,8 +276,14 @@ body {
             <tfoot>
                 <tr class="subtotal">
                     <td colspan="5" class="text-right">Subtotal</td>
-                    <td class="text-right nowrap">Rp <?= number_format($subTotal, 0, ',', '.') ?></td>
+                    <td class="text-right nowrap">Rp <?= number_format($actualSubTotal, 0, ',', '.') ?></td>
                 </tr>
+                <?php if ($biayaAdmin > 0): ?>
+                <tr class="admin-fee">
+                    <td colspan="5" class="text-right">Biaya Administrasi</td>
+                    <td class="text-right nowrap">Rp <?= number_format($biayaAdmin, 0, ',', '.') ?></td>
+                </tr>
+                <?php endif; ?>
                 <?php if ($biayaKirim > 0): ?>
                 <tr class="ongkir">
                     <td colspan="5" class="text-right">Biaya Pengiriman</td>

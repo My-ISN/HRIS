@@ -85,6 +85,7 @@ $user_info = $UsersModel->where('user_id', $usession['sup_user_id'])->first();
                   <option value="pin">PIN</option>
                   <option value="email">Email</option>
                   <option value="number">Number</option>
+                  <option value="link">Link</option>
                 </select>
               </div>
             </div>
@@ -192,6 +193,7 @@ $(document).ready(function(){
                   '<option value="pin">PIN</option>' +
                   '<option value="email">Email</option>' +
                   '<option value="number">Number</option>' +
+                  '<option value="link">Link</option>' +
                 '</select>' +
               '</div>' +
               '<div class="col-md-2">' +
@@ -243,6 +245,7 @@ $(document).ready(function(){
             <option value="pin">PIN</option>
             <option value="email">Email</option>
             <option value="number">Number</option>
+            <option value="link">Link</option>
           </select>
         </div>
 

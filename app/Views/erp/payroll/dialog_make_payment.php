@@ -125,6 +125,23 @@ $field_id = $request->getGet('field_id'); // Ensure this variable exists
         $optional_deductions_amount += $sl_optional['contract_amount'];
     }
     $count_optional_deductions = count($optional_deductions);
+
+      // [Ongkir Kurir — hitung dari ci_rentals status=completed]
+      $total_ongkir = 0;
+      $ongkir_rows = [];
+      $db_ongkir_staff = \Config\Database::connect();
+      $ongkir_month = date('Y-m', strtotime(udecode($payment_date)));
+      
+      $ongkir_rows = $db_ongkir_staff->table('ci_rentals')
+          ->where('kurir_id', $user_id)
+          ->where('status', 'completed')
+          ->like('invoice_date', $ongkir_month, 'after')
+          ->get()->getResultArray();
+          
+      foreach ($ongkir_rows as $or) {
+          $total_ongkir += (int)($or['biaya_kirim'] ?? 0);
+      }
+      $allowance_amount += $total_ongkir;
       
       // [Uang Makan — hitung dari ci_timesheet bulan payment]
       $UANG_MAKAN_PER_HARI = 20000;
@@ -451,6 +468,17 @@ $field_id = $request->getGet('field_id'); // Ensure this variable exists
                   </td>
                   <td class="text-right text-success" style="font-size: 0.85rem;">
                       + <?= number_to_currency($uang_makan_total, $xin_system['default_currency'], null, 0);?>
+                  </td>
+              </tr>
+              <?php endif; ?>
+              <?php if($total_ongkir > 0): ?>
+              <tr style="background-color: #f0fdf4;">
+                  <td class="pl-4 text-muted" style="font-size: 0.85rem;">
+                      <i class="feather icon-corner-down-right mr-2"></i>
+                      🚚 Ongkir Kurir (<?= count($ongkir_rows) ?> pengiriman status selesai)
+                  </td>
+                  <td class="text-right text-success" style="font-size: 0.85rem;">
+                      + <?= number_to_currency($total_ongkir, $xin_system['default_currency'], null, 0);?>
                   </td>
               </tr>
               <?php endif; ?>

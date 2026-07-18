@@ -207,7 +207,7 @@ $(document).ready(function() {
                     } else {
                         // Loop through the data and create the HTML inputs
                         $.each(data, function(index, service) {
-                            var inputType = service.type === 'pin' ? 'password' : service.type; // Treat pin as a password visually
+                            var inputType = service.type === 'pin' ? 'password' : (service.type === 'link' ? 'text' : service.type); // Treat pin as a password, link as text
                             
                             var html = '<div class="col-md-6 mt-2">' +
                                          '<div class="form-group">' +

@@ -30,6 +30,17 @@ $(document).ready(function() {
         }
     });
 
+    // Update statistics cards automatically when DataTable AJAX loads
+    $('#xin_table').on('xhr.dt', function(e, settings, json, xhr) {
+        if (json) {
+            if (json.total_leads !== undefined) $('#stat_total_leads').text(json.total_leads);
+            if (json.new_leads !== undefined) $('#stat_new_leads').text(json.new_leads);
+            if (json.uncontacted_leads !== undefined) $('#stat_uncontacted_leads').text(json.uncontacted_leads);
+            if (json.today_followups !== undefined) $('#stat_today_followups').text(json.today_followups);
+            if (json.deal_leads !== undefined) $('#stat_deal_leads').text(json.deal_leads);
+        }
+    });
+
     // 2. Filter bindings
     $('#apply_filters').click(function() {
         window.xin_table.api().ajax.reload();
@@ -180,33 +191,13 @@ $(document).ready(function() {
 
     // 7. Client-side CSV/Excel Sample Template Generator
     $('#download_sample_excel').click(function() {
-        var headers = ["Nama Client", "Nama Perusahaan", "Kategori", "Alamat", "Kota", "Nomor HP", "Email", "Website", "Catatan"];
-        var rows = [
-            ["Budi Santoso", "Event Organizer Megah", "Event Organizer (EO)", "Jl. Melati No. 45", "Surabaya", "081234567890", "budi@eomegah.com", "www.eomegah.com", "Butuh rental 10 laptop Core i5 untuk event akhir bulan"],
-            ["Siti Aminah", "SMA Negeri 1", "Sekolah", "Jl. Pendidikan No. 1", "Sidoarjo", "087766554433", "info@sman1.sch.id", "www.sman1.sch.id", "Tanya penawaran pengadaan lab komputer baru"],
-            ["Hendra Wijaya", "PT Telkom Indonesia", "BUMN", "Jl. Pahlawan No. 10", "Jakarta", "082199887766", "hendra@telkom.co.id", "www.telkom.co.id", "Kebutuhan sewa tahunan 50 unit laptop i7 untuk karyawan baru"]
-        ];
+        window.location.href = main_url + 'crm-leads/download-template';
+        toastr.info("Menyiapkan unduhan template Excel...");
+    });
 
-        // Format content as CSV
-        var csvContent = "data:text/csv;charset=utf-8,";
-        
-        // Add header
-        csvContent += headers.map(function(h) { return '"' + h.replace(/"/g, '""') + '"'; }).join(",") + "\r\n";
-        
-        // Add rows
-        rows.forEach(function(rowArray) {
-            var row = rowArray.map(function(val) { return '"' + val.replace(/"/g, '""') + '"'; }).join(",");
-            csvContent += row + "\r\n";
-        });
-
-        // Trigger browser download
-        var encodedUri = encodeURI(csvContent);
-        var link = document.createElement("a");
-        link.setAttribute("href", encodedUri);
-        link.setAttribute("download", "template_import_prospek.csv");
-        document.body.appendChild(link);
-        link.click();
-        document.body.removeChild(link);
-        toastr.info("Template CSV berhasil diunduh. Silakan isi dan simpan format ini sebelum di-import.");
+    // Update custom file label when a file is selected
+    $('#file_excel').on('change', function() {
+        var fileName = $(this).val().split('\\').pop();
+        $(this).next('.custom-file-label').addClass("selected").html(fileName ? fileName : "Pilih berkas...");
     });
 });

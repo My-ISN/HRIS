@@ -12,6 +12,11 @@ $user_info = $UsersModel->where('user_id', $usession['sup_user_id'])->first();
             <i class="feather icon-arrow-left"></i> Back to Accounts
         </a>
     </div>
+    <div class="col-md-6 text-right">
+        <button type="button" class="btn btn-sm btn-primary" data-toggle="modal" data-target="#addPassModal">
+            <i class="feather icon-plus"></i> Tambah Password
+        </button>
+    </div>
 </div>
 
 <div class="card user-profile-list">
@@ -64,6 +69,14 @@ $user_info = $UsersModel->where('user_id', $usession['sup_user_id'])->first();
                                         $value = $entry['fields'][$svc['id_service']];
                                         if ($svc['type'] === 'password' || $svc['type'] === 'pin') {
                                             echo '********'; // Mask sensitive data in table view
+                                        } elseif ($svc['type'] === 'link') {
+                                            $url = $value;
+                                            if (!preg_match("~^(?:f|ht)tps?://~i", $url)) {
+                                                $formattedUrl = "http://" . $url;
+                                            } else {
+                                                $formattedUrl = $url;
+                                            }
+                                            echo '<a href="'.htmlspecialchars($formattedUrl).'" target="_blank" class="text-primary font-weight-bold" style="text-decoration: underline;"><i class="feather icon-external-link mr-1"></i> Buka Link</a>';
                                         } else {
                                             echo htmlspecialchars($value);
                                         }
@@ -106,6 +119,48 @@ $user_info = $UsersModel->where('user_id', $usession['sup_user_id'])->first();
   </div>
 </div>
 
+<div class="modal fade" id="addPassModal" tabindex="-1" role="dialog" aria-hidden="true">
+  <div class="modal-dialog" role="document">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h5 class="modal-title">Tambah Password Entry</h5>
+        <button type="button" class="close" data-dismiss="modal" aria-label="Close">
+          <span aria-hidden="true">&times;</span>
+        </button>
+      </div>
+      <?= form_open('erp/save-password-entry', ['autocomplete' => 'off']); ?>
+      <div class="modal-body">
+        <input type="hidden" name="id_acc" value="<?= $account['id_acc']; ?>">
+        
+        <div class="form-group">
+            <label>Description / Name <span class="text-danger">*</span></label>
+            <input type="text" class="form-control" name="description" placeholder="Contoh: Akun Utama" required>
+        </div>
+
+        <hr>
+
+        <?php if(!empty($services)): ?>
+            <?php foreach($services as $svc): ?>
+                <div class="form-group">
+                    <label><?= $svc['name'] ?> <span class="text-danger">*</span></label>
+                    <?php $inputType = ($svc['type'] === 'pin') ? 'password' : (($svc['type'] === 'link') ? 'text' : $svc['type']); ?>
+                    <input type="<?= $inputType; ?>" 
+                           name="field[<?= $svc['id_service']; ?>]" 
+                           class="form-control" placeholder="Masukkan <?= strtolower($svc['name']) ?>" required>
+                </div>
+            <?php endforeach; ?>
+        <?php endif; ?>
+
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-secondary" data-dismiss="modal">Close</button>
+        <button type="submit" class="btn btn-primary">Simpan</button>
+      </div>
+      <?= form_close(); ?>
+    </div>
+  </div>
+</div>
+
 <div class="modal fade" id="editPassModal" tabindex="-1" role="dialog" aria-hidden="true">
   <div class="modal-dialog" role="document">
     <div class="modal-content">
@@ -131,7 +186,7 @@ $user_info = $UsersModel->where('user_id', $usession['sup_user_id'])->first();
             <?php foreach($services as $svc): ?>
                 <div class="form-group">
                     <label><?= $svc['name'] ?> <span class="text-danger">*</span></label>
-                    <?php $inputType = ($svc['type'] === 'pin') ? 'password' : $svc['type']; ?>
+                    <?php $inputType = ($svc['type'] === 'pin') ? 'password' : (($svc['type'] === 'link') ? 'text' : $svc['type']); ?>
                     <input type="<?= $inputType; ?>" 
                            name="field[<?= $svc['id_service']; ?>]" 
                            id="edit_field_<?= $svc['id_service']; ?>" 

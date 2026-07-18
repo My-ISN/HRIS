@@ -116,19 +116,22 @@
                 <td class="lbl" style="white-space:nowrap">Biaya Kirim</td><td class="sep">:</td>
                 <td class="val" style="white-space:nowrap">Rp. <?= number_format($biayaKirim ?? 0, 0, ',', '.') ?></td>
                 <td class="gap"></td>
-                <td class="lbl" style="white-space:nowrap"><strong>Total Bayar</strong></td><td class="sep">:</td>
-                <td style="white-space:nowrap"><strong>Rp. <?= number_format($grandTotal ?? $totalPrice, 0, ',', '.') ?></strong></td>
+                <td class="lbl" style="white-space:nowrap">Biaya Admin</td><td class="sep">:</td>
+                <td class="val" style="white-space:nowrap">Rp. 7.000</td>
             </tr>
             <tr>
+                <td class="lbl" style="white-space:nowrap">Tipe Pengiriman</td><td class="sep">:</td>
+                <td class="val" style="white-space:nowrap"><?= esc($rental['tipe_pengiriman'] ?? '-') ?></td>
+                <td class="gap"></td>
+                <td class="lbl" style="white-space:nowrap"><strong>Total Bayar</strong></td><td class="sep">:</td>
+                <td class="val" style="white-space:nowrap"><strong>Rp. <?= number_format($grandTotal ?? $totalPrice, 0, ',', '.') ?></strong></td>
+                <td class="gap"></td>
                 <?php if (!empty($jaminanNames)): ?>
                 <td class="lbl" style="white-space:nowrap">Jaminan</td><td class="sep">:</td>
-                <td colspan="3"><?= esc(implode(', ', $jaminanNames)) ?></td>
+                <td class="val"><?= esc(implode(', ', $jaminanNames)) ?></td>
                 <?php else: ?>
-                <td colspan="5"></td>
+                <td colspan="3"></td>
                 <?php endif; ?>
-                <td class="gap"></td>
-                <td class="lbl" style="white-space:nowrap">Tipe Pengiriman</td><td class="sep">:</td>
-                <td colspan="3"><?= esc($rental['tipe_pengiriman'] ?? '-') ?></td>
             </tr>
             <tr>
                 <td class="lbl" style="white-space:nowrap">Barcode Unit</td><td class="sep">:</td>

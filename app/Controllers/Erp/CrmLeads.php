@@ -176,7 +176,7 @@ class CrmLeads extends BaseController {
                 </div>';
 
             // WhatsApp action button
-            $waBtn = '<a href="'.site_url('erp/crm-leads/send-wa/'.$r['lead_id']).'" target="_blank" class="btn btn-xs btn-success waves-effect waves-light mt-1"><i class="fab fa-whatsapp"></i> Chat WA</a>';
+            $waBtn = '<a href="'.site_url('erp/crm-leads/send-wa/'.$r['lead_id']).'" target="_blank" class="badge badge-light-success ml-1" style="font-size: 80%; padding: 4px 6px; vertical-align: middle;"><i class="fab fa-whatsapp"></i> Chat</a>';
 
             // Dynamic badges for status
             $badgeClass = 'badge-light-secondary';
@@ -203,7 +203,7 @@ class CrmLeads extends BaseController {
                 '<b>' . esc($r['client_name']) . '</b><br><small class="text-muted">' . esc($r['company_name'] ?? '-') . '</small>',
                 '<span class="badge badge-light-dark">' . esc($r['category_name'] ?? 'Lainnya') . '</span>',
                 esc($r['city'] ?? '-'),
-                esc($r['contact_number']) . '<br>' . $waBtn,
+                esc($r['contact_number']) . ' ' . $waBtn,
                 $statusBadge,
                 $leadScoreProgress,
                 $r['next_followup'] ? date('d M Y', strtotime($r['next_followup'])) : '<span class="text-muted">-</span>',
@@ -211,7 +211,22 @@ class CrmLeads extends BaseController {
             ];
         }
 
-        return $this->response->setJSON(['data' => $data]);
+        // Recalculate stats for real-time card updates
+        $total_leads = $CrmLeadsModel->where('company_id', $ctx['company_id'])->countAllResults();
+        $new_leads = $CrmLeadsModel->where('company_id', $ctx['company_id'])->where('status', 'Lead Baru')->countAllResults();
+        $uncontacted_leads = $CrmLeadsModel->where('company_id', $ctx['company_id'])->where('status', 'Lead Baru')->countAllResults();
+        $today = date('Y-m-d');
+        $today_followups = $CrmLeadsModel->where('company_id', $ctx['company_id'])->where('next_followup', $today)->countAllResults();
+        $deal_leads = $CrmLeadsModel->where('company_id', $ctx['company_id'])->where('status', 'Deal')->countAllResults();
+
+        return $this->response->setJSON([
+            'data' => $data,
+            'total_leads' => $total_leads,
+            'new_leads' => $new_leads,
+            'uncontacted_leads' => $uncontacted_leads,
+            'today_followups' => $today_followups,
+            'deal_leads' => $deal_leads
+        ]);
     }
 
     public function get_categories()
@@ -1080,5 +1095,65 @@ class CrmLeads extends BaseController {
 
         return redirect()->to(site_url('erp/crm-leads'))->with('success', $msg);
     }
+
+    public function download_template()
+    {
+        $ctx = $this->get_company_context();
+        if (!$ctx) {
+            return redirect()->to(site_url('erp/login'));
+        }
+        if ($ctx['user_type'] == 'staff' && !in_array('crm_leads1', staff_role_resource())) {
+            return redirect()->to(site_url('erp/desk'))->with('error', 'Akses ditolak.');
+        }
+
+        $spreadsheet = new \PhpOffice\PhpSpreadsheet\Spreadsheet();
+        $sheet = $spreadsheet->getActiveSheet();
+        
+        // Set headers
+        $headers = ["Nama Client", "Nama Perusahaan", "Kategori", "Alamat", "Kota", "Nomor HP", "Email", "Website", "Catatan"];
+        foreach ($headers as $colIndex => $header) {
+            $colLetter = \PhpOffice\PhpSpreadsheet\Cell\Coordinate::stringFromColumnIndex($colIndex + 1);
+            $sheet->setCellValue($colLetter . '1', $header);
+        }
+        
+        // Set sample rows
+        $rows = [
+            ["Budi Santoso", "Event Organizer Megah", "Event Organizer (EO)", "Jl. Melati No. 45", "Surabaya", "081234567890", "budi@eomegah.com", "www.eomegah.com", "Butuh rental 10 laptop Core i5 untuk event akhir bulan"],
+            ["Siti Aminah", "SMA Negeri 1", "Sekolah", "Jl. Pendidikan No. 1", "Sidoarjo", "087766554433", "info@sman1.sch.id", "www.sman1.sch.id", "Tanya penawaran pengadaan lab komputer baru"],
+            ["Hendra Wijaya", "PT Telkom Indonesia", "BUMN", "Jl. Pahlawan No. 10", "Jakarta", "082199887766", "hendra@telkom.co.id", "www.telkom.co.id", "Kebutuhan sewa tahunan 50 unit laptop i7 untuk karyawan baru"]
+        ];
+        
+        foreach ($rows as $rowIndex => $rowData) {
+            foreach ($rowData as $colIndex => $val) {
+                $colLetter = \PhpOffice\PhpSpreadsheet\Cell\Coordinate::stringFromColumnIndex($colIndex + 1);
+                $sheet->setCellValue($colLetter . ($rowIndex + 2), $val);
+            }
+        }
+        
+        // Auto size columns
+        foreach (range(1, count($headers)) as $colIndex) {
+            $colLetter = \PhpOffice\PhpSpreadsheet\Cell\Coordinate::stringFromColumnIndex($colIndex);
+            $sheet->getColumnDimension($colLetter)->setAutoSize(true);
+        }
+        
+        $writer = new \PhpOffice\PhpSpreadsheet\Writer\Xlsx($spreadsheet);
+        
+        // Nonaktifkan zlib compression jika aktif untuk mencegah korupsi data
+        if (ini_get('zlib.output_compression')) {
+            @ini_set('zlib.output_compression', 'Off');
+        }
+        
+        // Bersihkan semua tingkatan output buffer
+        while (ob_get_level() > 0) {
+            ob_end_clean();
+        }
+        
+        header('Content-Type: application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+        header('Content-Disposition: attachment; filename="template_import_prospek.xlsx"');
+        header('Cache-Control: max-age=0');
+        header('Pragma: public');
+        
+        $writer->save('php://output');
+        exit();
+    }
 }
-?>

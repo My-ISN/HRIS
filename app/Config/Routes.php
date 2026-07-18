@@ -508,6 +508,7 @@ $routes->group('erp/crm-leads', ['namespace' => 'App\Controllers\Erp', 'filter' 
     $routes->match(['post', 'delete'], 'delete-category', 'CrmLeads::delete_category');
     
     $routes->post('import-excel', 'CrmLeads::import_excel');
+    $routes->get('download-template', 'CrmLeads::download_template');
     $routes->post('add-followup', 'CrmLeads::add_followup');
     $routes->get('send-wa/(:num)', 'CrmLeads::send_wa/$1');
     $routes->post('ai-generate-draft', 'CrmLeads::ai_generate_draft');

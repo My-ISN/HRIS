@@ -90,35 +90,35 @@ $usession = $session->get('sup_username');
   <div class="col-xl col-md-4 col-sm-6 mb-2">
     <div class="exp-stat-card">
       <div class="exp-stat-label">Total Prospek</div>
-      <div class="exp-stat-value text-primary"><?= $total_leads ?></div>
+      <div class="exp-stat-value text-primary" id="stat_total_leads"><?= $total_leads ?></div>
       <div class="exp-stat-sub">Semua calon pelanggan</div>
     </div>
   </div>
   <div class="col-xl col-md-4 col-sm-6 mb-2">
     <div class="exp-stat-card">
       <div class="exp-stat-label">Lead Baru</div>
-      <div class="exp-stat-value" style="color: #ff4d4f;"><?= $new_leads ?></div>
+      <div class="exp-stat-value" id="stat_new_leads" style="color: #ff4d4f;"><?= $new_leads ?></div>
       <div class="exp-stat-sub">Belum dihubungi</div>
     </div>
   </div>
   <div class="col-xl col-md-4 col-sm-6 mb-2">
     <div class="exp-stat-card">
       <div class="exp-stat-label">Belum Follow Up</div>
-      <div class="exp-stat-value" style="color: #ffa940;"><?= $uncontacted_leads ?></div>
+      <div class="exp-stat-value" id="stat_uncontacted_leads" style="color: #ffa940;"><?= $uncontacted_leads ?></div>
       <div class="exp-stat-sub">Perlu follow up</div>
     </div>
   </div>
   <div class="col-xl col-md-6 col-sm-6 mb-2">
     <div class="exp-stat-card">
       <div class="exp-stat-label">Follow Up Hari Ini</div>
-      <div class="exp-stat-value" style="color: #1890ff;"><?= $today_followups ?></div>
+      <div class="exp-stat-value" id="stat_today_followups" style="color: #1890ff;"><?= $today_followups ?></div>
       <div class="exp-stat-sub">Sesuai jadwal</div>
     </div>
   </div>
   <div class="col-xl col-md-6 col-sm-12 mb-2">
     <div class="exp-stat-card">
       <div class="exp-stat-label">Lead Deal</div>
-      <div class="exp-stat-value text-success"><?= $deal_leads ?></div>
+      <div class="exp-stat-value text-success" id="stat_deal_leads"><?= $deal_leads ?></div>
       <div class="exp-stat-sub">Penjualan berhasil</div>
     </div>
   </div>

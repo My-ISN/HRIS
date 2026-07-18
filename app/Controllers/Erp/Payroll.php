@@ -1292,6 +1292,21 @@ class Payroll extends BaseController {
             $optional_deductions_amount = 0;
             foreach($optional_deductions as $sl) { $optional_deductions_amount += $sl['contract_amount']; }
 
+            // [Ongkir Kurir — hitung dari ci_rentals status=completed]
+            $total_ongkir = 0;
+            $db_ongkir_staff = \Config\Database::connect();
+            $ongkir_month = date('Y-m', strtotime($salary_month));
+            $ongkir_rows = $db_ongkir_staff->table('ci_rentals')
+                ->where('kurir_id', $id)
+                ->where('status', 'completed')
+                ->like('invoice_date', $ongkir_month, 'after')
+                ->get()->getResultArray();
+                
+            foreach ($ongkir_rows as $or) {
+                $total_ongkir += (int)($or['biaya_kirim'] ?? 0);
+            }
+            $allowance_amount += $total_ongkir;
+
             // [Office Shift & Attendance & Uang Makan & Potongan Absensi]
             $UANG_MAKAN_PER_HARI = 20000;
             $POTONGAN_PER_HARI_ALPHA = 70000;
@@ -1530,6 +1545,19 @@ class Payroll extends BaseController {
                         'salary_month' => date('Y-m', strtotime($salary_month)),
                         'pay_title'    => 'Uang Makan (' . $hari_hadir . ' hari × Rp ' . number_format($UANG_MAKAN_PER_HARI, 0, ',', '.') . ')',
                         'pay_amount'   => $uang_makan_total,
+                        'is_taxable'   => 0,
+                        'is_fixed'     => 0,
+                        'created_at'   => date('d-m-Y h:i:s'),
+                    ]);
+                }
+                // Insert Ongkir Kurir otomatis dari data rental selesai
+                if ($total_ongkir > 0) {
+                    $PayallowancesModel->insert([
+                        'payslip_id'   => $payroll_id,
+                        'staff_id'     => $id,
+                        'salary_month' => date('Y-m', strtotime($salary_month)),
+                        'pay_title'    => 'Ongkir Kurir (' . count($ongkir_rows) . ' pengiriman status selesai)',
+                        'pay_amount'   => $total_ongkir,
                         'is_taxable'   => 0,
                         'is_fixed'     => 0,
                         'created_at'   => date('d-m-Y h:i:s'),

@@ -326,11 +326,11 @@ $grouped_completed = groupRentalsByClient($rentals_completed, $UsersModel);
   <div class="col-xl-3 col-md-6 d-flex mb-3 mb-xl-0">
     <div class="card prod-p-card bg-success background-pattern-white w-100" style="margin-bottom:0;">
       <div class="card-body d-flex flex-column justify-content-between" style="height:110px;">
-        <h6 class="m-b-5 text-white">Income</h6>
+        <h6 class="m-b-5 text-white" style="font-size: clamp(11px, 1vw, 13px); white-space: nowrap;">Income</h6>
         <div class="d-flex align-items-end justify-content-between">
           <h3 class="m-b-0 text-white" id="income-amount-display"
               data-income="Rp <?= number_format($income, 0, ',', '.') ?>"
-              style="visibility:hidden">—</h3>
+              style="font-size: clamp(18px, 1.8vw, 24px); visibility:hidden;">—</h3>
           <script>
           (function(){
             var el = document.getElementById('income-amount-display');
@@ -350,11 +350,11 @@ $grouped_completed = groupRentalsByClient($rentals_completed, $UsersModel);
   <div class="col-xl-3 col-md-6 d-flex mb-3 mb-xl-0">
     <div class="card prod-p-card background-pattern-white w-100" style="background:#0891b2;margin-bottom:0;">
       <div class="card-body d-flex flex-column justify-content-between" style="height:110px;">
-        <h6 class="m-b-5 text-white">Sewa Pribadi (Monthly)</h6>
+        <h6 class="m-b-5 text-white" style="font-size: clamp(11px, 1vw, 13px); white-space: nowrap;">Sewa Pribadi (Monthly)</h6>
         <div class="d-flex align-items-end justify-content-between">
           <h3 class="m-b-0 text-white" id="pribadi-amount-display"
               data-pribadi="Rp <?= number_format($net_pribadi, 0, ',', '.') ?>"
-              style="visibility:hidden">—</h3>
+              style="font-size: clamp(18px, 1.8vw, 24px); visibility:hidden;">—</h3>
           <script>
           (function(){
             var el = document.getElementById('pribadi-amount-display');
@@ -374,11 +374,11 @@ $grouped_completed = groupRentalsByClient($rentals_completed, $UsersModel);
   <div class="col-xl-3 col-md-6 d-flex mb-3 mb-xl-0">
     <div class="card prod-p-card background-pattern-white w-100" style="background:#7c3aed;margin-bottom:0;">
       <div class="card-body d-flex flex-column justify-content-between" style="height:110px;">
-        <h6 class="m-b-5 text-white">Sewa Perusahaan (Monthly)</h6>
+        <h6 class="m-b-5 text-white" style="font-size: clamp(11px, 1vw, 13px); white-space: nowrap;">Sewa Perusahaan (Monthly)</h6>
         <div class="d-flex align-items-end justify-content-between">
           <h3 class="m-b-0 text-white" id="perusahaan-amount-display"
               data-perusahaan="Rp <?= number_format($net_perusahaan, 0, ',', '.') ?>"
-              style="visibility:hidden">—</h3>
+              style="font-size: clamp(18px, 1.8vw, 24px); visibility:hidden;">—</h3>
           <script>
           (function(){
             var el = document.getElementById('perusahaan-amount-display');
@@ -398,9 +398,9 @@ $grouped_completed = groupRentalsByClient($rentals_completed, $UsersModel);
   <div class="col-xl-3 col-md-6 d-flex mb-3 mb-xl-0">
     <div class="card prod-p-card bg-primary background-pattern-white w-100" style="margin-bottom:0;">
       <div class="card-body d-flex flex-column justify-content-between" style="height:110px;">
-        <h6 class="m-b-5 text-white">Client Perusahaan</h6>
+        <h6 class="m-b-5 text-white" style="font-size: clamp(11px, 1vw, 13px); white-space: nowrap;">Client Perusahaan</h6>
         <div class="d-flex align-items-end justify-content-between">
-          <h3 class="m-b-0 text-white"><?= $client_perusahaan ?></h3>
+          <h3 class="m-b-0 text-white" style="font-size: clamp(18px, 1.8vw, 24px);"><?= $client_perusahaan ?></h3>
           <i class="fas fa-building text-white" style="font-size:22px;opacity:.7;"></i>
         </div>
       </div>
@@ -413,9 +413,9 @@ $grouped_completed = groupRentalsByClient($rentals_completed, $UsersModel);
   <div class="col-xl-3 col-md-6 d-flex mb-3 mb-xl-0">
     <div class="card prod-p-card bg-info background-pattern-white w-100" style="margin-bottom:0;">
       <div class="card-body d-flex flex-column justify-content-between" style="height:110px;">
-        <h6 class="m-b-5 text-white">Client Pribadi</h6>
+        <h6 class="m-b-5 text-white" style="font-size: clamp(11px, 1vw, 13px); white-space: nowrap;">Client Pribadi</h6>
         <div class="d-flex align-items-end justify-content-between">
-          <h3 class="m-b-0 text-white"><?= $client_pribadi ?></h3>
+          <h3 class="m-b-0 text-white" style="font-size: clamp(18px, 1.8vw, 24px);"><?= $client_pribadi ?></h3>
           <i class="fas fa-users text-white" style="font-size:22px;opacity:.7;"></i>
         </div>
       </div>
@@ -425,9 +425,9 @@ $grouped_completed = groupRentalsByClient($rentals_completed, $UsersModel);
   <div class="col-xl-3 col-md-6 d-flex mb-3 mb-xl-0">
     <div class="card prod-p-card bg-dark background-pattern-white w-100" style="margin-bottom:0;">
       <div class="card-body d-flex flex-column justify-content-between" style="height:110px;">
-        <h6 class="m-b-5 text-white">Jumlah Laptop</h6>
+        <h6 class="m-b-5 text-white" style="font-size: clamp(11px, 1vw, 13px); white-space: nowrap;">Jumlah Laptop</h6>
         <div class="d-flex align-items-end justify-content-between">
-          <h3 class="m-b-0 text-white"><?= $jumlah_laptop ?></h3>
+          <h3 class="m-b-0 text-white" style="font-size: clamp(18px, 1.8vw, 24px);"><?= $jumlah_laptop ?></h3>
           <i class="fas fa-laptop text-white" style="font-size:22px;opacity:.7;"></i>
         </div>
       </div>
@@ -437,9 +437,9 @@ $grouped_completed = groupRentalsByClient($rentals_completed, $UsersModel);
   <div class="col-xl-3 col-md-6 d-flex mb-3 mb-xl-0">
     <div class="card prod-p-card bg-warning background-pattern-white w-100" style="margin-bottom:0;">
       <div class="card-body d-flex flex-column justify-content-between" style="height:110px;">
-        <h6 class="m-b-5 text-white">Pending Client</h6>
+        <h6 class="m-b-5 text-white" style="font-size: clamp(11px, 1vw, 13px); white-space: nowrap;">Pending Client</h6>
         <div class="d-flex align-items-end justify-content-between">
-          <h3 class="m-b-0 text-white"><?= $pending_client ?></h3>
+          <h3 class="m-b-0 text-white" style="font-size: clamp(18px, 1.8vw, 24px);"><?= $pending_client ?></h3>
           <i class="fas fa-user-clock text-white" style="font-size:22px;opacity:.7;"></i>
         </div>
       </div>
@@ -449,9 +449,9 @@ $grouped_completed = groupRentalsByClient($rentals_completed, $UsersModel);
   <div class="col-xl-3 col-md-6 d-flex mb-3 mb-xl-0">
     <div class="card prod-p-card bg-danger background-pattern-white w-100" style="margin-bottom:0;">
       <div class="card-body d-flex flex-column justify-content-between" style="height:110px;">
-        <h6 class="m-b-5 text-white">No Paid</h6>
+        <h6 class="m-b-5 text-white" style="font-size: clamp(11px, 1vw, 13px); white-space: nowrap;">No Paid</h6>
         <div class="d-flex align-items-end justify-content-between">
-          <h3 class="m-b-0 text-white"><?= $no_paid ?></h3>
+          <h3 class="m-b-0 text-white" style="font-size: clamp(18px, 1.8vw, 24px);"><?= $no_paid ?></h3>
           <i class="fas fa-file-invoice-dollar text-white" style="font-size:22px;opacity:.7;"></i>
         </div>
       </div>
@@ -914,8 +914,8 @@ $grouped_completed = groupRentalsByClient($rentals_completed, $UsersModel);
                       <?php if ($denda === 'yes'): ?>
                       <span style="background:#fef2f2;color:#ef4444;font-size:9px;padding:1px 6px;border-radius:99px;font-weight:700;">⚠ Denda</span>
                       <?php endif; ?>
-                      <?php if ($laptop > 0): ?>
-                      <span style="background:#f0f9ff;color:#0ea5e9;font-size:9px;padding:1px 6px;border-radius:99px;">💻 <?= $laptop ?>u</span>
+                      <?php if ($rak > 0): ?>
+                      <span style="background:#e0f2fe;color:#0369a1;font-size:9px;padding:1px 6px;border-radius:99px;font-weight:600;">Rak <?= $rak ?></span>
                       <?php endif; ?>
                     </div>
                   </div>
@@ -1075,7 +1075,9 @@ $grouped_completed = groupRentalsByClient($rentals_completed, $UsersModel);
                       <?php if ($denda === 'yes'): ?>
                       <span style="background:#fef2f2;color:#ef4444;font-size:9px;padding:1px 6px;border-radius:99px;font-weight:700;">⚠ Denda</span>
                       <?php endif; ?>
-                      <span style="background:#e0f2fe;color:#0369a1;font-size:9px;padding:1px 6px;border-radius:99px;font-weight:600;">💻 <?= $total_laptops ?>u</span>
+                      <?php if ($rak > 0): ?>
+                      <span style="background:#e0f2fe;color:#0369a1;font-size:9px;padding:1px 6px;border-radius:99px;font-weight:600;">Rak <?= $rak ?></span>
+                      <?php endif; ?>
                     </div>
                   </div>
                 </div>
@@ -1417,7 +1419,7 @@ $grouped_completed = groupRentalsByClient($rentals_completed, $UsersModel);
                     <div class="d-flex flex-wrap mt-1" style="gap:3px;">
                       <span style="font-size:10px;color:#94a3b8;"><?= $jenis_x === 'perusahaan' ? '🏢 Perusahaan' : '👤 Pribadi' ?></span>
                       <?php if ($denda_x === 'yes'): ?><span style="font-size:10px;color:#ef4444;">⚠ Denda</span><?php endif; ?>
-                      <?php if ($laptop_x > 0): ?><span style="font-size:10px;color:#0ea5e9;">💻 <?= $laptop_x ?>u</span><?php endif; ?>
+                      <?php if ($rak_x > 0): ?><span style="font-size:10px;color:#0369a1;background:#e0f2fe;padding:1px 6px;border-radius:99px;font-weight:600;">Rak <?= $rak_x ?></span><?php endif; ?>
                     </div>
                   </div>
                 </div>
@@ -1564,7 +1566,9 @@ $grouped_completed = groupRentalsByClient($rentals_completed, $UsersModel);
                       <?php if ($denda === 'yes'): ?>
                       <span style="background:#fef2f2;color:#ef4444;font-size:9px;padding:1px 6px;border-radius:99px;font-weight:700;">⚠ Denda</span>
                       <?php endif; ?>
-                      <span style="background:#e0f2fe;color:#0369a1;font-size:9px;padding:1px 6px;border-radius:99px;font-weight:600;">💻 <?= $total_laptops ?>u</span>
+                      <?php if ($rak > 0): ?>
+                      <span style="background:#e0f2fe;color:#0369a1;font-size:9px;padding:1px 6px;border-radius:99px;font-weight:600;">🗄 Rak <?= $rak ?></span>
+                      <?php endif; ?>
                     </div>
                   </div>
                 </div>
@@ -1892,7 +1896,7 @@ $grouped_completed = groupRentalsByClient($rentals_completed, $UsersModel);
                     <div style="font-weight:600;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:160px;"><?= $client_name ?></div>
                     <div class="d-flex flex-wrap mt-1" style="gap:3px;">
                       <?php if ($denda === 'yes'): ?><span style="background:#fef2f2;color:#ef4444;font-size:10px;padding:1px 6px;border-radius:99px;font-weight:600;">⚠ Denda</span><?php endif; ?>
-                      <?php if ($laptop > 0): ?><span style="background:#f0f9ff;color:#0ea5e9;font-size:10px;padding:1px 6px;border-radius:99px;">💻 <?= $laptop ?> unit</span><?php endif; ?>
+                      <?php if ($rak > 0): ?><span style="background:#e0f2fe;color:#0369a1;font-size:10px;padding:1px 6px;border-radius:99px;font-weight:600;">Rak <?= $rak ?></span><?php endif; ?>
                     </div>
                   </div>
                 </div>
@@ -2382,7 +2386,7 @@ $grouped_completed = groupRentalsByClient($rentals_completed, $UsersModel);
                     <div style="font-weight:600;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:160px;"><?= $client_name ?></div>
                     <div class="d-flex flex-wrap mt-1" style="gap:3px;">
                       <?php if ($denda === 'yes'): ?><span style="background:#fef2f2;color:#ef4444;font-size:10px;padding:1px 6px;border-radius:99px;font-weight:600;">⚠ Denda</span><?php endif; ?>
-                      <?php if ($laptop > 0): ?><span style="background:#f0f9ff;color:#0ea5e9;font-size:10px;padding:1px 6px;border-radius:99px;">💻 <?= $laptop ?> unit</span><?php endif; ?>
+                      <?php if ($rak > 0): ?><span style="background:#e0f2fe;color:#0369a1;font-size:10px;padding:1px 6px;border-radius:99px;font-weight:600;">Rak <?= $rak ?></span><?php endif; ?>
                     </div>
                   </div>
                 </div>
@@ -2533,7 +2537,9 @@ $grouped_completed = groupRentalsByClient($rentals_completed, $UsersModel);
                       <?php if ($denda === 'yes'): ?>
                       <span style="background:#fef2f2;color:#ef4444;font-size:10px;padding:1px 6px;border-radius:99px;font-weight:600;">⚠ Denda</span>
                       <?php endif; ?>
-                      <span style="background:#e0f2fe;color:#0369a1;font-size:10px;padding:1px 6px;border-radius:99px;font-weight:600;">💻 <?= $total_laptops ?>u</span>
+                      <?php if ($rak > 0): ?>
+                      <span style="background:#e0f2fe;color:#0369a1;font-size:10px;padding:1px 6px;border-radius:99px;font-weight:600;">Rak <?= $rak ?></span>
+                      <?php endif; ?>
                     </div>
                   </div>
                 </div>
