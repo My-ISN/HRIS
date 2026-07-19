@@ -716,31 +716,47 @@ Contoh:
 
 // Bot aktif 24 jam — jam operasional dikelola dari AI Knowledge
 
-// ── Handle gambar tanpa caption — balas fixed message ────────────────────────
-if ($type === 'image' && $isImageNoCaption) {
-    logIt("IMAGE HANDLER: foto diterima dari $phone");
+// ── Handle Bukti Transfer / Pembayaran / Gambar / Dokumen ──────────────────
+$textLower = strtolower($text);
 
-    $reply = "Halo kak, foto/gambarnya sudah kami terima ya 😊, kami cek dulu.";
+$isTransferQuery = (
+    strpos($textLower, 'bukti transfer') !== false ||
+    strpos($textLower, 'bukti tf') !== false ||
+    strpos($textLower, 'bukti bayar') !== false ||
+    strpos($textLower, 'bukti pembayaran') !== false ||
+    strpos($textLower, 'bukti dp') !== false ||
+    strpos($textLower, 'sudah transfer') !== false ||
+    strpos($textLower, 'sudah tf') !== false ||
+    strpos($textLower, 'sudah bayar') !== false ||
+    strpos($textLower, 'sudah dibayar') !== false ||
+    strpos($textLower, 'sudah bayar dp') !== false ||
+    strpos($textLower, 'struk transfer') !== false ||
+    strpos($textLower, 'resi transfer') !== false ||
+    strpos($textLower, 'nota bayar') !== false ||
+    (strpos($textLower, 'pembayaran') !== false && (strpos($textLower, 'sudah') !== false || strpos($textLower, 'ini') !== false || strpos($textLower, 'cek') !== false)) ||
+    (strpos($textLower, 'transfer') !== false && (strpos($textLower, 'sudah') !== false || strpos($textLower, 'ini') !== false || strpos($textLower, 'cek') !== false))
+);
+
+$isAskingHowToTransfer = (
+    strpos($textLower, 'ke mana') !== false ||
+    strpos($textLower, 'kemana') !== false ||
+    strpos($textLower, 'rekening') !== false ||
+    strpos($textLower, 'no rek') !== false ||
+    strpos($textLower, 'cara transfer') !== false ||
+    strpos($textLower, 'bisa transfer') !== false ||
+    strpos($textLower, 'via apa') !== false
+);
+
+if ($type === 'image' || $type === 'document' || ($isTransferQuery && !$isAskingHowToTransfer)) {
+    logIt("PAYMENT / TRANSFER PROOF HANDLER: bukti transfer/foto/dokumen diterima dari $phone (type=$type)");
+
+    $reply = "Terima kasih, pembayarannya kami cek dulu ya kak 😊";
 
     sendWA($phone, $reply, $token, $url);
-    saveHistory($pdo, $phone, 'user', '[Mengirim foto/gambar]');
+    saveHistory($pdo, $phone, 'user', !empty($text) && $text !== '[GAMBAR_DIKIRIM]' ? $text : ($type === 'image' ? '[Mengirim bukti transfer/foto]' : '[Mengirim dokumen/bukti transfer]'));
     saveHistory($pdo, $phone, 'assistant', $reply);
 
-    logIt("IMAGE HANDLER: replied to $phone");
-    http_response_code(200); exit('OK');
-}
-
-// ── Handle dokumen — balas fixed message ────────────────────────────────────
-if ($type === 'document') {
-    logIt("DOCUMENT HANDLER: dokumen diterima dari $phone");
-
-    $reply = "Halo kak, dokumennya sudah kami terima ya 😊, kami cek dulu.";
-
-    sendWA($phone, $reply, $token, $url);
-    saveHistory($pdo, $phone, 'user', '[Mengirim dokumen]');
-    saveHistory($pdo, $phone, 'assistant', $reply);
-
-    logIt("DOCUMENT HANDLER: replied to $phone");
+    logIt("PAYMENT / TRANSFER PROOF HANDLER: replied to $phone");
     http_response_code(200); exit('OK');
 }
 

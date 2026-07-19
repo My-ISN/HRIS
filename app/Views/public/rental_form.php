@@ -453,16 +453,16 @@ body { -webkit-font-smoothing: antialiased; }
 <div id="main-form">
   <!-- Header -->
   <div class="header">
-    <div class="header-icon">🗄️</div>
-    <h1>Form Sewa Server Rack</h1>
-    <p>Istana Komputer Server Rack Rental • Jakarta Timur</p>
+    <div class="header-icon">💻</div>
+    <h1>Form Sewa Laptop</h1>
+    <p>Istana Komputer Laptop Rental • Jakarta Timur</p>
   </div>
 
   <!-- Steps -->
   <div class="steps">
     <div class="step active" id="step-ind-1">
       <div class="step-num">1</div>
-      <span>Unit Rak</span>
+      <span>Unit Laptop</span>
     </div>
     <div class="step-line"></div>
     <div class="step" id="step-ind-2">
@@ -486,7 +486,7 @@ body { -webkit-font-smoothing: antialiased; }
     <!-- Step 1: Pilih Laptop -->
     <div id="section-1">
       <div class="card">
-        <div class="card-title"><span>🗄️</span> Pilih Unit Rak (U)</div>
+        <div class="card-title"><span>💻</span> Pilih Unit Laptop</div>
         <div class="laptop-grid" id="laptop-grid">
           <?php foreach ($laptops as $lp): ?>
           <?php if ((int)($lp['stok'] ?? 1) <= 0) { continue; } ?>
@@ -509,7 +509,7 @@ body { -webkit-font-smoothing: antialiased; }
                 onclick="event.stopPropagation(); openLightbox('<?= $imgUrl ?>', '<?= addslashes($nama) ?>', '<?= $lp['id'] ?>', '<?= addslashes($nama) ?>', '<?= $kode ?>')"
                 loading="lazy">
               <?php else: ?>
-              <div class="laptop-img-placeholder" onclick="event.stopPropagation(); selectLaptop(this.closest('.laptop-card'), '<?= $lp['id'] ?>', '<?= $kode ?>', '<?= addslashes($nama) ?>')">🗄️</div>
+              <div class="laptop-img-placeholder" onclick="event.stopPropagation(); selectLaptop(this.closest('.laptop-card'), '<?= $lp['id'] ?>', '<?= $kode ?>', '<?= addslashes($nama) ?>')">💻</div>
               <?php endif; ?>
             </div>
             <div class="laptop-info">
@@ -929,8 +929,16 @@ body { -webkit-font-smoothing: antialiased; }
       </div>
       <div style="height:1px;background:rgba(255,255,255,.12);margin:10px 0;"></div>
       <div class="price-row">
-        <span>Harga sewa</span>
+        <span>Sewa Laptop (<span id="price-days">1 hari</span>)</span>
+        <span id="price-subtotal" style="color:#fff;font-weight:700;">Rp 0</span>
+      </div>
+      <div class="price-row" style="font-size:11px;color:rgba(255,255,255,.5);margin-top:-2px;">
+        <span>Tarif harian</span>
         <span id="price-per-day">—</span>
+      </div>
+      <div class="price-row">
+        <span>Biaya Admin</span>
+        <span style="color:rgba(255,255,255,.9);font-weight:600;">Rp 7.000</span>
       </div>
       <div class="price-row" id="shipping-row" style="display:none;">
         <span>Ongkir</span>
@@ -941,11 +949,11 @@ body { -webkit-font-smoothing: antialiased; }
         <span id="price-accessories">—</span>
       </div>
       <div class="price-row">
-        <span>Deposit</span>
+        <span>Deposit (dikembalikan)</span>
         <span style="color:rgba(255,255,255,.7);">Rp 700.000</span>
       </div>
       <div class="price-total">
-        <span class="label">Total</span>
+        <span class="label">Total Bayar</span>
         <span class="amount" id="price-total">Rp 0</span>
       </div>
     </div>
@@ -1001,9 +1009,9 @@ body { -webkit-font-smoothing: antialiased; }
 
         <!-- Laptop -->
         <div style="display:flex;align-items:center;gap:12px;padding-bottom:14px;margin-bottom:14px;border-bottom:1.5px dashed #EEE;">
-          <div style="width:44px;height:44px;background:#F0EEFF;border-radius:12px;display:flex;align-items:center;justify-content:center;font-size:22px;flex-shrink:0;">🗄️</div>
+          <div style="width:44px;height:44px;background:#F0EEFF;border-radius:12px;display:flex;align-items:center;justify-content:center;font-size:22px;flex-shrink:0;">💻</div>
           <div>
-            <div style="font-size:11px;color:#8B8B9E;font-weight:600;text-transform:uppercase;letter-spacing:.4px;">Unit Rak (U)</div>
+            <div style="font-size:11px;color:#8B8B9E;font-weight:600;text-transform:uppercase;letter-spacing:.4px;">Unit Laptop</div>
             <div style="font-size:15px;font-weight:700;color:#1A1A2E;" id="ss-laptop">—</div>
           </div>
         </div>
@@ -1034,9 +1042,16 @@ body { -webkit-font-smoothing: antialiased; }
 
         <!-- Rincian harga -->
         <div style="background:#F7F6FF;border-radius:12px;padding:14px;">
-          <div style="font-size:11px;font-weight:700;color:#6C3CE1;text-transform:uppercase;letter-spacing:.4px;margin-bottom:10px;">💰 Rincian Pembayaran</div>
+          <div style="display:flex;justify-content:space-between;font-size:12px;color:#555;margin-bottom:2px;">
+            <span>Subtotal Sewa (<span id="ss-duration">1 hari</span>)</span>
+            <span id="ss-subtotal" style="font-weight:700;color:#1A1A2E;">Rp 0</span>
+          </div>
+          <div style="display:flex;justify-content:space-between;font-size:11px;color:#8B8B9E;margin-bottom:6px;">
+            <span>Tarif Harian</span>
+            <span id="ss-price-per-day">—</span>
+          </div>
           <div style="display:flex;justify-content:space-between;font-size:12px;color:#555;margin-bottom:6px;">
-            <span>Harga Sewa</span><span id="ss-price-per-day">—</span>
+            <span>Biaya Admin</span><span>Rp 7.000</span>
           </div>
           <div id="ss-shipping-row" style="display:none;justify-content:space-between;font-size:12px;color:#555;margin-bottom:6px;">
             <span>Ongkir</span><span id="ss-shipping">—</span>
@@ -1195,13 +1210,15 @@ function calcDuration() {
 function updatePriceDisplays() {
   const subtotal  = dailyPrice * durationDays;
   const accTotal  = getAccessoriesTotal();
+  const adminFee  = 7000;
   const deposit   = 700000;
-  const total     = subtotal + shippingCost + accTotal + deposit;
+  const total     = subtotal + shippingCost + accTotal + adminFee + deposit;
   document.getElementById('total_price').value = total;
   document.getElementById('rental_price').value = subtotal; // harga sewa murni, tanpa deposit & ongkir
 
   const pc = document.getElementById('price-display');
   pc.style.display = 'block';
+  if (document.getElementById('price-subtotal')) document.getElementById('price-subtotal').textContent = formatRp(subtotal);
   document.getElementById('price-per-day').textContent = formatRp(dailyPrice) + '/hari';
   document.getElementById('price-days').textContent    = durationDays + ' hari';
   document.getElementById('price-total').textContent   = formatRp(total);
@@ -1719,6 +1736,7 @@ function submitForm() {
   formData.append('dom_address_detail',   document.getElementById('dom_address_detail')?.value || '');
   formData.append('accessories_json',   document.getElementById('accessories_json')?.value || '[]');
   formData.append('jaminan_types_json',   document.getElementById('jaminan_types_json')?.value || '[]');
+  formData.append('biaya_administrasi',   '7000');
   formData.append('deposit_uang',         document.getElementById('deposit_uang')?.value || '');
   formData.append('rental_type',          document.getElementById('rental_type')?.value || 'pribadi');
   formData.append('order_number',         document.getElementById('order_number')?.value || '');
@@ -1768,7 +1786,9 @@ function submitForm() {
       setEl('ss-start',    fmtD(startVal));
       setEl('ss-end',      fmtD(endVal));
       setEl('ss-jaminan',  selectedJaminan.join(', '));
-      setEl('ss-price-per-day', formatRp(dailyPrice) + '/hari x ' + durationDays + ' hari');
+      const subtotal  = dailyPrice * durationDays;
+      setEl('ss-subtotal', formatRp(subtotal));
+      setEl('ss-price-per-day', formatRp(dailyPrice) + '/hari');
       setEl('ss-total',    formatRp(total));
       setEl('ss-timestamp', 'Dicetak: ' + new Date().toLocaleString('id-ID'));
 
@@ -1787,16 +1807,17 @@ function submitForm() {
 
       // Build WA message otomatis
       const waMsg = [
-        '🗄️ *PESANAN SEWA SERVER RACK*',
+        '💻 *PESANAN SEWA LAPTOP*',
         '━━━━━━━━━━━━━━━━━━━',
         '📋 No. Pesanan: ' + orderNum,
         '👤 Nama: ' + nama,
-        '🗄️ Unit Rak (U): ' + laptop,
+        '💻 Laptop: ' + laptop,
         '📅 Mulai: ' + fmtD(startVal),
         '📅 Selesai: ' + fmtD(endVal),
         '⏱️ Durasi: ' + durationDays + ' hari',
         '━━━━━━━━━━━━━━━━━━━',
-        '💰 Harga sewa: ' + formatRp(dailyPrice) + '/hari',
+        '💰 Sewa (' + durationDays + ' hari x ' + formatRp(dailyPrice) + '/hari): ' + formatRp(subtotal),
+        '🏷️ Biaya Admin: Rp 7.000',
         (shippingCost > 0 ? '🚚 Ongkir: ' + formatRp(shippingCost) : ''),
         (accTotal > 0 ? '🖱️ Aksesoris: ' + selectedAccessories.map(a => a.nama).join(', ') + ' (' + formatRp(accTotal) + ')' : ''),
         '🔒 Deposit: Rp 700.000',
