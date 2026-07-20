@@ -65,6 +65,26 @@ class Assets extends BaseController
 		$data['path_url'] = 'assets';
 		$data['breadcrumbs'] = lang('Dashboard.xin_assets');
 
+		if ($user_info['user_type'] == 'staff') {
+			$assets_summary = $AssetsModel->where('employee_id', $user_info['user_id'])->findAll();
+		} else {
+			$assets_summary = $AssetsModel->where('company_id', $usession['sup_user_id'])->findAll();
+		}
+
+		$total_asset_count = count($assets_summary);
+		$total_asset_qty = 0;
+		$total_asset_price = 0;
+		foreach ($assets_summary as $ast) {
+			$q = !empty($ast['quantity']) ? (int)$ast['quantity'] : 1;
+			$p = !empty($ast['price']) ? (float)$ast['price'] : 0;
+			$total_asset_qty += $q;
+			$total_asset_price += ($q * $p);
+		}
+
+		$data['total_asset_count'] = $total_asset_count;
+		$data['total_asset_qty']   = $total_asset_qty;
+		$data['total_asset_price'] = $total_asset_price;
+
 		$data['subview'] = view('erp/assets/assets_list', $data);
 		return view('erp/layout/layout_main', $data); //page load
 	}
@@ -121,6 +141,15 @@ class Assets extends BaseController
 		if ($this->request->getPost('type') === 'add_record') {
 			$Return = array('result' => '', 'error' => '', 'csrf_hash' => '');
 			$Return['csrf_hash'] = csrf_hash();
+
+			// Sanitize quantity & price in POST before validation
+			if (isset($_POST['quantity'])) {
+				$_POST['quantity'] = preg_replace('/[^\d]/', '', $_POST['quantity']);
+			}
+			if (isset($_POST['price'])) {
+				$_POST['price'] = preg_replace('/[^\d]/', '', $_POST['price']);
+			}
+
 			// set rules
 			$rules = [
 				'asset_name' => [
@@ -187,8 +216,10 @@ class Assets extends BaseController
 				$invoice_number = $this->request->getPost('invoice_number', FILTER_SANITIZE_STRING);
 				$manufacturer = $this->request->getPost('manufacturer', FILTER_SANITIZE_STRING);
 				$serial_number = $this->request->getPost('serial_number', FILTER_SANITIZE_STRING);
-				$quantity = $this->request->getPost('quantity', FILTER_SANITIZE_STRING);
-				$price = $this->request->getPost('price', FILTER_SANITIZE_STRING);
+				$raw_qty = $this->request->getPost('quantity', FILTER_SANITIZE_STRING);
+				$quantity = !empty($raw_qty) ? preg_replace('/[^\d]/', '', $raw_qty) : '';
+				$raw_price = $this->request->getPost('price', FILTER_SANITIZE_STRING);
+				$price = !empty($raw_price) ? preg_replace('/[^\d]/', '', $raw_price) : '';
 				$warranty_end_date = $this->request->getPost('warranty_end_date', FILTER_SANITIZE_STRING);
 				$asset_note = $this->request->getPost('asset_note', FILTER_SANITIZE_STRING);
 
@@ -386,7 +417,8 @@ class Assets extends BaseController
 				$invoice_number = $this->request->getPost('invoice_number', FILTER_SANITIZE_STRING);
 				$manufacturer = $this->request->getPost('manufacturer', FILTER_SANITIZE_STRING);
 				$serial_number = $this->request->getPost('serial_number', FILTER_SANITIZE_STRING);
-				$price = $this->request->getPost('price', FILTER_SANITIZE_STRING);
+				$raw_price = $this->request->getPost('price', FILTER_SANITIZE_STRING);
+				$price = !empty($raw_price) ? preg_replace('/[^\d]/', '', $raw_price) : '';
 				$warranty_end_date = $this->request->getPost('warranty_end_date', FILTER_SANITIZE_STRING);
 				$asset_note = $this->request->getPost('asset_note', FILTER_SANITIZE_STRING);
 				$id = udecode($this->request->getPost('token', FILTER_SANITIZE_STRING));
@@ -516,8 +548,21 @@ class Assets extends BaseController
 			$assets = $AssetsModel->where('company_id', $usession['sup_user_id'])->orderBy('assets_id', 'ASC')->findAll();
 		}
 		$data = array();
+		$total_asset_count = count($assets);
+		$total_asset_qty = 0;
+		$total_asset_price = 0;
 
 		foreach ($assets as $r) {
+			$qty = !empty($r['quantity']) ? (int)$r['quantity'] : 1;
+			$unit_price = !empty($r['price']) ? (float)$r['price'] : 0;
+			$total_item_price = ($qty * $unit_price);
+			$total_asset_qty += $qty;
+			$total_asset_price += $total_item_price;
+
+			$price_formatted = '<div class="font-weight-bold text-success" style="white-space:nowrap;">Rp ' . number_format($total_item_price, 0, ',', '.') . '</div>';
+			if ($qty > 1 && $unit_price > 0) {
+				$price_formatted .= '<small class="text-muted" style="white-space:nowrap;">@ Rp ' . number_format($unit_price, 0, ',', '.') . '</small>';
+			}
 
 			//working?
 			if ($r['is_working'] == 1) {
@@ -530,7 +575,6 @@ class Assets extends BaseController
 			} else {
 				$delete = '';
 			}
-			//$view = '<span data-toggle="tooltip" data-placement="top" data-state="primary" title="'.lang('Main.xin_view').'"><button type="button" class="btn btn-sm btn-icon btn-light-info waves-effect waves-light" data-toggle="modal" data-target=".view-modal-data" data-field_id="'. uencode($r['assets_id']) . '"><i class="feather icon-eye"></span></button></i>';
 
 			$created_at = set_date_format($r['created_at']);
 			$iuser_info = $UsersModel->where('user_id', $r['employee_id'])->first();
@@ -554,7 +598,6 @@ class Assets extends BaseController
 
 			$view = '<span data-toggle="tooltip" data-placement="top" data-state="primary" title="' . lang('Main.xin_view_details') . '"><a href="' . site_url() . 'erp/asset-view/' . uencode($r['assets_id']) . '"><button type="button" class="btn icon-btn btn-sm btn-light-primary waves-effect waves-light"><span class="fa fa-arrow-circle-right"></span></button></a></span>';
 			$combhr = $view . $delete;
-			$cname2 = '<div class="media align-items-center"><img class="ui-w-30 d-block" src="' . base_url() . '/uploads/asset_image/' . $r['asset_image'] . '" alt=""><span class="media-body d-block text-body ml-3">' . $r['name'] . '</span></div>';
 
 			$cname = $r['name'];
 			$icname = '
@@ -567,14 +610,17 @@ class Assets extends BaseController
 				$category_name,
 				$brand_name,
 				$r['quantity'],
+				$price_formatted,
 				$working,
 				$user_detail,
 				$created_at
 			);
 		}
 		$output = array(
-			//"draw" => $draw,
-			"data" => $data
+			"data" => $data,
+			"total_asset_count" => $total_asset_count,
+			"total_asset_qty"   => $total_asset_qty,
+			"total_asset_price" => 'Rp ' . number_format($total_asset_price, 0, ',', '.')
 		);
 		echo json_encode($output);
 		exit();

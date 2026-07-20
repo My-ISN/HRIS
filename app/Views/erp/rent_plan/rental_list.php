@@ -213,7 +213,11 @@ if ($_uinf['user_type'] == 'customer') {
   $client_pribadi = $mkCountCompany('new', 'pribadi');
   $client_perusahaan = $mkCountCompany('new', 'perusahaan');
   
-  $jumlah_laptop = $db->table('ci_laptop_units')->countAllResults();
+  $laptop_query = $RentalModel->selectSum('total_laptop');
+  if (!empty($start_date)) $laptop_query->where('invoice_date >=', $start_date);
+  if (!empty($end_date)) $laptop_query->where('invoice_date <=', $end_date);
+  $laptop_row = $laptop_query->get()->getRow();
+  $jumlah_laptop = $laptop_row ? (int)$laptop_row->total_laptop : 0;
   
   $no_paid_query = $RentalModel->where('status_pembayaran', 'belum');
   if (!empty($start_date)) $no_paid_query->where('invoice_date >=', $start_date);

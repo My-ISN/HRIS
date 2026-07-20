@@ -105,11 +105,18 @@ $(document).ready(function() {
 					$('input[name="csrf_token"]').val(JSON.csrf_hash);
 					Ladda.stopAll();
 				} else {
-					xin_table.api().ajax.reload(function(){ 
+					xin_table.api().ajax.reload(function(json){ 
 						toastr.success(JSON.result);
+						if (json && json.total_asset_price !== undefined) {
+							$('#card-total-asset-price').text(json.total_asset_price);
+							$('#card-total-asset-count').text(json.total_asset_count);
+							$('#card-total-asset-qty').text(json.total_asset_qty);
+						}
 					}, true);
 					$('input[name="csrf_token"]').val(JSON.csrf_hash);
 					$('#xin-form')[0].reset(); // To reset form fields
+					$('#xin-form').find('select').val('').trigger('change');
+					$('#xin-form').find('select[name="is_working"]').val('1').trigger('change');
 					$('.add-form').removeClass('show');
 					Ladda.stopAll();
 				}

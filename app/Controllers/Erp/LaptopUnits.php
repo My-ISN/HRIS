@@ -46,8 +46,56 @@ class LaptopUnits extends BaseController
         // Load all product models from mas_laptop to populate select dropdown
         $data['products'] = $ProductsModel->orderBy('nama_laptop', 'ASC')->findAll();
 
-        // Synchronize mas_laptop stock with ci_laptop_units available count
+        // Synchronize all laptop unit statuses with active rentals & mas_laptop stock
+        $this->syncAllLaptopUnitStatuses();
+        
+        $data['subview'] = view('erp/inventory/key_laptop_units', $data);
+        return view('erp/layout/layout_main', $data);
+    }
+
+    private function syncAllLaptopUnitStatuses()
+    {
         $db = \Config\Database::connect();
+
+        // 1. Fetch all active rentals that have barcodes
+        $activeRentals = $db->table('ci_rentals')
+            ->whereIn('status', ['new', 'confirmed', 'aktif', 'pengembalian', 'pending'])
+            ->where('barcode IS NOT NULL')
+            ->where('barcode !=', '')
+            ->get()
+            ->getResultArray();
+
+        $rentedBarcodes = [];
+        foreach ($activeRentals as $ar) {
+            $bList = array_filter(array_map('trim', explode(',', $ar['barcode'])));
+            foreach ($bList as $b) {
+                if (!empty($b)) {
+                    $rentedBarcodes[$b] = true;
+                }
+            }
+        }
+
+        // 2. Mark units that are in active rentals as 'Disewa'
+        if (!empty($rentedBarcodes)) {
+            $barcodes = array_keys($rentedBarcodes);
+            $db->table('ci_laptop_units')
+                ->whereIn('barcode', $barcodes)
+                ->where('status !=', 'Rusak')
+                ->update(['status' => 'Disewa']);
+
+            // 3. Mark units currently set to 'Disewa' but NOT in active rentals back to 'Tersedia'
+            $db->table('ci_laptop_units')
+                ->whereNotIn('barcode', $barcodes)
+                ->where('status', 'Disewa')
+                ->update(['status' => 'Tersedia']);
+        } else {
+            // No active rentals: mark all 'Disewa' units back to 'Tersedia'
+            $db->table('ci_laptop_units')
+                ->where('status', 'Disewa')
+                ->update(['status' => 'Tersedia']);
+        }
+
+        // 4. Synchronize mas_laptop stock with ci_laptop_units available count
         $all_laptops = $db->table('mas_laptop')->get()->getResultArray();
         foreach ($all_laptops as $lp) {
             $count = $db->table('ci_laptop_units')
@@ -58,9 +106,6 @@ class LaptopUnits extends BaseController
                 ->where('id', $lp['id'])
                 ->update(['stok' => $count]);
         }
-        
-        $data['subview'] = view('erp/inventory/key_laptop_units', $data);
-        return view('erp/layout/layout_main', $data);
     }
 
     public function unit_list()
@@ -75,6 +120,8 @@ class LaptopUnits extends BaseController
         $user_info = $UsersModel->where('user_id', $usession['sup_user_id'])->first();
 
         $db = \Config\Database::connect();
+        $this->syncAllLaptopUnitStatuses();
+
         $builder = $db->table('ci_laptop_units u');
         $builder->select('u.*, p.nama_laptop, p.kode_laptop');
         $builder->join('mas_laptop p', 'u.laptop_id = p.id', 'left');

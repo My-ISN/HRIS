@@ -1017,7 +1017,7 @@
                 $barcodes = array_filter(array_map('trim', explode(',', $rental['barcode'])));
                 if (!empty($barcodes)) {
                     $activeRentals = $db->table('ci_rentals')
-                        ->whereIn('status', ['confirmed', 'aktif', 'pengembalian'])
+                        ->whereIn('status', ['new', 'confirmed', 'aktif', 'pengembalian', 'pending'])
                         ->where('rental_id !=', $id)
                         ->where('barcode IS NOT NULL')
                         ->where('barcode !=', '')
@@ -3600,7 +3600,7 @@
         
         // Temukan semua barcode yang disewa oleh rental aktif lainnya
         $activeRentals = $db->table('ci_rentals')
-            ->whereIn('status', ['confirmed', 'aktif', 'pengembalian'])
+            ->whereIn('status', ['new', 'confirmed', 'aktif', 'pengembalian', 'pending'])
             ->where('rental_id !=', $rentalId)
             ->where('barcode IS NOT NULL')
             ->where('barcode !=', '')
@@ -3615,7 +3615,7 @@
             }
         }
         
-        if (in_array($rentalStatus, ['confirmed', 'aktif', 'pengembalian'])) {
+        if (in_array($rentalStatus, ['new', 'confirmed', 'aktif', 'pengembalian', 'pending'])) {
             // Tandai barcode baru sebagai 'Disewa'
             if (!empty($newBarcodes)) {
                 $db->table('ci_laptop_units')

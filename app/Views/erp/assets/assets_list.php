@@ -35,6 +35,14 @@ if ($user_info['user_type'] == 'staff') {
 */
 $get_animate = '';
 ?>
+
+<style>
+/* Stat Cards Styles like Bugs */
+.exp-stat-card { background:#fff; border-radius:12px; padding:16px 20px; box-shadow:0 1px 5px rgba(0,0,0,.07); border: none; }
+.exp-stat-label { font-size:11px; color:#8492a6; }
+.exp-stat-value { font-size:22px; font-weight:700; margin-top:4px; }
+.exp-stat-sub   { font-size:11px; color:#8492a6; margin-top:2px; }
+</style>
 <?php if (in_array('asset1', staff_role_resource()) || in_array('asset_cat1', staff_role_resource()) || in_array('asset_brand1', staff_role_resource()) || $user_info['user_type'] == 'company') { ?>
   <div id="smartwizard-2" class="border-bottom smartwizard-example sw-main sw-theme-default mt-2">
     <ul class="nav nav-tabs step-anchor">
@@ -69,6 +77,47 @@ $get_animate = '';
   </div>
   <hr class="border-light m-0 mb-3">
 <?php } ?>
+
+<!-- Header Title & Action Button -->
+<div class="row mb-3">
+  <div class="col-12">
+    <div class="d-flex align-items-center justify-content-between flex-wrap gap-2">
+      <h4 class="mb-0" style="font-weight:700;color:#1a202c;">
+        <?= lang('Dashboard.xin_assets'); ?>
+      </h4>
+      <?php if (in_array('asset2', staff_role_resource()) || $user_info['user_type'] == 'company') { ?>
+      <a data-toggle="collapse" href="#add_form" aria-expanded="false" class="collapsed btn btn-primary" style="border-radius:8px;font-weight:600;display:inline-flex;align-items:center;justify-content:center;height:38px;padding:8px 16px;">
+        <i data-feather="plus" style="width:15px;height:15px;margin-right:4px;"></i> <?= lang('Main.xin_add_new'); ?>
+      </a>
+      <?php } ?>
+    </div>
+  </div>
+</div>
+
+<!-- Statistics Overview Cards (Bugs style) -->
+<div class="row mb-3">
+    <div class="col-xl col-md-4 col-sm-6 mb-2">
+        <div class="exp-stat-card">
+            <div class="exp-stat-label">Total Jenis Aset</div>
+            <div class="exp-stat-value text-primary" id="card-total-asset-count"><?= number_format($total_asset_count ?? 0, 0, ',', '.') ?></div>
+            <div class="exp-stat-sub">Registered asset types</div>
+        </div>
+    </div>
+    <div class="col-xl col-md-4 col-sm-6 mb-2">
+        <div class="exp-stat-card">
+            <div class="exp-stat-label">Total Qty Aset</div>
+            <div class="exp-stat-value" style="color: #00bcd4;" id="card-total-asset-qty"><?= number_format($total_asset_qty ?? 0, 0, ',', '.') ?></div>
+            <div class="exp-stat-sub">Total physical units</div>
+        </div>
+    </div>
+    <div class="col-xl col-md-4 col-sm-12 mb-2">
+        <div class="exp-stat-card">
+            <div class="exp-stat-label">Total Jumlah Harga Aset</div>
+            <div class="exp-stat-value" style="color: #2ed8b6;" id="card-total-asset-price">Rp <?= number_format($total_asset_price ?? 0, 0, ',', '.') ?></div>
+            <div class="exp-stat-sub">Accumulated asset value</div>
+        </div>
+    </div>
+</div>
 <div class="row m-b-1 animated fadeInRight">
   <div class="col-md-12">
     <?php if (in_array('asset2', staff_role_resource()) || $user_info['user_type'] == 'company') { ?>
@@ -152,7 +201,7 @@ $get_animate = '';
                           <label for="quantity">
                             <?= lang('Main.xin_qty') ?>
                           </label>
-                          <input class="form-control" placeholder="<?= lang('Main.xin_qty') ?>" name="quantity" type="number" value="">
+                          <input class="form-control qty_format" placeholder="<?= lang('Main.xin_qty') ?>" name="quantity" type="text" inputmode="numeric" value="">
                         </div>
                       </div>
                       <div class="col-md-4">
@@ -176,7 +225,7 @@ $get_animate = '';
                           <label for="price">
                             <?= lang('Asset.xin_price') ?>
                           </label>
-                          <input class="form-control" placeholder="<?= lang('Asset.xin_price') ?>" name="price" type="number" value="">
+                          <input class="form-control price_format" placeholder="<?= lang('Asset.xin_price') ?>" name="price" type="text" inputmode="numeric" value="">
                         </div>
                       </div>
                       <div class="col-md-6">
@@ -364,11 +413,6 @@ $get_animate = '';
           <?= lang('Main.xin_list_all'); ?>
           <?= lang('Dashboard.xin_assets'); ?>
         </h5>
-        <?php if (in_array('asset2', staff_role_resource()) || $user_info['user_type'] == 'company') { ?>
-          <div class="card-header-right"> <a data-toggle="collapse" href="#add_form" aria-expanded="false" class="collapsed btn waves-effect waves-light btn-primary btn-sm m-0"> <i data-feather="plus"></i>
-              <?= lang('Main.xin_add_new'); ?>
-            </a> </div>
-        <?php } ?>
       </div>
       <div class="card-body">
         <div class="box-datatable table-responsive">
@@ -380,6 +424,7 @@ $get_animate = '';
                 <th><?= lang('Dashboard.xin_category'); ?></th>
                 <th><?= lang('Asset.xin_brand'); ?></th>
                 <th><?= lang('Main.xin_qty'); ?></th>
+                <th><?= lang('Asset.xin_price'); ?></th>
                 <th><?= lang('Asset.xin_is_working'); ?></th>
                 <th><i class="fa fa-user small"></i>
                   <?= lang('Dashboard.dashboard_employee'); ?></th>
@@ -393,3 +438,23 @@ $get_animate = '';
     </div>
   </div>
 </div>
+
+<script>
+$(document).ready(function() {
+  $(document).on('keyup input', '.price_format, input[name="price"], .qty_format, input[name="quantity"]', function() {
+    var val = $(this).val().replace(/[^0-9]/g, '');
+    if (val !== '') {
+      $(this).val(parseInt(val, 10).toLocaleString('id-ID'));
+    } else {
+      $(this).val('');
+    }
+  });
+
+  $(document).on('reset', '#xin-form', function() {
+    setTimeout(function() {
+      $('#xin-form').find('select').val('').trigger('change');
+      $('#xin-form').find('select[name="is_working"]').val('1').trigger('change');
+    }, 50);
+  });
+});
+</script>

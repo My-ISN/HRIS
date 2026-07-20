@@ -165,6 +165,10 @@ $result = $AssetsModel->where('assets_id', $assets_id)->first();
                     <td class="text-warning"><?= set_date_format($result['warranty_end_date']);?></td>
                   </tr>
                   <tr>
+                    <td><?= lang('Asset.xin_price');?></td>
+                    <td class="text-primary font-weight-bold"><?= !empty($result['price']) ? 'Rp ' . number_format((float)$result['price'], 0, ',', '.') : '-';?></td>
+                  </tr>
+                  <tr>
                     <td><?= lang('Asset.xin_asset_image');?></td>
                     <td class="text-warning"><?php if($result['asset_image']!='' && $result['asset_image']!='no file') {?>
                       <a href="<?= site_url()?>download?type=asset_image&filename=<?= uencode($result['asset_image']);?>">
@@ -266,6 +270,14 @@ $result = $AssetsModel->where('assets_id', $assets_id)->first();
                     <?= lang('Asset.xin_company_asset_code');?>
                   </label>
                   <input class="form-control" placeholder="<?= lang('Asset.xin_company_asset_code');?>" name="company_asset_code" type="text" value="<?= $result['company_asset_code'];?>">
+                </div>
+              </div>
+              <div class="col-md-4">
+                <div class="form-group">
+                  <label for="price">
+                    <?= lang('Asset.xin_price');?>
+                  </label>
+                  <input class="form-control price_format" placeholder="<?= lang('Asset.xin_price');?>" name="price" type="text" inputmode="numeric" value="<?= !empty($result['price']) ? number_format((float)$result['price'], 0, ',', '.') : '';?>">
                 </div>
               </div>
               <div class="col-md-4">
@@ -465,3 +477,16 @@ $result = $AssetsModel->where('assets_id', $assets_id)->first();
     </div>
   </div>
 </div>
+
+<script>
+$(document).ready(function() {
+  $(document).on('keyup input', '.price_format, input[name="price"]', function() {
+    var val = $(this).val().replace(/[^0-9]/g, '');
+    if (val !== '') {
+      $(this).val(parseInt(val, 10).toLocaleString('id-ID'));
+    } else {
+      $(this).val('');
+    }
+  });
+});
+</script>

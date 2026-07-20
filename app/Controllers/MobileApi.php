@@ -10580,7 +10580,7 @@ INSTRUKSI PENTING:
         
         // Temukan semua barcode yang disewa oleh rental aktif lainnya
         $activeRentals = $db->table('ci_rentals')
-            ->whereIn('status', ['confirmed', 'aktif', 'pengembalian'])
+            ->whereIn('status', ['new', 'confirmed', 'aktif', 'pengembalian', 'pending'])
             ->where('rental_id !=', $rentalId)
             ->where('barcode IS NOT NULL')
             ->where('barcode !=', '')
@@ -10595,7 +10595,7 @@ INSTRUKSI PENTING:
             }
         }
         
-        if (in_array($rentalStatus, ['confirmed', 'aktif', 'pengembalian'])) {
+        if (in_array($rentalStatus, ['new', 'confirmed', 'aktif', 'pengembalian', 'pending'])) {
             // Tandai barcode baru sebagai 'Disewa'
             if (!empty($newBarcodes)) {
                 $db->table('ci_laptop_units')
