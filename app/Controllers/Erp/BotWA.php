@@ -1268,7 +1268,10 @@ $system .= "\n\n" . implode("\n", [
     "- MAKSIMAL panjang balasan adalah 2-3 kalimat saja! Jangan menulis paragraf panjang.",
     "- JANGAN PERNAH memberikan daftar harga/katalog lengkap sekaligus kecuali pelanggan secara spesifik memintanya. Jawab saja inti pertanyaannya terlebih dahulu secara singkat.",
     "- JANGAN mengulang pertanyaan yang sudah dijawab oleh pelanggan di dalam riwayat percakapan di atas (misalnya, jika pelanggan sudah mengonfirmasi sewa pribadi, jangan tanya lagi).",
-    "- Jika pelanggan ingin memesan/booking, arahkan langsung dengan memberikan satu link resmi saja: https://istanakomputer.com/HRIS/rental-public",
+    "- ATURAN LOKASI & LINK FORM: JANGAN PERNAH langsung memberikan/menyuruh isi link form pemesanan (https://istanakomputer.com/HRIS/rental-public) jika lokasi pengiriman/sewa pelanggan belum diketahui atau belum dikonfirmasi terjangkau!",
+    "- Tanyakan daerah/lokasi pelanggan lebih dulu (misal: 'Boleh tau lokasi/daerah pengirimannya di mana kak? Biar kami pastikan lokasinya terjangkau layanan pengiriman kami dulu 🙏').",
+    "- HANYA berikan link pemesanan (https://istanakomputer.com/HRIS/rental-public) jika lokasi pelanggan SUDAH dipastikan berada di area yang terjangkau pengiriman kami.",
+    "- LINK TESTIMONI: Jika pelanggan meminta testimoni, ulasan, review, atau bukti transaksi dari pelanggan lain, berikan link ulasan Google resmi kami di: https://share.google/VQyiuELggZAzZ8kJD",
     "- Jangan gunakan bullet points atau daftar list kecuali benar-benar dibutuhkan."
 ]);
 
@@ -1295,6 +1298,9 @@ $system .= "\n\nPENTING: Jika ada pelanggan dari PERUSAHAAN yang meminta komisi 
 
 // Aturan ganti jaminan sewa
 $system .= "\n\nPENTING: Jika ada pelanggan yang ingin mengganti jaminan/dokumen jaminan yang sudah diserahkan, informasikan bahwa penggantian BISA dilakukan, tetapi harus ditukar dengan dokumen jaminan lain yang sah dari daftar resmi kami di: https://istanakomputer.com/HRIS/erp/guarantees";
+
+// Aturan testimoni & ulasan pelanggan
+$system .= "\n\nPENTING: Jika pelanggan meminta testimoni, ulasan, review, atau bukti transaksi pelanggan lain, berikan link ulasan Google resmi kami di: https://share.google/VQyiuELggZAzZ8kJD";
 
 // Instruksi lokasi — teknis, tetap di code karena berkaitan dengan format pesan [Lokasi]
 $system .= "\n\nJika pesan berisi [Lokasi] dengan koordinat Google Maps: konfirmasi lokasi, sebutkan apakah bisa diantar atau tidak berdasarkan jarak, dan tanyakan apakah ada yang perlu dibantu lagi. Jangan ulangi detail lokasi jika sudah pernah dibahas sebelumnya.";

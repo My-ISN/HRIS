@@ -37,7 +37,7 @@ class Logger extends BaseConfig
 	 *
 	 * @var integer|array
 	 */
-	public $threshold = [1, 2, 3, 4, 5, 6, 7, 8];
+	public $threshold = [1, 2, 3, 4, 5];
 
 	/**
 	 * --------------------------------------------------------------------------
