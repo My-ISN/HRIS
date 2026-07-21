@@ -1,3 +1,9 @@
+<?php
+$biayaAdmin = $biayaAdmin ?? 7000;
+if (isset($totalPrice) && ($totalPrice % 10000 === 7000 || $totalPrice % 1000 === 700)) {
+    $totalPrice -= $biayaAdmin;
+}
+?>
 <!DOCTYPE html>
 <html lang="id">
 <head>
@@ -117,7 +123,7 @@
                 <td class="val" style="white-space:nowrap">Rp. <?= number_format($biayaKirim ?? 0, 0, ',', '.') ?></td>
                 <td class="gap"></td>
                 <td class="lbl" style="white-space:nowrap">Biaya Admin</td><td class="sep">:</td>
-                <td class="val" style="white-space:nowrap">Rp. 7.000</td>
+                <td class="val" style="white-space:nowrap">Rp. <?= number_format($biayaAdmin ?? 7000, 0, ',', '.') ?></td>
             </tr>
             <tr>
                 <td class="lbl" style="white-space:nowrap">Tipe Pengiriman</td><td class="sep">:</td>

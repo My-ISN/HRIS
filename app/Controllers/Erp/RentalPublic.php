@@ -194,7 +194,8 @@ class RentalPublic extends BaseController
         // Hitung harga harian
         // rental_price = harga sewa murni (tanpa deposit & ongkir), dikirim dari form.
         // Jika ada, gunakan rental_price; jika tidak (fallback), kurangi total_price dengan shipping & deposit.
-        $DEPOSIT_AMOUNT = 700000;
+        $DEPOSIT_AMOUNT   = 700000;
+        $ADMIN_FEE        = 7000;
         $rentalPriceField = (int)($request->getPost('rental_price') ?? 0);
         $totalPrice  = (int)($request->getPost('total_price') ?? 0);
         $duration    = max(1, (int)($request->getPost('duration') ?? 1));
@@ -203,8 +204,8 @@ class RentalPublic extends BaseController
             // Harga sewa murni tersedia dari form — gunakan langsung
             $hargaHarian = $duration > 0 ? (int)($rentalPriceField / $duration) : 0;
         } else {
-            // Fallback: kurangi deposit dan ongkir dari total
-            $hargaHarian = $duration > 0 ? (int)(($totalPrice - $shipping - $DEPOSIT_AMOUNT) / $duration) : 0;
+            // Fallback: kurangi deposit, ongkir, dan biaya admin dari total
+            $hargaHarian = $duration > 0 ? (int)(($totalPrice - $shipping - $DEPOSIT_AMOUNT - $ADMIN_FEE) / $duration) : 0;
         }
 
         // Upload KTP
@@ -410,29 +411,29 @@ class RentalPublic extends BaseController
             $builder->where('nama_group', $price_group);
         }
 
-        $builder->orderBy('nama_harga', 'DESC'); // ambil yang paling sesuai
-
+        $builder->orderBy('nama_harga', 'DESC');
         $query = $builder->get(1);
         $result = $query->getRowArray();
 
-        if ($result) {
+        if ($result && (int)($result['harga'] ?? 0) > 0) {
             return $this->response->setJSON([
                 'status' => 'success',
                 'price_per_unit' => (int) $result['harga']
             ]);
         } else {
-            // Try fallback to any matching range without group
+            // Fallback: take highest available tier for price_group or overall (e.g. for 40+ days)
             $builder = $db->table('mas_harga');
-            $builder->where('nama_harga <=', $days);
-            $builder->groupStart()
-                ->where('nama_harga2 >=', $days)
-                ->orWhere('nama_harga2 IS NULL')
-                ->orWhere('nama_harga2', '')
-                ->groupEnd();
+            if (!empty($price_group)) {
+                $builder->where('nama_group', $price_group);
+            }
             $builder->orderBy('nama_harga', 'DESC');
             $fallbackResult = $builder->get(1)->getRowArray();
 
-            if ($fallbackResult) {
+            if (!$fallbackResult || (int)($fallbackResult['harga'] ?? 0) <= 0) {
+                $fallbackResult = $db->table('mas_harga')->orderBy('nama_harga', 'DESC')->get(1)->getRowArray();
+            }
+
+            if ($fallbackResult && (int)($fallbackResult['harga'] ?? 0) > 0) {
                 return $this->response->setJSON([
                     'status' => 'success',
                     'price_per_unit' => (int) $fallbackResult['harga']

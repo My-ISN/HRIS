@@ -40,11 +40,18 @@ class MobilePaymentApi extends BaseController
         $invoice = $db->table('ci_invoices')->where('rental_id', $rentalId)->get()->getRowArray();
         
         $totalAmount = 0;
-        if ($invoice) {
-            $totalAmount = (float)$invoice['grand_total'];
+        $biayaKirim = (float)($rental['biaya_kirim'] ?? 0);
+        if ($invoice && (float)$invoice['grand_total'] > 0) {
+            $invGrand = (float)$invoice['grand_total'];
+            if ($biayaKirim > 0 && ($invGrand % 10000 === 7000 || $invGrand % 1000 === 700)) {
+                $totalAmount = $invGrand + $biayaKirim;
+            } else {
+                $totalAmount = $invGrand;
+            }
         } else {
-            // Fallback: hitung manual jika invoice belum ada (jarang terjadi)
-            $totalAmount = ((float)($rental['harga_harian'] ?? 0) * (int)($rental['total_laptop'] ?? 1) * (int)($rental['lama_sewa'] ?? 1)) + (float)($rental['biaya_kirim'] ?? 0);
+            // Fallback: hitung manual jika invoice belum ada
+            $adminFee = 7000;
+            $totalAmount = ((float)($rental['harga_harian'] ?? 0) * (int)($rental['total_laptop'] ?? 1) * (int)($rental['lama_sewa'] ?? 1)) + $biayaKirim + $adminFee;
         }
 
         if ($method === 'cash') {

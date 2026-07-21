@@ -4617,7 +4617,10 @@ class MobileApi extends ResourceController
                 if ($total_harga <= 0) {
                     $total_harga = (int)($rental['harga_harian'] ?? 0) * (int)($rental['total_laptop'] ?? 1) * $lama_sewa;
                 }
-                $rental['grand_total'] = $total_harga;
+
+                $biaya_kirim = (int)($rental['biaya_kirim'] ?? 0);
+                $admin_fee = ($total_harga % 10000 === 7000 || $total_harga % 1000 === 700) ? 0 : 7000;
+                $rental['grand_total'] = $total_harga + $biaya_kirim + $admin_fee;
             }
 
             // Calculate stats with data isolation
@@ -4856,7 +4859,10 @@ class MobileApi extends ResourceController
             if ($total_harga <= 0) {
                 $total_harga = (int)($rental['harga_harian'] ?? 0) * (int)($rental['total_laptop'] ?? 1) * $lama_sewa;
             }
-            $rental['grand_total'] = $total_harga;
+
+            $biaya_kirim = (int)($rental['biaya_kirim'] ?? 0);
+            $admin_fee = ($total_harga % 10000 === 7000 || $total_harga % 1000 === 700) ? 0 : 7000;
+            $rental['grand_total'] = $total_harga + $biaya_kirim + $admin_fee;
 
             // Get Debt Info
             $debt = $db->table('ci_rental_debts')->where('rental_id', $rental_id)->get()->getRowArray();

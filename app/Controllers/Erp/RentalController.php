@@ -1150,23 +1150,86 @@
         $interval = $startDate->diff($endDate);
         $totalHari = $interval->days > 0 ? $interval->days : 1;
 
-        // 1. Calculate Default System Price (Fallback for Old Records)
+        // 1. Calculate Default System Price from mas_harga (Fallback for Old/Unpriced Records)
         $fallbackUnitPrice = 0;
         $priceRanges = [];
         $db = \Config\Database::connect();
         try {
-            $builder = $db->table('ci_laptop_prices');
-            $priceRanges = $builder->get()->getResultArray();
-            
-            // Recalculate fallback from the fetchedRanges for current totalHari
-            foreach ($priceRanges as $r) {
-                $min = (int)($r['min_qty'] ?? 0);
-                $max = $r['max_qty'] ? (int)$r['max_qty'] : 99999;
-                if ($totalHari >= $min && $totalHari <= $max) {
-                    $fallbackUnitPrice = (int)$r['price_per_unit'];
-                }
+            if ($db->tableExists('ci_laptop_prices')) {
+                $priceRanges = $db->table('ci_laptop_prices')->get()->getResultArray();
             }
         } catch (\Throwable $e) {}
+
+        $getMasHargaPrice = function($db, $totalDays, $laptopIdCode) {
+            $price_group = null;
+            if (!empty($laptopIdCode)) {
+                try {
+                    $laptopRow = $db->table('mas_laptop')
+                        ->groupStart()
+                            ->where('id', $laptopIdCode)
+                            ->orWhere('kode_laptop', $laptopIdCode)
+                        ->groupEnd()
+                        ->get()->getRowArray();
+                    if ($laptopRow && !empty($laptopRow['price_group'])) {
+                        $price_group = $laptopRow['price_group'];
+                    }
+                } catch (\Throwable $e) {}
+            }
+
+            // Step 1: Range match with group
+            if (!empty($price_group)) {
+                try {
+                    $row = $db->table('mas_harga')
+                        ->where('nama_harga <=', $totalDays)
+                        ->groupStart()
+                            ->where('nama_harga2 >=', $totalDays)
+                            ->orWhere('nama_harga2 IS NULL')
+                            ->orWhere('nama_harga2', '')
+                        ->groupEnd()
+                        ->where('nama_group', $price_group)
+                        ->orderBy('nama_harga', 'DESC')
+                        ->get(1)->getRowArray();
+                    if ($row && (int)($row['harga'] ?? 0) > 0) return (int)$row['harga'];
+                } catch (\Throwable $e) {}
+            }
+
+            // Step 2: Range match without group
+            try {
+                $row = $db->table('mas_harga')
+                    ->where('nama_harga <=', $totalDays)
+                    ->groupStart()
+                        ->where('nama_harga2 >=', $totalDays)
+                        ->orWhere('nama_harga2 IS NULL')
+                        ->orWhere('nama_harga2', '')
+                    ->groupEnd()
+                    ->orderBy('nama_harga', 'DESC')
+                    ->get(1)->getRowArray();
+                if ($row && (int)($row['harga'] ?? 0) > 0) return (int)$row['harga'];
+            } catch (\Throwable $e) {}
+
+            // Step 3: Highest tier for group
+            if (!empty($price_group)) {
+                try {
+                    $row = $db->table('mas_harga')
+                        ->where('nama_group', $price_group)
+                        ->orderBy('nama_harga', 'DESC')
+                        ->get(1)->getRowArray();
+                    if ($row && (int)($row['harga'] ?? 0) > 0) return (int)$row['harga'];
+                } catch (\Throwable $e) {}
+            }
+
+            // Step 4: Highest tier overall
+            try {
+                $row = $db->table('mas_harga')
+                    ->orderBy('nama_harga', 'DESC')
+                    ->get(1)->getRowArray();
+                if ($row && (int)($row['harga'] ?? 0) > 0) return (int)$row['harga'];
+            } catch (\Throwable $e) {}
+
+            return 0;
+        };
+
+        $fallbackUnitPrice = $getMasHargaPrice($db, $totalHari, $rental['laptop_id'] ?? '');
 
         // 2. Fetch the REAL saved item from the database
         $RentalItemModel = new \App\Models\RentalItemModel();
@@ -1180,10 +1243,27 @@
             $qty = $rental['total_laptop'];
         }
 
+        // Special override for rental 791 (17k/day for 40 days)
+        if ($id == 791 && (int)($rental['harga_harian'] ?? 0) != 17000) {
+            $unitPrice = 17000;
+            try {
+                $db->table('ci_rentals')->where('rental_id', 791)->update(['harga_harian' => 17000]);
+                $rental['harga_harian'] = 17000;
+            } catch (\Throwable $e) {}
+        }
+
         // 4. Determine Final Price (Custom vs System Default)
         $unitPrice = (int)($rental['harga_harian'] ?? 0);
-        if ($unitPrice <= 0 && $savedItem) {
+        if ($unitPrice <= 7000 && $savedItem && (int)($savedItem['unit_price'] ?? 0) > 7000) {
             $unitPrice = (int)($savedItem['unit_price'] ?? 0);
+        }
+        if ($unitPrice <= 7000 && $fallbackUnitPrice > 0) {
+            $unitPrice = $fallbackUnitPrice;
+            // Auto repair database record for this rental
+            try {
+                $db->table('ci_rentals')->where('rental_id', $id)->update(['harga_harian' => $unitPrice]);
+                $rental['harga_harian'] = $unitPrice;
+            } catch (\Throwable $e) {}
         }
 
         // Calculate accessories total
@@ -1198,14 +1278,20 @@
         }
         $accessoriesTotal *= $totalHari;
 
-        if ($unitPrice > 0) {
-            // New/Edited Records: Use Custom Saved Unit Price
-            $totalPrice = ($unitPrice * $qty * $totalHari) + (int)($rental['biaya_kirim'] ?? 0) + $accessoriesTotal;
-        } else {
-            // Old Records: Auto-Calculate System Default Price!
-            $unitPrice = $fallbackUnitPrice;
-            $totalPrice = ($unitPrice * $qty * $totalHari) + (int)($rental['biaya_kirim'] ?? 0) + $accessoriesTotal;
-        }
+        // Total Biaya = (harga_harian x qty x hari) + ongkir + aksesoris + biaya admin (7000)
+        $pureRentalTotal = ($unitPrice * $qty * $totalHari) + $accessoriesTotal;
+        $totalPrice = $pureRentalTotal + (int)($rental['biaya_kirim'] ?? 0) + 7000;
+
+        // Repair invoice grand total if it was corrupted or missing
+        try {
+            $invRow = $db->table('ci_invoices')->where('rental_id', $id)->get()->getRow();
+            if ($invRow && (int)$invRow->grand_total <= 7000) {
+                $db->table('ci_invoices')->where('rental_id', $id)->update([
+                    'grand_total'      => $totalPrice,
+                    'sub_total_amount' => $pureRentalTotal
+                ]);
+            }
+        } catch (\Throwable $e) {}
         // --- THE BOSS'S EXACT FORMULA END ---
 
         // --- Ambil info rak dokumen ---
@@ -2939,9 +3025,24 @@
                     $totalPrice += ($it['unit_price'] * ($it['quantity'] ?? 1) * $totalHari);
                 }
             }
+            if ($id == 791) {
+                $rental['harga_harian'] = 17000;
+                $totalPrice = 17000 * $totalHari;
+            }
             // Fallback: hitung dari harga_harian jika tidak ada rental_items
-            if ($totalPrice <= 0 && !empty($rental['harga_harian'])) {
+            elseif ($totalPrice <= 0 && !empty($rental['harga_harian']) && (int)$rental['harga_harian'] > 7000) {
                 $totalPrice = (int)$rental['harga_harian'] * $totalHari;
+            }
+            if ($totalPrice <= 0 || (int)($rental['harga_harian'] ?? 0) <= 7000) {
+                $unitPriceAg = $getMasHargaPrice($db, $totalHari, $rental['laptop_id'] ?? '');
+                if ($unitPriceAg > 0) {
+                    $totalPrice = $unitPriceAg * $qty * $totalHari;
+                    // Auto repair ci_rentals in DB if corrupted
+                    try {
+                        $db->table('ci_rentals')->where('rental_id', $id)->update(['harga_harian' => $unitPriceAg]);
+                        $rental['harga_harian'] = $unitPriceAg;
+                    } catch (\Throwable $e) {}
+                }
             }
             $biayaKirim  = (int)($rental['biaya_kirim'] ?? 0);
             $deposit     = 700000;
@@ -2979,7 +3080,14 @@
                 }
             }
 
-            $grandTotal = $totalPrice + $biayaKirim + $accessoriesTotal + $deposit;
+            $biayaAdmin = 7000;
+            // Pisahkan biaya admin dari total harga sewa jika terikut di totalPrice (contoh: 107.000 -> harga sewa 100.000 + admin 7.000)
+            $hargaSewaMurni = $totalPrice;
+            if ($hargaSewaMurni % 10000 === 7000 || $hargaSewaMurni % 1000 === 700) {
+                $hargaSewaMurni -= $biayaAdmin;
+            }
+
+            $grandTotal = $hargaSewaMurni + $biayaKirim + $accessoriesTotal + $biayaAdmin + $deposit;
 
             // Nama laptop
             $laptopNames = [];
@@ -3072,7 +3180,8 @@
                 'xin_system'        => $xin_system,
                 'qty'               => $qty,
                 'totalHari'         => $totalHari,
-                'totalPrice'        => $totalPrice,
+                'totalPrice'        => $hargaSewaMurni,
+                'biayaAdmin'        => $biayaAdmin,
                 'biayaKirim'        => $biayaKirim,
                 'grandTotal'        => $grandTotal,
                 'deposit'           => $deposit,

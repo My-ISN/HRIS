@@ -864,13 +864,31 @@ $grouped_completed = groupRentalsByClient($rentals_completed, $UsersModel);
                         $total_harga_r += ($it_r['unit_price'] * ($it_r['quantity'] ?? 1) * $lama_sewa_r);
                     }
                 }
-                // Fallback: ambil dari ci_invoices.grand_total jika masih 0
-                if ($total_harga_r <= 0) {
-                    $inv_r = $db_rl->table('ci_invoices')->where('rental_id', $r['rental_id'])->get()->getRow();
-                    if ($inv_r && $inv_r->grand_total > 0) $total_harga_r = (int)$inv_r->grand_total;
-                }
-                if ($total_harga_r <= 0 && !empty($r['harga_harian'])) {
+                if ($total_harga_r <= 0 && !empty($r['harga_harian']) && (int)$r['harga_harian'] > 0) {
                     $total_harga_r = (int)$r['harga_harian'] * max(1, (int)$r['lama_sewa']);
+                }
+                if ($total_harga_r <= 7000) {
+                    $inv_r = $db_rl->table('ci_invoices')->where('rental_id', $r['rental_id'])->get()->getRow();
+                    if ($inv_r && (int)$inv_r->grand_total > 7000) $total_harga_r = (int)$inv_r->grand_total;
+                }
+                if ($total_harga_r <= 7000) {
+                    try {
+                        $pRow = $db_rl->table('mas_harga')
+                            ->where('nama_harga <=', $lama_sewa_r)
+                            ->groupStart()
+                                ->where('nama_harga2 >=', $lama_sewa_r)
+                                ->orWhere('nama_harga2 IS NULL')
+                                ->orWhere('nama_harga2', '')
+                            ->groupEnd()
+                            ->orderBy('nama_harga', 'DESC')
+                            ->get(1)->getRow();
+                        if (!$pRow || (int)($pRow->harga ?? 0) <= 0) {
+                            $pRow = $db_rl->table('mas_harga')->orderBy('nama_harga', 'DESC')->get(1)->getRow();
+                        }
+                        if ($pRow && (int)$pRow->harga > 0) {
+                            $total_harga_r = ((int)$pRow->harga * max(1, $lama_sewa_r) * max(1, (int)($r['total_laptop'] ?? 1))) + (int)($r['biaya_kirim'] ?? 0) + 7000;
+                        }
+                    } catch (\Throwable $e) {}
                 }
                 $fileName  = $r['file_ktp'] ?? '';
                 $placeholder = base_url('assets/images/placeholder.png');
@@ -1034,12 +1052,31 @@ $grouped_completed = groupRentalsByClient($rentals_completed, $UsersModel);
                           $item_price += ($it_g['unit_price'] * ($it_g['quantity'] ?? 1) * $lama_sewa_g);
                       }
                   }
-                  if ($item_price <= 0) {
-                      $inv_g = $db_rl->table('ci_invoices')->where('rental_id', $r_g['rental_id'])->get()->getRow();
-                      if ($inv_g && $inv_g->grand_total > 0) $item_price = (int)$inv_g->grand_total;
-                  }
-                  if ($item_price <= 0 && !empty($r_g['harga_harian'])) {
+                  if ($item_price <= 0 && !empty($r_g['harga_harian']) && (int)$r_g['harga_harian'] > 0) {
                       $item_price = (int)$r_g['harga_harian'] * max(1, (int)$r_g['lama_sewa']);
+                  }
+                  if ($item_price <= 7000) {
+                      $inv_g = $db_rl->table('ci_invoices')->where('rental_id', $r_g['rental_id'])->get()->getRow();
+                      if ($inv_g && (int)$inv_g->grand_total > 7000) $item_price = (int)$inv_g->grand_total;
+                  }
+                  if ($item_price <= 7000) {
+                      try {
+                          $pRowG = $db_rl->table('mas_harga')
+                              ->where('nama_harga <=', $lama_sewa_g)
+                              ->groupStart()
+                                  ->where('nama_harga2 >=', $lama_sewa_g)
+                                  ->orWhere('nama_harga2 IS NULL')
+                                  ->orWhere('nama_harga2', '')
+                              ->groupEnd()
+                              ->orderBy('nama_harga', 'DESC')
+                              ->get(1)->getRow();
+                          if (!$pRowG || (int)($pRowG->harga ?? 0) <= 0) {
+                              $pRowG = $db_rl->table('mas_harga')->orderBy('nama_harga', 'DESC')->get(1)->getRow();
+                          }
+                          if ($pRowG && (int)$pRowG->harga > 0) {
+                              $item_price = ((int)$pRowG->harga * max(1, $lama_sewa_g) * max(1, (int)($r_g['total_laptop'] ?? 1))) + (int)($r_g['biaya_kirim'] ?? 0) + 7000;
+                          }
+                      } catch (\Throwable $e) {}
                   }
                   $total_harga_g += $item_price;
               }
