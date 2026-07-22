@@ -301,11 +301,11 @@ class Broadcast extends BaseController
     }
 
     /**
-     * Jatuh Tempo: invoice_due_date = 12 jam dari sekarang (format Y-m-d)
+     * Jatuh Tempo: invoice_due_date = besok (H-1) (format Y-m-d)
      */
     private function doJatuhTempo(array $cfg, array $wa, $db): int
     {
-        $targetDate = date('Y-m-d', strtotime('+12 hours'));
+        $targetDate = date('Y-m-d', strtotime('+1 day'));
         $rows  = $db->query(
             "SELECT rental_id, nama_pribadi, nama_perusahaan, whatsapp, invoice_due_date
              FROM ci_rentals
@@ -324,7 +324,7 @@ class Broadcast extends BaseController
             $pesan = $this->render($cfg['template'], [
                 'nama'    => $nama,
                 'tanggal' => date('d/m/Y', strtotime($targetDate)),
-                'jam'     => date('H:i', strtotime('+12 hours')),
+                'jam'     => date('H:i', strtotime($row['invoice_due_date'])),
             ]);
             if ($this->kirimWA($wa, $phone, $pesan, $cfg['broadcast_key'], $nama, $db)) $count++;
         }
