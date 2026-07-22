@@ -219,6 +219,7 @@ $routes->group('broadcast', function($routes) {
     $routes->get('logs', 'Erp\Broadcast::logs');
     $routes->post('send_now', 'Erp\Broadcast::send_now');
     $routes->get('cron', 'Erp\Broadcast::cron');
+    $routes->get('debug_response', 'Erp\Broadcast::debug_response');
 });
 
 // demo

@@ -658,5 +658,12 @@ class Broadcast extends BaseController
         }
         return false;
     }
+
+    public function debug_response()
+    {
+        $db = \Config\Database::connect();
+        $rows = $db->query("SELECT id, broadcast_key, phone, nama, status, sent_at, response FROM ci_broadcast_log ORDER BY id DESC LIMIT 10")->getResultArray();
+        return $this->response->setJSON($rows);
+    }
 }
 
