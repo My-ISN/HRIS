@@ -223,6 +223,9 @@ class Broadcast extends BaseController
             CURLOPT_POSTFIELDS     => http_build_query(['phone' => $phone, 'message' => $pesan]),
             CURLOPT_HTTPHEADER     => ["Authorization: " . $wa['token']],
             CURLOPT_TIMEOUT        => 15,
+            CURLOPT_IPRESOLVE      => CURL_IPRESOLVE_V4,
+            CURLOPT_SSL_VERIFYPEER => false,
+            CURLOPT_SSL_VERIFYHOST => 0,
         ]);
         $response = curl_exec($curl);
         $err      = curl_error($curl);
@@ -648,6 +651,7 @@ class Broadcast extends BaseController
             CURLOPT_POSTFIELDS     => http_build_query(['phone' => $phone, 'message' => $pesan]),
             CURLOPT_HTTPHEADER     => ["Authorization: " . $wa['token']],
             CURLOPT_TIMEOUT        => 15,
+            CURLOPT_IPRESOLVE      => CURL_IPRESOLVE_V4,
             CURLOPT_SSL_VERIFYPEER => false,
             CURLOPT_SSL_VERIFYHOST => 0
         ]);
