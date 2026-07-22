@@ -373,7 +373,7 @@ if ($isCall && !$isGroup) {
     }
     $token = $cfg['wablas_token'] ?? '';
     $url   = rtrim($cfg['wablas_url'] ?? 'https://sby.wablas.com', '/');
-    $replyMsg = "Maaf kak, nomor ini hanya dipakai untuk chat ya 🙏";
+    $replyMsg = "Maaf kak, nomor ini buat chat aja ya 🙏";
     
     sendWA($phone, $replyMsg, $token, $url);
     if ($pdo) {
@@ -750,7 +750,7 @@ $isAskingHowToTransfer = (
 if ($type === 'image' || $type === 'document' || ($isTransferQuery && !$isAskingHowToTransfer)) {
     logIt("PAYMENT / TRANSFER PROOF HANDLER: bukti transfer/foto/dokumen diterima dari $phone (type=$type)");
 
-    $reply = "Terima kasih, pembayarannya kami cek dulu ya kak 😊";
+    $reply = "Oke siap, kami cek dulu ya 🙏";
 
     sendWA($phone, $reply, $token, $url);
     saveHistory($pdo, $phone, 'user', !empty($text) && $text !== '[GAMBAR_DIKIRIM]' ? $text : ($type === 'image' ? '[Mengirim bukti transfer/foto]' : '[Mengirim dokumen/bukti transfer]'));
@@ -764,7 +764,7 @@ if ($type === 'image' || $type === 'document' || ($isTransferQuery && !$isAsking
 if ($type === 'audio' || $type === 'voice' || $type === 'ptt') {
     logIt("AUDIO HANDLER: pesan suara diterima dari $phone");
 
-    $reply = "Halo kak, maaf saat ini bot kami belum bisa mendengarkan pesan suara ya 🙏. Bisa tolong diketik saja kak? Terima kasih 😊";
+    $reply = "Maaf kak, voice notenya belum bisa kami dengar. Ketik aja ya 🙏";
 
     sendWA($phone, $reply, $token, $url);
     saveHistory($pdo, $phone, 'user', '[Mengirim pesan suara]');
@@ -873,7 +873,7 @@ if (stripos($text, 'Pesan via katalog') !== false) {
         // Sudah ada history — skip catalog response, biarkan AI handle
         logIt("CATALOG SKIP: history sudah ada ($historyCount msgs), lanjut ke AI");
     } else {
-        $msg = "Halo kak! 😊 Terima kasih sudah tertarik dengan unit kami.\n\nKakak mau tanya-tanya dulu soal spesifikasi atau mau langsung booking untuk tanggal berapa?";
+        $msg = "Halo kak! mau tanya-tanya dulu atau langsung booking?";
 
         sendWA($phone, $msg, $token, $url);
         saveHistory($pdo, $phone, 'user', $text);
@@ -979,8 +979,8 @@ if ($isAdminRequest) {
 
     // Balas customer
     $replyMsg = $isAdminRequest === 'auto'
-        ? "Mohon tunggu kak, kami sambungkan ke admin kami ya 🙏"
-        : "Baik kak, mohon tunggu ya, kami sambungkan ke admin kami 🙏";
+        ? "Tunggu sebentar ya kak, kami sambungkan ke admin 🙏"
+        : "Oke kak, sebentar ya kami sambungkan ke admin 🙏";
 
     sendWA($phone, $replyMsg, $token, $url);
     saveHistory($pdo, $phone, 'user',      $text);
@@ -1065,7 +1065,7 @@ if (
 }
 
 if ($isRetrievalQuery && !$isLocation) {
-    $replyMsg = "Sebentar kak kami komunikasikan ke kurir yang tersedia, nanti kurir kami hubungi kakak.";
+    $replyMsg = "Oke kak, kami info ke kurir dulu ya. Nanti mereka yang hubungi kakak langsung.";
     
     $nowStr = date('Y-m-d H:i:s');
     $pdo->prepare("INSERT INTO bot_paused_phones (phone, paused_by, status, created_at, updated_at) VALUES (?, 'customer', 'paused', ?, ?) ON DUPLICATE KEY UPDATE status='paused', created_at=VALUES(created_at), updated_at=VALUES(updated_at)")
@@ -1103,11 +1103,11 @@ if ($isPromoCheck && !$isLocation) {
             ->execute([$phone, $nowStr, $nowStr]);
 
         $nama = $customer['nama_pribadi'] ?? 'Kak';
-        $msg  = "Sebentar ya kak *{$nama}*, kami tanyakan ke bos dulu soal promonya 🙏\n\nMohon tunggu sebentar, admin kami akan segera menghubungi kakak 😊";
+        $msg  = "Sebentar ya kak *{$nama}*, kami tanyain dulu ke bos 🙏 nanti admin kami hubungi kakak ya.";
         logIt("PROMO: pelanggan lama ($nama) — pause + sambungkan admin");
     } else {
         // Orang baru / belum pernah sewa — arahkan ke halaman diskon
-        $msg = "Halo kak! Untuk info promo dan diskon terbaru dari kami, bisa langsung cek di sini ya kak 😊\n\n🏷️ https://istanakomputer.com/HRIS/erp/diskon\n\nKalau ada yang mau ditanyakan lebih lanjut, langsung chat sini aja kak!";
+        $msg = "Info promo bisa cek di sini kak:\n🏷️ https://istanakomputer.com/HRIS/erp/diskon\n\nAda yang bisa dibantu lagi?";
         logIt("PROMO: pelanggan baru — arahkan ke halaman diskon");
     }
 
@@ -1211,10 +1211,9 @@ if (isLaptopQuery($text) && !$isLocation && !$isPerpanjang && !$alreadySentCatal
     $prices = getRentalPrices($pdo);
     $priceText = formatRentalPriceList($prices);
     
-    $msg = "Siap kak, sebentar ya! Link katalog lengkap buat cek unit, spek, sama fotonya ada di sini kak:\nhttps://wa.me/c/6281210846420\n\n";
-    $msg .= "Atau kalau kakak mau intip lewat website kita, bisa ke sini juga: https://istanakomputer.com\n\n";
+    $msg = "Ini kak katalog unitnya:\nhttps://wa.me/c/6281210846420\n\n";
     $msg .= $priceText;
-    $msg .= "Kalo ada unit yang kaka incer atau mau tanya-tanya spek lebih lanjut, kabari aja ya. \n\nOiya, rencananya mau sewa buat dipakai pribadi atau kantor nih kak?";
+    $msg .= "Ada unit yang diincer? Atau mau tanya spek dulu? Rencananya buat pribadi atau kantor kak?";
 
     sendWA($phone, $msg, $token, $url);
     saveHistory($pdo, $phone, 'assistant', $msg);
@@ -1251,7 +1250,7 @@ $greeting = buildGreeting($customer, $data['pushName'] ?? '');
 // ── SYSTEM PROMPT: semua dari DB, tidak ada yang hardcode ───────────────────
 // system_prompt di bot_config.json hanya berisi pembuka singkat (identitas bot).
 // Semua aturan, jaminan, gaya balas, dll dikelola di tabel ai_knowledge.
-$system = $cfg['system_prompt'] ?? "Kamu adalah CS ramah dari Istana Komputer yang melayani penyewaan laptop. Jawablah dengan gaya bahasa yang santai, membantu, dan panggillah mereka dengan sebutan 'Kak'. Jangan menjawab kaku seperti robot.";
+$system = $cfg['system_prompt'] ?? "Kamu adalah CS dari Istana Komputer, rental laptop. Balas seperti orang biasa yang lagi chat WA — singkat, santai, tidak kaku. Panggil dengan 'kak'. Jangan pakai bahasa formal atau template robot.";
 $system = trim($system);
 
 // Inject data pelanggan & knowledge dari DB
@@ -1262,17 +1261,16 @@ if (strpos($system, $knowText) === false) $system .= "\n\nKnowledge:\n$knowText"
 
 // Strict CS Chat Guidelines
 $system .= "\n\n" . implode("\n", [
-    "🤖 GAYA KOMUNIKASI (WAJIB DIIKUTI):",
-    "- Kamu adalah CS manusia asli dari Istana Komputer, bukan robot AI. Gaya bicara harus santai, ramah, dan singkat khas chat WhatsApp.",
-    "- Gunakan kata-kata santai seperti: 'kak', 'oke', 'siap', 'ya', 'aja', 'dulu', 'kok', 'habis', 'nanti'. Jangan terlalu formal seperti 'Baik, terima kasih atas pertanyaannya'.",
-    "- MAKSIMAL panjang balasan adalah 2-3 kalimat saja! Jangan menulis paragraf panjang.",
-    "- JANGAN PERNAH memberikan daftar harga/katalog lengkap sekaligus kecuali pelanggan secara spesifik memintanya. Jawab saja inti pertanyaannya terlebih dahulu secara singkat.",
-    "- JANGAN mengulang pertanyaan yang sudah dijawab oleh pelanggan di dalam riwayat percakapan di atas (misalnya, jika pelanggan sudah mengonfirmasi sewa pribadi, jangan tanya lagi).",
-    "- ATURAN LOKASI & LINK FORM: JANGAN PERNAH langsung memberikan/menyuruh isi link form pemesanan (https://istanakomputer.com/HRIS/rental-public) jika lokasi pengiriman/sewa pelanggan belum diketahui atau belum dikonfirmasi terjangkau!",
-    "- Tanyakan daerah/lokasi pelanggan lebih dulu (misal: 'Boleh tau lokasi/daerah pengirimannya di mana kak? Biar kami pastikan lokasinya terjangkau layanan pengiriman kami dulu 🙏').",
-    "- HANYA berikan link pemesanan (https://istanakomputer.com/HRIS/rental-public) jika lokasi pelanggan SUDAH dipastikan berada di area yang terjangkau pengiriman kami.",
-    "- LINK TESTIMONI: Jika pelanggan meminta testimoni, ulasan, review, atau bukti transaksi dari pelanggan lain, berikan link ulasan Google resmi kami di: https://share.google/VQyiuELggZAzZ8kJD",
-    "- Jangan gunakan bullet points atau daftar list kecuali benar-benar dibutuhkan."
+    "GAYA BALAS WAJIB:",
+    "- Kamu adalah CS manusia dari Istana Komputer. Balas seperti orang yang lagi chat WA, bukan robot.",
+    "- Singkat saja, 1-2 kalimat cukup. Jangan panjang-panjang.",
+    "- Pakai bahasa santai: 'oke', 'siap', 'ya', 'aja', 'kak'. Hindari kata formal seperti 'Terima kasih atas pertanyaannya' atau 'Dengan senang hati'.",
+    "- Jangan kasih daftar harga/katalog kalau tidak diminta. Jawab inti pertanyaannya aja dulu.",
+    "- Jangan tanya hal yang pelanggan sudah jawab sebelumnya.",
+    "- LOKASI & LINK FORM: Tanya lokasi dulu sebelum kasih link pemesanan. Contoh: 'Daerahnya di mana kak? Biar kami cek ongkirnya dulu 🙏'. Baru kasih link kalau lokasi sudah pasti terjangkau.",
+    "- Link pemesanan: https://istanakomputer.com/HRIS/rental-public — kasih hanya kalau lokasi sudah dikonfirmasi.",
+    "- Link testimoni/ulasan: https://share.google/VQyiuELggZAzZ8kJD",
+    "- Jangan pakai bullet point atau list kalau tidak perlu."
 ]);
 
 // Instruksi penting: cara jawab pertanyaan data pelanggan
@@ -1559,7 +1557,7 @@ function callAI($endpoint, $apiKey, $model, $system, $messages) {
             $cleaned
         ),
         'max_tokens'  => 600,
-        'temperature' => 0.4
+        'temperature' => 0.75
     ));
 
     $maxRetries = 3;

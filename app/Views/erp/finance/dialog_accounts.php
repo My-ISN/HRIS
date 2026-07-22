@@ -43,6 +43,12 @@ $result = $AccountsModel->where('account_id', $account_id)->first();
     </div>
     <div class="col-md-6">
       <div class="form-group">
+        <label for="nama_rekening">Nama Rekening <span class="text-danger">*</span></label>
+        <input type="text" class="form-control" name="nama_rekening" placeholder="Nama Rekening" value="<?php echo $result['nama_rekening'] ?? ''; ?>">
+      </div>
+    </div>
+    <div class="col-md-6">
+      <div class="form-group">
         <label for="account_balance">
           <?= lang('Finance.xin_acc_initial_balance');?> <span class="text-danger">*</span>
         </label>
@@ -56,10 +62,52 @@ $result = $AccountsModel->where('account_id', $account_id)->first();
     </div>
     <div class="col-md-6">
       <div class="form-group">
+        <label for="bank">Bank</label>
+        <?php $current_bank = strtolower($result['bank'] ?? ''); ?>
+        <select class="form-control" name="bank">
+          <option value="" <?= empty($current_bank) ? 'selected' : '' ?>>-- Pilih Bank --</option>
+          <option value="BCA" <?= $current_bank === 'bca' ? 'selected' : '' ?>>BCA</option>
+          <option value="Mandiri" <?= $current_bank === 'mandiri' ? 'selected' : '' ?>>Mandiri</option>
+          <option value="BNI" <?= $current_bank === 'bni' ? 'selected' : '' ?>>BNI</option>
+          <option value="BRI" <?= $current_bank === 'bri' ? 'selected' : '' ?>>BRI</option>
+          <option value="BSI" <?= in_array($current_bank, ['bsi', 'bsm', 'bank syariah indonesia']) ? 'selected' : '' ?>>BSI (Bank Syariah Indonesia)</option>
+          <option value="CIMB Niaga" <?= in_array($current_bank, ['cimb', 'cimb niaga', 'niaga']) ? 'selected' : '' ?>>CIMB Niaga</option>
+          <option value="Permata" <?= $current_bank === 'permata' ? 'selected' : '' ?>>Permata Bank</option>
+          <option value="Danamon" <?= $current_bank === 'danamon' ? 'selected' : '' ?>>Danamon</option>
+          <option value="Muamalat" <?= $current_bank === 'muamalat' ? 'selected' : '' ?>>Muamalat</option>
+          <option value="Bank Jago" <?= in_array($current_bank, ['bank jago', 'jago', 'artos']) ? 'selected' : '' ?>>Bank Jago</option>
+          <option value="Bank Jago Syariah" <?= in_array($current_bank, ['bank jago syariah', 'jago syariah']) ? 'selected' : '' ?>>Bank Jago Syariah</option>
+          <option value="BTPN" <?= in_array($current_bank, ['btpn', 'jenius']) ? 'selected' : '' ?>>BTPN / Jenius</option>
+          <option value="Bank Neo Commerce" <?= in_array($current_bank, ['bank neo commerce', 'neo', 'bby']) ? 'selected' : '' ?>>Bank Neo Commerce</option>
+          <option value="SeaBank" <?= in_array($current_bank, ['seabank', 'sea']) ? 'selected' : '' ?>>SeaBank</option>
+          <option value="GoPay" <?= $current_bank === 'gopay' ? 'selected' : '' ?>>GoPay</option>
+          <option value="OVO" <?= $current_bank === 'ovo' ? 'selected' : '' ?>>OVO</option>
+          <option value="ShopeePay" <?= $current_bank === 'shopeepay' ? 'selected' : '' ?>>ShopeePay</option>
+          <option value="DANA" <?= $current_bank === 'dana' ? 'selected' : '' ?>>DANA</option>
+          <option value="LinkAja" <?= $current_bank === 'linkaja' ? 'selected' : '' ?>>LinkAja</option>
+        </select>
+      </div>
+    </div>
+
+    <div class="col-md-6">
+
+      <div class="form-group">
         <label for="account_number">
           <?= lang('Employees.xin_account_number');?> <span class="text-danger">*</span>
         </label>
         <input type="text" class="form-control" name="account_number" placeholder="<?= lang('Employees.xin_account_number');?>" value="<?php echo $result['account_number'];?>">
+      </div>
+    </div>
+    <div class="col-md-6">
+      <div class="form-group">
+        <label for="nomor_rekening">Nomor Rekening</label>
+        <input type="text" class="form-control" name="nomor_rekening" placeholder="Nomor Rekening" value="<?php echo $result['nomor_rekening'] ?? ''; ?>">
+      </div>
+    </div>
+    <div class="col-md-6">
+      <div class="form-group">
+        <label for="nomor_kartu">Nomor Kartu</label>
+        <input type="text" class="form-control" name="nomor_kartu" placeholder="Nomor Kartu" value="<?php echo $result['nomor_kartu'] ?? ''; ?>">
       </div>
     </div>
     <div class="col-md-6">

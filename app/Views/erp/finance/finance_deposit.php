@@ -274,25 +274,22 @@ $get_animate = '';
     </div>
   </div>
   <div class="card-body">
-    <div class="row mb-3">
-      <div class="col-md-12">
-        <div class="card bg-light-zakat">
-          <div class="card-body">
-            <div class="row">
-              <div class="col-md-6">
-                <h5 class="card-title">Total Zakat Penghasilan</h5>
-              </div>
-              <div class="col-md-6 text-right">
-                <h3 class="text-primary" id="total-zakat-display">
-                  <?= $xin_system['default_currency'] ?>0
-                </h3>
-                <button id="reset-zakat-btn" class="btn btn-danger btn-sm mt-2">
-                  <i class="fas fa-sync-alt"></i> Reset Zakat
-                </button>
-              </div>
-            </div>
-          </div>
+    <div class="row mb-3 align-items-end">
+      <div class="col-md-3">
+        <div class="form-group mb-0">
+          <label for="filter_category_id" class="form-label font-weight-bold">Filter Kategori:</label>
+          <select id="filter_category_id" class="form-control" data-plugin="select_hrm" data-placeholder="Semua Kategori">
+            <option value="">Semua Kategori</option>
+            <?php foreach ($category_info as $icategory) { ?>
+              <option value="<?= $icategory['constants_id'] ?>">
+                <?= $icategory['category_name'] ?>
+              </option>
+            <?php } ?>
+          </select>
         </div>
+      </div>
+      <div class="col-md-2">
+        <button class="btn btn-secondary" type="button" id="btn-reset-filter" style="height: 38px;">Reset Filter</button>
       </div>
     </div>
     <div class="box-datatable table-responsive">
@@ -311,28 +308,7 @@ $get_animate = '';
     </div>
   </div>
 
-  <div class="modal fade" id="resetZakatModal" tabindex="-1" role="dialog" aria-labelledby="resetZakatModalLabel" aria-hidden="true">
-    <div class="modal-dialog" role="document">
-      <div class="modal-content">
-        <div class="modal-header">
-          <h5 class="modal-title" id="resetZakatModalLabel">Reset Zakat</h5>
-          <button type="button" class="close" data-dismiss="modal" aria-label="Close">
-            <span aria-hidden="true">&times;</span>
-          </button>
-        </div>
-        <div class="modal-body">
-          <div class="form-group">
-            <label for="reset_amount_input">Masukkan jumlah zakat yang ingin di reset:</label>
-            <input type="text" class="form-control" id="reset_amount_input" placeholder="Masukkan jumlah zakat">
-          </div>
-        </div>
-        <div class="modal-footer">
-          <button type="button" id="submit-reset-zakat" class="btn btn-primary">Reset Zakat</button>
-          <button type="button" class="btn btn-secondary" data-dismiss="modal">Batal</button>
-        </div>
-      </div>
-    </div>
-  </div>
+
 
   <input type="hidden" name="csrf_token" value="<?= csrf_hash(); ?>" />
 </div>
@@ -400,83 +376,5 @@ $get_animate = '';
             submitButton.disabled = false;
           });
       });
-    }
-
-    function loadTotalZakat() {
-      fetch('<?= site_url('erp/finance/get_total_zakat') ?>')
-        .then(response => response.json())
-        .then(data => {
-          if (data.total_zakat !== undefined) {
-            const formattedZakat = new Intl.NumberFormat('id-ID').format(data.total_zakat);
-            document.getElementById('total-zakat-display').innerHTML = `<?= $xin_system['default_currency'] ?>${formattedZakat}`;
-          }
-        })
-        .catch(error => {
-          console.error('Error loading total zakat:', error);
-        });
-    }
-
-    loadTotalZakat();
-
-    const resetZakatBtn = document.getElementById('reset-zakat-btn');
-    if (resetZakatBtn) {
-      resetZakatBtn.addEventListener('click', function() {
-        $('#resetZakatModal').modal('show');
-      });
-    }
-
-    const submitResetZakat = document.getElementById('submit-reset-zakat');
-    if (submitResetZakat) {
-      submitResetZakat.addEventListener('click', function() {
-        const resetAmountInput = document.getElementById('reset_amount_input');
-        const resetAmount = resetAmountInput.value.replace(/\D/g, '');
-
-        if (!resetAmount || resetAmount <= 0) {
-          alert('Masukkan jumlah yang valid.');
-          return;
-        }
-
-        const originalButtonText = submitResetZakat.innerHTML;
-        submitResetZakat.innerHTML = '<span class="spinner-border spinner-border-sm" role="status" aria-hidden="true"></span> Memproses...';
-        submitResetZakat.disabled = true;
-
-        const formData = new FormData();
-        formData.append('reset_amount', resetAmount);
-        formData.append('csrf_token', document.querySelector('input[name="csrf_token"]').value);
-
-        fetch('<?= site_url('erp/finance/reset_zakat') ?>', {
-            method: 'POST',
-            body: formData
-          })
-          .then(response => response.json())
-          .then(data => {
-            if (data.success) {
-              alert(data.message);
-              setTimeout(loadTotalZakat, 500);
-              $('#resetZakatModal').modal('hide');
-            } else {
-              alert(data.message || 'Terjadi kesalahan.');
-            }
-            submitResetZakat.innerHTML = originalButtonText;
-            submitResetZakat.disabled = false;
-            resetAmountInput.value = '';
-          })
-          .catch(error => {
-            console.error('Error:', error);
-            alert('Terjadi kesalahan. Silakan coba lagi.');
-            submitResetZakat.innerHTML = originalButtonText;
-            submitResetZakat.disabled = false;
-          });
-      });
-    }
-
-    const resetAmountInput = document.getElementById('reset_amount_input');
-    if (resetAmountInput) {
-      resetAmountInput.addEventListener('input', function(e) {
-        let angkaSaja = e.target.value.replace(/\D/g, '');
-        let formatted = angkaSaja.replace(/\B(?=(\d{3})+(?!\d))/g, '.');
-        e.target.value = formatted;
-      });
-    }
-  });
+    }  });
 </script>

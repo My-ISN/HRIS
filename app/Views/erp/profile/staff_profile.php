@@ -785,7 +785,36 @@ $status_label = '<i class="fas fa-certificate text-success bg-icon"></i><i class
                         <label>
                           <?= lang('Employees.xin_bank_name');?>
                           <span class="text-danger">*</span></label>
-                        <input type="text" class="form-control" placeholder="<?= lang('Employees.xin_bank_name');?>" name="bank_name" value="<?= $employee_detail['bank_name'];?>">
+                        <?php
+                          $current_bank = strtolower($employee_detail['bank_name'] ?? '');
+                          $known_banks = ['bca', 'mandiri', 'bni', 'bri', 'bsi', 'bsm', 'bank syariah indonesia', 'cimb', 'cimb niaga', 'niaga', 'permata', 'danamon', 'muamalat', 'bank jago', 'jago', 'artos', 'bank jago syariah', 'jago syariah', 'btpn', 'jenius', 'bank neo commerce', 'neo', 'bby', 'seabank', 'sea', 'gopay', 'ovo', 'shopeepay', 'dana', 'linkaja'];
+                          $is_known = in_array($current_bank, $known_banks) || empty($current_bank);
+                        ?>
+                        <select class="form-control" name="bank_name">
+                          <option value="" <?= empty($current_bank) ? 'selected' : '' ?>>-- Pilih Bank --</option>
+                          <option value="BCA" <?= $current_bank === 'bca' ? 'selected' : ''; ?>>BCA</option>
+                          <option value="Mandiri" <?= $current_bank === 'mandiri' ? 'selected' : ''; ?>>Mandiri</option>
+                          <option value="BNI" <?= $current_bank === 'bni' ? 'selected' : ''; ?>>BNI</option>
+                          <option value="BRI" <?= $current_bank === 'bri' ? 'selected' : ''; ?>>BRI</option>
+                          <option value="BSI" <?= in_array($current_bank, ['bsi', 'bsm', 'bank syariah indonesia']) ? 'selected' : ''; ?>>BSI (Bank Syariah Indonesia)</option>
+                          <option value="CIMB Niaga" <?= in_array($current_bank, ['cimb', 'cimb niaga', 'niaga']) ? 'selected' : ''; ?>>CIMB Niaga</option>
+                          <option value="Permata" <?= $current_bank === 'permata' ? 'selected' : ''; ?>>Permata Bank</option>
+                          <option value="Danamon" <?= $current_bank === 'danamon' ? 'selected' : ''; ?>>Danamon</option>
+                          <option value="Muamalat" <?= $current_bank === 'muamalat' ? 'selected' : ''; ?>>Muamalat</option>
+                          <option value="Bank Jago" <?= in_array($current_bank, ['bank jago', 'jago', 'artos']) ? 'selected' : ''; ?>>Bank Jago</option>
+                          <option value="Bank Jago Syariah" <?= in_array($current_bank, ['bank jago syariah', 'jago syariah']) ? 'selected' : ''; ?>>Bank Jago Syariah</option>
+                          <option value="BTPN" <?= in_array($current_bank, ['btpn', 'jenius']) ? 'selected' : ''; ?>>BTPN / Jenius</option>
+                          <option value="Bank Neo Commerce" <?= in_array($current_bank, ['bank neo commerce', 'neo', 'bby']) ? 'selected' : ''; ?>>Bank Neo Commerce</option>
+                          <option value="SeaBank" <?= in_array($current_bank, ['seabank', 'sea']) ? 'selected' : ''; ?>>SeaBank</option>
+                          <option value="GoPay" <?= $current_bank === 'gopay' ? 'selected' : ''; ?>>GoPay</option>
+                          <option value="OVO" <?= $current_bank === 'ovo' ? 'selected' : ''; ?>>OVO</option>
+                          <option value="ShopeePay" <?= $current_bank === 'shopeepay' ? 'selected' : ''; ?>>ShopeePay</option>
+                          <option value="DANA" <?= $current_bank === 'dana' ? 'selected' : ''; ?>>DANA</option>
+                          <option value="LinkAja" <?= $current_bank === 'linkaja' ? 'selected' : ''; ?>>LinkAja</option>
+                          <?php if (!$is_known): ?>
+                            <option value="<?= esc($employee_detail['bank_name']); ?>" selected><?= esc($employee_detail['bank_name']); ?> (Kustom)</option>
+                          <?php endif; ?>
+                        </select>
                       </div>
                     </div>
                     <div class="col-sm-6">

@@ -115,12 +115,29 @@ $user_info = $UsersModel->where('user_id', $usession['sup_user_id'])->first();
         <div class="form-group">
           <label for="bank">Bank <span class="text-danger">*</span></label>
           <select class="form-control" name="bank">
-            <option value="">-- Pilih Bank --</option>
+            <option value="" disabled selected>-- Pilih Bank --</option>
             <option value="BCA">BCA</option>
-            <option value="MANDIRI">MANDIRI</option>
+            <option value="Mandiri">Mandiri</option>
             <option value="BNI">BNI</option>
+            <option value="BRI">BRI</option>
+            <option value="BSI">BSI (Bank Syariah Indonesia)</option>
+            <option value="CIMB Niaga">CIMB Niaga</option>
+            <option value="Permata">Permata Bank</option>
+            <option value="Danamon">Danamon</option>
+            <option value="Muamalat">Muamalat</option>
+            <option value="Bank Jago">Bank Jago</option>
+            <option value="Bank Jago Syariah">Bank Jago Syariah</option>
+            <option value="BTPN">BTPN / Jenius</option>
+            <option value="Bank Neo Commerce">Bank Neo Commerce</option>
+            <option value="SeaBank">SeaBank</option>
+            <option value="GoPay">GoPay</option>
+            <option value="OVO">OVO</option>
+            <option value="ShopeePay">ShopeePay</option>
+            <option value="DANA">DANA</option>
+            <option value="LinkAja">LinkAja</option>
           </select>
         </div>
+
         <div class="form-group">
           <label for="branch_code">
             <?= lang('Finance.xin_acc_branch_code');?>

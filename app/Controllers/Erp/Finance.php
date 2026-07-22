@@ -436,11 +436,20 @@ class Finance extends BaseController
 		$ConstantsModel = new ConstantsModel();
 		$user_info = $UsersModel->where('user_id', $usession['sup_user_id'])->first();
 		$xin_system = erp_company_settings();
+		$category_id = $this->request->getGet('category_id');
+		
+		$query = $TransactionsModel->where('transaction_type', 'income');
 		if ($user_info['user_type'] == 'staff') {
-			$get_data = $TransactionsModel->where('company_id', $user_info['company_id'])->where('transaction_type', 'income')->orderBy('transaction_id', 'DESC')->findAll();
+			$query->where('company_id', $user_info['company_id']);
 		} else {
-			$get_data = $TransactionsModel->where('company_id', $usession['sup_user_id'])->where('transaction_type', 'income')->orderBy('transaction_id', 'DESC')->findAll();
+			$query->where('company_id', $usession['sup_user_id']);
 		}
+		
+		if (!empty($category_id)) {
+			$query->where('entity_category_id', $category_id);
+		}
+		
+		$get_data = $query->orderBy('transaction_id', 'DESC')->findAll();
 		$data = array();
 
 		foreach ($get_data as $r) {
@@ -1512,6 +1521,10 @@ class Finance extends BaseController
 				$account_number = $this->request->getPost('account_number', FILTER_SANITIZE_STRING);
 				$branch_code = $this->request->getPost('branch_code', FILTER_SANITIZE_STRING);
 				$bank_branch = $this->request->getPost('bank_branch', FILTER_SANITIZE_STRING);
+				$nama_rekening  = $this->request->getPost('nama_rekening', FILTER_SANITIZE_STRING);
+				$nomor_rekening = $this->request->getPost('nomor_rekening', FILTER_SANITIZE_STRING);
+				$nomor_kartu    = $this->request->getPost('nomor_kartu', FILTER_SANITIZE_STRING);
+				$bank           = $this->request->getPost('bank', FILTER_SANITIZE_STRING);
 				$id = udecode($this->request->getPost('token', FILTER_SANITIZE_STRING));
 
 				$data = [
@@ -1520,7 +1533,11 @@ class Finance extends BaseController
 					'account_opening_balance' => $account_balance,
 					'account_number'  => $account_number,
 					'branch_code' => $branch_code,
-					'bank_branch'  => $bank_branch
+					'bank_branch'  => $bank_branch,
+					'nama_rekening'  => $nama_rekening,
+					'nomor_rekening' => $nomor_rekening,
+					'nomor_kartu'    => $nomor_kartu,
+					'bank'           => $bank,
 				];
 				$AccountsModel = new AccountsModel();
 				$result = $AccountsModel->update($id, $data);
