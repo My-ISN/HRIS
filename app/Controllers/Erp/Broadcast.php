@@ -32,7 +32,7 @@ class Broadcast extends BaseController
         $provider = $cfg['wa_provider'] ?? 'wablas';
 
         if ($provider === 'fonnte') {
-            return ['provider' => 'fonnte', 'token' => $cfg['fonnte_token'] ?? '', 'url' => 'https://fontee.com/api/send'];
+            return ['provider' => 'fonnte', 'token' => $cfg['fonnte_token'] ?? '', 'url' => 'https://api.fonnte.com/send'];
         }
         if ($provider === 'whatsapp_cloud') {
             return ['provider' => 'whatsapp_cloud', 'token' => $cfg['wa_cloud_token'] ?? '',
@@ -228,11 +228,24 @@ class Broadcast extends BaseController
         $err      = curl_error($curl);
         curl_close($curl);
 
+        $is_success = !$err;
+        if ($is_success && !empty($response)) {
+            $res_arr = json_decode($response, true);
+            if ($res_arr !== null) {
+                if (isset($res_arr['status']) && $res_arr['status'] === false) {
+                    $is_success = false;
+                }
+                if (isset($res_arr['error'])) {
+                    $is_success = false;
+                }
+            }
+        }
+
         $db->query(
             "INSERT INTO ci_broadcast_log (broadcast_key, phone, nama, status, response) VALUES (?,?,?,?,?)",
-            [$key, $phone, $nama, $err ? 'failed' : 'success', $err ?: $response]
+            [$key, $phone, $nama, $is_success ? 'success' : 'failed', $err ?: $response]
         );
-        return !$err;
+        return $is_success;
     }
 
     private function normalizePhone(string $raw): string
@@ -642,13 +655,25 @@ class Broadcast extends BaseController
         $err      = curl_error($curl);
         curl_close($curl);
 
-        $status = $err ? 'failed' : 'success';
+        $is_success = !$err;
+        if ($is_success && !empty($response)) {
+            $res_arr = json_decode($response, true);
+            if ($res_arr !== null) {
+                if (isset($res_arr['status']) && $res_arr['status'] === false) {
+                    $is_success = false;
+                }
+                if (isset($res_arr['error'])) {
+                    $is_success = false;
+                }
+            }
+        }
+
         $db->query(
             "INSERT INTO ci_broadcast_log (broadcast_key, phone, nama, status, response) VALUES (?,?,?,?,?)",
-            [$key, $phone, 'Pelanggan', $status, $err ?: $response]
+            [$key, $phone, 'Pelanggan', $is_success ? 'success' : 'failed', $err ?: $response]
         );
 
-        if (!$err) {
+        if ($is_success) {
             // Catat ke riwayat chat bot agar bot tahu follow-up ini dikirim
             $db->query(
                 "INSERT INTO bot_wa_history (phone, role, content) VALUES (?, 'assistant', ?)",
