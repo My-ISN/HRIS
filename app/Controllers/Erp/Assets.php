@@ -845,4 +845,30 @@ class Assets extends BaseController
 			exit;
 		}
 	}
+
+	public function get_categories_brands()
+	{
+		$session = \Config\Services::session();
+		$usession = $session->get('sup_username');
+		if (!$session->has('sup_username')) {
+			return $this->response->setJSON([]);
+		}
+		$UsersModel = new UsersModel();
+		$ConstantsModel = new ConstantsModel();
+		
+		$user_info = $UsersModel->where('user_id', $usession['sup_user_id'])->first();
+		if ($user_info['user_type'] == 'staff') {
+			$company_id = $user_info['company_id'];
+		} else {
+			$company_id = $usession['sup_user_id'];
+		}
+		
+		$categories = $ConstantsModel->where('company_id', $company_id)->where('type', 'assets_category')->findAll();
+		$brands = $ConstantsModel->where('company_id', $company_id)->where('type', 'assets_brand')->findAll();
+		
+		return $this->response->setJSON([
+			'categories' => $categories,
+			'brands' => $brands
+		]);
+	}
 }

@@ -456,5 +456,67 @@ $(document).ready(function() {
       $('#xin-form').find('select[name="is_working"]').val('1').trigger('change');
     }, 50);
   });
+
+  // Sync categories and brands from server on tab focus/visibility change
+  var isFetchingSync = false;
+  function syncCategoriesBrands() {
+    if (isFetchingSync) return;
+    isFetchingSync = true;
+    $.ajax({
+      url: '<?= site_url('erp/assets/get_categories_brands') ?>',
+      type: "GET",
+      dataType: "json",
+      cache: false,
+      success: function(response) {
+        isFetchingSync = false;
+        if (response.categories) {
+          var categorySelect = $('select[name="category_id"]');
+          var selectedCategoryVal = categorySelect.val();
+          categorySelect.empty().append('<option value=""></option>');
+          response.categories.forEach(function(cat) {
+            var selected = (cat.constants_id == selectedCategoryVal) ? 'selected' : '';
+            categorySelect.append('<option value="' + cat.constants_id + '" ' + selected + '>' + cat.category_name + '</option>');
+          });
+          if (categorySelect.hasClass('select2-hidden-accessible')) {
+            categorySelect.select2('destroy');
+          }
+          categorySelect.select2({ 
+            width: '100%',
+            placeholder: categorySelect.attr('data-placeholder') || '',
+            allowClear: true
+          });
+          categorySelect.val(selectedCategoryVal).trigger('change');
+        }
+        if (response.brands) {
+          var brandSelect = $('select[name="brand_id"]');
+          var selectedBrandVal = brandSelect.val();
+          brandSelect.empty().append('<option value=""></option>');
+          response.brands.forEach(function(brand) {
+            var selected = (brand.constants_id == selectedBrandVal) ? 'selected' : '';
+            brandSelect.append('<option value="' + brand.constants_id + '" ' + selected + '>' + brand.category_name + '</option>');
+          });
+          if (brandSelect.hasClass('select2-hidden-accessible')) {
+            brandSelect.select2('destroy');
+          }
+          brandSelect.select2({ 
+            width: '100%',
+            placeholder: brandSelect.attr('data-placeholder') || '',
+            allowClear: true
+          });
+          brandSelect.val(selectedBrandVal).trigger('change');
+        }
+      },
+      error: function() {
+        isFetchingSync = false;
+      }
+    });
+  }
+
+  $(window).on('focus', syncCategoriesBrands);
+  document.addEventListener('visibilitychange', function() {
+    if (document.visibilityState === 'visible') {
+      syncCategoriesBrands();
+    }
+  });
 });
 </script>

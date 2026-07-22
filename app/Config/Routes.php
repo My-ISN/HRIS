@@ -303,6 +303,7 @@ $routes->match(['get', 'post'], 'erp/assets/read_asset/', 'Assets::read_asset', 
 $routes->match(['get', 'post'], 'erp/assets/add_asset/', 'Assets::add_asset', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin', 'filter' => 'companyauth']);
 $routes->match(['get', 'post'], 'erp/assets/update_asset/', 'Assets::update_asset', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin', 'filter' => 'companyauth']);
 $routes->match(['get', 'post'], 'erp/assets/delete_asset/', 'Assets::delete_asset', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin', 'filter' => 'companyauth']);
+$routes->get('erp/assets/get_categories_brands', 'Assets::get_categories_brands', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin', 'filter' => 'companyauth']);
 $routes->get('erp/borrowing-goods', 'Assets::borrowing_goods', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin', 'filter' => 'companyauth']);
 $routes->get('erp/borrowing/borrowing_list', 'Assets::borrowing_list', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin', 'filter' => 'companyauth']);
 $routes->match(['get', 'post'], 'erp/assets/add_borrowing', 'Assets::add_borrowing', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin', 'filter' => 'companyauth']);

@@ -2084,6 +2084,19 @@ class Typess extends BaseController {
 				} else {
 					$company_id = $usession['sup_user_id'];
 				}
+				$ConstantsModel = new ConstantsModel();
+				
+				// Validate unique category name for the company
+				$check = $ConstantsModel->where('company_id', $company_id)
+				                        ->where('type', 'assets_category')
+				                        ->where('category_name', $name)
+				                        ->first();
+				if ($check) {
+					$Return['error'] = 'Nama kategori sudah terdaftar.';
+					$this->output($Return);
+					exit;
+				}
+
 				$data = [
 					'company_id'  => $company_id,
 					'category_name' => $name,
@@ -2092,7 +2105,6 @@ class Typess extends BaseController {
 					'field_two'  => 'Null',
 					'created_at' => date('d-m-Y h:i:s')
 				];
-				$ConstantsModel = new ConstantsModel();
 				$result = $ConstantsModel->insert($data);	
 				$Return['csrf_hash'] = csrf_hash();	
 				if ($result == TRUE) {
@@ -2394,6 +2406,19 @@ class Typess extends BaseController {
 				} else {
 					$company_id = $usession['sup_user_id'];
 				}
+				$ConstantsModel = new ConstantsModel();
+				
+				// Validate unique brand name for the company
+				$check = $ConstantsModel->where('company_id', $company_id)
+				                        ->where('type', 'assets_brand')
+				                        ->where('category_name', $name)
+				                        ->first();
+				if ($check) {
+					$Return['error'] = 'Nama brand sudah terdaftar.';
+					$this->output($Return);
+					exit;
+				}
+
 				$data = [
 					'company_id'  => $company_id,
 					'category_name' => $name,
@@ -2402,7 +2427,6 @@ class Typess extends BaseController {
 					'field_two'  => 'Null',
 					'created_at' => date('d-m-Y h:i:s')
 				];
-				$ConstantsModel = new ConstantsModel();
 				$result = $ConstantsModel->insert($data);	
 				$Return['csrf_hash'] = csrf_hash();	
 				if ($result == TRUE) {
@@ -3305,6 +3329,36 @@ class Typess extends BaseController {
 	
 			// Update record
 			$ConstantsModel = new ConstantsModel();
+			
+			// Validate unique brand name for the company when updating
+			$existing_constant = $ConstantsModel->where('constants_id', $id)->first();
+			if ($existing_constant && $existing_constant['type'] === 'assets_brand') {
+				$check = $ConstantsModel->where('company_id', $company_id)
+				                        ->where('type', 'assets_brand')
+				                        ->where('category_name', $name)
+				                        ->where('constants_id !=', $id)
+				                        ->first();
+				if ($check) {
+					$Return['error'] = 'Nama brand sudah terdaftar.';
+					$this->output($Return);
+					exit;
+				}
+			}
+			
+			// Validate unique category name for the company when updating
+			if ($existing_constant && $existing_constant['type'] === 'assets_category') {
+				$check = $ConstantsModel->where('company_id', $company_id)
+				                        ->where('type', 'assets_category')
+				                        ->where('category_name', $name)
+				                        ->where('constants_id !=', $id)
+				                        ->first();
+				if ($check) {
+					$Return['error'] = 'Nama kategori sudah terdaftar.';
+					$this->output($Return);
+					exit;
+				}
+			}
+
 			$result = $ConstantsModel->update($id, $data);
 	
 			// Response
