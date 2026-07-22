@@ -3135,9 +3135,16 @@
                 $xin_system['company_id'] ?? null,      // dari system settings
                 2,                                      // default fallback
             ]));
+            $jenisSewa = $rental['jenis_sewa'] ?? 'pribadi';
             foreach ($tryCompanyIds as $cid) {
                 $agreementPoints = $RentalAgreementModel
                     ->where('company_id', $cid)
+                    ->groupStart()
+                        ->where('jenis_sewa', $jenisSewa)
+                        ->orWhere('jenis_sewa', 'semua')
+                        ->orWhere('jenis_sewa IS NULL')
+                        ->orWhere('jenis_sewa', '')
+                    ->groupEnd()
                     ->orderBy('agreement_id', 'ASC')
                     ->findAll();
                 if (!empty($agreementPoints)) break;
@@ -3145,6 +3152,12 @@
             // Fallback terakhir: ambil semua agreement yang ada
             if (empty($agreementPoints)) {
                 $agreementPoints = $RentalAgreementModel
+                    ->groupStart()
+                        ->where('jenis_sewa', $jenisSewa)
+                        ->orWhere('jenis_sewa', 'semua')
+                        ->orWhere('jenis_sewa IS NULL')
+                        ->orWhere('jenis_sewa', '')
+                    ->groupEnd()
                     ->orderBy('agreement_id', 'ASC')
                     ->findAll();
             }
@@ -3174,6 +3187,17 @@
                 }
             }
 
+            // Ambil info rak dokumen
+            $rakInfo = null;
+            try {
+                $rakIdVal = (int)($rental['rak'] ?? 0);
+                if ($rakIdVal > 0) {
+                    $rakInfo = $db->table('ci_rak_dokumen')
+                        ->where('rak_id', $rakIdVal)
+                        ->get()->getRowArray();
+                }
+            } catch (\Throwable $e) {}
+
             $data = [
                 'rental'            => $rental,
                 'renter'            => $renter,
@@ -3191,6 +3215,7 @@
                 'jaminanNames'      => $jaminanNames,
                 'agreementPoints'   => $agreementPoints,
                 'serialNumber'      => $serialNumber,
+                'rak_info'          => $rakInfo,
                 'title'             => 'Surat Perjanjian Sewa',
             ];
 

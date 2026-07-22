@@ -178,9 +178,11 @@ class RentalAgreement extends BaseController
 			$user_info  = $UsersModel->where('user_id', $usession['sup_user_id'])->first();
 			$company_id = ($user_info['user_type'] == 'staff') ? $user_info['company_id'] : $usession['sup_user_id'];
 
+			$jenis_sewa = $this->request->getPost('jenis_sewa', FILTER_SANITIZE_STRING) ?: 'semua';
 			$agreement = new RentalAgreementModel();
 			$result    = $agreement->insert([
 				'company_id'  => $company_id,
+				'jenis_sewa'  => $jenis_sewa,
 				'title'       => $title,
 				'description' => $description,
 				'added_by'    => $usession['sup_user_id'],
@@ -221,10 +223,12 @@ class RentalAgreement extends BaseController
 				$title = strlen($description) > 60 ? substr($description, 0, 60) . '...' : $description;
 			}
 
+			$jenis_sewa = $this->request->getPost('jenis_sewa', FILTER_SANITIZE_STRING) ?: 'semua';
 			$RentalAgreementModel = new RentalAgreementModel();
 			$result = $RentalAgreementModel->update($id, [
 				'title'       => $title,
 				'description' => $description,
+				'jenis_sewa'  => $jenis_sewa,
 			]);
 
 			$Return['csrf_hash'] = csrf_hash();
@@ -259,6 +263,7 @@ class RentalAgreement extends BaseController
 				'success'     => true,
 				'field_id'    => $field_id,
 				'description' => $result['description'],
+				'jenis_sewa'  => $result['jenis_sewa'] ?? 'semua',
 				'csrf_field'  => csrf_field(),
 				'csrf_token'  => csrf_token(),
 				'csrf_hash'   => csrf_hash(),

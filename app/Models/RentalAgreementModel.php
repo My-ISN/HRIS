@@ -12,6 +12,7 @@ class RentalAgreementModel extends Model
     protected $allowedFields = [
         'agreement_id',
         'company_id',
+        'jenis_sewa',
         'title',
         'description',
         'attachment',

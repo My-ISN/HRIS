@@ -33,8 +33,10 @@ if ($user_info['user_type'] == 'staff') {
 .agr-item .num { width:28px; height:28px; border-radius:7px; background:linear-gradient(135deg,#4680ff,#6366f1); color:#fff; font-size:12px; font-weight:800; display:inline-flex; align-items:center; justify-content:center; flex-shrink:0; margin-right:12px; }
 .agr-item .text-view { font-size:13.5px; line-height:1.8; color:#334155; flex:1; }
 .agr-item textarea.text-edit { display:none; font-size:13.5px; line-height:1.8; border-radius:8px; border:1.5px solid #4680ff; padding:10px 12px; width:100%; resize:vertical; min-height:80px; }
+.agr-item select.jenis-sewa-edit { display:none; margin-top:8px; width:180px; font-size:13px; border-radius:8px; }
 .agr-item.editing .text-view { display:none; }
 .agr-item.editing textarea.text-edit { display:block; }
+.agr-item.editing select.jenis-sewa-edit { display:block; }
 .btn-agr-edit  { background:#eff6ff; color:#2563eb; border:1px solid #bfdbfe; border-radius:7px; padding:4px 10px; font-size:12px; }
 .btn-agr-save  { background:linear-gradient(135deg,#4680ff,#6366f1); color:#fff; border:none; border-radius:7px; padding:4px 12px; font-size:12px; display:none; }
 .btn-agr-cancel{ background:#f1f5f9; color:#64748b; border:1px solid #e2e8f0; border-radius:7px; padding:4px 10px; font-size:12px; display:none; }
@@ -61,6 +63,14 @@ if ($user_info['user_type'] == 'staff') {
           <?= csrf_field() ?>
           <input type="hidden" name="type" value="add_record">
           <input type="hidden" name="title" value="Poin Perjanjian">
+          <div class="form-group mb-2">
+            <label style="font-size:12px;font-weight:600;color:#475569;margin-bottom:6px;display:block;">Jenis Sewa <span class="text-danger">*</span></label>
+            <select name="jenis_sewa" id="add-jenis-sewa" class="form-control" required>
+              <option value="semua">Semua</option>
+              <option value="pribadi">Pribadi (Personal)</option>
+              <option value="perusahaan">Perusahaan (Corporate)</option>
+            </select>
+          </div>
           <div class="form-group mb-2">
             <label style="font-size:12px;font-weight:600;color:#475569;margin-bottom:6px;display:block;">Isi Perjanjian <span class="text-danger">*</span></label>
             <textarea name="description" id="add-description" class="form-control add-textarea"
@@ -104,12 +114,32 @@ if ($user_info['user_type'] == 'staff') {
           Belum ada poin perjanjian.
         </div>
         <?php else: ?>
-        <?php $i = 1; foreach ($agreements as $agr): ?>
+        <?php $i = 1; foreach ($agreements as $agr): 
+          $jenis = $agr['jenis_sewa'] ?? 'semua';
+          if ($jenis === 'pribadi') {
+              $badge_class = 'badge-light-primary';
+              $badge_label = 'Pribadi';
+          } elseif ($jenis === 'perusahaan') {
+              $badge_class = 'badge-light-success';
+              $badge_label = 'Perusahaan';
+          } else {
+              $badge_class = 'badge-light-secondary';
+              $badge_label = 'Semua';
+          }
+        ?>
         <div class="agr-item d-flex align-items-start" data-id="<?= uencode($agr['agreement_id']) ?>">
           <div class="num"><?= $i ?></div>
           <div style="flex:1;">
-            <div class="text-view"><?= nl2br(esc($agr['description'])) ?></div>
-            <textarea class="text-edit"><?= esc($agr['description']) ?></textarea>
+            <div class="text-view">
+              <span class="badge <?= $badge_class ?> text-uppercase mr-1" style="font-size: 10px;"><?= $badge_label ?></span>
+              <?= nl2br(esc($agr['description'])) ?>
+            </div>
+            <textarea class="text-edit" data-orig="<?= esc($agr['description']) ?>"><?= esc($agr['description']) ?></textarea>
+            <select class="form-control jenis-sewa-edit" data-val="<?= esc($jenis) ?>">
+              <option value="semua" <?= $jenis === 'semua' ? 'selected' : '' ?>>Semua</option>
+              <option value="pribadi" <?= $jenis === 'pribadi' ? 'selected' : '' ?>>Pribadi</option>
+              <option value="perusahaan" <?= $jenis === 'perusahaan' ? 'selected' : '' ?>>Perusahaan</option>
+            </select>
             <div class="mt-2 d-flex" style="gap:6px;">
               <?php if ($_canEdit): ?>
               <button class="btn-agr-edit" onclick="startEdit(this)"><i class="feather icon-edit" style="font-size:11px;"></i> Edit</button>
@@ -156,10 +186,10 @@ function startEdit(btn) {
 function cancelEdit(btn) {
   var item = $(btn).closest('.agr-item');
   // Restore original text
-  var original = item.find('.text-view').html()
-    .replace(/<br\s*\/?>/gi, '\n')
-    .replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#039;/g, "'");
-  item.find('.text-edit').val(item.find('.text-view').text());
+  item.find('.text-edit').val(item.find('.text-edit').data('orig'));
+  // reset select
+  var initialVal = item.find('.jenis-sewa-edit').data('val');
+  item.find('.jenis-sewa-edit').val(initialVal);
   item.removeClass('editing');
 }
 
@@ -168,6 +198,7 @@ function saveEdit(btn) {
   var item     = $(btn).closest('.agr-item');
   var field_id = item.data('id');
   var desc     = item.find('.text-edit').val().trim();
+  var jenisSewa = item.find('.jenis-sewa-edit').val();
   if (!desc) { toastr.warning('Isi perjanjian tidak boleh kosong.'); return; }
 
   $(btn).prop('disabled', true).html('<i class="feather icon-loader fa-spin" style="font-size:11px;"></i>');
@@ -177,6 +208,7 @@ function saveEdit(btn) {
     token: field_id,
     description: desc,
     title: desc.length > 60 ? desc.substring(0, 60) + '...' : desc,
+    jenis_sewa: jenisSewa,
     is_ajax: 1
   });
 
@@ -186,7 +218,20 @@ function saveEdit(btn) {
       toastr.error(res.error);
     } else {
       // Update tampilan langsung
-      item.find('.text-view').html(desc.replace(/\n/g, '<br>'));
+      var badgeClass = 'badge-light-secondary';
+      var badgeLabel = 'Semua';
+      if (jenisSewa === 'pribadi') {
+        badgeClass = 'badge-light-primary';
+        badgeLabel = 'Pribadi';
+      } else if (jenisSewa === 'perusahaan') {
+        badgeClass = 'badge-light-success';
+        badgeLabel = 'Perusahaan';
+      }
+      var badgeHtml = '<span class="badge ' + badgeClass + ' text-uppercase mr-1" style="font-size: 10px;">' + badgeLabel + '</span>';
+      
+      item.find('.text-view').html(badgeHtml + desc.replace(/\n/g, '<br>'));
+      item.find('.text-edit').data('orig', desc); // update original data store
+      item.find('.jenis-sewa-edit').data('val', jenisSewa); // update data-val
       item.removeClass('editing');
       toastr.success(res.result || 'Disimpan.');
     }
@@ -231,6 +276,7 @@ $('#form-add-agr').on('submit', function(e) {
   _adding = true;
   var $btn  = $('#btn-add-agr');
   var desc  = $('#add-description').val().trim();
+  var jenisSewa = $('#add-jenis-sewa').val();
   if (!desc) { _adding = false; return; }
 
   $btn.prop('disabled', true).html('<i class="feather icon-loader fa-spin mr-1"></i> Menyimpan...');
@@ -239,6 +285,7 @@ $('#form-add-agr').on('submit', function(e) {
     type: 'add_record',
     description: desc,
     title: desc.length > 60 ? desc.substring(0, 60) + '...' : desc,
+    jenis_sewa: jenisSewa,
     is_ajax: 1
   });
 

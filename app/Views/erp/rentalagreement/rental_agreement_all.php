@@ -109,11 +109,26 @@ if ($user_info['user_type'] == 'staff') {
         </div>
         <?php else: ?>
 
-        <?php $i = 1; foreach ($get_data as $r): ?>
+        <?php $i = 1; foreach ($get_data as $r): 
+          $jenis = $r['jenis_sewa'] ?? 'semua';
+          if ($jenis === 'pribadi') {
+              $badge_class = 'badge-light-primary';
+              $badge_label = 'Pribadi';
+          } elseif ($jenis === 'perusahaan') {
+              $badge_class = 'badge-light-success';
+              $badge_label = 'Perusahaan';
+          } else {
+              $badge_class = 'badge-light-secondary';
+              $badge_label = 'Semua';
+          }
+        ?>
         <div class="agreement-item d-flex align-items-start">
             <div class="pasal-num"><?= $i ?></div>
             <div class="pasal-body">
-                <div><?= nl2br(html_entity_decode(esc($r['description']))) ?></div>
+                <div>
+                    <span class="badge <?= $badge_class ?> text-uppercase mr-1" style="font-size: 10px;"><?= $badge_label ?></span>
+                    <?= nl2br(html_entity_decode(esc($r['description']))) ?>
+                </div>
                 <div class="pasal-meta d-flex" style="gap:16px;">
                     <span><i class="feather icon-calendar" style="font-size:11px;margin-right:3px;"></i><?= date('d M Y', strtotime($r['created_at'])) ?></span>
                 </div>
