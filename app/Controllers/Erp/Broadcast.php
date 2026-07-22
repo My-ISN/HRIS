@@ -687,8 +687,24 @@ class Broadcast extends BaseController
     public function debug_response()
     {
         $db = \Config\Database::connect();
-        $rows = $db->query("SELECT id, broadcast_key, phone, nama, status, sent_at, response FROM ci_broadcast_log ORDER BY id DESC LIMIT 10")->getResultArray();
-        return $this->response->setJSON($rows);
+        
+        $configs = $db->query("SELECT id, broadcast_key, broadcast_name, is_active, jam_kirim FROM ci_broadcast_config")->getResultArray();
+        
+        $today = date('Y-m-d');
+        $tomorrow = date('Y-m-d', strtotime('+1 day'));
+        
+        $rentals_today = $db->query("SELECT rental_id, nama_pribadi, nama_perusahaan, whatsapp, status_approve, invoice_due_date, status FROM ci_rentals WHERE DATE(invoice_due_date) = ?", [$today])->getResultArray();
+        $rentals_tomorrow = $db->query("SELECT rental_id, nama_pribadi, nama_perusahaan, whatsapp, status_approve, invoice_due_date, status FROM ci_rentals WHERE DATE(invoice_due_date) = ?", [$tomorrow])->getResultArray();
+        
+        $logs = $db->query("SELECT id, broadcast_key, phone, nama, status, sent_at, response FROM ci_broadcast_log ORDER BY id DESC LIMIT 10")->getResultArray();
+        
+        return $this->response->setJSON([
+            'server_time' => date('Y-m-d H:i:s'),
+            'configs' => $configs,
+            'rentals_today' => $rentals_today,
+            'rentals_tomorrow' => $rentals_tomorrow,
+            'logs' => $logs
+        ]);
     }
 }
 
