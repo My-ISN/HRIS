@@ -794,6 +794,16 @@ if ($is_company) {
         </span> </a> </li>
   <?php } ?>
 
+  <!-- Software Download -->
+  <?php if ($is_company || $has_access('software1')) { ?>
+  <li class="pc-item <?php if (!empty($arr_mod['software_active'])) echo 'active'; ?>">
+    <a href="<?= site_url('erp/software'); ?>" class="pc-link">
+      <span class="pc-micon"><i data-feather="download" style="color:#6366f1"></i></span>
+      <span class="pc-mtext">Software</span>
+    </a>
+  </li>
+  <?php } ?>
+
   <!-- 27. Notes -->
   <?php if ($is_company || $has_access('notes')) { ?>
     <li class="pc-item"><a href="<?= site_url('erp/notes'); ?>" class="pc-link "><span class="pc-micon"><i data-feather="book" style="color:#8D6E63"></i></span><span class="pc-mtext">

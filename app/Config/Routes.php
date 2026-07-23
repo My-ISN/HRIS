@@ -136,6 +136,14 @@ $routes->post('erp/diskon/store',  'Discount::store',  ['namespace' => 'App\Cont
 $routes->post('erp/diskon/update', 'Discount::update', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
 $routes->post('erp/diskon/delete', 'Discount::delete', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
 $routes->get( 'erp/diskon/aktif',  'Discount::aktif',  ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+
+// ── Software Download List ─────────────────────────────────────
+$routes->get('erp/software', 'Software::index', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->post('erp/software/add', 'Software::add', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->get('erp/software/get_detail/(:num)', 'Software::get_detail/$1', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->post('erp/software/update', 'Software::update', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->post('erp/software/delete', 'Software::delete', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+
 $routes->get('sync/bigseller', 'Sync::bigseller');
 // ── Mind Map ──────────────────────────────────────────────────
 $routes->get( 'erp/mindmap',              'Mindmap::index',   ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);

@@ -2020,4 +2020,26 @@ $p = $role_class_prefix ?? 'role-checkbox';
 						},
 					]
 				},
+				// Software
+				{
+					id: "soft_0",
+					class: "<?= $p ?> custom-control-input input-light-primary",
+					text: "Software",
+					value: "hr_software", check: "<?= get_role_check("hr_software", $role_resources_ids) ?>",
+					
+					items: [
+						{
+							id: "soft_1",
+							class: "<?= $p ?> custom-control-input input-light-primary",
+							text: "Lihat Software",
+							value: "software1", check: "<?= get_role_check("software1", $role_resources_ids) ?>",
+						},
+						{
+							id: "soft_2",
+							class: "<?= $p ?> custom-control-input input-light-primary",
+							text: "Tambah/Edit/Hapus Software",
+							value: "software2", check: "<?= get_role_check("software2", $role_resources_ids) ?>",
+						}
+					]
+				},
 

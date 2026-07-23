@@ -518,6 +518,9 @@ if (!function_exists('select_module_class')) {
 			$arr['ai_bots_open'] = 'active';
 			$arr['ai_bots_style_ul'] = 'style="display: block;"';
 			return $arr;
+		} else if ($mClass == '\App\Controllers\Erp\Software') {
+			$arr['software_active'] = 'active';
+			return $arr;
 		}
 	}
 }
