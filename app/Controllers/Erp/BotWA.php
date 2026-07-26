@@ -520,6 +520,13 @@ if ($isAdmin && $type === 'text') {
         $nowStr = date('Y-m-d H:i:s');
         $pdo->prepare("INSERT INTO bot_paused_phones (phone, paused_by, status, created_at, updated_at) VALUES (?, 'admin', 'play', ?, ?) ON DUPLICATE KEY UPDATE status='play', updated_at=VALUES(updated_at)")
             ->execute([$targetPhone, $nowStr, $nowStr]);
+            
+        // Reset sewa_type dan waiting_sewa_type agar bot bertanya ulang jika nomor di-play kembali
+        try {
+            $pdo->prepare("DELETE FROM bot_wa_pending WHERE phone = ? AND pending_key IN ('sewa_type', 'waiting_sewa_type')")
+                ->execute([$targetPhone]);
+        } catch (\Exception $e) {}
+
         $token = $cfg['wablas_token'] ?? '';
         $url   = rtrim($cfg['wablas_url'] ?? 'https://sby.wablas.com', '/');
         sendWA($phone, "▶️ Bot diaktifkan kembali untuk nomor *{$targetPhone}*.", $token, $url);
@@ -628,10 +635,89 @@ $customer = $rentalByInvoice ?: getCustomer($pdo, $phone);
 $customerName = $customer ? ($customer['nama_pribadi'] ?? $customer['nama_penanggung_jawab'] ?? 'ADA') : 'BARU';
 logIt("Customer: $customerName");
 
+$expUserId = isExpensePhone($phone, $EXPENSE_PHONES);
+
+// ── PILIH SEWA PRIBADI / PERUSAHAAN FLOW ────────────────────────────────────
+if ($expUserId === false && !$isAdmin) {
+    // 1. Cek apakah sewa_type sudah tersimpan di bot_wa_pending
+    $sewaType = expGetPending($pdo, $phone, 'sewa_type');
+
+    // Jika belum ada pilihan sewa_type, cek apakah dia customer lama
+    if ($sewaType === null && $customer) {
+        if (($customer['_source'] ?? '') === 'ci_rentals') {
+            $sewaType = (strtolower($customer['jenis_sewa'] ?? '') === 'perusahaan') ? 'perusahaan' : 'pribadi';
+        } else {
+            $sewaType = 'perusahaan';
+        }
+        // Simpan agar ke depan tidak perlu query/tanya lagi
+        expSavePending($pdo, $phone, $sewaType, 'sewa_type');
+    }
+
+    // Jika sewa_type masih null (client baru / belum memilih)
+    if ($sewaType === null) {
+        $waitingSewaType = expGetPending($pdo, $phone, 'waiting_sewa_type');
+
+        if ($waitingSewaType === null) {
+            // Belum pernah ditanya, kirim pertanyaan pertama
+            $replyMsg = "Halo kak! 😊 Selamat datang di Istana Komputer.\n\nSebelum kita lanjut, kakak berencana sewa laptop untuk kebutuhan *Pribadi* atau *Perusahaan/Kantor* nih? (Ketik pilihan kakak ya)";
+            sendWA($phone, $replyMsg, $token, $url);
+            saveHistory($pdo, $phone, 'assistant', $replyMsg);
+            expSavePending($pdo, $phone, 'waiting', 'waiting_sewa_type');
+            http_response_code(200); exit('OK');
+        } else {
+            // Sedang menunggu jawaban
+            $jawaban = trim(strtolower($text));
+            $isPribadi = (strpos($jawaban, 'pribadi') !== false || $jawaban === '1' || strpos($jawaban, 'perorangan') !== false || strpos($jawaban, 'sendiri') !== false);
+            $isPerusahaan = (strpos($jawaban, 'perusahaan') !== false || $jawaban === '2' || strpos($jawaban, 'kantor') !== false || strpos($jawaban, 'bisnis') !== false || strpos($jawaban, 'company') !== false || strpos($jawaban, 'instansi') !== false || strpos($jawaban, 'pt') !== false || strpos($jawaban, 'cv') !== false);
+
+            if ($isPribadi) {
+                // Pilih Pribadi -> Simpan sewa_type dan hapus waiting status
+                expClearPending($pdo, $phone, 'waiting_sewa_type');
+                expSavePending($pdo, $phone, 'pribadi', 'sewa_type');
+                
+                // Teruskan ke normal flow dengan menyapa ramah
+                $replyMsg = "Baik kak, sewa untuk kebutuhan Pribadi ya. Ada yang bisa kami bantu? Kakak mau tanya-tanya spek laptop atau harga sewa?";
+                sendWA($phone, $replyMsg, $token, $url);
+                saveHistory($pdo, $phone, 'assistant', $replyMsg);
+                http_response_code(200); exit('OK');
+            } elseif ($isPerusahaan) {
+                // Pilih Perusahaan -> Simpan sewa_type dan arahkan ke WA admin perusahaan
+                expClearPending($pdo, $phone, 'waiting_sewa_type');
+                expSavePending($pdo, $phone, 'perusahaan', 'sewa_type');
+
+                // Arahkan ke nomor WA 0895384314416
+                $replyMsg = "Baik kak! Untuk penyewaan atas nama *Perusahaan/Kantor*, mohon hubungi admin khusus kami melalui WhatsApp di nomor berikut ya kak:\n\n👉 https://wa.me/62895384314416 (0895-3843-14416) 🙏😊";
+                sendWA($phone, $replyMsg, $token, $url);
+                saveHistory($pdo, $phone, 'assistant', $replyMsg);
+
+                // Pause bot agar tidak mengganggu proses admin
+                $nowStr = date('Y-m-d H:i:s');
+                $pdo->prepare("INSERT INTO bot_paused_phones (phone, paused_by, status, created_at, updated_at) VALUES (?, 'customer', 'paused', ?, ?) ON DUPLICATE KEY UPDATE status='paused', created_at=VALUES(created_at), updated_at=VALUES(updated_at)")
+                    ->execute([$phone, $nowStr, $nowStr]);
+
+                http_response_code(200); exit('OK');
+            } else {
+                // Jawaban tidak valid, tanyakan ulang
+                $replyMsg = "Mohon maaf kak, untuk melanjutkan mohon konfirmasi terlebih dahulu: Kakak ingin sewa untuk kebutuhan *Pribadi* atau *Perusahaan/Kantor*? 😊";
+                sendWA($phone, $replyMsg, $token, $url);
+                saveHistory($pdo, $phone, 'assistant', $replyMsg);
+                http_response_code(200); exit('OK');
+            }
+        }
+    } else {
+        // Jika sudah ada pilihan sewa_type = perusahaan, arahkan ulang jika mereka chat lagi
+        if ($sewaType === 'perusahaan') {
+            $replyMsg = "Kak, untuk penyewaan *Perusahaan/Kantor*, silakan langsung hubungi admin kami di WhatsApp berikut ya:\n\n👉 https://wa.me/62895384314416 (0895-3843-14416) 🙏😊";
+            sendWA($phone, $replyMsg, $token, $url);
+            saveHistory($pdo, $phone, 'assistant', $replyMsg);
+            http_response_code(200); exit('OK');
+        }
+    }
+}
+
 // ══════════════════════════════════════════════════════════════════════════════
 // EXPENSE BOT — nomor Ayu
 // ══════════════════════════════════════════════════════════════════════════════
-$expUserId = isExpensePhone($phone, $EXPENSE_PHONES);
 if ($expUserId !== false && $type === 'text') {
     logIt("EXPENSE FLOW: phone=$phone userId=$expUserId");
     $answer     = trim(strtolower($text));

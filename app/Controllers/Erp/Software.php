@@ -71,16 +71,40 @@ class Software extends BaseController
 
         $data['is_company']  = ($user_info['user_type'] === 'company' || in_array('software2', staff_role_resource()));
 
-        // Ambil semua software (global company_id=0 + milik perusahaan ini)
-        $data['software_list'] = $this->SoftwareModel
+        $search = $this->request->getVar('search');
+        $category = $this->request->getVar('category');
+
+        // Ambil semua software untuk statistik (global company_id=0 + milik perusahaan ini)
+        $all_software_query = $this->SoftwareModel
             ->groupStart()
                 ->where('company_id', 0)
                 ->orWhere('company_id', $company_id)
             ->groupEnd()
-            ->where('is_active', 1)
-            ->orderBy('category', 'ASC')
+            ->where('is_active', 1);
+        $data['all_software'] = $all_software_query->findAll();
+
+        // Ambil data software terpaginasi dengan filter
+        $software_query = $this->SoftwareModel
+            ->groupStart()
+                ->where('company_id', 0)
+                ->orWhere('company_id', $company_id)
+            ->groupEnd()
+            ->where('is_active', 1);
+
+        if (!empty($search)) {
+            $software_query->like('name', $search);
+        }
+        if (!empty($category)) {
+            $software_query->where('category', $category);
+        }
+
+        $data['software_list'] = $software_query->orderBy('category', 'ASC')
             ->orderBy('name', 'ASC')
-            ->findAll();
+            ->paginate(10, 'default');
+
+        $data['pager'] = $this->SoftwareModel->pager;
+        $data['search'] = $search;
+        $data['category'] = $category;
 
         $data['subview'] = view('erp/software/software_list', $data);
         return view('erp/layout/layout_main_company', $data);

@@ -8,16 +8,21 @@ $usession = $session->get('sup_username');
 $user_info = $UsersModel->where('user_id', $usession['sup_user_id'])->first();
 $is_company = ($user_info['user_type'] === 'company' || in_array('software2', staff_role_resource()));
 
-// Statistics calculations
-$total_software = count($software_list);
+// Statistics calculations from all_software
+$total_software = count($all_software);
 $categories_count = [];
-foreach ($software_list as $soft) {
+foreach ($all_software as $soft) {
     $cat = $soft['category'] ?: 'Umum';
     if (!isset($categories_count[$cat])) {
         $categories_count[$cat] = 0;
     }
     $categories_count[$cat]++;
 }
+
+// Current page calculations
+$currentPage = isset($pager) ? $pager->getCurrentPage('default') : 1;
+$perPage = 10;
+$offset = ($currentPage - 1) * $perPage;
 ?>
 
 <style>
@@ -28,19 +33,9 @@ foreach ($software_list as $soft) {
 .exp-stat-sub   { font-size:11px; color:#8492a6; margin-top:2px; }
 
 /* Search bar matching app/Views/erp/bugs */
-.budget-searchbar { display:flex; gap:10px; align-items:center; flex-wrap:wrap; }
+.budget-searchbar { display:flex; gap:10px; align-items:center; flex-wrap:wrap; width: 100%; }
 .budget-searchbar input { flex:1; min-width:180px; padding:8px 14px; border:1.5px solid #e2e8f0; border-radius:8px; font-size:13px; outline:none; }
 .budget-searchbar input:focus { border-color:#6366f1; }
-
-.software-grid-card {
-    transition: all 0.25s cubic-bezier(0.4, 0, 0.2, 1);
-    border: 1px solid #f1f5f9 !important;
-}
-.software-grid-card:hover {
-    transform: translateY(-5px);
-    box-shadow: 0 10px 25px rgba(99, 102, 241, 0.1) !important;
-    border-color: rgba(99, 102, 241, 0.3) !important;
-}
 </style>
 
 <!-- Title block matching app/Views/erp/bugs -->
@@ -132,16 +127,7 @@ foreach ($software_list as $soft) {
                         <div class="col-md-4">
                             <div class="form-group">
                                 <label class="font-weight-bold" style="font-size: 90%; color: #4e5d78;">Kategori</label>
-                                <select class="form-control" name="category" style="border-radius: 8px;">
-                                    <option value="Office Suite">Office Suite</option>
-                                    <option value="Utility">Utility</option>
-                                    <option value="Browser">Browser</option>
-                                    <option value="Operating System">Operating System</option>
-                                    <option value="Developer Tools">Developer Tools</option>
-                                    <option value="Security">Security</option>
-                                    <option value="Multimedia">Multimedia</option>
-                                    <option value="Lainnya">Lainnya</option>
-                                </select>
+                                <input type="text" class="form-control" name="category" list="software_category_datalist" placeholder="Pilih atau ketik kategori baru..." style="border-radius: 8px;">
                             </div>
                         </div>
                         <div class="col-md-4">
@@ -190,75 +176,102 @@ foreach ($software_list as $soft) {
 <?php endif; ?>
 
 <!-- Filter Bar matching app/Views/erp/bugs -->
-<div class="card mb-4 border-0 shadow-sm" style="border-radius:12px; box-shadow:0 1px 4px rgba(0,0,0,.06);">
+<div class="card mb-3 border-0 shadow-sm" style="border-radius:12px; box-shadow:0 1px 4px rgba(0,0,0,.06);">
   <div class="card-body py-3">
-    <div class="budget-searchbar">
-      <input type="text" id="search_software" placeholder="Search software..." />
-      <button class="btn btn-primary btn-sm" style="border-radius:8px; height: 38px;">
+    <form method="get" action="<?= site_url('erp/software') ?>" class="budget-searchbar">
+      <input type="text" name="search" value="<?= esc($search) ?>" placeholder="Search software..." />
+      <button type="submit" class="btn btn-primary btn-sm" style="border-radius:8px; height: 38px;">
         <i data-feather="search" style="width:13px;height:13px;margin-right:4px;"></i>Search
       </button>
       <div style="width:200px;">
-        <select id="filter_category" class="form-control" style="border-radius:8px;font-size:13px; height: 38px;">
+        <select name="category" onchange="this.form.submit()" class="form-control" style="border-radius:8px;font-size:13px; height: 38px;">
           <option value="">Semua Kategori</option>
           <?php foreach(array_keys($categories_count) as $cat): ?>
-              <option value="<?= esc($cat) ?>"><?= esc($cat) ?></option>
+              <option value="<?= esc($cat) ?>" <?= ($category === $cat) ? 'selected' : '' ?>><?= esc($cat) ?></option>
           <?php endforeach;?>
         </select>
       </div>
-    </div>
+    </form>
   </div>
 </div>
 
-<!-- Software Download Cards Grid -->
-<div class="row" id="software_grid_container">
-  <?php if (!empty($software_list)): ?>
-    <?php foreach ($software_list as $soft): ?>
-      <div class="col-xl-4 col-md-6 col-12 mb-4 software-card-item" data-name="<?= esc(strtolower($soft['name'])) ?>" data-category="<?= esc(strtolower($soft['category'])) ?>">
-        <div class="card h-100 border-0 shadow-sm software-grid-card" style="border-radius: 12px; overflow: hidden; background: #fff;">
-          <div class="card-body p-4 d-flex flex-column h-100">
-            <div class="d-flex align-items-start justify-content-between mb-3">
-              <div class="d-flex align-items-center gap-3">
-                <div class="rounded-circle d-flex align-items-center justify-content-center bg-light-primary text-primary mr-3" style="width: 48px; height: 48px; min-width: 48px; flex-shrink: 0; background: rgba(99, 102, 241, 0.08); color: #6366f1;">
-                  <i data-feather="<?= esc($soft['icon'] ?: 'package') ?>" style="width: 22px; height: 22px;"></i>
-                </div>
-                <div>
-                  <h6 class="mb-1 font-weight-bold" style="color: #1e293b; font-size: 15px; line-height: 1.3;"><?= esc($soft['name']) ?></h6>
-                  <span class="badge" style="background: rgba(148, 163, 184, 0.1); color: #64748b; font-size: 11px; font-weight: 600; padding: 3px 8px; border-radius: 12px;">
-                    <?= esc($soft['category'] ?: 'Umum') ?>
-                  </span>
-                </div>
-              </div>
-              
-              <!-- Inline Action Buttons for Edit/Delete (visible to admins and staff) -->
-              <?php if ($is_company): ?>
-                <div style="display: flex; gap: 4px;">
-                  <button type="button" class="btn btn-sm btn-icon btn-light-primary edit-software-btn" data-id="<?= $soft['id'] ?>" style="width: 28px; height: 28px; padding: 0; border-radius: 6px; display: inline-flex; align-items: center; justify-content: center; background: rgba(99, 102, 241, 0.08); border: none; color: #6366f1;">
-                    <i data-feather="edit" style="width: 14px; height: 14px;"></i>
-                  </button>
-                  <button type="button" class="btn btn-sm btn-icon btn-light-danger delete-software-btn" data-id="<?= $soft['id'] ?>" style="width: 28px; height: 28px; padding: 0; border-radius: 6px; display: inline-flex; align-items: center; justify-content: center; background: rgba(239, 68, 68, 0.08); border: none; color: #ef4444;">
-                    <i data-feather="trash-2" style="width: 14px; height: 14px;"></i>
-                  </button>
-                </div>
-              <?php endif; ?>
-            </div>
-
-            <p class="text-secondary small mb-4 flex-grow-1" style="line-height: 1.5; font-size: 12.5px;"><?= esc($soft['description'] ?: 'Tidak ada deskripsi.') ?></p>
-
-            <div class="mt-auto">
-              <a href="<?= esc($soft['download_link']) ?>" target="_blank" class="btn btn-outline-primary btn-block btn-sm py-2 font-weight-bold d-flex align-items-center justify-content-center" style="border-radius: 8px; font-size: 13px; border-width: 1.5px; border-color: #6366f1; color: #6366f1; background: transparent; transition: all 0.2s;">
-                <i data-feather="download-cloud" class="mr-2" style="width: 16px; height: 16px; stroke-width: 2.2;"></i>
-                Download Software
-              </a>
-            </div>
-          </div>
-        </div>
+<!-- Software List Table Layout -->
+<div class="card user-profile-list border-0 shadow-sm" style="border-radius: 12px; overflow: hidden; background: #fff;">
+  <div class="card-body p-0">
+    <div class="box-datatable table-responsive">
+      <table class="datatables-demo table table-striped table-bordered mb-0" id="software_list_table">
+        <thead>
+          <tr>
+            <th style="width: 60px;" class="text-center">No</th>
+            <th>Nama Software</th>
+            <th>Deskripsi</th>
+            <th style="width: 180px;" class="text-center">Download</th>
+            <?php if ($is_company): ?>
+              <th style="width: 100px;" class="text-center">Aksi</th>
+            <?php endif; ?>
+          </tr>
+        </thead>
+        <tbody>
+          <?php if (!empty($software_list)): ?>
+            <?php $i = $offset; foreach ($software_list as $soft): $i++; ?>
+              <tr>
+                <td class="text-center align-middle font-weight-bold text-secondary"><?= $i ?></td>
+                <td class="align-middle">
+                  <div class="d-flex align-items-center">
+                    <div class="rounded-circle d-flex align-items-center justify-content-center bg-light-primary text-primary mr-3" style="width: 38px; height: 38px; min-width: 38px; flex-shrink: 0; background: rgba(99, 102, 241, 0.08); color: #6366f1;">
+                      <i data-feather="<?= esc($soft['icon'] ?: 'package') ?>" style="width: 18px; height: 18px;"></i>
+                    </div>
+                    <div>
+                      <h6 class="mb-1 font-weight-bold" style="color: #1e293b; font-size: 14px;"><?= esc($soft['name']) ?></h6>
+                      <span class="badge" style="background: rgba(148, 163, 184, 0.1); color: #64748b; font-size: 10px; font-weight: 600; padding: 2px 6px; border-radius: 8px;">
+                        <?= esc($soft['category'] ?: 'Umum') ?>
+                      </span>
+                    </div>
+                  </div>
+                </td>
+                <td class="align-middle text-secondary small" style="max-width: 300px;"><?= esc($soft['description'] ?: '-') ?></td>
+                <td class="align-middle text-center">
+                  <a href="<?= esc($soft['download_link']) ?>" target="_blank" class="btn btn-outline-primary btn-sm px-3 font-weight-bold d-inline-flex align-items-center gap-2" style="border-radius: 6px; font-size: 12px; border-width: 1.5px; border-color: #6366f1; color: #6366f1; background: transparent;">
+                    <i data-feather="download-cloud" class="mr-1" style="width: 14px; height: 14px; stroke-width: 2.2;"></i>
+                    Download
+                  </a>
+                </td>
+                <?php if ($is_company): ?>
+                  <td class="align-middle text-center">
+                    <div style="display: inline-flex; gap: 4px;">
+                      <button type="button" class="btn btn-sm btn-icon btn-light-primary edit-software-btn" data-id="<?= $soft['id'] ?>" style="width: 28px; height: 28px; padding: 0; border-radius: 6px; display: inline-flex; align-items: center; justify-content: center; background: rgba(99, 102, 241, 0.08); border: none; color: #6366f1;">
+                        <i data-feather="edit" style="width: 14px; height: 14px;"></i>
+                      </button>
+                      <button type="button" class="btn btn-sm btn-icon btn-light-danger delete-software-btn" data-id="<?= $soft['id'] ?>" style="width: 28px; height: 28px; padding: 0; border-radius: 6px; display: inline-flex; align-items: center; justify-content: center; background: rgba(239, 68, 68, 0.08); border: none; color: #ef4444;">
+                        <i data-feather="trash-2" style="width: 14px; height: 14px;"></i>
+                      </button>
+                    </div>
+                  </td>
+                <?php endif; ?>
+              </tr>
+            <?php endforeach; ?>
+          <?php else: ?>
+            <tr>
+              <td colspan="<?= $is_company ? 5 : 4 ?>" class="text-center py-5 text-secondary">
+                <div style="font-size: 36px;">📦</div>
+                <h6 class="mt-2 text-muted font-weight-bold">Tidak ada data software ditemukan</h6>
+              </td>
+            </tr>
+          <?php endif; ?>
+        </tbody>
+      </table>
+    </div>
+  </div>
+  
+  <!-- Server-side Pagination Links Footer -->
+  <?php if (isset($pager) && $pager->getPageCount() > 1): ?>
+    <div class="card-footer d-flex justify-content-between align-items-center bg-white py-3" style="border-top: 1px solid rgba(0,0,0,.06);">
+      <div class="text-muted small">
+        Showing <?= count($software_list) ?> of <?= $pager->getTotal() ?> entries
       </div>
-    <?php endforeach; ?>
-  <?php else: ?>
-    <div class="col-12 text-center py-5" id="no_software_placeholder">
-      <div class="text-muted mb-3" style="font-size: 48px;">📦</div>
-      <h5 style="color: #64748b; font-weight:600;">Belum Ada Software Tersedia</h5>
-      <p class="text-secondary small">Software yang diunggah oleh admin akan muncul di halaman ini.</p>
+      <div>
+        <?= $pager->links('default', 'datatables_pagination') ?>
+      </div>
     </div>
   <?php endif; ?>
 </div>
@@ -285,16 +298,7 @@ foreach ($software_list as $soft) {
               </div>
               <div class="col-md-6 mb-3">
                 <label class="form-label font-weight-bold small text-secondary">Kategori</label>
-                <select class="form-control" name="category" id="edit_software_category" style="border-radius: 8px;">
-                    <option value="Office Suite">Office Suite</option>
-                    <option value="Utility">Utility</option>
-                    <option value="Browser">Browser</option>
-                    <option value="Operating System">Operating System</option>
-                    <option value="Developer Tools">Developer Tools</option>
-                    <option value="Security">Security</option>
-                    <option value="Multimedia">Multimedia</option>
-                    <option value="Lainnya">Lainnya</option>
-                </select>
+                <input type="text" class="form-control" name="category" id="edit_software_category" list="software_category_datalist" placeholder="Pilih atau ketik kategori..." style="border-radius: 8px;">
               </div>
               <div class="col-md-6 mb-3">
                 <label class="form-label font-weight-bold small text-secondary">Icon (Feather Icon Name)</label>
@@ -331,48 +335,26 @@ foreach ($software_list as $soft) {
   </div>
 <?php endif; ?>
 
+<!-- Datalist for Custom Category Autocomplete -->
+<datalist id="software_category_datalist">
+  <option value="Office Suite">
+  <option value="Utility">
+  <option value="Browser">
+  <option value="Operating System">
+  <option value="Developer Tools">
+  <option value="Security">
+  <option value="Multimedia">
+  <option value="Lainnya">
+  <?php foreach (array_keys($categories_count) as $cat): ?>
+    <?php if (!in_array($cat, ['Office Suite', 'Utility', 'Browser', 'Operating System', 'Developer Tools', 'Security', 'Multimedia', 'Lainnya', 'Umum'])): ?>
+      <option value="<?= esc($cat) ?>">
+    <?php endif; ?>
+  <?php endforeach; ?>
+</datalist>
+
 <script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
 <script>
 $(document).ready(function() {
-  // Live Search & Category Filter
-  function filterSoftware() {
-    var query = $('#search_software').val().toLowerCase().trim();
-    var category = $('#filter_category').val().toLowerCase().trim();
-    var found = 0;
-    
-    $('.software-card-item').each(function() {
-      var name = $(this).data('name') || '';
-      var cardCat = $(this).data('category') || '';
-      
-      var matchSearch = (name.indexOf(query) > -1 || cardCat.indexOf(query) > -1);
-      var matchCat = (category === '' || cardCat === category);
-      
-      if (matchSearch && matchCat) {
-        $(this).fadeIn(150);
-        found++;
-      } else {
-        $(this).fadeOut(150);
-      }
-    });
-
-    if (found === 0) {
-      if (!$('#no_results_alert').length) {
-        $('#software_grid_container').append(
-          '<div class="col-12 text-center py-5" id="no_results_alert">' +
-            '<div style="font-size: 36px;">🔍</div>' +
-            '<h6 class="text-secondary mt-2">Tidak ada software yang cocok dengan kata kunci.</h6>' +
-          '</div>'
-        );
-      }
-      $('#no_software_placeholder').hide();
-    } else {
-      $('#no_results_alert').remove();
-    }
-  }
-
-  $('#search_software').on('keyup', filterSoftware);
-  $('#filter_category').on('change', filterSoftware);
-
   <?php if ($is_company): ?>
     // AJAX Add Software
     $('#add_software_form').on('submit', function(e) {
