@@ -523,6 +523,10 @@ $routes->group('erp/crm-leads', ['namespace' => 'App\Controllers\Erp', 'filter' 
     $routes->get('send-wa/(:num)', 'CrmLeads::send_wa/$1');
     $routes->post('ai-generate-draft', 'CrmLeads::ai_generate_draft');
     $routes->post('ai-generate-score', 'CrmLeads::ai_generate_score');
+    $routes->post('save-wa-draft', 'CrmLeads::save_wa_draft');
+    $routes->post('ai-generate-bulk-drafts', 'CrmLeads::ai_generate_bulk_drafts');
+    $routes->post('bulk-update-wa-status', 'CrmLeads::bulk_update_wa_status');
+    $routes->get('sales-deals', 'CrmLeads::sales_deals');
 });
 
 // Offers Management Routes

@@ -90,6 +90,95 @@ class CrmLeads extends BaseController {
             ->where('status', 'Deal')
             ->countAllResults();
 
+        // 6. Staff Deal Statistics (Total Deal Bulan Ini & Tahun Ini per Karyawan)
+        $current_month = date('Y-m');
+        $current_year  = date('Y');
+
+        $staff_members = $db->table('ci_erp_users')
+            ->select('ci_erp_users.user_id, ci_erp_users.first_name, ci_erp_users.last_name, ci_erp_users.user_type')
+            ->join('ci_erp_users_details', 'ci_erp_users_details.user_id = ci_erp_users.user_id', 'inner')
+            ->where('ci_erp_users.company_id', $ctx['company_id'])
+            ->where('ci_erp_users.user_type', 'staff')
+            ->where('ci_erp_users.is_active', 1)
+            ->get()->getResultArray();
+
+        $admin_exists = false;
+        foreach ($staff_members as $sm) {
+            if ($sm['user_id'] == $ctx['company_id']) {
+                $admin_exists = true;
+                break;
+            }
+        }
+        if (!$admin_exists) {
+            $admin_user = $db->table('ci_erp_users')
+                ->select('user_id, first_name, last_name, user_type')
+                ->where('user_id', $ctx['company_id'])
+                ->get()->getRowArray();
+            if ($admin_user) {
+                array_unshift($staff_members, $admin_user);
+            }
+        }
+
+        $staff_deal_stats = [];
+        $total_deal_this_month = 0;
+        $total_deal_this_year  = 0;
+
+        foreach ($staff_members as $staff) {
+            $u_id = $staff['user_id'];
+            $full_name = trim(($staff['first_name'] ?? '') . ' ' . ($staff['last_name'] ?? ''));
+            if (empty($full_name)) {
+                $full_name = ($staff['user_type'] == 'company') ? 'Admin Perusahaan' : 'Karyawan #' . $u_id;
+            }
+
+            // Count distinct leads updated/followed-up to 'Deal' this month by staff
+            $deals_month_followup = $db->table('ci_crm_leads_followup')
+                ->select('COUNT(DISTINCT lead_id) as total')
+                ->where('company_id', $ctx['company_id'])
+                ->where('created_by', $u_id)
+                ->where('status_updated', 'Deal')
+                ->where("DATE_FORMAT(created_at, '%Y-%m')", $current_month)
+                ->get()->getRowArray();
+
+            $deal_month_count = intval($deals_month_followup['total'] ?? 0);
+
+            // Count distinct leads updated/followed-up to 'Deal' this year by staff
+            $deals_year_followup = $db->table('ci_crm_leads_followup')
+                ->select('COUNT(DISTINCT lead_id) as total')
+                ->where('company_id', $ctx['company_id'])
+                ->where('created_by', $u_id)
+                ->where('status_updated', 'Deal')
+                ->where("DATE_FORMAT(created_at, '%Y')", $current_year)
+                ->get()->getRowArray();
+
+            $deal_year_count = intval($deals_year_followup['total'] ?? 0);
+
+            $total_deal_this_month += $deal_month_count;
+            $total_deal_this_year  += $deal_year_count;
+
+            $staff_deal_stats[] = [
+                'user_id'     => $u_id,
+                'name'        => $full_name,
+                'user_type'   => $staff['user_type'],
+                'deals_month' => $deal_month_count,
+                'deals_year'  => $deal_year_count,
+            ];
+        }
+
+        // Fallback check for overall deals
+        $overall_deal_month = $CrmLeadsModel->where('company_id', $ctx['company_id'])
+            ->where('status', 'Deal')
+            ->where("DATE_FORMAT(updated_at, '%Y-%m')", $current_month)
+            ->countAllResults();
+
+        $overall_deal_year = $CrmLeadsModel->where('company_id', $ctx['company_id'])
+            ->where('status', 'Deal')
+            ->where("DATE_FORMAT(updated_at, '%Y')", $current_year)
+            ->countAllResults();
+
+        $data['staff_deal_stats']      = $staff_deal_stats;
+        $data['total_deal_this_month'] = max($total_deal_this_month, $overall_deal_month);
+        $data['total_deal_this_year']  = max($total_deal_this_year, $overall_deal_year);
+
         // Reminder alerts: Leads whose follow-up schedule is past due or due today
         $data['reminders'] = $CrmLeadsModel->where('company_id', $ctx['company_id'])
             ->where('next_followup IS NOT NULL')
@@ -126,6 +215,120 @@ class CrmLeads extends BaseController {
         $data['breadcrumbs'] = 'Lead Categories';
         
         $data['subview'] = view('erp/crm_leads/categories_list', $data);
+        return view('erp/layout/layout_main', $data);
+    }
+
+    public function sales_deals()
+    {
+        $session = \Config\Services::session();
+        if (!$session->has('sup_username')) {
+            return redirect()->to(site_url('erp/login'));
+        }
+        $ctx = $this->get_company_context();
+        if (!$ctx) {
+            return redirect()->to(site_url('erp/desk'));
+        }
+        if ($ctx['user_type'] == 'staff' && !in_array('crm_leads1', staff_role_resource())) {
+            return redirect()->to(site_url('erp/desk'))->with('error', 'Akses ditolak.');
+        }
+
+        $SystemModel = new SystemModel();
+        $CrmLeadsModel = new CrmLeadsModel();
+        $xin_system = $SystemModel->where('setting_id', 1)->first();
+        
+        $data['title'] = 'Rekap Deal Sales | ' . $xin_system['application_name'];
+        $data['path_url'] = 'sales_deals';
+        $data['breadcrumbs'] = 'Rekap Deal Sales';
+
+        $db = \Config\Database::connect();
+        $current_month = date('Y-m');
+        $current_year  = date('Y');
+
+        $staff_members = $db->table('ci_erp_users')
+            ->select('ci_erp_users.user_id, ci_erp_users.first_name, ci_erp_users.last_name, ci_erp_users.user_type')
+            ->join('ci_erp_users_details', 'ci_erp_users_details.user_id = ci_erp_users.user_id', 'inner')
+            ->where('ci_erp_users.company_id', $ctx['company_id'])
+            ->where('ci_erp_users.user_type', 'staff')
+            ->where('ci_erp_users.is_active', 1)
+            ->get()->getResultArray();
+
+        $admin_exists = false;
+        foreach ($staff_members as $sm) {
+            if ($sm['user_id'] == $ctx['company_id']) {
+                $admin_exists = true;
+                break;
+            }
+        }
+        if (!$admin_exists) {
+            $admin_user = $db->table('ci_erp_users')
+                ->select('user_id, first_name, last_name, user_type')
+                ->where('user_id', $ctx['company_id'])
+                ->get()->getRowArray();
+            if ($admin_user) {
+                array_unshift($staff_members, $admin_user);
+            }
+        }
+
+        $staff_deal_stats = [];
+        $total_deal_this_month = 0;
+        $total_deal_this_year  = 0;
+
+        foreach ($staff_members as $staff) {
+            $u_id = $staff['user_id'];
+            $full_name = trim(($staff['first_name'] ?? '') . ' ' . ($staff['last_name'] ?? ''));
+            if (empty($full_name)) {
+                $full_name = ($staff['user_type'] == 'company') ? 'Admin Perusahaan' : 'Karyawan #' . $u_id;
+            }
+
+            // Deal Bulan Ini
+            $deals_month_followup = $db->table('ci_crm_leads_followup')
+                ->select('COUNT(DISTINCT lead_id) as total')
+                ->where('company_id', $ctx['company_id'])
+                ->where('created_by', $u_id)
+                ->where('status_updated', 'Deal')
+                ->where("DATE_FORMAT(created_at, '%Y-%m')", $current_month)
+                ->get()->getRowArray();
+
+            $deal_month_count = intval($deals_month_followup['total'] ?? 0);
+
+            // Deal Tahun Ini
+            $deals_year_followup = $db->table('ci_crm_leads_followup')
+                ->select('COUNT(DISTINCT lead_id) as total')
+                ->where('company_id', $ctx['company_id'])
+                ->where('created_by', $u_id)
+                ->where('status_updated', 'Deal')
+                ->where("DATE_FORMAT(created_at, '%Y')", $current_year)
+                ->get()->getRowArray();
+
+            $deal_year_count = intval($deals_year_followup['total'] ?? 0);
+
+            $total_deal_this_month += $deal_month_count;
+            $total_deal_this_year  += $deal_year_count;
+
+            $staff_deal_stats[] = [
+                'user_id'     => $u_id,
+                'name'        => $full_name,
+                'user_type'   => $staff['user_type'],
+                'deals_month' => $deal_month_count,
+                'deals_year'  => $deal_year_count,
+            ];
+        }
+
+        $overall_deal_month = $CrmLeadsModel->where('company_id', $ctx['company_id'])
+            ->where('status', 'Deal')
+            ->where("DATE_FORMAT(updated_at, '%Y-%m')", $current_month)
+            ->countAllResults();
+
+        $overall_deal_year = $CrmLeadsModel->where('company_id', $ctx['company_id'])
+            ->where('status', 'Deal')
+            ->where("DATE_FORMAT(updated_at, '%Y')", $current_year)
+            ->countAllResults();
+
+        $data['staff_deal_stats']      = $staff_deal_stats;
+        $data['total_deal_this_month'] = max($total_deal_this_month, $overall_deal_month);
+        $data['total_deal_this_year']  = max($total_deal_this_year, $overall_deal_year);
+
+        $data['subview'] = view('erp/crm_leads/sales_deals_list', $data);
         return view('erp/layout/layout_main', $data);
     }
 
@@ -735,7 +938,18 @@ class CrmLeads extends BaseController {
             return $this->response->setJSON(['error' => 'Akses ditolak.']);
         }
 
-        $lead_id = $this->request->getPost('lead_id');
+        $lead_id      = $this->request->getPost('lead_id');
+        $topic        = $this->request->getPost('topic') ?? 'penawaran_rental';
+        $custom_topic = $this->request->getPost('custom_topic') ?? '';
+
+        $topic_descriptions = [
+            'sapaan_awal'       => 'Penyapaan awal, perkenalan ramah, dan penawaran kerja sama IT / Rental Laptop',
+            'penawaran_rental'   => 'Penawaran rental laptop, PC desktop, & gadget untuk operasional kantor, instansi, atau event',
+            'followup_penawaran' => 'Follow up penawaran IT / rental laptop yang telah dikirimkan sebelumnya dengan menanyakan progres',
+            'promo_khusus'       => 'Informasi promo khusus harga pengadaan & sewa laptop bulan ini dengan benefit terbaik',
+        ];
+        $chosen_topic = !empty($custom_topic) ? $custom_topic : ($topic_descriptions[$topic] ?? $topic);
+
         $CrmLeadsModel = new CrmLeadsModel();
         $CrmCategoriesModel = new CrmCategoriesModel();
 
@@ -747,26 +961,234 @@ class CrmLeads extends BaseController {
         $cat = $CrmCategoriesModel->find($lead['category_id']);
         $catName = $cat ? $cat['name'] : 'Lainnya';
 
-        $systemPrompt = "Kamu adalah Marketing Copywriter profesional untuk Istana Komputer (vendor IT, Rental Laptop, PC & Gadget, Servis & Maintenance). Tugasmu adalah menyusun draft pesan penawaran WhatsApp pertama yang SANGAT MENARIK, ramah, persuasif, ringkas, dan disesuaikan secara khusus berdasarkan kategori calon pelanggan.\n\n"
-            . "PROSPEK DETIL:\n"
-            . "- Nama Penerima: {$lead['client_name']}\n"
-            . "- Nama Perusahaan/Instansi: " . ($lead['company_name'] ?? 'Tidak Diketahui') . "\n"
-            . "- Kategori Prospek: {$catName} (Sesuaikan gaya bahasa: Formal untuk BUMN/Instansi, kreatif/semi-formal untuk EO/WO/Kampus)\n"
-            . "- Lokasi: " . ($lead['city'] ?? 'Indonesia') . "\n"
-            . "- Catatan Prospek: " . ($lead['notes'] ?? 'Ingin bekerja sama pengadaan/rental laptop') . "\n\n"
-            . "ATURAN:\n"
-            . "- Buatlah pesan yang ramah, tidak terlalu kaku, gunakan bullet points jika memaparkan layanan.\n"
-            . "- Layanan Utama Istana Komputer: Rental Laptop bulanan/tahunan/event, pengadaan komputer kantor, maintenance IT.\n"
-            . "- Jangan sertakan format markdown apa pun (seperti asterisks), cukup gunakan baris baru \\n secara rapi agar mudah di-copy ke WhatsApp.";
+        $seed = md5($lead['lead_id'] . microtime());
+        $systemPrompt = "Kamu adalah AI Copywriter profesional untuk Istana Komputer (Vendor IT, Rental Laptop/PC, Pengadaan & Servis IT).\n"
+            . "Tugasmu: Buatlah 1 draf pesan WhatsApp yang SANGAT ALAMI, RAMAH, HUMANIS, dan UNIK untuk prospek ini berdasarkan TOPIK UTAMA: \"{$chosen_topic}\".\n\n"
+            . "INFORMASI PROSPEK:\n"
+            . "- Nama Client: {$lead['client_name']}\n"
+            . "- Perusahaan/Instansi: " . ($lead['company_name'] ?? 'Perusahaan') . "\n"
+            . "- Kategori Prospek: {$catName}\n"
+            . "- Kota/Lokasi: " . ($lead['city'] ?? 'Indonesia') . "\n"
+            . "- Catatan Prospek: " . ($lead['notes'] ?? '-') . "\n\n"
+            . "ATURAN WA ANTI-BOT SPAM (WAJIB DIPATUHI):\n"
+            . "1. Maksud dan topik utama HARUS SAMA PERSIS dengan: \"{$chosen_topic}\".\n"
+            . "2. Namun struktur kalimat, kata pembuka, dan susunan paragraf HARUS UNIK, bervariasi, dan disesuaikan khusus untuk {$lead['client_name']} dari {$lead['company_name']} agar TIDAK terdeteksi sebagai pesan bot/spam broadcast berulang oleh WhatsApp.\n"
+            . "3. Gunakan nada bicara yang hangat, profesional (sesuaikan dengan kategori {$catName}).\n"
+            . "4. JANGAN gunakan tanda asteriks (*) berlebihan atau format markdown kaku, gunakan baris baru (line breaks) secara rapi untuk WhatsApp. Seed: {$seed}.";
 
-        $draft = $this->_callGemini($systemPrompt, "Buat draf pesan WhatsApp pembuka untuk prospect tersebut.");
+        $draft = $this->_callGemini($systemPrompt, "Buat draf pesan WhatsApp unik untuk prospek tersebut.");
         
         if (!empty($draft)) {
             $CrmLeadsModel->update($lead_id, ['ai_draft_message' => $draft]);
-            return $this->response->setJSON(['success' => true, 'draft' => $draft]);
+            return $this->response->setJSON(['success' => true, 'draft' => $draft, 'topic' => $chosen_topic]);
         } else {
             return $this->response->setJSON(['error' => 'Gagal terhubung dengan layanan AI. Silakan coba lagi.']);
         }
+    }
+
+    public function save_wa_draft()
+    {
+        $ctx = $this->get_company_context();
+        if (!$ctx) {
+            return $this->response->setJSON(['error' => 'Unauthorized']);
+        }
+        $lead_id = $this->request->getPost('lead_id');
+        $message = $this->request->getPost('ai_draft_message');
+
+        $CrmLeadsModel = new CrmLeadsModel();
+        $lead = $CrmLeadsModel->where('lead_id', $lead_id)->where('company_id', $ctx['company_id'])->first();
+        if (!$lead) {
+            return $this->response->setJSON(['error' => 'Lead tidak ditemukan.']);
+        }
+
+        $CrmLeadsModel->update($lead_id, ['ai_draft_message' => $message]);
+        return $this->response->setJSON(['success' => true, 'message' => 'Draft WhatsApp berhasil disimpan!']);
+    }
+
+    public function ai_generate_bulk_drafts()
+    {
+        $ctx = $this->get_company_context();
+        if (!$ctx) {
+            return $this->response->setJSON(['error' => 'Unauthorized']);
+        }
+        if ($ctx['user_type'] == 'staff' && !in_array('crm_leads3', staff_role_resource())) {
+            return $this->response->setJSON(['error' => 'Akses ditolak.']);
+        }
+
+        $category_id  = $this->request->getPost('category_id');
+        $topic        = $this->request->getPost('topic') ?? 'penawaran_rental';
+        $custom_topic = $this->request->getPost('custom_topic') ?? '';
+        $offset       = intval($this->request->getPost('offset') ?? 0);
+        $limit        = intval($this->request->getPost('limit') ?? 5);
+        if ($limit < 1 || $limit > 10) $limit = 5;
+
+        $topic_descriptions = [
+            'sapaan_awal'       => 'Penyapaan awal, perkenalan ramah, dan penawaran kerja sama IT / Rental Laptop',
+            'penawaran_rental'   => 'Penawaran rental laptop, PC desktop, & gadget untuk operasional kantor, instansi, atau event',
+            'followup_penawaran' => 'Follow up penawaran IT / rental laptop yang telah dikirimkan sebelumnya dengan menanyakan progres',
+            'promo_khusus'       => 'Informasi promo khusus harga pengadaan & sewa laptop bulan ini dengan benefit terbaik',
+        ];
+        $chosen_topic = !empty($custom_topic) ? $custom_topic : ($topic_descriptions[$topic] ?? $topic);
+
+        $CrmLeadsModel = new CrmLeadsModel();
+        $CrmCategoriesModel = new CrmCategoriesModel();
+
+        // Hitung total leads untuk kriteria ini
+        $countQuery = $CrmLeadsModel->where('company_id', $ctx['company_id']);
+        if (!empty($category_id) && $category_id != 'all') {
+            $countQuery->where('category_id', $category_id);
+        }
+        $total_leads = $countQuery->countAllResults();
+
+        if ($total_leads == 0) {
+            return $this->response->setJSON(['error' => 'Tidak ada prospek/lead yang ditemukan pada kriteria tersebut.']);
+        }
+
+        // Ambil batch leads sesuai offset & limit
+        $dataQuery = $CrmLeadsModel->where('company_id', $ctx['company_id']);
+        if (!empty($category_id) && $category_id != 'all') {
+            $dataQuery->where('category_id', $category_id);
+        }
+        $leads = $dataQuery->orderBy('lead_id', 'ASC')->findAll($limit, $offset);
+
+        if (empty($leads)) {
+            return $this->response->setJSON([
+                'success'     => true,
+                'total'       => $total_leads,
+                'offset'      => $offset,
+                'processed'   => 0,
+                'completed'   => true,
+                'topic'       => $chosen_topic,
+                'results'     => []
+            ]);
+        }
+
+        // Buat Multi-lead Batch Prompt untuk 1 AI Request saja per batch
+        $leads_list_text = "";
+        foreach ($leads as $lead) {
+            $cat = $CrmCategoriesModel->find($lead['category_id']);
+            $catName = $cat ? $cat['name'] : 'Lainnya';
+            $leads_list_text .= "ID: {$lead['lead_id']} | Nama: {$lead['client_name']} | Perusahaan: " . ($lead['company_name'] ?? 'Perusahaan') . " | Kategori: {$catName} | Kota: " . ($lead['city'] ?? 'Indonesia') . "\n";
+        }
+
+        $seed = md5($offset . microtime());
+        $systemPrompt = "Kamu adalah AI Copywriter profesional Istana Komputer (Vendor IT, Rental Laptop/PC).\n"
+            . "Tugasmu: Buat 1 draf pesan WhatsApp yang SANGAT UNIK, ALAMI, RAMAH, dan BERVARIASI untuk MASING-MASING prospek dalam daftar berikut berdasarkan TOPIK: \"{$chosen_topic}\".\n\n"
+            . "DAFTAR PROSPEK BATCH:\n"
+            . $leads_list_text . "\n"
+            . "ATURAN WA ANTI-BOT (PENTING):\n"
+            . "1. Maksud/topik utama HARUS SAMA PERSIS yaitu \"{$chosen_topic}\".\n"
+            . "2. Namun variasi kalimat, pembuka, dan diksi HARUS BERBEDA untuk setiap prospek (jangan ada 2 prospek dapat kalimat identik agar aman dari spam filter WA).\n"
+            . "3. Output WAJIB berupa JSON Array murni berikut tanpa tag markdown:\n"
+            . '[{"lead_id": 123, "draft": "isi pesan WA unik..."}, ...]' . "\nSeed: {$seed}";
+
+        $aiRaw = $this->_callBotWAAI($systemPrompt, "Buat variasi pesan WA untuk daftar prospek batch tersebut dalam format JSON Array.");
+
+        // Parse Batch JSON Response
+        $drafts_map = [];
+        $cleaned = trim($aiRaw);
+        if (preg_match('/^```json\s*(.+?)\s*```$/is', $cleaned, $matches)) {
+            $cleaned = trim($matches[1]);
+        }
+        $parsed = json_decode($cleaned, true);
+        if (is_array($parsed)) {
+            foreach ($parsed as $item) {
+                if (isset($item['lead_id']) && !empty($item['draft'])) {
+                    $drafts_map[$item['lead_id']] = trim($item['draft']);
+                }
+            }
+        }
+
+        $processed = [];
+        foreach ($leads as $lead) {
+            $draft = $drafts_map[$lead['lead_id']] ?? '';
+
+            // Fallback jika batch JSON missed lead ini
+            if (empty($draft)) {
+                $cat = $CrmCategoriesModel->find($lead['category_id']);
+                $catName = $cat ? $cat['name'] : 'Lainnya';
+                $singlePrompt = "Buat 1 pesan WA unik anti-bot untuk {$lead['client_name']} dari " . ($lead['company_name'] ?? 'Perusahaan') . " ({$catName}) tentang topik: \"{$chosen_topic}\". Ramah & profesional.";
+                $draft = $this->_callBotWAAI($singlePrompt, "Buat pesan WA singkat.");
+            }
+
+            if (empty($draft)) {
+                $draft = "Halo Kak " . $lead['client_name'] . " dari " . ($lead['company_name'] ?? 'Perusahaan') . ",\n\nPerkenalkan kami dari Tim Istana Komputer. Ingin menanyakan perihal " . $chosen_topic . ". Apakah ada kebutuhan IT atau rental laptop yang bisa kami bantu? Terima kasih.";
+            }
+
+            // Update lead draft di DB
+            $CrmLeadsModel->update($lead['lead_id'], ['ai_draft_message' => $draft]);
+
+            // Formatting nomor HP untuk link WA
+            $phone = trim($lead['contact_number']);
+            $phone = preg_replace('/[^0-9]/', '', $phone);
+            if (substr($phone, 0, 1) === '0') {
+                $phone = '62' . substr($phone, 1);
+            }
+
+            $wa_url = "https://wa.me/" . $phone . "?text=" . urlencode($draft);
+
+            $processed[] = [
+                'lead_id'      => $lead['lead_id'],
+                'client_name'  => $lead['client_name'],
+                'company_name' => $lead['company_name'] ?? '-',
+                'phone'        => $lead['contact_number'],
+                'draft'        => $draft,
+                'wa_url'       => $wa_url
+            ];
+        }
+
+        $next_offset = $offset + count($leads);
+        $completed   = ($next_offset >= $total_leads);
+
+        return $this->response->setJSON([
+            'success'     => true,
+            'total'       => $total_leads,
+            'offset'      => $next_offset,
+            'processed'   => count($leads),
+            'completed'   => $completed,
+            'topic'       => $chosen_topic,
+            'results'     => $processed
+        ]);
+    }
+
+    public function bulk_update_wa_status()
+    {
+        $ctx = $this->get_company_context();
+        if (!$ctx) {
+            return $this->response->setJSON(['error' => 'Unauthorized']);
+        }
+        $lead_ids = $this->request->getPost('lead_ids');
+        if (empty($lead_ids) || !is_array($lead_ids)) {
+            return $this->response->setJSON(['error' => 'Tidak ada lead yang dipilih.']);
+        }
+
+        $CrmLeadsModel = new CrmLeadsModel();
+        $CrmLeadsFollowupModel = new CrmLeadsFollowupModel();
+
+        $updated = 0;
+        foreach ($lead_ids as $id) {
+            $lead = $CrmLeadsModel->where('lead_id', $id)->where('company_id', $ctx['company_id'])->first();
+            if ($lead) {
+                $CrmLeadsModel->update($id, [
+                    'status' => 'Sudah WhatsApp',
+                    'last_followup' => date('Y-m-d H:i:s'),
+                    'whatsapp_status' => 'Sent'
+                ]);
+
+                $CrmLeadsFollowupModel->insert([
+                    'lead_id' => $id,
+                    'company_id' => $ctx['company_id'],
+                    'notes' => 'Mengirim pesan WhatsApp (Bulk Action)',
+                    'status_updated' => 'Sudah WhatsApp',
+                    'next_followup' => $lead['next_followup'],
+                    'created_at' => date('Y-m-d H:i:s'),
+                    'created_by' => $ctx['user_id']
+                ]);
+                $updated++;
+            }
+        }
+
+        return $this->response->setJSON(['success' => true, 'updated' => $updated]);
     }
 
     public function ai_generate_score()
@@ -839,28 +1261,206 @@ class CrmLeads extends BaseController {
             . "Kategori: " . $lead['status'] . "\n"
             . "Catatan Interaksi Terbaru: {$latest_notes}";
             
-        return $this->_callGemini($systemPrompt, "Buat ringkasan interaksi.");
+        return $this->_callBotWAAI($systemPrompt, "Buat ringkasan interaksi.");
     }
 
     private function _callGemini($systemPrompt, $userPrompt)
     {
-        // Get key from .env
-        $key = env('GEMINI_API_KEY', '');
-        if (empty($key)) {
-            // Read config dynamically if exists
-            $configFile = ROOTPATH . '../bot/bot_config.json';
-            if (file_exists($configFile)) {
-                $cfg = json_decode(file_get_contents($configFile), true);
-                $provider = $cfg['provider'] ?? '';
-                $provCfg  = $cfg['providers'][$provider] ?? [];
-                $key = $provCfg['api_key'] ?? '';
+        return $this->_callBotWAAI($systemPrompt, $userPrompt);
+    }
+
+    private function _callBotWAAI($systemPrompt, $userPrompt)
+    {
+        $ctx = $this->get_company_context();
+        $company_id = $ctx['company_id'] ?? 0;
+
+        $db = \Config\Database::connect();
+        
+        $cfg = null;
+
+        // 1. Ambil config dari ci_bot_wa_config DB table (tabel yang dipakai BotWA.php)
+        try {
+            $row = $db->table('ci_bot_wa_config')->where('company_id', $company_id)->get()->getRowArray();
+            if (!$row) {
+                $row = $db->table('ci_bot_wa_config')->get()->getRowArray();
+            }
+            if ($row && !empty($row['config_json'])) {
+                $cfg = json_decode($row['config_json'], true);
+            }
+        } catch (\Throwable $e) {
+            log_message('error', '[CRM AI DB Error] ' . $e->getMessage());
+        }
+
+        // 2. Jika tidak ada di DB, baca dari file bot_config.json
+        if (!$cfg) {
+            $possiblePaths = [
+                ROOTPATH . '../bot/bot_config.json',
+                FCPATH . '../../bot/bot_config.json',
+                ROOTPATH . 'bot/bot_config.json',
+            ];
+            foreach ($possiblePaths as $bPath) {
+                if (file_exists($bPath)) {
+                    $cfg = json_decode(file_get_contents($bPath), true);
+                    if ($cfg) break;
+                }
             }
         }
 
-        if (empty($key)) {
+        $apiKey   = '';
+        $model    = '';
+        $endpoint = '';
+        $provider = '';
+
+        if ($cfg && !empty($cfg['providers'])) {
+            $provider = $cfg['provider'] ?? 'deepseek';
+            $provCfg  = $cfg['providers'][$provider] ?? [];
+            $apiKey   = trim($provCfg['api_key'] ?? '');
+            $model    = trim($provCfg['model'] ?? '');
+            $endpoint = trim($provCfg['endpoint'] ?? '');
+
+            // Fallback jika provider utama tidak ada API key
+            if (empty($apiKey)) {
+                foreach ($cfg['providers'] as $pName => $pData) {
+                    if (!empty(trim($pData['api_key'] ?? ''))) {
+                        $provider = $pName;
+                        $apiKey   = trim($pData['api_key'] ?? '');
+                        $model    = trim($pData['model'] ?? '');
+                        $endpoint = trim($pData['endpoint'] ?? '');
+                        break;
+                    }
+                }
+            }
+        }
+
+        // 3. Fallback ke OPENAI_API_KEY dari .env
+        if (empty($apiKey)) {
+            $openaiKey = env('OPENAI_API_KEY', '');
+            if (!empty($openaiKey)) {
+                $provider = 'openai';
+                $apiKey   = $openaiKey;
+                $model    = 'gpt-4o-mini';
+                $endpoint = 'https://api.openai.com/v1/chat/completions';
+            }
+        }
+
+        // 4. Fallback ke GEMINI_API_KEY dari .env
+        if (empty($apiKey)) {
+            $envGeminiKey = env('GEMINI_API_KEY', '');
+            if (!empty($envGeminiKey)) {
+                return $this->_callGeminiNative($envGeminiKey, 'gemini-1.5-flash', $systemPrompt, $userPrompt);
+            }
+            log_message('error', '[CRM AI Error] Tidak ada API Key aktif ditemukan di BotWA config maupun .env');
             return '';
         }
 
+        // Jika endpoint Gemini Native REST API
+        if (strpos($endpoint, 'generativelanguage.googleapis.com') !== false && strpos($endpoint, '/chat/completions') === false) {
+            return $this->_callGeminiNative($apiKey, $model, $systemPrompt, $userPrompt);
+        }
+
+        // Default OpenAI-Compatible Endpoints (DeepSeek, Groq, OpenAI, Gemini OpenAI-compatible)
+        if (empty($endpoint)) {
+            $endpoint = match($provider) {
+                'deepseek' => 'https://api.deepseek.com/v1/chat/completions',
+                'groq'     => 'https://api.groq.com/openai/v1/chat/completions',
+                'openai'   => 'https://api.openai.com/v1/chat/completions',
+                'gemini'   => 'https://generativelanguage.googleapis.com/v1/openai/chat/completions',
+                default    => 'https://api.deepseek.com/v1/chat/completions'
+            };
+        }
+
+        if (empty($model)) {
+            $model = match($provider) {
+                'deepseek' => 'deepseek-chat',
+                'groq'     => 'llama-3.1-8b-instant',
+                'openai'   => 'gpt-4o-mini',
+                'gemini'   => 'gemini-1.5-flash',
+                default    => 'deepseek-chat'
+            };
+        }
+
+        $body = json_encode([
+            'model'       => $model,
+            'messages'    => [
+                ['role' => 'system', 'content' => $systemPrompt],
+                ['role' => 'user', 'content' => $userPrompt]
+            ],
+            'max_tokens'  => 600,
+            'temperature' => 0.75
+        ]);
+
+        $ch = curl_init($endpoint);
+        curl_setopt_array($ch, [
+            CURLOPT_POST           => true,
+            CURLOPT_RETURNTRANSFER => true,
+            CURLOPT_IPRESOLVE      => CURL_IPRESOLVE_V4,
+            CURLOPT_HTTPHEADER     => [
+                'Content-Type: application/json',
+                'Authorization: Bearer ' . $apiKey
+            ],
+            CURLOPT_POSTFIELDS     => $body,
+            CURLOPT_TIMEOUT        => 25,
+            CURLOPT_SSL_VERIFYPEER => false,
+            CURLOPT_SSL_VERIFYHOST => 0
+        ]);
+
+        $raw  = curl_exec($ch);
+        $code = curl_getinfo($ch, CURLINFO_HTTP_CODE);
+        $err  = curl_error($ch);
+        curl_close($ch);
+
+        if ($code === 200 && !empty($raw)) {
+            $data = json_decode($raw, true);
+            if (isset($data['choices'][0]['message']['content'])) {
+                return trim($data['choices'][0]['message']['content']);
+            }
+        }
+
+        log_message('error', "[CRM AI Error] BotWA AI call ($provider) failed HTTP $code: $raw / err: $err");
+
+        // Last fallback: Jika provider yang dicoba gagal, coba OPENAI_API_KEY dari .env (jika ada)
+        $openaiKey = env('OPENAI_API_KEY', '');
+        if (!empty($openaiKey) && $apiKey !== $openaiKey) {
+            $ch = curl_init('https://api.openai.com/v1/chat/completions');
+            curl_setopt_array($ch, [
+                CURLOPT_POST           => true,
+                CURLOPT_RETURNTRANSFER => true,
+                CURLOPT_HTTPHEADER     => [
+                    'Content-Type: application/json',
+                    'Authorization: Bearer ' . $openaiKey
+                ],
+                CURLOPT_POSTFIELDS     => json_encode([
+                    'model' => 'gpt-4o-mini',
+                    'messages' => [
+                        ['role' => 'system', 'content' => $systemPrompt],
+                        ['role' => 'user', 'content' => $userPrompt]
+                    ],
+                    'max_tokens' => 600
+                ]),
+                CURLOPT_TIMEOUT        => 25,
+                CURLOPT_SSL_VERIFYPEER => false,
+                CURLOPT_SSL_VERIFYHOST => 0
+            ]);
+            $raw  = curl_exec($ch);
+            $code = curl_getinfo($ch, CURLINFO_HTTP_CODE);
+            curl_close($ch);
+
+            if ($code === 200 && !empty($raw)) {
+                $data = json_decode($raw, true);
+                if (isset($data['choices'][0]['message']['content'])) {
+                    return trim($data['choices'][0]['message']['content']);
+                }
+            }
+        }
+
+        return '';
+    }
+
+    private function _callGeminiNative($key, $model, $systemPrompt, $userPrompt)
+    {
+        if (empty($model)) {
+            $model = 'gemini-1.5-flash';
+        }
         $payload = [
             'contents' => [
                 [
@@ -869,12 +1469,12 @@ class CrmLeads extends BaseController {
                 ]
             ],
             'generationConfig' => [
-                'temperature' => 0.5,
+                'temperature' => 0.75,
                 'maxOutputTokens' => 600,
             ]
         ];
 
-        $url = 'https://generativelanguage.googleapis.com/v1beta/models/gemini-1.5-flash:generateContent?key=' . $key;
+        $url = "https://generativelanguage.googleapis.com/v1beta/models/{$model}:generateContent?key=" . $key;
 
         $ch = curl_init($url);
         curl_setopt_array($ch, [
@@ -882,7 +1482,7 @@ class CrmLeads extends BaseController {
             CURLOPT_POST           => true,
             CURLOPT_POSTFIELDS     => json_encode($payload),
             CURLOPT_HTTPHEADER     => ['Content-Type: application/json'],
-            CURLOPT_TIMEOUT        => 15,
+            CURLOPT_TIMEOUT        => 25,
             CURLOPT_SSL_VERIFYPEER => false,
             CURLOPT_SSL_VERIFYHOST => 0
         ]);
@@ -896,7 +1496,7 @@ class CrmLeads extends BaseController {
         }
 
         $res = json_decode($raw, true);
-        return $res['candidates'][0]['content']['parts'][0]['text'] ?? '';
+        return trim($res['candidates'][0]['content']['parts'][0]['text'] ?? '');
     }
 
     public function import_excel()

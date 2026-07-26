@@ -43,6 +43,14 @@ $usession = $session->get('sup_username');
         <div class="text-muted small">Manage Lead Categories</div>
       </a>
     </li>
+    <li class="nav-item clickable">
+      <a href="<?= site_url('erp/crm-leads/sales-deals');?>" class="mb-3 nav-link">
+        <span class="sw-done-icon feather icon-check-circle"></span>
+        <span class="sw-icon fas fa-award"></span>
+        Rekap Deal Sales
+        <div class="text-muted small">Perolehan Deal Karyawan</div>
+      </a>
+    </li>
   </ul>
 </div>
 
@@ -74,6 +82,9 @@ $usession = $session->get('sup_username');
         CRM Prospek
       </h4>
       <div class="d-flex align-items-center" style="gap:8px;">
+        <button type="button" class="btn btn-info" style="border-radius:8px;font-weight:600;display:inline-flex;align-items:center;justify-content:center;height:38px;padding:8px 16px;" data-toggle="modal" data-target="#massAiModal">
+          <i class="feather icon-cpu" style="width:15px;height:15px;margin-right:4px;"></i> Chat AI Massal
+        </button>
         <a data-toggle="collapse" href="#add_form" aria-expanded="false" class="collapsed btn btn-primary" style="border-radius:8px;font-weight:600;display:inline-flex;align-items:center;justify-content:center;height:38px;padding:8px 16px;">
           <i data-feather="plus" style="width:15px;height:15px;margin-right:4px;"></i> Tambah Prospek
         </a>
@@ -86,40 +97,40 @@ $usession = $session->get('sup_username');
 </div>
 
 <!-- Statistics Overview Cards -->
-<div class="row mb-3">
+<div class="row mb-3 align-items-stretch">
   <div class="col-xl col-md-4 col-sm-6 mb-2">
-    <div class="exp-stat-card">
+    <div class="exp-stat-card h-100">
       <div class="exp-stat-label">Total Prospek</div>
       <div class="exp-stat-value text-primary" id="stat_total_leads"><?= $total_leads ?></div>
       <div class="exp-stat-sub">Semua calon pelanggan</div>
     </div>
   </div>
   <div class="col-xl col-md-4 col-sm-6 mb-2">
-    <div class="exp-stat-card">
+    <div class="exp-stat-card h-100">
       <div class="exp-stat-label">Lead Baru</div>
       <div class="exp-stat-value" id="stat_new_leads" style="color: #ff4d4f;"><?= $new_leads ?></div>
       <div class="exp-stat-sub">Belum dihubungi</div>
     </div>
   </div>
   <div class="col-xl col-md-4 col-sm-6 mb-2">
-    <div class="exp-stat-card">
-      <div class="exp-stat-label">Belum Follow Up</div>
-      <div class="exp-stat-value" id="stat_uncontacted_leads" style="color: #ffa940;"><?= $uncontacted_leads ?></div>
-      <div class="exp-stat-sub">Perlu follow up</div>
-    </div>
-  </div>
-  <div class="col-xl col-md-6 col-sm-6 mb-2">
-    <div class="exp-stat-card">
+    <div class="exp-stat-card h-100">
       <div class="exp-stat-label">Follow Up Hari Ini</div>
       <div class="exp-stat-value" id="stat_today_followups" style="color: #1890ff;"><?= $today_followups ?></div>
       <div class="exp-stat-sub">Sesuai jadwal</div>
     </div>
   </div>
-  <div class="col-xl col-md-6 col-sm-12 mb-2">
-    <div class="exp-stat-card">
-      <div class="exp-stat-label">Lead Deal</div>
-      <div class="exp-stat-value text-success" id="stat_deal_leads"><?= $deal_leads ?></div>
-      <div class="exp-stat-sub">Penjualan berhasil</div>
+  <div class="col-xl col-md-6 col-sm-6 mb-2">
+    <div class="exp-stat-card h-100" style="cursor: pointer;" onclick="location.href='<?= site_url('erp/crm-leads/sales-deals') ?>';">
+      <div class="exp-stat-label">Deal Bulan Ini (<?= date('M Y') ?>)</div>
+      <div class="exp-stat-value text-success" id="stat_deal_month"><?= $total_deal_this_month ?? $deal_leads ?></div>
+      <div class="exp-stat-sub text-success font-weight-bold">Penjualan berhasil bulan ini &raquo;</div>
+    </div>
+  </div>
+  <div class="col-xl col-md-6 col-sm-6 mb-2">
+    <div class="exp-stat-card h-100" style="cursor: pointer;" onclick="location.href='<?= site_url('erp/crm-leads/sales-deals') ?>';">
+      <div class="exp-stat-label">Deal Tahun Ini (<?= date('Y') ?>)</div>
+      <div class="exp-stat-value text-primary" id="stat_deal_year"><?= $total_deal_this_year ?? $deal_leads ?></div>
+      <div class="exp-stat-sub text-primary font-weight-bold">Total akumulasi tahun ini &raquo;</div>
     </div>
   </div>
 </div>
@@ -353,8 +364,363 @@ $usession = $session->get('sup_username');
   </div>
 </div>
 
+<!-- Mass AI Chat Modal (Anti-Bot Spam WhatsApp) -->
+<div class="modal fade" id="massAiModal" tabindex="-1" role="dialog" aria-labelledby="massAiModalLabel" aria-hidden="true">
+  <div class="modal-dialog modal-lg" role="document">
+    <div class="modal-content">
+      <div class="modal-header bg-primary text-white">
+        <h5 class="modal-title text-white font-weight-bold" id="massAiModalLabel"><i class="feather icon-cpu mr-2"></i> Mass AI Chat Generator</h5>
+        <button type="button" class="close text-white" data-dismiss="modal" aria-label="Close">
+          <span aria-hidden="true">&times;</span>
+        </button>
+      </div>
+      <div class="modal-body">
+        <div class="alert alert-info py-2 text-sm">
+          <i class="feather icon-info mr-1"></i> Fitur AI ini akan menyusun <b>draf pesan WhatsApp unik & bervariasi</b> untuk tiap-tiap client agar topik pesan sama, namun struktur kata bervariasi.
+        </div>
+
+        <form id="mass_ai_form">
+          <div class="row">
+            <div class="col-md-6">
+              <div class="form-group">
+                <label class="font-weight-bold text-sm">Target Kategori Prospek</label>
+                <select class="form-control" name="category_id" id="mass_category_id">
+                  <option value="all">-- Semua Kategori --</option>
+                  <?php foreach ($categories as $cat): ?>
+                    <option value="<?= $cat['category_id'] ?>"><?= esc($cat['name']) ?></option>
+                  <?php endforeach; ?>
+                </select>
+              </div>
+            </div>
+            <div class="col-md-6">
+              <div class="form-group">
+                <label class="font-weight-bold text-sm">Pilih Topik Utama Pesan</label>
+                <select class="form-control" name="topic" id="mass_topic_select">
+                  <option value="penawaran_rental" selected>Penawaran Rental Laptop & IT</option>
+                  <option value="sapaan_awal">Penyapaan Awal & Perkenalan</option>
+                  <option value="followup_penawaran">Follow Up Penawaran yang Lalu</option>
+                  <option value="promo_khusus">Informasikan Promo / Benefit IT</option>
+                  <option value="custom">Topik / Intensi Khusus...</option>
+                </select>
+              </div>
+            </div>
+            <div class="col-md-12 d-none" id="mass_custom_topic_wrapper">
+              <div class="form-group">
+                <label class="font-weight-bold text-sm">Topik / Pesan Dasar Khusus</label>
+                <input type="text" class="form-control" name="custom_topic" id="mass_custom_topic" placeholder="Tuliskan topik/pesan dasar yang ingin disampaikan ke semua client...">
+              </div>
+            </div>
+          </div>
+          <div class="d-flex justify-content-between align-items-center flex-wrap gap-2">
+            <small class="text-muted"><i class="feather icon-info mr-1"></i> Proses berjalan bertahap per batch 5 client agar koneksi lancar.</small>
+            <div>
+              <button type="submit" class="btn btn-primary font-weight-bold" id="btn_process_mass_ai">
+                <i class="feather icon-zap mr-1"></i> Mulai Proses AI
+              </button>
+              <button type="button" class="btn btn-warning font-weight-bold d-none" id="btn_pause_mass_ai">
+                <i class="feather icon-pause mr-1"></i> Pause
+              </button>
+              <button type="button" class="btn btn-danger font-weight-bold d-none" id="btn_stop_mass_ai">
+                <i class="feather icon-square mr-1"></i> Stop
+              </button>
+            </div>
+          </div>
+        </form>
+
+        <hr>
+
+        <div id="mass_ai_loading" class="d-none my-3">
+          <div class="progress mb-2" style="height: 18px; border-radius: 9px; box-shadow: inset 0 1px 3px rgba(0,0,0,.1);">
+            <div id="mass_progress_bar" class="progress-bar progress-bar-striped progress-bar-animated bg-primary font-weight-bold" role="progressbar" style="width: 0%; font-size: 11px;">0%</div>
+          </div>
+          <div class="text-center">
+            <small id="mass_progress_status" class="text-primary font-weight-bold">Persiapan memproses variasi AI untuk setiap client...</small>
+            <br>
+            <small class="text-muted text-xs">Memproses per batch.</small>
+          </div>
+        </div>
+
+        <div id="mass_ai_results" class="d-none">
+          <!-- Bulk Action Bar -->
+          <div class="d-flex justify-content-between align-items-center mb-2 p-2 bg-light rounded border flex-wrap gap-2">
+            <div class="custom-control custom-checkbox text-sm">
+              <input type="checkbox" class="custom-control-input" id="check_all_mass_results">
+              <label class="custom-control-label font-weight-bold text-dark" for="check_all_mass_results">
+                Pilih Semua Hasil (<span id="selected_count_span">0</span> terpilih)
+              </label>
+            </div>
+            <div>
+              <button type="button" class="btn btn-sm btn-success font-weight-bold mr-1 d-none" id="btn_bulk_open_wa">
+                <i class="fab fa-whatsapp mr-1"></i> Buka WA Terpilih (<span class="selected_num">0</span>)
+              </button>
+              <button type="button" class="btn btn-sm btn-primary font-weight-bold d-none" id="btn_bulk_mark_wa">
+                <i class="feather icon-check-circle mr-1"></i> Tandai Status "Sudah WA" (<span class="selected_num">0</span>)
+              </button>
+            </div>
+          </div>
+
+          <h6 class="font-weight-bold text-dark mb-2">Hasil Variasi AI Siap Kirim (<span id="mass_count_span">0</span> Client)</h6>
+          <div class="table-responsive" style="max-height: 350px; overflow-y: auto;">
+            <table class="table table-bordered table-striped table-hover text-sm">
+              <thead class="bg-light">
+                <tr>
+                  <th style="width: 5%; text-align: center;">#</th>
+                  <th style="width: 25%;">Client / Perusahaan</th>
+                  <th>Pesan AI Unik (Anti-Bot)</th>
+                  <th style="width: 15%; text-align: center;">Aksi</th>
+                </tr>
+              </thead>
+              <tbody id="mass_results_tbody">
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-light" data-dismiss="modal">Tutup</button>
+      </div>
+    </div>
+  </div>
+</div>
+
 <!-- Load Module JS Script -->
 <script type="text/javascript">
   var main_url = "<?= site_url('erp/'); ?>";
+  
+  $(document).ready(function(){
+    $("#mass_topic_select").change(function(){
+      if ($(this).val() === 'custom') {
+        $("#mass_custom_topic_wrapper").removeClass('d-none');
+      } else {
+        $("#mass_custom_topic_wrapper").addClass('d-none');
+      }
+    });
+
+    var isPaused  = false;
+    var isStopped = false;
+    var offset    = 0;
+    var limit     = 5;
+    var totalProcessed = 0;
+    var totalLeads     = 0;
+    var category_id    = '';
+    var topic          = '';
+    var custom_topic   = '';
+
+    // Function to update selected bulk check counters
+    function updateSelectedCounters() {
+      var checkedCount = $(".mass-lead-cb:checked").length;
+      $("#selected_count_span").text(checkedCount);
+      $(".selected_num").text(checkedCount);
+
+      if (checkedCount > 0) {
+        $("#btn_bulk_open_wa").removeClass('d-none');
+        $("#btn_bulk_mark_wa").removeClass('d-none');
+      } else {
+        $("#btn_bulk_open_wa").addClass('d-none');
+        $("#btn_bulk_mark_wa").addClass('d-none');
+      }
+
+      var totalRows = $(".mass-lead-cb").length;
+      $("#check_all_mass_results").prop('checked', totalRows > 0 && checkedCount === totalRows);
+    }
+
+    // Check All Master Toggle
+    $(document).on('change', '#check_all_mass_results', function(){
+      var isChecked = $(this).is(':checked');
+      $(".mass-lead-cb").prop('checked', isChecked);
+      updateSelectedCounters();
+    });
+
+    // Item Checkbox Toggle
+    $(document).on('change', '.mass-lead-cb', function(){
+      updateSelectedCounters();
+    });
+
+    // Form submit / Start Process
+    $("#mass_ai_form").submit(function(e){
+      e.preventDefault();
+
+      category_id  = $("#mass_category_id").val();
+      topic        = $("#mass_topic_select").val();
+      custom_topic = $("#mass_custom_topic").val();
+
+      isPaused  = false;
+      isStopped = false;
+      offset    = 0;
+      totalProcessed = 0;
+      totalLeads     = 0;
+
+      $("#mass_ai_loading").removeClass('d-none');
+      $("#mass_ai_results").addClass('d-none');
+      $("#btn_process_mass_ai").addClass('d-none');
+      $("#btn_pause_mass_ai").removeClass('d-none').html('<i class="feather icon-pause mr-1"></i> Pause');
+      $("#btn_stop_mass_ai").removeClass('d-none');
+      $("#mass_results_tbody").empty();
+      $("#mass_progress_bar").css('width', '0%').text('0%');
+
+      processBatch();
+    });
+
+    // Pause / Resume Button Click
+    $("#btn_pause_mass_ai").click(function(){
+      if (isPaused) {
+        // Resume
+        isPaused = false;
+        $(this).html('<i class="feather icon-pause mr-1"></i> Pause').removeClass('btn-success').addClass('btn-warning');
+        $("#mass_progress_status").html('Melanjutkan diproses... <b>' + totalProcessed + '</b> dari <b>' + totalLeads + '</b> client');
+        processBatch();
+      } else {
+        // Pause
+        isPaused = true;
+        $(this).html('<i class="feather icon-play mr-1"></i> Lanjutkan (Resume)').removeClass('btn-warning').addClass('btn-success');
+        $("#mass_progress_status").html('<span class="text-warning"><i class="feather icon-pause mr-1"></i> Dijeda (Paused) pada ' + totalProcessed + ' dari ' + totalLeads + ' client. Klik Lanjutkan untuk meneruskan.</span>');
+      }
+    });
+
+    // Stop Button Click
+    $("#btn_stop_mass_ai").click(function(){
+      isStopped = true;
+      isPaused  = false;
+      $("#mass_ai_loading").addClass('d-none');
+      $("#btn_process_mass_ai").removeClass('d-none').html('<i class="feather icon-zap mr-1"></i> Mulai Proses AI');
+      $("#btn_pause_mass_ai").addClass('d-none');
+      $("#btn_stop_mass_ai").addClass('d-none');
+      toastr.info("Proses AI dihentikan oleh pengguna pada " + totalProcessed + " client.");
+    });
+
+    // Batch Processing Function
+    function processBatch() {
+      if (isPaused || isStopped) return;
+
+      $.ajax({
+        url: main_url + 'crm-leads/ai-generate-bulk-drafts',
+        type: 'POST',
+        data: {
+          category_id: category_id,
+          topic: topic,
+          custom_topic: custom_topic,
+          offset: offset,
+          limit: limit
+        },
+        success: function(res){
+          if (isStopped) return;
+
+          if (res.error) {
+            $("#mass_ai_loading").addClass('d-none');
+            $("#btn_process_mass_ai").removeClass('d-none');
+            $("#btn_pause_mass_ai").addClass('d-none');
+            $("#btn_stop_mass_ai").addClass('d-none');
+            toastr.error(res.error);
+            return;
+          }
+
+          if (res.success) {
+            totalLeads = res.total;
+            totalProcessed += res.processed;
+
+            var percent = totalLeads > 0 ? Math.round((totalProcessed / totalLeads) * 100) : 100;
+            $("#mass_progress_bar").css('width', percent + '%').text(percent + '%');
+            
+            if (!isPaused) {
+              $("#mass_progress_status").html('Diproses <b>' + totalProcessed + '</b> dari <b>' + totalLeads + '</b> client (' + percent + '%)...');
+            }
+
+            var html = "";
+            $.each(res.results, function(i, item){
+              html += "<tr>";
+              html += "<td class='text-center'><input type='checkbox' class='mass-lead-cb' data-lead_id='" + item.lead_id + "' data-phone='" + item.phone + "' data-wa_url='" + item.wa_url + "'></td>";
+              html += "<td><strong>" + item.client_name + "</strong><br><small class='text-muted'>" + item.company_name + "</small><br><span class='badge badge-light-secondary'>" + item.phone + "</span></td>";
+              html += "<td><textarea class='form-control form-control-sm text-xs' rows='3' readonly>" + item.draft + "</textarea></td>";
+              html += "<td class='text-center'><a href='" + item.wa_url + "' target='_blank' class='btn btn-xs btn-success waves-effect waves-light font-weight-bold'><i class='fab fa-whatsapp mr-1'></i> Chat WA</a></td>";
+              html += "</tr>";
+            });
+
+            $("#mass_results_tbody").append(html);
+            $("#mass_count_span").text(totalProcessed);
+            $("#mass_ai_results").removeClass('d-none');
+            updateSelectedCounters();
+
+            if (!res.completed && res.processed > 0 && !isPaused && !isStopped) {
+              offset = res.offset;
+              processBatch();
+            } else if (res.completed || res.processed === 0) {
+              $("#mass_ai_loading").addClass('d-none');
+              $("#btn_process_mass_ai").removeClass('d-none').html('<i class="feather icon-zap mr-1"></i> Mulai Proses AI');
+              $("#btn_pause_mass_ai").addClass('d-none');
+              $("#btn_stop_mass_ai").addClass('d-none');
+              toastr.success("Selesai! Berhasil memproses variasi AI unik untuk " + totalProcessed + " client!");
+
+              if (typeof window.xin_table !== 'undefined') {
+                window.xin_table.api().ajax.reload();
+              }
+            }
+          }
+        },
+        error: function(){
+          if (isStopped) return;
+          $("#mass_ai_loading").addClass('d-none');
+          $("#btn_process_mass_ai").removeClass('d-none');
+          $("#btn_pause_mass_ai").addClass('d-none');
+          $("#btn_stop_mass_ai").addClass('d-none');
+          toastr.error("Terjadi kesalahan koneksi saat memproses AI batch.");
+        }
+      });
+    }
+
+    // Bulk Action: Open WA links sequentially
+    $("#btn_bulk_open_wa").click(function(){
+      var checked = $(".mass-lead-cb:checked");
+      if (checked.length === 0) {
+        toastr.warning("Pilih minimal 1 client.");
+        return;
+      }
+
+      toastr.info("Membuka " + checked.length + " WhatsApp chat...");
+      checked.each(function(index, el){
+        var url = $(el).data('wa_url');
+        setTimeout(function(){
+          window.open(url, '_blank');
+        }, index * 400); // 400ms delay per tab
+      });
+    });
+
+    // Bulk Action: Mark status as Sudah WA
+    $("#btn_bulk_mark_wa").click(function(){
+      var lead_ids = [];
+      $(".mass-lead-cb:checked").each(function(){
+        lead_ids.push($(this).data('lead_id'));
+      });
+
+      if (lead_ids.length === 0) {
+        toastr.warning("Pilih minimal 1 client.");
+        return;
+      }
+
+      var btn = $(this);
+      btn.prop('disabled', true);
+
+      $.ajax({
+        url: main_url + 'crm-leads/bulk-update-wa-status',
+        type: 'POST',
+        data: { lead_ids: lead_ids },
+        success: function(res){
+          btn.prop('disabled', false);
+          if (res.success) {
+            toastr.success("Berhasil mengubah status " + res.updated + " client menjadi 'Sudah WhatsApp'!");
+            if (typeof window.xin_table !== 'undefined') {
+              window.xin_table.api().ajax.reload();
+            }
+          } else {
+            toastr.error(res.error || "Gagal mengubah status.");
+          }
+        },
+        error: function(){
+          btn.prop('disabled', false);
+          toastr.error("Gagal terhubung dengan server.");
+        }
+      });
+    });
+
+  });
 </script>
 <script src="<?= base_url('module_scripts/crm_leads.js'); ?>?v=<?= time(); ?>"></script>

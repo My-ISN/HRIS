@@ -17,6 +17,14 @@
         <div class="text-muted small">Manage Lead Categories</div>
       </a>
     </li>
+    <li class="nav-item clickable">
+      <a href="<?= site_url('erp/crm-leads/sales-deals');?>" class="mb-3 nav-link">
+        <span class="sw-done-icon feather icon-check-circle"></span>
+        <span class="sw-icon fas fa-award"></span>
+        Rekap Deal Sales
+        <div class="text-muted small">Perolehan Deal Karyawan</div>
+      </a>
+    </li>
   </ul>
 </div>
 

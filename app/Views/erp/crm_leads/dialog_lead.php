@@ -353,12 +353,55 @@ if ($type == 'edit') {
             <!-- Display Draft message -->
             <div class="col-md-12">
               <div class="form-group mb-2">
-                <label class="font-weight-bold text-xs text-uppercase text-muted">Draft Pesan WhatsApp Aktif (Digunakan saat Klik Chat WA)</label>
+                <div class="d-flex justify-content-between align-items-center mb-1">
+                  <label class="font-weight-bold text-xs text-uppercase text-muted m-0">
+                    <i class="fab fa-whatsapp text-success mr-1"></i> Draft Pesan WhatsApp
+                  </label>
+                  <span class="badge badge-light-primary" style="font-size: 0.75rem;"><i class="feather icon-cpu mr-1"></i> AI Generator</span>
+                </div>
+                
+                <!-- Topic Selection Bar for Single Lead -->
+                <div class="p-2 mb-2 bg-light rounded border">
+                  <div class="row align-items-center">
+                    <div class="col-md-6 mb-1 mb-md-0">
+                      <label class="text-xs text-muted mb-1 font-weight-bold">Pilih Topik / Pesan Dasar:</label>
+                      <select id="ai_topic_select" class="form-control form-control-sm">
+                        <option value="sapaan_awal">Penyapaan Awal & Perkenalan</option>
+                        <option value="penawaran_rental" selected>Penawaran Rental Laptop / IT</option>
+                        <option value="followup_penawaran">Follow Up Penawaran yang Lalu</option>
+                        <option value="promo_khusus">Informasikan Promo / Benefit IT</option>
+                        <option value="custom">Topik / Intensi Khusus...</option>
+                      </select>
+                    </div>
+                    <div class="col-md-6 mb-1 mb-md-0 d-none" id="custom_topic_wrapper">
+                      <label class="text-xs text-muted mb-1 font-weight-bold">Tulis Topik Khusus:</label>
+                      <input type="text" id="ai_custom_topic" class="form-control form-control-sm" placeholder="Contoh: Penawaran sewa PC event 3 hari...">
+                    </div>
+                    <div class="col-md-12 mt-2 text-right">
+                      <button type="button" class="btn btn-sm btn-primary waves-effect waves-light" id="btn_ai_draft" data-lead_id="<?= $lead['lead_id'] ?>">
+                        <i class="feather icon-cpu mr-1"></i> Generasi Pesan AI Unik
+                      </button>
+                    </div>
+                  </div>
+                </div>
+
+                <div id="ai_draft_loading" class="d-none text-center my-2 text-primary">
+                  <span class="spinner-border spinner-border-sm mr-1" role="status"></span>
+                  <small>AI sedang merumuskan kalimat unik untuk <strong><?= esc($lead['client_name']) ?></strong>...</small>
+                </div>
+
                 <textarea class="form-control text-sm" id="wa_draft_area" rows="6" placeholder="Draft pesan penawaran..."><?= esc($lead['ai_draft_message'] ?? "Halo Kak " . $lead['client_name'] . " dari " . ($lead['company_name'] ?? 'Perusahaan') . ",\n\nPerkenalkan saya dari Tim Istana Komputer. Kami ingin menanyakan perihal kebutuhan IT, rental laptop, atau program pengadaan yang bisa kami bantu kerja samakan. Terima kasih.") ?></textarea>
               </div>
-              <div class="text-right">
-                <small class="text-muted float-left mt-2">Draf di atas disimpan otomatis saat AI merumuskan ulang.</small>
-                <a href="<?= site_url('erp/crm-leads/send-wa/'.$lead['lead_id']) ?>" target="_blank" class="btn btn-sm btn-success waves-effect waves-light"><i class="fab fa-whatsapp"></i> Chat WhatsApp Sekarang</a>
+              <div class="d-flex justify-content-between align-items-center flex-wrap gap-2">
+                <small class="text-muted"><i class="fas fa-info-circle text-info mr-1"></i> Pesan diformulasikan secara unik & personal per client oleh AI.</small>
+                <div>
+                  <button type="button" class="btn btn-sm btn-outline-secondary mr-1" id="btn_save_wa_draft" data-lead_id="<?= $lead['lead_id'] ?>">
+                    <i class="feather icon-save mr-1"></i> Simpan Draft
+                  </button>
+                  <a href="<?= site_url('erp/crm-leads/send-wa/'.$lead['lead_id']) ?>" target="_blank" id="btn_send_wa_link" class="btn btn-sm btn-success waves-effect waves-light">
+                    <i class="fab fa-whatsapp mr-1"></i> Chat WhatsApp Sekarang
+                  </a>
+                </div>
               </div>
             </div>
           </div>
@@ -373,6 +416,15 @@ if ($type == 'edit') {
     <!-- Page Specific Script for AJAX view Details -->
     <script type="text/javascript">
       $(document).ready(function(){
+        // Toggle custom topic input
+        $("#ai_topic_select").change(function(){
+          if ($(this).val() === 'custom') {
+            $("#custom_topic_wrapper").removeClass('d-none');
+          } else {
+            $("#custom_topic_wrapper").addClass('d-none');
+          }
+        });
+
         // Form submit for follow-up
         $("#add_follow_up_form").submit(function(e){
           e.preventDefault();
@@ -395,7 +447,6 @@ if ($type == 'edit') {
                   $('input[name="csrf_token"]').val(JSON.csrf_hash);
                 }
                 Ladda.stopAll();
-                // Reload datatable
                 if (typeof window.xin_table !== 'undefined') {
                   window.xin_table.api().ajax.reload();
                 } else {
@@ -410,22 +461,46 @@ if ($type == 'edit') {
           });
         });
 
-        // Trigger AI draft message
+        // Save Draft Manual
+        $("#btn_save_wa_draft").click(function(){
+          var lead_id = $(this).data('lead_id');
+          var msg = $("#wa_draft_area").val();
+          $.ajax({
+            url: main_url + 'crm-leads/save-wa-draft',
+            type: 'POST',
+            data: { lead_id: lead_id, ai_draft_message: msg },
+            success: function(res){
+              if (res.success) {
+                toastr.success("Draft WhatsApp berhasil disimpan!");
+              } else {
+                toastr.error(res.error || "Gagal menyimpan draft.");
+              }
+            }
+          });
+        });
+
+        // Trigger AI draft message with Topic
         $("#btn_ai_draft").click(function(){
           var lead_id = $(this).data('lead_id');
+          var topic = $("#ai_topic_select").val();
+          var custom_topic = $("#ai_custom_topic").val();
           $("#ai_draft_loading").removeClass('d-none');
           $.ajax({
             url: main_url + 'crm-leads/ai-generate-draft',
             type: 'POST',
-            data: { lead_id: lead_id },
+            data: { lead_id: lead_id, topic: topic, custom_topic: custom_topic },
             success: function(res){
               $("#ai_draft_loading").addClass('d-none');
               if (res.success) {
                 $("#wa_draft_area").val(res.draft);
-                toastr.success("Draft WhatsApp berhasil disusun oleh AI!");
+                toastr.success("Pesan variasi unik berhasil disusun oleh AI!");
               } else {
                 toastr.error(res.error || "Gagal menyusun draft.");
               }
+            },
+            error: function(){
+              $("#ai_draft_loading").addClass('d-none');
+              toastr.error("Gagal terhubung dengan server AI.");
             }
           });
         });

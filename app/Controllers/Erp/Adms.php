@@ -239,6 +239,7 @@ class Adms extends BaseController
                                     'clock_in_out'         => 'out',
                                     'updated_at'           => date('Y-m-d H:i:s'),
                                 ]);
+                            auto_check_overtime_from_attendance($employeeId, $tanggal, $existingClockIn, $datetime);
                             $inserted++;
                             log_message('info', "[ADMS] UPDATE clock_out PIN=$pin employee=$employeeId tanggal=$tanggal jam=$jam");
                         } else {

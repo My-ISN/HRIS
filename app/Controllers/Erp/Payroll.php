@@ -282,96 +282,99 @@ class Payroll extends BaseController {
 					$view = '<span data-toggle="tooltip" title="'.lang('Payroll.xin_view_payslip').'"><a target="_blank" href="'.site_url('erp/payroll-view').'/'.uencode($payroll_link['payslip_id']).'"><button type="button" class="btn icon-btn btn-sm btn-light-primary"><i class="feather icon-arrow-right"></i></button></a></span>';
 					$combhr = $pay_salary.$view.$delete;
 					$status = '<span class="badge badge-light-success">'.lang('Invoices.xin_paid').'</span>';
+					$inet_salary = (float)$payroll_link['net_salary'];
 				} else {
 					$pay_salary = (in_array('pay2',staff_role_resource()) || $user_info['user_type'] == 'company') ? '<span data-toggle="tooltip" title="'.lang('Payroll.xin_payroll_make_payment').'"><button type="button" class="btn icon-btn btn-sm btn-light-primary" data-toggle="modal" data-target=".payroll-modal-data" data-field_id="'. uencode($r['user_id']) . '" data-payment_date='.uencode($payment_date).' data-advance_salary='.$deduct_salary.' data-loan='.$lo_deduct_salary.'><i class="feather icon-credit-card"></i></button></span>' : '';
 					$view = ''; $delete = '';
 					$combhr = $pay_salary.$view.$delete;
 					$status = '<span class="badge badge-light-danger">'.lang('Invoices.xin_unpaid').'</span>';
-				}		
-				
-				$wages_type = lang('Membership.xin_per_month');
-				
-				// --- SMART NUMBER CLEANING (Fixes 100 Billion Error) ---
-				$raw = str_replace(['Rp', ' '], '', $user_detail['basic_salary']);
-				
-				if (strpos($raw, ',') !== false) {
-					// Case A: Indonesian Formal (1.000.000,00) -> Remove dots, swap comma
-					$raw = str_replace('.', '', $raw);
-					$raw = str_replace(',', '.', $raw);
-				} elseif (preg_match('/\.[0-9]{2}$/', $raw)) {
-					// Case B: DB Decimal (1000000.00) -> Do nothing, it's valid
-				} else {
-					// Case C: Integer with dots (1.000.000) -> Remove dots
-					$raw = str_replace('.', '', $raw);
+
+					// Ongkir Kurir — hitung dari ci_rentals status=completed / Completed
+					$total_ongkir = 0;
+					$db_ongkir_staff = \Config\Database::connect();
+					$ongkir_month = date('Y-m', strtotime($payment_date));
+					$ongkir_rows = $db_ongkir_staff->table('ci_rentals')
+						->where('kurir_id', $r['user_id'])
+						->groupStart()
+							->where('status', 'completed')
+							->orWhere('status', 'Completed')
+							->orWhere('status', 'COMPLETED')
+						->groupEnd()
+						->like('invoice_date', $ongkir_month, 'after')
+						->get()->getResultArray();
+					foreach ($ongkir_rows as $or) {
+						$total_ongkir += (int)($or['biaya_kirim'] ?? 0);
+					}
+					$allowance_amount += $total_ongkir;
+
+					// Uang Makan & Potongan Absensi
+					$UANG_MAKAN_PER_HARI = 20000;
+					$POTONGAN_PER_HARI_ALPHA = 70000;
+					$meal_month_start = $ongkir_month . '-01';
+					$meal_month_end   = date('Y-m-t', strtotime($meal_month_start));
+					$office_shift_id  = $user_detail['office_shift_id'] ?? null;
+					$hari_hadir = 0;
+					$potongan_absensi_total = 0;
+					if (!empty($office_shift_id)) {
+						$db_shift = \Config\Database::connect();
+						$shift_row = $db_shift->table('ci_office_shifts')->where('office_shift_id', $office_shift_id)->get()->getRowArray();
+						if ($shift_row) {
+							$day_field_map = [
+								'Monday'    => ['monday_in_time', 'monday_out_time'],
+								'Tuesday'   => ['tuesday_in_time', 'tuesday_out_time'],
+								'Wednesday' => ['wednesday_in_time', 'wednesday_out_time'],
+								'Thursday'  => ['thursday_in_time', 'thursday_out_time'],
+								'Friday'    => ['friday_in_time', 'friday_out_time'],
+								'Saturday'  => ['saturday_in_time', 'saturday_out_time'],
+								'Sunday'    => ['sunday_in_time', 'sunday_out_time'],
+							];
+							$HolidaysModel = new \App\Models\HolidaysModel();
+							$holidays = $HolidaysModel->where('company_id', $company_id)
+													   ->where('is_publish', 1)
+													   ->where('start_date <=', $meal_month_end)
+													   ->where('end_date >=', $meal_month_start)
+													   ->findAll();
+							$holiday_dates = [];
+							foreach ($holidays as $h) {
+								$h_period = new \DatePeriod(new \DateTime($h['start_date']), new \DateInterval('P1D'), (new \DateTime($h['end_date']))->modify('+1 day'));
+								foreach ($h_period as $h_dt) { $holiday_dates[] = $h_dt->format('Y-m-d'); }
+							}
+							$period = new \DatePeriod(new \DateTime($meal_month_start), new \DateInterval('P1D'), (new \DateTime($meal_month_end))->modify('+1 day'));
+							$jadwal_per_tanggal = [];
+							$hari_kerja_wajib = 0;
+							foreach ($period as $dt) {
+								$day_name = $dt->format('l');
+								[$in_field, $out_field] = $day_field_map[$day_name];
+								if (!empty($shift_row[$in_field]) && !empty($shift_row[$out_field])) {
+									$date_str = $dt->format('Y-m-d');
+									if (in_array($date_str, $holiday_dates)) continue;
+									$hari_kerja_wajib++;
+									$jadwal_per_tanggal[$date_str] = true;
+								}
+							}
+							$att_rows = $db_shift->table('ci_timesheet')
+								->where('employee_id', $r['user_id'])
+								->where('attendance_date >=', $meal_month_start)
+								->where('attendance_date <=', $meal_month_end)
+								->get()->getResultArray();
+							foreach ($att_rows as $att) {
+								if (isset($jadwal_per_tanggal[$att['attendance_date']])) {
+									if (!empty($att['clock_in']) || !empty($att['clock_out'])) {
+										$hari_hadir++;
+									}
+								}
+							}
+							if ($hari_kerja_wajib > 0) {
+								$hari_tidak_masuk = max(0, $hari_kerja_wajib - $hari_hadir);
+								$potongan_absensi_total = $hari_tidak_masuk * $POTONGAN_PER_HARI_ALPHA;
+							}
+						}
+					}
+					$uang_makan_total = $hari_hadir * $UANG_MAKAN_PER_HARI;
+					$allowance_amount += $uang_makan_total;
+
+					$inet_salary = $ibasic_salary + $allowance_amount + $commissions_amount + $other_payments_amount - $statutory_deductions_amount - $deduct_salary - $lo_deduct_salary - $optional_deductions_amount - $potongan_absensi_total;
 				}
-				$ibasic_salary = (float)$raw;
-				// -------------------------------------------------------
-
-				$name = $r['first_name'].' '.$r['last_name'];
-				$uname = '<div class="d-inline-block align-middle"><img src="'.base_url().'/uploads/users/thumb/'.$r['profile_photo'].'" class="img-radius align-top m-r-15" style="width:40px;"><div class="d-inline-block"><h6 class="m-b-0">'.$name.'</h6><p class="m-b-0">'.$r['email'].'</p></div></div>';
-				
-				// Translate Month (e.g. 2026-02 -> februari)
-				$decoded_date = $payment_date; 
-				$english_month = date('F', strtotime($decoded_date));
-				
-				$month_map = [
-					'January' => 'januari', 'February' => 'februari', 'March' => 'maret',
-					'April' => 'april', 'May' => 'mei', 'June' => 'juni',
-					'July' => 'juli', 'August' => 'agustus', 'September' => 'september',
-					'October' => 'oktober', 'November' => 'november', 'December' => 'desember'
-				];
-				$target_month = isset($month_map[$english_month]) ? $month_map[$english_month] : strtolower($english_month);
-
-				// Totals
-				$salary_allowances = $ContractModel->where('user_id',$r['user_id'])
-					->where('salay_type','allowances')
-					->groupStart()
-						->where('month_year', null)
-						->orWhere('month_year', '')
-						->orWhere('month_year', $target_month)
-					->groupEnd()
-					->findAll();
-				foreach($salary_allowances as $sl) { $allowance_amount += $sl['contract_amount']; }
-
-				$salary_commissions = $ContractModel->where('user_id',$r['user_id'])->where('salay_type','commissions')->findAll();
-				foreach($salary_commissions as $sl) { $commissions_amount += $sl['contract_amount']; }
-
-				$other_payments = $ContractModel->where('user_id',$r['user_id'])
-					->where('salay_type','other_payments')
-					->groupStart()
-						->where('month_year', null)
-						->orWhere('month_year', '')
-						->orWhere('month_year', $target_month)
-					->groupEnd()
-					->findAll();
-				foreach($other_payments as $sl) { $other_payments_amount += $sl['contract_amount']; }
-
-// ------------------------------------------------------
-				// FIX START: Correct Calculations for List View
-				// ------------------------------------------------------
-
-				// 1. Statutory Deductions (Removed Duplicate Code)
-				$statutory_deductions_amount = 0;
-				$statutory_deductions = $ContractModel->where('user_id',$r['user_id'])->where('salay_type','statutory')->findAll();
-				foreach($statutory_deductions as $sl) { 
-					$statutory_deductions_amount += $sl['contract_amount']; 
-				}
-				
-				// 2. Optional Deductions (Added Missing Logic)
-				$optional_deductions_amount = 0;
-				$EmployeeOptionalDeductionsModel = new \App\Models\EmployeeOptionalDeductionsModel();
-				
-				$optional_deductions = $EmployeeOptionalDeductionsModel
-					->where('user_id', $r['user_id'])
-					->where('month', $target_month)
-					->findAll();
-					
-				foreach($optional_deductions as $sl) { 
-					$optional_deductions_amount += $sl['contract_amount']; 
-				}
-
-				// 3. Final Net Salary Calculation
-				$inet_salary = $ibasic_salary + $allowance_amount + $commissions_amount + $other_payments_amount - $statutory_deductions_amount - $deduct_salary - $lo_deduct_salary - $optional_deductions_amount;
 				
 				// ------------------------------------------------------
 				// FIX END
@@ -1292,13 +1295,17 @@ class Payroll extends BaseController {
             $optional_deductions_amount = 0;
             foreach($optional_deductions as $sl) { $optional_deductions_amount += $sl['contract_amount']; }
 
-            // [Ongkir Kurir — hitung dari ci_rentals status=completed]
+            // [Ongkir Kurir — hitung dari ci_rentals status=completed / Completed]
             $total_ongkir = 0;
             $db_ongkir_staff = \Config\Database::connect();
             $ongkir_month = date('Y-m', strtotime($salary_month));
             $ongkir_rows = $db_ongkir_staff->table('ci_rentals')
                 ->where('kurir_id', $id)
-                ->where('status', 'completed')
+                ->groupStart()
+                    ->where('status', 'completed')
+                    ->orWhere('status', 'Completed')
+                    ->orWhere('status', 'COMPLETED')
+                ->groupEnd()
                 ->like('invoice_date', $ongkir_month, 'after')
                 ->get()->getResultArray();
                 
@@ -1556,7 +1563,7 @@ class Payroll extends BaseController {
                         'payslip_id'   => $payroll_id,
                         'staff_id'     => $id,
                         'salary_month' => date('Y-m', strtotime($salary_month)),
-                        'pay_title'    => 'Ongkir Kurir (' . count($ongkir_rows) . ' pengiriman status selesai)',
+                        'pay_title'    => 'Ongkir Kurir (' . count($ongkir_rows) . 'x pengiriman status selesai)',
                         'pay_amount'   => $total_ongkir,
                         'is_taxable'   => 0,
                         'is_fixed'     => 0,

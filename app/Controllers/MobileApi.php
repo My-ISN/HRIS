@@ -2790,6 +2790,9 @@ class MobileApi extends ResourceController
             $timesheetModel = new \App\Models\TimesheetModel();
             $timesheetModel->update($record->time_attendance_id, $updateData);
 
+            // Cek & buat pengajuan lembur otomatis jika di luar jam operasional (Perlu ACC Admin)
+            auto_check_overtime_from_attendance($userId, $record->attendance_date, $record->clock_in, $now);
+
             // SEND PUSH NOTIFICATION
             $tokens = $db->table('ci_user_fcm_tokens')->where('user_id', $userId)->get()->getResultArray();
             if (!empty($tokens)) {

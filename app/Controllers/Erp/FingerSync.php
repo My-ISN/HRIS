@@ -132,6 +132,7 @@ class FingerSync extends BaseController
                         'clock_in_out'         => 'in-out',
                         'total_work'           => $totalWork,
                     ]);
+                auto_check_overtime_from_attendance($employeeId, $tanggal, $existing->clock_in, $datetime_full);
 
                 return $this->response->setJSON([
                     'status'     => 'updated',

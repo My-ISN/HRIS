@@ -126,7 +126,7 @@ $field_id = $request->getGet('field_id'); // Ensure this variable exists
     }
     $count_optional_deductions = count($optional_deductions);
 
-      // [Ongkir Kurir — hitung dari ci_rentals status=completed]
+      // [Ongkir Kurir — hitung dari ci_rentals status=completed / Completed]
       $total_ongkir = 0;
       $ongkir_rows = [];
       $db_ongkir_staff = \Config\Database::connect();
@@ -134,7 +134,11 @@ $field_id = $request->getGet('field_id'); // Ensure this variable exists
       
       $ongkir_rows = $db_ongkir_staff->table('ci_rentals')
           ->where('kurir_id', $user_id)
-          ->where('status', 'completed')
+          ->groupStart()
+              ->where('status', 'completed')
+              ->orWhere('status', 'Completed')
+              ->orWhere('status', 'COMPLETED')
+          ->groupEnd()
           ->like('invoice_date', $ongkir_month, 'after')
           ->get()->getResultArray();
           
@@ -471,14 +475,54 @@ $field_id = $request->getGet('field_id'); // Ensure this variable exists
                   </td>
               </tr>
               <?php endif; ?>
-              <?php if($total_ongkir > 0): ?>
+              <?php if(count($ongkir_rows) > 0 || $total_ongkir > 0): ?>
               <tr style="background-color: #f0fdf4;">
-                  <td class="pl-4 text-muted" style="font-size: 0.85rem;">
-                      <i class="feather icon-corner-down-right mr-2"></i>
-                      🚚 Ongkir Kurir (<?= count($ongkir_rows) ?> pengiriman status selesai)
-                  </td>
-                  <td class="text-right text-success" style="font-size: 0.85rem;">
-                      + <?= number_to_currency($total_ongkir, $xin_system['default_currency'], null, 0);?>
+                  <td class="pl-4 text-muted" style="font-size: 0.85rem;" colspan="2">
+                      <div class="d-flex justify-content-between align-items-center mb-1">
+                          <div>
+                              <i class="feather icon-corner-down-right mr-2"></i>
+                              <strong>🚚 Ongkir Kurir</strong>
+                              <span class="badge badge-success ml-1"><?= count($ongkir_rows) ?>x Antar Barang</span>
+                          </div>
+                          <div class="text-right text-success font-weight-bold">
+                              + <?= number_to_currency($total_ongkir, $xin_system['default_currency'], null, 0);?>
+                          </div>
+                      </div>
+                      <?php if(count($ongkir_rows) > 0): ?>
+                      <div class="mt-1 pl-3" style="font-size: 0.78rem;">
+                          <a href="#collapseOngkirDetail" data-toggle="collapse" class="text-info font-weight-bold">
+                              <i class="fas fa-list-ul mr-1"></i> Rincian <?= count($ongkir_rows) ?> Pengiriman (Antar Barang)
+                          </a>
+                          <div class="collapse mt-2" id="collapseOngkirDetail">
+                              <div class="table-responsive">
+                                  <table class="table table-sm table-bordered bg-white mb-0" style="font-size: 0.75rem;">
+                                      <thead>
+                                          <tr class="bg-light text-secondary">
+                                              <th>#</th>
+                                              <th>No. Invoice</th>
+                                              <th>Tanggal</th>
+                                              <th class="text-right">Ongkir</th>
+                                          </tr>
+                                      </thead>
+                                      <tbody>
+                                          <?php $idx = 1; foreach($ongkir_rows as $or): ?>
+                                          <tr>
+                                              <td><?= $idx++; ?></td>
+                                              <td><strong><?= esc($or['invoice_number'] ?? '-') ?></strong></td>
+                                              <td><?= esc($or['invoice_date'] ?? '-') ?></td>
+                                              <td class="text-right text-success">Rp <?= number_format((int)($or['biaya_kirim'] ?? 0), 0, ',', '.') ?></td>
+                                          </tr>
+                                          <?php endforeach; ?>
+                                          <tr class="font-weight-bold bg-light">
+                                              <td colspan="3" class="text-right">Total Akumulasi:</td>
+                                              <td class="text-right text-success">Rp <?= number_format($total_ongkir, 0, ',', '.') ?></td>
+                                          </tr>
+                                      </tbody>
+                                  </table>
+                              </div>
+                          </div>
+                      </div>
+                      <?php endif; ?>
                   </td>
               </tr>
               <?php endif; ?>

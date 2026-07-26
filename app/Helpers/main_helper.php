@@ -1535,3 +1535,141 @@ if (!function_exists('timeago')) {
 	}
 }
 
+if (!function_exists('auto_check_overtime_from_attendance')) {
+	/**
+	 * Cek otomatis apakah absensi berada di luar jam operasional (shift kerja staff).
+	 * Jika iya, buat/update data pengajuan lembur di ci_timesheet_request dengan status is_approved = 0 (perlu ACC admin).
+	 */
+	function auto_check_overtime_from_attendance($staff_id, $attendance_date, $clock_in, $clock_out) {
+		if (empty($staff_id) || empty($attendance_date) || empty($clock_in) || empty($clock_out)) {
+			return false;
+		}
+
+		$db = \Config\Database::connect();
+
+		// Ambil data user & company_id
+		$user = $db->table('ci_erp_users')->where('user_id', $staff_id)->get()->getRowArray();
+		if (!$user) {
+			return false;
+		}
+		$company_id = ($user['user_type'] == 'staff') ? ($user['company_id'] ?? $staff_id) : $staff_id;
+
+		// Ambil office_shift_id staff
+		$staff_details = $db->table('ci_staff_details')->where('user_id', $staff_id)->get()->getRowArray();
+		if (!$staff_details) {
+			$staff_details = $db->table('ci_erp_users_details')->where('user_id', $staff_id)->get()->getRowArray();
+		}
+		$office_shift_id = $staff_details['office_shift_id'] ?? null;
+
+		$shift = null;
+		if (!empty($office_shift_id)) {
+			$shift = $db->table('ci_office_shifts')->where('office_shift_id', $office_shift_id)->get()->getRowArray();
+		}
+		if (!$shift) {
+			$shift = $db->table('ci_office_shifts')->where('company_id', $company_id)->get()->getRowArray();
+		}
+		if (!$shift) {
+			$shift = $db->table('ci_office_shifts')->get()->getRowArray();
+		}
+		if (!$shift) {
+			return false;
+		}
+
+		// Normalisasi format datetime
+		$attendance_date = date('Y-m-d', strtotime($attendance_date));
+		$cin_full  = (strlen($clock_in)  <= 8) ? $attendance_date . ' ' . $clock_in  : $clock_in;
+		$cout_full = (strlen($clock_out) <= 8) ? $attendance_date . ' ' . $clock_out : $clock_out;
+
+		$cin_ts  = strtotime($cin_full);
+		$cout_ts = strtotime($cout_full);
+		if (!$cin_ts || !$cout_ts || $cout_ts <= $cin_ts) {
+			return false;
+		}
+
+		// Tentukan jam operasional berdasarkan hari
+		$day_name  = strtolower(date('l', strtotime($attendance_date))); // monday, tuesday, etc.
+		$in_field  = $day_name . '_in_time';
+		$out_field = $day_name . '_out_time';
+
+		$shift_in_raw  = $shift[$in_field]  ?? '';
+		$shift_out_raw = $shift[$out_field] ?? '';
+
+		$shift_in_str  = (!empty($shift_in_raw)  && $shift_in_raw  !== '00:00:00') ? substr($shift_in_raw, 0, 5)  : '';
+		$shift_out_str = (!empty($shift_out_raw) && $shift_out_raw !== '00:00:00') ? substr($shift_out_raw, 0, 5) : '';
+
+		$is_off_day = (empty($shift_in_str) || empty($shift_out_str));
+
+		$ot_seconds = 0;
+		$ot_start_str = '';
+		$ot_end_str   = '';
+		$reason = '';
+
+		if ($is_off_day) {
+			// Kasus A: Kerja di Hari Libur Shift (Off-Day / Non-working day)
+			$ot_seconds   = $cout_ts - $cin_ts;
+			$ot_start_str = date('Y-m-d H:i:s', $cin_ts);
+			$ot_end_str   = date('Y-m-d H:i:s', $cout_ts);
+			$reason       = 'Otomatis Lembur: Absensi di luar jam kerja operasional (Hari Libur Shift)';
+		} else {
+			// Kasus B: Hari Kerja Biasa — Cek apakah jam pulang melebihi jam operasional shift
+			$shift_out_ts = strtotime($attendance_date . ' ' . $shift_out_str . ':00');
+			if ($cout_ts > $shift_out_ts) {
+				$ot_seconds   = $cout_ts - $shift_out_ts;
+				$ot_start_str = date('Y-m-d H:i:s', $shift_out_ts);
+				$ot_end_str   = date('Y-m-d H:i:s', $cout_ts);
+				$reason       = 'Otomatis Lembur: Pulang melebihi jam operasional shift (' . $shift_out_str . ' - ' . date('H:i', $cout_ts) . ')';
+			}
+		}
+
+		// Batas minimal lembur: minimal 15 menit (900 detik)
+		if ($ot_seconds < 900) {
+			return false;
+		}
+
+		// Format jam lembur
+		$hours   = floor($ot_seconds / 3600);
+		$minutes = floor(($ot_seconds % 3600) / 60);
+		$total_hours_str = sprintf('%02d:%02d', $hours, $minutes);
+
+		// Cek apakah data pengajuan lembur untuk staff_id & tanggal ini sudah ada
+		$existing_ot = $db->table('ci_timesheet_request')
+			->where('staff_id', $staff_id)
+			->where('request_date', $attendance_date)
+			->get()->getRowArray();
+
+		if ($existing_ot) {
+			// Update hanya jika status masih Pending (is_approved = 0)
+			if ((int)$existing_ot['is_approved'] === 0) {
+				$db->table('ci_timesheet_request')
+					->where('time_request_id', $existing_ot['time_request_id'])
+					->update([
+						'clock_in'       => $ot_start_str,
+						'clock_out'      => $ot_end_str,
+						'total_hours'    => $total_hours_str,
+						'request_reason' => $reason,
+						'is_approved'    => 0, // PERLU ACC ADMIN
+					]);
+			}
+			return true;
+		} else {
+			// Insert data lembur baru ke ci_timesheet_request (is_approved = 0 -> Perlu ACC Admin)
+			$data_ot = [
+				'company_id'     => $company_id,
+				'staff_id'       => $staff_id,
+				'request_date'   => $attendance_date,
+				'request_month'  => date('Y-m', strtotime($attendance_date)),
+				'clock_in'       => $ot_start_str,
+				'clock_out'      => $ot_end_str,
+				'total_hours'    => $total_hours_str,
+				'overtime_amount'=> 0,
+				'request_reason' => $reason,
+				'is_approved'    => 0, // PERLU ACC ADMIN
+				'created_at'     => date('d-m-Y H:i:s')
+			];
+			$db->table('ci_timesheet_request')->insert($data_ot);
+			return true;
+		}
+	}
+}
+
+

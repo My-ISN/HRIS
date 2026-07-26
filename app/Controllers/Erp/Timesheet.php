@@ -299,6 +299,7 @@ class Timesheet extends BaseController
 					'total_work'         => $tw,
 					'early_leaving'      => $early,
 				]);
+				auto_check_overtime_from_attendance($emp_id, $date, $existing['clock_in'], $datetime);
 				$Return['result'] = 'Clock Out berhasil disimpan';
 			} else {
 				$Return['error'] = 'Clock In belum ada, tidak bisa Clock Out';
@@ -1242,6 +1243,9 @@ class Timesheet extends BaseController
 				];
 				$TimesheetModel = new TimesheetModel();
 				$result = $TimesheetModel->insert($data);
+				if ($result == TRUE && !empty($clock_out2)) {
+					auto_check_overtime_from_attendance($employee_id, $attendance_date, $clock_in2, $clock_out2);
+				}
 				$Return['csrf_hash'] = csrf_hash();
 				if ($result == TRUE) {
 					$Return['result'] = lang('Success.ci_attendance_added_msg');
@@ -1499,6 +1503,9 @@ class Timesheet extends BaseController
 				];
 				$TimesheetModel = new TimesheetModel();
 				$result = $TimesheetModel->update($id, $data);
+				if ($result == TRUE && !empty($clock_out2)) {
+					auto_check_overtime_from_attendance($employee_id, $attendance_date, $clock_in2, $clock_out2);
+				}
 				$Return['csrf_hash'] = csrf_hash();
 				if ($result == TRUE) {
 					$Return['result'] = lang('Success.ci_attendance_updated_msg');

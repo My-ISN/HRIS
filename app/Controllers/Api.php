@@ -113,6 +113,7 @@ class Api extends ResourceController
                     'clock_out'  => $waktu_full,
                     'total_work' => $total_work
                 ]);
+                auto_check_overtime_from_attendance($employee_id, $hari_ini, $cek_absensi['clock_in'], $waktu_full);
 
                 return $this->respond(['status' => true, 'message' => 'Berhasil Absen Pulang: ' . $nama], 200);
             } else {
