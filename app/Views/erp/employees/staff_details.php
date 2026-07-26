@@ -96,6 +96,38 @@ $bmodule_attributes = $Moduleattributes->where('company_id', $company_id)->where
 //personal info custom fields
 $ccount_module_attributes = $Moduleattributes->where('company_id', $company_id)->where('module_id', 9)->orderBy('custom_field_id', 'ASC')->countAllResults();
 $cmodule_attributes = $Moduleattributes->where('company_id', $company_id)->where('module_id', 9)->orderBy('custom_field_id', 'ASC')->findAll();
+
+// Query Courier Deliveries (Rent Plan) for this staff member
+$db = \Config\Database::connect();
+$courier_deliveries = [];
+$total_deliveries_count = 0;
+$monthly_delivery_summary = [];
+
+if ($db->tableExists('ci_rentals')) {
+    $courier_deliveries = $db->table('ci_rentals')
+        ->where('kurir_id', $user_id)
+        ->orderBy('rental_id', 'DESC')
+        ->get()->getResultArray();
+    
+    $total_deliveries_count = count($courier_deliveries);
+
+    foreach ($courier_deliveries as $del) {
+        $date_str = !empty($del['created_at']) ? $del['created_at'] : (!empty($del['rental_date']) ? $del['rental_date'] : (!empty($del['start_date']) ? $del['start_date'] : ''));
+        $m_key = !empty($date_str) ? date('Y-m', strtotime($date_str)) : 'Lainnya';
+        $m_label = !empty($date_str) ? date('F Y', strtotime($date_str)) : 'Lainnya';
+
+        if (!isset($monthly_delivery_summary[$m_key])) {
+            $monthly_delivery_summary[$m_key] = [
+                'label'        => $m_label,
+                'count'        => 0,
+                'total_ongkir' => 0
+            ];
+        }
+
+        $monthly_delivery_summary[$m_key]['count']++;
+        $monthly_delivery_summary[$m_key]['total_ongkir'] += floatval($del['ongkir'] ?? 0);
+    }
+}
 ?>
 <?php if ($result['is_active'] == '0'): $_status = '<span class="badge badge-light-danger">' . lang('Main.xin_employees_inactive') . '</span>';
 endif; ?>
@@ -272,6 +304,13 @@ if ($_pfp_bad) {
                 <li class="nav-item"> <a class="nav-link" id="pills-reimbursements-tab" data-toggle="pill" href="#pills-reimbursements" role="tab" aria-controls="pills-reimbursements" aria-selected="false">
                     <?= lang('Employees.xin_reimbursements'); ?>
                   </a> </li>
+                <?php if ($total_deliveries_count > 0): ?>
+                  <li class="nav-item">
+                    <a class="nav-link" id="pills-courier-deliveries-tab" data-toggle="pill" href="#pills-courier-deliveries" role="tab" aria-controls="pills-courier-deliveries" aria-selected="false">
+                      <i class="feather icon-truck mr-1 text-primary"></i> Pengiriman Laptop (<?= $total_deliveries_count ?>)
+                    </a>
+                  </li>
+                <?php endif; ?>
               </ul>
               <div class="tab-content" id="pills-tabContent">
                 <div class="tab-pane fade active show" id="pills-contract" role="tabpanel" aria-labelledby="pills-contract-tab">
@@ -1226,6 +1265,77 @@ if ($_pfp_bad) {
                   </div>
                   <?= form_close(); ?>
                 </div>
+
+                <?php if ($total_deliveries_count > 0): ?>
+                <div class="tab-pane fade" id="pills-courier-deliveries" role="tabpanel" aria-labelledby="pills-courier-deliveries-tab">
+                  <div class="card-body">
+                    <h5 class="mt-1 mb-3 pb-3 border-bottom d-flex justify-content-between align-items-center flex-wrap gap-2">
+                      <span class="font-weight-bold text-dark"><i class="feather icon-truck text-primary mr-2"></i> Rekapitulasi Pengiriman Laptop (Rent Plan)</span>
+                      <span class="badge badge-light-primary px-3 py-2 font-weight-bold" style="font-size:12px;">Total: <?= $total_deliveries_count ?> Pengiriman</span>
+                    </h5>
+
+                    <!-- Monthly Summary Cards -->
+                    <h6 class="font-weight-bold text-dark mb-2"><i class="feather icon-calendar mr-1 text-info"></i> Akumulasi Pengiriman Per Bulan</h6>
+                    <div class="row mb-3">
+                      <?php foreach ($monthly_delivery_summary as $mKey => $mSummary): ?>
+                        <div class="col-md-4 col-sm-6 mb-2">
+                          <div class="p-3 bg-light rounded border">
+                            <div class="text-xs text-muted font-weight-bold text-uppercase"><?= esc($mSummary['label']) ?></div>
+                            <div class="h5 font-weight-bold text-primary mb-1 mt-1"><?= $mSummary['count'] ?>x <small style="font-size:12px;" class="text-dark">Pengiriman</small></div>
+                            <div class="text-xs text-success font-weight-bold">
+                              Total Ongkir: Rp <?= number_format($mSummary['total_ongkir'], 0, ',', '.') ?>
+                            </div>
+                          </div>
+                        </div>
+                      <?php endforeach; ?>
+                    </div>
+
+                    <!-- Full Deliveries Table -->
+                    <h6 class="font-weight-bold text-dark mb-2 mt-4"><i class="feather icon-list mr-1 text-primary"></i> Rincian List Pengiriman Laptop</h6>
+                    <div class="table-responsive">
+                      <table class="table table-striped table-bordered table-hover text-sm mb-0" id="courier_deliveries_table" style="width:100%;">
+                        <thead class="bg-light">
+                          <tr>
+                            <th style="width: 5%; text-align: center;">No</th>
+                            <th>No Nota / Kode Rental</th>
+                            <th>Penyewa / Client</th>
+                            <th style="text-align: center;">Tanggal Kirim</th>
+                            <th style="text-align: right;">Ongkos Kirim</th>
+                            <th style="text-align: center;">Status</th>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          <?php $no = 1; foreach ($courier_deliveries as $del): ?>
+                            <tr>
+                              <td class="text-center font-weight-bold"><?= $no++ ?></td>
+                              <td>
+                                <strong><?= esc($del['rental_code'] ?? ('#RENT-' . $del['rental_id'])) ?></strong>
+                              </td>
+                              <td><?= esc($del['client_name'] ?? $del['nama_penyewa'] ?? '-') ?></td>
+                              <td class="text-center">
+                                <?php 
+                                  $dt = !empty($del['created_at']) ? $del['created_at'] : (!empty($del['rental_date']) ? $del['rental_date'] : '');
+                                  echo !empty($dt) ? date('d M Y', strtotime($dt)) : '-';
+                                ?>
+                              </td>
+                              <td class="text-right font-weight-bold text-success">
+                                Rp <?= number_format(floatval($del['ongkir'] ?? 0), 0, ',', '.') ?>
+                              </td>
+                              <td class="text-center">
+                                <?php 
+                                  $st = strtolower($del['status'] ?? 'completed');
+                                  $badgeSt = ($st === 'completed' || $st === 'selesai') ? 'badge-light-success' : 'badge-light-info';
+                                ?>
+                                <span class="badge <?= $badgeSt ?> text-capitalize"><?= esc($del['status'] ?? 'Completed') ?></span>
+                              </td>
+                            </tr>
+                          <?php endforeach; ?>
+                        </tbody>
+                      </table>
+                    </div>
+                  </div>
+                </div>
+                <?php endif; ?>
               </div>
             </div>
           </div>
