@@ -667,8 +667,9 @@ if ($expUserId === false && !$isAdmin) {
         } else {
             // Sedang menunggu jawaban
             $jawaban = trim(strtolower($text));
-            $isPribadi = (strpos($jawaban, 'pribadi') !== false || $jawaban === '1' || strpos($jawaban, 'perorangan') !== false || strpos($jawaban, 'sendiri') !== false);
-            $isPerusahaan = (strpos($jawaban, 'perusahaan') !== false || $jawaban === '2' || strpos($jawaban, 'kantor') !== false || strpos($jawaban, 'bisnis') !== false || strpos($jawaban, 'company') !== false || strpos($jawaban, 'instansi') !== false || strpos($jawaban, 'pt') !== false || strpos($jawaban, 'cv') !== false);
+            $isPribadi = (strpos($jawaban, 'pribadi') !== false || $jawaban === '1' || strpos($jawaban, 'perorangan') !== false || strpos($jawaban, 'sendiri') !== false || strpos($jawaban, 'personal') !== false);
+            // Catatan: 'pt' dan 'cv' dihapus karena terlalu pendek dan bisa false-positive (e.g. 'laptop' mengandung 'pt')
+            $isPerusahaan = (!$isPribadi) && (strpos($jawaban, 'perusahaan') !== false || $jawaban === '2' || strpos($jawaban, 'kantor') !== false || strpos($jawaban, 'bisnis') !== false || strpos($jawaban, 'company') !== false || strpos($jawaban, 'instansi') !== false || strpos($jawaban, 'korporat') !== false);
 
             if ($isPribadi) {
                 // Pilih Pribadi -> Simpan sewa_type dan hapus waiting status
@@ -706,7 +707,18 @@ if ($expUserId === false && !$isAdmin) {
         }
     } else {
         // Jika sudah ada pilihan sewa_type = perusahaan, arahkan ulang jika mereka chat lagi
+        // Tapi jika client mengetik 'pribadi', izinkan mereka ganti ke pribadi
         if ($sewaType === 'perusahaan') {
+            $jawabanCek = trim(strtolower($text));
+            $inginGantiPribadi = (strpos($jawabanCek, 'pribadi') !== false || $jawabanCek === '1' || strpos($jawabanCek, 'perorangan') !== false || strpos($jawabanCek, 'personal') !== false || strpos($jawabanCek, 'sendiri') !== false);
+            if ($inginGantiPribadi) {
+                // Client mau ganti ke pribadi
+                expSavePending($pdo, $phone, 'pribadi', 'sewa_type');
+                $replyMsg = "Baik kak, kami ubah ke sewa Pribadi ya. Ada yang bisa kami bantu? Silakan tanya spek laptop, harga sewa, atau mau langsung booking? 😊";
+                sendWA($phone, $replyMsg, $token, $url);
+                saveHistory($pdo, $phone, 'assistant', $replyMsg);
+                http_response_code(200); exit('OK');
+            }
             $replyMsg = "Kak, untuk penyewaan *Perusahaan/Kantor*, silakan langsung hubungi admin kami di WhatsApp berikut ya:\n\n👉 https://wa.me/62895384314416 (0895-3843-14416) 🙏😊";
             sendWA($phone, $replyMsg, $token, $url);
             saveHistory($pdo, $phone, 'assistant', $replyMsg);
