@@ -213,7 +213,7 @@ class Invoices extends BaseController
 		$session = \Config\Services::session();
 		$SystemModel = new SystemModel();
 		$UsersModel = new UsersModel();
-		//$SuperroleModel = new SuperroleModel();
+		$ProjectsModel = new ProjectsModel();
 		$usession = $session->get('sup_username');
 		$xin_system = $SystemModel->where('setting_id', 1)->first();
 		$user_info = $UsersModel->where('user_id', $usession['sup_user_id'])->first();
@@ -231,9 +231,18 @@ class Invoices extends BaseController
 				return redirect()->to(site_url('erp/desk'));
 			}
 		}
-		$data['title'] = lang('Invoices.xin_create_new_invoices') . ' | ' . $xin_system['application_name'];
+
+		if ($user_info['user_type'] == 'staff') {
+			$company_id = $user_info['company_id'];
+		} else {
+			$company_id = $usession['sup_user_id'];
+		}
+
+		$data['title'] = 'Manual Invoice | ' . $xin_system['application_name'];
 		$data['path_url'] = 'create_invoice';
-		$data['breadcrumbs'] = lang('Invoices.xin_create_new_invoices');
+		$data['breadcrumbs'] = 'Manual Invoice';
+		$data['clients'] = $UsersModel->where('user_type', 'customer')->orderBy('first_name', 'ASC')->findAll();
+		$data['projects'] = $ProjectsModel->where('company_id', $company_id)->orderBy('project_id', 'ASC')->findAll();
 
 		$data['subview'] = view('erp/invoices/create_invoice', $data);
 		return view('erp/layout/layout_main', $data); //page load
@@ -694,12 +703,6 @@ class Invoices extends BaseController
 						'required' => lang('Main.xin_error_field_text')
 					]
 				],
-				'project' => [
-					'rules'  => 'required',
-					'errors' => [
-						'required' => lang('Main.xin_error_field_text')
-					]
-				],
 				'invoice_date' => [
 					'rules'  => 'required',
 					'errors' => [
@@ -716,7 +719,6 @@ class Invoices extends BaseController
 			if (!$this->validate($rules)) {
 				$ruleErrors = [
 					"invoice_number" => $validation->getError('invoice_number'),
-					"project" => $validation->getError('project'),
 					"invoice_date" => $validation->getError('invoice_date'),
 					"invoice_due_date" => $validation->getError('invoice_due_date')
 				];
@@ -728,28 +730,29 @@ class Invoices extends BaseController
 				}
 			} else {
 				$invoice_number = $this->request->getPost('invoice_number', FILTER_SANITIZE_STRING);
-				$project_id = $this->request->getPost('project', FILTER_SANITIZE_STRING);
+				$project_id = (int)$this->request->getPost('project', FILTER_SANITIZE_STRING);
+				$post_client_id = (int)$this->request->getPost('client_id', FILTER_SANITIZE_STRING);
 				$invoice_date = $this->request->getPost('invoice_date', FILTER_SANITIZE_STRING);
 				$invoice_due_date = $this->request->getPost('invoice_due_date', FILTER_SANITIZE_STRING);
-				$j = 0;
-				foreach ($this->request->getPost('item_name', FILTER_SANITIZE_STRING) as $items) {
-					$item_name = $this->request->getPost('item_name', FILTER_SANITIZE_STRING);
-					$iname = $item_name[$j];
-					// item qty
-					$qty = $this->request->getPost('qty_hrs', FILTER_SANITIZE_STRING);
-					$qtyhrs = $qty[$j];
-					// item price
-					$unit_price = $this->request->getPost('unit_price', FILTER_SANITIZE_STRING);
-					$price = $unit_price[$j];
 
-					if ($iname === '') {
-						$Return['error'] = lang('Success.xin_item_field_field_error');
-					} else if ($qty === '') {
-						$Return['error'] = lang('Success.xin_qty_field_error');
-					} else if ($price === '' || $price === 0) {
-						$Return['error'] = $j . ' ' . lang('Success.xin_price_field_error');
+				$item_names = $this->request->getPost('item_name', FILTER_SANITIZE_STRING);
+				if (!empty($item_names) && is_array($item_names)) {
+					$j = 0;
+					foreach ($item_names as $iname) {
+						$qty = $this->request->getPost('qty_hrs', FILTER_SANITIZE_STRING);
+						$qtyhrs = isset($qty[$j]) ? $qty[$j] : 1;
+						$unit_price = $this->request->getPost('unit_price', FILTER_SANITIZE_STRING);
+						$price = isset($unit_price[$j]) ? $unit_price[$j] : 0;
+
+						if ($iname === '') {
+							$Return['error'] = lang('Success.xin_item_field_field_error');
+						} else if ($qtyhrs === '') {
+							$Return['error'] = lang('Success.xin_qty_field_error');
+						} else if ($price === '' || $price == 0) {
+							$Return['error'] = ($j + 1) . ' ' . lang('Success.xin_price_field_error');
+						}
+						$j++;
 					}
-					$j++;
 				}
 				if ($Return['error'] != '') {
 					$this->output($Return);
@@ -771,62 +774,68 @@ class Invoices extends BaseController
 				} else {
 					$company_id = $usession['sup_user_id'];
 				}
-				$_project = $ProjectsModel->where('company_id', $company_id)->where('project_id', $project_id)->first();
-				$_client = $UsersModel->where('user_id', $_project['client_id'])->where('user_type', 'customer')->first();
+
+				$final_client_id = 0;
+				if (!empty($post_client_id)) {
+					$final_client_id = $post_client_id;
+				} else if (!empty($project_id)) {
+					$_project = $ProjectsModel->where('company_id', $company_id)->where('project_id', $project_id)->first();
+					if ($_project && !empty($_project['client_id'])) {
+						$final_client_id = $_project['client_id'];
+					}
+				}
+
 				// invoice month
 				$dd1 = explode('-', $invoice_date);
-				$inv_mnth = $dd1[0] . '-' . $dd1[1];
+				$inv_mnth = isset($dd1[1]) ? $dd1[0] . '-' . $dd1[1] : date('Y-m');
 				$data = [
-					'invoice_number'  => $invoice_number,
-					'company_id' => $company_id,
-					'client_id' => $_client['user_id'],
-					'project_id'  => $project_id,
-					'invoice_month'  => $inv_mnth,
-					'invoice_date'  => $invoice_date,
-					'invoice_due_date'  => $invoice_due_date,
-					'sub_total_amount'  => $items_sub_total,
-					'discount_type'  => $discount_type,
+					'invoice_number'   => $invoice_number,
+					'company_id'       => $company_id,
+					'client_id'        => $final_client_id,
+					'project_id'       => $project_id,
+					'invoice_month'    => $inv_mnth,
+					'invoice_date'     => $invoice_date,
+					'invoice_due_date' => $invoice_due_date,
+					'sub_total_amount' => $items_sub_total,
+					'discount_type'    => $discount_type,
 					'discount_figure'  => $discount_figure,
-					'total_tax'  => $tax_rate,
-					'tax_type'  => $tax_type,
-					'total_discount'  => $discount_amount,
-					'grand_total'  => $fgrand_total,
-					'status'  => 0,
-					'payment_method'  => 0,
-					'invoice_note'  => $invoice_note,
-					'created_at' => date('d-m-Y h:i:s')
+					'total_tax'        => $tax_rate,
+					'tax_type'         => $tax_type,
+					'total_discount'   => $discount_amount,
+					'grand_total'      => $fgrand_total,
+					'status'           => 0,
+					'payment_method'   => 0,
+					'invoice_note'     => $invoice_note,
+					'created_at'       => date('d-m-Y H:i:s')
 				];
 				$InvoicesModel = new InvoicesModel();
 				$result = $InvoicesModel->insert($data);
 				$invoice_id = $InvoicesModel->insertID();
 				$Return['csrf_hash'] = csrf_hash();
 				if ($result == TRUE) {
-					$key = 0;
-					foreach ($this->request->getPost('item_name', FILTER_SANITIZE_STRING) as $items) {
+					if (!empty($item_names) && is_array($item_names)) {
+						$key = 0;
+						foreach ($item_names as $iname) {
+							$qty = $this->request->getPost('qty_hrs', FILTER_SANITIZE_STRING);
+							$qtyhrs = isset($qty[$key]) ? $qty[$key] : 1;
+							$unit_price = $this->request->getPost('unit_price', FILTER_SANITIZE_STRING);
+							$price = isset($unit_price[$key]) ? $unit_price[$key] : 0;
+							$sub_total_item = $this->request->getPost('sub_total_item', FILTER_SANITIZE_STRING);
+							$item_sub_total = isset($sub_total_item[$key]) ? $sub_total_item[$key] : ($qtyhrs * $price);
 
-						/* get items info */
-						// item name
-						$item_name = $this->request->getPost('item_name', FILTER_SANITIZE_STRING);
-						$iname = $item_name[$key];
-						// item qty
-						$qty = $this->request->getPost('qty_hrs', FILTER_SANITIZE_STRING);
-						$qtyhrs = $qty[$key];
-						// item price
-						$unit_price = $this->request->getPost('unit_price', FILTER_SANITIZE_STRING);
-						$price = $unit_price[$key];
-						// item sub_total
-						$sub_total_item = $this->request->getPost('sub_total_item', FILTER_SANITIZE_STRING);
-						$item_sub_total = $sub_total_item[$key];
-						// add values  
-						$data2 = array(
-							'invoice_id' => $invoice_id,
-							'project_id' => $project_id,
-							'item_name' => $iname,
-							'created_at' => date('d-m-Y H:i:s')
-						);
-						$InvoiceitemsModel = new InvoiceitemsModel();
-						$InvoiceitemsModel->insert($data2);
-						$key++;
+							$data2 = array(
+								'invoice_id'      => $invoice_id,
+								'project_id'      => $project_id,
+								'item_name'       => $iname,
+								'item_qty'        => $qtyhrs,
+								'item_unit_price' => $price,
+								'item_sub_total'  => $item_sub_total,
+								'created_at'      => date('d-m-Y H:i:s')
+							);
+							$InvoiceitemsModel = new InvoiceitemsModel();
+							$InvoiceitemsModel->insert($data2);
+							$key++;
+						}
 					}
 					$Return['result'] = lang('Success.ci_invoice_created__msg');
 				} else {
@@ -921,44 +930,36 @@ class Invoices extends BaseController
 				$invoice_date = $this->request->getPost('invoice_date', FILTER_SANITIZE_STRING);
 				$invoice_due_date = $this->request->getPost('invoice_due_date', FILTER_SANITIZE_STRING);
 				$j = 0;
-				foreach ($this->request->getPost('eitem_name', FILTER_SANITIZE_STRING) as $eitem_id => $key_val) {
-					$item_name = $this->request->getPost('eitem_name', FILTER_SANITIZE_STRING);
-					$iname = $item_name[$eitem_id];
-					// item qty
-					$qty = $this->request->getPost('eqty_hrs', FILTER_SANITIZE_STRING);
-					$qtyhrs = $qty[$eitem_id];
-					// item price
-					$unit_price = $this->request->getPost('eunit_price', FILTER_SANITIZE_STRING);
-					$price = $unit_price[$eitem_id];
+				// Update existing invoice items
+				$eitem_names = $this->request->getPost('eitem_name', FILTER_SANITIZE_STRING);
+				if (!empty($eitem_names) && is_array($eitem_names)) {
+					$j = 0;
+					foreach ($eitem_names as $eitem_id => $key_val) {
+						$iname = $eitem_names[$eitem_id];
+						$qty = $this->request->getPost('eqty_hrs', FILTER_SANITIZE_STRING);
+						$qtyhrs = isset($qty[$eitem_id]) ? $qty[$eitem_id] : 1;
+						$unit_price = $this->request->getPost('eunit_price', FILTER_SANITIZE_STRING);
+						$price = isset($unit_price[$eitem_id]) ? $unit_price[$eitem_id] : 0;
+						$sub_total_item = $this->request->getPost('esub_total_item', FILTER_SANITIZE_STRING);
+						$item_sub_total = isset($sub_total_item[$eitem_id]) ? $sub_total_item[$eitem_id] : ($qtyhrs * $price);
 
-					if ($iname === '') {
-						$Return['error'] = lang('Success.xin_item_field_field_error');
-					} else if ($qty === '') {
-						$Return['error'] = lang('Success.xin_qty_field_error');
-					} else if ($price === '' || $price === 0) {
-						$Return['error'] = $j . " " . lang('Success.xin_price_field_error');
+						if ($iname === '') {
+							$Return['error'] = lang('Success.xin_item_field_field_error');
+						} else if ($qtyhrs === '') {
+							$Return['error'] = lang('Success.xin_qty_field_error');
+						}
+
+						$data2 = array(
+							'item_name'       => $iname,
+							'item_qty'        => $qtyhrs,
+							'item_unit_price' => $price,
+							'item_sub_total'  => $item_sub_total,
+						);
+						$InvoiceitemsModel = new InvoiceitemsModel();
+						$InvoiceitemsModel->update($eitem_id, $data2);
+
+						$j++;
 					}
-					// item name
-					$item_name = $this->request->getPost('eitem_name', FILTER_SANITIZE_STRING);
-					$iname = $item_name[$eitem_id];
-					// item qty
-					$qty = $this->request->getPost('eqty_hrs', FILTER_SANITIZE_STRING);
-					$qtyhrs = $qty[$eitem_id];
-					// item price
-					$unit_price = $this->request->getPost('eunit_price', FILTER_SANITIZE_STRING);
-					$price = $unit_price[$eitem_id];
-					// item sub_total
-					$sub_total_item = $this->request->getPost('esub_total_item', FILTER_SANITIZE_STRING);
-					$item_sub_total = $sub_total_item[$eitem_id];
-
-					// add values  
-					$data2 = array(
-						'item_name' => $iname,
-					);
-					$InvoiceitemsModel = new InvoiceitemsModel();
-					$InvoiceitemsModel->update($eitem_id, $data2);
-
-					$j++;
 				}
 				if ($Return['error'] != '') {
 					$this->output($Return);
@@ -968,19 +969,13 @@ class Invoices extends BaseController
 					foreach ($this->request->getPost('item_name') as $items) {
 						$item_name = $this->request->getPost('item_name', FILTER_SANITIZE_STRING);
 						$iname = $item_name[$k];
-						// item qty
 						$qty = $this->request->getPost('qty_hrs', FILTER_SANITIZE_STRING);
-						$qtyhrs = $qty[$k];
-						// item price
+						$qtyhrs = isset($qty[$k]) ? $qty[$k] : 1;
 						$unit_price = $this->request->getPost('unit_price', FILTER_SANITIZE_STRING);
-						$price = $unit_price[$k];
+						$price = isset($unit_price[$k]) ? $unit_price[$k] : 0;
 
 						if ($iname === '') {
 							$Return['error'] = lang('Success.xin_item_field_field_error');
-						} else if ($qty === '') {
-							$Return['error'] = lang('Success.xin_qty_field_error');
-						} else if ($price === '' || $price === 0) {
-							$Return['error'] = $k . " " . lang('Success.xin_price_field_error');
 						}
 						$k++;
 					}
@@ -1007,31 +1002,42 @@ class Invoices extends BaseController
 				} else {
 					$company_id = $usession['sup_user_id'];
 				}
-				$_project = $ProjectsModel->where('company_id', $company_id)->where('project_id', $project_id)->first();
-				$_client = $UsersModel->where('user_id', $_project['client_id'])->where('user_type', 'customer')->first();
+
+				$project_id = (int)$this->request->getPost('project', FILTER_SANITIZE_STRING);
+				$post_client_id = (int)$this->request->getPost('client_id', FILTER_SANITIZE_STRING);
+
+				$final_client_id = 0;
+				if (!empty($post_client_id)) {
+					$final_client_id = $post_client_id;
+				} else if (!empty($project_id)) {
+					$_project = $ProjectsModel->where('company_id', $company_id)->where('project_id', $project_id)->first();
+					if ($_project && !empty($_project['client_id'])) {
+						$final_client_id = $_project['client_id'];
+					}
+				}
+
 				// invoice month
 				$dd1 = explode('-', $invoice_date);
-				$inv_mnth = $dd1[0] . '-' . $dd1[1];
+				$inv_mnth = isset($dd1[1]) ? $dd1[0] . '-' . $dd1[1] : date('Y-m');
 				$data = [
-					'invoice_number'  => $invoice_number,
-					'company_id' => $company_id,
-					'client_id' => $_client['user_id'],
-					'project_id'  => $project_id,
-					'invoice_month'  => $inv_mnth,
-					'invoice_date'  => $invoice_date,
-					'invoice_due_date'  => $invoice_due_date,
-					'sub_total_amount'  => $items_sub_total,
-					'discount_type'  => $discount_type,
+					'invoice_number'   => $invoice_number,
+					'company_id'       => $company_id,
+					'client_id'        => $final_client_id,
+					'project_id'       => $project_id,
+					'invoice_month'    => $inv_mnth,
+					'invoice_date'     => $invoice_date,
+					'invoice_due_date' => $invoice_due_date,
+					'sub_total_amount' => $items_sub_total,
+					'discount_type'    => $discount_type,
 					'discount_figure'  => $discount_figure,
-					'total_tax'  => $tax_rate,
-					'tax_type'  => $tax_type,
-					'total_discount'  => $discount_amount,
-					'grand_total'  => $fgrand_total,
-					'invoice_note'  => $invoice_note,
+					'total_tax'        => $tax_rate,
+					'tax_type'         => $tax_type,
+					'total_discount'   => $discount_amount,
+					'grand_total'      => $fgrand_total,
+					'invoice_note'     => $invoice_note,
 				];
 				$InvoicesModel = new InvoicesModel();
 				$result = $InvoicesModel->update($id, $data);
-				//$invoice_id = $InvoicesModel->insertID();
 				$Return['csrf_hash'] = csrf_hash();
 				if ($result == TRUE) {
 					if ($this->request->getPost('item_name')) {
@@ -1039,24 +1045,23 @@ class Invoices extends BaseController
 						foreach ($this->request->getPost('item_name', FILTER_SANITIZE_STRING) as $items) {
 
 							/* get items info */
-							// item name
 							$item_name = $this->request->getPost('item_name', FILTER_SANITIZE_STRING);
 							$iname = $item_name[$ik];
-							// item qty
 							$qty = $this->request->getPost('qty_hrs', FILTER_SANITIZE_STRING);
-							$qtyhrs = $qty[$ik];
-							// item price
+							$qtyhrs = isset($qty[$ik]) ? $qty[$ik] : 1;
 							$unit_price = $this->request->getPost('unit_price', FILTER_SANITIZE_STRING);
-							$price = $unit_price[$ik];
-							// item sub_total
+							$price = isset($unit_price[$ik]) ? $unit_price[$ik] : 0;
 							$sub_total_item = $this->request->getPost('sub_total_item', FILTER_SANITIZE_STRING);
-							$item_sub_total = $sub_total_item[$ik];
+							$item_sub_total = isset($sub_total_item[$ik]) ? $sub_total_item[$ik] : ($qtyhrs * $price);
 							// add values  
 							$data3 = array(
-								'invoice_id' => $id,
-								'project_id' => $project_id,
-								'item_name' => $iname,
-								'created_at' => date('d-m-Y H:i:s')
+								'invoice_id'      => $id,
+								'project_id'      => $project_id,
+								'item_name'       => $iname,
+								'item_qty'        => $qtyhrs,
+								'item_unit_price' => $price,
+								'item_sub_total'  => $item_sub_total,
+								'created_at'      => date('d-m-Y H:i:s')
 							);
 							$InvoiceitemsModel = new InvoiceitemsModel();
 							$InvoiceitemsModel->insert($data3);

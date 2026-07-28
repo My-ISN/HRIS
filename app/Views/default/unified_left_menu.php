@@ -680,11 +680,37 @@ if ($is_company) {
     </li>
   <?php } ?>
 
-  <!-- 19. Invoices -->
+  <!-- 19. Invoices (Dropdown) -->
   <?php if ($is_company || $has_access('invoice2')) { ?>
-    <li class="pc-item"><a href="<?= site_url('erp/invoices-list'); ?>" class="pc-link "><span class="pc-micon"><i data-feather="file-text" style="color:#FF7043"></i></span><span class="pc-mtext">
-          <?= lang('Dashboard.xin_invoices_title'); ?>
-        </span></a></li>
+    <li class="pc-item pc-hasmenu <?php if (isset($path_url) && in_array($path_url, ['invoices', 'create_invoice', 'invoice_project_payments', 'invoice_client_payments'])) echo 'pc-trigger active'; ?>">
+      <a href="#" class="pc-link sidenav-toggle">
+        <span class="pc-micon"><i data-feather="file-text" style="color:#FF7043"></i></span>
+        <span class="pc-mtext"><?= lang('Dashboard.xin_invoices_title'); ?></span>
+        <span class="pc-arrow"><i data-feather="chevron-right"></i></span>
+      </a>
+      <ul class="pc-submenu">
+        <li class="pc-item <?php if (isset($path_url) && $path_url === 'invoices') echo 'active'; ?>">
+          <a class="pc-link" href="<?= site_url('erp/invoices-list'); ?>">
+            <span class="pc-micon"><i data-feather="list" style="color:#FF7043"></i></span>
+            <span class="pc-mtext">Daftar Invoice</span>
+          </a>
+        </li>
+        <li class="pc-item <?php if (isset($path_url) && $path_url === 'create_invoice') echo 'active'; ?>">
+          <a class="pc-link" href="<?= site_url('erp/create-new-invoice'); ?>">
+            <span class="pc-micon"><i data-feather="file-plus" style="color:#10B981"></i></span>
+            <span class="pc-mtext">Manual Invoice</span>
+          </a>
+        </li>
+        <?php if ($is_company || $has_access('invoice_payments')) { ?>
+          <li class="pc-item <?php if (isset($path_url) && $path_url === 'invoice_project_payments') echo 'active'; ?>">
+            <a class="pc-link" href="<?= site_url('erp/invoice-payments-list'); ?>">
+              <span class="pc-micon"><i data-feather="credit-card" style="color:#3B82F6"></i></span>
+              <span class="pc-mtext"><?= lang('Dashboard.xin_acc_invoice_payments'); ?></span>
+            </a>
+          </li>
+        <?php } ?>
+      </ul>
+    </li>
   <?php } ?>
 
   <!-- 20. Estimates -->

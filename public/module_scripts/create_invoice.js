@@ -142,6 +142,27 @@ jQuery(document).on('click','.remove-invoice-item', function () {
 	});
 });
 $(document).ready(function() {	
+	$('#add-invoice-item').click(function () {
+		var item_html = '<div class="row item-row mb-2">' +
+			'<div class="form-group mb-1 col-sm-12 col-md-5">' +
+				'<input type="text" class="form-control item_name" name="item_name[]" placeholder="Item Name / Nama Jasa">' +
+			'</div>' +
+			'<div class="form-group mb-1 col-sm-12 col-md-2">' +
+				'<input type="text" class="form-control qty_hrs" name="qty_hrs[]" value="1">' +
+			'</div>' +
+			'<div class="skin skin-flat form-group mb-1 col-sm-12 col-md-2">' +
+				'<input class="form-control unit_price" type="text" name="unit_price[]" value="0" />' +
+			'</div>' +
+			'<div class="form-group mb-1 col-sm-12 col-md-2">' +
+				'<input type="text" class="form-control sub-total-item" readonly="readonly" name="sub_total_item[]" value="0" />' +
+			'</div>' +
+			'<div class="form-group col-sm-12 col-md-1 text-xs-center mt-2">' +
+				'<button type="button" class="btn icon-btn btn-sm btn-outline-danger waves-effect waves-light remove-invoice-item"> <span class="fa fa-trash"></span></button>' +
+			'</div>' +
+		'</div>';
+		$('#item-list').append(item_html).fadeIn(500);
+	});
+
 	/* create an invoice */
 	$("#xin-form").submit(function(e){
 	/*Form Submit*/

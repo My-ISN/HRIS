@@ -40,7 +40,7 @@ $xin_system = erp_company_settings();
   <div class="col-md-12">
     <div class="card">
       <div class="card-header with-elements"> <span class="card-header-title mr-2"><strong>
-        <?= lang('Invoices.xin_create_new_invoices');?>
+        Manual Invoice (Jasa, Projek, DLL)
         </strong></span> </div>
       <div class="card-body" aria-expanded="true" style="">
         <div class="row m-b-1">
@@ -54,7 +54,7 @@ $xin_system = erp_company_settings();
                 <div class="row">
                   <div class="col-md-3">
                     <div class="form-group">
-                      <label for="invoice_date">
+                      <label for="invoice_number">
                         <?= lang('Invoices.xin_invoice_number');?> <span class="text-danger">*</span>
                       </label>
                       <div class="input-group">
@@ -65,34 +65,52 @@ $xin_system = erp_company_settings();
                   </div>
                   <div class="col-md-3">
                     <div class="form-group">
-                      <label for="project">
-                        <?= lang('Invoices.xin_rent_transaction');?> <span class="text-danger">*</span>
+                      <label for="client_id">
+                        Pelanggan / Client <span class="text-danger">*</span>
                       </label>
-                      <select class="form-control" name="project" data-plugin="select_hrm" data-placeholder="<?= lang('Projects.xin_project');?>">
-                        <?php foreach($rentals as $rental) {?>
-                        <option value="<?php echo $rental['rental_id']?>"><?php echo $rental['invoice_number']?></option>
-                        <?php } ?>
+                      <select class="form-control" name="client_id" data-plugin="select_hrm" data-placeholder="Pilih Pelanggan / Client">
+                        <option value="">-- Pilih Client --</option>
+                        <?php if (isset($clients) && !empty($clients)): ?>
+                          <?php foreach($clients as $client) {?>
+                          <option value="<?php echo $client['user_id']?>"><?php echo $client['first_name'].' '.$client['last_name']?></option>
+                          <?php } ?>
+                        <?php endif; ?>
                       </select>
                     </div>
                   </div>
-                  <div class="col-md-3">
+                  <div class="col-md-2">
+                    <div class="form-group">
+                      <label for="project">
+                        Projek (Opsional)
+                      </label>
+                      <select class="form-control" name="project" data-plugin="select_hrm" data-placeholder="Pilih Projek">
+                        <option value="0">Tanpa Projek (Jasa/Manual)</option>
+                        <?php if (isset($projects) && !empty($projects)): ?>
+                          <?php foreach($projects as $project) {?>
+                          <option value="<?php echo $project['project_id']?>"><?php echo $project['title']?></option>
+                          <?php } ?>
+                        <?php endif; ?>
+                      </select>
+                    </div>
+                  </div>
+                  <div class="col-md-2">
                     <div class="form-group">
                       <label for="invoice_date">
                         <?= lang('Invoices.xin_invoice_date');?> <span class="text-danger">*</span>
                       </label>
                       <div class="input-group">
-                        <input class="form-control date" placeholder="<?= lang('Invoices.xin_invoice_date');?>" name="invoice_date" type="text" value="">
+                        <input class="form-control date" placeholder="<?= lang('Invoices.xin_invoice_date');?>" name="invoice_date" type="text" value="<?= date('Y-m-d'); ?>">
                         <div class="input-group-append"><span class="input-group-text"><i class="fas fa-calendar-alt"></i></span></div>
                       </div>
                     </div>
                   </div>
-                  <div class="col-md-3">
+                  <div class="col-md-2">
                     <div class="form-group">
                       <label for="invoice_due_date">
                         <?= lang('Invoices.xin_invoice_due_date');?> <span class="text-danger">*</span>
                       </label>
                       <div class="input-group">
-                        <input class="form-control date" placeholder="<?= lang('Invoices.xin_invoice_due_date');?>" name="invoice_due_date" type="text" value="">
+                        <input class="form-control date" placeholder="<?= lang('Invoices.xin_invoice_due_date');?>" name="invoice_due_date" type="text" value="<?= date('Y-m-d', strtotime('+7 days')); ?>">
                         <div class="input-group-append"><span class="input-group-text"><i class="fas fa-calendar-alt"></i></span></div>
                       </div>
                     </div>
