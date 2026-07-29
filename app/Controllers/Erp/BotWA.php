@@ -1395,6 +1395,13 @@ $system .= "\n\nPENTING: Jika ada pelanggan dari PERUSAHAAN yang meminta komisi 
 // Aturan ganti jaminan sewa
 $system .= "\n\nPENTING: Jika ada pelanggan yang ingin mengganti jaminan/dokumen jaminan yang sudah diserahkan, informasikan bahwa penggantian BISA dilakukan, tetapi harus ditukar dengan dokumen jaminan lain yang sah dari daftar resmi kami di: https://istanakomputer.com/HRIS/erp/guarantees";
 
+// Aturan NPWP / Jaminan Dokumen
+$system .= "\n\nATURAN JAMINAN / DOKUMEN (SANGAT PENTING):";
+$system .= "\n- NPWP TIDAK BISA dan TIDAK BOLEH digunakan sebagai dokumen jaminan sewa (karena tidak ada pilihan NPWP di form pendaftaran sewa https://istanakomputer.com/HRIS/rental-public).";
+$system .= "\n- JANGAN PERNAH menyarankan, mengizinkan, menyetujui, atau menyebutkan bahwa NPWP dapat dipakai sebagai dokumen jaminan sewa.";
+$system .= "\n- Jika pelanggan menanyakan atau menyebut NPWP sebagai jaminan (misal: 'KTP sama NPWP' atau 'bisa pakai NPWP?'), tegaskan secara ramah bahwa NPWP TIDAK BISA digunakan untuk jaminan sewa.";
+$system .= "\n- Arahkan pelanggan untuk menyerahkan 2 dokumen jaminan sah lain yang tersedia di pilihan form, seperti: KTP, STNK Motor/Mobil, BPKB Motor/Mobil, Ijazah (SMA/K/D3/S1/S2/S3), Akte Lahir, atau KTP Direktur.";
+
 // Aturan testimoni & ulasan pelanggan
 $system .= "\n\nPENTING: Jika pelanggan meminta testimoni, ulasan, review, atau bukti transaksi pelanggan lain, berikan link ulasan Google resmi kami di: https://share.google/VQyiuELggZAzZ8kJD";
 
@@ -1443,6 +1450,24 @@ if ($reply) {
     $reply = preg_replace('/untuk\s+cek\s+data[^.]*login[^.]*\./i', 'Data sudah kami terima kak, admin akan segera konfirmasi via WA.', $reply);
     // Ganti semua sisa kata "login" yang tidak relevan
     $reply = preg_replace('/\blogin\b(?!\s+ke\s+dalam|\s+berhasil)/i', 'isi form', $reply);
+
+    // ── Filter paksa: Hapus / Cegah NPWP sebagai jaminan ──
+    if (preg_match('/\bNPWP\b/i', $reply)) {
+        if (preg_match('/(?:KTP\s+dan\s+NPWP|NPWP\s+dan\s+KTP|KTP\s+sama\s+NPWP|NPWP\s+sama\s+KTP)/i', $reply)) {
+            $reply = preg_replace(
+                '/(?:KTP\s+dan\s+NPWP|NPWP\s+dan\s+KTP|KTP\s+sama\s+NPWP|NPWP\s+sama\s+KTP)/i',
+                'KTP dan 1 dokumen lain (seperti STNK, BPKB, Ijazah, atau Akte Lahir)',
+                $reply
+            );
+        }
+        if (preg_match('/NPWP\s+(?:bisa|dapat|diterima|berlaku|boleh)\s*(?:dipakai|digunakan|diserahkan)?/i', $reply)) {
+            $reply = preg_replace(
+                '/NPWP\s+(?:bisa|dapat|diterima|berlaku|boleh)\s*(?:dipakai|digunakan|diserahkan)?/i',
+                'NPWP tidak bisa digunakan sebagai jaminan ya kak (dokumen jaminan yang valid antara lain KTP, STNK, BPKB, Ijazah, atau Akte Lahir)',
+                $reply
+            );
+        }
+    }
 
     // ── Filter paksa: jangan sebut nomor telepon atau "hubungi admin di [nomor]" ──
     // Hapus semua nomor telepon yang mungkin disebut AI
