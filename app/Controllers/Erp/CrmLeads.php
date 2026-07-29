@@ -472,8 +472,13 @@ class CrmLeads extends BaseController {
                     </div>';
             }
 
+            $templatePreview = !empty($r['template_wa']) 
+                ? '<span class="text-dark font-weight-bold" data-toggle="tooltip" title="'.esc($r['template_wa']).'"><i class="fab fa-whatsapp text-success mr-1"></i>'.esc(mb_strimwidth($r['template_wa'], 0, 45, '...')).'</span>'
+                : '<span class="text-muted font-italic"><i class="feather icon-minus-circle mr-1"></i> Default AI</span>';
+
             $data[] = [
                 esc($r['name']),
+                $templatePreview,
                 $leadsCount,
                 $actions
             ];
@@ -649,6 +654,15 @@ class CrmLeads extends BaseController {
             return $this->response->setJSON(['error' => 'Akses ditolak. Anda tidak memiliki izin untuk menambah kategori.', 'csrf_hash' => csrf_hash()]);
         }
 
+        // Auto ensure template_wa column exists in DB table
+        try {
+            $db = \Config\Database::connect();
+            $fields = $db->getFieldNames('ci_crm_categories');
+            if (!in_array('template_wa', $fields)) {
+                $db->query("ALTER TABLE `ci_crm_categories` ADD COLUMN `template_wa` TEXT NULL DEFAULT NULL AFTER `name`");
+            }
+        } catch (\Throwable $e) {}
+
         $CrmCategoriesModel = new CrmCategoriesModel();
         
         $name = trim($this->request->getPost('name') ?? '');
@@ -663,9 +677,11 @@ class CrmLeads extends BaseController {
             return $this->response->setJSON(['error' => 'Kategori ini sudah ada.', 'csrf_hash' => csrf_hash()]);
         }
 
+        $template_wa = trim($this->request->getPost('template_wa') ?? '');
         $data = [
             'company_id' => $ctx['company_id'],
             'name' => $name,
+            'template_wa' => !empty($template_wa) ? $template_wa : null,
             'created_at' => date('Y-m-d H:i:s')
         ];
 
@@ -686,6 +702,15 @@ class CrmLeads extends BaseController {
             return $this->response->setJSON(['error' => 'Akses ditolak. Anda tidak memiliki izin untuk mengedit kategori.', 'csrf_hash' => csrf_hash()]);
         }
 
+        // Auto ensure template_wa column exists in DB table
+        try {
+            $db = \Config\Database::connect();
+            $fields = $db->getFieldNames('ci_crm_categories');
+            if (!in_array('template_wa', $fields)) {
+                $db->query("ALTER TABLE `ci_crm_categories` ADD COLUMN `template_wa` TEXT NULL DEFAULT NULL AFTER `name`");
+            }
+        } catch (\Throwable $e) {}
+
         $CrmCategoriesModel = new CrmCategoriesModel();
         
         $category_id = $this->request->getPost('category_id');
@@ -696,18 +721,23 @@ class CrmLeads extends BaseController {
         }
 
         $check = $CrmCategoriesModel->where('name', $name)
-            ->where('company_id', $ctx['company_id'])
+            ->groupStart()
+                ->where('company_id', $ctx['company_id'])
+                ->orWhere('company_id', 0)
+            ->groupEnd()
             ->where('category_id !=', $category_id)
             ->first();
         if ($check) {
             return $this->response->setJSON(['error' => 'Kategori ini sudah ada.', 'csrf_hash' => csrf_hash()]);
         }
 
+        $template_wa = trim($this->request->getPost('template_wa') ?? '');
         $data = [
-            'name' => $name
+            'name' => $name,
+            'template_wa' => !empty($template_wa) ? $template_wa : null
         ];
 
-        if ($CrmCategoriesModel->update($category_id, $data)) {
+        if ($CrmCategoriesModel->update($category_id, $data) !== false) {
             return $this->response->setJSON(['result' => 'Kategori berhasil diperbarui.', 'csrf_hash' => csrf_hash()]);
         } else {
             return $this->response->setJSON(['error' => 'Gagal memperbarui kategori.', 'csrf_hash' => csrf_hash()]);
@@ -960,6 +990,13 @@ class CrmLeads extends BaseController {
 
         $cat = $CrmCategoriesModel->find($lead['category_id']);
         $catName = $cat ? $cat['name'] : 'Lainnya';
+        $catTemplate = $cat ? ($cat['template_wa'] ?? '') : '';
+
+        $catTemplateInstruction = "";
+        if (!empty($catTemplate)) {
+            $catTemplateInstruction = "\n- TEMPLATE ACUAN KHUSUS KATEGORI ({$catName}):\n\"{$catTemplate}\"\n"
+                . "WAJIB gunakan penawaran/materi dari template acuan kategori di atas sebagai panduan utama, namun susun ulang kata-kata & struktur kalimatnya secara unik, ramah, dan personal untuk {$lead['client_name']} (perusahaan: " . ($lead['company_name'] ?? 'Perusahaan') . ") agar tiap klien menerima pesan yang berbeda-beda.";
+        }
 
         $seed = md5($lead['lead_id'] . microtime());
         $systemPrompt = "Kamu adalah AI Copywriter profesional untuk Istana Komputer (Vendor IT, Rental Laptop/PC, Pengadaan & Servis IT).\n"
@@ -969,9 +1006,10 @@ class CrmLeads extends BaseController {
             . "- Perusahaan/Instansi: " . ($lead['company_name'] ?? 'Perusahaan') . "\n"
             . "- Kategori Prospek: {$catName}\n"
             . "- Kota/Lokasi: " . ($lead['city'] ?? 'Indonesia') . "\n"
-            . "- Catatan Prospek: " . ($lead['notes'] ?? '-') . "\n\n"
+            . "- Catatan Prospek: " . ($lead['notes'] ?? '-') . "\n"
+            . $catTemplateInstruction . "\n\n"
             . "ATURAN WA ANTI-BOT SPAM (WAJIB DIPATUHI):\n"
-            . "1. Maksud dan topik utama HARUS SAMA PERSIS dengan: \"{$chosen_topic}\".\n"
+            . "1. Maksud dan topik utama HARUS SAMA PERSIS dengan: \"{$chosen_topic}\" dan template acuan kategori jika ada.\n"
             . "2. Namun struktur kalimat, kata pembuka, dan susunan paragraf HARUS UNIK, bervariasi, dan disesuaikan khusus untuk {$lead['client_name']} dari {$lead['company_name']} agar TIDAK terdeteksi sebagai pesan bot/spam broadcast berulang oleh WhatsApp.\n"
             . "3. Gunakan nada bicara yang hangat, profesional (sesuaikan dengan kategori {$catName}).\n"
             . "4. JANGAN gunakan tanda asteriks (*) berlebihan atau format markdown kaku, gunakan baris baru (line breaks) secara rapi untuk WhatsApp. Seed: {$seed}.";
@@ -1068,7 +1106,8 @@ class CrmLeads extends BaseController {
         foreach ($leads as $lead) {
             $cat = $CrmCategoriesModel->find($lead['category_id']);
             $catName = $cat ? $cat['name'] : 'Lainnya';
-            $leads_list_text .= "ID: {$lead['lead_id']} | Nama: {$lead['client_name']} | Perusahaan: " . ($lead['company_name'] ?? 'Perusahaan') . " | Kategori: {$catName} | Kota: " . ($lead['city'] ?? 'Indonesia') . "\n";
+            $catTplNote = (!empty($cat['template_wa'])) ? " | Template Acuan Kategori: \"" . $cat['template_wa'] . "\"" : "";
+            $leads_list_text .= "ID: {$lead['lead_id']} | Nama: {$lead['client_name']} | Perusahaan: " . ($lead['company_name'] ?? 'Perusahaan') . " | Kategori: {$catName}{$catTplNote} | Kota: " . ($lead['city'] ?? 'Indonesia') . "\n";
         }
 
         $seed = md5($offset . microtime());
@@ -1077,7 +1116,7 @@ class CrmLeads extends BaseController {
             . "DAFTAR PROSPEK BATCH:\n"
             . $leads_list_text . "\n"
             . "ATURAN WA ANTI-BOT (PENTING):\n"
-            . "1. Maksud/topik utama HARUS SAMA PERSIS yaitu \"{$chosen_topic}\".\n"
+            . "1. Maksud/topik utama HARUS SAMA PERSIS yaitu \"{$chosen_topic}\" dan template acuan kategori jika tersedia pada prospek tersebut.\n"
             . "2. Namun variasi kalimat, pembuka, dan diksi HARUS BERBEDA untuk setiap prospek (jangan ada 2 prospek dapat kalimat identik agar aman dari spam filter WA).\n"
             . "3. Output WAJIB berupa JSON Array murni berikut tanpa tag markdown:\n"
             . '[{"lead_id": 123, "draft": "isi pesan WA unik..."}, ...]' . "\nSeed: {$seed}";

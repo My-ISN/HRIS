@@ -9,7 +9,7 @@ class CrmCategoriesModel extends Model {
 
     protected $primaryKey = 'category_id';
     
-    protected $allowedFields = ['category_id', 'company_id', 'name', 'created_at'];
+    protected $allowedFields = ['category_id', 'company_id', 'name', 'template_wa', 'created_at'];
 	
 	protected $validationRules = [];
 	protected $validationMessages = [];

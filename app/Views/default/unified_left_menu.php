@@ -728,8 +728,8 @@ if ($is_company) {
   <?php } ?>
 
   <!-- CRM & Penawaran -->
-  <?php if ($is_company || $has_access('crm_leads1') || $has_access('offers1') || $has_access('invoice2')) { ?>
-    <li class="pc-item pc-hasmenu <?php if (isset($path_url) && in_array($path_url, ['crm_leads', 'offers'])) echo 'pc-trigger active'; ?>">
+  <?php if ($is_company || $has_access('crm_leads1') || $has_access('competitor1') || $has_access('offers1') || $has_access('invoice2')) { ?>
+    <li class="pc-item pc-hasmenu <?php if (isset($path_url) && in_array($path_url, ['crm_leads', 'crm_competitor_map', 'crm_competitor_list', 'offers'])) echo 'pc-trigger active'; ?>">
       <a href="#" class="pc-link sidenav-toggle">
         <span class="pc-micon"><i data-feather="users" style="color:#4CAF50;"></i></span>
         <span class="pc-mtext"><?= lang('Dashboard.left_crm_offers'); ?></span>
@@ -741,6 +741,14 @@ if ($is_company) {
             <a class="pc-link" href="<?= site_url('erp/crm-leads'); ?>">
               <span class="pc-micon"><i data-feather="user-plus" style="color:#4CAF50"></i></span>
               <span class="pc-mtext"><?= lang('Dashboard.left_crm_lead'); ?></span>
+            </a>
+          </li>
+        <?php } ?>
+        <?php if ($is_company || $has_access('competitor1')) { ?>
+          <li class="pc-item <?php if (isset($path_url) && in_array($path_url, ['crm_competitor_map', 'crm_competitor_list'])) echo 'active'; ?>">
+            <a class="pc-link" href="<?= site_url('erp/competitor-map'); ?>">
+              <span class="pc-micon"><i data-feather="map-pin" style="color:#ef4444"></i></span>
+              <span class="pc-mtext">Competitor Map</span>
             </a>
           </li>
         <?php } ?>

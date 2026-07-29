@@ -529,6 +529,20 @@ $routes->group('erp/crm-leads', ['namespace' => 'App\Controllers\Erp', 'filter' 
     $routes->get('sales-deals', 'CrmLeads::sales_deals');
 });
 
+// Competitor Intelligence Map Routes
+$routes->group('erp/competitor-map', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin'], function($routes) {
+    $routes->get('/', 'CrmCompetitors::index');
+    $routes->get('get-markers', 'CrmCompetitors::get_markers');
+    $routes->get('read/(:num)', 'CrmCompetitors::read/$1');
+    $routes->post('store', 'CrmCompetitors::store');
+    $routes->post('update/(:num)', 'CrmCompetitors::update/$1');
+    $routes->match(['post', 'delete'], 'delete/(:num)', 'CrmCompetitors::delete/$1');
+    $routes->post('add-log', 'CrmCompetitors::add_log');
+    $routes->post('import-excel', 'CrmCompetitors::import_excel');
+});
+$routes->get('erp/competitor-list', 'CrmCompetitors::list_view', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+
+
 // Offers Management Routes
 $routes->group('erp/offers', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin'], function($routes) {
     $routes->get('/', 'Offers::index');

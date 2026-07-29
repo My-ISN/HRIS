@@ -1363,6 +1363,50 @@ $p = $role_class_prefix ?? 'role-checkbox';
 								},
 							]
 						},
+						//Competitor Map
+						{
+							id: "",
+							class: "<?= $p ?> custom-control-input input-light-primary",
+							text: "Competitor Intelligence Map",
+							value: "hr_competitor_map", check: "<?= get_role_check("hr_competitor_map", $role_resources_ids) ?>",
+							
+							items: [{
+									id: "",
+									class: "<?= $p ?> custom-control-input input-light-primary",
+									text: "<?= lang('Main.xin_role_enable'); ?>",
+									value: "competitor1", check: "<?= get_role_check("competitor1", $role_resources_ids) ?>",
+									
+								},
+								{
+									id: "",
+									class: "<?= $p ?> custom-control-input input-light-primary",
+									text: "<?= lang('Main.xin_add'); ?>",
+									value: "competitor2", check: "<?= get_role_check("competitor2", $role_resources_ids) ?>",
+									
+								},
+								{
+									id: "",
+									class: "<?= $p ?> custom-control-input input-light-primary",
+									text: "<?= lang('Main.xin_edit'); ?>",
+									value: "competitor3", check: "<?= get_role_check("competitor3", $role_resources_ids) ?>",
+									
+								},
+								{
+									id: "",
+									class: "<?= $p ?> custom-control-input input-light-primary",
+									text: "<?= lang('Main.xin_delete'); ?>",
+									value: "competitor4", check: "<?= get_role_check("competitor4", $role_resources_ids) ?>",
+									
+								},
+								{
+									id: "",
+									class: "<?= $p ?> custom-control-input input-light-primary",
+									text: "<?= lang('Dashboard.left_import_excel'); ?>",
+									value: "competitor5", check: "<?= get_role_check("competitor5", $role_resources_ids) ?>",
+									
+								},
+							]
+						},
 						//Offers / Penawaran & Tracking
 						{
 							id: "",

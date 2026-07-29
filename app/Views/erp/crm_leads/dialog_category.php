@@ -12,6 +12,11 @@
     <label class="font-weight-bold">Nama Kategori <span class="text-danger">*</span></label>
     <input class="form-control" name="name" type="text" value="<?= esc($category['name']) ?>" required>
   </div>
+  <div class="form-group mb-0">
+    <label class="font-weight-bold">Template WA Kategori (AI Prompt Acuan / Opsional)</label>
+    <textarea class="form-control" name="template_wa" rows="5" placeholder="Contoh: Halo Kak [nama], kami dari Istana Komputer menawarkan kerja sama partner referral rental laptop dengan komisi 7%..."><?= esc($category['template_wa'] ?? '') ?></textarea>
+    <small class="text-muted"><i class="feather icon-info mr-1"></i> Teks ini akan dijadikan acuan dasar oleh AI untuk menyusun draf WA yang unik dan personal bagi setiap klien di kategori ini.</small>
+  </div>
 </div>
 <div class="modal-footer">
   <button type="button" class="btn btn-light" data-dismiss="modal">Close</button>

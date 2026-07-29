@@ -63,6 +63,11 @@
               <label for="name" class="font-weight-bold" style="font-size: 90%; color: #4e5d78;">Nama Kategori <span class="text-danger">*</span></label>
               <input class="form-control" placeholder="e.g. Event Organizer (EO), BUMN, Sekolah, Kampus" name="name" type="text" required>
             </div>
+            <div class="form-group mb-0">
+              <label for="template_wa" class="font-weight-bold" style="font-size: 90%; color: #4e5d78;">Template WA Kategori (AI Prompt Acuan / Opsional)</label>
+              <textarea class="form-control" name="template_wa" id="template_wa" rows="4" placeholder="Contoh: Halo Kak [nama], kami dari Istana Komputer ingin menawarkan kerja sama partner referral rental laptop dengan komisi 7%..."></textarea>
+              <small class="text-muted"><i class="feather icon-info mr-1"></i> Teks ini akan dijadikan acuan dasar oleh AI untuk menyusun draf WA yang unik dan personal bagi setiap klien di kategori ini.</small>
+            </div>
           </div>
         </div>
       </div>
@@ -90,6 +95,7 @@
         <thead>
           <tr>
             <th>Nama Kategori</th>
+            <th>Template WA (AI Acuan)</th>
             <th>Jumlah Prospek</th>
             <th style="width:100px;">Aksi</th>
           </tr>
