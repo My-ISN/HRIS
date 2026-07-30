@@ -21,6 +21,21 @@ $usession = $session->get('sup_username');
         <div class="text-muted small">Manage Prospek / Leads</div>
       </a>
     </li>
+    <?php 
+    $UsersModel = new \App\Models\UsersModel();
+    $user_info = $UsersModel->where('user_id', $usession['sup_user_id'])->first();
+    $is_company = ($user_info && $user_info['user_type'] == 'company');
+    if ($is_company || in_array('crm_customers1', staff_role_resource())): 
+    ?>
+    <li class="nav-item clickable">
+      <a href="<?= site_url('erp/crm-customers');?>" class="mb-3 nav-link">
+        <span class="sw-done-icon feather icon-check-circle"></span>
+        <span class="sw-icon fas fa-user-check"></span>
+        CRM Customer
+        <div class="text-muted small">Follow-up Rutin Customer (3 Bulan)</div>
+      </a>
+    </li>
+    <?php endif; ?>
     <li class="nav-item clickable">
       <a href="<?= site_url('erp/crm-leads/categories');?>" class="mb-3 nav-link">
         <span class="sw-done-icon feather icon-check-circle"></span>

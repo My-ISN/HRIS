@@ -1363,6 +1363,43 @@ $p = $role_class_prefix ?? 'role-checkbox';
 								},
 							]
 						},
+						//CRM Customer
+						{
+							id: "",
+							class: "<?= $p ?> custom-control-input input-light-primary",
+							text: "CRM Customer",
+							value: "hr_crm_customers", check: "<?= get_role_check("hr_crm_customers", $role_resources_ids) ?>",
+							
+							items: [{
+									id: "",
+									class: "<?= $p ?> custom-control-input input-light-primary",
+									text: "<?= lang('Main.xin_role_enable'); ?>",
+									value: "crm_customers1", check: "<?= get_role_check("crm_customers1", $role_resources_ids) ?>",
+									
+								},
+								{
+									id: "",
+									class: "<?= $p ?> custom-control-input input-light-primary",
+									text: "<?= lang('Main.xin_add'); ?>",
+									value: "crm_customers2", check: "<?= get_role_check("crm_customers2", $role_resources_ids) ?>",
+									
+								},
+								{
+									id: "",
+									class: "<?= $p ?> custom-control-input input-light-primary",
+									text: "<?= lang('Main.xin_edit'); ?>",
+									value: "crm_customers3", check: "<?= get_role_check("crm_customers3", $role_resources_ids) ?>",
+									
+								},
+								{
+									id: "",
+									class: "<?= $p ?> custom-control-input input-light-primary",
+									text: "<?= lang('Main.xin_delete'); ?>",
+									value: "crm_customers4", check: "<?= get_role_check("crm_customers4", $role_resources_ids) ?>",
+									
+								},
+							]
+						},
 						//Competitor Map
 						{
 							id: "",

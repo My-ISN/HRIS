@@ -367,13 +367,39 @@ class CrmLeads extends BaseController {
         $leads = $builder->orderBy('lead_id', 'DESC')->get()->getResultArray();
         
         $data = [];
+        $limitWords = function($str, $max = 4) {
+            $str = trim($str ?? '');
+            if (empty($str)) return '';
+            $words = preg_split('/\s+/', $str);
+            if (count($words) > $max) {
+                return implode(' ', array_slice($words, 0, $max)) . '...';
+            }
+            return $str;
+        };
+
         foreach ($leads as $r) {
             $leadIdEnc = uencode($r['lead_id']);
+
+            $rawClient  = trim($r['client_name'] ?? '');
+            $rawCompany = trim($r['company_name'] ?? '');
+
+            $clientNameDisplay = !empty($rawClient) ? esc($limitWords($rawClient, 4)) : '-';
             
-            // View / Edit / Delete buttons
+            $subtextHtml = '';
+            if (!empty($rawCompany) && strtolower($rawCompany) !== strtolower($rawClient)) {
+                $companyDisplay = esc($limitWords($rawCompany, 4));
+                $subtextHtml = '<br><small class="text-muted" title="' . esc($rawCompany) . '">' . $companyDisplay . '</small>';
+            }
+
+            // View / Edit / Convert / Delete buttons
+            $convertBtn = ($ctx['user_type'] == 'company' || in_array('crm_customers2', staff_role_resource())) 
+                ? '<a href="'.site_url('erp/crm-customers/import-lead/'.$r['lead_id']).'" class="btn btn-sm btn-success icon-btn waves-effect waves-light" title="Jadikan CRM Customer (Rutin 3 Bulan)"><i class="feather icon-user-check"></i></a>' 
+                : '';
+
             $actions = '
                 <div class="btn-group" role="group">
                     <button type="button" class="btn btn-sm btn-info icon-btn waves-effect waves-light" data-toggle="modal" data-target=".view-modal-data" data-field_id="'.$leadIdEnc.'" title="Detail & Follow-up"><i class="feather icon-eye"></i></button>
+                    ' . $convertBtn . '
                     <button type="button" class="btn btn-sm btn-primary icon-btn waves-effect waves-light" data-toggle="modal" data-target=".edit-modal-data" data-field_id="'.$leadIdEnc.'" title="Edit"><i class="feather icon-edit"></i></button>
                     <button type="button" class="btn btn-sm btn-danger icon-btn waves-effect waves-light delete" data-toggle="modal" data-target=".delete-modal" data-record-id="'.$leadIdEnc.'" title="Delete"><i class="feather icon-trash-2"></i></button>
                 </div>';
@@ -403,9 +429,8 @@ class CrmLeads extends BaseController {
                 </div>';
 
             $data[] = [
-                '<b>' . esc($r['client_name']) . '</b><br><small class="text-muted">' . esc($r['company_name'] ?? '-') . '</small>',
+                '<b title="' . esc($rawClient) . '">' . $clientNameDisplay . '</b>' . $subtextHtml,
                 '<span class="badge badge-light-dark">' . esc($r['category_name'] ?? 'Lainnya') . '</span>',
-                esc($r['city'] ?? '-'),
                 esc($r['contact_number']) . ' ' . $waBtn,
                 $statusBadge,
                 $leadScoreProgress,

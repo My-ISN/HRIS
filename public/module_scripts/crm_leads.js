@@ -200,4 +200,32 @@ $(document).ready(function() {
         var fileName = $(this).val().split('\\').pop();
         $(this).next('.custom-file-label').addClass("selected").html(fileName ? fileName : "Pilih berkas...");
     });
+
+    // 8. Instant status badge update when clicking WA Chat button + auto-reload on tab focus
+    var _waChatClicked = false;
+    $(document).on('click', 'a[href*="send-wa"]', function() {
+        _waChatClicked = true;
+        var row = $(this).closest('tr');
+        if (row.length) {
+            row.find('.badge-light-primary, .badge-light-warning, .badge-light-secondary, .badge-light-dark').each(function() {
+                var txt = $.trim($(this).text());
+                if (txt === 'Lead Baru' || txt === 'Follow Up' || txt === 'Menunggu Balasan') {
+                    $(this).removeClass('badge-light-primary badge-light-warning badge-light-secondary badge-light-dark')
+                           .addClass('badge-light-info')
+                           .text('Sudah WhatsApp');
+                }
+            });
+        }
+    });
+
+    $(window).off('focus.crmLeadsWa').on('focus.crmLeadsWa', function() {
+        if (_waChatClicked) {
+            _waChatClicked = false;
+            setTimeout(function() {
+                if (typeof window.xin_table !== 'undefined' && window.xin_table.api) {
+                    window.xin_table.api().ajax.reload(null, false);
+                }
+            }, 300);
+        }
+    });
 });

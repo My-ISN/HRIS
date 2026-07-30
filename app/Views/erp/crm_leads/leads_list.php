@@ -35,6 +35,21 @@ $usession = $session->get('sup_username');
         <div class="text-muted small">Manage Prospek / Leads</div>
       </a>
     </li>
+    <?php 
+    $UsersModel = new \App\Models\UsersModel();
+    $user_info = $UsersModel->where('user_id', $usession['sup_user_id'])->first();
+    $is_company = ($user_info && $user_info['user_type'] == 'company');
+    if ($is_company || in_array('crm_customers1', staff_role_resource())): 
+    ?>
+    <li class="nav-item clickable">
+      <a href="<?= site_url('erp/crm-customers');?>" class="mb-3 nav-link">
+        <span class="sw-done-icon feather icon-check-circle"></span>
+        <span class="sw-icon fas fa-user-check"></span>
+        CRM Customer
+        <div class="text-muted small">Follow-up Rutin Customer (3 Bulan)</div>
+      </a>
+    </li>
+    <?php endif; ?>
     <li class="nav-item clickable">
       <a href="<?= site_url('erp/crm-leads/categories');?>" class="mb-3 nav-link">
         <span class="sw-done-icon feather icon-check-circle"></span>
@@ -83,7 +98,7 @@ $usession = $session->get('sup_username');
       </h4>
       <div class="d-flex align-items-center" style="gap:8px;">
         <button type="button" class="btn btn-info" style="border-radius:8px;font-weight:600;display:inline-flex;align-items:center;justify-content:center;height:38px;padding:8px 16px;" data-toggle="modal" data-target="#massAiModal">
-          <i class="feather icon-cpu" style="width:15px;height:15px;margin-right:4px;"></i> Chat AI Massal
+          <i data-feather="cpu" style="width:16px;height:16px;margin-right:6px;"></i> Chat AI Massal
         </button>
         <a data-toggle="collapse" href="#add_form" aria-expanded="false" class="collapsed btn btn-primary" style="border-radius:8px;font-weight:600;display:inline-flex;align-items:center;justify-content:center;height:38px;padding:8px 16px;">
           <i data-feather="plus" style="width:15px;height:15px;margin-right:4px;"></i> Tambah Prospek
@@ -274,9 +289,6 @@ $usession = $session->get('sup_username');
           <option value="Deal">Deal</option>
           <option value="Tidak Deal">Tidak Deal</option>
         </select>
-
-        <input type="text" id="filter_city" placeholder="Cari kota..." style="border-radius:8px;" />
-        
         <button class="btn btn-primary btn-sm" id="apply_filters" style="border-radius:8px;height:38px;">
           <i data-feather="search" style="width:13px;height:13px;margin-right:4px;"></i>Search
         </button>
@@ -300,7 +312,6 @@ $usession = $session->get('sup_username');
           <tr>
             <th>Prospek / Perusahaan</th>
             <th>Kategori</th>
-            <th>Kota</th>
             <th>Nomor HP</th>
             <th>Status</th>
             <th>Lead Score</th>

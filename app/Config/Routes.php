@@ -68,7 +68,15 @@ $routes->post('erp/intercom/delete-preset/(:num)', 'Intercom::delete_preset/$1',
 $routes->get( 'erp/intercom/fetch-unplayed', 'Intercom::fetch_unplayed', ['namespace' => 'App\Controllers\Erp']);
 $routes->post('erp/intercom/mark-played',    'Intercom::mark_played',    ['namespace' => 'App\Controllers\Erp']);
 $routes->get( 'erp/intercom/listener',       'Intercom::listener',       ['namespace' => 'App\Controllers\Erp']);
-// ────────────────────────────────────────────────────────────────────────────
+// ── CRM CUSTOMER ─────────────────────────────────────────────────────────────
+$routes->get('erp/crm-customers',                      'CrmCustomers::index',             ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->get('erp/crm-customers/get-customers',        'CrmCustomers::get_customers',     ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->post('erp/crm-customers/add-customer',        'CrmCustomers::add_customer',     ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->post('erp/crm-customers/update-customer',     'CrmCustomers::update_customer',  ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->post('erp/crm-customers/delete-customer',     'CrmCustomers::delete_customer',  ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->get('erp/crm-customers/read-customer',        'CrmCustomers::read_customer',     ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->post('erp/crm-customers/add-followup',        'CrmCustomers::add_followup',     ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->get('erp/crm-customers/import-lead/(:num)',   'CrmCustomers::import_from_lead/$1', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
 
 // Personal Finance
 $routes->get('erp/personal-finance',                 'PersonalFinance::dashboard',      ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
@@ -1278,6 +1286,16 @@ $routes->group('mobileapi', ['filter' => 'mobile_maintenance'], function ($route
 	$routes->post('track_events_batch', 'MobileApi::track_events_batch');
 }); // ── END OF MOBILE API ROUTES ──────────────────────────────────────────────────
 
+// CRM Customers Routes
+$routes->get('erp/crm-customers', 'Erp\CrmCustomers::index', ['filter' => 'checklogin']);
+$routes->get('erp/crm-customers/get-customers', 'Erp\CrmCustomers::get_customers', ['filter' => 'checklogin']);
+$routes->post('erp/crm-customers/add-customer', 'Erp\CrmCustomers::add_customer', ['filter' => 'checklogin']);
+$routes->post('erp/crm-customers/update-customer', 'Erp\CrmCustomers::update_customer', ['filter' => 'checklogin']);
+$routes->match(['get', 'post', 'delete'], 'erp/crm-customers/delete-customer', 'Erp\CrmCustomers::delete_customer', ['filter' => 'checklogin']);
+$routes->get('erp/crm-customers/read-customer', 'Erp\CrmCustomers::read_customer', ['filter' => 'checklogin']);
+$routes->post('erp/crm-customers/add-followup', 'Erp\CrmCustomers::add_followup', ['filter' => 'checklogin']);
+$routes->get('erp/crm-customers/import-lead/(:any)', 'Erp\CrmCustomers::import_lead/$1', ['filter' => 'checklogin']);
+$routes->get('erp/crm-customers/send-wa/(:num)', 'Erp\CrmCustomers::send_wa/$1', ['filter' => 'checklogin']);
 
 /**
  * --------------------------------------------------------------------
