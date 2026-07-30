@@ -287,25 +287,15 @@ if ($is_company) {
   <?php } ?>
 
   <!-- 5. Laptop Rental (bisnis utama - naik ke atas) -->
-  <?php if ($is_company || $has_access('rent_plan')): ?>
+  <?php if ($is_company || $has_access('rent_plan') || $has_access('rental1') || $has_access('rental_client') || $has_access('rental_clients') || $has_access('rental_checking') || $has_access('rental_agreement') || $has_access('rental_guarantees') || $has_access('rental_prices') || $has_access('rental_shipping') || $has_access('rental_reviews') || $has_access('rental_sources')): ?>
     <li class="pc-item pc-hasmenu">
       <a href="#!" class="pc-link"><span class="pc-micon"><i data-feather="monitor" style="color:#78909C"></i></span><span class="pc-mtext"><?= lang('Dashboard.left_laptop_rental'); ?></span><span class="pc-arrow"><i data-feather="chevron-right"></i></span></a>
       <ul class="pc-submenu">
-        <li class="pc-item"><a class="pc-link" href="<?= site_url('erp/rentals-list'); ?>"><span class="pc-micon"><i data-feather="list" style="color:#66BB6A"></i></span><span class="pc-mtext"><?= lang('Dashboard.left_rent_plan'); ?></span></a></li>
-        <li class="pc-item"><a class="pc-link" href="<?= site_url('erp/orders-history'); ?>"><span class="pc-micon"><i data-feather="database" style="color:#29B6F6"></i></span><span class="pc-mtext"><?= lang('Dashboard.xin_all_order_history'); ?></span></a></li>
-        <?php if ($is_company || $has_access('rental_invoice_paid') || $has_access('rental_invoice_unpaid')): ?>
-          <li class="pc-item pc-hasmenu">
-            <a href="#!" class="pc-link"><span class="pc-micon"><i data-feather="file-text" style="color:#78909C"></i></span><span class="pc-mtext"><?= lang('Dashboard.left_invoice_menu'); ?></span><span class="pc-arrow"><i data-feather="chevron-right"></i></span></a>
-            <ul class="pc-submenu">
-              <?php if ($is_company || $has_access('rental_invoice_paid')): ?>
-                <li class="pc-item"><a class="pc-link" href="<?= site_url('erp/paid-orders'); ?>"><span class="pc-micon"><i data-feather="check-circle" style="color:#66BB6A"></i></span><span class="pc-mtext"><?= lang('Dashboard.left_invoice_paid'); ?></span></a></li>
-              <?php endif; ?>
-              <?php if ($is_company || $has_access('rental_invoice_unpaid')): ?>
-                <li class="pc-item"><a class="pc-link" href="<?= site_url('erp/unpaid-orders'); ?>"><span class="pc-micon"><i data-feather="x-circle" style="color:#EF5350"></i></span><span class="pc-mtext"><?= lang('Dashboard.left_invoice_unpaid'); ?></span></a></li>
-              <?php endif; ?>
-            </ul>
-          </li>
+        <?php if ($is_company || $has_access('rent_plan') || $has_access('rental1') || $has_access('rental_client')): ?>
+          <li class="pc-item"><a class="pc-link" href="<?= site_url('erp/rentals-list'); ?>"><span class="pc-micon"><i data-feather="list" style="color:#66BB6A"></i></span><span class="pc-mtext"><?= lang('Dashboard.left_rent_plan'); ?></span></a></li>
+          <li class="pc-item"><a class="pc-link" href="<?= site_url('erp/orders-history'); ?>"><span class="pc-micon"><i data-feather="database" style="color:#29B6F6"></i></span><span class="pc-mtext"><?= lang('Dashboard.xin_all_order_history'); ?></span></a></li>
         <?php endif; ?>
+
         <?php if ($is_company || $has_access('rental_clients')): ?>
           <li class="pc-item"><a class="pc-link" href="<?= site_url('erp/clients-list'); ?>"><span class="pc-micon"><i data-feather="users" style="color:#8D6E63"></i></span><span class="pc-mtext"><?= lang('Dashboard.left_manage_clients'); ?></span></a></li>
         <?php endif; ?>
@@ -324,7 +314,7 @@ if ($is_company) {
         <?php if ($is_company || $has_access('rental_shipping')): ?>
           <li class="pc-item"><a class="pc-link" href="<?= site_url('erp/biaya-kirim'); ?>"><span class="pc-micon"><i data-feather="send" style="color:#5C6BC0"></i></span><span class="pc-mtext"><?= lang('Dashboard.left_shipping_cost'); ?></span></a></li>
         <?php endif; ?>
-        <?php if ($is_company || $has_access('rent_plan')): ?>
+        <?php if ($is_company || $has_access('rent_plan') || $has_access('rental1')): ?>
           <li class="pc-item"><a class="pc-link" href="<?= site_url('erp/diskon'); ?>"><span class="pc-micon"><i data-feather="tag" style="color:#FF8A65"></i></span><span class="pc-mtext"><?= lang('Dashboard.left_discount'); ?></span></a></li>
           <li class="pc-item"><a class="pc-link" href="<?= site_url('erp/accessories'); ?>"><span class="pc-micon"><i data-feather="headphones" style="color:#EF5350"></i></span><span class="pc-mtext"><?= lang('Dashboard.left_accessories'); ?></span></a></li>
           <li class="pc-item"><a class="pc-link" href="<?= site_url('erp/rak'); ?>"><span class="pc-micon"><i data-feather="archive" style="color:#78909C"></i></span><span class="pc-mtext"><?= lang('Dashboard.left_rak_dokumen'); ?></span></a></li>
@@ -680,12 +670,41 @@ if ($is_company) {
     </li>
   <?php } ?>
 
-  <!-- 19. Invoices (Dropdown) -->
+  <!-- Laptop Rental Invoice -->
+  <?php if ($is_company || $has_access('rental_invoice_paid') || $has_access('rental_invoice_unpaid')): ?>
+    <li class="pc-item pc-hasmenu <?php if (isset($path_url) && in_array($path_url, ['paid_orders', 'unpaid_orders'])) echo 'pc-trigger active'; ?>">
+      <a href="#" class="pc-link sidenav-toggle">
+        <span class="pc-micon"><i data-feather="file-text" style="color:#78909C"></i></span>
+        <span class="pc-mtext"><?= lang('Dashboard.left_invoice_menu'); ?></span>
+        <span class="pc-arrow"><i data-feather="chevron-right"></i></span>
+      </a>
+      <ul class="pc-submenu">
+        <?php if ($is_company || $has_access('rental_invoice_paid')): ?>
+          <li class="pc-item <?php if (isset($path_url) && $path_url === 'paid_orders') echo 'active'; ?>">
+            <a class="pc-link" href="<?= site_url('erp/paid-orders'); ?>">
+              <span class="pc-micon"><i data-feather="check-circle" style="color:#66BB6A"></i></span>
+              <span class="pc-mtext"><?= lang('Dashboard.left_invoice_paid'); ?></span>
+            </a>
+          </li>
+        <?php endif; ?>
+        <?php if ($is_company || $has_access('rental_invoice_unpaid')): ?>
+          <li class="pc-item <?php if (isset($path_url) && $path_url === 'unpaid_orders') echo 'active'; ?>">
+            <a class="pc-link" href="<?= site_url('erp/unpaid-orders'); ?>">
+              <span class="pc-micon"><i data-feather="x-circle" style="color:#EF5350"></i></span>
+              <span class="pc-mtext"><?= lang('Dashboard.left_invoice_unpaid'); ?></span>
+            </a>
+          </li>
+        <?php endif; ?>
+      </ul>
+    </li>
+  <?php endif; ?>
+
+  <!-- 19. Personal Invoice (Dropdown) -->
   <?php if ($is_company || $has_access('invoice2')) { ?>
     <li class="pc-item pc-hasmenu <?php if (isset($path_url) && in_array($path_url, ['invoices', 'create_invoice', 'invoice_project_payments', 'invoice_client_payments'])) echo 'pc-trigger active'; ?>">
       <a href="#" class="pc-link sidenav-toggle">
         <span class="pc-micon"><i data-feather="file-text" style="color:#FF7043"></i></span>
-        <span class="pc-mtext"><?= lang('Dashboard.xin_invoices_title'); ?></span>
+        <span class="pc-mtext">Personal Invoice</span>
         <span class="pc-arrow"><i data-feather="chevron-right"></i></span>
       </a>
       <ul class="pc-submenu">

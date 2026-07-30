@@ -1450,7 +1450,7 @@ $p = $role_class_prefix ?? 'role-checkbox';
 				{
 					id: "",
 					class: "<?= $p ?> custom-control-input input-light-primary",
-					text: "<?= lang('Dashboard.xin_invoices_title'); ?>",
+					text: "Personal Invoice",
 					add_info: "",
 					
 					value: "hr_invoices", check: "<?= get_role_check("hr_invoices", $role_resources_ids) ?>",

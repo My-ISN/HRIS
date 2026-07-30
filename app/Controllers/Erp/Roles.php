@@ -97,6 +97,10 @@ class Roles extends BaseController
 				$resources = $this->request->getPost('role_resources');
 				$role_resources = '';
 				if (!empty($resources) && is_array($resources)) {
+					$rentalKeys = ['rental1','rental_client','rental2','rental3','rental4','rental_stats','rental_clients','rental_checking','rental_agreement','rental_guarantees','rental_prices','rental_shipping','rental_reviews','rental_sources','rental_invoice_paid','rental_invoice_unpaid'];
+					if (!in_array('rent_plan', $resources) && array_intersect($resources, $rentalKeys)) {
+						$resources[] = 'rent_plan';
+					}
 					$role_resources = implode(',', $resources);
 				}
 
@@ -174,6 +178,10 @@ class Roles extends BaseController
 				$resources = $this->request->getPost('role_resources');
 				$role_resources = '';
 				if (!empty($resources) && is_array($resources)) {
+					$rentalKeys = ['rental1','rental_client','rental2','rental3','rental4','rental_stats','rental_clients','rental_checking','rental_agreement','rental_guarantees','rental_prices','rental_shipping','rental_reviews','rental_sources','rental_invoice_paid','rental_invoice_unpaid'];
+					if (!in_array('rent_plan', $resources) && array_intersect($resources, $rentalKeys)) {
+						$resources[] = 'rent_plan';
+					}
 					$role_resources = implode(',', $resources);
 				}
 
@@ -299,7 +307,7 @@ class Roles extends BaseController
 			'hr_talent'            => lang('Dashboard.left_talent_management'),
 			'hr_clients'           => lang('Projects.xin_manage_clients'),
 			'hr_leads'             => lang('Dashboard.xin_leads'),
-			'hr_invoices'          => lang('Dashboard.xin_invoices_title'),
+			'hr_invoices'          => 'Personal Invoice',
 			'estimate1'            => lang('Dashboard.xin_estimates'),
 			'estimate8'            => 'Work Log: Lihat Se-Departemen',
 			'hr_events'            => lang('Dashboard.xin_hr_events'),

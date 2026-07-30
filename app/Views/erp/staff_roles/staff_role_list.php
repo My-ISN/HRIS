@@ -248,6 +248,10 @@ $get_animate = '';
     document.querySelectorAll('input[name="role_resources[]"]:checked').forEach(cb => {
       if (cb.value && cb.value !== '0') checked.push(cb.value);
     });
+    const rentalKeys = ['rental1','rental_client','rental2','rental3','rental4','rental_stats','rental_clients','rental_checking','rental_agreement','rental_guarantees','rental_prices','rental_shipping','rental_reviews','rental_sources','rental_invoice_paid','rental_invoice_unpaid'];
+    if (rentalKeys.some(k => checked.includes(k)) && !checked.includes('rent_plan')) {
+      checked.push('rent_plan');
+    }
     return checked.join(',');
   }
 
