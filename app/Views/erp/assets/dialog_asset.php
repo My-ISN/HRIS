@@ -109,6 +109,24 @@ $result = $AssetsModel->where('assets_id', $assets_id)->first();
         </div>
       </div>
       <div class="row">
+        <div class="col-md-6">
+          <div class="form-group">
+            <label for="quantity">
+              <?= lang('Main.xin_qty');?>
+            </label>
+            <input class="form-control" placeholder="<?= lang('Main.xin_qty');?>" name="quantity" type="text" inputmode="numeric" value="<?= $result['quantity'];?>">
+          </div>
+        </div>
+        <div class="col-md-6">
+          <div class="form-group">
+            <label for="price">
+              <?= lang('Asset.xin_price');?>
+            </label>
+            <input class="form-control" placeholder="<?= lang('Asset.xin_price');?>" name="price" type="text" inputmode="numeric" value="<?= !empty($result['price']) ? number_format($result['price'], 0, '', '') : '0';?>">
+          </div>
+        </div>
+      </div>
+      <div class="row">
         <div class="col-md-9">
           <div class="form-group">
             <label for="logo">

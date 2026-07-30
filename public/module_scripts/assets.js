@@ -24,6 +24,20 @@ $(document).ready(function() {
 		}
     });
 	
+	$('#xin_table').on('xhr.dt', function (e, settings, json, xhr) {
+		if (json) {
+			if (json.total_asset_count !== undefined) {
+				$('#card-total-asset-count').text(Number(json.total_asset_count).toLocaleString('id-ID'));
+			}
+			if (json.total_asset_qty !== undefined) {
+				$('#card-total-asset-qty').text(Number(json.total_asset_qty).toLocaleString('id-ID'));
+			}
+			if (json.total_asset_price !== undefined) {
+				$('#card-total-asset-price').text(json.total_asset_price);
+			}
+		}
+	});
+	
 	/* Delete data */
 	$("#delete_record").submit(function(e){
 	/*Form Submit*/
@@ -41,8 +55,13 @@ $(document).ready(function() {
 					Ladda.stopAll();
 				} else {
 					$('.delete-modal').modal('toggle');
-					xin_table.api().ajax.reload(function(){ 
+					xin_table.api().ajax.reload(function(json){ 
 						toastr.success(JSON.result);
+						if (json && json.total_asset_price !== undefined) {
+							$('#card-total-asset-price').text(json.total_asset_price);
+							$('#card-total-asset-count').text(Number(json.total_asset_count).toLocaleString('id-ID'));
+							$('#card-total-asset-qty').text(Number(json.total_asset_qty).toLocaleString('id-ID'));
+						}
 					}, true);		
 					$('input[name="csrf_token"]').val(JSON.csrf_hash);	
 					Ladda.stopAll();				

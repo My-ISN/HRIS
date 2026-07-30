@@ -367,63 +367,8 @@ if ($usession) {
 		window.print();
 	});
 </script>
-<?php if ($router->methodName() == 'create_invoice' || $router->methodName() == 'edit_invoice' || $router->methodName() == 'create_estimate' || $router->methodName() == 'edit_estimate') { ?>
-	</script>
-	<?php if (
-		$router->methodName() == 'create_invoice'
-		|| $router->methodName() == 'edit_invoice'
-		|| $router->methodName() == 'create_estimate'
-		|| $router->methodName() == 'edit_estimate'
-	) { ?>
-		<script type="text/javascript">
-			// Mulai penomoran baris tambahan dari 2
-			var itemCounter = 2;
 
-			$(document).ready(function() {
-				// Event: tombol "Tambah Item"
-				$('#add-invoice-item').click(function() {
-					// Bangun string HTML untuk baris baru (nomor di kiri, input di tengah, tombol hapus di kanan)
-					var invoice_items = '' +
-						'<div class="row item-row">'
-						// Kolom pertama: menampilkan nomor
-						+
-						'<div class="col-md-1 d-flex align-items-center justify-content-center">' +
-						'<label class="mb-0">' + itemCounter + '</label>' +
-						'</div>'
-						// Kolom kedua: field "Item Name"
-						+
-						'<div class="col-md-9">' +
-						'<div class="form-group mb-1">' +
-						'<input type="text" class="form-control item_name" name="item_name[]" placeholder="Item Name">' +
-						'</div>' +
-						'</div>'
-						// Kolom ketiga: tombol hapus
-						+
-						'<div class="col-md-2 d-flex align-items-center mt-2">' +
-						'<button type="button" class="btn icon-btn btn-sm btn-outline-danger remove-invoice-item" data-repeater-delete="">' +
-						'<span class="fa fa-trash"></span>' +
-						'</button>' +
-						'</div>' +
-						'</div>';
 
-					// Sisipkan ke #item-list, lalu tampil dengan efek fade
-					$('#item-list').append(invoice_items).fadeIn(500);
-
-					// Naikkan counter, agar label berikutnya "3", "4", dsb
-					itemCounter++;
-				});
-
-				// Event: tombol Hapus di setiap baris (delegasi)
-				$(document).on('click', '.remove-invoice-item', function() {
-					itemCounter--;
-					$(this).closest('.item-row').fadeOut(1, function() {
-						$(this).remove();
-					});
-				});
-			});
-		</script>
-	<?php } ?>
-<?php } ?>
 <?php if ($router->methodName() == 'upgrade_subscription') { ?>
 	<script type="text/javascript" src="https://js.stripe.com/v2/"></script>
 	<script type="text/javascript">
@@ -471,46 +416,7 @@ if ($usession) {
 	</script>
 
 <?php } ?>
-<script type="text/javascript">
-	// Counter untuk penomoran item baru
-	var newItemCounter = 1;
-	$(document).ready(function() {
-		// Handler untuk tombol Add Item (untuk menambahkan item baru)
-		$('#add-invoice-item').on('click', function(e) {
-			e.preventDefault();
-			var newRow = '' +
-				'<div class="row item-row">' +
-				// Kolom nomor untuk item baru
-				'<div class="col-md-1 d-flex align-items-center justify-content-center">' +
-				'<label class="mb-0">New ' + newItemCounter + '</label>' +
-				'</div>' +
-				// Kolom input item baru
-				'<div class="col-md-9">' +
-				'<div class="form-group mb-1">' +
-				'<input type="text" class="form-control item_name" name="item_name[]" placeholder="Item Name">' +
-				'</div>' +
-				'</div>' +
-				// Kolom tombol hapus untuk item baru
-				'<div class="col-md-2 d-flex align-items-center mt-2">' +
-				'<button type="button" class="btn icon-btn btn-sm btn-outline-danger remove-invoice-item-new">' +
-				'<span class="fa fa-trash"></span>' +
-				'</button>' +
-				'</div>' +
-				'</div>';
-			$('#item-list-new').append(newRow).fadeIn(500);
-			newItemCounter++;
-		});
 
-		// Handler untuk menghapus baris item baru (delegasi karena ditambahkan dinamis)
-		$(document).on('click', '.remove-invoice-item-new', function(e) {
-			e.preventDefault();
-			newItemCounter--;
-			$(this).closest('.item-row').fadeOut(300, function() {
-				$(this).remove();
-			});
-		});
-	});
-</script>
 
 <?php if ($user_info && $user_info["user_type"] == "company") { ?>
 	<script type="text/javascript">

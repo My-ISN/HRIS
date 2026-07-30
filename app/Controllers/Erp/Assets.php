@@ -217,9 +217,9 @@ class Assets extends BaseController
 				$manufacturer = $this->request->getPost('manufacturer', FILTER_SANITIZE_STRING);
 				$serial_number = $this->request->getPost('serial_number', FILTER_SANITIZE_STRING);
 				$raw_qty = $this->request->getPost('quantity', FILTER_SANITIZE_STRING);
-				$quantity = !empty($raw_qty) ? preg_replace('/[^\d]/', '', $raw_qty) : '';
+				$quantity = !empty($raw_qty) ? preg_replace('/[^\d]/', '', $raw_qty) : 1;
 				$raw_price = $this->request->getPost('price', FILTER_SANITIZE_STRING);
-				$price = !empty($raw_price) ? preg_replace('/[^\d]/', '', $raw_price) : '';
+				$price = !empty($raw_price) ? preg_replace('/[^\d]/', '', $raw_price) : 0;
 				$warranty_end_date = $this->request->getPost('warranty_end_date', FILTER_SANITIZE_STRING);
 				$asset_note = $this->request->getPost('asset_note', FILTER_SANITIZE_STRING);
 
@@ -417,8 +417,10 @@ class Assets extends BaseController
 				$invoice_number = $this->request->getPost('invoice_number', FILTER_SANITIZE_STRING);
 				$manufacturer = $this->request->getPost('manufacturer', FILTER_SANITIZE_STRING);
 				$serial_number = $this->request->getPost('serial_number', FILTER_SANITIZE_STRING);
+				$raw_qty = $this->request->getPost('quantity', FILTER_SANITIZE_STRING);
+				$quantity = !empty($raw_qty) ? preg_replace('/[^\d]/', '', $raw_qty) : 1;
 				$raw_price = $this->request->getPost('price', FILTER_SANITIZE_STRING);
-				$price = !empty($raw_price) ? preg_replace('/[^\d]/', '', $raw_price) : '';
+				$price = !empty($raw_price) ? preg_replace('/[^\d]/', '', $raw_price) : 0;
 				$warranty_end_date = $this->request->getPost('warranty_end_date', FILTER_SANITIZE_STRING);
 				$asset_note = $this->request->getPost('asset_note', FILTER_SANITIZE_STRING);
 				$id = udecode($this->request->getPost('token', FILTER_SANITIZE_STRING));
@@ -462,6 +464,7 @@ class Assets extends BaseController
 					'invoice_number'  => $invoice_number,
 					'manufacturer'  => $manufacturer,
 					'serial_number'  => $serial_number,
+					'quantity' => $quantity,
 					'price' => $price,
 					'warranty_end_date'  => $warranty_end_date,
 					'asset_note'  => $asset_note,

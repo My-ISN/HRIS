@@ -201,6 +201,13 @@ $p = $role_class_prefix ?? 'role-checkbox';
 						
 					},
 					{
+						id: "lr_6_widget",
+						class: "<?= $p ?> custom-control-input input-light-primary",
+						text: "Widget Penyewa Selesai <= 5 Hari (Dashboard)",
+						value: "rental_expiring_widget", check: "<?= get_role_check("rental_expiring_widget", $role_resources_ids) ?>",
+						
+					},
+					{
 						id: "lr_7",
 						class: "<?= $p ?> custom-control-input input-light-primary",
 						text: "Tab New Client",
