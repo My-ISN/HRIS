@@ -1255,6 +1255,7 @@ class Employees extends BaseController
 				$contract_tax_option = $this->request->getPost('contract_tax_option', FILTER_SANITIZE_STRING);
 				$is_fixed = $this->request->getPost('is_fixed', FILTER_SANITIZE_STRING);
 				$option_title = $this->request->getPost('option_title', FILTER_SANITIZE_STRING);
+				$month_year = $this->request->getPost('month_year', FILTER_SANITIZE_STRING);
 				$contract_amount_raw = $this->request->getPost('contract_amount', FILTER_SANITIZE_STRING);
 				$contract_amount = str_replace('.', '', $contract_amount_raw);
 				$id = udecode($this->request->getPost('token', FILTER_SANITIZE_STRING));
@@ -1272,6 +1273,7 @@ class Employees extends BaseController
 					'contract_tax_option' => $contract_tax_option,
 					'is_fixed'  => $is_fixed,
 					'option_title'  => $option_title,
+					'month_year' => $month_year,
 					'contract_amount'  => $contract_amount
 				];
 				$result = $ContractModel->insert($data);
@@ -1345,6 +1347,7 @@ class Employees extends BaseController
 				$contract_tax_option = $this->request->getPost('contract_tax_option', FILTER_SANITIZE_STRING);
 				$is_fixed = $this->request->getPost('is_fixed', FILTER_SANITIZE_STRING);
 				$option_title = $this->request->getPost('option_title', FILTER_SANITIZE_STRING);
+				$month_year = $this->request->getPost('month_year', FILTER_SANITIZE_STRING);
 				$contract_amount_raw = $this->request->getPost('contract_amount', FILTER_SANITIZE_STRING);
 				$contract_amount = str_replace('.', '', $contract_amount_raw);
 				$id = udecode($this->request->getPost('token', FILTER_SANITIZE_STRING));
@@ -1361,6 +1364,7 @@ class Employees extends BaseController
 					'contract_tax_option' => $contract_tax_option,
 					'is_fixed'  => $is_fixed,
 					'option_title'  => $option_title,
+					'month_year' => $month_year,
 					'contract_amount'  => $contract_amount
 				];
 				$result = $ContractModel->update($id, $data);
@@ -4426,5 +4430,51 @@ class Employees extends BaseController
 		];
 
 		return view('erp/employees/print_contract', $data);
+	}
+
+	/**
+	 * Hapus data pengiriman laptop dari list kurir (superadmin only)
+	 * Endpoint: POST erp/employees/delete_courier_delivery
+	 */
+	public function delete_courier_delivery()
+	{
+		$Return = ['result' => '', 'error' => '', 'csrf_hash' => csrf_hash()];
+
+		$session  = \Config\Services::session();
+		$usession = $session->get('sup_username');
+		if (!$session->has('sup_username')) {
+			$Return['error'] = 'Unauthorized';
+			return $this->response->setJSON($Return);
+		}
+
+		$UsersModel = new UsersModel();
+		$user_info  = $UsersModel->where('user_id', $usession['sup_user_id'])->first();
+
+		// Hanya admin / company / superadmin
+		if (!$user_info || ($user_info['user_type'] === 'staff' && ($user_info['user_role_id'] ?? 0) != 1)) {
+			$Return['error'] = 'Hanya admin / superadmin yang dapat menghapus data ini.';
+			return $this->response->setJSON($Return);
+		}
+
+		$rental_id = (int) $this->request->getPost('rental_id');
+		if (!$rental_id) {
+			$Return['error'] = 'ID tidak valid.';
+			return $this->response->setJSON($Return);
+		}
+
+		$db = \Config\Database::connect();
+
+		// Hapus kurir_id dari record rental (unlink kurir, bukan hapus rental)
+		$updated = $db->table('ci_rentals')
+			->where('rental_id', $rental_id)
+			->update(['kurir_id' => null]);
+
+		if ($updated) {
+			$Return['result'] = 'success';
+		} else {
+			$Return['error'] = 'Gagal menghapus data atau data tidak ditemukan.';
+		}
+
+		return $this->response->setJSON($Return);
 	}
 }

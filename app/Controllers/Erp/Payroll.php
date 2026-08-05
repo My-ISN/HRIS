@@ -221,17 +221,52 @@ class Payroll extends BaseController {
 		$AdvancesalaryModel = new AdvancesalaryModel();
 
 		$payment_date = $this->request->getVar('payment_date', FILTER_SANITIZE_FULL_SPECIAL_CHARS);
-		$employee_id = $this->request->getVar('staff_id', FILTER_SANITIZE_FULL_SPECIAL_CHARS);
+		if (empty($payment_date)) {
+			$payment_date = date('Y-m');
+		}
+		$employee_id = (int)$this->request->getVar('staff_id', FILTER_SANITIZE_FULL_SPECIAL_CHARS);
 
 		$user_info = $UsersModel->where('user_id', $usession['sup_user_id'])->first();
 		if(!$user_info) { return; }
 
-		$company_id = ($user_info['user_type'] == 'staff') ? $user_info['company_id'] : $usession['sup_user_id'];
+		if ($user_info['user_type'] == 'staff') {
+			$company_id = $user_info['company_id'];
+		} else if (!empty($user_info['company_id']) && $user_info['company_id'] > 0) {
+			$company_id = $user_info['company_id'];
+		} else {
+			$company_id = $usession['sup_user_id'];
+		}
 		
 		if($employee_id == 0){
-			$staff = $UsersModel->where('company_id', $company_id)->where('user_type','staff')->orderBy('user_id', 'ASC')->findAll();
+			// Ambil staff yang departemennya "ISKOM SARANA NUSANTARA"
+			$db_payroll = \Config\Database::connect();
+			$iskom_user_ids = $db_payroll->table('ci_erp_users_details ud')
+				->select('ud.user_id')
+				->join('ci_departments d', 'd.department_id = ud.department_id', 'left')
+				->where('d.department_name IS NOT NULL')
+				->like('d.department_name', 'ISKOM', 'both')
+				->get()->getResultArray();
+
+			$iskom_ids = array_column($iskom_user_ids, 'user_id');
+
+			if (!empty($iskom_ids)) {
+				$staff = $UsersModel
+					->whereIn('user_id', $iskom_ids)
+					->where('user_type', 'staff')
+					->orderBy('user_id', 'ASC')
+					->findAll();
+			} else {
+				// Fallback: filter by company_id
+				$staff = $UsersModel->groupStart()
+					->where('company_id', $company_id)
+					->orWhere('company_id', $usession['sup_user_id'])
+					->groupEnd()
+					->where('user_type','staff')
+					->orderBy('user_id', 'ASC')
+					->findAll();
+			}
 		} else {
-			$staff = $UsersModel->where('company_id', $company_id)->where('user_id', $employee_id)->findAll();
+			$staff = $UsersModel->where('user_id', $employee_id)->findAll();
 		}
 
 		$xin_system = erp_company_settings();
@@ -241,7 +276,20 @@ class Payroll extends BaseController {
 			try {
 				$user_detail = $StaffdetailsModel->where('user_id', $r['user_id'])->first();
 
-				if (!$user_detail || (isset($user_detail['salay_type']) && $user_detail['salay_type'] == 0)) {
+				if (!$user_detail) {
+					continue;
+				}
+
+				$uname = $r['first_name'].' '.$r['last_name'];
+				$ibasic_salary = (float)($user_detail['basic_salary'] ?? 0);
+
+	
+			if (isset($user_detail['salay_type']) && $user_detail['salay_type'] == 1) {
+					$wages_type = lang('Membership.xin_per_month');
+				} else if (isset($user_detail['salay_type']) && $user_detail['salay_type'] == 2) {
+					$wages_type = lang('Membership.xin_per_hour');
+				} else {
+					// Payslip type tidak diset, lewati karyawan ini
 					continue;
 				}
 
@@ -249,6 +297,46 @@ class Payroll extends BaseController {
 				$deduct_salary = 0.00; $lo_deduct_salary = 0.00;
 				$allowance_amount = 0; $commissions_amount = 0;
 				$other_payments_amount = 0; $statutory_deductions_amount = 0;
+				$optional_deductions_amount = 0;
+
+				// Salary Options from ContractModel
+				$salary_allowances = $ContractModel->where('user_id', $r['user_id'])->where('salay_type', 'allowances')->findAll();
+				foreach($salary_allowances as $sl) {
+					$allowance_amount += (float)($sl['contract_amount'] ?? 0);
+				}
+
+				$salary_commissions = $ContractModel->where('user_id', $r['user_id'])->where('salay_type', 'commissions')->findAll();
+				foreach($salary_commissions as $sl) {
+					$commissions_amount += (float)($sl['contract_amount'] ?? 0);
+				}
+
+				$other_payments = $ContractModel->where('user_id', $r['user_id'])->where('salay_type', 'other_payments')->findAll();
+				foreach($other_payments as $sl) {
+					$other_payments_amount += (float)($sl['contract_amount'] ?? 0);
+				}
+
+				$statutory_deductions = $ContractModel->where('user_id', $r['user_id'])->where('salay_type', 'statutory')->findAll();
+				foreach($statutory_deductions as $sl) {
+					$statutory_deductions_amount += (float)($sl['contract_amount'] ?? 0);
+				}
+
+				// Optional Deductions
+				$EmployeeOptionalDeductionsModel = new \App\Models\EmployeeOptionalDeductionsModel();
+				$month_name_id = [
+					'January' => 'januari', 'February' => 'februari', 'March' => 'maret',
+					'April' => 'april', 'May' => 'mei', 'June' => 'juni',
+					'July' => 'juli', 'August' => 'agustus', 'September' => 'september',
+					'October' => 'oktober', 'November' => 'november', 'December' => 'desember'
+				][date('F', strtotime($payment_date))] ?? strtolower(date('F', strtotime($payment_date)));
+
+				$optional_deductions = $EmployeeOptionalDeductionsModel
+					->where('user_id', $r['user_id'])
+					->where('month', $month_name_id)
+					->findAll();
+
+				foreach($optional_deductions as $sl) {
+					$optional_deductions_amount += (float)($sl['contract_amount'] ?? 0);
+				}
 
 				$payroll_count = $PayrollModel->where('company_id',$company_id)->where('staff_id',$r['user_id'])->where('salary_month',$payment_date)->countAllResults();
 				
@@ -283,6 +371,7 @@ class Payroll extends BaseController {
 					$combhr = $pay_salary.$view.$delete;
 					$status = '<span class="badge badge-light-success">'.lang('Invoices.xin_paid').'</span>';
 					$inet_salary = (float)$payroll_link['net_salary'];
+					$ibasic_salary = (float)($payroll_link['basic_salary'] ?? $ibasic_salary);
 				} else {
 					$pay_salary = (in_array('pay2',staff_role_resource()) || $user_info['user_type'] == 'company') ? '<span data-toggle="tooltip" title="'.lang('Payroll.xin_payroll_make_payment').'"><button type="button" class="btn icon-btn btn-sm btn-light-primary" data-toggle="modal" data-target=".payroll-modal-data" data-field_id="'. uencode($r['user_id']) . '" data-payment_date='.uencode($payment_date).' data-advance_salary='.$deduct_salary.' data-loan='.$lo_deduct_salary.'><i class="feather icon-credit-card"></i></button></span>' : '';
 					$view = ''; $delete = '';
@@ -358,27 +447,30 @@ class Payroll extends BaseController {
 								->where('attendance_date <=', $meal_month_end)
 								->get()->getResultArray();
 							foreach ($att_rows as $att) {
-								if (isset($jadwal_per_tanggal[$att['attendance_date']])) {
-									if (!empty($att['clock_in']) || !empty($att['clock_out'])) {
+								if (!empty($att['clock_in']) || !empty($att['clock_out'])) {
+									if (!in_array($att['attendance_date'], $holiday_dates)) {
 										$hari_hadir++;
 									}
 								}
 							}
+							// Cap hari_hadir ke hari_kerja_wajib
 							if ($hari_kerja_wajib > 0) {
+								$hari_hadir = min($hari_hadir, $hari_kerja_wajib);
 								$hari_tidak_masuk = max(0, $hari_kerja_wajib - $hari_hadir);
 								$potongan_absensi_total = $hari_tidak_masuk * $POTONGAN_PER_HARI_ALPHA;
 							}
 						}
 					}
+				// Uang makan hanya untuk shift OFFICE HOUR ISN
+				$uang_makan_total = 0;
+				$shift_nama = $shift_row['shift_name'] ?? '';
+				if (stripos($shift_nama, 'ISN') !== false) {
 					$uang_makan_total = $hari_hadir * $UANG_MAKAN_PER_HARI;
-					$allowance_amount += $uang_makan_total;
+				}
+				$allowance_amount += $uang_makan_total;
 
 					$inet_salary = $ibasic_salary + $allowance_amount + $commissions_amount + $other_payments_amount - $statutory_deductions_amount - $deduct_salary - $lo_deduct_salary - $optional_deductions_amount - $potongan_absensi_total;
 				}
-				
-				// ------------------------------------------------------
-				// FIX END
-				// ------------------------------------------------------
 				
 				$net_salary = '<h6 class="text-success">'.number_to_currency($inet_salary, $xin_system['default_currency'],null,0).'</h6>';
 				$basic_salary = '<h6 class="text-primary">'.number_to_currency($ibasic_salary, $xin_system['default_currency'],null,0).'</h6>';

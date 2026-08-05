@@ -59,6 +59,9 @@ $(document).ready(function() {
 			Ladda.stopAll();
 		}, true);
 	});
+	$('#staff_id').on('change', function() {
+		$('#set_salary_details').submit();
+	});
 	/* Delete data */
 	$("#delete_record").submit(function(e){
 	/*Form Submit*/

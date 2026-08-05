@@ -850,6 +850,7 @@ if ($_pfp_bad) {
                             <th><?= lang('Invoices.xin_amount'); ?></th>
                             <th><?= lang('Employees.xin_salary_commission_options'); ?></th>
                             <th><?= lang('Employees.xin_amount_option'); ?></th>
+                            <th><?= lang('Employees.xin_award_month_year'); ?></th>
                           </tr>
                         </thead>
                       </table>
@@ -893,7 +894,7 @@ if ($_pfp_bad) {
                           </select>
                         </div>
                       </div>
-                      <div class="col-md-6">
+                      <div class="col-md-4">
                         <div class="form-group">
                           <label for="account_title">
                             <?= lang('Dashboard.xin_title'); ?>
@@ -901,7 +902,15 @@ if ($_pfp_bad) {
                           <input class="form-control" placeholder="<?= lang('Dashboard.xin_title'); ?>" name="option_title" type="text">
                         </div>
                       </div>
-                      <div class="col-md-6">
+                      <div class="col-md-4">
+                        <div class="form-group">
+                          <label for="month_year">
+                            <?= lang('Employees.xin_award_month_year'); ?> (Bulan/Tahun)
+                          </label>
+                          <input class="form-control hr_month_year" placeholder="<?= lang('Employees.xin_award_month_year'); ?>" name="month_year" type="text" value="<?= date('Y-m'); ?>">
+                        </div>
+                      </div>
+                      <div class="col-md-4">
                         <div class="form-group">
                           <label for="contract_amount">
                             <?= lang('Invoices.xin_amount'); ?>
@@ -1302,11 +1311,13 @@ if ($_pfp_bad) {
                             <th style="text-align: center;">Tanggal Kirim</th>
                             <th style="text-align: right;">Ongkos Kirim</th>
                             <th style="text-align: center;">Status</th>
-                          </tr>
+                            <?php if ($user_info['user_type'] == 'company' || $user_info['user_type'] == 'super_user' || $user_info['user_type'] != 'staff'): ?>
+                            <th style="text-align: center; width:70px;">Aksi</th>
+                            <?php endif; ?>
                         </thead>
                         <tbody>
                           <?php $no = 1; foreach ($courier_deliveries as $del): ?>
-                            <tr>
+                            <tr id="courier-row-<?= $del['rental_id'] ?>">
                               <td class="text-center font-weight-bold"><?= $no++ ?></td>
                               <td>
                                 <strong><?= esc($del['rental_code'] ?? ('#RENT-' . $del['rental_id'])) ?></strong>
@@ -1328,6 +1339,17 @@ if ($_pfp_bad) {
                                 ?>
                                 <span class="badge <?= $badgeSt ?> text-capitalize"><?= esc($del['status'] ?? 'Completed') ?></span>
                               </td>
+                              <?php if ($user_info['user_type'] == 'company' || $user_info['user_type'] == 'super_user' || $user_info['user_type'] != 'staff'): ?>
+                              <td class="text-center">
+                                <button type="button"
+                                  class="btn btn-sm btn-danger btn-delete-courier"
+                                  data-id="<?= $del['rental_id'] ?>"
+                                  data-code="<?= esc($del['rental_code'] ?? ('#RENT-' . $del['rental_id'])) ?>"
+                                  title="Hapus pengiriman ini">
+                                  <i class="feather icon-trash-2"></i>
+                                </button>
+                              </td>
+                              <?php endif; ?>
                             </tr>
                           <?php endforeach; ?>
                         </tbody>
@@ -1335,6 +1357,74 @@ if ($_pfp_bad) {
                     </div>
                   </div>
                 </div>
+                <?php endif; ?>
+
+                <?php if ($user_info['user_type'] == 'company' || $user_info['user_type'] == 'super_user' || $user_info['user_type'] != 'staff'): ?>
+                <!-- Modal Konfirmasi Hapus Pengiriman -->
+                <div class="modal fade" id="modalDeleteCourier" tabindex="-1" role="dialog" aria-labelledby="modalDeleteCourierLabel" aria-hidden="true">
+                  <div class="modal-dialog modal-dialog-centered" role="document">
+                    <div class="modal-content">
+                      <div class="modal-header bg-danger text-white">
+                        <h5 class="modal-title" id="modalDeleteCourierLabel"><i class="feather icon-alert-triangle mr-2"></i>Hapus Data Pengiriman</h5>
+                        <button type="button" class="close text-white" data-dismiss="modal"><span>&times;</span></button>
+                      </div>
+                      <div class="modal-body">
+                        <p>Yakin ingin menghapus data pengiriman <strong id="deleteCourierCode"></strong>?</p>
+                        <p class="text-danger mb-0"><small><i class="feather icon-info mr-1"></i>Data yang dihapus tidak dapat dikembalikan.</small></p>
+                      </div>
+                      <div class="modal-footer">
+                        <button type="button" class="btn btn-secondary" data-dismiss="modal">Batal</button>
+                        <button type="button" class="btn btn-danger" id="btnConfirmDeleteCourier">
+                          <i class="feather icon-trash-2 mr-1"></i>Ya, Hapus
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+
+                <script>
+                (function() {
+                  var pendingDeleteId = null;
+
+                  document.addEventListener('click', function(e) {
+                    var btn = e.target.closest('.btn-delete-courier');
+                    if (!btn) return;
+                    pendingDeleteId = btn.dataset.id;
+                    document.getElementById('deleteCourierCode').textContent = btn.dataset.code;
+                    $('#modalDeleteCourier').modal('show');
+                  });
+
+                  document.getElementById('btnConfirmDeleteCourier').addEventListener('click', function() {
+                    if (!pendingDeleteId) return;
+                    var self = this;
+                    self.disabled = true;
+                    self.innerHTML = '<i class="feather icon-loader mr-1"></i>Menghapus...';
+
+                    fetch('<?= site_url('erp/employees/delete_courier_delivery') ?>', {
+                      method: 'POST',
+                      headers: { 'Content-Type': 'application/x-www-form-urlencoded', 'X-Requested-With': 'XMLHttpRequest' },
+                      body: '<?= csrf_token() ?>=' + encodeURIComponent('<?= csrf_hash() ?>') + '&rental_id=' + encodeURIComponent(pendingDeleteId)
+                    })
+                    .then(function(r) { return r.json(); })
+                    .then(function(res) {
+                      $('#modalDeleteCourier').modal('hide');
+                      if (res.result === 'success') {
+                        var row = document.getElementById('courier-row-' + pendingDeleteId);
+                        if (row) row.remove();
+                        toastr.success('Data pengiriman berhasil dihapus.');
+                      } else {
+                        toastr.error(res.error || 'Gagal menghapus data.');
+                      }
+                    })
+                    .catch(function() { toastr.error('Terjadi kesalahan jaringan.'); })
+                    .finally(function() {
+                      self.disabled = false;
+                      self.innerHTML = '<i class="feather icon-trash-2 mr-1"></i>Ya, Hapus';
+                      pendingDeleteId = null;
+                    });
+                  });
+                })();
+                </script>
                 <?php endif; ?>
               </div>
             </div>

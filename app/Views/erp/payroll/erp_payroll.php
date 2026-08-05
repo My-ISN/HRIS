@@ -84,7 +84,7 @@ $locale = service('request')->getLocale();
 <hr class="border-light m-0 mb-3">
 <div class="row">
   <div class="col-sm-12">
-    <div class="card mb-2">
+    <div class="card mb-3">
       <div class="card-body">
       <?php $attributes = array('name' => 'set_salary_details', 'id' => 'set_salary_details');?>
 			  <?php $hidden = array('user_id' => 0);?>
@@ -126,22 +126,71 @@ $locale = service('request')->getLocale();
     </div>
   </div>
 </div>
+<style>
+/* Stat Cards Styles matching Bugs module */
+.exp-stat-card {
+    background: #fff;
+    border-radius: 12px;
+    padding: 16px 20px;
+    box-shadow: 0 2px 8px rgba(0,0,0,.06);
+    border: none;
+    transition: transform 0.2s ease, box-shadow 0.2s ease;
+}
+.exp-stat-card:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 4px 12px rgba(0,0,0,.1);
+}
+.exp-stat-label {
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.5px;
+    text-transform: uppercase;
+}
+.exp-stat-value {
+    font-size: 20px;
+    font-weight: 700;
+    margin-top: 4px;
+}
+.exp-stat-sub {
+    font-size: 12px;
+    margin-top: 4px;
+    font-weight: 500;
+}
+</style>
+
+<!-- Stat Cards Overview -->
+<div class="row my-3">
+  <div class="col-md-4 col-sm-6 mb-2">
+    <div class="exp-stat-card">
+      <div class="exp-stat-label text-primary">TOTAL NET SALARY</div>
+      <div class="exp-stat-value text-primary" id="total_net_display">Calculating...</div>
+      <div class="exp-stat-sub text-muted"><i class="feather icon-users mr-1"></i><span id="count_total_sub">0 Karyawan</span></div>
+    </div>
+  </div>
+  <div class="col-md-4 col-sm-6 mb-2">
+    <div class="exp-stat-card">
+      <div class="exp-stat-label text-success">SUDAH DIBAYAR (PAID)</div>
+      <div class="exp-stat-value text-success" id="total_paid_display">IDR 0</div>
+      <div class="exp-stat-sub text-success"><i class="feather icon-check-circle mr-1"></i><span id="count_paid_sub">0 Karyawan</span></div>
+    </div>
+  </div>
+  <div class="col-md-4 col-sm-6 mb-2">
+    <div class="exp-stat-card">
+      <div class="exp-stat-label text-danger">BELUM DIBAYAR (UNPAID)</div>
+      <div class="exp-stat-value text-danger" id="total_unpaid_display">IDR 0</div>
+      <div class="exp-stat-sub text-danger"><i class="feather icon-alert-circle mr-1"></i><span id="count_unpaid_sub">0 Karyawan</span></div>
+    </div>
+  </div>
+</div>
+
 <div class="card user-profile-list">
   <div class="box-header with-border">
     <div id="accordion">
-      <div class="card-header">
-        <h5>
+      <div class="card-header d-flex justify-content-between align-items-center">
+        <h5 class="m-0 font-weight-bold">
           <?= lang('Payroll.xin_payment_info_for');?>
-          <span id="get_date">
-          <?= date('Y-m');?></span>
+          <span id="get_date" class="text-primary font-weight-bold ml-1"><?= date('Y-m');?></span>
         </h5>
-        
-        <div class="mt-2">
-            <h5 class="text-primary font-weight-bold">
-                Total Net Salary: 
-                <span id="total_net_display">Calculating...</span>
-            </h5>
-        </div>
       </div>
     </div>
   </div>
@@ -167,30 +216,55 @@ $locale = service('request')->getLocale();
 </style>
 <script>
 $(document).ready(function() {
-    // This runs every time the table draws/loads data
     $(document).on('draw.dt', '#xin_table', function() {
         let totalNet = 0;
-        let table = $('#xin_table').DataTable();
+        let totalPaid = 0;
+        let totalUnpaid = 0;
+        let countPaid = 0;
+        let countUnpaid = 0;
         
-        // Target Column Index 3 (0: Employee, 1: Type, 2: Basic, 3: Net Salary, 4: Status)
-        table.column(3, { search: 'applied' }).data().each(function (value) {
-            // 1. Strip out any HTML tags (like <span> or <a>)
-            let textValue = $('<div>').html(value).text();
+        let table = $('#xin_table').DataTable();
+        let currencySymbol = "<?= $xin_system['default_currency'] ?>";
+        
+        table.rows({ search: 'applied' }).every(function() {
+            let data = this.data();
+            if (!data || data.length < 5) return;
             
-            // 2. Remove 'IDR', spaces, and commas to get the raw number
-            let numValue = textValue.replace(/[^\d]/g, ''); 
+            // 1. Parse Net Salary (Col 3)
+            let netHtml = $('<div>').html(data[3]).text();
+            let isNegative = netHtml.includes('-');
+            let numValue = netHtml.replace(/[^\d]/g, '');
+            let amount = numValue ? parseInt(numValue, 10) : 0;
+            if (isNegative) amount = -amount;
             
-            if (numValue) {
-                totalNet += parseInt(numValue, 10);
+            totalNet += amount;
+            
+            // 2. Check Status (Col 4)
+            let statusRaw = String(data[4]);
+            let statusText = $('<div>').html(statusRaw).text().toLowerCase();
+            let isPaid = statusRaw.includes('badge-light-success') || (statusText.includes('paid') && !statusText.includes('unpaid') && !statusText.includes('un paid'));
+            
+            if (isPaid) {
+                totalPaid += amount;
+                countPaid++;
+            } else {
+                totalUnpaid += amount;
+                countUnpaid++;
             }
         });
 
-        // 3. Format the total number back to a nice string with commas
-        let formattedTotal = new Intl.NumberFormat('en-US').format(totalNet);
-        let currencySymbol = "<?= $xin_system['default_currency'] ?>";
+        let fmtNet = (totalNet < 0 ? '-' : '') + currencySymbol + ' ' + new Intl.NumberFormat('en-US').format(Math.abs(totalNet));
+        let fmtPaid = (totalPaid < 0 ? '-' : '') + currencySymbol + ' ' + new Intl.NumberFormat('en-US').format(Math.abs(totalPaid));
+        let fmtUnpaid = (totalUnpaid < 0 ? '-' : '') + currencySymbol + ' ' + new Intl.NumberFormat('en-US').format(Math.abs(totalUnpaid));
         
-        // 4. Update the text on the screen
-        $('#total_net_display').text(currencySymbol + ' ' + formattedTotal);
+        $('#total_net_display').text(fmtNet);
+        $('#count_total_sub').text((countPaid + countUnpaid) + ' Karyawan');
+
+        $('#total_paid_display').text(fmtPaid);
+        $('#count_paid_sub').text(countPaid + ' Karyawan');
+
+        $('#total_unpaid_display').text(fmtUnpaid);
+        $('#count_unpaid_sub').text(countUnpaid + ' Karyawan');
     });
 });
 </script>

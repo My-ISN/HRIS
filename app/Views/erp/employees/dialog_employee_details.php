@@ -239,7 +239,7 @@ if ($request->getGet('data') === 'user_allowance' && $request->getGet('field_id'
           </select>
         </div>
       </div>
-      <div class="col-md-6">
+      <div class="col-md-4">
         <div class="form-group">
           <label for="account_title">
             <?= lang('Dashboard.xin_title'); ?>
@@ -247,7 +247,15 @@ if ($request->getGet('data') === 'user_allowance' && $request->getGet('field_id'
           <input class="form-control" placeholder="<?= lang('Dashboard.xin_title'); ?>" name="option_title" type="text" value="<?= $result['option_title']; ?>">
         </div>
       </div>
-      <div class="col-md-6">
+      <div class="col-md-4">
+        <div class="form-group">
+          <label for="month_year">
+            <?= lang('Employees.xin_award_month_year'); ?> (Bulan/Tahun)
+          </label>
+          <input class="form-control d_month_year" placeholder="<?= lang('Employees.xin_award_month_year'); ?>" name="month_year" type="text" value="<?= esc($result['month_year']); ?>">
+        </div>
+      </div>
+      <div class="col-md-4">
         <div class="form-group">
           <label for="account_number">
             <?= lang('Invoices.xin_amount'); ?>

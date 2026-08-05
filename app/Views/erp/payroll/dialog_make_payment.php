@@ -53,50 +53,49 @@ $field_id = $request->getGet('field_id'); // Ensure this variable exists
       $ibasic_salary = $user_detail['basic_salary'];
 
       
+      // Bulan payroll yang sedang diproses (format Y-m, misal "2026-07")
+      $pay_month_ym = date('Y-m', strtotime(udecode($payment_date)));
+
+      // Helper: query ContractModel dengan filter bulan — tampilkan jika is_fixed=1 ATAU month_year sesuai
+      $contractByType = function(string $type) use ($ContractModel, $user_id, $pay_month_ym): array {
+          return $ContractModel
+              ->where('user_id', $user_id)
+              ->where('salay_type', $type)
+              ->groupStart()
+                  ->where('is_fixed', 1)
+                  ->orWhere('month_year', $pay_month_ym)
+              ->groupEnd()
+              ->findAll();
+      };
+
       // Salary Options //
       // 1. Allowances
-      $count_allowances = $ContractModel->where('user_id', $user_id)->where('salay_type', 'allowances')->countAllResults();
-      $salary_allowances = $ContractModel->where('user_id', $user_id)->where('salay_type', 'allowances')->findAll();
-      $allowance_amount = 0;
-      if($count_allowances > 0) {
-          foreach($salary_allowances as $sl_allowances) {
-              $allowance_amount += $sl_allowances['contract_amount'];
-          }
-      } else {
-          $allowance_amount = 0;
+      $salary_allowances = $contractByType('allowances');
+      $count_allowances  = count($salary_allowances);
+      $allowance_amount  = 0;
+      foreach ($salary_allowances as $sl_allowances) {
+          $allowance_amount += $sl_allowances['contract_amount'];
       }
       // 2. Commissions
-      $count_commissions = $ContractModel->where('user_id', $user_id)->where('salay_type', 'commissions')->countAllResults();
-      $salary_commissions = $ContractModel->where('user_id', $user_id)->where('salay_type', 'commissions')->findAll();
-      $commissions_amount = 0;
-      if($count_commissions > 0) {
-          foreach($salary_commissions as $sl_salary_commissions) {
-              $commissions_amount += $sl_salary_commissions['contract_amount'];
-          }
-      } else {
-          $commissions_amount = 0;
+      $salary_commissions  = $contractByType('commissions');
+      $count_commissions   = count($salary_commissions);
+      $commissions_amount  = 0;
+      foreach ($salary_commissions as $sl_salary_commissions) {
+          $commissions_amount += $sl_salary_commissions['contract_amount'];
       }
       // 3. Other Payments
-      $count_other_payments = $ContractModel->where('user_id', $user_id)->where('salay_type', 'other_payments')->countAllResults();
-      $other_payments = $ContractModel->where('user_id', $user_id)->where('salay_type', 'other_payments')->findAll();
+      $other_payments        = $contractByType('other_payments');
+      $count_other_payments  = count($other_payments);
       $other_payments_amount = 0;
-      if($count_other_payments > 0) {
-          foreach($other_payments as $sl_other_payments) {
-              $other_payments_amount += $sl_other_payments['contract_amount'];
-          }
-      } else {
-          $other_payments_amount = 0;
+      foreach ($other_payments as $sl_other_payments) {
+          $other_payments_amount += $sl_other_payments['contract_amount'];
       }
       // 4. Statutory Deductions
-      $count_statutory_deductions = $ContractModel->where('user_id', $user_id)->where('salay_type', 'statutory')->countAllResults();
-      $statutory_deductions = $ContractModel->where('user_id', $user_id)->where('salay_type', 'statutory')->findAll();  
+      $statutory_deductions        = $contractByType('statutory');
+      $count_statutory_deductions  = count($statutory_deductions);
       $statutory_deductions_amount = 0;
-      if($count_statutory_deductions > 0) {
-          foreach($statutory_deductions as $sl_salary_statutory_deductions) {
-              $statutory_deductions_amount += $sl_salary_statutory_deductions['contract_amount'];
-          }
-      } else {
-          $statutory_deductions_amount = 0;
+      foreach ($statutory_deductions as $sl_salary_statutory_deductions) {
+          $statutory_deductions_amount += $sl_salary_statutory_deductions['contract_amount'];
       }
 
     // 5. Optional Deductions (FIXED: Translate Month to Indonesian)
@@ -238,21 +237,30 @@ $field_id = $request->getGet('field_id'); // Ensure this variable exists
           ->where('attendance_date <=', $meal_month_end)
           ->get()->getResultArray();
 
-      // 3. Hitung hari hadir (hanya pada hari kerja terjadwal)
+      // 3. Hitung hari hadir dari semua record timesheet aktual bulan ini
       $hari_hadir = 0;
       $present_dates = [];
       foreach ($att_rows as $att) {
           $tgl = $att['attendance_date'];
-          if (isset($jadwal_per_tanggal[$tgl])) {
-              if (!empty($att['clock_in']) || !empty($att['clock_out'])) {
+          // Hitung hadir jika ada clock_in atau clock_out (tanpa filter jadwal shift)
+          if (!empty($att['clock_in']) || !empty($att['clock_out'])) {
+              // Jika shift_ready, pastikan hari itu bukan hari libur nasional
+              if (!in_array($tgl, $holiday_dates)) {
                   $hari_hadir++;
                   $present_dates[] = $tgl;
               }
           }
       }
+      // Jika shift_ready, hari_hadir tidak boleh melebihi hari_kerja_wajib
+      if ($shift_ready && $hari_kerja_wajib > 0) {
+          $hari_hadir = min($hari_hadir, $hari_kerja_wajib);
+      }
 
-      // Hitung uang makan total
-      $uang_makan_total = $hari_hadir * $UANG_MAKAN_PER_HARI;
+      // Hitung uang makan total — hanya untuk shift OFFICE HOUR ISN
+      $uang_makan_total = 0;
+      if (stripos($shift_name, 'ISN') !== false) {
+          $uang_makan_total = $hari_hadir * $UANG_MAKAN_PER_HARI;
+      }
       $allowance_amount += $uang_makan_total;
 
       // 4. Hitung rekap absensi & potongan
