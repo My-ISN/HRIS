@@ -9,7 +9,7 @@ class DebtModel extends Model
     protected $table         = 'ci_rental_debts';
     protected $primaryKey    = 'debt_id';
     protected $allowedFields = [
-        'rental_id', 'company_id', 'total_amount', 'paid_amount',
+        'rental_id', 'company_id', 'total_amount', 'ganti_rugi', 'paid_amount',
         'reason', 'keterangan', 'status', 'created_by', 'created_at', 'updated_at',
     ];
     protected $useTimestamps     = false;
@@ -21,8 +21,20 @@ class DebtModel extends Model
      */
     public function getByRental(int $rentalId): ?array
     {
+        $this->_ensureGantiRugiColumn();
         return $this->where('rental_id', $rentalId)->first();
     }
+
+    public function _ensureGantiRugiColumn(): void
+    {
+        try {
+            $db = \Config\Database::connect();
+            if (!$db->fieldExists('ganti_rugi', 'ci_rental_debts')) {
+                $db->query("ALTER TABLE ci_rental_debts ADD COLUMN ganti_rugi DECIMAL(15,2) NOT NULL DEFAULT 0.00 AFTER total_amount");
+            }
+        } catch (\Throwable $e) {}
+    }
+
 
     /**
      * Rekap: berapa yang sudah dibayar dari tabel installments.

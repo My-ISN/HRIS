@@ -68,7 +68,12 @@ $user_info = $UsersModel->where('user_id', $usession['sup_user_id'])->first();
                                     if (isset($entry['fields'][$svc['id_service']])) {
                                         $value = $entry['fields'][$svc['id_service']];
                                         if ($svc['type'] === 'password' || $svc['type'] === 'pin') {
-                                            echo '********'; // Mask sensitive data in table view
+                                            $masked = (strlen($value) > 2) ? substr($value, 0, 1) . str_repeat('*', max(4, strlen($value) - 2)) . substr($value, -1) : '********';
+                                            echo '<span class="d-inline-flex align-items-center">'
+                                                . '<span class="pass-text-val font-weight-bold text-dark mr-1">' . htmlspecialchars($masked) . '</span>'
+                                                . '<button type="button" class="btn btn-xs btn-light-success mr-1 btn-copy-text" data-clipboard-text="' . htmlspecialchars($value, ENT_QUOTES, 'UTF-8') . '" title="Copy ' . esc($svc['name']) . '" style="padding: 2px 6px; font-size: 11px; border-radius: 4px;"><i class="feather icon-copy"></i></button>'
+                                                . '<button type="button" class="btn btn-xs btn-light-secondary btn-toggle-pass" data-plain="' . htmlspecialchars($value, ENT_QUOTES, 'UTF-8') . '" data-masked="' . htmlspecialchars($masked, ENT_QUOTES, 'UTF-8') . '" data-shown="false" title="Lihat ' . esc($svc['name']) . '" style="padding: 2px 6px; font-size: 11px; border-radius: 4px;"><i class="feather icon-eye"></i></button>'
+                                                . '</span>';
                                         } elseif ($svc['type'] === 'link') {
                                             $url = $value;
                                             if (!preg_match("~^(?:f|ht)tps?://~i", $url)) {
@@ -76,9 +81,15 @@ $user_info = $UsersModel->where('user_id', $usession['sup_user_id'])->first();
                                             } else {
                                                 $formattedUrl = $url;
                                             }
-                                            echo '<a href="'.htmlspecialchars($formattedUrl).'" target="_blank" class="text-primary font-weight-bold" style="text-decoration: underline;"><i class="feather icon-external-link mr-1"></i> Buka Link</a>';
+                                            echo '<span class="d-inline-flex align-items-center">'
+                                                . '<a href="'.htmlspecialchars($formattedUrl).'" target="_blank" class="text-primary font-weight-bold mr-1" style="text-decoration: underline;"><i class="feather icon-external-link mr-1"></i> Buka Link</a>'
+                                                . '<button type="button" class="btn btn-xs btn-light-primary btn-copy-text" data-clipboard-text="' . htmlspecialchars($value, ENT_QUOTES, 'UTF-8') . '" title="Copy Link" style="padding: 2px 6px; font-size: 11px; border-radius: 4px;"><i class="feather icon-copy"></i></button>'
+                                                . '</span>';
                                         } else {
-                                            echo htmlspecialchars($value);
+                                            echo '<span class="d-inline-flex align-items-center">'
+                                                . '<span class="mr-1 font-weight-bold text-dark">' . htmlspecialchars($value) . '</span>'
+                                                . '<button type="button" class="btn btn-xs btn-light-primary btn-copy-text" data-clipboard-text="' . htmlspecialchars($value, ENT_QUOTES, 'UTF-8') . '" title="Copy ' . esc($svc['name']) . '" style="padding: 2px 6px; font-size: 11px; border-radius: 4px;"><i class="feather icon-copy"></i></button>'
+                                                . '</span>';
                                         }
                                     } else {
                                         echo '<span class="text-muted">-</span>';
@@ -254,6 +265,65 @@ $(document).ready(function(){
     $('.delete-pass-btn').on('click', function(){
         var id_pass = $(this).data('id');
         $('#delete_id_pass').val(id_pass);
+    });
+
+    // ── COPY TO CLIPBOARD HANDLER ──────────────────────────────────────────
+    $(document).on('click', '.btn-copy-text', function(e) {
+        e.preventDefault();
+        var btn = $(this);
+        var textToCopy = btn.attr('data-clipboard-text') || btn.data('clipboard-text');
+        var label = btn.attr('title') || 'Data';
+        label = label.replace(/^Copy\s*/i, '');
+
+        if (!textToCopy) {
+            if (typeof toastr !== 'undefined') toastr.warning('Data kosong.');
+            return;
+        }
+
+        if (navigator.clipboard && window.isSecureContext) {
+            navigator.clipboard.writeText(textToCopy).then(function() {
+                if (typeof toastr !== 'undefined') toastr.success(label + ' berhasil disalin!');
+                else alert(label + ' berhasil disalin!');
+            }).catch(function() {
+                fallbackCopyText(textToCopy, label);
+            });
+        } else {
+            fallbackCopyText(textToCopy, label);
+        }
+    });
+
+    function fallbackCopyText(text, label) {
+        var $temp = $('<textarea>');
+        $('body').append($temp);
+        $temp.val(text).select();
+        try {
+            document.execCommand('copy');
+            if (typeof toastr !== 'undefined') toastr.success(label + ' berhasil disalin!');
+            else alert(label + ' berhasil disalin!');
+        } catch(err) {
+            if (typeof toastr !== 'undefined') toastr.error('Gagal menyalin.');
+        }
+        $temp.remove();
+    }
+
+    // ── EYE TOGGLE MASKED PASSWORD ─────────────────────────────────────────
+    $(document).on('click', '.btn-toggle-pass', function(e) {
+        e.preventDefault();
+        var btn = $(this);
+        var targetSpan = btn.siblings('.pass-text-val');
+        var plain = btn.attr('data-plain');
+        var masked = btn.attr('data-masked');
+        var isShown = btn.attr('data-shown') === 'true';
+
+        if (isShown) {
+            targetSpan.text(masked);
+            btn.html('<i class="feather icon-eye"></i>');
+            btn.attr('data-shown', 'false');
+        } else {
+            targetSpan.text(plain);
+            btn.html('<i class="feather icon-eye-off"></i>');
+            btn.attr('data-shown', 'true');
+        }
     });
     
 });

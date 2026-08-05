@@ -547,9 +547,20 @@ body { -webkit-font-smoothing: antialiased; }
 
     <?php if (!empty($accessories)): ?>
     <!-- Aksesoris -->
-    <div class="card">
-      <div class="card-title"><span>🖱️</span> Aksesoris Tambahan <span style="font-size:12px;font-weight:400;color:var(--muted);">(opsional)</span></div>
-      <div style="display:flex;flex-direction:column;gap:8px;">
+    <div class="card" style="margin-bottom:12px;">
+      <div onclick="toggleAccContainer()" style="cursor:pointer;display:flex;align-items:center;justify-content:space-between;user-select:none;gap:10px;">
+        <div style="display:flex;align-items:center;gap:6px;min-width:0;flex-wrap:nowrap;overflow:hidden;">
+          <span style="font-size:16px;flex-shrink:0;">🖱️</span>
+          <span style="font-size:13px;font-weight:700;color:var(--primary);letter-spacing:.3px;white-space:nowrap;">AKSESORIS TAMBAHAN</span>
+          <span style="font-size:11px;font-weight:500;color:var(--muted);white-space:nowrap;">(OPSIONAL)</span>
+          <span id="acc-selected-badge" style="display:none;background:var(--primary);color:#fff;font-size:11px;font-weight:700;padding:2px 8px;border-radius:12px;white-space:nowrap;"></span>
+        </div>
+        <button type="button" style="background:var(--primary-light);color:var(--primary);border:none;border-radius:20px;padding:6px 14px;font-size:12px;font-weight:700;cursor:pointer;display:inline-flex;align-items:center;gap:6px;outline:none;white-space:nowrap;flex-shrink:0;">
+          <span id="acc-toggle-text">Lihat (<?= count($accessories) ?>)</span>
+          <span id="acc-toggle-icon" style="transition:transform .2s;display:inline-block;font-size:10px;">▼</span>
+        </button>
+      </div>
+      <div id="acc-items-container" style="display:none;margin-top:14px;flex-direction:column;gap:8px;">
         <?php foreach ($accessories as $acc): ?>
         <div class="acc-item" data-id="<?= $acc['id'] ?>" data-nama="<?= esc($acc['nama']) ?>" data-harga="<?= (int)$acc['harga_sewa'] ?>"
           onclick="toggleAccessory(this)"
@@ -633,29 +644,9 @@ body { -webkit-font-smoothing: antialiased; }
 
     </div>
 
-    <!-- Step 3: Jaminan & Jenis Penyewa -->
+    <!-- Step 3: Jaminan -->
     <div id="section-3">
-
-      <div class="card">
-        <div class="card-title"><span>🔒</span> Jenis Penyewa</div>
-        <div class="radio-group">
-          <div class="radio-item selected" onclick="selectRentalType(this, 'pribadi')">
-            <div class="radio-dot"></div>
-            <div>
-              <div class="radio-label">Pribadi</div>
-              <div class="radio-desc">Untuk kebutuhan personal</div>
-            </div>
-          </div>
-          <div class="radio-item" onclick="selectRentalType(this, 'perusahaan')">
-            <div class="radio-dot"></div>
-            <div>
-              <div class="radio-label">Perusahaan</div>
-              <div class="radio-desc">Untuk kebutuhan bisnis/kantor</div>
-            </div>
-          </div>
-        </div>
-        <input type="hidden" id="rental_type" name="rental_type" value="pribadi">
-      </div>
+      <input type="hidden" id="rental_type" name="rental_type" value="pribadi">
 
       <div class="card" id="card-jaminan">
         <div class="card-title"><span>🪪</span> Jaminan</div>
@@ -859,6 +850,11 @@ body { -webkit-font-smoothing: antialiased; }
             </select>
             <span class="select-arrow">▾</span>
           </div>
+        </div>
+        <div class="form-group">
+          <label>Kode Referral <span style="color:#8B8B9E;font-weight:400;">(Opsional - teman pemberi referral dpt 1 poin)</span></label>
+          <input type="text" id="referral_code" name="referral_code" placeholder="No. WA / Kode Referral Teman">
+          <small style="font-size:11px;color:var(--muted);margin-top:2px;display:block;">Jika ada teman yang merekomendasikan Anda, masukkan No. WA / Kode Referral beliau di sini.</small>
         </div>
       </div>
 
@@ -1428,6 +1424,24 @@ function previewKtp(input) {
 // =========== ACCESSORIES ===========
 let selectedAccessories = [];
 
+function toggleAccContainer() {
+  const container = document.getElementById('acc-items-container');
+  const icon = document.getElementById('acc-toggle-icon');
+  const text = document.getElementById('acc-toggle-text');
+  if (!container) return;
+
+  const isHidden = container.style.display === 'none' || container.style.display === '';
+  if (isHidden) {
+    container.style.display = 'flex';
+    if (icon) icon.style.transform = 'rotate(180deg)';
+    if (text) text.textContent = 'Sembunyikan';
+  } else {
+    container.style.display = 'none';
+    if (icon) icon.style.transform = 'rotate(0deg)';
+    if (text) text.textContent = 'Lihat (<?= count($accessories) ?>)';
+  }
+}
+
 function toggleAccessory(el) {
   const id    = el.dataset.id;
   const nama  = el.dataset.nama;
@@ -1442,6 +1456,17 @@ function toggleAccessory(el) {
   }
   const accEl = document.getElementById('accessories_json');
   if (accEl) accEl.value = JSON.stringify(selectedAccessories);
+
+  const badge = document.getElementById('acc-selected-badge');
+  if (badge) {
+    if (selectedAccessories.length > 0) {
+      badge.textContent = selectedAccessories.length + ' Dipilih';
+      badge.style.display = 'inline-block';
+    } else {
+      badge.style.display = 'none';
+    }
+  }
+
   calcDuration();
 }
 
@@ -1739,6 +1764,7 @@ function submitForm() {
   formData.append('biaya_administrasi',   '7000');
   formData.append('deposit_uang',         document.getElementById('deposit_uang')?.value || '');
   formData.append('rental_type',          document.getElementById('rental_type')?.value || 'pribadi');
+  formData.append('referral_code',       document.getElementById('referral_code')?.value || '');
   formData.append('order_number',         document.getElementById('order_number')?.value || '');
 
   // Attach dokumen jaminan dinamis

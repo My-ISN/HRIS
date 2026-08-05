@@ -546,7 +546,7 @@ if ($is_company) {
   <?php } ?>
 
   <!-- 11b. Bonus -->
-  <?php if ($is_company || $has_access('bonus1') || ($is_staff && $user_info['user_role_id'] == 1)) { ?>
+  <?php if ($is_company || $has_access('bonus1') || $has_access('bonus_indicators') || $has_access('bonus_monthly') || $has_access('bonus_yearly') || ($is_staff && $user_info['user_role_id'] == 1)) { ?>
     <li class="pc-item pc-hasmenu">
       <a href="#" class="pc-link sidenav-toggle">
         <span class="pc-micon"><i data-feather="award" style="color:#FFA726"></i></span>
@@ -554,12 +554,19 @@ if ($is_company) {
         <span class="pc-arrow"><i data-feather="chevron-right"></i></span>
       </a>
       <ul class="pc-submenu">
-        <li class="pc-item"><a class="pc-link" href="<?= site_url('erp/bonus-list'); ?>"><?= lang('Bonus.xin_bonus_indicator'); ?></a></li>
-        <li class="pc-item"><a class="pc-link" href="<?= site_url('erp/bonus-monthly'); ?>"><?= lang('Bonus.xin_bonus_monthly'); ?></a></li>
-        <li class="pc-item"><a class="pc-link" href="<?= site_url('erp/bonus-yearly'); ?>"><?= lang('Bonus.xin_bonus_yearly'); ?></a></li>
+        <?php if ($is_company || $has_access('bonus1') || $has_access('bonus_indicators') || ($is_staff && $user_info['user_role_id'] == 1)) { ?>
+          <li class="pc-item"><a class="pc-link" href="<?= site_url('erp/bonus-list'); ?>"><?= lang('Bonus.xin_bonus_indicator'); ?></a></li>
+        <?php } ?>
+        <?php if ($is_company || $has_access('bonus1') || $has_access('bonus_monthly') || ($is_staff && $user_info['user_role_id'] == 1)) { ?>
+          <li class="pc-item"><a class="pc-link" href="<?= site_url('erp/bonus-monthly'); ?>"><?= lang('Bonus.xin_bonus_monthly'); ?></a></li>
+        <?php } ?>
+        <?php if ($is_company || $has_access('bonus1') || $has_access('bonus_yearly') || ($is_staff && $user_info['user_role_id'] == 1)) { ?>
+          <li class="pc-item"><a class="pc-link" href="<?= site_url('erp/bonus-yearly'); ?>"><?= lang('Bonus.xin_bonus_yearly'); ?></a></li>
+        <?php } ?>
       </ul>
     </li>
   <?php } ?>
+
 
   <!-- 12. Leave (Admin direct list) -->
   <?php if ($is_company) { ?>

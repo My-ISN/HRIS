@@ -281,6 +281,11 @@ class Roles extends BaseController
 			'tasks_calendar'       => lang('Dashboard.xin_tasks_calendar'),
 			'tasks_sboard'         => lang('Dashboard.xin_tasks_sboard'),
 			'hr_payroll'           => lang('Dashboard.left_payroll'),
+			'hr_bonus'             => 'Bonus',
+			'bonus1'               => 'Bonus',
+			'bonus_indicators'     => 'Bonus Indicators',
+			'bonus_monthly'        => 'Bonus Monthly Evaluation',
+			'bonus_yearly'         => 'Bonus Yearly Recap & Payment',
 			'hr_helpdesk'          => lang('Dashboard.dashboard_helpdesk'),
 			'hr_training'          => lang('Dashboard.left_training'),
 			'hr_assets'            => lang('Dashboard.xin_assets'),
@@ -426,15 +431,17 @@ class Roles extends BaseController
 					}
 				}
 				sort($labels);
-				// Tampilkan sebagai grid 5 kolom rata
+				// Tampilkan sebagai grid rata dengan container bertinggi seragam
 				$cells = '';
 				foreach ($labels as $label) {
-					$cells .= '<div style="width:18%;min-width:80px;box-sizing:border-box;padding:2px 4px">'
-						. '<span style="display:block;background:#EEF2FF;color:#3730A3;border:1px solid #C7D2FE;border-radius:4px;font-size:10.5px;padding:2px 6px;text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis" title="' . htmlspecialchars($label) . '">'
+					$cells .= '<div style="width:19%;min-width:85px;box-sizing:border-box;padding:2px 3px">'
+						. '<span style="display:block;background:#EEF2FF;color:#3730A3;border:1px solid #C7D2FE;border-radius:4px;font-size:10.5px;padding:3px 5px;text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis" title="' . htmlspecialchars($label) . '">'
 						. htmlspecialchars($label)
 						. '</span></div>';
 				}
-				$resources_display = '<div style="display:flex;flex-wrap:wrap;gap:3px 0;">' . $cells . '</div>';
+				$resources_display = '<div class="role-badges-container">' . $cells . '</div>';
+			} else {
+				$resources_display = '<div class="role-badges-container text-muted small" style="align-items:center;justify-content:center;">Semua Menu Akses</div>';
 			}
 
 			$role_name = '

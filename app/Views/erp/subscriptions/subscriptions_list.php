@@ -204,7 +204,10 @@ $can_delete = ($user_info['user_type'] === 'company' || in_array('subscription4'
             $today_time = strtotime($today);
             
             if ($end_time < $today_time) {
-                $status_badge = '<span class="badge badge-light-danger px-2.5 py-1 rounded-pill">Expired / Habis</span>';
+                $diff_past = $today_time - $end_time;
+                $days_passed = (int)round($diff_past / (60 * 60 * 24));
+                if ($days_passed <= 0) $days_passed = 1;
+                $status_badge = '<span class="badge badge-light-danger px-2.5 py-1 rounded-pill">Expire / Telah ' . $days_passed . ' Hari</span>';
             } else {
                 $diff = $end_time - $today_time;
                 $days_left = round($diff / (60 * 60 * 24));

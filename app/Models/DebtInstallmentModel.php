@@ -95,6 +95,9 @@ class DebtInstallmentModel extends Model
         if ($proofFile) $updateData['payment_proof'] = $proofFile;
         $this->update($installmentId, $updateData);
 
+        // Catat hanya porsi UANG SEWA saja ke ci_finance_transactions (pemasukan/pendapatan)
+        $this->recordIncomeFromPayment($installmentId, $bayarAmount, $paidBy, $resolvedPaidDate);
+
         return [
             'status'             => $isLunas ? 'lunas' : 'sebagian',
             'bayar'              => $bayarAmount,
@@ -102,6 +105,61 @@ class DebtInstallmentModel extends Model
             'new_installment_id' => null,
         ];
     }
+
+    /**
+     * Catat porsi UANG SEWA saja dari pembayaran cicilan ke ci_finance_transactions (pemasukan/pendapatan).
+     * Porsi Ganti Rugi Laptop TIDAK dimasukkan sebagai pendapatan sewa.
+     */
+    public function recordIncomeFromPayment(int $installmentId, float $bayarAmount, int $paidBy, ?string $paidDate = null): void
+    {
+        if ($bayarAmount <= 0) return;
+
+        $installment = $this->find($installmentId);
+        if (!$installment) return;
+
+        $db = \Config\Database::connect();
+        $debt = $db->table('ci_rental_debts')->where('debt_id', $installment['debt_id'])->get()->getRowArray();
+        if (!$debt) return;
+
+        $totalDebt = (float)($debt['total_amount'] ?? 0);
+        $gantiRugi = (float)($debt['ganti_rugi'] ?? 0);
+        $sewaTotal = max(0, $totalDebt - $gantiRugi);
+
+        // Hitung rasio & porsi uang sewa murni
+        $sewaPaid = 0;
+        if ($totalDebt > 0 && $sewaTotal > 0) {
+            $sewaRatio = $sewaTotal / $totalDebt;
+            $sewaPaid  = round($bayarAmount * $sewaRatio, 2);
+        }
+
+        // Hanya masukkan ke ci_finance_transactions jika porsi uang sewa > 0
+        if ($sewaPaid > 0) {
+            $rental = $db->table('ci_rentals')->where('rental_id', $debt['rental_id'])->get()->getRowArray();
+            
+            $companyId  = !empty($debt['company_id']) ? $debt['company_id'] : 2;
+            $payerId    = !empty($rental['renter_id']) ? $rental['renter_id'] : (!empty($rental['user_id']) ? $rental['user_id'] : $paidBy);
+            $categoryId = (!empty($rental['jenis_sewa']) && $rental['jenis_sewa'] === 'perusahaan') ? 178 : 177;
+            $txDate     = !empty($paidDate) ? $paidDate : date('Y-m-d');
+            $invNum     = !empty($rental['invoice_number']) ? $rental['invoice_number'] : ('RENTAL-' . $debt['rental_id']);
+            $clientName = $rental['nama_pribadi'] ?? ($rental['nama_perusahaan'] ?? 'Client');
+
+            $db->table('ci_finance_transactions')->insert([
+                'company_id'         => $companyId,
+                'account_id'         => 22,
+                'transaction_type'   => 'income',
+                'entity_id'          => $payerId,
+                'entity_type'        => 'client',
+                'entity_category_id' => $categoryId,
+                'transaction_date'   => $txDate,
+                'description'        => 'Pembayaran Hutang Sewa Laptop (Cicilan #' . $installment['installment_no'] . ' - ' . $clientName . ')',
+                'amount'             => $sewaPaid,
+                'reference'          => $invNum,
+                'dr_cr'              => 'cr',
+                'created_at'         => date('Y-m-d H:i:s'),
+            ]);
+        }
+    }
+
 
     public function updateOverdue(): void
     {

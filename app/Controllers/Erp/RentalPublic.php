@@ -290,6 +290,7 @@ class RentalPublic extends BaseController
                 'jaminan_tambahan'         => $request->getPost('jaminan_types_json') ?? '[]',
                 'accessories'              => $request->getPost('accessories_json') ?? '[]',
                 'nik_pribadi'              => $request->getPost('nik_pribadi') ?? '',
+                'referral_code'            => trim($request->getPost('referral_code') ?? ''),
                 'tau_dari'                 => trim($request->getPost('tau_dari') ?? '') ?: 'rental-public',
                 'rak'                      => $rakId,
                 'status'                   => 'new',
@@ -299,6 +300,70 @@ class RentalPublic extends BaseController
                 'created_at'               => date('Y-m-d H:i:s'),
             ]);
             $rentalId = $db->insertID();
+
+            // ── PROCESS REFERRAL POINTS ──────────────────────────────────────────
+            $referralCode = trim($request->getPost('referral_code') ?? '');
+            if (!empty($referralCode)) {
+                try {
+                    if (!$db->tableExists('ci_client_referrals')) {
+                        $db->query("CREATE TABLE IF NOT EXISTS ci_client_referrals (
+                            id INT AUTO_INCREMENT PRIMARY KEY,
+                            company_id INT NOT NULL DEFAULT 2,
+                            referrer_phone VARCHAR(50) NOT NULL,
+                            referrer_name VARCHAR(150) NOT NULL,
+                            referrer_user_id INT DEFAULT 0,
+                            referral_code VARCHAR(50) NOT NULL,
+                            referred_rental_id INT DEFAULT 0,
+                            referred_client_name VARCHAR(150) DEFAULT NULL,
+                            points INT DEFAULT 1,
+                            status VARCHAR(20) DEFAULT 'active',
+                            created_at DATETIME DEFAULT CURRENT_TIMESTAMP
+                        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
+                    }
+
+                    $cleanRef = preg_replace('/\D/', '', $referralCode);
+                    $referrer = null;
+
+                    if (!empty($cleanRef)) {
+                        $referrer = $db->table('ci_rentals')
+                            ->like('whatsapp', $cleanRef)
+                            ->where('rental_id !=', $rentalId)
+                            ->orderBy('rental_id', 'DESC')
+                            ->get()->getRowArray();
+                    }
+
+                    if (!$referrer) {
+                        $referrer = $db->table('ci_rentals')
+                            ->groupStart()
+                                ->where('invoice_number', $referralCode)
+                                ->orWhere('referral_code', $referralCode)
+                                ->orLike('nama_pribadi', $referralCode)
+                            ->groupEnd()
+                            ->where('rental_id !=', $rentalId)
+                            ->orderBy('rental_id', 'DESC')
+                            ->get()->getRowArray();
+                    }
+
+                    $refName   = $referrer['nama_pribadi'] ?? ($referrer['nama_perusahaan'] ?? $referralCode);
+                    $refPhone  = $referrer['whatsapp'] ?? $referralCode;
+                    $refUserId = (int)($referrer['renter_id'] ?? 0);
+
+                    $db->table('ci_client_referrals')->insert([
+                        'company_id'           => 2,
+                        'referrer_phone'       => $refPhone,
+                        'referrer_name'        => $refName,
+                        'referrer_user_id'     => $refUserId,
+                        'referral_code'        => $referralCode,
+                        'referred_rental_id'   => $rentalId,
+                        'referred_client_name' => $name,
+                        'points'               => 1,
+                        'status'               => 'active',
+                        'created_at'           => date('Y-m-d H:i:s')
+                    ]);
+                } catch (\Throwable $refErr) {
+                    log_message('error', '[Referral System] Error: ' . $refErr->getMessage());
+                }
+            }
 
             // --- INTEGRASI GOOGLE DRIVE ---
             try {

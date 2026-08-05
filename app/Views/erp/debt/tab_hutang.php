@@ -105,6 +105,9 @@ $statusDebt = [
             <small class="text-muted"><?= $reasonLabels[$debt['reason']] ?? $debt['reason'] ?></small>
         </div>
         <div style="display:flex;gap:8px;flex-wrap:wrap">
+            <a href="<?= site_url('erp/rentals/debt/surat/' . $rentalId) ?>" target="_blank" class="btn btn-warning btn-sm">
+                <i class="feather icon-printer mr-1"></i> Print Surat Hutang
+            </a>
             <button class="btn btn-primary btn-sm" data-toggle="modal" data-target="#modalTambahCicilan">
                 <i class="feather icon-plus mr-1"></i> Tambah Cicilan Manual
             </button>
@@ -114,6 +117,7 @@ $statusDebt = [
             </button>
             <?php endif; ?>
         </div>
+
     </div>
     <div class="debt-stat-row">
         <div class="debt-stat-item">
@@ -331,7 +335,7 @@ $statusDebt = [
           <input type="hidden" name="type" value="add_debt">
           <input type="hidden" name="rental_id" value="<?= $rentalId ?>">
           <div class="row">
-            <div class="col-md-6">
+            <div class="col-md-4">
               <div class="form-group">
                 <label><strong>Alasan Hutang <span class="text-danger">*</span></strong></label>
                 <select name="reason" class="form-control">
@@ -342,25 +346,41 @@ $statusDebt = [
                 </select>
               </div>
             </div>
-            <div class="col-md-6">
+            <div class="col-md-4">
               <div class="form-group">
-                <label><strong>Total Hutang (Rp) <span class="text-danger">*</span></strong></label>
+                <label><strong>Pelunasan Biaya Sewa (Rp)</strong></label>
                 <input type="text" name="total_amount" id="inputTotalAmount" class="form-control"
                        placeholder="cth: 3000000" oninput="hitungPreview()" inputmode="numeric">
-                <small class="text-muted">Tanpa titik/koma</small>
+                <small class="text-muted">Tunggakan sewa laptop</small>
+              </div>
+            </div>
+            <div class="col-md-4">
+              <div class="form-group">
+                <label><strong>Hutang (Ganti Rugi Laptop) (Rp)</strong></label>
+                <input type="text" name="ganti_rugi" id="inputGantiRugi" class="form-control"
+                       placeholder="cth: 5000000" oninput="hitungPreview()" inputmode="numeric">
+                <small class="text-muted">Biaya ganti rugi laptop</small>
               </div>
             </div>
           </div>
           <div class="row">
-            <div class="col-md-4">
+            <div class="col-md-3">
+              <div class="form-group">
+                <label><strong>Total Hutang (Rp)</strong></label>
+                <input type="text" id="inputGrandTotal" class="form-control font-weight-bold text-danger"
+                       placeholder="Rp 0" readonly style="background:#fff3cd">
+                <small class="text-muted">Total (Basis Cicilan)</small>
+              </div>
+            </div>
+            <div class="col-md-3">
               <div class="form-group">
                 <label><strong>Cicilan per Bulan (Rp) <span class="text-danger">*</span></strong></label>
                 <input type="text" name="cicilan_per_bulan" id="inputCicilanPerBulan" class="form-control"
                        placeholder="cth: 200000" oninput="hitungPreview()" inputmode="numeric">
-                <small class="text-muted">Kemampuan bayar per bulan</small>
+                <small class="text-muted">Kemampuan bayar</small>
               </div>
             </div>
-            <div class="col-md-4">
+            <div class="col-md-3">
               <div class="form-group">
                 <label><strong>Jatuh Tempo Tiap Bulan</strong></label>
                 <select name="day_of_month" class="form-control" id="inputDayOfMonth" onchange="hitungPreview()">
@@ -370,13 +390,14 @@ $statusDebt = [
                 </select>
               </div>
             </div>
-            <div class="col-md-4">
+            <div class="col-md-3">
               <div class="form-group">
                 <label><strong>Mulai Cicilan</strong></label>
                 <input type="date" name="mulai_date" class="form-control" id="inputMulaiDate" value="<?= date('Y-m-d') ?>">
               </div>
             </div>
           </div>
+
           <!-- Preview -->
           <div id="previewCicilan" style="display:none;background:#f8f9fa;border-radius:8px;padding:12px 16px;margin-bottom:16px">
             <strong style="font-size:13px;color:#495057">Preview Jadwal Cicilan</strong>
@@ -601,12 +622,22 @@ $statusDebt = [
 <script>
 // ── Preview jadwal cicilan di form tambah hutang ─────────────
 function hitungPreview() {
-    var total       = parseFloat($('#inputTotalAmount').val().replace(/\./g,'').replace(',','.')) || 0;
+    var sewa        = parseFloat($('#inputTotalAmount').val().replace(/\./g,'').replace(',','.')) || 0;
+    var gantiRugi   = parseFloat($('#inputGantiRugi').val().replace(/\./g,'').replace(',','.')) || 0;
+    var total       = sewa + gantiRugi;
+
+    if (total > 0) {
+        $('#inputGrandTotal').val('Rp ' + Math.round(total).toLocaleString('id-ID'));
+    } else {
+        $('#inputGrandTotal').val('Rp 0');
+    }
+
     var perBulan    = parseFloat($('#inputCicilanPerBulan').val().replace(/\./g,'').replace(',','.')) || 0;
     var tgl         = parseInt($('#inputDayOfMonth').val()) || 1;
     var mulai       = $('#inputMulaiDate').val();
 
     if (total <= 0 || perBulan <= 0) { $('#previewCicilan').hide(); return; }
+
 
     // Hitung jumlah cicilan otomatis
     var bulan     = Math.ceil(total / perBulan);   // bulan = ceil(5jt / 200rb) = 25

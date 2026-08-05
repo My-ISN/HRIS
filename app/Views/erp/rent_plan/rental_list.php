@@ -817,6 +817,14 @@ $grouped_completed = groupRentalsByClient($rentals_completed, $UsersModel);
               <?php endif; ?>
             </a>
           </li>
+          <li class="nav-item">
+            <a class="nav-link" id="tab-point-tab" data-toggle="tab" href="#tab-point" role="tab">
+              <i class="feather icon-award mr-1"></i> Point
+              <?php if (!empty($total_referral_points_count)): ?>
+              <span class="badge badge-success ml-1"><?= $total_referral_points_count ?></span>
+              <?php endif; ?>
+            </a>
+          </li>
           <?php endif; ?>
         </ul>
       </div>
@@ -3001,6 +3009,121 @@ $grouped_completed = groupRentalsByClient($rentals_completed, $UsersModel);
             </table>
           </div>
           </div><!-- end tab-hutang -->
+
+          <!-- ── Tab Point (Referral System) ─────────────────────────────────── -->
+          <div class="tab-pane fade" id="tab-point" role="tabpanel">
+            <div class="row mb-3">
+              <div class="col-md-4 mb-2">
+                <div class="card border-0 shadow-sm p-3">
+                  <div class="d-flex align-items-center">
+                    <div class="avatar avatar-md bg-light-primary text-primary mr-3 rounded-circle" style="width:45px;height:45px;display:flex;align-items:center;justify-content:center;">
+                      <i class="feather icon-award h4 mb-0"></i>
+                    </div>
+                    <div>
+                      <p class="text-muted mb-0" style="font-size:12px">Total Point Aktif</p>
+                      <h4 class="mb-0 font-weight-bold text-primary"><?= $total_points_sum ?? 0 ?> Poin</h4>
+                    </div>
+                  </div>
+                </div>
+              </div>
+              <div class="col-md-4 mb-2">
+                <div class="card border-0 shadow-sm p-3">
+                  <div class="d-flex align-items-center">
+                    <div class="avatar avatar-md bg-light-success text-success mr-3 rounded-circle" style="width:45px;height:45px;display:flex;align-items:center;justify-content:center;">
+                      <i class="feather icon-users h4 mb-0"></i>
+                    </div>
+                    <div>
+                      <p class="text-muted mb-0" style="font-size:12px">Total Client Pemberi Referral</p>
+                      <h4 class="mb-0 font-weight-bold text-success"><?= $distinct_referrers ?? 0 ?> Client</h4>
+                    </div>
+                  </div>
+                </div>
+              </div>
+              <div class="col-md-4 mb-2">
+                <div class="card border-0 shadow-sm p-3">
+                  <div class="d-flex align-items-center">
+                    <div class="avatar avatar-md bg-light-info text-info mr-3 rounded-circle" style="width:45px;height:45px;display:flex;align-items:center;justify-content:center;">
+                      <i class="feather icon-check-circle h4 mb-0"></i>
+                    </div>
+                    <div>
+                      <p class="text-muted mb-0" style="font-size:12px">Total Transaksi Referral</p>
+                      <h4 class="mb-0 font-weight-bold text-info"><?= $total_referral_points_count ?? 0 ?> Transaksi</h4>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- Table Referral Points -->
+            <div class="card border-0 shadow-sm">
+              <div class="card-header bg-white py-3 d-flex justify-content-between align-items-center">
+                <h5 class="mb-0 font-weight-bold text-dark"><i class="feather icon-award text-warning mr-2"></i>Daftar Point & Referral Client</h5>
+                <button type="button" class="btn btn-sm btn-primary" data-toggle="modal" data-target="#addManualPointModal">
+                  <i class="feather icon-plus mr-1"></i> Tambah Point Manual
+                </button>
+              </div>
+              <div class="card-body p-0">
+                <div class="table-responsive">
+                  <table id="table_tab_point" class="table table-hover align-middle mb-0" style="width:100%">
+                    <thead class="thead-light">
+                      <tr>
+                        <th style="width:40px">#</th>
+                        <th>Client Pemberi Referral</th>
+                        <th>Kode Used</th>
+                        <th>Client Baru (Rekomendasi)</th>
+                        <th>Invoice Baru</th>
+                        <th>Point</th>
+                        <th>Status</th>
+                        <th>Tanggal</th>
+                        <th style="width:90px" class="text-right">Aksi</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      <?php if (!empty($referrals_all)): ?>
+                        <?php foreach ($referrals_all as $idx => $ref): ?>
+                        <tr>
+                          <td><?= $idx + 1 ?></td>
+                          <td>
+                            <strong class="text-dark"><?= esc($ref['referrer_name']) ?></strong>
+                            <div class="text-muted small"><i class="fab fa-whatsapp text-success mr-1"></i><?= esc($ref['referrer_phone']) ?></div>
+                          </td>
+                          <td><span class="badge badge-light-primary"><?= esc($ref['referral_code']) ?></span></td>
+                          <td><?= esc($ref['referred_client_name'] ?? $ref['new_client_name'] ?? '-') ?></td>
+                          <td>
+                            <?php if (!empty($ref['invoice_number'])): ?>
+                              <span class="font-weight-bold text-primary"><?= esc($ref['invoice_number']) ?></span>
+                            <?php else: ?>
+                              <span class="text-muted">-</span>
+                            <?php endif; ?>
+                          </td>
+                          <td><span class="badge badge-success px-2 py-1">+<?= (int)$ref['points'] ?> Poin</span></td>
+                          <td>
+                            <?php if ($ref['status'] === 'active'): ?>
+                              <span class="badge badge-light-success">Aktif</span>
+                            <?php else: ?>
+                              <span class="badge badge-light-secondary">Sudah Ditukar</span>
+                            <?php endif; ?>
+                          </td>
+                          <td><small class="text-muted"><?= date('d M Y H:i', strtotime($ref['created_at'])) ?></small></td>
+                          <td class="text-right">
+                            <button type="button" class="btn btn-xs btn-light-warning toggle-redeem-btn" data-id="<?= $ref['id'] ?>" data-status="<?= $ref['status'] ?>" title="Tukar / Ubah Status">
+                              <i class="feather icon-repeat"></i>
+                            </button>
+                            <button type="button" class="btn btn-xs btn-light-danger delete-point-btn" data-id="<?= $ref['id'] ?>" title="Hapus">
+                              <i class="feather icon-trash-2"></i>
+                            </button>
+                          </td>
+                        </tr>
+                        <?php endforeach; ?>
+                      <?php else: ?>
+                        <tr><td colspan="9" class="text-center text-muted py-4">Belum ada data referral / point client.</td></tr>
+                      <?php endif; ?>
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            </div>
+          </div><!-- end tab-point -->
           <?php endif; ?>
 
         </div><!-- end tab-content -->
@@ -3029,6 +3152,25 @@ $grouped_completed = groupRentalsByClient($rentals_completed, $UsersModel);
         $('#table_tab_hutang').DataTable({
           language: { url: '<?= base_url() ?>/assets/json/en.json' },
           order: [[6, 'asc']], // urutkan by status dulu
+          dom: 'Blfrtip',
+          pageLength: 25,
+          lengthMenu: [[10,25,50,100,-1],['10','25','50','100','Semua']],
+          buttons: [
+            {extend:'copy',text:'<i class="feather icon-copy"></i>'},
+            {extend:'csv',text:'<i class="feather icon-file-text"></i>'},
+            {extend:'excel',text:'<i class="feather icon-file"></i>'},
+            {extend:'print',text:'<i class="feather icon-printer"></i>'}
+          ]
+        });
+      }
+    });
+
+    // Init DataTable tab Point
+    $('#tab-point-tab').on('shown.bs.tab', function() {
+      if (!$.fn.DataTable.isDataTable('#table_tab_point')) {
+        $('#table_tab_point').DataTable({
+          language: { url: '<?= base_url() ?>/assets/json/en.json' },
+          order: [[7, 'desc']],
           dom: 'Blfrtip',
           pageLength: 25,
           lengthMenu: [[10,25,50,100,-1],['10','25','50','100','Semua']],
@@ -3374,4 +3516,131 @@ document.addEventListener('DOMContentLoaded', function() {
   }
 });
 </script>
+
+<!-- Modal Tambah Point Manual -->
+<div class="modal fade" id="addManualPointModal" tabindex="-1" role="dialog" aria-hidden="true">
+  <div class="modal-dialog" role="document">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h5 class="modal-title"><i class="feather icon-award text-warning mr-2"></i>Tambah Point Referral Manual</h5>
+        <button type="button" class="close" data-dismiss="modal" aria-label="Close">
+          <span aria-hidden="true">&times;</span>
+        </button>
+      </div>
+      <?= form_open('erp/rentals/add_referral_point', ['id' => 'add_manual_point_form', 'autocomplete' => 'off']); ?>
+      <div class="modal-body">
+        <div class="form-group">
+          <label>Nama Client Pemberi Referral <span class="text-danger">*</span></label>
+          <input type="text" class="form-control" name="referrer_name" placeholder="Nama Client Lama" required>
+        </div>
+        <div class="form-group">
+          <label>Nomor WhatsApp Pemberi Referral <span class="text-danger">*</span></label>
+          <input type="text" class="form-control" name="referrer_phone" placeholder="08xxxxxxxxxx" required>
+        </div>
+        <div class="form-group">
+          <label>Kode Referral (Opsional)</label>
+          <input type="text" class="form-control" name="referral_code" placeholder="Kode Referral / No. WA">
+        </div>
+        <div class="form-group">
+          <label>Nama Client Rekomendasi (Baru)</label>
+          <input type="text" class="form-control" name="referred_client_name" placeholder="Nama Client Baru yang direkomendasikan">
+        </div>
+        <div class="form-group">
+          <label>Jumlah Poin <span class="text-danger">*</span></label>
+          <input type="number" class="form-control" name="points" value="1" min="1" required>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-secondary" data-dismiss="modal">Batal</button>
+        <button type="submit" class="btn btn-primary">Simpan Poin</button>
+      </div>
+      <?= form_close(); ?>
+    </div>
+  </div>
+</div>
+
+<script>
+$(document).ready(function(){
+  // Handle Add Manual Point
+  $('#add_manual_point_form').on('submit', function(e){
+    e.preventDefault();
+    $.ajax({
+      url: $(this).attr('action'),
+      type: 'POST',
+      data: $(this).serialize(),
+      dataType: 'json',
+      success: function(res) {
+        if(res.csrf_hash) $('input[name="<?= csrf_token() ?>"]').val(res.csrf_hash);
+        if(res.error) {
+          toastr.error(res.error);
+        } else {
+          toastr.success(res.result || 'Point berhasil ditambahkan');
+          $('#addManualPointModal').modal('hide');
+          location.reload();
+        }
+      },
+      error: function() { toastr.error('Terjadi kesalahan server.'); }
+    });
+  });
+
+  // Handle Toggle Redeem Status
+  $(document).on('click', '.toggle-redeem-btn', function(){
+    var id = $(this).data('id');
+    var status = $(this).data('status');
+    var confirmMsg = (status === 'active') ? 'Tandai poin ini sebagai TELAH DITUKAR?' : 'Kembalikan status poin ini menjadi AKTIF?';
+    if(confirm(confirmMsg)){
+      var csrfName = '<?= csrf_token() ?>';
+      var csrfHash = $('input[name="' + csrfName + '"]').val() || '';
+      var postData = { id: id, status: status };
+      postData[csrfName] = csrfHash;
+
+      $.ajax({
+        url: '<?= site_url("erp/rentals/toggle_referral_status") ?>',
+        type: 'POST',
+        data: postData,
+        dataType: 'json',
+        success: function(res) {
+          if(res.csrf_hash) $('input[name="' + csrfName + '"]').val(res.csrf_hash);
+          if(res.error) {
+            toastr.error(res.error);
+          } else {
+            toastr.success(res.result || 'Status poin diperbarui');
+            location.reload();
+          }
+        },
+        error: function() { toastr.error('Terjadi kesalahan server.'); }
+      });
+    }
+  });
+
+  // Handle Delete Point
+  $(document).on('click', '.delete-point-btn', function(){
+    var id = $(this).data('id');
+    if(confirm('Hapus data poin referral ini?')){
+      var csrfName = '<?= csrf_token() ?>';
+      var csrfHash = $('input[name="' + csrfName + '"]').val() || '';
+      var postData = { id: id };
+      postData[csrfName] = csrfHash;
+
+      $.ajax({
+        url: '<?= site_url("erp/rentals/delete_referral_point") ?>',
+        type: 'POST',
+        data: postData,
+        dataType: 'json',
+        success: function(res) {
+          if(res.csrf_hash) $('input[name="' + csrfName + '"]').val(res.csrf_hash);
+          if(res.error) {
+            toastr.error(res.error);
+          } else {
+            toastr.success(res.result || 'Data poin berhasil dihapus');
+            location.reload();
+          }
+        },
+        error: function() { toastr.error('Terjadi kesalahan server.'); }
+      });
+    }
+  });
+});
+</script>
+
 

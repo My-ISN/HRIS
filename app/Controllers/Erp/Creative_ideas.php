@@ -429,4 +429,67 @@ class Creative_ideas extends BaseController
             }
         }
     }
+
+    // Quick Update Status (ACC / Tolak) dari Dashboard Super Admin
+    public function quick_update_status()
+    {
+        $session = \Config\Services::session();
+        $request = \Config\Services::request();
+        $usession = $session->get('sup_username');
+
+        if (!$session->has('sup_username')) {
+            return $this->response->setJSON(['result' => '', 'error' => 'Silakan login terlebih dahulu.']);
+        }
+
+        $UsersModel = new UsersModel();
+        $user_info = $UsersModel->where('user_id', $usession['sup_user_id'])->first();
+
+        // Check Admin Permission: Company OR Staff with Role 1 OR permission creative_status
+        $is_admin = ($user_info['user_type'] == 'company' || ($user_info['user_type'] == 'staff' && $user_info['user_role_id'] == 1) || in_array('creative_status', staff_role_resource()));
+
+        if (!$is_admin) {
+            return $this->response->setJSON(['result' => '', 'error' => 'Anda tidak memiliki hak akses untuk memproses ide ini.']);
+        }
+
+        $complaint_id = (int)$this->request->getPost('complaint_id');
+        $status = (int)$this->request->getPost('status'); // 1 = ACC (Accepted), 2 = Tolak (Rejected)
+
+        if ($complaint_id <= 0 || !in_array($status, [1, 2])) {
+            return $this->response->setJSON(['result' => '', 'error' => 'Parameter permintaan tidak valid.']);
+        }
+
+        $ComplaintsModel = new ComplaintsModel();
+        $complaint = $ComplaintsModel->find($complaint_id);
+        if (!$complaint) {
+            return $this->response->setJSON(['result' => '', 'error' => 'Data ide kreatif tidak ditemukan.']);
+        }
+
+        $ComplaintsModel->update($complaint_id, ['status' => $status]);
+
+        $status_text = ($status == 1) ? 'Disetujui (ACC)' : 'Ditolak';
+        log_user_action('Quick Update Status Creative Idea', 'ci_complaints', $complaint_id, 'Mengubah status ide "' . $complaint['title'] . '" menjadi: ' . $status_text);
+
+        // Send Notification to staff
+        try {
+            $NotificationsModel = new NotificationsModel();
+            $status_names = [1 => 'Disetujui', 2 => 'Ditolak'];
+            $NotificationsModel->insert([
+                'company_id'        => $complaint['company_id'],
+                'subject'           => 'Update Status Ide Kreatif',
+                'notification_code' => generate_random_code(),
+                'employee_id'       => $complaint['complaint_from'],
+                'module_id'         => $complaint_id,
+                'notification_type' => 'creative_idea',
+                'description'       => 'Ide Kreatif "' . $complaint['title'] . '" telah ' . $status_names[$status] . '.',
+                'created_at'        => date('Y-m-d H:i:s')
+            ]);
+        } catch (\Exception $e) {}
+
+        return $this->response->setJSON([
+            'result' => 'Ide "' . $complaint['title'] . '" berhasil ' . $status_text,
+            'error'  => '',
+            'csrf_hash' => csrf_hash()
+        ]);
+    }
 }
+

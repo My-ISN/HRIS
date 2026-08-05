@@ -452,6 +452,9 @@ foreach ($income_categories as $idx => $cat) {
 </div>
 <?php endif; ?>
 
+<?= view('erp/dashboard/widget_creative_ideas_pending') ?>
+
+
 <div class="row">
   <div class="col-sm-4">
     <div class="card prod-p-card bg-primary background-pattern-white">

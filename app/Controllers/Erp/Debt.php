@@ -74,7 +74,9 @@ class Debt extends BaseController
             }
 
             $rentalId      = (int)($post['rental_id']         ?? 0);
-            $totalAmount   = (float)str_replace(['.', ','], ['', '.'], $post['total_amount']      ?? 0);
+            $sewaAmount    = (float)str_replace(['.', ','], ['', '.'], $post['total_amount']      ?? 0);
+            $gantiRugi     = (float)str_replace(['.', ','], ['', '.'], $post['ganti_rugi']         ?? 0);
+            $totalAmount   = $sewaAmount + $gantiRugi;
             $cicilanPerBln = (float)str_replace(['.', ','], ['', '.'], $post['cicilan_per_bulan'] ?? 0);
             $dayOfMonth    = (int)($post['day_of_month']       ?? 1);
             $reason        = trim($post['reason']              ?? 'kabur');
@@ -82,7 +84,7 @@ class Debt extends BaseController
             $mulaiDate     = $post['mulai_date']               ?? date('Y-m-d');
 
             if ($rentalId <= 0 || $totalAmount <= 0 || $cicilanPerBln <= 0) {
-                $Return['error'] = 'Isi semua field dengan benar (total hutang & cicilan per bulan wajib diisi).';
+                $Return['error'] = 'Isi nominal hutang (Sewa / Ganti Rugi Laptop) dan cicilan per bulan dengan benar.';
                 return $this->response->setJSON($Return);
             }
 
@@ -95,6 +97,7 @@ class Debt extends BaseController
             }
 
             $DebtModel = new DebtModel();
+            $DebtModel->_ensureGantiRugiColumn();
 
             // Cek sudah ada hutang untuk rental ini?
             $existing = $DebtModel->getByRental($rentalId);
@@ -109,6 +112,7 @@ class Debt extends BaseController
                 'rental_id'    => $rentalId,
                 'company_id'   => $company_id,
                 'total_amount' => $totalAmount,
+                'ganti_rugi'   => $gantiRugi,
                 'paid_amount'  => 0,
                 'reason'       => $reason,
                 'keterangan'   => $keterangan,
@@ -116,6 +120,7 @@ class Debt extends BaseController
                 'created_by'   => $usession['sup_user_id'],
                 'created_at'   => date('Y-m-d H:i:s'),
             ]);
+
 
             if (!$debtId) {
                 $Return['error'] = 'Gagal menyimpan data hutang.';
@@ -541,4 +546,36 @@ class Debt extends BaseController
             'data'  => $list,
         ]);
     }
+
+    // ─────────────────────────────────────────────────────────────
+    // GET  /erp/rentals/debt/surat/{rental_id}
+    // Tampilkan Surat Perjanjian Pengakuan Hutang & Pembayaran Cicilan
+    // ─────────────────────────────────────────────────────────────
+    public function printSuratHutang(int $rentalId)
+    {
+        [$usession, $user_info] = $this->_auth();
+
+        $DebtModel   = new DebtModel();
+        $RentalModel = new RentalModel();
+        $UsersModel  = new UsersModel();
+
+        $rental = $RentalModel->find($rentalId);
+        if (!$rental) {
+            return redirect()->back()->with('error', 'Rental tidak ditemukan.');
+        }
+
+        $debt = $DebtModel->getByRental($rentalId);
+        if (!$debt) {
+            return redirect()->back()->with('error', 'Data hutang belum dibuat untuk rental ini.');
+        }
+
+        $renter = !empty($rental['renter_id']) ? $UsersModel->find($rental['renter_id']) : null;
+
+        return view('erp/debt/surat_hutang_print', [
+            'rental' => $rental,
+            'debt'   => $debt,
+            'renter' => $renter,
+        ]);
+    }
 }
+

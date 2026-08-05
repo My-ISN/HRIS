@@ -42,8 +42,16 @@ class Bonus extends BaseController
         // Admin perusahaan & Super Admin selalu boleh akses.
         if ($ctx['user_type'] == 'company') return true;
         if ($ctx['user_type'] == 'staff' && $ctx['user_info']['user_role_id'] == 1) return true;
-        return in_array('bonus1', staff_role_resource());
+        $res = staff_role_resource();
+        return (
+            in_array('bonus1', $res) ||
+            in_array('hr_bonus', $res) ||
+            in_array('bonus_indicators', $res) ||
+            in_array('bonus_monthly', $res) ||
+            in_array('bonus_yearly', $res)
+        );
     }
+
 
     // =====================================================================
     // MASTER INDIKATOR

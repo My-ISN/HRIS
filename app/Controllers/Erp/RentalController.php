@@ -215,6 +215,59 @@
             $data['recv_jml_belum']     = $recv_jml_belum;
             // ── End Tab Hutang ──────────────────────────────────────────────
 
+            // ── Tab Point (Referral System) ───────────────────────────────
+            $referrals_all = [];
+            $total_points_sum = 0;
+            $distinct_referrers = 0;
+            $total_referral_points_count = 0;
+
+            try {
+                $db_ref = \Config\Database::connect();
+                if (!$db_ref->tableExists('ci_client_referrals')) {
+                    $db_ref->query("CREATE TABLE IF NOT EXISTS ci_client_referrals (
+                        id INT AUTO_INCREMENT PRIMARY KEY,
+                        company_id INT NOT NULL DEFAULT 2,
+                        referrer_phone VARCHAR(50) NOT NULL,
+                        referrer_name VARCHAR(150) NOT NULL,
+                        referrer_user_id INT DEFAULT 0,
+                        referral_code VARCHAR(50) NOT NULL,
+                        referred_rental_id INT DEFAULT 0,
+                        referred_client_name VARCHAR(150) DEFAULT NULL,
+                        points INT DEFAULT 1,
+                        status VARCHAR(20) DEFAULT 'active',
+                        created_at DATETIME DEFAULT CURRENT_TIMESTAMP
+                    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
+                }
+
+                $referrals_all = $db_ref->table('ci_client_referrals r')
+                    ->select('r.*, rent.invoice_number, rent.nama_pribadi as new_client_name')
+                    ->join('ci_rentals rent', 'rent.rental_id = r.referred_rental_id', 'left')
+                    ->orderBy('r.id', 'DESC')
+                    ->get()->getResultArray();
+
+                $total_referral_points_count = count($referrals_all);
+
+                $sumRow = $db_ref->table('ci_client_referrals')
+                    ->selectSum('points')
+                    ->where('status', 'active')
+                    ->get()->getRow();
+                $total_points_sum = $sumRow ? (int)$sumRow->points : 0;
+
+                $distRow = $db_ref->table('ci_client_referrals')
+                    ->select('COUNT(DISTINCT referrer_phone) as total')
+                    ->get()->getRow();
+                $distinct_referrers = $distRow ? (int)$distRow->total : 0;
+
+            } catch (\Throwable $e) {
+                log_message('error', 'Tab Point query error: ' . $e->getMessage());
+            }
+
+            $data['referrals_all']               = $referrals_all;
+            $data['total_points_sum']            = $total_points_sum;
+            $data['distinct_referrers']          = $distinct_referrers;
+            $data['total_referral_points_count']  = $total_referral_points_count;
+            // ── End Tab Point ──────────────────────────────────────────────
+
             // ── Ambil daftar kurir (employees dengan designation COURIER) ──
             $db_kurir = \Config\Database::connect();
             $couriers_raw = $db_kurir->query("
@@ -3784,4 +3837,102 @@
             }
         }
     }
+
+    // ─────────────────────────────────────────────────────────────
+    // REFERRAL POINT MANAGEMENT METHODS
+    // ─────────────────────────────────────────────────────────────
+    public function add_referral_point()
+    {
+        $Return = ['result' => '', 'error' => '', 'csrf_hash' => csrf_hash()];
+        [$usession, $user_info] = $this->_auth();
+
+        try {
+            $post        = $this->request->getPost();
+            $refName     = trim($post['referrer_name'] ?? '');
+            $refPhone    = trim($post['referrer_phone'] ?? '');
+            $refCode     = trim($post['referral_code'] ?? '');
+            $points      = (int)($post['points'] ?? 1);
+            $newClient   = trim($post['referred_client_name'] ?? '');
+
+            if (empty($refName) || empty($refPhone)) {
+                $Return['error'] = 'Nama dan Nomor WhatsApp pemberi referral wajib diisi.';
+                return $this->response->setJSON($Return);
+            }
+
+            $db = \Config\Database::connect();
+            $db->table('ci_client_referrals')->insert([
+                'company_id'           => 2,
+                'referrer_phone'       => $refPhone,
+                'referrer_name'        => $refName,
+                'referral_code'        => !empty($refCode) ? $refCode : $refPhone,
+                'referred_client_name' => $newClient,
+                'points'               => max(1, $points),
+                'status'               => 'active',
+                'created_at'           => date('Y-m-d H:i:s')
+            ]);
+
+            $Return['result']    = 'Poin referral berhasil ditambahkan.';
+            $Return['csrf_hash'] = csrf_hash();
+
+        } catch (\Throwable $e) {
+            $Return['error'] = 'Server error: ' . $e->getMessage();
+        }
+
+        return $this->response->setJSON($Return);
+    }
+
+    public function toggle_referral_status()
+    {
+        $Return = ['result' => '', 'error' => '', 'csrf_hash' => csrf_hash()];
+        [$usession, $user_info] = $this->_auth();
+
+        try {
+            $id     = (int)($this->request->getPost('id') ?? 0);
+            $status = trim($this->request->getPost('status') ?? '');
+
+            if ($id <= 0) {
+                $Return['error'] = 'ID Referral tidak valid.';
+                return $this->response->setJSON($Return);
+            }
+
+            $db = \Config\Database::connect();
+            $newStatus = ($status === 'active') ? 'redeemed' : 'active';
+            $db->table('ci_client_referrals')->where('id', $id)->update(['status' => $newStatus]);
+
+            $Return['result']    = 'Status poin referral berhasil diperbarui.';
+            $Return['new_status']= $newStatus;
+            $Return['csrf_hash'] = csrf_hash();
+
+        } catch (\Throwable $e) {
+            $Return['error'] = 'Server error: ' . $e->getMessage();
+        }
+
+        return $this->response->setJSON($Return);
+    }
+
+    public function delete_referral_point()
+    {
+        $Return = ['result' => '', 'error' => '', 'csrf_hash' => csrf_hash()];
+        [$usession, $user_info] = $this->_auth();
+
+        try {
+            $id = (int)($this->request->getPost('id') ?? 0);
+            if ($id <= 0) {
+                $Return['error'] = 'ID Referral tidak valid.';
+                return $this->response->setJSON($Return);
+            }
+
+            $db = \Config\Database::connect();
+            $db->table('ci_client_referrals')->where('id', $id)->delete();
+
+            $Return['result']    = 'Data poin referral berhasil dihapus.';
+            $Return['csrf_hash'] = csrf_hash();
+
+        } catch (\Throwable $e) {
+            $Return['error'] = 'Server error: ' . $e->getMessage();
+        }
+
+        return $this->response->setJSON($Return);
+    }
 }
+

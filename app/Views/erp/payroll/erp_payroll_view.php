@@ -110,11 +110,8 @@ $loan_amt  = $payslip_data['loan_amount']    ?? 0;
 $total_earning   = $payslip_data['basic_salary'] + $allowance_amount + $commission_amount + $otherpayment_amount;
 $total_deduction = $statutory_amount + $optional_amount;
 
-// Avatar initials
+// Employee Name
 $emp_name = $user_data ? trim($user_data['first_name'] . ' ' . $user_data['last_name']) : lang('Users.xin_user_data_removed');
-$initials  = '';
-foreach (explode(' ', $emp_name) as $w) $initials .= strtoupper(substr($w, 0, 1));
-$initials  = substr($initials, 0, 2);
 
 // Period label
 $bulan_id = [
@@ -124,467 +121,562 @@ $bulan_id = [
 ];
 $period_parts = explode('-', $payslip_data['salary_month']);
 $period_label = ($bulan_id[$period_parts[1] ?? ''] ?? '') . ' ' . ($period_parts[0] ?? '');
+
+// Invoice-style logo
+$_isn_logo = base_url('uploads/logo/favicon/isn_logo.png');
+
+if (!function_exists('terbilang_id')) {
+    function terbilang_id($angka) {
+        $angka = abs((float)$angka);
+        $baca  = array('', 'satu', 'dua', 'tiga', 'empat', 'lima', 'enam', 'tujuh', 'delapan', 'sembilan', 'sepuluh', 'sebelas');
+        $temp  = '';
+        if ($angka < 12) {
+            $temp = ' ' . $baca[(int)$angka];
+        } else if ($angka < 20) {
+            $temp = terbilang_id($angka - 10) . ' belas';
+        } else if ($angka < 100) {
+            $temp = terbilang_id($angka / 10) . ' puluh' . terbilang_id((int)$angka % 10);
+        } else if ($angka < 200) {
+            $temp = ' seratus' . terbilang_id($angka - 100);
+        } else if ($angka < 1000) {
+            $temp = terbilang_id($angka / 100) . ' ratus' . terbilang_id((int)$angka % 100);
+        } else if ($angka < 2000) {
+            $temp = ' seribu' . terbilang_id($angka - 1000);
+        } else if ($angka < 1000000) {
+            $temp = terbilang_id($angka / 1000) . ' ribu' . terbilang_id((int)$angka % 1000);
+        } else if ($angka < 1000000000) {
+            $temp = terbilang_id($angka / 1000000) . ' juta' . terbilang_id(fmod($angka, 1000000));
+        } else if ($angka < 1000000000000) {
+            $temp = terbilang_id($angka / 1000000000) . ' milyar' . terbilang_id(fmod($angka, 1000000000));
+        }
+        return trim($temp);
+    }
+}
 ?>
 
-<style>
-/* ── Variables ─────────────────────────────────────────── */
-:root {
-  --slip-accent:   #1a56db;
-  --slip-accent2:  #0e3fa0;
-  --slip-green:    #057a55;
-  --slip-red:      #c81e1e;
-  --slip-gray:     #6b7280;
-  --slip-light:    #f3f7ff;
-  --slip-border:   #e5e7eb;
-  --slip-radius:   12px;
-}
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 
-/* ── Wrapper ───────────────────────────────────────────── */
+<style>
+/* ── Payslip Container ───────────────────────────────────── */
 #slip-wrap {
   max-width: 860px;
-  margin: 0 auto 32px;
-  font-family: 'Segoe UI', system-ui, sans-serif;
-  color: #111827;
+  margin: 20px auto 40px;
+  font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  color: #1e293b;
 }
 
-/* ── Card ──────────────────────────────────────────────── */
 #printTable {
-  border-radius: var(--slip-radius);
+  background: #ffffff;
+  border-radius: 20px;
   overflow: hidden;
-  box-shadow: 0 4px 24px rgba(0,0,0,.10);
-  border: none !important;
+  box-shadow: 0 10px 40px -10px rgba(15, 23, 42, 0.08);
+  border: 1px solid #e2e8f0;
 }
 
-/* ── Header band ───────────────────────────────────────── */
-.slip-header {
-  background: linear-gradient(135deg, var(--slip-accent2) 0%, var(--slip-accent) 100%);
-  padding: 28px 32px 24px;
-  color: #fff;
-  position: relative;
-  overflow: hidden;
-}
-.slip-header::after {
-  content: '';
-  position: absolute;
-  right: -40px; top: -40px;
-  width: 200px; height: 200px;
-  border-radius: 50%;
-  background: rgba(255,255,255,.06);
-}
-.slip-header::before {
-  content: '';
-  position: absolute;
-  right: 60px; bottom: -60px;
-  width: 140px; height: 140px;
-  border-radius: 50%;
-  background: rgba(255,255,255,.04);
+/* ── Top Section (Solid White, Invoice-style Logo, No Avatar) ── */
+.slip-top-section {
+  background: #ffffff;
+  padding: 32px 36px 28px;
+  border-bottom: 1px solid #e2e8f0;
 }
 
-.slip-logo img { height: 34px; filter: brightness(0) invert(1); }
-.slip-logo-text {
-  font-size: 20px; font-weight: 700; letter-spacing: .5px; color: #fff;
-}
-.slip-title {
-  font-size: 12px; font-weight: 600; letter-spacing: 2px;
-  text-transform: uppercase; opacity: .75; margin-bottom: 4px;
-}
-.slip-period {
-  font-size: 26px; font-weight: 700; letter-spacing: -.5px;
-}
-.slip-id {
-  font-size: 11px; opacity: .6; margin-top: 2px; letter-spacing: .5px;
-}
-
-/* ── Employee strip ────────────────────────────────────── */
-.slip-emp {
-  background: #fff;
-  padding: 20px 32px;
-  border-bottom: 1px solid var(--slip-border);
+.slip-brand-group {
   display: flex;
   align-items: center;
-  gap: 16px;
+  gap: 12px;
 }
-.slip-avatar {
-  width: 52px; height: 52px; border-radius: 50%;
-  background: var(--slip-light);
-  border: 2px solid var(--slip-accent);
-  display: flex; align-items: center; justify-content: center;
-  font-size: 18px; font-weight: 700; color: var(--slip-accent);
-  flex-shrink: 0;
-  overflow: hidden;
-}
-.slip-avatar img { width: 100%; height: 100%; object-fit: cover; }
-.slip-emp-name  { font-size: 17px; font-weight: 700; line-height: 1.2; }
-.slip-emp-meta  { font-size: 12px; color: var(--slip-gray); margin-top: 2px; }
-.slip-emp-meta span { margin-right: 12px; }
-.slip-emp-meta i { margin-right: 3px; font-size: 11px; }
 
-/* ── Net pay hero ──────────────────────────────────────── */
-.slip-netpay {
-  margin-left: auto;
+.slip-company-logo {
+  height: 44px;
+  width: auto;
+  object-fit: contain;
+}
+
+.slip-brand-text {
+  font-size: 13px;
+  font-weight: 800;
+  color: #0f172a;
+  letter-spacing: .4px;
+  text-transform: uppercase;
+  line-height: 1.2;
+}
+
+.slip-doc-type {
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 2px;
+  text-transform: uppercase;
+  color: #64748b;
+}
+
+.slip-period-name {
+  font-size: 26px;
+  font-weight: 800;
+  color: #0f172a;
+  letter-spacing: -.5px;
+}
+
+.slip-meta-id {
+  font-size: 12px;
+  color: #64748b;
+  font-weight: 600;
+}
+
+.slip-header-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.slip-header-divider {
+  height: 1px;
+  background: #f1f5f9;
+  margin: 24px 0;
+}
+
+/* Connected Employee Row (No Profile Photo) */
+.slip-emp-connected-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20px;
+}
+
+.slip-emp-name-title {
+  font-size: 20px;
+  font-weight: 800;
+  color: #0f172a;
+  letter-spacing: -.3px;
+}
+
+.slip-emp-badges {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 6px;
+  flex-wrap: wrap;
+}
+
+.slip-badge-role {
+  background: #f1f5f9;
+  color: #334155;
+  padding: 4px 12px;
+  border-radius: 20px;
+  font-size: 11.5px;
+  font-weight: 700;
+}
+
+.slip-badge-joined {
+  background: #f8fafc;
+  border: 1px solid #e2e8f0;
+  color: #64748b;
+  padding: 4px 12px;
+  border-radius: 20px;
+  font-size: 11.5px;
+  font-weight: 600;
+}
+
+.slip-badge-approved {
+  background: #dcfce7;
+  color: #166534;
+  padding: 4px 12px;
+  border-radius: 20px;
+  font-size: 11.5px;
+  font-weight: 700;
+}
+
+/* Net Salary Hero (Solid Emerald, No Gradient) */
+.slip-net-hero-solid {
+  background: #ecfdf5;
+  border: 1.5px solid #a7f3d0;
+  border-radius: 16px;
+  padding: 16px 24px;
   text-align: right;
   flex-shrink: 0;
+  min-width: 240px;
 }
-.slip-netpay-label { font-size: 11px; text-transform: uppercase; letter-spacing: 1.5px; color: var(--slip-gray); }
-.slip-netpay-amount {
-  font-size: 28px; font-weight: 800; color: var(--slip-accent);
-  letter-spacing: -.5px; line-height: 1.1;
+.slip-net-hero-solid .lbl {
+  font-size: 10px;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 1.2px;
+  color: #047857;
 }
-.slip-netpay-words {
-  font-size: 11px; color: var(--slip-gray);
-  max-width: 220px; text-align: right; margin-top: 2px;
+.slip-net-hero-solid .amt {
+  font-size: 28px;
+  font-weight: 800;
+  color: #065f46;
+  letter-spacing: -.5px;
+  line-height: 1.1;
+  margin-top: 2px;
+}
+.slip-net-hero-solid .words {
+  font-size: 11px;
+  color: #047857;
+  font-style: italic;
+  margin-top: 2px;
 }
 
-/* ── Info chips row ────────────────────────────────────── */
-.slip-chips {
-  display: flex; flex-wrap: wrap; gap: 8px;
-  padding: 14px 32px;
-  background: var(--slip-light);
-  border-bottom: 1px solid var(--slip-border);
+/* ── Info Chips Row ──────────────────────────────────────── */
+.slip-chips-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  padding: 14px 36px;
+  background: #f8fafc;
+  border-bottom: 1px solid #e2e8f0;
 }
-.slip-chip {
-  background: #fff;
-  border: 1px solid var(--slip-border);
+.slip-chip-item {
+  background: #ffffff;
+  border: 1px solid #cbd5e1;
   border-radius: 20px;
-  padding: 4px 14px;
-  font-size: 12px; color: #374151;
-  display: flex; align-items: center; gap: 5px;
+  padding: 5px 14px;
+  font-size: 12px;
+  color: #334155;
+  display: flex;
+  align-items: center;
+  gap: 6px;
 }
-.slip-chip i { font-size: 11px; color: var(--slip-accent); }
-.slip-chip strong { color: #111; }
+.slip-chip-item i { color: #4f46e5; }
+.slip-chip-item strong { color: #0f172a; font-weight: 700; }
 
-/* ── Body columns ──────────────────────────────────────── */
-.slip-body { padding: 24px 32px 8px; background: #fff; }
-.slip-cols { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
-
-.slip-col-head {
-  font-size: 11px; font-weight: 700; letter-spacing: 1.5px;
-  text-transform: uppercase; padding: 8px 0 10px;
-  border-bottom: 2px solid;
-  margin-bottom: 4px;
-  display: flex; align-items: center; gap: 6px;
-}
-.slip-col-head.earn { color: var(--slip-green); border-color: var(--slip-green); }
-.slip-col-head.dedu { color: var(--slip-red);   border-color: var(--slip-red);   }
-
-/* Section label inside column */
-.slip-section-lbl {
-  font-size: 10px; font-weight: 700; letter-spacing: 1px;
-  text-transform: uppercase; color: var(--slip-gray);
-  padding: 12px 0 4px;
+/* ── Financial Breakdown Grid ────────────────────────────── */
+.slip-body-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 20px;
+  padding: 28px 36px 16px;
+  background: #ffffff;
 }
 
-/* Row item */
-.slip-row {
-  display: flex; justify-content: space-between; align-items: center;
-  padding: 5px 0;
-  border-bottom: 1px dashed #f0f0f0;
-  font-size: 13px;
+.slip-col-card {
+  border-radius: 16px;
+  padding: 18px 20px;
+  border: 1.5px solid #e2e8f0;
+  background: #ffffff;
 }
-.slip-row:last-child { border-bottom: none; }
-.slip-row-label { color: #374151; display: flex; align-items: center; gap: 5px; }
-.slip-row-label i { font-size: 10px; color: #d1d5db; }
-.slip-row-val { font-weight: 600; font-size: 13px; }
-.slip-row-val.earn { color: var(--slip-green); }
-.slip-row-val.dedu { color: var(--slip-red);   }
-.slip-row-val.base { color: var(--slip-accent); }
-
-/* ── Summary footer ────────────────────────────────────── */
-.slip-summary {
-  margin: 20px 32px 24px;
-  background: var(--slip-light);
-  border: 1px solid var(--slip-border);
-  border-radius: var(--slip-radius);
-  overflow: hidden;
-}
-.slip-summary-row {
-  display: flex; justify-content: space-between;
-  padding: 11px 20px; font-size: 13px;
-  border-bottom: 1px solid var(--slip-border);
-}
-.slip-summary-row:last-child { border-bottom: none; }
-.slip-summary-row.total {
-  background: var(--slip-accent);
-  color: #fff; font-weight: 700; font-size: 15px;
-}
-.slip-summary-row.total .slip-sum-val { color: #fff; }
-.slip-sum-lbl { color: var(--slip-gray); font-weight: 600; }
-.slip-summary-row.total .slip-sum-lbl { color: rgba(255,255,255,.8); }
-.slip-sum-val { font-weight: 700; color: #111; }
-
-/* ── Words terbilang ───────────────────────────────────── */
-.slip-terbilang {
-  margin: 0 32px 20px;
-  padding: 10px 16px;
+.slip-col-card.earnings {
+  border-color: #a7f3d0;
   background: #f0fdf4;
-  border-left: 3px solid var(--slip-green);
-  border-radius: 0 8px 8px 0;
-  font-size: 12px; color: var(--slip-green); font-style: italic;
+}
+.slip-col-card.deductions {
+  border-color: #fecdd3;
+  background: #fff1f2;
 }
 
-/* ── Comments ──────────────────────────────────────────── */
-.slip-comments {
-  margin: 0 32px 24px;
-  padding: 12px 16px;
+.slip-col-header {
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 1.2px;
+  text-transform: uppercase;
+  padding-bottom: 10px;
+  margin-bottom: 10px;
+  border-bottom: 1.5px solid;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.slip-col-card.earnings .slip-col-header { color: #047857; border-color: #a7f3d0; }
+.slip-col-card.deductions .slip-col-header { color: #be123c; border-color: #fecdd3; }
+
+.slip-row-item {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 8px 0;
+  font-size: 13px;
+  border-bottom: 1px dashed rgba(0,0,0,0.06);
+}
+.slip-row-item:last-child { border-bottom: none; }
+.slip-row-item .item-title { color: #334155; font-weight: 500; display: flex; align-items: center; gap: 6px; }
+.slip-row-item .item-title i { font-size: 10px; color: #94a3b8; }
+.slip-row-item .item-val { font-weight: 700; }
+.slip-row-item .item-val.earn { color: #059669; }
+.slip-row-item .item-val.dedu { color: #e11d48; }
+
+/* ── Summary & Footer Bar (Solid White) ───────────────────── */
+.slip-summary-footer {
+  margin: 16px 36px 24px;
+  background: #ffffff;
+  border: 1.5px solid #e2e8f0;
+  color: #1e293b;
+  border-radius: 16px;
+  padding: 18px 24px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 16px;
+}
+.slip-sum-box { display: flex; flex-direction: column; }
+.slip-sum-box .lbl { font-size: 11px; text-transform: uppercase; letter-spacing: 1px; color: #64748b; font-weight: 700; }
+.slip-sum-box .val { font-size: 18px; font-weight: 800; color: #0f172a; margin-top: 2px; }
+
+.slip-callout-terbilang {
+  margin: 0 36px 20px;
+  padding: 12px 18px;
+  background: #ecfdf5;
+  border-left: 4px solid #10b981;
+  border-radius: 0 12px 12px 0;
+  font-size: 12.5px;
+  color: #047857;
+}
+
+.slip-callout-catatan {
+  margin: 0 36px 20px;
+  padding: 12px 18px;
   background: #fefce8;
-  border-left: 3px solid #ca8a04;
-  border-radius: 0 8px 8px 0;
-  font-size: 13px; color: #713f12;
-}
-.slip-comments-lbl { font-weight: 700; font-size: 11px; text-transform: uppercase; letter-spacing: 1px; margin-bottom: 4px; }
-
-/* ── Footer strip ──────────────────────────────────────── */
-.slip-foot {
-  padding: 14px 32px;
-  background: #f9fafb;
-  border-top: 1px solid var(--slip-border);
-  font-size: 11px; color: var(--slip-gray);
-  display: flex; justify-content: space-between; align-items: center;
-}
-.slip-foot-badge {
-  background: var(--slip-light);
-  border: 1px solid var(--slip-border);
-  border-radius: 20px; padding: 3px 12px;
-  font-size: 11px; color: var(--slip-accent); font-weight: 600;
+  border-left: 4px solid #eab308;
+  border-radius: 0 12px 12px 0;
+  font-size: 12.5px;
+  color: #854d0e;
 }
 
-/* ── Print buttons ─────────────────────────────────────── */
-.slip-actions {
-  display: flex; gap: 10px; justify-content: center;
-  margin-top: 20px;
+.slip-footer-strip {
+  padding: 16px 36px;
+  background: #f8fafc;
+  border-top: 1px solid #e2e8f0;
+  font-size: 12px;
+  color: #64748b;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
 }
 
-/* ── Responsive ────────────────────────────────────────── */
-@media (max-width: 600px) {
-  .slip-cols { grid-template-columns: 1fr; }
-  .slip-emp  { flex-direction: column; align-items: flex-start; }
-  .slip-netpay { margin-left: 0; text-align: left; }
-  .slip-header, .slip-emp, .slip-body, .slip-summary,
-  .slip-terbilang, .slip-comments, .slip-foot { padding-left: 16px; padding-right: 16px; }
-  .slip-chips { padding: 12px 16px; }
+/* ── Action Buttons ──────────────────────────────────────── */
+.slip-action-buttons {
+  display: flex;
+  gap: 12px;
+  justify-content: center;
+  margin-top: 24px;
 }
 
-/* ── Print overrides ───────────────────────────────────── */
+@media (max-width: 680px) {
+  .slip-body-grid { grid-template-columns: 1fr; }
+  .slip-emp-connected-row { flex-direction: column; align-items: flex-start; }
+  .slip-net-hero-solid { width: 100%; text-align: left; margin-top: 12px; }
+  .slip-top-section, .slip-chips-bar, .slip-body-grid,
+  .slip-summary-footer, .slip-callout-terbilang, .slip-callout-catatan, .slip-footer-strip {
+    padding-left: 20px; padding-right: 20px;
+  }
+}
+
 @media print {
-  body { background: #fff !important; }
-  #slip-wrap { max-width: 100%; margin: 0; }
-  #printTable { box-shadow: none !important; }
-  .slip-actions { display: none !important; }
-  .slip-header { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
-  .slip-summary-row.total { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  @page {
+    size: A4 portrait;
+    margin: 0;
+  }
+  html, body {
+    background: #ffffff !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+  }
+  #slip-wrap {
+    max-width: 100% !important;
+    width: 100% !important;
+    margin: 0 !important;
+    padding: 10mm 12mm !important;
+    box-sizing: border-box !important;
+  }
+  #printTable {
+    box-shadow: none !important;
+    border: 1px solid #cbd5e1 !important;
+    border-radius: 12px !important;
+  }
+  .slip-action-buttons, .d-print-none {
+    display: none !important;
+  }
+  * {
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+  }
 }
 </style>
 
 <div id="slip-wrap">
   <div id="printTable">
 
-    <!-- ═══ HEADER ═══════════════════════════════════════════════ -->
-    <div class="slip-header">
-      <div class="d-flex justify-content-between align-items-start" style="position:relative;z-index:1;">
+    <!-- ═══ 1. SOLID HEADER WITH INVOICE-STYLE LOGO (NO AVATAR/FOTO PROFIL) ═══ -->
+    <div class="slip-top-section">
+      
+      <!-- Top Row: Logo Invoice & Document Title -->
+      <div class="slip-header-row">
         <div>
-          <?php if ($ci_erp_settings['other_logo']): ?>
-          <div class="slip-logo mb-3">
-            <?php 
-            $_logo_src = base_url() . '/uploads/logo/other/' . $ci_erp_settings['other_logo'];
-            if (isset($is_pdf) && $is_pdf) {
-                $_logo_path = FCPATH . 'uploads/logo/other/' . $ci_erp_settings['other_logo'];
-                if (file_exists($_logo_path)) {
-                    $_logo_src = $_logo_path;
-                }
-            }
-            ?>
-            <img src="<?= $_logo_src ?>" alt="Logo">
+          <div class="slip-brand-group">
+            <img src="<?= $_isn_logo ?>" alt="ISN Logo" class="slip-company-logo">
+            <div class="slip-brand-text">PT. ISKOM SARANA NUSANTARA</div>
           </div>
-          <?php else: ?>
-          <div class="slip-logo-text mb-3"><?= esc($ci_erp_settings['application_name'] ?? 'HRIS') ?></div>
-          <?php endif; ?>
-          <div class="slip-title">Slip Gaji / Payslip</div>
-          <div class="slip-period"><?= $period_label ?></div>
-          <div class="slip-id">ID: <?= esc($payslip_id) ?></div>
         </div>
-        <div style="text-align:right;">
-          <div style="font-size:11px;opacity:.7;text-transform:uppercase;letter-spacing:1px;">Tanggal Dibuat</div>
-          <div style="font-size:15px;font-weight:700;"><?= date('d M Y', strtotime($payslip_data['created_at'])) ?></div>
-          <div style="margin-top:10px;">
-            <span style="background:rgba(255,255,255,.15);border-radius:20px;padding:4px 12px;font-size:12px;font-weight:600;">
-              <i class="feather icon-check-circle mr-1"></i>
-              <?= strtoupper($payslip_data['payroll_status'] ?? 'Approved') ?>
-            </span>
-          </div>
+
+        <div class="text-right">
+          <div class="slip-doc-type">SLIP GAJI / PAYSLIP</div>
+          <div class="slip-period-name"><?= $period_label ?></div>
+          <div class="slip-meta-id">ID Payslip: #<?= esc($payslip_id) ?> · Tgl: <?= date('d M Y', strtotime($payslip_data['created_at'])) ?></div>
         </div>
       </div>
+
+      <div class="slip-header-divider"></div>
+
+      <!-- Second Row: Employee Info (WITHOUT PROFILE PHOTO) + Net Salary Hero -->
+      <div class="slip-emp-connected-row">
+        <div>
+          <div class="slip-emp-name-title"><?= esc($emp_name) ?></div>
+          <div class="slip-emp-badges">
+            <span class="slip-badge-role"><i class="feather icon-briefcase mr-1"></i><?= esc($designation_name) ?></span>
+            <span class="slip-badge-joined"><i class="feather icon-calendar mr-1"></i>Bergabung: <?= esc($date_of_joining) ?></span>
+            <span class="slip-badge-approved"><i class="feather icon-check-circle mr-1"></i><?= strtoupper($payslip_data['payroll_status'] ?? 'Approved') ?></span>
+          </div>
+        </div>
+
+        <!-- Net Salary Hero Box (Solid Emerald) -->
+        <div class="slip-net-hero-solid">
+          <div class="lbl">GAJI BERSIH (NET PAY)</div>
+          <div class="amt"><?= number_to_currency($payslip_data['net_salary'], $xin_system['default_currency'], null, 0) ?></div>
+          <div class="words"><?= ucwords(terbilang_id($payslip_data['net_salary'])) ?> Rupiah</div>
+        </div>
+      </div>
+
+    </div><!-- /.slip-top-section -->
+
+    <!-- ═══ 2. QUICK CHIPS BAR ══════════════════════════════════ -->
+    <div class="slip-chips-bar">
+      <div class="slip-chip-item"><i class="feather icon-calendar"></i><span>Periode Gaji: <strong><?= esc($payslip_data['salary_month']) ?></strong></span></div>
+      <div class="slip-chip-item"><i class="feather icon-arrow-up-circle text-success"></i><span>Total Pendapatan: <strong class="text-success"><?= number_to_currency($total_earning, $xin_system['default_currency'], null, 0) ?></strong></span></div>
+      <div class="slip-chip-item"><i class="feather icon-arrow-down-circle text-danger"></i><span>Total Potongan: <strong class="text-danger"><?= number_to_currency($total_deduction, $xin_system['default_currency'], null, 0) ?></strong></span></div>
     </div>
 
-    <!-- ═══ EMPLOYEE INFO ════════════════════════════════════════ -->
-    <div class="slip-emp">
-      <div class="slip-avatar">
-        <?php
-        $photo_path = !empty($employee_detail['profile_photo'])
-            ? base_url('uploads/profiles/' . $employee_detail['profile_photo'])
-            : '';
-        ?>
-        <?php if ($photo_path): ?>
-          <img src="<?= $photo_path ?>" alt="<?= esc($emp_name) ?>">
-        <?php else: ?>
-          <?= esc($initials) ?>
+    <!-- ═══ 3. FINANCIAL BREAKDOWN GRID ═════════════════════════ -->
+    <div class="slip-body-grid">
+
+      <!-- Left Column: Pendapatan -->
+      <div class="slip-col-card earnings">
+        <div class="slip-col-header">
+          <span><i class="feather icon-arrow-up-circle mr-1"></i> Rincian Pendapatan</span>
+          <span>+ <?= number_to_currency($total_earning, $xin_system['default_currency'], null, 0) ?></span>
+        </div>
+
+        <div class="slip-row-item">
+          <span class="item-title"><i class="feather icon-star"></i><?= lang('Employees.xin_basic_salary') ?></span>
+          <span class="item-val earn"><?= number_to_currency($payslip_data['basic_salary'], $xin_system['default_currency'], null, 0) ?></span>
+        </div>
+
+        <?php if ($count_pay_allowance > 0): ?>
+          <?php foreach ($pay_allowance as $_a): ?>
+          <div class="slip-row-item">
+            <span class="item-title"><i class="feather icon-corner-down-right"></i><?= esc($_a['pay_title']) ?></span>
+            <span class="item-val earn">+ <?= number_to_currency($_a['pay_amount'], $xin_system['default_currency'], null, 0) ?></span>
+          </div>
+          <?php endforeach; ?>
+        <?php endif; ?>
+
+        <?php if ($count_pay_commission > 0): ?>
+          <?php foreach ($pay_commission as $_c): ?>
+          <div class="slip-row-item">
+            <span class="item-title"><i class="feather icon-corner-down-right"></i><?= esc($_c['pay_title']) ?></span>
+            <span class="item-val earn">+ <?= number_to_currency($_c['pay_amount'], $xin_system['default_currency'], null, 0) ?></span>
+          </div>
+          <?php endforeach; ?>
+        <?php endif; ?>
+
+        <?php if ($count_pay_otherpayment > 0): ?>
+          <?php foreach ($pay_otherpayment as $_o): ?>
+          <div class="slip-row-item">
+            <span class="item-title"><i class="feather icon-corner-down-right"></i><?= esc($_o['pay_title']) ?></span>
+            <span class="item-val earn">+ <?= number_to_currency($_o['pay_amount'], $xin_system['default_currency'], null, 0) ?></span>
+          </div>
+          <?php endforeach; ?>
+        <?php endif; ?>
+
+        <?php if ($adv_sal > 0): ?>
+          <div class="slip-row-item">
+            <span class="item-title"><i class="feather icon-corner-down-right"></i><?= lang('Main.xin_advance_salary') ?></span>
+            <span class="item-val earn">+ <?= number_to_currency($adv_sal, $xin_system['default_currency'], null, 0) ?></span>
+          </div>
+        <?php endif; ?>
+
+        <?php if ($loan_amt > 0): ?>
+          <div class="slip-row-item">
+            <span class="item-title"><i class="feather icon-corner-down-right"></i><?= lang('Main.xin_loan') ?></span>
+            <span class="item-val earn">+ <?= number_to_currency($loan_amt, $xin_system['default_currency'], null, 0) ?></span>
+          </div>
         <?php endif; ?>
       </div>
-      <div>
-        <div class="slip-emp-name"><?= esc($emp_name) ?></div>
-        <div class="slip-emp-meta">
-          <span><i class="feather icon-briefcase"></i><?= esc($designation_name) ?></span>
-          <span><i class="feather icon-calendar"></i>Bergabung: <?= esc($date_of_joining) ?></span>
-        </div>
-      </div>
-      <div class="slip-netpay">
-        <div class="slip-netpay-label">Gaji Bersih</div>
-        <div class="slip-netpay-amount">
-          <?= number_to_currency($payslip_data['net_salary'], $xin_system['default_currency'], null, 0) ?>
-        </div>
-        <div class="slip-netpay-words">
-          <?= ucwords(convertNumberToWord($payslip_data['net_salary'])) ?>
-        </div>
-      </div>
-    </div>
 
-    <!-- ═══ INFO CHIPS ════════════════════════════════════════════ -->
-    <div class="slip-chips">
-      <div class="slip-chip"><i class="feather icon-calendar"></i><span>Periode: <strong><?= esc($payslip_data['salary_month']) ?></strong></span></div>
-      <div class="slip-chip"><i class="feather icon-trending-up"></i><span>Total Pendapatan: <strong><?= number_to_currency($total_earning, $xin_system['default_currency'], null, 0) ?></strong></span></div>
-      <div class="slip-chip"><i class="feather icon-trending-down"></i><span>Total Potongan: <strong><?= number_to_currency($total_deduction, $xin_system['default_currency'], null, 0) ?></strong></span></div>
-    </div>
-
-    <!-- ═══ EARNINGS & DEDUCTIONS ═════════════════════════════════ -->
-    <div class="slip-body">
-      <div class="slip-cols">
-
-        <!-- ── EARNINGS ─────────────────────────────────── -->
-        <div>
-          <div class="slip-col-head earn">
-            <i class="feather icon-arrow-up-circle"></i> Pendapatan
-          </div>
-
-          <!-- Gaji Pokok -->
-          <div class="slip-row">
-            <span class="slip-row-label"><i class="feather icon-star"></i><?= lang('Employees.xin_basic_salary') ?></span>
-            <span class="slip-row-val base"><?= number_to_currency($payslip_data['basic_salary'], $xin_system['default_currency'], null, 0) ?></span>
-          </div>
-
-          <?php if ($count_pay_allowance > 0): ?>
-          <div class="slip-section-lbl"><?= lang('Employees.xin_allowances') ?></div>
-          <?php foreach ($pay_allowance as $_a): ?>
-          <div class="slip-row">
-            <span class="slip-row-label"><i class="feather icon-corner-down-right"></i><?= esc($_a['pay_title']) ?></span>
-            <span class="slip-row-val earn">+ <?= number_to_currency($_a['pay_amount'], $xin_system['default_currency'], null, 0) ?></span>
-          </div>
-          <?php endforeach; endif; ?>
-
-          <?php if ($count_pay_commission > 0): ?>
-          <div class="slip-section-lbl"><?= lang('Employees.xin_commissions') ?></div>
-          <?php foreach ($pay_commission as $_c): ?>
-          <div class="slip-row">
-            <span class="slip-row-label"><i class="feather icon-corner-down-right"></i><?= esc($_c['pay_title']) ?></span>
-            <span class="slip-row-val earn">+ <?= number_to_currency($_c['pay_amount'], $xin_system['default_currency'], null, 0) ?></span>
-          </div>
-          <?php endforeach; endif; ?>
-
-          <?php if ($count_pay_otherpayment > 0): ?>
-          <div class="slip-section-lbl"><?= lang('Employees.xin_reimbursements') ?></div>
-          <?php foreach ($pay_otherpayment as $_o): ?>
-          <div class="slip-row">
-            <span class="slip-row-label"><i class="feather icon-corner-down-right"></i><?= esc($_o['pay_title']) ?></span>
-            <span class="slip-row-val earn">+ <?= number_to_currency($_o['pay_amount'], $xin_system['default_currency'], null, 0) ?></span>
-          </div>
-          <?php endforeach; endif; ?>
-
-          <?php if ($adv_sal > 0): ?>
-          <div class="slip-section-lbl"><?= lang('Main.xin_miscellaneous') ?></div>
-          <div class="slip-row">
-            <span class="slip-row-label"><i class="feather icon-corner-down-right"></i><?= lang('Main.xin_advance_salary') ?></span>
-            <span class="slip-row-val earn">+ <?= number_to_currency($adv_sal, $xin_system['default_currency'], null, 0) ?></span>
-          </div>
-          <?php endif; ?>
-          <?php if ($loan_amt > 0): ?>
-          <div class="slip-row">
-            <span class="slip-row-label"><i class="feather icon-corner-down-right"></i><?= lang('Main.xin_loan') ?></span>
-            <span class="slip-row-val earn">+ <?= number_to_currency($loan_amt, $xin_system['default_currency'], null, 0) ?></span>
-          </div>
-          <?php endif; ?>
+      <!-- Right Column: Potongan -->
+      <div class="slip-col-card deductions">
+        <div class="slip-col-header">
+          <span><i class="feather icon-arrow-down-circle mr-1"></i> Rincian Potongan</span>
+          <span>- <?= number_to_currency($total_deduction, $xin_system['default_currency'], null, 0) ?></span>
         </div>
 
-        <!-- ── DEDUCTIONS ────────────────────────────────── -->
-        <div>
-          <div class="slip-col-head dedu">
-            <i class="feather icon-arrow-down-circle"></i> Potongan
-          </div>
-
-          <?php if ($count_pay_statutory > 0): ?>
-          <div class="slip-section-lbl"><?= lang('Employees.xin_satatutory_deductions') ?></div>
+        <?php if ($count_pay_statutory > 0): ?>
           <?php foreach ($pay_statutory as $_s): ?>
-          <div class="slip-row">
-            <span class="slip-row-label"><i class="feather icon-corner-down-right"></i><?= esc($_s['pay_title']) ?></span>
-            <span class="slip-row-val dedu">- <?= number_to_currency($_s['pay_amount'], $xin_system['default_currency'], null, 0) ?></span>
+          <div class="slip-row-item">
+            <span class="item-title"><i class="feather icon-corner-down-right"></i><?= esc($_s['pay_title']) ?></span>
+            <span class="item-val dedu">- <?= number_to_currency($_s['pay_amount'], $xin_system['default_currency'], null, 0) ?></span>
           </div>
-          <?php endforeach; endif; ?>
+          <?php endforeach; ?>
+        <?php endif; ?>
 
-          <?php if ($count_pay_optional > 0): ?>
-          <div class="slip-section-lbl">Potongan Opsional (<?= esc($target_month) ?>)</div>
+        <?php if ($count_pay_optional > 0): ?>
           <?php foreach ($pay_optional as $_op): ?>
-          <div class="slip-row">
-            <span class="slip-row-label"><i class="feather icon-corner-down-right"></i><?= esc($_op['option_title']) ?></span>
-            <span class="slip-row-val dedu">- <?= number_to_currency($_op['contract_amount'], $xin_system['default_currency'], null, 0) ?></span>
+          <div class="slip-row-item">
+            <span class="item-title"><i class="feather icon-corner-down-right"></i><?= esc($_op['option_title']) ?></span>
+            <span class="item-val dedu">- <?= number_to_currency($_op['contract_amount'], $xin_system['default_currency'], null, 0) ?></span>
           </div>
-          <?php endforeach; endif; ?>
+          <?php endforeach; ?>
+        <?php endif; ?>
 
-          <?php if ($count_pay_statutory === 0 && $count_pay_optional === 0): ?>
-          <div style="padding:20px 0;text-align:center;color:#d1d5db;font-size:13px;">
-            <i class="feather icon-check-circle d-block mb-1" style="font-size:24px;"></i>
-            Tidak ada potongan
+        <?php if ($count_pay_statutory === 0 && $count_pay_optional === 0): ?>
+          <div style="padding: 24px 0; text-align: center; color: #94a3b8; font-size: 13px;">
+            <i class="feather icon-check-circle d-block mb-1" style="font-size: 26px; color: #10b981;"></i>
+            Tidak Ada Potongan
           </div>
-          <?php endif; ?>
-        </div>
+        <?php endif; ?>
+      </div>
 
+    </div>
+
+    <!-- ═══ 4. SUMMARY FOOTER ═══════════════════════════════════ -->
+    <div class="slip-summary-footer">
+      <div class="slip-sum-box">
+        <span class="lbl">Total Pendapatan</span>
+        <span class="val" style="color:#059669;"><?= number_to_currency($total_earning, $xin_system['default_currency'], null, 0) ?></span>
+      </div>
+      <div class="slip-sum-box">
+        <span class="lbl">Total Potongan</span>
+        <span class="val" style="color:#dc2626;"><?= number_to_currency($total_deduction, $xin_system['default_currency'], null, 0) ?></span>
+      </div>
+      <div class="slip-sum-box" style="text-align:right;">
+        <span class="lbl" style="color:#4f46e5;">Net Salary (Diterima)</span>
+        <span class="val" style="font-size:22px;color:#4f46e5;"><?= number_to_currency($payslip_data['net_salary'], $xin_system['default_currency'], null, 0) ?></span>
       </div>
     </div>
 
-    <!-- ═══ SUMMARY ══════════════════════════════════════════════ -->
-    <div class="slip-summary">
-      <div class="slip-summary-row">
-        <span class="slip-sum-lbl"><i class="feather icon-plus-circle mr-2 text-success"></i><?= lang('Payroll.xin_total_earning') ?></span>
-        <span class="slip-sum-val" style="color:var(--slip-green);"><?= number_to_currency($total_earning, $xin_system['default_currency'], null, 0) ?></span>
-      </div>
-      <div class="slip-summary-row">
-        <span class="slip-sum-lbl"><i class="feather icon-minus-circle mr-2 text-danger"></i><?= lang('Payroll.xin_total_deductions') ?></span>
-        <span class="slip-sum-val" style="color:var(--slip-red);"><?= number_to_currency($total_deduction, $xin_system['default_currency'], null, 0) ?></span>
-      </div>
-      <div class="slip-summary-row total">
-        <span class="slip-sum-lbl"><i class="feather icon-award mr-2"></i><?= lang('Payroll.xin_net_pay') ?></span>
-        <span class="slip-sum-val"><?= number_to_currency($payslip_data['net_salary'], $xin_system['default_currency'], null, 0) ?></span>
-      </div>
-    </div>
-
-    <!-- ═══ TERBILANG ════════════════════════════════════════════ -->
-    <div class="slip-terbilang">
+    <!-- ═══ 5. TERBILANG ════════════════════════════════════════ -->
+    <div class="slip-callout-terbilang">
       <i class="feather icon-file-text mr-1"></i>
-      Terbilang: <em><?= ucwords(convertNumberToWord($payslip_data['net_salary'])) ?> Rupiah</em>
+      <strong>Terbilang:</strong> <em><?= ucwords(terbilang_id($payslip_data['net_salary'])) ?> Rupiah</em>
     </div>
 
-    <!-- ═══ COMMENTS ════════════════════════════════════════════ -->
+    <!-- ═══ 6. CATATAN ══════════════════════════════════════════ -->
     <?php if (!empty($payslip_data['pay_comments'])): ?>
-    <div class="slip-comments">
-      <div class="slip-comments-lbl"><i class="feather icon-message-circle mr-1"></i>Catatan</div>
+    <div class="slip-callout-catatan">
+      <div style="font-weight:700;font-size:11px;text-transform:uppercase;letter-spacing:1px;margin-bottom:3px;"><i class="feather icon-message-circle mr-1"></i>Catatan Tambahan</div>
       <?= esc($payslip_data['pay_comments']) ?>
     </div>
     <?php endif; ?>
 
-    <!-- ═══ FOOTER ════════════════════════════════════════════════ -->
-    <div class="slip-foot">
+    <!-- ═══ 7. FOOTER STRIP ═════════════════════════════════════ -->
+    <div class="slip-footer-strip">
       <div>
-        <i class="feather icon-shield mr-1"></i>
-        Dokumen ini digenerate secara otomatis oleh sistem HRIS
+        <i class="feather icon-shield mr-1" style="color:#4f46e5;"></i>
+        Dokumen ini dibuat secara resmi dan otomatis oleh Sistem HRIS.
       </div>
-      <div class="slip-foot-badge">
-        <?= esc($ci_erp_settings['application_name'] ?? 'HRIS') ?>
+      <div style="font-weight:700;color:#0f172a;">
+        PT. ISKOM SARANA NUSANTARA
       </div>
     </div>
 
@@ -592,14 +684,12 @@ $period_label = ($bulan_id[$period_parts[1] ?? ''] ?? '') . ' ' . ($period_parts
 
   <?php if (!isset($is_pdf) || !$is_pdf): ?>
   <!-- ═══ ACTION BUTTONS ══════════════════════════════════════════ -->
-  <div class="slip-actions d-print-none">
-    <button type="button" class="btn btn-primary waves-effect waves-light"
-            onclick="window.print()">
-      <i class="feather icon-printer mr-2"></i><?= lang('Main.xin_print') ?>
+  <div class="slip-action-buttons d-print-none">
+    <button type="button" class="btn btn-primary btn-lg px-4 style-btn" onclick="window.print()" style="border-radius:12px;font-weight:700;box-shadow:0 4px 14px rgba(79,70,229,.3);">
+      <i class="feather icon-printer mr-2"></i>Cetak Slip Gaji
     </button>
-    <button type="button" class="btn btn-light waves-effect"
-            onclick="history.back()">
-      <i class="feather icon-arrow-left mr-2"></i><?= lang('Main.xin_cancel') ?>
+    <button type="button" class="btn btn-light btn-lg px-4" onclick="history.back()" style="border-radius:12px;font-weight:600;">
+      <i class="feather icon-arrow-left mr-2"></i>Kembali
     </button>
   </div>
   <?php endif; ?>

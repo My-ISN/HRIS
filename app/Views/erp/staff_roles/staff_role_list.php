@@ -237,7 +237,37 @@ $get_animate = '';
     margin-left: 8px;
     vertical-align: middle;
   }
+  #xin_table td {
+    vertical-align: middle !important;
+  }
+  .role-badges-container {
+    display: flex;
+    flex-wrap: wrap;
+    align-content: flex-start;
+    gap: 4px 0;
+    height: 110px;
+    max-height: 110px;
+    overflow-y: auto;
+    padding: 6px 4px;
+    border-radius: 8px;
+    background: #f8fafc;
+    border: 1px solid #e2e8f0;
+  }
+  .role-badges-container::-webkit-scrollbar {
+    width: 5px;
+  }
+  .role-badges-container::-webkit-scrollbar-track {
+    background: transparent;
+  }
+  .role-badges-container::-webkit-scrollbar-thumb {
+    background: #cbd5e1;
+    border-radius: 4px;
+  }
+  .role-badges-container::-webkit-scrollbar-thumb:hover {
+    background: #94a3b8;
+  }
 </style>
+
 <script>
 (function() {
   const BASE = '<?= site_url() ?>';

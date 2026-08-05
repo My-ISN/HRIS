@@ -37,6 +37,8 @@ $routes->set404Override();
 $routes->setAutoRoute(true);
 
 
+$routes->post('erp/creative_ideas/quick_update_status', 'Creative_ideas::quick_update_status', ['namespace' => 'App\Controllers\Erp']);
+
 // Review Dashboard (Admin)
 $routes->get('erp/rental-reviews', 'RentalReview::dashboard', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
 $routes->get('erp/rental-reviews/questions', 'RentalReview::questions_index', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
@@ -53,6 +55,7 @@ $routes->post('erp/rentals/debt/edit_installment', 'Debt::editInstallment', ['na
 $routes->post('erp/rentals/debt/add_installment','Debt::addInstallment',   ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
 $routes->get( 'erp/rentals/debt/kwitansi/(:num)',         'Debt::kwitansiCicilan/$1',         ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
 $routes->get( 'erp/rentals/debt/download-kwitansi/(:num)','Debt::downloadKwitansiCicilan/$1', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->get( 'erp/rentals/debt/surat/(:num)',         'Debt::printSuratHutang/$1',       ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
 $routes->get( 'erp/debt/due-today',             'Debt::dueToday',          ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
 
 // ── INTERCOM RUMAH ──────────────────────────────────────────────────────────

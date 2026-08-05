@@ -863,6 +863,34 @@ $p = $role_class_prefix ?? 'role-checkbox';
 					
 					value: "thr1", check: "<?= get_role_check("thr1", $role_resources_ids) ?>",
 				},
+				//Bonus
+				{
+					id: "",
+					class: "<?= $p ?> custom-control-input input-light-primary",
+					text: "Bonus",
+					add_info: "",
+					value: "bonus1", check: "<?= get_role_check("bonus1", $role_resources_ids) ?>",
+					items: [{
+							id: "",
+							class: "<?= $p ?> custom-control-input input-light-primary",
+							text: "Bonus Indicators",
+							value: "bonus_indicators", check: "<?= get_role_check("bonus_indicators", $role_resources_ids) ?>",
+						},
+						{
+							id: "",
+							class: "<?= $p ?> custom-control-input input-light-primary",
+							text: "Monthly Evaluation",
+							value: "bonus_monthly", check: "<?= get_role_check("bonus_monthly", $role_resources_ids) ?>",
+						},
+						{
+							id: "",
+							class: "<?= $p ?> custom-control-input input-light-primary",
+							text: "Yearly Recap & Payment",
+							value: "bonus_yearly", check: "<?= get_role_check("bonus_yearly", $role_resources_ids) ?>",
+						},
+					]
+				},
+
 				//Helpdesk
 				{
 					id: "",
