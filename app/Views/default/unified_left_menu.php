@@ -545,6 +545,22 @@ if ($is_company) {
     </li>
   <?php } ?>
 
+  <!-- 11b. Bonus -->
+  <?php if ($is_company || $has_access('bonus1') || ($is_staff && $user_info['user_role_id'] == 1)) { ?>
+    <li class="pc-item pc-hasmenu">
+      <a href="#" class="pc-link sidenav-toggle">
+        <span class="pc-micon"><i data-feather="award" style="color:#FFA726"></i></span>
+        <span class="pc-mtext"><?= lang('Bonus.xin_bonus'); ?></span>
+        <span class="pc-arrow"><i data-feather="chevron-right"></i></span>
+      </a>
+      <ul class="pc-submenu">
+        <li class="pc-item"><a class="pc-link" href="<?= site_url('erp/bonus-list'); ?>"><?= lang('Bonus.xin_bonus_indicator'); ?></a></li>
+        <li class="pc-item"><a class="pc-link" href="<?= site_url('erp/bonus-monthly'); ?>"><?= lang('Bonus.xin_bonus_monthly'); ?></a></li>
+        <li class="pc-item"><a class="pc-link" href="<?= site_url('erp/bonus-yearly'); ?>"><?= lang('Bonus.xin_bonus_yearly'); ?></a></li>
+      </ul>
+    </li>
+  <?php } ?>
+
   <!-- 12. Leave (Admin direct list) -->
   <?php if ($is_company) { ?>
     <li class="pc-item"> <a href="<?= site_url('erp/leave-list'); ?>" class="pc-link"> <span class="pc-micon"><i data-feather="umbrella" style="color:#AB47BC"></i></span><span class="pc-mtext">

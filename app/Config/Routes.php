@@ -668,6 +668,22 @@ $routes->get('erp/thr-list/', 'Thr::index', ['namespace' => 'App\Controllers\Erp
 $routes->get('erp/thr/thr_list', 'Thr::thr_list', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
 $routes->post('erp/thr/pay_thr', 'Thr::pay_thr', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
 $routes->post('erp/thr/delete_thr', 'Thr::delete_thr', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+// bonus
+$routes->get('erp/bonus-list/', 'Bonus::index', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->get('erp/bonus/indicator_list', 'Bonus::indicator_list', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->post('erp/bonus/save_indicator', 'Bonus::save_indicator', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->post('erp/bonus/delete_indicator', 'Bonus::delete_indicator', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->post('erp/bonus/save_point_rate', 'Bonus::save_point_rate', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->get('erp/bonus/get_point_rate', 'Bonus::get_point_rate', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->get('erp/bonus-monthly/', 'Bonus::monthly', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->get('erp/bonus/monthly_list', 'Bonus::monthly_list', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->post('erp/bonus/recalc_month', 'Bonus::recalc_month', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->get('erp/bonus/staff_month_detail', 'Bonus::staff_month_detail', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->post('erp/bonus/save_manual_record', 'Bonus::save_manual_record', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->get('erp/bonus-yearly/', 'Bonus::yearly', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->get('erp/bonus/yearly_list', 'Bonus::yearly_list', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->post('erp/bonus/pay_bonus', 'Bonus::pay_bonus', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->post('erp/bonus/delete_payment', 'Bonus::delete_payment', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
 // invoices || Staff
 $routes->get('erp/invoices-list/', 'Invoices::project_invoices', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
 $routes->get('erp/invoice-dashboard/', 'Invoices::invoice_dashboard', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);

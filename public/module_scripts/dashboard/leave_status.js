@@ -549,6 +549,7 @@ function floatchart() {
 			var options = {
 			  series: [response.low_count,response.medium_count,response.high_count,response.critical_count],
 			  chart: {
+				  height: 265,
 				  width: '100%',
 				  type: 'pie',
 				},

@@ -278,15 +278,6 @@ textarea.form-control {
           <label for="no_hp">NO. WHATSAPP / TELEPON <span class="text-muted">(opsional)</span></label>
           <input type="text" id="no_hp" class="form-control" placeholder="Contoh: 08123456789" oninput="this.value = this.value.replace(/[^0-9]/g, '');">
         </div>
-        <?php
-          $diri_questions = array_filter($questions, fn($q) => $q['category'] === 'data_diri');
-          foreach ($diri_questions as $q):
-        ?>
-          <div class="form-group">
-            <label for="answer-<?= $q['id'] ?>"><?= strtoupper(esc($q['question_text'])) ?> <span class="text-muted">(opsional)</span></label>
-            <textarea id="answer-<?= $q['id'] ?>" class="form-control text-input" data-qid="<?= $q['id'] ?>" placeholder="<?= esc($q['placeholder']) ?>"></textarea>
-          </div>
-        <?php endforeach; ?>
         <div class="alert alert-info mt-4 mb-0" style="border-radius:8px; border:none; background: #EDE9FF; color: #6C3CE1; font-size:13px;">
           <strong>🙏 Terima kasih telah menyewa unit kami!</strong> Ulasan Anda sangat penting bagi kami untuk terus meningkatkan kualitas pelayanan kami.
         </div>
@@ -362,15 +353,6 @@ textarea.form-control {
           <label for="saran">SARAN PERBAIKAN LAYANAN KAMI <span class="text-muted">(opsional)</span></label>
           <textarea id="saran" class="form-control" placeholder="Tulis ide atau saran agar kami bisa memberikan pelayanan sewa yang lebih baik lagi..."></textarea>
         </div>
-        <?php
-          $saran_questions = array_filter($questions, fn($q) => $q['category'] === 'saran');
-          foreach ($saran_questions as $q):
-        ?>
-          <div class="form-group mb-4">
-            <label for="answer-<?= $q['id'] ?>"><?= strtoupper(esc($q['question_text'])) ?> <span class="text-muted">(opsional)</span></label>
-            <textarea id="answer-<?= $q['id'] ?>" class="form-control text-input" data-qid="<?= $q['id'] ?>" placeholder="<?= esc($q['placeholder']) ?>"></textarea>
-          </div>
-        <?php endforeach; ?>
         <div class="form-group mb-0">
           <label class="d-block">APAKAH ANDA AKAN MEREKOMENDASIKAN ISTANA KOMPUTER? <span class="text-danger">*</span></label>
           <div class="recom-btn-group">
