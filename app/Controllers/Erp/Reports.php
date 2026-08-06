@@ -28,6 +28,18 @@ use App\Models\StaffdetailsModel;
 
 class Reports extends BaseController {
 
+	public function worklog_report()
+	{
+		$WorklogReport = new \App\Controllers\Erp\WorklogReport();
+		return $WorklogReport->index();
+	}
+
+	public function worklog()
+	{
+		$WorklogReport = new \App\Controllers\Erp\WorklogReport();
+		return $WorklogReport->index();
+	}
+
 	public function attendance_report()
 	{		
 		$RolesModel = new RolesModel();

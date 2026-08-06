@@ -7,6 +7,7 @@ namespace Config;
 $routes = Services::routes();
 
 // ── PUBLIC ROUTES (tanpa login) ──
+$routes->get('live', 'Live::index', ['namespace' => 'App\\Controllers\\Erp']);
 $routes->get('rental-public', 'RentalPublic::form', ['namespace' => 'App\\Controllers\\Erp']);
 $routes->get('rental-public/form', 'RentalPublic::form', ['namespace' => 'App\\Controllers\\Erp']);
 $routes->post('rental-public/submit', 'RentalPublic::submit', ['namespace' => 'App\\Controllers\\Erp']);
@@ -760,7 +761,11 @@ $routes->get('erp/koperasi/read_request', 'Koperasi::read_request', ['namespace'
 $routes->get('erp/koperasi/delete_request', 'Koperasi::delete_request', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
 $routes->get('erp/koperasi/get_total_balance', 'Koperasi::get_total_balance', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
 // HR System
-$routes->get('erp/system-reports/', 'Application::reports', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->get('erp/system-reports', 'WorklogReport::index', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->get('erp/system-reports/', 'WorklogReport::index', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->get('erp/reports/worklog', 'WorklogReport::index', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->get('erp/reports/worklog_report', 'WorklogReport::index', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->get('erp/worklog-report', 'WorklogReport::index', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
 $routes->get('erp/attendance-report/', 'Reports::attendance_report', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
 $routes->get('erp/payroll-report/', 'Reports::payroll_report', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
 $routes->get('erp/project-report/', 'Reports::project_report', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);

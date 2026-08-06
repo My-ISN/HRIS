@@ -5,44 +5,44 @@
 <title>Surat Perjanjian Pengakuan Hutang - <?= esc($rental['invoice_number'] ?? '') ?></title>
 <style>
 * { margin:0; padding:0; box-sizing:border-box; }
-body { background:#e8e8e8; font-family:'Times New Roman',Times,serif; font-size:11pt; color:#000; line-height:1.5; }
+body { background:#e8e8e8; font-family:'Times New Roman',Times,serif; font-size:9.5pt; color:#000; line-height:1.25; }
 
 .toolbar { width:210mm; margin:10px auto 0; padding:5px 0; display:flex; gap:8px; }
 .toolbar button { padding:7px 18px; border-radius:6px; font-size:12px; cursor:pointer; border:1px solid #ccc; background:#fff; font-weight:600; }
 .toolbar .primary { background:#dc2626; color:#fff; border-color:#dc2626; }
 
-.page { width:210mm; min-height:297mm; margin:12px auto; background:#fff; box-shadow:0 0 16px rgba(0,0,0,.15); padding:18mm 20mm 15mm; }
+.page { width:210mm; min-height:297mm; margin:12px auto; background:#fff; box-shadow:0 0 16px rgba(0,0,0,.15); padding: 5cm 18mm 10mm 18mm; }
 
-.judul { text-align:center; margin-bottom:6mm; }
-.judul h1 { font-size:12.5pt; font-weight:bold; text-transform:uppercase; letter-spacing:0.5px; line-height:1.3; }
-.judul .nomor { font-size:11pt; margin-top:2mm; }
+.judul { text-align:center; margin-bottom:2.5mm; }
+.judul h1 { font-size:11pt; font-weight:bold; text-transform:uppercase; letter-spacing:0.5px; line-height:1.15; }
+.judul .nomor { font-size:9.5pt; margin-top:1mm; }
 
-.pasal-title { font-weight:bold; font-size:11pt; margin-top:4mm; margin-bottom:1.5mm; text-transform:uppercase; }
-.sub-title { font-weight:bold; font-size:10.5pt; margin-top:2mm; margin-bottom:1mm; text-transform:uppercase; }
+.pasal-title { font-weight:bold; font-size:9.5pt; margin-top:1.8mm; margin-bottom:0.5mm; text-transform:uppercase; }
+.sub-title { font-weight:bold; font-size:9pt; margin-top:1.2mm; margin-bottom:0.5mm; text-transform:uppercase; }
 
-.table-identitas { width:100%; border-collapse:collapse; margin-bottom:3mm; font-size:11pt; }
-.table-identitas td { padding:1px 3px; vertical-align:top; }
+.table-identitas { width:100%; border-collapse:collapse; margin-bottom:1.5mm; font-size:9.5pt; }
+.table-identitas td { padding:0px 2px; vertical-align:top; }
 .table-identitas td.label { width:36mm; }
 .table-identitas td.colon { width:4mm; text-align:center; }
 
-.table-pasal3 { width:100%; border-collapse:collapse; margin:2mm 0 3mm; font-size:11pt; }
-.table-pasal3 td { padding:2px 3px; vertical-align:top; }
+.table-pasal3 { width:100%; border-collapse:collapse; margin:1mm 0 1.5mm; font-size:9.5pt; }
+.table-pasal3 td { padding:0px 2px; vertical-align:top; }
 .table-pasal3 td.label { width:58mm; }
 .table-pasal3 td.colon { width:4mm; text-align:center; }
 
-p.body-text { font-size:11pt; text-align:justify; margin-bottom:2mm; }
-ul.list-jam { padding-left:6mm; margin-bottom:2mm; }
-ul.list-jam li { margin-bottom:1mm; }
+p.body-text { font-size:9.5pt; text-align:justify; margin-bottom:1mm; }
+ul.list-jam { padding-left:6mm; margin-bottom:1mm; }
+ul.list-jam li { margin-bottom:0.3mm; }
 
-.ttd-section { display:flex; justify-content:space-between; margin-top:10mm; padding:0 5mm; }
-.ttd-box { text-align:center; width:65mm; font-size:11pt; }
-.ttd-space { height:22mm; }
+.ttd-section { display:flex; justify-content:space-between; margin-top:3mm; padding:0 5mm; }
+.ttd-box { text-align:center; width:65mm; font-size:9.5pt; }
+.ttd-space { height:12mm; }
 .ttd-name { font-weight:bold; }
 
 @media print {
     body { background:#fff; }
     .toolbar { display:none !important; }
-    .page { margin:0; box-shadow:none; width:100%; min-height:auto; padding:12mm 15mm; }
+    .page { margin:0; box-shadow:none; width:100%; min-height:297mm; max-height:297mm; padding: 5cm 15mm 10mm 15mm; page-break-inside:avoid; page-break-after:avoid; }
     @page { size:A4; margin:0; }
 }
 </style>
@@ -75,23 +75,9 @@ ul.list-jam li { margin-bottom:1mm; }
     $pekerjaanPenyewa = $rental['pekerjaan'] ?? $renter['job_title'] ?? '-';
     if (empty($pekerjaanPenyewa)) { $pekerjaanPenyewa = '-'; }
 
-    $alamatKtpArr = array_filter([
-        $rental['alamat_ktp'] ?? '',
-        $rental['desa_ktp'] ?? '',
-        $rental['kecamatan_ktp'] ?? '',
-        $rental['kabupaten_ktp'] ?? '',
-        $rental['provinsi_ktp'] ?? '',
-    ]);
-    $alamatKTP = !empty($alamatKtpArr) ? implode(', ', $alamatKtpArr) : ($renter['address_1'] ?? '-');
-
-    $alamatDomArr = array_filter([
-        $rental['domisili'] ?? '',
-        $rental['desa_current'] ?? '',
-        $rental['kecamatan_current'] ?? '',
-        $rental['kabupaten_current'] ?? '',
-        $rental['provinsi_current'] ?? '',
-    ]);
-    $alamatDomisili = !empty($alamatDomArr) ? implode(', ', $alamatDomArr) : ($renter['address_2'] ?? $alamatKTP);
+    helper('wilayah_helper');
+    $alamatKTP      = format_rental_address_full($rental, 'ktp', $renter ?? null);
+    $alamatDomisili = format_rental_address_full($rental, 'domisili', $renter ?? null);
 
     $noHPPenyewa = $rental['whatsapp'] ?? $renter['contact_number'] ?? '-';
 

@@ -29,10 +29,11 @@ $get_invoices = $InvoicepaymentsModel->orderBy('membership_invoice_id','DESC')->
 
 // [NEW] Calculate Yearly Net Profit (Current Year)
 $current_year = date('Y');
-$yearly_payments = $InvoicepaymentsModel->where('status', 'paid') // Assuming 'paid' status exists
-    ->like('created_at', $current_year) // Adjust 'created_at' if your date column is named differently
-    ->selectSum('membership_price')
-    ->first();
+$builder = $InvoicepaymentsModel->like('created_at', $current_year);
+if ($InvoicepaymentsModel->db->fieldExists('status', 'ci_finance_membership_invoices')) {
+    $builder->where('status', 'paid');
+}
+$yearly_payments = $builder->selectSum('membership_price')->first();
 
 $total_yearly_profit = $yearly_payments['membership_price'] ?? 0;
 ?>

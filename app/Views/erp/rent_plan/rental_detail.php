@@ -1977,6 +1977,17 @@ $user_info = $UsersModel->where('user_id', $usession['sup_user_id'])->first();
                                 }
                             }
                             ?>
+                            <?php
+                            $db_diskon_ext = \Config\Database::connect();
+                            $active_discounts_ext = $db_diskon_ext->table('ci_rental_discounts')
+                                ->where('status', 'aktif')
+                                ->groupStart()
+                                    ->where('expired_date IS NULL')
+                                    ->orWhere('expired_date >=', date('Y-m-d'))
+                                ->groupEnd()
+                                ->orderBy('name', 'ASC')
+                                ->get()->getResultArray();
+                            ?>
                             <script>
                                 var extendPriceRanges = <?= json_encode($priceRangesExt) ?>;
                                 var extendQty = <?= (int)($rental['total_laptop'] ?? 1) ?>;
@@ -1994,17 +2005,73 @@ $user_info = $UsersModel->where('user_id', $usession['sup_user_id'])->first();
                                 }
 
                                 function updateExtendPrice() {
-                                    var days = parseInt(document.getElementById('extend_extend_days').value) || 0;
+                                    var daysInput = document.getElementById('extend_extend_days');
+                                    var days = parseInt(daysInput.value) || 0;
                                     var price = getExtendPrice(days);
-                                    var total = price * days * extendQty;
+                                    var subtotal = price * days * extendQty;
+
                                     document.getElementById('extend_harga_per_hari').value = price;
                                     var prev = document.getElementById('extend_price_preview');
-                                    if (prev) prev.innerHTML = days > 0 ?
-                                        '<div style="background:#f0fdf4;border:1px solid #86efac;border-radius:8px;padding:10px 14px;margin-top:8px;">' +
-                                        '<div style="font-size:10px;color:#64748b;margin-bottom:3px;">Estimasi Harga Perpanjangan</div>' +
-                                        '<div style="font-size:11px;color:#475569;">Rp ' + price.toLocaleString('id-ID') + ' × ' + days + ' hari × ' + extendQty + ' unit</div>' +
-                                        '<div style="font-size:18px;font-weight:800;color:#16a34a;margin-top:3px;">Rp ' + total.toLocaleString('id-ID') + '</div>' +
-                                        '</div>' : '';
+                                    if (!prev) return;
+
+                                    if (days <= 0) {
+                                        prev.innerHTML = '';
+                                        return;
+                                    }
+
+                                    var diskonSelect = document.getElementById('extend_kode_diskon');
+                                    var selectedOpt = diskonSelect ? diskonSelect.options[diskonSelect.selectedIndex] : null;
+
+                                    var discountAmount = 0;
+                                    var discountLabel = '';
+                                    var discountWarn = '';
+
+                                    if (selectedOpt && selectedOpt.value !== '') {
+                                        var dType = selectedOpt.getAttribute('data-type');
+                                        var dVal = parseFloat(selectedOpt.getAttribute('data-value')) || 0;
+                                        var dMin = parseInt(selectedOpt.getAttribute('data-min')) || 0;
+                                        var dMax = parseFloat(selectedOpt.getAttribute('data-max')) || 0;
+
+                                        if (dMin > 0 && days < dMin) {
+                                            discountWarn = '<div style="font-size:11px;color:#dc2626;margin-top:4px;font-weight:600;">⚠️ Diskon ini membutuhkan minimal sewa ' + dMin + ' hari (Sewa Anda: ' + days + ' hari)</div>';
+                                        } else {
+                                            if (dType === 'persen') {
+                                                discountAmount = subtotal * (dVal / 100);
+                                                if (dMax > 0 && discountAmount > dMax) {
+                                                    discountAmount = dMax;
+                                                    discountLabel = dVal + '% (Maks. Rp ' + Math.round(dMax).toLocaleString('id-ID') + ')';
+                                                } else {
+                                                    discountLabel = dVal + '%';
+                                                }
+                                            } else if (dType === 'nominal') {
+                                                discountAmount = dVal;
+                                                discountLabel = 'Rp ' + Math.round(dVal).toLocaleString('id-ID');
+                                            }
+                                            if (discountAmount > subtotal) {
+                                                discountAmount = subtotal;
+                                            }
+                                        }
+                                    }
+
+                                    var finalTotal = Math.max(0, subtotal - discountAmount);
+
+                                    var html = '<div style="background:#f0fdf4;border:1.5px solid #86efac;border-radius:10px;padding:12px 16px;margin-top:10px;box-shadow:0 2px 6px rgba(0,0,0,0.03);">' +
+                                        '<div style="font-size:11px;color:#64748b;font-weight:700;text-transform:uppercase;letter-spacing:0.5px;margin-bottom:4px;">Estimasi Harga Perpanjangan</div>' +
+                                        '<div style="font-size:12px;color:#475569;">Rp ' + price.toLocaleString('id-ID') + ' × ' + days + ' hari × ' + extendQty + ' unit</div>' +
+                                        '<div style="font-size:13px;font-weight:700;color:#1e293b;margin-top:2px;">Subtotal: Rp ' + subtotal.toLocaleString('id-ID') + '</div>';
+
+                                    if (discountAmount > 0) {
+                                        html += '<div style="font-size:13px;font-weight:700;color:#dc2626;margin-top:3px;">- Potongan Diskon (' + discountLabel + '): Rp ' + Math.round(discountAmount).toLocaleString('id-ID') + '</div>';
+                                    }
+
+                                    if (discountWarn) {
+                                        html += discountWarn;
+                                    }
+
+                                    html += '<div style="font-size:20px;font-weight:800;color:#16a34a;margin-top:6px;border-top:1px dashed #bbf7d0;padding-top:6px;">Total Akhir: Rp ' + Math.round(finalTotal).toLocaleString('id-ID') + '</div>' +
+                                        '</div>';
+
+                                    prev.innerHTML = html;
                                 }
                             </script>
 
@@ -2058,8 +2125,26 @@ $user_info = $UsersModel->where('user_id', $usession['sup_user_id'])->first();
                                 <!-- Kode Diskon -->
                                 <div class="col-md-6">
                                     <div class="form-group">
-                                        <label for="extend_kode_diskon">Kode Diskon</label>
-                                        <input class="form-control" placeholder="Masukkan kode diskon (opsional)" name="kode_diskon" type="text" id="extend_kode_diskon">
+                                        <label for="extend_kode_diskon">Kode Diskon / Voucher</label>
+                                        <select class="form-control" name="kode_diskon" id="extend_kode_diskon" onchange="updateExtendPrice()">
+                                            <option value="" data-type="" data-value="0" data-min="0" data-max="0">-- Tanpa Diskon --</option>
+                                            <?php foreach ($active_discounts_ext as $disc): ?>
+                                                <?php
+                                                    $label_val = ($disc['type'] === 'persen') 
+                                                        ? number_format((float)$disc['value'], 0, ',', '.') . '%' 
+                                                        : 'Rp ' . number_format((float)$disc['value'], 0, ',', '.');
+                                                    $min_info = ($disc['min_sewa'] > 0) ? ' (Min. ' . $disc['min_sewa'] . ' Hari)' : '';
+                                                ?>
+                                                <option value="<?= esc($disc['name']) ?>" 
+                                                        data-id="<?= $disc['discount_id'] ?>"
+                                                        data-type="<?= esc($disc['type']) ?>" 
+                                                        data-value="<?= (float)$disc['value'] ?>" 
+                                                        data-min="<?= (int)$disc['min_sewa'] ?>" 
+                                                        data-max="<?= (float)$disc['max_diskon'] ?>">
+                                                    <?= esc($disc['name']) ?> - <?= $label_val ?><?= $min_info ?>
+                                                </option>
+                                            <?php endforeach; ?>
+                                        </select>
                                     </div>
                                 </div>
 

@@ -40,6 +40,9 @@ if(!empty($user) && $user['user_type'] == 'customer'){
 } elseif(!empty($user) && $user['user_type'] == 'company'){
     $inf = 'company';
     echo view('erp/dashboard/company_dashboard');
+} elseif(!empty($user) && ($user['user_type'] == 'super_user' || $user['user_type'] == 'superadmin' || $user['user_type'] == 'super_admin')){
+    $inf = 'super_user';
+    echo view('erp/dashboard/super_admin_dashboard');
 } else {
     $inf = 'staff_dashboard';
     echo view('erp/dashboard/staff_dashboard');

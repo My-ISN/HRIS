@@ -2966,7 +2966,34 @@
                     if ($pr) $hargaPerHari = (int)$pr->harga;
                 }
             }
-            $totalPrice = $hargaPerHari * $extendDays * $qty;
+            $subtotalPrice = $hargaPerHari * $extendDays * $qty;
+            $discountAmount = 0;
+            $kodeDiskon = trim($post['kode_diskon'] ?? '');
+
+            if (!empty($kodeDiskon)) {
+                $db_disc = \Config\Database::connect();
+                $discData = $db_disc->table('ci_rental_discounts')
+                    ->where('name', $kodeDiskon)
+                    ->where('status', 'aktif')
+                    ->get()->getRowArray();
+
+                if ($discData) {
+                    $minSewa = (int)($discData['min_sewa'] ?? 0);
+                    if ($minSewa == 0 || $extendDays >= $minSewa) {
+                        if ($discData['type'] === 'persen') {
+                            $discountAmount = $subtotalPrice * ((float)$discData['value'] / 100);
+                            $maxDisc = (float)($discData['max_diskon'] ?? 0);
+                            if ($maxDisc > 0 && $discountAmount > $maxDisc) {
+                                $discountAmount = $maxDisc;
+                            }
+                        } else {
+                            $discountAmount = (float)$discData['value'];
+                        }
+                    }
+                }
+            }
+
+            $totalPrice = max(0, $subtotalPrice - $discountAmount);
 
             // Session
             $session  = \Config\Services::session();
@@ -3027,7 +3054,9 @@
                     'invoice_date'     => $invoiceDate,
                     'invoice_due_date' => $invoiceDueDate,
                     'grand_total'      => $totalPrice,
-                    'sub_total_amount' => $totalPrice,
+                    'sub_total_amount' => $subtotalPrice,
+                    'discount_amount'  => $discountAmount,
+                    'discount_name'    => $kodeDiskon,
                     'status'           => 0,
                     'created_at'       => date('Y-m-d H:i:s'),
                 ]);

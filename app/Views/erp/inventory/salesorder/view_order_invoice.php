@@ -31,8 +31,9 @@ $xin_system = erp_company_settings();
 
 // Format nama penyewa dan alamat
 $client_name = $rental['nama_pribadi'] ?? $rental['nama_perusahaan'] ?? 'Tidak Diketahui';
-$alamat_ktp = $rental['desa_ktp'].', '.$rental['kecamatan_ktp'].', '.$rental['kabupaten_ktp'].', '.$rental['provinsi_ktp'];
-$alamat_domisili = $rental['desa_current'].', '.$rental['kecamatan_current'].', '.$rental['kabupaten_current'].', '.$rental['provinsi_current'];
+helper('wilayah_helper');
+$alamat_ktp      = format_rental_address_full($rental, 'ktp');
+$alamat_domisili = format_rental_address_full($rental, 'domisili');
 $kontak = $rental['whatsapp'] ?? '-';
 ?>
 

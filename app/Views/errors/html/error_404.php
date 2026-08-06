@@ -1,149 +1,3 @@
-<?php /* ?><!DOCTYPE html>
-
-<html lang="en" class="light-style">
-<head>
-  <title>404 Not Found - Appwork</title>
-
-  <meta charset="utf-8">
-  <meta http-equiv="x-ua-compatible" content="IE=edge,chrome=1">
-  <meta name="description" content="">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no, minimum-scale=1.0, maximum-scale=1.0">
-  <link rel="icon" type="image/x-icon" href="favicon.ico">
-
-  <link href="https://fonts.googleapis.com/css?family=Roboto:300,300i,400,400i,500,500i,700,700i,900" rel="stylesheet">
-
-  <!-- Core stylesheets -->
-  <link rel="stylesheet" href="<?= base_url();?>/module_scripts/assets/vendor/css/rtl/bootstrap.css" class="theme-settings-bootstrap-css">
-  <link rel="stylesheet" href="<?= base_url();?>/module_scripts/assets/vendor/css/rtl/appwork.css" class="theme-settings-appwork-css">
-  <link rel="stylesheet" href="<?= base_url();?>/module_scripts/assets/vendor/css/rtl/theme-corporate.css" class="theme-settings-theme-css">
-  <link rel="stylesheet" href="<?= base_url();?>/module_scripts/assets/vendor/css/rtl/colors.css" class="theme-settings-colors-css">
-  <link rel="stylesheet" href="<?= base_url();?>/module_scripts/assets/vendor/css/rtl/uikit.css">
-
-  <script src="<?= base_url();?>/module_scripts/assets/vendor/js/material-ripple.js"></script>
-  <script src="<?= base_url();?>/module_scripts/assets/vendor/js/layout-helpers.js"></script>
-
-  <!-- Theme settings -->
-  <!-- This file MUST be included after core stylesheets and layout-helpers.js in the <head> section -->
-  <script src="<?= base_url();?>/module_scripts/assets/vendor/js/theme-settings.js"></script>
-  <script>
-    window.themeSettings = new ThemeSettings({
-      cssPath: '<?= base_url();?>/module_scripts/assets/vendor/css/rtl/',
-      themesPath: '<?= base_url();?>/module_scripts/assets/vendor/css/rtl/'
-    });
-  </script>
-
-  <!-- Core scripts -->
-  <script src="https://ajax.googleapis.com/ajax/libs/jquery/3.2.1/jquery.min.js"></script>
-
-  <!-- Page -->
-  <link rel="stylesheet" href="<?= base_url();?>/module_scripts/assets/css/error.css">
-</head>
-
-<body class="bg-primary">
-
-  <div class="overflow-hidden">
-    <div class="container d-flex align-items-stretch ui-mh-100vh p-0">
-      <div class="row w-100">
-        <div class="d-flex col-md justify-content-center align-items-center order-2 order-md-1 position-relative p-5">
-          <div class="error-bg-skew theme-bg-white"></div>
-
-          <div class="text-md-left text-center">
-            <h1 class="display-2 font-weight-bolder mb-4">Whoops...</h1>
-            <div class="text-xlarge font-weight-light mb-5">We couldn't find the page<br> you are looking for :(</div>
-            <button type="button" class="btn btn-primary">←&nbsp; Go Back</button>
-          </div>
-        </div>
-
-        <div class="d-flex col-md-5 justify-content-center align-items-center order-1 order-md-2 text-center text-white p-5">
-          <div>
-            <div class="error-code font-weight-bolder mb-2">404</div>
-            <div class="error-description font-weight-light">Not Found</div>
-          </div>
-        </div>
-
-      </div>
-    </div>
-  </div>
-
-  <!-- Core scripts -->
-  <script src="<?= base_url();?>/module_scripts/assets/vendor/libs/popper/popper.js"></script>
-  <script src="<?= base_url();?>/module_scripts/assets/vendor/js/bootstrap.js"></script>
-</body>
-</html>
-
-
-
-<?php /*?><!DOCTYPE html>
-
-<html lang="en" class="default-style">
-
-<head>
-  <title><?= lang('Dashboard.xin_error_page_not_found_title');?></title>
-
-  <meta charset="utf-8">
-  <meta http-equiv="x-ua-compatible" content="IE=edge,chrome=1">
-  <meta name="description" content="">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no, minimum-scale=1.0, maximum-scale=1.0">
-  <link rel="icon" type="image/x-icon" href="favicon.ico">
-
-  <link href="https://fonts.googleapis.com/css?family=Roboto:300,300i,400,400i,500,500i,700,700i,900" rel="stylesheet">
-
-  <!-- Icon fonts -->
-  <link rel="stylesheet" href="<?= base_url();?>/module_scripts/assets/vendor/fonts/fontawesome.css">
-  <link rel="stylesheet" href="<?= base_url();?>/module_scripts/assets/vendor/fonts/ionicons.css">
-  <link rel="stylesheet" href="<?= base_url();?>/module_scripts/assets/vendor/fonts/linearicons.css">
-  <link rel="stylesheet" href="<?= base_url();?>/module_scripts/assets/vendor/fonts/pe-icon-7-stroke.css">
-
-  <!-- Core stylesheets -->
-  <link rel="stylesheet" href="<?= base_url();?>/module_scripts/assets/vendor/css/rtl/bootstrap.css" class="theme-settings-bootstrap-css">
-  <link rel="stylesheet" href="<?= base_url();?>/module_scripts/assets/vendor/css/rtl/appwork.css" class="theme-settings-appwork-css">
-  <link rel="stylesheet" href="<?= base_url();?>/module_scripts/assets/vendor/css/rtl/theme-corporate.css" class="theme-settings-theme-css">
-  <link rel="stylesheet" href="<?= base_url();?>/module_scripts/assets/vendor/css/rtl/colors.css" class="theme-settings-colors-css">
-  <link rel="stylesheet" href="<?= base_url();?>/module_scripts/assets/vendor/css/rtl/uikit.css">
-  <link rel="stylesheet" href="<?= base_url();?>/module_scripts/assets/css/demo.css">
-  <!-- Libs -->
-  <link rel="stylesheet" href="<?= base_url();?>/module_scripts/assets/vendor/libs/perfect-scrollbar/perfect-scrollbar.css">
-  <!-- Page -->
-  <link rel="stylesheet" href="<?= base_url();?>/module_scripts/assets/vendor/css/pages/authentication.css">
-</head>
-
-<body>
-  <div class="page-loader">
-    <div class="bg-primary"></div>
-  </div>
-
-  <!-- Content -->
-
-  <div class="authentication-wrapper authentication-2 px-4">
-    <div class="authentication-inner py-5">
-
-      <!-- Form -->
-      <div class="card">
-        <div class="p-4 p-sm-5">
-
-          <div class="display-1 lnr lnr-cross-circle text-center text-success mb-4"></div>
-
-          <p class="text-center text-big mb-4">
-          <?php if (! empty($message) && $message !== '(null)') : ?>
-				<?= esc($message) ?>
-			<?php else : ?>
-				<?= lang('Dashboard.xin_error_page_text');?>
-			<?php endif ?>
-            </p>
-
-          <a href="<?= site_url('erp/desk');?>">
-          <button type="button" class="btn btn-primary btn-block"><?= lang('Dashboard.xin_error_page_go_to_home_page');?></button></a>
-
-        </div>
-      </div>
-      <!-- / Form -->
-
-    </div>
-  </div>
-
-</body>
-
-</html><?php */?>
 <!DOCTYPE html>
 <html lang="id">
 <head>
@@ -154,97 +8,119 @@
     * { box-sizing: border-box; margin: 0; padding: 0; }
     body {
       min-height: 100vh;
-      background: linear-gradient(135deg, #0f172a 0%, #1e293b 50%, #0f172a 100%);
+      background-color: #f8fafc;
+      background-image: 
+        radial-gradient(at 0% 0%, rgba(37, 99, 235, 0.04) 0px, transparent 50%),
+        radial-gradient(at 100% 100%, rgba(14, 165, 233, 0.04) 0px, transparent 50%),
+        radial-gradient(circle, rgba(203, 213, 225, 0.3) 1px, transparent 1px);
+      background-size: 100% 100%, 100% 100%, 32px 32px;
       display: flex; align-items: center; justify-content: center;
       font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
-      overflow: hidden;
+      padding: 24px;
+      color: #0f172a;
     }
-    body::before {
-      content: '';
-      position: fixed; inset: 0;
-      background-image: radial-gradient(circle, rgba(99,102,241,.12) 1px, transparent 1px);
-      background-size: 40px 40px;
-      z-index: 0;
+    .card-wrap {
+      background: #ffffff;
+      border: 1px solid #e2e8f0;
+      border-radius: 24px;
+      box-shadow: 0 20px 45px -10px rgba(15, 23, 42, 0.08), 0 4px 12px rgba(15, 23, 42, 0.03);
+      text-align: center;
+      padding: 52px 36px;
+      max-width: 500px;
+      width: 100%;
+      position: relative;
+      animation: fadeInUp .5s cubic-bezier(0.16, 1, 0.3, 1) both;
     }
-    .orb {
-      position: fixed; border-radius: 50%;
-      filter: blur(90px); opacity: .2; z-index: 0; pointer-events: none;
+    @keyframes fadeInUp {
+      from { opacity: 0; transform: translateY(24px); }
+      to   { opacity: 1; transform: translateY(0); }
     }
-    .orb-1 { width: 450px; height: 450px; background: #6366f1; top: -120px; right: -120px; }
-    .orb-2 { width: 350px; height: 350px; background: #06b6d4; bottom: -100px; left: -100px; }
-    .wrap {
-      position: relative; z-index: 1;
-      text-align: center; padding: 48px 28px; max-width: 520px; width: 100%;
-      animation: up .6s ease both;
-    }
-    @keyframes up { from { opacity:0; transform:translateY(28px); } to { opacity:1; transform:none; } }
     .icon-box {
-      width: 76px; height: 76px; margin: 0 auto 24px;
-      background: rgba(99,102,241,.15);
-      border: 1px solid rgba(99,102,241,.3);
+      width: 72px; height: 72px; margin: 0 auto 20px;
+      background: #eff6ff;
+      border: 1px solid #bfdbfe;
       border-radius: 20px;
       display: flex; align-items: center; justify-content: center;
-      font-size: 34px;
+      box-shadow: 0 8px 16px -4px rgba(37, 99, 235, 0.08);
     }
     .pill {
       display: inline-block;
-      background: rgba(99,102,241,.15);
-      border: 1px solid rgba(99,102,241,.35);
-      color: #a5b4fc;
+      background: #eff6ff;
+      border: 1px solid #dbeafe;
+      color: #1d4ed8;
       font-size: 11px; font-weight: 700;
       letter-spacing: 2px; text-transform: uppercase;
-      padding: 5px 16px; border-radius: 99px; margin-bottom: 20px;
+      padding: 5px 16px; border-radius: 99px; margin-bottom: 16px;
     }
     .num {
-      font-size: clamp(96px, 18vw, 152px);
+      font-size: clamp(88px, 16vw, 136px);
       font-weight: 900; line-height: 1; letter-spacing: -4px;
-      background: linear-gradient(135deg, #6366f1, #8b5cf6, #06b6d4);
+      color: #1e3a8a;
+      background: linear-gradient(135deg, #0f172a 0%, #1d4ed8 100%);
       -webkit-background-clip: text; -webkit-text-fill-color: transparent;
       background-clip: text;
-      filter: drop-shadow(0 0 40px rgba(99,102,241,.35));
-      margin-bottom: 6px;
+      margin-bottom: 4px;
     }
     .line {
-      width: 56px; height: 3px; margin: 0 auto 22px;
-      background: linear-gradient(90deg, #6366f1, #06b6d4);
+      width: 52px; height: 3.5px; margin: 0 auto 22px;
+      background: linear-gradient(90deg, #2563eb, #0ea5e9);
       border-radius: 99px;
     }
-    h1 { font-size: 22px; font-weight: 700; color: #f1f5f9; margin-bottom: 10px; }
-    p  { font-size: 14px; color: #94a3b8; line-height: 1.7; margin-bottom: 32px; }
-    .btns { display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; }
+    h1 { font-size: 22px; font-weight: 700; color: #0f172a; margin-bottom: 10px; }
+    p  { font-size: 14px; color: #64748b; line-height: 1.65; margin-bottom: 32px; }
+    .btns { display: flex; gap: 12px; justify-content: center; flex-wrap: wrap; }
     .btn {
-      display: inline-flex; align-items: center; gap: 7px;
-      padding: 11px 22px; border-radius: 10px;
+      display: inline-flex; align-items: center; gap: 8px;
+      padding: 12px 24px; border-radius: 12px;
       font-size: 14px; font-weight: 600; text-decoration: none;
-      border: none; cursor: pointer; transition: all .2s;
+      border: none; cursor: pointer; transition: all .2s ease;
     }
-    .btn-p {
-      background: linear-gradient(135deg, #6366f1, #4f46e5);
-      color: #fff;
-      box-shadow: 0 4px 14px rgba(99,102,241,.35);
+    .btn-primary {
+      background: #2563eb;
+      color: #ffffff;
+      box-shadow: 0 4px 14px rgba(37, 99, 235, 0.28);
     }
-    .btn-p:hover { transform: translateY(-2px); box-shadow: 0 8px 22px rgba(99,102,241,.5); color:#fff; }
-    .btn-o {
-      background: rgba(255,255,255,.06);
-      color: #cbd5e1;
-      border: 1px solid rgba(255,255,255,.12);
+    .btn-primary:hover {
+      background: #1d4ed8;
+      transform: translateY(-2px);
+      box-shadow: 0 8px 22px rgba(37, 99, 235, 0.4);
+      color: #ffffff;
     }
-    .btn-o:hover { background: rgba(255,255,255,.1); color: #f1f5f9; transform: translateY(-2px); }
+    .btn-secondary {
+      background: #ffffff;
+      color: #334155;
+      border: 1px solid #cbd5e1;
+    }
+    .btn-secondary:hover {
+      background: #f8fafc;
+      border-color: #94a3b8;
+      color: #0f172a;
+      transform: translateY(-2px);
+    }
   </style>
 </head>
 <body>
-  <div class="orb orb-1"></div>
-  <div class="orb orb-2"></div>
-  <div class="wrap">
-    <div class="icon-box">🔍</div>
+  <div class="card-wrap">
+    <div class="icon-box">
+      <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="#2563eb" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+        <circle cx="11" cy="11" r="8"></circle>
+        <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+      </svg>
+    </div>
     <div class="pill">Error 404</div>
     <div class="num">404</div>
     <div class="line"></div>
     <h1>Halaman Tidak Ditemukan</h1>
     <p>Halaman yang Anda cari tidak ada, telah dipindahkan,<br>atau URL yang dimasukkan tidak valid.</p>
     <div class="btns">
-      <a href="javascript:history.back()" class="btn btn-o">← Kembali</a>
-      <a href="<?= site_url('erp/desk'); ?>" class="btn btn-p">🏠 Dashboard</a>
+      <a href="javascript:history.back()" class="btn btn-secondary">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="19" y1="12" x2="5" y2="12"></line><polyline points="12 19 5 12 12 5"></polyline></svg>
+        Kembali
+      </a>
+      <a href="<?= site_url('erp/desk'); ?>" class="btn btn-primary">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"></path><polyline points="9 22 9 12 15 12 15 22"></polyline></svg>
+        Dashboard
+      </a>
     </div>
   </div>
 </body>

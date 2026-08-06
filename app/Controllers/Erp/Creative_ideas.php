@@ -444,8 +444,8 @@ class Creative_ideas extends BaseController
         $UsersModel = new UsersModel();
         $user_info = $UsersModel->where('user_id', $usession['sup_user_id'])->first();
 
-        // Check Admin Permission: Company OR Staff with Role 1 OR permission creative_status
-        $is_admin = ($user_info['user_type'] == 'company' || ($user_info['user_type'] == 'staff' && $user_info['user_role_id'] == 1) || in_array('creative_status', staff_role_resource()));
+        // Check Admin Permission: Company OR Super User OR Staff with Role 1 OR permission creative_status
+        $is_admin = ($user_info['user_type'] == 'company' || $user_info['user_type'] == 'super_user' || $user_info['user_type'] == 'superadmin' || $user_info['user_type'] == 'super_admin' || ($user_info['user_type'] == 'staff' && $user_info['user_role_id'] == 1) || in_array('creative_status', staff_role_resource()));
 
         if (!$is_admin) {
             return $this->response->setJSON(['result' => '', 'error' => 'Anda tidak memiliki hak akses untuk memproses ide ini.']);

@@ -1,165 +1,127 @@
-<?php /* ?><!DOCTYPE html>
-
-<html lang="en" class="light-style">
-<head>
-  <title>404 Not Found - Appwork</title>
-
-  <meta charset="utf-8">
-  <meta http-equiv="x-ua-compatible" content="IE=edge,chrome=1">
-  <meta name="description" content="">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no, minimum-scale=1.0, maximum-scale=1.0">
-  <link rel="icon" type="image/x-icon" href="favicon.ico">
-
-  <link href="https://fonts.googleapis.com/css?family=Roboto:300,300i,400,400i,500,500i,700,700i,900" rel="stylesheet">
-
-  <!-- Core stylesheets -->
-  <link rel="stylesheet" href="<?= base_url();?>/module_scripts/assets/vendor/css/rtl/bootstrap.css" class="theme-settings-bootstrap-css">
-  <link rel="stylesheet" href="<?= base_url();?>/module_scripts/assets/vendor/css/rtl/appwork.css" class="theme-settings-appwork-css">
-  <link rel="stylesheet" href="<?= base_url();?>/module_scripts/assets/vendor/css/rtl/theme-corporate.css" class="theme-settings-theme-css">
-  <link rel="stylesheet" href="<?= base_url();?>/module_scripts/assets/vendor/css/rtl/colors.css" class="theme-settings-colors-css">
-  <link rel="stylesheet" href="<?= base_url();?>/module_scripts/assets/vendor/css/rtl/uikit.css">
-
-  <script src="<?= base_url();?>/module_scripts/assets/vendor/js/material-ripple.js"></script>
-  <script src="<?= base_url();?>/module_scripts/assets/vendor/js/layout-helpers.js"></script>
-
-  <!-- Theme settings -->
-  <!-- This file MUST be included after core stylesheets and layout-helpers.js in the <head> section -->
-  <script src="<?= base_url();?>/module_scripts/assets/vendor/js/theme-settings.js"></script>
-  <script>
-    window.themeSettings = new ThemeSettings({
-      cssPath: '<?= base_url();?>/module_scripts/assets/vendor/css/rtl/',
-      themesPath: '<?= base_url();?>/module_scripts/assets/vendor/css/rtl/'
-    });
-  </script>
-
-  <!-- Core scripts -->
-  <script src="https://ajax.googleapis.com/ajax/libs/jquery/3.2.1/jquery.min.js"></script>
-
-  <!-- Page -->
-  <link rel="stylesheet" href="<?= base_url();?>/module_scripts/assets/css/error.css">
-</head>
-
-<body class="bg-primary">
-
-  <div class="overflow-hidden">
-    <div class="container d-flex align-items-stretch ui-mh-100vh p-0">
-      <div class="row w-100">
-        <div class="d-flex col-md justify-content-center align-items-center order-2 order-md-1 position-relative p-5">
-          <div class="error-bg-skew theme-bg-white"></div>
-
-          <div class="text-md-left text-center">
-            <h1 class="display-2 font-weight-bolder mb-4">Whoops...</h1>
-            <div class="text-xlarge font-weight-light mb-5">We couldn't find the page<br> you are looking for :(</div>
-            <button type="button" class="btn btn-primary">←&nbsp; Go Back</button>
-          </div>
-        </div>
-
-        <div class="d-flex col-md-5 justify-content-center align-items-center order-1 order-md-2 text-center text-white p-5">
-          <div>
-            <div class="error-code font-weight-bolder mb-2">404</div>
-            <div class="error-description font-weight-light">Not Found</div>
-          </div>
-        </div>
-
-      </div>
-    </div>
-  </div>
-
-  <!-- Core scripts -->
-  <script src="<?= base_url();?>/module_scripts/assets/vendor/libs/popper/popper.js"></script>
-  <script src="<?= base_url();?>/module_scripts/assets/vendor/js/bootstrap.js"></script>
-</body>
-</html>
-
-
-
-<?php /*?><!DOCTYPE html>
-
-<html lang="en" class="default-style">
-
-<head>
-  <title><?= lang('Dashboard.xin_error_page_not_found_title');?></title>
-
-  <meta charset="utf-8">
-  <meta http-equiv="x-ua-compatible" content="IE=edge,chrome=1">
-  <meta name="description" content="">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no, minimum-scale=1.0, maximum-scale=1.0">
-  <link rel="icon" type="image/x-icon" href="favicon.ico">
-
-  <link href="https://fonts.googleapis.com/css?family=Roboto:300,300i,400,400i,500,500i,700,700i,900" rel="stylesheet">
-
-  <!-- Icon fonts -->
-  <link rel="stylesheet" href="<?= base_url();?>/module_scripts/assets/vendor/fonts/fontawesome.css">
-  <link rel="stylesheet" href="<?= base_url();?>/module_scripts/assets/vendor/fonts/ionicons.css">
-  <link rel="stylesheet" href="<?= base_url();?>/module_scripts/assets/vendor/fonts/linearicons.css">
-  <link rel="stylesheet" href="<?= base_url();?>/module_scripts/assets/vendor/fonts/pe-icon-7-stroke.css">
-
-  <!-- Core stylesheets -->
-  <link rel="stylesheet" href="<?= base_url();?>/module_scripts/assets/vendor/css/rtl/bootstrap.css" class="theme-settings-bootstrap-css">
-  <link rel="stylesheet" href="<?= base_url();?>/module_scripts/assets/vendor/css/rtl/appwork.css" class="theme-settings-appwork-css">
-  <link rel="stylesheet" href="<?= base_url();?>/module_scripts/assets/vendor/css/rtl/theme-corporate.css" class="theme-settings-theme-css">
-  <link rel="stylesheet" href="<?= base_url();?>/module_scripts/assets/vendor/css/rtl/colors.css" class="theme-settings-colors-css">
-  <link rel="stylesheet" href="<?= base_url();?>/module_scripts/assets/vendor/css/rtl/uikit.css">
-  <link rel="stylesheet" href="<?= base_url();?>/module_scripts/assets/css/demo.css">
-  <!-- Libs -->
-  <link rel="stylesheet" href="<?= base_url();?>/module_scripts/assets/vendor/libs/perfect-scrollbar/perfect-scrollbar.css">
-  <!-- Page -->
-  <link rel="stylesheet" href="<?= base_url();?>/module_scripts/assets/vendor/css/pages/authentication.css">
-</head>
-
-<body>
-  <div class="page-loader">
-    <div class="bg-primary"></div>
-  </div>
-
-  <!-- Content -->
-
-  <div class="authentication-wrapper authentication-2 px-4">
-    <div class="authentication-inner py-5">
-
-      <!-- Form -->
-      <div class="card">
-        <div class="p-4 p-sm-5">
-
-          <div class="display-1 lnr lnr-cross-circle text-center text-success mb-4"></div>
-
-          <p class="text-center text-big mb-4">
-          <?php if (! empty($message) && $message !== '(null)') : ?>
-				<?= esc($message) ?>
-			<?php else : ?>
-				<?= lang('Dashboard.xin_error_page_text');?>
-			<?php endif ?>
-            </p>
-
-          <a href="<?= site_url('erp/desk');?>">
-          <button type="button" class="btn btn-primary btn-block"><?= lang('Dashboard.xin_error_page_go_to_home_page');?></button></a>
-
-        </div>
-      </div>
-      <!-- / Form -->
-
-    </div>
-  </div>
-
-</body>
-
-</html><?php */?>
 <!DOCTYPE html>
-<html lang="en">
+<html lang="id">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>vro 🥀🥀</title>
-
-  <link rel="stylesheet" href="<?= base_url();?>/assets/css/style.css">
-  <link rel="stylesheet" href="<?= base_url();?>/assets/css/customizer.css">
-  <link rel="stylesheet" href="https://kendo.cdn.telerik.com/2021.1.330/styles/kendo.bootstrap-v4.min.css">
+  <title>403 — Akses Ditolak</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      min-height: 100vh;
+      background-color: #f8fafc;
+      background-image: 
+        radial-gradient(at 0% 0%, rgba(225, 29, 72, 0.04) 0px, transparent 50%),
+        radial-gradient(at 100% 100%, rgba(37, 99, 235, 0.04) 0px, transparent 50%),
+        radial-gradient(circle, rgba(203, 213, 225, 0.3) 1px, transparent 1px);
+      background-size: 100% 100%, 100% 100%, 32px 32px;
+      display: flex; align-items: center; justify-content: center;
+      font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+      padding: 24px;
+      color: #0f172a;
+    }
+    .card-wrap {
+      background: #ffffff;
+      border: 1px solid #e2e8f0;
+      border-radius: 24px;
+      box-shadow: 0 20px 45px -10px rgba(15, 23, 42, 0.08), 0 4px 12px rgba(15, 23, 42, 0.03);
+      text-align: center;
+      padding: 52px 36px;
+      max-width: 500px;
+      width: 100%;
+      position: relative;
+      animation: fadeInUp .5s cubic-bezier(0.16, 1, 0.3, 1) both;
+    }
+    @keyframes fadeInUp {
+      from { opacity: 0; transform: translateY(24px); }
+      to   { opacity: 1; transform: translateY(0); }
+    }
+    .icon-box {
+      width: 72px; height: 72px; margin: 0 auto 20px;
+      background: #fff1f2;
+      border: 1px solid #fecdd3;
+      border-radius: 20px;
+      display: flex; align-items: center; justify-content: center;
+      box-shadow: 0 8px 16px -4px rgba(225, 29, 72, 0.08);
+    }
+    .pill {
+      display: inline-block;
+      background: #fff1f2;
+      border: 1px solid #ffe4e6;
+      color: #e11d48;
+      font-size: 11px; font-weight: 700;
+      letter-spacing: 2px; text-transform: uppercase;
+      padding: 5px 16px; border-radius: 99px; margin-bottom: 16px;
+    }
+    .num {
+      font-size: clamp(88px, 16vw, 136px);
+      font-weight: 900; line-height: 1; letter-spacing: -4px;
+      color: #0f172a;
+      background: linear-gradient(135deg, #0f172a 0%, #e11d48 100%);
+      -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+      background-clip: text;
+      margin-bottom: 4px;
+    }
+    .line {
+      width: 52px; height: 3.5px; margin: 0 auto 22px;
+      background: linear-gradient(90deg, #e11d48, #2563eb);
+      border-radius: 99px;
+    }
+    h1 { font-size: 22px; font-weight: 700; color: #0f172a; margin-bottom: 10px; }
+    p  { font-size: 14px; color: #64748b; line-height: 1.65; margin-bottom: 32px; }
+    .btns { display: flex; gap: 12px; justify-content: center; flex-wrap: wrap; }
+    .btn {
+      display: inline-flex; align-items: center; gap: 8px;
+      padding: 12px 24px; border-radius: 12px;
+      font-size: 14px; font-weight: 600; text-decoration: none;
+      border: none; cursor: pointer; transition: all .2s ease;
+    }
+    .btn-primary {
+      background: #2563eb;
+      color: #ffffff;
+      box-shadow: 0 4px 14px rgba(37, 99, 235, 0.28);
+    }
+    .btn-primary:hover {
+      background: #1d4ed8;
+      transform: translateY(-2px);
+      box-shadow: 0 8px 22px rgba(37, 99, 235, 0.4);
+      color: #ffffff;
+    }
+    .btn-secondary {
+      background: #ffffff;
+      color: #334155;
+      border: 1px solid #cbd5e1;
+    }
+    .btn-secondary:hover {
+      background: #f8fafc;
+      border-color: #94a3b8;
+      color: #0f172a;
+      transform: translateY(-2px);
+    }
+  </style>
 </head>
 <body>
-  <div class="container d-flex flex-column align-items-center mt-5">
-    <h1>403 Forbidden</h1>
-    <div class="tenor-gif-embed" data-postid="12750436057634665505" data-share-method="host" data-aspect-ratio="1.02778" data-width="50%"><a href="https://tenor.com/view/nuh-uh-nuh-uh-scout-tf2-gif-12750436057634665505">Nuh Uh GIF</a>from <a href="https://tenor.com/search/nuh-gifs">Nuh GIFs</a></div> <script type="text/javascript" async src="https://tenor.com/embed.js"></script>
-    <a href="javascript:history.back()" class="btn btn-primary mt-2">Go Back</a>
+  <div class="card-wrap">
+    <div class="icon-box">
+      <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="#e11d48" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+        <rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect>
+        <path d="M7 11V7a5 5 0 0 1 10 0v4"></path>
+      </svg>
+    </div>
+    <div class="pill">Error 403</div>
+    <div class="num">403</div>
+    <div class="line"></div>
+    <h1>Akses Ditolak</h1>
+    <p>Anda tidak memiliki izin untuk mengakses halaman ini.<br>Silakan periksa kembali akun atau hubungi administrator.</p>
+    <div class="btns">
+      <a href="javascript:history.back()" class="btn btn-secondary">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="19" y1="12" x2="5" y2="12"></line><polyline points="12 19 5 12 12 5"></polyline></svg>
+        Kembali
+      </a>
+      <a href="/HRIS/erp/desk" class="btn btn-primary">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"></path><polyline points="9 22 9 12 15 12 15 22"></polyline></svg>
+        Dashboard
+      </a>
+    </div>
   </div>
 </body>
 </html>

@@ -360,7 +360,7 @@ $setup_modules = unserialize($xin_com_system['setup_modules']);
                     <?php } ?>
                     <?php if ($user['user_type'] == 'company' || $has_report_access): ?>
                         <li class="pc-h-item">
-                            <a class="pc-head-link active arrow-none mr-0" data-toggle="tooltip" data-placement="top" title="<?= lang('Dashboard.xin_system_reports'); ?>" href="<?= site_url('erp/system-reports'); ?>">
+                            <a class="pc-head-link active arrow-none mr-0" data-toggle="tooltip" data-placement="top" title="Worklog Report" href="<?= site_url('erp/reports/worklog'); ?>">
                                 <i data-feather="pie-chart"></i>
                             </a>
                         </li>
