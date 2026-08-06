@@ -350,7 +350,7 @@ $statusDebt = [
               <div class="form-group">
                 <label><strong>Pelunasan Biaya Sewa (Rp)</strong></label>
                 <input type="text" name="total_amount" id="inputTotalAmount" class="form-control"
-                       placeholder="cth: 3000000" oninput="hitungPreview()" inputmode="numeric">
+                       placeholder="cth: 3.000.000" oninput="formatRupiahInput(this); hitungPreview();" inputmode="numeric">
                 <small class="text-muted">Tunggakan sewa laptop</small>
               </div>
             </div>
@@ -358,7 +358,7 @@ $statusDebt = [
               <div class="form-group">
                 <label><strong>Hutang (Ganti Rugi Laptop) (Rp)</strong></label>
                 <input type="text" name="ganti_rugi" id="inputGantiRugi" class="form-control"
-                       placeholder="cth: 5000000" oninput="hitungPreview()" inputmode="numeric">
+                       placeholder="cth: 5.000.000" oninput="formatRupiahInput(this); hitungPreview();" inputmode="numeric">
                 <small class="text-muted">Biaya ganti rugi laptop</small>
               </div>
             </div>
@@ -376,7 +376,7 @@ $statusDebt = [
               <div class="form-group">
                 <label><strong>Cicilan per Bulan (Rp) <span class="text-danger">*</span></strong></label>
                 <input type="text" name="cicilan_per_bulan" id="inputCicilanPerBulan" class="form-control"
-                       placeholder="cth: 200000" oninput="hitungPreview()" inputmode="numeric">
+                       placeholder="cth: 200.000" oninput="formatRupiahInput(this); hitungPreview();" inputmode="numeric">
                 <small class="text-muted">Kemampuan bayar</small>
               </div>
             </div>
@@ -462,8 +462,8 @@ $statusDebt = [
           <!-- Input nominal bayar -->
           <div class="form-group">
             <label><strong>Nominal Dibayar Sekarang (Rp) <span class="text-danger">*</span></strong></label>
-            <input type="number" name="bayar_amount" id="inputBayarAmount" class="form-control"
-                   placeholder="Masukkan nominal pembayaran" min="1" oninput="updateBayarPreview()" inputmode="numeric">
+            <input type="text" name="bayar_amount" id="inputBayarAmount" class="form-control"
+                   placeholder="Masukkan nominal pembayaran" oninput="formatRupiahInput(this); updateBayarPreview();" inputmode="numeric">
             <!-- Tombol quick-fill -->
             <div class="bayar-quick-btns">
               <button type="button" class="bayar-quick-btn full" onclick="setBayarFull()">
@@ -541,7 +541,7 @@ $statusDebt = [
           <input type="hidden" name="debt_id" value="<?= $debtId ?>">
           <div class="form-group">
             <label><strong>Nominal Cicilan (Rp)</strong></label>
-            <input type="number" name="amount" class="form-control" placeholder="cth: 1000000">
+            <input type="text" name="amount" class="form-control" placeholder="cth: 1.000.000" oninput="formatRupiahInput(this);" inputmode="numeric">
           </div>
           <div class="form-group">
             <label><strong>Tanggal Jatuh Tempo</strong></label>
@@ -581,8 +581,8 @@ $statusDebt = [
 
           <div class="form-group">
             <label><strong>Nominal Cicilan (Rp) <span class="text-danger">*</span></strong></label>
-            <input type="number" name="amount" id="editAmount" class="form-control"
-                   placeholder="cth: 300000" min="1" inputmode="numeric">
+            <input type="text" name="amount" id="editAmount" class="form-control"
+                   placeholder="cth: 300.000" oninput="formatRupiahInput(this);" inputmode="numeric">
             <small class="text-muted">Ubah nominal cicilan ini</small>
           </div>
 
@@ -620,6 +620,25 @@ $statusDebt = [
      JAVASCRIPT
 ═══════════════════════════════════════════════════════════ -->
 <script>
+// ── Format input angka ke Rupiah dengan ribuan (titik) ──────
+function formatRupiahInput(el) {
+    var cursorPosition = el.selectionStart;
+    var originalLength = el.value.length;
+    var rawValue = el.value.replace(/\D/g, '');
+    if (rawValue === '') {
+        el.value = '';
+        return;
+    }
+    var formatted = parseInt(rawValue, 10).toLocaleString('id-ID');
+    el.value = formatted;
+    var newLength = formatted.length;
+    cursorPosition = cursorPosition + (newLength - originalLength);
+    if (cursorPosition < 0) cursorPosition = 0;
+    try {
+        el.setSelectionRange(cursorPosition, cursorPosition);
+    } catch(e) {}
+}
+
 // ── Preview jadwal cicilan di form tambah hutang ─────────────
 function hitungPreview() {
     var sewa        = parseFloat($('#inputTotalAmount').val().replace(/\./g,'').replace(',','.')) || 0;
@@ -700,18 +719,18 @@ function openBayarModal(installmentId, no, sisa, total) {
 // ── Quick fill buttons ───────────────────────────────────────
 function setBayarFull() {
     var sisa = parseFloat($('#bayarSisaRaw').val()) || 0;
-    $('#inputBayarAmount').val(sisa);
+    $('#inputBayarAmount').val(Math.round(sisa).toLocaleString('id-ID'));
     updateBayarPreview();
 }
 function setBayarHalf() {
     var sisa = parseFloat($('#bayarSisaRaw').val()) || 0;
-    $('#inputBayarAmount').val(Math.floor(sisa / 2));
+    $('#inputBayarAmount').val(Math.floor(sisa / 2).toLocaleString('id-ID'));
     updateBayarPreview();
 }
 
 // ── Update preview saat input nominal ───────────────────────
 function updateBayarPreview() {
-    var bayar = parseFloat($('#inputBayarAmount').val()) || 0;
+    var bayar = parseFloat($('#inputBayarAmount').val().replace(/\./g,'').replace(',','.')) || 0;
     var sisa  = parseFloat($('#bayarSisaRaw').val()) || 0;
 
     $('#btnSubmitBayar').prop('disabled', bayar <= 0 || bayar > sisa + 0.01);
@@ -759,7 +778,7 @@ function submitTambahHutang() {
 
 // ── Submit bayar cicilan ─────────────────────────────────────
 function submitBayarCicilan() {
-    var bayar = parseFloat($('#inputBayarAmount').val()) || 0;
+    var bayar = parseFloat($('#inputBayarAmount').val().replace(/\./g,'').replace(',','.')) || 0;
     var sisa  = parseFloat($('#bayarSisaRaw').val()) || 0;
 
     if (bayar <= 0) {
@@ -836,7 +855,7 @@ $(document).on('change', '.custom-file-input', function() {
 function openEditModal(installmentId, no, amount, dueDate, paidDate) {
     $('#editInstallmentId').val(installmentId);
     $('#editCicilanNo').text(no);
-    $('#editAmount').val(amount);
+    $('#editAmount').val(amount ? Math.round(parseFloat(amount)).toLocaleString('id-ID') : '');
     $('#editDueDate').val(dueDate);
     $('#editPaidDate').val(paidDate || '');
     $('#editCicilanAlert').hide();

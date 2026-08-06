@@ -203,7 +203,8 @@ $get_animate = '';
                     if (JSON.error != '') {
                         toastr.error(JSON.error);
                         $('input[name="csrf_token"]').val(JSON.csrf_hash);
-                        Ladda.stopAll();
+                        if (typeof Ladda !== 'undefined') Ladda.stopAll();
+                        $('.save').prop('disabled', false);
                     } else {
                         xin_table.ajax.reload(function() {
                             toastr.success(JSON.result);
@@ -211,8 +212,14 @@ $get_animate = '';
                         $('input[name="csrf_token"]').val(JSON.csrf_hash);
                         $('#add_form').collapse('hide');
                         $('#xin-form')[0].reset();
-                        Ladda.stopAll();
+                        if (typeof Ladda !== 'undefined') Ladda.stopAll();
+                        $('.save').prop('disabled', false);
                     }
+                },
+                error: function(err) {
+                    toastr.error('Terjadi kesalahan saat menyimpan data.');
+                    if (typeof Ladda !== 'undefined') Ladda.stopAll();
+                    $('.save').prop('disabled', false);
                 }
             });
         });

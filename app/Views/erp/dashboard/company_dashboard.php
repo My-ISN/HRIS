@@ -360,6 +360,104 @@ foreach ($income_categories as $idx => $cat) {
   </div>
 </div>
 
+<?php
+// ── Target Bulanan Calculation for Home Dashboard ──────────────────────
+$db_dash_target = \Config\Database::connect();
+$dash_month = date('Y-m');
+$dash_start = date('Y-m-01 00:00:00');
+$dash_end   = date('Y-m-t 23:59:59');
+
+$dash_tg_row = $db_dash_target->table('ci_monthly_targets')
+    ->where('company_id', $company_id)
+    ->where('target_month', $dash_month)
+    ->get()->getRowArray();
+
+$dash_tg_kurir = $dash_tg_row ? (int)$dash_tg_row['target_kurir'] : 40;
+$dash_tg_admin = $dash_tg_row ? (int)$dash_tg_row['target_admin'] : 2;
+
+// Actual Kurir Deliveries this month
+$dash_act_kurir = $db_dash_target->table('ci_rentals')
+    ->where('kurir_id IS NOT NULL')
+    ->where('kurir_id >', 0)
+    ->where('created_at >=', $dash_start)
+    ->where('created_at <=', $dash_end)
+    ->countAllResults();
+
+// Actual Admin/CRM New Clients this month
+$dash_act_admin = $db_dash_target->table('ci_rentals')
+    ->where('created_at >=', $dash_start)
+    ->where('created_at <=', $dash_end)
+    ->countAllResults();
+
+$dash_pct_kurir = $dash_tg_kurir > 0 ? min(100, round(($dash_act_kurir / $dash_tg_kurir) * 100)) : 0;
+$dash_pct_admin = $dash_tg_admin > 0 ? min(100, round(($dash_act_admin / $dash_tg_admin) * 100)) : 0;
+?>
+
+<!-- ═══════════════════════════════════════════════════════ -->
+<!-- TARGET BULANAN (MONTHLY TARGETS WIDGET)                 -->
+<!-- ═══════════════════════════════════════════════════════ -->
+<div class="row mb-3">
+  <div class="col-12">
+    <div style="font-size:11px;font-weight:700;color:#64748b;letter-spacing:1px;margin-bottom:6px;display:flex;justify-content:space-between;align-items:center;">
+      <span>🎯 TARGET BULANAN — <?= strtoupper(date('F Y')) ?></span>
+      <a href="<?= site_url('erp/rentals-list#tab-target') ?>" class="text-primary" style="font-size:11px;font-weight:600;">
+        Lihat Rincian & Edit Target <i class="feather icon-arrow-right"></i>
+      </a>
+    </div>
+    <div class="card border-0 shadow-sm" style="border-radius: 12px; background: #fff;">
+      <div class="card-body p-4">
+        <div class="row">
+          <!-- Kurir Target -->
+          <div class="col-md-6 mb-3 mb-md-0 border-right">
+            <div class="d-flex justify-content-between align-items-center mb-2">
+              <div>
+                <span class="badge badge-light-primary px-2 py-1 font-weight-bold" style="font-size:11px;">
+                  <i class="feather icon-truck mr-1"></i> Target Kurir (Pengiriman)
+                </span>
+              </div>
+              <span class="font-weight-bold <?= $dash_pct_kurir >= 100 ? 'text-success' : 'text-primary' ?>" style="font-size: 14px;">
+                <?= $dash_act_kurir ?> / <?= $dash_tg_kurir ?> <small class="text-muted">(<?= $dash_pct_kurir ?>%)</small>
+              </span>
+            </div>
+            <div class="progress" style="height: 10px; border-radius: 6px; background: #e2e8f0;">
+              <div class="progress-bar <?= $dash_pct_kurir >= 100 ? 'bg-success' : 'bg-primary' ?>" role="progressbar" 
+                   style="width: <?= $dash_pct_kurir ?>%; border-radius: 6px; transition: width .6s ease;" 
+                   aria-valuenow="<?= $dash_pct_kurir ?>" aria-valuemin="0" aria-valuemax="100"></div>
+            </div>
+            <small class="text-muted mt-2 d-block" style="font-size: 11px;">
+              <i class="feather icon-info mr-1"></i>
+              <?= $dash_pct_kurir >= 100 ? '🎉 Target pengiriman bulan ini telah tercapai!' : 'Baru selesai <strong>' . $dash_act_kurir . '</strong> pengiriman dari target ' . $dash_tg_kurir . ' bulan ini.' ?>
+            </small>
+          </div>
+
+          <!-- Admin Target -->
+          <div class="col-md-6">
+            <div class="d-flex justify-content-between align-items-center mb-2">
+              <div>
+                <span class="badge badge-light-success px-2 py-1 font-weight-bold" style="font-size:11px;">
+                  <i class="feather icon-users mr-1"></i> Target Admin (Client Baru CRM)
+                </span>
+              </div>
+              <span class="font-weight-bold <?= $dash_pct_admin >= 100 ? 'text-success' : 'text-info' ?>" style="font-size: 14px;">
+                <?= $dash_act_admin ?> / <?= $dash_tg_admin ?> <small class="text-muted">(<?= $dash_pct_admin ?>%)</small>
+              </span>
+            </div>
+            <div class="progress" style="height: 10px; border-radius: 6px; background: #e2e8f0;">
+              <div class="progress-bar <?= $dash_pct_admin >= 100 ? 'bg-success' : 'bg-info' ?>" role="progressbar" 
+                   style="width: <?= $dash_pct_admin ?>%; border-radius: 6px; transition: width .6s ease;" 
+                   aria-valuenow="<?= $dash_pct_admin ?>" aria-valuemin="0" aria-valuemax="100"></div>
+            </div>
+            <small class="text-muted mt-2 d-block" style="font-size: 11px;">
+              <i class="feather icon-info mr-1"></i>
+              <?= $dash_pct_admin >= 100 ? '🎉 Target client baru bulan ini telah tercapai!' : 'Baru selesai <strong>' . $dash_act_admin . '</strong> client baru dari target ' . $dash_tg_admin . ' bulan ini.' ?>
+            </small>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
 <!-- ═══════════════════════════════════════════════════════ -->
 <!-- OFFERS STATUS SUMMARY                                   -->
 <!-- ═══════════════════════════════════════════════════════ -->

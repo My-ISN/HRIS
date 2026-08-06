@@ -68,15 +68,16 @@ function getStatusColor($due_date)
   }
 }
 
-// Get date range parameters
+// Get date range & search parameters
 $request = \Config\Services::request();
 $start_date = isset($start_date) ? $start_date : $request->getGet('start_date');
 $end_date = isset($end_date) ? $end_date : $request->getGet('end_date');
+$search_client = isset($search_client) ? $search_client : trim($request->getGet('search_client') ?? $request->getGet('search') ?? '');
 
 // Get rental data
 if ($_uinf['user_type'] == 'customer') {
   // Customer: lihat data milik sendiri saja
-  $mkBase = function($status) use ($RentalModel, $usession, $start_date, $end_date) {
+  $mkBase = function($status) use ($RentalModel, $usession, $start_date, $end_date, $search_client) {
     $q = $RentalModel->where('status', $status)
       ->where('renter_id', $usession['sup_user_id']);
     if (!empty($start_date)) {
@@ -85,6 +86,15 @@ if ($_uinf['user_type'] == 'customer') {
     if (!empty($end_date)) {
       $q->where('invoice_date <=', $end_date);
     }
+    if (!empty($search_client)) {
+      $q->groupStart()
+        ->like('nama_pribadi', $search_client)
+        ->orLike('nama_perusahaan', $search_client)
+        ->orLike('invoice_number', $search_client)
+        ->orLike('no_ktp', $search_client)
+        ->orLike('whatsapp', $search_client)
+        ->groupEnd();
+    }
     return $q->orderBy('created_at', 'DESC')->findAll();
   };
   $rentals           = $mkBase('new');
@@ -92,12 +102,21 @@ if ($_uinf['user_type'] == 'customer') {
   $rentals_masalah   = $mkBase('masalah');
   $rentals_pending   = $mkBase('pending');
 
-  $mkCount = function($status = null, $jenis_sewa = null) use ($RentalModel, $usession, $start_date, $end_date) {
+  $mkCount = function($status = null, $jenis_sewa = null) use ($RentalModel, $usession, $start_date, $end_date, $search_client) {
     $q = $RentalModel->where('renter_id', $usession['sup_user_id']);
     if ($status) $q->where('status', $status);
     if ($jenis_sewa) $q->where('jenis_sewa', $jenis_sewa);
     if (!empty($start_date)) $q->where('invoice_date >=', $start_date);
     if (!empty($end_date)) $q->where('invoice_date <=', $end_date);
+    if (!empty($search_client)) {
+      $q->groupStart()
+        ->like('nama_pribadi', $search_client)
+        ->orLike('nama_perusahaan', $search_client)
+        ->orLike('invoice_number', $search_client)
+        ->orLike('no_ktp', $search_client)
+        ->orLike('whatsapp', $search_client)
+        ->groupEnd();
+    }
     return $q->countAllResults();
   };
 
@@ -137,13 +156,22 @@ if ($_uinf['user_type'] == 'customer') {
 
 } else {
   // Company: lihat semua data
-  $mkBaseCompany = function($status) use ($RentalModel, $start_date, $end_date) {
+  $mkBaseCompany = function($status) use ($RentalModel, $start_date, $end_date, $search_client) {
     $q = $RentalModel->where('status', $status);
     if (!empty($start_date)) {
       $q->where('invoice_date >=', $start_date);
     }
     if (!empty($end_date)) {
       $q->where('invoice_date <=', $end_date);
+    }
+    if (!empty($search_client)) {
+      $q->groupStart()
+        ->like('nama_pribadi', $search_client)
+        ->orLike('nama_perusahaan', $search_client)
+        ->orLike('invoice_number', $search_client)
+        ->orLike('no_ktp', $search_client)
+        ->orLike('whatsapp', $search_client)
+        ->groupEnd();
     }
     return $q->orderBy('(invoice_due_date >= CURDATE()) DESC, invoice_due_date ASC', false)->findAll();
   };
@@ -153,12 +181,21 @@ if ($_uinf['user_type'] == 'customer') {
   $rentals_masalah   = $mkBaseCompany('masalah');
   $rentals_pending   = $mkBaseCompany('pending');
 
-  $mkCountCompany = function($status = null, $jenis_sewa = null) use ($RentalModel, $start_date, $end_date) {
+  $mkCountCompany = function($status = null, $jenis_sewa = null) use ($RentalModel, $start_date, $end_date, $search_client) {
     $q = $RentalModel;
     if ($status) $q = $q->where('status', $status);
     if ($jenis_sewa) $q = $q->where('jenis_sewa', $jenis_sewa);
     if (!empty($start_date)) $q->where('invoice_date >=', $start_date);
     if (!empty($end_date)) $q->where('invoice_date <=', $end_date);
+    if (!empty($search_client)) {
+      $q->groupStart()
+        ->like('nama_pribadi', $search_client)
+        ->orLike('nama_perusahaan', $search_client)
+        ->orLike('invoice_number', $search_client)
+        ->orLike('no_ktp', $search_client)
+        ->orLike('whatsapp', $search_client)
+        ->groupEnd();
+    }
     return $q->countAllResults();
   };
 
@@ -741,23 +778,26 @@ $grouped_completed = groupRentalsByClient($rentals_completed, $UsersModel);
   </div>
 </div>
 
-<!-- Date Range Filter Card -->
+<!-- Date Range & Client Search Filter Card -->
 <div class="row mb-3">
   <div class="col-12">
     <div class="card shadow-sm" style="border-radius: 12px; border: none; margin-bottom: 0; background: #fff;">
       <div class="card-body p-3">
         <form method="GET" action="<?= site_url('erp/rentals-list') ?>" class="form-inline d-flex align-items-center justify-content-between flex-wrap gap-3">
           <div class="d-flex align-items-center flex-wrap gap-2">
-            <span class="font-weight-bold text-dark mr-3" style="font-size: 13px;"><i class="feather icon-filter mr-1 text-primary"></i> Filter Tanggal Sewa:</span>
-            <input type="date" name="start_date" class="form-control form-control-sm mr-2" value="<?= esc($start_date ?? '') ?>" style="border-radius: 8px; border: 1.5px solid #cbd5e1; padding: 6px 12px; font-size: 12px; outline: none; height: auto;">
-            <span class="text-muted mr-2">s/d</span>
-            <input type="date" name="end_date" class="form-control form-control-sm mr-2" value="<?= esc($end_date ?? '') ?>" style="border-radius: 8px; border: 1.5px solid #cbd5e1; padding: 6px 12px; font-size: 12px; outline: none; height: auto;">
+            <span class="font-weight-bold text-dark mr-2" style="font-size: 13px;"><i class="feather icon-filter mr-1 text-primary"></i> Filter Tanggal:</span>
+            <input type="date" name="start_date" class="form-control form-control-sm mr-1" value="<?= esc($start_date ?? '') ?>" style="border-radius: 8px; border: 1.5px solid #cbd5e1; padding: 6px 10px; font-size: 12px; outline: none; height: auto;">
+            <span class="text-muted mr-1">s/d</span>
+            <input type="date" name="end_date" class="form-control form-control-sm mr-3" value="<?= esc($end_date ?? '') ?>" style="border-radius: 8px; border: 1.5px solid #cbd5e1; padding: 6px 10px; font-size: 12px; outline: none; height: auto;">
+
+            <span class="font-weight-bold text-dark mr-2" style="font-size: 13px;"><i class="feather icon-user mr-1 text-primary"></i> Cari Client:</span>
+            <input type="text" name="search_client" id="top_client_search" class="form-control form-control-sm" placeholder="Nama Client / No. Transaksi..." value="<?= esc($search_client ?? '') ?>" style="border-radius: 8px; border: 1.5px solid #cbd5e1; padding: 6px 12px; font-size: 12px; outline: none; height: auto; min-width: 220px;">
           </div>
           <div class="d-flex align-items-center gap-2 mt-2 mt-md-0">
             <button type="submit" class="btn btn-primary btn-sm" style="border-radius: 8px; font-weight: 600; padding: 7px 18px; font-size: 12px;">
               <i class="feather icon-search mr-1"></i> Cari
             </button>
-            <?php if (!empty($start_date) || !empty($end_date)): ?>
+            <?php if (!empty($start_date) || !empty($end_date) || !empty($search_client)): ?>
             <a href="<?= site_url('erp/rentals-list') ?>" class="btn btn-light btn-sm" style="border-radius: 8px; font-weight: 600; padding: 7px 18px; color: #475569; font-size: 12px; border: 1px solid #cbd5e1;">
               <i class="feather icon-refresh-cw mr-1"></i> Reset
             </a>
@@ -823,6 +863,11 @@ $grouped_completed = groupRentalsByClient($rentals_completed, $UsersModel);
               <?php if (!empty($total_referral_points_count)): ?>
               <span class="badge badge-success ml-1"><?= $total_referral_points_count ?></span>
               <?php endif; ?>
+            </a>
+          </li>
+          <li class="nav-item">
+            <a class="nav-link" id="tab-target-tab" data-toggle="tab" href="#tab-target" role="tab">
+              <i class="feather icon-target mr-1"></i> Target Bulanan
             </a>
           </li>
           <?php endif; ?>
@@ -3126,6 +3171,121 @@ $grouped_completed = groupRentalsByClient($rentals_completed, $UsersModel);
           </div><!-- end tab-point -->
           <?php endif; ?>
 
+          <!-- Tab: Target Bulanan -->
+          <div class="tab-pane fade" id="tab-target" role="tabpanel">
+            <div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
+              <div>
+                <h5 class="mb-0 font-weight-bold text-dark"><i class="feather icon-target text-primary mr-1"></i> Target Bulanan (<?= date('F Y') ?>)</h5>
+                <small class="text-muted">Kelola & lihat pencapaian target pengiriman Kurir dan pencapaian Admin CRM</small>
+              </div>
+              <?php if ($_isComp || $_uinf['user_type'] === 'staff'): ?>
+              <button class="btn btn-sm btn-primary" data-toggle="modal" data-target="#modalEditTarget">
+                <i class="feather icon-edit mr-1"></i> Edit Target Bulanan
+              </button>
+              <?php endif; ?>
+            </div>
+
+            <!-- Ringkasan Card Target -->
+            <div class="row mb-4">
+              <!-- Kurir -->
+              <div class="col-md-6 mb-3">
+                <div class="card border-0 shadow-sm" style="border-radius:12px; background:linear-gradient(135deg, #eff6ff 0%, #ffffff 100%); border-left:4px solid #3b82f6 !important;">
+                  <div class="card-body p-4">
+                    <div class="d-flex justify-content-between align-items-center mb-2">
+                      <span class="font-weight-bold text-dark" style="font-size:14px;"><i class="feather icon-truck text-primary mr-1"></i> Target Kurir (Pengiriman)</span>
+                      <span class="font-weight-bold <?= ($kurir_pct ?? 0) >= 100 ? 'text-success' : 'text-primary' ?>" style="font-size:16px;">
+                        <?= $kurir_actual_total ?? 0 ?> / <?= $target_kurir_goal ?? 40 ?> <small class="text-muted">(<?= $kurir_pct ?? 0 ?>%)</small>
+                      </span>
+                    </div>
+                    <div class="progress mb-2" style="height: 12px; border-radius:6px; background:#e2e8f0;">
+                      <div class="progress-bar <?= ($kurir_pct ?? 0) >= 100 ? 'bg-success' : 'bg-primary' ?>" role="progressbar" 
+                           style="width: <?= $kurir_pct ?? 0 ?>%; border-radius:6px;" 
+                           aria-valuenow="<?= $kurir_pct ?? 0 ?>" aria-valuemin="0" aria-valuemax="100"></div>
+                    </div>
+                    <small class="text-muted">
+                      <?= ($kurir_pct ?? 0) >= 100 ? '🎉 Selamat! Target pengiriman kurir bulan ini telah tercapai.' : 'Telah menyelesaikan pengiriman <strong>' . ($kurir_actual_total ?? 0) . '</strong> dari target ' . ($target_kurir_goal ?? 40) . ' bulan ini.' ?>
+                    </small>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Admin -->
+              <div class="col-md-6 mb-3">
+                <div class="card border-0 shadow-sm" style="border-radius:12px; background:linear-gradient(135deg, #f0fdf4 0%, #ffffff 100%); border-left:4px solid #22c55e !important;">
+                  <div class="card-body p-4">
+                    <div class="d-flex justify-content-between align-items-center mb-2">
+                      <span class="font-weight-bold text-dark" style="font-size:14px;"><i class="feather icon-users text-success mr-1"></i> Target Admin (Client Baru CRM)</span>
+                      <span class="font-weight-bold <?= ($admin_pct ?? 0) >= 100 ? 'text-success' : 'text-info' ?>" style="font-size:16px;">
+                        <?= $admin_actual_total ?? 0 ?> / <?= $target_admin_goal ?? 2 ?> <small class="text-muted">(<?= $admin_pct ?? 0 ?>%)</small>
+                      </span>
+                    </div>
+                    <div class="progress mb-2" style="height: 12px; border-radius:6px; background:#e2e8f0;">
+                      <div class="progress-bar <?= ($admin_pct ?? 0) >= 100 ? 'bg-success' : 'bg-info' ?>" role="progressbar" 
+                           style="width: <?= $admin_pct ?? 0 ?>%; border-radius:6px;" 
+                           aria-valuenow="<?= $admin_pct ?? 0 ?>" aria-valuemin="0" aria-valuemax="100"></div>
+                    </div>
+                    <small class="text-muted">
+                      <?= ($admin_pct ?? 0) >= 100 ? '🎉 Selamat! Target client baru admin bulan ini telah tercapai.' : 'Telah mendapatkan <strong>' . ($admin_actual_total ?? 0) . '</strong> client baru dari target ' . ($target_admin_goal ?? 2) . ' bulan ini.' ?>
+                    </small>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- Tabel Pencapaian Kurir -->
+            <div class="card border-0 shadow-sm" style="border-radius:12px;">
+              <div class="card-header bg-white">
+                <h6 class="mb-0 font-weight-bold text-dark"><i class="feather icon-list mr-1 text-primary"></i> Rincian Pencapaian per Kurir</h6>
+              </div>
+              <div class="card-body p-0">
+                <div class="table-responsive">
+                  <table class="table table-hover align-middle mb-0">
+                    <thead class="bg-light">
+                      <tr>
+                        <th>#</th>
+                        <th>Nama Kurir</th>
+                        <th>Target Bulanan</th>
+                        <th>Selesai (Pengiriman)</th>
+                        <th>Progress</th>
+                        <th>Status</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      <?php if (!empty($courier_targets)): ?>
+                        <?php foreach ($courier_targets as $k_idx => $ctg): ?>
+                        <tr>
+                          <td><?= $k_idx + 1 ?></td>
+                          <td><strong class="text-dark"><?= esc($ctg['name']) ?></strong></td>
+                          <td><?= $ctg['goal'] ?> pengiriman</td>
+                          <td><span class="font-weight-bold text-primary"><?= $ctg['actual'] ?> pengiriman</span></td>
+                          <td style="min-width:180px;">
+                            <div class="d-flex align-items-center gap-2">
+                              <div class="progress flex-grow-1" style="height: 8px; border-radius:4px; background:#e2e8f0;">
+                                <div class="progress-bar <?= $ctg['percent'] >= 100 ? 'bg-success' : 'bg-primary' ?>" 
+                                     style="width: <?= $ctg['percent'] ?>%; border-radius:4px;"></div>
+                              </div>
+                              <span class="small font-weight-bold"><?= $ctg['percent'] ?>%</span>
+                            </div>
+                          </td>
+                          <td>
+                            <?php if ($ctg['percent'] >= 100): ?>
+                              <span class="badge badge-success px-2 py-1"><i class="feather icon-check-circle mr-1"></i>Tercapai</span>
+                            <?php else: ?>
+                              <span class="badge badge-light-primary px-2 py-1">Berjalan</span>
+                            <?php endif; ?>
+                          </td>
+                        </tr>
+                        <?php endforeach; ?>
+                      <?php else: ?>
+                        <tr><td colspan="6" class="text-center text-muted py-4">Belum ada data kurir terdaftar.</td></tr>
+                      <?php endif; ?>
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            </div>
+          </div><!-- end tab-target -->
+
         </div><!-- end tab-content -->
       </div><!-- end card-body -->
     </div>
@@ -3145,6 +3305,20 @@ $grouped_completed = groupRentalsByClient($rentals_completed, $UsersModel);
     var tablePending   = $('#table_tab-pending').DataTable({ language: { url: '<?= base_url() ?>/assets/json/en.json' }, order: [], dom: 'Blfrtip', pageLength: 25, lengthMenu: [[10,25,50,100,-1],['10','25','50','100','Semua']], buttons: [{extend:'copy',text:'<i class="feather icon-copy"></i>'},{extend:'csv',text:'<i class="feather icon-file-text"></i>'},{extend:'excel',text:'<i class="feather icon-file"></i>'},{extend:'print',text:'<i class="feather icon-printer"></i>'}] });
     var tableMasalah   = $('#table_tab-masalah').DataTable({ language: { url: '<?= base_url() ?>/assets/json/en.json' }, order: [], dom: 'Blfrtip', pageLength: 25, lengthMenu: [[10,25,50,100,-1],['10','25','50','100','Semua']], buttons: [{extend:'copy',text:'<i class="feather icon-copy"></i>'},{extend:'csv',text:'<i class="feather icon-file-text"></i>'},{extend:'excel',text:'<i class="feather icon-file"></i>'},{extend:'print',text:'<i class="feather icon-printer"></i>'}] });
     var tableCompleted = $('#table_tab-completed').DataTable({ language: { url: '<?= base_url() ?>/assets/json/en.json' }, order: [], dom: 'Blfrtip', pageLength: 25, lengthMenu: [[10,25,50,100,-1],['10','25','50','100','Semua']], buttons: [{extend:'copy',text:'<i class="feather icon-copy"></i>'},{extend:'csv',text:'<i class="feather icon-file-text"></i>'},{extend:'excel',text:'<i class="feather icon-file"></i>'},{extend:'print',text:'<i class="feather icon-printer"></i>'}] });
+
+    // Live search client across all DataTables
+    function applyGlobalClientSearch(val) {
+      if (typeof tableNew !== 'undefined' && tableNew) tableNew.search(val).draw();
+      if (typeof tablePending !== 'undefined' && tablePending) tablePending.search(val).draw();
+      if (typeof tableMasalah !== 'undefined' && tableMasalah) tableMasalah.search(val).draw();
+      if (typeof tableCompleted !== 'undefined' && tableCompleted) tableCompleted.search(val).draw();
+      if ($.fn.DataTable.isDataTable('#table_tab_hutang')) $('#table_tab_hutang').DataTable().search(val).draw();
+      if ($.fn.DataTable.isDataTable('#table_tab_point')) $('#table_tab_point').DataTable().search(val).draw();
+    }
+
+    $('#top_client_search').on('keyup input', function() {
+      applyGlobalClientSearch($(this).val());
+    });
 
     // Init DataTable tab Hutang (delay karena konten dipindah via JS)
     $('#tab-hutang-tab').on('shown.bs.tab', function() {
@@ -3641,6 +3815,65 @@ $(document).ready(function(){
     }
   });
 });
+</script>
+
+<!-- Modal Edit Target Bulanan -->
+<div class="modal fade" id="modalEditTarget" tabindex="-1" role="dialog">
+  <div class="modal-dialog" role="document">
+    <div class="modal-content" style="border-radius:12px;overflow:hidden">
+      <div class="modal-header" style="background:#4680ff;border:none;padding:14px 20px">
+        <h5 class="modal-title" style="color:#fff;font-weight:700">
+          <i class="feather icon-target mr-2"></i>Edit Target Bulanan
+        </h5>
+        <button type="button" class="close" data-dismiss="modal" style="color:#fff;opacity:.8"><span>&times;</span></button>
+      </div>
+      <div class="modal-body p-4">
+        <form id="formEditTarget">
+          <?= csrf_field() ?>
+          <input type="hidden" name="target_month" value="<?= $target_month ?? date('Y-m') ?>">
+          <div class="form-group">
+            <label><strong>Target Kurir (Pengiriman / Bulan) <span class="text-danger">*</span></strong></label>
+            <input type="number" name="target_kurir" class="form-control" value="<?= $target_kurir_goal ?? 40 ?>" min="1" required>
+            <small class="text-muted">Jumlah target pengiriman laptop per kurir dalam sebulan (cth: 40)</small>
+          </div>
+          <div class="form-group">
+            <label><strong>Target Admin CRM (Client Baru / Bulan) <span class="text-danger">*</span></strong></label>
+            <input type="number" name="target_admin" class="form-control" value="<?= $target_admin_goal ?? 2 ?>" min="1" required>
+            <small class="text-muted">Jumlah target perolehan client baru CRM untuk admin dalam sebulan (cth: 2)</small>
+          </div>
+          <div id="targetFormAlert" style="display:none" class="alert mt-2"></div>
+          <div class="text-right mt-3">
+            <button type="button" class="btn btn-secondary mr-2" data-dismiss="modal">Batal</button>
+            <button type="button" class="btn btn-primary" onclick="submitEditTarget()">
+              <i class="feather icon-save mr-1"></i> Simpan Target
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+function submitEditTarget() {
+  var formData = new FormData(document.getElementById('formEditTarget'));
+  $('#targetFormAlert').hide();
+  $.ajax({
+    url: '<?= site_url('erp/rentals/save_monthly_targets') ?>',
+    type: 'POST', data: formData, processData: false, contentType: false,
+    success: function(res) {
+      if (res.result) {
+        $('#targetFormAlert').removeClass('alert-danger').addClass('alert-success').text(res.result).show();
+        setTimeout(function() { window.location.reload(); }, 1000);
+      } else {
+        $('#targetFormAlert').removeClass('alert-success').addClass('alert-danger').text(res.error || 'Gagal menyimpan.').show();
+      }
+    },
+    error: function() {
+      $('#targetFormAlert').removeClass('alert-success').addClass('alert-danger').text('Terjadi kesalahan server.').show();
+    }
+  });
+}
 </script>
 
 

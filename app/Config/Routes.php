@@ -847,6 +847,7 @@ $routes->post('erp/rentals/updatePaymentStatus', 'RentalController::updatePaymen
 $routes->post('erp/rentals/update_status/(:num)', 'RentalController::update_status/$1', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
 $routes->post('erp/rentals/update_documents/(:num)', 'RentalController::update_documents/$1', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
 $routes->get('erp/rentals/getPriceByDuration', 'RentalController::getPriceByDuration', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->post('erp/rentals/save_monthly_targets', 'RentalController::save_monthly_targets', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
 $routes->get('erp/rentals/calendar', 'Erp\RentalController::calendar');
 // Graph Menu Route
 $routes->get('erp/inventory/source_graph', 'Laptop::source_graph', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);

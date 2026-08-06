@@ -807,6 +807,9 @@ class Assets extends BaseController
 				$this->output($Return);
 			}
 
+			$UsersModel = new UsersModel();
+			$user_info = $UsersModel->where('user_id', $usession['sup_user_id'])->first();
+
 			if ($user_info['user_type'] == 'staff') {
 				if (!in_array('asset_borrow2', staff_role_resource())) {
 					$Return['error'] = lang('Main.xin_error_no_permission');
@@ -820,8 +823,6 @@ class Assets extends BaseController
 			$end_date = $this->request->getPost('end_date');
 			$description = $this->request->getPost('description');
 
-			$UsersModel = new UsersModel();
-			$user_info = $UsersModel->where('user_id', $usession['sup_user_id'])->first();
 			if ($user_info['user_type'] == 'staff') {
 				$company_id = $user_info['company_id'];
 			} else {

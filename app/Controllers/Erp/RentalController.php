@@ -107,11 +107,13 @@
             // generate satu order number
             $data['order_number'] = generate_random_transaction_id();
 
-            // Get date range parameters
+            // Get date range & search parameters
             $startDate = $this->request->getVar('start_date');
             $endDate = $this->request->getVar('end_date');
+            $searchClient = trim($this->request->getVar('search_client') ?? $this->request->getVar('search') ?? '');
             $data['start_date'] = $startDate;
             $data['end_date'] = $endDate;
+            $data['search_client'] = $searchClient;
 
             $db = \Config\Database::connect();
             if (!$db->fieldExists('kurir_id', 'ci_rentals')) {
@@ -174,6 +176,14 @@
                 }
                 if (!empty($endDate)) {
                     $debtQuery->where('r.invoice_date <=', $endDate);
+                }
+                if (!empty($searchClient)) {
+                    $debtQuery->groupStart()
+                        ->like('r.nama_pribadi', $searchClient)
+                        ->orLike('r.nama_perusahaan', $searchClient)
+                        ->orLike('r.invoice_number', $searchClient)
+                        ->orLike('d.reason', $searchClient)
+                        ->groupEnd();
                 }
 
                 $debts_all = $debtQuery->get()->getResultArray();
@@ -239,11 +249,23 @@
                     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
                 }
 
-                $referrals_all = $db_ref->table('ci_client_referrals r')
+                $refQuery = $db_ref->table('ci_client_referrals r')
                     ->select('r.*, rent.invoice_number, rent.nama_pribadi as new_client_name')
                     ->join('ci_rentals rent', 'rent.rental_id = r.referred_rental_id', 'left')
-                    ->orderBy('r.id', 'DESC')
-                    ->get()->getResultArray();
+                    ->orderBy('r.id', 'DESC');
+
+                if (!empty($searchClient)) {
+                    $refQuery->groupStart()
+                        ->like('r.referrer_name', $searchClient)
+                        ->orLike('r.referrer_phone', $searchClient)
+                        ->orLike('r.referral_code', $searchClient)
+                        ->orLike('r.referred_client_name', $searchClient)
+                        ->orLike('rent.nama_pribadi', $searchClient)
+                        ->orLike('rent.invoice_number', $searchClient)
+                        ->groupEnd();
+                }
+
+                $referrals_all = $refQuery->get()->getResultArray();
 
                 $total_referral_points_count = count($referrals_all);
 
@@ -293,8 +315,175 @@
             $data['couriers_list'] = $couriers_list;
             // ── End Kurir ──────────────────────────────────────────────────
 
+            // ── Target Bulanan (Kurir & Admin) ─────────────────────────────
+            $db_target = \Config\Database::connect();
+            $target_month = date('Y-m');
+            $start_month_dt = date('Y-m-01 00:00:00');
+            $end_month_dt   = date('Y-m-t 23:59:59');
+
+            try {
+                if (!$db_target->tableExists('ci_monthly_targets')) {
+                    $db_target->query("CREATE TABLE IF NOT EXISTS ci_monthly_targets (
+                        id INT AUTO_INCREMENT PRIMARY KEY,
+                        company_id INT NOT NULL DEFAULT 2,
+                        target_month VARCHAR(7) NOT NULL,
+                        target_kurir INT DEFAULT 40,
+                        target_admin INT DEFAULT 2,
+                        created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+                        updated_at DATETIME DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+                        UNIQUE KEY unq_company_month (company_id, target_month)
+                    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
+                }
+
+                $company_id_tg = ($user_info['user_type'] === 'staff') ? $user_info['company_id'] : $usession['sup_user_id'];
+                $targetRow = $db_target->table('ci_monthly_targets')
+                    ->where('company_id', $company_id_tg)
+                    ->where('target_month', $target_month)
+                    ->get()->getRowArray();
+
+                if (!$targetRow) {
+                    $db_target->table('ci_monthly_targets')->insert([
+                        'company_id'   => $company_id_tg,
+                        'target_month' => $target_month,
+                        'target_kurir' => 40,
+                        'target_admin' => 2,
+                        'created_at'   => date('Y-m-d H:i:s'),
+                    ]);
+                    $targetRow = [
+                        'target_kurir' => 40,
+                        'target_admin' => 2,
+                        'target_month' => $target_month,
+                    ];
+                }
+
+                $target_kurir_goal = (int)($targetRow['target_kurir'] ?? 40);
+                $target_admin_goal = (int)($targetRow['target_admin'] ?? 2);
+
+                // Hitung total pengiriman kurir bulan ini
+                $kurir_actual_total = $db_target->table('ci_rentals')
+                    ->where('kurir_id IS NOT NULL')
+                    ->where('kurir_id >', 0)
+                    ->where('created_at >=', $start_month_dt)
+                    ->where('created_at <=', $end_month_dt)
+                    ->countAllResults();
+
+                // Hitung per kurir
+                $courier_targets = [];
+                foreach ($couriers_list as $c) {
+                    $cid = (int)$c['user_id'];
+                    $act = $db_target->table('ci_rentals')
+                        ->where('kurir_id', $cid)
+                        ->where('created_at >=', $start_month_dt)
+                        ->where('created_at <=', $end_month_dt)
+                        ->countAllResults();
+                    $pct = $target_kurir_goal > 0 ? min(100, round(($act / $target_kurir_goal) * 100)) : 0;
+                    $courier_targets[] = [
+                        'user_id' => $cid,
+                        'name'    => $c['name'],
+                        'actual'  => $act,
+                        'goal'    => $target_kurir_goal,
+                        'percent' => $pct,
+                    ];
+                }
+
+                // Hitung total client/rental baru bulan ini
+                $admin_actual_total = $db_target->table('ci_rentals')
+                    ->where('created_at >=', $start_month_dt)
+                    ->where('created_at <=', $end_month_dt)
+                    ->countAllResults();
+
+                $admin_pct = $target_admin_goal > 0 ? min(100, round(($admin_actual_total / $target_admin_goal) * 100)) : 0;
+                $kurir_pct = $target_kurir_goal > 0 ? min(100, round(($kurir_actual_total / $target_kurir_goal) * 100)) : 0;
+
+            } catch (\Throwable $e) {
+                log_message('error', 'Target Bulanan query error: ' . $e->getMessage());
+                $target_kurir_goal = 40;
+                $target_admin_goal = 2;
+                $kurir_actual_total = 0;
+                $admin_actual_total = 0;
+                $kurir_pct = 0;
+                $admin_pct = 0;
+                $courier_targets = [];
+            }
+
+            $data['target_kurir_goal']  = $target_kurir_goal;
+            $data['target_admin_goal']  = $target_admin_goal;
+            $data['kurir_actual_total'] = $kurir_actual_total;
+            $data['admin_actual_total'] = $admin_actual_total;
+            $data['kurir_pct']          = $kurir_pct;
+            $data['admin_pct']          = $admin_pct;
+            $data['courier_targets']    = $courier_targets;
+            $data['target_month']       = $target_month;
+            // ── End Target Bulanan ──────────────────────────────────────────
+
             $data['subview'] = view('erp/rent_plan/rental_list', $data);
             return view('erp/layout/layout_main', $data);
+        }
+
+        // ─────────────────────────────────────────────────────────────
+        // POST /erp/rentals/save_monthly_targets
+        // Update target bulanan untuk Kurir & Admin
+        // ─────────────────────────────────────────────────────────────
+        public function save_monthly_targets()
+        {
+            $Return = ['result' => '', 'error' => '', 'csrf_hash' => csrf_hash()];
+            $session  = \Config\Services::session();
+            $usession = $session->get('sup_username');
+
+            if (!$session->has('sup_username')) {
+                $Return['error'] = 'Session kadaluarsa. Silakan login kembali.';
+                return $this->response->setJSON($Return);
+            }
+
+            $UsersModel = new UsersModel();
+            $user_info  = $UsersModel->where('user_id', $usession['sup_user_id'])->first();
+            $company_id = ($user_info['user_type'] === 'staff') ? $user_info['company_id'] : $usession['sup_user_id'];
+
+            $post        = $this->request->getPost();
+            $targetKurir = max(1, (int)($post['target_kurir'] ?? 40));
+            $targetAdmin = max(1, (int)($post['target_admin'] ?? 2));
+            $targetMonth = trim($post['target_month'] ?? date('Y-m'));
+
+            $db = \Config\Database::connect();
+            if (!$db->tableExists('ci_monthly_targets')) {
+                $db->query("CREATE TABLE IF NOT EXISTS ci_monthly_targets (
+                    id INT AUTO_INCREMENT PRIMARY KEY,
+                    company_id INT NOT NULL DEFAULT 2,
+                    target_month VARCHAR(7) NOT NULL,
+                    target_kurir INT DEFAULT 40,
+                    target_admin INT DEFAULT 2,
+                    created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+                    updated_at DATETIME DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+                    UNIQUE KEY unq_company_month (company_id, target_month)
+                ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
+            }
+
+            $existing = $db->table('ci_monthly_targets')
+                ->where('company_id', $company_id)
+                ->where('target_month', $targetMonth)
+                ->get()->getRow();
+
+            if ($existing) {
+                $db->table('ci_monthly_targets')
+                    ->where('id', $existing->id)
+                    ->update([
+                        'target_kurir' => $targetKurir,
+                        'target_admin' => $targetAdmin,
+                        'updated_at'   => date('Y-m-d H:i:s'),
+                    ]);
+            } else {
+                $db->table('ci_monthly_targets')->insert([
+                    'company_id'   => $company_id,
+                    'target_month' => $targetMonth,
+                    'target_kurir' => $targetKurir,
+                    'target_admin' => $targetAdmin,
+                    'created_at'   => date('Y-m-d H:i:s'),
+                ]);
+            }
+
+            $Return['result']    = 'Target bulanan berhasil diperbarui!';
+            $Return['csrf_hash'] = csrf_hash();
+            return $this->response->setJSON($Return);
         }
 
         // Controller: RentalsController.php

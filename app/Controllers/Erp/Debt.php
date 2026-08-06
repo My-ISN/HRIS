@@ -270,7 +270,7 @@ class Debt extends BaseController
 
         try {
             $installmentId = (int)($this->request->getPost('installment_id') ?? 0);
-            $amount        = (float)($this->request->getPost('amount')         ?? 0);
+            $amount        = (float)str_replace(['.', ','], ['', '.'], $this->request->getPost('amount') ?? 0);
             $dueDate       = trim($this->request->getPost('due_date')          ?? '');
             $paidDate      = $this->request->getPost('paid_date');
 
@@ -336,7 +336,7 @@ class Debt extends BaseController
 
         try {
             $debtId  = (int)($this->request->getPost('debt_id')  ?? 0);
-            $amount  = (float)($this->request->getPost('amount') ?? 0);
+            $amount  = (float)str_replace(['.', ','], ['', '.'], $this->request->getPost('amount') ?? 0);
             $dueDate = trim($this->request->getPost('due_date')  ?? '');
 
             if ($debtId <= 0 || $amount <= 0 || empty($dueDate)) {
