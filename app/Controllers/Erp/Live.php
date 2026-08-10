@@ -11,22 +11,35 @@ class Live extends BaseController
         $db = \Config\Database::connect();
         $today = date('Y-m-d');
 
-        // 1. Query staff yang masuk payroll
-        // Criteria: user_type = 'staff', is_active = 1, salay_type != 0 (atau basic_salary > 0)
+        // 1. Query staff yang masuk payroll (sama persis dengan logic di Payroll.php)
+        $iskom_user_ids = $db->table('ci_erp_users_details ud')
+            ->select('ud.user_id')
+            ->join('ci_departments d', 'd.department_id = ud.department_id', 'left')
+            ->where('d.department_name IS NOT NULL')
+            ->like('d.department_name', 'ISKOM', 'both')
+            ->get()->getResultArray();
+
+        $iskom_ids = array_column($iskom_user_ids, 'user_id');
+
         $builder = $db->table('ci_erp_users u')
-            ->select('u.user_id, u.first_name, u.last_name, u.profile_photo, u.username, u.email, ud.salay_type, ud.basic_salary, des.designation_name, dep.department_name')
+            ->select('u.user_id, u.first_name, u.last_name, u.profile_photo, u.username, u.email, ud.salay_type, ud.basic_salary, des.designation_name, dep.department_name, s.shift_name')
             ->join('ci_erp_users_details ud', 'ud.user_id = u.user_id', 'left')
             ->join('ci_designations des', 'des.designation_id = ud.designation_id', 'left')
             ->join('ci_departments dep', 'dep.department_id = ud.department_id', 'left')
+            ->join('ci_office_shifts s', 's.office_shift_id = ud.office_shift_id', 'left')
             ->where('u.user_type', 'staff')
             ->where('u.is_active', 1)
             ->groupStart()
-                ->where('ud.salay_type IS NOT NULL AND ud.salay_type != 0')
-                ->orWhere("(ud.basic_salary IS NOT NULL AND ud.basic_salary != '' AND ud.basic_salary != '0')")
+                ->where('ud.salay_type', 1)
+                ->orWhere('ud.salay_type', 2)
             ->groupEnd()
-            ->orderBy('u.first_name', 'ASC');
+            ->like('s.shift_name', 'ISN', 'both');
 
-        $payroll_staff = $builder->get()->getResultArray();
+        if (!empty($iskom_ids)) {
+            $builder->whereIn('u.user_id', $iskom_ids);
+        }
+
+        $payroll_staff = $builder->orderBy('u.first_name', 'ASC')->get()->getResultArray();
 
         // 2. Query data presensi hari ini dari ci_timesheet
         $timesheets = $db->table('ci_timesheet')

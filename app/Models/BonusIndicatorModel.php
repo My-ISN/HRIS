@@ -13,6 +13,7 @@ class BonusIndicatorModel extends Model
         'company_id',
         'department_id',
         'designation_id',
+        'staff_id',
         'indicator_name',
         'description',
         'source_type',

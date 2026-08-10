@@ -16,6 +16,14 @@ use App\Models\BonusYearlyPaymentModel;
 
 class Bonus extends BaseController
 {
+    private function ensure_schema()
+    {
+        $db = \Config\Database::connect();
+        if (!$db->fieldExists('staff_id', 'ci_bonus_indicators')) {
+            $db->query("ALTER TABLE `ci_bonus_indicators` ADD COLUMN `staff_id` INT(11) NULL DEFAULT NULL AFTER `designation_id`");
+        }
+    }
+
     private function get_company_context()
     {
         $session = \Config\Services::session();
@@ -68,6 +76,7 @@ class Bonus extends BaseController
             $session->setFlashdata('unauthorized_module', lang('Dashboard.xin_error_unauthorized_module'));
             return redirect()->to(site_url('erp/desk'));
         }
+        $this->ensure_schema();
 
         $SystemModel = new SystemModel();
         $xin_system = $SystemModel->where('setting_id', 1)->first();
@@ -78,6 +87,17 @@ class Bonus extends BaseController
         // Semua designation milik company ini, nanti difilter per-department di sisi JS
         $DesignationModel = new DesignationModel();
         $data['designations'] = $DesignationModel->where('company_id', $ctx['company_id'])->findAll();
+
+        // Semua staff aktif milik company ini untuk opsi target kustom per individu staff
+        $db = \Config\Database::connect();
+        $data['staff_list'] = $db->table('ci_erp_users')
+            ->select('ci_erp_users.user_id, ci_erp_users.first_name, ci_erp_users.last_name, ci_erp_users_details.department_id, ci_erp_users_details.designation_id')
+            ->join('ci_erp_users_details', 'ci_erp_users_details.user_id = ci_erp_users.user_id', 'left')
+            ->where('ci_erp_users.company_id', $ctx['company_id'])
+            ->where('ci_erp_users.user_type', 'staff')
+            ->where('ci_erp_users.is_active', 1)
+            ->orderBy('ci_erp_users.first_name', 'ASC')
+            ->get()->getResultArray();
 
         $data['title'] = lang('Bonus.xin_bonus_indicator') . ' | ' . $xin_system['application_name'];
         $data['path_url'] = 'bonus';
@@ -91,11 +111,13 @@ class Bonus extends BaseController
     {
         $ctx = $this->get_company_context();
         if (!$ctx) return redirect()->to(site_url('erp/login'));
+        $this->ensure_schema();
 
         $BonusIndicatorModel = new BonusIndicatorModel();
-        $rows = $BonusIndicatorModel->select('ci_bonus_indicators.*, ci_departments.department_name, ci_designations.designation_name')
+        $rows = $BonusIndicatorModel->select('ci_bonus_indicators.*, ci_departments.department_name, ci_designations.designation_name, ci_erp_users.first_name, ci_erp_users.last_name')
             ->join('ci_departments', 'ci_departments.department_id = ci_bonus_indicators.department_id', 'left')
             ->join('ci_designations', 'ci_designations.designation_id = ci_bonus_indicators.designation_id', 'left')
+            ->join('ci_erp_users', 'ci_erp_users.user_id = ci_bonus_indicators.staff_id', 'left')
             ->where('ci_bonus_indicators.company_id', $ctx['company_id'])
             ->orderBy('ci_departments.department_name', 'ASC')
             ->orderBy('ci_bonus_indicators.indicator_id', 'ASC')
@@ -119,6 +141,7 @@ class Bonus extends BaseController
                 data-id="' . uencode($r['indicator_id']) . '"
                 data-department_id="' . $r['department_id'] . '"
                 data-designation_id="' . ($r['designation_id'] ?? '') . '"
+                data-staff_id="' . ($r['staff_id'] ?? '') . '"
                 data-indicator_name="' . htmlspecialchars($r['indicator_name'], ENT_QUOTES) . '"
                 data-description="' . htmlspecialchars($r['description'], ENT_QUOTES) . '"
                 data-source_type="' . $r['source_type'] . '"
@@ -133,6 +156,10 @@ class Bonus extends BaseController
             $dept_designation = $r['department_name'] ?? '-';
             if (!empty($r['designation_name'])) {
                 $dept_designation .= '<br><small class="text-muted">' . $r['designation_name'] . '</small>';
+            }
+            if (!empty($r['staff_id'])) {
+                $staff_name = trim(($r['first_name'] ?? '') . ' ' . ($r['last_name'] ?? ''));
+                $dept_designation .= '<br><span class="badge badge-light-info"><i class="feather icon-user mr-1"></i>Khusus: ' . htmlspecialchars($staff_name ?: ('Staff #' . $r['staff_id']), ENT_QUOTES) . '</span>';
             }
 
             $data[] = array(
@@ -159,12 +186,14 @@ class Bonus extends BaseController
             $this->output($Return);
             exit;
         }
+        $this->ensure_schema();
 
         $indicator_id = udecode($this->request->getPost('indicator_id'));
         $data = [
             'company_id'       => $ctx['company_id'],
             'department_id'    => $this->request->getPost('department_id'),
             'designation_id'   => $this->request->getPost('designation_id') ?: null, // kosong = berlaku semua jabatan
+            'staff_id'         => $this->request->getPost('staff_id') ?: null,       // kosong = berlaku semua staff di jabatan
             'indicator_name'   => $this->request->getPost('indicator_name'),
             'description'      => $this->request->getPost('description'),
             'source_type'      => $this->request->getPost('source_type'),
@@ -398,9 +427,13 @@ class Bonus extends BaseController
             $staff_designation_id = $detail['designation_id'] ?? null;
 
             foreach ($indicators as $ind) {
-                // Indikator dengan designation_id kosong = berlaku semua jabatan di divisi ini.
                 // Indikator dengan designation_id terisi = hanya berlaku untuk staff jabatan itu.
                 if (!empty($ind['designation_id']) && $ind['designation_id'] != $staff_designation_id) {
+                    continue;
+                }
+
+                // Indikator dengan staff_id terisi = hanya berlaku untuk 1 staff spesifik itu.
+                if (!empty($ind['staff_id']) && $ind['staff_id'] != $uid) {
                     continue;
                 }
 
@@ -588,10 +621,11 @@ class Bonus extends BaseController
             $uid = $staff['user_id'];
             $staff_designation_id = $designation_by_uid[$uid] ?? null;
 
-            // Indikator yang berlaku untuk staff ini: department-wide (designation_id kosong)
-            // ditambah indikator khusus jabatan staff ini.
-            $applicable_indicators = array_filter($indicators, function ($ind) use ($staff_designation_id) {
-                return empty($ind['designation_id']) || $ind['designation_id'] == $staff_designation_id;
+            // Indikator yang berlaku untuk staff ini: department-wide, per-jabatan, atau khusus staff ini.
+            $applicable_indicators = array_filter($indicators, function ($ind) use ($staff_designation_id, $uid) {
+                $designation_ok = empty($ind['designation_id']) || $ind['designation_id'] == $staff_designation_id;
+                $staff_ok = empty($ind['staff_id']) || $ind['staff_id'] == $uid;
+                return $designation_ok && $staff_ok;
             });
             $indicator_count = count($applicable_indicators);
 
@@ -659,6 +693,10 @@ class Bonus extends BaseController
             ->groupStart()
                 ->where('designation_id', null)
                 ->orWhere('designation_id', $staff_designation_id)
+            ->groupEnd()
+            ->groupStart()
+                ->where('staff_id', null)
+                ->orWhere('staff_id', $staff_id)
             ->groupEnd()
             ->findAll();
 

@@ -21,10 +21,15 @@ return [
     'xin_attendance_present'     => 'Minimal hari masuk',
     'xin_attendance_late_max'    => 'Maksimal hari telat',
 
+    'xin_staff'                  => 'Staff Khusus (Opsional)',
+    'xin_all_staff'              => '-- Semua Staff di Jabatan Ini --',
+    'xin_staff_hint'             => 'Kosongkan jika indikator ini berlaku untuk semua staff di divisi/jabatan ini. Pilih staff khusus jika target ini spesifik untuk 1 individu staff.',
+
     'xin_source_manual'          => 'Input Manual',
     'xin_source_attendance'      => 'Absensi',
-    'xin_source_crm_followup'    => 'Follow Up CRM (Deal)',
-    'xin_source_task'            => 'Task',
+    'xin_source_crm_followup'    => 'Follow Up CRM (Deal / Client Baru)',
+    'xin_source_task'            => 'Task / Todolist Selesai',
+    'xin_source_kurir_delivery' => 'Pengiriman Laptop (Rent Plan)',
 
     'xin_add_indicator'          => 'Tambah Indikator',
     'xin_edit_indicator'         => 'Edit Indikator',

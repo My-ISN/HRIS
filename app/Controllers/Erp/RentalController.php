@@ -359,6 +359,26 @@
                 $target_kurir_goal = (int)($targetRow['target_kurir'] ?? 40);
                 $target_admin_goal = (int)($targetRow['target_admin'] ?? 2);
 
+                // Cek indikator terpusat di ci_bonus_indicators jika ada
+                $ind_kurir = $db_target->table('ci_bonus_indicators')
+                    ->where('company_id', $company_id_tg)
+                    ->where('source_type', 'kurir_delivery')
+                    ->where('is_active', 1)
+                    ->get()->getRowArray();
+
+                $ind_admin = $db_target->table('ci_bonus_indicators')
+                    ->where('company_id', $company_id_tg)
+                    ->where('source_type', 'crm_followup')
+                    ->where('is_active', 1)
+                    ->get()->getRowArray();
+
+                if ($ind_kurir && !empty($ind_kurir['target_value'])) {
+                    $target_kurir_goal = (int)$ind_kurir['target_value'];
+                }
+                if ($ind_admin && !empty($ind_admin['target_value'])) {
+                    $target_admin_goal = (int)$ind_admin['target_value'];
+                }
+
                 // Hitung total pengiriman kurir bulan ini
                 $kurir_actual_total = $db_target->table('ci_rentals')
                     ->where('kurir_id IS NOT NULL')
@@ -376,12 +396,23 @@
                         ->where('created_at >=', $start_month_dt)
                         ->where('created_at <=', $end_month_dt)
                         ->countAllResults();
-                    $pct = $target_kurir_goal > 0 ? min(100, round(($act / $target_kurir_goal) * 100)) : 0;
+
+                    // Cek jika ada target spesifik untuk kurir ini
+                    $ind_staff_kurir = $db_target->table('ci_bonus_indicators')
+                        ->where('company_id', $company_id_tg)
+                        ->where('staff_id', $cid)
+                        ->where('source_type', 'kurir_delivery')
+                        ->where('is_active', 1)
+                        ->get()->getRowArray();
+
+                    $c_goal = ($ind_staff_kurir && !empty($ind_staff_kurir['target_value'])) ? (int)$ind_staff_kurir['target_value'] : $target_kurir_goal;
+                    $pct = $c_goal > 0 ? min(100, round(($act / $c_goal) * 100)) : 0;
+
                     $courier_targets[] = [
                         'user_id' => $cid,
                         'name'    => $c['name'],
                         'actual'  => $act,
-                        'goal'    => $target_kurir_goal,
+                        'goal'    => $c_goal,
                         'percent' => $pct,
                     ];
                 }

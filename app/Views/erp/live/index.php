@@ -215,10 +215,15 @@
       gap: 10px;
     }
     .section-pill {
-      font-size: 12px;
+      font-size: 11.5px;
       font-weight: 700;
-      padding: 3px 12px;
+      padding: 4px 10px;
       border-radius: 99px;
+      line-height: 1;
+      display: inline-flex;
+      align-items: center;
+      white-space: nowrap;
+      flex-shrink: 0;
     }
     .pill-red { background: #fef2f2; color: #dc2626; border: 1px solid #fecaca; }
     .pill-amber { background: #fffbeb; color: #d97706; border: 1px solid #fde68a; }
@@ -255,7 +260,23 @@
       display: flex;
       align-items: center;
       justify-content: space-between;
+      gap: 8px;
       margin-bottom: 12px;
+      min-height: 24px;
+    }
+    .staff-clock-badge {
+      font-size: 11px;
+      font-weight: 600;
+      color: #64748b;
+      background: #f8fafc;
+      border: 1px solid #e2e8f0;
+      padding: 3px 8px;
+      border-radius: 6px;
+      white-space: nowrap;
+      line-height: 1.2;
+      display: inline-flex;
+      align-items: center;
+      flex-shrink: 0;
     }
     .staff-header-info {
       display: flex;
@@ -405,7 +426,7 @@
                 <div>
                   <div class="staff-top-bar">
                     <span class="section-pill pill-red">Belum Clock-In</span>
-                    <small style="font-size:11px;color:#94a3b8;font-weight:600;"><?= date('d/m/Y') ?></small>
+                    <span class="staff-clock-badge"><?= date('d/m/Y') ?></span>
                   </div>
                   <div class="staff-header-info">
                     <?php 
@@ -454,7 +475,9 @@
                 <div>
                   <div class="staff-top-bar">
                     <span class="section-pill pill-amber">Sedang Istirahat</span>
-                    <small style="font-size:11px;color:#94a3b8;font-weight:600;">Clock In: <?= esc($ts['clock_in'] ?? '-') ?></small>
+                    <?php if (!empty($ts['clock_in'])): ?>
+                      <span class="staff-clock-badge">Clock In: <?= date('H:i:s', strtotime($ts['clock_in'])) ?></span>
+                    <?php endif; ?>
                   </div>
                   <div class="staff-header-info">
                     <?php 
@@ -503,7 +526,9 @@
                 <div>
                   <div class="staff-top-bar">
                     <span class="section-pill pill-emerald">Sudah Kembali</span>
-                    <small style="font-size:11px;color:#94a3b8;font-weight:600;">Clock In: <?= esc($ts['clock_in'] ?? '-') ?></small>
+                    <?php if (!empty($ts['clock_in'])): ?>
+                      <span class="staff-clock-badge">Clock In: <?= date('H:i:s', strtotime($ts['clock_in'])) ?></span>
+                    <?php endif; ?>
                   </div>
                   <div class="staff-header-info">
                     <?php 
@@ -552,7 +577,9 @@
                 <div>
                   <div class="staff-top-bar">
                     <span class="section-pill pill-blue">Aktif Bekerja</span>
-                    <small style="font-size:11px;color:#94a3b8;font-weight:600;">Clock In: <?= esc($ts['clock_in'] ?? '-') ?></small>
+                    <?php if (!empty($ts['clock_in'])): ?>
+                      <span class="staff-clock-badge">Clock In: <?= date('H:i:s', strtotime($ts['clock_in'])) ?></span>
+                    <?php endif; ?>
                   </div>
                   <div class="staff-header-info">
                     <?php 

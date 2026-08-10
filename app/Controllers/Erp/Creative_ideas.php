@@ -256,6 +256,28 @@ class Creative_ideas extends BaseController
                             ];
                             $NotificationsModel->insert($notif_data);
                         }
+
+                        // Auto create To-Do Item for user_id = 2 if status == 1 (ACC)
+                        if (isset($status) && $status == 1) {
+                            $TodoModel = new \App\Models\TodoModel();
+                            $existing = $TodoModel->where('user_id', 2)
+                                ->like('description', '[Ide Kreatif] ' . $title, 'after')
+                                ->first();
+                            if (!$existing && !empty($complaint_data)) {
+                                $creator = $UsersModel->find($complaint_data['complaint_from']);
+                                $creator_name = $creator ? trim($creator['first_name'] . ' ' . $creator['last_name']) : '';
+
+                                $TodoModel->insert([
+                                    'company_id'   => $complaint_data['company_id'] ?? 1,
+                                    'user_id'      => 2,
+                                    'description'  => '[Ide Kreatif] ' . $title . ($creator_name ? ' (' . $creator_name . ')' : ''),
+                                    'is_done'      => 0,
+                                    'priority'     => 2,
+                                    'is_recurring' => 0,
+                                    'created_at'   => date('Y-m-d H:i:s')
+                                ]);
+                            }
+                        }
                     } catch (\Exception $e) {
                         log_message('error', 'Notification Error (Creative Idea): ' . $e->getMessage());
                     }
@@ -484,6 +506,32 @@ class Creative_ideas extends BaseController
                 'created_at'        => date('Y-m-d H:i:s')
             ]);
         } catch (\Exception $e) {}
+
+        // Auto create To-Do Item for user_id = 2 if status == 1 (ACC)
+        if ($status == 1) {
+            try {
+                $TodoModel = new \App\Models\TodoModel();
+                $existing = $TodoModel->where('user_id', 2)
+                    ->like('description', '[Ide Kreatif] ' . $complaint['title'], 'after')
+                    ->first();
+                if (!$existing) {
+                    $creator = $UsersModel->find($complaint['complaint_from']);
+                    $creator_name = $creator ? trim($creator['first_name'] . ' ' . $creator['last_name']) : '';
+
+                    $TodoModel->insert([
+                        'company_id'   => $complaint['company_id'] ?? 1,
+                        'user_id'      => 2,
+                        'description'  => '[Ide Kreatif] ' . $complaint['title'] . ($creator_name ? ' (' . $creator_name . ')' : ''),
+                        'is_done'      => 0,
+                        'priority'     => 2,
+                        'is_recurring' => 0,
+                        'created_at'   => date('Y-m-d H:i:s')
+                    ]);
+                }
+            } catch (\Exception $e) {
+                log_message('error', 'Todo Create Error (Creative Idea ACC): ' . $e->getMessage());
+            }
+        }
 
         return $this->response->setJSON([
             'result' => 'Ide "' . $complaint['title'] . '" berhasil ' . $status_text,

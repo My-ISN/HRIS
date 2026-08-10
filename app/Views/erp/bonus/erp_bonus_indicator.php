@@ -93,8 +93,15 @@ use App\Models\DepartmentModel;
                     <small class="text-muted"><?= lang('Bonus.xin_designation_hint'); ?></small>
                 </div>
                 <div class="form-group">
+                    <label><?= lang('Bonus.xin_staff'); ?></label>
+                    <select name="staff_id" id="f_staff_id" class="form-control">
+                        <option value=""><?= lang('Bonus.xin_all_staff'); ?></option>
+                    </select>
+                    <small class="text-muted"><?= lang('Bonus.xin_staff_hint'); ?></small>
+                </div>
+                <div class="form-group">
                     <label><?= lang('Bonus.xin_indicator_name'); ?> <span class="text-danger">*</span></label>
-                    <input type="text" name="indicator_name" id="f_indicator_name" class="form-control" required placeholder="Contoh: Antar Client, Follow Up Deal, Absensi Rajin">
+                    <input type="text" name="indicator_name" id="f_indicator_name" class="form-control" required placeholder="Contoh: Anter Laptop, Deal CRM, Todolist Selesai, Idea Creative">
                 </div>
                 <div class="form-group">
                     <label><?= lang('Bonus.xin_description'); ?></label>
@@ -177,8 +184,9 @@ use App\Models\DepartmentModel;
             }
         });
 
-        // Semua designation milik company ini (dari PHP), difilter per-department di sini.
+        // Semua designation & staff milik company ini (dari PHP)
         var all_designations = <?= json_encode($designations) ?>;
+        var all_staff = <?= json_encode($staff_list ?? []) ?>;
 
         function populate_designations(department_id, selected_designation_id) {
             var $sel = $('#f_designation_id');
@@ -194,6 +202,30 @@ use App\Models\DepartmentModel;
             }
         }
 
+        function populate_staff(department_id, designation_id, selected_staff_id) {
+            var $sel = $('#f_staff_id');
+            $sel.empty();
+            $sel.append($('<option>', { value: '', text: '<?= lang('Bonus.xin_all_staff'); ?>' }));
+            all_staff
+                .filter(function(st) {
+                    var dept_ok = !department_id || String(st.department_id) === String(department_id);
+                    var des_ok = !designation_id || String(st.designation_id) === String(designation_id);
+                    return dept_ok && des_ok;
+                })
+                .forEach(function(st) {
+                    var sname = (st.first_name || '') + ' ' + (st.last_name || '');
+                    $sel.append($('<option>', { value: st.user_id, text: $.trim(sname) }));
+                });
+            if (selected_staff_id) {
+                $sel.val(selected_staff_id);
+            }
+        }
+
+        function update_dropdowns(department_id, selected_designation_id, selected_staff_id) {
+            populate_designations(department_id, selected_designation_id);
+            populate_staff(department_id, selected_designation_id, selected_staff_id);
+        }
+
         function toggle_attendance_mode() {
             if ($('#f_source_type').val() == 'attendance') {
                 $('#attendance_mode_wrapper').show();
@@ -204,14 +236,17 @@ use App\Models\DepartmentModel;
         $('#f_source_type').on('change', toggle_attendance_mode);
 
         $('#f_department_id').on('change', function() {
-            populate_designations($(this).val(), null);
+            update_dropdowns($(this).val(), null, null);
         });
-        populate_designations($('#f_department_id').val(), null); // isi awal saat halaman dibuka
+        $('#f_designation_id').on('change', function() {
+            populate_staff($('#f_department_id').val(), $(this).val(), null);
+        });
+        update_dropdowns($('#f_department_id').val(), null, null); // isi awal saat halaman dibuka
 
         $('#add-indicator-btn').click(function() {
             $('#indicator_form')[0].reset();
             $('#f_indicator_id').val('');
-            populate_designations($('#f_department_id').val(), null);
+            update_dropdowns($('#f_department_id').val(), null, null);
             $('#indicator-modal-title').text('<?= lang('Bonus.xin_add_indicator'); ?>');
             toggle_attendance_mode();
         });
@@ -220,7 +255,7 @@ use App\Models\DepartmentModel;
             var d = $(this).data();
             $('#f_indicator_id').val(d.id);
             $('#f_department_id').val(d.department_id);
-            populate_designations(d.department_id, d.designation_id);
+            update_dropdowns(d.department_id, d.designation_id, d.staff_id);
             $('#f_indicator_name').val(d.indicator_name);
             $('#f_description').val(d.description);
             $('#f_source_type').val(d.source_type).trigger('change');

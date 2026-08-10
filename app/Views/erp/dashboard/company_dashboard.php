@@ -400,7 +400,7 @@ $dash_pct_admin = $dash_tg_admin > 0 ? min(100, round(($dash_act_admin / $dash_t
   <div class="col-12">
     <div style="font-size:11px;font-weight:700;color:#64748b;letter-spacing:1px;margin-bottom:6px;display:flex;justify-content:space-between;align-items:center;">
       <span>🎯 TARGET BULANAN — <?= strtoupper(date('F Y')) ?></span>
-      <a href="<?= site_url('erp/rentals-list#tab-target') ?>" class="text-primary" style="font-size:11px;font-weight:600;">
+      <a href="<?= site_url('erp/bonus-list') ?>" class="text-primary" style="font-size:11px;font-weight:600;">
         Lihat Rincian & Edit Target <i class="feather icon-arrow-right"></i>
       </a>
     </div>
