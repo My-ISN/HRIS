@@ -1603,6 +1603,13 @@ $p = $role_class_prefix ?? 'role-checkbox';
 							value: "creative_status", check: "<?= get_role_check("creative_status", $role_resources_ids) ?>", // This matches the key in Roles.php
 							
 						},
+						{
+							id: "",
+							class: "<?= $p ?> custom-control-input input-light-primary",
+							text: "Widget Ide Kreatif (Dashboard)",
+							value: "creative_ideas_widget", check: "<?= get_role_check("creative_ideas_widget", $role_resources_ids) ?>",
+							
+						},
 					]
 				},
 				//Resignations

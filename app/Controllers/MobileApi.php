@@ -19,6 +19,15 @@ class MobileApi extends ResourceController
     {
         // Blokade dicabut untuk menerapkan Role Based Access Control (RBAC)
         parent::initController($request, $response, $logger);
+
+        // CORS Support for Flutter Web & API Clients
+        header('Access-Control-Allow-Origin: *');
+        header('Access-Control-Allow-Headers: X-Requested-With, Content-Type, Accept, Origin, Authorization');
+        header('Access-Control-Allow-Methods: GET, POST, PUT, DELETE, OPTIONS');
+
+        if (isset($_SERVER['REQUEST_METHOD']) && $_SERVER['REQUEST_METHOD'] === 'OPTIONS') {
+            exit(0);
+        }
     }
 
     private function check_mobile_resource($user_id, $resource)

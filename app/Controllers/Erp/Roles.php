@@ -384,6 +384,7 @@ class Roles extends BaseController
 			'laptop_unit3'         => 'Unit Laptop: Edit',
 			'laptop_unit4'         => 'Unit Laptop: Delete',
 			'creative_status'      => 'Creative Ideas: Status Field', // Added this so it shows in list!
+			'creative_ideas_widget'=> 'Creative Ideas: Widget Dashboard',
 			'pass_account'         => 'Password: Account Tab',
 			'pass_services'         => 'Password: Services Tab',
 			'mobile_pass_account'  => 'Mobile: Password Manager',

@@ -33,138 +33,85 @@ if (!empty($usession['sup_user_id'])) {
             $pending_ideas = [];
         }
 
-
-        
         $pending_count = count($pending_ideas);
 ?>
-<style>
-.creative-pending-scroll {
-    max-height: 340px;
-    overflow-y: auto;
-    scrollbar-width: thin;
-    scrollbar-color: #cbd5e1 #f1f5f9;
-}
-.creative-pending-scroll::-webkit-scrollbar {
-    width: 6px;
-}
-.creative-pending-scroll::-webkit-scrollbar-track {
-    background: #f1f5f9;
-    border-radius: 4px;
-}
-.creative-pending-scroll::-webkit-scrollbar-thumb {
-    background: #cbd5e1;
-    border-radius: 4px;
-}
-.creative-pending-scroll::-webkit-scrollbar-thumb:hover {
-    background: #94a3b8;
-}
-.table-creative-ideas {
-    table-layout: fixed;
-    width: 100%;
-}
-.table-creative-ideas thead th {
-    position: sticky;
-    top: 0;
-    background-color: #f8fafc !important;
-    z-index: 5;
-    border-bottom: 2px solid #e2e8f0 !important;
-    font-size: 11px;
-    text-transform: uppercase;
-    letter-spacing: 0.5px;
-    color: #64748b;
-    font-weight: 700;
-    padding: 10px 12px !important;
-}
-.table-creative-ideas td {
-    vertical-align: middle !important;
-    padding: 9px 12px !important;
-    border-color: #f1f5f9 !important;
-}
-</style>
 
-<div class="card card-creative-pending border-warning shadow-sm mb-4" style="border-radius: 12px; overflow: hidden;">
-  <div class="card-header bg-light-warning d-flex justify-content-between align-items-center py-3" style="background-color: #fff8e1; border-bottom: 1px solid #ffe082;">
-    <div class="d-flex align-items-center">
-      <div class="avtar avtar-s bg-warning text-white mr-3" style="border-radius: 10px; width: 40px; height: 40px; display: flex; align-items: center; justify-content: center; font-size: 20px; box-shadow: 0 4px 10px rgba(255,167,38,0.3); flex-shrink: 0;">
-        💡
+<div class="row">
+  <div class="col-12">
+    <div class="card" style="border-radius:16px; border:1px solid #e2e8f0; box-shadow:0 4px 15px -3px rgba(0,0,0,0.04); margin-bottom:24px;">
+      <div class="card-header bg-white d-flex align-items-center justify-content-between py-3" style="border-bottom:1px solid #f1f5f9; border-radius:16px 16px 0 0;">
+        <div class="d-flex align-items-center">
+          <i class="feather icon-clock text-warning mr-2" style="font-size:16px;"></i>
+          <span style="font-weight:700; color:#1e293b; font-size:14px; letter-spacing:0.3px;">Persetujuan Ide Kreatif (Pending)</span>
+          <span class="badge badge-warning ml-2" id="pending_idea_badge_count" style="font-size:11px; border-radius:20px; font-weight:600; padding:4px 10px;">
+            <span id="pending_idea_num"><?= $pending_count ?></span> Belum Diproses
+          </span>
+        </div>
+        <a href="<?= site_url('erp/creative-ideas') ?>" class="btn btn-sm btn-light-primary waves-effect" style="border-radius:8px; font-size:12px; font-weight:600;">
+          Lihat Semua <i class="feather icon-arrow-right ml-1"></i>
+        </a>
       </div>
-      <div>
-        <h5 class="mb-0 text-dark font-weight-bold" style="font-size: 16px;">Persetujuan Ide Kreatif (Pending)</h5>
-        <small class="text-muted">Daftar ide dari semua staf yang menunggu untuk di-ACC atau Ditolak</small>
-      </div>
-    </div>
-    <div class="d-flex align-items-center">
-      <span class="badge badge-warning p-2 mr-2" id="pending_idea_badge_count" style="font-size: 13px; font-weight: 600; border-radius: 6px;">
-        <i class="feather icon-clock mr-1"></i> <span id="pending_idea_num"><?= $pending_count ?></span> Belum Diproses
-      </span>
-      <a href="<?= site_url('erp/creative-ideas') ?>" class="btn btn-sm btn-outline-primary waves-effect" style="border-radius: 6px; white-space: nowrap;">
-        Lihat Semua Ide <i class="feather icon-arrow-right ml-1"></i>
-      </a>
-    </div>
-  </div>
-  <div class="card-body p-0">
-    <div id="creative_idea_empty_state" class="text-center py-4 <?= $pending_count > 0 ? 'd-none' : '' ?>">
-      <div class="py-3">
-        <i class="feather icon-check-circle text-success mb-2" style="font-size: 42px; display: inline-block;"></i>
-        <h6 class="mt-2 text-muted font-weight-normal">Semua ide kreatif staf telah diproses. Tidak ada yang pending!</h6>
-      </div>
-    </div>
+      <div class="card-body p-0">
+        <div id="creative_idea_empty_state" class="text-center py-4 text-muted <?= $pending_count > 0 ? 'd-none' : '' ?>" style="font-size:13px;">
+          <i class="feather icon-check-circle text-success mr-1" style="font-size:22px; display:block; margin-bottom:8px;"></i>
+          Semua ide kreatif staf telah diproses. Tidak ada yang pending!
+        </div>
 
-    <div class="table-responsive creative-pending-scroll <?= $pending_count == 0 ? 'd-none' : '' ?>" id="creative_idea_table_wrapper">
-      <table class="table table-hover table-striped mb-0 table-creative-ideas">
-        <thead>
-          <tr>
-            <th style="width: 25%;">Pengirim (Staff)</th>
-            <th style="width: 25%;">Judul Ide</th>
-            <th style="width: 32%;">Deskripsi / Gagasan</th>
-            <th style="width: 18%; text-align: center;">Aksi Cepat</th>
-          </tr>
-        </thead>
-        <tbody id="creative_idea_pending_list">
-          <?php foreach ($pending_ideas as $idea): ?>
-            <?php 
-              $staff_name = trim(($idea['first_name'] ?? '') . ' ' . ($idea['last_name'] ?? ''));
-              if (empty($staff_name)) $staff_name = 'Staff #' . $idea['complaint_from'];
-              $photo = !empty($idea['profile_photo']) ? $idea['profile_photo'] : 'default.jpg';
-              $avatar = base_url('uploads/users/thumb/' . $photo);
-              $desc_clean = strip_tags($idea['description']);
-              $desc_snippet = mb_strimwidth($desc_clean, 0, 80, "...");
-              $idea_date = !empty($idea['created_at']) ? date('d M Y, H:i', strtotime($idea['created_at'])) : (!empty($idea['complaint_date']) ? date('d M Y', strtotime($idea['complaint_date'])) : '-');
-            ?>
-            <tr id="idea_row_<?= $idea['complaint_id'] ?>">
-              <td>
-                <div class="d-flex align-items-center">
-                  <img src="<?= $avatar ?>" class="img-radius mr-2" style="width:34px;height:34px;object-fit:cover;border-radius:50%;border:1px solid #cbd5e1;flex-shrink:0;" onerror="this.src='<?= base_url('uploads/users/thumb/default.jpg') ?>'">
-                  <div style="min-width: 0;">
-                    <strong class="d-block text-dark text-truncate" style="font-size: 13px; font-weight: 600; line-height: 1.2;" title="<?= htmlspecialchars($staff_name) ?>"><?= htmlspecialchars($staff_name) ?></strong>
-                    <small class="text-muted" style="font-size: 10px;"><i class="feather icon-calendar mr-1"></i><?= $idea_date ?></small>
-                  </div>
-                </div>
-              </td>
-              <td>
-                <strong class="text-primary d-block text-truncate" style="font-size: 13px; font-weight: 600;" title="<?= htmlspecialchars($idea['title']) ?>">
-                  <?= htmlspecialchars($idea['title']) ?>
-                </strong>
-              </td>
-              <td>
-                <span class="text-secondary small d-block text-truncate" style="font-size: 12px;" title="<?= htmlspecialchars($desc_clean) ?>">
-                  <?= htmlspecialchars($desc_snippet) ?>
-                </span>
-              </td>
-              <td class="text-center align-middle">
-                <div class="btn-group btn-group-sm" role="group">
-                  <button type="button" class="btn btn-success btn-quick-idea-action waves-effect px-2 py-1" data-id="<?= $idea['complaint_id'] ?>" data-status="1" data-title="<?= htmlspecialchars($idea['title']) ?>" title="ACC / Setujui Ide Ini" style="font-size: 11px; font-weight: 600; border-radius: 4px 0 0 4px;">
-                    <i class="feather icon-check mr-1"></i> ACC
-                  </button>
-                  <button type="button" class="btn btn-danger btn-quick-idea-action waves-effect px-2 py-1" data-id="<?= $idea['complaint_id'] ?>" data-status="2" data-title="<?= htmlspecialchars($idea['title']) ?>" title="Tolak Ide Ini" style="font-size: 11px; font-weight: 600; border-radius: 0 4px 4px 0;">
-                    <i class="feather icon-x mr-1"></i> Tolak
-                  </button>
-                </div>
-              </td>
-            </tr>
-          <?php endforeach; ?>
-        </tbody>
-      </table>
+        <div class="table-responsive <?= $pending_count == 0 ? 'd-none' : '' ?>" id="creative_idea_table_wrapper" style="max-height:320px; overflow-y:auto;">
+          <table class="table table-hover align-middle mb-0" style="font-size:13px;">
+            <thead style="background:#f8fafc; position:sticky; top:0; z-index:1;">
+              <tr>
+                <th class="pl-4 py-3" style="color:#64748b; font-weight:600; font-size:11px; border-bottom:1px solid #edf2f7; white-space:nowrap; width:25%;">PENGIRIM (STAFF)</th>
+                <th class="py-3" style="color:#64748b; font-weight:600; font-size:11px; border-bottom:1px solid #edf2f7; width:25%;">JUDUL IDE</th>
+                <th class="py-3" style="color:#64748b; font-weight:600; font-size:11px; border-bottom:1px solid #edf2f7; width:35%;">DESKRIPSI / GAGASAN</th>
+                <th class="pr-4 py-3 text-center" style="color:#64748b; font-weight:600; font-size:11px; border-bottom:1px solid #edf2f7; white-space:nowrap; width:15%;">AKSI CEPAT</th>
+              </tr>
+            </thead>
+            <tbody id="creative_idea_pending_list">
+              <?php foreach ($pending_ideas as $idea): ?>
+                <?php 
+                  $staff_name = trim(($idea['first_name'] ?? '') . ' ' . ($idea['last_name'] ?? ''));
+                  if (empty($staff_name)) $staff_name = 'Staff #' . $idea['complaint_from'];
+                  $photo = !empty($idea['profile_photo']) ? $idea['profile_photo'] : 'default.jpg';
+                  $avatar = base_url('uploads/users/thumb/' . $photo);
+                  $desc_clean = strip_tags($idea['description']);
+                  $desc_snippet = mb_strimwidth($desc_clean, 0, 80, "...");
+                  $idea_date = !empty($idea['created_at']) ? date('d M Y, H:i', strtotime($idea['created_at'])) : (!empty($idea['complaint_date']) ? date('d M Y', strtotime($idea['complaint_date'])) : '-');
+                ?>
+                <tr id="idea_row_<?= $idea['complaint_id'] ?>">
+                  <td class="pl-4 py-3" style="vertical-align:middle;">
+                    <div class="d-flex align-items-center">
+                      <img src="<?= $avatar ?>" class="img-radius mr-2" style="width:34px;height:34px;object-fit:cover;border-radius:50%;border:1px solid #cbd5e1;flex-shrink:0;" onerror="this.src='<?= base_url('uploads/users/thumb/default.jpg') ?>'">
+                      <div style="min-width:0;">
+                        <strong class="d-block text-dark text-truncate" style="font-size:13px; font-weight:600; line-height:1.2;" title="<?= htmlspecialchars($staff_name) ?>"><?= htmlspecialchars($staff_name) ?></strong>
+                        <small class="text-muted" style="font-size:10px;"><i class="feather icon-calendar mr-1"></i><?= $idea_date ?></small>
+                      </div>
+                    </div>
+                  </td>
+                  <td class="py-3" style="vertical-align:middle;">
+                    <strong class="text-primary d-block text-truncate" style="font-size:13px; font-weight:600;" title="<?= htmlspecialchars($idea['title']) ?>">
+                      <?= htmlspecialchars($idea['title']) ?>
+                    </strong>
+                  </td>
+                  <td class="py-3" style="vertical-align:middle;">
+                    <span class="text-secondary small d-block text-truncate" style="font-size:12px;" title="<?= htmlspecialchars($desc_clean) ?>">
+                      <?= htmlspecialchars($desc_snippet) ?>
+                    </span>
+                  </td>
+                  <td class="pr-4 py-3 text-center" style="vertical-align:middle; white-space:nowrap;">
+                    <button type="button" class="btn btn-sm btn-success waves-effect mr-1 btn-quick-idea-action" data-id="<?= $idea['complaint_id'] ?>" data-status="1" data-title="<?= htmlspecialchars($idea['title']) ?>" title="ACC / Setujui Ide Ini" style="border-radius:7px; font-size:11.5px; padding:4px 12px; font-weight:600;">
+                      <i class="feather icon-check mr-1"></i> ACC
+                    </button>
+                    <button type="button" class="btn btn-sm btn-danger waves-effect btn-quick-idea-action" data-id="<?= $idea['complaint_id'] ?>" data-status="2" data-title="<?= htmlspecialchars($idea['title']) ?>" title="Tolak Ide Ini" style="border-radius:7px; font-size:11.5px; padding:4px 12px; font-weight:600;">
+                      <i class="feather icon-x mr-1"></i> Tolak
+                    </button>
+                  </td>
+                </tr>
+              <?php endforeach; ?>
+            </tbody>
+          </table>
+        </div>
+      </div>
     </div>
   </div>
 </div>
@@ -189,8 +136,8 @@ document.addEventListener('DOMContentLoaded', function() {
     }
 
     const row = $('#idea_row_' + ideaId);
-    const parentGroup = btn.closest('.btn-group');
-    parentGroup.find('button').prop('disabled', true);
+    const parentContainer = btn.parent();
+    parentContainer.find('button').prop('disabled', true);
     btn.html('<i class="feather icon-loader fa-spin"></i>');
 
     const formData = new URLSearchParams();
@@ -220,7 +167,7 @@ document.addEventListener('DOMContentLoaded', function() {
         } else {
           alert('Gagal: ' + data.error);
         }
-        parentGroup.find('button').prop('disabled', false);
+        parentContainer.find('button').prop('disabled', false);
         btn.html(statusVal == 1 ? '<i class="feather icon-check mr-1"></i> ACC' : '<i class="feather icon-x mr-1"></i> Tolak');
       } else {
         const successMsg = data.result || ('Ide "' + ideaTitle + '" berhasil di-' + (statusVal == 1 ? 'ACC' : 'Tolak'));
@@ -248,12 +195,148 @@ document.addEventListener('DOMContentLoaded', function() {
     .catch(err => {
       console.error('AJAX Error:', err);
       alert('Terjadi kesalahan koneksi.');
-      parentGroup.find('button').prop('disabled', false);
+      parentContainer.find('button').prop('disabled', false);
       btn.html(statusVal == 1 ? '<i class="feather icon-check mr-1"></i> ACC' : '<i class="feather icon-x mr-1"></i> Tolak');
     });
   });
 });
 </script>
+<?php
+    } else {
+        // View for Regular Staff: Show their submitted ideas & company approved ideas
+        $user_id = $usession['sup_user_id'];
+        $company_id = $current_user['company_id'] ?? $user_id;
+
+        $staff_ideas = [];
+        try {
+            $query = $db_ci->query("
+                SELECT c.*, u.first_name, u.last_name, u.profile_photo 
+                FROM ci_complaints c 
+                LEFT JOIN ci_erp_users u ON c.complaint_from = u.user_id 
+                WHERE c.complaint_from = ? OR (c.company_id = ? AND c.status = 1)
+                ORDER BY c.complaint_id DESC
+                LIMIT 10
+            ", [$user_id, $company_id]);
+            if ($query && is_object($query) && method_exists($query, 'getResultArray')) {
+                $staff_ideas = $query->getResultArray() ?: [];
+            }
+        } catch (\Throwable $e) {
+            log_message('error', 'Error fetching staff creative ideas: ' . $e->getMessage());
+            $staff_ideas = [];
+        }
+
+        $my_ideas_count = 0;
+        $my_approved_count = 0;
+        $my_pending_count = 0;
+        foreach ($staff_ideas as $si) {
+            if (($si['complaint_from'] ?? 0) == $user_id) {
+                $my_ideas_count++;
+                if (($si['status'] ?? 0) == 1) $my_approved_count++;
+                elseif (($si['status'] ?? 0) == 0) $my_pending_count++;
+            }
+        }
+?>
+
+<div class="row">
+  <div class="col-12">
+    <div class="card" style="border-radius:16px; border:1px solid #e2e8f0; box-shadow:0 4px 15px -3px rgba(0,0,0,0.04); margin-bottom:24px;">
+      <div class="card-header bg-white d-flex align-items-center justify-content-between py-3" style="border-bottom:1px solid #f1f5f9; border-radius:16px 16px 0 0;">
+        <div class="d-flex align-items-center">
+          <i class="feather icon-award text-warning mr-2" style="font-size:16px;"></i>
+          <span style="font-weight:700; color:#1e293b; font-size:14px; letter-spacing:0.3px;">Ide Kreatif & Gagasan Staff</span>
+          <?php if ($my_ideas_count > 0): ?>
+            <span class="badge badge-info ml-2" style="font-size:11px; border-radius:20px; font-weight:600; padding:4px 10px;">
+              <i class="feather icon-user mr-1"></i>Ide Saya: <?= $my_ideas_count ?> (<?= $my_approved_count ?> ACC, <?= $my_pending_count ?> Pending)
+            </span>
+          <?php endif; ?>
+        </div>
+        <div>
+          <a href="<?= site_url('erp/creative-ideas') ?>" class="btn btn-sm btn-primary waves-effect mr-2" style="border-radius:8px; font-size:12px; font-weight:600;">
+            <i class="feather icon-plus mr-1"></i> Buat Ide Baru
+          </a>
+          <a href="<?= site_url('erp/creative-ideas') ?>" class="btn btn-sm btn-light-primary waves-effect" style="border-radius:8px; font-size:12px; font-weight:600;">
+            Lihat Semua <i class="feather icon-arrow-right ml-1"></i>
+          </a>
+        </div>
+      </div>
+      <div class="card-body p-0">
+        <?php if (empty($staff_ideas)): ?>
+          <div class="text-center py-4 text-muted" style="font-size:13px;">
+            <i class="feather icon-lightbulb text-warning mr-1" style="font-size:24px; display:block; margin-bottom:8px;"></i>
+            Belum ada ide kreatif yang diajukan. Punya gagasan menarik untuk memajukan tim?
+            <div class="mt-2">
+              <a href="<?= site_url('erp/creative-ideas') ?>" class="btn btn-sm btn-primary waves-effect" style="border-radius:8px; font-size:12px; font-weight:600;">
+                <i class="feather icon-plus mr-1"></i> Ajukan Ide Pertama
+              </a>
+            </div>
+          </div>
+        <?php else: ?>
+          <div class="table-responsive" style="max-height:320px; overflow-y:auto;">
+            <table class="table table-hover align-middle mb-0" style="font-size:13px;">
+              <thead style="background:#f8fafc; position:sticky; top:0; z-index:1;">
+                <tr>
+                  <th class="pl-4 py-3" style="color:#64748b; font-weight:600; font-size:11px; border-bottom:1px solid #edf2f7; white-space:nowrap; width:25%;">PENGIRIM</th>
+                  <th class="py-3" style="color:#64748b; font-weight:600; font-size:11px; border-bottom:1px solid #edf2f7; width:25%;">JUDUL IDE</th>
+                  <th class="py-3" style="color:#64748b; font-weight:600; font-size:11px; border-bottom:1px solid #edf2f7; width:35%;">DESKRIPSI / GAGASAN</th>
+                  <th class="pr-4 py-3 text-center" style="color:#64748b; font-weight:600; font-size:11px; border-bottom:1px solid #edf2f7; white-space:nowrap; width:15%;">STATUS</th>
+                </tr>
+              </thead>
+              <tbody>
+                <?php foreach ($staff_ideas as $idea): ?>
+                  <?php 
+                    $is_mine = (($idea['complaint_from'] ?? 0) == $user_id);
+                    $staff_name = trim(($idea['first_name'] ?? '') . ' ' . ($idea['last_name'] ?? ''));
+                    if (empty($staff_name)) $staff_name = 'Staff #' . $idea['complaint_from'];
+                    if ($is_mine) $staff_name .= ' (Saya)';
+
+                    $photo = !empty($idea['profile_photo']) ? $idea['profile_photo'] : 'default.jpg';
+                    $avatar = base_url('uploads/users/thumb/' . $photo);
+                    $desc_clean = strip_tags($idea['description']);
+                    $desc_snippet = mb_strimwidth($desc_clean, 0, 80, "...");
+                    $idea_date = !empty($idea['created_at']) ? date('d M Y, H:i', strtotime($idea['created_at'])) : (!empty($idea['complaint_date']) ? date('d M Y', strtotime($idea['complaint_date'])) : '-');
+
+                    $status_val = intval($idea['status']);
+                    if ($status_val === 1) {
+                      $status_badge = '<span class="badge badge-light-success" style="font-size:11px;font-weight:600;padding:4px 8px;border-radius:6px;"><i class="feather icon-check-circle mr-1"></i>Disetujui</span>';
+                    } elseif ($status_val === 2) {
+                      $status_badge = '<span class="badge badge-light-danger" style="font-size:11px;font-weight:600;padding:4px 8px;border-radius:6px;"><i class="feather icon-x-circle mr-1"></i>Ditolak</span>';
+                    } else {
+                      $status_badge = '<span class="badge badge-light-warning" style="font-size:11px;font-weight:600;padding:4px 8px;border-radius:6px;"><i class="feather icon-clock mr-1"></i>Pending</span>';
+                    }
+                  ?>
+                  <tr>
+                    <td class="pl-4 py-3" style="vertical-align:middle;">
+                      <div class="d-flex align-items-center">
+                        <img src="<?= $avatar ?>" class="img-radius mr-2" style="width:34px;height:34px;object-fit:cover;border-radius:50%;border:1px solid #cbd5e1;flex-shrink:0;" onerror="this.src='<?= base_url('uploads/users/thumb/default.jpg') ?>'">
+                        <div style="min-width:0;">
+                          <strong class="d-block text-dark text-truncate <?= $is_mine ? 'text-primary' : '' ?>" style="font-size:13px; font-weight:600; line-height:1.2;" title="<?= htmlspecialchars($staff_name) ?>"><?= htmlspecialchars($staff_name) ?></strong>
+                          <small class="text-muted" style="font-size:10px;"><i class="feather icon-calendar mr-1"></i><?= $idea_date ?></small>
+                        </div>
+                      </div>
+                    </td>
+                    <td class="py-3" style="vertical-align:middle;">
+                      <strong class="text-dark d-block text-truncate" style="font-size:13px; font-weight:600;" title="<?= htmlspecialchars($idea['title']) ?>">
+                        <?= htmlspecialchars($idea['title']) ?>
+                      </strong>
+                    </td>
+                    <td class="py-3" style="vertical-align:middle;">
+                      <span class="text-secondary small d-block text-truncate" style="font-size:12px;" title="<?= htmlspecialchars($desc_clean) ?>">
+                        <?= htmlspecialchars($desc_snippet) ?>
+                      </span>
+                    </td>
+                    <td class="pr-4 py-3 text-center" style="vertical-align:middle; white-space:nowrap;">
+                      <?= $status_badge ?>
+                    </td>
+                  </tr>
+                <?php endforeach; ?>
+              </tbody>
+            </table>
+          </div>
+        <?php endif; ?>
+      </div>
+    </div>
+  </div>
+</div>
 <?php
     }
 }

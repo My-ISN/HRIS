@@ -859,6 +859,13 @@ $currency = $xin_system['default_currency'] ?? 'IDR';
 </div><!-- end main row -->
 
 <!-- ═══════════════════════════════════════════════════════ -->
+<!-- WIDGET: CREATIVE IDEAS / IDE KREATIF                  -->
+<!-- ═══════════════════════════════════════════════════════ -->
+<?php if (in_array('creative_ideas_widget', staff_role_resource())): ?>
+<?= view('erp/dashboard/widget_creative_ideas_pending') ?>
+<?php endif; ?>
+
+<!-- ═══════════════════════════════════════════════════════ -->
 <!-- DAFTAR PENYEWA SELESAI <= 5 HARI (FULL WIDTH AT BOTTOM) -->
 <!-- ═══════════════════════════════════════════════════════ -->
 <?php if (in_array('rental_expiring_widget', staff_role_resource())): ?>
