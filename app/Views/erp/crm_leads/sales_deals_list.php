@@ -75,18 +75,32 @@ $usession = $session->get('sup_username');
 
 <!-- Overview Stats Cards -->
 <div class="row mb-3 align-items-stretch">
-  <div class="col-md-6 mb-2">
+  <div class="col-md-3 col-sm-6 mb-2">
     <div class="exp-stat-card h-100">
       <div class="exp-stat-label">Total Deal Bulan Ini (<?= date('M Y') ?>)</div>
       <div class="exp-stat-value text-success"><?= $total_deal_this_month ?? 0 ?></div>
       <div class="exp-stat-sub">Semua deal sales bulan ini</div>
     </div>
   </div>
-  <div class="col-md-6 mb-2">
+  <div class="col-md-3 col-sm-6 mb-2">
     <div class="exp-stat-card h-100">
       <div class="exp-stat-label">Total Deal Tahun Ini (<?= date('Y') ?>)</div>
       <div class="exp-stat-value text-primary"><?= $total_deal_this_year ?? 0 ?></div>
-      <div class="exp-stat-sub">Akumulasi penjualan berhasil tahun ini</div>
+      <div class="exp-stat-sub">Akumulasi deal tahun ini</div>
+    </div>
+  </div>
+  <div class="col-md-3 col-sm-6 mb-2">
+    <div class="exp-stat-card h-100">
+      <div class="exp-stat-label">Follow-Up / WA Bulan Ini (<?= date('M Y') ?>)</div>
+      <div class="exp-stat-value text-info"><?= $total_followup_this_month ?? 0 ?></div>
+      <div class="exp-stat-sub">Total aktivitas WA / follow up</div>
+    </div>
+  </div>
+  <div class="col-md-3 col-sm-6 mb-2">
+    <div class="exp-stat-card h-100">
+      <div class="exp-stat-label">Follow-Up / WA Akumulasi Total</div>
+      <div class="exp-stat-value text-purple" style="color:#8b5cf6;"><?= $total_followup_overall ?? 0 ?></div>
+      <div class="exp-stat-sub">Total seluruh riwayat follow up</div>
     </div>
   </div>
 </div>
@@ -95,7 +109,8 @@ $usession = $session->get('sup_username');
 <div class="card mb-4 shadow-sm border-0" style="border-radius: 12px; background: #fff;">
   <div class="card-header bg-white py-3 border-bottom d-flex justify-content-between align-items-center flex-wrap gap-2">
     <h6 class="m-0 font-weight-bold text-dark">
-      <i class="feather icon-award text-warning mr-1" style="font-size: 18px;"></i> Daftar Rekap Deal Per Karyawan
+      <i class="feather icon-award text-warning mr-1" style="font-size: 18px;"></i> Daftar Rekap Deal & Follow-Up Per Karyawan
+      <span class="badge badge-light-primary ml-1" style="font-size: 11px;">Urutan Follow-Up Terbanyak</span>
     </h6>
     <div style="width: 250px;">
       <input type="text" id="search_staff_deal" class="form-control form-control-sm" placeholder="Cari nama karyawan...">
@@ -106,10 +121,12 @@ $usession = $session->get('sup_username');
       <table class="table table-hover table-striped mb-0 text-sm align-middle" id="table_staff_deals">
         <thead class="bg-light">
           <tr>
-            <th style="width: 6%; text-align: center;">No</th>
+            <th style="width: 5%; text-align: center;">No</th>
             <th>Nama Karyawan / Sales</th>
-            <th style="width: 25%; text-align: center;">Total Deal Bulan Ini (<?= date('M Y') ?>)</th>
-            <th style="width: 25%; text-align: center;">Total Deal Tahun Ini (<?= date('Y') ?>)</th>
+            <th style="width: 18%; text-align: center;">Follow-Up / WA (Bulan Ini)</th>
+            <th style="width: 18%; text-align: center;">Follow-Up / WA (Total)</th>
+            <th style="width: 18%; text-align: center;">Deal (Bulan Ini)</th>
+            <th style="width: 18%; text-align: center;">Deal (Tahun Ini)</th>
           </tr>
         </thead>
         <tbody>
@@ -131,6 +148,16 @@ $usession = $session->get('sup_username');
                   </div>
                 </td>
                 <td class="text-center">
+                  <span class="badge badge-light-info font-weight-bold px-3 py-1" style="font-size: 13px;">
+                    <i class="feather icon-message-circle mr-1"></i> <?= $st['followups_month'] ?> Follow-Up / WA
+                  </span>
+                </td>
+                <td class="text-center">
+                  <span class="badge badge-light-warning font-weight-bold px-3 py-1" style="font-size: 13px;">
+                    <i class="feather icon-list mr-1"></i> <?= $st['total_followups'] ?> Follow-Up Total
+                  </span>
+                </td>
+                <td class="text-center">
                   <span class="badge badge-light-success font-weight-bold px-3 py-1" style="font-size: 13px;">
                     <i class="feather icon-check-circle mr-1"></i> <?= $st['deals_month'] ?> Deal
                   </span>
@@ -144,7 +171,7 @@ $usession = $session->get('sup_username');
             <?php endforeach; ?>
           <?php else: ?>
             <tr>
-              <td colspan="4" class="text-center text-muted py-4">Belum ada data karyawan.</td>
+              <td colspan="6" class="text-center text-muted py-4">Belum ada data karyawan.</td>
             </tr>
           <?php endif; ?>
         </tbody>
@@ -170,6 +197,7 @@ $usession = $session->get('sup_username');
         "pageLength": 10,
         "lengthMenu": [[10, 25, 50, 100, -1], [10, 25, 50, 100, "Semua"]],
         "ordering": true,
+        "order": [], // Preserves PHP sorting (ordered by total follow-ups DESC)
         "language": {
           "lengthMenu": "Tampilkan _MENU_ data",
           "zeroRecords": "Tidak ditemukan data karyawan",

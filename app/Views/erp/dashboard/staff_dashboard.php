@@ -605,22 +605,84 @@ $currency = $xin_system['default_currency'] ?? 'IDR';
           </div>
         </div>
       </div>
+      <!-- CARD SISA CUTI (Hanya jika modul cuti diaktifkan di Core HR / Staff Role) -->
+      <?php
+        $has_leave_access = ($user_info['user_type'] == 'company') || in_array('leave2', staff_role_resource());
+      ?>
+      <?php if ($has_leave_access): ?>
+      <?php
+        $comp_id = ($user_info['user_type'] == 'staff') ? $user_info['company_id'] : $usession['sup_user_id'];
+        $dash_leave_types = $ConstantsModel->where('company_id', $comp_id)->where('type', 'leave_type')->orderBy('constants_id', 'ASC')->findAll();
+        $total_sisa_cuti = 0;
+        $total_kuota_cuti = 0;
+        $leave_type_breakdown = [];
+
+        if (!empty($dash_leave_types)) {
+          foreach ($dash_leave_types as $lt) {
+            $quota = intval($lt['field_one'] ?? 12);
+            if ($quota <= 0) $quota = 12;
+            $used = count_employee_leave($usession['sup_user_id'], $lt['constants_id']);
+            $rem = max(0, $quota - $used);
+
+            $total_sisa_cuti += $rem;
+            $total_kuota_cuti += $quota;
+
+            if ($rem == 0) {
+              $badge_cls = 'background:#fee2e2;color:#b91c1c;border:1px solid #fca5a5;';
+            } else if ($rem <= 3) {
+              $badge_cls = 'background:#fef3c7;color:#b45309;border:1px solid #fcd34d;';
+            } else {
+              $badge_cls = 'background:#dcfce7;color:#15803d;border:1px solid #86efac;';
+            }
+
+            $leave_type_breakdown[] = [
+              'name'  => $lt['category_name'],
+              'rem'   => $rem,
+              'quota' => $quota,
+              'style' => $badge_cls
+            ];
+          }
+        }
+      ?>
       <div class="col-sm-6">
-        <div class="card" style="border-radius:16px; background:#ffffff; border:1.5px solid rgba(99, 102, 241, 0.25); min-height:130px; box-shadow: 0 4px 15px -3px rgba(99, 102, 241, 0.05); height:calc(100% - 24px);">
-          <div class="card-body" style="padding:18px 20px;">
-            <div style="display:flex;align-items:center;gap:8px;margin-bottom:12px;">
-              <div style="background:rgba(99, 102, 241, 0.12);border-radius:8px;padding:6px 8px;display:flex;align-items:center;justify-content:center;">
-                <i class="fas fa-tags" style="color:#6366f1;font-size:14px;"></i>
+        <div class="card" style="border-radius:16px; background:linear-gradient(135deg, #f0fdf4 0%, #ffffff 100%); border:1.5px solid rgba(16, 185, 129, 0.3); min-height:130px; box-shadow: 0 4px 15px -3px rgba(16, 185, 129, 0.08); height:calc(100% - 24px);">
+          <div class="card-body" style="padding:16px 18px; display:flex; flex-direction:column; justify-content:space-between;">
+            <div>
+              <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:8px;">
+                <div style="display:flex;align-items:center;gap:8px;">
+                  <div style="background:rgba(16, 185, 129, 0.15);border-radius:8px;padding:6px 8px;display:flex;align-items:center;justify-content:center;">
+                    <i class="fas fa-calendar-check" style="color:#10b981;font-size:14px;"></i>
+                  </div>
+                  <span style="color:#334155;font-size:11px;font-weight:700;letter-spacing:0.5px;text-transform:uppercase;">Sisa Cuti Saya</span>
+                </div>
+                <a href="<?= site_url('erp/leave-list'); ?>" style="font-size:11px;font-weight:600;color:#10b981;text-decoration:none;">
+                  Detail →
+                </a>
               </div>
-              <span style="color:#64748b;font-size:11px;font-weight:700;letter-spacing:0.5px;text-transform:uppercase;"><?= lang('Dashboard.dashboard_my_leave'); ?></span>
+              <div style="display:flex;align-items:baseline;gap:6px;margin-top:2px;margin-bottom:8px;">
+                <span style="font-size:30px;font-weight:800;color:#047857;line-height:1;"><?= $total_sisa_cuti ?></span>
+                <span style="font-size:12px;color:#059669;font-weight:600;">/ <?= $total_kuota_cuti ?> Hari Sisa</span>
+              </div>
             </div>
-            <div style="display:flex;align-items:baseline;gap:6px;margin-top:4px;">
-              <span style="font-size:32px;font-weight:800;color:#4f46e5;line-height:1;"><?= staff_leave(); ?></span>
-              <span style="font-size:13px;color:#6366f1;font-weight:600;"><?= lang('Dashboard.dashboard_days'); ?></span>
+            
+            <?php if (!empty($leave_type_breakdown)): ?>
+            <div style="display:flex;flex-wrap:wrap;gap:4px;margin-top:4px;">
+              <?php foreach (array_slice($leave_type_breakdown, 0, 3) as $ltb): ?>
+                <span style="font-size:10px;font-weight:600;padding:2px 8px;border-radius:12px;<?= $ltb['style'] ?>">
+                  <?= esc($ltb['name']) ?>: <?= $ltb['rem'] ?> Hari
+                </span>
+              <?php endforeach; ?>
+              <?php if (count($leave_type_breakdown) > 3): ?>
+                <span style="font-size:10px;font-weight:600;padding:2px 6px;border-radius:12px;background:#f1f5f9;color:#64748b;">
+                  +<?= count($leave_type_breakdown) - 3 ?> lainnya
+                </span>
+              <?php endif; ?>
             </div>
+            <?php endif; ?>
           </div>
         </div>
       </div>
+      <?php endif; ?>
 
       <!-- CARD PROFILE COMPLETENESS -->
       <div class="col-sm-6">
@@ -861,72 +923,174 @@ $currency = $xin_system['default_currency'] ?? 'IDR';
 <!-- ═══════════════════════════════════════════════════════ -->
 <!-- WIDGET: CREATIVE IDEAS / IDE KREATIF                  -->
 <!-- ═══════════════════════════════════════════════════════ -->
-<?php if (in_array('creative_ideas_widget', staff_role_resource())): ?>
-<?= view('erp/dashboard/widget_creative_ideas_pending') ?>
-<?php endif; ?>
-
+<!-- SIDE-BY-SIDE WIDGETS: SUBSCRIPTIONS & PENYEWA JATUH TEMPO -->
 <!-- ═══════════════════════════════════════════════════════ -->
-<!-- DAFTAR PENYEWA SELESAI <= 5 HARI (FULL WIDTH AT BOTTOM) -->
-<!-- ═══════════════════════════════════════════════════════ -->
-<?php if (in_array('rental_expiring_widget', staff_role_resource())): ?>
 <?php
-$db_rental_widget = \Config\Database::connect();
-$today_str = date('Y-m-d');
-$five_days_ahead = date('Y-m-d', strtotime('+5 days'));
-$sixty_days_past = date('Y-m-d', strtotime('-60 days'));
+  $has_sub_access    = ($user_info['user_type'] === 'company') || in_array('subscription1', staff_role_resource());
+  $has_rental_access = ($user_info['user_type'] === 'company') || in_array('rental_expiring_widget', staff_role_resource());
 
-$expiring_rentals = $db_rental_widget->table('ci_rentals r')
-    ->select('r.*, u.first_name, u.last_name')
-    ->join('ci_erp_users u', 'u.user_id = r.renter_id', 'left')
-    ->where('r.jenis_sewa !=', 'beli')
-    ->where('r.invoice_due_date <=', $five_days_ahead)
-    ->where('r.invoice_due_date >=', $sixty_days_past)
-    ->orderBy('r.invoice_due_date', 'ASC')
-    ->get()->getResultArray();
-
-$_wr_overdue = 0; $_wr_today = 0; $_wr_soon = 0;
-foreach ($expiring_rentals as $_wr) {
-    $_wr_diff = (new \DateTime($today_str))->diff(new \DateTime($_wr['invoice_due_date']));
-    $_wr_sisa = $_wr_diff->invert ? -$_wr_diff->days : $_wr_diff->days;
-    if ($_wr_sisa < 0) $_wr_overdue++;
-    elseif ($_wr_sisa == 0) $_wr_today++;
-    else $_wr_soon++;
-}
+  $sub_col_class    = ($has_sub_access && $has_rental_access) ? 'col-xl-6 col-md-12' : 'col-12';
+  $rental_col_class = ($has_sub_access && $has_rental_access) ? 'col-xl-6 col-md-12' : 'col-12';
 ?>
 
+<?php if ($has_sub_access || $has_rental_access): ?>
 <div class="row">
-  <div class="col-12">
-    <div class="card" style="border-radius:16px; border:1px solid #e2e8f0; box-shadow:0 4px 15px -3px rgba(0,0,0,0.04); margin-bottom:24px;">
+
+  <!-- 1. WIDGET: LANGGANAN JATUH TEMPO -->
+  <?php if ($has_sub_access): ?>
+  <?php
+    $db_sub_widget = \Config\Database::connect();
+    $comp_id_sub = ($user_info['user_type'] === 'staff') ? $user_info['company_id'] : $usession['sup_user_id'];
+    $today_sub = date('Y-m-d');
+    $threshold_sub = date('Y-m-d', strtotime('+14 days'));
+
+    $expiring_subscriptions = $db_sub_widget->table('ci_subscriptions')
+        ->where('company_id', $comp_id_sub)
+        ->where('end_date <=', $threshold_sub)
+        ->orderBy('end_date', 'ASC')
+        ->get()->getResultArray();
+
+    $_sub_expired = 0;
+    foreach ($expiring_subscriptions as $s_item) {
+        if (strtotime($s_item['end_date']) < strtotime($today_sub)) {
+            $_sub_expired++;
+        }
+    }
+  ?>
+  <div class="<?= $sub_col_class ?>">
+    <div class="card" style="border-radius:16px; border:1.5px solid rgba(245, 158, 11, 0.3); box-shadow:0 4px 15px -3px rgba(245, 158, 11, 0.06); margin-bottom:24px;">
       <div class="card-header bg-white d-flex align-items-center justify-content-between py-3" style="border-bottom:1px solid #f1f5f9; border-radius:16px 16px 0 0;">
-        <div class="d-flex align-items-center">
-          <i class="feather icon-clock text-warning mr-2" style="font-size:16px;"></i>
-          <span style="font-weight:700; color:#1e293b; font-size:14px; letter-spacing:0.3px;">Penyewa Selesai dalam 5 Hari</span>
-          <span class="badge badge-warning ml-2" style="font-size:11px; border-radius:20px; font-weight:600; padding:4px 10px;"><?= count($expiring_rentals) ?> Penyewa</span>
-          <?php if ($_wr_overdue > 0): ?>
-            <span class="badge badge-danger ml-1" style="font-size:11px; border-radius:20px; font-weight:600; padding:4px 10px;"><?= $_wr_overdue ?> Overdue</span>
+        <div class="d-flex align-items-center flex-wrap gap-1">
+          <i class="feather icon-alert-circle text-warning mr-2" style="font-size:16px;"></i>
+          <span style="font-weight:700; color:#1e293b; font-size:13.5px; letter-spacing:0.2px;">Langganan Jatuh Tempo</span>
+          <span class="badge badge-warning ml-1" style="font-size:10px; border-radius:20px; font-weight:600; padding:3px 8px;"><?= count($expiring_subscriptions) ?></span>
+          <?php if ($_sub_expired > 0): ?>
+            <span class="badge badge-danger ml-1" style="font-size:10px; border-radius:20px; font-weight:600; padding:3px 8px;"><?= $_sub_expired ?> Expired</span>
           <?php endif; ?>
         </div>
-        <a href="<?= site_url('erp/rental-list') ?>" class="btn btn-sm btn-light-primary waves-effect" style="border-radius:8px; font-size:12px; font-weight:600;">
+        <a href="<?= site_url('erp/subscriptions') ?>" class="btn btn-sm btn-light-warning waves-effect" style="border-radius:8px; font-size:11.5px; font-weight:600; padding:4px 10px;">
+          Kelola <i class="feather icon-arrow-right ml-1"></i>
+        </a>
+      </div>
+      <div class="card-body p-0">
+        <?php if (empty($expiring_subscriptions)): ?>
+          <div class="text-center py-4 text-muted" style="font-size:12.5px;">
+            <i class="feather icon-check-circle text-success mr-1" style="font-size:22px; display:block; margin-bottom:8px;"></i>
+            Tidak ada langganan yang jatuh tempo dalam 14 hari.
+          </div>
+        <?php else: ?>
+          <div class="table-responsive" style="max-height:360px; overflow-y:auto;">
+            <table class="table table-hover align-middle mb-0" style="font-size:12.5px;">
+              <thead style="background:#f8fafc; position:sticky; top:0; z-index:1;">
+                <tr>
+                  <th class="pl-3 py-2.5" style="color:#64748b; font-weight:600; font-size:11px; border-bottom:1px solid #edf2f7;">LANGGANAN</th>
+                  <th class="py-2.5" style="color:#64748b; font-weight:600; font-size:11px; border-bottom:1px solid #edf2f7;">BIAYA</th>
+                  <th class="py-2.5" style="color:#64748b; font-weight:600; font-size:11px; border-bottom:1px solid #edf2f7; white-space:nowrap;">STATUS & JATUH TEMPO</th>
+                  <th class="pr-3 py-2.5 text-right" style="color:#64748b; font-weight:600; font-size:11px; border-bottom:1px solid #edf2f7;">AKSI</th>
+                </tr>
+              </thead>
+              <tbody>
+                <?php foreach ($expiring_subscriptions as $sub): ?>
+                  <?php
+                    $end_t = strtotime($sub['end_date']);
+                    $today_t = strtotime($today_sub);
+                    if ($end_t < $today_t) {
+                      $days_passed = (int)round(($today_t - $end_t) / (60 * 60 * 24));
+                      if ($days_passed <= 0) $days_passed = 1;
+                      $badge = '<span class="badge badge-light-danger" style="font-size:10.5px;font-weight:600;padding:3px 7px;border-radius:6px;"><i class="fas fa-exclamation-triangle mr-1"></i>Expire / Telah ' . $days_passed . ' Hari</span>';
+                    } else {
+                      $days_left = (int)round(($end_t - $today_t) / (60 * 60 * 24));
+                      if ($days_left <= 0) {
+                        $badge = '<span class="badge badge-light-warning" style="font-size:10.5px;font-weight:600;padding:3px 7px;border-radius:6px;"><i class="fas fa-clock mr-1"></i>Hari Ini</span>';
+                      } else {
+                        $badge = '<span class="badge badge-light-warning" style="font-size:10.5px;font-weight:600;padding:3px 7px;border-radius:6px;"><i class="fas fa-hourglass-half mr-1"></i>Sisa ' . $days_left . ' Hari</span>';
+                      }
+                    }
+                  ?>
+                  <tr>
+                    <td class="pl-3 py-2.5" style="vertical-align:middle;">
+                      <strong class="text-dark d-block" style="font-size:12.5px;"><?= esc($sub['title']) ?></strong>
+                      <span class="badge badge-light-secondary" style="font-size:9.5px; padding:2px 6px;"><?= esc($sub['category']) ?></span>
+                    </td>
+                    <td class="py-2.5 font-weight-600" style="vertical-align:middle; white-space:nowrap; font-size:12px;">
+                      Rp <?= number_format($sub['price'], 0, ',', '.') ?>
+                    </td>
+                    <td class="py-2.5" style="vertical-align:middle; white-space:nowrap;">
+                      <div><?= $badge ?></div>
+                      <small class="text-muted d-block mt-0.5" style="font-size:10.5px;">s/d <?= date('d M Y', strtotime($sub['end_date'])) ?></small>
+                    </td>
+                    <td class="pr-3 py-2.5 text-right" style="vertical-align:middle; white-space:nowrap;">
+                      <a href="<?= site_url('erp/subscriptions') ?>" class="btn btn-xs btn-light-warning waves-effect" style="border-radius:6px; font-size:11px; padding:3px 8px; font-weight:600;" title="Perpanjang">
+                        <i class="feather icon-repeat mr-1"></i>Perpanjang
+                      </a>
+                    </td>
+                  </tr>
+                <?php endforeach; ?>
+              </tbody>
+            </table>
+          </div>
+        <?php endif; ?>
+      </div>
+    </div>
+  </div>
+  <?php endif; ?>
+
+  <!-- 2. WIDGET: PENYEWA SELESAI DALAM 5 HARI -->
+  <?php if ($has_rental_access): ?>
+  <?php
+    $db_rental_widget = \Config\Database::connect();
+    $today_str = date('Y-m-d');
+    $five_days_ahead = date('Y-m-d', strtotime('+5 days'));
+    $sixty_days_past = date('Y-m-d', strtotime('-60 days'));
+
+    $expiring_rentals = $db_rental_widget->table('ci_rentals r')
+        ->select('r.*, u.first_name, u.last_name')
+        ->join('ci_erp_users u', 'u.user_id = r.renter_id', 'left')
+        ->where('r.jenis_sewa !=', 'beli')
+        ->where('r.invoice_due_date <=', $five_days_ahead)
+        ->where('r.invoice_due_date >=', $sixty_days_past)
+        ->orderBy('r.invoice_due_date', 'ASC')
+        ->get()->getResultArray();
+
+    $_wr_overdue = 0; $_wr_today = 0; $_wr_soon = 0;
+    foreach ($expiring_rentals as $_wr) {
+        $_wr_diff = (new \DateTime($today_str))->diff(new \DateTime($_wr['invoice_due_date']));
+        $_wr_sisa = $_wr_diff->invert ? -$_wr_diff->days : $_wr_diff->days;
+        if ($_wr_sisa < 0) $_wr_overdue++;
+        elseif ($_wr_sisa == 0) $_wr_today++;
+        else $_wr_soon++;
+    }
+  ?>
+  <div class="<?= $rental_col_class ?>">
+    <div class="card" style="border-radius:16px; border:1.5px solid rgba(99, 102, 241, 0.25); box-shadow:0 4px 15px -3px rgba(99, 102, 241, 0.05); margin-bottom:24px;">
+      <div class="card-header bg-white d-flex align-items-center justify-content-between py-3" style="border-bottom:1px solid #f1f5f9; border-radius:16px 16px 0 0;">
+        <div class="d-flex align-items-center flex-wrap gap-1">
+          <i class="feather icon-clock text-primary mr-2" style="font-size:16px;"></i>
+          <span style="font-weight:700; color:#1e293b; font-size:13.5px; letter-spacing:0.2px;">Penyewa Selesai dalam 5 Hari</span>
+          <span class="badge badge-primary ml-1" style="font-size:10px; border-radius:20px; font-weight:600; padding:3px 8px;"><?= count($expiring_rentals) ?></span>
+          <?php if ($_wr_overdue > 0): ?>
+            <span class="badge badge-danger ml-1" style="font-size:10px; border-radius:20px; font-weight:600; padding:3px 8px;"><?= $_wr_overdue ?> Overdue</span>
+          <?php endif; ?>
+        </div>
+        <a href="<?= site_url('erp/rental-list') ?>" class="btn btn-sm btn-light-primary waves-effect" style="border-radius:8px; font-size:11.5px; font-weight:600; padding:4px 10px;">
           Lihat Semua <i class="feather icon-arrow-right ml-1"></i>
         </a>
       </div>
       <div class="card-body p-0">
         <?php if (empty($expiring_rentals)): ?>
-          <div class="text-center py-4 text-muted" style="font-size:13px;">
+          <div class="text-center py-4 text-muted" style="font-size:12.5px;">
             <i class="feather icon-check-circle text-success mr-1" style="font-size:22px; display:block; margin-bottom:8px;"></i>
             Tidak ada masa sewa yang berakhir dalam 5 hari ke depan.
           </div>
         <?php else: ?>
-          <div class="table-responsive" style="max-height:320px; overflow-y:auto;">
-            <table class="table table-hover align-middle mb-0" style="font-size:13px;">
+          <div class="table-responsive" style="max-height:360px; overflow-y:auto;">
+            <table class="table table-hover align-middle mb-0" style="font-size:12.5px;">
               <thead style="background:#f8fafc; position:sticky; top:0; z-index:1;">
                 <tr>
-                  <th class="pl-4 py-3" style="color:#64748b; font-weight:600; font-size:11px; border-bottom:1px solid #edf2f7; white-space:nowrap;">INVOICE</th>
-                  <th class="py-3" style="color:#64748b; font-weight:600; font-size:11px; border-bottom:1px solid #edf2f7;">NAMA PENYEWA</th>
-                  <th class="py-3" style="color:#64748b; font-weight:600; font-size:11px; border-bottom:1px solid #edf2f7;">JENIS & QTY</th>
-                  <th class="py-3" style="color:#64748b; font-weight:600; font-size:11px; border-bottom:1px solid #edf2f7; white-space:nowrap;">JATUH TEMPO</th>
-                  <th class="py-3" style="color:#64748b; font-weight:600; font-size:11px; border-bottom:1px solid #edf2f7; white-space:nowrap;">STATUS</th>
-                  <th class="pr-4 py-3 text-right" style="color:#64748b; font-weight:600; font-size:11px; border-bottom:1px solid #edf2f7;">AKSI</th>
+                  <th class="pl-3 py-2.5" style="color:#64748b; font-weight:600; font-size:11px; border-bottom:1px solid #edf2f7;">PENYEWA & INVOICE</th>
+                  <th class="py-2.5" style="color:#64748b; font-weight:600; font-size:11px; border-bottom:1px solid #edf2f7;">JENIS / QTY</th>
+                  <th class="py-2.5" style="color:#64748b; font-weight:600; font-size:11px; border-bottom:1px solid #edf2f7; white-space:nowrap;">STATUS & JATUH TEMPO</th>
+                  <th class="pr-3 py-2.5 text-right" style="color:#64748b; font-weight:600; font-size:11px; border-bottom:1px solid #edf2f7;">AKSI</th>
                 </tr>
               </thead>
               <tbody>
@@ -944,38 +1108,36 @@ foreach ($expiring_rentals as $_wr) {
                     $wa_msg = "Halo Kak " . $client_name . ", mengingatkan masa sewa (Inv: #" . $r['invoice_number'] . ") jatuh tempo " . date('d M Y', strtotime($due_date)) . ". Mohon konfirmasi perpanjangan atau pengembalian. Terima kasih!";
                     $wa_link = !empty($clean_phone) ? "https://wa.me/" . $clean_phone . "?text=" . urlencode($wa_msg) : "#";
                     if ($sisa_hari < 0) {
-                        $badge = '<span class="badge badge-light-danger" style="font-size:11px;font-weight:600;padding:4px 8px;border-radius:6px;"><i class="fas fa-exclamation-triangle mr-1"></i>Lewat '.abs($sisa_hari).' Hari</span>';
+                        $badge = '<span class="badge badge-light-danger" style="font-size:10.5px;font-weight:600;padding:3px 7px;border-radius:6px;"><i class="fas fa-exclamation-triangle mr-1"></i>Lewat '.abs($sisa_hari).' Hari</span>';
                     } elseif ($sisa_hari == 0) {
-                        $badge = '<span class="badge badge-light-warning" style="font-size:11px;font-weight:600;padding:4px 8px;border-radius:6px;"><i class="fas fa-clock mr-1"></i>Hari Ini</span>';
+                        $badge = '<span class="badge badge-light-warning" style="font-size:10.5px;font-weight:600;padding:3px 7px;border-radius:6px;"><i class="fas fa-clock mr-1"></i>Hari Ini</span>';
                     } else {
-                        $badge = '<span class="badge badge-light-info" style="font-size:11px;font-weight:600;padding:4px 8px;border-radius:6px;"><i class="fas fa-hourglass-half mr-1"></i>'.$sisa_hari.' Hari</span>';
+                        $badge = '<span class="badge badge-light-info" style="font-size:10.5px;font-weight:600;padding:3px 7px;border-radius:6px;"><i class="fas fa-hourglass-half mr-1"></i>'.$sisa_hari.' Hari</span>';
                     }
                   ?>
                   <tr>
-                    <td class="pl-4 py-3" style="vertical-align:middle;">
-                      <span style="font-family:monospace;font-size:11px;color:#6366f1;font-weight:600;background:#eef2ff;padding:3px 8px;border-radius:6px;white-space:nowrap;">
+                    <td class="pl-3 py-2.5" style="vertical-align:middle;">
+                      <strong class="text-dark d-block" style="font-size:12.5px;"><?= esc($client_name) ?></strong>
+                      <span style="font-family:monospace;font-size:10px;color:#6366f1;font-weight:600;">
                         #<?= esc(substr($r['invoice_number'], 0, 12)) ?>…
                       </span>
                     </td>
-                    <td class="py-3" style="vertical-align:middle;">
-                      <div style="font-weight:700;color:#1e293b;font-size:13px;"><?= esc($client_name) ?></div>
-                    </td>
-                    <td class="py-3" style="vertical-align:middle;">
-                      <span style="font-size:11px;color:#64748b;background:#f8fafc;padding:3px 10px;border-radius:20px;font-weight:500;border:1px solid #f1f5f9;">
-                        <?= esc($r['jenis_sewa'] ?: 'Rental') ?> · <?= intval($r['total_laptop'] ?: 1) ?> unit
+                    <td class="py-2.5" style="vertical-align:middle;">
+                      <span style="font-size:10.5px;color:#64748b;background:#f8fafc;padding:2px 8px;border-radius:12px;font-weight:500;border:1px solid #e2e8f0;">
+                        <?= esc($r['jenis_sewa'] ?: 'Rental') ?> · <?= intval($r['total_laptop'] ?: 1) ?>u
                       </span>
                     </td>
-                    <td class="py-3" style="vertical-align:middle;font-weight:600;color:#1e293b;font-size:12.5px;white-space:nowrap;">
-                      <?= date('d M Y', strtotime($due_date)) ?>
+                    <td class="py-2.5" style="vertical-align:middle; white-space:nowrap;">
+                      <div><?= $badge ?></div>
+                      <small class="text-muted d-block mt-0.5" style="font-size:10.5px;"><?= date('d M Y', strtotime($due_date)) ?></small>
                     </td>
-                    <td class="py-3" style="vertical-align:middle;"><?= $badge ?></td>
-                    <td class="pr-4 py-3 text-right" style="vertical-align:middle;white-space:nowrap;">
+                    <td class="pr-3 py-2.5 text-right" style="vertical-align:middle; white-space:nowrap;">
                       <?php if (!empty($clean_phone)): ?>
-                        <a href="<?= $wa_link ?>" target="_blank" class="btn btn-sm btn-success waves-effect mr-1" style="border-radius:7px;font-size:11.5px;padding:4px 12px;font-weight:600;" title="Chat WA">
-                          <i class="fab fa-whatsapp mr-1"></i>Chat WA
+                        <a href="<?= $wa_link ?>" target="_blank" class="btn btn-xs btn-success waves-effect mr-1" style="border-radius:6px;font-size:11px;padding:3px 8px;font-weight:600;" title="Chat WA">
+                          <i class="fab fa-whatsapp mr-1"></i>WA
                         </a>
                       <?php endif; ?>
-                      <a href="<?= site_url('erp/rental-list') ?>" class="btn btn-sm btn-light-primary waves-effect" style="border-radius:7px;font-size:11.5px;padding:4px 10px;" title="Detail">
+                      <a href="<?= site_url('erp/rental-list') ?>" class="btn btn-xs btn-light-primary waves-effect" style="border-radius:6px;font-size:11px;padding:3px 7px;" title="Detail">
                         <i class="feather icon-eye"></i>
                       </a>
                     </td>
@@ -988,5 +1150,7 @@ foreach ($expiring_rentals as $_wr) {
       </div>
     </div>
   </div>
+  <?php endif; ?>
+
 </div>
 <?php endif; ?>

@@ -223,9 +223,9 @@ if ($is_company) {
         </span></a></li>
   <?php } ?>
 
-  <!-- 3. CoreHR (Department, Designation, Policy, Announcement, OrgChart, Staff DNA, Coins) -->
-  <?php if ($is_company || $has_access('news1') || $has_access('department1') || $has_access('designation1') || $has_access('policy1')) { ?>
-    <li class="pc-item pc-hasmenu <?php if (!empty($arr_mod['corehr_open'])) echo $arr_mod['corehr_open']; ?>"> <a href="#" class="pc-link sidenav-toggle"> <span class="pc-micon"><i data-feather="git-branch" style="color:#EF5350"></i></span>
+  <!-- 3. CoreHR (Department, Designation, Policy, Announcement, OrgChart, Staff DNA, Coins, Cuti / Leave) -->
+  <?php if ($is_company || $has_access('news1') || $has_access('department1') || $has_access('designation1') || $has_access('policy1') || $has_access('leave2')) { ?>
+    <li class="pc-item pc-hasmenu <?php if (!empty($arr_mod['corehr_open']) || (isset($path_url) && $path_url === 'leave')) echo 'pc-trigger active'; ?>"> <a href="#" class="pc-link sidenav-toggle"> <span class="pc-micon"><i data-feather="git-branch" style="color:#EF5350"></i></span>
         <span class="pc-mtext"><?= lang('Dashboard.dashboard_core_hr'); ?></span>
         <span class="pc-arrow"><i data-feather="chevron-right"></i></span> </a>
       <ul class="pc-submenu" <?php if (!empty($arr_mod['core_style_ul'])) echo $arr_mod['core_style_ul']; ?>>
@@ -248,6 +248,15 @@ if ($is_company) {
         <?php if ($is_company || $has_access('org_chart')) { ?>
           <li class="pc-item <?php if (!empty($arr_mod['chart_active'])) echo $arr_mod['chart_active']; ?>"> <a class="pc-link" href="<?= site_url('erp/chart'); ?>"><span class="pc-micon"><i data-feather="share-2" style="color:#26A69A"></i></span><span class="pc-mtext">
                 <?= lang('Dashboard.xin_org_chart_title'); ?></span></a> </li>
+        <?php } ?>
+        <!-- Cuti / Leave in CoreHR -->
+        <?php if ($is_company || $has_access('leave2')) { ?>
+          <li class="pc-item <?php if (isset($path_url) && $path_url === 'leave') echo 'active'; ?>">
+            <a class="pc-link" href="<?= site_url('erp/leave-list'); ?>">
+              <span class="pc-micon"><i data-feather="calendar" style="color:#00ACC1"></i></span>
+              <span class="pc-mtext">Pengajuan & Sisa Cuti</span>
+            </a>
+          </li>
         <?php } ?>
         <!-- Staff DNA in CoreHR -->
         <li class="pc-item">
@@ -770,8 +779,8 @@ if ($is_company) {
   <?php } ?>
 
   <!-- CRM & Penawaran -->
-  <?php if ($is_company || $has_access('crm_leads1') || $has_access('crm_customers1') || $has_access('competitor1') || $has_access('offers1') || $has_access('invoice2')) { ?>
-    <li class="pc-item pc-hasmenu <?php if (isset($path_url) && in_array($path_url, ['crm_leads', 'crm_customers', 'crm_competitor_map', 'crm_competitor_list', 'offers'])) echo 'pc-trigger active'; ?>">
+  <?php if ($is_company || $has_access('crm_leads1') || $has_access('crm_chat_templates1') || $has_access('crm_ai_analysis1') || $has_access('crm_customers1') || $has_access('competitor1') || $has_access('offers1') || $has_access('invoice2')) { ?>
+    <li class="pc-item pc-hasmenu <?php if (isset($path_url) && in_array($path_url, ['crm_leads', 'chat_templates', 'crm_ai_analysis', 'crm_customers', 'crm_competitor_map', 'crm_competitor_list', 'offers'])) echo 'pc-trigger active'; ?>">
       <a href="#" class="pc-link sidenav-toggle">
         <span class="pc-micon"><i data-feather="users" style="color:#4CAF50;"></i></span>
         <span class="pc-mtext"><?= lang('Dashboard.left_crm_offers'); ?></span>
@@ -783,6 +792,22 @@ if ($is_company) {
             <a class="pc-link" href="<?= site_url('erp/crm-leads'); ?>">
               <span class="pc-micon"><i data-feather="user-plus" style="color:#4CAF50"></i></span>
               <span class="pc-mtext"><?= lang('Dashboard.left_crm_lead'); ?></span>
+            </a>
+          </li>
+        <?php } ?>
+        <?php if ($is_company || $has_access('crm_chat_templates1')) { ?>
+          <li class="pc-item <?php if (isset($path_url) && $path_url === 'chat_templates') echo 'active'; ?>">
+            <a class="pc-link" href="<?= site_url('erp/crm-leads/chat-templates'); ?>">
+              <span class="pc-micon"><i data-feather="message-square" style="color:#0ea5e9"></i></span>
+              <span class="pc-mtext">Template Chat WA</span>
+            </a>
+          </li>
+        <?php } ?>
+        <?php if ($is_company || $has_access('crm_ai_analysis1')) { ?>
+          <li class="pc-item <?php if (isset($path_url) && $path_url === 'crm_ai_analysis') echo 'active'; ?>">
+            <a class="pc-link" href="<?= site_url('erp/crm-leads/ai-analysis'); ?>">
+              <span class="pc-micon"><i data-feather="cpu" style="color:#a855f7"></i></span>
+              <span class="pc-mtext">Analisis AI Lead Loss</span>
             </a>
           </li>
         <?php } ?>

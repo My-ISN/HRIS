@@ -350,7 +350,7 @@ $usession = $session->get('sup_username');
             <li>Website</li>
             <li>Catatan</li>
           </ul>
-          <p class="mb-0 text-sm">Sistem akan melakukan pengecekan duplikat berdasarkan <b>Nomor HP</b> atau <b>Email</b>.</p>
+          <p class="mb-0 text-sm">Sistem akan melakukan pengecekan duplikat berdasarkan <b>Nomor HP</b> atau <b>Email</b>, dan hanya menyimpan <b>Nomor HP (WhatsApp)</b>. Nomor telepon kantor/landline (seperti 021-xxxx) akan otomatis dilewati.</p>
         </div>
         
         <!-- Download Template -->

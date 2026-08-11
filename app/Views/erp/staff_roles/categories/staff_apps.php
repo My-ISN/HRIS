@@ -1431,14 +1431,14 @@ $p = $role_class_prefix ?? 'role-checkbox';
 				{
 					id: "",
 					class: "<?= $p ?> custom-control-input input-light-primary",
-					text: "<?= lang('Leave.left_leave_request'); ?>",
+					text: "Pengajuan & Sisa Cuti",
 					add_info: "",
 					
 					value: "hr_leave", check: "<?= get_role_check("hr_leave", $role_resources_ids) ?>",
 					items: [{
 							id: "",
 							class: "<?= $p ?> custom-control-input input-light-primary",
-							text: "<?= lang('Dashboard.xin_manage_leaves'); ?>",
+							text: "Pengajuan & Sisa Cuti",
 							value: "leave1", check: "<?= get_role_check("leave1", $role_resources_ids) ?>",
 							
 							items: [{

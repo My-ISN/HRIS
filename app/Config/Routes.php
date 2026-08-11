@@ -539,6 +539,19 @@ $routes->group('erp/crm-leads', ['namespace' => 'App\Controllers\Erp', 'filter' 
     $routes->post('ai-generate-bulk-drafts', 'CrmLeads::ai_generate_bulk_drafts');
     $routes->post('bulk-update-wa-status', 'CrmLeads::bulk_update_wa_status');
     $routes->get('sales-deals', 'CrmLeads::sales_deals');
+    
+    // Chat Templates Routes
+    $routes->get('chat-templates', 'CrmLeads::chat_templates');
+    $routes->get('get-chat-templates', 'CrmLeads::get_chat_templates');
+    $routes->get('read-chat-template', 'CrmLeads::read_chat_template');
+    $routes->post('add-chat-template', 'CrmLeads::add_chat_template');
+    $routes->post('edit-chat-template', 'CrmLeads::edit_chat_template');
+    $routes->match(['post', 'delete'], 'delete-chat-template', 'CrmLeads::delete_chat_template');
+    $routes->post('set-default-chat-template', 'CrmLeads::set_default_chat_template');
+
+    // AI Lead Loss & Rejection Analysis Routes
+    $routes->get('ai-analysis', 'CrmLeads::ai_analysis');
+    $routes->post('ai-run-analysis', 'CrmLeads::ai_run_analysis');
 });
 
 // Competitor Intelligence Map Routes
@@ -1325,6 +1338,18 @@ $routes->get('erp/crm-customers/read-customer', 'Erp\CrmCustomers::read_customer
 $routes->post('erp/crm-customers/add-followup', 'Erp\CrmCustomers::add_followup', ['filter' => 'checklogin']);
 $routes->get('erp/crm-customers/import-lead/(:any)', 'Erp\CrmCustomers::import_lead/$1', ['filter' => 'checklogin']);
 $routes->get('erp/crm-customers/send-wa/(:num)', 'Erp\CrmCustomers::send_wa/$1', ['filter' => 'checklogin']);
+
+// ── CORE HR LEAVE / CUTI ROUTES ──
+$routes->get('erp/leave-list', 'Erp\Leave::index', ['filter' => 'checklogin']);
+$routes->get('erp/leave-status', 'Erp\Leave::leave_status', ['filter' => 'checklogin']);
+$routes->get('erp/leave-calendar', 'Erp\Leave::leave_calendar', ['filter' => 'checklogin']);
+$routes->get('erp/view-leave-info/(:any)', 'Erp\Leave::view_leave/$1', ['filter' => 'checklogin']);
+$routes->get('erp/leave/leave_list', 'Erp\Leave::leave_list', ['filter' => 'checklogin']);
+$routes->get('erp/leave/read_leave', 'Erp\Leave::read_leave', ['filter' => 'checklogin']);
+$routes->get('erp/leave/get_employee_assigned_leave_types', 'Erp\Leave::get_employee_assigned_leave_types', ['filter' => 'checklogin']);
+$routes->post('erp/leave/add_leave', 'Erp\Leave::add_leave', ['filter' => 'checklogin']);
+$routes->post('erp/leave/update_leave_status', 'Erp\Leave::update_leave_status', ['filter' => 'checklogin']);
+$routes->post('erp/leave/delete_leave', 'Erp\Leave::delete_leave', ['filter' => 'checklogin']);
 
 /**
  * --------------------------------------------------------------------

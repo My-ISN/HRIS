@@ -12,7 +12,7 @@
  *
  * @author   TimeHRM
  * @author-email  timehrm.official@gmail.com
- * @copyright  Copyright © timehrm.com All Rights Reserved
+ * @copyright  Copyright Â© timehrm.com All Rights Reserved
  */
 namespace App\Controllers\Erp;
 use App\Controllers\BaseController;
@@ -177,6 +177,11 @@ class Leave extends BaseController {
 			} else {
 				$edit = '';
 			}
+			if(in_array('leave6',staff_role_resource()) || $user_info['user_type'] == 'company') { //delete
+				$delete = '<span data-toggle="tooltip" data-placement="top" data-state="danger" title="'.lang('Main.xin_delete').'"><button type="button" class="btn icon-btn btn-sm btn-light-danger waves-effect waves-light delete" data-toggle="modal" data-target=".delete-modal" data-record-id="'. uencode($r['leave_id']) . '"><i class="feather icon-trash-2"></i></button></span>';
+			} else {
+				$delete = '';
+			}
 			$view = '<span data-toggle="tooltip" data-placement="top" data-state="primary" title="'.lang('Main.xin_view_details').'"><a href="'.site_url().'erp/view-leave-info/'.uencode($r['leave_id']).'"><button type="button" class="btn icon-btn btn-sm btn-light-primary waves-effect waves-light"><span class="fa fa-arrow-circle-right"></span></button></a></span>';
 			// leave type
 			$ltype = $ConstantsModel->where('constants_id', $r['leave_type_id'])->where('type','leave_type')->first();
@@ -219,6 +224,23 @@ class Leave extends BaseController {
 			elseif($r['status']==2): $status = '<span class="badge badge-light-success">'.lang('Main.xin_approved').'</span>';
 			elseif($r['status']==3): $status = '<span class="badge badge-light-danger">'.lang('Main.xin_rejected').'</span>';
 			else: $status = '<span class="badge badge-light-warning">'.lang('Main.xin_pending').'</span>'; endif;
+
+			// Approver tracking (Siapa yang ACC)
+			$acc_by = '<span class="text-muted"><i class="feather icon-clock mr-1"></i>Menunggu ACC</span>';
+			if (!empty($r['status_by'])) {
+				$approver = $UsersModel->where('user_id', $r['status_by'])->first();
+				if ($approver) {
+					$acc_name = esc($approver['first_name'].' '.$approver['last_name']);
+					if ($r['status'] == 2) {
+						$acc_by = '<span class="text-success font-weight-bold"><i class="feather icon-check-circle mr-1"></i>'.$acc_name.'</span>';
+					} else if ($r['status'] == 3) {
+						$acc_by = '<span class="text-danger font-weight-bold"><i class="feather icon-x-circle mr-1"></i>'.$acc_name.'</span>';
+					} else {
+						$acc_by = '<span class="text-muted">'.$acc_name.'</span>';
+					}
+				}
+			}
+
 			$combhr = $edit.$view.$delete;
 			$icname = '
 				'.$uname.'
@@ -231,7 +253,8 @@ class Leave extends BaseController {
 				$duration,
 				$total_days,
 				$applied_on,
-				$status
+				$status,
+				$acc_by
 			);
 			
 		}
@@ -607,8 +630,9 @@ class Leave extends BaseController {
 				$status = $this->request->getPost('status',FILTER_SANITIZE_STRING);	
 				$id = udecode($this->request->getPost('token_status',FILTER_SANITIZE_STRING));	
 				$data = [
-					'remarks' => $remarks,
-					'status'  => $status
+					'remarks'   => $remarks,
+					'status'    => $status,
+					'status_by' => $usession['sup_user_id']
 				];
 				$UsersModel = new UsersModel();
 				$LeaveModel = new LeaveModel();

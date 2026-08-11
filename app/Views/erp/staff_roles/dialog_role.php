@@ -26,15 +26,36 @@ if (!function_exists('get_role_check')) {
 
 // field_id dari controller atau GET param
 $field_id = $field_id ?? $request->getGet('field_id');
-if (!empty($field_id)) {
-	$role_id = udecode($field_id);
-	$result = $RolesModel->where('role_id', $role_id)->first();
-	if (empty($result)) {
-		echo '<div class="modal-header"><h5 class="modal-title">Error</h5><button type="button" class="close" data-dismiss="modal" aria-label="Close"> <span aria-hidden="true">×</span> </button></div>';
-		echo '<div class="modal-body"><div class="alert alert-danger">Role tidak ditemukan atau token tidak valid.</div></div>';
-		return;
+$role_id_plain = $role_id_plain ?? $request->getGet('role_id_plain');
+
+if (empty($result)) {
+	$role_id = 0;
+	if (!empty($role_id_plain) && is_numeric($role_id_plain)) {
+		$role_id = (int)$role_id_plain;
+	} elseif (!empty($field_id)) {
+		if (is_numeric($field_id)) {
+			$role_id = (int)$field_id;
+		} else {
+			$decoded = udecode($field_id);
+			if (empty($decoded)) {
+				$decoded = udecode(str_replace(' ', '+', $field_id));
+			}
+			if (!empty($decoded) && is_numeric($decoded)) {
+				$role_id = (int)$decoded;
+			}
+		}
 	}
-	$role_resources_ids = explode(',', $result['role_resources']);
+	if (!empty($role_id)) {
+		$result = $RolesModel->where('role_id', $role_id)->first();
+	}
+}
+
+if (empty($result)) {
+	echo '<div class="modal-header"><h5 class="modal-title">Error</h5><button type="button" class="close" data-dismiss="modal" aria-label="Close"> <span aria-hidden="true">×</span> </button></div>';
+	echo '<div class="modal-body"><div class="alert alert-danger">Role tidak ditemukan atau token tidak valid.</div></div>';
+	return;
+}
+$role_resources_ids = explode(',', $result['role_resources']);
 ?>
 	<?php
 	$user_info = $UsersModel->where('user_id', $usession['sup_user_id'])->first();
@@ -327,7 +348,7 @@ if (!empty($field_id)) {
 			jQuery("#result").html(message);
 		}
 	</script>
-<?php }
+<?php
 ?>
 <script>
 	// ---- PRESET JS (Edit Modal) ----

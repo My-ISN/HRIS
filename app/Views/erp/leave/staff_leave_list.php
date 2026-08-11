@@ -37,107 +37,100 @@ if($user_info['user_type'] == 'staff'){
 }
 $get_animate = '';
 ?>
-<?php if(in_array('leave2',staff_role_resource()) || in_array('leave_calendar',staff_role_resource()) || in_array('leave_type1',staff_role_resource()) || $user_info['user_type'] == 'company') { ?>
+<style>
+/* Stat Cards Styles matching bugs_list.php */
+.exp-stat-card { background:#fff; border-radius:12px; padding:16px 20px; box-shadow:0 1px 5px rgba(0,0,0,.07); border: none; }
+.exp-stat-label { font-size:11px; color:#8492a6; font-weight:600; text-transform:uppercase; }
+.exp-stat-value { font-size:22px; font-weight:700; margin-top:4px; }
+.exp-stat-sub   { font-size:11px; color:#8492a6; margin-top:2px; }
+.leave-card-custom { border-radius:12px; border:none; box-shadow:0 1px 5px rgba(0,0,0,.06); background:#fff; }
 
-<div id="smartwizard-2" class="border-bottom smartwizard-example sw-main sw-theme-default mt-2">
-  <ul class="nav nav-tabs step-anchor">
-    <?php if(in_array('leave2',staff_role_resource()) || $user_info['user_type'] == 'company') { ?>
-    <li class="nav-item active"> <a href="<?= site_url('erp/leave-list');?>" class="mb-3 nav-link"> <span class="sw-done-icon feather icon-check-circle"></span> <span class="sw-icon feather icon-plus-square"></span>
-      <?= lang('Dashboard.xin_manage_leaves');?>
-      <div class="text-muted small">
-        <?= lang('Main.xin_set_up');?>
-        <?= lang('Leave.left_leave');?>
-      </div>
-      </a> </li>
-    <?php } ?>
-    <?php if(in_array('leave_type1',staff_role_resource()) || $user_info['user_type'] == 'company') { ?>
-    <li class="nav-item clickable"> <a href="<?= site_url('erp/leave-type');?>" class="mb-3 nav-link"> <span class="sw-done-icon feather icon-check-circle"></span> <span class="sw-icon fas fa-tasks"></span>
-      <?= lang('Leave.xin_leave_type');?>
-      <div class="text-muted small">
-        <?= lang('Main.xin_add');?>
-        <?= lang('Leave.xin_leave_type');?>
-      </div>
-      </a> </li>
-    <?php } ?>
-    <?php if(in_array('leave_calendar',staff_role_resource()) || $user_info['user_type'] == 'company') { ?>
-    <li class="nav-item clickable"> <a href="<?= site_url('erp/leave-calendar');?>" class="mb-3 nav-link"> <span class="sw-done-icon feather icon-check-circle"></span> <span class="sw-icon feather icon-calendar"></span>
-      <?= lang('Dashboard.xin_acc_calendar');?>
-      <div class="text-muted small">
-        <?= lang('Leave.xin_leave_calendar');?>
-      </div>
-      </a> </li>
-    <?php } ?>
-  </ul>
+/* Refined Leave Pill Badges */
+.leave-pill-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  background: #f8fafc;
+  border: 1px solid #e2e8f0;
+  border-radius: 20px;
+  padding: 3px 10px;
+  font-size: 11px;
+  margin-right: 6px;
+  margin-bottom: 6px;
+  box-shadow: 0 1px 2px rgba(0,0,0,0.02);
+  transition: all 0.15s ease-in-out;
+}
+.leave-pill-badge:hover {
+  background: #f1f5f9;
+  border-color: #cbd5e1;
+}
+.leave-pill-title {
+  color: #475569;
+  font-weight: 600;
+}
+.leave-pill-count {
+  font-weight: 700;
+  padding: 2px 7px;
+  border-radius: 12px;
+  font-size: 11px;
+}
+.pill-count-success {
+  background: #dcfce7;
+  color: #15803d;
+}
+.pill-count-warning {
+  background: #fef3c7;
+  color: #b45309;
+}
+.pill-count-danger {
+  background: #fee2e2;
+  color: #b91c1c;
+}
+</style>
+
+<div class="row mb-3">
+  <div class="col-12">
+    <div class="d-flex align-items-center justify-content-between flex-wrap gap-2">
+      <h4 class="mb-0" style="font-weight:700;color:#1a202c;">
+        <?= lang('Dashboard.xin_manage_leaves');?>
+      </h4>
+      <?php if(in_array('leave3',staff_role_resource()) || $user_info['user_type'] == 'company') { ?>
+      <a data-toggle="collapse" href="#add_form" aria-expanded="false" class="collapsed btn btn-primary" style="border-radius:8px;font-weight:600;display:inline-flex;align-items:center;justify-content:center;height:38px;padding:8px 16px;">
+        <i data-feather="plus" style="width:15px;height:15px;margin-right:4px;"></i> Ajukan Cuti Baru
+      </a>
+      <?php } ?>
+    </div>
+  </div>
 </div>
-<hr class="border-light m-0 mb-3">
-<?php } ?>
-<div class="row">
-  <div class="col-sm-3">
-    <div class="card prod-p-card background-pattern">
-      <div class="card-body">
-        <div class="row align-items-center m-b-0">
-          <div class="col">
-            <h6 class="m-b-5">
-              <?= lang('Dashboard.xin_total_leaves');?>
-            </h6>
-            <h3 class="m-b-0">
-              <?= $total_leave;?>
-            </h3>
-          </div>
-          <div class="col-auto"> <i class="fas fa-money-bill-alt text-primary"></i> </div>
-        </div>
-      </div>
+
+<!-- Statistics Overview Cards -->
+<div class="row mb-4">
+  <div class="col-xl col-md-3 col-sm-6 mb-2">
+    <div class="exp-stat-card">
+      <div class="exp-stat-label"><?= lang('Dashboard.xin_total_leaves');?></div>
+      <div class="exp-stat-value text-primary"><?= $total_leave;?></div>
+      <div class="exp-stat-sub">Total pengajuan</div>
     </div>
   </div>
-  <div class="col-sm-3">
-    <div class="card prod-p-card bg-primary background-pattern-white">
-      <div class="card-body">
-        <div class="row align-items-center m-b-0">
-          <div class="col">
-            <h6 class="m-b-5 text-white">
-              <?= lang('Main.xin_approved');?>
-            </h6>
-            <h3 class="m-b-0 text-white">
-              <?= $total_accepted;?>
-            </h3>
-          </div>
-          <div class="col-auto"> <i class="fas fa-database text-white"></i> </div>
-        </div>
-      </div>
+  <div class="col-xl col-md-3 col-sm-6 mb-2">
+    <div class="exp-stat-card">
+      <div class="exp-stat-label"><?= lang('Main.xin_approved');?></div>
+      <div class="exp-stat-value text-success"><?= $total_accepted;?></div>
+      <div class="exp-stat-sub">Disetujui</div>
     </div>
   </div>
-  <div class="col-sm-3">
-    <div class="card prod-p-card bg-primary background-pattern-white">
-      <div class="card-body">
-        <div class="row align-items-center m-b-0">
-          <div class="col">
-            <h6 class="m-b-5 text-white">
-              <?= lang('Main.xin_rejected');?>
-            </h6>
-            <h3 class="m-b-0 text-white">
-              <?= $total_rejected;?>
-            </h3>
-          </div>
-          <div class="col-auto"> <i class="fas fa-dollar-sign text-white"></i> </div>
-        </div>
-      </div>
+  <div class="col-xl col-md-3 col-sm-6 mb-2">
+    <div class="exp-stat-card">
+      <div class="exp-stat-label"><?= lang('Main.xin_rejected');?></div>
+      <div class="exp-stat-value text-danger"><?= $total_rejected;?></div>
+      <div class="exp-stat-sub">Ditolak</div>
     </div>
   </div>
-  <div class="col-sm-3">
-    <div class="card prod-p-card background-pattern">
-      <div class="card-body">
-        <div class="row align-items-center m-b-0">
-          <div class="col">
-            <h6 class="m-b-5">
-              <?= lang('Main.xin_pending');?>
-            </h6>
-            <h3 class="m-b-0">
-              <?= $leave_pending;?>
-            </h3>
-          </div>
-          <div class="col-auto"> <i class="fas fa-tags text-primary"></i> </div>
-        </div>
-      </div>
+  <div class="col-xl col-md-3 col-sm-6 mb-2">
+    <div class="exp-stat-card">
+      <div class="exp-stat-label"><?= lang('Main.xin_pending');?></div>
+      <div class="exp-stat-value text-warning"><?= $leave_pending;?></div>
+      <div class="exp-stat-sub">Menunggu ACC</div>
     </div>
   </div>
 </div>
@@ -321,6 +314,146 @@ $get_animate = '';
   <?= form_close(); ?>
 </div>
 <?php } ?>
+<?php
+// Pemantauan Sisa Cuti Staff calculation
+$comp_id = ($user_info['user_type'] == 'staff') ? $user_info['company_id'] : $usession['sup_user_id'];
+$StaffModel = new UsersModel();
+$StaffdetailsModel = new StaffdetailsModel();
+
+if ($user_info['user_type'] == 'staff') {
+    $staff_list = $StaffModel->where('user_id', $usession['sup_user_id'])->findAll();
+} else {
+    // Query staff identical to Payroll filtering
+    $db_payroll = \Config\Database::connect();
+    $iskom_user_ids = $db_payroll->table('ci_erp_users_details ud')
+        ->select('ud.user_id')
+        ->join('ci_departments d', 'd.department_id = ud.department_id', 'left')
+        ->where('d.department_name IS NOT NULL')
+        ->like('d.department_name', 'ISKOM', 'both')
+        ->get()->getResultArray();
+
+    $iskom_ids = array_column($iskom_user_ids, 'user_id');
+
+    if (!empty($iskom_ids)) {
+        $raw_staff = $StaffModel
+            ->whereIn('user_id', $iskom_ids)
+            ->where('user_type', 'staff')
+            ->where('is_active', 1)
+            ->orderBy('user_id', 'ASC')
+            ->findAll();
+    } else {
+        $raw_staff = $StaffModel->groupStart()
+            ->where('company_id', $comp_id)
+            ->orWhere('company_id', $usession['sup_user_id'])
+            ->groupEnd()
+            ->where('user_type', 'staff')
+            ->where('is_active', 1)
+            ->orderBy('user_id', 'ASC')
+            ->findAll();
+    }
+
+    // Filter staff exactly like Payroll (must have user_detail and salay_type IN (1, 2))
+    $staff_list = [];
+    foreach ($raw_staff as $st) {
+        $u_detail = $StaffdetailsModel->where('user_id', $st['user_id'])->first();
+        if ($u_detail && isset($u_detail['salay_type']) && in_array($u_detail['salay_type'], [1, 2])) {
+            $staff_list[] = $st;
+        }
+    }
+}
+
+$all_leave_types = $ConstantsModel->where('company_id', $comp_id)->where('type', 'leave_type')->findAll();
+?>
+
+<!-- Card Pemantauan Sisa Cuti Staff -->
+<div class="card mb-4">
+  <div class="card-header bg-light d-flex justify-content-between align-items-center flex-wrap">
+    <h5 class="m-0 font-weight-bold text-dark"><i class="feather icon-pie-chart text-primary mr-2"></i> Pemantauan Sisa Cuti Staff</h5>
+    <span class="badge badge-light-primary font-weight-bold px-3 py-2">Total Staff: <?= count($staff_list) ?> Orang</span>
+  </div>
+  <div class="card-body p-0">
+    <div class="table-responsive">
+      <table class="table table-hover table-striped mb-0 text-sm">
+        <thead class="bg-light">
+          <tr>
+            <th style="width: 25%;">Staff / Karyawan</th>
+            <th style="width: 50%;">Rincian Kuota & Sisa Cuti (Per Tipe Cuti)</th>
+            <th class="text-center" style="width: 12%;">Total Sisa Cuti</th>
+            <th class="text-center" style="width: 13%;">Status Kuota</th>
+          </tr>
+        </thead>
+        <tbody>
+          <?php if(count($staff_list) > 0): ?>
+            <?php foreach ($staff_list as $st): 
+              $total_quota_staff = 0;
+              $total_used_staff = 0;
+              $leave_badges = [];
+              $has_critical = false;
+
+              if (!empty($all_leave_types)) {
+                foreach ($all_leave_types as $lt) {
+                  $quota = intval($lt['field_one'] ?? 12);
+                  if ($quota <= 0) $quota = 12;
+                  $used = count_employee_leave($st['user_id'], $lt['constants_id']);
+                  $rem = max(0, $quota - $used);
+
+                  $total_quota_staff += $quota;
+                  $total_used_staff += $used;
+
+                  if ($rem == 0) {
+                    $c_class = 'pill-count-danger';
+                    $has_critical = true;
+                  } else if ($rem <= 3) {
+                    $c_class = 'pill-count-warning';
+                  } else {
+                    $c_class = 'pill-count-success';
+                  }
+
+                  $leave_badges[] = '<div class="leave-pill-badge"><span class="leave-pill-title">'.esc($lt['category_name']).'</span><span class="leave-pill-count '.$c_class.'">'.$rem.'/'.$quota.' Hari Sisa</span></div>';
+                }
+              }
+
+              $total_rem_staff = max(0, $total_quota_staff - $total_used_staff);
+              if ($has_critical) {
+                $st_badge = '<span class="badge badge-light-danger px-2 py-1"><i class="feather icon-alert-triangle mr-1"></i>Ada Cuti Habis</span>';
+              } else if ($total_rem_staff <= 5) {
+                $st_badge = '<span class="badge badge-light-warning px-2 py-1"><i class="feather icon-clock mr-1"></i>Hampir Habis</span>';
+              } else {
+                $st_badge = '<span class="badge badge-light-success px-2 py-1"><i class="feather icon-check-circle mr-1"></i>Sisa Kuota Aman</span>';
+              }
+            ?>
+              <tr>
+                <td class="align-middle">
+                  <div class="d-flex align-items-center">
+                    <img src="<?= base_url() ?>/uploads/users/thumb/<?= !empty($st['profile_photo']) ? esc($st['profile_photo']) : 'default.jpg' ?>" alt="" class="img-radius mr-2" style="width:36px;height:36px;object-fit:cover;">
+                    <div>
+                      <strong class="text-dark d-block"><?= esc($st['first_name'].' '.$st['last_name']) ?></strong>
+                      <small class="text-muted"><?= esc($st['email']) ?></small>
+                    </div>
+                  </div>
+                </td>
+                <td class="align-middle">
+                  <div class="d-flex flex-wrap align-items-center">
+                    <?= !empty($leave_badges) ? implode('', $leave_badges) : '<span class="text-muted">Belum ada tipe cuti disetting</span>' ?>
+                  </div>
+                </td>
+                <td class="text-center align-middle font-weight-bold text-success" style="font-size:15px;">
+                  <?= $total_rem_staff ?> Hari
+                </td>
+                <td class="text-center align-middle"><?= $st_badge ?></td>
+              </tr>
+            <?php endforeach; ?>
+          <?php else: ?>
+            <tr>
+              <td colspan="4" class="text-center text-muted py-3">Belum ada data staff.</td>
+            </tr>
+          <?php endif; ?>
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
 <div class="card user-profile-list <?php echo $get_animate;?>">
   <div class="card-header">
     <h5>
@@ -346,6 +479,7 @@ $get_animate = '';
             <th><i class="fa fa-calendar"></i>
               <?= lang('Leave.xin_applied_on');?></th>
             <th><?= lang('Main.dashboard_xin_status');?></th>
+            <th><i class="feather icon-check-square"></i> Disetujui / ACC Oleh</th>
           </tr>
         </thead>
       </table>

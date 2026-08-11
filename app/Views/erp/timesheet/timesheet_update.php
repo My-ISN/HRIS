@@ -299,6 +299,7 @@ $(document).ready(function(){
     } else {
       $('#xin_table').dataTable({
         'bDestroy': true,
+        'order': [],
         'ajax': { url: url, type: 'GET' },
         'language': {
           'lengthMenu': dt_lengthMenu, 'zeroRecords': dt_zeroRecords,

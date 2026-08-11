@@ -886,14 +886,14 @@ class Timesheet extends BaseController
 					'user_id'
 				);
 				$get_data = !empty($staff_ids_all)
-					? $TimesheetModel->whereIn('employee_id', $staff_ids_all)->orderBy('time_attendance_id', 'ASC')->findAll()
+					? $TimesheetModel->whereIn('employee_id', $staff_ids_all)->orderBy('attendance_date', 'DESC')->orderBy('time_attendance_id', 'DESC')->findAll()
 					: [];
 			} else {
 				// Staff biasa hanya lihat absensi dirinya sendiri
-				$get_data = $TimesheetModel->where('employee_id', $usession['sup_user_id'])->orderBy('time_attendance_id', 'ASC')->findAll();
+				$get_data = $TimesheetModel->where('employee_id', $usession['sup_user_id'])->orderBy('attendance_date', 'DESC')->orderBy('time_attendance_id', 'DESC')->findAll();
 			}
 		} elseif ($user_info['user_type'] == 'super_user') {
-			$get_data = $TimesheetModel->orderBy('time_attendance_id', 'ASC')->findAll();
+			$get_data = $TimesheetModel->orderBy('attendance_date', 'DESC')->orderBy('time_attendance_id', 'DESC')->findAll();
 		} else {
 			// Company type: staff list is all staff where company_id = usession user_id
 			$staff_ids_co = array_column(
@@ -901,17 +901,34 @@ class Timesheet extends BaseController
 				'user_id'
 			);
 			$get_data = !empty($staff_ids_co)
-				? $TimesheetModel->whereIn('employee_id', $staff_ids_co)->orderBy('time_attendance_id', 'ASC')->findAll()
+				? $TimesheetModel->whereIn('employee_id', $staff_ids_co)->orderBy('attendance_date', 'DESC')->orderBy('time_attendance_id', 'DESC')->findAll()
 				: [];
 		}
-		if ($this->request->getGet('user')) {
-			if ($user_info['user_type'] == 'staff') {
-				$uid = $usession['sup_user_id']; // staff selalu pakai ID sendiri
+		if ($this->request->getGet('user') || $this->request->getGet('staff') || $this->request->getGet('date')) {
+			$staff_param = $this->request->getGet('user') ?? $this->request->getGet('staff');
+			$date_param  = $this->request->getGet('date');
+
+			if ($user_info['user_type'] == 'staff' && !in_array('all_employee_monthly_report', staff_role_resource())) {
+				$builder = $TimesheetModel->where('employee_id', $usession['sup_user_id']);
 			} else {
-				$uid = $this->request->getGet('user');
+				if (!empty($staff_param)) {
+					$builder = $TimesheetModel->where('employee_id', $staff_param);
+				} else {
+					$staff_ids_co = array_column(
+						$UsersModel->where('company_id', ($user_info['user_type'] == 'staff' ? $user_info['company_id'] : $usession['sup_user_id']))->where('user_type', 'staff')->findAll(),
+						'user_id'
+					);
+					$builder = !empty($staff_ids_co) ? $TimesheetModel->whereIn('employee_id', $staff_ids_co) : null;
+				}
 			}
-			$date = $this->request->getGet('date');
-			$get_data = $TimesheetModel->where('employee_id', $uid)->where('attendance_date', $date)->findAll();
+			if ($builder) {
+				if (!empty($date_param)) {
+					$builder->where('attendance_date', $date_param);
+				}
+				$get_data = $builder->orderBy('attendance_date', 'DESC')->orderBy('time_attendance_id', 'DESC')->findAll();
+			} else {
+				$get_data = [];
+			}
 		}
 		$data = array();
 		$format_time = function($val) {

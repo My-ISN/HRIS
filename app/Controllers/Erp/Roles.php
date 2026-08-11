@@ -169,10 +169,26 @@ class Roles extends BaseController
 					}
 				}
 			} else {
-				// FIX: Use Safe Filter
+				// FIX: Use Safe Filter & Resilient ID Resolution
 				$role_name = $this->request->getPost('role_name', FILTER_SANITIZE_FULL_SPECIAL_CHARS);
 				$role_access = $this->request->getPost('role_access', FILTER_SANITIZE_FULL_SPECIAL_CHARS);
-				$id = udecode($this->request->getPost('token', FILTER_SANITIZE_FULL_SPECIAL_CHARS));
+				$token = $this->request->getPost('token', FILTER_SANITIZE_FULL_SPECIAL_CHARS);
+				$plain_id = $this->request->getPost('role_id_plain');
+
+				$id = 0;
+				if (!empty($plain_id) && is_numeric($plain_id)) {
+					$id = (int)$plain_id;
+				} elseif (is_numeric($token)) {
+					$id = (int)$token;
+				} else {
+					$decoded = udecode($token);
+					if (empty($decoded)) {
+						$decoded = udecode(str_replace(' ', '+', $token));
+					}
+					if (!empty($decoded) && is_numeric($decoded)) {
+						$id = (int)$decoded;
+					}
+				}
 
 				// Handle Resources Array
 				$resources = $this->request->getPost('role_resources');
@@ -223,28 +239,41 @@ class Roles extends BaseController
 		$field_id   = $request->getGet('field_id');
 		$plain_id   = $request->getGet('role_id_plain');
 
-		// Try plain first (more reliable), then fall back to encrypted
-		if (!empty($plain_id) && is_numeric($plain_id)) {
-			// Verify ownership
-			$RolesModel = new \App\Models\RolesModel();
-			$usession   = $session->get('sup_username');
-			$UsersModel = new \App\Models\UsersModel();
-			$user_info  = $UsersModel->where('user_id', $usession['sup_user_id'])->first();
-			$company_id = ($user_info['user_type'] === 'company') ? $user_info['user_id'] : $user_info['company_id'];
+		$RolesModel = new \App\Models\RolesModel();
+		$usession   = $session->get('sup_username');
+		$UsersModel = new \App\Models\UsersModel();
+		$user_info  = $UsersModel->where('user_id', $usession['sup_user_id'])->first();
 
-			$role = $RolesModel->where('role_id', (int)$plain_id)->where('company_id', $company_id)->first();
-			if (empty($role)) {
-				// super_user can see all
-				if ($user_info['user_type'] !== 'super_user') {
-					return $this->response->setBody('<div class="modal-header"><h5 class="modal-title">Error</h5><button type="button" class="close" data-dismiss="modal"><span>&times;</span></button></div><div class="modal-body"><div class="alert alert-danger">Role tidak ditemukan.</div></div>');
+		$role_id = 0;
+		if (!empty($plain_id) && is_numeric($plain_id)) {
+			$role_id = (int)$plain_id;
+		} elseif (!empty($field_id)) {
+			if (is_numeric($field_id)) {
+				$role_id = (int)$field_id;
+			} else {
+				$decoded = udecode($field_id);
+				if (empty($decoded)) {
+					$decoded = udecode(str_replace(' ', '+', $field_id));
+				}
+				if (!empty($decoded) && is_numeric($decoded)) {
+					$role_id = (int)$decoded;
 				}
 			}
-			$data = ['field_id' => uencode($plain_id)];
-		} else {
-			$data = ['field_id' => $field_id];
 		}
 
-		return view('erp/staff_roles/dialog_role', $data);
+		if ($role_id > 0) {
+			$role = $RolesModel->where('role_id', $role_id)->first();
+			if (!empty($role)) {
+				$data = [
+					'field_id' => uencode($role_id),
+					'role_id_plain' => $role_id,
+					'result' => $role
+				];
+				return view('erp/staff_roles/dialog_role', $data);
+			}
+		}
+
+		return $this->response->setBody('<div class="modal-header"><h5 class="modal-title">Error</h5><button type="button" class="close" data-dismiss="modal"><span>&times;</span></button></div><div class="modal-body"><div class="alert alert-danger">Role tidak ditemukan.</div></div>');
 	}
 
 
@@ -292,7 +321,7 @@ class Roles extends BaseController
 			'asset_borrow1'        => lang('Employees.xin_borrowing_goods'),
 			'hr_awards'            => lang('Dashboard.left_awards'),
 			'hr_travel'            => lang('Dashboard.left_travels'),
-			'hr_leave'             => lang('Leave.left_leave_request'),
+			'hr_leave'             => 'Pengajuan & Sisa Cuti',
 			'overtime_req1'        => lang('Dashboard.xin_overtime_request'),
 			'hr_complaints'        => lang('Dashboard.left_complaints'),
 			'hr_resignations'      => lang('Dashboard.left_resignations'),

@@ -315,6 +315,57 @@
   border: 3px solid #fff;
   box-shadow: 0 2px 10px rgba(0,0,0,0.35);
 }
+
+/* Custom Pin Container & Name Labels (Only inputted competitor names) */
+.custom-competitor-marker {
+  background: transparent !important;
+  border: none !important;
+}
+.competitor-pin-container {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  background: #ffffff;
+  padding: 4px 10px 4px 5px;
+  border-radius: 20px;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.22);
+  border: 1.5px solid rgba(0, 0, 0, 0.1);
+  white-space: nowrap;
+  pointer-events: auto;
+  cursor: pointer;
+  transition: transform 0.18s ease, box-shadow 0.18s ease;
+}
+.competitor-pin-container:hover {
+  transform: scale(1.1);
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.32);
+  z-index: 9999 !important;
+}
+.competitor-pin-badge {
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: inset 0 0 0 2px rgba(255,255,255,0.9);
+  flex-shrink: 0;
+}
+.competitor-pin-dot {
+  width: 5px;
+  height: 5px;
+  background: #ffffff;
+  border-radius: 50%;
+}
+.competitor-name-label {
+  font-size: 11px;
+  font-weight: 700;
+  color: #0f172a;
+  line-height: 1.2;
+  padding-left: 5px;
+  max-width: 210px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
 </style>
 
 <!-- Title & Primary Action Header (Same layout style as Bugs page) -->
@@ -931,14 +982,41 @@
       zoomSnap: 0.5
     }).setView([defaultLat, defaultLng], 11);
 
-    L.tileLayer('https://{s}.google.com/vt/lyrs=m&x={x}&y={y}&z={z}', {
+    // Clean Google Maps Tile (Hides public POIs / non-inputted business labels)
+    var cleanGoogleMap = L.tileLayer('https://{s}.google.com/vt/lyrs=m&x={x}&y={y}&z={z}&apistyle=s.t:3|s.e:l|p.v:off,s.t:3|s.e:g|p.v:off,s.t:2|s.e:l|p.v:off', {
       maxZoom: 20,
       subdomains: ['mt0', 'mt1', 'mt2', 'mt3'],
       updateWhenIdle: true,
       updateWhenZooming: false,
       keepBuffer: 1,
-      attribution: '&copy; Google Maps'
-    }).addTo(map);
+      attribution: '&copy; Google Maps (Bersih - Tanpa POI Publik)'
+    });
+
+    var standardGoogleMap = L.tileLayer('https://{s}.google.com/vt/lyrs=m&x={x}&y={y}&z={z}', {
+      maxZoom: 20,
+      subdomains: ['mt0', 'mt1', 'mt2', 'mt3'],
+      updateWhenIdle: true,
+      updateWhenZooming: false,
+      keepBuffer: 1,
+      attribution: '&copy; Google Maps Standard'
+    });
+
+    var satelliteMap = L.tileLayer('https://{s}.google.com/vt/lyrs=s,h&x={x}&y={y}&z={z}', {
+      maxZoom: 20,
+      subdomains: ['mt0', 'mt1', 'mt2', 'mt3'],
+      attribution: '&copy; Google Maps Satelit'
+    });
+
+    // Default layer is Clean POI-Free Map!
+    cleanGoogleMap.addTo(map);
+
+    var baseMaps = {
+      "🎯 Clean Map (Hanya Lokasi Inputan)": cleanGoogleMap,
+      "📡 Satelit Google": satelliteMap,
+      "🗺️ Google Standard (Tampilkan POI Publik)": standardGoogleMap
+    };
+
+    L.control.layers(baseMaps, null, { position: 'topright' }).addTo(map);
 
     markerGroup = L.layerGroup().addTo(map);
 
@@ -1068,11 +1146,21 @@
       if (lat !== 0 && lng !== 0) {
         bounds.push([lat, lng]);
 
+        // Render custom pin container with name tag label pill
+        var pinHtml = "<div class='competitor-pin-container'>" +
+                        "<div class='competitor-pin-badge' style='background-color: " + color + ";'>" +
+                          "<span class='competitor-pin-dot'></span>" +
+                        "</div>" +
+                        "<div class='competitor-name-label' style='border-left: 2px solid " + color + ";'>" +
+                          escapeHtml(m.name) +
+                        "</div>" +
+                      "</div>";
+
         var customIcon = L.divIcon({
-          className: 'custom-div-icon',
-          html: "<div class='marker-icon-pin' style='background-color: " + color + ";'></div>",
-          iconSize: [24, 24],
-          iconAnchor: [12, 12]
+          className: 'custom-competitor-marker',
+          html: pinHtml,
+          iconSize: null,
+          iconAnchor: [12, 14]
         });
 
         var leafletMarker = L.marker([lat, lng], { icon: customIcon }).addTo(markerGroup);

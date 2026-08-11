@@ -250,9 +250,9 @@ if ($request->getGet('data') === 'user_allowance' && $request->getGet('field_id'
       <div class="col-md-4">
         <div class="form-group">
           <label for="month_year">
-            <?= lang('Employees.xin_award_month_year'); ?> (Bulan/Tahun)
+            Tanggal Komisi <span class="text-danger">*</span>
           </label>
-          <input class="form-control d_month_year" placeholder="<?= lang('Employees.xin_award_month_year'); ?>" name="month_year" type="text" value="<?= esc($result['month_year']); ?>">
+          <input class="form-control d_date" placeholder="Tanggal Komisi" name="month_year" type="date" value="<?= esc($result['month_year'] ?: date('Y-m-d')); ?>">
         </div>
       </div>
       <div class="col-md-4">

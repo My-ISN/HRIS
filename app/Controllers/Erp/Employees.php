@@ -572,7 +572,7 @@ class Employees extends BaseController
 				number_format($r['contract_amount'], 0, '', '.'),
 				$contract_tax_option,
 				$is_fixed,
-				ucfirst($r['month_year'] ?: '-'),
+				$r['month_year'] ? (strlen($r['month_year']) > 7 ? date('d-m-Y', strtotime($r['month_year'])) : $r['month_year']) : (isset($r['created_at']) ? date('d-m-Y', strtotime($r['created_at'])) : '-'),
 			);
 		}
 		$output = array(

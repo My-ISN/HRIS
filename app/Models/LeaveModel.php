@@ -10,7 +10,7 @@ class LeaveModel extends Model {
     protected $primaryKey = 'leave_id';
     
 	// get all fields of table
-    protected $allowedFields = ['leave_id','company_id','employee_id','leave_type_id','from_date','to_date','reason','remarks','status','is_half_day','leave_attachment','created_at'];
+    protected $allowedFields = ['leave_id','company_id','employee_id','leave_type_id','from_date','to_date','reason','remarks','status','status_by','is_half_day','leave_attachment','created_at'];
 	
 	protected $validationRules = [];
 	protected $validationMessages = [];

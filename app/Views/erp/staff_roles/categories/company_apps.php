@@ -1363,6 +1363,59 @@ $p = $role_class_prefix ?? 'role-checkbox';
 								},
 							]
 						},
+						//Template Chat WA
+						{
+							id: "",
+							class: "<?= $p ?> custom-control-input input-light-primary",
+							text: "Template Chat WA",
+							value: "hr_chat_templates", check: "<?= get_role_check("hr_chat_templates", $role_resources_ids) ?>",
+							
+							items: [{
+									id: "",
+									class: "<?= $p ?> custom-control-input input-light-primary",
+									text: "<?= lang('Main.xin_role_enable'); ?>",
+									value: "crm_chat_templates1", check: "<?= get_role_check("crm_chat_templates1", $role_resources_ids) ?>",
+									
+								},
+								{
+									id: "",
+									class: "<?= $p ?> custom-control-input input-light-primary",
+									text: "<?= lang('Main.xin_add'); ?>",
+									value: "crm_chat_templates2", check: "<?= get_role_check("crm_chat_templates2", $role_resources_ids) ?>",
+									
+								},
+								{
+									id: "",
+									class: "<?= $p ?> custom-control-input input-light-primary",
+									text: "<?= lang('Main.xin_edit'); ?>",
+									value: "crm_chat_templates3", check: "<?= get_role_check("crm_chat_templates3", $role_resources_ids) ?>",
+									
+								},
+								{
+									id: "",
+									class: "<?= $p ?> custom-control-input input-light-primary",
+									text: "<?= lang('Main.xin_delete'); ?>",
+									value: "crm_chat_templates4", check: "<?= get_role_check("crm_chat_templates4", $role_resources_ids) ?>",
+									
+								},
+							]
+						},
+						//Analisis AI Lead Loss
+						{
+							id: "",
+							class: "<?= $p ?> custom-control-input input-light-primary",
+							text: "Analisis AI Lead Loss",
+							value: "hr_crm_ai_analysis", check: "<?= get_role_check("hr_crm_ai_analysis", $role_resources_ids) ?>",
+							
+							items: [{
+									id: "",
+									class: "<?= $p ?> custom-control-input input-light-primary",
+									text: "<?= lang('Main.xin_role_enable'); ?>",
+									value: "crm_ai_analysis1", check: "<?= get_role_check("crm_ai_analysis1", $role_resources_ids) ?>",
+									
+								},
+							]
+						},
 						//CRM Customer
 						{
 							id: "",

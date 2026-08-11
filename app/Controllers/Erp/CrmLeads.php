@@ -272,6 +272,10 @@ class CrmLeads extends BaseController {
         $staff_deal_stats = [];
         $total_deal_this_month = 0;
         $total_deal_this_year  = 0;
+        $total_followup_this_month = 0;
+        $total_followup_overall    = 0;
+
+        $has_cust_followup_table = $db->tableExists('ci_crm_customer_followup');
 
         foreach ($staff_members as $staff) {
             $u_id = $staff['user_id'];
@@ -302,17 +306,64 @@ class CrmLeads extends BaseController {
 
             $deal_year_count = intval($deals_year_followup['total'] ?? 0);
 
+            // Total Follow-up Bulan Ini (Leads + Customers)
+            $fu_month_lead = $db->table('ci_crm_leads_followup')
+                ->where('company_id', $ctx['company_id'])
+                ->where('created_by', $u_id)
+                ->where("DATE_FORMAT(created_at, '%Y-%m')", $current_month)
+                ->countAllResults();
+
+            $fu_month_cust = 0;
+            if ($has_cust_followup_table) {
+                $fu_month_cust = $db->table('ci_crm_customer_followup')
+                    ->where('company_id', $ctx['company_id'])
+                    ->where('created_by', $u_id)
+                    ->where("DATE_FORMAT(created_at, '%Y-%m')", $current_month)
+                    ->countAllResults();
+            }
+            $followup_month_count = $fu_month_lead + $fu_month_cust;
+
+            // Total Follow-up Akumulasi (Leads + Customers)
+            $fu_all_lead = $db->table('ci_crm_leads_followup')
+                ->where('company_id', $ctx['company_id'])
+                ->where('created_by', $u_id)
+                ->countAllResults();
+
+            $fu_all_cust = 0;
+            if ($has_cust_followup_table) {
+                $fu_all_cust = $db->table('ci_crm_customer_followup')
+                    ->where('company_id', $ctx['company_id'])
+                    ->where('created_by', $u_id)
+                    ->countAllResults();
+            }
+            $followup_total_count = $fu_all_lead + $fu_all_cust;
+
             $total_deal_this_month += $deal_month_count;
             $total_deal_this_year  += $deal_year_count;
+            $total_followup_this_month += $followup_month_count;
+            $total_followup_overall    += $followup_total_count;
 
             $staff_deal_stats[] = [
-                'user_id'     => $u_id,
-                'name'        => $full_name,
-                'user_type'   => $staff['user_type'],
-                'deals_month' => $deal_month_count,
-                'deals_year'  => $deal_year_count,
+                'user_id'          => $u_id,
+                'name'             => $full_name,
+                'user_type'        => $staff['user_type'],
+                'deals_month'      => $deal_month_count,
+                'deals_year'       => $deal_year_count,
+                'followups_month'  => $followup_month_count,
+                'total_followups'  => $followup_total_count,
             ];
         }
+
+        // ORDER BY staff dengan follow-up terbanyak (total_followups DESC, then followups_month DESC, then deals_month DESC)
+        usort($staff_deal_stats, function($a, $b) {
+            if ($b['total_followups'] === $a['total_followups']) {
+                if ($b['followups_month'] === $a['followups_month']) {
+                    return $b['deals_month'] <=> $a['deals_month'];
+                }
+                return $b['followups_month'] <=> $a['followups_month'];
+            }
+            return $b['total_followups'] <=> $a['total_followups'];
+        });
 
         $overall_deal_month = $CrmLeadsModel->where('company_id', $ctx['company_id'])
             ->where('status', 'Deal')
@@ -324,9 +375,11 @@ class CrmLeads extends BaseController {
             ->where("DATE_FORMAT(updated_at, '%Y')", $current_year)
             ->countAllResults();
 
-        $data['staff_deal_stats']      = $staff_deal_stats;
-        $data['total_deal_this_month'] = max($total_deal_this_month, $overall_deal_month);
-        $data['total_deal_this_year']  = max($total_deal_this_year, $overall_deal_year);
+        $data['staff_deal_stats']          = $staff_deal_stats;
+        $data['total_deal_this_month']     = max($total_deal_this_month, $overall_deal_month);
+        $data['total_deal_this_year']      = max($total_deal_this_year, $overall_deal_year);
+        $data['total_followup_this_month'] = $total_followup_this_month;
+        $data['total_followup_overall']    = $total_followup_overall;
 
         $data['subview'] = view('erp/crm_leads/sales_deals_list', $data);
         return view('erp/layout/layout_main', $data);
@@ -956,7 +1009,31 @@ class CrmLeads extends BaseController {
         // Check if there is an AI draft message prepared. If not, generate a standard message template.
         $message = $lead['ai_draft_message'];
         if (empty($message)) {
-            $message = "Halo Kak " . $lead['client_name'] . " dari " . ($lead['company_name'] ?? 'Perusahaan') . ",\n\nPerkenalkan saya dari Tim Istana Komputer. Kami ingin menanyakan perihal kebutuhan IT, rental laptop, atau program pengadaan yang bisa kami bantu kerja samakan. Terima kasih.";
+            $this->ensure_chat_templates_table();
+            $db = \Config\Database::connect();
+            $tmpl = $db->table('ci_crm_chat_templates')
+                ->where('company_id', $ctx['company_id'])
+                ->where('is_default', 1)
+                ->get()->getRowArray();
+
+            if (!$tmpl) {
+                $tmpl = $db->table('ci_crm_chat_templates')
+                    ->where('company_id', $ctx['company_id'])
+                    ->get()->getRowArray();
+            }
+
+            if ($tmpl && !empty($tmpl['template_content'])) {
+                $rawMsg = $tmpl['template_content'];
+            } else {
+                $rawMsg = "Halo Kak {nama_client} dari {nama_perusahaan},\n\nPerkenalkan saya dari Tim Istana Komputer. Kami ingin menanyakan perihal kebutuhan IT, rental laptop, atau program pengadaan yang bisa kami bantu kerja samakan. Terima kasih.";
+            }
+
+            $compName = !empty($lead['company_name']) ? $lead['company_name'] : ($lead['client_name'] . ' Company');
+            $message = str_replace(
+                ['{nama_client}', '{nama_perusahaan}', '{kategori}', '{kota}', '{alamat}', '{email}'],
+                [$lead['client_name'], $compName, $lead['category_name'] ?? '', $lead['city'] ?? '', $lead['address'] ?? '', $lead['email'] ?? ''],
+                $rawMsg
+            );
         }
 
         // Log this action in follow-up history
@@ -1563,6 +1640,62 @@ class CrmLeads extends BaseController {
         return trim($res['candidates'][0]['content']['parts'][0]['text'] ?? '');
     }
 
+    /**
+     * Validates whether a phone number is a valid WhatsApp mobile number.
+     * Rejects non-mobile numbers like landlines (021..., 022..., 031..., etc.) and short codes.
+     */
+    private function is_valid_wa_number($phone)
+    {
+        if (empty($phone)) {
+            return false;
+        }
+
+        // Clean non-digit and non-plus characters
+        $cleaned = preg_replace('/[^\d+]/', '', (string)$phone);
+
+        if (empty($cleaned)) {
+            return false;
+        }
+
+        // Normalize Indonesian country code & zero format
+        if (strpos($cleaned, '+62') === 0) {
+            $cleaned = '0' . substr($cleaned, 3);
+        } elseif (strpos($cleaned, '62') === 0) {
+            $cleaned = '0' . substr($cleaned, 2);
+        } elseif (strpos($cleaned, '8') === 0) {
+            $cleaned = '0' . $cleaned;
+        }
+
+        // Indonesian Mobile (WhatsApp) numbers start with '08'
+        if (strpos($cleaned, '08') === 0) {
+            // Exclude toll-free / call center prefixes (0800, 0804)
+            if (strpos($cleaned, '0800') === 0 || strpos($cleaned, '0804') === 0) {
+                return false;
+            }
+            $len = strlen($cleaned);
+            return ($len >= 10 && $len <= 15);
+        }
+
+        // Reject Indonesian landline prefixes starting with 02, 03, 04, 05, 06, 07, 09 (e.g. 021, 022, 031)
+        if (preg_match('/^0[2345679]/', $cleaned)) {
+            return false;
+        }
+
+        // Reject any other number starting with 0 that is not 08
+        if (strpos($cleaned, '0') === 0) {
+            return false;
+        }
+
+        // For international non-Indonesian mobile numbers
+        $digitsOnly = preg_replace('/[^\d]/', '', $cleaned);
+        $digitsLen = strlen($digitsOnly);
+        if ($digitsLen >= 10 && $digitsLen <= 15) {
+            return true;
+        }
+
+        return false;
+    }
+
     public function import_excel()
     {
         $ctx = $this->get_company_context();
@@ -1675,6 +1808,7 @@ class CrmLeads extends BaseController {
         $insertedCount = 0;
         $duplicateCount = 0;
         $invalidCount = 0;
+        $nonWaCount = 0;
 
         foreach ($rows as $row) {
             $clientName = trim($row[$colIndexes['client_name']] ?? '');
@@ -1683,6 +1817,12 @@ class CrmLeads extends BaseController {
             // Basic Validation
             if (empty($clientName) || empty($contactNumber)) {
                 $invalidCount++;
+                continue;
+            }
+
+            // WhatsApp / Mobile Number Validation: Skip landlines (e.g., 021...) and non-WA numbers
+            if (!$this->is_valid_wa_number($contactNumber)) {
+                $nonWaCount++;
                 continue;
             }
 
@@ -1753,6 +1893,9 @@ class CrmLeads extends BaseController {
         if ($duplicateCount > 0) {
             $msg .= " $duplicateCount data duplikat dilewati.";
         }
+        if ($nonWaCount > 0) {
+            $msg .= " $nonWaCount data nomor kantor/bukan WA (seperti 021-xxxx) dilewati.";
+        }
         if ($invalidCount > 0) {
             $msg .= " $invalidCount data kosong/tidak valid dilewati.";
         }
@@ -1819,5 +1962,469 @@ class CrmLeads extends BaseController {
         
         $writer->save('php://output');
         exit();
+    }
+
+    // ==========================================
+    // CHAT TEMPLATES MANAGEMENT (WA TEMPLATES)
+    // ==========================================
+
+    private function ensure_chat_templates_table()
+    {
+        $db = \Config\Database::connect();
+        $sql = "CREATE TABLE IF NOT EXISTS `ci_crm_chat_templates` (
+          `template_id` int(11) NOT NULL AUTO_INCREMENT,
+          `company_id` int(11) NOT NULL DEFAULT 0,
+          `template_name` varchar(255) NOT NULL,
+          `template_content` text NOT NULL,
+          `is_default` tinyint(1) NOT NULL DEFAULT 0,
+          `created_at` datetime DEFAULT NULL,
+          `updated_at` datetime DEFAULT NULL,
+          PRIMARY KEY (`template_id`),
+          KEY `company_id` (`company_id`)
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;";
+        $db->query($sql);
+
+        $ctx = $this->get_company_context();
+        if ($ctx) {
+            $count = $db->table('ci_crm_chat_templates')
+                ->where('company_id', $ctx['company_id'])
+                ->countAllResults();
+
+            if ($count == 0) {
+                $defaultContent = "Halo Kak {nama_client} dari {nama_perusahaan},\n\nPerkenalkan saya dari Tim Istana Komputer. Kami ingin menanyakan perihal kebutuhan IT, rental laptop, atau program pengadaan yang bisa kami bantu kerja samakan. Terima kasih.";
+                
+                $db->table('ci_crm_chat_templates')->insert([
+                    'company_id'       => $ctx['company_id'],
+                    'template_name'    => 'Template Perkenalan & Penawaran Rental',
+                    'template_content' => $defaultContent,
+                    'is_default'       => 1,
+                    'created_at'       => date('Y-m-d H:i:s'),
+                    'updated_at'       => date('Y-m-d H:i:s')
+                ]);
+            }
+        }
+    }
+
+    public function chat_templates()
+    {
+        $ctx = $this->get_company_context();
+        if (!$ctx) {
+            return redirect()->to(site_url('erp/login'));
+        }
+        if ($ctx['user_type'] == 'staff' && !in_array('crm_chat_templates1', staff_role_resource())) {
+            return redirect()->to(site_url('erp/desk'))->with('error', 'Akses ditolak.');
+        }
+
+        $this->ensure_chat_templates_table();
+        $SystemModel = new SystemModel();
+        $xin_system = $SystemModel->where('setting_id', 1)->first();
+
+        $data['title'] = 'Template Chat WA | ' . $xin_system['application_name'];
+        $data['path_url'] = 'chat_templates';
+        $data['breadcrumbs'] = 'Template Chat WA';
+
+        $CrmChatTemplatesModel = new \App\Models\CrmChatTemplatesModel();
+        $data['templates'] = $CrmChatTemplatesModel
+            ->where('company_id', $ctx['company_id'])
+            ->orderBy('is_default', 'DESC')
+            ->orderBy('template_id', 'DESC')
+            ->findAll();
+
+        $data['subview'] = view('erp/crm_leads/chat_templates_list', $data);
+        return view('erp/layout/layout_main', $data);
+    }
+
+    public function get_chat_templates()
+    {
+        $ctx = $this->get_company_context();
+        if (!$ctx) {
+            return $this->response->setJSON(['templates' => []]);
+        }
+        if ($ctx['user_type'] == 'staff' && !in_array('crm_chat_templates1', staff_role_resource())) {
+            return $this->response->setJSON(['templates' => []]);
+        }
+
+        $this->ensure_chat_templates_table();
+        $CrmChatTemplatesModel = new \App\Models\CrmChatTemplatesModel();
+        $templates = $CrmChatTemplatesModel
+            ->where('company_id', $ctx['company_id'])
+            ->orderBy('is_default', 'DESC')
+            ->orderBy('template_id', 'DESC')
+            ->findAll();
+
+        return $this->response->setJSON(['templates' => $templates]);
+    }
+
+    public function read_chat_template()
+    {
+        $ctx = $this->get_company_context();
+        if (!$ctx) {
+            return $this->response->setJSON(['error' => 'Unauthorized']);
+        }
+        if ($ctx['user_type'] == 'staff' && !in_array('crm_chat_templates1', staff_role_resource())) {
+            return $this->response->setJSON(['error' => 'Akses ditolak.']);
+        }
+
+        $id = $this->request->getGet('id');
+        $CrmChatTemplatesModel = new \App\Models\CrmChatTemplatesModel();
+        $tmpl = $CrmChatTemplatesModel
+            ->where('company_id', $ctx['company_id'])
+            ->where('template_id', $id)
+            ->first();
+
+        if ($tmpl) {
+            return $this->response->setJSON(['success' => true, 'template' => $tmpl]);
+        }
+        return $this->response->setJSON(['error' => 'Template tidak ditemukan.']);
+    }
+
+    public function add_chat_template()
+    {
+        $ctx = $this->get_company_context();
+        if (!$ctx) {
+            return $this->response->setJSON(['error' => 'Unauthorized']);
+        }
+        if ($ctx['user_type'] == 'staff' && !in_array('crm_chat_templates2', staff_role_resource())) {
+            return $this->response->setJSON(['error' => 'Akses ditolak: Anda tidak memiliki izin untuk menambah template chat.']);
+        }
+
+        $name = trim($this->request->getPost('template_name') ?? '');
+        $content = trim($this->request->getPost('template_content') ?? '');
+        $isDefault = intval($this->request->getPost('is_default') ?? 0);
+
+        if (empty($name) || empty($content)) {
+            return $this->response->setJSON(['error' => 'Nama template dan isi pesan wajib diisi.']);
+        }
+
+        $this->ensure_chat_templates_table();
+        $CrmChatTemplatesModel = new \App\Models\CrmChatTemplatesModel();
+
+        if ($isDefault == 1) {
+            $CrmChatTemplatesModel->where('company_id', $ctx['company_id'])->set(['is_default' => 0])->update();
+        }
+
+        $CrmChatTemplatesModel->insert([
+            'company_id'       => $ctx['company_id'],
+            'template_name'    => $name,
+            'template_content' => $content,
+            'is_default'       => $isDefault,
+            'created_at'       => date('Y-m-d H:i:s'),
+            'updated_at'       => date('Y-m-d H:i:s')
+        ]);
+
+        return $this->response->setJSON(['success' => true, 'message' => 'Template Chat WA berhasil ditambahkan!']);
+    }
+
+    public function edit_chat_template()
+    {
+        $ctx = $this->get_company_context();
+        if (!$ctx) {
+            return $this->response->setJSON(['error' => 'Unauthorized']);
+        }
+        if ($ctx['user_type'] == 'staff' && !in_array('crm_chat_templates3', staff_role_resource())) {
+            return $this->response->setJSON(['error' => 'Akses ditolak: Anda tidak memiliki izin untuk mengedit template chat.']);
+        }
+
+        $id = $this->request->getPost('template_id');
+        $name = trim($this->request->getPost('template_name') ?? '');
+        $content = trim($this->request->getPost('template_content') ?? '');
+        $isDefault = intval($this->request->getPost('is_default') ?? 0);
+
+        if (empty($id) || empty($name) || empty($content)) {
+            return $this->response->setJSON(['error' => 'Data tidak lengkap.']);
+        }
+
+        $CrmChatTemplatesModel = new \App\Models\CrmChatTemplatesModel();
+        $tmpl = $CrmChatTemplatesModel->where('company_id', $ctx['company_id'])->where('template_id', $id)->first();
+        if (!$tmpl) {
+            return $this->response->setJSON(['error' => 'Template tidak ditemukan.']);
+        }
+
+        if ($isDefault == 1) {
+            $CrmChatTemplatesModel->where('company_id', $ctx['company_id'])->set(['is_default' => 0])->update();
+        }
+
+        $CrmChatTemplatesModel->update($id, [
+            'template_name'    => $name,
+            'template_content' => $content,
+            'is_default'       => $isDefault,
+            'updated_at'       => date('Y-m-d H:i:s')
+        ]);
+
+        return $this->response->setJSON(['success' => true, 'message' => 'Template Chat WA berhasil diperbarui!']);
+    }
+
+    public function delete_chat_template()
+    {
+        $ctx = $this->get_company_context();
+        if (!$ctx) {
+            return $this->response->setJSON(['error' => 'Unauthorized']);
+        }
+        if ($ctx['user_type'] == 'staff' && !in_array('crm_chat_templates4', staff_role_resource())) {
+            return $this->response->setJSON(['error' => 'Akses ditolak: Anda tidak memiliki izin untuk menghapus template chat.']);
+        }
+
+        $id = $this->request->getPost('id');
+        $CrmChatTemplatesModel = new \App\Models\CrmChatTemplatesModel();
+        $tmpl = $CrmChatTemplatesModel->where('company_id', $ctx['company_id'])->where('template_id', $id)->first();
+
+        if (!$tmpl) {
+            return $this->response->setJSON(['error' => 'Template tidak ditemukan.']);
+        }
+
+        if ($tmpl['is_default'] == 1) {
+            return $this->response->setJSON(['error' => 'Template default tidak dapat dihapus. Silakan set template lain sebagai default terlebih dahulu.']);
+        }
+
+        $CrmChatTemplatesModel->delete($id);
+        return $this->response->setJSON(['success' => true, 'message' => 'Template Chat WA berhasil dihapus.']);
+    }
+
+    public function set_default_chat_template()
+    {
+        $ctx = $this->get_company_context();
+        if (!$ctx) {
+            return $this->response->setJSON(['error' => 'Unauthorized']);
+        }
+        if ($ctx['user_type'] == 'staff' && !in_array('crm_chat_templates3', staff_role_resource())) {
+            return $this->response->setJSON(['error' => 'Akses ditolak: Anda tidak memiliki izin untuk mengubah default template.']);
+        }
+
+        $id = $this->request->getPost('id');
+        $CrmChatTemplatesModel = new \App\Models\CrmChatTemplatesModel();
+        $tmpl = $CrmChatTemplatesModel->where('company_id', $ctx['company_id'])->where('template_id', $id)->first();
+
+        if (!$tmpl) {
+            return $this->response->setJSON(['error' => 'Template tidak ditemukan.']);
+        }
+
+        $CrmChatTemplatesModel->where('company_id', $ctx['company_id'])->set(['is_default' => 0])->update();
+        $CrmChatTemplatesModel->update($id, ['is_default' => 1, 'updated_at' => date('Y-m-d H:i:s')]);
+
+        return $this->response->setJSON(['success' => true, 'message' => 'Template \'' . $tmpl['template_name'] . '\' berhasil dijadikan default!']);
+    }
+
+    // ==========================================
+    // AI LEAD LOSS & REJECTION ANALYSIS
+    // ==========================================
+
+    public function ai_analysis()
+    {
+        $ctx = $this->get_company_context();
+        if (!$ctx) {
+            return redirect()->to(site_url('erp/login'));
+        }
+        if ($ctx['user_type'] == 'staff' && !in_array('crm_ai_analysis1', staff_role_resource())) {
+            return redirect()->to(site_url('erp/desk'))->with('error', 'Akses ditolak.');
+        }
+
+        $SystemModel = new SystemModel();
+        $xin_system = $SystemModel->where('setting_id', 1)->first();
+
+        $data['title'] = 'Analisis AI Lead Loss | ' . $xin_system['application_name'];
+        $data['path_url'] = 'crm_ai_analysis';
+        $data['breadcrumbs'] = 'Analisis AI Lead Loss';
+
+        $analysisData = $this->_process_ai_leads_analysis($ctx['company_id']);
+        $data['stats'] = $analysisData['stats'];
+        $data['breakdown'] = $analysisData['breakdown'];
+        $data['analyzed_leads'] = $analysisData['analyzed_leads'];
+
+        $data['subview'] = view('erp/crm_leads/ai_analysis', $data);
+        return view('erp/layout/layout_main', $data);
+    }
+
+    public function ai_run_analysis()
+    {
+        $ctx = $this->get_company_context();
+        if (!$ctx) {
+            return $this->response->setJSON(['error' => 'Unauthorized']);
+        }
+        if ($ctx['user_type'] == 'staff' && !in_array('crm_ai_analysis1', staff_role_resource())) {
+            return $this->response->setJSON(['error' => 'Akses ditolak.']);
+        }
+
+        $analysisData = $this->_process_ai_leads_analysis($ctx['company_id'], true);
+        return $this->response->setJSON([
+            'success' => true,
+            'message' => 'Analisis AI berhasil memproses ' . ($analysisData['stats']['total_analyzed'] ?? 0) . ' prospek!',
+            'stats' => $analysisData['stats']
+        ]);
+    }
+
+    private function _process_ai_leads_analysis($company_id, $forceRefresh = false)
+    {
+        $CrmLeadsModel = new CrmLeadsModel();
+        $CrmCategoriesModel = new CrmCategoriesModel();
+
+        $leads = $CrmLeadsModel->where('company_id', $company_id)->orderBy('lead_id', 'DESC')->findAll();
+        $categories = $CrmCategoriesModel->where('company_id', $company_id)->findAll();
+        $catMap = [];
+        foreach ($categories as $c) {
+            $catMap[$c['category_id']] = $c['name'];
+        }
+
+        $db = \Config\Database::connect();
+        $followups = $db->table('ci_crm_leads_followup')
+            ->where('company_id', $company_id)
+            ->orderBy('followup_id', 'DESC')
+            ->get()->getResultArray();
+
+        $followupNotesMap = [];
+        foreach ($followups as $f) {
+            $lid = $f['lead_id'];
+            if (!isset($followupNotesMap[$lid])) {
+                $followupNotesMap[$lid] = [];
+            }
+            if (!empty($f['notes'])) {
+                $followupNotesMap[$lid][] = $f['notes'];
+            }
+        }
+
+        $breakdown = [
+            'harga'        => 0,
+            'jarak'        => 0,
+            'kompetitor'   => 0,
+            'stok'         => 0,
+            'syarat'       => 0,
+            'belum_respon' => 0
+        ];
+
+        $analyzed_leads = [];
+        $recoverable_count = 0;
+
+        $kwHarga      = ['mahal', 'harga', 'budget', 'anggaran', 'kemahalan', 'diskon', 'kurang', 'pikir', 'penawaran', 'murah', 'biaya', 'ongkos'];
+        $kwJarak      = ['jarak', 'jauh', 'lokasi', 'ongkir', 'pengiriman', 'luar kota', 'wilayah', 'cabang', 'posisi', 'tempat', 'antar', 'jemput', 'ekspedisi'];
+        $kwKompetitor = ['kompetitor', 'vendor lain', 'toko sebelah', 'pihak lain', 'penawaran lain', 'pembanding', 'supplier', 'rekanan lain', 'sewa di'];
+        $kwStok       = ['stok', 'kosong', 'unit', 'spesifikasi', 'spek', 'ready', 'ketersediaan', 'i7', 'i5', 'laptop', 'jumlah', 'unit kurang'];
+        $kwSyarat     = ['syarat', 'prosedur', 'dp', 'deposit', 'jaminan', 'kontrak', 'lama', 'waktu', 'singkat'];
+
+        foreach ($leads as $l) {
+            $lid = $l['lead_id'];
+            $notesText = trim(($l['notes'] ?? '') . ' ' . ($l['ai_draft_message'] ?? ''));
+            if (isset($followupNotesMap[$lid])) {
+                $notesText .= ' ' . implode(' ', $followupNotesMap[$lid]);
+            }
+            $notesLower = strtolower($notesText);
+
+            $reasonKey = 'belum_respon';
+            $scoreMax = 0;
+
+            $matchHarga = 0;
+            foreach ($kwHarga as $w) { if (strpos($notesLower, $w) !== false) $matchHarga++; }
+            if ($matchHarga > $scoreMax) { $scoreMax = $matchHarga; $reasonKey = 'harga'; }
+
+            $matchJarak = 0;
+            foreach ($kwJarak as $w) { if (strpos($notesLower, $w) !== false) $matchJarak++; }
+            if ($matchJarak > $scoreMax) { $scoreMax = $matchJarak; $reasonKey = 'jarak'; }
+
+            $matchKomp = 0;
+            foreach ($kwKompetitor as $w) { if (strpos($notesLower, $w) !== false) $matchKomp++; }
+            if ($matchKomp > $scoreMax) { $scoreMax = $matchKomp; $reasonKey = 'kompetitor'; }
+
+            $matchStok = 0;
+            foreach ($kwStok as $w) { if (strpos($notesLower, $w) !== false) $matchStok++; }
+            if ($matchStok > $scoreMax) { $scoreMax = $matchStok; $reasonKey = 'stok'; }
+
+            $matchSyarat = 0;
+            foreach ($kwSyarat as $w) { if (strpos($notesLower, $w) !== false) $matchSyarat++; }
+            if ($matchSyarat > $scoreMax) { $scoreMax = $matchSyarat; $reasonKey = 'syarat'; }
+
+            $breakdown[$reasonKey]++;
+            if (in_array($reasonKey, ['harga', 'jarak', 'stok', 'kompetitor'])) {
+                $recoverable_count++;
+            }
+
+            $cname = $l['client_name'];
+            $compName = !empty($l['company_name']) ? $l['company_name'] : 'Perusahaan Anda';
+
+            switch ($reasonKey) {
+                case 'harga':
+                    $title = 'Kendala Harga / Budget Overload';
+                    $solution = 'Tawarkan Paket Rental Ekonomis / Diskon Durasi Sewa Panjangan.';
+                    $waMsg = "Halo Kak {$cname}, perkenalkan kami dari Tim Istana Komputer. Terkait rencana sewa IT di {$compName}, kami ada penawaran Paket Diskon Khusus Rental Laptop agar lebih hemat & pas dengan anggaran Anda. Boleh kami infokan pricelistnya?";
+                    break;
+                case 'jarak':
+                    $title = 'Kendala Jarak / Lokasi Pengiriman';
+                    $solution = 'Berikan Promo Subsidi Gratis Ongkir & Layanan Antar-Jemput.';
+                    $waMsg = "Halo Kak {$cname}, kami dari Tim Istana Komputer. Untuk kelancaran operasional di {$compName}, kami siap berikan Promo Bebas Ongkir & Garansi Penggantian Unit Cepat langsung ke lokasi Kakak! Boleh kami jadwalkan pengirimannya?";
+                    break;
+                case 'kompetitor':
+                    $title = 'Kalah Penawaran Kompetitor';
+                    $solution = 'Tonjolkan Garansi Tukar Unit Instant 2 Jam & Maintenance Gratis.';
+                    $waMsg = "Halo Kak {$cname}, dari Tim Istana Komputer. Kami ingin menginformasikan keunggulan rental kami mencakup Garansi Replacement Unit Instan dalam 2 Jam & Free Maintenance Rutin. Boleh kami samakan penawaran terbaik untuk {$compName}?";
+                    break;
+                case 'stok':
+                    $title = 'Stok Kosong / Spek Tidak Sesuai';
+                    $solution = 'Tawarkan Alternative Specs / Pre-order Unit Ready.';
+                    $waMsg = "Halo Kak {$cname}, stok unit laptop spesifikasi kebutuhan {$compName} saat ini sudah kembali READY & terkalibrasi penuh! Boleh kami kirimkan spek detailnya untuk diuji coba?";
+                    break;
+                case 'syarat':
+                    $title = 'Kendala Syarat / Deposit Jaminan';
+                    $solution = 'Berikan Kemudahan Syarat Legalitas Perusahaan Tanpa Deposit Berat.';
+                    $waMsg = "Halo Kak {$cname}, kami dari Tim Istana Komputer. Khusus untuk {$compName}, kami menyediakan skema sewa fleksibel dengan syarat verifikasi resmi perusahaan yang sangat ringkas tanpa deposit memberatkan.";
+                    break;
+                default:
+                    $title = 'Belum Ada Respon / Pending';
+                    $solution = 'Kirimkan WA Touchup Menyapa & Tanya Perkembangan Kebutuhan IT.';
+                    $waMsg = "Halo Kak {$cname} dari {$compName}, perkenalkan kembali dari Tim Istana Komputer. Kami ingin menyapa perihal perkembangan rencana kebutuhan rental laptop/IT kemarin. Apakah ada yang bisa kami bantu fasilitasi?";
+                    break;
+            }
+
+            $analyzed_leads[] = [
+                'lead_id' => $l['lead_id'],
+                'client_name' => $l['client_name'],
+                'company_name' => $l['company_name'],
+                'contact_number' => $l['contact_number'],
+                'category_name' => $catMap[$l['category_id']] ?? 'Lainnya',
+                'notes_text' => $notesText ?: 'Belum ada catatan interaksi',
+                'ai_reason_key' => $reasonKey,
+                'ai_reason_title' => $title,
+                'ai_solution_suggestion' => $solution,
+                'negotiation_wa_draft' => $waMsg
+            ];
+        }
+
+        $total_analyzed = count($leads);
+
+        $topKey = 'harga';
+        $topVal = 0;
+        foreach ($breakdown as $k => $v) {
+            if ($v > $topVal) {
+                $topVal = $v;
+                $topKey = $k;
+            }
+        }
+
+        $reason_labels = [
+            'harga'        => 'Harga / Budget',
+            'jarak'        => 'Jarak / Lokasi Ongkir',
+            'kompetitor'   => 'Kalah Kompetitor',
+            'stok'         => 'Stok Kosong / Spek',
+            'syarat'       => 'Syarat & Deposit',
+            'belum_respon' => 'Belum Ada Respon'
+        ];
+
+        $top_reason_label = $reason_labels[$topKey] ?? 'Belum ada data';
+        $top_reason_pct = $total_analyzed > 0 ? round(($topVal / $total_analyzed) * 100, 1) : 0;
+
+        $recText = "1. Kendala Utama ({$top_reason_label}): Terdeteksi sebanyak {$topVal} prospek ({$top_reason_pct}%) mengalami kendala ini. Disarankan melakukan penyesuaian penawaran.\n"
+            . "2. Potensi Recovery: Terdapat {$recoverable_count} prospek potensial yang dapat di-followup ulang dengan menggunakan tombol WA Negosiasi di bawah.\n"
+            . "3. Strategi Tim Sales: Gunakan templat WA Negosiasi yang telah disesuaikan otomatis oleh AI untuk masing-masing kendala prospek.";
+
+        $stats = [
+            'total_analyzed' => $total_analyzed,
+            'top_reason_key' => $topKey,
+            'top_reason_label' => $top_reason_label,
+            'top_reason_pct' => $top_reason_pct,
+            'recoverable_count' => $recoverable_count,
+            'ai_recommendation' => $recText
+        ];
+
+        return [
+            'stats' => $stats,
+            'breakdown' => $breakdown,
+            'analyzed_leads' => $analyzed_leads
+        ];
     }
 }

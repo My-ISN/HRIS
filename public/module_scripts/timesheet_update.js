@@ -1,6 +1,7 @@
 $(document).ready(function() {
 	var xin_table = $('#xin_table').dataTable({
 		"bDestroy": true,
+		"order": [],
 		"ajax": {
 			url : main_url+"timesheet/update_attendance_list",
 			type : 'GET'
@@ -49,6 +50,7 @@ $(document).ready(function() {
 			{
 				var xin_table2 = $('#xin_table').dataTable({
 					"bDestroy": true,
+					"order": [],
 					"ajax": {
 						url : main_url+"timesheet/update_attendance_list?user="+user+"&date="+attendance_date,
 						type : 'GET'

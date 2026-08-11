@@ -54,17 +54,26 @@ $(document).ready(function() {
 	// edit
 	$('.edit-modal-data').on('show.bs.modal', function (event) {
 		var button = $(event.relatedTarget);
+		if (!button || !button.length) return;
 		var field_id = button.data('field_id');
-		var modal = $(this);
-	$.ajax({
-		url : main_url+"roles/read_role",
-		type: "GET",
-		data: 'jd=1&data=role&field_id='+field_id,
-		success: function (response) {
-			if(response) {
-				$("#ajax_modal").html(response);
+		var plain_id = button.data('role-id-plain') || button.attr('data-role-id-plain');
+		if (!field_id && !plain_id) return;
+		
+		$("#ajax_modal").html('<div class="text-center p-4"><div class="spinner-border text-primary"></div><p class="mt-2">Memuat...</p></div>');
+		
+		var sendData = 'jd=1&data=role';
+		if (field_id) sendData += '&field_id=' + encodeURIComponent(field_id);
+		if (plain_id) sendData += '&role_id_plain=' + encodeURIComponent(plain_id);
+		
+		$.ajax({
+			url : main_url+"roles/read_role",
+			type: "GET",
+			data: sendData,
+			success: function (response) {
+				if(response) {
+					$("#ajax_modal").html(response);
+				}
 			}
-		}
 		});
 	});
 	

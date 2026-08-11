@@ -933,15 +933,24 @@
     }
 
     // ========================================================
-    // [NEW] FIX FOR BLACK SCREEN (AJAX CHECKBOX)
+    // [NEW] FIX FOR DOUBLE CLICK / DEBOUNCE (0.5s JEDA)
     // ========================================================
-    $('.todo-checkbox').on('change', function(e) {
+    $(document).on('change', '.todo-checkbox', function(e) {
       e.preventDefault();
 
       var checkbox = $(this);
       var form = checkbox.closest('form');
       var url = form.attr('action');
       var label = checkbox.closest('label');
+
+      // Prevent rapid double clicks within 0.5s (500ms)
+      if (checkbox.data('processing') || checkbox.is(':disabled')) {
+        return false;
+      }
+
+      // Lock checkbox & label for 0.5s
+      checkbox.data('processing', true).prop('disabled', true);
+      label.css('pointer-events', 'none');
 
       // Visual update immediately (feels faster)
       if (checkbox.is(':checked')) {
@@ -958,7 +967,7 @@
         success: function(response) {
           if (response.success) {
             toastr.success(response.message);
-            // Optional: Reload gently if you need to update counts/stats
+            // Reload gently after 0.5s
             setTimeout(function() {
               location.reload();
             }, 500);
@@ -966,11 +975,29 @@
             toastr.error(response.message || "Error updating task");
             // Revert checkbox if failed
             checkbox.prop('checked', !checkbox.is(':checked'));
+            if (checkbox.is(':checked')) {
+              label.addClass('done-task');
+            } else {
+              label.removeClass('done-task');
+            }
+            setTimeout(function() {
+              checkbox.data('processing', false).prop('disabled', false);
+              label.css('pointer-events', 'auto');
+            }, 500);
           }
         },
         error: function() {
           toastr.error("An error occurred");
           checkbox.prop('checked', !checkbox.is(':checked'));
+          if (checkbox.is(':checked')) {
+            label.addClass('done-task');
+          } else {
+            label.removeClass('done-task');
+          }
+          setTimeout(function() {
+            checkbox.data('processing', false).prop('disabled', false);
+            label.css('pointer-events', 'auto');
+          }, 500);
         }
       });
     });

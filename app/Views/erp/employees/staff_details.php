@@ -111,13 +111,17 @@ if ($db->tableExists('ci_rentals')) {
     
     $total_deliveries_count = count($courier_deliveries);
 
-    foreach ($courier_deliveries as $del) {
+    foreach ($courier_deliveries as &$del) {
         $date_str = !empty($del['created_at']) ? $del['created_at'] : (!empty($del['rental_date']) ? $del['rental_date'] : (!empty($del['start_date']) ? $del['start_date'] : ''));
         $m_key = !empty($date_str) ? date('Y-m', strtotime($date_str)) : 'Lainnya';
         $m_label = !empty($date_str) ? date('F Y', strtotime($date_str)) : 'Lainnya';
 
+        $del['computed_ongkir'] = floatval($del['biaya_kirim'] ?? $del['ongkir'] ?? $del['shipping_amount'] ?? $del['shipping_cost'] ?? 0);
+        $del['month_key'] = $m_key;
+
         if (!isset($monthly_delivery_summary[$m_key])) {
             $monthly_delivery_summary[$m_key] = [
+                'key'          => $m_key,
                 'label'        => $m_label,
                 'count'        => 0,
                 'total_ongkir' => 0
@@ -125,8 +129,9 @@ if ($db->tableExists('ci_rentals')) {
         }
 
         $monthly_delivery_summary[$m_key]['count']++;
-        $monthly_delivery_summary[$m_key]['total_ongkir'] += floatval($del['ongkir'] ?? 0);
+        $monthly_delivery_summary[$m_key]['total_ongkir'] += $del['computed_ongkir'];
     }
+    unset($del);
 }
 ?>
 <?php if ($result['is_active'] == '0'): $_status = '<span class="badge badge-light-danger">' . lang('Main.xin_employees_inactive') . '</span>';
@@ -850,7 +855,7 @@ if ($_pfp_bad) {
                             <th><?= lang('Invoices.xin_amount'); ?></th>
                             <th><?= lang('Employees.xin_salary_commission_options'); ?></th>
                             <th><?= lang('Employees.xin_amount_option'); ?></th>
-                            <th><?= lang('Employees.xin_award_month_year'); ?></th>
+                            <th>Tanggal Komisi</th>
                           </tr>
                         </thead>
                       </table>
@@ -905,9 +910,9 @@ if ($_pfp_bad) {
                       <div class="col-md-4">
                         <div class="form-group">
                           <label for="month_year">
-                            <?= lang('Employees.xin_award_month_year'); ?> (Bulan/Tahun)
+                            Tanggal Komisi <span class="text-danger">*</span>
                           </label>
-                          <input class="form-control hr_month_year" placeholder="<?= lang('Employees.xin_award_month_year'); ?>" name="month_year" type="text" value="<?= date('Y-m'); ?>">
+                          <input class="form-control hr_date" placeholder="Tanggal Komisi" name="month_year" type="date" value="<?= date('Y-m-d'); ?>">
                         </div>
                       </div>
                       <div class="col-md-4">
@@ -1280,15 +1285,33 @@ if ($_pfp_bad) {
                   <div class="card-body">
                     <h5 class="mt-1 mb-3 pb-3 border-bottom d-flex justify-content-between align-items-center flex-wrap gap-2">
                       <span class="font-weight-bold text-dark"><i class="feather icon-truck text-primary mr-2"></i> Rekapitulasi Pengiriman Laptop (Rent Plan)</span>
-                      <span class="badge badge-light-primary px-3 py-2 font-weight-bold" style="font-size:12px;">Total: <?= $total_deliveries_count ?> Pengiriman</span>
+                      <span class="badge badge-light-primary px-3 py-2 font-weight-bold" style="font-size:12px;" id="courier_total_badge">Total: <?= $total_deliveries_count ?> Pengiriman</span>
                     </h5>
+
+                    <!-- Tab Filter Per Bulan -->
+                    <div class="mb-3">
+                      <ul class="nav nav-pills nav-sm" id="courier_month_pills_list" role="tablist">
+                        <li class="nav-item">
+                          <a class="nav-link active font-weight-bold btn-courier-month-tab" href="#!" data-month="">
+                            <i class="feather icon-calendar mr-1"></i> Semua Bulan
+                          </a>
+                        </li>
+                        <?php foreach ($monthly_delivery_summary as $mKey => $mSummary): ?>
+                          <li class="nav-item">
+                            <a class="nav-link font-weight-bold btn-courier-month-tab" href="#!" data-month="<?= esc($mKey) ?>">
+                              <?= esc($mSummary['label']) ?> (<?= $mSummary['count'] ?>)
+                            </a>
+                          </li>
+                        <?php endforeach; ?>
+                      </ul>
+                    </div>
 
                     <!-- Monthly Summary Cards -->
                     <h6 class="font-weight-bold text-dark mb-2"><i class="feather icon-calendar mr-1 text-info"></i> Akumulasi Pengiriman Per Bulan</h6>
-                    <div class="row mb-3">
+                    <div class="row mb-3" id="courier_monthly_cards_container">
                       <?php foreach ($monthly_delivery_summary as $mKey => $mSummary): ?>
-                        <div class="col-md-4 col-sm-6 mb-2">
-                          <div class="p-3 bg-light rounded border">
+                        <div class="col-md-4 col-sm-6 mb-2 courier-summary-card-item" data-month="<?= esc($mKey) ?>">
+                          <div class="p-3 bg-light rounded border shadow-sm">
                             <div class="text-xs text-muted font-weight-bold text-uppercase"><?= esc($mSummary['label']) ?></div>
                             <div class="h5 font-weight-bold text-primary mb-1 mt-1"><?= $mSummary['count'] ?>x <small style="font-size:12px;" class="text-dark">Pengiriman</small></div>
                             <div class="text-xs text-success font-weight-bold">
@@ -1306,7 +1329,6 @@ if ($_pfp_bad) {
                         <thead class="bg-light">
                           <tr>
                             <th style="width: 5%; text-align: center;">No</th>
-                            <th>No Nota / Kode Rental</th>
                             <th>Penyewa / Client</th>
                             <th style="text-align: center;">Tanggal Kirim</th>
                             <th style="text-align: right;">Ongkos Kirim</th>
@@ -1314,14 +1336,15 @@ if ($_pfp_bad) {
                             <?php if ($user_info['user_type'] == 'company' || $user_info['user_type'] == 'super_user' || $user_info['user_type'] != 'staff'): ?>
                             <th style="text-align: center; width:70px;">Aksi</th>
                             <?php endif; ?>
+                          </tr>
                         </thead>
                         <tbody>
-                          <?php $no = 1; foreach ($courier_deliveries as $del): ?>
-                            <tr id="courier-row-<?= $del['rental_id'] ?>">
-                              <td class="text-center font-weight-bold"><?= $no++ ?></td>
-                              <td>
-                                <strong><?= esc($del['rental_code'] ?? ('#RENT-' . $del['rental_id'])) ?></strong>
-                              </td>
+                          <?php $no = 1; foreach ($courier_deliveries as $del): 
+                            $ongkirVal = $del['computed_ongkir'] ?? 0;
+                            $mKey = $del['month_key'] ?? '';
+                          ?>
+                            <tr id="courier-row-<?= $del['rental_id'] ?>" class="courier-table-row" data-month="<?= esc($mKey) ?>">
+                              <td class="text-center font-weight-bold courier-no-col"><?= $no++ ?></td>
                               <td><?= esc($del['client_name'] ?? $del['nama_penyewa'] ?? '-') ?></td>
                               <td class="text-center">
                                 <?php 
@@ -1330,7 +1353,7 @@ if ($_pfp_bad) {
                                 ?>
                               </td>
                               <td class="text-right font-weight-bold text-success">
-                                Rp <?= number_format(floatval($del['ongkir'] ?? 0), 0, ',', '.') ?>
+                                Rp <?= number_format($ongkirVal, 0, ',', '.') ?>
                               </td>
                               <td class="text-center">
                                 <?php 
@@ -1386,7 +1409,44 @@ if ($_pfp_bad) {
                 (function() {
                   var pendingDeleteId = null;
 
+                  // Month tab filter click handler
                   document.addEventListener('click', function(e) {
+                    var monthBtn = e.target.closest('.btn-courier-month-tab');
+                    if (monthBtn) {
+                      e.preventDefault();
+                      document.querySelectorAll('.btn-courier-month-tab').forEach(function(b) { b.classList.remove('active'); });
+                      monthBtn.classList.add('active');
+
+                      var selectedMonth = monthBtn.getAttribute('data-month');
+                      var totalVisible = 0;
+                      var rowNo = 1;
+
+                      document.querySelectorAll('.courier-table-row').forEach(function(row) {
+                        var rowMonth = row.getAttribute('data-month');
+                        if (selectedMonth === '' || rowMonth === selectedMonth) {
+                          row.style.display = '';
+                          var noCol = row.querySelector('.courier-no-col');
+                          if (noCol) noCol.textContent = rowNo++;
+                          totalVisible++;
+                        } else {
+                          row.style.display = 'none';
+                        }
+                      });
+
+                      document.querySelectorAll('.courier-summary-card-item').forEach(function(card) {
+                        var cardMonth = card.getAttribute('data-month');
+                        if (selectedMonth === '' || cardMonth === selectedMonth) {
+                          card.style.display = '';
+                        } else {
+                          card.style.display = 'none';
+                        }
+                      });
+
+                      var badge = document.getElementById('courier_total_badge');
+                      if (badge) badge.textContent = 'Total: ' + totalVisible + ' Pengiriman';
+                      return;
+                    }
+
                     var btn = e.target.closest('.btn-delete-courier');
                     if (!btn) return;
                     pendingDeleteId = btn.dataset.id;

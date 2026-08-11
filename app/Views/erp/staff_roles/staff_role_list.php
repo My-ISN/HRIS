@@ -361,33 +361,7 @@ $get_animate = '';
   });
 })();
 
-// ── EDIT ROLE MODAL ──────────────────────────────────────────────────────────
-$(document).on('click', '[data-target=".edit-modal-data"]', function() {
-  var fieldId   = $(this).data('field_id');
-  var plainId   = $(this).data('role-id-plain');
-  if (!fieldId && !plainId) { console.error('role id kosong'); return; }
 
-  $('#ajax_modal').html('<div class="text-center p-4"><div class="spinner-border text-primary"></div><p class="mt-2">Memuat...</p></div>');
-  $('.edit-modal-data').modal('show');
-
-  var url = '<?= site_url("erp/roles/read_role") ?>?data=role&field_id=' + encodeURIComponent(fieldId);
-  if (plainId) url += '&role_id_plain=' + encodeURIComponent(plainId);
-  console.log('[edit role] URL:', url);
-
-  $.ajax({
-    url: url,
-    type: 'GET',
-    success: function(html) {
-      console.log('[edit role] Success, length:', html.length);
-      $('#ajax_modal').html(html);
-    },
-    error: function(xhr, status, err) {
-      console.error('[edit role] Error:', xhr.status, xhr.responseText.substring(0,300));
-      $('#ajax_modal').html('<div class="alert alert-danger m-3">Error ' + xhr.status + ': ' + err + '<br><small>' + xhr.responseText.substring(0,200) + '</small></div>');
-    }
-  });
-});
-</script>
 
 <script>
 // ── PREVIEW ROLE ─────────────────────────────────────────────────────────────
