@@ -1323,9 +1323,22 @@ $routes->group('mobileapi', ['filter' => 'mobile_maintenance'], function ($route
 	$routes->post('verify_laptop_barcode', 'MobileApi::verify_laptop_barcode');
 	$routes->post('create_laptop_unit_from_scan', 'MobileApi::create_laptop_unit_from_scan');
 
-	// Telemetry Tracking
-	$routes->post('track_session', 'MobileApi::track_session');
-	$routes->post('track_events_batch', 'MobileApi::track_events_batch');
+	// CRM Mobile Endpoints
+	$routes->match(['get', 'post'], 'get_crm_categories', 'MobileApi::get_crm_categories');
+	$routes->match(['get', 'post'], 'get_crm_leads', 'MobileApi::get_crm_leads');
+	$routes->match(['get', 'post'], 'get_crm_lead_detail', 'MobileApi::get_crm_lead_detail');
+	$routes->post('save_crm_lead', 'MobileApi::save_crm_lead');
+	$routes->post('delete_crm_lead', 'MobileApi::delete_crm_lead');
+	$routes->post('add_crm_lead_followup', 'MobileApi::add_crm_lead_followup');
+	$routes->match(['get', 'post'], 'get_crm_customers', 'MobileApi::get_crm_customers');
+	$routes->match(['get', 'post'], 'get_crm_customer_detail', 'MobileApi::get_crm_customer_detail');
+	$routes->post('save_crm_customer', 'MobileApi::save_crm_customer');
+	$routes->post('delete_crm_customer', 'MobileApi::delete_crm_customer');
+	$routes->post('add_crm_customer_followup', 'MobileApi::add_crm_customer_followup');
+	$routes->match(['get', 'post'], 'get_crm_competitors', 'MobileApi::get_crm_competitors');
+	$routes->match(['get', 'post'], 'get_crm_competitor_detail', 'MobileApi::get_crm_competitor_detail');
+	$routes->post('save_crm_competitor', 'MobileApi::save_crm_competitor');
+	$routes->post('delete_crm_competitor', 'MobileApi::delete_crm_competitor');
 }); // ── END OF MOBILE API ROUTES ──────────────────────────────────────────────────
 
 // CRM Customers Routes

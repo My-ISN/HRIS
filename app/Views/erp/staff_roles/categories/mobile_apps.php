@@ -612,6 +612,46 @@ $p = $role_class_prefix ?? 'role-checkbox';
 						},
 					]
 				},
+				// CRM Mobile
+				{
+					id: "m_crm_0",
+					class: "<?= $p ?> custom-control-input input-light-primary",
+					text: "CRM (Leads, Customer, Kompetitor)",
+					value: "mobile_crm_enable", check: "<?= get_role_check("mobile_crm_enable", $role_resources_ids) ?>",
+					
+					items: [
+						{
+							id: "m_crm_1",
+							class: "<?= $p ?> custom-control-input input-light-primary",
+							text: "Enable Module",
+							value: "mobile_crm_enable", check: "<?= get_role_check("mobile_crm_enable", $role_resources_ids) ?>",
+						},
+						{
+							id: "m_crm_2",
+							class: "<?= $p ?> custom-control-input input-light-primary",
+							text: "View",
+							value: "mobile_crm_view", check: "<?= get_role_check("mobile_crm_view", $role_resources_ids) ?>",
+						},
+						{
+							id: "m_crm_3",
+							class: "<?= $p ?> custom-control-input input-light-primary",
+							text: "Tambah",
+							value: "mobile_crm_add", check: "<?= get_role_check("mobile_crm_add", $role_resources_ids) ?>",
+						},
+						{
+							id: "m_crm_4",
+							class: "<?= $p ?> custom-control-input input-light-primary",
+							text: "Edit",
+							value: "mobile_crm_edit", check: "<?= get_role_check("mobile_crm_edit", $role_resources_ids) ?>",
+						},
+						{
+							id: "m_crm_5",
+							class: "<?= $p ?> custom-control-input input-light-primary",
+							text: "Hapus",
+							value: "mobile_crm_delete", check: "<?= get_role_check("mobile_crm_delete", $role_resources_ids) ?>",
+						},
+					]
+				},
 				//Mobile Apps -> Terima Laptop
 				{
 					id: "",
