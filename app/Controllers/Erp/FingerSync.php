@@ -66,16 +66,25 @@ class FingerSync extends BaseController
         }
         $datetime_full = $tanggal . ' ' . $jam;
 
-        if ($status === 'masuk' || $status === 'terlambat') {
+        $isBeforeTen = ($jam < '10:00:00');
+
+        if ($status === 'masuk' || $status === 'terlambat' || $isBeforeTen) {
             $att_status = ($status === 'terlambat') ? 'late' : 'present';
 
             $existing = $db->query(
-                "SELECT time_attendance_id FROM ci_timesheet WHERE employee_id = ? AND attendance_date = ? LIMIT 1",
+                "SELECT time_attendance_id, clock_in FROM ci_timesheet WHERE employee_id = ? AND attendance_date = ? LIMIT 1",
                 [$employee_id, $tanggal]
             )->getRow();
 
             if ($existing) {
-                return $this->response->setJSON(['status' => 'skip', 'message' => "clock_in sudah ada untuk $tanggal"]);
+                if (empty($existing->clock_in) || $existing->clock_in == '0000-00-00 00:00:00') {
+                    $db->table('ci_timesheet')->where('time_attendance_id', $existing->time_attendance_id)->update([
+                        'clock_in'          => $datetime_full,
+                        'attendance_status' => $att_status,
+                    ]);
+                    return $this->response->setJSON(['status' => 'updated', 'message' => "clock_in $tanggal $jam berhasil disimpan", 'employee_id' => $employee_id]);
+                }
+                return $this->response->setJSON(['status' => 'skip', 'message' => "clock_in sudah ada untuk $tanggal (di bawah jam 10 tetap absen masuk)"]);
             }
 
             $db->table('ci_timesheet')->insert([
@@ -132,7 +141,7 @@ class FingerSync extends BaseController
                         'clock_in_out'         => 'in-out',
                         'total_work'           => $totalWork,
                     ]);
-                auto_check_overtime_from_attendance($employeeId, $tanggal, $existing->clock_in, $datetime_full);
+                auto_check_overtime_from_attendance($employee_id, $tanggal, $existing->clock_in, $datetime_full);
 
                 return $this->response->setJSON([
                     'status'     => 'updated',

@@ -150,14 +150,8 @@ if (!empty($session_lang)) {
     $flg_icn = '<img src="' . base_url() . '/uploads/languages_flag/gb.gif">';
 }
 
-// Background color option
-if ($user['user_type'] == 'super_user') {
-    $bg_option = 'bg-dark';
-} else if ($user['user_type'] == 'company' || $user['user_type'] == 'customer') {
-    $bg_option = $xin_com_system['header_background'] == '' ? 'bg-dark' : $xin_com_system['header_background'];
-} else {
-    $bg_option = 'bg-dark';
-}
+// Background color option (konsisten bg-dark untuk semua role)
+$bg_option = 'bg-dark';
 
 // Setup modules
 $setup_modules = unserialize($xin_com_system['setup_modules']);
@@ -564,17 +558,17 @@ $setup_modules = unserialize($xin_com_system['setup_modules']);
                 <?php 
                 $is_superadmin_notif = false;
                 if (isset($user)) {
-                    if ($user['user_type'] === 'super_user') {
+                    if ($user['user_type'] === 'super_user' || $user['user_type'] === 'company' || $user['user_type'] === 'superadmin') {
                         $is_superadmin_notif = true;
                     } else if ($user['user_type'] === 'staff') {
                         $db = \Config\Database::connect();
                         $role = $db->table('ci_staff_roles')->where('role_id', $user['user_role_id'])->get()->getRow();
-                        if ($role && strtolower($role->role_name) === 'super admin') {
+                        if ($role && (strtolower($role->role_name) === 'super admin' || in_array('notif', staff_role_resource()))) {
                             $is_superadmin_notif = true;
                         }
                     }
                 }
-                if (in_array('notif', staff_role_resource()) || $is_superadmin_notif) { ?>
+                if (in_array('notif', staff_role_resource()) || $is_superadmin_notif || $user['user_type'] === 'company' || $user['user_type'] === 'super_user' || $user['user_type'] === 'superadmin') { ?>
                     <li class="pc-h-item dropdown">
                         <a class="pc-head-link arrow-none mr-0 position-relative dropdown-toggle"
                             href="#"

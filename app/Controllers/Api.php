@@ -86,6 +86,8 @@ class Api extends ResourceController
         // 2. Check if they already scanned today
         $cek_absensi = $db->table('ci_timesheet')->where(['employee_id' => $employee_id, 'attendance_date' => $hari_ini])->get()->getRowArray();
 
+        $jam_scan = date("H:i:s", strtotime($waktu_full));
+
         if (!$cek_absensi) {
             // --- CLOCK IN ---
             $data = [
@@ -101,7 +103,18 @@ class Api extends ResourceController
 
             return $this->respond(['status' => true, 'message' => 'Berhasil Absen Masuk: ' . $nama], 200);
         } else {
-            // --- CLOCK OUT ---
+            // Di bawah jam 10:00 tetap dihitung Absen Masuk (tidak dijadikan Pulang / Istirahat)
+            if ($jam_scan < '10:00:00') {
+                if (empty($cek_absensi['clock_in']) || $cek_absensi['clock_in'] == '0000-00-00 00:00:00') {
+                    $db->table('ci_timesheet')->where('time_attendance_id', $cek_absensi['time_attendance_id'])->update([
+                        'clock_in' => $waktu_full,
+                    ]);
+                    return $this->respond(['status' => true, 'message' => 'Berhasil Absen Masuk: ' . $nama], 200);
+                }
+                return $this->respond(['status' => true, 'message' => 'Sudah tercatat Absen Masuk: ' . $nama . ' (' . date('H:i', strtotime($cek_absensi['clock_in'])) . ')'], 200);
+            }
+
+            // --- SETELAH JAM 10:00 -> CLOCK OUT ---
             if (empty($cek_absensi['clock_out']) || $cek_absensi['clock_out'] == '0000-00-00 00:00:00') {
 
                 $cin  = date_create($cek_absensi['clock_in']);
@@ -117,7 +130,21 @@ class Api extends ResourceController
 
                 return $this->respond(['status' => true, 'message' => 'Berhasil Absen Pulang: ' . $nama], 200);
             } else {
-                // Already clocked in and out
+                // Update clock out jika waktu baru lebih besar
+                if ($waktu_full > $cek_absensi['clock_out']) {
+                    $cin  = date_create($cek_absensi['clock_in']);
+                    $cout = date_create($waktu_full);
+                    $interval = date_diff($cin, $cout);
+                    $total_work = $interval->format('%h:%i');
+
+                    $db->table('ci_timesheet')->where('time_attendance_id', $cek_absensi['time_attendance_id'])->update([
+                        'clock_out'  => $waktu_full,
+                        'total_work' => $total_work
+                    ]);
+                    auto_check_overtime_from_attendance($employee_id, $hari_ini, $cek_absensi['clock_in'], $waktu_full);
+
+                    return $this->respond(['status' => true, 'message' => 'Absen Pulang diperbarui: ' . $nama], 200);
+                }
                 return $this->respond(['status' => false, 'message' => $nama . ' sudah absen Masuk & Pulang hari ini.'], 200);
             }
         }

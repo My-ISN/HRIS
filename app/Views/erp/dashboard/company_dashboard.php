@@ -268,91 +268,97 @@ foreach ($income_categories as $idx => $cat) {
     }
 })();
 </script>
-<div class="row mb-3">
+<div class="row mb-2">
   <div class="col-12 text-right text-md-right">
     <button id="toggleMoneyBtn"
       title="<?= lang('Dashboard.dashboard_show_hide_amount'); ?>"
-      style="width:36px;height:36px;padding:0;border-radius:50%;border:1.5px solid #dee2e6;background:transparent;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;transition:all .2s;color:#6c757d"
+      style="width:32px;height:32px;padding:0;border-radius:50%;border:1.5px solid #dee2e6;background:transparent;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;transition:all .2s;color:#6c757d"
       onmouseover="this.style.background='#f8f9fa';this.style.borderColor='#adb5bd'"
       onmouseout="this.style.background='transparent';this.style.borderColor='#dee2e6'">
-      <i class="fas fa-eye-slash" style="font-size:15px"></i>
+      <i class="fas fa-eye-slash" style="font-size:13px"></i>
     </button>
-</div>
+  </div>
 </div>
 
-<div class="row">
-  <div class="col-sm-6">
-    <div class="card prod-p-card bg-primary background-pattern-white">
-      <div class="card-body">
-        <div class="row align-items-center m-b-0">
-          <div class="col">
-            <h6 class="m-b-5 text-white"><?= lang('Dashboard.dashboard_net_profit_monthly'); ?></h6>
-            <h3 class="m-b-0 text-white toggle-money" data-original="<?= number_to_currency($monthlyNetIncome, $currency, null, 0); ?>">
+<div class="row mb-1">
+  <!-- Net Profit (Monthly) -->
+  <div class="col-xl-3 col-lg-3 col-md-6 col-sm-6 col-12 mb-3">
+    <div class="card border shadow-none h-100 mb-0" style="border-radius: 10px; border-color: #e2e8f0 !important; background: #ffffff;">
+      <div class="card-body py-3 px-3">
+        <div class="d-flex align-items-center justify-content-between">
+          <div>
+            <div class="text-muted font-weight-bold mb-1" style="font-size: 11px; text-transform: uppercase; letter-spacing: 0.5px; color: #64748b;">
+              <?= lang('Dashboard.dashboard_net_profit_monthly'); ?>
+            </div>
+            <h4 class="mb-0 font-weight-bold toggle-money" style="font-size: 1.15rem; color: #1e293b;" data-original="<?= number_to_currency($monthlyNetIncome, $currency, null, 0); ?>">
               <?= number_to_currency($monthlyNetIncome, $currency, null, 0); ?>
-            </h3>
+            </h4>
           </div>
-          <div class="col-auto">
-            <i class="fas fa-chart-line text-white"></i>
+          <div style="width: 38px; height: 38px; border-radius: 8px; background: #f8fafc; border: 1px solid #edf2f7; display: flex; align-items: center; justify-content: center; color: #64748b; font-size: 16px;">
+            <i class="feather icon-trending-up"></i>
           </div>
         </div>
       </div>
     </div>
   </div>
 
-  <div class="col-sm-6">
-    <div class="card prod-p-card bg-success background-pattern-white">
-      <div class="card-body">
-        <div class="row align-items-center m-b-0">
-          <div class="col">
-            <h6 class="m-b-5 text-white"><?= lang('Dashboard.dashboard_net_profit_yearly'); ?></h6>
-            <h3 class="m-b-0 text-white toggle-money" data-original="<?= number_to_currency($year_total_profit, $currency, null, 0); ?>">
+  <!-- Net Profit (Yearly) -->
+  <div class="col-xl-3 col-lg-3 col-md-6 col-sm-6 col-12 mb-3">
+    <div class="card border shadow-none h-100 mb-0" style="border-radius: 10px; border-color: #e2e8f0 !important; background: #ffffff;">
+      <div class="card-body py-3 px-3">
+        <div class="d-flex align-items-center justify-content-between">
+          <div>
+            <div class="text-muted font-weight-bold mb-1" style="font-size: 11px; text-transform: uppercase; letter-spacing: 0.5px; color: #64748b;">
+              <?= lang('Dashboard.dashboard_net_profit_yearly'); ?>
+            </div>
+            <h4 class="mb-0 font-weight-bold toggle-money" style="font-size: 1.15rem; color: #1e293b;" data-original="<?= number_to_currency($year_total_profit, $currency, null, 0); ?>">
               <?= number_to_currency($year_total_profit, $currency, null, 0); ?>
-            </h3>
+            </h4>
           </div>
-          <div class="col-auto">
-            <i class="fas fa-money-bill-wave text-white"></i>
+          <div style="width: 38px; height: 38px; border-radius: 8px; background: #f8fafc; border: 1px solid #edf2f7; display: flex; align-items: center; justify-content: center; color: #64748b; font-size: 16px;">
+            <i class="feather icon-award"></i>
           </div>
         </div>
       </div>
     </div>
   </div>
-</div>
 
-<div class="row">
-  <div class="col-sm-6">
-    <div class="card prod-p-card bg-primary background-pattern-white">
-      <div class="card-body">
-        <div class="row align-items-center m-b-0">
-          <div class="col">
-            <h6 class="m-b-5 text-white">
+  <!-- Total Expense (Monthly) -->
+  <div class="col-xl-3 col-lg-3 col-md-6 col-sm-6 col-12 mb-3">
+    <div class="card border shadow-none h-100 mb-0" style="border-radius: 10px; border-color: #e2e8f0 !important; background: #ffffff;">
+      <div class="card-body py-3 px-3">
+        <div class="d-flex align-items-center justify-content-between">
+          <div>
+            <div class="text-muted font-weight-bold mb-1" style="font-size: 11px; text-transform: uppercase; letter-spacing: 0.5px; color: #64748b;">
               <?= lang('Finance.xin_total_expense'); ?> (Monthly)
-            </h6>
-            <h3 class="m-b-0 text-white toggle-money" data-original="<?= number_to_currency($monthlyExpense, $currency, null, 0); ?>">
+            </div>
+            <h4 class="mb-0 font-weight-bold toggle-money" style="font-size: 1.15rem; color: #1e293b;" data-original="<?= number_to_currency($monthlyExpense, $currency, null, 0); ?>">
               <?= number_to_currency($monthlyExpense, $currency, null, 0); ?>
-            </h3>
+            </h4>
           </div>
-          <div class="col-auto">
-            <i class="fas fa-database text-white"></i>
+          <div style="width: 38px; height: 38px; border-radius: 8px; background: #f8fafc; border: 1px solid #edf2f7; display: flex; align-items: center; justify-content: center; color: #64748b; font-size: 16px;">
+            <i class="feather icon-file-text"></i>
           </div>
         </div>
       </div>
     </div>
   </div>
 
-  <div class="col-sm-6">
-    <div class="card prod-p-card bg-primary background-pattern-white">
-      <div class="card-body">
-        <div class="row align-items-center m-b-0">
-          <div class="col">
-            <h6 class="m-b-5 text-white">
+  <!-- Total Deposit (Monthly) -->
+  <div class="col-xl-3 col-lg-3 col-md-6 col-sm-6 col-12 mb-3">
+    <div class="card border shadow-none h-100 mb-0" style="border-radius: 10px; border-color: #e2e8f0 !important; background: #ffffff;">
+      <div class="card-body py-3 px-3">
+        <div class="d-flex align-items-center justify-content-between">
+          <div>
+            <div class="text-muted font-weight-bold mb-1" style="font-size: 11px; text-transform: uppercase; letter-spacing: 0.5px; color: #64748b;">
               <?= lang('Dashboard.xin_total_deposit'); ?> (Monthly)
-            </h6>
-            <h3 class="m-b-0 text-white toggle-money" data-original="<?= number_to_currency($monthlyDeposit, $currency, null, 0); ?>">
+            </div>
+            <h4 class="mb-0 font-weight-bold toggle-money" style="font-size: 1.15rem; color: #1e293b;" data-original="<?= number_to_currency($monthlyDeposit, $currency, null, 0); ?>">
               <?= number_to_currency($monthlyDeposit, $currency, null, 0); ?>
-            </h3>
+            </h4>
           </div>
-          <div class="col-auto">
-            <i class="fas fa-database text-white"></i>
+          <div style="width: 38px; height: 38px; border-radius: 8px; background: #f8fafc; border: 1px solid #edf2f7; display: flex; align-items: center; justify-content: center; color: #64748b; font-size: 16px;">
+            <i class="feather icon-download"></i>
           </div>
         </div>
       </div>

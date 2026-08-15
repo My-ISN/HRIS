@@ -203,13 +203,15 @@ class Adms extends BaseController
             try {
                 // Cek apakah sudah ada record untuk tanggal ini
                 $existing = $this->db->query(
-                    "SELECT time_attendance_id, clock_in, clock_out FROM ci_timesheet 
+                    "SELECT time_attendance_id, clock_in, clock_out, break_out, break_in FROM ci_timesheet 
                      WHERE employee_id = ? AND attendance_date = ? LIMIT 1",
                     [$employeeId, $tanggal]
                 )->getRow();
 
+                $isBeforeTen = ($jam < '10:00:00');
+
                 if (!$existing) {
-                    // Insert clock_in baru
+                    // Record belum ada -> Insert clock_in baru
                     $this->db->table('ci_timesheet')->insert([
                         'employee_id'          => $employeeId,
                         'company_id'           => $companyId,
@@ -225,28 +227,104 @@ class Adms extends BaseController
                     $inserted++;
                     log_message('info', "[ADMS] INSERT clock_in PIN=$pin employee=$employeeId tanggal=$tanggal jam=$jam");
                 } else {
-                    // Update clock_out jika sudah ada clock_in dan jam tap lebih besar
                     $existingClockIn = $existing->clock_in;
-                    if (!empty($existingClockIn) && $datetime > $existingClockIn) {
-                        // Hanya update jika jam lebih baru dari yang ada
-                        $existingClockOut = $existing->clock_out;
-                        if (empty($existingClockOut) || $datetime > $existingClockOut) {
+
+                    // JIKA TAP DI BAWAH JAM 10:00
+                    // Walaupun tap 2x / 10x (misal jam 09:00 dan 09:01), tetap dihitung sebagai Absen Masuk
+                    // dan TIDAK BOLEH masuk ke clock_out atau break_out (istirahat)
+                    if ($isBeforeTen) {
+                        if (empty($existingClockIn) || $existingClockIn == '0000-00-00 00:00:00') {
                             $this->db->table('ci_timesheet')
                                 ->where('time_attendance_id', $existing->time_attendance_id)
                                 ->update([
-                                    'clock_out'            => $datetime,
-                                    'clock_out_ip_address' => 'fingerprint-adms',
-                                    'clock_in_out'         => 'out',
-                                    'updated_at'           => date('Y-m-d H:i:s'),
+                                    'clock_in'            => $datetime,
+                                    'clock_in_ip_address' => 'fingerprint-adms',
+                                    'clock_in_out'        => 'in',
+                                    'updated_at'          => date('Y-m-d H:i:s'),
                                 ]);
-                            auto_check_overtime_from_attendance($employeeId, $tanggal, $existingClockIn, $datetime);
                             $inserted++;
-                            log_message('info', "[ADMS] UPDATE clock_out PIN=$pin employee=$employeeId tanggal=$tanggal jam=$jam");
+                            log_message('info', "[ADMS] UPDATE clock_in (sebelum jam 10) PIN=$pin employee=$employeeId tanggal=$tanggal jam=$jam");
+                        } else {
+                            // Sudah ada clock_in sebelumnya, pertahankan clock_in awal dan abaikan tap duplikat
+                            $skipped++;
+                            log_message('info', "[ADMS] SKIP tap berulang sebelum jam 10 (tetap absen masuk) PIN=$pin employee=$employeeId tanggal=$tanggal jam=$jam");
+                        }
+                    } else {
+                        // SETELAH JAM 10:00 KE ATAS (jam >= 10:00:00)
+                        if (empty($existingClockIn) || $existingClockIn == '0000-00-00 00:00:00') {
+                            // Belum ada clock in hari ini, isi sebagai clock in masuk siang
+                            $this->db->table('ci_timesheet')
+                                ->where('time_attendance_id', $existing->time_attendance_id)
+                                ->update([
+                                    'clock_in'            => $datetime,
+                                    'clock_in_ip_address' => 'fingerprint-adms',
+                                    'clock_in_out'        => 'in',
+                                    'updated_at'          => date('Y-m-d H:i:s'),
+                                ]);
+                            $inserted++;
+                            log_message('info', "[ADMS] UPDATE clock_in (setelah jam 10) PIN=$pin employee=$employeeId tanggal=$tanggal jam=$jam");
+                        } elseif ($datetime > $existingClockIn) {
+                            if ($status === 2) {
+                                // Status 2 = Break Out (Mulai Istirahat)
+                                if (empty($existing->break_out)) {
+                                    $this->db->table('ci_timesheet')
+                                        ->where('time_attendance_id', $existing->time_attendance_id)
+                                        ->update([
+                                            'break_out'  => $datetime,
+                                            'updated_at' => date('Y-m-d H:i:s'),
+                                        ]);
+                                    $inserted++;
+                                    log_message('info', "[ADMS] UPDATE break_out PIN=$pin employee=$employeeId tanggal=$tanggal jam=$jam");
+                                } else {
+                                    $skipped++;
+                                }
+                            } elseif ($status === 3) {
+                                // Status 3 = Break In (Selesai Istirahat)
+                                if (!empty($existing->break_out) && empty($existing->break_in)) {
+                                    $breakOut = $existing->break_out;
+                                    $diff = strtotime($datetime) - strtotime($breakOut);
+                                    $totalRest = gmdate('H:i', max(0, $diff));
+
+                                    $this->db->table('ci_timesheet')
+                                        ->where('time_attendance_id', $existing->time_attendance_id)
+                                        ->update([
+                                            'break_in'   => $datetime,
+                                            'total_rest' => $totalRest,
+                                            'updated_at' => date('Y-m-d H:i:s'),
+                                        ]);
+                                    $inserted++;
+                                    log_message('info', "[ADMS] UPDATE break_in PIN=$pin employee=$employeeId tanggal=$tanggal jam=$jam total_rest=$totalRest");
+                                } else {
+                                    $skipped++;
+                                }
+                            } else {
+                                // Status 0/1 atau tap checkout normal
+                                $existingClockOut = $existing->clock_out;
+                                if (empty($existingClockOut) || $datetime > $existingClockOut) {
+                                    $cin  = date_create($existingClockIn);
+                                    $cout = date_create($datetime);
+                                    $interval = date_diff($cin, $cout);
+                                    $totalWork = $interval->format('%h:%i');
+
+                                    $this->db->table('ci_timesheet')
+                                        ->where('time_attendance_id', $existing->time_attendance_id)
+                                        ->update([
+                                            'clock_out'            => $datetime,
+                                            'clock_out_ip_address' => 'fingerprint-adms',
+                                            'clock_in_out'         => 'in-out',
+                                            'total_work'           => $totalWork,
+                                            'updated_at'           => date('Y-m-d H:i:s'),
+                                        ]);
+                                    auto_check_overtime_from_attendance($employeeId, $tanggal, $existingClockIn, $datetime);
+                                    $inserted++;
+                                    log_message('info', "[ADMS] UPDATE clock_out PIN=$pin employee=$employeeId tanggal=$tanggal jam=$jam total_work=$totalWork");
+                                } else {
+                                    $skipped++;
+                                }
+                            }
                         } else {
                             $skipped++;
                         }
-                    } else {
-                        $skipped++;
                     }
                 }
             } catch (\Throwable $e) {
