@@ -88,6 +88,15 @@ class CrmCompetitors extends BaseController {
             foreach ($queries as $q) {
                 $db->query($q);
             }
+
+            // Check and add missing columns if upgrading
+            $fields = $db->getFieldNames('ci_crm_competitors');
+            if (!in_array('youtube', $fields)) {
+                $db->query("ALTER TABLE `ci_crm_competitors` ADD COLUMN `youtube` VARCHAR(255) NULL DEFAULT NULL AFTER `linkedin`");
+            }
+            if (!in_array('other_links', $fields)) {
+                $db->query("ALTER TABLE `ci_crm_competitors` ADD COLUMN `other_links` VARCHAR(255) NULL DEFAULT NULL AFTER `other_marketplace`");
+            }
         } catch (\Throwable $e) {}
     }
 
@@ -321,9 +330,11 @@ class CrmCompetitors extends BaseController {
             'facebook'             => $this->request->getPost('facebook'),
             'tiktok'               => $this->request->getPost('tiktok'),
             'linkedin'             => $this->request->getPost('linkedin'),
+            'youtube'              => $this->request->getPost('youtube'),
             'shopee'               => $this->request->getPost('shopee'),
             'tokopedia'            => $this->request->getPost('tokopedia'),
             'other_marketplace'    => $this->request->getPost('other_marketplace'),
+            'other_links'          => $this->request->getPost('other_links'),
             'created_at'           => date('Y-m-d H:i:s'),
             'updated_at'           => date('Y-m-d H:i:s')
         ];
@@ -389,9 +400,11 @@ class CrmCompetitors extends BaseController {
             'facebook'             => $this->request->getPost('facebook'),
             'tiktok'               => $this->request->getPost('tiktok'),
             'linkedin'             => $this->request->getPost('linkedin'),
+            'youtube'              => $this->request->getPost('youtube'),
             'shopee'               => $this->request->getPost('shopee'),
             'tokopedia'            => $this->request->getPost('tokopedia'),
             'other_marketplace'    => $this->request->getPost('other_marketplace'),
+            'other_links'          => $this->request->getPost('other_links'),
             'updated_at'           => date('Y-m-d H:i:s')
         ];
 

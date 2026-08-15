@@ -260,22 +260,70 @@
                 </select>
               </div>
             </div>
-            <div class="col-md-4">
+            <div class="col-md-3">
               <div class="form-group">
-                <label class="font-weight-bold" style="font-size: 90%; color: #4e5d78;">Website</label>
+                <label class="font-weight-bold" style="font-size: 90%; color: #4e5d78;"><i class="feather icon-globe mr-1 text-primary"></i> Website</label>
                 <input type="url" name="website" placeholder="https://website.com" class="form-control">
               </div>
             </div>
-            <div class="col-md-4">
+            <div class="col-md-3">
               <div class="form-group">
-                <label class="font-weight-bold" style="font-size: 90%; color: #4e5d78;">WhatsApp</label>
+                <label class="font-weight-bold" style="font-size: 90%; color: #4e5d78;"><i class="feather icon-map-pin mr-1 text-danger"></i> Google Maps</label>
+                <input type="url" name="google_maps_url" placeholder="https://maps.google.com/..." class="form-control">
+              </div>
+            </div>
+            <div class="col-md-3">
+              <div class="form-group">
+                <label class="font-weight-bold" style="font-size: 90%; color: #4e5d78;"><i class="feather icon-message-circle mr-1 text-success"></i> WhatsApp</label>
                 <input type="text" name="whatsapp" placeholder="081234567890" class="form-control">
+              </div>
+            </div>
+            <div class="col-md-3">
+              <div class="form-group">
+                <label class="font-weight-bold" style="font-size: 90%; color: #4e5d78;"><i class="feather icon-camera mr-1 text-danger"></i> Instagram</label>
+                <input type="text" name="instagram" placeholder="https://instagram.com/akun" class="form-control">
+              </div>
+            </div>
+            <div class="col-md-3">
+              <div class="form-group">
+                <label class="font-weight-bold" style="font-size: 90%; color: #4e5d78;"><i class="feather icon-facebook mr-1 text-primary"></i> Facebook</label>
+                <input type="text" name="facebook" placeholder="https://facebook.com/halaman" class="form-control">
+              </div>
+            </div>
+            <div class="col-md-3">
+              <div class="form-group">
+                <label class="font-weight-bold" style="font-size: 90%; color: #4e5d78;"><i class="feather icon-music mr-1 text-dark"></i> TikTok</label>
+                <input type="text" name="tiktok" placeholder="https://tiktok.com/@akun" class="form-control">
+              </div>
+            </div>
+            <div class="col-md-3">
+              <div class="form-group">
+                <label class="font-weight-bold" style="font-size: 90%; color: #4e5d78;"><i class="feather icon-linkedin mr-1 text-info"></i> LinkedIn</label>
+                <input type="text" name="linkedin" placeholder="https://linkedin.com/in/..." class="form-control">
+              </div>
+            </div>
+            <div class="col-md-3">
+              <div class="form-group">
+                <label class="font-weight-bold" style="font-size: 90%; color: #4e5d78;"><i class="feather icon-video mr-1 text-danger"></i> YouTube</label>
+                <input type="text" name="youtube" placeholder="https://youtube.com/@channel" class="form-control">
               </div>
             </div>
             <div class="col-md-4">
               <div class="form-group">
-                <label class="font-weight-bold" style="font-size: 90%; color: #4e5d78;">Instagram URL</label>
-                <input type="url" name="instagram" placeholder="https://instagram.com/akun" class="form-control">
+                <label class="font-weight-bold" style="font-size: 90%; color: #4e5d78;"><i class="feather icon-shopping-bag mr-1 text-warning"></i> Shopee</label>
+                <input type="text" name="shopee" placeholder="https://shopee.co.id/toko" class="form-control">
+              </div>
+            </div>
+            <div class="col-md-4">
+              <div class="form-group">
+                <label class="font-weight-bold" style="font-size: 90%; color: #4e5d78;"><i class="feather icon-shopping-cart mr-1 text-success"></i> Tokopedia</label>
+                <input type="text" name="tokopedia" placeholder="https://tokopedia.com/toko" class="form-control">
+              </div>
+            </div>
+            <div class="col-md-4">
+              <div class="form-group">
+                <label class="font-weight-bold" style="font-size: 90%; color: #4e5d78;"><i class="feather icon-link mr-1 text-secondary"></i> Link Lainnya</label>
+                <input type="text" name="other_links" placeholder="https://linktr.ee/... atau website lain" class="form-control">
               </div>
             </div>
             <div class="col-md-12">
@@ -356,6 +404,7 @@
           <th>Kota</th>
           <th>Rating</th>
           <th>Status</th>
+          <th>Link / Kontak</th>
           <th>PIC</th>
           <th width="100" class="text-center">Aksi</th>
         </tr>
@@ -543,11 +592,41 @@ function renderGrid(items) {
 
     var typeLabels = { kompetitor:'Kompetitor', partner:'Partner', prospek:'Prospek', customer:'Customer' };
 
+    function formatLink(raw, type) {
+      if (!raw) return null;
+      var str = String(raw).trim();
+      if (!str) return null;
+      if (type === 'whatsapp') {
+        var clean = str.replace(/[^0-9]/g, '');
+        if (clean.startsWith('08')) clean = '628' + clean.substring(2);
+        return 'https://wa.me/' + clean;
+      }
+      if (!/^https?:\/\//i.test(str)) {
+        return 'https://' + str;
+      }
+      return str;
+    }
+
     var quickLinks = '';
-    if (c.website) quickLinks += '<a href="'+c.website+'" target="_blank" class="btn-icon" title="Website"><i data-feather="globe"></i></a>';
-    if (c.whatsapp) quickLinks += '<a href="https://wa.me/'+c.whatsapp.replace(/[^0-9]/g,'')+'" target="_blank" class="btn-icon" title="WhatsApp"><i data-feather="message-circle"></i></a>';
-    if (c.instagram) quickLinks += '<a href="'+c.instagram+'" target="_blank" class="btn-icon" title="Instagram"><i data-feather="camera"></i></a>';
-    if (c.google_maps_url) quickLinks += '<a href="'+c.google_maps_url+'" target="_blank" class="btn-icon" title="Google Maps"><i data-feather="map-pin"></i></a>';
+    var linkItems = [
+      { url: formatLink(c.website),                 icon: 'globe',          title: 'Website' },
+      { url: formatLink(c.google_maps_url),         icon: 'map-pin',        title: 'Google Maps' },
+      { url: formatLink(c.whatsapp, 'whatsapp'),    icon: 'message-circle', title: 'WhatsApp' },
+      { url: formatLink(c.instagram),               icon: 'camera',         title: 'Instagram' },
+      { url: formatLink(c.facebook),                icon: 'facebook',       title: 'Facebook' },
+      { url: formatLink(c.tiktok),                  icon: 'music',          title: 'TikTok' },
+      { url: formatLink(c.linkedin),                icon: 'linkedin',       title: 'LinkedIn' },
+      { url: formatLink(c.youtube),                 icon: 'video',          title: 'YouTube' },
+      { url: formatLink(c.shopee),                  icon: 'shopping-bag',   title: 'Shopee' },
+      { url: formatLink(c.tokopedia),               icon: 'shopping-cart',  title: 'Tokopedia' },
+      { url: formatLink(c.other_links || c.other_marketplace), icon: 'link', title: 'Link Lain' }
+    ];
+
+    linkItems.forEach(function(lk) {
+      if (lk.url) {
+        quickLinks += '<a href="' + esc(lk.url) + '" target="_blank" rel="noopener noreferrer" class="btn-icon" title="' + lk.title + '"><i data-feather="' + lk.icon + '"></i></a>';
+      }
+    });
 
     html += '<div class="cl-card">' +
       '<div class="cl-card-header">' +
@@ -596,6 +675,38 @@ function renderTable(items) {
   var offset = (currentPage - 1) * perPage;
   items.forEach(function(c, i) {
     var rating = parseFloat(c.google_rating||0).toFixed(1);
+
+    function formatLink(raw, type) {
+      if (!raw) return null;
+      var str = String(raw).trim();
+      if (!str) return null;
+      if (type === 'whatsapp') {
+        var clean = str.replace(/[^0-9]/g, '');
+        if (clean.startsWith('08')) clean = '628' + clean.substring(2);
+        return 'https://wa.me/' + clean;
+      }
+      if (!/^https?:\/\//i.test(str)) return 'https://' + str;
+      return str;
+    }
+
+    var tableLinks = '';
+    var linkItems = [
+      { url: formatLink(c.website),                 icon: 'globe',          title: 'Website' },
+      { url: formatLink(c.google_maps_url),         icon: 'map-pin',        title: 'Google Maps' },
+      { url: formatLink(c.whatsapp, 'whatsapp'),    icon: 'message-circle', title: 'WhatsApp' },
+      { url: formatLink(c.instagram),               icon: 'camera',         title: 'Instagram' },
+      { url: formatLink(c.facebook),                icon: 'facebook',       title: 'Facebook' },
+      { url: formatLink(c.tiktok),                  icon: 'music',          title: 'TikTok' },
+      { url: formatLink(c.linkedin),                icon: 'linkedin',       title: 'LinkedIn' },
+      { url: formatLink(c.youtube),                 icon: 'video',          title: 'YouTube' },
+      { url: formatLink(c.other_links || c.other_marketplace), icon: 'link', title: 'Link Lain' }
+    ];
+    linkItems.forEach(function(lk) {
+      if (lk.url) {
+        tableLinks += '<a href="' + esc(lk.url) + '" target="_blank" rel="noopener noreferrer" class="btn-icon" title="' + lk.title + '" style="width:24px;height:24px;display:inline-flex;align-items:center;justify-content:center;margin:0 1px;"><i data-feather="' + lk.icon + '" style="width:13px;height:13px;"></i></a>';
+      }
+    });
+
     html += '<tr>' +
       '<td class="text-muted">'+(offset+i+1)+'</td>' +
       '<td>' +
@@ -606,6 +717,7 @@ function renderTable(items) {
       '<td>'+esc(c.city||'-')+'</td>' +
       '<td>'+(rating>0?'<span style="color:#f59e0b;font-weight:700;">★ '+rating+'</span>':'-')+'</td>' +
       '<td><span class="cl-card-status '+(c.status||'Active')+'" style="font-size:10px;">'+esc(c.status||'Active')+'</span></td>' +
+      '<td><div style="display:flex;flex-wrap:wrap;gap:2px;">'+(tableLinks || '<span class="text-muted" style="font-size:11px;">-</span>')+'</div></td>' +
       '<td>'+esc(c.pic_name||'-')+'</td>' +
       '<td class="text-center">' +
         '<div style="display:flex;gap:4px;justify-content:center;">' +
@@ -679,9 +791,11 @@ function clEditItem(id) {
       $('#comp_facebook').val(c.facebook);
       $('#comp_tiktok').val(c.tiktok);
       $('#comp_linkedin').val(c.linkedin);
+      $('#comp_youtube').val(c.youtube);
       $('#comp_shopee').val(c.shopee);
       $('#comp_tokopedia').val(c.tokopedia);
       $('#comp_other_marketplace').val(c.other_marketplace);
+      $('#comp_other_links').val(c.other_links);
       $('#clEditModal').modal('show');
     }
   });

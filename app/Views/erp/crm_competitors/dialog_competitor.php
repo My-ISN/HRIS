@@ -192,6 +192,12 @@
       </div>
       <div class="col-md-4">
         <div class="form-group">
+          <label class="text-xs font-weight-bold"><i class="fab fa-youtube text-danger mr-1"></i> YouTube URL</label>
+          <input type="text" class="form-control form-control-sm" name="youtube" id="comp_youtube" placeholder="https://youtube.com/@channel">
+        </div>
+      </div>
+      <div class="col-md-4">
+        <div class="form-group">
           <label class="text-xs font-weight-bold"><i class="fas fa-shopping-bag text-warning mr-1"></i> Toko Shopee</label>
           <input type="text" class="form-control form-control-sm" name="shopee" id="comp_shopee" placeholder="https://shopee.co.id/toko">
         </div>
@@ -200,6 +206,12 @@
         <div class="form-group">
           <label class="text-xs font-weight-bold"><i class="fas fa-store text-success mr-1"></i> Tokopedia</label>
           <input type="text" class="form-control form-control-sm" name="tokopedia" id="comp_tokopedia" placeholder="https://tokopedia.com/toko">
+        </div>
+      </div>
+      <div class="col-md-4">
+        <div class="form-group">
+          <label class="text-xs font-weight-bold"><i class="feather icon-link text-secondary mr-1"></i> Link Lainnya (URL)</label>
+          <input type="text" class="form-control form-control-sm" name="other_links" id="comp_other_links" placeholder="https://linktr.ee/... atau website lain">
         </div>
       </div>
     </div>

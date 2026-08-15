@@ -32,9 +32,11 @@ class CrmCompetitorsModel extends Model {
         'facebook',
         'tiktok',
         'linkedin',
+        'youtube',
         'shopee',
         'tokopedia',
         'other_marketplace',
+        'other_links',
         'created_at',
         'updated_at'
     ];

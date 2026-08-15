@@ -526,22 +526,70 @@
                 </select>
               </div>
             </div>
-            <div class="col-md-4">
+            <div class="col-md-3">
               <div class="form-group">
-                <label class="font-weight-bold" style="font-size: 90%; color: #4e5d78;">Website Resmi</label>
+                <label class="font-weight-bold" style="font-size: 90%; color: #4e5d78;"><i class="feather icon-globe mr-1 text-primary"></i> Website Resmi</label>
                 <input type="url" class="form-control" name="website" placeholder="https://website.com">
               </div>
             </div>
-            <div class="col-md-4">
+            <div class="col-md-3">
               <div class="form-group">
-                <label class="font-weight-bold" style="font-size: 90%; color: #4e5d78;">Nomor WhatsApp</label>
+                <label class="font-weight-bold" style="font-size: 90%; color: #4e5d78;"><i class="feather icon-map-pin mr-1 text-danger"></i> Link Google Maps</label>
+                <input type="url" class="form-control" name="google_maps_url" placeholder="https://maps.google.com/...">
+              </div>
+            </div>
+            <div class="col-md-3">
+              <div class="form-group">
+                <label class="font-weight-bold" style="font-size: 90%; color: #4e5d78;"><i class="feather icon-message-circle mr-1 text-success"></i> WhatsApp</label>
                 <input type="text" class="form-control" name="whatsapp" placeholder="081234567890">
+              </div>
+            </div>
+            <div class="col-md-3">
+              <div class="form-group">
+                <label class="font-weight-bold" style="font-size: 90%; color: #4e5d78;"><i class="feather icon-camera mr-1 text-danger"></i> Instagram</label>
+                <input type="text" class="form-control" name="instagram" placeholder="https://instagram.com/akun">
+              </div>
+            </div>
+            <div class="col-md-3">
+              <div class="form-group">
+                <label class="font-weight-bold" style="font-size: 90%; color: #4e5d78;"><i class="feather icon-facebook mr-1 text-primary"></i> Facebook</label>
+                <input type="text" class="form-control" name="facebook" placeholder="https://facebook.com/halaman">
+              </div>
+            </div>
+            <div class="col-md-3">
+              <div class="form-group">
+                <label class="font-weight-bold" style="font-size: 90%; color: #4e5d78;"><i class="feather icon-music mr-1 text-dark"></i> TikTok</label>
+                <input type="text" class="form-control" name="tiktok" placeholder="https://tiktok.com/@akun">
+              </div>
+            </div>
+            <div class="col-md-3">
+              <div class="form-group">
+                <label class="font-weight-bold" style="font-size: 90%; color: #4e5d78;"><i class="feather icon-linkedin mr-1 text-info"></i> LinkedIn</label>
+                <input type="text" class="form-control" name="linkedin" placeholder="https://linkedin.com/in/...">
+              </div>
+            </div>
+            <div class="col-md-3">
+              <div class="form-group">
+                <label class="font-weight-bold" style="font-size: 90%; color: #4e5d78;"><i class="feather icon-video mr-1 text-danger"></i> YouTube</label>
+                <input type="text" class="form-control" name="youtube" placeholder="https://youtube.com/@channel">
               </div>
             </div>
             <div class="col-md-4">
               <div class="form-group">
-                <label class="font-weight-bold" style="font-size: 90%; color: #4e5d78;">Instagram URL</label>
-                <input type="text" class="form-control" name="instagram" placeholder="https://instagram.com/akun">
+                <label class="font-weight-bold" style="font-size: 90%; color: #4e5d78;"><i class="feather icon-shopping-bag mr-1 text-warning"></i> Shopee</label>
+                <input type="text" class="form-control" name="shopee" placeholder="https://shopee.co.id/toko">
+              </div>
+            </div>
+            <div class="col-md-4">
+              <div class="form-group">
+                <label class="font-weight-bold" style="font-size: 90%; color: #4e5d78;"><i class="feather icon-shopping-cart mr-1 text-success"></i> Tokopedia</label>
+                <input type="text" class="form-control" name="tokopedia" placeholder="https://tokopedia.com/toko">
+              </div>
+            </div>
+            <div class="col-md-4">
+              <div class="form-group">
+                <label class="font-weight-bold" style="font-size: 90%; color: #4e5d78;"><i class="feather icon-link mr-1 text-secondary"></i> Link Lainnya</label>
+                <input type="text" class="form-control" name="other_links" placeholder="https://linktr.ee/... atau link lain">
               </div>
             </div>
           </div>
@@ -926,9 +974,11 @@
       $("#comp_facebook").val(activeCompetitor.facebook);
       $("#comp_tiktok").val(activeCompetitor.tiktok);
       $("#comp_linkedin").val(activeCompetitor.linkedin);
+      $("#comp_youtube").val(activeCompetitor.youtube);
       $("#comp_shopee").val(activeCompetitor.shopee);
       $("#comp_tokopedia").val(activeCompetitor.tokopedia);
       $("#comp_other_marketplace").val(activeCompetitor.other_marketplace);
+      $("#comp_other_links").val(activeCompetitor.other_links);
 
       $("#competitorModal").modal('show');
     });
@@ -1241,29 +1291,46 @@
           $("#drawer_desc").text(c.description || '-');
 
           // --- ACTION BUTTONS (icon box + label style) ---
+          function formatLink(raw, type) {
+            if (!raw) return null;
+            var str = String(raw).trim();
+            if (!str) return null;
+            if (type === 'whatsapp') {
+              var clean = str.replace(/[^0-9]/g, '');
+              if (clean.startsWith('08')) clean = '628' + clean.substring(2);
+              return 'https://wa.me/' + clean;
+            }
+            if (!/^https?:\/\//i.test(str)) {
+              return 'https://' + str;
+            }
+            return str;
+          }
+
           var actions = [
-            { url: c.website,         icon: 'icon-globe',       label: 'Website',   bg: '#ede9fe', color: '#6366f1' },
-            { url: c.google_maps_url, icon: 'icon-map-pin',     label: 'G-Maps',    bg: '#ede9fe', color: '#6366f1' },
-            { url: c.whatsapp ? 'https://wa.me/' + c.whatsapp.replace(/[^0-9]/g,'') : null,
-                                      icon: 'icon-message-circle', label: 'WhatsApp', bg: '#ede9fe', color: '#6366f1' },
-            { url: c.instagram,       icon: 'icon-camera',      label: 'Instagram', bg: '#ede9fe', color: '#6366f1' },
-            { url: c.facebook,        icon: 'icon-users',       label: 'Facebook',  bg: '#ede9fe', color: '#6366f1' },
-            { url: c.tiktok,          icon: 'icon-music',       label: 'TikTok',    bg: '#ede9fe', color: '#6366f1' },
-            { url: c.linkedin,        icon: 'icon-briefcase',   label: 'LinkedIn',  bg: '#ede9fe', color: '#6366f1' },
-            { url: c.shopee,          icon: 'icon-shopping-bag',label: 'Shopee',    bg: '#ede9fe', color: '#6366f1' },
-            { url: c.tokopedia,       icon: 'icon-shopping-cart',label: 'Tokopedia',bg: '#ede9fe', color: '#6366f1' }
+            { url: formatLink(c.website),                 icon: 'icon-globe',          label: 'Website',     bg: '#eef2ff', color: '#4f46e5', iconColor: '#6366f1' },
+            { url: formatLink(c.google_maps_url),         icon: 'icon-map-pin',        label: 'Google Maps', bg: '#fee2e2', color: '#dc2626', iconColor: '#ef4444' },
+            { url: formatLink(c.whatsapp, 'whatsapp'),    icon: 'icon-message-circle', label: 'WhatsApp',    bg: '#dcfce7', color: '#15803d', iconColor: '#22c55e' },
+            { url: formatLink(c.instagram),               icon: 'icon-camera',         label: 'Instagram',   bg: '#fce7f3', color: '#be185d', iconColor: '#ec4899' },
+            { url: formatLink(c.facebook),                icon: 'icon-facebook',       label: 'Facebook',    bg: '#e0f2fe', color: '#0369a1', iconColor: '#0284c7' },
+            { url: formatLink(c.tiktok),                  icon: 'icon-music',          label: 'TikTok',      bg: '#f1f5f9', color: '#0f172a', iconColor: '#334155' },
+            { url: formatLink(c.linkedin),                icon: 'icon-linkedin',       label: 'LinkedIn',    bg: '#e0e7ff', color: '#3730a3', iconColor: '#4f46e5' },
+            { url: formatLink(c.youtube),                 icon: 'icon-video',          label: 'YouTube',     bg: '#fee2e2', color: '#b91c1c', iconColor: '#dc2626' },
+            { url: formatLink(c.shopee),                  icon: 'icon-shopping-bag',   label: 'Shopee',      bg: '#ffedd5', color: '#c2410c', iconColor: '#ea580c' },
+            { url: formatLink(c.tokopedia),               icon: 'icon-shopping-cart',  label: 'Tokopedia',   bg: '#dcfce7', color: '#166534', iconColor: '#16a34a' },
+            { url: formatLink(c.other_links || c.other_marketplace), icon: 'icon-link', label: 'Link Lain', bg: '#f8fafc', color: '#334155', iconColor: '#64748b' }
           ];
+
           var actionsHtml = '';
           actions.forEach(function(a) {
             if (a.url) {
-              actionsHtml += '<a href="' + a.url + '" target="_blank" class="action-grid-btn" style="background:' + a.bg + ';color:' + a.color + ';">' +
-                '<div class="agb-icon" style="background:#6366f120;"><i class="feather ' + a.icon + '" style="width:16px;height:16px;"></i></div>' +
-                '<span>' + a.label + '</span>' +
+              actionsHtml += '<a href="' + escapeHtml(a.url) + '" target="_blank" rel="noopener noreferrer" class="action-grid-btn" style="background:' + a.bg + ';color:' + a.color + ';border:1px solid ' + a.bg + ';" title="Buka ' + a.label + ' di tab baru">' +
+                '<div class="agb-icon" style="background:#ffffff;box-shadow:0 1px 3px rgba(0,0,0,0.06);"><i class="feather ' + a.icon + '" style="width:16px;height:16px;color:' + a.iconColor + ';"></i></div>' +
+                '<span style="font-weight:600;">' + a.label + ' <i class="feather icon-external-link" style="width:10px;height:10px;opacity:0.6;margin-left:2px;"></i></span>' +
               '</a>';
             }
           });
           if (!actionsHtml) {
-            actionsHtml = '<div style="grid-column:1/-1;text-align:center;color:#94a3b8;font-size:11px;padding:8px 0;">Belum ada link sosmed/toko.</div>';
+            actionsHtml = '<div style="grid-column:1/-1;text-align:center;color:#94a3b8;font-size:11px;padding:12px 0;background:#f8fafc;border-radius:10px;">Belum ada link website, media sosial, atau toko.</div>';
           }
           $("#drawer_action_grid").html(actionsHtml);
 

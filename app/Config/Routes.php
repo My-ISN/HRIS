@@ -1399,6 +1399,11 @@ $routes->get('erp/profit-loss/print', 'Erp\ProfitLoss::print_statement', ['filte
  * You will have access to the $routes object within that file without
  * needing to reload it.
  */
+if (file_exists(APPPATH . 'Config/MobileRoutes.php')) {
+	require APPPATH . 'Config/MobileRoutes.php';
+}
+
 if (file_exists(APPPATH . 'Config/' . ENVIRONMENT . '/Routes.php')) {
 	require APPPATH . 'Config/' . ENVIRONMENT . '/Routes.php';
 }
+
