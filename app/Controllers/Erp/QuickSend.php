@@ -340,6 +340,7 @@
             CURLOPT_SSL_VERIFYPEER => 0,
             CURLOPT_CONNECTTIMEOUT => 15,
             CURLOPT_TIMEOUT        => 15,
+            CURLOPT_IPRESOLVE      => CURL_IPRESOLVE_V4, // paksa IPv4 — server ini juga punya IPv6 yang belum di-whitelist Wablas
         ]);
 
         $result    = curl_exec($curl);

@@ -592,6 +592,25 @@ if (!empty($blacklist)) {
     }
 }
 
+// ── Cek nomor Quick Send (ci_qs_contacts) — nomor internal/kontak Quick Send, jangan dibalas bot ──
+try {
+    $phoneSuffix9 = substr($phone, -9);
+    $stmtQs = $pdo->query("SELECT no_hp FROM ci_qs_contacts WHERE is_active = 1");
+    $qsHits = $stmtQs->fetchAll(PDO::FETCH_COLUMN);
+    foreach ($qsHits as $qsRaw) {
+        foreach (preg_split('/[,;\n]+/', (string)$qsRaw) as $qsOne) {
+            $qsClean = preg_replace('/\D/', '', $qsOne);
+            if ($qsClean !== '' && substr($qsClean, -9) === $phoneSuffix9) {
+                logIt("QUICKSEND CONTACT: $phone diabaikan (cocok dengan $qsClean di ci_qs_contacts)");
+                http_response_code(200);
+                exit('OK');
+            }
+        }
+    }
+} catch (\Throwable $e) {
+    logIt("QUICKSEND CHECK ERROR: " . $e->getMessage());
+}
+
 $token    = $cfg['wablas_token']     ?? '';
 $url      = rtrim($cfg['wablas_url'] ?? 'https://sby.wablas.com', '/');
 $prov     = $cfg['provider']         ?? 'groq';

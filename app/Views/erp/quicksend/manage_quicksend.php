@@ -348,6 +348,7 @@ function doSaveEdit() {
     var cn = document.getElementById('cn-'+id); if (cn) cn.textContent = nama;
     var cm = document.getElementById('cm-'+id); if (cm) cm.textContent = '📱 '+hp;
     toastr.success('Kontak diperbarui!'); closeEdit();
+    setTimeout(function(){ location.reload(); }, 500); // refresh data-con biar template gak stale pas dibuka lagi
   }, 'json').fail(function(x){ toastr.error('Error HTTP: '+x.status); });
 }
 

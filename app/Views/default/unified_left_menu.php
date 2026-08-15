@@ -250,7 +250,7 @@ if ($is_company) {
                 <?= lang('Dashboard.xin_org_chart_title'); ?></span></a> </li>
         <?php } ?>
         <!-- Cuti / Leave in CoreHR -->
-        <?php if ($is_company || $has_access('leave2')) { ?>
+        <?php if ($is_company || $has_access('leave2') || $has_access('hr_leave') || $has_access('leave1')) { ?>
           <li class="pc-item <?php if (isset($path_url) && $path_url === 'leave') echo 'active'; ?>">
             <a class="pc-link" href="<?= site_url('erp/leave-list'); ?>">
               <span class="pc-micon"><i data-feather="calendar" style="color:#00ACC1"></i></span>

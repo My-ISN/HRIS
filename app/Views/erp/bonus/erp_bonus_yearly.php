@@ -132,6 +132,9 @@
                 },
             },
             "fnDrawCallback": function(settings) {
+                if (typeof feather !== 'undefined') {
+                    feather.replace();
+                }
                 $('[data-toggle="tooltip"]').tooltip();
             }
         });
@@ -177,6 +180,12 @@
                         $('.bonus-payment-modal').modal('hide');
                         xin_table.api().ajax.reload();
                     }
+                    if (JSON.csrf_hash) {
+                        $('input[name="csrf_token"]').val(JSON.csrf_hash);
+                    }
+                },
+                error: function(xhr) {
+                    toastr.error('Gagal memproses pembayaran (status ' + xhr.status + ').');
                 }
             });
         });
@@ -205,6 +214,9 @@
                         }, true);
                         $('input[name="csrf_token"]').val(JSON.csrf_hash);
                     }
+                },
+                error: function(xhr) {
+                    toastr.error('Gagal menghapus pembayaran (status ' + xhr.status + ').');
                 }
             });
         });

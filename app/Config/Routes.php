@@ -1021,7 +1021,7 @@ $routes->get('erp/wilayah/villages/(:num)', 'WilayahController::getVillages/$1',
 // Add this to your Routes.php
 $routes->post('flip/callback', 'FlipCallback::index', ['namespace' => 'App\Controllers\Erp']);
 // ── QuickSend ─────────────────────────────────────────────────────────
-$routes->get(  'erp/quicksend',                 'QuickSend::index',          ['namespace'=>'App\Controllers\Erp','filter'=>'checklogin']);
+$routes->get(  'erp/quicksend',                 'QuickSend::index',          ['namespace'=>'App\Controllers\Erp']);
 $routes->get(  'erp/quicksend/manage',          'QuickSend::manage',         ['namespace'=>'App\Controllers\Erp','filter'=>'checklogin']);
 $routes->post( 'erp/quicksend/save_contact',    'QuickSend::save_contact',   ['namespace'=>'App\Controllers\Erp','filter'=>'checklogin']);
 $routes->post( 'erp/quicksend/update_contact',  'QuickSend::update_contact', ['namespace'=>'App\Controllers\Erp','filter'=>'checklogin']);

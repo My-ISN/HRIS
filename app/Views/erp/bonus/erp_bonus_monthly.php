@@ -120,6 +120,12 @@
                     "last": dt_last
                 },
             },
+            "fnDrawCallback": function(settings) {
+                if (typeof feather !== 'undefined') {
+                    feather.replace();
+                }
+                $('[data-toggle="tooltip"]').tooltip();
+            }
         });
 
         $('#filter_monthly').click(function() {
@@ -143,33 +149,40 @@
             }, function(res) {
                 var tbody = $('#detail-table tbody');
                 tbody.empty();
-                res.rows.forEach(function(r) {
-                    var status_badge = r.is_achieved == 1 ?
-                        '<span class="badge badge-light-success"><?= lang('Bonus.xin_achieved'); ?></span>' :
-                        '<span class="badge badge-light-danger">-</span>';
+                if (res.rows && res.rows.length > 0) {
+                    res.rows.forEach(function(r) {
+                        var status_badge = r.is_achieved == 1 ?
+                            '<span class="badge badge-light-success"><?= lang('Bonus.xin_achieved'); ?></span>' :
+                            '<span class="badge badge-light-danger">-</span>';
 
-                    var value_cell, action_cell = '';
-                    if (r.is_editable) {
-                        value_cell = '<input type="number" step="0.01" class="form-control form-control-sm manual-actual" value="' + r.actual_value + '" data-indicator_id="' + r.indicator_id + '" style="width:100px;">';
-                        action_cell = '<button type="button" class="btn btn-sm btn-light-primary save-manual" data-staff_id="' + staff_id + '" data-indicator_id="' + r.indicator_id + '"><i data-feather="save"></i></button>';
-                    } else {
-                        value_cell = r.actual_value;
-                    }
+                        var value_cell = '', action_cell = '';
+                        if (r.is_editable) {
+                            value_cell = '<input type="number" step="0.01" class="form-control form-control-sm manual-actual" value="' + r.actual_value + '" data-indicator_id="' + r.indicator_id + '" style="width:100px;">';
+                            action_cell = '<button type="button" class="btn btn-sm btn-light-primary save-manual" data-staff_id="' + staff_id + '" data-indicator_id="' + r.indicator_id + '"><i data-feather="save"></i></button>';
+                        } else {
+                            value_cell = r.actual_value;
+                        }
 
-                    var notes_cell = r.is_editable ?
-                        '<input type="text" class="form-control form-control-sm manual-notes" value="' + (r.notes || '') + '" data-indicator_id="' + r.indicator_id + '">' :
-                        (r.notes || '-');
+                        var notes_cell = r.is_editable ?
+                            '<input type="text" class="form-control form-control-sm manual-notes" value="' + (r.notes || '') + '" data-indicator_id="' + r.indicator_id + '">' :
+                            (r.notes || '-');
 
-                    tbody.append('<tr>' +
-                        '<td>' + r.indicator_name + '</td>' +
-                        '<td>' + r.target_value + ' ' + (r.unit || '') + '</td>' +
-                        '<td>' + value_cell + '</td>' +
-                        '<td>' + status_badge + '</td>' +
-                        '<td>' + notes_cell + '</td>' +
-                        '<td>' + action_cell + '</td>' +
-                        '</tr>');
-                });
-                feather.replace();
+                        tbody.append('<tr>' +
+                            '<td>' + r.indicator_name + '</td>' +
+                            '<td>' + r.target_value + ' ' + (r.unit || '') + '</td>' +
+                            '<td>' + value_cell + '</td>' +
+                            '<td>' + status_badge + '</td>' +
+                            '<td>' + notes_cell + '</td>' +
+                            '<td>' + action_cell + '</td>' +
+                            '</tr>');
+                    });
+                } else {
+                    tbody.append('<tr><td colspan="6" class="text-center">Tidak ada data indikator.</td></tr>');
+                }
+                
+                if (typeof feather !== 'undefined') {
+                    feather.replace();
+                }
                 $('#detail-modal').modal('show');
             });
         });
@@ -180,19 +193,26 @@
             var actual_value = $('.manual-actual[data-indicator_id="' + indicator_id + '"]').val();
             var notes = $('.manual-notes[data-indicator_id="' + indicator_id + '"]').val();
 
+            var postData = {
+                staff_id: staff_id,
+                indicator_id: indicator_id,
+                department_id: $('#department_id').val(),
+                period_month: $('#period_month').val(),
+                period_year: $('#period_year').val(),
+                actual_value: actual_value,
+                notes: notes
+            };
+
+            var csrfName = 'csrf_token';
+            var csrfInput = $('input[name="' + csrfName + '"]');
+            if (csrfInput.length > 0) {
+                postData[csrfName] = csrfInput.val();
+            }
+
             $.ajax({
                 type: 'POST',
                 url: "<?= site_url('erp/bonus/save_manual_record'); ?>",
-                data: {
-                    staff_id: staff_id,
-                    indicator_id: indicator_id,
-                    department_id: $('#department_id').val(),
-                    period_month: $('#period_month').val(),
-                    period_year: $('#period_year').val(),
-                    actual_value: actual_value,
-                    notes: notes,
-                    csrf_token: $('input[name="csrf_token"]').val()
-                },
+                data: postData,
                 success: function(JSON) {
                     if (JSON.error != '') {
                         toastr.error(JSON.error);
@@ -201,7 +221,12 @@
                         $('#detail-modal').modal('hide');
                         xin_table.api().ajax.reload();
                     }
-                    if (JSON.csrf_hash) $('input[name="csrf_token"]').val(JSON.csrf_hash);
+                    if (JSON.csrf_hash) {
+                        $('input[name="' + csrfName + '"]').val(JSON.csrf_hash);
+                    }
+                },
+                error: function(xhr) {
+                    toastr.error('Gagal menyimpan data (status ' + xhr.status + ').');
                 }
             });
         });
