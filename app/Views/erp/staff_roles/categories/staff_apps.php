@@ -579,6 +579,34 @@ $p = $role_class_prefix ?? 'role-checkbox';
 						},
 					]
 				},
+				//Report & Accounting
+				{
+					id: "",
+					class: "<?= $p ?> custom-control-input input-light-primary",
+					text: "Report & Accounting",
+					add_info: "",
+					value: "hr_report_accounting", check: "<?= get_role_check("hr_report_accounting", $role_resources_ids) ?>",
+					items: [
+						{
+							id: "",
+							class: "<?= $p ?> custom-control-input input-light-primary",
+							text: "Profit & Loss (Laba / Rugi)",
+							value: "profit_loss1", check: "<?= get_role_check("profit_loss1", $role_resources_ids) ?>",
+						},
+						{
+							id: "",
+							class: "<?= $p ?> custom-control-input input-light-primary",
+							text: "Balance Sheet (Neraca)",
+							value: "balance_sheet1", check: "<?= get_role_check("balance_sheet1", $role_resources_ids) ?>",
+						},
+						{
+							id: "",
+							class: "<?= $p ?> custom-control-input input-light-primary",
+							text: "Cash Flow (Arus Kas)",
+							value: "cash_flow1", check: "<?= get_role_check("cash_flow1", $role_resources_ids) ?>",
+						},
+					]
+				},
 				//Masa Aktif Langganan
 				{
 					id: "",

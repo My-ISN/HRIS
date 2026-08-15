@@ -618,11 +618,49 @@ if ($is_company) {
     </li>
   <?php } ?>
 
-  <!-- 14. Finance -->
-  <?php if ($is_company || $has_access('accounts1') || $has_access('deposit1') || $has_access('expense1') || $has_access('dep_cat1') || $has_access('exp_cat1')) { ?>
-    <li class="pc-item"> <a href="<?= site_url('erp/accounts-list'); ?>" class="pc-link"> <span class="pc-micon"><i data-feather="trending-up" style="color:#66BB6A"></i></span><span class="pc-mtext">
-          <?= lang('Dashboard.xin_hr_finance'); ?>
-        </span> </a> </li>
+  <!-- 14. Report & Accounting -->
+  <?php if ($is_company || $has_access('profit_loss1') || $has_access('balance_sheet1') || $has_access('cash_flow1') || $has_access('accounts1') || $has_access('deposit1') || $has_access('expense1')) { ?>
+    <li class="pc-item pc-hasmenu <?php if (isset($path_url) && in_array($path_url, ['profit_loss', 'balance_sheet', 'cash_flow', 'accounts', 'worklog_report', 'payroll_report', 'attendance_report'])) echo 'pc-trigger active'; ?>">
+      <a href="#" class="pc-link sidenav-toggle">
+        <span class="pc-micon"><i data-feather="pie-chart" style="color:#6366f1;"></i></span>
+        <span class="pc-mtext">Report & Accounting</span>
+        <span class="pc-arrow"><i data-feather="chevron-right"></i></span>
+      </a>
+      <ul class="pc-submenu">
+        <?php if ($is_company || $has_access('profit_loss1')) { ?>
+        <li class="pc-item <?php if (isset($path_url) && $path_url === 'profit_loss') echo 'active'; ?>">
+          <a class="pc-link" href="<?= site_url('erp/profit-loss'); ?>">
+            <span class="pc-micon"><i data-feather="trending-up" style="color:#10b981;"></i></span>
+            <span class="pc-mtext">Profit & Loss (Laba / Rugi)</span>
+          </a>
+        </li>
+        <?php } ?>
+        <?php if ($is_company || $has_access('balance_sheet1')) { ?>
+        <li class="pc-item <?php if (isset($path_url) && $path_url === 'balance_sheet') echo 'active'; ?>">
+          <a class="pc-link" href="<?= site_url('erp/balance-sheet'); ?>">
+            <span class="pc-micon"><i data-feather="briefcase" style="color:#6366f1;"></i></span>
+            <span class="pc-mtext">Balance Sheet (Neraca)</span>
+          </a>
+        </li>
+        <?php } ?>
+        <?php if ($is_company || $has_access('cash_flow1')) { ?>
+        <li class="pc-item <?php if (isset($path_url) && $path_url === 'cash_flow') echo 'active'; ?>">
+          <a class="pc-link" href="<?= site_url('erp/cash-flow'); ?>">
+            <span class="pc-micon"><i data-feather="dollar-sign" style="color:#10b981;"></i></span>
+            <span class="pc-mtext">Cash Flow (Arus Kas)</span>
+          </a>
+        </li>
+        <?php } ?>
+        <?php if ($is_company || $has_access('accounts1') || $has_access('deposit1') || $has_access('expense1')) { ?>
+          <li class="pc-item <?php if (isset($path_url) && in_array($path_url, ['accounts', 'deposit', 'expense'])) echo 'active'; ?>">
+            <a class="pc-link" href="<?= site_url('erp/accounts-list'); ?>">
+              <span class="pc-micon"><i data-feather="credit-card" style="color:#66BB6A;"></i></span>
+              <span class="pc-mtext"><?= lang('Dashboard.xin_hr_finance'); ?></span>
+            </a>
+          </li>
+        <?php } ?>
+      </ul>
+    </li>
   <?php } ?>
 
   <!-- 15. Budget & Expenses -->

@@ -127,6 +127,22 @@ $routes->get('erp/subscriptions/dialog_subscription', 'Subscriptions::dialog_sub
 $routes->get('erp/subscriptions/renew_dialog', 'Subscriptions::renew_dialog', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
 $routes->post('erp/subscriptions/renew', 'Subscriptions::renew', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
 
+// Report & Accounting (Profit & Loss, Balance Sheet, Cash Flow)
+$routes->get('erp/profit-loss', 'ProfitLoss::index', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->get('erp/reports/profit-loss', 'ProfitLoss::index', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->get('erp/profit-loss/print', 'ProfitLoss::print_statement', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->post('erp/profit-loss/get-statement', 'ProfitLoss::get_statement_ajax', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+
+$routes->get('erp/balance-sheet', 'BalanceSheet::index', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->get('erp/reports/balance-sheet', 'BalanceSheet::index', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->get('erp/balance-sheet/print', 'BalanceSheet::print_statement', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->post('erp/balance-sheet/get-snapshot', 'BalanceSheet::get_snapshot_ajax', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+
+$routes->get('erp/cash-flow', 'CashFlow::index', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->get('erp/reports/cash-flow', 'CashFlow::index', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->get('erp/cash-flow/print', 'CashFlow::print_statement', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->post('erp/cash-flow/get-statement', 'CashFlow::get_cashflow_ajax', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+
 // Kategori Langganan
 $routes->get('erp/subscriptions/categories', 'Subscriptions::categories', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
 $routes->post('erp/subscriptions/add_category', 'Subscriptions::add_category', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
@@ -1363,6 +1379,12 @@ $routes->get('erp/leave/get_employee_assigned_leave_types', 'Erp\Leave::get_empl
 $routes->post('erp/leave/add_leave', 'Erp\Leave::add_leave', ['filter' => 'checklogin']);
 $routes->post('erp/leave/update_leave_status', 'Erp\Leave::update_leave_status', ['filter' => 'checklogin']);
 $routes->post('erp/leave/delete_leave', 'Erp\Leave::delete_leave', ['filter' => 'checklogin']);
+
+// ── PROFIT & LOSS STATEMENT (LABA / RUGI) ──
+$routes->get('erp/profit-loss', 'Erp\ProfitLoss::index', ['filter' => 'checklogin']);
+$routes->get('erp/reports/profit-loss', 'Erp\ProfitLoss::index', ['filter' => 'checklogin']);
+$routes->post('erp/profit-loss/get-statement', 'Erp\ProfitLoss::get_statement_ajax', ['filter' => 'checklogin']);
+$routes->get('erp/profit-loss/print', 'Erp\ProfitLoss::print_statement', ['filter' => 'checklogin']);
 
 /**
  * --------------------------------------------------------------------
