@@ -296,7 +296,7 @@ if ($is_company) {
   <?php } ?>
 
   <!-- 5. Laptop Rental (bisnis utama - naik ke atas) -->
-  <?php if ($is_company || $has_access('rent_plan') || $has_access('rental1') || $has_access('rental_client') || $has_access('rental_clients') || $has_access('rental_checking') || $has_access('rental_agreement') || $has_access('rental_guarantees') || $has_access('rental_prices') || $has_access('rental_shipping') || $has_access('rental_reviews') || $has_access('rental_sources')): ?>
+  <?php if ($is_company || $has_access('rent_plan') || $has_access('rental1') || $has_access('rental_client') || $has_access('rental_clients') || $has_access('rental_checking') || $has_access('checklist_templates') || $has_access('checklist_inspections') || $has_access('rental_agreement') || $has_access('rental_guarantees') || $has_access('rental_prices') || $has_access('rental_shipping') || $has_access('rental_reviews') || $has_access('rental_sources')): ?>
     <li class="pc-item pc-hasmenu">
       <a href="#!" class="pc-link"><span class="pc-micon"><i data-feather="monitor" style="color:#78909C"></i></span><span class="pc-mtext"><?= lang('Dashboard.left_laptop_rental'); ?></span><span class="pc-arrow"><i data-feather="chevron-right"></i></span></a>
       <ul class="pc-submenu">
@@ -307,6 +307,12 @@ if ($is_company) {
 
         <?php if ($is_company || $has_access('rental_clients')): ?>
           <li class="pc-item"><a class="pc-link" href="<?= site_url('erp/clients-list'); ?>"><span class="pc-micon"><i data-feather="users" style="color:#8D6E63"></i></span><span class="pc-mtext"><?= lang('Dashboard.left_manage_clients'); ?></span></a></li>
+        <?php endif; ?>
+        <?php if ($is_company || $has_access('checklist_templates')): ?>
+          <li class="pc-item"><a class="pc-link" href="<?= site_url('erp/checklist-templates'); ?>"><span class="pc-micon"><i data-feather="check-square" style="color:#10B981"></i></span><span class="pc-mtext">Template Checklist Laptop</span></a></li>
+        <?php endif; ?>
+        <?php if ($is_company || $has_access('checklist_inspections')): ?>
+          <li class="pc-item"><a class="pc-link" href="<?= site_url('erp/checklist-inspections'); ?>"><span class="pc-micon"><i data-feather="clipboard" style="color:#6366F1"></i></span><span class="pc-mtext">Audit Pemeriksaan Laptop</span></a></li>
         <?php endif; ?>
         <?php if ($is_company || $has_access('rental_checking')): ?>
           <li class="pc-item"><a class="pc-link" href="<?= site_url('erp/pengecekan-list'); ?>"><span class="pc-micon"><i data-feather="search" style="color:#FFA726"></i></span><span class="pc-mtext"><?= lang('Dashboard.left_checking'); ?></span></a></li>

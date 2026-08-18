@@ -2306,4 +2306,292 @@ class RentPlanController extends BaseMobileController
             }
         }
     }
+
+    private function ensureChecklistTablesExist()
+    {
+        $db = \Config\Database::connect();
+
+        $db->query("CREATE TABLE IF NOT EXISTS `ci_checklist_indicators` (
+            `id` INT AUTO_INCREMENT PRIMARY KEY,
+            `company_id` INT NOT NULL DEFAULT 1,
+            `nama_indikator` VARCHAR(150) NOT NULL,
+            `kategori` VARCHAR(50) NOT NULL DEFAULT 'Software',
+            `tipe_input` VARCHAR(50) NOT NULL DEFAULT 'pass_fail',
+            `deskripsi` TEXT NULL,
+            `is_active` TINYINT(1) NOT NULL DEFAULT 1,
+            `created_at` DATETIME NULL,
+            `updated_at` DATETIME NULL
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;");
+
+        $db->query("CREATE TABLE IF NOT EXISTS `ci_checklist_templates` (
+            `id` INT AUTO_INCREMENT PRIMARY KEY,
+            `company_id` INT NOT NULL DEFAULT 1,
+            `nama_template` VARCHAR(150) NOT NULL,
+            `deskripsi` TEXT NULL,
+            `customer_id` INT NULL DEFAULT 0,
+            `rental_id` INT NULL DEFAULT 0,
+            `is_default` TINYINT(1) NOT NULL DEFAULT 0,
+            `is_active` TINYINT(1) NOT NULL DEFAULT 1,
+            `created_at` DATETIME NULL,
+            `updated_at` DATETIME NULL
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;");
+
+        $db->query("CREATE TABLE IF NOT EXISTS `ci_checklist_template_items` (
+            `id` INT AUTO_INCREMENT PRIMARY KEY,
+            `template_id` INT NOT NULL,
+            `indicator_id` INT NOT NULL,
+            `urutan` INT NOT NULL DEFAULT 0,
+            `is_required` TINYINT(1) NOT NULL DEFAULT 1,
+            `catatan_petunjuk` VARCHAR(255) NULL,
+            INDEX (`template_id`),
+            INDEX (`indicator_id`)
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;");
+
+        $db->query("CREATE TABLE IF NOT EXISTS `ci_laptop_inspections` (
+            `id` INT AUTO_INCREMENT PRIMARY KEY,
+            `company_id` INT NOT NULL DEFAULT 1,
+            `unit_id` INT NULL DEFAULT 0,
+            `barcode` VARCHAR(100) NOT NULL,
+            `rental_id` INT NULL DEFAULT 0,
+            `template_id` INT NOT NULL,
+            `nama_template` VARCHAR(150) NOT NULL,
+            `nama_proyek` VARCHAR(150) NULL,
+            `inspected_by_user_id` INT NOT NULL DEFAULT 0,
+            `inspected_by_name` VARCHAR(150) NOT NULL,
+            `overall_status` VARCHAR(50) NOT NULL DEFAULT 'Pass',
+            `kondisi_unit_setelah` VARCHAR(50) NOT NULL DEFAULT 'Baik',
+            `catatan_umum` TEXT NULL,
+            `inspection_date` DATETIME NOT NULL,
+            `created_at` DATETIME NULL,
+            `updated_at` DATETIME NULL,
+            INDEX (`barcode`),
+            INDEX (`unit_id`),
+            INDEX (`rental_id`),
+            INDEX (`template_id`)
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;");
+
+        $db->query("CREATE TABLE IF NOT EXISTS `ci_laptop_inspection_details` (
+            `id` INT AUTO_INCREMENT PRIMARY KEY,
+            `inspection_id` INT NOT NULL,
+            `indicator_id` INT NOT NULL,
+            `nama_indikator` VARCHAR(150) NOT NULL,
+            `kategori` VARCHAR(50) NOT NULL DEFAULT 'Software',
+            `status_hasil` VARCHAR(50) NOT NULL DEFAULT 'OK',
+            `catatan_temuan` TEXT NULL,
+            `created_at` DATETIME NULL,
+            INDEX (`inspection_id`),
+            INDEX (`indicator_id`)
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;");
+    }
+
+    public function get_checklist_templates()
+    {
+        try {
+            $db = \Config\Database::connect();
+            $this->ensureChecklistTablesExist();
+
+            $templates = $db->table('ci_checklist_templates t')
+                ->select('t.id, t.nama_template, t.deskripsi, t.customer_id, t.rental_id, t.is_default, t.is_active, COUNT(ti.id) as total_indikator')
+                ->join('ci_checklist_template_items ti', 'ti.template_id = t.id', 'left')
+                ->where('t.is_active', 1)
+                ->groupBy('t.id')
+                ->orderBy('t.is_default', 'DESC')
+                ->orderBy('t.nama_template', 'ASC')
+                ->get()->getResultArray();
+
+            return $this->respond([
+                'status' => true,
+                'data'   => $templates,
+            ]);
+        } catch (\Throwable $e) {
+            return $this->respond(['status' => false, 'message' => $e->getMessage()], 500);
+        }
+    }
+
+    public function get_template_indicators()
+    {
+        try {
+            $db = \Config\Database::connect();
+            $this->ensureChecklistTablesExist();
+
+            $templateId = (int)($this->request->getVar('template_id') ?? 0);
+            if (!$templateId) {
+                $def = $db->table('ci_checklist_templates')->where('is_default', 1)->where('is_active', 1)->get()->getRowArray();
+                if ($def) {
+                    $templateId = (int)$def['id'];
+                }
+            }
+
+            if (!$templateId) {
+                $first = $db->table('ci_checklist_templates')->where('is_active', 1)->orderBy('id', 'ASC')->get()->getRowArray();
+                if ($first) {
+                    $templateId = (int)$first['id'];
+                }
+            }
+
+            $template = null;
+            $indicators = [];
+            if ($templateId) {
+                $template = $db->table('ci_checklist_templates')->where('id', $templateId)->get()->getRowArray();
+                $indicators = $db->table('ci_checklist_template_items ti')
+                    ->select('ind.id as indicator_id, ind.nama_indikator, ind.kategori, ind.tipe_input, ind.deskripsi, ti.urutan, ti.is_required, ti.catatan_petunjuk')
+                    ->join('ci_checklist_indicators ind', 'ind.id = ti.indicator_id')
+                    ->where('ti.template_id', $templateId)
+                    ->where('ind.is_active', 1)
+                    ->orderBy('ti.urutan', 'ASC')
+                    ->get()->getResultArray();
+            }
+
+            return $this->respond([
+                'status'     => true,
+                'template'   => $template,
+                'indicators' => $indicators,
+            ]);
+        } catch (\Throwable $e) {
+            return $this->respond(['status' => false, 'message' => $e->getMessage()], 500);
+        }
+    }
+
+    public function submit_laptop_inspection()
+    {
+        try {
+            $db = \Config\Database::connect();
+            $this->ensureChecklistTablesExist();
+
+            $barcode = trim($this->request->getVar('barcode') ?? '');
+            $unitId = (int)($this->request->getVar('unit_id') ?? 0);
+            $templateId = (int)($this->request->getVar('template_id') ?? 0);
+            $rentalId = (int)($this->request->getVar('rental_id') ?? 0);
+            $namaTemplate = trim($this->request->getVar('nama_template') ?? '');
+            $namaProyek = trim($this->request->getVar('nama_proyek') ?? '');
+            $userId = (int)($this->request->getVar('user_id') ?? 0);
+            $inspectorName = trim($this->request->getVar('inspected_by_name') ?? 'Staff Pemeriksa');
+            $overallStatus = trim($this->request->getVar('overall_status') ?? 'Pass');
+            $kondisiUnit = trim($this->request->getVar('kondisi_unit_setelah') ?? 'Baik');
+            $catatanUmum = trim($this->request->getVar('catatan_umum') ?? '');
+            $itemsRaw = $this->request->getVar('items');
+
+            if (empty($barcode)) {
+                return $this->respond(['status' => false, 'message' => 'Barcode laptop tidak boleh kosong.'], 400);
+            }
+
+            // Temukan data unit
+            $unit = $db->table('ci_laptop_units')->where('barcode', $barcode)->get()->getRowArray();
+            if ($unit) {
+                $unitId = (int)$unit['id'];
+            }
+
+            // Parse items array
+            $items = [];
+            if (is_array($itemsRaw)) {
+                $items = $itemsRaw;
+            } elseif (is_string($itemsRaw)) {
+                $items = json_decode($itemsRaw, true) ?? [];
+            }
+
+            $now = date('Y-m-d H:i:s');
+
+            // 1. Insert header inspeksi
+            $db->table('ci_laptop_inspections')->insert([
+                'company_id'           => 1,
+                'unit_id'              => $unitId,
+                'barcode'              => $barcode,
+                'rental_id'            => $rentalId,
+                'template_id'          => $templateId,
+                'nama_template'        => $namaTemplate ?: 'Checklist Laptop',
+                'nama_proyek'          => $namaProyek,
+                'inspected_by_user_id' => $userId,
+                'inspected_by_name'    => $inspectorName,
+                'overall_status'       => $overallStatus,
+                'kondisi_unit_setelah' => $kondisiUnit,
+                'catatan_umum'         => $catatanUmum,
+                'inspection_date'      => $now,
+                'created_at'           => $now,
+                'updated_at'           => $now,
+            ]);
+            $inspectionId = $db->insertID();
+
+            // 2. Insert detail tiap item indikator
+            foreach ($items as $item) {
+                $indId = (int)($item['indicator_id'] ?? 0);
+                $indName = $item['nama_indikator'] ?? 'Indikator';
+                $kategori = $item['kategori'] ?? 'Software';
+                $statusHasil = $item['status_hasil'] ?? 'OK';
+                $catatanTemuan = $item['catatan_temuan'] ?? '';
+
+                $db->table('ci_laptop_inspection_details')->insert([
+                    'inspection_id'  => $inspectionId,
+                    'indicator_id'   => $indId,
+                    'nama_indikator' => $indName,
+                    'kategori'       => $kategori,
+                    'status_hasil'   => $statusHasil,
+                    'catatan_temuan' => $catatanTemuan,
+                    'created_at'     => $now,
+                ]);
+            }
+
+            // 3. Update kondisi & catatan unit jika ada temuan
+            if ($unitId) {
+                $updateUnit = ['kondisi' => $kondisiUnit, 'updated_at' => $now];
+                if ($overallStatus === 'Fail' || $overallStatus === 'Gagal') {
+                    $updateUnit['kondisi'] = 'Rusak';
+                } elseif ($overallStatus === 'Needs Repair' || $overallStatus === 'Perlu Servis') {
+                    $updateUnit['kondisi'] = 'Perlu Servis';
+                }
+
+                $oldNotes = trim($unit['catatan'] ?? '');
+                $formattedDate = date('d/m/Y H:i');
+                $statusLabel = ($overallStatus === 'Pass' || $overallStatus === 'Lolos') ? 'Lolos QC' : ($overallStatus === 'Needs Repair' ? 'Perlu Servis' : 'Gagal QC');
+                $newNoteEntry = "[$formattedDate - $inspectorName (Checklist $namaTemplate)]: $statusLabel" . ($catatanUmum ? " - $catatanUmum" : "");
+                
+                $finalNotes = !empty($oldNotes) ? ($oldNotes . "\n" . $newNoteEntry) : $newNoteEntry;
+                $updateUnit['catatan'] = $finalNotes;
+
+                $db->table('ci_laptop_units')->where('id', $unitId)->update($updateUnit);
+            }
+
+            return $this->respond([
+                'status'        => true,
+                'message'       => 'Pemeriksaan checklist berhasil disimpan.',
+                'inspection_id' => $inspectionId,
+            ]);
+        } catch (\Throwable $e) {
+            return $this->respond(['status' => false, 'message' => $e->getMessage()], 500);
+        }
+    }
+
+    public function get_laptop_inspection_history()
+    {
+        try {
+            $db = \Config\Database::connect();
+            $this->ensureChecklistTablesExist();
+
+            $barcode = trim($this->request->getVar('barcode') ?? '');
+            $unitId = (int)($this->request->getVar('unit_id') ?? 0);
+
+            $builder = $db->table('ci_laptop_inspections i')
+                ->select('i.*');
+
+            if (!empty($barcode)) {
+                $builder->where('i.barcode', $barcode);
+            } elseif ($unitId) {
+                $builder->where('i.unit_id', $unitId);
+            }
+
+            $inspections = $builder->orderBy('i.id', 'DESC')->limit(20)->get()->getResultArray();
+
+            foreach ($inspections as &$insp) {
+                $insp['items'] = $db->table('ci_laptop_inspection_details')
+                    ->where('inspection_id', $insp['id'])
+                    ->get()->getResultArray();
+            }
+
+            return $this->respond([
+                'status' => true,
+                'data'   => $inspections,
+            ]);
+        } catch (\Throwable $e) {
+            return $this->respond(['status' => false, 'message' => $e->getMessage()], 500);
+        }
+    }
 }

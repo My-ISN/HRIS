@@ -150,6 +150,10 @@ class MobileApi extends BaseMobileController
         'create_laptop_unit_from_scan' => \App\Controllers\Mobile\RentPlanController::class,
         'get_laptop_detail_scan'    => \App\Controllers\Mobile\RentPlanController::class,
         'update_laptop_damage_notes' => \App\Controllers\Mobile\RentPlanController::class,
+        'get_checklist_templates'   => \App\Controllers\Mobile\RentPlanController::class,
+        'get_template_indicators'   => \App\Controllers\Mobile\RentPlanController::class,
+        'submit_laptop_inspection'  => \App\Controllers\Mobile\RentPlanController::class,
+        'get_laptop_inspection_history' => \App\Controllers\Mobile\RentPlanController::class,
 
         // FinanceController
         'get_finance_meta'          => \App\Controllers\Mobile\FinanceController::class,

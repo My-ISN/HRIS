@@ -47,6 +47,17 @@ $routes->post('erp/rental-reviews/add-question', 'RentalReview::add_question', [
 $routes->post('erp/rental-reviews/delete-question', 'RentalReview::delete_question', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
 $routes->get('erp/rental-reviews/get-details/(:num)', 'RentalReview::get_details/$1', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
 
+// ── LAPTOP CHECKLIST TEMPLATES & INSPECTIONS ──
+$routes->get('erp/checklist-templates', 'LaptopChecklist::index', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->get('erp/checklist-templates/detail/(:num)', 'LaptopChecklist::template_detail/$1', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->post('erp/checklist-templates/save_template', 'LaptopChecklist::save_template', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->post('erp/checklist-templates/delete_template', 'LaptopChecklist::delete_template', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->post('erp/checklist-templates/save_template_indicators', 'LaptopChecklist::save_template_indicators', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->post('erp/checklist-templates/save_indicator', 'LaptopChecklist::save_indicator', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->post('erp/checklist-templates/delete_indicator', 'LaptopChecklist::delete_indicator', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->get('erp/checklist-inspections', 'LaptopChecklist::inspections', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->get('erp/checklist-templates/inspection_detail/(:num)', 'LaptopChecklist::inspection_detail/$1', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+
 $routes->get( 'erp/rentals/debt/(:num)',        'Debt::index/$1',          ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
 $routes->post('erp/rentals/debt/store',         'Debt::store',             ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
 $routes->post('erp/rentals/debt/pay',           'Debt::pay',               ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
@@ -1340,6 +1351,10 @@ $routes->group('mobileapi', ['filter' => 'mobile_maintenance'], function ($route
 	$routes->post('create_laptop_unit_from_scan', 'MobileApi::create_laptop_unit_from_scan');
 	$routes->match(['get', 'post'], 'get_laptop_detail_scan', 'MobileApi::get_laptop_detail_scan');
 	$routes->post('update_laptop_damage_notes', 'MobileApi::update_laptop_damage_notes');
+	$routes->match(['get', 'post'], 'get_checklist_templates', 'MobileApi::get_checklist_templates');
+	$routes->match(['get', 'post'], 'get_template_indicators', 'MobileApi::get_template_indicators');
+	$routes->post('submit_laptop_inspection', 'MobileApi::submit_laptop_inspection');
+	$routes->match(['get', 'post'], 'get_laptop_inspection_history', 'MobileApi::get_laptop_inspection_history');
 
 	// CRM Mobile Endpoints
 	$routes->match(['get', 'post'], 'get_crm_categories', 'MobileApi::get_crm_categories');

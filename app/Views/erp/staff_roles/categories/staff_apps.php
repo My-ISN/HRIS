@@ -320,6 +320,20 @@ $p = $role_class_prefix ?? 'role-checkbox';
 						
 					},
 					{
+						id: "lr_21_tpl",
+						class: "<?= $p ?> custom-control-input input-light-primary",
+						text: "Template Checklist Laptop",
+						value: "checklist_templates", check: "<?= get_role_check("checklist_templates", $role_resources_ids) ?>",
+						
+					},
+					{
+						id: "lr_21_insp",
+						class: "<?= $p ?> custom-control-input input-light-primary",
+						text: "Audit Pemeriksaan Laptop",
+						value: "checklist_inspections", check: "<?= get_role_check("checklist_inspections", $role_resources_ids) ?>",
+						
+					},
+					{
 						id: "lr_22",
 						class: "<?= $p ?> custom-control-input input-light-primary",
 						text: "Rental Agreement",
