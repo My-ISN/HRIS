@@ -2034,6 +2034,210 @@ class RentPlanController extends BaseMobileController
     }
 
 
+    public function get_laptop_detail_scan()
+    {
+        try {
+            $barcode = $this->request->getVar('barcode');
+            if (!$barcode) {
+                return $this->respond(['status' => false, 'message' => 'Barcode atau Serial Number wajib disertakan.'], 400);
+            }
+
+            $db = \Config\Database::connect();
+
+            // 1. Fetch laptop unit info by barcode
+            $unit = $db->table('ci_laptop_units u')
+                ->select('u.id, u.laptop_id, u.barcode, u.verified, u.serial_number, u.kondisi, u.status, u.tanggal_masuk, u.catatan, u.created_at, u.updated_at, p.nama_laptop, p.kode_laptop')
+                ->join('mas_laptop p', 'u.laptop_id = p.id', 'left')
+                ->where('u.barcode', trim($barcode))
+                ->get()->getRowArray();
+
+            // Fallback search by serial number if not found by barcode
+            if (!$unit) {
+                $unit = $db->table('ci_laptop_units u')
+                    ->select('u.id, u.laptop_id, u.barcode, u.verified, u.serial_number, u.kondisi, u.status, u.tanggal_masuk, u.catatan, u.created_at, u.updated_at, p.nama_laptop, p.kode_laptop')
+                    ->join('mas_laptop p', 'u.laptop_id = p.id', 'left')
+                    ->where('u.serial_number', trim($barcode))
+                    ->get()->getRowArray();
+            }
+
+            if (!$unit) {
+                return $this->respond(['status' => false, 'message' => 'Unit laptop tidak ditemukan untuk barcode: ' . $barcode], 404);
+            }
+
+            $actualBarcode = $unit['barcode'] ?? $barcode;
+
+            // 2. Fetch active rental info for this barcode
+            $activeRental = $db->table('ci_rentals r')
+                ->select('r.rental_id, r.invoice_number, r.status as rental_status, r.jenis_sewa, r.nama_pribadi, r.nama_perusahaan, r.whatsapp, r.invoice_date, r.invoice_due_date, r.lama_sewa, r.domisili, r.notes, u.first_name, u.last_name, u.contact_number, k.first_name as kurir_first_name, k.last_name as kurir_last_name')
+                ->join('ci_erp_users u', 'r.renter_id = u.user_id', 'left')
+                ->join('ci_erp_users k', 'r.kurir_id = k.user_id', 'left')
+                ->groupStart()
+                    ->where('r.barcode', $actualBarcode)
+                    ->orLike('r.barcode', $actualBarcode)
+                ->groupEnd()
+                ->whereIn('r.status', ['new', 'confirmed', 'aktif', 'pengembalian', 'pending', 'problem', 'masalah', 'active'])
+                ->orderBy('r.rental_id', 'DESC')
+                ->get()->getRowArray();
+
+            $activeRentalData = null;
+            if ($activeRental) {
+                $renterName = ($activeRental['jenis_sewa'] === 'perusahaan' && !empty($activeRental['nama_perusahaan']))
+                    ? $activeRental['nama_perusahaan']
+                    : (!empty($activeRental['nama_pribadi']) ? $activeRental['nama_pribadi'] : trim(($activeRental['first_name'] ?? '') . ' ' . ($activeRental['last_name'] ?? '')));
+
+                $contactPhone = !empty($activeRental['whatsapp']) ? $activeRental['whatsapp'] : ($activeRental['contact_number'] ?? '-');
+                $kurirName = trim(($activeRental['kurir_first_name'] ?? '') . ' ' . ($activeRental['kurir_last_name'] ?? ''));
+
+                $activeRentalData = [
+                    'rental_id'        => (int) $activeRental['rental_id'],
+                    'invoice_number'   => $activeRental['invoice_number'] ?? '-',
+                    'rental_status'    => $activeRental['rental_status'] ?? 'aktif',
+                    'jenis_sewa'       => $activeRental['jenis_sewa'] ?? 'pribadi',
+                    'renter_name'      => !empty($renterName) ? $renterName : 'Penyewa ISN',
+                    'contact_number'   => $contactPhone,
+                    'invoice_date'     => $activeRental['invoice_date'] ?? '-',
+                    'invoice_due_date' => $activeRental['invoice_due_date'] ?? '-',
+                    'lama_sewa'        => $activeRental['lama_sewa'] ?? '-',
+                    'domisili'         => $activeRental['domisili'] ?? '-',
+                    'notes'            => $activeRental['notes'] ?? '',
+                    'kurir_name'       => !empty($kurirName) ? $kurirName : '-',
+                ];
+            }
+
+            // 3. Past rentals history (if not currently rented or for historical reference)
+            $pastRentals = $db->table('ci_rentals r')
+                ->select('r.rental_id, r.invoice_number, r.status as rental_status, r.jenis_sewa, r.nama_pribadi, r.nama_perusahaan, r.invoice_date, r.invoice_due_date, u.first_name, u.last_name')
+                ->join('ci_erp_users u', 'r.renter_id = u.user_id', 'left')
+                ->groupStart()
+                    ->where('r.barcode', $actualBarcode)
+                    ->orLike('r.barcode', $actualBarcode)
+                ->groupEnd()
+                ->whereNotIn('r.status', ['new', 'confirmed', 'aktif', 'pengembalian', 'pending', 'problem', 'masalah', 'active'])
+                ->orderBy('r.rental_id', 'DESC')
+                ->limit(5)
+                ->get()->getResultArray();
+
+            $pastRentalList = [];
+            foreach ($pastRentals as $pr) {
+                $pName = ($pr['jenis_sewa'] === 'perusahaan' && !empty($pr['nama_perusahaan']))
+                    ? $pr['nama_perusahaan']
+                    : (!empty($pr['nama_pribadi']) ? $pr['nama_pribadi'] : trim(($pr['first_name'] ?? '') . ' ' . ($pr['last_name'] ?? '')));
+
+                $pastRentalList[] = [
+                    'rental_id'        => (int) $pr['rental_id'],
+                    'invoice_number'   => $pr['invoice_number'] ?? '-',
+                    'rental_status'    => $pr['rental_status'] ?? '-',
+                    'renter_name'      => !empty($pName) ? $pName : 'Penyewa',
+                    'invoice_date'     => $pr['invoice_date'] ?? '-',
+                    'invoice_due_date' => $pr['invoice_due_date'] ?? '-',
+                ];
+            }
+
+            $unit['active_rental'] = $activeRentalData;
+            $unit['past_rentals']  = $pastRentalList;
+
+            return $this->respond([
+                'status' => true,
+                'data'   => $unit,
+            ]);
+        } catch (\Throwable $e) {
+            return $this->respond(['status' => false, 'message' => $e->getMessage()], 500);
+        }
+    }
+
+
+    public function update_laptop_damage_notes()
+    {
+        try {
+            $barcode   = $this->request->getPost('barcode');
+            $unit_id   = $this->request->getPost('unit_id');
+            $kondisi   = $this->request->getPost('kondisi');
+            $status    = $this->request->getPost('status');
+            $new_note  = $this->request->getPost('catatan');
+            $user_id   = $this->request->getPost('user_id');
+
+            if (!$barcode && !$unit_id) {
+                return $this->respond(['status' => false, 'message' => 'Barcode atau Unit ID wajib diisi.'], 400);
+            }
+
+            $db = \Config\Database::connect();
+            
+            $builder = $db->table('ci_laptop_units');
+            if ($unit_id) {
+                $builder->where('id', $unit_id);
+            } else {
+                $builder->where('barcode', trim($barcode));
+            }
+            $unit = $builder->get()->getRowArray();
+
+            if (!$unit) {
+                return $this->respond(['status' => false, 'message' => 'Unit laptop tidak ditemukan.'], 404);
+            }
+
+            $staffName = 'Staff';
+            if ($user_id) {
+                $staff = $db->table('ci_erp_users')->where('user_id', $user_id)->get()->getRowArray();
+                if ($staff) {
+                    $staffName = trim(($staff['first_name'] ?? '') . ' ' . ($staff['last_name'] ?? ''));
+                    if (empty($staffName)) {
+                        $staffName = $staff['username'] ?? 'Staff';
+                    }
+                }
+            }
+
+            $updateData = [
+                'updated_at' => date('Y-m-d H:i:s'),
+            ];
+
+            if (!empty($kondisi)) {
+                $updateData['kondisi'] = $kondisi;
+            }
+            if (!empty($status)) {
+                $updateData['status'] = $status;
+            }
+
+            // Append new note entry with date and staff author
+            if (!empty($new_note)) {
+                $timestamp = date('d/m/Y H:i');
+                $formattedEntry = "[$timestamp - $staffName]: " . trim($new_note);
+                $existingNote = trim($unit['catatan'] ?? '');
+                if (!empty($existingNote)) {
+                    $updateData['catatan'] = $formattedEntry . "\n" . $existingNote;
+                } else {
+                    $updateData['catatan'] = $formattedEntry;
+                }
+            }
+
+            $db->table('ci_laptop_units')
+                ->where('id', $unit['id'])
+                ->update($updateData);
+
+            // Sync stock if status changed
+            if (!empty($unit['laptop_id'])) {
+                $count = $db->table('ci_laptop_units')
+                    ->where('laptop_id', $unit['laptop_id'])
+                    ->where('status', 'Tersedia')
+                    ->countAllResults();
+                $db->table('mas_laptop')->where('id', $unit['laptop_id'])->update(['stok' => $count]);
+            }
+
+            // Return updated unit data
+            $updatedUnit = $db->table('ci_laptop_units u')
+                ->select('u.id, u.laptop_id, u.barcode, u.verified, u.serial_number, u.kondisi, u.status, u.tanggal_masuk, u.catatan, u.created_at, u.updated_at, p.nama_laptop, p.kode_laptop')
+                ->join('mas_laptop p', 'u.laptop_id = p.id', 'left')
+                ->where('u.id', $unit['id'])
+                ->get()->getRowArray();
+
+            return $this->respond([
+                'status'  => true,
+                'message' => 'Catatan & status unit laptop berhasil diperbarui.',
+                'data'    => $updatedUnit,
+            ]);
+        } catch (\Throwable $e) {
+            return $this->respond(['status' => false, 'message' => $e->getMessage()], 500);
+        }
+    }
+
 
     private function syncLaptopUnitStatus($rentalId, $oldBarcode = null)
     {
@@ -2102,10 +2306,4 @@ class RentPlanController extends BaseMobileController
             }
         }
     }
-
-    // -----------------------------------------------------------------------
-    // MOBILE CRM API ENDPOINTS (Leads, Customers, Competitors)
-    // -----------------------------------------------------------------------
-
-    // Get CRM Categories
 }

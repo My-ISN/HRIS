@@ -698,3 +698,34 @@ $p = $role_class_prefix ?? 'role-checkbox';
 						},
 					]
 				},
+				//Mobile Apps -> Scan Barcode Laptop
+				{
+					id: "",
+					class: "<?= $p ?> custom-control-input input-light-primary",
+					text: "Scan Barcode Laptop",
+					value: "mobile_scan_barcode_enable", check: "<?= get_role_check("mobile_scan_barcode_enable", $role_resources_ids) ?>",
+					
+					items: [{
+							id: "",
+							class: "<?= $p ?> custom-control-input input-light-primary",
+							text: "<?= lang('Main.xin_role_enable'); ?>",
+							value: "mobile_scan_barcode_enable", check: "<?= get_role_check("mobile_scan_barcode_enable", $role_resources_ids) ?>",
+							
+						},
+						{
+							id: "",
+							class: "<?= $p ?> custom-control-input input-light-primary",
+							text: "<?= lang('Main.xin_view'); ?>",
+							value: "mobile_scan_barcode_view", check: "<?= get_role_check("mobile_scan_barcode_view", $role_resources_ids) ?>",
+							
+						},
+						{
+							id: "",
+							class: "<?= $p ?> custom-control-input input-light-primary",
+							text: "Catat Masalah / Kerusakan",
+							value: "mobile_scan_barcode_edit", check: "<?= get_role_check("mobile_scan_barcode_edit", $role_resources_ids) ?>",
+							
+						},
+					]
+				},
+

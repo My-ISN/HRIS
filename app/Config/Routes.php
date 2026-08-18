@@ -1338,6 +1338,8 @@ $routes->group('mobileapi', ['filter' => 'mobile_maintenance'], function ($route
 	$routes->get('mobile_laptop_units', 'MobileApi::mobile_laptop_units');
 	$routes->post('verify_laptop_barcode', 'MobileApi::verify_laptop_barcode');
 	$routes->post('create_laptop_unit_from_scan', 'MobileApi::create_laptop_unit_from_scan');
+	$routes->match(['get', 'post'], 'get_laptop_detail_scan', 'MobileApi::get_laptop_detail_scan');
+	$routes->post('update_laptop_damage_notes', 'MobileApi::update_laptop_damage_notes');
 
 	// CRM Mobile Endpoints
 	$routes->match(['get', 'post'], 'get_crm_categories', 'MobileApi::get_crm_categories');
