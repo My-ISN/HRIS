@@ -494,29 +494,33 @@ class TodoController extends BaseMobileController
      */
     public function get_shortcut_employees()
     {
-        try {
-            $db = \Config\Database::connect();
-            $company_id = $this->request->getVar('company_id') ?? 2;
+        error_reporting(0);
+        ini_set('display_errors', '0');
 
-            // Fetch up to 10 user_ids with the most recent todo assignments
+        while (ob_get_level() > 0) {
+            ob_end_clean();
+        }
+
+        try {
+            helper(['url']);
+            $db = \Config\Database::connect();
+
+            // Fetch up to 8 user_ids with the most recent todo assignments
             $shortcutRows = $db->table('ci_todo_items t')
                 ->select('t.user_id, MAX(t.created_at) as last_sent')
-                ->where('t.yeeted_at', null)
+                ->where('t.yeeted_at IS NULL', null, false)
                 ->groupBy('t.user_id')
                 ->orderBy('last_sent', 'DESC')
-                ->limit(10)
+                ->limit(8)
                 ->get()->getResultArray();
 
-            $UsersModel = new \App\Models\UsersModel();
-            $TodoModel  = new \App\Models\TodoModel();
-
             // Count pending todos for each user
-            $todoCounts = $TodoModel
+            $todoCounts = $db->table('ci_todo_items')
                 ->select('user_id, COUNT(todo_item_id) as total')
-                ->where('yeeted_at', null)
+                ->where('yeeted_at IS NULL', null, false)
                 ->where('is_done', 0)
                 ->groupBy('user_id')
-                ->findAll();
+                ->get()->getResultArray();
 
             $countsMap = [];
             foreach ($todoCounts as $tc) {
@@ -525,15 +529,23 @@ class TodoController extends BaseMobileController
 
             $shortcut_employees = [];
             foreach ($shortcutRows as $row) {
-                $emp = $UsersModel->where('user_id', $row['user_id'])->first();
+                $emp = $db->table('ci_erp_users')
+                    ->select('user_id, first_name, last_name, profile_photo')
+                    ->where('user_id', $row['user_id'])
+                    ->get()->getRowArray();
+
                 if ($emp) {
                     $fullName = trim(($emp['first_name'] ?? '') . ' ' . ($emp['last_name'] ?? ''));
+                    $photo = '';
+                    if (!empty($emp['profile_photo']) && $emp['profile_photo'] !== 'default.png') {
+                        $photo = base_url('uploads/profile/' . $emp['profile_photo']);
+                    }
                     $shortcut_employees[] = [
                         'user_id'         => (string)$emp['user_id'],
                         'first_name'      => $emp['first_name'] ?? '',
                         'last_name'       => $emp['last_name'] ?? '',
                         'name'            => $fullName,
-                        'profile_picture' => $emp['profile_photo'] ?? $emp['profile_picture'] ?? '',
+                        'profile_picture' => $photo,
                         'last_sent'       => $row['last_sent'],
                         'incomplete_todo' => $countsMap[$emp['user_id']] ?? 0,
                     ];
