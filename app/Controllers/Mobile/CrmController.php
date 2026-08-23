@@ -8,6 +8,18 @@ use App\Libraries\FlipService;
 
 class CrmController extends BaseMobileController
 {
+    private function resolveCompanyId($user)
+    {
+        if (empty($user)) return 2;
+        if (($user['user_type'] ?? '') === 'staff') {
+            return !empty($user['company_id']) ? (int)$user['company_id'] : 2;
+        } elseif (($user['user_type'] ?? '') === 'company') {
+            return (int)$user['user_id'];
+        } else {
+            return !empty($user['company_id']) ? (int)$user['company_id'] : 2;
+        }
+    }
+
     public function get_crm_categories()
     {
         $user_id = $this->request->getGet('user_id') ?: $this->request->getPost('user_id');
@@ -17,7 +29,7 @@ class CrmController extends BaseMobileController
             $db = \Config\Database::connect();
             $user = $db->table('ci_erp_users')->where('user_id', $user_id)->get()->getRowArray();
             if (!$user) return $this->respond(['status' => false, 'message' => 'User not found'], 440);
-            $company_id = ($user['user_type'] == 'company') ? $user['user_id'] : ($user['company_id'] ?? 1);
+            $company_id = $this->resolveCompanyId($user);
 
             $categories = $db->table('ci_crm_categories')
                 ->where('company_id', $company_id)
@@ -42,7 +54,7 @@ class CrmController extends BaseMobileController
             $db = \Config\Database::connect();
             $user = $db->table('ci_erp_users')->where('user_id', $user_id)->get()->getRowArray();
             if (!$user) return $this->respond(['status' => false, 'message' => 'User not found'], 440);
-            $company_id = ($user['user_type'] == 'company') ? $user['user_id'] : ($user['company_id'] ?? 1);
+            $company_id = $this->resolveCompanyId($user);
 
             $page = (int)($this->request->getGet('page') ?: 1);
             $limit = (int)($this->request->getGet('limit') ?: 10);
@@ -81,7 +93,8 @@ class CrmController extends BaseMobileController
                 $builder->where('l.status', $status);
             }
 
-            $total_records = $builder->countAllResults(false);
+            $count_builder = clone $builder;
+            $total_records = $count_builder->countAllResults();
             $total_pages = ceil($total_records / $limit);
             $offset = ($page - 1) * $limit;
 
@@ -162,7 +175,7 @@ class CrmController extends BaseMobileController
             $db = \Config\Database::connect();
             $user = $db->table('ci_erp_users')->where('user_id', $user_id)->get()->getRowArray();
             if (!$user) return $this->respond(['status' => false, 'message' => 'User not found'], 440);
-            $company_id = ($user['user_type'] == 'company') ? $user['user_id'] : ($user['company_id'] ?? 1);
+            $company_id = $this->resolveCompanyId($user);
 
             $lead_id = $this->request->getPost('lead_id');
             $data = [
@@ -263,7 +276,7 @@ class CrmController extends BaseMobileController
             $db = \Config\Database::connect();
             $user = $db->table('ci_erp_users')->where('user_id', $user_id)->get()->getRowArray();
             if (!$user) return $this->respond(['status' => false, 'message' => 'User not found'], 440);
-            $company_id = ($user['user_type'] == 'company') ? $user['user_id'] : ($user['company_id'] ?? 1);
+            $company_id = $this->resolveCompanyId($user);
 
             $page = (int)($this->request->getGet('page') ?: 1);
             $limit = (int)($this->request->getGet('limit') ?: 10);
@@ -299,7 +312,8 @@ class CrmController extends BaseMobileController
                 $builder->where('cu.customer_type', $customer_type);
             }
 
-            $total_records = $builder->countAllResults(false);
+            $count_builder = clone $builder;
+            $total_records = $count_builder->countAllResults();
             $total_pages = ceil($total_records / $limit);
             $offset = ($page - 1) * $limit;
 
@@ -373,7 +387,7 @@ class CrmController extends BaseMobileController
             $db = \Config\Database::connect();
             $user = $db->table('ci_erp_users')->where('user_id', $user_id)->get()->getRowArray();
             if (!$user) return $this->respond(['status' => false, 'message' => 'User not found'], 440);
-            $company_id = ($user['user_type'] == 'company') ? $user['user_id'] : ($user['company_id'] ?? 1);
+            $company_id = $this->resolveCompanyId($user);
 
             $customer_id = $this->request->getPost('customer_id');
             $data = [
@@ -476,7 +490,7 @@ class CrmController extends BaseMobileController
             $db = \Config\Database::connect();
             $user = $db->table('ci_erp_users')->where('user_id', $user_id)->get()->getRowArray();
             if (!$user) return $this->respond(['status' => false, 'message' => 'User not found'], 440);
-            $company_id = ($user['user_type'] == 'company') ? $user['user_id'] : ($user['company_id'] ?? 1);
+            $company_id = $this->resolveCompanyId($user);
 
             $page = (int)($this->request->getGet('page') ?: 1);
             $limit = (int)($this->request->getGet('limit') ?: 10);
@@ -504,7 +518,8 @@ class CrmController extends BaseMobileController
                 $builder->where('c.status', $status);
             }
 
-            $total_records = $builder->countAllResults(false);
+            $count_builder = clone $builder;
+            $total_records = $count_builder->countAllResults();
             $total_pages = ceil($total_records / $limit);
             $offset = ($page - 1) * $limit;
 
@@ -569,7 +584,7 @@ class CrmController extends BaseMobileController
             $db = \Config\Database::connect();
             $user = $db->table('ci_erp_users')->where('user_id', $user_id)->get()->getRowArray();
             if (!$user) return $this->respond(['status' => false, 'message' => 'User not found'], 440);
-            $company_id = ($user['user_type'] == 'company') ? $user['user_id'] : ($user['company_id'] ?? 1);
+            $company_id = $this->resolveCompanyId($user);
 
             $competitor_id = $this->request->getPost('competitor_id');
             $data = [

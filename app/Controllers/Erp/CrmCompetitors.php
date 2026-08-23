@@ -498,38 +498,108 @@ class CrmCompetitors extends BaseController {
             $CrmCompetitorsModel = new CrmCompetitorsModel();
             $inserted = 0;
 
-            // Skip header row
-            $isHeader = true;
-            foreach ($sheetData as $row) {
-                if ($isHeader) {
-                    $isHeader = false;
-                    continue;
-                }
+            // Check if first row is header
+            $header = array_shift($sheetData);
+            $fieldMap = [
+                'name'                 => 'name',
+                'nama'                 => 'name',
+                'title'                => 'name',
+                'type_category'        => 'type_category',
+                'tipe'                 => 'type_category',
+                'kategori'             => 'type_category',
+                'business_category'    => 'business_category',
+                'bidang usaha'         => 'business_category',
+                'category'             => 'business_category',
+                'address'              => 'address',
+                'alamat'               => 'address',
+                'city'                 => 'city',
+                'kota'                 => 'city',
+                'latitude'             => 'latitude',
+                'lat'                  => 'latitude',
+                'longitude'            => 'longitude',
+                'lng'                  => 'longitude',
+                'google_rating'        => 'google_rating',
+                'rating'               => 'google_rating',
+                'google_reviews_count' => 'google_reviews_count',
+                'reviews'              => 'google_reviews_count',
+                'review count'         => 'google_reviews_count',
+                'operating_hours'      => 'operating_hours',
+                'jam operasional'      => 'operating_hours',
+                'website'              => 'website',
+                'web'                  => 'website',
+                'url'                  => 'website',
+                'google_maps_url'      => 'google_maps_url',
+                'maps url'             => 'google_maps_url',
+                'whatsapp'             => 'whatsapp',
+                'wa'                   => 'whatsapp',
+                'phone'                => 'whatsapp',
+                'telepon'              => 'whatsapp',
+                'no hp'                => 'whatsapp',
+                'nomor hp'             => 'whatsapp',
+                'contact'              => 'whatsapp',
+                'instagram'            => 'instagram',
+                'ig'                   => 'instagram',
+            ];
 
-                $name = trim($row['A'] ?? '');
+            $colIndexes = [];
+            foreach ($header as $colKey => $colHeaderName) {
+                $norm = strtolower(trim((string)$colHeaderName));
+                if (isset($fieldMap[$norm])) {
+                    if (!isset($colIndexes[$fieldMap[$norm]])) {
+                        $colIndexes[$fieldMap[$norm]] = $colKey;
+                    }
+                }
+            }
+
+            // If header was positional (A, B, C...)
+            $usePositional = !isset($colIndexes['name']);
+
+            foreach ($sheetData as $row) {
+                $name = $usePositional 
+                    ? trim((string)($row['A'] ?? ''))
+                    : trim((string)($row[$colIndexes['name']] ?? ''));
                 if (empty($name)) continue;
 
-                $typeCategory = strtolower(trim($row['B'] ?? 'kompetitor'));
-                if (!in_array($typeCategory, ['kompetitor', 'partner', 'prospek', 'customer'])) {
-                    $typeCategory = 'kompetitor';
+                $rawType = $usePositional 
+                    ? strtolower(trim((string)($row['B'] ?? 'kompetitor')))
+                    : (isset($colIndexes['type_category']) ? strtolower(trim((string)($row[$colIndexes['type_category']] ?? 'kompetitor'))) : 'kompetitor');
+                if (!in_array($rawType, ['kompetitor', 'partner', 'prospek', 'customer'])) {
+                    $rawType = 'kompetitor';
+                }
+
+                $rawWa = $usePositional
+                    ? ($row['M'] ?? '')
+                    : (isset($colIndexes['whatsapp']) ? ($row[$colIndexes['whatsapp']] ?? '') : '');
+
+                // Clean phone
+                $waStr = trim((string)$rawWa);
+                if (stripos($waStr, 'E+') !== false || stripos($waStr, 'E-') !== false) {
+                    $waStr = number_format((float)$waStr, 0, '', '');
+                }
+                $waStr = preg_replace('/\.0+$/', '', $waStr);
+                $cleanedWa = preg_replace('/[^\d+]/', '', $waStr);
+                if (strpos($cleanedWa, '+62') === 0) {
+                    $cleanedWa = '0' . substr($cleanedWa, 3);
+                } elseif (strpos($cleanedWa, '62') === 0) {
+                    $cleanedWa = '0' . substr($cleanedWa, 2);
                 }
 
                 $data = [
                     'company_id'           => $ctx['company_id'],
                     'name'                 => $name,
-                    'type_category'        => $typeCategory,
-                    'business_category'    => trim($row['C'] ?? ''),
-                    'address'              => trim($row['D'] ?? ''),
-                    'city'                 => trim($row['E'] ?? ''),
-                    'latitude'             => floatval($row['F'] ?? 0),
-                    'longitude'            => floatval($row['G'] ?? 0),
-                    'google_rating'        => floatval($row['H'] ?? 0),
-                    'google_reviews_count' => intval($row['I'] ?? 0),
-                    'operating_hours'      => trim($row['J'] ?? ''),
-                    'website'              => trim($row['K'] ?? ''),
-                    'google_maps_url'      => trim($row['L'] ?? ''),
-                    'whatsapp'             => trim($row['M'] ?? ''),
-                    'instagram'            => trim($row['N'] ?? ''),
+                    'type_category'        => $rawType,
+                    'business_category'    => $usePositional ? trim((string)($row['C'] ?? '')) : (isset($colIndexes['business_category']) ? trim((string)($row[$colIndexes['business_category']] ?? '')) : ''),
+                    'address'              => $usePositional ? trim((string)($row['D'] ?? '')) : (isset($colIndexes['address']) ? trim((string)($row[$colIndexes['address']] ?? '')) : ''),
+                    'city'                 => $usePositional ? trim((string)($row['E'] ?? '')) : (isset($colIndexes['city']) ? trim((string)($row[$colIndexes['city']] ?? '')) : ''),
+                    'latitude'             => floatval($usePositional ? ($row['F'] ?? 0) : ($row[$colIndexes['latitude'] ?? ''] ?? 0)),
+                    'longitude'            => floatval($usePositional ? ($row['G'] ?? 0) : ($row[$colIndexes['longitude'] ?? ''] ?? 0)),
+                    'google_rating'        => floatval($usePositional ? ($row['H'] ?? 0) : ($row[$colIndexes['google_rating'] ?? ''] ?? 0)),
+                    'google_reviews_count' => intval($usePositional ? ($row['I'] ?? 0) : ($row[$colIndexes['google_reviews_count'] ?? ''] ?? 0)),
+                    'operating_hours'      => $usePositional ? trim((string)($row['J'] ?? '')) : (isset($colIndexes['operating_hours']) ? trim((string)($row[$colIndexes['operating_hours']] ?? '')) : ''),
+                    'website'              => $usePositional ? trim((string)($row['K'] ?? '')) : (isset($colIndexes['website']) ? trim((string)($row[$colIndexes['website']] ?? '')) : ''),
+                    'google_maps_url'      => $usePositional ? trim((string)($row['L'] ?? '')) : (isset($colIndexes['google_maps_url']) ? trim((string)($row[$colIndexes['google_maps_url']] ?? '')) : ''),
+                    'whatsapp'             => $cleanedWa,
+                    'instagram'            => $usePositional ? trim((string)($row['N'] ?? '')) : (isset($colIndexes['instagram']) ? trim((string)($row[$colIndexes['instagram']] ?? '')) : ''),
                     'status'               => 'Active',
                     'created_at'           => date('Y-m-d H:i:s'),
                     'updated_at'           => date('Y-m-d H:i:s')

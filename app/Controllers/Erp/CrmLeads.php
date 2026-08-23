@@ -1641,6 +1641,50 @@ class CrmLeads extends BaseController {
     }
 
     /**
+     * Cleans, normalizes, and extracts a usable phone number from scraped data or Excel.
+     * Handles Excel scientific notation (e.g., 6.28123E+11), .0 float suffixes,
+     * multiple numbers separated by slash/comma, and country code normalization.
+     */
+    private function clean_phone_number($rawPhone)
+    {
+        if (empty($rawPhone)) {
+            return '';
+        }
+
+        $str = trim((string)$rawPhone);
+
+        // 1. Handle Scientific Notation in Excel (e.g. 6.28123E+11, 6.28E+12)
+        if (stripos($str, 'E+') !== false || stripos($str, 'E-') !== false) {
+            $floatVal = (float)$str;
+            $str = number_format($floatVal, 0, '', '');
+        }
+
+        // 2. Remove .0 decimal suffix from Excel floats (e.g. 628123456789.0)
+        $str = preg_replace('/\.0+$/', '', $str);
+
+        // 3. If multiple phone numbers are separated by / or , or ; or newline or 'atau' or '|'
+        // Take the first number
+        $parts = preg_split('/[\/,\r\n;|]|\batau\b/i', $str);
+        if (!empty($parts)) {
+            $str = trim($parts[0]);
+        }
+
+        // 4. Clean formatting characters but keep digits and leading plus
+        $cleaned = preg_replace('/[^\d+]/', '', $str);
+
+        // 5. Normalize Indonesian country code & zero format
+        if (strpos($cleaned, '+62') === 0) {
+            $cleaned = '0' . substr($cleaned, 3);
+        } elseif (strpos($cleaned, '62') === 0) {
+            $cleaned = '0' . substr($cleaned, 2);
+        } elseif (strpos($cleaned, '8') === 0 && strlen($cleaned) >= 9 && strlen($cleaned) <= 13) {
+            $cleaned = '0' . $cleaned;
+        }
+
+        return $cleaned;
+    }
+
+    /**
      * Validates whether a phone number is a valid WhatsApp mobile number.
      * Rejects non-mobile numbers like landlines (021..., 022..., 031..., etc.) and short codes.
      */
@@ -1650,20 +1694,9 @@ class CrmLeads extends BaseController {
             return false;
         }
 
-        // Clean non-digit and non-plus characters
-        $cleaned = preg_replace('/[^\d+]/', '', (string)$phone);
-
+        $cleaned = $this->clean_phone_number($phone);
         if (empty($cleaned)) {
             return false;
-        }
-
-        // Normalize Indonesian country code & zero format
-        if (strpos($cleaned, '+62') === 0) {
-            $cleaned = '0' . substr($cleaned, 3);
-        } elseif (strpos($cleaned, '62') === 0) {
-            $cleaned = '0' . substr($cleaned, 2);
-        } elseif (strpos($cleaned, '8') === 0) {
-            $cleaned = '0' . $cleaned;
         }
 
         // Indonesian Mobile (WhatsApp) numbers start with '08'
@@ -1676,20 +1709,10 @@ class CrmLeads extends BaseController {
             return ($len >= 10 && $len <= 15);
         }
 
-        // Reject Indonesian landline prefixes starting with 02, 03, 04, 05, 06, 07, 09 (e.g. 021, 022, 031)
-        if (preg_match('/^0[2345679]/', $cleaned)) {
-            return false;
-        }
-
-        // Reject any other number starting with 0 that is not 08
-        if (strpos($cleaned, '0') === 0) {
-            return false;
-        }
-
-        // For international non-Indonesian mobile numbers
+        // International mobile numbers
         $digitsOnly = preg_replace('/[^\d]/', '', $cleaned);
         $digitsLen = strlen($digitsOnly);
-        if ($digitsLen >= 10 && $digitsLen <= 15) {
+        if ($digitsLen >= 10 && $digitsLen <= 15 && !preg_match('/^0[2345679]/', $cleaned)) {
             return true;
         }
 
@@ -1729,57 +1752,161 @@ class CrmLeads extends BaseController {
             return redirect()->back()->with('error', 'Gagal memproses file Excel: ' . $e->getMessage());
         }
 
+        if (empty($rows)) {
+            return redirect()->back()->with('error', 'File Excel kosong.');
+        }
+
         $header = array_shift($rows);
         
-        // Find positions of columns in header
+        // Find positions of columns in header with broad scraper compatibility
         $fieldMap = [
-            'nama client'     => 'client_name',
-            'client name'     => 'client_name',
-            'nama klien'      => 'client_name',
-            'client'          => 'client_name',
+            // Client Name / Title / Place Name / Business Name
+            'nama client'          => 'client_name',
+            'client name'          => 'client_name',
+            'nama klien'           => 'client_name',
+            'client'               => 'client_name',
+            'klien'                => 'client_name',
+            'nama'                 => 'client_name',
+            'name'                 => 'client_name',
+            'title'                => 'client_name',
+            'nama tempat'          => 'client_name',
+            'place name'           => 'client_name',
+            'place_name'           => 'client_name',
+            'nama bisnis'          => 'client_name',
+            'business name'        => 'client_name',
+            'business_name'        => 'client_name',
+            'store name'           => 'client_name',
+            'nama toko'            => 'client_name',
+            'nama usaha'           => 'client_name',
             
-            'nama perusahaan' => 'company_name',
-            'perusahaan'      => 'company_name',
-            'company'         => 'company_name',
+            // Company Name
+            'nama perusahaan'      => 'company_name',
+            'perusahaan'           => 'company_name',
+            'company name'         => 'company_name',
+            'company_name'         => 'company_name',
+            'company'              => 'company_name',
+            'organisasi'           => 'company_name',
+            'instansi'             => 'company_name',
+            'badan usaha'          => 'company_name',
             
-            'kategori'        => 'category_name',
-            'category'        => 'category_name',
+            // Category
+            'kategori'             => 'category_name',
+            'category'             => 'category_name',
+            'categories'           => 'category_name',
+            'type'                 => 'category_name',
+            'tipe'                 => 'category_name',
+            'primary category'     => 'category_name',
+            'primary_category'     => 'category_name',
+            'kategori bisnis'      => 'category_name',
+            'industry'             => 'category_name',
+            'bidang usaha'         => 'category_name',
+            'sub kategori'         => 'category_name',
             
-            'alamat'          => 'address',
-            'address'         => 'address',
+            // Address
+            'alamat'               => 'address',
+            'address'              => 'address',
+            'full address'         => 'address',
+            'full_address'         => 'address',
+            'formatted address'    => 'address',
+            'formatted_address'    => 'address',
+            'street'               => 'address',
+            'street address'       => 'address',
+            'street_address'       => 'address',
+            'lokasi'               => 'address',
+            'location'             => 'address',
+            'alamat lengkap'       => 'address',
             
-            'kota'            => 'city',
-            'city'            => 'city',
+            // City
+            'kota'                 => 'city',
+            'city'                 => 'city',
+            'kabupaten'            => 'city',
+            'kabupaten/kota'       => 'city',
+            'kota/kabupaten'       => 'city',
+            'wilayah'              => 'city',
+            'daerah'               => 'city',
+            'province'             => 'city',
+            'provinsi'             => 'city',
+            'state'                => 'city',
             
-            'nomor hp'        => 'contact_number',
-            'no hp'           => 'contact_number',
-            'nomor telp'      => 'contact_number',
-            'phone'           => 'contact_number',
-            'hp'              => 'contact_number',
+            // Phone / WA / Mobile / Contact
+            'nomor hp'             => 'contact_number',
+            'no hp'                => 'contact_number',
+            'no. hp'               => 'contact_number',
+            'nomor handphone'      => 'contact_number',
+            'nomor telp'           => 'contact_number',
+            'no telp'              => 'contact_number',
+            'no. telp'             => 'contact_number',
+            'nomor telepon'        => 'contact_number',
+            'no telepon'           => 'contact_number',
+            'no. telepon'          => 'contact_number',
+            'telepon'              => 'contact_number',
+            'telp'                 => 'contact_number',
+            'telephone'            => 'contact_number',
+            'phone'                => 'contact_number',
+            'phones'               => 'contact_number',
+            'phone number'         => 'contact_number',
+            'phone_number'         => 'contact_number',
+            'full phone'           => 'contact_number',
+            'full_phone'           => 'contact_number',
+            'full phone number'    => 'contact_number',
+            'hp'                   => 'contact_number',
+            'mobile'               => 'contact_number',
+            'mobile number'        => 'contact_number',
+            'mobile_number'        => 'contact_number',
+            'whatsapp'             => 'contact_number',
+            'wa'                   => 'contact_number',
+            'no wa'                => 'contact_number',
+            'nomor wa'             => 'contact_number',
+            'contact'              => 'contact_number',
+            'contact number'       => 'contact_number',
+            'contact_number'       => 'contact_number',
+            'kontak'               => 'contact_number',
+            'no kontak'            => 'contact_number',
             
-            'email'           => 'email',
-            'mail'            => 'email',
+            // Email
+            'email'                => 'email',
+            'e-mail'               => 'email',
+            'mail'                 => 'email',
+            'surel'                => 'email',
             
-            'website'         => 'website',
-            'web'             => 'website',
+            // Website
+            'website'              => 'website',
+            'web'                  => 'website',
+            'url'                  => 'website',
+            'site'                 => 'website',
+            'domain'               => 'website',
+            'link'                 => 'website',
             
-            'catatan'         => 'notes',
-            'notes'           => 'notes',
-            'description'     => 'notes',
-            'deskripsi'       => 'notes'
+            // Notes / Reviews / Rating
+            'catatan'              => 'notes',
+            'notes'                => 'notes',
+            'description'          => 'notes',
+            'deskripsi'            => 'notes',
+            'about'                => 'notes',
+            'tentang'              => 'notes',
+            'rating'               => 'notes',
+            'google rating'        => 'notes',
+            'reviews'              => 'notes',
+            'review count'         => 'notes',
         ];
 
         $colIndexes = [];
         foreach ($header as $colKey => $colHeaderName) {
-            $normalizedHeader = strtolower(trim($colHeaderName));
+            $normalizedHeader = strtolower(trim((string)$colHeaderName));
             if (isset($fieldMap[$normalizedHeader])) {
-                $colIndexes[$fieldMap[$normalizedHeader]] = $colKey;
+                // If not set yet, or prefer explicit client_name / contact_number
+                if (!isset($colIndexes[$fieldMap[$normalizedHeader]])) {
+                    $colIndexes[$fieldMap[$normalizedHeader]] = $colKey;
+                }
             }
         }
 
-        // Validate minimal headers: Nama Client & Nomor HP
-        if (!isset($colIndexes['client_name']) || !isset($colIndexes['contact_number'])) {
-            return redirect()->back()->with('error', 'Format file salah. Kolom minimal harus berisi "Nama Client" dan "Nomor HP".');
+        // Validate minimal headers: Either Name / Company and Phone must be mapped
+        $hasNameCol = isset($colIndexes['client_name']) || isset($colIndexes['company_name']);
+        $hasPhoneCol = isset($colIndexes['contact_number']);
+
+        if (!$hasNameCol || !$hasPhoneCol) {
+            return redirect()->back()->with('error', 'Format file belum sesuai. Pastikan ada kolom Nama / Tempat / Perusahaan dan Nomor Telepon / HP.');
         }
 
         $CrmLeadsModel = new CrmLeadsModel();
@@ -1794,12 +1921,18 @@ class CrmLeads extends BaseController {
             $catCache[strtolower(trim($c['name']))] = $c['category_id'];
         }
 
-        // Retrieve existing phone & emails for duplication checks
+        // Retrieve existing phone & emails for duplication checks (normalized to pure digits)
         $existingLeads = $CrmLeadsModel->where('company_id', $ctx['company_id'])->findAll();
         $existingPhones = [];
         $existingEmails = [];
         foreach ($existingLeads as $l) {
-            $existingPhones[trim($l['contact_number'])] = true;
+            $cleanEx = preg_replace('/\D/', '', (string)$l['contact_number']);
+            if (strpos($cleanEx, '62') === 0) {
+                $cleanEx = '0' . substr($cleanEx, 2);
+            }
+            if (!empty($cleanEx)) {
+                $existingPhones[$cleanEx] = true;
+            }
             if (!empty($l['email'])) {
                 $existingEmails[strtolower(trim($l['email']))] = true;
             }
@@ -1808,37 +1941,44 @@ class CrmLeads extends BaseController {
         $insertedCount = 0;
         $duplicateCount = 0;
         $invalidCount = 0;
-        $nonWaCount = 0;
 
         foreach ($rows as $row) {
-            $clientName = trim($row[$colIndexes['client_name']] ?? '');
-            $contactNumber = trim($row[$colIndexes['contact_number']] ?? '');
-            
-            // Basic Validation
+            $rawClient = isset($colIndexes['client_name']) ? trim((string)($row[$colIndexes['client_name']] ?? '')) : '';
+            $rawCompany = isset($colIndexes['company_name']) ? trim((string)($row[$colIndexes['company_name']] ?? '')) : '';
+            $rawPhone = isset($colIndexes['contact_number']) ? trim((string)($row[$colIndexes['contact_number']] ?? '')) : '';
+
+            // Clean & normalize phone number
+            $contactNumber = $this->clean_phone_number($rawPhone);
+
+            // Fallback for name: If client name empty, use company name, and vice versa
+            $clientName = !empty($rawClient) ? $rawClient : $rawCompany;
+            $companyName = !empty($rawCompany) ? $rawCompany : $rawClient;
+
+            // Basic Validation: must have name and phone
             if (empty($clientName) || empty($contactNumber)) {
                 $invalidCount++;
                 continue;
             }
 
-            // WhatsApp / Mobile Number Validation: Skip landlines (e.g., 021...) and non-WA numbers
-            if (!$this->is_valid_wa_number($contactNumber)) {
-                $nonWaCount++;
-                continue;
+            // Duplication check using normalized phone digits
+            $cleanCheck = preg_replace('/\D/', '', $contactNumber);
+            if (strpos($cleanCheck, '62') === 0) {
+                $cleanCheck = '0' . substr($cleanCheck, 2);
             }
 
-            // Duplication check
-            $email = isset($colIndexes['email']) ? strtolower(trim($row[$colIndexes['email']] ?? '')) : '';
-            if (isset($existingPhones[$contactNumber])) {
+            if (!empty($cleanCheck) && isset($existingPhones[$cleanCheck])) {
                 $duplicateCount++;
                 continue;
             }
+
+            $email = isset($colIndexes['email']) ? strtolower(trim((string)($row[$colIndexes['email']] ?? ''))) : '';
             if (!empty($email) && isset($existingEmails[$email])) {
                 $duplicateCount++;
                 continue;
             }
 
             // Category resolution (dynamic)
-            $catName = isset($colIndexes['category_name']) ? trim($row[$colIndexes['category_name']] ?? '') : '';
+            $catName = isset($colIndexes['category_name']) ? trim((string)($row[$colIndexes['category_name']] ?? '')) : '';
             $catId = null;
             if (!empty($catName)) {
                 $normCatName = strtolower($catName);
@@ -1864,14 +2004,14 @@ class CrmLeads extends BaseController {
             $leadData = [
                 'company_id' => $ctx['company_id'],
                 'client_name' => $clientName,
-                'company_name' => isset($colIndexes['company_name']) ? trim($row[$colIndexes['company_name']] ?? '') : null,
+                'company_name' => !empty($companyName) ? $companyName : null,
                 'category_id' => $catId,
-                'address' => isset($colIndexes['address']) ? trim($row[$colIndexes['address']] ?? '') : null,
-                'city' => isset($colIndexes['city']) ? trim($row[$colIndexes['city']] ?? '') : null,
+                'address' => isset($colIndexes['address']) ? trim((string)($row[$colIndexes['address']] ?? '')) : null,
+                'city' => isset($colIndexes['city']) ? trim((string)($row[$colIndexes['city']] ?? '')) : null,
                 'contact_number' => $contactNumber,
-                'email' => $email ?: null,
-                'website' => isset($colIndexes['website']) ? trim($row[$colIndexes['website']] ?? '') : null,
-                'notes' => isset($colIndexes['notes']) ? trim($row[$colIndexes['notes']] ?? '') : null,
+                'email' => !empty($email) ? $email : null,
+                'website' => isset($colIndexes['website']) ? trim((string)($row[$colIndexes['website']] ?? '')) : null,
+                'notes' => isset($colIndexes['notes']) ? trim((string)($row[$colIndexes['notes']] ?? '')) : null,
                 'status' => 'Lead Baru',
                 'lead_score' => 20, // default starting score
                 'created_at' => date('Y-m-d H:i:s'),
@@ -1880,7 +2020,9 @@ class CrmLeads extends BaseController {
 
             if ($CrmLeadsModel->insert($leadData)) {
                 $insertedCount++;
-                $existingPhones[$contactNumber] = true;
+                if (!empty($cleanCheck)) {
+                    $existingPhones[$cleanCheck] = true;
+                }
                 if (!empty($email)) {
                     $existingEmails[$email] = true;
                 }
@@ -1889,15 +2031,12 @@ class CrmLeads extends BaseController {
             }
         }
 
-        $msg = "Proses Impor Selesai. $insertedCount prospek berhasil diimpor.";
+        $msg = "Proses Impor Selesai. $insertedCount prospek berhasil diimpor ke CRM.";
         if ($duplicateCount > 0) {
             $msg .= " $duplicateCount data duplikat dilewati.";
         }
-        if ($nonWaCount > 0) {
-            $msg .= " $nonWaCount data nomor kantor/bukan WA (seperti 021-xxxx) dilewati.";
-        }
         if ($invalidCount > 0) {
-            $msg .= " $invalidCount data kosong/tidak valid dilewati.";
+            $msg .= " $invalidCount data kosong tanpa nomor kontak dilewati.";
         }
 
         return redirect()->to(site_url('erp/crm-leads'))->with('success', $msg);
