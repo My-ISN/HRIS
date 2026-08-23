@@ -19,36 +19,60 @@ class EmployeesController extends BaseMobileController
 
         try {
             $db = \Config\Database::connect();
-            $company_id = $this->request->getGet('company_id') ?? 2;
-            $limit = $this->request->getGet('limit') ?? 50;
+            $raw_company = $this->request->getGet('company_id');
+            $limit = $this->request->getGet('limit') ?? 500;
             $offset = $this->request->getGet('offset') ?? 0;
 
-            // Count total staff
-            $sql_total = "SELECT COUNT(*) as total 
-                          FROM ci_erp_users 
-                          WHERE user_type = 'staff' 
-                          AND is_active = 1 
-                          AND company_id = ?";
-            $total_count = $db->query($sql_total, [$company_id])->getRow()->total;
+            $hasCompany = !empty($raw_company) && $raw_company != '0' && $raw_company != 'null';
 
-            // Get staff list
-            $sql = "SELECT 
-                        u.user_id, u.first_name, u.last_name, u.email, u.profile_photo,
-                        r.role_name,
-                        d.department_name,
-                        dg.designation_name
-                    FROM ci_erp_users u
-                    LEFT JOIN ci_staff_roles r ON u.user_role_id = r.role_id
-                    LEFT JOIN ci_erp_users_details ud ON u.user_id = ud.user_id
-                    LEFT JOIN ci_departments d ON ud.department_id = d.department_id
-                    LEFT JOIN ci_designations dg ON ud.designation_id = dg.designation_id
-                    WHERE u.user_type = 'staff' 
-                    AND u.is_active = 1
-                    AND u.company_id = ?
-                    ORDER BY u.first_name ASC
-                    LIMIT ? OFFSET ?";
+            if ($hasCompany) {
+                $company_id = (int)$raw_company;
+                $sql_total = "SELECT COUNT(*) as total 
+                              FROM ci_erp_users 
+                              WHERE user_type = 'staff' 
+                              AND is_active = 1 
+                              AND company_id = ?";
+                $total_count = $db->query($sql_total, [$company_id])->getRow()->total ?? 0;
 
-            $employees = $db->query($sql, [$company_id, (int)$limit, (int)$offset])->getResultArray();
+                $sql = "SELECT 
+                            u.user_id, u.first_name, u.last_name, u.email, u.profile_photo,
+                            r.role_name,
+                            d.department_name,
+                            dg.designation_name
+                        FROM ci_erp_users u
+                        LEFT JOIN ci_staff_roles r ON u.user_role_id = r.role_id
+                        LEFT JOIN ci_erp_users_details ud ON u.user_id = ud.user_id
+                        LEFT JOIN ci_departments d ON ud.department_id = d.department_id
+                        LEFT JOIN ci_designations dg ON ud.designation_id = dg.designation_id
+                        WHERE u.user_type = 'staff' 
+                        AND u.is_active = 1
+                        AND u.company_id = ?
+                        ORDER BY u.first_name ASC
+                        LIMIT ? OFFSET ?";
+                $employees = $db->query($sql, [$company_id, (int)$limit, (int)$offset])->getResultArray();
+            } else {
+                $sql_total = "SELECT COUNT(*) as total 
+                              FROM ci_erp_users 
+                              WHERE user_type = 'staff' 
+                              AND is_active = 1";
+                $total_count = $db->query($sql_total)->getRow()->total ?? 0;
+
+                $sql = "SELECT 
+                            u.user_id, u.first_name, u.last_name, u.email, u.profile_photo,
+                            r.role_name,
+                            d.department_name,
+                            dg.designation_name
+                        FROM ci_erp_users u
+                        LEFT JOIN ci_staff_roles r ON u.user_role_id = r.role_id
+                        LEFT JOIN ci_erp_users_details ud ON u.user_id = ud.user_id
+                        LEFT JOIN ci_departments d ON ud.department_id = d.department_id
+                        LEFT JOIN ci_designations dg ON ud.designation_id = dg.designation_id
+                        WHERE u.user_type = 'staff' 
+                        AND u.is_active = 1
+                        ORDER BY u.first_name ASC
+                        LIMIT ? OFFSET ?";
+                $employees = $db->query($sql, [(int)$limit, (int)$offset])->getResultArray();
+            }
 
             return $this->respond([
                 'status' => true,
@@ -62,7 +86,6 @@ class EmployeesController extends BaseMobileController
             ], 500);
         }
     }
-
 
     public function get_employee_detail()
     {

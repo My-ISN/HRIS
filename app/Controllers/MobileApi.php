@@ -91,6 +91,7 @@ class MobileApi extends BaseMobileController
         'get_unread_todos_count'    => \App\Controllers\Mobile\TodoController::class,
         'mark_todo_seen'            => \App\Controllers\Mobile\TodoController::class,
         'get_todos'                 => \App\Controllers\Mobile\TodoController::class,
+        'get_shortcut_employees'    => \App\Controllers\Mobile\TodoController::class,
         'get_jobdesks'              => \App\Controllers\Mobile\TodoController::class,
         'save_jobdesk'              => \App\Controllers\Mobile\TodoController::class,
         'delete_jobdesk'            => \App\Controllers\Mobile\TodoController::class,

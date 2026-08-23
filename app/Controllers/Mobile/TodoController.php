@@ -487,4 +487,68 @@ class TodoController extends BaseMobileController
             return $this->respond(['status' => false, 'message' => 'Internal Server Error: ' . $e->getMessage()], 500);
         }
     }
+
+    /**
+     * Get shortcut list of employees who recently received/were assigned to-do items.
+     * Corresponds directly to the "Shortcut: [NAMA 1] [NAMA 2] ..." bar in Web ERP.
+     */
+    public function get_shortcut_employees()
+    {
+        try {
+            $db = \Config\Database::connect();
+            $company_id = $this->request->getVar('company_id') ?? 2;
+
+            // Fetch up to 10 user_ids with the most recent todo assignments
+            $shortcutRows = $db->table('ci_todo_items t')
+                ->select('t.user_id, MAX(t.created_at) as last_sent')
+                ->where('t.yeeted_at', null)
+                ->groupBy('t.user_id')
+                ->orderBy('last_sent', 'DESC')
+                ->limit(10)
+                ->get()->getResultArray();
+
+            $UsersModel = new \App\Models\UsersModel();
+            $TodoModel  = new \App\Models\TodoModel();
+
+            // Count pending todos for each user
+            $todoCounts = $TodoModel
+                ->select('user_id, COUNT(todo_item_id) as total')
+                ->where('yeeted_at', null)
+                ->where('is_done', 0)
+                ->groupBy('user_id')
+                ->findAll();
+
+            $countsMap = [];
+            foreach ($todoCounts as $tc) {
+                $countsMap[$tc['user_id']] = (int)$tc['total'];
+            }
+
+            $shortcut_employees = [];
+            foreach ($shortcutRows as $row) {
+                $emp = $UsersModel->where('user_id', $row['user_id'])->first();
+                if ($emp) {
+                    $fullName = trim(($emp['first_name'] ?? '') . ' ' . ($emp['last_name'] ?? ''));
+                    $shortcut_employees[] = [
+                        'user_id'         => (string)$emp['user_id'],
+                        'first_name'      => $emp['first_name'] ?? '',
+                        'last_name'       => $emp['last_name'] ?? '',
+                        'name'            => $fullName,
+                        'profile_picture' => $emp['profile_photo'] ?? $emp['profile_picture'] ?? '',
+                        'last_sent'       => $row['last_sent'],
+                        'incomplete_todo' => $countsMap[$emp['user_id']] ?? 0,
+                    ];
+                }
+            }
+
+            return $this->respond([
+                'status' => true,
+                'data'   => $shortcut_employees
+            ], 200);
+        } catch (\Exception $e) {
+            return $this->respond([
+                'status'  => false,
+                'message' => 'Error: ' . $e->getMessage()
+            ], 500);
+        }
+    }
 }
