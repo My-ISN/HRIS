@@ -783,15 +783,18 @@ $grouped_completed = groupRentalsByClient($rentals_completed, $UsersModel);
   <div class="col-12">
     <div class="card shadow-sm" style="border-radius: 12px; border: none; margin-bottom: 0; background: #fff;">
       <div class="card-body p-3">
-        <form method="GET" action="<?= site_url('erp/rentals-list') ?>" class="form-inline d-flex align-items-center justify-content-between flex-wrap gap-3">
+        <form method="GET" action="<?= site_url('erp/rentals-list') ?>" id="rental-filter-form" class="form-inline d-flex align-items-center justify-content-between flex-wrap gap-3">
+          <input type="hidden" name="active_tab" id="form_active_tab" value="<?= esc($request->getGet('active_tab') ?? '') ?>">
           <div class="d-flex align-items-center flex-wrap gap-2">
             <span class="font-weight-bold text-dark mr-2" style="font-size: 13px;"><i class="feather icon-filter mr-1 text-primary"></i> Filter Tanggal:</span>
             <input type="date" name="start_date" class="form-control form-control-sm mr-1" value="<?= esc($start_date ?? '') ?>" style="border-radius: 8px; border: 1.5px solid #cbd5e1; padding: 6px 10px; font-size: 12px; outline: none; height: auto;">
             <span class="text-muted mr-1">s/d</span>
             <input type="date" name="end_date" class="form-control form-control-sm mr-3" value="<?= esc($end_date ?? '') ?>" style="border-radius: 8px; border: 1.5px solid #cbd5e1; padding: 6px 10px; font-size: 12px; outline: none; height: auto;">
 
-            <span class="font-weight-bold text-dark mr-2" style="font-size: 13px;"><i class="feather icon-user mr-1 text-primary"></i> Cari Client:</span>
-            <input type="text" name="search_client" id="top_client_search" class="form-control form-control-sm" placeholder="Nama Client / No. Transaksi..." value="<?= esc($search_client ?? '') ?>" style="border-radius: 8px; border: 1.5px solid #cbd5e1; padding: 6px 12px; font-size: 12px; outline: none; height: auto; min-width: 220px;">
+            <span class="font-weight-bold text-dark mr-2" style="font-size: 13px;"><i class="feather icon-user mr-1 text-primary"></i> Cari Client:
+              <small class="text-muted font-weight-normal" style="font-size:10px;">(semua tab)</small>
+            </span>
+            <input type="text" name="search_client" id="top_client_search" autocomplete="off" class="form-control form-control-sm" placeholder="Nama Client / No. Transaksi..." value="<?= esc($search_client ?? '') ?>" style="border-radius: 8px; border: 1.5px solid #cbd5e1; padding: 6px 12px; font-size: 12px; outline: none; height: auto; min-width: 220px;">
           </div>
           <div class="d-flex align-items-center gap-2 mt-2 mt-md-0">
             <button type="submit" class="btn btn-primary btn-sm" style="border-radius: 8px; font-weight: 600; padding: 7px 18px; font-size: 12px;">
@@ -3700,6 +3703,67 @@ $(document).ready(function(){
 });
 </script>
 
+<script>
+// ── LIVE SEARCH ALL TABS ────────────────────────────────────────────────────
+$(document).ready(function() {
 
+  // Restore active tab from GET param after form submit
+  var activeTabParam = '<?= esc($request->getGet('active_tab') ?? '') ?>';
+  if (activeTabParam) {
+    var $targetTab = $('#rentalTabs a[href="#' + activeTabParam + '"]');
+    if ($targetTab.length) {
+      $targetTab.tab('show');
+    }
+  }
+
+  // Save active tab to hidden input before form submit
+  $('#rental-filter-form').on('submit', function() {
+    var activeTab = $('#rentalTabs .nav-link.active').attr('href');
+    if (activeTab) {
+      $('#form_active_tab').val(activeTab.replace('#', ''));
+    }
+  });
+
+  // Live search: filter semua tabel di semua tab
+  var $search = $('#top_client_search');
+  var tablesConfig = [
+    { tableId: '#table_tab_new',       badgeSelector: '#tab-new-tab .badge',       dtId: 'table_tab_new' },
+    { tableId: '#table_tab-pending',   badgeSelector: '#tab-pending-tab .badge',   dtId: 'table_tab-pending' },
+    { tableId: '#table_tab-masalah',   badgeSelector: '#tab-masalah-tab .badge',   dtId: 'table_tab-masalah' },
+    { tableId: '#table_tab-completed', badgeSelector: '#tab-completed-tab .badge', dtId: 'table_tab-completed' },
+  ];
+
+  var liveSearchTimer = null;
+
+  $search.on('input', function() {
+    var term = $(this).val().trim();
+
+    clearTimeout(liveSearchTimer);
+    liveSearchTimer = setTimeout(function() {
+      tablesConfig.forEach(function(cfg) {
+        if (!$(cfg.tableId).length) return;
+
+        if ($.fn.DataTable.isDataTable(cfg.tableId)) {
+          // Gunakan DataTable API — memfilter semua halaman, bukan hanya yang visible
+          var dt = $(cfg.tableId).DataTable();
+          dt.search(term).draw();
+
+          // Update badge dari recordsDisplay
+          var info = dt.page.info();
+          var $badge = $(cfg.badgeSelector);
+          if ($badge.length) {
+            $badge.text(info.recordsDisplay);
+          }
+        }
+      });
+    }, 250);
+  });
+
+  // Trigger live search on page load jika sudah ada nilai search
+  if ($search.val() !== '') {
+    $search.trigger('input');
+  }
+});
+</script>
 
 

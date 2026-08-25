@@ -1325,12 +1325,27 @@ if (!$alreadySentCatalog) {
 if (isLaptopQuery($text) && !$isLocation && !$isPerpanjang && !$alreadySentCatalog) {
     logIt("LAPTOP QUERY detected, sending dynamic catalog text");
     
-    $prices = getRentalPrices($pdo);
-    $priceText = formatRentalPriceList($prices);
+    $textLower = strtolower($text);
+    $isI3 = (bool)preg_match('/\bi3\b|\bcore\s*i3\b/i', $textLower);
+    $isI5 = (bool)preg_match('/\bi5\b|\bcore\s*i5\b/i', $textLower);
+
+    if ($isI3 && !$isI5) {
+        $prices = getRentalPrices($pdo, 'i3');
+        $priceText = formatRentalPriceList($prices, 'i3');
+        $askMsg = "Ada unit Core i3 yang diincer? Atau mau tanya spek lengkapnya dulu kak?";
+    } elseif ($isI5 && !$isI3) {
+        $prices = getRentalPrices($pdo, 'i5');
+        $priceText = formatRentalPriceList($prices, 'i5');
+        $askMsg = "Ada unit Core i5 yang diincer? Atau mau tanya spek lengkapnya dulu kak?";
+    } else {
+        $prices = getRentalPrices($pdo);
+        $priceText = formatRentalPriceList($prices);
+        $askMsg = "Ada unit yang diincer? Atau mau tanya spek dulu? Rencananya buat pribadi atau kantor kak?";
+    }
     
     $msg = "Ini kak katalog unitnya:\nhttps://wa.me/c/6281210846420\n\n";
     $msg .= $priceText;
-    $msg .= "Ada unit yang diincer? Atau mau tanya spek dulu? Rencananya buat pribadi atau kantor kak?";
+    $msg .= $askMsg;
 
     sendWA($phone, $msg, $token, $url);
     saveHistory($pdo, $phone, 'assistant', $msg);
@@ -1988,25 +2003,61 @@ function getLaptopCatalog($pdo) {
     }
 }
 
-function getRentalPrices($pdo) {
+function getRentalPrices($pdo, $group = null) {
     try {
-        return $pdo->query("SELECT min_qty, max_qty, price_per_unit FROM ci_laptop_prices ORDER BY min_qty ASC")->fetchAll(PDO::FETCH_ASSOC);
+        if ($group) {
+            $stmt = $pdo->prepare("SELECT kode_harga, nama_group, nama_harga as min_qty, nama_harga2 as max_qty, harga as price_per_unit 
+                                   FROM mas_harga 
+                                   WHERE LOWER(nama_group) = LOWER(?) 
+                                   ORDER BY CAST(nama_harga AS UNSIGNED) ASC");
+            $stmt->execute([$group]);
+            return $stmt->fetchAll(PDO::FETCH_ASSOC);
+        } else {
+            return $pdo->query("SELECT kode_harga, nama_group, nama_harga as min_qty, nama_harga2 as max_qty, harga as price_per_unit 
+                                FROM mas_harga 
+                                ORDER BY nama_group ASC, CAST(nama_harga AS UNSIGNED) ASC")->fetchAll(PDO::FETCH_ASSOC);
+        }
     } catch (Exception $e) {
         logIt("ERROR getRentalPrices: ".$e->getMessage());
         return array();
     }
 }
 
-function formatRentalPriceList($prices) {
+function formatRentalPriceList($prices, $specificGroup = null) {
     if (empty($prices)) return "";
-    $msg = "💰 *HARGA SEWA:*\n";
+    
+    // Group prices by nama_group
+    $grouped = [];
     foreach ($prices as $p) {
-        $price = number_format($p['price_per_unit'], 0, ',', '.');
-        $range = ($p['min_qty'] == $p['max_qty']) ? $p['min_qty'] : "{$p['min_qty']}–{$p['max_qty']}";
-        $msg .= "• $range hari: Rp$price/hari\n";
+        $grp = strtoupper(trim($p['nama_group'] ?? 'Default'));
+        $grouped[$grp][] = $p;
     }
-    $msg .= "\n💡 *Catatan:* Harga di atas belum termasuk deposit Rp 700.000 (dikembalikan saat laptop kembali dalam kondisi baik) dan ongkos kirim (jika diantar).\n";
-    return $msg . "\n";
+    
+    $titleSuffix = $specificGroup ? " CORE " . strtoupper($specificGroup) : "";
+    $msg = "💰 *HARGA SEWA LAPTOP{$titleSuffix}:*\n\n";
+    
+    foreach ($grouped as $grp => $items) {
+        if (!$specificGroup) {
+            $msg .= "💻 *Laptop Core " . $grp . ":*\n";
+        }
+        foreach ($items as $p) {
+            $price = number_format((float)$p['price_per_unit'], 0, ',', '.');
+            $min = (int)$p['min_qty'];
+            $max = ($p['max_qty'] !== null && $p['max_qty'] !== '') ? (int)$p['max_qty'] : null;
+            if ($max === null || $max >= 999999) {
+                $range = "{$min}+ hari";
+            } elseif ($min === $max) {
+                $range = "{$min} hari";
+            } else {
+                $range = "{$min}–{$max} hari";
+            }
+            $msg .= "• {$range}: Rp{$price}/hari\n";
+        }
+        $msg .= "\n";
+    }
+    
+    $msg .= "💡 *Catatan:* Harga di atas belum termasuk deposit Rp 700.000 (dikembalikan saat laptop kembali dalam kondisi baik) dan ongkos kirim (jika diantar).\n";
+    return $msg;
 }
 
 // ── BARU: Format katalog laptop jadi teks WA yang rapi ───────────
@@ -2036,7 +2087,7 @@ function buildFullKnowledge($pdo) {
     // Laptop knowledge dari mas_laptop
     try {
         $rows = $pdo->query(
-            "SELECT kode_laptop, nama_laptop, ram, hardisk, procesor, kondisi, stok
+            "SELECT kode_laptop, nama_laptop, ram, hardisk, procesor, kondisi, stok, price_group
              FROM mas_laptop
              ORDER BY nama_laptop ASC
              LIMIT 50"
@@ -2044,53 +2095,63 @@ function buildFullKnowledge($pdo) {
         foreach ($rows as $r) {
             $stokCount = (int)($r['stok'] ?? 0);
             $stokText = ($stokCount > 0) ? "{$stokCount} unit tersedia" : "HABIS / KOSONG (jangan ditawarkan/direkomendasikan, katakan sedang kosong jika ditanya)";
-            $out[] = "[LAPTOP] {$r['kode_laptop']} {$r['nama_laptop']} | CPU:{$r['procesor']} RAM:{$r['ram']} HDD:{$r['hardisk']} Kondisi:{$r['kondisi']} | Stok: {$stokText}";
+            $grp = !empty($r['price_group']) ? " | Group: {$r['price_group']}" : "";
+            $out[] = "[LAPTOP] {$r['kode_laptop']} {$r['nama_laptop']} | CPU:{$r['procesor']} RAM:{$r['ram']} HDD:{$r['hardisk']} Kondisi:{$r['kondisi']}{$grp} | Stok: {$stokText}";
         }
         logIt("KNOWLEDGE laptop=".count($rows));
     } catch (Exception $e) { logIt("WARN knowledge laptop: ".$e->getMessage()); }
 
-    // Tabel harga bertingkat
+    // Tabel harga bertingkat dari mas_harga (https://istanakomputer.com/HRIS/erp/laptop-price)
     try {
-        $tiers = $pdo->query(
-            "SELECT min_qty, max_qty, price_per_unit
-             FROM ci_laptop_prices
-             ORDER BY min_qty ASC"
+        $priceRows = $pdo->query(
+            "SELECT kode_harga, nama_group, nama_harga as min_qty, nama_harga2 as max_qty, harga as price_per_unit
+             FROM mas_harga
+             ORDER BY nama_group ASC, CAST(nama_harga AS UNSIGNED) ASC"
         )->fetchAll(PDO::FETCH_ASSOC);
 
-        if ($tiers) {
-            $tierLines = array();
-            foreach ($tiers as $t) {
-                $min = (int)$t['min_qty'];
-                $max = $t['max_qty'];
-                $hrg = number_format((float)$t['price_per_unit'], 0, ',', '.');
-                if ($max === null || $max === '') {
-                    $tierLines[] = "  - Sewa {$min} hari ke atas: Rp{$hrg}/hari";
-                } else {
-                    $tierLines[] = "  - Sewa {$min}–{$max} hari: Rp{$hrg}/hari";
-                }
+        if ($priceRows) {
+            $groupedTiers = [];
+            foreach ($priceRows as $pr) {
+                $grp = strtoupper(trim($pr['nama_group'] ?? 'Default'));
+                $groupedTiers[$grp][] = $pr;
             }
-            $out[] = "[HARGA_SEWA] Tabel harga per hari berdasarkan durasi sewa:\n"
-                   . implode("\n", $tierLines)
-                   . "\n\nCara menghitung TOTAL BIAYA yang harus dibayar pelanggan:"
-                   . "\n  1. Cari range yang cocok dengan jumlah hari"
-                   . "\n  2. Hitung: harga/hari × jumlah hari = biaya sewa"
-                   . "\n  3. Tambahkan DEPOSIT Rp700.000 (wajib, dikembalikan saat laptop kembali dalam kondisi baik)"
-                   . "\n  4. Tambahkan ongkos kirim jika diantar: Rp25.000 (hanya kirim / antar saja) atau Rp55.000 (antar dan jemput sekaligus)."
-                   . "\n  TOTAL = biaya sewa + deposit Rp700.000 + ongkir (jika diantar)"
-                   . "\n\nOngkos Kirim:"
-                   . "\n  - Hanya Kirim (antar saja): Rp25.000"
-                   . "\n  - Antar + Jemput (antar & jemput sekaligus): Rp55.000"
-                   . "\n\nJika pelanggan menyebutkan atau meminta pengantaran (misal: 'antar jemput', 'ongkir'), tawarkan dua pilihan ongkir tersebut (Rp25.000 atau Rp55.000) dan hitung total biaya dengan menambahkan nominal ongkir pilihan tersebut ke total (sewa + deposit)."
-                   . "\n\nContoh: sewa 5 hari, range 4–6 hari Rp50.000/hari:"
-                   . "\n  - Biaya sewa: 5 × Rp50.000 = Rp250.000"
-                   . "\n  - Deposit: Rp700.000 (dikembalikan)"
-                   . "\n  - Total yang dibayar di awal: Rp250.000 + Rp700.000 = Rp950.000 (belum termasuk ongkir)"
-                   . "\n\nPENTING: Selalu sebutkan deposit Rp700.000 saat menyebut total biaya kepada pelanggan. Deposit ini bukan biaya, tapi jaminan yang dikembalikan."
-                   . "\nSelalu hitung dan sebutkan total biaya lengkap (termasuk deposit dan pilihan ongkir) saat pelanggan tanya harga."
-                   . "\nPembayaran biaya sewa TIDAK BOLEH menggunakan/memotong uang deposit yang sedang ditahan. Uang sewa dan uang deposit adalah hal yang berbeda dan terpisah. Uang deposit adalah jaminan yang baru bisa dikembalikan setelah laptop kembali dalam kondisi baik.";
+
+            $priceKnowledge = "[HARGA_SEWA] Tabel harga sewa per hari berdasarkan tipe prosesor (group) dan durasi sewa (data master resmi https://istanakomputer.com/HRIS/erp/laptop-price):\n\n";
+
+            foreach ($groupedTiers as $grp => $tiers) {
+                $priceKnowledge .= "=== DAFTAR HARGA SEWA LAPTOP CORE {$grp} ===\n";
+                foreach ($tiers as $t) {
+                    $min = (int)$t['min_qty'];
+                    $max = ($t['max_qty'] !== null && $t['max_qty'] !== '') ? (int)$t['max_qty'] : null;
+                    $hrg = number_format((float)$t['price_per_unit'], 0, ',', '.');
+                    if ($max === null || $max >= 999999) {
+                        $priceKnowledge .= "  - Sewa {$min} hari ke atas: Rp{$hrg}/hari\n";
+                    } elseif ($min === $max) {
+                        $priceKnowledge .= "  - Sewa {$min} hari: Rp{$hrg}/hari\n";
+                    } else {
+                        $priceKnowledge .= "  - Sewa {$min}–{$max} hari: Rp{$hrg}/hari\n";
+                    }
+                }
+                $priceKnowledge .= "\n";
+            }
+
+            $priceKnowledge .= "ATURAN PENTING HARGA SEWA:\n"
+                . "1. Jika pelanggan menanyakan laptop i3, WAJIB BERIKAN & GUNAKAN DAFTAR HARGA LAPTOP CORE I3.\n"
+                . "2. Jika pelanggan menanyakan laptop i5, WAJIB BERIKAN & GUNAKAN DAFTAR HARGA LAPTOP CORE I5.\n"
+                . "3. Jika pelanggan menanyakan laptop secara umum tanpa menyebutkan prosesor, sebutkan pilihan harga Core i3 dan Core i5 secara jelas atau tanyakan butuh prosesor i3 atau i5.\n"
+                . "4. Cara menghitung TOTAL BIAYA yang harus dibayar pelanggan:\n"
+                . "   a. Cari range hari yang cocok pada grup prosesor yang diminta (i3 / i5)\n"
+                . "   b. Hitung biaya sewa: harga/hari × jumlah hari\n"
+                . "   c. Tambahkan DEPOSIT Rp700.000 (wajib, refundable/dikembalikan saat laptop kembali dalam kondisi baik)\n"
+                . "   d. Tambahkan ongkir jika diantar: Rp25.000 (hanya antar) atau Rp55.000 (antar & jemput)\n"
+                . "   TOTAL = biaya sewa + deposit Rp700.000 + ongkir (jika ada)\n"
+                . "5. PENTING: Selalu jelaskan rincian biaya sewa, deposit Rp700.000, dan pilihan ongkir saat pelanggan menanyakan harga/total biaya.\n"
+                . "6. Pembayaran biaya sewa TIDAK BOLEH memotong/menggunakan uang deposit. Deposit adalah jaminan terpisah yang dikembalikan di akhir.";
+
+            $out[] = $priceKnowledge;
         }
     } catch (Exception $e) {
-        logIt("WARN tiered pricing error: ".$e->getMessage());
+        logIt("WARN mas_harga pricing error: ".$e->getMessage());
     }
 
     // Jaminan dikelola sepenuhnya dari tabel ai_knowledge — tidak perlu query ci_erp_constants

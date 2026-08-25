@@ -295,6 +295,16 @@ if ($is_company) {
     </li>
   <?php } ?>
 
+  <!-- 4b. Kurir — Laporan Pengantaran (di bawah Attendance) -->
+  <?php if ($is_company || $has_access('kurir1') || $has_access('hr_kurir')): ?>
+  <li class="pc-item <?php if (isset($path_url) && $path_url === 'kurir_list') echo 'active'; ?>">
+    <a class="pc-link" href="<?= site_url('erp/kurir'); ?>">
+      <span class="pc-micon"><i data-feather="truck" style="color:#FF7043"></i></span>
+      <span class="pc-mtext">Laporan Kurir</span>
+    </a>
+  </li>
+  <?php endif; ?>
+
   <!-- 5. Laptop Rental (bisnis utama - naik ke atas) -->
   <?php if ($is_company || $has_access('rent_plan') || $has_access('rental1') || $has_access('rental_client') || $has_access('rental_clients') || $has_access('rental_checking') || $has_access('checklist_templates') || $has_access('checklist_inspections') || $has_access('rental_agreement') || $has_access('rental_guarantees') || $has_access('rental_prices') || $has_access('rental_shipping') || $has_access('rental_reviews') || $has_access('rental_sources')): ?>
     <li class="pc-item pc-hasmenu">

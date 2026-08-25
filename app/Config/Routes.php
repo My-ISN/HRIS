@@ -123,6 +123,13 @@ $routes->post('erp/hutang/delete',      'Hutang::delete',      ['namespace' => '
 $routes->post('erp/hutang/add_bayar',   'Hutang::add_bayar',   ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
 $routes->post('erp/hutang/delete_bayar','Hutang::delete_bayar',['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
 
+// Kurir — Laporan Pengantaran
+$routes->get( 'erp/kurir',            'Kurir::index',      ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->get( 'erp/kurir/list',       'Kurir::list',       ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->get( 'erp/kurir/stats',      'Kurir::stats',      ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->get( 'erp/kurir/kurir_list', 'Kurir::kurir_list', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+
+
 // Masa Aktif Langganan
 $routes->get('erp/subscriptions', 'Subscriptions::index', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
 $routes->post('erp/subscriptions/add_subscription', 'Subscriptions::add_subscription', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
@@ -1168,6 +1175,10 @@ $routes->group('mobileapi', ['filter' => 'mobile_maintenance'], function ($route
 	$routes->post('clock_out', 'MobileApi::clock_out');
 	$routes->get('status', 'MobileApi::status');
 	$routes->post('heartbeat', 'MobileApi::heartbeat');
+	$routes->post('track_session', 'MobileApi::track_session');
+	$routes->post('track_events_batch', 'MobileApi::track_events_batch');
+	$routes->get('get_maintenance_settings', 'MobileApi::get_maintenance_settings');
+	$routes->post('update_maintenance_settings', 'MobileApi::update_maintenance_settings');
 	$routes->get('display_gdrive_file/(:any)', 'MobileApi::display_gdrive_file/$1');
 	$routes->get('app_version', 'MobileApi::app_version');
 	$routes->get('get_employees', 'MobileApi::get_employees');

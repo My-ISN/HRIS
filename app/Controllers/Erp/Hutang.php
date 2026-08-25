@@ -216,7 +216,7 @@ class Hutang extends BaseController
         if ($id <= 0 || empty($judul) || $jumlah <= 0 || empty($tanggal)) {
             return $this->response->setJSON(['error' => 'Data tidak valid.', 'csrf_hash' => csrf_hash()]);
         }
-        $db->table('ci_hutang')->where('hutang_id', $id)->where('user_id', $s['user_id'])->update([
+        $db->table('ci_hutang')->where('hutang_id', $id)->update([
             'judul_hutang' => $judul, 'jumlah_hutang' => $jumlah,
             'tanggal_hutang' => $tanggal, 'keterangan' => $ket,
         ]);

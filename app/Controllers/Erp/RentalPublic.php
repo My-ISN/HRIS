@@ -111,6 +111,10 @@ class RentalPublic extends BaseController
         $endDate     = trim($request->getPost('end_date') ?? '');
         $duration    = (int)($request->getPost('duration') ?? 0);
         $ktpProv     = trim($request->getPost('ktp_province_name') ?? '');
+        $nik         = trim($request->getPost('nik_pribadi') ?? '');
+        $keperluan   = trim($request->getPost('keperluan') ?? 'Sewa Pribadi');
+        $tauDari     = trim($request->getPost('tau_dari') ?? '') ?: 'rental-public';
+        $referralCode= trim($request->getPost('referral_code') ?? '');
 
         // Validation of primary fields
         if (empty($name) || empty($phone) || empty($familyPhone) || empty($laptopId) || empty($startDate) || empty($endDate) || $duration < 1 || empty($ktpProv)) {
@@ -174,73 +178,102 @@ class RentalPublic extends BaseController
         helper('invoice');
         $order_number = generate_random_transaction_id();
 
-        // Upload dokumen jaminan
+        // Upload dokumen jaminan ke FCPATH . 'uploads/rentals/' (sama seperti admin ERP)
         $fotoJaminan = ['', '', ''];
-        $uploadDir   = WRITEPATH . 'uploads/jaminan/';
+        $ktpFileName = '';
+        $uploadDir   = FCPATH . 'uploads/rentals/';
         if (!is_dir($uploadDir)) mkdir($uploadDir, 0755, true);
+
         $fileIdx = 0;
         foreach ($jaminan_arr as $val) {
             if ($fileIdx >= 3) break;
             $slug = preg_replace('/[^a-z0-9]/', '_', strtolower($val));
             $file = $this->request->getFile('jaminan_doc_' . $slug);
             if ($file && $file->isValid() && !$file->hasMoved()) {
-                $newName = $order_number . '_jaminan' . ($fileIdx+1) . '.' . $file->getExtension();
+                $newName = $file->getRandomName();
                 $file->move($uploadDir, $newName);
-                $fotoJaminan[$fileIdx] = 'writable/uploads/jaminan/' . $newName;
+                $fotoJaminan[$fileIdx] = $newName;
+                if (stripos($val, 'ktp') !== false) {
+                    $ktpFileName = $newName;
+                }
                 $fileIdx++;
             }
         }
 
-        // Hitung harga harian
-        // rental_price = harga sewa murni (tanpa deposit & ongkir), dikirim dari form.
-        // Jika ada, gunakan rental_price; jika tidak (fallback), kurangi total_price dengan shipping & deposit.
+        // Upload KTP terpisah jika ada
+        $ktpFile = $this->request->getFile('file_ktp');
+        if ($ktpFile && $ktpFile->isValid() && !$ktpFile->hasMoved()) {
+            $newName = $ktpFile->getRandomName();
+            $ktpFile->move($uploadDir, $newName);
+            $ktpFileName = $newName;
+        }
+        if (empty($ktpFileName) && !empty($fotoJaminan[0])) {
+            $ktpFileName = $fotoJaminan[0];
+        }
+
+        // Hitung harga sewa & komponen biaya
         $DEPOSIT_AMOUNT   = 700000;
         $ADMIN_FEE        = 7000;
         $rentalPriceField = (int)($request->getPost('rental_price') ?? 0);
-        $totalPrice  = (int)($request->getPost('total_price') ?? 0);
-        $duration    = max(1, (int)($request->getPost('duration') ?? 1));
-        $shipping    = (int)($request->getPost('shipping_cost') ?? 0);
+        $totalPrice       = (int)($request->getPost('total_price') ?? 0);
+        $duration         = max(1, (int)($request->getPost('duration') ?? 1));
+        $shipping         = (int)($request->getPost('shipping_cost') ?? 0);
+        $shippingType     = trim($request->getPost('shipping_type') ?? '');
+        $accessoriesJson  = $request->getPost('accessories_json') ?? '[]';
+
+        $accList = json_decode($accessoriesJson, true) ?: [];
+        $accessoriesTotal = 0;
+        foreach ($accList as $acc) {
+            $accessoriesTotal += (int)($acc['harga'] ?? 0);
+        }
+        $accessoriesTotal *= $duration;
+
         if ($rentalPriceField > 0) {
-            // Harga sewa murni tersedia dari form — gunakan langsung
-            $hargaHarian = $duration > 0 ? (int)($rentalPriceField / $duration) : 0;
+            $hargaHarian = (int)($rentalPriceField / $duration);
+            $totalRental = $rentalPriceField;
         } else {
-            // Fallback: kurangi deposit, ongkir, dan biaya admin dari total
-            $hargaHarian = $duration > 0 ? (int)(($totalPrice - $shipping - $DEPOSIT_AMOUNT - $ADMIN_FEE) / $duration) : 0;
+            $calculatedRental = max(0, $totalPrice - $shipping - $DEPOSIT_AMOUNT - $ADMIN_FEE - $accessoriesTotal);
+            $hargaHarian = $duration > 0 ? (int)($calculatedRental / $duration) : 0;
+            $totalRental = $hargaHarian * $duration;
         }
 
-        // Upload KTP
-        $ktpPath = '';
-        $ktpFile = $this->request->getFile('file_ktp');
-        if ($ktpFile && $ktpFile->isValid() && !$ktpFile->hasMoved()) {
-            $ktpDir = WRITEPATH . 'uploads/ktp/';
-            if (!is_dir($ktpDir)) mkdir($ktpDir, 0755, true);
-            $newName = $order_number . '_ktp.' . $ktpFile->getExtension();
-            $ktpFile->move($ktpDir, $newName);
-            $ktpPath = 'writable/uploads/ktp/' . $newName;
-        }
-
-        // Cek/buat customer
+        // Cek/buat customer di ci_erp_users
         $UsersModel = new UsersModel();
-        $customer   = !empty($email) ? $UsersModel->where('email', $email)->first() : null;
-        if (!$customer && !empty($email)) {
-            $UsersModel->insert([
-                'first_name' => $name,
-                'email'      => $email,
-                'username'   => $phone,
-                'password'   => password_hash(rand(100000,999999), PASSWORD_BCRYPT),
-                'user_type'  => 'customer',
-                'company_id' => 2,
-                'is_active'  => 1,
-                'created_at' => date('Y-m-d H:i:s'),
-            ]);
+        $cleanPhone = preg_replace('/\D/', '', $phone);
+        $customer = null;
+        if (!empty($email)) {
             $customer = $UsersModel->where('email', $email)->first();
         }
+        if (!$customer) {
+            $customer = $UsersModel->where('username', $phone)
+                ->orWhere('username', $cleanPhone)
+                ->orWhere('contact_number', $phone)
+                ->orWhere('contact_number', $cleanPhone)
+                ->first();
+        }
+        if (!$customer) {
+            $customerEmail = !empty($email) ? $email : ($cleanPhone . '@customer.istanakomputer.com');
+            $UsersModel->insert([
+                'first_name'               => $name,
+                'email'                    => $customerEmail,
+                'username'                 => $phone,
+                'contact_number'           => $phone,
+                'emergency_contact_number' => $familyPhone,
+                'password'                 => password_hash((string)rand(100000, 999999), PASSWORD_BCRYPT),
+                'user_type'                => 'customer',
+                'company_id'               => 2,
+                'is_active'                => 1,
+            ]);
+            $renterId = (int)$UsersModel->getInsertID();
+        } else {
+            $renterId = (int)($customer['user_id'] ?? 0);
+        }
 
-        // Ambil kode laptop
-        $laptop     = $db->table('mas_laptop')->where('id', $laptopId)->get()->getRowArray();
+        // Ambil kode laptop dari mas_laptop
+        $laptop     = $db->table('mas_laptop')->where('id', $laptopId)->orWhere('kode_laptop', $laptopId)->get()->getRowArray();
         $kodeLaptop = $laptop['kode_laptop'] ?? $laptopId;
 
-        // --- Pilih rak dokumen secara random (background, tidak ditampilkan ke user) ---
+        // Pilih rak dokumen secara random
         $rakId = 0;
         try {
             $rakRows = $db->table('ci_rak_dokumen')
@@ -255,25 +288,27 @@ class RentalPublic extends BaseController
         }
 
         try {
+            // 1. Insert Master ci_rentals
             $db->table('ci_rentals')->insert([
                 'invoice_number'           => $order_number,
-                'renter_id'                => $customer['user_id'] ?? 0,
+                'renter_id'                => $renterId,
                 'nama_pribadi'             => $name,
                 'total_laptop'             => 1,
                 'whatsapp'                 => $phone,
                 'emergency_contact_number' => $familyPhone,
-                'nama_bank'                => $request->getPost('nama_bank') ?? '',
-                'nomor_rekening'           => $request->getPost('nomor_rekening') ?? '',
-                'nama_rekening'            => $request->getPost('nama_rekening') ?? '',
+                'nama_bank'                => $namaBank,
+                'nomor_rekening'           => $nomorRek,
+                'nama_rekening'            => $namaRek,
                 'laptop_id'                => $kodeLaptop,
                 'jenis_sewa'               => $request->getPost('rental_type') ?? 'pribadi',
-                'invoice_date'             => $request->getPost('start_date'),
-                'invoice_due_date'         => $request->getPost('end_date'),
-                'tanggal_kirim'            => $request->getPost('start_date'),
+                'invoice_date'             => $startDate,
+                'invoice_due_date'         => $endDate,
+                'tanggal_kirim'            => $startDate,
                 'lama_sewa'                => $duration,
                 'harga_harian'             => $hargaHarian,
                 'biaya_kirim'              => $shipping,
-                'tipe_pengiriman'          => $request->getPost('shipping_type') ?? '',
+                'tipe_pengiriman'          => $shippingType,
+                'jumlah_deposit'           => $DEPOSIT_AMOUNT,
                 'provinsi_ktp'             => $request->getPost('ktp_province_name') ?? '',
                 'kabupaten_ktp'            => $request->getPost('ktp_regency_name') ?? '',
                 'kecamatan_ktp'            => $request->getPost('ktp_district_name') ?? '',
@@ -283,15 +318,14 @@ class RentalPublic extends BaseController
                 'kecamatan_current'        => $request->getPost('dom_district_name') ?? '',
                 'desa_current'             => $request->getPost('dom_village_name') ?? '',
                 'domisili'                 => substr($request->getPost('dom_address_detail') ?? '', 0, 100),
-                'file_ktp'                 => $ktpPath,
+                'file_ktp'                 => $ktpFileName,
                 'foto_jaminan1'            => $fotoJaminan[0],
                 'foto_jaminan2'            => $fotoJaminan[1],
                 'foto_jaminan3'            => $fotoJaminan[2],
                 'jaminan_tambahan'         => $request->getPost('jaminan_types_json') ?? '[]',
-                'accessories'              => $request->getPost('accessories_json') ?? '[]',
-                'nik_pribadi'              => $request->getPost('nik_pribadi') ?? '',
-                'referral_code'            => trim($request->getPost('referral_code') ?? ''),
-                'tau_dari'                 => trim($request->getPost('tau_dari') ?? '') ?: 'rental-public',
+                'accessories'              => $accessoriesJson,
+                'nik_pribadi'              => $nik,
+                'tau_dari'                 => $tauDari,
                 'rak'                      => $rakId,
                 'status'                   => 'new',
                 'status_pembayaran'        => 'belum',
@@ -301,8 +335,41 @@ class RentalPublic extends BaseController
             ]);
             $rentalId = $db->insertID();
 
+            // 2. Insert ci_rental_items (diperlukan untuk tampilan ERP Rent Plan & Detail)
+            try {
+                $RentalItemModel = new \App\Models\RentalItemModel();
+                $RentalItemModel->insert([
+                    'rental_id'   => $rentalId,
+                    'product_id'  => $kodeLaptop,
+                    'quantity'    => 1,
+                    'unit_price'  => $hargaHarian,
+                    'total_price' => $totalRental,
+                ]);
+            } catch (\Throwable $itemErr) {
+                log_message('error', '[RentalPublic] Error insert rental items: ' . $itemErr->getMessage());
+            }
+
+            // 3. Auto-Generate Invoice di ci_invoices
+            try {
+                $InvoicesModel = new \App\Models\InvoicesModel();
+                $invoiceGrandTotal = $totalRental + $shipping + $accessoriesTotal + $ADMIN_FEE;
+                $InvoicesModel->insert([
+                    'invoice_number'   => $order_number,
+                    'company_id'       => 2,
+                    'client_id'        => $renterId,
+                    'rental_id'        => $rentalId,
+                    'invoice_date'     => $startDate,
+                    'invoice_due_date' => $endDate,
+                    'grand_total'      => $invoiceGrandTotal,
+                    'sub_total_amount' => $totalRental + $accessoriesTotal,
+                    'status'           => 'unpaid',
+                    'created_at'       => date('Y-m-d H:i:s'),
+                ]);
+            } catch (\Throwable $invErr) {
+                log_message('error', '[RentalPublic] Error insert invoice: ' . $invErr->getMessage());
+            }
+
             // ── PROCESS REFERRAL POINTS ──────────────────────────────────────────
-            $referralCode = trim($request->getPost('referral_code') ?? '');
             if (!empty($referralCode)) {
                 try {
                     if (!$db->tableExists('ci_client_referrals')) {
@@ -336,7 +403,6 @@ class RentalPublic extends BaseController
                         $referrer = $db->table('ci_rentals')
                             ->groupStart()
                                 ->where('invoice_number', $referralCode)
-                                ->orWhere('referral_code', $referralCode)
                                 ->orLike('nama_pribadi', $referralCode)
                             ->groupEnd()
                             ->where('rental_id !=', $rentalId)
@@ -375,10 +441,11 @@ class RentalPublic extends BaseController
                     $gdriveData = ['gdrive_folder_id' => $folderId];
 
                     // Upload KTP
-                    if (!empty($ktpPath)) {
+                    $actualKtp = $ktpFileName ?: ($fotoJaminan[0] ?? '');
+                    if (!empty($actualKtp) && file_exists($uploadDir . $actualKtp)) {
                         $ktpGdriveId = gdrive_upload_file(
-                            ROOTPATH . $ktpPath,
-                            'KTP - ' . $folderName . '.' . pathinfo($ktpPath, PATHINFO_EXTENSION),
+                            $uploadDir . $actualKtp,
+                            'KTP - ' . $folderName . '.' . pathinfo($actualKtp, PATHINFO_EXTENSION),
                             $folderId
                         );
                         if (!empty($ktpGdriveId)) $gdriveData['gdrive_ktp_id'] = $ktpGdriveId;
@@ -386,11 +453,11 @@ class RentalPublic extends BaseController
 
                     // Upload Jaminan 1-3
                     for ($j = 1; $j <= 3; $j++) {
-                        $jamPath = $fotoJaminan[$j-1];
-                        if (!empty($jamPath)) {
+                        $jamFile = $fotoJaminan[$j-1] ?? '';
+                        if (!empty($jamFile) && file_exists($uploadDir . $jamFile)) {
                             $jamGdriveId = gdrive_upload_file(
-                                ROOTPATH . $jamPath,
-                                'JAMINAN' . $j . ' - ' . $folderName . '.' . pathinfo($jamPath, PATHINFO_EXTENSION),
+                                $uploadDir . $jamFile,
+                                'JAMINAN' . $j . ' - ' . $folderName . '.' . pathinfo($jamFile, PATHINFO_EXTENSION),
                                 $folderId
                             );
                             if (!empty($jamGdriveId)) $gdriveData["gdrive_jaminan{$j}_id"] = $jamGdriveId;
@@ -406,9 +473,10 @@ class RentalPublic extends BaseController
             ob_clean(); return $this->response->setJSON([
                 'success'      => true,
                 'order_number' => $order_number,
-                'message' => 'Pesanan berhasil dikirim!'
+                'message'      => 'Pesanan berhasil dikirim!'
             ]);
         } catch (\Throwable $e) {
+            log_message('error', '[RentalPublic] Submit error: ' . $e->getMessage());
             ob_clean(); return $this->response->setJSON([
                 'success' => false,
                 'message' => 'Gagal menyimpan: ' . $e->getMessage()

@@ -548,12 +548,12 @@ body { -webkit-font-smoothing: antialiased; }
     <?php if (!empty($accessories)): ?>
     <!-- Aksesoris -->
     <div class="card" style="margin-bottom:12px;">
-      <div onclick="toggleAccContainer()" style="cursor:pointer;display:flex;align-items:center;justify-content:space-between;user-select:none;gap:10px;">
-        <div style="display:flex;align-items:center;gap:6px;min-width:0;flex-wrap:nowrap;overflow:hidden;">
+      <div onclick="toggleAccContainer()" style="cursor:pointer;display:flex;align-items:center;justify-content:space-between;user-select:none;gap:10px;flex-wrap:wrap;">
+        <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;flex:1;">
           <span style="font-size:16px;flex-shrink:0;">🖱️</span>
-          <span style="font-size:13px;font-weight:700;color:var(--primary);letter-spacing:.3px;white-space:nowrap;">AKSESORIS TAMBAHAN</span>
-          <span style="font-size:11px;font-weight:500;color:var(--muted);white-space:nowrap;">(OPSIONAL)</span>
-          <span id="acc-selected-badge" style="display:none;background:var(--primary);color:#fff;font-size:11px;font-weight:700;padding:2px 8px;border-radius:12px;white-space:nowrap;"></span>
+          <span style="font-size:13px;font-weight:700;color:var(--primary);letter-spacing:.3px;">AKSESORIS TAMBAHAN</span>
+          <span style="font-size:11px;font-weight:500;color:var(--muted);">(OPSIONAL)</span>
+          <span id="acc-selected-badge" style="display:none;background:var(--primary);color:#fff;font-size:11px;font-weight:700;padding:2px 9px;border-radius:12px;white-space:nowrap;flex-shrink:0;"></span>
         </div>
         <button type="button" style="background:var(--primary-light);color:var(--primary);border:none;border-radius:20px;padding:6px 14px;font-size:12px;font-weight:700;cursor:pointer;display:inline-flex;align-items:center;gap:6px;outline:none;white-space:nowrap;flex-shrink:0;">
           <span id="acc-toggle-text">Lihat (<?= count($accessories) ?>)</span>
@@ -821,7 +821,7 @@ body { -webkit-font-smoothing: antialiased; }
         <div class="card-title"><span>👤</span> Data Diri</div>
         <div class="form-group">
           <label>Nama Lengkap</label>
-          <input type="text" id="renter_name" name="renter_name" placeholder="Nama sesuai KTP">
+          <input type="text" id="renter_name" name="renter_name" placeholder="Nama sesuai KTP" oninput="updateSummary()">
         </div>
         <div class="form-group">
           <label>NIK <span style="color:#8B8B9E;font-weight:400;">(opsional)</span></label>
@@ -925,7 +925,7 @@ body { -webkit-font-smoothing: antialiased; }
       </div>
       <div style="height:1px;background:rgba(255,255,255,.12);margin:10px 0;"></div>
       <div class="price-row">
-        <span>Sewa Laptop (<span id="price-days">1 hari</span>)</span>
+        <span>Sewa Laptop (<span id="price-days-label">1 hari</span>)</span>
         <span id="price-subtotal" style="color:#fff;font-weight:700;">Rp 0</span>
       </div>
       <div class="price-row" style="font-size:11px;color:rgba(255,255,255,.5);margin-top:-2px;">
@@ -1606,6 +1606,11 @@ function toggleSameAddress() {
 window.addEventListener('DOMContentLoaded', () => {
   initWilayah('ktp_province', 'ktp_regency', 'ktp_district', 'ktp_village');
   initWilayah('dom_province', 'dom_regency', 'dom_district', 'dom_village');
+  const rName = document.getElementById('renter_name');
+  if (rName) {
+    rName.addEventListener('input', updateSummary);
+    rName.addEventListener('change', updateSummary);
+  }
 });
 
 function updateSummary() {
@@ -1638,6 +1643,8 @@ function updateSummary() {
   // Durasi
   const pdEl = document.getElementById('price-days');
   if (pdEl && durationDays) pdEl.textContent = durationDays + ' hari';
+  const pdLbl = document.getElementById('price-days-label');
+  if (pdLbl && durationDays) pdLbl.textContent = durationDays + ' hari';
 
   // Harga/hari
   const ppEl = document.getElementById('price-per-day');
@@ -1745,6 +1752,7 @@ function submitForm() {
   formData.append('start_date',     document.getElementById('start_date')?.value || '');
   formData.append('end_date',       document.getElementById('end_date')?.value || '');
   formData.append('duration',       document.getElementById('duration_val')?.value || '');
+  formData.append('rental_price',   document.getElementById('rental_price')?.value || '');
   formData.append('total_price',    document.getElementById('total_price')?.value || '');
   formData.append('shipping_cost',  document.getElementById('shipping_cost')?.value || '');
   formData.append('shipping_type',  document.getElementById('shipping_type')?.value || '');
