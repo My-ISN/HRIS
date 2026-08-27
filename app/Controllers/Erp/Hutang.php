@@ -63,104 +63,114 @@ class Hutang extends BaseController
 
     public function list()
     {
-        $s   = $this->getSession();
-        if (!$s) return $this->response->setJSON(['data' => []]);
-        
-        $user_info = $s['user_info'];
-        if ($user_info['user_type'] != 'company') {
-            if ($user_info['user_type'] != 'staff' || !in_array('hutang1', staff_role_resource())) {
-                return $this->response->setJSON(['data' => []]);
+        try {
+            $s   = $this->getSession();
+            if (!$s) return $this->response->setJSON(['data' => []]);
+            
+            $user_info = $s['user_info'];
+            if ($user_info['user_type'] != 'company') {
+                if ($user_info['user_type'] != 'staff' || !in_array('hutang1', staff_role_resource())) {
+                    return $this->response->setJSON(['data' => []]);
+                }
             }
+
+            $db = \Config\Database::connect();
+
+            $rows = $db->query("
+                SELECT h.*,
+                    COALESCE((SELECT SUM(p.jumlah) FROM ci_hutang_bayar p WHERE p.hutang_id = h.hutang_id AND p.tipe = 'bayar'), 0) as total_bayar,
+                    COALESCE((SELECT SUM(p.jumlah) FROM ci_hutang_bayar p WHERE p.hutang_id = h.hutang_id AND p.tipe = 'tambah'), 0) as total_tambah
+                FROM ci_hutang h
+                WHERE h.user_id = ?
+                ORDER BY h.created_at DESC
+            ", [$s['user_id']])->getResultArray();
+
+            $data = [];
+            foreach ($rows as $r) {
+                $total_hutang_akhir = (int)$r['jumlah_hutang'] + (int)$r['total_tambah'];
+                $sisa_hutang        = max($total_hutang_akhir - (int)$r['total_bayar'], 0);
+
+                $status_pct  = $total_hutang_akhir > 0 ? min(round(($r['total_bayar'] / $total_hutang_akhir) * 100), 100) : 0;
+                $is_lunas    = $sisa_hutang <= 0;
+                $badge_color = $is_lunas ? 'success' : ($status_pct >= 50 ? 'warning' : 'danger');
+                $badge_label = $is_lunas ? 'Lunas' : 'Belum Lunas';
+
+                $actions = '';
+                if ($user_info['user_type'] == 'company' || in_array('hutang1', staff_role_resource())) {
+                    $actions .= '<button class="btn btn-sm btn-light-primary btn-icon mr-1" onclick="showDetail(' . $r['hutang_id'] . ')" data-toggle="tooltip" title="Detail & Bayar"><i class="feather icon-eye"></i></button>';
+                }
+                if ($user_info['user_type'] == 'company' || in_array('hutang3', staff_role_resource())) {
+                    $actions .= '<button class="btn btn-sm btn-light-warning btn-icon mr-1" onclick="editHutang(' . $r['hutang_id'] . ',\'' . esc($r['judul_hutang']) . '\',' . $r['jumlah_hutang'] . ',\'' . $r['tanggal_hutang'] . '\',\'' . esc(addslashes($r['keterangan'] ?? '')) . '\')" data-toggle="tooltip" title="Edit"><i class="feather icon-edit"></i></button>';
+                }
+                if ($user_info['user_type'] == 'company' || in_array('hutang4', staff_role_resource())) {
+                    $actions .= '<button class="btn btn-sm btn-light-danger btn-icon" onclick="deleteHutang(' . $r['hutang_id'] . ')" data-toggle="tooltip" title="Hapus"><i class="feather icon-trash-2"></i></button>';
+                }
+
+                $progress = '<div class="d-flex align-items-center" style="min-width:120px;">
+                    <div class="progress flex-grow-1 mr-2" style="height:6px;border-radius:4px;">
+                        <div class="progress-bar bg-' . $badge_color . '" style="width:' . $status_pct . '%"></div>
+                    </div>
+                    <small class="text-muted">' . $status_pct . '%</small></div>';
+
+                $data[] = [
+                    '<div><strong>' . esc($r['judul_hutang']) . '</strong><br><small class="text-muted">' . esc($r['keterangan'] ?? '') . '</small></div>',
+                    'Rp ' . number_format($total_hutang_akhir, 0, ',', '.'),
+                    '<span class="text-success">Rp ' . number_format((int)$r['total_bayar'], 0, ',', '.') . '</span>',
+                    '<span class="text-danger font-weight-bold">Rp ' . number_format($sisa_hutang, 0, ',', '.') . '</span>',
+                    $progress,
+                    '<span class="badge badge-light-' . $badge_color . '">' . $badge_label . '</span>',
+                    date('d M Y', strtotime($r['tanggal_hutang'])),
+                    '<div class="d-flex">' . $actions . '</div>',
+                ];
+            }
+            return $this->response->setJSON(['data' => $data, 'csrf_hash' => csrf_hash()]);
+        } catch (\Throwable $e) {
+            log_message('error', 'Hutang list error: ' . $e->getMessage());
+            return $this->response->setJSON(['data' => [], 'error' => $e->getMessage(), 'csrf_hash' => csrf_hash()]);
         }
-
-        $db = \Config\Database::connect();
-
-        $rows = $db->query("
-            SELECT h.*,
-                COALESCE((SELECT SUM(p.jumlah) FROM ci_hutang_bayar p WHERE p.hutang_id = h.hutang_id AND p.tipe = 'bayar'), 0) as total_bayar,
-                COALESCE((SELECT SUM(p.jumlah) FROM ci_hutang_bayar p WHERE p.hutang_id = h.hutang_id AND p.tipe = 'tambah'), 0) as total_tambah
-            FROM ci_hutang h
-            WHERE h.user_id = ?
-            ORDER BY h.created_at DESC
-        ", [$s['user_id']])->getResultArray();
-
-        $data = [];
-        foreach ($rows as $r) {
-            $total_hutang_akhir = (int)$r['jumlah_hutang'] + (int)$r['total_tambah'];
-            $sisa_hutang        = max($total_hutang_akhir - (int)$r['total_bayar'], 0);
-
-            $status_pct  = $total_hutang_akhir > 0 ? min(round(($r['total_bayar'] / $total_hutang_akhir) * 100), 100) : 0;
-            $is_lunas    = $sisa_hutang <= 0;
-            $badge_color = $is_lunas ? 'success' : ($status_pct >= 50 ? 'warning' : 'danger');
-            $badge_label = $is_lunas ? 'Lunas' : 'Belum Lunas';
-
-            $actions = '';
-            if ($user_info['user_type'] == 'company' || in_array('hutang1', staff_role_resource())) {
-                $actions .= '<button class="btn btn-sm btn-light-primary btn-icon mr-1" onclick="showDetail(' . $r['hutang_id'] . ')" data-toggle="tooltip" title="Detail & Bayar"><i class="feather icon-eye"></i></button>';
-            }
-            if ($user_info['user_type'] == 'company' || in_array('hutang3', staff_role_resource())) {
-                $actions .= '<button class="btn btn-sm btn-light-warning btn-icon mr-1" onclick="editHutang(' . $r['hutang_id'] . ',\'' . esc($r['judul_hutang']) . '\',' . $r['jumlah_hutang'] . ',\'' . $r['tanggal_hutang'] . '\',\'' . esc(addslashes($r['keterangan'] ?? '')) . '\')" data-toggle="tooltip" title="Edit"><i class="feather icon-edit"></i></button>';
-            }
-            if ($user_info['user_type'] == 'company' || in_array('hutang4', staff_role_resource())) {
-                $actions .= '<button class="btn btn-sm btn-light-danger btn-icon" onclick="deleteHutang(' . $r['hutang_id'] . ')" data-toggle="tooltip" title="Hapus"><i class="feather icon-trash-2"></i></button>';
-            }
-
-            $progress = '<div class="d-flex align-items-center" style="min-width:120px;">
-                <div class="progress flex-grow-1 mr-2" style="height:6px;border-radius:4px;">
-                    <div class="progress-bar bg-' . $badge_color . '" style="width:' . $status_pct . '%"></div>
-                </div>
-                <small class="text-muted">' . $status_pct . '%</small></div>';
-
-            $data[] = [
-                '<div><strong>' . esc($r['judul_hutang']) . '</strong><br><small class="text-muted">' . esc($r['keterangan'] ?? '') . '</small></div>',
-                'Rp ' . number_format($total_hutang_akhir, 0, ',', '.'),
-                '<span class="text-success">Rp ' . number_format((int)$r['total_bayar'], 0, ',', '.') . '</span>',
-                '<span class="text-danger font-weight-bold">Rp ' . number_format($sisa_hutang, 0, ',', '.') . '</span>',
-                $progress,
-                '<span class="badge badge-light-' . $badge_color . '">' . $badge_label . '</span>',
-                date('d M Y', strtotime($r['tanggal_hutang'])),
-                '<div class="d-flex">' . $actions . '</div>',
-            ];
-        }
-        return $this->response->setJSON(['data' => $data, 'csrf_hash' => csrf_hash()]);
     }
 
     public function stats()
     {
-        $s  = $this->getSession();
-        if (!$s) return $this->response->setJSON([]);
-        
-        $user_info = $s['user_info'];
-        if ($user_info['user_type'] != 'company') {
-            if ($user_info['user_type'] != 'staff' || !in_array('hutang1', staff_role_resource())) {
-                return $this->response->setJSON([]);
+        try {
+            $s  = $this->getSession();
+            if (!$s) return $this->response->setJSON(['total_hutang' => 0, 'total_bayar' => 0, 'sisa_hutang' => 0, 'total_count' => 0, 'lunas_count' => 0]);
+            
+            $user_info = $s['user_info'];
+            if ($user_info['user_type'] != 'company') {
+                if ($user_info['user_type'] != 'staff' || !in_array('hutang1', staff_role_resource())) {
+                    return $this->response->setJSON(['total_hutang' => 0, 'total_bayar' => 0, 'sisa_hutang' => 0, 'total_count' => 0, 'lunas_count' => 0]);
+                }
             }
+
+            $db = \Config\Database::connect();
+
+            $total_hutang = (int)($db->table('ci_hutang')->selectSum('jumlah_hutang')->where('user_id', $s['user_id'])->get()->getRow()->jumlah_hutang ?? 0);
+            $total_bayar  = (int)($db->query("SELECT COALESCE(SUM(p.jumlah),0) as jml FROM ci_hutang_bayar p JOIN ci_hutang h ON h.hutang_id = p.hutang_id WHERE h.user_id = ? AND p.tipe = 'bayar'", [$s['user_id']])->getRow()->jml ?? 0);
+            $total_tambah = (int)($db->query("SELECT COALESCE(SUM(p.jumlah),0) as jml FROM ci_hutang_bayar p JOIN ci_hutang h ON h.hutang_id = p.hutang_id WHERE h.user_id = ? AND p.tipe = 'tambah'", [$s['user_id']])->getRow()->jml ?? 0);
+            
+            $total_hutang_akhir = $total_hutang + $total_tambah;
+            $total_count  = (int)$db->table('ci_hutang')->where('user_id', $s['user_id'])->countAllResults();
+            
+            $lunas_count  = (int)($db->query("
+                SELECT COUNT(*) as c 
+                FROM ci_hutang h 
+                WHERE h.user_id = ? 
+                  AND (h.jumlah_hutang + COALESCE((SELECT SUM(p.jumlah) FROM ci_hutang_bayar p WHERE p.hutang_id = h.hutang_id AND p.tipe = 'tambah'),0)) 
+                      <= COALESCE((SELECT SUM(p.jumlah) FROM ci_hutang_bayar p WHERE p.hutang_id = h.hutang_id AND p.tipe = 'bayar'),0)
+            ", [$s['user_id']])->getRow()->c ?? 0);
+
+            return $this->response->setJSON([
+                'total_hutang' => $total_hutang_akhir,
+                'total_bayar'  => $total_bayar,
+                'sisa_hutang'  => max($total_hutang_akhir - $total_bayar, 0),
+                'total_count'  => $total_count,
+                'lunas_count'  => $lunas_count,
+            ]);
+        } catch (\Throwable $e) {
+            log_message('error', 'Hutang stats error: ' . $e->getMessage());
+            return $this->response->setJSON(['total_hutang' => 0, 'total_bayar' => 0, 'sisa_hutang' => 0, 'total_count' => 0, 'lunas_count' => 0]);
         }
-
-        $db = \Config\Database::connect();
-
-        $total_hutang = (int)($db->table('ci_hutang')->selectSum('jumlah_hutang')->where('user_id', $s['user_id'])->get()->getRow()->jumlah_hutang ?? 0);
-        $total_bayar  = (int)($db->query("SELECT COALESCE(SUM(p.jumlah),0) as jml FROM ci_hutang_bayar p JOIN ci_hutang h ON h.hutang_id = p.hutang_id WHERE h.user_id = ? AND p.tipe = 'bayar'", [$s['user_id']])->getRow()->jml ?? 0);
-        $total_tambah = (int)($db->query("SELECT COALESCE(SUM(p.jumlah),0) as jml FROM ci_hutang_bayar p JOIN ci_hutang h ON h.hutang_id = p.hutang_id WHERE h.user_id = ? AND p.tipe = 'tambah'", [$s['user_id']])->getRow()->jml ?? 0);
-        
-        $total_hutang_akhir = $total_hutang + $total_tambah;
-        $total_count  = (int)$db->table('ci_hutang')->where('user_id', $s['user_id'])->countAllResults();
-        
-        $lunas_count  = (int)($db->query("
-            SELECT COUNT(*) as c 
-            FROM ci_hutang h 
-            WHERE h.user_id = ? 
-              AND (h.jumlah_hutang + COALESCE((SELECT SUM(p.jumlah) FROM ci_hutang_bayar p WHERE p.hutang_id = h.hutang_id AND p.tipe = 'tambah'),0)) 
-                  <= COALESCE((SELECT SUM(p.jumlah) FROM ci_hutang_bayar p WHERE p.hutang_id = h.hutang_id AND p.tipe = 'bayar'),0)
-        ", [$s['user_id']])->getRow()->c ?? 0);
-
-        return $this->response->setJSON([
-            'total_hutang' => $total_hutang_akhir,
-            'total_bayar'  => $total_bayar,
-            'sisa_hutang'  => max($total_hutang_akhir - $total_bayar, 0),
-            'total_count'  => $total_count,
-            'lunas_count'  => $lunas_count,
-        ]);
     }
 
     public function add()

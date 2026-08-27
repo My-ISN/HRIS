@@ -80,12 +80,21 @@ class Todo extends BaseController
                 ->get()->getResultArray();
 
             $shortcut_employees = [];
-            foreach ($shortcutRows as $row) {
-                $emp = $UsersModel->where('user_id', $row['user_id'])->first();
-                if ($emp) {
-                    $emp['last_sent']      = $row['last_sent'];
-                    $emp['incomplete_todo'] = $countsMap[$emp['user_id']] ?? 0;
-                    $shortcut_employees[]  = $emp;
+            if (!empty($shortcutRows)) {
+                $shortcutUserIds = array_column($shortcutRows, 'user_id');
+                $usersList = $UsersModel->whereIn('user_id', $shortcutUserIds)->findAll();
+                $usersById = [];
+                foreach ($usersList as $u) {
+                    $usersById[$u['user_id']] = $u;
+                }
+
+                foreach ($shortcutRows as $row) {
+                    if (isset($usersById[$row['user_id']])) {
+                        $emp = $usersById[$row['user_id']];
+                        $emp['last_sent']       = $row['last_sent'];
+                        $emp['incomplete_todo'] = $countsMap[$emp['user_id']] ?? 0;
+                        $shortcut_employees[]   = $emp;
+                    }
                 }
             }
             // --- END SHORTCUT ---
@@ -333,56 +342,59 @@ class Todo extends BaseController
 
         if ($result) {
             $session->setFlashdata('success', lang('Success.ci_item_added_msg'));
-            // --- TRACKER ---
-            log_user_action('Add Todo', 'ci_todo_items', null, 'Membuat todo list baru: ' . $task_description);
-
-            $TicketsModel = new \App\Models\TicketsModel();
-            $ticket_code = generate_random_code();
-
-            $StaffdetailsModel = new StaffdetailsModel();
-            $employee_detail = $StaffdetailsModel->where('user_id', $target_user_id)->first();
-            $department_id = $employee_detail['department_id'] ?? 0;
-
-            $subject = 'New To-Do Assigned';
-            $description = 'You have been assigned a new task: "' . $task_description . '"';
-
-            $ticketData = [
-                'company_id'      => $company_id,
-                'subject'         => $subject,
-                'ticket_code'     => $ticket_code,
-                'department_id'   => $department_id,
-                'employee_id'     => $target_user_id,
-                'ticket_priority' => 3,
-                'description'     => $description,
-                'ticket_status'   => '1',
-                'ticket_remarks'  => '',
-                'created_by'      => $usession['sup_user_id'],
-                'created_at'      => date('d-m-Y h:i:s')
-            ];
-
-            $TicketsModel->insert($ticketData);
-            $ticket_id = $TicketsModel->insertID();
-            $data3 = [
-                'company_id' => $company_id,
-                'ticket_id'  => $ticket_id,
-                'sent_by'    => $usession['sup_user_id'],
-                'assign_to'  => $target_user_id,
-                'reply_text' => $description,
-                'created_at' => date('d-m-Y h:i:s')
-            ];
-            $TicketreplyModel = new TicketreplyModel();
-            $TicketreplyModel->insert($data3);
-
-            // --- NOTIFICATION ---
+            
+            // --- AUXILIARY ACTIONS (Tracker, Tickets, Push Notification) ---
             try {
+                // Tracker
+                log_user_action('Add Todo', 'ci_todo_items', null, 'Membuat todo list baru: ' . $task_description);
+
+                // Tickets & Reply
+                $TicketsModel = new \App\Models\TicketsModel();
+                $ticket_code = generate_random_code();
+
+                $StaffdetailsModel = new StaffdetailsModel();
+                $employee_detail = $StaffdetailsModel->where('user_id', $target_user_id)->first();
+                $department_id = $employee_detail['department_id'] ?? 0;
+
+                $subject = 'New To-Do Assigned';
+                $description = 'You have been assigned a new task: "' . $task_description . '"';
+
+                $ticketData = [
+                    'company_id'      => $company_id,
+                    'subject'         => $subject,
+                    'ticket_code'     => $ticket_code,
+                    'department_id'   => $department_id,
+                    'employee_id'     => $target_user_id,
+                    'ticket_priority' => 3,
+                    'description'     => $description,
+                    'ticket_status'   => '1',
+                    'ticket_remarks'  => '',
+                    'created_by'      => $usession['sup_user_id'],
+                    'created_at'      => date('d-m-Y h:i:s')
+                ];
+
+                $TicketsModel->insert($ticketData);
+                $ticket_id = $TicketsModel->insertID();
+                $data3 = [
+                    'company_id' => $company_id,
+                    'ticket_id'  => $ticket_id,
+                    'sent_by'    => $usession['sup_user_id'],
+                    'assign_to'  => $target_user_id,
+                    'reply_text' => $description,
+                    'created_at' => date('d-m-Y h:i:s')
+                ];
+                $TicketreplyModel = new TicketreplyModel();
+                $TicketreplyModel->insert($data3);
+
+                // Notification
                 $NotificationsModel = new NotificationsModel();
                 $notif_data = [
                     'company_id'            => $company_id,
                     'subject'               => 'Tugas To-Do Baru',
-                    'notification_code'     => $ticket_code, // reusing the same code is fine
+                    'notification_code'     => $ticket_code,
                     'department_id'         => $department_id,
                     'employee_id'           => $target_user_id,
-                    'notification_priority' => 3, // High
+                    'notification_priority' => 3,
                     'description'           => 'Anda telah ditugaskan tugas baru: "' . $task_description . '"',
                     'notification_status'   => 1,
                     'created_by'            => $usession['sup_user_id'],
@@ -390,7 +402,7 @@ class Todo extends BaseController
                 ];
                 $NotificationsModel->insert($notif_data);
 
-                // --- PUSH NOTIFICATION ---
+                // FCM Push Notification
                 if ($target_user_id != $usession['sup_user_id']) {
                     $db = \Config\Database::connect();
                     $tokens = $db->table('ci_user_fcm_tokens')->where('user_id', $target_user_id)->get()->getResultArray();
@@ -399,15 +411,14 @@ class Todo extends BaseController
                         $title = "Tugas To-Do Baru";
                         $body = "Anda telah ditugaskan tugas baru: \"" . $task_description . "\"";
                         
-                        // Call MobileApi's static send_push
                         \App\Controllers\MobileApi::send_push($fcmTokens, $title, $body, [
                             'type' => 'todo',
                             'todo_id' => (string)($todo_id ?? 0)
                         ]);
                     }
                 }
-            } catch (\Exception $e) {
-                log_message('error', 'Notification Error (Todo): ' . $e->getMessage());
+            } catch (\Throwable $e) {
+                log_message('error', 'Auxiliary Todo Error (Tracker/Ticket/Notif): ' . $e->getMessage());
             }
         } else {
             $session->setFlashdata('error', lang('Main.xin_error_msg'));

@@ -38,6 +38,14 @@ if ($usession) {
 <script src="<?= base_url(); ?>/assets/js/uikit.min.js"></script>
 <script src="<?= base_url(); ?>/assets/js/plugins/jquery.dataTables.min.js"></script>
 <script src="<?= base_url(); ?>/assets/js/plugins/dataTables.bootstrap4.min.js"></script>
+<script>
+	if (typeof $.fn.dataTable !== 'undefined') {
+		$.fn.dataTable.ext.errMode = 'none';
+		$(document).on('error.dt', function(e, settings, techNote, message) {
+			console.warn('[DataTables Error Suppressed]', 'Table ID:', settings.sTableId, 'TechNote:', techNote, message);
+		});
+	}
+</script>
 <script src="<?= base_url(); ?>/assets/js/plugins/select2.full.min.js"></script>
 <script src="<?= base_url(); ?>/assets/plugins/toastr/toastr.js"></script>
 <script src="<?= base_url(); ?>/assets/plugins/sweetalert2/sweetalert2@10.js"></script>

@@ -164,24 +164,41 @@ class BaseMobileController extends ResourceController
 
     public static function send_push($tokens, $title, $body, $data = [])
     {
+        $tokens = array_filter(array_unique((array)$tokens));
+        if (empty($tokens)) {
+            return [];
+        }
+
         $accessToken = self::get_google_access_token();
         if (!$accessToken) return ['status' => false, 'message' => 'Failed to get access token'];
 
         $project_id = 'my-isn'; // From service account
         $url = "https://fcm.googleapis.com/v1/projects/{$project_id}/messages:send";
 
+        // Batch query channel IDs in one query instead of querying per token inside loop
+        $channelMap = [];
+        try {
+            $db = \Config\Database::connect();
+            $channelRows = $db->table('ci_user_fcm_tokens')
+                ->select('fcm_token, notification_channel')
+                ->whereIn('fcm_token', $tokens)
+                ->get()->getResultArray();
+            foreach ($channelRows as $crow) {
+                if (!empty($crow['notification_channel'])) {
+                    $channelMap[$crow['fcm_token']] = $crow['notification_channel'];
+                }
+            }
+        } catch (\Throwable $e) {
+            log_message('error', 'FCM channel lookup error: ' . $e->getMessage());
+        }
+
         $client = \Config\Services::curlrequest([], null, null, false);
         $client->setBody('');
 
         $results = [];
 
-        foreach ((array)$tokens as $token) {
-            $db = \Config\Database::connect();
-            $channel_row = $db->table('ci_user_fcm_tokens')
-                ->select('notification_channel')
-                ->where('fcm_token', $token)
-                ->get()->getRow();
-            $channel_id = ($channel_row && $channel_row->notification_channel) ? $channel_row->notification_channel : 'myisn_push_channel_notification_tone_swift_gesture';
+        foreach ($tokens as $token) {
+            $channel_id = $channelMap[$token] ?? 'myisn_push_channel_notification_tone_swift_gesture';
 
             $payload = [
                 'message' => [
@@ -210,8 +227,8 @@ class BaseMobileController extends ResourceController
                     'json' => $payload,
                     'verify' => false,
                     'http_errors' => false,
-                    'timeout' => 5,
-                    'connect_timeout' => 3
+                    'timeout' => 3,
+                    'connect_timeout' => 2
                 ]);
 
                 $status = $response->getStatusCode();
@@ -280,8 +297,8 @@ class BaseMobileController extends ResourceController
                 'json' => $payload,
                 'verify' => false,
                 'http_errors' => false,
-                'timeout' => 5,
-                'connect_timeout' => 3
+                'timeout' => 3,
+                'connect_timeout' => 2
             ]);
 
             $status = $response->getStatusCode();
@@ -309,6 +326,12 @@ class BaseMobileController extends ResourceController
 
     public static function get_google_access_token()
     {
+        $cacheKey = 'fcm_google_access_token_v1';
+        $cachedToken = cache($cacheKey);
+        if ($cachedToken) {
+            return $cachedToken;
+        }
+
         $file = APPPATH . 'Config/myisn-firebase.json';
         if (!file_exists($file)) {
             log_message('error', "Firebase JSON file not found at: $file");
@@ -344,12 +367,14 @@ class BaseMobileController extends ResourceController
                     'assertion' => $jwt
                 ],
                 'verify' => false,
-                'timeout' => 5,
-                'connect_timeout' => 3
+                'timeout' => 4,
+                'connect_timeout' => 2
             ]);
             $resData = json_decode($response->getBody(), true);
             if (isset($resData['access_token'])) {
                 log_message('info', 'Google Auth Success.');
+                // Cache for 50 minutes (3000 seconds)
+                cache()->save($cacheKey, $resData['access_token'], 3000);
                 return $resData['access_token'];
             } else {
                 log_message('error', 'Google Auth Fail. Response: ' . $response->getBody());
