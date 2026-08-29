@@ -37,6 +37,12 @@ $routes->setTranslateURIDashes(false);
 $routes->set404Override();
 $routes->setAutoRoute(true);
 
+$routes->match(['get', 'post'], 'mobileapi/get_reminders', 'Mobile\ReminderController::get_reminders');
+$routes->match(['get', 'post'], 'mobileapi/add_reminder', 'Mobile\ReminderController::add_reminder');
+$routes->match(['get', 'post'], 'mobileapi/update_reminder', 'Mobile\ReminderController::update_reminder');
+$routes->match(['get', 'post'], 'mobileapi/toggle_reminder', 'Mobile\ReminderController::toggle_reminder');
+$routes->match(['get', 'post'], 'mobileapi/delete_reminder', 'Mobile\ReminderController::delete_reminder');
+$routes->match(['get', 'post'], 'mobileapi/check_due_reminders', 'Mobile\ReminderController::check_due_reminders');
 
 $routes->post('erp/creative_ideas/quick_update_status', 'Creative_ideas::quick_update_status', ['namespace' => 'App\Controllers\Erp']);
 
