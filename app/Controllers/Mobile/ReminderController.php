@@ -2,84 +2,89 @@
 
 namespace App\Controllers\Mobile;
 
-use App\Models\ReminderModel;
+use CodeIgniter\API\ResponseTrait;
 
+/**
+ * ReminderController - Foxgeen Mobile API Module
+ * Handles CRUD and FCM Push Notifications for Reminders (All Staff).
+ */
 class ReminderController extends BaseMobileController
 {
+    use ResponseTrait;
+
+    /**
+     * Ensure ci_reminders table exists with correct schema
+     */
     private function initDatabase()
     {
         $db = \Config\Database::connect();
-        $db->query("CREATE TABLE IF NOT EXISTS `ci_reminders` (
-          `reminder_id` INT(11) NOT NULL AUTO_INCREMENT PRIMARY KEY,
-          `company_id` INT(11) NOT NULL DEFAULT 1,
-          `user_id` INT(11) NOT NULL,
-          `title` VARCHAR(255) NOT NULL,
-          `reminder_date` DATE NOT NULL,
-          `reminder_time` TIME NULL,
-          `is_done` TINYINT(1) NOT NULL DEFAULT 0,
-          `is_notified` TINYINT(1) NOT NULL DEFAULT 0,
-          `completed_at` DATETIME NULL,
-          `created_at` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
-          `updated_at` DATETIME NULL ON UPDATE CURRENT_TIMESTAMP,
-          INDEX (`user_id`),
-          INDEX (`reminder_date`),
-          INDEX (`is_done`)
-        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;");
+        $db->query("
+            CREATE TABLE IF NOT EXISTS `ci_reminders` (
+                `reminder_id` INT(11) UNSIGNED NOT NULL AUTO_INCREMENT,
+                `company_id` INT(11) NOT NULL DEFAULT 1,
+                `user_id` INT(11) NOT NULL,
+                `title` VARCHAR(255) NOT NULL,
+                `reminder_date` DATE NOT NULL,
+                `reminder_time` TIME NULL DEFAULT NULL,
+                `is_done` TINYINT(1) NOT NULL DEFAULT 0,
+                `is_notified` TINYINT(1) NOT NULL DEFAULT 0,
+                `created_at` DATETIME NULL DEFAULT CURRENT_TIMESTAMP,
+                `completed_at` DATETIME NULL DEFAULT NULL,
+                PRIMARY KEY (`reminder_id`),
+                INDEX `idx_user_date` (`user_id`, `reminder_date`),
+                INDEX `idx_date_time` (`reminder_date`, `reminder_time`, `is_done`)
+            ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+        ");
     }
 
     /**
-     * Get list of reminders for a user
-     * Query parameters:
-     * - user_id (required)
-     * - filter ('all', 'today', 'upcoming', 'completed', 'active')
-     * - search (optional)
+     * Get reminders list with stats
+     * Supports shared visibility across staff or filtering by user
      */
     public function get_reminders()
     {
         $this->initDatabase();
+
         $user_id = $this->request->getGet('user_id');
         $filter = $this->request->getGet('filter') ?? 'all';
         $search = $this->request->getGet('search');
 
-        if (!$user_id) {
-            return $this->respond(['status' => false, 'message' => 'User ID is required.'], 400);
-        }
-
         try {
             $db = \Config\Database::connect();
-            $builder = $db->table('ci_reminders')
-                ->where('user_id', (int)$user_id);
+            $builder = $db->table('ci_reminders r')
+                ->select('r.*, u.first_name, u.last_name, u.profile_photo')
+                ->join('ci_erp_users u', 'r.user_id = u.user_id', 'left');
 
             $today = date('Y-m-d');
 
             if ($filter === 'today') {
-                $builder->where('reminder_date', $today);
+                $builder->where('r.reminder_date', $today);
             } elseif ($filter === 'upcoming') {
-                $builder->where('reminder_date >=', $today)
-                        ->where('is_done', 0);
+                $builder->where('r.reminder_date >=', $today)
+                        ->where('r.is_done', 0);
             } elseif ($filter === 'completed') {
-                $builder->where('is_done', 1);
+                $builder->where('r.is_done', 1);
             } elseif ($filter === 'active') {
-                $builder->where('is_done', 0);
+                $builder->where('r.is_done', 0);
             }
 
             if (!empty($search)) {
-                $builder->like('title', $search);
+                $builder->like('r.title', $search);
             }
 
             // Order by is_done ASC, reminder_date ASC, reminder_time ASC, created_at DESC
-            $builder->orderBy('is_done', 'ASC');
-            $builder->orderBy('reminder_date', 'ASC');
-            $builder->orderBy('reminder_time', 'ASC');
-            $builder->orderBy('created_at', 'DESC');
+            $builder->orderBy('r.is_done', 'ASC');
+            $builder->orderBy('r.reminder_date', 'ASC');
+            $builder->orderBy('r.reminder_time', 'ASC');
+            $builder->orderBy('r.created_at', 'DESC');
 
             $reminders = $builder->get()->getResultArray();
 
-            // Calculate statistics
-            $totalCount = $db->table('ci_reminders')->where('user_id', (int)$user_id)->countAllResults();
-            $completedCount = $db->table('ci_reminders')->where(['user_id' => (int)$user_id, 'is_done' => 1])->countAllResults();
-            $todayCount = $db->table('ci_reminders')->where(['user_id' => (int)$user_id, 'reminder_date' => $today, 'is_done' => 0])->countAllResults();
-            $upcomingCount = $db->table('ci_reminders')->where('user_id', (int)$user_id)->where('reminder_date >', $today)->where('is_done', 0)->countAllResults();
+            // Calculate overall statistics
+            $totalCount = $db->table('ci_reminders')->countAllResults();
+            $completedCount = $db->table('ci_reminders')->where('is_done', 1)->countAllResults();
+            $todayCount = $db->table('ci_reminders')->where(['reminder_date' => $today, 'is_done' => 0])->countAllResults();
+            $upcomingCount = $db->table('ci_reminders')->where('reminder_date >', $today)->where('is_done', 0)->countAllResults();
 
             return $this->respond([
                 'status' => true,
@@ -99,12 +104,7 @@ class ReminderController extends BaseMobileController
     }
 
     /**
-     * Add a new reminder
-     * Post parameters:
-     * - user_id (required)
-     * - title (required)
-     * - reminder_date (required, YYYY-MM-DD)
-     * - reminder_time (optional, HH:MM / HH:MM:SS)
+     * Add a new reminder and broadcast FCM push to all users
      */
     public function add_reminder()
     {
@@ -150,10 +150,39 @@ class ReminderController extends BaseMobileController
             $db->table('ci_reminders')->insert($insertData);
             $reminder_id = $db->insertID();
 
+            // SEND FCM BROADCAST TO ALL USERS WITH FCM TOKENS
+            $tokens = $db->table('ci_user_fcm_tokens')
+                ->select('fcm_token')
+                ->where('fcm_token IS NOT NULL')
+                ->where('fcm_token !=', '')
+                ->get()
+                ->getResultArray();
+
+            $fcmSentCount = 0;
+            if (!empty($tokens)) {
+                $fcmTokens = array_values(array_unique(array_filter(array_column($tokens, 'fcm_token'))));
+                if (!empty($fcmTokens)) {
+                    $creatorName = ($user) ? trim($user['first_name'] . ' ' . ($user['last_name'] ?? '')) : 'Staff';
+                    $timeStr = !empty($formatted_time) ? ' jam ' . substr($formatted_time, 0, 5) : '';
+                    $dateFormatted = date('d M Y', strtotime($reminder_date));
+
+                    $notifTitle = "⏰ Pengingat Baru: $title";
+                    $notifBody = "$creatorName membuat pengingat untuk $dateFormatted$timeStr: \"$title\"";
+
+                    self::send_push($fcmTokens, $notifTitle, $notifBody, [
+                        'type' => 'reminder',
+                        'reminder_id' => (string)$reminder_id,
+                        'title' => (string)$title
+                    ]);
+                    $fcmSentCount = count($fcmTokens);
+                }
+            }
+
             return $this->respond([
                 'status' => true,
-                'message' => 'Reminder berhasil disimpan.',
-                'reminder_id' => $reminder_id
+                'message' => 'Reminder berhasil disimpan dan notifikasi telah dikirim.',
+                'reminder_id' => $reminder_id,
+                'fcm_recipients' => $fcmSentCount
             ], 200);
 
         } catch (\Exception $e) {
@@ -175,17 +204,16 @@ class ReminderController extends BaseMobileController
             $reminder_date = $this->request->getPost('reminder_date');
             $reminder_time = $this->request->getPost('reminder_time');
 
-            if (!$reminder_id || !$user_id || empty($title) || empty($reminder_date)) {
+            if (!$reminder_id || empty($title) || empty($reminder_date)) {
                 return $this->respond([
                     'status' => false,
-                    'message' => 'Reminder ID, User ID, Nama Reminder, dan Tanggal wajib diisi.'
+                    'message' => 'Reminder ID, Nama Reminder, dan Tanggal wajib diisi.'
                 ], 400);
             }
 
             $db = \Config\Database::connect();
             $existing = $db->table('ci_reminders')
                 ->where('reminder_id', $reminder_id)
-                ->where('user_id', $user_id)
                 ->get()->getRowArray();
 
             if (!$existing) {
@@ -228,16 +256,14 @@ class ReminderController extends BaseMobileController
 
         try {
             $reminder_id = $this->request->getPost('reminder_id');
-            $user_id = $this->request->getPost('user_id');
 
-            if (!$reminder_id || !$user_id) {
-                return $this->respond(['status' => false, 'message' => 'Reminder ID and User ID are required.'], 400);
+            if (!$reminder_id) {
+                return $this->respond(['status' => false, 'message' => 'Reminder ID is required.'], 400);
             }
 
             $db = \Config\Database::connect();
             $existing = $db->table('ci_reminders')
                 ->where('reminder_id', $reminder_id)
-                ->where('user_id', $user_id)
                 ->get()->getRowArray();
 
             if (!$existing) {
@@ -274,16 +300,14 @@ class ReminderController extends BaseMobileController
 
         try {
             $reminder_id = $this->request->getPost('reminder_id');
-            $user_id = $this->request->getPost('user_id');
 
-            if (!$reminder_id || !$user_id) {
-                return $this->respond(['status' => false, 'message' => 'Reminder ID and User ID are required.'], 400);
+            if (!$reminder_id) {
+                return $this->respond(['status' => false, 'message' => 'Reminder ID is required.'], 400);
             }
 
             $db = \Config\Database::connect();
             $existing = $db->table('ci_reminders')
                 ->where('reminder_id', $reminder_id)
-                ->where('user_id', $user_id)
                 ->get()->getRowArray();
 
             if (!$existing) {
@@ -301,7 +325,6 @@ class ReminderController extends BaseMobileController
 
     /**
      * Check and process due reminders to send FCM push notifications
-     * Can be invoked via HTTP Cron or CLI command
      */
     public function check_due_reminders()
     {
@@ -316,7 +339,7 @@ class ReminderController extends BaseMobileController
     }
 
     /**
-     * Internal processor for due reminders
+     * Internal processor for due reminders (called by Spark command or HTTP endpoint)
      */
     public function processDueRemindersInternal()
     {
@@ -330,7 +353,7 @@ class ReminderController extends BaseMobileController
             // Find due reminders that are not done and not notified yet
             $sql = "SELECT r.*, u.first_name, u.last_name
                     FROM ci_reminders r
-                    JOIN ci_erp_users u ON r.user_id = u.user_id
+                    LEFT JOIN ci_erp_users u ON r.user_id = u.user_id
                     WHERE r.is_done = 0
                     AND r.is_notified = 0
                     AND (
@@ -340,15 +363,21 @@ class ReminderController extends BaseMobileController
 
             $dueReminders = $db->query($sql, [$today, $today, $nowTime])->getResultArray();
 
+            // Fetch all active FCM tokens
+            $tokens = $db->table('ci_user_fcm_tokens')
+                ->select('fcm_token')
+                ->where('fcm_token IS NOT NULL')
+                ->where('fcm_token !=', '')
+                ->get()
+                ->getResultArray();
+
+            $fcmTokens = !empty($tokens) ? array_values(array_unique(array_filter(array_column($tokens, 'fcm_token')))) : [];
+
             $sentCount = 0;
             foreach ($dueReminders as $reminder) {
-                $user_id = $reminder['user_id'];
-                $tokens = $db->table('ci_user_fcm_tokens')->where('user_id', $user_id)->get()->getResultArray();
-
-                if (!empty($tokens)) {
-                    $fcmTokens = array_column($tokens, 'fcm_token');
+                if (!empty($fcmTokens)) {
                     $timeStr = !empty($reminder['reminder_time']) ? ' (' . substr($reminder['reminder_time'], 0, 5) . ')' : '';
-                    $title = "⏰ Pengingat: " . $reminder['title'];
+                    $title = "⏰ Waktunya Pengingat: " . $reminder['title'];
                     $body = "Pengingat untuk hari ini" . $timeStr . ": " . $reminder['title'];
 
                     self::send_push($fcmTokens, $title, $body, [
@@ -367,7 +396,7 @@ class ReminderController extends BaseMobileController
 
             return [
                 'status' => true,
-                'message' => "Processed " . count($dueReminders) . " due reminders, sent notifications to $sentCount users.",
+                'message' => "Processed " . count($dueReminders) . " due reminders, sent broadcast notifications to $sentCount reminders.",
                 'total_due' => count($dueReminders),
                 'notifications_sent' => $sentCount
             ];

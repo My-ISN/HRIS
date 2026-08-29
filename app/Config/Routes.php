@@ -1367,6 +1367,13 @@ $routes->group('mobileapi', ['filter' => 'mobile_maintenance'], function ($route
 	$routes->post('submit_laptop_inspection', 'MobileApi::submit_laptop_inspection');
 	$routes->match(['get', 'post'], 'get_laptop_inspection_history', 'MobileApi::get_laptop_inspection_history');
 
+	// Reminder
+	$routes->get('get_reminders',    'MobileApi::get_reminders');
+	$routes->post('add_reminder',    'MobileApi::add_reminder');
+	$routes->post('update_reminder', 'MobileApi::update_reminder');
+	$routes->post('toggle_reminder', 'MobileApi::toggle_reminder');
+	$routes->post('delete_reminder', 'MobileApi::delete_reminder');
+
 	// CRM Mobile Endpoints
 	$routes->match(['get', 'post'], 'get_crm_categories', 'MobileApi::get_crm_categories');
 	$routes->match(['get', 'post'], 'get_crm_leads', 'MobileApi::get_crm_leads');

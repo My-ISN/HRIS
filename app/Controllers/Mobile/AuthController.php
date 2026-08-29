@@ -437,9 +437,12 @@ class AuthController extends BaseMobileController
 
             $db = \Config\Database::connect();
 
-            $user = $db->table('ci_erp_users')
-                ->where('biometric_token', $token)
-                ->where('biometric_enabled', 1)
+            $user = $db->table('ci_erp_users u')
+                ->select('u.*, r.role_name, ud.department_id, ud.designation_id')
+                ->join('ci_staff_roles r', 'u.user_role_id = r.role_id', 'left')
+                ->join('ci_erp_users_details ud', 'u.user_id = ud.user_id', 'left')
+                ->where('u.biometric_token', $token)
+                ->where('u.biometric_enabled', 1)
                 ->get()
                 ->getRowArray();
 
@@ -462,14 +465,20 @@ class AuthController extends BaseMobileController
                 'status' => true,
                 'message' => 'Login Fingerprint Berhasil',
                 'data' => [
-                    'id'       => $user['user_id'],
-                    'nama'     => $user['first_name'] . ' ' . $user['last_name'],
-                    'email'    => $user['email'],
-                    'username' => $user['username'],
-                    'hp'       => $user['contact_number'],
-                    'level'    => $user['user_type'],
+                    'id'             => $user['user_id'],
+                    'nama'           => $user['first_name'] . ' ' . $user['last_name'],
+                    'email'          => $user['email'],
+                    'username'       => $user['username'],
+                    'hp'             => $user['contact_number'],
+                    'level'          => $user['user_type'],
+                    'user_type'      => $user['user_type'],
+                    'user_role_id'   => (int)$user['user_role_id'],
+                    'role_name'      => ($user['user_role_id'] == 0) ? 'Administrator' : ($user['role_name'] ?? 'Staff'),
                     'role_resources' => $role_resources,
-                    'biometric_enabled' => (int)($user['biometric_enabled'] ?? 0)
+                    'biometric_enabled' => (int)($user['biometric_enabled'] ?? 0),
+                    'profile_photo'  => $user['profile_photo'] ?? null,
+                    'department_id'  => $user['department_id'] ?? 0,
+                    'designation_id' => $user['designation_id'] ?? 0,
                 ]
             ], 200);
         } catch (\Exception $e) {
