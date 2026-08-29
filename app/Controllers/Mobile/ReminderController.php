@@ -344,6 +344,7 @@ class ReminderController extends BaseMobileController
     public function processDueRemindersInternal()
     {
         $this->initDatabase();
+        date_default_timezone_set('Asia/Jakarta');
 
         try {
             $db = \Config\Database::connect();
