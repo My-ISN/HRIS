@@ -676,8 +676,9 @@ window.addEventListener('load', function() {
         if (/iPhone|iPad|iPod/.test(ua)) return "iOS";
         return "Unknown";
     })();
-    // 3. Telemetry Ping Function
+    // 3. Telemetry Ping Function (Throttled & Only when tab is visible)
     function sendPing() {
+        if (document.hidden) return; // Do not spam when tab is inactive
         $.ajax({
             url: '<?= site_url("api/web-tracking/ping") ?>',
             type: 'POST',
@@ -695,9 +696,9 @@ window.addEventListener('load', function() {
         });
     }
 
-    // Initial ping and start interval (every 30 seconds)
+    // Initial ping and start interval (every 45 seconds when tab is active)
     sendPing();
-    setInterval(sendPing, 30000);
+    setInterval(sendPing, 45000);
 
     // 4. Measure Page Load Speed
     window.addEventListener('load', function() {
@@ -720,11 +721,15 @@ window.addEventListener('load', function() {
                     });
                 }
             }
-        }, 200);
+        }, 500);
     });
 
-    // 5. Global Javascript Error Logger
+    // 5. Global Javascript Error Logger (Rate-limited to prevent request storms)
+    var errorReportCount = 0;
+    var maxErrorReports = 3;
+
     window.addEventListener('error', function(e) {
+        if (errorReportCount >= maxErrorReports) return;
         var message = e.message || 'Error occurred';
         var source = e.filename || 'Unknown source';
         var lineno = e.lineno || 0;
@@ -732,9 +737,10 @@ window.addEventListener('load', function() {
         var errorObj = e.error;
         var stack = errorObj ? errorObj.stack : '';
 
-        // Prevent infinite loops if jQuery/ajax fails
-        if (source.indexOf('jquery') > -1 && message.indexOf('ajax') > -1) return;
+        // Prevent loops on telemetry or common non-critical errors
+        if (source.indexOf('web-tracking') > -1 || (source.indexOf('jquery') > -1 && message.indexOf('ajax') > -1)) return;
 
+        errorReportCount++;
         $.ajax({
             url: '<?= site_url("api/web-tracking/log-health") ?>',
             type: 'POST',
@@ -749,9 +755,13 @@ window.addEventListener('load', function() {
     });
 
     window.addEventListener('unhandledrejection', function(e) {
+        if (errorReportCount >= maxErrorReports) return;
         var message = e.reason ? (e.reason.message || String(e.reason)) : 'Unhandled promise rejection';
         var stack = (e.reason && e.reason.stack) ? e.reason.stack : '';
 
+        if (message.indexOf('web-tracking') > -1) return;
+
+        errorReportCount++;
         $.ajax({
             url: '<?= site_url("api/web-tracking/log-health") ?>',
             type: 'POST',

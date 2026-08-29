@@ -238,7 +238,6 @@ class WebTracking extends BaseController
             return $this->response->setJSON(['status' => false, 'message' => 'session_id is required'], 400);
         }
 
-        $this->initDatabase();
         $db = \Config\Database::connect();
         $now = date('Y-m-d H:i:s');
         $ip_address = $this->request->getIPAddress();
@@ -325,13 +324,10 @@ class WebTracking extends BaseController
         }
 
         $session_id = $this->request->getPost('session_id');
+        $log_type = $this->request->getPost('log_type') ?: 'performance';
+
         if (empty($session_id)) {
             return $this->response->setJSON(['status' => false, 'message' => 'session_id is required'], 400);
-        }
-
-        $log_type = $this->request->getPost('log_type'); // 'js_error' or 'performance'
-        if (empty($log_type)) {
-            return $this->response->setJSON(['status' => false, 'message' => 'log_type is required'], 400);
         }
 
         $db = \Config\Database::connect();
@@ -358,41 +354,52 @@ class WebTracking extends BaseController
 
     private function initDatabase()
     {
-        $db = \Config\Database::connect();
-        
-        $db->query("CREATE TABLE IF NOT EXISTS `ci_web_sessions` (
-          `session_id` VARCHAR(50) NOT NULL PRIMARY KEY,
-          `user_id` INT(11) NULL,
-          `browser_name` VARCHAR(50) NOT NULL,
-          `browser_version` VARCHAR(50) NOT NULL,
-          `os_name` VARCHAR(50) NOT NULL,
-          `os_version` VARCHAR(50) NOT NULL,
-          `user_type` VARCHAR(50) NULL,
-          `ip_address` VARCHAR(45) NOT NULL,
-          `location_city` VARCHAR(100) NULL,
-          `location_country` VARCHAR(100) NULL,
-          `current_url` VARCHAR(255) NULL,
-          `session_start` DATETIME NOT NULL,
-          `last_ping` DATETIME NOT NULL,
-          `session_end` DATETIME NULL,
-          `created_at` DATETIME NOT NULL,
-          `updated_at` DATETIME NOT NULL,
-          INDEX (`user_id`),
-          INDEX (`last_ping`)
-        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;");
+        if (cache()->get('ci_web_tracking_tables_init')) {
+            return;
+        }
 
-        $db->query("CREATE TABLE IF NOT EXISTS `ci_web_health_logs` (
-          `id` INT(11) NOT NULL AUTO_INCREMENT PRIMARY KEY,
-          `session_id` VARCHAR(50) NOT NULL,
-          `log_type` VARCHAR(50) NOT NULL,
-          `message` TEXT NOT NULL,
-          `stack_trace` TEXT NULL,
-          `page_load_time_ms` INT(11) NULL,
-          `current_url` VARCHAR(255) NOT NULL,
-          `created_at` DATETIME NOT NULL,
-          INDEX (`session_id`),
-          INDEX (`log_type`),
-          FOREIGN KEY (`session_id`) REFERENCES `ci_web_sessions`(`session_id`) ON DELETE CASCADE
-        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;");
+        try {
+            $db = \Config\Database::connect();
+            
+            $db->query("CREATE TABLE IF NOT EXISTS `ci_web_sessions` (
+              `session_id` VARCHAR(50) NOT NULL PRIMARY KEY,
+              `user_id` INT(11) NULL,
+              `browser_name` VARCHAR(50) NOT NULL,
+              `browser_version` VARCHAR(50) NOT NULL,
+              `os_name` VARCHAR(50) NOT NULL,
+              `os_version` VARCHAR(50) NOT NULL,
+              `user_type` VARCHAR(50) NULL,
+              `ip_address` VARCHAR(45) NOT NULL,
+              `location_city` VARCHAR(100) NULL,
+              `location_country` VARCHAR(100) NULL,
+              `current_url` VARCHAR(255) NULL,
+              `session_start` DATETIME NOT NULL,
+              `last_ping` DATETIME NOT NULL,
+              `session_end` DATETIME NULL,
+              `created_at` DATETIME NOT NULL,
+              `updated_at` DATETIME NOT NULL,
+              INDEX (`user_id`),
+              INDEX (`last_ping`)
+            ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;");
+
+            $db->query("CREATE TABLE IF NOT EXISTS `ci_web_health_logs` (
+              `id` INT(11) NOT NULL AUTO_INCREMENT PRIMARY KEY,
+              `session_id` VARCHAR(50) NOT NULL,
+              `log_type` VARCHAR(50) NOT NULL,
+              `message` TEXT NOT NULL,
+              `stack_trace` TEXT NULL,
+              `page_load_time_ms` INT(11) NULL,
+              `current_url` VARCHAR(255) NOT NULL,
+              `created_at` DATETIME NOT NULL,
+              `updated_at` DATETIME NULL,
+              INDEX (`session_id`),
+              INDEX (`log_type`),
+              FOREIGN KEY (`session_id`) REFERENCES `ci_web_sessions`(`session_id`) ON DELETE CASCADE
+            ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;");
+
+            cache()->save('ci_web_tracking_tables_init', 1, 86400);
+        } catch (\Throwable $e) {
+            log_message('error', 'initDatabase WebTracking error: ' . $e->getMessage());
+        }
     }
 }

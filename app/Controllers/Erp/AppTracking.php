@@ -263,7 +263,12 @@ class AppTracking extends BaseController
 
     private function initDatabase()
     {
-        $db = \Config\Database::connect();
+        if (cache()->get('ci_app_tracking_tables_init')) {
+            return;
+        }
+
+        try {
+            $db = \Config\Database::connect();
         
         // ci_app_sessions
         $db->query("CREATE TABLE IF NOT EXISTS `ci_app_sessions` (
@@ -321,6 +326,11 @@ class AppTracking extends BaseController
           `created_at` DATETIME NOT NULL,
           FOREIGN KEY (`version_id`) REFERENCES `ci_app_versions`(`id`) ON DELETE CASCADE
         ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;");
+
+            cache()->save('ci_app_tracking_tables_init', 1, 86400);
+        } catch (\Throwable $e) {
+            log_message('error', 'initDatabase AppTracking error: ' . $e->getMessage());
+        }
     }
 }
 
