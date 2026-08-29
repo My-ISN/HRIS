@@ -55,6 +55,9 @@ Events::on('pre_system', function () {
 
 
 Events::on('post_system', function() {
+	if (is_cli()) {
+		return;
+	}
 	$usession = session()->get('sup_username');
 	if ($usession == null || !isset($usession["sup_user_id"])) {
 		return;

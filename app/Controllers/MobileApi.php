@@ -100,6 +100,14 @@ class MobileApi extends BaseMobileController
         'delete_todo_mobile'        => \App\Controllers\Mobile\TodoController::class,
         'edit_todo_mobile'          => \App\Controllers\Mobile\TodoController::class,
 
+        // ReminderController
+        'get_reminders'             => \App\Controllers\Mobile\ReminderController::class,
+        'add_reminder'              => \App\Controllers\Mobile\ReminderController::class,
+        'update_reminder'           => \App\Controllers\Mobile\ReminderController::class,
+        'toggle_reminder'           => \App\Controllers\Mobile\ReminderController::class,
+        'delete_reminder'           => \App\Controllers\Mobile\ReminderController::class,
+        'check_due_reminders'       => \App\Controllers\Mobile\ReminderController::class,
+
         // AnnouncementsController
         'get_announcements'         => \App\Controllers\Mobile\AnnouncementsController::class,
         'get_unread_announcements_count' => \App\Controllers\Mobile\AnnouncementsController::class,
