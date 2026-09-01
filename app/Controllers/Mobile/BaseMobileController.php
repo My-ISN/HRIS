@@ -66,12 +66,65 @@ class BaseMobileController extends ResourceController
         return in_array((string)$resource_id, $resources, true);
     }
 
+    public function getWablasConfig()
+    {
+        // 1. Cek dari DB ci_bot_wa_config
+        try {
+            $db  = \Config\Database::connect();
+            $row = $db->table('ci_bot_wa_config')->get()->getRowArray();
+            if ($row && !empty($row['config_json'])) {
+                $cfg = json_decode($row['config_json'], true);
+                if (!empty($cfg['wablas_token'])) {
+                    return [
+                        'token' => trim($cfg['wablas_token']),
+                        'url'   => rtrim($cfg['wablas_url'] ?? 'https://sby.wablas.com', '/')
+                    ];
+                }
+            }
+        } catch (\Throwable $e) {}
+
+        // 2. Cek dari bot_config.json
+        $configPaths = [
+            FCPATH . 'bot/bot_config.json',
+            FCPATH . '../../bot/bot_config.json',
+            APPPATH . '../public/bot/bot_config.json'
+        ];
+        foreach ($configPaths as $cp) {
+            if (file_exists($cp)) {
+                $content = file_get_contents($cp);
+                $cfg = json_decode($content, true);
+                if (!empty($cfg['wablas_token'])) {
+                    return [
+                        'token' => trim($cfg['wablas_token']),
+                        'url'   => rtrim($cfg['wablas_url'] ?? 'https://sby.wablas.com', '/')
+                    ];
+                }
+            }
+        }
+
+        // 3. Cek ci_system_settings
+        try {
+            $db = \Config\Database::connect();
+            $setting = $db->table('ci_system_settings')->where('setting_id', 1)->get()->getRowArray();
+            if (!empty($setting['wablas_token'])) {
+                return [
+                    'token' => trim($setting['wablas_token']),
+                    'url'   => rtrim($setting['wablas_server'] ?? 'https://sby.wablas.com', '/')
+                ];
+            }
+        } catch (\Throwable $e) {}
+
+        return [
+            'token' => 'KE0xdOhEfgx0CqAobkuYex7eRnUFSclI51xWpTcJ9mvZA1LS2nZqaRx',
+            'url'   => 'https://sby.wablas.com'
+        ];
+    }
+
     public function sendWablasMessage($phone, $message)
     {
-        $db = \Config\Database::connect();
-        $setting = $db->table('ci_system_settings')->where('setting_id', 1)->get()->getRowArray();
-        $token = $setting['wablas_token'] ?? '';
-        $server = $setting['wablas_server'] ?? 'https://kemakmuran.wablas.com';
+        $wablas = $this->getWablasConfig();
+        $token  = $wablas['token'];
+        $server = $wablas['url'];
 
         if (empty($token)) {
             return ['status' => false, 'message' => 'Wablas token not configured'];
@@ -81,6 +134,8 @@ class BaseMobileController extends ResourceController
         $phone = preg_replace('/[^0-9]/', '', $phone);
         if (substr($phone, 0, 1) === '0') {
             $phone = '62' . substr($phone, 1);
+        } elseif (substr($phone, 0, 2) !== '62') {
+            $phone = '62' . $phone;
         }
 
         $curl = curl_init();
@@ -114,20 +169,70 @@ class BaseMobileController extends ResourceController
         return json_decode($response, true) ?: ['status' => true, 'response' => $response];
     }
 
+    public function sendWablasImage($phone, $imageUrl, $caption = '')
+    {
+        $wablas = $this->getWablasConfig();
+        $token  = $wablas['token'];
+        $server = $wablas['url'];
+
+        if (empty($token) || empty($imageUrl)) {
+            return ['status' => false, 'message' => 'Wablas token or image URL missing'];
+        }
+
+        $phone = preg_replace('/[^0-9]/', '', $phone);
+        if (substr($phone, 0, 1) === '0') {
+            $phone = '62' . substr($phone, 1);
+        } elseif (substr($phone, 0, 2) !== '62') {
+            $phone = '62' . $phone;
+        }
+
+        $curl = curl_init();
+        curl_setopt_array($curl, [
+            CURLOPT_URL => rtrim($server, '/') . '/api/send-image',
+            CURLOPT_RETURNTRANSFER => true,
+            CURLOPT_ENCODING => '',
+            CURLOPT_MAXREDIRS => 10,
+            CURLOPT_TIMEOUT => 20,
+            CURLOPT_FOLLOWLOCATION => true,
+            CURLOPT_HTTP_VERSION => CURL_HTTP_VERSION_1_1,
+            CURLOPT_CUSTOMREQUEST => 'POST',
+            CURLOPT_POSTFIELDS => http_build_query([
+                'phone'   => $phone,
+                'image'   => $imageUrl,
+                'caption' => $caption,
+            ]),
+            CURLOPT_HTTPHEADER => [
+                'Authorization: ' . $token,
+            ],
+            CURLOPT_SSL_VERIFYPEER => false,
+            CURLOPT_SSL_VERIFYHOST => 0,
+        ]);
+
+        $response = curl_exec($curl);
+        $err = curl_error($curl);
+        curl_close($curl);
+
+        if ($err) {
+            return ['status' => false, 'message' => $err];
+        }
+        return json_decode($response, true) ?: ['status' => true, 'response' => $response];
+    }
+
     public function sendWablasDocument($phone, $documentUrl, $caption = '')
     {
-        $db = \Config\Database::connect();
-        $setting = $db->table('ci_system_settings')->where('setting_id', 1)->get()->getRowArray();
-        $token = $setting['wablas_token'] ?? '';
-        $server = $setting['wablas_server'] ?? 'https://kemakmuran.wablas.com';
+        $wablas = $this->getWablasConfig();
+        $token  = $wablas['token'];
+        $server = $wablas['url'];
 
-        if (empty($token)) {
+        if (empty($token) || empty($documentUrl)) {
             return ['status' => false, 'message' => 'Wablas token not configured'];
         }
 
         $phone = preg_replace('/[^0-9]/', '', $phone);
         if (substr($phone, 0, 1) === '0') {
             $phone = '62' . substr($phone, 1);
+        } elseif (substr($phone, 0, 2) !== '62') {
+            $phone = '62' . $phone;
         }
 
         $curl = curl_init();

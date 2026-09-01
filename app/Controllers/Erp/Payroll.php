@@ -1688,42 +1688,40 @@ class Payroll extends BaseController {
                 }
                 
                 // -----------------------------------------------------------
-                // 3. SEND WHATSAPP NOTIFICATION (PRODUCTION MODE)
+                // 3. SEND WHATSAPP NOTIFICATION & BUKTI TRANSFER (WABLAS)
                 // -----------------------------------------------------------
                 try {
-                    $main_user = $UsersModel->where('user_id', $id)->first();
+                    $main_user   = $UsersModel->where('user_id', $id)->first();
                     $staff_name  = $main_user['first_name'] ?? 'Karyawan';
-
-                    // === PRODUCTION: Get from DB ===
-                    $staff_phone = $main_user['contact_number'] ?? ''; 
-                    // ===============================
+                    $staff_phone = $main_user['contact_number'] ?? '';
 
                     if (!empty($staff_phone)) {
                         $formatted_salary = number_to_currency($inet_salary, $xin_system['default_currency'], null, 0);
                         
                         $wa_message  = "Halo *" . $staff_name . "*,\n\n";
-                        $wa_message .= "Info pembayaran gaji bulan *" . $salary_month . "* telah berhasil dibuat dan dikirim.\n\n";
-                        
-                        $wa_message .= "Bank Tujuan: " . $user_detail['bank_name'] . "\n";
-                        $wa_message .= "No. Ref: " . $flip_transaction_id . "\n\n";
-                        $wa_message .= "Mohon cek rekening Anda. Terima kasih!";
+                        $wa_message .= "Pembayaran gaji bulan *" . $salary_month . "* telah berhasil diproses!\n\n";
+                        $wa_message .= "💵 *Nominal Gaji Bersih:* " . $formatted_salary . "\n";
+                        $wa_message .= "🏦 *Bank Tujuan:* " . ($user_detail['bank_name'] ?? '-') . "\n";
+                        $wa_message .= "🔢 *No. Rekening:* " . ($user_detail['account_number'] ?? '-') . "\n";
+                        $wa_message .= "📋 *No. Referensi Flip:* " . $flip_transaction_id . "\n\n";
+                        $wa_message .= "Mohon cek rekening Anda. Dokumen slip gaji & bukti transfer terlampir.\n";
+                        $wa_message .= "Terima kasih atas kerja keras dan dedikasinya! 🙏";
 
-                        if (method_exists($this, 'sendWablasMessage')) {
-                            // Send silently (we don't need to show debug info anymore)
-                            $this->sendWablasMessage($staff_phone, $wa_message);
-                        } else {
-                            log_message('error', 'CRITICAL: sendWablasMessage function is missing!');
+                        // 1. Kirim Pesan WhatsApp
+                        $this->sendWablasMessage($staff_phone, $wa_message);
+
+                        // 2. Kirim Bukti Transfer Gambar jika Flip langsung menyediakan receipt URL
+                        $receipt_url = $flipResponse->receipt ?? ($flipResponse->receipt_url ?? '');
+                        if (!empty($receipt_url)) {
+                            $this->sendWablasImage($staff_phone, $receipt_url, "Bukti Transfer Gaji - " . $salary_month);
                         }
 
-                        if (method_exists($this, 'sendWablasDocument')) {
-                            $documentUrl = base_url('payroll/pdf/' . uencode($payroll_id));
-                            $this->sendWablasDocument($staff_phone, $documentUrl);
-                        } else {
-                            log_message('error', 'CRITICAL: sendWablasDocument function is missing!');
-                        }
+                        // 3. Kirim Dokumen Slip Gaji PDF Resmi
+                        $documentUrl = base_url('payroll/pdf/' . uencode($payroll_id));
+                        $this->sendWablasDocument($staff_phone, $documentUrl, "Slip Gaji - " . $salary_month);
                     }
                 } catch (\Throwable $e) {
-                    log_message('error', 'WhatsApp Failed: ' . $e->getMessage());
+                    log_message('error', 'WhatsApp Payroll Failed: ' . $e->getMessage());
                 }
                 // -----------------------------------------------------------
 
@@ -1975,24 +1973,60 @@ class Payroll extends BaseController {
 		}
 	}
 
+    private function getWablasConfig()
+    {
+        // 1. Cek dari DB ci_bot_wa_config
+        try {
+            $db  = \Config\Database::connect();
+            $row = $db->table('ci_bot_wa_config')->get()->getRowArray();
+            if ($row && !empty($row['config_json'])) {
+                $cfg = json_decode($row['config_json'], true);
+                if (!empty($cfg['wablas_token'])) {
+                    return [
+                        'token' => trim($cfg['wablas_token']),
+                        'url'   => rtrim($cfg['wablas_url'] ?? 'https://sby.wablas.com', '/')
+                    ];
+                }
+            }
+        } catch (\Throwable $e) {}
+
+        // 2. Cek dari bot_config.json
+        $configPaths = [
+            FCPATH . 'bot/bot_config.json',
+            FCPATH . '../../bot/bot_config.json',
+            APPPATH . '../public/bot/bot_config.json'
+        ];
+        foreach ($configPaths as $cp) {
+            if (file_exists($cp)) {
+                $content = file_get_contents($cp);
+                $cfg = json_decode($content, true);
+                if (!empty($cfg['wablas_token'])) {
+                    return [
+                        'token' => trim($cfg['wablas_token']),
+                        'url'   => rtrim($cfg['wablas_url'] ?? 'https://sby.wablas.com', '/')
+                    ];
+                }
+            }
+        }
+
+        return [
+            'token' => 'KE0xdOhEfgx0CqAobkuYex7eRnUFSclI51xWpTcJ9mvZA1LS2nZqaRx',
+            'url'   => 'https://sby.wablas.com'
+        ];
+    }
+
     private function sendWablasMessage($phone, $message)
     {
         $phone = preg_replace('/\D/', '', $phone);
-        if (substr($phone, 0, 2) != '62') {
-            $phone = '62' . ltrim($phone, '0');
+        if (substr($phone, 0, 1) === '0') {
+            $phone = '62' . substr($phone, 1);
+        } elseif (substr($phone, 0, 2) !== '62') {
+            $phone = '62' . $phone;
         }
 
-        // Load config from bot_config.json
-        $configPath = FCPATH . '../../bot/bot_config.json';
-        $cfg = [];
-        if (file_exists($configPath)) {
-            $content = file_get_contents($configPath);
-            $cfg = json_decode($content, true) ?: [];
-        }
-
-        $token = trim($cfg['wablas_token'] ?? '');
-        $baseUrl = rtrim($cfg['wablas_url'] ?? 'https://sby.wablas.com', '/');
-        $url = $baseUrl . '/api/send-message';
+        $wablas = $this->getWablasConfig();
+        $token  = $wablas['token'];
+        $url    = $wablas['url'] . '/api/send-message';
 
         if (empty($token)) {
             log_message('error', 'Wablas: Token is empty');
@@ -2027,27 +2061,20 @@ class Payroll extends BaseController {
         return $result;
     }
 
-    private function sendWablasDocument($phone, $documentUrl)
+    private function sendWablasImage($phone, $imageUrl, $caption = '')
     {
         $phone = preg_replace('/\D/', '', $phone);
-        if (substr($phone, 0, 2) != '62') {
-            $phone = '62' . ltrim($phone, '0');
+        if (substr($phone, 0, 1) === '0') {
+            $phone = '62' . substr($phone, 1);
+        } elseif (substr($phone, 0, 2) !== '62') {
+            $phone = '62' . $phone;
         }
 
-        // Load config from bot_config.json
-        $configPath = FCPATH . '../../bot/bot_config.json';
-        $cfg = [];
-        if (file_exists($configPath)) {
-            $content = file_get_contents($configPath);
-            $cfg = json_decode($content, true) ?: [];
-        }
+        $wablas = $this->getWablasConfig();
+        $token  = $wablas['token'];
+        $url    = $wablas['url'] . '/api/send-image';
 
-        $token = trim($cfg['wablas_token'] ?? '');
-        $baseUrl = rtrim($cfg['wablas_url'] ?? 'https://sby.wablas.com', '/');
-        $url = $baseUrl . '/api/send-document';
-
-        if (empty($token)) {
-            log_message('error', 'Wablas: Token is empty');
+        if (empty($token) || empty($imageUrl)) {
             return false;
         }
 
@@ -2057,14 +2084,61 @@ class Payroll extends BaseController {
             CURLOPT_RETURNTRANSFER => true,
             CURLOPT_POST => true,
             CURLOPT_POSTFIELDS => http_build_query([
-                'phone' => $phone,
-                'document' => $documentUrl
+                'phone'   => $phone,
+                'image'   => $imageUrl,
+                'caption' => $caption
             ]),
             CURLOPT_HTTPHEADER => ["Authorization: $token"],
             CURLOPT_SSL_VERIFYHOST => 0,
             CURLOPT_SSL_VERIFYPEER => 0,
             CURLOPT_CONNECTTIMEOUT => 15,
-            CURLOPT_TIMEOUT => 15
+            CURLOPT_TIMEOUT => 20
+        ]);
+
+        $result = curl_exec($curl);
+        $err = curl_error($curl);
+        curl_close($curl);
+
+        if ($err) {
+            log_message('error', "Wablas Image CURL Error: $err");
+            return false;
+        }
+
+        return $result;
+    }
+
+    private function sendWablasDocument($phone, $documentUrl, $caption = '')
+    {
+        $phone = preg_replace('/\D/', '', $phone);
+        if (substr($phone, 0, 1) === '0') {
+            $phone = '62' . substr($phone, 1);
+        } elseif (substr($phone, 0, 2) !== '62') {
+            $phone = '62' . $phone;
+        }
+
+        $wablas = $this->getWablasConfig();
+        $token  = $wablas['token'];
+        $url    = $wablas['url'] . '/api/send-document';
+
+        if (empty($token) || empty($documentUrl)) {
+            return false;
+        }
+
+        $curl = curl_init();
+        curl_setopt_array($curl, [
+            CURLOPT_URL => $url,
+            CURLOPT_RETURNTRANSFER => true,
+            CURLOPT_POST => true,
+            CURLOPT_POSTFIELDS => http_build_query([
+                'phone'    => $phone,
+                'document' => $documentUrl,
+                'caption'  => $caption
+            ]),
+            CURLOPT_HTTPHEADER => ["Authorization: $token"],
+            CURLOPT_SSL_VERIFYHOST => 0,
+            CURLOPT_SSL_VERIFYPEER => 0,
+            CURLOPT_CONNECTTIMEOUT => 15,
+            CURLOPT_TIMEOUT => 20
         ]);
 
         $result = curl_exec($curl);

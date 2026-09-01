@@ -253,17 +253,29 @@ class PayrollController extends BaseMobileController
                 $staff_phone = $user_info['contact_number'] ?? '';
                 if (!empty($staff_phone)) {
                     $staff_name = $user_info['first_name'] ?? 'Karyawan';
-                    $wa_message  = "Halo *" . $staff_name . "*,\n\n";
-                    $wa_message .= "Info pembayaran gaji bulan *" . $salary_month . "* telah berhasil dibuat dan dikirim.\n\n";
-                    $wa_message .= "Bank Tujuan: " . $details['bank_name'] . "\n";
-                    $wa_message .= "No. Ref: " . $flip_transaction_id . "\n\n";
-                    $wa_message .= "Mohon cek rekening Anda. Terima kasih!";
+                    $formatted_salary = 'Rp ' . number_format($net_salary, 0, ',', '.');
 
+                    $wa_message  = "Halo *" . $staff_name . "*,\n\n";
+                    $wa_message .= "Pembayaran gaji bulan *" . $salary_month . "* telah berhasil diproses!\n\n";
+                    $wa_message .= "💵 *Nominal Gaji Bersih:* " . $formatted_salary . "\n";
+                    $wa_message .= "🏦 *Bank Tujuan:* " . ($details['bank_name'] ?? '-') . "\n";
+                    $wa_message .= "🔢 *No. Rekening:* " . ($details['account_number'] ?? '-') . "\n";
+                    $wa_message .= "📋 *No. Referensi Flip:* " . $flip_transaction_id . "\n\n";
+                    $wa_message .= "Mohon cek rekening Anda. Dokumen slip gaji & bukti transfer terlampir.\n";
+                    $wa_message .= "Terima kasih atas kerja keras dan dedikasinya! 🙏";
+
+                    // 1. Kirim pesan WA
                     $this->sendWablasMessage($staff_phone, $wa_message);
 
-                    // Kirim PDF bukti pembayaran
+                    // 2. Kirim bukti transfer gambar jika Flip mengembalikan receipt
+                    $receipt_url = $flipResponse->receipt ?? ($flipResponse->receipt_url ?? '');
+                    if (!empty($receipt_url)) {
+                        $this->sendWablasImage($staff_phone, $receipt_url, "Bukti Transfer Gaji - " . $salary_month);
+                    }
+
+                    // 3. Kirim PDF slip gaji
                     $documentUrl = base_url('payroll/pdf/' . uencode($payslip_id));
-                    $this->sendWablasDocument($staff_phone, $documentUrl);
+                    $this->sendWablasDocument($staff_phone, $documentUrl, "Slip Gaji - " . $salary_month);
                 }
             } catch (\Throwable $e) {
                 log_message('error', 'Mobile WA Failed: ' . $e->getMessage());
@@ -459,8 +471,6 @@ class PayrollController extends BaseMobileController
                 return $this->respond(['status' => false, 'message' => 'Anda tidak memiliki hak akses untuk melihat riwayat payroll.'], 403);
             }
             $db = \Config\Database::connect();
-            $user_id = $this->request->getVar('user_id');
-
             // Get User Info
             $user = $db->table('ci_erp_users')->where('user_id', $user_id)->get()->getRowArray();
             if (!$user) {
@@ -493,7 +503,6 @@ class PayrollController extends BaseMobileController
         }
     }
 
-
     public function get_payslip_details()
     {
         error_reporting(0);
@@ -513,17 +522,78 @@ class PayrollController extends BaseMobileController
                 return $this->respond(['status' => false, 'message' => 'Payslip not found'], 404);
             }
 
-            $allowances = $db->table('ci_payslip_allowances')->where('payslip_id', $payslip_id)->get()->getResultArray();
-            $commissions = $db->table('ci_payslip_commissions')->where('payslip_id', $payslip_id)->get()->getResultArray();
+            $allowances           = $db->table('ci_payslip_allowances')->where('payslip_id', $payslip_id)->get()->getResultArray();
+            $commissions          = $db->table('ci_payslip_commissions')->where('payslip_id', $payslip_id)->get()->getResultArray();
             $statutory_deductions = $db->table('ci_payslip_statutory_deductions')->where('payslip_id', $payslip_id)->get()->getResultArray();
-            $other_payments = $db->table('ci_payslip_other_payments')->where('payslip_id', $payslip_id)->get()->getResultArray();
+            $other_payments       = $db->table('ci_payslip_other_payments')->where('payslip_id', $payslip_id)->get()->getResultArray();
+
+            $all_deductions = [];
+
+            // 1. Statutory deductions
+            foreach ($statutory_deductions as $s) {
+                $all_deductions[] = [
+                    'statutory_deduction_label'  => $s['pay_title'],
+                    'statutory_deduction_amount' => $s['pay_amount']
+                ];
+            }
+
+            // 2. Optional deductions (Kasbon, BPJS, dll) from ci_employee_optional_deductions
+            $salary_month = $payslip['salary_month'] ?? '';
+            $month_map = [
+                '01' => 'januari', '02' => 'februari', '03' => 'maret', '04' => 'april',
+                '05' => 'mei', '06' => 'juni', '07' => 'juli', '08' => 'agustus',
+                '09' => 'september', '10' => 'oktober', '11' => 'november', '12' => 'desember'
+            ];
+            $parts = explode('-', $salary_month);
+            $month_key = $parts[1] ?? '';
+            $target_month = $month_map[$month_key] ?? '';
+
+            if (!empty($target_month)) {
+                $optional_deductions = $db->table('ci_employee_optional_deductions')
+                    ->where('user_id', $payslip['staff_id'])
+                    ->where('month', $target_month)
+                    ->get()->getResultArray();
+
+                foreach ($optional_deductions as $op) {
+                    $all_deductions[] = [
+                        'statutory_deduction_label'  => !empty($op['option_title']) ? $op['option_title'] : 'Kasbon',
+                        'statutory_deduction_amount' => $op['contract_amount']
+                    ];
+                }
+            }
+
+            // 3. Advance Salary / Kasbon from ci_payslips
+            if (!empty($payslip['advance_salary_amount']) && (float)$payslip['advance_salary_amount'] > 0) {
+                // Hindari duplikasi jika sudah terdaftar dari optional deductions
+                $has_kasbon = false;
+                foreach ($all_deductions as $d) {
+                    if (stripos($d['statutory_deduction_label'], 'kasbon') !== false || stripos($d['statutory_deduction_label'], 'advance') !== false) {
+                        $has_kasbon = true;
+                        break;
+                    }
+                }
+                if (!$has_kasbon) {
+                    $all_deductions[] = [
+                        'statutory_deduction_label'  => 'Kasbon',
+                        'statutory_deduction_amount' => $payslip['advance_salary_amount']
+                    ];
+                }
+            }
+
+            // 4. Loan from ci_payslips
+            if (!empty($payslip['loan_amount']) && (float)$payslip['loan_amount'] > 0) {
+                $all_deductions[] = [
+                    'statutory_deduction_label'  => 'Pinjaman (Loan)',
+                    'statutory_deduction_amount' => $payslip['loan_amount']
+                ];
+            }
 
             $data = [
-                'payslip' => $payslip,
-                'allowances' => array_map(fn($a) => ['allowance_label' => $a['pay_title'], 'allowance_amount' => $a['pay_amount']], $allowances),
-                'commissions' => array_map(fn($c) => ['commission_label' => $c['pay_title'], 'commission_amount' => $c['pay_amount']], $commissions),
-                'statutory_deductions' => array_map(fn($s) => ['statutory_deduction_label' => $s['pay_title'], 'statutory_deduction_amount' => $s['pay_amount']], $statutory_deductions),
-                'other_payments' => array_map(fn($o) => ['other_payment_label' => $o['pay_title'], 'other_payment_amount' => $o['pay_amount']], $other_payments),
+                'payslip'              => $payslip,
+                'allowances'           => array_map(fn($a) => ['allowance_label' => $a['pay_title'], 'allowance_amount' => $a['pay_amount']], $allowances),
+                'commissions'          => array_map(fn($c) => ['commission_label' => $c['pay_title'], 'commission_amount' => $c['pay_amount']], $commissions),
+                'statutory_deductions' => $all_deductions,
+                'other_payments'       => array_map(fn($o) => ['other_payment_label' => $o['pay_title'], 'other_payment_amount' => $o['pay_amount']], $other_payments),
             ];
 
             return $this->respond(['status' => true, 'data' => $data]);

@@ -139,11 +139,33 @@ $user_info = $UsersModel->where('user_id', $usession['sup_user_id'])->first();
         </h4>
         <small class="text-muted">Pantau pencapaian worklog staf secara instan tanpa perlu submit filter — Bulan <?= $current_month_name ?></small>
       </div>
-      <div class="d-flex align-items-center gap-2">
-        <a href="<?= site_url('erp/estimates-list') ?>" class="btn btn-outline-primary btn-sm" style="border-radius:8px;font-weight:600;">
+      <div class="d-flex align-items-center flex-wrap gap-2">
+        <!-- Month Picker Widget -->
+        <div class="d-flex align-items-center bg-white p-1" style="border-radius:10px; border:1.5px solid #e2e8f0; box-shadow: 0 1px 3px rgba(0,0,0,.04);">
+          <a href="<?= site_url('erp/reports/worklog?month_year=' . $prev_month_year) ?>" class="btn btn-sm btn-light p-1 px-2 text-muted" title="Bulan Sebelumnya" style="border-radius:6px; line-height:1;">
+            <i class="feather icon-chevron-left"></i>
+          </a>
+          <div class="d-flex align-items-center px-2">
+            <i class="feather icon-calendar text-primary mr-2" style="font-size:14px;"></i>
+            <input type="month" id="worklog_month_picker" value="<?= $selected_month_year ?>" 
+                   onchange="changeWorklogMonth(this.value)"
+                   class="form-control form-control-sm border-0 font-weight-bold p-0 text-dark bg-transparent" 
+                   style="width: 130px; height: auto; cursor: pointer; font-size: 13px; outline: none; box-shadow: none;">
+          </div>
+          <a href="<?= site_url('erp/reports/worklog?month_year=' . $next_month_year) ?>" class="btn btn-sm btn-light p-1 px-2 text-muted" title="Bulan Berikutnya" style="border-radius:6px; line-height:1;">
+            <i class="feather icon-chevron-right"></i>
+          </a>
+          <?php if (!$is_current_month): ?>
+            <a href="<?= site_url('erp/reports/worklog') ?>" class="btn btn-sm btn-light-primary py-1 px-2 ml-1" style="border-radius:6px; font-size:11.5px; font-weight:600;">
+              Bulan Ini
+            </a>
+          <?php endif; ?>
+        </div>
+
+        <a href="<?= site_url('erp/estimates-list') ?>" class="btn btn-outline-primary btn-sm" style="border-radius:8px;font-weight:600;padding:6px 12px;">
           <i class="feather icon-plus mr-1"></i> Input Worklog Baru
         </a>
-        <button class="btn btn-outline-secondary btn-sm" onclick="window.location.reload();" style="border-radius:8px;font-weight:600;">
+        <button class="btn btn-outline-secondary btn-sm" onclick="window.location.reload();" style="border-radius:8px;font-weight:600;padding:6px 12px;">
           <i class="feather icon-refresh-cw mr-1"></i> Refresh
         </button>
       </div>
@@ -155,7 +177,7 @@ $user_info = $UsersModel->where('user_id', $usession['sup_user_id'])->first();
 <div class="row mb-3">
   <div class="col-xl-4 col-md-6 mb-2">
     <div class="exp-stat-card active" onclick="filterByStaff(0)" id="card_stat_all">
-      <div class="exp-stat-label">Total Worklog Terinput (Bulan Ini)</div>
+      <div class="exp-stat-label">Total Worklog Terinput (<?= $is_current_month ? 'Bulan Ini' : $current_month_name ?>)</div>
       <div class="exp-stat-value text-primary"><?= $total_company_done ?> Worklogs</div>
       <div class="exp-stat-sub">Akumulasi seluruh staf</div>
     </div>
@@ -256,8 +278,13 @@ $user_info = $UsersModel->where('user_id', $usession['sup_user_id'])->first();
 <div class="card" style="border-radius:12px;border:none;box-shadow:0 1px 4px rgba(0,0,0,.06);">
   <div class="card-header bg-white py-3">
     <div class="d-flex align-items-center justify-content-between flex-wrap gap-2">
-      <h6 class="m-0 font-weight-bold" style="color:#1a202c;" id="feed_header_title">
-        <i class="feather icon-check-square text-success mr-1"></i> Feed Worklog Terkini (Todolist Format)
+      <h6 class="m-0 font-weight-bold d-flex align-items-center" style="color:#1a202c;">
+        <span id="feed_header_title">
+          <i class="feather icon-check-square text-success mr-1"></i> Feed Worklog (Semua Staf)
+        </span>
+        <span class="badge badge-light-primary ml-2" id="feed_count_badge" style="font-size:11.5px;font-weight:700;border-radius:6px;">
+          <?= count($items_feed) ?> Worklogs
+        </span>
       </h6>
       <div class="position-relative" style="min-width: 280px;">
         <i class="feather icon-search position-absolute" style="left:12px;top:50%;transform:translateY(-50%);color:#94a3b8;"></i>
@@ -268,20 +295,25 @@ $user_info = $UsersModel->where('user_id', $usession['sup_user_id'])->first();
   <div class="card-body">
     <div class="todo-feed-container" id="worklog_feed_list">
       <?php if (empty($items_feed)): ?>
-        <div class="text-center py-4 text-muted">Belum ada data worklog yang terinput.</div>
+        <div class="text-center py-4 text-muted">Belum ada data worklog yang terinput pada bulan <?= $current_month_name ?>.</div>
       <?php else: ?>
-        <?php foreach ($items_feed as $item): ?>
+        <?php foreach ($items_feed as $item): 
+          $staff_full_name = trim(($item['first_name'] ?? '') . ' ' . ($item['last_name'] ?? ''));
+          if (empty($staff_full_name)) $staff_full_name = 'User #' . ($item['user_id'] ?? '');
+          $item_text = $item['item_name'] ?? '-';
+          $search_blob = strtolower($staff_full_name . ' ' . $item_text . ' ' . ($item['estimate_number'] ?? '') . ' ' . ($item['estimate_date'] ?? ''));
+        ?>
           <div class="todo-row-card feed-row-item" 
-               data-staff-id="<?= $item['user_id'] ?>" 
-               data-search="<?= strtolower($item['first_name'].' '.$item['last_name'].' '.($item['item_name'] ?? '').' '.$item['estimate_number'].' '.$item['estimate_date']) ?>">
+               data-staff-id="<?= (int)($item['user_id'] ?? 0) ?>" 
+               data-search="<?= esc($search_blob) ?>">
             <div class="d-flex align-items-start" style="min-width: 0; flex: 1;">
               <div class="todo-icon-check">
                 <i class="feather icon-check" style="font-size:15px;"></i>
               </div>
               <div style="min-width: 0; flex: 1;">
-                <div class="todo-title-text"><?= esc($item['item_name'] ?? '-') ?></div>
+                <div class="todo-title-text"><?= esc($item_text) ?></div>
                 <div class="todo-meta-text">
-                  <span>Oleh: <strong style="color:#0f172a; font-weight:700; margin-left:3px;"><?= esc($item['first_name'] . ' ' . $item['last_name']) ?></strong></span>
+                  <span>Oleh: <strong style="color:#0f172a; font-weight:700; margin-left:3px;"><?= esc($staff_full_name) ?></strong></span>
                   <span style="color:#cbd5e1; margin:0 6px;">•</span> 
                   <span style="color:#64748b;"><?= esc($item['designation_name'] ?? 'Staf') ?></span>
                   <?php if (!empty($item['item_qty']) && (int)$item['item_qty'] > 0): ?>
@@ -293,9 +325,9 @@ $user_info = $UsersModel->where('user_id', $usession['sup_user_id'])->first();
             </div>
             <div class="text-right flex-shrink-0 ml-3 align-self-start">
               <span class="badge-slate-subtle">
-                <?= date('d M Y', strtotime($item['estimate_date'])) ?>
+                <?= !empty($item['estimate_date']) ? date('d M Y', strtotime($item['estimate_date'])) : '-' ?>
               </span>
-              <div style="font-size:10.5px; color:#94a3b8; margin-top:4px; font-weight:600;">#<?= esc($item['estimate_number']) ?></div>
+              <div style="font-size:10.5px; color:#94a3b8; margin-top:4px; font-weight:600;">#<?= esc($item['estimate_number'] ?? '') ?></div>
             </div>
           </div>
         <?php endforeach; ?>
@@ -318,7 +350,7 @@ $user_info = $UsersModel->where('user_id', $usession['sup_user_id'])->first();
     // Update header title
     const headerTitle = document.getElementById('feed_header_title');
     if (staffId === 0) {
-      headerTitle.innerHTML = '<i class="feather icon-check-square text-success mr-1"></i> Feed Worklog Terkini (Semua Staf)';
+      headerTitle.innerHTML = '<i class="feather icon-check-square text-success mr-1"></i> Feed Worklog (Semua Staf)';
     } else {
       headerTitle.innerHTML = '<i class="feather icon-filter text-primary mr-1"></i> Filter Worklog Staf';
     }
@@ -340,8 +372,10 @@ $user_info = $UsersModel->where('user_id', $usession['sup_user_id'])->first();
 
   function filterWorklogFeed() {
     const query = document.getElementById('search_worklog').value.toLowerCase().trim();
+    let visibleCount = 0;
+
     document.querySelectorAll('.feed-row-item').forEach(item => {
-      const staffId = parseInt(item.getAttribute('data-staff-id'));
+      const staffId = parseInt(item.getAttribute('data-staff-id')) || 0;
       const searchText = item.getAttribute('data-search') || '';
 
       const matchStaff = (selectedStaffId === 0 || staffId === selectedStaffId);
@@ -349,9 +383,21 @@ $user_info = $UsersModel->where('user_id', $usession['sup_user_id'])->first();
 
       if (matchStaff && matchSearch) {
         item.style.display = 'flex';
+        visibleCount++;
       } else {
         item.style.display = 'none';
       }
     });
+
+    const badge = document.getElementById('feed_count_badge');
+    if (badge) {
+      badge.textContent = visibleCount + ' Worklogs';
+    }
+  }
+
+  function changeWorklogMonth(val) {
+    if (val) {
+      window.location.href = '<?= site_url("erp/reports/worklog") ?>?month_year=' + val;
+    }
   }
 </script>

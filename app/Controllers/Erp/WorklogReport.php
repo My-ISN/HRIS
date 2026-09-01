@@ -20,15 +20,44 @@ class WorklogReport extends BaseController
         $UsersModel = new UsersModel();
         $user_info = $UsersModel->where('user_id', $usession['sup_user_id'])->first();
 
-        if ($user_info['user_type'] != 'company' && $user_info['user_type'] != 'staff') {
+        if ($user_info['user_type'] != 'company' && $user_info['user_type'] != 'staff' && $user_info['user_type'] != 'super_user') {
             $session->setFlashdata('unauthorized_module', lang('Dashboard.xin_error_unauthorized_module'));
             return redirect()->to(site_url('erp/desk'));
         }
 
         $db = \Config\Database::connect();
-        $current_month = date('m');
-        $current_year  = date('Y');
-        $today_date    = date('Y-m-d');
+
+        // Ambil filter bulan & tahun
+        $selected_month_year = $this->request->getGet('month_year');
+        if (!empty($selected_month_year) && preg_match('/^\d{4}-\d{2}$/', $selected_month_year)) {
+            list($current_year, $current_month) = explode('-', $selected_month_year);
+        } else {
+            $current_month = $this->request->getGet('month') ?? date('m');
+            $current_year  = $this->request->getGet('year') ?? date('Y');
+        }
+
+        $current_month = str_pad((int)$current_month, 2, '0', STR_PAD_LEFT);
+        $current_year  = (string)(int)$current_year;
+        if (empty($current_year) || (int)$current_year < 2000) {
+            $current_year = date('Y');
+        }
+        $today_date          = date('Y-m-d');
+        $selected_month_year = $current_year . '-' . $current_month;
+        $is_current_month    = ($selected_month_year === date('Y-m'));
+
+        $prev_time        = strtotime("$current_year-$current_month-01 -1 month");
+        $prev_month_year  = date('Y-m', $prev_time);
+
+        $next_time        = strtotime("$current_year-$current_month-01 +1 month");
+        $next_month_year  = date('Y-m', $next_time);
+
+        $bulan_id = [
+            '01' => 'Januari', '02' => 'Februari', '03' => 'Maret',
+            '04' => 'April',   '05' => 'Mei',      '06' => 'Juni',
+            '07' => 'Juli',    '08' => 'Agustus',  '09' => 'September',
+            '10' => 'Oktober', '11' => 'November', '12' => 'Desember'
+        ];
+        $current_month_name = ($bulan_id[$current_month] ?? date('F', strtotime("$current_year-$current_month-01"))) . ' ' . $current_year;
 
         // 1. Ambil daftar staf aktif
         $staff_query = $db->table('ci_erp_users u')
@@ -41,11 +70,13 @@ class WorklogReport extends BaseController
 
         if ($user_info['user_type'] == 'staff') {
             $staff_query->where('u.company_id', $user_info['company_id']);
+        } elseif ($user_info['user_type'] == 'company') {
+            $staff_query->where('u.company_id', $user_info['user_id']);
         }
 
         $staff_list = $staff_query->orderBy('u.first_name', 'ASC')->get()->getResultArray();
 
-        // 2. Hitung progres worklog per staf bulan ini
+        // 2. Hitung progres worklog per staf bulan yang dipilih
         $staff_summary = [];
         $total_company_done = 0;
         $total_company_target = 0;
@@ -53,20 +84,26 @@ class WorklogReport extends BaseController
         foreach ($staff_list as $s) {
             $emp_id = $s['user_id'];
 
-            // Worklog selesai bulan ini
+            // Worklog selesai bulan yang dipilih (semua item)
             $done_month = (int)($db->table('ci_estimates e')
                 ->join('ci_estimates_items ei', 'ei.estimate_id = e.estimate_id', 'inner')
                 ->where('e.client_id', $emp_id)
-                ->where('MONTH(e.estimate_date)', $current_month)
-                ->where('YEAR(e.estimate_date)', $current_year)
+                ->groupStart()
+                    ->where('MONTH(e.estimate_date)', (int)$current_month)
+                    ->where('YEAR(e.estimate_date)', (int)$current_year)
+                    ->orLike('e.estimate_date', $selected_month_year, 'after')
+                ->groupEnd()
                 ->countAllResults());
 
-            // Worklog hari ini
-            $done_today = (int)($db->table('ci_estimates e')
-                ->join('ci_estimates_items ei', 'ei.estimate_id = e.estimate_id', 'inner')
-                ->where('e.client_id', $emp_id)
-                ->where('e.estimate_date', $today_date)
-                ->countAllResults());
+            // Worklog hari ini (hanya dihitung jika melihat bulan berjalan)
+            $done_today = 0;
+            if ($is_current_month) {
+                $done_today = (int)($db->table('ci_estimates e')
+                    ->join('ci_estimates_items ei', 'ei.estimate_id = e.estimate_id', 'inner')
+                    ->where('e.client_id', $emp_id)
+                    ->where('e.estimate_date', $today_date)
+                    ->countAllResults());
+            }
 
             $target = (int)$s['target'];
             $pct = ($target > 0) ? min(100, round(($done_month / $target) * 100)) : ($done_month > 0 ? 100 : 0);
@@ -86,16 +123,27 @@ class WorklogReport extends BaseController
             ];
         }
 
-        // 3. Ambil Feed Item Worklog Terkini (Todolist style feed - 150 items terbaru)
-        $feed_query = $db->table('ci_estimates_items ei')
+        // 3. Ambil Feed Item Worklog (SEMUA data bulan terpilih tanpa dipotong limit)
+        $feed_builder = $db->table('ci_estimates_items ei')
             ->select('ei.estimate_item_id, ei.item_name, ei.item_qty, e.estimate_date, e.estimate_number, u.user_id, u.first_name, u.last_name, u.profile_photo, des.designation_name')
             ->join('ci_estimates e', 'e.estimate_id = ei.estimate_id', 'inner')
-            ->join('ci_erp_users u', 'u.user_id = e.client_id', 'inner')
+            ->join('ci_erp_users u', 'u.user_id = e.client_id', 'left')
             ->join('ci_erp_users_details ud', 'ud.user_id = u.user_id', 'left')
             ->join('ci_designations des', 'des.designation_id = ud.designation_id', 'left')
-            ->orderBy('e.estimate_date', 'DESC')
+            ->groupStart()
+                ->where('MONTH(e.estimate_date)', (int)$current_month)
+                ->where('YEAR(e.estimate_date)', (int)$current_year)
+                ->orLike('e.estimate_date', $selected_month_year, 'after')
+            ->groupEnd();
+
+        if ($user_info['user_type'] == 'staff') {
+            $feed_builder->where('u.company_id', $user_info['company_id']);
+        } elseif ($user_info['user_type'] == 'company') {
+            $feed_builder->where('u.company_id', $user_info['user_id']);
+        }
+
+        $feed_query = $feed_builder->orderBy('e.estimate_date', 'DESC')
             ->orderBy('ei.estimate_item_id', 'DESC')
-            ->limit(150)
             ->get();
 
         $items_feed = ($feed_query && is_object($feed_query)) ? $feed_query->getResultArray() : [];
@@ -108,7 +156,13 @@ class WorklogReport extends BaseController
             'path_url'            => 'reports',
             'breadcrumbs'         => 'Worklog Report',
             'today_formatted'     => date('d F Y'),
-            'current_month_name'  => date('F Y'),
+            'selected_month_year' => $selected_month_year,
+            'current_month'       => $current_month,
+            'current_year'        => $current_year,
+            'current_month_name'  => $current_month_name,
+            'is_current_month'    => $is_current_month,
+            'prev_month_year'     => $prev_month_year,
+            'next_month_year'     => $next_month_year,
             'staff_summary'       => $staff_summary,
             'items_feed'          => $items_feed,
             'total_company_done'  => $total_company_done,
