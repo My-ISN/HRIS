@@ -1,4 +1,70 @@
-<?php $error_id = uniqid('error', true); ?>
+<?php
+// Deteksi apakah ini MySQL connection error — tampilkan halaman retry yang bersih
+// alih-alih CI debug stack trace (baik di development maupun production)
+if (isset($exception) && $exception instanceof \CodeIgniter\Database\Exceptions\DatabaseException) {
+    $msg = $exception->getMessage();
+    $isConnErr = str_contains($msg, 'Unable to connect')
+        || str_contains($msg, 'Operation not permitted')
+        || str_contains($msg, 'Too many connections')
+        || str_contains($msg, 'Connection refused');
+
+    if ($isConnErr) {
+        log_message('critical', '[DB Connection Error] ' . $msg);
+        http_response_code(503);
+        ?>
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Server Sibuk — Mencoba Ulang...</title>
+  <style>
+    *{box-sizing:border-box;margin:0;padding:0}
+    body{min-height:100vh;background:linear-gradient(135deg,#f0f4ff,#faf5ff);display:flex;align-items:center;justify-content:center;font-family:'Segoe UI',system-ui,sans-serif;padding:24px}
+    .card{background:#fff;border-radius:24px;box-shadow:0 20px 60px -10px rgba(0,0,0,.1);padding:52px 36px;max-width:480px;width:100%;text-align:center;animation:up .5s cubic-bezier(.16,1,.3,1) both}
+    @keyframes up{from{opacity:0;transform:translateY(20px)}to{opacity:1;transform:none}}
+    .icon{width:72px;height:72px;margin:0 auto 20px;background:#eff6ff;border-radius:20px;display:flex;align-items:center;justify-content:center;font-size:36px}
+    h1{font-size:20px;font-weight:700;color:#1e293b;margin-bottom:10px}
+    p{font-size:14px;color:#64748b;line-height:1.65;margin-bottom:28px}
+    .countdown{font-size:13px;color:#94a3b8;margin-bottom:12px}
+    .countdown span{font-weight:700;color:#3b82f6;font-size:18px}
+    .progress-bar{width:100%;height:4px;background:#e2e8f0;border-radius:99px;margin-bottom:28px;overflow:hidden}
+    .progress-fill{height:100%;background:linear-gradient(90deg,#3b82f6,#8b5cf6);border-radius:99px;width:0%;transition:width linear}
+    .btns{display:flex;gap:10px;justify-content:center;flex-wrap:wrap}
+    .btn{display:inline-flex;align-items:center;gap:6px;padding:11px 22px;border-radius:12px;font-size:13px;font-weight:600;text-decoration:none;border:none;cursor:pointer;transition:all .2s}
+    .btn-primary{background:#2563eb;color:#fff}
+    .btn-primary:hover{background:#1d4ed8;transform:translateY(-1px);color:#fff}
+    .btn-secondary{background:#f1f5f9;color:#334155}
+    .btn-secondary:hover{background:#e2e8f0;color:#1e293b}
+  </style>
+</head>
+<body>
+  <div class="card">
+    <div class="icon">🔄</div>
+    <h1>Server Sedang Sibuk</h1>
+    <p>Koneksi database sedang penuh. Halaman akan dimuat ulang secara otomatis dalam beberapa detik.</p>
+    <div class="countdown">Mencoba ulang dalam <span id="sec">5</span> detik...</div>
+    <div class="progress-bar"><div class="progress-fill" id="bar"></div></div>
+    <div class="btns">
+      <button class="btn btn-primary" onclick="location.reload()">🔄 Coba Sekarang</button>
+      <a href="javascript:history.back()" class="btn btn-secondary">← Kembali</a>
+    </div>
+  </div>
+  <script>
+    const D=5;let r=D;
+    const s=document.getElementById('sec'),b=document.getElementById('bar');
+    requestAnimationFrame(()=>{b.style.transition='width '+D+'s linear';b.style.width='100%'});
+    const t=setInterval(()=>{r--;s.textContent=r;if(r<=0){clearInterval(t);location.reload()}},1000);
+  </script>
+</body>
+</html>
+<?php
+        exit;
+    }
+}
+
+$error_id = uniqid('error', true);
+?>
 <!doctype html>
 <html>
 <head>

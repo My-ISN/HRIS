@@ -43,10 +43,10 @@
 	* Now that everything is setup, it's time to actually fire
 	* up the engines and make this app do its thang.
 	*/
-	// 1. ADD THESE TWO LINES AT THE VERY TOP
-	// This hides all orange warning text from the screen so headers don't break
-	error_reporting(E_ALL & ~E_DEPRECATED);
-	ini_set('display_errors', 1);
+	// Sembunyikan errors dari output HTML di production
+	// (debug trace CI muncul karena ini masih di-set ke 1)
+	error_reporting(E_ALL & ~E_DEPRECATED & ~E_NOTICE);
+	ini_set('display_errors', 0);
 
 
 	$app->run();

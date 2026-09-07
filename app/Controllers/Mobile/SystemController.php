@@ -118,27 +118,36 @@ class SystemController extends BaseMobileController
         }
 
         $ip_address = $this->request->getIPAddress();
-        $city = 'Localhost';
-        $country = 'Localhost';
+        $city = 'Indonesia';
+        $country = 'Indonesia';
 
+        // Cache GeoIP selama 24 jam per IP agar tidak memanggil ip-api berulang kali
         if ($ip_address !== '127.0.0.1' && $ip_address !== '::1' && !empty($ip_address)) {
-            try {
-                $client = \Config\Services::curlrequest();
-                $response = $client->request('GET', "http://ip-api.com/json/{$ip_address}", [
-                    'timeout' => 2,
-                    'http_errors' => false
-                ]);
-                if ($response->getStatusCode() === 200) {
-                    $geo = json_decode($response->getBody(), true);
-                    if ($geo && isset($geo['status']) && $geo['status'] === 'success') {
-                        $city = $geo['city'] ?? 'Unknown';
-                        $country = $geo['country'] ?? 'Unknown';
+            $geoCacheKey = 'geoip_' . md5($ip_address);
+            $cachedGeo = cache($geoCacheKey);
+
+            if ($cachedGeo !== null) {
+                $city = $cachedGeo['city'] ?? 'Indonesia';
+                $country = $cachedGeo['country'] ?? 'Indonesia';
+            } else {
+                try {
+                    $client = \Config\Services::curlrequest();
+                    $response = $client->request('GET', "http://ip-api.com/json/{$ip_address}", [
+                        'timeout' => 1,
+                        'connect_timeout' => 1,
+                        'http_errors' => false
+                    ]);
+                    if ($response->getStatusCode() === 200) {
+                        $geo = json_decode($response->getBody(), true);
+                        if ($geo && isset($geo['status']) && $geo['status'] === 'success') {
+                            $city = $geo['city'] ?? 'Indonesia';
+                            $country = $geo['country'] ?? 'Indonesia';
+                        }
                     }
+                    cache()->save($geoCacheKey, ['city' => $city, 'country' => $country], 86400);
+                } catch (\Throwable $e) {
+                    cache()->save($geoCacheKey, ['city' => $city, 'country' => $country], 3600);
                 }
-            } catch (\Exception $e) {
-                log_message('error', 'GeoIP error: ' . $e->getMessage());
-                $city = 'Error';
-                $country = 'Error';
             }
         }
 

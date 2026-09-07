@@ -54,9 +54,22 @@ class DashboardController extends BaseMobileController
             }
 
             $company_id = $user['company_id'];
+            $is_customer = ($user['user_type'] === 'customer' || (int)$user['user_role_id'] === 21);
 
-            // 2. Get Employee Details (Shift, Join Date)
-            $details = $db->table('ci_erp_users_details')->where('user_id', $user_id)->get()->getRowArray();
+            $working_duration = '0 Hari';
+            $shift_val = 'No Shift';
+            $shift_in_time = null;
+            $shift_out_time = null;
+            $active_attendance = null;
+            $leave_count = 0;
+            $overtime_count = 0;
+            $travel_count = 0;
+            $payroll_total  = 0.0;
+            $payroll_this_month = 0.0;
+
+            if (!$is_customer) {
+                // 2. Get Employee Details (Shift, Join Date)
+                $details = $db->table('ci_erp_users_details')->where('user_id', $user_id)->get()->getRowArray();
 
             // 3. Calculate Working Duration
             $working_duration = '0 Hari';
@@ -137,6 +150,7 @@ class DashboardController extends BaseMobileController
 
             $payroll_total  = (float)($payroll_query['total'] ?? 0);
             $payroll_this_month = (float)($payroll_query['this_month'] ?? 0);
+            }
 
             return $this->respond([
                 'status' => true,

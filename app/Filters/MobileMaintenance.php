@@ -14,27 +14,43 @@ class MobileMaintenance implements FilterInterface
      */
     public function before(RequestInterface $request, $arguments = null)
     {
-        // 1. Fetch Dynamic Settings from Database (Admin can toggle from App)
+        // 1. Fetch Dynamic Settings with Cache (5 minutes) to avoid 3 DB queries on every request
         $isMaintenance = false;
         $whitelistRoleIds = [40];
         $maintenanceMessage = 'Aplikasi sedang dalam pemeliharaan.';
 
         try {
-            $db = \Config\Database::connect();
-            $settingsModel = new \App\Models\MobileSettingsModel();
-            
-            $dbIsMaintenance = $settingsModel->getSetting('is_maintenance');
-            $dbWhitelist = $settingsModel->getSetting('whitelist_role_ids');
-            $dbMessage = $settingsModel->getSetting('maintenance_message');
+            $cacheKey = 'mobile_maintenance_settings';
+            $cachedSettings = cache($cacheKey);
 
-            // Static config as fallback if dynamic settings are not yet initialized
-            $config = config('MobileApp');
-            
-            $isMaintenance = ($dbIsMaintenance !== null) ? (bool)$dbIsMaintenance : ($config->isMaintenance ?? false);
-            $whitelistRoleIds = ($dbWhitelist !== null) ? explode(',', $dbWhitelist) : ($config->whitelistRoleIds ?? [40]);
-            $maintenanceMessage = ($dbMessage !== null) ? $dbMessage : ($config->maintenanceMessage ?? 'Aplikasi sedang dalam pemeliharaan.');
+            if ($cachedSettings === null) {
+                $db = \Config\Database::connect();
+                $settingsModel = new \App\Models\MobileSettingsModel();
+                
+                $dbIsMaintenance = $settingsModel->getSetting('is_maintenance');
+                $dbWhitelist = $settingsModel->getSetting('whitelist_role_ids');
+                $dbMessage = $settingsModel->getSetting('maintenance_message');
+
+                $config = config('MobileApp');
+                $isMaintenance = ($dbIsMaintenance !== null) ? (bool)$dbIsMaintenance : ($config->isMaintenance ?? false);
+                $whitelistRoleIds = ($dbWhitelist !== null) ? explode(',', $dbWhitelist) : ($config->whitelistRoleIds ?? [40]);
+                $maintenanceMessage = ($dbMessage !== null) ? $dbMessage : ($config->maintenanceMessage ?? 'Aplikasi sedang dalam pemeliharaan.');
+
+                $cachedSettings = [
+                    'is_maintenance'     => $isMaintenance,
+                    'whitelist_role_ids' => $whitelistRoleIds,
+                    'maintenance_message'=> $maintenanceMessage,
+                ];
+
+                // Cache for 5 minutes (300 seconds)
+                cache()->save($cacheKey, $cachedSettings, 300);
+            } else {
+                $isMaintenance     = $cachedSettings['is_maintenance'];
+                $whitelistRoleIds = $cachedSettings['whitelist_role_ids'];
+                $maintenanceMessage= $cachedSettings['maintenance_message'];
+            }
         } catch (\Exception $e) {
-            // Fallback to static config if table doesn't exist yet
+            // Fallback to static config if DB or cache fails
             $config = config('MobileApp');
             $isMaintenance = $config->isMaintenance ?? false;
             $whitelistRoleIds = $config->whitelistRoleIds ?? [40];

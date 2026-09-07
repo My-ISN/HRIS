@@ -606,32 +606,19 @@ class RentPlanController extends BaseMobileController
                     ->where('renter_id', $user_id)
                     ->countAllResults();
 
-                // Sum paid/unpaid from ci_invoices linked to user's rentals
-                $rentals = $db->table('ci_rentals')
-                    ->select('rental_id')
-                    ->where('renter_id', $user_id)
-                    ->get()->getResultArray();
+                // Sum paid/unpaid from ci_invoices with 1 fast joined query
+                $invoice_sums = $db->query(
+                    "SELECT 
+                        COALESCE(SUM(CASE WHEN i.status = 1 THEN i.grand_total ELSE 0 END), 0) AS total_paid,
+                        COALESCE(SUM(CASE WHEN i.status = 0 THEN i.grand_total ELSE 0 END), 0) AS total_unpaid
+                     FROM ci_rentals r
+                     INNER JOIN ci_invoices i ON i.rental_id = r.rental_id
+                     WHERE r.renter_id = ?",
+                    [$user_id]
+                )->getRowArray();
 
-                $rental_ids = array_column($rentals, 'rental_id');
-
-                $total_paid = 0;
-                $total_unpaid = 0;
-
-                if (!empty($rental_ids)) {
-                    $paid_res = $db->table('ci_invoices')
-                        ->selectSum('grand_total')
-                        ->whereIn('rental_id', $rental_ids)
-                        ->where('status', 1)
-                        ->get()->getRowArray();
-                    $total_paid = (int)($paid_res['grand_total'] ?? 0);
-
-                    $unpaid_res = $db->table('ci_invoices')
-                        ->selectSum('grand_total')
-                        ->whereIn('rental_id', $rental_ids)
-                        ->where('status', 0)
-                        ->get()->getRowArray();
-                    $total_unpaid = (int)($unpaid_res['grand_total'] ?? 0);
-                }
+                $total_paid = (int)($invoice_sums['total_paid'] ?? 0);
+                $total_unpaid = (int)($invoice_sums['total_unpaid'] ?? 0);
 
                 $data['stats'] = [
                     'active_rentals' => $active_rentals,
@@ -640,25 +627,15 @@ class RentPlanController extends BaseMobileController
                     'total_invoice' => $total_invoice,
                 ];
 
-                // 2. Rental History
+                // 2. Rental History with JOIN (eliminasi query di dalam loop)
                 $history = $db->table('ci_rentals r')
-                    ->select('r.rental_id, r.invoice_number, r.status, r.invoice_date, r.invoice_due_date, r.laptop_id')
+                    ->select('r.rental_id, r.invoice_number, r.status, r.invoice_date, r.invoice_due_date, r.laptop_id, COALESCE(l.nama_laptop, "-") as nama_laptop')
+                    ->join('mas_laptop l', 'l.kode_laptop = r.laptop_id OR l.id = r.laptop_id', 'left')
                     ->where('r.renter_id', $user_id)
                     ->orderBy('r.rental_id', 'DESC')
                     ->limit(5)
                     ->get()->getResultArray();
 
-                foreach ($history as &$h) {
-                    if (!empty($h['laptop_id'])) {
-                        $laptop = $db->table('mas_laptop')
-                            ->where('kode_laptop', $h['laptop_id'])
-                            ->orWhere('id', $h['laptop_id'])
-                            ->get()->getRowArray();
-                        $h['nama_laptop'] = $laptop['nama_laptop'] ?? 'Laptop';
-                    } else {
-                        $h['nama_laptop'] = '-';
-                    }
-                }
                 $data['rental_history'] = $history;
 
                 // 4. Contact Help
@@ -669,8 +646,10 @@ class RentPlanController extends BaseMobileController
                 ];
             }
 
-            // 3. Products Available (Rental)
-            $products_query = $db->table('mas_laptop')->orderBy('id', 'DESC');
+            // 3. Products Available (Rental) - select needed fields only
+            $products_query = $db->table('mas_laptop')
+                ->select('id, nama_laptop, gambar, harga_sewa_ke_1, kode_laptop')
+                ->orderBy('id', 'DESC');
             $rental_products = $products_query->get($limit, $rental_offset)->getResultArray();
             
             // Map default rental price
