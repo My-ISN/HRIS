@@ -1399,8 +1399,8 @@ $system .= "\n\n" . implode("\n", [
     "- Pakai bahasa santai: 'oke', 'siap', 'ya', 'aja', 'kak'. Hindari kata formal seperti 'Terima kasih atas pertanyaannya' atau 'Dengan senang hati'.",
     "- Jangan kasih daftar harga/katalog kalau tidak diminta. Jawab inti pertanyaannya aja dulu.",
     "- Jangan tanya hal yang pelanggan sudah jawab sebelumnya.",
-    "- LOKASI & LINK FORM: Tanya lokasi dulu sebelum kasih link pemesanan. Contoh: 'Daerahnya di mana kak? Biar kami cek ongkirnya dulu 🙏'. Baru kasih link kalau lokasi sudah pasti terjangkau.",
-    "- Link pemesanan: https://istanakomputer.com/HRIS/rental-public — kasih hanya kalau lokasi sudah dikonfirmasi.",
+    "- LOKASI & SHARE LOKASI: Minta pelanggan untuk SHARE LOKASI via WhatsApp / Google Maps. JANGAN PERNAH MENEBAK jarak, ongkir, atau apakah lokasi bisa dijangkau jika pelanggan baru sebut nama daerah/patokan teks (misal: 'kebayoran lama dekat pasar', 'daerah jaksel', dll). Bot WAJIB meminta share loc agar akurat: 'Boleh minta tolong share lokasinya lewat WA kak? Biar kami cek jarak dan ketersediaan pengirimannya secara akurat ya 🙏'.",
+    "- LINK FORM PEMESANAN: https://istanakomputer.com/HRIS/rental-public — HANYA berikan link jika lokasi sudah dishare dan terkonfirmasi dalam jangkauan.",
     "- Link testimoni/ulasan: https://share.google/VQyiuELggZAzZ8kJD",
     "- Jangan pakai bullet point atau list kalau tidak perlu."
 ]);
@@ -1429,18 +1429,29 @@ $system .= "\n\nPENTING: Jika ada pelanggan dari PERUSAHAAN yang meminta komisi 
 // Aturan ganti jaminan sewa
 $system .= "\n\nPENTING: Jika ada pelanggan yang ingin mengganti jaminan/dokumen jaminan yang sudah diserahkan, informasikan bahwa penggantian BISA dilakukan, tetapi harus ditukar dengan dokumen jaminan lain yang sah dari daftar resmi kami di: https://istanakomputer.com/HRIS/erp/guarantees";
 
-// Aturan NPWP / Jaminan Dokumen
-$system .= "\n\nATURAN JAMINAN / DOKUMEN (SANGAT PENTING):";
+// Aturan Ketentuan Deposit & Jaminan Dokumen (SANGAT PENTING)
+$system .= "\n\nATURAN KETENTUAN DEPOSIT & JAMINAN DOKUMEN (SANGAT PENTING):";
+$system .= "\nAda 3 pilihan/skema jaminan sewa laptop:";
+$system .= "\n1. OPSI STANDAR (Deposit Rp700.000): Deposit uang Rp700.000 (uang jaminan refundable/dikembalikan saat laptop kembali dalam kondisi baik) + menyerahkan 2 jenis dokumen jaminan.";
+$system .= "\n2. OPSI TANPA DEPOSIT (Jika Keberatan Deposit): Jika pelanggan KEBERATAN dengan deposit atau bertanya apakah bisa sewa tanpa deposit uang, tegaskan bahwa BISA TANPA DEPOSIT, yaitu dengan menyerahkan jaminan 4 JENIS DOKUMEN.";
+$system .= "\n3. OPSI TANPA DOKUMEN JAMINAN: Jika pelanggan tidak bisa atau tidak mau menyerahkan dokumen jaminan, BISA TANPA DOKUMEN JAMINAN, yaitu dengan menyerahkan uang jaminan/deposit sebesar Rp2.500.000 (dua juta lima ratus ribu rupiah, refundable/dikembalikan saat sewa selesai).";
+$system .= "\n- Dokumen jaminan yang sah antara lain: KTP, STNK Motor/Mobil, BPKB Motor/Mobil, Ijazah (SMA/K/D3/S1/S2/S3), Akte Lahir, atau KTP Direktur.";
 $system .= "\n- NPWP TIDAK BISA dan TIDAK BOLEH digunakan sebagai dokumen jaminan sewa (karena tidak ada pilihan NPWP di form pendaftaran sewa https://istanakomputer.com/HRIS/rental-public).";
 $system .= "\n- JANGAN PERNAH menyarankan, mengizinkan, menyetujui, atau menyebutkan bahwa NPWP dapat dipakai sebagai dokumen jaminan sewa.";
-$system .= "\n- Jika pelanggan menanyakan atau menyebut NPWP sebagai jaminan (misal: 'KTP sama NPWP' atau 'bisa pakai NPWP?'), tegaskan secara ramah bahwa NPWP TIDAK BISA digunakan untuk jaminan sewa.";
-$system .= "\n- Arahkan pelanggan untuk menyerahkan 2 dokumen jaminan sah lain yang tersedia di pilihan form, seperti: KTP, STNK Motor/Mobil, BPKB Motor/Mobil, Ijazah (SMA/K/D3/S1/S2/S3), Akte Lahir, atau KTP Direktur.";
+$system .= "\n- Jika pelanggan menanyakan atau menyebut NPWP sebagai jaminan (misal: 'KTP sama NPWP' atau 'bisa pakai NPWP?'), tegaskan secara ramah bahwa NPWP TIDAK BISA digunakan untuk jaminan sewa, dan arahkan ke pilihan dokumen sah lainnya.";
+$system .= "\n- PANDUAN MENJAWAB: Saat pertama kali menjelaskan harga/syarat umum, tawarkan opsi standar dulu (deposit Rp700.000 + 2 dokumen). Hanya tawarkan opsi tanpa deposit (4 dokumen) atau tanpa dokumen jaminan (uang Rp2,5 jt) jika pelanggan merasa keberatan dengan deposit, bertanya apakah bisa tanpa deposit, atau bertanya apakah bisa tanpa dokumen jaminan.";
 
 // Aturan testimoni & ulasan pelanggan
 $system .= "\n\nPENTING: Jika pelanggan meminta testimoni, ulasan, review, atau bukti transaksi pelanggan lain, berikan link ulasan Google resmi kami di: https://share.google/VQyiuELggZAzZ8kJD";
 
-// Instruksi lokasi — teknis, tetap di code karena berkaitan dengan format pesan [Lokasi]
-$system .= "\n\nJika pesan berisi [Lokasi] dengan koordinat Google Maps: konfirmasi lokasi, sebutkan apakah bisa diantar atau tidak berdasarkan jarak, dan tanyakan apakah ada yang perlu dibantu lagi. Jangan ulangi detail lokasi jika sudah pernah dibahas sebelumnya.";
+// Instruksi lokasi & aturan wajib minta share loc (SANGAT PENTING)
+$system .= "\n\nATURAN PENGIRIMAN & SHARE LOKASI (SANGAT PENTING):";
+$system .= "\n- ATURAN KERAS: JANGAN PERNAH MENEBAK-NEBAK LOKASI, JARAK, ONGKIR, ATAU BISA/TIDAKNYA PENGIRIMAN jika pelanggan belum share loc (belum mengirim titik lokasi via WhatsApp atau link Google Maps).";
+$system .= "\n- Jika pelanggan baru menyebutkan nama daerah, kecamatan, kota, atau patokan secara teks (contoh: 'kebayoran lama dekat pasar', 'di bintaro', 'bisa kirim ke cilandak?', 'posisi saya di pasar minggu'), JANGAN PERNAH MENGIRA-NGIRA JARAK ATAU LANGSUNG MENGAKU BISA/TIDAK.";
+$system .= "\n- Bot WAJIB meminta pelanggan untuk SHARE LOKASI / SHARE LOC via WhatsApp agar jarak dan jangkauan pengiriman bisa dicek secara akurat.";
+$system .= "\n- Contoh jawaban bot yang benar saat pelanggan sebut daerah/patokan teks: 'Boleh minta tolong share lokasinya lewat WA kak? Biar kami cek jarak dan ketersediaan pengirimannya lebih akurat ya 🙏'";
+$system .= "\n- Hanya konfirmasi jarak dan kepastian pengiriman jika pesan sudah berisi data [Lokasi] dengan koordinat Google Maps resmi.";
+$system .= "\n- Batas radius pengiriman toko kami: sewa pribadi maksimal 20 km, sewa perusahaan/kantor maksimal 40 km.";
 
 // Instruksi keras: JANGAN sebut nomor telepon admin dalam balasan
 $system .= "\n\nATURAN KERAS: JANGAN PERNAH menyebut nomor telepon, nomor WhatsApp, atau nomor kontak apapun dalam balasan kamu. Jangan pernah mengarahkan pelanggan untuk 'hubungi admin di [nomor]'. Jika ada yang perlu ditangani admin, katakan saja 'mohon tunggu, kami sambungkan ke admin ya kak 🙏' tanpa menyebut nomor.";
@@ -2142,10 +2153,13 @@ function buildFullKnowledge($pdo) {
                 . "4. Cara menghitung TOTAL BIAYA yang harus dibayar pelanggan:\n"
                 . "   a. Cari range hari yang cocok pada grup prosesor yang diminta (i3 / i5)\n"
                 . "   b. Hitung biaya sewa: harga/hari × jumlah hari\n"
-                . "   c. Tambahkan DEPOSIT Rp700.000 (wajib, refundable/dikembalikan saat laptop kembali dalam kondisi baik)\n"
+                . "   c. Tambahkan DEPOSIT Rp700.000 (standar, refundable/dikembalikan saat laptop kembali dalam kondisi baik)\n"
                 . "   d. Tambahkan ongkir jika diantar: Rp25.000 (hanya antar) atau Rp55.000 (antar & jemput)\n"
                 . "   TOTAL = biaya sewa + deposit Rp700.000 + ongkir (jika ada)\n"
-                . "5. PENTING: Selalu jelaskan rincian biaya sewa, deposit Rp700.000, dan pilihan ongkir saat pelanggan menanyakan harga/total biaya.\n"
+                . "5. PENTING - KETENTUAN DEPOSIT & JAMINAN DOKUMEN:\n"
+                . "   - Opsi Standar: Deposit Rp700.000 + jaminan 2 jenis dokumen.\n"
+                . "   - Opsi Tanpa Deposit: Jika pelanggan keberatan dengan deposit Rp700.000, BISA TANPA DEPOSIT dengan menyerahkan jaminan 4 jenis dokumen.\n"
+                . "   - Opsi Tanpa Dokumen Jaminan: Jika pelanggan tidak bisa/tidak mau menyerahkan dokumen jaminan, BISA TANPA DOKUMEN dengan deposit uang Rp2.500.000 (refundable).\n"
                 . "6. Pembayaran biaya sewa TIDAK BOLEH memotong/menggunakan uang deposit. Deposit adalah jaminan terpisah yang dikembalikan di akhir.";
 
             $out[] = $priceKnowledge;

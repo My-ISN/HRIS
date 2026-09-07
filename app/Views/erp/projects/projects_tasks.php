@@ -845,6 +845,13 @@ usort($_workload, fn($a,$b) => $b['active'] - $a['active']);
     white-space: nowrap;
     vertical-align: middle;
   }
+
+  .toggle-task-pin {
+    transition: transform 0.15s ease, color 0.15s ease;
+  }
+  .toggle-task-pin:hover {
+    transform: scale(1.15);
+  }
 </style>
 <script>
   var main_url = '<?= site_url('erp/') ?>';

@@ -1,6 +1,7 @@
 $(document).ready(function() {
 	var xin_table = $('#xin_table').dataTable({
 		"bDestroy": true,
+		"order": [],
 		"ajax": {
 			url : main_url+"tasks/tasks_list",
 			type : 'GET',
@@ -156,4 +157,39 @@ $(document).ready(function() {
 $( document ).on( "click", ".delete", function() {
 	$('input[name=_token]').val($(this).data('record-id'));
 	$('#delete_record').attr('action',main_url+'tasks/delete_task');
+});
+
+// Handle Pin Task
+$(document).on('click', '.toggle-task-pin', function(e) {
+	e.preventDefault();
+	e.stopPropagation();
+	var btn = $(this);
+	var taskId = btn.data('task-id');
+	btn.prop('disabled', true);
+
+	$.ajax({
+		url: main_url + 'tasks/toggle_pin',
+		type: 'POST',
+		data: {
+			task_id: taskId,
+			csrf_token: $('input[name="csrf_token"]').val()
+		},
+		dataType: 'json',
+		success: function(response) {
+			btn.prop('disabled', false);
+			if (response.csrf_hash) {
+				$('input[name="csrf_token"]').val(response.csrf_hash);
+			}
+			if (response.status === 'ok') {
+				toastr.success(response.message);
+				$('#xin_table').DataTable().ajax.reload(null, false);
+			} else {
+				toastr.error(response.message || 'Gagal mengubah status pin.');
+			}
+		},
+		error: function(xhr) {
+			btn.prop('disabled', false);
+			toastr.error('Terjadi kesalahan saat memproses pin.');
+		}
+	});
 });

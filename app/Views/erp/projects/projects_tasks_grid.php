@@ -70,9 +70,9 @@ if ($user_info['user_type'] == 'staff') {
 
 // --- Fetch ALL tasks then filter PHP-side (identical to tasks_list) ---
 if ($user_info['user_type'] == 'company') {
-  $all_tasks_raw = $TasksModel->where('company_id', $cid)->orderBy('task_id', 'DESC')->findAll();
+  $all_tasks_raw = $TasksModel->where('company_id', $cid)->orderBy('is_pinned', 'DESC')->orderBy('pinned_at', 'DESC')->orderBy('task_id', 'DESC')->findAll();
 } else {
-  $all_tasks_raw = $TasksModel->orderBy('task_id', 'DESC')->findAll();
+  $all_tasks_raw = $TasksModel->orderBy('is_pinned', 'DESC')->orderBy('pinned_at', 'DESC')->orderBy('task_id', 'DESC')->findAll();
 }
 
 // Pre-compute dept project IDs if dept filter active
@@ -631,6 +631,15 @@ $_total2 = $_done2 + $_pending2;
                   $todo_col = '<span style="color:#94a3b8;font-size:12px;">-</span>';
                 }
 
+                $is_pinned = !empty($r['is_pinned']) && $r['is_pinned'] == 1;
+                if ($is_pinned) {
+                  $pin_btn = '<span data-toggle="tooltip" title="Lepas Pin (Unpin)"><button type="button" class="btn btn-sm btn-warning toggle-task-pin active" data-task-id="'.uencode($r['task_id']).'" style="margin-right:2px;"><i class="fas fa-thumbtack"></i></button></span> ';
+                  $pin_icon = '<button type="button" class="btn btn-xs toggle-task-pin p-0 mr-1 border-0 bg-transparent" data-task-id="'.uencode($r['task_id']).'" title="Lepas Pin" style="cursor:pointer; color:#f59e0b; vertical-align:middle;"><i class="fas fa-thumbtack"></i></button> <span class="badge badge-warning text-dark font-weight-bold mr-1" style="font-size:10px; border-radius:4px; padding:2px 5px;" title="Task ini di-pin ke paling atas"><i class="fas fa-thumbtack mr-1"></i>PIN</span> ';
+                } else {
+                  $pin_btn = '<span data-toggle="tooltip" title="Pin ke Paling Atas"><button type="button" class="btn btn-sm btn-light-secondary toggle-task-pin" data-task-id="'.uencode($r['task_id']).'" style="margin-right:2px;"><i class="fas fa-thumbtack" style="opacity:0.6;"></i></button></span> ';
+                  $pin_icon = '<button type="button" class="btn btn-xs toggle-task-pin p-0 mr-1 border-0 bg-transparent text-muted" data-task-id="'.uencode($r['task_id']).'" title="Pin ke Paling Atas" style="cursor:pointer; opacity:0.35; vertical-align:middle;" onmouseover="this.style.opacity=1;this.style.color=\'#f59e0b\'" onmouseout="this.style.opacity=0.35;this.style.color=\'\'"><i class="fas fa-thumbtack"></i></button> ';
+                }
+
                 $view   = '<span data-toggle="tooltip" title="Detail"><a href="'.site_url('erp/task-detail').'/'.uencode($r['task_id']).'"><button type="button" class="btn btn-sm btn-light-primary"><i class="feather icon-arrow-right"></i></button></a></span>';
                 $delete = (in_array('task4', staff_role_resource()) || $user_info['user_type'] == 'company')
                   ? '<span data-toggle="tooltip" title="Hapus"><button type="button" class="btn btn-sm btn-light-danger delete" data-toggle="modal" data-target=".delete-modal" data-record-id="'.uencode($r['task_id']).'"><i class="feather icon-trash-2"></i></button></span>'
@@ -642,7 +651,7 @@ $_total2 = $_done2 + $_pending2;
                 $_end_ts = strtotime($r['end_date'] ?? '');
                 if ($_end_ts && $_end_ts < strtotime(date('Y-m-d')) && $r['task_status'] != 2) $_badges .= ' <span style="background:#f8d7da;color:#842029;border-radius:10px;padding:1px 7px;font-size:10px;font-weight:700;">🔴 Overdue</span>';
 
-                $task_name_cell = $r['task_name'] . $_badges . '<div class="overlay-edit">'.$view.$delete.'</div>';
+                $task_name_cell = $pin_icon . $r['task_name'] . $_badges . '<div class="overlay-edit">'.$pin_btn.$view.$delete.'</div>';
               ?>
               <tr>
                 <td><?= $task_name_cell ?></td>
@@ -848,5 +857,39 @@ $_total2 = $_done2 + $_pending2;
 
     // Call stats update on load to ensure sync
     update_task_stats();
+
+    // Handle Pin Task
+    $(document).on('click', '.toggle-task-pin', function(e) {
+      e.preventDefault();
+      e.stopPropagation();
+      var btn = $(this);
+      var taskId = btn.data('task-id');
+      btn.prop('disabled', true);
+      $.ajax({
+        url: main_url + 'tasks/toggle_pin',
+        type: 'POST',
+        data: {
+          task_id: taskId,
+          csrf_token: $('input[name="csrf_token"]').val()
+        },
+        dataType: 'json',
+        success: function(response) {
+          btn.prop('disabled', false);
+          if (response.csrf_hash) {
+            $('input[name="csrf_token"]').val(response.csrf_hash);
+          }
+          if (response.status === 'ok') {
+            toastr.success(response.message);
+            location.reload();
+          } else {
+            toastr.error(response.message || 'Gagal mengubah status pin.');
+          }
+        },
+        error: function() {
+          btn.prop('disabled', false);
+          toastr.error('Terjadi kesalahan saat memproses pin.');
+        }
+      });
+    });
   });
 </script>

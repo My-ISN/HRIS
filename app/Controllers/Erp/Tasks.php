@@ -166,8 +166,20 @@ class Tasks extends BaseController
 		$html .= '</div>';
 		return $html;
 	}
+	private function ensure_schema()
+	{
+		$db = \Config\Database::connect();
+		if (!$db->fieldExists('is_pinned', 'ci_tasks')) {
+			$db->query("ALTER TABLE `ci_tasks` ADD COLUMN `is_pinned` TINYINT(1) NOT NULL DEFAULT 0 AFTER `task_status`");
+		}
+		if (!$db->fieldExists('pinned_at', 'ci_tasks')) {
+			$db->query("ALTER TABLE `ci_tasks` ADD COLUMN `pinned_at` DATETIME NULL DEFAULT NULL AFTER `is_pinned`");
+		}
+	}
+
 	public function index()
 	{
+		$this->ensure_schema();
 		$RolesModel  = new RolesModel();
 		$UsersModel  = new UsersModel();
 		$SystemModel = new SystemModel();
@@ -215,6 +227,7 @@ class Tasks extends BaseController
 	}
 	public function tasks_grid()
 	{
+		$this->ensure_schema();
 		helper(['url', 'file', 'form', 'main', 'erp']);
 		$RolesModel = new RolesModel();
 		$UsersModel = new UsersModel();
@@ -673,7 +686,7 @@ class Tasks extends BaseController
 
 
 			// Build query for all tasks
-			$tasks_query = $TasksModel->orderBy('task_progress', 'DESC')->orderBy('task_id', 'ASC');
+			$tasks_query = $TasksModel->orderBy('is_pinned', 'DESC')->orderBy('pinned_at', 'DESC')->orderBy('task_progress', 'DESC')->orderBy('task_id', 'ASC');
 			
 			if (!empty($project_filter)) {
 				$tasks_query->where('project_id', $project_filter);
@@ -707,7 +720,7 @@ class Tasks extends BaseController
 			}
 		} else {
 			// Jika company, tampilkan semua task milik company
-			$query = $TasksModel->where('company_id', $user_info['user_id'])->orderBy('task_progress', 'DESC')->orderBy('task_id', 'ASC');
+			$query = $TasksModel->where('company_id', $user_info['user_id'])->orderBy('is_pinned', 'DESC')->orderBy('pinned_at', 'DESC')->orderBy('task_progress', 'DESC')->orderBy('task_id', 'ASC');
 			
 			// Apply project filter
 			if (!empty($project_filter)) {
@@ -741,6 +754,17 @@ class Tasks extends BaseController
 
 		$data = [];
 		foreach ($get_data as $r) {
+			$is_pinned = !empty($r['is_pinned']) && $r['is_pinned'] == 1;
+
+			// Tombol Pin
+			if ($is_pinned) {
+				$pin_btn = '<span data-toggle="tooltip" title="Lepas Pin (Unpin)"><button type="button" class="btn btn-sm btn-warning toggle-task-pin active" data-task-id="' . uencode($r['task_id']) . '" style="margin-right:2px;"><i class="fas fa-thumbtack"></i></button></span> ';
+				$pin_icon = '<button type="button" class="btn btn-xs toggle-task-pin p-0 mr-1 border-0 bg-transparent" data-task-id="' . uencode($r['task_id']) . '" title="Lepas Pin" style="cursor:pointer; color:#f59e0b; vertical-align:middle;"><i class="fas fa-thumbtack"></i></button> <span class="badge badge-warning text-dark font-weight-bold mr-1" style="font-size:10px; border-radius:4px; padding:2px 5px;" title="Task ini di-pin ke paling atas"><i class="fas fa-thumbtack mr-1"></i>PIN</span> ';
+			} else {
+				$pin_btn = '<span data-toggle="tooltip" title="Pin ke Paling Atas"><button type="button" class="btn btn-sm btn-light-secondary toggle-task-pin" data-task-id="' . uencode($r['task_id']) . '" style="margin-right:2px;"><i class="fas fa-thumbtack" style="opacity:0.6;"></i></button></span> ';
+				$pin_icon = '<button type="button" class="btn btn-xs toggle-task-pin p-0 mr-1 border-0 bg-transparent text-muted" data-task-id="' . uencode($r['task_id']) . '" title="Pin ke Paling Atas" style="cursor:pointer; opacity:0.35; vertical-align:middle;" onmouseover="this.style.opacity=1;this.style.color=\'#f59e0b\'" onmouseout="this.style.opacity=0.35;this.style.color=\'\'"><i class="fas fa-thumbtack"></i></button> ';
+			}
+
 			// Tombol aksi
 			$delete = (in_array('task4', staff_role_resource()) || $user_info['user_type'] == 'company') ?
 				'<span data-toggle="tooltip" title="Hapus"><button type="button" class="btn btn-sm btn-light-danger delete" data-toggle="modal" data-target=".delete-modal" data-record-id="' . uencode($r['task_id']) . '"><i class="feather icon-trash-2"></i></button></span>' :
@@ -781,8 +805,8 @@ class Tasks extends BaseController
 				$_badges .= ' <span style="background:#f8d7da;color:#842029;border-radius:10px;padding:1px 7px;font-size:10px;font-weight:700;">🔴 Overdue</span>';
 			}
 			$itask_name = '
-				' . $r['task_name'] . $_badges . '
-				<div class="overlay-edit">' . $view . $delete . '</div>
+				' . $pin_icon . $r['task_name'] . $_badges . '
+				<div class="overlay-edit">' . $pin_btn . $view . $delete . '</div>
 			';
 			$end_date_raw = $r['end_date'];
 			$now = strtotime(date('Y-m-d'));
@@ -830,6 +854,43 @@ class Tasks extends BaseController
 			'data' => $data
 		]);
 		exit();
+	}
+
+	public function toggle_pin()
+	{
+		$session = \Config\Services::session();
+		$usession = $session->get('sup_username');
+		if (!$session->has('sup_username')) {
+			return $this->response->setJSON(['status' => 'error', 'message' => 'Silakan login terlebih dahulu'])->setStatusCode(401);
+		}
+		$this->ensure_schema();
+
+		$raw_task_id = $this->request->getPost('task_id');
+		$task_id = udecode($raw_task_id);
+		if (!$task_id || !is_numeric($task_id)) {
+			$task_id = (int)$raw_task_id;
+		}
+
+		$TasksModel = new TasksModel();
+		$task = $TasksModel->find($task_id);
+		if (!$task) {
+			return $this->response->setJSON(['status' => 'error', 'message' => 'Task tidak ditemukan'])->setStatusCode(404);
+		}
+
+		$new_pin = (!empty($task['is_pinned']) && $task['is_pinned'] == 1) ? 0 : 1;
+		$update_data = [
+			'is_pinned' => $new_pin,
+			'pinned_at' => $new_pin ? date('Y-m-d H:i:s') : null,
+		];
+
+		$TasksModel->update($task_id, $update_data);
+
+		return $this->response->setJSON([
+			'status'    => 'ok',
+			'is_pinned' => $new_pin,
+			'message'   => $new_pin ? 'Task berhasil di-pin ke paling atas.' : 'Pin task berhasil dilepas.',
+			'csrf_hash' => csrf_hash()
+		]);
 	}
 	public function tasks_stats()
 	{

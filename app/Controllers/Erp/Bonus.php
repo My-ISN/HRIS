@@ -124,18 +124,18 @@ class Bonus extends BaseController
             ->findAll();
 
         $source_labels = [
-            'manual'         => lang('Bonus.xin_source_manual'),
-            'attendance'     => lang('Bonus.xin_source_attendance'),
-            'crm_followup'   => lang('Bonus.xin_source_crm_followup'),
-            'task'           => lang('Bonus.xin_source_task'),
-            'kurir_delivery' => lang('Bonus.xin_source_kurir_delivery'),
+            'manual'         => '<span class="badge badge-light-secondary"><i class="feather icon-edit-1 mr-1"></i>' . lang('Bonus.xin_source_manual') . '</span>',
+            'attendance'     => '<span class="badge badge-light-info"><i class="feather icon-clock mr-1"></i>' . lang('Bonus.xin_source_attendance') . '</span>',
+            'crm_followup'   => '<span class="badge badge-light-warning"><i class="feather icon-trending-up mr-1"></i>' . lang('Bonus.xin_source_crm_followup') . '</span>',
+            'task'           => '<span class="badge badge-light-primary"><i class="feather icon-check-square mr-1"></i>' . lang('Bonus.xin_source_task') . '</span>',
+            'kurir_delivery' => '<span class="badge badge-light-success"><i class="feather icon-truck mr-1"></i>' . lang('Bonus.xin_source_kurir_delivery') . '</span>',
         ];
 
         $data = array();
         foreach ($rows as $r) {
             $status_badge = $r['is_active']
-                ? '<span class="badge badge-light-success">' . lang('Main.xin_active') . '</span>'
-                : '<span class="badge badge-light-danger">' . lang('Main.xin_inactive') . '</span>';
+                ? '<span class="badge badge-light-success font-weight-bold"><i class="feather icon-check mr-1"></i>' . lang('Main.xin_active') . '</span>'
+                : '<span class="badge badge-light-danger font-weight-bold"><i class="feather icon-x mr-1"></i>' . lang('Main.xin_inactive') . '</span>';
 
             $action = '<span data-toggle="tooltip" title="' . lang('Main.xin_edit') . '"><button type="button" class="btn icon-btn btn-sm btn-light-primary edit-indicator"
                 data-id="' . uencode($r['indicator_id']) . '"
@@ -150,7 +150,7 @@ class Bonus extends BaseController
                 data-unit="' . htmlspecialchars($r['unit'], ENT_QUOTES) . '"
                 data-weight="' . $r['weight'] . '"
                 data-is_active="' . $r['is_active'] . '"
-                data-toggle-modal="modal" data-target="#indicator-modal"><i class="feather icon-edit"></i></button></span> ';
+                data-toggle="modal" data-target="#indicator-modal"><i class="feather icon-edit"></i></button></span> ';
             $action .= '<span data-toggle="tooltip" title="' . lang('Main.xin_delete') . '"><button type="button" class="btn icon-btn btn-sm btn-light-danger delete-indicator" data-toggle="modal" data-target=".delete-modal" data-record-id="' . uencode($r['indicator_id']) . '"><i class="feather icon-trash-2"></i></button></span>';
 
             $dept_designation = $r['department_name'] ?? '-';
