@@ -3,7 +3,8 @@ $(document).ready(function() {
         "bDestroy": true,
 		"ajax": {
             url : main_url+"finance/expense_list",
-            type : 'GET'
+            type : 'GET',
+            cache: false
         },
 		"language": {
             "lengthMenu": dt_lengthMenu,

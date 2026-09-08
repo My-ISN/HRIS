@@ -353,48 +353,34 @@ class Finance extends BaseController
 	// record list
 	public function accounts_list()
 	{
-
 		$session = \Config\Services::session();
 		$usession = $session->get('sup_username');
 		if (!$session->has('sup_username')) {
 			return redirect()->to(site_url('erp/login'));
 		}
-		$RolesModel = new RolesModel();
 		$UsersModel = new UsersModel();
-		$SystemModel = new SystemModel();
 		$AccountsModel = new AccountsModel();
 		$xin_system = erp_company_settings();
 		$user_info = $UsersModel->where('user_id', $usession['sup_user_id'])->first();
-		if ($user_info['user_type'] == 'staff') {
-			$get_data = $AccountsModel->where('company_id', $user_info['company_id'])->orderBy('account_id', 'ASC')->findAll();
-		} else {
-			$get_data = $AccountsModel->where('company_id', $usession['sup_user_id'])->orderBy('account_id', 'ASC')->findAll();
-		}
+
+		session_write_close();
+
+		$company_id = ($user_info['user_type'] == 'staff') ? $user_info['company_id'] : $usession['sup_user_id'];
+		$can_edit = in_array('accounts3', staff_role_resource()) || $user_info['user_type'] == 'company';
+		$can_delete = in_array('accounts4', staff_role_resource()) || $user_info['user_type'] == 'company';
+		$currency = $xin_system['default_currency'] ?? 'IDR';
+
+		$get_data = $AccountsModel->where('company_id', $company_id)->orderBy('account_id', 'ASC')->findAll();
 		$data = array();
 
 		foreach ($get_data as $r) {
+			$edit = $can_edit ? '<span data-toggle="tooltip" data-placement="top" data-state="primary" title="' . lang('Main.xin_edit') . '"><button type="button" class="btn icon-btn btn-sm btn-light-primary waves-effect waves-light" data-toggle="modal" data-target=".edit-modal-data" data-field_id="' . uencode($r['account_id']) . '"><i class="feather icon-edit"></i></button></span>' : '';
+			$delete = $can_delete ? '<span data-toggle="tooltip" data-placement="top" data-state="danger" title="' . lang('Main.xin_delete') . '"><button type="button" class="btn icon-btn btn-sm btn-light-danger waves-effect waves-light delete" data-toggle="modal" data-target=".delete-modal" data-record-id="' . uencode($r['account_id']) . '"><i class="feather icon-trash-2"></i></button></span>' : '';
+			$ledger = $can_edit ? '<span data-toggle="tooltip" data-placement="top" data-state="primary" title="' . lang('Main.xin_view_details') . '"><a href="' . site_url('erp/account-ledger') . '/' . uencode($r['account_id']) . '" target="_blank"><button type="button" class="btn icon-btn btn-sm btn-light-primary waves-effect waves-light"><i class="feather icon-arrow-right"></i></button></a></span>' : $r['account_name'];
 
-			if (in_array('accounts3', staff_role_resource()) || $user_info['user_type'] == 'company') { //edit
-				$edit = '<span data-toggle="tooltip" data-placement="top" data-state="primary" title="' . lang('Main.xin_edit') . '"><button type="button" class="btn icon-btn btn-sm btn-light-primary waves-effect waves-light" data-toggle="modal" data-target=".edit-modal-data" data-field_id="' . uencode($r['account_id']) . '"><i class="feather icon-edit"></i></button></span>';
-			} else {
-				$edit = '';
-			}
-			if (in_array('accounts4', staff_role_resource()) || $user_info['user_type'] == 'company') { //edit
-				$delete = '<span data-toggle="tooltip" data-placement="top" data-state="danger" title="' . lang('Main.xin_delete') . '"><button type="button" class="btn icon-btn btn-sm btn-light-danger waves-effect waves-light delete" data-toggle="modal" data-target=".delete-modal" data-record-id="' . uencode($r['account_id']) . '"><i class="feather icon-trash-2"></i></button></span>';
-			} else {
-				$delete = '';
-			}
-			// account ledger
-			if (in_array('accounts3', staff_role_resource()) || $user_info['user_type'] == 'company') { //edit
-				$ledger = '<span data-toggle="tooltip" data-placement="top" data-state="primary" title="' . lang('Main.xin_view_details') . '"><a href="' . site_url('erp/account-ledger') . '/' . uencode($r['account_id']) . '" target="_blank"><button type="button" class="btn icon-btn btn-sm btn-light-primary waves-effect waves-light"><i class="feather icon-arrow-right"></i></button></a></span>';
-			} else {
-				$ledger = $r['account_name'];
-			}
-			$account_balance = number_to_currency($r['account_balance'], $xin_system['default_currency'], null, 0);
-			$created_at = set_date_format($r['created_at']);
-			//$account_name = $ledger;
+			$account_balance = number_to_currency((float)($r['account_balance'] ?? 0), $currency, null, 0);
 			$combhr = $ledger . $edit . $delete;
-			if (in_array('accounts3', staff_role_resource()) || in_array('accounts4', staff_role_resource()) || $user_info['user_type'] == 'company') {
+			if ($can_edit || $can_delete) {
 				$iaccount_name = '
 				' . $r['account_name'] . '
 				<div class="overlay-edit">
@@ -412,87 +398,59 @@ class Finance extends BaseController
 			);
 		}
 		$output = array(
-			//"draw" => $draw,
 			"data" => $data
 		);
+		header('Content-Type: application/json; charset=utf-8');
+		header('Cache-Control: no-store, no-cache, must-revalidate, max-age=0');
+		header('Pragma: no-cache');
 		echo json_encode($output);
 		exit();
 	}
 	// record list
 	public function deposit_list()
 	{
-
 		$session = \Config\Services::session();
 		$usession = $session->get('sup_username');
 		if (!$session->has('sup_username')) {
 			return redirect()->to(site_url('erp/login'));
 		}
-		$RolesModel = new RolesModel();
 		$UsersModel = new UsersModel();
-		$SystemModel = new SystemModel();
-		$TransactionsModel = new TransactionsModel();
-		$AccountsModel = new AccountsModel();
-		$PayeesModel = new PayeesModel();
-		$ConstantsModel = new ConstantsModel();
 		$user_info = $UsersModel->where('user_id', $usession['sup_user_id'])->first();
 		$xin_system = erp_company_settings();
 		$category_id = $this->request->getGet('category_id');
-		
-		$query = $TransactionsModel->where('transaction_type', 'income');
-		if ($user_info['user_type'] == 'staff') {
-			$query->where('company_id', $user_info['company_id']);
-		} else {
-			$query->where('company_id', $usession['sup_user_id']);
-		}
-		
+
+		session_write_close();
+
+		$company_id = ($user_info['user_type'] == 'staff') ? $user_info['company_id'] : $usession['sup_user_id'];
+		$can_edit = in_array('deposit3', staff_role_resource()) || $user_info['user_type'] == 'company';
+		$can_delete = in_array('deposit4', staff_role_resource()) || $user_info['user_type'] == 'company';
+		$currency = $xin_system['default_currency'] ?? 'IDR';
+
+		$db = \Config\Database::connect();
+		$builder = $db->table('ci_finance_transactions t');
+		$builder->select('t.*, a.account_name, u.first_name, u.last_name, c.category_name, pm.category_name as payment_method_name');
+		$builder->join('ci_finance_accounts a', 'a.account_id = t.account_id', 'left');
+		$builder->join('ci_erp_users u', 'u.user_id = t.entity_id', 'left');
+		$builder->join('ci_erp_constants c', "c.constants_id = t.entity_category_id AND c.type = 'income_type'", 'left');
+		$builder->join('ci_erp_constants pm', "pm.constants_id = t.payment_method_id AND pm.type = 'payment_method'", 'left');
+		$builder->where('t.transaction_type', 'income');
+		$builder->where('t.company_id', $company_id);
+
 		if (!empty($category_id)) {
-			$query->where('entity_category_id', $category_id);
+			$builder->where('t.entity_category_id', $category_id);
 		}
-		
-		$get_data = $query->orderBy('transaction_id', 'DESC')->findAll();
+
+		$get_data = $builder->orderBy('t.transaction_id', 'DESC')->get()->getResultArray();
 		$data = array();
 
 		foreach ($get_data as $r) {
+			$edit = $can_edit ? '<span data-toggle="tooltip" data-placement="top" data-state="primary" title="' . lang('Main.xin_edit') . '"><button type="button" class="btn icon-btn btn-sm btn-light-primary waves-effect waves-light" data-toggle="modal" data-target=".edit-modal-data" data-field_id="' . uencode($r['transaction_id']) . '"><i class="feather icon-edit"></i></button></span>' : '';
+			$delete = $can_delete ? '<span data-toggle="tooltip" data-placement="top" data-state="danger" title="' . lang('Main.xin_delete') . '"><button type="button" class="btn icon-btn btn-sm btn-light-danger waves-effect waves-light delete" data-toggle="modal" data-target=".delete-modal" data-record-id="' . uencode($r['transaction_id']) . '"><i class="feather icon-trash-2"></i></button></span>' : '';
 
-			if (in_array('deposit3', staff_role_resource()) || $user_info['user_type'] == 'company') { //edit
-				$edit = '<span data-toggle="tooltip" data-placement="top" data-state="primary" title="' . lang('Main.xin_edit') . '"><button type="button" class="btn icon-btn btn-sm btn-light-primary waves-effect waves-light" data-toggle="modal" data-target=".edit-modal-data" data-field_id="' . uencode($r['transaction_id']) . '"><i class="feather icon-edit"></i></button></span>';
-			} else {
-				$edit = '';
-			}
-			if (in_array('deposit4', staff_role_resource()) || $user_info['user_type'] == 'company') { //edit
-				$delete = '<span data-toggle="tooltip" data-placement="top" data-state="danger" title="' . lang('Main.xin_delete') . '"><button type="button" class="btn icon-btn btn-sm btn-light-danger waves-effect waves-light delete" data-toggle="modal" data-target=".delete-modal" data-record-id="' . uencode($r['transaction_id']) . '"><i class="feather icon-trash-2"></i></button></span>';
-			} else {
-				$delete = '';
-			}
-
-			$iaccounts = $AccountsModel->where('account_id', $r['account_id'])->first();
-			if ($iaccounts) {
-				$account_name = $iaccounts['account_name'];
-			} else {
-				$account_name = '';
-			}
-			$f_entity = $UsersModel->where('user_id', $r['entity_id'])->first();
-			if ($f_entity) {
-				$payer_name = $f_entity['first_name'] . ' ' . $f_entity['last_name'];
-			} else {
-				$payer_name = '';
-			}
-
-			$amount = number_to_currency($r['amount'], $xin_system['default_currency'], null, 0);
-			$zakat_value = number_to_currency($r['zakat_penghasilan'], $xin_system['default_currency'], null, 0);
-			$category_info = $ConstantsModel->where('constants_id', $r['entity_category_id'])->where('type', 'income_type')->first();
-			if ($category_info) {
-				$category_name = $category_info['category_name'];
-			} else {
-				$category_name = '';
-			}
-			$payment_method = $ConstantsModel->where('constants_id', $r['payment_method_id'])->where('type', 'payment_method')->first();
-			if ($payment_method) {
-				$ipayment_method = $payment_method['category_name'];
-			} else {
-				$ipayment_method = '';
-			}
-
+			$account_name = $r['account_name'] ?? '';
+			$payer_name = trim(($r['first_name'] ?? '') . ' ' . ($r['last_name'] ?? ''));
+			$amount = number_to_currency((float)($r['amount'] ?? 0), $currency, null, 0);
+			$category_name = $r['category_name'] ?? '';
 			$transaction_date = set_date_format($r['transaction_date']);
 			$view = '<span data-toggle="tooltip" data-placement="top" data-state="primary" title="' . lang('Main.xin_view_details') . '"><a href="' . site_url('erp/transaction-details') . '/' . uencode($r['transaction_id']) . '" target="_blank"><button type="button" class="btn icon-btn btn-sm btn-light-primary waves-effect waves-light"><i class="feather icon-arrow-right"></i></button></a></span>';
 			$combhr = $view . $edit . $delete;
@@ -505,95 +463,71 @@ class Finance extends BaseController
 				$iaccount_name,
 				$payer_name,
 				$amount,
-				$r['description'],
+				$r['description'] ?? '',
 				$category_name,
 				$transaction_date
 			);
 		}
 		$output = array(
-			//"draw" => $draw,
 			"data" => $data
 		);
+		header('Content-Type: application/json; charset=utf-8');
+		header('Cache-Control: no-store, no-cache, must-revalidate, max-age=0');
+		header('Pragma: no-cache');
 		echo json_encode($output);
 		exit();
 	}
 	// record list
 	public function expense_list()
 	{
-
 		$session = \Config\Services::session();
 		$usession = $session->get('sup_username');
 		if (!$session->has('sup_username')) {
 			return redirect()->to(site_url('erp/login'));
 		}
-		$RolesModel = new RolesModel();
 		$UsersModel = new UsersModel();
-		$SystemModel = new SystemModel();
-		$TransactionsModel = new TransactionsModel();
-		$AccountsModel = new AccountsModel();
-		$PayeesModel = new PayeesModel();
-		$ConstantsModel = new ConstantsModel();
 		$user_info = $UsersModel->where('user_id', $usession['sup_user_id'])->first();
 		$xin_system = erp_company_settings();
-		if ($user_info['user_type'] == 'staff') {
-			$get_data = $TransactionsModel->where('company_id', $user_info['company_id'])->where('transaction_type', 'expense')->orderBy('transaction_id', 'DESC')->findAll();
-		} else {
-			$get_data = $TransactionsModel->where('company_id', $usession['sup_user_id'])->where('transaction_type', 'expense')->orderBy('transaction_id', 'DESC')->findAll();
-		}
+
+		session_write_close();
+
+		$company_id = ($user_info['user_type'] == 'staff') ? $user_info['company_id'] : $usession['sup_user_id'];
+		$can_edit = in_array('expense3', staff_role_resource()) || $user_info['user_type'] == 'company';
+		$can_delete = in_array('expense4', staff_role_resource()) || $user_info['user_type'] == 'company';
+		$currency = $xin_system['default_currency'] ?? 'IDR';
+
+		$db = \Config\Database::connect();
+		$builder = $db->table('ci_finance_transactions t');
+		$builder->select('t.*, a.account_name, u.first_name, u.last_name, c.category_name, pm.category_name as payment_method_name');
+		$builder->join('ci_finance_accounts a', 'a.account_id = t.account_id', 'left');
+		$builder->join('ci_erp_users u', 'u.user_id = t.entity_id', 'left');
+		$builder->join('ci_erp_constants c', "c.constants_id = t.entity_category_id AND c.type = 'expense_type'", 'left');
+		$builder->join('ci_erp_constants pm', "pm.constants_id = t.payment_method_id AND pm.type = 'payment_method'", 'left');
+		$builder->where('t.transaction_type', 'expense');
+		$builder->where('t.company_id', $company_id);
+
+		$get_data = $builder->orderBy('t.transaction_id', 'DESC')->get()->getResultArray();
 		$data = array();
 
 		foreach ($get_data as $r) {
+			$edit = $can_edit ? '<span data-toggle="tooltip" data-placement="top" data-state="primary" title="' . lang('Main.xin_edit') . '"><button type="button" class="btn icon-btn btn-sm btn-light-primary waves-effect waves-light" data-toggle="modal" data-target=".edit-modal-data" data-field_id="' . uencode($r['transaction_id']) . '"><i class="feather icon-edit"></i></button></span>' : '';
+			$delete = $can_delete ? '<span data-toggle="tooltip" data-placement="top" data-state="danger" title="' . lang('Main.xin_delete') . '"><button type="button" class="btn icon-btn btn-sm btn-light-danger waves-effect waves-light delete" data-toggle="modal" data-target=".delete-modal" data-record-id="' . uencode($r['transaction_id']) . '"><i class="feather icon-trash-2"></i></button></span>' : '';
 
-			if (in_array('expense3', staff_role_resource()) || $user_info['user_type'] == 'company') { //edit
-				$edit = '<span data-toggle="tooltip" data-placement="top" data-state="primary" title="' . lang('Main.xin_edit') . '"><button type="button" class="btn icon-btn btn-sm btn-light-primary waves-effect waves-light" data-toggle="modal" data-target=".edit-modal-data" data-field_id="' . uencode($r['transaction_id']) . '"><i class="feather icon-edit"></i></button></span>';
-			} else {
-				$edit = '';
-			}
-			if (in_array('expense4', staff_role_resource()) || $user_info['user_type'] == 'company') { //edit
-				$delete = '<span data-toggle="tooltip" data-placement="top" data-state="danger" title="' . lang('Main.xin_delete') . '"><button type="button" class="btn icon-btn btn-sm btn-light-danger waves-effect waves-light delete" data-toggle="modal" data-target=".delete-modal" data-record-id="' . uencode($r['transaction_id']) . '"><i class="feather icon-trash-2"></i></button></span>';
-			} else {
-				$delete = '';
-			}
-
-			$iaccounts = $AccountsModel->where('account_id', $r['account_id'])->first();
-			if ($iaccounts) {
-				$account_name = $iaccounts['account_name'];
-			} else {
-				$account_name = '';
-			}
-			//$f_entity = $PayeesModel->where('entity_id', $r['entity_id'])->where('type', 'payee')->first();
-			$f_entity = $UsersModel->where('user_id', $r['entity_id'])->first();
-			if ($f_entity) {
-				$payer_name = $f_entity['first_name'] . ' ' . $f_entity['last_name'];
-			} else {
-				$payer_name = '';
-			}
-			$amount = number_to_currency($r['amount'], $xin_system['default_currency'], null, 0);
-			$category_info = $ConstantsModel->where('constants_id', $r['entity_category_id'])->where('type', 'expense_type')->first();
-			if ($category_info) {
-				$category_name = $category_info['category_name'];
-			} else {
-				$category_name = '';
-			}
-			$payment_method = $ConstantsModel->where('constants_id', $r['payment_method_id'])->where('type', 'payment_method')->first();
-			if ($payment_method) {
-				$ipayment_method = $payment_method['category_name'];
-			} else {
-				$ipayment_method = '';
-			}
-
+			$account_name = $r['account_name'] ?? '--';
+			$amount = number_to_currency((float)($r['amount'] ?? 0), $currency, null, 0);
+			$category_name = $r['category_name'] ?? '';
+			$ipayment_method = $r['payment_method_name'] ?? '';
 			$transaction_date = set_date_format($r['transaction_date']);
 			$view = '<span data-toggle="tooltip" data-placement="top" data-state="primary" title="' . lang('Main.xin_view_details') . '"><a href="' . site_url('erp/transaction-details') . '/' . uencode($r['transaction_id']) . '" target="_blank"><button type="button" class="btn icon-btn btn-sm btn-light-primary waves-effect waves-light"><i class="feather icon-arrow-right"></i></button></a></span>';
 			$combhr = $view . $edit . $delete;
 			$iaccount_name = '
-			' . (($iaccounts != null) ? $iaccounts['account_name'] : '--') . '
+			' . $account_name . '
 			<div class="overlay-edit">
 				' . $combhr . '
 			</div>';
 
 			$data[] = array(
 				$iaccount_name,
-				// $payer_name,
 				$amount,
 				$category_name,
 				$ipayment_method,
@@ -601,9 +535,11 @@ class Finance extends BaseController
 			);
 		}
 		$output = array(
-			//"draw" => $draw,
 			"data" => $data
 		);
+		header('Content-Type: application/json; charset=utf-8');
+		header('Cache-Control: no-store, no-cache, must-revalidate, max-age=0');
+		header('Pragma: no-cache');
 		echo json_encode($output);
 		exit();
 	}
@@ -615,42 +551,33 @@ class Finance extends BaseController
 		if (!$session->has('sup_username')) {
 			return redirect()->to(site_url('erp/login'));
 		}
-		$RolesModel = new RolesModel();
 		$UsersModel = new UsersModel();
-		$SystemModel = new SystemModel();
-		$TransactionsModel = new TransactionsModel();
-		$AccountsModel = new AccountsModel();
-		$PayeesModel = new PayeesModel();
-		$ConstantsModel = new ConstantsModel();
 		$user_info = $UsersModel->where('user_id', $usession['sup_user_id'])->first();
 		$xin_system = erp_company_settings();
 
-		if ($user_info['user_type'] == 'staff') {
-			$get_data = $TransactionsModel->where('company_id', $user_info['company_id'])->orderBy('transaction_id', 'ASC')->findAll();
-		} else {
-			$get_data = $TransactionsModel->where('company_id', $usession['sup_user_id'])->orderBy('transaction_id', 'ASC')->findAll();
-		}
+		session_write_close();
+
+		$company_id = ($user_info['user_type'] == 'staff') ? $user_info['company_id'] : $usession['sup_user_id'];
+		$can_delete = in_array('transaction4', staff_role_resource()) || $user_info['user_type'] == 'company';
+		$currency = $xin_system['default_currency'] ?? 'IDR';
+
+		$db = \Config\Database::connect();
+		$builder = $db->table('ci_finance_transactions t');
+		$builder->select('t.*, a.account_name, pm.category_name as payment_method_name');
+		$builder->join('ci_finance_accounts a', 'a.account_id = t.account_id', 'left');
+		$builder->join('ci_erp_constants pm', "pm.constants_id = t.payment_method_id AND pm.type = 'payment_method'", 'left');
+		$builder->where('t.company_id', $company_id);
+
+		$get_data = $builder->orderBy('t.transaction_id', 'DESC')->get()->getResultArray();
 		$data = array();
 
 		foreach ($get_data as $r) {
-			$iaccounts = $AccountsModel->where('account_id', $r['account_id'])->first();
-			if ($iaccounts) {
-				$account_name = $iaccounts['account_name'];
-			} else {
-				$account_name = '--';
-			}
-			$amount = number_to_currency($r['amount'], $xin_system['default_currency'], null, 0);
-			$payment_method = $ConstantsModel->where('constants_id', $r['payment_method_id'])->where('type', 'payment_method')->first();
-			if ($payment_method) {
-				$ipayment_method = $payment_method['category_name'];
-			} else {
-				$ipayment_method = '';
-			}
+			$account_name = $r['account_name'] ?? '--';
+			$amount = number_to_currency((float)($r['amount'] ?? 0), $currency, null, 0);
+			$ipayment_method = $r['payment_method_name'] ?? '';
 			$transaction_date = set_date_format($r['transaction_date']);
-			// Tampilkan jenis transaksi: credit atau debit
-			$cr_dr = $r['dr_cr'] == "cr" ? lang('Finance.xin_credit') : lang('Finance.xin_debit');
+			$cr_dr = ($r['dr_cr'] == "cr") ? lang('Finance.xin_credit') : lang('Finance.xin_debit');
 
-			// Tombol view
 			$view = '<span data-toggle="tooltip" data-placement="top" data-state="primary" title="' . lang('Main.xin_view_details') . '">
 						<a href="' . site_url('erp/transaction-details') . '/' . uencode($r['transaction_id']) . '" target="_blank">
 							<button type="button" class="btn icon-btn btn-sm btn-light-primary waves-effect waves-light">
@@ -659,13 +586,12 @@ class Finance extends BaseController
 						</a>
 					 </span>';
 
-			$delete = '<span data-toggle="tooltip" data-placement="top" data-state="danger" title="' . lang('Main.xin_delete') . '">
+			$delete = $can_delete ? '<span data-toggle="tooltip" data-placement="top" data-state="danger" title="' . lang('Main.xin_delete') . '">
 					 <button type="button" class="btn icon-btn btn-sm btn-light-danger waves-effect waves-light delete" 
 							 data-toggle="modal" data-target=".delete-modal" data-record-id="' . uencode($r['transaction_id']) . '">
 						 <i class="feather icon-trash-2"></i>
 					 </button>
-				   </span>';
-			// Kombinasikan tombol view dan delete
+				   </span>' : '';
 			$combhr = $view . $delete;
 			$iaccount_name = '
 				' . $account_name . '
@@ -678,12 +604,14 @@ class Finance extends BaseController
 				$cr_dr,
 				$ipayment_method,
 				$amount,
-				// $r['reference']
 			);
 		}
 		$output = array(
 			"data" => $data
 		);
+		header('Content-Type: application/json; charset=utf-8');
+		header('Cache-Control: no-store, no-cache, must-revalidate, max-age=0');
+		header('Pragma: no-cache');
 		echo json_encode($output);
 		exit();
 	}

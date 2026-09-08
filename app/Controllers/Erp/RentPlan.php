@@ -244,8 +244,6 @@ class RentPlan extends BaseController
         if ($request->getPost('type') === 'edit_record') {
             $Return = array('result' => '', 'error' => '', 'csrf_hash' => '');
             $Return['csrf_hash'] = csrf_hash();
-            // DEBUG
-            die('DEBUG POST: ' . json_encode($_POST));
             $id = udecode($request->getPost('token'));
 
             // set rules

@@ -262,6 +262,58 @@ if ($_uinf['user_type'] == 'customer') {
   $no_paid = $no_paid_query->countAllResults();
 }
 
+// ── Total Akumulasi Deposit Client (Laptop Belum Dikembalikan) ──────────────
+$db_dep = \Config\Database::connect();
+$dep_q = $db_dep->table('ci_rentals')
+    ->where('status !=', 'completed')
+    ->where('status !=', 'selesai');
+
+if ($_uinf['user_type'] === 'customer') {
+    $dep_q->where('renter_id', $usession['sup_user_id']);
+}
+if (!empty($start_date)) {
+    $dep_q->where('invoice_date >=', $start_date);
+}
+if (!empty($end_date)) {
+    $dep_q->where('invoice_date <=', $end_date);
+}
+if (!empty($search_client)) {
+    $dep_q->groupStart()
+        ->like('nama_pribadi', $search_client)
+        ->orLike('nama_perusahaan', $search_client)
+        ->orLike('invoice_number', $search_client)
+        ->orLike('no_ktp', $search_client)
+        ->orLike('whatsapp', $search_client)
+        ->groupEnd();
+}
+
+$unreturned_rentals_list = $dep_q->get()->getResultArray();
+
+$total_unreturned_deposit      = 0;
+$deposit_pribadi_unreturned    = 0;
+$deposit_perusahaan_unreturned = 0;
+$count_unreturned_clients      = 0;
+$count_unreturned_units        = 0;
+
+foreach ($unreturned_rentals_list as $ur) {
+    if (($ur['status_deposit'] ?? 'belum') === 'sudah') {
+        continue;
+    }
+    $dep_val = (!empty($ur['jumlah_deposit']) && (float)$ur['jumlah_deposit'] > 0)
+        ? (float)$ur['jumlah_deposit']
+        : 700000;
+
+    $total_unreturned_deposit += $dep_val;
+    $count_unreturned_clients++;
+    $count_unreturned_units += max(1, (int)($ur['total_laptop'] ?? 1));
+
+    if (($ur['jenis_sewa'] ?? 'pribadi') === 'perusahaan') {
+        $deposit_perusahaan_unreturned += $dep_val;
+    } else {
+        $deposit_pribadi_unreturned += $dep_val;
+    }
+}
+
 $active = $confirmed;
 $pending_client = $pending;
 
@@ -362,16 +414,22 @@ $grouped_completed = groupRentalsByClient($rentals_completed, $UsersModel);
 })();
 </script>
 
-<!-- Dashboard Cards Row 1 -->
-<div class="row" style="margin-bottom:12px;">
+<!-- Dashboard Summary Cards (Clean & Consolidated 4 Cards) -->
+<div class="row mb-3">
+  <!-- Card 1: PENDAPATAN (INCOME) -->
   <div class="col-xl-3 col-md-6 d-flex mb-3 mb-xl-0">
-    <div class="card prod-p-card bg-success background-pattern-white w-100" style="margin-bottom:0;">
-      <div class="card-body d-flex flex-column justify-content-between" style="height:110px;">
-        <h6 class="m-b-5 text-white" style="font-size: clamp(11px, 1vw, 13px); white-space: nowrap;">Income</h6>
-        <div class="d-flex align-items-end justify-content-between">
-          <h3 class="m-b-0 text-white" id="income-amount-display"
+    <div class="card border shadow-none w-100 mb-0" style="border-radius: 12px; border-color: #e2e8f0 !important; background: #ffffff;">
+      <div class="card-body p-3 d-flex flex-column justify-content-between">
+        <div>
+          <div class="d-flex align-items-center justify-content-between mb-2">
+            <span class="text-muted font-weight-bold" style="font-size: 11px; text-transform: uppercase; letter-spacing: 0.5px;">Pendapatan (Income)</span>
+            <div style="width: 34px; height: 34px; border-radius: 8px; background: #ecfdf5; border: 1px solid #d1fae5; display: flex; align-items: center; justify-content: center; color: #059669; font-size: 14px;">
+              <i class="fas fa-money-bill-wave"></i>
+            </div>
+          </div>
+          <h4 class="mb-1 font-weight-bold" id="income-amount-display"
               data-income="Rp <?= number_format($income, 0, ',', '.') ?>"
-              style="font-size: clamp(18px, 1.8vw, 24px); visibility:hidden;">—</h3>
+              style="font-size: 1.35rem; color: #0f172a; visibility:hidden;">—</h4>
           <script>
           (function(){
             var el = document.getElementById('income-amount-display');
@@ -382,118 +440,153 @@ $grouped_completed = groupRentalsByClient($rentals_completed, $UsersModel);
             }
           })();
           </script>
-          <i class="fas fa-money-bill-wave text-white" style="font-size:22px;opacity:.7;"></i>
+        </div>
+        <div style="border-top: 1px solid #f1f5f9; margin-top: 10px; padding-top: 8px;" class="d-flex justify-content-between align-items-center flex-wrap gap-1">
+          <div style="font-size: 11px; color: #64748b;">
+            <i class="fas fa-user mr-1 text-info"></i>Pribadi: <strong id="pribadi-amount-display" data-pribadi="Rp <?= number_format($net_pribadi, 0, ',', '.') ?>" style="color:#334155; visibility:hidden;">—</strong>
+            <script>
+            (function(){
+              var el = document.getElementById('pribadi-amount-display');
+              var hidden = localStorage.getItem('hide_income') === 'true';
+              if (el) {
+                el.textContent = hidden ? 'Rp ••••••' : el.dataset.pribadi;
+                el.style.visibility = 'visible';
+              }
+            })();
+            </script>
+          </div>
+          <div style="font-size: 11px; color: #64748b;">
+            <i class="fas fa-building mr-1 text-purple" style="color:#7c3aed;"></i>PT: <strong id="perusahaan-amount-display" data-perusahaan="Rp <?= number_format($net_perusahaan, 0, ',', '.') ?>" style="color:#334155; visibility:hidden;">—</strong>
+            <script>
+            (function(){
+              var el = document.getElementById('perusahaan-amount-display');
+              var hidden = localStorage.getItem('hide_income') === 'true';
+              if (el) {
+                el.textContent = hidden ? 'Rp ••••••' : el.dataset.perusahaan;
+                el.style.visibility = 'visible';
+              }
+            })();
+            </script>
+          </div>
         </div>
       </div>
     </div>
   </div>
 
+  <!-- Card 2: TOTAL DEPOSIT (BELUM KEMBALI) -->
   <div class="col-xl-3 col-md-6 d-flex mb-3 mb-xl-0">
-    <div class="card prod-p-card background-pattern-white w-100" style="background:#0891b2;margin-bottom:0;">
-      <div class="card-body d-flex flex-column justify-content-between" style="height:110px;">
-        <h6 class="m-b-5 text-white" style="font-size: clamp(11px, 1vw, 13px); white-space: nowrap;">Sewa Pribadi (Monthly)</h6>
-        <div class="d-flex align-items-end justify-content-between">
-          <h3 class="m-b-0 text-white" id="pribadi-amount-display"
-              data-pribadi="Rp <?= number_format($net_pribadi, 0, ',', '.') ?>"
-              style="font-size: clamp(18px, 1.8vw, 24px); visibility:hidden;">—</h3>
+    <div class="card border shadow-none w-100 mb-0" style="border-radius: 12px; border-color: #e2e8f0 !important; background: #ffffff;">
+      <div class="card-body p-3 d-flex flex-column justify-content-between">
+        <div>
+          <div class="d-flex align-items-center justify-content-between mb-2">
+            <span class="text-muted font-weight-bold" style="font-size: 11px; text-transform: uppercase; letter-spacing: 0.5px;">Total Deposit (Aktif)</span>
+            <div style="width: 34px; height: 34px; border-radius: 8px; background: #eff6ff; border: 1px solid #dbeafe; display: flex; align-items: center; justify-content: center; color: #2563eb; font-size: 14px;">
+              <i class="fas fa-shield-alt"></i>
+            </div>
+          </div>
+          <h4 class="mb-1 font-weight-bold" id="deposit-amount-display"
+              data-deposit="Rp <?= number_format($total_unreturned_deposit, 0, ',', '.') ?>"
+              style="font-size: 1.35rem; color: #0f172a; visibility:hidden;">—</h4>
           <script>
           (function(){
-            var el = document.getElementById('pribadi-amount-display');
+            var el = document.getElementById('deposit-amount-display');
             var hidden = localStorage.getItem('hide_income') === 'true';
             if (el) {
-              el.textContent = hidden ? 'Rp ••••••' : el.dataset.pribadi;
+              el.textContent = hidden ? 'Rp ••••••' : el.dataset.deposit;
               el.style.visibility = 'visible';
             }
           })();
           </script>
-          <i class="fas fa-wallet text-white" style="font-size:22px;opacity:.7;"></i>
+        </div>
+        <div style="border-top: 1px solid #f1f5f9; margin-top: 10px; padding-top: 8px;" class="d-flex justify-content-between align-items-center flex-wrap gap-1">
+          <div style="font-size: 11px; color: #64748b;">
+            <i class="fas fa-user-shield mr-1 text-info"></i>Pribadi: <strong id="deposit-pribadi-display" data-pribadi-deposit="Rp <?= number_format($deposit_pribadi_unreturned, 0, ',', '.') ?>" style="color:#334155; visibility:hidden;">—</strong>
+            <script>
+            (function(){
+              var el = document.getElementById('deposit-pribadi-display');
+              var hidden = localStorage.getItem('hide_income') === 'true';
+              if (el) {
+                el.textContent = hidden ? 'Rp ••••••' : el.dataset.pribadiDeposit;
+                el.style.visibility = 'visible';
+              }
+            })();
+            </script>
+          </div>
+          <div style="font-size: 11px; color: #64748b;">
+            <i class="fas fa-building mr-1 text-purple" style="color:#7c3aed;"></i>PT: <strong id="deposit-perusahaan-display" data-perusahaan-deposit="Rp <?= number_format($deposit_perusahaan_unreturned, 0, ',', '.') ?>" style="color:#334155; visibility:hidden;">—</strong>
+            <script>
+            (function(){
+              var el = document.getElementById('deposit-perusahaan-display');
+              var hidden = localStorage.getItem('hide_income') === 'true';
+              if (el) {
+                el.textContent = hidden ? 'Rp ••••••' : el.dataset.perusahaanDeposit;
+                el.style.visibility = 'visible';
+              }
+            })();
+            </script>
+          </div>
         </div>
       </div>
     </div>
   </div>
 
+  <!-- Card 3: STATUS UNIT LAPTOP -->
   <div class="col-xl-3 col-md-6 d-flex mb-3 mb-xl-0">
-    <div class="card prod-p-card background-pattern-white w-100" style="background:#7c3aed;margin-bottom:0;">
-      <div class="card-body d-flex flex-column justify-content-between" style="height:110px;">
-        <h6 class="m-b-5 text-white" style="font-size: clamp(11px, 1vw, 13px); white-space: nowrap;">Sewa Perusahaan (Monthly)</h6>
-        <div class="d-flex align-items-end justify-content-between">
-          <h3 class="m-b-0 text-white" id="perusahaan-amount-display"
-              data-perusahaan="Rp <?= number_format($net_perusahaan, 0, ',', '.') ?>"
-              style="font-size: clamp(18px, 1.8vw, 24px); visibility:hidden;">—</h3>
-          <script>
-          (function(){
-            var el = document.getElementById('perusahaan-amount-display');
-            var hidden = localStorage.getItem('hide_income') === 'true';
-            if (el) {
-              el.textContent = hidden ? 'Rp ••••••' : el.dataset.perusahaan;
-              el.style.visibility = 'visible';
-            }
-          })();
-          </script>
-          <i class="fas fa-building text-white" style="font-size:22px;opacity:.7;"></i>
+    <div class="card border shadow-none w-100 mb-0" style="border-radius: 12px; border-color: #e2e8f0 !important; background: #ffffff;">
+      <div class="card-body p-3 d-flex flex-column justify-content-between">
+        <div>
+          <div class="d-flex align-items-center justify-content-between mb-2">
+            <span class="text-muted font-weight-bold" style="font-size: 11px; text-transform: uppercase; letter-spacing: 0.5px;">Laptop Belum Kembali</span>
+            <div style="width: 34px; height: 34px; border-radius: 8px; background: #fffbeb; border: 1px solid #fef3c7; display: flex; align-items: center; justify-content: center; color: #d97706; font-size: 14px;">
+              <i class="fas fa-laptop"></i>
+            </div>
+          </div>
+          <div class="d-flex align-items-baseline">
+            <h4 class="mb-1 font-weight-bold" style="font-size: 1.35rem; color: #d97706 !important;">
+              <?= $count_unreturned_units ?>
+            </h4>
+            <span class="ml-2 font-weight-bold" style="font-size: 13px; color: #d97706;">Unit Disewa</span>
+            <span class="ml-1 text-muted" style="font-size: 11px;">(<?= $count_unreturned_clients ?> Client)</span>
+          </div>
+        </div>
+        <div style="border-top: 1px solid #f1f5f9; margin-top: 10px; padding-top: 8px;" class="d-flex justify-content-between align-items-center">
+          <div style="font-size: 11px; color: #64748b;">
+            <i class="fas fa-warehouse mr-1 text-secondary"></i>Total Laptop: <strong style="color:#334155;"><?= $jumlah_laptop ?></strong>
+          </div>
+          <div style="font-size: 11px; color: #64748b;">
+            <i class="fas fa-clock mr-1 text-warning"></i>Pending: <strong style="color:#334155;"><?= $pending_client ?></strong>
+          </div>
         </div>
       </div>
     </div>
   </div>
 
+  <!-- Card 4: CLIENT & TAGIHAN -->
   <div class="col-xl-3 col-md-6 d-flex mb-3 mb-xl-0">
-    <div class="card prod-p-card bg-primary background-pattern-white w-100" style="margin-bottom:0;">
-      <div class="card-body d-flex flex-column justify-content-between" style="height:110px;">
-        <h6 class="m-b-5 text-white" style="font-size: clamp(11px, 1vw, 13px); white-space: nowrap;">Client Perusahaan</h6>
-        <div class="d-flex align-items-end justify-content-between">
-          <h3 class="m-b-0 text-white" style="font-size: clamp(18px, 1.8vw, 24px);"><?= $client_perusahaan ?></h3>
-          <i class="fas fa-building text-white" style="font-size:22px;opacity:.7;"></i>
+    <div class="card border shadow-none w-100 mb-0" style="border-radius: 12px; border-color: #e2e8f0 !important; background: #ffffff;">
+      <div class="card-body p-3 d-flex flex-column justify-content-between">
+        <div>
+          <div class="d-flex align-items-center justify-content-between mb-2">
+            <span class="text-muted font-weight-bold" style="font-size: 11px; text-transform: uppercase; letter-spacing: 0.5px;">Client & Tagihan</span>
+            <div style="width: 34px; height: 34px; border-radius: 8px; background: #fdf2f8; border: 1px solid #fce7f3; display: flex; align-items: center; justify-content: center; color: #db2777; font-size: 14px;">
+              <i class="fas fa-users"></i>
+            </div>
+          </div>
+          <div class="d-flex align-items-baseline">
+            <h4 class="mb-1 font-weight-bold" style="font-size: 1.35rem; color: #0f172a;">
+              <?= $client_pribadi + $client_perusahaan ?>
+            </h4>
+            <span class="ml-2 font-weight-bold text-muted" style="font-size: 13px;">Client Baru</span>
+            <span class="ml-1 text-muted" style="font-size: 11px;">(<?= $client_pribadi ?> Pribadi, <?= $client_perusahaan ?> PT)</span>
+          </div>
         </div>
-      </div>
-    </div>
-  </div>
-</div>
-
-<!-- Dashboard Cards Row 2 -->
-<div class="row" style="margin-bottom:12px;">
-  <div class="col-xl-3 col-md-6 d-flex mb-3 mb-xl-0">
-    <div class="card prod-p-card bg-info background-pattern-white w-100" style="margin-bottom:0;">
-      <div class="card-body d-flex flex-column justify-content-between" style="height:110px;">
-        <h6 class="m-b-5 text-white" style="font-size: clamp(11px, 1vw, 13px); white-space: nowrap;">Client Pribadi</h6>
-        <div class="d-flex align-items-end justify-content-between">
-          <h3 class="m-b-0 text-white" style="font-size: clamp(18px, 1.8vw, 24px);"><?= $client_pribadi ?></h3>
-          <i class="fas fa-users text-white" style="font-size:22px;opacity:.7;"></i>
-        </div>
-      </div>
-    </div>
-  </div>
-
-  <div class="col-xl-3 col-md-6 d-flex mb-3 mb-xl-0">
-    <div class="card prod-p-card bg-dark background-pattern-white w-100" style="margin-bottom:0;">
-      <div class="card-body d-flex flex-column justify-content-between" style="height:110px;">
-        <h6 class="m-b-5 text-white" style="font-size: clamp(11px, 1vw, 13px); white-space: nowrap;">Jumlah Laptop</h6>
-        <div class="d-flex align-items-end justify-content-between">
-          <h3 class="m-b-0 text-white" style="font-size: clamp(18px, 1.8vw, 24px);"><?= $jumlah_laptop ?></h3>
-          <i class="fas fa-laptop text-white" style="font-size:22px;opacity:.7;"></i>
-        </div>
-      </div>
-    </div>
-  </div>
-
-  <div class="col-xl-3 col-md-6 d-flex mb-3 mb-xl-0">
-    <div class="card prod-p-card bg-warning background-pattern-white w-100" style="margin-bottom:0;">
-      <div class="card-body d-flex flex-column justify-content-between" style="height:110px;">
-        <h6 class="m-b-5 text-white" style="font-size: clamp(11px, 1vw, 13px); white-space: nowrap;">Pending Client</h6>
-        <div class="d-flex align-items-end justify-content-between">
-          <h3 class="m-b-0 text-white" style="font-size: clamp(18px, 1.8vw, 24px);"><?= $pending_client ?></h3>
-          <i class="fas fa-user-clock text-white" style="font-size:22px;opacity:.7;"></i>
-        </div>
-      </div>
-    </div>
-  </div>
-
-  <div class="col-xl-3 col-md-6 d-flex mb-3 mb-xl-0">
-    <div class="card prod-p-card bg-danger background-pattern-white w-100" style="margin-bottom:0;">
-      <div class="card-body d-flex flex-column justify-content-between" style="height:110px;">
-        <h6 class="m-b-5 text-white" style="font-size: clamp(11px, 1vw, 13px); white-space: nowrap;">No Paid</h6>
-        <div class="d-flex align-items-end justify-content-between">
-          <h3 class="m-b-0 text-white" style="font-size: clamp(18px, 1.8vw, 24px);"><?= $no_paid ?></h3>
-          <i class="fas fa-file-invoice-dollar text-white" style="font-size:22px;opacity:.7;"></i>
+        <div style="border-top: 1px solid #f1f5f9; margin-top: 10px; padding-top: 8px;" class="d-flex justify-content-between align-items-center">
+          <div style="font-size: 11px; color: #64748b;">
+            <i class="fas fa-user-check mr-1 text-success"></i>Aktif: <strong style="color:#334155;"><?= $active ?></strong>
+          </div>
+          <div style="font-size: 11px; color: #e11d48;">
+            <i class="fas fa-file-invoice-dollar mr-1"></i>Belum Bayar: <strong style="color:#e11d48;"><?= $no_paid ?></strong>
+          </div>
         </div>
       </div>
     </div>
@@ -1003,6 +1096,21 @@ $grouped_completed = groupRentalsByClient($rentals_completed, $UsersModel);
               <td style="min-width:140px;padding:10px 12px;">
                 <div style="font-weight:700;font-size:12px;">Rp <?= number_format($total_harga_r, 0, ',', '.') ?></div>
                 <div style="font-size:10px;color:#999;margin-top:2px;"><?= $lama_sewa_r ?> hari</div>
+                <?php
+                  $dep_val_r = (!empty($r['jumlah_deposit']) && (float)$r['jumlah_deposit'] > 0) ? (float)$r['jumlah_deposit'] : 700000;
+                  $dep_sts_r = $r['status_deposit'] ?? 'belum';
+                ?>
+                <div style="margin-top:4px;">
+                  <?php if ($dep_sts_r === 'sudah'): ?>
+                    <span class="badge badge-light-success" style="font-size:10px;font-weight:600;padding:2px 6px;border:1px solid #bbf7d0;" title="Deposit sudah dikembalikan">
+                      <i class="fas fa-check-circle mr-1 text-success"></i>Dep: Rp <?= number_format($dep_val_r, 0, ',', '.') ?>
+                    </span>
+                  <?php else: ?>
+                    <span class="badge badge-light-warning" style="font-size:10px;font-weight:600;padding:2px 6px;border:1px solid #fef08a;" title="Deposit belum dikembalikan (laptop belum kembali)">
+                      <i class="fas fa-shield-alt mr-1 text-warning"></i>Dep: Rp <?= number_format($dep_val_r, 0, ',', '.') ?>
+                    </span>
+                  <?php endif; ?>
+                </div>
               </td>
               <!-- ── Kurir Cell ── -->
               <td style="min-width:120px;padding:10px 12px;">
@@ -1223,6 +1331,20 @@ $grouped_completed = groupRentalsByClient($rentals_completed, $UsersModel);
                 <div class="collapsed-info">
                   <div style="font-weight:700;font-size:12px;">Rp <?= number_format($total_harga_g, 0, ',', '.') ?></div>
                   <div style="font-size:9px;color:#999;margin-top:2px;">Total (<?= count($group) ?> sewa)</div>
+                  <?php
+                    $g_dep_total = 0;
+                    foreach ($group as $g_item) {
+                      $g_r = $g_item['rental'];
+                      if (($g_r['status_deposit'] ?? 'belum') !== 'sudah') {
+                        $g_dep_total += (!empty($g_r['jumlah_deposit']) && (float)$g_r['jumlah_deposit'] > 0) ? (float)$g_r['jumlah_deposit'] : 700000;
+                      }
+                    }
+                  ?>
+                  <div style="margin-top:3px;">
+                    <span class="badge badge-light-warning" style="font-size:10px;font-weight:600;padding:2px 6px;border:1px solid #fef08a;" title="Total Deposit Belum Dikembalikan">
+                      <i class="fas fa-shield-alt mr-1 text-warning"></i>Dep: Rp <?= number_format($g_dep_total, 0, ',', '.') ?>
+                    </span>
+                  </div>
                 </div>
                 <!-- Expanded Info -->
                 <div class="expanded-info">
@@ -1251,10 +1373,23 @@ $grouped_completed = groupRentalsByClient($rentals_completed, $UsersModel);
                       if ($item_price <= 0 && !empty($r_g['harga_harian'])) {
                           $item_price = (int)$r_g['harga_harian'] * max(1, (int)$r_g['lama_sewa']);
                       }
+                      $g_dep_unit = (!empty($r_g['jumlah_deposit']) && (float)$r_g['jumlah_deposit'] > 0) ? (float)$r_g['jumlah_deposit'] : 700000;
+                      $g_dep_sts  = $r_g['status_deposit'] ?? 'belum';
                     ?>
                       <div class="group-item-row" style="flex-direction: column; align-items: flex-start; justify-content: center; line-height: 1.3;">
                         <div style="font-weight:700;font-size:12px;color:#333;">Rp <?= number_format($item_price, 0, ',', '.') ?></div>
                         <div style="font-size:10px;color:#999;margin-top:2px;"><?= $lama_sewa_g ?> hari</div>
+                        <div style="margin-top:2px;">
+                          <?php if ($g_dep_sts === 'sudah'): ?>
+                            <span class="badge badge-light-success" style="font-size:9px;font-weight:600;padding:1px 5px;border:1px solid #bbf7d0;" title="Deposit sudah dikembalikan">
+                              <i class="fas fa-check-circle mr-1 text-success"></i>Dep: Rp <?= number_format($g_dep_unit, 0, ',', '.') ?>
+                            </span>
+                          <?php else: ?>
+                            <span class="badge badge-light-warning" style="font-size:9px;font-weight:600;padding:1px 5px;border:1px solid #fef08a;" title="Deposit belum dikembalikan">
+                              <i class="fas fa-shield-alt mr-1 text-warning"></i>Dep: Rp <?= number_format($g_dep_unit, 0, ',', '.') ?>
+                            </span>
+                          <?php endif; ?>
+                        </div>
                       </div>
                     <?php endforeach; ?>
                   </div>
@@ -1523,6 +1658,21 @@ $grouped_completed = groupRentalsByClient($rentals_completed, $UsersModel);
               <td style="min-width:120px;padding:8px 12px;">
                 <div style="font-weight:700;font-size:12px;">Rp <?= number_format($total_harga_x, 0, ',', '.') ?></div>
                 <div style="font-size:10px;color:#999;"><?= $lama_sewa_x ?> hari</div>
+                <?php
+                  $dep_val_x = (!empty($r['jumlah_deposit']) && (float)$r['jumlah_deposit'] > 0) ? (float)$r['jumlah_deposit'] : 700000;
+                  $dep_sts_x = $r['status_deposit'] ?? 'belum';
+                ?>
+                <div style="margin-top:4px;">
+                  <?php if ($dep_sts_x === 'sudah'): ?>
+                    <span class="badge badge-light-success" style="font-size:10px;font-weight:600;padding:2px 6px;border:1px solid #bbf7d0;" title="Deposit sudah dikembalikan">
+                      <i class="fas fa-check-circle mr-1 text-success"></i>Dep: Rp <?= number_format($dep_val_x, 0, ',', '.') ?>
+                    </span>
+                  <?php else: ?>
+                    <span class="badge badge-light-warning" style="font-size:10px;font-weight:600;padding:2px 6px;border:1px solid #fef08a;" title="Deposit belum dikembalikan">
+                      <i class="fas fa-shield-alt mr-1 text-warning"></i>Dep: Rp <?= number_format($dep_val_x, 0, ',', '.') ?>
+                    </span>
+                  <?php endif; ?>
+                </div>
               </td>
               <td style="min-width:120px;padding:8px 12px;">
                 <div class="d-flex flex-column" style="gap:4px; align-items: flex-start;">
@@ -1714,6 +1864,20 @@ $grouped_completed = groupRentalsByClient($rentals_completed, $UsersModel);
                 <div class="collapsed-info">
                   <div style="font-weight:700;font-size:12px;">Rp <?= number_format($total_harga_g, 0, ',', '.') ?></div>
                   <div style="font-size:9px;color:#999;margin-top:2px;">Total (<?= count($group) ?> sewa)</div>
+                  <?php
+                    $g_dep_total_p = 0;
+                    foreach ($group as $g_item) {
+                      $g_r = $g_item['rental'];
+                      if (($g_r['status_deposit'] ?? 'belum') !== 'sudah') {
+                        $g_dep_total_p += (!empty($g_r['jumlah_deposit']) && (float)$g_r['jumlah_deposit'] > 0) ? (float)$g_r['jumlah_deposit'] : 700000;
+                      }
+                    }
+                  ?>
+                  <div style="margin-top:3px;">
+                    <span class="badge badge-light-warning" style="font-size:10px;font-weight:600;padding:2px 6px;border:1px solid #fef08a;" title="Total Deposit Belum Dikembalikan">
+                      <i class="fas fa-shield-alt mr-1 text-warning"></i>Dep: Rp <?= number_format($g_dep_total_p, 0, ',', '.') ?>
+                    </span>
+                  </div>
                 </div>
                 <!-- Expanded Info -->
                 <div class="expanded-info">
@@ -1742,10 +1906,23 @@ $grouped_completed = groupRentalsByClient($rentals_completed, $UsersModel);
                       if ($item_price <= 0 && !empty($r_g['harga_harian'])) {
                           $item_price = (int)$r_g['harga_harian'] * max(1, (int)$r_g['lama_sewa']);
                       }
+                      $g_dep_unit_p = (!empty($r_g['jumlah_deposit']) && (float)$r_g['jumlah_deposit'] > 0) ? (float)$r_g['jumlah_deposit'] : 700000;
+                      $g_dep_sts_p  = $r_g['status_deposit'] ?? 'belum';
                     ?>
                       <div class="group-item-row" style="flex-direction: column; align-items: flex-start; justify-content: center; line-height: 1.3;">
                         <div style="font-weight:700;font-size:12px;color:#333;">Rp <?= number_format($item_price, 0, ',', '.') ?></div>
                         <div style="font-size:10px;color:#999;margin-top:2px;"><?= $lama_sewa_g ?> hari</div>
+                        <div style="margin-top:2px;">
+                          <?php if ($g_dep_sts_p === 'sudah'): ?>
+                            <span class="badge badge-light-success" style="font-size:9px;font-weight:600;padding:1px 5px;border:1px solid #bbf7d0;" title="Deposit sudah dikembalikan">
+                              <i class="fas fa-check-circle mr-1 text-success"></i>Dep: Rp <?= number_format($g_dep_unit_p, 0, ',', '.') ?>
+                            </span>
+                          <?php else: ?>
+                            <span class="badge badge-light-warning" style="font-size:9px;font-weight:600;padding:1px 5px;border:1px solid #fef08a;" title="Deposit belum dikembalikan">
+                              <i class="fas fa-shield-alt mr-1 text-warning"></i>Dep: Rp <?= number_format($g_dep_unit_p, 0, ',', '.') ?>
+                            </span>
+                          <?php endif; ?>
+                        </div>
                       </div>
                     <?php endforeach; ?>
                   </div>
@@ -2000,6 +2177,21 @@ $grouped_completed = groupRentalsByClient($rentals_completed, $UsersModel);
               <td style="min-width:140px;padding:10px 12px;">
                 <div style="font-weight:700;font-size:12px;">Rp <?= number_format($total_harga_m, 0, ',', '.') ?></div>
                 <div style="font-size:10px;color:#999;margin-top:2px;"><?= $lama_sewa_m ?> hari</div>
+                <?php
+                  $dep_val_m = (!empty($r['jumlah_deposit']) && (float)$r['jumlah_deposit'] > 0) ? (float)$r['jumlah_deposit'] : 700000;
+                  $dep_sts_m = $r['status_deposit'] ?? 'belum';
+                ?>
+                <div style="margin-top:4px;">
+                  <?php if ($dep_sts_m === 'sudah'): ?>
+                    <span class="badge badge-light-success" style="font-size:10px;font-weight:600;padding:2px 6px;border:1px solid #bbf7d0;" title="Deposit sudah dikembalikan">
+                      <i class="fas fa-check-circle mr-1 text-success"></i>Dep: Rp <?= number_format($dep_val_m, 0, ',', '.') ?>
+                    </span>
+                  <?php else: ?>
+                    <span class="badge badge-light-warning" style="font-size:10px;font-weight:600;padding:2px 6px;border:1px solid #fef08a;" title="Deposit belum dikembalikan (laptop belum kembali)">
+                      <i class="fas fa-shield-alt mr-1 text-warning"></i>Dep: Rp <?= number_format($dep_val_m, 0, ',', '.') ?>
+                    </span>
+                  <?php endif; ?>
+                </div>
               </td>
               <td style="min-width:120px;padding:10px 12px;">
                 <div class="d-flex flex-column" style="gap:4px; align-items: flex-start;">
@@ -2190,6 +2382,20 @@ $grouped_completed = groupRentalsByClient($rentals_completed, $UsersModel);
                 <div class="collapsed-info">
                   <div style="font-weight:700;font-size:12px;">Rp <?= number_format($total_harga_g, 0, ',', '.') ?></div>
                   <div style="font-size:9px;color:#999;margin-top:2px;">Total (<?= count($group) ?> sewa)</div>
+                  <?php
+                    $g_dep_total_m = 0;
+                    foreach ($group as $g_item) {
+                      $g_r = $g_item['rental'];
+                      if (($g_r['status_deposit'] ?? 'belum') !== 'sudah') {
+                        $g_dep_total_m += (!empty($g_r['jumlah_deposit']) && (float)$g_r['jumlah_deposit'] > 0) ? (float)$g_r['jumlah_deposit'] : 700000;
+                      }
+                    }
+                  ?>
+                  <div style="margin-top:3px;">
+                    <span class="badge badge-light-warning" style="font-size:10px;font-weight:600;padding:2px 6px;border:1px solid #fef08a;" title="Total Deposit Belum Dikembalikan">
+                      <i class="fas fa-shield-alt mr-1 text-warning"></i>Dep: Rp <?= number_format($g_dep_total_m, 0, ',', '.') ?>
+                    </span>
+                  </div>
                 </div>
                 <!-- Expanded Info -->
                 <div class="expanded-info">
@@ -2218,10 +2424,23 @@ $grouped_completed = groupRentalsByClient($rentals_completed, $UsersModel);
                       if ($item_price <= 0 && !empty($r_g['harga_harian'])) {
                           $item_price = (int)$r_g['harga_harian'] * max(1, (int)$r_g['lama_sewa']);
                       }
+                      $g_dep_unit_m = (!empty($r_g['jumlah_deposit']) && (float)$r_g['jumlah_deposit'] > 0) ? (float)$r_g['jumlah_deposit'] : 700000;
+                      $g_dep_sts_m  = $r_g['status_deposit'] ?? 'belum';
                     ?>
                       <div class="group-item-row" style="flex-direction: column; align-items: flex-start; justify-content: center; line-height: 1.3;">
                         <div style="font-weight:700;font-size:12px;color:#333;">Rp <?= number_format($item_price, 0, ',', '.') ?></div>
                         <div style="font-size:10px;color:#999;margin-top:2px;"><?= $lama_sewa_g ?> hari</div>
+                        <div style="margin-top:2px;">
+                          <?php if ($g_dep_sts_m === 'sudah'): ?>
+                            <span class="badge badge-light-success" style="font-size:9px;font-weight:600;padding:1px 5px;border:1px solid #bbf7d0;" title="Deposit sudah dikembalikan">
+                              <i class="fas fa-check-circle mr-1 text-success"></i>Dep: Rp <?= number_format($g_dep_unit_m, 0, ',', '.') ?>
+                            </span>
+                          <?php else: ?>
+                            <span class="badge badge-light-warning" style="font-size:9px;font-weight:600;padding:1px 5px;border:1px solid #fef08a;" title="Deposit belum dikembalikan">
+                              <i class="fas fa-shield-alt mr-1 text-warning"></i>Dep: Rp <?= number_format($g_dep_unit_m, 0, ',', '.') ?>
+                            </span>
+                          <?php endif; ?>
+                        </div>
                       </div>
                     <?php endforeach; ?>
                   </div>
@@ -2490,6 +2709,21 @@ $grouped_completed = groupRentalsByClient($rentals_completed, $UsersModel);
               <td style="min-width:140px;padding:10px 12px;">
                 <div style="font-weight:700;font-size:12px;">Rp <?= number_format($total_harga_c, 0, ',', '.') ?></div>
                 <div style="font-size:10px;color:#999;margin-top:2px;"><?= $lama_sewa_c ?> hari</div>
+                <?php
+                  $dep_val_c = (!empty($r['jumlah_deposit']) && (float)$r['jumlah_deposit'] > 0) ? (float)$r['jumlah_deposit'] : 700000;
+                  $dep_sts_c = $r['status_deposit'] ?? 'belum';
+                ?>
+                <div style="margin-top:4px;">
+                  <?php if ($dep_sts_c === 'sudah'): ?>
+                    <span class="badge badge-light-success" style="font-size:10px;font-weight:600;padding:2px 6px;border:1px solid #bbf7d0;" title="Deposit sudah dikembalikan">
+                      <i class="fas fa-check-circle mr-1 text-success"></i>Dep Kembali: Rp <?= number_format($dep_val_c, 0, ',', '.') ?>
+                    </span>
+                  <?php else: ?>
+                    <span class="badge badge-light-danger" style="font-size:10px;font-weight:600;padding:2px 6px;border:1px solid #fecaca;" title="Laptop sudah kembali tapi deposit belum ditransfer">
+                      <i class="fas fa-exclamation-circle mr-1 text-danger"></i>Dep Belum Kembali: Rp <?= number_format($dep_val_c, 0, ',', '.') ?>
+                    </span>
+                  <?php endif; ?>
+                </div>
               </td>
               <td style="min-width:120px;padding:10px 12px;">
                 <div class="d-flex flex-column" style="gap:4px; align-items: flex-start;">
@@ -2687,6 +2921,28 @@ $grouped_completed = groupRentalsByClient($rentals_completed, $UsersModel);
                 <div class="collapsed-info">
                   <div style="font-weight:700;font-size:12px;">Rp <?= number_format($total_harga_g, 0, ',', '.') ?></div>
                   <div style="font-size:9px;color:#999;margin-top:2px;">Total (<?= count($group) ?> sewa)</div>
+                  <?php
+                    $g_dep_total_c = 0;
+                    foreach ($group as $g_item) {
+                      $g_r = $g_item['rental'];
+                      if (($g_r['status_deposit'] ?? 'belum') !== 'sudah') {
+                        $g_dep_total_c += (!empty($g_r['jumlah_deposit']) && (float)$g_r['jumlah_deposit'] > 0) ? (float)$g_r['jumlah_deposit'] : 700000;
+                      }
+                    }
+                  ?>
+                  <?php if ($g_dep_total_c > 0): ?>
+                  <div style="margin-top:3px;">
+                    <span class="badge badge-light-warning" style="font-size:10px;font-weight:600;padding:2px 6px;border:1px solid #fef08a;" title="Deposit Belum Dikembalikan">
+                      <i class="fas fa-shield-alt mr-1 text-warning"></i>Dep: Rp <?= number_format($g_dep_total_c, 0, ',', '.') ?>
+                    </span>
+                  </div>
+                  <?php else: ?>
+                  <div style="margin-top:3px;">
+                    <span class="badge badge-light-success" style="font-size:10px;font-weight:600;padding:2px 6px;border:1px solid #bbf7d0;" title="Semua Deposit Sudah Dikembalikan">
+                      <i class="fas fa-check mr-1 text-success"></i>Dep: Dikembalikan
+                    </span>
+                  </div>
+                  <?php endif; ?>
                 </div>
                 <!-- Expanded Info -->
                 <div class="expanded-info">
@@ -2715,10 +2971,23 @@ $grouped_completed = groupRentalsByClient($rentals_completed, $UsersModel);
                       if ($item_price <= 0 && !empty($r_g['harga_harian'])) {
                           $item_price = (int)$r_g['harga_harian'] * max(1, (int)$r_g['lama_sewa']);
                       }
+                      $g_dep_unit_c = (!empty($r_g['jumlah_deposit']) && (float)$r_g['jumlah_deposit'] > 0) ? (float)$r_g['jumlah_deposit'] : 700000;
+                      $g_dep_sts_c  = $r_g['status_deposit'] ?? 'belum';
                     ?>
                       <div class="group-item-row" style="flex-direction: column; align-items: flex-start; justify-content: center; line-height: 1.3;">
                         <div style="font-weight:700;font-size:12px;color:#333;">Rp <?= number_format($item_price, 0, ',', '.') ?></div>
                         <div style="font-size:10px;color:#999;margin-top:2px;"><?= $lama_sewa_g ?> hari</div>
+                        <div style="margin-top:2px;">
+                          <?php if ($g_dep_sts_c === 'sudah'): ?>
+                            <span class="badge badge-light-success" style="font-size:9px;padding:1px 5px;border:1px solid #bbf7d0;" title="Deposit sudah dikembalikan">
+                              <i class="fas fa-check mr-1 text-success"></i>Rp <?= number_format($g_dep_unit_c, 0, ',', '.') ?>
+                            </span>
+                          <?php else: ?>
+                            <span class="badge badge-light-warning" style="font-size:9px;padding:1px 5px;border:1px solid #fef08a;" title="Deposit belum dikembalikan">
+                              <i class="fas fa-shield-alt mr-1 text-warning"></i>Rp <?= number_format($g_dep_unit_c, 0, ',', '.') ?>
+                            </span>
+                          <?php endif; ?>
+                        </div>
                       </div>
                     <?php endforeach; ?>
                   </div>
@@ -3554,7 +3823,10 @@ document.addEventListener('DOMContentLoaded', function() {
     var displays = [
       { el: document.getElementById('income-amount-display'), key: 'income' },
       { el: document.getElementById('pribadi-amount-display'), key: 'pribadi' },
-      { el: document.getElementById('perusahaan-amount-display'), key: 'perusahaan' }
+      { el: document.getElementById('perusahaan-amount-display'), key: 'perusahaan' },
+      { el: document.getElementById('deposit-amount-display'), key: 'deposit' },
+      { el: document.getElementById('deposit-pribadi-display'), key: 'pribadiDeposit' },
+      { el: document.getElementById('deposit-perusahaan-display'), key: 'perusahaanDeposit' }
     ];
     displays.forEach(function(item) {
       if (item.el) {

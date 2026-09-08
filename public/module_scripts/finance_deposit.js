@@ -16,6 +16,7 @@ $(document).ready(function() {
             "ajax": {
                 url: main_url + "finance/deposit_list",
                 type: 'GET',
+                cache: false,
                 data: function(d) {
                     d.category_id = $('#filter_category_id').val();
                 },
@@ -35,14 +36,6 @@ $(document).ready(function() {
                     "last": dt_last
                 }
             },
-            "columns": [
-                { data: '0' },
-                { data: '1' },
-                { data: '2' },
-                { data: '3' },
-                { data: '4' },
-                { data: '5' }
-            ],
             "fnDrawCallback": function(settings) {
                 $('[data-toggle="tooltip"]').tooltip();
             }
