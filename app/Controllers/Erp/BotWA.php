@@ -611,6 +611,50 @@ try {
     logIt("QUICKSEND CHECK ERROR: " . $e->getMessage());
 }
 
+// ── Cek nomor WhatsApp di tabel ci_rentals — nomor penyewa/kontak rental, jangan dibalas bot ──
+try {
+    $phoneSuffix9Rental = substr($phone, -9);
+    $stmtRentalWa = $pdo->query("SELECT whatsapp FROM ci_rentals WHERE whatsapp IS NOT NULL AND whatsapp != ''");
+    $rentalWaHits = $stmtRentalWa->fetchAll(PDO::FETCH_COLUMN);
+    foreach ($rentalWaHits as $rentalWaRaw) {
+        foreach (preg_split('/[,;\n]+/', (string)$rentalWaRaw) as $rentalWaOne) {
+            $rentalWaClean = preg_replace('/\D/', '', $rentalWaOne);
+            if ($rentalWaClean !== '' && substr($rentalWaClean, -9) === $phoneSuffix9Rental) {
+                logIt("RENTAL CONTACT: $phone diabaikan (cocok dengan $rentalWaClean di ci_rentals)");
+                http_response_code(200);
+                exit('OK');
+            }
+        }
+    }
+} catch (\Throwable $e) {
+    logIt("RENTAL WA CHECK ERROR: " . $e->getMessage());
+}
+
+// ── Cek nomor debitur / orang yang memiliki hutang aktif di Rent Plan (ci_rental_debts) — jangan dibalas bot ──
+try {
+    $phoneSuffix9Debt = substr($phone, -9);
+    $stmtDebtWa = $pdo->query("
+        SELECT r.whatsapp 
+        FROM ci_rental_debts d 
+        JOIN ci_rentals r ON r.rental_id = d.rental_id 
+        WHERE d.status != 'lunas' 
+          AND r.whatsapp IS NOT NULL AND r.whatsapp != ''
+    ");
+    $debtWaHits = $stmtDebtWa->fetchAll(PDO::FETCH_COLUMN);
+    foreach ($debtWaHits as $debtWaRaw) {
+        foreach (preg_split('/[,;\n]+/', (string)$debtWaRaw) as $debtWaOne) {
+            $debtWaClean = preg_replace('/\D/', '', $debtWaOne);
+            if ($debtWaClean !== '' && substr($debtWaClean, -9) === $phoneSuffix9Debt) {
+                logIt("DEBTOR CONTACT: $phone diabaikan (memiliki hutang aktif di ci_rental_debts)");
+                http_response_code(200);
+                exit('OK');
+            }
+        }
+    }
+} catch (\Throwable $e) {
+    logIt("DEBT WA CHECK ERROR: " . $e->getMessage());
+}
+
 $token    = $cfg['wablas_token']     ?? '';
 $url      = rtrim($cfg['wablas_url'] ?? 'https://sby.wablas.com', '/');
 $prov     = $cfg['provider']         ?? 'groq';

@@ -577,5 +577,290 @@ class Debt extends BaseController
             'renter' => $renter,
         ]);
     }
+
+    // ─────────────────────────────────────────────────────────────
+    // HELPER: WhatsApp Config dari bot/bot_config.json
+    // ─────────────────────────────────────────────────────────────
+    private function _getWaConfig(): array
+    {
+        $botConfigPath = FCPATH . '../../bot/bot_config.json';
+        $defaults = ['provider' => 'wablas', 'token' => '', 'url' => 'https://sby.wablas.com/api/send-message'];
+        if (!file_exists($botConfigPath)) return $defaults;
+
+        $cfg      = json_decode(file_get_contents($botConfigPath), true) ?? [];
+        $provider = $cfg['wa_provider'] ?? 'wablas';
+
+        if ($provider === 'fonnte') {
+            return ['provider' => 'fonnte', 'token' => $cfg['fonnte_token'] ?? '', 'url' => 'https://api.fonnte.com/send'];
+        }
+        if ($provider === 'whatsapp_cloud') {
+            return ['provider' => 'whatsapp_cloud', 'token' => $cfg['wa_cloud_token'] ?? '',
+                    'url' => 'https://graph.facebook.com/v17.0/' . ($cfg['wa_phone_number_id'] ?? '') . '/messages'];
+        }
+        return ['provider' => 'wablas', 'token' => $cfg['wablas_token'] ?? '',
+                'url' => rtrim($cfg['wablas_url'] ?? 'https://sby.wablas.com', '/') . '/api/send-message'];
+    }
+
+    private function _normalizePhone(string $phone): string
+    {
+        $phone = preg_replace('/\D/', '', $phone);
+        if (str_starts_with($phone, '0')) {
+            $phone = '62' . substr($phone, 1);
+        } elseif (str_starts_with($phone, '8')) {
+            $phone = '62' . $phone;
+        }
+        return $phone;
+    }
+
+    private function _sendWa(array $wa, string $phone, string $pesan, string $key, string $nama, bool $force = false): bool
+    {
+        if (empty($wa['token']) || empty($phone)) {
+            return false;
+        }
+
+        $db = \Config\Database::connect();
+
+        // Cek log agar tidak double kirim hari ini (jika bukan force manual)
+        if (!$force) {
+            $cek = $db->query(
+                "SELECT id FROM ci_broadcast_log
+                 WHERE broadcast_key = ? AND phone = ? AND status = 'success'
+                   AND DATE(sent_at) = CURDATE()
+                 LIMIT 1",
+                [$key, $phone]
+            )->getRowArray();
+
+            if ($cek) return true;
+        }
+
+        $curl = curl_init();
+        curl_setopt_array($curl, [
+            CURLOPT_URL            => $wa['url'],
+            CURLOPT_RETURNTRANSFER => true,
+            CURLOPT_POST           => true,
+            CURLOPT_POSTFIELDS     => http_build_query(['phone' => $phone, 'message' => $pesan]),
+            CURLOPT_HTTPHEADER     => ["Authorization: " . $wa['token']],
+            CURLOPT_TIMEOUT        => 15,
+            CURLOPT_IPRESOLVE      => CURL_IPRESOLVE_V4,
+            CURLOPT_SSL_VERIFYPEER => false,
+            CURLOPT_SSL_VERIFYHOST => 0
+        ]);
+        $response = curl_exec($curl);
+        $err      = curl_error($curl);
+        curl_close($curl);
+
+        $is_success = !$err;
+        if ($is_success && !empty($response)) {
+            $res_arr = json_decode($response, true);
+            if ($res_arr !== null) {
+                if (isset($res_arr['status']) && $res_arr['status'] === false) {
+                    $is_success = false;
+                }
+                if (isset($res_arr['error'])) {
+                    $is_success = false;
+                }
+            }
+        }
+
+        try {
+            $db->query(
+                "INSERT INTO ci_broadcast_log (broadcast_key, phone, nama, status, response) VALUES (?,?,?,?,?)",
+                [$key, $phone, $nama, $is_success ? 'success' : 'failed', $err ?: $response]
+            );
+        } catch (\Throwable $e) {}
+
+        if ($is_success) {
+            try {
+                $db->query(
+                    "INSERT INTO bot_wa_history (phone, role, content) VALUES (?, 'assistant', ?)",
+                    [$phone, $pesan]
+                );
+            } catch (\Throwable $e) {}
+            return true;
+        }
+        return false;
+    }
+
+    // ─────────────────────────────────────────────────────────────
+    // POST /erp/rentals/debt/broadcast-h1
+    // Kirim broadcast pengingat H-1 ke seluruh debitur yang jatuh tempo besok
+    // ─────────────────────────────────────────────────────────────
+    public function broadcastH1Reminders()
+    {
+        $session  = \Config\Services::session();
+        $isCron   = $this->request->getGet('cron') === '1';
+
+        // Jika bukan cron, cek login
+        if (!$isCron && !$session->has('sup_username')) {
+            return $this->response->setJSON(['success' => false, 'message' => 'Unauthorized']);
+        }
+
+        date_default_timezone_set('Asia/Jakarta');
+        $InstallmentModel = new DebtInstallmentModel();
+        $InstallmentModel->updateOverdue();
+
+        $tomorrow = date('Y-m-d', strtotime('+1 day'));
+        $targetDate = $this->request->getPost('target_date') ?: $this->request->getGet('target_date') ?: $tomorrow;
+
+        $installments = $InstallmentModel->getDueByDateWithRental($targetDate);
+        if (empty($installments)) {
+            $msg = 'Tidak ada cicilan hutang yang jatuh tempo pada ' . date('d/m/Y', strtotime($targetDate)) . '.';
+            if ($isCron) {
+                echo "[CRON] Pengingat Hutang H-1 (" . date('Y-m-d H:i:s') . ")\n";
+                echo "Hasil: " . $msg . "\n";
+                return;
+            }
+            return $this->response->setJSON([
+                'success' => true,
+                'sent_count' => 0,
+                'total_found' => 0,
+                'message' => $msg
+            ]);
+        }
+
+        $wa = $this->_getWaConfig();
+        if (empty($wa['token'])) {
+            if ($isCron) {
+                echo "[CRON] Error: Konfigurasi token WhatsApp / Wablas tidak ditemukan.\n";
+                return;
+            }
+            return $this->response->setJSON([
+                'success' => false,
+                'message' => 'Konfigurasi token WhatsApp / Wablas tidak ditemukan.'
+            ]);
+        }
+
+        $sentCount = 0;
+        $details = [];
+
+        foreach ($installments as $ins) {
+            $phone = $this->_normalizePhone($ins['whatsapp'] ?? '');
+            $nama  = !empty($ins['nama_pribadi']) ? $ins['nama_pribadi'] : (!empty($ins['nama_perusahaan']) ? $ins['nama_perusahaan'] : 'Pelanggan');
+            $inv   = $ins['invoice_number'] ?? '-';
+            $instNo = $ins['installment_no'];
+            $nominal = (float)($ins['remaining_amount'] > 0 ? $ins['remaining_amount'] : $ins['amount']);
+            $sisaHutang = max(0, (float)($ins['debt_total'] ?? 0) - (float)($ins['debt_paid'] ?? 0));
+            $tglJatuhTempo = date('d F Y', strtotime($ins['due_date']));
+
+            if (!$phone) {
+                $details[] = ['nama' => $nama, 'status' => 'skipped', 'reason' => 'Nomor WhatsApp tidak valid'];
+                continue;
+            }
+
+            $pesan = "Halo Kak *{$nama}*,\n\n"
+                   . "Kami dari *Istana Komputer* ingin menginformasikan bahwa jadwal cicilan hutang rental Anda akan jatuh tempo *BESOK* ({$tglJatuhTempo}).\n\n"
+                   . "📋 *Rincian Tagihan Cicilan:*\n"
+                   . "• No. Invoice: *#{$inv}*\n"
+                   . "• Cicilan Ke: *#{$instNo}*\n"
+                   . "• Nominal Cicilan: *Rp " . number_format($nominal, 0, ',', '.') . "*\n"
+                   . "• Sisa Total Hutang: *Rp " . number_format($sisaHutang, 0, ',', '.') . "*\n"
+                   . "• Tanggal Jatuh Tempo: *{$tglJatuhTempo}*\n\n"
+                   . "Mohon dapat melakukan pembayaran sebelum atau pada tanggal jatuh tempo.\n"
+                   . "Jika sudah melakukan pembayaran, silakan kirimkan foto/bukti transfer ke chat ini untuk konfirmasi.\n\n"
+                   . "Terima kasih banyak atas kerja samanya 🙏\n"
+                   . "*Istana Komputer*";
+
+            $key = "debt_remind_h1_{$ins['installment_id']}";
+            $ok = $this->_sendWa($wa, $phone, $pesan, $key, $nama);
+
+            if ($ok) {
+                $sentCount++;
+                $details[] = ['nama' => $nama, 'phone' => $phone, 'status' => 'success', 'amount' => $nominal];
+            } else {
+                $details[] = ['nama' => $nama, 'phone' => $phone, 'status' => 'failed_or_already_sent'];
+            }
+        }
+
+        if ($isCron) {
+            echo "[CRON] Pengingat Hutang H-1 Selesai (" . date('Y-m-d H:i:s') . ")\n";
+            echo "Target Tanggal: {$targetDate}\n";
+            echo "Ditemukan: " . count($installments) . " debitur\n";
+            echo "Berhasil Terkirim: {$sentCount} pesan WhatsApp\n";
+            foreach ($details as $det) {
+                echo "- {$det['nama']}: {$det['status']}\n";
+            }
+            return;
+        }
+
+        return $this->response->setJSON([
+            'success'     => true,
+            'sent_count'  => $sentCount,
+            'total_found' => count($installments),
+            'target_date' => $targetDate,
+            'details'     => $details,
+            'message'     => "Berhasil memproses pengingat hutang. Terkirim: {$sentCount} dari " . count($installments) . " debitur."
+        ]);
+    }
+
+    // ─────────────────────────────────────────────────────────────
+    // POST /erp/rentals/debt/send-reminder-single
+    // Kirim pengingat manual untuk satu cicilan tertentu
+    // ─────────────────────────────────────────────────────────────
+    public function sendSingleReminder()
+    {
+        [$usession, $user_info] = $this->_auth();
+
+        $installmentId = (int)$this->request->getPost('installment_id');
+        if ($installmentId <= 0) {
+            return $this->response->setJSON(['success' => false, 'message' => 'ID Cicilan tidak valid.']);
+        }
+
+        $db = \Config\Database::connect();
+        $ins = $db->table('ci_debt_installments i')
+            ->select('i.*, d.rental_id, d.total_amount as debt_total, d.paid_amount as debt_paid, r.invoice_number, r.nama_pribadi, r.nama_perusahaan, r.whatsapp')
+            ->join('ci_rental_debts d', 'd.debt_id = i.debt_id', 'inner')
+            ->join('ci_rentals r', 'r.rental_id = d.rental_id', 'inner')
+            ->where('i.installment_id', $installmentId)
+            ->get()->getRowArray();
+
+        if (!$ins) {
+            return $this->response->setJSON(['success' => false, 'message' => 'Data cicilan tidak ditemukan.']);
+        }
+
+        $phone = $this->_normalizePhone($ins['whatsapp'] ?? '');
+        if (!$phone) {
+            return $this->response->setJSON(['success' => false, 'message' => 'Nomor WhatsApp penyewa tidak tersedia.']);
+        }
+
+        $wa = $this->_getWaConfig();
+        if (empty($wa['token'])) {
+            return $this->response->setJSON(['success' => false, 'message' => 'Konfigurasi token WhatsApp belum diatur.']);
+        }
+
+        $nama   = !empty($ins['nama_pribadi']) ? $ins['nama_pribadi'] : (!empty($ins['nama_perusahaan']) ? $ins['nama_perusahaan'] : 'Pelanggan');
+        $inv    = $ins['invoice_number'] ?? '-';
+        $instNo = $ins['installment_no'];
+        $nominal = (float)($ins['remaining_amount'] > 0 ? $ins['remaining_amount'] : $ins['amount']);
+        $sisaHutang = max(0, (float)($ins['debt_total'] ?? 0) - (float)($ins['debt_paid'] ?? 0));
+        $tglJatuhTempo = date('d F Y', strtotime($ins['due_date']));
+
+        $pesan = "Halo Kak *{$nama}*,\n\n"
+               . "Kami dari *Istana Komputer* ingin mengonfirmasi jadwal cicilan hutang rental Anda:\n\n"
+               . "📋 *Rincian Tagihan Cicilan:*\n"
+               . "• No. Invoice: *#{$inv}*\n"
+               . "• Cicilan Ke: *#{$instNo}*\n"
+               . "• Nominal Tagihan: *Rp " . number_format($nominal, 0, ',', '.') . "*\n"
+               . "• Sisa Total Hutang: *Rp " . number_format($sisaHutang, 0, ',', '.') . "*\n"
+               . "• Tanggal Jatuh Tempo: *{$tglJatuhTempo}*\n\n"
+               . "Mohon dapat melakukan pembayaran sebelum atau pada tanggal jatuh tempo.\n"
+               . "Jika sudah melakukan transfer, silakan kirimkan bukti pembayaran ke nomor ini.\n\n"
+               . "Terima kasih atas kerja samanya 🙏\n"
+               . "*Istana Komputer*";
+
+        $key = "debt_remind_manual_{$installmentId}_" . date('Ymd');
+        $ok  = $this->_sendWa($wa, $phone, $pesan, $key, $nama, true); // force send
+
+        if ($ok) {
+            return $this->response->setJSON([
+                'success' => true,
+                'message' => "Pesan pengingat cicilan berhasil dikirim ke WhatsApp {$nama} ({$phone})."
+            ]);
+        } else {
+            return $this->response->setJSON([
+                'success' => false,
+                'message' => "Gagal mengirim pesan WhatsApp. Silakan cek koneksi gateway Wablas."
+            ]);
+        }
+    }
 }
 

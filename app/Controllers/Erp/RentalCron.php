@@ -118,4 +118,14 @@ class RentalCron extends BaseController
         $results = MobileApi::send_push($fcmTokens, $title, $body, $data);
         return "Test sent. Response: " . json_encode($results);
     }
+
+    /**
+     * URL: domain.com/erp/rentalcron/remind_debt_h1
+     * Task: Send WhatsApp broadcast reminder to clients whose debt installments are due tomorrow (H-1).
+     */
+    public function remind_debt_h1()
+    {
+        $debt = new \App\Controllers\Erp\Debt();
+        return $debt->broadcastH1Reminders();
+    }
 }

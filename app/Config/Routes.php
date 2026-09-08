@@ -17,6 +17,9 @@ $routes->get('writable/uploads/(:any)/(:any)', 'RentalPublic::serveFile/$1/$2', 
 $routes->get('rental-review', 'RentalReview::form', ['namespace' => 'App\\Controllers\\Erp']);
 $routes->post('rental-review/submit', 'RentalReview::submit', ['namespace' => 'App\\Controllers\\Erp']);
 $routes->post('webhook-wa', 'BotWA::webhook', ['namespace' => 'App\\Controllers\\Erp']);
+$routes->match(['get', 'post'], 'erp/debt/broadcast-h1', 'Debt::broadcastH1Reminders', ['namespace' => 'App\\Controllers\\Erp']);
+$routes->match(['get', 'post'], 'erp/debt/send-reminder-single', 'Debt::sendSingleReminder', ['namespace' => 'App\\Controllers\\Erp']);
+$routes->match(['get', 'post'], 'erp/rentalcron/remind_debt_h1', 'RentalCron::remind_debt_h1', ['namespace' => 'App\\Controllers\\Erp']);
 
 
 // Load the system's routing file first, so that the app and ENVIRONMENT

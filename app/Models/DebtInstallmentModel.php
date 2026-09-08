@@ -180,4 +180,24 @@ class DebtInstallmentModel extends Model
             ->whereIn('i.status', ['belum', 'sebagian', 'terlambat'])
             ->get()->getResultArray();
     }
+
+    /**
+     * Ambil cicilan yang jatuh tempo pada tanggal tertentu (misal H-1 = besok)
+     */
+    public function getDueByDateWithRental(string $targetDate): array
+    {
+        return $this->db->table('ci_debt_installments i')
+            ->select('i.*, d.rental_id, d.total_amount as debt_total, d.paid_amount as debt_paid, d.reason, r.invoice_number, r.nama_pribadi, r.nama_perusahaan, r.jenis_sewa, r.whatsapp')
+            ->join('ci_rental_debts d', 'd.debt_id = i.debt_id', 'inner')
+            ->join('ci_rentals r', 'r.rental_id = d.rental_id', 'inner')
+            ->where('i.due_date', $targetDate)
+            ->where('d.status !=', 'lunas')
+            ->whereIn('i.status', ['belum', 'sebagian'])
+            ->get()->getResultArray();
+    }
+
+    public function getDueTomorrowWithRental(): array
+    {
+        return $this->getDueByDateWithRental(date('Y-m-d', strtotime('+1 day')));
+    }
 }

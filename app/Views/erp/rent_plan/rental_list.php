@@ -3244,6 +3244,19 @@ $grouped_completed = groupRentalsByClient($rentals_completed, $UsersModel);
             </div>
           </div>
 
+          <!-- Toolbar & Aksi Pengingat Hutang -->
+          <div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2" style="background:#f8fafc; padding:12px 16px; border-radius:8px; border:1px solid #e2e8f0;">
+            <div>
+              <h6 class="mb-0 font-weight-bold text-dark"><i class="feather icon-file-text mr-1 text-primary"></i>Daftar Hutang & Tagihan Debitur</h6>
+              <small class="text-muted">Kirimkan broadcast pengingat jadwal jatuh tempo cicilan (H-1) via WhatsApp</small>
+            </div>
+            <div>
+              <button type="button" class="btn btn-success btn-sm shadow-sm" id="btn-broadcast-debt-h1" onclick="triggerDebtBroadcastH1()">
+                <i class="fab fa-whatsapp mr-1"></i> Broadcast Pengingat H-1 Jatuh Tempo
+              </button>
+            </div>
+          </div>
+
           <!-- Tabel -->
           <div class="box-datatable table-responsive">
             <table id="table_tab_hutang" class="table table-striped table-bordered" style="width:100%">
@@ -3273,9 +3286,13 @@ $grouped_completed = groupRentalsByClient($rentals_completed, $UsersModel);
                   $jmlCicil = count($installs);
                   $jmlBelumCicil = count(array_filter($installs, fn($x) => $x['status'] !== 'lunas'));
                   $hasOverdue = false;
+                  $nextUnpaid = null;
                   foreach ($installs as $ins) {
+                      if ($ins['status'] !== 'lunas' && !$nextUnpaid) {
+                          $nextUnpaid = $ins;
+                      }
                       if ($ins['status'] === 'terlambat' || ($ins['status'] !== 'lunas' && !empty($ins['due_date']) && $ins['due_date'] < date('Y-m-d'))) {
-                          $hasOverdue = true; break;
+                          $hasOverdue = true;
                       }
                   }
                 ?>
@@ -3308,10 +3325,18 @@ $grouped_completed = groupRentalsByClient($rentals_completed, $UsersModel);
                     <?php endif; ?>
                   </td>
                   <td>
-                    <a href="<?= site_url('erp/rentals/detail/' . ($debt['rental_id'] ?? '')) ?>"
-                       class="btn btn-xs btn-light" title="Lihat Detail Rental" target="_blank">
-                      <i class="feather icon-eye"></i>
-                    </a>
+                    <div class="d-flex align-items-center" style="gap:4px;">
+                      <a href="<?= site_url('erp/rentals/detail/' . ($debt['rental_id'] ?? '')) ?>"
+                         class="btn btn-xs btn-light" title="Lihat Detail Rental" target="_blank">
+                        <i class="feather icon-eye"></i>
+                      </a>
+                      <?php if (!$isLunas && $nextUnpaid && !empty($debt['whatsapp'])): ?>
+                      <button type="button" class="btn btn-xs btn-success" title="Kirim Pengingat WA Cicilan ke-<?= $nextUnpaid['installment_no'] ?>"
+                              onclick="sendSingleDebtReminder(<?= $nextUnpaid['installment_id'] ?>, '<?= esc($nama) ?>')">
+                        <i class="fab fa-whatsapp"></i>
+                      </button>
+                      <?php endif; ?>
+                    </div>
                   </td>
                 </tr>
                 <?php endforeach; ?>
@@ -4036,6 +4061,83 @@ $(document).ready(function() {
     $search.trigger('input');
   }
 });
+
+// ── WA BROADCAST & PENGINGAT HUTANG (H-1) ──────────────────────────────────
+function triggerDebtBroadcastH1() {
+  var csrfName = '<?= csrf_token() ?>';
+  var csrfHash = $('input[name="' + csrfName + '"]').val() || '<?= csrf_hash() ?>';
+
+  Swal.fire({
+    title: 'Kirim Broadcast Pengingat H-1?',
+    text: 'Sistem akan mengirimkan pesan WhatsApp pengingat ke seluruh debitur yang cicilannya jatuh tempo BESOK.',
+    icon: 'question',
+    showCancelButton: true,
+    confirmButtonColor: '#10b981',
+    cancelButtonColor: '#64748b',
+    confirmButtonText: '<i class="fab fa-whatsapp mr-1"></i> Ya, Kirimkan!',
+    cancelButtonText: 'Batal'
+  }).then(function(result) {
+    if (result.isConfirmed) {
+      Swal.fire({
+        title: 'Memproses Pengiriman...',
+        text: 'Sedang mengirim pesan via WhatsApp Gateway Wablas...',
+        allowOutsideClick: false,
+        didOpen: function() {
+          Swal.showLoading();
+        }
+      });
+
+      var postData = {};
+      postData[csrfName] = csrfHash;
+
+      $.post('<?= site_url("erp/debt/broadcast-h1") ?>', postData, function(res) {
+        if (res.success) {
+          Swal.fire({
+            title: 'Selesai!',
+            text: res.message,
+            icon: 'success',
+            confirmButtonColor: '#10b981'
+          });
+        } else {
+          Swal.fire('Gagal', res.message || 'Terjadi kesalahan.', 'error');
+        }
+      }, 'json').fail(function() {
+        Swal.fire('Error', 'Gagal menghubungi server.', 'error');
+      });
+    }
+  });
+}
+
+function sendSingleDebtReminder(installmentId, clientName) {
+  var csrfName = '<?= csrf_token() ?>';
+  var csrfHash = $('input[name="' + csrfName + '"]').val() || '<?= csrf_hash() ?>';
+
+  Swal.fire({
+    title: 'Kirim Pengingat Cicilan?',
+    text: 'Kirimkan pesan pengingat tagihan cicilan via WhatsApp ke ' + clientName + '?',
+    icon: 'question',
+    showCancelButton: true,
+    confirmButtonColor: '#10b981',
+    cancelButtonColor: '#64748b',
+    confirmButtonText: '<i class="fab fa-whatsapp mr-1"></i> Kirim WhatsApp',
+    cancelButtonText: 'Batal'
+  }).then(function(result) {
+    if (result.isConfirmed) {
+      var postData = { installment_id: installmentId };
+      postData[csrfName] = csrfHash;
+
+      $.post('<?= site_url("erp/debt/send-reminder-single") ?>', postData, function(res) {
+        if (res.success) {
+          toastr.success(res.message);
+        } else {
+          toastr.error(res.message || 'Gagal mengirim pesan.');
+        }
+      }, 'json').fail(function() {
+        toastr.error('Terjadi kesalahan koneksi server.');
+      });
+    }
+  });
+}
 </script>
 
 
