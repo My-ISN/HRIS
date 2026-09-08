@@ -241,6 +241,7 @@ class CrmLeads extends BaseController {
         $data['breadcrumbs'] = 'Rekap Deal Sales';
 
         $db = \Config\Database::connect();
+        $current_date  = date('Y-m-d');
         $current_month = date('Y-m');
         $current_year  = date('Y');
 
@@ -270,9 +271,11 @@ class CrmLeads extends BaseController {
         }
 
         $staff_deal_stats = [];
-        $total_deal_this_month = 0;
-        $total_deal_this_year  = 0;
+        $total_deal_this_month     = 0;
+        $total_deal_this_year      = 0;
+        $total_followup_today      = 0;
         $total_followup_this_month = 0;
+        $total_followup_this_year  = 0;
         $total_followup_overall    = 0;
 
         $has_cust_followup_table = $db->tableExists('ci_crm_customer_followup');
@@ -306,6 +309,23 @@ class CrmLeads extends BaseController {
 
             $deal_year_count = intval($deals_year_followup['total'] ?? 0);
 
+            // Total Follow-up Hari Ini (Leads + Customers)
+            $fu_today_lead = $db->table('ci_crm_leads_followup')
+                ->where('company_id', $ctx['company_id'])
+                ->where('created_by', $u_id)
+                ->where("DATE_FORMAT(created_at, '%Y-%m-%d')", $current_date)
+                ->countAllResults();
+
+            $fu_today_cust = 0;
+            if ($has_cust_followup_table) {
+                $fu_today_cust = $db->table('ci_crm_customer_followup')
+                    ->where('company_id', $ctx['company_id'])
+                    ->where('created_by', $u_id)
+                    ->where("DATE_FORMAT(created_at, '%Y-%m-%d')", $current_date)
+                    ->countAllResults();
+            }
+            $followup_today_count = $fu_today_lead + $fu_today_cust;
+
             // Total Follow-up Bulan Ini (Leads + Customers)
             $fu_month_lead = $db->table('ci_crm_leads_followup')
                 ->where('company_id', $ctx['company_id'])
@@ -323,6 +343,23 @@ class CrmLeads extends BaseController {
             }
             $followup_month_count = $fu_month_lead + $fu_month_cust;
 
+            // Total Follow-up Tahun Ini (Leads + Customers)
+            $fu_year_lead = $db->table('ci_crm_leads_followup')
+                ->where('company_id', $ctx['company_id'])
+                ->where('created_by', $u_id)
+                ->where("DATE_FORMAT(created_at, '%Y')", $current_year)
+                ->countAllResults();
+
+            $fu_year_cust = 0;
+            if ($has_cust_followup_table) {
+                $fu_year_cust = $db->table('ci_crm_customer_followup')
+                    ->where('company_id', $ctx['company_id'])
+                    ->where('created_by', $u_id)
+                    ->where("DATE_FORMAT(created_at, '%Y')", $current_year)
+                    ->countAllResults();
+            }
+            $followup_year_count = $fu_year_lead + $fu_year_cust;
+
             // Total Follow-up Akumulasi (Leads + Customers)
             $fu_all_lead = $db->table('ci_crm_leads_followup')
                 ->where('company_id', $ctx['company_id'])
@@ -338,9 +375,11 @@ class CrmLeads extends BaseController {
             }
             $followup_total_count = $fu_all_lead + $fu_all_cust;
 
-            $total_deal_this_month += $deal_month_count;
-            $total_deal_this_year  += $deal_year_count;
+            $total_deal_this_month     += $deal_month_count;
+            $total_deal_this_year      += $deal_year_count;
+            $total_followup_today      += $followup_today_count;
             $total_followup_this_month += $followup_month_count;
+            $total_followup_this_year  += $followup_year_count;
             $total_followup_overall    += $followup_total_count;
 
             $staff_deal_stats[] = [
@@ -349,18 +388,26 @@ class CrmLeads extends BaseController {
                 'user_type'        => $staff['user_type'],
                 'deals_month'      => $deal_month_count,
                 'deals_year'       => $deal_year_count,
+                'followups_today'  => $followup_today_count,
                 'followups_month'  => $followup_month_count,
+                'followups_year'   => $followup_year_count,
                 'total_followups'  => $followup_total_count,
             ];
         }
 
-        // ORDER BY staff dengan follow-up terbanyak (total_followups DESC, then followups_month DESC, then deals_month DESC)
+        // ORDER BY staff dengan follow-up terbanyak
         usort($staff_deal_stats, function($a, $b) {
             if ($b['total_followups'] === $a['total_followups']) {
-                if ($b['followups_month'] === $a['followups_month']) {
-                    return $b['deals_month'] <=> $a['deals_month'];
+                if ($b['followups_year'] === $a['followups_year']) {
+                    if ($b['followups_month'] === $a['followups_month']) {
+                        if ($b['followups_today'] === $a['followups_today']) {
+                            return $b['deals_month'] <=> $a['deals_month'];
+                        }
+                        return $b['followups_today'] <=> $a['followups_today'];
+                    }
+                    return $b['followups_month'] <=> $a['followups_month'];
                 }
-                return $b['followups_month'] <=> $a['followups_month'];
+                return $b['followups_year'] <=> $a['followups_year'];
             }
             return $b['total_followups'] <=> $a['total_followups'];
         });
@@ -375,11 +422,52 @@ class CrmLeads extends BaseController {
             ->where("DATE_FORMAT(updated_at, '%Y')", $current_year)
             ->countAllResults();
 
+        // Overall follow-up across company
+        $company_fu_today_lead = $db->table('ci_crm_leads_followup')
+            ->where('company_id', $ctx['company_id'])
+            ->where("DATE_FORMAT(created_at, '%Y-%m-%d')", $current_date)
+            ->countAllResults();
+        $company_fu_today_cust = $has_cust_followup_table ? $db->table('ci_crm_customer_followup')
+            ->where('company_id', $ctx['company_id'])
+            ->where("DATE_FORMAT(created_at, '%Y-%m-%d')", $current_date)
+            ->countAllResults() : 0;
+        $overall_fu_today = $company_fu_today_lead + $company_fu_today_cust;
+
+        $company_fu_month_lead = $db->table('ci_crm_leads_followup')
+            ->where('company_id', $ctx['company_id'])
+            ->where("DATE_FORMAT(created_at, '%Y-%m')", $current_month)
+            ->countAllResults();
+        $company_fu_month_cust = $has_cust_followup_table ? $db->table('ci_crm_customer_followup')
+            ->where('company_id', $ctx['company_id'])
+            ->where("DATE_FORMAT(created_at, '%Y-%m')", $current_month)
+            ->countAllResults() : 0;
+        $overall_fu_month = $company_fu_month_lead + $company_fu_month_cust;
+
+        $company_fu_year_lead = $db->table('ci_crm_leads_followup')
+            ->where('company_id', $ctx['company_id'])
+            ->where("DATE_FORMAT(created_at, '%Y')", $current_year)
+            ->countAllResults();
+        $company_fu_year_cust = $has_cust_followup_table ? $db->table('ci_crm_customer_followup')
+            ->where('company_id', $ctx['company_id'])
+            ->where("DATE_FORMAT(created_at, '%Y')", $current_year)
+            ->countAllResults() : 0;
+        $overall_fu_year = $company_fu_year_lead + $company_fu_year_cust;
+
+        $company_fu_total_lead = $db->table('ci_crm_leads_followup')
+            ->where('company_id', $ctx['company_id'])
+            ->countAllResults();
+        $company_fu_total_cust = $has_cust_followup_table ? $db->table('ci_crm_customer_followup')
+            ->where('company_id', $ctx['company_id'])
+            ->countAllResults() : 0;
+        $overall_fu_total = $company_fu_total_lead + $company_fu_total_cust;
+
         $data['staff_deal_stats']          = $staff_deal_stats;
         $data['total_deal_this_month']     = max($total_deal_this_month, $overall_deal_month);
         $data['total_deal_this_year']      = max($total_deal_this_year, $overall_deal_year);
-        $data['total_followup_this_month'] = $total_followup_this_month;
-        $data['total_followup_overall']    = $total_followup_overall;
+        $data['total_followup_today']      = max($total_followup_today, $overall_fu_today);
+        $data['total_followup_this_month'] = max($total_followup_this_month, $overall_fu_month);
+        $data['total_followup_this_year']  = max($total_followup_this_year, $overall_fu_year);
+        $data['total_followup_overall']    = max($total_followup_overall, $overall_fu_total);
 
         $data['subview'] = view('erp/crm_leads/sales_deals_list', $data);
         return view('erp/layout/layout_main', $data);
@@ -585,6 +673,11 @@ class CrmLeads extends BaseController {
             return $this->response->setJSON(['error' => 'Nama Client dan Nomor HP wajib diisi.', 'csrf_hash' => csrf_hash()]);
         }
 
+        if (!$this->is_valid_wa_number($contact_number)) {
+            return $this->response->setJSON(['error' => 'Nomor HP tidak valid atau bukan nomor WhatsApp (harus nomor seluler diawali 08 / 628).', 'csrf_hash' => csrf_hash()]);
+        }
+        $contact_number = $this->clean_phone_number($contact_number);
+
         // Duplicate checks
         $check_phone = $CrmLeadsModel->where('company_id', $ctx['company_id'])
             ->where('contact_number', $contact_number)
@@ -646,6 +739,11 @@ class CrmLeads extends BaseController {
         if (empty($client_name) || empty($contact_number)) {
             return $this->response->setJSON(['error' => 'Nama Client dan Nomor HP wajib diisi.', 'csrf_hash' => csrf_hash()]);
         }
+
+        if (!$this->is_valid_wa_number($contact_number)) {
+            return $this->response->setJSON(['error' => 'Nomor HP tidak valid atau bukan nomor WhatsApp (harus nomor seluler diawali 08 / 628).', 'csrf_hash' => csrf_hash()]);
+        }
+        $contact_number = $this->clean_phone_number($contact_number);
 
         // Duplicate checks
         $check_phone = $CrmLeadsModel->where('company_id', $ctx['company_id'])
@@ -1641,9 +1739,65 @@ class CrmLeads extends BaseController {
     }
 
     /**
+     * Helper to normalize a single phone string
+     */
+    private function normalize_single_phone($phoneStr)
+    {
+        if (empty($phoneStr)) {
+            return '';
+        }
+
+        // Clean formatting characters but keep digits and leading plus
+        $cleaned = preg_replace('/[^\d+]/', '', (string)$phoneStr);
+
+        // Normalize Indonesian country code & zero format
+        if (strpos($cleaned, '+62') === 0) {
+            $cleaned = '0' . substr($cleaned, 3);
+        } elseif (strpos($cleaned, '62') === 0) {
+            $cleaned = '0' . substr($cleaned, 2);
+        } elseif (strpos($cleaned, '8') === 0 && strlen($cleaned) >= 9 && strlen($cleaned) <= 13) {
+            $cleaned = '0' . $cleaned;
+        }
+
+        return $cleaned;
+    }
+
+    /**
+     * Checks if a normalized phone number is a valid mobile WhatsApp number
+     */
+    private function check_is_mobile_wa($cleaned)
+    {
+        if (empty($cleaned)) {
+            return false;
+        }
+
+        // Indonesian Mobile (WhatsApp) numbers start with '08'
+        if (strpos($cleaned, '08') === 0) {
+            // Exclude toll-free / call center / non-mobile prefixes
+            $prefix4 = substr($cleaned, 0, 4);
+            if (in_array($prefix4, ['0800', '0804', '0807', '0809'])) {
+                return false;
+            }
+            $len = strlen($cleaned);
+            return ($len >= 10 && $len <= 15);
+        }
+
+        // International mobile numbers: must be 10-15 digits and NOT Indonesian landlines (02x, 03x, 04x, 05x, 06x, 07x, 09x)
+        $digitsOnly = preg_replace('/[^\d]/', '', $cleaned);
+        $digitsLen = strlen($digitsOnly);
+        if ($digitsLen >= 10 && $digitsLen <= 15 && !preg_match('/^0[2345679]/', $cleaned)) {
+            // Must not start with single '0' followed by landline digit
+            if (strpos($cleaned, '0') !== 0 || strpos($cleaned, '+') === 0) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /**
      * Cleans, normalizes, and extracts a usable phone number from scraped data or Excel.
-     * Handles Excel scientific notation (e.g., 6.28123E+11), .0 float suffixes,
-     * multiple numbers separated by slash/comma, and country code normalization.
+     * Handles Excel scientific notation, multiple numbers, and extracts the WhatsApp mobile number if available.
      */
     private function clean_phone_number($rawPhone)
     {
@@ -1663,25 +1817,28 @@ class CrmLeads extends BaseController {
         $str = preg_replace('/\.0+$/', '', $str);
 
         // 3. If multiple phone numbers are separated by / or , or ; or newline or 'atau' or '|'
-        // Take the first number
         $parts = preg_split('/[\/,\r\n;|]|\batau\b/i', $str);
-        if (!empty($parts)) {
-            $str = trim($parts[0]);
+
+        // Prioritize finding an actual WhatsApp mobile number
+        foreach ($parts as $p) {
+            $p = trim($p);
+            if (empty($p)) continue;
+
+            $norm = $this->normalize_single_phone($p);
+            if ($this->check_is_mobile_wa($norm)) {
+                return $norm;
+            }
         }
 
-        // 4. Clean formatting characters but keep digits and leading plus
-        $cleaned = preg_replace('/[^\d+]/', '', $str);
-
-        // 5. Normalize Indonesian country code & zero format
-        if (strpos($cleaned, '+62') === 0) {
-            $cleaned = '0' . substr($cleaned, 3);
-        } elseif (strpos($cleaned, '62') === 0) {
-            $cleaned = '0' . substr($cleaned, 2);
-        } elseif (strpos($cleaned, '8') === 0 && strlen($cleaned) >= 9 && strlen($cleaned) <= 13) {
-            $cleaned = '0' . $cleaned;
+        // Fallback to first non-empty part
+        foreach ($parts as $p) {
+            $p = trim($p);
+            if (!empty($p)) {
+                return $this->normalize_single_phone($p);
+            }
         }
 
-        return $cleaned;
+        return '';
     }
 
     /**
@@ -1695,28 +1852,7 @@ class CrmLeads extends BaseController {
         }
 
         $cleaned = $this->clean_phone_number($phone);
-        if (empty($cleaned)) {
-            return false;
-        }
-
-        // Indonesian Mobile (WhatsApp) numbers start with '08'
-        if (strpos($cleaned, '08') === 0) {
-            // Exclude toll-free / call center prefixes (0800, 0804)
-            if (strpos($cleaned, '0800') === 0 || strpos($cleaned, '0804') === 0) {
-                return false;
-            }
-            $len = strlen($cleaned);
-            return ($len >= 10 && $len <= 15);
-        }
-
-        // International mobile numbers
-        $digitsOnly = preg_replace('/[^\d]/', '', $cleaned);
-        $digitsLen = strlen($digitsOnly);
-        if ($digitsLen >= 10 && $digitsLen <= 15 && !preg_match('/^0[2345679]/', $cleaned)) {
-            return true;
-        }
-
-        return false;
+        return $this->check_is_mobile_wa($cleaned);
     }
 
     public function import_excel()
@@ -1941,13 +2077,14 @@ class CrmLeads extends BaseController {
         $insertedCount = 0;
         $duplicateCount = 0;
         $invalidCount = 0;
+        $noWaCount = 0;
 
         foreach ($rows as $row) {
             $rawClient = isset($colIndexes['client_name']) ? trim((string)($row[$colIndexes['client_name']] ?? '')) : '';
             $rawCompany = isset($colIndexes['company_name']) ? trim((string)($row[$colIndexes['company_name']] ?? '')) : '';
             $rawPhone = isset($colIndexes['contact_number']) ? trim((string)($row[$colIndexes['contact_number']] ?? '')) : '';
 
-            // Clean & normalize phone number
+            // Clean & normalize phone number (prioritizing mobile WhatsApp number if multiple)
             $contactNumber = $this->clean_phone_number($rawPhone);
 
             // Fallback for name: If client name empty, use company name, and vice versa
@@ -1957,6 +2094,12 @@ class CrmLeads extends BaseController {
             // Basic Validation: must have name and phone
             if (empty($clientName) || empty($contactNumber)) {
                 $invalidCount++;
+                continue;
+            }
+
+            // WhatsApp Validation: Nomor yang tidak punya WhatsApp (misal telepon kantor/landline 021, 022, dll atau nomor tidak valid) tidak di-insert!
+            if (!$this->is_valid_wa_number($contactNumber)) {
+                $noWaCount++;
                 continue;
             }
 
@@ -2032,6 +2175,9 @@ class CrmLeads extends BaseController {
         }
 
         $msg = "Proses Impor Selesai. $insertedCount prospek berhasil diimpor ke CRM.";
+        if ($noWaCount > 0) {
+            $msg .= " $noWaCount data dilewati karena bukan nomor WhatsApp (seperti telepon kantor/landline).";
+        }
         if ($duplicateCount > 0) {
             $msg .= " $duplicateCount data duplikat dilewati.";
         }

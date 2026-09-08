@@ -121,20 +121,52 @@ public function project_estimates()
 
 
 
+        $db = \Config\Database::connect();
+
+        // ── Filter staff yang masuk payroll (sama persis dengan logic di Payroll.php) ──
+        $iskom_user_ids = $db->table('ci_erp_users_details ud')
+            ->select('ud.user_id')
+            ->join('ci_departments d', 'd.department_id = ud.department_id', 'left')
+            ->where('d.department_name IS NOT NULL')
+            ->like('d.department_name', 'ISKOM', 'both')
+            ->whereIn('ud.salay_type', [1, 2])
+            ->get()->getResultArray();
+
+        $payroll_user_ids = array_column($iskom_user_ids, 'user_id');
+
+        if (empty($payroll_user_ids)) {
+            $fallback_users = $db->table('ci_erp_users_details ud')
+                ->select('ud.user_id')
+                ->join('ci_erp_users u', 'u.user_id = ud.user_id', 'inner')
+                ->where('u.user_type', 'staff')
+                ->whereIn('ud.salay_type', [1, 2])
+                ->get()->getResultArray();
+            $payroll_user_ids = array_column($fallback_users, 'user_id');
+        }
+
         if ($is_staff && $has_view_dept) {
             $staff_detail = $UsersDetailsModel->where('user_id', $user_info['user_id'])->first();
             $staff_dept_id = $staff_detail['department_id'] ?? 0;
-            // Ambil semua staff di departemen yang sama
-            $dept_user_ids = array_column(
-                $UsersDetailsModel->where('department_id', $staff_dept_id)->findAll(), 'user_id'
-            );
+            // Ambil staff di departemen yang sama dan masuk payroll
+            $dept_query = $UsersDetailsModel->where('department_id', $staff_dept_id);
+            if (!empty($payroll_user_ids)) {
+                $dept_query->whereIn('user_id', $payroll_user_ids);
+            }
+            $dept_user_ids = array_column($dept_query->findAll(), 'user_id');
             $data['employees'] = !empty($dept_user_ids)
                 ? $UsersModel->whereIn('user_id', $dept_user_ids)->where('user_type', 'staff')->orderBy('first_name', 'ASC')->findAll()
                 : [];
             $can_filter = true;
         } else {
-            $data['employees'] = ($can_filter && $company_id)
-                ? $UsersModel->where('company_id', $company_id)->where('user_type', 'staff')->orderBy('first_name', 'ASC')->findAll()
+            $emp_builder = $UsersModel->where('user_type', 'staff');
+            if ($company_id) {
+                $emp_builder->where('company_id', $company_id);
+            }
+            if (!empty($payroll_user_ids)) {
+                $emp_builder->whereIn('user_id', $payroll_user_ids);
+            }
+            $data['employees'] = $can_filter
+                ? $emp_builder->orderBy('first_name', 'ASC')->findAll()
                 : [];
         }
         $data['selected_employee'] = $can_filter ? $employee_id : null;
@@ -142,7 +174,6 @@ public function project_estimates()
         // Worklog per staff jika designation dipilih (admin & super_user)
         // ATAU jika staff punya view_department
         $data['staff_worklogs'] = [];
-        $db = \Config\Database::connect();
 
         // Tentukan staff yang perlu ditampilkan
         $staff_to_show = [];
@@ -155,21 +186,30 @@ public function project_estimates()
                 ->select('ci_erp_users.user_id, ci_erp_users.first_name, ci_erp_users.last_name, ci_erp_users.profile_photo, COALESCE(ci_erp_users_details.worklog, 0) as target')
                 ->join('ci_erp_users_details', 'ci_erp_users_details.user_id = ci_erp_users.user_id', 'left')
                 ->where('ci_erp_users.user_type', 'staff')
+                ->where('ci_erp_users.is_active', 1)
                 ->where('ci_erp_users_details.department_id', $staff_dept_id);
 
+            if (!empty($payroll_user_ids)) {
+                $staff_query->whereIn('ci_erp_users.user_id', $payroll_user_ids);
+            }
             if (!empty($designation_id)) {
                 $staff_query->where('ci_erp_users_details.designation_id', $designation_id);
             }
             if (!empty($employee_id)) {
                 $staff_query->where('ci_erp_users.user_id', $employee_id);
             }
-            $staff_to_show = $staff_query->get()->getResultArray();
+            $staff_to_show = $staff_query->orderBy('ci_erp_users.first_name', 'ASC')->get()->getResultArray();
         } elseif ($can_filter) {
             // Admin/super dengan atau tanpa filter designation/employee
             $staff_query = $db->table('ci_erp_users')
                 ->select('ci_erp_users.user_id, ci_erp_users.first_name, ci_erp_users.last_name, ci_erp_users.profile_photo, COALESCE(ci_erp_users_details.worklog, 0) as target')
                 ->join('ci_erp_users_details', 'ci_erp_users_details.user_id = ci_erp_users.user_id', 'left')
-                ->where('ci_erp_users.user_type', 'staff');
+                ->where('ci_erp_users.user_type', 'staff')
+                ->where('ci_erp_users.is_active', 1);
+
+            if (!empty($payroll_user_ids)) {
+                $staff_query->whereIn('ci_erp_users.user_id', $payroll_user_ids);
+            }
             if (!empty($designation_id)) {
                 $staff_query->where('ci_erp_users_details.designation_id', $designation_id);
             }
@@ -179,7 +219,7 @@ public function project_estimates()
             if ($company_id) {
                 $staff_query->where('ci_erp_users.company_id', $company_id);
             }
-            $staff_to_show = $staff_query->get()->getResultArray();
+            $staff_to_show = $staff_query->orderBy('ci_erp_users.first_name', 'ASC')->get()->getResultArray();
         }
 
         foreach ($staff_to_show as $s) {
