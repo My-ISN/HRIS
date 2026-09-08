@@ -125,11 +125,32 @@ class RentalPublic extends BaseController
             ]);
         }
 
-        // Validation of deposit bank account
+        // Skema Jaminan & Nilai Deposit
+        $skemaJaminan = trim($request->getPost('skema_jaminan') ?? 'deposit_2dok');
+        $depositPost  = $request->getPost('deposit_uang');
+
+        if ($skemaJaminan === 'ktp_deposit25') {
+            $DEPOSIT_AMOUNT = 2500000;
+            $requiredDocs   = 0;
+        } elseif ($skemaJaminan === 'tanpa_deposit4') {
+            $DEPOSIT_AMOUNT = 0;
+            $requiredDocs   = 4;
+        } else {
+            // Default: deposit_2dok (Rp 700.000 + 2 Dokumen)
+            $skemaJaminan   = 'deposit_2dok';
+            $DEPOSIT_AMOUNT = 700000;
+            $requiredDocs   = 2;
+        }
+
+        if ($depositPost !== null && is_numeric($depositPost)) {
+            $DEPOSIT_AMOUNT = (int)$depositPost;
+        }
+
+        // Validation of deposit bank account (hanya jika ada deposit uang > 0)
         $namaBank = trim($request->getPost('nama_bank') ?? '');
         $nomorRek = trim($request->getPost('nomor_rekening') ?? '');
         $namaRek  = trim($request->getPost('nama_rekening') ?? '');
-        if (empty($namaBank) || empty($nomorRek) || empty($namaRek)) {
+        if ($DEPOSIT_AMOUNT > 0 && (empty($namaBank) || empty($nomorRek) || empty($namaRek))) {
             ob_clean();
             return $this->response->setJSON([
                 'success' => false,
@@ -137,30 +158,34 @@ class RentalPublic extends BaseController
             ]);
         }
 
-        // Validation of guarantees count — must be exactly 2 NON-deposit items
+        // Validation of guarantees count
         $jaminan_arr = json_decode($request->getPost('jaminan_types_json') ?? '[]', true) ?: [];
-        // Filter keluar item yang mengandung 'deposit' - deposit sudah hardcoded terpisah
         $jaminan_arr = array_values(array_filter($jaminan_arr, function($v) {
             return stripos($v, 'deposit') === false;
         }));
-        if (count($jaminan_arr) !== 2) {
+
+        if ($requiredDocs > 0 && count($jaminan_arr) !== $requiredDocs) {
             ob_clean();
             return $this->response->setJSON([
                 'success' => false,
-                'message' => 'Wajib melampirkan tepat 2 jaminan tambahan (selain Deposit Rp 700.000). Total: Deposit + Jaminan 1 + Jaminan 2.'
+                'message' => $requiredDocs === 4
+                    ? 'Skema Tanpa Deposit wajib melampirkan tepat 4 dokumen jaminan asli.'
+                    : 'Skema Deposit Rp 700.000 wajib melampirkan tepat 2 jaminan tambahan.'
             ]);
         }
 
         // Validation of guarantee file uploads
-        foreach ($jaminan_arr as $val) {
-            $slug = preg_replace('/[^a-z0-9]/', '_', strtolower($val));
-            $file = $this->request->getFile('jaminan_doc_' . $slug);
-            if (!$file || !$file->isValid()) {
-                ob_clean();
-                return $this->response->setJSON([
-                    'success' => false,
-                    'message' => 'Harap upload dokumen untuk jaminan: ' . $val
-                ]);
+        if ($requiredDocs > 0) {
+            foreach ($jaminan_arr as $val) {
+                $slug = preg_replace('/[^a-z0-9]/', '_', strtolower($val));
+                $file = $this->request->getFile('jaminan_doc_' . $slug);
+                if (!$file || !$file->isValid()) {
+                    ob_clean();
+                    return $this->response->setJSON([
+                        'success' => false,
+                        'message' => 'Harap upload dokumen untuk jaminan: ' . $val
+                    ]);
+                }
             }
         }
 
@@ -179,14 +204,14 @@ class RentalPublic extends BaseController
         $order_number = generate_random_transaction_id();
 
         // Upload dokumen jaminan ke FCPATH . 'uploads/rentals/' (sama seperti admin ERP)
-        $fotoJaminan = ['', '', ''];
+        $fotoJaminan = ['', '', '', ''];
         $ktpFileName = '';
         $uploadDir   = FCPATH . 'uploads/rentals/';
         if (!is_dir($uploadDir)) mkdir($uploadDir, 0755, true);
 
         $fileIdx = 0;
         foreach ($jaminan_arr as $val) {
-            if ($fileIdx >= 3) break;
+            if ($fileIdx >= 4) break;
             $slug = preg_replace('/[^a-z0-9]/', '_', strtolower($val));
             $file = $this->request->getFile('jaminan_doc_' . $slug);
             if ($file && $file->isValid() && !$file->hasMoved()) {
@@ -212,7 +237,6 @@ class RentalPublic extends BaseController
         }
 
         // Hitung harga sewa & komponen biaya
-        $DEPOSIT_AMOUNT   = 700000;
         $ADMIN_FEE        = 7000;
         $rentalPriceField = (int)($request->getPost('rental_price') ?? 0);
         $totalPrice       = (int)($request->getPost('total_price') ?? 0);
@@ -288,8 +312,19 @@ class RentalPublic extends BaseController
         }
 
         try {
-            // 1. Insert Master ci_rentals
-            $db->table('ci_rentals')->insert([
+            // Pastikan kolom foto_jaminan4 ada di ci_rentals jika 4 jaminan diupload
+            $hasCol4 = false;
+            try {
+                $colCheck = $db->query("SHOW COLUMNS FROM ci_rentals LIKE 'foto_jaminan4'")->getRow();
+                if (!$colCheck) {
+                    $db->query("ALTER TABLE ci_rentals ADD COLUMN foto_jaminan4 VARCHAR(255) NULL AFTER foto_jaminan3");
+                    $hasCol4 = true;
+                } else {
+                    $hasCol4 = true;
+                }
+            } catch (\Throwable $colErr) {}
+
+            $insertData = [
                 'invoice_number'           => $order_number,
                 'renter_id'                => $renterId,
                 'nama_pribadi'             => $name,
@@ -319,9 +354,9 @@ class RentalPublic extends BaseController
                 'desa_current'             => $request->getPost('dom_village_name') ?? '',
                 'domisili'                 => substr($request->getPost('dom_address_detail') ?? '', 0, 100),
                 'file_ktp'                 => $ktpFileName,
-                'foto_jaminan1'            => $fotoJaminan[0],
-                'foto_jaminan2'            => $fotoJaminan[1],
-                'foto_jaminan3'            => $fotoJaminan[2],
+                'foto_jaminan1'            => $fotoJaminan[0] ?? '',
+                'foto_jaminan2'            => $fotoJaminan[1] ?? '',
+                'foto_jaminan3'            => $fotoJaminan[2] ?? '',
                 'jaminan_tambahan'         => $request->getPost('jaminan_types_json') ?? '[]',
                 'accessories'              => $accessoriesJson,
                 'nik_pribadi'              => $nik,
@@ -332,7 +367,14 @@ class RentalPublic extends BaseController
                 'payment_status'           => 'not-paid',
                 'status_approve'           => 'pending',
                 'created_at'               => date('Y-m-d H:i:s'),
-            ]);
+            ];
+
+            if ($hasCol4) {
+                $insertData['foto_jaminan4'] = $fotoJaminan[3] ?? '';
+            }
+
+            // 1. Insert Master ci_rentals
+            $db->table('ci_rentals')->insert($insertData);
             $rentalId = $db->insertID();
 
             // 2. Insert ci_rental_items (diperlukan untuk tampilan ERP Rent Plan & Detail)

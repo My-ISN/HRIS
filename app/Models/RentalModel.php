@@ -44,6 +44,7 @@ class RentalModel extends Model
         'foto_jaminan1',
         'foto_jaminan2',
         'foto_jaminan3',
+        'foto_jaminan4',
         'jaminan_tambahan',
         'payment_status',
         'progress_day',

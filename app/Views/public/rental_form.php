@@ -446,6 +446,81 @@ body { -webkit-font-smoothing: antialiased; }
   width: 100%; border-radius: 8px; margin-top: 8px;
   max-height: 160px; object-fit: cover;
 }
+
+/* Skema Jaminan */
+.skema-jaminan-container {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-bottom: 16px;
+}
+.skema-card {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 13px 15px;
+  border: 2px solid var(--border);
+  border-radius: 14px;
+  background: #FFFFFF;
+  cursor: pointer;
+  transition: all .2s ease;
+  position: relative;
+}
+.skema-card:hover {
+  border-color: #BDB4FE;
+  background: #FAF8FF;
+}
+.skema-card.selected {
+  border-color: var(--primary);
+  background: var(--primary-light);
+  box-shadow: 0 4px 14px rgba(108, 60, 225, 0.12);
+}
+.skema-radio {
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  border: 2px solid var(--border);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin-top: 2px;
+  flex-shrink: 0;
+  background: #fff;
+  transition: border-color .2s;
+}
+.skema-card.selected .skema-radio {
+  border-color: var(--primary);
+  background: var(--primary);
+}
+.skema-card.selected .skema-radio::after {
+  content: '';
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #fff;
+}
+.skema-title {
+  font-size: 13.5px;
+  font-weight: 700;
+  color: var(--text);
+  line-height: 1.3;
+}
+.skema-desc {
+  font-size: 11.5px;
+  color: var(--muted);
+  margin-top: 4px;
+  line-height: 1.45;
+}
+.skema-badge {
+  font-size: 10.5px;
+  font-weight: 700;
+  padding: 2px 8px;
+  border-radius: 999px;
+  white-space: nowrap;
+}
+.badge-purple { background: #E0D7FE; color: var(--primary); }
+.badge-blue { background: #E0F2FE; color: #0284C7; }
+.badge-green { background: #DCFCE7; color: #16A34A; }
 </style>
 </head>
 <body>
@@ -651,25 +726,69 @@ body { -webkit-font-smoothing: antialiased; }
       <div class="card" id="card-jaminan">
         <div class="card-title"><span>🪪</span> Jaminan</div>
 
-        <!-- Deposit selalu aktif -->
-        <div style="background:#EDE9FF;border:2px solid #6C3CE1;border-radius:12px;padding:12px 15px;margin-bottom:12px;display:flex;align-items:center;gap:10px;">
-          <span style="font-size:18px;">💰</span>
-          <div>
-            <div style="font-size:13px;font-weight:700;color:#6C3CE1;">Deposit Uang Rp 700.000</div>
-            <div style="font-size:11px;color:#8B8B9E;">Wajib dibayar, dikembalikan saat laptop dikembalikan</div>
-          </div>
-          <span style="margin-left:auto;background:#6C3CE1;color:#fff;border-radius:20px;padding:3px 10px;font-size:11px;font-weight:700;">✓ Aktif</span>
-        </div>
-        <input type="hidden" name="deposit_uang" value="700000" id="deposit_uang">
+        <input type="hidden" name="skema_jaminan" id="skema_jaminan" value="deposit_2dok">
+        <input type="hidden" name="deposit_uang" id="deposit_uang" value="700000">
 
-        <!-- Jaminan tambahan dropdown multiple -->
-        <div class="form-group">
-          <label>Jaminan Tambahan <span style="font-weight:400;color:#FF6B35;">minimal 2</span></label>
+        <!-- Pilihan 3 Opsi Jaminan -->
+        <label style="font-size:13px;font-weight:700;color:var(--text);margin-bottom:8px;display:block;">
+          Pilih Opsi Jaminan <span style="color:#FF6B35;">*</span>
+        </label>
+        <div class="skema-jaminan-container">
+          <!-- Opsi 1: Deposit Rp 700.000 + 2 Dokumen -->
+          <div class="skema-card selected" id="skema-card-deposit_2dok" onclick="selectJaminanScheme('deposit_2dok')">
+            <div class="skema-radio"></div>
+            <div style="flex:1;">
+              <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;">
+                <span class="skema-title">Deposit Rp 700.000 + 2 Dokumen</span>
+                <span class="skema-badge badge-purple">Standar</span>
+              </div>
+              <div class="skema-desc">Deposit uang Rp 700.000 (dikembalikan) + pilih 2 dokumen jaminan tambahan.</div>
+            </div>
+          </div>
+
+          <!-- Opsi 2: KTP + Deposit Rp 2.500.000 -->
+          <div class="skema-card" id="skema-card-ktp_deposit25" onclick="selectJaminanScheme('ktp_deposit25')">
+            <div class="skema-radio"></div>
+            <div style="flex:1;">
+              <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;">
+                <span class="skema-title">KTP + Uang Deposit Rp 2.500.000</span>
+                <span class="skema-badge badge-blue">Praktis</span>
+              </div>
+              <div class="skema-desc">Hanya foto KTP + deposit uang Rp 2.500.000 (dikembalikan). Bebas dokumen tambahan.</div>
+            </div>
+          </div>
+
+          <!-- Opsi 3: Tanpa Deposit (Rp 0) + 4 Dokumen Asli -->
+          <div class="skema-card" id="skema-card-tanpa_deposit4" onclick="selectJaminanScheme('tanpa_deposit4')">
+            <div class="skema-radio"></div>
+            <div style="flex:1;">
+              <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;">
+                <span class="skema-title">Tanpa Deposit (Rp 0) + 4 Dokumen Asli</span>
+                <span class="skema-badge badge-green">Rp 0 Deposit</span>
+              </div>
+              <div class="skema-desc">Bebas uang deposit (Rp 0). Wajib memilih &amp; menyerahkan 4 dokumen fisik asli sebagai jaminan.</div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Banner Info jika pilih Opsi 2 (KTP + Deposit 2.5jt) -->
+        <div id="ktp-only-notice" style="display:none;background:#EFF6FF;border:1.5px solid #3B82F6;border-radius:12px;padding:12px 14px;margin-bottom:12px;">
+          <div style="display:flex;align-items:center;gap:8px;">
+            <span style="font-size:18px;">✅</span>
+            <div style="font-size:12.5px;color:#1E40AF;font-weight:600;">
+              Tidak perlu dokumen jaminan tambahan! Cukup foto KTP yang Anda lampirkan dan deposit uang Rp 2.500.000 (dikembalikan saat laptop kembali).
+            </div>
+          </div>
+        </div>
+
+        <!-- Jaminan tambahan dropdown multiple (untuk Opsi 1 & Opsi 3) -->
+        <div class="form-group" id="jaminan-tambahan-group">
+          <label id="label-jaminan-header">Pilih Dokumen Jaminan <span id="label-jaminan-count" style="font-weight:600;color:#FF6B35;">wajib pilih 2 dokumen</span></label>
 
           <!-- Tag chips -->
           <div id="jaminan-tags" onclick="toggleJaminanDropdown()"
             style="display:flex;flex-wrap:wrap;gap:6px;min-height:44px;padding:8px 10px;border:1.5px solid var(--border);border-radius:12px;background:#FAFAFA;cursor:pointer;margin-bottom:6px;align-items:center;">
-            <span id="jaminan-placeholder" style="color:#8B8B9E;font-size:14px;">Pilih jaminan tambahan...</span>
+            <span id="jaminan-placeholder" style="color:#8B8B9E;font-size:14px;">Pilih dokumen jaminan...</span>
           </div>
 
           <!-- Dropdown -->
@@ -678,7 +797,7 @@ body { -webkit-font-smoothing: antialiased; }
             $jaminan_list = $rental_type_default === 'pribadi' ? $jaminan_pribadi : array_merge($jaminan_pribadi, $jaminan_perusahaan);
             foreach ($jaminan_list as $j):
               $catname = esc($j['category_name']);
-              // Skip deposit dari dropdown - sudah hardcoded sebagai jaminan wajib
+              // Skip deposit dari dropdown
               if (stripos($j['category_name'], 'deposit') !== false) continue;
             ?>
             <div class="jaminan-option" data-value="<?= $catname ?>" onclick="toggleJaminanItem(this, '<?= $catname ?>')"
@@ -859,9 +978,9 @@ body { -webkit-font-smoothing: antialiased; }
       </div>
 
       <!-- Rekening Pengembalian Deposit -->
-      <div class="card" style="margin-top:12px;border:2px solid #6C3CE1;">
+      <div class="card" id="card-rekening-deposit" style="margin-top:12px;border:2px solid #6C3CE1;">
         <div class="card-title"><span>🏦</span> Rekening Pengembalian Deposit</div>
-        <p style="font-size:12px;color:#8B8B9E;margin:-8px 0 12px;">Deposit Rp700.000 akan dikembalikan ke rekening ini setelah laptop kembali dalam kondisi baik.</p>
+        <p id="deposit-notice-text" style="font-size:12px;color:#8B8B9E;margin:-8px 0 12px;">Deposit Rp 700.000 akan dikembalikan ke rekening ini setelah laptop kembali dalam kondisi baik.</p>
         <div class="form-group">
           <label>Nama Bank <span style="color:#FF6B35;">*</span></label>
           <select id="nama_bank" name="nama_bank" class="form-control" style="padding:12px 14px;border:1.5px solid var(--border);border-radius:12px;font-size:14px;width:100%;">
@@ -944,9 +1063,9 @@ body { -webkit-font-smoothing: antialiased; }
         <span>Aksesoris</span>
         <span id="price-accessories">—</span>
       </div>
-      <div class="price-row">
+      <div class="price-row" id="deposit-summary-row">
         <span>Deposit (dikembalikan)</span>
-        <span style="color:rgba(255,255,255,.7);">Rp 700.000</span>
+        <span id="price-deposit-display" style="color:rgba(255,255,255,.7);">Rp 700.000</span>
       </div>
       <div class="price-total">
         <span class="label">Total Bayar</span>
@@ -1203,11 +1322,69 @@ function calcDuration() {
     });
 }
 
+let currentScheme = 'deposit_2dok';
+let currentDeposit = 700000;
+let requiredDocsCount = 2;
+
+function selectJaminanScheme(scheme) {
+  currentScheme = scheme;
+  const skemaInput = document.getElementById('skema_jaminan');
+  if (skemaInput) skemaInput.value = scheme;
+
+  // Reset dokumen jaminan terpilih
+  selectedJaminan = [];
+  renderJaminanTags();
+  renderJaminanUploads();
+
+  // Update visual card aktif
+  document.querySelectorAll('.skema-card').forEach(c => c.classList.remove('selected'));
+  const activeCard = document.getElementById('skema-card-' + scheme);
+  if (activeCard) activeCard.classList.add('selected');
+
+  const cardRek = document.getElementById('card-rekening-deposit');
+  const jaminanGroup = document.getElementById('jaminan-tambahan-group');
+  const ktpOnlyNotice = document.getElementById('ktp-only-notice');
+  const depositNoticeText = document.getElementById('deposit-notice-text');
+  const labelJaminanCount = document.getElementById('label-jaminan-count');
+
+  if (scheme === 'deposit_2dok') {
+    currentDeposit = 700000;
+    requiredDocsCount = 2;
+    if (jaminanGroup) jaminanGroup.style.display = 'block';
+    if (ktpOnlyNotice) ktpOnlyNotice.style.display = 'none';
+    if (cardRek) cardRek.style.display = 'block';
+    if (depositNoticeText) depositNoticeText.textContent = 'Deposit Rp 700.000 akan dikembalikan ke rekening ini setelah laptop kembali dalam kondisi baik.';
+    if (labelJaminanCount) labelJaminanCount.textContent = 'wajib pilih 2 dokumen';
+  } else if (scheme === 'ktp_deposit25') {
+    currentDeposit = 2500000;
+    requiredDocsCount = 0;
+    if (jaminanGroup) jaminanGroup.style.display = 'none';
+    if (ktpOnlyNotice) ktpOnlyNotice.style.display = 'block';
+    if (cardRek) cardRek.style.display = 'block';
+    if (depositNoticeText) depositNoticeText.textContent = 'Deposit Rp 2.500.000 akan dikembalikan ke rekening ini setelah laptop kembali dalam kondisi baik.';
+  } else if (scheme === 'tanpa_deposit4') {
+    currentDeposit = 0;
+    requiredDocsCount = 4;
+    if (jaminanGroup) jaminanGroup.style.display = 'block';
+    if (ktpOnlyNotice) ktpOnlyNotice.style.display = 'none';
+    if (cardRek) cardRek.style.display = 'none';
+    if (labelJaminanCount) labelJaminanCount.textContent = 'wajib pilih 4 dokumen asli';
+  }
+
+  const depInput = document.getElementById('deposit_uang');
+  if (depInput) depInput.value = currentDeposit;
+
+  // Uncheck all in dropdown
+  document.querySelectorAll('.jaminan-option').forEach(opt => opt.classList.remove('checked'));
+
+  updatePriceDisplays();
+}
+
 function updatePriceDisplays() {
   const subtotal  = dailyPrice * durationDays;
   const accTotal  = getAccessoriesTotal();
   const adminFee  = 7000;
-  const deposit   = 700000;
+  const deposit   = currentDeposit;
   const total     = subtotal + shippingCost + accTotal + adminFee + deposit;
   document.getElementById('total_price').value = total;
   document.getElementById('rental_price').value = subtotal; // harga sewa murni, tanpa deposit & ongkir
@@ -1218,6 +1395,11 @@ function updatePriceDisplays() {
   document.getElementById('price-per-day').textContent = formatRp(dailyPrice) + '/hari';
   document.getElementById('price-days').textContent    = durationDays + ' hari';
   document.getElementById('price-total').textContent   = formatRp(total);
+
+  const depDisplay = document.getElementById('price-deposit-display');
+  if (depDisplay) {
+    depDisplay.textContent = deposit === 0 ? 'Rp 0 (Tanpa Deposit)' : formatRp(deposit);
+  }
 
   if (shippingCost > 0) {
     document.getElementById('shipping-row').style.display = 'flex';
@@ -1299,15 +1481,15 @@ document.addEventListener('click', function(e) {
 function toggleJaminanItem(el, value) {
   const idx = selectedJaminan.indexOf(value);
   if (idx === -1) {
-    if (selectedJaminan.length >= 2) {
-      alert('Maksimal pilih 2 jaminan tambahan');
+    if (selectedJaminan.length >= requiredDocsCount) {
+      alert('Maksimal pilih ' + requiredDocsCount + ' dokumen jaminan untuk opsi yang Anda pilih.');
       return;
     }
     selectedJaminan.push(value);
     el.classList.add('checked');
     
-    // Auto close dropdown when exactly 2 items selected
-    if (selectedJaminan.length === 2) {
+    // Auto close dropdown when required count reached
+    if (selectedJaminan.length === requiredDocsCount) {
       const dd = document.getElementById('jaminan-dropdown');
       if (dd) dd.style.display = 'none';
     }
@@ -1689,25 +1871,36 @@ function submitForm() {
   if (days < 1)     { alert('Lama sewa minimal 1 hari'); return; }
   if (!ktpProv)     { alert('Alamat KTP wajib diisi (minimal Provinsi)'); return; }
 
-  // Validasi jaminan: wajib pilih tepat 2 jaminan TAMBAHAN (di luar Deposit)
-  const nonDepositJaminan = selectedJaminan.filter(v => !v.toLowerCase().includes('deposit'));
-  if (nonDepositJaminan.length !== 2) {
-    alert('Wajib pilih tepat 2 jaminan tambahan (selain Deposit Rp 700.000).\nTotal jaminan: Deposit + Jaminan 1 + Jaminan 2.');
-    document.getElementById('card-jaminan')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
-    return;
+  // Validasi jaminan berdasarkan opsi yang dipilih
+  if (currentScheme === 'deposit_2dok') {
+    const nonDepositJaminan = selectedJaminan.filter(v => !v.toLowerCase().includes('deposit'));
+    if (nonDepositJaminan.length !== 2) {
+      alert('Untuk opsi Deposit Rp 700.000, wajib pilih tepat 2 dokumen jaminan tambahan.');
+      document.getElementById('card-jaminan')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      return;
+    }
+  } else if (currentScheme === 'tanpa_deposit4') {
+    const nonDepositJaminan = selectedJaminan.filter(v => !v.toLowerCase().includes('deposit'));
+    if (nonDepositJaminan.length !== 4) {
+      alert('Untuk opsi Tanpa Deposit, wajib pilih tepat 4 dokumen asli sebagai jaminan.');
+      document.getElementById('card-jaminan')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      return;
+    }
   }
 
-  // Cek semua dokumen jaminan wajib diupload
-  let missingDok = [];
-  selectedJaminan.forEach(val => {
-    if (val.toUpperCase().includes('DEPOSIT')) return;
-    const slug = val.toLowerCase().replace(/[^a-z0-9]/g, '_');
-    const inp = document.getElementById('jaminan_upload_' + slug);
-    if (!inp || !inp.files || !inp.files[0]) missingDok.push(val);
-  });
-  if (missingDok.length > 0) {
-    alert('Harap upload dokumen untuk: ' + missingDok.join(', '));
-    return;
+  // Cek upload dokumen jaminan jika opsi membutuhkan dokumen tambahan
+  if (requiredDocsCount > 0) {
+    let missingDok = [];
+    selectedJaminan.forEach(val => {
+      if (val.toUpperCase().includes('DEPOSIT')) return;
+      const slug = val.toLowerCase().replace(/[^a-z0-9]/g, '_');
+      const inp = document.getElementById('jaminan_upload_' + slug);
+      if (!inp || !inp.files || !inp.files[0]) missingDok.push(val);
+    });
+    if (missingDok.length > 0) {
+      alert('Harap upload dokumen untuk: ' + missingDok.join(', '));
+      return;
+    }
   }
 
   // Normalize phone
@@ -1721,14 +1914,16 @@ function submitForm() {
   const ktpDet  = document.getElementById('ktp_address_detail').value;
   document.getElementById('address').value = [ktpDet, ktpVil, ktpDis, ktpReg, ktpProv].filter(Boolean).join(', ');
 
-  // Validasi rekening deposit
-  const namaBank = document.getElementById('nama_bank')?.value || '';
-  const nomorRek = document.getElementById('nomor_rekening')?.value?.trim() || '';
-  const namaRek  = document.getElementById('nama_rekening')?.value?.trim() || '';
-  if (!namaBank || !nomorRek || !namaRek) {
-    alert('Mohon lengkapi data rekening pengembalian deposit (nama bank, nomor rekening, nama pemilik).');
-    document.getElementById('nama_bank')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
-    return;
+  // Validasi rekening deposit (wajib jika ada uang deposit > 0)
+  if (currentDeposit > 0) {
+    const namaBank = document.getElementById('nama_bank')?.value || '';
+    const nomorRek = document.getElementById('nomor_rekening')?.value?.trim() || '';
+    const namaRek  = document.getElementById('nama_rekening')?.value?.trim() || '';
+    if (!namaBank || !nomorRek || !namaRek) {
+      alert('Mohon lengkapi data rekening pengembalian deposit (nama bank, nomor rekening, nama pemilik).');
+      document.getElementById('card-rekening-deposit')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      return;
+    }
   }
 
   const btn = document.querySelector('.btn');
@@ -1770,7 +1965,8 @@ function submitForm() {
   formData.append('accessories_json',   document.getElementById('accessories_json')?.value || '[]');
   formData.append('jaminan_types_json',   document.getElementById('jaminan_types_json')?.value || '[]');
   formData.append('biaya_administrasi',   '7000');
-  formData.append('deposit_uang',         document.getElementById('deposit_uang')?.value || '');
+  formData.append('skema_jaminan',        currentScheme);
+  formData.append('deposit_uang',         document.getElementById('deposit_uang')?.value || currentDeposit);
   formData.append('rental_type',          document.getElementById('rental_type')?.value || 'pribadi');
   formData.append('referral_code',       document.getElementById('referral_code')?.value || '');
   formData.append('order_number',         document.getElementById('order_number')?.value || '');

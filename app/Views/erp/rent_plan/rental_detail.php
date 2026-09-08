@@ -892,7 +892,7 @@ $user_info = $UsersModel->where('user_id', $usession['sup_user_id'])->first();
                             $docFiles2['Domisili'] = ['file' => $rental['domisili']  ?? '', 'gdrive' => $rental['gdrive_domisili_id'] ?? ''];
                         }
 
-                        $maxJam = $isPribadi ? 3 : 2;
+                        $maxJam = $isPribadi ? 4 : 2;
                         foreach ($jaminanNames as $index => $name) {
                             if ($index >= $maxJam) break;
                             if (stripos($name, 'deposit') !== false) {
@@ -2801,9 +2801,9 @@ $user_info = $UsersModel->where('user_id', $usession['sup_user_id'])->first();
                         <div class="row">
                             <?php
                             // jaminanNames berisi [Nama Jaminan 1, Nama Jaminan 2, ...]
-                            // Kita ambil maksimal 3 untuk slot foto_jaminan1, 2, 3
+                            // Kita ambil maksimal 4 untuk slot foto_jaminan1, 2, 3, 4
                             foreach ($jaminanNames as $index => $name):
-                                if ($index >= 3) break;
+                                if ($index >= 4) break;
                                 if (stripos($name, 'deposit') !== false) {
                                     continue;
                                 }
@@ -2811,7 +2811,7 @@ $user_info = $UsersModel->where('user_id', $usession['sup_user_id'])->first();
                                 $colFoto = "foto_jaminan$jNum";
                                 $existing = $rental[$colFoto] ?? '';
                             ?>
-                                <div class="col-md-4 mb-3">
+                                <div class="col-md-3 col-sm-6 mb-3">
                                     <div class="form-group">
                                         <label><strong>Jaminan <?= $jNum ?>: <?= esc($name) ?></strong></label>
                                         <?php if ($existing): ?>

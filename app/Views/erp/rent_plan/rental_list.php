@@ -68,6 +68,36 @@ function getStatusColor($due_date)
   }
 }
 
+if (!function_exists('renderDepositBadge')) {
+    function renderDepositBadge($dep_val, $dep_sts = 'belum', $size = 10, $padding = '2px 6px') {
+        if ($dep_val == 0) {
+            return '<span class="badge badge-light-secondary" style="font-size:' . $size . 'px;font-weight:600;padding:' . $padding . ';border:1px solid #cbd5e1;background:#f8fafc;color:#64748b;" title="Tanpa Deposit (Rp 0)">'
+                . '<i class="fas fa-file-alt mr-1 text-secondary"></i>Tanpa Deposit'
+                . '</span>';
+        } elseif ($dep_val == 2500000) {
+            if ($dep_sts === 'sudah') {
+                return '<span class="badge badge-light-success" style="font-size:' . $size . 'px;font-weight:600;padding:' . $padding . ';border:1px solid #bbf7d0;" title="Deposit Rp 2.500.000 sudah dikembalikan">'
+                    . '<i class="fas fa-check-circle mr-1 text-success"></i>Dep: Rp 2.5jt (Kembali)'
+                    . '</span>';
+            } else {
+                return '<span class="badge badge-light-info" style="font-size:' . $size . 'px;font-weight:600;padding:' . $padding . ';border:1px solid #bae6fd;background:#f0f9ff;color:#0369a1;" title="Deposit KTP + Rp 2.500.000 belum dikembalikan">'
+                    . '<i class="fas fa-id-card mr-1 text-info"></i>Dep: Rp 2.5jt'
+                    . '</span>';
+            }
+        } else {
+            if ($dep_sts === 'sudah') {
+                return '<span class="badge badge-light-success" style="font-size:' . $size . 'px;font-weight:600;padding:' . $padding . ';border:1px solid #bbf7d0;" title="Deposit sudah dikembalikan">'
+                    . '<i class="fas fa-check-circle mr-1 text-success"></i>Dep: Rp ' . number_format($dep_val, 0, ',', '.') . ' (Kembali)'
+                    . '</span>';
+            } else {
+                return '<span class="badge badge-light-warning" style="font-size:' . $size . 'px;font-weight:600;padding:' . $padding . ';border:1px solid #fef08a;" title="Deposit belum dikembalikan">'
+                    . '<i class="fas fa-shield-alt mr-1 text-warning"></i>Dep: Rp ' . number_format($dep_val, 0, ',', '.')
+                    . '</span>';
+            }
+        }
+    }
+}
+
 // Get date range & search parameters
 $request = \Config\Services::request();
 $start_date = isset($start_date) ? $start_date : $request->getGet('start_date');
@@ -299,19 +329,20 @@ foreach ($unreturned_rentals_list as $ur) {
     if (($ur['status_deposit'] ?? 'belum') === 'sudah') {
         continue;
     }
-    $dep_val = (!empty($ur['jumlah_deposit']) && (float)$ur['jumlah_deposit'] > 0)
-        ? (float)$ur['jumlah_deposit']
-        : 700000;
+    $has_dep = isset($ur['jumlah_deposit']) && is_numeric($ur['jumlah_deposit']);
+    $dep_val = $has_dep ? (float)$ur['jumlah_deposit'] : 700000;
 
-    $total_unreturned_deposit += $dep_val;
-    $count_unreturned_clients++;
-    $count_unreturned_units += max(1, (int)($ur['total_laptop'] ?? 1));
+    if ($dep_val > 0) {
+        $total_unreturned_deposit += $dep_val;
+        $count_unreturned_clients++;
 
-    if (($ur['jenis_sewa'] ?? 'pribadi') === 'perusahaan') {
-        $deposit_perusahaan_unreturned += $dep_val;
-    } else {
-        $deposit_pribadi_unreturned += $dep_val;
+        if (($ur['jenis_sewa'] ?? 'pribadi') === 'perusahaan') {
+            $deposit_perusahaan_unreturned += $dep_val;
+        } else {
+            $deposit_pribadi_unreturned += $dep_val;
+        }
     }
+    $count_unreturned_units += max(1, (int)($ur['total_laptop'] ?? 1));
 }
 
 $active = $confirmed;
@@ -1097,19 +1128,12 @@ $grouped_completed = groupRentalsByClient($rentals_completed, $UsersModel);
                 <div style="font-weight:700;font-size:12px;">Rp <?= number_format($total_harga_r, 0, ',', '.') ?></div>
                 <div style="font-size:10px;color:#999;margin-top:2px;"><?= $lama_sewa_r ?> hari</div>
                 <?php
-                  $dep_val_r = (!empty($r['jumlah_deposit']) && (float)$r['jumlah_deposit'] > 0) ? (float)$r['jumlah_deposit'] : 700000;
+                  $has_dep_r = isset($r['jumlah_deposit']) && is_numeric($r['jumlah_deposit']);
+                  $dep_val_r = $has_dep_r ? (float)$r['jumlah_deposit'] : 700000;
                   $dep_sts_r = $r['status_deposit'] ?? 'belum';
                 ?>
                 <div style="margin-top:4px;">
-                  <?php if ($dep_sts_r === 'sudah'): ?>
-                    <span class="badge badge-light-success" style="font-size:10px;font-weight:600;padding:2px 6px;border:1px solid #bbf7d0;" title="Deposit sudah dikembalikan">
-                      <i class="fas fa-check-circle mr-1 text-success"></i>Dep: Rp <?= number_format($dep_val_r, 0, ',', '.') ?>
-                    </span>
-                  <?php else: ?>
-                    <span class="badge badge-light-warning" style="font-size:10px;font-weight:600;padding:2px 6px;border:1px solid #fef08a;" title="Deposit belum dikembalikan (laptop belum kembali)">
-                      <i class="fas fa-shield-alt mr-1 text-warning"></i>Dep: Rp <?= number_format($dep_val_r, 0, ',', '.') ?>
-                    </span>
-                  <?php endif; ?>
+                  <?= renderDepositBadge($dep_val_r, $dep_sts_r, 10, '2px 6px') ?>
                 </div>
               </td>
               <!-- ── Kurir Cell ── -->
@@ -1336,14 +1360,13 @@ $grouped_completed = groupRentalsByClient($rentals_completed, $UsersModel);
                     foreach ($group as $g_item) {
                       $g_r = $g_item['rental'];
                       if (($g_r['status_deposit'] ?? 'belum') !== 'sudah') {
-                        $g_dep_total += (!empty($g_r['jumlah_deposit']) && (float)$g_r['jumlah_deposit'] > 0) ? (float)$g_r['jumlah_deposit'] : 700000;
+                        $has_g_dep = isset($g_r['jumlah_deposit']) && is_numeric($g_r['jumlah_deposit']);
+                        $g_dep_total += $has_g_dep ? (float)$g_r['jumlah_deposit'] : 700000;
                       }
                     }
                   ?>
                   <div style="margin-top:3px;">
-                    <span class="badge badge-light-warning" style="font-size:10px;font-weight:600;padding:2px 6px;border:1px solid #fef08a;" title="Total Deposit Belum Dikembalikan">
-                      <i class="fas fa-shield-alt mr-1 text-warning"></i>Dep: Rp <?= number_format($g_dep_total, 0, ',', '.') ?>
-                    </span>
+                    <?= renderDepositBadge($g_dep_total, 'belum', 10, '2px 6px') ?>
                   </div>
                 </div>
                 <!-- Expanded Info -->
@@ -1373,22 +1396,15 @@ $grouped_completed = groupRentalsByClient($rentals_completed, $UsersModel);
                       if ($item_price <= 0 && !empty($r_g['harga_harian'])) {
                           $item_price = (int)$r_g['harga_harian'] * max(1, (int)$r_g['lama_sewa']);
                       }
-                      $g_dep_unit = (!empty($r_g['jumlah_deposit']) && (float)$r_g['jumlah_deposit'] > 0) ? (float)$r_g['jumlah_deposit'] : 700000;
+                      $has_u_dep = isset($r_g['jumlah_deposit']) && is_numeric($r_g['jumlah_deposit']);
+                      $g_dep_unit = $has_u_dep ? (float)$r_g['jumlah_deposit'] : 700000;
                       $g_dep_sts  = $r_g['status_deposit'] ?? 'belum';
                     ?>
                       <div class="group-item-row" style="flex-direction: column; align-items: flex-start; justify-content: center; line-height: 1.3;">
                         <div style="font-weight:700;font-size:12px;color:#333;">Rp <?= number_format($item_price, 0, ',', '.') ?></div>
                         <div style="font-size:10px;color:#999;margin-top:2px;"><?= $lama_sewa_g ?> hari</div>
                         <div style="margin-top:2px;">
-                          <?php if ($g_dep_sts === 'sudah'): ?>
-                            <span class="badge badge-light-success" style="font-size:9px;font-weight:600;padding:1px 5px;border:1px solid #bbf7d0;" title="Deposit sudah dikembalikan">
-                              <i class="fas fa-check-circle mr-1 text-success"></i>Dep: Rp <?= number_format($g_dep_unit, 0, ',', '.') ?>
-                            </span>
-                          <?php else: ?>
-                            <span class="badge badge-light-warning" style="font-size:9px;font-weight:600;padding:1px 5px;border:1px solid #fef08a;" title="Deposit belum dikembalikan">
-                              <i class="fas fa-shield-alt mr-1 text-warning"></i>Dep: Rp <?= number_format($g_dep_unit, 0, ',', '.') ?>
-                            </span>
-                          <?php endif; ?>
+                          <?= renderDepositBadge($g_dep_unit, $g_dep_sts, 9, '1px 5px') ?>
                         </div>
                       </div>
                     <?php endforeach; ?>
@@ -1659,19 +1675,12 @@ $grouped_completed = groupRentalsByClient($rentals_completed, $UsersModel);
                 <div style="font-weight:700;font-size:12px;">Rp <?= number_format($total_harga_x, 0, ',', '.') ?></div>
                 <div style="font-size:10px;color:#999;"><?= $lama_sewa_x ?> hari</div>
                 <?php
-                  $dep_val_x = (!empty($r['jumlah_deposit']) && (float)$r['jumlah_deposit'] > 0) ? (float)$r['jumlah_deposit'] : 700000;
+                  $has_dep_x = isset($r['jumlah_deposit']) && is_numeric($r['jumlah_deposit']);
+                  $dep_val_x = $has_dep_x ? (float)$r['jumlah_deposit'] : 700000;
                   $dep_sts_x = $r['status_deposit'] ?? 'belum';
                 ?>
                 <div style="margin-top:4px;">
-                  <?php if ($dep_sts_x === 'sudah'): ?>
-                    <span class="badge badge-light-success" style="font-size:10px;font-weight:600;padding:2px 6px;border:1px solid #bbf7d0;" title="Deposit sudah dikembalikan">
-                      <i class="fas fa-check-circle mr-1 text-success"></i>Dep: Rp <?= number_format($dep_val_x, 0, ',', '.') ?>
-                    </span>
-                  <?php else: ?>
-                    <span class="badge badge-light-warning" style="font-size:10px;font-weight:600;padding:2px 6px;border:1px solid #fef08a;" title="Deposit belum dikembalikan">
-                      <i class="fas fa-shield-alt mr-1 text-warning"></i>Dep: Rp <?= number_format($dep_val_x, 0, ',', '.') ?>
-                    </span>
-                  <?php endif; ?>
+                  <?= renderDepositBadge($dep_val_x, $dep_sts_x, 10, '2px 6px') ?>
                 </div>
               </td>
               <td style="min-width:120px;padding:8px 12px;">
@@ -1869,14 +1878,13 @@ $grouped_completed = groupRentalsByClient($rentals_completed, $UsersModel);
                     foreach ($group as $g_item) {
                       $g_r = $g_item['rental'];
                       if (($g_r['status_deposit'] ?? 'belum') !== 'sudah') {
-                        $g_dep_total_p += (!empty($g_r['jumlah_deposit']) && (float)$g_r['jumlah_deposit'] > 0) ? (float)$g_r['jumlah_deposit'] : 700000;
+                        $has_gp_dep = isset($g_r['jumlah_deposit']) && is_numeric($g_r['jumlah_deposit']);
+                        $g_dep_total_p += $has_gp_dep ? (float)$g_r['jumlah_deposit'] : 700000;
                       }
                     }
                   ?>
                   <div style="margin-top:3px;">
-                    <span class="badge badge-light-warning" style="font-size:10px;font-weight:600;padding:2px 6px;border:1px solid #fef08a;" title="Total Deposit Belum Dikembalikan">
-                      <i class="fas fa-shield-alt mr-1 text-warning"></i>Dep: Rp <?= number_format($g_dep_total_p, 0, ',', '.') ?>
-                    </span>
+                    <?= renderDepositBadge($g_dep_total_p, 'belum', 10, '2px 6px') ?>
                   </div>
                 </div>
                 <!-- Expanded Info -->
@@ -1906,22 +1914,15 @@ $grouped_completed = groupRentalsByClient($rentals_completed, $UsersModel);
                       if ($item_price <= 0 && !empty($r_g['harga_harian'])) {
                           $item_price = (int)$r_g['harga_harian'] * max(1, (int)$r_g['lama_sewa']);
                       }
-                      $g_dep_unit_p = (!empty($r_g['jumlah_deposit']) && (float)$r_g['jumlah_deposit'] > 0) ? (float)$r_g['jumlah_deposit'] : 700000;
+                      $has_up_dep = isset($r_g['jumlah_deposit']) && is_numeric($r_g['jumlah_deposit']);
+                      $g_dep_unit_p = $has_up_dep ? (float)$r_g['jumlah_deposit'] : 700000;
                       $g_dep_sts_p  = $r_g['status_deposit'] ?? 'belum';
                     ?>
                       <div class="group-item-row" style="flex-direction: column; align-items: flex-start; justify-content: center; line-height: 1.3;">
                         <div style="font-weight:700;font-size:12px;color:#333;">Rp <?= number_format($item_price, 0, ',', '.') ?></div>
                         <div style="font-size:10px;color:#999;margin-top:2px;"><?= $lama_sewa_g ?> hari</div>
                         <div style="margin-top:2px;">
-                          <?php if ($g_dep_sts_p === 'sudah'): ?>
-                            <span class="badge badge-light-success" style="font-size:9px;font-weight:600;padding:1px 5px;border:1px solid #bbf7d0;" title="Deposit sudah dikembalikan">
-                              <i class="fas fa-check-circle mr-1 text-success"></i>Dep: Rp <?= number_format($g_dep_unit_p, 0, ',', '.') ?>
-                            </span>
-                          <?php else: ?>
-                            <span class="badge badge-light-warning" style="font-size:9px;font-weight:600;padding:1px 5px;border:1px solid #fef08a;" title="Deposit belum dikembalikan">
-                              <i class="fas fa-shield-alt mr-1 text-warning"></i>Dep: Rp <?= number_format($g_dep_unit_p, 0, ',', '.') ?>
-                            </span>
-                          <?php endif; ?>
+                          <?= renderDepositBadge($g_dep_unit_p, $g_dep_sts_p, 9, '1px 5px') ?>
                         </div>
                       </div>
                     <?php endforeach; ?>
@@ -2178,19 +2179,12 @@ $grouped_completed = groupRentalsByClient($rentals_completed, $UsersModel);
                 <div style="font-weight:700;font-size:12px;">Rp <?= number_format($total_harga_m, 0, ',', '.') ?></div>
                 <div style="font-size:10px;color:#999;margin-top:2px;"><?= $lama_sewa_m ?> hari</div>
                 <?php
-                  $dep_val_m = (!empty($r['jumlah_deposit']) && (float)$r['jumlah_deposit'] > 0) ? (float)$r['jumlah_deposit'] : 700000;
+                  $has_dep_m = isset($r['jumlah_deposit']) && is_numeric($r['jumlah_deposit']);
+                  $dep_val_m = $has_dep_m ? (float)$r['jumlah_deposit'] : 700000;
                   $dep_sts_m = $r['status_deposit'] ?? 'belum';
                 ?>
                 <div style="margin-top:4px;">
-                  <?php if ($dep_sts_m === 'sudah'): ?>
-                    <span class="badge badge-light-success" style="font-size:10px;font-weight:600;padding:2px 6px;border:1px solid #bbf7d0;" title="Deposit sudah dikembalikan">
-                      <i class="fas fa-check-circle mr-1 text-success"></i>Dep: Rp <?= number_format($dep_val_m, 0, ',', '.') ?>
-                    </span>
-                  <?php else: ?>
-                    <span class="badge badge-light-warning" style="font-size:10px;font-weight:600;padding:2px 6px;border:1px solid #fef08a;" title="Deposit belum dikembalikan (laptop belum kembali)">
-                      <i class="fas fa-shield-alt mr-1 text-warning"></i>Dep: Rp <?= number_format($dep_val_m, 0, ',', '.') ?>
-                    </span>
-                  <?php endif; ?>
+                  <?= renderDepositBadge($dep_val_m, $dep_sts_m, 10, '2px 6px') ?>
                 </div>
               </td>
               <td style="min-width:120px;padding:10px 12px;">
@@ -2387,14 +2381,13 @@ $grouped_completed = groupRentalsByClient($rentals_completed, $UsersModel);
                     foreach ($group as $g_item) {
                       $g_r = $g_item['rental'];
                       if (($g_r['status_deposit'] ?? 'belum') !== 'sudah') {
-                        $g_dep_total_m += (!empty($g_r['jumlah_deposit']) && (float)$g_r['jumlah_deposit'] > 0) ? (float)$g_r['jumlah_deposit'] : 700000;
+                        $has_gm_dep = isset($g_r['jumlah_deposit']) && is_numeric($g_r['jumlah_deposit']);
+                        $g_dep_total_m += $has_gm_dep ? (float)$g_r['jumlah_deposit'] : 700000;
                       }
                     }
                   ?>
                   <div style="margin-top:3px;">
-                    <span class="badge badge-light-warning" style="font-size:10px;font-weight:600;padding:2px 6px;border:1px solid #fef08a;" title="Total Deposit Belum Dikembalikan">
-                      <i class="fas fa-shield-alt mr-1 text-warning"></i>Dep: Rp <?= number_format($g_dep_total_m, 0, ',', '.') ?>
-                    </span>
+                    <?= renderDepositBadge($g_dep_total_m, 'belum', 10, '2px 6px') ?>
                   </div>
                 </div>
                 <!-- Expanded Info -->
@@ -2424,22 +2417,15 @@ $grouped_completed = groupRentalsByClient($rentals_completed, $UsersModel);
                       if ($item_price <= 0 && !empty($r_g['harga_harian'])) {
                           $item_price = (int)$r_g['harga_harian'] * max(1, (int)$r_g['lama_sewa']);
                       }
-                      $g_dep_unit_m = (!empty($r_g['jumlah_deposit']) && (float)$r_g['jumlah_deposit'] > 0) ? (float)$r_g['jumlah_deposit'] : 700000;
+                      $has_um_dep = isset($r_g['jumlah_deposit']) && is_numeric($r_g['jumlah_deposit']);
+                      $g_dep_unit_m = $has_um_dep ? (float)$r_g['jumlah_deposit'] : 700000;
                       $g_dep_sts_m  = $r_g['status_deposit'] ?? 'belum';
                     ?>
                       <div class="group-item-row" style="flex-direction: column; align-items: flex-start; justify-content: center; line-height: 1.3;">
                         <div style="font-weight:700;font-size:12px;color:#333;">Rp <?= number_format($item_price, 0, ',', '.') ?></div>
                         <div style="font-size:10px;color:#999;margin-top:2px;"><?= $lama_sewa_g ?> hari</div>
                         <div style="margin-top:2px;">
-                          <?php if ($g_dep_sts_m === 'sudah'): ?>
-                            <span class="badge badge-light-success" style="font-size:9px;font-weight:600;padding:1px 5px;border:1px solid #bbf7d0;" title="Deposit sudah dikembalikan">
-                              <i class="fas fa-check-circle mr-1 text-success"></i>Dep: Rp <?= number_format($g_dep_unit_m, 0, ',', '.') ?>
-                            </span>
-                          <?php else: ?>
-                            <span class="badge badge-light-warning" style="font-size:9px;font-weight:600;padding:1px 5px;border:1px solid #fef08a;" title="Deposit belum dikembalikan">
-                              <i class="fas fa-shield-alt mr-1 text-warning"></i>Dep: Rp <?= number_format($g_dep_unit_m, 0, ',', '.') ?>
-                            </span>
-                          <?php endif; ?>
+                          <?= renderDepositBadge($g_dep_unit_m, $g_dep_sts_m, 9, '1px 5px') ?>
                         </div>
                       </div>
                     <?php endforeach; ?>
@@ -2710,11 +2696,16 @@ $grouped_completed = groupRentalsByClient($rentals_completed, $UsersModel);
                 <div style="font-weight:700;font-size:12px;">Rp <?= number_format($total_harga_c, 0, ',', '.') ?></div>
                 <div style="font-size:10px;color:#999;margin-top:2px;"><?= $lama_sewa_c ?> hari</div>
                 <?php
-                  $dep_val_c = (!empty($r['jumlah_deposit']) && (float)$r['jumlah_deposit'] > 0) ? (float)$r['jumlah_deposit'] : 700000;
+                  $has_dep_c = isset($r['jumlah_deposit']) && is_numeric($r['jumlah_deposit']);
+                  $dep_val_c = $has_dep_c ? (float)$r['jumlah_deposit'] : 700000;
                   $dep_sts_c = $r['status_deposit'] ?? 'belum';
                 ?>
                 <div style="margin-top:4px;">
-                  <?php if ($dep_sts_c === 'sudah'): ?>
+                  <?php if ($dep_val_c <= 0): ?>
+                    <span class="badge badge-light-secondary" style="font-size:10px;font-weight:600;padding:2px 6px;border:1px solid #cbd5e1;background:#f8fafc;color:#64748b;" title="Tanpa Deposit (Rp 0)">
+                      <i class="fas fa-file-alt mr-1 text-secondary"></i>Tanpa Deposit
+                    </span>
+                  <?php elseif ($dep_sts_c === 'sudah'): ?>
                     <span class="badge badge-light-success" style="font-size:10px;font-weight:600;padding:2px 6px;border:1px solid #bbf7d0;" title="Deposit sudah dikembalikan">
                       <i class="fas fa-check-circle mr-1 text-success"></i>Dep Kembali: Rp <?= number_format($dep_val_c, 0, ',', '.') ?>
                     </span>
@@ -2923,17 +2914,26 @@ $grouped_completed = groupRentalsByClient($rentals_completed, $UsersModel);
                   <div style="font-size:9px;color:#999;margin-top:2px;">Total (<?= count($group) ?> sewa)</div>
                   <?php
                     $g_dep_total_c = 0;
+                    $g_has_unreturned_c = false;
                     foreach ($group as $g_item) {
                       $g_r = $g_item['rental'];
                       if (($g_r['status_deposit'] ?? 'belum') !== 'sudah') {
-                        $g_dep_total_c += (!empty($g_r['jumlah_deposit']) && (float)$g_r['jumlah_deposit'] > 0) ? (float)$g_r['jumlah_deposit'] : 700000;
+                        $has_gc_dep = isset($g_r['jumlah_deposit']) && is_numeric($g_r['jumlah_deposit']);
+                        $g_dep_total_c += $has_gc_dep ? (float)$g_r['jumlah_deposit'] : 700000;
+                        $g_has_unreturned_c = true;
                       }
                     }
                   ?>
-                  <?php if ($g_dep_total_c > 0): ?>
+                  <?php if ($g_has_unreturned_c && $g_dep_total_c > 0): ?>
                   <div style="margin-top:3px;">
-                    <span class="badge badge-light-warning" style="font-size:10px;font-weight:600;padding:2px 6px;border:1px solid #fef08a;" title="Deposit Belum Dikembalikan">
-                      <i class="fas fa-shield-alt mr-1 text-warning"></i>Dep: Rp <?= number_format($g_dep_total_c, 0, ',', '.') ?>
+                    <span class="badge badge-light-danger" style="font-size:10px;font-weight:600;padding:2px 6px;border:1px solid #fecaca;" title="Deposit Belum Dikembalikan">
+                      <i class="fas fa-exclamation-circle mr-1 text-danger"></i>Dep Belum Kembali: Rp <?= number_format($g_dep_total_c, 0, ',', '.') ?>
+                    </span>
+                  </div>
+                  <?php elseif ($g_has_unreturned_c && $g_dep_total_c == 0): ?>
+                  <div style="margin-top:3px;">
+                    <span class="badge badge-light-secondary" style="font-size:10px;font-weight:600;padding:2px 6px;border:1px solid #cbd5e1;background:#f8fafc;color:#64748b;" title="Tanpa Deposit">
+                      <i class="fas fa-file-alt mr-1 text-secondary"></i>Tanpa Deposit
                     </span>
                   </div>
                   <?php else: ?>
@@ -2971,20 +2971,25 @@ $grouped_completed = groupRentalsByClient($rentals_completed, $UsersModel);
                       if ($item_price <= 0 && !empty($r_g['harga_harian'])) {
                           $item_price = (int)$r_g['harga_harian'] * max(1, (int)$r_g['lama_sewa']);
                       }
-                      $g_dep_unit_c = (!empty($r_g['jumlah_deposit']) && (float)$r_g['jumlah_deposit'] > 0) ? (float)$r_g['jumlah_deposit'] : 700000;
+                      $has_uc_dep   = isset($r_g['jumlah_deposit']) && is_numeric($r_g['jumlah_deposit']);
+                      $g_dep_unit_c = $has_uc_dep ? (float)$r_g['jumlah_deposit'] : 700000;
                       $g_dep_sts_c  = $r_g['status_deposit'] ?? 'belum';
                     ?>
                       <div class="group-item-row" style="flex-direction: column; align-items: flex-start; justify-content: center; line-height: 1.3;">
                         <div style="font-weight:700;font-size:12px;color:#333;">Rp <?= number_format($item_price, 0, ',', '.') ?></div>
                         <div style="font-size:10px;color:#999;margin-top:2px;"><?= $lama_sewa_g ?> hari</div>
                         <div style="margin-top:2px;">
-                          <?php if ($g_dep_sts_c === 'sudah'): ?>
+                          <?php if ($g_dep_unit_c <= 0): ?>
+                            <span class="badge badge-light-secondary" style="font-size:9px;padding:1px 5px;border:1px solid #cbd5e1;background:#f8fafc;color:#64748b;" title="Tanpa Deposit (Rp 0)">
+                              <i class="fas fa-file-alt mr-1 text-secondary"></i>Tanpa Deposit
+                            </span>
+                          <?php elseif ($g_dep_sts_c === 'sudah'): ?>
                             <span class="badge badge-light-success" style="font-size:9px;padding:1px 5px;border:1px solid #bbf7d0;" title="Deposit sudah dikembalikan">
                               <i class="fas fa-check mr-1 text-success"></i>Rp <?= number_format($g_dep_unit_c, 0, ',', '.') ?>
                             </span>
                           <?php else: ?>
-                            <span class="badge badge-light-warning" style="font-size:9px;padding:1px 5px;border:1px solid #fef08a;" title="Deposit belum dikembalikan">
-                              <i class="fas fa-shield-alt mr-1 text-warning"></i>Rp <?= number_format($g_dep_unit_c, 0, ',', '.') ?>
+                            <span class="badge badge-light-danger" style="font-size:9px;padding:1px 5px;border:1px solid #fecaca;" title="Deposit belum dikembalikan">
+                              <i class="fas fa-exclamation-circle mr-1 text-danger"></i>Rp <?= number_format($g_dep_unit_c, 0, ',', '.') ?>
                             </span>
                           <?php endif; ?>
                         </div>
