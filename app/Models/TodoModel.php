@@ -14,6 +14,7 @@ class TodoModel extends Model {
         'company_id',
         'user_id',
         'description',
+        'image_path',
         'is_done',
         'created_at',
         'is_recurring',

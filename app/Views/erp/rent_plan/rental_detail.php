@@ -328,6 +328,7 @@ $user_info = $UsersModel->where('user_id', $usession['sup_user_id'])->first();
 
                         <?php
                         $_bayar   = $rental['status_pembayaran'] ?? 'belum';
+                        $_dibayar = (float)($rental['jumlah_dibayar'] ?? 0);
                         $_denda   = $rental['status_denda']      ?? 'no';
                         $_approve = $rental['status_approve']    ?? 'pending';
                         $_sts     = $rental['status']            ?? 'pending';
@@ -340,15 +341,40 @@ $user_info = $UsersModel->where('user_id', $usession['sup_user_id'])->first();
                                     <div class="sc-label"><i class="feather icon-credit-card" style="width:12px;height:12px;"></i> Status Pembayaran</div>
                                     <div class="sc-options" id="sg-pembayaran" <?= !$_canChangeBayar ? ' style="pointer-events:none;opacity:.6;"' : '' ?>>
                                         <div class="sc-btn <?= $_bayar === 'belum' ? 'sc-yellow' : '' ?>"
-                                            onclick="autoSaveSg('pembayaran','belum',this,'sc-yellow')">
+                                            onclick="setPembayaranBelum()">
                                             <i class="feather icon-clock" style="width:12px;height:12px;"></i> Belum Bayar
                                         </div>
+                                        <div class="sc-btn <?= $_bayar === 'sebagian' ? 'sc-orange' : '' ?>"
+                                            onclick="togglePartialInput()">
+                                            <i class="feather icon-percent" style="width:12px;height:12px;"></i> Sebagian
+                                        </div>
                                         <div class="sc-btn <?= $_bayar === 'sudah' ? 'sc-green' : '' ?>"
-                                            onclick="autoSaveSg('pembayaran','sudah',this,'sc-green')">
+                                            onclick="setPembayaranLunas()">
                                             <i class="feather icon-check-circle" style="width:12px;height:12px;"></i> Lunas
                                         </div>
                                     </div>
                                     <div class="sc-saving" id="save-pembayaran"></div>
+
+                                    <!-- Input jumlah dibayar (untuk Sebagian) -->
+                                    <div id="partial-input-box" style="display:<?= $_bayar === 'sebagian' ? 'block' : 'none' ?>; margin-top:8px;">
+                                        <div style="display:flex; gap:6px; align-items:center;">
+                                            <input type="text" id="partial-amount-display" class="form-control form-control-sm" inputmode="numeric"
+                                                   placeholder="Jumlah sudah dibayar (Rp)" value="<?= $_dibayar > 0 ? number_format($_dibayar, 0, ',', '.') : '' ?>"
+                                                   style="font-size:12px;">
+                                            <input type="hidden" id="partial-amount-input" value="<?= $_dibayar > 0 ? esc($_dibayar) : 0 ?>">
+                                            <button type="button" class="btn btn-sm btn-primary" onclick="savePartialPayment()" style="white-space:nowrap;">
+                                                Simpan
+                                            </button>
+                                        </div>
+                                    </div>
+
+                                    <!-- Info sudah dibayar / sisa -->
+                                    <?php if ($_bayar === 'sebagian' && $_dibayar > 0): ?>
+                                    <div id="partial-info" style="margin-top:8px; font-size:11px; color:#475569;">
+                                        Sudah dibayar: <strong>Rp <?= number_format($_dibayar, 0, ',', '.') ?></strong> |
+                                        Sisa: <strong style="color:#dc2626;">Rp <?= number_format(max(0, $totalPrice - $_dibayar), 0, ',', '.') ?></strong>
+                                    </div>
+                                    <?php endif; ?>
                                 </div>
                             <?php endif; ?>
 
@@ -426,6 +452,74 @@ $user_info = $UsersModel->where('user_id', $usession['sup_user_id'])->first();
                                 status: '<?= $_sts ?>'
                             };
                             var _rentalId = '<?= $rental["rental_id"] ?>';
+                            var _totalPriceForPayment = <?= (float)$totalPrice ?>;
+
+                            function partialFormatRupiah(num) {
+                                num = parseInt(num, 10);
+                                if (isNaN(num) || num < 0) { num = 0; }
+                                return num.toString().replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+                            }
+                            function partialUnformatRupiah(str) {
+                                if (str === null || str === undefined) { return 0; }
+                                var cleaned = String(str).replace(/\./g, '').replace(/[^0-9]/g, '');
+                                return cleaned === '' ? 0 : parseInt(cleaned, 10);
+                            }
+                            $(document).on('input', '#partial-amount-display', function(){
+                                var raw = partialUnformatRupiah($(this).val());
+                                $(this).val(raw > 0 ? partialFormatRupiah(raw) : '');
+                                document.getElementById('partial-amount-input').value = raw;
+                            });
+
+                            function togglePartialInput() {
+                                var box = document.getElementById('partial-input-box');
+                                if (box) {
+                                    box.style.display = (box.style.display === 'none' || box.style.display === '') ? 'block' : 'none';
+                                }
+                            }
+
+                            function setPembayaranBelum() {
+                                document.getElementById('partial-input-box').style.display = 'none';
+                                savePartialPaymentAmount(0);
+                            }
+
+                            function setPembayaranLunas() {
+                                document.getElementById('partial-input-box').style.display = 'none';
+                                savePartialPaymentAmount(_totalPriceForPayment);
+                            }
+
+                            function savePartialPayment() {
+                                var val = document.getElementById('partial-amount-input').value;
+                                var amount = parseFloat(val);
+                                if (isNaN(amount) || amount < 0) {
+                                    toastr.error('Masukkan jumlah yang valid.');
+                                    return;
+                                }
+                                savePartialPaymentAmount(amount);
+                            }
+
+                            function savePartialPaymentAmount(amount) {
+                                var saveEl = document.getElementById('save-pembayaran');
+                                saveEl.innerHTML = '<i class="fas fa-spinner fa-spin mr-1"></i> Menyimpan...';
+
+                                var csrfName = '<?= csrf_token() ?>';
+                                var csrfHash = $('input[name="' + csrfName + '"]').val() || '<?= csrf_hash() ?>';
+                                var postData = { amount: amount, total_price: _totalPriceForPayment };
+                                postData[csrfName] = csrfHash;
+
+                                $.post('<?= site_url("erp/rentals/update-partial-payment/" . $rental["rental_id"]) ?>', postData, function(res) {
+                                    if (res.csrf_hash) $('input[name="' + csrfName + '"]').val(res.csrf_hash);
+                                    if (res.success) {
+                                        saveEl.innerHTML = '<i class="feather icon-check" style="width:11px;height:11px;color:#22c55e;"></i> Tersimpan';
+                                        setTimeout(function() { location.reload(); }, 700);
+                                    } else {
+                                        saveEl.innerHTML = '';
+                                        toastr.error(res.message || 'Gagal menyimpan.');
+                                    }
+                                }, 'json').fail(function() {
+                                    saveEl.innerHTML = '';
+                                    toastr.error('Gagal menghubungi server.');
+                                });
+                            }
 
                             function autoSaveSg(field, val, el, cls) {
                                 // Reset all btn - remove active color class
@@ -597,6 +691,7 @@ $user_info = $UsersModel->where('user_id', $usession['sup_user_id'])->first();
                             .then(r=>r.json())
                             .then(d=>{
                                 if(d.success){
+                                    sessionStorage.setItem('reopen_deposit_panel', '1');
                                     toastr.success(d.message);
                                     setTimeout(() => location.reload(), 1500);
                                 }
@@ -615,11 +710,73 @@ $user_info = $UsersModel->where('user_id', $usession['sup_user_id'])->first();
                     <button type="button" class="btn btn-secondary ml-2" onclick="document.getElementById('deposit-panel').style.display='none'">
                         Batal
                     </button>
+                    <button type="button" class="btn btn-outline-danger ml-2" onclick="confirmDeleteDeposit(<?= (int)$rental['rental_id'] ?>)">
+                        <i class="feather icon-trash-2 mr-1"></i> Hapus Deposit
+                    </button>
                 <?php else: ?>
                     <div class="alert alert-warning">Data rekening pengembalian deposit tidak tersedia.</div>
+                    <button type="button" class="btn btn-outline-danger" onclick="confirmDeleteDeposit(<?= (int)$rental['rental_id'] ?>)">
+                        <i class="feather icon-trash-2 mr-1"></i> Hapus Deposit
+                    </button>
                 <?php endif; ?>
             </div>
         </div>
+
+        <script>
+        function confirmDeleteDeposit(rentalId) {
+            Swal.fire({
+                title: 'Hapus Data Deposit?',
+                html: 'Deposit untuk rental ini akan dihapus dan dianggap sudah tidak ada yang perlu dikembalikan.<br><strong>Tindakan ini tidak bisa dibatalkan.</strong>',
+                icon: 'warning',
+                showCancelButton: true,
+                confirmButtonColor: '#dc3545',
+                cancelButtonColor: '#6c757d',
+                confirmButtonText: '<i class="feather icon-trash-2 mr-1"></i> Ya, Hapus',
+                cancelButtonText: 'Batal',
+                reverseButtons: true
+            }).then(function(result) {
+                if (result.isConfirmed) {
+                    Swal.fire({
+                        title: 'Menghapus...',
+                        allowOutsideClick: false,
+                        didOpen: function() { Swal.showLoading(); }
+                    });
+                    var csrfName = '<?= csrf_token() ?>';
+                    var csrfHash = $('input[name="' + csrfName + '"]').val() || '<?= csrf_hash() ?>';
+                    var postData = {};
+                    postData[csrfName] = csrfHash;
+
+                    $.post('<?= site_url('erp/rentals/delete-deposit') ?>/' + rentalId, postData, function(res) {
+                        if (res.success) {
+                            sessionStorage.setItem('reopen_deposit_panel', '1');
+                            Swal.fire({
+                                title: 'Berhasil!',
+                                text: res.message || 'Deposit berhasil dihapus.',
+                                icon: 'success',
+                                confirmButtonColor: '#10b981'
+                            }).then(function() { location.reload(); });
+                        } else {
+                            Swal.fire('Gagal', res.message || 'Terjadi kesalahan.', 'error');
+                        }
+                    }, 'json').fail(function() {
+                        Swal.fire('Error', 'Gagal menghubungi server.', 'error');
+                    });
+                }
+            });
+        }
+
+        // Buka kembali panel Deposit otomatis setelah reload, kalau baru saja proses hapus/transfer deposit
+        document.addEventListener('DOMContentLoaded', function() {
+            if (sessionStorage.getItem('reopen_deposit_panel') === '1') {
+                sessionStorage.removeItem('reopen_deposit_panel');
+                var panel = document.getElementById('deposit-panel');
+                if (panel) {
+                    panel.style.display = 'block';
+                    panel.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+                }
+            }
+        });
+        </script>
 
         <div class="card">
             <div class="tab-content" id="pills-tabContent">
@@ -840,12 +997,22 @@ $user_info = $UsersModel->where('user_id', $usession['sup_user_id'])->first();
                                 <div class="ov-item">
                                     <div class="lbl">Status Pembayaran</div>
                                     <div class="val">
-                                        <?php if ($isPaid): ?>
+                                        <?php if ($_bayar === 'sudah'): ?>
                                             <span class="ov-badge" style="background:#dcfce7;color:#16a34a;">✓ Lunas</span>
+                                        <?php elseif ($_bayar === 'sebagian'): ?>
+                                            <span class="ov-badge" style="background:#fff7ed;color:#ea580c;">◐ Sebagian</span>
                                         <?php else: ?>
                                             <span class="ov-badge" style="background:#fef2f2;color:#dc2626;">✗ Belum Lunas</span>
                                         <?php endif; ?>
                                     </div>
+                                </div>
+                                <div class="ov-item">
+                                    <div class="lbl">Sudah Dibayar</div>
+                                    <div class="val" style="color:#16a34a;">Rp <?= number_format($_dibayar, 0, ',', '.') ?></div>
+                                </div>
+                                <div class="ov-item">
+                                    <div class="lbl">Sisa Tagihan</div>
+                                    <div class="val" style="color:<?= max(0, $totalPrice - $_dibayar) > 0 ? '#dc2626' : '#16a34a' ?>;">Rp <?= number_format(max(0, $totalPrice - $_dibayar), 0, ',', '.') ?></div>
                                 </div>
                                 <div class="ov-item">
                                     <div class="lbl">Status Denda</div>
@@ -1173,11 +1340,11 @@ $user_info = $UsersModel->where('user_id', $usession['sup_user_id'])->first();
                                         </div>
                                     </div>
 
-                                    <div class="col-md-4" style="display:none;">
+                                    <div class="col-md-4">
                                         <div class="form-group">
-                                            <label for="invoice_due_date">Due Date <span class="text-danger">*</span></label>
+                                            <label for="invoice_due_date">Tanggal Selesai <span class="text-danger">*</span></label>
                                             <div class="input-group">
-                                                <input class="form-control date" placeholder="Due Date" name="invoice_due_date" type="text" value="<?= esc($rental['invoice_due_date']) ?>" data-dtp="dtp_due_date">
+                                                <input class="form-control date" placeholder="Tanggal Selesai" name="invoice_due_date" type="text" value="<?= esc($rental['invoice_due_date']) ?>" data-dtp="dtp_due_date">
                                                 <div class="input-group-append"><span class="input-group-text"><i class="fas fa-calendar-alt"></i></span></div>
                                             </div>
                                         </div>
@@ -2255,27 +2422,34 @@ $user_info = $UsersModel->where('user_id', $usession['sup_user_id'])->first();
                                     // Set dynamic name attribute so matching post parameter is sent
                                     $jaminanSelect.attr('name', tenantType === 'pribadi' ? 'jaminan_pribadi[]' : 'jaminan_perusahaan[]');
 
+                                    // cari ID opsi Deposit (dipakai baik untuk exclude di Extend maupun lock di mode biasa)
+                                    let depositId = null;
+                                    options.forEach(opt => {
+                                        if (opt.text.toUpperCase().indexOf('DEPOSIT') !== -1) {
+                                            depositId = String(opt.id);
+                                        }
+                                    });
+
                                     if (isInitial) {
-                                         const validSelections = initialSelectedIds.map(id => {
+                                         let validSelections = initialSelectedIds.map(id => {
                                              const matchedOpt = options.find(opt => 
                                                  String(opt.id) === String(id) || 
                                                  String(opt.text).trim().toLowerCase() === String(id).trim().toLowerCase()
                                              );
                                              return matchedOpt ? String(matchedOpt.id) : null;
                                          }).filter(Boolean);
+
+                                         // Mode Extend: Deposit TIDAK ikut ke-carry dari rental sebelumnya (default kosong)
+                                         if (isExtend && depositId) {
+                                             validSelections = validSelections.filter(id => id !== depositId);
+                                         }
+
                                          $jaminanSelect.val(validSelections).trigger('change');
                                      }
 
-                                      // Auto-select & Lock Deposit for 'pribadi'
-                                      let depositId = null;
-                                      options.forEach(opt => {
-                                          if (opt.text.toUpperCase().indexOf('DEPOSIT') !== -1) {
-                                              depositId = String(opt.id);
-                                          }
-                                      });
-
+                                      // Auto-select & Lock Deposit for 'pribadi' - DILEWATI kalau mode Extend
                                       $jaminanSelect.off('select2:unselecting');
-                                      if (tenantType === 'pribadi' && depositId) {
+                                      if (!isExtend && tenantType === 'pribadi' && depositId) {
                                           let current = $jaminanSelect.val() || [];
                                           if (current.indexOf(depositId) === -1) {
                                               current.push(depositId);

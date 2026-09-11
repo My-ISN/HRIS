@@ -1066,31 +1066,27 @@ if ($usession) {
         fetch(`<?= site_url("erp/chat/set_chat_muted") ?>/${chatMuted ? 1 : 0}`);
       };
 
-      // Per-user polling — bypass bug read_by LIKE di ChatModel
+      // Satu request gabungan (bug read_by di ChatModel sudah diperbaiki, aman dipakai lagi)
       function refreshUnread() {
         const userEls = chatUserList.querySelectorAll('.chat-user-mini[data-userid]');
         if (!userEls.length) return;
 
-        let total = 0;
-        const reorderList = [];
-        let pending = userEls.length;
+        fetch(`<?= site_url() ?>erp/chat/list/all/unread`)
+          .then(r => r.json())
+          .then(grouped => {
+            // grouped = [{ user_id, message, unread }, ...] per pengirim yang punya unread
+            const unreadMap = {};
+            grouped.forEach(g => { unreadMap[String(g.user_id)] = g; });
 
-        userEls.forEach(el => {
-          const userId = el.getAttribute('data-userid');
-          const badge   = el.querySelector('.unread-count');
-          const preview = el.querySelector('.last-message');
+            let total = 0;
+            const reorderList = [];
 
-          // list/{userId} — semua pesan antara saya dan user ini
-          fetch(`<?= site_url() ?>erp/chat/list/${userId}`)
-            .then(r => r.json())
-            .then(items => {
-              // Hitung pesan dari lawan bicara yang belum dibaca (read_by tidak mengandung id saya)
-              const myId = String(currentUserId);
-              const unread = items.filter(m =>
-                String(m.user_id) !== myId &&
-                m.yeeted_at == null &&
-                !(m.read_by || '').split(',').filter(Boolean).includes(myId)
-              ).length;
+            userEls.forEach(el => {
+              const userId  = el.getAttribute('data-userid');
+              const badge   = el.querySelector('.unread-count');
+              const preview = el.querySelector('.last-message');
+              const g = unreadMap[String(userId)];
+              const unread = g ? (g.unread || 0) : 0;
 
               if (badge) {
                 if (unread > 0) {
@@ -1102,9 +1098,8 @@ if ($usession) {
                 }
               }
 
-              if (preview && items.length > 0) {
-                const last = items[items.length - 1];
-                const msg = last.message ?? '';
+              if (preview && g && g.message) {
+                const msg = g.message ?? '';
                 preview.innerText = msg.length > 32 ? msg.slice(0,32)+'...' : msg;
               }
 
@@ -1118,21 +1113,18 @@ if ($usession) {
                 playNotifSound();
               }
               if (unread === 0) delete notifiedUsers[userId];
+            });
 
-              pending--;
-              if (pending === 0) {
-                reorderList.sort((a,b) => b.unread - a.unread);
-                reorderList.forEach(item => chatUserList.prepend(item.element));
-                floatingTotalUnread.innerText = total > 0 ? total : '';
-                const btn = document.getElementById('chat-toggle-btn');
-                if (btn) {
-                  if (total > 0) btn.classList.add('has-unread');
-                  else btn.classList.remove('has-unread');
-                }
-              }
-            })
-            .catch(() => { pending--; });
-        });
+            reorderList.sort((a,b) => b.unread - a.unread);
+            reorderList.forEach(item => chatUserList.prepend(item.element));
+            floatingTotalUnread.innerText = total > 0 ? total : '';
+            const btn = document.getElementById('chat-toggle-btn');
+            if (btn) {
+              if (total > 0) btn.classList.add('has-unread');
+              else btn.classList.remove('has-unread');
+            }
+          })
+          .catch(err => console.error('refreshUnread error:', err));
       }
 
       refreshUnread();

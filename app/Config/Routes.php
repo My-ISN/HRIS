@@ -28,6 +28,10 @@ if (file_exists(SYSTEMPATH . 'Config/Routes.php')) {
 	require SYSTEMPATH . 'Config/Routes.php';
 }
 
+
+$routes->post('erp/rentals/delete-deposit/(:num)', 'RentalController::delete_deposit/$1', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->post('erp/rentals/update-partial-payment/(:num)', 'RentalController::update_partial_payment/$1', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+
 /**
  * --------------------------------------------------------------------
  * Router Setup

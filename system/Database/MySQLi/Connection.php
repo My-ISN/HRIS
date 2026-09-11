@@ -171,69 +171,56 @@ class Connection extends BaseConnection
 			}
 		}
 
-		$maxRetries = 3;
-		$lastException = null;
-
-		for ($attempt = 1; $attempt <= $maxRetries; $attempt++)
+		try
 		{
-			try
+			if ($this->mysqli->real_connect($hostname, $this->username, $this->password,
+				$this->database, $port, $socket, $clientFlags)
+			)
 			{
-				if ($this->mysqli->real_connect($hostname, $this->username, $this->password,
-					$this->database, $port, $socket, $clientFlags)
+				// Prior to version 5.7.3, MySQL silently downgrades to an unencrypted connection if SSL setup fails
+				if (($clientFlags & MYSQLI_CLIENT_SSL) && version_compare($this->mysqli->client_info, 'mysqlnd 5.7.3', '<=')
+					&& empty($this->mysqli->query("SHOW STATUS LIKE 'ssl_cipher'")
+										  ->fetch_object()->Value)
 				)
 				{
-					// Prior to version 5.7.3, MySQL silently downgrades to an unencrypted connection if SSL setup fails
-					if (($clientFlags & MYSQLI_CLIENT_SSL) && version_compare($this->mysqli->client_info, 'mysqlnd 5.7.3', '<=')
-						&& empty($this->mysqli->query("SHOW STATUS LIKE 'ssl_cipher'")
-											  ->fetch_object()->Value)
-					)
+					$this->mysqli->close();
+					$message = 'MySQLi was configured for an SSL connection, but got an unencrypted connection instead!';
+					log_message('error', $message);
+
+					if ($this->DBDebug)
 					{
-						$this->mysqli->close();
-						$message = 'MySQLi was configured for an SSL connection, but got an unencrypted connection instead!';
-						log_message('error', $message);
-
-						if ($this->DBDebug)
-						{
-							throw new DatabaseException($message);
-						}
-
-						return false;
+						throw new DatabaseException($message);
 					}
 
-					if (! $this->mysqli->set_charset($this->charset))
-					{
-						log_message('error',
-							"Database: Unable to set the configured connection charset ('{$this->charset}').");
-						$this->mysqli->close();
-
-						if ($this->DBDebug)
-						{
-							throw new DatabaseException('Unable to set client connection character set: ' . $this->charset);
-						}
-
-						return false;
-					}
-
-					return $this->mysqli;
+					return false;
 				}
-			}
-			catch (Throwable $e)
-			{
-				$lastException = $e;
-				if ($attempt < $maxRetries)
+
+				if (! $this->mysqli->set_charset($this->charset))
 				{
-					usleep(75000); // 75ms backoff retry
-					continue;
+					log_message('error',
+						"Database: Unable to set the configured connection charset ('{$this->charset}').");
+					$this->mysqli->close();
+
+					if ($this->DBDebug)
+					{
+						throw new DatabaseException('Unable to set client connection character set: ' . $this->charset);
+					}
+
+					return false;
 				}
 
-				// Clean sensitive information from errors.
-				$msg = $e->getMessage();
-
-				$msg = str_replace($this->username, '****', $msg);
-				$msg = str_replace($this->password, '****', $msg);
-
-				throw new DatabaseException($msg, $e->getCode(), $e);
+				return $this->mysqli;
 			}
+		}
+		catch (Throwable $e)
+		{
+			// Clean sensitive information from errors.
+			$msg = $e->getMessage();
+
+			$msg = str_replace($this->username, '****', $msg);
+			$msg = str_replace($this->password, '****', $msg);
+
+			throw new DatabaseException($msg, $e->getCode(), $e);
 		}
 
 		return false;

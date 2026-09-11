@@ -98,6 +98,19 @@ if (!function_exists('renderDepositBadge')) {
     }
 }
 
+if (!function_exists('renderPaymentStatusIcon')) {
+    function renderPaymentStatusIcon($bayar, $sisa = null) {
+        if ($bayar === 'sudah') {
+            return '<span class="status-box sb-success" title="Lunas"><i class="feather icon-check-circle"></i></span>';
+        } elseif ($bayar === 'sebagian') {
+            $title = $sisa !== null ? 'Sebagian (Kurang Rp ' . number_format($sisa, 0, ',', '.') . ')' : 'Sebagian';
+            return '<span class="status-box" style="background:#fff7ed;color:#ea580c;border-color:#fed7aa;" title="' . $title . '"><i class="feather icon-percent"></i></span>';
+        } else {
+            return '<span class="status-box sb-warning" title="Belum Bayar"><i class="feather icon-clock"></i></span>';
+        }
+    }
+}
+
 // Get date range & search parameters
 $request = \Config\Services::request();
 $start_date = isset($start_date) ? $start_date : $request->getGet('start_date');
@@ -295,8 +308,7 @@ if ($_uinf['user_type'] == 'customer') {
 // ── Total Akumulasi Deposit Client (Laptop Belum Dikembalikan) ──────────────
 $db_dep = \Config\Database::connect();
 $dep_q = $db_dep->table('ci_rentals')
-    ->where('status !=', 'completed')
-    ->where('status !=', 'selesai');
+    ->where('status', 'new');
 
 if ($_uinf['user_type'] === 'customer') {
     $dep_q->where('renter_id', $usession['sup_user_id']);
@@ -319,7 +331,6 @@ if (!empty($search_client)) {
 
 $unreturned_rentals_list = $dep_q->get()->getResultArray();
 
-$total_unreturned_deposit      = 0;
 $deposit_pribadi_unreturned    = 0;
 $deposit_perusahaan_unreturned = 0;
 $count_unreturned_clients      = 0;
@@ -329,13 +340,11 @@ foreach ($unreturned_rentals_list as $ur) {
     if (($ur['status_deposit'] ?? 'belum') === 'sudah') {
         continue;
     }
-    $has_dep = isset($ur['jumlah_deposit']) && is_numeric($ur['jumlah_deposit']);
-    $dep_val = $has_dep ? (float)$ur['jumlah_deposit'] : 700000;
+    // SUM langsung dari kolom jumlah_deposit (tanpa fallback 700rb lagi)
+    $dep_val = isset($ur['jumlah_deposit']) ? (float)$ur['jumlah_deposit'] : 0;
 
     if ($dep_val > 0) {
-        $total_unreturned_deposit += $dep_val;
         $count_unreturned_clients++;
-
         if (($ur['jenis_sewa'] ?? 'pribadi') === 'perusahaan') {
             $deposit_perusahaan_unreturned += $dep_val;
         } else {
@@ -344,6 +353,22 @@ foreach ($unreturned_rentals_list as $ur) {
     }
     $count_unreturned_units += max(1, (int)($ur['total_laptop'] ?? 1));
 }
+
+// Total = SUM murni dari jumlah_deposit (ci_rentals), untuk rental aktif/belum kembali
+$auto_total_deposit = $deposit_pribadi_unreturned + $deposit_perusahaan_unreturned;
+
+// ── Override manual (khusus Super Admin) ───────────────────────
+$depositOverridePath = FCPATH . '../../bot/deposit_override.json';
+$deposit_override_active = false;
+$deposit_override_value  = 0;
+if (file_exists($depositOverridePath)) {
+    $ov = json_decode(file_get_contents($depositOverridePath), true);
+    if (!empty($ov['active'])) {
+        $deposit_override_active = true;
+        $deposit_override_value  = (float)($ov['value'] ?? 0);
+    }
+}
+$total_unreturned_deposit = $deposit_override_active ? $deposit_override_value : $auto_total_deposit;
 
 $active = $confirmed;
 $pending_client = $pending;
@@ -510,7 +535,14 @@ $grouped_completed = groupRentalsByClient($rentals_completed, $UsersModel);
       <div class="card-body p-3 d-flex flex-column justify-content-between">
         <div>
           <div class="d-flex align-items-center justify-content-between mb-2">
-            <span class="text-muted font-weight-bold" style="font-size: 11px; text-transform: uppercase; letter-spacing: 0.5px;">Total Deposit (Aktif)</span>
+            <span class="text-muted font-weight-bold" style="font-size: 11px; text-transform: uppercase; letter-spacing: 0.5px;">
+              Total Deposit (Aktif)
+              <?php if ($_isComp): ?>
+              <a href="#" onclick="openDepositOverrideModal(<?= (int)$auto_total_deposit ?>, <?= $deposit_override_active ? 'true' : 'false' ?>, <?= (int)$deposit_override_value ?>); return false;" title="Sesuaikan Manual" style="color:#94a3b8;margin-left:4px;">
+                <i class="fas fa-pen" style="font-size:9px;"></i>
+              </a>
+              <?php endif; ?>
+            </span>
             <div style="width: 34px; height: 34px; border-radius: 8px; background: #eff6ff; border: 1px solid #dbeafe; display: flex; align-items: center; justify-content: center; color: #2563eb; font-size: 14px;">
               <i class="fas fa-shield-alt"></i>
             </div>
@@ -1007,11 +1039,11 @@ $grouped_completed = groupRentalsByClient($rentals_completed, $UsersModel);
               <table id="table_tab_new" class="table table-striped table-bordered" style="width:100%">
                  <thead>
                   <tr>
+                    <th style="width:40px;">No.</th>
                     <th>Customer</th>
                     <th>Sisa Waktu</th>
                     <th>Harga</th>
                     <th>Kurir/Barcode</th>
-                    <th>Status</th>
                     <th>Aksi</th>
                   </tr>
                 </thead>
@@ -1019,6 +1051,7 @@ $grouped_completed = groupRentalsByClient($rentals_completed, $UsersModel);
 
             <?php
             $db_rl = \Config\Database::connect();
+            $no_new = 1;
             foreach ($grouped_new as $client_key => $group):
               if (count($group) === 1):
                 $r = $group[0]['rental'];
@@ -1089,6 +1122,7 @@ $grouped_completed = groupRentalsByClient($rentals_completed, $UsersModel);
                 $jenisIcon  = $jenis === 'perusahaan' ? 'fa-building' : 'fa-user';
             ?>
             <tr style="vertical-align:middle;">
+              <td><?= $no_new++; ?></td>
               <!-- ── Customer Cell ── -->
               <td style="min-width:230px;padding:10px 12px;">
                 <div class="d-flex align-items-center" style="gap:11px;">
@@ -1128,6 +1162,13 @@ $grouped_completed = groupRentalsByClient($rentals_completed, $UsersModel);
                 <div style="font-weight:700;font-size:12px;">Rp <?= number_format($total_harga_r, 0, ',', '.') ?></div>
                 <div style="font-size:10px;color:#999;margin-top:2px;"><?= $lama_sewa_r ?> hari</div>
                 <?php
+                  $dibayar_r = (float)($r['jumlah_dibayar'] ?? 0);
+                  $sisa_r = max(0, $total_harga_r - $dibayar_r);
+                  if (($r['status_pembayaran'] ?? 'belum') === 'sebagian' && $sisa_r > 0):
+                ?>
+                <div style="font-size:10px;color:#ea580c;font-weight:700;margin-top:2px;">Kurang: Rp <?= number_format($sisa_r, 0, ',', '.') ?></div>
+                <?php endif; ?>
+                <?php
                   $has_dep_r = isset($r['jumlah_deposit']) && is_numeric($r['jumlah_deposit']);
                   $dep_val_r = $has_dep_r ? (float)$r['jumlah_deposit'] : 700000;
                   $dep_sts_r = $r['status_deposit'] ?? 'belum';
@@ -1162,7 +1203,7 @@ $grouped_completed = groupRentalsByClient($rentals_completed, $UsersModel);
                   <?php if ($bayar === 'sudah'): ?>
                     <span class="status-box sb-success" title="Lunas"><i class="feather icon-check-circle"></i></span>
                   <?php else: ?>
-                    <span class="status-box sb-warning" title="Belum Bayar"><i class="feather icon-clock"></i></span>
+                    <?= ($bayar === 'sebagian') ? '<span class="status-box" style="background:#fff7ed;color:#ea580c;border-color:#fed7aa;" title="Sebagian"><i class="feather icon-percent"></i></span>' : '<span class="status-box sb-warning" title="Belum Bayar"><i class="feather icon-clock"></i></span>' ?>
                   <?php endif; ?>
                   <?php if ($approve === 'approved' || $approve === 'disetujui'): ?>
                     <span class="status-box sb-primary" title="Disetujui"><i class="feather icon-user-check"></i></span>
@@ -1181,9 +1222,7 @@ $grouped_completed = groupRentalsByClient($rentals_completed, $UsersModel);
                     </button>
                   <?php endif; ?>
                 </div>
-              </td>
-              <td style="min-width:100px;">
-                <div class="d-flex" style="gap:4px;">
+                <div class="d-flex mt-1" style="gap:4px;">
                   <a href="<?= site_url('erp/rentals/detail/' . $r['rental_id']) ?>"
                      style="width:32px;height:32px;border-radius:8px;background:#eff6ff;color:#2563eb;display:inline-flex;align-items:center;justify-content:center;border:1px solid #bfdbfe;" title="Detail">
                     <i class="fas fa-eye"></i>
@@ -1274,6 +1313,7 @@ $grouped_completed = groupRentalsByClient($rentals_completed, $UsersModel);
               $jenisIcon  = $jenis === 'perusahaan' ? 'fa-building' : 'fa-user';
             ?>
             <tr class="group-row" style="vertical-align:middle; background-color: #faf5ff;">
+              <td><?= $no_new++; ?></td>
               <!-- ── Customer Cell (Group) ── -->
               <td style="min-width:230px;padding:10px 12px;">
                 <div class="d-flex align-items-center" style="gap:11px;">
@@ -1399,10 +1439,15 @@ $grouped_completed = groupRentalsByClient($rentals_completed, $UsersModel);
                       $has_u_dep = isset($r_g['jumlah_deposit']) && is_numeric($r_g['jumlah_deposit']);
                       $g_dep_unit = $has_u_dep ? (float)$r_g['jumlah_deposit'] : 700000;
                       $g_dep_sts  = $r_g['status_deposit'] ?? 'belum';
+                      $g_dibayar = (float)($r_g['jumlah_dibayar'] ?? 0);
+                      $g_sisa = max(0, $item_price - $g_dibayar);
                     ?>
                       <div class="group-item-row" style="flex-direction: column; align-items: flex-start; justify-content: center; line-height: 1.3;">
                         <div style="font-weight:700;font-size:12px;color:#333;">Rp <?= number_format($item_price, 0, ',', '.') ?></div>
                         <div style="font-size:10px;color:#999;margin-top:2px;"><?= $lama_sewa_g ?> hari</div>
+                        <?php if (($r_g['status_pembayaran'] ?? 'belum') === 'sebagian' && $g_sisa > 0): ?>
+                        <div style="font-size:10px;color:#ea580c;font-weight:700;margin-top:2px;">Kurang: Rp <?= number_format($g_sisa, 0, ',', '.') ?></div>
+                        <?php endif; ?>
                         <div style="margin-top:2px;">
                           <?= renderDepositBadge($g_dep_unit, $g_dep_sts, 9, '1px 5px') ?>
                         </div>
@@ -1475,6 +1520,8 @@ $grouped_completed = groupRentalsByClient($rentals_completed, $UsersModel);
 
                     <?php if ($bayar_first === 'sudah'): ?>
                       <span class="status-box sb-success" title="Lunas" style="padding:2px 4px;font-size:9px;"><i class="feather icon-check-circle" style="font-size:10px;"></i></span>
+                    <?php elseif ($bayar_first === 'sebagian'): ?>
+                      <span class="status-box" style="background:#fff7ed;color:#ea580c;border-color:#fed7aa;padding:2px 4px;font-size:9px;" title="Sebagian"><i class="feather icon-percent" style="font-size:10px;"></i></span>
                     <?php else: ?>
                       <span class="status-box sb-warning" title="Belum Bayar" style="padding:2px 4px;font-size:9px;"><i class="feather icon-clock" style="font-size:10px;"></i></span>
                     <?php endif; ?>
@@ -1515,57 +1562,41 @@ $grouped_completed = groupRentalsByClient($rentals_completed, $UsersModel);
                           $item_price = (int)$r_g['harga_harian'] * max(1, (int)$r_g['lama_sewa']);
                       }
                     ?>
-                      <div class="group-item-row" style="gap:6px; justify-content: flex-start;">
-                        <?php if ($bayar === 'sudah'): ?>
-                          <span class="status-box sb-success" title="Lunas"><i class="feather icon-check-circle"></i></span>
-                        <?php else: ?>
-                          <span class="status-box sb-warning" title="Belum Bayar"><i class="feather icon-clock"></i></span>
-                        <?php endif; ?>
-                        <?php if ($approve === 'approved' || $approve === 'disetujui'): ?>
-                          <span class="status-box sb-primary" title="Disetujui"><i class="feather icon-user-check"></i></span>
-                        <?php endif; ?>
-                        <?php if ($bayar === 'belum'): ?>
-                          <button class="btn-flip-pay"
-                            data-rental-id="<?= $r_g['rental_id'] ?>"
-                            data-invoice="<?= esc($r_g['invoice_number'] ?? '') ?>"
-                            data-nama="<?= esc($client_key) ?>"
-                            data-whatsapp="<?= esc($r_g['whatsapp'] ?? '') ?>"
-                            data-total="<?= $item_price ?>"
-                            data-renter-id="<?= $r_g['renter_id'] ?? '' ?>"
-                            title="Transfer via Flip"
-                            onclick="openFlipModal(this)">
-                            <i class="feather icon-credit-card" style="font-size:16px;"></i>
+                      <div class="group-item-row" style="gap:8px; justify-content: space-between; align-items:center;">
+                        <div class="d-flex align-items-center" style="gap:6px;">
+                          <?php if ($bayar === 'sudah'): ?>
+                            <span class="status-box sb-success" title="Lunas"><i class="feather icon-check-circle"></i></span>
+                          <?php else: ?>
+                            <?= ($bayar === 'sebagian') ? '<span class="status-box" style="background:#fff7ed;color:#ea580c;border-color:#fed7aa;" title="Sebagian"><i class="feather icon-percent"></i></span>' : '<span class="status-box sb-warning" title="Belum Bayar"><i class="feather icon-clock"></i></span>' ?>
+                          <?php endif; ?>
+                          <?php if ($approve === 'approved' || $approve === 'disetujui'): ?>
+                            <span class="status-box sb-primary" title="Disetujui"><i class="feather icon-user-check"></i></span>
+                          <?php endif; ?>
+                          <?php if ($bayar === 'belum'): ?>
+                            <button class="btn-flip-pay"
+                              data-rental-id="<?= $r_g['rental_id'] ?>"
+                              data-invoice="<?= esc($r_g['invoice_number'] ?? '') ?>"
+                              data-nama="<?= esc($client_key) ?>"
+                              data-whatsapp="<?= esc($r_g['whatsapp'] ?? '') ?>"
+                              data-total="<?= $item_price ?>"
+                              data-renter-id="<?= $r_g['renter_id'] ?? '' ?>"
+                              title="Transfer via Flip"
+                              onclick="openFlipModal(this)">
+                              <i class="feather icon-credit-card" style="font-size:16px;"></i>
+                            </button>
+                          <?php endif; ?>
+                        </div>
+                        <div class="d-flex align-items-center" style="gap:4px;">
+                          <a href="<?= site_url('erp/rentals/detail/' . $r_g['rental_id']) ?>"
+                             style="width:32px;height:32px;border-radius:8px;background:#eff6ff;color:#2563eb;display:inline-flex;align-items:center;justify-content:center;border:1px solid #bfdbfe;" title="Detail">
+                            <i class="fas fa-eye"></i>
+                          </a>
+                          <?php if ($_canDel): ?>
+                          <button class="delete-rental btn btn-sm btn-light-danger" style="height:32px; width:32px; padding:0; display:inline-flex; align-items:center; justify-content:center;" data-id="<?= $r_g['rental_id'] ?>" title="Hapus">
+                            <i class="fas fa-trash-alt"></i>
                           </button>
-                        <?php endif; ?>
-                      </div>
-                    <?php endforeach; ?>
-                  </div>
-                </div>
-              </td>
-              <!-- ── Aksi Cell (Group) ── -->
-              <td style="min-width:100px;">
-                <!-- Collapsed Info -->
-                <div class="collapsed-info">
-                  <button class="btn btn-xs btn-light-primary" style="font-size:10px;padding:3px 6px;border-radius:4px;font-weight:700;" onclick="$(this).closest('tr').toggleClass('expanded'); $(this).closest('tr').find('.toggle-group-btn i').toggleClass('fa-chevron-down fa-chevron-up'); event.stopPropagation();">
-                    <i class="fas fa-chevron-down mr-1" style="font-size:9px;"></i> Lihat (<?= count($group) ?>)
-                  </button>
-                </div>
-                <!-- Expanded Info -->
-                <div class="expanded-info">
-                  <div class="d-flex flex-column">
-                    <?php foreach ($group as $idx => $item):
-                      $r_g = $item['rental'];
-                    ?>
-                      <div class="group-item-row" style="gap:4px; justify-content: flex-start;">
-                        <a href="<?= site_url('erp/rentals/detail/' . $r_g['rental_id']) ?>"
-                           style="width:32px;height:32px;border-radius:8px;background:#eff6ff;color:#2563eb;display:inline-flex;align-items:center;justify-content:center;border:1px solid #bfdbfe;" title="Detail">
-                          <i class="fas fa-eye"></i>
-                        </a>
-                        <?php if ($_canDel): ?>
-                        <button class="delete-rental btn btn-sm btn-light-danger" style="height:32px; width:32px; padding:0; display:inline-flex; align-items:center; justify-content:center;" data-id="<?= $r_g['rental_id'] ?>" title="Hapus">
-                          <i class="fas fa-trash-alt"></i>
-                        </button>
-                        <?php endif; ?>
+                          <?php endif; ?>
+                        </div>
                       </div>
                     <?php endforeach; ?>
                   </div>
@@ -1575,7 +1606,7 @@ $grouped_completed = groupRentalsByClient($rentals_completed, $UsersModel);
             <?php endif;
             endforeach; ?>
                   <?php if (empty($rentals)): ?>
-                  <tr><td colspan="4" class="text-center text-muted py-4">
+                  <tr><td colspan="6" class="text-center text-muted py-4">
                     <i class="fas fa-inbox fa-2x mb-2 d-block" style="opacity:.3"></i>
                     Tidak ada data New Client
                   </td></tr>
@@ -1593,16 +1624,16 @@ $grouped_completed = groupRentalsByClient($rentals_completed, $UsersModel);
               <table id="table_tab-pending" class="table table-striped table-bordered" style="width:100%">
                 <thead>
                   <tr>
+                    <th style="width:40px;">No.</th>
                     <th>Customer</th>
                     <th>Sisa Waktu</th>
                     <th>Harga</th>
                     <th>Kurir/Barcode</th>
-                    <th>Status</th>
                     <th>Aksi</th>
                   </tr>
                 </thead>
                 <tbody>
-            <?php foreach ($grouped_pending as $client_key => $group):
+            <?php $no_pending = 1; foreach ($grouped_pending as $client_key => $group):
               if (count($group) === 1):
                 $r = $group[0]['rental'];
                 $cname = $group[0]['client_name'];
@@ -1649,6 +1680,7 @@ $grouped_completed = groupRentalsByClient($rentals_completed, $UsersModel);
                 $jenis_x   = $r['jenis_sewa'] ?? 'pribadi';
             ?>
             <tr style="vertical-align:middle;">
+              <td><?= $no_pending++; ?></td>
               <td style="min-width:200px;padding:8px 12px;">
                 <div class="d-flex align-items-center" style="gap:10px;">
                   <div style="position:relative;flex-shrink:0;">
@@ -1703,7 +1735,7 @@ $grouped_completed = groupRentalsByClient($rentals_completed, $UsersModel);
               </td>
               <td style="min-width:90px;">
                 <div>
-                  <?php if ($bayar_x === 'belum'): ?>
+                  <?php if ($bayar_x === 'belum' || $bayar_x === 'sebagian'): ?>
                   <button class="btn-flip-pay"
                     data-rental-id="<?= $r['rental_id'] ?>"
                     data-invoice="<?= esc($r['invoice_number'] ?? '') ?>"
@@ -1715,13 +1747,14 @@ $grouped_completed = groupRentalsByClient($rentals_completed, $UsersModel);
                     onclick="openFlipModal(this)">
                     <i class="feather icon-credit-card" style="font-size:16px;"></i>
                   </button>
+                  <?php if ($bayar_x === 'sebagian'): ?>
+                    <span class="status-box" style="background:#fff7ed;color:#ea580c;border-color:#fed7aa;margin-left:4px;" title="Sebagian"><i class="feather icon-percent"></i></span>
+                  <?php endif; ?>
                   <?php else: ?>
                     <span class="status-box sb-success" title="Lunas"><i class="feather icon-check-circle"></i></span>
                   <?php endif; ?>
                 </div>
-              </td>
-              <td style="min-width:80px;">
-                <div class="d-flex" style="gap:4px;">
+                <div class="d-flex mt-1" style="gap:4px;">
                   <a href="<?= site_url('erp/rentals/detail/'.$r['rental_id']) ?>"
                      style="width:30px;height:30px;border-radius:7px;background:#eff6ff;color:#2563eb;display:inline-flex;align-items:center;justify-content:center;border:1px solid #bfdbfe;" title="Detail">
                     <i class="fas fa-eye"></i>
@@ -1793,6 +1826,7 @@ $grouped_completed = groupRentalsByClient($rentals_completed, $UsersModel);
               $jenisIcon  = $jenis === 'perusahaan' ? 'fa-building' : 'fa-user';
             ?>
             <tr class="group-row" style="vertical-align:middle; background-color: #faf5ff;">
+              <td><?= $no_pending++; ?></td>
               <!-- ── Customer Cell (Group) ── -->
               <td style="min-width:200px;padding:8px 12px;">
                 <div class="d-flex align-items-center" style="gap:10px;">
@@ -1917,10 +1951,15 @@ $grouped_completed = groupRentalsByClient($rentals_completed, $UsersModel);
                       $has_up_dep = isset($r_g['jumlah_deposit']) && is_numeric($r_g['jumlah_deposit']);
                       $g_dep_unit_p = $has_up_dep ? (float)$r_g['jumlah_deposit'] : 700000;
                       $g_dep_sts_p  = $r_g['status_deposit'] ?? 'belum';
+                      $g_dibayar_p = (float)($r_g['jumlah_dibayar'] ?? 0);
+                      $g_sisa_p = max(0, $item_price - $g_dibayar_p);
                     ?>
                       <div class="group-item-row" style="flex-direction: column; align-items: flex-start; justify-content: center; line-height: 1.3;">
                         <div style="font-weight:700;font-size:12px;color:#333;">Rp <?= number_format($item_price, 0, ',', '.') ?></div>
                         <div style="font-size:10px;color:#999;margin-top:2px;"><?= $lama_sewa_g ?> hari</div>
+                        <?php if (($r_g['status_pembayaran'] ?? 'belum') === 'sebagian' && $g_sisa_p > 0): ?>
+                        <div style="font-size:10px;color:#ea580c;font-weight:700;margin-top:2px;">Kurang: Rp <?= number_format($g_sisa_p, 0, ',', '.') ?></div>
+                        <?php endif; ?>
                         <div style="margin-top:2px;">
                           <?= renderDepositBadge($g_dep_unit_p, $g_dep_sts_p, 9, '1px 5px') ?>
                         </div>
@@ -1992,6 +2031,8 @@ $grouped_completed = groupRentalsByClient($rentals_completed, $UsersModel);
 
                     <?php if ($bayar_first === 'sudah'): ?>
                       <span class="status-box sb-success" title="Lunas" style="padding:2px 4px;font-size:9px;"><i class="feather icon-check-circle" style="font-size:10px;"></i></span>
+                    <?php elseif ($bayar_first === 'sebagian'): ?>
+                      <span class="status-box" style="background:#fff7ed;color:#ea580c;border-color:#fed7aa;padding:2px 4px;font-size:9px;" title="Sebagian"><i class="feather icon-percent" style="font-size:10px;"></i></span>
                     <?php else: ?>
                       <span class="status-box sb-warning" title="Belum Bayar" style="padding:2px 4px;font-size:9px;"><i class="feather icon-clock" style="font-size:10px;"></i></span>
                     <?php endif; ?>
@@ -2028,54 +2069,38 @@ $grouped_completed = groupRentalsByClient($rentals_completed, $UsersModel);
                           $item_price = (int)$r_g['harga_harian'] * max(1, (int)$r_g['lama_sewa']);
                       }
                     ?>
-                      <div class="group-item-row" style="gap:6px; justify-content: flex-start;">
-                        <?php if ($bayar === 'sudah'): ?>
-                          <span class="status-box sb-success" title="Lunas"><i class="feather icon-check-circle"></i></span>
-                        <?php else: ?>
-                          <span class="status-box sb-warning" title="Belum Bayar"><i class="feather icon-clock"></i></span>
-                        <?php endif; ?>
-                        <?php if ($bayar === 'belum'): ?>
-                          <button class="btn-flip-pay"
-                            data-rental-id="<?= $r_g['rental_id'] ?>"
-                            data-invoice="<?= esc($r_g['invoice_number'] ?? '') ?>"
-                            data-nama="<?= esc($client_key) ?>"
-                            data-whatsapp="<?= esc($r_g['whatsapp'] ?? '') ?>"
-                            data-total="<?= $item_price ?>"
-                            data-renter-id="<?= $r_g['renter_id'] ?? '' ?>"
-                            title="Transfer via Flip"
-                            onclick="openFlipModal(this)">
-                            <i class="feather icon-credit-card" style="font-size:16px;"></i>
+                      <div class="group-item-row" style="gap:8px; justify-content: space-between; align-items:center;">
+                        <div class="d-flex align-items-center" style="gap:6px;">
+                          <?php if ($bayar === 'sudah'): ?>
+                            <span class="status-box sb-success" title="Lunas"><i class="feather icon-check-circle"></i></span>
+                          <?php else: ?>
+                            <?= ($bayar === 'sebagian') ? '<span class="status-box" style="background:#fff7ed;color:#ea580c;border-color:#fed7aa;" title="Sebagian"><i class="feather icon-percent"></i></span>' : '<span class="status-box sb-warning" title="Belum Bayar"><i class="feather icon-clock"></i></span>' ?>
+                          <?php endif; ?>
+                          <?php if ($bayar === 'belum'): ?>
+                            <button class="btn-flip-pay"
+                              data-rental-id="<?= $r_g['rental_id'] ?>"
+                              data-invoice="<?= esc($r_g['invoice_number'] ?? '') ?>"
+                              data-nama="<?= esc($client_key) ?>"
+                              data-whatsapp="<?= esc($r_g['whatsapp'] ?? '') ?>"
+                              data-total="<?= $item_price ?>"
+                              data-renter-id="<?= $r_g['renter_id'] ?? '' ?>"
+                              title="Transfer via Flip"
+                              onclick="openFlipModal(this)">
+                              <i class="feather icon-credit-card" style="font-size:16px;"></i>
+                            </button>
+                          <?php endif; ?>
+                        </div>
+                        <div class="d-flex align-items-center" style="gap:4px;">
+                          <a href="<?= site_url('erp/rentals/detail/' . $r_g['rental_id']) ?>"
+                             style="width:32px;height:32px;border-radius:8px;background:#eff6ff;color:#2563eb;display:inline-flex;align-items:center;justify-content:center;border:1px solid #bfdbfe;" title="Detail">
+                            <i class="fas fa-eye"></i>
+                          </a>
+                          <?php if ($_canDel): ?>
+                          <button class="delete-rental btn btn-sm btn-light-danger" style="height:32px; width:32px; padding:0; display:inline-flex; align-items:center; justify-content:center;" data-id="<?= $r_g['rental_id'] ?>" title="Hapus">
+                            <i class="fas fa-trash-alt"></i>
                           </button>
-                        <?php endif; ?>
-                      </div>
-                    <?php endforeach; ?>
-                  </div>
-                </div>
-              </td>
-              <!-- ── Aksi Cell (Group) ── -->
-              <td style="min-width:80px;">
-                <!-- Collapsed Info -->
-                <div class="collapsed-info">
-                  <button class="btn btn-xs btn-light-primary" style="font-size:10px;padding:3px 6px;border-radius:4px;font-weight:700;" onclick="$(this).closest('tr').toggleClass('expanded'); $(this).closest('tr').find('.toggle-group-btn i').toggleClass('fa-chevron-down fa-chevron-up'); event.stopPropagation();">
-                    <i class="fas fa-chevron-down mr-1" style="font-size:9px;"></i> Lihat (<?= count($group) ?>)
-                  </button>
-                </div>
-                <!-- Expanded Info -->
-                <div class="expanded-info">
-                  <div class="d-flex flex-column">
-                    <?php foreach ($group as $idx => $item):
-                      $r_g = $item['rental'];
-                    ?>
-                      <div class="group-item-row" style="gap:4px; justify-content: flex-start;">
-                        <a href="<?= site_url('erp/rentals/detail/' . $r_g['rental_id']) ?>"
-                           style="width:32px;height:32px;border-radius:8px;background:#eff6ff;color:#2563eb;display:inline-flex;align-items:center;justify-content:center;border:1px solid #bfdbfe;" title="Detail">
-                          <i class="fas fa-eye"></i>
-                        </a>
-                        <?php if ($_canDel): ?>
-                        <button class="delete-rental btn btn-sm btn-light-danger" style="height:32px; width:32px; padding:0; display:inline-flex; align-items:center; justify-content:center;" data-id="<?= $r_g['rental_id'] ?>" title="Hapus">
-                          <i class="fas fa-trash-alt"></i>
-                        </button>
-                        <?php endif; ?>
+                          <?php endif; ?>
+                        </div>
                       </div>
                     <?php endforeach; ?>
                   </div>
@@ -2096,17 +2121,17 @@ $grouped_completed = groupRentalsByClient($rentals_completed, $UsersModel);
               <table id="table_tab-masalah" class="table table-striped table-bordered" style="width:100%">
                 <thead>
                   <tr>
+                    <th style="width:40px;">No.</th>
                     <th>Customer</th>
                     <th>Sisa Waktu</th>
                     <th>Harga</th>
                     <th>Kurir/Barcode</th>
-                    <th>Status</th>
                     <th>Aksi</th>
                   </tr>
                 </thead>
                 <tbody>
 
-            <?php foreach ($grouped_masalah as $client_key => $group):
+            <?php $no_masalah = 1; foreach ($grouped_masalah as $client_key => $group):
               if (count($group) === 1):
                 $r = $group[0]['rental'];
                 $client_name = $group[0]['client_name'];
@@ -2154,6 +2179,7 @@ $grouped_completed = groupRentalsByClient($rentals_completed, $UsersModel);
                 $avatar  = !empty($fileName) ? site_url('uploads/rentals/' . $fileName) : $placeholder;
             ?>
             <tr style="vertical-align:middle;">
+              <td><?= $no_masalah++; ?></td>
               <td style="min-width:220px;">
                 <div class="d-flex align-items-center" style="gap:10px;">
                   <div style="position:relative;flex-shrink:0;">
@@ -2209,7 +2235,7 @@ $grouped_completed = groupRentalsByClient($rentals_completed, $UsersModel);
                 <?php if ($bayar === 'sudah'): ?>
                   <span class="status-box sb-success" title="Lunas"><i class="feather icon-check-circle"></i></span>
                 <?php else: ?>
-                  <span class="status-box sb-warning" title="Belum Bayar"><i class="feather icon-clock"></i></span>
+                  <?= ($bayar === 'sebagian') ? '<span class="status-box" style="background:#fff7ed;color:#ea580c;border-color:#fed7aa;" title="Sebagian"><i class="feather icon-percent"></i></span>' : '<span class="status-box sb-warning" title="Belum Bayar"><i class="feather icon-clock"></i></span>' ?>
                   <?php if ($bayar === 'belum'): ?>
                   <button class="btn-flip-pay"
                     data-rental-id="<?= $r['rental_id'] ?>"
@@ -2227,9 +2253,7 @@ $grouped_completed = groupRentalsByClient($rentals_completed, $UsersModel);
                 <?php if ($approve === 'approved' || $approve === 'disetujui'): ?>
                   <span class="status-box sb-primary" title="Disetujui"><i class="feather icon-user-check"></i></span>
                 <?php endif; ?>
-              </td>
-              <td style="min-width:100px;">
-                <div class="d-flex" style="gap:4px;">
+                <div class="d-flex mt-1" style="gap:4px;">
                   <a href="<?= site_url('erp/rentals/detail/' . $r['rental_id']) ?>"
                      style="width:32px;height:32px;border-radius:8px;background:#eff6ff;color:#2563eb;display:inline-flex;align-items:center;justify-content:center;border:1px solid #bfdbfe;" title="Detail">
                     <i class="fas fa-eye"></i>
@@ -2301,6 +2325,7 @@ $grouped_completed = groupRentalsByClient($rentals_completed, $UsersModel);
               $jenisIcon  = $jenis === 'perusahaan' ? 'fa-building' : 'fa-user';
             ?>
             <tr class="group-row" style="vertical-align:middle; background-color: #faf5ff;">
+              <td><?= $no_masalah++; ?></td>
               <!-- ── Customer Cell (Group) ── -->
               <td style="min-width:220px;padding:10px 12px;">
                 <div class="d-flex align-items-center" style="gap:10px;">
@@ -2420,10 +2445,15 @@ $grouped_completed = groupRentalsByClient($rentals_completed, $UsersModel);
                       $has_um_dep = isset($r_g['jumlah_deposit']) && is_numeric($r_g['jumlah_deposit']);
                       $g_dep_unit_m = $has_um_dep ? (float)$r_g['jumlah_deposit'] : 700000;
                       $g_dep_sts_m  = $r_g['status_deposit'] ?? 'belum';
+                      $g_dibayar_m = (float)($r_g['jumlah_dibayar'] ?? 0);
+                      $g_sisa_m = max(0, $item_price - $g_dibayar_m);
                     ?>
                       <div class="group-item-row" style="flex-direction: column; align-items: flex-start; justify-content: center; line-height: 1.3;">
                         <div style="font-weight:700;font-size:12px;color:#333;">Rp <?= number_format($item_price, 0, ',', '.') ?></div>
                         <div style="font-size:10px;color:#999;margin-top:2px;"><?= $lama_sewa_g ?> hari</div>
+                        <?php if (($r_g['status_pembayaran'] ?? 'belum') === 'sebagian' && $g_sisa_m > 0): ?>
+                        <div style="font-size:10px;color:#ea580c;font-weight:700;margin-top:2px;">Kurang: Rp <?= number_format($g_sisa_m, 0, ',', '.') ?></div>
+                        <?php endif; ?>
                         <div style="margin-top:2px;">
                           <?= renderDepositBadge($g_dep_unit_m, $g_dep_sts_m, 9, '1px 5px') ?>
                         </div>
@@ -2496,6 +2526,8 @@ $grouped_completed = groupRentalsByClient($rentals_completed, $UsersModel);
 
                     <?php if ($bayar_first === 'sudah'): ?>
                       <span class="status-box sb-success" title="Lunas" style="padding:2px 4px;font-size:9px;"><i class="feather icon-check-circle" style="font-size:10px;"></i></span>
+                    <?php elseif ($bayar_first === 'sebagian'): ?>
+                      <span class="status-box" style="background:#fff7ed;color:#ea580c;border-color:#fed7aa;padding:2px 4px;font-size:9px;" title="Sebagian"><i class="feather icon-percent" style="font-size:10px;"></i></span>
                     <?php else: ?>
                       <span class="status-box sb-warning" title="Belum Bayar" style="padding:2px 4px;font-size:9px;"><i class="feather icon-clock" style="font-size:10px;"></i></span>
                     <?php endif; ?>
@@ -2536,57 +2568,41 @@ $grouped_completed = groupRentalsByClient($rentals_completed, $UsersModel);
                           $item_price = (int)$r_g['harga_harian'] * max(1, (int)$r_g['lama_sewa']);
                       }
                     ?>
-                      <div class="group-item-row" style="gap:6px; justify-content: flex-start;">
-                        <?php if ($bayar === 'sudah'): ?>
-                          <span class="status-box sb-success" title="Lunas"><i class="feather icon-check-circle"></i></span>
-                        <?php else: ?>
-                          <span class="status-box sb-warning" title="Belum Bayar"><i class="feather icon-clock"></i></span>
-                        <?php endif; ?>
-                        <?php if ($approve === 'approved' || $approve === 'disetujui'): ?>
-                          <span class="status-box sb-primary" title="Disetujui"><i class="feather icon-user-check"></i></span>
-                        <?php endif; ?>
-                        <?php if ($bayar === 'belum'): ?>
-                          <button class="btn-flip-pay"
-                            data-rental-id="<?= $r_g['rental_id'] ?>"
-                            data-invoice="<?= esc($r_g['invoice_number'] ?? '') ?>"
-                            data-nama="<?= esc($client_key) ?>"
-                            data-whatsapp="<?= esc($r_g['whatsapp'] ?? '') ?>"
-                            data-total="<?= $item_price ?>"
-                            data-renter-id="<?= $r_g['renter_id'] ?? '' ?>"
-                            title="Transfer via Flip"
-                            onclick="openFlipModal(this)">
-                            <i class="feather icon-credit-card" style="font-size:16px;"></i>
+                      <div class="group-item-row" style="gap:8px; justify-content: space-between; align-items:center;">
+                        <div class="d-flex align-items-center" style="gap:6px;">
+                          <?php if ($bayar === 'sudah'): ?>
+                            <span class="status-box sb-success" title="Lunas"><i class="feather icon-check-circle"></i></span>
+                          <?php else: ?>
+                            <?= ($bayar === 'sebagian') ? '<span class="status-box" style="background:#fff7ed;color:#ea580c;border-color:#fed7aa;" title="Sebagian"><i class="feather icon-percent"></i></span>' : '<span class="status-box sb-warning" title="Belum Bayar"><i class="feather icon-clock"></i></span>' ?>
+                          <?php endif; ?>
+                          <?php if ($approve === 'approved' || $approve === 'disetujui'): ?>
+                            <span class="status-box sb-primary" title="Disetujui"><i class="feather icon-user-check"></i></span>
+                          <?php endif; ?>
+                          <?php if ($bayar === 'belum'): ?>
+                            <button class="btn-flip-pay"
+                              data-rental-id="<?= $r_g['rental_id'] ?>"
+                              data-invoice="<?= esc($r_g['invoice_number'] ?? '') ?>"
+                              data-nama="<?= esc($client_key) ?>"
+                              data-whatsapp="<?= esc($r_g['whatsapp'] ?? '') ?>"
+                              data-total="<?= $item_price ?>"
+                              data-renter-id="<?= $r_g['renter_id'] ?? '' ?>"
+                              title="Transfer via Flip"
+                              onclick="openFlipModal(this)">
+                              <i class="feather icon-credit-card" style="font-size:16px;"></i>
+                            </button>
+                          <?php endif; ?>
+                        </div>
+                        <div class="d-flex align-items-center" style="gap:4px;">
+                          <a href="<?= site_url('erp/rentals/detail/' . $r_g['rental_id']) ?>"
+                             style="width:32px;height:32px;border-radius:8px;background:#eff6ff;color:#2563eb;display:inline-flex;align-items:center;justify-content:center;border:1px solid #bfdbfe;" title="Detail">
+                            <i class="fas fa-eye"></i>
+                          </a>
+                          <?php if ($_canDel): ?>
+                          <button class="delete-rental btn btn-sm btn-light-danger" style="height:32px; width:32px; padding:0; display:inline-flex; align-items:center; justify-content:center;" data-id="<?= $r_g['rental_id'] ?>" title="Hapus">
+                            <i class="fas fa-trash-alt"></i>
                           </button>
-                        <?php endif; ?>
-                      </div>
-                    <?php endforeach; ?>
-                  </div>
-                </div>
-              </td>
-              <!-- ── Aksi Cell (Group) ── -->
-              <td style="min-width:100px;">
-                <!-- Collapsed Info -->
-                <div class="collapsed-info">
-                  <button class="btn btn-xs btn-light-primary" style="font-size:10px;padding:3px 6px;border-radius:4px;font-weight:700;" onclick="$(this).closest('tr').toggleClass('expanded'); $(this).closest('tr').find('.toggle-group-btn i').toggleClass('fa-chevron-down fa-chevron-up'); event.stopPropagation();">
-                    <i class="fas fa-chevron-down mr-1" style="font-size:9px;"></i> Lihat (<?= count($group) ?>)
-                  </button>
-                </div>
-                <!-- Expanded Info -->
-                <div class="expanded-info">
-                  <div class="d-flex flex-column">
-                    <?php foreach ($group as $idx => $item):
-                      $r_g = $item['rental'];
-                    ?>
-                      <div class="group-item-row" style="gap:4px; justify-content: flex-start;">
-                        <a href="<?= site_url('erp/rentals/detail/' . $r_g['rental_id']) ?>"
-                           style="width:32px;height:32px;border-radius:8px;background:#eff6ff;color:#2563eb;display:inline-flex;align-items:center;justify-content:center;border:1px solid #bfdbfe;" title="Detail">
-                          <i class="fas fa-eye"></i>
-                        </a>
-                        <?php if ($_canDel): ?>
-                        <button class="delete-rental btn btn-sm btn-light-danger" style="height:32px; width:32px; padding:0; display:inline-flex; align-items:center; justify-content:center;" data-id="<?= $r_g['rental_id'] ?>" title="Hapus">
-                          <i class="fas fa-trash-alt"></i>
-                        </button>
-                        <?php endif; ?>
+                          <?php endif; ?>
+                        </div>
                       </div>
                     <?php endforeach; ?>
                   </div>
@@ -2596,7 +2612,7 @@ $grouped_completed = groupRentalsByClient($rentals_completed, $UsersModel);
             <?php endif;
             endforeach; ?>
                   <?php if (empty($rentals_masalah)): ?>
-                  <tr><td colspan="4" class="text-center text-muted py-4">
+                  <tr><td colspan="6" class="text-center text-muted py-4">
                     <i class="fas fa-inbox fa-2x mb-2 d-block" style="opacity:.3"></i>
                     Tidak ada Client Masalah
                   </td></tr>
@@ -2613,17 +2629,17 @@ $grouped_completed = groupRentalsByClient($rentals_completed, $UsersModel);
               <table id="table_tab-completed" class="table table-striped table-bordered" style="width:100%">
                 <thead>
                   <tr>
+                    <th style="width:40px;">No.</th>
                     <th>Customer</th>
                     <th>Sisa Waktu</th>
                     <th>Harga</th>
                     <th>Kurir/Barcode</th>
-                    <th>Status</th>
                     <th>Aksi</th>
                   </tr>
                 </thead>
                 <tbody>
 
-            <?php foreach ($grouped_completed as $client_key => $group):
+            <?php $no_completed = 1; foreach ($grouped_completed as $client_key => $group):
               if (count($group) === 1):
                 $r = $group[0]['rental'];
                 $client_name = $group[0]['client_name'];
@@ -2671,6 +2687,7 @@ $grouped_completed = groupRentalsByClient($rentals_completed, $UsersModel);
                 $avatar  = !empty($fileName) ? site_url('uploads/rentals/' . $fileName) : $placeholder;
             ?>
             <tr style="vertical-align:middle;">
+              <td><?= $no_completed++; ?></td>
               <td style="min-width:220px;">
                 <div class="d-flex align-items-center" style="gap:10px;">
                   <div style="position:relative;flex-shrink:0;">
@@ -2737,9 +2754,8 @@ $grouped_completed = groupRentalsByClient($rentals_completed, $UsersModel);
               <td style="min-width:120px;">
                 <?php if ($bayar === 'sudah'): ?>
                   <i class="feather icon-check-circle text-success" title="Lunas" style="font-size:15px;"></i>
-                <?php else: ?>
-                  <i class="feather icon-clock text-warning" title="Belum Bayar" style="font-size:15px;"></i>
-                  <?php if ($bayar === 'belum'): ?>
+                <?php elseif ($bayar === 'sebagian'): ?>
+                  <i class="feather icon-percent" style="font-size:15px;color:#ea580c;" title="Sebagian"></i>
                   <button class="btn-flip-pay"
                     data-rental-id="<?= $r['rental_id'] ?>"
                     data-invoice="<?= esc($r['invoice_number'] ?? '') ?>"
@@ -2751,14 +2767,24 @@ $grouped_completed = groupRentalsByClient($rentals_completed, $UsersModel);
                     onclick="openFlipModal(this)">
                     <i class="feather icon-send" style="font-size:11px"></i> Transfer
                   </button>
-                  <?php endif; ?>
+                <?php else: ?>
+                  <i class="feather icon-clock text-warning" title="Belum Bayar" style="font-size:15px;"></i>
+                  <button class="btn-flip-pay"
+                    data-rental-id="<?= $r['rental_id'] ?>"
+                    data-invoice="<?= esc($r['invoice_number'] ?? '') ?>"
+                    data-nama="<?= esc($client_name ?? '') ?>"
+                    data-whatsapp="<?= esc($r['whatsapp'] ?? '') ?>"
+                    data-total="<?= $total_harga_c ?>"
+                    data-renter-id="<?= $r['renter_id'] ?? '' ?>"
+                    title="Transfer via Flip"
+                    onclick="openFlipModal(this)">
+                    <i class="feather icon-send" style="font-size:11px"></i> Transfer
+                  </button>
                 <?php endif; ?>
                 <?php if ($approve === 'approved'): ?>
                   <i class="feather icon-user-check text-primary" title="Disetujui" style="font-size:15px;"></i>
                 <?php endif; ?>
-              </td>
-              <td style="min-width:100px;">
-                <div class="d-flex" style="gap:4px;">
+                <div class="d-flex mt-1" style="gap:4px;">
                   <a href="<?= site_url('erp/rentals/detail/' . $r['rental_id']) ?>"
                      style="width:32px;height:32px;border-radius:8px;background:#eff6ff;color:#2563eb;display:inline-flex;align-items:center;justify-content:center;border:1px solid #bfdbfe;" title="Detail">
                     <i class="fas fa-eye"></i>
@@ -2830,6 +2856,7 @@ $grouped_completed = groupRentalsByClient($rentals_completed, $UsersModel);
               $jenisIcon  = $jenis === 'perusahaan' ? 'fa-building' : 'fa-user';
             ?>
             <tr class="group-row" style="vertical-align:middle; background-color: #faf5ff;">
+              <td><?= $no_completed++; ?></td>
               <!-- ── Customer Cell (Group) ── -->
               <td style="min-width:220px;padding:10px 12px;">
                 <div class="d-flex align-items-center" style="gap:10px;">
@@ -2974,10 +3001,15 @@ $grouped_completed = groupRentalsByClient($rentals_completed, $UsersModel);
                       $has_uc_dep   = isset($r_g['jumlah_deposit']) && is_numeric($r_g['jumlah_deposit']);
                       $g_dep_unit_c = $has_uc_dep ? (float)$r_g['jumlah_deposit'] : 700000;
                       $g_dep_sts_c  = $r_g['status_deposit'] ?? 'belum';
+                      $g_dibayar_c = (float)($r_g['jumlah_dibayar'] ?? 0);
+                      $g_sisa_c = max(0, $item_price - $g_dibayar_c);
                     ?>
                       <div class="group-item-row" style="flex-direction: column; align-items: flex-start; justify-content: center; line-height: 1.3;">
                         <div style="font-weight:700;font-size:12px;color:#333;">Rp <?= number_format($item_price, 0, ',', '.') ?></div>
                         <div style="font-size:10px;color:#999;margin-top:2px;"><?= $lama_sewa_g ?> hari</div>
+                        <?php if (($r_g['status_pembayaran'] ?? 'belum') === 'sebagian' && $g_sisa_c > 0): ?>
+                        <div style="font-size:10px;color:#ea580c;font-weight:700;margin-top:2px;">Kurang: Rp <?= number_format($g_sisa_c, 0, ',', '.') ?></div>
+                        <?php endif; ?>
                         <div style="margin-top:2px;">
                           <?php if ($g_dep_unit_c <= 0): ?>
                             <span class="badge badge-light-secondary" style="font-size:9px;padding:1px 5px;border:1px solid #cbd5e1;background:#f8fafc;color:#64748b;" title="Tanpa Deposit (Rp 0)">
@@ -3062,6 +3094,8 @@ $grouped_completed = groupRentalsByClient($rentals_completed, $UsersModel);
 
                     <?php if ($bayar_first === 'sudah'): ?>
                       <i class="feather icon-check-circle text-success" title="Lunas" style="font-size:12px;"></i>
+                    <?php elseif ($bayar_first === 'sebagian'): ?>
+                      <i class="feather icon-percent" style="font-size:12px;color:#ea580c;" title="Sebagian"></i>
                     <?php else: ?>
                       <i class="feather icon-clock text-warning" title="Belum Bayar" style="font-size:12px;"></i>
                     <?php endif; ?>
@@ -3102,57 +3136,41 @@ $grouped_completed = groupRentalsByClient($rentals_completed, $UsersModel);
                           $item_price = (int)$r_g['harga_harian'] * max(1, (int)$r_g['lama_sewa']);
                       }
                     ?>
-                      <div class="group-item-row" style="gap:6px; justify-content: flex-start;">
-                        <?php if ($bayar === 'sudah'): ?>
-                          <span class="status-box sb-success" title="Lunas"><i class="feather icon-check-circle"></i></span>
-                        <?php else: ?>
-                          <span class="status-box sb-warning" title="Belum Bayar"><i class="feather icon-clock"></i></span>
-                        <?php endif; ?>
-                        <?php if ($approve === 'approved' || $approve === 'disetujui'): ?>
-                          <span class="status-box sb-primary" title="Disetujui"><i class="feather icon-user-check"></i></span>
-                        <?php endif; ?>
-                        <?php if ($bayar === 'belum'): ?>
-                          <button class="btn-flip-pay"
-                            data-rental-id="<?= $r_g['rental_id'] ?>"
-                            data-invoice="<?= esc($r_g['invoice_number'] ?? '') ?>"
-                            data-nama="<?= esc($client_key) ?>"
-                            data-whatsapp="<?= esc($r_g['whatsapp'] ?? '') ?>"
-                            data-total="<?= $item_price ?>"
-                            data-renter-id="<?= $r_g['renter_id'] ?? '' ?>"
-                            title="Transfer via Flip"
-                            onclick="openFlipModal(this)">
-                            <i class="feather icon-credit-card" style="font-size:16px;"></i>
+                      <div class="group-item-row" style="gap:8px; justify-content: space-between; align-items:center;">
+                        <div class="d-flex align-items-center" style="gap:6px;">
+                          <?php if ($bayar === 'sudah'): ?>
+                            <span class="status-box sb-success" title="Lunas"><i class="feather icon-check-circle"></i></span>
+                          <?php else: ?>
+                            <?= ($bayar === 'sebagian') ? '<span class="status-box" style="background:#fff7ed;color:#ea580c;border-color:#fed7aa;" title="Sebagian"><i class="feather icon-percent"></i></span>' : '<span class="status-box sb-warning" title="Belum Bayar"><i class="feather icon-clock"></i></span>' ?>
+                          <?php endif; ?>
+                          <?php if ($approve === 'approved' || $approve === 'disetujui'): ?>
+                            <span class="status-box sb-primary" title="Disetujui"><i class="feather icon-user-check"></i></span>
+                          <?php endif; ?>
+                          <?php if ($bayar === 'belum'): ?>
+                            <button class="btn-flip-pay"
+                              data-rental-id="<?= $r_g['rental_id'] ?>"
+                              data-invoice="<?= esc($r_g['invoice_number'] ?? '') ?>"
+                              data-nama="<?= esc($client_key) ?>"
+                              data-whatsapp="<?= esc($r_g['whatsapp'] ?? '') ?>"
+                              data-total="<?= $item_price ?>"
+                              data-renter-id="<?= $r_g['renter_id'] ?? '' ?>"
+                              title="Transfer via Flip"
+                              onclick="openFlipModal(this)">
+                              <i class="feather icon-credit-card" style="font-size:16px;"></i>
+                            </button>
+                          <?php endif; ?>
+                        </div>
+                        <div class="d-flex align-items-center" style="gap:4px;">
+                          <a href="<?= site_url('erp/rentals/detail/' . $r_g['rental_id']) ?>"
+                             style="width:32px;height:32px;border-radius:8px;background:#eff6ff;color:#2563eb;display:inline-flex;align-items:center;justify-content:center;border:1px solid #bfdbfe;" title="Detail">
+                            <i class="fas fa-eye"></i>
+                          </a>
+                          <?php if ($_canDel): ?>
+                          <button class="delete-rental btn btn-sm btn-light-danger" style="height:32px; width:32px; padding:0; display:inline-flex; align-items:center; justify-content:center;" data-id="<?= $r_g['rental_id'] ?>" title="Hapus">
+                            <i class="fas fa-trash-alt"></i>
                           </button>
-                        <?php endif; ?>
-                      </div>
-                    <?php endforeach; ?>
-                  </div>
-                </div>
-              </td>
-              <!-- ── Aksi Cell (Group) ── -->
-              <td style="min-width:100px;">
-                <!-- Collapsed Info -->
-                <div class="collapsed-info">
-                  <button class="btn btn-xs btn-light-primary" style="font-size:10px;padding:3px 6px;border-radius:4px;font-weight:700;" onclick="$(this).closest('tr').toggleClass('expanded'); $(this).closest('tr').find('.toggle-group-btn i').toggleClass('fa-chevron-down fa-chevron-up'); event.stopPropagation();">
-                    <i class="fas fa-chevron-down mr-1" style="font-size:9px;"></i> Lihat (<?= count($group) ?>)
-                  </button>
-                </div>
-                <!-- Expanded Info -->
-                <div class="expanded-info">
-                  <div class="d-flex flex-column">
-                    <?php foreach ($group as $idx => $item):
-                      $r_g = $item['rental'];
-                    ?>
-                      <div class="group-item-row" style="gap:4px; justify-content: flex-start;">
-                        <a href="<?= site_url('erp/rentals/detail/' . $r_g['rental_id']) ?>"
-                           style="width:32px;height:32px;border-radius:8px;background:#eff6ff;color:#2563eb;display:inline-flex;align-items:center;justify-content:center;border:1px solid #bfdbfe;" title="Detail">
-                          <i class="fas fa-eye"></i>
-                        </a>
-                        <?php if ($_canDel): ?>
-                        <button class="delete-rental btn btn-sm btn-light-danger" style="height:32px; width:32px; padding:0; display:inline-flex; align-items:center; justify-content:center;" data-id="<?= $r_g['rental_id'] ?>" title="Hapus">
-                          <i class="fas fa-trash-alt"></i>
-                        </button>
-                        <?php endif; ?>
+                          <?php endif; ?>
+                        </div>
                       </div>
                     <?php endforeach; ?>
                   </div>
@@ -3162,7 +3180,7 @@ $grouped_completed = groupRentalsByClient($rentals_completed, $UsersModel);
             <?php endif;
             endforeach; ?>
                   <?php if (empty($rentals_completed)): ?>
-                  <tr><td colspan="4" class="text-center text-muted py-4">
+                  <tr><td colspan="6" class="text-center text-muted py-4">
                     <i class="fas fa-inbox fa-2x mb-2 d-block" style="opacity:.3"></i>
                     Tidak ada Old Client
                   </td></tr>
@@ -4146,3 +4164,104 @@ function sendSingleDebtReminder(installmentId, clientName) {
 </script>
 
 
+
+<!-- Modal Override Deposit Manual (Super Admin) -->
+<div class="modal fade" id="depositOverrideModal" tabindex="-1" role="dialog">
+  <div class="modal-dialog" role="document">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h5 class="modal-title"><i class="fas fa-shield-alt mr-2"></i>Sesuaikan Total Deposit</h5>
+        <button type="button" class="close" data-dismiss="modal"><span>&times;</span></button>
+      </div>
+      <div class="modal-body">
+        <p class="text-muted" style="font-size:13px;">
+          Nilai otomatis (hasil SUM dari data rental aktif): <strong id="depositAutoValue">Rp 0</strong>
+        </p>
+        <div class="form-group">
+          <label style="font-size:13px;font-weight:600;">Nilai Manual (Rp)</label>
+          <input type="text" class="form-control" id="depositOverrideDisplay" inputmode="numeric" placeholder="0">
+          <input type="hidden" id="depositOverrideInput">
+        </div>
+        <div id="depositOverrideStatus" style="font-size:12px;color:#64748b;"></div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-light btn-sm" onclick="resetDepositOverride()">
+          <i class="fas fa-undo mr-1"></i> Reset ke Otomatis
+        </button>
+        <button type="button" class="btn btn-secondary btn-sm" data-dismiss="modal">Batal</button>
+        <button type="button" class="btn btn-primary btn-sm" onclick="saveDepositOverride()">
+          <i class="fas fa-save mr-1"></i> Simpan
+        </button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+function depositFormatRupiah(num) {
+  num = parseInt(num, 10);
+  if (isNaN(num) || num < 0) { num = 0; }
+  return num.toString().replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+}
+function depositUnformatRupiah(str) {
+  if (str === null || str === undefined) { return 0; }
+  var cleaned = String(str).replace(/\./g, '').replace(/[^0-9]/g, '');
+  return cleaned === '' ? 0 : parseInt(cleaned, 10);
+}
+
+function openDepositOverrideModal(autoVal, isActive, overrideVal) {
+  document.getElementById('depositAutoValue').textContent = 'Rp ' + autoVal.toLocaleString('id-ID');
+  var initial = isActive ? overrideVal : 0;
+  document.getElementById('depositOverrideDisplay').value = isActive ? depositFormatRupiah(initial) : '';
+  document.getElementById('depositOverrideInput').value = isActive ? initial : '';
+  document.getElementById('depositOverrideStatus').textContent = isActive
+    ? 'Status: sedang pakai nilai MANUAL'
+    : 'Status: sedang pakai nilai OTOMATIS (SUM)';
+  $('#depositOverrideModal').modal('show');
+}
+
+$(document).on('input', '#depositOverrideDisplay', function(){
+  var raw = depositUnformatRupiah($(this).val());
+  $(this).val(depositFormatRupiah(raw));
+  document.getElementById('depositOverrideInput').value = raw;
+});
+
+function saveDepositOverride() {
+  var val = document.getElementById('depositOverrideInput').value;
+  if (val === '' || isNaN(val)) {
+    toastr.error('Masukkan angka yang valid.');
+    return;
+  }
+  var csrfName = '<?= csrf_token() ?>';
+  var csrfHash = $('input[name="' + csrfName + '"]').val() || '<?= csrf_hash() ?>';
+  var postData = { value: val };
+  postData[csrfName] = csrfHash;
+
+  $.post('<?= site_url('erp/rentals/set-deposit-override') ?>', postData, function(res) {
+    if (res.csrf_hash) $('input[name="' + csrfName + '"]').val(res.csrf_hash);
+    if (res.error) {
+      toastr.error(res.error);
+    } else {
+      toastr.success(res.result || 'Nilai deposit manual berhasil disimpan.');
+      setTimeout(function(){ location.reload(); }, 800);
+    }
+  }, 'json').fail(function(){ toastr.error('Gagal terhubung ke server.'); });
+}
+
+function resetDepositOverride() {
+  var csrfName = '<?= csrf_token() ?>';
+  var csrfHash = $('input[name="' + csrfName + '"]').val() || '<?= csrf_hash() ?>';
+  var postData = {};
+  postData[csrfName] = csrfHash;
+
+  $.post('<?= site_url('erp/rentals/reset-deposit-override') ?>', postData, function(res) {
+    if (res.csrf_hash) $('input[name="' + csrfName + '"]').val(res.csrf_hash);
+    if (res.error) {
+      toastr.error(res.error);
+    } else {
+      toastr.success(res.result || 'Kembali ke nilai otomatis.');
+      setTimeout(function(){ location.reload(); }, 800);
+    }
+  }, 'json').fail(function(){ toastr.error('Gagal terhubung ke server.'); });
+}
+</script>

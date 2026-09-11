@@ -53,6 +53,7 @@ class RentalModel extends Model
         'biaya_kirim',
         'tipe_pengiriman',
         'status_pembayaran',
+        'jumlah_dibayar',
         'status_denda',
         'status_approve',
         'gdrive_folder_id',

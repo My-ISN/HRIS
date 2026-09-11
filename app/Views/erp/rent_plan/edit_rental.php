@@ -829,7 +829,8 @@ $(document).ready(function() {
     const container = isPribadi ? $('#jaminan-files-container-pribadi') : $('#jaminan-files-container-perusahaan');
     const limit = isPribadi ? 3 : 2;
 
-    // Find Deposit ID
+    // Find Deposit ID (dipakai untuk deteksi teks Deposit di bagian upload foto di bawah,
+    // tapi TIDAK lagi dipaksa terpilih maupun dikunci - bebas ditambah/dihapus manual)
     let depositId = null;
     if (isPribadi) {
       $select.find('option').each(function() {
@@ -837,11 +838,6 @@ $(document).ready(function() {
           depositId = $(this).val();
         }
       });
-      // Force select deposit if missing
-      if (depositId && selected.indexOf(depositId) === -1) {
-        selected.push(depositId);
-        $select.val(selected);
-      }
     }
 
     // Enforce selection limit
@@ -858,15 +854,8 @@ $(document).ready(function() {
       minimumResultsForSearch: Infinity
     });
 
-    // Lock Deposit: Re-bind unselect listener after init
-    if (isPribadi && depositId) {
-      $select.on('select2:unselecting', function(e) {
-        if (e.params.args.data.id == depositId) {
-          e.preventDefault();
-          return false;
-        }
-      });
-    }
+    // Deposit tidak lagi dikunci - bebas dihapus/ditambah seperti jaminan lain
+    $select.off('select2:unselecting');
     
     // Existing data from PHP for Edit mode
     const existingPhotos = [

@@ -22,7 +22,7 @@ class ChatModel extends Model {
 			$regexp = "^$user_id,$comrade_id$|^$comrade_id,$user_id$";
 		}
 
-		$query = $db->query("SELECT * FROM ci_chat WHERE (between_users REGEXP '$regexp') AND (read_by NOT LIKE '%$user_id,%' OR read_by IS NULL)", null, false);
+		$query = $db->query("SELECT * FROM ci_chat WHERE (between_users REGEXP '$regexp') AND (FIND_IN_SET('$user_id', TRIM(TRAILING ',' FROM read_by)) = 0 OR read_by IS NULL OR read_by = '')", null, false);
 		return $query->getResultArray();
 	}
 	

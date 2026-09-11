@@ -471,6 +471,7 @@ class PayrollController extends BaseMobileController
                 return $this->respond(['status' => false, 'message' => 'Anda tidak memiliki hak akses untuk melihat riwayat payroll.'], 403);
             }
             $db = \Config\Database::connect();
+
             // Get User Info
             $user = $db->table('ci_erp_users')->where('user_id', $user_id)->get()->getRowArray();
             if (!$user) {

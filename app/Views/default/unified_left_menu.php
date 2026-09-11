@@ -795,15 +795,17 @@ if ($is_company) {
       </a>
       <ul class="pc-submenu">
         <li class="pc-item <?php if (isset($path_url) && $path_url === 'invoices') echo 'active'; ?>">
-          <a class="pc-link" href="<?= site_url('erp/invoices-list'); ?>">
+          <!-- URL diubah ke rute manual -->
+          <a class="pc-link" href="<?= site_url('erp/manual-invoices-list'); ?>">
             <span class="pc-micon"><i data-feather="list" style="color:#FF7043"></i></span>
             <span class="pc-mtext">Daftar Invoice</span>
           </a>
         </li>
         <li class="pc-item <?php if (isset($path_url) && $path_url === 'create_invoice') echo 'active'; ?>">
-          <a class="pc-link" href="<?= site_url('erp/create-new-invoice'); ?>">
+          <!-- URL diubah ke rute manual -->
+          <a class="pc-link" href="<?= site_url('erp/create-manual-invoice'); ?>">
             <span class="pc-micon"><i data-feather="file-plus" style="color:#10B981"></i></span>
-            <span class="pc-mtext">Manual Invoice</span>
+            <span class="pc-mtext">Buat Manual Invoice</span>
           </a>
         </li>
         <?php if ($is_company || $has_access('invoice_payments')) { ?>
@@ -817,7 +819,6 @@ if ($is_company) {
       </ul>
     </li>
   <?php } ?>
-
   <!-- 20. Estimates -->
   <?php if ($is_company || $has_access('estimate2')) { ?>
     <li class="pc-item"><a href="<?= site_url('erp/estimates-list'); ?>" class="pc-link "><span class="pc-micon"><i data-feather="clipboard" style="color:#AB47BC"></i></span><span class="pc-mtext">

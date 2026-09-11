@@ -254,10 +254,23 @@ class Todo extends BaseController
         switch ($type) {
             case 'add_regular':
 
+                $image_path = null;
+                $uploadedImage = $request->getFile('todo_image');
+                if ($uploadedImage && $uploadedImage->isValid() && !$uploadedImage->hasMoved()) {
+                    $newName = $uploadedImage->getRandomName();
+                    $uploadDir = FCPATH . 'uploads/todo_images/';
+                    if (!is_dir($uploadDir)) {
+                        mkdir($uploadDir, 0755, true);
+                    }
+                    $uploadedImage->move($uploadDir, $newName);
+                    $image_path = 'uploads/todo_images/' . $newName;
+                }
+
                 $data = [
                     'company_id'  => $company_id,
                     'user_id'     => $target_user_id,
                     'description' => $task_description,
+                    'image_path'  => $image_path,
                     'is_done'     => 0,
                     'created_at'  => date('Y-m-d H:i:s'),
                     'is_recurring' => 0

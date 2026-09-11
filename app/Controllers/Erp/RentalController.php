@@ -4183,5 +4183,180 @@
 
         return $this->response->setJSON($Return);
     }
+
+    // ── Override manual nilai "Total Deposit (Aktif)" — khusus Super Admin ──
+    private function _depositOverridePath()
+    {
+        return FCPATH . '../../bot/deposit_override.json';
+    }
+
+    public function set_deposit_override()
+    {
+        $Return = ['result' => '', 'error' => '', 'csrf_hash' => ''];
+
+        try {
+            $Return['csrf_hash'] = csrf_hash();
+
+            $session  = \Config\Services::session();
+            $usession = $session->get('sup_username');
+            $UsersModel = new \App\Models\UsersModel();
+            $user_info = $UsersModel->where('user_id', $usession['sup_user_id'] ?? 0)->first();
+
+            if (($user_info['user_type'] ?? '') !== 'company') {
+                $Return['error'] = 'Hanya Super Admin yang bisa menyesuaikan nilai ini.';
+                return $this->response->setJSON($Return);
+            }
+
+            $value = (float)($this->request->getPost('value') ?? 0);
+            $data = [
+                'active'     => true,
+                'value'      => $value,
+                'updated_at' => date('Y-m-d H:i:s'),
+                'updated_by' => $usession['sup_user_id'] ?? null,
+            ];
+
+            $path = $this->_depositOverridePath();
+            if (file_put_contents($path, json_encode($data)) === false) {
+                $Return['error'] = 'Gagal menyimpan file di server.';
+                return $this->response->setJSON($Return);
+            }
+
+            $Return['result']    = 'Nilai deposit manual berhasil disimpan.';
+            $Return['csrf_hash'] = csrf_hash();
+
+        } catch (\Throwable $e) {
+            // DEBUG SEMENTARA - hapus baris getMessage() ini setelah masalah ketemu
+            $Return['error'] = 'Server error: ' . $e->getMessage() . ' (line ' . $e->getLine() . ' di ' . basename($e->getFile()) . ')';
+        }
+
+        return $this->response->setJSON($Return);
+    }
+
+    public function reset_deposit_override()
+    {
+        $Return = ['result' => '', 'error' => '', 'csrf_hash' => ''];
+
+        try {
+            $Return['csrf_hash'] = csrf_hash();
+
+            $session  = \Config\Services::session();
+            $usession = $session->get('sup_username');
+            $UsersModel = new \App\Models\UsersModel();
+            $user_info = $UsersModel->where('user_id', $usession['sup_user_id'] ?? 0)->first();
+
+            if (($user_info['user_type'] ?? '') !== 'company') {
+                $Return['error'] = 'Hanya Super Admin yang bisa menyesuaikan nilai ini.';
+                return $this->response->setJSON($Return);
+            }
+
+            $data = [
+                'active'     => false,
+                'value'      => 0,
+                'updated_at' => date('Y-m-d H:i:s'),
+                'updated_by' => $usession['sup_user_id'] ?? null,
+            ];
+
+            $path = $this->_depositOverridePath();
+            if (file_put_contents($path, json_encode($data)) === false) {
+                $Return['error'] = 'Gagal menyimpan file di server.';
+                return $this->response->setJSON($Return);
+            }
+
+            $Return['result']    = 'Total Deposit dikembalikan ke perhitungan otomatis.';
+            $Return['csrf_hash'] = csrf_hash();
+
+        } catch (\Throwable $e) {
+            // DEBUG SEMENTARA - hapus baris getMessage() ini setelah masalah ketemu
+            $Return['error'] = 'Server error: ' . $e->getMessage() . ' (line ' . $e->getLine() . ' di ' . basename($e->getFile()) . ')';
+        }
+
+        return $this->response->setJSON($Return);
+    }
+
+    public function delete_deposit($rental_id = null)
+    {
+        try {
+            $session  = \Config\Services::session();
+            $usession = $session->get('sup_username');
+            $UsersModel = new \App\Models\UsersModel();
+            $user_info = $UsersModel->where('user_id', $usession['sup_user_id'] ?? 0)->first();
+
+            if (($user_info['user_type'] ?? '') !== 'company') {
+                return $this->response->setJSON(['success' => false, 'message' => 'Hanya Super Admin yang bisa menghapus data deposit.']);
+            }
+
+            $rental_id = (int)$rental_id;
+            if ($rental_id <= 0) {
+                return $this->response->setJSON(['success' => false, 'message' => 'Rental ID tidak valid.']);
+            }
+
+            $RentalModel = new RentalModel();
+            $rental = $RentalModel->find($rental_id);
+            if (!$rental) {
+                return $this->response->setJSON(['success' => false, 'message' => 'Data rental tidak ditemukan.']);
+            }
+
+            $RentalModel->update($rental_id, [
+                'jumlah_deposit'  => 0,
+                'status_deposit'  => 'sudah',
+            ]);
+
+            return $this->response->setJSON(['success' => true, 'message' => 'Data deposit berhasil dihapus.']);
+
+        } catch (\Throwable $e) {
+            return $this->response->setJSON(['success' => false, 'message' => 'Server error: ' . $e->getMessage() . ' (line ' . $e->getLine() . ')']);
+        }
+    }
+
+    public function update_partial_payment($rental_id = null)
+    {
+        try {
+            $session  = \Config\Services::session();
+            $usession = $session->get('sup_username');
+            $UsersModel = new \App\Models\UsersModel();
+            $user_info = $UsersModel->where('user_id', $usession['sup_user_id'] ?? 0)->first();
+
+            if (!in_array(($user_info['user_type'] ?? ''), ['company', 'staff'])) {
+                return $this->response->setJSON(['success' => false, 'message' => 'Anda tidak memiliki akses untuk mengubah status pembayaran.']);
+            }
+
+            $rental_id = (int)$rental_id;
+            if ($rental_id <= 0) {
+                return $this->response->setJSON(['success' => false, 'message' => 'Rental ID tidak valid.']);
+            }
+
+            $amount = (float)($this->request->getPost('amount') ?? 0);
+            $totalPriceRef = (float)($this->request->getPost('total_price') ?? 0);
+
+            if ($amount < 0) {
+                return $this->response->setJSON(['success' => false, 'message' => 'Jumlah tidak boleh negatif.']);
+            }
+
+            $RentalModel = new RentalModel();
+            $rental = $RentalModel->find($rental_id);
+            if (!$rental) {
+                return $this->response->setJSON(['success' => false, 'message' => 'Data rental tidak ditemukan.']);
+            }
+
+            // Tentukan status_pembayaran otomatis berdasarkan perbandingan jumlah dibayar vs total biaya
+            if ($amount <= 0) {
+                $statusBayar = 'belum';
+            } elseif ($totalPriceRef > 0 && $amount >= $totalPriceRef) {
+                $statusBayar = 'sudah';
+            } else {
+                $statusBayar = 'sebagian';
+            }
+
+            $RentalModel->update($rental_id, [
+                'jumlah_dibayar'    => $amount,
+                'status_pembayaran' => $statusBayar,
+            ]);
+
+            return $this->response->setJSON(['success' => true, 'message' => 'Status pembayaran berhasil diperbarui.', 'status_pembayaran' => $statusBayar]);
+
+        } catch (\Throwable $e) {
+            return $this->response->setJSON(['success' => false, 'message' => 'Server error: ' . $e->getMessage() . ' (line ' . $e->getLine() . ')']);
+        }
+    }
 }
 
