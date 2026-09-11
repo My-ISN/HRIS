@@ -975,6 +975,16 @@ if ($is_company) {
         </span></a></li>
   <?php } ?>
 
+  <!-- Reminder (Sync MyISN) -->
+  <?php if ($is_company || $is_staff) { ?>
+    <li class="pc-item <?= ((isset($path_url) && $path_url === 'reminders') || ($arr_mod['path_url'] ?? '') === 'reminders') ? 'active' : '' ?>">
+      <a href="<?= site_url('erp/reminders'); ?>" class="pc-link">
+        <span class="pc-micon"><i data-feather="clock" style="color:#7E57C2"></i></span>
+        <span class="pc-mtext">Pengingat (Reminder)</span>
+      </a>
+    </li>
+  <?php } ?>
+
   <!-- 28. Mind Map -->
   <?php if ($is_company || $has_access('mindmap')) { ?>
     <li class="pc-item"><a href="<?= site_url('erp/mindmap'); ?>" class="pc-link "><span class="pc-micon"><i data-feather="share-2" style="color:#FFA726"></i></span><span class="pc-mtext"><?= lang('Dashboard.left_mindmap'); ?></span></a></li>

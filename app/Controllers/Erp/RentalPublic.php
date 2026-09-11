@@ -364,6 +364,7 @@ class RentalPublic extends BaseController
                 'rak'                      => $rakId,
                 'status'                   => 'new',
                 'status_pembayaran'        => 'belum',
+                'jumlah_dibayar'           => 0,
                 'payment_status'           => 'not-paid',
                 'status_approve'           => 'pending',
                 'created_at'               => date('Y-m-d H:i:s'),

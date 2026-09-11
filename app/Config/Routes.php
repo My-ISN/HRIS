@@ -1080,6 +1080,13 @@ $routes->post( 'erp/quicksend/save_template',   'QuickSend::save_template',  ['n
 $routes->post( 'erp/quicksend/reset_greeting',  'QuickSend::reset_greeting', ['namespace'=>'App\Controllers\Erp','filter'=>'checklogin']);
 $routes->post( 'erp/quicksend/send_wa',         'QuickSend::send_wa',        ['namespace'=>'App\Controllers\Erp','filter'=>'checklogin']);
 $routes->post( 'erp/quicksend/log',             'QuickSend::log',            ['namespace'=>'App\Controllers\Erp','filter'=>'checklogin']);
+// ── Reminders (Sync MyISN) ──────────────────────────────────────────
+$routes->get(  'erp/reminders',                    'Reminders::index',             ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->get(  'erp/reminders/get_reminders',      'Reminders::get_reminders',     ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->post( 'erp/reminders/add',                'Reminders::add_reminder',      ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->post( 'erp/reminders/update/(:num)',      'Reminders::update_reminder/$1',['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->post( 'erp/reminders/toggle/(:num)',      'Reminders::toggle_reminder/$1',['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->post( 'erp/reminders/delete/(:num)',      'Reminders::delete_reminder/$1',['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
 // ────────────────────────────────────────────────────────────────────
 $routes->post('erp/rentals/extend', 'RentalController::extend', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
 

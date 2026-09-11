@@ -26,6 +26,7 @@ class ReminderController extends BaseMobileController
                 `title` VARCHAR(255) NOT NULL,
                 `reminder_date` DATE NOT NULL,
                 `reminder_time` TIME NULL DEFAULT NULL,
+                `zoom_url` TEXT NULL DEFAULT NULL,
                 `is_done` TINYINT(1) NOT NULL DEFAULT 0,
                 `is_notified` TINYINT(1) NOT NULL DEFAULT 0,
                 `created_at` DATETIME NULL DEFAULT CURRENT_TIMESTAMP,
@@ -35,6 +36,10 @@ class ReminderController extends BaseMobileController
                 INDEX `idx_date_time` (`reminder_date`, `reminder_time`, `is_done`)
             ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
         ");
+
+        if (!$db->fieldExists('zoom_url', 'ci_reminders')) {
+            $db->query("ALTER TABLE `ci_reminders` ADD COLUMN `zoom_url` TEXT NULL DEFAULT NULL AFTER `reminder_time`;");
+        }
     }
 
     /**
@@ -139,6 +144,7 @@ class ReminderController extends BaseMobileController
             $title = trim((string)$this->request->getPost('title'));
             $reminder_date = $this->request->getPost('reminder_date');
             $reminder_time = $this->request->getPost('reminder_time');
+            $zoom_url = trim((string)($this->request->getPost('zoom_url') ?: $this->request->getPost('url')));
 
             if (!$user_id || empty($title) || empty($reminder_date)) {
                 return $this->respond([
@@ -166,6 +172,7 @@ class ReminderController extends BaseMobileController
                 'title'         => $title,
                 'reminder_date' => $reminder_date,
                 'reminder_time' => $formatted_time,
+                'zoom_url'      => !empty($zoom_url) ? $zoom_url : null,
                 'is_done'       => 0,
                 'is_notified'   => 0,
                 'created_at'    => date('Y-m-d H:i:s')
@@ -196,7 +203,8 @@ class ReminderController extends BaseMobileController
                     self::send_push($fcmTokens, $notifTitle, $notifBody, [
                         'type' => 'reminder',
                         'reminder_id' => (string)$reminder_id,
-                        'title' => (string)$title
+                        'title' => (string)$title,
+                        'zoom_url' => (string)$zoom_url
                     ]);
                     $fcmSentCount = count($fcmTokens);
                 }
@@ -227,6 +235,7 @@ class ReminderController extends BaseMobileController
             $title = trim((string)$this->request->getPost('title'));
             $reminder_date = $this->request->getPost('reminder_date');
             $reminder_time = $this->request->getPost('reminder_time');
+            $zoom_url = trim((string)($this->request->getPost('zoom_url') ?: $this->request->getPost('url')));
 
             if (!$reminder_id || empty($title) || empty($reminder_date)) {
                 return $this->respond([
@@ -258,6 +267,7 @@ class ReminderController extends BaseMobileController
                 'title'         => $title,
                 'reminder_date' => $reminder_date,
                 'reminder_time' => $formatted_time,
+                'zoom_url'      => !empty($zoom_url) ? $zoom_url : null,
                 'is_notified'   => 0 // Reset notification state if time/date changes
             ];
 

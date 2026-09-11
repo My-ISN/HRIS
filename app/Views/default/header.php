@@ -598,24 +598,34 @@ $setup_modules = unserialize($xin_com_system['setup_modules']);
                             document.addEventListener("DOMContentLoaded", function() {
                                 const ticketDropdown = document.getElementById("ticketDropdown");
 
-                                ticketDropdown.addEventListener("click", function() {
-                                    // Load langsung, jangan tunggu mark-read
+                                function onOpenNotifications() {
                                     loadTicketDropdown();
-                                    // Mark read di background
-                                    fetch('<?= site_url("erp/notifications/mark-read") ?>')
-                                        .then(res => res.json())
-                                        .then(data => {
-                                            if (data.status) {
-                                                const badge = document.getElementById("unreadTickets");
-                                                if (badge) badge.style.display = 'none';
-                                            }
-                                        })
-                                        .catch(err => console.error('Mark read error:', err));
-                                });
+                                    markNotificationsRead();
+                                }
 
-                                // Start polling badge update tiap 10 detik
+                                if (ticketDropdown) {
+                                    ticketDropdown.addEventListener("click", onOpenNotifications);
+                                }
+
+                                if (window.jQuery) {
+                                    $(document).on("show.bs.dropdown", ".dropdown:has(#ticketDropdown)", onOpenNotifications);
+                                }
+
+                                // Start polling badge update
                                 getUnreadTickets();
                             });
+
+                            function markNotificationsRead() {
+                                fetch('<?= site_url("erp/notifications/mark-read") ?>')
+                                    .then(res => res.json())
+                                    .then(data => {
+                                        if (data && data.status) {
+                                            const badge = document.getElementById("unreadTickets");
+                                            if (badge) badge.style.display = 'none';
+                                        }
+                                    })
+                                    .catch(err => console.error('Mark read error:', err));
+                            }
 
                             function getUnreadTickets() {
                                 const badge = document.getElementById("unreadTickets");
@@ -652,16 +662,24 @@ $setup_modules = unserialize($xin_com_system['setup_modules']);
                                 setTimeout(getUnreadTickets, 60000);
                             }
 
+                            let isNotifLoading = false;
                             function loadTicketDropdown() {
+                                const list = document.getElementById('ticketList');
+                                if (!list) return;
+                                if (isNotifLoading) return;
+                                isNotifLoading = true;
+
+                                list.innerHTML = '<div class="px-3 py-2 text-muted small text-center"><i class="fas fa-spinner fa-spin mr-1"></i> Memuat notifikasi...</div>';
+
                                 fetch("<?= site_url('erp/notifications/fetch') ?>")
                                     .then(r => {
                                         if (!r.ok) throw new Error('HTTP ' + r.status);
                                         return r.json();
                                     })
                                     .then(data => {
-                                        const list = document.getElementById('ticketList');
+                                        isNotifLoading = false;
                                         list.innerHTML = '';
-                                        if (!data.length) {
+                                        if (!Array.isArray(data) || !data.length) {
                                             list.innerHTML = '<div class="px-3 py-2 text-muted small text-center">Tidak ada notifikasi.</div>';
                                             return;
                                         }
@@ -672,26 +690,28 @@ $setup_modules = unserialize($xin_com_system['setup_modules']);
                                             div.href = n.url || '#';
                                             div.className = 'list-group-item list-group-item-action px-3 py-2';
                                             div.style.cssText = 'border-left:3px solid var(--' + color + ');';
-                                            div.innerHTML = \`
+                                            div.innerHTML = `
                                                 <div class="d-flex align-items-start">
-                                                    <span style="font-size:18px;width:26px;flex-shrink:0;">\${n.icon}</span>
+                                                    <span style="font-size:18px;width:26px;flex-shrink:0;">${n.icon || '🔔'}</span>
                                                     <div style="flex:1;min-width:0;margin-left:6px;">
                                                         <div class="d-flex justify-content-between align-items-center">
-                                                            <strong style="font-size:12px;">\${n.title}</strong>
-                                                            <small class="text-muted ml-1" style="font-size:10px;white-space:nowrap;">\${n.date_label}</small>
+                                                            <strong style="font-size:12px;">${n.title || ''}</strong>
+                                                            <small class="text-muted ml-1" style="font-size:10px;white-space:nowrap;">${n.date_label || ''}</small>
                                                         </div>
-                                                        <p class="mb-0 text-muted" style="font-size:11px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:210px;">\${n.message}</p>
+                                                        <p class="mb-0 text-muted" style="font-size:11px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:210px;">${n.message || ''}</p>
                                                     </div>
                                                 </div>
-                                            \`;
+                                            `;
                                             list.appendChild(div);
                                         });
                                     })
-                                    .catch(() => {
-                                        document.getElementById('ticketList').innerHTML = '<div class="px-3 py-2 text-muted small">Gagal memuat notifikasi.</div>';
+                                    .catch(err => {
+                                        isNotifLoading = false;
+                                        console.error("[NOTIFICATIONS] Fetch error:", err);
+                                        list.innerHTML = '<div class="px-3 py-2 text-muted small text-center">Gagal memuat notifikasi.</div>';
                                     });
-                                }
-                            </script>
+                            }
+                        </script>
                     </li>
                 <?php } ?>
 

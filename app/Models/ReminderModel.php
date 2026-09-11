@@ -14,6 +14,7 @@ class ReminderModel extends Model {
         'title',
         'reminder_date',
         'reminder_time',
+        'zoom_url',
         'is_done',
         'is_notified',
         'completed_at',
