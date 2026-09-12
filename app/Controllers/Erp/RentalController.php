@@ -660,7 +660,7 @@
             'nama_bank'       => $post['nama_bank'] ?? '',
             'nomor_rekening'  => $post['nomor_rekening'] ?? '',
             'nama_rekening'   => $post['nama_rekening'] ?? '',
-            'accessories'     => (isset($post['accessories_json']) && $post['accessories_json'] !== '[]' && $post['accessories_json'] !== '' && $post['accessories_json'] !== null)
+            'accessories'     => isset($post['accessories_json'])
                                     ? $post['accessories_json']
                                     : ($currentRentalForGuard['accessories'] ?? '[]'),
             'rak'             => (int)($post['rak'] ?? 0),
@@ -689,15 +689,29 @@
             $data['status'] = $post['status'];
         }
 
+        $isPerusahaan = ($post['jenis_sewa'] ?? '') === 'perusahaan';
+        if ($isPerusahaan) {
+            $data['jumlah_deposit'] = 0;
+            $data['nama_bank']      = '';
+            $data['nomor_rekening'] = '';
+            $data['nama_rekening']  = '';
+        } else {
+            $data['nama_bank']      = $post['nama_bank'] ?? ($currentRentalForGuard['nama_bank'] ?? '');
+            $data['nomor_rekening'] = $post['nomor_rekening'] ?? ($currentRentalForGuard['nomor_rekening'] ?? '');
+            $data['nama_rekening']  = $post['nama_rekening'] ?? ($currentRentalForGuard['nama_rekening'] ?? '');
+            $data['jumlah_deposit'] = isset($post['jumlah_deposit']) ? (int)$post['jumlah_deposit'] : (int)($currentRentalForGuard['jumlah_deposit'] ?? 700000);
+        }
+
         $RentalModel->update($id, $data);
 
         // Update rekening deposit langsung via DB (bypass allowedFields)
         $db->table('ci_rentals')->where('rental_id', $id)->update([
-            'nama_bank'      => $post['nama_bank'] ?? '',
-            'nomor_rekening' => $post['nomor_rekening'] ?? '',
-            'nama_rekening'  => $post['nama_rekening'] ?? '',
+            'nama_bank'      => $isPerusahaan ? '' : ($post['nama_bank'] ?? ($currentRentalForGuard['nama_bank'] ?? '')),
+            'nomor_rekening' => $isPerusahaan ? '' : ($post['nomor_rekening'] ?? ($currentRentalForGuard['nomor_rekening'] ?? '')),
+            'nama_rekening'  => $isPerusahaan ? '' : ($post['nama_rekening'] ?? ($currentRentalForGuard['nama_rekening'] ?? '')),
+            'jumlah_deposit' => $isPerusahaan ? 0 : (isset($post['jumlah_deposit']) ? (int)$post['jumlah_deposit'] : (int)($currentRentalForGuard['jumlah_deposit'] ?? 700000)),
             'barcode'        => !empty($post['barcode']) ? $post['barcode'] : null,
-            'accessories'    => (isset($post['accessories_json']) && $post['accessories_json'] !== '[]' && $post['accessories_json'] !== '' && $post['accessories_json'] !== null)
+            'accessories'    => isset($post['accessories_json'])
                                     ? $post['accessories_json']
                                     : ($currentRentalForGuard['accessories'] ?? '[]'),
             'kurir_id'       => !empty($post['kurir_id']) ? (int)$post['kurir_id'] : null,
@@ -715,7 +729,7 @@
         // Ensure duration is at least 1 day
         $daysRent = $interval->days > 0 ? $interval->days : 1; 
 
-        $hargaPerHari = $post['harga_per_hari'] ?? 0;
+        $hargaPerHari = (float)str_replace(['.', ','], ['', ''], (string)($post['harga_per_hari'] ?? 0));
         $qty = $post['total_laptop'] ?? 1;
         $biayaKirim = (int)($post['biaya_kirim'] ?? 0);
         
@@ -2703,13 +2717,20 @@
             }
 
             // Simpan rekening pengembalian deposit
+            $isPerusahaan = ($currentRental['jenis_sewa'] ?? '') === 'perusahaan';
             $db = \Config\Database::connect();
-            $db->table('ci_rentals')->where('rental_id', $id)->update([
+            $depositData = $isPerusahaan ? [
+                'nama_bank'      => '',
+                'nomor_rekening' => '',
+                'nama_rekening'  => '',
+                'jumlah_deposit' => 0,
+            ] : [
                 'nama_bank'      => $this->request->getPost('nama_bank') ?? '',
                 'nomor_rekening' => $this->request->getPost('nomor_rekening') ?? '',
                 'nama_rekening'  => $this->request->getPost('nama_rekening') ?? '',
                 'jumlah_deposit' => (int)($this->request->getPost('jumlah_deposit') ?? 700000),
-            ]);
+            ];
+            $db->table('ci_rentals')->where('rental_id', $id)->update($depositData);
 
             return redirect()->to(site_url("erp/rentals/detail/$id"))->with('success', 'Dokumen berhasil diperbarui.');
         }
@@ -3376,7 +3397,8 @@
                 }
             }
             $biayaKirim  = (int)($rental['biaya_kirim'] ?? 0);
-            $deposit     = 700000;
+            $isPerusahaan = ($rental['jenis_sewa'] ?? '') === 'perusahaan';
+            $deposit     = $isPerusahaan ? 0 : (isset($rental['jumlah_deposit']) ? (int)$rental['jumlah_deposit'] : 700000);
 
             // Aksesoris
             $accessoriesTotal = 0;
@@ -3491,6 +3513,15 @@
                     ->groupEnd()
                     ->orderBy('agreement_id', 'ASC')
                     ->findAll();
+            }
+
+            if ($isPerusahaan) {
+                $agreementPoints = array_values(array_filter($agreementPoints, function($pt) {
+                    return stripos($pt['description'] ?? '', 'deposit') === false;
+                }));
+                $jaminanNames = array_values(array_filter($jaminanNames, function($n) {
+                    return stripos($n, 'deposit') === false;
+                }));
             }
 
             // Ambil info unit laptop (termasuk serial_number) berdasarkan barcode

@@ -266,8 +266,8 @@ class Laptopprice extends BaseController
 
         // 1) Ambil dan decode ID dari hidden input
         $id_enc = $request->getPost('price_id');
-        $id     = udecode($id_enc);
-        if (!$id || !$LaptopPriceModel->find($id)) {
+        $id     = is_numeric($id_enc) ? (int)$id_enc : udecode($id_enc);
+        if (!$id || !is_numeric($id) || !$LaptopPriceModel->find($id)) {
             $Return['error'] = lang('Main.xin_error_msg');
             echo json_encode($Return);
             exit;
@@ -320,7 +320,7 @@ class Laptopprice extends BaseController
 		}
 		$id = $request->getGet('field_id');
 		$data = [
-				'field_id' => uencode($id),
+				'field_id' => $id,
 			];
 		if($session->has('sup_username')){
 			return view('erp/inventory/dialog_laptop_prices', $data);

@@ -188,10 +188,12 @@ if (empty($rak_info) && !empty($rental['rak'])) {
                             <td class="lbl">Rak Dokumen</td><td class="sep">:</td>
                             <td><?= !empty($rak_info) ? esc($rak_info['nama_rak']) . (!empty($rak_info['warna']) ? ' <span style="font-size:8pt;color:#666;">(' . esc(ucfirst($rak_info['warna'])) . ')</span>' : '') : '-' ?></td>
                         </tr>
+                        <?php if (($rental['jenis_sewa'] ?? '') !== 'perusahaan' && !empty($deposit)): ?>
                         <tr>
                             <td class="lbl">Deposit</td><td class="sep">:</td>
-                            <td>Rp. 700.000 <span style="font-size:8pt;color:#666;">(dikembalikan saat laptop dikembalikan)</span></td>
+                            <td>Rp. <?= number_format($deposit, 0, ',', '.') ?> <span style="font-size:8pt;color:#666;">(dikembalikan saat laptop dikembalikan)</span></td>
                         </tr>
+                        <?php endif; ?>
                     </table>
                 </td>
 
@@ -216,6 +218,12 @@ if (empty($rak_info) && !empty($rental['rak'])) {
                             <tr style="height:22px;">
                                 <td style="padding:2px 0;">Biaya Aksesoris</td>
                                 <td style="text-align:right; padding:2px 0;">Rp. <?= number_format($accessoriesTotal, 0, ',', '.') ?></td>
+                            </tr>
+                            <?php endif; ?>
+                            <?php if (($rental['jenis_sewa'] ?? '') !== 'perusahaan' && !empty($deposit)): ?>
+                            <tr style="height:22px;">
+                                <td style="padding:2px 0;">Deposit</td>
+                                <td style="text-align:right; padding:2px 0;">Rp. <?= number_format($deposit, 0, ',', '.') ?></td>
                             </tr>
                             <?php endif; ?>
                             <tr style="border-top:1.5px double #000; font-weight:bold; height:28px;">

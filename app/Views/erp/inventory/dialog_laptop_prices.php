@@ -12,12 +12,18 @@ $UsersModel = new UsersModel();
 $CountryModel = new CountryModel();
 $LaptoppriceModel = new LaptoppriceModel();
 
-if($request->getGet('field_id')){
-    $field_id = $request->getGet('field_id');
-    $ifield_id = udecode($field_id);
-
-    // FIX: Changed 'price_id' to 'id' to match your new table structure
+$raw_field_id = $request->getGet('field_id') ?: ($field_id ?? '');
+if ($raw_field_id) {
+    $ifield_id = is_numeric($raw_field_id) ? (int)$raw_field_id : (int)udecode($raw_field_id);
+    if (!$ifield_id) {
+        $dec = udecode($raw_field_id);
+        $ifield_id = is_numeric($dec) ? (int)$dec : (int)udecode($dec);
+    }
     $result = $LaptoppriceModel->where('id', $ifield_id)->first();
+    if (!$result) {
+        echo '<div class="modal-header"><h5 class="modal-title text-danger">Data Tidak Ditemukan</h5><button type="button" class="close" data-dismiss="modal">&times;</button></div><div class="modal-body"><div class="alert alert-danger mb-0">Data harga sewa tidak ditemukan di database.</div></div><div class="modal-footer"><button type="button" class="btn btn-secondary" data-dismiss="modal">Tutup</button></div>';
+        return;
+    }
     
     $user_info = $UsersModel->where('user_id', $usession['sup_user_id'])->first();
     $all_countries = $CountryModel->orderBy('country_id', 'ASC')->findAll();
@@ -25,7 +31,7 @@ if($request->getGet('field_id')){
 
     <div class="modal-header">
       <h5 class="modal-title">
-        <?= lang('Main.xin_edit_warehouse');?> <span class="font-weight-light"><?= lang('Main.xin_information');?></span><br>
+        Edit Harga Sewa <span class="font-weight-light">(<?= esc($result['kode_harga'] ?? '') ?>)</span><br>
         <small class="text-muted"><?= lang('Main.xin_below_required_info');?></small>
       </h5>
       <button type="button" class="close" data-dismiss="modal" aria-label="Close">×</button>
@@ -34,9 +40,7 @@ if($request->getGet('field_id')){
     <?php
     $attributes = ['name' => 'edit_laptop_price', 'id' => 'edit_laptop_price', 'autocomplete' => 'off', 'class'=>'m-b-1'];
     
-    // NOTE: We keep the hidden name as 'price_id' because your Controller (update_laptop_price) 
-    // is specifically looking for $request->getPost('price_id'). Do not change this key!
-    $hidden = ['_method' => 'EDIT', 'price_id' => $field_id];
+    $hidden = ['_method' => 'EDIT', 'price_id' => uencode($result['id'])];
     
     echo form_open_multipart('erp/laptopprice/update_laptop_price', $attributes, $hidden);
     echo csrf_field();

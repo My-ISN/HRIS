@@ -714,25 +714,39 @@ $grouped_completed = groupRentalsByClient($rentals_completed, $UsersModel);
   .card.user-profile-list .card-header {
     background: #f8fafd !important;
     border-bottom: 1px solid #e9edf5 !important;
-    padding: 0 20px !important;
+    padding: 0 !important;
+    overflow-x: auto !important;
   }
 
-  /* ── Tab nav ── */
+  /* ── Tab nav (Justified) ── */
   .card.user-profile-list .nav-tabs {
     border-bottom: none !important;
+    width: 100% !important;
+    display: flex !important;
+    flex-wrap: nowrap !important;
     gap: 0 !important;
+  }
+  .card.user-profile-list .nav-tabs .nav-item {
+    flex: 1 1 0 !important;
+    min-width: 120px !important;
+    text-align: center !important;
   }
   .card.user-profile-list .nav-tabs .nav-link {
     border: none !important;
     border-bottom: 3px solid transparent !important;
     border-radius: 0 !important;
-    padding: 13px 18px !important;
+    padding: 14px 12px !important;
     font-size: 13px !important;
     font-weight: 600 !important;
     color: #64748b !important;
     transition: all .2s ease !important;
     background: transparent !important;
     margin-bottom: 0 !important;
+    display: flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    width: 100% !important;
+    white-space: nowrap !important;
   }
   .card.user-profile-list .nav-tabs .nav-link:hover {
     color: #4680ff !important;
@@ -824,32 +838,170 @@ $grouped_completed = groupRentalsByClient($rentals_completed, $UsersModel);
   table.rental-table.dataTable { border-collapse: collapse !important; }
   table.rental-table.dataTable tbody tr { border-bottom: 1px solid #f0f4f8 !important; }
 
-  /* ── Group expand / collapse ── */
-  .group-row { cursor: pointer; transition: background-color 0.2s ease !important; }
+  /* ── Locked column widths for Rental Plan tables so expand/collapse never shifts columns ── */
+  #table_tab_new,
+  #table_tab-pending,
+  #table_tab-masalah,
+  #table_tab-completed {
+    table-layout: fixed !important;
+    width: 100% !important;
+  }
+  #table_tab_new > thead > tr > th:nth-child(1),
+  #table_tab-pending > thead > tr > th:nth-child(1),
+  #table_tab-masalah > thead > tr > th:nth-child(1),
+  #table_tab-completed > thead > tr > th:nth-child(1) {
+    width: 44px !important;
+    max-width: 44px !important;
+  }
+  #table_tab_new > thead > tr > th:nth-child(2),
+  #table_tab-pending > thead > tr > th:nth-child(2),
+  #table_tab-masalah > thead > tr > th:nth-child(2),
+  #table_tab-completed > thead > tr > th:nth-child(2) {
+    width: 24% !important;
+  }
+  #table_tab_new > thead > tr > th:nth-child(3),
+  #table_tab-pending > thead > tr > th:nth-child(3),
+  #table_tab-masalah > thead > tr > th:nth-child(3),
+  #table_tab-completed > thead > tr > th:nth-child(3) {
+    width: 20% !important;
+  }
+  #table_tab_new > thead > tr > th:nth-child(4),
+  #table_tab-pending > thead > tr > th:nth-child(4),
+  #table_tab-masalah > thead > tr > th:nth-child(4),
+  #table_tab-completed > thead > tr > th:nth-child(4) {
+    width: 16% !important;
+  }
+  #table_tab_new > thead > tr > th:nth-child(5),
+  #table_tab-pending > thead > tr > th:nth-child(5),
+  #table_tab-masalah > thead > tr > th:nth-child(5),
+  #table_tab-completed > thead > tr > th:nth-child(5) {
+    width: 18% !important;
+  }
+  #table_tab_new > thead > tr > th:nth-child(6),
+  #table_tab-pending > thead > tr > th:nth-child(6),
+  #table_tab-masalah > thead > tr > th:nth-child(6),
+  #table_tab-completed > thead > tr > th:nth-child(6) {
+    width: 22% !important;
+  }
+
+  /* ── Locked column widths for Tab Hutang (No Horizontal Scroll) ── */
+  #table_tab_hutang {
+    table-layout: fixed !important;
+    width: 100% !important;
+  }
+  #tab-hutang .box-datatable {
+    overflow-x: hidden !important;
+  }
+  #table_tab_hutang > thead > tr > th,
+  #table_tab_hutang > tbody > tr > td {
+    padding: 10px 6px !important;
+    vertical-align: middle !important;
+    box-sizing: border-box !important;
+  }
+  #table_tab_hutang > thead > tr > th:nth-child(1),
+  #table_tab_hutang > tbody > tr > td:nth-child(1) { width: 34px !important; max-width: 34px !important; text-align: center !important; }
+  #table_tab_hutang > thead > tr > th:nth-child(2),
+  #table_tab_hutang > tbody > tr > td:nth-child(2) { width: 17% !important; }
+  #table_tab_hutang > thead > tr > th:nth-child(3),
+  #table_tab_hutang > tbody > tr > td:nth-child(3) { width: 15% !important; }
+  #table_tab_hutang > thead > tr > th:nth-child(4),
+  #table_tab_hutang > tbody > tr > td:nth-child(4) { width: 8% !important; text-align: center !important; }
+  #table_tab_hutang > thead > tr > th:nth-child(5),
+  #table_tab_hutang > tbody > tr > td:nth-child(5) { width: 11% !important; text-align: right !important; }
+  #table_tab_hutang > thead > tr > th:nth-child(6),
+  #table_tab_hutang > tbody > tr > td:nth-child(6) { width: 11% !important; text-align: right !important; }
+  #table_tab_hutang > thead > tr > th:nth-child(7),
+  #table_tab_hutang > tbody > tr > td:nth-child(7) { width: 11% !important; text-align: right !important; }
+  #table_tab_hutang > thead > tr > th:nth-child(8),
+  #table_tab_hutang > tbody > tr > td:nth-child(8) { width: 9% !important; text-align: center !important; }
+  #table_tab_hutang > thead > tr > th:nth-child(9),
+  #table_tab_hutang > tbody > tr > td:nth-child(9) { width: 8% !important; text-align: center !important; }
+  #table_tab_hutang > thead > tr > th:nth-child(10),
+  #table_tab_hutang > tbody > tr > td:nth-child(10) { width: 72px !important; min-width: 72px !important; text-align: center !important; }
+
+  /* ── Locked column widths for Tab Point (No Horizontal Scroll) ── */
+  #table_tab_point {
+    table-layout: fixed !important;
+    width: 100% !important;
+  }
+  #tab-point .box-datatable {
+    overflow-x: hidden !important;
+  }
+  #table_tab_point > thead > tr > th,
+  #table_tab_point > tbody > tr > td {
+    padding: 10px 8px !important;
+    vertical-align: middle !important;
+    box-sizing: border-box !important;
+  }
+  #table_tab_point > thead > tr > th:nth-child(1),
+  #table_tab_point > tbody > tr > td:nth-child(1) { width: 34px !important; max-width: 34px !important; text-align: center !important; }
+  #table_tab_point > thead > tr > th:nth-child(2),
+  #table_tab_point > tbody > tr > td:nth-child(2) { width: 18% !important; }
+  #table_tab_point > thead > tr > th:nth-child(3),
+  #table_tab_point > tbody > tr > td:nth-child(3) { width: 13% !important; text-align: center !important; }
+  #table_tab_point > thead > tr > th:nth-child(4),
+  #table_tab_point > tbody > tr > td:nth-child(4) { width: 16% !important; }
+  #table_tab_point > thead > tr > th:nth-child(5),
+  #table_tab_point > tbody > tr > td:nth-child(5) { width: 12% !important; text-align: center !important; }
+  #table_tab_point > thead > tr > th:nth-child(6),
+  #table_tab_point > tbody > tr > td:nth-child(6) { width: 9% !important; text-align: center !important; }
+  #table_tab_point > thead > tr > th:nth-child(7),
+  #table_tab_point > tbody > tr > td:nth-child(7) { width: 8% !important; text-align: center !important; }
+  #table_tab_point > thead > tr > th:nth-child(8),
+  #table_tab_point > tbody > tr > td:nth-child(8) { width: 13% !important; text-align: center !important; }
+  #table_tab_point > thead > tr > th:nth-child(9),
+  #table_tab_point > tbody > tr > td:nth-child(9) { width: 72px !important; min-width: 72px !important; text-align: center !important; }
+
+  /* ── Group row styling ── */
+  .group-row { cursor: pointer; transition: background .15s ease; }
+  .group-row:hover > td { background: #f8faff !important; }
   .group-row .collapsed-info  { display: block; }
-  .group-row .expanded-info   { display: none;  }
+  .group-row .expanded-info   { display: none; }
   .group-row.expanded {
-    background: #f5f0ff !important;
+    background: #f8faff !important;
   }
   .group-row.expanded > td {
-    border-top: 2px solid #c4b5fd !important;
-    border-bottom: 2px solid #c4b5fd !important;
-    background: #f5f0ff !important;
+    border-top: 2px solid #6366f1 !important;
+    border-bottom: 2px solid #cbd5e1 !important;
+    background: #f8faff !important;
     vertical-align: top !important;
+    box-shadow: inset 0 2px 4px rgba(99, 102, 241, 0.03) !important;
   }
-  .group-row.expanded > td:first-child { border-left:  2px solid #c4b5fd !important; }
-  .group-row.expanded > td:last-child  { border-right: 2px solid #c4b5fd !important; }
-  .group-row.expanded .collapsed-info { display: none;  }
-  .group-row.expanded .expanded-info  { display: block; }
+  .group-row.expanded > td:first-child {
+    border-left: 4px solid #6366f1 !important;
+  }
+  .group-row.expanded > td:last-child  {
+    border-right: 1px solid #e2e8f0 !important;
+  }
+  .group-row.expanded .collapsed-info { display: none !important; }
+  .group-row.expanded .expanded-info  { display: block !important; }
 
-  /* ── Group sub-item rows ── */
-  .group-item-row {
-    min-height: 52px;
-    display: flex;
-    align-items: center;
-    padding: 7px 0;
+  /* ── Group sub-item rows (Perfect Row Alignment) ── */
+  .sub-unit-tag {
+    font-size: 10px !important;
+    font-weight: 700 !important;
+    background: #e0e7ff !important;
+    color: #4338ca !important;
+    border: 1px solid #c7d2fe !important;
+    padding: 2px 7px !important;
+    border-radius: 6px !important;
+    letter-spacing: .3px !important;
+    flex-shrink: 0 !important;
+    line-height: 1.4 !important;
+    display: inline-flex !important;
+    align-items: center !important;
   }
-  .group-item-row:not(:last-child) { border-bottom: 1px solid #e8edf5; }
+  .group-item-row {
+    min-height: 76px !important;
+    display: flex !important;
+    align-items: center;
+    box-sizing: border-box !important;
+    padding: 6px 0 !important;
+    border-bottom: 1px solid #e2e8f0 !important;
+  }
+  .group-item-row:last-child {
+    border-bottom: none !important;
+  }
 
   /* ── Action icon buttons ── */
   .tbl-action-btn {
@@ -877,6 +1029,14 @@ $grouped_completed = groupRentalsByClient($rentals_completed, $UsersModel);
     background: #fff1f2 !important; color: #e11d48 !important; border-color: #fecdd3 !important;
   }
   .tbl-action-btn.btn-delete:hover { background: #ffe4e6 !important; color: #be123c !important; }
+  .tbl-action-btn.btn-wa {
+    background: #f0fdf4 !important; color: #16a34a !important; border-color: #bbf7d0 !important;
+  }
+  .tbl-action-btn.btn-wa:hover { background: #dcfce7 !important; color: #15803d !important; }
+  .tbl-action-btn.btn-repeat {
+    background: #fffbeb !important; color: #d97706 !important; border-color: #fde68a !important;
+  }
+  .tbl-action-btn.btn-repeat:hover { background: #fef3c7 !important; color: #b45309 !important; }
 
   /* ── Aksi wrapper (Strictly Horizontal) ── */
   .tbl-aksi-wrap {
@@ -951,6 +1111,7 @@ $grouped_completed = groupRentalsByClient($rentals_completed, $UsersModel);
   .badge.badge-danger    { background: #fef2f2 !important; color: #b91c1c !important; border: 1px solid #fca5a5 !important; }
   .badge.badge-dark      { background: #1e293b !important; color: #f1f5f9 !important; }
   .badge.badge-primary   { background: #eff6ff !important; color: #1d4ed8 !important; border: 1px solid #bfdbfe !important; }
+  .badge.badge-success   { background: #f0fdf4 !important; color: #15803d !important; border: 1px solid #86efac !important; }
 
   /* ── Group expand / collapse (deduplicated) ── */
   .group-row { cursor: pointer; }
@@ -961,25 +1122,39 @@ $grouped_completed = groupRentalsByClient($rentals_completed, $UsersModel);
 
   /* ── Kurir pill ── */
   .kurir-pill {
-    display: inline-flex; align-items: center; gap: 5px;
-    background: #f0fdf4; color: #15803d;
-    font-size: 10px; padding: 3px 9px;
-    border-radius: 99px; font-weight: 600;
-    border: 1px solid #bbf7d0;
+    display: inline-flex !important;
+    align-items: center !important;
+    gap: 6px !important;
+    background: #ecfdf5 !important;
+    color: #065f46 !important;
+    font-size: 10.5px !important;
+    padding: 3px 8px !important;
+    border-radius: 6px !important;
+    font-weight: 600 !important;
+    border: 1px solid #a7f3d0 !important;
+    line-height: 1.3 !important;
+    box-shadow: 0 1px 2px rgba(5, 150, 105, 0.05) !important;
   }
-  .kurir-pill i { font-size: 9px; }
+  .kurir-pill i { font-size: 10px !important; color: #059669 !important; }
 
   /* ── Barcode chip ── */
   .barcode-chip {
-    font-family: 'Courier New', monospace;
-    font-size: 10.5px; font-weight: 700;
-    color: #475569; background: #f1f5f9;
-    padding: 2px 7px; border-radius: 5px;
-    border: 1px dashed #94a3b8;
-    display: inline-flex; align-items: center; gap: 4px;
-    letter-spacing: .4px;
+    display: inline-flex !important;
+    align-items: center !important;
+    gap: 6px !important;
+    background: #f8fafc !important;
+    color: #334155 !important;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace !important;
+    font-size: 10.5px !important;
+    font-weight: 600 !important;
+    letter-spacing: .4px !important;
+    padding: 3px 8px !important;
+    border-radius: 6px !important;
+    border: 1px solid #cbd5e1 !important;
+    line-height: 1.3 !important;
+    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.03) !important;
   }
-  .barcode-chip i { font-size: 10px; color: #64748b; }
+  .barcode-chip i { font-size: 11px !important; color: #64748b !important; }
 
   /* ── Rak bubble ── */
   .rak-bubble {
@@ -1067,13 +1242,118 @@ $grouped_completed = groupRentalsByClient($rentals_completed, $UsersModel);
     border-bottom: 2px solid #c4b5fd !important;
   }
 
-  /* DataTables info & length */
-  .dataTables_wrapper .dataTables_info,
-  .dataTables_wrapper .dataTables_length,
-  .dataTables_wrapper .dataTables_filter {
+  /* ── DataTables Top & Bottom Controls Bar ── */
+  .dataTables_wrapper .dt-controls-top {
+    display: flex !important;
+    align-items: center !important;
+    justify-content: space-between !important;
+    flex-wrap: wrap !important;
+    gap: 12px !important;
+    margin-bottom: 14px !important;
+    padding: 0 !important;
+  }
+  .dataTables_wrapper .dt-controls-top .dt-left {
+    display: inline-flex !important;
+    align-items: center !important;
+    gap: 10px !important;
+    flex-wrap: wrap !important;
+  }
+  .dataTables_wrapper .dt-controls-bottom {
+    display: flex !important;
+    align-items: center !important;
+    justify-content: space-between !important;
+    flex-wrap: wrap !important;
+    gap: 12px !important;
+    margin-top: 14px !important;
+    padding: 0 !important;
+  }
+
+  /* DataTables info, length & filter */
+  .dataTables_wrapper .dataTables_info {
     font-size: 12px !important;
     color: #64748b !important;
-    padding: 10px 0 !important;
+    padding: 0 !important;
+    margin: 0 !important;
+  }
+  .dataTables_wrapper .dataTables_length {
+    display: inline-flex !important;
+    align-items: center !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    font-size: 12px !important;
+    color: #64748b !important;
+    float: none !important;
+  }
+  .dataTables_wrapper .dataTables_length label {
+    display: inline-flex !important;
+    align-items: center !important;
+    gap: 6px !important;
+    margin: 0 !important;
+    font-weight: 500 !important;
+  }
+  .dataTables_wrapper .dataTables_length select {
+    height: 32px !important;
+    padding: 2px 24px 2px 8px !important;
+    font-size: 12px !important;
+    border: 1px solid #cbd5e1 !important;
+    border-radius: 6px !important;
+    color: #334155 !important;
+    background-color: #fff !important;
+    margin: 0 4px !important;
+  }
+  .dataTables_wrapper .dataTables_filter {
+    display: inline-flex !important;
+    align-items: center !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    font-size: 12px !important;
+    color: #64748b !important;
+    float: none !important;
+    margin-left: auto !important;
+  }
+  .dataTables_wrapper .dataTables_filter label {
+    display: inline-flex !important;
+    align-items: center !important;
+    gap: 6px !important;
+    margin: 0 !important;
+    font-weight: 500 !important;
+  }
+  .dataTables_wrapper .dataTables_filter input {
+    height: 32px !important;
+    padding: 4px 10px !important;
+    font-size: 12px !important;
+    border: 1px solid #cbd5e1 !important;
+    border-radius: 6px !important;
+    color: #334155 !important;
+    outline: none !important;
+    background: #fff !important;
+    transition: all .15s ease !important;
+  }
+  .dataTables_wrapper .dataTables_filter input:focus {
+    border-color: #6366f1 !important;
+    box-shadow: 0 0 0 2px rgba(99, 102, 241, 0.15) !important;
+  }
+  .dataTables_wrapper .dt-buttons {
+    display: inline-flex !important;
+    gap: 4px !important;
+    margin: 0 !important;
+    float: none !important;
+  }
+  .dataTables_wrapper .dt-buttons .dt-button {
+    height: 32px !important;
+    padding: 4px 10px !important;
+    font-size: 12px !important;
+    border: 1px solid #cbd5e1 !important;
+    border-radius: 6px !important;
+    background: #f8fafc !important;
+    color: #475569 !important;
+    display: inline-flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+  }
+  .dataTables_wrapper .dataTables_paginate {
+    margin: 0 !important;
+    padding: 0 !important;
   }
   .dataTables_wrapper .dataTables_paginate .paginate_button {
     border-radius: 6px !important;
@@ -1273,7 +1553,7 @@ $grouped_completed = groupRentalsByClient($rentals_completed, $UsersModel);
 
       <!-- Tab Nav -->
       <div class="card-header">
-        <ul class="nav nav-tabs" id="rentalTabs" role="tablist">
+        <ul class="nav nav-tabs nav-justified" id="rentalTabs" role="tablist">
           <?php if ($_canTabNew): ?>
           <li class="nav-item">
             <a class="nav-link active" id="tab-new-tab" data-toggle="tab" href="#tab-new" role="tab">
@@ -1643,6 +1923,11 @@ $grouped_completed = groupRentalsByClient($rentals_completed, $UsersModel);
                     </div>
                   </div>
                 </div>
+                <div class="expanded-info mt-2 pt-2" style="border-top:1px dashed #c7d2fe;">
+                  <span style="display:inline-flex;align-items:center;gap:4px;background:#eef2ff;color:#4f46e5;font-weight:700;font-size:10px;padding:2px 8px;border-radius:6px;border:1px solid #c7d2fe;">
+                    <i class="fas fa-layer-group" style="font-size:9px;"></i> <?= count($group) ?> Unit Sewa
+                  </span>
+                </div>
               </td>
               <!-- ── Sisa Hari Cell (Group) ── -->
               <td style="min-width:130px;padding:10px 12px;">
@@ -1676,11 +1961,11 @@ $grouped_completed = groupRentalsByClient($rentals_completed, $UsersModel);
                        elseif ($days === 0) { $sisaket = 'Hari ini | ' . $dueDate->format('d/m/Y'); $sisa_color = 'danger'; }
                        else { $sisaket = abs($days).' hari telat | ' . $dueDate->format('d/m/Y'); $sisa_color = 'danger'; }
                     ?>
-                      <div class="group-item-row" style="gap:8px; justify-content: flex-start; align-items: center;">
-                        <span class="badge badge-<?= $sisa_color ?>" style="font-size:11px;" title="Unit #<?= $idx+1 ?>">
+                      <div class="group-item-row" style="gap:7px; justify-content: flex-start; align-items: center;">
+                        <span class="badge badge-<?= $sisa_color ?>" style="font-size:10.5px;">
                           <?= $sisaket ?>
                         </span>
-                        <span style="font-family: monospace; font-size:11px; color:#94a3b8; font-weight:700; min-width: 24px; text-align: left; display: inline-block;">#<?= $idx+1 ?></span>
+                        <span class="sub-unit-tag">#<?= $idx+1 ?></span>
                       </div>
                     <?php endforeach; ?>
                   </div>
@@ -1739,14 +2024,14 @@ $grouped_completed = groupRentalsByClient($rentals_completed, $UsersModel);
                       $g_dibayar = (float)($r_g['jumlah_dibayar'] ?? 0);
                       $g_sisa = max(0, $item_price - $g_dibayar);
                     ?>
-                      <div class="group-item-row" style="flex-direction: column; align-items: flex-start; justify-content: center; line-height: 1.3;">
-                        <div style="font-weight:700;font-size:12px;color:#333;">Rp <?= number_format($item_price, 0, ',', '.') ?></div>
-                        <div style="font-size:10px;color:#999;margin-top:2px;"><?= $lama_sewa_g ?> hari</div>
+                      <div class="group-item-row" style="flex-direction: column; align-items: flex-start !important; justify-content: center !important; text-align: left !important;">
+                        <div style="font-weight:700;font-size:12px;color:#1e293b;">Rp <?= number_format($item_price, 0, ',', '.') ?></div>
+                        <div style="font-size:10px;color:#999;margin-top:1px;"><?= $lama_sewa_g ?> hari</div>
                         <?php if (($r_g['status_pembayaran'] ?? 'belum') === 'sebagian' && $g_sisa > 0): ?>
-                        <div style="font-size:10px;color:#ea580c;font-weight:700;margin-top:2px;">Kurang: Rp <?= number_format($g_sisa, 0, ',', '.') ?></div>
+                          <div style="font-size:10px;color:#ea580c;font-weight:700;margin-top:1px;">Kurang: Rp <?= number_format($g_sisa, 0, ',', '.') ?></div>
                         <?php endif; ?>
-                        <div style="margin-top:2px;">
-                          <?= renderDepositBadge($g_dep_unit, $g_dep_sts, 9, '1px 5px') ?>
+                        <div style="margin-top:3px;">
+                          <?= renderDepositBadge($g_dep_unit, $g_dep_sts, 10, '2px 6px') ?>
                         </div>
                       </div>
                     <?php endforeach; ?>
@@ -1761,19 +2046,19 @@ $grouped_completed = groupRentalsByClient($rentals_completed, $UsersModel);
                     $first_item = $group[0]['rental'];
                     $kurir_name_first = !empty($first_item['kurir_id']) && isset($couriers_map[(int)$first_item['kurir_id']]) ? $couriers_map[(int)$first_item['kurir_id']] : null;
                   ?>
-                  <div class="d-flex align-items-center" style="gap:3px; font-size:10px;">
-
+                  <div class="d-flex align-items-center flex-wrap" style="gap:4px;">
                     <?php if ($kurir_name_first): ?>
-                      <span style="background:#f0fdf4;color:#16a34a;font-size:9px;padding:1px 4px;border-radius:99px;font-weight:600;">
-                        <?= esc($kurir_name_first) ?>
+                      <span class="kurir-pill" style="font-size:9.5px;padding:2px 6px;">
+                        <i class="fas fa-motorcycle"></i><?= esc($kurir_name_first) ?>
                       </span>
                     <?php endif; ?>
                     <?php if (!empty($first_item['barcode'])): ?>
-                      <span style="font-family: monospace; font-size: 9px; font-weight: 700; color: #475569; background: #f1f5f9; padding: 1px 4px; border-radius: 4px; border: 1px dashed #cbd5e1;">
-                        <?= esc($first_item['barcode']) ?>
+                      <span class="barcode-chip" style="font-size:9.5px;padding:2px 6px;" title="Barcode Laptop">
+                        <i class="fas fa-barcode"></i><?= esc($first_item['barcode']) ?>
                       </span>
-                    <?php else: ?>
-                      <span style="color:#cbd5e1;">—</span>
+                    <?php endif; ?>
+                    <?php if (!$kurir_name_first && empty($first_item['barcode'])): ?>
+                      <span style="color:#cbd5e1;font-size:11px;">—</span>
                     <?php endif; ?>
                     <span style="font-size:9px;color:#94a3b8;font-weight:700;margin-left:2px;">(+<?= count($group) - 1 ?>)</span>
                   </div>
@@ -1785,15 +2070,15 @@ $grouped_completed = groupRentalsByClient($rentals_completed, $UsersModel);
                       $r_g = $item['rental'];
                       $kurir_name = !empty($r_g['kurir_id']) && isset($couriers_map[(int)$r_g['kurir_id']]) ? $couriers_map[(int)$r_g['kurir_id']] : null;
                     ?>
-                      <div class="group-item-row" style="flex-direction: column; align-items: flex-start; justify-content: center; gap: 3px;">
+                      <div class="group-item-row" style="flex-direction: column; align-items: flex-start !important; justify-content: center !important; gap: 4px; text-align: left !important;">
                         <?php if ($kurir_name): ?>
-                          <span style="display:inline-flex;align-items:center;gap:5px;background:#f0fdf4;color:#16a34a;font-size:10px;padding:3px 8px;border-radius:99px;font-weight:600;">
-                            <i class="fas fa-motorcycle" style="font-size:9px;"></i><?= esc($kurir_name) ?>
+                          <span class="kurir-pill">
+                            <i class="fas fa-motorcycle"></i><?= esc($kurir_name) ?>
                           </span>
                         <?php endif; ?>
                         <?php if (!empty($r_g['barcode'])): ?>
-                          <span style="font-family: monospace; font-size: 11px; font-weight: 700; color: #475569; background: #f1f5f9; padding: 2px 6px; border-radius: 4px; border: 1px dashed #cbd5e1; display: inline-flex; align-items: center; gap: 4px;" title="Barcode Laptop">
-                            <i class="fas fa-barcode" style="font-size: 10px; color: #64748b;"></i><?= esc($r_g['barcode']) ?>
+                          <span class="barcode-chip" title="Barcode Laptop">
+                            <i class="fas fa-barcode"></i><?= esc($r_g['barcode']) ?>
                           </span>
                         <?php endif; ?>
                         <?php if (!$kurir_name && empty($r_g['barcode'])): ?>
@@ -1805,7 +2090,7 @@ $grouped_completed = groupRentalsByClient($rentals_completed, $UsersModel);
                 </div>
               </td>
               <!-- ── Status Cell (Group) ── -->
-              <td style="min-width:160px;padding:10px 12px;">
+              <td style="white-space:nowrap;min-width:140px;padding:10px 12px;">
                 <!-- Collapsed Info -->
                 <div class="collapsed-info">
                   <?php
@@ -1859,8 +2144,8 @@ $grouped_completed = groupRentalsByClient($rentals_completed, $UsersModel);
                           $item_price = (int)$r_g['harga_harian'] * max(1, (int)$r_g['lama_sewa']);
                       }
                     ?>
-                      <div class="group-item-row" style="gap:8px; justify-content: space-between; align-items:center;">
-                        <div class="d-flex align-items-center" style="gap:6px;">
+                      <div class="group-item-row" style="align-items:center; justify-content: flex-start;">
+                        <div class="tbl-aksi-wrap">
                           <?php if ($bayar === 'sudah'): ?>
                             <span class="status-box sb-success" title="Lunas"><i class="feather icon-check-circle"></i></span>
                           <?php else: ?>
@@ -1882,8 +2167,6 @@ $grouped_completed = groupRentalsByClient($rentals_completed, $UsersModel);
                               <i class="feather icon-credit-card" style="font-size:16px;"></i>
                             </button>
                           <?php endif; ?>
-                        </div>
-                        <div class="d-flex align-items-center" style="gap:4px;">
                           <a href="<?= site_url('erp/rentals/detail/' . $r_g['rental_id']) ?>"
                              class="tbl-action-btn btn-detail" title="Detail">
                             <i class="fas fa-eye"></i>
@@ -2013,19 +2296,19 @@ $grouped_completed = groupRentalsByClient($rentals_completed, $UsersModel);
                 </div>
               </td>
               <td style="min-width:120px;padding:8px 12px;">
-                <div class="d-flex flex-column" style="gap:4px; align-items: flex-start;">
+                <div class="d-flex flex-column" style="gap:5px; align-items: flex-start;">
                   <?php $kurir_name_x = !empty($r['kurir_id']) && isset($couriers_map[(int)$r['kurir_id']]) ? $couriers_map[(int)$r['kurir_id']] : null; ?>
                   <?php if ($kurir_name_x): ?>
-                    <span style="display:inline-flex;align-items:center;gap:5px;background:#f0fdf4;color:#16a34a;font-size:10px;padding:3px 8px;border-radius:99px;font-weight:600;">
-                      <i class="fas fa-motorcycle" style="font-size:9px;"></i><?= esc($kurir_name_x) ?>
+                    <span class="kurir-pill">
+                      <i class="fas fa-motorcycle"></i><?= esc($kurir_name_x) ?>
                     </span>
                   <?php else: ?>
                     <span style="color:#cbd5e1;font-size:11px;">—</span>
                   <?php endif; ?>
 
                   <?php if (!empty($r['barcode'])): ?>
-                    <span style="font-family: monospace; font-size: 11px; font-weight: 700; color: #475569; background: #f1f5f9; padding: 2px 6px; border-radius: 4px; border: 1px dashed #cbd5e1; display: inline-flex; align-items: center; gap: 4px;" title="Barcode Laptop">
-                      <i class="fas fa-barcode" style="font-size: 10px; color: #64748b;"></i><?= esc($r['barcode']) ?>
+                    <span class="barcode-chip" title="Barcode Laptop">
+                      <i class="fas fa-barcode"></i><?= esc($r['barcode']) ?>
                     </span>
                   <?php endif; ?>
                 </div>
@@ -2121,7 +2404,7 @@ $grouped_completed = groupRentalsByClient($rentals_completed, $UsersModel);
             <tr class="group-row">
               <td><?= $no_pending++; ?></td>
               <!-- ── Customer Cell (Group) ── -->
-              <td style="min-width:200px;padding:8px 12px;">
+              <td style="min-width:200px;padding:10px 12px;">
                 <div class="d-flex align-items-center" style="gap:10px;">
                   <div style="position:relative;flex-shrink:0;">
                     <img src="<?= $avatar ?>" onerror="this.src='<?= base_url('assets/images/placeholder.png') ?>'"
@@ -2151,9 +2434,14 @@ $grouped_completed = groupRentalsByClient($rentals_completed, $UsersModel);
                     </div>
                   </div>
                 </div>
+                <div class="expanded-info mt-2 pt-2" style="border-top:1px dashed #c7d2fe;">
+                  <span style="display:inline-flex;align-items:center;gap:4px;background:#eef2ff;color:#4f46e5;font-weight:700;font-size:10px;padding:2px 8px;border-radius:6px;border:1px solid #c7d2fe;">
+                    <i class="fas fa-layer-group" style="font-size:9px;"></i> <?= count($group) ?> Unit Sewa
+                  </span>
+                </div>
               </td>
               <!-- ── Sisa Hari Cell (Group) ── -->
-              <td style="min-width:110px;padding:8px 12px;">
+              <td style="min-width:110px;padding:10px 12px;">
                 <!-- Collapsed Info -->
                 <div class="collapsed-info">
                   <?php
@@ -2167,7 +2455,7 @@ $grouped_completed = groupRentalsByClient($rentals_completed, $UsersModel);
                     else { $sisaket_first = abs($days_first).' hari telat'; $sisa_color_first = 'danger'; }
                   ?>
                   <span class="badge badge-<?= $sisa_color_first ?>" style="font-size:10px;">
-
+                    <?= $sisaket_first ?>
                   </span>
                   <span style="font-size:9px;color:#64748b;margin-left:2px;font-weight:700;">(+<?= count($group) - 1 ?> lainnya)</span>
                 </div>
@@ -2184,18 +2472,18 @@ $grouped_completed = groupRentalsByClient($rentals_completed, $UsersModel);
                       elseif ($days === 0) { $sisaket = 'Hari ini | ' . $dueDate->format('d/m/Y'); $sisa_color = 'danger'; }
                       else { $sisaket = abs($days).' hari telat | ' . $dueDate->format('d/m/Y'); $sisa_color = 'danger'; }
                     ?>
-                      <div class="group-item-row" style="gap:8px; justify-content: flex-start; align-items: center;">
-                        <span class="badge badge-<?= $sisa_color ?>" style="font-size:11px;" title="Unit #<?= $idx+1 ?>">
+                      <div class="group-item-row" style="gap:7px; justify-content: flex-start; align-items: center;">
+                        <span class="badge badge-<?= $sisa_color ?>" style="font-size:10.5px;">
                           <?= $sisaket ?>
                         </span>
-                        <span style="font-family: monospace; font-size:11px; color:#94a3b8; font-weight:700; min-width: 24px; text-align: left; display: inline-block;">#<?= $idx+1 ?></span>
+                        <span class="sub-unit-tag">#<?= $idx+1 ?></span>
                       </div>
                     <?php endforeach; ?>
                   </div>
                 </div>
               </td>
               <!-- ── Harga Cell (Group) ── -->
-              <td style="min-width:120px;padding:8px 12px;">
+              <td style="min-width:120px;padding:10px 12px;">
                 <!-- Collapsed Info -->
                 <div class="collapsed-info">
                   <div style="font-weight:700;font-size:12px;">Rp <?= number_format($total_harga_g, 0, ',', '.') ?></div>
@@ -2247,14 +2535,14 @@ $grouped_completed = groupRentalsByClient($rentals_completed, $UsersModel);
                       $g_dibayar_p = (float)($r_g['jumlah_dibayar'] ?? 0);
                       $g_sisa_p = max(0, $item_price - $g_dibayar_p);
                     ?>
-                      <div class="group-item-row" style="flex-direction: column; align-items: flex-start; justify-content: center; line-height: 1.3;">
-                        <div style="font-weight:700;font-size:12px;color:#333;">Rp <?= number_format($item_price, 0, ',', '.') ?></div>
-                        <div style="font-size:10px;color:#999;margin-top:2px;"><?= $lama_sewa_g ?> hari</div>
+                      <div class="group-item-row" style="flex-direction: column; align-items: flex-start !important; justify-content: center !important; text-align: left !important;">
+                        <div style="font-weight:700;font-size:12px;color:#1e293b;">Rp <?= number_format($item_price, 0, ',', '.') ?></div>
+                        <div style="font-size:10px;color:#999;margin-top:1px;"><?= $lama_sewa_g ?> hari</div>
                         <?php if (($r_g['status_pembayaran'] ?? 'belum') === 'sebagian' && $g_sisa_p > 0): ?>
-                        <div style="font-size:10px;color:#ea580c;font-weight:700;margin-top:2px;">Kurang: Rp <?= number_format($g_sisa_p, 0, ',', '.') ?></div>
+                          <div style="font-size:10px;color:#ea580c;font-weight:700;margin-top:1px;">Kurang: Rp <?= number_format($g_sisa_p, 0, ',', '.') ?></div>
                         <?php endif; ?>
-                        <div style="margin-top:2px;">
-                          <?= renderDepositBadge($g_dep_unit_p, $g_dep_sts_p, 9, '1px 5px') ?>
+                        <div style="margin-top:3px;">
+                          <?= renderDepositBadge($g_dep_unit_p, $g_dep_sts_p, 10, '2px 6px') ?>
                         </div>
                       </div>
                     <?php endforeach; ?>
@@ -2262,26 +2550,26 @@ $grouped_completed = groupRentalsByClient($rentals_completed, $UsersModel);
                 </div>
               </td>
               <!-- ── Kurir Cell (Group) ── -->
-              <td style="min-width:120px;padding:8px 12px;">
+              <td style="min-width:120px;padding:10px 12px;">
                 <!-- Collapsed Info -->
                 <div class="collapsed-info">
                   <?php
                     $first_item = $group[0]['rental'];
                     $kurir_name_first = !empty($first_item['kurir_id']) && isset($couriers_map[(int)$first_item['kurir_id']]) ? $couriers_map[(int)$first_item['kurir_id']] : null;
                   ?>
-                  <div class="d-flex align-items-center" style="gap:3px; font-size:10px;">
-
+                  <div class="d-flex align-items-center flex-wrap" style="gap:4px;">
                     <?php if ($kurir_name_first): ?>
-                      <span style="background:#f0fdf4;color:#16a34a;font-size:9px;padding:1px 4px;border-radius:99px;font-weight:600;">
-                        <?= esc($kurir_name_first) ?>
+                      <span class="kurir-pill" style="font-size:9.5px;padding:2px 6px;">
+                        <i class="fas fa-motorcycle"></i><?= esc($kurir_name_first) ?>
                       </span>
                     <?php endif; ?>
                     <?php if (!empty($first_item['barcode'])): ?>
-                      <span style="font-family: monospace; font-size: 9px; font-weight: 700; color: #475569; background: #f1f5f9; padding: 1px 4px; border-radius: 4px; border: 1px dashed #cbd5e1;">
-                        <?= esc($first_item['barcode']) ?>
+                      <span class="barcode-chip" style="font-size:9.5px;padding:2px 6px;" title="Barcode Laptop">
+                        <i class="fas fa-barcode"></i><?= esc($first_item['barcode']) ?>
                       </span>
-                    <?php else: ?>
-                      <span style="color:#cbd5e1;">—</span>
+                    <?php endif; ?>
+                    <?php if (!$kurir_name_first && empty($first_item['barcode'])): ?>
+                      <span style="color:#cbd5e1;font-size:11px;">—</span>
                     <?php endif; ?>
                     <span style="font-size:9px;color:#94a3b8;font-weight:700;margin-left:2px;">(+<?= count($group) - 1 ?>)</span>
                   </div>
@@ -2293,15 +2581,15 @@ $grouped_completed = groupRentalsByClient($rentals_completed, $UsersModel);
                       $r_g = $item['rental'];
                       $kurir_name = !empty($r_g['kurir_id']) && isset($couriers_map[(int)$r_g['kurir_id']]) ? $couriers_map[(int)$r_g['kurir_id']] : null;
                     ?>
-                      <div class="group-item-row" style="flex-direction: column; align-items: flex-start; justify-content: center; gap: 3px;">
+                      <div class="group-item-row" style="flex-direction: column; align-items: flex-start !important; justify-content: center !important; gap: 4px; text-align: left !important;">
                         <?php if ($kurir_name): ?>
-                          <span style="display:inline-flex;align-items:center;gap:5px;background:#f0fdf4;color:#16a34a;font-size:10px;padding:3px 8px;border-radius:99px;font-weight:600;">
-                            <i class="fas fa-motorcycle" style="font-size:9px;"></i><?= esc($kurir_name) ?>
+                          <span class="kurir-pill">
+                            <i class="fas fa-motorcycle"></i><?= esc($kurir_name) ?>
                           </span>
                         <?php endif; ?>
                         <?php if (!empty($r_g['barcode'])): ?>
-                          <span style="font-family: monospace; font-size: 11px; font-weight: 700; color: #475569; background: #f1f5f9; padding: 2px 6px; border-radius: 4px; border: 1px dashed #cbd5e1; display: inline-flex; align-items: center; gap: 4px;" title="Barcode Laptop">
-                            <i class="fas fa-barcode" style="font-size: 10px; color: #64748b;"></i><?= esc($r_g['barcode']) ?>
+                          <span class="barcode-chip" title="Barcode Laptop">
+                            <i class="fas fa-barcode"></i><?= esc($r_g['barcode']) ?>
                           </span>
                         <?php endif; ?>
                         <?php if (!$kurir_name && empty($r_g['barcode'])): ?>
@@ -2313,7 +2601,7 @@ $grouped_completed = groupRentalsByClient($rentals_completed, $UsersModel);
                 </div>
               </td>
               <!-- ── Status Cell (Group) ── -->
-              <td style="min-width:90px;padding:8px 12px;">
+              <td style="white-space:nowrap;min-width:140px;padding:10px 12px;">
                 <!-- Collapsed Info -->
                 <div class="collapsed-info">
                   <?php
@@ -2362,8 +2650,8 @@ $grouped_completed = groupRentalsByClient($rentals_completed, $UsersModel);
                           $item_price = (int)$r_g['harga_harian'] * max(1, (int)$r_g['lama_sewa']);
                       }
                     ?>
-                      <div class="group-item-row" style="gap:8px; justify-content: space-between; align-items:center;">
-                        <div class="d-flex align-items-center" style="gap:6px;">
+                      <div class="group-item-row" style="align-items:center; justify-content: flex-start;">
+                        <div class="tbl-aksi-wrap">
                           <?php if ($bayar === 'sudah'): ?>
                             <span class="status-box sb-success" title="Lunas"><i class="feather icon-check-circle"></i></span>
                           <?php else: ?>
@@ -2382,8 +2670,6 @@ $grouped_completed = groupRentalsByClient($rentals_completed, $UsersModel);
                               <i class="feather icon-credit-card" style="font-size:16px;"></i>
                             </button>
                           <?php endif; ?>
-                        </div>
-                        <div class="d-flex align-items-center" style="gap:4px;">
                           <a href="<?= site_url('erp/rentals/detail/' . $r_g['rental_id']) ?>"
                              class="tbl-action-btn btn-detail" title="Detail">
                             <i class="fas fa-eye"></i>
@@ -2507,19 +2793,19 @@ $grouped_completed = groupRentalsByClient($rentals_completed, $UsersModel);
                 </div>
               </td>
               <td style="min-width:120px;padding:10px 12px;">
-                <div class="d-flex flex-column" style="gap:4px; align-items: flex-start;">
+                <div class="d-flex flex-column" style="gap:5px; align-items: flex-start;">
                   <?php $kurir_name_m = !empty($r['kurir_id']) && isset($couriers_map[(int)$r['kurir_id']]) ? $couriers_map[(int)$r['kurir_id']] : null; ?>
                   <?php if ($kurir_name_m): ?>
-                    <span style="display:inline-flex;align-items:center;gap:5px;background:#f0fdf4;color:#16a34a;font-size:10px;padding:3px 8px;border-radius:99px;font-weight:600;">
-                      <i class="fas fa-motorcycle" style="font-size:9px;"></i><?= esc($kurir_name_m) ?>
+                    <span class="kurir-pill">
+                      <i class="fas fa-motorcycle"></i><?= esc($kurir_name_m) ?>
                     </span>
                   <?php else: ?>
                     <span style="color:#cbd5e1;font-size:11px;">—</span>
                   <?php endif; ?>
 
                   <?php if (!empty($r['barcode'])): ?>
-                    <span style="font-family: monospace; font-size: 11px; font-weight: 700; color: #475569; background: #f1f5f9; padding: 2px 6px; border-radius: 4px; border: 1px dashed #cbd5e1; display: inline-flex; align-items: center; gap: 4px;" title="Barcode Laptop">
-                      <i class="fas fa-barcode" style="font-size: 10px; color: #64748b;"></i><?= esc($r['barcode']) ?>
+                    <span class="barcode-chip" title="Barcode Laptop">
+                      <i class="fas fa-barcode"></i><?= esc($r['barcode']) ?>
                     </span>
                   <?php endif; ?>
                 </div>
@@ -2644,7 +2930,19 @@ $grouped_completed = groupRentalsByClient($rentals_completed, $UsersModel);
                       <?php if ($denda === 'yes'): ?>
                       <span style="background:#fef2f2;color:#ef4444;font-size:10px;padding:1px 6px;border-radius:99px;font-weight:600;">⚠ Denda</span>
                       <?php endif; ?>
-                      <span style="              <!-- ── Sisa Hari Cell (Group) ── -->
+                      <?php if ($rak > 0): ?>
+                      <span style="background:#e0f2fe;color:#0369a1;font-size:9px;padding:1px 6px;border-radius:99px;font-weight:600;">🗄 Rak <?= $rak ?></span>
+                      <?php endif; ?>
+                    </div>
+                  </div>
+                </div>
+                <div class="expanded-info mt-2 pt-2" style="border-top:1px dashed #c7d2fe;">
+                  <span style="display:inline-flex;align-items:center;gap:4px;background:#eef2ff;color:#4f46e5;font-weight:700;font-size:10px;padding:2px 8px;border-radius:6px;border:1px solid #c7d2fe;">
+                    <i class="fas fa-layer-group" style="font-size:9px;"></i> <?= count($group) ?> Unit Sewa
+                  </span>
+                </div>
+              </td>
+              <!-- ── Sisa Hari Cell (Group) ── -->
               <td style="min-width:110px;padding:10px 12px;">
                 <!-- Collapsed Info -->
                 <div class="collapsed-info">
@@ -2660,7 +2958,7 @@ $grouped_completed = groupRentalsByClient($rentals_completed, $UsersModel);
                     $sisa_color_first = $days_first > 7 ? 'secondary' : ($days_first > 3 ? 'warning' : 'danger');
                   ?>
                   <span class="badge badge-<?= $sisa_color_first ?>" style="font-size:10px;">
-
+                    <?= $sisaket_first ?>
                   </span>
                   <span style="font-size:9px;color:#64748b;margin-left:2px;font-weight:700;">(+<?= count($group) - 1 ?> lainnya)</span>
                 </div>
@@ -2678,11 +2976,11 @@ $grouped_completed = groupRentalsByClient($rentals_completed, $UsersModel);
                       else { $sisaket = abs($days).' hari telat | ' . $dueDate->format('d/m/Y'); }
                       $sisa_color = $days > 7 ? 'secondary' : ($days > 3 ? 'warning' : 'danger');
                     ?>
-                      <div class="group-item-row" style="gap:8px; justify-content: flex-start; align-items: center;">
-                        <span class="badge badge-<?= $sisa_color ?>" style="font-size:11px;" title="Unit #<?= $idx+1 ?>">
+                      <div class="group-item-row" style="gap:7px; justify-content: flex-start; align-items: center;">
+                        <span class="badge badge-<?= $sisa_color ?>" style="font-size:10.5px;">
                           <?= $sisaket ?>
                         </span>
-                        <span style="font-family: monospace; font-size:11px; color:#94a3b8; font-weight:700; min-width: 24px; text-align: left; display: inline-block;">#<?= $idx+1 ?></span>
+                        <span class="sub-unit-tag">#<?= $idx+1 ?></span>
                       </div>
                     <?php endforeach; ?>
                   </div>
@@ -2741,14 +3039,14 @@ $grouped_completed = groupRentalsByClient($rentals_completed, $UsersModel);
                       $g_dibayar_m = (float)($r_g['jumlah_dibayar'] ?? 0);
                       $g_sisa_m = max(0, $item_price - $g_dibayar_m);
                     ?>
-                      <div class="group-item-row" style="flex-direction: column; align-items: flex-start; justify-content: center; line-height: 1.3;">
-                        <div style="font-weight:700;font-size:12px;color:#333;">Rp <?= number_format($item_price, 0, ',', '.') ?></div>
-                        <div style="font-size:10px;color:#999;margin-top:2px;"><?= $lama_sewa_g ?> hari</div>
+                      <div class="group-item-row" style="flex-direction: column; align-items: flex-start !important; justify-content: center !important; text-align: left !important;">
+                        <div style="font-weight:700;font-size:12px;color:#1e293b;">Rp <?= number_format($item_price, 0, ',', '.') ?></div>
+                        <div style="font-size:10px;color:#999;margin-top:1px;"><?= $lama_sewa_g ?> hari</div>
                         <?php if (($r_g['status_pembayaran'] ?? 'belum') === 'sebagian' && $g_sisa_m > 0): ?>
-                        <div style="font-size:10px;color:#ea580c;font-weight:700;margin-top:2px;">Kurang: Rp <?= number_format($g_sisa_m, 0, ',', '.') ?></div>
+                          <div style="font-size:10px;color:#ea580c;font-weight:700;margin-top:1px;">Kurang: Rp <?= number_format($g_sisa_m, 0, ',', '.') ?></div>
                         <?php endif; ?>
-                        <div style="margin-top:2px;">
-                          <?= renderDepositBadge($g_dep_unit_m, $g_dep_sts_m, 9, '1px 5px') ?>
+                        <div style="margin-top:3px;">
+                          <?= renderDepositBadge($g_dep_unit_m, $g_dep_sts_m, 10, '2px 6px') ?>
                         </div>
                       </div>
                     <?php endforeach; ?>
@@ -2763,19 +3061,19 @@ $grouped_completed = groupRentalsByClient($rentals_completed, $UsersModel);
                     $first_item = $group[0]['rental'];
                     $kurir_name_first = !empty($first_item['kurir_id']) && isset($couriers_map[(int)$first_item['kurir_id']]) ? $couriers_map[(int)$first_item['kurir_id']] : null;
                   ?>
-                  <div class="d-flex align-items-center" style="gap:3px; font-size:10px;">
-
+                  <div class="d-flex align-items-center flex-wrap" style="gap:4px;">
                     <?php if ($kurir_name_first): ?>
-                      <span style="background:#f0fdf4;color:#16a34a;font-size:9px;padding:1px 4px;border-radius:99px;font-weight:600;">
-                        <?= esc($kurir_name_first) ?>
+                      <span class="kurir-pill" style="font-size:9.5px;padding:2px 6px;">
+                        <i class="fas fa-motorcycle"></i><?= esc($kurir_name_first) ?>
                       </span>
                     <?php endif; ?>
                     <?php if (!empty($first_item['barcode'])): ?>
-                      <span style="font-family: monospace; font-size: 9px; font-weight: 700; color: #475569; background: #f1f5f9; padding: 1px 4px; border-radius: 4px; border: 1px dashed #cbd5e1;">
-                        <?= esc($first_item['barcode']) ?>
+                      <span class="barcode-chip" style="font-size:9.5px;padding:2px 6px;" title="Barcode Laptop">
+                        <i class="fas fa-barcode"></i><?= esc($first_item['barcode']) ?>
                       </span>
-                    <?php else: ?>
-                      <span style="color:#cbd5e1;">—</span>
+                    <?php endif; ?>
+                    <?php if (!$kurir_name_first && empty($first_item['barcode'])): ?>
+                      <span style="color:#cbd5e1;font-size:11px;">—</span>
                     <?php endif; ?>
                     <span style="font-size:9px;color:#94a3b8;font-weight:700;margin-left:2px;">(+<?= count($group) - 1 ?>)</span>
                   </div>
@@ -2787,15 +3085,15 @@ $grouped_completed = groupRentalsByClient($rentals_completed, $UsersModel);
                       $r_g = $item['rental'];
                       $kurir_name = !empty($r_g['kurir_id']) && isset($couriers_map[(int)$r_g['kurir_id']]) ? $couriers_map[(int)$r_g['kurir_id']] : null;
                     ?>
-                      <div class="group-item-row" style="flex-direction: column; align-items: flex-start; justify-content: center; gap: 3px;">
+                      <div class="group-item-row" style="flex-direction: column; align-items: flex-start !important; justify-content: center !important; gap: 4px; text-align: left !important;">
                         <?php if ($kurir_name): ?>
-                          <span style="display:inline-flex;align-items:center;gap:5px;background:#f0fdf4;color:#16a34a;font-size:10px;padding:3px 8px;border-radius:99px;font-weight:600;">
-                            <i class="fas fa-motorcycle" style="font-size:9px;"></i><?= esc($kurir_name) ?>
+                          <span class="kurir-pill">
+                            <i class="fas fa-motorcycle"></i><?= esc($kurir_name) ?>
                           </span>
                         <?php endif; ?>
                         <?php if (!empty($r_g['barcode'])): ?>
-                          <span style="font-family: monospace; font-size: 11px; font-weight: 700; color: #475569; background: #f1f5f9; padding: 2px 6px; border-radius: 4px; border: 1px dashed #cbd5e1; display: inline-flex; align-items: center; gap: 4px;" title="Barcode Laptop">
-                            <i class="fas fa-barcode" style="font-size: 10px; color: #64748b;"></i><?= esc($r_g['barcode']) ?>
+                          <span class="barcode-chip" title="Barcode Laptop">
+                            <i class="fas fa-barcode"></i><?= esc($r_g['barcode']) ?>
                           </span>
                         <?php endif; ?>
                         <?php if (!$kurir_name && empty($r_g['barcode'])): ?>
@@ -2807,7 +3105,7 @@ $grouped_completed = groupRentalsByClient($rentals_completed, $UsersModel);
                 </div>
               </td>
               <!-- ── Status Cell (Group) ── -->
-              <td style="min-width:120px;padding:10px 12px;">
+              <td style="white-space:nowrap;min-width:140px;padding:10px 12px;">
                 <!-- Collapsed Info -->
                 <div class="collapsed-info">
                   <?php
@@ -2861,8 +3159,8 @@ $grouped_completed = groupRentalsByClient($rentals_completed, $UsersModel);
                           $item_price = (int)$r_g['harga_harian'] * max(1, (int)$r_g['lama_sewa']);
                       }
                     ?>
-                      <div class="group-item-row" style="gap:8px; justify-content: space-between; align-items:center;">
-                        <div class="d-flex align-items-center" style="gap:6px;">
+                      <div class="group-item-row" style="align-items:center; justify-content: flex-start;">
+                        <div class="tbl-aksi-wrap">
                           <?php if ($bayar === 'sudah'): ?>
                             <span class="status-box sb-success" title="Lunas"><i class="feather icon-check-circle"></i></span>
                           <?php else: ?>
@@ -2884,8 +3182,6 @@ $grouped_completed = groupRentalsByClient($rentals_completed, $UsersModel);
                               <i class="feather icon-credit-card" style="font-size:16px;"></i>
                             </button>
                           <?php endif; ?>
-                        </div>
-                        <div class="d-flex align-items-center" style="gap:4px;">
                           <a href="<?= site_url('erp/rentals/detail/' . $r_g['rental_id']) ?>"
                              class="tbl-action-btn btn-detail" title="Detail">
                             <i class="fas fa-eye"></i>
@@ -3027,19 +3323,19 @@ $grouped_completed = groupRentalsByClient($rentals_completed, $UsersModel);
                 </div>
               </td>
               <td style="min-width:120px;padding:10px 12px;">
-                <div class="d-flex flex-column" style="gap:4px; align-items: flex-start;">
+                <div class="d-flex flex-column" style="gap:5px; align-items: flex-start;">
                   <?php $kurir_name_c = !empty($r['kurir_id']) && isset($couriers_map[(int)$r['kurir_id']]) ? $couriers_map[(int)$r['kurir_id']] : null; ?>
                   <?php if ($kurir_name_c): ?>
-                    <span style="display:inline-flex;align-items:center;gap:5px;background:#f0fdf4;color:#16a34a;font-size:10px;padding:3px 8px;border-radius:99px;font-weight:600;">
-                      <i class="fas fa-motorcycle" style="font-size:9px;"></i><?= esc($kurir_name_c) ?>
+                    <span class="kurir-pill">
+                      <i class="fas fa-motorcycle"></i><?= esc($kurir_name_c) ?>
                     </span>
                   <?php else: ?>
                     <span style="color:#cbd5e1;font-size:11px;">—</span>
                   <?php endif; ?>
 
                   <?php if (!empty($r['barcode'])): ?>
-                    <span style="font-family: monospace; font-size: 11px; font-weight: 700; color: #475569; background: #f1f5f9; padding: 2px 6px; border-radius: 4px; border: 1px dashed #cbd5e1; display: inline-flex; align-items: center; gap: 4px;" title="Barcode Laptop">
-                      <i class="fas fa-barcode" style="font-size: 10px; color: #64748b;"></i><?= esc($r['barcode']) ?>
+                    <span class="barcode-chip" title="Barcode Laptop">
+                      <i class="fas fa-barcode"></i><?= esc($r['barcode']) ?>
                     </span>
                   <?php endif; ?>
                 </div>
@@ -3181,6 +3477,11 @@ $grouped_completed = groupRentalsByClient($rentals_completed, $UsersModel);
                     </div>
                   </div>
                 </div>
+                <div class="expanded-info mt-2 pt-2" style="border-top:1px dashed #c7d2fe;">
+                  <span style="display:inline-flex;align-items:center;gap:4px;background:#eef2ff;color:#4f46e5;font-weight:700;font-size:10px;padding:2px 8px;border-radius:6px;border:1px solid #c7d2fe;">
+                    <i class="fas fa-layer-group" style="font-size:9px;"></i> <?= count($group) ?> Unit Sewa
+                  </span>
+                </div>
               </td>
               <!-- ── Sisa Hari Cell (Group) ── -->
               <td style="min-width:110px;padding:10px 12px;">
@@ -3198,7 +3499,7 @@ $grouped_completed = groupRentalsByClient($rentals_completed, $UsersModel);
                     $sisa_color_first = $days_first > 7 ? 'secondary' : ($days_first > 3 ? 'warning' : 'danger');
                   ?>
                   <span class="badge badge-<?= $sisa_color_first ?>" style="font-size:10px;">
-
+                    <?= $sisaket_first ?>
                   </span>
                   <span style="font-size:9px;color:#64748b;margin-left:2px;font-weight:700;">(+<?= count($group) - 1 ?> lainnya)</span>
                 </div>
@@ -3216,11 +3517,11 @@ $grouped_completed = groupRentalsByClient($rentals_completed, $UsersModel);
                       else { $sisaket = abs($days).' hari telat | ' . $dueDate->format('d/m/Y'); }
                       $sisa_color = $days > 7 ? 'secondary' : ($days > 3 ? 'warning' : 'danger');
                     ?>
-                      <div class="group-item-row" style="gap:8px; justify-content: flex-start; align-items: center;">
-                        <span class="badge badge-<?= $sisa_color ?>" style="font-size:11px;" title="Unit #<?= $idx+1 ?>">
+                      <div class="group-item-row" style="gap:7px; justify-content: flex-start; align-items: center;">
+                        <span class="badge badge-<?= $sisa_color ?>" style="font-size:10.5px;">
                           <?= $sisaket ?>
                         </span>
-                        <span style="font-family: monospace; font-size:11px; color:#94a3b8; font-weight:700; min-width: 24px; text-align: left; display: inline-block;">#<?= $idx+1 ?></span>
+                        <span class="sub-unit-tag">#<?= $idx+1 ?></span>
                       </div>
                     <?php endforeach; ?>
                   </div>
@@ -3297,24 +3598,24 @@ $grouped_completed = groupRentalsByClient($rentals_completed, $UsersModel);
                       $g_dibayar_c = (float)($r_g['jumlah_dibayar'] ?? 0);
                       $g_sisa_c = max(0, $item_price - $g_dibayar_c);
                     ?>
-                      <div class="group-item-row" style="flex-direction: column; align-items: flex-start; justify-content: center; line-height: 1.3;">
-                        <div style="font-weight:700;font-size:12px;color:#333;">Rp <?= number_format($item_price, 0, ',', '.') ?></div>
-                        <div style="font-size:10px;color:#999;margin-top:2px;"><?= $lama_sewa_g ?> hari</div>
+                      <div class="group-item-row" style="flex-direction: column; align-items: flex-start !important; justify-content: center !important; text-align: left !important;">
+                        <div style="font-weight:700;font-size:12px;color:#1e293b;">Rp <?= number_format($item_price, 0, ',', '.') ?></div>
+                        <div style="font-size:10px;color:#999;margin-top:1px;"><?= $lama_sewa_g ?> hari</div>
                         <?php if (($r_g['status_pembayaran'] ?? 'belum') === 'sebagian' && $g_sisa_c > 0): ?>
-                        <div style="font-size:10px;color:#ea580c;font-weight:700;margin-top:2px;">Kurang: Rp <?= number_format($g_sisa_c, 0, ',', '.') ?></div>
+                          <div style="font-size:10px;color:#ea580c;font-weight:700;margin-top:1px;">Kurang: Rp <?= number_format($g_sisa_c, 0, ',', '.') ?></div>
                         <?php endif; ?>
-                        <div style="margin-top:2px;">
+                        <div style="margin-top:3px;">
                           <?php if ($g_dep_unit_c <= 0): ?>
-                            <span class="badge badge-light-secondary" style="font-size:9px;padding:1px 5px;border:1px solid #cbd5e1;background:#f8fafc;color:#64748b;" title="Tanpa Deposit (Rp 0)">
+                            <span class="badge badge-light-secondary" style="font-size:10px;font-weight:600;padding:2px 6px;border:1px solid #cbd5e1;background:#f8fafc;color:#64748b;" title="Tanpa Deposit (Rp 0)">
                               <i class="fas fa-file-alt mr-1 text-secondary"></i>Tanpa Deposit
                             </span>
                           <?php elseif ($g_dep_sts_c === 'sudah'): ?>
-                            <span class="badge badge-light-success" style="font-size:9px;padding:1px 5px;border:1px solid #bbf7d0;" title="Deposit sudah dikembalikan">
-                              <i class="fas fa-check mr-1 text-success"></i>Rp <?= number_format($g_dep_unit_c, 0, ',', '.') ?>
+                            <span class="badge badge-light-success" style="font-size:10px;font-weight:600;padding:2px 6px;border:1px solid #bbf7d0;" title="Deposit sudah dikembalikan">
+                              <i class="fas fa-check-circle mr-1 text-success"></i>Dep Kembali: Rp <?= number_format($g_dep_unit_c, 0, ',', '.') ?>
                             </span>
                           <?php else: ?>
-                            <span class="badge badge-light-danger" style="font-size:9px;padding:1px 5px;border:1px solid #fecaca;" title="Deposit belum dikembalikan">
-                              <i class="fas fa-exclamation-circle mr-1 text-danger"></i>Rp <?= number_format($g_dep_unit_c, 0, ',', '.') ?>
+                            <span class="badge badge-light-danger" style="font-size:10px;font-weight:600;padding:2px 6px;border:1px solid #fecaca;" title="Laptop sudah kembali tapi deposit belum ditransfer">
+                              <i class="fas fa-exclamation-circle mr-1 text-danger"></i>Dep Belum Kembali: Rp <?= number_format($g_dep_unit_c, 0, ',', '.') ?>
                             </span>
                           <?php endif; ?>
                         </div>
@@ -3331,19 +3632,19 @@ $grouped_completed = groupRentalsByClient($rentals_completed, $UsersModel);
                     $first_item = $group[0]['rental'];
                     $kurir_name_first = !empty($first_item['kurir_id']) && isset($couriers_map[(int)$first_item['kurir_id']]) ? $couriers_map[(int)$first_item['kurir_id']] : null;
                   ?>
-                  <div class="d-flex align-items-center" style="gap:3px; font-size:10px;">
-
+                  <div class="d-flex align-items-center flex-wrap" style="gap:4px;">
                     <?php if ($kurir_name_first): ?>
-                      <span style="background:#f0fdf4;color:#16a34a;font-size:9px;padding:1px 4px;border-radius:99px;font-weight:600;">
-                        <?= esc($kurir_name_first) ?>
+                      <span class="kurir-pill" style="font-size:9.5px;padding:2px 6px;">
+                        <i class="fas fa-motorcycle"></i><?= esc($kurir_name_first) ?>
                       </span>
                     <?php endif; ?>
                     <?php if (!empty($first_item['barcode'])): ?>
-                      <span style="font-family: monospace; font-size: 9px; font-weight: 700; color: #475569; background: #f1f5f9; padding: 1px 4px; border-radius: 4px; border: 1px dashed #cbd5e1;">
-                        <?= esc($first_item['barcode']) ?>
+                      <span class="barcode-chip" style="font-size:9.5px;padding:2px 6px;" title="Barcode Laptop">
+                        <i class="fas fa-barcode"></i><?= esc($first_item['barcode']) ?>
                       </span>
-                    <?php else: ?>
-                      <span style="color:#cbd5e1;">—</span>
+                    <?php endif; ?>
+                    <?php if (!$kurir_name_first && empty($first_item['barcode'])): ?>
+                      <span style="color:#cbd5e1;font-size:11px;">—</span>
                     <?php endif; ?>
                     <span style="font-size:9px;color:#94a3b8;font-weight:700;margin-left:2px;">(+<?= count($group) - 1 ?>)</span>
                   </div>
@@ -3355,15 +3656,15 @@ $grouped_completed = groupRentalsByClient($rentals_completed, $UsersModel);
                       $r_g = $item['rental'];
                       $kurir_name = !empty($r_g['kurir_id']) && isset($couriers_map[(int)$r_g['kurir_id']]) ? $couriers_map[(int)$r_g['kurir_id']] : null;
                     ?>
-                      <div class="group-item-row" style="flex-direction: column; align-items: flex-start; justify-content: center; gap: 3px;">
+                      <div class="group-item-row" style="flex-direction: column; align-items: flex-start !important; justify-content: center !important; gap: 4px; text-align: left !important;">
                         <?php if ($kurir_name): ?>
-                          <span style="display:inline-flex;align-items:center;gap:5px;background:#f0fdf4;color:#16a34a;font-size:10px;padding:3px 8px;border-radius:99px;font-weight:600;">
-                            <i class="fas fa-motorcycle" style="font-size:9px;"></i><?= esc($kurir_name) ?>
+                          <span class="kurir-pill">
+                            <i class="fas fa-motorcycle"></i><?= esc($kurir_name) ?>
                           </span>
                         <?php endif; ?>
                         <?php if (!empty($r_g['barcode'])): ?>
-                          <span style="font-family: monospace; font-size: 11px; font-weight: 700; color: #475569; background: #f1f5f9; padding: 2px 6px; border-radius: 4px; border: 1px dashed #cbd5e1; display: inline-flex; align-items: center; gap: 4px;" title="Barcode Laptop">
-                            <i class="fas fa-barcode" style="font-size: 10px; color: #64748b;"></i><?= esc($r_g['barcode']) ?>
+                          <span class="barcode-chip" title="Barcode Laptop">
+                            <i class="fas fa-barcode"></i><?= esc($r_g['barcode']) ?>
                           </span>
                         <?php endif; ?>
                         <?php if (!$kurir_name && empty($r_g['barcode'])): ?>
@@ -3375,7 +3676,7 @@ $grouped_completed = groupRentalsByClient($rentals_completed, $UsersModel);
                 </div>
               </td>
               <!-- ── Status Cell (Group) ── -->
-              <td style="min-width:120px;padding:10px 12px;">
+              <td style="white-space:nowrap;min-width:140px;padding:10px 12px;">
                 <!-- Collapsed Info -->
                 <div class="collapsed-info">
                   <?php
@@ -3384,16 +3685,15 @@ $grouped_completed = groupRentalsByClient($rentals_completed, $UsersModel);
                     $approve_first = $first_item['status_approve'] ?? '';
                   ?>
                   <div class="d-flex align-items-center" style="gap:4px;">
-
                     <?php if ($bayar_first === 'sudah'): ?>
-                      <i class="feather icon-check-circle text-success" title="Lunas" style="font-size:12px;"></i>
+                      <span class="status-box sb-success" title="Lunas"><i class="feather icon-check-circle"></i></span>
                     <?php elseif ($bayar_first === 'sebagian'): ?>
-                      <i class="feather icon-percent" style="font-size:12px;color:#ea580c;" title="Sebagian"></i>
+                      <span class="status-box" style="background:#fff7ed;color:#ea580c;border-color:#fed7aa;" title="Sebagian"><i class="feather icon-percent"></i></span>
                     <?php else: ?>
-                      <i class="feather icon-clock text-warning" title="Belum Bayar" style="font-size:12px;"></i>
+                      <span class="status-box sb-warning" title="Belum Bayar"><i class="feather icon-clock"></i></span>
                     <?php endif; ?>
                     <?php if ($approve_first === 'approved' || $approve_first === 'disetujui'): ?>
-                      <i class="feather icon-user-check text-primary" title="Disetujui" style="font-size:12px;"></i>
+                      <span class="status-box sb-primary" title="Disetujui"><i class="feather icon-user-check"></i></span>
                     <?php endif; ?>
                     <span style="font-size:9px;color:#94a3b8;font-weight:700;margin-left:2px;">(+<?= count($group) - 1 ?>)</span>
                   </div>
@@ -3429,8 +3729,8 @@ $grouped_completed = groupRentalsByClient($rentals_completed, $UsersModel);
                           $item_price = (int)$r_g['harga_harian'] * max(1, (int)$r_g['lama_sewa']);
                       }
                     ?>
-                      <div class="group-item-row" style="gap:8px; justify-content: space-between; align-items:center;">
-                        <div class="d-flex align-items-center" style="gap:6px;">
+                      <div class="group-item-row" style="align-items:center; justify-content: flex-start;">
+                        <div class="tbl-aksi-wrap">
                           <?php if ($bayar === 'sudah'): ?>
                             <span class="status-box sb-success" title="Lunas"><i class="feather icon-check-circle"></i></span>
                           <?php else: ?>
@@ -3498,62 +3798,85 @@ $grouped_completed = groupRentalsByClient($rentals_completed, $UsersModel);
           ?>
 
           <!-- Summary Cards -->
-          <div class="row mt-3 mb-3">
-            <div class="col-sm-6 col-xl-3">
-              <div class="card" style="border-left:4px solid #6366f1">
-                <div class="card-body py-3">
-                  <div class="d-flex align-items-center justify-content-between">
-                    <div>
-                      <p class="text-muted mb-1" style="font-size:12px">Total Hutang</p>
-                      <h5 class="mb-0 font-weight-bold">Rp <?= number_format($totalHutang, 0, ',', '.') ?></h5>
+          <div class="row mt-2 mb-3">
+            <!-- Card 1: Total Hutang -->
+            <div class="col-xl-3 col-sm-6 d-flex mb-3 mb-xl-0">
+              <div class="card border shadow-none w-100 mb-0" style="border-radius: 12px; border-color: #e2e8f0 !important; background: #ffffff;">
+                <div class="card-body p-3 d-flex flex-column justify-content-between">
+                  <div>
+                    <div class="d-flex align-items-center justify-content-between mb-2">
+                      <span class="text-muted font-weight-bold" style="font-size: 11px; text-transform: uppercase; letter-spacing: 0.5px;">Total Hutang</span>
+                      <div style="width: 34px; height: 34px; border-radius: 8px; background: #eef2ff; border: 1px solid #c7d2fe; display: flex; align-items: center; justify-content: center; color: #4f46e5; font-size: 14px;">
+                        <i class="fas fa-hand-holding-usd"></i>
+                      </div>
                     </div>
-                    <span style="font-size:28px">💰</span>
+                    <h4 class="mb-1 font-weight-bold" style="font-size: 1.35rem; color: #0f172a;">Rp <?= number_format($totalHutang, 0, ',', '.') ?></h4>
                   </div>
-                  <small class="text-muted"><?= $jmlTotal ?> debitur</small>
+                  <div style="border-top: 1px solid #f1f5f9; margin-top: 10px; padding-top: 8px;" class="d-flex justify-content-between align-items-center">
+                    <small class="text-muted font-weight-600"><i class="feather icon-users mr-1"></i><?= $jmlTotal ?> debitur tercatat</small>
+                  </div>
                 </div>
               </div>
             </div>
-            <div class="col-sm-6 col-xl-3">
-              <div class="card" style="border-left:4px solid #ef4444">
-                <div class="card-body py-3">
-                  <div class="d-flex align-items-center justify-content-between">
-                    <div>
-                      <p class="text-muted mb-1" style="font-size:12px">Belum Lunas</p>
-                      <h5 class="mb-0 font-weight-bold text-danger">Rp <?= number_format($totalBelum, 0, ',', '.') ?></h5>
+
+            <!-- Card 2: Belum Lunas -->
+            <div class="col-xl-3 col-sm-6 d-flex mb-3 mb-xl-0">
+              <div class="card border shadow-none w-100 mb-0" style="border-radius: 12px; border-color: #e2e8f0 !important; background: #ffffff;">
+                <div class="card-body p-3 d-flex flex-column justify-content-between">
+                  <div>
+                    <div class="d-flex align-items-center justify-content-between mb-2">
+                      <span class="text-muted font-weight-bold" style="font-size: 11px; text-transform: uppercase; letter-spacing: 0.5px;">Belum Lunas</span>
+                      <div style="width: 34px; height: 34px; border-radius: 8px; background: #fef2f2; border: 1px solid #fecaca; display: flex; align-items: center; justify-content: center; color: #dc2626; font-size: 14px;">
+                        <i class="fas fa-exclamation-triangle"></i>
+                      </div>
                     </div>
-                    <span style="font-size:28px">⚠️</span>
+                    <h4 class="mb-1 font-weight-bold text-danger" style="font-size: 1.35rem;">Rp <?= number_format($totalBelum, 0, ',', '.') ?></h4>
                   </div>
-                  <small class="text-muted"><?= $jmlBelum ?> orang</small>
+                  <div style="border-top: 1px solid #f1f5f9; margin-top: 10px; padding-top: 8px;" class="d-flex justify-content-between align-items-center">
+                    <small class="text-danger font-weight-600"><i class="feather icon-alert-circle mr-1"></i><?= $jmlBelum ?> orang menunggak</small>
+                  </div>
                 </div>
               </div>
             </div>
-            <div class="col-sm-6 col-xl-3">
-              <div class="card" style="border-left:4px solid #22c55e">
-                <div class="card-body py-3">
-                  <div class="d-flex align-items-center justify-content-between">
-                    <div>
-                      <p class="text-muted mb-1" style="font-size:12px">Sudah Lunas</p>
-                      <h5 class="mb-0 font-weight-bold text-success">Rp <?= number_format($totalLunas, 0, ',', '.') ?></h5>
+
+            <!-- Card 3: Sudah Lunas -->
+            <div class="col-xl-3 col-sm-6 d-flex mb-3 mb-xl-0">
+              <div class="card border shadow-none w-100 mb-0" style="border-radius: 12px; border-color: #e2e8f0 !important; background: #ffffff;">
+                <div class="card-body p-3 d-flex flex-column justify-content-between">
+                  <div>
+                    <div class="d-flex align-items-center justify-content-between mb-2">
+                      <span class="text-muted font-weight-bold" style="font-size: 11px; text-transform: uppercase; letter-spacing: 0.5px;">Sudah Lunas</span>
+                      <div style="width: 34px; height: 34px; border-radius: 8px; background: #ecfdf5; border: 1px solid #d1fae5; display: flex; align-items: center; justify-content: center; color: #059669; font-size: 14px;">
+                        <i class="fas fa-check-circle"></i>
+                      </div>
                     </div>
-                    <span style="font-size:28px">✅</span>
+                    <h4 class="mb-1 font-weight-bold text-success" style="font-size: 1.35rem;">Rp <?= number_format($totalLunas, 0, ',', '.') ?></h4>
                   </div>
-                  <small class="text-muted"><?= $jmlLunas ?> orang</small>
+                  <div style="border-top: 1px solid #f1f5f9; margin-top: 10px; padding-top: 8px;" class="d-flex justify-content-between align-items-center">
+                    <small class="text-success font-weight-600"><i class="feather icon-check mr-1"></i><?= $jmlLunas ?> orang lunas</small>
+                  </div>
                 </div>
               </div>
             </div>
-            <div class="col-sm-6 col-xl-3">
-              <div class="card" style="border-left:4px solid #f59e0b">
-                <div class="card-body py-3">
-                  <div class="d-flex align-items-center justify-content-between">
-                    <div>
-                      <p class="text-muted mb-1" style="font-size:12px">Recovery Rate</p>
-                      <?php $rate = $totalHutang > 0 ? round(($totalLunas / $totalHutang) * 100) : 0; ?>
-                      <h5 class="mb-0 font-weight-bold"><?= $rate ?>%</h5>
+
+            <!-- Card 4: Recovery Rate -->
+            <div class="col-xl-3 col-sm-6 d-flex mb-3 mb-xl-0">
+              <div class="card border shadow-none w-100 mb-0" style="border-radius: 12px; border-color: #e2e8f0 !important; background: #ffffff;">
+                <div class="card-body p-3 d-flex flex-column justify-content-between">
+                  <div>
+                    <div class="d-flex align-items-center justify-content-between mb-2">
+                      <span class="text-muted font-weight-bold" style="font-size: 11px; text-transform: uppercase; letter-spacing: 0.5px;">Recovery Rate</span>
+                      <div style="width: 34px; height: 34px; border-radius: 8px; background: #fffbeb; border: 1px solid #fef3c7; display: flex; align-items: center; justify-content: center; color: #d97706; font-size: 14px;">
+                        <i class="fas fa-chart-pie"></i>
+                      </div>
                     </div>
-                    <span style="font-size:28px">📊</span>
+                    <?php $rate = $totalHutang > 0 ? round(($totalLunas / $totalHutang) * 100) : 0; ?>
+                    <h4 class="mb-1 font-weight-bold" style="font-size: 1.35rem; color: #0f172a;"><?= $rate ?>%</h4>
                   </div>
-                  <div class="progress mt-1" style="height:4px">
-                    <div class="progress-bar bg-warning" style="width:<?= $rate ?>%"></div>
+                  <div style="border-top: 1px solid #f1f5f9; margin-top: 10px; padding-top: 8px;">
+                    <div class="progress" style="height: 6px; border-radius: 99px; background: #f1f5f9;">
+                      <div class="progress-bar bg-warning" style="width:<?= $rate ?>%; border-radius: 99px;"></div>
+                    </div>
                   </div>
                 </div>
               </div>
@@ -3561,33 +3884,33 @@ $grouped_completed = groupRentalsByClient($rentals_completed, $UsersModel);
           </div>
 
           <!-- Toolbar & Aksi Pengingat Hutang -->
-          <div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2" style="background:#f8fafc; padding:12px 16px; border-radius:8px; border:1px solid #e2e8f0;">
+          <div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2" style="background:#f8fafc; padding:14px 18px; border-radius:10px; border:1px solid #e2e8f0;">
             <div>
               <h6 class="mb-0 font-weight-bold text-dark"><i class="feather icon-file-text mr-1 text-primary"></i>Daftar Hutang & Tagihan Debitur</h6>
               <small class="text-muted">Kirimkan broadcast pengingat jadwal jatuh tempo cicilan (H-1) via WhatsApp</small>
             </div>
             <div>
-              <button type="button" class="btn btn-success btn-sm shadow-sm" id="btn-broadcast-debt-h1" onclick="triggerDebtBroadcastH1()">
+              <button type="button" class="btn btn-success btn-sm shadow-sm d-inline-flex align-items-center" id="btn-broadcast-debt-h1" onclick="triggerDebtBroadcastH1()" style="font-weight: 600; border-radius: 8px; padding: 7px 14px; background: #16a34a; border-color: #16a34a;">
                 <i class="fab fa-whatsapp mr-1"></i> Broadcast Pengingat H-1 Jatuh Tempo
               </button>
             </div>
           </div>
 
-          <!-- Tabel -->
+          <!-- Tabel Hutang -->
           <div class="box-datatable table-responsive">
             <table id="table_tab_hutang" class="rental-table" style="width:100%">
               <thead>
                 <tr>
-                  <th>#</th>
+                  <th style="width:34px; text-align:center;">#</th>
                   <th>Nama Penyewa</th>
                   <th>No Invoice</th>
-                  <th>Alasan</th>
-                  <th>Total Hutang</th>
-                  <th>Sudah Bayar</th>
-                  <th>Sisa</th>
-                  <th>Status</th>
-                  <th>Cicilan</th>
-                  <th>Aksi</th>
+                  <th style="text-align:center;">Alasan</th>
+                  <th style="text-align:right;">Total Hutang</th>
+                  <th style="text-align:right;">Sudah Bayar</th>
+                  <th style="text-align:right;">Sisa</th>
+                  <th style="text-align:center;">Status</th>
+                  <th style="text-align:center;">Cicilan</th>
+                  <th style="width:72px; text-align:center;">Aksi</th>
                 </tr>
               </thead>
               <tbody>
@@ -3612,42 +3935,59 @@ $grouped_completed = groupRentalsByClient($rentals_completed, $UsersModel);
                       }
                   }
                 ?>
-                <tr class="<?= $hasOverdue ? 'table-danger' : '' ?>">
-                  <td><?= $i + 1 ?></td>
+                <tr class="<?= $hasOverdue ? 'table-danger' : '' ?>" style="<?= $hasOverdue ? 'background-color: #fef2f2 !important;' : '' ?>">
+                  <td class="text-center font-weight-bold text-muted"><?= $i + 1 ?></td>
                   <td>
-                    <strong><?= strtoupper(esc($nama)) ?></strong>
-                    <?php if ($hasOverdue): ?><br><span class="badge badge-danger" style="font-size:10px">Overdue</span><?php endif; ?>
-                    <?php if (!empty($debt['whatsapp'])): ?><br><small class="text-muted"><?= esc($debt['whatsapp']) ?></small><?php endif; ?>
-                  </td>
-                  <td><small><?= esc($debt['invoice_number'] ?? '-') ?></small></td>
-                  <td><small><?= esc($debt['reason'] ?? '-') ?></small></td>
-                  <td>Rp <?= number_format($totalD, 0, ',', '.') ?></td>
-                  <td class="text-success">Rp <?= number_format($paidD, 0, ',', '.') ?></td>
-                  <td class="<?= $sisaD > 0 ? 'text-danger font-weight-bold' : 'text-success' ?>">Rp <?= number_format($sisaD, 0, ',', '.') ?></td>
-                  <td>
-                    <?php if ($isLunas): ?>
-                      <span class="badge badge-success">Lunas</span>
-                    <?php elseif ($hasOverdue): ?>
-                      <span class="badge badge-danger">Overdue</span>
-                    <?php else: ?>
-                      <span class="badge badge-warning">Aktif</span>
+                    <div style="font-weight: 700; font-size: 12.5px; color: #1e293b; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;" title="<?= strtoupper(esc($nama)) ?>"><?= strtoupper(esc($nama)) ?></div>
+                    <?php if (!empty($debt['whatsapp'])): ?>
+                      <div style="font-size: 11px; color: #64748b; margin-top: 2px; white-space: nowrap;">
+                        <i class="fab fa-whatsapp text-success mr-1"></i><?= esc($debt['whatsapp']) ?>
+                      </div>
                     <?php endif; ?>
+                  </td>
+                  <td>
+                    <span style="font-family: monospace; font-weight: 600; font-size: 10.5px; color: #334155; background: #f8fafc; border: 1px solid #e2e8f0; padding: 2px 5px; border-radius: 4px; display: inline-block; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; vertical-align: middle;" title="<?= esc($debt['invoice_number'] ?? '-') ?>">
+                      <?= esc($debt['invoice_number'] ?? '-') ?>
+                    </span>
                   </td>
                   <td class="text-center">
-                    <?php if ($jmlCicil > 0): ?>
-                      <span class="badge badge-light"><?= $jmlBelumCicil ?>/<?= $jmlCicil ?> belum</span>
+                    <span class="badge badge-secondary" style="font-size: 10.5px; text-transform: capitalize; white-space: nowrap;">
+                      <?= esc($debt['reason'] ?? '-') ?>
+                    </span>
+                  </td>
+                  <td style="font-weight: 600; color: #334155; text-align: right; white-space: nowrap; font-size: 11.5px;">
+                    Rp <?= number_format($totalD, 0, ',', '.') ?>
+                  </td>
+                  <td style="font-weight: 600; color: #16a34a; text-align: right; white-space: nowrap; font-size: 11.5px;">
+                    Rp <?= number_format($paidD, 0, ',', '.') ?>
+                  </td>
+                  <td style="font-weight: 700; text-align: right; white-space: nowrap; font-size: 11.5px;" class="<?= $sisaD > 0 ? 'text-danger' : 'text-success' ?>">
+                    Rp <?= number_format($sisaD, 0, ',', '.') ?>
+                  </td>
+                  <td class="text-center" style="white-space: nowrap;">
+                    <?php if ($isLunas): ?>
+                      <span class="badge badge-success" style="white-space: nowrap;"><i class="feather icon-check-circle mr-1"></i>Lunas</span>
+                    <?php elseif ($hasOverdue): ?>
+                      <span class="badge badge-danger" style="white-space: nowrap;"><i class="feather icon-alert-circle mr-1"></i>Overdue</span>
                     <?php else: ?>
-                      <span class="text-muted" style="font-size:11px">-</span>
+                      <span class="badge badge-warning" style="white-space: nowrap;"><i class="feather icon-clock mr-1"></i>Aktif</span>
                     <?php endif; ?>
                   </td>
-                  <td>
-                    <div class="d-flex align-items-center" style="gap:4px;">
+                  <td class="text-center" style="white-space: nowrap;">
+                    <?php if ($jmlCicil > 0): ?>
+                      <span class="badge badge-secondary" style="white-space: nowrap; font-size: 10.5px;"><?= $jmlBelumCicil ?>/<?= $jmlCicil ?> belum</span>
+                    <?php else: ?>
+                      <span class="text-muted" style="font-size: 11px;">-</span>
+                    <?php endif; ?>
+                  </td>
+                  <td class="text-center" style="white-space: nowrap;">
+                    <div class="tbl-aksi-wrap" style="justify-content: center;">
                       <a href="<?= site_url('erp/rentals/detail/' . ($debt['rental_id'] ?? '')) ?>"
-                         class="btn btn-xs btn-light" title="Lihat Detail Rental" target="_blank">
+                         class="tbl-action-btn btn-detail" title="Lihat Detail Rental" target="_blank">
                         <i class="feather icon-eye"></i>
                       </a>
                       <?php if (!$isLunas && $nextUnpaid && !empty($debt['whatsapp'])): ?>
-                      <button type="button" class="btn btn-xs btn-success" title="Kirim Pengingat WA Cicilan ke-<?= $nextUnpaid['installment_no'] ?>"
+                      <button type="button" class="tbl-action-btn btn-wa" title="Kirim Pengingat WA Cicilan ke-<?= $nextUnpaid['installment_no'] ?>"
                               onclick="sendSingleDebtReminder(<?= $nextUnpaid['installment_id'] ?>, '<?= esc($nama) ?>')">
                         <i class="fab fa-whatsapp"></i>
                       </button>
@@ -3666,116 +4006,166 @@ $grouped_completed = groupRentalsByClient($rentals_completed, $UsersModel);
 
           <!-- ── Tab Point (Referral System) ─────────────────────────────────── -->
           <div class="tab-pane fade" id="tab-point" role="tabpanel">
-            <div class="row mb-3">
-              <div class="col-md-4 mb-2">
-                <div class="card border-0 shadow-sm p-3">
-                  <div class="d-flex align-items-center">
-                    <div class="avatar avatar-md bg-light-primary text-primary mr-3 rounded-circle" style="width:45px;height:45px;display:flex;align-items:center;justify-content:center;">
-                      <i class="feather icon-award h4 mb-0"></i>
-                    </div>
+            <!-- Summary Cards -->
+            <div class="row mt-2 mb-3">
+              <!-- Card 1: Total Point Aktif -->
+              <div class="col-md-4 d-flex mb-3 mb-md-0">
+                <div class="card border shadow-none w-100 mb-0" style="border-radius: 12px; border-color: #e2e8f0 !important; background: #ffffff;">
+                  <div class="card-body p-3 d-flex flex-column justify-content-between">
                     <div>
-                      <p class="text-muted mb-0" style="font-size:12px">Total Point Aktif</p>
-                      <h4 class="mb-0 font-weight-bold text-primary"><?= $total_points_sum ?? 0 ?> Poin</h4>
+                      <div class="d-flex align-items-center justify-content-between mb-2">
+                        <span class="text-muted font-weight-bold" style="font-size: 11px; text-transform: uppercase; letter-spacing: 0.5px;">Total Point Aktif</span>
+                        <div style="width: 34px; height: 34px; border-radius: 8px; background: #faf5ff; border: 1px solid #e9d5ff; display: flex; align-items: center; justify-content: center; color: #9333ea; font-size: 14px;">
+                          <i class="fas fa-coins"></i>
+                        </div>
+                      </div>
+                      <h4 class="mb-1 font-weight-bold" style="font-size: 1.35rem; color: #7e22ce;">
+                        <?= number_format($total_points_sum ?? 0, 0, ',', '.') ?> <span style="font-size: 13px; font-weight: 600; color: #a855f7;">Poin</span>
+                      </h4>
+                    </div>
+                    <div style="border-top: 1px solid #f1f5f9; margin-top: 10px; padding-top: 8px;" class="d-flex justify-content-between align-items-center">
+                      <small class="text-muted font-weight-600"><i class="feather icon-gift mr-1"></i>Siap ditukarkan client</small>
                     </div>
                   </div>
                 </div>
               </div>
-              <div class="col-md-4 mb-2">
-                <div class="card border-0 shadow-sm p-3">
-                  <div class="d-flex align-items-center">
-                    <div class="avatar avatar-md bg-light-success text-success mr-3 rounded-circle" style="width:45px;height:45px;display:flex;align-items:center;justify-content:center;">
-                      <i class="feather icon-users h4 mb-0"></i>
-                    </div>
+
+              <!-- Card 2: Total Client Pemberi Referral -->
+              <div class="col-md-4 d-flex mb-3 mb-md-0">
+                <div class="card border shadow-none w-100 mb-0" style="border-radius: 12px; border-color: #e2e8f0 !important; background: #ffffff;">
+                  <div class="card-body p-3 d-flex flex-column justify-content-between">
                     <div>
-                      <p class="text-muted mb-0" style="font-size:12px">Total Client Pemberi Referral</p>
-                      <h4 class="mb-0 font-weight-bold text-success"><?= $distinct_referrers ?? 0 ?> Client</h4>
+                      <div class="d-flex align-items-center justify-content-between mb-2">
+                        <span class="text-muted font-weight-bold" style="font-size: 11px; text-transform: uppercase; letter-spacing: 0.5px;">Client Pemberi Referral</span>
+                        <div style="width: 34px; height: 34px; border-radius: 8px; background: #ecfdf5; border: 1px solid #d1fae5; display: flex; align-items: center; justify-content: center; color: #059669; font-size: 14px;">
+                          <i class="fas fa-users"></i>
+                        </div>
+                      </div>
+                      <h4 class="mb-1 font-weight-bold" style="font-size: 1.35rem; color: #0f172a;">
+                        <?= number_format($distinct_referrers ?? 0, 0, ',', '.') ?> <span style="font-size: 13px; font-weight: 600; color: #64748b;">Client</span>
+                      </h4>
+                    </div>
+                    <div style="border-top: 1px solid #f1f5f9; margin-top: 10px; padding-top: 8px;" class="d-flex justify-content-between align-items-center">
+                      <small class="text-success font-weight-600"><i class="feather icon-user-check mr-1"></i>Pemberi rekomendasi aktif</small>
                     </div>
                   </div>
                 </div>
               </div>
-              <div class="col-md-4 mb-2">
-                <div class="card border-0 shadow-sm p-3">
-                  <div class="d-flex align-items-center">
-                    <div class="avatar avatar-md bg-light-info text-info mr-3 rounded-circle" style="width:45px;height:45px;display:flex;align-items:center;justify-content:center;">
-                      <i class="feather icon-check-circle h4 mb-0"></i>
-                    </div>
+
+              <!-- Card 3: Total Transaksi Referral -->
+              <div class="col-md-4 d-flex mb-3 mb-md-0">
+                <div class="card border shadow-none w-100 mb-0" style="border-radius: 12px; border-color: #e2e8f0 !important; background: #ffffff;">
+                  <div class="card-body p-3 d-flex flex-column justify-content-between">
                     <div>
-                      <p class="text-muted mb-0" style="font-size:12px">Total Transaksi Referral</p>
-                      <h4 class="mb-0 font-weight-bold text-info"><?= $total_referral_points_count ?? 0 ?> Transaksi</h4>
+                      <div class="d-flex align-items-center justify-content-between mb-2">
+                        <span class="text-muted font-weight-bold" style="font-size: 11px; text-transform: uppercase; letter-spacing: 0.5px;">Transaksi Referral</span>
+                        <div style="width: 34px; height: 34px; border-radius: 8px; background: #eff6ff; border: 1px solid #bfdbfe; display: flex; align-items: center; justify-content: center; color: #2563eb; font-size: 14px;">
+                          <i class="fas fa-handshake"></i>
+                        </div>
+                      </div>
+                      <h4 class="mb-1 font-weight-bold" style="font-size: 1.35rem; color: #0f172a;">
+                        <?= number_format($total_referral_points_count ?? 0, 0, ',', '.') ?> <span style="font-size: 13px; font-weight: 600; color: #64748b;">Transaksi</span>
+                      </h4>
+                    </div>
+                    <div style="border-top: 1px solid #f1f5f9; margin-top: 10px; padding-top: 8px;" class="d-flex justify-content-between align-items-center">
+                      <small class="text-primary font-weight-600"><i class="feather icon-trending-up mr-1"></i>Sewa berhasil terkonversi</small>
                     </div>
                   </div>
                 </div>
               </div>
             </div>
 
-            <!-- Table Referral Points -->
-            <div class="card border-0 shadow-sm">
-              <div class="card-header bg-white py-3 d-flex justify-content-between align-items-center">
-                <h5 class="mb-0 font-weight-bold text-dark"><i class="feather icon-award text-warning mr-2"></i>Daftar Point & Referral Client</h5>
-                <button type="button" class="btn btn-sm btn-primary" data-toggle="modal" data-target="#addManualPointModal">
+            <!-- Toolbar Point -->
+            <div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2" style="background:#f8fafc; padding:14px 18px; border-radius:10px; border:1px solid #e2e8f0;">
+              <div>
+                <h6 class="mb-0 font-weight-bold text-dark"><i class="feather icon-award mr-1 text-primary"></i>Daftar Point & Referral Client</h6>
+                <small class="text-muted">Kelola point reward dan riwayat transaksi rekomendasi client</small>
+              </div>
+              <div>
+                <button type="button" class="btn btn-primary btn-sm shadow-sm d-inline-flex align-items-center" style="font-weight: 600; border-radius: 8px; padding: 7px 14px;" data-toggle="modal" data-target="#addManualPointModal">
                   <i class="feather icon-plus mr-1"></i> Tambah Point Manual
                 </button>
               </div>
-              <div class="card-body p-0">
-                <div class="table-responsive">
-                  <table id="table_tab_point" class="table table-hover align-middle mb-0" style="width:100%">
-                    <thead class="thead-light">
-                      <tr>
-                        <th style="width:40px">#</th>
-                        <th>Client Pemberi Referral</th>
-                        <th>Kode Used</th>
-                        <th>Client Baru (Rekomendasi)</th>
-                        <th>Invoice Baru</th>
-                        <th>Point</th>
-                        <th>Status</th>
-                        <th>Tanggal</th>
-                        <th style="width:90px" class="text-right">Aksi</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      <?php if (!empty($referrals_all)): ?>
-                        <?php foreach ($referrals_all as $idx => $ref): ?>
-                        <tr>
-                          <td><?= $idx + 1 ?></td>
-                          <td>
-                            <strong class="text-dark"><?= esc($ref['referrer_name']) ?></strong>
-                            <div class="text-muted small"><i class="fab fa-whatsapp text-success mr-1"></i><?= esc($ref['referrer_phone']) ?></div>
-                          </td>
-                          <td><span class="badge badge-light-primary"><?= esc($ref['referral_code']) ?></span></td>
-                          <td><?= esc($ref['referred_client_name'] ?? $ref['new_client_name'] ?? '-') ?></td>
-                          <td>
-                            <?php if (!empty($ref['invoice_number'])): ?>
-                              <span class="font-weight-bold text-primary"><?= esc($ref['invoice_number']) ?></span>
-                            <?php else: ?>
-                              <span class="text-muted">-</span>
-                            <?php endif; ?>
-                          </td>
-                          <td><span class="badge badge-success px-2 py-1">+<?= (int)$ref['points'] ?> Poin</span></td>
-                          <td>
-                            <?php if ($ref['status'] === 'active'): ?>
-                              <span class="badge badge-light-success">Aktif</span>
-                            <?php else: ?>
-                              <span class="badge badge-light-secondary">Sudah Ditukar</span>
-                            <?php endif; ?>
-                          </td>
-                          <td><small class="text-muted"><?= date('d M Y H:i', strtotime($ref['created_at'])) ?></small></td>
-                          <td class="text-right">
-                            <button type="button" class="btn btn-xs btn-light-warning toggle-redeem-btn" data-id="<?= $ref['id'] ?>" data-status="<?= $ref['status'] ?>" title="Tukar / Ubah Status">
-                              <i class="feather icon-repeat"></i>
-                            </button>
-                            <button type="button" class="btn btn-xs btn-light-danger delete-point-btn" data-id="<?= $ref['id'] ?>" title="Hapus">
-                              <i class="feather icon-trash-2"></i>
-                            </button>
-                          </td>
-                        </tr>
-                        <?php endforeach; ?>
-                      <?php else: ?>
-                        <tr><td colspan="9" class="text-center text-muted py-4">Belum ada data referral / point client.</td></tr>
-                      <?php endif; ?>
-                    </tbody>
-                  </table>
-                </div>
-              </div>
+            </div>
+
+            <!-- Tabel Point -->
+            <div class="box-datatable table-responsive">
+              <table id="table_tab_point" class="rental-table" style="width:100%">
+                <thead>
+                  <tr>
+                    <th style="width:34px; text-align:center;">#</th>
+                    <th>Client Pemberi Referral</th>
+                    <th style="text-align:center;">Kode Used</th>
+                    <th>Client Baru (Rekomendasi)</th>
+                    <th style="text-align:center;">Invoice Baru</th>
+                    <th style="text-align:center;">Point</th>
+                    <th style="text-align:center;">Status</th>
+                    <th style="text-align:center;">Tanggal</th>
+                    <th style="width:72px; text-align:center;">Aksi</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <?php if (!empty($referrals_all)): ?>
+                    <?php foreach ($referrals_all as $idx => $ref): ?>
+                    <tr>
+                      <td class="text-center font-weight-bold text-muted"><?= $idx + 1 ?></td>
+                      <td>
+                        <div style="font-weight: 700; font-size: 12.5px; color: #1e293b; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;" title="<?= strtoupper(esc($ref['referrer_name'])) ?>"><?= strtoupper(esc($ref['referrer_name'])) ?></div>
+                        <?php if (!empty($ref['referrer_phone'])): ?>
+                          <div style="font-size: 11px; color: #64748b; margin-top: 2px; white-space: nowrap;">
+                            <i class="fab fa-whatsapp text-success mr-1"></i><?= esc($ref['referrer_phone']) ?>
+                          </div>
+                        <?php endif; ?>
+                      </td>
+                      <td class="text-center">
+                        <span style="font-family: monospace; font-weight: 600; font-size: 10.5px; color: #2563eb; background: #eff6ff; border: 1px solid #bfdbfe; padding: 2px 6px; border-radius: 5px; display: inline-block; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; vertical-align: middle;" title="<?= esc($ref['referral_code']) ?>">
+                          <?= esc($ref['referral_code']) ?>
+                        </span>
+                      </td>
+                      <td style="font-weight: 600; color: #334155; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;" title="<?= esc($ref['referred_client_name'] ?? $ref['new_client_name'] ?? '-') ?>">
+                        <?= esc($ref['referred_client_name'] ?? $ref['new_client_name'] ?? '-') ?>
+                      </td>
+                      <td class="text-center">
+                        <?php if (!empty($ref['invoice_number'])): ?>
+                          <span style="font-family: monospace; font-weight: 600; font-size: 10.5px; color: #334155; background: #f8fafc; border: 1px solid #e2e8f0; padding: 2px 5px; border-radius: 4px; display: inline-block; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; vertical-align: middle;" title="<?= esc($ref['invoice_number']) ?>">
+                            <?= esc($ref['invoice_number']) ?>
+                          </span>
+                        <?php else: ?>
+                          <span class="text-muted" style="font-size: 11px;">-</span>
+                        <?php endif; ?>
+                      </td>
+                      <td class="text-center" style="white-space: nowrap;">
+                        <span class="badge badge-success" style="font-size: 10.5px; white-space: nowrap;">
+                          <i class="fas fa-coins mr-1"></i>+<?= (int)$ref['points'] ?> Poin
+                        </span>
+                      </td>
+                      <td class="text-center" style="white-space: nowrap;">
+                        <?php if ($ref['status'] === 'active'): ?>
+                          <span class="badge badge-success" style="white-space: nowrap;">Aktif</span>
+                        <?php else: ?>
+                          <span class="badge badge-secondary" style="white-space: nowrap;">Sudah Ditukar</span>
+                        <?php endif; ?>
+                      </td>
+                      <td class="text-center" style="white-space: nowrap; font-size: 11px; color: #64748b; font-weight: 500;">
+                        <?= date('d M Y, H:i', strtotime($ref['created_at'])) ?>
+                      </td>
+                      <td class="text-center" style="white-space: nowrap;">
+                        <div class="tbl-aksi-wrap" style="justify-content: center;">
+                          <button type="button" class="tbl-action-btn btn-repeat toggle-redeem-btn" data-id="<?= $ref['id'] ?>" data-status="<?= $ref['status'] ?>" title="Tukar / Ubah Status">
+                            <i class="feather icon-repeat"></i>
+                          </button>
+                          <button type="button" class="tbl-action-btn btn-delete delete-point-btn" data-id="<?= $ref['id'] ?>" title="Hapus Point">
+                            <i class="feather icon-trash-2"></i>
+                          </button>
+                        </div>
+                      </td>
+                    </tr>
+                    <?php endforeach; ?>
+                  <?php else: ?>
+                    <tr><td colspan="9" class="text-center text-muted py-4">Belum ada data referral / point client.</td></tr>
+                  <?php endif; ?>
+                </tbody>
+              </table>
             </div>
           </div><!-- end tab-point -->
           <?php endif; ?>
@@ -3800,6 +4190,8 @@ $grouped_completed = groupRentalsByClient($rentals_completed, $UsersModel);
     // Fungsi helper: apply header style setelah DataTables render
     function applyRentalHeaderStyle(tableApi, gradBg, borderColor, textColor) {
       var wrapper  = $(tableApi.table().container());
+      var colCount = wrapper.find('thead tr:first th').length;
+      var padStyle = colCount > 6 ? '11px 6px' : '13px 16px';
       // Targetkan thead di scrollHead (cloned) dan thead asli
       wrapper.find('thead tr th, .dataTables_scrollHead thead tr th').each(function() {
         $(this).css({
@@ -3812,8 +4204,8 @@ $grouped_completed = groupRentalsByClient($rentals_completed, $UsersModel);
           'font-size':      '10px',
           'font-weight':    '700',
           'text-transform': 'uppercase',
-          'letter-spacing': '.7px',
-          'padding':        '13px 16px',
+          'letter-spacing': '.5px',
+          'padding':        padStyle,
           'white-space':    'nowrap'
         });
       });
@@ -3823,9 +4215,10 @@ $grouped_completed = groupRentalsByClient($rentals_completed, $UsersModel);
 
     var dtOpts = function(gradBg, borderColor, textColor) {
       return {
+        autoWidth: false,
         language: { url: '<?= base_url() ?>/assets/json/en.json' },
         order: [],
-        dom: 'Blfrtip',
+        dom: '<"dt-controls-top"<"dt-left"Bl>f>rt<"dt-controls-bottom"ip>',
         pageLength: 25,
         lengthMenu: [[10,25,50,100,-1],['10','25','50','100','Semua']],
         buttons: [
@@ -3862,43 +4255,37 @@ $grouped_completed = groupRentalsByClient($rentals_completed, $UsersModel);
       applyGlobalClientSearch($(this).val());
     });
 
-    // Init DataTable tab Hutang (delay karena konten dipindah via JS)
-    $('#tab-hutang-tab').on('shown.bs.tab', function() {
-      if (!$.fn.DataTable.isDataTable('#table_tab_hutang')) {
-        $('#table_tab_hutang').DataTable({
-          language: { url: '<?= base_url() ?>/assets/json/en.json' },
-          order: [[6, 'asc']], // urutkan by status dulu
-          dom: 'Blfrtip',
-          pageLength: 25,
-          lengthMenu: [[10,25,50,100,-1],['10','25','50','100','Semua']],
-          buttons: [
-            {extend:'copy',text:'<i class="feather icon-copy"></i>'},
-            {extend:'csv',text:'<i class="feather icon-file-text"></i>'},
-            {extend:'excel',text:'<i class="feather icon-file"></i>'},
-            {extend:'print',text:'<i class="feather icon-printer"></i>'}
-          ]
-        });
+    // Init DataTable tab Hutang
+    function initHutangTable() {
+      if ($('#table_tab_hutang').length && !$.fn.DataTable.isDataTable('#table_tab_hutang')) {
+        var opts = dtOpts('linear-gradient(135deg,#fff7ed,#ffedd5)', '#fed7aa', '#c2410c');
+        opts.order = [[6, 'asc']];
+        $('#table_tab_hutang').DataTable(opts);
       }
+    }
+    $('#tab-hutang-tab').on('shown.bs.tab', function() {
+      initHutangTable();
     });
 
     // Init DataTable tab Point
-    $('#tab-point-tab').on('shown.bs.tab', function() {
-      if (!$.fn.DataTable.isDataTable('#table_tab_point')) {
-        $('#table_tab_point').DataTable({
-          language: { url: '<?= base_url() ?>/assets/json/en.json' },
-          order: [[7, 'desc']],
-          dom: 'Blfrtip',
-          pageLength: 25,
-          lengthMenu: [[10,25,50,100,-1],['10','25','50','100','Semua']],
-          buttons: [
-            {extend:'copy',text:'<i class="feather icon-copy"></i>'},
-            {extend:'csv',text:'<i class="feather icon-file-text"></i>'},
-            {extend:'excel',text:'<i class="feather icon-file"></i>'},
-            {extend:'print',text:'<i class="feather icon-printer"></i>'}
-          ]
-        });
+    function initPointTable() {
+      if ($('#table_tab_point').length && !$.fn.DataTable.isDataTable('#table_tab_point')) {
+        var opts = dtOpts('linear-gradient(135deg,#faf5ff,#f3e8ff)', '#d8b4fe', '#7e22ce');
+        opts.order = [[7, 'desc']];
+        $('#table_tab_point').DataTable(opts);
       }
+    }
+    $('#tab-point-tab').on('shown.bs.tab', function() {
+      initPointTable();
     });
+
+    // Check if tab Hutang or Point is already active on load
+    if ($('#tab-hutang').hasClass('show') || $('#tab-hutang').hasClass('active')) {
+      initHutangTable();
+    }
+    if ($('#tab-point').hasClass('show') || $('#tab-point').hasClass('active')) {
+      initPointTable();
+    }
 
     // Adjust columns when tab becomes visible
     $('a[data-toggle="tab"]').on('shown.bs.tab', function(e) {

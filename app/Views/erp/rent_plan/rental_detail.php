@@ -799,7 +799,7 @@ $user_info = $UsersModel->where('user_id', $usession['sup_user_id'])->first();
                     <?php endif; ?>
 
                     <!-- Deposit Action -->
-                    <?php if (in_array('deposit_return', staff_role_resource()) || ($user_info['user_type'] ?? '') === 'superadmin' || ($user_info['user_type'] ?? '') === 'company'): ?>
+                    <?php if (($rental['jenis_sewa'] ?? '') !== 'perusahaan' && (in_array('deposit_return', staff_role_resource()) || ($user_info['user_type'] ?? '') === 'superadmin' || ($user_info['user_type'] ?? '') === 'company')): ?>
                         <?php if (($rental['status_deposit'] ?? 'belum') === 'sudah'): ?>
                             <button type="button" class="btn btn-sm btn-light-success disabled" style="border-radius:7px; font-size:11.5px; font-weight:600; padding:5px 9px;" disabled>
                                 <i class="feather icon-check-circle mr-1"></i> Deposit Selesai
@@ -871,6 +871,7 @@ $user_info = $UsersModel->where('user_id', $usession['sup_user_id'])->first();
             $nomorRek   = $rental['nomor_rekening'] ?? '';
             $namaRek    = $rental['nama_rekening']  ?? '';
         ?>
+        <?php if (($rental['jenis_sewa'] ?? '') !== 'perusahaan'): ?>
         <div id="deposit-panel" style="display:none;" class="card border-success mb-3">
             <div class="card-body">
                 <h6 class="font-weight-bold text-success mb-3"><i class="feather icon-dollar-sign mr-1"></i> Pengembalian Deposit Rp <?= number_format((int)($rental['jumlah_deposit'] ?? 700000), 0, ',', '.') ?></h6>
@@ -924,6 +925,7 @@ $user_info = $UsersModel->where('user_id', $usession['sup_user_id'])->first();
                 <?php endif; ?>
             </div>
         </div>
+        <?php endif; ?>
 
         <script>
         function confirmDeleteDeposit(rentalId) {
@@ -1017,9 +1019,23 @@ $user_info = $UsersModel->where('user_id', $usession['sup_user_id'])->first();
                         if (!empty($rental['accessories'])) {
                             $accArr = json_decode($rental['accessories'], true);
                             if (is_array($accArr)) {
-                                foreach ($accArr as $acc) {
-                                    if (!empty($acc['nama'])) {
-                                        $accessoriesNames[] = esc($acc['nama']);
+                                $firstAcc = reset($accArr);
+                                if (is_array($firstAcc)) {
+                                    foreach ($accArr as $acc) {
+                                        if (!empty($acc['nama'])) {
+                                            $accessoriesNames[] = esc($acc['nama']);
+                                        }
+                                    }
+                                } else {
+                                    $accIds = array_filter($accArr, fn($v) => is_numeric($v));
+                                    if (!empty($accIds)) {
+                                        $db_temp = \Config\Database::connect();
+                                        try {
+                                            $accRecs = $db_temp->table('ci_rental_accessories')->whereIn('id', $accIds)->get()->getResultArray();
+                                            foreach ($accRecs as $ar) {
+                                                $accessoriesNames[] = esc($ar['nama']);
+                                            }
+                                        } catch (\Throwable $e) {}
                                     }
                                 }
                             }
@@ -1768,7 +1784,7 @@ $user_info = $UsersModel->where('user_id', $usession['sup_user_id'])->first();
                                     <div class="col-md-6">
                                         <div class="form-group">
                                             <label>Harga Per Hari / Unit (Rp) <span class="text-danger">*</span></label>
-                                            <input type="number" name="harga_per_hari" id="edit_harga_per_hari" class="form-control" value="<?= esc($unitPrice) ?>" min="0" required oninput="calcEditTotal()">
+                                            <input type="text" name="harga_per_hari" id="edit_harga_per_hari" class="form-control" value="<?= number_format((float)($unitPrice ?? 0), 0, ',', '.') ?>" required>
                                         </div>
                                     </div>
 
@@ -1796,18 +1812,27 @@ $user_info = $UsersModel->where('user_id', $usession['sup_user_id'])->first();
                                     <!-- Aksesoris Tambahan -->
                                     <?php
                                     $db_acc = \Config\Database::connect();
-                                    $cid_acc = ($user_info && $user_info['user_type'] == 'staff') ? $user_info['company_id'] : $usession['sup_user_id'];
-                                    $accessories_list = $db_acc->table('ci_erp_constants')
-                                        ->where('type', 'accessories')
-                                        ->where('company_id', $cid_acc)
-                                        ->orderBy('constants_id', 'ASC')
-                                        ->get()->getResultArray();
+                                    $accessories_list = [];
+                                    try {
+                                        if ($db_acc->tableExists('ci_rental_accessories')) {
+                                            $accessories_list = $db_acc->table('ci_rental_accessories')
+                                                ->where('is_published', 1)
+                                                ->orderBy('nama', 'ASC')
+                                                ->get()->getResultArray();
+                                        }
+                                    } catch (\Throwable $e) {}
 
                                     $selectedAccIds = [];
                                     if (!empty($rental['accessories'])) {
                                         $selectedAccArr = json_decode($rental['accessories'], true);
                                         if (is_array($selectedAccArr)) {
-                                            $selectedAccIds = array_column($selectedAccArr, 'id');
+                                            foreach ($selectedAccArr as $accItem) {
+                                                if (is_array($accItem) && isset($accItem['id'])) {
+                                                    $selectedAccIds[] = (string)$accItem['id'];
+                                                } elseif (is_scalar($accItem)) {
+                                                    $selectedAccIds[] = (string)$accItem;
+                                                }
+                                            }
                                         }
                                     }
                                     ?>
@@ -1817,11 +1842,11 @@ $user_info = $UsersModel->where('user_id', $usession['sup_user_id'])->first();
                                             <label>Aksesoris Tambahan <small class="text-muted">(Opsional)</small></label>
                                             <select name="accessories_select[]" id="edit_accessories_select" class="form-control select2" multiple>
                                                 <?php foreach ($accessories_list as $acc): ?>
-                                                    <option value="<?= esc($acc['constants_id']) ?>" 
-                                                            data-nama="<?= esc($acc['category_name']) ?>" 
-                                                            data-harga="<?= (int)$acc['field_one'] ?>"
-                                                            <?= in_array($acc['constants_id'], $selectedAccIds) ? 'selected' : '' ?>>
-                                                        <?= esc($acc['category_name']) ?> — Rp <?= number_format((int)$acc['field_one'], 0, ',', '.') ?> /hari
+                                                    <option value="<?= esc($acc['id']) ?>" 
+                                                            data-nama="<?= esc($acc['nama']) ?>" 
+                                                            data-harga="<?= (int)$acc['harga_sewa'] ?>"
+                                                            <?= in_array((string)$acc['id'], $selectedAccIds) ? 'selected' : '' ?>>
+                                                        <?= esc($acc['nama']) ?> — <?= ((int)$acc['harga_sewa'] > 0) ? ('Rp ' . number_format((int)$acc['harga_sewa'], 0, ',', '.') . ' /hari') : 'Gratis' ?>
                                                     </option>
                                                 <?php endforeach; ?>
                                             </select>
@@ -1855,7 +1880,7 @@ $user_info = $UsersModel->where('user_id', $usession['sup_user_id'])->first();
                                             if (days > 0 && kode_laptop) {
                                                 fetchEditUnitPrice(days, kode_laptop, function(price) {
                                                     if (price > 0) {
-                                                        document.getElementById('edit_harga_per_hari').value = price;
+                                                        document.getElementById('edit_harga_per_hari').value = price.toLocaleString('id-ID');
                                                     }
                                                     calcEditTotal();
                                                 });
@@ -1877,7 +1902,7 @@ $user_info = $UsersModel->where('user_id', $usession['sup_user_id'])->first();
 
                                         function calcEditTotal() {
                                             var days = parseInt(document.getElementById('lama_sewa_edit').value) || 0;
-                                            var harga = parseInt(document.getElementById('edit_harga_per_hari').value) || 0;
+                                            var harga = parseInt(String(document.getElementById('edit_harga_per_hari').value).replace(/\D/g, '')) || 0;
                                             var qty = parseInt(document.querySelector('#pills-edit input[name="total_laptop"]').value) || 1;
                                             var ongkir = parseInt(document.getElementById('edit_biaya_kirim').value) || 0;
                                             
@@ -1903,6 +1928,24 @@ $user_info = $UsersModel->where('user_id', $usession['sup_user_id'])->first();
                                         $(document).ready(function() {
                                             $('select[name="kode_laptop"]').on('change', function() {
                                                 updateEditPrice();
+                                            });
+
+                                            $('#edit_harga_per_hari').on('input keyup paste', function() {
+                                                var raw = String(this.value).replace(/\D/g, '');
+                                                if (raw !== '') {
+                                                    var num = parseInt(raw, 10);
+                                                    this.value = isNaN(num) ? '' : num.toLocaleString('id-ID');
+                                                } else {
+                                                    this.value = '';
+                                                }
+                                                calcEditTotal();
+                                            });
+
+                                            $('#update_rental_form').on('submit', function() {
+                                                var el = document.getElementById('edit_harga_per_hari');
+                                                if (el) {
+                                                    el.value = String(el.value).replace(/\D/g, '');
+                                                }
                                             });
 
                                             if ($('#edit_barcode_select').length) {
@@ -3303,6 +3346,7 @@ $user_info = $UsersModel->where('user_id', $usession['sup_user_id'])->first();
                             <?php endforeach; ?>
                         </div>
 
+                        <?php if (($rental['jenis_sewa'] ?? '') !== 'perusahaan'): ?>
                         <!-- Rekening Pengembalian Deposit -->
                         <div class="card mt-3" style="border-left:4px solid #6C3CE1;">
                             <div class="card-body py-3">
@@ -3340,6 +3384,7 @@ $user_info = $UsersModel->where('user_id', $usession['sup_user_id'])->first();
                                 </div>
                             </div>
                         </div>
+                        <?php endif; ?>
 
                         <p class="text-muted small">* Kosongkan field jika tidak ingin mengubah file tersebut.</p>
                         <div class="text-right">

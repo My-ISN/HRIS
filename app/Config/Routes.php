@@ -1055,9 +1055,15 @@ $routes->get( 'erp/accessories/delete',        'RentalAccessory::delete',       
 
 $routes->get('erp/laptop-price', 'Laptopprice::index', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
 $routes->get('erp/laptop-price/list', 'Laptopprice::price_list', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
-$routes->get('erp/laptop-price/edit', 'Laptopprice::update_laptop_price', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->get('erp/laptop-price/read_laptop_price', 'Laptopprice::read_laptop_price', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->get('erp/laptopprice/read_laptop_price', 'Laptopprice::read_laptop_price', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->get('erp/laptop-price/edit', 'Laptopprice::read_laptop_price', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->post('erp/laptopprice/update_laptop_price', 'Laptopprice::update_laptop_price', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->post('erp/laptop-price/update_laptop_price', 'Laptopprice::update_laptop_price', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->post('erp/laptop-price/update', 'Laptopprice::update_laptop_price', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
 $routes->post('erp/laptop-price/add-price', 'Laptopprice::add_price', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
 $routes->get('erp/laptop-price/delete', 'Laptopprice::delete', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->get('erp/laptopprice/delete', 'Laptopprice::delete', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
 
 
 // wilayah

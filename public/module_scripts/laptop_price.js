@@ -107,13 +107,28 @@ $(document).ready(function () {
 	});
   
 	// Edit modal
+	var lastFieldId = null;
+	$(document).on('click', '[data-target=".edit-modal-data"]', function () {
+	  lastFieldId = $(this).data('field_id') || $(this).closest('[data-field_id]').data('field_id');
+	});
+
 	$('.edit-modal-data').on('show.bs.modal', function (event) {
 	  var button = $(event.relatedTarget);
-	  var field_id = button.data('field_id');
+	  var field_id = button.data('field_id') || lastFieldId;
+	  $('#ajax_modal').html('<div class="p-4 text-center"><div class="spinner-border text-primary" role="status"></div><p class="mt-2 text-muted mb-0">Memuat form edit harga...</p></div>');
 	  $.get(main_url + 'laptopprice/read_laptop_price', {
 		jd: 1, is_ajax: 1, mode: 'modal', data: 'laptop-price', field_id: field_id
 	  }, function (response) {
 		$('#ajax_modal').html(response);
+	  }).fail(function () {
+		// Fallback ke laptop-price/read_laptop_price
+		$.get(main_url + 'laptop-price/read_laptop_price', {
+		  jd: 1, is_ajax: 1, mode: 'modal', data: 'laptop-price', field_id: field_id
+		}, function (response) {
+		  $('#ajax_modal').html(response);
+		}).fail(function () {
+		  toastr.error('Gagal memuat form edit harga.');
+		});
 	  });
 	});
   });
