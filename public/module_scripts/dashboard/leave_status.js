@@ -1007,61 +1007,90 @@ function floatchart() {
 				success: function(response) {
 					var options = {
 						chart: {
-							height: 365,
-							type: 'line',
-							stacked: false,
-						},
-						stroke: {
-							width: [0, 3],
-							curve: 'smooth'
+							height: 330,
+							type: 'bar',
+							toolbar: { show: false },
+							zoom: { enabled: false },
+							fontFamily: 'inherit'
 						},
 						plotOptions: {
 							bar: {
-								columnWidth: '50%'
+								borderRadius: 8,
+								borderRadiusApplication: 'end',
+								columnWidth: '58%'
 							}
 						},
-						colors: ['#7267EF', '#c7d9ff'],
+						colors: ['#6366f1'],
 						series: [{
 							name: response.paid_inv_label,
-							type: 'column',
 							data: response.payroll_amount
 						}],
 						fill: {
-							opacity: [0.85, 1],
+							type: 'gradient',
+							gradient: {
+								type: 'vertical',
+								shadeIntensity: 0.15,
+								gradientToColors: ['#818cf8'],
+								inverseColors: false,
+								opacityFrom: 1,
+								opacityTo: 0.85,
+								stops: [0, 100]
+							}
 						},
-						labels: response.payslip_month,
-						markers: {
-							size: 0
+						grid: {
+							borderColor: '#f1f5f9',
+							strokeDashArray: 4,
+							yaxis: { lines: { show: true } },
+							xaxis: { lines: { show: false } }
 						},
+						dataLabels: { enabled: false },
 						xaxis: {
-							type: 'month'
+							categories: response.payslip_month,
+							axisBorder: { show: false },
+							axisTicks: { show: false },
+							labels: {
+								rotate: -35,
+								rotateAlways: false,
+								style: {
+									colors: '#64748b',
+									fontSize: '11px',
+									fontWeight: 500
+								}
+							}
 						},
 						yaxis: {
 							min: 0,
 							labels: {
+								style: {
+									colors: '#94a3b8',
+									fontSize: '11px',
+									fontWeight: 500
+								},
 								formatter: function(value) {
-									// Menambahkan pemisah ribuan sesuai format ID
-									return value.toLocaleString('id-ID');
+									if (value >= 1000000) {
+										return (value / 1000000).toFixed(1).replace('.0', '') + ' Jt';
+									} else if (value >= 1000) {
+										return (value / 1000).toFixed(0) + ' Rb';
+									}
+									return value;
 								}
 							}
 						},
-						// Opsional: jika ingin menampilkan pemisah ribuan pada tooltip juga
 						tooltip: {
+							theme: 'light',
+							style: { fontSize: '12px' },
 							y: {
 								formatter: function(value) {
-									return value.toLocaleString('id-ID');
+									return 'Rp ' + Number(value).toLocaleString('id-ID');
 								}
 							}
 						},
-						legend: {
-							labels: {
-								useSeriesColors: true
-							},
-							markers: {
-								customHTML: [
-									function() { return '' },
-									function() { return '' }
-								]
+						states: {
+							hover: {
+								filter: {
+									type: 'darken',
+									value: 0.88
+								}
 							}
 						}
 					};
@@ -1085,61 +1114,90 @@ function floatchart() {
 				success: function(response) {
 					var options = {
 						chart: {
-							height: 390,
-							type: 'line',
-							stacked: false,
-						},
-						stroke: {
-							width: [0, 3],
-							curve: 'smooth'
+							height: 330,
+							type: 'bar',
+							toolbar: { show: false },
+							zoom: { enabled: false },
+							fontFamily: 'inherit'
 						},
 						plotOptions: {
 							bar: {
-								columnWidth: '50%'
+								borderRadius: 8,
+								borderRadiusApplication: 'end',
+								columnWidth: '58%'
 							}
 						},
-						colors: ['#7267EF', '#c7d9ff'],
+						colors: ['#6366f1'],
 						series: [{
 							name: response.paid_inv_label,
-							type: 'column',
 							data: response.payroll_amount
 						}],
 						fill: {
-							opacity: [0.85, 1],
+							type: 'gradient',
+							gradient: {
+								type: 'vertical',
+								shadeIntensity: 0.15,
+								gradientToColors: ['#818cf8'],
+								inverseColors: false,
+								opacityFrom: 1,
+								opacityTo: 0.85,
+								stops: [0, 100]
+							}
 						},
-						labels: response.payslip_month,
-						markers: {
-							size: 0
+						grid: {
+							borderColor: '#f1f5f9',
+							strokeDashArray: 4,
+							yaxis: { lines: { show: true } },
+							xaxis: { lines: { show: false } }
 						},
+						dataLabels: { enabled: false },
 						xaxis: {
-							type: 'month'
+							categories: response.payslip_month,
+							axisBorder: { show: false },
+							axisTicks: { show: false },
+							labels: {
+								rotate: -35,
+								rotateAlways: false,
+								style: {
+									colors: '#64748b',
+									fontSize: '11px',
+									fontWeight: 500
+								}
+							}
 						},
 						yaxis: {
 							min: 0,
 							labels: {
+								style: {
+									colors: '#94a3b8',
+									fontSize: '11px',
+									fontWeight: 500
+								},
 								formatter: function(value) {
-									// Menambahkan pemisah ribuan sesuai format ID
-									return value.toLocaleString('id-ID');
+									if (value >= 1000000) {
+										return (value / 1000000).toFixed(1).replace('.0', '') + ' Jt';
+									} else if (value >= 1000) {
+										return (value / 1000).toFixed(0) + ' Rb';
+									}
+									return value;
 								}
 							}
 						},
-						// Opsional: jika ingin menampilkan pemisah ribuan pada tooltip juga
 						tooltip: {
+							theme: 'light',
+							style: { fontSize: '12px' },
 							y: {
 								formatter: function(value) {
-									return value.toLocaleString('id-ID');
+									return 'Rp ' + Number(value).toLocaleString('id-ID');
 								}
 							}
 						},
-						legend: {
-							labels: {
-								useSeriesColors: true
-							},
-							markers: {
-								customHTML: [
-									function() { return '' },
-									function() { return '' }
-								]
+						states: {
+							hover: {
+								filter: {
+									type: 'darken',
+									value: 0.88
+								}
 							}
 						}
 					};

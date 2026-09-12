@@ -378,7 +378,16 @@ $dash_tg_row = $db_dash_target->table('ci_monthly_targets')
     ->where('target_month', $dash_month)
     ->get()->getRowArray();
 
-$dash_tg_kurir = $dash_tg_row ? (int)$dash_tg_row['target_kurir'] : 40;
+// Ambil target kurir dari indikator menu bonus jika ada
+$ind_kurir_company = $db_dash_target->table('ci_bonus_indicators')
+    ->where('company_id', $company_id)
+    ->where('source_type', 'kurir_delivery')
+    ->where('is_active', 1)
+    ->get()->getRowArray();
+
+$dash_tg_kurir = ($ind_kurir_company && !empty($ind_kurir_company['target_value'])) 
+    ? (int)$ind_kurir_company['target_value'] 
+    : ($dash_tg_row ? (int)$dash_tg_row['target_kurir'] : 40);
 $dash_tg_admin = $dash_tg_row ? (int)$dash_tg_row['target_admin'] : 2;
 
 // Actual Kurir Deliveries this month

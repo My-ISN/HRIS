@@ -180,6 +180,191 @@ if ($office_shifts != null) {
 $currency = $xin_system['default_currency'] ?? 'IDR';
 ?>
 
+<?php
+// ── CEK ROLE USER: HANYA ROLE / JABATAN KURIR YANG BISA MELIHAT WIDGET TARGET INI ──
+$is_admin = false;
+if (
+    $user_info['user_type'] === 'company' ||
+    $user_info['user_type'] === 'super_user' ||
+    $user_info['user_type'] === 'superadmin' ||
+    $user_info['user_type'] === 'super_admin' ||
+    (int)($user_info['user_role_id'] ?? 0) === 1
+) {
+    $is_admin = true;
+}
+
+$user_role_name = '';
+if (!empty($user_info['user_role_id'])) {
+    $user_role_row = $RolesModel->find($user_info['user_role_id']);
+    if ($user_role_row) {
+        $user_role_name = strtolower($user_role_row['role_name'] ?? '');
+    }
+}
+$user_desig_name = strtolower($idesignations['designation_name'] ?? '');
+
+if (strpos($user_role_name, 'admin') !== false || strpos($user_desig_name, 'admin') !== false) {
+    $is_admin = true;
+}
+
+// User HANYA kurir jika BUKAN admin dan peran/jabatan memang kurir/courier/driver
+$is_courier_role = false;
+if (!$is_admin) {
+    if (
+        strpos($user_desig_name, 'kurir') !== false || 
+        strpos($user_desig_name, 'courier') !== false || 
+        strpos($user_desig_name, 'driver') !== false ||
+        strpos($user_role_name, 'kurir') !== false || 
+        strpos($user_role_name, 'courier') !== false || 
+        strpos($user_role_name, 'driver') !== false
+    ) {
+        $is_courier_role = true;
+    }
+}
+
+// Hitung data indikator kurir HANYA jika memang role kurir
+$dash_act_kurir = 0;
+$dash_tg_kurir  = 40;
+$dash_pct_kurir = 0;
+$kurir_ind_name = 'Target Pengantaran Laptop';
+$kurir_unit     = 'Pengiriman';
+$kurir_weight   = 0;
+$can_view_kurir = false;
+
+if ($is_courier_role) {
+    $db_bonus = \Config\Database::connect();
+    $dash_month_start = date('Y-m-01 00:00:00');
+    $dash_month_end   = date('Y-m-t 23:59:59');
+    $curr_user_id     = (int)$usession['sup_user_id'];
+    $curr_company_id  = $_company_id;
+
+    // 1. Cek indikator kurir khusus staff ini di ci_bonus_indicators
+    $bonus_ind = $db_bonus->table('ci_bonus_indicators')
+        ->where('company_id', $curr_company_id)
+        ->where('staff_id', $curr_user_id)
+        ->where('source_type', 'kurir_delivery')
+        ->where('is_active', 1)
+        ->get()->getRowArray();
+
+    // 2. Jika tidak ada spesifik staff, cek per designation / department
+    if (!$bonus_ind && !empty($employee_detail['designation_id'])) {
+        $bonus_ind = $db_bonus->table('ci_bonus_indicators')
+            ->where('company_id', $curr_company_id)
+            ->where('designation_id', (int)$employee_detail['designation_id'])
+            ->where('source_type', 'kurir_delivery')
+            ->where('is_active', 1)
+            ->get()->getRowArray();
+    }
+
+    // 3. Jika belum ada, ambil indikator kurir_delivery aktif umum di company
+    if (!$bonus_ind) {
+        $bonus_ind = $db_bonus->table('ci_bonus_indicators')
+            ->where('company_id', $curr_company_id)
+            ->where('source_type', 'kurir_delivery')
+            ->where('is_active', 1)
+            ->orderBy('indicator_id', 'ASC')
+            ->get()->getRowArray();
+    }
+
+    // 4. Target dari menu bonus (fallback 40 jika belum diset)
+    $dash_tg_kurir  = ($bonus_ind && !empty($bonus_ind['target_value'])) ? (int)$bonus_ind['target_value'] : 40;
+    $kurir_ind_name = ($bonus_ind && !empty($bonus_ind['indicator_name'])) ? $bonus_ind['indicator_name'] : 'Target Pengantaran Laptop';
+    $kurir_unit     = ($bonus_ind && !empty($bonus_ind['unit'])) ? $bonus_ind['unit'] : 'Pengiriman';
+    $kurir_weight   = ($bonus_ind && isset($bonus_ind['weight'])) ? (int)$bonus_ind['weight'] : 0;
+
+    // Hitung pengantaran actual milik kurir bulan ini
+    $dash_act_kurir = $db_bonus->table('ci_rentals')
+        ->where('kurir_id', $curr_user_id)
+        ->where('created_at >=', $dash_month_start)
+        ->where('created_at <=', $dash_month_end)
+        ->countAllResults();
+
+    $dash_pct_kurir = $dash_tg_kurir > 0 ? min(100, round(($dash_act_kurir / $dash_tg_kurir) * 100)) : 0;
+    $can_view_kurir = true;
+}
+?>
+
+<?php if ($is_courier_role): ?>
+<!-- ═══════════════════════════════════════════════════════ -->
+<!-- BAR PENGANTARAN KURIR (KHUSUS ROLE COURIER)              -->
+<!-- ═══════════════════════════════════════════════════════ -->
+<div class="row">
+  <div class="col-12 mb-3">
+    <div style="font-size:11px;font-weight:700;color:#64748b;letter-spacing:1px;margin-bottom:6px;display:flex;justify-content:space-between;align-items:center;">
+      <span><i class="feather icon-truck mr-1 text-primary"></i> <?= strtoupper('Target Pengantaran Kurir') ?> — <?= strtoupper(date('F Y')) ?></span>
+      <span class="badge badge-light-primary" style="font-size:11px;font-weight:600;">
+        Indikator: <?= esc($kurir_ind_name) ?>
+      </span>
+    </div>
+    <div class="card border-0 shadow-sm" style="border-radius: 14px; background: #fff; border: 1.5px solid rgba(99, 102, 241, 0.15) !important;">
+      <div class="card-body p-3 p-md-4">
+        <div class="row align-items-center">
+          <div class="col-md-8 mb-3 mb-md-0">
+            <div class="d-flex justify-content-between align-items-center mb-2">
+              <div class="d-flex align-items-center">
+                <div style="width: 38px; height: 38px; border-radius: 10px; background: rgba(99, 102, 241, 0.12); display: flex; align-items: center; justify-content: center; color: #6366f1; font-size: 18px;" class="mr-3">
+                  <i class="feather icon-truck"></i>
+                </div>
+                <div>
+                  <h6 class="mb-0 font-weight-bold" style="color:#1e293b; font-size:14px;">
+                    Pengantaran Saya Bulan Ini
+                  </h6>
+                  <small class="text-muted">
+                    Target: <strong><?= $dash_tg_kurir ?></strong> <?= $kurir_unit ?> <?= ($kurir_weight > 0) ? '• Bobot: ' . $kurir_weight . ' Poin' : '' ?>
+                  </small>
+                </div>
+              </div>
+              <div class="text-right">
+                <span class="font-weight-bold <?= $dash_pct_kurir >= 100 ? 'text-success' : 'text-primary' ?>" style="font-size: 16px;">
+                  <?= $dash_act_kurir ?> / <?= $dash_tg_kurir ?> <small class="text-muted">(<?= $dash_pct_kurir ?>%)</small>
+                </span>
+              </div>
+            </div>
+            <!-- Progress Bar -->
+            <div class="progress" style="height: 12px; border-radius: 8px; background: #e2e8f0; overflow: hidden;">
+              <div class="progress-bar <?= $dash_pct_kurir >= 100 ? 'bg-success' : 'bg-primary' ?> progress-bar-striped progress-bar-animated" role="progressbar" 
+                   style="width: <?= $dash_pct_kurir ?>%; border-radius: 8px; transition: width .6s ease;" 
+                   aria-valuenow="<?= $dash_pct_kurir ?>" aria-valuemin="0" aria-valuemax="100"></div>
+            </div>
+            <div class="d-flex justify-content-between align-items-center mt-2 flex-wrap gap-1">
+              <small class="text-muted" style="font-size: 11px;">
+                <i class="feather icon-info mr-1"></i>
+                <?= $dash_pct_kurir >= 100 
+                    ? '🎉 <strong class="text-success">Target bulan ini telah tercapai!</strong> Bonus performa berhasil diamankan.' 
+                    : 'Tersisa <strong>' . max(0, $dash_tg_kurir - $dash_act_kurir) . '</strong> pengantaran lagi untuk mencapai target bulan ini.' ?>
+              </small>
+              <?php if ($can_view_kurir): ?>
+              <a href="<?= site_url('erp/kurir') ?>" class="text-primary font-weight-bold" style="font-size: 11px; text-decoration: none;">
+                Laporan Kurir <i class="feather icon-arrow-right"></i>
+              </a>
+              <?php endif; ?>
+            </div>
+          </div>
+          <!-- Mini summary stats on the right -->
+          <div class="col-md-4 border-left pl-md-4">
+            <div class="row text-center">
+              <div class="col-6">
+                <div class="p-2 rounded" style="background:#f8fafc; border: 1px solid #eef2f6;">
+                  <div style="font-size:10px; color:#64748b; font-weight:600; text-transform:uppercase;">Tercapai</div>
+                  <div style="font-size:18px; font-weight:800; color:#16a34a;"><?= $dash_act_kurir ?></div>
+                  <div style="font-size:10px; color:#94a3b8;"><?= $kurir_unit ?></div>
+                </div>
+              </div>
+              <div class="col-6">
+                <div class="p-2 rounded" style="background:#f8fafc; border: 1px solid #eef2f6;">
+                  <div style="font-size:10px; color:#64748b; font-weight:600; text-transform:uppercase;">Target</div>
+                  <div style="font-size:18px; font-weight:800; color:#6366f1;"><?= $dash_tg_kurir ?></div>
+                  <div style="font-size:10px; color:#94a3b8;"><?= $kurir_unit ?></div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+<?php endif; ?>
+
 <div class="row">
   <div class="col-xl-6 col-md-12">
     <div class="row">
@@ -849,17 +1034,27 @@ $currency = $xin_system['default_currency'] ?? 'IDR';
             <i id="payroll-eye-icon" class="feather icon-eye" style="font-size:16px;"></i>
           </button>
         </div>
-        <div class="row pb-2 mb-3" style="margin:0;">
+        <div class="row pb-2 mb-3" style="margin:0 -4px;">
           <div class="col-6 px-1">
-            <div style="background:#f0fdf4; border-radius:12px; padding:12px; border:1px solid #bbf7d0;">
-              <div style="font-size:10px; color:#16a34a; font-weight:700; text-transform:uppercase; margin-bottom:4px;"><?= lang('Main.xin_total'); ?></div>
-              <div id="payroll-total-val" style="font-size:15px; font-weight:800; color:#15803d; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;"><?= number_to_currency(staff_total_payroll(), $currency, null, 0); ?></div>
+            <div class="p-3 rounded" style="background:linear-gradient(135deg, rgba(16, 185, 129, 0.08) 0%, rgba(16, 185, 129, 0.02) 100%); border-radius:14px; border:1.5px solid rgba(16, 185, 129, 0.2); box-shadow:0 2px 6px rgba(16, 185, 129, 0.04);">
+              <div class="d-flex align-items-center justify-content-between mb-1">
+                <span style="font-size:10px; color:#059669; font-weight:700; text-transform:uppercase; letter-spacing:0.5px;"><?= lang('Main.xin_total'); ?></span>
+                <div style="width:26px; height:26px; border-radius:8px; background:rgba(16, 185, 129, 0.15); color:#059669; display:flex; align-items:center; justify-content:center; font-size:12px;">
+                  <i class="feather icon-credit-card"></i>
+                </div>
+              </div>
+              <div id="payroll-total-val" style="font-size:17px; font-weight:800; color:#065f46; line-height:1.2; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;"><?= number_to_currency(staff_total_payroll(), $currency, null, 0); ?></div>
             </div>
           </div>
           <div class="col-6 px-1">
-            <div style="background:#eff6ff; border-radius:12px; padding:12px; border:1px solid #bfdbfe;">
-              <div style="font-size:10px; color:#2563eb; font-weight:700; text-transform:uppercase; margin-bottom:4px;"><?= lang('Payroll.xin_payroll_this_month'); ?></div>
-              <div id="payroll-month-val" style="font-size:15px; font-weight:800; color:#1d4ed8; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;"><?= number_to_currency(staff_payroll_this_month(), $currency, null, 0); ?></div>
+            <div class="p-3 rounded" style="background:linear-gradient(135deg, rgba(99, 102, 241, 0.08) 0%, rgba(99, 102, 241, 0.02) 100%); border-radius:14px; border:1.5px solid rgba(99, 102, 241, 0.2); box-shadow:0 2px 6px rgba(99, 102, 241, 0.04);">
+              <div class="d-flex align-items-center justify-content-between mb-1">
+                <span style="font-size:10px; color:#4f46e5; font-weight:700; text-transform:uppercase; letter-spacing:0.5px;"><?= lang('Payroll.xin_payroll_this_month'); ?></span>
+                <div style="width:26px; height:26px; border-radius:8px; background:rgba(99, 102, 241, 0.15); color:#4f46e5; display:flex; align-items:center; justify-content:center; font-size:12px;">
+                  <i class="feather icon-calendar"></i>
+                </div>
+              </div>
+              <div id="payroll-month-val" style="font-size:17px; font-weight:800; color:#3730a3; line-height:1.2; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;"><?= number_to_currency(staff_payroll_this_month(), $currency, null, 0); ?></div>
             </div>
           </div>
         </div>
@@ -959,16 +1154,16 @@ $currency = $xin_system['default_currency'] ?? 'IDR';
   ?>
   <div class="<?= $sub_col_class ?>">
     <div class="card" style="border-radius:16px; border:1.5px solid rgba(245, 158, 11, 0.3); box-shadow:0 4px 15px -3px rgba(245, 158, 11, 0.06); margin-bottom:24px;">
-      <div class="card-header bg-white d-flex align-items-center justify-content-between py-3" style="border-bottom:1px solid #f1f5f9; border-radius:16px 16px 0 0;">
-        <div class="d-flex align-items-center flex-wrap gap-1">
-          <i class="feather icon-alert-circle text-warning mr-2" style="font-size:16px;"></i>
-          <span style="font-weight:700; color:#1e293b; font-size:13.5px; letter-spacing:0.2px;">Langganan Jatuh Tempo</span>
-          <span class="badge badge-warning ml-1" style="font-size:10px; border-radius:20px; font-weight:600; padding:3px 8px;"><?= count($expiring_subscriptions) ?></span>
+      <div class="card-header bg-white d-flex align-items-center justify-content-between py-2.5 px-3" style="border-bottom:1px solid #f1f5f9; border-radius:16px 16px 0 0;">
+        <div class="d-flex align-items-center flex-wrap gap-1" style="min-width:0;">
+          <i class="feather icon-alert-circle text-warning mr-2" style="font-size:16px; flex-shrink:0;"></i>
+          <span style="font-weight:700; color:#1e293b; font-size:13.5px; letter-spacing:0.1px; white-space:nowrap;">Langganan Jatuh Tempo</span>
+          <span class="badge badge-warning ml-1" style="font-size:9.5px; border-radius:20px; font-weight:700; padding:2px 7px;"><?= count($expiring_subscriptions) ?></span>
           <?php if ($_sub_expired > 0): ?>
-            <span class="badge badge-danger ml-1" style="font-size:10px; border-radius:20px; font-weight:600; padding:3px 8px;"><?= $_sub_expired ?> Expired</span>
+            <span class="badge badge-danger ml-1" style="font-size:9.5px; border-radius:20px; font-weight:700; padding:2px 7px;"><?= $_sub_expired ?> Expired</span>
           <?php endif; ?>
         </div>
-        <a href="<?= site_url('erp/subscriptions') ?>" class="btn btn-sm btn-light-warning waves-effect" style="border-radius:8px; font-size:11.5px; font-weight:600; padding:4px 10px;">
+        <a href="<?= site_url('erp/subscriptions') ?>" class="btn btn-xs btn-light-warning waves-effect flex-shrink-0 ml-1" style="border-radius:6px; font-size:11px; font-weight:600; padding:3px 8px;">
           Kelola <i class="feather icon-arrow-right ml-1"></i>
         </a>
       </div>
@@ -979,14 +1174,14 @@ $currency = $xin_system['default_currency'] ?? 'IDR';
             Tidak ada langganan yang jatuh tempo dalam 14 hari.
           </div>
         <?php else: ?>
-          <div class="table-responsive" style="max-height:360px; overflow-y:auto;">
-            <table class="table table-hover align-middle mb-0" style="font-size:12.5px;">
+          <div class="table-responsive" style="max-height:360px; overflow-y:auto; overflow-x:hidden;">
+            <table class="table table-hover align-middle mb-0" style="font-size:11.5px; width:100%; table-layout:fixed;">
               <thead style="background:#f8fafc; position:sticky; top:0; z-index:1;">
                 <tr>
-                  <th class="pl-3 py-2.5" style="color:#64748b; font-weight:600; font-size:11px; border-bottom:1px solid #edf2f7;">LANGGANAN</th>
-                  <th class="py-2.5" style="color:#64748b; font-weight:600; font-size:11px; border-bottom:1px solid #edf2f7;">BIAYA</th>
-                  <th class="py-2.5" style="color:#64748b; font-weight:600; font-size:11px; border-bottom:1px solid #edf2f7; white-space:nowrap;">STATUS & JATUH TEMPO</th>
-                  <th class="pr-3 py-2.5 text-right" style="color:#64748b; font-weight:600; font-size:11px; border-bottom:1px solid #edf2f7;">AKSI</th>
+                  <th style="width:38%; padding:8px 12px; color:#64748b; font-weight:600; font-size:10.5px; border-bottom:1px solid #edf2f7;">LANGGANAN</th>
+                  <th class="text-center" style="width:18%; padding:8px 4px; color:#64748b; font-weight:600; font-size:10.5px; border-bottom:1px solid #edf2f7;">BIAYA</th>
+                  <th class="text-center" style="width:26%; padding:8px 4px; color:#64748b; font-weight:600; font-size:10.5px; border-bottom:1px solid #edf2f7;">STATUS</th>
+                  <th class="text-right" style="width:18%; padding:8px 12px; color:#64748b; font-weight:600; font-size:10.5px; border-bottom:1px solid #edf2f7;">AKSI</th>
                 </tr>
               </thead>
               <tbody>
@@ -997,32 +1192,36 @@ $currency = $xin_system['default_currency'] ?? 'IDR';
                     if ($end_t < $today_t) {
                       $days_passed = (int)round(($today_t - $end_t) / (60 * 60 * 24));
                       if ($days_passed <= 0) $days_passed = 1;
-                      $badge = '<span class="badge badge-light-danger" style="font-size:10.5px;font-weight:600;padding:3px 7px;border-radius:6px;"><i class="fas fa-exclamation-triangle mr-1"></i>Expire / Telah ' . $days_passed . ' Hari</span>';
+                      $badge = '<span class="badge badge-light-danger" style="font-size:9.5px;font-weight:600;padding:2.5px 6px;border-radius:6px;"><i class="fas fa-exclamation-triangle mr-1"></i>Lewat ' . $days_passed . ' Hari</span>';
                     } else {
                       $days_left = (int)round(($end_t - $today_t) / (60 * 60 * 24));
                       if ($days_left <= 0) {
-                        $badge = '<span class="badge badge-light-warning" style="font-size:10.5px;font-weight:600;padding:3px 7px;border-radius:6px;"><i class="fas fa-clock mr-1"></i>Hari Ini</span>';
+                        $badge = '<span class="badge badge-light-warning" style="font-size:9.5px;font-weight:600;padding:2.5px 6px;border-radius:6px;"><i class="fas fa-clock mr-1"></i>Hari Ini</span>';
                       } else {
-                        $badge = '<span class="badge badge-light-warning" style="font-size:10.5px;font-weight:600;padding:3px 7px;border-radius:6px;"><i class="fas fa-hourglass-half mr-1"></i>Sisa ' . $days_left . ' Hari</span>';
+                        $badge = '<span class="badge badge-light-warning" style="font-size:9.5px;font-weight:600;padding:2.5px 6px;border-radius:6px;"><i class="fas fa-hourglass-half mr-1"></i>Sisa ' . $days_left . ' Hari</span>';
                       }
                     }
                   ?>
                   <tr>
-                    <td class="pl-3 py-2.5" style="vertical-align:middle;">
-                      <strong class="text-dark d-block" style="font-size:12.5px;"><?= esc($sub['title']) ?></strong>
-                      <span class="badge badge-light-secondary" style="font-size:9.5px; padding:2px 6px;"><?= esc($sub['category']) ?></span>
+                    <td style="padding:7px 12px; vertical-align:middle; overflow:hidden;">
+                      <strong class="text-dark d-block text-truncate" style="font-size:12px;" title="<?= esc($sub['title']) ?>"><?= esc($sub['title']) ?></strong>
+                      <span class="badge badge-light-secondary text-truncate" style="font-size:9.5px; padding:2px 6px; max-width:100%; font-weight:500;"><?= esc($sub['category']) ?></span>
                     </td>
-                    <td class="py-2.5 font-weight-600" style="vertical-align:middle; white-space:nowrap; font-size:12px;">
-                      Rp <?= number_format($sub['price'], 0, ',', '.') ?>
+                    <td class="text-center" style="padding:7px 4px; vertical-align:middle;">
+                      <span class="badge" style="background:#f1f5f9; color:#334155; border:1px solid #e2e8f0; font-size:10px; font-weight:700; padding:3px 8px; border-radius:12px; white-space:nowrap;">
+                        Rp <?= number_format($sub['price'], 0, ',', '.') ?>
+                      </span>
                     </td>
-                    <td class="py-2.5" style="vertical-align:middle; white-space:nowrap;">
+                    <td class="text-center" style="padding:7px 4px; vertical-align:middle; white-space:nowrap;">
                       <div><?= $badge ?></div>
-                      <small class="text-muted d-block mt-0.5" style="font-size:10.5px;">s/d <?= date('d M Y', strtotime($sub['end_date'])) ?></small>
+                      <small class="text-muted d-block mt-0.5" style="font-size:9.5px;">s/d <?= date('d M Y', strtotime($sub['end_date'])) ?></small>
                     </td>
-                    <td class="pr-3 py-2.5 text-right" style="vertical-align:middle; white-space:nowrap;">
-                      <a href="<?= site_url('erp/subscriptions') ?>" class="btn btn-xs btn-light-warning waves-effect" style="border-radius:6px; font-size:11px; padding:3px 8px; font-weight:600;" title="Perpanjang">
-                        <i class="feather icon-repeat mr-1"></i>Perpanjang
-                      </a>
+                    <td class="text-right" style="padding:7px 12px; vertical-align:middle; white-space:nowrap;">
+                      <div class="d-flex align-items-center justify-content-end pr-1">
+                        <a href="<?= site_url('erp/subscriptions') ?>" class="btn btn-xs btn-light-warning waves-effect" style="width:28px; height:28px; border-radius:7px; display:inline-flex; align-items:center; justify-content:center; padding:0; font-size:12px;" title="Perpanjang Langganan">
+                          <i class="feather icon-repeat"></i>
+                        </a>
+                      </div>
                     </td>
                   </tr>
                 <?php endforeach; ?>
@@ -1063,16 +1262,16 @@ $currency = $xin_system['default_currency'] ?? 'IDR';
   ?>
   <div class="<?= $rental_col_class ?>">
     <div class="card" style="border-radius:16px; border:1.5px solid rgba(99, 102, 241, 0.25); box-shadow:0 4px 15px -3px rgba(99, 102, 241, 0.05); margin-bottom:24px;">
-      <div class="card-header bg-white d-flex align-items-center justify-content-between py-3" style="border-bottom:1px solid #f1f5f9; border-radius:16px 16px 0 0;">
-        <div class="d-flex align-items-center flex-wrap gap-1">
-          <i class="feather icon-clock text-primary mr-2" style="font-size:16px;"></i>
-          <span style="font-weight:700; color:#1e293b; font-size:13.5px; letter-spacing:0.2px;">Penyewa Selesai dalam 5 Hari</span>
-          <span class="badge badge-primary ml-1" style="font-size:10px; border-radius:20px; font-weight:600; padding:3px 8px;"><?= count($expiring_rentals) ?></span>
+      <div class="card-header bg-white d-flex align-items-center justify-content-between py-2.5 px-3" style="border-bottom:1px solid #f1f5f9; border-radius:16px 16px 0 0;">
+        <div class="d-flex align-items-center flex-wrap gap-1" style="min-width:0;">
+          <i class="feather icon-clock text-primary mr-2" style="font-size:16px; flex-shrink:0;"></i>
+          <span style="font-weight:700; color:#1e293b; font-size:13.5px; letter-spacing:0.1px; white-space:nowrap;">Penyewa Selesai dalam 5 Hari</span>
+          <span class="badge badge-primary ml-1" style="font-size:9.5px; border-radius:20px; font-weight:700; padding:2px 7px;"><?= count($expiring_rentals) ?></span>
           <?php if ($_wr_overdue > 0): ?>
-            <span class="badge badge-danger ml-1" style="font-size:10px; border-radius:20px; font-weight:600; padding:3px 8px;"><?= $_wr_overdue ?> Overdue</span>
+            <span class="badge badge-danger ml-1" style="font-size:9.5px; border-radius:20px; font-weight:700; padding:2px 7px;"><?= $_wr_overdue ?> Overdue</span>
           <?php endif; ?>
         </div>
-        <a href="<?= site_url('erp/rental-list') ?>" class="btn btn-sm btn-light-primary waves-effect" style="border-radius:8px; font-size:11.5px; font-weight:600; padding:4px 10px;">
+        <a href="<?= site_url('erp/rental-list') ?>" class="btn btn-xs btn-light-primary waves-effect flex-shrink-0 ml-1" style="border-radius:6px; font-size:11px; font-weight:600; padding:3px 8px;">
           Lihat Semua <i class="feather icon-arrow-right ml-1"></i>
         </a>
       </div>
@@ -1083,14 +1282,14 @@ $currency = $xin_system['default_currency'] ?? 'IDR';
             Tidak ada masa sewa yang berakhir dalam 5 hari ke depan.
           </div>
         <?php else: ?>
-          <div class="table-responsive" style="max-height:360px; overflow-y:auto;">
-            <table class="table table-hover align-middle mb-0" style="font-size:12.5px;">
+          <div class="table-responsive" style="max-height:360px; overflow-y:auto; overflow-x:hidden;">
+            <table class="table table-hover align-middle mb-0" style="font-size:11.5px; width:100%; table-layout:fixed;">
               <thead style="background:#f8fafc; position:sticky; top:0; z-index:1;">
                 <tr>
-                  <th class="pl-3 py-2.5" style="color:#64748b; font-weight:600; font-size:11px; border-bottom:1px solid #edf2f7;">PENYEWA & INVOICE</th>
-                  <th class="py-2.5" style="color:#64748b; font-weight:600; font-size:11px; border-bottom:1px solid #edf2f7;">JENIS / QTY</th>
-                  <th class="py-2.5" style="color:#64748b; font-weight:600; font-size:11px; border-bottom:1px solid #edf2f7; white-space:nowrap;">STATUS & JATUH TEMPO</th>
-                  <th class="pr-3 py-2.5 text-right" style="color:#64748b; font-weight:600; font-size:11px; border-bottom:1px solid #edf2f7;">AKSI</th>
+                  <th style="width:38%; padding:8px 12px; color:#64748b; font-weight:600; font-size:10.5px; border-bottom:1px solid #edf2f7;">PENYEWA & INVOICE</th>
+                  <th class="text-center" style="width:18%; padding:8px 4px; color:#64748b; font-weight:600; font-size:10.5px; border-bottom:1px solid #edf2f7;">JENIS/QTY</th>
+                  <th class="text-center" style="width:26%; padding:8px 4px; color:#64748b; font-weight:600; font-size:10.5px; border-bottom:1px solid #edf2f7;">STATUS</th>
+                  <th class="text-right" style="width:18%; padding:8px 12px; color:#64748b; font-weight:600; font-size:10.5px; border-bottom:1px solid #edf2f7;">AKSI</th>
                 </tr>
               </thead>
               <tbody>
@@ -1108,38 +1307,40 @@ $currency = $xin_system['default_currency'] ?? 'IDR';
                     $wa_msg = "Halo Kak " . $client_name . ", mengingatkan masa sewa (Inv: #" . $r['invoice_number'] . ") jatuh tempo " . date('d M Y', strtotime($due_date)) . ". Mohon konfirmasi perpanjangan atau pengembalian. Terima kasih!";
                     $wa_link = !empty($clean_phone) ? "https://wa.me/" . $clean_phone . "?text=" . urlencode($wa_msg) : "#";
                     if ($sisa_hari < 0) {
-                        $badge = '<span class="badge badge-light-danger" style="font-size:10.5px;font-weight:600;padding:3px 7px;border-radius:6px;"><i class="fas fa-exclamation-triangle mr-1"></i>Lewat '.abs($sisa_hari).' Hari</span>';
+                        $badge = '<span class="badge badge-light-danger" style="font-size:9.5px;font-weight:600;padding:2.5px 6px;border-radius:6px;"><i class="fas fa-exclamation-triangle mr-1"></i>Lewat '.abs($sisa_hari).' Hari</span>';
                     } elseif ($sisa_hari == 0) {
-                        $badge = '<span class="badge badge-light-warning" style="font-size:10.5px;font-weight:600;padding:3px 7px;border-radius:6px;"><i class="fas fa-clock mr-1"></i>Hari Ini</span>';
+                        $badge = '<span class="badge badge-light-warning" style="font-size:9.5px;font-weight:600;padding:2.5px 6px;border-radius:6px;"><i class="fas fa-clock mr-1"></i>Hari Ini</span>';
                     } else {
-                        $badge = '<span class="badge badge-light-info" style="font-size:10.5px;font-weight:600;padding:3px 7px;border-radius:6px;"><i class="fas fa-hourglass-half mr-1"></i>'.$sisa_hari.' Hari</span>';
+                        $badge = '<span class="badge badge-light-info" style="font-size:9.5px;font-weight:600;padding:2.5px 6px;border-radius:6px;"><i class="fas fa-hourglass-half mr-1"></i>'.$sisa_hari.' Hari</span>';
                     }
                   ?>
                   <tr>
-                    <td class="pl-3 py-2.5" style="vertical-align:middle;">
-                      <strong class="text-dark d-block" style="font-size:12.5px;"><?= esc($client_name) ?></strong>
-                      <span style="font-family:monospace;font-size:10px;color:#6366f1;font-weight:600;">
-                        #<?= esc(substr($r['invoice_number'], 0, 12)) ?>…
+                    <td style="padding:7px 12px; vertical-align:middle; overflow:hidden;">
+                      <strong class="text-dark d-block text-truncate" style="font-size:12px;" title="<?= esc($client_name) ?>"><?= esc($client_name) ?></strong>
+                      <span style="font-family:monospace; font-size:9.5px; color:#6366f1; font-weight:600;">
+                        #<?= esc(substr($r['invoice_number'], 0, 11)) ?>…
                       </span>
                     </td>
-                    <td class="py-2.5" style="vertical-align:middle;">
-                      <span style="font-size:10.5px;color:#64748b;background:#f8fafc;padding:2px 8px;border-radius:12px;font-weight:500;border:1px solid #e2e8f0;">
+                    <td class="text-center" style="padding:7px 4px; vertical-align:middle;">
+                      <span class="badge" style="background:#f1f5f9; color:#475569; border:1px solid #e2e8f0; font-size:10px; font-weight:600; padding:3px 8px; border-radius:12px; white-space:nowrap; display:inline-block; max-width:100%;" class="text-truncate">
                         <?= esc($r['jenis_sewa'] ?: 'Rental') ?> · <?= intval($r['total_laptop'] ?: 1) ?>u
                       </span>
                     </td>
-                    <td class="py-2.5" style="vertical-align:middle; white-space:nowrap;">
+                    <td class="text-center" style="padding:7px 4px; vertical-align:middle; white-space:nowrap;">
                       <div><?= $badge ?></div>
-                      <small class="text-muted d-block mt-0.5" style="font-size:10.5px;"><?= date('d M Y', strtotime($due_date)) ?></small>
+                      <small class="text-muted d-block mt-0.5" style="font-size:9.5px;"><?= date('d M Y', strtotime($due_date)) ?></small>
                     </td>
-                    <td class="pr-3 py-2.5 text-right" style="vertical-align:middle; white-space:nowrap;">
-                      <?php if (!empty($clean_phone)): ?>
-                        <a href="<?= $wa_link ?>" target="_blank" class="btn btn-xs btn-success waves-effect mr-1" style="border-radius:6px;font-size:11px;padding:3px 8px;font-weight:600;" title="Chat WA">
-                          <i class="fab fa-whatsapp mr-1"></i>WA
+                    <td class="text-right" style="padding:7px 12px; vertical-align:middle; white-space:nowrap;">
+                      <div class="d-flex align-items-center justify-content-end pr-1">
+                        <?php if (!empty($clean_phone)): ?>
+                          <a href="<?= $wa_link ?>" target="_blank" class="btn btn-xs btn-success waves-effect mr-1" style="width:28px; height:28px; border-radius:7px; display:inline-flex; align-items:center; justify-content:center; padding:0; font-size:12px;" title="Chat WA">
+                            <i class="fab fa-whatsapp"></i>
+                          </a>
+                        <?php endif; ?>
+                        <a href="<?= site_url('erp/rental-list') ?>" class="btn btn-xs btn-light-primary waves-effect" style="width:28px; height:28px; border-radius:7px; display:inline-flex; align-items:center; justify-content:center; padding:0; font-size:12px;" title="Detail">
+                          <i class="feather icon-eye"></i>
                         </a>
-                      <?php endif; ?>
-                      <a href="<?= site_url('erp/rental-list') ?>" class="btn btn-xs btn-light-primary waves-effect" style="border-radius:6px;font-size:11px;padding:3px 7px;" title="Detail">
-                        <i class="feather icon-eye"></i>
-                      </a>
+                      </div>
                     </td>
                   </tr>
                 <?php endforeach; ?>

@@ -1769,11 +1769,11 @@ class Payroll extends BaseController {
 		$paid_payroll = array();
 		$someArray = array();
 		$j=0;
-		for ($i = 0; $i <= 11; $i++) 
+		for ($i = 11; $i >= 0; $i--) 
 		{
 		   $months = date("Y-m", strtotime( date( 'Y-m-01' )." -$i months"));		   
 		   $paid_amount = erp_payroll($months);
-		   $paid_payroll[] = $paid_amount;
+		   $paid_payroll[] = (float)$paid_amount;
 		   $payslip_month[] = date("M Y",strtotime($months));		   
 		}
 		$strtotime = $payslip_month;
@@ -1810,11 +1810,11 @@ class Payroll extends BaseController {
 		$paid_payroll = array();
 		$someArray = array();
 		$j=0;
-		for ($i = 0; $i <= 11; $i++) 
+		for ($i = 11; $i >= 0; $i--) 
 		{
 		   $months = date("Y-m", strtotime( date( 'Y-m-01' )." -$i months"));		   
 		   $paid_amount = staff_payroll($months,$staff_id);
-		   $paid_payroll[] = $paid_amount;
+		   $paid_payroll[] = (float)$paid_amount;
 		   $payslip_month[] = date("M Y",strtotime($months));		   
 		}
 		$strtotime = $payslip_month;

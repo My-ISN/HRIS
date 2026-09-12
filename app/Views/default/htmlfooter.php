@@ -315,7 +315,7 @@ if ($usession) {
 <?php } ?>
 
 <?php if ($router->methodName() == 'leave_status' || $router->methodName() == 'invoice_dashboard' || $router->methodName() == 'tickets_page' || $router->methodName() == 'recruitment_dashboard' || $router->methodName() == 'tasks_summary' || $router->methodName() == 'projects_dashboard' || $router->controllerName() == '\App\Controllers\Erp\Dashboard' || $router->controllerName() == '\App\Controllers\Erp\Leave' || $router->methodName() == 'project_invoices' || $router->methodName() == 'jobs') { ?>
-	<script type="text/javascript" src="<?= base_url() . '/module_scripts/dashboard/leave_status.js'; ?>"></script>
+	<script type="text/javascript" src="<?= base_url() . '/module_scripts/dashboard/leave_status.js?v=' . filemtime(FCPATH . 'module_scripts/dashboard/leave_status.js'); ?>"></script>
 <?php } ?>
 <script>
 	$(".editor").kendoEditor({
