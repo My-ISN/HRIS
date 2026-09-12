@@ -1625,768 +1625,911 @@ $user_info = $UsersModel->where('user_id', $usession['sup_user_id'])->first();
                             <input type="hidden" name="csrf_token" value="<?= csrf_hash() ?>">
                             <input type="hidden" name="rental_id" value="<?= esc($rental['rental_id']) ?>">
 
-                            <div class="card-body">
-                                <div class="row">
-                                    <!-- Invoice Information -->
-                                    <div class="col-md-4">
-                                        <div class="form-group">
-                                            <label for="order_number">Invoice Number<span class="text-danger">*</span></label>
-                                            <input class="form-control" placeholder="Order Number" name="order_number" type="text" readonly value="<?= esc($rental['invoice_number']) ?>">
-                                        </div>
-                                    </div>
-
-                                    <div class="col-md-4">
-                                        <div class="form-group">
-                                            <label for="invoice_date">Mulai Sewa <span class="text-danger">*</span></label>
-                                            <div class="input-group">
-                                                <input class="form-control date" placeholder="Mulai Sewa" name="invoice_date" type="text" value="<?= esc($rental['invoice_date']) ?>" data-dtp="dtp_invoice_date" oninput="syncDueDateFromLama()">
-                                                <div class="input-group-append"><span class="input-group-text"><i class="fas fa-calendar-alt"></i></span></div>
-                                            </div>
-                                        </div>
-                                    </div>
-
-                                    <div class="col-md-4">
-                                        <div class="form-group">
-                                            <label for="invoice_due_date">Tanggal Selesai <span class="text-danger">*</span></label>
-                                            <div class="input-group">
-                                                <input class="form-control date" placeholder="Tanggal Selesai" name="invoice_due_date" type="text" value="<?= esc($rental['invoice_due_date']) ?>" data-dtp="dtp_due_date">
-                                                <div class="input-group-append"><span class="input-group-text"><i class="fas fa-calendar-alt"></i></span></div>
-                                            </div>
-                                        </div>
-                                    </div>
-
-                                    <div class="col-md-6">
-                                        <div class="form-group">
-                                            <label for="nama_input">
-                                                <?= $rental['jenis_sewa'] === 'pribadi' ? 'Nama Pelanggan' : 'Nama Perusahaan' ?>
-                                            </label>
-                                            <input
-                                                class="form-control"
-                                                name="<?= $rental['jenis_sewa'] === 'pribadi' ? 'nama_pribadi' : 'nama_perusahaan' ?>"
-                                                id="edit_nama_input"
-                                                type="text"
-                                                style="text-transform: uppercase;"
-                                                value="<?= esc($rental['jenis_sewa'] === 'pribadi' ? $rental['nama_pribadi'] : $rental['nama_perusahaan']) ?>">
-                                        </div>
-                                    </div>
-
-                                    <div class="col-md-6">
-                                        <div class="form-group">
-                                            <label for="identitas_input">
-                                                <?= $rental['jenis_sewa'] === 'pribadi' ? 'NIK Pelanggan' : 'NPWP' ?>
-                                            </label>
-                                            <input
-                                                class="form-control"
-                                                name="<?= $rental['jenis_sewa'] === 'pribadi' ? 'nik_pribadi' : 'npwp' ?>"
-                                                id="edit_identitas_input"
-                                                type="text"
-                                                value="<?= esc($rental['jenis_sewa'] === 'pribadi' ? $rental['nik_pribadi'] : $rental['npwp']) ?>"
-                                                <?= $rental['jenis_sewa'] === 'pribadi'
-                                                    ? 'maxlength="16" inputmode="numeric" pattern="\\d*" oninput="this.value = this.value.replace(/\\D/g, \'\').slice(0, 16);" placeholder="Masukkan 16 digit NIK"'
-                                                    : 'placeholder="Masukkan NPWP perusahaan"' ?>
-                                                required>
-                                        </div>
-                                    </div>
-
-                                    <!-- Add this after the Due Date field -->
-                                    <div class="col-md-12" style="display:none;">
-                                        <div class="form-group">
-                                            <label for="edit_extend_days">Extend Rental By (Days)</label>
-                                            <input class="form-control" placeholder="Additional days" name="extend_days" type="number" min="0" id="edit_extend_days">
-                                        </div>
-                                    </div>
-
-                                    <script>
-                                        document.addEventListener('DOMContentLoaded', function() {
-                                            const extendDaysInput = document.getElementById('edit_extend_days');
-                                            const dueDateInput = document.querySelector('#pills-edit input[name="invoice_due_date"]');
-
-                                            // When extend days changes, update the due date
-                                            extendDaysInput.addEventListener('change', function() {
-                                                if (this.value && parseInt(this.value) > 0) {
-                                                    const originalDueDate = new Date('<?= esc($rental['invoice_due_date']) ?>');
-                                                    const extendedDueDate = new Date(originalDueDate);
-                                                    extendedDueDate.setDate(originalDueDate.getDate() + parseInt(this.value));
-
-                                                    // Format the date as YYYY-MM-DD (or your preferred format)
-                                                    const formattedDate = extendedDueDate.toISOString().split('T')[0];
-                                                    dueDateInput.value = formattedDate;
-                                                } else {
-                                                    // Reset to original due date if extend days is 0 or empty
-                                                    dueDateInput.value = '<?= esc($rental['invoice_due_date']) ?>';
-                                                }
-                                            });
-                                        });
-                                    </script>
-
-                                    <!-- Barcode Laptop Dropdown -->
-                                    <div class="col-md-12">
-                                        <div class="form-group">
-                                            <label>Barcode Laptop <small class="text-muted">(Scan/Ketik Barcode untuk set Laptop)</small></label>
-                                            <select name="barcode" id="edit_barcode_select" class="form-control select2">
-                                                <option value="">-- Tanpa Barcode --</option>
-                                                <?php
-                                                $db = \Config\Database::connect();
-                                                $units = $db->table('ci_laptop_units u')
-                                                    ->select('u.barcode, u.serial_number, p.nama_laptop, p.kode_laptop')
-                                                    ->join('mas_laptop p', 'u.laptop_id = p.id', 'left')
-                                                    ->orderBy('u.barcode', 'ASC')
-                                                    ->get()->getResultArray();
-                                                foreach ($units as $unit):
-                                                    $displayText = $unit['barcode'] . ' - ' . $unit['nama_laptop'] . ' (' . ($unit['serial_number'] ?? '-') . ')';
-                                                ?>
-                                                    <option value="<?= esc($unit['barcode']) ?>" 
-                                                            data-laptop-code="<?= esc($unit['kode_laptop']) ?>"
-                                                            <?= ($rental['barcode'] ?? '') === $unit['barcode'] ? 'selected' : '' ?>>
-                                                        <?= esc($displayText) ?>
-                                                    </option>
-                                                <?php endforeach; ?>
-                                            </select>
-                                        </div>
-                                    </div>
-
-                                    <div class="col-md-12">
-                                        <div class="form-group">
-                                            <label>Pilih Laptop <span class="text-danger">*</span></label>
-                                            <select name="kode_laptop" class="form-control item-select" required>
-                                                <?php
-                                                $db = \Config\Database::connect();
-                                                $edit_laptops = $db->table('mas_laptop')->orderBy('id', 'ASC')->get()->getResultArray();
-                                                foreach ($edit_laptops as $laptop):
-                                                ?>
-                                                    <option
-                                                        value="<?= esc($laptop['kode_laptop']) ?>"
-                                                        data-product-id="<?= esc($laptop['id']) ?>"
-                                                        <?= ($rental['laptop_id'] == $laptop['kode_laptop']) ? 'selected' : '' ?>>
-                                                        <?= esc($laptop['nama_laptop']) ?>
-                                                        (Processor: <?= esc($laptop['procesor'] ?? '-') ?> | Ram: <?= esc($laptop['ram'] ?? '-') ?> | Storage: <?= esc($laptop['hardisk'] ?? '-') ?>)
-                                                    </option>
-                                                <?php endforeach; ?>
-                                            </select>
-                                        </div>
-                                    </div>
-
-                                    <div class="col-md-6">
-                                        <div class="form-group">
-                                            <label>Quantity <span class="text-danger">*</span></label>
-                                            <input type="number" name="total_laptop" class="form-control" value="<?= esc($rental['total_laptop']) ?>" min="1" required oninput="calcEditTotal()">
-                                        </div>
-                                    </div>
-
-                                    <div class="col-md-6">
-                                        <div class="form-group">
-                                            <label>Lama Sewa (Hari) <span class="text-danger">*</span></label>
-                                            <input type="number" name="lama_sewa_edit" id="lama_sewa_edit" class="form-control" value="<?= esc($totalHari ?? $rental['lama_sewa'] ?? '') ?>" min="1" required oninput="syncDueDateFromLama()">
-                                            <small class="text-muted">Mengubah lama sewa akan update tanggal selesai & harga otomatis</small>
-                                        </div>
-                                    </div>
-
-                                    <div class="col-md-6">
-                                        <div class="form-group">
-                                            <label>Harga Per Hari / Unit (Rp) <span class="text-danger">*</span></label>
-                                            <input type="text" name="harga_per_hari" id="edit_harga_per_hari" class="form-control" value="<?= number_format((float)($unitPrice ?? 0), 0, ',', '.') ?>" required>
-                                        </div>
-                                    </div>
-
-                                    <div class="col-md-6">
-                                        <div class="form-group">
-                                            <label>Biaya Ongkir (Rp)</label>
-                                            <?php
-                                            // Ambil data ongkir
-                                            $db_ongkir = \Config\Database::connect();
-                                            $ongkirList = $db_ongkir->table('ci_erp_constants')->where('type', 'biaya_kirim')->orderBy('category_name', 'ASC')->get()->getResultArray();
-                                            ?>
-                                            <select name="biaya_kirim" id="edit_biaya_kirim" class="form-control" onchange="calcEditTotal();document.getElementById('edit_tipe_pengiriman').value=this.options[this.selectedIndex].getAttribute('data-loc')">
-                                                <option value="0" data-loc="">-- Tanpa Ongkir --</option>
-                                                <?php foreach ($ongkirList as $ok): ?>
-                                                    <option value="<?= (int)$ok['field_one'] ?>" data-loc="<?= esc($ok['category_name']) ?>"
-                                                        <?= ((int)($rental['biaya_kirim'] ?? 0) == (int)$ok['field_one']) ? 'selected' : '' ?>>
-                                                        <?= esc($ok['category_name']) ?> — Rp <?= number_format((int)$ok['field_one'], 0, ',', '.') ?>
-                                                    </option>
-                                                <?php endforeach; ?>
-                                            </select>
-                                            <input type="hidden" name="tipe_pengiriman" id="edit_tipe_pengiriman" value="<?= esc($rental['tipe_pengiriman'] ?? '') ?>">
-                                        </div>
-                                    </div>
-
-                                    <!-- Aksesoris Tambahan -->
-                                    <?php
-                                    $db_acc = \Config\Database::connect();
-                                    $accessories_list = [];
-                                    try {
-                                        if ($db_acc->tableExists('ci_rental_accessories')) {
-                                            $accessories_list = $db_acc->table('ci_rental_accessories')
-                                                ->where('is_published', 1)
-                                                ->orderBy('nama', 'ASC')
-                                                ->get()->getResultArray();
-                                        }
-                                    } catch (\Throwable $e) {}
-
-                                    $selectedAccIds = [];
-                                    if (!empty($rental['accessories'])) {
-                                        $selectedAccArr = json_decode($rental['accessories'], true);
-                                        if (is_array($selectedAccArr)) {
-                                            foreach ($selectedAccArr as $accItem) {
-                                                if (is_array($accItem) && isset($accItem['id'])) {
-                                                    $selectedAccIds[] = (string)$accItem['id'];
-                                                } elseif (is_scalar($accItem)) {
-                                                    $selectedAccIds[] = (string)$accItem;
-                                                }
-                                            }
-                                        }
+                            <style>
+                                .edit-section-card {
+                                    background: #ffffff;
+                                    border: 1px solid #e2e8f0;
+                                    border-radius: 12px;
+                                    margin-bottom: 22px;
+                                    box-shadow: 0 1px 3px rgba(0,0,0,0.03);
+                                    overflow: hidden;
+                                }
+                                .edit-section-header {
+                                    background: #f8fafc;
+                                    border-bottom: 1px solid #edf2f7;
+                                    padding: 14px 22px;
+                                    display: flex;
+                                    align-items: center;
+                                    justify-content: space-between;
+                                }
+                                .edit-section-title {
+                                    font-size: 13px;
+                                    font-weight: 700;
+                                    text-transform: uppercase;
+                                    letter-spacing: 0.5px;
+                                    color: #334155;
+                                    margin: 0;
+                                    display: flex;
+                                    align-items: center;
+                                    gap: 8px;
+                                }
+                                .edit-section-body {
+                                    padding: 22px 24px;
+                                }
+                                .edit-section-body .form-group {
+                                    margin-bottom: 18px;
+                                }
+                                .edit-section-body .form-group label {
+                                    font-size: 12px;
+                                    font-weight: 600;
+                                    color: #334155;
+                                    margin-bottom: 6px;
+                                    display: block;
+                                }
+                                .edit-section-body .form-control {
+                                    font-size: 13.5px;
+                                    border-radius: 8px;
+                                    border-color: #cbd5e1;
+                                    height: 40px;
+                                    padding: 0.45rem 0.85rem;
+                                    color: #1e293b;
+                                }
+                                .edit-section-body .form-control:focus {
+                                    border-color: #3b82f6;
+                                    box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.12);
+                                }
+                                .edit-section-body textarea.form-control {
+                                    height: auto !important;
+                                }
+                                .edit-section-body .input-group-text {
+                                    font-size: 13px;
+                                    padding: 0.45rem 0.85rem;
+                                    border-radius: 0 8px 8px 0;
+                                    background-color: #f8fafc;
+                                    border-color: #cbd5e1;
+                                }
+                                /* Select Form Control Arrow & Spacing (no collision with text) */
+                                #pills-edit select.form-control {
+                                    -webkit-appearance: none !important;
+                                    -moz-appearance: none !important;
+                                    appearance: none !important;
+                                    background-color: #ffffff !important;
+                                    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 24 24' fill='none' stroke='%2364748b' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='6 9 12 15 18 9'%3E%3C/polyline%3E%3C/svg%3E") !important;
+                                    background-repeat: no-repeat !important;
+                                    background-position: right 14px center !important;
+                                    background-size: 13px 13px !important;
+                                    padding-right: 42px !important;
+                                    cursor: pointer;
+                                    text-overflow: ellipsis;
+                                    white-space: nowrap;
+                                    overflow: hidden;
+                                }
+                                #pills-edit select.form-control:focus {
+                                    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 24 24' fill='none' stroke='%233b82f6' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='6 9 12 15 18 9'%3E%3C/polyline%3E%3C/svg%3E") !important;
+                                }
+                                /* Select2 styling for clean, spacious look */
+                                #pills-edit .select2-container .select2-selection--single {
+                                    height: 40px !important;
+                                    border: 1px solid #cbd5e1 !important;
+                                    border-radius: 8px !important;
+                                    padding: 5px 8px !important;
+                                }
+                                #pills-edit .select2-container--default .select2-selection--single .select2-selection__rendered {
+                                    line-height: 28px !important;
+                                    font-size: 13px !important;
+                                    color: #1e293b !important;
+                                    padding-right: 36px !important;
+                                    padding-left: 4px !important;
+                                }
+                                #pills-edit .select2-container--default .select2-selection--single .select2-selection__arrow {
+                                    height: 38px !important;
+                                    right: 12px !important;
+                                    width: 16px !important;
+                                }
+                                #pills-edit .select2-container .select2-selection--multiple {
+                                    min-height: 40px !important;
+                                    border: 1px solid #cbd5e1 !important;
+                                    border-radius: 8px !important;
+                                    padding: 3px 6px !important;
+                                }
+                                #pills-edit .select2-container--default .select2-selection--multiple .select2-selection__choice {
+                                    border-radius: 6px !important;
+                                    font-size: 12px !important;
+                                    padding: 3px 9px !important;
+                                    margin-top: 4px !important;
+                                    background-color: #ede9fe !important;
+                                    border: 1px solid #ddd6fe !important;
+                                    color: #5b21b6 !important;
+                                }
+                                #pills-edit .select2-container--default .select2-selection--multiple .select2-selection__choice__remove {
+                                    color: #7c3aed !important;
+                                    margin-right: 5px !important;
+                                }
+                                @media (min-width: 992px) {
+                                    .border-right-divider {
+                                        border-right: 1px solid #e2e8f0;
                                     }
-                                    ?>
-                                    <?php if (!empty($accessories_list)): ?>
-                                    <div class="col-md-12 mb-3">
-                                        <div class="form-group">
-                                            <label>Aksesoris Tambahan <small class="text-muted">(Opsional)</small></label>
-                                            <select name="accessories_select[]" id="edit_accessories_select" class="form-control select2" multiple>
-                                                <?php foreach ($accessories_list as $acc): ?>
-                                                    <option value="<?= esc($acc['id']) ?>" 
-                                                            data-nama="<?= esc($acc['nama']) ?>" 
-                                                            data-harga="<?= (int)$acc['harga_sewa'] ?>"
-                                                            <?= in_array((string)$acc['id'], $selectedAccIds) ? 'selected' : '' ?>>
-                                                        <?= esc($acc['nama']) ?> — <?= ((int)$acc['harga_sewa'] > 0) ? ('Rp ' . number_format((int)$acc['harga_sewa'], 0, ',', '.') . ' /hari') : 'Gratis' ?>
-                                                    </option>
-                                                <?php endforeach; ?>
-                                            </select>
-                                            <input type="hidden" name="accessories_json" id="edit_accessories_json" value="<?= esc($rental['accessories'] ?? '[]') ?>">
-                                            <small class="text-muted"><i class="fas fa-info-circle"></i> Harga aksesoris dihitung per hari x lama sewa</small>
+                                }
+                            </style>
+
+                            <input type="hidden" name="extend_days" id="edit_extend_days" value="0">
+
+                            <div class="card-body p-3">
+                                <!-- Card 1: Informasi Penyewa & Status Penugasan -->
+                                <div class="edit-section-card">
+                                    <div class="edit-section-header">
+                                        <h6 class="edit-section-title">
+                                            <i class="fas fa-user-check text-success"></i> Informasi Penyewa & Status Penugasan
+                                        </h6>
+                                        <span class="badge badge-light-success font-weight-bold" style="font-size: 11px;">Pelanggan & PIC</span>
+                                    </div>
+                                    <div class="edit-section-body">
+                                        <!-- Baris 1: Invoice, Tipe Penyewa, Status, Kurir -->
+                                        <div class="row">
+                                            <div class="col-md-3">
+                                                <div class="form-group">
+                                                    <label>Invoice Number</label>
+                                                    <input class="form-control bg-light font-weight-bold" placeholder="Order Number" name="order_number" type="text" readonly value="<?= esc($rental['invoice_number']) ?>" style="font-family: monospace; letter-spacing: 0.5px;">
+                                                </div>
+                                            </div>
+                                            <div class="col-md-3">
+                                                <div class="form-group">
+                                                    <label>Tipe Penyewa <span class="text-danger">*</span></label>
+                                                    <select id="tipe_penyewa_edit" name="jenis_sewa" class="form-control tipe_penyewa_select" required>
+                                                        <option value="pribadi" <?= ($rental['jenis_sewa'] == 'pribadi') ? 'selected' : '' ?>>Pribadi</option>
+                                                        <option value="perusahaan" <?= ($rental['jenis_sewa'] == 'perusahaan') ? 'selected' : '' ?>>Perusahaan</option>
+                                                    </select>
+                                                </div>
+                                            </div>
+                                            <div class="col-md-3">
+                                                <div class="form-group">
+                                                    <label>Status <span class="text-danger">*</span></label>
+                                                    <select class="form-control" name="status">
+                                                        <option value="new" <?= $rental['status'] == 'new' ? 'selected' : '' ?>>New</option>
+                                                        <option value="pending" <?= $rental['status'] == 'pending' ? 'selected' : '' ?>>Pending</option>
+                                                        <option value="active" <?= $rental['status'] == 'active' ? 'selected' : '' ?>>Active</option>
+                                                        <option value="completed" <?= $rental['status'] == 'completed' ? 'selected' : '' ?>>Completed</option>
+                                                        <option value="cancelled" <?= $rental['status'] == 'cancelled' ? 'selected' : '' ?>>Cancelled</option>
+                                                    </select>
+                                                </div>
+                                            </div>
+                                            <div class="col-md-3">
+                                                <div class="form-group">
+                                                    <label>Kurir Bertugas</label>
+                                                    <select class="form-control" name="kurir_id">
+                                                        <option value="">-- Pilih Kurir --</option>
+                                                        <?php 
+                                                        $selected_kurir = !empty($rental['kurir_id']) ? $rental['kurir_id'] : '184';
+                                                        foreach ($couriers_list ?? [] as $kurir): ?>
+                                                            <option value="<?= $kurir['user_id'] ?>" <?= $selected_kurir == $kurir['user_id'] ? 'selected' : '' ?>><?= esc($kurir['name']) ?></option>
+                                                        <?php endforeach; ?>
+                                                    </select>
+                                                </div>
+                                            </div>
+                                        </div>
+
+                                        <!-- Baris 2: Nama, NIK/NPWP, Rak Dokumen -->
+                                        <div class="row">
+                                            <div class="col-md-4">
+                                                <div class="form-group">
+                                                    <label id="lbl_edit_nama">
+                                                        <?= $rental['jenis_sewa'] === 'pribadi' ? 'Nama Pelanggan' : 'Nama Perusahaan' ?> <span class="text-danger">*</span>
+                                                    </label>
+                                                    <input
+                                                        class="form-control"
+                                                        name="<?= $rental['jenis_sewa'] === 'pribadi' ? 'nama_pribadi' : 'nama_perusahaan' ?>"
+                                                        id="edit_nama_input"
+                                                        type="text"
+                                                        style="text-transform: uppercase;"
+                                                        value="<?= esc($rental['jenis_sewa'] === 'pribadi' ? $rental['nama_pribadi'] : $rental['nama_perusahaan']) ?>"
+                                                        required>
+                                                </div>
+                                            </div>
+                                            <div class="col-md-4">
+                                                <div class="form-group">
+                                                    <label id="lbl_edit_identitas">
+                                                        <?= $rental['jenis_sewa'] === 'pribadi' ? 'NIK Pelanggan' : 'NPWP Perusahaan' ?> <span class="text-danger">*</span>
+                                                    </label>
+                                                    <input
+                                                        class="form-control"
+                                                        name="<?= $rental['jenis_sewa'] === 'pribadi' ? 'nik_pribadi' : 'npwp' ?>"
+                                                        id="edit_identitas_input"
+                                                        type="text"
+                                                        value="<?= esc($rental['jenis_sewa'] === 'pribadi' ? $rental['nik_pribadi'] : $rental['npwp']) ?>"
+                                                        <?= $rental['jenis_sewa'] === 'pribadi'
+                                                            ? 'maxlength="16" inputmode="numeric" pattern="\\d*" oninput="this.value = this.value.replace(/\\D/g, \'\').slice(0, 16);" placeholder="Masukkan 16 digit NIK"'
+                                                            : 'placeholder="Masukkan NPWP perusahaan"' ?>
+                                                        required>
+                                                </div>
+                                            </div>
+                                            <div class="col-md-4">
+                                                <div class="form-group">
+                                                    <label>Rak Dokumen</label>
+                                                    <select class="form-control" name="rak">
+                                                        <option value="0">-- Pilih Rak --</option>
+                                                        <?php foreach ($all_raks as $rk): ?>
+                                                            <option value="<?= $rk['rak_id'] ?>" <?= ((int)($rental['rak'] ?? 0) === (int)$rk['rak_id']) ? 'selected' : '' ?>>
+                                                                <?= esc($rk['nama_rak']) ?> (<?= esc(ucfirst($rk['warna'])) ?>)
+                                                            </option>
+                                                        <?php endforeach; ?>
+                                                    </select>
+                                                </div>
+                                            </div>
+                                        </div>
+
+                                        <!-- Baris 3: WhatsApp, Kontak Darurat, Jaminan -->
+                                        <div class="row">
+                                            <div class="col-md-4">
+                                                <div class="form-group mb-0">
+                                                    <label>WhatsApp Number <span class="text-danger">*</span></label>
+                                                    <input class="form-control" placeholder="08xxxxxxxxxx" name="whatsapp" id="edit_whatsapp" type="text" value="<?= esc($rental['whatsapp']) ?>" required>
+                                                </div>
+                                            </div>
+                                            <div class="col-md-4">
+                                                <div class="form-group mb-0">
+                                                    <label>Nomor Darurat (Keluarga) <span class="text-danger">*</span></label>
+                                                    <input class="form-control" placeholder="08xxxxxxxxxx" name="emergency_contact_number" id="edit_emergency_contact_number" type="text" value="<?= esc($rental['emergency_contact_number'] ?? '') ?>" required>
+                                                </div>
+                                            </div>
+                                            <div class="col-md-4">
+                                                <div class="form-group mb-0">
+                                                    <label>Jaminan Diserahkan</label>
+                                                    <select id="jaminan_edit_select" name="jaminan_pribadi[]" class="form-control select2 jaminan-select" multiple>
+                                                    </select>
+                                                </div>
+                                            </div>
                                         </div>
                                     </div>
-                                    <?php endif; ?>
+                                </div>
 
-                                    <!-- Preview Total -->
-                                    <div class="col-md-12">
-                                        <div id="edit_total_preview" style="background:#f0fdf4;border:1px solid #86efac;border-radius:8px;padding:10px 16px;margin-bottom:10px;display:none;">
-                                            <span style="font-size:11px;color:#64748b;">Estimasi Total: </span>
-                                            <strong id="edit_total_text" style="color:#16a34a;font-size:15px;"></strong>
-                                        </div>
+                                <!-- Card 2: Detail Unit Laptop & Paket Sewa -->
+                                <div class="edit-section-card">
+                                    <div class="edit-section-header">
+                                        <h6 class="edit-section-title">
+                                            <i class="fas fa-laptop text-primary"></i> Detail Unit Laptop & Paket Sewa
+                                        </h6>
+                                        <span class="badge badge-light-primary font-weight-bold" style="font-size: 11px;">Spesifikasi & Durasi</span>
                                     </div>
+                                    <div class="edit-section-body">
+                                        <!-- Baris 1: Barcode Unit & Pilih Model Laptop -->
+                                        <div class="row">
+                                            <div class="col-md-5">
+                                                <div class="form-group">
+                                                    <label>Barcode Laptop <small class="text-muted">(Scan/Pilih Barcode Unit)</small></label>
+                                                    <select name="barcode" id="edit_barcode_select" class="form-control select2">
+                                                        <option value="">-- Tanpa Barcode --</option>
+                                                        <?php
+                                                        $db = \Config\Database::connect();
+                                                        $units = $db->table('ci_laptop_units u')
+                                                            ->select('u.barcode, u.serial_number, p.nama_laptop, p.kode_laptop')
+                                                            ->join('mas_laptop p', 'u.laptop_id = p.id', 'left')
+                                                            ->orderBy('u.barcode', 'ASC')
+                                                            ->get()->getResultArray();
+                                                        foreach ($units as $unit):
+                                                            $displayText = $unit['barcode'] . ' - ' . $unit['nama_laptop'] . ' (' . ($unit['serial_number'] ?? '-') . ')';
+                                                        ?>
+                                                            <option value="<?= esc($unit['barcode']) ?>" 
+                                                                    data-laptop-code="<?= esc($unit['kode_laptop']) ?>"
+                                                                    <?= ($rental['barcode'] ?? '') === $unit['barcode'] ? 'selected' : '' ?>>
+                                                                <?= esc($displayText) ?>
+                                                            </option>
+                                                        <?php endforeach; ?>
+                                                    </select>
+                                                </div>
+                                            </div>
+                                            <div class="col-md-7">
+                                                <div class="form-group">
+                                                    <label>Pilih Model Laptop <span class="text-danger">*</span></label>
+                                                    <select name="kode_laptop" class="form-control item-select" required>
+                                                        <?php
+                                                        $edit_laptops = $db->table('mas_laptop')->orderBy('id', 'ASC')->get()->getResultArray();
+                                                        foreach ($edit_laptops as $laptop):
+                                                        ?>
+                                                            <option
+                                                                value="<?= esc($laptop['kode_laptop']) ?>"
+                                                                data-product-id="<?= esc($laptop['id']) ?>"
+                                                                <?= ($rental['laptop_id'] == $laptop['kode_laptop']) ? 'selected' : '' ?>>
+                                                                <?= esc($laptop['nama_laptop']) ?>
+                                                                (Proc: <?= esc($laptop['procesor'] ?? '-') ?> | RAM: <?= esc($laptop['ram'] ?? '-') ?> | Storage: <?= esc($laptop['hardisk'] ?? '-') ?>)
+                                                            </option>
+                                                        <?php endforeach; ?>
+                                                    </select>
+                                                </div>
+                                            </div>
+                                        </div>
 
-                                    <script>
-                                        function fetchEditUnitPrice(days, kode_laptop, callback) {
-                                            fetch(`<?= site_url('erp/rentals/getPriceByDuration') ?>?days=${days}&kode_laptop=${encodeURIComponent(kode_laptop)}`)
-                                                .then(r => r.json())
-                                                .then(d => callback(d.status === 'success' ? d.price_per_unit : 0))
-                                                .catch(() => callback(0));
-                                        }
+                                        <!-- Baris 2: Qty, Lama Sewa, Mulai Sewa, Selesai Sewa -->
+                                        <div class="row">
+                                            <div class="col-md-2">
+                                                <div class="form-group">
+                                                    <label>Quantity <span class="text-danger">*</span></label>
+                                                    <input type="number" name="total_laptop" class="form-control" value="<?= esc($rental['total_laptop']) ?>" min="1" required oninput="calcEditTotal()">
+                                                </div>
+                                            </div>
+                                            <div class="col-md-2">
+                                                <div class="form-group">
+                                                    <label>Lama (Hari) <span class="text-danger">*</span></label>
+                                                    <input type="number" name="lama_sewa_edit" id="lama_sewa_edit" class="form-control" value="<?= esc($totalHari ?? $rental['lama_sewa'] ?? '') ?>" min="1" required oninput="syncDueDateFromLama()">
+                                                </div>
+                                            </div>
+                                            <div class="col-md-4">
+                                                <div class="form-group">
+                                                    <label>Mulai Sewa <span class="text-danger">*</span></label>
+                                                    <div class="input-group">
+                                                        <input class="form-control date" placeholder="Mulai Sewa" name="invoice_date" type="text" value="<?= esc($rental['invoice_date']) ?>" data-dtp="dtp_invoice_date" oninput="syncDueDateFromLama()">
+                                                        <div class="input-group-append"><span class="input-group-text"><i class="fas fa-calendar-alt"></i></span></div>
+                                                    </div>
+                                                </div>
+                                            </div>
+                                            <div class="col-md-4">
+                                                <div class="form-group">
+                                                    <label>Tanggal Selesai <span class="text-danger">*</span></label>
+                                                    <div class="input-group">
+                                                        <input class="form-control date" placeholder="Tanggal Selesai" name="invoice_due_date" type="text" value="<?= esc($rental['invoice_due_date']) ?>" data-dtp="dtp_due_date">
+                                                        <div class="input-group-append"><span class="input-group-text"><i class="fas fa-calendar-alt"></i></span></div>
+                                                    </div>
+                                                </div>
+                                            </div>
+                                        </div>
 
-                                        function updateEditPrice() {
-                                            var days = parseInt(document.getElementById('lama_sewa_edit').value) || 0;
-                                            var laptopSelect = document.querySelector('select[name="kode_laptop"]');
-                                            var kode_laptop = laptopSelect ? laptopSelect.value : '';
-                                            
-                                            if (days > 0 && kode_laptop) {
-                                                fetchEditUnitPrice(days, kode_laptop, function(price) {
-                                                    if (price > 0) {
-                                                        document.getElementById('edit_harga_per_hari').value = price.toLocaleString('id-ID');
+                                        <!-- Baris 3: Harga Per Hari, Biaya Ongkir, Aksesoris Tambahan -->
+                                        <div class="row">
+                                            <div class="col-md-3">
+                                                <div class="form-group">
+                                                    <label>Harga Sewa / Hari (Rp) <span class="text-danger">*</span></label>
+                                                    <input type="text" name="harga_per_hari" id="edit_harga_per_hari" class="form-control" value="<?= number_format((float)($unitPrice ?? 0), 0, ',', '.') ?>" required>
+                                                </div>
+                                            </div>
+                                            <div class="col-md-3">
+                                                <div class="form-group">
+                                                    <label>Biaya Ongkir (Rp)</label>
+                                                    <?php
+                                                    $ongkirList = $db->table('ci_erp_constants')->where('type', 'biaya_kirim')->orderBy('category_name', 'ASC')->get()->getResultArray();
+                                                    ?>
+                                                    <select name="biaya_kirim" id="edit_biaya_kirim" class="form-control" onchange="calcEditTotal();document.getElementById('edit_tipe_pengiriman').value=this.options[this.selectedIndex].getAttribute('data-loc')">
+                                                        <option value="0" data-loc="">-- Tanpa Ongkir --</option>
+                                                        <?php foreach ($ongkirList as $ok): ?>
+                                                            <option value="<?= (int)$ok['field_one'] ?>" data-loc="<?= esc($ok['category_name']) ?>"
+                                                                <?= ((int)($rental['biaya_kirim'] ?? 0) == (int)$ok['field_one']) ? 'selected' : '' ?>>
+                                                                <?= esc($ok['category_name']) ?> — Rp <?= number_format((int)$ok['field_one'], 0, ',', '.') ?>
+                                                            </option>
+                                                        <?php endforeach; ?>
+                                                    </select>
+                                                    <input type="hidden" name="tipe_pengiriman" id="edit_tipe_pengiriman" value="<?= esc($rental['tipe_pengiriman'] ?? '') ?>">
+                                                </div>
+                                            </div>
+                                            <div class="col-md-6">
+                                                <?php
+                                                $accessories_list = [];
+                                                try {
+                                                    if ($db->tableExists('ci_rental_accessories')) {
+                                                        $accessories_list = $db->table('ci_rental_accessories')
+                                                            ->where('is_published', 1)
+                                                            ->orderBy('nama', 'ASC')
+                                                            ->get()->getResultArray();
                                                     }
-                                                    calcEditTotal();
-                                                });
-                                            } else {
-                                                calcEditTotal();
-                                            }
-                                        }
+                                                } catch (\Throwable $e) {}
 
-                                        function syncDueDateFromLama() {
-                                            var days = parseInt(document.getElementById('lama_sewa_edit').value) || 0;
-                                            var startVal = document.querySelector('#pills-edit input[name="invoice_date"]').value;
-                                            if (days > 0 && startVal) {
-                                                var d = new Date(startVal);
-                                                d.setDate(d.getDate() + days);
-                                                document.querySelector('#pills-edit input[name="invoice_due_date"]').value = d.toISOString().split('T')[0];
-                                            }
-                                            updateEditPrice();
-                                        }
-
-                                        function calcEditTotal() {
-                                            var days = parseInt(document.getElementById('lama_sewa_edit').value) || 0;
-                                            var harga = parseInt(String(document.getElementById('edit_harga_per_hari').value).replace(/\D/g, '')) || 0;
-                                            var qty = parseInt(document.querySelector('#pills-edit input[name="total_laptop"]').value) || 1;
-                                            var ongkir = parseInt(document.getElementById('edit_biaya_kirim').value) || 0;
-                                            
-                                            // Accessories cost
-                                            var accTotal = 0;
-                                            var accSelect = document.getElementById('edit_accessories_select');
-                                            if (accSelect && days > 0) {
-                                                Array.from(accSelect.selectedOptions).forEach(function(opt) {
-                                                    accTotal += parseInt(opt.getAttribute('data-harga') || '0');
-                                                });
-                                                accTotal *= days;
-                                            }
-
-                                            var total = (harga * days * qty) + ongkir + accTotal;
-                                            var prev = document.getElementById('edit_total_preview');
-                                            var txt = document.getElementById('edit_total_text');
-                                            if (total > 0) {
-                                                prev.style.display = 'block';
-                                                txt.textContent = 'Rp ' + total.toLocaleString('id-ID');
-                                            }
-                                        }
-
-                                        $(document).ready(function() {
-                                            $('select[name="kode_laptop"]').on('change', function() {
-                                                updateEditPrice();
-                                            });
-
-                                            $('#edit_harga_per_hari').on('input keyup paste', function() {
-                                                var raw = String(this.value).replace(/\D/g, '');
-                                                if (raw !== '') {
-                                                    var num = parseInt(raw, 10);
-                                                    this.value = isNaN(num) ? '' : num.toLocaleString('id-ID');
-                                                } else {
-                                                    this.value = '';
-                                                }
-                                                calcEditTotal();
-                                            });
-
-                                            $('#update_rental_form').on('submit', function() {
-                                                var el = document.getElementById('edit_harga_per_hari');
-                                                if (el) {
-                                                    el.value = String(el.value).replace(/\D/g, '');
-                                                }
-                                            });
-
-                                            if ($('#edit_barcode_select').length) {
-                                                if (!$('#edit_barcode_select').hasClass('select2-hidden-accessible')) {
-                                                    $('#edit_barcode_select').select2({
-                                                        placeholder: 'Cari atau Scan Barcode...',
-                                                        width: '100%',
-                                                        allowClear: true
-                                                    });
-                                                }
-                                                // Handle barcode dropdown change
-                                                $('#edit_barcode_select').on('change', function() {
-                                                    var laptopCode = $(this).find(':selected').data('laptop-code');
-                                                    if (laptopCode) {
-                                                        var laptopSelect = $('select[name="kode_laptop"]');
-                                                        if (laptopSelect.length) {
-                                                            laptopSelect.val(laptopCode).trigger('change');
+                                                $selectedAccIds = [];
+                                                if (!empty($rental['accessories'])) {
+                                                    $selectedAccArr = json_decode($rental['accessories'], true);
+                                                    if (is_array($selectedAccArr)) {
+                                                        foreach ($selectedAccArr as $accItem) {
+                                                            if (is_array($accItem) && isset($accItem['id'])) {
+                                                                $selectedAccIds[] = (string)$accItem['id'];
+                                                            } elseif (is_scalar($accItem)) {
+                                                                $selectedAccIds[] = (string)$accItem;
+                                                            }
                                                         }
                                                     }
-                                                });
-                                            }
-
-                                            if ($('#edit_accessories_select').length) {
-                                                if (!$('#edit_accessories_select').hasClass('select2-hidden-accessible')) {
-                                                    $('#edit_accessories_select').select2({
-                                                        placeholder: 'Pilih aksesoris (bisa pilih lebih dari 1)',
-                                                        width: '100%',
-                                                        allowClear: true
-                                                    });
                                                 }
+                                                ?>
+                                                <div class="form-group">
+                                                    <label>Aksesoris Tambahan <small class="text-muted">(Opsional)</small></label>
+                                                    <select name="accessories_select[]" id="edit_accessories_select" class="form-control select2" multiple>
+                                                        <?php foreach ($accessories_list as $acc): ?>
+                                                            <option value="<?= esc($acc['id']) ?>" 
+                                                                    data-nama="<?= esc($acc['nama']) ?>" 
+                                                                    data-harga="<?= (int)$acc['harga_sewa'] ?>"
+                                                                    <?= in_array((string)$acc['id'], $selectedAccIds) ? 'selected' : '' ?>>
+                                                                <?= esc($acc['nama']) ?> — <?= ((int)$acc['harga_sewa'] > 0) ? ('Rp ' . number_format((int)$acc['harga_sewa'], 0, ',', '.') . ' /hari') : 'Gratis' ?>
+                                                            </option>
+                                                        <?php endforeach; ?>
+                                                    </select>
+                                                    <input type="hidden" name="accessories_json" id="edit_accessories_json" value="<?= esc($rental['accessories'] ?? '[]') ?>">
+                                                </div>
+                                            </div>
+                                        </div>
 
-                                                function updateEditAccessoriesJson() {
-                                                    var selected = [];
-                                                    $('#edit_accessories_select option:selected').each(function() {
-                                                        selected.push({
-                                                            id:    $(this).val(),
-                                                            nama:  $(this).data('nama') || $(this).text().split(' —')[0].trim(),
-                                                            harga: parseInt($(this).data('harga') || 0)
-                                                        });
-                                                    });
-                                                    $('#edit_accessories_json').val(JSON.stringify(selected));
-                                                    calcEditTotal();
-                                                }
-
-                                                $('#edit_accessories_select').on('change', updateEditAccessoriesJson);
-                                                updateEditAccessoriesJson();
-                                            } else {
-                                                calcEditTotal();
-                                            }
-                                        });
-                                    </script>
-
-                                    <!-- Contact Information -->
-
-                                    <div class="col-md-6">
-                                        <div class="form-group">
-                                            <label for="edit_whatsapp">WhatsApp Number <span class="text-danger">*</span></label>
-                                            <input class="form-control" placeholder="WhatsApp Number" name="whatsapp" id="edit_whatsapp" type="text" value="<?= esc($rental['whatsapp']) ?>" required>
+                                        <!-- Preview Total Box -->
+                                        <div id="edit_total_preview" class="p-3 rounded mt-2" style="background:#f0fdf4; border:1px solid #86efac; display:none;">
+                                            <div class="d-flex justify-content-between align-items-center">
+                                                <span style="font-size:13px; color:#15803d; font-weight:600;"><i class="fas fa-coins mr-1"></i> Estimasi Total Pembayaran:</span>
+                                                <strong id="edit_total_text" style="color:#16a34a; font-size:18px;"></strong>
+                                            </div>
                                         </div>
                                     </div>
+                                </div>
 
-                                    <div class="col-md-6">
-                                        <div class="form-group">
-                                            <label for="edit_emergency_contact_number">Nomor Keluarga (Darurat) <span class="text-danger">*</span></label>
-                                            <input class="form-control" placeholder="Nomor Keluarga (Darurat)" name="emergency_contact_number" id="edit_emergency_contact_number" type="text" value="<?= esc($rental['emergency_contact_number'] ?? '') ?>" required>
+                                <!-- Card 3: Alamat Wilayah & Catatan Sewa -->
+                                <div class="edit-section-card">
+                                    <div class="edit-section-header">
+                                        <h6 class="edit-section-title">
+                                            <i class="fas fa-map-marker-alt text-danger"></i> Alamat Wilayah & Catatan Sewa
+                                        </h6>
+                                        <button type="button" class="btn btn-xs btn-outline-secondary py-1 px-3" style="font-size: 11.5px; border-radius: 6px;" onclick="copyKtpToCurrent()" title="Salin wilayah dari KTP ke Domisili">
+                                            <i class="fas fa-copy mr-1 text-primary"></i> Samakan Domisili dengan KTP
+                                        </button>
+                                    </div>
+                                    <div class="edit-section-body">
+                                        <div class="row">
+                                            <!-- Sub-kolom 1: Alamat KTP -->
+                                            <div class="col-lg-4 pr-lg-3 border-right-divider">
+                                                <div class="d-flex align-items-center mb-3 pb-2 border-bottom" style="min-height: 32px;">
+                                                    <span class="badge badge-light-primary mr-2" style="font-size: 10px; font-weight: 700;">KTP</span>
+                                                    <span class="font-weight-bold text-nowrap" style="font-size: 13px; color: #1e293b;">Wilayah KTP</span>
+                                                </div>
+                                                <div class="form-group">
+                                                    <label>Provinsi</label>
+                                                    <select name="province_ktp_id" id="province_ktp" class="form-control">
+                                                        <option value="">Pilih Provinsi</option>
+                                                    </select>
+                                                    <input type="hidden" name="province_ktp_name" id="province_ktp_name" value="<?= esc($rental['provinsi_ktp'] ?? '') ?>">
+                                                </div>
+                                                <div class="form-group">
+                                                    <label>Kabupaten / Kota</label>
+                                                    <select name="regency_ktp_id" id="regency_ktp" class="form-control">
+                                                        <option value="">Pilih Kabupaten</option>
+                                                    </select>
+                                                    <input type="hidden" name="regency_ktp_name" id="regency_ktp_name" value="<?= esc($rental['kabupaten_ktp'] ?? '') ?>">
+                                                </div>
+                                                <div class="form-group">
+                                                    <label>Kecamatan</label>
+                                                    <select name="district_ktp_id" id="district_ktp" class="form-control">
+                                                        <option value="">Pilih Kecamatan</option>
+                                                    </select>
+                                                    <input type="hidden" name="district_ktp_name" id="district_ktp_name" value="<?= esc($rental['kecamatan_ktp'] ?? '') ?>">
+                                                </div>
+                                                <div class="form-group mb-0">
+                                                    <label>Desa / Kelurahan</label>
+                                                    <select name="village_ktp_id" id="village_ktp" class="form-control">
+                                                        <option value="">Pilih Desa</option>
+                                                    </select>
+                                                    <input type="hidden" name="village_ktp_name" id="village_ktp_name" value="<?= esc($rental['desa_ktp'] ?? '') ?>">
+                                                </div>
+                                            </div>
+
+                                            <!-- Sub-kolom 2: Alamat Domisili -->
+                                            <div class="col-lg-4 px-lg-3 border-right-divider">
+                                                <div class="d-flex align-items-center mb-3 pb-2 border-bottom" style="min-height: 32px;">
+                                                    <span class="badge badge-light-info mr-2" style="font-size: 10px; font-weight: 700;">DOMISILI</span>
+                                                    <span class="font-weight-bold text-nowrap" style="font-size: 13px; color: #1e293b;">Wilayah Domisili</span>
+                                                </div>
+                                                <div class="form-group">
+                                                    <label>Provinsi</label>
+                                                    <select name="province_current_id" id="province_current" class="form-control">
+                                                        <option value="">Pilih Provinsi</option>
+                                                    </select>
+                                                    <input type="hidden" name="province_current_name" id="province_current_name" value="<?= esc($rental['provinsi_current'] ?? '') ?>">
+                                                </div>
+                                                <div class="form-group">
+                                                    <label>Kabupaten / Kota</label>
+                                                    <select name="regency_current_id" id="regency_current" class="form-control">
+                                                        <option value="">Pilih Kabupaten</option>
+                                                    </select>
+                                                    <input type="hidden" name="regency_current_name" id="regency_current_name" value="<?= esc($rental['kabupaten_current'] ?? '') ?>">
+                                                </div>
+                                                <div class="form-group">
+                                                    <label>Kecamatan</label>
+                                                    <select name="district_current_id" id="district_current" class="form-control">
+                                                        <option value="">Pilih Kecamatan</option>
+                                                    </select>
+                                                    <input type="hidden" name="district_current_name" id="district_current_name" value="<?= esc($rental['kecamatan_current'] ?? '') ?>">
+                                                </div>
+                                                <div class="form-group mb-0">
+                                                    <label>Desa / Kelurahan</label>
+                                                    <select name="village_current_id" id="village_current" class="form-control">
+                                                        <option value="">Pilih Desa</option>
+                                                    </select>
+                                                    <input type="hidden" name="village_current_name" id="village_current_name" value="<?= esc($rental['desa_current'] ?? '') ?>">
+                                                </div>
+                                            </div>
+
+                                            <!-- Sub-kolom 3: Catatan Sewa -->
+                                            <div class="col-lg-4 pl-lg-3">
+                                                <div class="d-flex align-items-center mb-3 pb-2 border-bottom" style="min-height: 32px;">
+                                                    <span class="badge badge-light-secondary mr-2" style="font-size: 10px; font-weight: 700;">NOTES</span>
+                                                    <span class="font-weight-bold text-nowrap" style="font-size: 13px; color: #1e293b;">Catatan Tambahan</span>
+                                                </div>
+                                                <div class="form-group mb-0">
+                                                    <label>Catatan / Instruksi Khusus</label>
+                                                    <textarea class="form-control" placeholder="Tuliskan catatan khusus terkait sewa, kondisi unit, atau instruksi..." name="notes" id="edit_rental_notes" rows="9" style="resize: vertical; line-height: 1.6; font-size: 13px;"><?= esc($rental['notes']) ?></textarea>
+                                                </div>
+                                            </div>
                                         </div>
                                     </div>
+                                </div>
 
-                                    <div class="col-md-4">
-                                        <div class="form-group">
-                                            <label for="status">Status <span class="text-danger">*</span></label>
-                                            <select class="form-control" name="status">
-                                                <option value="new" <?= $rental['status'] == 'new' ? 'selected' : '' ?>>New</option>
-                                                <option value="pending" <?= $rental['status'] == 'pending' ? 'selected' : '' ?>>Pending</option>
-                                                <option value="active" <?= $rental['status'] == 'active' ? 'selected' : '' ?>>Active</option>
-                                                <option value="completed" <?= $rental['status'] == 'completed' ? 'selected' : '' ?>>Completed</option>
-                                                <option value="cancelled" <?= $rental['status'] == 'cancelled' ? 'selected' : '' ?>>Cancelled</option>
-                                            </select>
-                                        </div>
-                                    </div>
-
-                                    <div class="col-md-4">
-                                        <div class="form-group">
-                                            <label for="kurir_id">Kurir</label>
-                                            <select class="form-control" name="kurir_id">
-                                                <option value="">-- Pilih Kurir --</option>
-                                                <?php 
-                                                $selected_kurir = !empty($rental['kurir_id']) ? $rental['kurir_id'] : '184';
-                                                foreach ($couriers_list ?? [] as $kurir): ?>
-                                                    <option value="<?= $kurir['user_id'] ?>" <?= $selected_kurir == $kurir['user_id'] ? 'selected' : '' ?>><?= esc($kurir['name']) ?></option>
-                                                <?php endforeach; ?>
-                                            </select>
-                                        </div>
-                                    </div>
-
-                                    <div class="col-md-4">
-                                        <div class="form-group">
-                                            <label for="rak">Rak Dokumen</label>
-                                            <select class="form-control" name="rak">
-                                                <option value="0">-- Pilih Rak Dokumen --</option>
-                                                <?php foreach ($all_raks as $rk): ?>
-                                                    <option value="<?= $rk['rak_id'] ?>" <?= ((int)($rental['rak'] ?? 0) === (int)$rk['rak_id']) ? 'selected' : '' ?>>
-                                                        <?= esc($rk['nama_rak']) ?> (<?= esc(ucfirst($rk['warna'])) ?>)
-                                                    </option>
-                                                <?php endforeach; ?>
-                                            </select>
-                                        </div>
-                                    </div>
-
-
-                                    <!-- KTP Address -->
-
-                                    <!-- Alamat KTP -->
-                                    <div class="col-12">
-                                        <h5>Alamat KTP</h5>
-                                    </div>
-
-                                    <div class="col-md-6">
-                                        <div class="form-group">
-                                            <label>Provinsi</label>
-                                            <select name="province_ktp_id" id="province_ktp" class="form-control">
-                                                <option value="">Pilih Provinsi</option>
-
-                                            </select>
-                                            <input type="hidden" name="province_ktp_name" id="province_ktp_name" value="<?= esc($rental['provinsi_ktp'] ?? '') ?>">
-                                        </div>
-                                    </div>
-
-                                    <div class="col-md-6">
-                                        <div class="form-group">
-                                            <label>Kabupaten / Kota</label>
-                                            <select name="regency_ktp_id" id="regency_ktp" class="form-control">
-                                                <option value="">Pilih Kabupaten</option>
-
-                                            </select>
-                                            <input type="hidden" name="regency_ktp_name" id="regency_ktp_name" value="<?= esc($rental['kabupaten_ktp'] ?? '') ?>">
-                                        </div>
-                                    </div>
-
-                                    <div class="col-md-6">
-                                        <div class="form-group">
-                                            <label>Kecamatan</label>
-                                            <select name="district_ktp_id" id="district_ktp" class="form-control">
-                                                <option value="">Pilih Kecamatan</option>
-
-                                            </select>
-                                            <input type="hidden" name="district_ktp_name" id="district_ktp_name" value="<?= esc($rental['kecamatan_ktp'] ?? '') ?>">
-                                        </div>
-                                    </div>
-
-                                    <div class="col-md-6">
-                                        <div class="form-group">
-                                            <label>Desa / Kelurahan</label>
-                                            <select name="village_ktp_id" id="village_ktp" class="form-control">
-                                                <option value="">Pilih Desa</option>
-
-                                            </select>
-                                            <input type="hidden" name="village_ktp_name" id="village_ktp_name" value="<?= esc($rental['desa_ktp'] ?? '') ?>">
-                                        </div>
-                                    </div>
-
-
-                                    <!-- Alamat Domisili Saat Ini -->
-                                    <div class="col-12">
-                                        <h5>Alamat Domisili Saat Ini</h5>
-                                    </div>
-
-                                    <div class="col-md-6">
-                                        <div class="form-group">
-                                            <label>Provinsi</label>
-                                            <select name="province_current_id" id="province_current" class="form-control">
-                                                <option value="">Pilih Provinsi</option>
-
-                                            </select>
-                                            <input type="hidden" name="province_current_name" id="province_current_name" value="<?= esc($rental['provinsi_current'] ?? '') ?>">
-                                        </div>
-                                    </div>
-
-                                    <div class="col-md-6">
-                                        <div class="form-group">
-                                            <label>Kabupaten / Kota</label>
-                                            <select name="regency_current_id" id="regency_current" class="form-control">
-                                                <option value="">Pilih Kabupaten</option>
-
-                                            </select>
-                                            <input type="hidden" name="regency_current_name" id="regency_current_name" value="<?= esc($rental['kabupaten_current'] ?? '') ?>">
-                                        </div>
-                                    </div>
-
-                                    <div class="col-md-6">
-                                        <div class="form-group">
-                                            <label>Kecamatan</label>
-                                            <select name="district_current_id" id="district_current" class="form-control">
-                                                <option value="">Pilih Kecamatan</option>
-
-                                            </select>
-                                            <input type="hidden" name="district_current_name" id="district_current_name" value="<?= esc($rental['kecamatan_current'] ?? '') ?>">
-                                        </div>
-                                    </div>
-
-                                    <div class="col-md-6">
-                                        <div class="form-group">
-                                            <label>Desa / Kelurahan</label>
-                                            <select name="village_current_id" id="village_current" class="form-control">
-                                                <option value="">Pilih Desa</option>
-                                            </select>
-                                            <input type="hidden" name="village_current_name" id="village_current_name" value="<?= esc($rental['desa_current'] ?? '') ?>">
-                                        </div>
-                                    </div>
-
-                                    <div class="col-md-6">
-                                        <div class="form-group">
-                                            <label>Tipe Penyewa <span class="text-danger">*</span></label>
-                                            <select id="tipe_penyewa_edit" name="jenis_sewa" class="form-control tipe_penyewa_select" required>
-                                                <option value="pribadi" <?= ($rental['jenis_sewa'] == 'pribadi') ? 'selected' : '' ?>>Pribadi</option>
-                                                <option value="perusahaan" <?= ($rental['jenis_sewa'] == 'perusahaan') ? 'selected' : '' ?>>Perusahaan</option>
-                                            </select>
-                                        </div>
-                                    </div>
-
-                                    <div class="col-md-6">
-                                        <div class="form-group jaminan-group">
-                                            <label>Jaminan</label>
-                                            <select id="jaminan_edit_select" name="jaminan_pribadi[]" class="form-control select2 jaminan-select" multiple>
-                                            </select>
-                                        </div>
-                                    </div>
-                                    <script>
-                                        $(document).ready(function() {
-                                            var jaminanData = {
-                                                pribadi: [
-                                                    <?php foreach ($jaminan_pribadi as $j): ?> {
-                                                            id: '<?= $j['constants_id'] ?>',
-                                                            text: '<?= addslashes($j['category_name']) ?>'
-                                                        },
-                                                    <?php endforeach; ?>
-                                                ],
-                                                perusahaan: [
-                                                    <?php foreach ($jaminan_perusahaan as $j): ?> {
-                                                            id: '<?= $j['constants_id'] ?>',
-                                                            text: '<?= addslashes($j['category_name']) ?>'
-                                                        },
-                                                    <?php endforeach; ?>
-                                                ]
-                                            };
-                                            var savedIds = <?= json_encode(array_map('strval', $selectedJaminanIds ?? [])) ?>;
-                                            var savedTipe = '<?= $rental['jenis_sewa'] ?>';
-
-                                            function reloadJaminan(tipe, preselect) {
-                                                var $sel = $('#jaminan_edit_select');
-                                                $sel.empty();
-                                                var options = jaminanData[tipe] || [];
-                                                var depositId = null;
-                                                options.forEach(function(o) {
-                                                    $sel.append(new Option(o.text, o.id, false, false));
-                                                    if (o.text.toUpperCase().indexOf('DEPOSIT') !== -1) {
-                                                        depositId = String(o.id);
-                                                    }
-                                                });
-                                                $sel.attr('name', tipe === 'pribadi' ? 'jaminan_pribadi[]' : 'jaminan_perusahaan[]');
-                                                if (preselect && preselect.length) {
-                                                    var mappedPreselect = preselect.map(function(val) {
-                                                        var matched = options.find(function(opt) {
-                                                            return String(opt.id) === String(val) || 
-                                                                   String(opt.text).trim().toLowerCase() === String(val).trim().toLowerCase();
-                                                        });
-                                                        return matched ? String(matched.id) : null;
-                                                    }).filter(Boolean);
-                                                    if (tipe === 'pribadi' && depositId && mappedPreselect.indexOf(depositId) === -1) {
-                                                        mappedPreselect.push(depositId);
-                                                    }
-                                                    $sel.val(mappedPreselect);
-                                                } else if (tipe === 'pribadi' && depositId) {
-                                                    $sel.val([depositId]);
-                                                }
-                                                $sel.trigger('change');
-
-                                                $sel.off('select2:unselecting');
-                                                if (tipe === 'pribadi' && depositId) {
-                                                    $sel.on('select2:unselecting', function(e) {
-                                                        if (String(e.params.args.data.id) === depositId) {
-                                                            e.preventDefault();
-                                                            return false;
-                                                        }
-                                                    });
-                                                }
-                                            }
-
-                                            // Init select2
-                                            $('#jaminan_edit_select').select2({
-                                                placeholder: 'Pilih jaminan',
-                                                width: '100%'
-                                            });
-
-                                            // Load awal dengan data tersimpan
-                                            reloadJaminan(savedTipe, savedIds);
-
-                                            // Ketika tipe penyewa berubah, reload options (tanpa preselect)
-                                            $('#tipe_penyewa_edit').on('change', function() {
-                                                reloadJaminan($(this).val(), []);
-                                            });
-                                        });
-                                    </script>
-
-
-
-
-                                    <!-- Notes -->
-                                    <div class="col-md-12">
-                                        <div class="form-group">
-                                            <label for="notes">Notes</label>
-                                            <textarea class="form-control" placeholder="Notes" name="notes" cols="30" rows="3"><?= esc($rental['notes']) ?></textarea>
-                                        </div>
+                                <!-- Action Buttons Footer -->
+                                <div class="d-flex justify-content-between align-items-center mt-3 pt-3 border-top">
+                                    <span class="text-muted small">
+                                        <i class="fas fa-info-circle text-primary mr-1"></i> Perubahan data akan langsung diperbarui di sistem setelah disimpan.
+                                    </span>
+                                    <div>
+                                        <a href="<?= site_url('erp/rentals') ?>" class="btn btn-outline-secondary mr-2 px-3" style="font-size: 13px;">
+                                            <i class="fas fa-arrow-left mr-1"></i> Kembali
+                                        </a>
+                                        <button type="submit" class="btn btn-primary px-4 ladda-button" data-style="expand-right" style="font-size: 13px; height: 38px;">
+                                            <i class="fas fa-save mr-1"></i>
+                                            <span class="ladda-label font-weight-bold">Simpan Perubahan</span>
+                                            <span class="ladda-spinner"></span>
+                                        </button>
                                     </div>
                                 </div>
                             </div>
 
+                            <!-- Scripts for Edit Tab -->
                             <script>
-                                document.addEventListener('DOMContentLoaded', function() {
+                                function fetchEditUnitPrice(days, kode_laptop, callback) {
+                                    fetch(`<?= site_url('erp/rentals/getPriceByDuration') ?>?days=${days}&kode_laptop=${encodeURIComponent(kode_laptop)}`)
+                                        .then(r => r.json())
+                                        .then(d => callback(d.status === 'success' ? d.price_per_unit : 0))
+                                        .catch(() => callback(0));
+                                }
 
-                                    function selectByName(el, name) {
-                                        if (!name) return null;
-                                        for (var i = 0; i < el.options.length; i++) {
-                                            if (el.options[i].text.toUpperCase() === name.toUpperCase()) {
-                                                el.selectedIndex = i;
-                                                return el.options[i].value;
+                                function updateEditPrice() {
+                                    var days = parseInt(document.getElementById('lama_sewa_edit').value) || 0;
+                                    var laptopSelect = document.querySelector('select[name="kode_laptop"]');
+                                    var kode_laptop = laptopSelect ? laptopSelect.value : '';
+                                    
+                                    if (days > 0 && kode_laptop) {
+                                        fetchEditUnitPrice(days, kode_laptop, function(price) {
+                                            if (price > 0) {
+                                                document.getElementById('edit_harga_per_hari').value = price.toLocaleString('id-ID');
                                             }
-                                        }
-                                        for (var i = 0; i < el.options.length; i++) {
-                                            if (el.options[i].text.toUpperCase().indexOf(name.toUpperCase()) >= 0 ||
-                                                name.toUpperCase().indexOf(el.options[i].text.toUpperCase()) >= 0) {
-                                                el.selectedIndex = i;
-                                                return el.options[i].value;
-                                            }
-                                        }
-                                        return null;
+                                            calcEditTotal();
+                                        });
+                                    } else {
+                                        calcEditTotal();
+                                    }
+                                }
+
+                                function syncDueDateFromLama() {
+                                    var days = parseInt(document.getElementById('lama_sewa_edit').value) || 0;
+                                    var startVal = document.querySelector('#pills-edit input[name="invoice_date"]').value;
+                                    if (days > 0 && startVal) {
+                                        var d = new Date(startVal);
+                                        d.setDate(d.getDate() + days);
+                                        document.querySelector('#pills-edit input[name="invoice_due_date"]').value = d.toISOString().split('T')[0];
+                                    }
+                                    updateEditPrice();
+                                }
+
+                                function calcEditTotal() {
+                                    var days = parseInt(document.getElementById('lama_sewa_edit').value) || 0;
+                                    var harga = parseInt(String(document.getElementById('edit_harga_per_hari').value).replace(/\D/g, '')) || 0;
+                                    var qty = parseInt(document.querySelector('#pills-edit input[name="total_laptop"]').value) || 1;
+                                    var ongkir = parseInt(document.getElementById('edit_biaya_kirim').value) || 0;
+                                    
+                                    // Accessories cost
+                                    var accTotal = 0;
+                                    var accSelect = document.getElementById('edit_accessories_select');
+                                    if (accSelect && days > 0) {
+                                        Array.from(accSelect.selectedOptions).forEach(function(opt) {
+                                            accTotal += parseInt(opt.getAttribute('data-harga') || '0');
+                                        });
+                                        accTotal *= days;
                                     }
 
-                                    function setName(el, nameId) {
-                                        var ni = document.getElementById(nameId);
-                                        if (ni && el && el.selectedIndex >= 0) ni.value = el.options[el.selectedIndex].text;
+                                    var total = (harga * days * qty) + ongkir + accTotal;
+                                    var prev = document.getElementById('edit_total_preview');
+                                    var txt = document.getElementById('edit_total_text');
+                                    if (total > 0) {
+                                        prev.style.display = 'block';
+                                        txt.textContent = 'Rp ' + total.toLocaleString('id-ID');
                                     }
+                                }
 
-                                    function loadCascade(pId, rId, dId, vId, savedProv, savedReg, savedDist, savedVil) {
-                                        var pEl = document.getElementById(pId);
-                                        var rEl = document.getElementById(rId);
-                                        var dEl = document.getElementById(dId);
-                                        var vEl = document.getElementById(vId);
+                                function selectByName(el, name) {
+                                    if (!name) return null;
+                                    for (var i = 0; i < el.options.length; i++) {
+                                        if (el.options[i].text.toUpperCase() === name.toUpperCase()) {
+                                            el.selectedIndex = i;
+                                            return el.options[i].value;
+                                        }
+                                    }
+                                    for (var i = 0; i < el.options.length; i++) {
+                                        if (el.options[i].text.toUpperCase().indexOf(name.toUpperCase()) >= 0 ||
+                                            name.toUpperCase().indexOf(el.options[i].text.toUpperCase()) >= 0) {
+                                            el.selectedIndex = i;
+                                            return el.options[i].value;
+                                        }
+                                    }
+                                    return null;
+                                }
 
-                                        fetch('https://www.emsifa.com/api-wilayah-indonesia/api/provinces.json')
-                                            .then(function(r) {
-                                                return r.json();
-                                            }).then(function(data) {
-                                                pEl.innerHTML = '<option value="">Pilih Provinsi</option>';
-                                                data.forEach(function(i) {
-                                                    pEl.innerHTML += '<option value="' + i.id + '">' + i.name + '</option>';
-                                                });
-                                                var provId = selectByName(pEl, savedProv);
-                                                setName(pEl, pId + '_name');
-                                                if (!provId || !savedReg) return;
-                                                fetch('https://www.emsifa.com/api-wilayah-indonesia/api/regencies/' + provId + '.json')
-                                                    .then(function(r) {
-                                                        return r.json();
-                                                    }).then(function(data) {
-                                                        rEl.innerHTML = '<option value="">Pilih Kabupaten</option>';
-                                                        data.forEach(function(i) {
-                                                            rEl.innerHTML += '<option value="' + i.id + '">' + i.name + '</option>';
-                                                        });
-                                                        var regId = selectByName(rEl, savedReg);
-                                                        setName(rEl, rId + '_name');
-                                                        if (!regId || !savedDist) return;
-                                                        fetch('https://www.emsifa.com/api-wilayah-indonesia/api/districts/' + regId + '.json')
-                                                            .then(function(r) {
-                                                                return r.json();
-                                                            }).then(function(data) {
-                                                                dEl.innerHTML = '<option value="">Pilih Kecamatan</option>';
-                                                                data.forEach(function(i) {
-                                                                    dEl.innerHTML += '<option value="' + i.id + '">' + i.name + '</option>';
-                                                                });
-                                                                var distId = selectByName(dEl, savedDist);
-                                                                setName(dEl, dId + '_name');
-                                                                if (!distId || !savedVil) return;
-                                                                fetch('https://www.emsifa.com/api-wilayah-indonesia/api/villages/' + distId + '.json')
-                                                                    .then(function(r) {
-                                                                        return r.json();
-                                                                    }).then(function(data) {
-                                                                        vEl.innerHTML = '<option value="">Pilih Desa</option>';
-                                                                        data.forEach(function(i) {
-                                                                            vEl.innerHTML += '<option value="' + i.id + '">' + i.name + '</option>';
-                                                                        });
-                                                                        selectByName(vEl, savedVil);
-                                                                        setName(vEl, vId + '_name');
-                                                                    });
-                                                            });
-                                                    });
+                                function setName(el, nameId) {
+                                    var ni = document.getElementById(nameId);
+                                    if (ni && el && el.selectedIndex >= 0) ni.value = el.options[el.selectedIndex].text;
+                                }
+
+                                function loadCascade(pId, rId, dId, vId, savedProv, savedReg, savedDist, savedVil) {
+                                    var pEl = document.getElementById(pId);
+                                    var rEl = document.getElementById(rId);
+                                    var dEl = document.getElementById(dId);
+                                    var vEl = document.getElementById(vId);
+                                    if (!pEl || !rEl || !dEl || !vEl) return;
+
+                                    fetch('https://www.emsifa.com/api-wilayah-indonesia/api/provinces.json')
+                                        .then(function(r) { return r.json(); })
+                                        .then(function(data) {
+                                            pEl.innerHTML = '<option value="">Pilih Provinsi</option>';
+                                            data.forEach(function(i) {
+                                                pEl.innerHTML += '<option value="' + i.id + '">' + i.name + '</option>';
                                             });
-
-                                        pEl.addEventListener('change', function() {
-                                            setName(this, pId + '_name');
-                                            fetch('https://www.emsifa.com/api-wilayah-indonesia/api/regencies/' + this.value + '.json')
-                                                .then(function(r) {
-                                                    return r.json();
-                                                }).then(function(data) {
+                                            var provId = selectByName(pEl, savedProv);
+                                            setName(pEl, pId + '_name');
+                                            if (!provId || !savedReg) return;
+                                            fetch('https://www.emsifa.com/api-wilayah-indonesia/api/regencies/' + provId + '.json')
+                                                .then(function(r) { return r.json(); })
+                                                .then(function(data) {
                                                     rEl.innerHTML = '<option value="">Pilih Kabupaten</option>';
                                                     data.forEach(function(i) {
                                                         rEl.innerHTML += '<option value="' + i.id + '">' + i.name + '</option>';
                                                     });
-                                                    dEl.innerHTML = '<option value="">Pilih Kecamatan</option>';
-                                                    vEl.innerHTML = '<option value="">Pilih Desa</option>';
+                                                    var regId = selectByName(rEl, savedReg);
+                                                    setName(rEl, rId + '_name');
+                                                    if (!regId || !savedDist) return;
+                                                    fetch('https://www.emsifa.com/api-wilayah-indonesia/api/districts/' + regId + '.json')
+                                                        .then(function(r) { return r.json(); })
+                                                        .then(function(data) {
+                                                            dEl.innerHTML = '<option value="">Pilih Kecamatan</option>';
+                                                            data.forEach(function(i) {
+                                                                dEl.innerHTML += '<option value="' + i.id + '">' + i.name + '</option>';
+                                                            });
+                                                            var distId = selectByName(dEl, savedDist);
+                                                            setName(dEl, dId + '_name');
+                                                            if (!distId || !savedVil) return;
+                                                            fetch('https://www.emsifa.com/api-wilayah-indonesia/api/villages/' + distId + '.json')
+                                                                .then(function(r) { return r.json(); })
+                                                                .then(function(data) {
+                                                                    vEl.innerHTML = '<option value="">Pilih Desa</option>';
+                                                                    data.forEach(function(i) {
+                                                                        vEl.innerHTML += '<option value="' + i.id + '">' + i.name + '</option>';
+                                                                    });
+                                                                    selectByName(vEl, savedVil);
+                                                                    setName(vEl, vId + '_name');
+                                                                });
+                                                        });
                                                 });
                                         });
-                                        rEl.addEventListener('change', function() {
-                                            setName(this, rId + '_name');
-                                            fetch('https://www.emsifa.com/api-wilayah-indonesia/api/districts/' + this.value + '.json')
-                                                .then(function(r) {
-                                                    return r.json();
-                                                }).then(function(data) {
-                                                    dEl.innerHTML = '<option value="">Pilih Kecamatan</option>';
-                                                    data.forEach(function(i) {
-                                                        dEl.innerHTML += '<option value="' + i.id + '">' + i.name + '</option>';
-                                                    });
-                                                    vEl.innerHTML = '<option value="">Pilih Desa</option>';
+
+                                    pEl.addEventListener('change', function() {
+                                        setName(this, pId + '_name');
+                                        fetch('https://www.emsifa.com/api-wilayah-indonesia/api/regencies/' + this.value + '.json')
+                                            .then(function(r) { return r.json(); })
+                                            .then(function(data) {
+                                                rEl.innerHTML = '<option value="">Pilih Kabupaten</option>';
+                                                data.forEach(function(i) {
+                                                    rEl.innerHTML += '<option value="' + i.id + '">' + i.name + '</option>';
                                                 });
-                                        });
-                                        dEl.addEventListener('change', function() {
-                                            setName(this, dId + '_name');
-                                            fetch('https://www.emsifa.com/api-wilayah-indonesia/api/villages/' + this.value + '.json')
-                                                .then(function(r) {
-                                                    return r.json();
-                                                }).then(function(data) {
-                                                    vEl.innerHTML = '<option value="">Pilih Desa</option>';
-                                                    data.forEach(function(i) {
-                                                        vEl.innerHTML += '<option value="' + i.id + '">' + i.name + '</option>';
-                                                    });
+                                                dEl.innerHTML = '<option value="">Pilih Kecamatan</option>';
+                                                vEl.innerHTML = '<option value="">Pilih Desa</option>';
+                                            });
+                                    });
+                                    rEl.addEventListener('change', function() {
+                                        setName(this, rId + '_name');
+                                        fetch('https://www.emsifa.com/api-wilayah-indonesia/api/districts/' + this.value + '.json')
+                                            .then(function(r) { return r.json(); })
+                                            .then(function(data) {
+                                                dEl.innerHTML = '<option value="">Pilih Kecamatan</option>';
+                                                data.forEach(function(i) {
+                                                    dEl.innerHTML += '<option value="' + i.id + '">' + i.name + '</option>';
                                                 });
-                                        });
-                                        vEl.addEventListener('change', function() {
-                                            setName(this, vId + '_name');
+                                                vEl.innerHTML = '<option value="">Pilih Desa</option>';
+                                            });
+                                    });
+                                    dEl.addEventListener('change', function() {
+                                        setName(this, dId + '_name');
+                                        fetch('https://www.emsifa.com/api-wilayah-indonesia/api/villages/' + this.value + '.json')
+                                            .then(function(r) { return r.json(); })
+                                            .then(function(data) {
+                                                vEl.innerHTML = '<option value="">Pilih Desa</option>';
+                                                data.forEach(function(i) {
+                                                    vEl.innerHTML += '<option value="' + i.id + '">' + i.name + '</option>';
+                                                });
+                                            });
+                                    });
+                                    vEl.addEventListener('change', function() {
+                                        setName(this, vId + '_name');
+                                    });
+                                }
+
+                                function copyKtpToCurrent() {
+                                    var pName = document.getElementById('province_ktp_name') ? document.getElementById('province_ktp_name').value : '';
+                                    var rName = document.getElementById('regency_ktp_name') ? document.getElementById('regency_ktp_name').value : '';
+                                    var dName = document.getElementById('district_ktp_name') ? document.getElementById('district_ktp_name').value : '';
+                                    var vName = document.getElementById('village_ktp_name') ? document.getElementById('village_ktp_name').value : '';
+
+                                    if (!pName) {
+                                        alert('Silakan pilih wilayah KTP terlebih dahulu.');
+                                        return;
+                                    }
+
+                                    loadCascade('province_current', 'regency_current', 'district_current', 'village_current', pName, rName, dName, vName);
+                                    if (typeof toastr !== 'undefined') {
+                                        toastr.success('Wilayah domisili berhasil disamakan dengan KTP');
+                                    }
+                                }
+
+                                $(document).ready(function() {
+                                    // Laptop model select change
+                                    $('select[name="kode_laptop"]').on('change', function() {
+                                        updateEditPrice();
+                                    });
+
+                                    // Format Rupiah on typing
+                                    $('#edit_harga_per_hari').on('input keyup paste', function() {
+                                        var raw = String(this.value).replace(/\D/g, '');
+                                        if (raw !== '') {
+                                            var num = parseInt(raw, 10);
+                                            this.value = isNaN(num) ? '' : num.toLocaleString('id-ID');
+                                        } else {
+                                            this.value = '';
+                                        }
+                                        calcEditTotal();
+                                    });
+
+                                    // Form submit cleanup
+                                    $('#update_rental_form').on('submit', function() {
+                                        var el = document.getElementById('edit_harga_per_hari');
+                                        if (el) {
+                                            el.value = String(el.value).replace(/\D/g, '');
+                                        }
+                                    });
+
+                                    // Barcode Select2
+                                    if ($('#edit_barcode_select').length) {
+                                        if (!$('#edit_barcode_select').hasClass('select2-hidden-accessible')) {
+                                            $('#edit_barcode_select').select2({
+                                                placeholder: 'Cari atau Scan Barcode...',
+                                                width: '100%',
+                                                allowClear: true
+                                            });
+                                        }
+                                        $('#edit_barcode_select').on('change', function() {
+                                            var laptopCode = $(this).find(':selected').data('laptop-code');
+                                            if (laptopCode) {
+                                                var laptopSelect = $('select[name="kode_laptop"]');
+                                                if (laptopSelect.length) {
+                                                    laptopSelect.val(laptopCode).trigger('change');
+                                                }
+                                            }
                                         });
                                     }
 
+                                    // Accessories Select2
+                                    if ($('#edit_accessories_select').length) {
+                                        if (!$('#edit_accessories_select').hasClass('select2-hidden-accessible')) {
+                                            $('#edit_accessories_select').select2({
+                                                placeholder: 'Pilih aksesoris (bisa pilih lebih dari 1)',
+                                                width: '100%',
+                                                allowClear: true
+                                            });
+                                        }
+
+                                        function updateEditAccessoriesJson() {
+                                            var selected = [];
+                                            $('#edit_accessories_select option:selected').each(function() {
+                                                selected.push({
+                                                    id:    $(this).val(),
+                                                    nama:  $(this).data('nama') || $(this).text().split(' —')[0].trim(),
+                                                    harga: parseInt($(this).data('harga') || 0)
+                                                });
+                                            });
+                                            $('#edit_accessories_json').val(JSON.stringify(selected));
+                                            calcEditTotal();
+                                        }
+
+                                        $('#edit_accessories_select').on('change', updateEditAccessoriesJson);
+                                        updateEditAccessoriesJson();
+                                    } else {
+                                        calcEditTotal();
+                                    }
+
+                                    // Jaminan Logic
+                                    var jaminanData = {
+                                        pribadi: [
+                                            <?php foreach ($jaminan_pribadi as $j): ?> {
+                                                    id: '<?= $j['constants_id'] ?>',
+                                                    text: '<?= addslashes($j['category_name']) ?>'
+                                                },
+                                            <?php endforeach; ?>
+                                        ],
+                                        perusahaan: [
+                                            <?php foreach ($jaminan_perusahaan as $j): ?> {
+                                                    id: '<?= $j['constants_id'] ?>',
+                                                    text: '<?= addslashes($j['category_name']) ?>'
+                                                },
+                                            <?php endforeach; ?>
+                                        ]
+                                    };
+                                    var savedIds = <?= json_encode(array_map('strval', $selectedJaminanIds ?? [])) ?>;
+                                    var savedTipe = '<?= $rental['jenis_sewa'] ?>';
+
+                                    function reloadJaminan(tipe, preselect) {
+                                        var $sel = $('#jaminan_edit_select');
+                                        $sel.empty();
+                                        var options = jaminanData[tipe] || [];
+                                        var depositId = null;
+                                        options.forEach(function(o) {
+                                            $sel.append(new Option(o.text, o.id, false, false));
+                                            if (o.text.toUpperCase().indexOf('DEPOSIT') !== -1) {
+                                                depositId = String(o.id);
+                                            }
+                                        });
+                                        $sel.attr('name', tipe === 'pribadi' ? 'jaminan_pribadi[]' : 'jaminan_perusahaan[]');
+                                        if (preselect && preselect.length) {
+                                            var mappedPreselect = preselect.map(function(val) {
+                                                var matched = options.find(function(opt) {
+                                                    return String(opt.id) === String(val) || 
+                                                           String(opt.text).trim().toLowerCase() === String(val).trim().toLowerCase();
+                                                });
+                                                return matched ? String(matched.id) : null;
+                                            }).filter(Boolean);
+                                            if (tipe === 'pribadi' && depositId && mappedPreselect.indexOf(depositId) === -1) {
+                                                mappedPreselect.push(depositId);
+                                            }
+                                            $sel.val(mappedPreselect);
+                                        } else if (tipe === 'pribadi' && depositId) {
+                                            $sel.val([depositId]);
+                                        }
+                                        $sel.trigger('change');
+
+                                        $sel.off('select2:unselecting');
+                                        if (tipe === 'pribadi' && depositId) {
+                                            $sel.on('select2:unselecting', function(e) {
+                                                if (String(e.params.args.data.id) === depositId) {
+                                                    e.preventDefault();
+                                                    return false;
+                                                }
+                                            });
+                                        }
+                                    }
+
+                                    $('#jaminan_edit_select').select2({
+                                        placeholder: 'Pilih jaminan',
+                                        width: '100%'
+                                    });
+
+                                    reloadJaminan(savedTipe, savedIds);
+
+                                    // Dynamic switch when Tipe Penyewa changes
+                                    $('#tipe_penyewa_edit').on('change', function() {
+                                        var tipe = $(this).val();
+                                        reloadJaminan(tipe, []);
+
+                                        var namaLbl = $('#lbl_edit_nama');
+                                        var namaInp = $('#edit_nama_input');
+                                        var idLbl = $('#lbl_edit_identitas');
+                                        var idInp = $('#edit_identitas_input');
+
+                                        if (tipe === 'perusahaan') {
+                                            namaLbl.html('Nama Perusahaan <span class="text-danger">*</span>');
+                                            namaInp.attr('name', 'nama_perusahaan').attr('placeholder', 'Masukkan nama perusahaan');
+                                            idLbl.html('NPWP Perusahaan <span class="text-danger">*</span>');
+                                            idInp.attr('name', 'npwp').attr('placeholder', 'Masukkan NPWP').removeAttr('maxlength').removeAttr('pattern').off('input.nik');
+                                        } else {
+                                            namaLbl.html('Nama Pelanggan <span class="text-danger">*</span>');
+                                            namaInp.attr('name', 'nama_pribadi').attr('placeholder', 'Masukkan nama pelanggan');
+                                            idLbl.html('NIK Pelanggan <span class="text-danger">*</span>');
+                                            idInp.attr('name', 'nik_pribadi').attr('placeholder', 'Masukkan 16 digit NIK').attr('maxlength', '16').on('input.nik', function() {
+                                                this.value = this.value.replace(/\D/g, '').slice(0, 16);
+                                            });
+                                        }
+                                    });
+
+                                    // Load address cascades
                                     loadCascade(
                                         'province_ktp', 'regency_ktp', 'district_ktp', 'village_ktp',
                                         '<?= addslashes($rental["provinsi_ktp"] ?? "") ?>',
@@ -2403,13 +2546,6 @@ $user_info = $UsersModel->where('user_id', $usession['sup_user_id'])->first();
                                     );
                                 });
                             </script>
-
-                            <div class="card-footer text-right">
-                                <button type="submit" class="btn btn-primary ladda-button" data-style="expand-right">
-                                    <span class="ladda-label">Update Rental</span>
-                                    <span class="ladda-spinner"></span>
-                                </button>
-                            </div>
                         </form>
                     </div>
 

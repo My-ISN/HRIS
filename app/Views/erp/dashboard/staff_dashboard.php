@@ -542,61 +542,65 @@ if ($is_courier_role) {
             </div>
 
             <!-- Rekap Bulanan -->
-            <div style="background:#f8fafc;border-radius:10px;padding:10px 8px 6px;border:1px solid #e2e8f0">
-              <div style="font-size:10px;font-weight:700;color:#64748b;letter-spacing:1px;margin-bottom:6px;text-align:center">
+            <div style="background:#f8fafc;border-radius:10px;padding:10px 8px 8px;border:1px solid #e2e8f0">
+              <div style="font-size:10px;font-weight:700;color:#64748b;letter-spacing:1px;margin-bottom:8px;text-align:center">
                 <i class="fas fa-chart-bar mr-1" style="color:#64748b;"></i> <?= strtoupper(lang('Dashboard.dashboard_monthly_recap')); ?> <?= strtoupper(date('F Y')) ?>
               </div>
-              <div class="row text-center" style="margin:0">
-                <div class="col-4 px-1">
-                  <div style="background:#fff;border-radius:8px;padding:6px 2px;border:1px solid #bbf7d0">
+              <div class="row text-center align-items-stretch" style="margin:0">
+                <!-- Hadir -->
+                <div class="col-3 px-1 d-flex">
+                  <div class="w-100 d-flex flex-column justify-content-center align-items-center" style="background:#fff;border-radius:8px;padding:8px 4px;border:1px solid #bbf7d0">
                     <div style="font-size:24px;font-weight:800;color:#16a34a;line-height:1"><?= $total_hadir ?></div>
-                    <div style="font-size:9px;color:#16a34a;font-weight:600"><?= lang('Dashboard.dashboard_days_present'); ?></div>
+                    <div style="font-size:9px;color:#16a34a;font-weight:600;margin-top:4px"><?= lang('Dashboard.dashboard_days_present'); ?></div>
                   </div>
                 </div>
-                <div class="col-4 px-1">
-                  <div style="background:#fff;border-radius:8px;padding:6px 4px 6px;border:1px solid #fde68a;text-align:center;">
+
+                <!-- Terlambat (Horizontal) -->
+                <div class="col-6 px-1 d-flex">
+                  <div class="w-100 d-flex flex-column justify-content-between" style="background:#fff;border-radius:8px;padding:6px 6px;border:1px solid #fde68a;text-align:center;">
                     <div style="font-size:9px;font-weight:700;color:#d97706;letter-spacing:.5px;margin-bottom:4px;">
                       <i class="fas fa-exclamation-triangle mr-1" style="color:#f39c12;"></i> <?= strtoupper(lang('Dashboard.dashboard_late')); ?>
                     </div>
 
-                    <!-- Hari Ini -->
-                    <div style="background:#fffbeb;border-radius:6px;padding:5px 4px 4px;margin-bottom:4px;">
-                      <div style="font-size:8px;color:#92400e;font-weight:600;margin-bottom:2px;"><?= lang('Dashboard.dashboard_today'); ?></div>
-                      <?php if ($menit_telat_hari_ini > 0): ?>
-                        <div style="font-size:13px;font-weight:800;color:#d97706;line-height:1.2;"><?= format_minutes($menit_telat_hari_ini) ?></div>
-                        <div style="font-size:7px;color:#94a3b8;line-height:1.5;margin-top:1px;">
-                          <?php if ($menit_telat_masuk_hari_ini > 0): ?><span>Masuk: <?= format_minutes($menit_telat_masuk_hari_ini) ?></span><?php endif; ?>
-                          <?php if ($menit_telat_masuk_hari_ini > 0 && $menit_telat_istirahat_hari_ini > 0): ?><br><?php endif; ?>
-                          <?php if ($menit_telat_istirahat_hari_ini > 0): ?><span>Istirahat: <?= format_minutes($menit_telat_istirahat_hari_ini) ?></span><?php endif; ?>
-                        </div>
-                      <?php else: ?>
-                        <div style="font-size:13px;font-weight:800;color:#16a34a;line-height:1.2;"><i class="fas fa-check-circle"></i></div>
-                        <div style="font-size:7.5px;color:#16a34a;font-weight:600;"><?= lang('Dashboard.dashboard_on_time'); ?></div>
-                      <?php endif; ?>
-                    </div>
+                    <div class="d-flex align-items-stretch flex-grow-1" style="gap:4px;">
+                      <!-- Hari Ini -->
+                      <div class="flex-fill d-flex flex-column justify-content-center" style="background:#fffbeb;border-radius:6px;padding:4px 2px;min-width:0;">
+                        <div style="font-size:8px;color:#92400e;font-weight:600;margin-bottom:2px;"><?= lang('Dashboard.dashboard_today'); ?></div>
+                        <?php if ($menit_telat_hari_ini > 0): ?>
+                          <div style="font-size:12px;font-weight:800;color:#d97706;line-height:1.2;"><?= format_minutes($menit_telat_hari_ini) ?></div>
+                          <div style="font-size:7px;color:#94a3b8;line-height:1.3;margin-top:1px;">
+                            <?php if ($menit_telat_masuk_hari_ini > 0): ?><span>Masuk: <?= format_minutes($menit_telat_masuk_hari_ini) ?></span><?php endif; ?>
+                            <?php if ($menit_telat_masuk_hari_ini > 0 && $menit_telat_istirahat_hari_ini > 0): ?><br><?php endif; ?>
+                            <?php if ($menit_telat_istirahat_hari_ini > 0): ?><span>Istirahat: <?= format_minutes($menit_telat_istirahat_hari_ini) ?></span><?php endif; ?>
+                          </div>
+                        <?php else: ?>
+                          <div style="font-size:13px;font-weight:800;color:#16a34a;line-height:1.2;"><i class="fas fa-check-circle"></i></div>
+                          <div style="font-size:7.5px;color:#16a34a;font-weight:600;"><?= lang('Dashboard.dashboard_on_time'); ?></div>
+                        <?php endif; ?>
+                      </div>
 
-                    <!-- Divider -->
-                    <div style="border-top:1px dashed #fde68a;margin:3px 0;"></div>
-
-                    <!-- Bulan Ini -->
-                    <div style="padding:2px 0;">
-                      <div style="font-size:8px;color:#92400e;font-weight:600;margin-bottom:2px;"><?= lang('Dashboard.dashboard_this_month'); ?></div>
-                      <?php if ($menit_telat_all_bulan > 0): ?>
-                        <div style="font-size:13px;font-weight:700;color:#f59e0b;line-height:1.2;"><?= format_minutes($menit_telat_all_bulan) ?></div>
-                        <div style="font-size:7px;color:#94a3b8;line-height:1.5;margin-top:1px;">
-                          Masuk: <?= format_minutes($menit_telat_masuk_bulan) ?><br>Istirahat: <?= format_minutes($menit_telat_istirahat_bulan) ?>
-                        </div>
-                      <?php else: ?>
-                        <div style="font-size:13px;font-weight:800;color:#16a34a;line-height:1.2;"><i class="fas fa-check-circle"></i></div>
-                        <div style="font-size:7.5px;color:#16a34a;font-weight:600;"><?= lang('Dashboard.dashboard_none'); ?></div>
-                      <?php endif; ?>
+                      <!-- Bulan Ini -->
+                      <div class="flex-fill d-flex flex-column justify-content-center" style="background:#fffbeb;border-radius:6px;padding:4px 2px;min-width:0;">
+                        <div style="font-size:8px;color:#92400e;font-weight:600;margin-bottom:2px;"><?= lang('Dashboard.dashboard_this_month'); ?></div>
+                        <?php if ($menit_telat_all_bulan > 0): ?>
+                          <div style="font-size:12px;font-weight:700;color:#f59e0b;line-height:1.2;"><?= format_minutes($menit_telat_all_bulan) ?></div>
+                          <div style="font-size:7px;color:#94a3b8;line-height:1.3;margin-top:1px;">
+                            Masuk: <?= format_minutes($menit_telat_masuk_bulan) ?><br>Istirahat: <?= format_minutes($menit_telat_istirahat_bulan) ?>
+                          </div>
+                        <?php else: ?>
+                          <div style="font-size:13px;font-weight:800;color:#16a34a;line-height:1.2;"><i class="fas fa-check-circle"></i></div>
+                          <div style="font-size:7.5px;color:#16a34a;font-weight:600;"><?= lang('Dashboard.dashboard_none'); ?></div>
+                        <?php endif; ?>
+                      </div>
                     </div>
                   </div>
                 </div>
-                <div class="col-4 px-1">
-                  <div style="background:#fff;border-radius:8px;padding:6px 2px;border:1px solid #fecaca">
+
+                <!-- Absen -->
+                <div class="col-3 px-1 d-flex">
+                  <div class="w-100 d-flex flex-column justify-content-center align-items-center" style="background:#fff;border-radius:8px;padding:8px 4px;border:1px solid #fecaca">
                     <div style="font-size:24px;font-weight:800;color:#dc2626;line-height:1"><?= $total_absen ?></div>
-                    <div style="font-size:9px;color:#dc2626;font-weight:600"><?= lang('Dashboard.dashboard_days_absent'); ?></div>
+                    <div style="font-size:9px;color:#dc2626;font-weight:600;margin-top:4px"><?= lang('Dashboard.dashboard_days_absent'); ?></div>
                   </div>
                 </div>
               </div>
