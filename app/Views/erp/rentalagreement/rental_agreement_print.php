@@ -3,6 +3,14 @@ $biayaAdmin = $biayaAdmin ?? 7000;
 if (isset($totalPrice) && ($totalPrice % 10000 === 7000 || $totalPrice % 1000 === 700)) {
     $totalPrice -= $biayaAdmin;
 }
+
+// Fallback ambil info rak dokumen jika belum dioper controller
+if (empty($rak_info) && !empty($rental['rak'])) {
+    try {
+        $db = \Config\Database::connect();
+        $rak_info = $db->table('ci_rak_dokumen')->where('rak_id', (int)$rental['rak'])->get()->getRowArray();
+    } catch (\Throwable $e) {}
+}
 ?>
 <!DOCTYPE html>
 <html lang="id">
@@ -90,28 +98,51 @@ if (isset($totalPrice) && ($totalPrice % 10000 === 7000 || $totalPrice % 1000 ==
 
         <hr class="tipis">
 
-        <table style="width:100%; border-collapse:collapse; font-size:9pt; margin-bottom:1mm; line-height:1.4;">
+        <table style="width:100%; border-collapse:collapse; font-size:9pt; margin-bottom:1.5mm; line-height:1.45;">
             <tr>
-                <td style="width:50%; vertical-align:top; padding:1px 0;">
-                    <span class="lbl" style="display:inline-block; min-width:36mm;">Nomor Perjanjian</span>: <strong><?= esc($rental['invoice_number']) ?></strong>
+                <!-- Kolom Kiri (44%) -->
+                <td style="width:44%; vertical-align:top; padding-right:12px;">
+                    <table style="width:100%; border-collapse:collapse;">
+                        <tr>
+                            <td style="width:28mm; vertical-align:top; padding:1px 0;">Nomor Perjanjian</td>
+                            <td style="width:3mm; vertical-align:top; padding:1px 0; text-align:center;">:</td>
+                            <td style="vertical-align:top; padding:1px 0;"><strong><?= esc($rental['invoice_number']) ?></strong></td>
+                        </tr>
+                        <tr>
+                            <td style="vertical-align:top; padding:1px 0;">Penyewa</td>
+                            <td style="vertical-align:top; padding:1px 0; text-align:center;">:</td>
+                            <td style="vertical-align:top; padding:1px 0;"><strong><?= esc(strtoupper($rental['nama_pribadi'] ?: ($rental['nama_perusahaan'] ?: ($renter ? $renter['first_name'].' '.$renter['last_name'] : '-')))) ?></strong></td>
+                        </tr>
+                        <tr>
+                            <td style="vertical-align:top; padding:1px 0;">Jenis Sewa</td>
+                            <td style="vertical-align:top; padding:1px 0; text-align:center;">:</td>
+                            <td style="vertical-align:top; padding:1px 0;"><strong><?= ucfirst(esc($rental['jenis_sewa'] ?? 'pribadi')) ?></strong></td>
+                        </tr>
+                    </table>
                 </td>
-                <td style="width:50%; vertical-align:top; padding:1px 0;">
-                    <span class="lbl" style="display:inline-block; min-width:36mm;">Tanggal Sewa</span>: <?= !empty($rental['invoice_date']) ? date('d F Y', strtotime($rental['invoice_date'])) : '-' ?> s.d <?= !empty($rental['invoice_due_date']) ? date('d F Y', strtotime($rental['invoice_due_date'])) : '-' ?>
+
+                <!-- Kolom Kanan (56%) -->
+                <td style="width:56%; vertical-align:top;">
+                    <table style="width:100%; border-collapse:collapse;">
+                        <tr>
+                            <td style="width:33mm; vertical-align:top; padding:1px 0; white-space:nowrap;">Tanggal Sewa</td>
+                            <td style="width:3mm; vertical-align:top; padding:1px 0; text-align:center;">:</td>
+                            <td style="vertical-align:top; padding:1px 0; white-space:nowrap;">
+                                <?= !empty($rental['invoice_date']) ? date('d F Y', strtotime($rental['invoice_date'])) : '-' ?> s.d <?= !empty($rental['invoice_due_date']) ? date('d F Y', strtotime($rental['invoice_due_date'])) : '-' ?>
+                            </td>
+                        </tr>
+                        <tr>
+                            <td style="vertical-align:top; padding:1px 0; white-space:nowrap;">Pihak Istana Komputer</td>
+                            <td style="vertical-align:top; padding:1px 0; text-align:center;">:</td>
+                            <td style="vertical-align:top; padding:1px 0;"><strong>RIDWAN</strong></td>
+                        </tr>
+                        <tr>
+                            <td style="vertical-align:top; padding:1px 0; white-space:nowrap;">Rak Dokumen</td>
+                            <td style="vertical-align:top; padding:1px 0; text-align:center;">:</td>
+                            <td style="vertical-align:top; padding:1px 0;"><strong><?= !empty($rak_info) ? esc($rak_info['nama_rak']) . (!empty($rak_info['warna']) ? ' (' . esc(ucfirst($rak_info['warna'])) . ')' : '') : '-' ?></strong></td>
+                        </tr>
+                    </table>
                 </td>
-            </tr>
-            <tr>
-                <td style="vertical-align:top; padding:1px 0;">
-                    <span class="lbl" style="display:inline-block; min-width:36mm;">Penyewa</span>: <strong><?= esc(strtoupper($rental['nama_pribadi'] ?: ($rental['nama_perusahaan'] ?: ($renter ? $renter['first_name'].' '.$renter['last_name'] : '-')))) ?></strong>
-                </td>
-                <td style="vertical-align:top; padding:1px 0;">
-                    <span class="lbl" style="display:inline-block; min-width:36mm;">Pihak Istana Komputer</span>: <strong>RIDWAN</strong>
-                </td>
-            </tr>
-            <tr>
-                <td style="vertical-align:top; padding:1px 0;">
-                    <span class="lbl" style="display:inline-block; min-width:36mm;">Jenis Sewa</span>: <strong><?= ucfirst(esc($rental['jenis_sewa'] ?? 'pribadi')) ?></strong>
-                </td>
-                <td style="vertical-align:top; padding:1px 0;"></td>
             </tr>
         </table>
 
@@ -153,12 +184,10 @@ if (isset($totalPrice) && ($totalPrice % 10000 === 7000 || $totalPrice % 1000 ==
                             <td style="white-space:normal;"><?= esc(implode(', ', $jaminanNames)) ?></td>
                         </tr>
                         <?php endif; ?>
-                        <?php if (!empty($rak_info)): ?>
                         <tr>
                             <td class="lbl">Rak Dokumen</td><td class="sep">:</td>
-                            <td><?= esc($rak_info['nama_rak']) ?> <span style="font-size:8pt;color:#666;">(<?= esc($rak_info['warna']) ?>)</span></td>
+                            <td><?= !empty($rak_info) ? esc($rak_info['nama_rak']) . (!empty($rak_info['warna']) ? ' <span style="font-size:8pt;color:#666;">(' . esc(ucfirst($rak_info['warna'])) . ')</span>' : '') : '-' ?></td>
                         </tr>
-                        <?php endif; ?>
                         <tr>
                             <td class="lbl">Deposit</td><td class="sep">:</td>
                             <td>Rp. 700.000 <span style="font-size:8pt;color:#666;">(dikembalikan saat laptop dikembalikan)</span></td>

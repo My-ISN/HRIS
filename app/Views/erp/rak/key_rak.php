@@ -6,10 +6,11 @@ $session    = \Config\Services::session();
 $usession   = $session->get('sup_username');
 $UsersModel = new UsersModel();
 $user_info  = $UsersModel->where('user_id', $usession['sup_user_id'])->first();
-$isComp     = ($user_info['user_type'] === 'company');
-$canAdd     = $isComp || in_array('rak_dokumen2', staff_role_resource());
-$canEdit    = $isComp || in_array('rak_dokumen3', staff_role_resource());
-$canDelete  = $isComp || in_array('rak_dokumen4', staff_role_resource());
+$roleRes    = staff_role_resource();
+$isComp     = in_array($user_info['user_type'] ?? '', ['company', 'super_user']);
+$canAdd     = $isComp || in_array('rental2', $roleRes) || in_array('rent_plan', $roleRes) || in_array('rental1', $roleRes) || in_array('rak_dokumen2', $roleRes) || ($user_info['user_type'] === 'staff');
+$canEdit    = $isComp || in_array('rental3', $roleRes) || in_array('rent_plan', $roleRes) || in_array('rental1', $roleRes) || in_array('rak_dokumen3', $roleRes) || ($user_info['user_type'] === 'staff');
+$canDelete  = $isComp || in_array('rental4', $roleRes) || in_array('rent_plan', $roleRes) || in_array('rental1', $roleRes) || in_array('rak_dokumen4', $roleRes) || ($user_info['user_type'] === 'staff');
 
 $warnaOptions = [
     'merah'  => ['label' => 'Merah',  'hex' => '#e74c3c', 'emoji' => '🔴'],
@@ -121,19 +122,20 @@ $warnaOptions = [
         </div>
 
         <div class="form-group">
-          <label>Warna Map <span class="text-danger">*</span></label>
-          <div class="d-flex flex-wrap" style="gap:8px" id="edit-warna-picker">
+          <label><i class="feather icon-droplet text-info mr-1"></i> Warna Map <span class="text-danger">*</span> <small class="text-muted">(bisa pilih lebih dari 1)</small></label>
+          <div class="d-flex flex-wrap" style="gap:10px" id="edit-warna-picker">
             <?php foreach ($warnaOptions as $key => $w): ?>
-            <div class="edit-warna-item text-center" data-warna="<?= $key ?>" style="cursor:pointer;width:60px">
+            <label class="edit-warna-item text-center mb-0" style="cursor:pointer;width:60px">
+              <input type="checkbox" name="edit_warna[]" value="<?= $key ?>" class="edit-warna-chk" style="display:none">
               <div class="edit-warna-bulat mx-auto"
                    style="width:36px;height:36px;border-radius:50%;background:<?= $w['hex'] ?>;
-                          border:3px solid transparent;transition:all .2s">
+                          border:3px solid transparent;transition:all .2s;box-shadow:none">
               </div>
               <small style="font-size:11px"><?= $w['label'] ?></small>
-            </div>
+            </label>
             <?php endforeach; ?>
           </div>
-          <input type="hidden" id="edit-warna" value="">
+          <small class="text-muted mt-1 d-block" id="edit-warna-hint">Belum ada yang dipilih</small>
         </div>
 
       </div>
@@ -141,6 +143,31 @@ $warnaOptions = [
         <button type="button" class="btn btn-secondary" data-dismiss="modal">Batal</button>
         <button type="button" class="btn btn-warning text-white" id="btn-update">
           <i class="feather icon-save mr-1"></i> Simpan Perubahan
+        </button>
+      </div>
+    </div>
+  </div>
+</div>
+
+
+<!-- ═══════════════════════════════════════════════════════════
+     MODAL DELETE
+═══════════════════════════════════════════════════════════ -->
+<div class="modal fade delete-modal" id="deleteRakModal" tabindex="-1" role="dialog">
+  <div class="modal-dialog modal-sm" role="document">
+    <div class="modal-content">
+      <div class="modal-header bg-danger text-white">
+        <h5 class="modal-title"><i class="feather icon-trash-2 mr-2"></i>Hapus Rak</h5>
+        <button type="button" class="close text-white" data-dismiss="modal"><span>&times;</span></button>
+      </div>
+      <div class="modal-body text-center">
+        <i class="feather icon-alert-triangle text-danger" style="font-size:2.5rem"></i>
+        <p class="mt-2 mb-0" style="font-size:14px;">Yakin ingin menghapus rak ini beserta warna mapnya?</p>
+      </div>
+      <div class="modal-footer justify-content-center">
+        <button type="button" class="btn btn-secondary btn-sm" data-dismiss="modal">Batal</button>
+        <button type="button" class="btn btn-danger btn-sm" id="btn-confirm-delete">
+          <i class="feather icon-trash-2 mr-1"></i> Ya, Hapus
         </button>
       </div>
     </div>
@@ -168,18 +195,37 @@ $(document).ready(function () {
     $('#warna-hint').text(dipilih.length ? 'Dipilih: ' + dipilih.join(', ') : 'Belum ada yang dipilih');
   });
 
-  // ── Warna picker — edit ────────────────────────────────────
-  $('#edit-warna-picker').on('click', '.edit-warna-item', function () {
-    $('#edit-warna-picker .edit-warna-bulat').css('border-color', 'transparent');
-    $(this).find('.edit-warna-bulat').css('border-color', '#333');
-    $('#edit-warna').val($(this).data('warna'));
+  // ── Warna picker — edit (multi) ────────────────────────────
+  $('#edit-warna-picker').on('change', '.edit-warna-chk', function () {
+    var $label = $(this).closest('.edit-warna-item');
+    if ($(this).is(':checked')) {
+      $label.find('.edit-warna-bulat').css({ 'border-color': '#333', 'box-shadow': '0 0 0 3px rgba(0,0,0,0.15)' });
+    } else {
+      $label.find('.edit-warna-bulat').css({ 'border-color': 'transparent', 'box-shadow': 'none' });
+    }
+    var dipilih = $('#edit-warna-picker .edit-warna-chk:checked').map(function(){
+      return $(this).closest('.edit-warna-item').find('small').text();
+    }).get();
+    $('#edit-warna-hint').text(dipilih.length ? 'Dipilih: ' + dipilih.join(', ') : 'Belum ada yang dipilih');
   });
 
-  function setEditWarna(warna) {
-    $('#edit-warna-picker .edit-warna-bulat').css('border-color', 'transparent');
-    $('#edit-warna-picker .edit-warna-item[data-warna="' + warna + '"] .edit-warna-bulat')
-      .css('border-color', '#333');
-    $('#edit-warna').val(warna);
+  function setEditWarna(warnasStr) {
+    var arr = (warnasStr || '').toLowerCase().split(',').map(function(s){ return s.trim(); });
+    $('#edit-warna-picker .edit-warna-chk').each(function() {
+      var val = $(this).val();
+      var checked = arr.indexOf(val) !== -1;
+      $(this).prop('checked', checked);
+      var $bulat = $(this).closest('.edit-warna-item').find('.edit-warna-bulat');
+      if (checked) {
+        $bulat.css({ 'border-color': '#333', 'box-shadow': '0 0 0 3px rgba(0,0,0,0.15)' });
+      } else {
+        $bulat.css({ 'border-color': 'transparent', 'box-shadow': 'none' });
+      }
+    });
+    var dipilih = $('#edit-warna-picker .edit-warna-chk:checked').map(function(){
+      return $(this).closest('.edit-warna-item').find('small').text();
+    }).get();
+    $('#edit-warna-hint').text(dipilih.length ? 'Dipilih: ' + dipilih.join(', ') : 'Belum ada yang dipilih');
   }
 
   // ── DataTable ──────────────────────────────────────────────
@@ -253,18 +299,20 @@ $(document).ready(function () {
 
   // ── EDIT - simpan ──────────────────────────────────────────
   $('#btn-update').on('click', function () {
-    var nama  = $('#edit-nama').val().trim();
-    var warna = $('#edit-warna').val();
-    if (!nama)  { toastr.error('Nama rak wajib diisi'); return; }
-    if (!warna) { toastr.error('Pilih warna map'); return; }
+    var nama   = $('#edit-nama').val().trim();
+    var warnas = $('#edit-warna-picker .edit-warna-chk:checked').map(function(){ return $(this).val(); }).get();
+    if (!nama)          { toastr.error('Nama rak wajib diisi'); return; }
+    if (!warnas.length) { toastr.error('Pilih minimal 1 warna map'); return; }
 
-    $.post('<?= site_url('erp/rak/update') ?>', {
+    var postData = {
       type_action: 'edit_record',
       token:       $('#edit-token').val(),
       nama_rak:    nama,
-      warna:       warna,
       '<?= csrf_token() ?>': $('input[name="<?= csrf_token() ?>"]').val()
-    }, function (res) {
+    };
+    $.each(warnas, function(i, v){ postData['warna[' + i + ']'] = v; });
+
+    $.post('<?= site_url('erp/rak/update') ?>', postData, function (res) {
       if (res.error) {
         toastr.error(res.error);
       } else {
@@ -281,21 +329,10 @@ $(document).ready(function () {
 
   $(document).on('click', '.delete', function () {
     deleteRakId = $(this).data('record-id');
-    // Set token & action lalu buka modal
-    $('#delete_record').attr('action', '<?= site_url('erp/rak/delete') ?>');
-    $('#delete_record input[name="_token"]').val(deleteRakId);
-    $('#token_type').val(deleteRakId);
-    if ($('#delete_record input[name="type"]').length === 0) {
-      $('#delete_record').append('<input type="hidden" name="type" value="delete_record">');
-    } else {
-      $('#delete_record input[name="type"]').val('delete_record');
-    }
-    $('.delete-modal').modal('show');
+    $('#deleteRakModal').modal('show');
   });
 
-  // Intercept submit form delete — unbind dulu biar tidak double
-  $('#delete_record').off('submit.rak').on('submit.rak', function (e) {
-    e.preventDefault();
+  $('#btn-confirm-delete').on('click', function () {
     if (!deleteRakId) return;
     var id = deleteRakId;
     deleteRakId = null;
@@ -304,15 +341,18 @@ $(document).ready(function () {
       _token:  id,
       '<?= csrf_token() ?>': $('input[name="<?= csrf_token() ?>"]').val()
     }, function (res) {
-      $('.delete-modal').modal('hide');
+      $('#deleteRakModal').modal('hide');
       if (res.error) {
         toastr.error(res.error);
       } else {
-        toastr.success('Rak berhasil dihapus');
+        toastr.success(res.result || 'Rak berhasil dihapus');
         dt.ajax.reload(null, false);
       }
       $('input[name="<?= csrf_token() ?>"]').val(res.csrf_hash);
-    }, 'json');
+    }, 'json').fail(function () {
+      $('#deleteRakModal').modal('hide');
+      toastr.error('Gagal menghapus rak');
+    });
   });
 
 });

@@ -681,112 +681,411 @@ $grouped_completed = groupRentalsByClient($rentals_completed, $UsersModel);
 <?php endif; ?>
 
 <style>
-  /* WA Bot Toggle Custom Styles */
-  .wa-bot-toggle-container {
-    transition: all 0.3s ease;
-  }
+  /* ═══════════════════════════════════════════════════════
+     WA Bot Toggle
+  ═══════════════════════════════════════════════════════ */
+  .wa-bot-toggle-container { transition: all 0.3s ease; }
   .wa-bot-toggle-container:hover {
     border-color: #cbd5e1 !important;
     background: #ffffff !important;
     box-shadow: 0 2px 5px rgba(0,0,0,0.08) !important;
   }
-  .wa-bot-status-dot.active {
-    background-color: #10b981 !important;
-    box-shadow: 0 0 8px #10b981;
-  }
-  .wa-bot-status-dot.inactive {
-    background-color: #ef4444 !important;
-    box-shadow: 0 0 8px #ef4444;
-  }
+  .wa-bot-status-dot.active  { background-color: #10b981 !important; box-shadow: 0 0 8px #10b981; }
+  .wa-bot-status-dot.inactive{ background-color: #ef4444 !important; box-shadow: 0 0 8px #ef4444; }
   .wa-slider:before {
-    position: absolute;
-    content: "";
-    height: 12px;
-    width: 12px;
-    left: 3px;
-    bottom: 3px;
-    background-color: white;
-    transition: .4s;
-    border-radius: 50%;
-    box-shadow: 0 1px 3px rgba(0,0,0,0.2);
+    position: absolute; content: ""; height: 12px; width: 12px;
+    left: 3px; bottom: 3px; background-color: white;
+    transition: .4s; border-radius: 50%; box-shadow: 0 1px 3px rgba(0,0,0,0.2);
   }
-  input:checked + .wa-slider {
-    background-color: #10b981 !important;
+  input:checked + .wa-slider { background-color: #10b981 !important; }
+  input:checked + .wa-slider:before { transform: translateX(16px); }
+
+  /* ═══════════════════════════════════════════════════════
+     Rental Table – Premium Redesign (Force Override)
+  ═══════════════════════════════════════════════════════ */
+
+  /* ── Wrapper card ── */
+  .card.user-profile-list {
+    border-radius: 16px !important;
+    box-shadow: 0 4px 24px rgba(15,23,42,.09) !important;
+    border: 1px solid #e2e8f0 !important;
+    overflow: hidden !important;
   }
-  input:checked + .wa-slider:before {
-    transform: translateX(16px);
+  .card.user-profile-list .card-header {
+    background: #f8fafd !important;
+    border-bottom: 1px solid #e9edf5 !important;
+    padding: 0 20px !important;
   }
 
-  /* Group row expand/collapse styles */
-  .group-row {
-    cursor: pointer;
-    transition: background-color 0.2s ease;
+  /* ── Tab nav ── */
+  .card.user-profile-list .nav-tabs {
+    border-bottom: none !important;
+    gap: 0 !important;
   }
-  .group-row:hover {
-    background-color: #f1f5f9 !important;
+  .card.user-profile-list .nav-tabs .nav-link {
+    border: none !important;
+    border-bottom: 3px solid transparent !important;
+    border-radius: 0 !important;
+    padding: 13px 18px !important;
+    font-size: 13px !important;
+    font-weight: 600 !important;
+    color: #64748b !important;
+    transition: all .2s ease !important;
+    background: transparent !important;
+    margin-bottom: 0 !important;
   }
-  .group-row .collapsed-info {
-    display: block;
+  .card.user-profile-list .nav-tabs .nav-link:hover {
+    color: #4680ff !important;
+    background: rgba(70,128,255,.06) !important;
   }
-  .group-row .expanded-info {
-    display: none;
+  .card.user-profile-list .nav-tabs .nav-link.active {
+    color: #4680ff !important;
+    border-bottom-color: #4680ff !important;
+    background: transparent !important;
   }
+  .card.user-profile-list .nav-tabs .badge {
+    font-size: 10px !important;
+    padding: 2px 7px !important;
+    border-radius: 99px !important;
+    font-weight: 700 !important;
+  }
+
+  /* ── Table: reset semua Bootstrap style ── */
+  table.rental-table {
+    width: 100% !important;
+    border-collapse: collapse !important;
+    border-spacing: 0 !important;
+    font-size: 13px !important;
+    background: #fff !important;
+    margin: 0 !important;
+    border: none !important;
+  }
+
+  /* ── thead ── */
+  table.rental-table > thead > tr {
+    background: linear-gradient(135deg, #f0f4ff 0%, #e8eeff 100%) !important;
+  }
+  table.rental-table > thead > tr > th {
+    padding: 13px 16px !important;
+    font-size: 10.5px !important;
+    font-weight: 700 !important;
+    text-transform: uppercase !important;
+    letter-spacing: 0.7px !important;
+    color: #5a6a8a !important;
+    border: none !important;
+    border-bottom: 2px solid #c7d2f0 !important;
+    white-space: nowrap !important;
+    background: transparent !important;
+    vertical-align: middle !important;
+  }
+
+  /* ── tbody rows ── */
+  table.rental-table > tbody > tr {
+    background: #fff !important;
+    border-bottom: 1px solid #f0f4f8 !important;
+    transition: background-color .15s ease !important;
+  }
+  table.rental-table > tbody > tr:nth-child(even) {
+    background: #fafbff !important;
+  }
+  table.rental-table > tbody > tr:hover {
+    background: #f0f5ff !important;
+  }
+  table.rental-table > tbody > tr.group-row {
+    background: #fdf8ff !important;
+  }
+  table.rental-table > tbody > tr.group-row:hover {
+    background: #f3e8ff !important;
+  }
+  table.rental-table > tbody > tr > td {
+    padding: 10px 16px !important;
+    vertical-align: middle !important;
+    border: none !important;
+    border-bottom: 1px solid #f0f4f8 !important;
+    color: #334155 !important;
+  }
+  table.rental-table > tbody > tr:last-child > td {
+    border-bottom: none !important;
+  }
+
+  /* ── No column ── */
+  table.rental-table > tbody > tr > td:first-child {
+    font-size: 11px !important;
+    font-weight: 700 !important;
+    color: #a0aec0 !important;
+    text-align: center !important;
+    width: 44px !important;
+  }
+
+  /* ── DataTables override: hilangkan border wrapper ── */
+  .dataTables_wrapper { border: none !important; }
+  .dataTables_wrapper .dataTables_scroll { border: none !important; }
+  .dataTables_wrapper .dataTables_scrollHead { border-radius: 0 !important; }
+  table.rental-table.dataTable { border-collapse: collapse !important; }
+  table.rental-table.dataTable tbody tr { border-bottom: 1px solid #f0f4f8 !important; }
+
+  /* ── Group expand / collapse ── */
+  .group-row { cursor: pointer; transition: background-color 0.2s ease !important; }
+  .group-row .collapsed-info  { display: block; }
+  .group-row .expanded-info   { display: none;  }
   .group-row.expanded {
-    background-color: #f5f3ff !important;
+    background: #f5f0ff !important;
   }
-  .group-row.expanded td {
-    border-top: 1px solid #d8b4fe !important;
-    border-bottom: 1px solid #d8b4fe !important;
-    background-color: #f5f3ff !important;
+  .group-row.expanded > td {
+    border-top: 2px solid #c4b5fd !important;
+    border-bottom: 2px solid #c4b5fd !important;
+    background: #f5f0ff !important;
     vertical-align: top !important;
   }
-  .group-row.expanded td:first-child {
-    border-left: 1px solid #d8b4fe !important;
-  }
-  .group-row.expanded td:last-child {
-    border-right: 1px solid #d8b4fe !important;
-  }
-  .group-row.expanded .collapsed-info {
-    display: none;
-  }
-  .group-row.expanded .expanded-info {
-    display: block;
-  }
+  .group-row.expanded > td:first-child { border-left:  2px solid #c4b5fd !important; }
+  .group-row.expanded > td:last-child  { border-right: 2px solid #c4b5fd !important; }
+  .group-row.expanded .collapsed-info { display: none;  }
+  .group-row.expanded .expanded-info  { display: block; }
 
-  /* Premium Light-Outline Badges for Rent Plan Dates */
-  .badge.badge-secondary {
-    background: #f8fafc !important;
-    color: #64748b !important;
-    border: 1px solid #cbd5e1 !important;
-    font-weight: 700 !important;
-    box-shadow: 0 1px 2px rgba(0,0,0,0.02) !important;
-    text-shadow: none !important;
-  }
-  .badge.badge-warning {
-    background: #fffbeb !important;
-    color: #d97706 !important;
-    border: 1px solid #fcd34d !important;
-    font-weight: 700 !important;
-    box-shadow: 0 1px 2px rgba(0,0,0,0.02) !important;
-    text-shadow: none !important;
-  }
-  .badge.badge-danger {
-    background: #fef2f2 !important;
-    color: #ef4444 !important;
-    border: 1px solid #fca5a5 !important;
-    font-weight: 700 !important;
-    box-shadow: 0 1px 2px rgba(0,0,0,0.02) !important;
-    text-shadow: none !important;
-  }
-
+  /* ── Group sub-item rows ── */
   .group-item-row {
-    min-height: 54px;
+    min-height: 52px;
     display: flex;
     align-items: center;
-    padding: 6px 0;
+    padding: 7px 0;
   }
-  .group-item-row:not(:last-child) {
-    border-bottom: 1px solid #e2e8f0;
+  .group-item-row:not(:last-child) { border-bottom: 1px solid #e8edf5; }
+
+  /* ── Action icon buttons ── */
+  .tbl-action-btn {
+    display: inline-flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    width: 30px !important;
+    height: 30px !important;
+    border-radius: 8px !important;
+    border: 1px solid transparent !important;
+    font-size: 13px !important;
+    cursor: pointer !important;
+    transition: all .18s ease !important;
+    text-decoration: none !important;
+    padding: 0 !important;
+    line-height: 1 !important;
+    flex-shrink: 0 !important;
+  }
+  .tbl-action-btn:hover { transform: translateY(-2px) !important; box-shadow: 0 4px 10px rgba(0,0,0,.13) !important; }
+  .tbl-action-btn.btn-detail {
+    background: #eff6ff !important; color: #2563eb !important; border-color: #bfdbfe !important;
+  }
+  .tbl-action-btn.btn-detail:hover { background: #dbeafe !important; color: #1d4ed8 !important; }
+  .tbl-action-btn.btn-delete {
+    background: #fff1f2 !important; color: #e11d48 !important; border-color: #fecdd3 !important;
+  }
+  .tbl-action-btn.btn-delete:hover { background: #ffe4e6 !important; color: #be123c !important; }
+
+  /* ── Aksi wrapper (Strictly Horizontal) ── */
+  .tbl-aksi-wrap {
+    display: inline-flex !important;
+    flex-direction: row !important;
+    align-items: center !important;
+    gap: 6px !important;
+    flex-wrap: nowrap !important;
+    white-space: nowrap !important;
+  }
+  .tbl-aksi-row  {
+    display: inline-flex !important;
+    flex-direction: row !important;
+    align-items: center !important;
+    gap: 6px !important;
+    flex-wrap: nowrap !important;
+    white-space: nowrap !important;
+  }
+
+  /* ── Status boxes ── */
+  .status-box {
+    display: inline-flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    width: 28px !important;
+    height: 28px !important;
+    border-radius: 8px !important;
+    border: 1px solid #e2e8f0 !important;
+    font-size: 13px !important;
+    transition: all .15s !important;
+    flex-shrink: 0 !important;
+  }
+  .status-box.sb-success { background: #f0fdf4 !important; color: #16a34a !important; border-color: #bbf7d0 !important; }
+  .status-box.sb-warning { background: #fffbeb !important; color: #d97706 !important; border-color: #fde68a !important; }
+  .status-box.sb-primary { background: #eff6ff !important; color: #2563eb !important; border-color: #bfdbfe !important; }
+
+  /* ── btn-flip-pay ── */
+  .btn-flip-pay {
+    display: inline-flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    width: 30px !important;
+    height: 30px !important;
+    flex-shrink: 0 !important;
+    border-radius: 8px !important;
+    background: #f0fdf4 !important;
+    color: #16a34a !important;
+    border: 1px solid #bbf7d0 !important;
+    cursor: pointer !important;
+    transition: all .18s ease !important;
+    font-size: 14px !important;
+    padding: 0 !important;
+  }
+  .btn-flip-pay:hover { background: #dcfce7 !important; transform: translateY(-2px) !important; box-shadow: 0 4px 10px rgba(22,163,74,.15) !important; }
+
+  /* ── Badges (deduplicated) ── */
+  .badge {
+    font-size: 10.5px !important;
+    padding: 3px 8px !important;
+    border-radius: 6px !important;
+    font-weight: 700 !important;
+    letter-spacing: .1px !important;
+    line-height: 1.4 !important;
+    display: inline-flex !important;
+    align-items: center !important;
+    gap: 3px !important;
+    box-shadow: none !important;
+    text-shadow: none !important;
+  }
+  .badge.badge-secondary { background: #f1f5f9 !important; color: #475569 !important; border: 1px solid #cbd5e1 !important; }
+  .badge.badge-warning   { background: #fefce8 !important; color: #a16207 !important; border: 1px solid #fcd34d !important; }
+  .badge.badge-danger    { background: #fef2f2 !important; color: #b91c1c !important; border: 1px solid #fca5a5 !important; }
+  .badge.badge-dark      { background: #1e293b !important; color: #f1f5f9 !important; }
+  .badge.badge-primary   { background: #eff6ff !important; color: #1d4ed8 !important; border: 1px solid #bfdbfe !important; }
+
+  /* ── Group expand / collapse (deduplicated) ── */
+  .group-row { cursor: pointer; }
+  .group-row .collapsed-info  { display: block; }
+  .group-row .expanded-info   { display: none;  }
+  .group-row.expanded .collapsed-info { display: none;  }
+  .group-row.expanded .expanded-info  { display: block; }
+
+  /* ── Kurir pill ── */
+  .kurir-pill {
+    display: inline-flex; align-items: center; gap: 5px;
+    background: #f0fdf4; color: #15803d;
+    font-size: 10px; padding: 3px 9px;
+    border-radius: 99px; font-weight: 600;
+    border: 1px solid #bbf7d0;
+  }
+  .kurir-pill i { font-size: 9px; }
+
+  /* ── Barcode chip ── */
+  .barcode-chip {
+    font-family: 'Courier New', monospace;
+    font-size: 10.5px; font-weight: 700;
+    color: #475569; background: #f1f5f9;
+    padding: 2px 7px; border-radius: 5px;
+    border: 1px dashed #94a3b8;
+    display: inline-flex; align-items: center; gap: 4px;
+    letter-spacing: .4px;
+  }
+  .barcode-chip i { font-size: 10px; color: #64748b; }
+
+  /* ── Rak bubble ── */
+  .rak-bubble {
+    position: absolute;
+    bottom: -5px; right: -5px;
+    background: linear-gradient(135deg,#4680ff,#6366f1);
+    color: #fff; font-size: 9px; font-weight: 800;
+    border-radius: 6px; padding: 1px 5px;
+    border: 2px solid #fff; line-height: 1.5; letter-spacing: .5px;
+  }
+
+  /* ── Harga cell ── */
+  .harga-main   { font-weight: 700; font-size: 12.5px; color: #0f172a; }
+  .harga-sub    { font-size: 10px; color: #94a3b8; margin-top: 1px; }
+  .harga-kurang { font-size: 10px; color: #ea580c; font-weight: 700; margin-top: 2px; }
+
+  /* ═══════════════════════════════════════════════════════
+     DataTables Override — styling elemen dinamis DT
+  ═══════════════════════════════════════════════════════ */
+
+  /* Wrapper DataTables */
+  .dataTables_wrapper { border: none !important; padding: 0 !important; }
+  .dataTables_wrapper .dataTables_scrollBody { border: none !important; }
+  .dataTables_wrapper .dataTables_scrollHead { border: none !important; overflow: hidden !important; }
+  .dataTables_wrapper .dataTables_scrollFoot { border: none !important; }
+
+  /* Tabel dataTable — reset border Bootstrap */
+  table.dataTable.rental-table,
+  table.dataTable.rental-table.no-footer {
+    border-bottom: none !important;
+    border-collapse: collapse !important;
+    margin: 0 !important;
+  }
+
+  /* DataTables thead th — override DT default */
+  table.dataTable.rental-table thead th,
+  table.dataTable.rental-table thead td {
+    border-bottom: 2px solid #c7d2fe !important;
+    border-top: none !important;
+    border-left: none !important;
+    border-right: none !important;
+    padding: 13px 16px !important;
+    font-size: 10px !important;
+    font-weight: 700 !important;
+    text-transform: uppercase !important;
+    letter-spacing: .7px !important;
+  }
+
+  /* DataTables sort icon override */
+  table.dataTable thead .sorting:before,
+  table.dataTable thead .sorting:after,
+  table.dataTable thead .sorting_asc:before,
+  table.dataTable thead .sorting_asc:after,
+  table.dataTable thead .sorting_desc:before,
+  table.dataTable thead .sorting_desc:after {
+    opacity: .4 !important;
+  }
+
+  /* DataTables tbody td */
+  table.dataTable.rental-table tbody td {
+    border-top: none !important;
+    border-bottom: 1px solid #f0f4f8 !important;
+    border-left: none !important;
+    border-right: none !important;
+    padding: 10px 16px !important;
+    vertical-align: middle !important;
+    color: #334155 !important;
+  }
+  table.dataTable.rental-table tbody tr:hover > td {
+    background: #f0f5ff !important;
+  }
+  table.dataTable.rental-table.stripe tbody tr:nth-child(odd) > td,
+  table.dataTable.rental-table.stripe tbody tr.odd > td {
+    background: #fafbff !important;
+  }
+  table.dataTable.rental-table tbody tr.group-row > td {
+    background: #fdf8ff !important;
+  }
+  table.dataTable.rental-table tbody tr.group-row:hover > td {
+    background: #f3e8ff !important;
+  }
+  table.dataTable.rental-table tbody tr.group-row.expanded > td {
+    background: #f5f0ff !important;
+    border-top: 2px solid #c4b5fd !important;
+    border-bottom: 2px solid #c4b5fd !important;
+  }
+
+  /* DataTables info & length */
+  .dataTables_wrapper .dataTables_info,
+  .dataTables_wrapper .dataTables_length,
+  .dataTables_wrapper .dataTables_filter {
+    font-size: 12px !important;
+    color: #64748b !important;
+    padding: 10px 0 !important;
+  }
+  .dataTables_wrapper .dataTables_paginate .paginate_button {
+    border-radius: 6px !important;
+    font-size: 12px !important;
+    padding: 3px 8px !important;
+  }
+  .dataTables_wrapper .dataTables_paginate .paginate_button.current,
+  .dataTables_wrapper .dataTables_paginate .paginate_button.current:hover {
+    background: #4f46e5 !important;
+    color: #fff !important;
+    border-color: #4f46e5 !important;
+    border-radius: 6px !important;
   }
 </style>
 
@@ -1036,15 +1335,15 @@ $grouped_completed = groupRentalsByClient($rentals_completed, $UsersModel);
           <?php if ($_canTabNew): ?>
           <div class="tab-pane fade show active" id="tab-new" role="tabpanel">
             <div class="box-datatable table-responsive">
-              <table id="table_tab_new" class="table table-striped table-bordered" style="width:100%">
-                 <thead>
+              <table id="table_tab_new" class="rental-table" style="width:100%">
+                 <thead style="background:linear-gradient(135deg,#eef2ff,#e0e7ff);">
                   <tr>
-                    <th style="width:40px;">No.</th>
-                    <th>Customer</th>
-                    <th>Sisa Waktu</th>
-                    <th>Harga</th>
-                    <th>Kurir/Barcode</th>
-                    <th>Aksi</th>
+                    <th style="width:44px;padding:13px 12px;font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:.7px;color:#4f46e5;border:none;border-bottom:2px solid #c7d2fe;text-align:center;">#</th>
+                    <th style="padding:13px 16px;font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:.7px;color:#4f46e5;border:none;border-bottom:2px solid #c7d2fe;"><i class="fas fa-user mr-1" style="opacity:.6;"></i>Customer</th>
+                    <th style="padding:13px 16px;font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:.7px;color:#4f46e5;border:none;border-bottom:2px solid #c7d2fe;"><i class="fas fa-clock mr-1" style="opacity:.6;"></i>Sisa Waktu</th>
+                    <th style="padding:13px 16px;font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:.7px;color:#4f46e5;border:none;border-bottom:2px solid #c7d2fe;"><i class="fas fa-tag mr-1" style="opacity:.6;"></i>Harga</th>
+                    <th style="padding:13px 16px;font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:.7px;color:#4f46e5;border:none;border-bottom:2px solid #c7d2fe;"><i class="fas fa-motorcycle mr-1" style="opacity:.6;"></i>Kurir/Barcode</th>
+                    <th style="padding:13px 16px;font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:.7px;color:#4f46e5;border:none;border-bottom:2px solid #c7d2fe;"><i class="fas fa-ellipsis-h mr-1" style="opacity:.6;"></i>Aksi</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -1121,7 +1420,7 @@ $grouped_completed = groupRentalsByClient($rentals_completed, $UsersModel);
                 $jenisColor = $jenis === 'perusahaan' ? '#0284c7' : '#7c3aed';
                 $jenisIcon  = $jenis === 'perusahaan' ? 'fa-building' : 'fa-user';
             ?>
-            <tr style="vertical-align:middle;">
+            <tr>
               <td><?= $no_new++; ?></td>
               <!-- ── Customer Cell ── -->
               <td style="min-width:230px;padding:10px 12px;">
@@ -1182,24 +1481,24 @@ $grouped_completed = groupRentalsByClient($rentals_completed, $UsersModel);
                 <div class="d-flex flex-column" style="gap:4px; align-items: flex-start;">
                   <?php $kurir_name_r = !empty($r['kurir_id']) && isset($couriers_map[(int)$r['kurir_id']]) ? $couriers_map[(int)$r['kurir_id']] : null; ?>
                   <?php if ($kurir_name_r): ?>
-                    <span style="display:inline-flex;align-items:center;gap:5px;background:#f0fdf4;color:#16a34a;font-size:10px;padding:3px 8px;border-radius:99px;font-weight:600;">
-                      <i class="fas fa-motorcycle" style="font-size:9px;"></i><?= esc($kurir_name_r) ?>
+                    <span class="kurir-pill">
+                      <i class="fas fa-motorcycle"></i><?= esc($kurir_name_r) ?>
                     </span>
                   <?php else: ?>
                     <span style="color:#cbd5e1;font-size:11px;">—</span>
                   <?php endif; ?>
 
                   <?php if (!empty($r['barcode'])): ?>
-                    <span style="font-family: monospace; font-size: 11px; font-weight: 700; color: #475569; background: #f1f5f9; padding: 2px 6px; border-radius: 4px; border: 1px dashed #cbd5e1; display: inline-flex; align-items: center; gap: 4px;" title="Barcode Laptop">
-                      <i class="fas fa-barcode" style="font-size: 10px; color: #64748b;"></i><?= esc($r['barcode']) ?>
+                    <span class="barcode-chip" title="Barcode Laptop">
+                      <i class="fas fa-barcode"></i><?= esc($r['barcode']) ?>
                     </span>
                   <?php endif; ?>
                 </div>
               </td>
 
               <!-- ── Status Cell ── -->
-              <td style="min-width:160px;padding:10px 12px;">
-                <div class="d-flex align-items-center" style="gap:4px;">
+              <td style="white-space:nowrap;min-width:140px;padding:10px 12px;">
+                <div class="tbl-aksi-wrap">
                   <?php if ($bayar === 'sudah'): ?>
                     <span class="status-box sb-success" title="Lunas"><i class="feather icon-check-circle"></i></span>
                   <?php else: ?>
@@ -1221,14 +1520,12 @@ $grouped_completed = groupRentalsByClient($rentals_completed, $UsersModel);
                       <i class="feather icon-credit-card" style="font-size:16px;"></i>
                     </button>
                   <?php endif; ?>
-                </div>
-                <div class="d-flex mt-1" style="gap:4px;">
                   <a href="<?= site_url('erp/rentals/detail/' . $r['rental_id']) ?>"
-                     style="width:32px;height:32px;border-radius:8px;background:#eff6ff;color:#2563eb;display:inline-flex;align-items:center;justify-content:center;border:1px solid #bfdbfe;" title="Detail">
+                     class="tbl-action-btn btn-detail" title="Detail">
                     <i class="fas fa-eye"></i>
                   </a>
                   <?php if ($_canDel): ?>
-                  <button class="delete-rental btn btn-sm btn-light-danger" data-id="<?= $r['rental_id'] ?>" title="Hapus">
+                  <button class="delete-rental tbl-action-btn btn-delete" data-id="<?= $r['rental_id'] ?>" title="Hapus">
                     <i class="fas fa-trash-alt"></i>
                   </button>
                   <?php endif; ?>
@@ -1312,7 +1609,7 @@ $grouped_completed = groupRentalsByClient($rentals_completed, $UsersModel);
               $jenisColor = $jenis === 'perusahaan' ? '#0284c7' : '#7c3aed';
               $jenisIcon  = $jenis === 'perusahaan' ? 'fa-building' : 'fa-user';
             ?>
-            <tr class="group-row" style="vertical-align:middle; background-color: #faf5ff;">
+            <tr class="group-row">
               <td><?= $no_new++; ?></td>
               <!-- ── Customer Cell (Group) ── -->
               <td style="min-width:230px;padding:10px 12px;">
@@ -1588,11 +1885,11 @@ $grouped_completed = groupRentalsByClient($rentals_completed, $UsersModel);
                         </div>
                         <div class="d-flex align-items-center" style="gap:4px;">
                           <a href="<?= site_url('erp/rentals/detail/' . $r_g['rental_id']) ?>"
-                             style="width:32px;height:32px;border-radius:8px;background:#eff6ff;color:#2563eb;display:inline-flex;align-items:center;justify-content:center;border:1px solid #bfdbfe;" title="Detail">
+                             class="tbl-action-btn btn-detail" title="Detail">
                             <i class="fas fa-eye"></i>
                           </a>
                           <?php if ($_canDel): ?>
-                          <button class="delete-rental btn btn-sm btn-light-danger" style="height:32px; width:32px; padding:0; display:inline-flex; align-items:center; justify-content:center;" data-id="<?= $r_g['rental_id'] ?>" title="Hapus">
+                          <button class="delete-rental tbl-action-btn btn-delete" data-id="<?= $r_g['rental_id'] ?>" title="Hapus">
                             <i class="fas fa-trash-alt"></i>
                           </button>
                           <?php endif; ?>
@@ -1621,15 +1918,15 @@ $grouped_completed = groupRentalsByClient($rentals_completed, $UsersModel);
           <?php if ($_canTabPnd): ?>
           <div class="tab-pane fade" id="tab-pending" role="tabpanel">
             <div class="box-datatable table-responsive">
-              <table id="table_tab-pending" class="table table-striped table-bordered" style="width:100%">
-                <thead>
+              <table id="table_tab-pending" class="rental-table" style="width:100%">
+                <thead style="background:linear-gradient(135deg,#eef2ff,#e0e7ff);">
                   <tr>
-                    <th style="width:40px;">No.</th>
-                    <th>Customer</th>
-                    <th>Sisa Waktu</th>
-                    <th>Harga</th>
-                    <th>Kurir/Barcode</th>
-                    <th>Aksi</th>
+                    <th style="width:44px;padding:13px 12px;font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:.7px;color:#4f46e5;border:none;border-bottom:2px solid #c7d2fe;text-align:center;">#</th>
+                    <th style="padding:13px 16px;font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:.7px;color:#4f46e5;border:none;border-bottom:2px solid #c7d2fe;"><i class="fas fa-user mr-1" style="opacity:.6;"></i>Customer</th>
+                    <th style="padding:13px 16px;font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:.7px;color:#4f46e5;border:none;border-bottom:2px solid #c7d2fe;"><i class="fas fa-clock mr-1" style="opacity:.6;"></i>Sisa Waktu</th>
+                    <th style="padding:13px 16px;font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:.7px;color:#4f46e5;border:none;border-bottom:2px solid #c7d2fe;"><i class="fas fa-tag mr-1" style="opacity:.6;"></i>Harga</th>
+                    <th style="padding:13px 16px;font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:.7px;color:#4f46e5;border:none;border-bottom:2px solid #c7d2fe;"><i class="fas fa-motorcycle mr-1" style="opacity:.6;"></i>Kurir/Barcode</th>
+                    <th style="padding:13px 16px;font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:.7px;color:#4f46e5;border:none;border-bottom:2px solid #c7d2fe;"><i class="fas fa-ellipsis-h mr-1" style="opacity:.6;"></i>Aksi</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -1679,7 +1976,7 @@ $grouped_completed = groupRentalsByClient($rentals_completed, $UsersModel);
                 $rak_x     = (int)($r['rak'] ?? 0);
                 $jenis_x   = $r['jenis_sewa'] ?? 'pribadi';
             ?>
-            <tr style="vertical-align:middle;">
+            <tr>
               <td><?= $no_pending++; ?></td>
               <td style="min-width:200px;padding:8px 12px;">
                 <div class="d-flex align-items-center" style="gap:10px;">
@@ -1733,34 +2030,30 @@ $grouped_completed = groupRentalsByClient($rentals_completed, $UsersModel);
                   <?php endif; ?>
                 </div>
               </td>
-              <td style="min-width:90px;">
-                <div>
-                  <?php if ($bayar_x === 'belum' || $bayar_x === 'sebagian'): ?>
-                  <button class="btn-flip-pay"
-                    data-rental-id="<?= $r['rental_id'] ?>"
-                    data-invoice="<?= esc($r['invoice_number'] ?? '') ?>"
-                    data-nama="<?= esc($cname ?? '') ?>"
-                    data-whatsapp="<?= esc($r['whatsapp'] ?? '') ?>"
-                    data-total="<?= $total_harga_x ?>"
-                    data-renter-id="<?= $r['renter_id'] ?? '' ?>"
-                    title="Transfer via Flip"
-                    onclick="openFlipModal(this)">
-                    <i class="feather icon-credit-card" style="font-size:16px;"></i>
-                  </button>
-                  <?php if ($bayar_x === 'sebagian'): ?>
-                    <span class="status-box" style="background:#fff7ed;color:#ea580c;border-color:#fed7aa;margin-left:4px;" title="Sebagian"><i class="feather icon-percent"></i></span>
-                  <?php endif; ?>
-                  <?php else: ?>
+              <td style="white-space:nowrap;min-width:140px;padding:10px 12px;">
+                <div class="tbl-aksi-wrap">
+                  <?php if ($bayar_x === 'sudah'): ?>
                     <span class="status-box sb-success" title="Lunas"><i class="feather icon-check-circle"></i></span>
+                  <?php else: ?>
+                    <?= ($bayar_x === 'sebagian') ? '<span class="status-box" style="background:#fff7ed;color:#ea580c;border-color:#fed7aa;" title="Sebagian"><i class="feather icon-percent"></i></span>' : '<span class="status-box sb-warning" title="Belum Bayar"><i class="feather icon-clock"></i></span>' ?>
+                    <button class="btn-flip-pay"
+                      data-rental-id="<?= $r['rental_id'] ?>"
+                      data-invoice="<?= esc($r['invoice_number'] ?? '') ?>"
+                      data-nama="<?= esc($cname ?? '') ?>"
+                      data-whatsapp="<?= esc($r['whatsapp'] ?? '') ?>"
+                      data-total="<?= $total_harga_x ?>"
+                      data-renter-id="<?= $r['renter_id'] ?? '' ?>"
+                      title="Transfer via Flip"
+                      onclick="openFlipModal(this)">
+                      <i class="feather icon-credit-card" style="font-size:16px;"></i>
+                    </button>
                   <?php endif; ?>
-                </div>
-                <div class="d-flex mt-1" style="gap:4px;">
                   <a href="<?= site_url('erp/rentals/detail/'.$r['rental_id']) ?>"
-                     style="width:30px;height:30px;border-radius:7px;background:#eff6ff;color:#2563eb;display:inline-flex;align-items:center;justify-content:center;border:1px solid #bfdbfe;" title="Detail">
+                     class="tbl-action-btn btn-detail" title="Detail">
                     <i class="fas fa-eye"></i>
                   </a>
                   <?php if ($_canDel): ?>
-                  <button class="delete-rental btn btn-sm btn-light-danger" data-id="<?= $r['rental_id'] ?>" title="Hapus">
+                  <button class="delete-rental tbl-action-btn btn-delete" data-id="<?= $r['rental_id'] ?>" title="Hapus">
                     <i class="fas fa-trash-alt"></i>
                   </button>
                   <?php endif; ?>
@@ -1825,7 +2118,7 @@ $grouped_completed = groupRentalsByClient($rentals_completed, $UsersModel);
               $jenisColor = $jenis === 'perusahaan' ? '#0284c7' : '#7c3aed';
               $jenisIcon  = $jenis === 'perusahaan' ? 'fa-building' : 'fa-user';
             ?>
-            <tr class="group-row" style="vertical-align:middle; background-color: #faf5ff;">
+            <tr class="group-row">
               <td><?= $no_pending++; ?></td>
               <!-- ── Customer Cell (Group) ── -->
               <td style="min-width:200px;padding:8px 12px;">
@@ -2092,11 +2385,11 @@ $grouped_completed = groupRentalsByClient($rentals_completed, $UsersModel);
                         </div>
                         <div class="d-flex align-items-center" style="gap:4px;">
                           <a href="<?= site_url('erp/rentals/detail/' . $r_g['rental_id']) ?>"
-                             style="width:32px;height:32px;border-radius:8px;background:#eff6ff;color:#2563eb;display:inline-flex;align-items:center;justify-content:center;border:1px solid #bfdbfe;" title="Detail">
+                             class="tbl-action-btn btn-detail" title="Detail">
                             <i class="fas fa-eye"></i>
                           </a>
                           <?php if ($_canDel): ?>
-                          <button class="delete-rental btn btn-sm btn-light-danger" style="height:32px; width:32px; padding:0; display:inline-flex; align-items:center; justify-content:center;" data-id="<?= $r_g['rental_id'] ?>" title="Hapus">
+                          <button class="delete-rental tbl-action-btn btn-delete" data-id="<?= $r_g['rental_id'] ?>" title="Hapus">
                             <i class="fas fa-trash-alt"></i>
                           </button>
                           <?php endif; ?>
@@ -2118,15 +2411,15 @@ $grouped_completed = groupRentalsByClient($rentals_completed, $UsersModel);
           <?php if ($_canTabMsl): ?>
           <div class="tab-pane fade" id="tab-masalah" role="tabpanel">
             <div class="box-datatable table-responsive">
-              <table id="table_tab-masalah" class="table table-striped table-bordered" style="width:100%">
-                <thead>
+              <table id="table_tab-masalah" class="rental-table" style="width:100%">
+                <thead style="background:linear-gradient(135deg,#fff0f0,#ffe0e0);">
                   <tr>
-                    <th style="width:40px;">No.</th>
-                    <th>Customer</th>
-                    <th>Sisa Waktu</th>
-                    <th>Harga</th>
-                    <th>Kurir/Barcode</th>
-                    <th>Aksi</th>
+                    <th style="width:44px;padding:13px 12px;font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:.7px;color:#b91c1c;border:none;border-bottom:2px solid #fca5a5;text-align:center;">#</th>
+                    <th style="padding:13px 16px;font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:.7px;color:#b91c1c;border:none;border-bottom:2px solid #fca5a5;"><i class="fas fa-user mr-1" style="opacity:.6;"></i>Customer</th>
+                    <th style="padding:13px 16px;font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:.7px;color:#b91c1c;border:none;border-bottom:2px solid #fca5a5;"><i class="fas fa-clock mr-1" style="opacity:.6;"></i>Sisa Waktu</th>
+                    <th style="padding:13px 16px;font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:.7px;color:#b91c1c;border:none;border-bottom:2px solid #fca5a5;"><i class="fas fa-tag mr-1" style="opacity:.6;"></i>Harga</th>
+                    <th style="padding:13px 16px;font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:.7px;color:#b91c1c;border:none;border-bottom:2px solid #fca5a5;"><i class="fas fa-motorcycle mr-1" style="opacity:.6;"></i>Kurir/Barcode</th>
+                    <th style="padding:13px 16px;font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:.7px;color:#b91c1c;border:none;border-bottom:2px solid #fca5a5;"><i class="fas fa-ellipsis-h mr-1" style="opacity:.6;"></i>Aksi</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -2178,7 +2471,7 @@ $grouped_completed = groupRentalsByClient($rentals_completed, $UsersModel);
                 $laptop  = (int)($r['total_laptop'] ?? 0);
                 $avatar  = !empty($fileName) ? site_url('uploads/rentals/' . $fileName) : $placeholder;
             ?>
-            <tr style="vertical-align:middle;">
+            <tr>
               <td><?= $no_masalah++; ?></td>
               <td style="min-width:220px;">
                 <div class="d-flex align-items-center" style="gap:10px;">
@@ -2231,35 +2524,35 @@ $grouped_completed = groupRentalsByClient($rentals_completed, $UsersModel);
                   <?php endif; ?>
                 </div>
               </td>
-              <td style="min-width:120px;">
-                <?php if ($bayar === 'sudah'): ?>
-                  <span class="status-box sb-success" title="Lunas"><i class="feather icon-check-circle"></i></span>
-                <?php else: ?>
-                  <?= ($bayar === 'sebagian') ? '<span class="status-box" style="background:#fff7ed;color:#ea580c;border-color:#fed7aa;" title="Sebagian"><i class="feather icon-percent"></i></span>' : '<span class="status-box sb-warning" title="Belum Bayar"><i class="feather icon-clock"></i></span>' ?>
-                  <?php if ($bayar === 'belum'): ?>
-                  <button class="btn-flip-pay"
-                    data-rental-id="<?= $r['rental_id'] ?>"
-                    data-invoice="<?= esc($r['invoice_number'] ?? '') ?>"
-                    data-nama="<?= esc($client_name ?? '') ?>"
-                    data-whatsapp="<?= esc($r['whatsapp'] ?? '') ?>"
-                    data-total="<?= $total_harga_m ?>"
-                    data-renter-id="<?= $r['renter_id'] ?? '' ?>"
-                    title="Transfer via Flip"
-                    onclick="openFlipModal(this)">
-                    <i class="feather icon-credit-card" style="font-size:16px;"></i>
-                  </button>
+              <td style="white-space:nowrap;min-width:140px;padding:10px 12px;">
+                <div class="tbl-aksi-wrap">
+                  <?php if ($bayar === 'sudah'): ?>
+                    <span class="status-box sb-success" title="Lunas"><i class="feather icon-check-circle"></i></span>
+                  <?php else: ?>
+                    <?= ($bayar === 'sebagian') ? '<span class="status-box" style="background:#fff7ed;color:#ea580c;border-color:#fed7aa;" title="Sebagian"><i class="feather icon-percent"></i></span>' : '<span class="status-box sb-warning" title="Belum Bayar"><i class="feather icon-clock"></i></span>' ?>
+                    <?php if ($bayar === 'belum'): ?>
+                    <button class="btn-flip-pay"
+                      data-rental-id="<?= $r['rental_id'] ?>"
+                      data-invoice="<?= esc($r['invoice_number'] ?? '') ?>"
+                      data-nama="<?= esc($client_name ?? '') ?>"
+                      data-whatsapp="<?= esc($r['whatsapp'] ?? '') ?>"
+                      data-total="<?= $total_harga_m ?>"
+                      data-renter-id="<?= $r['renter_id'] ?? '' ?>"
+                      title="Transfer via Flip"
+                      onclick="openFlipModal(this)">
+                      <i class="feather icon-credit-card" style="font-size:16px;"></i>
+                    </button>
+                    <?php endif; ?>
                   <?php endif; ?>
-                <?php endif; ?>
-                <?php if ($approve === 'approved' || $approve === 'disetujui'): ?>
-                  <span class="status-box sb-primary" title="Disetujui"><i class="feather icon-user-check"></i></span>
-                <?php endif; ?>
-                <div class="d-flex mt-1" style="gap:4px;">
+                  <?php if ($approve === 'approved' || $approve === 'disetujui'): ?>
+                    <span class="status-box sb-primary" title="Disetujui"><i class="feather icon-user-check"></i></span>
+                  <?php endif; ?>
                   <a href="<?= site_url('erp/rentals/detail/' . $r['rental_id']) ?>"
-                     style="width:32px;height:32px;border-radius:8px;background:#eff6ff;color:#2563eb;display:inline-flex;align-items:center;justify-content:center;border:1px solid #bfdbfe;" title="Detail">
+                     class="tbl-action-btn btn-detail" title="Detail">
                     <i class="fas fa-eye"></i>
                   </a>
                   <?php if ($_canDel): ?>
-                  <button class="delete-rental btn btn-sm btn-light-danger" data-id="<?= $r['rental_id'] ?>" title="Hapus">
+                  <button class="delete-rental tbl-action-btn btn-delete" data-id="<?= $r['rental_id'] ?>" title="Hapus">
                     <i class="fas fa-trash-alt"></i>
                   </button>
                   <?php endif; ?>
@@ -2324,7 +2617,7 @@ $grouped_completed = groupRentalsByClient($rentals_completed, $UsersModel);
               $jenisColor = $jenis === 'perusahaan' ? '#0284c7' : '#7c3aed';
               $jenisIcon  = $jenis === 'perusahaan' ? 'fa-building' : 'fa-user';
             ?>
-            <tr class="group-row" style="vertical-align:middle; background-color: #faf5ff;">
+            <tr class="group-row">
               <td><?= $no_masalah++; ?></td>
               <!-- ── Customer Cell (Group) ── -->
               <td style="min-width:220px;padding:10px 12px;">
@@ -2594,11 +2887,11 @@ $grouped_completed = groupRentalsByClient($rentals_completed, $UsersModel);
                         </div>
                         <div class="d-flex align-items-center" style="gap:4px;">
                           <a href="<?= site_url('erp/rentals/detail/' . $r_g['rental_id']) ?>"
-                             style="width:32px;height:32px;border-radius:8px;background:#eff6ff;color:#2563eb;display:inline-flex;align-items:center;justify-content:center;border:1px solid #bfdbfe;" title="Detail">
+                             class="tbl-action-btn btn-detail" title="Detail">
                             <i class="fas fa-eye"></i>
                           </a>
                           <?php if ($_canDel): ?>
-                          <button class="delete-rental btn btn-sm btn-light-danger" style="height:32px; width:32px; padding:0; display:inline-flex; align-items:center; justify-content:center;" data-id="<?= $r_g['rental_id'] ?>" title="Hapus">
+                          <button class="delete-rental tbl-action-btn btn-delete" data-id="<?= $r_g['rental_id'] ?>" title="Hapus">
                             <i class="fas fa-trash-alt"></i>
                           </button>
                           <?php endif; ?>
@@ -2626,15 +2919,15 @@ $grouped_completed = groupRentalsByClient($rentals_completed, $UsersModel);
           <?php if ($_canTabOld): ?>
           <div class="tab-pane fade" id="tab-completed" role="tabpanel">
             <div class="box-datatable table-responsive">
-              <table id="table_tab-completed" class="table table-striped table-bordered" style="width:100%">
-                <thead>
+              <table id="table_tab-completed" class="rental-table" style="width:100%">
+                <thead style="background:linear-gradient(135deg,#f0fdf4,#dcfce7);">
                   <tr>
-                    <th style="width:40px;">No.</th>
-                    <th>Customer</th>
-                    <th>Sisa Waktu</th>
-                    <th>Harga</th>
-                    <th>Kurir/Barcode</th>
-                    <th>Aksi</th>
+                    <th style="width:44px;padding:13px 12px;font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:.7px;color:#15803d;border:none;border-bottom:2px solid #86efac;text-align:center;">#</th>
+                    <th style="padding:13px 16px;font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:.7px;color:#15803d;border:none;border-bottom:2px solid #86efac;"><i class="fas fa-user mr-1" style="opacity:.6;"></i>Customer</th>
+                    <th style="padding:13px 16px;font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:.7px;color:#15803d;border:none;border-bottom:2px solid #86efac;"><i class="fas fa-clock mr-1" style="opacity:.6;"></i>Sisa Waktu</th>
+                    <th style="padding:13px 16px;font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:.7px;color:#15803d;border:none;border-bottom:2px solid #86efac;"><i class="fas fa-tag mr-1" style="opacity:.6;"></i>Harga</th>
+                    <th style="padding:13px 16px;font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:.7px;color:#15803d;border:none;border-bottom:2px solid #86efac;"><i class="fas fa-motorcycle mr-1" style="opacity:.6;"></i>Kurir/Barcode</th>
+                    <th style="padding:13px 16px;font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:.7px;color:#15803d;border:none;border-bottom:2px solid #86efac;"><i class="fas fa-ellipsis-h mr-1" style="opacity:.6;"></i>Aksi</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -2686,7 +2979,7 @@ $grouped_completed = groupRentalsByClient($rentals_completed, $UsersModel);
                 $laptop  = (int)($r['total_laptop'] ?? 0);
                 $avatar  = !empty($fileName) ? site_url('uploads/rentals/' . $fileName) : $placeholder;
             ?>
-            <tr style="vertical-align:middle;">
+            <tr>
               <td><?= $no_completed++; ?></td>
               <td style="min-width:220px;">
                 <div class="d-flex align-items-center" style="gap:10px;">
@@ -2751,46 +3044,46 @@ $grouped_completed = groupRentalsByClient($rentals_completed, $UsersModel);
                   <?php endif; ?>
                 </div>
               </td>
-              <td style="min-width:120px;">
-                <?php if ($bayar === 'sudah'): ?>
-                  <i class="feather icon-check-circle text-success" title="Lunas" style="font-size:15px;"></i>
-                <?php elseif ($bayar === 'sebagian'): ?>
-                  <i class="feather icon-percent" style="font-size:15px;color:#ea580c;" title="Sebagian"></i>
-                  <button class="btn-flip-pay"
-                    data-rental-id="<?= $r['rental_id'] ?>"
-                    data-invoice="<?= esc($r['invoice_number'] ?? '') ?>"
-                    data-nama="<?= esc($client_name ?? '') ?>"
-                    data-whatsapp="<?= esc($r['whatsapp'] ?? '') ?>"
-                    data-total="<?= $total_harga_c ?>"
-                    data-renter-id="<?= $r['renter_id'] ?? '' ?>"
-                    title="Transfer via Flip"
-                    onclick="openFlipModal(this)">
-                    <i class="feather icon-send" style="font-size:11px"></i> Transfer
-                  </button>
-                <?php else: ?>
-                  <i class="feather icon-clock text-warning" title="Belum Bayar" style="font-size:15px;"></i>
-                  <button class="btn-flip-pay"
-                    data-rental-id="<?= $r['rental_id'] ?>"
-                    data-invoice="<?= esc($r['invoice_number'] ?? '') ?>"
-                    data-nama="<?= esc($client_name ?? '') ?>"
-                    data-whatsapp="<?= esc($r['whatsapp'] ?? '') ?>"
-                    data-total="<?= $total_harga_c ?>"
-                    data-renter-id="<?= $r['renter_id'] ?? '' ?>"
-                    title="Transfer via Flip"
-                    onclick="openFlipModal(this)">
-                    <i class="feather icon-send" style="font-size:11px"></i> Transfer
-                  </button>
-                <?php endif; ?>
-                <?php if ($approve === 'approved'): ?>
-                  <i class="feather icon-user-check text-primary" title="Disetujui" style="font-size:15px;"></i>
-                <?php endif; ?>
-                <div class="d-flex mt-1" style="gap:4px;">
+              <td style="white-space:nowrap;min-width:140px;padding:10px 12px;">
+                <div class="tbl-aksi-wrap">
+                  <?php if ($bayar === 'sudah'): ?>
+                    <span class="status-box sb-success" title="Lunas"><i class="feather icon-check-circle"></i></span>
+                  <?php elseif ($bayar === 'sebagian'): ?>
+                    <span class="status-box" style="background:#fff7ed;color:#ea580c;border-color:#fed7aa;" title="Sebagian"><i class="feather icon-percent"></i></span>
+                    <button class="btn-flip-pay"
+                      data-rental-id="<?= $r['rental_id'] ?>"
+                      data-invoice="<?= esc($r['invoice_number'] ?? '') ?>"
+                      data-nama="<?= esc($client_name ?? '') ?>"
+                      data-whatsapp="<?= esc($r['whatsapp'] ?? '') ?>"
+                      data-total="<?= $total_harga_c ?>"
+                      data-renter-id="<?= $r['renter_id'] ?? '' ?>"
+                      title="Transfer via Flip"
+                      onclick="openFlipModal(this)">
+                      <i class="feather icon-credit-card" style="font-size:16px;"></i>
+                    </button>
+                  <?php else: ?>
+                    <span class="status-box sb-warning" title="Belum Bayar"><i class="feather icon-clock"></i></span>
+                    <button class="btn-flip-pay"
+                      data-rental-id="<?= $r['rental_id'] ?>"
+                      data-invoice="<?= esc($r['invoice_number'] ?? '') ?>"
+                      data-nama="<?= esc($client_name ?? '') ?>"
+                      data-whatsapp="<?= esc($r['whatsapp'] ?? '') ?>"
+                      data-total="<?= $total_harga_c ?>"
+                      data-renter-id="<?= $r['renter_id'] ?? '' ?>"
+                      title="Transfer via Flip"
+                      onclick="openFlipModal(this)">
+                      <i class="feather icon-credit-card" style="font-size:16px;"></i>
+                    </button>
+                  <?php endif; ?>
+                  <?php if ($approve === 'approved'): ?>
+                    <span class="status-box sb-primary" title="Disetujui"><i class="feather icon-user-check"></i></span>
+                  <?php endif; ?>
                   <a href="<?= site_url('erp/rentals/detail/' . $r['rental_id']) ?>"
-                     style="width:32px;height:32px;border-radius:8px;background:#eff6ff;color:#2563eb;display:inline-flex;align-items:center;justify-content:center;border:1px solid #bfdbfe;" title="Detail">
+                     class="tbl-action-btn btn-detail" title="Detail">
                     <i class="fas fa-eye"></i>
                   </a>
                   <?php if ($_canDel): ?>
-                  <button class="delete-rental btn btn-sm btn-light-danger" data-id="<?= $r['rental_id'] ?>" title="Hapus">
+                  <button class="delete-rental tbl-action-btn btn-delete" data-id="<?= $r['rental_id'] ?>" title="Hapus">
                     <i class="fas fa-trash-alt"></i>
                   </button>
                   <?php endif; ?>
@@ -2855,7 +3148,7 @@ $grouped_completed = groupRentalsByClient($rentals_completed, $UsersModel);
               $jenisColor = $jenis === 'perusahaan' ? '#0284c7' : '#7c3aed';
               $jenisIcon  = $jenis === 'perusahaan' ? 'fa-building' : 'fa-user';
             ?>
-            <tr class="group-row" style="vertical-align:middle; background-color: #faf5ff;">
+            <tr class="group-row">
               <td><?= $no_completed++; ?></td>
               <!-- ── Customer Cell (Group) ── -->
               <td style="min-width:220px;padding:10px 12px;">
@@ -3162,11 +3455,11 @@ $grouped_completed = groupRentalsByClient($rentals_completed, $UsersModel);
                         </div>
                         <div class="d-flex align-items-center" style="gap:4px;">
                           <a href="<?= site_url('erp/rentals/detail/' . $r_g['rental_id']) ?>"
-                             style="width:32px;height:32px;border-radius:8px;background:#eff6ff;color:#2563eb;display:inline-flex;align-items:center;justify-content:center;border:1px solid #bfdbfe;" title="Detail">
+                             class="tbl-action-btn btn-detail" title="Detail">
                             <i class="fas fa-eye"></i>
                           </a>
                           <?php if ($_canDel): ?>
-                          <button class="delete-rental btn btn-sm btn-light-danger" style="height:32px; width:32px; padding:0; display:inline-flex; align-items:center; justify-content:center;" data-id="<?= $r_g['rental_id'] ?>" title="Hapus">
+                          <button class="delete-rental tbl-action-btn btn-delete" data-id="<?= $r_g['rental_id'] ?>" title="Hapus">
                             <i class="fas fa-trash-alt"></i>
                           </button>
                           <?php endif; ?>
@@ -3282,7 +3575,7 @@ $grouped_completed = groupRentalsByClient($rentals_completed, $UsersModel);
 
           <!-- Tabel -->
           <div class="box-datatable table-responsive">
-            <table id="table_tab_hutang" class="table table-striped table-bordered" style="width:100%">
+            <table id="table_tab_hutang" class="rental-table" style="width:100%">
               <thead>
                 <tr>
                   <th>#</th>
@@ -3504,10 +3797,56 @@ $grouped_completed = groupRentalsByClient($rentals_completed, $UsersModel);
 <script>
   $(document).ready(function() {
     // Init DataTable untuk setiap tab
-    var tableNew       = $('#table_tab_new').DataTable({ language: { url: '<?= base_url() ?>/assets/json/en.json' }, order: [], dom: 'Blfrtip', pageLength: 25, lengthMenu: [[10,25,50,100,-1],['10','25','50','100','Semua']], buttons: [{extend:'copy',text:'<i class="feather icon-copy"></i>'},{extend:'csv',text:'<i class="feather icon-file-text"></i>'},{extend:'excel',text:'<i class="feather icon-file"></i>'},{extend:'print',text:'<i class="feather icon-printer"></i>'}] });
-    var tablePending   = $('#table_tab-pending').DataTable({ language: { url: '<?= base_url() ?>/assets/json/en.json' }, order: [], dom: 'Blfrtip', pageLength: 25, lengthMenu: [[10,25,50,100,-1],['10','25','50','100','Semua']], buttons: [{extend:'copy',text:'<i class="feather icon-copy"></i>'},{extend:'csv',text:'<i class="feather icon-file-text"></i>'},{extend:'excel',text:'<i class="feather icon-file"></i>'},{extend:'print',text:'<i class="feather icon-printer"></i>'}] });
-    var tableMasalah   = $('#table_tab-masalah').DataTable({ language: { url: '<?= base_url() ?>/assets/json/en.json' }, order: [], dom: 'Blfrtip', pageLength: 25, lengthMenu: [[10,25,50,100,-1],['10','25','50','100','Semua']], buttons: [{extend:'copy',text:'<i class="feather icon-copy"></i>'},{extend:'csv',text:'<i class="feather icon-file-text"></i>'},{extend:'excel',text:'<i class="feather icon-file"></i>'},{extend:'print',text:'<i class="feather icon-printer"></i>'}] });
-    var tableCompleted = $('#table_tab-completed').DataTable({ language: { url: '<?= base_url() ?>/assets/json/en.json' }, order: [], dom: 'Blfrtip', pageLength: 25, lengthMenu: [[10,25,50,100,-1],['10','25','50','100','Semua']], buttons: [{extend:'copy',text:'<i class="feather icon-copy"></i>'},{extend:'csv',text:'<i class="feather icon-file-text"></i>'},{extend:'excel',text:'<i class="feather icon-file"></i>'},{extend:'print',text:'<i class="feather icon-printer"></i>'}] });
+    // Fungsi helper: apply header style setelah DataTables render
+    function applyRentalHeaderStyle(tableApi, gradBg, borderColor, textColor) {
+      var wrapper  = $(tableApi.table().container());
+      // Targetkan thead di scrollHead (cloned) dan thead asli
+      wrapper.find('thead tr th, .dataTables_scrollHead thead tr th').each(function() {
+        $(this).css({
+          'background':     gradBg,
+          'border-bottom':  '2px solid ' + borderColor,
+          'border-top':     'none',
+          'border-left':    'none',
+          'border-right':   'none',
+          'color':          textColor,
+          'font-size':      '10px',
+          'font-weight':    '700',
+          'text-transform': 'uppercase',
+          'letter-spacing': '.7px',
+          'padding':        '13px 16px',
+          'white-space':    'nowrap'
+        });
+      });
+      wrapper.find('thead tr').css('background', gradBg);
+      wrapper.find('.dataTables_scrollHead').css('background', gradBg);
+    }
+
+    var dtOpts = function(gradBg, borderColor, textColor) {
+      return {
+        language: { url: '<?= base_url() ?>/assets/json/en.json' },
+        order: [],
+        dom: 'Blfrtip',
+        pageLength: 25,
+        lengthMenu: [[10,25,50,100,-1],['10','25','50','100','Semua']],
+        buttons: [
+          {extend:'copy',  text:'<i class="feather icon-copy"></i>'},
+          {extend:'csv',   text:'<i class="feather icon-file-text"></i>'},
+          {extend:'excel', text:'<i class="feather icon-file"></i>'},
+          {extend:'print', text:'<i class="feather icon-printer"></i>'}
+        ],
+        initComplete: function() {
+          applyRentalHeaderStyle(this.api(), gradBg, borderColor, textColor);
+        },
+        drawCallback: function() {
+          applyRentalHeaderStyle(this.api(), gradBg, borderColor, textColor);
+        }
+      };
+    };
+
+    var tableNew       = $('#table_tab_new').DataTable(dtOpts('linear-gradient(135deg,#eef2ff,#e0e7ff)', '#c7d2fe', '#4f46e5'));
+    var tablePending   = $('#table_tab-pending').DataTable(dtOpts('linear-gradient(135deg,#eef2ff,#e0e7ff)', '#c7d2fe', '#4f46e5'));
+    var tableMasalah   = $('#table_tab-masalah').DataTable(dtOpts('linear-gradient(135deg,#fff0f0,#ffe0e0)', '#fca5a5', '#b91c1c'));
+    var tableCompleted = $('#table_tab-completed').DataTable(dtOpts('linear-gradient(135deg,#f0fdf4,#dcfce7)', '#86efac', '#15803d'));
 
     // Live search client across all DataTables
     function applyGlobalClientSearch(val) {

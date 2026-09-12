@@ -701,6 +701,7 @@
                                     ? $post['accessories_json']
                                     : ($currentRentalForGuard['accessories'] ?? '[]'),
             'kurir_id'       => !empty($post['kurir_id']) ? (int)$post['kurir_id'] : null,
+            'rak'            => (int)($post['rak'] ?? 0),
         ]);
 
         // Sync laptop unit status
@@ -1362,6 +1363,9 @@
         if (!$db->fieldExists('kurir_id', 'ci_rentals')) {
             $db->query("ALTER TABLE ci_rentals ADD COLUMN kurir_id INT DEFAULT NULL");
         }
+        if (!$db->fieldExists('rak', 'ci_rentals')) {
+            $db->query("ALTER TABLE ci_rentals ADD COLUMN rak INT DEFAULT 0");
+        }
         $rental = $RentalModel->find($id);
 
         if (!$rental) {
@@ -1595,6 +1599,11 @@
             return ['user_id' => $c['user_id'], 'name' => trim($c['first_name'] . ' ' . $c['last_name'])];
         }, $couriers_raw_d);
 
+        $allRaks = [];
+        try {
+            $allRaks = $db->table('ci_rak_dokumen')->orderBy('nama_rak', 'ASC')->get()->getResultArray();
+        } catch (\Throwable $e) {}
+
         $data = [
             'title' => 'Rental Details',
             'rental' => $rental,
@@ -1613,6 +1622,7 @@
             'laptops' => $data['laptops'],
             'path_url' => 'rental',
             'rak_info' => $rakInfo, // Info rak dokumen
+            'all_raks' => $allRaks,
             'region_data' => [
                 'ktp' => [
                     'province_id' => $rental['province_ktp_id'] ?? '',
@@ -2734,9 +2744,12 @@
             if (isset($post['status_pembayaran'])) $updateData['status_pembayaran']  = $post['status_pembayaran'];
             if (isset($post['status_denda']))      $updateData['status_denda']       = $post['status_denda'];
             if (isset($post['status_approve']))    $updateData['status_approve']     = $post['status_approve'];
+            if (isset($post['rak']))               $updateData['rak']                = (int)$post['rak'];
 
             if (!empty($updateData)) {
                 $rentalModel->update($id, $updateData);
+                $db = \Config\Database::connect();
+                $db->table('ci_rentals')->where('rental_id', $id)->update($updateData);
             }
 
             // Sync laptop unit status
@@ -2829,17 +2842,33 @@
                 }
             }
 
+            // Ambil info rak terbaru jika ada update rak
+            $updatedRakInfo = null;
+            if (isset($post['rak'])) {
+                $db = \Config\Database::connect();
+                $rId = (int)$post['rak'];
+                if ($rId > 0) {
+                    $updatedRakInfo = $db->table('ci_rak_dokumen')->where('rak_id', $rId)->get()->getRowArray();
+                }
+            }
+
             // AJAX request → return JSON
             if ($request->isAJAX() || $request->getHeaderLine('X-Requested-With') === 'XMLHttpRequest') {
                 return $this->response->setJSON([
                     'error'          => '',
-                    'result'         => 'Status berhasil diperbarui.',
+                    'result'         => 'Data berhasil diperbarui.',
                     'csrf_hash'      => csrf_hash(),
+                    'csrf_token'     => csrf_token(),
+                    'rak_info'       => $updatedRakInfo,
                     'finance_debug'  => $GLOBALS['_finance_debug'] ?? 'not_triggered',
                 ]);
             }
 
-            return redirect()->to(site_url('erp/rentals-list'))->with('success', 'Status rental berhasil diperbarui.');
+            if ($this->request->isAJAX()) {
+                return $this->response->setJSON(['status' => 'success', 'message' => 'Data rental berhasil diperbarui.', 'rak_info' => $updatedRakInfo]);
+            }
+
+            return redirect()->back()->with('success', 'Data rental berhasil diperbarui.');
         }
 
         public function getPriceByDuration()
