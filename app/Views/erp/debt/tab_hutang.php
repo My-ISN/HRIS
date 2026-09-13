@@ -27,147 +27,181 @@ $statusDebt = [
 ];
 ?>
 <style>
-.debt-summary-card{background:#fff3cd;border:1px solid #ffc107;border-radius:10px;padding:16px 20px;margin-bottom:16px}
-.debt-summary-card.lunas{background:#d4edda;border-color:#28a745}
-.debt-stat-row{display:flex;gap:16px;flex-wrap:wrap;margin-bottom:12px}
-.debt-stat-item{flex:1;min-width:110px}
-.debt-stat-label{font-size:11px;color:#6c757d;text-transform:uppercase;letter-spacing:.04em;margin-bottom:2px}
-.debt-stat-value{font-size:18px;font-weight:700;color:#343a40}
-.debt-stat-value.red{color:#dc3545}
-.debt-stat-value.green{color:#28a745}
+/* Debt specific overrides */
 .debt-progress-bar{height:8px;background:#e9ecef;border-radius:4px;overflow:hidden;margin-bottom:4px}
-.debt-progress-fill{height:100%;background:linear-gradient(90deg,#28a745,#20c997);border-radius:4px;transition:width .5s}
-.debt-progress-text{font-size:11px;color:#6c757d}
-/* Tabel cicilan */
-.cicilan-table{width:100%;border-collapse:collapse;margin-top:12px}
-.cicilan-table th{font-size:11px;font-weight:600;color:#6c757d;text-transform:uppercase;letter-spacing:.04em;padding:8px 10px;border-bottom:2px solid #dee2e6;text-align:left;white-space:nowrap}
-.cicilan-table td{padding:10px 10px;border-bottom:1px solid #f0f0f0;vertical-align:middle;font-size:13px}
+.debt-progress-fill{height:100%;background:linear-gradient(90deg,#10b981,#34d399);border-radius:4px;transition:width .5s}
+.debt-progress-text{font-size:11px;color:#64748b}
+/* Badge status cicilan */
+.badge-cicilan{display:inline-block;padding:3px 9px;border-radius:8px;font-size:11px;font-weight:600;white-space:nowrap}
+.badge-belum{background:#f1f5f9;color:#475569}
+.badge-lunas{background:#dcfce7;color:#15803d}
+.badge-sebagian{background:#dbeafe;color:#1e40af}
+.badge-terlambat{background:#fee2e2;color:#991b1b}
+.badge-hari-ini{background:#fef9c3;color:#854d0e}
+/* Mini progress bar */
+.mini-prog-wrap{margin-top:3px}
+.mini-prog-bar{height:3px;background:#e2e8f0;border-radius:2px;overflow:hidden}
+.mini-prog-fill{height:100%;background:#10b981;border-radius:2px}
+.mini-prog-text{font-size:10px;color:#94a3b8;margin-top:1px}
+/* Cicilan table */
+.cicilan-table{width:100%;border-collapse:collapse}
+.cicilan-table th{font-size:11px;font-weight:600;color:#64748b;text-transform:uppercase;letter-spacing:.4px;padding:10px 10px;border-bottom:2px solid #e2e8f0;text-align:left;white-space:nowrap;background:#f8fafc}
+.cicilan-table td{padding:10px 10px;border-bottom:1px solid #f1f5f9;vertical-align:middle;font-size:12.5px;color:#334155}
+.cicilan-table th:first-child,
+.cicilan-table td:first-child{padding-left:22px;width:1%;white-space:nowrap;text-align:center}
+.cicilan-table th:last-child,
+.cicilan-table td:last-child{padding-right:22px;text-align:right;width:1%;white-space:nowrap}
+.cicilan-table th.col-tight,
+.cicilan-table td.col-tight{width:1%;white-space:nowrap}
 .cicilan-table tr:last-child td{border-bottom:none}
-.cicilan-table tr:hover td{background:#f8f9fa}
-/* Badge status */
-.badge-cicilan{display:inline-block;padding:3px 10px;border-radius:12px;font-size:11px;font-weight:600;white-space:nowrap}
-.badge-belum{background:#e9ecef;color:#495057}
-.badge-lunas{background:#d4edda;color:#155724}
-.badge-sebagian{background:#cce5ff;color:#004085}
-.badge-terlambat{background:#f8d7da;color:#721c24}
-.badge-hari-ini{background:#fff3cd;color:#856404}
-/* Progress mini untuk bayar sebagian */
-.mini-prog-wrap{margin-top:4px}
-.mini-prog-bar{height:4px;background:#dee2e6;border-radius:2px;overflow:hidden}
-.mini-prog-fill{height:100%;background:#17a2b8;border-radius:2px}
-.mini-prog-text{font-size:10px;color:#6c757d;margin-top:2px}
+.cicilan-table tr:hover td{background:#f8fafc}
 /* Btn aksi */
-.btn-bayar-cicilan{padding:4px 12px;font-size:12px;border-radius:6px;border:1px solid #28a745;color:#28a745;background:transparent;cursor:pointer;transition:all .2s;white-space:nowrap}
-.btn-bayar-cicilan:hover{background:#28a745;color:#fff}
-.btn-proof-link{color:#007bff;font-size:11px;text-decoration:none}
+.btn-bayar-cicilan{padding:3px 9px;font-size:11.5px;border-radius:6px;border:1px solid #16a34a;color:#16a34a;background:transparent;cursor:pointer;transition:all .2s;white-space:nowrap;display:inline-flex;align-items:center;gap:3px}
+.btn-bayar-cicilan:hover{background:#16a34a;color:#fff}
+.btn-proof-link{color:#6366f1;font-size:11px;text-decoration:none}
 .btn-proof-link:hover{text-decoration:underline}
-.btn-edit-cicilan{padding:4px 8px;font-size:12px;border-radius:6px;border:1px solid #6c757d;color:#6c757d;background:transparent;cursor:pointer;transition:all .2s;margin-left:4px}
-.btn-edit-cicilan:hover{background:#6c757d;color:#fff}
-/* Input nominal bayar dengan tombol lunas */
-.bayar-input-wrap{position:relative}
+.btn-edit-cicilan{padding:3px 7px;font-size:11.5px;border-radius:6px;border:1px solid #cbd5e1;color:#64748b;background:transparent;cursor:pointer;transition:all .2s;display:inline-flex;align-items:center;justify-content:center}
+.btn-edit-cicilan:hover{background:#64748b;color:#fff}
+/* Quick pay buttons */
 .bayar-quick-btns{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}
 .bayar-quick-btn{padding:3px 10px;font-size:11px;border-radius:4px;border:1px solid #dee2e6;background:#f8f9fa;cursor:pointer;transition:all .15s}
 .bayar-quick-btn:hover{background:#e2e6ea;border-color:#adb5bd}
-.bayar-quick-btn.full{border-color:#28a745;color:#28a745}
-.bayar-quick-btn.full:hover{background:#28a745;color:#fff}
+.bayar-quick-btn.full{border-color:#16a34a;color:#16a34a}
+.bayar-quick-btn.full:hover{background:#16a34a;color:#fff}
 /* Empty state */
-.debt-empty-state{text-align:center;padding:40px 20px}
-.debt-empty-state i{font-size:48px;color:#dee2e6;display:block;margin-bottom:12px}
-.debt-empty-state p{color:#6c757d;margin-bottom:16px}
-/* Sisa info box */
-.sisa-info-box{background:#e8f4fd;border:1px solid #bee5eb;border-radius:6px;padding:8px 12px;font-size:12px;color:#0c5460;margin-top:8px}
-.sisa-info-box strong{color:#004085}
+.debt-empty-state{text-align:center;padding:48px 20px}
+.debt-empty-state p{color:#64748b;margin-bottom:16px}
 </style>
 
-<div class="p-3" id="hutang-panel">
+<div class="card-body p-3" id="hutang-panel">
 
 <?php if (!$debt): ?>
 <!-- ═══ BELUM ADA HUTANG ═══ -->
-<div class="debt-empty-state">
-    <i class="feather icon-alert-circle"></i>
-    <p>Belum ada data hutang untuk rental ini.</p>
-    <p class="text-muted" style="font-size:12px;">Gunakan fitur ini jika penyewa kabur, tidak bayar, atau menjual laptop sewaan. Admin atur skema cicilan sesuai kemampuan penyewa.</p>
-    <button class="btn btn-danger btn-sm" data-toggle="modal" data-target="#modalTambahHutang">
-        <i class="feather icon-plus mr-1"></i> Tambah Data Hutang
-    </button>
+<div class="edit-section-card">
+    <div class="edit-section-header">
+        <h6 class="edit-section-title">
+            <i class="feather icon-alert-circle text-danger"></i> Data Hutang
+        </h6>
+        <span class="badge badge-light-secondary font-weight-bold" style="font-size:11px;">Belum Ada</span>
+    </div>
+    <div class="edit-section-body">
+        <div class="debt-empty-state">
+            <div style="width:60px;height:60px;border-radius:14px;background:#fef2f2;display:flex;align-items:center;justify-content:center;margin:0 auto 16px;">
+                <i class="feather icon-alert-circle" style="font-size:28px;color:#ef4444;"></i>
+            </div>
+            <p style="font-size:14px;font-weight:600;color:#1e293b;margin-bottom:6px;">Belum Ada Data Hutang</p>
+            <p class="text-muted" style="font-size:12.5px;max-width:380px;margin:0 auto 20px;">Gunakan fitur ini jika penyewa kabur, tidak bayar, atau menjual laptop sewaan. Admin atur skema cicilan sesuai kemampuan penyewa.</p>
+            <button class="btn btn-danger btn-sm px-4" data-toggle="modal" data-target="#modalTambahHutang">
+                <i class="feather icon-plus mr-1"></i> Tambah Data Hutang
+            </button>
+        </div>
+    </div>
 </div>
 
 <?php else: ?>
 <!-- ═══ ADA DATA HUTANG ═══ -->
 
-<!-- Summary Card -->
-<div class="debt-summary-card <?= $debt['status'] === 'lunas' ? 'lunas' : '' ?>">
-    <div style="display:flex;justify-content:space-between;align-items:flex-start;flex-wrap:wrap;gap:8px;margin-bottom:10px">
-        <div>
-            <span class="badge <?= $statusDebt[$debt['status']]['class'] ?? 'badge-secondary' ?> mr-2">
+<!-- Card: Ringkasan Hutang -->
+<div class="edit-section-card">
+    <div class="edit-section-header">
+        <h6 class="edit-section-title">
+            <i class="feather icon-alert-triangle text-danger"></i> Ringkasan Hutang
+        </h6>
+        <div style="display:flex;align-items:center;gap:8px;">
+            <span class="badge <?= $statusDebt[$debt['status']]['class'] ?? 'badge-secondary' ?>" style="font-size:11px;">
                 <?= $statusDebt[$debt['status']]['label'] ?? $debt['status'] ?>
             </span>
-            <small class="text-muted"><?= $reasonLabels[$debt['reason']] ?? $debt['reason'] ?></small>
+            <small class="text-muted" style="font-size:11px;"><?= $reasonLabels[$debt['reason']] ?? $debt['reason'] ?></small>
         </div>
-        <div style="display:flex;gap:8px;flex-wrap:wrap">
-            <a href="<?= site_url('erp/rentals/debt/surat/' . $rentalId) ?>" target="_blank" class="btn btn-warning btn-sm">
-                <i class="feather icon-printer mr-1"></i> Print Surat Hutang
-            </a>
-            <button class="btn btn-primary btn-sm" data-toggle="modal" data-target="#modalTambahCicilan">
-                <i class="feather icon-plus mr-1"></i> Tambah Cicilan Manual
-            </button>
-            <?php if (!empty($_isComp) || ($_userType ?? '') === 'staff'): ?>
-            <button class="btn btn-outline-danger btn-sm" id="btnHapusHutang" data-debt-id="<?= $debtId ?>">
-                <i class="feather icon-trash-2 mr-1"></i> Hapus
-            </button>
-            <?php endif; ?>
+    </div>
+    <div class="edit-section-body">
+
+        <!-- Stat Strip -->
+        <div class="row mb-3">
+            <div class="col-4">
+                <div style="background:#fff5f5;border:1px solid #fecaca;border-radius:10px;padding:14px 16px;text-align:center;">
+                    <div style="font-size:10px;font-weight:600;text-transform:uppercase;letter-spacing:.5px;color:#ef4444;margin-bottom:4px;">Total Hutang</div>
+                    <div style="font-size:17px;font-weight:800;color:#dc2626;">Rp <?= number_format($totalAmount, 0, ',', '.') ?></div>
+                </div>
+            </div>
+            <div class="col-4">
+                <div style="background:#f0fdf4;border:1px solid #bbf7d0;border-radius:10px;padding:14px 16px;text-align:center;">
+                    <div style="font-size:10px;font-weight:600;text-transform:uppercase;letter-spacing:.5px;color:#16a34a;margin-bottom:4px;">Sudah Dibayar</div>
+                    <div style="font-size:17px;font-weight:800;color:#15803d;">Rp <?= number_format($paidAmount, 0, ',', '.') ?></div>
+                </div>
+            </div>
+            <div class="col-4">
+                <div style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:10px;padding:14px 16px;text-align:center;">
+                    <div style="font-size:10px;font-weight:600;text-transform:uppercase;letter-spacing:.5px;color:#64748b;margin-bottom:4px;">Sisa Hutang</div>
+                    <div style="font-size:17px;font-weight:800;color:#1e293b;">Rp <?= number_format(max(0, $sisaAmount), 0, ',', '.') ?></div>
+                </div>
+            </div>
         </div>
 
-    </div>
-    <div class="debt-stat-row">
-        <div class="debt-stat-item">
-            <div class="debt-stat-label">Total Hutang</div>
-            <div class="debt-stat-value red">Rp <?= number_format($totalAmount, 0, ',', '.') ?></div>
+        <!-- Progress -->
+        <div class="mb-3">
+            <div class="debt-progress-bar"><div class="debt-progress-fill" style="width:<?= $pctLunas ?>%"></div></div>
+            <div class="debt-progress-text"><?= $lunasCicilan ?> dari <?= $totalCicilan ?> cicilan lunas &nbsp;·&nbsp; <?= $pctLunas ?>%</div>
         </div>
-        <div class="debt-stat-item">
-            <div class="debt-stat-label">Sudah Dibayar</div>
-            <div class="debt-stat-value green">Rp <?= number_format($paidAmount, 0, ',', '.') ?></div>
+
+        <?php if (!empty($debt['keterangan'])): ?>
+        <div style="font-size:12px;color:#64748b;padding:8px 12px;background:#f8fafc;border-radius:8px;border:1px solid #e2e8f0;">
+            <i class="feather icon-info mr-1 text-primary"></i><?= esc($debt['keterangan']) ?>
         </div>
-        <div class="debt-stat-item">
-            <div class="debt-stat-label">Sisa Hutang</div>
-            <div class="debt-stat-value">Rp <?= number_format(max(0, $sisaAmount), 0, ',', '.') ?></div>
+        <?php endif; ?>
+
+        <!-- Action Buttons -->
+        <div class="d-flex justify-content-between align-items-center mt-3 pt-3 border-top">
+            <span class="text-muted small">
+                <i class="fas fa-info-circle text-primary mr-1"></i> Cicilan bisa dibayar penuh atau sebagian — sisa otomatis dijadwalkan ulang.
+            </span>
+            <div class="d-flex align-items-center" style="gap:8px;flex-shrink:0;">
+                <a href="<?= site_url('erp/rentals/debt/surat/' . $rentalId) ?>" target="_blank" class="btn btn-sm btn-outline-warning" style="font-size:12px;white-space:nowrap;">
+                    <i class="feather icon-printer mr-1"></i> Print Surat
+                </a>
+                <button class="btn btn-sm btn-outline-primary" data-toggle="modal" data-target="#modalTambahCicilan" style="font-size:12px;white-space:nowrap;">
+                    <i class="feather icon-plus mr-1"></i> Tambah Cicilan
+                </button>
+                <?php if (!empty($_isComp) || ($_userType ?? '') === 'staff'): ?>
+                <button class="btn btn-sm btn-outline-danger" id="btnHapusHutang" data-debt-id="<?= $debtId ?>" style="font-size:12px;white-space:nowrap;">
+                    <i class="feather icon-trash-2 mr-1"></i> Hapus
+                </button>
+                <?php endif; ?>
+            </div>
         </div>
     </div>
-    <div class="debt-progress-bar"><div class="debt-progress-fill" style="width:<?= $pctLunas ?>%"></div></div>
-    <div class="debt-progress-text"><?= $lunasCicilan ?> dari <?= $totalCicilan ?> cicilan lunas &nbsp;·&nbsp; <?= $pctLunas ?>%</div>
-    <?php if (!empty($debt['keterangan'])): ?>
-    <div style="font-size:12px;color:#6c757d;margin-top:8px;padding-top:8px;border-top:1px solid rgba(0,0,0,.08)">
-        <i class="feather icon-info mr-1"></i><?= esc($debt['keterangan']) ?>
-    </div>
-    <?php endif; ?>
 </div>
 
-<!-- Tabel Cicilan -->
-<div style="background:#fff;border:1px solid #dee2e6;border-radius:10px;overflow:hidden">
-    <div style="padding:12px 16px;border-bottom:1px solid #dee2e6;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px">
-        <strong style="font-size:14px">Jadwal Cicilan</strong>
-        <small class="text-muted">
-            <i class="feather icon-info" style="font-size:11px"></i>
+<!-- Card: Tabel Cicilan -->
+<div class="edit-section-card">
+    <div class="edit-section-header">
+        <h6 class="edit-section-title">
+            <i class="feather icon-list text-primary"></i> Jadwal Cicilan
+        </h6>
+        <small class="text-muted" style="font-size:11px;">
+            <i class="feather icon-info" style="font-size:11px;"></i>
             Bisa bayar sebagian — sisa otomatis jadi cicilan baru
         </small>
     </div>
 
     <?php if (empty($installments)): ?>
-    <div style="text-align:center;padding:30px;color:#6c757d">Belum ada jadwal cicilan.</div>
+    <div class="edit-section-body">
+        <div style="text-align:center;padding:24px;color:#64748b;font-size:13px;">Belum ada jadwal cicilan.</div>
+    </div>
     <?php else: ?>
-    <div style="overflow-x:auto">
+    <div style="overflow:hidden;">
     <table class="cicilan-table">
         <thead>
             <tr>
-                <th>#</th>
+                <th style="text-align:center;">#</th>
                 <th>Nominal</th>
                 <th>Sudah Bayar</th>
                 <th>Sisa</th>
-                <th>Jatuh Tempo</th>
-                <th>Status</th>
-                <th>Tgl Bayar</th>
-                <th>Bukti</th>
-                <th>Aksi</th>
+                <th class="col-tight">Jatuh Tempo</th>
+                <th class="col-tight">Status</th>
+                <th class="col-tight">Tgl Bayar</th>
+                <th class="col-tight">Bukti</th>
+                <th style="text-align:right;">Aksi</th>
             </tr>
         </thead>
         <tbody>
@@ -177,7 +211,6 @@ $statusDebt = [
             $isLunas   = ($inst['status'] === 'lunas');
             $isSebagian = ($inst['status'] === 'sebagian');
 
-            // Kolom paid_amount & remaining mungkin belum ada di DB lama → fallback
             $instPaid      = isset($inst['paid_amount'])      ? (float)$inst['paid_amount']      : ($isLunas ? (float)$inst['amount'] : 0);
             $instRemaining = isset($inst['remaining_amount']) ? (float)$inst['remaining_amount'] : ($isLunas ? 0 : (float)$inst['amount']);
             $instAmount    = (float)$inst['amount'];
@@ -196,15 +229,15 @@ $statusDebt = [
             }
         ?>
         <tr>
-            <td style="font-weight:600;color:#6c757d"><?= $inst['installment_no'] ?></td>
+            <td style="text-align:center;font-weight:600;color:#94a3b8;font-size:12px;"><?= $inst['installment_no'] ?></td>
 
-            <!-- Nominal asli -->
-            <td><strong>Rp <?= number_format($instAmount, 0, ',', '.') ?></strong></td>
+            <!-- Nominal -->
+            <td><strong style="font-size:12.5px;">Rp <?= number_format($instAmount, 0, ',', '.') ?></strong></td>
 
-            <!-- Sudah bayar + mini progress -->
+            <!-- Sudah bayar -->
             <td>
                 <?php if ($instPaid > 0): ?>
-                <span class="text-success" style="font-weight:600">Rp <?= number_format($instPaid, 0, ',', '.') ?></span>
+                <span class="text-success" style="font-weight:600;font-size:12px;">Rp <?= number_format($instPaid, 0, ',', '.') ?></span>
                 <?php if (!$isLunas): ?>
                 <div class="mini-prog-wrap">
                     <div class="mini-prog-bar"><div class="mini-prog-fill" style="width:<?= $pctBayar ?>%"></div></div>
@@ -221,18 +254,18 @@ $statusDebt = [
                 <?php if ($isLunas): ?>
                 <span class="text-muted">—</span>
                 <?php else: ?>
-                <span class="text-danger" style="font-weight:600">Rp <?= number_format($instRemaining, 0, ',', '.') ?></span>
+                <span class="text-danger" style="font-weight:600;font-size:12px;">Rp <?= number_format($instRemaining, 0, ',', '.') ?></span>
                 <?php if ($isSebagian): ?>
-                <br><small class="text-info" style="font-size:10px"><i class="feather icon-arrow-right"></i> cicilan baru</small>
+                <br><small class="text-info" style="font-size:10px;"><i class="feather icon-arrow-right"></i> cicilan baru</small>
                 <?php endif; ?>
                 <?php endif; ?>
             </td>
 
             <!-- Jatuh tempo -->
-            <td style="white-space:nowrap">
+            <td class="col-tight" style="font-size:12px;">
                 <?= date('d M Y', strtotime($inst['due_date'])) ?>
                 <?php if ($isToday && !$isLunas): ?>
-                <span class="badge badge-warning ml-1" style="font-size:10px">Hari Ini</span>
+                <span class="badge badge-warning ml-1" style="font-size:9px;">Hari Ini</span>
                 <?php endif; ?>
                 <?php if (!empty($inst['catatan']) && strpos($inst['catatan'], 'Sisa dari') !== false): ?>
                 <br><small class="text-muted" style="font-size:10px;font-style:italic"><?= esc($inst['catatan']) ?></small>
@@ -240,19 +273,19 @@ $statusDebt = [
             </td>
 
             <!-- Status -->
-            <td><span class="badge-cicilan <?= $badgeClass ?>"><?= $badgeText ?></span></td>
+            <td class="col-tight"><span class="badge-cicilan <?= $badgeClass ?>"><?= $badgeText ?></span></td>
 
             <!-- Tgl bayar -->
-            <td>
+            <td class="col-tight" style="font-size:11px;">
                 <?php if ($inst['paid_date']): ?>
-                <small class="text-muted"><?= date('d M Y', strtotime($inst['paid_date'])) ?></small>
+                <span class="text-muted"><?= date('d M Y', strtotime($inst['paid_date'])) ?></span>
                 <?php else: ?>
                 <span class="text-muted">—</span>
                 <?php endif; ?>
             </td>
 
             <!-- Bukti -->
-            <td>
+            <td class="col-tight" style="font-size:11px;">
                 <?php if (!empty($inst['payment_proof'])): ?>
                 <a href="<?= base_url('uploads/debt_proofs/' . $inst['payment_proof']) ?>" target="_blank" class="btn-proof-link">
                     <i class="feather icon-image"></i> Lihat
@@ -261,18 +294,17 @@ $statusDebt = [
 
                 <?php if ($isLunas || $isSebagian || $instPaid > 0): ?>
                 <a href="<?= site_url('erp/rentals/debt/kwitansi/' . $inst['installment_id']) ?>" target="_blank"
-                   class="btn-proof-link" style="color:#28a745;white-space:nowrap;" title="Lihat Kwitansi">
+                   class="btn-proof-link" style="color:#16a34a;white-space:nowrap;" title="Lihat Kwitansi">
                     <i class="feather icon-file-text"></i> Kwitansi
                 </a>
-                <?php else: ?>
-                <?php if (empty($inst['payment_proof'])): ?>
+                <?php elseif (empty($inst['payment_proof'])): ?>
                 <span class="text-muted">—</span>
-                <?php endif; ?>
                 <?php endif; ?>
             </td>
 
             <!-- Aksi -->
-            <td style="white-space:nowrap">
+            <td style="text-align:right;white-space:nowrap;">
+                <div style="display:inline-flex;align-items:center;justify-content:flex-end;gap:4px;">
                 <?php if (!$isLunas): ?>
                 <button class="btn-bayar-cicilan"
                     onclick="openBayarModal(
@@ -281,7 +313,7 @@ $statusDebt = [
                         <?= $instRemaining ?>,
                         <?= $instAmount ?>
                     )">
-                    <i class="feather icon-credit-card mr-1"></i>Bayar
+                    <i class="feather icon-credit-card"></i> Bayar
                 </button>
                 <?php endif; ?>
                 <button class="btn-edit-cicilan" title="Edit cicilan"
@@ -296,14 +328,15 @@ $statusDebt = [
                 </button>
                 <?php if (!$isLunas): ?>
                 <button class="btn-edit-cicilan" title="Hapus cicilan ini"
-                    style="border-color:#dc3545;color:#dc3545;margin-left:4px"
+                    style="border-color:#ef4444;color:#ef4444;"
                     onclick="hapusCicilan(<?= $inst['installment_id'] ?>, <?= $inst['installment_no'] ?>)">
                     <i class="feather icon-trash-2"></i>
                 </button>
                 <?php endif; ?>
                 <?php if ($isLunas): ?>
-                <span class="text-success" style="font-size:12px;margin-left:4px"><i class="feather icon-check"></i> Lunas</span>
+                <span class="text-success ml-1" style="font-size:11px;font-weight:600;"><i class="feather icon-check"></i> Lunas</span>
                 <?php endif; ?>
+                </div>
             </td>
         </tr>
         <?php endforeach; ?>
@@ -315,7 +348,6 @@ $statusDebt = [
 
 <?php endif; ?>
 </div><!-- /#hutang-panel -->
-
 
 <!-- ═══════════════════════════════════════════════════════════
      MODAL: TAMBAH HUTANG BARU
