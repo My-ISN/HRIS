@@ -2936,16 +2936,22 @@ $user_info = $UsersModel->where('user_id', $usession['sup_user_id'])->first();
                             </div>
                         </div>
 
-                        <!-- Card Footer: Clean Action Bar -->
-                        <div class="card-footer bg-white d-flex align-items-center justify-content-between py-3 px-4" style="border-top: 1px solid #e2e8f0; border-radius: 0 0 12px 12px;">
-                            <span class="text-muted d-none d-sm-inline" style="font-size: 12.5px;">
-                                <i class="feather icon-info mr-1 text-primary"></i> Data perpanjangan akan otomatis membuat invoice extend baru dan mengupdate jadwal jatuh tempo.
-                            </span>
-                            <button type="submit" class="btn btn-primary font-weight-bold ladda-button px-4 ml-auto" data-style="expand-right" style="border-radius: 8px; height: 42px; display: inline-flex; align-items: center; gap: 6px;">
-                                <i class="feather icon-check-circle" style="font-size: 15px;"></i>
-                                <span class="ladda-label">Proses Perpanjangan</span>
-                                <span class="ladda-spinner"></span>
-                            </button>
+                            <!-- Action Buttons Footer -->
+                            <div class="d-flex justify-content-between align-items-center mt-3 pt-3 border-top">
+                                <span class="text-muted small">
+                                    <i class="fas fa-info-circle text-primary mr-1"></i> Data perpanjangan akan otomatis membuat invoice extend baru dan mengupdate jadwal jatuh tempo.
+                                </span>
+                                <div class="d-flex align-items-center" style="flex-shrink: 0;">
+                                    <a href="<?= site_url('erp/rentals') ?>" class="btn btn-outline-secondary mr-2 px-3" style="font-size: 13px; white-space: nowrap;">
+                                        <i class="fas fa-arrow-left mr-1"></i> Kembali
+                                    </a>
+                                    <button type="submit" class="btn btn-primary px-4 ladda-button" data-style="expand-right" style="font-size: 13px; height: 38px; white-space: nowrap;">
+                                        <i class="fas fa-check-circle mr-1"></i>
+                                        <span class="ladda-label font-weight-bold">Proses Perpanjangan</span>
+                                        <span class="ladda-spinner"></span>
+                                    </button>
+                                </div>
+                            </div>
                         </div>
                         </form>
                     </div>
