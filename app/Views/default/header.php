@@ -410,13 +410,16 @@ $setup_modules = unserialize($xin_com_system['setup_modules']);
                                 display: flex;
                                 align-items: center;
                                 justify-content: center;
-                                border: 1px solid #e0e0e0;
-                                box-shadow: 0 1px 3px rgba(0,0,0,0.1);
-                                z-index: 2;
+                                border: 1.5px solid var(--theme-sidebar, #fff);
+                                box-shadow: 0 1px 3px rgba(0,0,0,0.15);
+                                z-index: 12;
                             }
                             .mobile-online-indicator i {
                                 font-size: 8px;
                                 color: #2ecc71;
+                            }
+                            .pc-header .avatar-wrapper.is-mobile-only::after {
+                                display: none !important;
                             }
                         </style>
 
@@ -520,10 +523,14 @@ $setup_modules = unserialize($xin_com_system['setup_modules']);
                                                 avatarWrapEl.appendChild(imgEl);
 
                                                 if (isMobileOnline) {
+                                                    avatarWrapEl.classList.add("has-mobile-indicator");
+                                                    if (!isWebOnline) {
+                                                        avatarWrapEl.classList.add("is-mobile-only");
+                                                    }
                                                     const mobileIndicator = document.createElement("div");
                                                     mobileIndicator.className = "mobile-online-indicator";
                                                     mobileIndicator.innerHTML = '<i class="fas fa-mobile-alt"></i>';
-                                                    mobileIndicator.title = "Online via Mobile";
+                                                    mobileIndicator.title = isWebOnline ? "Online via Web & Mobile" : "Online via Mobile";
                                                     avatarWrapEl.appendChild(mobileIndicator);
                                                 }
 

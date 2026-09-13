@@ -31,6 +31,7 @@ class MobileApi extends BaseMobileController
         'update_biometric_status'   => \App\Controllers\Mobile\AuthController::class,
         'google_login'              => \App\Controllers\Mobile\AuthController::class,
         'delete_account'            => \App\Controllers\Mobile\AuthController::class,
+        'logout'                    => \App\Controllers\Mobile\AuthController::class,
 
         // SystemController
         'ping'                      => \App\Controllers\Mobile\SystemController::class,
@@ -281,6 +282,26 @@ class MobileApi extends BaseMobileController
      */
     public function _remap($method, ...$params)
     {
+        // Auto-refresh last_mobile_activity_timestamp if user_id is present (throttled via cache)
+        if ($method !== 'logout') {
+            $userId = $this->request->getVar('user_id') ?: $this->request->getHeaderLine('X-User-Id');
+            if (!empty($userId) && is_numeric($userId)) {
+                $cacheKey = 'mob_act_' . (int)$userId;
+                if (!cache($cacheKey)) {
+                    try {
+                        $db = \Config\Database::connect();
+                        $db->table('ci_erp_users')->where('user_id', (int)$userId)->update([
+                            'last_mobile_activity_timestamp' => time(),
+                            'is_logged_in' => 1,
+                        ]);
+                        cache()->save($cacheKey, time(), 45);
+                    } catch (\Throwable $e) {
+                        // Non-blocking if table or connection is busy
+                    }
+                }
+            }
+        }
+
         if (isset(self::$methodToController[$method])) {
             $controllerClass = self::$methodToController[$method];
             $controller = new $controllerClass();

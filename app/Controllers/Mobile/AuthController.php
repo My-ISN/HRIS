@@ -62,6 +62,13 @@ class AuthController extends BaseMobileController
                         $role_resources = ($role) ? ($role['role_resources'] ?? '') : '';
                     }
 
+                    $now = time();
+                    $db->table('ci_erp_users')->where('user_id', $user['user_id'])->update([
+                        'last_mobile_activity_timestamp' => $now,
+                        'last_login_date' => date('d-m-Y H:i:s'),
+                        'is_logged_in' => 1,
+                    ]);
+
                     return $this->respond([
                         'status' => true,
                         'message' => 'Login successful',
@@ -461,6 +468,13 @@ class AuthController extends BaseMobileController
                 $role_resources = ($role) ? ($role['role_resources'] ?? '') : '';
             }
 
+            $now = time();
+            $db->table('ci_erp_users')->where('user_id', $user['user_id'])->update([
+                'last_mobile_activity_timestamp' => $now,
+                'last_login_date' => date('d-m-Y H:i:s'),
+                'is_logged_in' => 1,
+            ]);
+
             return $this->respond([
                 'status' => true,
                 'message' => 'Login Fingerprint Berhasil',
@@ -572,6 +586,7 @@ class AuthController extends BaseMobileController
                     'is_active'       => 1,
                     'created_at'      => date('Y-m-d H:i:s'),
                     'last_login_date' => date('d-m-Y H:i:s'),
+                    'last_mobile_activity_timestamp' => time(),
                     'is_logged_in'    => 1,
                 ];
 
@@ -581,6 +596,7 @@ class AuthController extends BaseMobileController
             } else {
                 // Update last login
                 $db->table('ci_erp_users')->where('user_id', $user['user_id'])->update([
+                    'last_mobile_activity_timestamp' => time(),
                     'last_login_date' => date('d-m-Y H:i:s'),
                     'is_logged_in'    => 1,
                 ]);
@@ -647,6 +663,23 @@ class AuthController extends BaseMobileController
             return $this->respond(['status' => true, 'message' => 'Akun berhasil dihapus.']);
         } catch (\Exception $e) {
             return $this->respond(['status' => false, 'message' => 'Internal Server Error: ' . $e->getMessage()], 500);
+        }
+    }
+
+    public function logout()
+    {
+        try {
+            $user_id = $this->request->getVar('user_id');
+            if ($user_id) {
+                $db = \Config\Database::connect();
+                $db->table('ci_erp_users')->where('user_id', (int)$user_id)->update([
+                    'last_mobile_activity_timestamp' => 0,
+                    'last_logout_date' => date('Y-m-d H:i:s')
+                ]);
+            }
+            return $this->respond(['status' => true, 'message' => 'Logout successful'], 200);
+        } catch (\Exception $e) {
+            return $this->respond(['status' => false, 'message' => $e->getMessage()], 500);
         }
     }
 }
