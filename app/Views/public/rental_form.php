@@ -614,6 +614,170 @@ body { -webkit-font-smoothing: antialiased; }
 .badge-purple { background: #E0D7FE; color: var(--primary); }
 .badge-blue { background: #E0F2FE; color: #0284C7; }
 .badge-green { background: #DCFCE7; color: #16A34A; }
+
+/* ============================================================
+   DESKTOP LAYOUT v2 — 2-Column: Sidebar + Form Content
+   ============================================================ */
+body { max-width: none !important; padding-bottom: 40px; }
+
+/* === Flat Header (no gradient) === */
+.header {
+  background: #6C3CE1 !important;
+  padding: 20px 24px !important;
+  text-align: left !important;
+  display: flex !important;
+  align-items: center !important;
+  gap: 14px !important;
+  overflow: visible;
+}
+.header::before, .header::after { display: none !important; }
+.header-icon {
+  width: 42px !important; height: 42px !important;
+  background: rgba(255,255,255,.15) !important;
+  border-radius: 10px !important;
+  font-size: 0 !important; /* hide emoji fallback */
+  display: flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  flex-shrink: 0;
+}
+.header h1 {
+  font-size: 17px !important;
+  font-weight: 700 !important;
+  letter-spacing: -.2px !important;
+}
+.header p { font-size: 12px !important; margin-top: 2px !important; }
+
+/* === Steps bar — visible on mobile only === */
+.steps {
+  background: #6C3CE1;
+  padding: 0 16px 14px !important;
+  border-bottom: 1px solid rgba(255,255,255,.1);
+  gap: 4px !important;
+}
+.step { font-size: 10px !important; }
+.step-num { width: 20px !important; height: 20px !important; font-size: 10px !important; }
+.step-line { width: 12px !important; }
+
+/* === Page Layout grid === */
+.content { padding: 0 !important; max-width: none !important; }
+.page-layout {
+  max-width: 1120px;
+  margin: 0 auto;
+  padding: 20px 16px 40px;
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 20px;
+}
+.wizard-content { min-width: 0; }
+
+/* === Sidebar — desktop only === */
+.wizard-sidebar {
+  display: none;
+  flex-direction: column;
+  gap: 14px;
+  position: sticky;
+  top: 20px;
+}
+.sidebar-step-list {
+  background: #fff;
+  border-radius: 12px;
+  box-shadow: 0 1px 5px rgba(0,0,0,.07);
+  overflow: hidden;
+}
+.sidebar-step-item {
+  display: flex; align-items: center; gap: 12px;
+  padding: 13px 16px;
+  cursor: pointer; border-bottom: 1px solid #e2e8f0;
+  transition: background .15s;
+}
+.sidebar-step-item:last-child { border-bottom: none; }
+.sidebar-step-item:hover { background: #f9f9f9; }
+.sidebar-step-item.active { background: #f0ecff; }
+.sidebar-step-num {
+  width: 28px; height: 28px; border-radius: 50%;
+  background: #f0f0f8; color: #8492a6;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 11px; font-weight: 700; flex-shrink: 0;
+  transition: all .2s;
+}
+.sidebar-step-item.active .sidebar-step-num { background: #6C3CE1; color: #fff; }
+.sidebar-step-item.completed .sidebar-step-num { background: #22c55e; color: #fff; }
+.sidebar-step-label { font-size: 13px; font-weight: 600; color: #8492a6; }
+.sidebar-step-item.active .sidebar-step-label,
+.sidebar-step-item.completed .sidebar-step-label { color: #2e3a59; }
+.sidebar-step-sub { font-size: 11px; color: #8492a6; margin-top: 1px; }
+
+/* === Sidebar summary card === */
+.sidebar-summary {
+  background: #fff;
+  border-radius: 12px;
+  box-shadow: 0 1px 5px rgba(0,0,0,.07);
+  overflow: hidden;
+}
+.sidebar-summary-header {
+  padding: 12px 16px;
+  border-bottom: 1px solid #e2e8f0;
+  font-size: 11px; font-weight: 700;
+  color: #8492a6; text-transform: uppercase; letter-spacing: .6px;
+}
+.sidebar-summary-body { padding: 14px 16px; }
+.sum-row {
+  display: flex; justify-content: space-between; align-items: flex-start;
+  margin-bottom: 8px; font-size: 12px; gap: 8px;
+}
+.sum-row:last-child { margin-bottom: 0; }
+.sum-row .sum-label { color: #8492a6; flex-shrink: 0; }
+.sum-row .sum-val { font-weight: 600; color: #1a202c; text-align: right; }
+.sum-divider { border: none; border-top: 1px solid #e2e8f0; margin: 10px 0; }
+.sum-total-label { font-size: 13px; font-weight: 700; color: #1a202c; }
+.sum-total-val { font-size: 17px; font-weight: 800; color: #6C3CE1; }
+
+/* === Desktop responsive === */
+@media (min-width: 768px) {
+  .steps { display: none !important; }
+  .page-layout {
+    grid-template-columns: 270px 1fr;
+    padding: 28px 24px 40px;
+    align-items: start;
+  }
+  .wizard-sidebar { display: flex; }
+  .laptop-grid { grid-template-columns: repeat(3, 1fr) !important; }
+}
+@media (min-width: 1000px) {
+  .laptop-grid { grid-template-columns: repeat(4, 1fr) !important; }
+}
+
+/* === Laptop grid base === */
+.laptop-grid { display: grid; grid-template-columns: repeat(2, 1fr) !important; }
+
+/* === Cards clean === */
+.card {
+  border-radius: 12px !important;
+  box-shadow: 0 1px 5px rgba(0,0,0,.07) !important;
+}
+/* Hide emoji span in card titles */
+.card-title > span:first-child { display: none !important; }
+
+/* === Flat buttons (no gradient) === */
+.btn-next { background: #6C3CE1 !important; background-image: none !important; box-shadow: none !important; }
+.btn-next:hover { background: #5a2db8 !important; opacity: 1 !important; }
+.btn-submit-order { background: #22c55e !important; background-image: none !important; box-shadow: none !important; }
+.btn-submit-order:hover { background: #16a34a !important; opacity: 1 !important; }
+.btn { background: #6C3CE1 !important; background-image: none !important; box-shadow: none !important; }
+.btn:hover { background: #5a2db8 !important; }
+
+/* === Price display solid dark (no gradient) === */
+.price-display { background: #1e1b4b !important; background-image: none !important; }
+
+/* === Form elements border-radius === */
+input, select, textarea { border-radius: 8px !important; }
+
+/* === Addr grid responsive === */
+@media (max-width: 420px) { .addr-grid { grid-template-columns: 1fr !important; } }
+
+/* === Success screen === */
+#success-screen { background: #f8f7ff !important; }
 </style>
 </head>
 <body>
@@ -621,16 +785,20 @@ body { -webkit-font-smoothing: antialiased; }
 <div id="main-form">
   <!-- Header -->
   <div class="header">
-    <div class="header-icon">💻</div>
-    <h1>Form Sewa Laptop</h1>
-    <p>Istana Komputer Laptop Rental • Jakarta Timur</p>
+    <div class="header-icon">
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="3" width="20" height="14" rx="2"/><path d="M8 21h8M12 17v4"/></svg>
+    </div>
+    <div>
+      <h1>Form Sewa Laptop</h1>
+      <p>Istana Komputer Laptop Rental &bull; Jakarta Timur</p>
+    </div>
   </div>
 
-  <!-- Steps -->
+  <!-- Steps bar (mobile only — hidden on desktop via CSS) -->
   <div class="steps">
     <div class="step active" id="step-ind-1" onclick="goToStep(1)">
       <div class="step-num">1</div>
-      <span>Unit Laptop</span>
+      <span>Laptop</span>
     </div>
     <div class="step-line" id="step-line-1"></div>
     <div class="step" id="step-ind-2" onclick="goToStep(2)">
@@ -649,12 +817,104 @@ body { -webkit-font-smoothing: antialiased; }
     </div>
   </div>
 
-  <div class="content">
+  <div class="page-layout">
+
+    <!-- Sidebar: step navigator + order summary (desktop only) -->
+    <aside class="wizard-sidebar" id="wizard-sidebar">
+
+      <div class="sidebar-step-list">
+        <div class="sidebar-step-item active" id="sbar-step-1" onclick="goToStep(1)">
+          <div class="sidebar-step-num">1</div>
+          <div>
+            <div class="sidebar-step-label">Unit Laptop</div>
+            <div class="sidebar-step-sub">Pilih unit &amp; aksesoris</div>
+          </div>
+        </div>
+        <div class="sidebar-step-item" id="sbar-step-2" onclick="goToStep(2)">
+          <div class="sidebar-step-num">2</div>
+          <div>
+            <div class="sidebar-step-label">Durasi &amp; Pengiriman</div>
+            <div class="sidebar-step-sub">Tanggal &amp; metode kirim</div>
+          </div>
+        </div>
+        <div class="sidebar-step-item" id="sbar-step-3" onclick="goToStep(3)">
+          <div class="sidebar-step-num">3</div>
+          <div>
+            <div class="sidebar-step-label">Data Diri &amp; Jaminan</div>
+            <div class="sidebar-step-sub">Identitas &amp; dokumen</div>
+          </div>
+        </div>
+        <div class="sidebar-step-item" id="sbar-step-4" onclick="goToStep(4)">
+          <div class="sidebar-step-num">4</div>
+          <div>
+            <div class="sidebar-step-label">Konfirmasi &amp; Kirim</div>
+            <div class="sidebar-step-sub">Review pesanan</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="sidebar-summary">
+        <div class="sidebar-summary-header">Ringkasan Pesanan</div>
+        <div class="sidebar-summary-body">
+          <div class="sum-row">
+            <span class="sum-label">Laptop</span>
+            <span class="sum-val" id="summary-laptop-name" style="max-width:160px;text-align:right;">—</span>
+          </div>
+          <div class="sum-row" id="summary-laptop-line" style="display:none;">
+            <span class="sum-label">Tarif/hari</span>
+            <span class="sum-val" id="sb-price-per-day">—</span>
+          </div>
+          <div class="sum-row" id="sb-duration-row" style="display:none;">
+            <span class="sum-label">Durasi</span>
+            <span class="sum-val" id="sb-price-days">—</span>
+          </div>
+          <div class="sum-row" id="sb-date-row" style="display:none;">
+            <span class="sum-label">Mulai sewa</span>
+            <span class="sum-val" id="summary-start-date">—</span>
+          </div>
+          <div class="sum-row" id="sb-renter-row" style="display:none;">
+            <span class="sum-label">Pemesan</span>
+            <span class="sum-val" id="summary-renter-name">—</span>
+          </div>
+          <div class="sum-divider"></div>
+          <div class="sum-row">
+            <span class="sum-label">Subtotal Sewa</span>
+            <span class="sum-val" id="sb-subtotal">Rp 0</span>
+          </div>
+          <div class="sum-row" id="sb-shipping-row" style="display:none;">
+            <span class="sum-label">Ongkir</span>
+            <span class="sum-val" id="sb-price-shipping">—</span>
+          </div>
+          <div class="sum-row" id="sb-acc-row" style="display:none;">
+            <span class="sum-label">Aksesoris</span>
+            <span class="sum-val" id="sb-price-acc">—</span>
+          </div>
+          <div class="sum-row">
+            <span class="sum-label">Biaya Admin</span>
+            <span class="sum-val">Rp <?= number_format($admin_fee, 0, ',', '.') ?></span>
+          </div>
+          <div class="sum-row" id="sb-deposit-row">
+            <span class="sum-label">Deposit</span>
+            <span class="sum-val" id="sb-deposit-val" style="color:#8492a6;">Rp 700.000</span>
+          </div>
+          <div class="sum-divider"></div>
+          <div style="display:flex;justify-content:space-between;align-items:center;">
+            <span class="sum-total-label">Total Bayar</span>
+            <span class="sum-total-val" id="sb-total">Rp 0</span>
+          </div>
+        </div>
+      </div>
+
+    </aside><!-- /wizard-sidebar -->
+
+    <!-- Main wizard content -->
+    <div class="wizard-content">
+    <div class="content">
 
     <!-- Step 1: Pilih Laptop -->
     <div id="section-1" class="step-pane active">
       <div class="card">
-        <div class="card-title"><span>💻</span> Pilih Unit Laptop</div>
+        <div class="card-title">Pilih Unit Laptop</div>
         <div class="laptop-grid" id="laptop-grid">
           <?php foreach ($laptops as $lp): ?>
           <?php if ((int)($lp['stok'] ?? 1) <= 0) { continue; } ?>
@@ -1270,8 +1530,10 @@ body { -webkit-font-smoothing: antialiased; }
     <input type="hidden" id="total_price" name="total_price" value="0">
     <input type="hidden" id="rental_price" name="rental_price" value="0">
 
-  </div><!-- /content -->
-</div>
+    </div><!-- /content -->
+    </div><!-- /wizard-content -->
+  </div><!-- /page-layout -->
+</div><!-- /main-form -->
 
 <!-- Success Screen -->
 <div id="success-screen" style="display:none;min-height:100vh;background:#F7F6FF;padding-bottom:40px;">
@@ -1427,7 +1689,7 @@ function selectLaptop(el, id, code, name) {
   const sln = document.getElementById('summary-laptop-name');
   if (sln) sln.textContent = name;
   const sll = document.getElementById('summary-laptop-line');
-  if (sll) sll.style.display = 'block';
+  if (sll) sll.style.display = 'flex'; // flex for sidebar sum-row
 
   if (durationDays > 0) calcDuration();
   updateSummary();
@@ -1574,6 +1836,22 @@ function goToStep(step) {
         line.classList.add('active');
       } else {
         line.classList.remove('active');
+      }
+    }
+
+    // Update sidebar step items (desktop)
+    const sbarItem = document.getElementById('sbar-step-' + i);
+    const sbarNum = sbarItem ? sbarItem.querySelector('.sidebar-step-num') : null;
+    if (sbarItem) {
+      if (i < step) {
+        sbarItem.className = 'sidebar-step-item completed';
+        if (sbarNum) sbarNum.textContent = '\u2713';
+      } else if (i === step) {
+        sbarItem.className = 'sidebar-step-item active';
+        if (sbarNum) sbarNum.textContent = i;
+      } else {
+        sbarItem.className = 'sidebar-step-item';
+        if (sbarNum) sbarNum.textContent = i;
       }
     }
   }
@@ -1842,6 +2120,30 @@ function updatePriceDisplays() {
   if (accRow) {
     accRow.style.display = accTotal > 0 ? 'flex' : 'none';
     if (accTotal > 0) document.getElementById('price-accessories').textContent = formatRp(accTotal);
+  }
+
+  // === Update sidebar price summary ===
+  const sbSubtotal = document.getElementById('sb-subtotal');
+  if (sbSubtotal) sbSubtotal.textContent = formatRp(subtotal);
+  const sbTotal = document.getElementById('sb-total');
+  if (sbTotal) sbTotal.textContent = formatRp(total);
+  const sbDepVal = document.getElementById('sb-deposit-val');
+  if (sbDepVal) sbDepVal.textContent = deposit === 0 ? 'Rp 0 (Tanpa Deposit)' : formatRp(deposit);
+  const sbShipRow = document.getElementById('sb-shipping-row');
+  const sbShip = document.getElementById('sb-price-shipping');
+  if (shippingCost > 0) {
+    if (sbShipRow) sbShipRow.style.display = 'flex';
+    if (sbShip) sbShip.textContent = formatRp(shippingCost);
+  } else {
+    if (sbShipRow) sbShipRow.style.display = 'none';
+  }
+  const sbAccRow = document.getElementById('sb-acc-row');
+  if (sbAccRow) {
+    sbAccRow.style.display = accTotal > 0 ? 'flex' : 'none';
+    if (accTotal > 0) {
+      const sbAcc = document.getElementById('sb-price-acc');
+      if (sbAcc) sbAcc.textContent = formatRp(accTotal);
+    }
   }
 
   updateSummary();
@@ -2391,13 +2693,33 @@ function updateSummary() {
     return dt.toLocaleDateString('id-ID', {day:'2-digit', month:'2-digit', year:'numeric'});
   };
 
-  // Laptop name
+  // Laptop name (sidebar)
   const sln = document.getElementById('summary-laptop-name');
   if (sln && laptopName) sln.textContent = laptopName;
+
+  // Sidebar price/duration updates
+  const sbPpd = document.getElementById('sb-price-per-day');
+  if (sbPpd && dailyPrice) sbPpd.textContent = formatRp(dailyPrice) + '/hari';
+  const sbDaysEl = document.getElementById('sb-price-days');
+  if (sbDaysEl && durationDays) {
+    sbDaysEl.textContent = durationDays + ' hari';
+    const sbDurRow = document.getElementById('sb-duration-row');
+    if (sbDurRow) sbDurRow.style.display = 'flex';
+  }
+  if (start) {
+    const sbDateRow = document.getElementById('sb-date-row');
+    if (sbDateRow) sbDateRow.style.display = 'flex';
+  }
+  const sbTotalEl = document.getElementById('sb-total');
+  if (sbTotalEl && total > 0) sbTotalEl.textContent = formatRp(total);
 
   // Nama penyewa
   const rnEl = document.getElementById('summary-renter-name');
   if (rnEl) rnEl.textContent = renterName || '—';
+  if (renterName) {
+    const sbRenterRow = document.getElementById('sb-renter-row');
+    if (sbRenterRow) sbRenterRow.style.display = 'flex';
+  }
 
   // Tanggal
   const sdEl = document.getElementById('summary-start-date');
