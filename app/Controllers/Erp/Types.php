@@ -136,14 +136,14 @@ class Types extends BaseController {
 			return redirect()->to(site_url('erp/desk'));
 		}
 		if($user_info['user_type'] != 'company'){
-			if(!in_array('product_category1',staff_role_resource())) {
+			if(!in_array('rental_shipping',staff_role_resource()) && !in_array('product_category1',staff_role_resource())) {
 				$session->setFlashdata('unauthorized_module',lang('Dashboard.xin_error_unauthorized_module'));
 				return redirect()->to(site_url('erp/desk'));
 			}
 		}
-		$data['title'] = lang('Dashboard.xin_category').' | '.$xin_system['application_name'];
+		$data['title'] = 'Rent Plan - Biaya Kirim / Ongkir | '.$xin_system['application_name'];
 		$data['path_url'] = 'cons_biaya_kirim';
-		$data['breadcrumbs'] = lang('Dashboard.xin_category');
+		$data['breadcrumbs'] = 'Rent Plan - Biaya Kirim / Ongkir';
 
 		$data['subview'] = view('erp/constants/key_biaya_kirim', $data);
 		return view('erp/layout/layout_main', $data); //page load
@@ -900,60 +900,53 @@ class Types extends BaseController {
 		if(!$session->has('sup_username')){ 
 			return redirect()->to(site_url('erp/login'));
 		}		
-		$RolesModel = new RolesModel();
 		$UsersModel = new UsersModel();
-		$SystemModel = new SystemModel();
 		$ConstantsModel = new ConstantsModel();
 		$user_info = $UsersModel->where('user_id', $usession['sup_user_id'])->first();
-		if($user_info['user_type'] == 'staff'){
-			$category = $ConstantsModel->where('company_id',$user_info['company_id'])->where('type','biaya_kirim')->orderBy('constants_id', 'ASC')->findAll();
-		} else {
-			$category = $ConstantsModel->where('company_id',$usession['sup_user_id'])->where('type','biaya_kirim')->orderBy('constants_id', 'ASC')->findAll();
-		}
+		$company_id = ($user_info['user_type'] == 'staff') ? $user_info['company_id'] : $usession['sup_user_id'];
+		$category = $ConstantsModel->where('company_id', $company_id)
+			->where('type', 'biaya_kirim')
+			->orderBy('min_km', 'ASC')
+			->orderBy('constants_id', 'ASC')
+			->findAll();
+
 		$data = array();
 		
-          foreach($category as $r) {
-			  
-			if(in_array('product_category3',staff_role_resource()) || $user_info['user_type'] == 'company') { //edit
-				$edit = '<span data-toggle="tooltip" data-placement="top" data-state="primary" title="'.lang('Main.xin_edit').'"><button type="button" class="btn icon-btn btn-sm btn-light-primary waves-effect waves-light" data-toggle="modal" data-target=".view-modal-data" data-field_id="'. uencode($r['constants_id']) . '"><i class="feather icon-edit"></i></button></span>';
-			} else {
-				$edit = '';
-			}
-			if(in_array('product_category4',staff_role_resource()) || $user_info['user_type'] == 'company') { //edit
-				$delete = '<span data-toggle="tooltip" data-placement="top" data-state="danger" title="'.lang('Main.xin_delete').'"><button type="button" class="btn icon-btn btn-sm btn-light-danger waves-effect waves-light delete" data-toggle="modal" data-target=".delete-modal" data-record-id="'. uencode($r['constants_id']) . '"><i class="feather icon-trash-2"></i></button></span>';
-			} else {
-				$delete = '';
-			}
-			
-			$created_at = set_date_format($r['created_at']);
-			$cost = number_format((int)$r['field_one'], 0, ',', '.');
-			$combhr = $edit.$delete;
-			if(in_array('product_category3',staff_role_resource()) || in_array('product_category4',staff_role_resource()) || $user_info['user_type'] == 'company') {
-				$category_name = '
-					'.$r['category_name'].'
-					<div class="overlay-edit">
-						'.$combhr.'
-					</div>
-				';
-					 			  				
-			} else {
-				$category_name = $r['category_name'];
-			}
-			//$combhr = $edit.$delete;	
+		foreach($category as $r) {
+			$can_edit = (in_array('product_category3', staff_role_resource()) || in_array('rental_shipping', staff_role_resource()) || $user_info['user_type'] == 'company');
+			$can_delete = (in_array('product_category4', staff_role_resource()) || in_array('rental_shipping', staff_role_resource()) || $user_info['user_type'] == 'company');
+
+			$edit = $can_edit ? '<button type="button" class="btn icon-btn btn-sm btn-light-primary waves-effect waves-light btn-edit-biaya mr-1" title="'.lang('Main.xin_edit').'" data-field_id="'. uencode($r['constants_id']) . '" data-min_km="'.(float)$r['min_km'].'" data-max_km="'.(float)$r['max_km'].'" data-name="'.esc($r['category_name']).'" data-cost1="'.(int)$r['field_one'].'" data-cost2="'.(int)$r['field_two'].'"><i class="feather icon-edit"></i></button>' : '';
+
+			$delete = $can_delete ? '<button type="button" class="btn icon-btn btn-sm btn-light-danger waves-effect waves-light delete" title="'.lang('Main.xin_delete').'" data-toggle="modal" data-target=".delete-modal" data-record-id="'. uencode($r['constants_id']) . '"><i class="feather icon-trash-2"></i></button>' : '';
+
+			$combhr = $edit . $delete;
+
+			$minKm = (float)($r['min_km'] ?? 0);
+			$maxKm = (float)($r['max_km'] ?? 0);
+			$label = !empty($r['category_name']) ? esc($r['category_name']) : "{$minKm} - {$maxKm} km";
+
+			$range_badge = '<div class="d-flex align-items-center">'
+				. '<span class="badge badge-light-primary mr-2" style="font-size:12px;font-weight:600;padding:5px 8px;"><i class="feather icon-navigation mr-1"></i>' . $minKm . ' - ' . $maxKm . ' km</span>'
+				. '<span class="font-weight-bold text-dark">' . $label . '</span>'
+				. '</div>';
+
+			$cost_antar = '<span class="text-primary font-weight-bold" style="font-size:13px;"><i class="feather icon-arrow-right-circle mr-1"></i>Rp ' . number_format((int)$r['field_one'], 0, ',', '.') . '</span>';
+			$cost_jemput = '<span class="text-success font-weight-bold" style="font-size:13px;"><i class="feather icon-repeat mr-1"></i>Rp ' . number_format((int)$r['field_two'], 0, ',', '.') . '</span>';
+
 			$data[] = array(
-				$category_name,
-				$cost,
-				$created_at
-			);	
-			
+				$range_badge,
+				$cost_antar,
+				$cost_jemput,
+				$combhr
+			);
 		}
-          $output = array(
-               //"draw" => $draw,
-			   "data" => $data
-            );
-          echo json_encode($output);
-          exit();
-    }
+		$output = array(
+			"data" => $data
+		);
+		echo json_encode($output);
+		exit();
+	}
 
 	public function storage_list() {
 
@@ -2316,14 +2309,28 @@ public function read_biaya_kirim()
 			return redirect()->to(site_url('erp/login'));
 		}
 		$id = $request->getGet('field_id');
-		$data = [
-				'field_id' => $id,
-			];
-		if($session->has('sup_username')){
-			return view('erp/constants/dialog_biaya_kirim', $data);
-		} else {
-			return redirect()->to(site_url('erp/login'));
+		if ($request->getGet('format') === 'json') {
+			$ConstantsModel = new ConstantsModel();
+			$row = $ConstantsModel->where('constants_id', udecode($id))->first();
+			if ($row) {
+				return $this->response->setJSON([
+					'status' => true,
+					'data'   => [
+						'constants_id' => uencode($row['constants_id']),
+						'name'         => $row['category_name'],
+						'min_km'       => (float)($row['min_km'] ?? 0),
+						'max_km'       => (float)($row['max_km'] ?? 0),
+						'field_one'    => (int)($row['field_one'] ?? 0),
+						'field_two'    => (int)($row['field_two'] ?? 0)
+					]
+				]);
+			}
+			return $this->response->setJSON(['status' => false, 'error' => 'Data tidak ditemukan']);
 		}
+		$data = [
+			'field_id' => $id,
+		];
+		return view('erp/constants/dialog_biaya_kirim', $data);
 	}
 
 
@@ -2870,67 +2877,116 @@ public function read_biaya_kirim()
 	}
 
 	public function add_biaya_kirim() {
-			
-		$validation =  \Config\Services::validation();
 		$session = \Config\Services::session();
-		$request = \Config\Services::request();
 		$usession = $session->get('sup_username');	
 		if ($this->request->getPost('type') === 'add_record') {
 			$Return = array('result'=>'', 'error'=>'', 'csrf_hash'=>'');
 			$Return['csrf_hash'] = csrf_hash();
-			// set rules
-			$rules = [
-				'name' => [
-					'rules'  => 'required',
-					'errors' => [
-						'required' => lang('Asset.xin_error_cat_name_field')
-					]
-				]
-			];
-			if(!$this->validate($rules)){
-				$ruleErrors = [
-                    "name" => $validation->getError('name')
-                ];
-				foreach($ruleErrors as $err){
-					$Return['error'] = $err;
-					if($Return['error']!=''){
-						$this->output($Return);
-					}
-				}
-			} else {
-				$name = $this->request->getPost('name',FILTER_SANITIZE_STRING);	
-				$cost = $this->request->getPost('field_one',FILTER_SANITIZE_STRING);		
-				$UsersModel = new UsersModel();
-				$user_info = $UsersModel->where('user_id', $usession['sup_user_id'])->first();
-				if($user_info['user_type'] == 'staff'){
-					$company_id = $user_info['company_id'];
-				} else {
-					$company_id = $usession['sup_user_id'];
-				}
-				$data = [
-					'company_id'  => $company_id,
-					'category_name' => $name,
-					'type'  => 'biaya_kirim',
-					'field_one'  => $cost,
-					'field_two'  => 'Null',
-					'created_at' => date('d-m-Y h:i:s')
-				];
-				$ConstantsModel = new ConstantsModel();
-				$result = $ConstantsModel->insert($data);	
-				$Return['csrf_hash'] = csrf_hash();	
-				if ($result == TRUE) {
-					$Return['result'] = lang('Asset.ci_product_category_added_msg');
-				} else {
-					$Return['error'] = lang('Main.xin_error_msg');
-				}
+
+			$min_km = (float)str_replace(',', '.', $this->request->getPost('min_km') ?? 0);
+			$max_km = (float)str_replace(',', '.', $this->request->getPost('max_km') ?? 0);
+			$name   = trim($this->request->getPost('name', FILTER_SANITIZE_STRING) ?? '');
+			$cost_antar  = (int)str_replace(['.', ','], '', $this->request->getPost('field_one') ?? 0);
+			$cost_jemput = (int)str_replace(['.', ','], '', $this->request->getPost('field_two') ?? 0);
+
+			if ($max_km <= 0 || $max_km < $min_km) {
+				$Return['error'] = 'Batas jarak maksimal (km) harus lebih besar atau sama dengan jarak minimal.';
 				$this->output($Return);
 				exit;
 			}
+			if ($cost_antar <= 0) {
+				$Return['error'] = 'Tarif Antar Saja wajib diisi.';
+				$this->output($Return);
+				exit;
+			}
+			if ($cost_jemput <= 0) {
+				$Return['error'] = 'Tarif Antar & Jemput wajib diisi.';
+				$this->output($Return);
+				exit;
+			}
+			if (empty($name)) {
+				$name = $min_km . ' - ' . $max_km . ' km';
+			}
+
+			$UsersModel = new UsersModel();
+			$user_info = $UsersModel->where('user_id', $usession['sup_user_id'])->first();
+			$company_id = ($user_info['user_type'] == 'staff') ? $user_info['company_id'] : $usession['sup_user_id'];
+
+			$data = [
+				'company_id'    => $company_id,
+				'category_name' => $name,
+				'type'          => 'biaya_kirim',
+				'field_one'     => (string)$cost_antar,
+				'field_two'     => (string)$cost_jemput,
+				'min_km'        => $min_km,
+				'max_km'        => $max_km,
+				'created_at'    => date('d-m-Y H:i:s')
+			];
+			$ConstantsModel = new ConstantsModel();
+			$result = $ConstantsModel->insert($data);	
+			$Return['csrf_hash'] = csrf_hash();	
+			if ($result) {
+				$Return['result'] = 'Biaya kirim berhasil ditambahkan.';
+			} else {
+				$Return['error'] = lang('Main.xin_error_msg');
+			}
+			$this->output($Return);
+			exit;
 		} else {
 			$Return['error'] = lang('Main.xin_error_msg');
 			$this->output($Return);
 			exit;
 		}
+	}
+
+	public function update_biaya_kirim() {
+		$session = \Config\Services::session();
+		$usession = $session->get('sup_username');
+		if (!$session->has('sup_username')) {
+			return redirect()->to(site_url('erp/login'));
+		}
+		$Return = array('result'=>'', 'error'=>'', 'csrf_hash'=>'');
+		$Return['csrf_hash'] = csrf_hash();
+
+		$id = udecode($this->request->getPost('token'));
+		$min_km = (float)str_replace(',', '.', $this->request->getPost('min_km') ?? 0);
+		$max_km = (float)str_replace(',', '.', $this->request->getPost('max_km') ?? 0);
+		$name   = trim($this->request->getPost('name', FILTER_SANITIZE_STRING) ?? '');
+		$cost_antar  = (int)str_replace(['.', ','], '', $this->request->getPost('field_one') ?? 0);
+		$cost_jemput = (int)str_replace(['.', ','], '', $this->request->getPost('field_two') ?? 0);
+
+		if ($max_km <= 0 || $max_km < $min_km) {
+			$Return['error'] = 'Batas jarak maksimal (km) harus lebih besar atau sama dengan jarak minimal.';
+			$this->output($Return);
+			exit;
+		}
+		if ($cost_antar <= 0) {
+			$Return['error'] = 'Tarif Antar Saja wajib diisi.';
+			$this->output($Return);
+			exit;
+		}
+		if ($cost_jemput <= 0) {
+			$Return['error'] = 'Tarif Antar & Jemput wajib diisi.';
+			$this->output($Return);
+			exit;
+		}
+		if (empty($name)) {
+			$name = $min_km . ' - ' . $max_km . ' km';
+		}
+
+		$data = [
+			'category_name' => $name,
+			'field_one'     => (string)$cost_antar,
+			'field_two'     => (string)$cost_jemput,
+			'min_km'        => $min_km,
+			'max_km'        => $max_km,
+		];
+		$ConstantsModel = new ConstantsModel();
+		$ConstantsModel->update($id, $data);
+		$Return['csrf_hash'] = csrf_hash();
+		$Return['result'] = 'Biaya kirim berhasil diperbarui.';
+		$this->output($Return);
+		exit;
 	}
 
 

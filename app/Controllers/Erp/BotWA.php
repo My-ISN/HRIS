@@ -956,8 +956,13 @@ if ($pendingLoc !== null && isset($pendingLoc['jarak']) && !$isLocation) {
 
     if ($isPribadi) {
         expClearPending($pdo, $phone, 'location_type');
+        $ongkirInfo = getOngkirByJarak($pdo, $jarakTersimpan);
+        $ongkirMsg = "";
+        if ($ongkirInfo && empty($ongkirInfo['out_of_range'])) {
+            $ongkirMsg = "\n💰 *Estimasi Ongkir ({$jarakTeks}):*\n• Antar saja: Rp" . number_format($ongkirInfo['antar_saja'], 0, ',', '.') . "\n• Antar & jemput: Rp" . number_format($ongkirInfo['antar_jemput'], 0, ',', '.') . "\n";
+        }
         if ($jarakTersimpan <= 20) {
-            $replyMsg = "Siap kak! Lokasi kakak berjarak *{$jarakTeks}* dari toko kami, masuk dalam radius pengiriman untuk sewa pribadi (max 20km) 😊\n\nKami bisa antarkan laptopnya langsung ke lokasi kakak. Mau lanjut booking kak?";
+            $replyMsg = "Siap kak! Lokasi kakak berjarak *{$jarakTeks}* dari toko kami, masuk dalam radius pengiriman untuk sewa pribadi (max 20km) 😊{$ongkirMsg}\nKami bisa antarkan laptopnya langsung ke lokasi kakak. Mau lanjut booking kak?";
         } else {
             $replyMsg = "Maaf kak, untuk sewa pribadi kami hanya bisa antar dalam radius *20km* dari toko 🙏\n\nLokasi kakak berada di jarak *{$jarakTeks}*, sehingga belum bisa kami cover untuk sewa pribadi.\n\nKalau kakak sewa atas nama *perusahaan/kantor*, masih bisa kami layani ya kak (max 40km). Mau switch ke sewa perusahaan kak?";
         }
@@ -1001,7 +1006,12 @@ if ($isLocation) {
     } else {
         // Dalam jangkauan — tanya tipe sewa dulu
         expSavePending($pdo, $phone, ['jarak' => $jarak, 'maps' => $mapsUrl], 'location_type');
-        $replyMsg = "Oke kak, lokasi kakak sudah kami terima 📍 (jarak sekitar *{$jarakTeks}* dari toko kami)\n\nSebelum kami konfirmasi pengiriman, boleh tahu rencananya sewa untuk:\n1. 🏠 *Pribadi*\n2. 🏢 *Perusahaan / Kantor*";
+        $ongkirInfo = getOngkirByJarak($pdo, $jarak);
+        $ongkirHint = "";
+        if ($ongkirInfo && empty($ongkirInfo['out_of_range'])) {
+            $ongkirHint = "\n💰 *Estimasi Ongkir ({$jarakTeks}):* Antar saja Rp" . number_format($ongkirInfo['antar_saja'], 0, ',', '.') . " | Antar-Jemput Rp" . number_format($ongkirInfo['antar_jemput'], 0, ',', '.') . "\n";
+        }
+        $replyMsg = "Oke kak, lokasi kakak sudah kami terima 📍 (jarak sekitar *{$jarakTeks}* dari toko kami){$ongkirHint}\nSebelum kami konfirmasi pengiriman, boleh tahu rencananya sewa untuk:\n1. 🏠 *Pribadi*\n2. 🏢 *Perusahaan / Kantor*";
         logIt("LOC: jarak=$jarak km — asking type sewa");
     }
 
@@ -2207,7 +2217,7 @@ function buildFullKnowledge($pdo) {
                 . "   a. Cari range hari yang cocok pada grup prosesor yang diminta (i3 / i5)\n"
                 . "   b. Hitung biaya sewa: harga/hari × jumlah hari\n"
                 . "   c. Tambahkan DEPOSIT Rp700.000 (standar, refundable/dikembalikan saat laptop kembali dalam kondisi baik)\n"
-                . "   d. Tambahkan ongkir jika diantar: Rp25.000 (hanya antar) atau Rp55.000 (antar & jemput)\n"
+                . "   d. Tambahkan ongkir jika diantar sesuai tabel [ONGKOS_KIRIM] berdasarkan jarak pengiriman (Antar saja atau Antar & jemput). Ambil sendiri di toko = GRATIS (Rp0)\n"
                 . "   TOTAL = biaya sewa + deposit Rp700.000 + ongkir (jika ada)\n"
                 . "5. PENTING - KETENTUAN DEPOSIT & JAMINAN DOKUMEN:\n"
                 . "   - Opsi Standar: Deposit Rp700.000 + jaminan 2 jenis dokumen.\n"
@@ -2219,6 +2229,31 @@ function buildFullKnowledge($pdo) {
         }
     } catch (Exception $e) {
         logIt("WARN mas_harga pricing error: ".$e->getMessage());
+    }
+
+    // Tabel ongkos kirim resmi dari ci_erp_constants (https://istanakomputer.com/HRIS/erp/biaya-kirim)
+    try {
+        $ongkirRows = getOngkirRanges($pdo);
+        if ($ongkirRows) {
+            $ongkirKnowledge = "[ONGKOS_KIRIM] Daftar Tarif Ongkir berdasarkan Jarak Pengiriman (data master resmi https://istanakomputer.com/HRIS/erp/biaya-kirim):\n";
+            foreach ($ongkirRows as $ok) {
+                $minK   = (float)($ok['min_km'] ?? 0);
+                $maxK   = (float)($ok['max_km'] ?? 0);
+                $lbl    = !empty($ok['category_name']) ? $ok['category_name'] : "{$minK} - {$maxK} km";
+                $antar  = number_format((int)($ok['field_one'] ?? 0), 0, ',', '.');
+                $jemput = number_format((int)($ok['field_two'] ?? 0), 0, ',', '.');
+                $ongkirKnowledge .= "- Jarak {$minK}–{$maxK} km ({$lbl}): Antar saja Rp{$antar}, Antar & Jemput Rp{$jemput}\n";
+            }
+            $ongkirKnowledge .= "- Ambil sendiri langsung di toko kami: GRATIS (Rp0)\n"
+                . "- Jika jarak melebihi batas pengiriman standar: Sarankan ambil di toko atau konsultasikan ke admin.\n\n"
+                . "ATURAN ONGKOS KIRIM:\n"
+                . "1. Gunakan tarif di atas secara tepat sesuai jarak kilometer lokasi pelanggan dari toko.\n"
+                . "2. 'Antar saja' adalah pengiriman satu arah ke lokasi saat mulai sewa.\n"
+                . "3. 'Antar & jemput' adalah pengiriman bolak-balik (diantar saat sewa mulai dan dijemput saat masa sewa selesai).\n";
+            $out[] = $ongkirKnowledge;
+        }
+    } catch (Exception $e) {
+        logIt("WARN ongkir knowledge error: " . $e->getMessage());
     }
 
     // Jaminan dikelola sepenuhnya dari tabel ai_knowledge — tidak perlu query ci_erp_constants
@@ -2316,6 +2351,7 @@ function parseLocation($data) {
 }
 
 function locationToText($loc) {
+    global $pdo;
     $mapsUrl   = "https://www.google.com/maps?q={$loc['lat']},{$loc['lng']}";
     $name      = !empty($loc['name'])   ? $loc['name']   : '';
     $alamat    = !empty($loc['alamat']) ? $loc['alamat'] : '';
@@ -2323,10 +2359,18 @@ function locationToText($loc) {
     $jarak     = hitungJarak(-6.2664338, 106.8758517, (float)$loc['lat'], (float)$loc['lng']);
     $jarakTeks = number_format($jarak, 1, '.', '') . ' km';
 
+    $ongkirTeks = "";
+    if (isset($pdo) && $pdo) {
+        $ongkirInfo = getOngkirByJarak($pdo, $jarak);
+        if ($ongkirInfo && empty($ongkirInfo['out_of_range'])) {
+            $ongkirTeks = " | Ongkir: Antar Saja Rp" . number_format($ongkirInfo['antar_saja'], 0, ',', '.') . ", Antar & Jemput Rp" . number_format($ongkirInfo['antar_jemput'], 0, ',', '.');
+        }
+    }
+
     if ($jarak <= 20) {
-        $statusAntar = "BISA diantar (radius $jarakTeks, dalam jangkauan sewa pribadi 20km maupun perusahaan 40km)";
+        $statusAntar = "BISA diantar (radius $jarakTeks, dalam jangkauan sewa pribadi 20km maupun perusahaan 40km)" . $ongkirTeks;
     } elseif ($jarak <= 40) {
-        $statusAntar = "BISA diantar untuk PERUSAHAAN (radius $jarakTeks, dalam jangkauan 40km). Namun TIDAK BISA untuk sewa PRIBADI (max 20km). Perlu sambungkan ke admin.";
+        $statusAntar = "BISA diantar untuk PERUSAHAAN (radius $jarakTeks, dalam jangkauan 40km)" . $ongkirTeks . ". Namun TIDAK BISA untuk sewa PRIBADI (max 20km). Perlu sambungkan ke admin.";
     } else {
         $statusAntar = "TIDAK BISA diantar (jarak $jarakTeks melebihi batas maksimal 40km).";
     }
@@ -2340,6 +2384,62 @@ function hitungJarak($lat1, $lng1, $lat2, $lng2) {
     $dLng = deg2rad($lng2 - $lng1);
     $a    = sin($dLat/2)*sin($dLat/2) + cos(deg2rad($lat1))*cos(deg2rad($lat2))*sin($dLng/2)*sin($dLng/2);
     return $R * 2 * atan2(sqrt($a), sqrt(1 - $a));
+}
+
+function getOngkirRanges($pdo) {
+    if (!$pdo) return [];
+    try {
+        $stmt = $pdo->query("SELECT constants_id, category_name, field_one, field_two, min_km, max_km FROM ci_erp_constants WHERE type='biaya_kirim' ORDER BY min_km ASC, constants_id ASC");
+        return $stmt ? $stmt->fetchAll(PDO::FETCH_ASSOC) : [];
+    } catch (Exception $e) {
+        logIt("WARN getOngkirRanges error: " . $e->getMessage());
+        return [];
+    }
+}
+
+function getOngkirByJarak($pdo, $jarakKm) {
+    $ranges = getOngkirRanges($pdo);
+    if (empty($ranges)) return null;
+
+    $jarak = (float)$jarakKm;
+    // Jika jarak berada di bawah atau sama dengan max_km tier pertama (misal 0 km s/d 1 km), masukkan ke tier pertama
+    $first = $ranges[0];
+    $firstMin = (float)($first['min_km'] ?? 0);
+    $firstMax = (float)($first['max_km'] ?? 0);
+    if ($jarak <= $firstMax) {
+        return [
+            'min_km'       => $firstMin,
+            'max_km'       => $firstMax,
+            'name'         => $first['category_name'],
+            'antar_saja'   => (int)($first['field_one'] ?? 0),
+            'antar_jemput' => (int)($first['field_two'] ?? 0),
+            'out_of_range' => false
+        ];
+    }
+
+    foreach ($ranges as $r) {
+        $min = (float)($r['min_km'] ?? 0);
+        $max = (float)($r['max_km'] ?? 0);
+        if ($jarak >= $min && ($max == 0 || $jarak <= $max)) {
+            return [
+                'min_km'       => $min,
+                'max_km'       => $max,
+                'name'         => $r['category_name'],
+                'antar_saja'   => (int)($r['field_one'] ?? 0),
+                'antar_jemput' => (int)($r['field_two'] ?? 0),
+                'out_of_range' => false
+            ];
+        }
+    }
+    $last = end($ranges);
+    return [
+        'min_km'       => (float)($last['min_km'] ?? 0),
+        'max_km'       => (float)($last['max_km'] ?? 0),
+        'name'         => 'Di luar jangkauan standar',
+        'antar_saja'   => 0,
+        'antar_jemput' => 0,
+        'out_of_range' => true
+    ];
 }
 
 

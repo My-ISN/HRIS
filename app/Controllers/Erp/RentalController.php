@@ -1009,7 +1009,8 @@
             $data['shipping_costs'] = $db->table('ci_erp_constants')
                 ->where('type', 'biaya_kirim')
                 ->where('company_id', $cid)
-                ->orderBy('category_name', 'ASC')
+                ->orderBy('min_km', 'ASC')
+                ->orderBy('constants_id', 'ASC')
                 ->get()->getResultArray();
         } catch (\Throwable $e) {
             $data['shipping_costs'] = [];

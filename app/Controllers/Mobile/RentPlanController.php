@@ -748,6 +748,8 @@ class RentPlanController extends BaseMobileController
             // 5. Shipping Costs
             $shipping_costs = $db->table('ci_erp_constants')
                 ->where('type', 'biaya_kirim')
+                ->orderBy('min_km', 'ASC')
+                ->orderBy('constants_id', 'ASC')
                 ->get()->getResultArray();
 
             // 5b. Pricing Tiers (from mas_harga)

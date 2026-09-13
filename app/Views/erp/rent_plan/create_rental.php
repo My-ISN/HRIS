@@ -977,9 +977,21 @@ $priceRanges = $price_ranges;
                 <option value="0">-- Tanpa Ongkir --</option>
                 <?php if (!empty($shipping_costs)): ?>
                   <?php foreach ($shipping_costs as $ship): ?>
-                  <option value="<?= (int)$ship['field_one'] ?>" data-location="<?= esc($ship['category_name']) ?>">
-                    <?= esc($ship['category_name']) ?> - Rp <?= number_format((int)$ship['field_one'], 0, ',', '.') ?>
-                  </option>
+                    <?php 
+                      $label = esc($ship['category_name']);
+                      $c1 = (int)($ship['field_one'] ?? 0);
+                      $c2 = (int)($ship['field_two'] ?? 0);
+                    ?>
+                    <?php if ($c1 > 0): ?>
+                    <option value="<?= $c1 ?>" data-location="<?= $label ?> (Antar Saja)">
+                      <?= $label ?> — Antar Saja: Rp <?= number_format($c1, 0, ',', '.') ?>
+                    </option>
+                    <?php endif; ?>
+                    <?php if ($c2 > 0): ?>
+                    <option value="<?= $c2 ?>" data-location="<?= $label ?> (Antar & Jemput)">
+                      <?= $label ?> — Antar & Jemput: Rp <?= number_format($c2, 0, ',', '.') ?>
+                    </option>
+                    <?php endif; ?>
                   <?php endforeach; ?>
                 <?php endif; ?>
               </select>

@@ -691,30 +691,37 @@ body { -webkit-font-smoothing: antialiased; }
         <div class="card-title"><span>🚚</span> Pengiriman</div>
         <div class="radio-group" id="shipping-radio-group">
           <?php foreach ($shipping_costs as $sc): ?>
-          <div class="radio-item" onclick="selectShipping(this, <?= (int)($sc['field_one'] ?? 0) ?>, '<?= esc($sc['category_name']) ?>')">
-            <div class="radio-dot"></div>
-            <div>
-              <div class="radio-label"><?= esc($sc['category_name']) ?></div>
-              <div class="radio-desc">Rp <?= number_format((int)($sc['field_one'] ?? 0), 0, ',', '.') ?></div>
+            <?php
+              $label = esc($sc['category_name']);
+              $c1 = (int)($sc['field_one'] ?? 0);
+              $c2 = (int)($sc['field_two'] ?? 0);
+            ?>
+            <?php if ($c1 > 0): ?>
+            <div class="radio-item" onclick="selectShipping(this, <?= $c1 ?>, '<?= $label ?> (Antar Saja)')">
+              <div class="radio-dot"></div>
+              <div>
+                <div class="radio-label"><?= $label ?> <span style="font-size:11px;font-weight:normal;color:var(--muted);">(Antar Saja)</span></div>
+                <div class="radio-desc">Rp <?= number_format($c1, 0, ',', '.') ?></div>
+              </div>
             </div>
-          </div>
+            <?php endif; ?>
+            <?php if ($c2 > 0): ?>
+            <div class="radio-item" onclick="selectShipping(this, <?= $c2 ?>, '<?= $label ?> (Antar & Jemput)')">
+              <div class="radio-dot"></div>
+              <div>
+                <div class="radio-label"><?= $label ?> <span style="font-size:11px;font-weight:normal;color:var(--muted);">(Antar & Jemput)</span></div>
+                <div class="radio-desc">Rp <?= number_format($c2, 0, ',', '.') ?></div>
+              </div>
+            </div>
+            <?php endif; ?>
           <?php endforeach; ?>
-          <?php if (empty($shipping_costs)): ?>
-          <div class="radio-item" onclick="selectShipping(this, 25000, 'Antar ke Lokasi')">
-            <div class="radio-dot"></div>
-            <div>
-              <div class="radio-label">Antar ke Lokasi</div>
-              <div class="radio-desc">Rp 25.000</div>
-            </div>
-          </div>
           <div class="radio-item" onclick="selectShipping(this, 0, 'Ambil di Toko')">
             <div class="radio-dot"></div>
             <div>
               <div class="radio-label">Ambil di Toko</div>
-              <div class="radio-desc">Gratis</div>
+              <div class="radio-desc" style="color:#28a745;">Gratis</div>
             </div>
           </div>
-          <?php endif; ?>
         </div>
         <input type="hidden" id="shipping_cost" name="shipping_cost" value="0">
         <input type="hidden" id="shipping_type" name="shipping_type">

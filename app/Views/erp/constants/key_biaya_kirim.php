@@ -9,35 +9,87 @@ $UsersModel = new UsersModel();
 $user_info  = $UsersModel->where('user_id', $usession['sup_user_id'])->first();
 ?>
 
+<!-- Info Banner -->
+<div class="row mb-3">
+  <div class="col-12">
+    <div class="card shadow-sm border-0" style="background: linear-gradient(135deg, #1e3c72 0%, #2a5298 100%); color: #fff; border-radius: 12px;">
+      <div class="card-body p-3 d-flex align-items-center justify-content-between flex-wrap">
+        <div class="d-flex align-items-center mb-2 mb-md-0" style="gap:15px;">
+          <div style="background: rgba(255,255,255,0.2); width:48px; height:48px; border-radius:12px; display:flex; align-items:center; justify-content:center; font-size:24px;">
+            🚚
+          </div>
+          <div>
+            <h5 class="text-white mb-1 font-weight-bold">Pengaturan Tarif Ongkir Rent Plan</h5>
+            <p class="mb-0 text-white-50 small">
+              Konfigurasi rentang jarak pengiriman (km) beserta tarif <strong>Antar Saja</strong> dan <strong>Antar & Jemput</strong>. Tarif ini dibaca langsung oleh <strong>Bot WhatsApp</strong> dan <strong>Form Rental Publik</strong>.
+            </p>
+          </div>
+        </div>
+        <div class="badge badge-light-warning text-dark p-2" style="font-size:12px; border-radius:8px;">
+          <i class="feather icon-cpu mr-1"></i> Terintegrasi Otomatis dengan Bot WA
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
 <div class="row m-b-1 animated fadeInRight">
   <div class="col-md-12">
     <div class="row">
 
-      <?php if(in_array('product_category2', staff_role_resource()) || $user_info['user_type'] == 'company') { ?>
+      <?php if(in_array('product_category2', staff_role_resource()) || in_array('rental_shipping', staff_role_resource()) || $user_info['user_type'] == 'company') { ?>
       <!-- Form Tambah -->
       <div class="col-md-4">
-        <div class="card shadow-sm">
-          <div class="card-header bg-primary text-white d-flex align-items-center" style="gap:8px;">
-            <i class="fas fa-truck-loading"></i>
-            <strong>Tambah Biaya Kirim</strong>
+        <div class="card shadow-sm" style="border-radius:12px;">
+          <div class="card-header bg-primary text-white d-flex align-items-center" style="gap:8px; border-radius:12px 12px 0 0;">
+            <i class="fas fa-route"></i>
+            <strong>Tambah Range Ongkir</strong>
           </div>
           <div class="card-body">
 
-            <div class="form-group">
-              <label><i class="fas fa-map-marker-alt text-danger mr-1"></i> Nama / Lokasi <span class="text-danger">*</span></label>
-              <input type="text" class="form-control" id="input-name" placeholder="Contoh: Jakarta Selatan" required>
-            </div>
-
-            <div class="form-group">
-              <label><i class="fas fa-money-bill-wave text-success mr-1"></i> Harga (Rp) <span class="text-danger">*</span></label>
-              <div class="input-group">
-                <div class="input-group-prepend"><span class="input-group-text">Rp</span></div>
-                <input type="text" class="form-control format-cost" id="input-cost" placeholder="0" required>
+            <div class="form-row">
+              <div class="form-group col-6">
+                <label><i class="feather icon-navigation text-info mr-1"></i> Min (km) <span class="text-danger">*</span></label>
+                <div class="input-group">
+                  <input type="number" step="0.1" min="0" class="form-control" id="input-min-km" placeholder="1" required>
+                  <div class="input-group-append"><span class="input-group-text">km</span></div>
+                </div>
+              </div>
+              <div class="form-group col-6">
+                <label><i class="feather icon-navigation text-danger mr-1"></i> Max (km) <span class="text-danger">*</span></label>
+                <div class="input-group">
+                  <input type="number" step="0.1" min="0" class="form-control" id="input-max-km" placeholder="20" required>
+                  <div class="input-group-append"><span class="input-group-text">km</span></div>
+                </div>
               </div>
             </div>
 
+            <div class="form-group">
+              <label><i class="feather icon-tag text-secondary mr-1"></i> Label / Nama Range</label>
+              <input type="text" class="form-control" id="input-name" placeholder="Otomatis terisi jika dikosongkan (contoh: 1 - 20 km)">
+              <small class="form-text text-muted">Akan digenerate otomatis berdasarkan jarak Min & Max jika tidak diisi manual.</small>
+            </div>
+
+            <div class="form-group">
+              <label><i class="fas fa-truck text-primary mr-1"></i> Tarif Antar Saja (Rp) <span class="text-danger">*</span></label>
+              <div class="input-group">
+                <div class="input-group-prepend"><span class="input-group-text">Rp</span></div>
+                <input type="text" class="form-control format-cost" id="input-cost-antar" placeholder="25.000" required>
+              </div>
+              <small class="text-muted">Biaya pengiriman satu arah (antar ke lokasi customer).</small>
+            </div>
+
+            <div class="form-group">
+              <label><i class="fas fa-sync-alt text-success mr-1"></i> Tarif Antar & Jemput (Rp) <span class="text-danger">*</span></label>
+              <div class="input-group">
+                <div class="input-group-prepend"><span class="input-group-text">Rp</span></div>
+                <input type="text" class="form-control format-cost" id="input-cost-jemput" placeholder="55.000" required>
+              </div>
+              <small class="text-muted">Biaya antar unit saat sewa mulai + jemput unit saat masa sewa selesai.</small>
+            </div>
+
           </div>
-          <div class="card-footer text-right">
+          <div class="card-footer text-right" style="border-radius: 0 0 12px 12px;">
             <button type="button" class="btn btn-light btn-sm" id="btn-reset-form">Reset</button>
             <button type="button" class="btn btn-primary btn-sm" id="btn-save-biaya">
               <i class="fas fa-save mr-1"></i> Simpan
@@ -49,19 +101,23 @@ $user_info  = $UsersModel->where('user_id', $usession['sup_user_id'])->first();
 
       <!-- Tabel List -->
       <div class="<?= $colmdval ?>">
-        <div class="card shadow-sm">
-          <div class="card-header d-flex align-items-center" style="gap:8px;">
-            <i class="fas fa-list text-primary"></i>
-            <strong>Daftar Biaya Kirim</strong>
+        <div class="card shadow-sm" style="border-radius:12px;">
+          <div class="card-header d-flex align-items-center justify-content-between" style="border-radius:12px 12px 0 0;">
+            <div class="d-flex align-items-center" style="gap:8px;">
+              <i class="fas fa-list text-primary"></i>
+              <strong>Daftar Range Ongkir</strong>
+            </div>
+            <span class="badge badge-light-primary"><i class="feather icon-info mr-1"></i>Urut berdasarkan Jarak (km)</span>
           </div>
           <div class="card-body">
             <div class="box-datatable table-responsive">
               <table class="datatables-demo table table-striped table-bordered" id="xin_table">
                 <thead>
                   <tr>
-                    <th><i class="fas fa-map-marker-alt mr-1"></i> Nama / Lokasi</th>
-                    <th><i class="fas fa-money-bill-wave mr-1"></i> Harga</th>
-                    <th>Aksi</th>
+                    <th><i class="fas fa-route mr-1"></i> Range Jarak (km)</th>
+                    <th><i class="fas fa-truck mr-1 text-primary"></i> Antar Saja</th>
+                    <th><i class="fas fa-sync-alt mr-1 text-success"></i> Antar & Jemput</th>
+                    <th style="width: 90px; text-align:center;">Aksi</th>
                   </tr>
                 </thead>
               </table>
@@ -74,34 +130,61 @@ $user_info  = $UsersModel->where('user_id', $usession['sup_user_id'])->first();
   </div>
 </div>
 
-<!-- Delete pakai modal global dari modal_erp.php -->
-
 <!-- Edit Modal -->
-<div class="modal fade" id="editBiayaModal" tabindex="-1" role="dialog">
-  <div class="modal-dialog">
-    <div class="modal-content">
-      <div class="modal-header bg-warning text-white">
-        <h5 class="modal-title"><i class="fas fa-edit mr-1"></i> Edit Biaya Kirim</h5>
+<div class="modal fade" id="editBiayaModal" tabindex="-1" role="dialog" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered">
+    <div class="modal-content" style="border-radius:12px;">
+      <div class="modal-header bg-primary text-white" style="border-radius:12px 12px 0 0;">
+        <h5 class="modal-title text-white"><i class="fas fa-edit mr-1"></i> Edit Range Ongkir</h5>
         <button type="button" class="close text-white" data-dismiss="modal"><span>×</span></button>
       </div>
       <div class="modal-body">
         <input type="hidden" id="edit-token">
-        <div class="form-group">
-          <label>Nama / Lokasi <span class="text-danger">*</span></label>
-          <input type="text" class="form-control" id="edit-name" required>
-        </div>
-        <div class="form-group">
-          <label>Harga (Rp) <span class="text-danger">*</span></label>
-          <div class="input-group">
-            <div class="input-group-prepend"><span class="input-group-text">Rp</span></div>
-            <input type="text" class="form-control format-cost" id="edit-cost" required>
+        
+        <div class="form-row">
+          <div class="form-group col-6">
+            <label><i class="feather icon-navigation text-info mr-1"></i> Min (km) <span class="text-danger">*</span></label>
+            <div class="input-group">
+              <input type="number" step="0.1" min="0" class="form-control" id="edit-min-km" required>
+              <div class="input-group-append"><span class="input-group-text">km</span></div>
+            </div>
+          </div>
+          <div class="form-group col-6">
+            <label><i class="feather icon-navigation text-danger mr-1"></i> Max (km) <span class="text-danger">*</span></label>
+            <div class="input-group">
+              <input type="number" step="0.1" min="0" class="form-control" id="edit-max-km" required>
+              <div class="input-group-append"><span class="input-group-text">km</span></div>
+            </div>
           </div>
         </div>
+
+        <div class="form-group">
+          <label><i class="feather icon-tag text-secondary mr-1"></i> Label / Nama Range</label>
+          <input type="text" class="form-control" id="edit-name">
+          <small class="form-text text-muted">Contoh: 1 - 20 km (atau nama wilayah khusus)</small>
+        </div>
+
+        <div class="form-group">
+          <label><i class="fas fa-truck text-primary mr-1"></i> Tarif Antar Saja (Rp) <span class="text-danger">*</span></label>
+          <div class="input-group">
+            <div class="input-group-prepend"><span class="input-group-text">Rp</span></div>
+            <input type="text" class="form-control format-cost" id="edit-cost-antar" required>
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label><i class="fas fa-sync-alt text-success mr-1"></i> Tarif Antar & Jemput (Rp) <span class="text-danger">*</span></label>
+          <div class="input-group">
+            <div class="input-group-prepend"><span class="input-group-text">Rp</span></div>
+            <input type="text" class="form-control format-cost" id="edit-cost-jemput" required>
+          </div>
+        </div>
+
       </div>
       <div class="modal-footer">
         <button type="button" class="btn btn-secondary" data-dismiss="modal">Batal</button>
-        <button type="button" class="btn btn-warning text-white" id="btn-update-biaya">
-          <i class="fas fa-save mr-1"></i> Update
+        <button type="button" class="btn btn-primary" id="btn-update-biaya">
+          <i class="fas fa-save mr-1"></i> Simpan Perubahan
         </button>
       </div>
     </div>
@@ -121,13 +204,27 @@ $(document).ready(function() {
     return parseInt((val || '0').replace(/\./g,'').replace(/,/g,'')) || 0;
   }
 
+  // ── Auto-generate label on change ────────────────────────────────────
+  $('#input-min-km, #input-max-km').on('input change', function() {
+    var min = $('#input-min-km').val();
+    var max = $('#input-max-km').val();
+    if (min !== '' && max !== '' && !$('#input-name').data('user-edited')) {
+      $('#input-name').val(min + ' - ' + max + ' km');
+    }
+  });
+
+  $('#input-name').on('input', function() {
+    $(this).data('user-edited', $(this).val().trim() !== '');
+  });
+
   // ── DataTable ────────────────────────────────────────────────────────
   var dt = $('#xin_table').DataTable({
     ajax: { url: '<?= site_url("erp/types/biaya_kirim_list") ?>', type: 'GET' },
     columns: [
       { data: 0 },
       { data: 1 },
-      { data: 2 }
+      { data: 2 },
+      { data: 3, className: 'text-center' }
     ],
     dom: '<"row align-items-center mb-2"<"col-sm-6"l><"col-sm-6 text-right"B>>' +
          '<"row"<"col-sm-12"f>>' +
@@ -136,7 +233,7 @@ $(document).ready(function() {
     lengthMenu: [[10, 25, 50, -1], [10, 25, 50, 'Semua']],
     pageLength: 10,
     language: { url: '<?= base_url() ?>/assets/json/en.json' },
-    order: [[0,'asc']],
+    order: [],
     buttons: [
       { extend: 'copy',  text: '<i class="feather icon-copy"></i>',      titleAttr: 'Copy'  },
       { extend: 'csv',   text: '<i class="feather icon-file-text"></i>', titleAttr: 'CSV'   },
@@ -147,32 +244,69 @@ $(document).ready(function() {
 
   // ── Tambah ───────────────────────────────────────────────────────────
   $('#btn-save-biaya').on('click', function() {
+    var minKm = parseFloat($('#input-min-km').val() || 0);
+    var maxKm = parseFloat($('#input-max-km').val() || 0);
     var name = $('#input-name').val().trim();
-    var cost = getRawCost($('#input-cost').val());
-    if (!name) { toastr.error('Nama / lokasi wajib diisi'); return; }
-    if (!cost)  { toastr.error('Harga wajib diisi'); return; }
+    var costAntar = getRawCost($('#input-cost-antar').val());
+    var costJemput = getRawCost($('#input-cost-jemput').val());
+
+    if ($('#input-max-km').val() === '' || maxKm <= 0) {
+      toastr.error('Jarak maksimal (km) wajib diisi lebih dari 0.');
+      return;
+    }
+    if (maxKm < minKm) {
+      toastr.error('Jarak maksimal tidak boleh lebih kecil dari jarak minimal.');
+      return;
+    }
+    if (!costAntar) {
+      toastr.error('Tarif Antar Saja wajib diisi.');
+      return;
+    }
+    if (!costJemput) {
+      toastr.error('Tarif Antar & Jemput wajib diisi.');
+      return;
+    }
+    if (!name) {
+      name = minKm + ' - ' + maxKm + ' km';
+    }
+
+    var $btn = $(this);
+    $btn.prop('disabled', true).html('<i class="fas fa-spinner fa-spin mr-1"></i> Menyimpan...');
 
     $.post('<?= site_url("erp/types/add_biaya_kirim") ?>', {
       type: 'add_record',
+      min_km: minKm,
+      max_km: maxKm,
       name: name,
-      field_one: cost,
-      '<?= csrf_token() ?>': '<?= csrf_hash() ?>'
+      field_one: costAntar,
+      field_two: costJemput,
+      '<?= csrf_token() ?>': $('input[name="<?= csrf_token() ?>"]').val() || '<?= csrf_hash() ?>'
     }, function(res) {
+      $btn.prop('disabled', false).html('<i class="fas fa-save mr-1"></i> Simpan');
       if (res.error && res.error !== '') {
         toastr.error(res.error);
       } else {
-        toastr.success('Biaya kirim berhasil ditambahkan');
-        $('#input-name').val('');
-        $('#input-cost').val('');
+        toastr.success('Range ongkir berhasil ditambahkan');
+        $('#input-min-km').val('');
+        $('#input-max-km').val('');
+        $('#input-name').val('').data('user-edited', false);
+        $('#input-cost-antar').val('');
+        $('#input-cost-jemput').val('');
         dt.ajax.reload(null, false);
       }
-      $('input[name="<?= csrf_token() ?>"]').val(res.csrf_hash);
-    }, 'json').fail(function() { toastr.error('Gagal menyimpan'); });
+      if (res.csrf_hash) $('input[name="<?= csrf_token() ?>"]').val(res.csrf_hash);
+    }, 'json').fail(function() {
+      $btn.prop('disabled', false).html('<i class="fas fa-save mr-1"></i> Simpan');
+      toastr.error('Gagal menyimpan data.');
+    });
   });
 
   $('#btn-reset-form').on('click', function() {
-    $('#input-name').val('');
-    $('#input-cost').val('');
+    $('#input-min-km').val('');
+    $('#input-max-km').val('');
+    $('#input-name').val('').data('user-edited', false);
+    $('#input-cost-antar').val('');
+    $('#input-cost-jemput').val('');
   });
 
   // ── Delete - pakai modal global dari modal_erp.php ─────────────────
@@ -180,22 +314,17 @@ $(document).ready(function() {
 
   $(document).on('click', '.delete', function() {
     biayaKirimDeleteId = $(this).data('record-id');
-    // Set action form delete global
     $('#delete_record').attr('action', '<?= site_url("erp/types/delete_type") ?>');
-    // Set _token di hidden field
     $('#delete_record input[name="_token"]').val(biayaKirimDeleteId);
     $('#token_type').val(biayaKirimDeleteId);
-    // Set type = delete_record
     if ($('#delete_record input[name="type"]').length === 0) {
       $('#delete_record').append('<input type="hidden" name="type" value="delete_record">');
     } else {
       $('#delete_record input[name="type"]').val('delete_record');
     }
-    // Tampilkan modal
     $('.delete-modal').modal('show');
   });
 
-  // Intercept tombol konfirmasi di modal SEBELUM submit
   $(document).off('click.biayaConfirm').on('click.biayaConfirm', '.delete-modal .btn-primary', function(e) {
     e.preventDefault();
     e.stopImmediatePropagation();
@@ -208,7 +337,7 @@ $(document).ready(function() {
         '_token'        : biayaKirimDeleteId,
         'token_type'    : biayaKirimDeleteId,
         'type'          : 'delete_record',
-        '<?= csrf_token() ?>' : '<?= csrf_hash() ?>'
+        '<?= csrf_token() ?>' : $('input[name="<?= csrf_token() ?>"]').val() || '<?= csrf_hash() ?>'
       },
       function(res) {
         $('.delete-modal').modal('hide');
@@ -216,9 +345,10 @@ $(document).ready(function() {
         if (res && res.error && res.error !== '') {
           toastr.error(res.error);
         } else {
-          toastr.success('Data berhasil dihapus');
+          toastr.success('Data ongkir berhasil dihapus');
           if (typeof dt !== 'undefined') dt.ajax.reload(null, false);
         }
+        if (res && res.csrf_hash) $('input[name="<?= csrf_token() ?>"]').val(res.csrf_hash);
       },
       'json'
     ).fail(function() {
@@ -229,49 +359,76 @@ $(document).ready(function() {
   });
 
   // ── Edit - buka modal ─────────────────────────────────────────────
-  $(document).on('click', '[data-target=".view-modal-data"]', function() {
+  $(document).on('click', '.btn-edit-biaya', function() {
     var token = $(this).data('field_id');
-    // Load data via AJAX
-    $.get('<?= site_url("erp/types/read_biaya_kirim") ?>', { data: 'category', field_id: token }, function(html) {
-      // Parse nama dan cost dari response HTML
-      var $html = $(html);
-      var nama  = $html.find('input[name="name"]').val() || '';
-      var cost  = $html.find('input[name="field_one"]').val() || '';
-      $('#edit-token').val(token);
-      $('#edit-name').val(nama);
-      var rawCost = parseInt((cost || '0').replace(/\./g, '').replace(/,/g, '')) || 0;
-      $('#edit-cost').val(rawCost ? rawCost.toLocaleString('id-ID') : '');
-      $('#editBiayaModal').modal('show');
-    });
+    var minKm = $(this).data('min_km');
+    var maxKm = $(this).data('max_km');
+    var name = $(this).data('name') || '';
+    var cost1 = parseInt($(this).data('cost1')) || 0;
+    var cost2 = parseInt($(this).data('cost2')) || 0;
+
+    $('#edit-token').val(token);
+    $('#edit-min-km').val(minKm !== undefined ? minKm : '');
+    $('#edit-max-km').val(maxKm !== undefined ? maxKm : '');
+    $('#edit-name').val(name);
+    $('#edit-cost-antar').val(cost1 ? cost1.toLocaleString('id-ID') : '');
+    $('#edit-cost-jemput').val(cost2 ? cost2.toLocaleString('id-ID') : '');
+    $('#editBiayaModal').modal('show');
   });
 
   // ── Edit - simpan ─────────────────────────────────────────────────
   $('#btn-update-biaya').on('click', function() {
+    var minKm = parseFloat($('#edit-min-km').val() || 0);
+    var maxKm = parseFloat($('#edit-max-km').val() || 0);
     var name = $('#edit-name').val().trim();
-    var cost = getRawCost($('#edit-cost').val());
-    if (!name) { toastr.error('Nama wajib diisi'); return; }
-    if (!cost)  { toastr.error('Harga wajib diisi'); return; }
+    var costAntar = getRawCost($('#edit-cost-antar').val());
+    var costJemput = getRawCost($('#edit-cost-jemput').val());
 
-    $.post('<?= site_url("erp/types/update_constants_type") ?>', {
-      _method: 'EDIT',
-      token:    $('#edit-token').val(),
-      type:     'edit_record',
-      form:     'update_constants_type',
-      name:     name,
-      field_one: cost,
-      field_two: '',
-      is_ajax:  1,
-      '<?= csrf_token() ?>': $('input[name="<?= csrf_token() ?>"]').val()
+    if ($('#edit-max-km').val() === '' || maxKm <= 0) {
+      toastr.error('Jarak maksimal (km) wajib diisi.');
+      return;
+    }
+    if (maxKm < minKm) {
+      toastr.error('Jarak maksimal tidak boleh lebih kecil dari jarak minimal.');
+      return;
+    }
+    if (!costAntar) {
+      toastr.error('Tarif Antar Saja wajib diisi.');
+      return;
+    }
+    if (!costJemput) {
+      toastr.error('Tarif Antar & Jemput wajib diisi.');
+      return;
+    }
+    if (!name) {
+      name = minKm + ' - ' + maxKm + ' km';
+    }
+
+    var $btn = $(this);
+    $btn.prop('disabled', true).html('<i class="fas fa-spinner fa-spin mr-1"></i> Menyimpan...');
+
+    $.post('<?= site_url("erp/types/update_biaya_kirim") ?>', {
+      token: $('#edit-token').val(),
+      min_km: minKm,
+      max_km: maxKm,
+      name: name,
+      field_one: costAntar,
+      field_two: costJemput,
+      '<?= csrf_token() ?>': $('input[name="<?= csrf_token() ?>"]').val() || '<?= csrf_hash() ?>'
     }, function(res) {
+      $btn.prop('disabled', false).html('<i class="fas fa-save mr-1"></i> Simpan Perubahan');
       if (res.error && res.error !== '') {
         toastr.error(res.error);
       } else {
-        toastr.success('Data berhasil diperbarui');
+        toastr.success('Range ongkir berhasil diperbarui');
         $('#editBiayaModal').modal('hide');
         dt.ajax.reload(null, false);
       }
-      $('input[name="<?= csrf_token() ?>"]').val(res.csrf_hash);
-    }, 'json').fail(function() { toastr.error('Gagal update'); });
+      if (res.csrf_hash) $('input[name="<?= csrf_token() ?>"]').val(res.csrf_hash);
+    }, 'json').fail(function() {
+      $btn.prop('disabled', false).html('<i class="fas fa-save mr-1"></i> Simpan Perubahan');
+      toastr.error('Gagal memperbarui data.');
+    });
   });
 
 });
