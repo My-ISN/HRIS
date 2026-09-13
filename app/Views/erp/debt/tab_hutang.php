@@ -193,12 +193,14 @@ $statusDebt = [
         <div style="text-align:center;padding:24px;color:#64748b;font-size:13px;">Belum ada jadwal cicilan.</div>
     </div>
     <?php else: ?>
-    <div style="overflow:hidden;">
+    <div style="overflow-x:auto;">
     <table class="cicilan-table">
         <thead>
             <tr>
                 <th style="text-align:center;">#</th>
-                <th>Nominal & Rincian</th>
+                <th>Nominal</th>
+                <th>Sudah Bayar</th>
+                <th>Sisa</th>
                 <th>Jatuh Tempo</th>
                 <th class="col-tight">Status</th>
                 <th class="col-tight">Bukti</th>
@@ -233,28 +235,38 @@ $statusDebt = [
             <!-- # -->
             <td style="text-align:center;font-weight:600;color:#94a3b8;font-size:12px;"><?= $inst['installment_no'] ?></td>
 
-            <!-- Nominal & Rincian -->
+            <!-- Nominal -->
             <td>
-                <div style="font-size:13px;font-weight:700;color:#1e293b;white-space:nowrap;">
+                <strong style="font-size:12.5px;color:#1e293b;white-space:nowrap;">
                     Rp <?= number_format($instAmount, 0, ',', '.') ?>
-                </div>
-                <?php if ($isLunas): ?>
-                    <div style="font-size:11px;color:#15803d;font-weight:600;margin-top:2px;">
-                        <i class="feather icon-check-circle mr-1"></i>Lunas (Rp <?= number_format($instPaid, 0, ',', '.') ?>)
+                </strong>
+            </td>
+
+            <!-- Sudah Bayar -->
+            <td>
+                <?php if ($instPaid > 0): ?>
+                    <div style="font-weight:600;color:#15803d;font-size:12.5px;white-space:nowrap;">
+                        Rp <?= number_format($instPaid, 0, ',', '.') ?>
                     </div>
-                <?php elseif ($isSebagian): ?>
-                    <div style="font-size:11px;margin-top:2px;white-space:nowrap;">
-                        <span class="text-success font-weight-bold">Bayar: Rp <?= number_format($instPaid, 0, ',', '.') ?></span>
-                        <span class="text-muted">·</span>
-                        <span class="text-danger font-weight-bold">Sisa: Rp <?= number_format($instRemaining, 0, ',', '.') ?></span>
-                    </div>
-                    <div class="mini-prog-wrap" style="max-width:140px;">
-                        <div class="mini-prog-bar"><div class="mini-prog-fill" style="width:<?= $pctBayar ?>%"></div></div>
-                    </div>
+                    <?php if (!$isLunas): ?>
+                        <small class="text-muted d-block" style="font-size:10px;"><?= $pctBayar ?>% terbayar</small>
+                    <?php endif; ?>
                 <?php else: ?>
-                    <div style="font-size:11px;color:#64748b;margin-top:2px;white-space:nowrap;">
-                        Sisa: <span class="text-danger font-weight-bold">Rp <?= number_format($instRemaining, 0, ',', '.') ?></span>
+                    <span class="text-muted">—</span>
+                <?php endif; ?>
+            </td>
+
+            <!-- Sisa -->
+            <td>
+                <?php if ($isLunas): ?>
+                    <span class="text-muted">—</span>
+                <?php else: ?>
+                    <div style="font-weight:600;color:#dc2626;font-size:12.5px;white-space:nowrap;">
+                        Rp <?= number_format($instRemaining, 0, ',', '.') ?>
                     </div>
+                    <?php if ($isSebagian): ?>
+                        <small class="text-info d-block" style="font-size:10px;"><i class="feather icon-corner-down-right mr-1"></i>cicilan baru</small>
+                    <?php endif; ?>
                 <?php endif; ?>
             </td>
 
@@ -266,15 +278,13 @@ $statusDebt = [
                         <span class="badge badge-warning ml-1" style="font-size:9px;">Hari Ini</span>
                     <?php endif; ?>
                 </div>
-                <div style="font-size:11px;color:#64748b;margin-top:2px;white-space:nowrap;">
-                    <?php if ($inst['paid_date']): ?>
-                        <span class="text-muted"><i class="feather icon-check text-success mr-1"></i>Bayar: <?= date('d M Y', strtotime($inst['paid_date'])) ?></span>
-                    <?php else: ?>
-                        <span class="text-muted"><i class="feather icon-clock mr-1"></i>Belum dibayar</span>
-                    <?php endif; ?>
-                </div>
+                <?php if ($inst['paid_date']): ?>
+                    <small class="text-muted d-block" style="font-size:10.5px;white-space:nowrap;">
+                        <i class="feather icon-check text-success mr-1"></i>Bayar: <?= date('d M Y', strtotime($inst['paid_date'])) ?>
+                    </small>
+                <?php endif; ?>
                 <?php if (!empty($inst['catatan']) && strpos($inst['catatan'], 'Sisa dari') !== false): ?>
-                    <div style="font-size:10px;color:#94a3b8;font-style:italic;margin-top:1px;"><?= esc($inst['catatan']) ?></div>
+                    <div style="font-size:10px;color:#94a3b8;font-style:italic;"><?= esc($inst['catatan']) ?></div>
                 <?php endif; ?>
             </td>
 
