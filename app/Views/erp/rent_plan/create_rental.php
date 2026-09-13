@@ -273,12 +273,8 @@ $priceRanges = $price_ranges;
                   hintEl.innerHTML = '<i class="fas fa-spinner fa-spin text-primary"></i> Menghitung jarak dari Kantor Iskom Makasar...';
                 }
 
-                const fd = new FormData();
-                fd.append('address', addressStr);
-                fetch('<?= base_url('rental-public/calculate-shipping') ?>', {
-                  method: 'POST',
-                  body: fd
-                })
+                const params = new URLSearchParams({ address: addressStr });
+                fetch('<?= site_url('rental-public/calculate-shipping') ?>?' + params.toString())
                 .then(r => r.json())
                 .then(res => {
                   if (res.status) {

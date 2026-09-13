@@ -1551,20 +1551,17 @@ function fetchDynamicShipping(lat, lng, address) {
     badge.innerHTML = '<span style="color:var(--primary);font-weight:600;">⏳ Menghitung jarak dari Kantor Iskom Makasar...</span>';
   }
 
-  const payload = new FormData();
+  const params = new URLSearchParams();
   if (lat && lng) {
-    payload.append('lat', lat);
-    payload.append('lng', lng);
+    params.append('lat', lat);
+    params.append('lng', lng);
   } else if (address) {
-    payload.append('address', address);
+    params.append('address', address);
   } else {
     return;
   }
 
-  fetch('<?= base_url('rental-public/calculate-shipping') ?>', {
-    method: 'POST',
-    body: payload
-  })
+  fetch('<?= site_url('rental-public/calculate-shipping') ?>?' + params.toString())
   .then(res => res.json())
   .then(data => {
     if (data.status) {
@@ -1583,16 +1580,23 @@ function fetchDynamicShipping(lat, lng, address) {
       if (elTierJemput) elTierJemput.textContent = '(' + currentTierName + ')';
 
       if (badge) {
-        badge.innerHTML = `<span style="color:#28a745;font-weight:700;">📍 Jarak terhitung: ~${data.distance_km} km</span> <span style="font-size:11px;color:var(--muted);">(${data.tier_name}) dari Kantor Iskom Kp. Makasar</span>`;
+        badge.innerHTML = `<span style="color:#28a745;font-weight:700;">📍 Jarak rute jalan: ~${data.distance_km} km</span> <span style="font-size:11px;color:var(--muted);">(${data.tier_name}) dari Kantor Iskom Kp. Makasar</span>`;
       }
 
       if (currentShippingMode === 'antar' || currentShippingMode === 'jemput') {
         selectShippingMode(currentShippingMode);
       }
+    } else {
+      if (badge && !currentDistKm) {
+        badge.innerHTML = '<span style="color:var(--muted);">💡 Tarif pengiriman dihitung otomatis berdasarkan alamat domisili.</span>';
+      }
     }
   })
   .catch(err => {
     console.error('Shipping calculation error:', err);
+    if (badge && !currentDistKm) {
+      badge.innerHTML = '<span style="color:var(--muted);">💡 Tarif pengiriman dihitung otomatis berdasarkan alamat domisili.</span>';
+    }
   });
 }
 

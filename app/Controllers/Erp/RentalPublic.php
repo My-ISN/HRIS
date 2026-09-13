@@ -691,15 +691,34 @@ class RentalPublic extends BaseController
             ]);
         }
 
-        // Haversine formula
-        $R = 6371; // km
-        $dLat = deg2rad($destLat - $originLat);
-        $dLng = deg2rad($destLng - $originLng);
-        $a = sin($dLat / 2) * sin($dLat / 2) +
-             cos(deg2rad($originLat)) * cos(deg2rad($destLat)) *
-             sin($dLng / 2) * sin($dLng / 2);
-        $c = 2 * atan2(sqrt($a), sqrt(1 - $a));
-        $distance = round($R * $c, 1);
+        // Hitung rute jarak tempuh berkendara (driving distance) via OSRM
+        $distance = null;
+        try {
+            $client = \Config\Services::curlrequest(['timeout' => 2.5]);
+            $osrmUrl = "https://router.project-osrm.org/route/v1/driving/{$originLng},{$originLat};{$destLng},{$destLat}?overview=false";
+            $osrmRes = $client->get($osrmUrl, [
+                'headers' => ['User-Agent' => 'IskomShippingCalc/1.0']
+            ]);
+            if ($osrmRes->getStatusCode() === 200) {
+                $osrmJson = json_decode($osrmRes->getBody(), true);
+                if (!empty($osrmJson['routes'][0]['distance'])) {
+                    $distance = round(((float)$osrmJson['routes'][0]['distance']) / 1000, 1);
+                }
+            }
+        } catch (\Throwable $e) {}
+
+        // Fallback jika OSRM timeout: Haversine * 1.35 (estimasi faktor jalan darat)
+        if ($distance === null) {
+            $R = 6371; // km
+            $dLat = deg2rad($destLat - $originLat);
+            $dLng = deg2rad($destLng - $originLng);
+            $a = sin($dLat / 2) * sin($dLat / 2) +
+                 cos(deg2rad($originLat)) * cos(deg2rad($destLat)) *
+                 sin($dLng / 2) * sin($dLng / 2);
+            $c = 2 * atan2(sqrt($a), sqrt(1 - $a));
+            $haversine = $R * $c;
+            $distance = round($haversine * 1.35, 1);
+        }
 
         $shippingCosts = [];
         try {
@@ -851,6 +870,21 @@ class RentalPublic extends BaseController
             'bsd'             => ['lat' => -6.3023, 'lng' => 106.6842],
             'setu'            => ['lat' => -6.3453, 'lng' => 106.6742],
             'tangerang selatan'=>['lat' => -6.2888, 'lng' => 106.7179],
+            'pondok bahar'    => ['lat' => -6.2054, 'lng' => 106.7003],
+            'karang tengah'   => ['lat' => -6.2162, 'lng' => 106.7142],
+            'ciledug'         => ['lat' => -6.2291, 'lng' => 106.7081],
+            'larangan'        => ['lat' => -6.2372, 'lng' => 106.7321],
+            'pinang'          => ['lat' => -6.2191, 'lng' => 106.6781],
+            'cipondoh'        => ['lat' => -6.1852, 'lng' => 106.6781],
+            'batuceper'       => ['lat' => -6.1621, 'lng' => 106.6631],
+            'benda'           => ['lat' => -6.1261, 'lng' => 106.6851],
+            'cibodas'         => ['lat' => -6.1951, 'lng' => 106.6021],
+            'jatiuwung'       => ['lat' => -6.1921, 'lng' => 106.5781],
+            'periuk'          => ['lat' => -6.1621, 'lng' => 106.5921],
+            'negalsari'       => ['lat' => -6.1551, 'lng' => 106.6341],
+            'kelapa dua'      => ['lat' => -6.2481, 'lng' => 106.6211],
+            'curug'           => ['lat' => -6.2621, 'lng' => 106.5621],
+            'pasar kemis'     => ['lat' => -6.1721, 'lng' => 106.5521],
             'tangerang'       => ['lat' => -6.1783, 'lng' => 106.6319],
 
             'cibinong'        => ['lat' => -6.4806, 'lng' => 106.8337],
