@@ -213,8 +213,17 @@ $(document).ready(function(){
                 </div>
               </div>
             </div>
-            <?php if ($user_info['user_type'] == 'company') { ?>
-              <?php $staff_info = $UsersModel->where('company_id', $usession['sup_user_id'])->where('user_type', 'staff')->findAll(); ?>
+            <?php 
+            $can_filter_staff = ($user_info['user_type'] == 'company' || $user_info['user_type'] == 'super_user' || in_array('all_employee_monthly_report', staff_role_resource()));
+            if ($can_filter_staff) { 
+              if ($user_info['user_type'] == 'company') {
+                $staff_info = $UsersModel->where('company_id', $usession['sup_user_id'])->where('user_type', 'staff')->where('is_active', 1)->findAll();
+              } elseif ($user_info['user_type'] == 'super_user') {
+                $staff_info = $UsersModel->where('user_type', 'staff')->where('is_active', 1)->findAll();
+              } else {
+                $staff_info = $UsersModel->where('company_id', $user_info['company_id'])->where('user_type', 'staff')->where('is_active', 1)->findAll();
+              }
+            ?>
               <div class="row">
                 <div class="col-md-12">
                   <div class="form-group">
@@ -222,6 +231,7 @@ $(document).ready(function(){
                       <?= lang('Dashboard.dashboard_employee'); ?>
                     </label>
                     <select class="form-control" name="employee_id" id="employee_id" data-plugin="select_hrm" data-placeholder="<?= lang('Dashboard.dashboard_employee'); ?>">
+                      <option value="" selected><?= lang('Main.xin_all_employees'); ?></option>
                       <?php foreach ($staff_info as $staff) { ?>
                         <option value="<?= $staff['user_id'] ?>">
                           <?= $staff['first_name'] . ' ' . $staff['last_name'] ?>
@@ -265,8 +275,13 @@ $(document).ready(function(){
               <tr>
                 <th><?= lang('Dashboard.dashboard_employee'); ?></th>
                 <th><?= lang('Main.xin_e_details_date'); ?></th>
-                <th><?= lang('Employees.xin_shift_in_time'); ?></th>
-                <th><?= lang('Employees.xin_shift_out_time'); ?></th>
+                <th><?= lang('Main.dashboard_xin_status'); ?></th>
+                <th>Clock In</th>
+                <th>Clock Out</th>
+                <th>Break Out</th>
+                <th>Break In</th>
+                <th><?= lang('Attendance.dashboard_late'); ?></th>
+                <th><?= lang('Attendance.dashboard_early_leaving'); ?></th>
                 <th><?= lang('Attendance.dashboard_total_work'); ?></th>
               </tr>
             </thead>
@@ -276,49 +291,3 @@ $(document).ready(function(){
     </div>
   </div>
 </div>
-
-<script>
-$(document).ready(function(){
-
-  // Intercept form filter — reload DataTable dengan date param
-  $('#xin-form').off('submit').on('submit', function(e){
-    e.preventDefault();
-    var date  = $('#attendance_date').val();
-    var staff = $('select[name="employee_id"]').val() || $('select[name="staff"]').val() || '';
-
-    var params = [];
-    if (date)  params.push('date='  + encodeURIComponent(date));
-    if (staff) params.push('staff=' + encodeURIComponent(staff));
-
-    var url = '<?= site_url("erp/timesheet/update_attendance_list") ?>'
-            + (params.length ? '?' + params.join('&') : '');
-
-    // Init atau reload DataTable
-    if ($.fn.dataTable && $.fn.dataTable.isDataTable('#xin_table')) {
-      $('#xin_table').DataTable().ajax.url(url).load();
-    } else {
-      $('#xin_table').dataTable({
-        'bDestroy': true,
-        'order': [],
-        'ajax': { url: url, type: 'GET' },
-        'language': {
-          'lengthMenu': dt_lengthMenu, 'zeroRecords': dt_zeroRecords,
-          'info': dt_info, 'infoEmpty': dt_infoEmpty,
-          'infoFiltered': dt_infoFiltered, 'search': dt_search,
-          'paginate': { 'first': dt_first, 'previous': dt_previous, 'next': dt_next, 'last': dt_last }
-        }
-      });
-    }
-  });
-
-  // Auto load dengan tanggal hari ini saat halaman pertama kali
-  var today = '<?= date("Y-m-d") ?>';
-  var initUrl = '<?= site_url("erp/timesheet/update_attendance_list") ?>?date=' + today;
-  setTimeout(function(){
-    if ($.fn.dataTable && $.fn.dataTable.isDataTable('#xin_table')) {
-      $('#xin_table').DataTable().ajax.url(initUrl).load();
-    }
-  }, 500);
-
-});
-</script>

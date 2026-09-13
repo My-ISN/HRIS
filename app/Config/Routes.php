@@ -781,6 +781,9 @@ $routes->get('erp/my-invoices-calendar/', 'Invoices::client_invoice_calendar', [
 
 $routes->get('erp/attendance_list', 'Erp\Timesheet::attendance_list', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
 $routes->get('erp/attendance/attendance_list', 'Erp\Timesheet::attendance_list', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->get('erp/timesheet/attendance_list', 'Erp\Timesheet::attendance_list', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->get('erp/timesheet/update_attendance_list', 'Erp\Timesheet::update_attendance_list', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->post('erp/timesheet/update_attendance_list', 'Erp\Timesheet::update_attendance_list', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
 
 
 $routes->get('erp/timesheet-dashboard/', 'Timesheet::timesheet_dashboard', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);

@@ -669,23 +669,33 @@ class Timesheet extends BaseController
 			if ($check_in_row > 0) {
 				// for clock-in
 				$attendance = $TimesheetModel->where('employee_id', $r['user_id'])->where('attendance_date', $attendance_date)->first();
-				// clock in time
-				$fclock_in = $format_time($attendance['clock_in']);
-				//time diff > total time late
-				$office_time_new = strtotime($in_time . ' ' . $attendance_date);
-				$clock_in_time_new = strtotime($attendance['clock_in']);
-				$ioffice_time_new = date_create($in_time . ' ' . $attendance_date);
-				$iclock_in_time = date_create($attendance['clock_in']);
-				if ($clock_in_time_new <= $office_time_new) {
-					$total_time_l = '00:00';
-				} else {
-					$interval_late = date_diff($iclock_in_time, $ioffice_time_new); //$office_time_new->date_diff($office_time_new);
-					$hours_l   = $interval_late->format('%h');
-					$minutes_l = $interval_late->format('%i');
-					$total_time_l = $hours_l . "h " . $minutes_l . "m";
-				}
-				if ($total_time_l == '') {
-					$total_time_l = '00:00';
+				if ($attendance) {
+					// clock in time
+					$fclock_in = $format_time($attendance['clock_in']);
+					//time diff > total time late
+					if (!empty($attendance['clock_in']) && $attendance['clock_in'] !== '00:00' && $attendance['clock_in'] !== '00:00:00' && !empty($in_time) && $in_time !== '00:00:00') {
+						$office_time_new = strtotime($in_time . ' ' . $attendance_date);
+						$clock_in_time_new = strtotime($attendance['clock_in']);
+						$ioffice_time_new = date_create($in_time . ' ' . $attendance_date);
+						$iclock_in_time = date_create($attendance['clock_in']);
+						if ($clock_in_time_new <= $office_time_new) {
+							$total_time_l = '00:00';
+						} else {
+							if ($iclock_in_time && $ioffice_time_new) {
+								$interval_late = date_diff($iclock_in_time, $ioffice_time_new);
+								$hours_l   = $interval_late->format('%h');
+								$minutes_l = $interval_late->format('%i');
+								$total_time_l = $hours_l . "h " . $minutes_l . "m";
+							} else {
+								$total_time_l = '00:00';
+							}
+						}
+					} else {
+						$total_time_l = '00:00';
+					}
+					if ($total_time_l == '') {
+						$total_time_l = '00:00';
+					}
 				}
 				// total hours worked
 				$total_hrs = $TimesheetModel->where('employee_id', $r['user_id'])->where('attendance_date', $attendance_date)->where('total_work !=', '')->findAll();
@@ -804,22 +814,29 @@ class Timesheet extends BaseController
 				// check clock in time
 				$first_out = $MainModel->attendance_first_out($r['user_id'], $attendance_date);
 				//$first_out = $TimesheetModel->where('employee_id', $r['user_id'])->where('attendance_date', $attendance_date)->orderBy('time_attendance_id', 'DESC')->limit(1)->first();
-				// clock out time
-				$clock_out = strtotime($first_out[0]->clock_out);
-				if ($first_out[0]->clock_out != '') {
+				if (!empty($first_out) && !empty($first_out[0]->clock_out) && $first_out[0]->clock_out != '00:00:00' && $first_out[0]->clock_out != '00:00') {
+					$clock_out = strtotime($first_out[0]->clock_out);
 					$fclock_out = $format_time($first_out[0]->clock_out);
 					//time diff > // early leaving
-					$early_new_time = strtotime($out_time . ' ' . $attendance_date);
-					$clock_out_time_new = strtotime($first_out[0]->clock_out);
-					$ioffice_time_new = date_create($out_time . ' ' . $attendance_date);
-					$iclock_in_time = date_create($first_out[0]->clock_out);
-					if ($early_new_time <= $clock_out_time_new) {
-						$total_time_e = '00:00';
+					if (!empty($out_time) && $out_time !== '00:00:00') {
+						$early_new_time = strtotime($out_time . ' ' . $attendance_date);
+						$clock_out_time_new = strtotime($first_out[0]->clock_out);
+						$ioffice_time_new = date_create($out_time . ' ' . $attendance_date);
+						$iclock_in_time = date_create($first_out[0]->clock_out);
+						if ($early_new_time <= $clock_out_time_new) {
+							$total_time_e = '00:00';
+						} else {
+							if ($ioffice_time_new && $iclock_in_time) {
+								$interval_lateo = date_diff($ioffice_time_new, $iclock_in_time);
+								$hours_e   = $interval_lateo->format('%h');
+								$minutes_e = $interval_lateo->format('%i');
+								$total_time_e = $hours_e . "h " . $minutes_e . "m";
+							} else {
+								$total_time_e = '00:00';
+							}
+						}
 					} else {
-						$interval_lateo = date_diff($ioffice_time_new, $iclock_in_time);
-						$hours_e   = $interval_lateo->format('%h');
-						$minutes_e = $interval_lateo->format('%i');
-						$total_time_e = $hours_e . "h " . $minutes_e . "m";
+						$total_time_e = '00:00';
 					}
 				} else {
 					$clock_out2 =  '00:00';
@@ -860,9 +877,10 @@ class Timesheet extends BaseController
 
 		$output = array(
 			//"draw" => $draw,
+			"csrf_hash" => csrf_hash(),
 			"data" => $data
 		);
-		echo json_encode($output);
+		$this->output($output);
 		exit();
 	}
 	// record list
@@ -877,59 +895,61 @@ class Timesheet extends BaseController
 		$SystemModel = new SystemModel();
 		$TimesheetModel = new TimesheetModel();
 		$user_info = $UsersModel->where('user_id', $usession['sup_user_id'])->first();
-		if ($user_info['user_type'] == 'staff') {
-			$role_res = staff_role_resource();
-			if (in_array('all_employee_monthly_report', $role_res)) {
-				// Get all staff in same company, then query by employee_id IN (...)
-				$staff_ids_all = array_column(
-					$UsersModel->where('company_id', $user_info['company_id'])->where('user_type', 'staff')->findAll(),
-					'user_id'
-				);
-				$get_data = !empty($staff_ids_all)
-					? $TimesheetModel->whereIn('employee_id', $staff_ids_all)->orderBy('attendance_date', 'DESC')->orderBy('time_attendance_id', 'DESC')->findAll()
-					: [];
-			} else {
-				// Staff biasa hanya lihat absensi dirinya sendiri
-				$get_data = $TimesheetModel->where('employee_id', $usession['sup_user_id'])->orderBy('attendance_date', 'DESC')->orderBy('time_attendance_id', 'DESC')->findAll();
-			}
-		} elseif ($user_info['user_type'] == 'super_user') {
-			$get_data = $TimesheetModel->orderBy('attendance_date', 'DESC')->orderBy('time_attendance_id', 'DESC')->findAll();
-		} else {
-			// Company type: staff list is all staff where company_id = usession user_id
-			$staff_ids_co = array_column(
-				$UsersModel->where('company_id', $usession['sup_user_id'])->where('user_type', 'staff')->findAll(),
-				'user_id'
-			);
-			$get_data = !empty($staff_ids_co)
-				? $TimesheetModel->whereIn('employee_id', $staff_ids_co)->orderBy('attendance_date', 'DESC')->orderBy('time_attendance_id', 'DESC')->findAll()
-				: [];
-		}
-		if ($this->request->getGet('user') || $this->request->getGet('staff') || $this->request->getGet('date')) {
-			$staff_param = $this->request->getGet('user') ?? $this->request->getGet('staff');
-			$date_param  = $this->request->getGet('date');
+		$staff_param = $this->request->getGet('user') ?? $this->request->getGet('staff');
+		$date_param  = $this->request->getGet('date');
 
-			if ($user_info['user_type'] == 'staff' && !in_array('all_employee_monthly_report', staff_role_resource())) {
-				$builder = $TimesheetModel->where('employee_id', $usession['sup_user_id']);
+		if ($user_info['user_type'] == 'staff' && !in_array('all_employee_monthly_report', staff_role_resource())) {
+			$builder = $TimesheetModel->where('employee_id', $usession['sup_user_id']);
+		} else {
+			if (!empty($staff_param)) {
+				$builder = $TimesheetModel->where('employee_id', $staff_param);
 			} else {
-				if (!empty($staff_param)) {
-					$builder = $TimesheetModel->where('employee_id', $staff_param);
+				if ($user_info['user_type'] == 'super_user') {
+					$builder = $TimesheetModel;
 				} else {
+					$comp_id = ($user_info['user_type'] == 'staff' ? $user_info['company_id'] : $usession['sup_user_id']);
 					$staff_ids_co = array_column(
-						$UsersModel->where('company_id', ($user_info['user_type'] == 'staff' ? $user_info['company_id'] : $usession['sup_user_id']))->where('user_type', 'staff')->findAll(),
+						$UsersModel->where('company_id', $comp_id)->where('user_type', 'staff')->findAll(),
 						'user_id'
 					);
 					$builder = !empty($staff_ids_co) ? $TimesheetModel->whereIn('employee_id', $staff_ids_co) : null;
 				}
 			}
-			if ($builder) {
-				if (!empty($date_param)) {
-					$builder->where('attendance_date', $date_param);
-				}
-				$get_data = $builder->orderBy('attendance_date', 'DESC')->orderBy('time_attendance_id', 'DESC')->findAll();
-			} else {
-				$get_data = [];
-			}
 		}
+		if ($builder) {
+			if (!empty($date_param)) {
+				$builder->where('attendance_date', $date_param);
+			}
+			$get_data = $builder->orderBy('attendance_date', 'DESC')->orderBy('time_attendance_id', 'DESC')->findAll();
+		} else {
+			$get_data = [];
+		}
+
+		// CUSTOM SORT: Urutkan yang absen hari ini (atau tanggal terpilih) di paling atas
+		$target_date = !empty($date_param) ? $date_param : date('Y-m-d');
+		usort($get_data, function($a, $b) use ($target_date) {
+			$a_clocked = ($a['attendance_date'] == $target_date && !empty($a['clock_in']) && $a['clock_in'] !== '00:00:00' && $a['clock_in'] !== '00:00') ? 1 : 0;
+			$b_clocked = ($b['attendance_date'] == $target_date && !empty($b['clock_in']) && $b['clock_in'] !== '00:00:00' && $b['clock_in'] !== '00:00') ? 1 : 0;
+
+			if ($a_clocked !== $b_clocked) {
+				return $b_clocked <=> $a_clocked; // 1 (clocked in) first
+			}
+
+			// If both clocked in on target date, order by clock_in DESC (most recent clock-in first)
+			if ($a_clocked && $b_clocked) {
+				$time_cmp = strcmp($b['clock_in'], $a['clock_in']);
+				if ($time_cmp !== 0) {
+					return $time_cmp;
+				}
+			}
+
+			// Secondary sort by attendance_date DESC, then time_attendance_id DESC
+			$date_cmp = strcmp($b['attendance_date'], $a['attendance_date']);
+			if ($date_cmp !== 0) {
+				return $date_cmp;
+			}
+			return ($b['time_attendance_id'] <=> $a['time_attendance_id']);
+		});
 		$data = array();
 		$format_time = function($val) {
 			if (empty($val) || $val === '00:00' || $val === '00:00:00' || $val === '00:00:00.000' || str_contains($val, '0000-00-00')) {
