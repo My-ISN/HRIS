@@ -60,12 +60,13 @@ $statusDebt = [
 .sticky-col-1{position:sticky;left:0;width:44px;min-width:44px;max-width:44px;z-index:3;text-align:center;background:#fff}
 .sticky-col-2{position:sticky;left:44px;width:115px;min-width:115px;max-width:115px;z-index:3;background:#fff}
 .sticky-col-3{position:sticky;left:159px;width:120px;min-width:120px;max-width:120px;z-index:3;background:#fff}
-.sticky-col-4{position:sticky;left:279px;width:120px;min-width:120px;max-width:120px;z-index:3;background:#fff;border-right:2px solid #e2e8f0 !important;box-shadow:4px 0 8px rgba(0,0,0,0.06)}
+.sticky-col-4{position:sticky;left:279px;width:120px;min-width:120px;max-width:120px;z-index:3;background:#fff;border-right:1px solid #e2e8f0}
 
 .cicilan-table th.sticky-col-1,
 .cicilan-table th.sticky-col-2,
 .cicilan-table th.sticky-col-3,
 .cicilan-table th.sticky-col-4{background:#f8fafc;z-index:5}
+.cicilan-table th.sticky-col-4{border-right:1px solid #e2e8f0}
 
 .cicilan-table tr:hover td.sticky-col-1,
 .cicilan-table tr:hover td.sticky-col-2,
