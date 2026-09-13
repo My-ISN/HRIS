@@ -36,26 +36,35 @@ $main_url    = site_url('erp/');
   </div>
 </div>
 
+<?php
+$init_stats        = $initial_stats ?? ['total_hutang' => 0, 'total_bayar' => 0, 'sisa_hutang' => 0, 'total_count' => 0, 'lunas_count' => 0];
+$init_total_hutang = $init_stats['total_hutang'] ?? 0;
+$init_total_bayar  = $init_stats['total_bayar'] ?? 0;
+$init_sisa_hutang  = $init_stats['sisa_hutang'] ?? 0;
+$init_total_count  = $init_stats['total_count'] ?? 0;
+$init_lunas_count  = $init_stats['lunas_count'] ?? 0;
+?>
+
 <!-- Stats Cards -->
 <div class="row mb-3" id="stats_row">
   <div class="col-xl col-md-4 col-sm-6 mb-2">
     <div class="exp-stat-card">
       <div class="exp-stat-label">Total Hutang</div>
-      <div class="exp-stat-value text-danger" id="stat_total_hutang">Rp 0</div>
-      <div class="exp-stat-sub" id="stat_count">0 catatan</div>
+      <div class="exp-stat-value text-danger" id="stat_total_hutang">Rp <?= number_format($init_total_hutang, 0, ',', '.') ?></div>
+      <div class="exp-stat-sub" id="stat_count"><?= $init_total_count ?> catatan</div>
     </div>
   </div>
   <div class="col-xl col-md-4 col-sm-6 mb-2">
     <div class="exp-stat-card">
       <div class="exp-stat-label">Sudah Dibayar</div>
-      <div class="exp-stat-value text-success" id="stat_total_bayar">Rp 0</div>
-      <div class="exp-stat-sub" id="stat_lunas">0 lunas</div>
+      <div class="exp-stat-value text-success" id="stat_total_bayar">Rp <?= number_format($init_total_bayar, 0, ',', '.') ?></div>
+      <div class="exp-stat-sub" id="stat_lunas"><?= $init_lunas_count ?> lunas</div>
     </div>
   </div>
   <div class="col-xl col-md-4 col-sm-6 mb-2">
     <div class="exp-stat-card">
       <div class="exp-stat-label">Sisa Hutang</div>
-      <div class="exp-stat-value text-warning" id="stat_sisa_hutang">Rp 0</div>
+      <div class="exp-stat-value text-warning" id="stat_sisa_hutang">Rp <?= number_format($init_sisa_hutang, 0, ',', '.') ?></div>
       <div class="exp-stat-sub">Yang belum lunas</div>
     </div>
   </div>
@@ -128,6 +137,7 @@ $main_url    = site_url('erp/');
             <th>Aksi</th>
           </tr>
         </thead>
+        <tbody></tbody>
       </table>
     </div>
   </div>
@@ -210,27 +220,64 @@ $(document).ready(function() {
         $(this).val(val.replace(/\B(?=(\d{3})+(?!\d))/g,'.'));
     });
 
-    // Load stats
-    function loadStats() {
-        $.getJSON(main_url + 'hutang/stats', function(d) {
-            $('#stat_total_hutang').text(fmtRp(d.total_hutang));
-            $('#stat_total_bayar').text(fmtRp(d.total_bayar));
-            $('#stat_sisa_hutang').text(fmtRp(d.sisa_hutang));
-            $('#stat_count').text(d.total_count + ' catatan');
-            $('#stat_lunas').text(d.lunas_count + ' lunas');
-        });
+    function applyStats(stats) {
+        if (!stats) return;
+        $('#stat_total_hutang').text(fmtRp(stats.total_hutang));
+        $('#stat_total_bayar').text(fmtRp(stats.total_bayar));
+        $('#stat_sisa_hutang').text(fmtRp(stats.sisa_hutang));
+        $('#stat_count').text((stats.total_count || 0) + ' catatan');
+        $('#stat_lunas').text((stats.lunas_count || 0) + ' lunas');
     }
-    loadStats();
+
+    // Manual stats loader for explicit refresh
+    window.loadStats = function() {
+        $.getJSON(main_url + 'hutang/stats', function(d) {
+            applyStats(d);
+        });
+    };
 
     // Init datatable
     var tbl = $('#tbl_hutang').DataTable({
-        ajax: { url: main_url + 'hutang/list', type: 'GET', dataSrc: 'data' },
+        bDestroy: true,
+        responsive: true,
+        ajax: {
+            url: main_url + 'hutang/list',
+            type: 'GET',
+            dataSrc: function(json) {
+                if (json.csrf_hash) {
+                    updateCSRF(json.csrf_hash);
+                }
+                if (json.stats) {
+                    applyStats(json.stats);
+                }
+                if (json.error) {
+                    toastr.error(json.error);
+                }
+                return json.data || [];
+            },
+            error: function(xhr, error, thrown) {
+                console.warn('[Hutang DT AJAX Error]', error, thrown);
+                // In case of transient MySQL connection blip on page load, retry once after 1.5s
+                setTimeout(function() {
+                    if (tbl && $.fn.DataTable.isDataTable('#tbl_hutang')) {
+                        tbl.ajax.reload(null, false);
+                    }
+                }, 1500);
+            }
+        },
         columns: [
             {data: 0}, {data: 1}, {data: 2}, {data: 3}, {data: 4},
             {data: 5}, {data: 6}, {data: 7, orderable: false}
         ],
         language: { zeroRecords: 'Belum ada catatan hutang.', search: 'Cari:' },
-        drawCallback: function() { feather.replace(); $('[data-toggle="tooltip"]').tooltip(); }
+        drawCallback: function() {
+            if (typeof feather !== 'undefined') {
+                feather.replace();
+            }
+            if ($.fn.tooltip) {
+                $('[data-toggle="tooltip"]').tooltip();
+            }
+        }
     });
 
     // Add Hutang

@@ -8,6 +8,16 @@ use App\Models\UsersModel;
 
 class Hutang extends BaseController
 {
+    private function getDb()
+    {
+        try {
+            return \Config\Database::connect();
+        } catch (\Throwable $e) {
+            usleep(250000); // 250ms retry backoff on transient connection limit
+            return \Config\Database::connect();
+        }
+    }
+
     private function getSession()
     {
         $session  = \Config\Services::session();
@@ -16,11 +26,11 @@ class Hutang extends BaseController
         $UsersModel = new UsersModel();
         $user_info  = $UsersModel->where('user_id', $usession['sup_user_id'])->first();
         return [
-            'session'   => $session,
-            'usession'  => $usession,
-            'user_info' => $user_info,
-            'user_id'   => $usession['sup_user_id'],
-            'company_id'=> ($user_info['user_type'] == 'staff') ? $user_info['company_id'] : $usession['sup_user_id'],
+            'session'    => $session,
+            'usession'   => $usession,
+            'user_info'  => $user_info,
+            'user_id'    => $usession['sup_user_id'],
+            'company_id' => ($user_info['user_type'] == 'staff') ? (int)$user_info['company_id'] : (int)$usession['sup_user_id'],
         ];
     }
 
@@ -31,6 +41,49 @@ class Hutang extends BaseController
             return redirect()->to(site_url('erp/login'));
         }
         return null;
+    }
+
+    private function getScopedRows($db, $s)
+    {
+        $company_id = (int)$s['company_id'];
+        $user_id    = (int)$s['user_id'];
+
+        return $db->query("
+            SELECT h.*,
+                COALESCE((SELECT SUM(p.jumlah) FROM ci_hutang_bayar p WHERE p.hutang_id = h.hutang_id AND p.tipe = 'bayar'), 0) as total_bayar,
+                COALESCE((SELECT SUM(p.jumlah) FROM ci_hutang_bayar p WHERE p.hutang_id = h.hutang_id AND p.tipe = 'tambah'), 0) as total_tambah
+            FROM ci_hutang h
+            WHERE (h.user_id = ? OR h.user_id = ? OR h.user_id IN (SELECT u.user_id FROM ci_erp_users u WHERE u.company_id = ?))
+            ORDER BY h.created_at DESC
+        ", [$company_id, $user_id, $company_id])->getResultArray();
+    }
+
+    private function computeStatsFromRows(array $rows): array
+    {
+        $total_hutang = 0;
+        $total_bayar  = 0;
+        $sisa_hutang  = 0;
+        $lunas_count  = 0;
+
+        foreach ($rows as $r) {
+            $total_hutang_akhir = (int)$r['jumlah_hutang'] + (int)$r['total_tambah'];
+            $sisa               = max($total_hutang_akhir - (int)$r['total_bayar'], 0);
+
+            $total_hutang += $total_hutang_akhir;
+            $total_bayar  += (int)$r['total_bayar'];
+            $sisa_hutang  += $sisa;
+            if ($sisa <= 0) {
+                $lunas_count++;
+            }
+        }
+
+        return [
+            'total_hutang' => $total_hutang,
+            'total_bayar'  => $total_bayar,
+            'sisa_hutang'  => $sisa_hutang,
+            'total_count'  => count($rows),
+            'lunas_count'  => $lunas_count,
+        ];
     }
 
     public function index()
@@ -50,12 +103,23 @@ class Hutang extends BaseController
         $SystemModel = new SystemModel();
         $xin_system  = $SystemModel->where('setting_id', 1)->first();
 
-        $data['title']       = 'Catatan Hutang | ' . $xin_system['application_name'];
-        $data['path_url']    = 'hutang';
-        $data['breadcrumbs'] = 'Catatan Hutang';
-        $data['user_id']     = $s['user_id'];
-        $data['user_info']   = $s['user_info'];
-        $data['xin_system']  = $xin_system;
+        // Pre-compute stats so stat cards are populated instantly on initial page render
+        $initial_stats = ['total_hutang' => 0, 'total_bayar' => 0, 'sisa_hutang' => 0, 'total_count' => 0, 'lunas_count' => 0];
+        try {
+            $db   = $this->getDb();
+            $rows = $this->getScopedRows($db, $s);
+            $initial_stats = $this->computeStatsFromRows($rows);
+        } catch (\Throwable $e) {
+            log_message('error', 'Hutang index pre-stats error: ' . $e->getMessage());
+        }
+
+        $data['title']         = 'Catatan Hutang | ' . $xin_system['application_name'];
+        $data['path_url']      = 'hutang';
+        $data['breadcrumbs']   = 'Catatan Hutang';
+        $data['user_id']       = $s['user_id'];
+        $data['user_info']     = $s['user_info'];
+        $data['xin_system']    = $xin_system;
+        $data['initial_stats'] = $initial_stats;
 
         $data['subview'] = view('erp/hutang/hutang_list', $data);
         return view('erp/layout/layout_main', $data);
@@ -65,25 +129,18 @@ class Hutang extends BaseController
     {
         try {
             $s   = $this->getSession();
-            if (!$s) return $this->response->setJSON(['data' => []]);
+            if (!$s) return $this->response->setJSON(['data' => [], 'stats' => null]);
             
             $user_info = $s['user_info'];
             if ($user_info['user_type'] != 'company') {
                 if ($user_info['user_type'] != 'staff' || !in_array('hutang1', staff_role_resource())) {
-                    return $this->response->setJSON(['data' => []]);
+                    return $this->response->setJSON(['data' => [], 'stats' => null]);
                 }
             }
 
-            $db = \Config\Database::connect();
-
-            $rows = $db->query("
-                SELECT h.*,
-                    COALESCE((SELECT SUM(p.jumlah) FROM ci_hutang_bayar p WHERE p.hutang_id = h.hutang_id AND p.tipe = 'bayar'), 0) as total_bayar,
-                    COALESCE((SELECT SUM(p.jumlah) FROM ci_hutang_bayar p WHERE p.hutang_id = h.hutang_id AND p.tipe = 'tambah'), 0) as total_tambah
-                FROM ci_hutang h
-                WHERE h.user_id = ?
-                ORDER BY h.created_at DESC
-            ", [$s['user_id']])->getResultArray();
+            $db   = $this->getDb();
+            $rows = $this->getScopedRows($db, $s);
+            $stats = $this->computeStatsFromRows($rows);
 
             $data = [];
             foreach ($rows as $r) {
@@ -123,17 +180,26 @@ class Hutang extends BaseController
                     '<div class="d-flex">' . $actions . '</div>',
                 ];
             }
-            return $this->response->setJSON(['data' => $data, 'csrf_hash' => csrf_hash()]);
+            return $this->response->setJSON([
+                'data'      => $data,
+                'stats'     => $stats,
+                'csrf_hash' => csrf_hash(),
+            ]);
         } catch (\Throwable $e) {
             log_message('error', 'Hutang list error: ' . $e->getMessage());
-            return $this->response->setJSON(['data' => [], 'error' => $e->getMessage(), 'csrf_hash' => csrf_hash()]);
+            return $this->response->setJSON([
+                'data'      => [],
+                'stats'     => null,
+                'error'     => 'Gagal memuat data hutang: ' . $e->getMessage(),
+                'csrf_hash' => csrf_hash(),
+            ]);
         }
     }
 
     public function stats()
     {
         try {
-            $s  = $this->getSession();
+            $s = $this->getSession();
             if (!$s) return $this->response->setJSON(['total_hutang' => 0, 'total_bayar' => 0, 'sisa_hutang' => 0, 'total_count' => 0, 'lunas_count' => 0]);
             
             $user_info = $s['user_info'];
@@ -143,30 +209,11 @@ class Hutang extends BaseController
                 }
             }
 
-            $db = \Config\Database::connect();
+            $db    = $this->getDb();
+            $rows  = $this->getScopedRows($db, $s);
+            $stats = $this->computeStatsFromRows($rows);
 
-            $total_hutang = (int)($db->table('ci_hutang')->selectSum('jumlah_hutang')->where('user_id', $s['user_id'])->get()->getRow()->jumlah_hutang ?? 0);
-            $total_bayar  = (int)($db->query("SELECT COALESCE(SUM(p.jumlah),0) as jml FROM ci_hutang_bayar p JOIN ci_hutang h ON h.hutang_id = p.hutang_id WHERE h.user_id = ? AND p.tipe = 'bayar'", [$s['user_id']])->getRow()->jml ?? 0);
-            $total_tambah = (int)($db->query("SELECT COALESCE(SUM(p.jumlah),0) as jml FROM ci_hutang_bayar p JOIN ci_hutang h ON h.hutang_id = p.hutang_id WHERE h.user_id = ? AND p.tipe = 'tambah'", [$s['user_id']])->getRow()->jml ?? 0);
-            
-            $total_hutang_akhir = $total_hutang + $total_tambah;
-            $total_count  = (int)$db->table('ci_hutang')->where('user_id', $s['user_id'])->countAllResults();
-            
-            $lunas_count  = (int)($db->query("
-                SELECT COUNT(*) as c 
-                FROM ci_hutang h 
-                WHERE h.user_id = ? 
-                  AND (h.jumlah_hutang + COALESCE((SELECT SUM(p.jumlah) FROM ci_hutang_bayar p WHERE p.hutang_id = h.hutang_id AND p.tipe = 'tambah'),0)) 
-                      <= COALESCE((SELECT SUM(p.jumlah) FROM ci_hutang_bayar p WHERE p.hutang_id = h.hutang_id AND p.tipe = 'bayar'),0)
-            ", [$s['user_id']])->getRow()->c ?? 0);
-
-            return $this->response->setJSON([
-                'total_hutang' => $total_hutang_akhir,
-                'total_bayar'  => $total_bayar,
-                'sisa_hutang'  => max($total_hutang_akhir - $total_bayar, 0),
-                'total_count'  => $total_count,
-                'lunas_count'  => $lunas_count,
-            ]);
+            return $this->response->setJSON($stats);
         } catch (\Throwable $e) {
             log_message('error', 'Hutang stats error: ' . $e->getMessage());
             return $this->response->setJSON(['total_hutang' => 0, 'total_bayar' => 0, 'sisa_hutang' => 0, 'total_count' => 0, 'lunas_count' => 0]);
@@ -175,7 +222,7 @@ class Hutang extends BaseController
 
     public function add()
     {
-        $s  = $this->getSession();
+        $s = $this->getSession();
         if (!$s) return $this->response->setJSON(['error' => 'Session expired', 'csrf_hash' => csrf_hash()]);
         
         $user_info = $s['user_info'];
@@ -185,7 +232,7 @@ class Hutang extends BaseController
             }
         }
 
-        $db = \Config\Database::connect();
+        $db = $this->getDb();
 
         $judul   = trim($this->request->getPost('judul_hutang'));
         $jumlah  = (int) str_replace(['.', ','], '', $this->request->getPost('jumlah_hutang'));
@@ -195,17 +242,23 @@ class Hutang extends BaseController
         if (empty($judul) || $jumlah <= 0 || empty($tanggal)) {
             return $this->response->setJSON(['error' => 'Judul, jumlah, dan tanggal wajib diisi.', 'csrf_hash' => csrf_hash()]);
         }
+
+        $company_id = (int)$s['company_id'];
+
         $db->table('ci_hutang')->insert([
-            'user_id' => $s['user_id'], 'judul_hutang' => $judul,
-            'jumlah_hutang' => $jumlah, 'tanggal_hutang' => $tanggal,
-            'keterangan' => $ket, 'created_at' => date('Y-m-d H:i:s'),
+            'user_id'        => $company_id,
+            'judul_hutang'   => $judul,
+            'jumlah_hutang'  => $jumlah,
+            'tanggal_hutang' => $tanggal,
+            'keterangan'     => $ket,
+            'created_at'     => date('Y-m-d H:i:s'),
         ]);
         return $this->response->setJSON(['result' => 'Hutang berhasil ditambahkan.', 'error' => '', 'csrf_hash' => csrf_hash()]);
     }
 
     public function update()
     {
-        $s  = $this->getSession();
+        $s = $this->getSession();
         if (!$s) return $this->response->setJSON(['error' => 'Session expired', 'csrf_hash' => csrf_hash()]);
         
         $user_info = $s['user_info'];
@@ -215,7 +268,7 @@ class Hutang extends BaseController
             }
         }
 
-        $db = \Config\Database::connect();
+        $db = $this->getDb();
 
         $id      = (int)$this->request->getPost('hutang_id');
         $judul   = trim($this->request->getPost('judul_hutang'));
@@ -226,16 +279,23 @@ class Hutang extends BaseController
         if ($id <= 0 || empty($judul) || $jumlah <= 0 || empty($tanggal)) {
             return $this->response->setJSON(['error' => 'Data tidak valid.', 'csrf_hash' => csrf_hash()]);
         }
-        $db->table('ci_hutang')->where('hutang_id', $id)->update([
-            'judul_hutang' => $judul, 'jumlah_hutang' => $jumlah,
-            'tanggal_hutang' => $tanggal, 'keterangan' => $ket,
-        ]);
+
+        $company_id = (int)$s['company_id'];
+        $user_id    = (int)$s['user_id'];
+
+        $db->query("
+            UPDATE ci_hutang 
+            SET judul_hutang = ?, jumlah_hutang = ?, tanggal_hutang = ?, keterangan = ?
+            WHERE hutang_id = ? 
+              AND (user_id = ? OR user_id = ? OR user_id IN (SELECT user_id FROM ci_erp_users WHERE company_id = ?))
+        ", [$judul, $jumlah, $tanggal, $ket, $id, $company_id, $user_id, $company_id]);
+
         return $this->response->setJSON(['result' => 'Hutang berhasil diperbarui.', 'error' => '', 'csrf_hash' => csrf_hash()]);
     }
 
     public function delete()
     {
-        $s  = $this->getSession();
+        $s = $this->getSession();
         if (!$s) return $this->response->setJSON(['error' => 'Session expired', 'csrf_hash' => csrf_hash()]);
         
         $user_info = $s['user_info'];
@@ -245,17 +305,25 @@ class Hutang extends BaseController
             }
         }
 
-        $db = \Config\Database::connect();
+        $db = $this->getDb();
 
-        $id = (int)$this->request->getPost('hutang_id');
+        $id         = (int)$this->request->getPost('hutang_id');
+        $company_id = (int)$s['company_id'];
+        $user_id    = (int)$s['user_id'];
+
         $db->table('ci_hutang_bayar')->where('hutang_id', $id)->delete();
-        $db->table('ci_hutang')->where('hutang_id', $id)->where('user_id', $s['user_id'])->delete();
+        $db->query("
+            DELETE FROM ci_hutang 
+            WHERE hutang_id = ? 
+              AND (user_id = ? OR user_id = ? OR user_id IN (SELECT user_id FROM ci_erp_users WHERE company_id = ?))
+        ", [$id, $company_id, $user_id, $company_id]);
+
         return $this->response->setJSON(['result' => 'Hutang berhasil dihapus.', 'error' => '', 'csrf_hash' => csrf_hash()]);
     }
 
     public function detail()
     {
-        $s  = $this->getSession();
+        $s = $this->getSession();
         if (!$s) return $this->response->setJSON(['error' => 'Session expired']);
         
         $user_info = $s['user_info'];
@@ -265,15 +333,23 @@ class Hutang extends BaseController
             }
         }
 
-        $db = \Config\Database::connect();
+        $db = $this->getDb();
 
-        $id     = (int)$this->request->getGet('id');
-        $hutang = $db->table('ci_hutang')->where('hutang_id', $id)->where('user_id', $s['user_id'])->get()->getRowArray();
+        $id         = (int)$this->request->getGet('id');
+        $company_id = (int)$s['company_id'];
+        $user_id    = (int)$s['user_id'];
+
+        $hutang = $db->query("
+            SELECT * FROM ci_hutang 
+            WHERE hutang_id = ? 
+              AND (user_id = ? OR user_id = ? OR user_id IN (SELECT user_id FROM ci_erp_users WHERE company_id = ?))
+        ", [$id, $company_id, $user_id, $company_id])->getRowArray();
+
         if (!$hutang) return $this->response->setJSON(['error' => 'Data tidak ditemukan']);
 
-        $bayars      = $db->table('ci_hutang_bayar')->where('hutang_id', $id)->orderBy('tanggal_bayar', 'ASC')->get()->getResultArray();
+        $bayars = $db->table('ci_hutang_bayar')->where('hutang_id', $id)->orderBy('tanggal_bayar', 'ASC')->get()->getResultArray();
         
-        $total_bayar = 0;
+        $total_bayar  = 0;
         $total_tambah = 0;
         foreach ($bayars as $b) {
             $tipe = isset($b['tipe']) ? $b['tipe'] : 'bayar';
@@ -285,7 +361,7 @@ class Hutang extends BaseController
         }
         
         $total_hutang_akhir = (int)$hutang['jumlah_hutang'] + $total_tambah;
-        $sisa = max($total_hutang_akhir - $total_bayar, 0);
+        $sisa               = max($total_hutang_akhir - $total_bayar, 0);
 
         return $this->response->setJSON([
             'hutang'             => $hutang,
@@ -300,7 +376,7 @@ class Hutang extends BaseController
 
     public function add_bayar()
     {
-        $s  = $this->getSession();
+        $s = $this->getSession();
         if (!$s) return $this->response->setJSON(['error' => 'Session expired', 'csrf_hash' => csrf_hash()]);
         
         $user_info = $s['user_info'];
@@ -310,7 +386,7 @@ class Hutang extends BaseController
             }
         }
 
-        $db = \Config\Database::connect();
+        $db = $this->getDb();
 
         $hutang_id = (int)$this->request->getPost('hutang_id');
         $jumlah    = (int) str_replace(['.', ','], '', $this->request->getPost('jumlah_bayar'));
@@ -321,17 +397,19 @@ class Hutang extends BaseController
             return $this->response->setJSON(['error' => 'Jumlah dan tanggal wajib diisi.', 'csrf_hash' => csrf_hash()]);
         }
         $db->table('ci_hutang_bayar')->insert([
-            'hutang_id' => $hutang_id, 'jumlah' => $jumlah,
-            'tanggal_bayar' => $tanggal, 'catatan' => $catatan,
-            'tipe' => 'bayar',
-            'created_at' => date('Y-m-d H:i:s'),
+            'hutang_id'     => $hutang_id,
+            'jumlah'        => $jumlah,
+            'tanggal_bayar' => $tanggal,
+            'catatan'       => $catatan,
+            'tipe'          => 'bayar',
+            'created_at'    => date('Y-m-d H:i:s'),
         ]);
         return $this->response->setJSON(['result' => 'Pembayaran berhasil dicatat.', 'error' => '', 'csrf_hash' => csrf_hash()]);
     }
 
     public function add_tambah()
     {
-        $s  = $this->getSession();
+        $s = $this->getSession();
         if (!$s) return $this->response->setJSON(['error' => 'Session expired', 'csrf_hash' => csrf_hash()]);
         
         $user_info = $s['user_info'];
@@ -341,7 +419,7 @@ class Hutang extends BaseController
             }
         }
 
-        $db = \Config\Database::connect();
+        $db = $this->getDb();
 
         $hutang_id = (int)$this->request->getPost('hutang_id');
         $jumlah    = (int) str_replace(['.', ','], '', $this->request->getPost('jumlah_tambah'));
@@ -352,17 +430,19 @@ class Hutang extends BaseController
             return $this->response->setJSON(['error' => 'Jumlah dan tanggal wajib diisi.', 'csrf_hash' => csrf_hash()]);
         }
         $db->table('ci_hutang_bayar')->insert([
-            'hutang_id' => $hutang_id, 'jumlah' => $jumlah,
-            'tanggal_bayar' => $tanggal, 'catatan' => $catatan,
-            'tipe' => 'tambah',
-            'created_at' => date('Y-m-d H:i:s'),
+            'hutang_id'     => $hutang_id,
+            'jumlah'        => $jumlah,
+            'tanggal_bayar' => $tanggal,
+            'catatan'       => $catatan,
+            'tipe'          => 'tambah',
+            'created_at'    => date('Y-m-d H:i:s'),
         ]);
         return $this->response->setJSON(['result' => 'Hutang tambahan berhasil dicatat.', 'error' => '', 'csrf_hash' => csrf_hash()]);
     }
 
     public function delete_bayar()
     {
-        $s  = $this->getSession();
+        $s = $this->getSession();
         if (!$s) return $this->response->setJSON(['error' => 'Session expired', 'csrf_hash' => csrf_hash()]);
         
         $user_info = $s['user_info'];
@@ -372,10 +452,10 @@ class Hutang extends BaseController
             }
         }
 
-        $db = \Config\Database::connect();
+        $db = $this->getDb();
 
         $bayar_id = (int)$this->request->getPost('bayar_id');
         $db->table('ci_hutang_bayar')->where('bayar_id', $bayar_id)->delete();
         return $this->response->setJSON(['result' => 'Data bayar dihapus.', 'error' => '', 'csrf_hash' => csrf_hash()]);
     }
-};
+}
