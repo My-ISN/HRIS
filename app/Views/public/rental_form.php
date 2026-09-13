@@ -83,29 +83,126 @@ body {
   padding: 0 20px;
   margin: -1px 0 0;
   background: var(--primary);
-  padding-bottom: 16px;
+  padding: 0 12px 18px;
   justify-content: center;
-  gap: 8px;
+  gap: 6px;
+  display: flex;
+  align-items: center;
 }
 .step {
   display: flex; align-items: center; gap: 6px;
-  font-size: 11px; color: rgba(255,255,255,.6);
+  font-size: 11px; color: rgba(255,255,255,.65);
   font-weight: 600;
+  cursor: pointer;
+  user-select: none;
+  transition: all .2s;
 }
-.step.active { color: #fff; }
+.step:hover { color: #fff; }
+.step.active { color: #fff; font-weight: 700; }
+.step.done { color: rgba(255,255,255,.9); }
 .step-num {
   width: 22px; height: 22px;
   border-radius: 50%;
   background: rgba(255,255,255,.2);
   display: flex; align-items: center; justify-content: center;
-  font-size: 10px; font-weight: 700; color: rgba(255,255,255,.6);
+  font-size: 10px; font-weight: 700; color: rgba(255,255,255,.7);
+  transition: all .2s;
 }
 .step.active .step-num {
   background: #fff;
   color: var(--primary);
+  box-shadow: 0 0 10px rgba(255,255,255,.4);
 }
-.step.done .step-num { background: var(--success); color: #fff; }
-.step-line { width: 24px; height: 1px; background: rgba(255,255,255,.2); }
+.step.done .step-num { background: #00C896; color: #fff; font-weight: 800; }
+.step-line { width: 18px; height: 2px; background: rgba(255,255,255,.25); transition: background .3s; }
+.step-line.active { background: #00C896; }
+
+/* Wizard Step Navigation & Panes */
+.step-pane {
+  display: none;
+  animation: fadeInStep .25s ease-out;
+}
+.step-pane.active {
+  display: block;
+}
+@keyframes fadeInStep {
+  from { opacity: 0; transform: translateY(6px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+.wizard-nav {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-top: 16px;
+  margin-bottom: 24px;
+}
+.btn-prev {
+  background: #fff;
+  border: 1.5px solid var(--border);
+  color: var(--text);
+  font-size: 13.5px;
+  font-weight: 700;
+  padding: 13px 18px;
+  border-radius: 12px;
+  cursor: pointer;
+  transition: all .2s;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  white-space: nowrap;
+}
+.btn-prev:hover {
+  background: var(--bg);
+  border-color: var(--primary);
+  color: var(--primary);
+}
+.btn-next {
+  background: linear-gradient(135deg, var(--primary), #9B5FF4);
+  color: #fff;
+  border: none;
+  font-size: 14px;
+  font-weight: 700;
+  padding: 13px 22px;
+  border-radius: 12px;
+  cursor: pointer;
+  box-shadow: 0 4px 14px rgba(108, 60, 225, .25);
+  transition: all .2s;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex: 1;
+  justify-content: center;
+  white-space: nowrap;
+}
+.btn-next:hover {
+  opacity: .95;
+  transform: translateY(-1px);
+  box-shadow: 0 6px 18px rgba(108, 60, 225, .35);
+}
+.btn-submit-order {
+  background: linear-gradient(135deg, #00C896, #00A878);
+  color: #fff;
+  border: none;
+  font-size: 15px;
+  font-weight: 800;
+  padding: 14px 22px;
+  border-radius: 12px;
+  cursor: pointer;
+  box-shadow: 0 4px 16px rgba(0, 200, 150, .3);
+  transition: all .2s;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  flex: 1;
+  justify-content: center;
+  white-space: nowrap;
+}
+.btn-submit-order:hover {
+  opacity: .95;
+  transform: translateY(-1px);
+}
 
 /* Content */
 .content { padding: 16px; max-width: 480px; margin: 0 auto; }
@@ -317,16 +414,9 @@ textarea { min-height: 80px; resize: vertical; }
 .radio-label { font-size: 14px; font-weight: 600; }
 .radio-desc { font-size: 12px; color: var(--muted); }
 
-/* Submit button */
+/* Submit button (deprecated fixed bar) */
 .btn-submit {
-  position: fixed;
-  bottom: 0; left: 0; right: 0;
-  padding: 16px 20px;
-  background: #fff;
-  border-top: 1px solid var(--border);
-  max-width: 480px;
-  margin: 0 auto;
-  z-index: 100;
+  display: none;
 }
 .btn {
   width: 100%;
@@ -538,22 +628,22 @@ body { -webkit-font-smoothing: antialiased; }
 
   <!-- Steps -->
   <div class="steps">
-    <div class="step active" id="step-ind-1">
+    <div class="step active" id="step-ind-1" onclick="goToStep(1)">
       <div class="step-num">1</div>
       <span>Unit Laptop</span>
     </div>
-    <div class="step-line"></div>
-    <div class="step" id="step-ind-2">
+    <div class="step-line" id="step-line-1"></div>
+    <div class="step" id="step-ind-2" onclick="goToStep(2)">
       <div class="step-num">2</div>
       <span>Durasi</span>
     </div>
-    <div class="step-line"></div>
-    <div class="step" id="step-ind-3">
+    <div class="step-line" id="step-line-2"></div>
+    <div class="step" id="step-ind-3" onclick="goToStep(3)">
       <div class="step-num">3</div>
       <span>Data Diri</span>
     </div>
-    <div class="step-line"></div>
-    <div class="step" id="step-ind-4">
+    <div class="step-line" id="step-line-3"></div>
+    <div class="step" id="step-ind-4" onclick="goToStep(4)">
       <div class="step-num">4</div>
       <span>Konfirmasi</span>
     </div>
@@ -562,7 +652,7 @@ body { -webkit-font-smoothing: antialiased; }
   <div class="content">
 
     <!-- Step 1: Pilih Laptop -->
-    <div id="section-1">
+    <div id="section-1" class="step-pane active">
       <div class="card">
         <div class="card-title"><span>💻</span> Pilih Unit Laptop</div>
         <div class="laptop-grid" id="laptop-grid">
@@ -621,7 +711,7 @@ body { -webkit-font-smoothing: antialiased; }
     </button>
   </div>
 </div>
-    </div>
+<!-- /Lightbox -->
 
     <?php if (!empty($accessories)): ?>
     <!-- Aksesoris -->
@@ -660,8 +750,16 @@ body { -webkit-font-smoothing: antialiased; }
     </div>
     <?php endif; ?>
 
-    <!-- Step 2: Durasi -->
-    <div id="section-2">
+    <!-- Wizard Nav Step 1 -->
+    <div class="wizard-nav" style="justify-content: flex-end;">
+      <button type="button" class="btn-next" onclick="goToStep(2)">
+        Lanjut ke Durasi & Pengiriman ➜
+      </button>
+    </div>
+  </div><!-- /section-1 -->
+
+    <!-- Step 2: Durasi & Pengiriman -->
+    <div id="section-2" class="step-pane" style="display:none;">
       <div class="card">
         <div class="card-title"><span>📅</span> Durasi Sewa</div>
         <div class="form-group">
@@ -754,10 +852,15 @@ body { -webkit-font-smoothing: antialiased; }
         <input type="hidden" id="shipping_distance_km" name="shipping_distance_km" value="">
       </div>
 
+      <!-- Wizard Nav Step 2 -->
+      <div class="wizard-nav">
+        <button type="button" class="btn-prev" onclick="goToStep(1)">⬅ Ganti Laptop</button>
+        <button type="button" class="btn-next" onclick="goToStep(3)">Lanjut ke Data Diri ➜</button>
+      </div>
     </div>
 
-    <!-- Step 3: Jaminan -->
-    <div id="section-3">
+    <!-- Step 3: Data Diri, Alamat & Jaminan -->
+    <div id="section-3" class="step-pane" style="display:none;">
       <input type="hidden" id="rental_type" name="rental_type" value="pribadi">
 
       <div class="card" id="card-jaminan">
@@ -969,14 +1072,12 @@ body { -webkit-font-smoothing: antialiased; }
         <input type="hidden" id="dom_village_name" name="dom_village_name">
         <input type="hidden" id="address" name="address">
       </div>
-    </div>
 
-    <!-- Step 4: Data Diri -->
-    <div id="section-4">
-      <div class="card">
-        <div class="card-title"><span>👤</span> Data Diri</div>
+      <!-- Data Diri Pemesan -->
+      <div class="card" style="margin-top:12px;">
+        <div class="card-title"><span>👤</span> Data Diri Pemesan</div>
         <div class="form-group">
-          <label>Nama Lengkap</label>
+          <label>Nama Lengkap <span style="color:#FF6B35;">*</span></label>
           <input type="text" id="renter_name" name="renter_name" placeholder="Nama sesuai KTP" oninput="updateSummary()">
         </div>
         <div class="form-group">
@@ -988,11 +1089,11 @@ body { -webkit-font-smoothing: antialiased; }
           <input type="text" id="keperluan" name="keperluan" placeholder="Contoh: Kerja, Ujian, Pribadi...">
         </div>
         <div class="form-group">
-          <label>Nomor WhatsApp</label>
+          <label>Nomor WhatsApp <span style="color:#FF6B35;">*</span></label>
           <input type="tel" id="renter_phone" name="renter_phone" placeholder="628xxxxx">
         </div>
         <div class="form-group">
-          <label>Nomor WA Keluarga <span style="color:#8B8B9E;font-weight:400;">(darurat)</span></label>
+          <label>Nomor WA Keluarga <span style="color:#FF6B35;">*</span> <span style="color:#8B8B9E;font-weight:400;">(darurat)</span></label>
           <input type="tel" id="family_phone" name="family_phone" placeholder="628xxxxx">
         </div>
         <div class="form-group">
@@ -1053,75 +1154,123 @@ body { -webkit-font-smoothing: antialiased; }
         </div>
       </div>
 
-      <!-- Summary -->
-    </div>
+      <!-- Wizard Nav Step 3 -->
+      <div class="wizard-nav">
+        <button type="button" class="btn-prev" onclick="goToStep(2)">⬅ Ubah Durasi</button>
+        <button type="button" class="btn-next" onclick="goToStep(4)">Lanjut ke Konfirmasi ➜</button>
+      </div>
+    </div><!-- /section-3 -->
 
-    <!-- Ringkasan Harga (biru tua) -->
-    <div class="price-display" id="price-display" style="display:none;">
-      <div style="font-size:11px;font-weight:700;color:rgba(255,255,255,.5);text-transform:uppercase;letter-spacing:.6px;margin-bottom:12px;">📋 Ringkasan Pesanan</div>
-      <div id="summary-laptop-line" style="padding:0 0 10px;margin-bottom:10px;border-bottom:1px solid rgba(255,255,255,.12);">
-        <div style="font-size:11px;color:rgba(255,255,255,.5);margin-bottom:2px;">Laptop</div>
-        <div style="font-size:15px;font-weight:700;color:#fff;" id="summary-laptop-name">—</div>
+    <!-- Step 4: Konfirmasi -->
+    <div id="section-4" class="step-pane" style="display:none;">
+      <!-- Card Review Pesanan Anda -->
+      <div class="card" style="border: 2px solid var(--primary); background: #fff;">
+        <div class="card-title" style="margin-bottom: 10px;"><span>📋</span> Review Pesanan Anda</div>
+        <p style="font-size: 12px; color: var(--muted); margin-top: -6px; margin-bottom: 14px;">
+          Pastikan semua rincian sewa di bawah sudah sesuai sebelum mengirim pesanan.
+        </p>
+
+        <!-- Review Unit Laptop -->
+        <div style="background: var(--bg); border-radius: 12px; padding: 12px 14px; margin-bottom: 12px; display: flex; align-items: center; gap: 12px;">
+          <div style="width: 48px; height: 48px; background: #fff; border-radius: 10px; display: flex; align-items: center; justify-content: center; font-size: 24px; border: 1px solid var(--border); overflow: hidden; flex-shrink: 0;" id="review-laptop-img-wrap">
+            💻
+          </div>
+          <div style="flex: 1; min-width: 0;">
+            <div style="font-size: 11px; font-weight: 700; color: var(--primary);" id="review-laptop-code">—</div>
+            <div style="font-size: 14px; font-weight: 700; color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis;" id="review-laptop-name">—</div>
+            <div style="font-size: 12px; color: var(--muted);" id="review-laptop-price">—</div>
+          </div>
+          <button type="button" onclick="goToStep(1)" style="background: none; border: none; color: var(--primary); font-size: 12px; font-weight: 700; cursor: pointer; text-decoration: underline; white-space: nowrap;">Ubah</button>
+        </div>
+
+        <!-- Review Periode & Pengiriman -->
+        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 12px;">
+          <div style="background: var(--bg); border-radius: 10px; padding: 10px 12px;">
+            <div style="font-size: 10px; color: var(--muted); font-weight: 700; text-transform: uppercase;">PERIODE SEWA</div>
+            <div style="font-size: 13px; font-weight: 700; color: var(--text); margin-top: 2px;" id="review-period">—</div>
+            <div style="font-size: 11px; color: var(--primary); font-weight: 600;" id="review-dates">—</div>
+          </div>
+          <div style="background: var(--bg); border-radius: 10px; padding: 10px 12px;">
+            <div style="font-size: 10px; color: var(--muted); font-weight: 700; text-transform: uppercase;">PENGIRIMAN</div>
+            <div style="font-size: 13px; font-weight: 700; color: var(--text); margin-top: 2px;" id="review-shipping-type">Ambil di Toko</div>
+            <div style="font-size: 11px; color: var(--muted);" id="review-shipping-desc">Gratis</div>
+          </div>
+        </div>
+
+        <!-- Review Data Penyewa & Jaminan -->
+        <div style="background: var(--bg); border-radius: 12px; padding: 12px 14px; margin-bottom: 4px; font-size: 12px;">
+          <div style="display: flex; justify-content: space-between; margin-bottom: 6px;">
+            <span style="color: var(--muted);">Nama Penyewa:</span>
+            <strong id="review-renter-name" style="color: var(--text);">—</strong>
+          </div>
+          <div style="display: flex; justify-content: space-between; margin-bottom: 6px;">
+            <span style="color: var(--muted);">No. WhatsApp:</span>
+            <strong id="review-renter-phone" style="color: var(--text);">—</strong>
+          </div>
+          <div style="display: flex; justify-content: space-between; margin-bottom: 6px;">
+            <span style="color: var(--muted);">Skema Jaminan:</span>
+            <strong id="review-jaminan-scheme" style="color: var(--primary);">Deposit Rp 700.000 + 2 Dokumen</strong>
+          </div>
+          <div style="display: flex; justify-content: space-between;" id="review-rekening-row">
+            <span style="color: var(--muted);">Rekening Refund:</span>
+            <strong id="review-rekening-info" style="color: var(--text);">—</strong>
+          </div>
+        </div>
       </div>
-      <div class="price-row">
-        <span>Nama</span>
-        <span id="summary-renter-name" style="color:#fff;font-weight:600;text-align:right;max-width:55%;">—</span>
+
+      <!-- Ringkasan Biaya -->
+      <div class="price-display" id="price-display" style="display:block;margin-top:14px;">
+        <div style="font-size:11px;font-weight:700;color:rgba(255,255,255,.5);text-transform:uppercase;letter-spacing:.6px;margin-bottom:12px;">📋 Rincian Pembayaran</div>
+        <div class="price-row">
+          <span>Sewa Laptop (<span id="price-days-label">1 hari</span>)</span>
+          <span id="price-subtotal" style="color:#fff;font-weight:700;">Rp 0</span>
+        </div>
+        <div class="price-row" style="font-size:11px;color:rgba(255,255,255,.5);margin-top:-2px;">
+          <span>Tarif harian</span>
+          <span id="price-per-day">—</span>
+        </div>
+        <div class="price-row">
+          <span>Biaya Administrasi</span>
+          <span style="color:rgba(255,255,255,.9);font-weight:600;">Rp <?= number_format($admin_fee, 0, ',', '.') ?></span>
+        </div>
+        <div class="price-row" id="shipping-row" style="display:none;">
+          <span>Biaya Ongkir</span>
+          <span id="price-shipping">—</span>
+        </div>
+        <div class="price-row" id="accessories-row" style="display:none;">
+          <span>Aksesoris Tambahan</span>
+          <span id="price-accessories">—</span>
+        </div>
+        <div class="price-row" id="deposit-summary-row">
+          <span>Deposit (Akan Dikembalikan)</span>
+          <span id="price-deposit-display" style="color:rgba(255,255,255,.7);">Rp 700.000</span>
+        </div>
+        <div class="price-total">
+          <span class="label">Total Bayar</span>
+          <span class="amount" id="price-total">Rp 0</span>
+        </div>
       </div>
-      <div class="price-row">
-        <span>Tanggal Mulai</span>
-        <span id="summary-start-date" style="color:#fff;font-weight:600;">—</span>
+
+      <!-- Syarat & Ketentuan -->
+      <label style="display: flex; align-items: flex-start; gap: 10px; margin: 16px 4px; font-size: 12px; color: var(--muted); cursor: pointer; line-height: 1.45;">
+        <input type="checkbox" id="agree_terms" checked style="width: 18px; height: 18px; accent-color: var(--primary); margin-top: 1px; flex-shrink: 0;">
+        <span>Saya menyatakan data pemesanan di atas telah benar dan menyetujui seluruh syarat & ketentuan sewa laptop Istana Komputer.</span>
+      </label>
+
+      <!-- Wizard Nav Step 4 -->
+      <div class="wizard-nav">
+        <button type="button" class="btn-prev" onclick="goToStep(3)">⬅ Ubah Data</button>
+        <button type="button" class="btn-submit-order" id="btn-submit-final" onclick="submitForm()">
+          <span>🚀</span> Kirim Pesanan Sekarang
+        </button>
       </div>
-      <div class="price-row">
-        <span>Lama Sewa</span>
-        <span id="price-days">—</span>
-      </div>
-      <div class="price-row">
-        <span>Selesai</span>
-        <span id="summary-end-date" style="color:#fff;font-weight:600;">—</span>
-      </div>
-      <div style="height:1px;background:rgba(255,255,255,.12);margin:10px 0;"></div>
-      <div class="price-row">
-        <span>Sewa Laptop (<span id="price-days-label">1 hari</span>)</span>
-        <span id="price-subtotal" style="color:#fff;font-weight:700;">Rp 0</span>
-      </div>
-      <div class="price-row" style="font-size:11px;color:rgba(255,255,255,.5);margin-top:-2px;">
-        <span>Tarif harian</span>
-        <span id="price-per-day">—</span>
-      </div>
-      <div class="price-row">
-        <span>Biaya Admin</span>
-        <span style="color:rgba(255,255,255,.9);font-weight:600;">Rp <?= number_format($admin_fee, 0, ',', '.') ?></span>
-      </div>
-      <div class="price-row" id="shipping-row" style="display:none;">
-        <span>Ongkir</span>
-        <span id="price-shipping">—</span>
-      </div>
-      <div class="price-row" id="accessories-row" style="display:none;">
-        <span>Aksesoris</span>
-        <span id="price-accessories">—</span>
-      </div>
-      <div class="price-row" id="deposit-summary-row">
-        <span>Deposit (dikembalikan)</span>
-        <span id="price-deposit-display" style="color:rgba(255,255,255,.7);">Rp 700.000</span>
-      </div>
-      <div class="price-total">
-        <span class="label">Total Bayar</span>
-        <span class="amount" id="price-total">Rp 0</span>
-      </div>
-    </div>
+    </div><!-- /section-4 -->
 
     <input type="hidden" id="order_number" name="order_number" value="<?= $order_number ?? '' ?>">
     <input type="hidden" id="total_price" name="total_price" value="0">
     <input type="hidden" id="rental_price" name="rental_price" value="0">
 
   </div><!-- /content -->
-
-  <!-- Submit -->
-  <div class="btn-submit">
-    <button class="btn" onclick="submitForm()">
-      <span>🚀</span> Kirim Pesanan
-    </button>
-  </div>
 </div>
 
 <!-- Success Screen -->
@@ -1239,8 +1388,11 @@ body { -webkit-font-smoothing: antialiased; }
 
 <script>
 // State
+let currentStep = 1;
 let selectedLaptopId = '';
 let selectedLaptopCode = '';
+let selectedLaptopName = '';
+let selectedLaptopImg = '';
 let shippingCost = 0;
 let dailyPrice = 0;
 let durationDays = 0;
@@ -1258,7 +1410,7 @@ function getPricePerDay(days) {
 }
 
 function formatRp(n) {
-  return 'Rp ' + parseInt(n).toLocaleString('id-ID');
+  return 'Rp ' + parseInt(n || 0).toLocaleString('id-ID');
 }
 
 function selectLaptop(el, id, code, name) {
@@ -1266,12 +1418,253 @@ function selectLaptop(el, id, code, name) {
   el.classList.add('selected');
   selectedLaptopId = id;
   selectedLaptopCode = code || id;
+  selectedLaptopName = name;
+  const imgTag = el.querySelector('img');
+  selectedLaptopImg = imgTag ? imgTag.src : '';
+
   document.getElementById('selected_laptop_id').value = id;
   document.getElementById('selected_laptop_name').value = name;
-  document.getElementById('summary-laptop-name').textContent = name;
-  document.getElementById('summary-laptop-line').style.display = 'block';
+  const sln = document.getElementById('summary-laptop-name');
+  if (sln) sln.textContent = name;
+  const sll = document.getElementById('summary-laptop-line');
+  if (sll) sll.style.display = 'block';
+
   if (durationDays > 0) calcDuration();
   updateSummary();
+}
+
+function goToStep(step) {
+  // Validasi maju dari Step 1
+  if (step > 1) {
+    const laptopId = document.getElementById('selected_laptop_id')?.value;
+    if (!laptopId) {
+      alert('Silakan pilih salah satu unit laptop terlebih dahulu.');
+      return;
+    }
+  }
+
+  // Validasi maju dari Step 2
+  if (step > 2) {
+    const startDate = document.getElementById('start_date')?.value;
+    const days = parseInt(document.getElementById('duration_input')?.value) || 0;
+    if (!startDate) {
+      alert('Silakan tentukan tanggal mulai sewa terlebih dahulu.');
+      document.getElementById('start_date')?.focus();
+      return;
+    }
+    if (days < 1) {
+      alert('Lama sewa minimal 1 hari.');
+      document.getElementById('duration_input')?.focus();
+      return;
+    }
+  }
+
+  // Validasi maju dari Step 3
+  if (step > 3) {
+    const name = (document.getElementById('renter_name')?.value || '').trim();
+    const phone = (document.getElementById('renter_phone')?.value || '').trim();
+    const familyPhone = (document.getElementById('family_phone')?.value || '').trim();
+    const tauDari = document.getElementById('tau_dari')?.value || '';
+    const ktpProv = document.getElementById('ktp_province_name')?.value || '';
+
+    if (!name) {
+      alert('Nama lengkap pemesan wajib diisi.');
+      document.getElementById('renter_name')?.focus();
+      return;
+    }
+    if (!phone) {
+      alert('Nomor WhatsApp wajib diisi.');
+      document.getElementById('renter_phone')?.focus();
+      return;
+    }
+    if (!familyPhone) {
+      alert('Nomor WA keluarga / darurat wajib diisi.');
+      document.getElementById('family_phone')?.focus();
+      return;
+    }
+    if (!tauDari) {
+      alert('Kolom "Sumber Informasi" wajib dipilih.');
+      document.getElementById('tau_dari')?.focus();
+      return;
+    }
+    if (!ktpProv) {
+      alert('Alamat KTP (minimal Provinsi) wajib dipilih.');
+      document.getElementById('ktp_province')?.focus();
+      return;
+    }
+
+    // Validasi skema jaminan
+    if (currentScheme === 'deposit_2dok') {
+      const nonDepositJaminan = selectedJaminan.filter(v => !v.toLowerCase().includes('deposit'));
+      if (nonDepositJaminan.length !== 2) {
+        alert('Untuk opsi Standar, Anda wajib memilih tepat 2 dokumen jaminan tambahan.');
+        return;
+      }
+    } else if (currentScheme === 'tanpa_deposit4') {
+      const nonDepositJaminan = selectedJaminan.filter(v => !v.toLowerCase().includes('deposit'));
+      if (nonDepositJaminan.length !== 4) {
+        alert('Untuk opsi Tanpa Deposit, Anda wajib memilih tepat 4 dokumen fisik asli sebagai jaminan.');
+        return;
+      }
+    }
+
+    // Cek kelengkapan upload dokumen jaminan
+    if (requiredDocsCount > 0) {
+      let missingDok = [];
+      selectedJaminan.forEach(val => {
+        if (val.toUpperCase().includes('DEPOSIT')) return;
+        const slug = val.toLowerCase().replace(/[^a-z0-9]/g, '_');
+        const inp = document.getElementById('jaminan_upload_' + slug);
+        if (!inp || !inp.files || !inp.files[0]) missingDok.push(val);
+      });
+      if (missingDok.length > 0) {
+        alert('Harap upload foto/dokumen untuk: ' + missingDok.join(', '));
+        return;
+      }
+    }
+
+    // Validasi rekening pengembalian deposit jika ada deposit
+    if (currentDeposit > 0) {
+      const namaBank = document.getElementById('nama_bank')?.value || '';
+      const noRek = (document.getElementById('nomor_rekening')?.value || '').trim();
+      const namaRek = (document.getElementById('nama_rekening')?.value || '').trim();
+      if (!namaBank || !noRek || !namaRek) {
+        alert('Mohon lengkapi data rekening pengembalian deposit (Nama Bank, No. Rekening, & Nama Pemilik).');
+        document.getElementById('card-rekening-deposit')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        return;
+      }
+    }
+  }
+
+  currentStep = step;
+
+  // Toggle step panes
+  for (let i = 1; i <= 4; i++) {
+    const pane = document.getElementById('section-' + i);
+    if (pane) {
+      if (i === step) {
+        pane.classList.add('active');
+        pane.style.display = 'block';
+      } else {
+        pane.classList.remove('active');
+        pane.style.display = 'none';
+      }
+    }
+
+    // Update indicator
+    const ind = document.getElementById('step-ind-' + i);
+    const line = document.getElementById('step-line-' + i);
+    const numEl = ind ? ind.querySelector('.step-num') : null;
+
+    if (ind) {
+      if (i < step) {
+        ind.className = 'step completed';
+        if (numEl) numEl.textContent = '✓';
+      } else if (i === step) {
+        ind.className = 'step active';
+        if (numEl) numEl.textContent = i;
+      } else {
+        ind.className = 'step';
+        if (numEl) numEl.textContent = i;
+      }
+    }
+
+    if (line) {
+      if (i < step) {
+        line.classList.add('active');
+      } else {
+        line.classList.remove('active');
+      }
+    }
+  }
+
+  // Jika masuk step 4, generate data review
+  if (step === 4) {
+    updateConfirmationReview();
+  }
+
+  // Smooth scroll ke atas
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+}
+
+function updateConfirmationReview() {
+  const laptopName = document.getElementById('selected_laptop_name')?.value || '—';
+  const laptopCode = selectedLaptopCode || '—';
+  const startVal   = document.getElementById('start_date')?.value || '';
+  const endVal     = document.getElementById('end_date')?.value || '';
+  const days       = durationDays || parseInt(document.getElementById('duration_input')?.value) || 1;
+  const subtotal   = dailyPrice * days;
+  const shippingType = document.getElementById('shipping_type')?.value || 'Ambil di Toko';
+  const renterName = (document.getElementById('renter_name')?.value || '').trim();
+  const renterPhone = (document.getElementById('renter_phone')?.value || '').trim();
+
+  // Laptop image & details
+  const imgWrap = document.getElementById('review-laptop-img-wrap');
+  if (imgWrap) {
+    if (selectedLaptopImg) {
+      imgWrap.innerHTML = `<img src="${selectedLaptopImg}" alt="${laptopName}" style="width:100%;height:100%;object-fit:cover;">`;
+    } else {
+      imgWrap.innerHTML = '💻';
+    }
+  }
+  const rCode = document.getElementById('review-laptop-code');
+  if (rCode) rCode.textContent = laptopCode;
+  const rName = document.getElementById('review-laptop-name');
+  if (rName) rName.textContent = laptopName;
+  const rPrice = document.getElementById('review-laptop-price');
+  if (rPrice) rPrice.textContent = `${formatRp(dailyPrice)}/hari · Total Sewa: ${formatRp(subtotal)}`;
+
+  // Periode sewa
+  const fmtDate = (d) => {
+    if (!d) return '—';
+    const dt = new Date(d);
+    return dt.toLocaleDateString('id-ID', {day:'numeric', month:'short', year:'numeric'});
+  };
+  const rPeriod = document.getElementById('review-period');
+  if (rPeriod) rPeriod.textContent = `${days} Hari`;
+  const rDates = document.getElementById('review-dates');
+  if (rDates) rDates.textContent = `${fmtDate(startVal)} s/d ${fmtDate(endVal)}`;
+
+  // Pengiriman
+  const rShipType = document.getElementById('review-shipping-type');
+  if (rShipType) rShipType.textContent = shippingType;
+  const rShipDesc = document.getElementById('review-shipping-desc');
+  if (rShipDesc) {
+    rShipDesc.textContent = shippingCost > 0 ? formatRp(shippingCost) : 'Gratis (Ambil di Toko)';
+  }
+
+  // Data diri pemesan
+  const rRenterName = document.getElementById('review-renter-name');
+  if (rRenterName) rRenterName.textContent = renterName || '—';
+  const rRenterPhone = document.getElementById('review-renter-phone');
+  if (rRenterPhone) rRenterPhone.textContent = renterPhone || '—';
+
+  // Jaminan
+  const rJaminan = document.getElementById('review-jaminan-scheme');
+  if (rJaminan) {
+    if (currentScheme === 'deposit_2dok') {
+      const docs = selectedJaminan.filter(v => !v.toLowerCase().includes('deposit'));
+      rJaminan.textContent = `Deposit Rp 700.000 + 2 Dokumen (${docs.join(', ') || 'Belum dipilih'})`;
+    } else if (currentScheme === 'ktp_deposit25') {
+      rJaminan.textContent = 'KTP + Uang Deposit Rp 2.500.000';
+    } else if (currentScheme === 'tanpa_deposit4') {
+      const docs = selectedJaminan.filter(v => !v.toLowerCase().includes('deposit'));
+      rJaminan.textContent = `Tanpa Deposit (Rp 0) + 4 Dokumen Asli (${docs.join(', ') || 'Belum dipilih'})`;
+    }
+  }
+
+  // Rekening deposit
+  const rRekRow = document.getElementById('review-rekening-row');
+  const rRekInfo = document.getElementById('review-rekening-info');
+  if (currentDeposit > 0) {
+    if (rRekRow) rRekRow.style.display = 'flex';
+    const bName = document.getElementById('nama_bank')?.value || '';
+    const bNo = document.getElementById('nomor_rekening')?.value || '';
+    const bOwner = document.getElementById('nama_rekening')?.value || '';
+    if (rRekInfo) rRekInfo.textContent = `${bName} ${bNo} (a.n ${bOwner})`;
+  } else {
+    if (rRekRow) rRekRow.style.display = 'none';
+  }
 }
 
 function openLightbox(src, name, laptopId, laptopName, laptopCode) {
@@ -1980,13 +2373,15 @@ window.addEventListener('DOMContentLoaded', () => {
     rName.addEventListener('input', updateSummary);
     rName.addEventListener('change', updateSummary);
   }
+  // Initialize wizard to step 1
+  goToStep(1);
 });
 
 function updateSummary() {
-  const laptopName = document.getElementById('selected_laptop_name').value;
-  const start      = document.getElementById('start_date').value;
-  const end        = document.getElementById('end_date').value;
-  const total      = parseInt(document.getElementById('total_price').value) || 0;
+  const laptopName = document.getElementById('selected_laptop_name')?.value || '';
+  const start      = document.getElementById('start_date')?.value || '';
+  const end        = document.getElementById('end_date')?.value || '';
+  const total      = parseInt(document.getElementById('total_price')?.value) || 0;
   const renterName = (document.getElementById('renter_name')?.value || '').trim();
 
   // Format tanggal singkat
@@ -1997,7 +2392,8 @@ function updateSummary() {
   };
 
   // Laptop name
-  if (laptopName) document.getElementById('summary-laptop-name').textContent = laptopName;
+  const sln = document.getElementById('summary-laptop-name');
+  if (sln && laptopName) sln.textContent = laptopName;
 
   // Nama penyewa
   const rnEl = document.getElementById('summary-renter-name');
@@ -2021,10 +2417,13 @@ function updateSummary() {
 
   // Ongkir
   if (shippingCost > 0) {
-    document.getElementById('shipping-row').style.display = 'flex';
-    document.getElementById('price-shipping').textContent = formatRp(shippingCost);
+    const sRow = document.getElementById('shipping-row');
+    if (sRow) sRow.style.display = 'flex';
+    const psEl = document.getElementById('price-shipping');
+    if (psEl) psEl.textContent = formatRp(shippingCost);
   } else {
-    document.getElementById('shipping-row').style.display = 'none';
+    const sRow = document.getElementById('shipping-row');
+    if (sRow) sRow.style.display = 'none';
   }
 
   // Total
@@ -2040,29 +2439,36 @@ function normalizePhone(p) {
 }
 
 function submitForm() {
-  const name       = document.getElementById('renter_name').value.trim();
-  const phone      = document.getElementById('renter_phone').value.trim();
-  const familyPhone= document.getElementById('family_phone').value.trim();
-  const tauDari    = document.getElementById('tau_dari')?.value || '';
-  const laptopId   = document.getElementById('selected_laptop_id').value;
-  const start      = document.getElementById('start_date').value;
-  const days       = parseInt(document.getElementById('duration_input').value) || 0;
-  const ktpProv    = document.getElementById('ktp_province_name').value;
+  const agree = document.getElementById('agree_terms');
+  if (agree && !agree.checked) {
+    alert('Mohon centang persetujuan syarat & ketentuan sebelum mengirim pesanan.');
+    return;
+  }
 
-  if (!laptopId)    { alert('Pilih laptop terlebih dahulu'); return; }
-  if (!name)        { alert('Nama lengkap wajib diisi'); return; }
-  if (!phone)       { alert('Nomor WhatsApp wajib diisi'); return; }
-  if (!familyPhone) { alert('Nomor WA keluarga wajib diisi'); return; }
-  if (!tauDari)     { alert('Kolom "Sumber Informasi" wajib diisi'); return; }
-  if (!start)       { alert('Tanggal mulai wajib diisi'); return; }
-  if (days < 1)     { alert('Lama sewa minimal 1 hari'); return; }
-  if (!ktpProv)     { alert('Alamat KTP wajib diisi (minimal Provinsi)'); return; }
+  const name       = (document.getElementById('renter_name')?.value || '').trim();
+  const phone      = (document.getElementById('renter_phone')?.value || '').trim();
+  const familyPhone= (document.getElementById('family_phone')?.value || '').trim();
+  const tauDari    = document.getElementById('tau_dari')?.value || '';
+  const laptopId   = document.getElementById('selected_laptop_id')?.value || '';
+  const start      = document.getElementById('start_date')?.value || '';
+  const days       = parseInt(document.getElementById('duration_input')?.value) || 0;
+  const ktpProv    = document.getElementById('ktp_province_name')?.value || '';
+
+  if (!laptopId)    { alert('Pilih laptop terlebih dahulu'); goToStep(1); return; }
+  if (!start)       { alert('Tanggal mulai wajib diisi'); goToStep(2); return; }
+  if (days < 1)     { alert('Lama sewa minimal 1 hari'); goToStep(2); return; }
+  if (!name)        { alert('Nama lengkap wajib diisi'); goToStep(3); return; }
+  if (!phone)       { alert('Nomor WhatsApp wajib diisi'); goToStep(3); return; }
+  if (!familyPhone) { alert('Nomor WA keluarga wajib diisi'); goToStep(3); return; }
+  if (!tauDari)     { alert('Kolom "Sumber Informasi" wajib diisi'); goToStep(3); return; }
+  if (!ktpProv)     { alert('Alamat KTP wajib diisi (minimal Provinsi)'); goToStep(3); return; }
 
   // Validasi jaminan berdasarkan opsi yang dipilih
   if (currentScheme === 'deposit_2dok') {
     const nonDepositJaminan = selectedJaminan.filter(v => !v.toLowerCase().includes('deposit'));
     if (nonDepositJaminan.length !== 2) {
       alert('Untuk opsi Deposit Rp 700.000, wajib pilih tepat 2 dokumen jaminan tambahan.');
+      goToStep(3);
       document.getElementById('card-jaminan')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
       return;
     }
@@ -2070,6 +2476,7 @@ function submitForm() {
     const nonDepositJaminan = selectedJaminan.filter(v => !v.toLowerCase().includes('deposit'));
     if (nonDepositJaminan.length !== 4) {
       alert('Untuk opsi Tanpa Deposit, wajib pilih tepat 4 dokumen asli sebagai jaminan.');
+      goToStep(3);
       document.getElementById('card-jaminan')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
       return;
     }
@@ -2086,6 +2493,7 @@ function submitForm() {
     });
     if (missingDok.length > 0) {
       alert('Harap upload dokumen untuk: ' + missingDok.join(', '));
+      goToStep(3);
       return;
     }
   }
@@ -2095,11 +2503,12 @@ function submitForm() {
   document.getElementById('family_phone').value  = normalizePhone(familyPhone);
 
   // Build full address from wilayah
-  const ktpReg  = document.getElementById('ktp_regency_name').value;
-  const ktpDis  = document.getElementById('ktp_district_name').value;
-  const ktpVil  = document.getElementById('ktp_village_name').value;
-  const ktpDet  = document.getElementById('ktp_address_detail').value;
-  document.getElementById('address').value = [ktpDet, ktpVil, ktpDis, ktpReg, ktpProv].filter(Boolean).join(', ');
+  const ktpReg  = document.getElementById('ktp_regency_name')?.value || '';
+  const ktpDis  = document.getElementById('ktp_district_name')?.value || '';
+  const ktpVil  = document.getElementById('ktp_village_name')?.value || '';
+  const ktpDet  = document.getElementById('ktp_address_detail')?.value || '';
+  const addrEl  = document.getElementById('address');
+  if (addrEl) addrEl.value = [ktpDet, ktpVil, ktpDis, ktpReg, ktpProv].filter(Boolean).join(', ');
 
   // Validasi rekening deposit (wajib jika ada uang deposit > 0)
   if (currentDeposit > 0) {
@@ -2108,14 +2517,17 @@ function submitForm() {
     const namaRek  = document.getElementById('nama_rekening')?.value?.trim() || '';
     if (!namaBank || !nomorRek || !namaRek) {
       alert('Mohon lengkapi data rekening pengembalian deposit (nama bank, nomor rekening, nama pemilik).');
+      goToStep(3);
       document.getElementById('card-rekening-deposit')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
       return;
     }
   }
 
-  const btn = document.querySelector('.btn');
-  btn.disabled = true;
-  btn.innerHTML = '⏳ Mengirim...';
+  const btn = document.getElementById('btn-submit-final') || document.querySelector('.btn-submit-order') || document.querySelector('.btn');
+  if (btn) {
+    btn.disabled = true;
+    btn.innerHTML = '⏳ Mengirim Pesanan...';
+  }
 
   const formData = new FormData();
 
@@ -2181,8 +2593,10 @@ function submitForm() {
     let data;
     try { data = JSON.parse(jsonStr); } catch(e) {
       alert('Server error: ' + clean.slice(0, 200));
-      btn.disabled = false;
-      btn.innerHTML = '<span>🚀</span> Kirim Pesanan';
+      if (btn) {
+        btn.disabled = false;
+        btn.innerHTML = '<span>🚀</span> Kirim Pesanan Sekarang';
+      }
       return;
     }
     if (data.success) {
@@ -2237,8 +2651,8 @@ function submitForm() {
         '🏷️ Biaya Admin: ' + formatRp(adminFee),
         (shippingCost > 0 ? '🚚 Ongkir: ' + formatRp(shippingCost) : ''),
         (accTotal > 0 ? '🖱️ Aksesoris: ' + selectedAccessories.map(a => a.nama).join(', ') + ' (' + formatRp(accTotal) + ')' : ''),
-        '🔒 Deposit: Rp 700.000',
-        '🪪 Jaminan: ' + selectedJaminan.join(', '),
+        '🔒 Deposit: ' + (currentDeposit === 0 ? 'Rp 0 (Tanpa Deposit)' : formatRp(currentDeposit)),
+        '🪪 Jaminan: ' + (selectedJaminan.join(', ') || 'KTP'),
         '💵 *Total Bayar (termasuk deposit): ' + formatRp(total) + '*',
         '━━━━━━━━━━━━━━━━━━━',
         'Mohon konfirmasi pesanan saya. Terima kasih! 🙏'
@@ -2252,14 +2666,18 @@ function submitForm() {
       window.scrollTo(0,0);
     } else {
       alert('Gagal: ' + (data.message || 'Terjadi kesalahan'));
-      btn.disabled = false;
-      btn.innerHTML = '<span>🚀</span> Kirim Pesanan';
+      if (btn) {
+        btn.disabled = false;
+        btn.innerHTML = '<span>🚀</span> Kirim Pesanan Sekarang';
+      }
     }
   })
   .catch(err => {
     alert('Terjadi kesalahan koneksi, coba lagi.');
-    btn.disabled = false;
-    btn.innerHTML = '<span>🚀</span> Kirim Pesanan';
+    if (btn) {
+      btn.disabled = false;
+      btn.innerHTML = '<span>🚀</span> Kirim Pesanan Sekarang';
+    }
   });
 }
 </script>
