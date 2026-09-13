@@ -136,10 +136,11 @@ class Todo extends BaseController
             $todo = $todo_builder->paginate($perPage, 'default');
             $pager = $TodoModel->pager;
 
-            $whereBase       = ['yeeted_at' => null, 'company_id' => $user_info['company_id'], 'user_id' => $usession['sup_user_id']];
-            $todo_total      = $TodoModel->where($whereBase)->countAllResults();
-            $todo_done       = $TodoModel->where($whereBase)->where('is_done', 1)->countAllResults();
-            $todo_done_today = $TodoModel->where($whereBase)->where('is_done', 1)->where("DATE(done_at)", $today)->countAllResults();
+            $whereBase          = ['yeeted_at' => null, 'company_id' => $user_info['company_id'], 'user_id' => $usession['sup_user_id']];
+            $todo_total         = $TodoModel->where($whereBase)->countAllResults();
+            $todo_done          = $TodoModel->where($whereBase)->where('is_done', 1)->countAllResults();
+            $todo_done_today    = $TodoModel->where($whereBase)->where('is_done', 1)->where("DATE(done_at)", $today)->countAllResults();
+            $todo_created_today = $TodoModel->where($whereBase)->where("DATE(created_at)", $today)->countAllResults();
 
         } elseif ($is_admin) {
             // Admin/super_user — tampilkan todo milik sendiri, tapi stat ikuti karyawan yang dipilih
@@ -159,10 +160,11 @@ class Todo extends BaseController
             $pager = $TodoModel->pager;
 
             // Stat mengikuti user yang sedang dilihat (karyawan dipilih atau diri sendiri)
-            $whereBase       = ['yeeted_at' => null, 'user_id' => $viewUserId];
-            $todo_total      = $TodoModel->where($whereBase)->countAllResults();
-            $todo_done       = $TodoModel->where($whereBase)->where('is_done', 1)->countAllResults();
-            $todo_done_today = $TodoModel->where($whereBase)->where('is_done', 1)->where("DATE(done_at)", $today)->countAllResults();
+            $whereBase          = ['yeeted_at' => null, 'user_id' => $viewUserId];
+            $todo_total         = $TodoModel->where($whereBase)->countAllResults();
+            $todo_done          = $TodoModel->where($whereBase)->where('is_done', 1)->countAllResults();
+            $todo_done_today    = $TodoModel->where($whereBase)->where('is_done', 1)->where("DATE(done_at)", $today)->countAllResults();
+            $todo_created_today = $TodoModel->where($whereBase)->where("DATE(created_at)", $today)->countAllResults();
 
         } else {
             $todo_builder = $TodoModel
@@ -177,10 +179,11 @@ class Todo extends BaseController
             $todo = $todo_builder->paginate($perPage, 'default');
             $pager = $TodoModel->pager;
 
-            $whereBase       = ['yeeted_at' => null, 'user_id' => $usession['sup_user_id']];
-            $todo_total      = $TodoModel->where($whereBase)->countAllResults();
-            $todo_done       = $TodoModel->where($whereBase)->where('is_done', 1)->countAllResults();
-            $todo_done_today = $TodoModel->where($whereBase)->where('is_done', 1)->where("DATE(done_at)", $today)->countAllResults();
+            $whereBase          = ['yeeted_at' => null, 'user_id' => $usession['sup_user_id']];
+            $todo_total         = $TodoModel->where($whereBase)->countAllResults();
+            $todo_done          = $TodoModel->where($whereBase)->where('is_done', 1)->countAllResults();
+            $todo_done_today    = $TodoModel->where($whereBase)->where('is_done', 1)->where("DATE(done_at)", $today)->countAllResults();
+            $todo_created_today = $TodoModel->where($whereBase)->where("DATE(created_at)", $today)->countAllResults();
         }
 
         $todo_pending = $todo_total - $todo_done;
@@ -207,6 +210,7 @@ class Todo extends BaseController
             'todo_done'          => $todo_done,
             'todo_pending'       => $todo_pending,
             'todo_done_today'    => $todo_done_today,
+            'todo_created_today' => $todo_created_today,
             'shortcut_employees' => $shortcut_employees ?? [],
         ];
 

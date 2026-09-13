@@ -138,7 +138,8 @@
               $total_all        = $todo_total      ?? count($all_todos);
               $total_done       = $todo_done       ?? count(array_filter($all_todos, fn($t) => $t['is_done'] == 1));
               $total_todo       = $todo_pending    ?? ($total_all - $total_done);
-              $total_done_today = $todo_done_today ?? 0;
+              $total_done_today    = $todo_done_today ?? 0;
+              $total_created_today = $todo_created_today ?? 0;
               $pct_done    = $total_all > 0 ? round(($total_done / $total_all) * 100) : 0;
               $bar_color   = $pct_done >= 100 ? '#22c55e' : ($pct_done >= 50 ? '#f59e0b' : '#4680ff');
             ?>
@@ -171,6 +172,16 @@
                   <div>
                     <div style="font-size:20px;font-weight:700;color:#a855f7;line-height:1;"><?= $total_done_today ?></div>
                     <div style="font-size:11px;color:#94a3b8;font-weight:500;">Selesai Hari Ini</div>
+                  </div>
+                </div>
+                <div style="width:1px;height:36px;background:#e2e8f0;"></div>
+                <div style="display:flex;align-items:center;gap:8px;">
+                  <div style="width:36px;height:36px;border-radius:50%;background:#e0f2fe;display:flex;align-items:center;justify-content:center;">
+                    <i class="feather icon-plus-circle" style="color:#0284c7;font-size:16px;"></i>
+                  </div>
+                  <div>
+                    <div style="font-size:20px;font-weight:700;color:#0284c7;line-height:1;"><?= $total_created_today ?></div>
+                    <div style="font-size:11px;color:#94a3b8;font-weight:500;">Ditambahkan Hari Ini</div>
                   </div>
                 </div>
                 <div style="width:1px;height:36px;background:#e2e8f0;"></div>
