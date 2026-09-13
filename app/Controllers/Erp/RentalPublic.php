@@ -92,6 +92,7 @@ class RentalPublic extends BaseController
         helper('invoice');
         $data['order_number'] = generate_random_transaction_id();
         $data['title']        = 'Form Sewa Laptop | ' . ($xin_system['application_name'] ?? 'HRIS');
+        $data['admin_fee']    = get_rental_admin_fee(2);
 
         return view('public/rental_form', $data);
     }
@@ -237,7 +238,7 @@ class RentalPublic extends BaseController
         }
 
         // Hitung harga sewa & komponen biaya
-        $ADMIN_FEE        = 7000;
+        $ADMIN_FEE        = get_rental_admin_fee(2);
         $rentalPriceField = (int)($request->getPost('rental_price') ?? 0);
         $totalPrice       = (int)($request->getPost('total_price') ?? 0);
         $duration         = max(1, (int)($request->getPost('duration') ?? 1));

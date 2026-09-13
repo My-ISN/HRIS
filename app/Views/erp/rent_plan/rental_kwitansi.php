@@ -67,7 +67,7 @@ $_has_metode = !empty($rental['metode_pembayaran']);
 $_col_width  = $_has_metode ? '33%' : '50%';
 $_col3_width = $_has_metode ? '34%' : '50%';
 
-$biayaAdmin = 7000;
+$biayaAdmin = $biayaAdmin ?? get_rental_admin_fee($rental['company_id'] ?? null);
 $actualSubTotal = $subTotal - $biayaAdmin;
 if ($actualSubTotal < 0) {
     $actualSubTotal = $subTotal;

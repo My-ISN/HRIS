@@ -1569,9 +1569,10 @@
         }
         $accessoriesTotal *= $totalHari;
 
-        // Total Biaya = (harga_harian x qty x hari) + ongkir + aksesoris + biaya admin (7000)
+        // Total Biaya = (harga_harian x qty x hari) + ongkir + aksesoris + biaya admin
+        $adminFee = get_rental_admin_fee($rental['company_id'] ?? null);
         $pureRentalTotal = ($unitPrice * $qty * $totalHari) + $accessoriesTotal;
-        $totalPrice = $pureRentalTotal + (int)($rental['biaya_kirim'] ?? 0) + 7000;
+        $totalPrice = $pureRentalTotal + (int)($rental['biaya_kirim'] ?? 0) + $adminFee;
 
         // Repair invoice grand total if it was corrupted or missing
         try {
@@ -2528,7 +2529,7 @@
             $accessoriesTotal *= $lama_sewa;
 
             $biayaKirim = (int)($post['biaya_kirim'] ?? 0);
-            $biayaAdmin = 7000; // admin fee
+            $biayaAdmin = get_rental_admin_fee($companyId);
             $invoiceGrandTotal = $totalRentalPrice + $biayaKirim + $accessoriesTotal + $biayaAdmin;
 
             $InvoicesModel->insert([
@@ -3433,10 +3434,10 @@
                 }
             }
 
-            $biayaAdmin = 7000;
-            // Pisahkan biaya admin dari total harga sewa jika terikut di totalPrice (contoh: 107.000 -> harga sewa 100.000 + admin 7.000)
+            $biayaAdmin = get_rental_admin_fee($rental['company_id'] ?? null);
+            // Pisahkan biaya admin dari total harga sewa jika terikut di totalPrice
             $hargaSewaMurni = $totalPrice;
-            if ($hargaSewaMurni % 10000 === 7000 || $hargaSewaMurni % 1000 === 700) {
+            if ($biayaAdmin > 0 && ($hargaSewaMurni % 10000 === $biayaAdmin || $hargaSewaMurni % 10000 === 7000)) {
                 $hargaSewaMurni -= $biayaAdmin;
             }
 

@@ -1672,4 +1672,41 @@ if (!function_exists('auto_check_overtime_from_attendance')) {
 	}
 }
 
+if (!function_exists('get_rental_admin_fee')) {
+	/**
+	 * Mengambil biaya administrasi rental dinamis dari ci_erp_company_settings.
+	 * Default fallback: 7000.
+	 */
+	function get_rental_admin_fee($company_id = null): int
+	{
+		try {
+			$db = \Config\Database::connect();
+			if (!$company_id) {
+				$session = \Config\Services::session();
+				$usession = $session ? $session->get('sup_username') : null;
+				if ($usession && isset($usession['sup_user_id'])) {
+					$user = $db->table('ci_erp_users')->where('user_id', $usession['sup_user_id'])->get()->getRowArray();
+					$company_id = ($user && $user['user_type'] === 'staff') ? (int)$user['company_id'] : (int)$usession['sup_user_id'];
+				} else {
+					$company_id = 2; // Default main company ID
+				}
+			}
 
+			// 1. Cek berdasarkan company_id
+			$setting = $db->table('ci_erp_company_settings')->where('company_id', $company_id)->get()->getRowArray();
+			if ($setting && isset($setting['rental_admin_fee']) && $setting['rental_admin_fee'] !== null) {
+				return (int)$setting['rental_admin_fee'];
+			}
+
+			// 2. Fallback ke setting_id 1
+			$setting1 = $db->table('ci_erp_company_settings')->where('setting_id', 1)->get()->getRowArray();
+			if ($setting1 && isset($setting1['rental_admin_fee']) && $setting1['rental_admin_fee'] !== null) {
+				return (int)$setting1['rental_admin_fee'];
+			}
+		} catch (\Throwable $e) {
+			log_message('error', 'get_rental_admin_fee error: ' . $e->getMessage());
+		}
+
+		return 7000;
+	}
+}

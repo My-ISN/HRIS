@@ -73,6 +73,7 @@ class BotWA extends \App\Controllers\BaseController
             'wa_cloud_token'      => '',
             'wa_phone_number_id'  => '',
             'wa_verify_token'     => 'hris2024bot',
+            'rental_admin_fee'    => 7000,
             'updated_at'          => '',
         ];
     }
@@ -1472,6 +1473,14 @@ $system .= "\n\nPENTING: Jika ada pelanggan dari PERUSAHAAN yang meminta komisi 
 
 // Aturan ganti jaminan sewa
 $system .= "\n\nPENTING: Jika ada pelanggan yang ingin mengganti jaminan/dokumen jaminan yang sudah diserahkan, informasikan bahwa penggantian BISA dilakukan, tetapi harus ditukar dengan dokumen jaminan lain yang sah dari daftar resmi kami di: https://istanakomputer.com/HRIS/erp/guarantees";
+
+// Aturan Biaya Administrasi Sewa Dinamis [ID #5096]
+$botAdminFee = isset($cfg['rental_admin_fee']) ? (int)$cfg['rental_admin_fee'] : get_rental_admin_fee();
+$system .= "\n\nATURAN BIAYA ADMINISTRASI SEWA:";
+$system .= "\n- Biaya administrasi sewa laptop adalah Rp " . number_format($botAdminFee, 0, ',', '.') . " per pesanan (hanya dikenakan 1 kali di awal).";
+if ($botAdminFee === 0) {
+    $system .= " Saat ini sedang ada promo gratis/bebas biaya administrasi sewa.";
+}
 
 // Aturan Ketentuan Deposit & Jaminan Dokumen (SANGAT PENTING)
 $system .= "\n\nATURAN KETENTUAN DEPOSIT & JAMINAN DOKUMEN (SANGAT PENTING):";

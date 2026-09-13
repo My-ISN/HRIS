@@ -21,6 +21,7 @@ if ($user_info['user_type'] == 'staff') {
 } else {
     $agreements = $RentalAgreementModel->where('company_id', $usession['sup_user_id'])->orderBy('agreement_id', 'ASC')->findAll();
 }
+$current_admin_fee = isset($rental_admin_fee) ? (int)$rental_admin_fee : get_rental_admin_fee();
 ?>
 
 <style>
@@ -50,9 +51,54 @@ if ($user_info['user_type'] == 'staff') {
 </style>
 
 <div class="row">
-  <!-- Form Add -->
-  <?php if ($_canAdd): ?>
+  <!-- Left Column: Pengaturan Biaya Administrasi & Form Tambah Poin -->
+  <?php if ($_canAdd || $_canEdit): ?>
   <div class="col-xl-5 col-lg-5 mb-4">
+    <!-- Card Pengaturan Biaya Administrasi Sewa -->
+    <div class="card agr-card mb-4" style="border: 1px solid #e2e8f0; border-radius: 12px; box-shadow: 0 1px 4px rgba(0,0,0,.05);">
+      <div class="card-header d-flex justify-content-between align-items-center" style="background:#f8fafc; border-bottom:1px solid #e9ecef; border-radius: 12px 12px 0 0; padding:16px 20px;">
+        <div>
+          <h5 style="font-size:14px; font-weight:700; color:#1e293b; margin:0;">
+            <i class="feather icon-dollar-sign mr-1 text-primary"></i> Biaya Administrasi Sewa
+          </h5>
+          <small class="text-muted" style="font-size:11.5px;">Biaya tetap dinamis per transaksi sewa</small>
+        </div>
+        <span class="badge badge-light-primary" id="badge-admin-fee" style="font-size:12px; font-weight:700;">
+          Rp <?= number_format($current_admin_fee, 0, ',', '.') ?>
+        </span>
+      </div>
+      <div class="card-body" style="padding:20px 24px;">
+        <form id="form-admin-fee">
+          <div class="form-group mb-2">
+            <label style="font-size:12px; font-weight:600; color:#475569; margin-bottom:6px; display:block;">
+              Nominal Biaya Administrasi <span class="text-danger">*</span>
+            </label>
+            <div class="input-group">
+              <div class="input-group-prepend">
+                <span class="input-group-text font-weight-bold" style="background:#f1f5f9; border-color:#cbd5e1; color:#475569;">Rp</span>
+              </div>
+              <input type="text" name="rental_admin_fee" id="input-admin-fee" class="form-control" 
+                value="<?= number_format($current_admin_fee, 0, ',', '.') ?>" 
+                placeholder="Contoh: 7.000" 
+                style="font-weight:700; font-size:15px;" 
+                <?= !$_canEdit ? 'disabled' : '' ?> required>
+            </div>
+            <div style="font-size:11.5px; color:#64748b; margin-top:6px; line-height:1.5;">
+              <i class="feather icon-info mr-1 text-info"></i>
+              Otomatis diterapkan pada <strong>Form Sewa Publik</strong>, <strong>Surat Perjanjian</strong>, <strong>Kwitansi</strong>, dan <strong>Bot WhatsApp</strong>.
+            </div>
+          </div>
+          <?php if ($_canEdit): ?>
+          <button type="button" class="btn btn-primary btn-sm btn-block mt-3" id="btn-save-admin-fee" style="border-radius:8px; font-weight:600; padding:8px 16px;">
+            <i class="feather icon-check-circle mr-1"></i> Simpan Biaya Administrasi
+          </button>
+          <?php endif; ?>
+        </form>
+      </div>
+    </div>
+
+    <!-- Form Add Poin Perjanjian -->
+    <?php if ($_canAdd): ?>
     <div class="card agr-card">
       <div class="agr-header">
         <h5><i class="feather icon-plus-circle mr-2"></i>Tambah Poin Perjanjian</h5>
@@ -95,11 +141,12 @@ if ($user_info['user_type'] == 'staff') {
         </ul>
       </div>
     </div>
+    <?php endif; ?>
   </div>
   <?php endif; ?>
 
   <!-- List -->
-  <div class="<?= $_canAdd ? 'col-xl-7 col-lg-7' : 'col-12' ?>">
+  <div class="<?= ($_canAdd || $_canEdit) ? 'col-xl-7 col-lg-7' : 'col-12' ?>">
     <div class="card agr-card">
       <div class="card-header d-flex justify-content-between align-items-center" style="background:#f8fafc;border-radius:12px 12px 0 0;border-bottom:1px solid #e9ecef;padding:14px 20px;">
         <h5 style="font-size:14px;font-weight:700;color:#334155;margin:0;"><i class="feather icon-list mr-2 text-primary"></i>Daftar Poin Perjanjian</h5>
@@ -306,6 +353,49 @@ $('#form-add-agr').on('submit', function(e) {
     _adding = false;
     $btn.prop('disabled', false).html('<i class="feather icon-save mr-1"></i> Simpan');
     toastr.error('Gagal menyimpan.');
+  });
+});
+
+// ── Format Rupiah input Admin Fee ──
+$('#input-admin-fee').on('keyup input', function() {
+  var val = $(this).val().replace(/\D/g, '');
+  if (val !== '') {
+    $(this).val(parseInt(val, 10).toLocaleString('id-ID'));
+  }
+});
+
+// ── Save Admin Fee via AJAX ──
+$('#btn-save-admin-fee').on('click', function(e) {
+  e.preventDefault();
+  var $btn = $(this);
+  var rawVal = $('#input-admin-fee').val();
+  var feeNum = parseInt(rawVal.replace(/\D/g, ''), 10);
+
+  if (isNaN(feeNum) || feeNum < 0) {
+    toastr.warning('Masukkan nominal biaya administrasi yang valid.');
+    return;
+  }
+
+  $btn.prop('disabled', true).html('<i class="feather icon-loader fa-spin mr-1"></i> Menyimpan...');
+
+  var postData = $.extend(csrfData(), {
+    rental_admin_fee: feeNum
+  });
+
+  $.post('<?= site_url("erp/update_admin_fee") ?>', postData, function(res) {
+    updateCsrf(res.csrf_hash);
+    $btn.prop('disabled', false).html('<i class="feather icon-check-circle mr-1"></i> Simpan Biaya Administrasi');
+    if (res.error && res.error !== '') {
+      toastr.error(res.error);
+    } else {
+      toastr.success(res.result || 'Biaya administrasi berhasil disimpan.');
+      if (typeof res.fee !== 'undefined') {
+        $('#badge-admin-fee').text('Rp ' + parseInt(res.fee, 10).toLocaleString('id-ID'));
+      }
+    }
+  }, 'json').fail(function() {
+    $btn.prop('disabled', false).html('<i class="feather icon-check-circle mr-1"></i> Simpan Biaya Administrasi');
+    toastr.error('Gagal menyimpan biaya administrasi.');
   });
 });
 </script>

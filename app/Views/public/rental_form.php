@@ -1,3 +1,6 @@
+<?php
+$admin_fee = $admin_fee ?? get_rental_admin_fee(2);
+?>
 <!DOCTYPE html>
 <html lang="id">
 <head>
@@ -1053,7 +1056,7 @@ body { -webkit-font-smoothing: antialiased; }
       </div>
       <div class="price-row">
         <span>Biaya Admin</span>
-        <span style="color:rgba(255,255,255,.9);font-weight:600;">Rp 7.000</span>
+        <span style="color:rgba(255,255,255,.9);font-weight:600;">Rp <?= number_format($admin_fee, 0, ',', '.') ?></span>
       </div>
       <div class="price-row" id="shipping-row" style="display:none;">
         <span>Ongkir</span>
@@ -1166,7 +1169,7 @@ body { -webkit-font-smoothing: antialiased; }
             <span id="ss-price-per-day">—</span>
           </div>
           <div style="display:flex;justify-content:space-between;font-size:12px;color:#555;margin-bottom:6px;">
-            <span>Biaya Admin</span><span>Rp 7.000</span>
+            <span>Biaya Admin</span><span>Rp <?= number_format($admin_fee, 0, ',', '.') ?></span>
           </div>
           <div id="ss-shipping-row" style="display:none;justify-content:space-between;font-size:12px;color:#555;margin-bottom:6px;">
             <span>Ongkir</span><span id="ss-shipping">—</span>
@@ -1383,7 +1386,7 @@ function selectJaminanScheme(scheme) {
 function updatePriceDisplays() {
   const subtotal  = dailyPrice * durationDays;
   const accTotal  = getAccessoriesTotal();
-  const adminFee  = 7000;
+  const adminFee  = <?= (int)$admin_fee ?>;
   const deposit   = currentDeposit;
   const total     = subtotal + shippingCost + accTotal + adminFee + deposit;
   document.getElementById('total_price').value = total;
@@ -1964,7 +1967,7 @@ function submitForm() {
   formData.append('dom_address_detail',   document.getElementById('dom_address_detail')?.value || '');
   formData.append('accessories_json',   document.getElementById('accessories_json')?.value || '[]');
   formData.append('jaminan_types_json',   document.getElementById('jaminan_types_json')?.value || '[]');
-  formData.append('biaya_administrasi',   '7000');
+  formData.append('biaya_administrasi',   '<?= (int)$admin_fee ?>');
   formData.append('skema_jaminan',        currentScheme);
   formData.append('deposit_uang',         document.getElementById('deposit_uang')?.value || currentDeposit);
   formData.append('rental_type',          document.getElementById('rental_type')?.value || 'pribadi');
@@ -2047,7 +2050,7 @@ function submitForm() {
         '⏱️ Durasi: ' + durationDays + ' hari',
         '━━━━━━━━━━━━━━━━━━━',
         '💰 Sewa (' + durationDays + ' hari x ' + formatRp(dailyPrice) + '/hari): ' + formatRp(subtotal),
-        '🏷️ Biaya Admin: Rp 7.000',
+        '🏷️ Biaya Admin: ' + formatRp(adminFee),
         (shippingCost > 0 ? '🚚 Ongkir: ' + formatRp(shippingCost) : ''),
         (accTotal > 0 ? '🖱️ Aksesoris: ' + selectedAccessories.map(a => a.nama).join(', ') + ' (' + formatRp(accTotal) + ')' : ''),
         '🔒 Deposit: Rp 700.000',

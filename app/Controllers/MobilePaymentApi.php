@@ -50,7 +50,7 @@ class MobilePaymentApi extends BaseController
             }
         } else {
             // Fallback: hitung manual jika invoice belum ada
-            $adminFee = 7000;
+            $adminFee = get_rental_admin_fee($rental['company_id'] ?? null);
             $totalAmount = ((float)($rental['harga_harian'] ?? 0) * (int)($rental['total_laptop'] ?? 1) * (int)($rental['lama_sewa'] ?? 1)) + $biayaKirim + $adminFee;
         }
 

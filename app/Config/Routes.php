@@ -456,6 +456,8 @@ $routes->match(['get', 'post', 'delete'], 'erp/rentplan/delete_rent_plan', 'Rent
 $routes->get('erp/rentplan/read_rent_plan', 'RentPlan::read_rent_plan', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
 $routes->post('erp/add_agreement', 'RentalAgreement::add_agreement', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
 $routes->post('erp/update_agreement', 'RentalAgreement::update_agreement', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->post('erp/update_admin_fee', 'RentalAgreement::update_admin_fee', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->post('erp/agreement/update-admin-fee', 'RentalAgreement::update_admin_fee', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
 $routes->get('erp/all-agreement/', 'RentalAgreement::rental_agreement_all', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
 // staff
 $routes->get('erp/staff-list/', 'Employees::index', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);

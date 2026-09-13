@@ -1,6 +1,6 @@
 <?php
-$biayaAdmin = $biayaAdmin ?? 7000;
-if (isset($totalPrice) && ($totalPrice % 10000 === 7000 || $totalPrice % 1000 === 700)) {
+$biayaAdmin = $biayaAdmin ?? get_rental_admin_fee($rental['company_id'] ?? null);
+if (isset($totalPrice) && $biayaAdmin > 0 && ($totalPrice % 10000 === $biayaAdmin || $totalPrice % 10000 === 7000)) {
     $totalPrice -= $biayaAdmin;
 }
 

@@ -62,6 +62,7 @@ class RentalAgreement extends BaseController
 		$data['title'] = lang('Dashboard.header_agreement') . ' | ' . $xin_system['application_name'];
 		$data['path_url'] = 'agreement';
 		$data['breadcrumbs'] = lang('Dashboard.header_agreement');
+		$data['rental_admin_fee'] = get_rental_admin_fee();
 
 		$data['subview'] = view('erp/rentalagreement/rental_agreement', $data);
 		return view('erp/layout/layout_main', $data); //page load
@@ -294,6 +295,78 @@ class RentalAgreement extends BaseController
 		} catch (\Throwable $e) {
 			$Return['error'] = 'Server error: ' . $e->getMessage();
 		}
+		return $this->response->setJSON($Return);
+	}
+
+	// Update Biaya Administrasi Rental Dinamis [ID #5096]
+	public function update_admin_fee()
+	{
+		$Return = ['result' => '', 'error' => '', 'csrf_hash' => csrf_hash()];
+		try {
+			$session  = \Config\Services::session();
+			$usession = $session->get('sup_username');
+			if (!$session->has('sup_username')) {
+				$Return['error'] = lang('Main.xin_error_not_logged_in');
+				return $this->response->setJSON($Return);
+			}
+
+			$UsersModel = new UsersModel();
+			$user_info  = $UsersModel->where('user_id', $usession['sup_user_id'])->first();
+			$company_id = ($user_info['user_type'] == 'staff') ? (int)$user_info['company_id'] : (int)$usession['sup_user_id'];
+
+			// Cek hak akses
+			if (!in_array('policy3', staff_role_resource()) && $user_info['user_type'] !== 'company') {
+				$Return['error'] = 'Anda tidak memiliki hak akses untuk mengubah biaya administrasi.';
+				return $this->response->setJSON($Return);
+			}
+
+			$raw_fee = $this->request->getPost('rental_admin_fee');
+			$fee = (int)preg_replace('/\D/', '', (string)$raw_fee);
+
+			if ($fee < 0) {
+				$Return['error'] = 'Nominal biaya administrasi tidak valid.';
+				return $this->response->setJSON($Return);
+			}
+
+			$db = \Config\Database::connect();
+			// Update ci_erp_company_settings
+			$exist = $db->table('ci_erp_company_settings')->where('company_id', $company_id)->get()->getRowArray();
+			if ($exist) {
+				$db->table('ci_erp_company_settings')->where('company_id', $company_id)->update([
+					'rental_admin_fee' => $fee,
+					'updated_at'       => date('d-m-Y H:i:s')
+				]);
+			} else {
+				$db->table('ci_erp_company_settings')->where('setting_id', 1)->update([
+					'rental_admin_fee' => $fee,
+					'updated_at'       => date('d-m-Y H:i:s')
+				]);
+			}
+
+			// Sinkronkan ke bot/bot_config.json jika file ada
+			$possibleBotPaths = [
+				FCPATH . '../../bot/bot_config.json',
+				ROOTPATH . '../bot/bot_config.json',
+				ROOTPATH . 'bot/bot_config.json',
+				FCPATH . 'bot/bot_config.json',
+			];
+			foreach ($possibleBotPaths as $botConfigPath) {
+				if (file_exists($botConfigPath) && is_writable($botConfigPath)) {
+					$cfg = json_decode(file_get_contents($botConfigPath), true) ?: [];
+					$cfg['rental_admin_fee'] = $fee;
+					file_put_contents($botConfigPath, json_encode($cfg, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES));
+					break;
+				}
+			}
+
+			$Return['csrf_hash'] = csrf_hash();
+			$Return['fee']       = $fee;
+			$Return['result']    = 'Biaya administrasi berhasil disimpan menjadi Rp ' . number_format($fee, 0, ',', '.');
+		} catch (\Throwable $e) {
+			$Return['csrf_hash'] = csrf_hash();
+			$Return['error']     = 'Server error: ' . $e->getMessage();
+		}
+
 		return $this->response->setJSON($Return);
 	}
 }
