@@ -620,33 +620,68 @@ body { -webkit-font-smoothing: antialiased; }
    ============================================================ */
 body { max-width: none !important; padding-bottom: 40px; }
 
-/* === Flat Header (no gradient) === */
+/* === Flat Header (no gradient, no floating icon) === */
 .header {
   background: #6C3CE1 !important;
-  padding: 20px 24px !important;
+  background-image: none !important;
+  padding: 0 !important;
   text-align: left !important;
-  display: flex !important;
-  align-items: center !important;
-  gap: 14px !important;
-  overflow: visible;
+  display: block !important;
+  overflow: visible !important;
+  position: static !important;
 }
 .header::before, .header::after { display: none !important; }
+.header-inner {
+  max-width: 1120px;
+  margin: 0 auto;
+  padding: 16px 24px;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
 .header-icon {
-  width: 42px !important; height: 42px !important;
-  background: rgba(255,255,255,.15) !important;
+  width: 40px !important; height: 40px !important;
+  background: rgba(255,255,255,.2) !important;
   border-radius: 10px !important;
-  font-size: 0 !important; /* hide emoji fallback */
+  font-size: 0 !important;
   display: flex !important;
   align-items: center !important;
   justify-content: center !important;
-  flex-shrink: 0;
+  flex-shrink: 0 !important;
+  margin: 0 !important;  /* KEY FIX: remove old margin:0 auto 12px */
 }
-.header h1 {
+.header-text { flex: 1; min-width: 0; }
+.header h1, .header-text h1 {
   font-size: 17px !important;
   font-weight: 700 !important;
+  color: #fff !important;
   letter-spacing: -.2px !important;
+  margin: 0 !important;
 }
-.header p { font-size: 12px !important; margin-top: 2px !important; }
+.header p, .header-text p {
+  font-size: 12px !important;
+  color: rgba(255,255,255,.75) !important;
+  margin: 2px 0 0 !important;
+}
+.header-badge {
+  display: none;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 2px;
+  flex-shrink: 0;
+}
+.header-badge-name {
+  font-size: 13px; font-weight: 700;
+  color: rgba(255,255,255,.9);
+}
+.header-badge-url {
+  font-size: 11px;
+  color: rgba(255,255,255,.5);
+}
+@media (min-width: 768px) {
+  .header-badge { display: flex; }
+  .header-inner { padding: 18px 28px; }
+}
 
 /* === Steps bar — visible on mobile only === */
 .steps {
@@ -785,12 +820,18 @@ input, select, textarea { border-radius: 8px !important; }
 <div id="main-form">
   <!-- Header -->
   <div class="header">
-    <div class="header-icon">
-      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="3" width="20" height="14" rx="2"/><path d="M8 21h8M12 17v4"/></svg>
-    </div>
-    <div>
-      <h1>Form Sewa Laptop</h1>
-      <p>Istana Komputer Laptop Rental &bull; Jakarta Timur</p>
+    <div class="header-inner">
+      <div class="header-icon">
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="3" width="20" height="14" rx="2"/><path d="M8 21h8M12 17v4"/></svg>
+      </div>
+      <div class="header-text">
+        <h1>Form Sewa Laptop</h1>
+        <p>Istana Komputer Laptop Rental &bull; Jakarta Timur</p>
+      </div>
+      <div class="header-badge">
+        <span class="header-badge-name">Istana Komputer</span>
+        <span class="header-badge-url">istanakomputer.com</span>
+      </div>
     </div>
   </div>
 
