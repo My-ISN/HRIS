@@ -779,11 +779,13 @@ $routes->get('erp/my-invoice-payments-list/', 'RentalController::client_invoice_
 $routes->get('erp/my-invoices-calendar/', 'Invoices::client_invoice_calendar', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
 // staff attendance
 
-$routes->get('erp/attendance_list', 'Erp\Timesheet::attendance_list', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
-$routes->get('erp/attendance/attendance_list', 'Erp\Timesheet::attendance_list', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
-$routes->get('erp/timesheet/attendance_list', 'Erp\Timesheet::attendance_list', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
-$routes->get('erp/timesheet/update_attendance_list', 'Erp\Timesheet::update_attendance_list', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
-$routes->post('erp/timesheet/update_attendance_list', 'Erp\Timesheet::update_attendance_list', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->get('erp/attendance_list', 'Timesheet::attendance_list', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->get('erp/attendance/attendance_list', 'Timesheet::attendance_list', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->get('erp/timesheet/attendance_list', 'Timesheet::attendance_list', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->get('erp/timesheet/update_attendance_list', 'Timesheet::update_attendance_list', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->post('erp/timesheet/update_attendance_list', 'Timesheet::update_attendance_list', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->get('erp/timesheet/overtime_request_list', 'Timesheet::overtime_request_list', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->post('erp/timesheet/overtime_request_list', 'Timesheet::overtime_request_list', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
 
 
 $routes->get('erp/timesheet-dashboard/', 'Timesheet::timesheet_dashboard', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);

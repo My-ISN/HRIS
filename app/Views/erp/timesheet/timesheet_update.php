@@ -231,7 +231,7 @@ $(document).ready(function(){
                       <?= lang('Dashboard.dashboard_employee'); ?>
                     </label>
                     <select class="form-control" name="employee_id" id="employee_id" data-plugin="select_hrm" data-placeholder="<?= lang('Dashboard.dashboard_employee'); ?>">
-                      <option value="" selected><?= lang('Main.xin_all_employees'); ?></option>
+                      <option value="all" selected><?= lang('Main.xin_all_employees'); ?></option>
                       <?php foreach ($staff_info as $staff) { ?>
                         <option value="<?= $staff['user_id'] ?>">
                           <?= $staff['first_name'] . ' ' . $staff['last_name'] ?>

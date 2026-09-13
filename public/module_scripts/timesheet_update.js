@@ -4,7 +4,7 @@ $(document).ready(function() {
 	var initial_url = main_url + "timesheet/update_attendance_list";
 	var init_params = [];
 	if (initial_date) init_params.push('date=' + encodeURIComponent(initial_date));
-	if (initial_user) init_params.push('user=' + encodeURIComponent(initial_user));
+	if (initial_user && initial_user !== 'all') init_params.push('user=' + encodeURIComponent(initial_user));
 	if (init_params.length) initial_url += '?' + init_params.join('&');
 
 	var xin_table = $('#xin_table').dataTable({
@@ -43,7 +43,7 @@ $(document).ready(function() {
 		var attendance_date = $('#attendance_date').val() || '';
 		var params = [];
 		if (attendance_date) params.push('date=' + encodeURIComponent(attendance_date));
-		if (user) params.push('user=' + encodeURIComponent(user));
+		if (user && user !== 'all') params.push('user=' + encodeURIComponent(user));
 		var target_url = main_url + "timesheet/update_attendance_list" + (params.length ? '?' + params.join('&') : '');
 
 		if ($.fn.dataTable && $.fn.dataTable.isDataTable('#xin_table')) {

@@ -901,7 +901,7 @@ class Timesheet extends BaseController
 		if ($user_info['user_type'] == 'staff' && !in_array('all_employee_monthly_report', staff_role_resource())) {
 			$builder = $TimesheetModel->where('employee_id', $usession['sup_user_id']);
 		} else {
-			if (!empty($staff_param)) {
+			if (!empty($staff_param) && $staff_param !== 'all') {
 				$builder = $TimesheetModel->where('employee_id', $staff_param);
 			} else {
 				if ($user_info['user_type'] == 'super_user') {
