@@ -874,15 +874,15 @@ input, select, textarea { border-radius: 8px !important; }
         <div class="sidebar-step-item" id="sbar-step-2" onclick="goToStep(2)">
           <div class="sidebar-step-num">2</div>
           <div>
-            <div class="sidebar-step-label">Durasi &amp; Pengiriman</div>
-            <div class="sidebar-step-sub">Tanggal &amp; metode kirim</div>
+            <div class="sidebar-step-label">Durasi Sewa</div>
+            <div class="sidebar-step-sub">Tanggal mulai &amp; lama sewa</div>
           </div>
         </div>
         <div class="sidebar-step-item" id="sbar-step-3" onclick="goToStep(3)">
           <div class="sidebar-step-num">3</div>
           <div>
-            <div class="sidebar-step-label">Data Diri &amp; Jaminan</div>
-            <div class="sidebar-step-sub">Identitas &amp; dokumen</div>
+            <div class="sidebar-step-label">Data Diri &amp; Pengiriman</div>
+            <div class="sidebar-step-sub">Domisili, identitas &amp; ongkir</div>
           </div>
         </div>
         <div class="sidebar-step-item" id="sbar-step-4" onclick="goToStep(4)">
@@ -1083,74 +1083,6 @@ input, select, textarea { border-radius: 8px !important; }
         </div>
         <input type="hidden" id="duration_val" name="duration">
         <input type="hidden" id="end_date" name="end_date">
-      </div>
-
-      <!-- Pengiriman — Dinamis dari Alamat Domisili -->
-      <?php
-        $defaultAntar = 25000;
-        $defaultJemput = 55000;
-        $defaultTierName = '1 - 20 km';
-        if (!empty($shipping_costs)) {
-          $firstSc = $shipping_costs[0];
-          $defaultAntar = (int)($firstSc['field_one'] ?? 25000);
-          $defaultJemput = (int)($firstSc['field_two'] ?? 55000);
-          $defaultTierName = esc($firstSc['category_name'] ?? '1 - 20 km');
-        }
-      ?>
-      <div class="card">
-        <div class="card-title"><span>🚚</span> Pengiriman</div>
-
-        <!-- Info Asal & Jarak Dinamis -->
-        <div style="background: var(--bg); border: 1.5px dashed var(--border); border-radius: 12px; padding: 12px 14px; margin-bottom: 14px;">
-          <div style="display:flex;align-items:flex-start;justify-content:space-between;gap:10px;flex-wrap:wrap;">
-            <div style="display:flex;align-items:flex-start;gap:8px;">
-              <span style="font-size:16px;line-height:1.2;">📍</span>
-              <div style="font-size:12px;color:var(--muted);line-height:1.4;">
-                <strong style="color:var(--text);">Asal Pengiriman:</strong> Kantor Istana Komputer<br>
-                <span>Jl. Bukit No 29 B, Kp. Makasar, Jaktim, DKI Jakarta</span>
-              </div>
-            </div>
-            <button type="button" onclick="detectUserGps(event)" id="btn-detect-gps" style="background:#fff;border:1.5px solid var(--primary);color:var(--primary);font-size:11px;font-weight:700;padding:6px 10px;border-radius:8px;cursor:pointer;display:inline-flex;align-items:center;gap:4px;white-space:nowrap;transition:all .2s;flex-shrink:0;">
-              <span>🎯 Deteksi Lokasi GPS</span>
-            </button>
-          </div>
-          <div id="shipping-dist-badge" style="margin-top:8px;padding-top:8px;border-top:1px dashed var(--border);font-size:12px;color:var(--muted);display:flex;align-items:center;gap:6px;">
-            <span>💡 Biaya pengiriman dihitung otomatis berdasarkan jarak alamat domisili ke kantor kami.</span>
-          </div>
-        </div>
-
-        <div class="radio-group" id="shipping-radio-group">
-          <!-- 1. Ambil di Toko -->
-          <div class="radio-item selected" id="shipping-opt-pickup" onclick="selectShippingMode('pickup')">
-            <div class="radio-dot"></div>
-            <div style="flex:1;">
-              <div class="radio-label">Ambil di Toko (Self Pick-up)</div>
-              <div class="radio-desc" style="color:#28a745;font-weight:700;">Gratis <span style="font-size:11px;font-weight:normal;color:var(--muted);">(Ambil langsung di kantor Iskom)</span></div>
-            </div>
-          </div>
-
-          <!-- 2. Antar Saja -->
-          <div class="radio-item" id="shipping-opt-antar" onclick="selectShippingMode('antar')">
-            <div class="radio-dot"></div>
-            <div style="flex:1;">
-              <div class="radio-label">Antar Saja ke Alamat Domisili <span id="tier-antar-val" style="font-size:11px;font-weight:normal;color:var(--muted);">(<?= $defaultTierName ?>)</span></div>
-              <div class="radio-desc" id="price-antar-val">Rp <?= number_format($defaultAntar, 0, ',', '.') ?></div>
-            </div>
-          </div>
-
-          <!-- 3. Antar & Jemput -->
-          <div class="radio-item" id="shipping-opt-jemput" onclick="selectShippingMode('jemput')">
-            <div class="radio-dot"></div>
-            <div style="flex:1;">
-              <div class="radio-label">Antar & Jemput ke Alamat Domisili <span id="tier-jemput-val" style="font-size:11px;font-weight:normal;color:var(--muted);">(<?= $defaultTierName ?>)</span></div>
-              <div class="radio-desc" id="price-jemput-val">Rp <?= number_format($defaultJemput, 0, ',', '.') ?></div>
-            </div>
-          </div>
-        </div>
-
-        <input type="hidden" id="shipping_cost" name="shipping_cost" value="0">
-        <input type="hidden" id="shipping_type" name="shipping_type" value="Ambil di Toko">
-        <input type="hidden" id="shipping_distance_km" name="shipping_distance_km" value="">
       </div>
 
       <!-- Wizard Nav Step 2 -->
@@ -1372,6 +1304,75 @@ input, select, textarea { border-radius: 8px !important; }
         <input type="hidden" id="dom_district_name" name="dom_district_name">
         <input type="hidden" id="dom_village_name" name="dom_village_name">
         <input type="hidden" id="address" name="address">
+      </div>
+
+      <!-- Pengiriman — muncul setelah domisili agar harga dinamis terhitung dulu -->
+      <?php
+        $defaultAntar = 25000;
+        $defaultJemput = 55000;
+        $defaultTierName = '1 - 20 km';
+        if (!empty($shipping_costs)) {
+          $firstSc = $shipping_costs[0];
+          $defaultAntar = (int)($firstSc['field_one'] ?? 25000);
+          $defaultJemput = (int)($firstSc['field_two'] ?? 55000);
+          $defaultTierName = esc($firstSc['category_name'] ?? '1 - 20 km');
+        }
+      ?>
+      <div class="card">
+        <div class="card-title">Metode Pengiriman</div>
+
+        <!-- Info Asal & Jarak Dinamis -->
+        <div style="background: #f5f4fb; border: 1.5px dashed var(--border); border-radius: 10px; padding: 12px 14px; margin-bottom: 14px;">
+          <div style="display:flex;align-items:flex-start;justify-content:space-between;gap:10px;flex-wrap:wrap;">
+            <div style="display:flex;align-items:flex-start;gap:8px;">
+              <div style="width:28px;height:28px;background:var(--primary-light);border-radius:6px;display:flex;align-items:center;justify-content:center;flex-shrink:0;">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="var(--primary)" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></svg>
+              </div>
+              <div style="font-size:12px;color:var(--muted);line-height:1.5;">
+                <strong style="color:var(--text);display:block;margin-bottom:1px;">Asal Pengiriman</strong>
+                Kantor Istana Komputer &mdash; Jl. Bukit No 29 B, Kp. Makasar, Jaktim
+              </div>
+            </div>
+            <button type="button" onclick="detectUserGps(event)" id="btn-detect-gps" style="background:#fff;border:1.5px solid var(--primary);color:var(--primary);font-size:11px;font-weight:700;padding:6px 12px;border-radius:8px;cursor:pointer;display:inline-flex;align-items:center;gap:5px;white-space:nowrap;transition:all .15s;flex-shrink:0;">
+              <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="3"/><line x1="12" y1="2" x2="12" y2="5"/><line x1="12" y1="19" x2="12" y2="22"/><line x1="2" y1="12" x2="5" y2="12"/><line x1="19" y1="12" x2="22" y2="12"/></svg>
+              Deteksi GPS
+            </button>
+          </div>
+          <div id="shipping-dist-badge" style="margin-top:8px;padding-top:8px;border-top:1px solid var(--border);font-size:11.5px;color:var(--muted);">
+            Biaya pengiriman dihitung otomatis sesuai jarak alamat domisili ke kantor kami.
+          </div>
+        </div>
+
+        <div class="radio-group" id="shipping-radio-group">
+          <!-- 1. Ambil di Toko -->
+          <div class="radio-item selected" id="shipping-opt-pickup" onclick="selectShippingMode('pickup')">
+            <div class="radio-dot"></div>
+            <div style="flex:1;">
+              <div class="radio-label">Ambil di Toko (Self Pick-up)</div>
+              <div class="radio-desc" style="color:#22c55e;font-weight:700;">Gratis <span style="font-size:11px;font-weight:normal;color:var(--muted);">&mdash; Ambil langsung di kantor Iskom</span></div>
+            </div>
+          </div>
+          <!-- 2. Antar Saja -->
+          <div class="radio-item" id="shipping-opt-antar" onclick="selectShippingMode('antar')">
+            <div class="radio-dot"></div>
+            <div style="flex:1;">
+              <div class="radio-label">Antar Saja ke Alamat Domisili <span id="tier-antar-val" style="font-size:11px;font-weight:normal;color:var(--muted);">(&mdash;)</span></div>
+              <div class="radio-desc" id="price-antar-val" style="color:var(--primary);font-weight:700;">Rp <?= number_format($defaultAntar, 0, ',', '.') ?></div>
+            </div>
+          </div>
+          <!-- 3. Antar & Jemput -->
+          <div class="radio-item" id="shipping-opt-jemput" onclick="selectShippingMode('jemput')">
+            <div class="radio-dot"></div>
+            <div style="flex:1;">
+              <div class="radio-label">Antar &amp; Jemput ke Alamat Domisili <span id="tier-jemput-val" style="font-size:11px;font-weight:normal;color:var(--muted);">(&mdash;)</span></div>
+              <div class="radio-desc" id="price-jemput-val" style="color:var(--primary);font-weight:700;">Rp <?= number_format($defaultJemput, 0, ',', '.') ?></div>
+            </div>
+          </div>
+        </div>
+
+        <input type="hidden" id="shipping_cost" name="shipping_cost" value="0">
+        <input type="hidden" id="shipping_type" name="shipping_type" value="Ambil di Toko">
+        <input type="hidden" id="shipping_distance_km" name="shipping_distance_km" value="">
       </div>
 
       <!-- Data Diri Pemesan -->
