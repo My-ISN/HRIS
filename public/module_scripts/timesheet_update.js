@@ -68,10 +68,14 @@ $(document).ready(function() {
 					$('input[name="csrf_token"]').val(JSON.csrf_hash);
 					Ladda.stopAll();
 				} else {
-					$('.delete-modal').modal('toggle');
-					xin_table.api().ajax.reload(function(){ 
-						toastr.success(JSON.result);
-					}, true);	
+					$('.delete-modal').modal('hide');
+					$('.modal-backdrop').remove();
+					$('body').removeClass('modal-open');
+					if ($.fn.dataTable && $.fn.dataTable.isDataTable('#xin_table')) {
+						$('#xin_table').DataTable().ajax.reload(function(){ 
+							toastr.success(JSON.result);
+						}, false);
+					}
 					$('input[name="csrf_token"]').val(JSON.csrf_hash);	
 					Ladda.stopAll();					
 				}

@@ -173,35 +173,16 @@ $staff_info = $UsersModel->where('company_id', $company_id)
 						$('.save').prop('disabled', false);
 						Ladda.stopAll();
 					} else {
-						$('.view-modal-data').modal('toggle');
-							var xin_table = $('#xin_table').dataTable({
-								"bDestroy": true,
-								"ajax": {
-									url : "<?php echo site_url("erp/timesheet/attendance_list") ?>",
-									type : 'GET'
-								},
-								"language": {
-									"lengthMenu": dt_lengthMenu,
-									"zeroRecords": dt_zeroRecords,
-									"info": dt_info,
-									"infoEmpty": dt_infoEmpty,
-									"infoFiltered": dt_infoFiltered,
-									"search": dt_search,
-									"paginate": {
-										"first": dt_first,
-										"previous": dt_previous,
-										"next": dt_next,
-										"last": dt_last
-									},
-								},
-								"fnDrawCallback": function(settings){
-								$('[data-toggle="tooltip"]').tooltip();          
-								}
-							});
-							xin_table.api().ajax.reload(function(){ 
+						$('.view-modal-data').modal('hide');
+						$('.modal-backdrop').remove();
+						$('body').removeClass('modal-open');
+						if ($.fn.dataTable && $.fn.dataTable.isDataTable('#xin_table')) {
+							$('#xin_table').DataTable().ajax.reload(function(){ 
 								toastr.success(JSON.result);
-							}, true);
-							$('input[name="csrf_token"]').val(JSON.csrf_hash);
+							}, false);
+						}
+						$('input[name="csrf_token"]').val(JSON.csrf_hash);
+						$('.save').prop('disabled', false);
 						Ladda.stopAll();
 					}
 				}
@@ -381,35 +362,16 @@ $(document).ready(function(){
 					$('.save').prop('disabled', false);
 					Ladda.stopAll();
 				} else {
-					$('.edit-modal-data').modal('toggle');
-					var xin_table2 = $('#xin_table').dataTable({
-							"bDestroy": true,
-							"ajax": {
-								url : "<?php echo site_url("erp/timesheet/attendance_list") ?>",
-								type : 'GET'
-							},
-							"language": {
-								"lengthMenu": dt_lengthMenu,
-								"zeroRecords": dt_zeroRecords,
-								"info": dt_info,
-								"infoEmpty": dt_infoEmpty,
-								"infoFiltered": dt_infoFiltered,
-								"search": dt_search,
-								"paginate": {
-									"first": dt_first,
-									"previous": dt_previous,
-									"next": dt_next,
-									"last": dt_last
-								},
-							},
-							"fnDrawCallback": function(settings){
-							$('[data-toggle="tooltip"]').tooltip();          
-							}
-						});
-						xin_table2.api().ajax.reload(function(){ 
-						toastr.success(JSON.result);
-					}, true);
+					$('.edit-modal-data').modal('hide');
+					$('.modal-backdrop').remove();
+					$('body').removeClass('modal-open');
+					if ($.fn.dataTable && $.fn.dataTable.isDataTable('#xin_table')) {
+						$('#xin_table').DataTable().ajax.reload(function(){ 
+							toastr.success(JSON.result);
+						}, false);
+					}
 					$('input[name="csrf_token"]').val(JSON.csrf_hash);
+					$('.save').prop('disabled', false);
 					Ladda.stopAll();
 				}
 			}
