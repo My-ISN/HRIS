@@ -839,12 +839,12 @@ input, select, textarea { border-radius: 8px !important; }
   <div class="steps">
     <div class="step active" id="step-ind-1" onclick="goToStep(1)">
       <div class="step-num">1</div>
-      <span>Laptop</span>
+      <span>Paket Sewa</span>
     </div>
     <div class="step-line" id="step-line-1"></div>
     <div class="step" id="step-ind-2" onclick="goToStep(2)">
       <div class="step-num">2</div>
-      <span>Durasi</span>
+      <span>Pengiriman</span>
     </div>
     <div class="step-line" id="step-line-2"></div>
     <div class="step" id="step-ind-3" onclick="goToStep(3)">
@@ -867,29 +867,29 @@ input, select, textarea { border-radius: 8px !important; }
         <div class="sidebar-step-item active" id="sbar-step-1" onclick="goToStep(1)">
           <div class="sidebar-step-num">1</div>
           <div>
-            <div class="sidebar-step-label">Unit Laptop</div>
-            <div class="sidebar-step-sub">Pilih unit &amp; aksesoris</div>
+            <div class="sidebar-step-label">Paket Sewa</div>
+            <div class="sidebar-step-sub">Unit laptop, aksesoris &amp; durasi</div>
           </div>
         </div>
         <div class="sidebar-step-item" id="sbar-step-2" onclick="goToStep(2)">
           <div class="sidebar-step-num">2</div>
           <div>
-            <div class="sidebar-step-label">Durasi Sewa</div>
-            <div class="sidebar-step-sub">Tanggal mulai &amp; lama sewa</div>
+            <div class="sidebar-step-label">Alamat &amp; Pengiriman</div>
+            <div class="sidebar-step-sub">Domisili, kurir &amp; tarif ongkir</div>
           </div>
         </div>
         <div class="sidebar-step-item" id="sbar-step-3" onclick="goToStep(3)">
           <div class="sidebar-step-num">3</div>
           <div>
-            <div class="sidebar-step-label">Data Diri &amp; Pengiriman</div>
-            <div class="sidebar-step-sub">Domisili, identitas &amp; ongkir</div>
+            <div class="sidebar-step-label">Data Diri &amp; Jaminan</div>
+            <div class="sidebar-step-sub">Identitas, jaminan &amp; rekening</div>
           </div>
         </div>
         <div class="sidebar-step-item" id="sbar-step-4" onclick="goToStep(4)">
           <div class="sidebar-step-num">4</div>
           <div>
             <div class="sidebar-step-label">Konfirmasi &amp; Kirim</div>
-            <div class="sidebar-step-sub">Review pesanan</div>
+            <div class="sidebar-step-sub">Review akhir &amp; kirim pesanan</div>
           </div>
         </div>
       </div>
@@ -1051,157 +1051,109 @@ input, select, textarea { border-radius: 8px !important; }
     </div>
     <?php endif; ?>
 
+    <!-- Card Durasi Sewa (Pindah ke Step 1 agar user langsung pilih durasi & tahu harga) -->
+    <div class="card">
+      <div class="card-title"><span>📅</span> Durasi Sewa</div>
+      <div class="form-group">
+        <label>Tanggal Mulai</label>
+        <input type="date" id="start_date" name="start_date" min="<?= date('Y-m-d') ?>" onchange="calcDuration()">
+      </div>
+      <div class="form-group">
+        <label>Lama Sewa (Hari)</label>
+        <div style="display:flex;align-items:center;gap:10px;">
+          <button type="button" onclick="changeDuration(-1)" style="width:44px;height:44px;border:2px solid var(--border);border-radius:10px;background:#fff;font-size:20px;font-weight:700;cursor:pointer;color:var(--primary);flex-shrink:0;">−</button>
+          <input type="number" id="duration_input" name="duration_input" value="1" min="1" max="365"
+            style="text-align:center;font-size:22px;font-weight:800;color:var(--primary);"
+            oninput="calcDuration()">
+          <button type="button" onclick="changeDuration(1)" style="width:44px;height:44px;border:2px solid var(--border);border-radius:10px;background:#fff;font-size:20px;font-weight:700;cursor:pointer;color:var(--primary);flex-shrink:0;">+</button>
+        </div>
+      </div>
+      <div style="display:flex;align-items:center;justify-content:space-between;padding:12px;background:var(--primary-light);border-radius:12px;margin-top:4px;">
+        <span style="font-size:13px;color:var(--muted);">Selesai Tanggal</span>
+        <span id="end-date-display" style="font-size:15px;font-weight:700;color:var(--primary);">—</span>
+      </div>
+      <input type="hidden" id="duration_val" name="duration">
+      <input type="hidden" id="end_date" name="end_date">
+    </div>
+
     <!-- Wizard Nav Step 1 -->
     <div class="wizard-nav" style="justify-content: flex-end;">
       <button type="button" class="btn-next" onclick="goToStep(2)">
-        Lanjut ke Durasi & Pengiriman ➜
+        Lanjut ke Alamat &amp; Pengiriman ➜
       </button>
     </div>
   </div><!-- /section-1 -->
 
-    <!-- Step 2: Durasi & Pengiriman -->
-    <div id="section-2" class="step-pane" style="display:none;">
-      <div class="card">
-        <div class="card-title"><span>📅</span> Durasi Sewa</div>
+  <!-- Step 2: Alamat & Pengiriman -->
+  <div id="section-2" class="step-pane" style="display:none;">
+
+    <!-- Alamat KTP -->
+    <div class="card">
+      <div class="card-title"><span>🪪</span> Alamat KTP</div>
+      <div class="addr-grid">
         <div class="form-group">
-          <label>Tanggal Mulai</label>
-          <input type="date" id="start_date" name="start_date" min="<?= date('Y-m-d') ?>" onchange="calcDuration()">
-        </div>
-        <div class="form-group">
-          <label>Lama Sewa (Hari)</label>
-          <div style="display:flex;align-items:center;gap:10px;">
-            <button type="button" onclick="changeDuration(-1)" style="width:44px;height:44px;border:2px solid var(--border);border-radius:10px;background:#fff;font-size:20px;font-weight:700;cursor:pointer;color:var(--primary);flex-shrink:0;">−</button>
-            <input type="number" id="duration_input" name="duration_input" value="1" min="1" max="365"
-              style="text-align:center;font-size:22px;font-weight:800;color:var(--primary);"
-              oninput="calcDuration()">
-            <button type="button" onclick="changeDuration(1)" style="width:44px;height:44px;border:2px solid var(--border);border-radius:10px;background:#fff;font-size:20px;font-weight:700;cursor:pointer;color:var(--primary);flex-shrink:0;">+</button>
+          <label>Provinsi <span style="color:#FF6B35;">*</span></label>
+          <div class="custom-select-wrap">
+            <select id="ktp_province" name="ktp_province" class="custom-select">
+              <option value="">Pilih Provinsi</option>
+            </select>
+            <span class="select-arrow">▾</span>
           </div>
         </div>
-        <div style="display:flex;align-items:center;justify-content:space-between;padding:12px;background:var(--primary-light);border-radius:12px;margin-top:4px;">
-          <span style="font-size:13px;color:var(--muted);">Selesai Tanggal</span>
-          <span id="end-date-display" style="font-size:15px;font-weight:700;color:var(--primary);">—</span>
+        <div class="form-group">
+          <label>Kabupaten <span style="color:#FF6B35;">*</span></label>
+          <div class="custom-select-wrap">
+            <select id="ktp_regency" name="ktp_regency" class="custom-select" disabled>
+              <option value="">Pilih Kabupaten</option>
+            </select>
+            <span class="select-arrow">▾</span>
+          </div>
         </div>
-        <input type="hidden" id="duration_val" name="duration">
-        <input type="hidden" id="end_date" name="end_date">
+        <div class="form-group">
+          <label>Kecamatan <span style="color:#FF6B35;">*</span></label>
+          <div class="custom-select-wrap">
+            <select id="ktp_district" name="ktp_district" class="custom-select" disabled>
+              <option value="">Pilih Kecamatan</option>
+            </select>
+            <span class="select-arrow">▾</span>
+          </div>
+        </div>
+        <div class="form-group">
+          <label>Desa <span style="color:#FF6B35;">*</span></label>
+          <div class="custom-select-wrap">
+            <select id="ktp_village" name="ktp_village" class="custom-select" disabled>
+              <option value="">Pilih Desa</option>
+            </select>
+            <span class="select-arrow">▾</span>
+          </div>
+        </div>
       </div>
-
-      <!-- Wizard Nav Step 2 -->
-      <div class="wizard-nav">
-        <button type="button" class="btn-prev" onclick="goToStep(1)">⬅ Ganti Laptop</button>
-        <button type="button" class="btn-next" onclick="goToStep(3)">Lanjut ke Data Diri ➜</button>
+      <div class="form-group" style="margin-top:4px;">
+        <label>Detail Alamat KTP</label>
+        <textarea id="ktp_address_detail" name="ktp_address_detail" placeholder="Jl., RT/RW, No. Rumah..."></textarea>
       </div>
+      <input type="hidden" id="ktp_province_name" name="ktp_province_name">
+      <input type="hidden" id="ktp_regency_name" name="ktp_regency_name">
+      <input type="hidden" id="ktp_district_name" name="ktp_district_name">
+      <input type="hidden" id="ktp_village_name" name="ktp_village_name">
     </div>
 
-    <!-- Step 3: Data Diri, Alamat & Jaminan -->
-    <div id="section-3" class="step-pane" style="display:none;">
-      <input type="hidden" id="rental_type" name="rental_type" value="pribadi">
-
-      <div class="card" id="card-jaminan">
-        <div class="card-title"><span>🪪</span> Jaminan</div>
-
-        <input type="hidden" name="skema_jaminan" id="skema_jaminan" value="deposit_2dok">
-        <input type="hidden" name="deposit_uang" id="deposit_uang" value="700000">
-
-        <!-- Pilihan 3 Opsi Jaminan -->
-        <label style="font-size:13px;font-weight:700;color:var(--text);margin-bottom:8px;display:block;">
-          Pilih Opsi Jaminan <span style="color:#FF6B35;">*</span>
-        </label>
-        <div class="skema-jaminan-container">
-          <!-- Opsi 1: Deposit Rp 700.000 + 2 Dokumen -->
-          <div class="skema-card selected" id="skema-card-deposit_2dok" onclick="selectJaminanScheme('deposit_2dok')">
-            <div class="skema-radio"></div>
-            <div style="flex:1;">
-              <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;">
-                <span class="skema-title">Deposit Rp 700.000 + 2 Dokumen</span>
-                <span class="skema-badge badge-purple">Standar</span>
-              </div>
-              <div class="skema-desc">Deposit uang Rp 700.000 (dikembalikan) + pilih 2 dokumen jaminan tambahan.</div>
-            </div>
-          </div>
-
-          <!-- Opsi 2: KTP + Deposit Rp 2.500.000 -->
-          <div class="skema-card" id="skema-card-ktp_deposit25" onclick="selectJaminanScheme('ktp_deposit25')">
-            <div class="skema-radio"></div>
-            <div style="flex:1;">
-              <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;">
-                <span class="skema-title">KTP + Uang Deposit Rp 2.500.000</span>
-                <span class="skema-badge badge-blue">Praktis</span>
-              </div>
-              <div class="skema-desc">Hanya foto KTP + deposit uang Rp 2.500.000 (dikembalikan). Bebas dokumen tambahan.</div>
-            </div>
-          </div>
-
-          <!-- Opsi 3: Tanpa Deposit (Rp 0) + 4 Dokumen Asli -->
-          <div class="skema-card" id="skema-card-tanpa_deposit4" onclick="selectJaminanScheme('tanpa_deposit4')">
-            <div class="skema-radio"></div>
-            <div style="flex:1;">
-              <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;">
-                <span class="skema-title">Tanpa Deposit (Rp 0) + 4 Dokumen Asli</span>
-                <span class="skema-badge badge-green">Rp 0 Deposit</span>
-              </div>
-              <div class="skema-desc">Bebas uang deposit (Rp 0). Wajib memilih &amp; menyerahkan 4 dokumen fisik asli sebagai jaminan.</div>
-            </div>
-          </div>
+    <!-- Alamat Domisili -->
+    <div class="card">
+      <div class="card-title"><span>🏠</span> Alamat Domisili Saat Ini</div>
+      <label style="display:flex;align-items:center;gap:12px;padding:12px;background:var(--primary-light);border-radius:12px;cursor:pointer;margin-bottom:12px;border:1.5px solid var(--border);" onclick="toggleSameAddress()">
+        <div id="same_address_box" style="width:22px;height:22px;border:2px solid var(--primary);border-radius:6px;flex-shrink:0;display:flex;align-items:center;justify-content:center;background:#fff;transition:all .2s;">
+          <span id="same_address_check" style="display:none;color:#fff;font-size:13px;font-weight:800;">✓</span>
         </div>
-
-        <!-- Banner Info jika pilih Opsi 2 (KTP + Deposit 2.5jt) -->
-        <div id="ktp-only-notice" style="display:none;background:#EFF6FF;border:1.5px solid #3B82F6;border-radius:12px;padding:12px 14px;margin-bottom:12px;">
-          <div style="display:flex;align-items:center;gap:8px;">
-            <span style="font-size:18px;">✅</span>
-            <div style="font-size:12.5px;color:#1E40AF;font-weight:600;">
-              Tidak perlu dokumen jaminan tambahan! Cukup foto KTP yang Anda lampirkan dan deposit uang Rp 2.500.000 (dikembalikan saat laptop kembali).
-            </div>
-          </div>
-        </div>
-
-        <!-- Jaminan tambahan dropdown multiple (untuk Opsi 1 & Opsi 3) -->
-        <div class="form-group" id="jaminan-tambahan-group">
-          <label id="label-jaminan-header">Pilih Dokumen Jaminan <span id="label-jaminan-count" style="font-weight:600;color:#FF6B35;">wajib pilih 2 dokumen</span></label>
-
-          <!-- Tag chips -->
-          <div id="jaminan-tags" onclick="toggleJaminanDropdown()"
-            style="display:flex;flex-wrap:wrap;gap:6px;min-height:44px;padding:8px 10px;border:1.5px solid var(--border);border-radius:12px;background:#FAFAFA;cursor:pointer;margin-bottom:6px;align-items:center;">
-            <span id="jaminan-placeholder" style="color:#8B8B9E;font-size:14px;">Pilih dokumen jaminan...</span>
-          </div>
-
-          <!-- Dropdown -->
-          <div id="jaminan-dropdown" style="display:none;border:1.5px solid var(--primary);border-radius:12px;background:#fff;overflow:hidden;box-shadow:0 4px 16px rgba(108,60,225,.12);margin-bottom:12px;">
-            <?php
-            $jaminan_list = $rental_type_default === 'pribadi' ? $jaminan_pribadi : array_merge($jaminan_pribadi, $jaminan_perusahaan);
-            foreach ($jaminan_list as $j):
-              $catname = esc($j['category_name']);
-              // Skip deposit dari dropdown
-              if (stripos($j['category_name'], 'deposit') !== false) continue;
-            ?>
-            <div class="jaminan-option" data-value="<?= $catname ?>" onclick="toggleJaminanItem(this, '<?= $catname ?>')"
-              style="padding:12px 15px;cursor:pointer;display:flex;align-items:center;gap:10px;font-size:14px;border-bottom:1px solid var(--border);">
-              <div class="jaminan-check" style="width:18px;height:18px;border:2px solid var(--border);border-radius:5px;flex-shrink:0;display:flex;align-items:center;justify-content:center;"></div>
-              <span><?= $catname ?></span>
-            </div>
-            <?php endforeach; ?>
-            <?php if (empty($jaminan_list)): ?>
-            <div style="padding:12px 15px;color:var(--muted);font-size:13px;">Tidak ada data jaminan</div>
-            <?php endif; ?>
-          </div>
-
-          <input type="hidden" id="jaminan_types_json" name="jaminan_types_json" value="[]">
-          <input type="hidden" id="jaminan_type" name="jaminan_type" value="">
-          <input type="hidden" id="jaminan_detail" name="jaminan_detail" value="">
-        </div>
-
-        <!-- Upload dokumen per jaminan yang dipilih -->
-        <div id="jaminan-uploads-container"></div>
-
-      </div>
-
-      <!-- Alamat KTP -->
-      <div class="card">
-        <div class="card-title"><span>🪪</span> Alamat KTP</div>
+        <input type="checkbox" id="same_address" style="display:none;">
+        <span style="font-size:13px;font-weight:600;color:var(--text);">Sama dengan alamat KTP</span>
+      </label>
+      <div id="domisili-fields">
         <div class="addr-grid">
           <div class="form-group">
             <label>Provinsi <span style="color:#FF6B35;">*</span></label>
             <div class="custom-select-wrap">
-              <select id="ktp_province" name="ktp_province" class="custom-select">
+              <select id="dom_province" name="dom_province" class="custom-select">
                 <option value="">Pilih Provinsi</option>
               </select>
               <span class="select-arrow">▾</span>
@@ -1210,7 +1162,7 @@ input, select, textarea { border-radius: 8px !important; }
           <div class="form-group">
             <label>Kabupaten <span style="color:#FF6B35;">*</span></label>
             <div class="custom-select-wrap">
-              <select id="ktp_regency" name="ktp_regency" class="custom-select" disabled>
+              <select id="dom_regency" name="dom_regency" class="custom-select" disabled>
                 <option value="">Pilih Kabupaten</option>
               </select>
               <span class="select-arrow">▾</span>
@@ -1219,7 +1171,7 @@ input, select, textarea { border-radius: 8px !important; }
           <div class="form-group">
             <label>Kecamatan <span style="color:#FF6B35;">*</span></label>
             <div class="custom-select-wrap">
-              <select id="ktp_district" name="ktp_district" class="custom-select" disabled>
+              <select id="dom_district" name="dom_district" class="custom-select" disabled>
                 <option value="">Pilih Kecamatan</option>
               </select>
               <span class="select-arrow">▾</span>
@@ -1228,7 +1180,7 @@ input, select, textarea { border-radius: 8px !important; }
           <div class="form-group">
             <label>Desa <span style="color:#FF6B35;">*</span></label>
             <div class="custom-select-wrap">
-              <select id="ktp_village" name="ktp_village" class="custom-select" disabled>
+              <select id="dom_village" name="dom_village" class="custom-select" disabled>
                 <option value="">Pilih Desa</option>
               </select>
               <span class="select-arrow">▾</span>
@@ -1236,232 +1188,283 @@ input, select, textarea { border-radius: 8px !important; }
           </div>
         </div>
         <div class="form-group" style="margin-top:4px;">
-          <label>Detail Alamat KTP</label>
-          <textarea id="ktp_address_detail" name="ktp_address_detail" placeholder="Jl., RT/RW, No. Rumah..."></textarea>
+          <label>Detail Alamat Domisili</label>
+          <textarea id="dom_address_detail" name="dom_address_detail" placeholder="Jl., RT/RW, No. Rumah..."></textarea>
         </div>
-        <input type="hidden" id="ktp_province_name" name="ktp_province_name">
-        <input type="hidden" id="ktp_regency_name" name="ktp_regency_name">
-        <input type="hidden" id="ktp_district_name" name="ktp_district_name">
-        <input type="hidden" id="ktp_village_name" name="ktp_village_name">
       </div>
+      <input type="hidden" id="dom_province_name" name="dom_province_name">
+      <input type="hidden" id="dom_regency_name" name="dom_regency_name">
+      <input type="hidden" id="dom_district_name" name="dom_district_name">
+      <input type="hidden" id="dom_village_name" name="dom_village_name">
+      <input type="hidden" id="address" name="address">
+    </div>
 
-      <!-- Alamat Domisili -->
-      <div class="card">
-        <div class="card-title"><span>🏠</span> Alamat Domisili Saat Ini</div>
-        <label style="display:flex;align-items:center;gap:12px;padding:12px;background:var(--primary-light);border-radius:12px;cursor:pointer;margin-bottom:12px;border:1.5px solid var(--border);" onclick="toggleSameAddress()">
-          <div id="same_address_box" style="width:22px;height:22px;border:2px solid var(--primary);border-radius:6px;flex-shrink:0;display:flex;align-items:center;justify-content:center;background:#fff;transition:all .2s;">
-            <span id="same_address_check" style="display:none;color:#fff;font-size:13px;font-weight:800;">✓</span>
-          </div>
-          <input type="checkbox" id="same_address" style="display:none;">
-          <span style="font-size:13px;font-weight:600;color:var(--text);">Sama dengan alamat KTP</span>
-        </label>
-        <div id="domisili-fields">
-          <div class="addr-grid">
-            <div class="form-group">
-              <label>Provinsi <span style="color:#FF6B35;">*</span></label>
-              <div class="custom-select-wrap">
-                <select id="dom_province" name="dom_province" class="custom-select">
-                  <option value="">Pilih Provinsi</option>
-                </select>
-                <span class="select-arrow">▾</span>
-              </div>
-            </div>
-            <div class="form-group">
-              <label>Kabupaten <span style="color:#FF6B35;">*</span></label>
-              <div class="custom-select-wrap">
-                <select id="dom_regency" name="dom_regency" class="custom-select" disabled>
-                  <option value="">Pilih Kabupaten</option>
-                </select>
-                <span class="select-arrow">▾</span>
-              </div>
-            </div>
-            <div class="form-group">
-              <label>Kecamatan <span style="color:#FF6B35;">*</span></label>
-              <div class="custom-select-wrap">
-                <select id="dom_district" name="dom_district" class="custom-select" disabled>
-                  <option value="">Pilih Kecamatan</option>
-                </select>
-                <span class="select-arrow">▾</span>
-              </div>
-            </div>
-            <div class="form-group">
-              <label>Desa <span style="color:#FF6B35;">*</span></label>
-              <div class="custom-select-wrap">
-                <select id="dom_village" name="dom_village" class="custom-select" disabled>
-                  <option value="">Pilih Desa</option>
-                </select>
-                <span class="select-arrow">▾</span>
-              </div>
-            </div>
-          </div>
-          <div class="form-group" style="margin-top:4px;">
-            <label>Detail Alamat Domisili</label>
-            <textarea id="dom_address_detail" name="dom_address_detail" placeholder="Jl., RT/RW, No. Rumah..."></textarea>
-          </div>
-        </div>
-        <input type="hidden" id="dom_province_name" name="dom_province_name">
-        <input type="hidden" id="dom_regency_name" name="dom_regency_name">
-        <input type="hidden" id="dom_district_name" name="dom_district_name">
-        <input type="hidden" id="dom_village_name" name="dom_village_name">
-        <input type="hidden" id="address" name="address">
-      </div>
+    <!-- Pengiriman — muncul setelah domisili agar harga dinamis terhitung dulu -->
+    <?php
+      $defaultAntar = 25000;
+      $defaultJemput = 55000;
+      $defaultTierName = '1 - 20 km';
+      if (!empty($shipping_costs)) {
+        $firstSc = $shipping_costs[0];
+        $defaultAntar = (int)($firstSc['field_one'] ?? 25000);
+        $defaultJemput = (int)($firstSc['field_two'] ?? 55000);
+        $defaultTierName = esc($firstSc['category_name'] ?? '1 - 20 km');
+      }
+    ?>
+    <div class="card">
+      <div class="card-title">Metode Pengiriman</div>
 
-      <!-- Pengiriman — muncul setelah domisili agar harga dinamis terhitung dulu -->
-      <?php
-        $defaultAntar = 25000;
-        $defaultJemput = 55000;
-        $defaultTierName = '1 - 20 km';
-        if (!empty($shipping_costs)) {
-          $firstSc = $shipping_costs[0];
-          $defaultAntar = (int)($firstSc['field_one'] ?? 25000);
-          $defaultJemput = (int)($firstSc['field_two'] ?? 55000);
-          $defaultTierName = esc($firstSc['category_name'] ?? '1 - 20 km');
-        }
-      ?>
-      <div class="card">
-        <div class="card-title">Metode Pengiriman</div>
-
-        <!-- Info Asal & Jarak Dinamis -->
-        <div style="background: #f5f4fb; border: 1.5px dashed var(--border); border-radius: 10px; padding: 12px 14px; margin-bottom: 14px;">
-          <div style="display:flex;align-items:flex-start;justify-content:space-between;gap:10px;flex-wrap:wrap;">
-            <div style="display:flex;align-items:flex-start;gap:8px;">
-              <div style="width:28px;height:28px;background:var(--primary-light);border-radius:6px;display:flex;align-items:center;justify-content:center;flex-shrink:0;">
-                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="var(--primary)" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></svg>
-              </div>
-              <div style="font-size:12px;color:var(--muted);line-height:1.5;">
-                <strong style="color:var(--text);display:block;margin-bottom:1px;">Asal Pengiriman</strong>
-                Kantor Istana Komputer &mdash; Jl. Bukit No 29 B, Kp. Makasar, Jaktim
-              </div>
+      <!-- Info Asal & Jarak Dinamis -->
+      <div style="background: #f5f4fb; border: 1.5px dashed var(--border); border-radius: 10px; padding: 12px 14px; margin-bottom: 14px;">
+        <div style="display:flex;align-items:flex-start;justify-content:space-between;gap:10px;flex-wrap:wrap;">
+          <div style="display:flex;align-items:flex-start;gap:8px;">
+            <div style="width:28px;height:28px;background:var(--primary-light);border-radius:6px;display:flex;align-items:center;justify-content:center;flex-shrink:0;">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="var(--primary)" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></svg>
             </div>
-            <button type="button" onclick="detectUserGps(event)" id="btn-detect-gps" style="background:#fff;border:1.5px solid var(--primary);color:var(--primary);font-size:11px;font-weight:700;padding:6px 12px;border-radius:8px;cursor:pointer;display:inline-flex;align-items:center;gap:5px;white-space:nowrap;transition:all .15s;flex-shrink:0;">
-              <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="3"/><line x1="12" y1="2" x2="12" y2="5"/><line x1="12" y1="19" x2="12" y2="22"/><line x1="2" y1="12" x2="5" y2="12"/><line x1="19" y1="12" x2="22" y2="12"/></svg>
-              Deteksi GPS
-            </button>
-          </div>
-          <div id="shipping-dist-badge" style="margin-top:8px;padding-top:8px;border-top:1px solid var(--border);font-size:11.5px;color:var(--muted);">
-            Biaya pengiriman dihitung otomatis sesuai jarak alamat domisili ke kantor kami.
-          </div>
-        </div>
-
-        <div class="radio-group" id="shipping-radio-group">
-          <!-- 1. Ambil di Toko -->
-          <div class="radio-item selected" id="shipping-opt-pickup" onclick="selectShippingMode('pickup')">
-            <div class="radio-dot"></div>
-            <div style="flex:1;">
-              <div class="radio-label">Ambil di Toko (Self Pick-up)</div>
-              <div class="radio-desc" style="color:#22c55e;font-weight:700;">Gratis <span style="font-size:11px;font-weight:normal;color:var(--muted);">&mdash; Ambil langsung di kantor Iskom</span></div>
+            <div style="font-size:12px;color:var(--muted);line-height:1.5;">
+              <strong style="color:var(--text);display:block;margin-bottom:1px;">Asal Pengiriman</strong>
+              Kantor Istana Komputer &mdash; Jl. Bukit No 29 B, Kp. Makasar, Jaktim
             </div>
           </div>
-          <!-- 2. Antar Saja -->
-          <div class="radio-item" id="shipping-opt-antar" onclick="selectShippingMode('antar')">
-            <div class="radio-dot"></div>
-            <div style="flex:1;">
-              <div class="radio-label">Antar Saja ke Alamat Domisili <span id="tier-antar-val" style="font-size:11px;font-weight:normal;color:var(--muted);">(&mdash;)</span></div>
-              <div class="radio-desc" id="price-antar-val" style="color:var(--primary);font-weight:700;">Rp <?= number_format($defaultAntar, 0, ',', '.') ?></div>
-            </div>
-          </div>
-          <!-- 3. Antar & Jemput -->
-          <div class="radio-item" id="shipping-opt-jemput" onclick="selectShippingMode('jemput')">
-            <div class="radio-dot"></div>
-            <div style="flex:1;">
-              <div class="radio-label">Antar &amp; Jemput ke Alamat Domisili <span id="tier-jemput-val" style="font-size:11px;font-weight:normal;color:var(--muted);">(&mdash;)</span></div>
-              <div class="radio-desc" id="price-jemput-val" style="color:var(--primary);font-weight:700;">Rp <?= number_format($defaultJemput, 0, ',', '.') ?></div>
-            </div>
-          </div>
+          <button type="button" onclick="detectUserGps(event)" id="btn-detect-gps" style="background:#fff;border:1.5px solid var(--primary);color:var(--primary);font-size:11px;font-weight:700;padding:6px 12px;border-radius:8px;cursor:pointer;display:inline-flex;align-items:center;gap:5px;white-space:nowrap;transition:all .15s;flex-shrink:0;">
+            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="3"/><line x1="12" y1="2" x2="12" y2="5"/><line x1="12" y1="19" x2="12" y2="22"/><line x1="2" y1="12" x2="5" y2="12"/><line x1="19" y1="12" x2="22" y2="12"/></svg>
+            Deteksi GPS
+          </button>
         </div>
-
-        <input type="hidden" id="shipping_cost" name="shipping_cost" value="0">
-        <input type="hidden" id="shipping_type" name="shipping_type" value="Ambil di Toko">
-        <input type="hidden" id="shipping_distance_km" name="shipping_distance_km" value="">
-      </div>
-
-      <!-- Data Diri Pemesan -->
-      <div class="card" style="margin-top:12px;">
-        <div class="card-title"><span>👤</span> Data Diri Pemesan</div>
-        <div class="form-group">
-          <label>Nama Lengkap <span style="color:#FF6B35;">*</span></label>
-          <input type="text" id="renter_name" name="renter_name" placeholder="Nama sesuai KTP" oninput="updateSummary()">
-        </div>
-        <div class="form-group">
-          <label>NIK <span style="color:#8B8B9E;font-weight:400;">(opsional)</span></label>
-          <input type="text" id="nik_pribadi" name="nik_pribadi" placeholder="16 digit NIK" maxlength="16" inputmode="numeric">
-        </div>
-        <div class="form-group">
-          <label>Keperluan Sewa <span style="color:#8B8B9E;font-weight:400;">(opsional)</span></label>
-          <input type="text" id="keperluan" name="keperluan" placeholder="Contoh: Kerja, Ujian, Pribadi...">
-        </div>
-        <div class="form-group">
-          <label>Nomor WhatsApp <span style="color:#FF6B35;">*</span></label>
-          <input type="tel" id="renter_phone" name="renter_phone" placeholder="628xxxxx">
-        </div>
-        <div class="form-group">
-          <label>Nomor WA Keluarga <span style="color:#FF6B35;">*</span> <span style="color:#8B8B9E;font-weight:400;">(darurat)</span></label>
-          <input type="tel" id="family_phone" name="family_phone" placeholder="628xxxxx">
-        </div>
-        <div class="form-group">
-          <label>Sumber Informasi <span style="color:#FF6B35;">*</span></label>
-          <div class="custom-select-wrap">
-            <select id="tau_dari" name="tau_dari" class="custom-select">
-              <option value="">-- Pilih --</option>
-              <?php foreach ($tau_dari_options as $option): ?>
-                <option value="<?= esc($option) ?>"><?= esc($option) ?></option>
-              <?php endforeach; ?>
-            </select>
-            <span class="select-arrow">▾</span>
-          </div>
-        </div>
-        <div class="form-group">
-          <label>Kode Referral <span style="color:#8B8B9E;font-weight:400;">(Opsional - teman pemberi referral dpt 1 poin)</span></label>
-          <input type="text" id="referral_code" name="referral_code" placeholder="No. WA / Kode Referral Teman">
-          <small style="font-size:11px;color:var(--muted);margin-top:2px;display:block;">Jika ada teman yang merekomendasikan Anda, masukkan No. WA / Kode Referral beliau di sini.</small>
+        <div id="shipping-dist-badge" style="margin-top:8px;padding-top:8px;border-top:1px solid var(--border);font-size:11.5px;color:var(--muted);">
+          Biaya pengiriman dihitung otomatis sesuai jarak alamat domisili ke kantor kami.
         </div>
       </div>
 
-      <!-- Rekening Pengembalian Deposit -->
-      <div class="card" id="card-rekening-deposit" style="margin-top:12px;border:2px solid #6C3CE1;">
-        <div class="card-title"><span>🏦</span> Rekening Pengembalian Deposit</div>
-        <p id="deposit-notice-text" style="font-size:12px;color:#8B8B9E;margin:-8px 0 12px;">Deposit Rp 700.000 akan dikembalikan ke rekening ini setelah laptop kembali dalam kondisi baik.</p>
-        <div class="form-group">
-          <label>Nama Bank <span style="color:#FF6B35;">*</span></label>
-          <select id="nama_bank" name="nama_bank" class="form-control" style="padding:12px 14px;border:1.5px solid var(--border);border-radius:12px;font-size:14px;width:100%;">
-            <option value="">-- Pilih Bank --</option>
-            <option value="BCA">BCA</option>
-            <option value="Mandiri">Mandiri</option>
-            <option value="BNI">BNI</option>
-            <option value="BRI">BRI</option>
-            <option value="BSI">BSI (Bank Syariah Indonesia)</option>
-            <option value="CIMB Niaga">CIMB Niaga</option>
-            <option value="Permata Bank">Permata Bank</option>
-            <option value="Danamon">Danamon</option>
-            <option value="Muamalat">Muamalat</option>
-            <option value="Bank Jago">Bank Jago</option>
-            <option value="Bank Jago Syariah">Bank Jago Syariah</option>
-            <option value="BTPN">BTPN / Jenius</option>
-            <option value="Bank Neo Commerce">Bank Neo Commerce</option>
-            <option value="SeaBank">SeaBank</option>
-            <option value="GoPay">GoPay</option>
-            <option value="OVO">OVO</option>
-            <option value="ShopeePay">ShopeePay</option>
-            <option value="DANA">DANA</option>
-            <option value="LinkAja">LinkAja</option>
+      <div class="radio-group" id="shipping-radio-group">
+        <!-- 1. Ambil di Toko -->
+        <div class="radio-item selected" id="shipping-opt-pickup" onclick="selectShippingMode('pickup')">
+          <div class="radio-dot"></div>
+          <div style="flex:1;">
+            <div class="radio-label">Ambil di Toko (Self Pick-up)</div>
+            <div class="radio-desc" style="color:#22c55e;font-weight:700;">Gratis <span style="font-size:11px;font-weight:normal;color:var(--muted);">&mdash; Ambil langsung di kantor Iskom</span></div>
+          </div>
+        </div>
+        <!-- 2. Antar Saja -->
+        <div class="radio-item" id="shipping-opt-antar" onclick="selectShippingMode('antar')">
+          <div class="radio-dot"></div>
+          <div style="flex:1;">
+            <div class="radio-label">Antar Saja ke Alamat Domisili <span id="tier-antar-val" style="font-size:11px;font-weight:normal;color:var(--muted);">(&mdash;)</span></div>
+            <div class="radio-desc" id="price-antar-val" style="color:var(--primary);font-weight:700;">Rp <?= number_format($defaultAntar, 0, ',', '.') ?></div>
+          </div>
+        </div>
+        <!-- 3. Antar & Jemput -->
+        <div class="radio-item" id="shipping-opt-jemput" onclick="selectShippingMode('jemput')">
+          <div class="radio-dot"></div>
+          <div style="flex:1;">
+            <div class="radio-label">Antar &amp; Jemput ke Alamat Domisili <span id="tier-jemput-val" style="font-size:11px;font-weight:normal;color:var(--muted);">(&mdash;)</span></div>
+            <div class="radio-desc" id="price-jemput-val" style="color:var(--primary);font-weight:700;">Rp <?= number_format($defaultJemput, 0, ',', '.') ?></div>
+          </div>
+        </div>
+      </div>
+
+      <input type="hidden" id="shipping_cost" name="shipping_cost" value="0">
+      <input type="hidden" id="shipping_type" name="shipping_type" value="Ambil di Toko">
+      <input type="hidden" id="shipping_distance_km" name="shipping_distance_km" value="">
+    </div>
+
+    <!-- Wizard Nav Step 2 -->
+    <div class="wizard-nav">
+      <button type="button" class="btn-prev" onclick="goToStep(1)">⬅ Ganti Laptop &amp; Durasi</button>
+      <button type="button" class="btn-next" onclick="goToStep(3)">Lanjut ke Data Diri &amp; Jaminan ➜</button>
+    </div>
+  </div><!-- /section-2 -->
+
+  <!-- Step 3: Data Diri, Jaminan & Rekening -->
+  <div id="section-3" class="step-pane" style="display:none;">
+    <input type="hidden" id="rental_type" name="rental_type" value="pribadi">
+
+    <!-- Data Diri Pemesan -->
+    <div class="card">
+      <div class="card-title"><span>👤</span> Data Diri Pemesan</div>
+      <div class="form-group">
+        <label>Nama Lengkap <span style="color:#FF6B35;">*</span></label>
+        <input type="text" id="renter_name" name="renter_name" placeholder="Nama sesuai KTP" oninput="updateSummary()">
+      </div>
+      <div class="form-group">
+        <label>NIK <span style="color:#8B8B9E;font-weight:400;">(opsional)</span></label>
+        <input type="text" id="nik_pribadi" name="nik_pribadi" placeholder="16 digit NIK" maxlength="16" inputmode="numeric">
+      </div>
+      <div class="form-group">
+        <label>Keperluan Sewa <span style="color:#8B8B9E;font-weight:400;">(opsional)</span></label>
+        <input type="text" id="keperluan" name="keperluan" placeholder="Contoh: Kerja, Ujian, Pribadi...">
+      </div>
+      <div class="form-group">
+        <label>Nomor WhatsApp <span style="color:#FF6B35;">*</span></label>
+        <input type="tel" id="renter_phone" name="renter_phone" placeholder="628xxxxx">
+      </div>
+      <div class="form-group">
+        <label>Nomor WA Keluarga <span style="color:#FF6B35;">*</span> <span style="color:#8B8B9E;font-weight:400;">(darurat)</span></label>
+        <input type="tel" id="family_phone" name="family_phone" placeholder="628xxxxx">
+      </div>
+      <div class="form-group">
+        <label>Sumber Informasi <span style="color:#FF6B35;">*</span></label>
+        <div class="custom-select-wrap">
+          <select id="tau_dari" name="tau_dari" class="custom-select">
+            <option value="">-- Pilih --</option>
+            <?php foreach ($tau_dari_options as $option): ?>
+              <option value="<?= esc($option) ?>"><?= esc($option) ?></option>
+            <?php endforeach; ?>
           </select>
+          <span class="select-arrow">▾</span>
         </div>
-        <div class="form-group">
-          <label>Nomor Rekening <span style="color:#FF6B35;">*</span></label>
-          <input type="text" id="nomor_rekening" name="nomor_rekening" placeholder="Contoh: 1234567890" inputmode="numeric">
+      </div>
+      <div class="form-group">
+        <label>Kode Referral <span style="color:#8B8B9E;font-weight:400;">(Opsional - teman pemberi referral dpt 1 poin)</span></label>
+        <input type="text" id="referral_code" name="referral_code" placeholder="No. WA / Kode Referral Teman">
+        <small style="font-size:11px;color:var(--muted);margin-top:2px;display:block;">Jika ada teman yang merekomendasikan Anda, masukkan No. WA / Kode Referral beliau di sini.</small>
+      </div>
+    </div>
+
+    <!-- Jaminan -->
+    <div class="card" id="card-jaminan" style="margin-top:12px;">
+      <div class="card-title"><span>🪪</span> Jaminan</div>
+
+      <input type="hidden" name="skema_jaminan" id="skema_jaminan" value="deposit_2dok">
+      <input type="hidden" name="deposit_uang" id="deposit_uang" value="700000">
+
+      <!-- Pilihan 3 Opsi Jaminan -->
+      <label style="font-size:13px;font-weight:700;color:var(--text);margin-bottom:8px;display:block;">
+        Pilih Opsi Jaminan <span style="color:#FF6B35;">*</span>
+      </label>
+      <div class="skema-jaminan-container">
+        <!-- Opsi 1: Deposit Rp 700.000 + 2 Dokumen -->
+        <div class="skema-card selected" id="skema-card-deposit_2dok" onclick="selectJaminanScheme('deposit_2dok')">
+          <div class="skema-radio"></div>
+          <div style="flex:1;">
+            <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;">
+              <span class="skema-title">Deposit Rp 700.000 + 2 Dokumen</span>
+              <span class="skema-badge badge-purple">Standar</span>
+            </div>
+            <div class="skema-desc">Deposit uang Rp 700.000 (dikembalikan) + pilih 2 dokumen jaminan tambahan.</div>
+          </div>
         </div>
-        <div class="form-group">
-          <label>Nama Pemilik Rekening <span style="color:#FF6B35;">*</span></label>
-          <input type="text" id="nama_rekening" name="nama_rekening" placeholder="Sesuai nama di rekening bank">
+
+        <!-- Opsi 2: KTP + Deposit Rp 2.500.000 -->
+        <div class="skema-card" id="skema-card-ktp_deposit25" onclick="selectJaminanScheme('ktp_deposit25')">
+          <div class="skema-radio"></div>
+          <div style="flex:1;">
+            <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;">
+              <span class="skema-title">KTP + Uang Deposit Rp 2.500.000</span>
+              <span class="skema-badge badge-blue">Praktis</span>
+            </div>
+            <div class="skema-desc">Hanya foto KTP + deposit uang Rp 2.500.000 (dikembalikan). Bebas dokumen tambahan.</div>
+          </div>
+        </div>
+
+        <!-- Opsi 3: Tanpa Deposit (Rp 0) + 4 Dokumen Asli -->
+        <div class="skema-card" id="skema-card-tanpa_deposit4" onclick="selectJaminanScheme('tanpa_deposit4')">
+          <div class="skema-radio"></div>
+          <div style="flex:1;">
+            <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;">
+              <span class="skema-title">Tanpa Deposit (Rp 0) + 4 Dokumen Asli</span>
+              <span class="skema-badge badge-green">Rp 0 Deposit</span>
+            </div>
+            <div class="skema-desc">Bebas uang deposit (Rp 0). Wajib memilih &amp; menyerahkan 4 dokumen fisik asli sebagai jaminan.</div>
+          </div>
         </div>
       </div>
 
-      <!-- Wizard Nav Step 3 -->
-      <div class="wizard-nav">
-        <button type="button" class="btn-prev" onclick="goToStep(2)">⬅ Ubah Durasi</button>
-        <button type="button" class="btn-next" onclick="goToStep(4)">Lanjut ke Konfirmasi ➜</button>
+      <!-- Banner Info jika pilih Opsi 2 (KTP + Deposit 2.5jt) -->
+      <div id="ktp-only-notice" style="display:none;background:#EFF6FF;border:1.5px solid #3B82F6;border-radius:12px;padding:12px 14px;margin-bottom:12px;">
+        <div style="display:flex;align-items:center;gap:8px;">
+          <span style="font-size:18px;">✅</span>
+          <div style="font-size:12.5px;color:#1E40AF;font-weight:600;">
+            Tidak perlu dokumen jaminan tambahan! Cukup foto KTP yang Anda lampirkan dan deposit uang Rp 2.500.000 (dikembalikan saat laptop kembali).
+          </div>
+        </div>
       </div>
-    </div><!-- /section-3 -->
+
+      <!-- Jaminan tambahan dropdown multiple (untuk Opsi 1 & Opsi 3) -->
+      <div class="form-group" id="jaminan-tambahan-group">
+        <label id="label-jaminan-header">Pilih Dokumen Jaminan <span id="label-jaminan-count" style="font-weight:600;color:#FF6B35;">wajib pilih 2 dokumen</span></label>
+
+        <!-- Tag chips -->
+        <div id="jaminan-tags" onclick="toggleJaminanDropdown()"
+          style="display:flex;flex-wrap:wrap;gap:6px;min-height:44px;padding:8px 10px;border:1.5px solid var(--border);border-radius:12px;background:#FAFAFA;cursor:pointer;margin-bottom:6px;align-items:center;">
+          <span id="jaminan-placeholder" style="color:#8B8B9E;font-size:14px;">Pilih dokumen jaminan...</span>
+        </div>
+
+        <!-- Dropdown -->
+        <div id="jaminan-dropdown" style="display:none;border:1.5px solid var(--primary);border-radius:12px;background:#fff;overflow:hidden;box-shadow:0 4px 16px rgba(108,60,225,.12);margin-bottom:12px;">
+          <?php
+          $jaminan_list = $rental_type_default === 'pribadi' ? $jaminan_pribadi : array_merge($jaminan_pribadi, $jaminan_perusahaan);
+          foreach ($jaminan_list as $j):
+            $catname = esc($j['category_name']);
+            // Skip deposit dari dropdown
+            if (stripos($j['category_name'], 'deposit') !== false) continue;
+          ?>
+          <div class="jaminan-option" data-value="<?= $catname ?>" onclick="toggleJaminanItem(this, '<?= $catname ?>')"
+            style="padding:12px 15px;cursor:pointer;display:flex;align-items:center;gap:10px;font-size:14px;border-bottom:1px solid var(--border);">
+            <div class="jaminan-check" style="width:18px;height:18px;border:2px solid var(--border);border-radius:5px;flex-shrink:0;display:flex;align-items:center;justify-content:center;"></div>
+            <span><?= $catname ?></span>
+          </div>
+          <?php endforeach; ?>
+          <?php if (empty($jaminan_list)): ?>
+          <div style="padding:12px 15px;color:var(--muted);font-size:13px;">Tidak ada data jaminan</div>
+          <?php endif; ?>
+        </div>
+
+        <input type="hidden" id="jaminan_types_json" name="jaminan_types_json" value="[]">
+        <input type="hidden" id="jaminan_type" name="jaminan_type" value="">
+        <input type="hidden" id="jaminan_detail" name="jaminan_detail" value="">
+      </div>
+
+      <!-- Upload dokumen per jaminan yang dipilih -->
+      <div id="jaminan-uploads-container"></div>
+
+    </div>
+
+    <!-- Rekening Pengembalian Deposit -->
+    <div class="card" id="card-rekening-deposit" style="margin-top:12px;border:2px solid #6C3CE1;">
+      <div class="card-title"><span>🏦</span> Rekening Pengembalian Deposit</div>
+      <p id="deposit-notice-text" style="font-size:12px;color:#8B8B9E;margin:-8px 0 12px;">Deposit Rp 700.000 akan dikembalikan ke rekening ini setelah laptop kembali dalam kondisi baik.</p>
+      <div class="form-group">
+        <label>Nama Bank <span style="color:#FF6B35;">*</span></label>
+        <select id="nama_bank" name="nama_bank" class="form-control" style="padding:12px 14px;border:1.5px solid var(--border);border-radius:12px;font-size:14px;width:100%;">
+          <option value="">-- Pilih Bank --</option>
+          <option value="BCA">BCA</option>
+          <option value="Mandiri">Mandiri</option>
+          <option value="BNI">BNI</option>
+          <option value="BRI">BRI</option>
+          <option value="BSI">BSI (Bank Syariah Indonesia)</option>
+          <option value="CIMB Niaga">CIMB Niaga</option>
+          <option value="Permata Bank">Permata Bank</option>
+          <option value="Danamon">Danamon</option>
+          <option value="Muamalat">Muamalat</option>
+          <option value="Bank Jago">Bank Jago</option>
+          <option value="Bank Jago Syariah">Bank Jago Syariah</option>
+          <option value="BTPN">BTPN / Jenius</option>
+          <option value="Bank Neo Commerce">Bank Neo Commerce</option>
+          <option value="SeaBank">SeaBank</option>
+          <option value="GoPay">GoPay</option>
+          <option value="OVO">OVO</option>
+          <option value="ShopeePay">ShopeePay</option>
+          <option value="DANA">DANA</option>
+          <option value="LinkAja">LinkAja</option>
+        </select>
+      </div>
+      <div class="form-group">
+        <label>Nomor Rekening <span style="color:#FF6B35;">*</span></label>
+        <input type="text" id="nomor_rekening" name="nomor_rekening" placeholder="Contoh: 1234567890" inputmode="numeric">
+      </div>
+      <div class="form-group">
+        <label>Nama Pemilik Rekening <span style="color:#FF6B35;">*</span></label>
+        <input type="text" id="nama_rekening" name="nama_rekening" placeholder="Sesuai nama di rekening bank">
+      </div>
+    </div>
+
+    <!-- Wizard Nav Step 3 -->
+    <div class="wizard-nav">
+      <button type="button" class="btn-prev" onclick="goToStep(2)">⬅ Ubah Alamat &amp; Pengiriman</button>
+      <button type="button" class="btn-next" onclick="goToStep(4)">Lanjut ke Konfirmasi ➜</button>
+    </div>
+  </div><!-- /section-3 -->
 
     <!-- Step 4: Konfirmasi -->
     <div id="section-4" class="step-pane" style="display:none;">
@@ -1488,12 +1491,18 @@ input, select, textarea { border-radius: 8px !important; }
         <!-- Review Periode & Pengiriman -->
         <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 12px;">
           <div style="background: var(--bg); border-radius: 10px; padding: 10px 12px;">
-            <div style="font-size: 10px; color: var(--muted); font-weight: 700; text-transform: uppercase;">PERIODE SEWA</div>
+            <div style="display:flex;justify-content:space-between;align-items:center;">
+              <div style="font-size: 10px; color: var(--muted); font-weight: 700; text-transform: uppercase;">PERIODE SEWA</div>
+              <button type="button" onclick="goToStep(1)" style="background:none;border:none;color:var(--primary);font-size:11px;font-weight:700;cursor:pointer;text-decoration:underline;padding:0;">Ubah</button>
+            </div>
             <div style="font-size: 13px; font-weight: 700; color: var(--text); margin-top: 2px;" id="review-period">—</div>
             <div style="font-size: 11px; color: var(--primary); font-weight: 600;" id="review-dates">—</div>
           </div>
           <div style="background: var(--bg); border-radius: 10px; padding: 10px 12px;">
-            <div style="font-size: 10px; color: var(--muted); font-weight: 700; text-transform: uppercase;">PENGIRIMAN</div>
+            <div style="display:flex;justify-content:space-between;align-items:center;">
+              <div style="font-size: 10px; color: var(--muted); font-weight: 700; text-transform: uppercase;">PENGIRIMAN</div>
+              <button type="button" onclick="goToStep(2)" style="background:none;border:none;color:var(--primary);font-size:11px;font-weight:700;cursor:pointer;text-decoration:underline;padding:0;">Ubah</button>
+            </div>
             <div style="font-size: 13px; font-weight: 700; color: var(--text); margin-top: 2px;" id="review-shipping-type">Ambil di Toko</div>
             <div style="font-size: 11px; color: var(--muted);" id="review-shipping-desc">Gratis</div>
           </div>
@@ -1501,6 +1510,10 @@ input, select, textarea { border-radius: 8px !important; }
 
         <!-- Review Data Penyewa & Jaminan -->
         <div style="background: var(--bg); border-radius: 12px; padding: 12px 14px; margin-bottom: 4px; font-size: 12px;">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;border-bottom:1px solid var(--border);padding-bottom:6px;">
+            <span style="font-weight:700;color:var(--text);">Data Penyewa &amp; Jaminan</span>
+            <button type="button" onclick="goToStep(3)" style="background:none;border:none;color:var(--primary);font-size:11px;font-weight:700;cursor:pointer;text-decoration:underline;padding:0;">Ubah</button>
+          </div>
           <div style="display: flex; justify-content: space-between; margin-bottom: 6px;">
             <span style="color: var(--muted);">Nama Penyewa:</span>
             <strong id="review-renter-name" style="color: var(--text);">—</strong>
@@ -1561,7 +1574,7 @@ input, select, textarea { border-radius: 8px !important; }
 
       <!-- Wizard Nav Step 4 -->
       <div class="wizard-nav">
-        <button type="button" class="btn-prev" onclick="goToStep(3)">⬅ Ubah Data</button>
+        <button type="button" class="btn-prev" onclick="goToStep(3)">⬅ Ubah Data Diri &amp; Jaminan</button>
         <button type="button" class="btn-submit-order" id="btn-submit-final" onclick="submitForm()">
           <span>🚀</span> Kirim Pesanan Sekarang
         </button>
@@ -1738,17 +1751,13 @@ function selectLaptop(el, id, code, name) {
 }
 
 function goToStep(step) {
-  // Validasi maju dari Step 1
+  // Validasi maju dari Step 1 (Paket Sewa: Laptop + Durasi)
   if (step > 1) {
     const laptopId = document.getElementById('selected_laptop_id')?.value;
     if (!laptopId) {
       alert('Silakan pilih salah satu unit laptop terlebih dahulu.');
       return;
     }
-  }
-
-  // Validasi maju dari Step 2
-  if (step > 2) {
     const startDate = document.getElementById('start_date')?.value;
     const days = parseInt(document.getElementById('duration_input')?.value) || 0;
     if (!startDate) {
@@ -1763,13 +1772,31 @@ function goToStep(step) {
     }
   }
 
-  // Validasi maju dari Step 3
+  // Validasi maju dari Step 2 (Alamat & Pengiriman)
+  if (step > 2) {
+    const ktpProv = document.getElementById('ktp_province_name')?.value || document.getElementById('ktp_province')?.value || '';
+    if (!ktpProv) {
+      alert('Alamat KTP (minimal Provinsi) wajib dipilih.');
+      document.getElementById('ktp_province')?.focus();
+      return;
+    }
+    const isSameAddress = document.getElementById('same_address')?.checked;
+    if (!isSameAddress) {
+      const domProv = document.getElementById('dom_province_name')?.value || document.getElementById('dom_province')?.value || '';
+      if (!domProv) {
+        alert('Alamat Domisili (minimal Provinsi) wajib dipilih.');
+        document.getElementById('dom_province')?.focus();
+        return;
+      }
+    }
+  }
+
+  // Validasi maju dari Step 3 (Data Diri, Jaminan & Rekening)
   if (step > 3) {
     const name = (document.getElementById('renter_name')?.value || '').trim();
     const phone = (document.getElementById('renter_phone')?.value || '').trim();
     const familyPhone = (document.getElementById('family_phone')?.value || '').trim();
     const tauDari = document.getElementById('tau_dari')?.value || '';
-    const ktpProv = document.getElementById('ktp_province_name')?.value || '';
 
     if (!name) {
       alert('Nama lengkap pemesan wajib diisi.');
@@ -1789,11 +1816,6 @@ function goToStep(step) {
     if (!tauDari) {
       alert('Kolom "Sumber Informasi" wajib dipilih.');
       document.getElementById('tau_dari')?.focus();
-      return;
-    }
-    if (!ktpProv) {
-      alert('Alamat KTP (minimal Provinsi) wajib dipilih.');
-      document.getElementById('ktp_province')?.focus();
       return;
     }
 
@@ -2819,13 +2841,13 @@ function submitForm() {
   const ktpProv    = document.getElementById('ktp_province_name')?.value || '';
 
   if (!laptopId)    { alert('Pilih laptop terlebih dahulu'); goToStep(1); return; }
-  if (!start)       { alert('Tanggal mulai wajib diisi'); goToStep(2); return; }
-  if (days < 1)     { alert('Lama sewa minimal 1 hari'); goToStep(2); return; }
+  if (!start)       { alert('Tanggal mulai wajib diisi'); goToStep(1); return; }
+  if (days < 1)     { alert('Lama sewa minimal 1 hari'); goToStep(1); return; }
+  if (!ktpProv)     { alert('Alamat KTP wajib diisi (minimal Provinsi)'); goToStep(2); return; }
   if (!name)        { alert('Nama lengkap wajib diisi'); goToStep(3); return; }
   if (!phone)       { alert('Nomor WhatsApp wajib diisi'); goToStep(3); return; }
   if (!familyPhone) { alert('Nomor WA keluarga wajib diisi'); goToStep(3); return; }
   if (!tauDari)     { alert('Kolom "Sumber Informasi" wajib diisi'); goToStep(3); return; }
-  if (!ktpProv)     { alert('Alamat KTP wajib diisi (minimal Provinsi)'); goToStep(3); return; }
 
   // Validasi jaminan berdasarkan opsi yang dipilih
   if (currentScheme === 'deposit_2dok') {
