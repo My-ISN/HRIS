@@ -85,19 +85,26 @@ $(document).ready(function() {
 	
 	// add attendance
 	$('.view-modal-data').on('show.bs.modal', function (event) {
-	var button = $(event.relatedTarget);
-	var modal = $(this);
-	$.ajax({
-		url: main_url+'timesheet/update_attendance_add',
-		type: "GET",
-		data: 'jd=1&is_ajax=9&mode=modal&data=add_attendance&type=add_attendance&field_id=1',
-		success: function (response) {
-			if(response) {
-				$("#ajax_view_modal").html(response);
-			}
+		var selected_emp = $('#employee_id').val() || '';
+		var selected_date = $('#attendance_date').val() || '';
+		var modal_query = 'jd=1&is_ajax=9&mode=modal&data=add_attendance&type=add_attendance&field_id=1';
+		if (selected_emp && selected_emp !== 'all') {
+			modal_query += '&staff_id=' + encodeURIComponent(selected_emp);
 		}
+		if (selected_date) {
+			modal_query += '&date=' + encodeURIComponent(selected_date);
+		}
+		$.ajax({
+			url: main_url+'timesheet/update_attendance_add',
+			type: "GET",
+			data: modal_query,
+			success: function (response) {
+				if(response) {
+					$("#ajax_view_modal").html(response);
+				}
+			}
+		});
 	});
-});
 
 // edit
 $('.edit-modal-data').on('show.bs.modal', function (event) {

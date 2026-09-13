@@ -42,6 +42,8 @@ $company_id = ($user_info['user_type'] == 'company')
 $staff_info = $UsersModel->where('company_id', $company_id)
                          ->where('user_type','staff')
                          ->findAll();
+$target_user_id = $request->getGet('staff_id') ?: $usession['sup_user_id'];
+$default_date   = $request->getGet('date') ?: date('Y-m-d');
 ?>
 <div class="form-group">
   <label for="employee_id">
@@ -58,6 +60,7 @@ $staff_info = $UsersModel->where('company_id', $company_id)
                                       ->first();
     ?>
       <option value="<?= $staff['user_id'] ?>"
+              <?= ($staff['user_id'] == $target_user_id) ? 'selected' : ''; ?>
               data-fullname="<?= $staff['first_name'].' '.$staff['last_name'] ?>"
               data-customname="<?= $timesheet_name['employee_name'] ?? '' ?>">
         <?= $timesheet_name['employee_name'] ?? $staff['first_name'].' '.$staff['last_name'] ?>
@@ -72,7 +75,7 @@ $staff_info = $UsersModel->where('company_id', $company_id)
               <?= lang('Attendance.xin_attendance_date');?> <span class="text-danger">*</span>
             </label>
             <div class="input-group">
-              <input class="form-control attendance_date_m" placeholder="<?= lang('Attendance.xin_attendance_date');?>" name="attendance_date_m" type="text">
+              <input class="form-control attendance_date_m" placeholder="<?= lang('Attendance.xin_attendance_date');?>" name="attendance_date_m" type="text" value="<?= $default_date; ?>">
               <div class="input-group-append"><span class="input-group-text"><i class="fas fa-calendar-alt"></i></span></div>
             </div>
           </div>
