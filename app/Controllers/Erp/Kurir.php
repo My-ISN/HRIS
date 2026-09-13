@@ -33,9 +33,24 @@ class Kurir extends BaseController
         $user_info = $s['user_info'];
         $is_company = ($user_info['user_type'] == 'company' || $user_info['user_type'] == 'super_user');
 
-        if (!$is_company && !in_array('kurir1', staff_role_resource()) && !in_array('hr_kurir', staff_role_resource())) {
+        // Cek jika role staff memiliki All Menu Access (role_access == 1)
+        $is_all_menu = false;
+        if ($user_info['user_type'] === 'staff' && !empty($user_info['user_role_id'])) {
+            $RolesModel = new \App\Models\RolesModel();
+            $role_row   = $RolesModel->where('role_id', $user_info['user_role_id'])->first();
+            if ($role_row && (int)($role_row['role_access'] ?? 0) === 1) {
+                $is_all_menu = true;
+            }
+        }
+
+        $has_permission = $is_company 
+            || $is_all_menu 
+            || in_array('kurir1', staff_role_resource()) 
+            || in_array('hr_kurir', staff_role_resource());
+
+        if (!$has_permission) {
             $session->setFlashdata('unauthorized_module', 'Anda tidak punya akses ke halaman ini.');
-            return redirect()->to(site_url('erp/dashboard'));
+            return redirect()->to(site_url('erp/desk'));
         }
 
         $SystemModel = new \App\Models\SystemModel();

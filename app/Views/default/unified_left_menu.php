@@ -180,11 +180,21 @@ $xin_system = $SystemModel->where('setting_id', 1)->first();
 
 $arr_mod = select_module_class($router->controllerName(), $router->methodName());
 
-$is_company = ($user_info['user_type'] === 'company');
+$is_company = ($user_info['user_type'] === 'company' || $user_info['user_type'] === 'super_user');
 $is_staff   = ($user_info['user_type'] === 'staff');
 
-$has_access = function($resource) use ($is_company) {
-    if ($is_company) {
+// Cek jika role staff memiliki All Menu Access (role_access == 1)
+$is_all_menu_access = false;
+if ($is_staff && !empty($user_info['user_role_id'])) {
+    $RolesModel_menu = new \App\Models\RolesModel();
+    $user_role_row   = $RolesModel_menu->where('role_id', $user_info['user_role_id'])->first();
+    if ($user_role_row && (int)($user_role_row['role_access'] ?? 0) === 1) {
+        $is_all_menu_access = true;
+    }
+}
+
+$has_access = function($resource) use ($is_company, $is_all_menu_access) {
+    if ($is_company || $is_all_menu_access) {
         return true;
     }
     return in_array($resource, staff_role_resource());

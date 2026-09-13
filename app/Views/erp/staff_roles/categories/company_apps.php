@@ -2176,4 +2176,19 @@ $p = $role_class_prefix ?? 'role-checkbox';
 						}
 					]
 				},
-
+				// Laporan Kurir
+				{
+					id: "",
+					class: "<?= $p ?> custom-control-input input-light-primary",
+					text: "Laporan Kurir",
+					add_info: "",
+					value: "hr_kurir", check: "<?= get_role_check("hr_kurir", $role_resources_ids) ?>",
+					items: [
+						{
+							id: "",
+							class: "<?= $p ?> custom-control-input input-light-primary",
+							text: "<?= lang('Main.xin_role_enable'); ?>",
+							value: "kurir1", check: "<?= get_role_check("kurir1", $role_resources_ids) ?>",
+						},
+					]
+				},

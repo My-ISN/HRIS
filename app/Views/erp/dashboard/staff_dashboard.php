@@ -206,8 +206,9 @@ if (strpos($user_role_name, 'admin') !== false || strpos($user_desig_name, 'admi
     $is_admin = true;
 }
 
-// User HANYA kurir jika BUKAN admin dan peran/jabatan memang kurir/courier/driver
+// User kurir jika BUKAN admin dan peran/jabatan memang kurir/courier/driver ATAU memiliki hak role kurir
 $is_courier_role = false;
+$staff_role_res  = staff_role_resource();
 if (!$is_admin) {
     if (
         strpos($user_desig_name, 'kurir') !== false || 
@@ -215,7 +216,9 @@ if (!$is_admin) {
         strpos($user_desig_name, 'driver') !== false ||
         strpos($user_role_name, 'kurir') !== false || 
         strpos($user_role_name, 'courier') !== false || 
-        strpos($user_role_name, 'driver') !== false
+        strpos($user_role_name, 'driver') !== false ||
+        in_array('kurir1', $staff_role_res) ||
+        in_array('hr_kurir', $staff_role_res)
     ) {
         $is_courier_role = true;
     }

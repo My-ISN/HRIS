@@ -101,6 +101,13 @@ class Roles extends BaseController
 					if (!in_array('rent_plan', $resources) && array_intersect($resources, $rentalKeys)) {
 						$resources[] = 'rent_plan';
 					}
+					// Kurir auto-sync
+					if (in_array('hr_kurir', $resources) && !in_array('kurir1', $resources)) {
+						$resources[] = 'kurir1';
+					}
+					if (in_array('kurir1', $resources) && !in_array('hr_kurir', $resources)) {
+						$resources[] = 'hr_kurir';
+					}
 					$role_resources = implode(',', $resources);
 				}
 
@@ -197,6 +204,13 @@ class Roles extends BaseController
 					$rentalKeys = ['rental1','rental_client','rental2','rental3','rental4','rental_stats','rental_clients','rental_checking','rental_agreement','rental_guarantees','rental_prices','rental_shipping','rental_reviews','rental_sources','rental_invoice_paid','rental_invoice_unpaid'];
 					if (!in_array('rent_plan', $resources) && array_intersect($resources, $rentalKeys)) {
 						$resources[] = 'rent_plan';
+					}
+					// Kurir auto-sync
+					if (in_array('hr_kurir', $resources) && !in_array('kurir1', $resources)) {
+						$resources[] = 'kurir1';
+					}
+					if (in_array('kurir1', $resources) && !in_array('hr_kurir', $resources)) {
+						$resources[] = 'hr_kurir';
 					}
 					$role_resources = implode(',', $resources);
 				}
@@ -426,6 +440,8 @@ class Roles extends BaseController
 			'mindmap_delete'       => 'Mind Map: Hapus',
 			'quicksend'            => 'QuickSend',
 			'quicksend_manage'     => 'QuickSend: Kelola Kontak',
+			'hr_kurir'             => 'Laporan Kurir',
+			'kurir1'               => 'Laporan Kurir: Enable',
 		];
 
 		$data = [];
