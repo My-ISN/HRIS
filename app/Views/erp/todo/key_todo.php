@@ -143,64 +143,151 @@
               $pct_done    = $total_all > 0 ? round(($total_done / $total_all) * 100) : 0;
               $bar_color   = $pct_done >= 100 ? '#22c55e' : ($pct_done >= 50 ? '#f59e0b' : '#4680ff');
             ?>
-            <div style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:12px;padding:14px 18px;margin-bottom:18px;">
-              <div style="display:flex;align-items:center;gap:20px;flex-wrap:wrap;">
-                <div style="display:flex;align-items:center;gap:8px;">
-                  <div style="width:36px;height:36px;border-radius:50%;background:#eff6ff;display:flex;align-items:center;justify-content:center;">
-                    <i class="feather icon-list" style="color:#4680ff;font-size:16px;"></i>
+            <!-- Modern Responsive KPI Stats Strip -->
+            <style>
+              .todo-kpi-container {
+                background: #f8fafc;
+                border: 1px solid #e2e8f0;
+                border-radius: 14px;
+                padding: 12px;
+                margin-bottom: 22px;
+              }
+              .todo-kpi-grid {
+                display: grid;
+                grid-template-columns: repeat(5, minmax(0, 1fr)) 1.4fr;
+                gap: 10px;
+                align-items: stretch;
+              }
+              .todo-kpi-card {
+                background: #ffffff;
+                border: 1px solid #e2e8f0;
+                border-radius: 10px;
+                padding: 10px 12px;
+                display: flex;
+                align-items: center;
+                gap: 10px;
+                box-shadow: 0 1px 2px rgba(0, 0, 0, 0.03);
+                transition: transform 0.15s ease, box-shadow 0.15s ease, border-color 0.15s ease;
+              }
+              .todo-kpi-card:hover {
+                box-shadow: 0 3px 10px rgba(0, 0, 0, 0.05);
+                border-color: #cbd5e1;
+              }
+              .todo-kpi-icon-box {
+                width: 38px;
+                height: 38px;
+                min-width: 38px;
+                border-radius: 9px;
+                display: flex;
+                align-items: center;
+                justify-content: center;
+              }
+              .todo-kpi-value {
+                font-size: 19px;
+                font-weight: 700;
+                line-height: 1.15;
+              }
+              .todo-kpi-label {
+                font-size: 11px;
+                font-weight: 500;
+                color: #64748b;
+                white-space: nowrap;
+                margin-top: 1px;
+              }
+              .todo-kpi-progress-card {
+                background: #ffffff;
+                border: 1px solid #e2e8f0;
+                border-radius: 10px;
+                padding: 10px 14px;
+                display: flex;
+                flex-direction: column;
+                justify-content: center;
+                box-shadow: 0 1px 2px rgba(0, 0, 0, 0.03);
+              }
+              @media (max-width: 1200px) {
+                .todo-kpi-grid {
+                  grid-template-columns: repeat(3, minmax(0, 1fr));
+                }
+              }
+              @media (max-width: 768px) {
+                .todo-kpi-grid {
+                  grid-template-columns: repeat(2, minmax(0, 1fr));
+                }
+              }
+              @media (max-width: 480px) {
+                .todo-kpi-grid {
+                  grid-template-columns: 1fr;
+                }
+              }
+            </style>
+
+            <div class="todo-kpi-container">
+              <div class="todo-kpi-grid">
+                <!-- 1. Total Task -->
+                <div class="todo-kpi-card">
+                  <div class="todo-kpi-icon-box" style="background:#eff6ff; color:#3b82f6;">
+                    <i class="feather icon-list" style="font-size:17px;"></i>
                   </div>
-                  <div>
-                    <div style="font-size:20px;font-weight:700;color:#1e293b;line-height:1;"><?= $total_all ?></div>
-                    <div style="font-size:11px;color:#94a3b8;font-weight:500;">Total Task</div>
+                  <div style="overflow:hidden;">
+                    <div class="todo-kpi-value" style="color:#1e293b;"><?= number_format($total_all) ?></div>
+                    <div class="todo-kpi-label">Total Task</div>
                   </div>
                 </div>
-                <div style="width:1px;height:36px;background:#e2e8f0;"></div>
-                <div style="display:flex;align-items:center;gap:8px;">
-                  <div style="width:36px;height:36px;border-radius:50%;background:#f0fdf4;display:flex;align-items:center;justify-content:center;">
-                    <i class="feather icon-check-circle" style="color:#22c55e;font-size:16px;"></i>
+
+                <!-- 2. Belum Selesai (Pending) -->
+                <div class="todo-kpi-card">
+                  <div class="todo-kpi-icon-box" style="background:#fff7ed; color:#f59e0b;">
+                    <i class="feather icon-clock" style="font-size:17px;"></i>
                   </div>
-                  <div>
-                    <div style="font-size:20px;font-weight:700;color:#22c55e;line-height:1;"><?= $total_done ?></div>
-                    <div style="font-size:11px;color:#94a3b8;font-weight:500;">Selesai</div>
-                  </div>
-                </div>
-                <div style="width:1px;height:36px;background:#e2e8f0;"></div>
-                <div style="display:flex;align-items:center;gap:8px;">
-                  <div style="width:36px;height:36px;border-radius:50%;background:#fdf4ff;display:flex;align-items:center;justify-content:center;">
-                    <i class="feather icon-star" style="color:#a855f7;font-size:16px;"></i>
-                  </div>
-                  <div>
-                    <div style="font-size:20px;font-weight:700;color:#a855f7;line-height:1;"><?= $total_done_today ?></div>
-                    <div style="font-size:11px;color:#94a3b8;font-weight:500;">Selesai Hari Ini</div>
+                  <div style="overflow:hidden;">
+                    <div class="todo-kpi-value" style="color:#d97706;"><?= number_format($total_todo) ?></div>
+                    <div class="todo-kpi-label">Belum Selesai</div>
                   </div>
                 </div>
-                <div style="width:1px;height:36px;background:#e2e8f0;"></div>
-                <div style="display:flex;align-items:center;gap:8px;">
-                  <div style="width:36px;height:36px;border-radius:50%;background:#e0f2fe;display:flex;align-items:center;justify-content:center;">
-                    <i class="feather icon-plus-circle" style="color:#0284c7;font-size:16px;"></i>
+
+                <!-- 3. Selesai (Done) -->
+                <div class="todo-kpi-card">
+                  <div class="todo-kpi-icon-box" style="background:#f0fdf4; color:#10b981;">
+                    <i class="feather icon-check-circle" style="font-size:17px;"></i>
                   </div>
-                  <div>
-                    <div style="font-size:20px;font-weight:700;color:#0284c7;line-height:1;"><?= $total_created_today ?></div>
-                    <div style="font-size:11px;color:#94a3b8;font-weight:500;">Ditambahkan Hari Ini</div>
-                  </div>
-                </div>
-                <div style="width:1px;height:36px;background:#e2e8f0;"></div>
-                <div style="display:flex;align-items:center;gap:8px;">
-                  <div style="width:36px;height:36px;border-radius:50%;background:#fff7ed;display:flex;align-items:center;justify-content:center;">
-                    <i class="feather icon-clock" style="color:#f59e0b;font-size:16px;"></i>
-                  </div>
-                  <div>
-                    <div style="font-size:20px;font-weight:700;color:#f59e0b;line-height:1;"><?= $total_todo ?></div>
-                    <div style="font-size:11px;color:#94a3b8;font-weight:500;">Belum Selesai</div>
+                  <div style="overflow:hidden;">
+                    <div class="todo-kpi-value" style="color:#059669;"><?= number_format($total_done) ?></div>
+                    <div class="todo-kpi-label">Selesai</div>
                   </div>
                 </div>
-                <div style="flex:1;min-width:120px;">
-                  <div style="display:flex;justify-content:space-between;margin-bottom:4px;">
-                    <span style="font-size:11px;color:#64748b;">Progress</span>
-                    <span style="font-size:11px;font-weight:700;color:<?= $bar_color ?>;"><?= $pct_done ?>%</span>
+
+                <!-- 4. Ditambahkan Hari Ini -->
+                <div class="todo-kpi-card">
+                  <div class="todo-kpi-icon-box" style="background:#f0f9ff; color:#0284c7;">
+                    <i class="feather icon-plus-circle" style="font-size:17px;"></i>
                   </div>
-                  <div class="progress" style="height:6px;border-radius:10px;background:#f1f5f9;">
-                    <div class="progress-bar" role="progressbar" style="width: <?= $pct_done ?>%;background:<?= $bar_color ?>;border-radius:10px;" aria-valuenow="<?= $pct_done ?>" aria-valuemin="0" aria-valuemax="100"></div>
+                  <div style="overflow:hidden;">
+                    <div class="todo-kpi-value" style="color:#0284c7;"><?= number_format($total_created_today) ?></div>
+                    <div class="todo-kpi-label">Ditambahkan Hari Ini</div>
+                  </div>
+                </div>
+
+                <!-- 5. Selesai Hari Ini -->
+                <div class="todo-kpi-card">
+                  <div class="todo-kpi-icon-box" style="background:#fdf4ff; color:#a855f7;">
+                    <i class="feather icon-star" style="font-size:17px;"></i>
+                  </div>
+                  <div style="overflow:hidden;">
+                    <div class="todo-kpi-value" style="color:#9333ea;"><?= number_format($total_done_today) ?></div>
+                    <div class="todo-kpi-label">Selesai Hari Ini</div>
+                  </div>
+                </div>
+
+                <!-- 6. Progress Card -->
+                <div class="todo-kpi-progress-card">
+                  <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
+                    <span style="font-size:11px; font-weight:600; color:#64748b;">Progress Selesai</span>
+                    <span style="font-size:11px; font-weight:700; color:<?= $bar_color ?>; background:rgba(0,0,0,0.04); padding:1px 6px; border-radius:4px;">
+                      <?= $pct_done ?>%
+                    </span>
+                  </div>
+                  <div style="height:7px; background:#f1f5f9; border-radius:10px; overflow:hidden;">
+                    <div style="width:<?= $pct_done ?>%; background:<?= $bar_color ?>; height:100%; border-radius:10px; transition:width 0.4s ease;"></div>
                   </div>
                 </div>
               </div>
