@@ -1351,7 +1351,7 @@ $user_info = $UsersModel->where('user_id', $usession['sup_user_id'])->first();
 
                 <!-- View Dokumen Tab -->
                 <div class="tab-pane fade" id="pills-dokumen" role="tabpanel">
-                    <div class="card-body" style="padding:20px;">
+                    <div class="card-body p-3">
                         <?php
                         $isPribadi = ($rental['jenis_sewa'] ?? 'pribadi') === 'pribadi';
                         $docFiles2 = [
@@ -1378,8 +1378,18 @@ $user_info = $UsersModel->where('user_id', $usession['sup_user_id'])->first();
                         $baseRentals2 = base_url('uploads/rentals/');
                         $imgExts2 = ['jpg', 'jpeg', 'png', 'gif', 'webp'];
                         ?>
-                        <div class="row">
-                            <?php foreach ($docFiles2 as $label => $doc):
+
+                        <!-- Card: Berkas Penyewa -->
+                        <div class="edit-section-card">
+                            <div class="edit-section-header">
+                                <h6 class="edit-section-title">
+                                    <i class="feather icon-file-text text-primary"></i> Berkas &amp; Dokumen Penyewa
+                                </h6>
+                                <span class="badge badge-light-primary font-weight-bold" style="font-size: 11px;"><?= count($docFiles2) ?> Dokumen</span>
+                            </div>
+                            <div class="edit-section-body">
+                                <div class="row">
+                                    <?php foreach ($docFiles2 as $label => $doc):
                                 $file      = trim($doc['file'] ?? '');
                                 $gdriveId  = trim($doc['gdrive'] ?? '');
                                 $hasGdrive = !empty($gdriveId);
@@ -1467,15 +1477,31 @@ $user_info = $UsersModel->where('user_id', $usession['sup_user_id'])->first();
                                         </div>
                                     </div>
                                 </div>
-                            <?php endforeach; ?>
+                                    <?php endforeach; ?>
+                                </div>
+                            </div>
+                        </div>
 
-                            <?php
-                            // ── Foto Pengembalian Client ───────────────────────────
-                            $fotoPengembalian = $rental['foto_pengembalian_client'] ?? '';
-                            $fotoPengembalianGdrive = $rental['gdrive_foto_pengembalian_id'] ?? '';
-                            $hasFotoPengembalian = !empty($fotoPengembalian) || !empty($fotoPengembalianGdrive);
-                            if ($hasFotoPengembalian):
-                                $fpLocalFileExists = false;
+                        <?php
+                        // ── Foto Pengembalian & Tiba Gudang ────────────────────
+                        $fotoPengembalian = $rental['foto_pengembalian_client'] ?? '';
+                        $fotoPengembalianGdrive = $rental['gdrive_foto_pengembalian_id'] ?? '';
+                        $hasFotoPengembalian = !empty($fotoPengembalian) || !empty($fotoPengembalianGdrive);
+                        $hasFotoGudang_ = !empty($rental['foto_tiba_gudang'] ?? '') || !empty($rental['gdrive_foto_tiba_gudang_id'] ?? '');
+                        if ($hasFotoPengembalian || $hasFotoGudang_):
+                        ?>
+                        <!-- Card: Foto Pengembalian -->
+                        <div class="edit-section-card">
+                            <div class="edit-section-header">
+                                <h6 class="edit-section-title">
+                                    <i class="feather icon-camera text-warning"></i> Foto Pengembalian
+                                </h6>
+                                <span class="badge badge-light-warning font-weight-bold" style="font-size: 11px;">Dokumentasi</span>
+                            </div>
+                            <div class="edit-section-body">
+                                <div class="row">
+                        <?php if ($hasFotoPengembalian):
+                            $fpLocalFileExists = false;
                                 if (!empty($fotoPengembalian)) {
                                     if (file_exists(FCPATH . 'uploads/rentals/' . $fotoPengembalian)) {
                                         $fpLocalFileExists = true;
@@ -1494,14 +1520,17 @@ $user_info = $UsersModel->where('user_id', $usession['sup_user_id'])->first();
                                     $fpPreview = 'https://drive.google.com/file/d/' . esc($fotoPengembalianGdrive, 'attr') . '/preview';
                                     $fpView    = 'https://drive.google.com/file/d/' . esc($fotoPengembalianGdrive, 'attr') . '/view';
                                     $fpIsFrame = true;
-                                }
-                            ?>
-                            <div class="col-md-4 mb-3">
-                                <div style="border:2px solid #fd7e14;border-radius:10px;overflow:hidden;">
-                                    <div style="background:#fff3e0;padding:8px 14px;border-bottom:1px solid #fd7e14;display:flex;align-items:center;justify-content:space-between;">
-                                        <span style="font-weight:700;font-size:12px;color:#fd7e14;"><i class="feather icon-camera mr-1"></i> Foto Pengembalian Client</span>
-                                    </div>
-                                    <div style="height:200px;background:#fff8f0;display:flex;align-items:center;justify-content:center;overflow:hidden;position:relative;">
+                                 }
+                        ?>
+                                    <div class="col-md-4 mb-3">
+                                        <div style="border: 1px solid #e2e8f0; border-radius: 10px; overflow: hidden; background: #ffffff; box-shadow: 0 1px 3px rgba(0,0,0,0.04);">
+                                            <div style="background: #fff8f0; padding: 8px 14px; border-bottom: 1px solid #ffe0bb; display:flex; align-items:center; justify-content:space-between;">
+                                                <span style="font-weight: 700; font-size: 12px; color: #c2410c; text-transform: uppercase; letter-spacing: 0.5px;">
+                                                    <i class="feather icon-camera mr-1"></i> Foto Pengembalian Client
+                                                </span>
+                                                <span class="badge badge-light-warning" style="font-size: 10px;">Ada</span>
+                                            </div>
+                                            <div style="height: 180px; background: #fff8f0; display:flex; align-items:center; justify-content:center; overflow:hidden; position:relative;">
                                         <?php if ($fpHasLocal): ?>
                                             <img src="<?= esc($fpLocalUrl, 'attr') ?>" style="width:100%;height:100%;object-fit:cover;cursor:pointer;"
                                                 onclick="viewDocument('<?= esc($fpLocalUrl,'js') ?>', 'Foto Pengembalian Client', false)"
@@ -1536,75 +1565,85 @@ $user_info = $UsersModel->where('user_id', $usession['sup_user_id'])->first();
                             </div>
                             <?php endif; ?>
 
-                            <?php
-                            // ── Foto Tiba Gudang ───────────────────────────────────
-                            $fotoGudang = $rental['foto_tiba_gudang'] ?? '';
-                            $fotoGudangGdrive = $rental['gdrive_foto_tiba_gudang_id'] ?? '';
-                            $hasFotoGudang = !empty($fotoGudang) || !empty($fotoGudangGdrive);
-                            if ($hasFotoGudang):
-                                $fgLocalFileExists = false;
-                                if (!empty($fotoGudang)) {
-                                    if (file_exists(FCPATH . 'uploads/rentals/' . $fotoGudang)) {
-                                        $fgLocalFileExists = true;
-                                    } elseif (file_exists(FCPATH . 'public/uploads/rentals/' . $fotoGudang)) {
-                                        $fgLocalFileExists = true;
-                                    }
+                        <?php
+                        // ── Foto Tiba Gudang ───────────────────────────────────
+                        $fotoGudang = $rental['foto_tiba_gudang'] ?? '';
+                        $fotoGudangGdrive = $rental['gdrive_foto_tiba_gudang_id'] ?? '';
+                        $hasFotoGudang = !empty($fotoGudang) || !empty($fotoGudangGdrive);
+                        if ($hasFotoGudang):
+                            $fgLocalFileExists = false;
+                            if (!empty($fotoGudang)) {
+                                if (file_exists(FCPATH . 'uploads/rentals/' . $fotoGudang)) {
+                                    $fgLocalFileExists = true;
+                                } elseif (file_exists(FCPATH . 'public/uploads/rentals/' . $fotoGudang)) {
+                                    $fgLocalFileExists = true;
                                 }
-                                $fgHasLocal = $fgLocalFileExists;
-                                $fgLocalUrl = $fgHasLocal ? $baseRentals2 . $fotoGudang : '';
-                                
-                                if ($fgHasLocal) {
-                                    $fgPreview = $fgLocalUrl;
-                                    $fgView    = $fgLocalUrl;
-                                    $fgIsFrame = false;
-                                } else {
-                                    $fgPreview = 'https://drive.google.com/file/d/' . esc($fotoGudangGdrive, 'attr') . '/preview';
-                                    $fgView    = 'https://drive.google.com/file/d/' . esc($fotoGudangGdrive, 'attr') . '/view';
-                                    $fgIsFrame = true;
-                                }
-                            ?>
-                            <div class="col-md-4 mb-3">
-                                <div style="border:2px solid #17a2b8;border-radius:10px;overflow:hidden;">
-                                    <div style="background:#e0f7fa;padding:8px 14px;border-bottom:1px solid #17a2b8;display:flex;align-items:center;justify-content:space-between;">
-                                        <span style="font-weight:700;font-size:12px;color:#17a2b8;"><i class="feather icon-package mr-1"></i> Foto Tiba Gudang</span>
-                                    </div>
-                                    <div style="height:200px;background:#f0fafc;display:flex;align-items:center;justify-content:center;overflow:hidden;position:relative;">
-                                        <?php if ($fgHasLocal): ?>
-                                            <img src="<?= esc($fgLocalUrl, 'attr') ?>" style="width:100%;height:100%;object-fit:cover;cursor:pointer;"
-                                                onclick="viewDocument('<?= esc($fgLocalUrl,'js') ?>', 'Foto Tiba Gudang', false)"
-                                                onerror="this.style.display='none';this.nextElementSibling.style.display='flex'">
-                                            <div style="display:none;text-align:center;color:#94a3b8;flex-direction:column;align-items:center;justify-content:center;">
-                                                <i class="feather icon-alert-circle" style="font-size:2rem;color:#e74c3c;"></i>
-                                                <p style="font-size:11px;margin-top:6px;">File tidak ditemukan</p>
+                            }
+                            $fgHasLocal = $fgLocalFileExists;
+                            $fgLocalUrl = $fgHasLocal ? $baseRentals2 . $fotoGudang : '';
+                            
+                            if ($fgHasLocal) {
+                                $fgPreview = $fgLocalUrl;
+                                $fgView    = $fgLocalUrl;
+                                $fgIsFrame = false;
+                            } else {
+                                $fgPreview = 'https://drive.google.com/file/d/' . esc($fotoGudangGdrive, 'attr') . '/preview';
+                                $fgView    = 'https://drive.google.com/file/d/' . esc($fotoGudangGdrive, 'attr') . '/view';
+                                $fgIsFrame = true;
+                            }
+                        ?>
+                                    <div class="col-md-4 mb-3">
+                                        <div style="border: 1px solid #e2e8f0; border-radius: 10px; overflow: hidden; background: #ffffff; box-shadow: 0 1px 3px rgba(0,0,0,0.04);">
+                                            <div style="background: #f0fafc; padding: 8px 14px; border-bottom: 1px solid #bde8f1; display:flex; align-items:center; justify-content:space-between;">
+                                                <span style="font-weight: 700; font-size: 12px; color: #0e7490; text-transform: uppercase; letter-spacing: 0.5px;">
+                                                    <i class="feather icon-package mr-1"></i> Foto Tiba Gudang
+                                                </span>
+                                                <span class="badge badge-light-info" style="font-size: 10px;">Ada</span>
                                             </div>
-                                        <?php elseif (!empty($fotoGudangGdrive)): ?>
-                                            <div style="width:100%;height:100%;position:relative;overflow:hidden;cursor:pointer;"
-                                                onclick="viewDocument('<?= esc($fgPreview,'js') ?>', 'Foto Tiba Gudang', true)">
-                                                <iframe src="<?= $fgPreview ?>" style="width:100%;height:320px;border:none;margin-top:-60px;pointer-events:none;" scrolling="no"></iframe>
-                                                <div style="position:absolute;inset:0;z-index:2;background:transparent;"></div>
+                                            <div style="height: 180px; background: #f0fafc; display:flex; align-items:center; justify-content:center; overflow:hidden; position:relative;">
+                                                <?php if ($fgHasLocal): ?>
+                                                    <img src="<?= esc($fgLocalUrl, 'attr') ?>" style="width:100%;height:100%;object-fit:cover;cursor:pointer;"
+                                                        onclick="viewDocument('<?= esc($fgLocalUrl,'js') ?>', 'Foto Tiba Gudang', false)"
+                                                        onerror="this.style.display='none';this.nextElementSibling.style.display='flex'">
+                                                    <div style="display:none;text-align:center;color:#94a3b8;flex-direction:column;align-items:center;justify-content:center;">
+                                                        <i class="feather icon-alert-circle" style="font-size:2rem;color:#e74c3c;"></i>
+                                                        <p style="font-size:11px;margin-top:6px;">File tidak ditemukan</p>
+                                                    </div>
+                                                <?php elseif (!empty($fotoGudangGdrive)): ?>
+                                                    <div style="width:100%;height:100%;position:relative;overflow:hidden;cursor:pointer;"
+                                                        onclick="viewDocument('<?= esc($fgPreview,'js') ?>', 'Foto Tiba Gudang', true)">
+                                                        <iframe src="<?= $fgPreview ?>" style="width:100%;height:320px;border:none;margin-top:-60px;pointer-events:none;" scrolling="no"></iframe>
+                                                        <div style="position:absolute;inset:0;z-index:2;background:transparent;"></div>
+                                                    </div>
+                                                <?php else: ?>
+                                                    <div style="text-align:center;color:#94a3b8;display:flex;flex-direction:column;align-items:center;justify-content:center;">
+                                                        <i class="feather icon-alert-circle" style="font-size:2rem;color:#e74c3c;"></i>
+                                                        <p style="font-size:11px;margin-top:6px;">File tidak ditemukan</p>
+                                                    </div>
+                                                <?php endif; ?>
                                             </div>
-                                        <?php else: ?>
-                                            <div style="text-align:center;color:#94a3b8;display:flex;flex-direction:column;align-items:center;justify-content:center;">
-                                                <i class="feather icon-alert-circle" style="font-size:2rem;color:#e74c3c;"></i>
-                                                <p style="font-size:11px;margin-top:6px;">File tidak ditemukan</p>
+                                            <div style="padding: 8px 10px; border-top: 1px solid #e2e8f0; display:flex; gap:6px; justify-content:flex-end; background: #fff;">
+                                                <button type="button" class="btn btn-sm btn-outline-info" style="font-size:11px; border-radius: 6px;"
+                                                    onclick="viewDocument('<?= esc($fgPreview,'js') ?>', 'Foto Tiba Gudang', <?= $fgIsFrame ? 'true' : 'false' ?>)">
+                                                    <i class="feather icon-eye"></i> Lihat
+                                                </button>
+                                                <a href="<?= esc($fgView,'attr') ?>" target="_blank" <?= $fgHasLocal ? 'download' : '' ?> class="btn btn-sm btn-outline-secondary" style="font-size:11px; border-radius: 6px;">
+                                                    <i class="feather icon-download"></i> Download
+                                                </a>
                                             </div>
-                                        <?php endif; ?>
+                                        </div>
                                     </div>
-                                    <div style="padding:8px;border-top:1px solid #17a2b8;display:flex;gap:6px;justify-content:flex-end;">
-                                        <button type="button" class="btn btn-sm btn-outline-info" style="font-size:11px;"
-                                            onclick="viewDocument('<?= esc($fgPreview,'js') ?>', 'Foto Tiba Gudang', <?= $fgIsFrame ? 'true' : 'false' ?>)">
-                                            <i class="feather icon-eye"></i> Lihat
-                                        </button>
-                                        <a href="<?= esc($fgView,'attr') ?>" target="_blank" <?= $fgHasLocal ? 'download' : '' ?> class="btn btn-sm btn-outline-secondary" style="font-size:11px;">
-                                            <i class="feather icon-download"></i> Download
-                                        </a>
-                                    </div>
-                                </div>
-                            </div>
-                            <?php endif; ?>
-                        </div>
-                    </div>
+                        <?php endif; ?>
+
+                                </div><!-- end row -->
+                            </div><!-- end edit-section-body -->
+                        </div><!-- end edit-section-card foto pengembalian -->
+                        <?php endif; // end if ($hasFotoPengembalian || $hasFotoGudang_) ?>
+
+                    </div><!-- end card-body -->
                 </div><!-- end pills-dokumen -->
+
+
 
                     <?php if (session('errors')): ?>
                         <div class="alert alert-danger">
@@ -2932,10 +2971,9 @@ $user_info = $UsersModel->where('user_id', $usession['sup_user_id'])->first();
                                             </div>
                                         </div>
                                     </div>
-                                </div>
+                                
                             </div>
-                        </div>
-
+                        
                             <!-- Action Buttons Footer -->
                             <div class="d-flex justify-content-between align-items-center mt-3 pt-3 border-top">
                                 <span class="text-muted small">
@@ -2952,7 +2990,7 @@ $user_info = $UsersModel->where('user_id', $usession['sup_user_id'])->first();
                                     </button>
                                 </div>
                             </div>
-                        </div>
+                        </div><!-- end card-body -->
                         </form>
                     </div>
 
