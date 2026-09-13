@@ -33,6 +33,13 @@ class RentalPublic extends BaseController
                 ->orderBy('constants_id', 'ASC')
                 ->get()->getResultArray();
         } catch (\Throwable $e) { $data['shipping_costs'] = []; }
+        if (empty($data['shipping_costs'])) {
+            $data['shipping_costs'] = [
+                ['constants_id' => 363, 'category_name' => '1 - 20 km', 'min_km' => 1, 'max_km' => 20, 'field_one' => '25000', 'field_two' => '55000'],
+                ['constants_id' => 364, 'category_name' => '21 - 25 km', 'min_km' => 21, 'max_km' => 25, 'field_one' => '35000', 'field_two' => '70000'],
+                ['constants_id' => 421, 'category_name' => '26 - 30 km', 'min_km' => 26, 'max_km' => 30, 'field_one' => '45000', 'field_two' => '90000'],
+            ];
+        }
 
         // Laptops
         try {
@@ -623,5 +630,242 @@ class RentalPublic extends BaseController
                 ]);
             }
         }
+    }
+
+    /**
+     * Hitung jarak dan tarif ongkir dinamis dari Kantor Iskom
+     * Jl. Bukit No 29 B, Kp. Makasar, Jaktim (-6.2664338, 106.8758517)
+     */
+    public function calculateShipping()
+    {
+        $request = \Config\Services::request();
+        $address = trim($request->getVar('address') ?? '');
+        $lat     = $request->getVar('lat');
+        $lng     = $request->getVar('lng');
+
+        // Kantor Iskom
+        $originLat = -6.2664338;
+        $originLng = 106.8758517;
+
+        $destLat = null;
+        $destLng = null;
+
+        if ($lat !== null && $lng !== null && is_numeric($lat) && is_numeric($lng) && (float)$lat != 0) {
+            $destLat = (float)$lat;
+            $destLng = (float)$lng;
+        } elseif (!empty($address)) {
+            $cleanAddress = preg_replace('/\s+/', ' ', $address);
+            $queryUrl = "https://nominatim.openstreetmap.org/search?q=" . urlencode($cleanAddress) . "&format=json&limit=1&countrycodes=id";
+
+            try {
+                $client = \Config\Services::curlrequest(['timeout' => 2.5]);
+                $response = $client->get($queryUrl, [
+                    'headers' => [
+                        'User-Agent' => 'IskomShippingCalc/1.0 (info@istanakomputer.com)'
+                    ]
+                ]);
+                if ($response->getStatusCode() === 200) {
+                    $json = json_decode($response->getBody(), true);
+                    if (!empty($json[0]['lat']) && !empty($json[0]['lon'])) {
+                        $destLat = (float)$json[0]['lat'];
+                        $destLng = (float)$json[0]['lon'];
+                    }
+                }
+            } catch (\Throwable $e) {}
+
+            // Fallback koordinat jika external geocode gagal
+            if ($destLat === null) {
+                $destCoord = $this->getJabodetabekFallbackCoords($cleanAddress);
+                if ($destCoord) {
+                    $destLat = $destCoord['lat'];
+                    $destLng = $destCoord['lng'];
+                }
+            }
+        }
+
+        if ($destLat === null || $destLng === null) {
+            return $this->response->setJSON([
+                'status'  => false,
+                'message' => 'Koordinat alamat belum dapat dipastikan. Silakan pilih pengiriman manual atau gunakan tombol GPS.',
+                'origin'  => 'Jl. Bukit No 29 B, Kp. Makasar, Jaktim'
+            ]);
+        }
+
+        // Haversine formula
+        $R = 6371; // km
+        $dLat = deg2rad($destLat - $originLat);
+        $dLng = deg2rad($destLng - $originLng);
+        $a = sin($dLat / 2) * sin($dLat / 2) +
+             cos(deg2rad($originLat)) * cos(deg2rad($destLat)) *
+             sin($dLng / 2) * sin($dLng / 2);
+        $c = 2 * atan2(sqrt($a), sqrt(1 - $a));
+        $distance = round($R * $c, 1);
+
+        $shippingCosts = [];
+        try {
+            $db = \Config\Database::connect();
+            $shippingCosts = $db->table('ci_erp_constants')
+                ->where('type', 'biaya_kirim')
+                ->orderBy('min_km', 'ASC')
+                ->orderBy('constants_id', 'ASC')
+                ->get()->getResultArray();
+        } catch (\Throwable $e) {}
+
+        if (empty($shippingCosts)) {
+            $shippingCosts = [
+                ['constants_id' => 363, 'category_name' => '1 - 20 km', 'min_km' => 1, 'max_km' => 20, 'field_one' => '25000', 'field_two' => '55000'],
+                ['constants_id' => 364, 'category_name' => '21 - 25 km', 'min_km' => 21, 'max_km' => 25, 'field_one' => '35000', 'field_two' => '70000'],
+                ['constants_id' => 421, 'category_name' => '26 - 30 km', 'min_km' => 26, 'max_km' => 30, 'field_one' => '45000', 'field_two' => '90000'],
+            ];
+        }
+
+        $matchedTier = null;
+        if (!empty($shippingCosts)) {
+            $first = $shippingCosts[0];
+            if ($distance <= (float)($first['max_km'] ?? 0)) {
+                $matchedTier = $first;
+            } else {
+                foreach ($shippingCosts as $sc) {
+                    $min = (float)($sc['min_km'] ?? 0);
+                    $max = (float)($sc['max_km'] ?? 0);
+                    if ($distance >= $min && ($max == 0 || $distance <= $max)) {
+                        $matchedTier = $sc;
+                        break;
+                    }
+                }
+            }
+            if (!$matchedTier) {
+                $matchedTier = end($shippingCosts);
+                $matchedTier['is_out_of_range'] = true;
+            }
+        }
+
+        $costAntar   = (int)($matchedTier['field_one'] ?? 25000);
+        $costJemput  = (int)($matchedTier['field_two'] ?? 55000);
+        $tierName    = $matchedTier['category_name'] ?? 'Standar';
+
+        return $this->response->setJSON([
+            'status'          => true,
+            'distance_km'     => $distance,
+            'origin'          => 'Jl. Bukit No 29 B, Kp. Makasar, Jaktim',
+            'cost_antar'      => $costAntar,
+            'cost_jemput'     => $costJemput,
+            'tier_name'       => $tierName,
+            'tier_id'         => $matchedTier['constants_id'] ?? null,
+            'is_out_of_range' => !empty($matchedTier['is_out_of_range'])
+        ]);
+    }
+
+    private function getJabodetabekFallbackCoords(string $address): ?array
+    {
+        $addr = strtolower($address);
+        $coords = [
+            'makasar'         => ['lat' => -6.2664, 'lng' => 106.8758],
+            'kramat jati'     => ['lat' => -6.2731, 'lng' => 106.8682],
+            'pinang ranti'    => ['lat' => -6.2892, 'lng' => 106.8853],
+            'halim'           => ['lat' => -6.2552, 'lng' => 106.8841],
+            'ciracas'         => ['lat' => -6.3314, 'lng' => 106.8758],
+            'cipayung'        => ['lat' => -6.3241, 'lng' => 106.9021],
+            'pasar rebo'      => ['lat' => -6.3211, 'lng' => 106.8614],
+            'duren sawit'     => ['lat' => -6.2341, 'lng' => 106.9142],
+            'jatinegara'      => ['lat' => -6.2291, 'lng' => 106.8703],
+            'matraman'        => ['lat' => -6.2052, 'lng' => 106.8601],
+            'pulo gadung'     => ['lat' => -6.1963, 'lng' => 106.8984],
+            'pulogadung'      => ['lat' => -6.1963, 'lng' => 106.8984],
+            'cakung'          => ['lat' => -6.1843, 'lng' => 106.9463],
+            'jakarta timur'   => ['lat' => -6.2250, 'lng' => 106.9004],
+
+            'pancoran'        => ['lat' => -6.2527, 'lng' => 106.8458],
+            'tebet'           => ['lat' => -6.2304, 'lng' => 106.8522],
+            'pasar minggu'    => ['lat' => -6.2855, 'lng' => 106.8352],
+            'mampang'         => ['lat' => -6.2558, 'lng' => 106.8242],
+            'cilandak'        => ['lat' => -6.2921, 'lng' => 106.8042],
+            'jagakarsa'       => ['lat' => -6.3354, 'lng' => 106.8272],
+            'kebayoran baru'  => ['lat' => -6.2443, 'lng' => 106.8006],
+            'kebayoran lama'  => ['lat' => -6.2415, 'lng' => 106.7772],
+            'pesanggrahan'    => ['lat' => -6.2611, 'lng' => 106.7612],
+            'setiabudi'       => ['lat' => -6.2162, 'lng' => 106.8306],
+            'jakarta selatan' => ['lat' => -6.2615, 'lng' => 106.8106],
+
+            'menteng'         => ['lat' => -6.1953, 'lng' => 106.8372],
+            'gambir'          => ['lat' => -6.1751, 'lng' => 106.8271],
+            'senen'           => ['lat' => -6.1882, 'lng' => 106.8462],
+            'kemayoran'       => ['lat' => -6.1602, 'lng' => 106.8621],
+            'tanah abang'     => ['lat' => -6.1983, 'lng' => 106.8142],
+            'cempaka putih'   => ['lat' => -6.1832, 'lng' => 106.8711],
+            'sawah besar'     => ['lat' => -6.1552, 'lng' => 106.8311],
+            'johar baru'      => ['lat' => -6.1852, 'lng' => 106.8581],
+            'jakarta pusat'   => ['lat' => -6.1805, 'lng' => 106.8284],
+
+            'palmerah'        => ['lat' => -6.1983, 'lng' => 106.7942],
+            'grogol'          => ['lat' => -6.1663, 'lng' => 106.7862],
+            'kebon jeruk'     => ['lat' => -6.1923, 'lng' => 106.7682],
+            'kembangan'       => ['lat' => -6.1823, 'lng' => 106.7412],
+            'cengkareng'      => ['lat' => -6.1523, 'lng' => 106.7322],
+            'kalideres'       => ['lat' => -6.1483, 'lng' => 106.7022],
+            'tambora'         => ['lat' => -6.1463, 'lng' => 106.8042],
+            'taman sari'      => ['lat' => -6.1463, 'lng' => 106.8182],
+            'jakarta barat'   => ['lat' => -6.1683, 'lng' => 106.7588],
+
+            'kelapa gading'   => ['lat' => -6.1603, 'lng' => 106.9062],
+            'tanjung priok'   => ['lat' => -6.1263, 'lng' => 106.8822],
+            'koja'            => ['lat' => -6.1243, 'lng' => 106.9142],
+            'penjaringan'     => ['lat' => -6.1243, 'lng' => 106.7862],
+            'pademangan'      => ['lat' => -6.1363, 'lng' => 106.8402],
+            'cilincing'       => ['lat' => -6.1203, 'lng' => 106.9402],
+            'jakarta utara'   => ['lat' => -6.1384, 'lng' => 106.8642],
+
+            'cimanggis'       => ['lat' => -6.3752, 'lng' => 106.8682],
+            'beji'            => ['lat' => -6.3723, 'lng' => 106.8202],
+            'cinere'          => ['lat' => -6.3253, 'lng' => 106.7842],
+            'pancoran mas'    => ['lat' => -6.3983, 'lng' => 106.8142],
+            'sukmajaya'       => ['lat' => -6.4023, 'lng' => 106.8402],
+            'sawangan'        => ['lat' => -6.4103, 'lng' => 106.7642],
+            'tapos'           => ['lat' => -6.4253, 'lng' => 106.8802],
+            'cilodong'        => ['lat' => -6.4353, 'lng' => 106.8402],
+            'bojongsari'      => ['lat' => -6.4203, 'lng' => 106.7342],
+            'depok'           => ['lat' => -6.4025, 'lng' => 106.7942],
+
+            'pondok gede'     => ['lat' => -6.2863, 'lng' => 106.9142],
+            'jatiasih'        => ['lat' => -6.3023, 'lng' => 106.9602],
+            'pondok melati'   => ['lat' => -6.3163, 'lng' => 106.9242],
+            'jatisampurna'    => ['lat' => -6.3503, 'lng' => 106.9302],
+            'cibubur'         => ['lat' => -6.3688, 'lng' => 106.8906],
+            'bekasi barat'    => ['lat' => -6.2363, 'lng' => 106.9742],
+            'bekasi selatan'  => ['lat' => -6.2623, 'lng' => 106.9802],
+            'bekasi timur'    => ['lat' => -6.2623, 'lng' => 107.0142],
+            'bekasi utara'    => ['lat' => -6.2163, 'lng' => 107.0002],
+            'medan satria'    => ['lat' => -6.1963, 'lng' => 106.9802],
+            'rawalumbu'       => ['lat' => -6.2753, 'lng' => 106.9982],
+            'mustika jaya'    => ['lat' => -6.3123, 'lng' => 107.0242],
+            'bantar gebang'   => ['lat' => -6.3323, 'lng' => 106.9942],
+            'tambun'          => ['lat' => -6.2623, 'lng' => 107.0602],
+            'cikarang'        => ['lat' => -6.3123, 'lng' => 107.1602],
+            'bekasi'          => ['lat' => -6.2383, 'lng' => 106.9756],
+
+            'ciputat'         => ['lat' => -6.3103, 'lng' => 106.7442],
+            'pamulang'        => ['lat' => -6.3453, 'lng' => 106.7342],
+            'pondok aren'     => ['lat' => -6.2753, 'lng' => 106.7142],
+            'bintaro'         => ['lat' => -6.2753, 'lng' => 106.7142],
+            'serpong'         => ['lat' => -6.3153, 'lng' => 106.6742],
+            'bsd'             => ['lat' => -6.3023, 'lng' => 106.6842],
+            'setu'            => ['lat' => -6.3453, 'lng' => 106.6742],
+            'tangerang selatan'=>['lat' => -6.2888, 'lng' => 106.7179],
+            'tangerang'       => ['lat' => -6.1783, 'lng' => 106.6319],
+
+            'cibinong'        => ['lat' => -6.4806, 'lng' => 106.8337],
+            'gunung putri'    => ['lat' => -6.4303, 'lng' => 106.9142],
+            'cileungsi'       => ['lat' => -6.4003, 'lng' => 106.9602],
+            'citeureup'       => ['lat' => -6.5003, 'lng' => 106.8802],
+            'bojong gede'     => ['lat' => -6.4953, 'lng' => 106.7952],
+            'bogor'           => ['lat' => -6.5971, 'lng' => 106.8060],
+        ];
+
+        foreach ($coords as $key => $coord) {
+            if (strpos($addr, $key) !== false) {
+                return $coord;
+            }
+        }
+        return null;
     }
 }

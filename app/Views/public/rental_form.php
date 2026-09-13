@@ -686,45 +686,72 @@ body { -webkit-font-smoothing: antialiased; }
         <input type="hidden" id="end_date" name="end_date">
       </div>
 
-      <!-- Pengiriman — di bawah durasi -->
+      <!-- Pengiriman — Dinamis dari Alamat Domisili -->
+      <?php
+        $defaultAntar = 25000;
+        $defaultJemput = 55000;
+        $defaultTierName = '1 - 20 km';
+        if (!empty($shipping_costs)) {
+          $firstSc = $shipping_costs[0];
+          $defaultAntar = (int)($firstSc['field_one'] ?? 25000);
+          $defaultJemput = (int)($firstSc['field_two'] ?? 55000);
+          $defaultTierName = esc($firstSc['category_name'] ?? '1 - 20 km');
+        }
+      ?>
       <div class="card">
         <div class="card-title"><span>🚚</span> Pengiriman</div>
+
+        <!-- Info Asal & Jarak Dinamis -->
+        <div style="background: var(--bg); border: 1.5px dashed var(--border); border-radius: 12px; padding: 12px 14px; margin-bottom: 14px;">
+          <div style="display:flex;align-items:flex-start;justify-content:space-between;gap:10px;flex-wrap:wrap;">
+            <div style="display:flex;align-items:flex-start;gap:8px;">
+              <span style="font-size:16px;line-height:1.2;">📍</span>
+              <div style="font-size:12px;color:var(--muted);line-height:1.4;">
+                <strong style="color:var(--text);">Asal Pengiriman:</strong> Kantor Istana Komputer<br>
+                <span>Jl. Bukit No 29 B, Kp. Makasar, Jaktim, DKI Jakarta</span>
+              </div>
+            </div>
+            <button type="button" onclick="detectUserGps(event)" id="btn-detect-gps" style="background:#fff;border:1.5px solid var(--primary);color:var(--primary);font-size:11px;font-weight:700;padding:6px 10px;border-radius:8px;cursor:pointer;display:inline-flex;align-items:center;gap:4px;white-space:nowrap;transition:all .2s;flex-shrink:0;">
+              <span>🎯 Deteksi Lokasi GPS</span>
+            </button>
+          </div>
+          <div id="shipping-dist-badge" style="margin-top:8px;padding-top:8px;border-top:1px dashed var(--border);font-size:12px;color:var(--muted);display:flex;align-items:center;gap:6px;">
+            <span>💡 Biaya pengiriman dihitung otomatis berdasarkan jarak alamat domisili ke kantor kami.</span>
+          </div>
+        </div>
+
         <div class="radio-group" id="shipping-radio-group">
-          <?php foreach ($shipping_costs as $sc): ?>
-            <?php
-              $label = esc($sc['category_name']);
-              $c1 = (int)($sc['field_one'] ?? 0);
-              $c2 = (int)($sc['field_two'] ?? 0);
-            ?>
-            <?php if ($c1 > 0): ?>
-            <div class="radio-item" onclick="selectShipping(this, <?= $c1 ?>, '<?= $label ?> (Antar Saja)')">
-              <div class="radio-dot"></div>
-              <div>
-                <div class="radio-label"><?= $label ?> <span style="font-size:11px;font-weight:normal;color:var(--muted);">(Antar Saja)</span></div>
-                <div class="radio-desc">Rp <?= number_format($c1, 0, ',', '.') ?></div>
-              </div>
-            </div>
-            <?php endif; ?>
-            <?php if ($c2 > 0): ?>
-            <div class="radio-item" onclick="selectShipping(this, <?= $c2 ?>, '<?= $label ?> (Antar & Jemput)')">
-              <div class="radio-dot"></div>
-              <div>
-                <div class="radio-label"><?= $label ?> <span style="font-size:11px;font-weight:normal;color:var(--muted);">(Antar & Jemput)</span></div>
-                <div class="radio-desc">Rp <?= number_format($c2, 0, ',', '.') ?></div>
-              </div>
-            </div>
-            <?php endif; ?>
-          <?php endforeach; ?>
-          <div class="radio-item" onclick="selectShipping(this, 0, 'Ambil di Toko')">
+          <!-- 1. Ambil di Toko -->
+          <div class="radio-item selected" id="shipping-opt-pickup" onclick="selectShippingMode('pickup')">
             <div class="radio-dot"></div>
-            <div>
-              <div class="radio-label">Ambil di Toko</div>
-              <div class="radio-desc" style="color:#28a745;">Gratis</div>
+            <div style="flex:1;">
+              <div class="radio-label">Ambil di Toko (Self Pick-up)</div>
+              <div class="radio-desc" style="color:#28a745;font-weight:700;">Gratis <span style="font-size:11px;font-weight:normal;color:var(--muted);">(Ambil langsung di kantor Iskom)</span></div>
+            </div>
+          </div>
+
+          <!-- 2. Antar Saja -->
+          <div class="radio-item" id="shipping-opt-antar" onclick="selectShippingMode('antar')">
+            <div class="radio-dot"></div>
+            <div style="flex:1;">
+              <div class="radio-label">Antar Saja ke Alamat Domisili <span id="tier-antar-val" style="font-size:11px;font-weight:normal;color:var(--muted);">(<?= $defaultTierName ?>)</span></div>
+              <div class="radio-desc" id="price-antar-val">Rp <?= number_format($defaultAntar, 0, ',', '.') ?></div>
+            </div>
+          </div>
+
+          <!-- 3. Antar & Jemput -->
+          <div class="radio-item" id="shipping-opt-jemput" onclick="selectShippingMode('jemput')">
+            <div class="radio-dot"></div>
+            <div style="flex:1;">
+              <div class="radio-label">Antar & Jemput ke Alamat Domisili <span id="tier-jemput-val" style="font-size:11px;font-weight:normal;color:var(--muted);">(<?= $defaultTierName ?>)</span></div>
+              <div class="radio-desc" id="price-jemput-val">Rp <?= number_format($defaultJemput, 0, ',', '.') ?></div>
             </div>
           </div>
         </div>
+
         <input type="hidden" id="shipping_cost" name="shipping_cost" value="0">
-        <input type="hidden" id="shipping_type" name="shipping_type">
+        <input type="hidden" id="shipping_type" name="shipping_type" value="Ambil di Toko">
+        <input type="hidden" id="shipping_distance_km" name="shipping_distance_km" value="">
       </div>
 
     </div>
@@ -1427,14 +1454,146 @@ function updatePriceDisplays() {
   updateSummary();
 }
 
+// === PENGIRIMAN DINAMIS DARI KANTOR ISKOM MAKASAR ===
+let currentShippingMode = 'pickup';
+let currentCostAntar    = <?= (int)$defaultAntar ?>;
+let currentCostJemput   = <?= (int)$defaultJemput ?>;
+let currentTierName     = '<?= esc($defaultTierName) ?>';
+let currentDistKm       = null;
+
+function selectShippingMode(mode) {
+  currentShippingMode = mode;
+  document.querySelectorAll('#shipping-radio-group .radio-item').forEach(r => r.classList.remove('selected'));
+  const card = document.getElementById('shipping-opt-' + mode);
+  if (card) card.classList.add('selected');
+
+  let cost = 0;
+  let type = 'Ambil di Toko';
+  if (mode === 'antar') {
+    cost = currentCostAntar;
+    type = currentTierName + ' (Antar Saja)';
+  } else if (mode === 'jemput') {
+    cost = currentCostJemput;
+    type = currentTierName + ' (Antar & Jemput)';
+  }
+
+  shippingCost = cost;
+  document.getElementById('shipping_cost').value = cost;
+  document.getElementById('shipping_type').value = type;
+  if (currentDistKm !== null) {
+    document.getElementById('shipping_distance_km').value = currentDistKm;
+  }
+  updatePriceDisplays();
+}
+
 function selectShipping(el, cost, type) {
   document.querySelectorAll('#shipping-radio-group .radio-item').forEach(r => r.classList.remove('selected'));
   el.classList.add('selected');
   shippingCost = cost;
   document.getElementById('shipping_cost').value = cost;
   document.getElementById('shipping_type').value = type;
-  if (durationDays > 0) calcDuration();
-  calcDuration();
+  updatePriceDisplays();
+}
+
+function detectUserGps(e) {
+  if (e) e.preventDefault();
+  if (!navigator.geolocation) {
+    alert('Browser Anda tidak mendukung deteksi lokasi GPS.');
+    return;
+  }
+  const badge = document.getElementById('shipping-dist-badge');
+  const btn   = document.getElementById('btn-detect-gps');
+  if (btn) btn.innerHTML = '<span>⏳ Mendeteksi...</span>';
+  if (badge) badge.innerHTML = '<span style="color:var(--primary);font-weight:600;">⏳ Mendeteksi lokasi GPS perangkat Anda...</span>';
+
+  navigator.geolocation.getCurrentPosition(function(pos) {
+    if (btn) btn.innerHTML = '<span>🎯 Lokasi Terdeteksi</span>';
+    fetchDynamicShipping(pos.coords.latitude, pos.coords.longitude, '');
+  }, function(err) {
+    if (btn) btn.innerHTML = '<span>🎯 Deteksi Lokasi GPS</span>';
+    if (badge) badge.innerHTML = '<span style="color:#dc3545;">⚠️ Izin GPS ditolak atau gagal. Jarak otomatis dihitung dari alamat domisili.</span>';
+  }, { timeout: 10000, enableHighAccuracy: true });
+}
+
+function getDomisiliAddressString() {
+  const isSame = document.getElementById('same_address')?.checked;
+  const prefix = isSame ? 'ktp_' : 'dom_';
+
+  const detail = (document.getElementById(prefix + 'address_detail')?.value || '').trim();
+  const villageEl = document.getElementById(prefix + 'village');
+  const districtEl = document.getElementById(prefix + 'district');
+  const regencyEl = document.getElementById(prefix + 'regency');
+  const provinceEl = document.getElementById(prefix + 'province');
+
+  const village  = (villageEl && villageEl.selectedIndex > 0) ? villageEl.options[villageEl.selectedIndex].text : (document.getElementById(prefix + 'village_name')?.value || '');
+  const district = (districtEl && districtEl.selectedIndex > 0) ? districtEl.options[districtEl.selectedIndex].text : (document.getElementById(prefix + 'district_name')?.value || '');
+  const regency  = (regencyEl && regencyEl.selectedIndex > 0) ? regencyEl.options[regencyEl.selectedIndex].text : (document.getElementById(prefix + 'regency_name')?.value || '');
+  const province = (provinceEl && provinceEl.selectedIndex > 0) ? provinceEl.options[provinceEl.selectedIndex].text : (document.getElementById(prefix + 'province_name')?.value || '');
+
+  const parts = [detail, village, district, regency, province].filter(p => p && !p.startsWith('Pilih ') && !p.startsWith('Memuat'));
+  return parts.join(', ');
+}
+
+let shippingCalcTimeout = null;
+function triggerAddressRecalc() {
+  clearTimeout(shippingCalcTimeout);
+  shippingCalcTimeout = setTimeout(() => {
+    const fullAddr = getDomisiliAddressString();
+    if (fullAddr.length >= 3) {
+      fetchDynamicShipping(null, null, fullAddr);
+    }
+  }, 400);
+}
+
+function fetchDynamicShipping(lat, lng, address) {
+  const badge = document.getElementById('shipping-dist-badge');
+  if (badge && !currentDistKm) {
+    badge.innerHTML = '<span style="color:var(--primary);font-weight:600;">⏳ Menghitung jarak dari Kantor Iskom Makasar...</span>';
+  }
+
+  const payload = new FormData();
+  if (lat && lng) {
+    payload.append('lat', lat);
+    payload.append('lng', lng);
+  } else if (address) {
+    payload.append('address', address);
+  } else {
+    return;
+  }
+
+  fetch('<?= base_url('rental-public/calculate-shipping') ?>', {
+    method: 'POST',
+    body: payload
+  })
+  .then(res => res.json())
+  .then(data => {
+    if (data.status) {
+      currentCostAntar = parseInt(data.cost_antar) || 25000;
+      currentCostJemput = parseInt(data.cost_jemput) || 55000;
+      currentTierName = data.tier_name || '1 - 20 km';
+      currentDistKm = data.distance_km;
+
+      const elAntar = document.getElementById('price-antar-val');
+      const elJemput = document.getElementById('price-jemput-val');
+      const elTierAntar = document.getElementById('tier-antar-val');
+      const elTierJemput = document.getElementById('tier-jemput-val');
+      if (elAntar) elAntar.textContent = 'Rp ' + Number(currentCostAntar).toLocaleString('id-ID');
+      if (elJemput) elJemput.textContent = 'Rp ' + Number(currentCostJemput).toLocaleString('id-ID');
+      if (elTierAntar) elTierAntar.textContent = '(' + currentTierName + ')';
+      if (elTierJemput) elTierJemput.textContent = '(' + currentTierName + ')';
+
+      if (badge) {
+        badge.innerHTML = `<span style="color:#28a745;font-weight:700;">📍 Jarak terhitung: ~${data.distance_km} km</span> <span style="font-size:11px;color:var(--muted);">(${data.tier_name}) dari Kantor Iskom Kp. Makasar</span>`;
+      }
+
+      if (currentShippingMode === 'antar' || currentShippingMode === 'jemput') {
+        selectShippingMode(currentShippingMode);
+      }
+    }
+  })
+  .catch(err => {
+    console.error('Shipping calculation error:', err);
+  });
 }
 
 function selectRentalType(el, type) {
@@ -1713,6 +1872,7 @@ function initWilayah(provinceId, regencyId, districtId, villageId) {
         regencyEl.innerHTML = '<option value="">Pilih Kabupaten</option>';
         data.forEach(item => { regencyEl.innerHTML += `<option value="${item.id}">${item.name}</option>`; });
         regencyEl.disabled = false;
+        triggerAddressRecalc();
       });
   });
 
@@ -1722,6 +1882,7 @@ function initWilayah(provinceId, regencyId, districtId, villageId) {
     villageEl.innerHTML  = '<option value="">Pilih Desa</option>';
     districtEl.disabled  = true;
     villageEl.disabled   = true;
+    triggerAddressRecalc();
 
     fetch(`https://www.emsifa.com/api-wilayah-indonesia/api/districts/${this.value}.json`)
       .then(res => res.json())
@@ -1729,6 +1890,7 @@ function initWilayah(provinceId, regencyId, districtId, villageId) {
         districtEl.innerHTML = '<option value="">Pilih Kecamatan</option>';
         data.forEach(item => { districtEl.innerHTML += `<option value="${item.id}">${item.name}</option>`; });
         districtEl.disabled = false;
+        triggerAddressRecalc();
       });
   });
 
@@ -1736,6 +1898,7 @@ function initWilayah(provinceId, regencyId, districtId, villageId) {
     setText(this, nameId(districtId));
     villageEl.innerHTML = '<option value="">Memuat...</option>';
     villageEl.disabled  = true;
+    triggerAddressRecalc();
 
     fetch(`https://www.emsifa.com/api-wilayah-indonesia/api/villages/${this.value}.json`)
       .then(res => res.json())
@@ -1743,11 +1906,13 @@ function initWilayah(provinceId, regencyId, districtId, villageId) {
         villageEl.innerHTML = '<option value="">Pilih Desa</option>';
         data.forEach(item => { villageEl.innerHTML += `<option value="${item.id}">${item.name}</option>`; });
         villageEl.disabled = false;
+        triggerAddressRecalc();
       });
   });
 
   villageEl.addEventListener('change', function() {
     setText(this, nameId(villageId));
+    triggerAddressRecalc();
   });
 }
 
@@ -1792,12 +1957,20 @@ function toggleSameAddress() {
       }
     });
   }
+  triggerAddressRecalc();
 }
 
 // Init on load
 window.addEventListener('DOMContentLoaded', () => {
   initWilayah('ktp_province', 'ktp_regency', 'ktp_district', 'ktp_village');
   initWilayah('dom_province', 'dom_regency', 'dom_district', 'dom_village');
+  ['dom_address_detail', 'ktp_address_detail'].forEach(id => {
+    const el = document.getElementById(id);
+    if (el) {
+      el.addEventListener('input', triggerAddressRecalc);
+      el.addEventListener('change', triggerAddressRecalc);
+    }
+  });
   const rName = document.getElementById('renter_name');
   if (rName) {
     rName.addEventListener('input', updateSummary);

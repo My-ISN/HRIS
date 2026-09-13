@@ -241,6 +241,7 @@ $priceRanges = $price_ranges;
                     if (provinceId === 'province_ktp' && sameAsKtpCheckbox && sameAsKtpCheckbox.checked) {
                       syncCurrentToKtp();
                     }
+                    erpRecalculateShipping();
                   });
               });
 
@@ -250,7 +251,59 @@ $priceRanges = $price_ranges;
                 if (provinceId === 'province_ktp' && sameAsKtpCheckbox && sameAsKtpCheckbox.checked) {
                   syncCurrentToKtp();
                 }
+                erpRecalculateShipping();
               });
+            }
+
+            let erpShippingTimer = null;
+            function erpRecalculateShipping() {
+              clearTimeout(erpShippingTimer);
+              erpShippingTimer = setTimeout(() => {
+                const prov = document.getElementById('province_current_name')?.value || '';
+                const reg  = document.getElementById('regency_current_name')?.value || '';
+                const dist = document.getElementById('district_current_name')?.value || '';
+                const vil  = document.getElementById('village_current_name')?.value || '';
+
+                const parts = [vil, dist, reg, prov].filter(Boolean);
+                if (parts.length < 2) return;
+
+                const addressStr = parts.join(', ');
+                const hintEl = document.getElementById('erp-shipping-dist-hint');
+                if (hintEl) {
+                  hintEl.innerHTML = '<i class="fas fa-spinner fa-spin text-primary"></i> Menghitung jarak dari Kantor Iskom Makasar...';
+                }
+
+                const fd = new FormData();
+                fd.append('address', addressStr);
+                fetch('<?= base_url('rental-public/calculate-shipping') ?>', {
+                  method: 'POST',
+                  body: fd
+                })
+                .then(r => r.json())
+                .then(res => {
+                  if (res.status) {
+                    if (hintEl) {
+                      hintEl.innerHTML = `<i class="fas fa-check-circle text-success"></i> Jarak: <strong>~${res.distance_km} km</strong> (${res.tier_name}) dari Kantor Iskom (Kp. Makasar)`;
+                    }
+                    const bSelect = document.getElementById('biaya_kirim');
+                    if (bSelect) {
+                      for (let i = 0; i < bSelect.options.length; i++) {
+                        const opt = bSelect.options[i];
+                        const loc = opt.getAttribute('data-location') || '';
+                        if (loc.startsWith(res.tier_name) && loc.includes('Antar Saja')) {
+                          bSelect.selectedIndex = i;
+                          document.getElementById('tipe_pengiriman').value = loc;
+                          break;
+                        }
+                      }
+                      if (typeof calculateAllRows === 'function') {
+                        calculateAllRows();
+                      }
+                    }
+                  }
+                })
+                .catch(() => {});
+              }, 500);
             }
 
             loadWilayah('province_ktp', 'regency_ktp', 'district_ktp', 'village_ktp');
@@ -996,6 +1049,9 @@ $priceRanges = $price_ranges;
                 <?php endif; ?>
               </select>
               <input type="hidden" name="tipe_pengiriman" id="tipe_pengiriman" value="">
+              <small id="erp-shipping-dist-hint" class="text-muted d-block mt-1">
+                <i class="fas fa-map-marker-alt text-primary"></i> Asal: Kantor Iskom (Jl. Bukit No 29 B, Kp. Makasar, Jaktim)
+              </small>
             </div>
           </div>
           <div class="col-md-4">
