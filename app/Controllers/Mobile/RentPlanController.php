@@ -1710,6 +1710,7 @@ class RentPlanController extends BaseMobileController
                 return $this->respond(['status' => false, 'message' => 'Missing barcode'], 400);
             }
 
+            $barcode = trim($barcode);
             $db = \Config\Database::connect();
             
             // 1. Fetch laptop unit info
@@ -1724,27 +1725,61 @@ class RentPlanController extends BaseMobileController
             }
 
             // 2. Fetch active rental info for this barcode
-            // Rental is active if status is 'active', 'pengembalian', or 'problem'
+            // Status aktif/berjalan di ci_rentals: new, confirmed, aktif, active, pengembalian, pending, masalah, problem
+            $activeStatuses = ['new', 'confirmed', 'aktif', 'active', 'pengembalian', 'pending', 'masalah', 'problem'];
+
             $activeRental = $db->table('ci_rentals r')
                 ->select('r.rental_id, r.invoice_number, r.status as rental_status, r.jenis_sewa, r.nama_pribadi, r.nama_perusahaan, u.first_name, u.last_name, u.contact_number')
                 ->join('ci_erp_users u', 'r.renter_id = u.user_id', 'left')
-                ->where('r.barcode', $barcode)
-                ->whereIn('r.status', ['active', 'pengembalian', 'problem'])
+                ->groupStart()
+                    ->where('r.barcode', $barcode)
+                    ->orWhere("FIND_IN_SET(" . $db->escape($barcode) . ", REPLACE(r.barcode, ' ', '')) > 0")
+                ->groupEnd()
+                ->whereIn('r.status', $activeStatuses)
                 ->orderBy('r.rental_id', 'DESC')
                 ->get()->getRowArray();
 
+            // Fallback: Jika unit laptop berstatus 'Disewa' namun tidak ada rental dengan status di atas,
+            // ambil rental terakhir untuk barcode ini agar unit tetap bisa diproses terima kembali
+            if (!$activeRental && (strcasecmp($unit['status'] ?? '', 'Disewa') === 0)) {
+                $activeRental = $db->table('ci_rentals r')
+                    ->select('r.rental_id, r.invoice_number, r.status as rental_status, r.jenis_sewa, r.nama_pribadi, r.nama_perusahaan, u.first_name, u.last_name, u.contact_number')
+                    ->join('ci_erp_users u', 'r.renter_id = u.user_id', 'left')
+                    ->groupStart()
+                        ->where('r.barcode', $barcode)
+                        ->orWhere("FIND_IN_SET(" . $db->escape($barcode) . ", REPLACE(r.barcode, ' ', '')) > 0")
+                    ->groupEnd()
+                    ->orderBy('r.rental_id', 'DESC')
+                    ->get()->getRowArray();
+
+                // Jika benar-benar tidak ada riwayat rental sama sekali namun unit berstatus 'Disewa'
+                if (!$activeRental) {
+                    $activeRental = [
+                        'rental_id'      => null,
+                        'invoice_number' => '-',
+                        'rental_status'  => 'Disewa',
+                        'jenis_sewa'     => 'pribadi',
+                        'nama_pribadi'   => 'Unit Tercatat Disewa',
+                        'contact_number' => '-'
+                    ];
+                }
+            }
+
             if ($activeRental) {
                 $renterName = '';
-                if ($activeRental['jenis_sewa'] === 'pribadi') {
-                    $renterName = !empty($activeRental['nama_pribadi']) ? $activeRental['nama_pribadi'] : trim($activeRental['first_name'] . ' ' . $activeRental['last_name']);
+                if (($activeRental['jenis_sewa'] ?? '') === 'pribadi') {
+                    $renterName = !empty($activeRental['nama_pribadi']) ? $activeRental['nama_pribadi'] : trim(($activeRental['first_name'] ?? '') . ' ' . ($activeRental['last_name'] ?? ''));
                 } else {
-                    $renterName = !empty($activeRental['nama_perusahaan']) ? $activeRental['nama_perusahaan'] : trim($activeRental['first_name'] . ' ' . $activeRental['last_name']);
+                    $renterName = !empty($activeRental['nama_perusahaan']) ? $activeRental['nama_perusahaan'] : trim(($activeRental['first_name'] ?? '') . ' ' . ($activeRental['last_name'] ?? ''));
+                }
+                if (empty($renterName)) {
+                    $renterName = !empty($activeRental['rental_id']) ? ('Penyewa #' . $activeRental['rental_id']) : 'Unit Tercatat Disewa';
                 }
                 
                 $unit['active_rental'] = [
                     'rental_id' => $activeRental['rental_id'],
-                    'invoice_number' => $activeRental['invoice_number'],
-                    'rental_status' => $activeRental['rental_status'],
+                    'invoice_number' => $activeRental['invoice_number'] ?? '-',
+                    'rental_status' => $activeRental['rental_status'] ?? '-',
                     'renter_name' => $renterName,
                     'contact_number' => $activeRental['contact_number'] ?? '-'
                 ];
@@ -1770,6 +1805,7 @@ class RentPlanController extends BaseMobileController
                 return $this->respond(['status' => false, 'message' => 'Missing barcode'], 400);
             }
 
+            $barcode = trim($barcode);
             $db = \Config\Database::connect();
             $db->transStart();
 
@@ -1782,31 +1818,52 @@ class RentPlanController extends BaseMobileController
                 return $this->respond(['status' => false, 'message' => 'Laptop unit tidak ditemukan'], 404);
             }
 
+            $activeStatuses = ['new', 'confirmed', 'aktif', 'active', 'pengembalian', 'pending', 'masalah', 'problem'];
+
             // 2. Identify the rental record
-            if ($rental_id) {
+            $rental = null;
+            if (!empty($rental_id)) {
                 $rental = $db->table('ci_rentals')
                     ->where('rental_id', $rental_id)
-                    ->get()->getRowArray();
-            } else {
-                // Find latest active rental
-                $rental = $db->table('ci_rentals')
-                    ->where('barcode', $barcode)
-                    ->whereIn('status', ['active', 'pengembalian', 'problem'])
-                    ->orderBy('rental_id', 'DESC')
                     ->get()->getRowArray();
             }
 
             if (!$rental) {
+                // Find latest active rental
+                $rental = $db->table('ci_rentals')
+                    ->groupStart()
+                        ->where('barcode', $barcode)
+                        ->orWhere("FIND_IN_SET(" . $db->escape($barcode) . ", REPLACE(barcode, ' ', '')) > 0")
+                    ->groupEnd()
+                    ->whereIn('status', $activeStatuses)
+                    ->orderBy('rental_id', 'DESC')
+                    ->get()->getRowArray();
+            }
+
+            // Fallback: If unit is currently 'Disewa' but no rental found with active status, check latest rental
+            if (!$rental && (strcasecmp($unit['status'] ?? '', 'Disewa') === 0)) {
+                $rental = $db->table('ci_rentals')
+                    ->groupStart()
+                        ->where('barcode', $barcode)
+                        ->orWhere("FIND_IN_SET(" . $db->escape($barcode) . ", REPLACE(barcode, ' ', '')) > 0")
+                    ->groupEnd()
+                    ->orderBy('rental_id', 'DESC')
+                    ->get()->getRowArray();
+            }
+
+            if (!$rental && (strcasecmp($unit['status'] ?? '', 'Disewa') !== 0)) {
                 return $this->respond(['status' => false, 'message' => 'Tidak ada rental aktif untuk laptop ini.'], 400);
             }
 
-            // 3. Update rental status to completed
-            $db->table('ci_rentals')
-                ->where('rental_id', $rental['rental_id'])
-                ->update([
-                    'status' => 'completed',
-                    'updated_at' => date('Y-m-d H:i:s')
-                ]);
+            // 3. Update rental status to completed (if rental exists)
+            if ($rental) {
+                $db->table('ci_rentals')
+                    ->where('rental_id', $rental['rental_id'])
+                    ->update([
+                        'status' => 'completed',
+                        'updated_at' => date('Y-m-d H:i:s')
+                    ]);
+            }
 
             // 4. Update laptop unit status to Tersedia (Ready) and optionally condition
             $unitUpdate = [
