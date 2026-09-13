@@ -43,18 +43,34 @@ $statusDebt = [
 .mini-prog-bar{height:3px;background:#e2e8f0;border-radius:2px;overflow:hidden}
 .mini-prog-fill{height:100%;background:#10b981;border-radius:2px}
 .mini-prog-text{font-size:10px;color:#94a3b8;margin-top:1px}
+/* Scroll wrapper */
+.cicilan-scroll-wrap{overflow-x:auto;-webkit-overflow-scrolling:touch}
+.cicilan-scroll-wrap::-webkit-scrollbar{height:6px}
+.cicilan-scroll-wrap::-webkit-scrollbar-track{background:#f1f5f9;border-radius:3px}
+.cicilan-scroll-wrap::-webkit-scrollbar-thumb{background:#cbd5e1;border-radius:3px}
+.cicilan-scroll-wrap::-webkit-scrollbar-thumb:hover{background:#94a3b8}
+
 /* Cicilan table */
-.cicilan-table{width:100%;border-collapse:collapse}
-.cicilan-table th{font-size:11px;font-weight:600;color:#64748b;text-transform:uppercase;letter-spacing:.4px;padding:12px 14px;border-bottom:2px solid #e2e8f0;text-align:left;white-space:nowrap;background:#f8fafc}
-.cicilan-table td{padding:12px 14px;border-bottom:1px solid #f1f5f9;vertical-align:middle;font-size:12.5px;color:#334155}
-.cicilan-table th:first-child,
-.cicilan-table td:first-child{padding-left:22px;width:1%;white-space:nowrap;text-align:center}
-.cicilan-table th:last-child,
-.cicilan-table td:last-child{padding-right:22px;text-align:right;width:1%;white-space:nowrap}
-.cicilan-table th.col-tight,
-.cicilan-table td.col-tight{width:1%;white-space:nowrap}
-.cicilan-table tr:last-child td{border-bottom:none}
+.cicilan-table{width:100%;border-collapse:separate;border-spacing:0}
+.cicilan-table th{font-size:11px;font-weight:600;color:#64748b;text-transform:uppercase;letter-spacing:.4px;padding:11px 12px;border-bottom:2px solid #e2e8f0;text-align:left;white-space:nowrap;background:#f8fafc}
+.cicilan-table td{padding:11px 12px;border-bottom:1px solid #f1f5f9;vertical-align:middle;font-size:12.5px;color:#334155;background:#fff}
 .cicilan-table tr:hover td{background:#f8fafc}
+
+/* Sticky columns: 1 (#), 2 (Nominal), 3 (Sudah Bayar), 4 (Sisa) */
+.sticky-col-1{position:sticky;left:0;width:44px;min-width:44px;max-width:44px;z-index:3;text-align:center;background:#fff}
+.sticky-col-2{position:sticky;left:44px;width:115px;min-width:115px;max-width:115px;z-index:3;background:#fff}
+.sticky-col-3{position:sticky;left:159px;width:120px;min-width:120px;max-width:120px;z-index:3;background:#fff}
+.sticky-col-4{position:sticky;left:279px;width:120px;min-width:120px;max-width:120px;z-index:3;background:#fff;border-right:2px solid #e2e8f0 !important;box-shadow:4px 0 8px rgba(0,0,0,0.06)}
+
+.cicilan-table th.sticky-col-1,
+.cicilan-table th.sticky-col-2,
+.cicilan-table th.sticky-col-3,
+.cicilan-table th.sticky-col-4{background:#f8fafc;z-index:5}
+
+.cicilan-table tr:hover td.sticky-col-1,
+.cicilan-table tr:hover td.sticky-col-2,
+.cicilan-table tr:hover td.sticky-col-3,
+.cicilan-table tr:hover td.sticky-col-4{background:#f8fafc}
 /* Btn aksi */
 .btn-bayar-cicilan{padding:4px 10px;font-size:11.5px;font-weight:600;border-radius:6px;border:1px solid #16a34a;color:#16a34a;background:#f0fdf4;cursor:pointer;transition:all .2s;white-space:nowrap;display:inline-flex;align-items:center;gap:4px}
 .btn-bayar-cicilan:hover{background:#16a34a;color:#fff}
@@ -193,14 +209,14 @@ $statusDebt = [
         <div style="text-align:center;padding:24px;color:#64748b;font-size:13px;">Belum ada jadwal cicilan.</div>
     </div>
     <?php else: ?>
-    <div style="overflow-x:auto;">
+    <div class="cicilan-scroll-wrap">
     <table class="cicilan-table">
         <thead>
             <tr>
-                <th style="text-align:center;">#</th>
-                <th>Nominal</th>
-                <th>Sudah Bayar</th>
-                <th>Sisa</th>
+                <th class="sticky-col-1">#</th>
+                <th class="sticky-col-2">Nominal</th>
+                <th class="sticky-col-3">Sudah Bayar</th>
+                <th class="sticky-col-4">Sisa</th>
                 <th>Jatuh Tempo</th>
                 <th class="col-tight">Status</th>
                 <th class="col-tight">Bukti</th>
@@ -232,18 +248,18 @@ $statusDebt = [
             }
         ?>
         <tr>
-            <!-- # -->
-            <td style="text-align:center;font-weight:600;color:#94a3b8;font-size:12px;"><?= $inst['installment_no'] ?></td>
+            <!-- # (Sticky) -->
+            <td class="sticky-col-1" style="font-weight:600;color:#94a3b8;font-size:12px;"><?= $inst['installment_no'] ?></td>
 
-            <!-- Nominal -->
-            <td>
+            <!-- Nominal (Sticky) -->
+            <td class="sticky-col-2">
                 <strong style="font-size:12.5px;color:#1e293b;white-space:nowrap;">
                     Rp <?= number_format($instAmount, 0, ',', '.') ?>
                 </strong>
             </td>
 
-            <!-- Sudah Bayar -->
-            <td>
+            <!-- Sudah Bayar (Sticky) -->
+            <td class="sticky-col-3">
                 <?php if ($instPaid > 0): ?>
                     <div style="font-weight:600;color:#15803d;font-size:12.5px;white-space:nowrap;">
                         Rp <?= number_format($instPaid, 0, ',', '.') ?>
@@ -256,8 +272,8 @@ $statusDebt = [
                 <?php endif; ?>
             </td>
 
-            <!-- Sisa -->
-            <td>
+            <!-- Sisa (Sticky) -->
+            <td class="sticky-col-4">
                 <?php if ($isLunas): ?>
                     <span class="text-muted">—</span>
                 <?php else: ?>
