@@ -1689,7 +1689,8 @@ $user_info = $UsersModel->where('user_id', $usession['sup_user_id'])->first();
                                     border-color: #cbd5e1;
                                 }
                                 /* Select Form Control Arrow & Spacing (no collision with text) */
-                                #pills-edit select.form-control {
+                                #pills-edit select.form-control,
+                                #pills-extend select.form-control {
                                     -webkit-appearance: none !important;
                                     -moz-appearance: none !important;
                                     appearance: none !important;
@@ -1704,35 +1705,41 @@ $user_info = $UsersModel->where('user_id', $usession['sup_user_id'])->first();
                                     white-space: nowrap;
                                     overflow: hidden;
                                 }
-                                #pills-edit select.form-control:focus {
+                                #pills-edit select.form-control:focus,
+                                #pills-extend select.form-control:focus {
                                     background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 24 24' fill='none' stroke='%233b82f6' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='6 9 12 15 18 9'%3E%3C/polyline%3E%3C/svg%3E") !important;
                                 }
                                 /* Select2 styling for clean, spacious look */
-                                #pills-edit .select2-container .select2-selection--single {
+                                #pills-edit .select2-container .select2-selection--single,
+                                #pills-extend .select2-container .select2-selection--single {
                                     height: 40px !important;
                                     border: 1px solid #cbd5e1 !important;
                                     border-radius: 8px !important;
                                     padding: 5px 8px !important;
                                 }
-                                #pills-edit .select2-container--default .select2-selection--single .select2-selection__rendered {
+                                #pills-edit .select2-container--default .select2-selection--single .select2-selection__rendered,
+                                #pills-extend .select2-container--default .select2-selection--single .select2-selection__rendered {
                                     line-height: 28px !important;
                                     font-size: 13px !important;
                                     color: #1e293b !important;
                                     padding-right: 36px !important;
                                     padding-left: 4px !important;
                                 }
-                                #pills-edit .select2-container--default .select2-selection--single .select2-selection__arrow {
+                                #pills-edit .select2-container--default .select2-selection--single .select2-selection__arrow,
+                                #pills-extend .select2-container--default .select2-selection--single .select2-selection__arrow {
                                     height: 38px !important;
                                     right: 12px !important;
                                     width: 16px !important;
                                 }
-                                #pills-edit .select2-container .select2-selection--multiple {
+                                #pills-edit .select2-container .select2-selection--multiple,
+                                #pills-extend .select2-container .select2-selection--multiple {
                                     min-height: 40px !important;
                                     border: 1px solid #cbd5e1 !important;
                                     border-radius: 8px !important;
                                     padding: 3px 6px !important;
                                 }
-                                #pills-edit .select2-container--default .select2-selection--multiple .select2-selection__choice {
+                                #pills-edit .select2-container--default .select2-selection--multiple .select2-selection__choice,
+                                #pills-extend .select2-container--default .select2-selection--multiple .select2-selection__choice {
                                     border-radius: 6px !important;
                                     font-size: 12px !important;
                                     padding: 3px 9px !important;
@@ -1741,7 +1748,8 @@ $user_info = $UsersModel->where('user_id', $usession['sup_user_id'])->first();
                                     border: 1px solid #ddd6fe !important;
                                     color: #5b21b6 !important;
                                 }
-                                #pills-edit .select2-container--default .select2-selection--multiple .select2-selection__choice__remove {
+                                #pills-edit .select2-container--default .select2-selection--multiple .select2-selection__choice__remove,
+                                #pills-extend .select2-container--default .select2-selection--multiple .select2-selection__choice__remove {
                                     color: #7c3aed !important;
                                     margin-right: 5px !important;
                                 }
@@ -2558,55 +2566,62 @@ $user_info = $UsersModel->where('user_id', $usession['sup_user_id'])->first();
                             'class' => 'form'
                         ]) ?>
 
+                        <!-- Hidden Fields for Backend Compatibility -->
+                        <input type="hidden" name="rental_id" value="<?= esc($rental['rental_id']) ?>">
+                        <input type="hidden" name="customer" value="<?= esc($rental['renter_id']) ?>">
+                        <input type="hidden" name="jenis_sewa" value="<?= esc($rental['jenis_sewa']) ?>">
+                        <input type="hidden" name="whatsapp" value="<?= esc($rental['whatsapp']) ?>">
+                        <input type="hidden" name="total_laptop" value="<?= esc($rental['total_laptop']) ?>">
+                        <input type="hidden" name="kode_laptop" value="<?= esc($rental['laptop_id']) ?>">
+                        <input type="hidden" name="nama_pribadi" value="<?= esc($rental['nama_pribadi']) ?>">
+                        <input type="hidden" name="nama_perusahaan" value="<?= esc($rental['nama_perusahaan']) ?>">
+                        <input type="hidden" name="nik_pribadi" value="<?= esc($rental['nik_pribadi']) ?>">
+                        <input type="hidden" name="npwp" value="<?= esc($rental['npwp']) ?>">
 
+                        <!-- Hidden Address Fields -->
+                        <input type="hidden" name="province_ktp_name" value="<?= esc($rental['provinsi_ktp']) ?>">
+                        <input type="hidden" name="regency_ktp_name" value="<?= esc($rental['kabupaten_ktp']) ?>">
+                        <input type="hidden" name="district_ktp_name" value="<?= esc($rental['kecamatan_ktp']) ?>">
+                        <input type="hidden" name="village_ktp_name" value="<?= esc($rental['desa_ktp']) ?>">
+                        <input type="hidden" name="province_current_name" value="<?= esc($rental['provinsi_current']) ?>">
+                        <input type="hidden" name="regency_current_name" value="<?= esc($rental['kabupaten_current']) ?>">
+                        <input type="hidden" name="district_current_name" value="<?= esc($rental['kecamatan_current']) ?>">
+                        <input type="hidden" name="village_current_name" value="<?= esc($rental['desa_current']) ?>">
+                        <input type="hidden" name="harga_per_hari" id="extend_harga_per_hari" value="<?= esc($unitPrice) ?>">
 
-                        <div class="card-body">
-                            <!-- Hidden Fields for Backend Compatibility -->
-                            <input type="hidden" name="rental_id" value="<?= esc($rental['rental_id']) ?>">
-                            <input type="hidden" name="customer" value="<?= esc($rental['renter_id']) ?>">
-                            <input type="hidden" name="jenis_sewa" value="<?= esc($rental['jenis_sewa']) ?>">
-                            <input type="hidden" name="whatsapp" value="<?= esc($rental['whatsapp']) ?>">
-                            <input type="hidden" name="total_laptop" value="<?= esc($rental['total_laptop']) ?>">
-                            <input type="hidden" name="kode_laptop" value="<?= esc($rental['laptop_id']) ?>">
-                            <input type="hidden" name="nama_pribadi" value="<?= esc($rental['nama_pribadi']) ?>">
-                            <input type="hidden" name="nama_perusahaan" value="<?= esc($rental['nama_perusahaan']) ?>">
-                            <input type="hidden" name="nik_pribadi" value="<?= esc($rental['nik_pribadi']) ?>">
-                            <input type="hidden" name="npwp" value="<?= esc($rental['npwp']) ?>">
-
-                            <!-- Hidden Address Fields -->
-                            <input type="hidden" name="province_ktp_name" value="<?= esc($rental['provinsi_ktp']) ?>">
-                            <input type="hidden" name="regency_ktp_name" value="<?= esc($rental['kabupaten_ktp']) ?>">
-                            <input type="hidden" name="district_ktp_name" value="<?= esc($rental['kecamatan_ktp']) ?>">
-                            <input type="hidden" name="village_ktp_name" value="<?= esc($rental['desa_ktp']) ?>">
-                            <input type="hidden" name="province_current_name" value="<?= esc($rental['provinsi_current']) ?>">
-                            <input type="hidden" name="regency_current_name" value="<?= esc($rental['kabupaten_current']) ?>">
-                            <input type="hidden" name="district_current_name" value="<?= esc($rental['kecamatan_current']) ?>">
-                            <input type="hidden" name="village_current_name" value="<?= esc($rental['desa_current']) ?>">
-                            <input type="hidden" name="harga_per_hari" id="extend_harga_per_hari" value="<?= esc($unitPrice) ?>">
-
-                            <?php
-                            $db_ext = \Config\Database::connect();
-                            $laptop_id = $rental['laptop_id'] ?? '';
-                            $price_group = null;
-                            if (!empty($laptop_id)) {
-                                $laptop = $db_ext->table('mas_laptop')
-                                    ->groupStart()
-                                        ->where('kode_laptop', $laptop_id)
-                                        ->orWhere('id', $laptop_id)
-                                    ->groupEnd()
-                                    ->get()->getRowArray();
-                                if ($laptop) {
-                                    $price_group = $laptop['price_group'] ?? null;
-                                }
+                        <?php
+                        $db_ext = \Config\Database::connect();
+                        $laptop_id = $rental['laptop_id'] ?? '';
+                        $price_group = null;
+                        if (!empty($laptop_id)) {
+                            $laptop = $db_ext->table('mas_laptop')
+                                ->groupStart()
+                                    ->where('kode_laptop', $laptop_id)
+                                    ->orWhere('id', $laptop_id)
+                                ->groupEnd()
+                                ->get()->getRowArray();
+                            if ($laptop) {
+                                $price_group = $laptop['price_group'] ?? null;
                             }
-                            
-                            $builder_ext = $db_ext->table('mas_harga');
-                            if (!empty($price_group)) {
-                                $builder_ext->where('nama_group', $price_group);
-                            }
-                            $priceRangesExtRaw = $builder_ext->orderBy('nama_harga', 'ASC')->get()->getResultArray();
-                            
-                            $priceRangesExt = [];
+                        }
+                        
+                        $builder_ext = $db_ext->table('mas_harga');
+                        if (!empty($price_group)) {
+                            $builder_ext->where('nama_group', $price_group);
+                        }
+                        $priceRangesExtRaw = $builder_ext->orderBy('nama_harga', 'ASC')->get()->getResultArray();
+                        
+                        $priceRangesExt = [];
+                        foreach ($priceRangesExtRaw as $r) {
+                            $priceRangesExt[] = [
+                                'min_qty' => $r['nama_harga'],
+                                'max_qty' => $r['nama_harga2'] !== '' && $r['nama_harga2'] !== null ? $r['nama_harga2'] : null,
+                                'price_per_unit' => $r['harga']
+                            ];
+                        }
+                        
+                        if (empty($priceRangesExt)) {
+                            $priceRangesExtRaw = $db_ext->table('mas_harga')->orderBy('nama_harga', 'ASC')->get()->getResultArray();
                             foreach ($priceRangesExtRaw as $r) {
                                 $priceRangesExt[] = [
                                     'min_qty' => $r['nama_harga'],
@@ -2614,244 +2629,320 @@ $user_info = $UsersModel->where('user_id', $usession['sup_user_id'])->first();
                                     'price_per_unit' => $r['harga']
                                 ];
                             }
-                            
-                            if (empty($priceRangesExt)) {
-                                $priceRangesExtRaw = $db_ext->table('mas_harga')->orderBy('nama_harga', 'ASC')->get()->getResultArray();
-                                foreach ($priceRangesExtRaw as $r) {
-                                    $priceRangesExt[] = [
-                                        'min_qty' => $r['nama_harga'],
-                                        'max_qty' => $r['nama_harga2'] !== '' && $r['nama_harga2'] !== null ? $r['nama_harga2'] : null,
-                                        'price_per_unit' => $r['harga']
-                                    ];
-                                }
+                        }
+                        ?>
+                        <?php
+                        $db_diskon_ext = \Config\Database::connect();
+                        $active_discounts_ext = $db_diskon_ext->table('ci_rental_discounts')
+                            ->where('status', 'aktif')
+                            ->groupStart()
+                                ->where('expired_date IS NULL')
+                                ->orWhere('expired_date >=', date('Y-m-d'))
+                            ->groupEnd()
+                            ->orderBy('name', 'ASC')
+                            ->get()->getResultArray();
+                        ?>
+                        <script>
+                            var extendPriceRanges = <?= json_encode($priceRangesExt) ?>;
+                            var extendQty = <?= (int)($rental['total_laptop'] ?? 1) ?>;
+
+                            function getExtendPrice(days) {
+                                var price = 0;
+                                extendPriceRanges.forEach(function(r) {
+                                    var min = parseInt(r.min_qty) || 0;
+                                    var max = r.max_qty ? parseInt(r.max_qty) : 99999;
+                                    if (days >= min && days <= max) {
+                                        price = parseInt(r.price_per_unit) || 0;
+                                    }
+                                });
+                                return price;
                             }
-                            ?>
-                            <?php
-                            $db_diskon_ext = \Config\Database::connect();
-                            $active_discounts_ext = $db_diskon_ext->table('ci_rental_discounts')
-                                ->where('status', 'aktif')
-                                ->groupStart()
-                                    ->where('expired_date IS NULL')
-                                    ->orWhere('expired_date >=', date('Y-m-d'))
-                                ->groupEnd()
-                                ->orderBy('name', 'ASC')
-                                ->get()->getResultArray();
-                            ?>
-                            <script>
-                                var extendPriceRanges = <?= json_encode($priceRangesExt) ?>;
-                                var extendQty = <?= (int)($rental['total_laptop'] ?? 1) ?>;
 
-                                function getExtendPrice(days) {
-                                    var price = 0;
-                                    extendPriceRanges.forEach(function(r) {
-                                        var min = parseInt(r.min_qty) || 0;
-                                        var max = r.max_qty ? parseInt(r.max_qty) : 99999;
-                                        if (days >= min && days <= max) {
-                                            price = parseInt(r.price_per_unit) || 0;
-                                        }
-                                    });
-                                    return price;
+                            function updateExtendPrice() {
+                                var daysInput = document.getElementById('extend_extend_days');
+                                var days = parseInt(daysInput.value) || 0;
+                                var price = getExtendPrice(days);
+                                var subtotal = price * days * extendQty;
+
+                                document.getElementById('extend_harga_per_hari').value = price;
+                                var prev = document.getElementById('extend_price_preview');
+                                if (!prev) return;
+
+                                if (days <= 0) {
+                                    prev.innerHTML = '';
+                                    return;
                                 }
 
-                                function updateExtendPrice() {
-                                    var daysInput = document.getElementById('extend_extend_days');
-                                    var days = parseInt(daysInput.value) || 0;
-                                    var price = getExtendPrice(days);
-                                    var subtotal = price * days * extendQty;
+                                var diskonSelect = document.getElementById('extend_kode_diskon');
+                                var selectedOpt = diskonSelect ? diskonSelect.options[diskonSelect.selectedIndex] : null;
 
-                                    document.getElementById('extend_harga_per_hari').value = price;
-                                    var prev = document.getElementById('extend_price_preview');
-                                    if (!prev) return;
+                                var discountAmount = 0;
+                                var discountLabel = '';
+                                var discountWarn = '';
 
-                                    if (days <= 0) {
-                                        prev.innerHTML = '';
-                                        return;
-                                    }
+                                if (selectedOpt && selectedOpt.value !== '') {
+                                    var dType = selectedOpt.getAttribute('data-type');
+                                    var dVal = parseFloat(selectedOpt.getAttribute('data-value')) || 0;
+                                    var dMin = parseInt(selectedOpt.getAttribute('data-min')) || 0;
+                                    var dMax = parseFloat(selectedOpt.getAttribute('data-max')) || 0;
 
-                                    var diskonSelect = document.getElementById('extend_kode_diskon');
-                                    var selectedOpt = diskonSelect ? diskonSelect.options[diskonSelect.selectedIndex] : null;
-
-                                    var discountAmount = 0;
-                                    var discountLabel = '';
-                                    var discountWarn = '';
-
-                                    if (selectedOpt && selectedOpt.value !== '') {
-                                        var dType = selectedOpt.getAttribute('data-type');
-                                        var dVal = parseFloat(selectedOpt.getAttribute('data-value')) || 0;
-                                        var dMin = parseInt(selectedOpt.getAttribute('data-min')) || 0;
-                                        var dMax = parseFloat(selectedOpt.getAttribute('data-max')) || 0;
-
-                                        if (dMin > 0 && days < dMin) {
-                                            discountWarn = '<div style="font-size:11px;color:#dc2626;margin-top:4px;font-weight:600;">⚠️ Diskon ini membutuhkan minimal sewa ' + dMin + ' hari (Sewa Anda: ' + days + ' hari)</div>';
-                                        } else {
-                                            if (dType === 'persen') {
-                                                discountAmount = subtotal * (dVal / 100);
-                                                if (dMax > 0 && discountAmount > dMax) {
-                                                    discountAmount = dMax;
-                                                    discountLabel = dVal + '% (Maks. Rp ' + Math.round(dMax).toLocaleString('id-ID') + ')';
-                                                } else {
-                                                    discountLabel = dVal + '%';
-                                                }
-                                            } else if (dType === 'nominal') {
-                                                discountAmount = dVal;
-                                                discountLabel = 'Rp ' + Math.round(dVal).toLocaleString('id-ID');
+                                    if (dMin > 0 && days < dMin) {
+                                        discountWarn = '<div style="font-size:11.5px;color:#dc2626;margin-top:4px;font-weight:600;"><i class="feather icon-alert-circle mr-1"></i> Diskon ini membutuhkan minimal sewa ' + dMin + ' hari (Sewa Anda: ' + days + ' hari)</div>';
+                                    } else {
+                                        if (dType === 'persen') {
+                                            discountAmount = subtotal * (dVal / 100);
+                                            if (dMax > 0 && discountAmount > dMax) {
+                                                discountAmount = dMax;
+                                                discountLabel = dVal + '% (Maks. Rp ' + Math.round(dMax).toLocaleString('id-ID') + ')';
+                                            } else {
+                                                discountLabel = dVal + '%';
                                             }
-                                            if (discountAmount > subtotal) {
-                                                discountAmount = subtotal;
-                                            }
+                                        } else if (dType === 'nominal') {
+                                            discountAmount = dVal;
+                                            discountLabel = 'Rp ' + Math.round(dVal).toLocaleString('id-ID');
+                                        }
+                                        if (discountAmount > subtotal) {
+                                            discountAmount = subtotal;
                                         }
                                     }
-
-                                    var finalTotal = Math.max(0, subtotal - discountAmount);
-
-                                    var html = '<div style="background:#f0fdf4;border:1.5px solid #86efac;border-radius:10px;padding:12px 16px;margin-top:10px;box-shadow:0 2px 6px rgba(0,0,0,0.03);">' +
-                                        '<div style="font-size:11px;color:#64748b;font-weight:700;text-transform:uppercase;letter-spacing:0.5px;margin-bottom:4px;">Estimasi Harga Perpanjangan</div>' +
-                                        '<div style="font-size:12px;color:#475569;">Rp ' + price.toLocaleString('id-ID') + ' × ' + days + ' hari × ' + extendQty + ' unit</div>' +
-                                        '<div style="font-size:13px;font-weight:700;color:#1e293b;margin-top:2px;">Subtotal: Rp ' + subtotal.toLocaleString('id-ID') + '</div>';
-
-                                    if (discountAmount > 0) {
-                                        html += '<div style="font-size:13px;font-weight:700;color:#dc2626;margin-top:3px;">- Potongan Diskon (' + discountLabel + '): Rp ' + Math.round(discountAmount).toLocaleString('id-ID') + '</div>';
-                                    }
-
-                                    if (discountWarn) {
-                                        html += discountWarn;
-                                    }
-
-                                    html += '<div style="font-size:20px;font-weight:800;color:#16a34a;margin-top:6px;border-top:1px dashed #bbf7d0;padding-top:6px;">Total Akhir: Rp ' + Math.round(finalTotal).toLocaleString('id-ID') + '</div>' +
-                                        '</div>';
-
-                                    prev.innerHTML = html;
                                 }
-                            </script>
 
-                            <div class="row">
-                                <!-- Tanggal Mulai Sewa -->
-                                <div class="col-md-6">
-                                    <div class="form-group">
-                                        <label for="extend_invoice_date">Tanggal Mulai Sewa <span class="text-danger">*</span></label>
-                                        <div class="input-group">
-                                            <input class="form-control date" placeholder="Tanggal Mulai Sewa" name="invoice_date" type="text" value="<?= esc($rental['invoice_due_date']) ?>" id="extend_invoice_date" required>
-                                            <div class="input-group-append"><span class="input-group-text"><i class="fas fa-calendar-alt"></i></span></div>
+                                var finalTotal = Math.max(0, subtotal - discountAmount);
+
+                                var html = '<div style="background:#f8fafc;border:1px solid #e2e8f0;border-left:4px solid #10b981;border-radius:10px;padding:16px 20px;margin-top:14px;box-shadow:0 1px 3px rgba(0,0,0,0.03);">' +
+                                    '<div class="d-flex align-items-center justify-content-between mb-2 flex-wrap" style="gap:8px;">' +
+                                        '<span style="font-size:11px;color:#64748b;font-weight:700;text-transform:uppercase;letter-spacing:0.5px;"><i class="feather icon-credit-card mr-1 text-success"></i> Estimasi Biaya Perpanjangan</span>' +
+                                        '<span class="badge badge-light-success font-weight-bold" style="font-size:11px;padding:4px 8px;">' + days + ' Hari × ' + extendQty + ' Unit</span>' +
+                                    '</div>' +
+                                    '<div class="d-flex align-items-baseline justify-content-between mb-1" style="font-size:13px;color:#475569;">' +
+                                        '<span>Tarif Dasar (Rp ' + price.toLocaleString('id-ID') + ' / hari / unit):</span>' +
+                                        '<span class="font-weight-bold text-dark">Rp ' + subtotal.toLocaleString('id-ID') + '</span>' +
+                                    '</div>';
+
+                                if (discountAmount > 0) {
+                                    html += '<div class="d-flex align-items-baseline justify-content-between mb-1" style="font-size:13px;color:#dc2626;">' +
+                                        '<span>Potongan Diskon (' + discountLabel + '):</span>' +
+                                        '<span class="font-weight-bold">- Rp ' + Math.round(discountAmount).toLocaleString('id-ID') + '</span>' +
+                                    '</div>';
+                                }
+
+                                if (discountWarn) {
+                                    html += '<div class="mt-1 mb-2">' + discountWarn + '</div>';
+                                }
+
+                                html += '<div class="d-flex align-items-baseline justify-content-between pt-2 mt-2" style="border-top:1px dashed #cbd5e1;">' +
+                                        '<span class="font-weight-bold text-dark" style="font-size:13.5px;">Total Biaya Perpanjangan:</span>' +
+                                        '<span style="font-size:20px;font-weight:800;color:#10b981;">Rp ' + Math.round(finalTotal).toLocaleString('id-ID') + '</span>' +
+                                    '</div>' +
+                                    '</div>';
+
+                                prev.innerHTML = html;
+                            }
+                        </script>
+
+                        <div class="card-body p-3">
+                            <!-- Card 1: Data Sewa Saat Ini (Reference Strip) -->
+                            <div class="edit-section-card">
+                                <div class="edit-section-header">
+                                    <h6 class="edit-section-title">
+                                        <i class="feather icon-info text-primary"></i> Data Sewa Saat Ini
+                                    </h6>
+                                    <span class="badge badge-light-primary font-weight-bold" style="font-size: 11px;">Referensi Sewa</span>
+                                </div>
+                                <div class="edit-section-body py-3">
+                                    <div class="row align-items-center">
+                                        <div class="col-md-3 col-sm-6 mb-2 mb-md-0">
+                                            <div style="font-size:11px; color:#64748b; font-weight:600; text-transform:uppercase; letter-spacing:0.5px;">Invoice Terkait</div>
+                                            <div class="font-weight-bold text-dark" style="font-size:13.5px; font-family:monospace;"><?= esc($rental['invoice_number'] ?? '-') ?></div>
+                                        </div>
+                                        <div class="col-md-3 col-sm-6 mb-2 mb-md-0">
+                                            <div style="font-size:11px; color:#64748b; font-weight:600; text-transform:uppercase; letter-spacing:0.5px;">Penyewa</div>
+                                            <div class="font-weight-bold text-dark" style="font-size:13px;"><?= esc($rental['jenis_sewa'] === 'pribadi' ? $rental['nama_pribadi'] : $rental['nama_perusahaan']) ?></div>
+                                        </div>
+                                        <div class="col-md-3 col-sm-6 mb-2 mb-md-0">
+                                            <div style="font-size:11px; color:#64748b; font-weight:600; text-transform:uppercase; letter-spacing:0.5px;">Unit Laptop</div>
+                                            <div class="font-weight-bold text-primary" style="font-size:13px;">
+                                                <i class="feather icon-monitor mr-1"></i><?= esc($rental['laptop_id'] ?? '-') ?> <span class="text-muted font-weight-normal">(<?= (int)($rental['total_laptop'] ?? 1) ?> Unit)</span>
+                                            </div>
+                                        </div>
+                                        <div class="col-md-3 col-sm-6">
+                                            <div style="font-size:11px; color:#64748b; font-weight:600; text-transform:uppercase; letter-spacing:0.5px;">Periode Berjalan</div>
+                                            <div class="font-weight-bold text-dark" style="font-size:12.5px;">
+                                                <?= date('d M Y', strtotime($rental['invoice_date'])) ?> &rarr; <span class="text-danger"><?= date('d M Y', strtotime($rental['invoice_due_date'])) ?></span>
+                                            </div>
                                         </div>
                                     </div>
                                 </div>
+                            </div>
 
-                                <!-- Lama Sewa -->
-                                <div class="col-md-6">
-                                    <div class="form-group">
-                                        <label for="extend_extend_days">Lama Sewa (Hari)</label>
-                                        <input class="form-control" placeholder="Contoh: 7" name="extend_days" type="number" min="1" id="extend_extend_days" required oninput="updateExtendPrice()">
-                                        <div id="extend_price_preview"></div>
-                                    </div>
+                            <!-- Card 2: Periode & Durasi Perpanjangan -->
+                            <div class="edit-section-card">
+                                <div class="edit-section-header">
+                                    <h6 class="edit-section-title">
+                                        <i class="feather icon-calendar text-success"></i> Periode & Durasi Perpanjangan
+                                    </h6>
+                                    <span class="badge badge-light-success font-weight-bold" style="font-size: 11px;">Jadwal & Biaya</span>
                                 </div>
+                                <div class="edit-section-body">
+                                    <div class="row">
+                                        <!-- Tanggal Mulai Sewa -->
+                                        <div class="col-md-4">
+                                            <div class="form-group">
+                                                <label for="extend_invoice_date">Tanggal Mulai Perpanjangan <span class="text-danger">*</span></label>
+                                                <div class="input-group">
+                                                    <input class="form-control date" placeholder="Tanggal Mulai Sewa" name="invoice_date" type="text" value="<?= esc($rental['invoice_due_date']) ?>" id="extend_invoice_date" required>
+                                                    <div class="input-group-append"><span class="input-group-text"><i class="feather icon-calendar"></i></span></div>
+                                                </div>
+                                                <small class="text-muted" style="font-size: 11px;">Default mengikuti tanggal jatuh tempo sewa sebelumnya.</small>
+                                            </div>
+                                        </div>
 
-                                <!-- Tanggal Selesai Sewa -->
-                                <div class="col-md-6">
-                                    <div class="form-group">
-                                        <label for="extend_invoice_due_date">Tanggal Selesai Sewa</label>
-                                        <div class="input-group">
-                                            <input class="form-control" placeholder="Due Date" name="invoice_due_date" type="text" value="<?= esc($rental['invoice_due_date']) ?>" readonly id="extend_invoice_due_date">
-                                            <div class="input-group-append"><span class="input-group-text"><i class="fas fa-calendar-alt"></i></span></div>
+                                        <!-- Lama Sewa -->
+                                        <div class="col-md-4">
+                                            <div class="form-group">
+                                                <label for="extend_extend_days">Durasi Tambahan (Hari) <span class="text-danger">*</span></label>
+                                                <div class="input-group">
+                                                    <input class="form-control font-weight-bold" placeholder="Contoh: 7" name="extend_days" type="number" min="1" id="extend_extend_days" required oninput="updateExtendPrice()" style="font-size: 14.5px;">
+                                                    <div class="input-group-append"><span class="input-group-text font-weight-bold">Hari</span></div>
+                                                </div>
+                                                <small class="text-muted" style="font-size: 11px;">Ketik jumlah hari untuk melihat estimasi biaya.</small>
+                                            </div>
+                                        </div>
+
+                                        <!-- Tanggal Selesai Sewa -->
+                                        <div class="col-md-4">
+                                            <div class="form-group">
+                                                <label for="extend_invoice_due_date">Tanggal Selesai Baru</label>
+                                                <div class="input-group">
+                                                    <input class="form-control bg-light font-weight-bold" placeholder="Due Date" name="invoice_due_date" type="text" value="<?= esc($rental['invoice_due_date']) ?>" readonly id="extend_invoice_due_date" style="color: #1e293b;">
+                                                    <div class="input-group-append"><span class="input-group-text"><i class="feather icon-clock"></i></span></div>
+                                                </div>
+                                                <small class="text-muted" style="font-size: 11px;">Otomatis dihitung: Tanggal Mulai + Durasi Hari.</small>
+                                            </div>
+                                        </div>
+
+                                        <!-- Kode Diskon -->
+                                        <div class="col-md-12">
+                                            <div class="form-group mb-1">
+                                                <label for="extend_kode_diskon">Kode Diskon / Voucher Perpanjangan</label>
+                                                <select class="form-control" name="kode_diskon" id="extend_kode_diskon" onchange="updateExtendPrice()">
+                                                    <option value="" data-type="" data-value="0" data-min="0" data-max="0">-- Tanpa Diskon / Pilih Voucher --</option>
+                                                    <?php foreach ($active_discounts_ext as $disc): ?>
+                                                        <?php
+                                                            $label_val = ($disc['type'] === 'persen') 
+                                                                ? number_format((float)$disc['value'], 0, ',', '.') . '%' 
+                                                                : 'Rp ' . number_format((float)$disc['value'], 0, ',', '.');
+                                                            $min_info = ($disc['min_sewa'] > 0) ? ' (Min. ' . $disc['min_sewa'] . ' Hari)' : '';
+                                                        ?>
+                                                        <option value="<?= esc($disc['name']) ?>" 
+                                                                data-id="<?= $disc['discount_id'] ?>"
+                                                                data-type="<?= esc($disc['type']) ?>" 
+                                                                data-value="<?= (float)$disc['value'] ?>" 
+                                                                data-min="<?= (int)$disc['min_sewa'] ?>" 
+                                                                data-max="<?= (float)$disc['max_diskon'] ?>">
+                                                            <?= esc($disc['name']) ?> - <?= $label_val ?><?= $min_info ?>
+                                                        </option>
+                                                    <?php endforeach; ?>
+                                                </select>
+                                            </div>
+                                        </div>
+
+                                        <!-- Live Price Preview Box -->
+                                        <div class="col-md-12">
+                                            <div id="extend_price_preview"></div>
+                                        </div>
+                                    </div>
+
+                                    <script>
+                                        document.addEventListener('DOMContentLoaded', function() {
+                                            const extendDaysInput = document.getElementById('extend_extend_days');
+                                            const startDateInput = document.getElementById('extend_invoice_date');
+                                            const dueDateInput = document.getElementById('extend_invoice_due_date');
+
+                                            function calculateExtendedDueDate() {
+                                                const days = parseInt(extendDaysInput.value) || 0;
+                                                const startVal = startDateInput.value;
+                                                if (startVal && days > 0) {
+                                                    const parts = startVal.split('-');
+                                                    let startDate;
+                                                    if (parts.length === 3) {
+                                                        const year = parseInt(parts[0], 10);
+                                                        const month = parseInt(parts[1], 10) - 1;
+                                                        const day = parseInt(parts[2], 10);
+                                                        startDate = new Date(year, month, day);
+                                                    } else {
+                                                        startDate = new Date(startVal);
+                                                    }
+
+                                                    if (!isNaN(startDate.getTime())) {
+                                                        startDate.setDate(startDate.getDate() + days);
+                                                        const year = startDate.getFullYear();
+                                                        const month = String(startDate.getMonth() + 1).padStart(2, '0');
+                                                        const day = String(startDate.getDate()).padStart(2, '0');
+                                                        dueDateInput.value = `${year}-${month}-${day}`;
+                                                        return;
+                                                    }
+                                                }
+                                                dueDateInput.value = startVal || '<?= esc($rental['invoice_due_date']) ?>';
+                                            }
+
+                                            extendDaysInput.addEventListener('input', calculateExtendedDueDate);
+                                            
+                                            if (typeof $ !== 'undefined') {
+                                                $(startDateInput).on('change', calculateExtendedDueDate);
+                                            } else {
+                                                startDateInput.addEventListener('change', calculateExtendedDueDate);
+                                            }
+                                        });
+                                    </script>
+                                </div>
+                            </div>
+
+                            <!-- Card 3: Jaminan & Catatan Tambahan -->
+                            <div class="edit-section-card">
+                                <div class="edit-section-header">
+                                    <h6 class="edit-section-title">
+                                        <i class="feather icon-shield text-info"></i> Jaminan & Catatan Tambahan
+                                    </h6>
+                                    <span class="badge badge-light-info font-weight-bold" style="font-size: 11px;">Kelengkapan</span>
+                                </div>
+                                <div class="edit-section-body">
+                                    <div class="row">
+                                        <!-- Jaminan -->
+                                        <div class="col-md-6">
+                                            <div class="form-group">
+                                                <label>Jaminan Perpanjangan <span class="text-danger">*</span></label>
+                                                <!-- Hidden select for tipe_penyewa needed by jaminan script -->
+                                                <select id="tipe_penyewa_extend" name="jenis_sewa_display" class="form-control" style="display:none;">
+                                                    <option value="pribadi" <?= ($rental['jenis_sewa'] == 'pribadi') ? 'selected' : '' ?>>Pribadi</option>
+                                                    <option value="perusahaan" <?= ($rental['jenis_sewa'] == 'perusahaan') ? 'selected' : '' ?>>Perusahaan</option>
+                                                </select>
+                                                <select name="jaminan_pribadi[]" class="form-control select2 jaminan-select" multiple id="extend_jaminan_select">
+                                                    <!-- Dynamically filled by JS -->
+                                                </select>
+                                                <small class="text-muted" style="font-size: 11px;">Deposit tidak di-carry over secara otomatis ke perpanjangan.</small>
+                                            </div>
+                                        </div>
+
+                                        <!-- Catatan Tambahan -->
+                                        <div class="col-md-6">
+                                            <div class="form-group">
+                                                <label for="extend_notes">Catatan Tambahan</label>
+                                                <textarea class="form-control" placeholder="Tulis catatan atau instruksi khusus untuk perpanjangan ini (opsional)..." name="notes" id="extend_notes" rows="2" style="min-height: 40px;"></textarea>
+                                            </div>
                                         </div>
                                     </div>
                                 </div>
-
-                                <!-- Jaminan -->
-                                <div class="col-md-6">
-                                    <div class="form-group">
-                                        <label>Jaminan <span class="text-danger">*</span></label>
-                                        <!-- Note: Hidden select for tipe_penyewa is needed by jaminan script -->
-                                        <select id="tipe_penyewa_extend" name="jenis_sewa_display" class="form-control" style="display:none;">
-                                            <option value="pribadi" <?= ($rental['jenis_sewa'] == 'pribadi') ? 'selected' : '' ?>>Pribadi</option>
-                                            <option value="perusahaan" <?= ($rental['jenis_sewa'] == 'perusahaan') ? 'selected' : '' ?>>Perusahaan</option>
-                                        </select>
-                                        <select name="jaminan_pribadi[]" class="form-control select2 jaminan-select" multiple id="extend_jaminan_select">
-                                            <!-- Dynamically filled by JS -->
-                                        </select>
-                                    </div>
-                                </div>
-
-                                <!-- Kode Diskon -->
-                                <div class="col-md-6">
-                                    <div class="form-group">
-                                        <label for="extend_kode_diskon">Kode Diskon / Voucher</label>
-                                        <select class="form-control" name="kode_diskon" id="extend_kode_diskon" onchange="updateExtendPrice()">
-                                            <option value="" data-type="" data-value="0" data-min="0" data-max="0">-- Tanpa Diskon --</option>
-                                            <?php foreach ($active_discounts_ext as $disc): ?>
-                                                <?php
-                                                    $label_val = ($disc['type'] === 'persen') 
-                                                        ? number_format((float)$disc['value'], 0, ',', '.') . '%' 
-                                                        : 'Rp ' . number_format((float)$disc['value'], 0, ',', '.');
-                                                    $min_info = ($disc['min_sewa'] > 0) ? ' (Min. ' . $disc['min_sewa'] . ' Hari)' : '';
-                                                ?>
-                                                <option value="<?= esc($disc['name']) ?>" 
-                                                        data-id="<?= $disc['discount_id'] ?>"
-                                                        data-type="<?= esc($disc['type']) ?>" 
-                                                        data-value="<?= (float)$disc['value'] ?>" 
-                                                        data-min="<?= (int)$disc['min_sewa'] ?>" 
-                                                        data-max="<?= (float)$disc['max_diskon'] ?>">
-                                                    <?= esc($disc['name']) ?> - <?= $label_val ?><?= $min_info ?>
-                                                </option>
-                                            <?php endforeach; ?>
-                                        </select>
-                                    </div>
-                                </div>
-
-                                <!-- Notes (Optional but kept for flexibility) -->
-                                <div class="col-md-12">
-                                    <div class="form-group">
-                                        <label for="extend_notes">Catatan Tambahan</label>
-                                        <textarea class="form-control" placeholder="Catatan untuk perpanjangan ini" name="notes" cols="30" rows="2"></textarea>
-                                    </div>
-                                </div>
-
-                                <script>
-                                    document.addEventListener('DOMContentLoaded', function() {
-                                        const extendDaysInput = document.getElementById('extend_extend_days');
-                                        const startDateInput = document.getElementById('extend_invoice_date');
-                                        const dueDateInput = document.getElementById('extend_invoice_due_date');
-
-                                        function calculateExtendedDueDate() {
-                                            const days = parseInt(extendDaysInput.value) || 0;
-                                            const startVal = startDateInput.value;
-                                            if (startVal && days > 0) {
-                                                const parts = startVal.split('-');
-                                                let startDate;
-                                                if (parts.length === 3) {
-                                                    const year = parseInt(parts[0], 10);
-                                                    const month = parseInt(parts[1], 10) - 1;
-                                                    const day = parseInt(parts[2], 10);
-                                                    startDate = new Date(year, month, day);
-                                                } else {
-                                                    startDate = new Date(startVal);
-                                                }
-
-                                                if (!isNaN(startDate.getTime())) {
-                                                    startDate.setDate(startDate.getDate() + days);
-                                                    const year = startDate.getFullYear();
-                                                    const month = String(startDate.getMonth() + 1).padStart(2, '0');
-                                                    const day = String(startDate.getDate()).padStart(2, '0');
-                                                    dueDateInput.value = `${year}-${month}-${day}`;
-                                                    return;
-                                                }
-                                            }
-                                            dueDateInput.value = startVal || '<?= esc($rental['invoice_due_date']) ?>';
-                                        }
-
-                                        extendDaysInput.addEventListener('input', calculateExtendedDueDate);
-                                        
-                                        if (typeof $ !== 'undefined') {
-                                            $(startDateInput).on('change', calculateExtendedDueDate);
-                                        } else {
-                                            startDateInput.addEventListener('change', calculateExtendedDueDate);
-                                        }
-                                    });
-                                </script>
                             </div>
                         </div>
 
-                        <div class="card-footer text-right">
-                            <button type="submit" class="btn btn-primary ladda-button" data-style="expand-right">
+                        <!-- Card Footer: Clean Action Bar -->
+                        <div class="card-footer bg-white d-flex align-items-center justify-content-between py-3 px-4" style="border-top: 1px solid #e2e8f0; border-radius: 0 0 12px 12px;">
+                            <span class="text-muted d-none d-sm-inline" style="font-size: 12.5px;">
+                                <i class="feather icon-info mr-1 text-primary"></i> Data perpanjangan akan otomatis membuat invoice extend baru dan mengupdate jadwal jatuh tempo.
+                            </span>
+                            <button type="submit" class="btn btn-primary font-weight-bold ladda-button px-4 ml-auto" data-style="expand-right" style="border-radius: 8px; height: 42px; display: inline-flex; align-items: center; gap: 6px;">
+                                <i class="feather icon-check-circle" style="font-size: 15px;"></i>
                                 <span class="ladda-label">Proses Perpanjangan</span>
                                 <span class="ladda-spinner"></span>
                             </button>
