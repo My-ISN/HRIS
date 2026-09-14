@@ -74,6 +74,8 @@ class BotWA extends \App\Controllers\BaseController
             'wa_phone_number_id'  => '',
             'wa_verify_token'     => 'hris2024bot',
             'rental_admin_fee'    => 7000,
+            'auto_ask_review'     => true,
+            'review_url'          => 'https://share.google/VQyiuELggZAzZ8kJD',
             'updated_at'          => '',
         ];
     }
@@ -160,6 +162,16 @@ class BotWA extends \App\Controllers\BaseController
                 : $this->response->setJSON(['error' => 'Gagal menyimpan.']);
         }
 
+        // Review settings only
+        if ($request->getPost('review_only') === '1') {
+            $cfg['auto_ask_review'] = $request->getPost('auto_ask_review') === '1';
+            $reviewUrl = $request->getPost('review_url');
+            if ($reviewUrl !== null) $cfg['review_url'] = trim($reviewUrl);
+            return $this->saveConfig($cfg, $company_id)
+                ? $this->response->setJSON(['success' => true, 'message' => 'Pengaturan review bot disimpan.'])
+                : $this->response->setJSON(['error' => 'Gagal menyimpan.']);
+        }
+
         // Full config
         $cfg['bot_active'] = $request->getPost('bot_active') === '1';
         $cfg['provider']   = $request->getPost('provider') ?? $cfg['provider'];
@@ -194,6 +206,11 @@ class BotWA extends \App\Controllers\BaseController
 
         $waVerifyToken = $request->getPost('wa_verify_token');
         if ($waVerifyToken !== null) $cfg['wa_verify_token'] = trim($waVerifyToken);
+
+        $autoAskReview = $request->getPost('auto_ask_review');
+        if ($autoAskReview !== null) $cfg['auto_ask_review'] = ($autoAskReview === '1');
+        $reviewUrl = $request->getPost('review_url');
+        if ($reviewUrl !== null) $cfg['review_url'] = trim($reviewUrl);
 
         $prompt = $request->getPost('system_prompt');
         if ($prompt !== null) $cfg['system_prompt'] = trim($prompt);
@@ -1504,8 +1521,28 @@ $system .= "\n- JANGAN PERNAH menyarankan, mengizinkan, menyetujui, atau menyebu
 $system .= "\n- Jika pelanggan menanyakan atau menyebut NPWP sebagai jaminan (misal: 'KTP sama NPWP' atau 'bisa pakai NPWP?'), tegaskan secara ramah bahwa NPWP TIDAK BISA digunakan untuk jaminan sewa, dan arahkan ke pilihan dokumen sah lainnya.";
 $system .= "\n- PANDUAN MENJAWAB: Saat pertama kali menjelaskan harga/syarat umum, tawarkan opsi standar dulu (deposit Rp700.000 + 2 dokumen). Hanya tawarkan opsi tanpa deposit (4 dokumen) atau tanpa dokumen jaminan (uang Rp2,5 jt) jika pelanggan merasa keberatan dengan deposit, bertanya apakah bisa tanpa deposit, atau bertanya apakah bisa tanpa dokumen jaminan.";
 
-// Aturan testimoni & ulasan pelanggan
-$system .= "\n\nPENTING: Jika pelanggan meminta testimoni, ulasan, review, atau bukti transaksi pelanggan lain, berikan link ulasan Google resmi kami di: https://share.google/VQyiuELggZAzZ8kJD";
+// =========================================================================
+// ATURAN AKTIF SURUH REVIEW / MINTA ULASAN PELANGGAN (SANGAT PENTING)
+// =========================================================================
+$autoAskReview = $cfg['auto_ask_review'] ?? true;
+$reviewUrl = !empty($cfg['review_url']) ? $cfg['review_url'] : 'https://share.google/VQyiuELggZAzZ8kJD';
+
+if ($autoAskReview) {
+    $system .= "\n\nATURAN AKTIF SURUH REVIEW / MINTA ULASAN (SANGAT PENTING):";
+    $system .= "\n- Bot WAJIB aktif mengajak dan menyuruh pelanggan untuk memberikan review / ulasan bintang 5!";
+    $system .= "\n- Kapan bot harus menyuruh review? Ketika pelanggan:";
+    $system .= "\n  1. Mengucapkan terima kasih ('makasih', 'terima kasih', 'makasi ya', 'thanks', 'makasih banyak', dll.)";
+    $system .= "\n  2. Menyatakan sewa / transaksi selesai, laptop sudah sampai / diterima / dikembalikan ('laptopnya bagus', 'lancar kak', 'unit sudah sampai', 'laptop sudah diterima', 'sudah dikembalikan', 'sewa selesai', 'oke mantap')";
+    $system .= "\n  3. Menyampaikan rasa puas atau konfirmasi bahwa urusan sewa telah tuntas";
+    $system .= "\n- Cara menjawab:";
+    $system .= "\n  a. Balas ucapan pelanggan dengan ramah & santai ('Sama-sama kak! Senang bisa bantu 🙏' / 'Siap, sama-sama kak! 🙏')";
+    $system .= "\n  b. LANGSUNG ajak dan minta tolong pelanggan untuk memberikan review bintang 5 dengan menyertakan link: {$reviewUrl}";
+    $system .= "\n  c. Contoh format balasan bot: 'Sama-sama kak! Senang bisa bantu 🙏 Boleh minta tolong luangkan waktu sebentar untuk kasih ulasan bintang 5 di link ini kak? {$reviewUrl} Sangat berarti buat kami, makasih banyak ya kak! 😊'";
+    $system .= "\n- Catatan: Jangan mengulang ajakan review jika pada 1 pesan sebelum ini kamu sudah memberikan link review yang sama.";
+}
+
+// Aturan jika pelanggan minta testimoni / ulasan orang lain
+$system .= "\n\nPENTING: Jika pelanggan meminta testimoni, ulasan, review, atau bukti transaksi pelanggan lain, berikan link ulasan Google resmi kami di: {$reviewUrl}";
 
 // Instruksi lokasi & aturan wajib minta share loc (SANGAT PENTING)
 $system .= "\n\nATURAN PENGIRIMAN & SHARE LOKASI (SANGAT PENTING):";

@@ -8,6 +8,8 @@ $trialStr  = implode("\n", $trialNums);
 $systemPrompt  = $cfg['system_prompt'] ?? 'Kamu adalah asisten WhatsApp untuk bisnis sewa laptop. Jawab singkat, ramah, dalam bahasa Indonesia.\n\nJika tidak tahu, arahkan ke admin 081210846420.';
 $blacklistNums = $cfg['blacklist_numbers'] ?? [];
 $blacklistStr  = implode("\n", $blacklistNums);
+$autoAskReview = isset($cfg['auto_ask_review']) ? (bool)$cfg['auto_ask_review'] : true;
+$reviewUrl     = !empty($cfg['review_url']) ? $cfg['review_url'] : 'https://share.google/VQyiuELggZAzZ8kJD';
 ?>
 <!-- DEBUG: <?= isset($debug_path) ? esc($debug_path) : 'no debug' ?> -->
 <!-- trial_mode raw: <?= isset($cfg['trial_mode']) ? var_export($cfg['trial_mode'], true) : 'NOT SET' ?> -->
@@ -144,6 +146,41 @@ $blacklistStr  = implode("\n", $blacklistNums);
           <i class="feather icon-save mr-1"></i> Simpan Blacklist
         </button>
         <small class="text-muted ml-2">Perubahan langsung aktif setelah disimpan.</small>
+      </div>
+    </div>
+
+    <!-- Suruh Review Card -->
+    <div class="card mb-3 border-<?= $autoAskReview ? 'success' : 'secondary' ?>">
+      <div class="card-header d-flex align-items-center justify-content-between" style="background:<?= $autoAskReview ? '#f0fdf4' : '#f8f9fa' ?>;">
+        <h5 class="mb-0">
+          <i class="feather icon-star mr-2 text-warning"></i>
+          ⭐ Fitur Suruh Review Bot (Minta Ulasan Pelanggan)
+        </h5>
+        <label class="d-flex align-items-center mb-0" style="cursor:pointer;gap:8px;">
+          <span class="text-muted" style="font-size:13px;">OFF</span>
+          <div class="custom-control custom-switch" style="transform:scale(1.3);margin:0 6px;">
+            <input type="checkbox" class="custom-control-input" id="review-toggle" <?= $autoAskReview ? 'checked' : '' ?>>
+            <label class="custom-control-label" for="review-toggle"></label>
+          </div>
+          <span class="text-muted" style="font-size:13px;">ON</span>
+        </label>
+      </div>
+      <div class="card-body">
+        <div class="alert alert-info py-2 mb-3">
+          <i class="feather icon-info mr-1"></i>
+          <strong>Suruh Review Otomatis:</strong> Ketika aktif, bot secara proaktif meminta ulasan bintang 5 kepada pelanggan saat transaksi/sewa selesai, laptop diterima/dikembalikan, atau pelanggan menyampaikan ucapan terima kasih.
+        </div>
+        <div class="form-group mb-3">
+          <label class="font-weight-bold">Link Ulasan / Review (Google Review)</label>
+          <input type="url" id="review-url-input" class="form-control" value="<?= esc($reviewUrl) ?>" placeholder="https://share.google/VQyiuELggZAzZ8kJD">
+          <small class="text-muted">Link ini akan otomatis dikirimkan bot saat mengajak pelanggan mengisi ulasan/review.</small>
+        </div>
+        <button class="btn btn-success btn-sm" id="btn-save-review">
+          <i class="feather icon-save mr-1"></i> Simpan Pengaturan Review
+        </button>
+        <span class="badge badge-success ml-2 py-1 px-2" id="badge-review-status" style="display:<?= $autoAskReview ? 'inline-block' : 'none' ?>;">
+          <i class="feather icon-check mr-1"></i>Suruh Review Aktif
+        </span>
       </div>
     </div>
 
@@ -619,6 +656,43 @@ $(document).ready(function() {
   $('#btn-reset-prompt').on('click', function() {
     $('#system-prompt-input').val(defaultPrompt);
     toastr.info('Reset ke default. Klik Simpan untuk menyimpan.');
+  });
+
+  // -- Save review settings ---------------------------------------------
+  $('#btn-save-review').on('click', function() {
+    var isEnabled = $('#review-toggle').is(':checked') ? '1' : '0';
+    var url = $('#review-url-input').val().trim();
+    if (!url) url = 'https://share.google/VQyiuELggZAzZ8kJD';
+
+    var postData = {
+      review_only: '1',
+      auto_ask_review: isEnabled,
+      review_url: url,
+      '<?= csrf_token() ?>': '<?= csrf_hash() ?>'
+    };
+
+    $.post('<?= site_url('erp/bot-wa/save') ?>', postData, function(res) {
+      if (res.success) {
+        toastr.success('⭐ ' + (res.message || 'Pengaturan review bot disimpan.'));
+        if (isEnabled === '1') {
+          $('#badge-review-status').show();
+        } else {
+          $('#badge-review-status').hide();
+        }
+      } else {
+        toastr.error(res.error || 'Gagal menyimpan.');
+      }
+    }, 'json').fail(function(xhr) {
+      toastr.error('Gagal: ' + (xhr.responseJSON?.error || xhr.status));
+    });
+  });
+
+  $('#review-toggle').on('change', function() {
+    if ($(this).is(':checked')) {
+      $('#badge-review-status').show();
+    } else {
+      $('#badge-review-status').hide();
+    }
   });
 
 });
