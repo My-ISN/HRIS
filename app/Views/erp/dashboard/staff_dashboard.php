@@ -224,6 +224,20 @@ if (!$is_admin) {
     }
 }
 
+// Decode designation_id secara aman - mendukung format LAMA (1 angka tunggal)
+// dan format BARU (JSON array), supaya indikator lama yang belum di-edit-ulang
+// tidak bikin error/hilang dari dashboard.
+if (!function_exists('decode_bonus_designation_ids')) {
+    function decode_bonus_designation_ids($raw) {
+        if (empty($raw)) return [];
+        $decoded = json_decode($raw, true);
+        if (is_array($decoded)) return array_map('intval', $decoded);
+        if (is_numeric($decoded)) return [(int)$decoded];
+        if (is_numeric($raw)) return [(int)$raw];
+        return [];
+    }
+}
+
 // Hitung data indikator kurir HANYA jika memang role kurir
 $dash_act_kurir = 0;
 $dash_tg_kurir  = 40;
@@ -249,13 +263,21 @@ if ($is_courier_role) {
         ->get()->getRowArray();
 
     // 2. Jika tidak ada spesifik staff, cek per designation / department
+    // (designation_id sekarang JSON array multi-designation, jadi ambil semua kandidat lalu filter di PHP)
     if (!$bonus_ind && !empty($employee_detail['designation_id'])) {
-        $bonus_ind = $db_bonus->table('ci_bonus_indicators')
+        $desig_candidates = $db_bonus->table('ci_bonus_indicators')
             ->where('company_id', $curr_company_id)
-            ->where('designation_id', (int)$employee_detail['designation_id'])
             ->where('source_type', 'kurir_delivery')
             ->where('is_active', 1)
-            ->get()->getRowArray();
+            ->where('designation_id IS NOT NULL', null, false)
+            ->get()->getResultArray();
+        foreach ($desig_candidates as $cand) {
+            $cand_desig_list = decode_bonus_designation_ids($cand['designation_id'] ?? null);
+            if (in_array((int)$employee_detail['designation_id'], $cand_desig_list)) {
+                $bonus_ind = $cand;
+                break;
+            }
+        }
     }
 
     // 3. Jika belum ada, ambil indikator kurir_delivery aktif umum di company
@@ -275,96 +297,361 @@ if ($is_courier_role) {
     $kurir_weight   = ($bonus_ind && isset($bonus_ind['weight'])) ? (int)$bonus_ind['weight'] : 0;
 
     // Hitung pengantaran actual milik kurir bulan ini
+    // (kriteria HARUS sama persis dengan Laporan Kurir: filter invoice_date,
+    // bukan created_at, dan wajib biaya_kirim > 0 - biar angkanya konsisten)
     $dash_act_kurir = $db_bonus->table('ci_rentals')
         ->where('kurir_id', $curr_user_id)
-        ->where('created_at >=', $dash_month_start)
-        ->where('created_at <=', $dash_month_end)
+        ->where('biaya_kirim >', 0)
+        ->where('invoice_date >=', date('Y-m-01'))
+        ->where('invoice_date <=', date('Y-m-t'))
         ->countAllResults();
 
     $dash_pct_kurir = $dash_tg_kurir > 0 ? min(100, round(($dash_act_kurir / $dash_tg_kurir) * 100)) : 0;
     $can_view_kurir = true;
 }
+
+// ── Ambil SEMUA indikator bonus AKTIF LAIN (selain kurir_delivery di atas)
+// yang berlaku untuk staff ini: staff-spesifik dulu, kalau tidak ada baru
+// yang berlaku untuk designation-nya, kalau tidak ada baru yang company-wide.
+$dash_other_indicators = [];
+try {
+    $db_bonus2        = \Config\Database::connect();
+    $curr_user_id2    = (int)$usession['sup_user_id'];
+    $curr_company_id2 = $_company_id;
+    $curr_desig_id2   = (int)($employee_detail['designation_id'] ?? 0);
+
+    $other_ind_rows_raw = $db_bonus2->query(
+        "SELECT * FROM ci_bonus_indicators
+         WHERE company_id = ?
+           AND is_active = 1
+           AND source_type != 'kurir_delivery'
+           AND (staff_id = ? OR staff_id IS NULL OR staff_id = 0)
+         ORDER BY indicator_id ASC",
+        [$curr_company_id2, $curr_user_id2]
+    )->getResultArray();
+
+    // designation_id sekarang JSON array (multi-designation) - filter di PHP
+    $other_ind_rows = array_filter($other_ind_rows_raw, function ($row) use ($curr_desig_id2) {
+        $desig_list = decode_bonus_designation_ids($row['designation_id'] ?? null);
+        return empty($desig_list) || in_array($curr_desig_id2, $desig_list);
+    });
+
+    // Kalau ada lebih dari 1 indikator untuk source_type yang sama (misal
+    // ada yang staff-spesifik & yang company-wide), pakai yang paling spesifik saja.
+    $by_source = [];
+    foreach ($other_ind_rows as $row) {
+        $key = $row['source_type'];
+        $priority = !empty($row['staff_id']) ? 3 : (!empty($row['designation_id']) ? 2 : 1);
+        if (!isset($by_source[$key]) || $priority > $by_source[$key]['_priority']) {
+            $row['_priority'] = $priority;
+            $by_source[$key] = $row;
+        }
+    }
+
+    $month_start2 = date('Y-m-01');
+    $month_end2   = date('Y-m-t');
+    $shift_id2    = $employee_detail['office_shift_id'] ?? null;
+    $shift2       = null;
+    if ($shift_id2) {
+        $ShiftModel2 = new \App\Models\ShiftModel();
+        $shift2      = $ShiftModel2->find($shift_id2);
+    }
+
+    foreach ($by_source as $ind) {
+        $actual = 0;
+
+        if ($ind['source_type'] === 'attendance') {
+            $att_rows = $db_bonus2->table('ci_timesheet')
+                ->where('employee_id', $curr_user_id2)
+                ->where('attendance_date >=', $month_start2)
+                ->where('attendance_date <=', $month_end2)
+                ->get()->getResultArray();
+
+            if ($ind['attendance_mode'] === 'present') {
+                $actual = count($att_rows);
+            } elseif ($ind['attendance_mode'] === 'full_discipline') {
+                $disciplined_days = 0;
+                foreach ($att_rows as $att) {
+                    if (empty($att['clock_in'])) continue;
+                    $day_name = strtolower(date('l', strtotime($att['attendance_date'])));
+                    $shift_in_field  = $day_name . '_in_time';
+                    $shift_out_field = $day_name . '_out_time';
+                    if (!$shift2 || empty($shift2[$shift_in_field]) || empty($shift2[$shift_out_field])) continue;
+
+                    $shift_in  = strtotime($att['attendance_date'] . ' ' . $shift2[$shift_in_field]);
+                    $shift_out = strtotime($att['attendance_date'] . ' ' . $shift2[$shift_out_field]);
+                    $clock_in  = strtotime($att['clock_in']);
+
+                    $is_late = $clock_in > $shift_in;
+                    $is_early_leave = true;
+                    if (!empty($att['clock_out'])) {
+                        $clock_out = strtotime($att['clock_out']);
+                        $is_early_leave = $clock_out < $shift_out;
+                    }
+
+                    if (!$is_late && !$is_early_leave) {
+                        $disciplined_days++;
+                    }
+                }
+                $actual = $disciplined_days;
+            } else {
+                $late_minutes = 0; $late_count = 0;
+                foreach ($att_rows as $att) {
+                    if (empty($att['clock_in'])) continue;
+                    $day_name = strtolower(date('l', strtotime($att['attendance_date'])));
+                    $shift_in_field = $day_name . '_in_time';
+                    if ($shift2 && !empty($shift2[$shift_in_field])) {
+                        $shift_in = strtotime($att['attendance_date'] . ' ' . $shift2[$shift_in_field]);
+                        $clock_in = strtotime($att['clock_in']);
+                        if ($clock_in > $shift_in) {
+                            $late_minutes += round(($clock_in - $shift_in) / 60);
+                            $late_count++;
+                        }
+                    }
+                }
+                $actual = ($ind['attendance_mode'] === 'late_minutes') ? $late_minutes : $late_count;
+            }
+        } elseif ($ind['source_type'] === 'task') {
+            $actual = $db_bonus2->table('ci_tasks')
+                ->where('company_id', $curr_company_id2)
+                ->where('task_status', 'Completed')
+                ->where("(assigned_to = {$curr_user_id2} OR current_worker = {$curr_user_id2})")
+                ->where('end_date >=', $month_start2)
+                ->where('end_date <=', $month_end2)
+                ->countAllResults();
+        } elseif ($ind['source_type'] === 'crm_followup') {
+            $row = $db_bonus2->table('ci_crm_leads_followup')
+                ->select('COUNT(DISTINCT lead_id) as total')
+                ->where('company_id', $curr_company_id2)
+                ->where('created_by', $curr_user_id2)
+                ->where('status_updated', 'Deal')
+                ->where("DATE_FORMAT(created_at, '%Y-%m')", date('Y-m'))
+                ->get()->getRowArray();
+            $actual = (float)($row['total'] ?? 0);
+        } elseif ($ind['source_type'] === 'creative_ideas') {
+            $actual = $db_bonus2->table('ci_complaints')
+                ->where('company_id', $curr_company_id2)
+                ->where('complaint_from', $curr_user_id2)
+                ->where('status', 1)
+                ->where('complaint_date >=', $month_start2)
+                ->where('complaint_date <=', $month_end2)
+                ->countAllResults();
+        } elseif ($ind['source_type'] === 'todo_list') {
+            $actual = $db_bonus2->table('ci_todo_items')
+                ->where('user_id', $curr_user_id2)
+                ->where('is_done', 1)
+                ->where('done_at >=', $month_start2 . ' 00:00:00')
+                ->where('done_at <=', $month_end2 . ' 23:59:59')
+                ->countAllResults();
+        } elseif ($ind['source_type'] === 'performance_appraisal') {
+            $actual = $db_bonus2->table('ci_performance_appraisal')
+                ->where('employee_id', $curr_user_id2)
+                ->where('created_at >=', $month_start2 . ' 00:00:00')
+                ->where('created_at <=', $month_end2 . ' 23:59:59')
+                ->countAllResults();
+        } else {
+            // manual: tidak dihitung otomatis di dashboard ini
+            continue;
+        }
+
+        $target     = (float)($ind['target_value'] ?? 0);
+        $is_reverse = ($ind['source_type'] === 'attendance' && in_array($ind['attendance_mode'], ['late_max', 'late_minutes']));
+        $pct = 0;
+        if ($target > 0) {
+            $pct = $is_reverse
+                ? ($actual <= $target ? 100 : max(0, 100 - round((($actual - $target) / max($target, 1)) * 100)))
+                : min(100, round(($actual / $target) * 100));
+        }
+
+        $dash_other_indicators[] = [
+            'name'       => $ind['indicator_name'],
+            'unit'       => $ind['unit'] ?: '',
+            'weight'     => (int)$ind['weight'],
+            'target'     => $target,
+            'actual'     => $actual,
+            'pct'        => $pct,
+            'is_reverse' => $is_reverse,
+            'source_type'=> $ind['source_type'],
+        ];
+    }
+} catch (\Throwable $e) {
+    log_message('error', 'Dashboard other bonus indicators error: ' . $e->getMessage());
+}
+
+$ind_icon = [
+    'attendance'     => 'icon-calendar',
+    'task'           => 'icon-check-square',
+    'crm_followup'   => 'icon-users',
+    'creative_ideas' => 'icon-zap',
+    'kurir_delivery' => 'icon-truck',
+    'todo_list'      => 'icon-list',
+    'performance_appraisal' => 'icon-award',
+];
+$ind_report_link = [
+    'attendance'     => site_url('erp/monthly-attendance'),
+    'creative_ideas' => site_url('erp/creative-ideas'),
+    'todo_list'      => site_url('erp/todo-list'),
+    'performance_appraisal' => site_url('erp/performance-appraisal-list'),
+];
+$show_indicator_row = $is_courier_role || !empty($dash_other_indicators);
+
+// Hitung Skor Performa Keseluruhan (rata-rata persentase tercapai tiap indikator,
+// dibobotkan berdasarkan Poin masing-masing) — semakin besar bobot suatu indikator,
+// semakin besar pengaruhnya ke skor gabungan ini.
+$overall_weighted_sum = 0;
+$overall_weight_total = 0;
+if ($is_courier_role) {
+    $overall_weighted_sum += $dash_pct_kurir * max(1, $kurir_weight);
+    $overall_weight_total += max(1, $kurir_weight);
+}
+foreach ($dash_other_indicators as $oi) {
+    $overall_weighted_sum += $oi['pct'] * max(1, $oi['weight']);
+    $overall_weight_total += max(1, $oi['weight']);
+}
+$overall_pct = $overall_weight_total > 0 ? round($overall_weighted_sum / $overall_weight_total) : 0;
+$overall_indicator_count = ($is_courier_role ? 1 : 0) + count($dash_other_indicators);
 ?>
 
-<?php if ($is_courier_role): ?>
+<?php if ($show_indicator_row && $overall_indicator_count > 1): ?>
 <!-- ═══════════════════════════════════════════════════════ -->
-<!-- BAR PENGANTARAN KURIR (KHUSUS ROLE COURIER)              -->
+<!-- SKOR PERFORMA KESELURUHAN (gabungan semua indikator)     -->
 <!-- ═══════════════════════════════════════════════════════ -->
-<div class="row">
-  <div class="col-12 mb-3">
-    <div style="font-size:11px;font-weight:700;color:#64748b;letter-spacing:1px;margin-bottom:6px;display:flex;justify-content:space-between;align-items:center;">
-      <span><i class="feather icon-truck mr-1 text-primary"></i> <?= strtoupper('Target Pengantaran Kurir') ?> — <?= strtoupper(date('F Y')) ?></span>
-      <span class="badge badge-light-primary" style="font-size:11px;font-weight:600;">
-        Indikator: <?= esc($kurir_ind_name) ?>
-      </span>
+<div class="card border-0 shadow-sm mb-3" style="border-radius: 14px; background: #fff; border: 1.5px solid rgba(99, 102, 241, 0.18) !important;">
+  <div class="card-body p-3">
+    <div class="d-flex align-items-center justify-content-between flex-wrap" style="gap:12px;">
+      <div class="d-flex align-items-center">
+        <div style="width: 40px; height: 40px; border-radius: 10px; background: rgba(99, 102, 241, 0.1); display: flex; align-items: center; justify-content: center; color: #6366f1; font-size: 18px;" class="mr-3">
+          <i class="feather icon-trending-up"></i>
+        </div>
+        <div>
+          <div class="d-flex align-items-center" style="gap:8px;">
+            <span style="font-size: 11px; font-weight: 700; color: #64748b; letter-spacing: 0.8px; text-transform: uppercase;">
+              Skor Performa Bulan Ini
+            </span>
+            <span class="badge badge-light-primary" style="font-size: 10px; font-weight: 600;">
+              <?= $overall_indicator_count ?> Indikator
+            </span>
+          </div>
+          <div style="color: #64748b; font-size: 12px; margin-top: 2px;">
+            Rata-rata tercapai dari <?= $overall_indicator_count ?> indikator (dibobotkan per Poin)
+          </div>
+        </div>
+      </div>
+      <div class="text-right d-flex align-items-center" style="gap:10px;">
+        <div style="font-size: 26px; font-weight: 800; color: <?= $overall_pct >= 100 ? '#16a34a' : ($overall_pct >= 50 ? '#6366f1' : '#f59e0b') ?>; line-height: 1;">
+          <?= $overall_pct ?>%
+        </div>
+      </div>
+    </div>
+    <div class="progress mt-2" style="height: 7px; border-radius: 6px; background: #e2e8f0; overflow: hidden;">
+      <div class="progress-bar <?= $overall_pct >= 100 ? 'bg-success' : 'bg-primary' ?> progress-bar-striped progress-bar-animated" role="progressbar"
+           style="width: <?= min(100, $overall_pct) ?>%; border-radius: 6px; transition: width .6s ease;"
+           aria-valuenow="<?= $overall_pct ?>" aria-valuemin="0" aria-valuemax="100"></div>
+    </div>
+  </div>
+</div>
+<?php endif; ?>
+
+<?php if ($show_indicator_row): ?>
+<!-- ═══════════════════════════════════════════════════════ -->
+<!-- KARTU-KARTU INDIKATOR BONUS (grid 2 kolom)               -->
+<!-- ═══════════════════════════════════════════════════════ -->
+<div class="row" style="margin-bottom:8px;">
+
+  <?php if ($is_courier_role): ?>
+  <div class="col-md-6 mb-2">
+    <div style="font-size:10px;font-weight:700;color:#64748b;letter-spacing:1px;margin-bottom:3px;display:flex;justify-content:space-between;align-items:center;">
+      <span><i class="feather icon-truck mr-1 text-primary"></i> <?= strtoupper('Pengantaran Kurir') ?></span>
+      <span class="badge badge-light-primary" style="font-size:10px;font-weight:600;">Bobot: <?= $kurir_weight ?> Poin</span>
     </div>
     <div class="card border-0 shadow-sm" style="border-radius: 14px; background: #fff; border: 1.5px solid rgba(99, 102, 241, 0.15) !important;">
-      <div class="card-body p-3 p-md-4">
-        <div class="row align-items-center">
-          <div class="col-md-8 mb-3 mb-md-0">
-            <div class="d-flex justify-content-between align-items-center mb-2">
-              <div class="d-flex align-items-center">
-                <div style="width: 38px; height: 38px; border-radius: 10px; background: rgba(99, 102, 241, 0.12); display: flex; align-items: center; justify-content: center; color: #6366f1; font-size: 18px;" class="mr-3">
-                  <i class="feather icon-truck"></i>
-                </div>
-                <div>
-                  <h6 class="mb-0 font-weight-bold" style="color:#1e293b; font-size:14px;">
-                    Pengantaran Saya Bulan Ini
-                  </h6>
-                  <small class="text-muted">
-                    Target: <strong><?= $dash_tg_kurir ?></strong> <?= $kurir_unit ?> <?= ($kurir_weight > 0) ? '• Bobot: ' . $kurir_weight . ' Poin' : '' ?>
-                  </small>
-                </div>
-              </div>
-              <div class="text-right">
-                <span class="font-weight-bold <?= $dash_pct_kurir >= 100 ? 'text-success' : 'text-primary' ?>" style="font-size: 16px;">
-                  <?= $dash_act_kurir ?> / <?= $dash_tg_kurir ?> <small class="text-muted">(<?= $dash_pct_kurir ?>%)</small>
-                </span>
-              </div>
+      <div class="card-body p-2 p-md-3">
+        <div class="d-flex justify-content-between align-items-center mb-1">
+          <div class="d-flex align-items-center">
+            <div style="width: 32px; height: 32px; border-radius: 8px; background: rgba(99, 102, 241, 0.12); display: flex; align-items: center; justify-content: center; color: #6366f1; font-size: 15px;" class="mr-2">
+              <i class="feather icon-truck"></i>
             </div>
-            <!-- Progress Bar -->
-            <div class="progress" style="height: 12px; border-radius: 8px; background: #e2e8f0; overflow: hidden;">
-              <div class="progress-bar <?= $dash_pct_kurir >= 100 ? 'bg-success' : 'bg-primary' ?> progress-bar-striped progress-bar-animated" role="progressbar" 
-                   style="width: <?= $dash_pct_kurir ?>%; border-radius: 8px; transition: width .6s ease;" 
-                   aria-valuenow="<?= $dash_pct_kurir ?>" aria-valuemin="0" aria-valuemax="100"></div>
-            </div>
-            <div class="d-flex justify-content-between align-items-center mt-2 flex-wrap gap-1">
-              <small class="text-muted" style="font-size: 11px;">
-                <i class="feather icon-info mr-1"></i>
-                <?= $dash_pct_kurir >= 100 
-                    ? '🎉 <strong class="text-success">Target bulan ini telah tercapai!</strong> Bonus performa berhasil diamankan.' 
-                    : 'Tersisa <strong>' . max(0, $dash_tg_kurir - $dash_act_kurir) . '</strong> pengantaran lagi untuk mencapai target bulan ini.' ?>
-              </small>
-              <?php if ($can_view_kurir): ?>
-              <a href="<?= site_url('erp/kurir') ?>" class="text-primary font-weight-bold" style="font-size: 11px; text-decoration: none;">
-                Laporan Kurir <i class="feather icon-arrow-right"></i>
-              </a>
-              <?php endif; ?>
+            <div>
+              <h6 class="mb-0 font-weight-bold" style="color:#1e293b; font-size:13px;">Pengantaran Bulan Ini</h6>
+              <small class="text-muted" style="font-size:11px;">Target: <?= $dash_tg_kurir ?> <?= $kurir_unit ?></small>
             </div>
           </div>
-          <!-- Mini summary stats on the right -->
-          <div class="col-md-4 border-left pl-md-4">
-            <div class="row text-center">
-              <div class="col-6">
-                <div class="p-2 rounded" style="background:#f8fafc; border: 1px solid #eef2f6;">
-                  <div style="font-size:10px; color:#64748b; font-weight:600; text-transform:uppercase;">Tercapai</div>
-                  <div style="font-size:18px; font-weight:800; color:#16a34a;"><?= $dash_act_kurir ?></div>
-                  <div style="font-size:10px; color:#94a3b8;"><?= $kurir_unit ?></div>
-                </div>
-              </div>
-              <div class="col-6">
-                <div class="p-2 rounded" style="background:#f8fafc; border: 1px solid #eef2f6;">
-                  <div style="font-size:10px; color:#64748b; font-weight:600; text-transform:uppercase;">Target</div>
-                  <div style="font-size:18px; font-weight:800; color:#6366f1;"><?= $dash_tg_kurir ?></div>
-                  <div style="font-size:10px; color:#94a3b8;"><?= $kurir_unit ?></div>
-                </div>
-              </div>
-            </div>
-          </div>
+          <span class="font-weight-bold <?= $dash_pct_kurir >= 100 ? 'text-success' : 'text-primary' ?>" style="font-size: 14px; white-space:nowrap;">
+            <?= $dash_act_kurir ?>/<?= $dash_tg_kurir ?> <small class="text-muted">(<?= $dash_pct_kurir ?>%)</small>
+          </span>
+        </div>
+        <div class="progress" style="height: 9px; border-radius: 8px; background: #e2e8f0; overflow: hidden;">
+          <div class="progress-bar <?= $dash_pct_kurir >= 100 ? 'bg-success' : 'bg-primary' ?> progress-bar-striped progress-bar-animated" role="progressbar"
+               style="width: <?= $dash_pct_kurir ?>%; border-radius: 8px; transition: width .6s ease;"
+               aria-valuenow="<?= $dash_pct_kurir ?>" aria-valuemin="0" aria-valuemax="100"></div>
+        </div>
+        <div class="d-flex justify-content-between align-items-center mt-1 flex-wrap">
+          <small class="text-muted" style="font-size: 10px;">
+            <?= $dash_pct_kurir >= 100
+                ? '<i class="feather icon-check-circle text-success mr-1"></i><strong class="text-success">Tercapai!</strong>'
+                : 'Tersisa <strong>' . max(0, $dash_tg_kurir - $dash_act_kurir) . '</strong> lagi' ?>
+          </small>
+          <?php if ($can_view_kurir): ?>
+          <a href="<?= site_url('erp/kurir') ?>" class="text-primary font-weight-bold" style="font-size: 10px; text-decoration: none;">
+            Laporan <i class="feather icon-arrow-right"></i>
+          </a>
+          <?php endif; ?>
         </div>
       </div>
     </div>
   </div>
+  <?php endif; ?>
+
+  <?php foreach ($dash_other_indicators as $oi): ?>
+  <div class="col-md-6 mb-2">
+    <div style="font-size:10px;font-weight:700;color:#64748b;letter-spacing:1px;margin-bottom:3px;display:flex;justify-content:space-between;align-items:center;">
+      <span><i class="feather <?= $ind_icon[$oi['source_type']] ?? 'icon-target' ?> mr-1 text-primary"></i> <?= strtoupper(esc($oi['name'])) ?></span>
+      <?php if ($oi['weight'] > 0): ?>
+      <span class="badge badge-light-primary" style="font-size:10px;font-weight:600;">Bobot: <?= $oi['weight'] ?> Poin</span>
+      <?php endif; ?>
+    </div>
+    <div class="card border-0 shadow-sm" style="border-radius: 14px; background: #fff; border: 1.5px solid rgba(99, 102, 241, 0.15) !important;">
+      <div class="card-body p-2 p-md-3">
+        <div class="d-flex justify-content-between align-items-center mb-1">
+          <div class="d-flex align-items-center">
+            <div style="width: 32px; height: 32px; border-radius: 8px; background: rgba(99, 102, 241, 0.12); display: flex; align-items: center; justify-content: center; color: #6366f1; font-size: 15px;" class="mr-2">
+              <i class="feather <?= $ind_icon[$oi['source_type']] ?? 'icon-target' ?>"></i>
+            </div>
+            <div>
+              <h6 class="mb-0 font-weight-bold" style="color:#1e293b; font-size:13px;"><?= esc($oi['name']) ?></h6>
+              <small class="text-muted" style="font-size:11px;">
+                Target: <?= rtrim(rtrim(number_format($oi['target'], 2, '.', ''), '0'), '.') ?> <?= esc($oi['unit']) ?><?= $oi['is_reverse'] ? ' (maks)' : '' ?>
+              </small>
+            </div>
+          </div>
+          <span class="font-weight-bold <?= $oi['pct'] >= 100 ? 'text-success' : 'text-primary' ?>" style="font-size: 14px; white-space:nowrap;">
+            <?= $oi['actual'] ?>/<?= rtrim(rtrim(number_format($oi['target'], 2, '.', ''), '0'), '.') ?> <small class="text-muted">(<?= $oi['pct'] ?>%)</small>
+          </span>
+        </div>
+        <div class="progress" style="height: 9px; border-radius: 8px; background: #e2e8f0; overflow: hidden;">
+          <div class="progress-bar <?= $oi['pct'] >= 100 ? 'bg-success' : 'bg-primary' ?> progress-bar-striped progress-bar-animated" role="progressbar"
+               style="width: <?= $oi['pct'] ?>%; border-radius: 8px; transition: width .6s ease;"
+               aria-valuenow="<?= $oi['pct'] ?>" aria-valuemin="0" aria-valuemax="100"></div>
+        </div>
+        <div class="d-flex justify-content-between align-items-center mt-1 flex-wrap">
+          <small class="text-muted" style="font-size: 10px;">
+            <?= $oi['pct'] >= 100
+                ? '<i class="feather icon-check-circle text-success mr-1"></i><strong class="text-success">Tercapai!</strong>'
+                : ($oi['is_reverse']
+                    ? 'Jaga di bawah ' . rtrim(rtrim(number_format($oi['target'], 2, '.', ''), '0'), '.') . ' ' . esc($oi['unit'])
+                    : 'Tersisa <strong>' . max(0, $oi['target'] - $oi['actual']) . '</strong> ' . esc($oi['unit']) . ' lagi') ?>
+          </small>
+          <?php if (!empty($ind_report_link[$oi['source_type']])): ?>
+          <a href="<?= $ind_report_link[$oi['source_type']] ?>" class="text-primary font-weight-bold" style="font-size: 10px; text-decoration: none;">
+            Laporan <i class="feather icon-arrow-right"></i>
+          </a>
+          <?php endif; ?>
+        </div>
+      </div>
+    </div>
+  </div>
+  <?php endforeach; ?>
+
 </div>
 <?php endif; ?>
 
