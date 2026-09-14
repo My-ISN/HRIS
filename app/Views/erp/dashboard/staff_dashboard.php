@@ -898,7 +898,7 @@ $overall_indicator_count = ($is_courier_role ? 1 : 0) + count($dash_other_indica
       </div>
     </div>
   </div>
-  <div class="col-xl-6 col-md-12 d-flex flex-column justify-content-between">
+  <div class="col-xl-6 col-md-12 d-flex flex-column">
     <div class="row">
       <div class="col-sm-6">
         <?php
@@ -914,33 +914,33 @@ $overall_indicator_count = ($is_courier_role ? 1 : 0) + count($dash_other_indica
               $wd_day = $diff->d;
           }
         ?>
-        <div class="card background-pattern-white" style="background:linear-gradient(135deg,#1a237e 0%,#283593 60%,#3949ab 100%); border-radius:16px; overflow:hidden; border:none; min-height:105px; height:calc(100% - 12px); margin-bottom:12px;">
-          <div class="card-body" style="padding:12px 16px; position:relative;">
+        <div class="card background-pattern-white" style="background:linear-gradient(135deg,#1a237e 0%,#283593 60%,#3949ab 100%); border-radius:16px; overflow:hidden; border:none; min-height:120px; height:calc(100% - 12px); margin-bottom:12px;">
+          <div class="card-body" style="padding:15px 18px; position:relative;">
             <div style="position:absolute;top:-18px;right:-18px;width:90px;height:90px;background:rgba(255,255,255,0.06);border-radius:50%;"></div>
             <div style="position:absolute;bottom:-30px;right:20px;width:70px;height:70px;background:rgba(255,255,255,0.04);border-radius:50%;"></div>
-            <div style="display:flex;align-items:center;gap:8px;margin-bottom:8px;">
-              <div style="background:rgba(255,255,255,0.15);border-radius:8px;padding:4px 6px;display:flex;align-items:center;">
-                <i class="fas fa-clock" style="color:#90caf9;font-size:12px;"></i>
+            <div style="display:flex;align-items:center;gap:8px;margin-bottom:10px;">
+              <div style="background:rgba(255,255,255,0.15);border-radius:8px;padding:5px 7px;display:flex;align-items:center;">
+                <i class="fas fa-clock" style="color:#90caf9;font-size:13px;"></i>
               </div>
-              <span style="color:rgba(255,255,255,0.75);font-size:11px;font-weight:600;letter-spacing:0.5px;"><?= strtoupper(lang('Dashboard.dashboard_working_duration')); ?></span>
+              <span style="color:rgba(255,255,255,0.75);font-size:11.5px;font-weight:600;letter-spacing:0.5px;"><?= strtoupper(lang('Dashboard.dashboard_working_duration')); ?></span>
             </div>
             <div style="display:flex;gap:8px;align-items:flex-end;">
               <?php if ($wd_year > 0): ?>
               <div style="text-align:center;">
-                <div style="font-size:22px;font-weight:800;color:white;line-height:1;"><?= $wd_year ?></div>
+                <div style="font-size:24px;font-weight:800;color:white;line-height:1;"><?= $wd_year ?></div>
                 <div style="font-size:9.5px;color:rgba(255,255,255,0.6);margin-top:2px;"><?= ($wd_year > 1) ? lang('Dashboard.dashboard_years') : lang('Dashboard.dashboard_year'); ?></div>
               </div>
               <div style="color:rgba(255,255,255,0.3);font-size:18px;margin-bottom:2px;">·</div>
               <?php endif; ?>
               <?php if ($wd_month > 0): ?>
               <div style="text-align:center;">
-                <div style="font-size:22px;font-weight:800;color:#90caf9;line-height:1;"><?= $wd_month ?></div>
+                <div style="font-size:24px;font-weight:800;color:#90caf9;line-height:1;"><?= $wd_month ?></div>
                 <div style="font-size:9.5px;color:rgba(255,255,255,0.6);margin-top:2px;"><?= ($wd_month > 1) ? lang('Dashboard.dashboard_months') : lang('Dashboard.dashboard_month'); ?></div>
               </div>
               <div style="color:rgba(255,255,255,0.3);font-size:18px;margin-bottom:2px;">·</div>
               <?php endif; ?>
               <div style="text-align:center;">
-                <div style="font-size:22px;font-weight:800;color:#a5d6a7;line-height:1;"><?= $wd_day ?></div>
+                <div style="font-size:24px;font-weight:800;color:#a5d6a7;line-height:1;"><?= $wd_day ?></div>
                 <div style="font-size:9.5px;color:rgba(255,255,255,0.6);margin-top:2px;"><?= ($wd_day > 1) ? lang('Dashboard.dashboard_days') : lang('Dashboard.dashboard_day'); ?></div>
               </div>
             </div>
@@ -977,23 +977,23 @@ $overall_indicator_count = ($is_courier_role ? 1 : 0) + count($dash_other_indica
           $rating_color = $overall_rating >= 4 ? '#28a745' : ($overall_rating >= 2.5 ? '#fd7e14' : '#dc3545');
           $rating_label = $overall_rating >= 4 ? lang('Dashboard.dashboard_excellent') : ($overall_rating >= 3 ? lang('Dashboard.dashboard_good') : ($overall_rating >= 2 ? lang('Dashboard.dashboard_fair') : ($overall_rating > 0 ? lang('Dashboard.dashboard_poor') : 'N/A')));
         ?>
-        <div class="card" style="border-radius:16px; background:linear-gradient(135deg,#fff8e1 0%,#fffde7 100%); border:1.5px solid #fdd835; min-height:105px; height:calc(100% - 12px); margin-bottom:12px;">
-          <div class="card-body" style="padding:12px 16px;">
-            <div style="display:flex;align-items:center;gap:8px;margin-bottom:6px;">
-              <div style="background:#fdd83520;border-radius:8px;padding:4px 6px;">
-                <i class="fas fa-medal" style="color:#f9a825;font-size:12px;"></i>
+        <div class="card" style="border-radius:16px; background:linear-gradient(135deg,#fff8e1 0%,#fffde7 100%); border:1.5px solid #fdd835; min-height:120px; height:calc(100% - 12px); margin-bottom:12px;">
+          <div class="card-body" style="padding:15px 18px;">
+            <div style="display:flex;align-items:center;gap:8px;margin-bottom:8px;">
+              <div style="background:#fdd83520;border-radius:8px;padding:5px 7px;">
+                <i class="fas fa-medal" style="color:#f9a825;font-size:13px;"></i>
               </div>
-              <span style="color:#795548;font-size:11px;font-weight:600;letter-spacing:0.5px;"><?= strtoupper(lang('Dashboard.dashboard_overall_rating')); ?></span>
+              <span style="color:#795548;font-size:11.5px;font-weight:600;letter-spacing:0.5px;"><?= strtoupper(lang('Dashboard.dashboard_overall_rating')); ?></span>
             </div>
             <?php if ($overall_rating > 0): ?>
-              <div style="margin-bottom:2px;"><?= $overall_stars_html ?></div>
+              <div style="margin-bottom:4px;"><?= $overall_stars_html ?></div>
               <div style="display:flex;align-items:baseline;gap:6px;">
-                <span style="font-size:24px;font-weight:800;color:<?= $rating_color ?>;line-height:1;"><?= $overall_rating ?></span>
+                <span style="font-size:26px;font-weight:800;color:<?= $rating_color ?>;line-height:1;"><?= $overall_rating ?></span>
                 <span style="font-size:11px;color:#888;">/ 5.0</span>
                 <span style="font-size:10px;font-weight:700;color:<?= $rating_color ?>;background:<?= $rating_color ?>18;padding:1px 7px;border-radius:99px;"><?= $rating_label ?></span>
               </div>
             <?php else: ?>
-              <div style="color:#aaa;font-size:12px;margin-top:6px;"><i class="fas fa-info-circle"></i> <?= lang('Dashboard.dashboard_no_appraisal'); ?></div>
+              <div style="color:#aaa;font-size:12px;margin-top:8px;"><i class="fas fa-info-circle"></i> <?= lang('Dashboard.dashboard_no_appraisal'); ?></div>
             <?php endif; ?>
           </div>
         </div>
@@ -1038,8 +1038,8 @@ $overall_indicator_count = ($is_courier_role ? 1 : 0) + count($dash_other_indica
         }
       ?>
       <div class="col-sm-6">
-        <div class="card" style="border-radius:16px; background:linear-gradient(135deg, #f0fdf4 0%, #ffffff 100%); border:1.5px solid rgba(16, 185, 129, 0.3); min-height:105px; box-shadow: 0 4px 15px -3px rgba(16, 185, 129, 0.08); height:calc(100% - 12px); margin-bottom:12px;">
-          <div class="card-body" style="padding:12px 16px; display:flex; flex-direction:column; justify-content:space-between;">
+        <div class="card" style="border-radius:16px; background:linear-gradient(135deg, #f0fdf4 0%, #ffffff 100%); border:1.5px solid rgba(16, 185, 129, 0.3); min-height:120px; box-shadow: 0 4px 15px -3px rgba(16, 185, 129, 0.08); height:calc(100% - 12px); margin-bottom:12px;">
+          <div class="card-body" style="padding:14px 18px; display:flex; flex-direction:column; justify-content:space-between;">
             <div>
               <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:6px;">
                 <div style="display:flex;align-items:center;gap:8px;">
@@ -1053,7 +1053,7 @@ $overall_indicator_count = ($is_courier_role ? 1 : 0) + count($dash_other_indica
                 </a>
               </div>
               <div style="display:flex;align-items:baseline;gap:6px;margin-bottom:6px;">
-                <span style="font-size:26px;font-weight:800;color:#047857;line-height:1;"><?= $total_sisa_cuti ?></span>
+                <span style="font-size:28px;font-weight:800;color:#047857;line-height:1;"><?= $total_sisa_cuti ?></span>
                 <span style="font-size:11px;color:#059669;font-weight:600;">/ <?= $total_kuota_cuti ?> Hari Sisa</span>
               </div>
             </div>
@@ -1139,8 +1139,8 @@ $overall_indicator_count = ($is_courier_role ? 1 : 0) + count($dash_other_indica
           $show_missing   = array_slice($missing_labels, 0, 3);
           $extra_missing  = max(0, count($missing_labels) - 3);
         ?>
-        <div class="card" style="border-radius:16px;border:1.5px solid <?= $pc_color ?>44;min-height:105px; height:calc(100% - 12px); margin-bottom:12px;">
-          <div class="card-body" style="padding:12px 16px;">
+        <div class="card" style="border-radius:16px;border:1.5px solid <?= $pc_color ?>44;min-height:120px; height:calc(100% - 12px); margin-bottom:12px;">
+          <div class="card-body" style="padding:14px 18px;">
             <div style="display:flex;align-items:center;gap:8px;margin-bottom:6px;">
               <div style="background:<?= $pc_color ?>18;border-radius:8px;padding:4px 6px;flex-shrink:0;">
                 <i class="fas fa-id-card" style="color:<?= $pc_color ?>;font-size:12px;"></i>
@@ -1186,47 +1186,51 @@ $overall_indicator_count = ($is_courier_role ? 1 : 0) + count($dash_other_indica
       $wl_pct = ($wl_target > 0) ? min(100, round(($wl_done / $wl_target) * 100)) : ($wl_done > 0 ? 100 : 0);
       $wl_color = $wl_pct >= 100 ? '#28a745' : ($wl_pct >= 60 ? '#fd7e14' : '#dc3545');
     ?>
-    <div class="card" style="border-radius:16px; border:1.5px solid <?= $wl_color ?>44; box-shadow: 0 4px 15px -3px rgba(0,0,0,0.02); margin-bottom:24px;">
-      <div class="card-body" style="padding:14px 18px;">
-        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
-          <h6 style="margin:0; font-weight:700; font-size:13px;">
-            <i class="fas fa-clipboard-list mr-2" style="color: <?= $wl_color ?>;"></i><?= lang('Dashboard.dashboard_worklog_month'); ?> <?= date('M Y') ?>
-          </h6>
-          <span style="font-weight:800; font-size:16px; color:<?= $wl_color ?>;"><?= $wl_pct ?>%</span>
-        </div>
-        <div style="background:#e9ecef; border-radius:99px; height:8px; overflow:hidden; margin-bottom:8px;">
-          <div style="width:<?= $wl_pct ?>%; background:<?= $wl_color ?>; height:100%; border-radius:99px; transition:width 0.5s;"></div>
-        </div>
-        <div style="display:flex; justify-content:space-between; font-size:11.5px; color:#64748b;">
-          <span><i class="fas fa-check-circle mr-1" style="color: #10b981;"></i> <?= lang('Dashboard.dashboard_done'); ?>: <strong style="color:#1e293b;"><?= $wl_done ?></strong></span>
-          <span><i class="fas fa-bullseye mr-1" style="color: #3b82f6;"></i> <?= lang('Dashboard.dashboard_target'); ?>: <strong style="color:#1e293b;"><?= $wl_target > 0 ? $wl_target : '—' ?></strong></span>
-          <span style="color:<?= $wl_color ?>; font-weight:600;">
-            <?php if ($wl_pct >= 100): ?>
-              <i class="fas fa-check mr-1" style="color:#10b981;"></i><?= lang('Dashboard.dashboard_achieved'); ?>
-            <?php elseif ($wl_target == 0): ?>
-              <i class="fas fa-info-circle mr-1" style="color:#f59e0b;"></i><?= lang('Dashboard.dashboard_no_target'); ?>
-            <?php else: ?>
-              <i class="fas fa-exclamation-circle mr-1" style="color: #ef4444;"></i><?= str_replace('{0}', max(0, $wl_target - $wl_done), lang('Dashboard.dashboard_need_more')); ?>
-            <?php endif; ?>
-          </span>
+    <div class="card flex-grow-1 d-flex flex-column justify-content-between" style="border-radius:16px; border:1.5px solid <?= $wl_color ?>44; box-shadow: 0 4px 15px -3px rgba(0,0,0,0.02); margin-bottom:24px;">
+      <div class="card-body d-flex flex-column justify-content-between" style="padding:16px 20px;">
+        <div>
+          <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
+            <h6 style="margin:0; font-weight:700; font-size:13.5px;">
+              <i class="fas fa-clipboard-list mr-2" style="color: <?= $wl_color ?>;"></i><?= lang('Dashboard.dashboard_worklog_month'); ?> <?= date('M Y') ?>
+            </h6>
+            <span style="font-weight:800; font-size:17px; color:<?= $wl_color ?>;"><?= $wl_pct ?>%</span>
+          </div>
+          <div style="background:#e9ecef; border-radius:99px; height:8px; overflow:hidden; margin-bottom:10px;">
+            <div style="width:<?= $wl_pct ?>%; background:<?= $wl_color ?>; height:100%; border-radius:99px; transition:width 0.5s;"></div>
+          </div>
+          <div style="display:flex; justify-content:space-between; font-size:12px; color:#64748b;">
+            <span><i class="fas fa-check-circle mr-1" style="color: #10b981;"></i> <?= lang('Dashboard.dashboard_done'); ?>: <strong style="color:#1e293b;"><?= $wl_done ?></strong></span>
+            <span><i class="fas fa-bullseye mr-1" style="color: #3b82f6;"></i> <?= lang('Dashboard.dashboard_target'); ?>: <strong style="color:#1e293b;"><?= $wl_target > 0 ? $wl_target : '—' ?></strong></span>
+            <span style="color:<?= $wl_color ?>; font-weight:600;">
+              <?php if ($wl_pct >= 100): ?>
+                <i class="fas fa-check mr-1" style="color:#10b981;"></i><?= lang('Dashboard.dashboard_achieved'); ?>
+              <?php elseif ($wl_target == 0): ?>
+                <i class="fas fa-info-circle mr-1" style="color:#f59e0b;"></i><?= lang('Dashboard.dashboard_no_target'); ?>
+              <?php else: ?>
+                <i class="fas fa-exclamation-circle mr-1" style="color: #ef4444;"></i><?= str_replace('{0}', max(0, $wl_target - $wl_done), lang('Dashboard.dashboard_need_more')); ?>
+              <?php endif; ?>
+            </span>
+          </div>
         </div>
 
-        <!-- Divider -->
-        <hr style="border-top: 1px solid #e2e8f0; margin: 10px 0 8px 0;">
-        
-        <!-- Todo List Status -->
-        <div style="display:flex; justify-content:space-between; align-items:center;">
-          <a href="<?= site_url('erp/todo'); ?>" style="text-decoration:none; display:flex; align-items:center; gap:8px; color:#64748b; font-size:12px; transition: color 0.2s;" onmouseover="this.querySelector('.todo-title-text').style.color='#7c3aed'; this.querySelector('.todo-icon').style.transform='scale(1.1)';" onmouseout="this.querySelector('.todo-title-text').style.color='#64748b'; this.querySelector('.todo-icon').style.transform='scale(1)';">
-            <div class="todo-icon" style="background:rgba(139, 92, 246, 0.12); border-radius:6px; padding:4px 6px; display:flex; align-items:center; justify-content:center; transition: transform 0.2s;">
-              <i class="fas fa-clipboard-list" style="color:#8b5cf6; font-size:12px;"></i>
-            </div>
-            <span class="todo-title-text" style="font-weight:600; color:#64748b; transition: color 0.2s;"><?= lang('Main.xin_todo_ist'); ?>: <strong style="color:#1e293b;"><?= $pending_todos ?> <?= lang('Main.xin_pending'); ?></strong></span>
-          </a>
-          <a href="<?= site_url('erp/todo'); ?>" style="text-decoration:none;">
-            <span style="font-size:10.5px; font-weight:700; color:#8b5cf6; background:rgba(139, 92, 246, 0.08); padding:3px 10px; border-radius:99px; transition: all 0.2s; display:inline-block;" onmouseover="this.style.background='rgba(139, 92, 246, 0.18)'; this.style.color='#7c3aed'; this.style.transform='translateX(2px)';" onmouseout="this.style.background='rgba(139, 92, 246, 0.08)'; this.style.color='#8b5cf6'; this.style.transform='translateX(0)';">
-              <?= lang('Main.xin_view_all'); ?> →
-            </span>
-          </a>
+        <div>
+          <!-- Divider -->
+          <hr style="border-top: 1px solid #e2e8f0; margin: 12px 0 10px 0;">
+          
+          <!-- Todo List Status -->
+          <div style="display:flex; justify-content:space-between; align-items:center;">
+            <a href="<?= site_url('erp/todo'); ?>" style="text-decoration:none; display:flex; align-items:center; gap:8px; color:#64748b; font-size:12px; transition: color 0.2s;" onmouseover="this.querySelector('.todo-title-text').style.color='#7c3aed'; this.querySelector('.todo-icon').style.transform='scale(1.1)';" onmouseout="this.querySelector('.todo-title-text').style.color='#64748b'; this.querySelector('.todo-icon').style.transform='scale(1)';">
+              <div class="todo-icon" style="background:rgba(139, 92, 246, 0.12); border-radius:6px; padding:4px 6px; display:flex; align-items:center; justify-content:center; transition: transform 0.2s;">
+                <i class="fas fa-clipboard-list" style="color:#8b5cf6; font-size:12px;"></i>
+              </div>
+              <span class="todo-title-text" style="font-weight:600; color:#64748b; transition: color 0.2s;"><?= lang('Main.xin_todo_ist'); ?>: <strong style="color:#1e293b;"><?= $pending_todos ?> <?= lang('Main.xin_pending'); ?></strong></span>
+            </a>
+            <a href="<?= site_url('erp/todo'); ?>" style="text-decoration:none;">
+              <span style="font-size:10.5px; font-weight:700; color:#8b5cf6; background:rgba(139, 92, 246, 0.08); padding:3px 10px; border-radius:99px; transition: all 0.2s; display:inline-block;" onmouseover="this.style.background='rgba(139, 92, 246, 0.18)'; this.style.color='#7c3aed'; this.style.transform='translateX(2px)';" onmouseout="this.style.background='rgba(139, 92, 246, 0.08)'; this.style.color='#8b5cf6'; this.style.transform='translateX(0)';">
+                <?= lang('Main.xin_view_all'); ?> →
+              </span>
+            </a>
+          </div>
         </div>
       </div>
     </div>
