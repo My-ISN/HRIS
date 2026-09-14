@@ -1777,7 +1777,7 @@ class RentPlanController extends BaseMobileController
                 }
                 
                 $unit['active_rental'] = [
-                    'rental_id' => $activeRental['rental_id'],
+                    'rental_id' => !empty($activeRental['rental_id']) ? (int)$activeRental['rental_id'] : null,
                     'invoice_number' => $activeRental['invoice_number'] ?? '-',
                     'rental_status' => $activeRental['rental_status'] ?? '-',
                     'renter_name' => $renterName,
