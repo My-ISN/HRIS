@@ -512,148 +512,7 @@ $overall_pct = $overall_weight_total > 0 ? round($overall_weighted_sum / $overal
 $overall_indicator_count = ($is_courier_role ? 1 : 0) + count($dash_other_indicators);
 ?>
 
-<?php if ($show_indicator_row && $overall_indicator_count > 1): ?>
-<!-- ═══════════════════════════════════════════════════════ -->
-<!-- SKOR PERFORMA KESELURUHAN (gabungan semua indikator)     -->
-<!-- ═══════════════════════════════════════════════════════ -->
-<div class="card border-0 shadow-sm mb-3" style="border-radius: 14px; background: #fff; border: 1.5px solid rgba(99, 102, 241, 0.18) !important;">
-  <div class="card-body p-3">
-    <div class="d-flex align-items-center justify-content-between flex-wrap" style="gap:12px;">
-      <div class="d-flex align-items-center">
-        <div style="width: 40px; height: 40px; border-radius: 10px; background: rgba(99, 102, 241, 0.1); display: flex; align-items: center; justify-content: center; color: #6366f1; font-size: 18px;" class="mr-3">
-          <i class="feather icon-trending-up"></i>
-        </div>
-        <div>
-          <div class="d-flex align-items-center" style="gap:8px;">
-            <span style="font-size: 11px; font-weight: 700; color: #64748b; letter-spacing: 0.8px; text-transform: uppercase;">
-              Skor Performa Bulan Ini
-            </span>
-            <span class="badge badge-light-primary" style="font-size: 10px; font-weight: 600;">
-              <?= $overall_indicator_count ?> Indikator
-            </span>
-          </div>
-          <div style="color: #64748b; font-size: 12px; margin-top: 2px;">
-            Rata-rata tercapai dari <?= $overall_indicator_count ?> indikator (dibobotkan per Poin)
-          </div>
-        </div>
-      </div>
-      <div class="text-right d-flex align-items-center" style="gap:10px;">
-        <div style="font-size: 26px; font-weight: 800; color: <?= $overall_pct >= 100 ? '#16a34a' : ($overall_pct >= 50 ? '#6366f1' : '#f59e0b') ?>; line-height: 1;">
-          <?= $overall_pct ?>%
-        </div>
-      </div>
-    </div>
-    <div class="progress mt-2" style="height: 7px; border-radius: 6px; background: #e2e8f0; overflow: hidden;">
-      <div class="progress-bar <?= $overall_pct >= 100 ? 'bg-success' : 'bg-primary' ?> progress-bar-striped progress-bar-animated" role="progressbar"
-           style="width: <?= min(100, $overall_pct) ?>%; border-radius: 6px; transition: width .6s ease;"
-           aria-valuenow="<?= $overall_pct ?>" aria-valuemin="0" aria-valuemax="100"></div>
-    </div>
-  </div>
-</div>
-<?php endif; ?>
 
-<?php if ($show_indicator_row): ?>
-<!-- ═══════════════════════════════════════════════════════ -->
-<!-- KARTU-KARTU INDIKATOR BONUS (grid 2 kolom)               -->
-<!-- ═══════════════════════════════════════════════════════ -->
-<div class="row" style="margin-bottom:8px;">
-
-  <?php if ($is_courier_role): ?>
-  <div class="col-md-6 mb-2">
-    <div style="font-size:10px;font-weight:700;color:#64748b;letter-spacing:1px;margin-bottom:3px;display:flex;justify-content:space-between;align-items:center;">
-      <span><i class="feather icon-truck mr-1 text-primary"></i> <?= strtoupper('Pengantaran Kurir') ?></span>
-      <span class="badge badge-light-primary" style="font-size:10px;font-weight:600;">Bobot: <?= $kurir_weight ?> Poin</span>
-    </div>
-    <div class="card border-0 shadow-sm" style="border-radius: 14px; background: #fff; border: 1.5px solid rgba(99, 102, 241, 0.15) !important;">
-      <div class="card-body p-2 p-md-3">
-        <div class="d-flex justify-content-between align-items-center mb-1">
-          <div class="d-flex align-items-center">
-            <div style="width: 32px; height: 32px; border-radius: 8px; background: rgba(99, 102, 241, 0.12); display: flex; align-items: center; justify-content: center; color: #6366f1; font-size: 15px;" class="mr-2">
-              <i class="feather icon-truck"></i>
-            </div>
-            <div>
-              <h6 class="mb-0 font-weight-bold" style="color:#1e293b; font-size:13px;">Pengantaran Bulan Ini</h6>
-              <small class="text-muted" style="font-size:11px;">Target: <?= $dash_tg_kurir ?> <?= $kurir_unit ?></small>
-            </div>
-          </div>
-          <span class="font-weight-bold <?= $dash_pct_kurir >= 100 ? 'text-success' : 'text-primary' ?>" style="font-size: 14px; white-space:nowrap;">
-            <?= $dash_act_kurir ?>/<?= $dash_tg_kurir ?> <small class="text-muted">(<?= $dash_pct_kurir ?>%)</small>
-          </span>
-        </div>
-        <div class="progress" style="height: 9px; border-radius: 8px; background: #e2e8f0; overflow: hidden;">
-          <div class="progress-bar <?= $dash_pct_kurir >= 100 ? 'bg-success' : 'bg-primary' ?> progress-bar-striped progress-bar-animated" role="progressbar"
-               style="width: <?= $dash_pct_kurir ?>%; border-radius: 8px; transition: width .6s ease;"
-               aria-valuenow="<?= $dash_pct_kurir ?>" aria-valuemin="0" aria-valuemax="100"></div>
-        </div>
-        <div class="d-flex justify-content-between align-items-center mt-1 flex-wrap">
-          <small class="text-muted" style="font-size: 10px;">
-            <?= $dash_pct_kurir >= 100
-                ? '<i class="feather icon-check-circle text-success mr-1"></i><strong class="text-success">Tercapai!</strong>'
-                : 'Tersisa <strong>' . max(0, $dash_tg_kurir - $dash_act_kurir) . '</strong> lagi' ?>
-          </small>
-          <?php if ($can_view_kurir): ?>
-          <a href="<?= site_url('erp/kurir') ?>" class="text-primary font-weight-bold" style="font-size: 10px; text-decoration: none;">
-            Laporan <i class="feather icon-arrow-right"></i>
-          </a>
-          <?php endif; ?>
-        </div>
-      </div>
-    </div>
-  </div>
-  <?php endif; ?>
-
-  <?php foreach ($dash_other_indicators as $oi): ?>
-  <div class="col-md-6 mb-2">
-    <div style="font-size:10px;font-weight:700;color:#64748b;letter-spacing:1px;margin-bottom:3px;display:flex;justify-content:space-between;align-items:center;">
-      <span><i class="feather <?= $ind_icon[$oi['source_type']] ?? 'icon-target' ?> mr-1 text-primary"></i> <?= strtoupper(esc($oi['name'])) ?></span>
-      <?php if ($oi['weight'] > 0): ?>
-      <span class="badge badge-light-primary" style="font-size:10px;font-weight:600;">Bobot: <?= $oi['weight'] ?> Poin</span>
-      <?php endif; ?>
-    </div>
-    <div class="card border-0 shadow-sm" style="border-radius: 14px; background: #fff; border: 1.5px solid rgba(99, 102, 241, 0.15) !important;">
-      <div class="card-body p-2 p-md-3">
-        <div class="d-flex justify-content-between align-items-center mb-1">
-          <div class="d-flex align-items-center">
-            <div style="width: 32px; height: 32px; border-radius: 8px; background: rgba(99, 102, 241, 0.12); display: flex; align-items: center; justify-content: center; color: #6366f1; font-size: 15px;" class="mr-2">
-              <i class="feather <?= $ind_icon[$oi['source_type']] ?? 'icon-target' ?>"></i>
-            </div>
-            <div>
-              <h6 class="mb-0 font-weight-bold" style="color:#1e293b; font-size:13px;"><?= esc($oi['name']) ?></h6>
-              <small class="text-muted" style="font-size:11px;">
-                Target: <?= rtrim(rtrim(number_format($oi['target'], 2, '.', ''), '0'), '.') ?> <?= esc($oi['unit']) ?><?= $oi['is_reverse'] ? ' (maks)' : '' ?>
-              </small>
-            </div>
-          </div>
-          <span class="font-weight-bold <?= $oi['pct'] >= 100 ? 'text-success' : 'text-primary' ?>" style="font-size: 14px; white-space:nowrap;">
-            <?= $oi['actual'] ?>/<?= rtrim(rtrim(number_format($oi['target'], 2, '.', ''), '0'), '.') ?> <small class="text-muted">(<?= $oi['pct'] ?>%)</small>
-          </span>
-        </div>
-        <div class="progress" style="height: 9px; border-radius: 8px; background: #e2e8f0; overflow: hidden;">
-          <div class="progress-bar <?= $oi['pct'] >= 100 ? 'bg-success' : 'bg-primary' ?> progress-bar-striped progress-bar-animated" role="progressbar"
-               style="width: <?= $oi['pct'] ?>%; border-radius: 8px; transition: width .6s ease;"
-               aria-valuenow="<?= $oi['pct'] ?>" aria-valuemin="0" aria-valuemax="100"></div>
-        </div>
-        <div class="d-flex justify-content-between align-items-center mt-1 flex-wrap">
-          <small class="text-muted" style="font-size: 10px;">
-            <?= $oi['pct'] >= 100
-                ? '<i class="feather icon-check-circle text-success mr-1"></i><strong class="text-success">Tercapai!</strong>'
-                : ($oi['is_reverse']
-                    ? 'Jaga di bawah ' . rtrim(rtrim(number_format($oi['target'], 2, '.', ''), '0'), '.') . ' ' . esc($oi['unit'])
-                    : 'Tersisa <strong>' . max(0, $oi['target'] - $oi['actual']) . '</strong> ' . esc($oi['unit']) . ' lagi') ?>
-          </small>
-          <?php if (!empty($ind_report_link[$oi['source_type']])): ?>
-          <a href="<?= $ind_report_link[$oi['source_type']] ?>" class="text-primary font-weight-bold" style="font-size: 10px; text-decoration: none;">
-            Laporan <i class="feather icon-arrow-right"></i>
-          </a>
-          <?php endif; ?>
-        </div>
-      </div>
-    </div>
-  </div>
-  <?php endforeach; ?>
-
-</div>
-<?php endif; ?>
 
 <div class="row align-items-stretch">
   <div class="col-xl-6 col-md-12 d-flex">
@@ -1318,6 +1177,99 @@ $overall_indicator_count = ($is_courier_role ? 1 : 0) + count($dash_other_indica
     </div>
   </div>
   <div class="col-xl-6 col-md-12">
+    <?php if ($show_indicator_row): ?>
+    <!-- ═══════════════════════════════════════════════════════ -->
+    <!-- WIDGET SIMPLE: SKOR PERFORMA & INDIKATOR BULAN INI     -->
+    <!-- ═══════════════════════════════════════════════════════ -->
+    <div class="card" style="border-radius:16px; border:1.5px solid rgba(99, 102, 241, 0.2); box-shadow: 0 4px 15px -3px rgba(99, 102, 241, 0.05); margin-bottom: 24px;">
+      <div class="card-body" style="padding:16px 20px;">
+        <!-- Header: Skor Performa -->
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
+          <div style="display:flex; align-items:center; gap:8px;">
+            <div style="width:28px; height:28px; border-radius:8px; background:rgba(99, 102, 241, 0.12); display:flex; align-items:center; justify-content:center; color:#6366f1; font-size:13px;">
+              <i class="feather icon-trending-up"></i>
+            </div>
+            <div>
+              <div style="display:flex; align-items:center; gap:6px;">
+                <span style="font-size:12px; font-weight:700; color:#334155; text-transform:uppercase; letter-spacing:0.5px;">
+                  Skor Performa Bulan Ini
+                </span>
+                <span class="badge badge-light-primary" style="font-size:9.5px; font-weight:600;">
+                  <?= $overall_indicator_count ?> Indikator
+                </span>
+              </div>
+            </div>
+          </div>
+          <span style="font-size:18px; font-weight:800; color:<?= $overall_pct >= 100 ? '#16a34a' : ($overall_pct >= 50 ? '#6366f1' : '#f59e0b') ?>; line-height:1;">
+            <?= $overall_pct ?>%
+          </span>
+        </div>
+
+        <!-- Overall Progress Bar -->
+        <div style="background:#e9ecef; border-radius:99px; height:6px; overflow:hidden; margin-bottom:14px;">
+          <div style="width:<?= min(100, $overall_pct) ?>%; background:<?= $overall_pct >= 100 ? '#16a34a' : ($overall_pct >= 50 ? '#6366f1' : '#f59e0b') ?>; height:100%; border-radius:99px; transition:width .5s;"></div>
+        </div>
+
+        <!-- 2x2 Mini Indicator Badges -->
+        <div class="row" style="margin: 0 -5px;">
+          <?php if ($is_courier_role): ?>
+          <div class="col-sm-6 px-1 mb-2">
+            <div style="background:#f8fafc; border:1px solid #e2e8f0; border-radius:10px; padding:8px 10px;">
+              <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:4px;">
+                <span style="font-size:11px; font-weight:700; color:#334155;">
+                  <i class="feather icon-truck mr-1 text-primary"></i>Pengantaran
+                </span>
+                <span style="font-size:11px; font-weight:800; color:<?= $dash_pct_kurir >= 100 ? '#16a34a' : '#6366f1' ?>;">
+                  <?= $dash_act_kurir ?>/<?= $dash_tg_kurir ?> <small style="font-size:9.5px;font-weight:600;">(<?= $dash_pct_kurir ?>%)</small>
+                </span>
+              </div>
+              <div style="background:#e2e8f0; border-radius:99px; height:5px; overflow:hidden; margin-bottom:4px;">
+                <div style="width:<?= min(100, $dash_pct_kurir) ?>%; background:<?= $dash_pct_kurir >= 100 ? '#16a34a' : '#6366f1' ?>; height:100%; border-radius:99px;"></div>
+              </div>
+              <div style="display:flex; justify-content:space-between; align-items:center; font-size:9.5px; color:#64748b;">
+                <span><?= $dash_pct_kurir >= 100 ? '<span class="text-success font-weight-bold"><i class="feather icon-check"></i> Tercapai</span>' : 'Sisa ' . max(0, $dash_tg_kurir - $dash_act_kurir) . ' lagi' ?></span>
+                <?php if ($can_view_kurir): ?>
+                <a href="<?= site_url('erp/kurir') ?>" class="text-primary font-weight-bold" style="text-decoration:none;">Laporan →</a>
+                <?php endif; ?>
+              </div>
+            </div>
+          </div>
+          <?php endif; ?>
+
+          <?php foreach ($dash_other_indicators as $oi): ?>
+          <div class="col-sm-6 px-1 mb-2">
+            <div style="background:#f8fafc; border:1px solid #e2e8f0; border-radius:10px; padding:8px 10px;">
+              <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:4px;">
+                <span style="font-size:11px; font-weight:700; color:#334155; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;" title="<?= esc($oi['name']) ?>">
+                  <i class="feather <?= $ind_icon[$oi['source_type']] ?? 'icon-target' ?> mr-1 text-primary"></i><?= esc($oi['name']) ?>
+                </span>
+                <span style="font-size:11px; font-weight:800; color:<?= $oi['pct'] >= 100 ? '#16a34a' : '#6366f1' ?>; white-space:nowrap;">
+                  <?= $oi['actual'] ?>/<?= rtrim(rtrim(number_format($oi['target'], 2, '.', ''), '0'), '.') ?> <small style="font-size:9.5px;font-weight:600;">(<?= $oi['pct'] ?>%)</small>
+                </span>
+              </div>
+              <div style="background:#e2e8f0; border-radius:99px; height:5px; overflow:hidden; margin-bottom:4px;">
+                <div style="width:<?= min(100, $oi['pct']) ?>%; background:<?= $oi['pct'] >= 100 ? '#16a34a' : '#6366f1' ?>; height:100%; border-radius:99px;"></div>
+              </div>
+              <div style="display:flex; justify-content:space-between; align-items:center; font-size:9.5px; color:#64748b;">
+                <span>
+                  <?= $oi['pct'] >= 100
+                      ? '<span class="text-success font-weight-bold"><i class="feather icon-check"></i> Tercapai</span>'
+                      : ($oi['is_reverse']
+                          ? 'Maks ' . rtrim(rtrim(number_format($oi['target'], 2, '.', ''), '0'), '.') . ' ' . esc($oi['unit'])
+                          : 'Sisa ' . max(0, $oi['target'] - $oi['actual']) . ' ' . esc($oi['unit']) . ' lagi') ?>
+                </span>
+                <?php if (!empty($ind_report_link[$oi['source_type']])): ?>
+                <a href="<?= $ind_report_link[$oi['source_type']] ?>" class="text-primary font-weight-bold" style="text-decoration:none;">Laporan →</a>
+                <?php endif; ?>
+              </div>
+            </div>
+          </div>
+          <?php endforeach; ?>
+        </div>
+      </div>
+    </div>
+    <?php endif; ?>
+
     <div class="card" style="border-radius:16px; border:1.5px solid rgba(16, 185, 129, 0.25); box-shadow: 0 4px 15px -3px rgba(16, 185, 129, 0.05); margin-bottom: 24px;">
       <div class="card-body" style="padding:20px;">
         <div style="margin-bottom:16px; display:flex; align-items:center; justify-content:space-between;">
