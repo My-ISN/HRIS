@@ -265,14 +265,16 @@ if (in_array('attendance', staff_role_resource()) || in_array('timesheet', staff
       <?php if ($user_info['user_type'] === 'company' || $user_info['user_type'] === 'super_user'): ?>
       <div class="col-auto">
         <label class="form-label mb-1 text-muted small">Staff</label>
-        <select name="staff" class="form-control form-control-sm" style="min-width:180px;">
-          <option value="all" <?= $sel_staff === 'all' ? 'selected' : '' ?>>— Semua Staff —</option>
-          <?php foreach ($all_staff as $s): ?>
-            <option value="<?= $s['user_id'] ?>" <?= $sel_staff == $s['user_id'] ? 'selected' : '' ?>>
-              <?= esc($s['first_name'] . ' ' . $s['last_name']) ?>
-            </option>
-          <?php endforeach; ?>
-        </select>
+        <div style="min-width:220px;">
+          <select name="staff" id="filter_staff" class="form-control form-control-sm select2-staff" style="width:100%;">
+            <option value="all" <?= $sel_staff === 'all' ? 'selected' : '' ?>>— Semua Staff —</option>
+            <?php foreach ($all_staff as $s): ?>
+              <option value="<?= $s['user_id'] ?>" <?= $sel_staff == $s['user_id'] ? 'selected' : '' ?>>
+                <?= esc($s['first_name'] . ' ' . $s['last_name']) ?>
+              </option>
+            <?php endforeach; ?>
+          </select>
+        </div>
       </div>
       <?php endif; ?>
       <div class="col-auto">
@@ -396,9 +398,11 @@ if (in_array('attendance', staff_role_resource()) || in_array('timesheet', staff
     </h5>
     <div class="d-flex align-items-center">
       <label class="mr-2 mb-0 text-muted small font-weight-bold">Pilih Staff:</label>
-      <select id="timelineStaffSelector" class="form-control form-control-sm" style="width:220px; border-radius:6px; border:1px solid #ced4da;">
-        <!-- Dinamis diisi JS -->
-      </select>
+      <div style="min-width:220px;">
+        <select id="timelineStaffSelector" class="form-control form-control-sm select2-timeline-staff" style="width:100%;">
+          <!-- Dinamis diisi JS -->
+        </select>
+      </div>
     </div>
   </div>
   <div class="card-body">
@@ -545,6 +549,14 @@ if (in_array('attendance', staff_role_resource()) || in_array('timesheet', staff
 
 <script>
 $(document).ready(function() {
+  // Select2 for Staff Filter
+  if (typeof $.fn.select2 !== 'undefined') {
+    $('#filter_staff').select2({
+      width: '100%',
+      placeholder: '— Semua Staff —'
+    });
+  }
+
   // DataTable
   var table = $('#xin_tableMonthly').DataTable({
     order: [[1, 'asc']],
@@ -768,16 +780,24 @@ $(document).ready(function() {
       }));
     }
 
+    if (typeof $.fn.select2 !== 'undefined') {
+      selector.select2({
+        width: '100%'
+      });
+    }
+
     selector.on('change', function() {
       updateTimelineChart($(this).val());
     });
 
     <?php if ($sel_staff !== 'all'): ?>
       selector.val("<?= $sel_staff ?>");
+      if (typeof $.fn.select2 !== 'undefined') { selector.trigger('change.select2'); }
       updateTimelineChart("<?= $sel_staff ?>");
     <?php else: ?>
       if (firstEmpId) {
         selector.val(firstEmpId);
+        if (typeof $.fn.select2 !== 'undefined') { selector.trigger('change.select2'); }
         updateTimelineChart(firstEmpId);
       }
     <?php endif; ?>
@@ -802,6 +822,55 @@ $(document).ready(function() {
 </script>
 
 <style>
+/* Select2 compact styling to match form-control-sm */
+.select2-staff + .select2-container--default .select2-selection--single,
+.select2-timeline-staff + .select2-container--default .select2-selection--single {
+  height: 31px !important;
+  border: 1px solid #ced4da !important;
+  border-radius: 4px !important;
+  background-color: #fff !important;
+  display: flex !important;
+  align-items: center !important;
+}
+
+.select2-staff + .select2-container--default .select2-selection--single .select2-selection__rendered,
+.select2-timeline-staff + .select2-container--default .select2-selection--single .select2-selection__rendered {
+  line-height: 29px !important;
+  font-size: 13px !important;
+  color: #495057 !important;
+  padding-left: 8px !important;
+  padding-right: 24px !important;
+}
+
+.select2-staff + .select2-container--default .select2-selection--single .select2-selection__arrow,
+.select2-timeline-staff + .select2-container--default .select2-selection--single .select2-selection__arrow {
+  height: 29px !important;
+  right: 6px !important;
+  display: flex !important;
+  align-items: center !important;
+}
+
+.select2-container--default.select2-container--focus .select2-selection--single {
+  border-color: #80bdff !important;
+  box-shadow: 0 0 0 0.2rem rgba(0, 123, 255, 0.15) !important;
+  outline: 0 !important;
+}
+
+.select2-dropdown {
+  border: 1px solid #ced4da !important;
+  border-radius: 4px !important;
+  box-shadow: 0 4px 12px rgba(0,0,0,0.12) !important;
+  font-size: 13px !important;
+  z-index: 9999 !important;
+}
+
+.select2-search--dropdown .select2-search__field {
+  border: 1px solid #ced4da !important;
+  border-radius: 4px !important;
+  padding: 4px 8px !important;
+  font-size: 12px !important;
+}
+
 @media print {
   .sw-main, hr, form, #btnExportExcel, .btn-success, #timelineStaffSelector, label { display: none !important; }
   .card { border: none !important; box-shadow: none !important; }
