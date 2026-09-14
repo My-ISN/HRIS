@@ -85,7 +85,10 @@ class RentPlanController extends BaseMobileController
                 }
 
                 $biaya_kirim = (int)($rental['biaya_kirim'] ?? 0);
-                $dynamic_fee = get_rental_admin_fee($rental['company_id'] ?? null);
+                if (!function_exists('get_rental_admin_fee')) {
+                    helper(['main']);
+                }
+                $dynamic_fee = function_exists('get_rental_admin_fee') ? get_rental_admin_fee($rental['company_id'] ?? null) : 0;
                 $admin_fee = ($dynamic_fee > 0 && ($total_harga % 10000 === $dynamic_fee || $total_harga % 10000 === 7000)) ? 0 : $dynamic_fee;
                 $rental['grand_total'] = $total_harga + $biaya_kirim + $admin_fee;
             }
@@ -330,7 +333,10 @@ class RentPlanController extends BaseMobileController
             }
 
             $biaya_kirim = (int)($rental['biaya_kirim'] ?? 0);
-            $dynamic_fee = get_rental_admin_fee($rental['company_id'] ?? null);
+            if (!function_exists('get_rental_admin_fee')) {
+                helper(['main']);
+            }
+            $dynamic_fee = function_exists('get_rental_admin_fee') ? get_rental_admin_fee($rental['company_id'] ?? null) : 0;
             $admin_fee = ($dynamic_fee > 0 && ($total_harga % 10000 === $dynamic_fee || $total_harga % 10000 === 7000)) ? 0 : $dynamic_fee;
             $rental['grand_total'] = $total_harga + $biaya_kirim + $admin_fee;
 

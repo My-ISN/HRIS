@@ -15,10 +15,14 @@ class BaseMobileController extends ResourceController
 {
     use ResponseTrait;
 
+    protected $helpers = ['main', 'security', 'url', 'text', 'inflector', 'number'];
+
     public function initController(RequestInterface $request, ResponseInterface $response, LoggerInterface $logger)
     {
         // Blokade dicabut untuk menerapkan Role Based Access Control (RBAC)
         parent::initController($request, $response, $logger);
+
+        helper(['main']);
 
         // CORS Support for Flutter Web & API Clients
         if (!headers_sent()) {
