@@ -131,12 +131,18 @@ $('#delete_record').attr('action',main_url+'timesheet/delete_attendance');
 // Approve or Reject Attendance Handler
 $(document).on("click", ".btn-acc-attendance", function(e) {
 	e.preventDefault();
-	var btn = $(this);
-	var recordId = btn.data('id');
-	var actionType = btn.data('action'); // 'approve' or 'reject'
+	e.stopPropagation();
+	var btn = $(this).closest('.btn-acc-attendance');
+	var recordId = btn.attr('data-id') || btn.data('id');
+	var actionType = btn.attr('data-action') || btn.data('action'); // 'approve' or 'reject'
 	var actionText = (actionType === 'approve') ? 'menyetujui (ACC)' : 'menolak';
 
+	if (btn.tooltip) {
+		btn.tooltip('hide');
+	}
+
 	var executeApproval = function() {
+		btn.prop('disabled', true);
 		$.ajax({
 			type: "POST",
 			url: main_url + "timesheet/approve_attendance",
@@ -149,6 +155,7 @@ $(document).on("click", ".btn-acc-attendance", function(e) {
 			dataType: "json",
 			cache: false,
 			success: function (JSON) {
+				btn.prop('disabled', false);
 				if (JSON.csrf_hash) {
 					$('input[name="csrf_token"]').val(JSON.csrf_hash);
 				}
@@ -156,32 +163,62 @@ $(document).on("click", ".btn-acc-attendance", function(e) {
 					toastr.error(JSON.error);
 				} else {
 					toastr.success(JSON.result);
+					if (typeof Swal !== 'undefined' && typeof Swal.fire === 'function') {
+						Swal.fire({
+							icon: 'success',
+							title: 'Berhasil!',
+							text: JSON.result,
+							timer: 1500,
+							showConfirmButton: false
+						});
+					}
 					if ($.fn.dataTable && $.fn.dataTable.isDataTable('#xin_table')) {
 						$('#xin_table').DataTable().ajax.reload(null, false);
 					}
 				}
 			},
-			error: function() {
+			error: function(xhr, status, error) {
+				btn.prop('disabled', false);
 				toastr.error("Terjadi kesalahan koneksi/server.");
 			}
 		});
 	};
 
-	if (typeof swal === 'function') {
-		swal({
+	if (typeof Swal !== 'undefined' && typeof Swal.fire === 'function') {
+		Swal.fire({
+			title: "Konfirmasi",
+			text: "Apakah Anda yakin ingin " + actionText + " pengajuan absensi ini?",
+			icon: (actionType === 'approve') ? "question" : "warning",
+			showCancelButton: true,
+			confirmButtonColor: (actionType === 'approve') ? "#28a745" : "#dc3545",
+			confirmButtonText: (actionType === 'approve') ? "Ya, ACC" : "Ya, Tolak",
+			cancelButtonText: "Batal"
+		}).then((result) => {
+			if (result.isConfirmed) {
+				executeApproval();
+			}
+		});
+	} else if (typeof swal === 'function') {
+		var res = swal({
 			title: "Konfirmasi",
 			text: "Apakah Anda yakin ingin " + actionText + " pengajuan absensi ini?",
 			type: (actionType === 'approve') ? "info" : "warning",
 			showCancelButton: true,
 			confirmButtonColor: (actionType === 'approve') ? "#28a745" : "#dc3545",
 			confirmButtonText: (actionType === 'approve') ? "Ya, ACC" : "Ya, Tolak",
-			cancelButtonText: "Batal",
-			closeOnConfirm: true
+			cancelButtonText: "Batal"
 		}, function(isConfirm) {
 			if (isConfirm) {
 				executeApproval();
 			}
 		});
+		if (res && typeof res.then === 'function') {
+			res.then(function(result) {
+				if (result && (result.isConfirmed || result === true || result.value)) {
+					executeApproval();
+				}
+			});
+		}
 	} else {
 		if (confirm("Apakah Anda yakin ingin " + actionText + " pengajuan absensi ini?")) {
 			executeApproval();

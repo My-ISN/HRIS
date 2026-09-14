@@ -1649,6 +1649,9 @@ class Timesheet extends BaseController
 		$raw_id = $this->request->getPost('id', FILTER_SANITIZE_STRING);
 		$action = $this->request->getPost('action', FILTER_SANITIZE_STRING);
 		$id = udecode($raw_id);
+		if (!$id || !is_numeric($id)) {
+			$id = $raw_id;
+		}
 
 		$record = $TimesheetModel->where('time_attendance_id', $id)->first();
 		if (!$record) {
