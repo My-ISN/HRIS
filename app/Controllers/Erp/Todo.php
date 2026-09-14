@@ -889,4 +889,66 @@ class Todo extends BaseController
                 ]);
         }
     }
+
+    // Quick Approve / Reject Todo dari Dashboard Super Admin
+    public function quick_approve_todo()
+    {
+        $session = \Config\Services::session();
+        $usession = $session->get('sup_username');
+        if (!$session->has('sup_username')) {
+            return $this->response->setJSON(['result' => '', 'error' => 'Silakan login terlebih dahulu.']);
+        }
+
+        $UsersModel = new UsersModel();
+        $user_info = $UsersModel->where('user_id', $usession['sup_user_id'])->first();
+        $is_admin = in_array($user_info['user_type'], ['company', 'super_user', 'superadmin', 'super_admin']) || ($user_info['user_type'] == 'staff' && $user_info['user_role_id'] == 1);
+
+        if (!$is_admin) {
+            return $this->response->setJSON(['result' => '', 'error' => 'Anda tidak memiliki hak akses untuk memproses persetujuan ini.']);
+        }
+
+        $todo_id = (int)$this->request->getPost('todo_id');
+        $action  = $this->request->getPost('action'); // 'approve' atau 'reject'
+        $reason  = $this->request->getPost('reason', FILTER_SANITIZE_STRING) ?: null;
+
+        $TodoModel = new TodoModel();
+        $todo = $TodoModel->find($todo_id);
+
+        if (!$todo) {
+            return $this->response->setJSON(['result' => '', 'error' => 'Data To-Do tidak ditemukan.']);
+        }
+
+        if ($action === 'approve') {
+            $TodoModel->update($todo_id, [
+                'is_done'          => 1,
+                'approval_status'  => 1,
+                'seen_by_company'  => 1,
+                'rejection_reason' => null
+            ]);
+            log_user_action('Approve Todo', 'ci_todo_items', $todo_id, 'Menyetujui (ACC) penyelesaian To-Do: ' . $todo['description']);
+            return $this->response->setJSON([
+                'result' => 'To-Do berhasil disetujui (ACC).',
+                'error'  => '',
+                'csrf_hash' => csrf_hash()
+            ]);
+        } elseif ($action === 'reject') {
+            $TodoModel->update($todo_id, [
+                'is_done'          => 0,
+                'done_at'          => null,
+                'completed_at'     => null,
+                'approval_status'  => 2,
+                'seen_by_company'  => 1,
+                'rejection_reason' => $reason
+            ]);
+            log_user_action('Reject Todo', 'ci_todo_items', $todo_id, 'Menolak To-Do: ' . $todo['description'] . ($reason ? ' (Alasan: ' . $reason . ')' : ''));
+            return $this->response->setJSON([
+                'result' => 'To-Do telah ditolak dan dikembalikan ke staf.',
+                'error'  => '',
+                'csrf_hash' => csrf_hash()
+            ]);
+        }
+
+        return $this->response->setJSON(['result' => '', 'error' => 'Aksi tidak valid.']);
+    }
 }
+

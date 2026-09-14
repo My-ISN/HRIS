@@ -851,6 +851,52 @@ class Leave extends BaseController {
 			$this->output($Return);
 		}
 	}
-		
+
+	// Quick Approve / Reject Cuti dari Dashboard Super Admin
+	public function quick_approve_leave()
+	{
+		$session = \Config\Services::session();
+		$usession = $session->get('sup_username');
+		if (!$session->has('sup_username')) {
+			return $this->response->setJSON(['result' => '', 'error' => 'Silakan login terlebih dahulu.', 'csrf_hash' => csrf_hash()]);
+		}
+
+		$UsersModel = new \App\Models\UsersModel();
+		$user_info = $UsersModel->where('user_id', $usession['sup_user_id'])->first();
+		$is_admin = in_array($user_info['user_type'], ['company', 'super_user', 'superadmin', 'super_admin']) || ($user_info['user_type'] == 'staff' && $user_info['user_role_id'] == 1);
+
+		if (!$is_admin) {
+			return $this->response->setJSON(['result' => '', 'error' => 'Anda tidak memiliki hak akses untuk memproses persetujuan ini.', 'csrf_hash' => csrf_hash()]);
+		}
+
+		$leave_id = (int)$this->request->getPost('leave_id');
+		$action   = $this->request->getPost('action'); // 'approve' atau 'reject'
+
+		$LeaveModel = new \App\Models\LeaveModel();
+		$leave = $LeaveModel->find($leave_id);
+
+		if (!$leave) {
+			return $this->response->setJSON(['result' => '', 'error' => 'Data permohonan cuti tidak ditemukan.', 'csrf_hash' => csrf_hash()]);
+		}
+
+		$status = ($action === 'approve') ? 2 : 3; // 2 = Approved, 3 = Rejected
+		$remarks = ($action === 'approve') ? 'Disetujui dari Dashboard Super Admin' : 'Ditolak dari Dashboard Super Admin';
+
+		$LeaveModel->update($leave_id, [
+			'status'    => $status,
+			'remarks'   => $remarks,
+			'status_by' => $usession['sup_user_id']
+		]);
+
+		$status_text = ($status == 2) ? 'Disetujui (ACC)' : 'Ditolak';
+		log_user_action('Quick Update Leave Status', 'ci_leave_applications', $leave_id, 'Status cuti diubah menjadi: ' . $status_text);
+
+		$msg = ($status == 2) ? 'Permohonan cuti berhasil disetujui (ACC).' : 'Permohonan cuti telah ditolak.';
+		return $this->response->setJSON([
+			'result'    => $msg,
+			'error'     => '',
+			'csrf_hash' => csrf_hash()
+		]);
+	}
+}
 	
-}	

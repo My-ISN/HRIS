@@ -280,6 +280,8 @@ foreach ($income_categories as $idx => $cat) {
   </div>
 </div>
 
+<?= view('erp/dashboard/widget_unified_approval_hub') ?>
+
 <div class="row mb-1">
   <!-- Net Profit (Monthly) -->
   <div class="col-xl-3 col-lg-3 col-md-6 col-sm-6 col-12 mb-3">
@@ -564,8 +566,6 @@ $dash_pct_admin = $dash_tg_admin > 0 ? min(100, round(($dash_act_admin / $dash_t
   </div>
 </div>
 <?php endif; ?>
-
-<?= view('erp/dashboard/widget_creative_ideas_pending') ?>
 
 
 <div class="row">

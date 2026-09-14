@@ -11,7 +11,7 @@ class AssetBorrowingModel extends Model
 
     protected $primaryKey = 'borrowing_id';
 
-    protected $allowedFields = ['borrowing_id', 'company_id', 'employee_id', 'asset_id', 'start_date', 'end_date', 'description', 'created_at'];
+    protected $allowedFields = ['borrowing_id', 'company_id', 'employee_id', 'asset_id', 'start_date', 'end_date', 'description', 'status', 'approved_by', 'approved_at', 'created_at'];
 
     protected $validationRules = [];
     protected $validationMessages = [];

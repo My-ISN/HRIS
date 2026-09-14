@@ -875,4 +875,50 @@ class Assets extends BaseController
 			'brands' => $brands
 		]);
 	}
+
+	// Quick Approve / Reject Peminjaman Barang dari Dashboard Super Admin
+	public function approve_borrowing()
+	{
+		$session = \Config\Services::session();
+		$usession = $session->get('sup_username');
+		if (!$session->has('sup_username')) {
+			return $this->response->setJSON(['result' => '', 'error' => 'Silakan login terlebih dahulu.', 'csrf_hash' => csrf_hash()]);
+		}
+
+		$UsersModel = new UsersModel();
+		$user_info = $UsersModel->where('user_id', $usession['sup_user_id'])->first();
+		$is_admin = in_array($user_info['user_type'], ['company', 'super_user', 'superadmin', 'super_admin']) || ($user_info['user_type'] == 'staff' && $user_info['user_role_id'] == 1);
+
+		if (!$is_admin) {
+			return $this->response->setJSON(['result' => '', 'error' => 'Anda tidak memiliki hak akses untuk memproses persetujuan ini.', 'csrf_hash' => csrf_hash()]);
+		}
+
+		$borrowing_id = (int)$this->request->getPost('borrowing_id');
+		$action       = $this->request->getPost('action'); // 'approve' atau 'reject'
+
+		$AssetBorrowingModel = new \App\Models\AssetBorrowingModel();
+		$borrowing = $AssetBorrowingModel->find($borrowing_id);
+
+		if (!$borrowing) {
+			return $this->response->setJSON(['result' => '', 'error' => 'Data peminjaman barang tidak ditemukan.', 'csrf_hash' => csrf_hash()]);
+		}
+
+		$status = ($action === 'approve') ? 1 : 2;
+		$AssetBorrowingModel->update($borrowing_id, [
+			'status'      => $status,
+			'approved_by' => $usession['sup_user_id'],
+			'approved_at' => date('Y-m-d H:i:s'),
+		]);
+
+		$status_text = ($status == 1) ? 'Disetujui (ACC)' : 'Ditolak';
+		log_user_action('Approve Asset Borrowing', 'ci_erp_asset_borrowing', $borrowing_id, 'Status peminjaman barang diubah menjadi: ' . $status_text);
+
+		$msg = ($status == 1) ? 'Peminjaman barang berhasil disetujui (ACC).' : 'Peminjaman barang telah ditolak.';
+		return $this->response->setJSON([
+			'result'    => $msg,
+			'error'     => '',
+			'csrf_hash' => csrf_hash()
+		]);
+	}
 }
+

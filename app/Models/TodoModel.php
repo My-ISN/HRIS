@@ -23,6 +23,8 @@ class TodoModel extends Model {
         'priority',
         'done_at',
         'completed_at',
+        'approval_status',
+        'rejection_reason',
     ];
 	
 	protected $validationRules = [];
