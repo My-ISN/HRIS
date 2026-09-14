@@ -1008,17 +1008,46 @@ class Timesheet extends BaseController
 			$fclckIn = $format_time($r['clock_in']);
 			$fclckOut = $format_time($r['clock_out']);
 			$attendance_date_fmt = set_date_format($r['attendance_date']);
-			$status = '<span class="badge badge-light-success">' . $r['attendance_status'] . '</span>';
 			$fbreak_out = $format_time($r['break_out']);
 			$fbreak_in = $format_time($r['break_in']);
 			$total_work = $r['total_work'] ?: '00:00';
 			$total_time_l = $r['time_late'] ?: '00:00';
 			$total_time_e = $r['early_leaving'] ?: '00:00';
 
+			$approval_badge = '';
+			$rec_status = isset($r['status']) ? (int)$r['status'] : 1;
+			if ($rec_status == 0) {
+				$approval_badge = '<div class="mt-1"><span class="badge badge-warning text-dark"><i class="feather icon-clock mr-1"></i>Menunggu ACC</span></div>';
+			} elseif ($rec_status == 2) {
+				$approval_badge = '<div class="mt-1"><span class="badge badge-danger"><i class="feather icon-x mr-1"></i>Ditolak</span></div>';
+			} elseif ($rec_status == 1 && !empty($r['keterangan'])) {
+				$approval_badge = '<div class="mt-1"><span class="badge badge-light-success"><i class="feather icon-check mr-1"></i>Approved</span></div>';
+			}
+
+			$ket_text = '';
+			if (!empty($r['keterangan'])) {
+				$ket_text = '<div class="mt-1 small text-muted text-wrap" style="max-width: 220px;" title="' . htmlspecialchars($r['keterangan']) . '"><i class="feather icon-file-text mr-1"></i>' . htmlspecialchars(mb_strimwidth($r['keterangan'], 0, 50, '...')) . '</div>';
+			}
+
+			$status = '<span class="badge badge-light-success">' . $r['attendance_status'] . '</span>' . $approval_badge . $ket_text;
+
+			$acc_buttons = '';
+			if ($user_info['user_type'] == 'company' || $user_info['user_type'] == 'super_user') {
+				if ($rec_status == 0) {
+					$acc_buttons = '
+					<span data-toggle="tooltip" data-placement="top" data-state="success" title="ACC / Setujui Absensi">
+						<button type="button" class="btn icon-btn btn-sm btn-success waves-effect waves-light btn-acc-attendance" data-id="' . uencode($r['time_attendance_id']) . '" data-action="approve"><i class="feather icon-check"></i></button>
+					</span>
+					<span data-toggle="tooltip" data-placement="top" data-state="danger" title="Tolak Absensi">
+						<button type="button" class="btn icon-btn btn-sm btn-danger waves-effect waves-light btn-acc-attendance" data-id="' . uencode($r['time_attendance_id']) . '" data-action="reject"><i class="feather icon-x"></i></button>
+					</span>';
+				}
+			}
+
 			$links = '
 				' . $fname . '
 				<div class="overlay-edit">
-					' . $view_info . $edit . $delete . '
+					' . $view_info . $acc_buttons . $edit . $delete . '
 				</div>';
 
 			$data[] = array(
@@ -1144,15 +1173,13 @@ class Timesheet extends BaseController
 		if ($this->request->getPost('type') === 'add_record') {
 			$Return = array('result' => '', 'error' => '', 'csrf_hash' => '');
 			$Return['csrf_hash'] = csrf_hash();
+
+			$UsersModel = new UsersModel();
+			$user_info = $UsersModel->where('user_id', $usession['sup_user_id'])->first();
+			$is_staff = ($user_info && $user_info['user_type'] == 'staff');
+
 			// set rules
-			// yang diubahhhhhhhhhhhhh
 			$rules = [
-				'employee_id' => [
-					'rules'  => 'required',
-					'errors' => [
-						'required' => lang('Success.xin_employee_id_field_error')
-					]
-				],
 				'attendance_date_m' => [
 					'rules'  => 'required',
 					'errors' => [
@@ -1167,10 +1194,28 @@ class Timesheet extends BaseController
 				],
 			];
 
+			if (!$is_staff) {
+				$rules['employee_id'] = [
+					'rules'  => 'required',
+					'errors' => [
+						'required' => lang('Success.xin_employee_id_field_error')
+					]
+				];
+			} else {
+				$rules['keterangan'] = [
+					'rules'  => 'required',
+					'errors' => [
+						'required' => 'Keterangan pengajuan absensi manual wajib diisi.'
+					]
+				];
+			}
+
 			if (!$this->validate($rules)) {
 				$ruleErrors = [
+					"employee_id" => $validation->getError('employee_id'),
 					"attendance_date_m" => $validation->getError('attendance_date_m'),
-					"clock_in_m" => $validation->getError('clock_in_m')
+					"clock_in_m" => $validation->getError('clock_in_m'),
+					"keterangan" => $validation->getError('keterangan'),
 				];
 				foreach ($ruleErrors as $err) {
 					$Return['error'] = $err;
@@ -1184,14 +1229,16 @@ class Timesheet extends BaseController
 				$clock_out = $this->request->getPost('clock_out_m', FILTER_SANITIZE_STRING);
 				$break_out = $this->request->getPost('break_out_m', FILTER_SANITIZE_STRING);
 				$break_in = $this->request->getPost('break_in_m', FILTER_SANITIZE_STRING);
+				$keterangan = $this->request->getPost('keterangan', FILTER_SANITIZE_STRING) ?: null;
 
-				$UsersModel = new UsersModel();
-				$user_info = $UsersModel->where('user_id', $usession['sup_user_id'])->first();
-				$employee_id = $this->request->getPost('employee_id', FILTER_SANITIZE_STRING);
-				if ($user_info['user_type'] == 'staff') {
+				if ($is_staff) {
 					$company_id = $user_info['company_id'];
+					$employee_id = $usession['sup_user_id'];
+					$status = 0; // pending super admin approval
 				} else {
 					$company_id = $usession['sup_user_id'];
+					$employee_id = $this->request->getPost('employee_id', FILTER_SANITIZE_STRING);
+					$status = 1; // approved langsung oleh admin
 				}
 				$clock_in2 = $attendance_date . ' ' . $clock_in . ':00';
 				if(!empty($clock_out)) {
@@ -1277,17 +1324,28 @@ class Timesheet extends BaseController
 					'break_in'  => $break_in2,
 					'total_rest'  => $total_rest,
 					'attendance_status'  => $late !== '00:00' ? 'Present (Late)' : 'Present',
+					'keterangan' => $keterangan,
+					'status' => $status,
 				];
+				if ($status == 1) {
+					$data['approved_by'] = $usession['sup_user_id'];
+					$data['approved_at'] = date('Y-m-d H:i:s');
+				}
 				$TimesheetModel = new TimesheetModel();
 				$result = $TimesheetModel->insert($data);
-				if ($result == TRUE && !empty($clock_out2)) {
+				if ($result == TRUE && !empty($clock_out2) && $status == 1) {
 					auto_check_overtime_from_attendance($employee_id, $attendance_date, $clock_in2, $clock_out2);
 				}
 				$Return['csrf_hash'] = csrf_hash();
 				if ($result == TRUE) {
-					$Return['result'] = lang('Success.ci_attendance_added_msg');
-					// --- TRACKER ---
-					log_user_action('Add Manual Attendance', 'ci_timesheet', null, 'Menambahkan absensi manual untuk staff ID: ' . $employee_id);
+					if ($is_staff) {
+						$Return['result'] = 'Pengajuan absensi manual berhasil dikirim. Menunggu persetujuan (ACC) Super Admin.';
+						log_user_action('Submit Manual Attendance', 'ci_timesheet', null, 'Staff ID: ' . $employee_id . ' mengajukan absensi manual');
+					} else {
+						$Return['result'] = lang('Success.ci_attendance_added_msg');
+						// --- TRACKER ---
+						log_user_action('Add Manual Attendance', 'ci_timesheet', null, 'Menambahkan absensi manual untuk staff ID: ' . $employee_id);
+					}
 				} else {
 					$Return['error'] = lang('Main.xin_error_msg') . ' Error';
 				}
@@ -1523,6 +1581,8 @@ class Timesheet extends BaseController
 					}
 				}
 
+				$keterangan = $this->request->getPost('keterangan', FILTER_SANITIZE_STRING) ?: null;
+
 				$data = [
 					'company_id' => $company_id,
 					'employee_id'  => $employee_id,
@@ -1537,10 +1597,23 @@ class Timesheet extends BaseController
 					'overtime' => $overtime,
 					'total_work'  => $total_work,
 					'attendance_status'  => $late !== '00:00' ? 'Present (Late)' : 'Present',
+					'keterangan' => $keterangan,
 				];
+
+				if ($user_info['user_type'] != 'staff') {
+					$approval_status = $this->request->getPost('status', FILTER_SANITIZE_STRING);
+					if ($approval_status !== null && in_array($approval_status, ['0', '1', '2'])) {
+						$data['status'] = (int)$approval_status;
+						if ($data['status'] == 1) {
+							$data['approved_by'] = $usession['sup_user_id'];
+							$data['approved_at'] = date('Y-m-d H:i:s');
+						}
+					}
+				}
+
 				$TimesheetModel = new TimesheetModel();
 				$result = $TimesheetModel->update($id, $data);
-				if ($result == TRUE && !empty($clock_out2)) {
+				if ($result == TRUE && !empty($clock_out2) && (!isset($data['status']) || $data['status'] == 1)) {
 					auto_check_overtime_from_attendance($employee_id, $attendance_date, $clock_in2, $clock_out2);
 				}
 				$Return['csrf_hash'] = csrf_hash();
@@ -1557,6 +1630,53 @@ class Timesheet extends BaseController
 			$this->output($Return);
 			exit;
 		}
+	}
+	// Approve or Reject Manual Attendance
+	public function approve_attendance()
+	{
+		$session = \Config\Services::session();
+		$usession = $session->get('sup_username');
+		$UsersModel = new UsersModel();
+		$TimesheetModel = new TimesheetModel();
+		$user_info = $UsersModel->where('user_id', $usession['sup_user_id'])->first();
+
+		if (!$user_info || ($user_info['user_type'] != 'company' && $user_info['user_type'] != 'super_user')) {
+			$Return = array('result' => '', 'error' => 'Akses ditolak. Hanya Super Admin / Perusahaan yang dapat menyetujui absensi.', 'csrf_hash' => csrf_hash());
+			$this->output($Return);
+			exit;
+		}
+
+		$raw_id = $this->request->getPost('id', FILTER_SANITIZE_STRING);
+		$action = $this->request->getPost('action', FILTER_SANITIZE_STRING);
+		$id = udecode($raw_id);
+
+		$record = $TimesheetModel->where('time_attendance_id', $id)->first();
+		if (!$record) {
+			$Return = array('result' => '', 'error' => 'Data absensi tidak ditemukan.', 'csrf_hash' => csrf_hash());
+			$this->output($Return);
+			exit;
+		}
+
+		$status = ($action === 'approve') ? 1 : 2;
+		$update_data = [
+			'status' => $status,
+			'approved_by' => $usession['sup_user_id'],
+			'approved_at' => date('Y-m-d H:i:s'),
+		];
+
+		$result = $TimesheetModel->update($id, $update_data);
+		if ($result) {
+			if ($status == 1 && !empty($record['clock_out'])) {
+				auto_check_overtime_from_attendance($record['employee_id'], $record['attendance_date'], $record['clock_in'], $record['clock_out']);
+			}
+			$msg = ($status == 1) ? 'Absensi manual berhasil disetujui (ACC).' : 'Absensi manual telah ditolak.';
+			log_user_action('Approve Attendance', 'ci_timesheet', $id, $msg . ' (ID: ' . $id . ')');
+			$Return = array('result' => $msg, 'error' => '', 'csrf_hash' => csrf_hash());
+		} else {
+			$Return = array('result' => '', 'error' => 'Gagal memperbarui status absensi.', 'csrf_hash' => csrf_hash());
+		}
+		$this->output($Return);
+		exit;
 	}
 	// |||edit record|||
 	public function update_overtime_record()

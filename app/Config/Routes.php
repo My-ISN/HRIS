@@ -790,6 +790,7 @@ $routes->get('erp/timesheet/update_attendance_list', 'Timesheet::update_attendan
 $routes->post('erp/timesheet/update_attendance_list', 'Timesheet::update_attendance_list', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
 $routes->get('erp/timesheet/overtime_request_list', 'Timesheet::overtime_request_list', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
 $routes->post('erp/timesheet/overtime_request_list', 'Timesheet::overtime_request_list', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->post('erp/timesheet/approve_attendance', 'Timesheet::approve_attendance', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
 
 
 $routes->get('erp/timesheet-dashboard/', 'Timesheet::timesheet_dashboard', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);

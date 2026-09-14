@@ -127,3 +127,64 @@ $( document ).on( "click", ".delete", function() {
 $('input[name=_token]').val($(this).data('record-id'));
 $('#delete_record').attr('action',main_url+'timesheet/delete_attendance');
 });
+
+// Approve or Reject Attendance Handler
+$(document).on("click", ".btn-acc-attendance", function(e) {
+	e.preventDefault();
+	var btn = $(this);
+	var recordId = btn.data('id');
+	var actionType = btn.data('action'); // 'approve' or 'reject'
+	var actionText = (actionType === 'approve') ? 'menyetujui (ACC)' : 'menolak';
+
+	var executeApproval = function() {
+		$.ajax({
+			type: "POST",
+			url: main_url + "timesheet/approve_attendance",
+			data: {
+				id: recordId,
+				action: actionType,
+				is_ajax: 1,
+				csrf_token: $('input[name="csrf_token"]').val() || ''
+			},
+			dataType: "json",
+			cache: false,
+			success: function (JSON) {
+				if (JSON.csrf_hash) {
+					$('input[name="csrf_token"]').val(JSON.csrf_hash);
+				}
+				if (JSON.error != '') {
+					toastr.error(JSON.error);
+				} else {
+					toastr.success(JSON.result);
+					if ($.fn.dataTable && $.fn.dataTable.isDataTable('#xin_table')) {
+						$('#xin_table').DataTable().ajax.reload(null, false);
+					}
+				}
+			},
+			error: function() {
+				toastr.error("Terjadi kesalahan koneksi/server.");
+			}
+		});
+	};
+
+	if (typeof swal === 'function') {
+		swal({
+			title: "Konfirmasi",
+			text: "Apakah Anda yakin ingin " + actionText + " pengajuan absensi ini?",
+			type: (actionType === 'approve') ? "info" : "warning",
+			showCancelButton: true,
+			confirmButtonColor: (actionType === 'approve') ? "#28a745" : "#dc3545",
+			confirmButtonText: (actionType === 'approve') ? "Ya, ACC" : "Ya, Tolak",
+			cancelButtonText: "Batal",
+			closeOnConfirm: true
+		}, function(isConfirm) {
+			if (isConfirm) {
+				executeApproval();
+			}
+		});
+	} else {
+		if (confirm("Apakah Anda yakin ingin " + actionText + " pengajuan absensi ini?")) {
+			executeApproval();
+		}
+	}
+});

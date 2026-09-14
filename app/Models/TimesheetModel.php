@@ -30,7 +30,11 @@ class TimesheetModel extends Model
 		'overtime',
 		'total_work',
 		'total_rest',
-		'attendance_status'
+		'attendance_status',
+		'keterangan',
+		'status',
+		'approved_by',
+		'approved_at'
 	];
 
 	protected $validationRules = [];

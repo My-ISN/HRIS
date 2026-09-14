@@ -38,10 +38,15 @@ $company_id = ($user_info['user_type'] == 'company')
               ? $usession['sup_user_id']
               : $user_info['company_id'];
 
-// Ambil data staff untuk company tersebut
-$staff_info = $UsersModel->where('company_id', $company_id)
-                         ->where('user_type','staff')
-                         ->findAll();
+// Ambil data staff: Jika staff yang login, HANYA tampilkan dirinya sendiri!
+if ($user_info['user_type'] == 'staff') {
+    $staff_info = [$user_info];
+} else {
+    $staff_info = $UsersModel->where('company_id', $company_id)
+                             ->where('user_type','staff')
+                             ->where('is_active', 1)
+                             ->findAll();
+}
 $target_user_id = $request->getGet('staff_id') ?: $usession['sup_user_id'];
 $default_date   = $request->getGet('date') ?: date('Y-m-d');
 ?>
@@ -122,6 +127,17 @@ $default_date   = $request->getGet('date') ?: date('Y-m-d');
               <input class="form-control timepicker_m" placeholder="Break In" name="break_in_m" type="text">
               <div class="input-group-append"><span class="input-group-text"><i class="fas fa-clock"></i></span></div>
             </div>
+          </div>
+        </div>
+      </div>
+      <div class="row">
+        <div class="col-md-12">
+          <div class="form-group">
+            <label for="keterangan">Keterangan / Alasan <?= ($user_info['user_type'] == 'staff') ? '<span class="text-danger">*</span>' : '' ?></label>
+            <textarea class="form-control" name="keterangan" id="keterangan" rows="2" placeholder="Contoh: Lupa fingerprint / fingerprint bermasalah / dinas luar..." <?= ($user_info['user_type'] == 'staff') ? 'required' : '' ?>></textarea>
+            <?php if($user_info['user_type'] == 'staff'): ?>
+              <small class="text-muted"><i class="feather icon-info mr-1"></i>Pengajuan absensi manual akan masuk ke Super Admin untuk di-ACC terlebih dahulu.</small>
+            <?php endif; ?>
           </div>
         </div>
       </div>
@@ -316,6 +332,28 @@ if(in_array($user_info['user_type'], ['company','staff','super_user'])) {
           </div>
         </div>
       </div>
+      <div class="row">
+        <div class="col-md-12">
+          <div class="form-group">
+            <label for="keterangan">Keterangan / Alasan</label>
+            <textarea class="form-control" name="keterangan" id="keterangan_edit" rows="2" placeholder="Keterangan..."><?= esc($result['keterangan'] ?? '') ?></textarea>
+          </div>
+        </div>
+      </div>
+      <?php if ($user_info['user_type'] == 'company' || $user_info['user_type'] == 'super_user'): ?>
+      <div class="row">
+        <div class="col-md-12">
+          <div class="form-group">
+            <label for="status"><strong>Status Approval (Super Admin)</strong></label>
+            <select class="form-control" name="status">
+              <option value="1" <?= ($result['status'] ?? 1) == 1 ? 'selected' : '' ?>>✅ Approved (Disetujui / Masuk Sistem)</option>
+              <option value="0" <?= ($result['status'] ?? 1) == 0 ? 'selected' : '' ?>>⏳ Pending (Menunggu ACC)</option>
+              <option value="2" <?= ($result['status'] ?? 1) == 2 ? 'selected' : '' ?>>❌ Rejected (Ditolak)</option>
+            </select>
+          </div>
+        </div>
+      </div>
+      <?php endif; ?>
     </div>
   </div>
 </div>

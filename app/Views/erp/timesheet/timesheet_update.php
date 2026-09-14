@@ -136,7 +136,7 @@ $user_info = $UsersModel->where('user_id', $usession['sup_user_id'])->first();
         <?php if (in_array('upattendance2', staff_role_resource()) || $user_info['user_type'] == 'company') { ?>
           <div class="card-header-right">
             <button type="button" class="btn btn-sm btn-primary" id="add_attendance_btn" data-toggle="modal" data-target=".view-modal-data"><i data-feather="plus"></i>
-              <?= lang('Main.xin_add_new'); ?>
+              <?= ($user_info['user_type'] == 'staff') ? 'Ajukan Absensi' : lang('Main.xin_add_new'); ?>
             </button>
           </div>
         <?php } ?>
