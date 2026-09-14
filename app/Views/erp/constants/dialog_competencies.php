@@ -29,23 +29,28 @@ $table_id = $is_tech ? 'xin_table' : 'xin_org_table';
 // field_id can come from controller-passed variable or GET param
 $field_id_val = $field_id ?? $request->getGet('field_id') ?? null;
 
-if (
-    $request->getGet('data') === 'competencies' &&
-    in_array($data_opt, ['competencies', 'competencies2']) &&
-    $field_id_val
-) {
-$field_id = $field_id_val;
+if ($field_id_val && in_array($data_opt, ['competencies', 'competencies2'])) {
+    $field_id = $field_id_val;
     $category_id = udecode($field_id);
     $result = $ConstantsModel->where('constants_id', $category_id)->where('type', $type_key)->first();
 
     if (!$result) { echo '<div class="p-3 text-danger">Data tidak ditemukan.</div>'; return; }
 
-    // Parse designation_id — bisa single int atau JSON array
+    // Parse designation_id — bisa single int, comma string, atau JSON array
     $savedDesig = $result['designation_id'] ?? '';
     $selectedIds = [];
     if (!empty($savedDesig)) {
         $decoded = json_decode($savedDesig, true);
-        $selectedIds = is_array($decoded) ? array_map('intval', $decoded) : [(int)$savedDesig];
+        if (is_array($decoded)) {
+            $selectedIds = array_map('intval', $decoded);
+        } elseif (strpos($savedDesig, ',') !== false) {
+            $selectedIds = array_filter(array_map('intval', explode(',', $savedDesig)));
+        } else {
+            $val = (int)$savedDesig;
+            if ($val > 0) {
+                $selectedIds = [$val];
+            }
+        }
     }
 
     $titleLang = $is_tech
@@ -65,6 +70,7 @@ $field_id = $field_id_val;
   <input type="hidden" name="token"   value="<?= $field_id ?>">
   <input type="hidden" name="type"    value="edit_record">
   <input type="hidden" name="form"    value="update_constants_type">
+  <input type="hidden" name="is_competency" value="1">
   <input type="hidden" name="is_ajax" value="1">
 
   <div class="modal-body p-4">

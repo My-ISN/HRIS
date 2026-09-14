@@ -326,11 +326,14 @@ $(document).ready(function() {
         try { var r = (typeof res === 'string') ? JSON.parse(res) : res; } catch(ex) { r = {}; }
         if (!r.error) {
           document.getElementById('xin-form').reset();
-          $('.select2-designation').val(null).trigger('change');
-          $('#xin_table').DataTable().ajax.reload();
+          $('#xin-form .select2-designation').val(null).trigger('change');
+          $('#xin_table').DataTable().ajax.reload(null, false);
           toastr.success('Data berhasil disimpan');
         } else {
           toastr.error(r.error);
+        }
+        if (r.csrf_hash) {
+          $('input[name="<?= csrf_token() ?>"]').val(r.csrf_hash);
         }
       }
     });
@@ -351,11 +354,14 @@ $(document).ready(function() {
         try { var r = (typeof res === 'string') ? JSON.parse(res) : res; } catch(ex) { r = {}; }
         if (!r.error) {
           document.getElementById('add_competencies2').reset();
-          $('.select2-designation').val(null).trigger('change');
-          $('#xin_org_table').DataTable().ajax.reload();
+          $('#add_competencies2 .select2-designation').val(null).trigger('change');
+          $('#xin_org_table').DataTable().ajax.reload(null, false);
           toastr.success('Data berhasil disimpan');
         } else {
           toastr.error(r.error);
+        }
+        if (r.csrf_hash) {
+          $('input[name="<?= csrf_token() ?>"]').val(r.csrf_hash);
         }
       }
     });

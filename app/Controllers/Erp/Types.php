@@ -1572,15 +1572,25 @@ class Types extends BaseController {
 				$delete = '';
 			}
 
-			// Designation bisa single ID atau JSON array (multiple)
+			// Designation bisa single ID, comma-separated, atau JSON array (multiple)
 			$desigRaw = $r['designation_id'] ?? '';
 			$desigIds = [];
 			if (!empty($desigRaw)) {
 				$decoded = json_decode($desigRaw, true);
-				$desigIds = is_array($decoded) ? $decoded : [$desigRaw];
+				if (is_array($decoded)) {
+					$desigIds = array_map('intval', $decoded);
+				} elseif (strpos($desigRaw, ',') !== false) {
+					$desigIds = array_filter(array_map('intval', explode(',', $desigRaw)));
+				} else {
+					$val = (int)$desigRaw;
+					if ($val > 0) {
+						$desigIds = [$val];
+					}
+				}
 			}
 			$desigBadges = '';
 			foreach ($desigIds as $did) {
+				if ($did <= 0) continue;
 				$d = $DesignationModel->where('designation_id', (int)$did)->first();
 				if ($d) {
 					$desigBadges .= '<span style="display:inline-block;background:#EEF2FF;color:#3730A3;border:1px solid #C7D2FE;border-radius:4px;font-size:11px;padding:2px 7px;margin:1px 2px;">'
@@ -1655,10 +1665,20 @@ class Types extends BaseController {
 			$desigIds2 = [];
 			if (!empty($desigRaw2)) {
 				$decoded2 = json_decode($desigRaw2, true);
-				$desigIds2 = is_array($decoded2) ? $decoded2 : [$desigRaw2];
+				if (is_array($decoded2)) {
+					$desigIds2 = array_map('intval', $decoded2);
+				} elseif (strpos($desigRaw2, ',') !== false) {
+					$desigIds2 = array_filter(array_map('intval', explode(',', $desigRaw2)));
+				} else {
+					$val2 = (int)$desigRaw2;
+					if ($val2 > 0) {
+						$desigIds2 = [$val2];
+					}
+				}
 			}
 			$desigBadges2 = '';
 			foreach ($desigIds2 as $did2) {
+				if ($did2 <= 0) continue;
 				$d2 = $DesignationModel->where('designation_id', (int)$did2)->first();
 				if ($d2) {
 					$desigBadges2 .= '<span style="display:inline-block;background:#EEF2FF;color:#3730A3;border:1px solid #C7D2FE;border-radius:4px;font-size:11px;padding:2px 7px;margin:1px 2px;">'
@@ -3737,8 +3757,9 @@ public function read_biaya_kirim()
 				$name = $this->request->getPost('name',FILTER_SANITIZE_STRING);	
 				// Multiple designation — simpan sebagai JSON array
 				$desigArr = $this->request->getPost('designation_id') ?? [];
-				if (!is_array($desigArr)) $desigArr = [$desigArr];
-				$designation_id = json_encode(array_filter(array_map('intval', $desigArr)));
+				if (!is_array($desigArr)) $desigArr = !empty($desigArr) ? [$desigArr] : [];
+				$cleanDesig = array_values(array_filter(array_map('intval', $desigArr), function($id) { return $id > 0; }));
+				$designation_id = !empty($cleanDesig) ? json_encode($cleanDesig) : null;
 				$UsersModel = new UsersModel();
 				$user_info = $UsersModel->where('user_id', $usession['sup_user_id'])->first();
 				if($user_info['user_type'] == 'staff'){
@@ -3804,8 +3825,9 @@ public function read_biaya_kirim()
 			} else {
 				$name = $this->request->getPost('name',FILTER_SANITIZE_STRING);			
 				$desigArr2 = $this->request->getPost('designation_id') ?? [];
-				if (!is_array($desigArr2)) $desigArr2 = [$desigArr2];
-				$designation_id2 = json_encode(array_filter(array_map('intval', $desigArr2)));
+				if (!is_array($desigArr2)) $desigArr2 = !empty($desigArr2) ? [$desigArr2] : [];
+				$cleanDesig2 = array_values(array_filter(array_map('intval', $desigArr2), function($id) { return $id > 0; }));
+				$designation_id2 = !empty($cleanDesig2) ? json_encode($cleanDesig2) : null;
 				$UsersModel = new UsersModel();
 				$user_info = $UsersModel->where('user_id', $usession['sup_user_id'])->first();
 				if($user_info['user_type'] == 'staff'){
@@ -4329,14 +4351,25 @@ public function read_biaya_kirim()
 				$name = $this->request->getPost('name',FILTER_SANITIZE_STRING);	
 				$id = udecode($this->request->getPost('token',FILTER_SANITIZE_STRING));	
 				$field_one = $this->request->getPost('field_one', FILTER_SANITIZE_STRING);
-				// designation_id bisa single atau multiple ([] dari form multi-select)
+				// designation_id handling
+				$is_competency = $this->request->getPost('is_competency');
 				$desigPost = $this->request->getPost('designation_id');
-				if (is_array($desigPost)) {
-					$designation_id = json_encode(array_filter(array_map('intval', $desigPost)));
-				} elseif (!empty($desigPost)) {
-					$designation_id = $desigPost; // backward compat single value
-				} else {
-					$designation_id = json_encode([]);
+				if ($is_competency) {
+					if (is_array($desigPost)) {
+						$cleanDesig = array_values(array_filter(array_map('intval', $desigPost), function($id) { return $id > 0; }));
+						$designation_id = !empty($cleanDesig) ? json_encode($cleanDesig) : null;
+					} elseif (!empty($desigPost) && (int)$desigPost > 0) {
+						$designation_id = json_encode([(int)$desigPost]);
+					} else {
+						$designation_id = null;
+					}
+				} elseif ($desigPost !== null) {
+					if (is_array($desigPost)) {
+						$cleanDesig = array_values(array_filter(array_map('intval', $desigPost), function($id) { return $id > 0; }));
+						$designation_id = !empty($cleanDesig) ? json_encode($cleanDesig) : null;
+					} else {
+						$designation_id = $desigPost;
+					}
 				}
 				$erp_constant = udecode($this->request->getPost('erp_constant',FILTER_SANITIZE_STRING));
 				$UsersModel = new UsersModel();
@@ -4350,10 +4383,12 @@ public function read_biaya_kirim()
 				$data = [
 					'category_name'  => $name,
 					'company_id'     => $company_id,
-					'designation_id' => $designation_id,
 					'field_one'      => $field_one,
 					'field_two'      => in_array($status_jaminan, ['wajib','opsional']) ? $status_jaminan : null,
 				];
+				if ($is_competency || $desigPost !== null) {
+					$data['designation_id'] = $designation_id;
+				}
 				$ConstantsModel = new ConstantsModel();
 				
 				// Validate unique brand name for the company when updating
