@@ -274,6 +274,12 @@ class MobileApi extends BaseMobileController
         'get_crm_competitor_detail' => \App\Controllers\Mobile\CrmController::class,
         'save_crm_competitor'       => \App\Controllers\Mobile\CrmController::class,
         'delete_crm_competitor'     => \App\Controllers\Mobile\CrmController::class,
+
+        // NotesController
+        'get_notes'                 => \App\Controllers\Mobile\NotesController::class,
+        'save_note'                 => \App\Controllers\Mobile\NotesController::class,
+        'delete_note'               => \App\Controllers\Mobile\NotesController::class,
+        'toggle_note_pin'           => \App\Controllers\Mobile\NotesController::class,
     ];
 
     /**

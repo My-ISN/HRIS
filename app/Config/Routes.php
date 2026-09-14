@@ -1428,6 +1428,12 @@ $routes->group('mobileapi', ['filter' => 'mobile_maintenance'], function ($route
 	$routes->match(['get', 'post'], 'get_crm_competitor_detail', 'MobileApi::get_crm_competitor_detail');
 	$routes->post('save_crm_competitor', 'MobileApi::save_crm_competitor');
 	$routes->post('delete_crm_competitor', 'MobileApi::delete_crm_competitor');
+
+	// Notes Mobile API
+	$routes->get('get_notes', 'MobileApi::get_notes');
+	$routes->post('save_note', 'MobileApi::save_note');
+	$routes->post('delete_note', 'MobileApi::delete_note');
+	$routes->post('toggle_note_pin', 'MobileApi::toggle_note_pin');
 }); // ── END OF MOBILE API ROUTES ──────────────────────────────────────────────────
 
 // CRM Customers Routes
