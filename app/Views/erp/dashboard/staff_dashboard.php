@@ -1244,7 +1244,7 @@ $overall_indicator_count = ($is_courier_role ? 1 : 0) + count($dash_other_indica
                   <i class="feather <?= $ind_icon[$oi['source_type']] ?? 'icon-target' ?> mr-1 text-primary"></i><?= esc($oi['name']) ?>
                 </span>
                 <span style="font-size:11px; font-weight:800; color:<?= $oi['pct'] >= 100 ? '#16a34a' : '#6366f1' ?>; white-space:nowrap;">
-                  <?= $oi['actual'] ?>/<?= rtrim(rtrim(number_format($oi['target'], 2, '.', ''), '0'), '.') ?><?= !empty($oi['unit']) ? ' ' . esc($oi['unit']) : '' ?> <small style="font-size:9.5px;font-weight:600;">(<?= $oi['pct'] ?>%)</small>
+                  <?= $oi['actual'] ?>/<?= rtrim(rtrim(number_format($oi['target'], 2, '.', ''), '0'), '.') ?> <small style="font-size:9.5px;font-weight:600;">(<?= $oi['pct'] ?>%)</small>
                 </span>
               </div>
               <div style="background:#e2e8f0; border-radius:99px; height:5px; overflow:hidden; margin-bottom:4px;">
@@ -1253,7 +1253,7 @@ $overall_indicator_count = ($is_courier_role ? 1 : 0) + count($dash_other_indica
               <div style="display:flex; justify-content:space-between; align-items:center; font-size:9.5px; color:#64748b;">
                 <span>
                   <?= $oi['pct'] >= 100
-                      ? '<span class="text-success font-weight-bold"><i class="feather icon-check"></i> Tercapai</span> <span style="color:#94a3b8;">(Target: ' . rtrim(rtrim(number_format($oi['target'], 2, '.', ''), '0'), '.') . ' ' . esc($oi['unit']) . ')</span>'
+                      ? '<span class="text-success font-weight-bold"><i class="feather icon-check"></i> Tercapai</span>'
                       : ($oi['is_reverse']
                           ? 'Maks ' . rtrim(rtrim(number_format($oi['target'], 2, '.', ''), '0'), '.') . ' ' . esc($oi['unit'])
                           : 'Sisa ' . max(0, $oi['target'] - $oi['actual']) . ' ' . esc($oi['unit']) . ' lagi') ?>

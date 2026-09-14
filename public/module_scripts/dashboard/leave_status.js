@@ -1,27 +1,33 @@
 'use strict';
 $(document).ready(function() {
     setTimeout(function() {
-        floatchart()
-    }, 700);
+        floatchart();
+    }, 50);
     // [ campaign-scroll ] start
-    var px = new PerfectScrollbar('.feed-scroll', {
-        wheelSpeed: .5,
-        swipeEasing: 0,
-        wheelPropagation: 1,
-        minScrollbarLength: 40,
-    });
-    var px = new PerfectScrollbar('.pro-scroll', {
-        wheelSpeed: .5,
-        swipeEasing: 0,
-        wheelPropagation: 1,
-        minScrollbarLength: 40,
-    });
+    if (document.querySelector('.feed-scroll')) {
+        var px = new PerfectScrollbar('.feed-scroll', {
+            wheelSpeed: .5,
+            swipeEasing: 0,
+            wheelPropagation: 1,
+            minScrollbarLength: 40,
+        });
+    }
+    if (document.querySelector('.pro-scroll')) {
+        var px = new PerfectScrollbar('.pro-scroll', {
+            wheelSpeed: .5,
+            swipeEasing: 0,
+            wheelPropagation: 1,
+            minScrollbarLength: 40,
+        });
+    }
     // [ campaign-scroll ] end
 });
 
 function floatchart() {
     // [ leave-type-chart ] start
     $(function() {
+		if (!document.querySelector("#leave-type-chart")) return;
+
 		$.ajax({
 		url: main_url+'leave/leave_type_chart',
 		contentType: "application/json; charset=utf-8",
@@ -94,6 +100,8 @@ function floatchart() {
     // [ leave-type-chart ] end
 	// [ membership-type-chart ] start
     $(function() {
+		if (!document.querySelector("#membership-type-chart")) return;
+
 		$.ajax({
 		url: main_url+'membership/membership_type_chart',
 		contentType: "application/json; charset=utf-8",
@@ -166,6 +174,8 @@ function floatchart() {
     // [ membership-type-chart ] end
 	// [ leave-status-chart ] start
     $(function() {
+		if (!document.querySelector("#leave-status-chart")) return;
+
 		$.ajax({
 		url: main_url+'leave/leave_status_chart',
 		contentType: "application/json; charset=utf-8",
@@ -227,6 +237,8 @@ function floatchart() {
     // [ leave-status-chart ] end
 	// [ invoice-status-chart ] start
     $(function() {
+		if (!document.querySelector("#invoice-status-chart")) return;
+
 		$.ajax({
 		url: main_url+'invoices/invoice_status_chart',
 		contentType: "application/json; charset=utf-8",
@@ -288,6 +300,8 @@ function floatchart() {
     // [ invoice-status-chart ] end
 	// [ paid-invoice-chart ] start
     $(function() {
+		if (!document.querySelector("#paid-invoice-chart")) return;
+
         $(function() {
 			$.ajax({
 			url: main_url+'invoices/invoice_amount_chart',
@@ -346,6 +360,8 @@ function floatchart() {
     // [ paid-invoice-chart ] end
 	// [ company-invoice-chart ] start
     $(function() {
+		if (!document.querySelector("#company-invoice-chart")) return;
+
         $(function() {
 			$.ajax({
 			url: main_url+'membershipinvoices/membership_invoice_amount_chart',
@@ -399,6 +415,8 @@ function floatchart() {
     // [ company-invoice-chart ] end
 	// [ membership-by-country-chart ] start
     $(function() {
+		if (!document.querySelector("#membership-by-country-chart")) return;
+
         $(function() {
 			$.ajax({
 			url: main_url+'membership/membership_by_country_chart',
@@ -479,6 +497,8 @@ function floatchart() {
     // [ membership-by-country-chart ] end
 	// [ ticket-status-chart ] start
     $(function() {
+		if (!document.querySelector("#ticket-status-chart")) return;
+
 		$.ajax({
 		url: main_url+'tickets/tickets_status_chart',
 		contentType: "application/json; charset=utf-8",
@@ -540,6 +560,8 @@ function floatchart() {
     // [ ticket-status-chart ] end
 	// [ ticket-priority-chart ] start
     $(function() {
+		if (!document.querySelector("#ticket-priority-chart")) return;
+
 		$.ajax({
 		url: main_url+'tickets/tickets_priority_chart',
 		contentType: "application/json; charset=utf-8",
@@ -592,6 +614,8 @@ function floatchart() {
     // [ ticket-priority-chart ] end
 	// [ jobs-status-chart ] start
     $(function() {
+		if (!document.querySelector("#jobs-status-chart")) return;
+
 		$.ajax({
 		url: main_url+'recruitment/jobs_status_chart',
 		contentType: "application/json; charset=utf-8",
@@ -666,6 +690,8 @@ function floatchart() {
     // [ jobs-status-chart ] end
 	// [ jobs-type-chart ] start
     $(function() {
+		if (!document.querySelector("#jobs-type-chart")) return;
+
 		$.ajax({
 		url: main_url+'recruitment/jobs_type_chart',
 		contentType: "application/json; charset=utf-8",
@@ -726,6 +752,8 @@ function floatchart() {
     // [ jobs-type-chart ] end
 	// [ job-by-designation-chart ] start
     $(function() {
+		if (!document.querySelector("#job-by-designation-chart")) return;
+
 		$.ajax({
 		url: main_url+'recruitment/job_by_designation_chart',
 		contentType: "application/json; charset=utf-8",
@@ -787,6 +815,8 @@ function floatchart() {
     // [ job-by-designation-chart ] end
 	// [ task-status-chart ] start
     $(function() {
+		if (!document.querySelector("#task-status-chart")) return;
+
 		$.ajax({
 		url: main_url+'tasks/task_status_chart',
 		contentType: "application/json; charset=utf-8",
@@ -831,6 +861,8 @@ function floatchart() {
     // [ task-status-chart ] end
 	 // [ tasks-by-projects-chart ] start
     $(function() {
+		if (!document.querySelector("#tasks-by-projects-chart")) return;
+
 		$.ajax({
 		url: main_url+'tasks/tasks_by_projects_chart',
 		contentType: "application/json; charset=utf-8",
@@ -903,6 +935,8 @@ function floatchart() {
     // [ tasks-by-projects-chart ] end
 	// [ project-status-chart ] start
     $(function() {
+		if (!document.querySelector("#project-status-chart")) return;
+
 		$.ajax({
 		url: main_url+'projects/project_status_chart',
 		contentType: "application/json; charset=utf-8",
@@ -948,6 +982,8 @@ function floatchart() {
     // [ project-status-chart ] end
 	// [ project-priority-chart ] start
     $(function() {
+		if (!document.querySelector("#project-priority-chart")) return;
+
 		$.ajax({
 		url: main_url+'projects/projects_priority_chart',
 		contentType: "application/json; charset=utf-8",
@@ -999,6 +1035,8 @@ function floatchart() {
     // [ project-priority-chart ] end
 	// [ payroll-chart ] start
 	$(function() {
+		if (!document.querySelector("#erp-payroll-chart")) return;
+
 		$(function() {
 			$.ajax({
 				url: main_url+'payroll/payroll_chart',
@@ -1106,113 +1144,123 @@ function floatchart() {
     // [ payroll-chart ] end
 	// [ staff-payroll-chart ] start
 	$(function() {
-		$(function() {
-			$.ajax({
-				url: main_url+'payroll/staff_payroll_chart',
-				contentType: "application/json; charset=utf-8",
-				dataType: "json",
-				success: function(response) {
-					var options = {
-						chart: {
-							height: 330,
-							type: 'bar',
-							toolbar: { show: false },
-							zoom: { enabled: false },
-							fontFamily: 'inherit'
-						},
-						plotOptions: {
-							bar: {
-								borderRadius: 8,
-								borderRadiusApplication: 'end',
-								columnWidth: '58%'
-							}
-						},
-						colors: ['#6366f1'],
-						series: [{
-							name: response.paid_inv_label,
-							data: response.payroll_amount
-						}],
-						fill: {
-							type: 'gradient',
-							gradient: {
-								type: 'vertical',
-								shadeIntensity: 0.15,
-								gradientToColors: ['#818cf8'],
-								inverseColors: false,
-								opacityFrom: 1,
-								opacityTo: 0.85,
-								stops: [0, 100]
-							}
-						},
-						grid: {
-							borderColor: '#f1f5f9',
-							strokeDashArray: 4,
-							yaxis: { lines: { show: true } },
-							xaxis: { lines: { show: false } }
-						},
-						dataLabels: { enabled: false },
-						xaxis: {
-							categories: response.payslip_month,
-							axisBorder: { show: false },
-							axisTicks: { show: false },
-							labels: {
-								rotate: -35,
-								rotateAlways: false,
-								style: {
-									colors: '#64748b',
-									fontSize: '11px',
-									fontWeight: 500
-								}
-							}
-						},
-						yaxis: {
-							min: 0,
-							labels: {
-								style: {
-									colors: '#94a3b8',
-									fontSize: '11px',
-									fontWeight: 500
-								},
-								formatter: function(value) {
-									if (value >= 1000000) {
-										return (value / 1000000).toFixed(1).replace('.0', '') + ' Jt';
-									} else if (value >= 1000) {
-										return (value / 1000).toFixed(0) + ' Rb';
-									}
-									return value;
-								}
-							}
-						},
-						tooltip: {
-							theme: 'light',
-							style: { fontSize: '12px' },
-							y: {
-								formatter: function(value) {
-									return 'Rp ' + Number(value).toLocaleString('id-ID');
-								}
-							}
-						},
-						states: {
-							hover: {
-								filter: {
-									type: 'darken',
-									value: 0.88
-								}
+		if (!document.querySelector("#staff-payroll-chart")) return;
+		$.ajax({
+			url: main_url + 'payroll/staff_payroll_chart',
+			contentType: "application/json; charset=utf-8",
+			dataType: "json",
+			success: function(response) {
+				var options = {
+					chart: {
+						height: 330,
+						type: 'bar',
+						toolbar: { show: false },
+						zoom: { enabled: false },
+						fontFamily: 'inherit'
+					},
+					noData: {
+						text: 'Belum ada data gaji',
+						align: 'center',
+						verticalAlign: 'middle',
+						style: {
+							color: '#94a3b8',
+							fontSize: '13px'
+						}
+					},
+					plotOptions: {
+						bar: {
+							borderRadius: 8,
+							borderRadiusApplication: 'end',
+							columnWidth: '58%'
+						}
+					},
+					colors: ['#6366f1'],
+					series: [{
+						name: response.paid_inv_label || 'Gaji',
+						data: response.payroll_amount || []
+					}],
+					fill: {
+						type: 'gradient',
+						gradient: {
+							type: 'vertical',
+							shadeIntensity: 0.15,
+							gradientToColors: ['#818cf8'],
+							inverseColors: false,
+							opacityFrom: 1,
+							opacityTo: 0.85,
+							stops: [0, 100]
+						}
+					},
+					grid: {
+						borderColor: '#f1f5f9',
+						strokeDashArray: 4,
+						yaxis: { lines: { show: true } },
+						xaxis: { lines: { show: false } }
+					},
+					dataLabels: { enabled: false },
+					xaxis: {
+						categories: response.payslip_month || [],
+						axisBorder: { show: false },
+						axisTicks: { show: false },
+						labels: {
+							rotate: -35,
+							rotateAlways: false,
+							style: {
+								colors: '#64748b',
+								fontSize: '11px',
+								fontWeight: 500
 							}
 						}
-					};
-					var chart = new ApexCharts(document.querySelector("#staff-payroll-chart"), options);
-					chart.render();
-				},
-				error: function(data) {
-					console.log(data);
-				}
-			});
+					},
+					yaxis: {
+						min: 0,
+						labels: {
+							style: {
+								colors: '#94a3b8',
+								fontSize: '11px',
+								fontWeight: 500
+							},
+							formatter: function(value) {
+								if (value >= 1000000) {
+									return (value / 1000000).toFixed(1).replace('.0', '') + ' Jt';
+								} else if (value >= 1000) {
+									return (value / 1000).toFixed(0) + ' Rb';
+								}
+								return value;
+							}
+						}
+					},
+					tooltip: {
+						theme: 'light',
+						style: { fontSize: '12px' },
+						y: {
+							formatter: function(value) {
+								return 'Rp ' + Number(value).toLocaleString('id-ID');
+							}
+						}
+					},
+					states: {
+						hover: {
+							filter: {
+								type: 'darken',
+								value: 0.88
+							}
+						}
+					}
+				};
+				var chart = new ApexCharts(document.querySelector("#staff-payroll-chart"), options);
+				chart.render();
+			},
+			error: function(data) {
+				console.log(data);
+			}
 		});
 	});
-    // [ staff-payroll-chart ] end
+// [ staff-payroll-chart ] end
 	// [ department-wise-chart ] start
     $(function() {
+		if (!document.querySelector("#department-wise-chart")) return;
+
 		$.ajax({
 		url: main_url+'department/department_wise_chart',
 		contentType: "application/json; charset=utf-8",
@@ -1285,6 +1333,8 @@ function floatchart() {
     // [ department-wise-chart ] end
 	// [ designation-wise-chart ] start
     $(function() {
+		if (!document.querySelector("#designation-wise-chart")) return;
+
 		$.ajax({
 		url: main_url+'designation/designation_wise_chart',
 		contentType: "application/json; charset=utf-8",
@@ -1357,6 +1407,8 @@ function floatchart() {
     // [ designation-wise-chart ] end
 	// [ staff-attendance-chart ] start
     $(function() {
+		if (!document.querySelector("#staff-attendance-chart")) return;
+
 		$.ajax({
 		url: main_url+'timesheet/staff_working_status_chart',
 		contentType: "application/json; charset=utf-8",
@@ -1404,60 +1456,72 @@ function floatchart() {
     });
     // [ staff-attendance-chart ] end
 	// [ task-status-chart ] start
-    $(function() {
+	$(function() {
+		if (!document.querySelector("#staff-task-status-chart")) return;
 		$.ajax({
-		url: main_url+'tasks/staff_task_status_chart',
-		contentType: "application/json; charset=utf-8",
-		dataType: "json",
-		success: function(response) {
-        var options = {
-            chart: {
-                height: 260,
-                type: 'pie',
-            },
-            series: [response.not_started,response.in_progress,response.completed,response.cancelled,response.hold],
-            labels: [response.not_started_lb,response.in_progress_lb,response.completed_lb,response.cancelled_lb,response.hold_lb],
-            legend: {
-                show: true,
-                offsetY: 50,
-            },
-            dataLabels: {
-                enabled: true,
-                dropShadow: {
-                    enabled: false,
-                }
-            },
-            theme: {
-                monochrome: {
-                    enabled: true,
-                    color: '#7267EF',
-                }
-            },
-            responsive: [{
-                breakpoint: 768,
-                options: {
-                    chart: {
-                        height: 320,
+			url: main_url + 'tasks/staff_task_status_chart',
+			contentType: "application/json; charset=utf-8",
+			dataType: "json",
+			success: function(response) {
+				var s1 = parseInt(response.not_started) || 0;
+				var s2 = parseInt(response.in_progress) || 0;
+				var s3 = parseInt(response.completed) || 0;
+				var s4 = parseInt(response.cancelled) || 0;
+				var s5 = parseInt(response.hold) || 0;
+				var total = s1 + s2 + s3 + s4 + s5;
 
-                    },
-                    legend: {
-                        position: 'bottom',
-                        offsetY: 0,
-                    }
-                }
-            }]
-        };
-        var chart = new ApexCharts(document.querySelector("#staff-task-status-chart"), options);
-        chart.render();
-		},
-		error: function(data) {
-			console.log(data);
-		}
-    });
+				var options = {
+					chart: {
+						height: 260,
+						type: 'pie',
+						toolbar: { show: false }
+					},
+					noData: {
+						text: 'Belum ada data tugas',
+						align: 'center',
+						verticalAlign: 'middle',
+						style: {
+							color: '#94a3b8',
+							fontSize: '13px'
+						}
+					},
+					series: total > 0 ? [s1, s2, s3, s4, s5] : [],
+					labels: [response.not_started_lb, response.in_progress_lb, response.completed_lb, response.cancelled_lb, response.hold_lb],
+					legend: {
+						show: total > 0,
+						offsetY: 50,
+					},
+					dataLabels: {
+						enabled: true,
+						dropShadow: { enabled: false }
+					},
+					theme: {
+						monochrome: {
+							enabled: true,
+							color: '#7267EF',
+						}
+					},
+					responsive: [{
+						breakpoint: 768,
+						options: {
+							chart: { height: 320 },
+							legend: { position: 'bottom', offsetY: 0 }
+						}
+					}]
+				};
+				var chart = new ApexCharts(document.querySelector("#staff-task-status-chart"), options);
+				chart.render();
+			},
+			error: function(data) {
+				console.log(data);
+			}
+		});
 	});
-    // [ staff-task-status-chart ] end
+// [ staff-task-status-chart ] end
 	// [ client-task-status-chart ] start
     $(function() {
+		if (!document.querySelector("#client-task-status-chart")) return;
+
 		$.ajax({
 		url: main_url+'tasks/client_task_status_chart',
 		contentType: "application/json; charset=utf-8",
@@ -1511,6 +1575,8 @@ function floatchart() {
     // [ client-task-status-chart ] end
 	// [ client-project-status-chart ] start
     $(function() {
+		if (!document.querySelector("#client-project-status-chart")) return;
+
 		$.ajax({
 		url: main_url+'projects/client_project_status_chart',
 		contentType: "application/json; charset=utf-8",
@@ -1577,74 +1643,86 @@ function floatchart() {
 	});
     // [ client-project-status-chart ] end
 	// [ project-status-chart ] start
-    $(function() {
+	$(function() {
+		if (!document.querySelector("#staff-project-status-chart")) return;
 		$.ajax({
-		url: main_url+'projects/staff_project_status_chart',
-		contentType: "application/json; charset=utf-8",
-		dataType: "json",
-		success: function(response) {
-		var options = {
-            chart: {
-                height: 265,
-                type: 'donut',
-            },
-            series: [response.not_started,response.in_progress,response.completed,response.cancelled,response.hold],
-            labels: [response.not_started_lb,response.in_progress_lb,response.completed_lb,response.cancelled_lb,response.hold_lb],
-            legend: {
-                show: true,
-                offsetY: 50,
-            },
-            dataLabels: {
-                enabled: true,
-                dropShadow: {
-                    enabled: false,
-                }
-            },
-            theme: {
-                monochrome: {
-                    enabled: true,
-                    color: '#17C666',
-                }
-            },
-			plotOptions: {
-			  pie: {
-				donut: {
-				  labels: {
-					show: true,
-					total: {
-					  label: response.total_label,
-					  showAlways: true,
-					  show: true
-					}
-				  }
-				}
-			  }
-			},
-            responsive: [{
-                breakpoint: 768,
-                options: {
-                    chart: {
-                        height: 320,
+			url: main_url + 'projects/staff_project_status_chart',
+			contentType: "application/json; charset=utf-8",
+			dataType: "json",
+			success: function(response) {
+				var s1 = parseInt(response.not_started) || 0;
+				var s2 = parseInt(response.in_progress) || 0;
+				var s3 = parseInt(response.completed) || 0;
+				var s4 = parseInt(response.cancelled) || 0;
+				var s5 = parseInt(response.hold) || 0;
+				var total = s1 + s2 + s3 + s4 + s5;
 
-                    },
-                    legend: {
-                        position: 'bottom',
-                        offsetY: 0,
-                    }
-                }
-            }]
-        }
-        var chart = new ApexCharts(document.querySelector("#staff-project-status-chart"), options);
-        chart.render();
-		},
-		error: function(data) {
-			console.log(data);
-		}
-    });
+				var options = {
+					chart: {
+						height: 265,
+						type: 'donut',
+						toolbar: { show: false }
+					},
+					noData: {
+						text: 'Belum ada data proyek',
+						align: 'center',
+						verticalAlign: 'middle',
+						style: {
+							color: '#94a3b8',
+							fontSize: '13px'
+						}
+					},
+					series: total > 0 ? [s1, s2, s3, s4, s5] : [],
+					labels: [response.not_started_lb, response.in_progress_lb, response.completed_lb, response.cancelled_lb, response.hold_lb],
+					legend: {
+						show: total > 0,
+						offsetY: 50,
+					},
+					dataLabels: {
+						enabled: true,
+						dropShadow: { enabled: false }
+					},
+					theme: {
+						monochrome: {
+							enabled: true,
+							color: '#17C666',
+						}
+					},
+					plotOptions: {
+						pie: {
+							donut: {
+								labels: {
+									show: total > 0,
+									total: {
+										label: response.total_label || 'Total',
+										showAlways: true,
+										show: true
+									}
+								}
+							}
+						}
+					},
+					responsive: [{
+						breakpoint: 768,
+						options: {
+							chart: { height: 320 },
+							legend: { position: 'bottom', offsetY: 0 }
+						}
+					}]
+				};
+				var chart = new ApexCharts(document.querySelector("#staff-project-status-chart"), options);
+				chart.render();
+			},
+			error: function(data) {
+				console.log(data);
+			}
+		});
 	});
-    // [ staff-project-status-chart ] end
+// [ staff-project-status-chart ] end
 	// [ staff-ticket-status-chart ] start
     $(function() {
+		if (!document.querySelector("#staff-ticket-status-chart")) return;
+
 		$.ajax({
 		url: main_url+'tickets/staff_tickets_status_chart',
 		contentType: "application/json; charset=utf-8",
@@ -1705,58 +1783,72 @@ function floatchart() {
 	});
     // [ staff-ticket-status-chart ] end
 	// [ staff-ticket-priority-chart ] start
-    $(function() {
+	$(function() {
+		if (!document.querySelector("#staff-ticket-priority-chart")) return;
 		$.ajax({
-		url: main_url+'tickets/staff_tickets_priority_chart',
-		contentType: "application/json; charset=utf-8",
-		dataType: "json",
-		success: function(response) {
-			///start
-			var options = {
-			  series: [response.low_count,response.medium_count,response.high_count,response.critical_count],
-			  chart: {
-				  height: 170,
-				  type: 'pie',
-				},
-			labels: [response.low_labt,response.medium_lab,response.high_lab,response.critical_lab],
-			theme: {
-			  monochrome: {
-				enabled: true,
-				color: '#ffa21d',
-			  }
+			url: main_url + 'tickets/staff_tickets_priority_chart',
+			contentType: "application/json; charset=utf-8",
+			dataType: "json",
+			success: function(response) {
+				var s1 = parseInt(response.low_count) || 0;
+				var s2 = parseInt(response.medium_count) || 0;
+				var s3 = parseInt(response.high_count) || 0;
+				var s4 = parseInt(response.critical_count) || 0;
+				var total = s1 + s2 + s3 + s4;
+
+				var options = {
+					series: total > 0 ? [s1, s2, s3, s4] : [],
+					chart: {
+						height: 170,
+						type: 'pie',
+						toolbar: { show: false }
+					},
+					noData: {
+						text: 'Belum ada data tiket',
+						align: 'center',
+						verticalAlign: 'middle',
+						style: {
+							color: '#94a3b8',
+							fontSize: '13px'
+						}
+					},
+					labels: [response.low_labt, response.medium_lab, response.high_lab, response.critical_lab],
+					theme: {
+						monochrome: {
+							enabled: true,
+							color: '#ffa21d',
+						}
+					},
+					plotOptions: {
+						pie: {
+							dataLabels: {
+								offset: -5
+							}
+						}
+					},
+					dataLabels: {
+						enabled: true,
+						dropShadow: { enabled: false }
+					},
+					legend: {
+						show: total > 0,
+						offsetY: 50,
+					}
+				};
+
+				var chart = new ApexCharts(document.querySelector("#staff-ticket-priority-chart"), options);
+				chart.render();
 			},
-			plotOptions: {
-			  pie: {
-				dataLabels: {
-				  offset: -5
-				}
-			  }
-			},
-			dataLabels: {
-                enabled: true,
-                dropShadow: {
-                    enabled: false,
-                }
-            },
-			legend: {
-                show: true,
-                offsetY: 50,
-            },
-			};
-	
-			var chart = new ApexCharts(document.querySelector("#staff-ticket-priority-chart"), options);
-			chart.render();
-			/// end
-		},
-		error: function(data) {
-			console.log(data);
-		}
-    });
-	
+			error: function(data) {
+				console.log(data);
+			}
+		});
 	});
-    // [ staff-ticket-priority-chart ] end
+// [ staff-ticket-priority-chart ] end
 	// [ client-paid-invoice-chart ] start
     $(function() {
+		if (!document.querySelector("#client-paid-invoice-chart")) return;
+
         $(function() {
 			$.ajax({
 			url: main_url+'invoices/client_invoice_amount_chart',
