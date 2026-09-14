@@ -655,336 +655,250 @@ $overall_indicator_count = ($is_courier_role ? 1 : 0) + count($dash_other_indica
 </div>
 <?php endif; ?>
 
-<div class="row">
-  <div class="col-xl-6 col-md-12">
-    <div class="row">
-      <div class="col-xl-12 col-md-12">
-        <div class="card proj-t-card" style="border-radius: 16px; border: 1.5px solid rgba(99, 102, 241, 0.25); box-shadow: 0 4px 15px -3px rgba(99, 102, 241, 0.08); margin-bottom: 24px;">
-          <div class="card-body">
-            <div class="row align-items-center m-b-30">
-              <div class="col-auto">
-              </div>
-              <div class="col p-l-0">
-                <h6 class="m-b-5"><?= lang('Dashboard.dashboard_welcome'); ?> <?= $user_info['first_name'] . ' ' . $user_info['last_name']; ?></h6>
-                <h6 class="m-b-0 text-primary"><?= $shift_val; ?></h6>
+<div class="row align-items-stretch">
+  <div class="col-xl-6 col-md-12 d-flex">
+    <div class="card proj-t-card w-100 d-flex flex-column justify-content-between" style="border-radius: 16px; border: 1.5px solid rgba(99, 102, 241, 0.25); box-shadow: 0 4px 15px -3px rgba(99, 102, 241, 0.08); margin-bottom: 24px;">
+      <div class="card-body d-flex flex-column justify-content-between" style="padding: 20px;">
+        <div class="row align-items-center m-b-20">
+          <div class="col-auto">
+          </div>
+          <div class="col p-l-0">
+            <h6 class="m-b-5"><?= lang('Dashboard.dashboard_welcome'); ?> <?= $user_info['first_name'] . ' ' . $user_info['last_name']; ?></h6>
+            <h6 class="m-b-0 text-primary"><?= $shift_val; ?></h6>
+          </div>
+        </div>
+        <?php $attributes = array('name' => 'hr_clocking', 'id' => 'hr_clocking', 'autocomplete' => 'off', 'class' => 'm-b-1'); ?>
+        <?php $hidden = array('token' => uencode($usession['sup_user_id'])); ?>
+        <?= form_open('erp/timesheet/set_clocking', $attributes, $hidden); ?>
+        <?php
+          // Clock In info hari ini
+          $today = date('Y-m-d');
+          $db = \Config\Database::connect();
+          $att_row = $db->query("SELECT clock_in, break_out, break_in, clock_out, attendance_status FROM ci_timesheet WHERE employee_id = ? AND attendance_date = ? LIMIT 1", [$usession['sup_user_id'], $today])->getRow();
+          $clock_in_time  = ($att_row && !empty($att_row->clock_in))  ? date('H:i', strtotime($att_row->clock_in))  : null;
+          $break_out_time = ($att_row && !empty($att_row->break_out)) ? date('H:i', strtotime($att_row->break_out)) : null;
+          $break_in_time  = ($att_row && !empty($att_row->break_in))  ? date('H:i', strtotime($att_row->break_in))  : null;
+          $clock_out_time = ($att_row && !empty($att_row->clock_out) && $att_row->clock_out !== '0000-00-00 00:00:00' && strtotime($att_row->clock_out) > 0) ? date('H:i', strtotime($att_row->clock_out)) : null;
+
+          // Status hari ini
+          $status_today = $att_row ? $att_row->attendance_status : null;
+
+          // Helper: parse time_late string (e.g. "1h 30m" or "0h 45m") -> total minutes
+          if (!function_exists('parse_late_to_minutes')) {
+            function parse_late_to_minutes($str) {
+              if (!$str || $str === '00:00') return 0;
+              preg_match('/(\d+)h\s*(\d+)m/', $str, $m);
+              if ($m) return (int)$m[1] * 60 + (int)$m[2];
+              // fallback: HH:MM format
+              if (preg_match('/^(\d+):(\d+)$/', $str, $m)) return (int)$m[1] * 60 + (int)$m[2];
+              return 0;
+            }
+          }
+          if (!function_exists('format_minutes')) {
+            function format_minutes($total_min) {
+              if ($total_min <= 0) return '0 mnt';
+              $h = floor($total_min / 60);
+              $m = $total_min % 60;
+              if ($h > 0 && $m > 0) return "{$h}j {$m}mnt";
+              if ($h > 0) return "{$h} jam";
+              return "{$m} mnt";
+            }
+          }
+
+          // Statistik bulan ini
+          $month_start = date('Y-m-01');
+          $month_end   = date('Y-m-t');
+
+          // Total menit telat masuk bulan ini (status 'Present (Late)' atau 'late')
+          $rows_telat_masuk = $db->query(
+            "SELECT time_late FROM ci_timesheet
+              WHERE employee_id = ? AND attendance_date BETWEEN ? AND ?
+              AND (attendance_status = 'Present (Late)' OR attendance_status = 'late')
+              AND time_late IS NOT NULL AND time_late != '' AND time_late != '00:00'",
+            [$usession['sup_user_id'], $month_start, $month_end]
+          )->getResultArray();
+          $menit_telat_masuk_bulan = array_sum(array_map(fn($r) => parse_late_to_minutes($r['time_late']), $rows_telat_masuk));
+
+          $total_absen = $db->query(
+            "SELECT COUNT(*) as c FROM ci_timesheet WHERE employee_id = ? AND attendance_date BETWEEN ? AND ? AND attendance_status IN ('absent','Absent')",
+            [$usession['sup_user_id'], $month_start, $month_end]
+          )->getRow()->c ?? 0;
+          $total_hadir = $db->query(
+            "SELECT COUNT(*) as c FROM ci_timesheet WHERE employee_id = ? AND attendance_date BETWEEN ? AND ? AND attendance_status IN ('present','Present','late','Present (Late)')",
+            [$usession['sup_user_id'], $month_start, $month_end]
+          )->getRow()->c ?? 0;
+
+          // Total menit telat istirahat bulan ini (break > 60 menit, kelebihan menit-nya)
+          $rows_break_bulan = $db->query(
+            "SELECT TIMESTAMPDIFF(MINUTE, break_out, break_in) as break_dur FROM ci_timesheet
+              WHERE employee_id = ? AND attendance_date BETWEEN ? AND ?
+              AND break_out IS NOT NULL AND break_out != ''
+              AND break_in IS NOT NULL AND break_in != ''
+              AND TIMESTAMPDIFF(MINUTE, break_out, break_in) > 60",
+            [$usession['sup_user_id'], $month_start, $month_end]
+          )->getResultArray();
+          $menit_telat_istirahat_bulan = array_sum(array_map(fn($r) => max(0, (int)$r['break_dur'] - 60), $rows_break_bulan));
+
+          $menit_telat_all_bulan = $menit_telat_masuk_bulan + $menit_telat_istirahat_bulan;
+
+          // Telat hari ini (dalam menit)
+          $is_late_masuk = ($att_row && (
+            $att_row->attendance_status === 'Present (Late)' ||
+            $att_row->attendance_status === 'late'
+          ));
+          $menit_telat_masuk_hari_ini = $is_late_masuk ? parse_late_to_minutes($att_row->time_late ?? '0') : 0;
+
+          $menit_telat_istirahat_hari_ini = 0;
+          if ($att_row && !empty($att_row->break_out) && !empty($att_row->break_in)) {
+            $break_dur = (int)(abs(strtotime($att_row->break_in) - strtotime($att_row->break_out)) / 60);
+            if ($break_dur > 60) $menit_telat_istirahat_hari_ini = $break_dur - 60;
+          }
+          $menit_telat_hari_ini = $menit_telat_masuk_hari_ini + $menit_telat_istirahat_hari_ini;
+        ?>
+        <?= form_close(); ?>
+
+        <!-- Absensi Hari Ini -->
+        <div style="background:#f8fafc;border-radius:10px;padding:10px 8px 6px;margin-bottom:8px;border:1px solid #e2e8f0">
+          <div style="font-size:10px;font-weight:700;color:#64748b;letter-spacing:1px;margin-bottom:6px;text-align:center">
+            <i class="fas fa-calendar-day mr-1" style="color:#64748b;"></i> <?= strtoupper(lang('Dashboard.dashboard_today_attendance')); ?> — <?= date('d M Y') ?>
+          </div>
+
+          <!-- Baris 1: Clock In & Status -->
+          <div class="row text-center mb-1" style="margin:0">
+            <div class="col-6 px-1">
+              <div style="background:#fff;border-radius:8px;padding:8px 4px;border:1px solid #bbf7d0">
+                <div style="font-size:10px;color:#6b7280;font-weight:600">
+                  <i class="fas fa-sign-in-alt mr-1" style="color:#64748b;"></i> <?= lang('Dashboard.dashboard_in'); ?>
+                </div>
+                <?php if ($clock_in_time): ?>
+                  <div style="font-size:22px;font-weight:700;color:#16a34a;line-height:1.2"><?= $clock_in_time ?></div>
+                  <div style="font-size:9px;color:#16a34a">✓ <?= lang('Dashboard.dashboard_recorded'); ?></div>
+                <?php else: ?>
+                  <div style="font-size:20px;font-weight:700;color:#cbd5e1;line-height:1.2">--:--</div>
+                  <div style="font-size:9px;color:#94a3b8"><?= lang('Dashboard.dashboard_not_yet_attendance'); ?></div>
+                <?php endif; ?>
               </div>
             </div>
-            <?php $attributes = array('name' => 'hr_clocking', 'id' => 'hr_clocking', 'autocomplete' => 'off', 'class' => 'm-b-1'); ?>
-            <?php $hidden = array('token' => uencode($usession['sup_user_id'])); ?>
-            <?= form_open('erp/timesheet/set_clocking', $attributes, $hidden); ?>
-            <?php
-              // Clock In info hari ini
-              $today = date('Y-m-d');
-              $db = \Config\Database::connect();
-              $att_row = $db->query("SELECT clock_in, break_out, break_in, clock_out, attendance_status FROM ci_timesheet WHERE employee_id = ? AND attendance_date = ? LIMIT 1", [$usession['sup_user_id'], $today])->getRow();
-              $clock_in_time  = ($att_row && !empty($att_row->clock_in))  ? date('H:i', strtotime($att_row->clock_in))  : null;
-              $break_out_time = ($att_row && !empty($att_row->break_out)) ? date('H:i', strtotime($att_row->break_out)) : null;
-              $break_in_time  = ($att_row && !empty($att_row->break_in))  ? date('H:i', strtotime($att_row->break_in))  : null;
-              $clock_out_time = ($att_row && !empty($att_row->clock_out) && $att_row->clock_out !== '0000-00-00 00:00:00' && strtotime($att_row->clock_out) > 0) ? date('H:i', strtotime($att_row->clock_out)) : null;
-
-              // Status hari ini
-              $status_today = $att_row ? $att_row->attendance_status : null;
-
-              // Helper: parse time_late string (e.g. "1h 30m" or "0h 45m") -> total minutes
-              if (!function_exists('parse_late_to_minutes')) {
-                function parse_late_to_minutes($str) {
-                  if (!$str || $str === '00:00') return 0;
-                  preg_match('/(\d+)h\s*(\d+)m/', $str, $m);
-                  if ($m) return (int)$m[1] * 60 + (int)$m[2];
-                  // fallback: HH:MM format
-                  if (preg_match('/^(\d+):(\d+)$/', $str, $m)) return (int)$m[1] * 60 + (int)$m[2];
-                  return 0;
-                }
-              }
-              if (!function_exists('format_minutes')) {
-                function format_minutes($total_min) {
-                  if ($total_min <= 0) return '0 mnt';
-                  $h = floor($total_min / 60);
-                  $m = $total_min % 60;
-                  if ($h > 0 && $m > 0) return "{$h}j {$m}mnt";
-                  if ($h > 0) return "{$h} jam";
-                  return "{$m} mnt";
-                }
-              }
-
-              // Statistik bulan ini
-              $month_start = date('Y-m-01');
-              $month_end   = date('Y-m-t');
-
-              // Total menit telat masuk bulan ini (status 'Present (Late)' atau 'late')
-              $rows_telat_masuk = $db->query(
-                "SELECT time_late FROM ci_timesheet
-                  WHERE employee_id = ? AND attendance_date BETWEEN ? AND ?
-                  AND (attendance_status = 'Present (Late)' OR attendance_status = 'late')
-                  AND time_late IS NOT NULL AND time_late != '' AND time_late != '00:00'",
-                [$usession['sup_user_id'], $month_start, $month_end]
-              )->getResultArray();
-              $menit_telat_masuk_bulan = array_sum(array_map(fn($r) => parse_late_to_minutes($r['time_late']), $rows_telat_masuk));
-
-              $total_absen = $db->query(
-                "SELECT COUNT(*) as c FROM ci_timesheet WHERE employee_id = ? AND attendance_date BETWEEN ? AND ? AND attendance_status IN ('absent','Absent')",
-                [$usession['sup_user_id'], $month_start, $month_end]
-              )->getRow()->c ?? 0;
-              $total_hadir = $db->query(
-                "SELECT COUNT(*) as c FROM ci_timesheet WHERE employee_id = ? AND attendance_date BETWEEN ? AND ? AND attendance_status IN ('present','Present','late','Present (Late)')",
-                [$usession['sup_user_id'], $month_start, $month_end]
-              )->getRow()->c ?? 0;
-
-              // Total menit telat istirahat bulan ini (break > 60 menit, kelebihan menit-nya)
-              $rows_break_bulan = $db->query(
-                "SELECT TIMESTAMPDIFF(MINUTE, break_out, break_in) as break_dur FROM ci_timesheet
-                  WHERE employee_id = ? AND attendance_date BETWEEN ? AND ?
-                  AND break_out IS NOT NULL AND break_out != ''
-                  AND break_in IS NOT NULL AND break_in != ''
-                  AND TIMESTAMPDIFF(MINUTE, break_out, break_in) > 60",
-                [$usession['sup_user_id'], $month_start, $month_end]
-              )->getResultArray();
-              $menit_telat_istirahat_bulan = array_sum(array_map(fn($r) => max(0, (int)$r['break_dur'] - 60), $rows_break_bulan));
-
-              $menit_telat_all_bulan = $menit_telat_masuk_bulan + $menit_telat_istirahat_bulan;
-
-              // Telat hari ini (dalam menit)
-              $is_late_masuk = ($att_row && (
-                $att_row->attendance_status === 'Present (Late)' ||
-                $att_row->attendance_status === 'late'
-              ));
-              $menit_telat_masuk_hari_ini = $is_late_masuk ? parse_late_to_minutes($att_row->time_late ?? '0') : 0;
-
-              $menit_telat_istirahat_hari_ini = 0;
-              if ($att_row && !empty($att_row->break_out) && !empty($att_row->break_in)) {
-                $break_dur = (int)(abs(strtotime($att_row->break_in) - strtotime($att_row->break_out)) / 60);
-                if ($break_dur > 60) $menit_telat_istirahat_hari_ini = $break_dur - 60;
-              }
-              $menit_telat_hari_ini = $menit_telat_masuk_hari_ini + $menit_telat_istirahat_hari_ini;
-            ?>
-            <?= form_close(); ?>
-
-            <!-- Absensi Hari Ini -->
-            <div style="background:#f8fafc;border-radius:10px;padding:10px 8px 6px;margin-bottom:8px;border:1px solid #e2e8f0">
-              <div style="font-size:10px;font-weight:700;color:#64748b;letter-spacing:1px;margin-bottom:6px;text-align:center">
-                <i class="fas fa-calendar-day mr-1" style="color:#64748b;"></i> <?= strtoupper(lang('Dashboard.dashboard_today_attendance')); ?> — <?= date('d M Y') ?>
+            <div class="col-6 px-1">
+              <div style="background:#fff;border-radius:8px;padding:8px 4px;border:1px solid #fde68a">
+                <div style="font-size:10px;color:#6b7280;font-weight:600">
+                  <i class="fas fa-sign-out-alt mr-1" style="color:#64748b;"></i> <?= lang('Dashboard.dashboard_out'); ?>
+                </div>
+                <?php if ($clock_out_time): ?>
+                  <div style="font-size:22px;font-weight:700;color:#dc2626;line-height:1.2"><?= $clock_out_time ?></div>
+                  <div style="font-size:9px;color:#dc2626">✓ <?= lang('Dashboard.dashboard_recorded'); ?></div>
+                <?php else: ?>
+                  <div style="font-size:20px;font-weight:700;color:#cbd5e1;line-height:1.2">--:--</div>
+                  <div style="font-size:9px;color:#94a3b8"><?= lang('Dashboard.dashboard_not_yet_clock_out'); ?></div>
+                <?php endif; ?>
               </div>
+            </div>
+          </div>
 
-              <!-- Baris 1: Clock In & Status -->
-              <div class="row text-center mb-1" style="margin:0">
-                <div class="col-6 px-1">
-                  <div style="background:#fff;border-radius:8px;padding:8px 4px;border:1px solid #bbf7d0">
-                    <div style="font-size:10px;color:#6b7280;font-weight:600">
-                      <i class="fas fa-sign-in-alt mr-1" style="color:#64748b;"></i> <?= lang('Dashboard.dashboard_in'); ?>
-                    </div>
-                    <?php if ($clock_in_time): ?>
-                      <div style="font-size:22px;font-weight:700;color:#16a34a;line-height:1.2"><?= $clock_in_time ?></div>
-                      <div style="font-size:9px;color:#16a34a">✓ <?= lang('Dashboard.dashboard_recorded'); ?></div>
-                    <?php else: ?>
-                      <div style="font-size:20px;font-weight:700;color:#cbd5e1;line-height:1.2">--:--</div>
-                      <div style="font-size:9px;color:#94a3b8"><?= lang('Dashboard.dashboard_not_yet_attendance'); ?></div>
-                    <?php endif; ?>
-                  </div>
+          <!-- Baris 2: Break Out & Break In -->
+          <div class="row text-center" style="margin:0">
+            <div class="col-6 px-1">
+              <div style="background:#fff;border-radius:8px;padding:8px 4px;border:1px solid #fde68a">
+                <div style="font-size:11px;color:#6b7280;font-weight:600">
+                  <i class="fas fa-coffee mr-1" style="color:#64748b;"></i> <?= lang('Dashboard.dashboard_break'); ?>
                 </div>
-                <div class="col-6 px-1">
-                  <div style="background:#fff;border-radius:8px;padding:8px 4px;border:1px solid #fde68a">
-                    <div style="font-size:10px;color:#6b7280;font-weight:600">
-                      <i class="fas fa-sign-out-alt mr-1" style="color:#64748b;"></i> <?= lang('Dashboard.dashboard_out'); ?>
-                    </div>
-                    <?php if ($clock_out_time): ?>
-                      <div style="font-size:22px;font-weight:700;color:#dc2626;line-height:1.2"><?= $clock_out_time ?></div>
-                      <div style="font-size:9px;color:#dc2626">✓ <?= lang('Dashboard.dashboard_recorded'); ?></div>
-                    <?php else: ?>
-                      <div style="font-size:20px;font-weight:700;color:#cbd5e1;line-height:1.2">--:--</div>
-                      <div style="font-size:9px;color:#94a3b8"><?= lang('Dashboard.dashboard_not_yet_clock_out'); ?></div>
-                    <?php endif; ?>
-                  </div>
-                </div>
+                <?php if ($break_out_time): ?>
+                  <div style="font-size:22px;font-weight:700;color:#d97706;line-height:1.2"><?= $break_out_time ?></div>
+                  <div style="font-size:10px;color:#d97706">✓ <?= lang('Dashboard.dashboard_recorded'); ?></div>
+                <?php else: ?>
+                  <div style="font-size:22px;font-weight:700;color:#cbd5e1;line-height:1.2">--:--</div>
+                  <div style="font-size:10px;color:#94a3b8"><?= lang('Dashboard.dashboard_not_yet_tapped'); ?></div>
+                <?php endif; ?>
               </div>
-
-              <!-- Baris 2: Break Out & Break In -->
-              <div class="row text-center" style="margin:0">
-                <div class="col-6 px-1">
-                  <div style="background:#fff;border-radius:8px;padding:8px 4px;border:1px solid #fde68a">
-                    <div style="font-size:11px;color:#6b7280;font-weight:600">
-                      <i class="fas fa-coffee mr-1" style="color:#64748b;"></i> <?= lang('Dashboard.dashboard_break'); ?>
-                    </div>
-                    <?php if ($break_out_time): ?>
-                      <div style="font-size:22px;font-weight:700;color:#d97706;line-height:1.2"><?= $break_out_time ?></div>
-                      <div style="font-size:10px;color:#d97706">✓ <?= lang('Dashboard.dashboard_recorded'); ?></div>
-                    <?php else: ?>
-                      <div style="font-size:22px;font-weight:700;color:#cbd5e1;line-height:1.2">--:--</div>
-                      <div style="font-size:10px;color:#94a3b8"><?= lang('Dashboard.dashboard_not_yet_tapped'); ?></div>
-                    <?php endif; ?>
-                  </div>
+            </div>
+            <div class="col-6 px-1">
+              <div style="background:#fff;border-radius:8px;padding:8px 4px;border:1px solid #bfdbfe">
+                <div style="font-size:11px;color:#6b7280;font-weight:600">
+                  <i class="fas fa-undo-alt mr-1" style="color:#64748b;"></i> <?= lang('Dashboard.dashboard_return'); ?>
                 </div>
-                <div class="col-6 px-1">
-                  <div style="background:#fff;border-radius:8px;padding:8px 4px;border:1px solid #bfdbfe">
-                    <div style="font-size:11px;color:#6b7280;font-weight:600">
-                      <i class="fas fa-undo-alt mr-1" style="color:#64748b;"></i> <?= lang('Dashboard.dashboard_return'); ?>
-                    </div>
-                    <?php if ($break_in_time): ?>
-                      <div style="font-size:22px;font-weight:700;color:#2563eb;line-height:1.2"><?= $break_in_time ?></div>
-                      <div style="font-size:10px;color:#2563eb">✓ <?= lang('Dashboard.dashboard_recorded'); ?></div>
-                    <?php else: ?>
-                      <div style="font-size:22px;font-weight:700;color:#cbd5e1;line-height:1.2">--:--</div>
-                      <div style="font-size:10px;color:#94a3b8"><?= lang('Dashboard.dashboard_not_yet_tapped'); ?></div>
-                    <?php endif; ?>
-                  </div>
-                </div>
+                <?php if ($break_in_time): ?>
+                  <div style="font-size:22px;font-weight:700;color:#2563eb;line-height:1.2"><?= $break_in_time ?></div>
+                  <div style="font-size:10px;color:#2563eb">✓ <?= lang('Dashboard.dashboard_recorded'); ?></div>
+                <?php else: ?>
+                  <div style="font-size:22px;font-weight:700;color:#cbd5e1;line-height:1.2">--:--</div>
+                  <div style="font-size:10px;color:#94a3b8"><?= lang('Dashboard.dashboard_not_yet_tapped'); ?></div>
+                <?php endif; ?>
               </div>
+            </div>
+          </div>
 
+        </div>
+
+        <!-- Rekap Bulanan -->
+        <div style="background:#f8fafc;border-radius:10px;padding:10px 8px 8px;border:1px solid #e2e8f0">
+          <div style="font-size:10px;font-weight:700;color:#64748b;letter-spacing:1px;margin-bottom:8px;text-align:center">
+            <i class="fas fa-chart-bar mr-1" style="color:#64748b;"></i> <?= strtoupper(lang('Dashboard.dashboard_monthly_recap')); ?> <?= strtoupper(date('F Y')) ?>
+          </div>
+          <div class="row text-center align-items-stretch" style="margin:0">
+            <!-- Hadir -->
+            <div class="col-3 px-1 d-flex">
+              <div class="w-100 d-flex flex-column justify-content-center align-items-center" style="background:#fff;border-radius:8px;padding:8px 4px;border:1px solid #bbf7d0">
+                <div style="font-size:24px;font-weight:800;color:#16a34a;line-height:1"><?= $total_hadir ?></div>
+                <div style="font-size:9px;color:#16a34a;font-weight:600;margin-top:4px"><?= lang('Dashboard.dashboard_days_present'); ?></div>
+              </div>
             </div>
 
-            <!-- Rekap Bulanan -->
-            <div style="background:#f8fafc;border-radius:10px;padding:10px 8px 8px;border:1px solid #e2e8f0">
-              <div style="font-size:10px;font-weight:700;color:#64748b;letter-spacing:1px;margin-bottom:8px;text-align:center">
-                <i class="fas fa-chart-bar mr-1" style="color:#64748b;"></i> <?= strtoupper(lang('Dashboard.dashboard_monthly_recap')); ?> <?= strtoupper(date('F Y')) ?>
-              </div>
-              <div class="row text-center align-items-stretch" style="margin:0">
-                <!-- Hadir -->
-                <div class="col-3 px-1 d-flex">
-                  <div class="w-100 d-flex flex-column justify-content-center align-items-center" style="background:#fff;border-radius:8px;padding:8px 4px;border:1px solid #bbf7d0">
-                    <div style="font-size:24px;font-weight:800;color:#16a34a;line-height:1"><?= $total_hadir ?></div>
-                    <div style="font-size:9px;color:#16a34a;font-weight:600;margin-top:4px"><?= lang('Dashboard.dashboard_days_present'); ?></div>
-                  </div>
+            <!-- Terlambat (Horizontal) -->
+            <div class="col-6 px-1 d-flex">
+              <div class="w-100 d-flex flex-column justify-content-between" style="background:#fff;border-radius:8px;padding:6px 6px;border:1px solid #fde68a;text-align:center;">
+                <div style="font-size:9px;font-weight:700;color:#d97706;letter-spacing:.5px;margin-bottom:4px;">
+                  <i class="fas fa-exclamation-triangle mr-1" style="color:#f39c12;"></i> <?= strtoupper(lang('Dashboard.dashboard_late')); ?>
                 </div>
 
-                <!-- Terlambat (Horizontal) -->
-                <div class="col-6 px-1 d-flex">
-                  <div class="w-100 d-flex flex-column justify-content-between" style="background:#fff;border-radius:8px;padding:6px 6px;border:1px solid #fde68a;text-align:center;">
-                    <div style="font-size:9px;font-weight:700;color:#d97706;letter-spacing:.5px;margin-bottom:4px;">
-                      <i class="fas fa-exclamation-triangle mr-1" style="color:#f39c12;"></i> <?= strtoupper(lang('Dashboard.dashboard_late')); ?>
-                    </div>
-
-                    <div class="d-flex align-items-stretch flex-grow-1" style="gap:4px;">
-                      <!-- Hari Ini -->
-                      <div class="flex-fill d-flex flex-column justify-content-center" style="background:#fffbeb;border-radius:6px;padding:4px 2px;min-width:0;">
-                        <div style="font-size:8px;color:#92400e;font-weight:600;margin-bottom:2px;"><?= lang('Dashboard.dashboard_today'); ?></div>
-                        <?php if ($menit_telat_hari_ini > 0): ?>
-                          <div style="font-size:12px;font-weight:800;color:#d97706;line-height:1.2;"><?= format_minutes($menit_telat_hari_ini) ?></div>
-                          <div style="font-size:7px;color:#94a3b8;line-height:1.3;margin-top:1px;">
-                            <?php if ($menit_telat_masuk_hari_ini > 0): ?><span>Masuk: <?= format_minutes($menit_telat_masuk_hari_ini) ?></span><?php endif; ?>
-                            <?php if ($menit_telat_masuk_hari_ini > 0 && $menit_telat_istirahat_hari_ini > 0): ?><br><?php endif; ?>
-                            <?php if ($menit_telat_istirahat_hari_ini > 0): ?><span>Istirahat: <?= format_minutes($menit_telat_istirahat_hari_ini) ?></span><?php endif; ?>
-                          </div>
-                        <?php else: ?>
-                          <div style="font-size:13px;font-weight:800;color:#16a34a;line-height:1.2;"><i class="fas fa-check-circle"></i></div>
-                          <div style="font-size:7.5px;color:#16a34a;font-weight:600;"><?= lang('Dashboard.dashboard_on_time'); ?></div>
-                        <?php endif; ?>
+                <div class="d-flex align-items-stretch flex-grow-1" style="gap:4px;">
+                  <!-- Hari Ini -->
+                  <div class="flex-fill d-flex flex-column justify-content-center" style="background:#fffbeb;border-radius:6px;padding:4px 2px;min-width:0;">
+                    <div style="font-size:8px;color:#92400e;font-weight:600;margin-bottom:2px;"><?= lang('Dashboard.dashboard_today'); ?></div>
+                    <?php if ($menit_telat_hari_ini > 0): ?>
+                      <div style="font-size:12px;font-weight:800;color:#d97706;line-height:1.2;"><?= format_minutes($menit_telat_hari_ini) ?></div>
+                      <div style="font-size:7px;color:#94a3b8;line-height:1.3;margin-top:1px;">
+                        <?php if ($menit_telat_masuk_hari_ini > 0): ?><span>Masuk: <?= format_minutes($menit_telat_masuk_hari_ini) ?></span><?php endif; ?>
+                        <?php if ($menit_telat_masuk_hari_ini > 0 && $menit_telat_istirahat_hari_ini > 0): ?><br><?php endif; ?>
+                        <?php if ($menit_telat_istirahat_hari_ini > 0): ?><span>Istirahat: <?= format_minutes($menit_telat_istirahat_hari_ini) ?></span><?php endif; ?>
                       </div>
+                    <?php else: ?>
+                      <div style="font-size:13px;font-weight:800;color:#16a34a;line-height:1.2;"><i class="fas fa-check-circle"></i></div>
+                      <div style="font-size:7.5px;color:#16a34a;font-weight:600;"><?= lang('Dashboard.dashboard_on_time'); ?></div>
+                    <?php endif; ?>
+                  </div>
 
-                      <!-- Bulan Ini -->
-                      <div class="flex-fill d-flex flex-column justify-content-center" style="background:#fffbeb;border-radius:6px;padding:4px 2px;min-width:0;">
-                        <div style="font-size:8px;color:#92400e;font-weight:600;margin-bottom:2px;"><?= lang('Dashboard.dashboard_this_month'); ?></div>
-                        <?php if ($menit_telat_all_bulan > 0): ?>
-                          <div style="font-size:12px;font-weight:700;color:#f59e0b;line-height:1.2;"><?= format_minutes($menit_telat_all_bulan) ?></div>
-                          <div style="font-size:7px;color:#94a3b8;line-height:1.3;margin-top:1px;">
-                            Masuk: <?= format_minutes($menit_telat_masuk_bulan) ?><br>Istirahat: <?= format_minutes($menit_telat_istirahat_bulan) ?>
-                          </div>
-                        <?php else: ?>
-                          <div style="font-size:13px;font-weight:800;color:#16a34a;line-height:1.2;"><i class="fas fa-check-circle"></i></div>
-                          <div style="font-size:7.5px;color:#16a34a;font-weight:600;"><?= lang('Dashboard.dashboard_none'); ?></div>
-                        <?php endif; ?>
+                  <!-- Bulan Ini -->
+                  <div class="flex-fill d-flex flex-column justify-content-center" style="background:#fffbeb;border-radius:6px;padding:4px 2px;min-width:0;">
+                    <div style="font-size:8px;color:#92400e;font-weight:600;margin-bottom:2px;"><?= lang('Dashboard.dashboard_this_month'); ?></div>
+                    <?php if ($menit_telat_all_bulan > 0): ?>
+                      <div style="font-size:12px;font-weight:700;color:#f59e0b;line-height:1.2;"><?= format_minutes($menit_telat_all_bulan) ?></div>
+                      <div style="font-size:7px;color:#94a3b8;line-height:1.3;margin-top:1px;">
+                        Masuk: <?= format_minutes($menit_telat_masuk_bulan) ?><br>Istirahat: <?= format_minutes($menit_telat_istirahat_bulan) ?>
                       </div>
-                    </div>
-                  </div>
-                </div>
-
-                <!-- Absen -->
-                <div class="col-3 px-1 d-flex">
-                  <div class="w-100 d-flex flex-column justify-content-center align-items-center" style="background:#fff;border-radius:8px;padding:8px 4px;border:1px solid #fecaca">
-                    <div style="font-size:24px;font-weight:800;color:#dc2626;line-height:1"><?= $total_absen ?></div>
-                    <div style="font-size:9px;color:#dc2626;font-weight:600;margin-top:4px"><?= lang('Dashboard.dashboard_days_absent'); ?></div>
+                    <?php else: ?>
+                      <div style="font-size:13px;font-weight:800;color:#16a34a;line-height:1.2;"><i class="fas fa-check-circle"></i></div>
+                      <div style="font-size:7.5px;color:#16a34a;font-weight:600;"><?= lang('Dashboard.dashboard_none'); ?></div>
+                    <?php endif; ?>
                   </div>
                 </div>
               </div>
             </div>
 
-            <h6 class="pt-badge badge-light-success mt-2"><?= ($idesignations != null) ? $idesignations['designation_name'] : "-"; ?></h6>
+            <!-- Absen -->
+            <div class="col-3 px-1 d-flex">
+              <div class="w-100 d-flex flex-column justify-content-center align-items-center" style="background:#fff;border-radius:8px;padding:8px 4px;border:1px solid #fecaca">
+                <div style="font-size:24px;font-weight:800;color:#dc2626;line-height:1"><?= $total_absen ?></div>
+                <div style="font-size:9px;color:#dc2626;font-weight:600;margin-top:4px"><?= lang('Dashboard.dashboard_days_absent'); ?></div>
+              </div>
+            </div>
           </div>
         </div>
-      </div>
-    </div>
-    <div class="row">
-      <div class="col-xl-12 col-md-12">
 
-        <style>
-          .stat-col {
-            padding: 20px 24px !important;
-          }
-          .stat-col:nth-child(odd) {
-            border-right: 1px solid #e2e8f0;
-          }
-          .stat-col:nth-child(1), .stat-col:nth-child(2) {
-            border-bottom: 1px solid #e2e8f0;
-          }
-        </style>
-        <div class="card" style="border-radius:16px; border:1.5px solid rgba(99, 102, 241, 0.2); box-shadow: 0 4px 15px -3px rgba(99, 102, 241, 0.05); margin-bottom: 24px; overflow: hidden;">
-          <div class="card-body" style="padding: 0;">
-            <div class="row m-0">
-              <!-- Overtime Request -->
-              <div class="col-6 stat-col">
-                <div style="font-size:10px; color:#64748b; font-weight:700; letter-spacing:0.5px; text-transform:uppercase; margin-bottom:8px;"><?= lang('Dashboard.xin_overtime_request'); ?></div>
-                <div style="display:flex; align-items:baseline; gap:6px;">
-                  <span style="font-size:28px; font-weight:800; color:#E53935; line-height:1;"><?= staff_overtime_request(); ?></span>
-                  <span style="font-size:12px; color:#EF5350; font-weight:600;"><?= lang('Dashboard.dashboard_requests'); ?></span>
-                </div>
-              </div>
-              <!-- Travel Request -->
-              <div class="col-6 stat-col">
-                <div style="font-size:10px; color:#64748b; font-weight:700; letter-spacing:0.5px; text-transform:uppercase; margin-bottom:8px;"><?= lang('Dashboard.dashboard_travel_request'); ?></div>
-                <div style="display:flex; align-items:baseline; gap:6px;">
-                  <span style="font-size:28px; font-weight:800; color:#1D4ED8; line-height:1;"><?= staff_travel_request(); ?></span>
-                  <span style="font-size:12px; color:#3B82F6; font-weight:600;"><?= lang('Dashboard.dashboard_requests'); ?></span>
-                </div>
-              </div>
-              <!-- My Awards -->
-              <div class="col-6 stat-col">
-                <div style="font-size:10px; color:#64748b; font-weight:700; letter-spacing:0.5px; text-transform:uppercase; margin-bottom:8px;"><?= lang('Dashboard.dashboard_my_awards'); ?></div>
-                <div style="display:flex; align-items:baseline; gap:6px;">
-                  <span style="font-size:28px; font-weight:800; color:#4f46e5; line-height:1;"><?= staff_awards(); ?></span>
-                  <span style="font-size:12px; color:#6366f1; font-weight:600;"><?= (staff_awards() > 1) ? lang('Dashboard.dashboard_awards') : lang('Dashboard.dashboard_award'); ?></span>
-                </div>
-              </div>
-              <!-- Total Assets -->
-              <div class="col-6 stat-col">
-                <div style="font-size:10px; color:#64748b; font-weight:700; letter-spacing:0.5px; text-transform:uppercase; margin-bottom:8px;"><?= lang('Dashboard.xin_total_assets'); ?></div>
-                <div style="display:flex; align-items:baseline; gap:6px;">
-                  <span style="font-size:28px; font-weight:800; color:#e11d48; line-height:1;"><?= staff_assets(); ?></span>
-                  <span style="font-size:13px; color:#fb7185; font-weight:600;"><?= (staff_assets() > 1) ? lang('Dashboard.dashboard_assets') : lang('Dashboard.dashboard_asset'); ?></span>
-                </div>
-              </div>
-            </div>
-          </div>
-        </div>
-        <div class="card" style="border-radius:16px; border:1.5px solid rgba(99, 102, 241, 0.25); box-shadow: 0 4px 15px -3px rgba(99, 102, 241, 0.05); margin-bottom: 24px;">
-          <div class="card-body" style="padding:20px;">
-            <div style="margin-bottom:16px;">
-              <span style="color:#475569;font-size:13px;font-weight:700;letter-spacing:0.5px;text-transform:uppercase;"><?= lang('Projects.xin_tasks_status'); ?></span>
-            </div>
-            <div class="row d-flex justify-content-center align-items-center">
-              <div class="col">
-                <div id="staff-task-status-chart"></div>
-              </div>
-            </div>
-          </div>
-        </div>
-        <div class="row">
-          <div class="col-xl-12 col-md-12">
-            <div class="card" style="border-radius:16px; border:1.5px solid rgba(245, 158, 11, 0.25); box-shadow: 0 4px 15px -3px rgba(245, 158, 11, 0.05); margin-bottom: 24px;">
-              <div class="card-body" style="padding:20px;">
-                <div style="margin-bottom:16px;">
-                  <span style="color:#475569;font-size:13px;font-weight:700;letter-spacing:0.5px;text-transform:uppercase;"><?= lang('Dashboard.left_ticket_priority'); ?></span>
-                </div>
-                <div class="row d-flex justify-content-center align-items-center">
-                  <div class="col">
-                    <div id="staff-ticket-priority-chart"></div>
-                  </div>
-                </div>
-              </div>
-            </div>
-          </div>
-        </div>
+        <h6 class="pt-badge badge-light-success mt-2"><?= ($idesignations != null) ? $idesignations['designation_name'] : "-"; ?></h6>
       </div>
     </div>
   </div>
-  <div class="col-xl-6 col-md-12">
+  <div class="col-xl-6 col-md-12 d-flex flex-column justify-content-between">
     <div class="row">
       <div class="col-sm-6">
         <?php
@@ -1000,34 +914,34 @@ $overall_indicator_count = ($is_courier_role ? 1 : 0) + count($dash_other_indica
               $wd_day = $diff->d;
           }
         ?>
-        <div class="card background-pattern-white" style="background:linear-gradient(135deg,#1a237e 0%,#283593 60%,#3949ab 100%); border-radius:16px; overflow:hidden; border:none; min-height:130px; height:calc(100% - 24px);">
-          <div class="card-body" style="padding:18px 20px; position:relative;">
+        <div class="card background-pattern-white" style="background:linear-gradient(135deg,#1a237e 0%,#283593 60%,#3949ab 100%); border-radius:16px; overflow:hidden; border:none; min-height:105px; height:calc(100% - 12px); margin-bottom:12px;">
+          <div class="card-body" style="padding:12px 16px; position:relative;">
             <div style="position:absolute;top:-18px;right:-18px;width:90px;height:90px;background:rgba(255,255,255,0.06);border-radius:50%;"></div>
             <div style="position:absolute;bottom:-30px;right:20px;width:70px;height:70px;background:rgba(255,255,255,0.04);border-radius:50%;"></div>
-            <div style="display:flex;align-items:center;gap:8px;margin-bottom:12px;">
-              <div style="background:rgba(255,255,255,0.15);border-radius:8px;padding:6px 8px;display:flex;align-items:center;">
-                <i class="fas fa-clock" style="color:#90caf9;font-size:14px;"></i>
+            <div style="display:flex;align-items:center;gap:8px;margin-bottom:8px;">
+              <div style="background:rgba(255,255,255,0.15);border-radius:8px;padding:4px 6px;display:flex;align-items:center;">
+                <i class="fas fa-clock" style="color:#90caf9;font-size:12px;"></i>
               </div>
-              <span style="color:rgba(255,255,255,0.75);font-size:12px;font-weight:600;letter-spacing:0.5px;"><?= strtoupper(lang('Dashboard.dashboard_working_duration')); ?></span>
+              <span style="color:rgba(255,255,255,0.75);font-size:11px;font-weight:600;letter-spacing:0.5px;"><?= strtoupper(lang('Dashboard.dashboard_working_duration')); ?></span>
             </div>
-            <div style="display:flex;gap:10px;align-items:flex-end;">
+            <div style="display:flex;gap:8px;align-items:flex-end;">
               <?php if ($wd_year > 0): ?>
               <div style="text-align:center;">
-                <div style="font-size:26px;font-weight:800;color:white;line-height:1;"><?= $wd_year ?></div>
-                <div style="font-size:10px;color:rgba(255,255,255,0.6);margin-top:2px;"><?= ($wd_year > 1) ? lang('Dashboard.dashboard_years') : lang('Dashboard.dashboard_year'); ?></div>
+                <div style="font-size:22px;font-weight:800;color:white;line-height:1;"><?= $wd_year ?></div>
+                <div style="font-size:9.5px;color:rgba(255,255,255,0.6);margin-top:2px;"><?= ($wd_year > 1) ? lang('Dashboard.dashboard_years') : lang('Dashboard.dashboard_year'); ?></div>
               </div>
-              <div style="color:rgba(255,255,255,0.3);font-size:20px;margin-bottom:4px;">·</div>
+              <div style="color:rgba(255,255,255,0.3);font-size:18px;margin-bottom:2px;">·</div>
               <?php endif; ?>
               <?php if ($wd_month > 0): ?>
               <div style="text-align:center;">
-                <div style="font-size:26px;font-weight:800;color:#90caf9;line-height:1;"><?= $wd_month ?></div>
-                <div style="font-size:10px;color:rgba(255,255,255,0.6);margin-top:2px;"><?= ($wd_month > 1) ? lang('Dashboard.dashboard_months') : lang('Dashboard.dashboard_month'); ?></div>
+                <div style="font-size:22px;font-weight:800;color:#90caf9;line-height:1;"><?= $wd_month ?></div>
+                <div style="font-size:9.5px;color:rgba(255,255,255,0.6);margin-top:2px;"><?= ($wd_month > 1) ? lang('Dashboard.dashboard_months') : lang('Dashboard.dashboard_month'); ?></div>
               </div>
-              <div style="color:rgba(255,255,255,0.3);font-size:20px;margin-bottom:4px;">·</div>
+              <div style="color:rgba(255,255,255,0.3);font-size:18px;margin-bottom:2px;">·</div>
               <?php endif; ?>
               <div style="text-align:center;">
-                <div style="font-size:26px;font-weight:800;color:#a5d6a7;line-height:1;"><?= $wd_day ?></div>
-                <div style="font-size:10px;color:rgba(255,255,255,0.6);margin-top:2px;"><?= ($wd_day > 1) ? lang('Dashboard.dashboard_days') : lang('Dashboard.dashboard_day'); ?></div>
+                <div style="font-size:22px;font-weight:800;color:#a5d6a7;line-height:1;"><?= $wd_day ?></div>
+                <div style="font-size:9.5px;color:rgba(255,255,255,0.6);margin-top:2px;"><?= ($wd_day > 1) ? lang('Dashboard.dashboard_days') : lang('Dashboard.dashboard_day'); ?></div>
               </div>
             </div>
           </div>
@@ -1053,33 +967,33 @@ $overall_indicator_count = ($is_courier_role ? 1 : 0) + count($dash_other_indica
               $overall_rating = ($total_val > 0) ? number_format($star_value / $total_val * 5, 1) : 0;
               for ($i = 1; $i <= 5; $i++) {
                   if (round($overall_rating - .49) >= $i)
-                      $overall_stars_html .= "<i class='fas fa-star' style='color:#fdd835;font-size:13px;'></i>";
+                      $overall_stars_html .= "<i class='fas fa-star' style='color:#fdd835;font-size:12px;'></i>";
                   elseif (round($overall_rating + .49) >= $i)
-                      $overall_stars_html .= "<i class='fas fa-star-half-alt' style='color:#fdd835;font-size:13px;'></i>";
+                      $overall_stars_html .= "<i class='fas fa-star-half-alt' style='color:#fdd835;font-size:12px;'></i>";
                   else
-                      $overall_stars_html .= "<i class='far fa-star' style='color:#fdd835;font-size:13px;'></i>";
+                      $overall_stars_html .= "<i class='far fa-star' style='color:#fdd835;font-size:12px;'></i>";
               }
           }
           $rating_color = $overall_rating >= 4 ? '#28a745' : ($overall_rating >= 2.5 ? '#fd7e14' : '#dc3545');
           $rating_label = $overall_rating >= 4 ? lang('Dashboard.dashboard_excellent') : ($overall_rating >= 3 ? lang('Dashboard.dashboard_good') : ($overall_rating >= 2 ? lang('Dashboard.dashboard_fair') : ($overall_rating > 0 ? lang('Dashboard.dashboard_poor') : 'N/A')));
         ?>
-        <div class="card" style="border-radius:16px; background:linear-gradient(135deg,#fff8e1 0%,#fffde7 100%); border:1.5px solid #fdd835; min-height:130px; height:calc(100% - 24px);">
-          <div class="card-body" style="padding:18px 20px;">
-            <div style="display:flex;align-items:center;gap:8px;margin-bottom:8px;">
-              <div style="background:#fdd83520;border-radius:8px;padding:6px 8px;">
-                <i class="fas fa-medal" style="color:#f9a825;font-size:14px;"></i>
+        <div class="card" style="border-radius:16px; background:linear-gradient(135deg,#fff8e1 0%,#fffde7 100%); border:1.5px solid #fdd835; min-height:105px; height:calc(100% - 12px); margin-bottom:12px;">
+          <div class="card-body" style="padding:12px 16px;">
+            <div style="display:flex;align-items:center;gap:8px;margin-bottom:6px;">
+              <div style="background:#fdd83520;border-radius:8px;padding:4px 6px;">
+                <i class="fas fa-medal" style="color:#f9a825;font-size:12px;"></i>
               </div>
-              <span style="color:#795548;font-size:12px;font-weight:600;letter-spacing:0.5px;"><?= strtoupper(lang('Dashboard.dashboard_overall_rating')); ?></span>
+              <span style="color:#795548;font-size:11px;font-weight:600;letter-spacing:0.5px;"><?= strtoupper(lang('Dashboard.dashboard_overall_rating')); ?></span>
             </div>
             <?php if ($overall_rating > 0): ?>
-              <div style="margin-bottom:4px;"><?= $overall_stars_html ?></div>
-              <div style="display:flex;align-items:baseline;gap:8px;">
-                <span style="font-size:28px;font-weight:800;color:<?= $rating_color ?>;"><?= $overall_rating ?></span>
-                <span style="font-size:12px;color:#888;">/ 5.0</span>
-                <span style="font-size:11px;font-weight:700;color:<?= $rating_color ?>;background:<?= $rating_color ?>18;padding:2px 8px;border-radius:99px;"><?= $rating_label ?></span>
+              <div style="margin-bottom:2px;"><?= $overall_stars_html ?></div>
+              <div style="display:flex;align-items:baseline;gap:6px;">
+                <span style="font-size:24px;font-weight:800;color:<?= $rating_color ?>;line-height:1;"><?= $overall_rating ?></span>
+                <span style="font-size:11px;color:#888;">/ 5.0</span>
+                <span style="font-size:10px;font-weight:700;color:<?= $rating_color ?>;background:<?= $rating_color ?>18;padding:1px 7px;border-radius:99px;"><?= $rating_label ?></span>
               </div>
             <?php else: ?>
-              <div style="color:#aaa;font-size:13px;margin-top:8px;"><i class="fas fa-info-circle"></i> <?= lang('Dashboard.dashboard_no_appraisal'); ?></div>
+              <div style="color:#aaa;font-size:12px;margin-top:6px;"><i class="fas fa-info-circle"></i> <?= lang('Dashboard.dashboard_no_appraisal'); ?></div>
             <?php endif; ?>
           </div>
         </div>
@@ -1124,13 +1038,13 @@ $overall_indicator_count = ($is_courier_role ? 1 : 0) + count($dash_other_indica
         }
       ?>
       <div class="col-sm-6">
-        <div class="card" style="border-radius:16px; background:linear-gradient(135deg, #f0fdf4 0%, #ffffff 100%); border:1.5px solid rgba(16, 185, 129, 0.3); min-height:130px; box-shadow: 0 4px 15px -3px rgba(16, 185, 129, 0.08); height:calc(100% - 24px);">
-          <div class="card-body" style="padding:16px 18px; display:flex; flex-direction:column; justify-content:space-between;">
+        <div class="card" style="border-radius:16px; background:linear-gradient(135deg, #f0fdf4 0%, #ffffff 100%); border:1.5px solid rgba(16, 185, 129, 0.3); min-height:105px; box-shadow: 0 4px 15px -3px rgba(16, 185, 129, 0.08); height:calc(100% - 12px); margin-bottom:12px;">
+          <div class="card-body" style="padding:12px 16px; display:flex; flex-direction:column; justify-content:space-between;">
             <div>
-              <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:8px;">
+              <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:6px;">
                 <div style="display:flex;align-items:center;gap:8px;">
-                  <div style="background:rgba(16, 185, 129, 0.15);border-radius:8px;padding:6px 8px;display:flex;align-items:center;justify-content:center;">
-                    <i class="fas fa-calendar-check" style="color:#10b981;font-size:14px;"></i>
+                  <div style="background:rgba(16, 185, 129, 0.15);border-radius:8px;padding:4px 6px;display:flex;align-items:center;justify-content:center;">
+                    <i class="fas fa-calendar-check" style="color:#10b981;font-size:12px;"></i>
                   </div>
                   <span style="color:#334155;font-size:11px;font-weight:700;letter-spacing:0.5px;text-transform:uppercase;">Sisa Cuti Saya</span>
                 </div>
@@ -1138,22 +1052,22 @@ $overall_indicator_count = ($is_courier_role ? 1 : 0) + count($dash_other_indica
                   Detail →
                 </a>
               </div>
-              <div style="display:flex;align-items:baseline;gap:6px;margin-top:2px;margin-bottom:8px;">
-                <span style="font-size:30px;font-weight:800;color:#047857;line-height:1;"><?= $total_sisa_cuti ?></span>
-                <span style="font-size:12px;color:#059669;font-weight:600;">/ <?= $total_kuota_cuti ?> Hari Sisa</span>
+              <div style="display:flex;align-items:baseline;gap:6px;margin-bottom:6px;">
+                <span style="font-size:26px;font-weight:800;color:#047857;line-height:1;"><?= $total_sisa_cuti ?></span>
+                <span style="font-size:11px;color:#059669;font-weight:600;">/ <?= $total_kuota_cuti ?> Hari Sisa</span>
               </div>
             </div>
             
             <?php if (!empty($leave_type_breakdown)): ?>
-            <div style="display:flex;flex-wrap:wrap;gap:4px;margin-top:4px;">
-              <?php foreach (array_slice($leave_type_breakdown, 0, 3) as $ltb): ?>
-                <span style="font-size:10px;font-weight:600;padding:2px 8px;border-radius:12px;<?= $ltb['style'] ?>">
+            <div style="display:flex;flex-wrap:wrap;gap:4px;">
+              <?php foreach (array_slice($leave_type_breakdown, 0, 2) as $ltb): ?>
+                <span style="font-size:9px;font-weight:600;padding:2px 7px;border-radius:12px;<?= $ltb['style'] ?>">
                   <?= esc($ltb['name']) ?>: <?= $ltb['rem'] ?> Hari
                 </span>
               <?php endforeach; ?>
-              <?php if (count($leave_type_breakdown) > 3): ?>
-                <span style="font-size:10px;font-weight:600;padding:2px 6px;border-radius:12px;background:#f1f5f9;color:#64748b;">
-                  +<?= count($leave_type_breakdown) - 3 ?> lainnya
+              <?php if (count($leave_type_breakdown) > 2): ?>
+                <span style="font-size:9px;font-weight:600;padding:2px 6px;border-radius:12px;background:#f1f5f9;color:#64748b;">
+                  +<?= count($leave_type_breakdown) - 2 ?> lainnya
                 </span>
               <?php endif; ?>
             </div>
@@ -1225,34 +1139,33 @@ $overall_indicator_count = ($is_courier_role ? 1 : 0) + count($dash_other_indica
           $show_missing   = array_slice($missing_labels, 0, 3);
           $extra_missing  = max(0, count($missing_labels) - 3);
         ?>
-        <div class="card" style="border-radius:16px;border:1.5px solid <?= $pc_color ?>44;min-height:130px; height:calc(100% - 24px);">
-          <div class="card-body" style="padding:14px 16px;">
-            <div style="display:flex;align-items:center;gap:8px;margin-bottom:8px;">
-              <div style="background:<?= $pc_color ?>18;border-radius:8px;padding:5px 7px;flex-shrink:0;">
-                <i class="fas fa-id-card" style="color:<?= $pc_color ?>;font-size:13px;"></i>
+        <div class="card" style="border-radius:16px;border:1.5px solid <?= $pc_color ?>44;min-height:105px; height:calc(100% - 12px); margin-bottom:12px;">
+          <div class="card-body" style="padding:12px 16px;">
+            <div style="display:flex;align-items:center;gap:8px;margin-bottom:6px;">
+              <div style="background:<?= $pc_color ?>18;border-radius:8px;padding:4px 6px;flex-shrink:0;">
+                <i class="fas fa-id-card" style="color:<?= $pc_color ?>;font-size:12px;"></i>
               </div>
               <span style="font-size:11px;font-weight:700;color:#64748b;letter-spacing:0.5px;flex:1;"><?= strtoupper(lang('Dashboard.dashboard_profile_completeness')); ?></span>
-              <span style="font-weight:800;font-size:16px;color:<?= $pc_color ?>;"><?= $pc_pct ?>%</span>
+              <span style="font-weight:800;font-size:15px;color:<?= $pc_color ?>;"><?= $pc_pct ?>%</span>
             </div>
-            <div style="background:#e9ecef;border-radius:99px;height:8px;overflow:hidden;margin-bottom:8px;">
+            <div style="background:#e9ecef;border-radius:99px;height:6px;overflow:hidden;margin-bottom:6px;">
               <div style="width:<?= $pc_pct ?>%;background:<?= $pc_color ?>;height:100%;border-radius:99px;"></div>
             </div>
-            <div style="display:flex;align-items:center;gap:6px;margin-bottom:5px;">
-              <span style="font-size:11px;color:#555;"><?= $filled_fields ?>/<?= $total_fields ?> <?= lang('Dashboard.dashboard_field_filled'); ?></span>
-              <span style="margin-left:auto;font-size:10px;font-weight:700;color:<?= $pc_color ?>;background:<?= $pc_bg ?>;padding:2px 8px;border-radius:99px;"><?= $pc_label ?></span>
+            <div style="display:flex;align-items:center;gap:6px;margin-bottom:4px;">
+              <span style="font-size:10.5px;color:#555;"><?= $filled_fields ?>/<?= $total_fields ?> <?= lang('Dashboard.dashboard_field_filled'); ?></span>
+              <span style="margin-left:auto;font-size:9.5px;font-weight:700;color:<?= $pc_color ?>;background:<?= $pc_bg ?>;padding:1px 7px;border-radius:99px;"><?= $pc_label ?></span>
             </div>
             <?php if (!empty($show_missing)): ?>
-            <div style="font-size:9.5px;color:#94a3b8;line-height:1.5;">
+            <div style="font-size:9px;color:#94a3b8;line-height:1.4;">
               <i class="fas fa-exclamation-circle" style="color:#f59e0b;"></i>
               <?= lang('Dashboard.dashboard_not_yet'); ?>: <?= implode(', ', $show_missing) ?><?= $extra_missing > 0 ? ' +' . $extra_missing . ' ' . lang('Dashboard.dashboard_left') : '' ?>
             </div>
             <?php else: ?>
-            <div style="font-size:9.5px;color:#16a34a;"><i class="fas fa-check-circle"></i> <?= lang('Dashboard.dashboard_all_fields_filled'); ?></div>
+            <div style="font-size:9px;color:#16a34a;"><i class="fas fa-check-circle"></i> <?= lang('Dashboard.dashboard_all_fields_filled'); ?></div>
             <?php endif; ?>
           </div>
         </div>
       </div>
-
 
     </div>
 
@@ -1274,17 +1187,17 @@ $overall_indicator_count = ($is_courier_role ? 1 : 0) + count($dash_other_indica
       $wl_color = $wl_pct >= 100 ? '#28a745' : ($wl_pct >= 60 ? '#fd7e14' : '#dc3545');
     ?>
     <div class="card" style="border-radius:16px; border:1.5px solid <?= $wl_color ?>44; box-shadow: 0 4px 15px -3px rgba(0,0,0,0.02); margin-bottom:24px;">
-      <div class="card-body" style="padding:18px 20px;">
-        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px;">
-          <h6 style="margin:0; font-weight:700;">
+      <div class="card-body" style="padding:14px 18px;">
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
+          <h6 style="margin:0; font-weight:700; font-size:13px;">
             <i class="fas fa-clipboard-list mr-2" style="color: <?= $wl_color ?>;"></i><?= lang('Dashboard.dashboard_worklog_month'); ?> <?= date('M Y') ?>
           </h6>
-          <span style="font-weight:800; font-size:18px; color:<?= $wl_color ?>;"><?= $wl_pct ?>%</span>
+          <span style="font-weight:800; font-size:16px; color:<?= $wl_color ?>;"><?= $wl_pct ?>%</span>
         </div>
-        <div style="background:#e9ecef; border-radius:99px; height:10px; overflow:hidden; margin-bottom:12px;">
+        <div style="background:#e9ecef; border-radius:99px; height:8px; overflow:hidden; margin-bottom:8px;">
           <div style="width:<?= $wl_pct ?>%; background:<?= $wl_color ?>; height:100%; border-radius:99px; transition:width 0.5s;"></div>
         </div>
-        <div style="display:flex; justify-content:space-between; font-size:12px; color:#64748b;">
+        <div style="display:flex; justify-content:space-between; font-size:11.5px; color:#64748b;">
           <span><i class="fas fa-check-circle mr-1" style="color: #10b981;"></i> <?= lang('Dashboard.dashboard_done'); ?>: <strong style="color:#1e293b;"><?= $wl_done ?></strong></span>
           <span><i class="fas fa-bullseye mr-1" style="color: #3b82f6;"></i> <?= lang('Dashboard.dashboard_target'); ?>: <strong style="color:#1e293b;"><?= $wl_target > 0 ? $wl_target : '—' ?></strong></span>
           <span style="color:<?= $wl_color ?>; font-weight:600;">
@@ -1299,24 +1212,108 @@ $overall_indicator_count = ($is_courier_role ? 1 : 0) + count($dash_other_indica
         </div>
 
         <!-- Divider -->
-        <hr style="border-top: 1px solid #e2e8f0; margin: 16px 0 12px 0;">
+        <hr style="border-top: 1px solid #e2e8f0; margin: 10px 0 8px 0;">
         
         <!-- Todo List Status -->
         <div style="display:flex; justify-content:space-between; align-items:center;">
-          <a href="<?= site_url('erp/todo'); ?>" style="text-decoration:none; display:flex; align-items:center; gap:8px; color:#64748b; font-size:12.5px; transition: color 0.2s;" onmouseover="this.querySelector('.todo-title-text').style.color='#7c3aed'; this.querySelector('.todo-icon').style.transform='scale(1.15)';" onmouseout="this.querySelector('.todo-title-text').style.color='#64748b'; this.querySelector('.todo-icon').style.transform='scale(1)';">
-            <div class="todo-icon" style="background:rgba(139, 92, 246, 0.12); border-radius:8px; padding:6px 8px; display:flex; align-items:center; justify-content:center; transition: transform 0.2s;">
-              <i class="fas fa-clipboard-list" style="color:#8b5cf6; font-size:13px;"></i>
+          <a href="<?= site_url('erp/todo'); ?>" style="text-decoration:none; display:flex; align-items:center; gap:8px; color:#64748b; font-size:12px; transition: color 0.2s;" onmouseover="this.querySelector('.todo-title-text').style.color='#7c3aed'; this.querySelector('.todo-icon').style.transform='scale(1.1)';" onmouseout="this.querySelector('.todo-title-text').style.color='#64748b'; this.querySelector('.todo-icon').style.transform='scale(1)';">
+            <div class="todo-icon" style="background:rgba(139, 92, 246, 0.12); border-radius:6px; padding:4px 6px; display:flex; align-items:center; justify-content:center; transition: transform 0.2s;">
+              <i class="fas fa-clipboard-list" style="color:#8b5cf6; font-size:12px;"></i>
             </div>
             <span class="todo-title-text" style="font-weight:600; color:#64748b; transition: color 0.2s;"><?= lang('Main.xin_todo_ist'); ?>: <strong style="color:#1e293b;"><?= $pending_todos ?> <?= lang('Main.xin_pending'); ?></strong></span>
           </a>
           <a href="<?= site_url('erp/todo'); ?>" style="text-decoration:none;">
-            <span style="font-size:11px; font-weight:700; color:#8b5cf6; background:rgba(139, 92, 246, 0.08); padding:4px 12px; border-radius:99px; transition: all 0.2s; display:inline-block;" onmouseover="this.style.background='rgba(139, 92, 246, 0.18)'; this.style.color='#7c3aed'; this.style.transform='translateX(2px)';" onmouseout="this.style.background='rgba(139, 92, 246, 0.08)'; this.style.color='#8b5cf6'; this.style.transform='translateX(0)';">
+            <span style="font-size:10.5px; font-weight:700; color:#8b5cf6; background:rgba(139, 92, 246, 0.08); padding:3px 10px; border-radius:99px; transition: all 0.2s; display:inline-block;" onmouseover="this.style.background='rgba(139, 92, 246, 0.18)'; this.style.color='#7c3aed'; this.style.transform='translateX(2px)';" onmouseout="this.style.background='rgba(139, 92, 246, 0.08)'; this.style.color='#8b5cf6'; this.style.transform='translateX(0)';">
               <?= lang('Main.xin_view_all'); ?> →
             </span>
           </a>
         </div>
       </div>
     </div>
+  </div>
+</div>
+
+<div class="row">
+  <div class="col-xl-6 col-md-12">
+    <style>
+      .stat-col {
+        padding: 20px 24px !important;
+      }
+      .stat-col:nth-child(odd) {
+        border-right: 1px solid #e2e8f0;
+      }
+      .stat-col:nth-child(1), .stat-col:nth-child(2) {
+        border-bottom: 1px solid #e2e8f0;
+      }
+    </style>
+    <div class="card" style="border-radius:16px; border:1.5px solid rgba(99, 102, 241, 0.2); box-shadow: 0 4px 15px -3px rgba(99, 102, 241, 0.05); margin-bottom: 24px; overflow: hidden;">
+      <div class="card-body" style="padding: 0;">
+        <div class="row m-0">
+          <!-- Overtime Request -->
+          <div class="col-6 stat-col">
+            <div style="font-size:10px; color:#64748b; font-weight:700; letter-spacing:0.5px; text-transform:uppercase; margin-bottom:8px;"><?= lang('Dashboard.xin_overtime_request'); ?></div>
+            <div style="display:flex; align-items:baseline; gap:6px;">
+              <span style="font-size:28px; font-weight:800; color:#E53935; line-height:1;"><?= staff_overtime_request(); ?></span>
+              <span style="font-size:12px; color:#EF5350; font-weight:600;"><?= lang('Dashboard.dashboard_requests'); ?></span>
+            </div>
+          </div>
+          <!-- Travel Request -->
+          <div class="col-6 stat-col">
+            <div style="font-size:10px; color:#64748b; font-weight:700; letter-spacing:0.5px; text-transform:uppercase; margin-bottom:8px;"><?= lang('Dashboard.dashboard_travel_request'); ?></div>
+            <div style="display:flex; align-items:baseline; gap:6px;">
+              <span style="font-size:28px; font-weight:800; color:#1D4ED8; line-height:1;"><?= staff_travel_request(); ?></span>
+              <span style="font-size:12px; color:#3B82F6; font-weight:600;"><?= lang('Dashboard.dashboard_requests'); ?></span>
+            </div>
+          </div>
+          <!-- My Awards -->
+          <div class="col-6 stat-col">
+            <div style="font-size:10px; color:#64748b; font-weight:700; letter-spacing:0.5px; text-transform:uppercase; margin-bottom:8px;"><?= lang('Dashboard.dashboard_my_awards'); ?></div>
+            <div style="display:flex; align-items:baseline; gap:6px;">
+              <span style="font-size:28px; font-weight:800; color:#4f46e5; line-height:1;"><?= staff_awards(); ?></span>
+              <span style="font-size:12px; color:#6366f1; font-weight:600;"><?= (staff_awards() > 1) ? lang('Dashboard.dashboard_awards') : lang('Dashboard.dashboard_award'); ?></span>
+            </div>
+          </div>
+          <!-- Total Assets -->
+          <div class="col-6 stat-col">
+            <div style="font-size:10px; color:#64748b; font-weight:700; letter-spacing:0.5px; text-transform:uppercase; margin-bottom:8px;"><?= lang('Dashboard.xin_total_assets'); ?></div>
+            <div style="display:flex; align-items:baseline; gap:6px;">
+              <span style="font-size:28px; font-weight:800; color:#e11d48; line-height:1;"><?= staff_assets(); ?></span>
+              <span style="font-size:13px; color:#fb7185; font-weight:600;"><?= (staff_assets() > 1) ? lang('Dashboard.dashboard_assets') : lang('Dashboard.dashboard_asset'); ?></span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="card" style="border-radius:16px; border:1.5px solid rgba(99, 102, 241, 0.25); box-shadow: 0 4px 15px -3px rgba(99, 102, 241, 0.05); margin-bottom: 24px;">
+      <div class="card-body" style="padding:20px;">
+        <div style="margin-bottom:16px;">
+          <span style="color:#475569;font-size:13px;font-weight:700;letter-spacing:0.5px;text-transform:uppercase;"><?= lang('Projects.xin_tasks_status'); ?></span>
+        </div>
+        <div class="row d-flex justify-content-center align-items-center">
+          <div class="col">
+            <div id="staff-task-status-chart"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="row">
+      <div class="col-xl-12 col-md-12">
+        <div class="card" style="border-radius:16px; border:1.5px solid rgba(245, 158, 11, 0.25); box-shadow: 0 4px 15px -3px rgba(245, 158, 11, 0.05); margin-bottom: 24px;">
+          <div class="card-body" style="padding:20px;">
+            <div style="margin-bottom:16px;">
+              <span style="color:#475569;font-size:13px;font-weight:700;letter-spacing:0.5px;text-transform:uppercase;"><?= lang('Dashboard.left_ticket_priority'); ?></span>
+            </div>
+            <div class="row d-flex justify-content-center align-items-center">
+              <div class="col">
+                <div id="staff-ticket-priority-chart"></div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+  <div class="col-xl-6 col-md-12">
     <div class="card" style="border-radius:16px; border:1.5px solid rgba(16, 185, 129, 0.25); box-shadow: 0 4px 15px -3px rgba(16, 185, 129, 0.05); margin-bottom: 24px;">
       <div class="card-body" style="padding:20px;">
         <div style="margin-bottom:16px; display:flex; align-items:center; justify-content:space-between;">
