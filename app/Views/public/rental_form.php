@@ -1746,8 +1746,9 @@ function selectLaptop(el, id, code, name) {
   const sll = document.getElementById('summary-laptop-line');
   if (sll) sll.style.display = 'flex'; // flex for sidebar sum-row
 
-  if (durationDays > 0) calcDuration();
-  updateSummary();
+  // Selalu re-fetch harga setelah laptop dipilih (agar price_group benar)
+  if (durationDays > 0) fetchPriceByDuration();
+  else updateSummary();
 }
 
 function goToStep(step) {
@@ -2056,6 +2057,31 @@ function changeDuration(delta) {
   calcDuration();
 }
 
+function fetchPriceByDuration() {
+  const days = durationDays || parseInt(document.getElementById('duration_input')?.value) || 0;
+  // Gunakan selectedLaptopCode jika tersedia & non-empty, fallback ke selectedLaptopId
+  const laptopCode = (selectedLaptopCode && selectedLaptopCode !== '') ? selectedLaptopCode
+                   : (selectedLaptopId && selectedLaptopId !== '') ? selectedLaptopId
+                   : '';
+  if (days <= 0 || !laptopCode) return;
+
+  fetch(`<?= site_url('rental-public/getPriceByDuration') ?>?days=${days}&kode_laptop=${encodeURIComponent(laptopCode)}`)
+    .then(res => res.json())
+    .then(data => {
+      if (data.status === 'success') {
+        dailyPrice = parseInt(data.price_per_unit) || 0;
+      } else {
+        dailyPrice = 0;
+      }
+      updatePriceDisplays();
+      updateSummary();
+    })
+    .catch(() => {
+      dailyPrice = 0;
+      updatePriceDisplays();
+    });
+}
+
 function calcDuration() {
   const start = document.getElementById('start_date').value;
   const days  = parseInt(document.getElementById('duration_input').value) || 0;
@@ -2075,23 +2101,9 @@ function calcDuration() {
   document.getElementById('end-date-display').textContent = endD.toLocaleDateString('id-ID', opts);
 
   durationDays = days;
-  
-  // Fetch price from server via public getPriceByDuration
-  const laptopCode = typeof selectedLaptopCode !== 'undefined' ? selectedLaptopCode : selectedLaptopId;
-  fetch(`<?= site_url('rental-public/getPriceByDuration') ?>?days=${days}&kode_laptop=${encodeURIComponent(laptopCode)}`)
-    .then(res => res.json())
-    .then(data => {
-      if (data.status === 'success') {
-        dailyPrice = parseInt(data.price_per_unit) || 0;
-      } else {
-        dailyPrice = 0;
-      }
-      updatePriceDisplays();
-    })
-    .catch(() => {
-      dailyPrice = 0;
-      updatePriceDisplays();
-    });
+
+  // Fetch price — delegate ke fetchPriceByDuration agar bisa di-reuse
+  fetchPriceByDuration();
 }
 
 let currentScheme = 'deposit_2dok';
