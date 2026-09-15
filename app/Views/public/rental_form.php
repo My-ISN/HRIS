@@ -1560,14 +1560,15 @@ input, select, textarea { border-radius: 8px !important; }
 
       <!-- Syarat & Ketentuan -->
       <label style="display: flex; align-items: flex-start; gap: 10px; margin: 16px 4px; font-size: 12px; color: var(--muted); cursor: pointer; line-height: 1.45;">
-        <input type="checkbox" id="agree_terms" checked style="width: 18px; height: 18px; accent-color: var(--primary); margin-top: 1px; flex-shrink: 0;">
-        <span>Saya menyatakan data pemesanan di atas telah benar dan menyetujui seluruh syarat & ketentuan sewa laptop Istana Komputer.</span>
+        <input type="checkbox" id="agree_terms" style="width: 18px; height: 18px; accent-color: var(--primary); margin-top: 1px; flex-shrink: 0; cursor: pointer;">
+        <span>Saya menyatakan data pemesanan di atas telah benar dan menyetujui seluruh syarat &amp; ketentuan sewa laptop Istana Komputer.</span>
       </label>
 
       <!-- Wizard Nav Step 4 -->
       <div class="wizard-nav">
         <button type="button" class="btn-prev" onclick="goToStep(3)">Ubah Data Diri &amp; Jaminan</button>
-        <button type="button" class="btn-submit-order" id="btn-submit-final" onclick="submitForm()">
+        <button type="button" class="btn-submit-order" id="btn-submit-final" onclick="submitForm()" disabled
+          style="opacity:0.45;cursor:not-allowed;background:#aaa;">
           <span>🚀</span> Kirim Pesanan Sekarang
         </button>
       </div>
@@ -2872,6 +2873,24 @@ window.addEventListener('DOMContentLoaded', () => {
   if (rName) {
     rName.addEventListener('input', updateSummary);
     rName.addEventListener('change', updateSummary);
+  }
+  // Checkbox agree_terms → toggle button submit
+  const agreeChk = document.getElementById('agree_terms');
+  const submitBtn = document.getElementById('btn-submit-final');
+  if (agreeChk && submitBtn) {
+    agreeChk.addEventListener('change', function() {
+      if (this.checked) {
+        submitBtn.disabled = false;
+        submitBtn.style.opacity = '1';
+        submitBtn.style.cursor = 'pointer';
+        submitBtn.style.background = '';
+      } else {
+        submitBtn.disabled = true;
+        submitBtn.style.opacity = '0.45';
+        submitBtn.style.cursor = 'not-allowed';
+        submitBtn.style.background = '#aaa';
+      }
+    });
   }
   // Initialize wizard to step 1
   goToStep(1);
