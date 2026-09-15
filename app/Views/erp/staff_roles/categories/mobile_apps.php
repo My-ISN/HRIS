@@ -728,4 +728,39 @@ $p = $role_class_prefix ?? 'role-checkbox';
 						},
 					]
 				},
+				// Mobile Apps -> Notes
+				{
+					id: "m_notes_0",
+					class: "<?= $p ?> custom-control-input input-light-primary",
+					text: "Notes",
+					value: "mobile_notes_enable", check: "<?= get_role_check("mobile_notes_enable", $role_resources_ids) ?>",
+					
+					items: [
+						{
+							id: "m_notes_1",
+							class: "<?= $p ?> custom-control-input input-light-primary",
+							text: "<?= lang('Main.xin_role_enable'); ?>",
+							value: "mobile_notes_enable", check: "<?= get_role_check("mobile_notes_enable", $role_resources_ids) ?>",
+						},
+						{
+							id: "m_notes_2",
+							class: "<?= $p ?> custom-control-input input-light-primary",
+							text: "<?= lang('Main.xin_view'); ?>",
+							value: "mobile_notes_view", check: "<?= get_role_check("mobile_notes_view", $role_resources_ids) ?>",
+						},
+						{
+							id: "m_notes_3",
+							class: "<?= $p ?> custom-control-input input-light-primary",
+							text: "<?= lang('Main.xin_add'); ?>",
+							value: "mobile_notes_add", check: "<?= get_role_check("mobile_notes_add", $role_resources_ids) ?>",
+						},
+						{
+							id: "m_notes_4",
+							class: "<?= $p ?> custom-control-input input-light-primary",
+							text: "<?= lang('Main.xin_delete'); ?>",
+							value: "mobile_notes_delete", check: "<?= get_role_check("mobile_notes_delete", $role_resources_ids) ?>",
+						},
+					]
+				},
+
 

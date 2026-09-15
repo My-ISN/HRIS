@@ -2336,4 +2336,12 @@ $p = $role_class_prefix ?? 'role-checkbox';
 							value: "bug5", check: "<?= get_role_check("bug5", $role_resources_ids) ?>",
 						}
 					]
+				},
+				// Notes
+				{
+					id: "",
+					class: "<?= $p ?> custom-control-input input-light-primary",
+					text: "Notes",
+					value: "notes", check: "<?= get_role_check("notes", $role_resources_ids) ?>",
 				}
+

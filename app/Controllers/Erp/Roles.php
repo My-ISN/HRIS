@@ -108,6 +108,13 @@ class Roles extends BaseController
 					if (in_array('kurir1', $resources) && !in_array('hr_kurir', $resources)) {
 						$resources[] = 'hr_kurir';
 					}
+					// Mobile Notes auto-sync
+					if (in_array('mobile_notes_enable', $resources) && !in_array('mobile_notes_view', $resources)) {
+						$resources[] = 'mobile_notes_view';
+					}
+					if (in_array('mobile_notes_view', $resources) && !in_array('mobile_notes_enable', $resources)) {
+						$resources[] = 'mobile_notes_enable';
+					}
 					$role_resources = implode(',', $resources);
 				}
 
@@ -211,6 +218,13 @@ class Roles extends BaseController
 					}
 					if (in_array('kurir1', $resources) && !in_array('hr_kurir', $resources)) {
 						$resources[] = 'hr_kurir';
+					}
+					// Mobile Notes auto-sync
+					if (in_array('mobile_notes_enable', $resources) && !in_array('mobile_notes_view', $resources)) {
+						$resources[] = 'mobile_notes_view';
+					}
+					if (in_array('mobile_notes_view', $resources) && !in_array('mobile_notes_enable', $resources)) {
+						$resources[] = 'mobile_notes_enable';
 					}
 					$role_resources = implode(',', $resources);
 				}
@@ -442,6 +456,11 @@ class Roles extends BaseController
 			'quicksend_manage'     => 'QuickSend: Kelola Kontak',
 			'hr_kurir'             => 'Laporan Kurir',
 			'kurir1'               => 'Laporan Kurir: Enable',
+			'notes'                => 'Notes',
+			'mobile_notes_enable'  => 'Mobile: Notes (Enable)',
+			'mobile_notes_view'    => 'Mobile: Notes (View)',
+			'mobile_notes_add'     => 'Mobile: Notes (Add)',
+			'mobile_notes_delete'  => 'Mobile: Notes (Delete)',
 		];
 
 		$data = [];

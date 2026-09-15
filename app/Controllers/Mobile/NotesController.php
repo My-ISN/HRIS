@@ -22,6 +22,10 @@ class NotesController extends BaseMobileController
             return $this->respond(['status' => false, 'message' => 'user_id wajib diisi'], 400);
         }
 
+        if (!$this->check_mobile_resource($user_id, 'mobile_notes_view') && !$this->check_mobile_resource($user_id, 'mobile_notes_enable') && !$this->check_mobile_resource($user_id, 'notes')) {
+            return $this->respond(['status' => false, 'message' => 'Anda tidak memiliki hak akses untuk membuka Notes'], 403);
+        }
+
         try {
             $db = \Config\Database::connect();
 
@@ -101,6 +105,10 @@ class NotesController extends BaseMobileController
         if (!$user_id) {
             return $this->respond(['status' => false, 'message' => 'user_id wajib diisi'], 400);
         }
+
+        if (!$this->check_mobile_resource($user_id, 'mobile_notes_add') && !$this->check_mobile_resource($user_id, 'mobile_notes_enable') && !$this->check_mobile_resource($user_id, 'notes')) {
+            return $this->respond(['status' => false, 'message' => 'Anda tidak memiliki hak akses untuk menambah atau mengubah catatan'], 403);
+        }
         if (empty($text)) {
             return $this->respond(['status' => false, 'message' => 'Isi catatan tidak boleh kosong'], 400);
         }
@@ -163,6 +171,10 @@ class NotesController extends BaseMobileController
             return $this->respond(['status' => false, 'message' => 'user_id dan note_id wajib diisi'], 400);
         }
 
+        if (!$this->check_mobile_resource($user_id, 'mobile_notes_delete') && !$this->check_mobile_resource($user_id, 'mobile_notes_enable') && !$this->check_mobile_resource($user_id, 'notes')) {
+            return $this->respond(['status' => false, 'message' => 'Anda tidak memiliki hak akses untuk menghapus catatan'], 403);
+        }
+
         try {
             $db = \Config\Database::connect();
             $note = $db->table('ci_notes')->where('note_id', $note_id)->get()->getRowArray();
@@ -207,6 +219,10 @@ class NotesController extends BaseMobileController
 
         if (!$user_id || !$note_id) {
             return $this->respond(['status' => false, 'message' => 'user_id dan note_id wajib diisi'], 400);
+        }
+
+        if (!$this->check_mobile_resource($user_id, 'mobile_notes_view') && !$this->check_mobile_resource($user_id, 'mobile_notes_enable') && !$this->check_mobile_resource($user_id, 'notes')) {
+            return $this->respond(['status' => false, 'message' => 'Anda tidak memiliki hak akses'], 403);
         }
 
         try {
