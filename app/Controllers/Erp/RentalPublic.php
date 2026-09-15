@@ -48,6 +48,14 @@ class RentalPublic extends BaseController
                 : [];
         } catch (\Throwable $e) { $data['laptops'] = []; }
 
+        // Pass mas_harga untuk client-side price lookup (update instan tanpa fetch)
+        try {
+            $rawHarga = $db->tableExists('mas_harga')
+                ? $db->table('mas_harga')->get()->getResultArray()
+                : [];
+        } catch (\Throwable $e) { $rawHarga = []; }
+        $data['harga_table'] = $rawHarga;
+
         try {
             $data['accessories'] = $db->tableExists('ci_rental_accessories')
                 ? $db->table('ci_rental_accessories')

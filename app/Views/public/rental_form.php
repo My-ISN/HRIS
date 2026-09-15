@@ -970,7 +970,7 @@ input, select, textarea { border-radius: 8px !important; }
             $proc  = esc($lp['procesor'] ?? $lp['processor'] ?? '');
             $hdd   = !empty($lp['hardisk']) ? esc($lp['hardisk']) : '';
           ?>
-          <div class="laptop-card" onclick="selectLaptop(this, '<?= $lp['id'] ?>', '<?= $kode ?>', '<?= addslashes($nama) ?>')">
+          <div class="laptop-card" data-price-group="<?= esc($lp['price_group'] ?? '') ?>" onclick="selectLaptop(this, '<?= $lp['id'] ?>', '<?= $kode ?>', '<?= addslashes($nama) ?>', '<?= esc($lp['price_group'] ?? '') ?>')">
             <div class="laptop-check">✓</div>
             <div class="laptop-img-wrap">
               <?php if ($imgUrl): ?>
@@ -1710,12 +1710,42 @@ let selectedLaptopId = '';
 let selectedLaptopCode = '';
 let selectedLaptopName = '';
 let selectedLaptopImg = '';
+let selectedLaptopPriceGroup = '';
 let shippingCost = 0;
 let dailyPrice = 0;
 let durationDays = 0;
 
 // Price ranges dari PHP
 const priceRanges = <?= json_encode($price_ranges ?? []) ?>;
+// Tabel harga dari mas_harga (untuk lookup client-side tanpa fetch async)
+const hargaTable = <?= json_encode($harga_table ?? []) ?>;
+
+/**
+ * Lookup harga per hari berdasarkan price_group laptop + jumlah hari.
+ * Sama persis logika dengan RentalPublic::getPriceByDuration.
+ */
+function lookupPrice(priceGroup, days) {
+  if (!hargaTable.length) return 0;
+  // Filter by group
+  const rows = priceGroup ? hargaTable.filter(r => r.nama_group === priceGroup) : hargaTable;
+  // Primary: cari range yang cocok (nama_harga <= days && nama_harga2 >= days)
+  const matched = rows.filter(r => {
+    const min = parseInt(r.nama_harga) || 0;
+    const max = r.nama_harga2 ? parseInt(r.nama_harga2) : 9999;
+    return days >= min && days <= max;
+  });
+  if (matched.length > 0) {
+    // Ambil yang paling tinggi nama_harga (paling spesifik)
+    matched.sort((a, b) => parseInt(b.nama_harga) - parseInt(a.nama_harga));
+    return parseInt(matched[0].harga) || 0;
+  }
+  // Fallback: ambil row dengan nama_harga terbesar dari group
+  const sorted = [...rows].sort((a, b) => parseInt(b.nama_harga) - parseInt(a.nama_harga));
+  if (sorted.length > 0 && parseInt(sorted[0].harga) > 0) return parseInt(sorted[0].harga);
+  // Fallback global
+  const global = [...hargaTable].sort((a, b) => parseInt(b.nama_harga) - parseInt(a.nama_harga));
+  return global.length > 0 ? (parseInt(global[0].harga) || 0) : 0;
+}
 
 function getPricePerDay(days) {
   for (let r of priceRanges) {
@@ -1730,12 +1760,13 @@ function formatRp(n) {
   return 'Rp ' + parseInt(n || 0).toLocaleString('id-ID');
 }
 
-function selectLaptop(el, id, code, name) {
+function selectLaptop(el, id, code, name, priceGroup) {
   document.querySelectorAll('.laptop-card').forEach(c => c.classList.remove('selected'));
   el.classList.add('selected');
   selectedLaptopId = id;
   selectedLaptopCode = code || id;
   selectedLaptopName = name;
+  selectedLaptopPriceGroup = priceGroup || el.dataset.priceGroup || '';
   const imgTag = el.querySelector('img');
   selectedLaptopImg = imgTag ? imgTag.src : '';
 
@@ -1744,11 +1775,22 @@ function selectLaptop(el, id, code, name) {
   const sln = document.getElementById('summary-laptop-name');
   if (sln) sln.textContent = name;
   const sll = document.getElementById('summary-laptop-line');
-  if (sll) sll.style.display = 'flex'; // flex for sidebar sum-row
+  if (sll) sll.style.display = 'flex';
 
-  // Selalu re-fetch harga setelah laptop dipilih (agar price_group benar)
-  if (durationDays > 0) fetchPriceByDuration();
-  else updateSummary();
+  // Lookup harga INSTAN jika durasi sudah diset
+  if (durationDays > 0) {
+    const p = lookupPrice(selectedLaptopPriceGroup, durationDays);
+    if (p > 0) {
+      dailyPrice = p;
+      updatePriceDisplays();
+      updateSummary();
+      return;
+    }
+    // Fallback async fetch
+    fetchPriceByDuration();
+  } else {
+    updateSummary();
+  }
 }
 
 function goToStep(step) {
@@ -2116,7 +2158,17 @@ function calcDuration() {
 
   durationDays = days;
 
-  // Fetch price — delegate ke fetchPriceByDuration agar bisa di-reuse
+  // Lookup harga client-side (instan) lalu update display
+  if (selectedLaptopPriceGroup !== undefined && durationDays > 0) {
+    const p = lookupPrice(selectedLaptopPriceGroup, durationDays);
+    if (p > 0) {
+      dailyPrice = p;
+      updatePriceDisplays();
+      updateSummary();
+      return;
+    }
+  }
+  // Fallback ke server jika data tidak cukup
   fetchPriceByDuration();
 }
 
@@ -2178,21 +2230,29 @@ function selectJaminanScheme(scheme) {
   updatePriceDisplays();
 }
 
+function setElSafe(id, val) {
+  const el = document.getElementById(id);
+  if (el) el.textContent = val;
+}
+
 function updatePriceDisplays() {
   const subtotal  = dailyPrice * durationDays;
   const accTotal  = getAccessoriesTotal();
   const adminFee  = <?= (int)$admin_fee ?>;
   const deposit   = currentDeposit;
   const total     = subtotal + shippingCost + accTotal + adminFee + deposit;
-  document.getElementById('total_price').value = total;
-  document.getElementById('rental_price').value = subtotal; // harga sewa murni, tanpa deposit & ongkir
+  const totalEl = document.getElementById('total_price');
+  if (totalEl) totalEl.value = total;
+  const rentalEl = document.getElementById('rental_price');
+  if (rentalEl) rentalEl.value = subtotal;
 
   const pc = document.getElementById('price-display');
-  pc.style.display = 'block';
-  if (document.getElementById('price-subtotal')) document.getElementById('price-subtotal').textContent = formatRp(subtotal);
-  document.getElementById('price-per-day').textContent = formatRp(dailyPrice) + '/hari';
-  document.getElementById('price-days').textContent    = durationDays + ' hari';
-  document.getElementById('price-total').textContent   = formatRp(total);
+  if (pc) pc.style.display = 'block';
+  setElSafe('price-subtotal',  formatRp(subtotal));
+  setElSafe('price-per-day',   dailyPrice > 0 ? (formatRp(dailyPrice) + '/hari') : '—');
+  setElSafe('price-days',      durationDays + ' hari');
+  setElSafe('price-days-label', durationDays + ' hari');
+  setElSafe('price-total',     formatRp(total));
 
   const depDisplay = document.getElementById('price-deposit-display');
   if (depDisplay) {
