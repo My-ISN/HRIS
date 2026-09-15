@@ -652,34 +652,18 @@ $p = $role_class_prefix ?? 'role-checkbox';
 						},
 					]
 				},
-				//Mobile Apps -> Kirim Laptop
+				//Mobile Apps -> Serah Terima Laptop
 				{
 					id: "",
 					class: "<?= $p ?> custom-control-input input-light-primary",
-					text: "Kirim Laptop",
-					value: "mobile_send_laptop_enable", check: "<?= get_role_check("mobile_send_laptop_enable", $role_resources_ids) ?>",
+					text: "Serah Terima Laptop",
+					value: "mobile_send_laptop_enable", check: "<?= (get_role_check("mobile_send_laptop_enable", $role_resources_ids) || get_role_check("mobile_receive_laptop_enable", $role_resources_ids) || get_role_check("mobile_serah_terima_laptop_enable", $role_resources_ids)) ? 'checked' : '' ?>",
 					
 					items: [{
 							id: "",
 							class: "<?= $p ?> custom-control-input input-light-primary",
 							text: "<?= lang('Main.xin_role_enable'); ?>",
-							value: "mobile_send_laptop_enable", check: "<?= get_role_check("mobile_send_laptop_enable", $role_resources_ids) ?>",
-							
-						}
-					]
-				},
-				//Mobile Apps -> Terima Laptop
-				{
-					id: "",
-					class: "<?= $p ?> custom-control-input input-light-primary",
-					text: "Terima Laptop",
-					value: "mobile_receive_laptop_enable", check: "<?= get_role_check("mobile_receive_laptop_enable", $role_resources_ids) ?>",
-					
-					items: [{
-							id: "",
-							class: "<?= $p ?> custom-control-input input-light-primary",
-							text: "<?= lang('Main.xin_role_enable'); ?>",
-							value: "mobile_receive_laptop_enable", check: "<?= get_role_check("mobile_receive_laptop_enable", $role_resources_ids) ?>",
+							value: "mobile_send_laptop_enable", check: "<?= (get_role_check("mobile_send_laptop_enable", $role_resources_ids) || get_role_check("mobile_receive_laptop_enable", $role_resources_ids) || get_role_check("mobile_serah_terima_laptop_enable", $role_resources_ids)) ? 'checked' : '' ?>",
 							
 						}
 					]
