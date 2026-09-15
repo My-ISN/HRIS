@@ -1806,6 +1806,7 @@ class RentPlanController extends BaseMobileController
             $barcode = $this->request->getPost('barcode');
             $rental_id = $this->request->getPost('rental_id');
             $kondisi = $this->request->getPost('kondisi'); // optional
+            $photo_count = (int)($this->request->getPost('photo_count') ?? 0);
 
             if (!$barcode) {
                 return $this->respond(['status' => false, 'message' => 'Missing barcode'], 400);
@@ -1861,20 +1862,59 @@ class RentPlanController extends BaseMobileController
                 return $this->respond(['status' => false, 'message' => 'Tidak ada rental aktif untuk laptop ini.'], 400);
             }
 
-            // 3. Update rental status to completed (if rental exists)
+            // 3. Handle photo uploads (photo_0, photo_1, ...)
+            $savedPhotos = [];
+            $uploadDir = ROOTPATH . 'public/uploads/penyewa/';
+            if (!is_dir($uploadDir)) {
+                mkdir($uploadDir, 0755, true);
+            }
+
+            for ($i = 0; $i < $photo_count && $i < 5; $i++) {
+                $photoFile = $this->request->getFile('photo_' . $i);
+                if ($photoFile && $photoFile->isValid() && !$photoFile->hasMoved()) {
+                    $ext = $photoFile->getClientExtension() ?: 'jpg';
+                    $newName = 'terima_' . $barcode . '_p' . $i . '_' . time() . '.' . $ext;
+                    $photoFile->move($uploadDir, $newName);
+                    $savedPhotos[] = 'uploads/penyewa/' . $newName;
+                }
+            }
+
+            // 4. Handle video upload (optional)
+            $savedVideo = null;
+            $videoFile = $this->request->getFile('video_file');
+            if ($videoFile && $videoFile->isValid() && !$videoFile->hasMoved()) {
+                $videoDir = ROOTPATH . 'public/uploads/penyewa/videos/';
+                if (!is_dir($videoDir)) {
+                    mkdir($videoDir, 0755, true);
+                }
+                $ext = $videoFile->getClientExtension() ?: 'mp4';
+                $newVideoName = 'terima_' . $barcode . '_vid_' . time() . '.' . $ext;
+                $videoFile->move($videoDir, $newVideoName);
+                $savedVideo = 'uploads/penyewa/videos/' . $newVideoName;
+            }
+
+            // 5. Update rental status to completed (if rental exists)
+            $rentalUpdate = [
+                'status'     => 'completed',
+                'updated_at' => date('Y-m-d H:i:s'),
+            ];
+            if (!empty($savedPhotos)) {
+                $rentalUpdate['foto_pengembalian'] = json_encode($savedPhotos);
+            }
+            if (!empty($savedVideo)) {
+                $rentalUpdate['video_pengembalian'] = $savedVideo;
+            }
+
             if ($rental) {
                 $db->table('ci_rentals')
                     ->where('rental_id', $rental['rental_id'])
-                    ->update([
-                        'status' => 'completed',
-                        'updated_at' => date('Y-m-d H:i:s')
-                    ]);
+                    ->update($rentalUpdate);
             }
 
-            // 4. Update laptop unit status to Tersedia (Ready) and optionally condition
+            // 6. Update laptop unit status to Tersedia (Ready) and optionally condition
             $unitUpdate = [
-                'status' => 'Tersedia',
-                'updated_at' => date('Y-m-d H:i:s')
+                'status'     => 'Tersedia',
+                'updated_at' => date('Y-m-d H:i:s'),
             ];
             if ($kondisi) {
                 $unitUpdate['kondisi'] = $kondisi;
@@ -1889,9 +1929,19 @@ class RentPlanController extends BaseMobileController
                 return $this->respond(['status' => false, 'message' => 'Gagal memproses penerimaan laptop.'], 500);
             }
 
+            $msg = 'Laptop berhasil diterima. Status laptop ready kembali dan status rental selesai.';
+            if (!empty($savedPhotos)) {
+                $msg .= ' ' . count($savedPhotos) . ' foto berhasil disimpan.';
+            }
+            if (!empty($savedVideo)) {
+                $msg .= ' Video berhasil disimpan.';
+            }
+
             return $this->respond([
-                'status' => true, 
-                'message' => 'Laptop berhasil diterima. Status laptop ready kembali dan status rental selesai.'
+                'status'  => true,
+                'message' => $msg,
+                'photos'  => $savedPhotos,
+                'video'   => $savedVideo,
             ]);
         } catch (\Throwable $e) {
             return $this->respond(['status' => false, 'message' => $e->getMessage()], 500);
