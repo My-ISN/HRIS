@@ -1237,23 +1237,15 @@ input, select, textarea { border-radius: 8px !important; }
       </div>
 
       <div class="radio-group" id="shipping-radio-group">
-        <!-- 1. Ambil di Toko -->
-        <div class="radio-item selected" id="shipping-opt-pickup" onclick="selectShippingMode('pickup')">
-          <div class="radio-dot"></div>
-          <div style="flex:1;">
-            <div class="radio-label">Ambil di Toko (Self Pick-up)</div>
-            <div class="radio-desc" style="color:#22c55e;font-weight:700;">Gratis <span style="font-size:11px;font-weight:normal;color:var(--muted);">&mdash; Ambil langsung di kantor Iskom</span></div>
-          </div>
-        </div>
-        <!-- 2. Antar Saja -->
-        <div class="radio-item" id="shipping-opt-antar" onclick="selectShippingMode('antar')">
+        <!-- 1. Antar Saja -->
+        <div class="radio-item selected" id="shipping-opt-antar" onclick="selectShippingMode('antar')">
           <div class="radio-dot"></div>
           <div style="flex:1;">
             <div class="radio-label">Antar Saja ke Alamat Domisili <span id="tier-antar-val" style="font-size:11px;font-weight:normal;color:var(--muted);">(&mdash;)</span></div>
             <div class="radio-desc" id="price-antar-val" style="color:var(--primary);font-weight:700;">Rp <?= number_format($defaultAntar, 0, ',', '.') ?></div>
           </div>
         </div>
-        <!-- 3. Antar & Jemput -->
+        <!-- 2. Antar & Jemput -->
         <div class="radio-item" id="shipping-opt-jemput" onclick="selectShippingMode('jemput')">
           <div class="radio-dot"></div>
           <div style="flex:1;">
@@ -1263,8 +1255,8 @@ input, select, textarea { border-radius: 8px !important; }
         </div>
       </div>
 
-      <input type="hidden" id="shipping_cost" name="shipping_cost" value="0">
-      <input type="hidden" id="shipping_type" name="shipping_type" value="Ambil di Toko">
+      <input type="hidden" id="shipping_cost" name="shipping_cost" value="<?= (int)$defaultAntar ?>">
+      <input type="hidden" id="shipping_type" name="shipping_type" value="<?= esc($defaultTierName) ?> (Antar Saja)">
       <input type="hidden" id="shipping_distance_km" name="shipping_distance_km" value="">
     </div>
 
@@ -1503,8 +1495,8 @@ input, select, textarea { border-radius: 8px !important; }
               <div style="font-size: 10px; color: var(--muted); font-weight: 700; text-transform: uppercase;">PENGIRIMAN</div>
               <button type="button" onclick="goToStep(2)" style="background:none;border:none;color:var(--primary);font-size:11px;font-weight:700;cursor:pointer;text-decoration:underline;padding:0;">Ubah</button>
             </div>
-            <div style="font-size: 13px; font-weight: 700; color: var(--text); margin-top: 2px;" id="review-shipping-type">Ambil di Toko</div>
-            <div style="font-size: 11px; color: var(--muted);" id="review-shipping-desc">Gratis</div>
+            <div style="font-size: 13px; font-weight: 700; color: var(--text); margin-top: 2px;" id="review-shipping-type">Antar Saja</div>
+            <div style="font-size: 11px; color: var(--muted);" id="review-shipping-desc">—</div>
           </div>
         </div>
 
@@ -1548,7 +1540,7 @@ input, select, textarea { border-radius: 8px !important; }
           <span>Biaya Administrasi</span>
           <span style="color:rgba(255,255,255,.9);font-weight:600;">Rp <?= number_format($admin_fee, 0, ',', '.') ?></span>
         </div>
-        <div class="price-row" id="shipping-row" style="display:none;">
+        <div class="price-row" id="shipping-row" style="display:flex;">
           <span>Biaya Ongkir</span>
           <span id="price-shipping">—</span>
         </div>
@@ -1671,7 +1663,7 @@ input, select, textarea { border-radius: 8px !important; }
           <div style="display:flex;justify-content:space-between;font-size:12px;color:#555;margin-bottom:6px;">
             <span>Biaya Admin</span><span>Rp <?= number_format($admin_fee, 0, ',', '.') ?></span>
           </div>
-          <div id="ss-shipping-row" style="display:none;justify-content:space-between;font-size:12px;color:#555;margin-bottom:6px;">
+          <div id="ss-shipping-row" style="display:flex;justify-content:space-between;font-size:12px;color:#555;margin-bottom:6px;">
             <span>Ongkir</span><span id="ss-shipping">—</span>
           </div>
           <div id="ss-accessories-row" style="display:none;justify-content:space-between;font-size:12px;color:#555;margin-bottom:6px;">
@@ -1711,7 +1703,7 @@ let selectedLaptopCode = '';
 let selectedLaptopName = '';
 let selectedLaptopImg = '';
 let selectedLaptopPriceGroup = '';
-let shippingCost = 0;
+let shippingCost = <?= (int)$defaultAntar ?>;
 let dailyPrice = 0;
 let durationDays = 0;
 
@@ -1993,7 +1985,7 @@ function updateConfirmationReview() {
   const endVal     = document.getElementById('end_date')?.value || '';
   const days       = durationDays || parseInt(document.getElementById('duration_input')?.value) || 1;
   const subtotal   = dailyPrice * days;
-  const shippingType = document.getElementById('shipping_type')?.value || 'Ambil di Toko';
+  const shippingType = document.getElementById('shipping_type')?.value || 'Antar Saja';
   const renterName = (document.getElementById('renter_name')?.value || '').trim();
   const renterPhone = (document.getElementById('renter_phone')?.value || '').trim();
 
@@ -2029,7 +2021,7 @@ function updateConfirmationReview() {
   if (rShipType) rShipType.textContent = shippingType;
   const rShipDesc = document.getElementById('review-shipping-desc');
   if (rShipDesc) {
-    rShipDesc.textContent = shippingCost > 0 ? formatRp(shippingCost) : 'Gratis (Ambil di Toko)';
+    rShipDesc.textContent = shippingCost > 0 ? formatRp(shippingCost) : 'Gratis';
   }
 
   // Data diri pemesan
@@ -2306,7 +2298,7 @@ function updatePriceDisplays() {
 }
 
 // === PENGIRIMAN DINAMIS DARI KANTOR ISKOM MAKASAR ===
-let currentShippingMode = 'pickup';
+let currentShippingMode = 'antar';
 let currentCostAntar    = <?= (int)$defaultAntar ?>;
 let currentCostJemput   = <?= (int)$defaultJemput ?>;
 let currentTierName     = '<?= esc($defaultTierName) ?>';
@@ -2319,7 +2311,7 @@ function selectShippingMode(mode) {
   if (card) card.classList.add('selected');
 
   let cost = 0;
-  let type = 'Ambil di Toko';
+  let type = 'Antar Saja';
   if (mode === 'antar') {
     cost = currentCostAntar;
     type = currentTierName + ' (Antar Saja)';
