@@ -2589,7 +2589,41 @@ function getAccessoriesTotal() {
 }
 
 // =========== WILAYAH ===========
-// Sama persis dengan create_rental.php - pakai emsifa.com
+// Dual-API fallback: emsifa.com (primary) → ibnux.github.io (secondary)
+
+// --- API Sources ---
+const WILAYAH_APIS = {
+  emsifa: {
+    provinces:  () => 'https://www.emsifa.com/api-wilayah-indonesia/api/provinces.json',
+    regencies:  (id) => `https://www.emsifa.com/api-wilayah-indonesia/api/regencies/${id}.json`,
+    districts:  (id) => `https://www.emsifa.com/api-wilayah-indonesia/api/districts/${id}.json`,
+    villages:   (id) => `https://www.emsifa.com/api-wilayah-indonesia/api/villages/${id}.json`,
+    normalize:  (item) => ({ id: item.id, name: item.name }),
+  },
+  ibnux: {
+    provinces:  () => 'https://ibnux.github.io/data-indonesia/provinsi.json',
+    regencies:  (id) => `https://ibnux.github.io/data-indonesia/kabupaten/${id}.json`,
+    districts:  (id) => `https://ibnux.github.io/data-indonesia/kecamatan/${id}.json`,
+    villages:   (id) => `https://ibnux.github.io/data-indonesia/kelurahan/${id}.json`,
+    normalize:  (item) => ({ id: item.id, name: item.nama }),
+  },
+};
+
+// Fetch dengan fallback ke API ke-2 jika API ke-1 gagal
+function fetchWilayah(type, param) {
+  const primary   = WILAYAH_APIS.emsifa;
+  const secondary = WILAYAH_APIS.ibnux;
+  const url1 = primary[type](param);
+  const url2 = secondary[type](param);
+
+  const tryFetch = (url, normalize) =>
+    fetch(url, { signal: AbortSignal.timeout(8000) })
+      .then(res => { if (!res.ok) throw new Error('bad status'); return res.json(); })
+      .then(data => data.map(normalize));
+
+  return tryFetch(url1, primary.normalize)
+    .catch(() => tryFetch(url2, secondary.normalize));
+}
 
 function initWilayah(provinceId, regencyId, districtId, villageId) {
   const provinceEl  = document.getElementById(provinceId);
@@ -2606,19 +2640,32 @@ function initWilayah(provinceId, regencyId, districtId, villageId) {
     }
   }
 
-  // Load Provinsi
-  fetch('https://www.emsifa.com/api-wilayah-indonesia/api/provinces.json')
-    .then(res => res.json())
-    .then(data => {
-      provinceEl.innerHTML = '<option value="">Pilih Provinsi</option>';
-      data.forEach(item => {
-        provinceEl.innerHTML += `<option value="${item.id}">${item.name}</option>`;
-      });
-      provinceEl.disabled = false;
-    })
-    .catch(() => {
-      provinceEl.innerHTML = '<option value="">Gagal memuat - refresh halaman</option>';
-    });
+  function setErrorWithRetry(el, retryFn) {
+    el.innerHTML = '<option value="">⚠️ Gagal memuat — coba lagi</option>';
+    el.disabled  = false;
+    el.addEventListener('focus', function handler() {
+      el.removeEventListener('focus', handler);
+      el.innerHTML = '<option value="">Memuat...</option>';
+      el.disabled  = true;
+      retryFn();
+    }, { once: true });
+  }
+
+  // Load Provinsi (primary → fallback secondary)
+  function loadProvinces() {
+    provinceEl.innerHTML = '<option value="">Memuat provinsi...</option>';
+    provinceEl.disabled  = true;
+    fetchWilayah('provinces', null)
+      .then(data => {
+        provinceEl.innerHTML = '<option value="">Pilih Provinsi</option>';
+        data.forEach(item => {
+          provinceEl.innerHTML += `<option value="${item.id}">${item.name}</option>`;
+        });
+        provinceEl.disabled = false;
+      })
+      .catch(() => setErrorWithRetry(provinceEl, loadProvinces));
+  }
+  loadProvinces();
 
   provinceEl.addEventListener('change', function() {
     setText(this, nameId(provinceId));
@@ -2628,15 +2675,16 @@ function initWilayah(provinceId, regencyId, districtId, villageId) {
     regencyEl.disabled   = true;
     districtEl.disabled  = true;
     villageEl.disabled   = true;
+    const provId = this.value;
 
-    fetch(`https://www.emsifa.com/api-wilayah-indonesia/api/regencies/${this.value}.json`)
-      .then(res => res.json())
+    fetchWilayah('regencies', provId)
       .then(data => {
         regencyEl.innerHTML = '<option value="">Pilih Kabupaten</option>';
         data.forEach(item => { regencyEl.innerHTML += `<option value="${item.id}">${item.name}</option>`; });
         regencyEl.disabled = false;
         triggerAddressRecalc();
-      });
+      })
+      .catch(() => setErrorWithRetry(regencyEl, () => provinceEl.dispatchEvent(new Event('change'))));
   });
 
   regencyEl.addEventListener('change', function() {
@@ -2646,15 +2694,16 @@ function initWilayah(provinceId, regencyId, districtId, villageId) {
     districtEl.disabled  = true;
     villageEl.disabled   = true;
     triggerAddressRecalc();
+    const regId = this.value;
 
-    fetch(`https://www.emsifa.com/api-wilayah-indonesia/api/districts/${this.value}.json`)
-      .then(res => res.json())
+    fetchWilayah('districts', regId)
       .then(data => {
         districtEl.innerHTML = '<option value="">Pilih Kecamatan</option>';
         data.forEach(item => { districtEl.innerHTML += `<option value="${item.id}">${item.name}</option>`; });
         districtEl.disabled = false;
         triggerAddressRecalc();
-      });
+      })
+      .catch(() => setErrorWithRetry(districtEl, () => regencyEl.dispatchEvent(new Event('change'))));
   });
 
   districtEl.addEventListener('change', function() {
@@ -2662,15 +2711,16 @@ function initWilayah(provinceId, regencyId, districtId, villageId) {
     villageEl.innerHTML = '<option value="">Memuat...</option>';
     villageEl.disabled  = true;
     triggerAddressRecalc();
+    const distId = this.value;
 
-    fetch(`https://www.emsifa.com/api-wilayah-indonesia/api/villages/${this.value}.json`)
-      .then(res => res.json())
+    fetchWilayah('villages', distId)
       .then(data => {
         villageEl.innerHTML = '<option value="">Pilih Desa</option>';
         data.forEach(item => { villageEl.innerHTML += `<option value="${item.id}">${item.name}</option>`; });
         villageEl.disabled = false;
         triggerAddressRecalc();
-      });
+      })
+      .catch(() => setErrorWithRetry(villageEl, () => districtEl.dispatchEvent(new Event('change'))));
   });
 
   villageEl.addEventListener('change', function() {
