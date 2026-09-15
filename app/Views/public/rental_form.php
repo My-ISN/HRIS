@@ -3281,8 +3281,6 @@ function submitForm() {
         '━━━━━━━━━━━━━━━━━━━',
         'Mohon konfirmasi pesanan saya. Terima kasih! 🙏'
       ].filter(Boolean).join('\n');
-        'Mohon konfirmasi pesanan saya. Terima kasih! 🙏'
-      ].filter(Boolean).join('\n');
 
       const waLink = document.getElementById('btn-wa-admin');
       if (waLink) waLink.href = 'https://wa.me/6281210846420?text=' + encodeURIComponent(waMsg);
