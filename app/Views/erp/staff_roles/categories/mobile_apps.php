@@ -652,6 +652,22 @@ $p = $role_class_prefix ?? 'role-checkbox';
 						},
 					]
 				},
+				//Mobile Apps -> Kirim Laptop
+				{
+					id: "",
+					class: "<?= $p ?> custom-control-input input-light-primary",
+					text: "Kirim Laptop",
+					value: "mobile_send_laptop_enable", check: "<?= get_role_check("mobile_send_laptop_enable", $role_resources_ids) ?>",
+					
+					items: [{
+							id: "",
+							class: "<?= $p ?> custom-control-input input-light-primary",
+							text: "<?= lang('Main.xin_role_enable'); ?>",
+							value: "mobile_send_laptop_enable", check: "<?= get_role_check("mobile_send_laptop_enable", $role_resources_ids) ?>",
+							
+						}
+					]
+				},
 				//Mobile Apps -> Terima Laptop
 				{
 					id: "",
