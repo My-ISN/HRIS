@@ -1079,7 +1079,7 @@ input, select, textarea { border-radius: 8px !important; }
     <!-- Wizard Nav Step 1 -->
     <div class="wizard-nav" style="justify-content: flex-end;">
       <button type="button" class="btn-next" onclick="goToStep(2)">
-        Lanjut ke Alamat &amp; Pengiriman ➜
+        Lanjut ke Alamat &amp; Pengiriman
       </button>
     </div>
   </div><!-- /section-1 -->
@@ -1270,8 +1270,8 @@ input, select, textarea { border-radius: 8px !important; }
 
     <!-- Wizard Nav Step 2 -->
     <div class="wizard-nav">
-      <button type="button" class="btn-prev" onclick="goToStep(1)">⬅ Ganti Laptop &amp; Durasi</button>
-      <button type="button" class="btn-next" onclick="goToStep(3)">Lanjut ke Data Diri &amp; Jaminan ➜</button>
+      <button type="button" class="btn-prev" onclick="goToStep(1)">Ganti Laptop &amp; Durasi</button>
+      <button type="button" class="btn-next" onclick="goToStep(3)">Lanjut ke Data Diri &amp; Jaminan</button>
     </div>
   </div><!-- /section-2 -->
 
@@ -1461,8 +1461,8 @@ input, select, textarea { border-radius: 8px !important; }
 
     <!-- Wizard Nav Step 3 -->
     <div class="wizard-nav">
-      <button type="button" class="btn-prev" onclick="goToStep(2)">⬅ Ubah Alamat &amp; Pengiriman</button>
-      <button type="button" class="btn-next" onclick="goToStep(4)">Lanjut ke Konfirmasi ➜</button>
+      <button type="button" class="btn-prev" onclick="goToStep(2)">Ubah Alamat &amp; Pengiriman</button>
+      <button type="button" class="btn-next" onclick="goToStep(4)">Lanjut ke Konfirmasi</button>
     </div>
   </div><!-- /section-3 -->
 
@@ -1574,7 +1574,7 @@ input, select, textarea { border-radius: 8px !important; }
 
       <!-- Wizard Nav Step 4 -->
       <div class="wizard-nav">
-        <button type="button" class="btn-prev" onclick="goToStep(3)">⬅ Ubah Data Diri &amp; Jaminan</button>
+        <button type="button" class="btn-prev" onclick="goToStep(3)">Ubah Data Diri &amp; Jaminan</button>
         <button type="button" class="btn-submit-order" id="btn-submit-final" onclick="submitForm()">
           <span>🚀</span> Kirim Pesanan Sekarang
         </button>
