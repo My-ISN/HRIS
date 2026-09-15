@@ -2219,6 +2219,12 @@ function updatePriceDisplays() {
   if (sbTotal) sbTotal.textContent = formatRp(total);
   const sbDepVal = document.getElementById('sb-deposit-val');
   if (sbDepVal) sbDepVal.textContent = deposit === 0 ? 'Rp 0 (Tanpa Deposit)' : formatRp(deposit);
+  // Update tarif/hari di sidebar
+  const sbPpd = document.getElementById('sb-price-per-day');
+  if (sbPpd) sbPpd.textContent = dailyPrice > 0 ? (formatRp(dailyPrice) + '/hari') : '—';
+  // Tampilkan baris tarif/hari jika laptop sudah dipilih
+  const sbLaptopLine = document.getElementById('summary-laptop-line');
+  if (sbLaptopLine && selectedLaptopId) sbLaptopLine.style.display = 'flex';
   const sbShipRow = document.getElementById('sb-shipping-row');
   const sbShip = document.getElementById('sb-price-shipping');
   if (shippingCost > 0) {
