@@ -1669,7 +1669,7 @@ input, select, textarea { border-radius: 8px !important; }
         <!-- Rincian harga -->
         <div style="background:#F7F6FF;border-radius:12px;padding:14px;">
           <div style="display:flex;justify-content:space-between;font-size:12px;color:#555;margin-bottom:2px;">
-            <span>Subtotal Sewa (<span id="ss-duration">1 hari</span>)</span>
+            <span>Subtotal Sewa (<span id="ss-duration-subtotal">1 hari</span>)</span>
             <span id="ss-subtotal" style="font-weight:700;color:#1A1A2E;">Rp 0</span>
           </div>
           <div style="display:flex;justify-content:space-between;font-size:11px;color:#8B8B9E;margin-bottom:6px;">
@@ -1685,15 +1685,15 @@ input, select, textarea { border-radius: 8px !important; }
           <div id="ss-accessories-row" style="display:none;justify-content:space-between;font-size:12px;color:#555;margin-bottom:6px;">
             <span>Aksesoris</span><span id="ss-accessories">—</span>
           </div>
-          <div style="display:flex;justify-content:space-between;font-size:12px;color:#555;margin-bottom:6px;">
-            <span>Deposit</span><span>Rp 700.000</span>
+          <div id="ss-deposit-row" style="display:flex;justify-content:space-between;font-size:12px;color:#555;margin-bottom:6px;">
+            <span>Deposit</span><span id="ss-deposit" style="font-weight:600;color:#1A1A2E;">Rp 700.000</span>
           </div>
           <div style="height:1px;background:#E0DCF7;margin:8px 0;"></div>
           <div style="display:flex;justify-content:space-between;align-items:center;">
             <span style="font-size:13px;font-weight:700;color:#1A1A2E;">Total Bayar</span>
             <span style="font-size:20px;font-weight:800;color:#6C3CE1;" id="ss-total">Rp 0</span>
           </div>
-          <div style="margin-top:8px;font-size:11px;color:#8B8B9E;text-align:center;">Deposit dikembalikan saat laptop dikembalikan</div>
+          <div id="ss-deposit-note" style="margin-top:8px;font-size:11px;color:#8B8B9E;text-align:center;">Deposit dikembalikan saat laptop dikembalikan</div>
         </div>
 
       </div>
@@ -3191,12 +3191,30 @@ function submitForm() {
       setEl('ss-laptop',   laptop);
       setEl('ss-name',     nama);
       setEl('ss-duration', durationDays + ' hari');
+      setEl('ss-duration-subtotal', durationDays + ' hari');
       setEl('ss-start',    fmtD(startVal));
       setEl('ss-end',      fmtD(endVal));
-      setEl('ss-jaminan',  (selectedJaminan && selectedJaminan.length) ? selectedJaminan.join(', ') : 'KTP');
+
+      let jaminanText = 'KTP';
+      if (currentScheme === 'deposit_2dok') {
+        const docs = selectedJaminan.filter(v => !v.toLowerCase().includes('deposit'));
+        jaminanText = `Deposit Rp 700.000 + 2 Dokumen (${docs.join(', ') || 'KTP'})`;
+      } else if (currentScheme === 'ktp_deposit25') {
+        jaminanText = 'KTP + Uang Deposit Rp 2.500.000';
+      } else if (currentScheme === 'tanpa_deposit4') {
+        const docs = selectedJaminan.filter(v => !v.toLowerCase().includes('deposit'));
+        jaminanText = `Tanpa Deposit (Rp 0) + 4 Dokumen Asli (${docs.join(', ') || 'KTP'})`;
+      }
+      setEl('ss-jaminan', jaminanText);
+
       const subtotal  = dailyPrice * durationDays;
       setEl('ss-subtotal', formatRp(subtotal));
       setEl('ss-price-per-day', formatRp(dailyPrice) + '/hari');
+      setEl('ss-deposit', currentDeposit === 0 ? 'Rp 0 (Tanpa Deposit)' : formatRp(currentDeposit));
+      const ssDepNote = document.getElementById('ss-deposit-note');
+      if (ssDepNote) {
+        ssDepNote.style.display = currentDeposit > 0 ? 'block' : 'none';
+      }
       setEl('ss-total',    formatRp(total));
       setEl('ss-timestamp', 'Dicetak: ' + new Date().toLocaleString('id-ID'));
 
@@ -3230,9 +3248,11 @@ function submitForm() {
         (shippingCost > 0 ? '🚚 Ongkir: ' + formatRp(shippingCost) : ''),
         (accTotal > 0 ? '🖱️ Aksesoris: ' + accList.map(a => a.nama).join(', ') + ' (' + formatRp(accTotal) + ')' : ''),
         '🔒 Deposit: ' + (currentDeposit === 0 ? 'Rp 0 (Tanpa Deposit)' : formatRp(currentDeposit)),
-        '🪪 Jaminan: ' + ((selectedJaminan && selectedJaminan.length) ? selectedJaminan.join(', ') : 'KTP'),
+        '🪪 Jaminan: ' + jaminanText,
         '💵 *Total Bayar (termasuk deposit): ' + formatRp(total) + '*',
         '━━━━━━━━━━━━━━━━━━━',
+        'Mohon konfirmasi pesanan saya. Terima kasih! 🙏'
+      ].filter(Boolean).join('\n');
         'Mohon konfirmasi pesanan saya. Terima kasih! 🙏'
       ].filter(Boolean).join('\n');
 
