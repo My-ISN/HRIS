@@ -134,11 +134,11 @@ class RentalPublic extends BaseController
         $referralCode= trim($request->getPost('referral_code') ?? '');
 
         // Validation of primary fields
-        if (empty($name) || empty($phone) || empty($familyPhone) || empty($laptopId) || empty($startDate) || empty($endDate) || $duration < 1 || empty($ktpProv)) {
+        if (empty($name) || empty($phone) || empty($familyPhone) || empty($nik) || empty($laptopId) || empty($startDate) || empty($endDate) || $duration < 1 || empty($ktpProv)) {
             ob_clean();
             return $this->response->setJSON([
                 'success' => false,
-                'message' => 'Mohon lengkapi seluruh data diri, tanggal sewa, dan alamat KTP Anda.'
+                'message' => 'Mohon lengkapi seluruh data diri (Nama, NIK, No. WA), tanggal sewa, dan alamat KTP Anda.'
             ]);
         }
 

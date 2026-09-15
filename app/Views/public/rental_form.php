@@ -1318,7 +1318,7 @@ input, select, textarea { border-radius: 8px !important; }
         <input type="text" id="renter_name" name="renter_name" placeholder="Nama sesuai KTP" oninput="updateSummary()">
       </div>
       <div class="form-group">
-        <label>NIK <span style="color:#8B8B9E;font-weight:400;">(opsional)</span></label>
+        <label>NIK <span style="color:#FF6B35;">*</span> <span style="color:#8B8B9E;font-weight:400;font-size:11px;">(16 digit)</span></label>
         <input type="text" id="nik_pribadi" name="nik_pribadi" placeholder="16 digit NIK" maxlength="16" inputmode="numeric" pattern="[0-9]*" oninput="this.value = this.value.replace(/[^0-9]/g, '')">
       </div>
       <div class="form-group">
@@ -1874,6 +1874,7 @@ function goToStep(step) {
   // Validasi maju dari Step 3 (Data Diri, Jaminan & Rekening)
   if (step > 3) {
     const name = (document.getElementById('renter_name')?.value || '').trim();
+    const nik = (document.getElementById('nik_pribadi')?.value || '').trim();
     const phone = (document.getElementById('renter_phone')?.value || '').trim();
     const familyPhone = (document.getElementById('family_phone')?.value || '').trim();
     const tauDari = document.getElementById('tau_dari')?.value || '';
@@ -1881,6 +1882,16 @@ function goToStep(step) {
     if (!name) {
       alert('Nama lengkap pemesan wajib diisi.');
       document.getElementById('renter_name')?.focus();
+      return;
+    }
+    if (!nik) {
+      alert('NIK wajib diisi.');
+      document.getElementById('nik_pribadi')?.focus();
+      return;
+    }
+    if (nik.length !== 16) {
+      alert('NIK harus terdiri dari 16 digit angka.');
+      document.getElementById('nik_pribadi')?.focus();
       return;
     }
     if (!phone) {
@@ -3042,6 +3053,7 @@ function submitForm() {
   }
 
   const name       = (document.getElementById('renter_name')?.value || '').trim();
+  const nik        = (document.getElementById('nik_pribadi')?.value || '').trim();
   const phone      = (document.getElementById('renter_phone')?.value || '').trim();
   const familyPhone= (document.getElementById('family_phone')?.value || '').trim();
   const tauDari    = document.getElementById('tau_dari')?.value || '';
@@ -3055,6 +3067,8 @@ function submitForm() {
   if (days < 1)     { alert('Lama sewa minimal 1 hari'); goToStep(1); return; }
   if (!ktpProv)     { alert('Alamat KTP wajib diisi (minimal Provinsi)'); goToStep(2); return; }
   if (!name)        { alert('Nama lengkap wajib diisi'); goToStep(3); return; }
+  if (!nik)         { alert('NIK wajib diisi'); goToStep(3); return; }
+  if (nik.length !== 16) { alert('NIK harus terdiri dari 16 digit angka'); goToStep(3); return; }
   if (!phone)       { alert('Nomor WhatsApp wajib diisi'); goToStep(3); return; }
   if (!familyPhone) { alert('Nomor WA keluarga wajib diisi'); goToStep(3); return; }
   if (!tauDari)     { alert('Kolom "Sumber Informasi" wajib diisi'); goToStep(3); return; }
