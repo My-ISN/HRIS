@@ -293,15 +293,41 @@ textarea { min-height: 80px; resize: vertical; }
   display: flex; align-items: center; justify-content: center;
   overflow: hidden;
   border-bottom: 1px solid var(--border);
+  position: relative;
 }
 .laptop-img-wrap img {
   width: 100%; height: 100%;
   object-fit: cover;
   transition: transform .3s;
+  pointer-events: none;
 }
 .laptop-card:active .laptop-img-wrap img { transform: scale(1.04); }
+.btn-zoom-laptop {
+  position: absolute;
+  bottom: 6px;
+  right: 6px;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.9);
+  backdrop-filter: blur(4px);
+  border: 1px solid rgba(0, 0, 0, 0.1);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 11px;
+  cursor: pointer;
+  box-shadow: 0 2px 6px rgba(0,0,0,0.15);
+  transition: all .2s;
+  z-index: 3;
+}
+.btn-zoom-laptop:hover {
+  background: #fff;
+  transform: scale(1.1);
+}
 .laptop-img-placeholder {
   font-size: 36px; color: var(--border);
+  pointer-events: none;
 }
 .laptop-info { padding: 10px; }
 .laptop-code {
@@ -985,11 +1011,13 @@ input, select, textarea { border-radius: 8px !important; }
             <div class="laptop-check">✓</div>
             <div class="laptop-img-wrap">
               <?php if ($imgUrl): ?>
-              <img src="<?= $imgUrl ?>" alt="<?= $nama ?>"
-                onclick="event.stopPropagation(); openLightbox('<?= $imgUrl ?>', '<?= addslashes($nama) ?>', '<?= $lp['id'] ?>', '<?= addslashes($nama) ?>', '<?= $kode ?>')"
-                loading="lazy">
+              <img src="<?= $imgUrl ?>" alt="<?= $nama ?>" loading="lazy">
+              <button type="button" class="btn-zoom-laptop" title="Perbesar foto"
+                onclick="event.stopPropagation(); openLightbox('<?= $imgUrl ?>', '<?= addslashes($nama) ?>', '<?= $lp['id'] ?>', '<?= addslashes($nama) ?>', '<?= $kode ?>')">
+                🔍
+              </button>
               <?php else: ?>
-              <div class="laptop-img-placeholder" onclick="event.stopPropagation(); selectLaptop(this.closest('.laptop-card'), '<?= $lp['id'] ?>', '<?= $kode ?>', '<?= addslashes($nama) ?>')">💻</div>
+              <div class="laptop-img-placeholder">💻</div>
               <?php endif; ?>
             </div>
             <div class="laptop-info">
@@ -2106,7 +2134,7 @@ function pilihDariLightbox() {
   document.querySelectorAll('.laptop-card').forEach(card => {
     const oc = card.getAttribute('onclick') || '';
     if (oc.includes("'" + id + "'")) {
-      selectLaptop(card, id, code, name);
+      selectLaptop(card, id, code, name, card.dataset.priceGroup);
     }
   });
   closeLightbox();
