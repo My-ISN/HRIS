@@ -1923,7 +1923,21 @@ function goToStep(step) {
 
   // Jika masuk step 4, generate data review
   if (step === 4) {
-    updateConfirmationReview();
+    // Jika harga belum di-fetch (dailyPrice=0), fetch dulu baru render review
+    if (dailyPrice === 0 && durationDays > 0 && selectedLaptopId) {
+      const laptopCode = (selectedLaptopCode && selectedLaptopCode !== '') ? selectedLaptopCode : selectedLaptopId;
+      fetch(`<?= site_url('rental-public/getPriceByDuration') ?>?days=${durationDays}&kode_laptop=${encodeURIComponent(laptopCode)}`)
+        .then(res => res.json())
+        .then(data => {
+          if (data.status === 'success') dailyPrice = parseInt(data.price_per_unit) || 0;
+          updatePriceDisplays();
+          updateSummary();
+          updateConfirmationReview();
+        })
+        .catch(() => { updateConfirmationReview(); });
+    } else {
+      updateConfirmationReview();
+    }
   }
 
   // Smooth scroll ke atas
