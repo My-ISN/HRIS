@@ -1101,9 +1101,9 @@ input, select, textarea { border-radius: 8px !important; }
         <label>Lama Sewa (Hari)</label>
         <div style="display:flex;align-items:center;gap:10px;">
           <button type="button" onclick="changeDuration(-1)" style="width:44px;height:44px;border:2px solid var(--border);border-radius:10px;background:#fff;font-size:20px;font-weight:700;cursor:pointer;color:var(--primary);flex-shrink:0;">−</button>
-          <input type="number" id="duration_input" name="duration_input" value="1" min="1" max="365"
+          <input type="number" id="duration_input" name="duration_input" value="1" min="1" max="365" inputmode="numeric" pattern="[0-9]*"
             style="text-align:center;font-size:22px;font-weight:800;color:var(--primary);"
-            oninput="calcDuration()">
+            oninput="this.value = this.value.replace(/[^0-9]/g, ''); calcDuration();">
           <button type="button" onclick="changeDuration(1)" style="width:44px;height:44px;border:2px solid var(--border);border-radius:10px;background:#fff;font-size:20px;font-weight:700;cursor:pointer;color:var(--primary);flex-shrink:0;">+</button>
         </div>
       </div>
@@ -1319,7 +1319,7 @@ input, select, textarea { border-radius: 8px !important; }
       </div>
       <div class="form-group">
         <label>NIK <span style="color:#8B8B9E;font-weight:400;">(opsional)</span></label>
-        <input type="text" id="nik_pribadi" name="nik_pribadi" placeholder="16 digit NIK" maxlength="16" inputmode="numeric">
+        <input type="text" id="nik_pribadi" name="nik_pribadi" placeholder="16 digit NIK" maxlength="16" inputmode="numeric" pattern="[0-9]*" oninput="this.value = this.value.replace(/[^0-9]/g, '')">
       </div>
       <div class="form-group">
         <label>Keperluan Sewa <span style="color:#8B8B9E;font-weight:400;">(opsional)</span></label>
@@ -1327,11 +1327,11 @@ input, select, textarea { border-radius: 8px !important; }
       </div>
       <div class="form-group">
         <label>Nomor WhatsApp <span style="color:#FF6B35;">*</span></label>
-        <input type="tel" id="renter_phone" name="renter_phone" placeholder="628xxxxx">
+        <input type="tel" id="renter_phone" name="renter_phone" placeholder="628xxxxx" inputmode="numeric" pattern="[0-9]*" oninput="this.value = this.value.replace(/[^0-9]/g, '')">
       </div>
       <div class="form-group">
         <label>Nomor WA Keluarga <span style="color:#FF6B35;">*</span> <span style="color:#8B8B9E;font-weight:400;">(darurat)</span></label>
-        <input type="tel" id="family_phone" name="family_phone" placeholder="628xxxxx">
+        <input type="tel" id="family_phone" name="family_phone" placeholder="628xxxxx" inputmode="numeric" pattern="[0-9]*" oninput="this.value = this.value.replace(/[^0-9]/g, '')">
       </div>
       <div class="form-group">
         <label>Sumber Informasi <span style="color:#FF6B35;">*</span></label>
@@ -1482,7 +1482,7 @@ input, select, textarea { border-radius: 8px !important; }
       </div>
       <div class="form-group">
         <label>Nomor Rekening <span style="color:#FF6B35;">*</span></label>
-        <input type="text" id="nomor_rekening" name="nomor_rekening" placeholder="Contoh: 1234567890" inputmode="numeric">
+        <input type="text" id="nomor_rekening" name="nomor_rekening" placeholder="Contoh: 1234567890" inputmode="numeric" pattern="[0-9]*" oninput="this.value = this.value.replace(/[^0-9]/g, '')">
       </div>
       <div class="form-group">
         <label>Nama Pemilik Rekening <span style="color:#FF6B35;">*</span></label>

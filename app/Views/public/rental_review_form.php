@@ -276,7 +276,7 @@ textarea.form-control {
         </div>
         <div class="form-group">
           <label for="no_hp">NO. WHATSAPP / TELEPON <span class="text-muted">(opsional)</span></label>
-          <input type="text" id="no_hp" class="form-control" placeholder="Contoh: 08123456789" oninput="this.value = this.value.replace(/[^0-9]/g, '');">
+          <input type="tel" id="no_hp" class="form-control" placeholder="Contoh: 08123456789" inputmode="numeric" pattern="[0-9]*" oninput="this.value = this.value.replace(/[^0-9]/g, '');">
         </div>
         <div class="alert alert-info mt-4 mb-0" style="border-radius:8px; border:none; background: #EDE9FF; color: #6C3CE1; font-size:13px;">
           <strong>🙏 Terima kasih telah menyewa unit kami!</strong> Ulasan Anda sangat penting bagi kami untuk terus meningkatkan kualitas pelayanan kami.
