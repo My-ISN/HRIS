@@ -471,7 +471,8 @@ textarea { min-height: 80px; resize: vertical; }
 /* Force mobile feel on all screens */
 html { font-size: 16px; }
 * { -webkit-tap-highlight-color: transparent; }
-input, select, textarea, button { -webkit-appearance: none; appearance: none; }
+input:not([type="checkbox"]):not([type="radio"]), select, textarea, button { -webkit-appearance: none; appearance: none; }
+input[type="checkbox"], input[type="radio"] { -webkit-appearance: auto; appearance: auto; }
 body { -webkit-font-smoothing: antialiased; }
 
 .acc-item.selected {
@@ -799,6 +800,16 @@ body { max-width: none !important; padding-bottom: 40px; }
 .btn-next:hover { background: #5a2db8 !important; opacity: 1 !important; }
 .btn-submit-order { background: #22c55e !important; background-image: none !important; box-shadow: none !important; }
 .btn-submit-order:hover { background: #16a34a !important; opacity: 1 !important; }
+.btn-submit-order:disabled,
+.btn-submit-order.btn-disabled {
+  background: #cbd5e1 !important;
+  color: #94a3b8 !important;
+  cursor: not-allowed !important;
+  box-shadow: none !important;
+  transform: none !important;
+  opacity: 0.85 !important;
+  pointer-events: none !important;
+}
 .btn { background: #6C3CE1 !important; background-image: none !important; box-shadow: none !important; }
 .btn:hover { background: #5a2db8 !important; }
 
@@ -1559,16 +1570,20 @@ input, select, textarea { border-radius: 8px !important; }
       </div>
 
       <!-- Syarat & Ketentuan -->
-      <label style="display: flex; align-items: flex-start; gap: 10px; margin: 16px 4px; font-size: 12px; color: var(--muted); cursor: pointer; line-height: 1.45;">
-        <input type="checkbox" id="agree_terms" style="width: 18px; height: 18px; accent-color: var(--primary); margin-top: 1px; flex-shrink: 0; cursor: pointer;">
-        <span>Saya menyatakan data pemesanan di atas telah benar dan menyetujui seluruh syarat &amp; ketentuan sewa laptop Istana Komputer.</span>
+      <label class="terms-card" style="display: flex; align-items: flex-start; gap: 12px; margin: 18px 4px 16px; padding: 12px 14px; background: #fff; border: 1.5px solid var(--border, #E2E8F0); border-radius: 12px; cursor: pointer; line-height: 1.45; user-select: none; transition: all .2s;">
+        <input type="checkbox" id="agree_terms" style="display: none;" onchange="updateAgreeTermsState()">
+        <div id="agree_terms_box" style="width: 22px; height: 22px; border: 2px solid #cbd5e1; border-radius: 6px; flex-shrink: 0; display: flex; align-items: center; justify-content: center; background: #fff; transition: all .2s; margin-top: 1px;">
+          <span id="agree_terms_check" style="display: none; color: #fff; font-size: 13px; font-weight: 800; line-height: 1;">✓</span>
+        </div>
+        <span style="font-size: 12px; color: #475569; font-weight: 500;">
+          Saya menyatakan data pemesanan di atas telah benar dan menyetujui seluruh <strong style="color: var(--primary, #6C3CE1);">syarat &amp; ketentuan</strong> sewa laptop Istana Komputer.
+        </span>
       </label>
 
       <!-- Wizard Nav Step 4 -->
       <div class="wizard-nav">
         <button type="button" class="btn-prev" onclick="goToStep(3)">Ubah Data Diri &amp; Jaminan</button>
-        <button type="button" class="btn-submit-order" id="btn-submit-final" onclick="submitForm()" disabled
-          style="opacity:0.45;cursor:not-allowed;background:#aaa;">
+        <button type="button" class="btn-submit-order btn-disabled" id="btn-submit-final" disabled onclick="submitForm()">
           <span>🚀</span> Kirim Pesanan Sekarang
         </button>
       </div>
@@ -1958,6 +1973,7 @@ function goToStep(step) {
 
   // Jika masuk step 4, generate data review
   if (step === 4) {
+    updateAgreeTermsState();
     // Jika harga belum di-fetch (dailyPrice=0), fetch dulu baru render review
     if (dailyPrice === 0 && durationDays > 0 && selectedLaptopId) {
       const laptopCode = (selectedLaptopCode && selectedLaptopCode !== '') ? selectedLaptopCode : selectedLaptopId;
@@ -2874,27 +2890,39 @@ window.addEventListener('DOMContentLoaded', () => {
     rName.addEventListener('input', updateSummary);
     rName.addEventListener('change', updateSummary);
   }
-  // Checkbox agree_terms → toggle button submit
-  const agreeChk = document.getElementById('agree_terms');
-  const submitBtn = document.getElementById('btn-submit-final');
-  if (agreeChk && submitBtn) {
-    agreeChk.addEventListener('change', function() {
-      if (this.checked) {
-        submitBtn.disabled = false;
-        submitBtn.style.opacity = '1';
-        submitBtn.style.cursor = 'pointer';
-        submitBtn.style.background = '';
-      } else {
-        submitBtn.disabled = true;
-        submitBtn.style.opacity = '0.45';
-        submitBtn.style.cursor = 'not-allowed';
-        submitBtn.style.background = '#aaa';
-      }
-    });
-  }
   // Initialize wizard to step 1
   goToStep(1);
+  updateAgreeTermsState();
 });
+
+function updateAgreeTermsState() {
+  const cb = document.getElementById('agree_terms');
+  const box = document.getElementById('agree_terms_box');
+  const chk = document.getElementById('agree_terms_check');
+  const btn = document.getElementById('btn-submit-final');
+  const isChecked = cb ? cb.checked : false;
+
+  if (box && chk) {
+    if (isChecked) {
+      box.style.background = 'var(--primary, #6C3CE1)';
+      box.style.borderColor = 'var(--primary, #6C3CE1)';
+      chk.style.display = 'block';
+    } else {
+      box.style.background = '#fff';
+      box.style.borderColor = '#cbd5e1';
+      chk.style.display = 'none';
+    }
+  }
+
+  if (btn) {
+    btn.disabled = !isChecked;
+    if (isChecked) {
+      btn.classList.remove('btn-disabled');
+    } else {
+      btn.classList.add('btn-disabled');
+    }
+  }
+}
 
 function updateSummary() {
   const laptopName = document.getElementById('selected_laptop_name')?.value || '';
