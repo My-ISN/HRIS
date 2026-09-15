@@ -253,10 +253,21 @@
     }
 
     // POST /erp/quicksend/save_template
+    // Token sederhana buat endpoint yang dipanggil dari app /task/ terpisah
+    // (tidak ikut sesi login HRIS, jadi tidak bisa pakai filter checklogin)
+    private const QS_EXTERNAL_TOKEN = 'isn-quicksend-2026';
+
+    private function _checkExternalToken(): bool
+    {
+        $token = $this->request->getPost('token') ?? '';
+        return $token === self::QS_EXTERNAL_TOKEN;
+    }
+
     public function save_template()
     {
-        $session  = \Config\Services::session();
-        $usession = $session->get('sup_username');
+        if (!$this->_checkExternalToken()) {
+            return $this->response->setJSON(['success' => false, 'error' => 'Token tidak valid.']);
+        }
 
         $contact_id = (int)($this->request->getPost('contact_id') ?? 0);
         $template   = $this->request->getPost('template') ?? '';
@@ -274,8 +285,11 @@
     public function send_wa()
     {
         $Return = ['result' => '', 'error' => '', 'csrf_hash' => csrf_hash()];
-        $session  = \Config\Services::session();
-        $usession = $session->get('sup_username');
+
+        if (!$this->_checkExternalToken()) {
+            $Return['error'] = 'Token tidak valid.';
+            $this->output($Return); exit;
+        }
 
         $contact_id = (int) $this->request->getPost('contact_id');
         $phone      = trim($this->request->getPost('phone')   ?? '');
@@ -289,11 +303,11 @@
         $result = $this->_sendWablas($phone, $pesan);
 
         if ($result === true) {
-            // Log to history
+            // Log to history — staff_id 0 karena dipanggil dari app /task/ eksternal (tanpa sesi login HRIS)
             if ($contact_id) {
                 \Config\Database::connect()->table('ci_qs_history')->insert([
                     'contact_id' => $contact_id,
-                    'staff_id'   => (int)$usession['sup_user_id'],
+                    'staff_id'   => 0,
                     'pesan'      => $pesan,
                     'created_at' => date('Y-m-d H:i:s'),
                 ]);

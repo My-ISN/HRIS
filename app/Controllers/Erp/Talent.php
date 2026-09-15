@@ -165,6 +165,54 @@ class Talent extends BaseController {
 		$data['path_url'] = 'kpa';
 		$data['breadcrumbs'] = lang('Dashboard.left_performance_appraisal');
 
+		// ── Cari staff yang BELUM dinilai bulan ini ──
+		// Scope: HANYA staff yang PERNAH dimasukkan ke appraisal (bulan apapun),
+		// bukan semua staff perusahaan - kalau staff itu memang belum pernah
+		// diikutkan program penilaian sama sekali, dia tidak dianggap "belum dinilai".
+		// "Belum dinilai" = tidak ada baris appraisal untuk bulan INI, ATAU ada
+		// tapi total nilai bintangnya masih 0 (belum ada yang diklik).
+		$comp_id_for_check = ($user_info['user_type'] == 'staff') ? $user_info['company_id'] : $usession['sup_user_id'];
+		$current_ym = date('Y-m');
+
+		$KpaModel = new KpaModel();
+		$KpaoptionsModel = new KpaoptionsModel();
+
+		// Ambil daftar staff yang PERNAH punya appraisal (bulan apapun), unik per employee_id
+		$ever_appraised_ids = $KpaModel->select('employee_id')
+			->where('company_id', $comp_id_for_check)
+			->distinct()
+			->findAll();
+		$ever_appraised_ids = array_column($ever_appraised_ids, 'employee_id');
+
+		$participating_staff = !empty($ever_appraised_ids)
+			? $UsersModel->whereIn('user_id', $ever_appraised_ids)->orderBy('first_name', 'ASC')->findAll()
+			: [];
+
+		// Appraisal BULAN INI saja, untuk staff yang berpartisipasi tadi
+		$this_month_appraisals = $KpaModel->where('company_id', $comp_id_for_check)
+			->where('appraisal_year_month', $current_ym)
+			->whereIn('employee_id', $ever_appraised_ids)
+			->findAll();
+
+		// staff_id => total nilai bintang (dijumlah dari semua appraisal miliknya bulan ini)
+		$rated_total_by_staff = [];
+		foreach ($this_month_appraisals as $ap) {
+			$sum_val = (float)($KpaoptionsModel->selectSum('appraisal_option_value')
+				->where('appraisal_id', $ap['performance_appraisal_id'])
+				->get()->getRowArray()['appraisal_option_value'] ?? 0);
+			$eid = $ap['employee_id'];
+			$rated_total_by_staff[$eid] = ($rated_total_by_staff[$eid] ?? 0) + $sum_val;
+		}
+
+		$data['unrated_staff'] = [];
+		foreach ($participating_staff as $stf) {
+			$total_rating = $rated_total_by_staff[$stf['user_id']] ?? 0;
+			if ($total_rating <= 0) {
+				$data['unrated_staff'][] = trim(($stf['first_name'] ?? '') . ' ' . ($stf['last_name'] ?? ''));
+			}
+		}
+		$data['unrated_month_label'] = date('F Y');
+
 		$data['subview'] = view('erp/talent/performance_appraisal', $data);
 		return view('erp/layout/layout_main', $data); //page load
 	}
@@ -594,6 +642,7 @@ class Talent extends BaseController {
 				$employee_id = $this->request->getPost('employee_id',FILTER_SANITIZE_STRING);	
 				$month_year = $this->request->getPost('month_year',FILTER_SANITIZE_STRING);
 				$remarks = $this->request->getPost('remarks',FILTER_SANITIZE_STRING);		
+				$apply_all_months = $this->request->getPost('apply_all_months',FILTER_SANITIZE_STRING);
 				$UsersModel = new UsersModel();
 				$user_info = $UsersModel->where('user_id', $usession['sup_user_id'])->first();
 				if($user_info['user_type'] == 'staff'){
@@ -601,43 +650,66 @@ class Talent extends BaseController {
 				} else {
 					$company_id = $usession['sup_user_id'];
 				}
-				$data = [
-					'company_id'  => $company_id,
-					'title' => $title,
-					'employee_id' => $employee_id,
-					'remarks' => $remarks,
-					'appraisal_year_month' => $month_year,
-					'added_by' => $usession['sup_user_id'],
-					'created_at' => date('d-m-Y h:i:s')
-				];
 				$KpaModel = new KpaModel();
 				$KpaoptionsModel = new KpaoptionsModel();
-				$result = $KpaModel->insert($data);	
-				$appraisal_id = $KpaModel->insertID();
-				$Return['csrf_hash'] = csrf_hash();	
-				if ($result == TRUE) {
-					foreach($this->request->getPost('technical_competencies_value',FILTER_SANITIZE_STRING) as $key=>$tech_value){
-						$data_ind = array(
-						'company_id' => $company_id,
-						'appraisal_id' => $appraisal_id,
-						'appraisal_type' => 'technical',
-						'appraisal_option_id' => $key,
-						'appraisal_option_value' => $tech_value,
-						);
-						$KpaoptionsModel->insert($data_ind);
+				$technical_values = $this->request->getPost('technical_competencies_value',FILTER_SANITIZE_STRING) ?? [];
+				$organizational_values = $this->request->getPost('organizational_competencies_value',FILTER_SANITIZE_STRING) ?? [];
+
+				// Kalau checkbox "Terapkan ke 12 Bulan" dicentang, buat 1 baris appraisal
+				// untuk TIAP bulan (Jan-Des) di tahun yang sama dengan yang dipilih.
+				// Kalau tidak, tetap 1 baris seperti biasa (perilaku lama tidak berubah).
+				if (!empty($apply_all_months) && !empty($month_year)) {
+					$year_part = substr($month_year, 0, 4); // ambil YYYY dari "YYYY-MM"
+					$months_to_insert = [];
+					for ($m = 1; $m <= 12; $m++) {
+						$months_to_insert[] = $year_part . '-' . str_pad($m, 2, '0', STR_PAD_LEFT);
 					}
-					foreach($this->request->getPost('organizational_competencies_value',FILTER_SANITIZE_STRING) as $ikey=>$org_value){
-						$data_org = array(
-						'company_id' => $company_id,
-						'appraisal_id' => $appraisal_id,
-						'appraisal_type' => 'organizational',
-						'appraisal_option_id' => $ikey,
-						'appraisal_option_value' => $org_value,
-						);
-						$KpaoptionsModel->insert($data_org);
+				} else {
+					$months_to_insert = [$month_year];
+				}
+
+				$success_count = 0;
+				foreach ($months_to_insert as $my) {
+					$data = [
+						'company_id'  => $company_id,
+						'title' => $title,
+						'employee_id' => $employee_id,
+						'remarks' => $remarks,
+						'appraisal_year_month' => $my,
+						'added_by' => $usession['sup_user_id'],
+						'created_at' => date('d-m-Y h:i:s')
+					];
+					$result = $KpaModel->insert($data);
+					$appraisal_id = $KpaModel->insertID();
+
+					if ($result == TRUE) {
+						foreach($technical_values as $key=>$tech_value){
+							$KpaoptionsModel->insert([
+								'company_id' => $company_id,
+								'appraisal_id' => $appraisal_id,
+								'appraisal_type' => 'technical',
+								'appraisal_option_id' => $key,
+								'appraisal_option_value' => $tech_value,
+							]);
+						}
+						foreach($organizational_values as $ikey=>$org_value){
+							$KpaoptionsModel->insert([
+								'company_id' => $company_id,
+								'appraisal_id' => $appraisal_id,
+								'appraisal_type' => 'organizational',
+								'appraisal_option_id' => $ikey,
+								'appraisal_option_value' => $org_value,
+							]);
+						}
+						$success_count++;
 					}
-						
-					$Return['result'] = lang('Success.ci_appraisal_added_msg');
+				}
+
+				$Return['csrf_hash'] = csrf_hash();
+				if ($success_count > 0) {
+					$Return['result'] = ($success_count > 1)
+						? "Berhasil membuat {$success_count} penilaian (Jan-Des {$year_part})."
+						: lang('Success.ci_appraisal_added_msg');
 				} else {
 					$Return['error'] = lang('Main.xin_error_msg');
 				}

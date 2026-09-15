@@ -343,15 +343,15 @@ class Leave extends BaseController {
 				$UsersModel = new UsersModel();
 				$ConstantsModel = new ConstantsModel();
 				$leave_user_info = $UsersModel->where('user_id', $usession['sup_user_id'])->first();
-				if($leave_user_info['user_type'] == 'staff'){
-					$leave_types = $ConstantsModel->where('company_id',$leave_user_info['company_id'])->where('type','leave_type')->first();
-				} else {
-					$leave_types = $ConstantsModel->where('company_id',$usession['sup_user_id'])->where('type','leave_type')->first();
-				}
+
 				// check half leave
 				$no_of_days = erp_date_difference($start_date,$end_date);
 				$tinc = count_employee_leave($luser_id,$leave_type);
-				$days_per_year = $leave_types['field_one'];
+
+				helper('leave_quota_helper');
+				$selected_leave_type = $ConstantsModel->where('constants_id', $leave_type)->where('type','leave_type')->first();
+				$fallback_quota = intval($selected_leave_type['field_one'] ?? 12);
+				$days_per_year = get_leave_quota((int) $luser_id, (int) $leave_type, $fallback_quota);
 				$rem_leave = $days_per_year - $tinc;
 				
 				if($rem_leave == 0){
@@ -639,7 +639,28 @@ class Leave extends BaseController {
 				$ConstantsModel = new ConstantsModel();
 				$EmailtemplatesModel = new EmailtemplatesModel();
 				$SmstemplatesModel = new SmstemplatesModel();
-				$result = $LeaveModel->update($id,$data);	
+
+				// ── TEMPORARY DEBUG ──────────────────────────────────────────
+				$db_debug = \Config\Database::connect();
+				try {
+					$result = $LeaveModel->update($id,$data);
+				} catch (\Throwable $e) {
+					$Return['error'] = 'DEBUG EXCEPTION: ' . $e->getMessage();
+					$Return['csrf_hash'] = csrf_hash();
+					$this->output($Return);
+					exit;
+				}
+				if ($result !== TRUE) {
+					$Return['error'] = 'DEBUG: id_decoded=' . var_export($id, true)
+						. ' | update_return=' . var_export($result, true)
+						. ' | db_error=' . json_encode($db_debug->error())
+						. ' | model_errors=' . json_encode($LeaveModel->errors());
+					$Return['csrf_hash'] = csrf_hash();
+					$this->output($Return);
+					exit;
+				}
+				// ── END TEMPORARY DEBUG ──────────────────────────────────────
+
 				$SystemModel = new SystemModel();
 				$xin_system = $SystemModel->where('setting_id', 1)->first();
 				$Return['csrf_hash'] = csrf_hash();	

@@ -22,6 +22,25 @@ class Bonus extends BaseController
         if (!$db->fieldExists('staff_id', 'ci_bonus_indicators')) {
             $db->query("ALTER TABLE `ci_bonus_indicators` ADD COLUMN `staff_id` INT(11) NULL DEFAULT NULL AFTER `designation_id`");
         }
+        // Lebarkan designation_id supaya bisa menyimpan JSON array (multi-designation),
+        // bukan cuma 1 nilai INT seperti sebelumnya. Aman dijalankan berkali-kali.
+        $col = $db->query("SHOW COLUMNS FROM `ci_bonus_indicators` LIKE 'designation_id'")->getRowArray();
+        if ($col && stripos($col['Type'], 'varchar') === false && stripos($col['Type'], 'text') === false) {
+            $db->query("ALTER TABLE `ci_bonus_indicators` MODIFY COLUMN `designation_id` VARCHAR(255) NULL DEFAULT NULL");
+        }
+    }
+
+    // Decode designation_id secara aman - mendukung DUA format sekaligus:
+    // format LAMA (1 angka tunggal, misal "7") dan format BARU (JSON array, misal "[3,7]").
+    // Ini penting supaya indikator lama yang belum di-edit-ulang tidak bikin error/hilang.
+    private function decode_designation_ids($raw)
+    {
+        if (empty($raw)) return [];
+        $decoded = json_decode($raw, true);
+        if (is_array($decoded)) return array_map('intval', $decoded);
+        if (is_numeric($decoded)) return [(int)$decoded];
+        if (is_numeric($raw)) return [(int)$raw];
+        return [];
     }
 
     private function get_company_context()
@@ -114,14 +133,18 @@ class Bonus extends BaseController
         $this->ensure_schema();
 
         $BonusIndicatorModel = new BonusIndicatorModel();
-        $rows = $BonusIndicatorModel->select('ci_bonus_indicators.*, ci_departments.department_name, ci_designations.designation_name, ci_erp_users.first_name, ci_erp_users.last_name')
+        $rows = $BonusIndicatorModel->select('ci_bonus_indicators.*, ci_departments.department_name, ci_erp_users.first_name, ci_erp_users.last_name')
             ->join('ci_departments', 'ci_departments.department_id = ci_bonus_indicators.department_id', 'left')
-            ->join('ci_designations', 'ci_designations.designation_id = ci_bonus_indicators.designation_id', 'left')
             ->join('ci_erp_users', 'ci_erp_users.user_id = ci_bonus_indicators.staff_id', 'left')
             ->where('ci_bonus_indicators.company_id', $ctx['company_id'])
             ->orderBy('ci_departments.department_name', 'ASC')
             ->orderBy('ci_bonus_indicators.indicator_id', 'ASC')
             ->findAll();
+
+        // designation_id sekarang JSON array (multi-designation) - ambil semua nama sekaligus
+        $DesignationModel = new DesignationModel();
+        $all_designations = $DesignationModel->where('company_id', $ctx['company_id'])->findAll();
+        $designation_name_by_id = array_column($all_designations, 'designation_name', 'designation_id');
 
         $source_labels = [
             'manual'         => '<span class="badge badge-light-secondary"><i class="feather icon-edit-1 mr-1"></i>' . lang('Bonus.xin_source_manual') . '</span>',
@@ -129,6 +152,9 @@ class Bonus extends BaseController
             'crm_followup'   => '<span class="badge badge-light-warning"><i class="feather icon-trending-up mr-1"></i>' . lang('Bonus.xin_source_crm_followup') . '</span>',
             'task'           => '<span class="badge badge-light-primary"><i class="feather icon-check-square mr-1"></i>' . lang('Bonus.xin_source_task') . '</span>',
             'kurir_delivery' => '<span class="badge badge-light-success"><i class="feather icon-truck mr-1"></i>' . lang('Bonus.xin_source_kurir_delivery') . '</span>',
+            'creative_ideas' => '<span class="badge badge-light-purple"><i class="feather icon-zap mr-1"></i>' . lang('Bonus.xin_source_creative_ideas') . '</span>',
+            'todo_list'      => '<span class="badge badge-light-info"><i class="feather icon-check-square mr-1"></i>' . lang('Bonus.xin_source_todo_list') . '</span>',
+            'performance_appraisal' => '<span class="badge badge-light-warning"><i class="feather icon-award mr-1"></i>' . lang('Bonus.xin_source_performance_appraisal') . '</span>',
         ];
 
         $data = array();
@@ -154,19 +180,28 @@ class Bonus extends BaseController
             $action .= '<span data-toggle="tooltip" title="' . lang('Main.xin_delete') . '"><button type="button" class="btn icon-btn btn-sm btn-light-danger delete-indicator" data-toggle="modal" data-target=".delete-modal" data-record-id="' . uencode($r['indicator_id']) . '"><i class="feather icon-trash-2"></i></button></span>';
 
             $dept_designation = $r['department_name'] ?? '-';
-            if (!empty($r['designation_name'])) {
-                $dept_designation .= '<br><small class="text-muted">' . $r['designation_name'] . '</small>';
+            $desig_ids_decoded = $this->decode_designation_ids($r['designation_id'] ?? null);
+            if (!empty($desig_ids_decoded)) {
+                $desig_names = [];
+                foreach ($desig_ids_decoded as $did) {
+                    if (!empty($designation_name_by_id[$did])) $desig_names[] = $designation_name_by_id[$did];
+                }
+                if (!empty($desig_names)) {
+                    $dept_designation .= '<br><small class="text-muted">' . htmlspecialchars(implode(', ', $desig_names), ENT_QUOTES) . '</small>';
+                }
             }
             if (!empty($r['staff_id'])) {
                 $staff_name = trim(($r['first_name'] ?? '') . ' ' . ($r['last_name'] ?? ''));
                 $dept_designation .= '<br><span class="badge badge-light-info"><i class="feather icon-user mr-1"></i>Khusus: ' . htmlspecialchars($staff_name ?: ('Staff #' . $r['staff_id']), ENT_QUOTES) . '</span>';
             }
 
+            $target_display = rtrim(rtrim(number_format((float)$r['target_value'], 2, '.', ''), '0'), '.');
+
             $data[] = array(
                 $dept_designation,
                 '<b>' . $r['indicator_name'] . '</b>' . ($r['description'] ? '<br><small class="text-muted">' . $r['description'] . '</small>' : ''),
                 $source_labels[$r['source_type']] ?? $r['source_type'],
-                $r['target_value'] . ' ' . $r['unit'],
+                $target_display . ' ' . $r['unit'],
                 $r['weight'],
                 $status_badge,
                 $action
@@ -189,10 +224,15 @@ class Bonus extends BaseController
         $this->ensure_schema();
 
         $indicator_id = udecode($this->request->getPost('indicator_id'));
+        $desigArr = $this->request->getPost('designation_id') ?? [];
+        if (!is_array($desigArr)) $desigArr = [$desigArr];
+        $desigArr = array_filter(array_map('intval', $desigArr));
+        $designation_id_json = !empty($desigArr) ? json_encode(array_values($desigArr)) : null; // kosong = berlaku semua jabatan
+
         $data = [
             'company_id'       => $ctx['company_id'],
             'department_id'    => $this->request->getPost('department_id'),
-            'designation_id'   => $this->request->getPost('designation_id') ?: null, // kosong = berlaku semua jabatan
+            'designation_id'   => $designation_id_json,
             'staff_id'         => $this->request->getPost('staff_id') ?: null,       // kosong = berlaku semua staff di jabatan
             'indicator_name'   => $this->request->getPost('indicator_name'),
             'description'      => $this->request->getPost('description'),
@@ -427,8 +467,11 @@ class Bonus extends BaseController
             $staff_designation_id = $detail['designation_id'] ?? null;
 
             foreach ($indicators as $ind) {
-                // Indikator dengan designation_id terisi = hanya berlaku untuk staff jabatan itu.
-                if (!empty($ind['designation_id']) && $ind['designation_id'] != $staff_designation_id) {
+              try {
+                // Indikator dengan designation_id terisi (JSON array) = hanya berlaku untuk
+                // staff yang jabatannya termasuk di daftar itu.
+                $ind_desig_list = $this->decode_designation_ids($ind['designation_id'] ?? null);
+                if (!empty($ind_desig_list) && !in_array((int)$staff_designation_id, $ind_desig_list)) {
                     continue;
                 }
 
@@ -454,10 +497,10 @@ class Bonus extends BaseController
                         ->get()->getRowArray();
                     $actual_value = (float) ($row['total'] ?? 0);
                 } elseif ($ind['source_type'] == 'attendance') {
-                    $attendance_rows = $db->table('ci_attendance')
-                        ->where('user_id', $uid)
-                        ->where('date >=', $period_start)
-                        ->where('date <=', $period_end)
+                    $attendance_rows = $db->table('ci_timesheet')
+                        ->where('employee_id', $uid)
+                        ->where('attendance_date >=', $period_start)
+                        ->where('attendance_date <=', $period_end)
                         ->get()->getResultArray();
 
                     if ($ind['attendance_mode'] == 'present') {
@@ -471,10 +514,10 @@ class Bonus extends BaseController
 
                         foreach ($attendance_rows as $att) {
                             if (empty($att['clock_in'])) continue;
-                            $day_name = strtolower(date('l', strtotime($att['date'])));
+                            $day_name = strtolower(date('l', strtotime($att['attendance_date'])));
                             $shift_in_field = $day_name . '_in_time';
                             if ($shift && !empty($shift[$shift_in_field])) {
-                                $shift_in = strtotime($att['date'] . ' ' . $shift[$shift_in_field]);
+                                $shift_in = strtotime($att['attendance_date'] . ' ' . $shift[$shift_in_field]);
                                 $clock_in = strtotime($att['clock_in']);
                                 if ($clock_in > $shift_in) {
                                     $late_minutes += round(($clock_in - $shift_in) / 60);
@@ -482,7 +525,7 @@ class Bonus extends BaseController
                             }
                         }
                         $actual_value = $late_minutes;
-                    } else { // late_max (jumlah hari telat)
+                    } else if ($ind['attendance_mode'] == 'late_max') { // jumlah hari telat
                         $late_count = 0;
                         if (!isset($shift_cache[$shift_id]) && $shift_id) {
                             $shift_cache[$shift_id] = $ShiftModel->find($shift_id);
@@ -491,10 +534,10 @@ class Bonus extends BaseController
 
                         foreach ($attendance_rows as $att) {
                             if (empty($att['clock_in'])) continue;
-                            $day_name = strtolower(date('l', strtotime($att['date'])));
+                            $day_name = strtolower(date('l', strtotime($att['attendance_date'])));
                             $shift_in_field = $day_name . '_in_time';
                             if ($shift && !empty($shift[$shift_in_field])) {
-                                $shift_in = strtotime($att['date'] . ' ' . $shift[$shift_in_field]);
+                                $shift_in = strtotime($att['attendance_date'] . ' ' . $shift[$shift_in_field]);
                                 $clock_in = strtotime($att['clock_in']);
                                 if ($clock_in > $shift_in) {
                                     $late_count++;
@@ -502,6 +545,36 @@ class Bonus extends BaseController
                             }
                         }
                         $actual_value = $late_count;
+                    } else { // full_discipline: jumlah hari hadir + tidak telat + tidak pulang awal
+                        $disciplined_days = 0;
+                        if (!isset($shift_cache[$shift_id]) && $shift_id) {
+                            $shift_cache[$shift_id] = $ShiftModel->find($shift_id);
+                        }
+                        $shift = $shift_cache[$shift_id] ?? null;
+
+                        foreach ($attendance_rows as $att) {
+                            if (empty($att['clock_in'])) continue; // wajib hadir
+                            $day_name = strtolower(date('l', strtotime($att['attendance_date'])));
+                            $shift_in_field  = $day_name . '_in_time';
+                            $shift_out_field = $day_name . '_out_time';
+                            if (!$shift || empty($shift[$shift_in_field]) || empty($shift[$shift_out_field])) continue;
+
+                            $shift_in  = strtotime($att['attendance_date'] . ' ' . $shift[$shift_in_field]);
+                            $shift_out = strtotime($att['attendance_date'] . ' ' . $shift[$shift_out_field]);
+                            $clock_in  = strtotime($att['clock_in']);
+
+                            $is_late = $clock_in > $shift_in;
+                            $is_early_leave = true; // default: dianggap pulang awal kalau belum ada clock_out
+                            if (!empty($att['clock_out'])) {
+                                $clock_out = strtotime($att['clock_out']);
+                                $is_early_leave = $clock_out < $shift_out;
+                            }
+
+                            if (!$is_late && !$is_early_leave) {
+                                $disciplined_days++;
+                            }
+                        }
+                        $actual_value = $disciplined_days;
                     }
                 } elseif ($ind['source_type'] == 'task') {
                     $task_rows = $db->table('ci_tasks')
@@ -514,13 +587,66 @@ class Bonus extends BaseController
                     $actual_value = count($task_rows);
                 } elseif ($ind['source_type'] == 'kurir_delivery') {
                     // Jumlah pengiriman laptop yang di-assign ke kurir dalam periode,
-                    // dihitung dari ci_rentals.kurir_id (semua status, asal kurir_id terisi).
+                    // dihitung dari ci_rentals - kriteria HARUS sama persis dengan
+                    // halaman Laporan Kurir (erp/kurir): filter invoice_date (bukan
+                    // created_at) dan wajib biaya_kirim > 0, biar angkanya konsisten.
                     $kurir_rows = $db->table('ci_rentals')
                         ->where('kurir_id', $uid)
-                        ->where('created_at >=', $period_start . ' 00:00:00')
-                        ->where('created_at <=', $period_end . ' 23:59:59')
+                        ->where('biaya_kirim >', 0)
+                        ->where('invoice_date >=', $period_start)
+                        ->where('invoice_date <=', $period_end)
                         ->get()->getResultArray();
                     $actual_value = count($kurir_rows);
+                } elseif ($ind['source_type'] == 'creative_ideas') {
+                    // Jumlah Ide Kreatif yang diajukan staff ini dan sudah DISETUJUI (status=1)
+                    // dalam periode ini, dihitung dari ci_complaints (backend Ide Kreatif).
+                    $idea_rows = $db->table('ci_complaints')
+                        ->where('company_id', $ctx['company_id'])
+                        ->where('complaint_from', $uid)
+                        ->where('status', 1)
+                        ->where('complaint_date >=', $period_start)
+                        ->where('complaint_date <=', $period_end)
+                        ->get()->getResultArray();
+                    $actual_value = count($idea_rows);
+                } elseif ($ind['source_type'] == 'todo_list') {
+                    // Jumlah tugas To-Do yang sudah SELESAI oleh staff ini dalam periode ini,
+                    // dihitung dari ci_todo_items (backend erp/todo-list).
+                    $todo_rows = $db->table('ci_todo_items')
+                        ->where('user_id', $uid)
+                        ->where('is_done', 1)
+                        ->where('done_at >=', $period_start . ' 00:00:00')
+                        ->where('done_at <=', $period_end . ' 23:59:59')
+                        ->get()->getResultArray();
+                    $actual_value = count($todo_rows);
+                } elseif ($ind['source_type'] == 'performance_appraisal') {
+                    // Nilai actual = RATING (skala 1-5) dari appraisal staff ini dalam periode
+                    // ini, dihitung pakai rumus PERSIS sama dengan halaman List Performance
+                    // Appraisal (Talent.php): star_value / (jumlah_competency * 5) * 5.
+                    // CATATAN: created_at tersimpan format DD-MM-YYYY, wajib STR_TO_DATE().
+                    $appraisal_rows = $db->table('ci_performance_appraisal')
+                        ->where('employee_id', $uid)
+                        ->where("STR_TO_DATE(created_at, '%d-%m-%Y %H:%i:%s') >=", $period_start . ' 00:00:00')
+                        ->where("STR_TO_DATE(created_at, '%d-%m-%Y %H:%i:%s') <=", $period_end . ' 23:59:59')
+                        ->get()->getResultArray();
+
+                    if (empty($appraisal_rows)) {
+                        $actual_value = 0;
+                    } else {
+                        $count_competencies  = $db->table('ci_erp_constants')->where('company_id', $ctx['company_id'])->where('type', 'competencies')->countAllResults();
+                        $count_competencies2 = $db->table('ci_erp_constants')->where('company_id', $ctx['company_id'])->where('type', 'competencies2')->countAllResults();
+                        $total_val = ($count_competencies + $count_competencies2) * 5;
+
+                        $ratings = [];
+                        foreach ($appraisal_rows as $ap) {
+                            $sum_row = $db->table('ci_performance_appraisal_options')
+                                ->selectSum('appraisal_option_value')
+                                ->where('appraisal_id', $ap['performance_appraisal_id'])
+                                ->get()->getRowArray();
+                            $star_value = (float)($sum_row['appraisal_option_value'] ?? 0);
+                            $ratings[] = ($total_val < 1) ? 0 : round(($star_value / $total_val) * 5, 1);
+                        }
+                        $actual_value = round(array_sum($ratings) / count($ratings), 1);
+                    }
                 }
 
                 // Kalau manual dan sudah ada record, jangan ditimpa.
@@ -560,6 +686,10 @@ class Bonus extends BaseController
                     $BonusMonthlyRecordModel->insert($rec_data);
                 }
                 $count_saved++;
+              } catch (\Throwable $e_ind) {
+                  log_message('error', 'do_recalc indicator [' . ($ind['source_type'] ?? '?') . '] staff=' . $uid . ' error: ' . $e_ind->getMessage());
+                  continue;
+              }
             }
         }
 
@@ -623,7 +753,8 @@ class Bonus extends BaseController
 
             // Indikator yang berlaku untuk staff ini: department-wide, per-jabatan, atau khusus staff ini.
             $applicable_indicators = array_filter($indicators, function ($ind) use ($staff_designation_id, $uid) {
-                $designation_ok = empty($ind['designation_id']) || $ind['designation_id'] == $staff_designation_id;
+                $ind_desig_list = $this->decode_designation_ids($ind['designation_id'] ?? null);
+                $designation_ok = empty($ind_desig_list) || in_array((int)$staff_designation_id, $ind_desig_list);
                 $staff_ok = empty($ind['staff_id']) || $ind['staff_id'] == $uid;
                 return $designation_ok && $staff_ok;
             });
@@ -656,11 +787,14 @@ class Bonus extends BaseController
 
             $action = '<button type="button" class="btn btn-sm btn-light-primary view-detail" data-staff_id="' . uencode($uid) . '" data-staff_name="' . htmlspecialchars($name, ENT_QUOTES) . '"><i class="feather icon-eye"></i> ' . lang('Bonus.xin_detail') . '</button>';
 
+            $points_display = rtrim(rtrim(number_format((float)$points_earned, 2, '.', ''), '0'), '.');
+            $weight_display = rtrim(rtrim(number_format((float)$total_weight, 2, '.', ''), '0'), '.');
+
             $data[] = array(
                 $uname,
                 $indicator_count,
                 $achieved_count,
-                '<b>' . $points_earned . '</b> / ' . $total_weight,
+                '<b>' . $points_display . '</b> / ' . $weight_display,
                 $status_badge,
                 $action
             );
@@ -687,18 +821,20 @@ class Bonus extends BaseController
         $staff_detail = $StaffdetailsModel->where('user_id', $staff_id)->first();
         $staff_designation_id = $staff_detail['designation_id'] ?? null;
 
-        $indicators = $BonusIndicatorModel->where('company_id', $ctx['company_id'])
+        $all_indicators = $BonusIndicatorModel->where('company_id', $ctx['company_id'])
             ->where('department_id', $department_id)
             ->where('is_active', 1)
-            ->groupStart()
-                ->where('designation_id', null)
-                ->orWhere('designation_id', $staff_designation_id)
-            ->groupEnd()
             ->groupStart()
                 ->where('staff_id', null)
                 ->orWhere('staff_id', $staff_id)
             ->groupEnd()
             ->findAll();
+
+        // Filter designation di sisi PHP karena sekarang JSON array (multi-designation)
+        $indicators = array_filter($all_indicators, function ($ind) use ($staff_designation_id) {
+            $ind_desig_list = $this->decode_designation_ids($ind['designation_id'] ?? null);
+            return empty($ind_desig_list) || in_array((int)$staff_designation_id, $ind_desig_list);
+        });
 
         $rows = [];
         foreach ($indicators as $ind) {

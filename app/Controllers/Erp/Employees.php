@@ -972,7 +972,7 @@ class Employees extends BaseController
 				'basic_salary'  => $basic_salary,
 				'hourly_rate'  => $hourly_rate,
 				'salay_type' => $salay_type,
-				'leave_categories' => 0,
+				'leave_categories' => all,
 				'role_description' => 'Enter role description here..',
 				'bio' => 'Enter staff bio here..',
 				'experience' => 0,

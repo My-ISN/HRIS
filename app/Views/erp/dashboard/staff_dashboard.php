@@ -863,16 +863,16 @@ $overall_indicator_count = ($is_courier_role ? 1 : 0) + count($dash_other_indica
       ?>
       <?php if ($has_leave_access): ?>
       <?php
+        helper('leave_quota_helper');
         $comp_id = ($user_info['user_type'] == 'staff') ? $user_info['company_id'] : $usession['sup_user_id'];
-        $dash_leave_types = $ConstantsModel->where('company_id', $comp_id)->where('type', 'leave_type')->orderBy('constants_id', 'ASC')->findAll();
+        $dash_leave_types = get_active_leave_types($comp_id);
         $total_sisa_cuti = 0;
         $total_kuota_cuti = 0;
         $leave_type_breakdown = [];
 
         if (!empty($dash_leave_types)) {
           foreach ($dash_leave_types as $lt) {
-            $quota = intval($lt['field_one'] ?? 12);
-            if ($quota <= 0) $quota = 12;
+            $quota = get_leave_quota((int) $usession['sup_user_id'], (int) $lt['constants_id'], intval($lt['field_one'] ?? 12));
             $used = count_employee_leave($usession['sup_user_id'], $lt['constants_id']);
             $rem = max(0, $quota - $used);
 

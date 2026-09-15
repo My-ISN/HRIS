@@ -33,24 +33,9 @@ class Kurir extends BaseController
         $user_info = $s['user_info'];
         $is_company = ($user_info['user_type'] == 'company' || $user_info['user_type'] == 'super_user');
 
-        // Cek jika role staff memiliki All Menu Access (role_access == 1)
-        $is_all_menu = false;
-        if ($user_info['user_type'] === 'staff' && !empty($user_info['user_role_id'])) {
-            $RolesModel = new \App\Models\RolesModel();
-            $role_row   = $RolesModel->where('role_id', $user_info['user_role_id'])->first();
-            if ($role_row && (int)($role_row['role_access'] ?? 0) === 1) {
-                $is_all_menu = true;
-            }
-        }
-
-        $has_permission = $is_company 
-            || $is_all_menu 
-            || in_array('kurir1', staff_role_resource()) 
-            || in_array('hr_kurir', staff_role_resource());
-
-        if (!$has_permission) {
+        if (!$is_company && !in_array('kurir1', staff_role_resource()) && !in_array('hr_kurir', staff_role_resource())) {
             $session->setFlashdata('unauthorized_module', 'Anda tidak punya akses ke halaman ini.');
-            return redirect()->to(site_url('erp/desk'));
+            return redirect()->to(site_url('erp/dashboard'));
         }
 
         $SystemModel = new \App\Models\SystemModel();
@@ -86,6 +71,14 @@ class Kurir extends BaseController
         $dateFrom = $req->getGet('date_from') ?? '';
         $dateTo   = $req->getGet('date_to') ?? '';
         $kurirId  = (int)($req->getGet('kurir_id') ?? 0);
+
+        // Staff/kurir biasa cuma boleh lihat pengantaran miliknya sendiri —
+        // paksa filter ke user_id sendiri, abaikan parameter kurir_id dari URL
+        // (supaya tidak bisa diakali lewat manipulasi query string).
+        $is_company_list = ($s['user_info']['user_type'] == 'company' || $s['user_info']['user_type'] == 'super_user');
+        if (!$is_company_list) {
+            $kurirId = (int)$s['user_id'];
+        }
 
         // Query utama: satu baris per pengantaran (rental yang punya biaya kirim > 0)
         $qb = $db->table('ci_rentals r')
@@ -188,6 +181,12 @@ class Kurir extends BaseController
         $dateFrom = $req->getGet('date_from') ?? date('Y-m-01');
         $dateTo   = $req->getGet('date_to') ?? date('Y-m-d');
         $kurirId  = (int)($req->getGet('kurir_id') ?? 0);
+
+        // Staff/kurir biasa cuma boleh lihat statistik miliknya sendiri
+        $is_company_stats = ($s['user_info']['user_type'] == 'company' || $s['user_info']['user_type'] == 'super_user');
+        if (!$is_company_stats) {
+            $kurirId = (int)$s['user_id'];
+        }
 
         $qb = $db->table('ci_rentals r')
             ->where('r.biaya_kirim >', 0)
