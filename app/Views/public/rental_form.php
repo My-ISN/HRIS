@@ -1722,6 +1722,7 @@ let selectedLaptopPriceGroup = '';
 let shippingCost = <?= (int)$defaultAntar ?>;
 let dailyPrice = 0;
 let durationDays = 0;
+const adminFee = <?= (int)$admin_fee ?>;
 
 // Price ranges dari PHP
 const priceRanges = <?= json_encode($price_ranges ?? []) ?>;
@@ -3151,17 +3152,26 @@ function submitForm() {
     method: 'POST',
     body: formData
   })
-  .then(r => r.text())
+  .then(r => {
+    if (!r.ok) {
+      throw new Error('Server error HTTP ' + r.status);
+    }
+    return r.text();
+  })
   .then(text => {
     // Strip any whitespace/BOM before JSON
     const clean = text.trim().replace(/^\uFEFF/, '');
     const jsonStart = clean.indexOf('{');
-    const jsonStr = jsonStart > 0 ? clean.slice(jsonStart) : clean;
+    const jsonStr = jsonStart >= 0 ? clean.slice(jsonStart) : clean;
     let data;
-    try { data = JSON.parse(jsonStr); } catch(e) {
-      alert('Server error: ' + clean.slice(0, 200));
+    try { 
+      data = JSON.parse(jsonStr); 
+    } catch(e) {
+      console.error('JSON parse error:', e, text);
+      alert('Respon server tidak valid: ' + clean.slice(0, 200));
       if (btn) {
         btn.disabled = false;
+        btn.classList.remove('btn-disabled');
         btn.innerHTML = '<span>🚀</span> Kirim Pesanan Sekarang';
       }
       return;
@@ -3183,7 +3193,7 @@ function submitForm() {
       setEl('ss-duration', durationDays + ' hari');
       setEl('ss-start',    fmtD(startVal));
       setEl('ss-end',      fmtD(endVal));
-      setEl('ss-jaminan',  selectedJaminan.join(', '));
+      setEl('ss-jaminan',  (selectedJaminan && selectedJaminan.length) ? selectedJaminan.join(', ') : 'KTP');
       const subtotal  = dailyPrice * durationDays;
       setEl('ss-subtotal', formatRp(subtotal));
       setEl('ss-price-per-day', formatRp(dailyPrice) + '/hari');
@@ -3196,7 +3206,7 @@ function submitForm() {
         setEl('ss-shipping', formatRp(shippingCost));
       }
 
-      const accTotal = getAccessoriesTotal();
+      const accTotal = typeof getAccessoriesTotal === 'function' ? getAccessoriesTotal() : 0;
       if (accTotal > 0) {
         const ar = document.getElementById('ss-accessories-row');
         if (ar) ar.style.display = 'flex';
@@ -3204,6 +3214,7 @@ function submitForm() {
       }
 
       // Build WA message otomatis
+      const accList = (typeof selectedAccessories !== 'undefined' && Array.isArray(selectedAccessories)) ? selectedAccessories : [];
       const waMsg = [
         '💻 *PESANAN SEWA LAPTOP*',
         '━━━━━━━━━━━━━━━━━━━',
@@ -3217,9 +3228,9 @@ function submitForm() {
         '💰 Sewa (' + durationDays + ' hari x ' + formatRp(dailyPrice) + '/hari): ' + formatRp(subtotal),
         '🏷️ Biaya Admin: ' + formatRp(adminFee),
         (shippingCost > 0 ? '🚚 Ongkir: ' + formatRp(shippingCost) : ''),
-        (accTotal > 0 ? '🖱️ Aksesoris: ' + selectedAccessories.map(a => a.nama).join(', ') + ' (' + formatRp(accTotal) + ')' : ''),
+        (accTotal > 0 ? '🖱️ Aksesoris: ' + accList.map(a => a.nama).join(', ') + ' (' + formatRp(accTotal) + ')' : ''),
         '🔒 Deposit: ' + (currentDeposit === 0 ? 'Rp 0 (Tanpa Deposit)' : formatRp(currentDeposit)),
-        '🪪 Jaminan: ' + (selectedJaminan.join(', ') || 'KTP'),
+        '🪪 Jaminan: ' + ((selectedJaminan && selectedJaminan.length) ? selectedJaminan.join(', ') : 'KTP'),
         '💵 *Total Bayar (termasuk deposit): ' + formatRp(total) + '*',
         '━━━━━━━━━━━━━━━━━━━',
         'Mohon konfirmasi pesanan saya. Terima kasih! 🙏'
@@ -3235,14 +3246,17 @@ function submitForm() {
       alert('Gagal: ' + (data.message || 'Terjadi kesalahan'));
       if (btn) {
         btn.disabled = false;
+        btn.classList.remove('btn-disabled');
         btn.innerHTML = '<span>🚀</span> Kirim Pesanan Sekarang';
       }
     }
   })
   .catch(err => {
-    alert('Terjadi kesalahan koneksi, coba lagi.');
+    console.error('Submit error:', err);
+    alert('Terjadi kesalahan saat memproses pesanan: ' + (err.message || 'Silakan coba lagi.'));
     if (btn) {
       btn.disabled = false;
+      btn.classList.remove('btn-disabled');
       btn.innerHTML = '<span>🚀</span> Kirim Pesanan Sekarang';
     }
   });
