@@ -155,6 +155,7 @@ class MobileApi extends BaseMobileController
         'get_laptop_unit_by_barcode' => \App\Controllers\Mobile\RentPlanController::class,
         'get_active_rental_by_barcode' => \App\Controllers\Mobile\RentPlanController::class,
         'receive_rental_laptop'     => \App\Controllers\Mobile\RentPlanController::class,
+        'send_rental_laptop'        => \App\Controllers\Mobile\RentPlanController::class,
         'mobile_laptop_units'       => \App\Controllers\Mobile\RentPlanController::class,
         'verify_laptop_barcode'     => \App\Controllers\Mobile\RentPlanController::class,
         'create_laptop_unit_from_scan' => \App\Controllers\Mobile\RentPlanController::class,

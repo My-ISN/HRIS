@@ -1735,7 +1735,7 @@ class RentPlanController extends BaseMobileController
             $activeStatuses = ['new', 'confirmed', 'aktif', 'active', 'pengembalian', 'pending', 'masalah', 'problem'];
 
             $activeRental = $db->table('ci_rentals r')
-                ->select('r.rental_id, r.invoice_number, r.status as rental_status, r.jenis_sewa, r.nama_pribadi, r.nama_perusahaan, u.first_name, u.last_name, u.contact_number')
+                ->select('r.rental_id, r.invoice_number, r.status as rental_status, r.jenis_sewa, r.nama_pribadi, r.nama_perusahaan, r.whatsapp, r.lokasi, r.tanggal_kirim, r.tipe_pengiriman, u.first_name, u.last_name, u.contact_number')
                 ->join('ci_erp_users u', 'r.renter_id = u.user_id', 'left')
                 ->groupStart()
                     ->where('r.barcode', $barcode)
@@ -1749,7 +1749,7 @@ class RentPlanController extends BaseMobileController
             // ambil rental terakhir untuk barcode ini agar unit tetap bisa diproses terima kembali
             if (!$activeRental && (strcasecmp($unit['status'] ?? '', 'Disewa') === 0)) {
                 $activeRental = $db->table('ci_rentals r')
-                    ->select('r.rental_id, r.invoice_number, r.status as rental_status, r.jenis_sewa, r.nama_pribadi, r.nama_perusahaan, u.first_name, u.last_name, u.contact_number')
+                    ->select('r.rental_id, r.invoice_number, r.status as rental_status, r.jenis_sewa, r.nama_pribadi, r.nama_perusahaan, r.whatsapp, r.lokasi, r.tanggal_kirim, r.tipe_pengiriman, u.first_name, u.last_name, u.contact_number')
                     ->join('ci_erp_users u', 'r.renter_id = u.user_id', 'left')
                     ->groupStart()
                         ->where('r.barcode', $barcode)
@@ -1766,7 +1766,11 @@ class RentPlanController extends BaseMobileController
                         'rental_status'  => 'Disewa',
                         'jenis_sewa'     => 'pribadi',
                         'nama_pribadi'   => 'Unit Tercatat Disewa',
-                        'contact_number' => '-'
+                        'contact_number' => '-',
+                        'whatsapp'       => '-',
+                        'lokasi'         => '-',
+                        'tanggal_kirim'  => null,
+                        'tipe_pengiriman'=> '-'
                     ];
                 }
             }
@@ -1787,7 +1791,11 @@ class RentPlanController extends BaseMobileController
                     'invoice_number' => $activeRental['invoice_number'] ?? '-',
                     'rental_status' => $activeRental['rental_status'] ?? '-',
                     'renter_name' => $renterName,
-                    'contact_number' => $activeRental['contact_number'] ?? '-'
+                    'contact_number' => !empty($activeRental['contact_number']) ? $activeRental['contact_number'] : ($activeRental['whatsapp'] ?? '-'),
+                    'whatsapp' => $activeRental['whatsapp'] ?? '-',
+                    'lokasi' => $activeRental['lokasi'] ?? '-',
+                    'tanggal_kirim' => $activeRental['tanggal_kirim'] ?? null,
+                    'tipe_pengiriman' => $activeRental['tipe_pengiriman'] ?? '-'
                 ];
             } else {
                 $unit['active_rental'] = null;
@@ -1935,6 +1943,158 @@ class RentPlanController extends BaseMobileController
             }
             if (!empty($savedVideo)) {
                 $msg .= ' Video berhasil disimpan.';
+            }
+
+            return $this->respond([
+                'status'  => true,
+                'message' => $msg,
+                'photos'  => $savedPhotos,
+                'video'   => $savedVideo,
+            ]);
+        } catch (\Throwable $e) {
+            return $this->respond(['status' => false, 'message' => $e->getMessage()], 500);
+        }
+    }
+
+
+    public function send_rental_laptop()
+    {
+        try {
+            $barcode = $this->request->getPost('barcode');
+            $rental_id = $this->request->getPost('rental_id');
+            $catatan = $this->request->getPost('catatan'); // optional
+            $photo_count = (int)($this->request->getPost('photo_count') ?? 0);
+
+            if (!$barcode && !$rental_id) {
+                return $this->respond(['status' => false, 'message' => 'Barcode atau Rental ID wajib diisi.'], 400);
+            }
+
+            $barcode = trim((string)$barcode);
+            $db = \Config\Database::connect();
+            $db->transStart();
+
+            // 1. Verify laptop unit if barcode provided
+            $unit = null;
+            if (!empty($barcode)) {
+                $unit = $db->table('ci_laptop_units')
+                    ->where('barcode', $barcode)
+                    ->get()->getRowArray();
+            }
+
+            // 2. Identify rental record
+            $rental = null;
+            if (!empty($rental_id)) {
+                $rental = $db->table('ci_rentals')
+                    ->where('rental_id', $rental_id)
+                    ->get()->getRowArray();
+            }
+
+            if (!$rental && !empty($barcode)) {
+                $activeStatuses = ['new', 'pending', 'confirmed', 'aktif', 'active'];
+                $rental = $db->table('ci_rentals')
+                    ->groupStart()
+                        ->where('barcode', $barcode)
+                        ->orWhere("FIND_IN_SET(" . $db->escape($barcode) . ", REPLACE(barcode, ' ', '')) > 0")
+                    ->groupEnd()
+                    ->whereIn('status', $activeStatuses)
+                    ->orderBy('rental_id', 'DESC')
+                    ->get()->getRowArray();
+            }
+
+            if (!$rental) {
+                return $this->respond(['status' => false, 'message' => 'Data rental tidak ditemukan untuk pengiriman ini.'], 404);
+            }
+
+            // 3. Ensure columns exist dynamically in ci_rentals
+            $colCheck = $db->query("SHOW COLUMNS FROM ci_rentals LIKE 'foto_kirim'")->getRow();
+            if (!$colCheck) {
+                $db->query("ALTER TABLE ci_rentals ADD COLUMN foto_kirim TEXT NULL AFTER foto_tiba_gudang");
+            }
+            $colCheckVid = $db->query("SHOW COLUMNS FROM ci_rentals LIKE 'video_kirim'")->getRow();
+            if (!$colCheckVid) {
+                $db->query("ALTER TABLE ci_rentals ADD COLUMN video_kirim VARCHAR(255) NULL AFTER foto_kirim");
+            }
+
+            // 4. Handle photo uploads (photo_0, photo_1, ...)
+            $savedPhotos = [];
+            $uploadDir = ROOTPATH . 'public/uploads/penyewa/';
+            if (!is_dir($uploadDir)) {
+                mkdir($uploadDir, 0755, true);
+            }
+
+            $safeBarcode = !empty($barcode) ? preg_replace('/[^A-Za-z0-9_\-]/', '_', $barcode) : ('rental_' . $rental['rental_id']);
+            for ($i = 0; $i < $photo_count && $i < 5; $i++) {
+                $photoFile = $this->request->getFile('photo_' . $i);
+                if ($photoFile && $photoFile->isValid() && !$photoFile->hasMoved()) {
+                    $ext = $photoFile->getClientExtension() ?: 'jpg';
+                    $newName = 'kirim_' . $safeBarcode . '_p' . $i . '_' . time() . '.' . $ext;
+                    $photoFile->move($uploadDir, $newName);
+                    $savedPhotos[] = 'uploads/penyewa/' . $newName;
+                }
+            }
+
+            // 5. Handle video upload (optional)
+            $savedVideo = null;
+            $videoFile = $this->request->getFile('video_file');
+            if ($videoFile && $videoFile->isValid() && !$videoFile->hasMoved()) {
+                $videoDir = ROOTPATH . 'public/uploads/penyewa/videos/';
+                if (!is_dir($videoDir)) {
+                    mkdir($videoDir, 0755, true);
+                }
+                $ext = $videoFile->getClientExtension() ?: 'mp4';
+                $newVideoName = 'kirim_' . $safeBarcode . '_vid_' . time() . '.' . $ext;
+                $videoFile->move($videoDir, $newVideoName);
+                $savedVideo = 'uploads/penyewa/videos/' . $newVideoName;
+            }
+
+            // 6. Update rental status to confirmed (Aktif), set tanggal_kirim, and save photos
+            $rentalUpdate = [
+                'status'        => 'confirmed',
+                'tanggal_kirim' => date('Y-m-d'),
+                'updated_at'    => date('Y-m-d H:i:s'),
+            ];
+            if (!empty($savedPhotos)) {
+                $rentalUpdate['foto_kirim'] = json_encode($savedPhotos);
+            }
+            if (!empty($savedVideo)) {
+                $rentalUpdate['video_kirim'] = $savedVideo;
+            }
+            if (!empty($catatan)) {
+                $existingNotes = trim($rental['notes'] ?? '');
+                $deliveryNote = '[Pengiriman ' . date('d/m/Y H:i') . '] ' . trim($catatan);
+                $rentalUpdate['notes'] = $existingNotes ? ($existingNotes . "\n" . $deliveryNote) : $deliveryNote;
+            }
+            if (!empty($barcode) && empty($rental['barcode'])) {
+                $rentalUpdate['barcode'] = $barcode;
+            }
+
+            $db->table('ci_rentals')
+                ->where('rental_id', $rental['rental_id'])
+                ->update($rentalUpdate);
+
+            // 7. Update laptop unit status to 'Disewa' if barcode exists
+            if (!empty($barcode) && $unit) {
+                $unitUpdate = [
+                    'status'     => 'Disewa',
+                    'updated_at' => date('Y-m-d H:i:s'),
+                ];
+                $db->table('ci_laptop_units')
+                    ->where('barcode', $barcode)
+                    ->update($unitUpdate);
+            }
+
+            $db->transComplete();
+
+            if ($db->transStatus() === false) {
+                return $this->respond(['status' => false, 'message' => 'Gagal memproses serah terima kirim laptop.'], 500);
+            }
+
+            $msg = 'Laptop berhasil diserahkan ke penyewa. Status sewa aktif dan unit tercatat Disewa.';
+            if (!empty($savedPhotos)) {
+                $msg .= ' ' . count($savedPhotos) . ' foto penyewa berhasil disimpan.';
+            }
+            if (!empty($savedVideo)) {
+                $msg .= ' Video serah terima berhasil disimpan.';
             }
 
             return $this->respond([
