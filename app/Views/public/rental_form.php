@@ -1372,7 +1372,7 @@ input, select, textarea { border-radius: 8px !important; }
               <span class="skema-title">Deposit Rp 700.000 + 2 Dokumen</span>
               <span class="skema-badge badge-purple">Standar</span>
             </div>
-            <div class="skema-desc">Deposit uang Rp 700.000 (dikembalikan) + pilih 2 dokumen jaminan tambahan.</div>
+            <div class="skema-desc">Deposit uang Rp 700.000 (dikembalikan) + pilih 2 dokumen jaminan asli (<strong>jaminan wajib ditahan</strong> selama masa sewa).</div>
           </div>
         </div>
 
@@ -1396,7 +1396,7 @@ input, select, textarea { border-radius: 8px !important; }
               <span class="skema-title">Tanpa Deposit (Rp 0) + 4 Dokumen Asli</span>
               <span class="skema-badge badge-green">Rp 0 Deposit</span>
             </div>
-            <div class="skema-desc">Bebas uang deposit (Rp 0). Wajib memilih &amp; menyerahkan 4 dokumen fisik asli sebagai jaminan.</div>
+            <div class="skema-desc">Bebas uang deposit (Rp 0). Wajib memilih &amp; menyerahkan 4 dokumen fisik asli sebagai jaminan (<strong>jaminan wajib ditahan</strong> selama masa sewa).</div>
           </div>
         </div>
       </div>
@@ -1413,7 +1413,11 @@ input, select, textarea { border-radius: 8px !important; }
 
       <!-- Jaminan tambahan dropdown multiple (untuk Opsi 1 & Opsi 3) -->
       <div class="form-group" id="jaminan-tambahan-group">
-        <label id="label-jaminan-header">Pilih Dokumen Jaminan <span id="label-jaminan-count" style="font-weight:600;color:#FF6B35;">wajib pilih 2 dokumen</span></label>
+        <label id="label-jaminan-header">Pilih Dokumen Jaminan <span id="label-jaminan-count" style="font-weight:600;color:#FF6B35;">wajib pilih 2 dokumen (wajib ditahan)</span></label>
+        <div style="font-size:12px;color:#BE123C;background:#FFF1F2;border:1px solid #FECDD3;border-radius:10px;padding:8px 12px;margin-bottom:10px;display:flex;align-items:center;gap:8px;">
+          <span style="font-size:14px;">⚠️</span>
+          <span><strong>Perhatian:</strong> Dokumen fisik jaminan asli <strong>wajib ditahan</strong> oleh rental selama masa sewa dan dikembalikan saat laptop kembali.</span>
+        </div>
 
         <!-- Tag chips -->
         <div id="jaminan-tags" onclick="toggleJaminanDropdown()"
@@ -1689,8 +1693,9 @@ input, select, textarea { border-radius: 8px !important; }
             <div style="font-size:13px;font-weight:700;color:#1A1A2E;" id="ss-end">—</div>
           </div>
           <div style="grid-column: span 2;">
-            <div style="font-size:10px;color:#8B8B9E;font-weight:700;text-transform:uppercase;letter-spacing:.4px;margin-bottom:3px;">Jaminan</div>
+            <div style="font-size:10px;color:#8B8B9E;font-weight:700;text-transform:uppercase;letter-spacing:.4px;margin-bottom:3px;">Jaminan (Wajib Ditahan)</div>
             <div style="font-size:13px;font-weight:700;color:#1A1A2E;" id="ss-jaminan">—</div>
+            <div style="font-size:11px;color:#E11D48;font-weight:600;margin-top:3px;" id="ss-jaminan-note">⚠️ Dokumen jaminan asli wajib ditahan selama masa sewa</div>
           </div>
         </div>
 
@@ -2092,12 +2097,12 @@ function updateConfirmationReview() {
   if (rJaminan) {
     if (currentScheme === 'deposit_2dok') {
       const docs = selectedJaminan.filter(v => !v.toLowerCase().includes('deposit'));
-      rJaminan.textContent = `Deposit Rp 700.000 + 2 Dokumen (${docs.join(', ') || 'Belum dipilih'})`;
+      rJaminan.textContent = `Deposit Rp 700.000 + 2 Dokumen (${docs.join(', ') || 'Belum dipilih'}) (Jaminan Wajib Ditahan)`;
     } else if (currentScheme === 'ktp_deposit25') {
-      rJaminan.textContent = 'KTP + Uang Deposit Rp 2.500.000';
+      rJaminan.textContent = 'KTP + Uang Deposit Rp 2.500.000 (Deposit Ditahan Sementara)';
     } else if (currentScheme === 'tanpa_deposit4') {
       const docs = selectedJaminan.filter(v => !v.toLowerCase().includes('deposit'));
-      rJaminan.textContent = `Tanpa Deposit (Rp 0) + 4 Dokumen Asli (${docs.join(', ') || 'Belum dipilih'})`;
+      rJaminan.textContent = `Tanpa Deposit (Rp 0) + 4 Dokumen Asli (${docs.join(', ') || 'Belum dipilih'}) (Jaminan Wajib Ditahan)`;
     }
   }
 
@@ -2253,7 +2258,7 @@ function selectJaminanScheme(scheme) {
     if (ktpOnlyNotice) ktpOnlyNotice.style.display = 'none';
     if (cardRek) cardRek.style.display = 'block';
     if (depositNoticeText) depositNoticeText.textContent = 'Deposit Rp 700.000 akan dikembalikan ke rekening ini setelah laptop kembali dalam kondisi baik.';
-    if (labelJaminanCount) labelJaminanCount.textContent = 'wajib pilih 2 dokumen';
+    if (labelJaminanCount) labelJaminanCount.textContent = 'wajib pilih 2 dokumen (wajib ditahan)';
   } else if (scheme === 'ktp_deposit25') {
     currentDeposit = 2500000;
     requiredDocsCount = 0;
@@ -2267,7 +2272,7 @@ function selectJaminanScheme(scheme) {
     if (jaminanGroup) jaminanGroup.style.display = 'block';
     if (ktpOnlyNotice) ktpOnlyNotice.style.display = 'none';
     if (cardRek) cardRek.style.display = 'none';
-    if (labelJaminanCount) labelJaminanCount.textContent = 'wajib pilih 4 dokumen asli';
+    if (labelJaminanCount) labelJaminanCount.textContent = 'wajib pilih 4 dokumen asli (wajib ditahan)';
   }
 
   const depInput = document.getElementById('deposit_uang');
@@ -3237,15 +3242,15 @@ function submitForm() {
       setEl('ss-start',    fmtD(startVal));
       setEl('ss-end',      fmtD(endVal));
 
-      let jaminanText = 'KTP';
+      let jaminanText = 'KTP (Wajib Ditahan)';
       if (currentScheme === 'deposit_2dok') {
         const docs = selectedJaminan.filter(v => !v.toLowerCase().includes('deposit'));
-        jaminanText = `Deposit Rp 700.000 + 2 Dokumen (${docs.join(', ') || 'KTP'})`;
+        jaminanText = `Deposit Rp 700.000 + 2 Dokumen (${docs.join(', ') || 'KTP'}) (Jaminan Wajib Ditahan)`;
       } else if (currentScheme === 'ktp_deposit25') {
-        jaminanText = 'KTP + Uang Deposit Rp 2.500.000';
+        jaminanText = 'KTP + Uang Deposit Rp 2.500.000 (Deposit Ditahan Sementara)';
       } else if (currentScheme === 'tanpa_deposit4') {
         const docs = selectedJaminan.filter(v => !v.toLowerCase().includes('deposit'));
-        jaminanText = `Tanpa Deposit (Rp 0) + 4 Dokumen Asli (${docs.join(', ') || 'KTP'})`;
+        jaminanText = `Tanpa Deposit (Rp 0) + 4 Dokumen Asli (${docs.join(', ') || 'KTP'}) (Jaminan Wajib Ditahan)`;
       }
       setEl('ss-jaminan', jaminanText);
 

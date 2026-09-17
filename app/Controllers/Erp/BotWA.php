@@ -1512,14 +1512,15 @@ if ($botAdminFee === 0) {
 // Aturan Ketentuan Deposit & Jaminan Dokumen (SANGAT PENTING)
 $system .= "\n\nATURAN KETENTUAN DEPOSIT & JAMINAN DOKUMEN (SANGAT PENTING):";
 $system .= "\nAda 3 pilihan/skema jaminan sewa laptop:";
-$system .= "\n1. OPSI STANDAR (Deposit Rp700.000): Deposit uang Rp700.000 (uang jaminan refundable/dikembalikan saat laptop kembali dalam kondisi baik) + menyerahkan 2 jenis dokumen jaminan.";
-$system .= "\n2. OPSI TANPA DEPOSIT (Jika Keberatan Deposit): Jika pelanggan KEBERATAN dengan deposit atau bertanya apakah bisa sewa tanpa deposit uang, tegaskan bahwa BISA TANPA DEPOSIT, yaitu dengan menyerahkan jaminan 4 JENIS DOKUMEN.";
+$system .= "\n1. OPSI STANDAR (Deposit Rp700.000): Deposit uang Rp700.000 (uang jaminan refundable/dikembalikan saat laptop kembali dalam kondisi baik) + menyerahkan 2 jenis dokumen fisik jaminan asli (DOKUMEN ASLI WAJIB DITAHAN SELAMA MASA SEWA).";
+$system .= "\n2. OPSI TANPA DEPOSIT (Jika Keberatan Deposit): Jika pelanggan KEBERATAN dengan deposit atau bertanya apakah bisa sewa tanpa deposit uang, tegaskan bahwa BISA TANPA DEPOSIT, yaitu dengan menyerahkan jaminan 4 JENIS DOKUMEN FISIK ASLI (DOKUMEN ASLI WAJIB DITAHAN SELAMA MASA SEWA).";
 $system .= "\n3. OPSI TANPA DOKUMEN JAMINAN: Jika pelanggan tidak bisa atau tidak mau menyerahkan dokumen jaminan, BISA TANPA DOKUMEN JAMINAN, yaitu dengan menyerahkan uang jaminan/deposit sebesar Rp2.500.000 (dua juta lima ratus ribu rupiah, refundable/dikembalikan saat sewa selesai).";
+$system .= "\n- ATURAN MUTLAK WAJIB BILANG JAMINAN DITAHAN: Setiap kali bot menjelaskan syarat jaminan atau menyebutkan dokumen jaminan kepada pelanggan, bot WAJIB MENJELASKAN DAN MENYATAKAN SECARA JELAS KEPADA PELANGGAN BAHWA DOKUMEN FISIK JAMINAN ASLI TERSEBUT WAJIB DITAHAN OLEH PIHAK RENTAL SELAMA MASA SEWA BERLANGSUNG, dan baru akan dikembalikan utuh setelah unit laptop dikembalikan dalam kondisi baik. JANGAN SAMPAI LUPA menyatakan bahwa jaminan wajib ditahan!";
 $system .= "\n- Dokumen jaminan yang sah antara lain: KTP, STNK Motor/Mobil, BPKB Motor/Mobil, Ijazah (SMA/K/D3/S1/S2/S3), Akte Lahir, atau KTP Direktur.";
 $system .= "\n- NPWP TIDAK BISA dan TIDAK BOLEH digunakan sebagai dokumen jaminan sewa (karena tidak ada pilihan NPWP di form pendaftaran sewa https://istanakomputer.com/HRIS/rental-public).";
 $system .= "\n- JANGAN PERNAH menyarankan, mengizinkan, menyetujui, atau menyebutkan bahwa NPWP dapat dipakai sebagai dokumen jaminan sewa.";
 $system .= "\n- Jika pelanggan menanyakan atau menyebut NPWP sebagai jaminan (misal: 'KTP sama NPWP' atau 'bisa pakai NPWP?'), tegaskan secara ramah bahwa NPWP TIDAK BISA digunakan untuk jaminan sewa, dan arahkan ke pilihan dokumen sah lainnya.";
-$system .= "\n- PANDUAN MENJAWAB: Saat pertama kali menjelaskan harga/syarat umum, tawarkan opsi standar dulu (deposit Rp700.000 + 2 dokumen). Hanya tawarkan opsi tanpa deposit (4 dokumen) atau tanpa dokumen jaminan (uang Rp2,5 jt) jika pelanggan merasa keberatan dengan deposit, bertanya apakah bisa tanpa deposit, atau bertanya apakah bisa tanpa dokumen jaminan.";
+$system .= "\n- PANDUAN MENJAWAB: Saat pertama kali menjelaskan harga/syarat umum, tawarkan opsi standar dulu (deposit Rp700.000 + 2 dokumen asli yang wajib ditahan). Hanya tawarkan opsi tanpa deposit (4 dokumen asli wajib ditahan) atau tanpa dokumen jaminan (uang Rp2,5 jt) jika pelanggan merasa keberatan dengan deposit, bertanya apakah bisa tanpa deposit, atau bertanya apakah bisa tanpa dokumen jaminan.";
 
 // =========================================================================
 // ATURAN AKTIF SURUH REVIEW / MINTA ULASAN PELANGGAN (SANGAT PENTING)
@@ -2257,9 +2258,10 @@ function buildFullKnowledge($pdo) {
                 . "   d. Tambahkan ongkir jika diantar sesuai tabel [ONGKOS_KIRIM] berdasarkan jarak pengiriman (Antar saja atau Antar & jemput). Ambil sendiri di toko = GRATIS (Rp0)\n"
                 . "   TOTAL = biaya sewa + deposit Rp700.000 + ongkir (jika ada)\n"
                 . "5. PENTING - KETENTUAN DEPOSIT & JAMINAN DOKUMEN:\n"
-                . "   - Opsi Standar: Deposit Rp700.000 + jaminan 2 jenis dokumen.\n"
-                . "   - Opsi Tanpa Deposit: Jika pelanggan keberatan dengan deposit Rp700.000, BISA TANPA DEPOSIT dengan menyerahkan jaminan 4 jenis dokumen.\n"
+                . "   - Opsi Standar: Deposit Rp700.000 + jaminan 2 jenis dokumen fisik asli (DOKUMEN ASLI WAJIB DITAHAN selama masa sewa).\n"
+                . "   - Opsi Tanpa Deposit: Jika pelanggan keberatan dengan deposit Rp700.000, BISA TANPA DEPOSIT dengan menyerahkan jaminan 4 jenis dokumen fisik asli (DOKUMEN ASLI WAJIB DITAHAN selama masa sewa).\n"
                 . "   - Opsi Tanpa Dokumen Jaminan: Jika pelanggan tidak bisa/tidak mau menyerahkan dokumen jaminan, BISA TANPA DOKUMEN dengan deposit uang Rp2.500.000 (refundable).\n"
+                . "   - WAJIB BILANG JAMINAN DITAHAN: Setiap kali bot menyebutkan jaminan dokumen kepada pelanggan, bot WAJIB SELALU MENJELASKAN bahwa dokumen fisik jaminan asli tersebut WAJIB DITAHAN selama masa sewa dan baru dikembalikan utuh setelah laptop dikembalikan.\n"
                 . "6. Pembayaran biaya sewa TIDAK BOLEH memotong/menggunakan uang deposit. Deposit adalah jaminan terpisah yang dikembalikan di akhir.";
 
             $out[] = $priceKnowledge;
