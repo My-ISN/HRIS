@@ -13,6 +13,7 @@ $routes->get('rental-public/form', 'RentalPublic::form', ['namespace' => 'App\\C
 $routes->match(['get', 'post'], 'rental-public/calculate-shipping', 'RentalPublic::calculateShipping', ['namespace' => 'App\\Controllers\\Erp']);
 $routes->match(['get', 'post'], 'erp/rental/calculate-shipping', 'RentalPublic::calculateShipping', ['namespace' => 'App\\Controllers\\Erp']);
 $routes->post('rental-public/submit', 'RentalPublic::submit', ['namespace' => 'App\\Controllers\\Erp']);
+$routes->post('rental-public/scan-ktp-ai', 'RentalPublic::scanKtpAi', ['namespace' => 'App\\Controllers\\Erp']);
 $routes->get('rental-public/getPriceByDuration', 'RentalPublic::getPriceByDuration', ['namespace' => 'App\\Controllers\\Erp']);
 $routes->get('writable/uploads/(:any)/(:any)', 'RentalPublic::serveFile/$1/$2', ['namespace' => 'App\\Controllers\\Erp']);
 // Review / Feedback Pelanggan (PUBLIC)

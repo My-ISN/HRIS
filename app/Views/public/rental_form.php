@@ -2825,7 +2825,81 @@ async function processKtpOcr(file, statusEl) {
       <div style="background:#EFF6FF;border:1px solid #BFDBFE;color:#1E40AF;border-radius:10px;padding:10px 12px;font-size:12px;display:flex;align-items:center;gap:10px;">
         <div style="width:16px;height:16px;border:2px solid #3B82F6;border-top-color:transparent;border-radius:50%;animation:ocrSpin 0.8s linear infinite;flex-shrink:0;"></div>
         <div>
-          <span style="font-weight:600;">Memindai KTP (OCR)...</span>
+          <span style="font-weight:600;">Memindai KTP dengan AI Vision...</span>
+          <span style="font-size:11px;color:#3B82F6;margin-left:4px;">Memproses data...</span>
+        </div>
+      </div>
+    `;
+  }
+
+  // 1. Coba Scan dengan AI Vision Backend terlebih dahulu
+  try {
+    const formData = new FormData();
+    formData.append('file', file);
+
+    const resp = await fetch('<?= site_url("rental-public/scan-ktp-ai") ?>', {
+      method: 'POST',
+      body: formData
+    });
+
+    if (resp.ok) {
+      const data = await resp.json();
+      if (data && data.success && (data.nik || data.nama)) {
+        let nikFilled = false;
+        let nameFilled = false;
+
+        if (data.nik) {
+          const nikInput = document.getElementById('nik_pribadi');
+          if (nikInput) {
+            nikInput.value = data.nik;
+            highlightOcrField('nik_pribadi');
+            nikFilled = true;
+          }
+        }
+
+        if (data.nama) {
+          const nameInput = document.getElementById('renter_name');
+          if (nameInput) {
+            nameInput.value = data.nama;
+            highlightOcrField('renter_name');
+            if (typeof updateSummary === 'function') updateSummary();
+            nameFilled = true;
+          }
+        }
+
+        if (statusEl) {
+          statusEl.innerHTML = `
+            <div style="background:#ECFDF5;border:1px solid #A7F3D0;color:#065F46;border-radius:10px;padding:10px 12px;font-size:12px;display:flex;align-items:flex-start;gap:8px;">
+              <span style="font-size:16px;">🤖</span>
+              <div>
+                <strong>KTP Berhasil Dipindai dengan AI!</strong>
+                <div style="margin-top:3px;line-height:1.4;">
+                  ${nikFilled ? `NIK: <strong>${data.nik}</strong><br>` : ''}
+                  ${nameFilled ? `Nama: <strong>${data.nama}</strong><br>` : ''}
+                  <span style="color:#047857;font-size:11px;">Data otomatis terisi pada formulir Data Diri di bawah. Silakan periksa kembali dan edit bila diperlukan.</span>
+                </div>
+              </div>
+            </div>
+          `;
+        }
+        return;
+      }
+    }
+  } catch (aiErr) {
+    console.warn('AI KTP OCR request failed, falling back to local OCR:', aiErr);
+  }
+
+  // 2. Fallback ke Local Tesseract OCR jika AI tidak mengembalikan hasil
+  await runTesseractFallback(file, statusEl);
+}
+
+async function runTesseractFallback(file, statusEl) {
+  if (statusEl) {
+    statusEl.innerHTML = `
+      <div style="background:#EFF6FF;border:1px solid #BFDBFE;color:#1E40AF;border-radius:10px;padding:10px 12px;font-size:12px;display:flex;align-items:center;gap:10px;">
+        <div style="width:16px;height:16px;border:2px solid #3B82F6;border-top-color:transparent;border-radius:50%;animation:ocrSpin 0.8s linear infinite;flex-shrink:0;"></div>
+        <div>
+          <span style="font-weight:600;">Memindai KTP (OCR lokal)...</span>
           <span id="ocr-progress-pct" style="font-size:11px;color:#3B82F6;margin-left:4px;">0%</span>
         </div>
       </div>
@@ -2836,7 +2910,7 @@ async function processKtpOcr(file, statusEl) {
     if (statusEl) {
       statusEl.innerHTML = `
         <div style="background:#FFFBEB;border:1px solid #FDE68A;color:#92400E;border-radius:10px;padding:10px 12px;font-size:12px;">
-          ℹ️ Library pemindai sedang memuat / tidak tersedia. Silakan isi NIK dan Nama di bawah secara manual.
+          ℹ️ Pemindai otomatis tidak tersedia. Silakan isi NIK dan Nama di bawah secara manual.
         </div>
       `;
     }
@@ -2910,7 +2984,7 @@ async function processKtpOcr(file, statusEl) {
       }
     }
   } catch (err) {
-    console.error('OCR Error:', err);
+    console.error('Local OCR Error:', err);
     if (statusEl) {
       statusEl.innerHTML = `
         <div style="background:#F9FAFB;border:1px solid #E5E7EB;color:#4B5563;border-radius:10px;padding:10px 12px;font-size:12px;">
