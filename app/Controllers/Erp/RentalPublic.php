@@ -242,8 +242,11 @@ class RentalPublic extends BaseController
             }
         }
 
-        // Upload KTP terpisah jika ada
+        // Upload KTP terpisah jika ada (baik dari opsi 2 maupun dokumen jaminan)
         $ktpFile = $this->request->getFile('file_ktp');
+        if (!$ktpFile || !$ktpFile->isValid()) {
+            $ktpFile = $this->request->getFile('jaminan_doc_ktp');
+        }
         if ($ktpFile && $ktpFile->isValid() && !$ktpFile->hasMoved()) {
             $newName = $ktpFile->getRandomName();
             $ktpFile->move($uploadDir, $newName);

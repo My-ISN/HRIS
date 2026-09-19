@@ -8,8 +8,22 @@ $admin_fee = $admin_fee ?? get_rental_admin_fee(2);
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
 <title><?= $title ?? 'Form Sewa Laptop' ?></title>
 <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
 <style>
 * { box-sizing: border-box; margin: 0; padding: 0; }
+
+@keyframes ocrGlow {
+  0% { border-color: #00C896; box-shadow: 0 0 0 4px rgba(0,200,150,0.35); }
+  50% { border-color: #00C896; box-shadow: 0 0 0 6px rgba(0,200,150,0.45); }
+  100% { border-color: var(--border); box-shadow: none; }
+}
+@keyframes ocrSpin {
+  to { transform: rotate(360deg); }
+}
+.ocr-highlight {
+  animation: ocrGlow 2.5s ease-out;
+  border-color: #00C896 !important;
+}
 
 :root {
   --primary: #6C3CE1;
@@ -918,8 +932,8 @@ input, select, textarea { border-radius: 8px !important; }
         <div class="sidebar-step-item" id="sbar-step-3" onclick="goToStep(3)">
           <div class="sidebar-step-num">3</div>
           <div>
-            <div class="sidebar-step-label">Data Diri &amp; Jaminan</div>
-            <div class="sidebar-step-sub">Identitas, jaminan &amp; rekening</div>
+            <div class="sidebar-step-label">Jaminan &amp; Data Diri</div>
+            <div class="sidebar-step-sub">Jaminan, data diri &amp; rekening</div>
           </div>
         </div>
         <div class="sidebar-step-item" id="sbar-step-4" onclick="goToStep(4)">
@@ -1302,58 +1316,16 @@ input, select, textarea { border-radius: 8px !important; }
     <!-- Wizard Nav Step 2 -->
     <div class="wizard-nav">
       <button type="button" class="btn-prev" onclick="goToStep(1)">Ganti Laptop &amp; Durasi</button>
-      <button type="button" class="btn-next" onclick="goToStep(3)">Lanjut ke Data Diri &amp; Jaminan</button>
+      <button type="button" class="btn-next" onclick="goToStep(3)">Lanjut ke Jaminan &amp; Data Diri</button>
     </div>
   </div><!-- /section-2 -->
 
-  <!-- Step 3: Data Diri, Jaminan & Rekening -->
+  <!-- Step 3: Jaminan, Data Diri & Rekening -->
   <div id="section-3" class="step-pane" style="display:none;">
     <input type="hidden" id="rental_type" name="rental_type" value="pribadi">
 
-    <!-- Data Diri Pemesan -->
-    <div class="card">
-      <div class="card-title"><span>👤</span> Data Diri Pemesan</div>
-      <div class="form-group">
-        <label>Nama Lengkap <span style="color:#FF6B35;">*</span></label>
-        <input type="text" id="renter_name" name="renter_name" placeholder="Nama sesuai KTP" oninput="updateSummary()">
-      </div>
-      <div class="form-group">
-        <label>NIK <span style="color:#FF6B35;">*</span> <span style="color:#8B8B9E;font-weight:400;font-size:11px;">(16 digit)</span></label>
-        <input type="text" id="nik_pribadi" name="nik_pribadi" placeholder="16 digit NIK" maxlength="16" inputmode="numeric" pattern="[0-9]*" oninput="this.value = this.value.replace(/[^0-9]/g, '')">
-      </div>
-      <div class="form-group">
-        <label>Keperluan Sewa <span style="color:#8B8B9E;font-weight:400;">(opsional)</span></label>
-        <input type="text" id="keperluan" name="keperluan" placeholder="Contoh: Kerja, Ujian, Pribadi...">
-      </div>
-      <div class="form-group">
-        <label>Nomor WhatsApp <span style="color:#FF6B35;">*</span></label>
-        <input type="tel" id="renter_phone" name="renter_phone" placeholder="628xxxxx" inputmode="numeric" pattern="[0-9]*" oninput="this.value = this.value.replace(/[^0-9]/g, '')">
-      </div>
-      <div class="form-group">
-        <label>Nomor WA Keluarga <span style="color:#FF6B35;">*</span> <span style="color:#8B8B9E;font-weight:400;">(darurat)</span></label>
-        <input type="tel" id="family_phone" name="family_phone" placeholder="628xxxxx" inputmode="numeric" pattern="[0-9]*" oninput="this.value = this.value.replace(/[^0-9]/g, '')">
-      </div>
-      <div class="form-group">
-        <label>Sumber Informasi <span style="color:#FF6B35;">*</span></label>
-        <div class="custom-select-wrap">
-          <select id="tau_dari" name="tau_dari" class="custom-select">
-            <option value="">-- Pilih --</option>
-            <?php foreach ($tau_dari_options as $option): ?>
-              <option value="<?= esc($option) ?>"><?= esc($option) ?></option>
-            <?php endforeach; ?>
-          </select>
-          <span class="select-arrow">▾</span>
-        </div>
-      </div>
-      <div class="form-group">
-        <label>Kode Referral <span style="color:#8B8B9E;font-weight:400;">(Opsional - teman pemberi referral dpt 1 poin)</span></label>
-        <input type="text" id="referral_code" name="referral_code" placeholder="No. WA / Kode Referral Teman">
-        <small style="font-size:11px;color:var(--muted);margin-top:2px;display:block;">Jika ada teman yang merekomendasikan Anda, masukkan No. WA / Kode Referral beliau di sini.</small>
-      </div>
-    </div>
-
-    <!-- Jaminan -->
-    <div class="card" id="card-jaminan" style="margin-top:12px;">
+    <!-- Jaminan (Ditampilkan Pertama) -->
+    <div class="card" id="card-jaminan">
       <div class="card-title"><span>🪪</span> Jaminan</div>
 
       <input type="hidden" name="skema_jaminan" id="skema_jaminan" value="deposit_2dok">
@@ -1411,6 +1383,24 @@ input, select, textarea { border-radius: 8px !important; }
         </div>
       </div>
 
+      <!-- Upload KTP untuk Opsi 2 (KTP + Deposit Rp 2.500.000) -->
+      <div id="ktp-upload-container-opsi2" style="display:none;margin-bottom:14px;">
+        <label style="font-size:13px;font-weight:700;color:var(--text);margin-bottom:6px;display:block;">
+          Upload <span style="color:var(--primary);">Foto KTP Asli</span> <span style="color:#FF6B35;">*</span>
+        </label>
+        <div style="border:2px dashed var(--primary);border-radius:12px;padding:16px;text-align:center;background:var(--primary-light);position:relative;cursor:pointer;">
+          <input type="file" id="opsi2_file_ktp" name="file_ktp" accept="image/*,.pdf"
+            style="position:absolute;inset:0;opacity:0;cursor:pointer;width:100%;height:100%;z-index:2;"
+            onchange="handleKtpUpload(this, 'opsi2_ktp_preview', 'opsi2_ktp_status')">
+          <div id="opsi2_ktp_preview">
+            <div style="font-size:28px;margin-bottom:4px;">🪪</div>
+            <div style="font-size:13px;font-weight:700;color:var(--primary);">Pilih / Ambil Foto KTP</div>
+            <div style="font-size:11px;color:var(--muted);margin-top:2px;">Format JPG, PNG, atau PDF • NIK &amp; Nama otomatis terisi</div>
+          </div>
+        </div>
+        <div id="opsi2_ktp_status" style="display:none;margin-top:8px;"></div>
+      </div>
+
       <!-- Jaminan tambahan dropdown multiple (untuk Opsi 1 & Opsi 3) -->
       <div class="form-group" id="jaminan-tambahan-group">
         <label id="label-jaminan-header">Pilih Dokumen Jaminan <span id="label-jaminan-count" style="font-weight:600;color:#FF6B35;">wajib pilih 2 dokumen (wajib ditahan)</span></label>
@@ -1453,6 +1443,48 @@ input, select, textarea { border-radius: 8px !important; }
       <!-- Upload dokumen per jaminan yang dipilih -->
       <div id="jaminan-uploads-container"></div>
 
+    </div>
+
+    <!-- Data Diri Pemesan (Ditampilkan Setelah Jaminan) -->
+    <div class="card" id="card-data-diri" style="margin-top:12px;">
+      <div class="card-title"><span>👤</span> Data Diri Pemesan</div>
+      <div class="form-group">
+        <label>Nama Lengkap <span style="color:#FF6B35;">*</span></label>
+        <input type="text" id="renter_name" name="renter_name" placeholder="Nama sesuai KTP" oninput="updateSummary()">
+      </div>
+      <div class="form-group">
+        <label>NIK <span style="color:#FF6B35;">*</span> <span style="color:#8B8B9E;font-weight:400;font-size:11px;">(16 digit)</span></label>
+        <input type="text" id="nik_pribadi" name="nik_pribadi" placeholder="16 digit NIK" maxlength="16" inputmode="numeric" pattern="[0-9]*" oninput="this.value = this.value.replace(/[^0-9]/g, '')">
+      </div>
+      <div class="form-group">
+        <label>Keperluan Sewa <span style="color:#8B8B9E;font-weight:400;">(opsional)</span></label>
+        <input type="text" id="keperluan" name="keperluan" placeholder="Contoh: Kerja, Ujian, Pribadi...">
+      </div>
+      <div class="form-group">
+        <label>Nomor WhatsApp <span style="color:#FF6B35;">*</span></label>
+        <input type="tel" id="renter_phone" name="renter_phone" placeholder="628xxxxx" inputmode="numeric" pattern="[0-9]*" oninput="this.value = this.value.replace(/[^0-9]/g, '')">
+      </div>
+      <div class="form-group">
+        <label>Nomor WA Keluarga <span style="color:#FF6B35;">*</span> <span style="color:#8B8B9E;font-weight:400;">(darurat)</span></label>
+        <input type="tel" id="family_phone" name="family_phone" placeholder="628xxxxx" inputmode="numeric" pattern="[0-9]*" oninput="this.value = this.value.replace(/[^0-9]/g, '')">
+      </div>
+      <div class="form-group">
+        <label>Sumber Informasi <span style="color:#FF6B35;">*</span></label>
+        <div class="custom-select-wrap">
+          <select id="tau_dari" name="tau_dari" class="custom-select">
+            <option value="">-- Pilih --</option>
+            <?php foreach ($tau_dari_options as $option): ?>
+              <option value="<?= esc($option) ?>"><?= esc($option) ?></option>
+            <?php endforeach; ?>
+          </select>
+          <span class="select-arrow">▾</span>
+        </div>
+      </div>
+      <div class="form-group">
+        <label>Kode Referral <span style="color:#8B8B9E;font-weight:400;">(Opsional - teman pemberi referral dpt 1 poin)</span></label>
+        <input type="text" id="referral_code" name="referral_code" placeholder="No. WA / Kode Referral Teman">
+        <small style="font-size:11px;color:var(--muted);margin-top:2px;display:block;">Jika ada teman yang merekomendasikan Anda, masukkan No. WA / Kode Referral beliau di sini.</small>
+      </div>
     </div>
 
     <!-- Rekening Pengembalian Deposit -->
@@ -1614,7 +1646,7 @@ input, select, textarea { border-radius: 8px !important; }
 
       <!-- Wizard Nav Step 4 -->
       <div class="wizard-nav">
-        <button type="button" class="btn-prev" onclick="goToStep(3)">Ubah Data Diri &amp; Jaminan</button>
+        <button type="button" class="btn-prev" onclick="goToStep(3)">Ubah Jaminan &amp; Data Diri</button>
         <button type="button" class="btn-submit-order btn-disabled" id="btn-submit-final" disabled onclick="submitForm()">
           <span>🚀</span> Kirim Pesanan Sekarang
         </button>
@@ -1876,8 +1908,49 @@ function goToStep(step) {
     }
   }
 
-  // Validasi maju dari Step 3 (Data Diri, Jaminan & Rekening)
+  // Validasi maju dari Step 3 (Jaminan, Data Diri & Rekening)
   if (step > 3) {
+    // 1. Validasi skema jaminan & kelengkapan upload dokumen
+    if (currentScheme === 'deposit_2dok') {
+      const nonDepositJaminan = selectedJaminan.filter(v => !v.toLowerCase().includes('deposit'));
+      if (nonDepositJaminan.length !== 2) {
+        alert('Untuk opsi Standar, Anda wajib memilih tepat 2 dokumen jaminan tambahan.');
+        document.getElementById('card-jaminan')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        return;
+      }
+    } else if (currentScheme === 'ktp_deposit25') {
+      const ktpInp = document.getElementById('opsi2_file_ktp');
+      if (!ktpInp || !ktpInp.files || !ktpInp.files[0]) {
+        alert('Harap upload foto KTP Anda pada bagian Jaminan.');
+        ktpInp?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        return;
+      }
+    } else if (currentScheme === 'tanpa_deposit4') {
+      const nonDepositJaminan = selectedJaminan.filter(v => !v.toLowerCase().includes('deposit'));
+      if (nonDepositJaminan.length !== 4) {
+        alert('Untuk opsi Tanpa Deposit, Anda wajib memilih tepat 4 dokumen fisik asli sebagai jaminan.');
+        document.getElementById('card-jaminan')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        return;
+      }
+    }
+
+    // Cek kelengkapan upload dokumen jaminan
+    if (requiredDocsCount > 0) {
+      let missingDok = [];
+      selectedJaminan.forEach(val => {
+        if (val.toUpperCase().includes('DEPOSIT')) return;
+        const slug = val.toLowerCase().replace(/[^a-z0-9]/g, '_');
+        const inp = document.getElementById('jaminan_upload_' + slug);
+        if (!inp || !inp.files || !inp.files[0]) missingDok.push(val);
+      });
+      if (missingDok.length > 0) {
+        alert('Harap upload foto/dokumen untuk: ' + missingDok.join(', '));
+        document.getElementById('jaminan-uploads-container')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        return;
+      }
+    }
+
+    // 2. Validasi data diri pemesan
     const name = (document.getElementById('renter_name')?.value || '').trim();
     const nik = (document.getElementById('nik_pribadi')?.value || '').trim();
     const phone = (document.getElementById('renter_phone')?.value || '').trim();
@@ -1915,37 +1988,7 @@ function goToStep(step) {
       return;
     }
 
-    // Validasi skema jaminan
-    if (currentScheme === 'deposit_2dok') {
-      const nonDepositJaminan = selectedJaminan.filter(v => !v.toLowerCase().includes('deposit'));
-      if (nonDepositJaminan.length !== 2) {
-        alert('Untuk opsi Standar, Anda wajib memilih tepat 2 dokumen jaminan tambahan.');
-        return;
-      }
-    } else if (currentScheme === 'tanpa_deposit4') {
-      const nonDepositJaminan = selectedJaminan.filter(v => !v.toLowerCase().includes('deposit'));
-      if (nonDepositJaminan.length !== 4) {
-        alert('Untuk opsi Tanpa Deposit, Anda wajib memilih tepat 4 dokumen fisik asli sebagai jaminan.');
-        return;
-      }
-    }
-
-    // Cek kelengkapan upload dokumen jaminan
-    if (requiredDocsCount > 0) {
-      let missingDok = [];
-      selectedJaminan.forEach(val => {
-        if (val.toUpperCase().includes('DEPOSIT')) return;
-        const slug = val.toLowerCase().replace(/[^a-z0-9]/g, '_');
-        const inp = document.getElementById('jaminan_upload_' + slug);
-        if (!inp || !inp.files || !inp.files[0]) missingDok.push(val);
-      });
-      if (missingDok.length > 0) {
-        alert('Harap upload foto/dokumen untuk: ' + missingDok.join(', '));
-        return;
-      }
-    }
-
-    // Validasi rekening pengembalian deposit jika ada deposit
+    // 3. Validasi rekening pengembalian deposit jika ada deposit
     if (currentDeposit > 0) {
       const namaBank = document.getElementById('nama_bank')?.value || '';
       const noRek = (document.getElementById('nomor_rekening')?.value || '').trim();
@@ -2248,6 +2291,7 @@ function selectJaminanScheme(scheme) {
   const cardRek = document.getElementById('card-rekening-deposit');
   const jaminanGroup = document.getElementById('jaminan-tambahan-group');
   const ktpOnlyNotice = document.getElementById('ktp-only-notice');
+  const ktpUploadOpsi2 = document.getElementById('ktp-upload-container-opsi2');
   const depositNoticeText = document.getElementById('deposit-notice-text');
   const labelJaminanCount = document.getElementById('label-jaminan-count');
 
@@ -2256,6 +2300,7 @@ function selectJaminanScheme(scheme) {
     requiredDocsCount = 2;
     if (jaminanGroup) jaminanGroup.style.display = 'block';
     if (ktpOnlyNotice) ktpOnlyNotice.style.display = 'none';
+    if (ktpUploadOpsi2) ktpUploadOpsi2.style.display = 'none';
     if (cardRek) cardRek.style.display = 'block';
     if (depositNoticeText) depositNoticeText.textContent = 'Deposit Rp 700.000 akan dikembalikan ke rekening ini setelah laptop kembali dalam kondisi baik.';
     if (labelJaminanCount) labelJaminanCount.textContent = 'wajib pilih 2 dokumen (wajib ditahan)';
@@ -2264,6 +2309,7 @@ function selectJaminanScheme(scheme) {
     requiredDocsCount = 0;
     if (jaminanGroup) jaminanGroup.style.display = 'none';
     if (ktpOnlyNotice) ktpOnlyNotice.style.display = 'block';
+    if (ktpUploadOpsi2) ktpUploadOpsi2.style.display = 'block';
     if (cardRek) cardRek.style.display = 'block';
     if (depositNoticeText) depositNoticeText.textContent = 'Deposit Rp 2.500.000 akan dikembalikan ke rekening ini setelah laptop kembali dalam kondisi baik.';
   } else if (scheme === 'tanpa_deposit4') {
@@ -2271,6 +2317,7 @@ function selectJaminanScheme(scheme) {
     requiredDocsCount = 4;
     if (jaminanGroup) jaminanGroup.style.display = 'block';
     if (ktpOnlyNotice) ktpOnlyNotice.style.display = 'none';
+    if (ktpUploadOpsi2) ktpUploadOpsi2.style.display = 'none';
     if (cardRek) cardRek.style.display = 'none';
     if (labelJaminanCount) labelJaminanCount.textContent = 'wajib pilih 4 dokumen asli (wajib ditahan)';
   }
@@ -2626,26 +2673,48 @@ function renderJaminanUploads() {
     const isDeposit = val.toUpperCase().includes('DEPOSIT');
     if (isDeposit) return; // deposit tidak perlu upload
 
+    const isKtp = val.toUpperCase().includes('KTP');
     const inputId = 'jaminan_upload_' + slug;
     const div = document.createElement('div');
     div.className = 'form-group';
     div.style.marginBottom = '12px';
-    div.innerHTML = `
-      <label style="font-size:13px;font-weight:600;color:var(--text);">
-        Upload <span style="color:var(--primary);">${val}</span>
-        <span style="color:#FF6B35;">*</span>
-      </label>
-      <div style="border:2px dashed var(--primary);border-radius:12px;padding:14px;text-align:center;background:var(--primary-light);position:relative;cursor:pointer;">
-        <input type="file" id="${inputId}" name="jaminan_doc_${slug}" accept="image/*,.pdf"
-          style="position:absolute;inset:0;opacity:0;cursor:pointer;width:100%;height:100%;"
-          onchange="previewJaminanDoc(this, '${inputId}_preview')">
-        <div id="${inputId}_preview">
-          <div style="font-size:22px;margin-bottom:4px;">📄</div>
-          <div style="font-size:12px;font-weight:600;color:var(--primary);">Tap untuk upload ${val}</div>
-          <div style="font-size:11px;color:var(--muted);margin-top:2px;">JPG, PNG, atau PDF • Maks 5MB</div>
+
+    if (isKtp) {
+      div.innerHTML = `
+        <label style="font-size:13px;font-weight:600;color:var(--text);">
+          Upload <span style="color:var(--primary);">${val}</span>
+          <span style="color:#FF6B35;">*</span>
+        </label>
+        <div style="border:2px dashed var(--primary);border-radius:12px;padding:14px;text-align:center;background:var(--primary-light);position:relative;cursor:pointer;">
+          <input type="file" id="${inputId}" name="jaminan_doc_${slug}" accept="image/*,.pdf"
+            style="position:absolute;inset:0;opacity:0;cursor:pointer;width:100%;height:100%;z-index:2;"
+            onchange="handleKtpUpload(this, '${inputId}_preview', '${inputId}_status')">
+          <div id="${inputId}_preview">
+            <div style="font-size:24px;margin-bottom:4px;">🪪</div>
+            <div style="font-size:12px;font-weight:600;color:var(--primary);">Tap untuk upload ${val}</div>
+            <div style="font-size:11px;color:var(--muted);margin-top:2px;">Format JPG, PNG, atau PDF • NIK &amp; Nama otomatis terisi</div>
+          </div>
         </div>
-      </div>
-    `;
+        <div id="${inputId}_status" style="display:none;margin-top:8px;"></div>
+      `;
+    } else {
+      div.innerHTML = `
+        <label style="font-size:13px;font-weight:600;color:var(--text);">
+          Upload <span style="color:var(--primary);">${val}</span>
+          <span style="color:#FF6B35;">*</span>
+        </label>
+        <div style="border:2px dashed var(--primary);border-radius:12px;padding:14px;text-align:center;background:var(--primary-light);position:relative;cursor:pointer;">
+          <input type="file" id="${inputId}" name="jaminan_doc_${slug}" accept="image/*,.pdf"
+            style="position:absolute;inset:0;opacity:0;cursor:pointer;width:100%;height:100%;z-index:2;"
+            onchange="previewJaminanDoc(this, '${inputId}_preview')">
+          <div id="${inputId}_preview">
+            <div style="font-size:22px;margin-bottom:4px;">📄</div>
+            <div style="font-size:12px;font-weight:600;color:var(--primary);">Tap untuk upload ${val}</div>
+            <div style="font-size:11px;color:var(--muted);margin-top:2px;">JPG, PNG, atau PDF • Maks 5MB</div>
+          </div>
+        </div>
+      `;
+    }
     container.appendChild(div);
   });
 }
@@ -2665,20 +2734,303 @@ function previewJaminanDoc(input, previewId) {
   }
 }
 
-function previewKtp(input) {
-  const area = document.getElementById('ktp-preview-area');
-  if (input.files && input.files[0]) {
-    const file = input.files[0];
+function handleKtpUpload(input, previewId, statusId) {
+  if (!input.files || !input.files[0]) return;
+  const file = input.files[0];
+
+  // 1. Preview
+  const previewArea = document.getElementById(previewId);
+  if (previewArea) {
     if (file.type.startsWith('image/')) {
       const reader = new FileReader();
       reader.onload = e => {
-        area.innerHTML = `<img src="${e.target.result}" class="ktp-preview-img" alt="Preview KTP"><div style="font-size:11px;color:var(--primary);font-weight:600;margin-top:6px;">✓ ${file.name}</div>`;
+        previewArea.innerHTML = `<img src="${e.target.result}" style="width:100%;max-height:160px;object-fit:cover;border-radius:8px;" alt="Preview KTP"><div style="font-size:11px;color:var(--primary);font-weight:600;margin-top:6px;">✓ ${file.name}</div>`;
       };
       reader.readAsDataURL(file);
     } else {
-      area.innerHTML = `<div style="font-size:28px;">📄</div><div style="font-size:13px;font-weight:600;color:var(--primary);">✓ ${file.name}</div>`;
+      previewArea.innerHTML = `<div style="font-size:26px;">📄</div><div style="font-size:12px;font-weight:600;color:var(--primary);">✓ ${file.name}</div>`;
     }
   }
+
+  // 2. Status container
+  const statusEl = document.getElementById(statusId);
+
+  // Jika bukan gambar (misal PDF), beri tahu user untuk mengisi manual
+  if (!file.type.startsWith('image/')) {
+    if (statusEl) {
+      statusEl.style.display = 'block';
+      statusEl.innerHTML = `<div style="background:#F3F4F6;border:1px solid #E5E7EB;color:#374151;border-radius:8px;padding:8px 12px;font-size:12px;">📄 File PDF terunggah. Silakan lengkapi NIK dan Nama Anda di bawah secara manual.</div>`;
+    }
+    return;
+  }
+
+  // 3. Jalankan OCR
+  processKtpOcr(file, statusEl);
+}
+
+function preprocessKtpImage(file) {
+  return new Promise((resolve) => {
+    const img = new Image();
+    const url = URL.createObjectURL(file);
+    img.onload = () => {
+      URL.revokeObjectURL(url);
+      try {
+        const canvas = document.createElement('canvas');
+        const ctx = canvas.getContext('2d');
+
+        const maxDim = 1400;
+        let w = img.width;
+        let h = img.height;
+        if (w > maxDim || h > maxDim) {
+          if (w > h) {
+            h = Math.round((h * maxDim) / w);
+            w = maxDim;
+          } else {
+            w = Math.round((w * maxDim) / h);
+            h = maxDim;
+          }
+        }
+
+        canvas.width = w;
+        canvas.height = h;
+        ctx.drawImage(img, 0, 0, w, h);
+
+        const imgData = ctx.getImageData(0, 0, w, h);
+        const d = imgData.data;
+        const contrast = 1.25;
+        for (let i = 0; i < d.length; i += 4) {
+          const gray = 0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2];
+          let val = ((gray - 128) * contrast) + 128;
+          val = Math.max(0, Math.min(255, val));
+          d[i] = val;
+          d[i + 1] = val;
+          d[i + 2] = val;
+        }
+        ctx.putImageData(imgData, 0, 0);
+        resolve(canvas.toDataURL('image/jpeg', 0.88));
+      } catch (e) {
+        console.warn('Canvas preprocessing error:', e);
+        resolve(file);
+      }
+    };
+    img.onerror = () => resolve(file);
+    img.src = url;
+  });
+}
+
+async function processKtpOcr(file, statusEl) {
+  if (statusEl) {
+    statusEl.style.display = 'block';
+    statusEl.innerHTML = `
+      <div style="background:#EFF6FF;border:1px solid #BFDBFE;color:#1E40AF;border-radius:10px;padding:10px 12px;font-size:12px;display:flex;align-items:center;gap:10px;">
+        <div style="width:16px;height:16px;border:2px solid #3B82F6;border-top-color:transparent;border-radius:50%;animation:ocrSpin 0.8s linear infinite;flex-shrink:0;"></div>
+        <div>
+          <span style="font-weight:600;">Memindai KTP (OCR)...</span>
+          <span id="ocr-progress-pct" style="font-size:11px;color:#3B82F6;margin-left:4px;">0%</span>
+        </div>
+      </div>
+    `;
+  }
+
+  if (typeof Tesseract === 'undefined') {
+    if (statusEl) {
+      statusEl.innerHTML = `
+        <div style="background:#FFFBEB;border:1px solid #FDE68A;color:#92400E;border-radius:10px;padding:10px 12px;font-size:12px;">
+          ℹ️ Library pemindai sedang memuat / tidak tersedia. Silakan isi NIK dan Nama di bawah secara manual.
+        </div>
+      `;
+    }
+    return;
+  }
+
+  try {
+    const processedImg = await preprocessKtpImage(file);
+    const result = await Tesseract.recognize(processedImg, 'eng', {
+      logger: m => {
+        if (m.status === 'recognizing text' && m.progress != null) {
+          const pct = Math.round(m.progress * 100);
+          const pEl = document.getElementById('ocr-progress-pct');
+          if (pEl) pEl.textContent = pct + '%';
+        }
+      }
+    });
+
+    const fullText = result && result.data ? result.data.text : '';
+    const extracted = extractKtpInfoFromText(fullText);
+
+    let nikFilled = false;
+    let nameFilled = false;
+
+    if (extracted.nik) {
+      const nikInput = document.getElementById('nik_pribadi');
+      if (nikInput) {
+        nikInput.value = extracted.nik;
+        highlightOcrField('nik_pribadi');
+        nikFilled = true;
+      }
+    }
+
+    if (extracted.nama) {
+      const nameInput = document.getElementById('renter_name');
+      if (nameInput) {
+        nameInput.value = extracted.nama;
+        highlightOcrField('renter_name');
+        if (typeof updateSummary === 'function') updateSummary();
+        nameFilled = true;
+      }
+    }
+
+    if (statusEl) {
+      if (nikFilled || nameFilled) {
+        statusEl.innerHTML = `
+          <div style="background:#ECFDF5;border:1px solid #A7F3D0;color:#065F46;border-radius:10px;padding:10px 12px;font-size:12px;display:flex;align-items:flex-start;gap:8px;">
+            <span style="font-size:16px;">✅</span>
+            <div>
+              <strong>KTP Berhasil Dipindai!</strong>
+              <div style="margin-top:3px;line-height:1.4;">
+                ${nikFilled ? `NIK: <strong>${extracted.nik}</strong><br>` : ''}
+                ${nameFilled ? `Nama: <strong>${extracted.nama}</strong><br>` : ''}
+                <span style="color:#047857;font-size:11px;">Data otomatis terisi pada formulir Data Diri di bawah. Silakan periksa kembali dan edit bila diperlukan.</span>
+              </div>
+            </div>
+          </div>
+        `;
+      } else {
+        statusEl.innerHTML = `
+          <div style="background:#FFFBEB;border:1px solid #FDE68A;color:#92400E;border-radius:10px;padding:10px 12px;font-size:12px;display:flex;align-items:flex-start;gap:8px;">
+            <span style="font-size:16px;">ℹ️</span>
+            <div>
+              <strong>KTP Berhasil Diupload</strong>
+              <div style="margin-top:2px;font-size:11px;">
+                Teks pada foto kurang terbaca jelas. Silakan lengkapi atau periksa <strong>NIK &amp; Nama Lengkap</strong> Anda secara manual pada formulir Data Diri di bawah.
+              </div>
+            </div>
+          </div>
+        `;
+      }
+    }
+  } catch (err) {
+    console.error('OCR Error:', err);
+    if (statusEl) {
+      statusEl.innerHTML = `
+        <div style="background:#F9FAFB;border:1px solid #E5E7EB;color:#4B5563;border-radius:10px;padding:10px 12px;font-size:12px;">
+          ✓ Foto KTP terunggah. Silakan lengkapi NIK dan Nama di formulir bawah secara manual.
+        </div>
+      `;
+    }
+  }
+}
+
+function extractKtpInfoFromText(text) {
+  let nik = '';
+  let nama = '';
+
+  if (!text) return { nik, nama };
+
+  const lines = text.split('\n').map(l => l.trim()).filter(Boolean);
+
+  // 1. EXTRACTION OF NIK
+  for (let i = 0; i < lines.length; i++) {
+    const line = lines[i];
+    if (/N[\s:!\.I|1]*[I1l\|][\s:!\.I|1]*K/i.test(line) || /NIK/i.test(line)) {
+      let cleaned = line.replace(/N[\s:!\.I|1]*[I1l\|][\s:!\.I|1]*K/i, '')
+                        .replace(/[oO]/g, '0')
+                        .replace(/[lI|!]/g, '1')
+                        .replace(/[bB]/g, '8')
+                        .replace(/[sS]/g, '5')
+                        .replace(/[zZ]/g, '2')
+                        .replace(/[^0-9]/g, '');
+      if (cleaned.length >= 16) {
+        nik = cleaned.substring(0, 16);
+        break;
+      }
+      if (i + 1 < lines.length) {
+        let nextClean = lines[i + 1].replace(/[oO]/g, '0')
+                                   .replace(/[lI|!]/g, '1')
+                                   .replace(/[bB]/g, '8')
+                                   .replace(/[sS]/g, '5')
+                                   .replace(/[zZ]/g, '2')
+                                   .replace(/[^0-9]/g, '');
+        if (nextClean.length >= 16) {
+          nik = nextClean.substring(0, 16);
+          break;
+        }
+      }
+    }
+  }
+
+  // Fallback NIK: Any 16 digit sequence matching Indonesian province code (11-92)
+  if (!nik) {
+    const rawClean = text.replace(/[oO]/g, '0')
+                         .replace(/[lI|!]/g, '1')
+                         .replace(/[bB]/g, '8')
+                         .replace(/[sS]/g, '5')
+                         .replace(/[zZ]/g, '2');
+    const matches = rawClean.match(/\b([1-9][1-9]\d{14})\b/g);
+    if (matches && matches.length > 0) {
+      nik = matches[0];
+    } else {
+      const any16 = rawClean.match(/\d{16}/);
+      if (any16) nik = any16[0];
+    }
+  }
+
+  // 2. EXTRACTION OF NAMA
+  for (let i = 0; i < lines.length; i++) {
+    const line = lines[i];
+    const match = line.match(/(?:NAMA|NARNA|NAM A)[\s:;.-]*(.+)/i);
+    if (match && match[1]) {
+      let candidate = match[1].trim();
+      if (!candidate || candidate.replace(/[^a-zA-Z]/g, '').length < 3) {
+        if (i + 1 < lines.length && !/(?:TEMPAT|TGL|LAHIR|ALAMAT|AGAMA|JENIS|STATUS|GOL)/i.test(lines[i + 1])) {
+          candidate = lines[i + 1].trim();
+        }
+      }
+      candidate = candidate.replace(/^[:;\s\-\.]+/, '');
+      candidate = candidate.split(/(?:TEMPAT|TGL|LAHIR|ALAMAT|JENIS|STATUS|AGAMA|GOL|RT|RW)/i)[0];
+      candidate = candidate.replace(/[^a-zA-Z\s\.\,\']/g, '').trim();
+      if (candidate.length >= 3) {
+        nama = candidate.toUpperCase();
+        break;
+      }
+    }
+  }
+
+  // Fallback Nama: If not found by keyword, check lines between NIK and TEMPAT/TGL LAHIR
+  if (!nama && nik) {
+    let nikIdx = -1;
+    let tempatIdx = -1;
+    for (let i = 0; i < lines.length; i++) {
+      if (lines[i].includes(nik) || /NIK/i.test(lines[i])) nikIdx = i;
+      if (/(?:TEMPAT|LAHIR)/i.test(lines[i])) { tempatIdx = i; break; }
+    }
+    if (nikIdx !== -1 && tempatIdx > nikIdx) {
+      for (let j = nikIdx + 1; j < tempatIdx; j++) {
+        let lineClean = lines[j].replace(/[^a-zA-Z\s]/g, '').trim();
+        if (lineClean.length >= 3 && !/PROVINSI|KABUPATEN|KOTA|REPUBLIK|INDONESIA/i.test(lineClean)) {
+          nama = lineClean.toUpperCase();
+          break;
+        }
+      }
+    }
+  }
+
+  return { nik, nama };
+}
+
+function highlightOcrField(fieldId) {
+  const el = document.getElementById(fieldId);
+  if (!el) return;
+  el.classList.remove('ocr-highlight');
+  void el.offsetWidth;
+  el.classList.add('ocr-highlight');
+  setTimeout(() => {
+    el.classList.remove('ocr-highlight');
+  }, 4000);
+}
+
+function previewKtp(input) {
+  handleKtpUpload(input, 'ktp-preview-area', 'ktp-ocr-status');
 }
 
 // =========== ACCESSORIES ===========
@@ -3194,6 +3546,12 @@ function submitForm() {
       formData.append('jaminan_doc_' + slug, inp.files[0]);
     }
   });
+
+  // Attach KTP jika diupload via opsi 2 (KTP + Deposit)
+  const ktpOpsi2 = document.getElementById('opsi2_file_ktp');
+  if (ktpOpsi2 && ktpOpsi2.files && ktpOpsi2.files[0]) {
+    formData.append('file_ktp', ktpOpsi2.files[0]);
+  }
 
   fetch('<?= site_url("rental-public/submit") ?>', {
     method: 'POST',
