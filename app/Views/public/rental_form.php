@@ -1316,7 +1316,7 @@ input, select, textarea { border-radius: 8px !important; }
     <!-- Wizard Nav Step 2 -->
     <div class="wizard-nav">
       <button type="button" class="btn-prev" onclick="goToStep(1)">Ganti Laptop &amp; Durasi</button>
-      <button type="button" class="btn-next" onclick="goToStep(3)">Lanjut ke Jaminan &amp; Data Diri</button>
+      <button type="button" id="btn-next-step2" class="btn-next" onclick="goToStep(3)">Lanjut ke Jaminan &amp; Data Diri</button>
     </div>
   </div><!-- /section-2 -->
 
@@ -2525,21 +2525,59 @@ function fetchDynamicShipping(lat, lng, address) {
       const elJemput = document.getElementById('price-jemput-val');
       const elTierAntar = document.getElementById('tier-antar-val');
       const elTierJemput = document.getElementById('tier-jemput-val');
-      if (elAntar) elAntar.textContent = 'Rp ' + Number(currentCostAntar).toLocaleString('id-ID');
-      if (elJemput) elJemput.textContent = 'Rp ' + Number(currentCostJemput).toLocaleString('id-ID');
-      if (elTierAntar) elTierAntar.textContent = '(' + currentTierName + ')';
-      if (elTierJemput) elTierJemput.textContent = '(' + currentTierName + ')';
+      const btnNextStep2 = document.getElementById('btn-next-step2');
+      const radioGroup = document.getElementById('shipping-radio-group');
+      
+      if (data.distance_km > 20) {
+        if (badge) {
+          badge.innerHTML = `<span style="color:#dc3545;font-weight:700;">❌ Jarak terlalu jauh (~${data.distance_km} km). Maksimal pengiriman adalah 20 km.</span>`;
+        }
+        if (btnNextStep2) {
+          btnNextStep2.disabled = true;
+          btnNextStep2.style.opacity = '0.5';
+          btnNextStep2.style.cursor = 'not-allowed';
+        }
+        if (radioGroup) {
+          radioGroup.style.opacity = '0.5';
+          radioGroup.style.pointerEvents = 'none';
+        }
+      } else {
+        if (badge) {
+          badge.innerHTML = `<span style="color:#28a745;font-weight:700;">📍 Jarak rute jalan: ~${data.distance_km} km</span> <span style="font-size:11px;color:var(--muted);">(${data.tier_name}) dari Kantor Iskom Kp. Makasar</span>`;
+        }
+        if (btnNextStep2) {
+          btnNextStep2.disabled = false;
+          btnNextStep2.style.opacity = '1';
+          btnNextStep2.style.cursor = 'pointer';
+        }
+        if (radioGroup) {
+          radioGroup.style.opacity = '1';
+          radioGroup.style.pointerEvents = 'auto';
+        }
+        
+        if (elAntar) elAntar.textContent = 'Rp ' + Number(currentCostAntar).toLocaleString('id-ID');
+        if (elJemput) elJemput.textContent = 'Rp ' + Number(currentCostJemput).toLocaleString('id-ID');
+        if (elTierAntar) elTierAntar.textContent = '(' + currentTierName + ')';
+        if (elTierJemput) elTierJemput.textContent = '(' + currentTierName + ')';
 
-      if (badge) {
-        badge.innerHTML = `<span style="color:#28a745;font-weight:700;">📍 Jarak rute jalan: ~${data.distance_km} km</span> <span style="font-size:11px;color:var(--muted);">(${data.tier_name}) dari Kantor Iskom Kp. Makasar</span>`;
-      }
-
-      if (currentShippingMode === 'antar' || currentShippingMode === 'jemput') {
-        selectShippingMode(currentShippingMode);
+        if (currentShippingMode === 'antar' || currentShippingMode === 'jemput') {
+          selectShippingMode(currentShippingMode);
+        }
       }
     } else {
       if (badge && !currentDistKm) {
         badge.innerHTML = '<span style="color:var(--muted);">💡 Tarif pengiriman dihitung otomatis berdasarkan alamat domisili.</span>';
+      }
+      const btnNextStep2 = document.getElementById('btn-next-step2');
+      const radioGroup = document.getElementById('shipping-radio-group');
+      if (btnNextStep2) {
+        btnNextStep2.disabled = false;
+        btnNextStep2.style.opacity = '1';
+        btnNextStep2.style.cursor = 'pointer';
+      }
+      if (radioGroup) {
+        radioGroup.style.opacity = '1';
+        radioGroup.style.pointerEvents = 'auto';
       }
     }
   })
@@ -2547,6 +2585,17 @@ function fetchDynamicShipping(lat, lng, address) {
     console.error('Shipping calculation error:', err);
     if (badge && !currentDistKm) {
       badge.innerHTML = '<span style="color:var(--muted);">💡 Tarif pengiriman dihitung otomatis berdasarkan alamat domisili.</span>';
+    }
+    const btnNextStep2 = document.getElementById('btn-next-step2');
+    const radioGroup = document.getElementById('shipping-radio-group');
+    if (btnNextStep2) {
+      btnNextStep2.disabled = false;
+      btnNextStep2.style.opacity = '1';
+      btnNextStep2.style.cursor = 'pointer';
+    }
+    if (radioGroup) {
+      radioGroup.style.opacity = '1';
+      radioGroup.style.pointerEvents = 'auto';
     }
   });
 }
