@@ -432,6 +432,53 @@ class RentalPublic extends BaseController
                 log_message('error', '[RentalPublic] Error insert invoice: ' . $invErr->getMessage());
             }
 
+            // 4. Send Android Push Notification
+            try {
+                $superUsers = $db->table('ci_erp_users')
+                    ->whereIn('user_type', ['company', 'super_user', 'superadmin'])
+                    ->where('is_active', 1)
+                    ->get()->getResultArray();
+                $userIds = array_column($superUsers, 'user_id');
+
+                $staffRoles = $db->table('ci_staff_roles')
+                    ->groupStart()
+                        ->where('role_access', 1)
+                        ->orLike('role_resources', 'rent_plan')
+                        ->orLike('role_resources', 'mobile_rent_plan_enable')
+                    ->groupEnd()
+                    ->get()->getResultArray();
+
+                if (!empty($staffRoles)) {
+                    $roleIds = array_column($staffRoles, 'role_id');
+                    if (!empty($roleIds)) {
+                        $staffUsers = $db->table('ci_erp_users')
+                            ->whereIn('user_role_id', $roleIds)
+                            ->where('user_type', 'staff')
+                            ->where('is_active', 1)
+                            ->get()->getResultArray();
+                        $userIds = array_merge($userIds, array_column($staffUsers, 'user_id'));
+                    }
+                }
+                
+                $userIds = array_unique($userIds);
+
+                if (!empty($userIds)) {
+                    $tokens = $db->table('ci_user_fcm_tokens')->whereIn('user_id', $userIds)->get()->getResultArray();
+                    if (!empty($tokens)) {
+                        $fcmTokens = array_column($tokens, 'fcm_token');
+                        $notifTitle = "Penyewa Baru";
+                        $laptopNameStr = $laptop['name'] ?? $kodeLaptop;
+                        $notifBody = "Ada pesanan sewa baru dari " . $name . " (" . $laptopNameStr . ")";
+                        
+                        \App\Controllers\MobileApi::send_push($fcmTokens, $notifTitle, $notifBody, [
+                            'type' => 'rent_plan'
+                        ]);
+                    }
+                }
+            } catch (\Throwable $fcmErr) {
+                log_message('error', '[RentalPublic] FCM Error: ' . $fcmErr->getMessage());
+            }
+
             // ── PROCESS REFERRAL POINTS ──────────────────────────────────────────
             if (!empty($referralCode)) {
                 try {
