@@ -208,7 +208,7 @@ class Adms extends BaseController
                     [$employeeId, $tanggal]
                 )->getRow();
 
-                $isBeforeTen = ($jam < '10:00:00');
+                $isBeforeEleven = ($jam < '11:00:00');
 
                 if (!$existing) {
                     // Record belum ada -> Insert clock_in baru
@@ -229,10 +229,10 @@ class Adms extends BaseController
                 } else {
                     $existingClockIn = $existing->clock_in;
 
-                    // JIKA TAP DI BAWAH JAM 10:00
+                    // JIKA TAP DI BAWAH JAM 11:00
                     // Walaupun tap 2x / 10x (misal jam 09:00 dan 09:01), tetap dihitung sebagai Absen Masuk
                     // dan TIDAK BOLEH masuk ke clock_out atau break_out (istirahat)
-                    if ($isBeforeTen) {
+                    if ($isBeforeEleven) {
                         if (empty($existingClockIn) || $existingClockIn == '0000-00-00 00:00:00') {
                             $this->db->table('ci_timesheet')
                                 ->where('time_attendance_id', $existing->time_attendance_id)
@@ -243,14 +243,14 @@ class Adms extends BaseController
                                     'updated_at'          => date('Y-m-d H:i:s'),
                                 ]);
                             $inserted++;
-                            log_message('info', "[ADMS] UPDATE clock_in (sebelum jam 10) PIN=$pin employee=$employeeId tanggal=$tanggal jam=$jam");
+                            log_message('info', "[ADMS] UPDATE clock_in (sebelum jam 11) PIN=$pin employee=$employeeId tanggal=$tanggal jam=$jam");
                         } else {
                             // Sudah ada clock_in sebelumnya, pertahankan clock_in awal dan abaikan tap duplikat
                             $skipped++;
-                            log_message('info', "[ADMS] SKIP tap berulang sebelum jam 10 (tetap absen masuk) PIN=$pin employee=$employeeId tanggal=$tanggal jam=$jam");
+                            log_message('info', "[ADMS] SKIP tap berulang sebelum jam 11 (tetap absen masuk) PIN=$pin employee=$employeeId tanggal=$tanggal jam=$jam");
                         }
                     } else {
-                        // SETELAH JAM 10:00 KE ATAS (jam >= 10:00:00)
+                        // SETELAH JAM 11:00 KE ATAS (jam >= 11:00:00)
                         if (empty($existingClockIn) || $existingClockIn == '0000-00-00 00:00:00') {
                             // Belum ada clock in hari ini, isi sebagai clock in masuk siang
                             $this->db->table('ci_timesheet')
@@ -262,7 +262,7 @@ class Adms extends BaseController
                                     'updated_at'          => date('Y-m-d H:i:s'),
                                 ]);
                             $inserted++;
-                            log_message('info', "[ADMS] UPDATE clock_in (setelah jam 10) PIN=$pin employee=$employeeId tanggal=$tanggal jam=$jam");
+                            log_message('info', "[ADMS] UPDATE clock_in (setelah jam 11) PIN=$pin employee=$employeeId tanggal=$tanggal jam=$jam");
                         } elseif ($datetime > $existingClockIn) {
                             if ($status === 2) {
                                 // Status 2 = Break Out (Mulai Istirahat)

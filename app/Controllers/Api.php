@@ -103,8 +103,8 @@ class Api extends ResourceController
 
             return $this->respond(['status' => true, 'message' => 'Berhasil Absen Masuk: ' . $nama], 200);
         } else {
-            // Di bawah jam 10:00 tetap dihitung Absen Masuk (tidak dijadikan Pulang / Istirahat)
-            if ($jam_scan < '10:00:00') {
+            // Di bawah jam 11:00 tetap dihitung Absen Masuk (tidak dijadikan Pulang / Istirahat)
+            if ($jam_scan < '11:00:00') {
                 if (empty($cek_absensi['clock_in']) || $cek_absensi['clock_in'] == '0000-00-00 00:00:00') {
                     $db->table('ci_timesheet')->where('time_attendance_id', $cek_absensi['time_attendance_id'])->update([
                         'clock_in' => $waktu_full,
@@ -114,7 +114,7 @@ class Api extends ResourceController
                 return $this->respond(['status' => true, 'message' => 'Sudah tercatat Absen Masuk: ' . $nama . ' (' . date('H:i', strtotime($cek_absensi['clock_in'])) . ')'], 200);
             }
 
-            // --- SETELAH JAM 10:00 -> CLOCK OUT ---
+            // --- SETELAH JAM 11:00 -> CLOCK OUT ---
             if (empty($cek_absensi['clock_out']) || $cek_absensi['clock_out'] == '0000-00-00 00:00:00') {
 
                 $cin  = date_create($cek_absensi['clock_in']);

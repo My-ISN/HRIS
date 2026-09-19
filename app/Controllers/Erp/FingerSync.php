@@ -66,9 +66,9 @@ class FingerSync extends BaseController
         }
         $datetime_full = $tanggal . ' ' . $jam;
 
-        $isBeforeTen = ($jam < '10:00:00');
+        $isBeforeEleven = ($jam < '11:00:00');
 
-        if ($status === 'masuk' || $status === 'terlambat' || $isBeforeTen) {
+        if ($status === 'masuk' || $status === 'terlambat' || $isBeforeEleven) {
             $att_status = ($status === 'terlambat') ? 'late' : 'present';
 
             $existing = $db->query(
@@ -84,7 +84,7 @@ class FingerSync extends BaseController
                     ]);
                     return $this->response->setJSON(['status' => 'updated', 'message' => "clock_in $tanggal $jam berhasil disimpan", 'employee_id' => $employee_id]);
                 }
-                return $this->response->setJSON(['status' => 'skip', 'message' => "clock_in sudah ada untuk $tanggal (di bawah jam 10 tetap absen masuk)"]);
+                return $this->response->setJSON(['status' => 'skip', 'message' => "clock_in sudah ada untuk $tanggal (di bawah jam 11 tetap absen masuk)"]);
             }
 
             $db->table('ci_timesheet')->insert([
