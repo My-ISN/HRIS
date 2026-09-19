@@ -107,7 +107,7 @@ class Todo extends BaseController
                     $employee_todos_builder = $TodoModel
                         ->where('yeeted_at', null)
                         ->where('user_id', $selectedId)
-                        ->orderBy('is_done', 'ASC')->orderBy('priority', 'DESC')->orderBy('todo_item_id', 'DESC');
+                        ->orderBy('is_done', 'ASC')->orderBy('priority', 'ASC')->orderBy('todo_item_id', 'DESC');
                     
                     if ($search) {
                         $employee_todos_builder->like('description', $search);
@@ -127,7 +127,7 @@ class Todo extends BaseController
                 ->where('yeeted_at', null)
                 ->where('company_id', $user_info['company_id'])
                 ->where('user_id', $usession['sup_user_id'])
-                ->orderBy('is_done', 'ASC')->orderBy('priority', 'DESC')->orderBy('todo_item_id', 'DESC');
+                ->orderBy('is_done', 'ASC')->orderBy('priority', 'ASC')->orderBy('todo_item_id', 'DESC');
             
             if ($search) {
                 $todo_builder->like('description', $search);
@@ -150,7 +150,7 @@ class Todo extends BaseController
             $todo_builder = $TodoModel
                 ->where('yeeted_at', null)
                 ->where('user_id', $usession['sup_user_id'])
-                ->orderBy('is_done', 'ASC')->orderBy('priority', 'DESC')->orderBy('todo_item_id', 'DESC');
+                ->orderBy('is_done', 'ASC')->orderBy('priority', 'ASC')->orderBy('todo_item_id', 'DESC');
             
             if ($search) {
                 $todo_builder->like('description', $search);
@@ -170,7 +170,7 @@ class Todo extends BaseController
             $todo_builder = $TodoModel
                 ->where('yeeted_at', null)
                 ->where('user_id', $usession['sup_user_id'])
-                ->orderBy('is_done', 'ASC')->orderBy('priority', 'DESC')->orderBy('todo_item_id', 'DESC');
+                ->orderBy('is_done', 'ASC')->orderBy('priority', 'ASC')->orderBy('todo_item_id', 'DESC');
 
             if ($search) {
                 $todo_builder->like('description', $search);
