@@ -659,197 +659,212 @@ $p = $role_class_prefix ?? 'role-checkbox';
 					add_info: "",
 					value: "hr_finance_cat", check: "<?= get_role_check("hr_finance_cat", $role_resources_ids) ?>",
 					
-					items: [{
+					items: [
+						{
 							id: "",
 							class: "<?= $p ?> custom-control-input input-light-primary",
 							text: "<?= lang('Main.xin_role_enable'); ?>",
 							value: "hr_finance", check: "<?= get_role_check("hr_finance", $role_resources_ids) ?>",
-							
 						},
+						// Sub-menu 1: Akun Kas & Bank
 						{
-							id: "",
+							id: "fin_sub_accounts",
 							class: "<?= $p ?> custom-control-input input-light-primary",
-							text: "<?= lang('Finance.xin_accounts'); ?>",
+							text: "Akun Kas & Bank (Accounts)",
 							value: "accounts1_cat", check: "<?= get_role_check("accounts1_cat", $role_resources_ids) ?>",
-							
-							items: [{
-									id: "",
-									class: "<?= $p ?> custom-control-input input-light-primary",
-									text: "<?= lang('Main.xin_role_enable'); ?>",
-									value: "accounts1", check: "<?= get_role_check("accounts1", $role_resources_ids) ?>",
-									
-								},
+							items: [
 								{
 									id: "",
 									class: "<?= $p ?> custom-control-input input-light-primary",
-									text: "<?= lang('Main.xin_add'); ?>",
-									value: "accounts2", check: "<?= get_role_check("accounts2", $role_resources_ids) ?>",
-									
-								},
-								{
-									id: "",
-									class: "<?= $p ?> custom-control-input input-light-primary",
-									text: "<?= lang('Main.xin_edit'); ?>",
-									value: "accounts3", check: "<?= get_role_check("accounts3", $role_resources_ids) ?>",
-									
-								},
-								{
-									id: "",
-									class: "<?= $p ?> custom-control-input input-light-primary",
-									text: "<?= lang('Main.xin_delete'); ?>",
-									value: "accounts4", check: "<?= get_role_check("accounts4", $role_resources_ids) ?>",
-									
+									text: "<?= lang('Finance.xin_accounts'); ?>",
+									value: "accounts1_cat", check: "<?= get_role_check("accounts1_cat", $role_resources_ids) ?>",
+									items: [
+										{
+											id: "",
+											class: "<?= $p ?> custom-control-input input-light-primary",
+											text: "<?= lang('Main.xin_role_enable'); ?>",
+											value: "accounts1", check: "<?= get_role_check("accounts1", $role_resources_ids) ?>",
+										},
+										{
+											id: "",
+											class: "<?= $p ?> custom-control-input input-light-primary",
+											text: "<?= lang('Main.xin_add'); ?>",
+											value: "accounts2", check: "<?= get_role_check("accounts2", $role_resources_ids) ?>",
+										},
+										{
+											id: "",
+											class: "<?= $p ?> custom-control-input input-light-primary",
+											text: "<?= lang('Main.xin_edit'); ?>",
+											value: "accounts3", check: "<?= get_role_check("accounts3", $role_resources_ids) ?>",
+										},
+										{
+											id: "",
+											class: "<?= $p ?> custom-control-input input-light-primary",
+											text: "<?= lang('Main.xin_delete'); ?>",
+											value: "accounts4", check: "<?= get_role_check("accounts4", $role_resources_ids) ?>",
+										},
+									]
 								},
 							]
 						},
+						// Sub-menu 2: Deposit & Penerimaan
 						{
-							id: "",
+							id: "fin_sub_deposit",
 							class: "<?= $p ?> custom-control-input input-light-primary",
-							text: "<?= lang('Dashboard.xin_acc_deposit'); ?>",
+							text: "Deposit & Penerimaan (Deposits)",
 							value: "deposit1_cat", check: "<?= get_role_check("deposit1_cat", $role_resources_ids) ?>",
-							
-							items: [{
+							items: [
+								{
 									id: "",
 									class: "<?= $p ?> custom-control-input input-light-primary",
-									text: "<?= lang('Main.xin_role_enable'); ?>",
-									value: "deposit1", check: "<?= get_role_check("deposit1", $role_resources_ids) ?>",
-									
+									text: "<?= lang('Dashboard.xin_acc_deposit'); ?>",
+									value: "deposit1_cat", check: "<?= get_role_check("deposit1_cat", $role_resources_ids) ?>",
+									items: [
+										{
+											id: "",
+											class: "<?= $p ?> custom-control-input input-light-primary",
+											text: "<?= lang('Main.xin_role_enable'); ?>",
+											value: "deposit1", check: "<?= get_role_check("deposit1", $role_resources_ids) ?>",
+										},
+										{
+											id: "",
+											class: "<?= $p ?> custom-control-input input-light-primary",
+											text: "<?= lang('Main.xin_add'); ?>",
+											value: "deposit2", check: "<?= get_role_check("deposit2", $role_resources_ids) ?>",
+										},
+										{
+											id: "",
+											class: "<?= $p ?> custom-control-input input-light-primary",
+											text: "<?= lang('Main.xin_edit'); ?>",
+											value: "deposit3", check: "<?= get_role_check("deposit3", $role_resources_ids) ?>",
+										},
+										{
+											id: "",
+											class: "<?= $p ?> custom-control-input input-light-primary",
+											text: "<?= lang('Main.xin_delete'); ?>",
+											value: "deposit4", check: "<?= get_role_check("deposit4", $role_resources_ids) ?>",
+										},
+									]
 								},
 								{
 									id: "",
 									class: "<?= $p ?> custom-control-input input-light-primary",
-									text: "<?= lang('Main.xin_add'); ?>",
-									value: "deposit2", check: "<?= get_role_check("deposit2", $role_resources_ids) ?>",
-									
-								},
-								{
-									id: "",
-									class: "<?= $p ?> custom-control-input input-light-primary",
-									text: "<?= lang('Main.xin_edit'); ?>",
-									value: "deposit3", check: "<?= get_role_check("deposit3", $role_resources_ids) ?>",
-									
-								},
-								{
-									id: "",
-									class: "<?= $p ?> custom-control-input input-light-primary",
-									text: "<?= lang('Main.xin_delete'); ?>",
-									value: "deposit4", check: "<?= get_role_check("deposit4", $role_resources_ids) ?>",
-									
+									text: "<?= lang('Finance.xin_dep_categories'); ?>",
+									value: "dep_cat1_cat", check: "<?= get_role_check("dep_cat1_cat", $role_resources_ids) ?>",
+									items: [
+										{
+											id: "",
+											class: "<?= $p ?> custom-control-input input-light-primary",
+											text: "<?= lang('Main.xin_role_enable'); ?>",
+											value: "dep_cat1", check: "<?= get_role_check("dep_cat1", $role_resources_ids) ?>",
+										},
+										{
+											id: "",
+											class: "<?= $p ?> custom-control-input input-light-primary",
+											text: "<?= lang('Main.xin_add'); ?>",
+											value: "dep_cat2", check: "<?= get_role_check("dep_cat2", $role_resources_ids) ?>",
+										},
+										{
+											id: "",
+											class: "<?= $p ?> custom-control-input input-light-primary",
+											text: "<?= lang('Main.xin_edit'); ?>",
+											value: "dep_cat3", check: "<?= get_role_check("dep_cat3", $role_resources_ids) ?>",
+										},
+										{
+											id: "",
+											class: "<?= $p ?> custom-control-input input-light-primary",
+											text: "<?= lang('Main.xin_delete'); ?>",
+											value: "dep_cat4", check: "<?= get_role_check("dep_cat4", $role_resources_ids) ?>",
+										},
+									]
 								},
 							]
 						},
+						// Sub-menu 3: Pengeluaran & Beban
 						{
-							id: "",
+							id: "fin_sub_expense",
 							class: "<?= $p ?> custom-control-input input-light-primary",
-							text: "<?= lang('Dashboard.xin_acc_expense'); ?>",
+							text: "Pengeluaran & Beban (Expenses)",
 							value: "expense1_cat", check: "<?= get_role_check("expense1_cat", $role_resources_ids) ?>",
-							
-							items: [{
+							items: [
+								{
 									id: "",
 									class: "<?= $p ?> custom-control-input input-light-primary",
-									text: "<?= lang('Main.xin_role_enable'); ?>",
-									value: "expense1", check: "<?= get_role_check("expense1", $role_resources_ids) ?>",
-									
+									text: "<?= lang('Dashboard.xin_acc_expense'); ?>",
+									value: "expense1_cat", check: "<?= get_role_check("expense1_cat", $role_resources_ids) ?>",
+									items: [
+										{
+											id: "",
+											class: "<?= $p ?> custom-control-input input-light-primary",
+											text: "<?= lang('Main.xin_role_enable'); ?>",
+											value: "expense1", check: "<?= get_role_check("expense1", $role_resources_ids) ?>",
+										},
+										{
+											id: "",
+											class: "<?= $p ?> custom-control-input input-light-primary",
+											text: "<?= lang('Main.xin_add'); ?>",
+											value: "expense2", check: "<?= get_role_check("expense2", $role_resources_ids) ?>",
+										},
+										{
+											id: "",
+											class: "<?= $p ?> custom-control-input input-light-primary",
+											text: "<?= lang('Main.xin_edit'); ?>",
+											value: "expense3", check: "<?= get_role_check("expense3", $role_resources_ids) ?>",
+										},
+										{
+											id: "",
+											class: "<?= $p ?> custom-control-input input-light-primary",
+											text: "<?= lang('Main.xin_delete'); ?>",
+											value: "expense4", check: "<?= get_role_check("expense4", $role_resources_ids) ?>",
+										},
+									]
 								},
 								{
 									id: "",
 									class: "<?= $p ?> custom-control-input input-light-primary",
-									text: "<?= lang('Main.xin_add'); ?>",
-									value: "expense2", check: "<?= get_role_check("expense2", $role_resources_ids) ?>",
-									
-								},
-								{
-									id: "",
-									class: "<?= $p ?> custom-control-input input-light-primary",
-									text: "<?= lang('Main.xin_edit'); ?>",
-									value: "expense3", check: "<?= get_role_check("expense3", $role_resources_ids) ?>",
-									
-								},
-								{
-									id: "",
-									class: "<?= $p ?> custom-control-input input-light-primary",
-									text: "<?= lang('Main.xin_delete'); ?>",
-									value: "expense4", check: "<?= get_role_check("expense4", $role_resources_ids) ?>",
-									
+									text: "<?= lang('Finance.xin_exp_categories'); ?>",
+									value: "exp_cat1_cat", check: "<?= get_role_check("exp_cat1_cat", $role_resources_ids) ?>",
+									items: [
+										{
+											id: "",
+											class: "<?= $p ?> custom-control-input input-light-primary",
+											text: "<?= lang('Main.xin_role_enable'); ?>",
+											value: "exp_cat1", check: "<?= get_role_check("exp_cat1", $role_resources_ids) ?>",
+										},
+										{
+											id: "",
+											class: "<?= $p ?> custom-control-input input-light-primary",
+											text: "<?= lang('Main.xin_add'); ?>",
+											value: "exp_cat2", check: "<?= get_role_check("exp_cat2", $role_resources_ids) ?>",
+										},
+										{
+											id: "",
+											class: "<?= $p ?> custom-control-input input-light-primary",
+											text: "<?= lang('Main.xin_edit'); ?>",
+											value: "exp_cat3", check: "<?= get_role_check("exp_cat3", $role_resources_ids) ?>",
+										},
+										{
+											id: "",
+											class: "<?= $p ?> custom-control-input input-light-primary",
+											text: "<?= lang('Main.xin_delete'); ?>",
+											value: "exp_cat4", check: "<?= get_role_check("exp_cat4", $role_resources_ids) ?>",
+										},
+									]
 								},
 							]
 						},
+						// Sub-menu 4: Transaksi Keuangan
 						{
-							id: "",
+							id: "fin_sub_transactions",
 							class: "<?= $p ?> custom-control-input input-light-primary",
-							text: "<?= lang('Dashboard.xin_acc_transactions'); ?>",
+							text: "Riwayat Transaksi (Transactions)",
 							value: "transaction1", check: "<?= get_role_check("transaction1", $role_resources_ids) ?>",
-							
-						},
-						{
-							id: "",
-							class: "<?= $p ?> custom-control-input input-light-primary",
-							text: "<?= lang('Finance.xin_dep_categories'); ?>",
-							value: "dep_cat1_cat", check: "<?= get_role_check("dep_cat1_cat", $role_resources_ids) ?>",
-							
-							items: [{
-									id: "",
-									class: "<?= $p ?> custom-control-input input-light-primary",
-									text: "<?= lang('Main.xin_role_enable'); ?>",
-									value: "dep_cat1", check: "<?= get_role_check("dep_cat1", $role_resources_ids) ?>",
-									
-								},
+							items: [
 								{
 									id: "",
 									class: "<?= $p ?> custom-control-input input-light-primary",
-									text: "<?= lang('Main.xin_add'); ?>",
-									value: "dep_cat2", check: "<?= get_role_check("dep_cat2", $role_resources_ids) ?>",
-									
-								},
-								{
-									id: "",
-									class: "<?= $p ?> custom-control-input input-light-primary",
-									text: "<?= lang('Main.xin_edit'); ?>",
-									value: "dep_cat3", check: "<?= get_role_check("dep_cat3", $role_resources_ids) ?>",
-									
-								},
-								{
-									id: "",
-									class: "<?= $p ?> custom-control-input input-light-primary",
-									text: "<?= lang('Main.xin_delete'); ?>",
-									value: "dep_cat4", check: "<?= get_role_check("dep_cat4", $role_resources_ids) ?>",
-									
-								},
-							]
-						},
-						{
-							id: "",
-							class: "<?= $p ?> custom-control-input input-light-primary",
-							text: "<?= lang('Finance.xin_exp_categories'); ?>",
-							value: "exp_cat1_cat", check: "<?= get_role_check("exp_cat1_cat", $role_resources_ids) ?>",
-							
-							items: [{
-									id: "",
-									class: "<?= $p ?> custom-control-input input-light-primary",
-									text: "<?= lang('Main.xin_role_enable'); ?>",
-									value: "exp_cat1", check: "<?= get_role_check("exp_cat1", $role_resources_ids) ?>",
-									
-								},
-								{
-									id: "",
-									class: "<?= $p ?> custom-control-input input-light-primary",
-									text: "<?= lang('Main.xin_add'); ?>",
-									value: "exp_cat2", check: "<?= get_role_check("exp_cat2", $role_resources_ids) ?>",
-									
-								},
-								{
-									id: "",
-									class: "<?= $p ?> custom-control-input input-light-primary",
-									text: "<?= lang('Main.xin_edit'); ?>",
-									value: "exp_cat3", check: "<?= get_role_check("exp_cat3", $role_resources_ids) ?>",
-									
-								},
-								{
-									id: "",
-									class: "<?= $p ?> custom-control-input input-light-primary",
-									text: "<?= lang('Main.xin_delete'); ?>",
-									value: "exp_cat4", check: "<?= get_role_check("exp_cat4", $role_resources_ids) ?>",
-									
+									text: "<?= lang('Dashboard.xin_acc_transactions'); ?>",
+									value: "transaction1", check: "<?= get_role_check("transaction1", $role_resources_ids) ?>",
 								},
 							]
 						},

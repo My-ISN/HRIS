@@ -1918,349 +1918,346 @@ $p = $role_class_prefix ?? 'role-checkbox';
 					add_info: "",
 					value: "hr_inventory_control", check: "<?= get_role_check("hr_inventory_control", $role_resources_ids) ?>",
 					
-					items: [{
-							id: "",
-							class: "<?= $p ?> custom-control-input input-light-primary",
-							text: "<?= lang('Inventory.xin_warehouses'); ?>",
-							value: "warehouse1", check: "<?= get_role_check("warehouse1", $role_resources_ids) ?>",
-							
-							items: [{
-									id: "",
-									class: "<?= $p ?> custom-control-input input-light-primary",
-									text: "<?= lang('Main.xin_role_enable'); ?>",
-									value: "warehouse1", check: "<?= get_role_check("warehouse1", $role_resources_ids) ?>",
-									
-								},
-								{
-									id: "",
-									class: "<?= $p ?> custom-control-input input-light-primary",
-									text: "<?= lang('Main.xin_add'); ?>",
-									value: "warehouse2", check: "<?= get_role_check("warehouse2", $role_resources_ids) ?>",
-									
-								},
-								{
-									id: "",
-									class: "<?= $p ?> custom-control-input input-light-primary",
-									text: "<?= lang('Main.xin_edit'); ?>",
-									value: "warehouse3", check: "<?= get_role_check("warehouse3", $role_resources_ids) ?>",
-									
-								},
-								{
-									id: "",
-									class: "<?= $p ?> custom-control-input input-light-primary",
-									text: "<?= lang('Main.xin_delete'); ?>",
-									value: "warehouse4", check: "<?= get_role_check("warehouse4", $role_resources_ids) ?>",
-									
-								}
-							]
-						},
+					items: [
+						// Sub-menu 1: Katalog Produk & Stok
 						{
-							id: "",
+							id: "inv_sub_products",
 							class: "<?= $p ?> custom-control-input input-light-primary",
-							text: "<?= lang('Inventory.xin_products'); ?>",
+							text: "Produk & Unit Laptop",
 							value: "product1", check: "<?= get_role_check("product1", $role_resources_ids) ?>",
-							
-							items: [{
+							items: [
+								{
 									id: "",
 									class: "<?= $p ?> custom-control-input input-light-primary",
-									text: "<?= lang('Main.xin_role_enable'); ?>",
+									text: "<?= lang('Inventory.xin_products'); ?>",
 									value: "product1", check: "<?= get_role_check("product1", $role_resources_ids) ?>",
-									
+									items: [
+										{
+											id: "",
+											class: "<?= $p ?> custom-control-input input-light-primary",
+											text: "<?= lang('Main.xin_role_enable'); ?>",
+											value: "product1", check: "<?= get_role_check("product1", $role_resources_ids) ?>",
+										},
+										{
+											id: "",
+											class: "<?= $p ?> custom-control-input input-light-primary",
+											text: "<?= lang('Main.xin_add'); ?>",
+											value: "product2", check: "<?= get_role_check("product2", $role_resources_ids) ?>",
+										},
+										{
+											id: "",
+											class: "<?= $p ?> custom-control-input input-light-primary",
+											text: "<?= lang('Main.xin_edit'); ?>",
+											value: "product3", check: "<?= get_role_check("product3", $role_resources_ids) ?>",
+										},
+										{
+											id: "",
+											class: "<?= $p ?> custom-control-input input-light-primary",
+											text: "<?= lang('Main.xin_delete'); ?>",
+											value: "product4", check: "<?= get_role_check("product4", $role_resources_ids) ?>",
+										},
+									]
 								},
 								{
 									id: "",
 									class: "<?= $p ?> custom-control-input input-light-primary",
-									text: "<?= lang('Main.xin_add'); ?>",
-									value: "product2", check: "<?= get_role_check("product2", $role_resources_ids) ?>",
-									
-								},
-								{
-									id: "",
-									class: "<?= $p ?> custom-control-input input-light-primary",
-									text: "<?= lang('Main.xin_edit'); ?>",
-									value: "product3", check: "<?= get_role_check("product3", $role_resources_ids) ?>",
-									
-								},
-								{
-									id: "",
-									class: "<?= $p ?> custom-control-input input-light-primary",
-									text: "<?= lang('Main.xin_delete'); ?>",
-									value: "product4", check: "<?= get_role_check("product4", $role_resources_ids) ?>",
-									
-								},
-							]
-						},
-						{
-							id: "",
-							class: "<?= $p ?> custom-control-input input-light-primary",
-							text: "Unit Laptop",
-							value: "laptop_unit1", check: "<?= get_role_check("laptop_unit1", $role_resources_ids) ?>",
-							
-							items: [{
-									id: "",
-									class: "<?= $p ?> custom-control-input input-light-primary",
-									text: "<?= lang('Main.xin_role_enable'); ?>",
+									text: "Unit Laptop",
 									value: "laptop_unit1", check: "<?= get_role_check("laptop_unit1", $role_resources_ids) ?>",
-									
+									items: [
+										{
+											id: "",
+											class: "<?= $p ?> custom-control-input input-light-primary",
+											text: "<?= lang('Main.xin_role_enable'); ?>",
+											value: "laptop_unit1", check: "<?= get_role_check("laptop_unit1", $role_resources_ids) ?>",
+										},
+										{
+											id: "",
+											class: "<?= $p ?> custom-control-input input-light-primary",
+											text: "<?= lang('Main.xin_add'); ?>",
+											value: "laptop_unit2", check: "<?= get_role_check("laptop_unit2", $role_resources_ids) ?>",
+										},
+										{
+											id: "",
+											class: "<?= $p ?> custom-control-input input-light-primary",
+											text: "<?= lang('Main.xin_edit'); ?>",
+											value: "laptop_unit3", check: "<?= get_role_check("laptop_unit3", $role_resources_ids) ?>",
+										},
+										{
+											id: "",
+											class: "<?= $p ?> custom-control-input input-light-primary",
+											text: "<?= lang('Main.xin_delete'); ?>",
+											value: "laptop_unit4", check: "<?= get_role_check("laptop_unit4", $role_resources_ids) ?>",
+										},
+									]
 								},
 								{
 									id: "",
 									class: "<?= $p ?> custom-control-input input-light-primary",
-									text: "<?= lang('Main.xin_add'); ?>",
-									value: "laptop_unit2", check: "<?= get_role_check("laptop_unit2", $role_resources_ids) ?>",
-									
-								},
-								{
-									id: "",
-									class: "<?= $p ?> custom-control-input input-light-primary",
-									text: "<?= lang('Main.xin_edit'); ?>",
-									value: "laptop_unit3", check: "<?= get_role_check("laptop_unit3", $role_resources_ids) ?>",
-									
-								},
-								{
-									id: "",
-									class: "<?= $p ?> custom-control-input input-light-primary",
-									text: "<?= lang('Main.xin_delete'); ?>",
-									value: "laptop_unit4", check: "<?= get_role_check("laptop_unit4", $role_resources_ids) ?>",
-									
-								},
-							]
-						},
-						{
-							id: "",
-							class: "<?= $p ?> custom-control-input input-light-primary",
-							text: "<?= lang('Inventory.xin_out_of_stock'); ?>",
-							value: "out_of_stock", check: "<?= get_role_check("out_of_stock", $role_resources_ids) ?>",
-							
-						},
-						{
-							id: "",
-							class: "<?= $p ?> custom-control-input input-light-primary",
-							text: "<?= lang('Inventory.xin_expired_products'); ?>",
-							value: "expired_product", check: "<?= get_role_check("expired_product", $role_resources_ids) ?>",
-							
-						},
-						{
-							id: "",
-							class: "<?= $p ?> custom-control-input input-light-primary",
-							text: "<?= lang('Inventory.xin_product_category'); ?>",
-							value: "product_category1", check: "<?= get_role_check("product_category1", $role_resources_ids) ?>",
-							
-							items: [{
-									id: "",
-									class: "<?= $p ?> custom-control-input input-light-primary",
-									text: "<?= lang('Main.xin_role_enable'); ?>",
+									text: "<?= lang('Inventory.xin_product_category'); ?>",
 									value: "product_category1", check: "<?= get_role_check("product_category1", $role_resources_ids) ?>",
-									
+									items: [
+										{
+											id: "",
+											class: "<?= $p ?> custom-control-input input-light-primary",
+											text: "<?= lang('Main.xin_role_enable'); ?>",
+											value: "product_category1", check: "<?= get_role_check("product_category1", $role_resources_ids) ?>",
+										},
+										{
+											id: "",
+											class: "<?= $p ?> custom-control-input input-light-primary",
+											text: "<?= lang('Main.xin_add'); ?>",
+											value: "product_category2", check: "<?= get_role_check("product_category2", $role_resources_ids) ?>",
+										},
+										{
+											id: "",
+											class: "<?= $p ?> custom-control-input input-light-primary",
+											text: "<?= lang('Main.xin_edit'); ?>",
+											value: "product_category3", check: "<?= get_role_check("product_category3", $role_resources_ids) ?>",
+										},
+										{
+											id: "",
+											class: "<?= $p ?> custom-control-input input-light-primary",
+											text: "<?= lang('Main.xin_delete'); ?>",
+											value: "product_category4", check: "<?= get_role_check("product_category4", $role_resources_ids) ?>",
+										},
+									]
 								},
 								{
 									id: "",
 									class: "<?= $p ?> custom-control-input input-light-primary",
-									text: "<?= lang('Main.xin_add'); ?>",
-									value: "product_category2", check: "<?= get_role_check("product_category2", $role_resources_ids) ?>",
-									
+									text: "<?= lang('Inventory.xin_out_of_stock'); ?>",
+									value: "out_of_stock", check: "<?= get_role_check("out_of_stock", $role_resources_ids) ?>",
 								},
 								{
 									id: "",
 									class: "<?= $p ?> custom-control-input input-light-primary",
-									text: "<?= lang('Main.xin_edit'); ?>",
-									value: "product_category3", check: "<?= get_role_check("product_category3", $role_resources_ids) ?>",
-									
-								},
-								{
-									id: "",
-									class: "<?= $p ?> custom-control-input input-light-primary",
-									text: "<?= lang('Main.xin_delete'); ?>",
-									value: "product_category4", check: "<?= get_role_check("product_category4", $role_resources_ids) ?>",
-									
+									text: "<?= lang('Inventory.xin_expired_products'); ?>",
+									value: "expired_product", check: "<?= get_role_check("expired_product", $role_resources_ids) ?>",
 								},
 							]
 						},
+						// Sub-menu 2: Gudang & Pemasok
 						{
-							id: "",
+							id: "inv_sub_warehouses",
 							class: "<?= $p ?> custom-control-input input-light-primary",
-							text: "<?= lang('Inventory.xin_suppliers'); ?>",
-							value: "supplier1", check: "<?= get_role_check("supplier1", $role_resources_ids) ?>",
-							
-							items: [{
+							text: "Gudang & Pemasok (Warehouses & Suppliers)",
+							value: "warehouse1", check: "<?= get_role_check("warehouse1", $role_resources_ids) ?>",
+							items: [
+								{
 									id: "",
 									class: "<?= $p ?> custom-control-input input-light-primary",
-									text: "<?= lang('Main.xin_role_enable'); ?>",
+									text: "<?= lang('Inventory.xin_warehouses'); ?>",
+									value: "warehouse1", check: "<?= get_role_check("warehouse1", $role_resources_ids) ?>",
+									items: [
+										{
+											id: "",
+											class: "<?= $p ?> custom-control-input input-light-primary",
+											text: "<?= lang('Main.xin_role_enable'); ?>",
+											value: "warehouse1", check: "<?= get_role_check("warehouse1", $role_resources_ids) ?>",
+										},
+										{
+											id: "",
+											class: "<?= $p ?> custom-control-input input-light-primary",
+											text: "<?= lang('Main.xin_add'); ?>",
+											value: "warehouse2", check: "<?= get_role_check("warehouse2", $role_resources_ids) ?>",
+										},
+										{
+											id: "",
+											class: "<?= $p ?> custom-control-input input-light-primary",
+											text: "<?= lang('Main.xin_edit'); ?>",
+											value: "warehouse3", check: "<?= get_role_check("warehouse3", $role_resources_ids) ?>",
+										},
+										{
+											id: "",
+											class: "<?= $p ?> custom-control-input input-light-primary",
+											text: "<?= lang('Main.xin_delete'); ?>",
+											value: "warehouse4", check: "<?= get_role_check("warehouse4", $role_resources_ids) ?>",
+										}
+									]
+								},
+								{
+									id: "",
+									class: "<?= $p ?> custom-control-input input-light-primary",
+									text: "<?= lang('Inventory.xin_suppliers'); ?>",
 									value: "supplier1", check: "<?= get_role_check("supplier1", $role_resources_ids) ?>",
-									
-								},
-								{
-									id: "",
-									class: "<?= $p ?> custom-control-input input-light-primary",
-									text: "<?= lang('Main.xin_add'); ?>",
-									value: "supplier2", check: "<?= get_role_check("supplier2", $role_resources_ids) ?>",
-									
-								},
-								{
-									id: "",
-									class: "<?= $p ?> custom-control-input input-light-primary",
-									text: "<?= lang('Main.xin_edit'); ?>",
-									value: "supplier3", check: "<?= get_role_check("supplier3", $role_resources_ids) ?>",
-									
-								},
-								{
-									id: "",
-									class: "<?= $p ?> custom-control-input input-light-primary",
-									text: "<?= lang('Main.xin_delete'); ?>",
-									value: "supplier4", check: "<?= get_role_check("supplier4", $role_resources_ids) ?>",
-									
+									items: [
+										{
+											id: "",
+											class: "<?= $p ?> custom-control-input input-light-primary",
+											text: "<?= lang('Main.xin_role_enable'); ?>",
+											value: "supplier1", check: "<?= get_role_check("supplier1", $role_resources_ids) ?>",
+										},
+										{
+											id: "",
+											class: "<?= $p ?> custom-control-input input-light-primary",
+											text: "<?= lang('Main.xin_add'); ?>",
+											value: "supplier2", check: "<?= get_role_check("supplier2", $role_resources_ids) ?>",
+										},
+										{
+											id: "",
+											class: "<?= $p ?> custom-control-input input-light-primary",
+											text: "<?= lang('Main.xin_edit'); ?>",
+											value: "supplier3", check: "<?= get_role_check("supplier3", $role_resources_ids) ?>",
+										},
+										{
+											id: "",
+											class: "<?= $p ?> custom-control-input input-light-primary",
+											text: "<?= lang('Main.xin_delete'); ?>",
+											value: "supplier4", check: "<?= get_role_check("supplier4", $role_resources_ids) ?>",
+										},
+									]
 								},
 							]
 						},
+						// Sub-menu 3: Pembelian (Purchases)
 						{
-							id: "",
+							id: "inv_sub_purchases",
 							class: "<?= $p ?> custom-control-input input-light-primary",
-							text: "<?= lang('Inventory.xin_purchases'); ?>",
+							text: "Pembelian (Purchases)",
 							value: "purchases1", check: "<?= get_role_check("purchases1", $role_resources_ids) ?>",
-							
-							items: [{
+							items: [
+								{
 									id: "",
 									class: "<?= $p ?> custom-control-input input-light-primary",
-									text: "<?= lang('Main.xin_role_enable'); ?>",
+									text: "<?= lang('Inventory.xin_purchases'); ?>",
 									value: "purchases1", check: "<?= get_role_check("purchases1", $role_resources_ids) ?>",
-									
-								},
-								{
-									id: "",
-									class: "<?= $p ?> custom-control-input input-light-primary",
-									text: "<?= lang('Inventory.xin_new_purchase'); ?>",
-									value: "purchases2", check: "<?= get_role_check("purchases2", $role_resources_ids) ?>",
-									
-								},
-								{
-									id: "",
-									class: "<?= $p ?> custom-control-input input-light-primary",
-									text: "<?= lang('Inventory.xin_edit_purchase'); ?>",
-									value: "purchases3", check: "<?= get_role_check("purchases3", $role_resources_ids) ?>",
-									
-								},
-								{
-									id: "",
-									class: "<?= $p ?> custom-control-input input-light-primary",
-									text: "<?= lang('Main.xin_delete'); ?>",
-									value: "purchases4", check: "<?= get_role_check("purchases4", $role_resources_ids) ?>",
-									
-								},
-								{
-									id: "",
-									class: "<?= $p ?> custom-control-input input-light-primary",
-									text: "<?= lang('Main.xin_update_status'); ?>",
-									value: "purchases5", check: "<?= get_role_check("purchases5", $role_resources_ids) ?>",
-									
+									items: [
+										{
+											id: "",
+											class: "<?= $p ?> custom-control-input input-light-primary",
+											text: "<?= lang('Main.xin_role_enable'); ?>",
+											value: "purchases1", check: "<?= get_role_check("purchases1", $role_resources_ids) ?>",
+										},
+										{
+											id: "",
+											class: "<?= $p ?> custom-control-input input-light-primary",
+											text: "<?= lang('Inventory.xin_new_purchase'); ?>",
+											value: "purchases2", check: "<?= get_role_check("purchases2", $role_resources_ids) ?>",
+										},
+										{
+											id: "",
+											class: "<?= $p ?> custom-control-input input-light-primary",
+											text: "<?= lang('Inventory.xin_edit_purchase'); ?>",
+											value: "purchases3", check: "<?= get_role_check("purchases3", $role_resources_ids) ?>",
+										},
+										{
+											id: "",
+											class: "<?= $p ?> custom-control-input input-light-primary",
+											text: "<?= lang('Main.xin_delete'); ?>",
+											value: "purchases4", check: "<?= get_role_check("purchases4", $role_resources_ids) ?>",
+										},
+										{
+											id: "",
+											class: "<?= $p ?> custom-control-input input-light-primary",
+											text: "<?= lang('Main.xin_update_status'); ?>",
+											value: "purchases5", check: "<?= get_role_check("purchases5", $role_resources_ids) ?>",
+										},
+									]
 								},
 							]
 						},
+						// Sub-menu 4: Penjualan & Pesanan
 						{
-							id: "",
+							id: "inv_sub_sales",
 							class: "<?= $p ?> custom-control-input input-light-primary",
-							text: "<?= lang('Inventory.xin_sales_order'); ?>",
+							text: "Penjualan & Pesanan (Sales & Orders)",
 							value: "sales_order1", check: "<?= get_role_check("sales_order1", $role_resources_ids) ?>",
-							
-							items: [{
+							items: [
+								{
 									id: "",
 									class: "<?= $p ?> custom-control-input input-light-primary",
-									text: "<?= lang('Main.xin_role_enable'); ?>",
+									text: "<?= lang('Inventory.xin_sales_order'); ?>",
 									value: "sales_order1", check: "<?= get_role_check("sales_order1", $role_resources_ids) ?>",
-									
+									items: [
+										{
+											id: "",
+											class: "<?= $p ?> custom-control-input input-light-primary",
+											text: "<?= lang('Main.xin_role_enable'); ?>",
+											value: "sales_order1", check: "<?= get_role_check("sales_order1", $role_resources_ids) ?>",
+										},
+										{
+											id: "",
+											class: "<?= $p ?> custom-control-input input-light-primary",
+											text: "<?= lang('Inventory.xin_add_new_order'); ?>",
+											value: "sales_order2", check: "<?= get_role_check("sales_order2", $role_resources_ids) ?>",
+										},
+										{
+											id: "",
+											class: "<?= $p ?> custom-control-input input-light-primary",
+											text: "<?= lang('Inventory.xin_edit_order'); ?>",
+											value: "sales_order3", check: "<?= get_role_check("sales_order3", $role_resources_ids) ?>",
+										},
+										{
+											id: "",
+											class: "<?= $p ?> custom-control-input input-light-primary",
+											text: "<?= lang('Main.xin_delete'); ?>",
+											value: "sales_order4", check: "<?= get_role_check("sales_order4", $role_resources_ids) ?>",
+										},
+									]
 								},
 								{
 									id: "",
 									class: "<?= $p ?> custom-control-input input-light-primary",
-									text: "<?= lang('Inventory.xin_add_new_order'); ?>",
-									value: "sales_order2", check: "<?= get_role_check("sales_order2", $role_resources_ids) ?>",
-									
-								},
-								{
-									id: "",
-									class: "<?= $p ?> custom-control-input input-light-primary",
-									text: "<?= lang('Inventory.xin_edit_order'); ?>",
-									value: "sales_order3", check: "<?= get_role_check("sales_order3", $role_resources_ids) ?>",
-									
-								},
-								{
-									id: "",
-									class: "<?= $p ?> custom-control-input input-light-primary",
-									text: "<?= lang('Main.xin_delete'); ?>",
-									value: "sales_order4", check: "<?= get_role_check("sales_order4", $role_resources_ids) ?>",
-									
-								},
-							]
-						},
-						{
-							id: "",
-							class: "<?= $p ?> custom-control-input input-light-primary",
-							text: "<?= lang('Inventory.xin_quote_orders'); ?>",
-							value: "quote_order1", check: "<?= get_role_check("quote_order1", $role_resources_ids) ?>",
-							
-							items: [{
-									id: "",
-									class: "<?= $p ?> custom-control-input input-light-primary",
-									text: "<?= lang('Main.xin_role_enable'); ?>",
+									text: "<?= lang('Inventory.xin_quote_orders'); ?>",
 									value: "quote_order1", check: "<?= get_role_check("quote_order1", $role_resources_ids) ?>",
-									
+									items: [
+										{
+											id: "",
+											class: "<?= $p ?> custom-control-input input-light-primary",
+											text: "<?= lang('Main.xin_role_enable'); ?>",
+											value: "quote_order1", check: "<?= get_role_check("quote_order1", $role_resources_ids) ?>",
+										},
+										{
+											id: "",
+											class: "<?= $p ?> custom-control-input input-light-primary",
+											text: "<?= lang('Inventory.xin_add_quote_order'); ?>",
+											value: "quote_order2", check: "<?= get_role_check("quote_order2", $role_resources_ids) ?>",
+										},
+										{
+											id: "",
+											class: "<?= $p ?> custom-control-input input-light-primary",
+											text: "<?= lang('Inventory.xin_edit_quote'); ?>",
+											value: "quote_order3", check: "<?= get_role_check("quote_order3", $role_resources_ids) ?>",
+										},
+										{
+											id: "",
+											class: "<?= $p ?> custom-control-input input-light-primary",
+											text: "<?= lang('Main.xin_delete'); ?>",
+											value: "quote_order4", check: "<?= get_role_check("quote_order4", $role_resources_ids) ?>",
+										},
+									]
 								},
 								{
 									id: "",
 									class: "<?= $p ?> custom-control-input input-light-primary",
-									text: "<?= lang('Inventory.xin_add_quote_order'); ?>",
-									value: "quote_order2", check: "<?= get_role_check("quote_order2", $role_resources_ids) ?>",
-									
+									text: "<?= lang('Inventory.xin_paid_orders'); ?>",
+									value: "paid_orders", check: "<?= get_role_check("paid_orders", $role_resources_ids) ?>",
 								},
 								{
 									id: "",
 									class: "<?= $p ?> custom-control-input input-light-primary",
-									text: "<?= lang('Inventory.xin_edit_quote'); ?>",
-									value: "quote_order3", check: "<?= get_role_check("quote_order3", $role_resources_ids) ?>",
-									
+									text: "<?= lang('Inventory.xin_unpaid_orders'); ?>",
+									value: "unpaid_orders", check: "<?= get_role_check("unpaid_orders", $role_resources_ids) ?>",
 								},
 								{
 									id: "",
 									class: "<?= $p ?> custom-control-input input-light-primary",
-									text: "<?= lang('Main.xin_delete'); ?>",
-									value: "quote_order4", check: "<?= get_role_check("quote_order4", $role_resources_ids) ?>",
-									
+									text: "<?= lang('Inventory.xin_packed_orders'); ?>",
+									value: "packed_orders", check: "<?= get_role_check("packed_orders", $role_resources_ids) ?>",
+								},
+								{
+									id: "",
+									class: "<?= $p ?> custom-control-input input-light-primary",
+									text: "<?= lang('Inventory.xin_delivered_orders'); ?>",
+									value: "delivered_orders", check: "<?= get_role_check("delivered_orders", $role_resources_ids) ?>",
+								},
+								{
+									id: "",
+									class: "<?= $p ?> custom-control-input input-light-primary",
+									text: "<?= lang('Inventory.xin_cancelled_orders'); ?>",
+									value: "cancelled_orders", check: "<?= get_role_check("cancelled_orders", $role_resources_ids) ?>",
 								},
 							]
-						},
-						{
-							id: "",
-							class: "<?= $p ?> custom-control-input input-light-primary",
-							text: "<?= lang('Inventory.xin_paid_orders'); ?>",
-							value: "paid_orders", check: "<?= get_role_check("paid_orders", $role_resources_ids) ?>",
-							
-						},
-						{
-							id: "",
-							class: "<?= $p ?> custom-control-input input-light-primary",
-							text: "<?= lang('Inventory.xin_unpaid_orders'); ?>",
-							value: "unpaid_orders", check: "<?= get_role_check("unpaid_orders", $role_resources_ids) ?>",
-							
-						},
-						{
-							id: "",
-							class: "<?= $p ?> custom-control-input input-light-primary",
-							text: "<?= lang('Inventory.xin_packed_orders'); ?>",
-							value: "packed_orders", check: "<?= get_role_check("packed_orders", $role_resources_ids) ?>",
-							
-						},
-						{
-							id: "",
-							class: "<?= $p ?> custom-control-input input-light-primary",
-							text: "<?= lang('Inventory.xin_delivered_orders'); ?>",
-							value: "delivered_orders", check: "<?= get_role_check("delivered_orders", $role_resources_ids) ?>",
-							
-						},
-						{
-							id: "",
-							class: "<?= $p ?> custom-control-input input-light-primary",
-							text: "<?= lang('Inventory.xin_cancelled_orders'); ?>",
-							value: "cancelled_orders", check: "<?= get_role_check("cancelled_orders", $role_resources_ids) ?>",
-							
 						},
 					]
 				},
