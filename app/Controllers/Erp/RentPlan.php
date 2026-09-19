@@ -216,6 +216,8 @@ class RentPlan extends BaseController
                     $result = $DataPenyewaPerusahaanModel->insert($data);
                     if ($result == TRUE) {
                         $Return['result'] = lang('Inventory.xin_success_rent_plan_added');
+                        $inserted_id = $DataPenyewaPerusahaanModel->insertID();
+                        log_user_action('Add Data Penyewa', 'ci_rentals', $inserted_id, 'Menambahkan data penyewa baru: ' . ($data['nama'] ?? 'Unknown'));
                     } else {
                         $dbError = $DataPenyewaPerusahaanModel->db->error();
                         $msg = lang('Main.xin_error_msg');
@@ -359,6 +361,8 @@ class RentPlan extends BaseController
                 $result = $DataPenyewaPerusahaanModel->update($id, $data);
                 if ($result == TRUE) {
                     $Return['result'] = lang('Inventory.xin_success_rent_plan_updated');
+                    $nama_penyewa = $data['nama'] ?? ($current['nama'] ?? 'Unknown');
+                    log_user_action('Update Data Penyewa', 'ci_rentals', $id, 'Mengubah data penyewa untuk: ' . $nama_penyewa);
                 } else {
                     $dbError = $DataPenyewaPerusahaanModel->db->error();
                     $msg = lang('Main.xin_error_msg');
@@ -388,6 +392,7 @@ class RentPlan extends BaseController
                     $result = $DataPenyewaPerusahaanModel->delete($id);
                     if ($result == TRUE) {
                         $Return['result'] = lang('Inventory.xin_success_rent_plan_deleted');
+                        log_user_action('Delete Data Penyewa', 'ci_rentals', $id, 'Menghapus data penyewa dengan ID: ' . $id);
                     } else {
                         $Return['error'] = lang('Main.xin_error_msg');
                     }

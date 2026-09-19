@@ -703,6 +703,8 @@
         }
 
         $RentalModel->update($id, $data);
+        $nama_penyewa = ($currentRentalForGuard['jenis_sewa'] === 'pribadi') ? ($currentRentalForGuard['nama_pribadi'] ?? 'Unknown') : ($currentRentalForGuard['nama_perusahaan'] ?? 'Unknown');
+        log_user_action('Update Data Sewa', 'ci_rentals', $id, 'Memperbarui data sewa untuk: ' . $nama_penyewa);
 
         // Update rekening deposit langsung via DB (bypass allowedFields)
         $db->table('ci_rentals')->where('rental_id', $id)->update([
@@ -1116,6 +1118,8 @@
 
                 // Delete the rental
                 $RentalModel->delete($id);
+                $nama_penyewa = ($rental['jenis_sewa'] === 'pribadi') ? ($rental['nama_pribadi'] ?? 'Unknown') : ($rental['nama_perusahaan'] ?? 'Unknown');
+                log_user_action('Delete Data Sewa', 'ci_rentals', $id, 'Menghapus data sewa untuk: ' . $nama_penyewa);
 
                 return redirect()->to(site_url('erp/rentals-list'))
                     ->with('success', 'Rental berhasil dihapus.');
@@ -1352,6 +1356,8 @@
             $db->table('ci_rental_items')->where('rental_id', $id)->delete();
             // Hapus data rental
             $db->table('ci_rentals')->where('rental_id', $id)->delete();
+            $nama_penyewa = ($rental['jenis_sewa'] === 'pribadi') ? ($rental['nama_pribadi'] ?? 'Unknown') : ($rental['nama_perusahaan'] ?? 'Unknown');
+            log_user_action('Delete Data Sewa', 'ci_rentals', $id, 'Menghapus data sewa untuk: ' . $nama_penyewa);
 
             return $this->response->setJSON(['success' => true, 'message' => 'Data berhasil dihapus.']);
         } catch (\Throwable $e) {
@@ -2773,6 +2779,9 @@
                 $rentalModel->update($id, $updateData);
                 $db = \Config\Database::connect();
                 $db->table('ci_rentals')->where('rental_id', $id)->update($updateData);
+
+                $nama_penyewa = ($currentRental['jenis_sewa'] === 'pribadi') ? ($currentRental['nama_pribadi'] ?? 'Unknown') : ($currentRental['nama_perusahaan'] ?? 'Unknown');
+                log_user_action('Update Status Sewa', 'ci_rentals', $id, 'Memperbarui status/pembayaran sewa untuk: ' . $nama_penyewa);
             }
 
             // Sync laptop unit status
