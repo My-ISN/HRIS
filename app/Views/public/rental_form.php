@@ -1391,14 +1391,13 @@ input, select, textarea { border-radius: 8px !important; }
         <div style="border:2px dashed var(--primary);border-radius:12px;padding:16px;text-align:center;background:var(--primary-light);position:relative;cursor:pointer;">
           <input type="file" id="opsi2_file_ktp" name="file_ktp" accept="image/*,.pdf"
             style="position:absolute;inset:0;opacity:0;cursor:pointer;width:100%;height:100%;z-index:2;"
-            onchange="handleKtpUpload(this, 'opsi2_ktp_preview', 'opsi2_ktp_status')">
+            onchange="handleKtpUpload(this, 'opsi2_ktp_preview')">
           <div id="opsi2_ktp_preview">
             <div style="font-size:28px;margin-bottom:4px;">🪪</div>
             <div style="font-size:13px;font-weight:700;color:var(--primary);">Pilih / Ambil Foto KTP</div>
             <div style="font-size:11px;color:var(--muted);margin-top:2px;">Format JPG, PNG, atau PDF • NIK &amp; Nama otomatis terisi</div>
           </div>
         </div>
-        <div id="opsi2_ktp_status" style="display:none;margin-top:8px;"></div>
       </div>
 
       <!-- Jaminan tambahan dropdown multiple (untuk Opsi 1 & Opsi 3) -->
@@ -2688,14 +2687,13 @@ function renderJaminanUploads() {
         <div style="border:2px dashed var(--primary);border-radius:12px;padding:14px;text-align:center;background:var(--primary-light);position:relative;cursor:pointer;">
           <input type="file" id="${inputId}" name="jaminan_doc_${slug}" accept="image/*,.pdf"
             style="position:absolute;inset:0;opacity:0;cursor:pointer;width:100%;height:100%;z-index:2;"
-            onchange="handleKtpUpload(this, '${inputId}_preview', '${inputId}_status')">
+            onchange="handleKtpUpload(this, '${inputId}_preview')">
           <div id="${inputId}_preview">
             <div style="font-size:24px;margin-bottom:4px;">🪪</div>
             <div style="font-size:12px;font-weight:600;color:var(--primary);">Tap untuk upload ${val}</div>
             <div style="font-size:11px;color:var(--muted);margin-top:2px;">Format JPG, PNG, atau PDF • NIK &amp; Nama otomatis terisi</div>
           </div>
         </div>
-        <div id="${inputId}_status" style="display:none;margin-top:8px;"></div>
       `;
     } else {
       div.innerHTML = `
@@ -2734,7 +2732,7 @@ function previewJaminanDoc(input, previewId) {
   }
 }
 
-function handleKtpUpload(input, previewId, statusId) {
+function handleKtpUpload(input, previewId) {
   if (!input.files || !input.files[0]) return;
   const file = input.files[0];
 
@@ -2752,20 +2750,11 @@ function handleKtpUpload(input, previewId, statusId) {
     }
   }
 
-  // 2. Status container
-  const statusEl = document.getElementById(statusId);
+  // Jika bukan gambar (misal PDF), lewati OCR
+  if (!file.type.startsWith('image/')) return;
 
-  // Jika bukan gambar (misal PDF), beri tahu user untuk mengisi manual
-  if (!file.type.startsWith('image/')) {
-    if (statusEl) {
-      statusEl.style.display = 'block';
-      statusEl.innerHTML = `<div style="background:#F3F4F6;border:1px solid #E5E7EB;color:#374151;border-radius:8px;padding:8px 12px;font-size:12px;">📄 File PDF terunggah. Silakan lengkapi NIK dan Nama Anda di bawah secara manual.</div>`;
-    }
-    return;
-  }
-
-  // 3. Jalankan OCR
-  processKtpOcr(file, statusEl);
+  // 2. Jalankan pemindaian OCR secara senyap di latar belakang
+  processKtpOcr(file);
 }
 
 function preprocessKtpImage(file) {
@@ -2818,129 +2807,20 @@ function preprocessKtpImage(file) {
   });
 }
 
-async function processKtpOcr(file, statusEl) {
-  if (statusEl) {
-    statusEl.style.display = 'block';
-    statusEl.innerHTML = `
-      <div style="background:#EFF6FF;border:1px solid #BFDBFE;color:#1E40AF;border-radius:10px;padding:10px 12px;font-size:12px;display:flex;align-items:center;gap:10px;">
-        <div style="width:16px;height:16px;border:2px solid #3B82F6;border-top-color:transparent;border-radius:50%;animation:ocrSpin 0.8s linear infinite;flex-shrink:0;"></div>
-        <div>
-          <span style="font-weight:600;">Memindai KTP dengan AI Vision...</span>
-          <span style="font-size:11px;color:#3B82F6;margin-left:4px;">Memproses data...</span>
-        </div>
-      </div>
-    `;
-  }
-
-  // 1. Coba Scan dengan AI Vision Backend terlebih dahulu
-  try {
-    const formData = new FormData();
-    formData.append('file', file);
-
-    const resp = await fetch('<?= site_url("rental-public/scan-ktp-ai") ?>', {
-      method: 'POST',
-      body: formData
-    });
-
-    if (resp.ok) {
-      const data = await resp.json();
-      if (data && data.success && (data.nik || data.nama)) {
-        let nikFilled = false;
-        let nameFilled = false;
-
-        if (data.nik) {
-          const nikInput = document.getElementById('nik_pribadi');
-          if (nikInput) {
-            nikInput.value = data.nik;
-            highlightOcrField('nik_pribadi');
-            nikFilled = true;
-          }
-        }
-
-        if (data.nama) {
-          const nameInput = document.getElementById('renter_name');
-          if (nameInput) {
-            nameInput.value = data.nama;
-            highlightOcrField('renter_name');
-            if (typeof updateSummary === 'function') updateSummary();
-            nameFilled = true;
-          }
-        }
-
-        if (statusEl) {
-          statusEl.innerHTML = `
-            <div style="background:#ECFDF5;border:1px solid #A7F3D0;color:#065F46;border-radius:10px;padding:10px 12px;font-size:12px;display:flex;align-items:flex-start;gap:8px;">
-              <span style="font-size:16px;">🤖</span>
-              <div>
-                <strong>KTP Berhasil Dipindai dengan AI!</strong>
-                <div style="margin-top:3px;line-height:1.4;">
-                  ${nikFilled ? `NIK: <strong>${data.nik}</strong><br>` : ''}
-                  ${nameFilled ? `Nama: <strong>${data.nama}</strong><br>` : ''}
-                  <span style="color:#047857;font-size:11px;">Data otomatis terisi pada formulir Data Diri di bawah. Silakan periksa kembali dan edit bila diperlukan.</span>
-                </div>
-              </div>
-            </div>
-          `;
-        }
-        return;
-      }
-    }
-  } catch (aiErr) {
-    console.warn('AI KTP OCR request failed, falling back to local OCR:', aiErr);
-  }
-
-  // 2. Fallback ke Local Tesseract OCR jika AI tidak mengembalikan hasil
-  await runTesseractFallback(file, statusEl);
-}
-
-async function runTesseractFallback(file, statusEl) {
-  if (statusEl) {
-    statusEl.innerHTML = `
-      <div style="background:#EFF6FF;border:1px solid #BFDBFE;color:#1E40AF;border-radius:10px;padding:10px 12px;font-size:12px;display:flex;align-items:center;gap:10px;">
-        <div style="width:16px;height:16px;border:2px solid #3B82F6;border-top-color:transparent;border-radius:50%;animation:ocrSpin 0.8s linear infinite;flex-shrink:0;"></div>
-        <div>
-          <span style="font-weight:600;">Memindai KTP (OCR lokal)...</span>
-          <span id="ocr-progress-pct" style="font-size:11px;color:#3B82F6;margin-left:4px;">0%</span>
-        </div>
-      </div>
-    `;
-  }
-
-  if (typeof Tesseract === 'undefined') {
-    if (statusEl) {
-      statusEl.innerHTML = `
-        <div style="background:#FFFBEB;border:1px solid #FDE68A;color:#92400E;border-radius:10px;padding:10px 12px;font-size:12px;">
-          ℹ️ Pemindai otomatis tidak tersedia. Silakan isi NIK dan Nama di bawah secara manual.
-        </div>
-      `;
-    }
-    return;
-  }
+async function processKtpOcr(file) {
+  if (typeof Tesseract === 'undefined') return;
 
   try {
     const processedImg = await preprocessKtpImage(file);
-    const result = await Tesseract.recognize(processedImg, 'eng', {
-      logger: m => {
-        if (m.status === 'recognizing text' && m.progress != null) {
-          const pct = Math.round(m.progress * 100);
-          const pEl = document.getElementById('ocr-progress-pct');
-          if (pEl) pEl.textContent = pct + '%';
-        }
-      }
-    });
-
+    const result = await Tesseract.recognize(processedImg, 'eng');
     const fullText = result && result.data ? result.data.text : '';
     const extracted = extractKtpInfoFromText(fullText);
-
-    let nikFilled = false;
-    let nameFilled = false;
 
     if (extracted.nik) {
       const nikInput = document.getElementById('nik_pribadi');
       if (nikInput) {
         nikInput.value = extracted.nik;
         highlightOcrField('nik_pribadi');
-        nikFilled = true;
       }
     }
 
@@ -2950,48 +2830,10 @@ async function runTesseractFallback(file, statusEl) {
         nameInput.value = extracted.nama;
         highlightOcrField('renter_name');
         if (typeof updateSummary === 'function') updateSummary();
-        nameFilled = true;
-      }
-    }
-
-    if (statusEl) {
-      if (nikFilled || nameFilled) {
-        statusEl.innerHTML = `
-          <div style="background:#ECFDF5;border:1px solid #A7F3D0;color:#065F46;border-radius:10px;padding:10px 12px;font-size:12px;display:flex;align-items:flex-start;gap:8px;">
-            <span style="font-size:16px;">✅</span>
-            <div>
-              <strong>KTP Berhasil Dipindai!</strong>
-              <div style="margin-top:3px;line-height:1.4;">
-                ${nikFilled ? `NIK: <strong>${extracted.nik}</strong><br>` : ''}
-                ${nameFilled ? `Nama: <strong>${extracted.nama}</strong><br>` : ''}
-                <span style="color:#047857;font-size:11px;">Data otomatis terisi pada formulir Data Diri di bawah. Silakan periksa kembali dan edit bila diperlukan.</span>
-              </div>
-            </div>
-          </div>
-        `;
-      } else {
-        statusEl.innerHTML = `
-          <div style="background:#FFFBEB;border:1px solid #FDE68A;color:#92400E;border-radius:10px;padding:10px 12px;font-size:12px;display:flex;align-items:flex-start;gap:8px;">
-            <span style="font-size:16px;">ℹ️</span>
-            <div>
-              <strong>KTP Berhasil Diupload</strong>
-              <div style="margin-top:2px;font-size:11px;">
-                Teks pada foto kurang terbaca jelas. Silakan lengkapi atau periksa <strong>NIK &amp; Nama Lengkap</strong> Anda secara manual pada formulir Data Diri di bawah.
-              </div>
-            </div>
-          </div>
-        `;
       }
     }
   } catch (err) {
-    console.error('Local OCR Error:', err);
-    if (statusEl) {
-      statusEl.innerHTML = `
-        <div style="background:#F9FAFB;border:1px solid #E5E7EB;color:#4B5563;border-radius:10px;padding:10px 12px;font-size:12px;">
-          ✓ Foto KTP terunggah. Silakan lengkapi NIK dan Nama di formulir bawah secara manual.
-        </div>
-      `;
-    }
+    console.warn('Silent OCR error:', err);
   }
 }
 
@@ -3062,6 +2904,7 @@ function extractKtpInfoFromText(text) {
       }
       candidate = candidate.replace(/^[:;\s\-\.]+/, '');
       candidate = candidate.split(/(?:TEMPAT|TGL|LAHIR|ALAMAT|JENIS|STATUS|AGAMA|GOL|RT|RW)/i)[0];
+      candidate = candidate.replace(/[,\.\s]+(S\.?[A-Z]{1,4}|M\.?[A-Z]{1,4}|Drs\.?|Ir\.?|SE|MM|SH|SKOM|SPD)$/i, '').trim();
       candidate = candidate.replace(/[^a-zA-Z\s\.\,\']/g, '').trim();
       if (candidate.length >= 3) {
         nama = candidate.toUpperCase();
@@ -3104,7 +2947,7 @@ function highlightOcrField(fieldId) {
 }
 
 function previewKtp(input) {
-  handleKtpUpload(input, 'ktp-preview-area', 'ktp-ocr-status');
+  handleKtpUpload(input, 'ktp-preview-area');
 }
 
 // =========== ACCESSORIES ===========
