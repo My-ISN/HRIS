@@ -167,6 +167,7 @@ const VARS = {
   denda:          '💡 Variabel: {nama}, {tanggal_selesai}, {hari_telat}, {total_denda}, {link_perpanjang}',
   rekap_tagihan:  '💡 Variabel: {tanggal_sekarang}, {total_client}, {list_tagihan}',
   hutang:         '💡 Variabel: {nama}, {total_hutang}, {sisa_hutang}, {tgl_janji}, {link_bukti}',
+  laptop_kembali: '💡 Variabel: {nama}, {invoice_number}, {barcode}, {nama_laptop}, {tanggal_kembali}',
 };
 
 let daftarBC = [];
@@ -190,7 +191,11 @@ function muatBroadcast() {
             <div class="font-weight-bold">${d.broadcast_name}</div>
             <small class="text-info" style="font-family:monospace">${VARS[d.broadcast_key]||''}</small>
           </td>
-          <td><span class="badge badge-light-secondary" style="font-size:13px">${d.jam_kirim}</span></td>
+          <td>
+            ${d.broadcast_key === 'laptop_kembali' 
+              ? '<span class="badge badge-light-primary font-weight-bold" style="font-size:12px"><i class="feather icon-zap mr-1"></i>Otomatis (Saat Scan)</span>'
+              : `<span class="badge badge-light-secondary" style="font-size:13px">${d.jam_kirim}</span>`}
+          </td>
           <td>${renderPenerima(d)}</td>
           <td class="text-center">
             <div class="custom-control custom-switch">
@@ -244,6 +249,7 @@ function bukaEdit(id) {
   document.getElementById('edit_id').value    = d.id;
   document.getElementById('edit_judul').textContent = d.broadcast_name;
   document.getElementById('edit_jam').value   = d.jam_kirim;
+  document.getElementById('edit_jam').disabled = (d.broadcast_key === 'laptop_kembali');
   document.getElementById('edit_ptype').value = d.penerima_type;
   document.getElementById('edit_pcustom').value = d.penerima_custom || '';
   document.getElementById('edit_tpl').value   = d.template;

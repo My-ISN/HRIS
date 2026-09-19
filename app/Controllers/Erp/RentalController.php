@@ -4081,6 +4081,9 @@
         // Sync laptop unit status
         $this->syncLaptopUnitStatus($id);
 
+        // Kirim pesan terima kasih pengembalian jika broadcast aktif (dan belum terkirim)
+        $this->sendReturnNotification($rental);
+
         log_message('info', '[FotoGudang] rental_id=' . $id . ' file=' . $newName . ' gdrive=' . ($gdriveFileId ?? 'GAGAL'));
 
         return $this->response->setJSON([
@@ -4155,6 +4158,139 @@
                     ->whereIn('barcode', $toRelease)
                     ->update(['status' => 'Tersedia']);
             }
+        }
+    }
+
+    /**
+     * Kirim chat WhatsApp terima kasih ke client saat pengembalian laptop selesai
+     * Menggunakan template dari menu broadcast (ci_broadcast_config: laptop_kembali)
+     */
+    protected function sendReturnNotification(array $rental, string $barcode = ''): bool
+    {
+        try {
+            $db = \Config\Database::connect();
+
+            // 1. Cek konfigurasi broadcast laptop_kembali
+            $cfg = $db->table('ci_broadcast_config')
+                ->where('broadcast_key', 'laptop_kembali')
+                ->where('is_active', 1)
+                ->get()->getRowArray();
+
+            if (!$cfg || empty(trim($cfg['template'] ?? ''))) {
+                return false;
+            }
+
+            // 2. Tentukan nomor WhatsApp tujuan
+            $rawPhone = trim($rental['whatsapp'] ?? '');
+            if (empty($rawPhone) && !empty($rental['renter_id'])) {
+                $user = $db->table('ci_erp_users')->select('contact_number')->where('user_id', $rental['renter_id'])->get()->getRowArray();
+                $rawPhone = trim($user['contact_number'] ?? '');
+            }
+            if (empty($rawPhone)) {
+                log_message('warning', '[sendReturnNotification] No phone number for rental_id: ' . ($rental['rental_id'] ?? '-'));
+                return false;
+            }
+
+            // Normalisasi nomor HP (format 62...)
+            $phone = preg_replace('/\D/', '', $rawPhone);
+            if (substr($phone, 0, 1) === '0') {
+                $phone = '62' . substr($phone, 1);
+            } elseif (substr($phone, 0, 2) !== '62') {
+                $phone = '62' . $phone;
+            }
+
+            // 3. Tentukan nama client
+            $nama = trim($rental['nama_perusahaan'] ?? '');
+            if (empty($nama)) $nama = trim($rental['nama_pribadi'] ?? '');
+            if (empty($nama) && !empty($rental['renter_id'])) {
+                $user = $db->table('ci_erp_users')->select('first_name, last_name')->where('user_id', $rental['renter_id'])->get()->getRowArray();
+                if ($user) {
+                    $nama = trim(($user['first_name'] ?? '') . ' ' . ($user['last_name'] ?? ''));
+                }
+            }
+            if (empty($nama)) $nama = 'Pelanggan';
+
+            // 4. Tentukan nama laptop
+            $laptopName = 'Laptop';
+            $laptopId = $rental['laptop_id'] ?? null;
+            if (!empty($laptopId)) {
+                $lRow = $db->table('mas_laptop')->select('nama_laptop')->where('id', $laptopId)->get()->getRowArray();
+                if (!empty($lRow['nama_laptop'])) {
+                    $laptopName = $lRow['nama_laptop'];
+                }
+            }
+
+            // 5. Cek anti-duplikasi hari ini (hindari spam jika dikirim berulang di hari yang sama)
+            $cek = $db->query(
+                "SELECT id FROM ci_broadcast_log 
+                 WHERE broadcast_key = 'laptop_kembali' 
+                   AND phone = ? 
+                   AND status = 'success' 
+                   AND DATE(sent_at) = CURDATE() 
+                 LIMIT 1",
+                [$phone]
+            )->getRowArray();
+
+            if ($cek) {
+                log_message('info', "[sendReturnNotification] Already sent today to $phone");
+                return true;
+            }
+
+            // 6. Siapkan variabel pengganti template
+            $vars = [
+                'nama'            => $nama,
+                'invoice_number'  => $rental['invoice_number'] ?? '-',
+                'barcode'         => !empty($barcode) ? $barcode : ($rental['barcode'] ?? '-'),
+                'nama_laptop'     => $laptopName,
+                'tanggal_kembali' => date('d/m/Y'),
+                'jam_kembali'     => date('H:i'),
+            ];
+
+            $pesan = $cfg['template'];
+            foreach ($vars as $k => $v) {
+                $pesan = str_replace('{' . $k . '}', $v, $pesan);
+            }
+
+            // 7. Kirim pesan WA via sendWablasMessage
+            $res = $this->sendWablasMessage($phone, $pesan);
+            $is_success = false;
+            if (is_array($res)) {
+                if (isset($res['status']) && ($res['status'] === true || $res['status'] === 'true' || $res['status'] === 1)) {
+                    $is_success = true;
+                } elseif (isset($res['status']) && ($res['status'] === false || $res['status'] === 'false')) {
+                    $is_success = false;
+                } elseif (!isset($res['error'])) {
+                    $is_success = true;
+                }
+            }
+
+            // 8. Catat log pengiriman ke ci_broadcast_log
+            $db->query(
+                "INSERT INTO ci_broadcast_log (broadcast_key, phone, nama, status, response, sent_at) VALUES (?, ?, ?, ?, ?, NOW())",
+                [
+                    'laptop_kembali',
+                    $phone,
+                    $nama,
+                    $is_success ? 'success' : 'failed',
+                    is_string($res) ? $res : json_encode($res)
+                ]
+            );
+
+            // 9. Jika sukses, simpan juga di bot_wa_history
+            if ($is_success) {
+                try {
+                    $db->query(
+                        "INSERT INTO bot_wa_history (phone, role, content) VALUES (?, 'assistant', ?)",
+                        [$phone, $pesan]
+                    );
+                } catch (\Throwable $e) {}
+            }
+
+            log_message('info', "[sendReturnNotification] Sent return WA to $phone: " . ($is_success ? 'SUCCESS' : 'FAILED'));
+            return $is_success;
+        } catch (\Throwable $e) {
+            log_message('error', '[sendReturnNotification] Error: ' . $e->getMessage());
+            return false;
         }
     }
 

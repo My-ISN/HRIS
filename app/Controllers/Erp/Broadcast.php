@@ -195,6 +195,7 @@ class Broadcast extends BaseController
             'denda'         => $this->doDenda($cfg, $wa, $db, $extra),
             'rekap_tagihan' => $this->doRekapTagihan($cfg, $wa, $db),
             'hutang'        => $this->doHutang($cfg, $wa, $db),
+            'laptop_kembali'=> $this->doLaptopKembali($cfg, $wa, $db),
             default         => 0,
         };
     }
@@ -518,6 +519,54 @@ class Broadcast extends BaseController
         return $count;
     }
 
+    /**
+     * Pengembalian Laptop: Kirim terima kasih ke client yang laptopnya kembali/selesai hari ini
+     */
+    private function doLaptopKembali(array $cfg, array $wa, $db): int
+    {
+        $today = date('Y-m-d');
+        $rows  = $db->query(
+            "SELECT rental_id, invoice_number, barcode, laptop_id, nama_pribadi, nama_perusahaan, whatsapp, updated_at
+             FROM ci_rentals
+             WHERE status = 'completed'
+               AND DATE(updated_at) = ?
+             ORDER BY rental_id DESC",
+            [$today]
+        )->getResultArray();
+
+        $sent = []; $count = 0;
+        foreach ($rows as $row) {
+            $phone = $this->normalizePhone($row['whatsapp'] ?? '');
+            if (!$phone || in_array($phone, $sent)) continue;
+            $sent[] = $phone;
+
+            $nama = $this->getNamaClient($row);
+
+            // Ambil nama laptop
+            $laptopName = 'Laptop';
+            if (!empty($row['laptop_id'])) {
+                $lRow = $db->query("SELECT nama_laptop FROM mas_laptop WHERE id = ? LIMIT 1", [$row['laptop_id']])->getRowArray();
+                if (!empty($lRow['nama_laptop'])) {
+                    $laptopName = $lRow['nama_laptop'];
+                }
+            }
+
+            $pesan = $this->render($cfg['template'], [
+                'nama'            => $nama,
+                'invoice_number'  => $row['invoice_number'] ?? '-',
+                'barcode'         => $row['barcode'] ?? '-',
+                'nama_laptop'     => $laptopName,
+                'tanggal_kembali' => date('d/m/Y', strtotime($row['updated_at'] ?? 'now')),
+                'jam_kembali'     => date('H:i', strtotime($row['updated_at'] ?? 'now')),
+            ]);
+
+            if ($this->kirimWA($wa, $phone, $pesan, $cfg['broadcast_key'], $nama, $db)) {
+                $count++;
+            }
+        }
+        return $count;
+    }
+
     // ─────────────────────────────────────────────────────────────────
     // Cron Job: dijalankan otomatis via CLI atau URL (e.g. setiap jam)
     // ─────────────────────────────────────────────────────────────────
@@ -537,6 +586,11 @@ class Broadcast extends BaseController
         
         if (!empty($cfgs)) {
             foreach ($cfgs as $cfg) {
+                // Untuk broadcast event-driven seperti laptop_kembali, jangan jalankan di hourly cron kecuali force=1
+                if ($cfg['broadcast_key'] === 'laptop_kembali' && !$force) {
+                    continue;
+                }
+
                 $scheduled_hour = date('H', strtotime($cfg['jam_kirim']));
                 
                 // Jalankan jika jam kirim cocok dengan jam sekarang atau jika di-force
