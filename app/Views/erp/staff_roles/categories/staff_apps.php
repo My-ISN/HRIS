@@ -151,245 +151,271 @@ $p = $role_class_prefix ?? 'role-checkbox';
 				},
 				// Laptop Rental
 				{
-					id: "",
 					class: "<?= $p ?> custom-control-input input-light-primary",
 					text: "Laptop Rental",
 					value: "rent_plan", check: "<?= get_role_check("rent_plan", $role_resources_ids) ?>",
 					id: "lr_0",
-					
 					items: [
-					{
-						id: "lr_1",
-						class: "<?= $p ?> custom-control-input input-light-primary",
-						text: "View All (Admin/Staff)",
-						value: "rental1", check: "<?= get_role_check("rental1", $role_resources_ids) ?>",
-						
-					},
-					{
-						id: "lr_2",
-						class: "<?= $p ?> custom-control-input input-light-primary",
-						text: "View Client (Data Sendiri)",
-						value: "rental_client", check: "<?= get_role_check("rental_client", $role_resources_ids) ?>",
-						
-					},
-					{
-						id: "lr_3",
-						class: "<?= $p ?> custom-control-input input-light-primary",
-						text: "Tambah Rental",
-						value: "rental2", check: "<?= get_role_check("rental2", $role_resources_ids) ?>",
-						
-					},
-					{
-						id: "lr_4",
-						class: "<?= $p ?> custom-control-input input-light-primary",
-						text: "Edit Rental",
-						value: "rental3", check: "<?= get_role_check("rental3", $role_resources_ids) ?>",
-						
-					},
-					{
-						id: "lr_5",
-						class: "<?= $p ?> custom-control-input input-light-primary",
-						text: "Hapus Rental",
-						value: "rental4", check: "<?= get_role_check("rental4", $role_resources_ids) ?>",
-						
-					},
-					{
-						id: "lr_6",
-						class: "<?= $p ?> custom-control-input input-light-primary",
-						text: "Lihat Stats (Income, Active, dsb)",
-						value: "rental_stats", check: "<?= get_role_check("rental_stats", $role_resources_ids) ?>",
-						
-					},
-					{
-						id: "lr_6_widget",
-						class: "<?= $p ?> custom-control-input input-light-primary",
-						text: "Widget Penyewa Selesai <= 5 Hari (Dashboard)",
-						value: "rental_expiring_widget", check: "<?= get_role_check("rental_expiring_widget", $role_resources_ids) ?>",
-						
-					},
-					{
-						id: "lr_7",
-						class: "<?= $p ?> custom-control-input input-light-primary",
-						text: "Tab New Client",
-						value: "rental_tab_new", check: "<?= get_role_check("rental_tab_new", $role_resources_ids) ?>",
-						
-					},
-					{
-						id: "lr_8",
-						class: "<?= $p ?> custom-control-input input-light-primary",
-						text: "Tab Pending",
-						value: "rental_tab_pending", check: "<?= get_role_check("rental_tab_pending", $role_resources_ids) ?>",
-						
-					},
-					{
-						id: "lr_9",
-						class: "<?= $p ?> custom-control-input input-light-primary",
-						text: "Tab Client Masalah",
-						value: "rental_tab_masalah", check: "<?= get_role_check("rental_tab_masalah", $role_resources_ids) ?>",
-						
-					},
-					{
-						id: "lr_10",
-						class: "<?= $p ?> custom-control-input input-light-primary",
-						text: "Tab Old Client",
-						value: "rental_tab_completed", check: "<?= get_role_check("rental_tab_completed", $role_resources_ids) ?>",
-						
-					},
-					{
-						id: "lr_11",
-						class: "<?= $p ?> custom-control-input input-light-primary",
-						text: "Detail: View Dokumen",
-						value: "rental_det_dokumen", check: "<?= get_role_check("rental_det_dokumen", $role_resources_ids) ?>",
-						
-					},
-					{
-						id: "lr_12",
-						class: "<?= $p ?> custom-control-input input-light-primary",
-						text: "Detail: Lihat Invoice",
-						value: "rental_det_invoice", check: "<?= get_role_check("rental_det_invoice", $role_resources_ids) ?>",
-						
-					},
-					{
-						id: "lr_13",
-						class: "<?= $p ?> custom-control-input input-light-primary",
-						text: "Detail: Handover",
-						value: "rental_det_handover", check: "<?= get_role_check("rental_det_handover", $role_resources_ids) ?>",
-						
-					},
-					{
-						id: "lr_14",
-						class: "<?= $p ?> custom-control-input input-light-primary",
-						text: "Detail: Perjanjian Sewa",
-						value: "rental_det_perjanjian", check: "<?= get_role_check("rental_det_perjanjian", $role_resources_ids) ?>",
-						
-					},
-					{
-						id: "lr_15",
-						class: "<?= $p ?> custom-control-input input-light-primary",
-						text: "Detail: Ubah Status Pembayaran",
-						value: "rental_det_bayar", check: "<?= get_role_check("rental_det_bayar", $role_resources_ids) ?>",
-						
-					},
-					{
-						id: "lr_16",
-						class: "<?= $p ?> custom-control-input input-light-primary",
-						text: "Detail: Ubah Status Denda",
-						value: "rental_det_denda", check: "<?= get_role_check("rental_det_denda", $role_resources_ids) ?>",
-						
-					},
-					{
-						id: "lr_17",
-						class: "<?= $p ?> custom-control-input input-light-primary",
-						text: "Detail: Ubah Status Approve",
-						value: "rental_det_approve", check: "<?= get_role_check("rental_det_approve", $role_resources_ids) ?>",
-						
-					},
-					{
-						id: "lr_18",
-						class: "<?= $p ?> custom-control-input input-light-primary",
-						text: "Detail: Ubah Status Rental",
-						value: "rental_det_status", check: "<?= get_role_check("rental_det_status", $role_resources_ids) ?>",
-						
-					},
-					{
-						id: "lr_18b",
-						class: "<?= $p ?> custom-control-input input-light-primary",
-						text: "Detail: Foto Pengembalian",
-						value: "rental_det_foto_pengembalian", check: "<?= get_role_check("rental_det_foto_pengembalian", $role_resources_ids) ?>",
-						
-					},
-					{
-						id: "lr_19",
-						class: "<?= $p ?> custom-control-input input-light-primary",
-						text: "Billing Invoice",
-						value: "my_invoices", check: "<?= get_role_check("my_invoices", $role_resources_ids) ?>",
-						
-					},
-					{
-						id: "lr_20",
-						class: "<?= $p ?> custom-control-input input-light-primary",
-						text: "Manage Clients",
-						value: "rental_clients", check: "<?= get_role_check("rental_clients", $role_resources_ids) ?>",
-						
-					},
-					{
-						id: "lr_21",
-						class: "<?= $p ?> custom-control-input input-light-primary",
-						text: "Checking",
-						value: "rental_checking", check: "<?= get_role_check("rental_checking", $role_resources_ids) ?>",
-						
-					},
-					{
-						id: "lr_21_tpl",
-						class: "<?= $p ?> custom-control-input input-light-primary",
-						text: "Template Checklist Laptop",
-						value: "checklist_templates", check: "<?= get_role_check("checklist_templates", $role_resources_ids) ?>",
-						
-					},
-					{
-						id: "lr_21_insp",
-						class: "<?= $p ?> custom-control-input input-light-primary",
-						text: "Audit Pemeriksaan Laptop",
-						value: "checklist_inspections", check: "<?= get_role_check("checklist_inspections", $role_resources_ids) ?>",
-						
-					},
-					{
-						id: "lr_22",
-						class: "<?= $p ?> custom-control-input input-light-primary",
-						text: "Rental Agreement",
-						value: "rental_agreement", check: "<?= get_role_check("rental_agreement", $role_resources_ids) ?>",
-						
-					},
-					{
-						id: "lr_23",
-						class: "<?= $p ?> custom-control-input input-light-primary",
-						text: "Guarantees",
-						value: "rental_guarantees", check: "<?= get_role_check("rental_guarantees", $role_resources_ids) ?>",
-						
-					},
-					{
-						id: "lr_24",
-						class: "<?= $p ?> custom-control-input input-light-primary",
-						text: "Rental Prices",
-						value: "rental_prices", check: "<?= get_role_check("rental_prices", $role_resources_ids) ?>",
-						
-					},
-					{
-						id: "lr_25",
-						class: "<?= $p ?> custom-control-input input-light-primary",
-						text: "Invoice Paid",
-						value: "rental_invoice_paid", check: "<?= get_role_check("rental_invoice_paid", $role_resources_ids) ?>",
-						
-					},
-					{
-						id: "lr_26",
-						class: "<?= $p ?> custom-control-input input-light-primary",
-						text: "Invoice Unpaid",
-						value: "rental_invoice_unpaid", check: "<?= get_role_check("rental_invoice_unpaid", $role_resources_ids) ?>",
-						
-					},
-					{
-						id: "lr_27",
-						class: "<?= $p ?> custom-control-input input-light-primary",
-						text: "Shipping Cost",
-						value: "rental_shipping", check: "<?= get_role_check("rental_shipping", $role_resources_ids) ?>",
-						
-					},
-					{
-						id: "lr_28",
-						class: "<?= $p ?> custom-control-input input-light-primary",
-						text: "Sumber Informasi",
-						value: "rental_sources", check: "<?= get_role_check("rental_sources", $role_resources_ids) ?>",
-						
-					},
-					{
-						id: "lr_29",
-						class: "<?= $p ?> custom-control-input input-light-primary",
-						text: "Review Pelanggan",
-						value: "rental_reviews", check: "<?= get_role_check("rental_reviews", $role_resources_ids) ?>",
-						
-					},
-										],
+						// Sub-menu 1: Rent Plan
+						{
+							id: "lr_sub_rentplan",
+							class: "<?= $p ?> custom-control-input input-light-primary",
+							text: "Rent Plan (Pengelolaan Sewa)",
+							value: "rent_plan", check: "<?= get_role_check("rent_plan", $role_resources_ids) ?>",
+							items: [
+								{
+									id: "lr_1",
+									class: "<?= $p ?> custom-control-input input-light-primary",
+									text: "View All (Admin/Staff)",
+									value: "rental1", check: "<?= get_role_check("rental1", $role_resources_ids) ?>",
+								},
+								{
+									id: "lr_2",
+									class: "<?= $p ?> custom-control-input input-light-primary",
+									text: "View Client (Data Sendiri)",
+									value: "rental_client", check: "<?= get_role_check("rental_client", $role_resources_ids) ?>",
+								},
+								{
+									id: "lr_3",
+									class: "<?= $p ?> custom-control-input input-light-primary",
+									text: "Tambah Rental",
+									value: "rental2", check: "<?= get_role_check("rental2", $role_resources_ids) ?>",
+								},
+								{
+									id: "lr_4",
+									class: "<?= $p ?> custom-control-input input-light-primary",
+									text: "Edit Rental",
+									value: "rental3", check: "<?= get_role_check("rental3", $role_resources_ids) ?>",
+								},
+								{
+									id: "lr_5",
+									class: "<?= $p ?> custom-control-input input-light-primary",
+									text: "Hapus Rental",
+									value: "rental4", check: "<?= get_role_check("rental4", $role_resources_ids) ?>",
+								},
+								{
+									id: "lr_6",
+									class: "<?= $p ?> custom-control-input input-light-primary",
+									text: "Lihat Stats (Income, Active, dsb)",
+									value: "rental_stats", check: "<?= get_role_check("rental_stats", $role_resources_ids) ?>",
+								},
+								{
+									id: "lr_6_widget",
+									class: "<?= $p ?> custom-control-input input-light-primary",
+									text: "Widget Penyewa Selesai <= 5 Hari (Dashboard)",
+									value: "rental_expiring_widget", check: "<?= get_role_check("rental_expiring_widget", $role_resources_ids) ?>",
+								},
+								{
+									id: "lr_7",
+									class: "<?= $p ?> custom-control-input input-light-primary",
+									text: "Tab New Client",
+									value: "rental_tab_new", check: "<?= get_role_check("rental_tab_new", $role_resources_ids) ?>",
+								},
+								{
+									id: "lr_8",
+									class: "<?= $p ?> custom-control-input input-light-primary",
+									text: "Tab Pending",
+									value: "rental_tab_pending", check: "<?= get_role_check("rental_tab_pending", $role_resources_ids) ?>",
+								},
+								{
+									id: "lr_9",
+									class: "<?= $p ?> custom-control-input input-light-primary",
+									text: "Tab Client Masalah",
+									value: "rental_tab_masalah", check: "<?= get_role_check("rental_tab_masalah", $role_resources_ids) ?>",
+								},
+								{
+									id: "lr_10",
+									class: "<?= $p ?> custom-control-input input-light-primary",
+									text: "Tab Old Client (Selesai)",
+									value: "rental_tab_completed", check: "<?= get_role_check("rental_tab_completed", $role_resources_ids) ?>",
+								},
+								{
+									id: "lr_11",
+									class: "<?= $p ?> custom-control-input input-light-primary",
+									text: "Detail: View Dokumen",
+									value: "rental_det_dokumen", check: "<?= get_role_check("rental_det_dokumen", $role_resources_ids) ?>",
+								},
+								{
+									id: "lr_12",
+									class: "<?= $p ?> custom-control-input input-light-primary",
+									text: "Detail: Lihat Invoice",
+									value: "rental_det_invoice", check: "<?= get_role_check("rental_det_invoice", $role_resources_ids) ?>",
+								},
+								{
+									id: "lr_13",
+									class: "<?= $p ?> custom-control-input input-light-primary",
+									text: "Detail: Handover",
+									value: "rental_det_handover", check: "<?= get_role_check("rental_det_handover", $role_resources_ids) ?>",
+								},
+								{
+									id: "lr_14",
+									class: "<?= $p ?> custom-control-input input-light-primary",
+									text: "Detail: Perjanjian Sewa",
+									value: "rental_det_perjanjian", check: "<?= get_role_check("rental_det_perjanjian", $role_resources_ids) ?>",
+								},
+								{
+									id: "lr_15",
+									class: "<?= $p ?> custom-control-input input-light-primary",
+									text: "Detail: Ubah Status Pembayaran",
+									value: "rental_det_bayar", check: "<?= get_role_check("rental_det_bayar", $role_resources_ids) ?>",
+								},
+								{
+									id: "lr_16",
+									class: "<?= $p ?> custom-control-input input-light-primary",
+									text: "Detail: Ubah Status Denda",
+									value: "rental_det_denda", check: "<?= get_role_check("rental_det_denda", $role_resources_ids) ?>",
+								},
+								{
+									id: "lr_17",
+									class: "<?= $p ?> custom-control-input input-light-primary",
+									text: "Detail: Ubah Status Approve",
+									value: "rental_det_approve", check: "<?= get_role_check("rental_det_approve", $role_resources_ids) ?>",
+								},
+								{
+									id: "lr_18",
+									class: "<?= $p ?> custom-control-input input-light-primary",
+									text: "Detail: Ubah Status Rental",
+									value: "rental_det_status", check: "<?= get_role_check("rental_det_status", $role_resources_ids) ?>",
+								},
+								{
+									id: "lr_18b",
+									class: "<?= $p ?> custom-control-input input-light-primary",
+									text: "Detail: Foto Pengembalian",
+									value: "rental_det_foto_pengembalian", check: "<?= get_role_check("rental_det_foto_pengembalian", $role_resources_ids) ?>",
+								},
+							]
+						},
+
+						// Sub-menu 2: Manage Clients
+						{
+							id: "lr_20",
+							class: "<?= $p ?> custom-control-input input-light-primary",
+							text: "Manage Clients",
+							value: "rental_clients", check: "<?= get_role_check("rental_clients", $role_resources_ids) ?>",
+						},
+
+						// Sub-menu 3: Pemeriksaan & Checklist
+						{
+							id: "lr_sub_checklist",
+							class: "<?= $p ?> custom-control-input input-light-primary",
+							text: "Pemeriksaan & Checklist Laptop",
+							value: "rental_checking", check: "<?= (get_role_check("rental_checking", $role_resources_ids) || get_role_check("checklist_templates", $role_resources_ids) || get_role_check("checklist_inspections", $role_resources_ids)) ? 'checked' : '' ?>",
+							items: [
+								{
+									id: "lr_21",
+									class: "<?= $p ?> custom-control-input input-light-primary",
+									text: "Pengecekan (Checking)",
+									value: "rental_checking", check: "<?= get_role_check("rental_checking", $role_resources_ids) ?>",
+								},
+								{
+									id: "lr_21_tpl",
+									class: "<?= $p ?> custom-control-input input-light-primary",
+									text: "Template Checklist Laptop",
+									value: "checklist_templates", check: "<?= get_role_check("checklist_templates", $role_resources_ids) ?>",
+								},
+								{
+									id: "lr_21_insp",
+									class: "<?= $p ?> custom-control-input input-light-primary",
+									text: "Audit Pemeriksaan Laptop",
+									value: "checklist_inspections", check: "<?= get_role_check("checklist_inspections", $role_resources_ids) ?>",
+								},
+							]
+						},
+
+						// Sub-menu 4: Perjanjian & Jaminan
+						{
+							id: "lr_sub_agreement",
+							class: "<?= $p ?> custom-control-input input-light-primary",
+							text: "Perjanjian Sewa & Jaminan",
+							value: "rental_agreement", check: "<?= (get_role_check("rental_agreement", $role_resources_ids) || get_role_check("rental_guarantees", $role_resources_ids)) ? 'checked' : '' ?>",
+							items: [
+								{
+									id: "lr_22",
+									class: "<?= $p ?> custom-control-input input-light-primary",
+									text: "Rental Agreement (Perjanjian)",
+									value: "rental_agreement", check: "<?= get_role_check("rental_agreement", $role_resources_ids) ?>",
+								},
+								{
+									id: "lr_23",
+									class: "<?= $p ?> custom-control-input input-light-primary",
+									text: "Guarantees (Jaminan)",
+									value: "rental_guarantees", check: "<?= get_role_check("rental_guarantees", $role_resources_ids) ?>",
+								},
+							]
+						},
+
+						// Sub-menu 5: Harga Sewa & Biaya Kirim
+						{
+							id: "lr_sub_pricing",
+							class: "<?= $p ?> custom-control-input input-light-primary",
+							text: "Harga Sewa & Ongkir",
+							value: "rental_prices", check: "<?= (get_role_check("rental_prices", $role_resources_ids) || get_role_check("rental_shipping", $role_resources_ids)) ? 'checked' : '' ?>",
+							items: [
+								{
+									id: "lr_24",
+									class: "<?= $p ?> custom-control-input input-light-primary",
+									text: "Harga Sewa (Rental Prices)",
+									value: "rental_prices", check: "<?= get_role_check("rental_prices", $role_resources_ids) ?>",
+								},
+								{
+									id: "lr_27",
+									class: "<?= $p ?> custom-control-input input-light-primary",
+									text: "Biaya Kirim (Shipping Cost)",
+									value: "rental_shipping", check: "<?= get_role_check("rental_shipping", $role_resources_ids) ?>",
+								},
+							]
+						},
+
+						// Sub-menu 6: Faktur & Tagihan
+						{
+							id: "lr_sub_invoices",
+							class: "<?= $p ?> custom-control-input input-light-primary",
+							text: "Faktur & Tagihan Rental",
+							value: "my_invoices", check: "<?= (get_role_check("my_invoices", $role_resources_ids) || get_role_check("rental_invoice_paid", $role_resources_ids) || get_role_check("rental_invoice_unpaid", $role_resources_ids)) ? 'checked' : '' ?>",
+							items: [
+								{
+									id: "lr_19",
+									class: "<?= $p ?> custom-control-input input-light-primary",
+									text: "Billing Invoice",
+									value: "my_invoices", check: "<?= get_role_check("my_invoices", $role_resources_ids) ?>",
+								},
+								{
+									id: "lr_25",
+									class: "<?= $p ?> custom-control-input input-light-primary",
+									text: "Invoice Paid (Lunas)",
+									value: "rental_invoice_paid", check: "<?= get_role_check("rental_invoice_paid", $role_resources_ids) ?>",
+								},
+								{
+									id: "lr_26",
+									class: "<?= $p ?> custom-control-input input-light-primary",
+									text: "Invoice Unpaid (Belum Lunas)",
+									value: "rental_invoice_unpaid", check: "<?= get_role_check("rental_invoice_unpaid", $role_resources_ids) ?>",
+								},
+							]
+						},
+
+						// Sub-menu 7: Ulasan & Sumber Customer
+						{
+							id: "lr_sub_reviews",
+							class: "<?= $p ?> custom-control-input input-light-primary",
+							text: "Ulasan & Sumber Customer",
+							value: "rental_reviews", check: "<?= (get_role_check("rental_reviews", $role_resources_ids) || get_role_check("rental_sources", $role_resources_ids)) ? 'checked' : '' ?>",
+							items: [
+								{
+									id: "lr_29",
+									class: "<?= $p ?> custom-control-input input-light-primary",
+									text: "Review Pelanggan",
+									value: "rental_reviews", check: "<?= get_role_check("rental_reviews", $role_resources_ids) ?>",
+								},
+								{
+									id: "lr_28",
+									class: "<?= $p ?> custom-control-input input-light-primary",
+									text: "Pengaturan Sumber Informasi",
+									value: "rental_sources", check: "<?= get_role_check("rental_sources", $role_resources_ids) ?>",
+								},
+							]
+						},
+					],
 				},
 				// Simpanan Koperasi
 				{
