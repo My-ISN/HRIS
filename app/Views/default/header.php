@@ -586,7 +586,7 @@ $setup_modules = unserialize($xin_com_system['setup_modules']);
                             title="<?= lang('Main.xin_notifications'); ?>">
 
                             <i data-feather="bell"></i>
-                            <span class="badge badge-danger badge-pill unread-badge" id="unreadTickets"></span>
+                            <span class="badge badge-danger badge-pill unread-badge" id="unreadTickets" style="display:none;"></span>
                         </a>
 
                         <div class="dropdown-menu dropdown-menu-right pc-h-dropdown dropdown-menu-notifications" aria-labelledby="ticketDropdown" style="min-width: 300px; max-width: 100vw; padding-bottom: 0;">
@@ -617,10 +617,8 @@ $setup_modules = unserialize($xin_com_system['setup_modules']);
                             function resetNotifBadgeToZero() {
                                 const badge = document.getElementById("unreadTickets");
                                 if (badge) {
-                                    badge.innerText = '0';
-                                    badge.classList.remove("badge-danger");
-                                    badge.classList.add("badge-primary");
-                                    badge.style.display = "inline-block";
+                                    badge.innerText = '';
+                                    badge.style.display = "none";
                                 }
                                 prevNotifUnreadCount = 0;
                             }
@@ -641,7 +639,7 @@ $setup_modules = unserialize($xin_com_system['setup_modules']);
                                 if (now - lastNotifOpenTime < 600) return; // Debounce
                                 lastNotifOpenTime = now;
 
-                                // 1. Langsung jadikan 0 seketika saat dropdown diklik / dibuka
+                                // 1. Langsung sembunyikan badge seketika saat dropdown diklik / dibuka
                                 resetNotifBadgeToZero();
 
                                 // 2. Muat item dropdown
@@ -667,25 +665,15 @@ $setup_modules = unserialize($xin_com_system['setup_modules']);
                                         }
                                         prevNotifUnreadCount = count;
 
-                                        return fetch("<?= site_url('erp/notifications/total-count') ?>") // total notifikasi count
-                                            .then(res => res.text())
-                                            .then(total => {
-                                                const totalCount = parseInt(total.trim()) || 0;
-
-                                                badge.innerText = count;
-
-                                                if (totalCount === 0) {
-                                                    badge.style.display = "none";
-                                                } else if (count === 0) {
-                                                    badge.classList.remove("badge-danger");
-                                                    badge.classList.add("badge-primary");
-                                                    badge.style.display = "inline-block";
-                                                } else {
-                                                    badge.classList.remove("badge-primary");
-                                                    badge.classList.add("badge-danger");
-                                                    badge.style.display = "inline-block";
-                                                }
-                                            });
+                                        if (count > 0) {
+                                            badge.innerText = count;
+                                            badge.classList.remove("badge-primary");
+                                            badge.classList.add("badge-danger");
+                                            badge.style.display = "inline-block";
+                                        } else {
+                                            badge.innerText = '';
+                                            badge.style.display = "none";
+                                        }
                                     })
                                     .catch(err => {
                                         console.error("[NOTIFICATIONS] Fetch error:", err);
