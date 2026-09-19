@@ -134,6 +134,7 @@ class TodoController extends BaseMobileController
             } else {
                 // Default for Todo List Page
                 $builder->orderBy('is_done', 'ASC')
+                    ->orderBy('priority', 'DESC')
                     ->orderBy('todo_item_id', 'DESC');
             }
 
