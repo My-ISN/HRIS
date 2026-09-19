@@ -47,8 +47,54 @@ class Notifications extends BaseController
     {
         [$usession, $user_info] = $this->_getSession();
         if (!$user_info) return $this->response->setJSON([]);
-        $items = $this->_getSmartNotifications($usession['sup_user_id'], $user_info, 8);
+        $uid = $usession['sup_user_id'];
+        $items = $this->_getSmartNotifications($uid, $user_info, 8);
+
+        $db = \Config\Database::connect();
+        try {
+            $read_ids = array_column(
+                $db->table('ci_notification_reads')->select('notification_id')->where('user_id', $uid)->get()->getResultArray(),
+                'notification_id'
+            );
+        } catch (\Throwable $e) { $read_ids = []; }
+
+        $read_lookup = array_fill_keys($read_ids, true);
+        foreach ($items as &$item) {
+            $hash = 'smart_'.md5($item['type'].$item['date'].$item['message']);
+            $item['hash'] = $hash;
+            $item['unread'] = !isset($read_lookup[$hash]);
+        }
+        unset($item);
+
         return $this->response->setJSON($items);
+    }
+
+    // ── Tandai SATU notifikasi terbaca (dipanggil pas notifikasi itu diklik) ──
+    public function mark_single_read()
+    {
+        [$usession, $user_info] = $this->_getSession();
+        if (!$user_info) return $this->response->setJSON(['status'=>'error']);
+
+        $uid  = $usession['sup_user_id'];
+        $hash = $this->request->getGet('hash') ?: $this->request->getPost('hash');
+        if (empty($hash)) return $this->response->setJSON(['status'=>'error','message'=>'hash kosong']);
+
+        $db = \Config\Database::connect();
+        try {
+            $exists = $db->table('ci_notification_reads')
+                ->where('notification_id', $hash)->where('user_id', $uid)->countAllResults();
+            if (!$exists) {
+                $db->table('ci_notification_reads')->insert([
+                    'notification_id' => $hash,
+                    'user_id'         => $uid,
+                    'read_at'         => date('Y-m-d H:i:s'),
+                ]);
+            }
+            return $this->response->setJSON(['status'=>'ok']);
+        } catch (\Throwable $e) {
+            log_message('error', 'mark_single_read: ' . $e->getMessage());
+            return $this->response->setJSON(['status'=>'error','message'=>$e->getMessage()]);
+        }
     }
 
     // ── Core: kumpulkan dari semua sumber ──
@@ -164,6 +210,22 @@ class Notifications extends BaseController
                 }
             } catch (\Throwable $e) { log_message('error','notif todo: '.$e->getMessage()); }
 
+            // 2b. Todo di dalam Task, yang di-assign ke staff ini
+            try {
+                $rows = $db->query("
+                    SELECT pt.todo_text, pt.created_at, pt.task_id, t.task_name
+                    FROM ci_projects_todo_items pt
+                    LEFT JOIN ci_tasks t ON t.task_id = pt.task_id
+                    WHERE pt.assigned_to = ? AND pt.is_completed = 0
+                    ORDER BY pt.created_at DESC LIMIT 5
+                ", [$uid])->getResultArray();
+                foreach ($rows as $r) {
+                    $items[] = ['type'=>'todo','icon'=>'✅','title'=>'Todo Task Baru',
+                        'message'=>($r['task_name'] ? '"'.$r['task_name'].'": ' : '').substr($r['todo_text'],0,80),
+                        'date'=>$r['created_at'],'url'=>site_url('erp/task-detail').'/'.uencode($r['task_id'])];
+                }
+            } catch (\Throwable $e) { log_message('error','notif task todo: '.$e->getMessage()); }
+
             // 3. Job Desk sesuai designation
             try {
                 $desig_id = null;
@@ -268,10 +330,11 @@ class Notifications extends BaseController
             );
         } catch (\Throwable $e) { $read_ids = []; }
 
+        $read_lookup = array_fill_keys($read_ids, true);
         $unread = 0;
         foreach ($items as $item) {
             $hash = 'smart_'.md5($item['type'].$item['date'].$item['message']);
-            if (!in_array($hash, $read_ids)) $unread++;
+            if (!isset($read_lookup[$hash])) $unread++;
         }
         return $this->response->setJSON(['count'=>min($unread,99)]);
     }
@@ -287,19 +350,44 @@ class Notifications extends BaseController
         $items = $this->_getSmartNotifications($uid, $user_info, 100);
         $now   = date('Y-m-d H:i:s');
 
+        try {
+            $read_ids = array_column(
+                $db->table('ci_notification_reads')->select('notification_id')->where('user_id', $uid)->get()->getResultArray(),
+                'notification_id'
+            );
+        } catch (\Throwable $e) {
+            $read_ids = [];
+        }
+
+        $read_lookup = array_fill_keys($read_ids, true);
+        $to_insert = [];
+
         foreach ($items as $item) {
             $hash = 'smart_'.md5($item['type'].$item['date'].$item['message']);
-            try {
-                $exists = $db->table('ci_notification_reads')
-                    ->where('notification_id',$hash)->where('user_id',$uid)->countAllResults();
-                if (!$exists) {
-                    $db->table('ci_notification_reads')->insert([
-                        'notification_id'=>$hash,'user_id'=>$uid,'read_at'=>$now
-                    ]);
-                }
-            } catch (\Throwable $e) {}
+            if (!isset($read_lookup[$hash])) {
+                $read_lookup[$hash] = true;
+                $to_insert[] = [
+                    'notification_id' => $hash,
+                    'user_id'         => $uid,
+                    'read_at'         => $now,
+                ];
+            }
         }
-        return $this->response->setJSON(['status'=>'success']);
+
+        if (!empty($to_insert)) {
+            try {
+                $db->table('ci_notification_reads')->insertBatch($to_insert);
+            } catch (\Throwable $e) {
+                log_message('error', 'mark_notifications_read insertBatch: ' . $e->getMessage());
+                foreach ($to_insert as $row) {
+                    try {
+                        $db->table('ci_notification_reads')->insert($row);
+                    } catch (\Throwable $ex) {}
+                }
+            }
+        }
+
+        return $this->response->setJSON(['status'=>'success', 'marked'=>count($to_insert)]);
     }
 
     // ── Total count ──

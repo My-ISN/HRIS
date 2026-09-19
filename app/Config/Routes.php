@@ -315,6 +315,7 @@ $routes->get('erp/notifications/mark-read', 'Notifications::mark_notifications_r
 $routes->get('erp/notifications/fetch', 'Notifications::fetch_notifications', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin',]);
 $routes->get('erp/notifications/total-count', 'Notifications::total_notification_count', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
 $routes->get('erp/notifications/count-unread', 'Notifications::count_unread_notifications', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->match(['get', 'post'], 'erp/notifications/mark-single-read', 'Notifications::mark_single_read', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
 
 //7: System||Settings|| STD
 $routes->get('erp/currency-converter/', 'Settings::currency_converter', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);

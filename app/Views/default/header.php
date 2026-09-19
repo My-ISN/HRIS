@@ -602,36 +602,53 @@ $setup_modules = unserialize($xin_com_system['setup_modules']);
                         </div>
 
                         <script>
-                            document.addEventListener("DOMContentLoaded", function() {
-                                const ticketDropdown = document.getElementById("ticketDropdown");
+                            let prevNotifUnreadCount = -1;
+                            let lastNotifOpenTime = 0;
+                            let isNotifLoading = false;
 
-                                function onOpenNotifications() {
-                                    loadTicketDropdown();
-                                    markNotificationsRead();
+                            function playNotifBellSound() {
+                                try {
+                                    let audio = new Audio("<?= rtrim(base_url(), '/') ?>/assets/audio/vine-boom.mp3");
+                                    audio.volume = 1;
+                                    audio.play().catch(function(e) { console.log("Audio play blocked, needs user interaction:", e); });
+                                } catch(e) { console.warn('Notif audio error:', e); }
+                            }
+
+                            function resetNotifBadgeToZero() {
+                                const badge = document.getElementById("unreadTickets");
+                                if (badge) {
+                                    badge.innerText = '0';
+                                    badge.classList.remove("badge-danger");
+                                    badge.classList.add("badge-primary");
+                                    badge.style.display = "inline-block";
                                 }
-
-                                if (ticketDropdown) {
-                                    ticketDropdown.addEventListener("click", onOpenNotifications);
-                                }
-
-                                if (window.jQuery) {
-                                    $(document).on("show.bs.dropdown", ".dropdown:has(#ticketDropdown)", onOpenNotifications);
-                                }
-
-                                // Start polling badge update
-                                getUnreadTickets();
-                            });
+                                prevNotifUnreadCount = 0;
+                            }
 
                             function markNotificationsRead() {
                                 fetch('<?= site_url("erp/notifications/mark-read") ?>')
                                     .then(res => res.json())
                                     .then(data => {
-                                        if (data && data.status) {
-                                            const badge = document.getElementById("unreadTickets");
-                                            if (badge) badge.style.display = 'none';
+                                        if (data && (data.status === 'success' || data.status === 'ok')) {
+                                            resetNotifBadgeToZero();
                                         }
                                     })
                                     .catch(err => console.error('Mark read error:', err));
+                            }
+
+                            function onOpenNotifications() {
+                                const now = Date.now();
+                                if (now - lastNotifOpenTime < 600) return; // Debounce
+                                lastNotifOpenTime = now;
+
+                                // 1. Langsung jadikan 0 seketika saat dropdown diklik / dibuka
+                                resetNotifBadgeToZero();
+
+                                // 2. Muat item dropdown
+                                loadTicketDropdown();
+
+                                // 3. Simpan status sudah dibaca di server database
+                                markNotificationsRead();
                             }
 
                             function getUnreadTickets() {
@@ -642,6 +659,14 @@ $setup_modules = unserialize($xin_com_system['setup_modules']);
                                     .then(response => response.json())
                                     .then(data => {
                                         const count = data.count ?? 0;
+                                        console.log('[NOTIF BELL] poll count=' + count + ' prev=' + prevNotifUnreadCount);
+
+                                        if (prevNotifUnreadCount !== -1 && count > prevNotifUnreadCount) {
+                                            console.log('[NOTIF BELL] naik! main suara...');
+                                            playNotifBellSound();
+                                        }
+                                        prevNotifUnreadCount = count;
+
                                         return fetch("<?= site_url('erp/notifications/total-count') ?>") // total notifikasi count
                                             .then(res => res.text())
                                             .then(total => {
@@ -669,7 +694,6 @@ $setup_modules = unserialize($xin_com_system['setup_modules']);
                                 setTimeout(getUnreadTickets, 60000);
                             }
 
-                            let isNotifLoading = false;
                             function loadTicketDropdown() {
                                 const list = document.getElementById('ticketList');
                                 if (!list) return;
@@ -693,17 +717,24 @@ $setup_modules = unserialize($xin_com_system['setup_modules']);
                                         const colorMap = {idea:'warning',todo:'success',jobdesk:'primary',task:'info',note:'secondary',system:'danger',staff_action:'warning'};
                                         data.forEach(n => {
                                             const color = colorMap[n.type] || 'secondary';
+                                            const isUnread = n.unread !== false;
                                             const div = document.createElement('a');
                                             div.href = n.url || '#';
                                             div.className = 'list-group-item list-group-item-action px-3 py-2';
-                                            div.style.cssText = 'border-left:3px solid var(--' + color + ');';
+                                            div.style.cssText = 'border-left:3px solid var(--' + color + ');' + (isUnread ? 'background:rgba(99,102,241,0.05);' : '');
                                             div.innerHTML = `
                                                 <div class="d-flex align-items-start">
-                                                    <span style="font-size:18px;width:26px;flex-shrink:0;">${n.icon || '🔔'}</span>
+                                                    <span style="font-size:18px;width:26px;flex-shrink:0;position:relative;">
+                                                        ${n.icon || '🔔'}
+                                                        ${isUnread ? '<span style="position:absolute;top:-2px;right:2px;width:7px;height:7px;background:#ef4444;border-radius:50%;border:1.5px solid #fff;"></span>' : ''}
+                                                    </span>
                                                     <div style="flex:1;min-width:0;margin-left:6px;">
                                                         <div class="d-flex justify-content-between align-items-center">
-                                                            <strong style="font-size:12px;">${n.title || ''}</strong>
-                                                            <small class="text-muted ml-1" style="font-size:10px;white-space:nowrap;">${n.date_label || ''}</small>
+                                                            <strong style="font-size:12px;${isUnread ? '' : 'font-weight:500;color:#94a3b8;'}">${n.title || ''}</strong>
+                                                            <small class="text-muted ml-1" style="font-size:10px;white-space:nowrap;">
+                                                                ${n.date_label || ''}
+                                                                <span style="color:${isUnread ? '#ef4444' : '#94a3b8'};font-weight:600;">· ${isUnread ? 'Baru' : 'Dibaca'}</span>
+                                                            </small>
                                                         </div>
                                                         <p class="mb-0 text-muted" style="font-size:11px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:210px;">${n.message || ''}</p>
                                                     </div>
@@ -718,6 +749,21 @@ $setup_modules = unserialize($xin_com_system['setup_modules']);
                                         list.innerHTML = '<div class="px-3 py-2 text-muted small text-center">Gagal memuat notifikasi.</div>';
                                     });
                             }
+
+                            document.addEventListener("DOMContentLoaded", function() {
+                                const ticketDropdown = document.getElementById("ticketDropdown");
+
+                                if (ticketDropdown) {
+                                    ticketDropdown.addEventListener("click", onOpenNotifications);
+                                }
+
+                                if (window.jQuery) {
+                                    $(document).on("show.bs.dropdown", ".dropdown:has(#ticketDropdown)", onOpenNotifications);
+                                }
+
+                                // Start polling badge update
+                                getUnreadTickets();
+                            });
                         </script>
                     </li>
                 <?php } ?>
