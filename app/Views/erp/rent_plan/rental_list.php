@@ -138,7 +138,10 @@ if ($_uinf['user_type'] == 'customer') {
         ->orLike('whatsapp', $search_client)
         ->groupEnd();
     }
-    return $q->orderBy('created_at', 'DESC')->findAll();
+    $six_hours_ago_base = date('Y-m-d H:i:s', strtotime('-6 hours'));
+    return $q->orderBy("(created_at >= '{$six_hours_ago_base}')", 'DESC', false)
+      ->orderBy('created_at', 'DESC')
+      ->findAll();
   };
   $rentals           = $mkBase('new');
   $rentals_completed = $mkBase('completed');
@@ -216,7 +219,11 @@ if ($_uinf['user_type'] == 'customer') {
         ->orLike('whatsapp', $search_client)
         ->groupEnd();
     }
-    return $q->orderBy('(invoice_due_date >= CURDATE()) DESC, invoice_due_date ASC', false)->findAll();
+    $six_hours_ago_co = date('Y-m-d H:i:s', strtotime('-6 hours'));
+    return $q->orderBy("(created_at >= '{$six_hours_ago_co}')", 'DESC', false)
+      ->orderBy('(invoice_due_date >= CURDATE())', 'DESC', false)
+      ->orderBy('invoice_due_date', 'ASC')
+      ->findAll();
   };
 
   $rentals           = $mkBaseCompany('new');
@@ -390,9 +397,36 @@ $jaminan = $ConstantsModel
   ->orderBy('constants_id', 'ASC')
   ->findAll();
 
+if (!function_exists('renderPinnedBadge')) {
+    function renderPinnedBadge($created_at) {
+        $sixHoursAgo = date('Y-m-d H:i:s', strtotime('-6 hours'));
+        if (!empty($created_at) && $created_at >= $sixHoursAgo) {
+            $timeFormatted = date('H:i', strtotime($created_at));
+            return '<span class="badge badge-danger ml-1" style="font-size:9px; border-radius:4px; font-weight:700; padding:2px 5px; background:linear-gradient(135deg, #ef4444, #f97316); color:#fff; vertical-align:middle; box-shadow:0 1px 4px rgba(239,68,68,0.25);" title="Dibuat dalam 6 jam terakhir (' . $timeFormatted . ')"><i class="fas fa-thumbtack mr-1"></i>Pinned</span>';
+        }
+        return '';
+    }
+}
+
+if (!function_exists('renderGroupPinnedBadge')) {
+    function renderGroupPinnedBadge($group) {
+        $sixHoursAgo = date('Y-m-d H:i:s', strtotime('-6 hours'));
+        foreach ($group as $it) {
+            $cAt = $it['rental']['created_at'] ?? '';
+            if (!empty($cAt) && $cAt >= $sixHoursAgo) {
+                $timeFormatted = date('H:i', strtotime($cAt));
+                return '<span class="badge badge-danger ml-1" style="font-size:9px; border-radius:4px; font-weight:700; padding:2px 5px; background:linear-gradient(135deg, #ef4444, #f97316); color:#fff; vertical-align:middle; box-shadow:0 1px 4px rgba(239,68,68,0.25);" title="Dibuat dalam 6 jam terakhir (' . $timeFormatted . ')"><i class="fas fa-thumbtack mr-1"></i>Pinned</span>';
+            }
+        }
+        return '';
+    }
+}
+
 if (!function_exists('groupRentalsByClient')) {
     function groupRentalsByClient($rentals, $UsersModel) {
         $grouped = [];
+        $sixHoursAgo = date('Y-m-d H:i:s', strtotime('-6 hours'));
+
         foreach ($rentals as $r) {
             $cust_raw = !empty($r['renter_id']) ? $UsersModel->find($r['renter_id']) : null;
             $cust = is_object($cust_raw) ? (array)$cust_raw : $cust_raw;
@@ -415,7 +449,51 @@ if (!function_exists('groupRentalsByClient')) {
                 'cust' => $cust
             ];
         }
-        return $grouped;
+
+        // ── Pinned grouping: Client yang dibuat dalam 6 jam terakhir dari waktu sekarang otomatis tampil di paling atas (pinned) (Task #5709) ──
+        $pinned = [];
+        $regular = [];
+
+        foreach ($grouped as $client_name => $items) {
+            $is_pinned = false;
+            $max_created = '';
+
+            foreach ($items as $it) {
+                $cAt = $it['rental']['created_at'] ?? '';
+                if (!empty($cAt)) {
+                    if ($cAt > $max_created) {
+                        $max_created = $cAt;
+                    }
+                    if ($cAt >= $sixHoursAgo) {
+                        $is_pinned = true;
+                    }
+                }
+            }
+
+            if ($is_pinned) {
+                $pinned[$client_name] = [
+                    'items'       => $items,
+                    'max_created' => $max_created,
+                ];
+            } else {
+                $regular[$client_name] = $items;
+            }
+        }
+
+        // Urutkan grup pinned berdasarkan created_at terbaru
+        uasort($pinned, function($a, $b) {
+            return strcmp($b['max_created'], $a['max_created']);
+        });
+
+        $final_grouped = [];
+        foreach ($pinned as $name => $pData) {
+            $final_grouped[$name] = $pData['items'];
+        }
+        foreach ($regular as $name => $items) {
+            $final_grouped[$name] = $items;
+        }
+
+        return $final_grouped;
     }
 }
 
@@ -1728,7 +1806,7 @@ $grouped_completed = groupRentalsByClient($rentals_completed, $UsersModel);
                   </div>
                   <!-- Info -->
                   <div style="min-width:0;flex:1;">
-                    <div style="font-weight:700;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:170px;"><?= $client_name ?></div>
+                    <div style="font-weight:700;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:170px;"><?= $client_name ?><?= renderPinnedBadge($r['created_at'] ?? '') ?></div>
                     <div class="d-flex flex-wrap mt-1" style="gap:4px;align-items:center;">
                       <!-- Jenis sewa pill -->
                       <span style="background:<?= $jenisBg ?>;color:<?= $jenisColor ?>;font-size:9px;padding:1px 7px;border-radius:99px;font-weight:600;letter-spacing:.3px;">
@@ -1907,6 +1985,7 @@ $grouped_completed = groupRentalsByClient($rentals_completed, $UsersModel);
                     <div style="font-weight:700;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:170px; display:inline-flex; align-items:center;">
                       <?= $client_key ?>
                       <span class="badge badge-primary ml-1" style="font-size:9px;">Grup</span>
+                      <?= renderGroupPinnedBadge($group) ?>
                       <button class="btn btn-xs btn-link toggle-group-btn" style="padding:0; margin-left:6px; color:#4680ff;" onclick="$(this).closest('tr').toggleClass('expanded'); $(this).find('i').toggleClass('fa-chevron-down fa-chevron-up'); event.stopPropagation();" title="Toggle Detail Unit">
                         <i class="fas fa-chevron-down" style="font-size:10px;"></i>
                       </button>
@@ -2261,7 +2340,7 @@ $grouped_completed = groupRentalsByClient($rentals_completed, $UsersModel);
                     <?php endif; ?>
                   </div>
                   <div>
-                    <div style="font-weight:600;font-size:13px;max-width:160px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;"><?= $cname ?></div>
+                    <div style="font-weight:600;font-size:13px;max-width:160px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;"><?= $cname ?><?= renderPinnedBadge($r['created_at'] ?? '') ?></div>
                     <div class="d-flex flex-wrap mt-1" style="gap:3px;">
                       <span style="font-size:10px;color:#94a3b8;"><?= $jenis_x === 'perusahaan' ? '🏢 Perusahaan' : '👤 Pribadi' ?></span>
                       <?php if ($denda_x === 'yes'): ?><span style="font-size:10px;color:#ef4444;">⚠ Denda</span><?php endif; ?>
@@ -2396,6 +2475,7 @@ $grouped_completed = groupRentalsByClient($rentals_completed, $UsersModel);
                     <div style="font-weight:700;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:160px; display:inline-flex; align-items:center;">
                       <?= $client_key ?>
                       <span class="badge badge-primary ml-1" style="font-size:9px;">Grup</span>
+                      <?= renderGroupPinnedBadge($group) ?>
                       <button class="btn btn-xs btn-link toggle-group-btn" style="padding:0; margin-left:6px; color:#4680ff;" onclick="$(this).closest('tr').toggleClass('expanded'); $(this).find('i').toggleClass('fa-chevron-down fa-chevron-up'); event.stopPropagation();" title="Toggle Detail Unit">
                         <i class="fas fa-chevron-down" style="font-size:10px;"></i>
                       </button>
@@ -2737,7 +2817,7 @@ $grouped_completed = groupRentalsByClient($rentals_completed, $UsersModel);
                     <?php endif; ?>
                   </div>
                   <div style="min-width:0;">
-                    <div style="font-weight:600;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:160px;"><?= $client_name ?></div>
+                    <div style="font-weight:600;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;"><?= $client_name ?><?= renderPinnedBadge($r['created_at'] ?? '') ?></div>
                     <div class="d-flex flex-wrap mt-1" style="gap:3px;">
                       <?php if ($denda === 'yes'): ?><span style="background:#fef2f2;color:#ef4444;font-size:10px;padding:1px 6px;border-radius:99px;font-weight:600;">⚠ Denda</span><?php endif; ?>
                       <?php if ($rak > 0): ?><span style="background:#e0f2fe;color:#0369a1;font-size:10px;padding:1px 6px;border-radius:99px;font-weight:600;">Rak <?= $rak ?></span><?php endif; ?>
@@ -2876,6 +2956,7 @@ $grouped_completed = groupRentalsByClient($rentals_completed, $UsersModel);
                     <div style="font-weight:700;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:160px; display:inline-flex; align-items:center;">
                       <?= $client_key ?>
                       <span class="badge badge-primary ml-1" style="font-size:9px;">Grup</span>
+                      <?= renderGroupPinnedBadge($group) ?>
                       <button class="btn btn-xs btn-link toggle-group-btn" style="padding:0; margin-left:6px; color:#4680ff;" onclick="$(this).closest('tr').toggleClass('expanded'); $(this).find('i').toggleClass('fa-chevron-down fa-chevron-up'); event.stopPropagation();" title="Toggle Detail Unit">
                         <i class="fas fa-chevron-down" style="font-size:10px;"></i>
                       </button>
@@ -3233,7 +3314,7 @@ $grouped_completed = groupRentalsByClient($rentals_completed, $UsersModel);
                     <?php endif; ?>
                   </div>
                   <div style="min-width:0;">
-                    <div style="font-weight:600;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:160px;"><?= $client_name ?></div>
+                    <div style="font-weight:600;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:160px;"><?= $client_name ?><?= renderPinnedBadge($r['created_at'] ?? '') ?></div>
                     <div class="d-flex flex-wrap mt-1" style="gap:3px;">
                       <?php if ($denda === 'yes'): ?><span style="background:#fef2f2;color:#ef4444;font-size:10px;padding:1px 6px;border-radius:99px;font-weight:600;">⚠ Denda</span><?php endif; ?>
                       <?php if ($rak > 0): ?><span style="background:#e0f2fe;color:#0369a1;font-size:10px;padding:1px 6px;border-radius:99px;font-weight:600;">Rak <?= $rak ?></span><?php endif; ?>
@@ -3384,6 +3465,7 @@ $grouped_completed = groupRentalsByClient($rentals_completed, $UsersModel);
                     <div style="font-weight:700;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:160px; display:inline-flex; align-items:center;">
                       <?= $client_key ?>
                       <span class="badge badge-primary ml-1" style="font-size:9px;">Grup</span>
+                      <?= renderGroupPinnedBadge($group) ?>
                       <button class="btn btn-xs btn-link toggle-group-btn" style="padding:0; margin-left:6px; color:#4680ff;" onclick="$(this).closest('tr').toggleClass('expanded'); $(this).find('i').toggleClass('fa-chevron-down fa-chevron-up'); event.stopPropagation();" title="Toggle Detail Unit">
                         <i class="fas fa-chevron-down" style="font-size:10px;"></i>
                       </button>

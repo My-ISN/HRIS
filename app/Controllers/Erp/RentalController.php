@@ -121,15 +121,20 @@
             }
 
             // ambil data rental — customer hanya lihat data miliknya sendiri
+            // Pinned 6 jam: client/sewa yang dibuat dalam 6 jam terakhir otomatis tampil paling atas (Task #5709)
+            $six_hours_ago = date('Y-m-d H:i:s', strtotime('-6 hours'));
             $rentalModel = new \App\Models\RentalModel();
             if ($user_info['user_type'] === 'customer') {
                 $data['rentals'] = $rentalModel->where('renter_id', $usession['sup_user_id'])
                     ->where('jenis_sewa !=', 'beli')
-                    ->orderBy('invoice_due_date', 'ASC')
+                    ->orderBy("(created_at >= '{$six_hours_ago}')", 'DESC', false)
+                    ->orderBy('created_at', 'DESC')
                     ->paginate(10);
             } else {
                 $data['rentals'] = $rentalModel
                     ->where('jenis_sewa !=', 'beli')
+                    ->orderBy("(created_at >= '{$six_hours_ago}')", 'DESC', false)
+                    ->orderBy('(invoice_due_date >= CURDATE())', 'DESC', false)
                     ->orderBy('invoice_due_date', 'ASC')
                     ->paginate(10);
             }
@@ -3510,8 +3515,11 @@
                 // Total setelah filter
                 $totalFiltered = $builder->countAllResults(false);
 
-                // Ambil data - order by sisa waktu terkecil
-                $data = $builder->orderBy('ci_rentals.invoice_due_date', 'ASC')
+                // Ambil data - pinned 6 jam terakhir di paling atas (Task #5709)
+                $six_hours_ago_ajax = date('Y-m-d H:i:s', strtotime('-6 hours'));
+                $data = $builder->orderBy("(ci_rentals.created_at >= '{$six_hours_ago_ajax}')", 'DESC', false)
+                    ->orderBy('ci_rentals.created_at', 'DESC')
+                    ->orderBy('ci_rentals.invoice_due_date', 'ASC')
                     ->findAll($length, $start);
 
                 // Format response
