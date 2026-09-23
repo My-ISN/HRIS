@@ -1453,7 +1453,8 @@ input, select, textarea { border-radius: 8px !important; }
       </div>
       <div class="form-group">
         <label>NIK <span style="color:#FF6B35;">*</span> <span style="color:#8B8B9E;font-weight:400;font-size:11px;">(16 digit)</span></label>
-        <input type="text" id="nik_pribadi" name="nik_pribadi" placeholder="16 digit NIK" maxlength="16" inputmode="numeric" pattern="[0-9]*" oninput="this.value = this.value.replace(/[^0-9]/g, '')">
+        <input type="text" id="nik_pribadi" name="nik_pribadi" placeholder="16 digit NIK" maxlength="16" inputmode="numeric" pattern="[0-9]*" oninput="this.value = this.value.replace(/[^0-9]/g, ''); onNikInput(this.value);" onblur="checkNikAvailability(this.value);">
+        <div id="nik-feedback" style="display:none; font-size:12px; margin-top:5px; font-weight:600; line-height:1.4;"></div>
       </div>
       <div class="form-group">
         <label>Keperluan Sewa <span style="color:#8B8B9E;font-weight:400;">(opsional)</span></label>
@@ -1866,6 +1867,83 @@ function selectLaptop(el, id, code, name, priceGroup) {
   }
 }
 
+// ── NIK DUPLICATE CHECK UTILITIES (Task #5714) ──
+let nikCheckTimeout = null;
+window.isNikChecking = false;
+window.nikDuplicateError = null;
+
+function onNikInput(val) {
+  clearTimeout(nikCheckTimeout);
+  const clean = (val || '').replace(/\D/g, '');
+  const feedbackEl = document.getElementById('nik-feedback');
+  const inputEl = document.getElementById('nik_pribadi');
+
+  if (clean.length < 16) {
+    window.nikDuplicateError = null;
+    if (feedbackEl) {
+      feedbackEl.style.display = 'none';
+      feedbackEl.innerHTML = '';
+    }
+    if (inputEl) {
+      inputEl.style.borderColor = '';
+    }
+    return;
+  }
+
+  if (clean.length === 16) {
+    nikCheckTimeout = setTimeout(() => {
+      checkNikAvailability(clean);
+    }, 300);
+  }
+}
+
+function checkNikAvailability(val) {
+  const clean = (val || '').replace(/\D/g, '');
+  if (clean.length !== 16) return;
+
+  const feedbackEl = document.getElementById('nik-feedback');
+  const inputEl = document.getElementById('nik_pribadi');
+
+  if (feedbackEl) {
+    feedbackEl.style.display = 'block';
+    feedbackEl.style.color = '#6366F1';
+    feedbackEl.innerHTML = '<span>⏳</span> Memeriksa ketersediaan NIK...';
+  }
+
+  window.isNikChecking = true;
+
+  fetch('<?= site_url("rental-public/check-nik") ?>?nik=' + encodeURIComponent(clean))
+    .then(r => r.json())
+    .then(res => {
+      window.isNikChecking = false;
+      if (!res.available) {
+        window.nikDuplicateError = res.message || 'NIK ini sudah terdaftar dalam sistem.';
+        if (feedbackEl) {
+          feedbackEl.style.display = 'block';
+          feedbackEl.style.color = '#EF4444';
+          feedbackEl.innerHTML = '<span>⚠️</span> ' + window.nikDuplicateError;
+        }
+        if (inputEl) {
+          inputEl.style.borderColor = '#EF4444';
+        }
+      } else {
+        window.nikDuplicateError = null;
+        if (feedbackEl) {
+          feedbackEl.style.display = 'block';
+          feedbackEl.style.color = '#10B981';
+          feedbackEl.innerHTML = '<span>✅</span> NIK valid dan dapat digunakan.';
+        }
+        if (inputEl) {
+          inputEl.style.borderColor = '#10B981';
+        }
+      }
+    })
+    .catch(err => {
+      window.isNikChecking = false;
+      console.warn('Gagal cek NIK:', err);
+    });
+}
+
 function goToStep(step) {
   // Validasi maju dari Step 1 (Paket Sewa: Laptop + Durasi)
   if (step > 1) {
@@ -1968,6 +2046,15 @@ function goToStep(step) {
     }
     if (nik.length !== 16) {
       alert('NIK harus terdiri dari 16 digit angka.');
+      document.getElementById('nik_pribadi')?.focus();
+      return;
+    }
+    if (window.isNikChecking) {
+      alert('Sedang memverifikasi NIK, mohon tunggu sebentar...');
+      return;
+    }
+    if (window.nikDuplicateError) {
+      alert(window.nikDuplicateError);
       document.getElementById('nik_pribadi')?.focus();
       return;
     }
@@ -2870,6 +2957,7 @@ async function processKtpOcr(file) {
       if (nikInput) {
         nikInput.value = extracted.nik;
         highlightOcrField('nik_pribadi');
+        checkNikAvailability(extracted.nik);
       }
     }
 
@@ -3392,6 +3480,8 @@ function submitForm() {
   if (!name)        { alert('Nama lengkap wajib diisi'); goToStep(3); return; }
   if (!nik)         { alert('NIK wajib diisi'); goToStep(3); return; }
   if (nik.length !== 16) { alert('NIK harus terdiri dari 16 digit angka'); goToStep(3); return; }
+  if (window.isNikChecking) { alert('Sedang memverifikasi NIK, mohon tunggu sebentar...'); goToStep(3); return; }
+  if (window.nikDuplicateError) { alert(window.nikDuplicateError); goToStep(3); document.getElementById('nik_pribadi')?.focus(); return; }
   if (!phone)       { alert('Nomor WhatsApp wajib diisi'); goToStep(3); return; }
   if (!familyPhone) { alert('Nomor WA keluarga wajib diisi'); goToStep(3); return; }
   if (!tauDari)     { alert('Kolom "Sumber Informasi" wajib diisi'); goToStep(3); return; }
@@ -3455,6 +3545,11 @@ function submitForm() {
       return;
     }
   }
+
+  if (window.isFormSubmitting) {
+    return;
+  }
+  window.isFormSubmitting = true;
 
   const btn = document.getElementById('btn-submit-final') || document.querySelector('.btn-submit-order') || document.querySelector('.btn');
   if (btn) {
@@ -3538,6 +3633,7 @@ function submitForm() {
     try { 
       data = JSON.parse(jsonStr); 
     } catch(e) {
+      window.isFormSubmitting = false;
       console.error('JSON parse error:', e, text);
       alert('Respon server tidak valid: ' + clean.slice(0, 200));
       if (btn) {
@@ -3632,6 +3728,7 @@ function submitForm() {
       document.getElementById('success-screen').style.display = 'block';
       window.scrollTo(0,0);
     } else {
+      window.isFormSubmitting = false;
       alert('Gagal: ' + (data.message || 'Terjadi kesalahan'));
       if (btn) {
         btn.disabled = false;
@@ -3641,6 +3738,7 @@ function submitForm() {
     }
   })
   .catch(err => {
+    window.isFormSubmitting = false;
     console.error('Submit error:', err);
     alert('Terjadi kesalahan saat memproses pesanan: ' + (err.message || 'Silakan coba lagi.'));
     if (btn) {

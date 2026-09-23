@@ -117,6 +117,56 @@ class RentalPublic extends BaseController
         return view('public/rental_form', $data);
     }
 
+    /**
+     * Endpoint AJAX untuk validasi ketersediaan NIK di form publik (Task #5714)
+     */
+    public function checkNik()
+    {
+        $db      = \Config\Database::connect();
+        $request = \Config\Services::request();
+        $nik     = trim($request->getVar('nik') ?? '');
+        $nik     = preg_replace('/\D/', '', $nik);
+
+        if (empty($nik) || strlen($nik) !== 16) {
+            return $this->response->setJSON([
+                'valid'     => false,
+                'available' => false,
+                'message'   => 'NIK harus terdiri dari 16 digit angka.'
+            ]);
+        }
+
+        $existing = $db->table('ci_rentals')
+            ->select('rental_id, invoice_number, status, nama_pribadi, created_at')
+            ->where('nik_pribadi', $nik)
+            ->where('nik_pribadi !=', '')
+            ->where('nik_pribadi !=', '-')
+            ->orderBy('rental_id', 'DESC')
+            ->get()->getRowArray();
+
+        if ($existing) {
+            $status = $existing['status'] ?? '';
+            if (in_array($status, ['new', 'pending', 'masalah'])) {
+                $msg = 'NIK ini sudah terdaftar dan masih memiliki transaksi sewa aktif / dalam proses (No. Invoice: ' . ($existing['invoice_number'] ?? '-') . '). Pengajuan baru tidak dapat diproses.';
+            } else {
+                $msg = 'NIK ini sudah pernah terdaftar di sistem. Untuk penyewaan kembali atau perpanjangan, silakan hubungi admin kami via WhatsApp.';
+            }
+
+            return $this->response->setJSON([
+                'valid'     => true,
+                'available' => false,
+                'message'   => $msg,
+                'status'    => $status,
+                'invoice'   => $existing['invoice_number'] ?? ''
+            ]);
+        }
+
+        return $this->response->setJSON([
+            'valid'     => true,
+            'available' => true,
+            'message'   => 'NIK valid dan dapat digunakan.'
+        ]);
+    }
+
     public function submit()
     {
         ob_start(); // buffer semua output ekstra
@@ -143,6 +193,38 @@ class RentalPublic extends BaseController
             return $this->response->setJSON([
                 'success' => false,
                 'message' => 'Mohon lengkapi seluruh data diri (Nama, NIK, No. WA), tanggal sewa, dan alamat KTP Anda.'
+            ]);
+        }
+
+        // ── Validasi Duplikasi NIK (Task #5714) ──
+        $cleanNik = preg_replace('/\D/', '', $nik);
+        if (strlen($cleanNik) !== 16) {
+            ob_clean();
+            return $this->response->setJSON([
+                'success' => false,
+                'message' => 'NIK harus terdiri dari 16 digit angka yang valid.'
+            ]);
+        }
+
+        $existingRental = $db->table('ci_rentals')
+            ->select('rental_id, invoice_number, status, nama_pribadi, created_at')
+            ->where('nik_pribadi', $cleanNik)
+            ->where('nik_pribadi !=', '')
+            ->where('nik_pribadi !=', '-')
+            ->orderBy('rental_id', 'DESC')
+            ->get()->getRowArray();
+
+        if ($existingRental) {
+            ob_clean();
+            $status = $existingRental['status'] ?? '';
+            if (in_array($status, ['new', 'pending', 'masalah'])) {
+                $msg = 'NIK ' . $cleanNik . ' sudah terdaftar dan masih memiliki transaksi sewa yang sedang aktif atau dalam proses (No. Invoice: ' . ($existingRental['invoice_number'] ?? '-') . '). Tidak dapat mengajukan sewa baru dengan NIK yang sama.';
+            } else {
+                $msg = 'NIK ' . $cleanNik . ' sudah pernah terdaftar di sistem kami. Untuk penyewaan kembali atau perpanjangan sewa, silakan hubungi admin via WhatsApp.';
+            }
+            return $this->response->setJSON([
+                'success' => false,
+                'message' => $msg
             ]);
         }
 
@@ -383,7 +465,7 @@ class RentalPublic extends BaseController
                 'foto_jaminan3'            => $fotoJaminan[2] ?? '',
                 'jaminan_tambahan'         => $request->getPost('jaminan_types_json') ?? '[]',
                 'accessories'              => $accessoriesJson,
-                'nik_pribadi'              => $nik,
+                'nik_pribadi'              => $cleanNik,
                 'tau_dari'                 => $tauDari,
                 'rak'                      => $rakId,
                 'status'                   => 'new',
