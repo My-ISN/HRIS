@@ -1491,15 +1491,24 @@ $overall_indicator_count = ($is_courier_role ? 1 : 0) + count($dash_other_indica
 
     $comp_id_rental = ($user_info['user_type'] === 'staff') ? $user_info['company_id'] : $usession['sup_user_id'];
 
-    $expiring_rentals = $db_rental_widget->table('ci_rentals r')
-        ->select('r.*, u.first_name, u.last_name')
-        ->join('ci_erp_users u', 'u.user_id = r.renter_id', 'left')
-        ->where('r.company_id', $comp_id_rental)
-        ->where('r.jenis_sewa !=', 'beli')
-        ->where('r.invoice_due_date <=', $five_days_ahead)
-        ->where('r.invoice_due_date >=', $sixty_days_past)
-        ->orderBy('r.invoice_due_date', 'ASC')
-        ->get()->getResultArray();
+    try {
+        $qResult = $db_rental_widget->table('ci_rentals r')
+            ->select('r.rental_id, r.invoice_number, r.invoice_due_date, r.jenis_sewa, r.total_laptop, r.whatsapp, r.nama_pribadi, r.nama_perusahaan, r.renter_id, r.status_pembayaran, r.company_id, u.first_name, u.last_name')
+            ->join('ci_erp_users u', 'u.user_id = r.renter_id', 'left')
+            ->where('r.jenis_sewa !=', 'beli')
+            ->where('r.invoice_due_date <=', $five_days_ahead)
+            ->where('r.invoice_due_date >=', $sixty_days_past)
+            ->groupStart()
+                ->where('r.company_id', $comp_id_rental)
+                ->orWhere('u.company_id', $comp_id_rental)
+            ->groupEnd()
+            ->orderBy('r.invoice_due_date', 'ASC')
+            ->get();
+        $expiring_rentals = $qResult ? $qResult->getResultArray() : [];
+    } catch (\Throwable $e) {
+        $expiring_rentals = [];
+        log_message('error', 'staff_dashboard rental widget error: ' . $e->getMessage());
+    }
 
     $_wr_overdue = 0; $_wr_today = 0; $_wr_soon = 0;
     foreach ($expiring_rentals as $_wr) {
