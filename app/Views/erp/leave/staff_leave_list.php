@@ -1,4 +1,5 @@
 <?php
+helper('leave_quota_helper');
 use App\Models\RolesModel;
 use App\Models\UsersModel;
 use App\Models\SystemModel;
@@ -362,7 +363,7 @@ if ($user_info['user_type'] == 'staff') {
     }
 }
 
-$all_leave_types = $ConstantsModel->where('company_id', $comp_id)->where('type', 'leave_type')->findAll();
+$all_leave_types = get_active_leave_types($comp_id);
 ?>
 
 <!-- Card Pemantauan Sisa Cuti Staff -->
@@ -392,8 +393,7 @@ $all_leave_types = $ConstantsModel->where('company_id', $comp_id)->where('type',
 
               if (!empty($all_leave_types)) {
                 foreach ($all_leave_types as $lt) {
-                  $quota = intval($lt['field_one'] ?? 12);
-                  if ($quota <= 0) $quota = 12;
+                  $quota = get_leave_quota((int) $st['user_id'], (int) $lt['constants_id'], intval($lt['field_one'] ?? 12));
                   $used = count_employee_leave($st['user_id'], $lt['constants_id']);
                   $rem = max(0, $quota - $used);
 

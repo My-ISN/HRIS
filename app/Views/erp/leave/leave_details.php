@@ -49,7 +49,7 @@ if($iuser_info['user_type'] == 'staff'){
       </div>
       <?php if(in_array('leave7',staff_role_resource()) || $iuser_info['user_type'] == 'company') { ?>
       <?php $attributes = array('name' => 'update_status', 'id' => 'update_status', 'autocomplete' => 'off');?>
-      <?php $hidden = array('user_id' => 1, 'token_status' => $segment_id);?>
+      <?php $hidden = array('user_id' => 1, 'token_status' => $segment_id, 'type' => 'edit_record');?>
       <?php echo form_open('erp/leave/update_leave_status', $attributes, $hidden);?>
       <?php } ?>
       <div class="card-body task-details">
