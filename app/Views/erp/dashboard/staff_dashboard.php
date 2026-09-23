@@ -1369,7 +1369,7 @@ $overall_indicator_count = ($is_courier_role ? 1 : 0) + count($dash_other_indica
 <!-- ═══════════════════════════════════════════════════════ -->
 <?php
   $has_sub_access    = ($user_info['user_type'] === 'company') || in_array('subscription1', staff_role_resource());
-  $has_rental_access = ($user_info['user_type'] === 'company') || in_array('rental_expiring_widget', staff_role_resource());
+  $has_rental_access = ($user_info['user_type'] === 'company') || in_array('rental_expiring_widget', staff_role_resource()) || in_array('subscription1', staff_role_resource());
 
   $sub_col_class    = ($has_sub_access && $has_rental_access) ? 'col-xl-6 col-md-12' : 'col-12';
   $rental_col_class = ($has_sub_access && $has_rental_access) ? 'col-xl-6 col-md-12' : 'col-12';
@@ -1489,9 +1489,12 @@ $overall_indicator_count = ($is_courier_role ? 1 : 0) + count($dash_other_indica
     $five_days_ahead = date('Y-m-d', strtotime('+5 days'));
     $sixty_days_past = date('Y-m-d', strtotime('-60 days'));
 
+    $comp_id_rental = ($user_info['user_type'] === 'staff') ? $user_info['company_id'] : $usession['sup_user_id'];
+
     $expiring_rentals = $db_rental_widget->table('ci_rentals r')
         ->select('r.*, u.first_name, u.last_name')
         ->join('ci_erp_users u', 'u.user_id = r.renter_id', 'left')
+        ->where('r.company_id', $comp_id_rental)
         ->where('r.jenis_sewa !=', 'beli')
         ->where('r.invoice_due_date <=', $five_days_ahead)
         ->where('r.invoice_due_date >=', $sixty_days_past)
