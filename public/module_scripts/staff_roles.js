@@ -1,6 +1,29 @@
 $(document).ready(function() {
-   var xin_table = $('#xin_table').dataTable({
+    function getPageFromUrl() {
+        var params = new URLSearchParams(window.location.search);
+        var p = parseInt(params.get('page'), 10);
+        return (!isNaN(p) && p > 0) ? p : 1;
+    }
+
+    function updateUrlPage(pageNum) {
+        var url = new URL(window.location.href);
+        var currentParam = parseInt(url.searchParams.get('page'), 10);
+        if (currentParam === pageNum) {
+            return;
+        }
+        if (pageNum === 1 && !url.searchParams.has('page')) {
+            return;
+        }
+        url.searchParams.set('page', pageNum);
+        window.history.pushState({ page: pageNum }, '', url.toString());
+    }
+
+    var initialPage = getPageFromUrl();
+    var isReady = false;
+
+    var xin_table = $('#xin_table').dataTable({
         "bDestroy": true,
+        "displayStart": (initialPage - 1) * 10,
 		"ajax": {
             url : main_url+"roles/staff_roles_list",
             type : 'GET'
@@ -19,9 +42,44 @@ $(document).ready(function() {
 				"last": dt_last
 			},
         },
+        "initComplete": function(settings, json) {
+            var api = this.api();
+            var p = getPageFromUrl();
+            var info = api.page.info();
+            if (p > 1) {
+                if (p <= info.pages) {
+                    if (info.page !== (p - 1)) {
+                        api.page(p - 1).draw('page');
+                    }
+                } else if (info.pages > 0) {
+                    api.page(info.pages - 1).draw('page');
+                    updateUrlPage(info.pages);
+                }
+            }
+            isReady = true;
+        },
 		"fnDrawCallback": function(settings){
 		$('[data-toggle="tooltip"]').tooltip();          
 		}
+    });
+
+    $('#xin_table').on('page.dt', function() {
+        if (!isReady) return;
+        var api = $('#xin_table').DataTable();
+        var info = api.page.info();
+        updateUrlPage(info.page + 1);
+    });
+
+    window.addEventListener('popstate', function() {
+        var p = getPageFromUrl();
+        var api = $('#xin_table').DataTable();
+        if (api && api.page && api.page.info) {
+            var info = api.page.info();
+            var targetIdx = p - 1;
+            if (targetIdx >= 0 && targetIdx < info.pages && info.page !== targetIdx) {
+                api.page(targetIdx).draw('page');
+            }
+        }
     });
 	
 	/* Delete data */
@@ -43,7 +101,7 @@ $(document).ready(function() {
 					$('.delete-modal').modal('toggle');
 					xin_table.api().ajax.reload(function(){ 
 						toastr.success(JSON.result);
-					}, true);		
+					}, false);		
 					$('input[name="csrf_token"]').val(JSON.csrf_hash);	
 					Ladda.stopAll();				
 				}
@@ -101,7 +159,7 @@ $(document).ready(function() {
 				} else {
 					xin_table.api().ajax.reload(function(){ 
 						toastr.success(JSON.result);
-					}, true);
+					}, false);
 					$('input[name="csrf_token"]').val(JSON.csrf_hash);
 					$('#xin-form')[0].reset(); // To reset form fields
 					$('.add-form').removeClass('show');
