@@ -511,9 +511,16 @@ if ($request->getGet('data') === 'role' && $request->getGet('field_id')) {
 								{
 									id: "",
 									class: "role-checkbox-modal custom-control-input input-light-primary",
-									text: "Lihat Stats (Income, Active, dsb)",
+									text: "Lihat Pendapatan & Deposit (Income)",
 									value: "rental_stats",
 									check: "<?php if (isset($role_id)) { if (in_array('rental_stats', $role_resources_ids)): echo 'checked'; else: echo ''; endif; } ?>",
+								},
+								{
+									id: "",
+									class: "role-checkbox-modal custom-control-input input-light-primary",
+									text: "Lihat Status & Unit Laptop",
+									value: "rental_unit_laptop",
+									check: "<?php if (isset($role_id)) { if (in_array('rental_unit_laptop', $role_resources_ids)): echo 'checked'; else: echo ''; endif; } ?>",
 								},
 								{
 									id: "",

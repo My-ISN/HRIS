@@ -97,7 +97,7 @@ class Roles extends BaseController
 				$resources = $this->request->getPost('role_resources');
 				$role_resources = '';
 				if (!empty($resources) && is_array($resources)) {
-					$rentalKeys = ['rental1','rental_client','rental2','rental3','rental4','rental_stats','rental_clients','rental_checking','rental_agreement','rental_guarantees','rental_prices','rental_shipping','rental_reviews','rental_sources','rental_invoice_paid','rental_invoice_unpaid'];
+					$rentalKeys = ['rental1','rental_client','rental2','rental3','rental4','rental_stats','rental_unit_laptop','rental_clients','rental_checking','rental_agreement','rental_guarantees','rental_prices','rental_shipping','rental_reviews','rental_sources','rental_invoice_paid','rental_invoice_unpaid'];
 					if (!in_array('rent_plan', $resources) && array_intersect($resources, $rentalKeys)) {
 						$resources[] = 'rent_plan';
 					}
@@ -208,7 +208,7 @@ class Roles extends BaseController
 				$resources = $this->request->getPost('role_resources');
 				$role_resources = '';
 				if (!empty($resources) && is_array($resources)) {
-					$rentalKeys = ['rental1','rental_client','rental2','rental3','rental4','rental_stats','rental_clients','rental_checking','rental_agreement','rental_guarantees','rental_prices','rental_shipping','rental_reviews','rental_sources','rental_invoice_paid','rental_invoice_unpaid'];
+					$rentalKeys = ['rental1','rental_client','rental2','rental3','rental4','rental_stats','rental_unit_laptop','rental_clients','rental_checking','rental_agreement','rental_guarantees','rental_prices','rental_shipping','rental_reviews','rental_sources','rental_invoice_paid','rental_invoice_unpaid'];
 					if (!in_array('rent_plan', $resources) && array_intersect($resources, $rentalKeys)) {
 						$resources[] = 'rent_plan';
 					}
@@ -413,7 +413,8 @@ class Roles extends BaseController
 			'rental2'              => 'Laptop Rental: Tambah Rental',
 			'rental3'              => 'Laptop Rental: Edit Rental',
 			'rental4'              => 'Laptop Rental: Hapus Rental',
-			'rental_stats'         => 'Laptop Rental: Lihat Stats',
+			'rental_stats'         => 'Laptop Rental: Lihat Pendapatan & Deposit (Income)',
+			'rental_unit_laptop'   => 'Laptop Rental: Lihat Status & Unit Laptop',
 			'rental_tab_new'       => 'Laptop Rental: Tab New Client',
 			'rental_tab_pending'   => 'Laptop Rental: Tab Pending',
 			'rental_tab_masalah'   => 'Laptop Rental: Tab Client Masalah',

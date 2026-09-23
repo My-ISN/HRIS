@@ -196,8 +196,14 @@ $p = $role_class_prefix ?? 'role-checkbox';
 								{
 									id: "lr_6",
 									class: "<?= $p ?> custom-control-input input-light-primary",
-									text: "Lihat Stats (Income, Active, dsb)",
+									text: "Lihat Pendapatan & Deposit (Income)",
 									value: "rental_stats", check: "<?= get_role_check("rental_stats", $role_resources_ids) ?>",
+								},
+								{
+									id: "lr_6_laptop",
+									class: "<?= $p ?> custom-control-input input-light-primary",
+									text: "Lihat Status & Unit Laptop",
+									value: "rental_unit_laptop", check: "<?= get_role_check("rental_unit_laptop", $role_resources_ids) ?>",
 								},
 								{
 									id: "lr_6_widget",

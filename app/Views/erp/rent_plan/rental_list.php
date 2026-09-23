@@ -44,6 +44,8 @@ $_canCre    = in_array('rental2', $_res) || $_isComp || ($_isCli && in_array('re
 $_canEdit   = in_array('rental3', $_res) || $_isComp;
 $_canDel    = in_array('rental4', $_res) || $_isComp;
 $_canStats  = $_isComp || in_array('rental_stats', $_res);
+$_canIncome = $_isComp || in_array('rental_stats', $_res);
+$_canLaptop = $_isComp || in_array('rental_unit_laptop', $_res);
 $_canTabNew = $_isComp || $_isCli || in_array('rental_tab_new', $_res);
 $_canTabPnd = $_isComp || in_array('rental_tab_pending', $_res);
 $_canTabMsl = $_isComp || in_array('rental_tab_masalah', $_res);
@@ -525,7 +527,12 @@ $grouped_completed = groupRentalsByClient($rentals_completed, $UsersModel);
 </div>
 <hr class="border-light m-0 mb-3">
 
-<?php if ($_canStats): ?>
+<?php
+// Responsiveness for summary cards: if both income and laptop stats visible => 4 cards (col-xl-3), if only one visible => 2 cards (col-xl-6)
+$statCardCol = ($_canIncome && $_canLaptop) ? 'col-xl-3 col-md-6' : 'col-xl-6 col-md-6';
+?>
+
+<?php if ($_canIncome): ?>
 <!-- Toggle Show/Hide Button -->
 <div class="row mb-3">
   <div class="col-12 text-right">
@@ -547,11 +554,14 @@ $grouped_completed = groupRentalsByClient($rentals_completed, $UsersModel);
   }
 })();
 </script>
+<?php endif; ?>
 
-<!-- Dashboard Summary Cards (Clean & Consolidated 4 Cards) -->
+<?php if ($_canIncome || $_canLaptop): ?>
+<!-- Dashboard Summary Cards (Clean & Consolidated Cards) -->
 <div class="row mb-3">
+  <?php if ($_canIncome): ?>
   <!-- Card 1: PENDAPATAN (INCOME) -->
-  <div class="col-xl-3 col-md-6 d-flex mb-3 mb-xl-0">
+  <div class="<?= $statCardCol ?> d-flex mb-3 mb-xl-0">
     <div class="card border shadow-none w-100 mb-0" style="border-radius: 12px; border-color: #e2e8f0 !important; background: #ffffff;">
       <div class="card-body p-3 d-flex flex-column justify-content-between">
         <div>
@@ -608,7 +618,7 @@ $grouped_completed = groupRentalsByClient($rentals_completed, $UsersModel);
   </div>
 
   <!-- Card 2: TOTAL DEPOSIT (BELUM KEMBALI) -->
-  <div class="col-xl-3 col-md-6 d-flex mb-3 mb-xl-0">
+  <div class="<?= $statCardCol ?> d-flex mb-3 mb-xl-0">
     <div class="card border shadow-none w-100 mb-0" style="border-radius: 12px; border-color: #e2e8f0 !important; background: #ffffff;">
       <div class="card-body p-3 d-flex flex-column justify-content-between">
         <div>
@@ -670,9 +680,11 @@ $grouped_completed = groupRentalsByClient($rentals_completed, $UsersModel);
       </div>
     </div>
   </div>
+  <?php endif; ?>
 
+  <?php if ($_canLaptop): ?>
   <!-- Card 3: STATUS UNIT LAPTOP -->
-  <div class="col-xl-3 col-md-6 d-flex mb-3 mb-xl-0">
+  <div class="<?= $statCardCol ?> d-flex mb-3 mb-xl-0">
     <div class="card border shadow-none w-100 mb-0" style="border-radius: 12px; border-color: #e2e8f0 !important; background: #ffffff;">
       <div class="card-body p-3 d-flex flex-column justify-content-between">
         <div>
@@ -703,7 +715,7 @@ $grouped_completed = groupRentalsByClient($rentals_completed, $UsersModel);
   </div>
 
   <!-- Card 4: CLIENT & TAGIHAN -->
-  <div class="col-xl-3 col-md-6 d-flex mb-3 mb-xl-0">
+  <div class="<?= $statCardCol ?> d-flex mb-3 mb-xl-0">
     <div class="card border shadow-none w-100 mb-0" style="border-radius: 12px; border-color: #e2e8f0 !important; background: #ffffff;">
       <div class="card-body p-3 d-flex flex-column justify-content-between">
         <div>
@@ -732,10 +744,11 @@ $grouped_completed = groupRentalsByClient($rentals_completed, $UsersModel);
       </div>
     </div>
   </div>
+  <?php endif; ?>
 </div>
 <?php endif; ?>
 
-<?php if (!$_isCli && !empty($stok_laptops)): ?>
+<?php if (!$_isCli && $_canLaptop && !empty($stok_laptops)): ?>
 <div class="row mb-3">
   <?php foreach ($stok_laptops as $sl): ?>
   <?php $stok = (int)($sl['stok'] ?? 0); ?>
