@@ -1480,6 +1480,12 @@ $routes->post('erp/leave/add_leave', 'Erp\Leave::add_leave', ['filter' => 'check
 $routes->post('erp/leave/update_leave_status', 'Erp\Leave::update_leave_status', ['filter' => 'checklogin']);
 $routes->post('erp/leave/delete_leave', 'Erp\Leave::delete_leave', ['filter' => 'checklogin']);
 
+// ── LEAVE POLICY SETTINGS (KEBIJAKAN CUTI) ──
+$routes->get('erp/leave-policy', 'Erp\LeavePolicySettings::index', ['filter' => 'checklogin']);
+$routes->get('erp/leave-policy/', 'Erp\LeavePolicySettings::index', ['filter' => 'checklogin']);
+$routes->post('erp/leave-policy/store', 'Erp\LeavePolicySettings::store', ['filter' => 'checklogin']);
+$routes->match(['get', 'post', 'delete'], 'erp/leave-policy/delete/(:num)', 'Erp\LeavePolicySettings::delete/$1', ['filter' => 'checklogin']);
+
 // ── PROFIT & LOSS STATEMENT (LABA / RUGI) ──
 $routes->get('erp/profit-loss', 'Erp\ProfitLoss::index', ['filter' => 'checklogin']);
 $routes->get('erp/reports/profit-loss', 'Erp\ProfitLoss::index', ['filter' => 'checklogin']);

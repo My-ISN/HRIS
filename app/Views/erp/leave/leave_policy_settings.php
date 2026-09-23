@@ -1,3 +1,55 @@
+<?php
+use App\Models\UsersModel;
+
+$session = \Config\Services::session();
+$usession = $session->get('sup_username');
+
+$UsersModel = new UsersModel();
+$user_info = $user_info ?? $UsersModel->where('user_id', $usession['sup_user_id'])->first();
+$can_edit = $can_edit ?? ($user_info['user_type'] === 'company' || in_array('leave_policy2', staff_role_resource()) || in_array('leave_policy1', staff_role_resource()) || in_array('leave_policy', staff_role_resource()));
+$can_delete = $can_delete ?? ($user_info['user_type'] === 'company' || in_array('leave_policy3', staff_role_resource()) || in_array('leave_policy1', staff_role_resource()) || in_array('leave_policy', staff_role_resource()));
+?>
+
+<?php if(in_array('leave2',staff_role_resource()) || in_array('leave_calendar',staff_role_resource()) || in_array('leave_type1',staff_role_resource()) || in_array('leave_policy1',staff_role_resource()) || in_array('leave_policy',staff_role_resource()) || $user_info['user_type'] == 'company') { ?>
+<div id="smartwizard-2" class="border-bottom smartwizard-example sw-main sw-theme-default mt-2">
+  <ul class="nav nav-tabs step-anchor">
+    <?php if(in_array('leave2',staff_role_resource()) || $user_info['user_type'] == 'company') { ?>
+    <li class="nav-item clickable"> <a href="<?= site_url('erp/leave-list');?>" class="mb-3 nav-link"> <span class="sw-done-icon feather icon-check-circle"></span> <span class="sw-icon feather icon-plus-square"></span>
+      <?= lang('Dashboard.xin_manage_leaves');?>
+      <div class="text-muted small">
+        <?= lang('Main.xin_set_up');?>
+        <?= lang('Leave.left_leave');?>
+      </div>
+      </a> </li>
+    <?php } ?>
+    <?php if(in_array('leave_type1',staff_role_resource()) || $user_info['user_type'] == 'company') { ?>
+    <li class="nav-item clickable"> <a href="<?= site_url('erp/leave-type');?>" class="mb-3 nav-link"> <span class="sw-done-icon feather icon-check-circle"></span> <span class="sw-icon fas fa-tasks"></span>
+      <?= lang('Leave.xin_leave_type');?>
+      <div class="text-muted small">
+        <?= lang('Main.xin_add');?>
+        <?= lang('Leave.xin_leave_type');?>
+      </div>
+      </a> </li>
+    <?php } ?>
+    <?php if(in_array('leave_calendar',staff_role_resource()) || $user_info['user_type'] == 'company') { ?>
+    <li class="nav-item clickable"> <a href="<?= site_url('erp/leave-calendar');?>" class="mb-3 nav-link"> <span class="sw-done-icon feather icon-check-circle"></span> <span class="sw-icon feather icon-calendar"></span>
+      <?= lang('Dashboard.xin_acc_calendar');?>
+      <div class="text-muted small">
+        <?= lang('Leave.xin_leave_calendar');?>
+      </div>
+      </a> </li>
+    <?php } ?>
+    <li class="nav-item active"> <a href="<?= site_url('erp/leave-policy');?>" class="mb-3 nav-link"> <span class="sw-done-icon feather icon-check-circle"></span> <span class="sw-icon feather icon-sliders"></span>
+      Kebijakan Cuti
+      <div class="text-muted small">
+        Masa Kerja &amp; Prorate
+      </div>
+      </a> </li>
+  </ul>
+</div>
+<hr class="border-light m-0 mb-3">
+<?php } ?>
+
 <div id="leave-policy-alert"></div>
 
 <div class="card mb-4">
@@ -32,30 +84,35 @@
               <td class="text-center align-middle"><?= esc($lt['field_one'] ?? '-') ?></td>
               <td class="text-center">
                 <input type="number" min="0" class="form-control form-control-sm lp-min-masa-kerja" style="width:80px;margin:auto;"
-                       value="<?= $p['min_masa_kerja_bulan'] ?? 0 ?>">
+                       value="<?= $p['min_masa_kerja_bulan'] ?? 0 ?>" <?= empty($can_edit) ? 'disabled' : '' ?>>
               </td>
               <td class="text-center">
                 <input type="number" min="0" class="form-control form-control-sm lp-kuota-tahun" style="width:80px;margin:auto;"
-                       value="<?= $p['default_kuota_per_tahun'] ?? $lt['field_one'] ?? 12 ?>">
+                       value="<?= $p['default_kuota_per_tahun'] ?? $lt['field_one'] ?? 12 ?>" <?= empty($can_edit) ? 'disabled' : '' ?>>
               </td>
               <td class="text-center align-middle">
-                <input type="checkbox" class="lp-prorate" <?= (!empty($p['prorate_tahun_pertama'])) ? 'checked' : '' ?>>
+                <input type="checkbox" class="lp-prorate" <?= (!empty($p['prorate_tahun_pertama'])) ? 'checked' : '' ?> <?= empty($can_edit) ? 'disabled' : '' ?>>
               </td>
               <td class="text-center">
-                <select class="form-control form-control-sm lp-reset-method" style="width:110px;margin:auto;">
+                <select class="form-control form-control-sm lp-reset-method" style="width:110px;margin:auto;" <?= empty($can_edit) ? 'disabled' : '' ?>>
                   <option value="calendar" <?= (($p['reset_method'] ?? 'calendar') == 'calendar') ? 'selected' : '' ?>>Kalender</option>
                   <option value="anniversary" <?= (($p['reset_method'] ?? '') == 'anniversary') ? 'selected' : '' ?>>Anniversary</option>
                 </select>
               </td>
               <td class="text-center align-middle">
-                <button type="button" class="btn btn-sm btn-primary lp-save-btn" data-leave-type-id="<?= $lt['constants_id'] ?>">
-                  <?= $p ? 'Update' : 'Aktifkan' ?>
-                </button>
-                <?php if ($p): ?>
+                <?php if (!empty($can_edit)): ?>
+                  <button type="button" class="btn btn-sm btn-primary lp-save-btn" data-leave-type-id="<?= $lt['constants_id'] ?>">
+                    <?= $p ? 'Update' : 'Aktifkan' ?>
+                  </button>
+                <?php endif; ?>
+                <?php if ($p && !empty($can_delete)): ?>
                   <br>
                   <button type="button" class="btn btn-sm btn-outline-danger mt-1 lp-delete-btn" data-policy-id="<?= $p['policy_id'] ?>">
                     Nonaktifkan
                   </button>
+                <?php endif; ?>
+                <?php if (empty($can_edit) && empty($can_delete)): ?>
+                  <span class="badge badge-light-secondary">Lihat Saja</span>
                 <?php endif; ?>
               </td>
             </tr>

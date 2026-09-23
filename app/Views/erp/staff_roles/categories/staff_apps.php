@@ -1606,6 +1606,35 @@ $p = $role_class_prefix ?? 'role-checkbox';
 								},
 							]
 						},
+						{
+							id: "",
+							class: "<?= $p ?> custom-control-input input-light-primary",
+							text: "Kebijakan Cuti",
+							value: "leave_policy1", check: "<?= get_role_check("leave_policy1", $role_resources_ids) ?>",
+							
+							items: [{
+									id: "",
+									class: "<?= $p ?> custom-control-input input-light-primary",
+									text: "<?= lang('Main.xin_role_enable'); ?>",
+									value: "leave_policy1", check: "<?= get_role_check("leave_policy1", $role_resources_ids) ?>",
+									
+								},
+								{
+									id: "",
+									class: "<?= $p ?> custom-control-input input-light-primary",
+									text: "<?= lang('Main.xin_edit'); ?>",
+									value: "leave_policy2", check: "<?= get_role_check("leave_policy2", $role_resources_ids) ?>",
+									
+								},
+								{
+									id: "",
+									class: "<?= $p ?> custom-control-input input-light-primary",
+									text: "<?= lang('Main.xin_delete'); ?>",
+									value: "leave_policy3", check: "<?= get_role_check("leave_policy3", $role_resources_ids) ?>",
+									
+								},
+							]
+						},
 					]
 				},
 				// Overtime Request

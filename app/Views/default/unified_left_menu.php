@@ -234,8 +234,8 @@ if ($is_company) {
   <?php } ?>
 
   <!-- 3. CoreHR (Department, Designation, Policy, Announcement, OrgChart, Staff DNA, Coins, Cuti / Leave) -->
-  <?php if ($is_company || $has_access('news1') || $has_access('department1') || $has_access('designation1') || $has_access('policy1') || $has_access('leave2')) { ?>
-    <li class="pc-item pc-hasmenu <?php if (!empty($arr_mod['corehr_open']) || (isset($path_url) && $path_url === 'leave')) echo 'pc-trigger active'; ?>"> <a href="#" class="pc-link sidenav-toggle"> <span class="pc-micon"><i data-feather="git-branch" style="color:#EF5350"></i></span>
+  <?php if ($is_company || $has_access('news1') || $has_access('department1') || $has_access('designation1') || $has_access('policy1') || $has_access('leave2') || $has_access('hr_leave') || $has_access('leave1') || $has_access('leave_policy') || $has_access('leave_policy1')) { ?>
+    <li class="pc-item pc-hasmenu <?php if (!empty($arr_mod['corehr_open']) || (isset($path_url) && in_array($path_url, ['leave', 'leave_policy']))) echo 'pc-trigger active'; ?>"> <a href="#" class="pc-link sidenav-toggle"> <span class="pc-micon"><i data-feather="git-branch" style="color:#EF5350"></i></span>
         <span class="pc-mtext"><?= lang('Dashboard.dashboard_core_hr'); ?></span>
         <span class="pc-arrow"><i data-feather="chevron-right"></i></span> </a>
       <ul class="pc-submenu" <?php if (!empty($arr_mod['core_style_ul'])) echo $arr_mod['core_style_ul']; ?>>
@@ -272,9 +272,9 @@ if ($is_company) {
             </a>
           </li>
         <?php } ?>
-        <!-- Kebijakan Cuti (leave policy settings) - hanya untuk company/admin -->
-        <?php if ($is_company) { ?>
-          <li class="pc-item">
+        <!-- Kebijakan Cuti (leave policy settings) -->
+        <?php if ($is_company || $has_access('leave_policy') || $has_access('leave_policy1')) { ?>
+          <li class="pc-item <?php if (isset($path_url) && $path_url === 'leave_policy') echo 'active'; ?>">
             <a class="pc-link" href="<?= site_url('erp/leave-policy'); ?>">
               <span class="pc-micon"><i data-feather="sliders" style="color:#00838F"></i></span>
               <span class="pc-mtext">Kebijakan Cuti</span>

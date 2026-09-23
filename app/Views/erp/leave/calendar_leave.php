@@ -47,6 +47,14 @@ $user_info = $UsersModel->where('user_id', $usession['sup_user_id'])->first();
       </div>
       </a> </li>
     <?php } ?>
+    <?php if(in_array('leave_policy1',staff_role_resource()) || in_array('leave_policy',staff_role_resource()) || $user_info['user_type'] == 'company') { ?>
+    <li class="nav-item clickable"> <a href="<?= site_url('erp/leave-policy');?>" class="mb-3 nav-link"> <span class="sw-done-icon feather icon-check-circle"></span> <span class="sw-icon feather icon-sliders"></span>
+      Kebijakan Cuti
+      <div class="text-muted small">
+        Masa Kerja &amp; Prorate
+      </div>
+      </a> </li>
+    <?php } ?>
   </ul>
 </div>
 <hr class="border-light m-0 mb-3">
