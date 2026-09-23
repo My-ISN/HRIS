@@ -1246,8 +1246,19 @@ if ($pendingAddrConfirm !== null && !$isLocation && $ynAddr !== null) {
         $maps  = $pendingAddrConfirm['maps'] ?? '';
         if ($jarak > 40) {
             $jarakTeks = number_format($jarak, 1, '.', '') . ' km';
-            $replyMsg = "Maaf kak, lokasi kakak berada di jarak *{$jarakTeks}* dari toko kami \xf0\x9f\x99\x8f\n\nSaat ini jangkauan pengiriman kami maksimal 40km. Untuk lokasi di luar itu, laptop bisa diambil langsung ke toko ya kak \xf0\x9f\x98\x8a";
-            logIt("ADDR CONFIRM ya: jarak=$jarak km, melewati batas 40km - tolak");
+            $ongkirInfo = getOngkirByJarak($pdo, $jarak);
+            $ongkirHint = "";
+            if ($ongkirInfo && empty($ongkirInfo['out_of_range'])) {
+                $ongkirHint = "\n\n\xf0\x9f\x92\xb0 *Estimasi Ongkir ({$jarakTeks}):* Antar saja Rp" . number_format($ongkirInfo['antar_saja'], 0, ',', '.') . " | Antar-Jemput Rp" . number_format($ongkirInfo['antar_jemput'], 0, ',', '.') . "\n";
+            } else {
+                $ongkirHint = "\n\nUntuk jarak tersebut, ongkir akan dihitung khusus oleh admin kami.\n";
+            }
+            // Sambungkan ke admin untuk konfirmasi ongkir luar jangkauan
+            $nowStr = date('Y-m-d H:i:s');
+            $pdo->prepare("INSERT INTO bot_paused_phones (phone, paused_by, status, created_at, updated_at) VALUES (?, 'customer', 'paused', ?, ?) ON DUPLICATE KEY UPDATE status='paused', created_at=VALUES(created_at), updated_at=VALUES(updated_at)")
+                ->execute([$phone, $nowStr, $nowStr]);
+            $replyMsg = "Lokasi kakak berada di jarak *{$jarakTeks}* dari toko kami.{$ongkirHint}\nKami tetap bisa melayani pengiriman ke lokasi kakak ya kak \xf0\x9f\x9a\x97 Opsi yang tersedia:\n1. \xf0\x9f\x9a\x97 *Antar ke lokasi kakak* (dengan ongkir)\n2. \xf0\x9f\x8f\xa0 *Ambil sendiri ke toko* (GRATIS ongkir)\n\nMohon tunggu sebentar ya kak, kami sambungkan ke admin untuk konfirmasi ongkir \xf0\x9f\x99\x8f";
+            logIt("ADDR CONFIRM ya: jarak=$jarak km, melewati batas 40km - tawarkan ongkir + sambungkan admin");
         } elseif (in_array(expGetPending($pdo, $phone, 'sewa_type'), array('pribadi', 'perusahaan'), true)) {
             // Jenis sewa SUDAH diketahui -> jangan ditanya lagi, langsung putuskan sesuai radius
             $knownT = expGetPending($pdo, $phone, 'sewa_type');
@@ -1337,8 +1348,18 @@ if ($pendingLoc !== null && isset($pendingLoc['jarak']) && !$isLocation && $ansT
         }
         if ($jarakTersimpan <= 20) {
             $replyMsg = "Siap kak! Lokasi kakak berjarak *{$jarakTeks}* dari toko kami, masuk dalam radius pengiriman untuk sewa pribadi (max 20km) 😊{$ongkirMsg}\nKami bisa antarkan laptopnya langsung ke lokasi kakak. Mau lanjut booking kak?";
+        } elseif ($jarakTersimpan <= 40) {
+            // 20-40km: bisa perusahaan, atau pilih opsi ongkir
+            $replyMsg = "Lokasi kakak berjarak *{$jarakTeks}* dari toko kami ya kak.{$ongkirMsg}\nUntuk sewa *pribadi*, kami hanya bisa antar maks 20km \xf0\x9f\x99\x8f\n\nTapi ada 2 pilihan kak:\n1. \xf0\x9f\x8f\xa2 Sewa atas nama *Perusahaan/Kantor* — bisa kami antar sampai 40km\n2. \xf0\x9f\x8f\xa0 *Ambil sendiri ke toko* — GRATIS ongkir\n\nMau pilih yang mana kak?";
         } else {
-            $replyMsg = "Maaf kak, untuk sewa pribadi kami hanya bisa antar dalam radius *20km* dari toko 🙏\n\nLokasi kakak berada di jarak *{$jarakTeks}*, sehingga belum bisa kami cover untuk sewa pribadi.\n\nKalau kakak sewa atas nama *perusahaan/kantor*, masih bisa kami layani ya kak (max 40km). Mau switch ke sewa perusahaan kak?";
+            // >40km: tawarkan ongkir + sambungkan admin
+            if (empty($ongkirMsg)) {
+                $ongkirMsg = "\n\nUntuk jarak tersebut, ongkir akan dihitung khusus oleh admin kami.";
+            }
+            $nowStr = date('Y-m-d H:i:s');
+            $pdo->prepare("INSERT INTO bot_paused_phones (phone, paused_by, status, created_at, updated_at) VALUES (?, 'customer', 'paused', ?, ?) ON DUPLICATE KEY UPDATE status='paused', created_at=VALUES(created_at), updated_at=VALUES(updated_at)")
+                ->execute([$phone, $nowStr, $nowStr]);
+            $replyMsg = "Lokasi kakak berjarak *{$jarakTeks}* dari toko kami.{$ongkirMsg}\n\nKami tetap bisa melayani pengiriman ke lokasi kakak \xf0\x9f\x9a\x97 Opsi yang tersedia:\n1. \xf0\x9f\x9a\x97 *Antar ke lokasi kakak* (dengan ongkir)\n2. \xf0\x9f\x8f\xa0 *Ambil sendiri ke toko* (GRATIS ongkir)\n\nMohon tunggu sebentar ya kak, kami sambungkan ke admin untuk konfirmasi ongkir \xf0\x9f\x99\x8f";
         }
         logIt("LOC HANDLER pribadi: jarak=$jarakTersimpan km");
     } elseif ($isPerusahaan) {
@@ -1351,8 +1372,19 @@ if ($pendingLoc !== null && isset($pendingLoc['jarak']) && !$isLocation && $ansT
             $replyMsg = "Oke kak! Lokasi kakak berjarak *{$jarakTeks}* dari toko — masih dalam jangkauan pengiriman untuk sewa perusahaan (max 40km) 😊\n\nUntuk jasa kirim sewa perusahaan, mohon tunggu ya kak, kami sambungkan ke admin kami 🙏";
             logIt("LOC HANDLER perusahaan OK: jarak=$jarakTersimpan km — paused for admin");
         } else {
-            $replyMsg = "Maaf kak, lokasi kakak berada di jarak *{$jarakTeks}* yang melebihi batas pengiriman kami (max 40km untuk perusahaan) 🙏\n\nUntuk wilayah di luar jangkauan, laptop bisa diambil langsung ke toko kami ya kak.";
-            logIt("LOC HANDLER perusahaan OUT: jarak=$jarakTersimpan km");
+            // >40km perusahaan: tawarkan ongkir khusus + sambungkan admin
+            $ongkirInfo2 = getOngkirByJarak($pdo, $jarakTersimpan);
+            $ongkirMsg2  = "";
+            if ($ongkirInfo2 && empty($ongkirInfo2['out_of_range'])) {
+                $ongkirMsg2 = "\n\n\xf0\x9f\x92\xb0 *Estimasi Ongkir ({$jarakTeks}):* Antar saja Rp" . number_format($ongkirInfo2['antar_saja'], 0, ',', '.') . " | Antar-Jemput Rp" . number_format($ongkirInfo2['antar_jemput'], 0, ',', '.') . "";
+            } else {
+                $ongkirMsg2 = "\n\nUntuk jarak tersebut, ongkir akan dihitung khusus oleh admin kami.";
+            }
+            $nowStr2 = date('Y-m-d H:i:s');
+            $pdo->prepare("INSERT INTO bot_paused_phones (phone, paused_by, status, created_at, updated_at) VALUES (?, 'customer', 'paused', ?, ?) ON DUPLICATE KEY UPDATE status='paused', created_at=VALUES(created_at), updated_at=VALUES(updated_at)")
+                ->execute([$phone, $nowStr2, $nowStr2]);
+            $replyMsg = "Lokasi kakak berjarak *{$jarakTeks}* dari toko kami.{$ongkirMsg2}\n\nKami tetap bisa melayani pengiriman ke lokasi kakak \xf0\x9f\x9a\x97 Opsi yang tersedia:\n1. \xf0\x9f\x9a\x97 *Antar ke lokasi kakak* (dengan ongkir)\n2. \xf0\x9f\x8f\xa0 *Ambil sendiri ke toko* (GRATIS ongkir)\n\nMohon tunggu sebentar ya kak, kami sambungkan ke admin untuk konfirmasi \xf0\x9f\x99\x8f";
+            logIt("LOC HANDLER perusahaan OUT: jarak=$jarakTersimpan km - tawarkan ongkir + sambungkan admin");
         }
     } else {
         // Jawaban tidak dikenali — tanya ulang
@@ -1373,10 +1405,20 @@ if ($isLocation) {
     $mapsUrl = $locRaw ? "https://www.google.com/maps?q={$locRaw['lat']},{$locRaw['lng']}" : '';
 
     if ($jarak > 40) {
-        // Jauh banget — langsung tolak
-        $replyMsg = "Maaf kak, lokasi kakak berada di jarak *{$jarakTeks}* dari toko kami 🙏\n\nSaat ini jangkauan pengiriman kami maksimal 40km. Untuk lokasi di luar itu, laptop bisa diambil langsung ke toko ya kak 😊";
+        // Jauh — jangan langsung tolak, tawari ongkir + sambungkan admin
+        $ongkirInfoLoc = getOngkirByJarak($pdo, $jarak);
+        $ongkirHintLoc = "";
+        if ($ongkirInfoLoc && empty($ongkirInfoLoc['out_of_range'])) {
+            $ongkirHintLoc = "\n\n\xf0\x9f\x92\xb0 *Estimasi Ongkir ({$jarakTeks}):* Antar saja Rp" . number_format($ongkirInfoLoc['antar_saja'], 0, ',', '.') . " | Antar-Jemput Rp" . number_format($ongkirInfoLoc['antar_jemput'], 0, ',', '.') . "";
+        } else {
+            $ongkirHintLoc = "\n\nUntuk jarak tersebut, ongkir akan dihitung khusus oleh admin kami.";
+        }
+        $nowStrLoc = date('Y-m-d H:i:s');
+        $pdo->prepare("INSERT INTO bot_paused_phones (phone, paused_by, status, created_at, updated_at) VALUES (?, 'customer', 'paused', ?, ?) ON DUPLICATE KEY UPDATE status='paused', created_at=VALUES(created_at), updated_at=VALUES(updated_at)")
+            ->execute([$phone, $nowStrLoc, $nowStrLoc]);
+        $replyMsg = "Lokasi kakak berada di jarak *{$jarakTeks}* dari toko kami.{$ongkirHintLoc}\n\nKami tetap bisa melayani pengiriman ke lokasi kakak \xf0\x9f\x9a\x97 Opsi yang tersedia:\n1. \xf0\x9f\x9a\x97 *Antar ke lokasi kakak* (dengan ongkir)\n2. \xf0\x9f\x8f\xa0 *Ambil sendiri ke toko* (GRATIS ongkir)\n\nMohon tunggu sebentar ya kak, kami sambungkan ke admin untuk konfirmasi \xf0\x9f\x99\x8f";
         expClearPending($pdo, $phone, 'location_type');
-        logIt("LOC: jarak=$jarak km, melewati batas 40km — tolak");
+        logIt("LOC: jarak=$jarak km, melewati batas 40km — tawarkan ongkir + sambungkan admin");
     } else {
         // Dalam jangkauan. Bila jenis sewa SUDAH diketahui -> langsung putuskan; bila belum -> tanya sekali
         expSavePending($pdo, $phone, ['jarak' => $jarak, 'maps' => $mapsUrl, 'ts' => time()], 'last_location');
@@ -2961,16 +3003,28 @@ function processLocationForType($pdo, $phone, $jarak, $tipe) {
         if ($jarak <= 20) {
             return "Lokasi kakak berjarak *{$jarakTeks}* dari toko kami, masuk radius pengiriman untuk sewa pribadi (maks 20 km) 😊{$ongkirMsg}\nKami bisa antar langsung ke lokasi kakak. Mau lanjut booking kak?";
         }
-        return "Lokasi kakak berjarak *{$jarakTeks}* dari toko kami kak. Untuk sewa pribadi, kami hanya bisa antar dalam radius *20 km* 🙏\n\nLaptopnya tetap bisa diambil langsung ke toko ya kak. Atau kalau sewanya atas nama *perusahaan/kantor*, masih bisa kami layani sampai 40 km — mau saya bantu ke arah situ?";
+        // Pribadi 20-40km: tawarkan switch perusahaan atau ambil sendiri
+        return "Lokasi kakak berjarak *{$jarakTeks}* dari toko kami kak. Untuk sewa *pribadi*, kami hanya bisa antar maks 20 km \xf0\x9f\x99\x8f\n\nAda 2 pilihan kak:\n1. \xf0\x9f\x8f\xa2 Sewa atas nama *Perusahaan/Kantor* — bisa kami antar sampai 40 km\n2. \xf0\x9f\x8f\xa0 *Ambil sendiri ke toko* — GRATIS ongkir\n\nMau pilih yang mana kak?";
     }
     // perusahaan
     if ($jarak <= 40) {
         $nowStr = date('Y-m-d H:i:s');
         $pdo->prepare("INSERT INTO bot_paused_phones (phone, paused_by, status, created_at, updated_at) VALUES (?, 'customer', 'paused', ?, ?) ON DUPLICATE KEY UPDATE status='paused', created_at=VALUES(created_at), updated_at=VALUES(updated_at)")
             ->execute([$phone, $nowStr, $nowStr]);
-        return "Lokasi kakak berjarak *{$jarakTeks}* dari toko — masih dalam jangkauan pengiriman untuk sewa perusahaan (maks 40 km) 😊\n\nUntuk jasa kirim sewa perusahaan, mohon tunggu sebentar ya kak, kami sambungkan ke admin 🙏";
+        return "Lokasi kakak berjarak *{$jarakTeks}* dari toko — masih dalam jangkauan pengiriman untuk sewa perusahaan (maks 40 km) 😊\n\nUntuk jasa kirim sewa perusahaan, mohon tunggu sebentar ya kak, kami sambungkan ke admin \xf0\x9f\x99\x8f";
     }
-    return "Maaf kak, lokasi kakak berada di jarak *{$jarakTeks}* yang melebihi batas pengiriman kami (maks 40 km untuk perusahaan) 🙏\n\nUntuk wilayah di luar jangkauan, laptop bisa diambil langsung ke toko kami ya kak.";
+    // Perusahaan >40km: tawarkan ongkir + ambil sendiri
+    $ongkirFn = getOngkirByJarak($pdo, $jarak);
+    $ongkirMsgFn = "";
+    if ($ongkirFn && empty($ongkirFn['out_of_range'])) {
+        $ongkirMsgFn = "\n\n\xf0\x9f\x92\xb0 *Estimasi Ongkir ({$jarakTeks}):* Antar saja Rp" . number_format($ongkirFn['antar_saja'], 0, ',', '.') . " | Antar-Jemput Rp" . number_format($ongkirFn['antar_jemput'], 0, ',', '.') . "";
+    } else {
+        $ongkirMsgFn = "\n\nUntuk jarak tersebut, ongkir akan dihitung khusus oleh admin kami.";
+    }
+    $nowStrFn = date('Y-m-d H:i:s');
+    $pdo->prepare("INSERT INTO bot_paused_phones (phone, paused_by, status, created_at, updated_at) VALUES (?, 'customer', 'paused', ?, ?) ON DUPLICATE KEY UPDATE status='paused', created_at=VALUES(created_at), updated_at=VALUES(updated_at)")
+        ->execute([$phone, $nowStrFn, $nowStrFn]);
+    return "Lokasi kakak berjarak *{$jarakTeks}* dari toko kami.{$ongkirMsgFn}\n\nKami tetap bisa melayani pengiriman ke lokasi kakak \xf0\x9f\x9a\x97 Opsi yang tersedia:\n1. \xf0\x9f\x9a\x97 *Antar ke lokasi kakak* (dengan ongkir)\n2. \xf0\x9f\x8f\xa0 *Ambil sendiri ke toko* (GRATIS ongkir)\n\nMohon tunggu sebentar ya kak, kami sambungkan ke admin untuk konfirmasi \xf0\x9f\x99\x8f";
 }
 
 // Harga untuk sejumlah hari dari daftar tarif (periode paling spesifik; celah antar periode -> periode terdekat di bawahnya)
