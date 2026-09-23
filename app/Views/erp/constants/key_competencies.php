@@ -120,6 +120,10 @@ if($user_info['user_type'] == 'staff'){
 						<span class="text-danger">*</span> </label>
 					  <input type="text" class="form-control" name="name" placeholder="<?= lang('Dashboard.xin_category');?>">
 					</div>
+					<div class="form-group">
+					  <label for="weight">Bobot (%)</label>
+					  <input type="number" min="1" max="100" class="form-control" name="weight" value="1" placeholder="Bobot">
+					</div>
 									        <div class="row">
 						<div class="col-md-12">
 							<div class="form-group">
@@ -187,6 +191,10 @@ if($user_info['user_type'] == 'staff'){
 						<?= lang('Dashboard.xin_category');?>
 						<span class="text-danger">*</span> </label>
 					  <input type="text" class="form-control" name="name" placeholder="<?= lang('Dashboard.xin_category');?>">
+					</div>
+					<div class="form-group">
+					  <label for="weight">Bobot (%)</label>
+					  <input type="number" min="1" max="100" class="form-control" name="weight" value="1" placeholder="Bobot">
 					</div>
 					<div class="row">
     <div class="col-md-12">

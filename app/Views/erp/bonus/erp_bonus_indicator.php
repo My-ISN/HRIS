@@ -116,9 +116,9 @@ use App\Models\DepartmentModel;
                         </div>
                         <div class="col-md-4 mb-2">
                             <label class="form-label font-weight-bold mb-1" style="font-size: 12px; color: #4a5568;"><?= lang('Bonus.xin_designation'); ?></label>
-                            <select name="designation_id" id="f_designation_id" class="form-control" style="border-radius: 6px; font-size: 13px;">
-                                <option value=""><?= lang('Bonus.xin_all_designations'); ?></option>
-                            </select>
+                            <div id="f_designation_checkboxes" style="border:1px solid #ced4da;border-radius:6px;padding:8px;max-height:130px;overflow-y:auto;background:#fff;">
+                                <small class="text-muted"><?= lang('Bonus.xin_all_designations'); ?></small>
+                            </div>
                         </div>
                         <div class="col-md-4 mb-2">
                             <label class="form-label font-weight-bold mb-1" style="font-size: 12px; color: #4a5568;"><?= lang('Bonus.xin_staff'); ?></label>
@@ -151,6 +151,9 @@ use App\Models\DepartmentModel;
                                 <option value="crm_followup"><?= lang('Bonus.xin_source_crm_followup'); ?></option>
                                 <option value="task"><?= lang('Bonus.xin_source_task'); ?></option>
                                 <option value="kurir_delivery"><?= lang('Bonus.xin_source_kurir_delivery'); ?></option>
+                                <option value="creative_ideas"><?= lang('Bonus.xin_source_creative_ideas'); ?></option>
+                                <option value="todo_list"><?= lang('Bonus.xin_source_todo_list'); ?></option>
+                                <option value="performance_appraisal"><?= lang('Bonus.xin_source_performance_appraisal'); ?></option>
                             </select>
                         </div>
                     </div>
@@ -162,8 +165,10 @@ use App\Models\DepartmentModel;
                             <option value="present"><?= lang('Bonus.xin_attendance_present'); ?></option>
                             <option value="late_max"><?= lang('Bonus.xin_attendance_late_max'); ?></option>
                             <option value="late_minutes"><?= lang('Bonus.xin_attendance_late_minutes'); ?></option>
+                            <option value="full_discipline"><?= lang('Bonus.xin_attendance_full_discipline'); ?></option>
                         </select>
                         <small class="text-muted d-block mt-1" style="font-size: 11px;">Nilai aktual diambil otomatis dari mesin absensi / log presensi harian karyawan.</small>
+                        <small id="full_discipline_hint" class="text-muted d-block mt-1" style="font-size: 11px; display:none;"><i class="feather icon-info mr-1"></i>1 hari dihitung "disiplin" kalau: hadir + tidak telat + tidak pulang sebelum jam pulang. Target = jumlah hari disiplin minimal dalam sebulan.</small>
                     </div>
 
                     <!-- Dynamic helper text Sumber Data -->
@@ -264,28 +269,43 @@ use App\Models\DepartmentModel;
         var all_designations = <?= json_encode($designations) ?>;
         var all_staff = <?= json_encode($staff_list ?? []) ?>;
 
-        function populate_designations(department_id, selected_designation_id) {
-            var $sel = $('#f_designation_id');
-            $sel.empty();
-            $sel.append($('<option>', { value: '', text: '<?= lang('Bonus.xin_all_designations'); ?>' }));
-            all_designations
-                .filter(function(des) { return String(des.department_id) === String(department_id); })
-                .forEach(function(des) {
-                    $sel.append($('<option>', { value: des.designation_id, text: des.designation_name }));
-                });
-            if (selected_designation_id) {
-                $sel.val(selected_designation_id);
-            }
+        function get_checked_designations() {
+            var ids = [];
+            $('#f_designation_checkboxes input:checked').each(function() {
+                ids.push($(this).val());
+            });
+            return ids;
         }
 
-        function populate_staff(department_id, designation_id, selected_staff_id) {
+        function populate_designations(department_id, selected_designation_ids) {
+            selected_designation_ids = selected_designation_ids || [];
+            var $box = $('#f_designation_checkboxes');
+            $box.empty();
+            var matching = all_designations.filter(function(des) { return String(des.department_id) === String(department_id); });
+            if (matching.length === 0) {
+                $box.append('<small class="text-muted"><?= lang('Bonus.xin_all_designations'); ?></small>');
+                return;
+            }
+            matching.forEach(function(des) {
+                var isChecked = selected_designation_ids.map(String).indexOf(String(des.designation_id)) !== -1;
+                $box.append(
+                    '<div class="custom-control custom-checkbox mb-1">' +
+                        '<input type="checkbox" class="custom-control-input" name="designation_id[]" value="' + des.designation_id + '" id="desig_chk_' + des.designation_id + '"' + (isChecked ? ' checked' : '') + '>' +
+                        '<label class="custom-control-label" for="desig_chk_' + des.designation_id + '" style="font-size:12.5px;">' + des.designation_name + '</label>' +
+                    '</div>'
+                );
+            });
+        }
+
+        function populate_staff(department_id, selected_designation_ids, selected_staff_id) {
+            selected_designation_ids = (selected_designation_ids || []).map(String);
             var $sel = $('#f_staff_id');
             $sel.empty();
             $sel.append($('<option>', { value: '', text: '<?= lang('Bonus.xin_all_staff'); ?>' }));
             all_staff
                 .filter(function(st) {
                     var dept_ok = !department_id || String(st.department_id) === String(department_id);
-                    var des_ok = !designation_id || String(st.designation_id) === String(designation_id);
+                    var des_ok = selected_designation_ids.length === 0 || selected_designation_ids.indexOf(String(st.designation_id)) !== -1;
                     return dept_ok && des_ok;
                 })
                 .forEach(function(st) {
@@ -297,9 +317,9 @@ use App\Models\DepartmentModel;
             }
         }
 
-        function update_dropdowns(department_id, selected_designation_id, selected_staff_id) {
-            populate_designations(department_id, selected_designation_id);
-            populate_staff(department_id, selected_designation_id, selected_staff_id);
+        function update_dropdowns(department_id, selected_designation_ids, selected_staff_id) {
+            populate_designations(department_id, selected_designation_ids);
+            populate_staff(department_id, selected_designation_ids, selected_staff_id);
         }
 
         var source_hints = {
@@ -319,13 +339,22 @@ use App\Models\DepartmentModel;
             }
             $('#source_hint_text').text(source_hints[stype] || 'Sumber data untuk pengukuran indikator');
         }
+
+        function toggle_full_discipline_hint() {
+            if ($('#f_attendance_mode').val() == 'full_discipline') {
+                $('#full_discipline_hint').show();
+            } else {
+                $('#full_discipline_hint').hide();
+            }
+        }
+        $('#f_attendance_mode').on('change', toggle_full_discipline_hint);
         $('#f_source_type').on('change', toggle_attendance_mode);
 
         $('#f_department_id').on('change', function() {
             update_dropdowns($(this).val(), null, null);
         });
-        $('#f_designation_id').on('change', function() {
-            populate_staff($('#f_department_id').val(), $(this).val(), null);
+        $(document).on('change', '#f_designation_checkboxes input[type=checkbox]', function() {
+            populate_staff($('#f_department_id').val(), get_checked_designations(), null);
         });
         update_dropdowns($('#f_department_id').val(), null, null);
 
@@ -357,7 +386,8 @@ use App\Models\DepartmentModel;
 
             $('#f_indicator_id').val(d.id);
             $('#f_department_id').val(d.department_id);
-            update_dropdowns(d.department_id, d.designation_id, d.staff_id);
+            var desig_ids_arr = Array.isArray(d.designation_id) ? d.designation_id : (d.designation_id ? [d.designation_id] : []);
+            update_dropdowns(d.department_id, desig_ids_arr, d.staff_id);
             $('#f_indicator_name').val(d.indicator_name);
             $('#f_description').val(d.description);
             $('#f_source_type').val(d.source_type);
@@ -365,6 +395,7 @@ use App\Models\DepartmentModel;
                 $('#f_attendance_mode').val(d.attendance_mode);
             }
             toggle_attendance_mode();
+            toggle_full_discipline_hint();
             $('#f_target_value').val(d.target_value);
             $('#f_unit').val(d.unit);
             $('#f_weight').val(d.weight);

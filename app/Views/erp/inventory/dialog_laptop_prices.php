@@ -59,6 +59,18 @@ if ($raw_field_id) {
         </div>
         <div class="col-md-12">
             <div class="form-group">
+                <label>Jenis Harga <span class="text-danger">*</span></label>
+                <?php $jenisNow = \App\Libraries\PriceTiers::normalize($result['jenis_harga'] ?? 'semua'); ?>
+                <select class="form-control" name="jenis_harga">
+                    <option value="semua" <?= $jenisNow === 'semua' ? 'selected' : '' ?>>Semua (Pribadi &amp; Perusahaan)</option>
+                    <option value="pribadi" <?= $jenisNow === 'pribadi' ? 'selected' : '' ?>>Pribadi</option>
+                    <option value="perusahaan" <?= $jenisNow === 'perusahaan' ? 'selected' : '' ?>>Perusahaan</option>
+                </select>
+                <small class="text-muted">Harga khusus menggantikan harga "Semua" pada group &amp; periode yang sama</small>
+            </div>
+        </div>
+        <div class="col-md-12">
+            <div class="form-group">
                 <label for="nama_harga">Nama Harga (Periode Awal)<span class="text-danger">*</span></label>
                 <input class="form-control" name="nama_harga" type="number" value="<?= $result['nama_harga'] ?>" required>
             </div>
@@ -74,7 +86,8 @@ if ($raw_field_id) {
         <div class="col-md-12">
             <div class="form-group">
                 <label for="harga">Harga (Nilai Rupiah)<span class="text-danger">*</span></label>
-                <input class="form-control" name="harga" type="number" value="<?= $result['harga'] ?>" required>
+                <input class="form-control rupiah-input" name="harga" type="text" inputmode="numeric" autocomplete="off"
+                       value="<?= number_format((int) $result['harga'], 0, ',', '.') ?>" placeholder="Contoh: 1.000.000" required>
             </div>
         </div>
       </div>
@@ -87,6 +100,11 @@ if ($raw_field_id) {
 
     <script type="text/javascript">
     $(document).ready(function(){
+        // Format rupiah otomatis (1000000 -> 1.000.000); server membuang titik sebelum disimpan
+        $('#edit_laptop_price').on('input', '.rupiah-input', function () {
+            var digits = this.value.replace(/\D/g, '');
+            this.value = digits ? parseInt(digits, 10).toLocaleString('id-ID') : '';
+        });
         Ladda.bind('button[type=submit]');
         $("#edit_laptop_price").submit(function(e){
             e.preventDefault();

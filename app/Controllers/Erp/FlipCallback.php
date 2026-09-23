@@ -42,6 +42,32 @@ class FlipCallback extends Controller
             
             // 4a. Check if it's a Bill (Invoices / Rental payments)
             if (isset($data['bill_id'])) {
+                // 4a-0. Tagihan bulanan sewa multi-bulan (ci_rental_billings) dicek lebih dulu.
+                //       Jika bill_id cocok, hanya tagihan bulan tsb yang dilunasi (bukan seluruh rental).
+                $billingModel   = new \App\Models\RentalBillingModel();
+                $monthlyBilling = $billingModel->findByFlipBill((string) $data['bill_id']);
+                if ($monthlyBilling) {
+                    $settled = $billingModel->settle((int) $monthlyBilling['billing_id'], 'Transfer (Flip)', null);
+                    if ($settled) {
+                        log_message('info', "FlipCallback: Tagihan bulanan #{$settled['billing_id']} (rental {$settled['rental_id']}) marked as PAID.");
+                        $db     = \Config\Database::connect();
+                        $rental = $db->table('ci_rentals')->where('rental_id', $settled['rental_id'])->get()->getRowArray();
+                        if ($rental && !empty($rental['whatsapp'])) {
+                            $namaCustomer = $rental['nama_pribadi'] ?? $rental['nama_perusahaan'] ?? 'Penyewa';
+                            $waMsg  = "✅ *Pembayaran Diterima!*\n\n";
+                            $waMsg .= "Halo *{$namaCustomer}*, pembayaran sewa laptop bulan ke {$settled['period_no']} dari {$settled['period_total']} sudah kami terima.\n";
+                            $waMsg .= "📋 Invoice: " . ($rental['invoice_number'] ?? '-') . "\n";
+                            $waMsg .= "💰 Nominal: Rp " . number_format((float) $settled['amount'], 0, ',', '.') . "\n";
+                            if (!empty($settled['all_paid'])) {
+                                $waMsg .= "\nSeluruh tagihan sewa Anda sudah LUNAS. ";
+                            }
+                            $waMsg .= "Terima kasih 🙏";
+                            $this->sendWablasMessage($rental['whatsapp'], $waMsg);
+                        }
+                    }
+                    return $this->response->setStatusCode(200)->setBody('OK');
+                }
+
                 $title = $data['title'] ?? '';
                 $invoice_number = '';
 

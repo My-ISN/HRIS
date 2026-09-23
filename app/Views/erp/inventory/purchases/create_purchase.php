@@ -26,11 +26,11 @@ $user_info = $UsersModel->where('user_id', $usession['sup_user_id'])->first();
 $employees = $UsersModel->where('user_type', 'staff')->findAll();
 if ($user_info['user_type'] == 'staff') {
   $suppliers = $SuppliersModel->where('company_id', $user_info['company_id'])->orderBy('supplier_id', 'ASC')->findAll();
-  $products = $ProductsModel->where('company_id', $user_info['company_id'])->orderBy('product_id', 'ASC')->findAll();
+  $products = $ProductsModel->orderBy('id', 'ASC')->findAll();
   $tax_types = $ConstantsModel->where('company_id', $user_info['company_id'])->where('type', 'tax_type')->findAll();
 } else {
   $suppliers = $SuppliersModel->where('company_id', $usession['sup_user_id'])->orderBy('supplier_id', 'ASC')->findAll();
-  $products = $ProductsModel->where('company_id', $usession['sup_user_id'])->orderBy('product_id', 'ASC')->findAll();
+  $products = $ProductsModel->orderBy('id', 'ASC')->findAll();
   $tax_types = $ConstantsModel->where('company_id', $usession['sup_user_id'])->where('type', 'tax_type')->findAll();
 }
 $xin_system = erp_company_settings();
@@ -94,15 +94,18 @@ $payment_method = $ConstantsModel->where('type', 'payment_method')->orderBy('con
                   </div>
                   <div class="col-md-3">
                     <div class="form-group">
-                      <label for="project">
-                        <?= lang('Inventory.xin_clients'); ?> <span class="text-danger">*</span>
+                      <label for="client_name">
+                        Nama Client <span class="text-danger">*</span>
                       </label>
-                      <select class="form-control" name="supplier" data-plugin="select_hrm" data-placeholder="<?= lang('Inventory.xin_choose_clients'); ?>">
-                        <option value=""><?= lang('Inventory.xin_choose_clients'); ?></option>
-                        <?php foreach ($suppliers as $supplier) { ?>
-                          <option value="<?php echo $supplier['supplier_id'] ?>"><?php echo $supplier['supplier_name'] ?></option>
-                        <?php } ?>
-                      </select>
+                      <input type="text" class="form-control" name="client_name" placeholder="Nama Client" required>
+                    </div>
+                  </div>
+                  <div class="col-md-3">
+                    <div class="form-group">
+                      <label for="client_company">
+                        Nama Perusahaan
+                      </label>
+                      <input type="text" class="form-control" name="client_company" placeholder="Nama Perusahaan (opsional)">
                     </div>
                   </div>
                   <div class="col-md-3">
@@ -136,60 +139,62 @@ $payment_method = $ConstantsModel->where('type', 'payment_method')->orderBy('con
                 <div class="row">
                   <div class="col-md-12">
                     <div class="form-group">
-                      <div class="ci-item-values">
-                        <div data-repeater-list="items">
-                          <div data-repeater-item="">
-                            <div class="row item-row">
-                              <div class="form-group mb-1 col-sm-12 col-md-5">
-                                <label for="item_name">
-                                  <?= lang('Invoices.xin_title_item'); ?>
-                                </label>
-                                <br>
-                                <select class="form-control item_name" name="item_name[]" data-plugin="select_hrm" data-placeholder="<?= lang('Inventory.xin_choose_item'); ?>">
-                                  <option value=""></option>
-                                  <?php foreach ($laptops as $laptop): ?>
-                                    <option value="<?= esc($laptop['kode_laptop']) ?>" data-price="<?= (float)$laptop['price_per_unit'] ?>">
-                                      <?= esc($laptop['nama_laptop']) ?> (<?= esc($laptop['kode_laptop']) ?>)
-                                    </option>
-                                  <?php endforeach; ?>
-                                </select>
-                              </div>
-                              <div class="form-group mb-1 col-sm-12 col-md-2">
-                                <label for="qty_hrs" class="cursor-pointer">
-                                  <?= lang('Inventory.xin_product_qty'); ?>
-                                </label>
-                                <br>
-                                <input type="number" class="form-control qty_hrs" name="qty_hrs[]" id="qty_hrs" value="1">
-                              </div>
-                              <div class="skin skin-flat form-group mb-1 col-sm-12 col-md-2">
-                                <label for="unit_price">
-                                  <?= lang('Invoices.xin_title_unit_price'); ?>
-                                </label>
-                                <br>
-                                <input type="text" class="form-control unit-price-display" readonly>
-                                <input type="hidden" name="unit_price[]" class="unit-price-hidden" value="">
-                              </div>
-                              <div class="form-group mb-1 col-sm-12 col-md-2">
-                                <label for="profession">
-                                  <?= lang('Invoices.xin_subtotal'); ?>
-                                </label>
-                                <input type="text" class="form-control sub-total-item" readonly="readonly" name="sub_total_item[]" value="0" />
-                                <!-- <br>-->
-                                <p style="display:none" class="form-control-static"><span class="amount-html">0</span></p>
-                              </div>
-                              <div class="form-group col-sm-12 col-md-1 text-xs-center mt-2">
-                                <label for="profession">&nbsp;</label>
-                                <br>
-                                <button type="button" disabled="disabled" class="btn icon-btn btn-sm btn-outline-secondary waves-effect waves-light" data-repeater-delete=""> <span class="fa fa-trash"></span></button>
-                              </div>
-                            </div>
+                      <div id="items-container">
+                        <div class="row item-row" data-item-row>
+                          <div class="form-group mb-1 col-sm-12 col-md-3">
+                            <label>
+                              <?= lang('Invoices.xin_title_item'); ?>
+                            </label>
+                            <br>
+                            <select class="form-control ppitem-select" name="item_name[]" data-plugin="select_hrm" data-placeholder="<?= lang('Inventory.xin_choose_item'); ?>">
+                              <option value=""></option>
+                              <?php foreach ($laptops as $laptop): ?>
+                                <option value="<?= esc($laptop['kode_laptop']) ?>">
+                                  <?= esc($laptop['nama_laptop']) ?> (<?= esc($laptop['kode_laptop']) ?>)
+                                </option>
+                              <?php endforeach; ?>
+                            </select>
+                          </div>
+                          <div class="form-group mb-1 col-sm-6 col-md-2">
+                            <label class="cursor-pointer">
+                              <?= lang('Inventory.xin_product_qty'); ?>
+                            </label>
+                            <br>
+                            <input type="number" class="form-control ppqty-input" name="qty_hrs[]" value="1" min="1" style="min-width:80px;">
+                          </div>
+                          <div class="form-group mb-1 col-sm-6 col-md-2">
+                            <label>Tipe Harga</label>
+                            <br>
+                            <select class="form-control pptype-select" name="price_type[]">
+                              <option value="harian">Harian</option>
+                              <option value="bulanan">Bulanan</option>
+                            </select>
+                          </div>
+                          <div class="skin skin-flat form-group mb-1 col-sm-6 col-md-2">
+                            <label>
+                              <?= lang('Invoices.xin_title_unit_price'); ?>
+                            </label>
+                            <br>
+                            <input type="text" class="form-control ppprice-input" name="unit_price[]" placeholder="0" inputmode="numeric">
+                          </div>
+                          <div class="form-group mb-1 col-sm-6 col-md-2">
+                            <label>
+                              <?= lang('Invoices.xin_subtotal'); ?>
+                            </label>
+                            <input type="text" class="form-control ppsubtotal-display" readonly name="sub_total_item[]" value="0">
+                          </div>
+                          <div class="form-group col-sm-12 col-md-1 text-xs-center mt-2">
+                            <label>&nbsp;</label>
+                            <br>
+                            <button type="button" class="btn icon-btn btn-sm btn-outline-secondary waves-effect waves-light ppremove-btn" disabled>
+                              <span class="fa fa-trash"></span>
+                            </button>
                           </div>
                         </div>
                       </div>
-                      <div id="item-list"></div>
                       <div class="form-group overflow-hidden1">
                         <div class="col-xs-12">
-                          <button type="button" data-repeater-create="" class="btn btn-sm btn-primary" id="add-invoice-item">
+                          <button type="button" class="btn btn-sm btn-primary" id="add-invoice-item">
                             <?= lang('Invoices.xin_title_add_item'); ?>
                           </button>
                         </div>
@@ -341,3 +346,112 @@ $payment_method = $ConstantsModel->where('type', 'payment_method')->orderBy('con
     </div>
   </div>
 </div>
+
+<script>
+(function () {
+  function formatRupiah(v) {
+    var raw = String(v == null ? '' : v).replace(/[^0-9]/g, '');
+    if (raw === '') return '';
+    return raw.replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+  }
+  function unformatRupiah(v) {
+    return parseInt(String(v).replace(/[^0-9]/g, ''), 10) || 0;
+  }
+
+  var container = document.getElementById('items-container');
+
+  function bindRow(row) {
+    var qtyInput   = row.querySelector('.ppqty-input');
+    var priceInput = row.querySelector('.ppprice-input');
+    var removeBtn  = row.querySelector('.ppremove-btn');
+
+    priceInput.addEventListener('input', function () {
+      var cursorFromEnd = this.value.length - this.selectionStart;
+      this.value = formatRupiah(this.value);
+      var pos = this.value.length - cursorFromEnd;
+      this.setSelectionRange(pos, pos);
+      recalcRow(row);
+    });
+    qtyInput.addEventListener('input', function () { recalcRow(row); });
+    removeBtn.addEventListener('click', function () {
+      row.remove();
+      recalcAll();
+      updateRemoveButtons();
+    });
+  }
+
+  function recalcRow(row) {
+    var qty   = parseInt(row.querySelector('.ppqty-input').value, 10) || 0;
+    var price = unformatRupiah(row.querySelector('.ppprice-input').value);
+    var sub   = qty * price;
+    row.querySelector('.ppsubtotal-display').value = formatRupiah(sub) || '0';
+    recalcAll();
+  }
+
+  function updateRemoveButtons() {
+    var rows = container.querySelectorAll('[data-item-row]');
+    rows.forEach(function (row) {
+      row.querySelector('.ppremove-btn').disabled = (rows.length <= 1);
+    });
+  }
+
+  function recalcAll() {
+    var rows = container.querySelectorAll('[data-item-row]');
+    var subTotal = 0;
+    rows.forEach(function (row) {
+      subTotal += unformatRupiah(row.querySelector('.ppsubtotal-display').value);
+    });
+
+    document.querySelector('.items-sub-total').value = subTotal;
+    document.querySelector('.sub_total').textContent = formatRupiah(subTotal) || '0';
+
+    // Diskon
+    var discType   = document.querySelector('.discount_type').value; // 1=flat, 2=percent
+    var discFigure = parseFloat(document.querySelector('.discount_figure').value) || 0;
+    var discAmount = (discType === '2') ? (subTotal * discFigure / 100) : discFigure;
+    document.querySelector('.discount_amount').value = formatRupiah(discAmount) || '0';
+
+    var afterDiscount = Math.max(0, subTotal - discAmount);
+
+    // Pajak
+    var taxSelect = document.querySelector('.tax_type');
+    var taxOption = taxSelect.options[taxSelect.selectedIndex];
+    var taxType   = taxOption ? taxOption.getAttribute('tax-type') : '';
+    var taxRateVal = taxOption ? parseFloat(taxOption.getAttribute('tax-rate')) || 0 : 0;
+    var taxAmount = (taxType === 'percentage') ? (afterDiscount * taxRateVal / 100) : taxRateVal;
+    document.querySelector('.tax_rate').value = formatRupiah(taxAmount) || '0';
+
+    var grandTotal = afterDiscount + taxAmount;
+    document.querySelector('.fgrand_total').value = grandTotal;
+    document.querySelector('.grand_total').textContent = formatRupiah(grandTotal) || '0';
+  }
+
+  // Bind baris pertama (template awal)
+  container.querySelectorAll('[data-item-row]').forEach(bindRow);
+  updateRemoveButtons();
+
+  // Tambah Item
+  document.getElementById('add-invoice-item').addEventListener('click', function () {
+    var template = container.querySelector('[data-item-row]');
+    var clone = template.cloneNode(true);
+    clone.querySelectorAll('input').forEach(function (inp) {
+      if (inp.classList.contains('ppqty-input')) { inp.value = 1; }
+      else { inp.value = inp.classList.contains('ppsubtotal-display') ? '0' : ''; }
+    });
+    clone.querySelectorAll('select').forEach(function (sel) { sel.selectedIndex = 0; });
+    container.appendChild(clone);
+    bindRow(clone);
+    updateRemoveButtons();
+    if (window.jQuery && jQuery.fn.select2) {
+      jQuery(clone).find('.ppitem-select').select2();
+    }
+  });
+
+  // Diskon & pajak trigger hitung ulang
+  document.querySelector('.discount_type').addEventListener('change', recalcAll);
+  document.querySelector('.discount_figure').addEventListener('input', recalcAll);
+  document.querySelector('.tax_type').addEventListener('change', recalcAll);
+
+  recalcAll();
+})();
+</script>

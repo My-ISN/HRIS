@@ -14,6 +14,8 @@ return [
 	'xin_view_all' => 'Lihat Semua',
 	'xin_hide' => 'Sembunyikan',
 	'xin_delete' => 'Hapus',
+	'xin_active' => 'Aktif',
+	'xin_inactive' => 'Tidak Aktif',
 	'xin_set_up' => 'Atur',
 	'xin_role_enable' => 'Aktifkan Modul',
 	'xin_created_at' => 'Dibuat Pada',

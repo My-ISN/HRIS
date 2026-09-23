@@ -1377,6 +1377,7 @@ $grouped_completed = groupRentalsByClient($rentals_completed, $UsersModel);
     $(document).on('click', '.delete-rental', function(e) {
       e.preventDefault();
       selectedRentalId = $(this).data('id');
+      $('#deleteInvoiceToo').prop('checked', false); // jangan bawa centangan dari aksi hapus sebelumnya
       $('#deleteConfirmationModal').modal('show');
     });
 
@@ -1392,7 +1393,8 @@ $grouped_completed = groupRentalsByClient($rentals_completed, $UsersModel);
     // Handle confirm delete button
     $(document).on('click', '#confirmDeleteButton', function() {
       if (selectedRentalId) {
-        window.location.href = "<?= site_url('erp/rentals/delete/') ?>" + selectedRentalId;
+        const withInvoice = $('#deleteInvoiceToo').is(':checked') ? '?with_invoice=1' : '';
+        window.location.href = "<?= site_url('erp/rentals/delete/') ?>" + selectedRentalId + withInvoice;
       }
     });
 
@@ -1461,6 +1463,16 @@ $grouped_completed = groupRentalsByClient($rentals_completed, $UsersModel);
           <strong>Apakah Anda yakin ingin menghapus data rental ini?</strong>
           <p class="text-muted small mb-0">Data yang sudah dihapus tidak dapat dikembalikan.</p>
         </div>
+        <div class="custom-control custom-checkbox mt-2">
+          <input type="checkbox" class="custom-control-input" id="deleteInvoiceToo">
+          <label class="custom-control-label" for="deleteInvoiceToo">
+            Hapus juga invoice / tagihan terkait rental ini
+          </label>
+        </div>
+        <small class="text-muted d-block mt-1">
+          Kalau tidak dicentang, invoice tetap ada di <em>Invoice Payments</em> walau rentalnya sudah dihapus.
+          Kalau dicentang, semua invoice dan tagihan bulanan untuk rental ini ikut terhapus permanen — termasuk yang sudah lunas.
+        </small>
       </div>
       <div class="modal-footer">
         <button type="button" class="btn btn-secondary" data-dismiss="modal">Batal</button>
@@ -1661,7 +1673,7 @@ $grouped_completed = groupRentalsByClient($rentals_completed, $UsersModel);
                 }
                 if ($total_harga_r <= 7000) {
                     try {
-                        $pRow = $db_rl->table('mas_harga')
+                        $pRow = \App\Libraries\PriceTiers::onlyDaily($db_rl->table('mas_harga'))
                             ->where('nama_harga <=', $lama_sewa_r)
                             ->groupStart()
                                 ->where('nama_harga2 >=', $lama_sewa_r)
@@ -1671,7 +1683,7 @@ $grouped_completed = groupRentalsByClient($rentals_completed, $UsersModel);
                             ->orderBy('nama_harga', 'DESC')
                             ->get(1)->getRow();
                         if (!$pRow || (int)($pRow->harga ?? 0) <= 0) {
-                            $pRow = $db_rl->table('mas_harga')->orderBy('nama_harga', 'DESC')->get(1)->getRow();
+                            $pRow = \App\Libraries\PriceTiers::onlyDaily($db_rl->table('mas_harga'))->orderBy('nama_harga', 'DESC')->get(1)->getRow();
                         }
                         if ($pRow && (int)$pRow->harga > 0) {
                             $total_harga_r = ((int)$pRow->harga * max(1, $lama_sewa_r) * max(1, (int)($r['total_laptop'] ?? 1))) + (int)($r['biaya_kirim'] ?? 0) + 7000;
@@ -1788,17 +1800,6 @@ $grouped_completed = groupRentalsByClient($rentals_completed, $UsersModel);
                     <span class="status-box sb-primary" title="Disetujui"><i class="feather icon-user-check"></i></span>
                   <?php endif; ?>
                   <?php if ($bayar === 'belum'): ?>
-                    <button class="btn-flip-pay"
-                      data-rental-id="<?= $r['rental_id'] ?>"
-                      data-invoice="<?= esc($r['invoice_number'] ?? '') ?>"
-                      data-nama="<?= esc($client_name) ?>"
-                      data-whatsapp="<?= esc($r['whatsapp'] ?? '') ?>"
-                      data-total="<?= $total_harga_r ?>"
-                      data-renter-id="<?= $r['renter_id'] ?? '' ?>"
-                      title="Transfer via Flip"
-                      onclick="openFlipModal(this)">
-                      <i class="feather icon-credit-card" style="font-size:16px;"></i>
-                    </button>
                   <?php endif; ?>
                   <a href="<?= site_url('erp/rentals/detail/' . $r['rental_id']) ?>"
                      class="tbl-action-btn btn-detail" title="Detail">
@@ -1861,7 +1862,7 @@ $grouped_completed = groupRentalsByClient($rentals_completed, $UsersModel);
                   }
                   if ($item_price <= 7000) {
                       try {
-                          $pRowG = $db_rl->table('mas_harga')
+                          $pRowG = \App\Libraries\PriceTiers::onlyDaily($db_rl->table('mas_harga'))
                               ->where('nama_harga <=', $lama_sewa_g)
                               ->groupStart()
                                   ->where('nama_harga2 >=', $lama_sewa_g)
@@ -1871,7 +1872,7 @@ $grouped_completed = groupRentalsByClient($rentals_completed, $UsersModel);
                               ->orderBy('nama_harga', 'DESC')
                               ->get(1)->getRow();
                           if (!$pRowG || (int)($pRowG->harga ?? 0) <= 0) {
-                              $pRowG = $db_rl->table('mas_harga')->orderBy('nama_harga', 'DESC')->get(1)->getRow();
+                              $pRowG = \App\Libraries\PriceTiers::onlyDaily($db_rl->table('mas_harga'))->orderBy('nama_harga', 'DESC')->get(1)->getRow();
                           }
                           if ($pRowG && (int)$pRowG->harga > 0) {
                               $item_price = ((int)$pRowG->harga * max(1, $lama_sewa_g) * max(1, (int)($r_g['total_laptop'] ?? 1))) + (int)($r_g['biaya_kirim'] ?? 0) + 7000;
@@ -2155,17 +2156,6 @@ $grouped_completed = groupRentalsByClient($rentals_completed, $UsersModel);
                             <span class="status-box sb-primary" title="Disetujui"><i class="feather icon-user-check"></i></span>
                           <?php endif; ?>
                           <?php if ($bayar === 'belum'): ?>
-                            <button class="btn-flip-pay"
-                              data-rental-id="<?= $r_g['rental_id'] ?>"
-                              data-invoice="<?= esc($r_g['invoice_number'] ?? '') ?>"
-                              data-nama="<?= esc($client_key) ?>"
-                              data-whatsapp="<?= esc($r_g['whatsapp'] ?? '') ?>"
-                              data-total="<?= $item_price ?>"
-                              data-renter-id="<?= $r_g['renter_id'] ?? '' ?>"
-                              title="Transfer via Flip"
-                              onclick="openFlipModal(this)">
-                              <i class="feather icon-credit-card" style="font-size:16px;"></i>
-                            </button>
                           <?php endif; ?>
                           <a href="<?= site_url('erp/rentals/detail/' . $r_g['rental_id']) ?>"
                              class="tbl-action-btn btn-detail" title="Detail">
@@ -2319,17 +2309,6 @@ $grouped_completed = groupRentalsByClient($rentals_completed, $UsersModel);
                     <span class="status-box sb-success" title="Lunas"><i class="feather icon-check-circle"></i></span>
                   <?php else: ?>
                     <?= ($bayar_x === 'sebagian') ? '<span class="status-box" style="background:#fff7ed;color:#ea580c;border-color:#fed7aa;" title="Sebagian"><i class="feather icon-percent"></i></span>' : '<span class="status-box sb-warning" title="Belum Bayar"><i class="feather icon-clock"></i></span>' ?>
-                    <button class="btn-flip-pay"
-                      data-rental-id="<?= $r['rental_id'] ?>"
-                      data-invoice="<?= esc($r['invoice_number'] ?? '') ?>"
-                      data-nama="<?= esc($cname ?? '') ?>"
-                      data-whatsapp="<?= esc($r['whatsapp'] ?? '') ?>"
-                      data-total="<?= $total_harga_x ?>"
-                      data-renter-id="<?= $r['renter_id'] ?? '' ?>"
-                      title="Transfer via Flip"
-                      onclick="openFlipModal(this)">
-                      <i class="feather icon-credit-card" style="font-size:16px;"></i>
-                    </button>
                   <?php endif; ?>
                   <a href="<?= site_url('erp/rentals/detail/'.$r['rental_id']) ?>"
                      class="tbl-action-btn btn-detail" title="Detail">
@@ -2658,17 +2637,6 @@ $grouped_completed = groupRentalsByClient($rentals_completed, $UsersModel);
                             <?= ($bayar === 'sebagian') ? '<span class="status-box" style="background:#fff7ed;color:#ea580c;border-color:#fed7aa;" title="Sebagian"><i class="feather icon-percent"></i></span>' : '<span class="status-box sb-warning" title="Belum Bayar"><i class="feather icon-clock"></i></span>' ?>
                           <?php endif; ?>
                           <?php if ($bayar === 'belum'): ?>
-                            <button class="btn-flip-pay"
-                              data-rental-id="<?= $r_g['rental_id'] ?>"
-                              data-invoice="<?= esc($r_g['invoice_number'] ?? '') ?>"
-                              data-nama="<?= esc($client_key) ?>"
-                              data-whatsapp="<?= esc($r_g['whatsapp'] ?? '') ?>"
-                              data-total="<?= $item_price ?>"
-                              data-renter-id="<?= $r_g['renter_id'] ?? '' ?>"
-                              title="Transfer via Flip"
-                              onclick="openFlipModal(this)">
-                              <i class="feather icon-credit-card" style="font-size:16px;"></i>
-                            </button>
                           <?php endif; ?>
                           <a href="<?= site_url('erp/rentals/detail/' . $r_g['rental_id']) ?>"
                              class="tbl-action-btn btn-detail" title="Detail">
@@ -2817,17 +2785,6 @@ $grouped_completed = groupRentalsByClient($rentals_completed, $UsersModel);
                   <?php else: ?>
                     <?= ($bayar === 'sebagian') ? '<span class="status-box" style="background:#fff7ed;color:#ea580c;border-color:#fed7aa;" title="Sebagian"><i class="feather icon-percent"></i></span>' : '<span class="status-box sb-warning" title="Belum Bayar"><i class="feather icon-clock"></i></span>' ?>
                     <?php if ($bayar === 'belum'): ?>
-                    <button class="btn-flip-pay"
-                      data-rental-id="<?= $r['rental_id'] ?>"
-                      data-invoice="<?= esc($r['invoice_number'] ?? '') ?>"
-                      data-nama="<?= esc($client_name ?? '') ?>"
-                      data-whatsapp="<?= esc($r['whatsapp'] ?? '') ?>"
-                      data-total="<?= $total_harga_m ?>"
-                      data-renter-id="<?= $r['renter_id'] ?? '' ?>"
-                      title="Transfer via Flip"
-                      onclick="openFlipModal(this)">
-                      <i class="feather icon-credit-card" style="font-size:16px;"></i>
-                    </button>
                     <?php endif; ?>
                   <?php endif; ?>
                   <?php if ($approve === 'approved' || $approve === 'disetujui'): ?>
@@ -3170,17 +3127,6 @@ $grouped_completed = groupRentalsByClient($rentals_completed, $UsersModel);
                             <span class="status-box sb-primary" title="Disetujui"><i class="feather icon-user-check"></i></span>
                           <?php endif; ?>
                           <?php if ($bayar === 'belum'): ?>
-                            <button class="btn-flip-pay"
-                              data-rental-id="<?= $r_g['rental_id'] ?>"
-                              data-invoice="<?= esc($r_g['invoice_number'] ?? '') ?>"
-                              data-nama="<?= esc($client_key) ?>"
-                              data-whatsapp="<?= esc($r_g['whatsapp'] ?? '') ?>"
-                              data-total="<?= $item_price ?>"
-                              data-renter-id="<?= $r_g['renter_id'] ?? '' ?>"
-                              title="Transfer via Flip"
-                              onclick="openFlipModal(this)">
-                              <i class="feather icon-credit-card" style="font-size:16px;"></i>
-                            </button>
                           <?php endif; ?>
                           <a href="<?= site_url('erp/rentals/detail/' . $r_g['rental_id']) ?>"
                              class="tbl-action-btn btn-detail" title="Detail">
@@ -3346,30 +3292,8 @@ $grouped_completed = groupRentalsByClient($rentals_completed, $UsersModel);
                     <span class="status-box sb-success" title="Lunas"><i class="feather icon-check-circle"></i></span>
                   <?php elseif ($bayar === 'sebagian'): ?>
                     <span class="status-box" style="background:#fff7ed;color:#ea580c;border-color:#fed7aa;" title="Sebagian"><i class="feather icon-percent"></i></span>
-                    <button class="btn-flip-pay"
-                      data-rental-id="<?= $r['rental_id'] ?>"
-                      data-invoice="<?= esc($r['invoice_number'] ?? '') ?>"
-                      data-nama="<?= esc($client_name ?? '') ?>"
-                      data-whatsapp="<?= esc($r['whatsapp'] ?? '') ?>"
-                      data-total="<?= $total_harga_c ?>"
-                      data-renter-id="<?= $r['renter_id'] ?? '' ?>"
-                      title="Transfer via Flip"
-                      onclick="openFlipModal(this)">
-                      <i class="feather icon-credit-card" style="font-size:16px;"></i>
-                    </button>
                   <?php else: ?>
                     <span class="status-box sb-warning" title="Belum Bayar"><i class="feather icon-clock"></i></span>
-                    <button class="btn-flip-pay"
-                      data-rental-id="<?= $r['rental_id'] ?>"
-                      data-invoice="<?= esc($r['invoice_number'] ?? '') ?>"
-                      data-nama="<?= esc($client_name ?? '') ?>"
-                      data-whatsapp="<?= esc($r['whatsapp'] ?? '') ?>"
-                      data-total="<?= $total_harga_c ?>"
-                      data-renter-id="<?= $r['renter_id'] ?? '' ?>"
-                      title="Transfer via Flip"
-                      onclick="openFlipModal(this)">
-                      <i class="feather icon-credit-card" style="font-size:16px;"></i>
-                    </button>
                   <?php endif; ?>
                   <?php if ($approve === 'approved'): ?>
                     <span class="status-box sb-primary" title="Disetujui"><i class="feather icon-user-check"></i></span>
@@ -3740,17 +3664,6 @@ $grouped_completed = groupRentalsByClient($rentals_completed, $UsersModel);
                             <span class="status-box sb-primary" title="Disetujui"><i class="feather icon-user-check"></i></span>
                           <?php endif; ?>
                           <?php if ($bayar === 'belum'): ?>
-                            <button class="btn-flip-pay"
-                              data-rental-id="<?= $r_g['rental_id'] ?>"
-                              data-invoice="<?= esc($r_g['invoice_number'] ?? '') ?>"
-                              data-nama="<?= esc($client_key) ?>"
-                              data-whatsapp="<?= esc($r_g['whatsapp'] ?? '') ?>"
-                              data-total="<?= $item_price ?>"
-                              data-renter-id="<?= $r_g['renter_id'] ?? '' ?>"
-                              title="Transfer via Flip"
-                              onclick="openFlipModal(this)">
-                              <i class="feather icon-credit-card" style="font-size:16px;"></i>
-                            </button>
                           <?php endif; ?>
                         </div>
                         <div class="d-flex align-items-center" style="gap:4px;">

@@ -128,4 +128,168 @@ class RentalCron extends BaseController
         $debt = new \App\Controllers\Erp\Debt();
         return $debt->broadcastH1Reminders();
     }
+
+    /**
+     * URL: domain.com/erp/rentalcron/issue_monthly_billings
+     * Task: terbitkan tagihan bulanan sewa multi-bulan. Tanggal & jam terbit diatur di menu "Pengaturan Tagihan".
+     * Jadwalkan cron tiap 15 menit (crontab: setiap menit ke-15 dari jam): tagihan terbit pada tanggal & jam yang diatur (pemanggilan
+     * pertama setelah jam tsb), tanggal yang terlewat langsung dikejar. Tagihan yang diterbitkan akan:
+     *   1) dibuatkan link bayar Flip, 2) dikirim via WhatsApp, 3) dikirim push notif ke aplikasi.
+     * Aman dipanggil berulang: tagihan yang sudah terbit tidak diproses lagi.
+     *
+     * MODE UJI (wajib login sebagai company/super_user, supaya tidak bisa dipanggil sembarang orang):
+     *   ?date=2026-10-01   -> anggap "hari ini" = tanggal tsb (uji penerbitan tanpa menunggu; gerbang jam dilewati)
+     *   ?rental_id=123     -> hanya proses satu rental
+     *   ?no_wa=1           -> jangan kirim WhatsApp / push ke penyewa
+     * Contoh: /erp/rentalcron/issue_monthly_billings?date=2026-10-01&rental_id=123&no_wa=1
+     */
+    public function issue_monthly_billings()
+    {
+        date_default_timezone_set('Asia/Jakarta');
+
+        $req      = \Config\Services::request();
+        $today    = date('Y-m-d');
+        $rentalId = null;
+        $notify   = true;
+        $testMode = false;
+
+        $nowTime = date('H:i');
+        $qDate   = trim((string) $req->getGet('date'));
+        $qRental = (int) $req->getGet('rental_id');
+        $qNoWa   = (string) $req->getGet('no_wa') === '1';
+
+        if ($qDate !== '' || $qRental > 0 || $qNoWa) {
+            $usession = \Config\Services::session()->get('sup_username');
+            $user     = !empty($usession['sup_user_id']) ? (new UsersModel())->find($usession['sup_user_id']) : null;
+            if (!$user || !in_array($user['user_type'] ?? '', ['company', 'super_user'], true)) {
+                echo "Mode uji hanya untuk admin. Silakan login dulu.";
+                return;
+            }
+            $testMode = true;
+
+            if ($qDate !== '') {
+                $p = explode('-', $qDate);
+                if (count($p) !== 3 || !checkdate((int) $p[1], (int) $p[2], (int) $p[0])) {
+                    echo "Format date harus YYYY-MM-DD, contoh 2026-10-01.";
+                    return;
+                }
+                $today   = sprintf('%04d-%02d-%02d', $p[0], $p[1], $p[2]);
+                $nowTime = '23:59'; // tanggal simulasi: lewati gerbang jam
+            }
+            if ($qRental > 0) {
+                $rentalId = $qRental;
+            }
+            if ($qNoWa) {
+                $notify = false;
+            }
+        }
+
+        $model   = new \App\Models\RentalBillingModel();
+        $service = new \App\Libraries\RentalBillingService();
+
+        $cfg = \App\Libraries\RentalBillingConfig::get();
+        echo "<h3>Tagihan Bulanan Sewa</h3>";
+        echo "<p>Jadwal terbit: tanggal <b>{$cfg['billing_day']}</b> pukul <b>{$cfg['billing_time']}</b> WIB (sekarang $today $nowTime).</p>";
+        if ($testMode) {
+            echo "<p><b>MODE UJI</b> — tanggal dianggap <b>$today</b>"
+                . ($rentalId ? ", hanya rental #$rentalId" : '')
+                . ($notify ? '' : ', tanpa kirim WA/push') . ".</p>";
+        }
+
+        $rows = $model->getDueToIssue($today, $rentalId, $nowTime);
+        if (empty($rows)) {
+            echo "Tidak ada tagihan yang perlu diterbitkan saat ini.\n";
+            return;
+        }
+
+        echo "Memproses " . count($rows) . " tagihan...<br><br>";
+
+        $issued = 0;
+        foreach ($rows as $row) {
+            // $row berisi kolom tagihan (b.*) + data rental (renter_id, invoice_number, whatsapp, nama_*)
+            $res   = $service->issue($row, $row, $notify);
+            $label = '#' . ($row['invoice_number'] ?? $row['rental_id']) . ' bulan ke ' . $row['period_no'] . '/' . $row['period_total'];
+            if (!empty($res['ok'])) {
+                $issued++;
+                $wa = !$notify ? 'WA dilewati (mode uji)' : ($res['wa_sent'] ? 'WA terkirim' : 'WA tidak terkirim');
+                echo "✅ $label — $wa" . ($res['payment_url'] ? '' : ' (link Flip gagal)') . "<br>";
+            } else {
+                echo "⚠️ $label — " . esc($res['message'] ?? 'gagal') . "<br>";
+            }
+        }
+
+        echo "<br><b>Selesai.</b> Tagihan terbit: $issued\n";
+    }
+
+    /**
+     * URL: domain.com/erp/rentalcron/send_review_requests
+     * Task: kirim link kuesioner via WhatsApp ke penyewa yang laptopnya sudah dikembalikan, lalu kirim
+     * SATU pengingat bila belum diisi setelah N hari (diatur di menu Kelola Pertanyaan).
+     * Jadwalkan tiap 15–60 menit. Aman dipanggil berulang.
+     * Hanya rental yang dikembalikan SETELAH cron ini pertama kali berjalan yang dikirimi (tidak membanjiri data lama).
+     */
+    public function send_review_requests()
+    {
+        date_default_timezone_set('Asia/Jakarta');
+        \App\Libraries\ReviewSetup::ensure();
+
+        echo "<h3>Kuesioner Pelanggan</h3>";
+        if (\App\Libraries\ReviewSetup::get('auto_send') !== '1') {
+            echo "Pengiriman otomatis dinonaktifkan (menu Kelola Pertanyaan).\n";
+            return;
+        }
+
+        $liveSince = \App\Libraries\ReviewSetup::get('live_since');
+        if ($liveSince === '') {
+            $liveSince = date('Y-m-d H:i:s');
+            \App\Libraries\ReviewSetup::set('live_since', $liveSince);
+            echo "Cron pertama: pengiriman dimulai untuk rental yang dikembalikan setelah <b>$liveSince</b>.<br>";
+        }
+
+        $db  = \Config\Database::connect();
+        $svc = new \App\Libraries\ReviewRequestService();
+
+        // 1. Rental yang baru dikembalikan & belum punya permintaan / review
+        $rows = $db->table('ci_rentals r')
+            ->select('r.*')
+            ->join('ci_rental_review_requests q', 'q.rental_id = r.rental_id', 'left')
+            ->join('rental_reviews rv', 'rv.rental_id = r.rental_id', 'left')
+            ->whereIn('r.status', \App\Libraries\ReviewSetup::RETURNED_STATUSES)
+            ->where('r.updated_at >=', $liveSince)
+            ->where('q.request_id IS NULL', null, false)
+            ->where('rv.id IS NULL', null, false)
+            ->orderBy('r.rental_id', 'ASC')->limit(50)
+            ->get()->getResultArray();
+
+        $sent = 0;
+        foreach ($rows as $rental) {
+            $req = $svc->ensureRequest((int) $rental['rental_id']);
+            $ok  = $svc->send($req, $rental, false);
+            echo ($ok ? '✅' : '⚠️') . ' #' . esc($rental['invoice_number']) . ($ok ? ' link terkirim' : ' WA gagal / nomor kosong (link tetap dibuat)') . '<br>';
+            $sent += $ok ? 1 : 0;
+        }
+
+        // 2. Pengingat (sekali) untuk yang belum mengisi
+        $days = max(1, (int) \App\Libraries\ReviewSetup::get('reminder_days', '2'));
+        $due  = $db->table('ci_rental_review_requests q')
+            ->select('q.*')
+            ->where('q.sent_at IS NOT NULL', null, false)
+            ->where('q.reminder_at IS NULL', null, false)
+            ->where('q.review_id IS NULL', null, false)
+            ->where('q.sent_at <=', date('Y-m-d H:i:s', strtotime("-$days days")))
+            ->limit(50)->get()->getResultArray();
+
+        $reminded = 0;
+        foreach ($due as $req) {
+            $rental = (new \App\Models\RentalModel())->find($req['rental_id']);
+            if (!$rental || $db->table('rental_reviews')->where('rental_id', $req['rental_id'])->countAllResults() > 0) {
+                continue;
+            }
+            $ok = $svc->send($req, $rental, true);
+            echo ($ok ? '🔔' : '⚠️') . ' pengingat #' . esc($rental['invoice_number']) . '<br>';
+            $reminded += $ok ? 1 : 0;
+        }
+
+        echo "<br><b>Selesai.</b> Link terkirim: $sent, pengingat: $reminded\n";
+    }
 }

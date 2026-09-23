@@ -14,6 +14,10 @@ $xin_system = erp_company_settings();
 $currency = $xin_system['default_currency_symbol'] ?? 'Rp';
 ?>
 
+<div style="background:red;color:white;font-size:20px;font-weight:bold;padding:15px;text-align:center;">
+  DEBUG MARKER v3 — kalau kamu lihat kotak merah ini, berarti file create_offer.php YANG BARU sudah jalan.
+</div>
+
 <div class="row">
   <div class="col-md-12">
     <div class="card border-0 shadow-sm" style="border-radius: 12px;">
@@ -41,25 +45,24 @@ $currency = $xin_system['default_currency_symbol'] ?? 'Rp';
         <?php endif; ?>
 
         <div class="row mb-4">
-          <!-- Pelanggan Dropdown -->
-          <div class="col-md-4">
+          <!-- Pelanggan (manual) -->
+          <div class="col-md-3">
             <div class="form-group">
-              <label class="form-label" style="font-weight: 500;">Pilih Pelanggan <span class="text-danger">*</span></label>
-              <select class="form-control select-customer" name="customer_id" data-plugin="select_hrm" data-placeholder="Cari Pelanggan...">
-                <option value=""></option>
-                <?php foreach($clients as $client): ?>
-                  <option value="<?= $client['user_id']; ?>" 
-                    <?php if(isset($prefill) && $prefill['customer_id'] == $client['user_id']) echo 'selected'; ?>>
-                    <?= $client['first_name'] . ' ' . $client['last_name']; ?> 
-                    <?= !empty($client['company_name']) ? ' (' . $client['company_name'] . ')' : ''; ?>
-                  </option>
-                <?php endforeach; ?>
-              </select>
+              <label class="form-label" style="font-weight: 500;">Nama Pelanggan <span class="text-danger">*</span></label>
+              <input type="text" class="form-control" name="customer_name_manual" placeholder="Nama pelanggan" required
+                value="<?= isset($prefill['customer_name_manual']) ? esc($prefill['customer_name_manual']) : ''; ?>">
+            </div>
+          </div>
+          <div class="col-md-3">
+            <div class="form-group">
+              <label class="form-label" style="font-weight: 500;">Nama Perusahaan</label>
+              <input type="text" class="form-control" name="customer_company" placeholder="Nama perusahaan (opsional)"
+                value="<?= isset($prefill['customer_company']) ? esc($prefill['customer_company']) : ''; ?>">
             </div>
           </div>
 
           <!-- Nomor Penawaran -->
-          <div class="col-md-4">
+          <div class="col-md-2">
             <div class="form-group">
               <label class="form-label" style="font-weight: 500;">Nomor Penawaran</label>
               <div class="input-group input-group-merge">
@@ -117,10 +120,8 @@ $currency = $xin_system['default_currency_symbol'] ?? 'Rp';
           <!-- Prefilled Items for Duplication or Revision -->
           <?php if (!empty($prefill_items)): ?>
             <?php 
-            $LaptoppriceModel = new \App\Models\LaptoppriceModel();
-            $ProductsssModel = new \App\Models\ProductsssModel();
-            $rental_prices = $LaptoppriceModel->orderBy('nama_group', 'ASC')->findAll();
-            $stock_products = $ProductsssModel->where('company_id', $company_id)->orderBy('product_name', 'ASC')->findAll();
+            $LaptopModel = new \App\Models\LaptopModel();
+            $laptop_products = $LaptopModel->getLaptopWithPrice();
             
             foreach ($prefill_items as $item_idx => $item): 
             ?>
@@ -129,30 +130,21 @@ $currency = $xin_system['default_currency_symbol'] ?? 'Rp';
                   <label>Pilih Produk / Jasa</label><br>
                   <select class="form-control item_name" name="item_name[]" data-plugin="select_hrms" data-placeholder="Pilih item...">
                     <option value=""></option>
-                    
-                    <optgroup label="Sewa & Jasa (Master Harga)">
-                      <?php foreach ($rental_prices as $rp): 
-                        $val = 'harga_' . $rp['id'];
-                        $selected = ($item['item_id'] == $val || $item['item_id'] == $rp['nama_harga']) ? 'selected' : '';
-                      ?>
-                        <option value="<?= $val; ?>" item-price="<?= $rp['harga']; ?>" <?= $selected; ?>>
-                          Sewa <?= $rp['nama_group']; ?> - <?= $rp['nama_harga']; ?> Hari (Rp <?= number_format($rp['harga'], 0, ',', '.'); ?>)
-                        </option>
-                      <?php endforeach; ?>
-                    </optgroup>
+                    <option value="__custom__">— Custom / Isi Manual —</option>
 
-                    <optgroup label="Produk / Inventaris">
-                      <?php foreach ($stock_products as $sp): 
-                        $price = $sp['retail_price'] > 0 ? $sp['retail_price'] : $sp['purchase_price'];
-                        $val = 'product_' . $sp['product_id'];
-                        $selected = ($item['item_id'] == $val || $item['item_id'] == $sp['product_id']) ? 'selected' : '';
+                    <optgroup label="Produk / Laptop">
+                      <?php foreach ($laptop_products as $lp): 
+                        $val = 'laptop_' . $lp['id'];
+                        $price = $lp['harga'] ?? 0;
+                        $selected = ($item['item_id'] == $val) ? 'selected' : '';
                       ?>
                         <option value="<?= $val; ?>" item-price="<?= $price; ?>" <?= $selected; ?>>
-                          <?= $sp['product_name']; ?> (Rp <?= number_format($price, 0, ',', '.'); ?>)
+                          <?= esc($lp['nama_laptop']); ?> (<?= esc($lp['kode_laptop']); ?>)
                         </option>
                       <?php endforeach; ?>
                     </optgroup>
                   </select>
+                  <input type="text" class="form-control custom-item-name mt-1" placeholder="Ketik nama item manual..." style="display:none;">
                 </div>
                 <div class="form-group mb-1 col-sm-12 col-md-2">
                   <label>Qty</label><br>
@@ -160,11 +152,11 @@ $currency = $xin_system['default_currency_symbol'] ?? 'Rp';
                 </div>
                 <div class="form-group mb-1 col-sm-12 col-md-2">
                   <label>Harga Satuan</label><br>
-                  <input class="form-control unit_price" type="number" step="any" min="0" name="unit_price[]" value="<?= $item['item_unit_price']; ?>" />
+                  <input class="form-control unit_price" type="text" inputmode="numeric" name="unit_price[]" value="<?= number_format((float)$item['item_unit_price'], 0, ',', '.'); ?>" />
                 </div>
                 <div class="form-group mb-1 col-sm-12 col-md-2">
                   <label>Subtotal</label><br>
-                  <input type="text" class="form-control sub-total-item" readonly="readonly" name="sub_total_item[]" value="<?= $item['item_sub_total']; ?>" />
+                  <input type="text" class="form-control sub-total-item" readonly="readonly" name="sub_total_item[]" value="<?= number_format((float)$item['item_sub_total'], 0, ',', '.'); ?>" />
                 </div>
                 <div class="form-group col-sm-12 col-md-1 text-xs-center mt-4">
                   <button type="button" class="btn btn-outline-danger btn-sm remove-invoice-item"><i class="fa fa-trash"></i></button>
@@ -216,8 +208,8 @@ $currency = $xin_system['default_currency_symbol'] ?? 'Rp';
                           </select>
                         </div>
                         <div class="col-6 pl-1">
-                          <input type="number" step="any" min="0" name="discount_figure" class="form-control form-control-sm text-right discount_figure" 
-                            value="<?= isset($prefill) ? floatval($prefill['discount_figure']) : '0'; ?>">
+                          <input type="text" inputmode="numeric" name="discount_figure" class="form-control form-control-sm text-right discount_figure" 
+                            value="<?= isset($prefill) ? number_format(floatval($prefill['discount_figure']), 0, ',', '.') : '0'; ?>">
                         </div>
                       </div>
                     </td>
@@ -274,7 +266,7 @@ $currency = $xin_system['default_currency_symbol'] ?? 'Rp';
   </div>
 </div>
 
-<script src="<?= base_url('module_scripts/create_offer.js'); ?>" type="text/javascript"></script>
+<script src="<?= base_url('module_scripts/create_offer.js') . '?v=' . time(); ?>" type="text/javascript"></script>
 <script type="text/javascript">
 var main_url = "<?= site_url('erp/'); ?>";
 
@@ -304,6 +296,20 @@ $(document).ready(function(){
     jQuery.get(main_url + "offers/get_items", function(data, status){
       $('#item-list-container').append(data).fadeIn(500);
     });
+  });
+
+  // ─── Opsi "Custom / Isi Manual" di dropdown Produk ───
+  // Pakai event delegation di container biar otomatis jalan juga buat baris yang ditambah nanti
+  $('#item-list-container').on('change', '.item_name', function () {
+    var $select = $(this);
+    var $customInput = $select.siblings('.custom-item-name');
+    if ($select.val() === '__custom__') {
+      $customInput.show().attr('name', 'item_name[]');
+      $select.removeAttr('name');
+    } else {
+      $customInput.hide().removeAttr('name').val('');
+      $select.attr('name', 'item_name[]');
+    }
   });
 });
 </script>

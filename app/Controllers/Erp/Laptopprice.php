@@ -84,15 +84,27 @@ class Laptopprice extends BaseController
 		}
 
 		// FIX: Changed 'price_id' to 'id' to stop the Ajax Error
+        \App\Libraries\PriceTiers::ensureColumn();
+        \App\Libraries\PriceTiers::repairKeys(); // id 0/kembar & kode_harga kembar diperbaiki otomatis (dengan cadangan)
         $get_data = $LaptopPriceModel->orderBy('id', 'ASC')->findAll();
         $data = array();
 
         foreach ($get_data as $r) {
+            // Tombol edit TIDAK lagi memuat dialog lewat AJAX (sering gagal/tidak muncul); data dikirim lewat atribut data-*
+            // dan form edit statis di halaman (lihat key_laptop_prices.php).
+            $jenis_r  = \App\Libraries\PriceTiers::normalize($r['jenis_harga'] ?? 'semua');
+            $satuan_r = \App\Libraries\PriceTiers::normalizeSatuan($r['satuan'] ?? 'hari');
             $edit = (in_array('warehouse3', staff_role_resource()) || $user_info['user_type'] == 'company') ?
                 '<span data-toggle="tooltip" title="' . lang('Main.xin_edit') . '">
-                    <button type="button" class="btn icon-btn btn-sm btn-light-primary waves-effect waves-light"
-                        data-toggle="modal" data-target=".edit-modal-data"
-                        data-field_id="' . uencode($r['id']) . '">
+                    <button type="button" class="btn icon-btn btn-sm btn-light-primary waves-effect waves-light btn-edit-price"
+                        data-id="' . (int) $r['id'] . '"
+                        data-kode="' . esc($r['kode_harga'] ?? '', 'attr') . '"
+                        data-group="' . esc($r['nama_group'] ?? '', 'attr') . '"
+                        data-min="' . (int) $r['nama_harga'] . '"
+                        data-max="' . (($r['nama_harga2'] === null || $r['nama_harga2'] === '') ? '' : (int) $r['nama_harga2']) . '"
+                        data-harga="' . (int) $r['harga'] . '"
+                        data-jenis="' . $jenis_r . '"
+                        data-satuan="' . $satuan_r . '">
                         <i class="feather icon-edit"></i>
                     </button>
                 </span>' : '';
@@ -107,18 +119,24 @@ class Laptopprice extends BaseController
             $buttons = $edit . $delete;
 
             $kode_harga   = $r['kode_harga'];
-            $nama_group   = '<span class="badge badge-light-primary">' . esc($r['nama_group'] ?? 'Default') . '</span>';
+            $jenis_r      = \App\Libraries\PriceTiers::normalize($r['jenis_harga'] ?? 'semua');
+            $jenis_badge  = ['semua' => '<span class="badge badge-light-secondary ml-1">Semua</span>',
+                             'pribadi' => '<span class="badge badge-light-info ml-1"><i class="feather icon-user"></i> Pribadi</span>',
+                             'perusahaan' => '<span class="badge badge-light-warning ml-1"><i class="feather icon-briefcase"></i> Perusahaan</span>'][$jenis_r];
+            $nama_group   = '<span class="badge badge-light-primary">' . esc($r['nama_group'] ?? 'Default') . '</span>' . $jenis_badge;
 
             // --- 1. MIN QTY Sorting Fix ---
             $raw_min = (int)$r['nama_harga'];
-            $pad_min = '<span style="display:none;">' . str_pad($raw_min, 10, '0', STR_PAD_LEFT) . '</span>';
-            $min_qty_text = ($r['nama_harga2'] === null || $r['nama_harga2'] == '') ? $r['nama_harga'] . '+' : $r['nama_harga'];
+            $unit_lbl = ($satuan_r === 'bulan') ? ' bln' : '';                // tarif bulanan diberi keterangan "bln"
+            $sort_min = ($satuan_r === 'bulan') ? $raw_min * 30 : $raw_min;   // urutan: bulan disetarakan hari (x30)
+            $pad_min = '<span style="display:none;">' . str_pad($sort_min, 10, '0', STR_PAD_LEFT) . '</span>';
+            $min_qty_text = (($r['nama_harga2'] === null || $r['nama_harga2'] == '') ? $r['nama_harga'] . '+' : $r['nama_harga']) . $unit_lbl;
             $min_qty_display = $pad_min . $min_qty_text; // Inject hidden span
 
             // --- 2. MAX QTY Sorting Fix ---
             $raw_max = (int)($r['nama_harga2'] ?? 999999999); // If null, give it a huge number so it sorts at the bottom
             $pad_max = '<span style="display:none;">' . str_pad($raw_max, 10, '0', STR_PAD_LEFT) . '</span>';
-            $max_qty_text = $r['nama_harga2'] ?? "-";
+            $max_qty_text = (isset($r['nama_harga2']) && $r['nama_harga2'] !== '') ? $r['nama_harga2'] . $unit_lbl : "-";
 
             $max_qty_html = '<div class="d-inline-block align-middle">
             <div class="d-inline-block">
@@ -137,7 +155,7 @@ class Laptopprice extends BaseController
             // --- 3. PRICE Sorting Fix ---
             $raw_price = (int)$r['harga'];
             $pad_price = '<span style="display:none;">' . str_pad($raw_price, 15, '0', STR_PAD_LEFT) . '</span>';
-            $price_text = 'Rp ' . number_format($raw_price, 0, ',', '.');
+            $price_text = 'Rp ' . number_format($raw_price, 0, ',', '.') . ' <small class="text-muted">/' . ($satuan_r === 'bulan' ? 'bulan' : 'hari') . '</small>';
 
             $price_html = '<div class="d-inline-block align-middle">
                 <div class="d-inline-block">
@@ -165,6 +183,34 @@ class Laptopprice extends BaseController
 		exit();
 	}
 
+	/** Pastikan kolom mas_harga.jenis_harga ada (coba buat otomatis). */
+	private function jenisHargaReady(): bool
+	{
+		\App\Libraries\PriceTiers::ensureColumn();
+		\App\Libraries\PriceTiers::ensureWideColumns(); // harga s/d jutaan & nama group panjang
+		return \Config\Database::connect()->fieldExists('jenis_harga', 'mas_harga');
+	}
+
+	/** Pesan error yang menyebut penyebab sebenarnya (error validasi model / error database). */
+	private function dbFailMessage($model): string
+	{
+		$errs = method_exists($model, 'errors') ? $model->errors() : [];
+		if (!empty($errs)) {
+			return 'Gagal menyimpan: ' . implode('; ', $errs);
+		}
+		$dbErr = \Config\Database::connect()->error();
+		if (!empty($dbErr['message'])) {
+			return 'Gagal menyimpan (database): ' . $dbErr['message'];
+		}
+		return lang('Main.xin_error_msg');
+	}
+
+	private function jenisHargaMissingMsg(): string
+	{
+		return "Kolom 'jenis_harga' belum ada di tabel mas_harga dan gagal dibuat otomatis (user database tidak punya hak ALTER). "
+			. "Jalankan di phpMyAdmin: ALTER TABLE mas_harga ADD COLUMN jenis_harga VARCHAR(20) NOT NULL DEFAULT 'semua';";
+	}
+
 	// add price
     public function add_price()
     {
@@ -190,12 +236,16 @@ class Laptopprice extends BaseController
                 'rules'  => 'permit_empty|integer',
                 'errors' => ['integer' => lang('Main.xin_error_numeric_text') . " (Periode Akhir)"]
             ],
-            'harga' => [
-                'rules'  => 'required|integer',
-                'errors' => ['required' => lang('Main.xin_error_field_text'), 'integer' => lang('Main.xin_error_numeric_text') . " (Harga)"]
-            ]
         ];
-        
+
+        // Harga boleh diketik berformat rupiah (1.000.000): titik/koma dibuang lalu divalidasi manual
+        $harga_add = \App\Libraries\PriceTiers::parseRupiah($this->request->getPost('harga'));
+        if ($harga_add <= 0) {
+            $Return['error'] = 'Harga (nilai rupiah) wajib diisi dan lebih dari 0.';
+            echo json_encode($Return);
+            exit;
+        }
+
         if (!$this->validate($rules)) {
             $ruleErrors = [
                 'nama_harga' => $validation->getError('nama_harga'),
@@ -213,19 +263,16 @@ class Laptopprice extends BaseController
        		// Grab the new input names
             $nama_harga = (int) $this->request->getPost('nama_harga');
             $nama_harga2 = $this->request->getPost('nama_harga2') !== null && $this->request->getPost('nama_harga2') !== '' ? (int) $this->request->getPost('nama_harga2') : null;
-            $harga = (int) $this->request->getPost('harga');
+            $harga = $harga_add;
+            $jenis_harga = \App\Libraries\PriceTiers::normalize($this->request->getPost('jenis_harga'));
+            $satuan      = \App\Libraries\PriceTiers::normalizeSatuan($this->request->getPost('satuan'));
+            \App\Libraries\PriceTiers::ensureColumn();
 
             $LaptopPriceModel = new LaptoppriceModel();
             
-            // --- KODE HARGA LOGIC (Always Auto-Generate) ---
-            $lastRecord = $LaptopPriceModel->orderBy('id', 'DESC')->first();
-            if ($lastRecord && !empty($lastRecord['kode_harga'])) {
-                $lastNumber = (int) substr($lastRecord['kode_harga'], 3);
-                $newNumber = $lastNumber + 1;
-                $newKode = 'HRG' . str_pad($newNumber, 3, '0', STR_PAD_LEFT);
-            } else {
-                $newKode = 'HRG001'; 
-            }
+            // --- KODE HARGA LOGIC (Always Auto-Generate) --- pakai nomor terbesar yang ada (tidak bergantung urutan id)
+            $maxRow  = \Config\Database::connect()->query("SELECT MAX(CAST(SUBSTRING(kode_harga, 4) AS UNSIGNED)) AS m FROM mas_harga")->getRowArray();
+            $newKode = 'HRG' . str_pad((string) (((int) ($maxRow['m'] ?? 0)) + 1), 3, '0', STR_PAD_LEFT);
 
             $nama_group = trim($this->request->getPost('nama_group'));
             // Map data directly to DB columns
@@ -234,15 +281,27 @@ class Laptopprice extends BaseController
                 'nama_group'  => $nama_group,
                 'nama_harga'  => $nama_harga,
                 'nama_harga2' => $nama_harga2,
-                'harga'       => $harga
+                'harga'       => $harga,
             ];
-            
+
+            // Kolom jenis_harga harus ada (dibuat otomatis; bila gagal beri pesan yang jelas)
+            if (!$this->jenisHargaReady()) {
+                $Return['error'] = $this->jenisHargaMissingMsg();
+                echo json_encode($Return);
+                exit;
+            }
+
             $result = $LaptopPriceModel->insert($data);
             $Return['csrf_hash'] = csrf_hash();
             if ($result == TRUE) {
+                // Simpan jenis harga langsung lewat query (tidak tergantung allowedFields di model)
+                $newId = $LaptopPriceModel->getInsertID();
+                if ($newId) {
+                    \Config\Database::connect()->table('mas_harga')->where('id', $newId)->update(['jenis_harga' => $jenis_harga, 'satuan' => $satuan]);
+                }
                 $Return['result'] = lang('Success.ci_laptop_price_added_msg');
             } else {
-                $Return['error'] = lang('Main.xin_error_msg');
+                $Return['error'] = $this->dbFailMessage($LaptopPriceModel);
             }
             echo json_encode($Return);
             exit;
@@ -267,8 +326,13 @@ class Laptopprice extends BaseController
         // 1) Ambil dan decode ID dari hidden input
         $id_enc = $request->getPost('price_id');
         $id     = is_numeric($id_enc) ? (int)$id_enc : udecode($id_enc);
-        if (!$id || !is_numeric($id) || !$LaptopPriceModel->find($id)) {
-            $Return['error'] = lang('Main.xin_error_msg');
+        if (!$id || !is_numeric($id)) {
+            $Return['error'] = 'ID harga tidak valid (price_id kosong / 0). Muat ulang halaman (tabel harga diperbaiki otomatis saat daftar dimuat) lalu coba lagi.';
+            echo json_encode($Return);
+            exit;
+        }
+        if (!$LaptopPriceModel->find($id)) {
+            $Return['error'] = 'Data harga dengan id=' . (int) $id . ' tidak ditemukan.';
             echo json_encode($Return);
             exit;
         }
@@ -276,11 +340,17 @@ class Laptopprice extends BaseController
         // 2) Definisikan aturan validasi
         $rules = [
             'nama_harga'  => 'required|integer',
-            'nama_harga2' => 'permit_empty|integer',
-            'harga'       => 'required|integer'
+            'nama_harga2' => 'permit_empty|integer'
         ];
+        // Harga boleh berformat rupiah (1.000.000)
+        $harga_upd = \App\Libraries\PriceTiers::parseRupiah($request->getPost('harga'));
+        if ($harga_upd <= 0) {
+            $Return['error'] = 'Harga (nilai rupiah) wajib diisi dan lebih dari 0.';
+            echo json_encode($Return);
+            exit;
+        }
         if (!$this->validate($rules)) {
-            foreach (['nama_harga','nama_harga2','harga'] as $field) {
+            foreach (['nama_harga','nama_harga2'] as $field) {
                 if ($validation->getError($field)) {
                     $Return['error'] = $validation->getError($field);
                     echo json_encode($Return);
@@ -294,14 +364,25 @@ class Laptopprice extends BaseController
             'nama_group'  => trim($request->getPost('nama_group') ?? 'Default'),
             'nama_harga'  => (int) $request->getPost('nama_harga'),
             'nama_harga2' => $request->getPost('nama_harga2') !== '' ? (int) $request->getPost('nama_harga2') : null,
-            'harga'       => (int) $request->getPost('harga'),
+            'harga'       => $harga_upd,
         ];
+        $jenis_harga = \App\Libraries\PriceTiers::normalize($request->getPost('jenis_harga'));
+        $satuan      = \App\Libraries\PriceTiers::normalizeSatuan($request->getPost('satuan'));
+
+        // Kolom jenis_harga harus ada (dibuat otomatis; bila gagal beri pesan yang jelas)
+        if (!$this->jenisHargaReady()) {
+            $Return['error'] = $this->jenisHargaMissingMsg();
+            echo json_encode($Return);
+            exit;
+        }
 
         // 4) Jalankan update
         if ($LaptopPriceModel->update($id, $data)) {
+            // Simpan jenis harga langsung lewat query (tidak tergantung allowedFields di model)
+            \Config\Database::connect()->table('mas_harga')->where('id', $id)->update(['jenis_harga' => $jenis_harga, 'satuan' => $satuan]);
             $Return['result'] = lang('Success.ci_laptop_price_updated_msg');
         } else {
-            $Return['error']  = lang('Main.xin_error_msg');
+            $Return['error']  = $this->dbFailMessage($LaptopPriceModel);
         }
 
         // 5) Kirim kembali response JSON

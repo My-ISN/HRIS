@@ -24,6 +24,13 @@ if($user_info['user_type'] == 'company'){
 	$all_tracking_types = $ConstantsModel->where('company_id',$user_info['company_id'])->where('type','goal_type')->orderBy('constants_id', 'ASC')->findAll();
 }
 $get_animate ='';
+if($user_info['user_type'] == 'company'){
+	$owner_staff_list = $UsersModel->where('company_id',$usession['sup_user_id'])->where('user_type','staff')->findAll();
+	$all_goals_list = (new \App\Models\TrackgoalsModel())->where('company_id',$usession['sup_user_id'])->orderBy('subject','ASC')->findAll();
+} else {
+	$owner_staff_list = $UsersModel->where('company_id',$user_info['company_id'])->where('user_type','staff')->findAll();
+	$all_goals_list = (new \App\Models\TrackgoalsModel())->where('company_id',$user_info['company_id'])->orderBy('subject','ASC')->findAll();
+}
 ?>
 
 <?php if(in_array('indicator1',staff_role_resource()) || in_array('appraisal1',staff_role_resource()) || in_array('competency1',staff_role_resource()) || in_array('tracking1',staff_role_resource()) || in_array('track_type1',staff_role_resource()) || in_array('track_calendar',staff_role_resource()) || $user_info['user_type'] == 'company') { ?>
@@ -94,28 +101,90 @@ $get_animate ='';
               <?= lang('Main.xin_add_new');?>
               <?= lang('Performance.xin_goal');?>
             </h5>
-            <div class="card-header-right"> <a  data-toggle="collapse" href="#add_form" aria-expanded="false" class="collapsed btn btn-sm waves-effect waves-light btn-primary m-0"> <i data-feather="minus"></i>
+            <div class="card-header-right">
+              <button type="button" class="btn btn-sm btn-outline-primary m-0 mr-2" id="btn-open-kpi-template">
+                <i data-feather="list" style="width:14px;height:14px;"></i> Pilih dari Template
+              </button>
+              <a  data-toggle="collapse" href="#add_form" aria-expanded="false" class="collapsed btn btn-sm waves-effect waves-light btn-primary m-0"> <i data-feather="minus"></i>
               <?= lang('Main.xin_hide');?>
               </a> </div>
           </div>
+
+          <!-- Modal KPI Template -->
+          <div class="modal fade" id="kpiTemplateModal" tabindex="-1">
+            <div class="modal-dialog modal-lg">
+              <div class="modal-content">
+                <div class="modal-header" style="background:#4680ff;color:#fff;">
+                  <h5 class="modal-title">Select KPI</h5>
+                  <button type="button" class="close text-white" data-dismiss="modal">&times;</button>
+                </div>
+                <div class="modal-body">
+                  <label class="font-weight-bold">Function</label>
+                  <select id="kpi-template-function" class="form-control mb-3"></select>
+                  <div id="kpi-template-list" style="max-height:350px;overflow-y:auto;"></div>
+                </div>
+              </div>
+            </div>
+          </div>
+          <script>
+          (function () {
+            var baseUrl = '<?= site_url('') ?>';
+            var funcSelect = document.getElementById('kpi-template-function');
+            var listWrap = document.getElementById('kpi-template-list');
+
+            function loadFunctions() {
+              fetch(baseUrl + 'erp/trackgoals/kpi_template_functions')
+                .then(function (r) { return r.json(); })
+                .then(function (data) {
+                  funcSelect.innerHTML = '';
+                  data.functions.forEach(function (f) {
+                    var opt = document.createElement('option');
+                    opt.value = f; opt.textContent = f;
+                    funcSelect.appendChild(opt);
+                  });
+                  if (data.functions.length) loadList(data.functions[0]);
+                });
+            }
+
+            function loadList(functionName) {
+              listWrap.innerHTML = '<div class="text-center text-muted py-3">Memuat...</div>';
+              fetch(baseUrl + 'erp/trackgoals/kpi_template_list?function_name=' + encodeURIComponent(functionName))
+                .then(function (r) { return r.json(); })
+                .then(function (data) {
+                  listWrap.innerHTML = '';
+                  data.list.forEach(function (item) {
+                    var row = document.createElement('div');
+                    row.className = 'p-3 border-bottom kpi-template-item';
+                    row.style.cursor = 'pointer';
+                    row.textContent = item.kpi_name;
+                    row.addEventListener('click', function () {
+                      document.querySelector('input[name="subject"]').value = item.kpi_name;
+                      document.querySelector('input[name="unit"]').value = item.suggested_unit || '';
+                      document.querySelector('select[name="direction"]').value = item.suggested_direction || 'high';
+                      var pDropdown = document.querySelector('select[name="perspective"]');
+                      $('#kpiTemplateModal').modal('hide');
+                      $('#add_form').collapse('show');
+                    });
+                    row.addEventListener('mouseenter', function () { this.style.background = '#f1f5f9'; });
+                    row.addEventListener('mouseleave', function () { this.style.background = ''; });
+                    listWrap.appendChild(row);
+                  });
+                });
+            }
+
+            funcSelect.addEventListener('change', function () { loadList(this.value); });
+            document.getElementById('btn-open-kpi-template').addEventListener('click', function () {
+              loadFunctions();
+              $('#kpiTemplateModal').modal('show');
+            });
+          })();
+          </script>
           <?php $attributes = array('name' => 'add_tracking', 'id' => 'xin-form', 'autocomplete' => 'off');?>
           <?php $hidden = array('_user' => 1);?>
           <?php echo form_open('erp/trackgoals/add_tracking', $attributes, $hidden);?>
           <div class="card-body">
             <div class="row">
-              <div class="col-md-4">
-                <div class="form-group">
-                  <label for="tracking_type"><?php echo lang('Dashboard.xin_hr_goal_tracking_type');?> <span class="text-danger">*</span></label>
-                  <select class="form-control" name="tracking_type" data-plugin="select_hrm" data-placeholder="<?php echo lang('Dashboard.xin_hr_goal_tracking_type');?>">
-                    <option value=""></option>
-                    <?php foreach($all_tracking_types as $tracking_type) {?>
-                    <option value="<?= $tracking_type['constants_id'];?>">
-                    <?= $tracking_type['category_name'];?>
-                    </option>
-                    <?php } ?>
-                  </select>
-                </div>
-              </div>
+              <input type="hidden" name="tracking_type" value="0">
               <div class="col-md-4">
                 <div class="form-group">
                   <label for="xin_subject"><?php echo lang('Main.xin_subject');?> <span class="text-danger">*</span></label>
@@ -153,6 +222,54 @@ $get_animate ='';
                 <div class="form-group">
                   <label for="description"><?php echo lang('Main.xin_description');?></label>
                   <textarea class="form-control editor" placeholder="<?php echo lang('Main.xin_description');?>" name="description" rows="3" id="description"></textarea>
+                </div>
+              </div>
+              <hr class="w-100 mx-3">
+              <div class="col-md-3">
+                <div class="form-group">
+                  <label>Perspective (BSC)</label>
+                  <select class="form-control" name="perspective">
+                    <option value="">-- pilih --</option>
+                    <option value="finance">Finance</option>
+                    <option value="customer">Customer</option>
+                    <option value="internal_process">Internal Process</option>
+                    <option value="learn_growth">Learn &amp; Growth</option>
+                  </select>
+                </div>
+              </div>
+              <div class="col-md-3">
+                <div class="form-group">
+                  <label>Level</label>
+                  <select class="form-control" name="level">
+                    <option value="individu" selected>Individu</option>
+                    <option value="division">Division</option>
+                    <option value="corporate">Corporate</option>
+                  </select>
+                </div>
+              </div>
+              <div class="col-md-3">
+                <div class="form-group">
+                  <label>Direction</label>
+                  <select class="form-control" name="direction">
+                    <option value="high" selected>High is better</option>
+                    <option value="low">Low is better</option>
+                    <option value="same">Same is better</option>
+                  </select>
+                </div>
+              </div>
+              <div class="col-md-3">
+                <div class="form-group">
+                  <label>Calculation Method</label>
+                  <select class="form-control" name="calculation_method">
+                    <option value="average" selected>Average</option>
+                    <option value="accumulation">Accumulation</option>
+                  </select>
+                </div>
+              </div>
+              <div class="col-md-3">
+                <div class="form-group">
+                  <label>Unit</label>
+                  <input class="form-control" placeholder="Barang / Orang / Rupiah / dll" name="unit" type="text" value="">
                 </div>
               </div>
             </div>
@@ -197,5 +314,183 @@ $get_animate ='';
     </div>
   </div>
 </div>
+
+<!-- ═══════════ Tahap 7: Assign Owner ke Goal ═══════════ -->
+<div class="card mt-3">
+  <div class="card-header">
+    <h5><i data-feather="users"></i> Assign Owner ke Goal</h5>
+  </div>
+  <div class="card-body">
+    <div id="ao-alert"></div>
+    <div class="form-row">
+      <div class="col-md-4">
+        <label class="small text-muted mb-1">Goal</label>
+        <select id="ao-goal" class="form-control">
+          <option value="">-- pilih goal --</option>
+          <?php foreach ($all_goals_list as $gl): ?>
+            <option value="<?= $gl['tracking_id'] ?>"><?= esc($gl['subject']) ?></option>
+          <?php endforeach; ?>
+        </select>
+      </div>
+      <div class="col-md-4">
+        <label class="small text-muted mb-1">Owner (staff)</label>
+        <select id="ao-owner" class="form-control">
+          <option value="">-- pilih staff --</option>
+          <?php foreach ($owner_staff_list as $s): ?>
+            <option value="<?= $s['user_id'] ?>"><?= esc($s['first_name'].' '.$s['last_name']) ?></option>
+          <?php endforeach; ?>
+        </select>
+      </div>
+      <div class="col-md-2">
+        <label class="small text-muted mb-1">Frequency</label>
+        <select id="ao-frequency" class="form-control">
+          <option value="daily">Daily</option>
+          <option value="monthly" selected>Monthly</option>
+          <option value="quarterly">Quarterly</option>
+          <option value="semi_annual">Semi Annual</option>
+          <option value="annual">Annual</option>
+        </select>
+      </div>
+      <div class="col-md-2">
+        <label class="small text-muted mb-1">Year</label>
+        <input type="number" id="ao-year" class="form-control" value="<?= date('Y') ?>">
+      </div>
+    </div>
+
+    <hr>
+    <div class="form-row">
+      <div class="col-md-4">
+        <label class="font-weight-bold">Target (isi 1x, otomatis ngisi 12 bulan)</label>
+        <input type="text" id="ao-target-master" class="form-control rupiah-format" placeholder="Misal 10.000.000">
+        <small class="text-muted">Tiap bulan tetap bisa diedit manual kalau ada yang beda.</small>
+      </div>
+      <div class="col-md-4">
+        <label class="font-weight-bold">Total Target Accumulation</label>
+        <input type="text" id="ao-target-total" class="form-control" disabled placeholder="0">
+      </div>
+    </div>
+
+    <label class="font-weight-bold mt-3">Target per Bulan</label>
+    <div class="row">
+      <?php $bulan = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec']; ?>
+      <?php foreach ($bulan as $idx => $bl): ?>
+        <div class="col-md-2 mb-2">
+          <label class="small text-muted mb-1"><?= $bl ?></label>
+          <input type="text" class="form-control ao-target-month rupiah-format" data-month="<?= $idx+1 ?>" placeholder="0">
+        </div>
+      <?php endforeach; ?>
+    </div>
+
+    <button type="button" id="ao-save-btn" class="btn btn-primary mt-2">Simpan Assignment</button>
+
+    <hr>
+    <label class="font-weight-bold">Owner yang Sudah Di-assign</label>
+    <div id="ao-current-owners"><span class="text-muted">Pilih goal dulu di atas.</span></div>
+  </div>
 </div>
+
+  </div>
 </div>
+
+<script>
+(function () {
+  var baseUrl = '<?= site_url('') ?>';
+  var csrfTokenName = '<?= csrf_token() ?>';
+  var csrfHash      = '<?= csrf_hash() ?>';
+
+  // ── Format angka ala Rupiah: 10000000 -> "10.000.000" ──
+  function formatRupiah(value) {
+    var raw = String(value).replace(/[^0-9]/g, '');
+    if (raw === '') return '';
+    return raw.replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+  }
+  function unformatRupiah(value) {
+    return String(value).replace(/[^0-9]/g, '');
+  }
+
+  // pasang format otomatis ke semua input ber-class rupiah-format (termasuk yang nanti ditambah)
+  document.addEventListener('input', function (e) {
+    if (e.target.classList && e.target.classList.contains('rupiah-format')) {
+      var cursorFromEnd = e.target.value.length - e.target.selectionStart;
+      e.target.value = formatRupiah(e.target.value);
+      var pos = e.target.value.length - cursorFromEnd;
+      e.target.setSelectionRange(pos, pos);
+    }
+  });
+
+  function recalcTotal() {
+    var total = 0;
+    document.querySelectorAll('.ao-target-month').forEach(function (inp) {
+      total += parseInt(unformatRupiah(inp.value) || '0', 10);
+    });
+    document.getElementById('ao-target-total').value = formatRupiah(total);
+  }
+
+  // ketik di Target master -> otomatis ngisi semua 12 bulan
+  document.getElementById('ao-target-master').addEventListener('input', function () {
+    var val = this.value;
+    document.querySelectorAll('.ao-target-month').forEach(function (inp) {
+      inp.value = val;
+    });
+    recalcTotal();
+  });
+
+  // kalau salah satu bulan diedit manual, total ikut update
+  document.addEventListener('input', function (e) {
+    if (e.target.classList && e.target.classList.contains('ao-target-month')) {
+      recalcTotal();
+    }
+  });
+
+  function showAlert(type, message) {
+    var cls = type === 'ok' ? 'alert-success' : 'alert-danger';
+    document.getElementById('ao-alert').innerHTML = '<div class="alert ' + cls + '">' + message + '</div>';
+  }
+
+  function loadOwners(trackingId) {
+    var wrap = document.getElementById('ao-current-owners');
+    if (!trackingId) { wrap.innerHTML = '<span class="text-muted">Pilih goal dulu di atas.</span>'; return; }
+    wrap.innerHTML = '<span class="text-muted">Memuat...</span>';
+    fetch(baseUrl + 'erp/trackgoals/get_owners_for_goal?tracking_id=' + trackingId)
+      .then(function (r) { return r.json(); })
+      .then(function (data) {
+        if (!data.owners.length) { wrap.innerHTML = '<span class="text-muted">Belum ada owner di-assign.</span>'; return; }
+        var html = '<table class="table table-sm"><thead><tr><th>Staff</th><th>Frequency</th><th></th></tr></thead><tbody>';
+        data.owners.forEach(function (o) {
+          html += '<tr><td>' + o.owner_name + '</td><td>' + o.frequency + '</td><td><a href="' + baseUrl + 'erp/trackgoals/delete_owner/' + o.id + '" class="text-danger" onclick="return confirm(\'Hapus owner ini dari goal? Semua data target/actual miliknya di goal ini ikut terhapus.\')">Hapus</a></td></tr>';
+        });
+        html += '</tbody></table>';
+        wrap.innerHTML = html;
+      });
+  }
+
+  document.getElementById('ao-goal').addEventListener('change', function () { loadOwners(this.value); });
+
+  document.getElementById('ao-save-btn').addEventListener('click', function () {
+    var goalId = document.getElementById('ao-goal').value;
+    var ownerId = document.getElementById('ao-owner').value;
+    if (!goalId || !ownerId) { showAlert('error', 'Pilih Goal dan Owner dulu.'); return; }
+
+    var payload = new URLSearchParams();
+    payload.set('tracking_id', goalId);
+    payload.set('owner_id', ownerId);
+    payload.set('frequency', document.getElementById('ao-frequency').value);
+    payload.set('year', document.getElementById('ao-year').value);
+    document.querySelectorAll('.ao-target-month').forEach(function (inp) {
+      if (inp.value !== '') payload.set('targets[' + inp.dataset.month + ']', unformatRupiah(inp.value));
+    });
+    payload.set(csrfTokenName, csrfHash);
+
+    fetch(baseUrl + 'erp/trackgoals/assign_owner', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/x-www-form-urlencoded', 'X-Requested-With': 'XMLHttpRequest' },
+      body: payload.toString()
+    })
+      .then(function (r) { return r.json(); })
+      .then(function (data) {
+        showAlert(data.status, data.message);
+        if (data.status === 'ok') loadOwners(goalId);
+      });
+  });
+})();
+</script>

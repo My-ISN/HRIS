@@ -80,6 +80,14 @@ if ($field_id_val && in_array($data_opt, ['competencies', 'competencies2'])) {
              value="<?= esc($result['category_name']) ?>" required>
     </div>
 
+    <?php
+      $existing_weight = (isset($result['field_two']) && is_numeric($result['field_two']) && $result['field_two'] > 0) ? $result['field_two'] : 1;
+    ?>
+    <div class="form-group">
+      <label style="font-size:13px;font-weight:600">Bobot (%)</label>
+      <input type="number" min="1" max="100" class="form-control" name="weight" value="<?= esc($existing_weight) ?>">
+    </div>
+
     <div class="form-group">
       <label style="font-size:13px;font-weight:600"><?= lang('Main.xin_designation') ?></label>
       <select class="form-control" name="designation_id[]"

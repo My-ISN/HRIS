@@ -322,7 +322,6 @@ $products = $ProductsModel->orderBy('nama_laptop','ASC')->findAll();
           <?php if (!empty($product['ram'])): ?><tr><td class="text-muted">RAM</td><td><strong><?= esc($product['ram']) ?></strong></td></tr><?php endif; ?>
           <?php if (!empty($product['hardisk'])): ?><tr><td class="text-muted">Storage</td><td><strong><?= esc($product['hardisk']) ?></strong></td></tr><?php endif; ?>
           <?php if (!empty($product['kondisi'])): ?><tr><td class="text-muted">Kondisi</td><td><strong><?= esc($product['kondisi']) ?></strong></td></tr><?php endif; ?>
-          <?php if (!empty($product['stok'])): ?><tr><td class="text-muted">Stok</td><td><strong><?= esc($product['stok']) ?> <?= ($product['stok'] > 1) ? lang('Dashboard.dashboard_units') : lang('Dashboard.dashboard_unit'); ?></strong></td></tr><?php endif; ?>
           <?php if (!empty($product['catatan'])): ?><tr><td class="text-muted">Catatan</td><td><?= esc($product['catatan']) ?></td></tr><?php endif; ?>
         </table>
       </div>

@@ -233,6 +233,12 @@ $hasCustomRole = !empty($resources) && count($resources) > 0;
       <span class="pc-mtext">Rent Plan</span>
     </a>
   </li>
+  <li class="pc-item">
+    <a href="<?= site_url('erp/my-questionnaires'); ?>" class="pc-link">
+      <span class="pc-micon"><i data-feather="star" style="color:#FFB800"></i></span>
+      <span class="pc-mtext">Kuesioner</span>
+    </a>
+  </li>
   <?php endif; ?>
 
   <?php if (in_array('my_invoices', $resources)): ?>

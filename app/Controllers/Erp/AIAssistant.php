@@ -100,7 +100,7 @@ class AIAssistant extends BaseController
         $knowledge    = $this->knowledgeModel->getForPrompt($company_id);
         $chatHistory  = $this->chatModel->getHistory($this->sessionId, 6);
 
-        $reply = $this->_callGemini($userMsg, $knowledge, $chatHistory);
+        $reply = $this->_callActiveProvider($userMsg, $knowledge, $chatHistory, $company_id);
 
         // Simpan balasan AI
         $this->chatModel->saveMessage($this->sessionId, 'ai', $reply, 'web');
@@ -302,138 +302,208 @@ class AIAssistant extends BaseController
     /**
      * Panggil Google Gemini API (Protokol GenerateContent)
      */
-    private function _callGemini(string $userMsg, string $knowledge, array $history): string
+    /**
+     * Panggil provider AI yang lagi AKTIF di konfigurasi Bot WA (ci_bot_wa_config),
+     * jadi tes di /erp/ai nyerminin persis apa yang bakal dijawab bot WhatsApp.
+     * Semua provider (Groq, OpenAI, Gemini, DeepSeek) dipanggil pakai format
+     * OpenAI-compatible chat/completions yang sama, sesuai konfigurasi masing-masing.
+     */
+    private function _callActiveProvider(string $userMsg, string $knowledge, array $history, int $company_id): string
     {
-        if (empty($this->aiKey)) {
-            return 'Konfigurasi Gemini API Key tidak ditemukan.';
+        $db  = \Config\Database::connect();
+        $row = $db->table('ci_bot_wa_config')->where('company_id', $company_id)->get()->getRowArray();
+        $cfg = $row ? json_decode($row['config_json'], true) : [];
+
+        $provider = $cfg['provider'] ?? 'groq';
+        $provCfg  = $cfg['providers'][$provider] ?? [];
+        $apiKey   = $provCfg['api_key'] ?? '';
+        $model    = $provCfg['model'] ?? '';
+        $endpoint = $provCfg['endpoint'] ?? '';
+
+        if (empty($apiKey) || empty($endpoint)) {
+            return "Konfigurasi AI provider ('$provider') belum lengkap. Cek dulu di menu WhatsApp Bot > pengaturan provider.";
         }
 
-        $systemInstruction = "Kamu adalah asisten cerdas sewa laptop Foxgeen. Nama kamu adalah FoxBot.\n"
-            . "Tugas kamu adalah membantu pelanggan menjawab pertanyaan seputar sewa laptop di Foxgeen.\n"
-            . "Gunakan data knowledge base berikut sebagai referensi utama:\n\n"
-            . $knowledge . "\n\n"
-            . "ATURAN UTAMA:\n"
-            . "1. Jawab dengan ramah, profesional, dan dalam bahasa Indonesia.\n"
-            . "2. Jika pelanggan bertanya harga, sebutkan detail biaya sesuai knowledge base.\n"
-            . "3. Jangan memberikan informasi di luar persewaan laptop Foxgeen.\n"
-            . "4. Selalu akhiri dengan menawarkan bantuan lebih lanjut.";
+        // ── Sama persis kayak yang dipakai bot WA (buildFullKnowledge di webhook) ──
+        $fullKnowledge = $this->_buildFullKnowledge($db);
+        $knowText = $fullKnowledge ? implode("\n\n", $fullKnowledge) : $knowledge;
 
-        // Format history untuk Gemini (user -> user, assistant -> model)
-        $geminiContents = [
-            [
-                'role' => 'user',
-                'parts' => [['text' => "INSTRUKSI SISTEM: $systemInstruction"]]
-            ],
-            [
-                'role' => 'model',
-                'parts' => [['text' => "Saya adalah FoxBot, asisten cerdas Foxgeen. Saya mengerti instruksi Anda dan siap membantu."]]
-            ]
-        ];
+        $adminFee = isset($cfg['rental_admin_fee']) ? (int) $cfg['rental_admin_fee'] : 0;
 
+        $system = $cfg['system_prompt'] ?? "Kamu adalah CS dari Istana Komputer, rental laptop. Balas seperti orang biasa yang lagi chat WA — singkat, santai, tidak kaku. Panggil dengan 'kak'. Jangan pakai bahasa formal atau template robot.";
+        $system = trim($system);
+        $system = str_replace('{customer}', 'Ini mode TES internal dari /erp/ai, bukan pelanggan asli.', $system);
+        $system = str_replace('{knowledge}', $knowText, $system);
+        if (strpos($system, $knowText) === false) $system .= "\n\nKnowledge:\n$knowText";
+
+        // ── Catatan: mode tes ini nggak tau status pelanggan spesifik (baru/lama/company/lagi extend), ──
+        // jadi bagian aturan yang tergantung status pelanggan itu SENGAJA di-skip di sini.
+        $system .= "\n\nCATATAN MODE TES: Ini simulasi internal tanpa data pelanggan asli, jawab seolah pelanggan baru & umum bertanya.";
+
+        $system .= "\n\nATURAN BIAYA ADMINISTRASI SEWA:";
+        $system .= "\n- Biaya administrasi sewa laptop adalah Rp " . number_format($adminFee, 0, ',', '.') . " per pesanan (hanya dikenakan 1 kali di awal).";
+
+        $system .= "\n\nATURAN KETENTUAN DEPOSIT & JAMINAN DOKUMEN (SANGAT PENTING):";
+        $system .= "\nAda 3 pilihan/skema jaminan sewa laptop:";
+        $system .= "\n1. OPSI STANDAR (Deposit Rp700.000): Deposit uang Rp700.000 (refundable) + menyerahkan 2 jenis dokumen jaminan.";
+        $system .= "\n2. OPSI TANPA DEPOSIT: Jika pelanggan keberatan dengan deposit, BISA TANPA DEPOSIT dengan menyerahkan jaminan 4 jenis dokumen.";
+        $system .= "\n3. OPSI TANPA DOKUMEN JAMINAN: BISA TANPA DOKUMEN dengan deposit uang Rp2.500.000 (refundable).";
+        $system .= "\n- Dokumen jaminan yang sah: KTP, STNK Motor/Mobil, BPKB Motor/Mobil, Ijazah, Akte Lahir, atau KTP Direktur.";
+        $system .= "\n- NPWP TIDAK BISA digunakan sebagai dokumen jaminan sewa.";
+
+        $system .= "\n\nATURAN KERAS: JANGAN PERNAH menyebut nomor telepon/WhatsApp dalam balasan.";
+        $system .= "\nATURAN KERAS: JANGAN PERNAH menebak jarak/ongkir/bisa-tidaknya pengiriman kalau pelanggan belum share lokasi.";
+
+        $messages = [];
         foreach ($history as $msg) {
-            $role = ($msg['role'] === 'user') ? 'user' : 'model';
-            $geminiContents[] = [
-                'role' => $role,
-                'parts' => [['text' => $msg['content']]]
-            ];
+            $role = ($msg['role'] === 'user') ? 'user' : 'assistant';
+            $messages[] = ['role' => $role, 'content' => $msg['content']];
+        }
+        $messages[] = ['role' => 'user', 'content' => $userMsg];
+
+        // ── Bersihin history: gabung role beruntun, mulai dari 'user' (sama kayak bot WA) ──
+        $cleaned = [];
+        foreach ($messages as $m) {
+            if (trim($m['content'] ?? '') === '') continue;
+            if (!empty($cleaned) && end($cleaned)['role'] === $m['role']) {
+                $last = array_pop($cleaned);
+                $last['content'] .= "\n" . $m['content'];
+                $cleaned[] = $last;
+            } else {
+                $cleaned[] = $m;
+            }
+        }
+        while (!empty($cleaned) && $cleaned[0]['role'] !== 'user') {
+            array_shift($cleaned);
+        }
+        if (empty($cleaned)) {
+            $cleaned = [['role' => 'user', 'content' => $userMsg]];
         }
 
-        // Tambahkan pesan user saat ini
-        $geminiContents[] = [
-            'role' => 'user',
-            'parts' => [['text' => $userMsg]]
-        ];
-
-        $payload = [
-            'contents' => $geminiContents,
-            'generationConfig' => [
-                'temperature' => 0.7,
-                'maxOutputTokens' => 800,
-            ],
-        ];
-
-        // Gunakan v1 stable
-        $url = 'https://generativelanguage.googleapis.com/v1/models/gemini-1.5-flash:generateContent?key=' . $this->aiKey;
-
-        $ch = curl_init($url);
-        curl_setopt_array($ch, [
-            CURLOPT_RETURNTRANSFER => true,
-            CURLOPT_POST           => true,
-            CURLOPT_POSTFIELDS     => json_encode($payload),
-            CURLOPT_HTTPHEADER     => ['Content-Type: application/json'],
-            CURLOPT_TIMEOUT        => 20,
+        $body = json_encode([
+            'model'       => $model,
+            'messages'    => array_merge([['role' => 'system', 'content' => $system]], $cleaned),
+            'max_tokens'  => 800,
+            'temperature' => 0.7,
         ]);
 
+        $ch = curl_init($endpoint);
+        curl_setopt_array($ch, [
+            CURLOPT_POST           => true,
+            CURLOPT_RETURNTRANSFER => true,
+            CURLOPT_HTTPHEADER     => ['Content-Type: application/json', 'Authorization: Bearer ' . $apiKey],
+            CURLOPT_POSTFIELDS     => $body,
+            CURLOPT_TIMEOUT        => 25,
+        ]);
         $raw  = curl_exec($ch);
         $code = curl_getinfo($ch, CURLINFO_HTTP_CODE);
         $cerr = curl_error($ch);
         curl_close($ch);
 
-        log_message('info', "Gemini Reversion HTTP=$code raw=" . substr($raw, 0, 300));
+        log_message('info', "AIAssistant [$provider/$model] HTTP=$code raw=" . substr((string) $raw, 0, 300));
 
-        if ($code !== 200) {
-            $err = json_decode($raw, true);
-            $msg = $err['error']['message'] ?? "HTTP $code";
-            
-            // Coba fallback ke v1beta jika v1 gagal
-            if ($code === 404) {
-                return $this->_callGeminiBeta($userMsg, $systemInstruction, $history);
-            }
-            
-            return "Maaf, AI tidak bisa diakses saat ini. ($msg)";
+        if ($code !== 200 || empty($raw)) {
+            $err = json_decode((string) $raw, true);
+            $msg = $err['error']['message'] ?? ($cerr ?: "HTTP $code");
+            return "Maaf, AI ($provider) tidak bisa diakses saat ini. ($msg)";
         }
 
         $res  = json_decode($raw, true);
-        $text = $res['candidates'][0]['content']['parts'][0]['text'] ?? null;
+        $text = $res['choices'][0]['message']['content'] ?? null;
         return $text ? trim($text) : 'Maaf, AI tidak menghasilkan respons.';
     }
 
     /**
-     * Fallback to v1beta
+     * Replika buildFullKnowledge() dari webhook Bot WA — narik data yang SAMA
+     * (ai_knowledge, mas_laptop, mas_harga, ongkos kirim) biar /erp/ai bisa
+     * jawab harga/spek laptop persis kayak bot beneran.
      */
-    private function _callGeminiBeta(string $userMsg, string $instruction, array $history): string
+    private function _buildFullKnowledge($db): array
     {
-        $payload = [
-            'system_instruction' => ['parts' => [['text' => $instruction]]],
-            'contents' => [],
-            'generationConfig' => ['temperature' => 0.7, 'maxOutputTokens' => 800],
-        ];
+        $out = [];
 
-        foreach ($history as $msg) {
-            $role = ($msg['role'] === 'user') ? 'user' : 'model';
-            $payload['contents'][] = ['role' => $role, 'parts' => [['text' => $msg['content']]]];
-        }
-        $payload['contents'][] = ['role' => 'user', 'parts' => [['text' => $userMsg]]];
+        // 1. Knowledge umum
+        try {
+            $rows = $db->table('ai_knowledge')->where('aktif', 1)->orderBy('kategori')->orderBy('id')->get()->getResultArray();
+            foreach ($rows as $r) {
+                $out[] = "[{$r['kategori']}] {$r['judul']}:\n{$r['isi']}";
+            }
+        } catch (\Throwable $e) {}
 
-        $url = 'https://generativelanguage.googleapis.com/v1beta/models/gemini-1.5-flash:generateContent?key=' . $this->aiKey;
+        // 2. Data laptop (mas_laptop)
+        try {
+            $rows = $db->table('mas_laptop')->orderBy('nama_laptop', 'ASC')->limit(50)->get()->getResultArray();
+            foreach ($rows as $r) {
+                $stokCount = (int) ($r['stok'] ?? 0);
+                $stokText = $stokCount > 0 ? "{$stokCount} unit tersedia" : "HABIS / KOSONG (jangan ditawarkan, katakan sedang kosong jika ditanya)";
+                $grp = !empty($r['price_group']) ? " | Group: {$r['price_group']}" : "";
+                $out[] = "[LAPTOP] {$r['kode_laptop']} {$r['nama_laptop']} | CPU:{$r['procesor']} RAM:{$r['ram']} HDD:{$r['hardisk']} Kondisi:{$r['kondisi']}{$grp} | Stok: {$stokText}";
+            }
+        } catch (\Throwable $e) {}
 
-        $ch = curl_init($url);
-        curl_setopt_array($ch, [
-            CURLOPT_RETURNTRANSFER => true,
-            CURLOPT_POST           => true,
-            CURLOPT_POSTFIELDS     => json_encode($payload),
-            CURLOPT_HTTPHEADER     => ['Content-Type: application/json'],
-            CURLOPT_TIMEOUT        => 20,
-        ]);
-        $raw = curl_exec($ch);
-        $code = curl_getinfo($ch, CURLINFO_HTTP_CODE);
-        curl_close($ch);
+        // 3. Tabel harga bertingkat (mas_harga)
+        try {
+            $priceRows = $db->table('mas_harga')
+                ->select('*, nama_harga as min_qty, nama_harga2 as max_qty, harga as price_per_unit', false)
+                ->orderBy('nama_group', 'ASC')
+                ->get()->getResultArray();
 
-        if ($code !== 200) {
-            $err = json_decode($raw, true);
-            return "Maaf, Gemini Beta juga gagal. (" . ($err['error']['message'] ?? "HTTP $code") . ")";
-        }
+            if ($priceRows) {
+                $groupedTiers = [];
+                foreach ($priceRows as $pr) {
+                    $grp = strtoupper(trim($pr['nama_group'] ?? 'Default'));
+                    $groupedTiers[$grp][] = $pr;
+                }
 
-        $res = json_decode($raw, true);
-        return $res['candidates'][0]['content']['parts'][0]['text'] ?? 'Maaf, respon kosong.';
-    }
+                $priceKnowledge = "[HARGA_SEWA] Tabel harga sewa per hari berdasarkan tipe prosesor (group) dan durasi sewa:\n\n";
+                foreach ($groupedTiers as $grp => $tiers) {
+                    $priceKnowledge .= "=== DAFTAR HARGA SEWA LAPTOP CORE {$grp} ===\n";
+                    foreach ($tiers as $t) {
+                        $min = (int) $t['min_qty'];
+                        $max = ($t['max_qty'] !== null && $t['max_qty'] !== '') ? (int) $t['max_qty'] : null;
+                        $hrg = number_format((float) $t['price_per_unit'], 0, ',', '.');
+                        $ul  = (strtolower(trim((string) ($t['satuan'] ?? 'hari'))) === 'bulan') ? 'bulan' : 'hari'; // tarif bulanan
+                        $jn  = strtolower(trim((string) ($t['jenis_harga'] ?? 'semua')));
+                        $jl  = ($jn === 'pribadi') ? ' [harga Pribadi]' : (($jn === 'perusahaan') ? ' [harga Perusahaan]' : '');
+                        if ($max === null || $max >= 999999) {
+                            $priceKnowledge .= "  - Sewa {$min} {$ul} ke atas: Rp{$hrg}/{$ul}{$jl}\n";
+                        } elseif ($min === $max) {
+                            $priceKnowledge .= "  - Sewa {$min} {$ul}: Rp{$hrg}/{$ul}{$jl}\n";
+                        } else {
+                            $priceKnowledge .= "  - Sewa {$min}–{$max} {$ul}: Rp{$hrg}/{$ul}{$jl}\n";
+                        }
+                    }
+                    $priceKnowledge .= "\n";
+                }
+                $priceKnowledge .= "ATURAN PENTING HARGA SEWA:\n"
+                    . "1. Jika pelanggan tanya laptop i3, WAJIB pakai daftar harga Core i3.\n"
+                    . "2. Jika pelanggan tanya laptop i5, WAJIB pakai daftar harga Core i5.\n"
+                    . "3. Kalau nggak sebut prosesor, sebutkan pilihan harga i3 dan i5, atau tanya butuh yang mana.\n"
+                    . "4. Total biaya = (harga/hari × jumlah hari) + deposit + ongkir (jika diantar).";
+                $out[] = $priceKnowledge;
+            }
+        } catch (\Throwable $e) {}
 
-    /**
-     * Panggil OpenAI API (Backup)
-     */
-    private function _callOpenAI(string $userMsg, string $knowledge, array $history): string
-    {
-        // ... (Keep as backup if needed) ...
-        return "OpenAI backup mode.";
+        // 4. Ongkos kirim
+        try {
+            $ongkirRows = $db->table('ci_erp_constants')->where('type', 'biaya_kirim')->orderBy('min_km', 'ASC')->get()->getResultArray();
+            if ($ongkirRows) {
+                $ongkirKnowledge = "[ONGKOS_KIRIM] Tarif Ongkir berdasarkan Jarak Pengiriman:\n";
+                foreach ($ongkirRows as $ok) {
+                    $minK   = (float) ($ok['min_km'] ?? 0);
+                    $maxK   = (float) ($ok['max_km'] ?? 0);
+                    $lbl    = !empty($ok['category_name']) ? $ok['category_name'] : "{$minK} - {$maxK} km";
+                    $antar  = number_format((int) ($ok['field_one'] ?? 0), 0, ',', '.');
+                    $jemput = number_format((int) ($ok['field_two'] ?? 0), 0, ',', '.');
+                    $jn = strtolower(trim((string) ($ok['jenis_penyewa'] ?? 'semua')));
+                    $jl = ($jn === 'pribadi') ? ' [penyewa Pribadi]' : (($jn === 'perusahaan') ? ' [penyewa Perusahaan]' : '');
+                    $ongkirKnowledge .= "- Jarak {$minK}–{$maxK} km ({$lbl}){$jl}: Antar saja Rp{$antar}, Antar & Jemput Rp{$jemput}\n";
+                }
+                $ongkirKnowledge .= "- Ambil sendiri di toko: GRATIS (Rp0)\n";
+                $out[] = $ongkirKnowledge;
+            }
+        } catch (\Throwable $e) {}
+
+        return $out;
     }
 }

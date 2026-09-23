@@ -284,6 +284,12 @@ class BotWA extends \App\Controllers\BaseController
         // Define global variables as local variables in this method
         $ADMIN_PHONES = array('6281210846420');
         $EXPENSE_PHONES = array();
+
+        // Memproses 1 pesan bisa lama (AI + retry + kirim WA). Tanpa ini PHP dapat berhenti di ~30 detik (max_execution_time)
+        // sebelum balasan terkirim -> pelanggan tidak dibalas tanpa keterangan.
+        ignore_user_abort(true);
+        @set_time_limit(170);
+        $GLOBALS['BOT_T0'] = microtime(true); // untuk log durasi pemrosesan
         
         try {
             $pdo = connectDB();
@@ -304,8 +310,20 @@ if (isset($_GET['log']) && $_GET['log'] === WEBHOOK_SECRET) {
     exit;
 }
 
+// Diagnosa nomor: ?debug=SECRET&phone=08xxxxxxxxxx  -> menampilkan filter mana yang membuat bot diam + log terkait nomor itu
+if (isset($_GET['debug']) && $_GET['debug'] === WEBHOOK_SECRET) {
+    header('Content-Type: text/plain; charset=utf-8');
+    $dbgPhone = normalizePhone($_GET['phone'] ?? '');
+    if ($dbgPhone === '') {
+        echo "Pemakaian: (URL webhook)?debug=SECRET&phone=08xxxxxxxxxx\n";
+        exit;
+    }
+    echo botWhyIgnored($pdo, $dbgPhone, $cfg, $ADMIN_PHONES);
+    exit;
+}
+
 if (($_GET['secret'] ?? '') !== WEBHOOK_SECRET) {
-    http_response_code(403); exit('Forbidden');
+    @http_response_code(403); exit('Forbidden');
 }
 
 // Catatan: cek bot_active dilakukan setelah parsing nomor pengirim,
@@ -314,7 +332,7 @@ if (($_GET['secret'] ?? '') !== WEBHOOK_SECRET) {
 $raw  = file_get_contents('php://input');
 logIt("RAW: ".substr($raw, 0, 2000));
 $data = json_decode($raw, true);
-if (!$data) { http_response_code(200); exit('OK'); }
+if (!$data) { @http_response_code(200); exit('OK'); }
 
 $phone    = normalizePhone($data['phone'] ?? '');
 $type     = strtolower($data['messageType'] ?? '');
@@ -331,11 +349,19 @@ if (isset($data['message']) && is_string($data['message'])) {
     $text = $data['interactive']['list_reply']['title'];
 }
 
-// Deteksi gambar yang dikirim Wablas sebagai messageType=text tapi ada field file/url
-$hasFile = !empty($data['file']) || !empty($data['url']);
-if ($hasFile && empty($text)) {
-    $type = 'image'; // paksa jadi image agar masuk handler foto
-    logIt("WABLAS IMAGE DETECTED: type dipaksa jadi image (file/url ada, message kosong)");
+// Deteksi berkas (gambar/dokumen/video) secara longgar: tipe pesan, field media, atau teks berupa nama/URL berkas
+$hasFile   = !empty($data['file']) || !empty($data['url']);
+$mediaInfo = botDetectMedia($data, $type, $text);
+if ($mediaInfo['is']) {
+    $hasFile = true;
+    $newType = ($mediaInfo['kind'] === 'image') ? 'image' : 'document';   // dokumen/video/lainnya diperlakukan sebagai "berkas"
+    if ($newType !== $type) {
+        logIt("MEDIA DETECT: berkas terdeteksi via {$mediaInfo['via']} (kind={$mediaInfo['kind']}); type '$type' -> '$newType'");
+        $type = $newType;
+    }
+    if (preg_match('~^(https?://\S+|[\w\-. ()]+\.(jpe?g|png|webp|gif|pdf|docx?|xlsx?|pptx?|zip|rar|mp4|mov))$~i', trim($text))) {
+        $text = '';   // teks hanya nama/URL berkas, bukan keterangan pelanggan
+    }
 }
 
 // KHUSUS KATALOG & CRM: Jika teks kosong tapi ada data produk atau TicketID, anggap sebagai sapaan katalog
@@ -363,17 +389,20 @@ if ($isLocation) {
         logIt("LOCATION parsed: lat={$locData['lat']} lng={$locData['lng']}");
     } else {
         logIt("LOCATION: gagal parse koordinat");
-        http_response_code(200); exit('OK');
+        @http_response_code(200); exit('OK');
     }
     // Simpan data koordinat mentah ke pending agar bisa dipakai di handler lokasi
     $GLOBALS['_locRaw'] = $locData;
 }
 
+// -- Deteksi alamat TEKS (bukan share-location) -- akan di-geocode di bawah --
+$isAddressText = (!$isLocation) && looksLikeFullAddress($text);
+
 // Perluas tipe yang diterima: text, image, document, audio, voice, ptt, product, order, interactive
 $allowedTypes = ['text', 'image', 'document', 'audio', 'voice', 'ptt', 'product', 'order', 'interactive'];
 
 // ── Deteksi gambar tanpa caption = kemungkinan bukti transfer ──────────────
-$isImageNoCaption = ($type === 'image' && empty($text));
+$isImageNoCaption = (($type === 'image' || $type === 'document') && $text === '');   // gambar ATAU dokumen tanpa keterangan
 if ($isImageNoCaption) {
     $text = '[GAMBAR_DIKIRIM]';
     logIt("IMAGE without caption detected — treating as possible bukti transfer");
@@ -398,7 +427,7 @@ if ($isCall && !$isGroup) {
         saveHistory($pdo, $phone, 'user', '[Mencoba menelpon]');
         saveHistory($pdo, $phone, 'assistant', $replyMsg);
     }
-    http_response_code(200); exit('OK');
+    @http_response_code(200); exit('OK');
 }
 
 if ((!$isLocation && !in_array($type, $allowedTypes)) || (empty($text) && !$isImageNoCaption) || $isGroup) {
@@ -408,7 +437,7 @@ if ((!$isLocation && !in_array($type, $allowedTypes)) || (empty($text) && !$isIm
         $keys = implode(', ', array_keys($data));
         logIt("SKIP: Tipe '$type' tidak didukung atau teks kosong. Keys tersedia: [$keys]. Text: " . substr($text, 0, 50));
     }
-    http_response_code(200); exit('OK');
+    @http_response_code(200); exit('OK');
 }
 
 // DB
@@ -432,14 +461,75 @@ try {
             created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
         ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
 
-        $stmtCek = $pdo->prepare("SELECT 1 FROM bot_processed_messages WHERE id = ?");
-        $stmtCek->execute([$msgId]);
-        if ($stmtCek->fetchColumn()) {
-            logIt("DUPLICATE WEBHOOK: Message ID $msgId already processed. Exiting.");
-            http_response_code(200); exit('OK');
+        // Kolom done: 0 = belum selesai diproses, 1 = selesai. Dulu pesan ditandai "sudah diproses" SEBELUM dibalas,
+        // sehingga bila proses pertama mati/timeout, pengiriman ulang dari Wablas ditolak sebagai duplikat -> tidak ada balasan.
+        // PENTING: semua langkah ini dibungkus try/catch. Bila kolom "done" tidak bisa dibuat (mis. user database tanpa hak
+        // ALTER) atau terjadi error apa pun, bot TETAP memproses pesan (mode lama) dan tidak boleh berhenti diam-diam.
+        $hasDone = false;
+        try {
+            if ($pdo->query("SHOW COLUMNS FROM bot_processed_messages LIKE 'done'")->fetch()) {
+                $hasDone = true;
+            } else {
+                $pdo->exec("ALTER TABLE bot_processed_messages ADD COLUMN done TINYINT(1) NOT NULL DEFAULT 0");
+                $hasDone = (bool) $pdo->query("SHOW COLUMNS FROM bot_processed_messages LIKE 'done'")->fetch();
+            }
+        } catch (\Throwable $e) {
+            $hasDone = false;
+            logIt("DEDUP: kolom 'done' tidak tersedia (" . $e->getMessage() . ") — memakai mode duplikat lama");
         }
 
-        $pdo->prepare("INSERT INTO bot_processed_messages (id) VALUES (?)")->execute([$msgId]);
+        try {
+            if ($hasDone) {
+                $stmtCek = $pdo->prepare("SELECT done, TIMESTAMPDIFF(SECOND, created_at, NOW()) AS age FROM bot_processed_messages WHERE id = ?");
+                $stmtCek->execute([$msgId]);
+                $prev = $stmtCek->fetch(PDO::FETCH_ASSOC);
+                if ($prev) {
+                    if ((int)($prev['done'] ?? 1) === 1 || (int)($prev['age'] ?? 0) < 150) {
+                        logIt("DUPLICATE WEBHOOK: Message ID $msgId (done=" . ($prev['done'] ?? '?') . ", umur=" . ($prev['age'] ?? '?') . " dtk). Exiting.");
+                        @http_response_code(200); exit('OK');
+                    }
+                    // Percobaan sebelumnya tidak pernah selesai (proses mati / timeout) -> proses ulang agar pelanggan tetap dibalas
+                    logIt("RETRY: pesan $msgId belum selesai sejak " . $prev['age'] . " dtk lalu — diproses ulang");
+                    $pdo->prepare("UPDATE bot_processed_messages SET created_at = NOW(), done = 0 WHERE id = ?")->execute([$msgId]);
+                } else {
+                    $pdo->prepare("INSERT INTO bot_processed_messages (id, done) VALUES (?, 0)")->execute([$msgId]);
+                }
+            } else {
+                // Mode lama (tanpa kolom done)
+                $stmtCek = $pdo->prepare("SELECT 1 FROM bot_processed_messages WHERE id = ?");
+                $stmtCek->execute([$msgId]);
+                if ($stmtCek->fetchColumn()) {
+                    logIt("DUPLICATE WEBHOOK: Message ID $msgId already processed. Exiting.");
+                    @http_response_code(200); exit('OK');
+                }
+                $pdo->prepare("INSERT INTO bot_processed_messages (id) VALUES (?)")->execute([$msgId]);
+            }
+        } catch (\Throwable $e) {
+            logIt("DEDUP ERROR (diabaikan, pesan tetap diproses): " . $e->getMessage());
+        }
+
+        // Saat script selesai: tandai done=1. Bila berhenti karena FATAL/TIMEOUT: catat penyebabnya di log
+        // dan (bila belum ada balasan) kirim pesan maaf ke pelanggan supaya tidak didiamkan.
+        $GLOBALS['BOT_REPLIED'] = false;
+        register_shutdown_function(function () use ($pdo, $msgId, $phone, $hasDone) {
+            $e = error_get_last();
+            $fatal = $e && in_array($e['type'], array(E_ERROR, E_PARSE, E_CORE_ERROR, E_COMPILE_ERROR, E_USER_ERROR), true);
+            if ($fatal) {
+                logIt("!! SCRIPT BERHENTI (fatal/timeout) saat memproses pesan dari $phone (msg $msgId): "
+                      . $e['message'] . " @ " . basename($e['file']) . ":" . $e['line']);
+                if (empty($GLOBALS['BOT_REPLIED'])) {
+                    try {
+                        $c = botLoadConfig();
+                        $u = rtrim($c['wablas_url'] ?? 'https://sby.wablas.com', '/');
+                        sendWA($phone, "Mohon maaf kak, balasan kami tertunda karena sistem sedang sibuk \xf0\x9f\x99\x8f Boleh kirim ulang pesannya sebentar lagi ya kak?", $c['wablas_token'] ?? '', $u);
+                    } catch (\Throwable $t) {}
+                }
+                return; // done tetap 0 -> pengiriman ulang dari Wablas boleh diproses
+            }
+            if ($hasDone) {
+                try { $pdo->prepare("UPDATE bot_processed_messages SET done = 1 WHERE id = ?")->execute(array($msgId)); } catch (\Throwable $t) {}
+            }
+        });
 
         // 1% chance clean up old processed messages (older than 2 days)
         if (rand(1, 100) === 1) {
@@ -463,14 +553,22 @@ try {
     logIt("DB OK v3");
 } catch (Exception $e) {
     logIt("DB ERROR: ".$e->getMessage());
-    http_response_code(200); exit('OK');
+    @http_response_code(200); exit('OK');
+}
+
+// Balas "OK" ke Wablas SEKARANG agar webhook tidak timeout / diulang / dianggap gagal (AI bisa butuh puluhan detik);
+// pemrosesan dan pengiriman balasan tetap berjalan sampai selesai.
+// ACK dini bersifat OPT-IN (aktifkan dengan menambahkan "early_ack": true pada konfigurasi bot). Default mati agar perilaku
+// tetap seperti semula; bila diaktifkan lalu bot tidak membalas, cukup hapus pengaturan itu.
+if (!empty($cfg['early_ack'])) {
+    try { botAckWebhook(); } catch (\Throwable $e) { logIt("ACK DINI error (diabaikan): " . $e->getMessage()); }
 }
 
 if (!empty($cfg['trial_mode'])) {
     $allowed = $cfg['trial_numbers'] ?? array();
     if (!in_array($phone, $allowed)) {
         logIt("TRIAL MODE: $phone tidak di whitelist");
-        http_response_code(200); exit('OK');
+        @http_response_code(200); exit('OK');
     }
 }
 
@@ -482,7 +580,7 @@ if ($isFromMe) {
             ->execute([$phone, $nowStr, $nowStr]);
         logIt("ADMIN MSG: bot di-pause 1 jam untuk nomor $phone");
         saveHistory($pdo, $phone, 'assistant', $text);
-        http_response_code(200); exit('OK');
+        @http_response_code(200); exit('OK');
     }
     if ($cmdLower === 'play bot') {
         $nowStr = date('Y-m-d H:i:s');
@@ -490,7 +588,7 @@ if ($isFromMe) {
             ->execute([$phone, $nowStr, $nowStr]);
         logIt("ADMIN MSG: bot diaktifkan kembali untuk nomor $phone");
         saveHistory($pdo, $phone, 'assistant', $text);
-        http_response_code(200); exit('OK');
+        @http_response_code(200); exit('OK');
     }
 
     // Simpan pesan admin ke history supaya bot bisa pelajari konteks
@@ -498,7 +596,7 @@ if ($isFromMe) {
         saveHistory($pdo, $phone, 'assistant', $text);
         logIt("ADMIN MSG saved to history for $phone: " . substr($text, 0, 80));
     }
-    http_response_code(200); exit('OK');
+    @http_response_code(200); exit('OK');
 }
 
 // ── Perintah Admin: pause bot / play bot ───────────────────────────────
@@ -512,7 +610,7 @@ if ($isAdmin && $type === 'text') {
         $url   = rtrim($cfg['wablas_url'] ?? 'https://sby.wablas.com', '/');
         sendWA($phone, "⏸️ *Bot di-PAUSE.*\nBot tidak akan membalas pesan masuk sampai kamu ketik *play bot*.", $token, $url);
         logIt("ADMIN CMD: bot di-pause oleh $phone");
-        http_response_code(200); exit('OK');
+        @http_response_code(200); exit('OK');
     }
     if ($cmd === 'play bot') {
         $cfg['bot_active'] = true;
@@ -521,7 +619,7 @@ if ($isAdmin && $type === 'text') {
         $url   = rtrim($cfg['wablas_url'] ?? 'https://sby.wablas.com', '/');
         sendWA($phone, "▶️ *Bot AKTIF kembali.*\nBot sudah mulai membalas pesan masuk.", $token, $url);
         logIt("ADMIN CMD: bot diaktifkan oleh $phone");
-        http_response_code(200); exit('OK');
+        @http_response_code(200); exit('OK');
     }
     if ($cmd === 'status bot') {
         $status = !empty($cfg['bot_active']) ? '✅ AKTIF' : '⏸️ PAUSE';
@@ -529,7 +627,7 @@ if ($isAdmin && $type === 'text') {
         $url    = rtrim($cfg['wablas_url'] ?? 'https://sby.wablas.com', '/');
         sendWA($phone, "ℹ️ *Status bot saat ini: $status*", $token, $url);
         logIt("ADMIN CMD: status bot dicek oleh $phone");
-        http_response_code(200); exit('OK');
+        @http_response_code(200); exit('OK');
     }
     // Admin ketik PLAY [nomor] untuk aktifkan bot untuk nomor tertentu
     if (preg_match('/^play\s+(628\d+|\+628\d+|08\d+)$/i', $cmd, $m)) {
@@ -550,7 +648,41 @@ if ($isAdmin && $type === 'text') {
         sendWA($phone, "▶️ Bot diaktifkan kembali untuk nomor *{$targetPhone}*.", $token, $url);
         sendWA($targetPhone, "Halo kak! Admin kami sudah selesai bantu ya. Bot kami aktif kembali untuk membantu pertanyaan kakak 😊", $token, $url);
         logIt("ADMIN CMD: play untuk $targetPhone oleh $phone");
-        http_response_code(200); exit('OK');
+        @http_response_code(200); exit('OK');
+    }
+    // Admin ketik BYPASS [nomor] agar nomor itu tetap dibalas bot walau terdaftar di Quick Send / data rental / hutang
+    // (berguna untuk mencoba bot dengan nomor sendiri). UNBYPASS [nomor] untuk membatalkan.
+    if (preg_match('/^(bypass|unbypass)\s+(628\d+|\+628\d+|08\d+)$/i', $cmd, $m)) {
+        $targetPhone = preg_replace('/\D/', '', $m[2]);
+        if (substr($targetPhone, 0, 1) === '0') $targetPhone = '62' . substr($targetPhone, 1);
+        $token = $cfg['wablas_token'] ?? '';
+        $url   = rtrim($cfg['wablas_url'] ?? 'https://sby.wablas.com', '/');
+        if (strtolower($m[1]) === 'bypass') {
+            expSavePending($pdo, $targetPhone, '1', 'bypass');
+            sendWA($phone, "🔓 Nomor *{$targetPhone}* dikecualikan dari filter kontak (Quick Send / data rental / hutang). Bot akan membalas nomor ini. Ketik *unbypass {$targetPhone}* untuk membatalkan.", $token, $url);
+            logIt("ADMIN CMD: bypass aktif untuk $targetPhone oleh $phone");
+        } else {
+            expClearPending($pdo, $targetPhone, 'bypass');
+            sendWA($phone, "🔒 Bypass untuk nomor *{$targetPhone}* dibatalkan.", $token, $url);
+            logIt("ADMIN CMD: bypass dibatalkan untuk $targetPhone oleh $phone");
+        }
+        @http_response_code(200); exit('OK');
+    }
+    // MODE UJI: admin ketik "tes on" agar nomornya diperlakukan seperti PELANGGAN biasa (tanya jenis sewa, tunggu pesan beruntun,
+    // dll.) — supaya fitur pelanggan bisa dicoba dari nomor admin sendiri. "tes off" untuk kembali normal.
+    if ($cmd === 'tes on' || $cmd === 'tes off') {
+        $token = $cfg['wablas_token'] ?? '';
+        $url   = rtrim($cfg['wablas_url'] ?? 'https://sby.wablas.com', '/');
+        if ($cmd === 'tes on') {
+            expSavePending($pdo, $phone, '1', 'test_customer');
+            sendWA($phone, "🧪 *MODE UJI aktif.* Pesanmu sekarang diperlakukan seperti pelanggan biasa (tanya jenis sewa, tunggu pesan beruntun, dsb). Ketik *tes off* untuk kembali ke mode admin.", $token, $url);
+            logIt("ADMIN CMD: mode uji pelanggan AKTIF untuk $phone");
+        } else {
+            expClearPending($pdo, $phone, 'test_customer');
+            sendWA($phone, "✅ Mode uji dimatikan. Kamu kembali sebagai admin.", $token, $url);
+            logIt("ADMIN CMD: mode uji pelanggan NONAKTIF untuk $phone");
+        }
+        @http_response_code(200); exit('OK');
     }
     // Admin ketik PAUSE [nomor] untuk menonaktifkan bot untuk nomor tertentu selama 1 jam
     if (preg_match('/^pause\s+(628\d+|\+628\d+|08\d+)$/i', $cmd, $m)) {
@@ -563,14 +695,20 @@ if ($isAdmin && $type === 'text') {
         $url   = rtrim($cfg['wablas_url'] ?? 'https://sby.wablas.com', '/');
         sendWA($phone, "⏸️ Bot di-pause 1 jam untuk nomor *{$targetPhone}*.", $token, $url);
         logIt("ADMIN CMD: pause untuk $targetPhone oleh $phone");
-        http_response_code(200); exit('OK');
+        @http_response_code(200); exit('OK');
     }
+}
+
+// Mode uji: admin yang mengetik "tes on" diperlakukan sebagai pelanggan biasa untuk pesan-pesan berikutnya
+if ($isAdmin && expGetPending($pdo, $phone, 'test_customer') !== null) {
+    $isAdmin = false;
+    logIt("MODE UJI PELANGGAN: $phone (nomor admin) diperlakukan sebagai pelanggan biasa");
 }
 
 // ── Cek bot_active — jika pause, skip semua pesan non-admin ────────────
 if ($cfg['bot_active'] === false && !$isAdmin) {
     logIt("BOT PAUSED: pesan dari $phone diabaikan");
-    http_response_code(200); exit('OK');
+    @http_response_code(200); exit('OK');
 }
 
 // ── Cek pause per nomor (auto-resume setelah 1 jam) ────────────────────
@@ -585,7 +723,7 @@ if ($pausedRow && $pausedRow['status'] === 'paused') {
     if ($diffMins < 60) {
         // Masih dalam 1 jam — abaikan semua pesan
         logIt("PHONE PAUSED: pesan dari $phone diabaikan ({$diffMins} menit)");
-        http_response_code(200); exit('OK');
+        @http_response_code(200); exit('OK');
     } else {
         // Sudah lewat 1 jam — update status ke play
         $nowStr = date('Y-m-d H:i:s');
@@ -604,15 +742,22 @@ if (!empty($blacklist)) {
         $blClean = preg_replace('/\D/', '', $bl);
         if (substr($blClean, -9) === $phoneSuffix) {
             logIt("BLACKLIST: $phone diabaikan (cocok dengan $blClean)");
-            http_response_code(200);
+            @http_response_code(200);
             exit('OK');
         }
     }
 }
 
+// Bukti pembayaran dari penyewa (nomornya terdaftar di data rental / hutang) TETAP harus dibalas "kami cek dulu" — bukan diabaikan
+$isPaymentProof = (!$isGroup && !$isFromMe && botLooksLikePaymentProof($type, $text, !empty($hasFile)));
+
+// Nomor yang di-BYPASS admin (perintah "bypass 08xxx") tidak terkena filter kontak di bawah ini
+$bypassNumber = (expGetPending($pdo, $phone, 'bypass') !== null);
+if ($bypassNumber) { logIt("BYPASS: $phone dikecualikan dari filter Quick Send / rental / hutang"); }
+
 // ── Cek nomor Quick Send (ci_qs_contacts) — nomor internal/kontak Quick Send, jangan dibalas bot ──
 try {
-    $phoneSuffix9 = substr($phone, -9);
+    $phoneSuffix9 = $bypassNumber ? '#bypass#' : substr($phone, -9);
     $stmtQs = $pdo->query("SELECT no_hp FROM ci_qs_contacts WHERE is_active = 1");
     $qsHits = $stmtQs->fetchAll(PDO::FETCH_COLUMN);
     foreach ($qsHits as $qsRaw) {
@@ -620,7 +765,7 @@ try {
             $qsClean = preg_replace('/\D/', '', $qsOne);
             if ($qsClean !== '' && substr($qsClean, -9) === $phoneSuffix9) {
                 logIt("QUICKSEND CONTACT: $phone diabaikan (cocok dengan $qsClean di ci_qs_contacts)");
-                http_response_code(200);
+                @http_response_code(200);
                 exit('OK');
             }
         }
@@ -631,15 +776,19 @@ try {
 
 // ── Cek nomor WhatsApp di tabel ci_rentals — nomor penyewa/kontak rental, jangan dibalas bot ──
 try {
-    $phoneSuffix9Rental = substr($phone, -9);
+    $phoneSuffix9Rental = $bypassNumber ? '#bypass#' : substr($phone, -9);
     $stmtRentalWa = $pdo->query("SELECT whatsapp FROM ci_rentals WHERE whatsapp IS NOT NULL AND whatsapp != ''");
     $rentalWaHits = $stmtRentalWa->fetchAll(PDO::FETCH_COLUMN);
     foreach ($rentalWaHits as $rentalWaRaw) {
         foreach (preg_split('/[,;\n]+/', (string)$rentalWaRaw) as $rentalWaOne) {
             $rentalWaClean = preg_replace('/\D/', '', $rentalWaOne);
             if ($rentalWaClean !== '' && substr($rentalWaClean, -9) === $phoneSuffix9Rental) {
+                if ($isPaymentProof) {
+                    logIt("RENTAL CONTACT: $phone terdaftar di ci_rentals, pesan berupa gambar/berkas/bukti pembayaran -> tetap diproses (dibalas, bot dijeda, admin dikabari)");
+                    break 2;
+                }
                 logIt("RENTAL CONTACT: $phone diabaikan (cocok dengan $rentalWaClean di ci_rentals)");
-                http_response_code(200);
+                @http_response_code(200);
                 exit('OK');
             }
         }
@@ -650,7 +799,7 @@ try {
 
 // ── Cek nomor debitur / orang yang memiliki hutang aktif di Rent Plan (ci_rental_debts) — jangan dibalas bot ──
 try {
-    $phoneSuffix9Debt = substr($phone, -9);
+    $phoneSuffix9Debt = $bypassNumber ? '#bypass#' : substr($phone, -9);
     $stmtDebtWa = $pdo->query("
         SELECT r.whatsapp 
         FROM ci_rental_debts d 
@@ -663,8 +812,12 @@ try {
         foreach (preg_split('/[,;\n]+/', (string)$debtWaRaw) as $debtWaOne) {
             $debtWaClean = preg_replace('/\D/', '', $debtWaOne);
             if ($debtWaClean !== '' && substr($debtWaClean, -9) === $phoneSuffix9Debt) {
+                if ($isPaymentProof) {
+                    logIt("DEBTOR CONTACT: $phone punya hutang aktif, pesan berupa gambar/berkas/bukti pembayaran -> tetap diproses (dibalas, bot dijeda, admin dikabari)");
+                    break 2;
+                }
                 logIt("DEBTOR CONTACT: $phone diabaikan (memiliki hutang aktif di ci_rental_debts)");
-                http_response_code(200);
+                @http_response_code(200);
                 exit('OK');
             }
         }
@@ -682,8 +835,75 @@ $model    = $provCfg['model']        ?? '';
 $endpoint = $provCfg['endpoint']     ?? '';
 
 // Save history immediately to prevent concurrency/forgetting issues
-if (!$isGroup && !empty($text) && !$isFromMe) {
+if (!$isGroup && !empty($text) && !$isFromMe && $text !== '[GAMBAR_DIKIRIM]') {
     saveHistory($pdo, $phone, 'user', $text);
+}
+
+// ── DEBOUNCE PESAN BERUNTUN ─────────────────────────────────────────────────────────────────────
+// Pelanggan sering mengetik beberapa baris dan menekan Enter di tiap baris -> tiap baris = 1 webhook terpisah. Dulu setiap baris
+// dibalas sendiri-sendiri (balasan pertama belum tahu isi baris berikutnya, mis. "1 hari" terlewat lalu bot tanya lagi "berapa hari?").
+// Sekarang: bot menunggu jeda hening (default 8 dtk; ubah lewat "debounce_seconds" di konfigurasi, 0 = mati), lalu membalas SEKALI
+// untuk semua baris. Setiap baris tetap tersimpan di riwayat, jadi AI membaca semuanya.
+$debounceSec = isset($cfg['debounce_seconds']) ? max(0, min(30, (int)$cfg['debounce_seconds'])) : 10;
+$isPlainText = (($type === 'text' || $type === '') && !$isLocation && empty($hasFile) && $text !== '' && $text !== 'Pesan via katalog' && $text !== '[GAMBAR_DIKIRIM]');
+$GLOBALS['BOT_DEBOUNCED'] = false;
+$GLOBALS['BOT_BUF_ID'] = 0;
+if (!($debounceSec > 0 && $isPlainText && !$isGroup && !$isFromMe && !$isAdmin)) {
+    logIt("DEBOUNCE dilewati: window={$debounceSec}s type='$type' plain=" . ($isPlainText ? 'ya' : 'tidak') . " lokasi=" . ($isLocation ? 'ya' : 'tidak') . " admin=" . ($isAdmin ? 'ya' : 'tidak'));
+}
+if ($debounceSec > 0 && $isPlainText && !$isGroup && !$isFromMe && !$isAdmin) {
+    try {
+        botDebounceEnsureTable($pdo);
+        $pdo->prepare("INSERT INTO ci_bot_msg_buffer (phone, msg_id, msg_text, created_at) VALUES (?, ?, ?, NOW())")
+            ->execute(array($phone, (string)($msgId ?? ''), $text));
+        $myBufId  = (int)$pdo->lastInsertId();
+        // Dipakai untuk membatalkan balasan "usang": bila saat bot menyiapkan balasan ada pesan lebih baru dari pelanggan yang sama,
+        // balasan lama dibuang dan balasan berikutnya yang mencakup semua pesan (riwayat) yang dikirim.
+        $GLOBALS['BOT_BUF_ID']    = $myBufId;
+        $GLOBALS['BOT_BUF_PHONE'] = $phone;
+        $GLOBALS['BOT_PDO']       = $pdo;
+        logIt("DEBOUNCE mulai: $phone buf=$myBufId jeda={$debounceSec}s");
+        $waitUntil = microtime(true) + $debounceSec;
+        $yield = false;
+        do {
+            usleep(700000);
+            $chk = $pdo->prepare("SELECT
+                (SELECT COUNT(*) FROM ci_bot_msg_buffer WHERE phone = ? AND claimed = 0 AND id > ?) AS newer,
+                (SELECT TIMESTAMPDIFF(SECOND, MIN(created_at), NOW()) FROM ci_bot_msg_buffer WHERE phone = ? AND claimed = 0) AS oldest_age");
+            $chk->execute(array($phone, $myBufId, $phone));
+            $rw = $chk->fetch(PDO::FETCH_ASSOC);
+            if ((int)($rw['newer'] ?? 0) > 0) {
+                // Ada pesan yang lebih baru: serahkan padanya (kecuali sudah menunggu terlalu lama, >30 dtk -> proses sekarang)
+                if ((int)($rw['oldest_age'] ?? 0) < 30) { $yield = true; }
+                break;
+            }
+        } while (microtime(true) < $waitUntil);
+
+        if ($yield) {
+            logIt("DEBOUNCE: $phone masih mengetik - menunggu pesan berikutnya (buf=$myBufId)");
+            @http_response_code(200); exit('OK');
+        }
+
+        // Klaim semua pesan yang belum diproses dari nomor ini dan gabungkan
+        $claimToken = substr(md5(uniqid('', true)), 0, 24);
+        $up = $pdo->prepare("UPDATE ci_bot_msg_buffer SET claimed = 1, claim_token = ? WHERE phone = ? AND claimed = 0");
+        $up->execute(array($claimToken, $phone));
+        if ($up->rowCount() === 0) {
+            logIt("DEBOUNCE: pesan $phone sudah diproses proses lain - keluar");
+            @http_response_code(200); exit('OK');
+        }
+        $sel = $pdo->prepare("SELECT msg_text FROM ci_bot_msg_buffer WHERE claim_token = ? ORDER BY id ASC");
+        $sel->execute(array($claimToken));
+        $partsMsg = array_values(array_filter(array_map('trim', $sel->fetchAll(PDO::FETCH_COLUMN)), 'strlen'));
+        if (count($partsMsg) > 1) {
+            $text = implode("\n", $partsMsg);
+            $isAddressText = (!$isLocation) && looksLikeFullAddress($text);
+            $GLOBALS['BOT_DEBOUNCED'] = true;
+            logIt("DEBOUNCE: " . count($partsMsg) . " pesan digabung dari $phone, dibalas satu kali");
+        }
+    } catch (\Throwable $e) {
+        logIt("DEBOUNCE ERROR (diabaikan, pesan diproses langsung): " . $e->getMessage());
+    }
 }
 
 
@@ -718,8 +938,22 @@ logIt("Customer: $customerName");
 
 $expUserId = isExpensePhone($phone, $EXPENSE_PHONES);
 
+$stateNotes = array();   // catatan untuk AI (status percakapan)
+$sewaType   = null;
+
+// Pesan yang SAMA dari nomor yang sama dalam <25 detik dianggap kiriman ganda (mis. webhook terkirim dua kali) -> jangan dibalas dua kali
+if (empty($GLOBALS['BOT_BUF_ID']) && $expUserId === false && !$isAdmin && empty($isFromMe) && trim((string)$text) !== '') {   // debounce sudah menangani pesan ganda
+    $fp = md5(trim((string)$text));
+    $lastMsg = expGetPending($pdo, $phone, 'last_msg');
+    if (is_array($lastMsg) && ($lastMsg['h'] ?? '') === $fp && (time() - (int)($lastMsg['t'] ?? 0)) < 25) {
+        logIt("DUPLICATE CONTENT: pesan yang sama dari $phone dalam <25 dtk - diabaikan");
+        @http_response_code(200); exit('OK');
+    }
+    expSavePending($pdo, $phone, array('h' => $fp, 't' => time()), 'last_msg');
+}
+
 // ── PILIH SEWA PRIBADI / PERUSAHAAN FLOW ────────────────────────────────────
-if ($expUserId === false && !$isAdmin) {
+if ($expUserId === false && !$isAdmin && !$isPaymentProof) {
     // 1. Cek apakah sewa_type sudah tersimpan di bot_wa_pending
     $sewaType = expGetPending($pdo, $phone, 'sewa_type');
 
@@ -737,53 +971,53 @@ if ($expUserId === false && !$isAdmin) {
     // Jika sewa_type masih null (client baru / belum memilih)
     if ($sewaType === null) {
         $waitingSewaType = expGetPending($pdo, $phone, 'waiting_sewa_type');
+        $ansType   = parseSewaTypeAnswer($text);
+        $pureAnswer = isPureTypeAnswer($text);
 
-        if ($waitingSewaType === null) {
-            // Belum pernah ditanya, kirim pertanyaan pertama
-            $replyMsg = "Halo kak! 😊 Selamat datang di Istana Komputer.\n\nSebelum kita lanjut, kakak berencana sewa laptop untuk kebutuhan *Pribadi* atau *Perusahaan/Kantor* nih? (Ketik pilihan kakak ya)";
+        if ($ansType === 'perusahaan') {
+            // Perusahaan -> simpan dan arahkan ke WA admin perusahaan
+            expClearPending($pdo, $phone, 'waiting_sewa_type');
+            expSavePending($pdo, $phone, 'perusahaan', 'sewa_type');
+            $replyMsg = "Baik kak! Untuk penyewaan atas nama *Perusahaan/Kantor*, mohon hubungi admin khusus kami melalui WhatsApp di nomor berikut ya kak:\n\n👉 https://wa.me/62895384314416 (0895-3843-14416) 🙏😊";
             sendWA($phone, $replyMsg, $token, $url);
             saveHistory($pdo, $phone, 'assistant', $replyMsg);
-            expSavePending($pdo, $phone, 'waiting', 'waiting_sewa_type');
-            http_response_code(200); exit('OK');
+            $nowStr = date('Y-m-d H:i:s');
+            $pdo->prepare("INSERT INTO bot_paused_phones (phone, paused_by, status, created_at, updated_at) VALUES (?, 'customer', 'paused', ?, ?) ON DUPLICATE KEY UPDATE status='paused', created_at=VALUES(created_at), updated_at=VALUES(updated_at)")
+                ->execute([$phone, $nowStr, $nowStr]);
+            @http_response_code(200); exit('OK');
+        } elseif ($ansType === 'pribadi') {
+            expClearPending($pdo, $phone, 'waiting_sewa_type');
+            expSavePending($pdo, $phone, 'pribadi', 'sewa_type');
+            $sewaType = 'pribadi';
+            if ($pureAnswer) {
+                $replyMsg = "Siap kak, untuk pribadi ya 😊 Mau tanya spek laptop, harga sewa, atau langsung booking?";
+                sendWA($phone, $replyMsg, $token, $url);
+                saveHistory($pdo, $phone, 'assistant', $replyMsg);
+                @http_response_code(200); exit('OK');
+            }
+            // Jawaban sekaligus berisi pertanyaan lain -> biarkan AI menjawab (jangan dicegat template)
+            $stateNotes[] = "Pelanggan baru saja menyatakan sewa untuk PRIBADI. Jawab pertanyaannya langsung; jangan tanyakan jenis sewa lagi.";
         } else {
-            // Sedang menunggu jawaban
-            $jawaban = trim(strtolower($text));
-            $isPribadi = (strpos($jawaban, 'pribadi') !== false || $jawaban === '1' || strpos($jawaban, 'perorangan') !== false || strpos($jawaban, 'sendiri') !== false || strpos($jawaban, 'personal') !== false);
-            // Catatan: 'pt' dan 'cv' dihapus karena terlalu pendek dan bisa false-positive (e.g. 'laptop' mengandung 'pt')
-            $isPerusahaan = (!$isPribadi) && (strpos($jawaban, 'perusahaan') !== false || $jawaban === '2' || strpos($jawaban, 'kantor') !== false || strpos($jawaban, 'bisnis') !== false || strpos($jawaban, 'company') !== false || strpos($jawaban, 'instansi') !== false || strpos($jawaban, 'korporat') !== false);
-
-            if ($isPribadi) {
-                // Pilih Pribadi -> Simpan sewa_type dan hapus waiting status
-                expClearPending($pdo, $phone, 'waiting_sewa_type');
-                expSavePending($pdo, $phone, 'pribadi', 'sewa_type');
-                
-                // Teruskan ke normal flow dengan menyapa ramah
-                $replyMsg = "Baik kak, sewa untuk kebutuhan Pribadi ya. Ada yang bisa kami bantu? Kakak mau tanya-tanya spek laptop atau harga sewa?";
-                sendWA($phone, $replyMsg, $token, $url);
-                saveHistory($pdo, $phone, 'assistant', $replyMsg);
-                http_response_code(200); exit('OK');
-            } elseif ($isPerusahaan) {
-                // Pilih Perusahaan -> Simpan sewa_type dan arahkan ke WA admin perusahaan
-                expClearPending($pdo, $phone, 'waiting_sewa_type');
-                expSavePending($pdo, $phone, 'perusahaan', 'sewa_type');
-
-                // Arahkan ke nomor WA 0895384314416
-                $replyMsg = "Baik kak! Untuk penyewaan atas nama *Perusahaan/Kantor*, mohon hubungi admin khusus kami melalui WhatsApp di nomor berikut ya kak:\n\n👉 https://wa.me/62895384314416 (0895-3843-14416) 🙏😊";
-                sendWA($phone, $replyMsg, $token, $url);
-                saveHistory($pdo, $phone, 'assistant', $replyMsg);
-
-                // Pause bot agar tidak mengganggu proses admin
-                $nowStr = date('Y-m-d H:i:s');
-                $pdo->prepare("INSERT INTO bot_paused_phones (phone, paused_by, status, created_at, updated_at) VALUES (?, 'customer', 'paused', ?, ?) ON DUPLICATE KEY UPDATE status='paused', created_at=VALUES(created_at), updated_at=VALUES(updated_at)")
-                    ->execute([$phone, $nowStr, $nowStr]);
-
-                http_response_code(200); exit('OK');
+            if ($waitingSewaType === null) {
+                if (isGreetingOnly($text)) {
+                    // Hanya menyapa -> sapa balik + tanyakan jenis sewa
+                    $replyMsg = "Halo kak! 😊 Selamat datang di Istana Komputer.\n\nSebelum kita lanjut, kakak berencana sewa laptop untuk kebutuhan *Pribadi* atau *Perusahaan/Kantor* nih? (Ketik pilihan kakak ya)";
+                    sendWA($phone, $replyMsg, $token, $url);
+                    saveHistory($pdo, $phone, 'assistant', $replyMsg);
+                    expSavePending($pdo, $phone, '1', 'waiting_sewa_type');
+                    @http_response_code(200); exit('OK');
+                }
+                // Pesan pertama sudah berisi pertanyaan/keperluan: JANGAN dicegat. AI menjawab lalu menanyakan jenis sewa di akhir.
+                expSavePending($pdo, $phone, '1', 'waiting_sewa_type');
+                $stateNotes[] = "Jenis sewa (pribadi / perusahaan) BELUM diketahui. Jawab dulu pertanyaan pelanggan secara langsung, lalu di akhir jawaban tanyakan singkat: sewa untuk pribadi atau kantor/perusahaan?";
             } else {
-                // Jawaban tidak valid, tanyakan ulang
-                $replyMsg = "Mohon maaf kak, untuk melanjutkan mohon konfirmasi terlebih dahulu: Kakak ingin sewa untuk kebutuhan *Pribadi* atau *Perusahaan/Kantor*? 😊";
-                sendWA($phone, $replyMsg, $token, $url);
-                saveHistory($pdo, $phone, 'assistant', $replyMsg);
-                http_response_code(200); exit('OK');
+                $asks = max(1, (int)$waitingSewaType);
+                if ($asks < 2) {
+                    expSavePending($pdo, $phone, (string)($asks + 1), 'waiting_sewa_type');
+                    $stateNotes[] = "Jenis sewa belum dijawab pelanggan (sudah ditanya sekali). Jawab dulu pertanyaannya, lalu ingatkan SEKALI lagi dengan kalimat yang berbeda dan singkat.";
+                } else {
+                    $stateNotes[] = "Jenis sewa belum dijawab tetapi sudah ditanya 2 kali: JANGAN tanya lagi. Jawab saja sesuai pertanyaan pelanggan.";
+                }
             }
         }
     } else {
@@ -798,12 +1032,12 @@ if ($expUserId === false && !$isAdmin) {
                 $replyMsg = "Baik kak, kami ubah ke sewa Pribadi ya. Ada yang bisa kami bantu? Silakan tanya spek laptop, harga sewa, atau mau langsung booking? 😊";
                 sendWA($phone, $replyMsg, $token, $url);
                 saveHistory($pdo, $phone, 'assistant', $replyMsg);
-                http_response_code(200); exit('OK');
+                @http_response_code(200); exit('OK');
             }
             $replyMsg = "Kak, untuk penyewaan *Perusahaan/Kantor*, silakan langsung hubungi admin kami di WhatsApp berikut ya:\n\n👉 https://wa.me/62895384314416 (0895-3843-14416) 🙏😊";
             sendWA($phone, $replyMsg, $token, $url);
             saveHistory($pdo, $phone, 'assistant', $replyMsg);
-            http_response_code(200); exit('OK');
+            @http_response_code(200); exit('OK');
         }
     }
 }
@@ -829,7 +1063,7 @@ if ($expUserId !== false && $type === 'text') {
         } else {
             sendWA($phone, "Balas *1* tetap simpan atau *2* batal", $token, $url);
         }
-        http_response_code(200); exit('OK');
+        @http_response_code(200); exit('OK');
     }
 
     $pendingItems = expGetPending($pdo, $phone, 'expense_items');
@@ -852,7 +1086,7 @@ if ($expUserId !== false && $type === 'text') {
 Balas *1* Bisnis atau *2* Pribadi ya. 
 (Ketik *batal* kalau mau dicancel)", $token, $url);
         }
-        http_response_code(200); exit('OK');
+        @http_response_code(200); exit('OK');
     }
 
     $items = expParseItems($text);
@@ -889,7 +1123,7 @@ Contoh:
 • parkir 5k", $token, $url);
         logIt("EXPENSE: format tidak dikenali");
     }
-    http_response_code(200); exit('OK');
+    @http_response_code(200); exit('OK');
 }
 // ── END EXPENSE BOT ──────────────────────────────────────────────────────────
 
@@ -926,17 +1160,54 @@ $isAskingHowToTransfer = (
     strpos($textLower, 'via apa') !== false
 );
 
-if ($type === 'image' || $type === 'document' || ($isTransferQuery && !$isAskingHowToTransfer)) {
-    logIt("PAYMENT / TRANSFER PROOF HANDLER: bukti transfer/foto/dokumen diterima dari $phone (type=$type)");
+// Setiap pelanggan mengirim gambar/dokumen (atau teks bukti pembayaran): bot menjawab singkat & profesional, bot DIJEDA untuk
+// nomor itu, dan admin dikabari untuk memeriksa berkasnya. Isi berkas tidak dibaca oleh bot.
+$isMediaFile = ($type === 'image' || $type === 'document' || !empty($hasFile));
+$proofCond   = ($isMediaFile || $isPaymentProof || ($isTransferQuery && !$isAskingHowToTransfer));
 
-    $reply = "Oke siap, kami cek dulu ya 🙏";
+if ($proofCond) {
+    logIt("FILE/BUKTI HANDLER: berkas atau bukti pembayaran diterima dari $phone (type=$type, media=" . ($isMediaFile ? 'ya' : 'tidak') . ")");
 
-    sendWA($phone, $reply, $token, $url);
-    saveHistory($pdo, $phone, 'user', !empty($text) && $text !== '[GAMBAR_DIKIRIM]' ? $text : ($type === 'image' ? '[Mengirim bukti transfer/foto]' : '[Mengirim dokumen/bukti transfer]'));
-    saveHistory($pdo, $phone, 'assistant', $reply);
+    $nowStrPay = date('Y-m-d H:i:s');
+    $pauseBy   = $isMediaFile ? 'file_received' : 'payment_proof';
+    $pdo->prepare("INSERT INTO bot_paused_phones (phone, paused_by, status, created_at, updated_at) VALUES (?, ?, 'paused', ?, ?) ON DUPLICATE KEY UPDATE paused_by=VALUES(paused_by), status='paused', created_at=VALUES(created_at), updated_at=VALUES(updated_at)")
+        ->execute([$phone, $pauseBy, $nowStrPay, $nowStrPay]);
 
-    logIt("PAYMENT / TRANSFER PROOF HANDLER: replied to $phone");
-    http_response_code(200); exit('OK');
+    // Beberapa berkas dikirim beruntun -> cukup satu balasan & satu notifikasi (dalam 30 detik)
+    $lastNotice = expGetPending($pdo, $phone, 'file_notice');
+    if (is_array($lastNotice) && (time() - (int)($lastNotice['t'] ?? 0)) < 30) {
+        logIt("FILE/BUKTI HANDLER: berkas beruntun dari $phone - balasan & notifikasi sudah dikirim, dilewati");
+        @http_response_code(200); exit('OK');
+    }
+    expSavePending($pdo, $phone, array('t' => time()), 'file_notice');
+
+    // Kata-kata balasan (bisa diganti lewat konfigurasi bot: "file_reply"; pisahkan beberapa pesan dengan |||)
+    if ($isMediaFile) {
+        $reply = !empty($cfg['file_reply']) ? (string)$cfg['file_reply']
+            : "Terima kasih kak, file yang kakak kirim sudah kami terima 🙏|||Kami periksa terlebih dahulu ya kak, mohon ditunggu sebentar. Admin kami akan segera menindaklanjuti.";
+    } else {
+        $reply = "Terima kasih kak, informasi pembayarannya sudah kami terima 🙏|||Kami cek dulu ya kak untuk transaksinya, mohon ditunggu sebentar. Admin kami akan segera mengonfirmasi.";
+    }
+    sendWAHuman($phone, $reply, $token, $url);
+    saveHistory($pdo, $phone, 'user', !empty($text) && $text !== '[GAMBAR_DIKIRIM]' ? $text : ($type === 'image' ? '[Mengirim gambar/foto]' : '[Mengirim file/dokumen]'));
+    saveHistory($pdo, $phone, 'assistant', str_replace('|||', "\n", $reply));
+
+    // ── Notifikasi ke semua nomor admin ──
+    $jenisBukti = $type === 'image' ? 'gambar/foto' : ($type === 'document' ? 'dokumen' : ($isMediaFile ? 'file' : 'pesan teks'));
+    $tfDetail = "";
+    if (!$isMediaFile && $text !== '') $tfDetail .= "Isi pesan: " . mb_substr(preg_replace('/\s+/u', ' ', $text), 0, 300, 'UTF-8') . "\n";
+    elseif ($isMediaFile && $text !== '' && $text !== '[GAMBAR_DIKIRIM]') $tfDetail .= "Keterangan dari pelanggan: " . mb_substr(preg_replace('/\s+/u', ' ', $text), 0, 300, 'UTF-8') . "\n";
+    $mediaUrl = botMediaUrl($data);
+    if ($mediaUrl !== '') $tfDetail .= "Berkas: " . $mediaUrl . "\n";
+    if (!empty($customer['invoice_number'])) $tfDetail .= "Invoice terkait: {$customer['invoice_number']}" . (!empty($customer['status_pembayaran']) ? " (status bayar: {$customer['status_pembayaran']})" : "") . "\n";
+
+    $adminNotif = "🔔 *Berkas / Bukti Masuk*\n\nDari: wa.me/{$phone}\nJenis: {$jenisBukti}\n" . $tfDetail . "\nBot untuk nomor ini sudah di-pause otomatis. Silakan periksa & tindak lanjuti manual di chat customer tsb, lalu ketik *play bot* di chat itu (dari nomor bisnis) kalau sudah selesai supaya bot aktif lagi.";
+    foreach ($ADMIN_PHONES as $adminPhone) {
+        sendWA($adminPhone, $adminNotif, $token, $url);
+    }
+
+    logIt("FILE/BUKTI HANDLER: replied to $phone, paused, notified admin");
+    @http_response_code(200); exit('OK');
 }
 
 // ── Handle pesan suara / voice note / audio ────────────────────────────────
@@ -950,7 +1221,7 @@ if ($type === 'audio' || $type === 'voice' || $type === 'ptt') {
     saveHistory($pdo, $phone, 'assistant', $reply);
 
     logIt("AUDIO HANDLER: replied to $phone");
-    http_response_code(200); exit('OK');
+    @http_response_code(200); exit('OK');
 }
 
 // ── Handle gambar DENGAN caption — masukkan caption sebagai pesan teks biasa ──
@@ -958,18 +1229,104 @@ if ($type === 'image' && !empty($text) && $text !== '[GAMBAR_DIKIRIM]') {
     logIt("IMAGE WITH CAPTION: '$text' — treated as text message");
 }
 
+// -- Handle KONFIRMASI alamat teks yang baru di-geocode --
+$pendingAddrConfirm = expGetPending($pdo, $phone, 'address_confirm');
+$ynAddr = ($pendingAddrConfirm !== null && !$isLocation) ? parseYesNo($text) : null;
+if ($pendingAddrConfirm !== null && !$isLocation && $ynAddr === null) {
+    // Bukan jawaban Ya/Tidak (mis. pelanggan bertanya hal lain) -> jangan dijebak; AI yang menjawab
+    $stateNotes[] = "Sistem baru saja menampilkan alamat hasil deteksi dan menunggu konfirmasi pelanggan (Ya/Tidak). Jawab dulu pertanyaan pelanggan, lalu ingatkan singkat untuk konfirmasi alamatnya.";
+}
+if ($pendingAddrConfirm !== null && !$isLocation && $ynAddr !== null) {
+    $isYa    = ($ynAddr === 'ya');
+    $isTidak = ($ynAddr === 'tidak');
+
+    if ($isYa) {
+        expClearPending($pdo, $phone, 'address_confirm');
+        $jarak = (float) $pendingAddrConfirm['jarak'];
+        $maps  = $pendingAddrConfirm['maps'] ?? '';
+        if ($jarak > 40) {
+            $jarakTeks = number_format($jarak, 1, '.', '') . ' km';
+            $replyMsg = "Maaf kak, lokasi kakak berada di jarak *{$jarakTeks}* dari toko kami \xf0\x9f\x99\x8f\n\nSaat ini jangkauan pengiriman kami maksimal 40km. Untuk lokasi di luar itu, laptop bisa diambil langsung ke toko ya kak \xf0\x9f\x98\x8a";
+            logIt("ADDR CONFIRM ya: jarak=$jarak km, melewati batas 40km - tolak");
+        } elseif (in_array(expGetPending($pdo, $phone, 'sewa_type'), array('pribadi', 'perusahaan'), true)) {
+            // Jenis sewa SUDAH diketahui -> jangan ditanya lagi, langsung putuskan sesuai radius
+            $knownT = expGetPending($pdo, $phone, 'sewa_type');
+            expClearPending($pdo, $phone, 'location_type');
+            expSavePending($pdo, $phone, ['jarak' => $jarak, 'maps' => $maps, 'ts' => time()], 'last_location');
+            $replyMsg = "Baik kak, alamatnya sudah kami catat 📍\n" . processLocationForType($pdo, $phone, $jarak, $knownT);
+            logIt("ADDR CONFIRM ya: jarak=$jarak km - jenis sewa sudah diketahui ($knownT)");
+        } else {
+            expSavePending($pdo, $phone, ['jarak' => $jarak, 'maps' => $maps], 'location_type');
+            expSavePending($pdo, $phone, ['jarak' => $jarak, 'maps' => $maps, 'ts' => time()], 'last_location');
+            $jarakTeks = number_format($jarak, 1, '.', '') . ' km';
+            $ongkirInfo = getOngkirByJarak($pdo, $jarak);
+            $ongkirHint = "";
+            if ($ongkirInfo && empty($ongkirInfo['out_of_range'])) {
+                $ongkirHint = "\n\xf0\x9f\x92\xb0 *Estimasi Ongkir ({$jarakTeks}):* Antar saja Rp" . number_format($ongkirInfo['antar_saja'], 0, ',', '.') . " | Antar-Jemput Rp" . number_format($ongkirInfo['antar_jemput'], 0, ',', '.') . "\n";
+            }
+            $replyMsg = "Baik kak, jaraknya sekitar *{$jarakTeks}* dari toko kami{$ongkirHint}\nSebelum kami konfirmasi pengiriman, boleh tahu rencananya sewa untuk:\n1. \xf0\x9f\x8f\xa0 *Pribadi*\n2. \xf0\x9f\x8f\xa2 *Perusahaan / Kantor*";
+            logIt("ADDR CONFIRM ya: jarak=$jarak km - lanjut tanya tipe sewa");
+        }
+    } elseif ($isTidak) {
+        expClearPending($pdo, $phone, 'address_confirm');
+        $replyMsg = "Baik kak, mohon maaf alamatnya kurang pas \xf0\x9f\x99\x8f Boleh coba share lokasi langsung lewat fitur *Share Location* WhatsApp ya kak? Biar kami bisa cek jaraknya lebih akurat \xf0\x9f\x93\x8d";
+        logIt("ADDR CONFIRM tidak - minta share location");
+    } else {
+        $replyMsg = "Maaf kak, kami belum mengerti jawabannya \xf0\x9f\x98\x85 Apakah alamat yang terdeteksi tadi sudah *benar*? (Ya / Tidak)";
+        logIt("ADDR CONFIRM: jawaban tidak dikenali, tanya ulang");
+    }
+
+    sendWA($phone, $replyMsg, $token, $url);
+    saveHistory($pdo, $phone, 'assistant', $replyMsg);
+    @http_response_code(200); exit('OK');
+}
+
+// -- Handle alamat TEKS baru -- geocode, lalu minta konfirmasi --
+if ($isAddressText) {
+    $geo = geocodeAddress($text);
+    if ($geo) {
+        $jarak = hitungJarakJalan(-6.2664338, 106.8758517, $geo['lat'], $geo['lng']);
+        $jarakTeks = number_format($jarak, 1, '.', '') . ' km';
+        $mapsUrl = "https://www.google.com/maps?q={$geo['lat']},{$geo['lng']}";
+
+        expSavePending($pdo, $phone, ['jarak' => $jarak, 'maps' => $mapsUrl], 'address_confirm');
+
+        $replyMsg = "Kami deteksi lokasi kakak di sekitar:\n\xf0\x9f\x93\x8d *{$geo['display_name']}*\n\nJaraknya kira-kira *{$jarakTeks}* dari toko kami. Ini sudah sesuai kak? (Ya / Tidak)\n\n_Kalau mau lebih akurat, kakak juga bisa share lokasi langsung lewat WhatsApp ya \xf0\x9f\x99\x8f_";
+        logIt("ADDR TEXT geocoded: '$text' -> lat={$geo['lat']} lng={$geo['lng']} jarak=$jarak km");
+
+        sendWA($phone, $replyMsg, $token, $url);
+        saveHistory($pdo, $phone, 'assistant', $replyMsg);
+        @http_response_code(200); exit('OK');
+    } else {
+        logIt("ADDR TEXT: geocoding gagal untuk '$text', lanjut ke AI normal");
+    }
+}
+
 // ── Handle lokasi — tanya dulu pribadi/perusahaan, lalu putuskan radius ───────
 $pendingLoc = expGetPending($pdo, $phone, 'location_type');
 
 // Kasus A: ada pending lokasi tersimpan, dan user baru balas pribadi/perusahaan
-if ($pendingLoc !== null && isset($pendingLoc['jarak']) && !$isLocation) {
+$ansTypeLoc = ($pendingLoc !== null && isset($pendingLoc['jarak']) && !$isLocation) ? parseSewaTypeAnswer($text) : null;
+if ($ansTypeLoc === 'pribadi' && !isPureTypeAnswer($text)) {
+    // Jawaban pribadi + info/pertanyaan lain (mis. "pribadi 1 hari, ada deposit?"): catat pilihan lalu biarkan AI menjawab semuanya
+    expClearPending($pdo, $phone, 'location_type');
+    expSavePending($pdo, $phone, 'pribadi', 'sewa_type');
+    $stateNotes[] = "Pelanggan memilih sewa PRIBADI dan lokasinya sudah diterima (jarak " . number_format((float)$pendingLoc['jarak'], 1, '.', '') . " km). Aturan: sewa pribadi hanya bisa diantar maksimal 20 km dari toko; di luar itu laptop diambil ke toko atau bisa beralih ke sewa perusahaan (maks 40 km). Sampaikan hasilnya sambil menjawab pertanyaan/info lain dari pelanggan.";
+    $ansTypeLoc = null;
+    $pendingLoc = null;
+}
+if ($pendingLoc !== null && isset($pendingLoc['jarak']) && !$isLocation && $ansTypeLoc === null) {
+    // Bukan jawaban pribadi/perusahaan (mis. "Harus deposit ya kak") -> JANGAN dijebak; AI menjawab dulu
+    $stateNotes[] = "Pelanggan sudah membagikan lokasi (jarak " . number_format((float)$pendingLoc['jarak'], 1, '.', '') . " km), tetapi jenis sewa (pribadi/perusahaan) belum dijawab. Jawab dulu pertanyaan pelanggan secara langsung, lalu tanyakan singkat sekali: sewa untuk pribadi atau kantor?";
+}
+if ($pendingLoc !== null && isset($pendingLoc['jarak']) && !$isLocation && $ansTypeLoc !== null) {
     $jarakTersimpan  = (float)$pendingLoc['jarak'];
     $jarakTeks       = number_format($jarakTersimpan, 1, '.', '') . ' km';
     $mapsUrl         = $pendingLoc['maps'] ?? '';
-    $jawaban         = strtolower(trim($text));
 
-    $isPribadi     = strpos($jawaban, 'pribadi') !== false || strpos($jawaban, '1') !== false || strpos($jawaban, 'personal') !== false;
-    $isPerusahaan  = strpos($jawaban, 'perusahaan') !== false || strpos($jawaban, '2') !== false || strpos($jawaban, 'kantor') !== false || strpos($jawaban, 'bisnis') !== false || strpos($jawaban, 'company') !== false;
+    $isPribadi     = ($ansTypeLoc === 'pribadi');
+    $isPerusahaan  = ($ansTypeLoc === 'perusahaan');
+    expSavePending($pdo, $phone, $ansTypeLoc, 'sewa_type');   // ingat pilihan agar tidak ditanya lagi
 
     if ($isPribadi) {
         expClearPending($pdo, $phone, 'location_type');
@@ -1005,13 +1362,13 @@ if ($pendingLoc !== null && isset($pendingLoc['jarak']) && !$isLocation) {
 
     sendWA($phone, $replyMsg, $token, $url);
     saveHistory($pdo, $phone, 'assistant', $replyMsg);
-    http_response_code(200); exit('OK');
+    @http_response_code(200); exit('OK');
 }
 
 // Kasus B: user baru kirim lokasi — tanya dulu pribadi/perusahaan
 if ($isLocation) {
     $locRaw  = $GLOBALS['_locRaw'] ?? null;
-    $jarak   = $locRaw ? hitungJarak(-6.2664338, 106.8758517, (float)$locRaw['lat'], (float)$locRaw['lng']) : 0;
+    $jarak   = $locRaw ? hitungJarakJalan(-6.2664338, 106.8758517, (float)$locRaw['lat'], (float)$locRaw['lng']) : 0;
     $jarakTeks = number_format($jarak, 1, '.', '') . ' km';
     $mapsUrl = $locRaw ? "https://www.google.com/maps?q={$locRaw['lat']},{$locRaw['lng']}" : '';
 
@@ -1021,7 +1378,17 @@ if ($isLocation) {
         expClearPending($pdo, $phone, 'location_type');
         logIt("LOC: jarak=$jarak km, melewati batas 40km — tolak");
     } else {
-        // Dalam jangkauan — tanya tipe sewa dulu
+        // Dalam jangkauan. Bila jenis sewa SUDAH diketahui -> langsung putuskan; bila belum -> tanya sekali
+        expSavePending($pdo, $phone, ['jarak' => $jarak, 'maps' => $mapsUrl, 'ts' => time()], 'last_location');
+        $knownTypeLoc = expGetPending($pdo, $phone, 'sewa_type');
+        if (in_array($knownTypeLoc, array('pribadi', 'perusahaan'), true)) {
+            expClearPending($pdo, $phone, 'location_type');
+            $replyMsg = "Oke kak, lokasinya sudah kami terima 📍\n" . processLocationForType($pdo, $phone, $jarak, $knownTypeLoc);
+            logIt("LOC: jarak=$jarak km - jenis sewa sudah diketahui ($knownTypeLoc), tidak tanya ulang");
+            sendWA($phone, $replyMsg, $token, $url);
+            saveHistory($pdo, $phone, 'assistant', $replyMsg);
+            @http_response_code(200); exit('OK');
+        }
         expSavePending($pdo, $phone, ['jarak' => $jarak, 'maps' => $mapsUrl], 'location_type');
         $ongkirInfo = getOngkirByJarak($pdo, $jarak);
         $ongkirHint = "";
@@ -1034,7 +1401,7 @@ if ($isLocation) {
 
     sendWA($phone, $replyMsg, $token, $url);
     saveHistory($pdo, $phone, 'assistant', $replyMsg);
-    http_response_code(200); exit('OK');
+    @http_response_code(200); exit('OK');
 }
 
 // ── Handle "Pesan via katalog" (Dahulukan agar tidak kena isLaptopQuery) ─
@@ -1069,7 +1436,7 @@ if (stripos($text, 'Pesan via katalog') !== false) {
         saveHistory($pdo, $phone, 'assistant', $msg);
 
         logIt("CATALOG SELECTION RESPONDED");
-        http_response_code(200); exit('OK');
+        @http_response_code(200); exit('OK');
     }
 }
 
@@ -1175,7 +1542,7 @@ if ($isAdminRequest) {
     saveHistory($pdo, $phone, 'user',      $text);
     saveHistory($pdo, $phone, 'assistant', $replyMsg);
     logIt("ADMIN REQUEST: $phone di-pause 1 jam");
-    http_response_code(200); exit('OK');
+    @http_response_code(200); exit('OK');
 }
 
 // ── Handle permintaan install aplikasi ─────────────────────────────────────
@@ -1199,7 +1566,7 @@ if ($pendingInstall !== null && isset($pendingInstall['waiting'])) {
     }
     sendWA($phone, $replyMsg, $token, $url);
     saveHistory($pdo, $phone, 'assistant', $replyMsg);
-    http_response_code(200); exit('OK');
+    @http_response_code(200); exit('OK');
 }
 
 // Deteksi permintaan install baru
@@ -1225,7 +1592,7 @@ if (isInstallQuery($text) && !$isLocation) {
     }
     sendWA($phone, $replyMsg, $token, $url);
     saveHistory($pdo, $phone, 'assistant', $replyMsg);
-    http_response_code(200); exit('OK');
+    @http_response_code(200); exit('OK');
 }
 
 // ── Handle jika sewa selesai & minta diambil/dijemput ───────────────────────
@@ -1272,7 +1639,7 @@ if ($isRetrievalQuery && !$isLocation) {
     saveHistory($pdo, $phone, 'assistant', $replyMsg);
     
     logIt("RETRIEVAL REQUEST: $phone di-pause 1 jam + notify group");
-    http_response_code(200); exit('OK');
+    @http_response_code(200); exit('OK');
 }
 
 // ── Handle pertanyaan promo/diskon ──────────────────────────────────────────
@@ -1302,7 +1669,7 @@ if ($isPromoCheck && !$isLocation) {
 
     sendWA($phone, $msg, $token, $url);
     saveHistory($pdo, $phone, 'assistant', $msg);
-    http_response_code(200); exit('OK');
+    @http_response_code(200); exit('OK');
 }
 
 // ── Handle pertanyaan cek data/status pesanan ────────────────────────────────
@@ -1358,7 +1725,7 @@ if (($isDataCheck || $isInvoiceOnly) && !$isLocation) {
     sendWA($phone, $msg, $token, $url);
     saveHistory($pdo, $phone, 'assistant', $msg);
     logIt("DATA CHECK: customer=".($customer ? 'FOUND' : 'NOT FOUND'));
-    http_response_code(200); exit('OK');
+    @http_response_code(200); exit('OK');
 }
 
 // ── BARU: Jika user tanya katalog/spek laptop, kirim langsung dari DB ──
@@ -1401,29 +1768,22 @@ if (isLaptopQuery($text) && !$isLocation && !$isPerpanjang && !$alreadySentCatal
     $isI3 = (bool)preg_match('/\bi3\b|\bcore\s*i3\b/i', $textLower);
     $isI5 = (bool)preg_match('/\bi5\b|\bcore\s*i5\b/i', $textLower);
 
-    if ($isI3 && !$isI5) {
-        $prices = getRentalPrices($pdo, 'i3');
-        $priceText = formatRentalPriceList($prices, 'i3');
-        $askMsg = "Ada unit Core i3 yang diincer? Atau mau tanya spek lengkapnya dulu kak?";
-    } elseif ($isI5 && !$isI3) {
-        $prices = getRentalPrices($pdo, 'i5');
-        $priceText = formatRentalPriceList($prices, 'i5');
-        $askMsg = "Ada unit Core i5 yang diincer? Atau mau tanya spek lengkapnya dulu kak?";
-    } else {
-        $prices = getRentalPrices($pdo);
-        $priceText = formatRentalPriceList($prices);
-        $askMsg = "Ada unit yang diincer? Atau mau tanya spek dulu? Rencananya buat pribadi atau kantor kak?";
-    }
-    
-    $msg = "Ini kak katalog unitnya:\nhttps://wa.me/c/6281210846420\n\n";
-    $msg .= $priceText;
-    $msg .= $askMsg;
+    // Jawaban harga yang ringkas & natural: link katalog + harga 1 hari/1 minggu/1 bulan, lalu tanya durasi
+    // (jenis sewa hanya ditanyakan bila memang belum diketahui)
+    $grpFilter = ($isI3 && !$isI5) ? 'i3' : (($isI5 && !$isI3) ? 'i5' : null);
+    $prices    = $grpFilter ? getRentalPrices($pdo, $grpFilter) : getRentalPrices($pdo);
+    $priceText = formatRentalPriceCompact($prices, $grpFilter);
+    $askDur    = "Biasanya kakak butuh laptopnya untuk berapa hari? Nanti langsung saya hitungkan total biayanya 😊";
+    $askType   = ($sewaType === null) ? " Oh iya, rencananya buat pribadi atau kantor kak?" : "";
 
-    sendWA($phone, $msg, $token, $url);
-    saveHistory($pdo, $phone, 'assistant', $msg);
+    $msg  = "Ini katalog unitnya kak 👇\nhttps://wa.me/c/6281210846420";
+    $msg .= "|||" . ($priceText !== "" ? $priceText . "\n" : "") . $askDur . $askType;
+
+    sendWAHuman($phone, $msg, $token, $url);
+    saveHistory($pdo, $phone, 'assistant', str_replace('|||', "\n\n", $msg));
 
     logIt("CATALOG SENT (Natural Language)");
-    http_response_code(200); exit('OK');
+    @http_response_code(200); exit('OK');
 }
 
 $knowledge = buildFullKnowledge($pdo);
@@ -1463,19 +1823,43 @@ $system = str_replace('{knowledge}', $knowText, $system);
 if (strpos($system, $greeting) === false) $system .= "\n\nInfo pelanggan: $greeting";
 if (strpos($system, $knowText) === false) $system .= "\n\nKnowledge:\n$knowText";
 
-// Strict CS Chat Guidelines
+// ── STATUS PERCAKAPAN dari sistem: acuan agar AI TIDAK menanyakan ulang hal yang sudah dijawab ──
+$stateLines = array();
+$stType = ($sewaType === 'pribadi' || $sewaType === 'perusahaan') ? $sewaType : expGetPending($pdo, $phone, 'sewa_type');
+if ($stType === 'pribadi' || $stType === 'perusahaan') {
+    $stateLines[] = "- Jenis sewa: " . strtoupper($stType) . " (SUDAH dijawab pelanggan — JANGAN tanyakan lagi).";
+}
+$stLoc = expGetPending($pdo, $phone, 'last_location');
+if (is_array($stLoc) && isset($stLoc['jarak'])) {
+    $stOng = getOngkirByJarak($pdo, (float)$stLoc['jarak']);
+    $stateLines[] = "- Lokasi pengiriman: SUDAH diterima sistem, jarak ±" . number_format((float)$stLoc['jarak'], 1, '.', '') . " km dari toko"
+        . (($stOng && empty($stOng['out_of_range'])) ? " (estimasi ongkir antar Rp" . number_format($stOng['antar_saja'], 0, ',', '.') . " / antar-jemput Rp" . number_format($stOng['antar_jemput'], 0, ',', '.') . ")" : "")
+        . ". Jangan minta lokasi lagi.";
+}
+foreach ($stateNotes as $sn) { $stateLines[] = "- " . $sn; }
+
+// Pedoman gaya balas: hangat & natural seperti admin manusia yang mendengarkan
 $system .= "\n\n" . implode("\n", [
-    "GAYA BALAS WAJIB:",
-    "- Kamu adalah CS manusia dari Istana Komputer. Balas seperti orang yang lagi chat WA, bukan robot.",
-    "- Singkat saja, 1-2 kalimat cukup. Jangan panjang-panjang.",
-    "- Pakai bahasa santai: 'oke', 'siap', 'ya', 'aja', 'kak'. Hindari kata formal seperti 'Terima kasih atas pertanyaannya' atau 'Dengan senang hati'.",
-    "- Jangan kasih daftar harga/katalog kalau tidak diminta. Jawab inti pertanyaannya aja dulu.",
-    "- Jangan tanya hal yang pelanggan sudah jawab sebelumnya.",
-    "- LOKASI & SHARE LOKASI: Minta pelanggan untuk SHARE LOKASI via WhatsApp / Google Maps. JANGAN PERNAH MENEBAK jarak, ongkir, atau apakah lokasi bisa dijangkau jika pelanggan baru sebut nama daerah/patokan teks (misal: 'kebayoran lama dekat pasar', 'daerah jaksel', dll). Bot WAJIB meminta share loc agar akurat: 'Boleh minta tolong share lokasinya lewat WA kak? Biar kami cek jarak dan ketersediaan pengirimannya secara akurat ya 🙏'.",
+    "GAYA BALAS WAJIB (natural seperti admin manusia yang ramah dan menyimak):",
+    "- Kamu CS manusia Istana Komputer. Balas seperti orang yang sedang chat WhatsApp, bukan robot/template.",
+    "- BACA seluruh riwayat chat dan STATUS PELANGGAN di bawah dengan teliti. JANGAN menanyakan lagi hal yang sudah dijawab atau sudah diketahui (jenis sewa, lokasi, unit, durasi, nama, dsb).",
+    "- Jawab dulu pertanyaan pelanggan secara langsung, baru (jika perlu) ajukan SATU pertanyaan lanjutan yang relevan. Jangan bertanya lebih dari satu hal sekaligus.",
+    "- Awali dengan tanggapan singkat yang menunjukkan kamu menyimak (mis. 'Oh iya kak', 'Siap kak', 'Betul kak', 'Boleh banget kak'); variasikan, jangan selalu pembuka yang sama.",
+    "- Sapa dengan nama pelanggan bila diketahui (mis. 'Kak Ridwan'), tetapi jangan di setiap kalimat.",
+    "- Nada hangat, sopan, santai. Emoji secukupnya (maksimal 1-2 per pesan). Hindari kalimat kaku seperti 'Terima kasih atas pertanyaannya' atau 'Dengan senang hati'.",
+    "- Panjang menyesuaikan pertanyaan: pertanyaan sederhana cukup 1-2 kalimat; penjelasan boleh lebih panjang tetapi bagi menjadi paragraf pendek, atau pecah jadi 2-3 pesan pendek dengan pemisah '|||' (tulis '|||' di antara pesan).",
+    "- Jangan mengulang persis kalimat/pertanyaan dari balasanmu sebelumnya. Jika pelanggan belum menjawab pertanyaanmu, tanyakan ulang dengan kata-kata berbeda dan singkat — setelah menjawab apa yang ia tanyakan.",
+    "- Jawaban singkat pelanggan (mis. 'iya', 'boleh', 'ok', 'bagaimana kak') dipahami sesuai pertanyaan/penjelasan terakhirmu; lanjutkan ke langkah berikutnya, jangan menanyakan ulang atau berkata 'belum mengerti'.",
+    "- Jangan kirim daftar harga/katalog panjang. Jika ditanya harga: sebut harga yang relevan dengan lama sewa yang dibutuhkan (bila durasi belum diketahui, tanyakan berapa hari lalu hitungkan total, termasuk deposit dan ongkir bila relevan).",
+    "- Jika ada hal yang tidak bisa kamu putuskan atau perlu admin, katakan jujur dan tawarkan disambungkan ke admin. Jangan mengarang informasi.",
+    "- LOKASI: Pelanggan bisa kasih lokasi dengan 2 cara — share lokasi WhatsApp, ATAU ketik alamat lengkap (nama jalan, nomor, RT/RW, kecamatan/kota). Sistem otomatis mendeteksi & memproses dua-duanya. JANGAN PERNAH MENEBAK jarak/ongkir sendiri kalau pelanggan cuma sebut nama daerah/patokan samar (misal: 'kebayoran lama dekat pasar', 'daerah jaksel'). Untuk itu, minta alamat lengkap atau share lokasi: 'Boleh kirim alamat lengkap atau share lokasinya lewat WA kak? Biar kami cek jarak dan ketersediaan pengirimannya secara akurat ya 🙏'.",
     "- LINK FORM PEMESANAN: https://istanakomputer.com/HRIS/rental-public — HANYA berikan link jika lokasi sudah dishare dan terkonfirmasi dalam jangkauan.",
     "- Link testimoni/ulasan: https://share.google/VQyiuELggZAzZ8kJD",
     "- Jangan pakai bullet point atau list kalau tidak perlu."
 ]);
+if (!empty($stateLines)) {
+    $system .= "\n\nSTATUS PELANGGAN SAAT INI (dicatat sistem — jadikan acuan):\n" . implode("\n", $stateLines);
+}
 
 // Instruksi penting: cara jawab pertanyaan data pelanggan
 if ($customer && isset($customer['invoice_number'])) {
@@ -1549,7 +1933,7 @@ $system .= "\n\nPENTING: Jika pelanggan meminta testimoni, ulasan, review, atau 
 $system .= "\n\nATURAN PENGIRIMAN & SHARE LOKASI (SANGAT PENTING):";
 $system .= "\n- ATURAN KERAS: JANGAN PERNAH MENEBAK-NEBAK LOKASI, JARAK, ONGKIR, ATAU BISA/TIDAKNYA PENGIRIMAN jika pelanggan belum share loc (belum mengirim titik lokasi via WhatsApp atau link Google Maps).";
 $system .= "\n- Jika pelanggan baru menyebutkan nama daerah, kecamatan, kota, atau patokan secara teks (contoh: 'kebayoran lama dekat pasar', 'di bintaro', 'bisa kirim ke cilandak?', 'posisi saya di pasar minggu'), JANGAN PERNAH MENGIRA-NGIRA JARAK ATAU LANGSUNG MENGAKU BISA/TIDAK.";
-$system .= "\n- Bot WAJIB meminta pelanggan untuk SHARE LOKASI / SHARE LOC via WhatsApp agar jarak dan jangkauan pengiriman bisa dicek secara akurat.";
+$system .= "\n- Bot WAJIB meminta pelanggan untuk kasih ALAMAT LENGKAP (nama jalan, nomor, RT/RW, kecamatan) atau SHARE LOKASI via WhatsApp, agar jarak dan jangkauan pengiriman bisa dicek secara akurat.";
 $system .= "\n- Contoh jawaban bot yang benar saat pelanggan sebut daerah/patokan teks: 'Boleh minta tolong share lokasinya lewat WA kak? Biar kami cek jarak dan ketersediaan pengirimannya lebih akurat ya 🙏'";
 $system .= "\n- Hanya konfirmasi jarak dan kepastian pengiriman jika pesan sudah berisi data [Lokasi] dengan koordinat Google Maps resmi.";
 $system .= "\n- Batas radius pengiriman toko kami: sewa pribadi maksimal 20 km, sewa perusahaan/kantor maksimal 40 km.";
@@ -1573,11 +1957,15 @@ if (!empty($history)) {
         $hasUserMsg = true;
     }
 }
-if (!$hasUserMsg) {
+if (!$hasUserMsg && empty($GLOBALS['BOT_DEBOUNCED'])) {   // pesan gabungan sudah ada di riwayat sebagai baris-baris terpisah
     $history[] = array('role' => 'user', 'content' => $text);
 }
 logIt("History dikirim ke AI: ".count($history)." pesan");
 
+if (botSuperseded()) {
+    logIt("DEBOUNCE: sebelum memanggil AI ditemukan pesan lebih baru dari $phone - balasan ini dilewati");
+    @http_response_code(200); exit('OK');
+}
 $reply = callAI($endpoint, $apiKey, $model, $system, $history);
 
 // ── Filter paksa: ganti semua link/nama foxgeen ──────────────────────────────
@@ -1635,7 +2023,7 @@ if ($reply) {
         $reply
     );
     // Bersihkan spasi berlebih akibat penghapusan
-    $reply = preg_replace('/\s{2,}/', ' ', trim($reply));
+    $reply = preg_replace('/[ \t]{2,}/', ' ', trim($reply));   // hanya spasi berlebih; jangan meratakan baris/paragraf
     $reply = preg_replace('/\n{3,}/', "\n\n", $reply);
     logIt("FILTER: nomor telepon dan hubungi-admin sudah difilter dari reply AI");
 }
@@ -1643,12 +2031,24 @@ if ($reply) {
 logIt("Reply: ".substr($reply, 0, 100));
 
 if ($reply) {
-    sendWA($phone, $reply, $token, $url);
-    saveHistory($pdo, $phone, 'assistant', $reply);
+    sendWAHuman($phone, $reply, $token, $url);   // bila ada '|||' / sangat panjang: dipecah jadi beberapa pesan pendek
+    saveHistory($pdo, $phone, 'assistant', str_replace('|||', "\n\n", $reply));
+} else {
+    // ── AI gagal total (semua retry gagal) — JANGAN biarkan customer diem-in ──
+    logIt("AI GAGAL TOTAL untuk $phone setelah semua retry — kirim fallback message");
+    $fallbackMsg = "Mohon maaf kak, sistem kami lagi ada kendala teknis sebentar 🙏 Boleh coba kirim ulang pesannya dalam beberapa saat lagi ya? Kalau masih belum dibalas, admin kami akan segera bantu.";
+    sendWA($phone, $fallbackMsg, $token, $url);
+    saveHistory($pdo, $phone, 'assistant', $fallbackMsg);
+
+    // Notifikasi admin kalau AI gagal, biar ketauan kalau providernya lagi bermasalah
+    $adminFailNotif = "⚠️ *AI GAGAL MERESPON*\n\nCustomer: wa.me/{$phone}\nProvider aktif: {$prov}\nPenyebab: " . ($GLOBALS['AI_LAST_ERROR'] ?? 'tidak diketahui') . "\n\nCustomer sudah dikirim pesan fallback otomatis. Cek log bot/wa_debug.log untuk detail errornya (biasanya rate limit / timeout API).";
+    foreach ($ADMIN_PHONES as $adminPhoneFail) {
+        sendWA($adminPhoneFail, $adminFailNotif, $token, $url);
+    }
 }
 
-logIt("DONE");
-http_response_code(200);
+logIt("DONE (" . round(microtime(true) - ($GLOBALS['BOT_T0'] ?? microtime(true)), 1) . " dtk)");
+@http_response_code(200);
 echo 'OK';
     }
 
@@ -1708,6 +2108,13 @@ function normalizePhone($p) {
 }
 
 function sendWA($phone, $msg, $token, $url, $buttons = null, $link = null) {
+    // Ada pesan lebih baru dari pelanggan yang sama? Balasan ini sudah usang -> jangan dikirim (dan jangan memicu jeda/pause);
+    // balasan berikutnya akan mencakup semua pesan pelanggan.
+    if (!empty($GLOBALS['BOT_BUF_PHONE']) && $phone === $GLOBALS['BOT_BUF_PHONE'] && botSuperseded()) {
+        logIt("DEBOUNCE: balasan ke $phone DIBATALKAN (ada pesan lebih baru dari pelanggan; balasan berikutnya mencakup semuanya)");
+        $GLOBALS['BOT_SUPERSEDED_SEND'] = true;
+        return 0;
+    }
     $groupId = '120363407269753786';
     if ($phone !== $groupId) {
         $isRedirection = (stripos($msg, 'sambungkan ke admin') !== false) || 
@@ -1788,8 +2195,24 @@ function sendWA($phone, $msg, $token, $url, $buttons = null, $link = null) {
 
         logIt("SEND Attempt $attempt to $phone endpoint=$endpoint HTTP=$http response=".substr($raw, 0, 200));
 
-        if ($http === 200) {
+        $sentOk = ($http === 200);
+        $jr     = json_decode((string) $raw, true);
+        if ($sentOk && is_array($jr) && array_key_exists('status', $jr) && $jr['status'] === false) {
+            // Wablas membalas HTTP 200 tetapi menolak pesan (mis. device WhatsApp terputus / kuota habis)
+            $sentOk = false;
+            logIt("!! WABLAS MENOLAK PESAN ke $phone: " . substr((string) ($jr['message'] ?? $raw), 0, 200));
+        } elseif ($http === 0) {
+            logIt("!! WABLAS TIDAK TERJANGKAU (timeout / koneksi gagal) saat kirim ke $phone");
+        } elseif ($http >= 400) {
+            logIt("!! WABLAS ERROR HTTP $http saat kirim ke $phone: " . substr((string) $raw, 0, 200));
+        }
+        if ($sentOk) {
+            $GLOBALS['BOT_REPLIED'] = true;
+            $http = 200;
             break;
+        }
+        if ($http === 200) {
+            $http = 502; // tampak sukses di HTTP tetapi ditolak Wablas
         }
 
         if ($attempt < $maxRetries) {
@@ -1797,6 +2220,9 @@ function sendWA($phone, $msg, $token, $url, $buttons = null, $link = null) {
         }
     }
 
+    if ($http !== 200) {
+        logIt("!! SEND GAGAL PERMANEN ke $phone setelah $maxRetries percobaan (HTTP=$http) — cek status device / kuota Wablas");
+    }
     return $http;
 }
 
@@ -1854,9 +2280,17 @@ function callAI($endpoint, $apiKey, $model, $system, $messages) {
         $raw  = curl_exec($ch);
         $err  = curl_error($ch);
         $http = curl_getinfo($ch, CURLINFO_HTTP_CODE);
+        $took = round(curl_getinfo($ch, CURLINFO_TOTAL_TIME), 1);
         curl_close($ch);
 
-        logIt("AI Attempt $attempt: HTTP=$http cerr=$err raw=".substr($raw, 0, 300));
+        logIt("AI Attempt $attempt: HTTP=$http waktu={$took}s cerr=$err raw=".substr($raw, 0, 300));
+
+        // Simpan penyebab terakhir (dipakai pada notifikasi admin saat AI gagal total)
+        if ($http === 0)                          { $GLOBALS['AI_LAST_ERROR'] = 'tidak ada respon / timeout' . ($err ? " ($err)" : ''); }
+        elseif ($http === 429)                    { $GLOBALS['AI_LAST_ERROR'] = 'HTTP 429 - rate limit / kuota AI penuh'; }
+        elseif ($http === 401 || $http === 403)   { $GLOBALS['AI_LAST_ERROR'] = "HTTP $http - API key AI ditolak / kadaluarsa"; }
+        elseif ($http >= 500)                     { $GLOBALS['AI_LAST_ERROR'] = "HTTP $http - server provider AI sedang bermasalah"; }
+        elseif ($http !== 200)                    { $GLOBALS['AI_LAST_ERROR'] = "HTTP $http - " . substr(trim(strip_tags((string) $raw)), 0, 120); }
 
         if ($http === 200 && !empty($raw)) {
             $data = json_decode($raw, true);
@@ -1871,6 +2305,160 @@ function callAI($endpoint, $apiKey, $model, $system, $messages) {
     }
 
     return '';
+}
+
+// Kirim respons 200 ke Wablas lebih awal lalu lanjutkan proses di latar belakang.
+// Hanya aktif bila server mendukung fastcgi_finish_request / litespeed_finish_request; bila tidak, perilaku lama dipakai.
+function botAckWebhook() {
+    static $done = false;
+    if ($done) { return; }
+    $done = true;
+    if (headers_sent()) { return; }
+    $finish = null;
+    if (function_exists('fastcgi_finish_request'))       { $finish = 'fastcgi_finish_request'; }
+    elseif (function_exists('litespeed_finish_request')) { $finish = 'litespeed_finish_request'; }
+    if ($finish === null) { logIt("ACK DINI dilewati: server tidak mendukung finish_request"); return; }
+
+    ignore_user_abort(true);
+    header('Content-Type: text/plain; charset=utf-8');
+    header('Content-Length: 2');
+    header('Connection: close');
+    echo 'OK';
+    while (ob_get_level() > 0) { @ob_end_flush(); }
+    @flush();
+    $finish();
+    logIt("ACK DINI terkirim ke Wablas (" . round(microtime(true) - ($GLOBALS['BOT_T0'] ?? microtime(true)), 2) . " dtk sejak webhook masuk)");
+}
+
+// Diagnosa: filter mana yang membuat bot DIAM untuk suatu nomor (dipakai oleh ?debug=SECRET&phone=...)
+function botWhyIgnored($pdo, $phone, $cfg, $adminPhones) {
+    $suffix  = substr($phone, -9);
+    $isAdmin = in_array($phone, $adminPhones);
+    $out     = array();
+    $first   = null;
+    $hint    = '';
+    $row = function ($ok, $label, $detail = '', $h = '') use (&$out, &$first, &$hint) {
+        $tag = ($ok === true) ? '[ OK  ] ' : (($ok === false) ? '[BLOK ] ' : '[INFO ] ');
+        $out[] = $tag . $label . ($detail !== '' ? ' — ' . $detail : '');
+        if ($ok === false && $first === null) { $first = $label . ($detail !== '' ? ' — ' . $detail : ''); $hint = $h; }
+    };
+
+    $out[] = "DIAGNOSA BOT — nomor $phone (9 digit terakhir: $suffix)" . ($isAdmin ? ' [NOMOR ADMIN]' : '');
+    $out[] = str_repeat('=', 64);
+
+    // 1. Konfigurasi dasar
+    $prov = $cfg['provider'] ?? 'groq';
+    $pc   = $cfg['providers'][$prov] ?? array();
+    $row(!empty($cfg['wablas_token']), 'Token Wablas terisi');
+    $row(!empty($pc['api_key']) && !empty($pc['endpoint']) && !empty($pc['model']), "AI provider '$prov' (api_key / endpoint / model terisi)");
+
+    // 2. Bot aktif global
+    $botOff = ($cfg['bot_active'] === false && !$isAdmin);
+    $row(!$botOff, 'Bot aktif (global)', $botOff ? 'bot dimatikan' : 'aktif', 'Nyalakan bot di menu Bot WA, atau admin ketik: play bot');
+
+    // 3. Trial mode
+    if (!empty($cfg['trial_mode'])) {
+        $inTrial = in_array($phone, $cfg['trial_numbers'] ?? array());
+        $row($inTrial, 'Mode trial', $inTrial ? 'nomor ada di whitelist' : 'nomor TIDAK ada di whitelist trial', 'Matikan mode trial atau tambahkan nomor ke whitelist');
+    } else {
+        $row(true, 'Mode trial', 'nonaktif');
+    }
+
+    // 4. Pause per nomor
+    try {
+        $st = $pdo->prepare("SELECT status, paused_by, created_at FROM bot_paused_phones WHERE phone = ?");
+        $st->execute(array($phone));
+        $p = $st->fetch(PDO::FETCH_ASSOC);
+        if ($p && $p['status'] === 'paused') {
+            $mins = (time() - strtotime($p['created_at'])) / 60;
+            if ($mins < 60) {
+                $row(false, 'Dijeda per nomor', 'dijeda oleh ' . $p['paused_by'] . ' sejak ' . $p['created_at'] . ' (' . round($mins) . ' menit lalu; otomatis lanjut setelah 60 menit)', "Admin ketik dari WA admin: play $phone");
+            } else {
+                $row(true, 'Dijeda per nomor', 'pernah dijeda tetapi sudah lewat 60 menit');
+            }
+        } else {
+            $row(true, 'Dijeda per nomor', 'tidak dijeda');
+        }
+    } catch (\Throwable $e) { $row(null, 'Dijeda per nomor', 'gagal cek: ' . $e->getMessage()); }
+
+    // 5. Blacklist
+    $blHit = '';
+    foreach (($cfg['blacklist_numbers'] ?? array()) as $bl) {
+        if (substr(preg_replace('/\D/', '', $bl), -9) === $suffix) { $blHit = $bl; }
+    }
+    $row($blHit === '', 'Blacklist', $blHit === '' ? 'tidak ada di blacklist' : "cocok dengan $blHit", 'Hapus nomor dari blacklist di pengaturan Bot WA');
+
+    // 6-8. Filter kontak (dilewati bila BYPASS)
+    $bypass = (expGetPending($pdo, $phone, 'bypass') !== null);
+    if ($bypass) {
+        $row(null, 'BYPASS admin', 'AKTIF — filter Quick Send / rental / hutang dilewati untuk nomor ini');
+    }
+    $howBypass = "Untuk mencoba bot dengan nomor ini, admin ketik dari WA admin: bypass $phone";
+
+    try {
+        $hits = array();
+        foreach ($pdo->query("SELECT no_hp FROM ci_qs_contacts WHERE is_active = 1")->fetchAll(PDO::FETCH_COLUMN) as $raw) {
+            foreach (preg_split('/[,;\n]+/', (string)$raw) as $one) {
+                $c = preg_replace('/\D/', '', $one);
+                if ($c !== '' && substr($c, -9) === $suffix) { $hits[] = $c; }
+            }
+        }
+        $row($bypass || !$hits, 'Kontak Quick Send (ci_qs_contacts)', $hits ? 'nomor terdaftar (' . implode(', ', array_unique($hits)) . ')' : 'tidak terdaftar', $howBypass . ' atau nonaktifkan kontaknya di Quick Send');
+    } catch (\Throwable $e) { $row(null, 'Kontak Quick Send', 'gagal cek: ' . $e->getMessage()); }
+
+    try {
+        $hits = array();
+        foreach ($pdo->query("SELECT rental_id, invoice_number, whatsapp, status, created_at FROM ci_rentals WHERE whatsapp IS NOT NULL AND whatsapp != ''")->fetchAll(PDO::FETCH_ASSOC) as $r) {
+            foreach (preg_split('/[,;\n]+/', (string)$r['whatsapp']) as $one) {
+                $c = preg_replace('/\D/', '', $one);
+                if ($c !== '' && substr($c, -9) === $suffix) { $hits[] = '#' . $r['rental_id'] . ' ' . $r['invoice_number'] . ' (' . $r['status'] . ', ' . substr($r['created_at'], 0, 10) . ')'; }
+            }
+        }
+        $row($bypass || !$hits, 'Nomor ada di data rental (ci_rentals)', $hits ? 'ADA di ' . count($hits) . ' rental: ' . implode('; ', array_slice($hits, 0, 4)) : 'tidak ada', $howBypass . ' (atau hapus/ubah nomor WhatsApp pada rental uji)');
+    } catch (\Throwable $e) { $row(null, 'Nomor di data rental', 'gagal cek: ' . $e->getMessage()); }
+
+    try {
+        $hits = array();
+        foreach ($pdo->query("SELECT r.whatsapp FROM ci_rental_debts d JOIN ci_rentals r ON r.rental_id = d.rental_id WHERE d.status != 'lunas' AND r.whatsapp IS NOT NULL AND r.whatsapp != ''")->fetchAll(PDO::FETCH_COLUMN) as $raw) {
+            foreach (preg_split('/[,;\n]+/', (string)$raw) as $one) {
+                $c = preg_replace('/\D/', '', $one);
+                if ($c !== '' && substr($c, -9) === $suffix) { $hits[] = $c; }
+            }
+        }
+        $row($bypass || !$hits, 'Punya hutang aktif (ci_rental_debts)', $hits ? 'ADA hutang aktif' : 'tidak ada', $howBypass . ' atau lunasi hutangnya');
+    } catch (\Throwable $e) { $row(null, 'Hutang aktif', 'gagal cek: ' . $e->getMessage()); }
+
+    // 9. Status percakapan
+    foreach (array('sewa_type', 'waiting_sewa_type', 'location_type', 'address_confirm') as $k) {
+        $v = expGetPending($pdo, $phone, $k);
+        $row(null, "Status percakapan '$k'", $v === null ? '-' : (is_array($v) ? json_encode($v) : (string)$v));
+    }
+
+    $out[] = str_repeat('-', 64);
+    if ($first !== null) {
+        $out[] = "KESIMPULAN: pesan dari nomor ini DIABAIKAN bot.";
+        $out[] = "Penyebab : $first";
+        if ($hint !== '') { $out[] = "Solusi   : $hint"; }
+    } else {
+        $out[] = "KESIMPULAN: tidak ada filter yang memblokir nomor ini.";
+        $out[] = "Jika tetap tidak dibalas, cek baris log di bawah: cari AI Attempt (HTTP 429/5xx/0), SEND Attempt / WABLAS, atau SCRIPT BERHENTI.";
+    }
+
+    // Log terkait nomor ini
+    $out[] = '';
+    $out[] = "LOG TERAKHIR yang menyebut nomor ini (maks 60 baris):";
+    $lines = file_exists(LOG_FILE) ? file(LOG_FILE) : array();
+    $mine  = array();
+    foreach ($lines as $ln) { if (strpos($ln, $suffix) !== false) { $mine[] = rtrim($ln); } }
+    $out[] = $mine ? implode("\n", array_slice($mine, -60)) : '(tidak ada baris log untuk nomor ini — webhook dari Wablas mungkin tidak pernah masuk)';
+
+    $errs = array();
+    foreach ($lines as $ln) { if (strpos($ln, '!!') !== false) { $errs[] = rtrim($ln); } }
+    $out[] = '';
+    $out[] = "GANGGUAN TERAKHIR di seluruh log (baris bertanda !!, maks 15):";
+    $out[] = $errs ? implode("\n", array_slice($errs, -15)) : '(tidak ada)';
+
+    return implode("\n", $out) . "\n";
 }
 
 function connectRedis() {
@@ -1944,6 +2532,7 @@ function getHistory($pdo, $phone, $limit) {
 }
 
 function saveHistory($pdo, $phone, $role, $content) {
+    if ($role === 'assistant' && !empty($GLOBALS['BOT_SUPERSEDED_SEND'])) { return; }   // balasan dibatalkan -> jangan dicatat sebagai terkirim
     $redis = connectRedis();
     if ($redis) {
         try {
@@ -2007,7 +2596,10 @@ function getCustomer($pdo, $phone) {
 }
 
 function buildGreeting($c, $name) {
-    if (!$c) return "Pelanggan baru (belum ada data sewa).";
+    if (!$c) {
+        $nm = trim(mb_substr(preg_replace('/[^\p{L}\p{N} .\'-]/u', '', (string)$name), 0, 40, 'UTF-8'));
+        return "Pelanggan baru (belum ada data sewa)." . ($nm !== '' ? " Nama profil WhatsApp: {$nm} (boleh dipanggil 'Kak {$nm}')." : "");
+    }
     if (($c['_source'] ?? '') === 'ci_rentals') {
         $nama    = $c['nama_pribadi']      ?? '-';
         $order   = $c['invoice_number']    ?? '-';
@@ -2115,24 +2707,327 @@ function getLaptopCatalog($pdo) {
     }
 }
 
+// Bot melayani calon penyewa umum => harga 'semua' + 'pribadi' (pribadi menggantikan 'semua' pada group & periode sama);
+// harga khusus 'perusahaan' tidak ditampilkan.
+function filterHargaBot($rows) {
+    $key = function ($r) { return strtolower(trim((string)($r['nama_group'] ?? ''))) . '|' . (int)($r['nama_harga'] ?? 0) . '|' . (string)($r['nama_harga2'] ?? ''); };
+    $specific = array();
+    foreach ($rows as $r) {
+        if (strtolower(trim((string)($r['jenis_harga'] ?? 'semua'))) === 'pribadi') { $specific[$key($r)] = true; }
+    }
+    $out = array();
+    foreach ($rows as $r) {
+        if (strtolower(trim((string)($r['satuan'] ?? 'hari'))) === 'bulan') { continue; } // tarif bulanan bukan per hari
+        $j = strtolower(trim((string)($r['jenis_harga'] ?? 'semua')));
+        if ($j === 'perusahaan') { continue; }
+        if ($j !== 'pribadi' && isset($specific[$key($r)])) { continue; }
+        $out[] = $r;
+    }
+    return $out;
+}
+
 function getRentalPrices($pdo, $group = null) {
     try {
         if ($group) {
-            $stmt = $pdo->prepare("SELECT kode_harga, nama_group, nama_harga as min_qty, nama_harga2 as max_qty, harga as price_per_unit 
+            // SELECT * agar kolom jenis_harga ikut terbaca bila sudah ada (aman jika belum ada)
+            $stmt = $pdo->prepare("SELECT *, nama_harga as min_qty, nama_harga2 as max_qty, harga as price_per_unit 
                                    FROM mas_harga 
                                    WHERE LOWER(nama_group) = LOWER(?) 
                                    ORDER BY CAST(nama_harga AS UNSIGNED) ASC");
             $stmt->execute([$group]);
-            return $stmt->fetchAll(PDO::FETCH_ASSOC);
+            return filterHargaBot($stmt->fetchAll(PDO::FETCH_ASSOC));
         } else {
-            return $pdo->query("SELECT kode_harga, nama_group, nama_harga as min_qty, nama_harga2 as max_qty, harga as price_per_unit 
+            return filterHargaBot($pdo->query("SELECT *, nama_harga as min_qty, nama_harga2 as max_qty, harga as price_per_unit 
                                 FROM mas_harga 
-                                ORDER BY nama_group ASC, CAST(nama_harga AS UNSIGNED) ASC")->fetchAll(PDO::FETCH_ASSOC);
+                                ORDER BY nama_group ASC, CAST(nama_harga AS UNSIGNED) ASC")->fetchAll(PDO::FETCH_ASSOC));
         }
     } catch (Exception $e) {
         logIt("ERROR getRentalPrices: ".$e->getMessage());
         return array();
     }
+}
+
+// Deteksi berkas (gambar/dokumen/video) pada payload webhook Wablas. Dibuat longgar karena format kiriman bisa berbeda-beda:
+// tipe pesan (image/imageMessage/document/...), field media di payload, atau isi pesan berupa nama berkas / URL berkas.
+// Kembali: array('is' => bool, 'kind' => image|document|video, 'via' => keterangan untuk log)
+function botDetectMedia($data, $type, $text = '') {
+    $type = strtolower((string)$type);
+    $kindFromType = function ($t) {
+        if ($t === '' || $t === 'text' || $t === 'chat') return null;
+        if (strpos($t, 'image') !== false || in_array($t, array('photo', 'picture', 'img'), true)) return 'image';
+        if (strpos($t, 'document') !== false || in_array($t, array('file', 'pdf', 'doc'), true)) return 'document';
+        if (strpos($t, 'video') !== false || $t === 'gif') return 'video';
+        return null;
+    };
+    $k = $kindFromType($type);
+    if ($k) return array('is' => true, 'kind' => $k, 'via' => "messageType=$type");
+
+    $kindFromNameOrMime = function ($v) {
+        $v = strtolower((string)$v);
+        if (preg_match('~(pdf|word|sheet|excel|zip|rar|officedocument|msword|\.docx?|\.xlsx?|\.pptx?)~', $v)) return 'document';
+        if (preg_match('~(video|\.mp4|\.mov)~', $v)) return 'video';
+        return 'image';
+    };
+    $fileUrlRe = '~^https?://\S+\.(jpe?g|png|webp|gif|pdf|docx?|xlsx?|pptx?|zip|rar|mp4|mov)(\?\S*)?$~i';
+    $fileNameRe = '~^[\w\-. ()]+\.(jpe?g|png|webp|gif|pdf|docx?|xlsx?|pptx?|zip|rar|mp4|mov)$~i';
+    $mimeKey = '';
+    foreach (array('mimetype', 'mime_type', 'mimeType') as $mk) { if (!empty($data[$mk]) && is_string($data[$mk])) { $mimeKey = $data[$mk]; break; } }
+
+    // 1. field media di tingkat atas payload
+    foreach (array('file', 'media', 'image', 'images', 'document', 'attachment', 'attachments', 'filename', 'file_name',
+                   'fileurl', 'file_url', 'mediaurl', 'media_url', 'imageurl', 'image_url', 'mimetype', 'mime_type') as $key) {
+        if (isset($data[$key]) && (is_array($data[$key]) ? !empty($data[$key]) : (is_scalar($data[$key]) && trim((string)$data[$key]) !== ''))) {
+            $val = is_array($data[$key]) ? json_encode($data[$key]) : (string)$data[$key];
+            return array('is' => true, 'kind' => $kindFromNameOrMime($mimeKey . ' ' . $val . ' ' . $key), 'via' => "field:$key");
+        }
+    }
+    foreach (array('url', 'link') as $key) {   // 'url'/'link' juga dipakai pesan biasa -> harus berupa URL berkas
+        if (!empty($data[$key]) && is_string($data[$key]) && preg_match($fileUrlRe, trim($data[$key]))) {
+            return array('is' => true, 'kind' => $kindFromNameOrMime($data[$key]), 'via' => "field:$key(url berkas)");
+        }
+    }
+    // 2. payload bersarang (message/data berupa objek: imageMessage, documentMessage, dst.)
+    foreach (array('message', 'data') as $root) {
+        if (!empty($data[$root]) && is_array($data[$root])) {
+            $stack = array(array($data[$root], 0));
+            while ($stack) {
+                list($node, $d) = array_pop($stack);
+                foreach ($node as $nk => $nv) {
+                    $lk = strtolower((string)$nk);
+                    if (preg_match('/^(imagemessage|documentmessage|videomessage|image|document|video|mimetype|mime_type|filename|file_name)$/', $lk) && !empty($nv)) {
+                        $kd = (strpos($lk, 'document') !== false) ? 'document' : ((strpos($lk, 'video') !== false) ? 'video' : $kindFromNameOrMime($lk . ' ' . (is_string($nv) ? $nv : '')));
+                        return array('is' => true, 'kind' => $kd, 'via' => "nested:$root.$lk");
+                    }
+                    if (is_array($nv) && $d < 3) $stack[] = array($nv, $d + 1);
+                }
+            }
+        }
+    }
+    // 3. isi pesan hanya berupa URL berkas / nama berkas
+    $t = trim((string)$text);
+    if ($t !== '' && (preg_match($fileUrlRe, $t) || preg_match($fileNameRe, $t))) {
+        return array('is' => true, 'kind' => $kindFromNameOrMime($t), 'via' => 'teks berupa nama/URL berkas');
+    }
+    return array('is' => false, 'kind' => '', 'via' => '');
+}
+
+// URL berkas (gambar/dokumen) dari webhook Wablas, untuk dicantumkan pada notifikasi admin
+function botMediaUrl($data) {
+    foreach (array('url', 'file', 'image', 'media', 'link', 'document', 'fileUrl', 'file_url', 'mediaUrl', 'media_url') as $k) {
+        if (!empty($data[$k]) && is_string($data[$k]) && preg_match('~^https?://~i', $data[$k])) return $data[$k];
+    }
+    return '';
+}
+
+// ── Deteksi BUKTI PEMBAYARAN (gambar/dokumen ATAU teks notifikasi bank) ────────────────────────────
+// Bot tidak bisa membaca isi gambar, jadi cukup dikenali sebagai bukti transfer -> "kami cek dulu ya kak" + notifikasi ke admin.
+function botLooksLikePaymentProof($type, $text, $hasFile = false) {
+    $type = strtolower((string)$type);
+    if ($hasFile || in_array($type, array('image', 'document', 'imagemessage', 'documentmessage', 'photo', 'picture', 'file', 'pdf'), true)) return true;
+    $t = mb_strtolower((string)$text, 'UTF-8');
+    if ($t === '' || $t === '[gambar_dikirim]') return $t === '[gambar_dikirim]';
+    // Bertanya cara/tujuan transfer = BUKAN bukti
+    if (preg_match('/(ke ?mana|rekening|no\.? ?rek|cara (transfer|bayar)|bisa transfer|via apa|transfer ke mana)/u', $t)) return false;
+    if (preg_match('/\b(m-?transfer|transfer\s+berhasil|berhasil\s+transfer|bukti\s*(transfer|tf|bayar|pembayaran|dp)|struk\s*(transfer|bayar)|resi\s*(transfer|bayar)|nota\s*bayar|tanda\s*terima)\b/u', $t)) return true;
+    if (preg_match('/\b(sudah|udah|udh|telah|barusan|baru)\s*(saya\s*|aku\s*|kami\s*)?(transfer|tf|bayar|dibayar|ditransfer|kirim\s*(uang|dp))\b/u', $t)) return true;
+    if (preg_match('/\b(dp|deposit|pembayaran|transfernya|tf\s*nya)\b.{0,40}\b(sudah|udah|masuk|cek)\b/u', $t)) return true;
+    // Isi notifikasi bank: nominal + kata kunci transaksi
+    if (preg_match('/rp\.?\s*[\d.,]{4,}/iu', $t) && preg_match('/\b(berhasil|sukses|ref\.?|referensi|no\.? ?ref|transaksi|tujuan|penerima)\b/u', $t)) return true;
+    return false;
+}
+// Ambil nominal / no. ref / penerima dari teks notifikasi bank (bila ada)
+function botExtractTransferInfo($text) {
+    $info = array();
+    if (preg_match('/rp\.?\s*([\d.,]{4,})/iu', $text, $m)) {
+        $num = preg_replace('/[.,]\d{2}$/', '', trim($m[1]));      // buang desimal ",00"/".00"
+        $num = (int)preg_replace('/\D/', '', $num);
+        if ($num > 0) $info['nominal'] = 'Rp' . number_format($num, 0, ',', '.');
+    }
+    if (preg_match('/\bref\.?\s*[:.]?\s*([A-Za-z0-9]{6,})/iu', $text, $m)) $info['ref'] = $m[1];
+    if (preg_match('/\bke\s+(\d{6,})\b/iu', $text, $m)) $info['rekening'] = $m[1];
+    return $info;
+}
+
+// ── Pemahaman pesan pelanggan (per KATA UTUH, bukan potongan kata) ─────────────
+// Dulu memakai strpos: "harga" cocok dengan "ga " (dianggap TIDAK), "sewa" cocok dengan "ya" (dianggap YA),
+// dan angka "1"/"2" di mana pun dianggap pilihan menu -> bot salah paham dan mengulang pertanyaan.
+function botWords($text) {
+    $t = mb_strtolower(trim((string)$text), 'UTF-8');
+    $t = preg_replace('/[^\p{L}\p{N}\s]/u', ' ', $t);
+    return trim(preg_replace('/\s+/u', ' ', $t));
+}
+function botWordCount($text) {
+    $w = botWords($text);
+    return $w === '' ? 0 : count(explode(' ', $w));
+}
+// 'pribadi' | 'perusahaan' | null (bukan jawaban atas pertanyaan jenis sewa)
+function parseSewaTypeAnswer($text) {
+    $t = botWords($text);
+    if ($t === '') return null;
+    if ($t === '1') return 'pribadi';
+    if ($t === '2') return 'perusahaan';
+    $pribadi    = preg_match('/\b(pribadi|personal|perorangan|sendiri|individu)\b/u', $t);
+    $perusahaan = preg_match('/\b(perusahaan|kantor|company|instansi|bisnis|korporat|pt|cv)\b/u', $t);
+    if ($pribadi && $perusahaan) return null;
+    if (botWordCount($t) > 8) return null;
+    if ($pribadi)    return 'pribadi';
+    if ($perusahaan) return 'perusahaan';
+    return null;
+}
+// 'ya' | 'tidak' | null — hanya bila jelas (kata pertama, atau pesan sangat singkat)
+function parseYesNo($text) {
+    $t = botWords($text);
+    if ($t === '') return null;
+    $yes = array('ya','iya','iyaa','yaa','yup','yoi','betul','benar','bener','sesuai','oke','ok','okay','siap','sip','boleh','lanjut','setuju');
+    $no  = array('tidak','bukan','salah','nggak','ngga','gak','enggak','engga','belum','jangan');
+    $w = explode(' ', $t);
+    if (in_array($w[0], $yes, true)) return 'ya';
+    if (in_array($w[0], $no, true))  return 'tidak';
+    if (count($w) <= 2) {
+        foreach ($w as $x) {
+            if (in_array($x, $yes, true)) return 'ya';
+            if (in_array($x, $no, true))  return 'tidak';
+        }
+    }
+    return null;
+}
+function isGreetingOnly($text) {
+    $t = botWords($text);
+    if ($t === '') return true;
+    return (bool)preg_match('/^(h+a+l+o+|h+a+i+|h+i+|p+|permisi|assalamualaikum|assalamu alaikum|salam|selamat (pagi|siang|sore|malam)|test|tes|hello)( (kak|kakak|min|admin|gan|sis|bang|bos|pak|bu|ibu|bapak|mba|mas))*$/u', $t);
+}
+
+// True bila pesan HANYA berisi jawaban jenis sewa (mis. "pribadi", "buat pribadi aja kak"), tanpa informasi/pertanyaan lain
+// (mis. "pribadi 1 hari" atau "pribadi, ada deposit?" -> bukan murni; AI yang harus membacanya).
+function isPureTypeAnswer($text) {
+    $filler = array('pribadi','personal','perorangan','sendiri','individu','perusahaan','kantor','company','instansi','bisnis','korporat','pt','cv',
+                    'untuk','buat','sewa','kak','kakak','aja','saja','ya','iya','dong','nih','sih','deh','1','2','nya');
+    $t = botWords($text);
+    if ($t === '') return false;
+    foreach (explode(' ', $t) as $w) { if (!in_array($w, $filler, true)) return false; }
+    return true;
+}
+
+// True bila setelah pesan ini ada pesan LEBIH BARU dari pelanggan yang sama (di penampung debounce)
+function botSuperseded() {
+    static $yes = false;
+    if ($yes) return true;
+    $id = (int)($GLOBALS['BOT_BUF_ID'] ?? 0);
+    $ph = $GLOBALS['BOT_BUF_PHONE'] ?? '';
+    $pdo = $GLOBALS['BOT_PDO'] ?? null;
+    if ($id <= 0 || $ph === '' || !$pdo) return false;
+    try {
+        $st = $pdo->prepare("SELECT COUNT(*) FROM ci_bot_msg_buffer WHERE phone = ? AND id > ?");
+        $st->execute(array($ph, $id));
+        if ((int)$st->fetchColumn() > 0) { $yes = true; return true; }
+    } catch (\Throwable $e) {}
+    return false;
+}
+
+// Tabel penampung pesan beruntun (debounce): satu baris per pesan yang masuk
+function botDebounceEnsureTable($pdo) {
+    static $done = false;
+    if ($done) return;
+    $done = true;
+    // Aturan penamaan: tabel baru berawalan "ci_". Tabel lama (bot_msg_buffer) yang sempat dibuat otomatis diganti namanya.
+    try {
+        $hasOld = $pdo->query("SHOW TABLES LIKE 'bot_msg_buffer'")->fetch();
+        $hasNew = $pdo->query("SHOW TABLES LIKE 'ci_bot_msg_buffer'")->fetch();
+        if ($hasOld && !$hasNew) { $pdo->exec("RENAME TABLE bot_msg_buffer TO ci_bot_msg_buffer"); }
+    } catch (\Throwable $e) {}
+    $pdo->exec("CREATE TABLE IF NOT EXISTS ci_bot_msg_buffer (
+        id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+        phone VARCHAR(30) NOT NULL,
+        msg_id VARCHAR(100) NULL,
+        msg_text TEXT NOT NULL,
+        created_at DATETIME NOT NULL,
+        claimed TINYINT(1) NOT NULL DEFAULT 0,
+        claim_token VARCHAR(40) NULL,
+        PRIMARY KEY (id),
+        KEY idx_phone_claimed (phone, claimed, id)
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
+    if (mt_rand(1, 50) === 1) { $pdo->exec("DELETE FROM ci_bot_msg_buffer WHERE created_at < DATE_SUB(NOW(), INTERVAL 1 DAY)"); }
+}
+
+// Balasan lokasi sesuai jenis sewa (radius: pribadi 20 km, perusahaan 40 km). Perusahaan dalam radius -> sambungkan ke admin.
+function processLocationForType($pdo, $phone, $jarak, $tipe) {
+    $jarakTeks = number_format((float)$jarak, 1, '.', '') . ' km';
+    if ($tipe === 'pribadi') {
+        $ongkirInfo = getOngkirByJarak($pdo, $jarak);
+        $ongkirMsg  = "";
+        if ($ongkirInfo && empty($ongkirInfo['out_of_range'])) {
+            $ongkirMsg = "\n💰 *Estimasi Ongkir ({$jarakTeks}):*\n• Antar saja: Rp" . number_format($ongkirInfo['antar_saja'], 0, ',', '.') . "\n• Antar & jemput: Rp" . number_format($ongkirInfo['antar_jemput'], 0, ',', '.') . "\n";
+        }
+        if ($jarak <= 20) {
+            return "Lokasi kakak berjarak *{$jarakTeks}* dari toko kami, masuk radius pengiriman untuk sewa pribadi (maks 20 km) 😊{$ongkirMsg}\nKami bisa antar langsung ke lokasi kakak. Mau lanjut booking kak?";
+        }
+        return "Lokasi kakak berjarak *{$jarakTeks}* dari toko kami kak. Untuk sewa pribadi, kami hanya bisa antar dalam radius *20 km* 🙏\n\nLaptopnya tetap bisa diambil langsung ke toko ya kak. Atau kalau sewanya atas nama *perusahaan/kantor*, masih bisa kami layani sampai 40 km — mau saya bantu ke arah situ?";
+    }
+    // perusahaan
+    if ($jarak <= 40) {
+        $nowStr = date('Y-m-d H:i:s');
+        $pdo->prepare("INSERT INTO bot_paused_phones (phone, paused_by, status, created_at, updated_at) VALUES (?, 'customer', 'paused', ?, ?) ON DUPLICATE KEY UPDATE status='paused', created_at=VALUES(created_at), updated_at=VALUES(updated_at)")
+            ->execute([$phone, $nowStr, $nowStr]);
+        return "Lokasi kakak berjarak *{$jarakTeks}* dari toko — masih dalam jangkauan pengiriman untuk sewa perusahaan (maks 40 km) 😊\n\nUntuk jasa kirim sewa perusahaan, mohon tunggu sebentar ya kak, kami sambungkan ke admin 🙏";
+    }
+    return "Maaf kak, lokasi kakak berada di jarak *{$jarakTeks}* yang melebihi batas pengiriman kami (maks 40 km untuk perusahaan) 🙏\n\nUntuk wilayah di luar jangkauan, laptop bisa diambil langsung ke toko kami ya kak.";
+}
+
+// Harga untuk sejumlah hari dari daftar tarif (periode paling spesifik; celah antar periode -> periode terdekat di bawahnya)
+function priceAtDays($rows, $days) {
+    $best = null;
+    foreach ($rows as $r) {
+        $min = (int)$r['min_qty'];
+        $max = ($r['max_qty'] !== null && $r['max_qty'] !== '') ? (int)$r['max_qty'] : 999999;
+        if ($days >= $min && $days <= $max && ($best === null || $min > (int)$best['min_qty'])) { $best = $r; }
+    }
+    if ($best === null) {
+        foreach ($rows as $r) {
+            if ((int)$r['min_qty'] <= $days && ($best === null || (int)$r['min_qty'] > (int)$best['min_qty'])) { $best = $r; }
+        }
+    }
+    return $best ? (float)$best['price_per_unit'] : null;
+}
+// Ringkasan harga singkat (bukan tabel panjang): 1 hari, 7 hari, 30 hari per group
+function formatRentalPriceCompact($prices, $specificGroup = null) {
+    if (empty($prices)) return "";
+    $grouped = array();
+    foreach ($prices as $p) { $grouped[strtoupper(trim($p['nama_group'] ?? 'Default'))][] = $p; }
+    $msg = "";
+    foreach ($grouped as $grp => $rows) {
+        $parts = array();
+        foreach (array(1 => '1 hari', 7 => '1 minggu', 30 => '1 bulan') as $d => $label) {
+            $pr = priceAtDays($rows, $d);
+            if ($pr !== null) { $parts[] = "{$label}: Rp" . number_format($pr, 0, ',', '.') . "/hari"; }
+        }
+        if ($parts) { $msg .= "💻 *Core {$grp}* — " . implode(' • ', $parts) . "\n"; }
+    }
+    if ($msg === "") return "";
+    return "Harga sewanya (makin lama makin murah per harinya):\n" . $msg . "_Belum termasuk deposit Rp700.000 (dikembalikan) & ongkir kalau diantar._\n";
+}
+
+// Kirim balasan ala manusia: bila mengandung "|||" (atau sangat panjang) dipecah jadi beberapa pesan pendek dengan jeda mengetik
+function sendWAHuman($phone, $reply, $token, $url) {
+    $reply = trim($reply);
+    $parts = preg_split('/\s*\|\|\|\s*/u', $reply, -1, PREG_SPLIT_NO_EMPTY);
+    if (count($parts) === 1 && mb_strlen($reply, 'UTF-8') > 420) {
+        $paras = preg_split('/\n{2,}/', $reply, -1, PREG_SPLIT_NO_EMPTY);
+        if (count($paras) >= 2) {
+            $parts = array(); $buf = '';
+            foreach ($paras as $p) {
+                if ($buf !== '' && mb_strlen($buf . "\n\n" . $p, 'UTF-8') > 300 && count($parts) < 2) { $parts[] = $buf; $buf = $p; }
+                else { $buf = ($buf === '' ? $p : $buf . "\n\n" . $p); }
+            }
+            if ($buf !== '') { $parts[] = $buf; }
+        }
+    }
+    $parts = array_slice($parts, 0, 4);
+    $last  = 0;
+    foreach ($parts as $i => $p) {
+        if ($i > 0) { usleep((int)min(2500000, 900000 + mb_strlen($p, 'UTF-8') * 6000)); }
+        $last = sendWA($phone, $p, $token, $url);
+    }
+    return $last;
 }
 
 function formatRentalPriceList($prices, $specificGroup = null) {
@@ -2215,11 +3110,11 @@ function buildFullKnowledge($pdo) {
 
     // Tabel harga bertingkat dari mas_harga (https://istanakomputer.com/HRIS/erp/laptop-price)
     try {
-        $priceRows = $pdo->query(
-            "SELECT kode_harga, nama_group, nama_harga as min_qty, nama_harga2 as max_qty, harga as price_per_unit
+        $priceRows = filterHargaBot($pdo->query(
+            "SELECT *, nama_harga as min_qty, nama_harga2 as max_qty, harga as price_per_unit
              FROM mas_harga
              ORDER BY nama_group ASC, CAST(nama_harga AS UNSIGNED) ASC"
-        )->fetchAll(PDO::FETCH_ASSOC);
+        )->fetchAll(PDO::FETCH_ASSOC));
 
         if ($priceRows) {
             $groupedTiers = [];
@@ -2395,7 +3290,7 @@ function locationToText($loc) {
     $name      = !empty($loc['name'])   ? $loc['name']   : '';
     $alamat    = !empty($loc['alamat']) ? $loc['alamat'] : '';
     $detail    = trim("$name - $alamat", ' -');
-    $jarak     = hitungJarak(-6.2664338, 106.8758517, (float)$loc['lat'], (float)$loc['lng']);
+    $jarak     = hitungJarakJalan(-6.2664338, 106.8758517, (float)$loc['lat'], (float)$loc['lng']);
     $jarakTeks = number_format($jarak, 1, '.', '') . ' km';
 
     $ongkirTeks = "";
@@ -2425,11 +3320,123 @@ function hitungJarak($lat1, $lng1, $lat2, $lng2) {
     return $R * 2 * atan2(sqrt($a), sqrt(1 - $a));
 }
 
+// Jarak tempuh BERKENDARA (rute jalan) dari toko ke tujuan — sama seperti kalkulator ongkir di form sewa (OSRM).
+// hitungJarak() di atas = garis lurus (Haversine): selalu lebih pendek dari jarak jalan (biasanya 20-40%),
+// sehingga bisa selisih 1-3 km dibanding Google Maps / form sewa. Bila OSRM gagal: Haversine x 1.35 (faktor jalan darat).
+function hitungJarakJalan($lat1, $lng1, $lat2, $lng2) {
+    static $cache = array();
+    $key = round($lat1, 5) . ',' . round($lng1, 5) . '>' . round($lat2, 5) . ',' . round($lng2, 5);
+    if (isset($cache[$key])) {
+        return $cache[$key];
+    }
+
+    $lurus = hitungJarak($lat1, $lng1, $lat2, $lng2);
+    $km    = null;
+
+    $url = "https://router.project-osrm.org/route/v1/driving/{$lng1},{$lat1};{$lng2},{$lat2}?overview=false";
+    $ch  = curl_init($url);
+    curl_setopt_array($ch, array(
+        CURLOPT_RETURNTRANSFER => true,
+        CURLOPT_TIMEOUT        => 4,
+        CURLOPT_CONNECTTIMEOUT => 3,
+        CURLOPT_HTTPHEADER     => array('User-Agent: IstanaKomputerBot/1.0 (istanakomputer.com)'),
+    ));
+    $res  = curl_exec($ch);
+    $code = curl_getinfo($ch, CURLINFO_HTTP_CODE);
+    curl_close($ch);
+
+    if ($res !== false && $code === 200) {
+        $j = json_decode($res, true);
+        if (!empty($j['routes'][0]['distance'])) {
+            $km = round(((float)$j['routes'][0]['distance']) / 1000, 1);
+        }
+    }
+
+    if ($km === null || $km < $lurus) {          // OSRM gagal / hasil tidak masuk akal
+        $km = round($lurus * 1.35, 1);
+        logIt("JARAK fallback: lurus=" . round($lurus, 1) . " km x1.35 => $km km");
+    } else {
+        logIt("JARAK OSRM: lurus=" . round($lurus, 1) . " km, jalan=$km km");
+    }
+    return $cache[$key] = $km;
+}
+
+function geocodeAddress($address) {
+    $url = 'https://nominatim.openstreetmap.org/search?'
+         . http_build_query([
+             'q'              => $address,
+             'format'         => 'json',
+             'limit'          => 1,
+             'countrycodes'   => 'id',
+             'addressdetails' => 1,
+         ]);
+
+    $ch = curl_init($url);
+    curl_setopt_array($ch, [
+        CURLOPT_RETURNTRANSFER => true,
+        CURLOPT_TIMEOUT        => 8,
+        CURLOPT_HTTPHEADER     => ['User-Agent: IstanaKomputerBot/1.0 (istanakomputer.com)'],
+    ]);
+    $raw = curl_exec($ch);
+    $err = curl_error($ch);
+    curl_close($ch);
+
+    if ($err || empty($raw)) {
+        logIt("GEOCODE error: $err");
+        return null;
+    }
+
+    $data = json_decode($raw, true);
+    if (empty($data) || !isset($data[0]['lat'], $data[0]['lon'])) {
+        logIt("GEOCODE: alamat tidak ditemukan - '$address'");
+        return null;
+    }
+
+    return [
+        'lat'          => (float) $data[0]['lat'],
+        'lng'          => (float) $data[0]['lon'],
+        'display_name' => $data[0]['display_name'] ?? $address,
+    ];
+}
+
+function looksLikeFullAddress($text) {
+    $text = trim($text);
+    if (mb_strlen($text) < 15) return false;
+    if (!preg_match('/\d/', $text)) return false;
+
+    $keywords = ['jl.', 'jl ', 'jalan', 'gg.', 'gg ', 'gang', 'no.', 'rt.', 'rt ', 'rw.', 'rw ',
+                 'kec.', 'kec ', 'kecamatan', 'kel.', 'kel ', 'kelurahan', 'kabupaten', 'kota',
+                 'komplek', 'kompleks', 'perum', 'blok'];
+    $lower = strtolower($text);
+    foreach ($keywords as $kw) {
+        if (strpos($lower, $kw) !== false) return true;
+    }
+    return false;
+}
+
 function getOngkirRanges($pdo) {
     if (!$pdo) return [];
     try {
-        $stmt = $pdo->query("SELECT constants_id, category_name, field_one, field_two, min_km, max_km FROM ci_erp_constants WHERE type='biaya_kirim' ORDER BY min_km ASC, constants_id ASC");
-        return $stmt ? $stmt->fetchAll(PDO::FETCH_ASSOC) : [];
+        // SELECT * agar kolom jenis_penyewa ikut terbaca bila sudah ada (aman jika belum ada)
+        $stmt = $pdo->query("SELECT * FROM ci_erp_constants WHERE type='biaya_kirim' ORDER BY min_km ASC, constants_id ASC");
+        $rows = $stmt ? $stmt->fetchAll(PDO::FETCH_ASSOC) : [];
+
+        // Bot melayani calon penyewa umum => tarif 'semua' + 'pribadi'.
+        // Tarif 'pribadi' menggantikan tarif 'semua' pada rentang jarak yang sama; tarif 'perusahaan' tidak dipakai.
+        $specific = [];
+        foreach ($rows as $r) {
+            if (strtolower(trim((string)($r['jenis_penyewa'] ?? 'semua'))) === 'pribadi') {
+                $specific[(float)$r['min_km'] . '-' . (float)$r['max_km']] = true;
+            }
+        }
+        $out = [];
+        foreach ($rows as $r) {
+            $j = strtolower(trim((string)($r['jenis_penyewa'] ?? 'semua')));
+            if ($j === 'perusahaan') continue;
+            if ($j !== 'pribadi' && isset($specific[(float)$r['min_km'] . '-' . (float)$r['max_km']])) continue;
+            $out[] = $r;
+        }
+        return $out;
     } catch (Exception $e) {
         logIt("WARN getOngkirRanges error: " . $e->getMessage());
         return [];

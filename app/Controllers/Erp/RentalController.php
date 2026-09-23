@@ -591,6 +591,46 @@
             }
         }
 
+        /**
+         * Jaring pengaman: penyewa Perusahaan TIDAK PERNAH membayar deposit (jaminannya PO/NPWP, bukan uang tunai).
+         * Dipanggil di setiap titik simpan jaminan (buat rental, edit data, perpanjangan) agar item yang namanya
+         * mengandung "DEPOSIT" otomatis terbuang saat jenis_sewa = perusahaan — apa pun asal pilihannya di form,
+         * dan berlaku juga saat Tipe Penyewa diganti dari Pribadi ke Perusahaan lewat Edit Data (jaminan lama
+         * yang ikut ter-carry tidak lagi lolos).
+         *
+         * @param array  $jaminan   Daftar jaminan terpilih: berisi constants_id (angka) dan/atau teks bebas.
+         * @param string $jenisSewa 'pribadi' | 'perusahaan'
+         */
+        private function stripDepositForPerusahaan(array $jaminan, string $jenisSewa): array
+        {
+            if ($jenisSewa !== 'perusahaan' || empty($jaminan)) {
+                return $jaminan;
+            }
+            $isDepositText = function ($text): bool {
+                return strpos(strtoupper((string) $text), 'DEPOSIT') !== false;
+            };
+            $numericIds = array_values(array_filter($jaminan, fn($v) => is_numeric($v)));
+            $depositIds = [];
+            if (!empty($numericIds)) {
+                try {
+                    $rows = (new \App\Models\ConstantsModel())->whereIn('constants_id', $numericIds)->findAll();
+                    foreach ($rows as $r) {
+                        if ($isDepositText($r['category_name'] ?? '')) {
+                            $depositIds[] = (string) $r['constants_id'];
+                        }
+                    }
+                } catch (\Throwable $e) {
+                    log_message('error', 'stripDepositForPerusahaan: ' . $e->getMessage());
+                }
+            }
+            return array_values(array_filter($jaminan, function ($v) use ($depositIds, $isDepositText) {
+                if (is_numeric($v)) {
+                    return !in_array((string) $v, $depositIds, true);
+                }
+                return !$isDepositText($v);
+            }));
+        }
+
     public function update($id)
     {
         $RentalModel = new \App\Models\RentalModel();
@@ -631,6 +671,7 @@
         if (!$jaminanSubmitted) {
             $jaminan = json_decode($currentRentalForGuard['jaminan_tambahan'] ?? '[]', true) ?: [];
         }
+        $jaminan = $this->stripDepositForPerusahaan($jaminan, (string) ($post['jenis_sewa'] ?? ''));
 
         // 3. Update Master Rental Table
         $data = [
@@ -672,6 +713,10 @@
         }
         if (isset($post['nama_perusahaan'])) {
             $data['nama_perusahaan'] = $post['nama_perusahaan'];
+        }
+        if (isset($post['jabatan'])) {
+            \App\Libraries\RentalSchema::ensureJabatan();
+            $data['jabatan'] = trim($post['jabatan']) !== '' ? mb_substr(trim($post['jabatan']), 0, 100) : null;
         }
         if (isset($post['nik_pribadi'])) {
             $data['nik_pribadi'] = $post['nik_pribadi'];
@@ -1018,6 +1063,18 @@
             $data['shipping_costs'] = [];
         }
 
+        // 3c. AKSESORIS TAMBAHAN (sama seperti form publik https://.../rental-public)
+        try {
+            $data['accessories'] = $db->tableExists('ci_rental_accessories')
+                ? $db->table('ci_rental_accessories')
+                    ->where('is_published', 1)
+                    ->orderBy('nama', 'ASC')
+                    ->get()->getResultArray()
+                : [];
+        } catch (\Throwable $e) {
+            $data['accessories'] = [];
+        }
+
         // 4. WILAYAH DATA BYPASS
         $data['provinces'] = [];
         $data['regencies'] = [];
@@ -1109,7 +1166,55 @@
                     ->with('error', 'Data tidak ditemukan.');
             }
 
+            // Centang "Hapus juga invoice / tagihan terkait" di popup konfirmasi -> ?with_invoice=1
+            $withInvoice = (string) $this->request->getGet('with_invoice') === '1';
+
             try {
+                $db = \Config\Database::connect();
+                $db->transStart();
+                $invoiceMsg = '';
+
+                if ($withInvoice) {
+                    $invCount = 0;
+                    $invPaidCount = 0;
+                    $billingCount = 0;
+
+                    if ($db->tableExists('ci_invoices')) {
+                        $invRows = $db->table('ci_invoices')->where('rental_id', $id)->get()->getResultArray();
+                        $invCount = count($invRows);
+                        foreach ($invRows as $iv) {
+                            if ((int) ($iv['status'] ?? 0) === 1) {
+                                $invPaidCount++;
+                            }
+                        }
+                        if ($invCount > 0) {
+                            $db->table('ci_invoices')->where('rental_id', $id)->delete();
+                        }
+                    }
+
+                    if ($db->tableExists('ci_rental_billings')) {
+                        $billingCount = (int) $db->table('ci_rental_billings')->where('rental_id', $id)->countAllResults();
+                        if ($billingCount > 0) {
+                            $db->table('ci_rental_billings')->where('rental_id', $id)->delete();
+                        }
+                    }
+
+                    $parts = [];
+                    if ($invCount > 0) {
+                        $parts[] = $invCount . ' invoice';
+                    }
+                    if ($billingCount > 0) {
+                        $parts[] = $billingCount . ' tagihan bulanan';
+                    }
+                    if (!empty($parts)) {
+                        $invoiceMsg = ' Ikut terhapus: ' . implode(' & ', $parts) . '.';
+                        if ($invPaidCount > 0) {
+                            $invoiceMsg .= ' ⚠️ ' . $invPaidCount . ' di antaranya sudah berstatus LUNAS.';
+                        }
+                        log_user_action('Delete Invoice Rental', 'ci_invoices', $id, "Menghapus $invCount invoice ($invPaidCount lunas) & $billingCount tagihan bulanan terkait rental #$id");
+                    }
+                }
+
                 // Delete GDrive folder if exists
                 if (!empty($rental['gdrive_folder_id'])) {
                     helper('gdrive_helper');
@@ -1121,9 +1226,16 @@
                 $nama_penyewa = ($rental['jenis_sewa'] === 'pribadi') ? ($rental['nama_pribadi'] ?? 'Unknown') : ($rental['nama_perusahaan'] ?? 'Unknown');
                 log_user_action('Delete Data Sewa', 'ci_rentals', $id, 'Menghapus data sewa untuk: ' . $nama_penyewa);
 
+                $db->transComplete();
+                if ($db->transStatus() === false) {
+                    return redirect()->to(site_url('erp/rentals-list'))
+                        ->with('error', 'Gagal menghapus data (transaksi database dibatalkan).');
+                }
+
                 return redirect()->to(site_url('erp/rentals-list'))
-                    ->with('success', 'Rental berhasil dihapus.');
+                    ->with('success', 'Rental berhasil dihapus.' . $invoiceMsg);
             } catch (\Exception $e) {
+                $db->transRollback();
                 return redirect()->to(site_url('erp/rentals-list'))
                     ->with('error', 'Terjadi kesalahan saat menghapus data.');
             }
@@ -1352,6 +1464,8 @@
                 ->delete();
             // Hapus invoice terkait
             $db->table('ci_invoices')->where('rental_id', $id)->delete();
+            // Hapus jadwal tagihan bulanan (sewa multi-bulan) bila ada
+            try { $db->table('ci_rental_billings')->where('rental_id', $id)->delete(); } catch (\Throwable $e) {}
             // Hapus rental items
             $db->table('ci_rental_items')->where('rental_id', $id)->delete();
             // Hapus data rental
@@ -1477,7 +1591,7 @@
             // Step 1: Range match with group
             if (!empty($price_group)) {
                 try {
-                    $row = $db->table('mas_harga')
+                    $row = \App\Libraries\PriceTiers::onlyDaily($db->table('mas_harga'))
                         ->where('nama_harga <=', $totalDays)
                         ->groupStart()
                             ->where('nama_harga2 >=', $totalDays)
@@ -1493,7 +1607,7 @@
 
             // Step 2: Range match without group
             try {
-                $row = $db->table('mas_harga')
+                $row = \App\Libraries\PriceTiers::onlyDaily($db->table('mas_harga'))
                     ->where('nama_harga <=', $totalDays)
                     ->groupStart()
                         ->where('nama_harga2 >=', $totalDays)
@@ -1508,7 +1622,7 @@
             // Step 3: Highest tier for group
             if (!empty($price_group)) {
                 try {
-                    $row = $db->table('mas_harga')
+                    $row = \App\Libraries\PriceTiers::onlyDaily($db->table('mas_harga'))
                         ->where('nama_group', $price_group)
                         ->orderBy('nama_harga', 'DESC')
                         ->get(1)->getRowArray();
@@ -1518,7 +1632,7 @@
 
             // Step 4: Highest tier overall
             try {
-                $row = $db->table('mas_harga')
+                $row = \App\Libraries\PriceTiers::onlyDaily($db->table('mas_harga'))
                     ->orderBy('nama_harga', 'DESC')
                     ->get(1)->getRowArray();
                 if ($row && (int)($row['harga'] ?? 0) > 0) return (int)$row['harga'];
@@ -1754,6 +1868,7 @@
                 }
                 
                 $builder = $db->table('mas_harga');
+                \App\Libraries\PriceTiers::scope($builder, ($rental['jenis_sewa'] ?? '') ?: 'pribadi');
                 $builder->where('nama_harga <=', $totalHari);
                 $builder->groupStart()
                     ->where('nama_harga2 >=', $totalHari)
@@ -1771,6 +1886,7 @@
                 } else {
                     // Try without group
                     $builder = $db->table('mas_harga');
+                \App\Libraries\PriceTiers::scope($builder, ($rental['jenis_sewa'] ?? '') ?: 'pribadi');
                     $builder->where('nama_harga <=', $totalHari);
                     $builder->groupStart()
                         ->where('nama_harga2 >=', $totalHari)
@@ -1911,6 +2027,7 @@
                 }
                 
                 $builder = $db->table('mas_harga');
+                \App\Libraries\PriceTiers::scope($builder, ($rental['jenis_sewa'] ?? '') ?: 'pribadi');
                 $builder->where('nama_harga <=', $totalHari);
                 $builder->groupStart()
                     ->where('nama_harga2 >=', $totalHari)
@@ -1928,6 +2045,7 @@
                 } else {
                     // Try without group
                     $builder = $db->table('mas_harga');
+                \App\Libraries\PriceTiers::scope($builder, ($rental['jenis_sewa'] ?? '') ?: 'pribadi');
                     $builder->where('nama_harga <=', $totalHari);
                     $builder->groupStart()
                         ->where('nama_harga2 >=', $totalHari)
@@ -2083,6 +2201,7 @@
                 }
                 
                 $builder = $db->table('mas_harga');
+                \App\Libraries\PriceTiers::scope($builder, ($rental['jenis_sewa'] ?? '') ?: 'pribadi');
                 $builder->where('nama_harga <=', $totalHari);
                 $builder->groupStart()
                     ->where('nama_harga2 >=', $totalHari)
@@ -2100,6 +2219,7 @@
                 } else {
                     // Try without group
                     $builder = $db->table('mas_harga');
+                \App\Libraries\PriceTiers::scope($builder, ($rental['jenis_sewa'] ?? '') ?: 'pribadi');
                     $builder->where('nama_harga <=', $totalHari);
                     $builder->groupStart()
                         ->where('nama_harga2 >=', $totalHari)
@@ -2237,6 +2357,7 @@
                 }
                 
                 $builder = $db->table('mas_harga');
+                \App\Libraries\PriceTiers::scope($builder, ($rental['jenis_sewa'] ?? '') ?: 'pribadi');
                 $builder->where('nama_harga <=', $totalHari);
                 $builder->groupStart()
                     ->where('nama_harga2 >=', $totalHari)
@@ -2254,6 +2375,7 @@
                 } else {
                     // Try without group
                     $builder = $db->table('mas_harga');
+                \App\Libraries\PriceTiers::scope($builder, ($rental['jenis_sewa'] ?? '') ?: 'pribadi');
                     $builder->where('nama_harga <=', $totalHari);
                     $builder->groupStart()
                         ->where('nama_harga2 >=', $totalHari)
@@ -2381,6 +2503,16 @@
             $laptop_codes = $post['kode_laptop_arr'] ?? [];
             $quantities   = $post['qty_arr'] ?? [];
             $total_prices = $post['unit_price_arr'] ?? []; // total per row = unitPrice * lama * qty
+            \App\Libraries\RentalSchema::ensureJabatan(); // kolom jabatan (auto-buat)
+
+            // Lama sewa dalam BULAN (1,2,3,6,12): jumlah hari dihitung ulang di server dari tanggal mulai,
+            // sehingga tanggal berakhir = tanggal mulai + N bulan dan tier harga per-hari tetap dipakai.
+            $lamaBulan = (int)($post['lama_bulan'] ?? 0);
+            if (in_array($lamaBulan, \App\Models\RentalBillingModel::ALLOWED_MONTHS, true) && !empty($post['invoice_date'])) {
+                $post['invoice_due_date'] = \App\Models\RentalBillingModel::daysForMonths($post['invoice_date'], $lamaBulan);
+            } else {
+                $lamaBulan = 0;
+            }
             $lama_sewa    = (int)($post['invoice_due_date'] ?? 0);
 
             // Hitung total qty dan total harga semua item
@@ -2396,6 +2528,7 @@
             $jaminan = ($post['jenis_sewa'] === 'pribadi')
                 ? ($post['jaminan_pribadi'] ?? [])
                 : ($post['jaminan_perusahaan'] ?? []);
+            $jaminan = $this->stripDepositForPerusahaan((array) $jaminan, (string) ($post['jenis_sewa'] ?? ''));
 
             // 2. Prepare Master Rental Data
             $rentalData = [
@@ -2409,6 +2542,7 @@
                 'nama_pribadi'      => $post['nama_pribadi'] ?? null,
                 'nik_pribadi'       => $post['nik_pribadi'] ?? null,
                 'nama_perusahaan'   => $post['nama_perusahaan'] ?? null,
+                'jabatan'           => (($post['jenis_sewa'] ?? '') === 'perusahaan' && trim($post['jabatan'] ?? '') !== '') ? mb_substr(trim($post['jabatan']), 0, 100) : null,
                 'npwp'              => $post['npwp'] ?? null,
                 'domisili'          => $post['domisili'] ?? null,
                 'provinsi_ktp'      => $post['province_ktp_name'] ?? '',
@@ -2429,6 +2563,10 @@
                 'emergency_contact_number' => $post['emergency_contact_number'] ?? '',
                 'accessories'       => $post['accessories_json'] ?? '[]',
                 'status'            => 'new',
+                // Perusahaan tidak bayar deposit uang (jaminannya PO/NPWP). Ditulis eksplisit di sini karena
+                // sebelumnya kolom ini tidak diisi sama sekali saat Buat Rental baru, sehingga MySQL memakai
+                // nilai DEFAULT kolom (700.000) untuk SEMUA rental baru, termasuk Perusahaan.
+                'jumlah_deposit'    => ($post['jenis_sewa'] === 'perusahaan') ? 0 : 700000,
                 'rak'               => (function() {
                     try {
                         $db = \Config\Database::connect();
@@ -2455,6 +2593,12 @@
 
             // 4. Upload NPWP & PO (Perusahaan)
             if ($post['jenis_sewa'] === 'perusahaan') {
+                // Upload PO wajib untuk Perusahaan — validasi juga di server (bukan cuma client-side)
+                $poFileCheck = $this->request->getFile('file_po');
+                if (!$poFileCheck || !$poFileCheck->isValid()) {
+                    return redirect()->back()->withInput()->with('error', 'Upload PO wajib diisi untuk penyewa Perusahaan.');
+                }
+
                 $npwpFile = $this->request->getFile('file_npwp');
                 if ($npwpFile && $npwpFile->isValid()) {
                     $newName = $npwpFile->getRandomName();
@@ -2462,10 +2606,9 @@
                     $rentalData['file_npwp'] = $newName;
                 }
 
-                $poFile = $this->request->getFile('file_po');
-                if ($poFile && $poFile->isValid()) {
-                    $newName = $poFile->getRandomName();
-                    $poFile->move($uploadPath, $newName);
+                if ($poFileCheck->isValid()) {
+                    $newName = $poFileCheck->getRandomName();
+                    $poFileCheck->move($uploadPath, $newName);
                     $rentalData['file_po'] = $newName;
                 }
 
@@ -2551,6 +2694,22 @@
                 'status'           => 'unpaid',
                 'created_at'       => date('Y-m-d H:i:s'),
             ]);
+
+            // 7b. Sewa multi-bulan: buat jadwal tagihan bulanan.
+            //     Tagihan #1 (sewa bulan 1 + ongkir + admin) langsung berjalan; #2..N terbit otomatis tiap tanggal 1 (cron).
+            if ($lamaBulan > 1) {
+                try {
+                    (new \App\Models\RentalBillingModel())->generateSchedule(
+                        (int)$rentalId,
+                        $post['invoice_date'],
+                        $lamaBulan,
+                        (int)($totalRentalPrice + $accessoriesTotal),
+                        (int)($biayaKirim + $biayaAdmin)
+                    );
+                } catch (\Throwable $e) {
+                    log_message('error', '[RentalBilling] Gagal membuat jadwal tagihan rental_id=' . $rentalId . ': ' . $e->getMessage());
+                }
+            }
 
             // --- INTEGRASI GOOGLE DRIVE ---
             log_message('error', '[GDrive] Memulai integrasi GDrive untuk rental_id=' . (string)$rentalId);
@@ -2905,82 +3064,225 @@
 
         public function getPriceByDuration()
         {
-            $request = \Config\Services::request();
-            $days = (int) $request->getGet('days');
+            $request     = \Config\Services::request();
+            $days        = (int) $request->getGet('days');
             $kode_laptop = $request->getGet('kode_laptop');
+            // Jenis harga: pribadi / perusahaan (harga khusus menggantikan harga "semua")
+            $jenis_sewa  = \App\Libraries\PriceTiers::normalize($request->getGet('jenis_sewa'), 'pribadi');
+            $months      = max(0, (int) $request->getGet('bulan')); // >0 bila Lama Sewa dipilih dalam BULAN
 
-            $db = \Config\Database::connect();
+            $debug = [
+                'days'        => $days,
+                'kode_laptop' => $kode_laptop,
+                'price_group' => null,
+                'jenis_sewa'  => $jenis_sewa,
+                'bulan'       => $months,
+                'source'      => null,
+                'row'         => null,
+            ];
 
-            // Find price_group for the laptop
-            $price_group = null;
-            if (!empty($kode_laptop)) {
-                $laptop = $db->table('mas_laptop')
-                    ->groupStart()
-                        ->where('kode_laptop', $kode_laptop)
-                        ->orWhere('id', $kode_laptop)
-                    ->groupEnd()
-                    ->get()->getRowArray();
-                if ($laptop) {
-                    $price_group = $laptop['price_group'] ?? null;
-                }
-            }
-
-            // Find in mas_harga
-            $builder = $db->table('mas_harga');
-            $builder->where('nama_harga <=', $days);
-            $builder->groupStart()
-                ->where('nama_harga2 >=', $days)
-                ->orWhere('nama_harga2 IS NULL')
-                ->orWhere('nama_harga2', '')
-                ->groupEnd();
-            
-            if (!empty($price_group)) {
-                $builder->where('nama_group', $price_group);
-            }
-
-            $builder->orderBy('nama_harga', 'DESC'); // ambil yang paling sesuai
-
-            $query = $builder->get(1);
-            $result = $query->getRowArray();
-
-            $logMsg = date('Y-m-d H:i:s') . " - getPriceByDuration: days=$days, kode_laptop=$kode_laptop, price_group=" . ($price_group ?? 'NULL') . ", result=" . json_encode($result) . "\n";
-            file_put_contents(FCPATH . 'log_price.txt', $logMsg, FILE_APPEND);
-
-            if ($result) {
-                return $this->response->setJSON([
-                    'status' => 'success',
-                    'price_per_unit' => (int) $result['harga']
-                ]);
-            } else {
-                // Try fallback to any matching range without group
-                $builder = $db->table('mas_harga');
-                $builder->where('nama_harga <=', $days);
-                $builder->groupStart()
-                    ->where('nama_harga2 >=', $days)
-                    ->orWhere('nama_harga2 IS NULL')
-                    ->orWhere('nama_harga2', '')
-                    ->groupEnd();
-                $builder->orderBy('nama_harga', 'DESC');
-                $fallbackResult = $builder->get(1)->getRowArray();
-
-                $logMsgFallback = date('Y-m-d H:i:s') . " - getPriceByDuration fallback: fallbackResult=" . json_encode($fallbackResult) . "\n";
-                file_put_contents(FCPATH . 'log_price.txt', $logMsgFallback, FILE_APPEND);
-
-                if ($fallbackResult) {
+            try {
+                if ($days <= 0) {
                     return $this->response->setJSON([
-                        'status' => 'success',
-                        'price_per_unit' => (int) $fallbackResult['harga']
+                        'status'  => 'error',
+                        'message' => 'Lama sewa belum diisi',
+                        'debug'   => $debug,
+                    ]);
+                }
+
+                $db = \Config\Database::connect();
+
+                // 1. Cari price_group laptop
+                $price_group = null;
+                if (!empty($kode_laptop)) {
+                    $laptop = $db->table('mas_laptop')
+                        ->groupStart()
+                            ->where('kode_laptop', $kode_laptop)
+                            ->orWhere('id', $kode_laptop)
+                        ->groupEnd()
+                        ->get()->getRowArray();
+                    if ($laptop) {
+                        $price_group = $laptop['price_group'] ?? null;
+                    }
+                }
+                $debug['price_group'] = $price_group;
+
+                // 1b. Tarif BULANAN (mas_harga.satuan = 'bulan'): dipakai bila Lama Sewa dalam bulan dan ada tarif bulanan
+                //     untuk group laptop tsb. Harga = per unit PER BULAN. Bila tidak ada -> lanjut ke tarif harian.
+                if ($months > 0) {
+                    $pickMonth = function (bool $useGroup, string $mode) use ($db, $months, $price_group, $jenis_sewa) {
+                        $b = $db->table('mas_harga')->where('harga >', 0);
+                        \App\Libraries\PriceTiers::scope($b, $jenis_sewa, 'bulan');
+                        if ($useGroup) {
+                            $b->where('nama_group', $price_group);
+                        }
+                        $b->where('nama_harga <=', $months);
+                        if ($mode === 'exact') {
+                            $b->groupStart()
+                                ->where('nama_harga2 >=', $months)
+                                ->orWhere('nama_harga2 IS NULL')
+                                ->orWhere('nama_harga2', '')
+                            ->groupEnd();
+                        }
+                        $b->orderBy('CAST(nama_harga AS UNSIGNED)', 'DESC', false);
+                        return $b->get(1)->getRowArray() ?: null;
+                    };
+                    // Laptop punya group -> hanya tarif bulanan group itu (jangan pinjam tarif group lain)
+                    $monthSteps = !empty($price_group)
+                        ? [['month_exact_group', true, 'exact'], ['month_below_group', true, 'below']]
+                        : [['month_exact_any', false, 'exact'], ['month_below_any', false, 'below']];
+                    foreach ($monthSteps as [$mLabel, $mGroup, $mMode]) {
+                        $mRow = $pickMonth($mGroup, $mMode);
+                        if ($mRow) {
+                            $debug['source'] = $mLabel;
+                            $debug['row']    = ['id' => $mRow['id'] ?? null, 'nama_group' => $mRow['nama_group'] ?? null,
+                                                'nama_harga' => $mRow['nama_harga'] ?? null, 'nama_harga2' => $mRow['nama_harga2'] ?? null,
+                                                'harga' => $mRow['harga'] ?? null];
+                            log_message('debug', 'getPriceByDuration ' . json_encode($debug));
+                            return $this->response->setJSON([
+                                'status'         => 'success',
+                                'price_per_unit' => (int) $mRow['harga'],
+                                'unit'           => 'bulan',
+                                'months'         => $months,
+                                'debug'          => $debug,
+                            ]);
+                        }
+                    }
+                }
+
+                // Helper: ambil 1 baris mas_harga (dengan / tanpa group), harga harus > 0
+                $pick = function (bool $useGroup, string $mode) use ($db, $days, $price_group, $jenis_sewa) {
+                    $b = $db->table('mas_harga')->where('harga >', 0);
+                    \App\Libraries\PriceTiers::scope($b, $jenis_sewa);
+                    if ($useGroup) {
+                        if (empty($price_group)) {
+                            return null;
+                        }
+                        $b->where('nama_group', $price_group);
+                    }
+                    if ($mode === 'exact') {
+                        // rentang yang persis mencakup jumlah hari
+                        $b->where('nama_harga <=', $days);
+                        $b->groupStart()
+                            ->where('nama_harga2 >=', $days)
+                            ->orWhere('nama_harga2 IS NULL')
+                            ->orWhere('nama_harga2', '')
+                        ->groupEnd();
+                        $b->orderBy('CAST(nama_harga AS UNSIGNED)', 'DESC', false);
+                    } elseif ($mode === 'below') {
+                        // tier terdekat di bawah jumlah hari (hari melebihi rentang / ada celah rentang)
+                        $b->where('nama_harga <=', $days);
+                        $b->orderBy('CAST(nama_harga AS UNSIGNED)', 'DESC', false);
+                    } else {
+                        // hari lebih kecil dari semua rentang -> tier terendah
+                        $b->orderBy('CAST(nama_harga AS UNSIGNED)', 'ASC', false);
+                    }
+                    return $b->get(1)->getRowArray() ?: null;
+                };
+
+                // 2. Urutan pencarian: exact(group) -> exact(semua) -> below(group) -> below(semua) -> lowest(group) -> lowest(semua)
+                $steps = [
+                    ['exact_group',  true,  'exact'],
+                    ['exact_any',    false, 'exact'],
+                    ['below_group',  true,  'below'],
+                    ['below_any',    false, 'below'],
+                    ['lowest_group', true,  'lowest'],
+                    ['lowest_any',   false, 'lowest'],
+                ];
+
+                $result = null;
+                foreach ($steps as [$label, $useGroup, $mode]) {
+                    $row = $pick($useGroup, $mode);
+                    if ($row) {
+                        $result          = $row;
+                        $debug['source'] = $label;
+                        $debug['row']    = [
+                            'id'          => $row['id'] ?? null,
+                            'nama_group'  => $row['nama_group'] ?? null,
+                            'nama_harga'  => $row['nama_harga'] ?? null,
+                            'nama_harga2' => $row['nama_harga2'] ?? null,
+                            'harga'       => $row['harga'] ?? null,
+                        ];
+                        break;
+                    }
+                }
+
+                log_message('debug', 'getPriceByDuration ' . json_encode($debug));
+
+                // Lama sewa dalam bulan tetapi tarif bulanan tidak terpakai -> jelaskan alasannya (ditampilkan di form)
+                $monthlyNote = null;
+                if ($months > 0) {
+                    $qm = $db->table('mas_harga')->where('satuan', 'bulan')->where('harga >', 0);
+                    if (!empty($price_group)) {
+                        $qm->where('nama_group', $price_group);
+                    }
+                    $mRows = $qm->get()->getResultArray();
+                    $gLabel = !empty($price_group) ? 'group "' . $price_group . '"' : 'laptop ini';
+                    if (empty($mRows)) {
+                        $monthlyNote = 'Belum ada tarif bulanan untuk ' . $gLabel . ' di halaman Rental Prices, dipakai tarif harian';
+                    } else {
+                        $jenisAda = array_unique(array_map(fn($r) => $r['jenis_harga'] ?? 'semua', $mRows));
+                        $rentang  = implode(', ', array_map(fn($r) => $r['nama_harga'] . '–' . (($r['nama_harga2'] ?? '') !== '' ? $r['nama_harga2'] : '∞'), $mRows));
+                        $monthlyNote = 'Tarif bulanan ' . $gLabel . ' ada (jenis: ' . implode('/', $jenisAda) . '; periode: ' . $rentang . ' bulan) '
+                            . 'tetapi tidak cocok dengan ' . $months . ' bulan / penyewa ' . $jenis_sewa . ', dipakai tarif harian';
+                    }
+                    $debug['monthly_note'] = $monthlyNote;
+                }
+
+                if ($result) {
+                    return $this->response->setJSON([
+                        'status'         => 'success',
+                        'price_per_unit' => (int) $result['harga'],
+                        'unit'           => 'hari',
+                        'monthly_note'   => $monthlyNote,
+                        'debug'          => $debug,
                     ]);
                 }
 
                 return $this->response->setJSON([
-                    'status' => 'error',
-                    'message' => 'Harga tidak ditemukan'
+                    'status'  => 'error',
+                    'message' => 'Harga tidak ditemukan di tabel mas_harga',
+                    'debug'   => $debug,
+                ]);
+            } catch (\Throwable $e) {
+                log_message('error', 'getPriceByDuration error: ' . $e->getMessage());
+                return $this->response->setStatusCode(200)->setJSON([
+                    'status'  => 'error',
+                    'message' => 'Error server: ' . $e->getMessage(),
+                    'debug'   => $debug,
                 ]);
             }
         }
 
-
+        /** Harga per hari dari periode terdekat di bawah $days (atau periode terendah) untuk group laptop & jenis penyewa. */
+        private function nearestTierPrice(string $kodeLaptop, int $days, ?string $jenis): int
+        {
+            $db    = \Config\Database::connect();
+            $group = null;
+            if ($kodeLaptop !== '') {
+                $laptop = $db->table('mas_laptop')
+                    ->groupStart()->where('kode_laptop', $kodeLaptop)->orWhere('id', $kodeLaptop)->groupEnd()
+                    ->get()->getRowArray();
+                $group = $laptop['price_group'] ?? null;
+            }
+            $base = function () use ($db, $group, $jenis) {
+                $b = $db->table('mas_harga')->where('harga >', 0);
+                \App\Libraries\PriceTiers::scope($b, $jenis);
+                if (!empty($group)) {
+                    $b->where('nama_group', $group);
+                }
+                return $b;
+            };
+            $b = $base();
+            $b->where('nama_harga <=', $days)->orderBy('CAST(nama_harga AS UNSIGNED)', 'DESC', false);
+            $r = $b->get(1)->getRow();
+            if (!$r) {
+                $b = $base();
+                $b->orderBy('CAST(nama_harga AS UNSIGNED)', 'ASC', false);
+                $r = $b->get(1)->getRow();
+            }
+            return $r ? (int) $r->harga : 0;
+        }
 
         public function extend()
         {
@@ -3006,6 +3308,7 @@
             $jaminan = ($post['jenis_sewa'] === 'pribadi')
                 ? ($post['jaminan_pribadi'] ?? [])
                 : ($post['jaminan_perusahaan'] ?? []);
+            $jaminan = $this->stripDepositForPerusahaan((array) $jaminan, (string) ($post['jenis_sewa'] ?? ''));
 
             // Laptop ID
             $kode_laptop = $post['kode_laptop'] ?? '';
@@ -3030,6 +3333,7 @@
                 }
                 
                 $builder = $db->table('mas_harga');
+                \App\Libraries\PriceTiers::scope($builder, ($post['jenis_sewa'] ?? '') ?: 'pribadi');
                 $builder->where('nama_harga <=', $extendDays);
                 $builder->groupStart()
                     ->where('nama_harga2 >=', $extendDays)
@@ -3047,6 +3351,7 @@
                 } else {
                     // fallback
                     $builder = $db->table('mas_harga');
+                \App\Libraries\PriceTiers::scope($builder, ($post['jenis_sewa'] ?? '') ?: 'pribadi');
                     $builder->where('nama_harga <=', $extendDays);
                     $builder->groupStart()
                         ->where('nama_harga2 >=', $extendDays)
@@ -3057,6 +3362,11 @@
                     $pr = $builder->get(1)->getRow();
                     if ($pr) $hargaPerHari = (int)$pr->harga;
                 }
+            }
+            // Tarif tidak ditemukan (mis. jumlah hari jatuh di celah antar periode): pakai periode terdekat di bawahnya,
+            // atau periode terendah. Sebelumnya hasilnya Rp 0.
+            if ($hargaPerHari <= 0 && $extendDays > 0) {
+                $hargaPerHari = $this->nearestTierPrice((string) $kode_laptop, $extendDays, ($post['jenis_sewa'] ?? '') ?: 'pribadi');
             }
             $subtotalPrice = $hargaPerHari * $extendDays * $qty;
             $discountAmount = 0;
@@ -3118,6 +3428,8 @@
                 'status'             => 'new',
                 'status_pembayaran'  => 'belum',
                 'jaminan_tambahan'   => json_encode($jaminan),
+                // Sama seperti Buat Rental: tulis eksplisit supaya tidak jatuh ke DEFAULT kolom (700.000) untuk Perusahaan.
+                'jumlah_deposit'     => ($post['jenis_sewa'] === 'perusahaan') ? 0 : 700000,
                 'company_id'         => $usession['sup_user_id'],
             ];
 
@@ -3723,6 +4035,81 @@
     }
 
 
+    // ─────────────────────────────────────────────────────────────────────────
+    // TAGIHAN BULANAN (sewa multi-bulan)
+    // ─────────────────────────────────────────────────────────────────────────
+
+    /** Hak akses sama dengan tab "Hutang"/Perjanjian di rental_detail. Return [userId|null, boolean izin]. */
+    private function billingAuth(): array
+    {
+        $session  = \Config\Services::session();
+        $usession = $session->get('sup_username');
+        if (!$usession || !isset($usession['sup_user_id'])) {
+            return [null, false];
+        }
+        $user   = (new \App\Models\UsersModel())->find($usession['sup_user_id']);
+        $isComp = ($user['user_type'] ?? '') === 'company';
+        $res    = staff_role_resource();
+        return [(int)$usession['sup_user_id'], ($isComp || in_array('rental_det_perjanjian', $res))];
+    }
+
+    /** POST erp/rentals/billing/mark-paid — tandai tagihan bulanan lunas manual (tunai / transfer manual). */
+    public function billing_mark_paid()
+    {
+        $Return = ['success' => false, 'message' => '', 'csrf_hash' => csrf_hash()];
+        [$uid, $allowed] = $this->billingAuth();
+        if (!$uid || !$allowed) {
+            $Return['message'] = 'Tidak punya izin untuk fitur ini.';
+            return $this->response->setJSON($Return);
+        }
+
+        $billingId = (int)$this->request->getPost('billing_id');
+        $method    = $this->request->getPost('method') === 'transfer' ? 'Transfer Manual' : 'Cash / Tunai';
+
+        $model   = new \App\Models\RentalBillingModel();
+        $settled = $model->settle($billingId, $method, $uid);
+        if (!$settled) {
+            $Return['message'] = 'Tagihan tidak ditemukan atau sudah lunas.';
+            return $this->response->setJSON($Return);
+        }
+
+        $Return['success'] = true;
+        $Return['message'] = 'Tagihan bulan ke ' . $settled['period_no'] . '/' . $settled['period_total'] . ' ditandai lunas.'
+            . (!empty($settled['all_paid']) ? ' Seluruh tagihan sewa ini sudah LUNAS.' : '');
+        return $this->response->setJSON($Return);
+    }
+
+    /** POST erp/rentals/billing/send — terbitkan sekarang / kirim ulang tagihan (WA + link Flip). */
+    public function billing_send()
+    {
+        $Return = ['success' => false, 'message' => '', 'csrf_hash' => csrf_hash()];
+        [$uid, $allowed] = $this->billingAuth();
+        if (!$uid || !$allowed) {
+            $Return['message'] = 'Tidak punya izin untuk fitur ini.';
+            return $this->response->setJSON($Return);
+        }
+
+        $model   = new \App\Models\RentalBillingModel();
+        $billing = $model->find((int)$this->request->getPost('billing_id'));
+        if (!$billing) {
+            $Return['message'] = 'Tagihan tidak ditemukan.';
+            return $this->response->setJSON($Return);
+        }
+        $rental = (new \App\Models\RentalModel())->find((int)$billing['rental_id']);
+        if (!$rental) {
+            $Return['message'] = 'Data rental tidak ditemukan.';
+            return $this->response->setJSON($Return);
+        }
+
+        $service = new \App\Libraries\RentalBillingService();
+        $res     = $service->resend($billing, $rental, (bool)$this->request->getPost('new_link'));
+
+        $Return['success']     = !empty($res['ok']);
+        $Return['message']     = $res['message'] ?? '';
+        $Return['payment_url'] = $res['payment_url'] ?? null;
+        return $this->response->setJSON($Return);
+    }
+
     public function flip_pay()
     {
         $Return = ['success' => false, 'message' => '', 'csrf_hash' => csrf_hash()];
@@ -3751,8 +4138,54 @@
             return $this->response->setJSON($Return);
         }
 
+        // Hak akses: penyewa (customer) hanya boleh membayar rental miliknya sendiri,
+        // dan pembayaran TUNAI hanya boleh dikonfirmasi oleh company / staff.
+        $uidSess      = (int)(($session->get('sup_username')['sup_user_id'] ?? 0));
+        $uTypeSess    = ((new \App\Models\UsersModel())->find($uidSess)['user_type'] ?? '');
+        $isBackOffice = in_array($uTypeSess, ['company', 'staff', 'super_user'], true);
+        if (!$isBackOffice && (int)($rental['renter_id'] ?? 0) !== $uidSess) {
+            $Return['message'] = 'Anda tidak berhak membayar invoice ini.';
+            return $this->response->setJSON($Return);
+        }
+        if ($payMethod === 'cash' && !$isBackOffice) {
+            $Return['message'] = 'Pembayaran tunai hanya dapat dikonfirmasi oleh admin.';
+            return $this->response->setJSON($Return);
+        }
+
+        // Sewa multi-bulan: pembayaran untuk satu tagihan bulanan (billing_id dikirim dari halaman invoice;
+        // bila tidak ada, dipakai tagihan terbit paling awal yang belum dibayar)
+        $billingModel = new \App\Models\RentalBillingModel();
+        $billingPlan  = $billingModel->getByRental($rentalId);
+        $currentBilling = null;
+        if (!empty($billingPlan)) {
+            $reqBillingId = (int)$this->request->getPost('billing_id');
+            if ($reqBillingId > 0) {
+                $currentBilling = $billingModel->find($reqBillingId);
+                if (!$currentBilling || (int)$currentBilling['rental_id'] !== $rentalId || $currentBilling['status'] !== 'issued') {
+                    $Return['message'] = 'Tagihan tidak ditemukan atau sudah dibayar.';
+                    return $this->response->setJSON($Return);
+                }
+            } else {
+                $currentBilling = $billingModel->currentPayable($rentalId);
+            }
+            if (!$currentBilling) {
+                $Return['message'] = 'Tidak ada tagihan bulanan yang perlu dibayar saat ini.';
+                return $this->response->setJSON($Return);
+            }
+        }
+
         // Logic for CASH (Tunai)
         if ($payMethod === 'cash') {
+            if ($currentBilling) {
+                $uid     = (int)(($session->get('sup_username')['sup_user_id'] ?? 0));
+                $settled = $billingModel->settle((int)$currentBilling['billing_id'], 'Cash / Tunai', $uid ?: null);
+                $Return['success'] = (bool)$settled;
+                $Return['message'] = $settled
+                    ? 'Pembayaran Tunai bulan ke ' . $currentBilling['period_no'] . '/' . $currentBilling['period_total'] . ' berhasil dikonfirmasi.'
+                    : 'Tagihan sudah lunas.';
+                return $this->response->setJSON($Return);
+            }
+
             $updateData = [
                 'status_pembayaran' => 'sudah',
                 'metode_pembayaran' => 'Cash / Tunai'
@@ -3825,6 +4258,9 @@
                 $totalAmount = ((float)($rental['harga_harian'] ?? 0) * (int)($rental['total_laptop'] ?? 1) * (int)($rental['lama_sewa'] ?? 1)) + (float)($rental['biaya_kirim'] ?? 0) + $accTotal;
             }
         }
+        if ($currentBilling) {
+            $totalAmount = (float)$currentBilling['amount']; // nominal tagihan bulan berjalan, bukan total kontrak
+        }
         if ($totalAmount <= 0) {
             $Return['message'] = 'Total tagihan 0, tidak bisa membuat link pembayaran.';
             return $this->response->setJSON($Return);
@@ -3833,7 +4269,8 @@
         try {
             $FlipService = new \App\Libraries\FlipService();
 
-            $title = 'Pembayaran Sewa ' . ($rental['invoice_number'] ?? 'Invoice');
+            $title = 'Pembayaran Sewa ' . ($rental['invoice_number'] ?? 'Invoice')
+                . ($currentBilling ? ' Bulan ' . $currentBilling['period_no'] . '/' . $currentBilling['period_total'] : '');
             
             // Prepare sender data to match new_apps logic
             $senderName = !empty($rental['nama_pribadi']) ? $rental['nama_pribadi'] : ($rental['nama_perusahaan'] ?? 'Penyewa');
@@ -3874,6 +4311,13 @@
                 'flip_bill_id'      => $billId,
                 'metode_pembayaran' => 'Transfer (' . $subMethod . ')'
             ]);
+            if ($currentBilling) {
+                // callback Flip mencocokkan bill_id ke tagihan bulanan ini
+                $billingModel->update((int)$currentBilling['billing_id'], [
+                    'flip_bill_id' => (string)$billId,
+                    'payment_url'  => $paymentUrl,
+                ]);
+            }
 
             $waSent = false;
             // Kirim link via WA jika ada nomor WA
@@ -3884,7 +4328,11 @@
 
                 $waMsg  = "Halo *{$namaCustomer}*, berikut link pembayaran sewa laptop Anda:\n\n";
                 $waMsg .= "📋 *Invoice:* " . ($rental['invoice_number'] ?? '-') . "\n";
-                $waMsg .= "⚙️ *Biaya Admin:* Rp 7.000\n";
+                if ($currentBilling) {
+                    $waMsg .= "📅 *Tagihan:* Bulan ke {$currentBilling['period_no']} dari {$currentBilling['period_total']}\n";
+                } else {
+                    $waMsg .= "⚙️ *Biaya Admin:* Rp 7.000\n";
+                }
                 $waMsg .= "💰 *Total:* Rp " . number_format($totalAmount, 0, ',', '.') . "\n";
                 $waMsg .= "🏛️ *Metode:* " . $subMethod . "\n\n";
                 $waMsg .= "🔗 *Link Bayar:*\n" . $paymentUrl . "\n\n";

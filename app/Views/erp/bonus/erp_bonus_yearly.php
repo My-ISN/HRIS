@@ -8,7 +8,7 @@
                         <select id="department_id" class="form-control" data-plugin="select_hrm">
                             <option value=""><?= lang('Bonus.xin_select_department'); ?></option>
                             <?php foreach ($departments as $d) { ?>
-                                <option value="<?= $d['department_id']; ?>"><?= $d['department_name']; ?></option>
+                                <option value="<?= $d['department_id']; ?>" <?php if (strtolower($d['department_name']) == 'iskom sarana nusantara') { echo 'selected'; } ?>><?= $d['department_name']; ?></option>
                             <?php } ?>
                         </select>
                     </div>

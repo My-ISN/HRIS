@@ -36,6 +36,7 @@ class RentalModel extends Model
         'whatsapp',
         'nik_pribadi',
         'nama_perusahaan',
+        'jabatan',
         'npwp',
         'file_npwp',
         'file_po',

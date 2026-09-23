@@ -59,9 +59,17 @@
       <h4 class="mb-0" style="font-weight:700;color:#1a202c;">
         Review Pelanggan
       </h4>
-      <a href="<?= site_url('erp/rental-reviews/questions') ?>" class="btn btn-primary btn-sm">
-        <i class="feather icon-list mr-1"></i> Kelola Pertanyaan Form
-      </a>
+      <div class="d-flex flex-wrap" style="gap:8px;">
+        <a href="<?= site_url('erp/rental-reviews/analytics') ?>" class="btn btn-light btn-sm">
+          <i class="feather icon-bar-chart-2 mr-1"></i> Analitik
+        </a>
+        <a href="<?= site_url('erp/my-questionnaires') ?>" class="btn btn-light btn-sm">
+          <i class="feather icon-send mr-1"></i> Kirim Kuesioner ke Client
+        </a>
+        <a href="<?= site_url('erp/rental-reviews/questions') ?>" class="btn btn-primary btn-sm">
+          <i class="feather icon-list mr-1"></i> Kelola Pertanyaan Form
+        </a>
+      </div>
     </div>
   </div>
 </div>

@@ -14,6 +14,8 @@ return [
 	'xin_view_all' => 'View All',
 	'xin_hide' => 'Hide',
 	'xin_delete' => 'Delete',
+	'xin_active' => 'Active',
+	'xin_inactive' => 'Inactive',
 	'xin_set_up' => 'Set up',
 	'xin_role_enable' => 'Enable Module',
 	'xin_created_at' => 'Created At',

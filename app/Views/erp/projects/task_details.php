@@ -95,13 +95,20 @@ $project_todos = $ProjecttodosModel->where('task_id', $task_id)->orderBy('projec
         <h5>
           <?= lang('Projects.xin_task_details'); ?>
         </h5>
-        <?php if (in_array('task2', staff_role_resource()) || $user_info['user_type'] == 'company') { ?>
-          <div class="card-header-right"> <a href="<?= site_url('erp/tasks-grid'); ?>">
+        <div class="card-header-right">
+          <a href="<?= site_url('erp/tasks-grid'); ?>" class="mr-1">
+            <button type="button" class="btn btn-shadow btn-outline-secondary btn-sm"><i class="mr-1 feather icon-arrow-left"></i>
+              Kembali
+            </button>
+          </a>
+          <?php if (in_array('task2', staff_role_resource()) || $user_info['user_type'] == 'company') { ?>
+            <a href="<?= site_url('erp/tasks-grid'); ?>">
               <button type="button" class="btn btn-shadow btn-secondary btn-sm"><i class="mr-2 feather icon-edit"></i>
                 <?= lang('Projects.xin_add_task'); ?>
               </button>
-            </a> </div>
-        <?php } ?>
+            </a>
+          <?php } ?>
+        </div>
       </div>
       <?php if (in_array('task5', staff_role_resource()) || $user_info['user_type'] == 'company') { ?>
         <?php $attributes = array('name' => 'update_task_progress', 'id' => 'update_task_progress', 'autocomplete' => 'off'); ?>

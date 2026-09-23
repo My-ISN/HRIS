@@ -30,6 +30,9 @@ return [
     'xin_source_crm_followup'    => 'Follow Up CRM (Deal / Client Baru)',
     'xin_source_task'            => 'Task / Todolist Selesai',
     'xin_source_kurir_delivery' => 'Pengiriman Laptop (Rent Plan)',
+    'xin_source_creative_ideas' => 'Ide Kreatif (Disetujui)',
+    'xin_source_todo_list'      => 'Todo List (Selesai)',
+    'xin_source_performance_appraisal' => 'Penilaian Kinerja (Diterima)',
 
     'xin_add_indicator'          => 'Tambah Indikator',
     'xin_edit_indicator'         => 'Edit Indikator',

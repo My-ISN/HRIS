@@ -124,38 +124,13 @@ $get_animate = '';
                         <div class="input-group-append"><span class="input-group-text">
                           <?= $xin_system['default_currency'];?>
                           </span></div>
-                        <input class="form-control" placeholder="<?= lang('Invoices.xin_amount');?>" name="advance_amount" type="text">
+                        <input type="hidden" name="advance_amount" id="advance_amount_raw" value="0">
+                        <input class="form-control" placeholder="<?= lang('Invoices.xin_amount');?>" id="advance_amount_display" type="text" inputmode="numeric">
                       </div>
                     </div>
                   </div>
-                  <div class="col-md-4">
-                  <div class="form-group">
-                    <label for="one_time_deduct">
-                      <?= lang('Main.xin_one_time_deduct');?> <span class="text-danger">*</span>
-                    </label>
-                    <select class="form-control one_time_deduct" name="one_time_deduct" data-plugin="select_hrm" data-placeholder="<?= lang('Main.xin_one_time_deduct');?>">
-                      <option value="0">
-                      <?= lang('Main.xin_no');?>
-                      </option>
-                      <option value="1">
-                      <?= lang('Main.xin_yes');?>
-                      </option>
-                    </select>
-                  </div>
-                </div>
-               <div class="col-md-4">
-                <div class="form-group">
-                  <label for="emi_amount">
-                    <?= lang('Main.xin_emi_full_text');?> <span class="text-danger">*</span>
-                  </label>
-                  <div class="input-group">
-                    <div class="input-group-append"><span class="input-group-text">
-                      <?= $xin_system['default_currency'];?>
-                      </span></div>
-                    <input class="form-control" placeholder="<?= lang('Main.xin_emi_full_text');?>" name="emi_amount" id="monthly_installment" type="text" value="0">
-                  </div>
-                </div>
-              </div>
+                  <input type="hidden" class="one_time_deduct" name="one_time_deduct" value="0">
+                  <input type="hidden" name="emi_amount" id="monthly_installment" value="0">
               <div class="col-md-12">
                 <div class="form-group">
                   <label for="award_information">
@@ -217,3 +192,24 @@ $get_animate = '';
 .hide-calendar .ui-datepicker-calendar { display:none !important; }
 .hide-calendar .ui-priority-secondary { display:none !important; }
 </style>
+<script>
+(function(){
+  function formatRupiah(num) {
+    num = parseInt(num, 10);
+    if (isNaN(num) || num < 0) { num = 0; }
+    return num.toString().replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+  }
+  function unformatRupiah(str) {
+    if (str === null || str === undefined) { return 0; }
+    var cleaned = String(str).replace(/\./g, '').replace(/[^0-9]/g, '');
+    return cleaned === '' ? 0 : parseInt(cleaned, 10);
+  }
+  document.addEventListener('input', function(e){
+    if (e.target && e.target.id === 'advance_amount_display') {
+      var raw = unformatRupiah(e.target.value);
+      e.target.value = formatRupiah(raw);
+      document.getElementById('advance_amount_raw').value = raw;
+    }
+  });
+})();
+</script>

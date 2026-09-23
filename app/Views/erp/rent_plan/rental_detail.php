@@ -111,6 +111,14 @@ $_debt         = $DebtModel_tab->getByRental((int)$rental['rental_id']);
 $_installments = $_debt ? $InstallmentModel_tab->getByDebt($_debt['debt_id']) : [];
 $_debtCount    = $_debt ? count(array_filter($_installments, fn($i) => $i['status'] !== 'lunas')) : 0;
 // ── END PATCH ────────────────────────────────────────────────
+// ── PATCH: Tagihan bulanan (sewa multi-bulan) ────────────────
+try {
+    $_billingModel = new \App\Models\RentalBillingModel();
+    $_billings     = $_billingModel->getByRental((int)$rental['rental_id']);
+} catch (\Throwable $e) {
+    $_billings = [];
+}
+// ── END PATCH ────────────────────────────────────────────────
 if ($laptop_id) {
     try {
         // Try the new table first
@@ -859,6 +867,13 @@ $user_info = $UsersModel->where('user_id', $usession['sup_user_id'])->first();
                             <?php if (!empty($_debtCount) && $_debtCount > 0): ?>
                                 <span class="badge badge-danger ml-1" style="font-size:10px; border-radius:10px; font-weight:700; padding:2px 6px;"><?= $_debtCount ?></span>
                             <?php endif; ?>
+                        </a>
+                    </li>
+                <?php endif; ?>
+                <?php if (!empty($_billings)): ?>
+                    <li class="nav-item">
+                        <a href="#pills-tagihan" data-toggle="tab" class="nav-link">
+                            <i class="feather icon-calendar"></i> <span>Tagihan Bulanan</span>
                         </a>
                     </li>
                 <?php endif; ?>
@@ -2048,18 +2063,39 @@ $user_info = $UsersModel->where('user_id', $usession['sup_user_id'])->first();
                                                 <div class="form-group">
                                                     <label>Biaya Ongkir (Rp)</label>
                                                     <?php
-                                                    $ongkirList = $db->table('ci_erp_constants')->where('type', 'biaya_kirim')->orderBy('category_name', 'ASC')->get()->getResultArray();
+                                                    // Dua tarif per rentang (Antar Saja / Antar & Jemput), disaring sesuai Tipe Penyewa rental ini —
+                                                    // sama seperti dropdown ongkir di form Buat Rental (lihat create_rental.php).
+                                                    $ongkirListRaw = $db->table('ci_erp_constants')->where('type', 'biaya_kirim')->orderBy('min_km', 'ASC')->get()->getResultArray();
+                                                    $ongkirList    = \App\Libraries\ShippingTiers::forJenis($ongkirListRaw, ($rental['jenis_sewa'] ?? '') ?: 'pribadi');
+                                                    $curOngkir     = (int)($rental['biaya_kirim'] ?? 0);
+                                                    $curLoc        = (string)($rental['tipe_pengiriman'] ?? '');
                                                     ?>
                                                     <select name="biaya_kirim" id="edit_biaya_kirim" class="form-control" onchange="calcEditTotal();document.getElementById('edit_tipe_pengiriman').value=this.options[this.selectedIndex].getAttribute('data-loc')">
-                                                        <option value="0" data-loc="">-- Tanpa Ongkir --</option>
-                                                        <?php foreach ($ongkirList as $ok): ?>
-                                                            <option value="<?= (int)$ok['field_one'] ?>" data-loc="<?= esc($ok['category_name']) ?>"
-                                                                <?= ((int)($rental['biaya_kirim'] ?? 0) == (int)$ok['field_one']) ? 'selected' : '' ?>>
-                                                                <?= esc($ok['category_name']) ?> — Rp <?= number_format((int)$ok['field_one'], 0, ',', '.') ?>
+                                                        <option value="0" data-loc="" <?= ($curOngkir === 0) ? 'selected' : '' ?>>-- Tanpa Ongkir --</option>
+                                                        <?php foreach ($ongkirList as $ok):
+                                                            $label = esc($ok['category_name']);
+                                                            $c1    = (int)($ok['field_one'] ?? 0);
+                                                            $c2    = (int)($ok['field_two'] ?? 0);
+                                                            $has1  = isset($ok['field_one']) && trim((string)$ok['field_one']) !== '' && is_numeric($ok['field_one']);
+                                                            $has2  = isset($ok['field_two']) && trim((string)$ok['field_two']) !== '' && is_numeric($ok['field_two']);
+                                                            $loc1  = $label . ' (Antar Saja)';
+                                                            $loc2  = $label . ' (Antar & Jemput)';
+                                                        ?>
+                                                            <?php if ($has1): ?>
+                                                            <option value="<?= $c1 ?>" data-loc="<?= esc($loc1) ?>"
+                                                                <?= ($curLoc !== '' ? $curLoc === $loc1 : $curOngkir === $c1) ? 'selected' : '' ?>>
+                                                                <?= $label ?> — Antar Saja: <?= $c1 > 0 ? 'Rp ' . number_format($c1, 0, ',', '.') : 'GRATIS' ?>
                                                             </option>
+                                                            <?php endif; ?>
+                                                            <?php if ($has2): ?>
+                                                            <option value="<?= $c2 ?>" data-loc="<?= esc($loc2) ?>"
+                                                                <?= ($curLoc !== '' ? $curLoc === $loc2 : false) ? 'selected' : '' ?>>
+                                                                <?= $label ?> — Antar & Jemput: <?= $c2 > 0 ? 'Rp ' . number_format($c2, 0, ',', '.') : 'GRATIS' ?>
+                                                            </option>
+                                                            <?php endif; ?>
                                                         <?php endforeach; ?>
                                                     </select>
-                                                    <input type="hidden" name="tipe_pengiriman" id="edit_tipe_pengiriman" value="<?= esc($rental['tipe_pengiriman'] ?? '') ?>">
+                                                    <input type="hidden" name="tipe_pengiriman" id="edit_tipe_pengiriman" value="<?= esc($curLoc) ?>">
                                                 </div>
                                             </div>
                                             <div class="col-md-6">
@@ -2549,16 +2585,9 @@ $user_info = $UsersModel->where('user_id', $usession['sup_user_id'])->first();
                                             $sel.val([depositId]);
                                         }
                                         $sel.trigger('change');
-
+                                        // Catatan: Jaminan "Deposit" dulu tidak bisa dihapus di sini (dikunci otomatis untuk penyewa Pribadi).
+                                        // Sekarang bisa dihapus seperti jaminan lain — misalnya saat deposit sudah dikembalikan atau tidak diminta.
                                         $sel.off('select2:unselecting');
-                                        if (tipe === 'pribadi' && depositId) {
-                                            $sel.on('select2:unselecting', function(e) {
-                                                if (String(e.params.args.data.id) === depositId) {
-                                                    e.preventDefault();
-                                                    return false;
-                                                }
-                                            });
-                                        }
                                     }
 
                                     $('#jaminan_edit_select').select2({
@@ -2643,7 +2672,7 @@ $user_info = $UsersModel->where('user_id', $usession['sup_user_id'])->first();
                         <input type="hidden" name="regency_current_name" value="<?= esc($rental['kabupaten_current']) ?>">
                         <input type="hidden" name="district_current_name" value="<?= esc($rental['kecamatan_current']) ?>">
                         <input type="hidden" name="village_current_name" value="<?= esc($rental['desa_current']) ?>">
-                        <input type="hidden" name="harga_per_hari" id="extend_harga_per_hari" value="<?= esc($unitPrice) ?>">
+                        <!-- harga_per_hari sekarang field visible & bisa diedit (lihat kartu Periode & Durasi Perpanjangan) -->
 
                         <?php
                         $db_ext = \Config\Database::connect();
@@ -2666,6 +2695,8 @@ $user_info = $UsersModel->where('user_id', $usession['sup_user_id'])->first();
                             $builder_ext->where('nama_group', $price_group);
                         }
                         $priceRangesExtRaw = $builder_ext->orderBy('nama_harga', 'ASC')->get()->getResultArray();
+                        // Harga sesuai jenis penyewa (Pribadi / Perusahaan); harga khusus menggantikan harga 'semua'
+                        $priceRangesExtRaw = \App\Libraries\PriceTiers::forJenis($priceRangesExtRaw, ($rental['jenis_sewa'] ?? '') ?: 'pribadi');
                         
                         $priceRangesExt = [];
                         foreach ($priceRangesExtRaw as $r) {
@@ -2678,6 +2709,7 @@ $user_info = $UsersModel->where('user_id', $usession['sup_user_id'])->first();
                         
                         if (empty($priceRangesExt)) {
                             $priceRangesExtRaw = $db_ext->table('mas_harga')->orderBy('nama_harga', 'ASC')->get()->getResultArray();
+                            $priceRangesExtRaw = \App\Libraries\PriceTiers::forJenis($priceRangesExtRaw, ($rental['jenis_sewa'] ?? '') ?: 'pribadi');
                             foreach ($priceRangesExtRaw as $r) {
                                 $priceRangesExt[] = [
                                     'min_qty' => $r['nama_harga'],
@@ -2703,24 +2735,61 @@ $user_info = $UsersModel->where('user_id', $usession['sup_user_id'])->first();
                             var extendQty = <?= (int)($rental['total_laptop'] ?? 1) ?>;
 
                             function getExtendPrice(days) {
-                                var price = 0;
+                                var price = 0, found = false;
                                 extendPriceRanges.forEach(function(r) {
                                     var min = parseInt(r.min_qty) || 0;
                                     var max = r.max_qty ? parseInt(r.max_qty) : 99999;
                                     if (days >= min && days <= max) {
                                         price = parseInt(r.price_per_unit) || 0;
+                                        found = true;
                                     }
                                 });
-                                return price;
+                                if (found) return price;
+
+                                // Jumlah hari jatuh di celah antar periode (mis. 6 hari padahal ada periode 4-5 dan 7-14):
+                                // pakai tarif periode terdekat di bawahnya; bila tidak ada, periode terendah. Sebelumnya hasilnya Rp 0.
+                                var below = null, lowest = null;
+                                extendPriceRanges.forEach(function(r) {
+                                    var min = parseInt(r.min_qty) || 0;
+                                    if (min <= days && (below === null || min > (parseInt(below.min_qty) || 0))) below = r;
+                                    if (lowest === null || min < (parseInt(lowest.min_qty) || 0)) lowest = r;
+                                });
+                                var pick = below || lowest;
+                                return pick ? (parseInt(pick.price_per_unit) || 0) : 0;
+                            }
+
+                            var extendPriceManuallyEdited = false; // true setelah staf mengedit sendiri field Harga Sewa/Hari
+
+                            function onExtendPriceManualInput() {
+                                extendPriceManuallyEdited = true;
+                                updateExtendPrice();
+                            }
+
+                            function resetExtendPriceToAuto() {
+                                extendPriceManuallyEdited = false;
+                                updateExtendPrice();
                             }
 
                             function updateExtendPrice() {
                                 var daysInput = document.getElementById('extend_extend_days');
                                 var days = parseInt(daysInput.value) || 0;
-                                var price = getExtendPrice(days);
+                                var priceInput = document.getElementById('extend_harga_per_hari');
+                                var autoPrice = getExtendPrice(days);
+
+                                // Auto-isi harga dari Rental Prices kecuali staf sudah mengedit sendiri field ini
+                                if (!extendPriceManuallyEdited) {
+                                    priceInput.value = autoPrice;
+                                }
+                                var price = parseInt(priceInput.value) || 0;
                                 var subtotal = price * days * extendQty;
 
-                                document.getElementById('extend_harga_per_hari').value = price;
+                                var hint = document.getElementById('extend_harga_hint');
+                                if (hint) {
+                                    hint.innerHTML = extendPriceManuallyEdited
+                                        ? 'Harga diubah manual (tarif otomatis: Rp ' + autoPrice.toLocaleString('id-ID') + '). <a href="javascript:void(0)" onclick="resetExtendPriceToAuto()">Pakai tarif otomatis lagi</a>.'
+                                        : 'Terisi otomatis dari Rental Prices; bisa diubah manual kalau perlu.';
+                                }
+
                                 var prev = document.getElementById('extend_price_preview');
                                 if (!prev) return;
 
@@ -2774,6 +2843,10 @@ $user_info = $UsersModel->where('user_id', $usession['sup_user_id'])->first();
                                         '<span>Tarif Dasar (Rp ' + price.toLocaleString('id-ID') + ' / hari / unit):</span>' +
                                         '<span class="font-weight-bold text-dark">Rp ' + subtotal.toLocaleString('id-ID') + '</span>' +
                                     '</div>';
+
+                                if (price <= 0) {
+                                    html += '<div class="mb-2" style="font-size:12px;color:#dc2626;font-weight:600;"><i class="feather icon-alert-circle mr-1"></i> Tarif untuk group laptop ini belum diatur di menu Rental Prices, harga tidak dapat dihitung.</div>';
+                                }
 
                                 if (discountAmount > 0) {
                                     html += '<div class="d-flex align-items-baseline justify-content-between mb-1" style="font-size:13px;color:#dc2626;">' +
@@ -2877,6 +2950,18 @@ $user_info = $UsersModel->where('user_id', $usession['sup_user_id'])->first();
                                             </div>
                                         </div>
 
+                                        <!-- Harga Harian (bisa diedit manual) -->
+                                        <div class="col-md-4">
+                                            <div class="form-group">
+                                                <label for="extend_harga_per_hari">Harga Sewa / Hari / Unit (Rp) <span class="text-danger">*</span></label>
+                                                <div class="input-group">
+                                                    <div class="input-group-prepend"><span class="input-group-text">Rp</span></div>
+                                                    <input class="form-control font-weight-bold" name="harga_per_hari" type="number" min="0" step="1" id="extend_harga_per_hari" value="<?= esc($unitPrice) ?>" required oninput="onExtendPriceManualInput()" style="font-size: 14.5px;">
+                                                </div>
+                                                <small class="text-muted" id="extend_harga_hint" style="font-size: 11px;">Terisi otomatis dari Rental Prices; bisa diubah manual kalau perlu.</small>
+                                            </div>
+                                        </div>
+
                                         <!-- Kode Diskon -->
                                         <div class="col-md-12">
                                             <div class="form-group mb-1">
@@ -2976,7 +3061,7 @@ $user_info = $UsersModel->where('user_id', $usession['sup_user_id'])->first();
                                                 <select name="jaminan_pribadi[]" class="form-control select2 jaminan-select" multiple id="extend_jaminan_select">
                                                     <!-- Dynamically filled by JS -->
                                                 </select>
-                                                <small class="text-muted" style="font-size: 11px;">Deposit tidak di-carry over secara otomatis ke perpanjangan.</small>
+                                                <small class="text-muted" style="font-size: 11px;">Deposit tidak perlu diminta ulang saat perpanjangan (sudah dibayar di sewa awal), jadi tidak ada di pilihan ini.</small>
                                             </div>
                                         </div>
 
@@ -3042,8 +3127,14 @@ $user_info = $UsersModel->where('user_id', $usession['sup_user_id'])->first();
 
                                 function initializeSelect2(isInitial = false) {
                                     const tenantType = $tenantType.val();
-                                    const options = tenantType === 'pribadi' ? jaminanOptions.pribadi : jaminanOptions.perusahaan;
+                                    let options = tenantType === 'pribadi' ? jaminanOptions.pribadi : jaminanOptions.perusahaan;
                                     const minSelection = tenantType === 'pribadi' ? 2 : 1;
+
+                                    // Mode Extend: Deposit TIDAK BOLEH dipilih ulang saat perpanjangan — penyewa sudah deposit di
+                                    // rental awal, jadi opsinya dihilangkan total dari daftar (bukan sekadar tidak tercentang default).
+                                    if (isExtend) {
+                                        options = options.filter(opt => opt.text.toUpperCase().indexOf('DEPOSIT') === -1);
+                                    }
 
                                     $jaminanSelect.empty().select2({
                                         placeholder: `Pilih jaminan ${tenantType}`,
@@ -3266,6 +3357,22 @@ $user_info = $UsersModel->where('user_id', $usession['sup_user_id'])->first();
                         </div>
                     </div>
                     <!-- ═══ END TAB HUTANG ══════════════════════════════════ -->
+
+                    <!-- ═══ TAB TAGIHAN BULANAN ═════════════════════════════ -->
+                    <?php if (!empty($_billings)): ?>
+                    <div class="tab-pane fade" id="pills-tagihan" role="tabpanel">
+                        <div class="card-body p-0">
+                            <?php
+                            echo view('erp/rent_plan/tab_tagihan', [
+                                'rental'    => $rental,
+                                'billings'  => $_billings,
+                                'canManage' => !empty($_canPerjanjian),
+                            ]);
+                            ?>
+                        </div>
+                    </div>
+                    <?php endif; ?>
+                    <!-- ═══ END TAB TAGIHAN BULANAN ═════════════════════════ -->
 
                 </div>
             </div>

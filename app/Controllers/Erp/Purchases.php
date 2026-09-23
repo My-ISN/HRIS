@@ -213,7 +213,7 @@ class Purchases extends BaseController
 						'required' => lang('Main.xin_error_field_text')
 					]
 				],
-				'supplier' => [
+				'client_name' => [
 					'rules'  => 'required',
 					'errors' => [
 						'required' => lang('Main.xin_error_field_text')
@@ -235,7 +235,7 @@ class Purchases extends BaseController
 			if (!$this->validate($rules)) {
 				$ruleErrors = [
 					"purchase_number" => $validation->getError('purchase_number'),
-					"supplier" => $validation->getError('supplier'),
+					"client_name" => $validation->getError('client_name'),
 					"purchase_date" => $validation->getError('purchase_date'),
 					"offering_creator" => $validation->getError('offering_creator')
 				];
@@ -247,7 +247,8 @@ class Purchases extends BaseController
 				}
 			} else {
 				$purchase_number = $this->request->getPost('purchase_number', FILTER_SANITIZE_STRING);
-				$supplier = $this->request->getPost('supplier', FILTER_SANITIZE_STRING);
+				$client_name = $this->request->getPost('client_name', FILTER_SANITIZE_STRING);
+				$client_company = $this->request->getPost('client_company', FILTER_SANITIZE_STRING);
 				$purchase_date = $this->request->getPost('purchase_date', FILTER_SANITIZE_STRING);
 				$offering_creator = $this->request->getPost('offering_creator', FILTER_SANITIZE_STRING);
 				$payment_method = $this->request->getPost('payment_method', FILTER_SANITIZE_STRING);
@@ -299,7 +300,9 @@ class Purchases extends BaseController
 				$data = [
 					'purchase_number'  => $purchase_number,
 					'company_id' => $company_id,
-					'supplier_id'  => $supplier,
+					'supplier_id'  => null,
+					'client_name'  => $client_name,
+					'client_company'  => $client_company,
 					'purchase_month'  => $inv_mnth,
 					'purchase_date'  => $purchase_date,
 					'offering_creator'  => $offering_creator,

@@ -259,12 +259,25 @@ if ($is_company) {
           <li class="pc-item <?php if (!empty($arr_mod['chart_active'])) echo $arr_mod['chart_active']; ?>"> <a class="pc-link" href="<?= site_url('erp/chart'); ?>"><span class="pc-micon"><i data-feather="share-2" style="color:#26A69A"></i></span><span class="pc-mtext">
                 <?= lang('Dashboard.xin_org_chart_title'); ?></span></a> </li>
         <?php } ?>
+        <?php if ($is_company || $has_access('vision_mission1')) { ?>
+          <li class="pc-item"> <a class="pc-link" href="<?= site_url('erp/company-strategy'); ?>"><span class="pc-micon"><i data-feather="flag" style="color:#EC407A"></i></span><span class="pc-mtext">
+                Visi, Misi & Budaya</span></a> </li>
+        <?php } ?>
         <!-- Cuti / Leave in CoreHR -->
         <?php if ($is_company || $has_access('leave2') || $has_access('hr_leave') || $has_access('leave1')) { ?>
           <li class="pc-item <?php if (isset($path_url) && $path_url === 'leave') echo 'active'; ?>">
             <a class="pc-link" href="<?= site_url('erp/leave-list'); ?>">
               <span class="pc-micon"><i data-feather="calendar" style="color:#00ACC1"></i></span>
               <span class="pc-mtext">Pengajuan & Sisa Cuti</span>
+            </a>
+          </li>
+        <?php } ?>
+        <!-- Kebijakan Cuti (leave policy settings) - hanya untuk company/admin -->
+        <?php if ($is_company) { ?>
+          <li class="pc-item">
+            <a class="pc-link" href="<?= site_url('erp/leave-policy'); ?>">
+              <span class="pc-micon"><i data-feather="sliders" style="color:#00838F"></i></span>
+              <span class="pc-mtext">Kebijakan Cuti</span>
             </a>
           </li>
         <?php } ?>
@@ -348,6 +361,9 @@ if ($is_company) {
         <?php endif; ?>
         <?php if ($is_company || $has_access('rental_shipping')): ?>
           <li class="pc-item"><a class="pc-link" href="<?= site_url('erp/biaya-kirim'); ?>"><span class="pc-micon"><i data-feather="send" style="color:#5C6BC0"></i></span><span class="pc-mtext"><?= lang('Dashboard.left_shipping_cost'); ?></span></a></li>
+        <?php endif; ?>
+        <?php if ($is_company || $has_access('rental_shipping')): ?>
+          <li class="pc-item"><a class="pc-link" href="<?= site_url('erp/rental-billing-settings'); ?>"><span class="pc-micon"><i data-feather="clock" style="color:#26A69A"></i></span><span class="pc-mtext">Pengaturan Tagihan</span></a></li>
         <?php endif; ?>
         <?php if ($is_company || $has_access('rent_plan') || $has_access('rental1')): ?>
           <li class="pc-item"><a class="pc-link" href="<?= site_url('erp/diskon'); ?>"><span class="pc-micon"><i data-feather="tag" style="color:#FF8A65"></i></span><span class="pc-mtext"><?= lang('Dashboard.left_discount'); ?></span></a></li>
@@ -936,6 +952,20 @@ if ($is_company) {
           <?php if ($is_company || $has_access('competency1')) { ?>
             <li class="pc-item <?php if (!empty($arr_mod['competencies_active'])) echo $arr_mod['competencies_active']; ?>"> <a class="pc-link" href="<?= site_url('erp/competencies'); ?>"><span class="pc-micon"><i data-feather="zap" style="color:#EF5350"></i></span><span class="pc-mtext">
                   <?= lang('Performance.xin_competencies'); ?></span></a> </li>
+          <?php } ?>
+          <?php if ($is_company) { ?>
+            <li class="pc-item"> <a class="pc-link" href="<?= site_url('erp/performance-weight'); ?>"><span class="pc-micon"><i data-feather="percent" style="color:#26A69A"></i></span><span class="pc-mtext">
+                  Performance Weight</span></a> </li>
+          <?php } ?>
+          <?php if ($is_company || $has_access('tracking1')) { ?>
+            <li class="pc-item"> <a class="pc-link" href="<?= site_url('erp/my-kpi'); ?>"><span class="pc-micon"><i data-feather="target" style="color:#AB47BC"></i></span><span class="pc-mtext">
+                  My KPI</span></a> </li>
+            <li class="pc-item"> <a class="pc-link" href="<?= site_url('erp/team-kpi'); ?>"><span class="pc-micon"><i data-feather="users" style="color:#5C6BC0"></i></span><span class="pc-mtext">
+                  Team KPI</span></a> </li>
+          <?php } ?>
+          <?php if ($is_company) { ?>
+            <li class="pc-item"> <a class="pc-link" href="<?= site_url('erp/pms-dashboard'); ?>"><span class="pc-micon"><i data-feather="pie-chart" style="color:#FFA726"></i></span><span class="pc-mtext">
+                  PMS Dashboard</span></a> </li>
           <?php } ?>
           <?php if ($is_company || $has_access('tracking1')) { ?>
             <li class="pc-item <?php if (!empty($arr_mod['goal_track_active'])) echo $arr_mod['goal_track_active']; ?>"> <a class="pc-link" href="<?= site_url('erp/track-goals'); ?>"><span class="pc-micon"><i data-feather="target" style="color:#AB47BC"></i></span><span class="pc-mtext">

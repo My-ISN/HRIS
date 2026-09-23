@@ -370,18 +370,20 @@ class Talent extends BaseController {
 			}
 			$combhr = $edit.$delete;
 			$kpa_count_val = $KpaoptionsModel->where('appraisal_id',$r['performance_appraisal_id'])->findAll();
-			$star_value = 0;
-			
+
+			// ── Rata-rata BERBOBOT (weight disimpan di field_two tiap kompetensi) ──
+			$weighted_sum = 0;
+			$weight_total = 0;
 			foreach($kpa_count_val as $nw_starval){
-				$star_value += $nw_starval['appraisal_option_value'];
+				$comp_row = $ConstantsModel->where('constants_id', $nw_starval['appraisal_option_id'])->first();
+				$w = (isset($comp_row['field_two']) && is_numeric($comp_row['field_two']) && $comp_row['field_two'] > 0) ? (float) $comp_row['field_two'] : 1;
+				$weighted_sum += $nw_starval['appraisal_option_value'] * $w;
+				$weight_total += $w;
 			}
-			$total_comp = $count_competencies+$count_competencies2;
-			$total_val = $total_comp * 5;
-			///
-			if($total_val < 1){
+			if($weight_total < 0.0001){
 				$rating_val = 0;
 			} else {
-				$rating_val = $star_value / $total_val * 5;
+				$rating_val = $weighted_sum / $weight_total;
 				$rating_val = number_format((float)$rating_val, 1, '.', '');
 			}
 			$total_stars = '<span class="overall-stars">';

@@ -44,6 +44,10 @@ if ($user['user_type'] != 'company') {
 $request = \Config\Services::request();
 $dept_filter = $request->getGet('department_filter');
 $project_filter = $request->getGet('project_filter');
+$status_filter = $request->getGet('status_filter'); // null=default(progress), 'all', 'progress', 'finish'
+if ($status_filter === null) {
+  $status_filter = 'progress'; // default: buka halaman pertama kali langsung nampilin On Progress
+}
 
 // --- Determine Base Identity ---
 $cid = ($user_info['user_type'] == 'company') ? $user_info['user_id'] : $user_info['company_id'];
@@ -82,7 +86,7 @@ if (!empty($dept_filter)) {
   $dept_project_ids = array_column($projects_in_dept, 'project_id');
 }
 
-$filtered_tasks = [];
+$filtered_tasks_pre_status = [];
 foreach ($all_tasks_raw as $task) {
   $assigned_ids = array_map('trim', explode(',', $task['assigned_to'] ?? ''));
 
@@ -106,6 +110,46 @@ foreach ($all_tasks_raw as $task) {
   // Project filter
   if (!empty($project_filter) && $task['project_id'] != $project_filter) continue;
 
+  $filtered_tasks_pre_status[] = $task;
+}
+
+// --- Hitung jumlah tab On Progress / Finish (dari set SEBELUM status filter, biar angkanya stabil) ---
+$count_progress_tab = 0; $count_finish_tab = 0;
+foreach ($filtered_tasks_pre_status as $task) {
+  $p = (int) ($task['task_progress'] ?? 0);
+  if ($p >= 100) { $count_finish_tab++; } else { $count_progress_tab++; }
+}
+
+// --- Performa Staff: total task & completion rate per staff (dari set sebelum status filter) ---
+$staff_perf = [];
+foreach ($staff_info as $s) {
+  $staff_perf[$s['user_id']] = [
+    'name'      => trim(($s['first_name'] ?? '') . ' ' . ($s['last_name'] ?? '')) ?: '—',
+    'total'     => 0,
+    'completed' => 0,
+  ];
+}
+foreach ($filtered_tasks_pre_status as $task) {
+  $assigned_ids = array_map('trim', explode(',', $task['task_assignees'] ?? ''));
+  $is_done = (int) ($task['task_progress'] ?? 0) >= 100;
+  foreach ($assigned_ids as $aid) {
+    if (isset($staff_perf[$aid])) {
+      $staff_perf[$aid]['total']++;
+      if ($is_done) $staff_perf[$aid]['completed']++;
+    }
+  }
+}
+// Buang staff yang nggak punya task sama sekali, urutkan dari yang paling banyak task
+$staff_perf = array_filter($staff_perf, fn($s) => $s['total'] > 0);
+usort($staff_perf, fn($a, $b) => $b['total'] <=> $a['total']);
+$staff_perf = array_slice($staff_perf, 0, 10); // top 10 biar chart nggak sesak
+
+// --- Terapkan status filter (On Progress / Finish) untuk set yang ditampilkan ---
+$filtered_tasks = [];
+foreach ($filtered_tasks_pre_status as $task) {
+  $progress_val = (int) ($task['task_progress'] ?? 0);
+  if ($status_filter === 'finish' && $progress_val < 100) continue;
+  if ($status_filter === 'progress' && $progress_val >= 100) continue;
   $filtered_tasks[] = $task;
 }
 
@@ -121,7 +165,10 @@ foreach ($filtered_tasks as $task) {
 }
 
 // --- Manual Pagination ---
-$per_page          = 6;
+$per_page_options  = [10, 25, 50];
+$per_page_req      = $request->getGet('per_page');
+$per_page          = ($per_page_req === 'all') ? count($filtered_tasks) : (in_array((int) $per_page_req, $per_page_options) ? (int) $per_page_req : 10);
+if ($per_page < 1) $per_page = 1; // jaga-jaga kalau filtered_tasks kosong
 $current_page      = max(1, (int)($request->getGet('page') ?? 1));
 $offset            = ($current_page - 1) * $per_page;
 $get_tasks         = array_slice($filtered_tasks, $offset, $per_page);
@@ -427,10 +474,54 @@ $_total2 = $_done2 + $_pending2;
         </div>
       </div>
 
+      <ul class="nav align-items-center flex-wrap mt-2" style="gap:8px;">
+        <li class="nav-item">
+          <span class="text-muted mr-1" style="font-size:13px;">Status:</span>
+        </li>
+        <li class="nav-item">
+          <button type="button" class="btn btn-sm status-pill <?= $status_filter === 'all' ? 'btn-primary active-pill' : 'btn-light' ?>" data-status-id="all" style="border-radius:20px; padding:4px 14px; font-size:13px;">
+            <i class="feather icon-layers mr-1"></i> Semua
+          </button>
+        </li>
+        <li class="nav-item">
+          <button type="button" class="btn btn-sm status-pill <?= $status_filter === 'progress' ? 'btn-primary active-pill' : 'btn-light' ?>" data-status-id="progress" style="border-radius:20px; padding:4px 14px; font-size:13px;">
+            <i class="feather icon-clock mr-1"></i> On Progress (<?= $count_progress_tab ?>)
+          </button>
+        </li>
+        <li class="nav-item">
+          <button type="button" class="btn btn-sm status-pill <?= $status_filter === 'finish' ? 'btn-primary active-pill' : 'btn-light' ?>" data-status-id="finish" style="border-radius:20px; padding:4px 14px; font-size:13px;">
+            <i class="feather icon-check-circle mr-1"></i> Finish (<?= $count_finish_tab ?>)
+          </button>
+        </li>
+      </ul>
+
 
     </nav>
   </div>
 </div>
+
+<div class="row mb-3">
+  <div class="col-md-5">
+    <div class="card h-100" style="border-radius:12px;">
+      <div class="card-header bg-light"><h6 class="m-0 font-weight-bold">Progress Semua Task</h6></div>
+      <div class="card-body text-center">
+        <div id="tasks-progress-donut"></div>
+      </div>
+    </div>
+  </div>
+  <div class="col-md-7">
+    <div class="card h-100" style="border-radius:12px;">
+      <div class="card-header bg-light"><h6 class="m-0 font-weight-bold">Performa Staff (Top 10 — jumlah task & selesai)</h6></div>
+      <div class="card-body">
+        <div id="staff-performance-chart"></div>
+        <?php if (empty($staff_perf)): ?>
+          <div class="text-center text-muted py-4">Belum ada task yang di-assign ke staff.</div>
+        <?php endif; ?>
+      </div>
+    </div>
+  </div>
+</div>
+
 <div class="row">
   <div class="col-xl-12 col-lg-12 filter-bar">
     <?php if (in_array('task2', staff_role_resource()) || $user_info['user_type'] == 'company') { ?>
@@ -685,7 +776,9 @@ $_total2 = $_done2 + $_pending2;
             <?php
             $base_url = site_url('erp/tasks-grid') . '?'
               . (!empty($dept_filter)    ? 'department_filter=' . $dept_filter . '&' : '')
-              . (!empty($project_filter) ? 'project_filter='   . $project_filter . '&' : '');
+              . (!empty($project_filter) ? 'project_filter='   . $project_filter . '&' : '')
+              . (!empty($status_filter)  ? 'status_filter='    . $status_filter . '&' : '')
+              . ($per_page_req           ? 'per_page='         . $per_page_req . '&' : '');
             ?>
             <li class="page-item <?= $current_page <= 1 ? 'disabled' : '' ?>">
               <a class="page-link" href="<?= $base_url ?>page=<?= $current_page - 1 ?>">&laquo;</a>
@@ -705,20 +798,76 @@ $_total2 = $_done2 + $_pending2;
   </div>
 </div>
 <hr>
+<script src="<?= base_url(); ?>/assets/js/plugins/apexcharts.min.js"></script>
 <script type="text/javascript">
   $(document).ready(function() {
+    // --- Chart: Progress Semua Task (donut) & Performa Staff (bar) ---
+    window.addEventListener('load', function () {
+      if (typeof ApexCharts === 'undefined') {
+        console.error('ApexCharts belum ke-load, chart tidak bisa digambar.');
+        return;
+      }
+
+      if (document.querySelector('#tasks-progress-donut')) {
+        new ApexCharts(document.querySelector('#tasks-progress-donut'), {
+          chart: { type: 'donut', height: 260 },
+          series: [<?= $not_started ?>, <?= $in_progress ?>, <?= $completed ?>, <?= $hold ?>],
+          labels: ['Not Started', 'In Progress', 'Completed', 'Hold'],
+          colors: ['#a0a0a0', '#4680ff', '#1dc9b7', '#fd397a'],
+          legend: { position: 'bottom' },
+          dataLabels: { enabled: true }
+        }).render();
+      }
+
+      <?php if (!empty($staff_perf)): ?>
+        if (document.querySelector('#staff-performance-chart')) {
+          new ApexCharts(document.querySelector('#staff-performance-chart'), {
+            chart: { type: 'bar', height: 320, toolbar: { show: false } },
+            series: [
+              { name: 'Total Task', data: <?= json_encode(array_column($staff_perf, 'total')) ?> },
+              { name: 'Selesai', data: <?= json_encode(array_column($staff_perf, 'completed')) ?> }
+            ],
+            xaxis: { categories: <?= json_encode(array_column($staff_perf, 'name')) ?> },
+            colors: ['#4680ff', '#1dc9b7'],
+            plotOptions: { bar: { borderRadius: 4, columnWidth: '55%' } },
+            dataLabels: { enabled: false },
+            legend: { position: 'top' }
+          }).render();
+        }
+      <?php endif; ?>
+    });
+
     // Init DataTable untuk grid agar ada show entries, search, pagination
     if ($('#xin_table_grid').length) {
       $('#xin_table_grid').DataTable({
         order: [],
-        pageLength: 10,
+        paging: false, // pagination beneran ditangani server (lihat blok pagination manual di bawah tabel)
+        info: false,
+        lengthChange: true,
+        pageLength: <?= (int) $per_page ?>,
         lengthMenu: [[10, 25, 50, -1], [10, 25, 50, "All"]],
         dom: "<'row'<'col-sm-6'l><'col-sm-6'f>>" +
-             "<'row'<'col-sm-12'tr>>" +
-             "<'row'<'col-sm-5'i><'col-sm-7'p>>",
+             "<'row'<'col-sm-12'tr>>",
         responsive: true,
         language: { emptyTable: "No records available" }
       });
+
+      // Dropdown "Show X entries" -> reload halaman dengan per_page baru (server-side)
+      $('#xin_table_grid_length select').on('change', function () {
+        var val = $(this).val();
+        var perPage = (val === '-1') ? 'all' : val;
+        var deptId = '<?= esc($dept_filter ?? '') ?>';
+        var statusId = '<?= esc($status_filter ?? '') ?>';
+        var params = [];
+        if (deptId) params.push('department_filter=' + deptId);
+        if (statusId) params.push('status_filter=' + statusId);
+        params.push('per_page=' + perPage);
+        window.location.href = "<?= site_url('erp/tasks-grid') ?>?" + params.join('&');
+      });
+
+      <?php if ($per_page_req === 'all'): ?>
+        $('#xin_table_grid_length select').val('-1');
+      <?php endif; ?>
     }
 
     var $teamSelect = $('#grid_task_team_select');
@@ -828,13 +977,35 @@ $_total2 = $_done2 + $_pending2;
     // Dept Pill Click
     $(document).on('click', '.dept-pill', function() {
       var deptId = $(this).data('dept-id');
-      window.location.href = "<?= site_url('erp/tasks-grid') ?>?department_filter=" + deptId;
+      var statusId = '<?= esc($status_filter ?? '') ?>';
+      var perPage = '<?= esc($per_page_req ?? '') ?>';
+      var params = [];
+      if (deptId) params.push('department_filter=' + deptId);
+      if (statusId) params.push('status_filter=' + statusId);
+      if (perPage) params.push('per_page=' + perPage);
+      window.location.href = "<?= site_url('erp/tasks-grid') ?>?" + params.join('&');
+    });
+
+    // Status Pill Click
+    $(document).on('click', '.status-pill', function() {
+      var statusId = $(this).data('status-id');
+      var deptId = '<?= esc($dept_filter ?? '') ?>';
+      var perPage = '<?= esc($per_page_req ?? '') ?>';
+      var params = [];
+      if (deptId) params.push('department_filter=' + deptId);
+      if (statusId) params.push('status_filter=' + statusId);
+      if (perPage) params.push('per_page=' + perPage);
+      window.location.href = "<?= site_url('erp/tasks-grid') ?>?" + params.join('&');
     });
 
     // Dept Select Change
     $('#filter-department-select').on('change', function() {
       var deptId = $(this).val();
-      window.location.href = "<?= site_url('erp/tasks-grid') ?>?department_filter=" + deptId;
+      var statusId = '<?= esc($status_filter ?? '') ?>';
+      var params = [];
+      if (deptId) params.push('department_filter=' + deptId);
+      if (statusId) params.push('status_filter=' + statusId);
+      window.location.href = "<?= site_url('erp/tasks-grid') ?>?" + params.join('&');
     });
 
     // Function to update stats via AJAX for consistency

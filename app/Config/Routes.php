@@ -18,6 +18,8 @@ $routes->get('writable/uploads/(:any)/(:any)', 'RentalPublic::serveFile/$1/$2', 
 // Review / Feedback Pelanggan (PUBLIC)
 $routes->get('rental-review', 'RentalReview::form', ['namespace' => 'App\\Controllers\\Erp']);
 $routes->post('rental-review/submit', 'RentalReview::submit', ['namespace' => 'App\\Controllers\\Erp']);
+$routes->get('rental-review/t/(:segment)', 'RentalReview::token_form/$1', ['namespace' => 'App\\Controllers\\Erp']);
+$routes->post('rental-review/t-submit', 'RentalReview::token_submit', ['namespace' => 'App\\Controllers\\Erp']);
 $routes->post('webhook-wa', 'BotWA::webhook', ['namespace' => 'App\\Controllers\\Erp']);
 $routes->match(['get', 'post'], 'erp/debt/broadcast-h1', 'Debt::broadcastH1Reminders', ['namespace' => 'App\\Controllers\\Erp']);
 $routes->match(['get', 'post'], 'erp/debt/send-reminder-single', 'Debt::sendSingleReminder', ['namespace' => 'App\\Controllers\\Erp']);
@@ -61,6 +63,17 @@ $routes->get('erp/rental-reviews/questions', 'RentalReview::questions_index', ['
 $routes->post('erp/rental-reviews/add-question', 'RentalReview::add_question', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
 $routes->post('erp/rental-reviews/delete-question', 'RentalReview::delete_question', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
 $routes->get('erp/rental-reviews/get-details/(:num)', 'RentalReview::get_details/$1', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->get('erp/rental-reviews/analytics', 'RentalReview::analytics', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->post('erp/rental-reviews/update-question', 'RentalReview::update_question', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->post('erp/rental-reviews/toggle-question', 'RentalReview::toggle_question', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->post('erp/rental-reviews/move-question', 'RentalReview::move_question', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->post('erp/rental-reviews/seed-defaults', 'RentalReview::seed_defaults', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->post('erp/rental-reviews/save-settings', 'RentalReview::save_settings', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+// Kuesioner client
+$routes->get('erp/my-questionnaires', 'RentalReview::my_list', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->get('erp/my-questionnaires/fill/(:num)', 'RentalReview::my_fill/$1', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->post('erp/my-questionnaires/submit', 'RentalReview::my_submit', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->post('erp/my-questionnaires/send-link', 'RentalReview::send_link', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
 
 // ── LAPTOP CHECKLIST TEMPLATES & INSPECTIONS ──
 $routes->get('erp/checklist-templates', 'LaptopChecklist::index', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
@@ -296,6 +309,8 @@ $routes->group('broadcast', function($routes) {
 
 $routes->get('erp/test-activity-ranking', 'Auth::testActivityRanking', ['namespace' => 'App\Controllers\Erp']);
 $routes->get('erp/rentalcron/remind_expiry', 'RentalCron::remind_expiry', ['namespace' => 'App\Controllers\Erp']);
+$routes->get('erp/rentalcron/issue_monthly_billings', 'RentalCron::issue_monthly_billings', ['namespace' => 'App\Controllers\Erp']);
+$routes->get('erp/rentalcron/send_review_requests', 'RentalCron::send_review_requests', ['namespace' => 'App\Controllers\Erp']);
 $routes->get('erp/rentalcron/test_remind_by_id/(:num)', 'RentalCron::test_remind_by_id/$1', ['namespace' => 'App\Controllers\Erp']);
 $routes->get('erp/desk', 'Dashboard::index', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
 $routes->get('erp/set-language/(:any)', 'Dashboard::language/$1', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
@@ -403,6 +418,8 @@ $routes->get('erp/products-category/', 'Types::product_category', ['namespace' =
 $routes->get('erp/products-category-aja/', 'Typess::product_category', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
 $routes->get('erp/ukuran-layar/', 'Types::ukuran_layar', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
 $routes->get('erp/biaya-kirim/', 'Types::biaya_kirim', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->get('erp/rental-billing-settings', 'RentalBillingSettings::index', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->post('erp/rental-billing-settings/save', 'RentalBillingSettings::save', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
 $routes->get('erp/storage/', 'Types::storage', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
 $routes->get('erp/processor/', 'Types::processor', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
 $routes->get('erp/guarantees/', 'Types::guarantees', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
@@ -916,6 +933,8 @@ $routes->get('erp/rentals/create', 'RentalController::create', ['namespace' => '
 $routes->get('erp/rentals/edit/(:num)', 'RentalController::edit/$1', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
 $routes->post('erp/rentals/update/(:num)', 'RentalController::update/$1', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
 $routes->post('erp/rentals/store',  'RentalController::store', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->post('erp/rentals/billing/mark-paid', 'RentalController::billing_mark_paid', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->post('erp/rentals/billing/send',      'RentalController::billing_send',      ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
 $routes->post('erp/rentals/extend',  'RentalController::extend', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
 $routes->get('erp/rentals/ajax_list', 'Erp\RentalsController::ajax_list', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
 $routes->get('erp/rentals/rental_list', 'RentalController::rental_list', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);

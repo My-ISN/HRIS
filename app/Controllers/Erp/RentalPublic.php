@@ -32,6 +32,8 @@ class RentalPublic extends BaseController
                 ->orderBy('min_km', 'ASC')
                 ->orderBy('constants_id', 'ASC')
                 ->get()->getResultArray();
+            // Form publik = penyewa Pribadi: pakai tarif 'semua' + 'pribadi'
+            $data['shipping_costs'] = \App\Libraries\ShippingTiers::forJenis($data['shipping_costs'], 'pribadi');
         } catch (\Throwable $e) { $data['shipping_costs'] = []; }
         if (empty($data['shipping_costs'])) {
             $data['shipping_costs'] = [
@@ -54,6 +56,8 @@ class RentalPublic extends BaseController
                 ? $db->table('mas_harga')->get()->getResultArray()
                 : [];
         } catch (\Throwable $e) { $rawHarga = []; }
+        // Form publik = penyewa Pribadi: harga 'semua' + 'pribadi' (harga khusus pribadi menggantikan 'semua')
+        $rawHarga = \App\Libraries\PriceTiers::forJenis($rawHarga, 'pribadi');
         $data['harga_table'] = $rawHarga;
 
         try {
@@ -643,6 +647,7 @@ class RentalPublic extends BaseController
 
         // Find in mas_harga
         $builder = $db->table('mas_harga');
+        \App\Libraries\PriceTiers::scope($builder, 'pribadi'); // form publik = Pribadi
         $builder->where('nama_harga <=', $days);
         $builder->groupStart()
             ->where('nama_harga2 >=', $days)
@@ -666,6 +671,7 @@ class RentalPublic extends BaseController
         } else {
             // Fallback: take highest available tier for price_group or overall (e.g. for 40+ days)
             $builder = $db->table('mas_harga');
+            \App\Libraries\PriceTiers::scope($builder, 'pribadi');
             if (!empty($price_group)) {
                 $builder->where('nama_group', $price_group);
             }
@@ -673,7 +679,7 @@ class RentalPublic extends BaseController
             $fallbackResult = $builder->get(1)->getRowArray();
 
             if (!$fallbackResult || (int)($fallbackResult['harga'] ?? 0) <= 0) {
-                $fallbackResult = $db->table('mas_harga')->orderBy('nama_harga', 'DESC')->get(1)->getRowArray();
+                $fallbackResult = \App\Libraries\PriceTiers::scope($db->table('mas_harga'), 'pribadi')->orderBy('nama_harga', 'DESC')->get(1)->getRowArray();
             }
 
             if ($fallbackResult && (int)($fallbackResult['harga'] ?? 0) > 0) {
@@ -786,6 +792,9 @@ class RentalPublic extends BaseController
                 ->orderBy('min_km', 'ASC')
                 ->orderBy('constants_id', 'ASC')
                 ->get()->getResultArray();
+            // Tarif sesuai tipe penyewa (param jenis_sewa: pribadi | perusahaan). Form publik tidak mengirim => pribadi.
+            $jenisSewa     = \App\Libraries\ShippingTiers::normalize($request->getVar('jenis_sewa'), 'pribadi');
+            $shippingCosts = \App\Libraries\ShippingTiers::forJenis($shippingCosts, $jenisSewa);
         } catch (\Throwable $e) {}
 
         if (empty($shippingCosts)) {

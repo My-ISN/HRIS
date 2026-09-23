@@ -21,7 +21,7 @@ $user_info  = $UsersModel->where('user_id', $usession['sup_user_id'])->first();
           <div>
             <h5 class="text-white mb-1 font-weight-bold">Pengaturan Tarif Ongkir Rent Plan</h5>
             <p class="mb-0 text-white-50 small">
-              Konfigurasi rentang jarak pengiriman (km) beserta tarif <strong>Antar Saja</strong> dan <strong>Antar & Jemput</strong>. Tarif ini dibaca langsung oleh <strong>Bot WhatsApp</strong> dan <strong>Form Rental Publik</strong>.
+              Konfigurasi rentang jarak pengiriman (km) beserta tarif <strong>Antar Saja</strong> dan <strong>Antar & Jemput</strong>, dapat dibedakan untuk penyewa <strong>Pribadi</strong> dan <strong>Perusahaan</strong>. Tarif ini dibaca langsung oleh <strong>Bot WhatsApp</strong> dan <strong>Form Rental Publik</strong>.
             </p>
           </div>
         </div>
@@ -71,12 +71,22 @@ $user_info  = $UsersModel->where('user_id', $usession['sup_user_id'])->first();
             </div>
 
             <div class="form-group">
+              <label><i class="feather icon-users text-warning mr-1"></i> Jenis Penyewa <span class="text-danger">*</span></label>
+              <select class="form-control" id="input-jenis">
+                <option value="semua" selected>Semua (Pribadi &amp; Perusahaan)</option>
+                <option value="pribadi">Pribadi</option>
+                <option value="perusahaan">Perusahaan</option>
+              </select>
+              <small class="form-text text-muted">Tarif hanya muncul untuk tipe penyewa yang dipilih. Jika rentang jarak yang sama punya tarif khusus, tarif khusus yang dipakai.</small>
+            </div>
+
+            <div class="form-group">
               <label><i class="fas fa-truck text-primary mr-1"></i> Tarif Antar Saja (Rp) <span class="text-danger">*</span></label>
               <div class="input-group">
                 <div class="input-group-prepend"><span class="input-group-text">Rp</span></div>
                 <input type="text" class="form-control format-cost" id="input-cost-antar" placeholder="25.000" required>
               </div>
-              <small class="text-muted">Biaya pengiriman satu arah (antar ke lokasi customer).</small>
+              <small class="text-muted">Biaya pengiriman satu arah (antar ke lokasi customer). Isi <strong>0</strong> jika gratis.</small>
             </div>
 
             <div class="form-group">
@@ -85,7 +95,7 @@ $user_info  = $UsersModel->where('user_id', $usession['sup_user_id'])->first();
                 <div class="input-group-prepend"><span class="input-group-text">Rp</span></div>
                 <input type="text" class="form-control format-cost" id="input-cost-jemput" placeholder="55.000" required>
               </div>
-              <small class="text-muted">Biaya antar unit saat sewa mulai + jemput unit saat masa sewa selesai.</small>
+              <small class="text-muted">Biaya antar unit saat sewa mulai + jemput unit saat masa sewa selesai. Isi <strong>0</strong> jika gratis.</small>
             </div>
 
           </div>
@@ -115,6 +125,7 @@ $user_info  = $UsersModel->where('user_id', $usession['sup_user_id'])->first();
                 <thead>
                   <tr>
                     <th><i class="fas fa-route mr-1"></i> Range Jarak (km)</th>
+                    <th><i class="feather icon-users mr-1 text-warning"></i> Jenis Penyewa</th>
                     <th><i class="fas fa-truck mr-1 text-primary"></i> Antar Saja</th>
                     <th><i class="fas fa-sync-alt mr-1 text-success"></i> Antar & Jemput</th>
                     <th style="width: 90px; text-align:center;">Aksi</th>
@@ -162,6 +173,15 @@ $user_info  = $UsersModel->where('user_id', $usession['sup_user_id'])->first();
           <label><i class="feather icon-tag text-secondary mr-1"></i> Label / Nama Range</label>
           <input type="text" class="form-control" id="edit-name">
           <small class="form-text text-muted">Contoh: 1 - 20 km (atau nama wilayah khusus)</small>
+        </div>
+
+        <div class="form-group">
+          <label><i class="feather icon-users text-warning mr-1"></i> Jenis Penyewa <span class="text-danger">*</span></label>
+          <select class="form-control" id="edit-jenis">
+            <option value="semua">Semua (Pribadi &amp; Perusahaan)</option>
+            <option value="pribadi">Pribadi</option>
+            <option value="perusahaan">Perusahaan</option>
+          </select>
         </div>
 
         <div class="form-group">
@@ -224,7 +244,8 @@ $(document).ready(function() {
       { data: 0 },
       { data: 1 },
       { data: 2 },
-      { data: 3, className: 'text-center' }
+      { data: 3 },
+      { data: 4, className: 'text-center' }
     ],
     dom: '<"row align-items-center mb-2"<"col-sm-6"l><"col-sm-6 text-right"B>>' +
          '<"row"<"col-sm-12"f>>' +
@@ -258,12 +279,12 @@ $(document).ready(function() {
       toastr.error('Jarak maksimal tidak boleh lebih kecil dari jarak minimal.');
       return;
     }
-    if (!costAntar) {
-      toastr.error('Tarif Antar Saja wajib diisi.');
+    if ($('#input-cost-antar').val().trim() === '') {
+      toastr.error('Tarif Antar Saja wajib diisi (isi 0 jika gratis).');
       return;
     }
-    if (!costJemput) {
-      toastr.error('Tarif Antar & Jemput wajib diisi.');
+    if ($('#input-cost-jemput').val().trim() === '') {
+      toastr.error('Tarif Antar & Jemput wajib diisi (isi 0 jika gratis).');
       return;
     }
     if (!name) {
@@ -278,6 +299,7 @@ $(document).ready(function() {
       min_km: minKm,
       max_km: maxKm,
       name: name,
+      jenis_penyewa: $('#input-jenis').val(),
       field_one: costAntar,
       field_two: costJemput,
       '<?= csrf_token() ?>': $('input[name="<?= csrf_token() ?>"]').val() || '<?= csrf_hash() ?>'
@@ -292,6 +314,7 @@ $(document).ready(function() {
         $('#input-name').val('').data('user-edited', false);
         $('#input-cost-antar').val('');
         $('#input-cost-jemput').val('');
+        $('#input-jenis').val('semua');
         dt.ajax.reload(null, false);
       }
       if (res.csrf_hash) $('input[name="<?= csrf_token() ?>"]').val(res.csrf_hash);
@@ -307,6 +330,7 @@ $(document).ready(function() {
     $('#input-name').val('').data('user-edited', false);
     $('#input-cost-antar').val('');
     $('#input-cost-jemput').val('');
+    $('#input-jenis').val('semua');
   });
 
   // ── Delete - pakai modal global dari modal_erp.php ─────────────────
@@ -366,13 +390,15 @@ $(document).ready(function() {
     var name = $(this).data('name') || '';
     var cost1 = parseInt($(this).data('cost1')) || 0;
     var cost2 = parseInt($(this).data('cost2')) || 0;
+    var jenis = $(this).data('jenis') || 'semua';
 
     $('#edit-token').val(token);
+    $('#edit-jenis').val(jenis);
     $('#edit-min-km').val(minKm !== undefined ? minKm : '');
     $('#edit-max-km').val(maxKm !== undefined ? maxKm : '');
     $('#edit-name').val(name);
-    $('#edit-cost-antar').val(cost1 ? cost1.toLocaleString('id-ID') : '');
-    $('#edit-cost-jemput').val(cost2 ? cost2.toLocaleString('id-ID') : '');
+    $('#edit-cost-antar').val(cost1.toLocaleString('id-ID'));
+    $('#edit-cost-jemput').val(cost2.toLocaleString('id-ID'));
     $('#editBiayaModal').modal('show');
   });
 
@@ -392,12 +418,12 @@ $(document).ready(function() {
       toastr.error('Jarak maksimal tidak boleh lebih kecil dari jarak minimal.');
       return;
     }
-    if (!costAntar) {
-      toastr.error('Tarif Antar Saja wajib diisi.');
+    if ($('#edit-cost-antar').val().trim() === '') {
+      toastr.error('Tarif Antar Saja wajib diisi (isi 0 jika gratis).');
       return;
     }
-    if (!costJemput) {
-      toastr.error('Tarif Antar & Jemput wajib diisi.');
+    if ($('#edit-cost-jemput').val().trim() === '') {
+      toastr.error('Tarif Antar & Jemput wajib diisi (isi 0 jika gratis).');
       return;
     }
     if (!name) {
@@ -412,6 +438,7 @@ $(document).ready(function() {
       min_km: minKm,
       max_km: maxKm,
       name: name,
+      jenis_penyewa: $('#edit-jenis').val(),
       field_one: costAntar,
       field_two: costJemput,
       '<?= csrf_token() ?>': $('input[name="<?= csrf_token() ?>"]').val() || '<?= csrf_hash() ?>'

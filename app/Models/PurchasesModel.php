@@ -10,7 +10,7 @@ class PurchasesModel extends Model {
     protected $primaryKey = 'purchase_id';
     
 	// get all fields of table
-    protected $allowedFields = ['purchase_id','purchase_number','company_id','supplier_id','purchase_month','purchase_date', 'offering_creator', 'sub_total_amount','discount_type','discount_figure','total_tax','tax_type','total_discount','grand_total','purchase_note','status','payment_method','created_at'];
+    protected $allowedFields = ['purchase_id','purchase_number','company_id','supplier_id','client_name','client_company','purchase_month','purchase_date', 'offering_creator', 'sub_total_amount','discount_type','discount_figure','total_tax','tax_type','total_discount','grand_total','purchase_note','status','payment_method','created_at'];
 	
 	protected $validationRules = [];
 	protected $validationMessages = [];

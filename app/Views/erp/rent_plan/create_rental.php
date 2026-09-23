@@ -72,7 +72,7 @@ $priceRanges = $price_ranges;
 
         <div class="row mb-4">
           <div class="col-12">
-            <h5>Alamat KTP</h5>
+            <h5>Alamat KTP Penanggung Jawab</h5>
           </div>
           <div class="col-md-3">
             <div class="form-group">
@@ -256,6 +256,7 @@ $priceRanges = $price_ranges;
             }
 
             let erpShippingTimer = null;
+            let erpShippingReqId = 0;   // token: abaikan hasil fetch yang sudah usang (mencegah spinner "nyangkut" saat beberapa permintaan tumpang tindih)
             function erpRecalculateShipping() {
               clearTimeout(erpShippingTimer);
               erpShippingTimer = setTimeout(() => {
@@ -269,28 +270,46 @@ $priceRanges = $price_ranges;
 
                 const addressStr = parts.join(', ');
                 const hintEl = document.getElementById('erp-shipping-dist-hint');
+                const myReqId = ++erpShippingReqId;
                 if (hintEl) {
                   hintEl.innerHTML = '<i class="fas fa-spinner fa-spin text-primary"></i> Menghitung jarak dari Kantor Iskom Makasar...';
                 }
 
-                const params = new URLSearchParams({ address: addressStr });
+                const params = new URLSearchParams({ address: addressStr, jenis_sewa: (document.getElementById('tipe_penyewa') || {}).value || 'pribadi' });
                 fetch('<?= site_url('rental-public/calculate-shipping') ?>?' + params.toString())
                 .then(r => r.json())
                 .then(res => {
-                  if (res.status) {
+                  if (myReqId !== erpShippingReqId) return;   // ada permintaan lebih baru yang menyusul; abaikan hasil ini
+                  if (res.status && res.is_out_of_range) {
+                    // Jarak di luar semua tier ongkir: jangan auto-pilih tier terakhir
                     if (hintEl) {
-                      hintEl.innerHTML = `<i class="fas fa-check-circle text-success"></i> Jarak: <strong>~${res.distance_km} km</strong> (${res.tier_name}) dari Kantor Iskom (Kp. Makasar)`;
+                      hintEl.innerHTML = `<i class="fas fa-exclamation-triangle text-warning"></i> Jarak <strong>~${res.distance_km} km</strong> di luar jangkauan tarif ongkir. Cek kembali alamat atau pilih ongkir manual.`;
+                    }
+                    const bSel = document.getElementById('biaya_kirim');
+                    if (bSel) {
+                      bSel.selectedIndex = 0;
+                      document.getElementById('tipe_pengiriman').value = '';
+                      if (typeof calculateAllRows === 'function') calculateAllRows();
+                    }
+                  } else if (res.status) {
+                    if (hintEl) {
+                      hintEl.innerHTML = `<i class="fas fa-check-circle text-success"></i> Jarak Alamat Domisili Saat Ini: <strong>~${res.distance_km} km</strong> (${res.tier_name}) dari Kantor Iskom (Kp. Makasar) &middot; tarif ${(document.getElementById('tipe_penyewa') || {}).value === 'perusahaan' ? 'Perusahaan' : 'Pribadi'}`;
                     }
                     const bSelect = document.getElementById('biaya_kirim');
                     if (bSelect) {
+                      // Pilih tarif sesuai radius Alamat Domisili Saat Ini; pertahankan mode (Antar Saja / Antar & Jemput) pilihan user
+                      const wantMode = window.ongkirWantMode || 'antar';
+                      let picked = -1;
                       for (let i = 0; i < bSelect.options.length; i++) {
                         const opt = bSelect.options[i];
                         const loc = opt.getAttribute('data-location') || '';
-                        if (loc.startsWith(res.tier_name) && loc.includes('Antar Saja')) {
-                          bSelect.selectedIndex = i;
-                          document.getElementById('tipe_pengiriman').value = loc;
-                          break;
-                        }
+                        if (!loc.startsWith(res.tier_name)) continue;
+                        if (opt.getAttribute('data-mode') === wantMode) { picked = i; break; }
+                        if (picked === -1 && opt.getAttribute('data-mode') === 'antar') picked = i;
+                      }
+                      if (picked > -1) {
+                        bSelect.selectedIndex = picked;
+                        document.getElementById('tipe_pengiriman').value = bSelect.options[picked].getAttribute('data-location') || '';
                       }
                       if (typeof calculateAllRows === 'function') {
                         calculateAllRows();
@@ -298,9 +317,16 @@ $priceRanges = $price_ranges;
                     }
                   }
                 })
-                .catch(() => {});
+                .catch(() => {
+                  if (myReqId === erpShippingReqId && hintEl) {
+                    hintEl.innerHTML = '<i class="fas fa-map-marker-alt text-primary"></i> Gagal menghitung jarak, coba pilih ulang alamat.';
+                  }
+                });
               }, 500);
             }
+
+            // dipicu saat Tipe Penyewa berganti (tarif ongkir berbeda Pribadi / Perusahaan)
+            document.addEventListener('ongkir-recalc', erpRecalculateShipping);
 
             loadWilayah('province_ktp', 'regency_ktp', 'district_ktp', 'village_ktp');
             loadWilayah('province_current', 'regency_current', 'district_current', 'village_current');
@@ -373,16 +399,33 @@ $priceRanges = $price_ranges;
 
           <div class="col-md-4">
             <div class="form-group">
-              <label>Lama Sewa (Hari) <span class="text-danger">*</span></label>
-              <input type="number" name="invoice_due_date" class="form-control lama-sewa" id="lama-sewa" min="1" required>
+              <label>Lama Sewa <span class="text-danger">*</span></label>
+              <div class="input-group">
+                <div class="input-group-prepend">
+                  <select id="satuan-sewa" class="form-control" style="max-width:96px;">
+                    <option value="hari" selected>Hari</option>
+                    <option value="bulan">Bulan</option>
+                  </select>
+                </div>
+                <!-- Mode Hari: isi manual. Mode Bulan: terisi otomatis (jumlah hari sebenarnya) & disembunyikan -->
+                <input type="number" name="invoice_due_date" class="form-control lama-sewa" id="lama-sewa" min="1" required>
+                <!-- Mode Bulan: pilihan lengkap 1-12 bulan (hanya terkirim saat mode Bulan aktif) -->
+                <select id="lama-bulan" name="lama_bulan" class="form-control" style="display:none;" disabled>
+                  <?php for ($m = 1; $m <= 12; $m++): ?>
+                    <option value="<?= $m ?>"><?= $m ?> bulan</option>
+                  <?php endfor; ?>
+                </select>
+              </div>
+              <small id="lama-sewa-hint" class="text-muted d-block mt-1"></small>
+              <small id="billing-preview" class="text-info d-block"></small>
             </div>
           </div>
-          <div class="col-md-4">
+          <div class="col-md-4" style="display:none;">
+            <!-- Tipe Penyewa disembunyikan & dikunci ke Perusahaan untuk form internal ini (form publik & bot WA tetap punya Pribadi) -->
             <div class="form-group">
               <label>Tipe Penyewa <span class="text-danger">*</span></label>
               <select id="tipe_penyewa" name="jenis_sewa" class="form-control" required>
-                <option value="pribadi">Pribadi</option>
-                <option value="perusahaan">Perusahaan</option>
+                <option value="perusahaan" selected>Perusahaan</option>
               </select>
             </div>
           </div>
@@ -442,13 +485,19 @@ $priceRanges = $price_ranges;
               </div>
               <div class="col-md-3">
                 <div class="form-group">
-                  <label>Nomor NPWP <span class="text-danger">*</span></label>
+                  <label>Jabatan Penanggung Jawab</label>
+                  <input type="text" name="jabatan" class="form-control" maxlength="100" placeholder="Contoh: Direktur / IT Manager">
+                </div>
+              </div>
+              <div class="col-md-3">
+                <div class="form-group">
+                  <label>Nomor NPWP Perusahaan <span class="text-danger">*</span></label>
                   <input type="text" name="npwp" class="form-control">
                 </div>
               </div>
               <div class="col-md-3">
                 <div class="form-group">
-                  <label for="fileNPWP">Upload NPWP <span class="text-danger">*</span></label>
+                  <label for="fileNPWP">Upload NPWP Perusahaan <span class="text-danger">*</span></label>
                   <div class="custom-file">
                     <input type="file" name="file_npwp" class="custom-file-input" id="fileNPWP">
                     <label class="custom-file-label" for="fileNPWP">Pilih file...</label>
@@ -457,7 +506,7 @@ $priceRanges = $price_ranges;
               </div>
               <div class="col-md-3">
                 <div class="form-group">
-                  <label for="filePO">Upload PO</label>
+                  <label for="filePO">Upload PO <span class="text-danger">*</span></label>
                   <div class="custom-file">
                     <input type="file" name="file_po" class="custom-file-input" id="filePO">
                     <label class="custom-file-label" for="filePO">Pilih file...</label>
@@ -705,7 +754,7 @@ $priceRanges = $price_ranges;
                 document.getElementById('fileKTPPribadi').required = false;
                 document.getElementById('fileKTPPerusahaan').required = true;
                 document.getElementById('fileNPWP').required = true;
-                document.getElementById('filePO').required = false; // PO usually optional
+                document.getElementById('filePO').required = true; // Wajib untuk Perusahaan
                 document.getElementById('fileDomisili').required = false; // Optional
 
                 $('#add_item_container').show();
@@ -819,6 +868,7 @@ $priceRanges = $price_ranges;
                     <td>
                       <input type="text" class="form-control unit-price-display" readonly placeholder="IDR 0">
                       <input type="hidden" name="unit_price_arr[]" class="unit-price-hidden" value="0">
+                      <small class="row-detail text-muted d-block mt-1"></small>
                     </td>
                     <td>
                       <button type="button" class="btn btn-secondary btn-sm" disabled><i class="fa fa-times"></i></button>
@@ -835,59 +885,153 @@ $priceRanges = $price_ranges;
             </div>
 
             <script>
-              // 1. Fetch Price from Database
+              // 1. Fetch Price from Database (dengan pesan error + debug di console)
               function fetchUnitPrice(days, row, callback) {
                 const itemSelect = row.querySelector('.item-select');
                 const kode_laptop = itemSelect ? itemSelect.value : '';
-                fetch(`<?= site_url('erp/rentals/getPriceByDuration') ?>?days=${days}&kode_laptop=${encodeURIComponent(kode_laptop)}`)
-                  .then(response => response.json())
-                  .then(data => {
-                    if (data.status === 'success') {
-                      callback(data.price_per_unit);
-                    } else {
-                      callback(0);
+                const jenisSewa = (document.getElementById('tipe_penyewa') || {}).value || 'pribadi'; // harga Pribadi / Perusahaan
+                // Lama sewa dalam BULAN -> server mencari tarif bulanan (mas_harga.satuan = 'bulan') lebih dulu
+                const isBulan = (document.getElementById('satuan-sewa') || {}).value === 'bulan';
+                const bulan   = isBulan ? parseInt((document.getElementById('lama-bulan') || {}).value || '0') : 0;
+                const url = `<?= site_url('erp/rentals/getPriceByDuration') ?>?days=${days}&kode_laptop=${encodeURIComponent(kode_laptop)}&jenis_sewa=${encodeURIComponent(jenisSewa)}&bulan=${bulan}`;
+
+                fetch(url, { credentials: 'same-origin', headers: { 'X-Requested-With': 'XMLHttpRequest' } })
+                  .then(response => {
+                    if (response.redirected && /login/i.test(response.url)) {
+                      throw new Error('Sesi habis, silakan login ulang');
                     }
-                  }).catch(() => callback(0));
+                    if (!response.ok) {
+                      throw new Error('HTTP ' + response.status);
+                    }
+                    return response.text();
+                  })
+                  .then(text => {
+                    let data;
+                    try { data = JSON.parse(text); }
+                    catch (e) {
+                      console.error('[harga] Response bukan JSON:', text.substring(0, 300));
+                      throw new Error('Response server bukan JSON (lihat Console)');
+                    }
+                    console.debug('[harga]', url, data);
+                    if (data.status === 'success') {
+                      callback(data.price_per_unit, null, data);
+                    } else {
+                      callback(0, data.message || 'Harga tidak ditemukan');
+                    }
+                  })
+                  .catch(err => {
+                    console.error('[harga] Gagal ambil harga:', err);
+                    callback(0, err.message || 'Gagal ambil harga');
+                  });
               }
 
               // 2. Calculate Total for a specific row
+              function setRowPrice(row, text, value, isError) {
+                const disp = row.querySelector('.unit-price-display');
+                disp.value = text;
+                disp.style.color = isError ? '#dc2626' : '';
+                row.querySelector('.unit-price-hidden').value = value;
+                // data rincian dikosongkan; diisi ulang bila harga berhasil dihitung
+                const det = row.querySelector('.row-detail');
+                if (det) det.textContent = '';
+                row.dataset.unitDay = '0'; row.dataset.qty = '0'; row.dataset.lama = '0'; row.dataset.tarif = '';
+              }
+
               function calculateTotalPrice(row) {
                 const lamaSewa = parseInt(document.getElementById('lama-sewa').value || '0');
-                const qty = parseInt(row.querySelector('.qty-input').value || '1');
-                const biayaAdmin = 7000; // Fixed admin fee
+                const qty = Math.max(1, parseInt(row.querySelector('.qty-input').value || '1') || 1);
+                const kode = row.querySelector('.item-select').value;
 
+                if (!kode) {
+                  setRowPrice(row, 'Pilih produk dulu', 0, false);
+                  updateTotalSummary();
+                  return;
+                }
                 if (isNaN(lamaSewa) || lamaSewa <= 0) {
-                  row.querySelector('.unit-price-display').value = 'IDR 0';
-                  row.querySelector('.unit-price-hidden').value = 0;
+                  setRowPrice(row, 'Isi Lama Sewa (Hari) dulu', 0, true);
                   updateTotalSummary();
                   return;
                 }
 
-                fetchUnitPrice(lamaSewa, row, function(unitPrice) {
-                  const total = (unitPrice * lamaSewa * qty);
-                  row.querySelector('.unit-price-display').value = 'IDR ' + total.toLocaleString('id-ID');
-                  row.querySelector('.unit-price-hidden').value = total;
+                setRowPrice(row, 'Menghitung...', 0, false);
+                fetchUnitPrice(lamaSewa, row, function(unitPrice, err, meta) {
+                  if (err) {
+                    setRowPrice(row, 'Gagal: ' + err, 0, true);
+                  } else {
+                    // Tarif bulanan (dari halaman Rental Prices, satuan Bulanan): harga per unit PER BULAN
+                    const monthly = !!(meta && meta.unit === 'bulan' && parseInt(meta.months) > 0);
+                    const months  = monthly ? parseInt(meta.months) : 0;
+                    const total   = monthly ? (unitPrice * months * qty) : (unitPrice * lamaSewa * qty);
+                    const perDay  = monthly ? Math.round(total / qty / lamaSewa) : unitPrice;   // ekuivalen per hari (untuk tampilan)
+                    setRowPrice(row, 'IDR ' + total.toLocaleString('id-ID'), total, false);
+                    row.dataset.unitDay = String(perDay); row.dataset.qty = String(qty); row.dataset.lama = String(lamaSewa);
+                    row.dataset.tarif = monthly ? 'bulan' : 'hari';
+                    const det = row.querySelector('.row-detail');
+                    if (det) {
+                      det.textContent = monthly
+                        ? qty + ' unit × Rp ' + unitPrice.toLocaleString('id-ID') + '/bulan × ' + months + ' bulan (tarif bulanan)'
+                        : qty + ' unit × Rp ' + unitPrice.toLocaleString('id-ID') + '/hari × ' + lamaSewa + ' hari';
+                      // Lama sewa dalam bulan tapi tarif bulanan tidak terpakai: tampilkan alasannya
+                      const note = (!monthly && meta && meta.monthly_note) ? meta.monthly_note : '';
+                      if (note) { det.textContent += ' — ⚠ ' + note; }
+                      det.style.color = note ? '#d97706' : '';
+                    }
+                  }
                   updateTotalSummary();
                 });
               }
 
-              // 3. Update Total Summary
+              // 3. Update Total Summary (rinci: per item, per bulan, aksesoris, ongkir, admin, total)
               function updateTotalSummary() {
+                const rp  = n => 'Rp ' + Math.round(n).toLocaleString('id-ID');
+                const esc = t => String(t).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+
+                const isBulan = document.getElementById('satuan-sewa').value === 'bulan';
+                const months  = isBulan ? parseInt(document.getElementById('lama-bulan').value || '0') : 0;
+                const lamaSewa = parseInt(document.getElementById('lama-sewa').value || '0');
+
+                // Rincian per item
                 let subtotalSewa = 0;
+                const rowsHtml = [];
                 document.querySelectorAll('#item_table_body tr').forEach(row => {
-                  const hiddenValue = parseInt(row.querySelector('.unit-price-hidden').value || '0');
-                  subtotalSewa += hiddenValue;
+                  const total = parseInt(row.querySelector('.unit-price-hidden').value || '0');
+                  subtotalSewa += total;
+
+                  const sel     = row.querySelector('.item-select');
+                  const unitDay = parseInt(row.dataset.unitDay || '0');
+                  const qty     = parseInt(row.dataset.qty || '0');
+                  const lama    = parseInt(row.dataset.lama || '0');
+                  if (!sel || !sel.value || !unitDay || !qty || !lama) return;
+
+                  const name = sel.selectedOptions[0] ? sel.selectedOptions[0].text.trim() : '-';
+                  const isMonthlyTarif = row.dataset.tarif === 'bulan';
+                  // Kolom "Harga / unit / bulan" hanya relevan saat mode Bulan (atau tarif bulanan sedang dipakai).
+                  // Mode Hari untuk sewa singkat: proyeksi "x30 hari" bikin ramai & membingungkan, jadi cukup strip.
+                  const showMonthlyCol = months > 0 || isMonthlyTarif;
+                  const perUnitBulanCell = showMonthlyCol
+                    ? rp(months > 0 ? Math.floor(total / qty / months) : unitDay * 30)
+                    : '<span class="text-muted">–</span>';
+                  rowsHtml.push('<tr><td>' + esc(name) + (isMonthlyTarif ? '<small class="text-success d-block">Tarif bulanan</small>' : '') + '</td>'
+                    + '<td class="text-center">' + qty + '</td>'
+                    + '<td class="text-right">' + (isMonthlyTarif ? '≈ ' : '') + rp(unitDay) + '</td>'
+                    + '<td class="text-center">' + lama + ' hari' + (months > 0 ? ' (' + months + ' bln)' : '') + '</td>'
+                    + '<td class="text-right">' + perUnitBulanCell + '</td>'
+                    + '<td class="text-right"><strong>' + rp(total) + '</strong></td></tr>');
                 });
+                const bodyEl = document.getElementById('rincian-sewa-body');
+                if (bodyEl) {
+                  bodyEl.innerHTML = rowsHtml.length ? rowsHtml.join('')
+                    : '<tr><td colspan="6" class="text-center text-muted">Pilih produk dan isi lama sewa untuk melihat rincian.</td></tr>';
+                }
 
                 // Accessories subtotal
                 const accSelect = document.getElementById('accessories_select');
-                let subtotalAksesoris = 0;
-                const lamaSewa = parseInt(document.getElementById('lama-sewa').value || '0');
+                let accPerDay = 0, subtotalAksesoris = 0;
                 if (accSelect && lamaSewa > 0) {
                   Array.from(accSelect.selectedOptions).forEach(opt => {
-                    subtotalAksesoris += parseInt(opt.getAttribute('data-harga') || '0');
+                    accPerDay += parseInt(opt.getAttribute('data-harga') || '0');
                   });
-                  subtotalAksesoris *= lamaSewa;
+                  subtotalAksesoris = accPerDay * lamaSewa;
                 }
 
                 const biayaOngkir = parseInt(document.getElementById('biaya_kirim').value || '0');
@@ -895,11 +1039,44 @@ $priceRanges = $price_ranges;
                 const totalKeseluruhan = subtotalSewa + biayaOngkir + biayaAdmin + subtotalAksesoris;
 
                 // Update display
-                document.getElementById('subtotal-sewa').textContent = 'Rp ' + subtotalSewa.toLocaleString('id-ID');
-                document.getElementById('biaya-ongkir-display').textContent = 'Rp ' + biayaOngkir.toLocaleString('id-ID');
-                document.getElementById('biaya-admin-display').textContent = 'Rp ' + biayaAdmin.toLocaleString('id-ID');
-                document.getElementById('biaya-aksesoris-display').textContent = 'Rp ' + subtotalAksesoris.toLocaleString('id-ID');
-                document.getElementById('total-keseluruhan').textContent = 'Rp ' + totalKeseluruhan.toLocaleString('id-ID');
+                document.getElementById('subtotal-sewa').textContent = rp(subtotalSewa);
+                document.getElementById('biaya-ongkir-display').textContent = rp(biayaOngkir);
+                document.getElementById('biaya-admin-display').textContent = rp(biayaAdmin);
+                document.getElementById('biaya-aksesoris-display').textContent = rp(subtotalAksesoris);
+                document.getElementById('total-keseluruhan').textContent = rp(totalKeseluruhan);
+                const accDet = document.getElementById('aksesoris-detail');
+                if (accDet) accDet.textContent = (accPerDay > 0 && lamaSewa > 0) ? rp(accPerDay) + '/hari × ' + lamaSewa + ' hari' : '';
+
+                // Biaya sewa per bulan (mode Bulan) / estimasi per 30 hari (mode Hari, sewa 10 hari+)
+                const box = document.getElementById('ringkasan-bulanan');
+                if (box) {
+                  // Untuk sewa singkat (di bawah 10 hari) proyeksi "per 30 hari" cuma ramai & mengaburkan total sebenarnya.
+                  if (subtotalSewa > 0 && lamaSewa > 0 && (months > 0 || lamaSewa >= 10)) {
+                    const rentTotal = subtotalSewa + subtotalAksesoris;
+                    const unit = months > 0 ? 'bulan' : '30 hari';
+                    const conv = v => months > 0 ? Math.floor(v / months) : Math.round(v * 30 / lamaSewa);
+                    const sewaPer = conv(subtotalSewa);
+                    const aksPer  = conv(subtotalAksesoris);
+                    const totalPer = conv(rentTotal);
+                    let h = '';
+                    if (subtotalAksesoris > 0) {
+                      h += '<div class="d-flex justify-content-between"><span>Sewa laptop per ' + unit + ':</span><strong>' + rp(sewaPer) + '</strong></div>';
+                      h += '<div class="d-flex justify-content-between"><span>Aksesoris per ' + unit + ':</span><strong>' + rp(aksPer) + '</strong></div>';
+                    }
+                    h += '<div class="d-flex justify-content-between' + (subtotalAksesoris > 0 ? ' border-top mt-1 pt-1' : '') + '"><span><strong>Biaya sewa per ' + unit + (months > 0 ? '' : ' (estimasi)') + ':</strong></span><strong class="text-success">' + rp(totalPer) + '</strong></div>';
+                    if (months > 1) {
+                      h += '<div class="small text-muted mt-2">Tagihan bulan ke-1: <strong>' + rp(totalPer + biayaOngkir + biayaAdmin) + '</strong> (termasuk ongkir + admin) · bulan ke-2' + (months > 2 ? '–' + months : '') + ': <strong>' + rp(totalPer) + '</strong> per bulan</div>';
+                    }
+                    box.innerHTML = h;
+                    box.style.display = '';
+                  } else {
+                    box.innerHTML = '';
+                    box.style.display = 'none';
+                  }
+                }
+
+                // Pratinjau tagihan bulanan (mode Bulan)
+                updateBillingPreview(subtotalSewa + subtotalAksesoris, biayaOngkir + biayaAdmin);
               }
 
               // 4. Calculate All Rows (Used when duration changes)
@@ -909,8 +1086,112 @@ $priceRanges = $price_ranges;
                 });
               }
 
+              // ── Lama sewa: Hari / Bulan ───────────────────────────────
+              // Hitungan hari sama persis dengan RentalBillingModel::daysForMonths() di server.
+              function daysForMonths(startStr, months) {
+                const p = startStr.split('-').map(Number);
+                const y = p[0], m = p[1] - 1, d = p[2];
+                const t = new Date(Date.UTC(y, m + months, 1));
+                const last = new Date(Date.UTC(t.getUTCFullYear(), t.getUTCMonth() + 1, 0)).getUTCDate();
+                const end = Date.UTC(t.getUTCFullYear(), t.getUTCMonth(), Math.min(d, last));
+                return Math.round((end - Date.UTC(y, m, d)) / 86400000);
+              }
+
+              function applyLamaSewaMode() {
+                const satuan = document.getElementById('satuan-sewa').value;
+                const days   = document.getElementById('lama-sewa');
+                const sel    = document.getElementById('lama-bulan');
+                const hint   = document.getElementById('lama-sewa-hint');
+                const start  = (document.querySelector('input[name="invoice_date"]') || {}).value || '';
+
+                if (satuan === 'bulan') {
+                  const months = parseInt(sel.value || '1');
+                  const n = start ? daysForMonths(start, months) : months * 30;
+                  days.value = n;
+                  days.readOnly = true;
+                  days.style.display = 'none';
+                  sel.style.display = '';
+                  sel.disabled = false;
+                  hint.textContent = start
+                    ? `${months} bulan = ${n} hari (harga per-hari mengikuti tier ${n} hari).` + (months > 1 ? ' Tagihan dibagi per bulan, terbit otomatis tiap tanggal <?= (int) \App\Libraries\RentalBillingConfig::get()['billing_day'] ?>, jatuh tempo tanggal <?= (int) \App\Libraries\RentalBillingConfig::get()['due_day'] ?>.' : '')
+                    : 'Isi Tanggal Sewa dulu agar jumlah hari akurat.';
+                } else {
+                  days.readOnly = false;
+                  days.style.display = '';
+                  sel.style.display = 'none';
+                  sel.disabled = true;
+                  hint.textContent = '';
+                  document.getElementById('billing-preview').textContent = '';
+                }
+                calculateAllRows();
+              }
+
+              function updateBillingPreview(rentTotal, firstExtra) {
+                const el = document.getElementById('billing-preview');
+                if (!el) return;
+                const isBulan = document.getElementById('satuan-sewa').value === 'bulan';
+                const months  = parseInt(document.getElementById('lama-bulan').value || '0');
+                if (!isBulan || months < 2 || rentTotal <= 0) { el.textContent = ''; return; }
+                const base  = Math.floor(rentTotal / months);
+                const first = base + firstExtra;
+                el.textContent = `Tagihan ${months}×: bulan 1 = Rp ${first.toLocaleString('id-ID')} (termasuk ongkir + admin), bulan 2${months > 2 ? '–' + months : ''} ≈ Rp ${base.toLocaleString('id-ID')} per bulan.`;
+              }
+
+              // ── Ongkir per Tipe Penyewa (Pribadi / Perusahaan) ────────────
+              // Opsi dropdown ongkir ditandai data-jenis = semua | pribadi | perusahaan (dari halaman Biaya Kirim).
+              // Tarif 'semua' disembunyikan bila untuk rentang jarak & mode yang sama ada tarif khusus tipe terpilih.
+              let allShipOpts = null;
+              window.ongkirWantMode = 'antar';
+              function filterOngkirByTipe(fromUser) {
+                const sel = document.getElementById('biaya_kirim');
+                if (!sel) return;
+                const tipe = (document.getElementById('tipe_penyewa') || {}).value || 'pribadi';
+                if (!allShipOpts) allShipOpts = Array.from(sel.options).map(o => o.cloneNode(true));
+
+                const cur = sel.options[sel.selectedIndex];
+                const prevLoc = cur ? (cur.getAttribute('data-location') || '') : '';
+                if (cur && cur.getAttribute('data-mode')) window.ongkirWantMode = cur.getAttribute('data-mode');
+
+                const specific = new Set();
+                allShipOpts.forEach(o => {
+                  if (o.getAttribute('data-jenis') === tipe) specific.add(o.getAttribute('data-range') + '|' + o.getAttribute('data-mode'));
+                });
+
+                sel.innerHTML = '';
+                allShipOpts.forEach(o => {
+                  const j = o.getAttribute('data-jenis');
+                  if (j === null) { sel.appendChild(o.cloneNode(true)); return; } // "Tanpa Ongkir"
+                  const key = o.getAttribute('data-range') + '|' + o.getAttribute('data-mode');
+                  if (j === tipe || (j === 'semua' && !specific.has(key))) sel.appendChild(o.cloneNode(true));
+                });
+
+                let idx = 0;
+                if (prevLoc) {
+                  for (let i = 0; i < sel.options.length; i++) {
+                    if ((sel.options[i].getAttribute('data-location') || '') === prevLoc) { idx = i; break; }
+                  }
+                }
+                sel.selectedIndex = idx;
+                document.getElementById('tipe_pengiriman').value = sel.options[idx].getAttribute('data-location') || '';
+                updateTotalSummary();
+                // Tipe penyewa diganti user (atau belum ada pilihan yang cocok) -> hitung ulang tarif otomatis
+                // dari jarak Alamat Domisili Saat Ini terhadap radius di halaman Biaya Kirim.
+                if (fromUser === true || idx === 0) document.dispatchEvent(new Event('ongkir-recalc'));
+              }
+
               document.addEventListener('DOMContentLoaded', function() {
                 document.getElementById('lama-sewa').addEventListener('input', calculateAllRows);
+                const tipeSel = document.getElementById('tipe_penyewa');
+                if (tipeSel) tipeSel.addEventListener('change', function() { filterOngkirByTipe(true); calculateAllRows(); }); // harga sewa ikut jenis penyewa
+                filterOngkirByTipe();
+                document.getElementById('satuan-sewa').addEventListener('change', applyLamaSewaMode);
+                document.getElementById('lama-bulan').addEventListener('change', applyLamaSewaMode);
+                const startInput = document.querySelector('input[name="invoice_date"]');
+                if (startInput) {
+                  ['change', 'input'].forEach(ev => startInput.addEventListener(ev, function() {
+                    if (document.getElementById('satuan-sewa').value === 'bulan') applyLamaSewaMode();
+                  }));
+                }
 
                 // Set tipe_pengiriman dari pilihan ongkir
                 var biayaSelect = document.getElementById('biaya_kirim');
@@ -918,6 +1199,7 @@ $priceRanges = $price_ranges;
                   biayaSelect.addEventListener('change', function() {
                     var opt = this.options[this.selectedIndex];
                     document.getElementById('tipe_pengiriman').value = opt.getAttribute('data-location') || '';
+                    if (opt.getAttribute('data-mode')) window.ongkirWantMode = opt.getAttribute('data-mode');
                     updateTotalSummary(); // Update total when shipping changes
                   });
                 }
@@ -958,6 +1240,7 @@ $priceRanges = $price_ranges;
                     <td>
                       <input type="text" class="form-control unit-price-display" readonly placeholder="IDR 0">
                       <input type="hidden" name="unit_price_arr[]" class="unit-price-hidden" value="0">
+                      <small class="row-detail text-muted d-block mt-1"></small>
                     </td>
                     <td><button type="button" class="btn btn-danger btn-sm" onclick="this.closest('tr').remove(); calculateAllRows();"><i class="fa fa-times"></i></button></td>
                   `;
@@ -1030,15 +1313,18 @@ $priceRanges = $price_ranges;
                       $label = esc($ship['category_name']);
                       $c1 = (int)($ship['field_one'] ?? 0);
                       $c2 = (int)($ship['field_two'] ?? 0);
+                      // Tarif 0 = GRATIS (valid). Tarif kosong / bukan angka = tidak tersedia.
+                      $has1 = isset($ship['field_one']) && trim((string)$ship['field_one']) !== '' && is_numeric($ship['field_one']);
+                      $has2 = isset($ship['field_two']) && trim((string)$ship['field_two']) !== '' && is_numeric($ship['field_two']);
                     ?>
-                    <?php if ($c1 > 0): ?>
-                    <option value="<?= $c1 ?>" data-location="<?= $label ?> (Antar Saja)">
-                      <?= $label ?> — Antar Saja: Rp <?= number_format($c1, 0, ',', '.') ?>
+                    <?php if ($has1): ?>
+                    <option value="<?= $c1 ?>" data-location="<?= $label ?> (Antar Saja)" data-jenis="<?= esc($ship['jenis_penyewa'] ?? 'semua') ?>" data-range="<?= (float)($ship['min_km'] ?? 0) . '-' . (float)($ship['max_km'] ?? 0) ?>" data-mode="antar">
+                      <?= $label ?> — Antar Saja: <?= $c1 > 0 ? 'Rp ' . number_format($c1, 0, ',', '.') : 'GRATIS' ?>
                     </option>
                     <?php endif; ?>
-                    <?php if ($c2 > 0): ?>
-                    <option value="<?= $c2 ?>" data-location="<?= $label ?> (Antar & Jemput)">
-                      <?= $label ?> — Antar & Jemput: Rp <?= number_format($c2, 0, ',', '.') ?>
+                    <?php if ($has2): ?>
+                    <option value="<?= $c2 ?>" data-location="<?= $label ?> (Antar & Jemput)" data-jenis="<?= esc($ship['jenis_penyewa'] ?? 'semua') ?>" data-range="<?= (float)($ship['min_km'] ?? 0) . '-' . (float)($ship['max_km'] ?? 0) ?>" data-mode="jemput">
+                      <?= $label ?> — Antar & Jemput: <?= $c2 > 0 ? 'Rp ' . number_format($c2, 0, ',', '.') : 'GRATIS' ?>
                     </option>
                     <?php endif; ?>
                   <?php endforeach; ?>
@@ -1070,35 +1356,49 @@ $priceRanges = $price_ranges;
             <div class="card bg-light">
               <div class="card-body">
                 <h5 class="card-title mb-3">Ringkasan Biaya</h5>
+
+                <div class="table-responsive">
+                  <table class="table table-sm table-bordered bg-white mb-3">
+                    <thead>
+                      <tr>
+                        <th>Produk</th>
+                        <th class="text-center">Qty</th>
+                        <th class="text-right">Harga / unit / hari</th>
+                        <th class="text-center">Lama Sewa</th>
+                        <th class="text-right">Harga / unit / bulan</th>
+                        <th class="text-right">Subtotal</th>
+                      </tr>
+                    </thead>
+                    <tbody id="rincian-sewa-body">
+                      <tr><td colspan="6" class="text-center text-muted">Pilih produk dan isi lama sewa untuk melihat rincian.</td></tr>
+                    </tbody>
+                  </table>
+                </div>
+
                 <div class="row">
-                  <div class="col-md-3">
-                    <div class="d-flex justify-content-between">
+                  <div class="col-md-6 mb-3 mb-md-0">
+                    <div id="ringkasan-bulanan" class="p-3 bg-white border rounded" style="display:none;"></div>
+                  </div>
+                  <div class="col-md-6">
+                    <div class="d-flex justify-content-between mb-1">
                       <span>Subtotal Harga Sewa:</span>
                       <strong id="subtotal-sewa">Rp 0</strong>
                     </div>
-                  </div>
-                  <div class="col-md-2">
-                    <div class="d-flex justify-content-between">
-                      <span>Aksesoris:</span>
+                    <div class="d-flex justify-content-between mb-1">
+                      <span>Aksesoris: <small class="text-muted" id="aksesoris-detail"></small></span>
                       <strong id="biaya-aksesoris-display">Rp 0</strong>
                     </div>
-                  </div>
-                  <div class="col-md-3">
-                    <div class="d-flex justify-content-between">
+                    <div class="d-flex justify-content-between mb-1">
                       <span>Biaya Ongkir:</span>
                       <strong id="biaya-ongkir-display">Rp 0</strong>
                     </div>
-                  </div>
-                  <div class="col-md-2">
-                    <div class="d-flex justify-content-between">
+                    <div class="d-flex justify-content-between mb-1">
                       <span>Biaya Administrasi:</span>
                       <strong id="biaya-admin-display">Rp 7.000</strong>
                     </div>
-                  </div>
-                  <div class="col-md-2">
-                    <div class="d-flex justify-content-between border-top pt-2">
-                      <span>Total:</span>
-                      <strong class="text-primary" id="total-keseluruhan">Rp 0</strong>
+                    <div class="d-flex justify-content-between border-top pt-2 mt-2">
+                      <span><strong>Total:</strong></span>
+                      <strong class="text-primary" style="font-size:1.15em;" id="total-keseluruhan">Rp 0</strong>
                     </div>
                   </div>
                 </div>
@@ -1119,6 +1419,31 @@ $priceRanges = $price_ranges;
   </div>
 </div>
 
+<?php
+// ── Perjanjian PERUSAHAAN: diambil dari menu Perjanjian Sewa (erp/agreement-list) ──
+// Poin dengan jenis_sewa = 'perusahaan' atau 'semua'. Sama dengan surat perjanjian yang dicetak untuk rental perusahaan,
+// poin yang menyebut "deposit" tidak ikut (perusahaan tidak membayar deposit).
+$__agrPerusahaan = [];
+try {
+    $__u   = (new \App\Models\UsersModel())->where('user_id', \Config\Services::session()->get('sup_username')['sup_user_id'] ?? 0)->first();
+    $__cid = (($__u['user_type'] ?? '') === 'staff') ? ($__u['company_id'] ?? 0) : ($__u['user_id'] ?? 0);
+    $__agrModel = new \App\Models\RentalAgreementModel();
+    foreach (array_unique(array_filter([$__cid, 2])) as $__try) {
+        $__rows = $__agrModel->where('company_id', $__try)
+            ->groupStart()
+                ->where('jenis_sewa', 'perusahaan')
+                ->orWhere('jenis_sewa', 'semua')
+                ->orWhere('jenis_sewa IS NULL')
+                ->orWhere('jenis_sewa', '')
+            ->groupEnd()
+            ->orderBy('agreement_id', 'ASC')->findAll();
+        $__rows = array_values(array_filter($__rows, fn($pt) => stripos($pt['description'] ?? '', 'deposit') === false));
+        if (!empty($__rows)) { $__agrPerusahaan = $__rows; break; }
+    }
+} catch (\Throwable $e) {
+    $__agrPerusahaan = [];
+}
+?>
 <!-- Modal Perjanjian Sewa -->
 <div class="modal fade" id="modalPerjanjian" tabindex="-1" role="dialog" aria-labelledby="modalPerjanjianLabel" aria-hidden="true">
   <div class="modal-dialog modal-lg" role="document">
@@ -1130,6 +1455,7 @@ $priceRanges = $price_ranges;
         </button>
       </div>
       <div class="modal-body" style="max-height: 400px; overflow-y: auto; font-size: 13px;">
+        <div id="agreement-default">
         <p>Dengan melakukan transaksi dengan <strong>Istana Komputer / PT. ISKOM SARANA NUSANTARA</strong>, Anda menyetujui Syarat dan Ketentuan berikut:</p>
         <ol>
           <li>Pihak ISTANA KOMPUTER (selanjutnya disebut pihak PENYEDIA JASA) akan menyediakan Komputer / NoteBook / Peralatan lainnya sesuai dengan penawaran harga yang diminta oleh PELANGGAN (selanjutnya disebut pihak PENYEWA).</li>
@@ -1149,6 +1475,17 @@ $priceRanges = $price_ranges;
           <li>Jika tidak ada konfirmasi perpanjangan / penyewa tidak bisa dihubungi, biaya sewa dihitung Rp 50.000 / hari.</li>
           <li>Apabila terdapat kerusakan atau kehilangan dokumen jaminan, tanggung jawab sepenuhnya menjadi milik PENYEDIA JASA.</li>
         </ol>
+        </div>
+
+        <!-- Perjanjian Perusahaan (dari erp/agreement-list) -->
+        <div id="agreement-perusahaan" style="display:none;">
+          <p>Dengan melakukan transaksi dengan <strong>Istana Komputer / PT. ISKOM SARANA NUSANTARA</strong>, Anda menyetujui Syarat dan Ketentuan berikut:</p>
+          <ol>
+            <?php foreach ($__agrPerusahaan as $__pt): ?>
+              <li><?= nl2br(esc($__pt['description'])) ?></li>
+            <?php endforeach; ?>
+          </ol>
+        </div>
         <hr>
         <div class="custom-control custom-checkbox mt-3">
           <input type="checkbox" class="custom-control-input" id="checkAgree">
@@ -1169,6 +1506,15 @@ $priceRanges = $price_ranges;
     $('#btn-submit-trigger').on('click', function(e) {
       // Cek validasi form HTML5 dulu
       if ($('#rental-form')[0].checkValidity()) {
+        // Perusahaan -> perjanjian perusahaan dari erp/agreement-list (bila ada); selain itu perjanjian bawaan
+        var isPerusahaan = ($('#tipe_penyewa').val() === 'perusahaan');
+        var hasAgrPerusahaan = $('#agreement-perusahaan li').length > 0;
+        $('#agreement-default').toggle(!(isPerusahaan && hasAgrPerusahaan));
+        $('#agreement-perusahaan').toggle(isPerusahaan && hasAgrPerusahaan);
+        $('#modalPerjanjianLabel').text(isPerusahaan && hasAgrPerusahaan ? 'Surat Perjanjian Sewa Laptop (Perusahaan)' : 'Surat Perjanjian Sewa Laptop');
+        // setuju ulang setiap kali popup dibuka
+        $('#checkAgree').prop('checked', false);
+        $('#btn-final-save').prop('disabled', true);
         $('#modalPerjanjian').modal('show');
       } else {
         $('#rental-form')[0].reportValidity();

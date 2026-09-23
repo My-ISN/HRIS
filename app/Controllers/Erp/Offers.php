@@ -287,39 +287,28 @@ class Offers extends BaseController
             return "";
         }
 
-        $LaptoppriceModel = new LaptoppriceModel();
-        $ProductsssModel = new ProductsssModel();
-        $company_id = $this->get_company_id($user_info);
-
-        // Fetch prices from mas_harga (rental price tiers)
-        $rental_prices = $LaptoppriceModel->orderBy('nama_group', 'ASC')->findAll();
-
-        // Fetch products from ci_stock_products
-        $stock_products = $ProductsssModel->where('company_id', $company_id)->orderBy('product_name', 'ASC')->findAll();
+        $LaptopModel = new \App\Models\LaptopModel();
+        $laptop_products = $LaptopModel->getLaptopWithPrice();
 
         $html = '<div class="row item-row">';
         $html .= '  <div class="form-group mb-1 col-sm-12 col-md-5">';
         $html .= '    <label for="item_name">Pilih Produk / Jasa</label><br>';
         $html .= '    <select class="form-control item_name" name="item_name[]" data-plugin="select_hrms" data-placeholder="Pilih item...">';
         $html .= '      <option value=""></option>';
+        $html .= '      <option value="__custom__">— Custom / Isi Manual —</option>';
         
-        $html .= '      <optgroup label="Sewa & Jasa (Master Harga)">';
-        foreach ($rental_prices as $rp) {
-            $label = 'Sewa ' . $rp['nama_group'] . ' - ' . $rp['nama_harga'] . ' Hari';
-            $val = 'harga_' . $rp['id'];
-            $html .= '    <option value="' . esc($val) . '" item-price="' . esc($rp['harga']) . '">' . esc($label) . ' (Rp ' . number_format($rp['harga'], 0, ',', '.') . ')</option>';
+        $html .= '      <optgroup label="Produk / Laptop">';
+        foreach ($laptop_products as $lp) {
+            $val = 'laptop_' . $lp['id'];
+            $price = $lp['harga'] ?? 0;
+            $label = $lp['nama_laptop'] . ' (' . $lp['kode_laptop'] . ')';
+            $html .= '    <option value="' . esc($val) . '" item-price="' . esc($price) . '">' . esc($label) . '</option>';
         }
         $html .= '      </optgroup>';
-
-        $html .= '      <optgroup label="Produk / Inventaris">';
-        foreach ($stock_products as $sp) {
-            $price = $sp['retail_price'] > 0 ? $sp['retail_price'] : $sp['purchase_price'];
-            $val = 'product_' . $sp['product_id'];
-            $html .= '    <option value="' . esc($val) . '" item-price="' . esc($price) . '">' . esc($sp['product_name']) . ' (Rp ' . number_format($price, 0, ',', '.') . ')</option>';
-        }
         $html .= '      </optgroup>';
         
         $html .= '    </select>';
+        $html .= '    <input type="text" class="form-control custom-item-name mt-1" placeholder="Ketik nama item manual..." style="display:none;">';
         $html .= '  </div>';
         $html .= '  <div class="form-group mb-1 col-sm-12 col-md-2">';
         $html .= '    <label for="qty_hrs">Qty</label><br>';
@@ -327,7 +316,7 @@ class Offers extends BaseController
         $html .= '  </div>';
         $html .= '  <div class="form-group mb-1 col-sm-12 col-md-2">';
         $html .= '    <label for="unit_price">Harga Satuan</label><br>';
-        $html .= '    <input class="form-control unit_price" type="number" step="any" min="0" name="unit_price[]" value="0" />';
+        $html .= '    <input class="form-control unit_price" type="text" inputmode="numeric" name="unit_price[]" value="0" />';
         $html .= '  </div>';
         $html .= '  <div class="form-group mb-1 col-sm-12 col-md-2">';
         $html .= '    <label for="subtotal">Subtotal</label><br>';
@@ -358,7 +347,9 @@ class Offers extends BaseController
 
         $company_id = $this->get_company_id($user_info);
 
-        $customer_id = $this->request->getPost('customer_id');
+        $customer_id = null;
+        $customer_name_manual = $this->request->getPost('customer_name_manual');
+        $customer_company = $this->request->getPost('customer_company');
         $invoice_date = $this->request->getPost('invoice_date');
         $invoice_due_date = $this->request->getPost('invoice_due_date');
         $offer_number = $this->request->getPost('offer_number');
@@ -371,8 +362,8 @@ class Offers extends BaseController
         $qty_hrs = $this->request->getPost('qty_hrs');
         $unit_prices = $this->request->getPost('unit_price');
 
-        if (empty($customer_id)) {
-            return $this->response->setJSON(['error' => 'Pilih Pelanggan terlebih dahulu.', 'csrf_hash' => csrf_hash()]);
+        if (empty($customer_name_manual)) {
+            return $this->response->setJSON(['error' => 'Nama Pelanggan wajib diisi.', 'csrf_hash' => csrf_hash()]);
         }
         if (empty($invoice_date) || empty($invoice_due_date)) {
             return $this->response->setJSON(['error' => 'Tanggal Penawaran & Tanggal Kedaluwarsa harus diisi.', 'csrf_hash' => csrf_hash()]);
@@ -427,7 +418,9 @@ class Offers extends BaseController
         $offer_data = [
             'offer_number' => $offer_number,
             'company_id' => $company_id,
-            'customer_id' => intval($customer_id),
+            'customer_id' => $customer_id ? intval($customer_id) : null,
+            'customer_name_manual' => $customer_name_manual,
+            'customer_company' => $customer_company,
             'invoice_month' => date('Y-m', strtotime($invoice_date)),
             'invoice_date' => date('Y-m-d', strtotime($invoice_date)),
             'invoice_due_date' => date('Y-m-d', strtotime($invoice_due_date)),

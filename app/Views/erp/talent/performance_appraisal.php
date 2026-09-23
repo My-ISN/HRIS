@@ -85,6 +85,18 @@ if($user_info['user_type'] == 'staff'){
 </div>
 <hr class="border-light m-0 mb-3">
 <?php } ?>
+<?php if ($user_info['user_type'] == 'company' && !empty($unrated_staff)): ?>
+<div class="alert alert-light-warning d-flex align-items-start mb-3" style="border-radius:12px;border:1.5px solid #fde68a;">
+  <i class="feather icon-alert-triangle mr-2" style="font-size:18px;color:#d97706;flex-shrink:0;margin-top:2px;"></i>
+  <div>
+    <strong style="color:#92400e;">Belum Dinilai Bulan <?= esc($unrated_month_label) ?>:</strong>
+    <span style="color:#78350f;">
+      <?= esc(implode(', ', $unrated_staff)) ?>
+    </span>
+    <span class="badge badge-warning ml-1" style="font-size:10.5px;"><?= count($unrated_staff) ?> staff</span>
+  </div>
+</div>
+<?php endif; ?>
 <?php if(in_array('appraisal2',staff_role_resource()) || $user_info['user_type'] == 'company') { ?>
 <div id="add_form" class="collapse add-form" data-parent="#accordion" style="">
   <div class="card">
@@ -134,6 +146,10 @@ if($user_info['user_type'] == 'staff'){
                     <input class="form-control hr_month_year" placeholder="<?php echo lang('Payroll.xin_select_month');?>" id="month_year" name="month_year" type="text">
                     <div class="input-group-append"><span class="input-group-text"><i class="fas fa-calendar-alt"></i></span></div>
                 </div>
+              <div class="custom-control custom-checkbox mt-2">
+                <input type="checkbox" class="custom-control-input" id="apply_all_months" name="apply_all_months" value="1">
+                <label class="custom-control-label" for="apply_all_months" style="font-size:12.5px;">Terapkan penilaian yang sama untuk semua 12 bulan tahun ini</label>
+              </div>
             </div>
           </div>
         </div>
@@ -153,13 +169,14 @@ if($user_info['user_type'] == 'staff'){
                   </tr>
                   <?php foreach($competencies as $itech_comp):?>
                   <tr class="m-b-2">
-                    <td><select class="bar-rating" name="technical_competencies_value[<?php echo $itech_comp['constants_id'];?>]" autocomplete="off">
-                        <option value="1">1</option>
-                        <option value="2">2</option>
-                        <option value="3">3</option>
-                        <option value="4">4</option>
-                        <option value="5">5</option>
-                      </select></td>
+                    <td>
+                      <div class="custom-star-widget" data-target="tech_val_<?php echo $itech_comp['constants_id'];?>">
+                        <?php for ($s = 1; $s <= 5; $s++): ?>
+                        <i class="fas fa-star custom-star" data-value="<?php echo $s;?>" style="cursor:pointer;font-size:18px;color:#dee2e6;margin-right:2px;"></i>
+                        <?php endfor; ?>
+                      </div>
+                      <input type="hidden" id="tech_val_<?php echo $itech_comp['constants_id'];?>" name="technical_competencies_value[<?php echo $itech_comp['constants_id'];?>]" value="0">
+                    </td>
                     <td><?php echo $itech_comp['category_name'];?></td>
                   </tr>
                   <?php endforeach;?>
@@ -182,13 +199,14 @@ if($user_info['user_type'] == 'staff'){
                   </tr>
                   <?php foreach($competencies2 as $iorg_comp):?>
                   <tr class="m-b-2">
-                    <td><select name="organizational_competencies_value[<?php echo $iorg_comp['constants_id'];?>]" class="bar-rating" autocomplete="off">
-                        <option value="1">1</option>
-                        <option value="2">2</option>
-                        <option value="3">3</option>
-                        <option value="4">4</option>
-                        <option value="5">5</option>
-                      </select></td>
+                    <td>
+                      <div class="custom-star-widget" data-target="org_val_<?php echo $iorg_comp['constants_id'];?>">
+                        <?php for ($s = 1; $s <= 5; $s++): ?>
+                        <i class="fas fa-star custom-star" data-value="<?php echo $s;?>" style="cursor:pointer;font-size:18px;color:#dee2e6;margin-right:2px;"></i>
+                        <?php endfor; ?>
+                      </div>
+                      <input type="hidden" id="org_val_<?php echo $iorg_comp['constants_id'];?>" name="organizational_competencies_value[<?php echo $iorg_comp['constants_id'];?>]" value="0">
+                    </td>
                     <td><?php echo $iorg_comp['category_name'];?></td>
                   </tr>
                   <?php endforeach;?>
@@ -251,3 +269,20 @@ if($user_info['user_type'] == 'staff'){
 .hide-calendar .ui-datepicker-calendar { display:none !important; }
 .hide-calendar .ui-priority-secondary { display:none !important; }
 </style>
+<script>
+  // Widget bintang custom (tidak pakai plugin bar-rating lagi, biar bisa dijamin
+  // default-nya 0 dan tidak ada perilaku tersembunyi dari plugin pihak ketiga).
+  $(document).on('click', '.custom-star', function() {
+    var $star  = $(this);
+    var value  = parseInt($star.data('value'));
+    var $group = $star.closest('.custom-star-widget');
+    var targetId = $group.data('target');
+
+    $('#' + targetId).val(value);
+
+    $group.find('.custom-star').each(function() {
+      var starVal = parseInt($(this).data('value'));
+      $(this).css('color', starVal <= value ? '#fdd835' : '#dee2e6');
+    });
+  });
+</script>

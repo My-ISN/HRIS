@@ -243,6 +243,14 @@ $user_info  = $UsersModel->where('user_id', $usession['sup_user_id'])->first();
             </div>
             <div class="col-md-3">
               <div class="form-group">
+                <label>Jabatan Penanggung Jawab</label>
+                <input type="text" name="jabatan" class="form-control" maxlength="100"
+                  placeholder="Contoh: Direktur / IT Manager"
+                  value="<?= esc($rental['jabatan'] ?? '') ?>">
+              </div>
+            </div>
+            <div class="col-md-3">
+              <div class="form-group">
                 <label>NPWP</label>
                 <input type="text" name="npwp" class="form-control"
                   value="<?= esc($rental['npwp'] ?? '') ?>">

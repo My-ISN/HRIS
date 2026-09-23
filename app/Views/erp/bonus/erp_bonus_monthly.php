@@ -8,7 +8,7 @@
                         <select id="department_id" class="form-control" data-plugin="select_hrm">
                             <option value=""><?= lang('Bonus.xin_select_department'); ?></option>
                             <?php foreach ($departments as $d) { ?>
-                                <option value="<?= $d['department_id']; ?>"><?= $d['department_name']; ?></option>
+                                <option value="<?= $d['department_id']; ?>" <?php if (strtolower($d['department_name']) == 'iskom sarana nusantara') { echo 'selected'; } ?>><?= $d['department_name']; ?></option>
                             <?php } ?>
                         </select>
                     </div>
@@ -155,12 +155,18 @@
                             '<span class="badge badge-light-success"><?= lang('Bonus.xin_achieved'); ?></span>' :
                             '<span class="badge badge-light-danger">-</span>';
 
+                        function cleanNum(n) {
+                            n = parseFloat(n) || 0;
+                            var s = n.toFixed(2).replace(/0+$/, '').replace(/\.$/, '');
+                            return s === '' ? '0' : s;
+                        }
+
                         var value_cell = '', action_cell = '';
                         if (r.is_editable) {
-                            value_cell = '<input type="number" step="0.01" class="form-control form-control-sm manual-actual" value="' + r.actual_value + '" data-indicator_id="' + r.indicator_id + '" style="width:100px;">';
+                            value_cell = '<input type="number" step="0.01" class="form-control form-control-sm manual-actual" value="' + cleanNum(r.actual_value) + '" data-indicator_id="' + r.indicator_id + '" style="width:100px;">';
                             action_cell = '<button type="button" class="btn btn-sm btn-light-primary save-manual" data-staff_id="' + staff_id + '" data-indicator_id="' + r.indicator_id + '"><i data-feather="save"></i></button>';
                         } else {
-                            value_cell = r.actual_value;
+                            value_cell = cleanNum(r.actual_value);
                         }
 
                         var notes_cell = r.is_editable ?
@@ -169,7 +175,7 @@
 
                         tbody.append('<tr>' +
                             '<td>' + r.indicator_name + '</td>' +
-                            '<td>' + r.target_value + ' ' + (r.unit || '') + '</td>' +
+                            '<td>' + cleanNum(r.target_value) + ' ' + (r.unit || '') + '</td>' +
                             '<td>' + value_cell + '</td>' +
                             '<td>' + status_badge + '</td>' +
                             '<td>' + notes_cell + '</td>' +

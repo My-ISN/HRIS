@@ -113,6 +113,13 @@ if (empty($rak_info) && !empty($rental['rak'])) {
                             <td style="vertical-align:top; padding:1px 0; text-align:center;">:</td>
                             <td style="vertical-align:top; padding:1px 0;"><strong><?= esc(strtoupper($rental['nama_pribadi'] ?: ($rental['nama_perusahaan'] ?: ($renter ? $renter['first_name'].' '.$renter['last_name'] : '-')))) ?></strong></td>
                         </tr>
+                        <?php if (($rental['jenis_sewa'] ?? '') === 'perusahaan' && !empty($rental['jabatan'])): ?>
+                        <tr>
+                            <td style="vertical-align:top; padding:1px 0;">Jabatan</td>
+                            <td style="vertical-align:top; padding:1px 0; text-align:center;">:</td>
+                            <td style="vertical-align:top; padding:1px 0;"><strong><?= esc($rental['jabatan']) ?></strong></td>
+                        </tr>
+                        <?php endif; ?>
                         <tr>
                             <td style="vertical-align:top; padding:1px 0;">Jenis Sewa</td>
                             <td style="vertical-align:top; padding:1px 0; text-align:center;">:</td>
@@ -257,6 +264,9 @@ if (empty($rak_info) && !empty($rental['rak'])) {
                 <div style="margin-bottom:1mm;">Penyewa</div>
                 <div class="ttd-space"></div>
                 <div class="ttd-name"><?= esc($rental['nama_pribadi'] ?: ($rental['nama_perusahaan'] ?: '......................')) ?></div>
+                <?php if (($rental['jenis_sewa'] ?? '') === 'perusahaan' && !empty($rental['jabatan'])): ?>
+                <div style="font-size:8pt;">(<?= esc($rental['jabatan']) ?>)</div>
+                <?php endif; ?>
             </div>
             <div class="ttd-box" id="sig-penyedia">
                 <div style="margin-bottom:1mm;">Pihak Istana Komputer</div>
