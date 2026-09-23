@@ -1366,6 +1366,36 @@ class Invoices extends BaseController
 
 		if ($bill && (isset($bill->link_url) || isset($bill->payment_url))) {
 			$redirect_url = $bill->link_url ?? $bill->payment_url;
+			$billId = $bill->id ?? null;
+
+			// Simpan flip_bill_id agar callback Flip bisa menemukan record ini
+			if ($billId) {
+				$db = \Config\Database::connect();
+
+				// Tambahkan kolom flip_bill_id ke ci_invoices jika belum ada
+				try {
+					$check = $db->query("SHOW COLUMNS FROM ci_invoices LIKE 'flip_bill_id'");
+					if (!$check->getRow()) {
+						$db->query("ALTER TABLE ci_invoices ADD COLUMN flip_bill_id VARCHAR(100) NULL DEFAULT NULL");
+					}
+					$InvoicesModel->update($invoice_id, ['flip_bill_id' => (string)$billId]);
+				} catch (\Throwable $e) {
+					log_message('error', 'PAY_WITH_FLIP: gagal simpan flip_bill_id ke ci_invoices — ' . $e->getMessage());
+				}
+
+				// Jika invoice ini terkait rental, simpan juga ke ci_rentals
+				if (!empty($invoice['rental_id'])) {
+					try {
+						$db->table('ci_rentals')
+						   ->where('rental_id', $invoice['rental_id'])
+						   ->update(['flip_bill_id' => (string)$billId]);
+						log_message('info', "PAY_WITH_FLIP: flip_bill_id={$billId} disimpan ke ci_rentals rental_id={$invoice['rental_id']}");
+					} catch (\Throwable $e) {
+						log_message('error', 'PAY_WITH_FLIP: gagal simpan flip_bill_id ke ci_rentals — ' . $e->getMessage());
+					}
+				}
+			}
+
 			log_message('error', 'PAY_WITH_FLIP REDIRECTING TO: ' . $redirect_url);
 			return redirect()->to($redirect_url);
 		} else {

@@ -78,7 +78,7 @@ class FlipCallback extends Controller
                 if ($rental) {
                     $invoice_number = $rental['invoice_number'];
                 } else {
-                    // Fallback to regex matching from title
+                    // Fallback 1: regex matching from title
                     if (preg_match('/#([A-Z0-9-]+)/i', $title, $matches)) {
                         $invoice_number = $matches[1];
                     } elseif (preg_match('/\b(INV[A-Z0-9-]+|PUR[A-Z0-9-]+)\b/i', $title, $matches)) {
@@ -86,14 +86,70 @@ class FlipCallback extends Controller
                     }
                 }
 
+                // Fallback 2: cari di ci_invoices.flip_bill_id (invoice biasa & perusahaan)
+                $db = \Config\Database::connect();
+                $invoiceByFlipId = null;
+                try {
+                    $checkCol = $db->query("SHOW COLUMNS FROM ci_invoices LIKE 'flip_bill_id'");
+                    if ($checkCol->getRow()) {
+                        $row = $db->table('ci_invoices')
+                                  ->where('flip_bill_id', (string)$data['bill_id'])
+                                  ->get()->getRowArray();
+                        if ($row) {
+                            $invoiceByFlipId = $row;
+                            if (empty($invoice_number)) {
+                                $invoice_number = $row['invoice_number'] ?? '';
+                            }
+                            // Jika ada rental_id di invoice, cari rentalnya
+                            if (!$rental && !empty($row['rental_id'])) {
+                                $rental = $RentalModel->find($row['rental_id']);
+                                log_message('info', "FlipCallback: rental ditemukan via ci_invoices.flip_bill_id (rental_id={$row['rental_id']})");
+                            }
+                        }
+                    }
+                } catch (\Throwable $e) {
+                    log_message('error', 'FlipCallback: gagal lookup ci_invoices.flip_bill_id — ' . $e->getMessage());
+                }
+
+                // Fallback 3: cari di ci_invoices_manual.flip_bill_id
+                if (!$invoiceByFlipId) {
+                    try {
+                        $checkColM = $db->query("SHOW COLUMNS FROM ci_invoices_manual LIKE 'flip_bill_id'");
+                        if ($checkColM->getRow()) {
+                            $rowM = $db->table('ci_invoices_manual')
+                                       ->where('flip_bill_id', (string)$data['bill_id'])
+                                       ->get()->getRowArray();
+                            if ($rowM) {
+                                if (empty($invoice_number)) {
+                                    $invoice_number = $rowM['invoice_number'] ?? '';
+                                }
+                                if (!$rental && !empty($rowM['rental_id'])) {
+                                    $rental = $RentalModel->find($rowM['rental_id']);
+                                }
+                                // Mark invoice manual as paid
+                                $db->table('ci_invoices_manual')
+                                   ->where('invoice_id', $rowM['invoice_id'])
+                                   ->update(['status' => 1]);
+                                log_message('info', "FlipCallback: invoice manual #{$rowM['invoice_number']} ditandai PAID via flip_bill_id.");
+                            }
+                        }
+                    } catch (\Throwable $e) {
+                        log_message('error', 'FlipCallback: gagal lookup ci_invoices_manual.flip_bill_id — ' . $e->getMessage());
+                    }
+                }
+
                 if ($invoice_number) {
                     // 1. Cek di ci_invoices (invoice biasa)
                     $InvoicesModel = new \App\Models\InvoicesModel();
                     $invoice = $InvoicesModel->where('invoice_number', $invoice_number)->first();
+                    if (!$invoice && $invoiceByFlipId) {
+                        $invoice = $invoiceByFlipId;
+                    }
                     if ($invoice && $invoice['status'] == 0) {
                         $InvoicesModel->update($invoice['invoice_id'], [
-                            'status' => 1,
-                            'payment_method' => 0
+                            'status'         => 1,
+                            'payment_method' => $invoice['payment_method'] ?: 0,
+                            'flip_bill_id'   => (string)($data['bill_id'] ?? ''),
                         ]);
                         log_message('info', "FlipCallback: Invoice $invoice_number marked as PAID.");
                     }
@@ -115,10 +171,9 @@ class FlipCallback extends Controller
                         $InvoicesModel->where('rental_id', $rental['rental_id'])->set(['status' => 1])->update();
                         
                         // Sync with Tracking System (ci_mobile_orders)
-                        $db = \Config\Database::connect();
                         $db->table('ci_mobile_orders')->where('rental_id', $rental['rental_id'])->update([
                             'order_status' => 'waiting',
-                            'updated_at' => date('Y-m-d H:i:s')
+                            'updated_at'   => date('Y-m-d H:i:s')
                         ]);
 
                         // Kirim notif WA ke penyewa

@@ -30,6 +30,7 @@ class InvoicesModel extends Model {
 		'invoice_note',
 		'status',
 		'payment_method',
+		'flip_bill_id',
 		'created_at'
 	];
 
