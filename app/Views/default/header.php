@@ -596,8 +596,13 @@ $setup_modules = unserialize($xin_com_system['setup_modules']);
                                 <div class="px-3 py-2 text-muted small">Loading...</div>
                             </div>
 
-                            <div class="dropdown-footer text-center border-top py-2">
-                                <a href="<?= site_url('erp/notifications') ?>" class="text-primary">Lihat Semua</a>
+                            <div class="dropdown-footer d-flex justify-content-between align-items-center border-top px-3 py-2" style="background: #f8fafc;">
+                                <a href="javascript:void(0);" onclick="markAllNotificationsAsRead(event);" class="text-secondary small font-weight-bold" style="text-decoration:none;" title="Tandai semua notifikasi sudah dibaca">
+                                    <i class="feather icon-check-circle mr-1 text-success"></i>Baca Semua
+                                </a>
+                                <a href="<?= site_url('erp/notifications') ?>" class="text-primary small font-weight-bold" style="text-decoration:none;">
+                                    Lihat Semua <i class="feather icon-arrow-right ml-1"></i>
+                                </a>
                             </div>
                         </div>
 
@@ -621,6 +626,59 @@ $setup_modules = unserialize($xin_com_system['setup_modules']);
                                     badge.style.display = "none";
                                 }
                                 prevNotifUnreadCount = 0;
+                            }
+
+                            function markAllNotificationsAsRead(e) {
+                                if (e) {
+                                    e.preventDefault();
+                                    e.stopPropagation();
+                                }
+                                const btn = e ? e.currentTarget : null;
+                                if (btn) {
+                                    btn.style.pointerEvents = 'none';
+                                    btn.innerHTML = '<i class="fas fa-spinner fa-spin mr-1 text-primary"></i>Menandai...';
+                                }
+
+                                fetch('<?= site_url("erp/notifications/mark-read") ?>')
+                                    .then(res => res.json())
+                                    .then(data => {
+                                        resetNotifBadgeToZero();
+
+                                        const list = document.getElementById('ticketList');
+                                        if (list) {
+                                            list.querySelectorAll('.list-group-item').forEach(el => {
+                                                el.style.background = '';
+                                                const dot = el.querySelector('span[style*="background:#ef4444"]');
+                                                if (dot) dot.remove();
+                                                const statusSpan = el.querySelector('span[style*="font-weight:600"]');
+                                                if (statusSpan) {
+                                                    statusSpan.style.color = '#94a3b8';
+                                                    statusSpan.textContent = '· Dibaca';
+                                                }
+                                                const titleEl = el.querySelector('strong');
+                                                if (titleEl) {
+                                                    titleEl.style.fontWeight = '500';
+                                                    titleEl.style.color = '#94a3b8';
+                                                }
+                                            });
+                                        }
+
+                                        if (typeof toastr !== 'undefined') {
+                                            toastr.success('Semua notifikasi ditandai sudah dibaca');
+                                        }
+                                    })
+                                    .catch(err => {
+                                        console.error('Mark all read error:', err);
+                                        if (typeof toastr !== 'undefined') {
+                                            toastr.error('Gagal menandai notifikasi');
+                                        }
+                                    })
+                                    .finally(() => {
+                                        if (btn) {
+                                            btn.style.pointerEvents = 'auto';
+                                            btn.innerHTML = '<i class="feather icon-check-circle mr-1 text-success"></i>Baca Semua';
+                                        }
+                                    });
                             }
 
                             function markNotificationsRead() {

@@ -13,7 +13,12 @@ $activeFilter = $_GET['type'] ?? 'all';
 
 <div class="card">
   <div class="card-header d-flex align-items-center justify-content-between flex-wrap" style="gap:8px;">
-    <h5 class="mb-0"><i class="feather icon-bell mr-2"></i>Semua Notifikasi</h5>
+    <div class="d-flex align-items-center flex-wrap" style="gap:10px;">
+      <h5 class="mb-0"><i class="feather icon-bell mr-2"></i>Semua Notifikasi</h5>
+      <button type="button" class="btn btn-sm btn-outline-success" onclick="markAllNotificationsPage(this)" title="Tandai semua notifikasi sudah dibaca">
+        <i class="feather icon-check-circle mr-1"></i>Baca Semua
+      </button>
+    </div>
     <div class="d-flex flex-wrap" style="gap:6px;">
       <a href="?type=all"
          class="btn btn-sm <?= $activeFilter==='all' ? 'btn-primary' : 'btn-outline-secondary' ?>">
@@ -77,3 +82,25 @@ $activeFilter = $_GET['type'] ?? 'all';
     <?php endif; ?>
   </div>
 </div>
+
+<script>
+function markAllNotificationsPage(btn) {
+  if (btn) {
+    btn.disabled = true;
+    btn.innerHTML = '<i class="fas fa-spinner fa-spin mr-1"></i>Memproses...';
+  }
+  fetch('<?= site_url("erp/notifications/mark-read") ?>')
+    .then(r => r.json())
+    .then(data => {
+      if (typeof toastr !== 'undefined') toastr.success('Semua notifikasi ditandai sudah dibaca');
+      setTimeout(() => location.reload(), 600);
+    })
+    .catch(() => {
+      if (typeof toastr !== 'undefined') toastr.error('Gagal memproses');
+      if (btn) {
+        btn.disabled = false;
+        btn.innerHTML = '<i class="feather icon-check-circle mr-1"></i>Baca Semua';
+      }
+    });
+}
+</script>
