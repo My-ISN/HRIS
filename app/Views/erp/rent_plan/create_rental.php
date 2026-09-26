@@ -462,15 +462,27 @@ $priceRanges = $price_ranges;
           </div>
 
           <div class="col-12 px-0" id="jaminan-pribadi-wrapper">
-            <div class="form-group">
-              <label>Jaminan (Pribadi)</label>
-              <select name="jaminan_pribadi[]" id="jaminan_pribadi" class="form-control select2" multiple>
-                <?php foreach ($jaminan_pribadi as $j): ?>
-                  <option value="<?= $j['constants_id'] ?>"><?= $j['category_name'] ?></option>
-                <?php endforeach; ?>
-              </select>
-              <div id="jaminan-files-container-pribadi" class="mt-3 row mx-0"></div>
+            <div class="row mx-0">
+              <div class="col-md-8 px-0">
+                <div class="form-group">
+                  <label>Jaminan (Pribadi)</label>
+                  <select name="jaminan_pribadi[]" id="jaminan_pribadi" class="form-control select2" multiple>
+                    <?php foreach ($jaminan_pribadi as $j): ?>
+                      <option value="<?= $j['constants_id'] ?>"><?= $j['category_name'] ?></option>
+                    <?php endforeach; ?>
+                  </select>
+                  <small class="text-muted" style="font-size: 11px;">Pilih dokumen jaminan. Deposit opsional (Rp 0 jika tanpa deposit, Rp 700.000 / Rp 2.500.000 jika ada deposit).</small>
+                </div>
+              </div>
+              <div class="col-md-4 pr-0 pl-md-3 pl-0">
+                <div class="form-group">
+                  <label for="create_jumlah_deposit">Jumlah Deposit (Rp)</label>
+                  <input type="number" min="0" step="50000" name="jumlah_deposit" id="create_jumlah_deposit" class="form-control font-weight-bold" value="700000" placeholder="0">
+                  <small class="text-muted" style="font-size: 11px;">Default Rp 700.000 jika ada deposit (set 0 jika tanpa deposit).</small>
+                </div>
+              </div>
             </div>
+            <div id="jaminan-files-container-pribadi" class="mt-2 row mx-0"></div>
           </div>
         </div>
 
@@ -587,7 +599,7 @@ $priceRanges = $price_ranges;
 
             $('#jaminan_pribadi, #jaminan_perusahaan, #tipe_penyewa').on('change', validateJaminan);
 
-            // Auto-select & lock DEPOSIT untuk pribadi
+            // Auto-select DEPOSIT untuk pribadi saat pertama kali (opsional, bisa di-unselect)
             function autoSelectDeposit() {
               var $sel = $('#jaminan_pribadi');
               var depositId = null;
@@ -598,46 +610,39 @@ $priceRanges = $price_ranges;
               });
               if (depositId) {
                 var current = $sel.val() || [];
-                if (current.indexOf(depositId) === -1) {
+                if (current.length === 0) {
                   current.push(depositId);
                   $sel.val(current).trigger('change');
                 }
-                // Lock: prevent deselect deposit
-                $sel.on('select2:unselect', function(e) {
-                  if (e.params.data.id == depositId) {
-                    e.preventDefault();
-                    var vals = $sel.val() || [];
-                    if (vals.indexOf(depositId) === -1) {
-                      vals.push(depositId);
-                      $sel.val(vals).trigger('change');
-                    }
-                    return false;
-                  }
-                });
               }
             }
 
             function validateJaminan() {
               const type = $('#tipe_penyewa').val();
               const isPribadi = type === 'pribadi';
-              const limit = isPribadi ? 3 : 2;
+              const limit = isPribadi ? 4 : 2; // Izinkan hingga 4 dokumen asli
               const $select = isPribadi ? $('#jaminan_pribadi') : $('#jaminan_perusahaan');
               const selected = $select.val() || [];
               const selectedText = $select.find('option:selected').map(function() { return $(this).text().trim(); }).get();
               const container = isPribadi ? $('#jaminan-files-container-pribadi') : $('#jaminan-files-container-perusahaan');
 
-              // Find Deposit ID
-              let depositId = null;
-              if (isPribadi) {
-                $select.find('option').each(function() {
-                  if ($(this).text().toUpperCase().indexOf('DEPOSIT') !== -1) {
-                    depositId = $(this).val();
-                  }
-                });
-                // Force select deposit if missing
-                if (depositId && selected.indexOf(depositId) === -1) {
-                  selected.push(depositId);
-                  $select.val(selected);
+              // Deteksi apakah DEPOSIT dipilih
+              let hasDeposit = false;
+              selectedText.forEach(function(txt) {
+                if (txt.toUpperCase().indexOf('DEPOSIT') !== -1) {
+                  hasDeposit = true;
+                }
+              });
+
+              // Sinkronisasi nominal deposit
+              const $depInput = $('#create_jumlah_deposit');
+              if ($depInput.length) {
+                if (!isPribadi) {
+                  $depInput.val(0);
+                } else if (hasDeposit && parseInt($depInput.val() || 0) === 0) {
+                  $depInput.val(700000);
+                } else if (!hasDeposit && parseInt($depInput.val() || 0) === 700000) {
+                  $depInput.val(0);
                 }
               }
 
@@ -654,16 +659,6 @@ $priceRanges = $price_ranges;
                 width: '100%',
                 minimumResultsForSearch: Infinity
               });
-
-              // Lock Deposit: Re-bind unselect listener after init
-              if (isPribadi && depositId) {
-                $select.on('select2:unselecting', function(e) {
-                  if (e.params.args.data.id == depositId) {
-                    e.preventDefault();
-                    return false;
-                  }
-                });
-              }
 
               // Render dynamic file inputs
               container.empty();
@@ -703,12 +698,13 @@ $priceRanges = $price_ranges;
                 $(this).next('.custom-file-label').text(fileName);
               });
 
-              const isValid = selected.length >= limit;
+              const minReq = isPribadi ? 2 : 1;
+              const isValid = selected.length >= minReq;
               const formGroup = $select.closest('.form-group');
               formGroup.find('.help-block').remove();
 
               if (!isValid) {
-                formGroup.append(`<span class="help-block text-danger">Pilih minimal ${limit} jaminan</span>`);
+                formGroup.append(`<span class="help-block text-danger">Pilih minimal ${minReq} jaminan</span>`);
               } else {
                 formGroup.append(`<span class="help-block text-success">Jaminan sudah cukup</span>`);
               }

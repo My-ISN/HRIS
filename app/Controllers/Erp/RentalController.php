@@ -811,17 +811,19 @@
             $data['nama_bank']      = '';
             $data['nomor_rekening'] = '';
             $data['nama_rekening']  = '';
-        } elseif (!$hasDepositInJaminan) {
-            // Deposit dihapus dan diganti dengan dokumen jaminan fisik lain
-            $data['jumlah_deposit'] = 0;
-            $data['nama_bank']      = $post['nama_bank'] ?? ($currentRentalForGuard['nama_bank'] ?? '');
-            $data['nomor_rekening'] = $post['nomor_rekening'] ?? ($currentRentalForGuard['nomor_rekening'] ?? '');
-            $data['nama_rekening']  = $post['nama_rekening'] ?? ($currentRentalForGuard['nama_rekening'] ?? '');
         } else {
             $data['nama_bank']      = $post['nama_bank'] ?? ($currentRentalForGuard['nama_bank'] ?? '');
             $data['nomor_rekening'] = $post['nomor_rekening'] ?? ($currentRentalForGuard['nomor_rekening'] ?? '');
             $data['nama_rekening']  = $post['nama_rekening'] ?? ($currentRentalForGuard['nama_rekening'] ?? '');
-            $data['jumlah_deposit'] = isset($post['jumlah_deposit']) ? (int)$post['jumlah_deposit'] : (int)(!empty($currentRentalForGuard['jumlah_deposit']) ? $currentRentalForGuard['jumlah_deposit'] : 700000);
+
+            if (isset($post['jumlah_deposit']) && $post['jumlah_deposit'] !== '') {
+                $data['jumlah_deposit'] = (int)$post['jumlah_deposit'];
+            } elseif (!$hasDepositInJaminan) {
+                // Deposit dihapus dan diganti dengan dokumen jaminan fisik lain
+                $data['jumlah_deposit'] = 0;
+            } else {
+                $data['jumlah_deposit'] = (int)(!empty($currentRentalForGuard['jumlah_deposit']) ? $currentRentalForGuard['jumlah_deposit'] : 700000);
+            }
         }
 
         $RentalModel->update($id, $data);
@@ -2658,10 +2660,17 @@
                 'accessories'       => $post['accessories_json'] ?? '[]',
                 'laptop_cadangan'   => $post['laptop_cadangan_json'] ?? '[]',
                 'status'            => 'new',
-                // Perusahaan tidak bayar deposit uang (jaminannya PO/NPWP). Ditulis eksplisit di sini karena
-                // sebelumnya kolom ini tidak diisi sama sekali saat Buat Rental baru, sehingga MySQL memakai
-                // nilai DEFAULT kolom (700.000) untuk SEMUA rental baru, termasuk Perusahaan.
-                'jumlah_deposit'    => ($post['jenis_sewa'] === 'perusahaan') ? 0 : 700000,
+                // Deposit uang: Perusahaan = 0. Pribadi = nominal dari form jika ada, atau cek jaminan
+                'jumlah_deposit'    => ($post['jenis_sewa'] === 'perusahaan') 
+                                        ? 0 
+                                        : (isset($post['jumlah_deposit']) && $post['jumlah_deposit'] !== ''
+                                            ? (int)$post['jumlah_deposit']
+                                            : ((function() use ($jaminan) {
+                                                foreach ((array)$jaminan as $j) {
+                                                    if (stripos((string)$j, 'deposit') !== false) return 700000;
+                                                }
+                                                return 0;
+                                            })())),
                 'rak'               => (function() {
                     try {
                         $db = \Config\Database::connect();

@@ -1353,6 +1353,15 @@ $user_info = $UsersModel->where('user_id', $usession['sup_user_id'])->first();
                                                     <span class="ov-label">Biaya Administrasi</span>
                                                     <span class="ov-value">Rp 7.000</span>
                                                 </div>
+                                                <?php if ((int)($rental['jumlah_deposit'] ?? 0) > 0): ?>
+                                                <div class="ov-row" style="min-height: 40px;">
+                                                    <span class="ov-label">Uang Deposit (Jaminan)</span>
+                                                    <span class="ov-value text-success font-weight-bold">
+                                                        Rp <?= number_format((int)$rental['jumlah_deposit'], 0, ',', '.') ?>
+                                                        <small class="text-muted d-block font-weight-normal" style="font-size: 11px;">(Dikembalikan saat masa sewa selesai)</small>
+                                                    </span>
+                                                </div>
+                                                <?php endif; ?>
                                             </div>
                                             <div class="col-md-6 pl-md-4" style="border-left: 1px solid #f1f5f9;">
                                                 <div class="ov-row" style="min-height: 40px;">
@@ -1953,25 +1962,32 @@ $user_info = $UsersModel->where('user_id', $usession['sup_user_id'])->first();
                                             </div>
                                         </div>
 
-                                        <!-- Baris 3: WhatsApp, Kontak Darurat, Jaminan -->
+                                        <!-- Baris 3: WhatsApp, Kontak Darurat, Jaminan, Deposit -->
                                         <div class="row">
-                                            <div class="col-md-4">
+                                            <div class="col-md-3">
                                                 <div class="form-group mb-0">
                                                     <label>WhatsApp Number <span class="text-danger">*</span></label>
                                                     <input class="form-control" placeholder="08xxxxxxxxxx" name="whatsapp" id="edit_whatsapp" type="text" value="<?= esc($rental['whatsapp']) ?>" required>
                                                 </div>
                                             </div>
-                                            <div class="col-md-4">
+                                            <div class="col-md-3">
                                                 <div class="form-group mb-0">
                                                     <label>Nomor Darurat (Keluarga) <span class="text-danger">*</span></label>
                                                     <input class="form-control" placeholder="08xxxxxxxxxx" name="emergency_contact_number" id="edit_emergency_contact_number" type="text" value="<?= esc($rental['emergency_contact_number'] ?? '') ?>" required>
                                                 </div>
                                             </div>
-                                            <div class="col-md-4">
+                                            <div class="col-md-3">
                                                 <div class="form-group mb-0">
                                                     <label>Jaminan Diserahkan</label>
                                                     <select id="jaminan_edit_select" name="jaminan_pribadi[]" class="form-control select2 jaminan-select" multiple>
                                                     </select>
+                                                </div>
+                                            </div>
+                                            <div class="col-md-3">
+                                                <div class="form-group mb-0">
+                                                    <label for="edit_jumlah_deposit">Jumlah Deposit (Rp)</label>
+                                                    <input class="form-control font-weight-bold" name="jumlah_deposit" id="edit_jumlah_deposit" type="number" min="0" step="50000" value="<?= (int)($rental['jumlah_deposit'] ?? 0) ?>" placeholder="0">
+                                                    <small class="text-muted" style="font-size: 11px;">Set 0 jika tanpa deposit.</small>
                                                 </div>
                                             </div>
                                         </div>
@@ -2787,12 +2803,38 @@ $user_info = $UsersModel->where('user_id', $usession['sup_user_id'])->first();
                                         width: '100%'
                                     });
 
+                                    $('#jaminan_edit_select').on('change', function() {
+                                        var vals = $(this).val() || [];
+                                        var tipe = $('#tipe_penyewa_edit').val() || 'pribadi';
+                                        var currentOpts = jaminanData[tipe] || [];
+                                        var hasDep = false;
+                                        vals.forEach(function(v) {
+                                            var opt = currentOpts.find(function(o) {
+                                                return String(o.id) === String(v) || String(o.text).trim().toLowerCase() === String(v).trim().toLowerCase();
+                                            });
+                                            if (opt && opt.text.toUpperCase().indexOf('DEPOSIT') !== -1) {
+                                                hasDep = true;
+                                            }
+                                        });
+                                        var $depInput = $('#edit_jumlah_deposit');
+                                        if ($depInput.length) {
+                                            if (hasDep && parseInt($depInput.val() || 0) === 0) {
+                                                $depInput.val(700000);
+                                            } else if (!hasDep && parseInt($depInput.val() || 0) === 700000) {
+                                                $depInput.val(0);
+                                            }
+                                        }
+                                    });
+
                                     reloadJaminan(savedTipe, savedIds);
 
                                     // Dynamic switch when Tipe Penyewa changes
                                     $('#tipe_penyewa_edit').on('change', function() {
                                         var tipe = $(this).val();
                                         reloadJaminan(tipe, []);
+                                        if (tipe === 'perusahaan') {
+                                            $('#edit_jumlah_deposit').val(0);
+                                        }
 
                                         var namaLbl = $('#lbl_edit_nama');
                                         var namaInp = $('#edit_nama_input');
