@@ -1,0 +1,47 @@
+name: Deploy HRIS to Hostinger
+
+on:
+  push:
+    branches:
+      - main
+
+jobs:
+  web-deploy:
+    name: Sync to Hostinger (public_html/HRIS)
+    runs-on: ubuntu-latest
+    concurrency:
+      group: production-deploy
+      cancel-in-progress: false
+
+    steps:
+      - name: 🚚 Checkout Repository Code
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+
+      - name: 📂 Sync Modified Files via FTP
+        uses: SamKirkland/FTP-Deploy-Action@v4.3.5
+        with:
+          server: ${{ secrets.FTP_SERVER }}
+          username: ${{ secrets.FTP_USERNAME }}
+          password: ${{ secrets.FTP_PASSWORD }}
+          server-dir: /domains/istanakomputer.com/public_html/HRIS/
+          protocol: ftp
+          port: 21
+          dangerous-clean-slate: false
+          exclude: |
+            **/.git*
+            **/.git*/**
+            **/.github/**
+            .env
+            .env.*
+            writable/cache/**
+            writable/logs/**
+            writable/session/**
+            writable/uploads/**
+            public/uploads/**
+            vendor/**
+            node_modules/**
+            tests/**
+            phpunit.xml.dist
+            README.md
