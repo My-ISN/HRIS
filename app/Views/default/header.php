@@ -610,6 +610,10 @@ $setup_modules = unserialize($xin_com_system['setup_modules']);
                             let prevNotifUnreadCount = -1;
                             let lastNotifOpenTime = 0;
                             let isNotifLoading = false;
+                            let notifPollTimer = null;
+                            let isFetchingNotifCount = false;
+                            const NOTIF_ACTIVE_INTERVAL = 5000;  // 5 detik saat tab aktif (realtime)
+                            const NOTIF_IDLE_INTERVAL   = 15000; // 15 detik saat tab di background
 
                             function playNotifBellSound() {
                                 try {
@@ -626,6 +630,12 @@ $setup_modules = unserialize($xin_com_system['setup_modules']);
                                     badge.style.display = "none";
                                 }
                                 prevNotifUnreadCount = 0;
+                            }
+
+                            function scheduleNextNotifPoll(customDelay) {
+                                clearTimeout(notifPollTimer);
+                                const delay = customDelay || (document.hidden ? NOTIF_IDLE_INTERVAL : NOTIF_ACTIVE_INTERVAL);
+                                notifPollTimer = setTimeout(getUnreadTickets, delay);
                             }
 
                             function markAllNotificationsAsRead(e) {
@@ -710,21 +720,27 @@ $setup_modules = unserialize($xin_com_system['setup_modules']);
                             function getUnreadTickets() {
                                 const badge = document.getElementById("unreadTickets");
                                 if (!badge) return;
+                                if (isFetchingNotifCount) return;
+                                isFetchingNotifCount = true;
 
-                                fetch("<?= site_url('erp/notifications/count-unread') ?>") // notifikasi unread count
-                                    .then(response => response.json())
+                                fetch("<?= site_url('erp/notifications/count-unread') ?>?_=" + Date.now())
+                                    .then(response => {
+                                        if (!response.ok) throw new Error('HTTP ' + response.status);
+                                        return response.json();
+                                    })
                                     .then(data => {
                                         const count = data.count ?? 0;
-                                        console.log('[NOTIF BELL] poll count=' + count + ' prev=' + prevNotifUnreadCount);
 
                                         if (prevNotifUnreadCount !== -1 && count > prevNotifUnreadCount) {
-                                            console.log('[NOTIF BELL] naik! main suara...');
                                             playNotifBellSound();
+                                            badge.classList.remove("badge-pulse");
+                                            void badge.offsetWidth;
+                                            badge.classList.add("badge-pulse");
                                         }
                                         prevNotifUnreadCount = count;
 
                                         if (count > 0) {
-                                            badge.innerText = count;
+                                            badge.innerText = count > 99 ? '99+' : count;
                                             badge.classList.remove("badge-primary");
                                             badge.classList.add("badge-danger");
                                             badge.style.display = "inline-block";
@@ -734,10 +750,12 @@ $setup_modules = unserialize($xin_com_system['setup_modules']);
                                         }
                                     })
                                     .catch(err => {
-                                        console.error("[NOTIFICATIONS] Fetch error:", err);
+                                        // Network error silently caught
+                                    })
+                                    .finally(() => {
+                                        isFetchingNotifCount = false;
+                                        scheduleNextNotifPoll();
                                     });
-
-                                setTimeout(getUnreadTickets, 60000);
                             }
 
                             function loadTicketDropdown() {
@@ -748,7 +766,7 @@ $setup_modules = unserialize($xin_com_system['setup_modules']);
 
                                 list.innerHTML = '<div class="px-3 py-2 text-muted small text-center"><i class="fas fa-spinner fa-spin mr-1"></i> Memuat notifikasi...</div>';
 
-                                fetch("<?= site_url('erp/notifications/fetch') ?>")
+                                fetch("<?= site_url('erp/notifications/fetch') ?>?_=" + Date.now())
                                     .then(r => {
                                         if (!r.ok) throw new Error('HTTP ' + r.status);
                                         return r.json();
@@ -796,7 +814,7 @@ $setup_modules = unserialize($xin_com_system['setup_modules']);
                                     });
                             }
 
-                            document.addEventListener("DOMContentLoaded", function() {
+                            function initNotifSystem() {
                                 const ticketDropdown = document.getElementById("ticketDropdown");
 
                                 if (ticketDropdown) {
@@ -805,11 +823,37 @@ $setup_modules = unserialize($xin_com_system['setup_modules']);
 
                                 if (window.jQuery) {
                                     $(document).on("show.bs.dropdown", ".dropdown:has(#ticketDropdown)", onOpenNotifications);
+
+                                    // Auto-refresh badge setelah request AJAX selesai di aplikasi (misal setelah aksi/submit)
+                                    $(document).ajaxComplete(function(event, xhr, settings) {
+                                        if (settings && settings.url && !settings.url.includes('erp/notifications/')) {
+                                            setTimeout(getUnreadTickets, 800);
+                                        }
+                                    });
                                 }
 
-                                // Start polling badge update
+                                // Auto-refresh seketika saat user kembali fokus / melihat tab HRIS tanpa perlu refresh
+                                document.addEventListener("visibilitychange", function() {
+                                    if (!document.hidden) {
+                                        getUnreadTickets();
+                                    }
+                                });
+                                window.addEventListener("focus", function() {
+                                    getUnreadTickets();
+                                });
+
+                                // Jalankan polling langsung
                                 getUnreadTickets();
-                            });
+                            }
+
+                            // Helper global agar bisa dipanggil langsung dari modul lain jika ada event baru
+                            window.refreshNotificationBadge = getUnreadTickets;
+
+                            if (document.readyState === "loading") {
+                                document.addEventListener("DOMContentLoaded", initNotifSystem);
+                            } else {
+                                initNotifSystem();
+                            }
                         </script>
                     </li>
                 <?php } ?>
@@ -1341,6 +1385,26 @@ $setup_modules = unserialize($xin_com_system['setup_modules']);
         min-width: 16px;
         text-align: center;
         border-radius: 10px;
+        transition: transform 0.2s ease, background-color 0.2s ease;
+    }
+
+    .unread-badge.badge-pulse {
+        animation: notifBadgePulse 1.2s ease-in-out infinite;
+    }
+
+    @keyframes notifBadgePulse {
+        0% {
+            transform: scale(1);
+            box-shadow: 0 0 0 0 rgba(239, 68, 68, 0.7);
+        }
+        50% {
+            transform: scale(1.18);
+            box-shadow: 0 0 0 6px rgba(239, 68, 68, 0);
+        }
+        100% {
+            transform: scale(1);
+            box-shadow: 0 0 0 0 rgba(239, 68, 68, 0);
+        }
     }
 
     .dropdown-menu-notifications .list-group-item {

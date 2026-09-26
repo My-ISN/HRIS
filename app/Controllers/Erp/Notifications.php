@@ -66,7 +66,10 @@ class Notifications extends BaseController
         }
         unset($item);
 
-        return $this->response->setJSON($items);
+        return $this->response
+            ->setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, max-age=0')
+            ->setHeader('Pragma', 'no-cache')
+            ->setJSON($items);
     }
 
     // ── Tandai SATU notifikasi terbaca (dipanggil pas notifikasi itu diklik) ──
@@ -336,7 +339,10 @@ class Notifications extends BaseController
             $hash = 'smart_'.md5($item['type'].$item['date'].$item['message']);
             if (!isset($read_lookup[$hash])) $unread++;
         }
-        return $this->response->setJSON(['count'=>min($unread,99)]);
+        return $this->response
+            ->setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, max-age=0')
+            ->setHeader('Pragma', 'no-cache')
+            ->setJSON(['count'=>min($unread,99)]);
     }
 
     // ── Mark semua terbaca ──
