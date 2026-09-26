@@ -3569,14 +3569,47 @@
                 }
             }
 
-            if ($isPerusahaan) {
-                $jumlahDeposit = 0;
-            } elseif (isset($post['jumlah_deposit']) && $post['jumlah_deposit'] !== '') {
-                $jumlahDeposit = (int)$post['jumlah_deposit'];
-            } elseif ($hasDepositInJaminan) {
-                $jumlahDeposit = 700000;
+            // Deteksi opsi potong deposit dari rental sewa berjalan
+            $oldRentalId = (int)($post['rental_id'] ?? 0);
+            $oldRental = $oldRentalId > 0 ? $rentalModel->find($oldRentalId) : null;
+            $oldDeposit = $oldRental ? (int)($oldRental['jumlah_deposit'] ?? 0) : 0;
+            $isPotongDeposit = !empty($post['potong_deposit']) && $oldDeposit > 0;
+
+            if ($isPotongDeposit) {
+                $cutDeposit       = min($oldDeposit, $totalPrice);
+                $sisaDeposit      = max(0, $oldDeposit - $cutDeposit);
+                $sisaTagihan      = max(0, $totalPrice - $cutDeposit);
+                $jumlahDeposit    = $sisaDeposit; // Deposit yang dialihkan ke rental baru
+                
+                if ($sisaTagihan <= 0) {
+                    $statusPembayaran = 'sudah';
+                    $jumlahDibayar    = $totalPrice;
+                    $metodePembayaran = 'Potong Deposit';
+                    $invoiceStatus    = 1; // Lunas
+                } else {
+                    $statusPembayaran = ($cutDeposit > 0) ? 'sebagian' : 'belum';
+                    $jumlahDibayar    = $cutDeposit;
+                    $metodePembayaran = 'Potong Sebagian Deposit';
+                    $invoiceStatus    = 0;
+                }
+                
+                $potongNote = "[POTONG DEPOSIT] Biaya perpanjangan dipotong dari deposit Rp " . number_format($cutDeposit, 0, ',', '.') . " (Deposit asal: Rp " . number_format($oldDeposit, 0, ',', '.') . ", Sisa deposit dialihkan: Rp " . number_format($sisaDeposit, 0, ',', '.') . ").";
+                $notes = trim($potongNote . "\n" . ($post['notes'] ?? ''));
             } else {
-                $jumlahDeposit = 0;
+                if ($isPerusahaan) {
+                    $jumlahDeposit = 0;
+                } elseif (isset($post['jumlah_deposit']) && $post['jumlah_deposit'] !== '') {
+                    $jumlahDeposit = (int)$post['jumlah_deposit'];
+                } elseif ($hasDepositInJaminan) {
+                    $jumlahDeposit = 700000;
+                } else {
+                    $jumlahDeposit = 0;
+                }
+                $statusPembayaran = 'belum';
+                $jumlahDibayar    = 0;
+                $metodePembayaran = '';
+                $invoiceStatus    = 0;
+                $notes            = $post['notes'] ?? '';
             }
 
             $rentalData = [
@@ -3584,7 +3617,7 @@
                 'invoice_number'     => $invoiceNumber,
                 'invoice_date'       => $invoiceDate,
                 'invoice_due_date'   => $invoiceDueDate,
-                'notes'              => $post['notes'] ?? '',
+                'notes'              => $notes,
                 'whatsapp'           => $post['whatsapp'],
                 'jenis_sewa'         => $post['jenis_sewa'],
                 'nama_pribadi'       => $post['nama_pribadi'] ?? '',
@@ -3604,18 +3637,25 @@
                 'lama_sewa'          => $extendDays,
                 'harga_harian'       => $hargaPerHari,
                 'status'             => 'new',
-                'status_pembayaran'  => 'belum',
+                'status_pembayaran'  => $statusPembayaran,
+                'jumlah_dibayar'     => $jumlahDibayar,
+                'metode_pembayaran'  => $metodePembayaran,
                 'jaminan_tambahan'   => json_encode($jaminan),
-                // Perpanjangan sewa: default deposit Rp 0, bisa opsional deposit jika dipilih/diisi
                 'jumlah_deposit'     => $jumlahDeposit,
+                'nama_bank'          => $oldRental['nama_bank'] ?? '',
+                'nomor_rekening'     => $oldRental['nomor_rekening'] ?? '',
+                'nama_rekening'      => $oldRental['nama_rekening'] ?? '',
                 'company_id'         => $usession['sup_user_id'],
             ];
 
             $newRentalId = $rentalModel->insert($rentalData, true);
             if ($newRentalId) {
-                // Pastikan kolom jumlah_deposit tidak ter-reset ke default MySQL
+                // Pastikan kolom tersimpan konsisten
                 $db->table('ci_rentals')->where('rental_id', $newRentalId)->update([
-                    'jumlah_deposit' => $jumlahDeposit,
+                    'jumlah_deposit'    => $jumlahDeposit,
+                    'status_pembayaran' => $statusPembayaran,
+                    'jumlah_dibayar'    => $jumlahDibayar,
+                    'metode_pembayaran' => $metodePembayaran,
                 ]);
             }
 
@@ -3645,12 +3685,58 @@
                     'sub_total_amount' => $subtotalPrice,
                     'discount_amount'  => $discountAmount,
                     'discount_name'    => $kodeDiskon,
-                    'status'           => 0,
+                    'status'           => $invoiceStatus,
+                    'payment_method'   => 0,
                     'created_at'       => date('Y-m-d H:i:s'),
                 ]);
             }
 
-            return redirect()->to(site_url('erp/rentals-list'))->with('success', 'Perpanjangan sewa berhasil dibuat.');
+            if ($isPotongDeposit && $oldRentalId > 0 && $newRentalId) {
+                // Tandai deposit di rental lama dialihkan/sudah selesai agar tidak ada double-refund
+                $oldNoteAppend = "\n[DEPOSIT DIALIHKAN KE EXTEND {$invoiceNumber}] Saldo deposit Rp " . number_format($oldDeposit, 0, ',', '.') . " dialihkan untuk perpanjangan sewa: dipotong Rp " . number_format($cutDeposit, 0, ',', '.') . ", sisa deposit dialihkan ke perpanjangan baru Rp " . number_format($sisaDeposit, 0, ',', '.') . " pada " . date('d/m/Y H:i') . ".";
+                $db->table('ci_rentals')->where('rental_id', $oldRentalId)->update([
+                    'status_deposit' => 'sudah',
+                    'jumlah_deposit' => 0,
+                    'notes'          => trim(($oldRental['notes'] ?? '') . $oldNoteAppend),
+                ]);
+
+                // Log aktivitas
+                try {
+                    $db->table('ci_user_activity_logs')->insert([
+                        'user_id'     => $usession['sup_user_id'] ?? 0,
+                        'action'      => 'POTONG_DEPOSIT_EXTEND',
+                        'table_name'  => 'ci_rentals',
+                        'record_id'   => $newRentalId,
+                        'description' => "Perpanjangan sewa #{$newRentalId} dipotong dari saldo deposit rental #{$oldRentalId} sebesar Rp " . number_format($cutDeposit, 0, ',', '.') . ". Sisa deposit dialihkan: Rp " . number_format($sisaDeposit, 0, ',', '.'),
+                        'created_at'  => date('Y-m-d H:i:s'),
+                    ]);
+                } catch (\Throwable $e) {}
+
+                // Siapkan data pesan WhatsApp konfirmasi client
+                $clientName = ($oldRental['jenis_sewa'] === 'pribadi') ? ($oldRental['nama_pribadi'] ?? '') : ($oldRental['nama_perusahaan'] ?? '');
+                $tagihanNote = $sisaTagihan <= 0 ? "Rp 0 (Lunas dari Deposit)" : "Rp " . number_format($sisaTagihan, 0, ',', '.') . " (Mohon segera ditransfer)";
+                $waMsg = "Halo Kak {$clientName},\n\nPerpanjangan sewa laptop ({$kode_laptop}) selama {$extendDays} hari telah berhasil diproses.\n\n*Rincian Pemotongan Deposit:*\n• Saldo Deposit Semula: Rp " . number_format($oldDeposit, 0, ',', '.') . "\n• Biaya Perpanjangan (" . $extendDays . " Hari): Rp " . number_format($totalPrice, 0, ',', '.') . "\n• Dipotong dari Deposit: Rp " . number_format($cutDeposit, 0, ',', '.') . "\n• Sisa Saldo Deposit Anda: Rp " . number_format($sisaDeposit, 0, ',', '.') . "\n• Sisa Tagihan yang Perlu Dibayar: {$tagihanNote}\n\nSisa deposit jaminan Anda sebesar Rp " . number_format($sisaDeposit, 0, ',', '.') . " tetap tersimpan aman dan akan dikembalikan saat unit dikembalikan sesuai ketentuan sewa.\n\nTerima kasih!";
+
+                $cleanWa = preg_replace('/[^0-9]/', '', (string)$post['whatsapp']);
+                if (substr($cleanWa, 0, 1) === '0') {
+                    $cleanWa = '62' . substr($cleanWa, 1);
+                }
+
+                $session->setFlashdata('deposit_cut_info', [
+                    'client_name'   => $clientName,
+                    'old_deposit'   => $oldDeposit,
+                    'cut_amount'    => $cutDeposit,
+                    'sisa_deposit'  => $sisaDeposit,
+                    'sisa_tagihan'  => $sisaTagihan,
+                    'clean_wa'      => $cleanWa,
+                    'wa_msg'        => $waMsg,
+                ]);
+
+                return redirect()->to(site_url('erp/rentals/detail/' . $newRentalId))->with('success', 'Perpanjangan sewa berhasil dibuat dengan pemotongan saldo deposit.');
+            }
+
+            $targetDetailId = $newRentalId ?: $oldRentalId;
+            return redirect()->to(site_url('erp/rentals/detail/' . $targetDetailId))->with('success', 'Perpanjangan sewa berhasil dibuat.');
         }
 
         public function rental_list()

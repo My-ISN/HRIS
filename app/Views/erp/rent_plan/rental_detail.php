@@ -897,6 +897,40 @@ $user_info = $UsersModel->where('user_id', $usession['sup_user_id'])->first();
             </ul>
         </div>
 
+        <!-- Flash Alert Potong Deposit Success -->
+        <?php $depInfo = session()->getFlashdata('deposit_cut_info'); ?>
+        <?php if (!empty($depInfo)): ?>
+        <div class="alert alert-success alert-dismissible fade show shadow-sm mb-3" style="border-left: 5px solid #10b981; background: #ecfdf5; color: #065f46; border-radius: 10px;" role="alert">
+            <div class="d-flex align-items-start justify-content-between flex-wrap" style="gap: 12px;">
+                <div>
+                    <h5 class="alert-heading font-weight-bold mb-1" style="color: #065f46; font-size: 15px;">
+                        <i class="feather icon-check-circle mr-1"></i> Perpanjangan Berhasil Diproses dengan Pemotongan Deposit!
+                    </h5>
+                    <p class="mb-2" style="font-size: 13px;">
+                        Biaya perpanjangan sewa telah berhasil dipotong dari saldo deposit. Beritahukan rincian saldo kepada client via WhatsApp:
+                    </p>
+                    <div class="p-2.5 rounded mb-2" style="background: rgba(255,255,255,0.85); border: 1px dashed #6ee7b7; font-size: 12.5px; display: flex; flex-wrap: wrap; gap: 15px;">
+                        <span>Deposit Semula: <strong>Rp <?= number_format($depInfo['old_deposit'], 0, ',', '.') ?></strong></span>
+                        <span>Dipotong: <strong class="text-danger">Rp <?= number_format($depInfo['cut_amount'], 0, ',', '.') ?></strong></span>
+                        <span>Sisa Saldo Deposit: <strong class="text-success">Rp <?= number_format($depInfo['sisa_deposit'], 0, ',', '.') ?></strong></span>
+                        <span>Sisa Tagihan: <strong class="text-primary"><?= $depInfo['sisa_tagihan'] <= 0 ? 'Rp 0 (Lunas)' : 'Rp ' . number_format($depInfo['sisa_tagihan'], 0, ',', '.') ?></strong></span>
+                    </div>
+                </div>
+                <div class="d-flex align-items-center mt-2 mt-md-0" style="gap: 8px;">
+                    <a href="https://wa.me/<?= $depInfo['clean_wa'] ?>?text=<?= rawurlencode($depInfo['wa_msg']) ?>" target="_blank" class="btn btn-success font-weight-bold shadow-sm" style="font-size: 12.5px; border-radius: 7px; padding: 6px 14px;">
+                        <i class="fab fa-whatsapp mr-1"></i> Kirim WA ke Client
+                    </a>
+                    <button type="button" class="btn btn-outline-secondary" onclick="navigator.clipboard.writeText(`<?= addslashes($depInfo['wa_msg']) ?>`).then(() => toastr.success('Pesan WhatsApp berhasil disalin!'));" style="font-size: 12.5px; border-radius: 7px; padding: 6px 12px;">
+                        <i class="feather icon-copy mr-1"></i> Salin Pesan
+                    </button>
+                </div>
+            </div>
+            <button type="button" class="close" data-dismiss="alert" aria-label="Close" style="color: #065f46;">
+                <span aria-hidden="true">&times;</span>
+            </button>
+        </div>
+        <?php endif; ?>
+
         <!-- Deposit Return Panel -->
         <?php
             $namaBank   = $rental['nama_bank']      ?? '';
@@ -1358,6 +1392,9 @@ $user_info = $UsersModel->where('user_id', $usession['sup_user_id'])->first();
                                                     <span class="ov-label">Uang Deposit (Jaminan)</span>
                                                     <span class="ov-value text-success font-weight-bold">
                                                         Rp <?= number_format((int)$rental['jumlah_deposit'], 0, ',', '.') ?>
+                                                        <?php if (($rental['metode_pembayaran'] ?? '') === 'Potong Deposit' || strpos(($rental['notes'] ?? ''), '[POTONG DEPOSIT]') !== false): ?>
+                                                            <span class="badge badge-light-info ml-1 font-weight-bold" style="font-size: 10px; vertical-align: middle;">Sisa Setelah Perpanjangan</span>
+                                                        <?php endif; ?>
                                                         <small class="text-muted d-block font-weight-normal" style="font-size: 11px;">(Dikembalikan saat masa sewa selesai)</small>
                                                     </span>
                                                 </div>
@@ -3093,13 +3130,112 @@ $user_info = $UsersModel->where('user_id', $usession['sup_user_id'])->first();
                                     html += '<div class="mt-1 mb-2">' + discountWarn + '</div>';
                                 }
 
-                                html += '<div class="d-flex align-items-baseline justify-content-between pt-2 mt-2" style="border-top:1px dashed #cbd5e1;">' +
-                                        '<span class="font-weight-bold text-dark" style="font-size:13.5px;">Total Biaya Perpanjangan:</span>' +
-                                        '<span style="font-size:20px;font-weight:800;color:#10b981;">Rp ' + Math.round(finalTotal).toLocaleString('id-ID') + '</span>' +
-                                    '</div>' +
-                                    '</div>';
+                                var currentDeposit = <?= (int)($rental['jumlah_deposit'] ?? 0) ?>;
+                                var potongDepositEl = document.getElementById('potong_deposit');
+                                var potongChecked = potongDepositEl && potongDepositEl.checked;
+                                var potongDetails = document.getElementById('potong_deposit_details');
+
+                                var cutAmount = 0;
+                                var sisaDeposit = currentDeposit;
+                                var sisaTagihan = finalTotal;
+
+                                if (potongDetails) {
+                                    if (potongChecked) {
+                                        potongDetails.style.display = 'block';
+                                    } else {
+                                        potongDetails.style.display = 'none';
+                                    }
+                                }
+
+                                if (potongChecked && days > 0) {
+                                    cutAmount = Math.min(currentDeposit, finalTotal);
+                                    sisaDeposit = Math.max(0, currentDeposit - cutAmount);
+                                    sisaTagihan = Math.max(0, finalTotal - cutAmount);
+
+                                    var cutDisp = document.getElementById('deposit_cut_display');
+                                    var remDisp = document.getElementById('deposit_remaining_display');
+                                    var billDisp = document.getElementById('bill_remaining_display');
+                                    if (cutDisp) cutDisp.textContent = 'Rp ' + Math.round(cutAmount).toLocaleString('id-ID');
+                                    if (remDisp) remDisp.textContent = 'Rp ' + Math.round(sisaDeposit).toLocaleString('id-ID');
+                                    if (billDisp) billDisp.textContent = 'Rp ' + Math.round(sisaTagihan).toLocaleString('id-ID');
+
+                                    // Otomatis update input extend_jumlah_deposit
+                                    var depositInput = document.getElementById('extend_jumlah_deposit');
+                                    if (depositInput) {
+                                        depositInput.value = sisaDeposit;
+                                    }
+
+                                    // Update WA Message draft realtime
+                                    var clientName = '<?= esc($rental['jenis_sewa'] === 'pribadi' ? $rental['nama_pribadi'] : $rental['nama_perusahaan']) ?>';
+                                    var laptopCode = '<?= esc($rental['laptop_id'] ?? '-') ?>';
+                                    var waNumber = '<?= esc($rental['whatsapp'] ?? '') ?>';
+                                    var tagihanText = sisaTagihan <= 0 ? 'Rp 0 (Lunas dari Deposit)' : 'Rp ' + Math.round(sisaTagihan).toLocaleString('id-ID') + ' (Mohon segera ditransfer)';
+
+                                    var waMsg = "Halo Kak " + clientName + ",\n\n" +
+                                        "Perpanjangan sewa laptop (" + laptopCode + ") selama " + days + " hari telah kami proses.\n\n" +
+                                        "*Rincian Pemotongan Deposit:*\n" +
+                                        "• Saldo Deposit Semula: Rp " + currentDeposit.toLocaleString('id-ID') + "\n" +
+                                        "• Biaya Perpanjangan (" + days + " Hari): Rp " + Math.round(finalTotal).toLocaleString('id-ID') + "\n" +
+                                        "• Dipotong dari Deposit: Rp " + Math.round(cutAmount).toLocaleString('id-ID') + "\n" +
+                                        "• Sisa Saldo Deposit Anda: Rp " + Math.round(sisaDeposit).toLocaleString('id-ID') + "\n" +
+                                        "• Sisa Tagihan yang Perlu Dibayar: " + tagihanText + "\n\n" +
+                                        "Sisa deposit jaminan Anda sebesar Rp " + Math.round(sisaDeposit).toLocaleString('id-ID') + " tetap tersimpan aman dan akan dikembalikan saat unit dikembalikan sesuai ketentuan sewa.\n\n" +
+                                        "Terima kasih!";
+
+                                    var waTextarea = document.getElementById('extend_wa_text');
+                                    if (waTextarea) waTextarea.value = waMsg;
+
+                                    var cleanWa = waNumber.replace(/[^0-9]/g, '');
+                                    if (cleanWa.startsWith('0')) cleanWa = '62' + cleanWa.substring(1);
+                                    var btnWa = document.getElementById('btn_send_wa_live');
+                                    if (btnWa) {
+                                        btnWa.href = "https://wa.me/" + cleanWa + "?text=" + encodeURIComponent(waMsg);
+                                    }
+
+                                    html += '<div class="d-flex align-items-baseline justify-content-between pt-2 mt-2" style="border-top:1px dashed #cbd5e1;">' +
+                                            '<span class="font-weight-bold text-dark" style="font-size:13.5px;">Total Biaya Perpanjangan:</span>' +
+                                            '<span style="font-size:18px;font-weight:800;color:#10b981;">Rp ' + Math.round(finalTotal).toLocaleString('id-ID') + '</span>' +
+                                        '</div>' +
+                                        '<div class="d-flex align-items-baseline justify-content-between pt-1 mt-1" style="font-size:13px;color:#059669;">' +
+                                            '<span><i class="feather icon-scissors mr-1"></i> Dipotong dari Saldo Deposit:</span>' +
+                                            '<span class="font-weight-bold">- Rp ' + Math.round(cutAmount).toLocaleString('id-ID') + '</span>' +
+                                        '</div>' +
+                                        '<div class="d-flex align-items-baseline justify-content-between pt-2 mt-1" style="border-top:1px dashed #cbd5e1;">' +
+                                            '<span class="font-weight-bold text-dark" style="font-size:13.5px;">Sisa Tagihan yang Harus Dibayar:</span>' +
+                                            '<span style="font-size:18px;font-weight:800;color:' + (sisaTagihan <= 0 ? '#10b981' : '#dc2626') + ';">Rp ' + Math.round(sisaTagihan).toLocaleString('id-ID') + (sisaTagihan <= 0 ? ' <small class="badge badge-light-success font-weight-bold" style="font-size:11px;">Lunas dari Deposit</small>' : '') + '</span>' +
+                                        '</div>' +
+                                        '<div class="d-flex align-items-baseline justify-content-between pt-1 text-muted" style="font-size:12px;">' +
+                                            '<span>Sisa Saldo Deposit yang Tersimpan:</span>' +
+                                            '<span class="font-weight-bold text-success">Rp ' + Math.round(sisaDeposit).toLocaleString('id-ID') + '</span>' +
+                                        '</div>' +
+                                        '</div>';
+                                } else {
+                                    html += '<div class="d-flex align-items-baseline justify-content-between pt-2 mt-2" style="border-top:1px dashed #cbd5e1;">' +
+                                            '<span class="font-weight-bold text-dark" style="font-size:13.5px;">Total Biaya Perpanjangan:</span>' +
+                                            '<span style="font-size:20px;font-weight:800;color:#10b981;">Rp ' + Math.round(finalTotal).toLocaleString('id-ID') + '</span>' +
+                                        '</div>' +
+                                        '</div>';
+                                }
 
                                 prev.innerHTML = html;
+                            }
+
+                            function copyWaExtendText() {
+                                var ta = document.getElementById('extend_wa_text');
+                                if (!ta || !ta.value) return;
+                                navigator.clipboard.writeText(ta.value).then(function() {
+                                    if (typeof toastr !== 'undefined') {
+                                        toastr.success('Pesan WhatsApp berhasil disalin ke clipboard!');
+                                    } else {
+                                        alert('Pesan WhatsApp berhasil disalin!');
+                                    }
+                                }).catch(function() {
+                                    ta.select();
+                                    document.execCommand('copy');
+                                    if (typeof toastr !== 'undefined') {
+                                        toastr.success('Pesan WhatsApp disalin!');
+                                    }
+                                });
                             }
                         </script>
 
@@ -3273,6 +3409,72 @@ $user_info = $UsersModel->where('user_id', $usession['sup_user_id'])->first();
                                 </div>
                             </div>
 
+                            <!-- Card Potong Saldo Deposit (Khusus jika sewa berjalan memiliki saldo deposit) -->
+                            <?php $currentDeposit = (int)($rental['jumlah_deposit'] ?? 0); ?>
+                            <?php if ($currentDeposit > 0): ?>
+                            <div class="edit-section-card" style="border: 1.5px solid #10b981; background: #f0fdf4;">
+                                <div class="edit-section-header" style="background: rgba(16, 185, 129, 0.08); border-bottom: 1px solid #d1fae5;">
+                                    <h6 class="edit-section-title text-success font-weight-bold mb-0">
+                                        <i class="feather icon-scissors text-success mr-1"></i> Potong Saldo Deposit untuk Perpanjangan
+                                    </h6>
+                                    <span class="badge badge-success font-weight-bold" style="font-size: 11px;">
+                                        Saldo Deposit: Rp <?= number_format($currentDeposit, 0, ',', '.') ?>
+                                    </span>
+                                </div>
+                                <div class="edit-section-body py-3">
+                                    <div class="custom-control custom-switch mb-2">
+                                        <input type="checkbox" class="custom-control-input" id="potong_deposit" name="potong_deposit" value="1" onchange="updateExtendPrice()">
+                                        <label class="custom-control-label font-weight-bold text-dark" for="potong_deposit" style="cursor:pointer; font-size:13.5px;">
+                                            Potong Biaya Perpanjangan dari Saldo Deposit
+                                        </label>
+                                        <div class="text-muted small ml-1 mt-0.5">
+                                            Centang jika client ingin biaya perpanjangan dipotong langsung dari saldo deposit jaminan (Rp <?= number_format($currentDeposit, 0, ',', '.') ?>). Sisa saldo deposit akan otomatis dialihkan ke perpanjangan baru.
+                                        </div>
+                                    </div>
+
+                                    <div id="potong_deposit_details" style="display: none; margin-top: 14px;">
+                                        <!-- Real-time calculation strip -->
+                                        <div class="row align-items-center mb-3 p-3 rounded" style="background: #ffffff; border: 1px dashed #10b981; margin-left: 0; margin-right: 0;">
+                                            <div class="col-md-3 col-6 mb-2 mb-md-0 border-right">
+                                                <span class="text-muted small d-block" style="font-size: 11px; text-transform: uppercase; font-weight: 600;">Deposit Semula</span>
+                                                <strong class="text-dark" style="font-size: 14px;">Rp <?= number_format($currentDeposit, 0, ',', '.') ?></strong>
+                                            </div>
+                                            <div class="col-md-3 col-6 mb-2 mb-md-0 border-right">
+                                                <span class="text-muted small d-block" style="font-size: 11px; text-transform: uppercase; font-weight: 600;">Dipotong</span>
+                                                <strong class="text-danger" style="font-size: 14px;" id="deposit_cut_display">Rp 0</strong>
+                                            </div>
+                                            <div class="col-md-3 col-6 mb-2 mb-md-0 border-right">
+                                                <span class="text-muted small d-block" style="font-size: 11px; text-transform: uppercase; font-weight: 600;">Sisa Saldo Deposit</span>
+                                                <strong class="text-success" style="font-size: 15px;" id="deposit_remaining_display">Rp <?= number_format($currentDeposit, 0, ',', '.') ?></strong>
+                                            </div>
+                                            <div class="col-md-3 col-6">
+                                                <span class="text-muted small d-block" style="font-size: 11px; text-transform: uppercase; font-weight: 600;">Sisa Tagihan Client</span>
+                                                <strong class="text-primary" style="font-size: 15px;" id="bill_remaining_display">Rp 0</strong>
+                                            </div>
+                                        </div>
+
+                                        <!-- WhatsApp preview & Action to notify client -->
+                                        <div class="p-3 rounded" style="background: #f8fafc; border: 1px solid #cbd5e1;">
+                                            <div class="d-flex align-items-center justify-content-between mb-2 flex-wrap" style="gap: 8px;">
+                                                <span class="font-weight-bold text-dark" style="font-size: 12.5px;">
+                                                    <i class="fab fa-whatsapp text-success mr-1"></i> Preview Pesan Konfirmasi ke Client
+                                                </span>
+                                                <div class="d-flex align-items-center" style="gap: 6px;">
+                                                    <button type="button" class="btn btn-sm btn-outline-secondary" onclick="copyWaExtendText()" style="font-size: 11.5px;">
+                                                        <i class="feather icon-copy mr-1"></i> Salin Pesan
+                                                    </button>
+                                                    <a href="javascript:void(0)" id="btn_send_wa_live" target="_blank" class="btn btn-sm btn-success" style="font-size: 11.5px;">
+                                                        <i class="fab fa-whatsapp mr-1"></i> Buka WhatsApp
+                                                    </a>
+                                                </div>
+                                            </div>
+                                            <textarea id="extend_wa_text" class="form-control bg-white" rows="6" readonly style="font-size: 12px; font-family: monospace; color: #1e293b; line-height: 1.5;"></textarea>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                            <?php endif; ?>
+
                             <!-- Card 3: Jaminan & Catatan Tambahan -->
                             <div class="edit-section-card">
                                 <div class="edit-section-header">
@@ -3416,6 +3618,9 @@ $user_info = $UsersModel->where('user_id', $usession['sup_user_id'])->first();
 
                                       if (isExtend) {
                                           $jaminanSelect.off('change.depSync').on('change.depSync', function() {
+                                              if ($('#potong_deposit').is(':checked')) {
+                                                  return; // Jangan override jika potong deposit aktif
+                                              }
                                               let vals = $(this).val() || [];
                                               let hasDep = false;
                                               vals.forEach(function(v) {
