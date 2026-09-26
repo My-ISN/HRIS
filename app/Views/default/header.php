@@ -707,14 +707,21 @@ $setup_modules = unserialize($xin_com_system['setup_modules']);
                                 if (now - lastNotifOpenTime < 600) return; // Debounce
                                 lastNotifOpenTime = now;
 
-                                // 1. Langsung sembunyikan badge seketika saat dropdown diklik / dibuka
-                                resetNotifBadgeToZero();
-
-                                // 2. Muat item dropdown
+                                // Muat item dropdown (badge tetap dipertahankan sampai user klik Baca Semua atau klik item)
                                 loadTicketDropdown();
+                            }
 
-                                // 3. Simpan status sudah dibaca di server database
-                                markNotificationsRead();
+                            function markSingleNotif(hash, url) {
+                                if (hash) {
+                                    if (navigator.sendBeacon) {
+                                        navigator.sendBeacon("<?= site_url('erp/notifications/mark_single_read') ?>?hash=" + encodeURIComponent(hash));
+                                    } else {
+                                        fetch("<?= site_url('erp/notifications/mark_single_read') ?>?hash=" + encodeURIComponent(hash));
+                                    }
+                                }
+                                if (url && url !== '#') {
+                                    window.location.href = url;
+                                }
                             }
 
                             function getUnreadTickets() {
@@ -786,6 +793,11 @@ $setup_modules = unserialize($xin_com_system['setup_modules']);
                                             div.href = n.url || '#';
                                             div.className = 'list-group-item list-group-item-action px-3 py-2';
                                             div.style.cssText = 'border-left:3px solid var(--' + color + ');' + (isUnread ? 'background:rgba(99,102,241,0.05);' : '');
+                                            div.onclick = function(e) {
+                                                if (isUnread && n.hash) {
+                                                    markSingleNotif(n.hash, null);
+                                                }
+                                            };
                                             div.innerHTML = `
                                                 <div class="d-flex align-items-start">
                                                     <span style="font-size:18px;width:26px;flex-shrink:0;position:relative;">
