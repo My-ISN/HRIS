@@ -20,15 +20,12 @@ if ($actualSubTotal < 0) {
 // Resolving images for PDF using FCPATH
 if ($_is_pdf) {
     try {
-        $SystemModel = new \App\Models\SystemModel();
-        $sys_row = $SystemModel->where('setting_id', 1)->first();
-        $_logo_file = ($sys_row && !empty($sys_row['other_logo'])) 
-            ? 'uploads/logo/other/' . $sys_row['other_logo'] 
-            : 'uploads/logo/favicon/isn_logo.png';
-        
-        $_logo = FCPATH . $_logo_file;
+        // Selalu pakai logo yang sama dengan tampilan web (isn_logo.png, merah-oranye-kuning).
+        // Sebelumnya PDF mengecek $sys_row['other_logo'] dulu — logo itu ternyata beda (logo biru lama),
+        // sehingga PDF & web menampilkan logo berbeda. Disamakan supaya konsisten.
+        $_logo = FCPATH . 'uploads/logo/favicon/isn_logo.png';
         $_ttd  = FCPATH . 'uploads/signatures/ridwan_ttd.png';
-        
+
         // Cek file eksistensi untuk menghindari error mPDF
         if (!file_exists($_logo)) { $_logo = ''; }
         if (!file_exists($_ttd)) { $_ttd = ''; }
@@ -58,14 +55,16 @@ body {
 }
 
 .toolbar { max-width:850px; margin:0 auto; padding:12px 0; display:flex; gap:8px; }
-.toolbar button { padding:7px 20px; border-radius:6px; font-size:12px; cursor:pointer; border:1px solid #999; background:#fff; }
+.toolbar button, .toolbar a { padding:7px 20px; border-radius:6px; font-size:12px; cursor:pointer; border:1px solid #999; background:#fff; text-decoration:none; display:inline-block; }
 .toolbar .primary { background:#1e3a5f; color:#fff; border-color:#1e3a5f; }
 
 .inv { 
     max-width:850px; 
     margin:<?= $_is_pdf ? '0' : '0 auto 40px' ?>; 
     background:#fff; 
-    box-shadow:<?= $_is_pdf ? 'none' : '0 2px 16px rgba(0,0,0,.10)' ?>; 
+    box-shadow:<?= $_is_pdf ? 'none' : '0 4px 24px rgba(30,58,95,.12)' ?>; 
+    border-radius:<?= $_is_pdf ? '0' : '10px' ?>;
+    overflow:hidden;
 }
 
 /* Header mPDF specific */
@@ -77,12 +76,24 @@ body {
     footer: html_MyFooter;
 }
 
+/* ── BRAND STRIPE (mengikuti kop surat resmi: merah → oranye → kuning) ── */
+.brand-stripe-top {
+    height:7px;
+    background: linear-gradient(90deg, #c81e2c 0%, #e8641f 45%, #f3a02c 75%, #f7c948 100%);
+}
+.brand-stripe-bottom {
+    height:9px;
+    background: linear-gradient(90deg, #f7c948 0%, #f3a02c 25%, #e8641f 55%, #c81e2c 100%);
+}
+
 /* ── HEADER ── */
-.inv-head { background:#fff; border-bottom:4px solid #1e3a5f; padding:20px 30px; }
-.inv-head .brand img { height:50px; }
-.inv-head .brand .tagline { font-size:11px; color:#1e3a5f; margin-top:4px; font-weight:700; text-transform:uppercase; letter-spacing:0.5px; }
+.inv-head { background:#fff; border-bottom:1px solid #e2e8f0; padding:22px 30px 18px; }
+.inv-head .brand img { height:46px; }
+.inv-head .brand .company-name { font-size:15px; color:#1e3a5f; margin-top:8px; font-weight:800; letter-spacing:0.3px; }
+.inv-head .brand .tagline { font-size:10px; color:#e8641f; font-weight:700; font-style:italic; text-transform:uppercase; letter-spacing:0.8px; margin-bottom:1px; }
+.inv-head .brand .addr { font-size:9.5px; color:#64748b; margin-top:5px; line-height:1.5; }
 .inv-head .inv-id { text-align:right; }
-.inv-head .inv-id h1 { font-size:24px; font-weight:800; letter-spacing:2px; color:#1e3a5f; margin:0; }
+.inv-head .inv-id h1 { font-size:26px; font-weight:800; letter-spacing:3px; color:#1e3a5f; margin:0; }
 .inv-head .inv-id span { font-size:11px; color:#64748b; font-weight:700; }
 
 /* ── STATUS STRIPE ── */
@@ -97,14 +108,15 @@ body {
 
 /* Info grid / tables */
 .info-table { width:100%; border-collapse:collapse; margin-bottom:20px; }
-.info-box { border:1px solid #e2e8f0; border-radius:6px; padding:12px 15px; background:#fcfcfc; }
+.info-box { border:1px solid #e2e8f0; border-top:3px solid #1e3a5f; border-radius:6px; padding:12px 15px; background:#fcfcfc; }
+.info-box.to { border-top-color:#e8641f; }
 .info-box .lbl { font-size:9px; font-weight:700; text-transform:uppercase; color:#64748b; margin-bottom:5px; }
 .info-box p { font-size:12px; color:#334155; }
 .info-box strong { color:#0f172a; font-size:13px; display:block; margin-bottom:2px; }
 
 /* Date row */
 .date-table { width:100%; border-collapse:collapse; margin-bottom:20px; }
-.date-box { border-left:4px solid #1e3a5f; padding:5px 0 5px 15px; }
+.date-box { border-left:4px solid #1e3a5f; padding:4px 0 4px 20px; }
 .date-box .lbl { font-size:9px; color:#64748b; text-transform:uppercase; font-weight:700; margin-bottom:2px; }
 .date-box .val { font-size:12px; font-weight:700; color:#1e3a5f; }
 
@@ -150,32 +162,34 @@ body {
 
 <?php if (!$_is_pdf): ?>
 <div class="toolbar d-print-none">
-    <button class="primary" onclick="window.print()">🖨️ Print / Save PDF</button>
+    <a class="primary" href="<?= site_url('erp/rentals/download-invoice/' . ($rental['rental_id'] ?? '')) ?>">⬇️ Download Invoice (PDF)</a>
+    <button onclick="window.print()">🖨️ Print</button>
     <button onclick="window.close()">✕ Tutup</button>
 </div>
 <?php endif; ?>
 
 <div class="inv">
 
+    <!-- Garis brand (mengikuti kop surat resmi) -->
+    <div class="brand-stripe-top"></div>
+
     <!-- Header -->
     <div class="inv-head">
         <table style="width:100%; border-collapse:collapse;">
             <tr>
                 <td style="width:65%; vertical-align:middle;">
-                    <div class="brand">
-                        <?php if (!empty($_logo)): ?>
-                        <img src="<?= $_logo ?>" height="40" alt="Logo">
-                        <?php else: ?>
-                        <img src="https://via.placeholder.com/150x50?text=ISN+LOGO" height="40">
-                        <?php endif; ?>
-                        <div class="tagline">PT. ISKOM SARANA NUSANTARA</div>
-                    </div>
+                    <?php if (!empty($_logo)): ?>
+                    <img src="<?= $_logo ?>" height="46" alt="Logo">
+                    <?php else: ?>
+                    <img src="https://via.placeholder.com/150x50?text=ISN+LOGO" height="46">
+                    <?php endif; ?>
+                    <div style="font-size:10px; color:#e8641f; font-weight:700; font-style:italic; text-transform:uppercase; letter-spacing:0.8px; margin:6px 0 1px;">Growing the Future</div>
+                    <div style="font-size:15px; color:#1e3a5f; font-weight:800; letter-spacing:0.3px;">PT. ISKOM SARANA NUSANTARA</div>
+                    <div style="font-size:9.5px; color:#64748b; margin-top:5px; line-height:1.5;">Jl. Bukti No. 29 B, RT/RW. 11/01, Kp. Makasar, Jakarta Timur, 13570<br>0812-1084-6420 &nbsp;|&nbsp; www.istanakomputer.com</div>
                 </td>
                 <td style="width:35%; text-align:right; vertical-align:middle;">
-                    <div class="inv-id">
-                        <h1>INVOICE</h1>
-                        <span>#<?= esc($rental['invoice_number']) ?></span>
-                    </div>
+                    <h1 style="font-size:26px; font-weight:800; letter-spacing:3px; color:#1e3a5f; margin:0;">INVOICE</h1>
+                    <span style="font-size:11px; color:#64748b; font-weight:700;">#<?= esc($rental['invoice_number']) ?></span>
                 </td>
             </tr>
         </table>
@@ -192,21 +206,25 @@ body {
         <table class="info-table" style="width:100%;">
             <tr>
                 <td style="width:49%; padding-right:1%; vertical-align:top;">
-                    <div class="info-box">
-                        <div class="lbl">Dari</div>
-                        <strong>PT. ISKOM SARANA NUSANTARA</strong>
-                        <p>Jl. Bukti No 29 B, Rt 11, Rw 01, Kp. Makasar, Jakarta Timur<br>iskomsarananusantara@gmail.com<br>WA: 081210846420</p>
-                    </div>
+                    <table style="width:100%; border-collapse:collapse; background:#fcfcfc;"><tr><td style="border:1px solid #e2e8f0; border-top:3px solid #1e3a5f; padding:12px 15px;">
+                        <div style="font-size:9px; font-weight:700; text-transform:uppercase; color:#64748b; margin-bottom:5px;">Dari</div>
+                        <strong style="color:#0f172a; font-size:13px; display:block; margin-bottom:2px;">PT. ISKOM SARANA NUSANTARA</strong>
+                        <p style="font-size:12px; color:#334155;">Jl. Bukti No. 29 B, RT/RW. 11/01, Kp. Makasar, Jakarta Timur, 13570<br>iskomsarananusantara@gmail.com &nbsp;|&nbsp; www.istanakomputer.com<br>WA/Telp: 0812-1084-6420</p>
+                    </td></tr></table>
                 </td>
                 <td style="width:50%; vertical-align:top;">
-                    <div class="info-box">
-                        <div class="lbl">Tagihan Kepada</div>
-                        <strong><?= esc($_namaCustomer) ?></strong>
-                        <p>
+                    <table style="width:100%; border-collapse:collapse; background:#fcfcfc;"><tr><td style="border:1px solid #e2e8f0; border-top:3px solid #e8641f; padding:12px 15px;">
+                        <div style="font-size:9px; font-weight:700; text-transform:uppercase; color:#64748b; margin-bottom:5px;">Tagihan Kepada</div>
+                        <?php if ($rental['jenis_sewa'] === 'perusahaan'): ?>
+                        <strong style="color:#0f172a; font-size:13px; display:block; margin-bottom:2px;"><?= esc($rental['nama_pribadi'] ?? '-') ?> <span style="font-weight:400; color:#475569;">dari (<?= esc($rental['nama_perusahaan'] ?? '-') ?>)</span></strong>
+                        <?php else: ?>
+                        <strong style="color:#0f172a; font-size:13px; display:block; margin-bottom:2px;"><?= esc($_namaCustomer) ?></strong>
+                        <?php endif; ?>
+                        <p style="font-size:12px; color:#334155;">
                             <?php if (!empty($rental['whatsapp'])): ?>WA: <?= esc($rental['whatsapp']) ?><br><?php endif; ?>
                             <?= esc($rental['provinsi_current'] ?? '') ?><?= !empty($rental['kabupaten_current']) ? ', '.esc($rental['kabupaten_current']) : '' ?>
                         </p>
-                    </div>
+                    </td></tr></table>
                 </td>
             </tr>
         </table>
@@ -215,21 +233,21 @@ body {
         <table class="date-table" style="width:100%;">
             <tr>
                 <td style="width:33%; vertical-align:top;">
-                    <div class="date-box">
-                        <div class="lbl">Tanggal Invoice</div>
-                        <div class="val"><?= !empty($rental['invoice_date']) ? date('d M Y', strtotime($rental['invoice_date'])) : '-' ?></div>
+                    <div style="border-left:4px solid #1e3a5f; padding:4px 0 4px 20px;">
+                        <div style="font-size:9px; color:#64748b; text-transform:uppercase; font-weight:700; margin-bottom:2px;">Tanggal Invoice</div>
+                        <div style="font-size:12px; font-weight:700; color:#1e3a5f;"><?= !empty($rental['invoice_date']) ? date('d M Y', strtotime($rental['invoice_date'])) : '-' ?></div>
                     </div>
                 </td>
                 <td style="width:33%; vertical-align:top;">
-                    <div class="date-box">
-                        <div class="lbl">Jatuh Tempo</div>
-                        <div class="val"><?= !empty($rental['invoice_due_date']) ? date('d M Y', strtotime($rental['invoice_due_date'])) : '-' ?></div>
+                    <div style="border-left:4px solid #1e3a5f; padding:4px 0 4px 20px;">
+                        <div style="font-size:9px; color:#64748b; text-transform:uppercase; font-weight:700; margin-bottom:2px;">Jatuh Tempo</div>
+                        <div style="font-size:12px; font-weight:700; color:#1e3a5f;"><?= !empty($rental['invoice_due_date']) ? date('d M Y', strtotime($rental['invoice_due_date'])) : '-' ?></div>
                     </div>
                 </td>
                 <td style="width:34%; vertical-align:top;">
-                    <div class="date-box" style="border-left-color:<?= $_isPaid ? '#16a34a' : '#b45309' ?>">
-                        <div class="lbl">Durasi Sewa</div>
-                        <div class="val" style="color:<?= $_isPaid ? '#16a34a' : '#b45309' ?>"><?= $totalHari ?> Hari</div>
+                    <div style="border-left:4px solid <?= $_isPaid ? '#16a34a' : '#b45309' ?>; padding:4px 0 4px 20px;">
+                        <div style="font-size:9px; color:#64748b; text-transform:uppercase; font-weight:700; margin-bottom:2px;">Durasi Sewa</div>
+                        <div style="font-size:12px; font-weight:700; color:<?= $_isPaid ? '#16a34a' : '#b45309' ?>"><?= $totalHari ?> Hari</div>
                     </div>
                 </td>
             </tr>
@@ -297,10 +315,31 @@ body {
             </tfoot>
         </table>
 
+        <?php
+        $__cadangan = json_decode($rental['laptop_cadangan'] ?? '[]', true) ?: [];
+        $__cadanganTxt = implode(', ', array_map(fn($c) => ($c['qty'] ?? 0) . 'x ' . ($c['nama_laptop'] ?? '-'), $__cadangan));
+        ?>
+        <?php if (!empty($__cadanganTxt)): ?>
+        <div style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:6px;padding:10px 15px;margin-bottom:15px;font-size:11px;color:#475569;">
+            <strong style="font-size:9px;text-transform:uppercase;color:#94a3b8;display:block;margin-bottom:3px;">Laptop Cadangan (Tanpa Biaya)</strong>
+            <?= esc($__cadanganTxt) ?>
+        </div>
+        <?php endif; ?>
+
         <!-- Payment Status -->
         <div class="pay-note">
             <div class="title"><?= $_isPaid ? 'Pembayaran Telah Dikonfirmasi' : 'Menunggu Pembayaran' ?></div>
-            <p><?= $_isPaid ? 'Terima kasih! Transaksi sewa Anda telah selesai.' : 'Silakan lakukan pembayaran sebelum tanggal jatuh tempo.' ?></p>
+            <p>
+                <?php if ($_isPaid): ?>
+                    Terima kasih, pembayaran Anda telah kami terima dan transaksi sewa ini telah selesai.
+                <?php else: ?>
+                    Mohon lakukan pembayaran sebelum tanggal jatuh tempo agar layanan sewa Anda tetap berjalan lancar.
+                    Pembayaran dapat dilakukan secara online dan aman melalui <strong>Payment Gateway Flip</strong>
+                    (Virtual Account, QRIS, maupun E-Wallet). Tautan pembayaran dapat diakses melalui halaman
+                    Invoice Payments pada akun Anda. Jika ada pertanyaan seputar tagihan ini, silakan hubungi kami
+                    melalui kontak yang tertera di atas.
+                <?php endif; ?>
+            </p>
         </div>
 
         <?php if (!empty($rental['notes'])): ?>
@@ -315,16 +354,16 @@ body {
             <tr>
                 <td style="width:60%;"></td>
                 <td style="width:40%; text-align:center;">
-                    <div class="sig-box">
-                        <div class="lbl">Hormat Kami,</div>
-                        <div class="city"><?= date('d M Y') ?></div>
-                        <div class="space">
+                    <div style="display:inline-block; text-align:center; width:220px;">
+                        <div style="font-size:11px; color:#64748b; margin-bottom:4px;">Hormat Kami,</div>
+                        <div style="font-size:11px; color:#334155; margin-bottom:2px;"><?= date('d M Y') ?></div>
+                        <div style="height:90px;">
                             <?php if (!empty($_ttd)): ?>
-                            <img src="<?= $_ttd ?>" alt="Signature">
+                            <img src="<?= $_ttd ?>" alt="Signature" style="max-height:85px; max-width:180px;">
                             <?php endif; ?>
                         </div>
-                        <div class="name">RIDWAN</div>
-                        <div class="role">PT. ISKOM SARANA NUSANTARA</div>
+                        <div style="font-weight:700; font-size:14px; color:#1e3a5f; border-top:1px solid #cbd5e1; padding-top:5px; margin-top:5px; text-transform:uppercase;">RIDWAN</div>
+                        <div style="font-size:10px; color:#64748b; margin-top:2px;">Marketing Manager</div>
                     </div>
                 </td>
             </tr>
@@ -332,14 +371,19 @@ body {
 
     </div><!-- end body -->
 
+    <?php if (!$_is_pdf): ?>
+    <div class="brand-stripe-bottom"></div>
+    <?php endif; ?>
+
 </div>
 
 <?php if ($_is_pdf): ?>
 <htmlpagefooter name="MyFooter">
+    <div class="brand-stripe-bottom" style="height:4px;"></div>
     <div class="inv-foot">
         <table style="width:100%; border-collapse:collapse;">
             <tr>
-                <td style="width:70%;">PT. ISKOM SARANA NUSANTARA | Jakarta Timur | WA: 081210846420</td>
+                <td style="width:70%;">PT. ISKOM SARANA NUSANTARA &nbsp;|&nbsp; Jl. Bukti No. 29 B, Kp. Makasar, Jakarta Timur &nbsp;|&nbsp; 0812-1084-6420</td>
                 <td style="width:30%; text-align:right;">Invoice #<?= esc($rental['invoice_number']) ?></td>
             </tr>
         </table>
@@ -350,7 +394,7 @@ body {
     <div class="inv-foot">
         <table style="width:100%; border-collapse:collapse;">
             <tr>
-                <td style="width:70%;">PT. ISKOM SARANA NUSANTARA | Jakarta Timur | WA: 081210846420</td>
+                <td style="width:70%;">PT. ISKOM SARANA NUSANTARA &nbsp;|&nbsp; Jl. Bukti No. 29 B, Kp. Makasar, Jakarta Timur &nbsp;|&nbsp; 0812-1084-6420</td>
                 <td style="width:30%; text-align:right;">Invoice #<?= esc($rental['invoice_number']) ?></td>
             </tr>
         </table>

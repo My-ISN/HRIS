@@ -121,20 +121,15 @@
             }
 
             // ambil data rental — customer hanya lihat data miliknya sendiri
-            // Pinned 6 jam: client/sewa yang dibuat dalam 6 jam terakhir otomatis tampil paling atas (Task #5709)
-            $six_hours_ago = date('Y-m-d H:i:s', strtotime('-6 hours'));
             $rentalModel = new \App\Models\RentalModel();
             if ($user_info['user_type'] === 'customer') {
                 $data['rentals'] = $rentalModel->where('renter_id', $usession['sup_user_id'])
                     ->where('jenis_sewa !=', 'beli')
-                    ->orderBy("(created_at >= '{$six_hours_ago}')", 'DESC', false)
-                    ->orderBy('created_at', 'DESC')
+                    ->orderBy('invoice_due_date', 'ASC')
                     ->paginate(10);
             } else {
                 $data['rentals'] = $rentalModel
                     ->where('jenis_sewa !=', 'beli')
-                    ->orderBy("(created_at >= '{$six_hours_ago}')", 'DESC', false)
-                    ->orderBy('(invoice_due_date >= CURDATE())', 'DESC', false)
                     ->orderBy('invoice_due_date', 'ASC')
                     ->paginate(10);
             }
@@ -646,6 +641,9 @@
         if (!$db->fieldExists('barcode', 'ci_rentals')) {
             $db->query("ALTER TABLE ci_rentals ADD COLUMN barcode VARCHAR(100) DEFAULT NULL");
         }
+        if (!$db->fieldExists('laptop_cadangan', 'ci_rentals')) {
+            $db->query("ALTER TABLE ci_rentals ADD COLUMN laptop_cadangan TEXT NULL");
+        }
         if (!$db->fieldExists('kurir_id', 'ci_rentals')) {
             $db->query("ALTER TABLE ci_rentals ADD COLUMN kurir_id INT DEFAULT NULL");
         }
@@ -709,6 +707,9 @@
             'accessories'     => isset($post['accessories_json'])
                                     ? $post['accessories_json']
                                     : ($currentRentalForGuard['accessories'] ?? '[]'),
+            'laptop_cadangan' => isset($post['laptop_cadangan_json'])
+                                    ? $post['laptop_cadangan_json']
+                                    : ($currentRentalForGuard['laptop_cadangan'] ?? '[]'),
             'rak'             => (int)($post['rak'] ?? 0),
             'kurir_id'        => !empty($post['kurir_id']) ? (int)$post['kurir_id'] : null,
         ];
@@ -766,6 +767,9 @@
             'accessories'    => isset($post['accessories_json'])
                                     ? $post['accessories_json']
                                     : ($currentRentalForGuard['accessories'] ?? '[]'),
+            'laptop_cadangan' => isset($post['laptop_cadangan_json'])
+                                    ? $post['laptop_cadangan_json']
+                                    : ($currentRentalForGuard['laptop_cadangan'] ?? '[]'),
             'kurir_id'       => !empty($post['kurir_id']) ? (int)$post['kurir_id'] : null,
             'rak'            => (int)($post['rak'] ?? 0),
         ]);
@@ -2509,6 +2513,7 @@
             $quantities   = $post['qty_arr'] ?? [];
             $total_prices = $post['unit_price_arr'] ?? []; // total per row = unitPrice * lama * qty
             \App\Libraries\RentalSchema::ensureJabatan(); // kolom jabatan (auto-buat)
+            \App\Libraries\RentalSchema::ensureLaptopCadangan(); // kolom laptop_cadangan (auto-buat)
 
             // Lama sewa dalam BULAN (1,2,3,6,12): jumlah hari dihitung ulang di server dari tanggal mulai,
             // sehingga tanggal berakhir = tanggal mulai + N bulan dan tier harga per-hari tetap dipakai.
@@ -2567,6 +2572,7 @@
                 'tipe_pengiriman'   => $post['tipe_pengiriman'] ?? '',
                 'emergency_contact_number' => $post['emergency_contact_number'] ?? '',
                 'accessories'       => $post['accessories_json'] ?? '[]',
+                'laptop_cadangan'   => $post['laptop_cadangan_json'] ?? '[]',
                 'status'            => 'new',
                 // Perusahaan tidak bayar deposit uang (jaminannya PO/NPWP). Ditulis eksplisit di sini karena
                 // sebelumnya kolom ini tidak diisi sama sekali saat Buat Rental baru, sehingga MySQL memakai
@@ -3156,9 +3162,21 @@
                 }
 
                 // Helper: ambil 1 baris mas_harga (dengan / tanpa group), harga harus > 0
-                $pick = function (bool $useGroup, string $mode) use ($db, $days, $price_group, $jenis_sewa) {
+                // $ignoreJenis: fallback terakhir kalau TIDAK ADA sama sekali tarif utk jenis_sewa ini (mis. semua tarif
+                // masih ditandai "Pribadi" saja, belum ada "Perusahaan"/"Semua") — dari pada gagal total, pakai tarif
+                // yang ada (biasanya Pribadi) supaya staf tetap bisa lanjut, sambil diberi tahu di $usedFallbackJenis.
+                $usedFallbackJenis = false;
+                $pick = function (bool $useGroup, string $mode, bool $ignoreJenis = false) use ($db, $days, $price_group, $jenis_sewa, &$usedFallbackJenis) {
                     $b = $db->table('mas_harga')->where('harga >', 0);
-                    \App\Libraries\PriceTiers::scope($b, $jenis_sewa);
+                    if ($ignoreJenis) {
+                        // PriceTiers::scope(null) TERNYATA tetap membatasi ke jenis_harga='semua' saja (bukan menghapus
+                        // filter) — jadi di sini filter satuan diterapkan manual, tanpa batasan jenis_harga sama sekali,
+                        // supaya tarif "Pribadi" ikut kepakai sebagai fallback terakhir.
+                        \App\Libraries\PriceTiers::ensureColumn();
+                        $b->where('satuan', 'hari');
+                    } else {
+                        \App\Libraries\PriceTiers::scope($b, $jenis_sewa);
+                    }
                     if ($useGroup) {
                         if (empty($price_group)) {
                             return null;
@@ -3182,22 +3200,28 @@
                         // hari lebih kecil dari semua rentang -> tier terendah
                         $b->orderBy('CAST(nama_harga AS UNSIGNED)', 'ASC', false);
                     }
-                    return $b->get(1)->getRowArray() ?: null;
+                    $row = $b->get(1)->getRowArray() ?: null;
+                    if ($row && $ignoreJenis) { $usedFallbackJenis = true; }
+                    return $row;
                 };
 
                 // 2. Urutan pencarian: exact(group) -> exact(semua) -> below(group) -> below(semua) -> lowest(group) -> lowest(semua)
+                //    -> [fallback] ulangi tanpa filter jenis sama sekali, kalau tidak ketemu apa pun di atas
                 $steps = [
-                    ['exact_group',  true,  'exact'],
-                    ['exact_any',    false, 'exact'],
-                    ['below_group',  true,  'below'],
-                    ['below_any',    false, 'below'],
-                    ['lowest_group', true,  'lowest'],
-                    ['lowest_any',   false, 'lowest'],
+                    ['exact_group',  true,  'exact',  false],
+                    ['exact_any',    false, 'exact',  false],
+                    ['below_group',  true,  'below',  false],
+                    ['below_any',    false, 'below',  false],
+                    ['lowest_group', true,  'lowest', false],
+                    ['lowest_any',   false, 'lowest', false],
+                    ['exact_group_anyjenis',  true,  'exact',  true],
+                    ['below_group_anyjenis',  true,  'below',  true],
+                    ['lowest_any_anyjenis',   false, 'lowest', true],
                 ];
 
                 $result = null;
-                foreach ($steps as [$label, $useGroup, $mode]) {
-                    $row = $pick($useGroup, $mode);
+                foreach ($steps as [$label, $useGroup, $mode, $ignoreJenis]) {
+                    $row = $pick($useGroup, $mode, $ignoreJenis);
                     if ($row) {
                         $result          = $row;
                         $debug['source'] = $label;
@@ -3207,9 +3231,21 @@
                             'nama_harga'  => $row['nama_harga'] ?? null,
                             'nama_harga2' => $row['nama_harga2'] ?? null,
                             'harga'       => $row['harga'] ?? null,
+                            'jenis_harga' => $row['jenis_harga'] ?? null,
                         ];
                         break;
                     }
+                }
+
+                // Tidak ada tarif Perusahaan/Semua sama sekali utk group ini -> terpaksa pakai tarif jenis lain (biasanya
+                // Pribadi) sebagai fallback. Beritahu staf lewat monthly_note (field yang sama dipakai untuk peringatan lain
+                // di form) supaya mereka tahu perlu menambahkan tarif Perusahaan yang sesuai di Rental Prices.
+                $jenisFallbackNote = null;
+                if ($usedFallbackJenis && $result) {
+                    $jenisFallbackNote = 'Belum ada tarif "' . ucfirst($jenis_sewa) . '" atau "Semua" untuk group "' . ($price_group ?: '-') . '" di Rental Prices, '
+                        . 'jadi dipakai tarif "' . ucfirst($result['jenis_harga'] ?? '?') . '" yang ada (Rp' . number_format((int)$result['harga'],0,',','.') . '/hari). '
+                        . 'Sebaiknya tambahkan tarif "' . ucfirst($jenis_sewa) . '" untuk group ini di Rental Prices.';
+                    $debug['jenis_fallback_note'] = $jenisFallbackNote;
                 }
 
                 log_message('debug', 'getPriceByDuration ' . json_encode($debug));
@@ -3235,11 +3271,15 @@
                 }
 
                 if ($result) {
+                    $combinedNote = $jenisFallbackNote ?: $monthlyNote;
+                    if ($jenisFallbackNote && $monthlyNote) {
+                        $combinedNote = $jenisFallbackNote . ' | ' . $monthlyNote;
+                    }
                     return $this->response->setJSON([
                         'status'         => 'success',
                         'price_per_unit' => (int) $result['harga'],
                         'unit'           => 'hari',
-                        'monthly_note'   => $monthlyNote,
+                        'monthly_note'   => $combinedNote,
                         'debug'          => $debug,
                     ]);
                 }
@@ -3515,11 +3555,8 @@
                 // Total setelah filter
                 $totalFiltered = $builder->countAllResults(false);
 
-                // Ambil data - pinned 6 jam terakhir di paling atas (Task #5709)
-                $six_hours_ago_ajax = date('Y-m-d H:i:s', strtotime('-6 hours'));
-                $data = $builder->orderBy("(ci_rentals.created_at >= '{$six_hours_ago_ajax}')", 'DESC', false)
-                    ->orderBy('ci_rentals.created_at', 'DESC')
-                    ->orderBy('ci_rentals.invoice_due_date', 'ASC')
+                // Ambil data - order by sisa waktu terkecil
+                $data = $builder->orderBy('ci_rentals.invoice_due_date', 'ASC')
                     ->findAll($length, $start);
 
                 // Format response
@@ -3662,6 +3699,109 @@
                 'rental'      => $rental,
                 'laptopNames' => $laptopNames,
             ]);
+        }
+
+        /** Surat Jalan / Berita Acara Serah Terima (BAST) — dokumen konfirmasi fisik unit diserahkan, tanpa rincian harga. */
+        public function bast($id)
+        {
+            $session = \Config\Services::session();
+            $token = trim($this->request->getVar('token') ?? '');
+            $expectedToken = md5((string)$id . 'myisn_mobile_invoice_secret_2024');
+
+            if (!$session->has('sup_username') && $token !== $expectedToken) {
+                return redirect()->to(site_url('erp/login'));
+            }
+
+            $RentalModel     = new \App\Models\RentalModel();
+            $RentalItemModel = new \App\Models\RentalItemModel();
+            $UsersModel      = new \App\Models\UsersModel();
+            $db              = \Config\Database::connect();
+
+            // Tanggal serah terima bisa diatur lewat ?tanggal=YYYY-MM-DD (mis. kalau BAST ditandatangani/dicetak
+            // beberapa hari setelah barang benar-benar diserahkan) — default hari ini kalau tidak diisi / formatnya salah.
+            $tanggalBast = trim((string) $this->request->getVar('tanggal'));
+            if ($tanggalBast === '' || !\DateTime::createFromFormat('Y-m-d', $tanggalBast)) {
+                $tanggalBast = date('Y-m-d');
+            }
+
+            $rental = $RentalModel->find($id);
+            if (!$rental) {
+                throw \CodeIgniter\Exceptions\PageNotFoundException::forPageNotFound('Rental tidak ditemukan.');
+            }
+
+            $renter = !empty($rental['renter_id']) ? $UsersModel->find($rental['renter_id']) : null;
+
+            // Nama laptop (kode -> nama)
+            $laptopNames = [];
+            try {
+                if ($db->tableExists('mas_laptop')) {
+                    foreach ($db->table('mas_laptop')->get()->getResultArray() as $l) {
+                        $laptopNames[$l['kode_laptop'] ?? $l['id']] = $l['nama_laptop'];
+                    }
+                }
+            } catch (\Throwable $e) {}
+
+            // Unit yang disewa (dari ci_rental_items; fallback ke data master rental kalau kosong)
+            $items = $RentalItemModel->where('rental_id', $id)->findAll();
+            if (empty($items)) {
+                $items = [[
+                    'laptop_id' => $rental['laptop_id'] ?? '',
+                    'quantity'  => (int)($rental['total_laptop'] ?? 1),
+                ]];
+            }
+
+            // Laptop cadangan (tanpa biaya) — ikut dicatat di BAST karena tetap unit fisik yang diserahkan
+            $laptopCadangan = json_decode($rental['laptop_cadangan'] ?? '[]', true) ?: [];
+
+            // Aksesoris (kelengkapan)
+            $accessoriesNames = [];
+            if (!empty($rental['accessories'])) {
+                $accArr = json_decode($rental['accessories'], true);
+                if (is_array($accArr)) {
+                    $firstItem = reset($accArr);
+                    if (is_array($firstItem)) {
+                        foreach ($accArr as $acc) {
+                            if (!empty($acc['nama'])) $accessoriesNames[] = $acc['nama'];
+                        }
+                    } else {
+                        $accIds = array_filter($accArr, fn($v) => is_numeric($v));
+                        if (!empty($accIds)) {
+                            try {
+                                foreach ($db->table('ci_erp_constants')->whereIn('constants_id', $accIds)->get()->getResultArray() as $acc) {
+                                    $accessoriesNames[] = $acc['category_name'] ?? '';
+                                }
+                            } catch (\Throwable $e) {}
+                        }
+                    }
+                }
+            }
+
+            // Barcode/SN unit (kalau sudah discan)
+            $serialNumber = trim((string)($rental['barcode'] ?? ''));
+
+            // Info rak dokumen (dipakai beberapa view partial lain; disiapkan untuk konsistensi)
+            $rakInfo = null;
+            try {
+                $rakIdVal = (int)($rental['rak'] ?? 0);
+                if ($rakIdVal > 0) {
+                    $rakInfo = $db->table('ci_rak_dokumen')->where('rak_id', $rakIdVal)->get()->getRowArray();
+                }
+            } catch (\Throwable $e) {}
+
+            $data = [
+                'rental'           => $rental,
+                'renter'           => $renter,
+                'laptopNames'      => $laptopNames,
+                'items'            => $items,
+                'laptopCadangan'   => $laptopCadangan,
+                'accessoriesNames' => $accessoriesNames,
+                'serialNumber'     => $serialNumber,
+                'rak_info'         => $rakInfo,
+                'title'            => 'Surat Jalan / BAST',
+                'tanggalBast'      => $tanggalBast,
+            ];
+
+            return view('erp/rentalagreement/bast_print', $data);
         }
 
         public function agreement($id)
@@ -5014,6 +5154,15 @@
                 'jumlah_dibayar'    => $amount,
                 'status_pembayaran' => $statusBayar,
             ]);
+
+            // Sinkronkan ke ci_invoices juga (Invoice Payments baca statusnya dari sini, bukan dari ci_rentals)
+            try {
+                $db = \Config\Database::connect();
+                $invoiceStatus = ($statusBayar === 'sudah') ? 1 : 0;
+                $db->table('ci_invoices')->where('rental_id', $rental_id)->update(['status' => $invoiceStatus]);
+            } catch (\Throwable $e) {
+                log_message('error', 'update_partial_payment: gagal sinkron ci_invoices rental_id=' . $rental_id . ': ' . $e->getMessage());
+            }
 
             return $this->response->setJSON(['success' => true, 'message' => 'Status pembayaran berhasil diperbarui.', 'status_pembayaran' => $statusBayar]);
 

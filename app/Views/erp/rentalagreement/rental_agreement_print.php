@@ -169,7 +169,24 @@ if (empty($rak_info) && !empty($rental['rak'])) {
                         </tr>
                         <tr>
                             <td class="lbl">Qty / Lama Sewa</td><td class="sep">:</td>
-                            <td><?= $qty ?> Unit / <?= $totalHari ?> hari</td>
+                            <?php
+                            // Kalau jumlah hari cocok PERSIS dengan N bulan penuh dari tanggal mulai (rental ini dulu
+                            // dibuat/diedit lewat pilihan "N Bulan"), tampilkan sebagai bulan supaya lebih pas & mudah
+                            // dibaca — bukan angka hari mentah seperti "182 hari".
+                            $__lamaLabel = $totalHari . ' hari';
+                            if (!empty($rental['invoice_date']) && $totalHari > 0) {
+                                $__start = new \DateTime($rental['invoice_date']);
+                                for ($__n = 1; $__n <= 12; $__n++) {
+                                    $__end = (clone $__start)->modify("+{$__n} month");
+                                    $__diff = (int) $__start->diff($__end)->days;
+                                    if ($__diff === (int) $totalHari) {
+                                        $__lamaLabel = $__n . ' Bulan';
+                                        break;
+                                    }
+                                }
+                            }
+                            ?>
+                            <td><?= $qty ?> Unit / <?= esc($__lamaLabel) ?></td>
                         </tr>
                         <tr>
                             <td class="lbl">Tipe Pengiriman</td><td class="sep">:</td>
@@ -189,6 +206,16 @@ if (empty($rak_info) && !empty($rental['rak'])) {
                         <tr>
                             <td class="lbl">Jaminan</td><td class="sep">:</td>
                             <td style="white-space:normal;"><?= esc(implode(', ', $jaminanNames)) ?></td>
+                        </tr>
+                        <?php endif; ?>
+                        <?php
+                        $__cadangan = json_decode($rental['laptop_cadangan'] ?? '[]', true) ?: [];
+                        $__cadanganTxt = implode(', ', array_map(fn($c) => ($c['qty'] ?? 0) . 'x ' . ($c['nama_laptop'] ?? '-'), $__cadangan));
+                        ?>
+                        <?php if (!empty($__cadanganTxt)): ?>
+                        <tr>
+                            <td class="lbl">Laptop Cadangan</td><td class="sep">:</td>
+                            <td style="white-space:normal;"><?= esc($__cadanganTxt) ?> <span style="font-size:8pt;color:#666;">(tanpa biaya sewa)</span></td>
                         </tr>
                         <?php endif; ?>
                         <tr>

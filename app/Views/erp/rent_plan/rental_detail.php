@@ -789,6 +789,9 @@ $user_info = $UsersModel->where('user_id', $usession['sup_user_id'])->first();
                                     <a class="dropdown-item py-1.5 px-2.5 rounded d-flex align-items-center" href="<?= site_url('erp/rentals/agreement/' . $rental['rental_id']) ?>" target="_blank" style="font-size:12px; font-weight:500;">
                                         <i class="feather icon-file-text mr-2 text-primary" style="font-size:13px;"></i> Perjanjian Sewa
                                     </a>
+                                    <a class="dropdown-item py-1.5 px-2.5 rounded d-flex align-items-center" href="<?= site_url('erp/rentals/bast/' . $rental['rental_id']) ?>" target="_blank" style="font-size:12px; font-weight:500;">
+                                        <i class="feather icon-truck mr-2 text-success" style="font-size:13px;"></i> Surat Jalan / BAST
+                                    </a>
                                     <a class="dropdown-item py-1.5 px-2.5 rounded d-flex align-items-center" href="<?= site_url('erp/rentals/sp1/' . $rental['rental_id']) ?>" target="_blank" style="font-size:12px; font-weight:500;">
                                         <i class="feather icon-alert-triangle mr-2 text-warning" style="font-size:13px;"></i> Surat SP-1
                                     </a>
@@ -2025,13 +2028,27 @@ $user_info = $UsersModel->where('user_id', $usession['sup_user_id'])->first();
                                                     <input type="number" name="total_laptop" class="form-control" value="<?= esc($rental['total_laptop']) ?>" min="1" required oninput="calcEditTotal()">
                                                 </div>
                                             </div>
-                                            <div class="col-md-2">
+                                            <div class="col-md-3">
                                                 <div class="form-group">
-                                                    <label>Lama (Hari) <span class="text-danger">*</span></label>
-                                                    <input type="number" name="lama_sewa_edit" id="lama_sewa_edit" class="form-control" value="<?= esc($totalHari ?? $rental['lama_sewa'] ?? '') ?>" min="1" required oninput="syncDueDateFromLama()">
+                                                    <label>Lama Sewa <span class="text-danger">*</span></label>
+                                                    <div class="input-group">
+                                                        <div class="input-group-prepend">
+                                                            <select id="edit_satuan-sewa" class="form-control" style="max-width:92px;">
+                                                                <option value="hari" selected>Hari</option>
+                                                                <option value="bulan">Bulan</option>
+                                                            </select>
+                                                        </div>
+                                                        <input type="number" name="lama_sewa_edit" id="lama_sewa_edit" class="form-control" value="<?= esc($totalHari ?? $rental['lama_sewa'] ?? '') ?>" min="1" required oninput="syncDueDateFromLama()">
+                                                        <select id="edit_lama-bulan" name="lama_bulan" class="form-control" style="display:none;" disabled>
+                                                            <?php for ($m = 1; $m <= 12; $m++): ?>
+                                                                <option value="<?= $m ?>"><?= $m ?> bulan</option>
+                                                            <?php endfor; ?>
+                                                        </select>
+                                                    </div>
+                                                    <small class="text-muted d-block mt-1" id="edit-lama-sewa-hint"></small>
                                                 </div>
                                             </div>
-                                            <div class="col-md-4">
+                                            <div class="col-md-3">
                                                 <div class="form-group">
                                                     <label>Mulai Sewa <span class="text-danger">*</span></label>
                                                     <div class="input-group">
@@ -2055,8 +2072,9 @@ $user_info = $UsersModel->where('user_id', $usession['sup_user_id'])->first();
                                         <div class="row">
                                             <div class="col-md-3">
                                                 <div class="form-group">
-                                                    <label>Harga Sewa / Hari (Rp) <span class="text-danger">*</span></label>
+                                                    <label id="edit_harga_label">Harga Sewa / Hari (Rp) <span class="text-danger">*</span></label>
                                                     <input type="text" name="harga_per_hari" id="edit_harga_per_hari" class="form-control" value="<?= number_format((float)($unitPrice ?? 0), 0, ',', '.') ?>" required>
+                                                    <small class="text-muted d-block mt-1" id="edit_harga_hint"></small>
                                                 </div>
                                             </div>
                                             <div class="col-md-3">
@@ -2140,6 +2158,81 @@ $user_info = $UsersModel->where('user_id', $usession['sup_user_id'])->first();
                                                 </div>
                                             </div>
                                         </div>
+
+                                        <!-- Laptop Cadangan (opsional, TIDAK dikenakan biaya) -->
+                                        <div class="row mt-2">
+                                            <div class="col-12">
+                                                <label class="mb-1"><i class="fas fa-laptop-medical mr-1 text-secondary"></i> Laptop Cadangan <small class="text-muted font-weight-normal">(Opsional, tanpa biaya)</small></label>
+                                                <div class="table-responsive">
+                                                    <table class="table table-bordered table-sm mb-2" id="edit_cadangan_table" style="display:none;">
+                                                        <thead>
+                                                            <tr><th width="60%">Produk</th><th width="25%">Qty</th><th width="15%">Aksi</th></tr>
+                                                        </thead>
+                                                        <tbody id="edit_cadangan_table_body"></tbody>
+                                                    </table>
+                                                </div>
+                                                <button type="button" id="edit_add_cadangan" class="btn btn-outline-secondary btn-sm">
+                                                    <i class="fa fa-plus"></i> Tambah Laptop Cadangan
+                                                </button>
+                                                <input type="hidden" name="laptop_cadangan_json" id="edit_laptop_cadangan_json" value="<?= esc($rental['laptop_cadangan'] ?? '[]') ?>">
+                                                <small class="text-muted d-block mt-1"><i class="fas fa-info-circle"></i> Jumlah diisi manual, tidak memengaruhi harga sewa. Tampil sebagai catatan di Surat Perjanjian &amp; Invoice.</small>
+                                            </div>
+                                        </div>
+
+                                        <script>
+                                        (function () {
+                                            const laptopOptionsHtml = document.querySelector('#pills-edit .item-select').innerHTML;
+                                            const cTable = document.getElementById('edit_cadangan_table');
+                                            const cBody  = document.getElementById('edit_cadangan_table_body');
+                                            const cJson  = document.getElementById('edit_laptop_cadangan_json');
+
+                                            function cadanganRow(kode, nama, qty) {
+                                                const tr = document.createElement('tr');
+                                                tr.innerHTML = `
+                                                    <td><select class="form-control form-control-sm cadangan-select">${laptopOptionsHtml}</select></td>
+                                                    <td><input type="number" class="form-control form-control-sm cadangan-qty" min="1" value="${qty || 1}"></td>
+                                                    <td><button type="button" class="btn btn-secondary btn-sm cadangan-remove"><i class="fa fa-times"></i></button></td>`;
+                                                if (kode) { tr.querySelector('.cadangan-select').value = kode; }
+                                                return tr;
+                                            }
+
+                                            function updateCadanganJson() {
+                                                const rows = [];
+                                                cBody.querySelectorAll('tr').forEach(function (tr) {
+                                                    const sel = tr.querySelector('.cadangan-select');
+                                                    const qty = parseInt(tr.querySelector('.cadangan-qty').value) || 0;
+                                                    if (sel.value && qty > 0) {
+                                                        rows.push({ kode_laptop: sel.value, nama_laptop: sel.selectedOptions[0].textContent.trim(), qty: qty });
+                                                    }
+                                                });
+                                                cJson.value = JSON.stringify(rows);
+                                                cTable.style.display = cBody.children.length ? '' : 'none';
+                                            }
+
+                                            // Pra-isi dari data yang sudah tersimpan (kalau ada)
+                                            try {
+                                                const existing = JSON.parse(cJson.value || '[]');
+                                                existing.forEach(function (it) {
+                                                    cBody.appendChild(cadanganRow(it.kode_laptop, it.nama_laptop, it.qty));
+                                                });
+                                                cTable.style.display = cBody.children.length ? '' : 'none';
+                                            } catch (e) {}
+
+                                            document.getElementById('edit_add_cadangan').addEventListener('click', function () {
+                                                cBody.appendChild(cadanganRow());
+                                                cTable.style.display = '';
+                                                updateCadanganJson();
+                                            });
+                                            cBody.addEventListener('change', updateCadanganJson);
+                                            cBody.addEventListener('input', updateCadanganJson);
+                                            cBody.addEventListener('click', function (e) {
+                                                const btn = e.target.closest('.cadangan-remove');
+                                                if (!btn) return;
+                                                btn.closest('tr').remove();
+                                                updateCadanganJson();
+                                            });
+                                        })();
+                                        </script>
 
                                         <!-- Preview Total Box -->
                                         <div id="edit_total_preview" class="p-3 rounded mt-2" style="background:#f0fdf4; border:1px solid #86efac; display:none;">
@@ -2270,22 +2363,38 @@ $user_info = $UsersModel->where('user_id', $usession['sup_user_id'])->first();
 
                             <!-- Scripts for Edit Tab -->
                             <script>
-                                function fetchEditUnitPrice(days, kode_laptop, callback) {
-                                    fetch(`<?= site_url('erp/rentals/getPriceByDuration') ?>?days=${days}&kode_laptop=${encodeURIComponent(kode_laptop)}`)
+                                function fetchEditUnitPrice(days, kode_laptop, bulan, callback) {
+                                    var jenisSewa = (document.getElementById('tipe_penyewa_edit') || {}).value || 'pribadi';
+                                    fetch(`<?= site_url('erp/rentals/getPriceByDuration') ?>?days=${days}&kode_laptop=${encodeURIComponent(kode_laptop)}&jenis_sewa=${encodeURIComponent(jenisSewa)}&bulan=${bulan || 0}`)
                                         .then(r => r.json())
-                                        .then(d => callback(d.status === 'success' ? d.price_per_unit : 0))
-                                        .catch(() => callback(0));
+                                        .then(d => callback(d.status === 'success' ? d.price_per_unit : 0, d.unit || 'hari', d.months || 0))
+                                        .catch(() => callback(0, 'hari', 0));
                                 }
 
                                 function updateEditPrice() {
                                     var days = parseInt(document.getElementById('lama_sewa_edit').value) || 0;
                                     var laptopSelect = document.querySelector('select[name="kode_laptop"]');
                                     var kode_laptop = laptopSelect ? laptopSelect.value : '';
-                                    
+                                    var isBulan = document.getElementById('edit_satuan-sewa').value === 'bulan';
+                                    var bulan = isBulan ? parseInt(document.getElementById('edit_lama-bulan').value || '0') : 0;
+
                                     if (days > 0 && kode_laptop) {
-                                        fetchEditUnitPrice(days, kode_laptop, function(price) {
-                                            if (price > 0) {
+                                        fetchEditUnitPrice(days, kode_laptop, bulan, function(price, unit, months) {
+                                            var lbl = document.getElementById('edit_harga_label');
+                                            var hint = document.getElementById('edit_harga_hint');
+                                            if (price > 0 && unit === 'bulan' && months > 0) {
+                                                // Field harga_per_hari (dan kolom harga_harian di database) HARUS tetap berarti
+                                                // "per hari" — dipakai di banyak tempat lain (invoice, daftar rental, dsb.) yang
+                                                // menghitung total = harga_harian × lama_sewa (hari). Jadi tarif bulanan dikonversi
+                                                // dulu jadi EKUIVALEN per hari sebelum disimpan, persis seperti form Buat Rental.
+                                                var perDayEquiv = Math.round((price * months) / days);
+                                                document.getElementById('edit_harga_per_hari').value = perDayEquiv.toLocaleString('id-ID');
+                                                lbl.innerHTML = 'Harga Sewa / Hari (Rp) <span class="text-danger">*</span>';
+                                                hint.textContent = 'Tarif bulanan: Rp' + price.toLocaleString('id-ID') + '/bulan × ' + months + ' bulan = Rp' + (price * months).toLocaleString('id-ID') + ' (setara Rp' + perDayEquiv.toLocaleString('id-ID') + '/hari).';
+                                            } else if (price > 0) {
                                                 document.getElementById('edit_harga_per_hari').value = price.toLocaleString('id-ID');
+                                                lbl.innerHTML = 'Harga Sewa / Hari (Rp) <span class="text-danger">*</span>';
+                                                hint.textContent = isBulan ? 'Belum ada tarif bulanan untuk laptop ini, dihitung dari tarif harian × ' + days + ' hari.' : '';
                                             }
                                             calcEditTotal();
                                         });
@@ -2305,12 +2414,84 @@ $user_info = $UsersModel->where('user_id', $usession['sup_user_id'])->first();
                                     updateEditPrice();
                                 }
 
+                                // Toggle Hari/Bulan untuk Lama Sewa (sama seperti form Buat Rental). Mode Bulan cuma
+                                // menghitung otomatis jumlah HARI-nya (memperhitungkan panjang bulan sebenarnya) lalu
+                                // mengisi field lama_sewa_edit yang sudah ada — alur harga/tanggal selanjutnya tetap
+                                // lewat syncDueDateFromLama() seperti biasa, tidak perlu diubah.
+                                function daysForMonthsEdit(startStr, months) {
+                                    var p = (startStr || '').split('-').map(Number);
+                                    if (p.length !== 3 || !p[0]) return months * 30;
+                                    var y = p[0], m = p[1] - 1, d = p[2];
+                                    var t = new Date(Date.UTC(y, m + months, 1));
+                                    var last = new Date(Date.UTC(t.getUTCFullYear(), t.getUTCMonth() + 1, 0)).getUTCDate();
+                                    var end = Date.UTC(t.getUTCFullYear(), t.getUTCMonth(), Math.min(d, last));
+                                    return Math.round((end - Date.UTC(y, m, d)) / 86400000);
+                                }
+                                function applyLamaSewaModeEdit() {
+                                    var satuan = document.getElementById('edit_satuan-sewa').value;
+                                    var daysEl = document.getElementById('lama_sewa_edit');
+                                    var selEl  = document.getElementById('edit_lama-bulan');
+                                    var hint   = document.getElementById('edit-lama-sewa-hint');
+                                    var start  = (document.querySelector('#pills-edit input[name="invoice_date"]') || {}).value || '';
+
+                                    if (satuan === 'bulan') {
+                                        var months = parseInt(selEl.value || '1');
+                                        var n = start ? daysForMonthsEdit(start, months) : months * 30;
+                                        daysEl.value = n;
+                                        daysEl.readOnly = true;
+                                        daysEl.style.display = 'none';
+                                        selEl.style.display = '';
+                                        selEl.disabled = false;
+                                        hint.textContent = start ? (months + ' bulan = ' + n + ' hari (harga per-hari mengikuti tier ' + n + ' hari).') : 'Isi Mulai Sewa dulu agar jumlah hari akurat.';
+                                    } else {
+                                        daysEl.readOnly = false;
+                                        daysEl.style.display = '';
+                                        selEl.style.display = 'none';
+                                        selEl.disabled = true;
+                                        hint.textContent = '';
+                                    }
+                                    syncDueDateFromLama();
+                                }
+                                document.getElementById('edit_satuan-sewa').addEventListener('change', applyLamaSewaModeEdit);
+                                document.getElementById('edit_lama-bulan').addEventListener('change', applyLamaSewaModeEdit);
+                                (function () {
+                                    var startInput = document.querySelector('#pills-edit input[name="invoice_date"]');
+                                    if (startInput) {
+                                        ['change', 'input'].forEach(function (ev) {
+                                            startInput.addEventListener(ev, function () {
+                                                if (document.getElementById('edit_satuan-sewa').value === 'bulan') applyLamaSewaModeEdit();
+                                            });
+                                        });
+                                    }
+                                })();
+
+                                // Saat halaman dibuka: kalau jumlah hari yang tersimpan PERSIS cocok dengan N bulan penuh
+                                // dari tanggal mulai (mis. rental ini dulu dibuat lewat pilihan "6 Bulan" di form Buat Rental),
+                                // langsung tampilkan sebagai mode Bulan — supaya tidak perlu isi ulang, tinggal lanjut edit.
+                                // Kalau bukan kelipatan bulan penuh (hasil edit manual dsb.), tetap default mode Hari seperti biasa.
+                                (function () {
+                                    var storedDays = parseInt(document.getElementById('lama_sewa_edit').value) || 0;
+                                    var start = (document.querySelector('#pills-edit input[name="invoice_date"]') || {}).value || '';
+                                    if (storedDays <= 0 || !start) return;
+                                    for (var n = 1; n <= 12; n++) {
+                                        if (daysForMonthsEdit(start, n) === storedDays) {
+                                            document.getElementById('edit_satuan-sewa').value = 'bulan';
+                                            document.getElementById('edit_lama-bulan').value = String(n);
+                                            applyLamaSewaModeEdit();
+                                            break;
+                                        }
+                                    }
+                                })();
+
                                 function calcEditTotal() {
                                     var days = parseInt(document.getElementById('lama_sewa_edit').value) || 0;
+                                    // edit_harga_per_hari SELALU disimpan sebagai ekuivalen per HARI (lihat updateEditPrice()) —
+                                    // termasuk saat tarif aslinya bulanan — supaya total di sini, dan di seluruh bagian lain
+                                    // sistem yang membaca harga_harian × lama_sewa (invoice, rental list, dsb.), tetap benar.
                                     var harga = parseInt(String(document.getElementById('edit_harga_per_hari').value).replace(/\D/g, '')) || 0;
                                     var qty = parseInt(document.querySelector('#pills-edit input[name="total_laptop"]').value) || 1;
                                     var ongkir = parseInt(document.getElementById('edit_biaya_kirim').value) || 0;
-                                    
+
                                     // Accessories cost
                                     var accTotal = 0;
                                     var accSelect = document.getElementById('edit_accessories_select');

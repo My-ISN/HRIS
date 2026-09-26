@@ -170,18 +170,12 @@ $clientName = function ($id) use (&$nameCache, $UsersModel) {
             </td>
             <td>
               <?php if (!empty($inv['rental_id'])): ?>
-              <div class="btn-group" role="group">
                 <a href="<?= site_url('erp/rentals/invoice/' . $inv['rental_id']) ?>"
                    class="btn btn-info btn-sm"
-                   title="View Invoice">
-                  <i class="fas fa-eye m-0"></i>
+                   title="View Invoice"
+                   target="_blank">
+                  <i class="fas fa-eye m-0"></i> Lihat Invoice
                 </a>
-                <a href="<?= site_url('erp/rentals/download-invoice/' . $inv['rental_id']) ?>"
-                   class="btn btn-<?= $isPaid ? 'success' : 'secondary' ?> btn-sm"
-                   title="Download Invoice">
-                  <i class="fas fa-download m-0"></i>
-                </a>
-              </div>
               <?php endif; ?>
             </td>
           </tr>

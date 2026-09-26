@@ -636,10 +636,10 @@ $project_todos = $ProjecttodosModel->where('task_id', $task_id)->orderBy('projec
                   }
                 ?>
                   <li class="list-group-item px-0 py-2" id="todo_id_<?= $todo['project_todo_id']; ?>" style="border-bottom:1px solid #f1f5f9;">
-                    <div class="d-flex align-items-center justify-content-between">
-                      <div class="d-flex align-items-center" style="gap:10px;flex:1;">
-                        <span style="font-size:12px;color:#94a3b8;font-weight:700;min-width:22px;"><?= $ti++; ?></span>
-                        <div class="custom-control custom-checkbox mb-0">
+                    <div class="d-flex align-items-start justify-content-between flex-wrap" style="row-gap:6px;">
+                      <div class="d-flex align-items-start" style="gap:10px;flex:1 1 260px;min-width:0;">
+                        <span style="font-size:12px;color:#94a3b8;font-weight:700;min-width:22px;padding-top:2px;"><?= $ti++; ?></span>
+                        <div class="custom-control custom-checkbox mb-0" style="min-width:0;">
                           <input type="checkbox" class="custom-control-input toggle-todo"
                             id="todo_check_<?= $todo['project_todo_id']; ?>"
                             data-id="<?= $todo['project_todo_id']; ?>"
@@ -647,12 +647,12 @@ $project_todos = $ProjecttodosModel->where('task_id', $task_id)->orderBy('projec
                           <label class="custom-control-label mb-0"
                             for="todo_check_<?= $todo['project_todo_id']; ?>"
                             id="todo_text_label_<?= $todo['project_todo_id']; ?>"
-                            style="cursor:pointer;<?= $todo['is_completed'] ? 'text-decoration:line-through;color:#94a3b8;' : 'color:#1e293b;'; ?>font-size:14px;line-height:1.4;">
+                            style="cursor:pointer;<?= $todo['is_completed'] ? 'text-decoration:line-through;color:#94a3b8;' : 'color:#1e293b;'; ?>font-size:14px;line-height:1.4;display:block;white-space:normal;word-break:break-word;overflow-wrap:anywhere;">
                             <?= esc($todo['todo_text']); ?>
                           </label>
                         </div>
                       </div>
-                      <div class="d-flex align-items-center" style="gap:8px;flex-shrink:0;">
+                      <div class="d-flex align-items-center" style="gap:8px;flex-shrink:0;padding-top:1px;">
                         <?php if ($todo_assignee):
                           $_aname  = trim($todo_assignee['first_name'].' '.$todo_assignee['last_name']);
                           $_aphoto = trim($todo_assignee['photo'] ?? '');

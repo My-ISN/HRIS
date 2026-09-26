@@ -72,7 +72,7 @@ $priceRanges = $price_ranges;
 
         <div class="row mb-4">
           <div class="col-12">
-            <h5>Alamat KTP Penanggung Jawab</h5>
+            <h5>Alamat KTP</h5>
           </div>
           <div class="col-md-3">
             <div class="form-group">
@@ -491,13 +491,13 @@ $priceRanges = $price_ranges;
               </div>
               <div class="col-md-3">
                 <div class="form-group">
-                  <label>Nomor NPWP Perusahaan <span class="text-danger">*</span></label>
+                  <label>Nomor NPWP <span class="text-danger">*</span></label>
                   <input type="text" name="npwp" class="form-control">
                 </div>
               </div>
               <div class="col-md-3">
                 <div class="form-group">
-                  <label for="fileNPWP">Upload NPWP Perusahaan <span class="text-danger">*</span></label>
+                  <label for="fileNPWP">Upload NPWP <span class="text-danger">*</span></label>
                   <div class="custom-file">
                     <input type="file" name="file_npwp" class="custom-file-input" id="fileNPWP">
                     <label class="custom-file-label" for="fileNPWP">Pilih file...</label>
@@ -883,6 +883,73 @@ $priceRanges = $price_ranges;
                 <i class="fa fa-plus"></i> Tambah Item
               </button>
             </div>
+
+            <!-- ===== LAPTOP CADANGAN (opsional, TIDAK dikenakan biaya) ===== -->
+            <div class="mt-4">
+              <h5><i class="fas fa-laptop-medical mr-2 text-secondary"></i>Laptop Cadangan <small class="text-muted font-weight-normal">(Opsional, tanpa biaya)</small></h5>
+              <div class="table-responsive">
+                <table class="table table-bordered table-sm" id="cadangan_table" style="display:none;">
+                  <thead>
+                    <tr>
+                      <th width="60%">Produk</th>
+                      <th width="25%">Qty</th>
+                      <th width="15%">Aksi</th>
+                    </tr>
+                  </thead>
+                  <tbody id="cadangan_table_body"></tbody>
+                </table>
+              </div>
+              <button type="button" id="add_cadangan" class="btn btn-outline-secondary btn-sm">
+                <i class="fa fa-plus"></i> Tambah Laptop Cadangan
+              </button>
+              <input type="hidden" name="laptop_cadangan_json" id="laptop_cadangan_json" value="[]">
+              <small class="text-muted d-block mt-1"><i class="fas fa-info-circle"></i> Jumlah diisi manual oleh admin, tidak memengaruhi harga sewa. Hanya muncul sebagai catatan di Surat Perjanjian &amp; Invoice.</small>
+            </div>
+
+            <script>
+              (function () {
+                const laptopOptionsHtml = document.querySelector('#item_table_body .item-select').innerHTML;
+                const cTable = document.getElementById('cadangan_table');
+                const cBody  = document.getElementById('cadangan_table_body');
+                const cJson  = document.getElementById('laptop_cadangan_json');
+
+                function cadanganRow() {
+                  const tr = document.createElement('tr');
+                  tr.innerHTML = `
+                    <td><select class="form-control form-control-sm cadangan-select">${laptopOptionsHtml}</select></td>
+                    <td><input type="number" class="form-control form-control-sm cadangan-qty" min="1" value="1"></td>
+                    <td><button type="button" class="btn btn-secondary btn-sm cadangan-remove"><i class="fa fa-times"></i></button></td>`;
+                  return tr;
+                }
+
+                function updateCadanganJson() {
+                  const rows = [];
+                  cBody.querySelectorAll('tr').forEach(function (tr) {
+                    const sel = tr.querySelector('.cadangan-select');
+                    const qty = parseInt(tr.querySelector('.cadangan-qty').value) || 0;
+                    if (sel.value && qty > 0) {
+                      rows.push({ kode_laptop: sel.value, nama_laptop: sel.selectedOptions[0].textContent.trim(), qty: qty });
+                    }
+                  });
+                  cJson.value = JSON.stringify(rows);
+                  cTable.style.display = cBody.children.length ? '' : 'none';
+                }
+
+                document.getElementById('add_cadangan').addEventListener('click', function () {
+                  cBody.appendChild(cadanganRow());
+                  cTable.style.display = '';
+                  updateCadanganJson();
+                });
+                cBody.addEventListener('change', updateCadanganJson);
+                cBody.addEventListener('input', updateCadanganJson);
+                cBody.addEventListener('click', function (e) {
+                  const btn = e.target.closest('.cadangan-remove');
+                  if (!btn) return;
+                  btn.closest('tr').remove();
+                  updateCadanganJson();
+                });
+              })();
+            </script>
 
             <script>
               // 1. Fetch Price from Database (dengan pesan error + debug di console)
