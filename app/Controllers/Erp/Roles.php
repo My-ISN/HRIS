@@ -40,7 +40,7 @@ class Roles extends BaseController
 		if (!$session->has('sup_username')) {
 			return redirect()->to(site_url('erp/login'));
 		}
-		$can_access_roles = ($user_info['user_type'] == 'company' || in_array("profile_completeness", staff_role_resource()));
+		$can_access_roles = ($user_info['user_type'] == 'company' || in_array("role1", staff_role_resource()) || in_array("profile_completeness", staff_role_resource()));
 		if (!$can_access_roles && !empty($user_info['user_role_id'])) {
 			$role_row = $RolesModel->where('role_id', $user_info['user_role_id'])->first();
 			if ($role_row && ((string)($role_row['role_access'] ?? '') === '1' || stripos($role_row['role_name'] ?? '', 'super admin') !== false || stripos($role_row['role_name'] ?? '', 'superadmin') !== false)) {

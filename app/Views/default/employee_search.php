@@ -21,10 +21,7 @@ if (!$_es_is_admin && !empty($user_info['user_role_id'])) {
     }
 }
 
-$_es_res      = staff_role_resource();
-
-// Admin selalu tampil, staff perlu permission employee_search
-if (!$_es_is_admin && !in_array('employee_search', $_es_res)) return;
+// Selalu aktif untuk user yang login tanpa perlu konfigurasi role
 
 $_es_api  = site_url('erp/employees/search_json');
 $_es_base = rtrim(base_url(), '/');
