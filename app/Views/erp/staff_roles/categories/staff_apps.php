@@ -1162,6 +1162,40 @@ $p = $role_class_prefix ?? 'role-checkbox';
 					]
 				},
 
+				// Piutang & Hutang Perusahaan
+				{
+					id: "",
+					class: "<?= $p ?> custom-control-input input-light-primary",
+					text: "Piutang & Hutang Perusahaan",
+					value: "hr_hutang", check: "<?= get_role_check("hr_hutang", $role_resources_ids) ?>",
+					items: [
+						{
+							id: "",
+							class: "<?= $p ?> custom-control-input input-light-primary",
+							text: "<?= lang('Main.xin_role_enable'); ?>",
+							value: "hutang1", check: "<?= get_role_check("hutang1", $role_resources_ids) ?>",
+						},
+						{
+							id: "",
+							class: "<?= $p ?> custom-control-input input-light-primary",
+							text: "<?= lang('Main.xin_add'); ?>",
+							value: "hutang2", check: "<?= get_role_check("hutang2", $role_resources_ids) ?>",
+						},
+						{
+							id: "",
+							class: "<?= $p ?> custom-control-input input-light-primary",
+							text: "<?= lang('Main.xin_edit'); ?>",
+							value: "hutang3", check: "<?= get_role_check("hutang3", $role_resources_ids) ?>",
+						},
+						{
+							id: "",
+							class: "<?= $p ?> custom-control-input input-light-primary",
+							text: "<?= lang('Main.xin_delete'); ?>",
+							value: "hutang4", check: "<?= get_role_check("hutang4", $role_resources_ids) ?>",
+						}
+					]
+				},
+
 				// 11. Staff Requests (Permintaan Karyawan)
 				{
 					id: "",

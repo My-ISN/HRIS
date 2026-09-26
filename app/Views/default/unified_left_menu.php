@@ -752,9 +752,9 @@ if ($is_company) {
     </li>
   <?php } ?>
 
-  <!-- 17. Hutang -->
-  <?php if ($is_company || $has_access('hutang1')) { ?>
-    <li class="pc-item">
+  <!-- 17. Piutang & Hutang Perusahaan -->
+  <?php if ($is_company || $has_access('hutang1') || $has_access('hr_hutang')) { ?>
+    <li class="pc-item <?php if (isset($path_url) && in_array($path_url, ['hutang', 'piutang'])) echo 'active'; ?>">
       <a href="<?= site_url('erp/hutang'); ?>" class="pc-link">
         <span class="pc-micon"><i data-feather="credit-card" style="color:#EF5350;"></i></span>
         <span class="pc-mtext"><?= lang('Dashboard.left_hutang'); ?></span>

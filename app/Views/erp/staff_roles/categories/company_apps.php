@@ -173,7 +173,7 @@ $p = $role_class_prefix ?? 'role-checkbox';
 				{
 					id: "",
 					class: "<?= $p ?> custom-control-input input-light-primary",
-					text: "Hutang",
+					text: "Piutang & Hutang Perusahaan",
 					add_info: "",
 					
 					value: "hr_hutang", check: "<?= get_role_check("hr_hutang", $role_resources_ids) ?>",

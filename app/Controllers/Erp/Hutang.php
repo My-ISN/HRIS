@@ -43,6 +43,34 @@ class Hutang extends BaseController
         return null;
     }
 
+    private function canAccess($s, $permission = 'hutang1'): bool
+    {
+        if (!$s) return false;
+        $user_info = $s['user_info'] ?? null;
+        if (!$user_info) return false;
+
+        // Super User / Company
+        if (in_array($user_info['user_type'], ['company', 'super_user', 'superadmin'])) {
+            return true;
+        }
+
+        // Staff
+        if ($user_info['user_type'] === 'staff') {
+            // Cek All Menu Access (role_access == 1)
+            if (!empty($user_info['user_role_id'])) {
+                $db = $this->getDb();
+                $role_row = $db->table('ci_staff_roles')->where('role_id', $user_info['user_role_id'])->get()->getRowArray();
+                if ($role_row && (string)($role_row['role_access'] ?? '') === '1') {
+                    return true;
+                }
+            }
+            $resources = staff_role_resource();
+            return in_array($permission, $resources) || in_array('hr_hutang', $resources);
+        }
+
+        return false;
+    }
+
     private function getScopedRows($db, $s)
     {
         $company_id = (int)$s['company_id'];
@@ -77,12 +105,15 @@ class Hutang extends BaseController
             }
         }
 
+        $pct_bayar = $total_hutang > 0 ? min(round(($total_bayar / $total_hutang) * 100), 100) : 0;
+
         return [
             'total_hutang' => $total_hutang,
             'total_bayar'  => $total_bayar,
             'sisa_hutang'  => $sisa_hutang,
             'total_count'  => count($rows),
             'lunas_count'  => $lunas_count,
+            'pct_bayar'    => $pct_bayar,
         ];
     }
 
@@ -92,19 +123,16 @@ class Hutang extends BaseController
         if ($redirect) return $redirect;
         $s = $this->getSession();
         
-        $user_info = $s['user_info'];
-        if ($user_info['user_type'] != 'company') {
-            if ($user_info['user_type'] != 'staff' || !in_array('hutang1', staff_role_resource())) {
-                $s['session']->setFlashdata('unauthorized_module', lang('Dashboard.xin_error_unauthorized_module'));
-                return redirect()->to(site_url('erp/desk'));
-            }
+        if (!$this->canAccess($s, 'hutang1')) {
+            $s['session']->setFlashdata('unauthorized_module', lang('Dashboard.xin_error_unauthorized_module'));
+            return redirect()->to(site_url('erp/desk'));
         }
 
         $SystemModel = new SystemModel();
         $xin_system  = $SystemModel->where('setting_id', 1)->first();
 
         // Pre-compute stats so stat cards are populated instantly on initial page render
-        $initial_stats = ['total_hutang' => 0, 'total_bayar' => 0, 'sisa_hutang' => 0, 'total_count' => 0, 'lunas_count' => 0];
+        $initial_stats = ['total_hutang' => 0, 'total_bayar' => 0, 'sisa_hutang' => 0, 'total_count' => 0, 'lunas_count' => 0, 'pct_bayar' => 0];
         try {
             $db   = $this->getDb();
             $rows = $this->getScopedRows($db, $s);
@@ -113,13 +141,16 @@ class Hutang extends BaseController
             log_message('error', 'Hutang index pre-stats error: ' . $e->getMessage());
         }
 
-        $data['title']         = 'Catatan Hutang | ' . $xin_system['application_name'];
+        $data['title']         = 'Piutang & Hutang Perusahaan | ' . $xin_system['application_name'];
         $data['path_url']      = 'hutang';
-        $data['breadcrumbs']   = 'Catatan Hutang';
+        $data['breadcrumbs']   = 'Piutang & Hutang Perusahaan';
         $data['user_id']       = $s['user_id'];
         $data['user_info']     = $s['user_info'];
         $data['xin_system']    = $xin_system;
         $data['initial_stats'] = $initial_stats;
+        $data['can_add']       = $this->canAccess($s, 'hutang2');
+        $data['can_edit']      = $this->canAccess($s, 'hutang3');
+        $data['can_delete']    = $this->canAccess($s, 'hutang4');
 
         $data['subview'] = view('erp/hutang/hutang_list', $data);
         return view('erp/layout/layout_main', $data);
@@ -131,16 +162,16 @@ class Hutang extends BaseController
             $s   = $this->getSession();
             if (!$s) return $this->response->setJSON(['data' => [], 'stats' => null]);
             
-            $user_info = $s['user_info'];
-            if ($user_info['user_type'] != 'company') {
-                if ($user_info['user_type'] != 'staff' || !in_array('hutang1', staff_role_resource())) {
-                    return $this->response->setJSON(['data' => [], 'stats' => null]);
-                }
+            if (!$this->canAccess($s, 'hutang1')) {
+                return $this->response->setJSON(['data' => [], 'stats' => null]);
             }
 
-            $db   = $this->getDb();
-            $rows = $this->getScopedRows($db, $s);
+            $db    = $this->getDb();
+            $rows  = $this->getScopedRows($db, $s);
             $stats = $this->computeStatsFromRows($rows);
+
+            $can_edit   = $this->canAccess($s, 'hutang3');
+            $can_delete = $this->canAccess($s, 'hutang4');
 
             $data = [];
             foreach ($rows as $r) {
@@ -153,13 +184,12 @@ class Hutang extends BaseController
                 $badge_label = $is_lunas ? 'Lunas' : 'Belum Lunas';
 
                 $actions = '';
-                if ($user_info['user_type'] == 'company' || in_array('hutang1', staff_role_resource())) {
-                    $actions .= '<button class="btn btn-sm btn-light-primary btn-icon mr-1" onclick="showDetail(' . $r['hutang_id'] . ')" data-toggle="tooltip" title="Detail & Bayar"><i class="feather icon-eye"></i></button>';
-                }
-                if ($user_info['user_type'] == 'company' || in_array('hutang3', staff_role_resource())) {
+                $actions .= '<button class="btn btn-sm btn-light-primary btn-icon mr-1" onclick="showDetail(' . $r['hutang_id'] . ')" data-toggle="tooltip" title="Detail & Riwayat Bayar"><i class="feather icon-eye"></i></button>';
+                
+                if ($can_edit) {
                     $actions .= '<button class="btn btn-sm btn-light-warning btn-icon mr-1" onclick="editHutang(' . $r['hutang_id'] . ',\'' . esc($r['judul_hutang']) . '\',' . $r['jumlah_hutang'] . ',\'' . $r['tanggal_hutang'] . '\',\'' . esc(addslashes($r['keterangan'] ?? '')) . '\')" data-toggle="tooltip" title="Edit"><i class="feather icon-edit"></i></button>';
                 }
-                if ($user_info['user_type'] == 'company' || in_array('hutang4', staff_role_resource())) {
+                if ($can_delete) {
                     $actions .= '<button class="btn btn-sm btn-light-danger btn-icon" onclick="deleteHutang(' . $r['hutang_id'] . ')" data-toggle="tooltip" title="Hapus"><i class="feather icon-trash-2"></i></button>';
                 }
 
@@ -167,15 +197,15 @@ class Hutang extends BaseController
                     <div class="progress flex-grow-1 mr-2" style="height:6px;border-radius:4px;">
                         <div class="progress-bar bg-' . $badge_color . '" style="width:' . $status_pct . '%"></div>
                     </div>
-                    <small class="text-muted">' . $status_pct . '%</small></div>';
+                    <small class="text-muted font-weight-bold">' . $status_pct . '%</small></div>';
 
                 $data[] = [
-                    '<div><strong>' . esc($r['judul_hutang']) . '</strong><br><small class="text-muted">' . esc($r['keterangan'] ?? '') . '</small></div>',
-                    'Rp ' . number_format($total_hutang_akhir, 0, ',', '.'),
-                    '<span class="text-success">Rp ' . number_format((int)$r['total_bayar'], 0, ',', '.') . '</span>',
+                    '<div><strong style="color:#1a202c;">' . esc($r['judul_hutang']) . '</strong>' . (!empty($r['keterangan']) ? '<br><small class="text-muted">' . esc($r['keterangan']) . '</small>' : '') . '</div>',
+                    '<strong>Rp ' . number_format($total_hutang_akhir, 0, ',', '.') . '</strong>',
+                    '<span class="text-success font-weight-bold">Rp ' . number_format((int)$r['total_bayar'], 0, ',', '.') . '</span>',
                     '<span class="text-danger font-weight-bold">Rp ' . number_format($sisa_hutang, 0, ',', '.') . '</span>',
                     $progress,
-                    '<span class="badge badge-light-' . $badge_color . '">' . $badge_label . '</span>',
+                    '<span class="badge badge-light-' . $badge_color . '" style="font-weight:600;padding:5px 9px;">' . $badge_label . '</span>',
                     date('d M Y', strtotime($r['tanggal_hutang'])),
                     '<div class="d-flex">' . $actions . '</div>',
                 ];
@@ -200,13 +230,8 @@ class Hutang extends BaseController
     {
         try {
             $s = $this->getSession();
-            if (!$s) return $this->response->setJSON(['total_hutang' => 0, 'total_bayar' => 0, 'sisa_hutang' => 0, 'total_count' => 0, 'lunas_count' => 0]);
-            
-            $user_info = $s['user_info'];
-            if ($user_info['user_type'] != 'company') {
-                if ($user_info['user_type'] != 'staff' || !in_array('hutang1', staff_role_resource())) {
-                    return $this->response->setJSON(['total_hutang' => 0, 'total_bayar' => 0, 'sisa_hutang' => 0, 'total_count' => 0, 'lunas_count' => 0]);
-                }
+            if (!$s || !$this->canAccess($s, 'hutang1')) {
+                return $this->response->setJSON(['total_hutang' => 0, 'total_bayar' => 0, 'sisa_hutang' => 0, 'total_count' => 0, 'lunas_count' => 0, 'pct_bayar' => 0]);
             }
 
             $db    = $this->getDb();
@@ -216,7 +241,7 @@ class Hutang extends BaseController
             return $this->response->setJSON($stats);
         } catch (\Throwable $e) {
             log_message('error', 'Hutang stats error: ' . $e->getMessage());
-            return $this->response->setJSON(['total_hutang' => 0, 'total_bayar' => 0, 'sisa_hutang' => 0, 'total_count' => 0, 'lunas_count' => 0]);
+            return $this->response->setJSON(['total_hutang' => 0, 'total_bayar' => 0, 'sisa_hutang' => 0, 'total_count' => 0, 'lunas_count' => 0, 'pct_bayar' => 0]);
         }
     }
 
@@ -225,22 +250,19 @@ class Hutang extends BaseController
         $s = $this->getSession();
         if (!$s) return $this->response->setJSON(['error' => 'Session expired', 'csrf_hash' => csrf_hash()]);
         
-        $user_info = $s['user_info'];
-        if ($user_info['user_type'] != 'company') {
-            if ($user_info['user_type'] != 'staff' || !in_array('hutang2', staff_role_resource())) {
-                return $this->response->setJSON(['error' => 'Anda tidak memiliki akses untuk menambah data.', 'csrf_hash' => csrf_hash()]);
-            }
+        if (!$this->canAccess($s, 'hutang2')) {
+            return $this->response->setJSON(['error' => 'Anda tidak memiliki akses untuk menambah data hutang.', 'csrf_hash' => csrf_hash()]);
         }
 
         $db = $this->getDb();
 
-        $judul   = trim($this->request->getPost('judul_hutang'));
-        $jumlah  = (int) str_replace(['.', ','], '', $this->request->getPost('jumlah_hutang'));
+        $judul   = trim((string)$this->request->getPost('judul_hutang'));
+        $jumlah  = (int) str_replace(['.', ',', ' '], '', (string)$this->request->getPost('jumlah_hutang'));
         $tanggal = $this->request->getPost('tanggal_hutang');
-        $ket     = $this->request->getPost('keterangan');
+        $ket     = trim((string)$this->request->getPost('keterangan'));
 
         if (empty($judul) || $jumlah <= 0 || empty($tanggal)) {
-            return $this->response->setJSON(['error' => 'Judul, jumlah, dan tanggal wajib diisi.', 'csrf_hash' => csrf_hash()]);
+            return $this->response->setJSON(['error' => 'Judul kreditor, jumlah hutang, dan tanggal wajib diisi.', 'csrf_hash' => csrf_hash()]);
         }
 
         $company_id = (int)$s['company_id'];
@@ -253,7 +275,7 @@ class Hutang extends BaseController
             'keterangan'     => $ket,
             'created_at'     => date('Y-m-d H:i:s'),
         ]);
-        return $this->response->setJSON(['result' => 'Hutang berhasil ditambahkan.', 'error' => '', 'csrf_hash' => csrf_hash()]);
+        return $this->response->setJSON(['result' => 'Catatan hutang berhasil ditambahkan.', 'error' => '', 'csrf_hash' => csrf_hash()]);
     }
 
     public function update()
@@ -261,20 +283,17 @@ class Hutang extends BaseController
         $s = $this->getSession();
         if (!$s) return $this->response->setJSON(['error' => 'Session expired', 'csrf_hash' => csrf_hash()]);
         
-        $user_info = $s['user_info'];
-        if ($user_info['user_type'] != 'company') {
-            if ($user_info['user_type'] != 'staff' || !in_array('hutang3', staff_role_resource())) {
-                return $this->response->setJSON(['error' => 'Anda tidak memiliki akses untuk mengubah data.', 'csrf_hash' => csrf_hash()]);
-            }
+        if (!$this->canAccess($s, 'hutang3')) {
+            return $this->response->setJSON(['error' => 'Anda tidak memiliki akses untuk mengubah data.', 'csrf_hash' => csrf_hash()]);
         }
 
         $db = $this->getDb();
 
         $id      = (int)$this->request->getPost('hutang_id');
-        $judul   = trim($this->request->getPost('judul_hutang'));
-        $jumlah  = (int) str_replace(['.', ','], '', $this->request->getPost('jumlah_hutang'));
+        $judul   = trim((string)$this->request->getPost('judul_hutang'));
+        $jumlah  = (int) str_replace(['.', ',', ' '], '', (string)$this->request->getPost('jumlah_hutang'));
         $tanggal = $this->request->getPost('tanggal_hutang');
-        $ket     = $this->request->getPost('keterangan');
+        $ket     = trim((string)$this->request->getPost('keterangan'));
 
         if ($id <= 0 || empty($judul) || $jumlah <= 0 || empty($tanggal)) {
             return $this->response->setJSON(['error' => 'Data tidak valid.', 'csrf_hash' => csrf_hash()]);
@@ -290,7 +309,7 @@ class Hutang extends BaseController
               AND (user_id = ? OR user_id = ? OR user_id IN (SELECT user_id FROM ci_erp_users WHERE company_id = ?))
         ", [$judul, $jumlah, $tanggal, $ket, $id, $company_id, $user_id, $company_id]);
 
-        return $this->response->setJSON(['result' => 'Hutang berhasil diperbarui.', 'error' => '', 'csrf_hash' => csrf_hash()]);
+        return $this->response->setJSON(['result' => 'Catatan hutang berhasil diperbarui.', 'error' => '', 'csrf_hash' => csrf_hash()]);
     }
 
     public function delete()
@@ -298,11 +317,8 @@ class Hutang extends BaseController
         $s = $this->getSession();
         if (!$s) return $this->response->setJSON(['error' => 'Session expired', 'csrf_hash' => csrf_hash()]);
         
-        $user_info = $s['user_info'];
-        if ($user_info['user_type'] != 'company') {
-            if ($user_info['user_type'] != 'staff' || !in_array('hutang4', staff_role_resource())) {
-                return $this->response->setJSON(['error' => 'Anda tidak memiliki akses untuk menghapus data.', 'csrf_hash' => csrf_hash()]);
-            }
+        if (!$this->canAccess($s, 'hutang4')) {
+            return $this->response->setJSON(['error' => 'Anda tidak memiliki akses untuk menghapus data.', 'csrf_hash' => csrf_hash()]);
         }
 
         $db = $this->getDb();
@@ -318,7 +334,7 @@ class Hutang extends BaseController
               AND (user_id = ? OR user_id = ? OR user_id IN (SELECT user_id FROM ci_erp_users WHERE company_id = ?))
         ", [$id, $company_id, $user_id, $company_id]);
 
-        return $this->response->setJSON(['result' => 'Hutang berhasil dihapus.', 'error' => '', 'csrf_hash' => csrf_hash()]);
+        return $this->response->setJSON(['result' => 'Catatan hutang berhasil dihapus.', 'error' => '', 'csrf_hash' => csrf_hash()]);
     }
 
     public function detail()
@@ -326,11 +342,8 @@ class Hutang extends BaseController
         $s = $this->getSession();
         if (!$s) return $this->response->setJSON(['error' => 'Session expired']);
         
-        $user_info = $s['user_info'];
-        if ($user_info['user_type'] != 'company') {
-            if ($user_info['user_type'] != 'staff' || !in_array('hutang1', staff_role_resource())) {
-                return $this->response->setJSON(['error' => 'Unauthorized access']);
-            }
+        if (!$this->canAccess($s, 'hutang1')) {
+            return $this->response->setJSON(['error' => 'Unauthorized access']);
         }
 
         $db = $this->getDb();
@@ -347,16 +360,16 @@ class Hutang extends BaseController
 
         if (!$hutang) return $this->response->setJSON(['error' => 'Data tidak ditemukan']);
 
-        $bayars = $db->table('ci_hutang_bayar')->where('hutang_id', $id)->orderBy('tanggal_bayar', 'ASC')->get()->getResultArray();
+        $bayars = $db->table('ci_hutang_bayar')->where('hutang_id', $id)->orderBy('tanggal_bayar', 'ASC')->orderBy('bayar_id', 'ASC')->get()->getResultArray();
         
         $total_bayar  = 0;
         $total_tambah = 0;
         foreach ($bayars as $b) {
             $tipe = isset($b['tipe']) ? $b['tipe'] : 'bayar';
             if ($tipe === 'tambah') {
-                $total_tambah += $b['jumlah'];
+                $total_tambah += (int)$b['jumlah'];
             } else {
-                $total_bayar += $b['jumlah'];
+                $total_bayar += (int)$b['jumlah'];
             }
         }
         
@@ -370,6 +383,8 @@ class Hutang extends BaseController
             'total_bayar'        => (int)$total_bayar,
             'total_tambah'       => (int)$total_tambah,
             'sisa'               => (int)$sisa,
+            'can_add'            => $this->canAccess($s, 'hutang2'),
+            'can_delete'         => $this->canAccess($s, 'hutang4'),
             'csrf_hash'          => csrf_hash(),
         ]);
     }
@@ -379,22 +394,19 @@ class Hutang extends BaseController
         $s = $this->getSession();
         if (!$s) return $this->response->setJSON(['error' => 'Session expired', 'csrf_hash' => csrf_hash()]);
         
-        $user_info = $s['user_info'];
-        if ($user_info['user_type'] != 'company') {
-            if ($user_info['user_type'] != 'staff' || !in_array('hutang2', staff_role_resource())) {
-                return $this->response->setJSON(['error' => 'Anda tidak memiliki akses untuk menambah pembayaran.', 'csrf_hash' => csrf_hash()]);
-            }
+        if (!$this->canAccess($s, 'hutang2')) {
+            return $this->response->setJSON(['error' => 'Anda tidak memiliki akses untuk menambah pembayaran.', 'csrf_hash' => csrf_hash()]);
         }
 
         $db = $this->getDb();
 
         $hutang_id = (int)$this->request->getPost('hutang_id');
-        $jumlah    = (int) str_replace(['.', ','], '', $this->request->getPost('jumlah_bayar'));
+        $jumlah    = (int) str_replace(['.', ',', ' '], '', (string)$this->request->getPost('jumlah_bayar'));
         $tanggal   = $this->request->getPost('tanggal_bayar');
-        $catatan   = $this->request->getPost('catatan_bayar');
+        $catatan   = trim((string)$this->request->getPost('catatan_bayar'));
 
         if ($hutang_id <= 0 || $jumlah <= 0 || empty($tanggal)) {
-            return $this->response->setJSON(['error' => 'Jumlah dan tanggal wajib diisi.', 'csrf_hash' => csrf_hash()]);
+            return $this->response->setJSON(['error' => 'Nominal pembayaran dan tanggal bayar wajib diisi.', 'csrf_hash' => csrf_hash()]);
         }
         $db->table('ci_hutang_bayar')->insert([
             'hutang_id'     => $hutang_id,
@@ -404,7 +416,7 @@ class Hutang extends BaseController
             'tipe'          => 'bayar',
             'created_at'    => date('Y-m-d H:i:s'),
         ]);
-        return $this->response->setJSON(['result' => 'Pembayaran berhasil dicatat.', 'error' => '', 'csrf_hash' => csrf_hash()]);
+        return $this->response->setJSON(['result' => 'Pembayaran cicilan berhasil dicatat.', 'error' => '', 'csrf_hash' => csrf_hash()]);
     }
 
     public function add_tambah()
@@ -412,22 +424,19 @@ class Hutang extends BaseController
         $s = $this->getSession();
         if (!$s) return $this->response->setJSON(['error' => 'Session expired', 'csrf_hash' => csrf_hash()]);
         
-        $user_info = $s['user_info'];
-        if ($user_info['user_type'] != 'company') {
-            if ($user_info['user_type'] != 'staff' || !in_array('hutang2', staff_role_resource())) {
-                return $this->response->setJSON(['error' => 'Anda tidak memiliki akses untuk menambah data hutang.', 'csrf_hash' => csrf_hash()]);
-            }
+        if (!$this->canAccess($s, 'hutang2')) {
+            return $this->response->setJSON(['error' => 'Anda tidak memiliki akses untuk menambah data hutang.', 'csrf_hash' => csrf_hash()]);
         }
 
         $db = $this->getDb();
 
         $hutang_id = (int)$this->request->getPost('hutang_id');
-        $jumlah    = (int) str_replace(['.', ','], '', $this->request->getPost('jumlah_tambah'));
+        $jumlah    = (int) str_replace(['.', ',', ' '], '', (string)$this->request->getPost('jumlah_tambah'));
         $tanggal   = $this->request->getPost('tanggal_tambah');
-        $catatan   = $this->request->getPost('catatan_tambah');
+        $catatan   = trim((string)$this->request->getPost('catatan_tambah'));
 
         if ($hutang_id <= 0 || $jumlah <= 0 || empty($tanggal)) {
-            return $this->response->setJSON(['error' => 'Jumlah dan tanggal wajib diisi.', 'csrf_hash' => csrf_hash()]);
+            return $this->response->setJSON(['error' => 'Nominal penambahan hutang dan tanggal wajib diisi.', 'csrf_hash' => csrf_hash()]);
         }
         $db->table('ci_hutang_bayar')->insert([
             'hutang_id'     => $hutang_id,
@@ -445,17 +454,14 @@ class Hutang extends BaseController
         $s = $this->getSession();
         if (!$s) return $this->response->setJSON(['error' => 'Session expired', 'csrf_hash' => csrf_hash()]);
         
-        $user_info = $s['user_info'];
-        if ($user_info['user_type'] != 'company') {
-            if ($user_info['user_type'] != 'staff' || !in_array('hutang4', staff_role_resource())) {
-                return $this->response->setJSON(['error' => 'Anda tidak memiliki akses untuk menghapus pembayaran.', 'csrf_hash' => csrf_hash()]);
-            }
+        if (!$this->canAccess($s, 'hutang4')) {
+            return $this->response->setJSON(['error' => 'Anda tidak memiliki akses untuk menghapus riwayat transaksi.', 'csrf_hash' => csrf_hash()]);
         }
 
         $db = $this->getDb();
 
         $bayar_id = (int)$this->request->getPost('bayar_id');
         $db->table('ci_hutang_bayar')->where('bayar_id', $bayar_id)->delete();
-        return $this->response->setJSON(['result' => 'Data bayar dihapus.', 'error' => '', 'csrf_hash' => csrf_hash()]);
+        return $this->response->setJSON(['result' => 'Riwayat transaksi berhasil dihapus.', 'error' => '', 'csrf_hash' => csrf_hash()]);
     }
 }

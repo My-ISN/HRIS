@@ -108,6 +108,13 @@ class Roles extends BaseController
 					if (in_array('kurir1', $resources) && !in_array('hr_kurir', $resources)) {
 						$resources[] = 'hr_kurir';
 					}
+					// Hutang auto-sync
+					if (in_array('hr_hutang', $resources) && !in_array('hutang1', $resources)) {
+						$resources[] = 'hutang1';
+					}
+					if (in_array('hutang1', $resources) && !in_array('hr_hutang', $resources)) {
+						$resources[] = 'hr_hutang';
+					}
 					// Mobile Notes auto-sync
 					if (in_array('mobile_notes_enable', $resources) && !in_array('mobile_notes_view', $resources)) {
 						$resources[] = 'mobile_notes_view';
@@ -218,6 +225,13 @@ class Roles extends BaseController
 					}
 					if (in_array('kurir1', $resources) && !in_array('hr_kurir', $resources)) {
 						$resources[] = 'hr_kurir';
+					}
+					// Hutang auto-sync
+					if (in_array('hr_hutang', $resources) && !in_array('hutang1', $resources)) {
+						$resources[] = 'hutang1';
+					}
+					if (in_array('hutang1', $resources) && !in_array('hr_hutang', $resources)) {
+						$resources[] = 'hr_hutang';
 					}
 					// Mobile Notes auto-sync
 					if (in_array('mobile_notes_enable', $resources) && !in_array('mobile_notes_view', $resources)) {
@@ -389,6 +403,11 @@ class Roles extends BaseController
 			'bug2'                 => 'Bugs: Create',
 			'bug3'                 => 'Bugs: Edit',
 			'bug4'                 => 'Bugs: Delete',
+			'hr_hutang'            => 'Piutang & Hutang Perusahaan',
+			'hutang1'              => 'Piutang & Hutang: Enable',
+			'hutang2'              => 'Piutang & Hutang: Tambah',
+			'hutang3'              => 'Piutang & Hutang: Edit',
+			'hutang4'              => 'Piutang & Hutang: Hapus',
 			'hr_budget_expense'    => 'Budget & Expenses',
 			'bgt_dash'              => 'Budget & Expenses: Dashboard Enable',
 			'bgt1'                  => 'Budget & Expenses: Budgets View',
