@@ -76,12 +76,6 @@ $mem_info = $MembershipModel->where('membership_id', $cmembership['membership_id
 	padding: 1.25rem;
 	background: #f8fafc;
 }
-.role-info-card {
-	background: #ffffff;
-	border: 1px solid #e2e8f0;
-	border-radius: 8px;
-	box-shadow: 0 1px 3px rgba(0,0,0,0.04);
-}
 .role-category-card {
 	background: #ffffff;
 	border: 1px solid #e2e8f0;
@@ -172,74 +166,80 @@ $mem_info = $MembershipModel->where('membership_id', $cmembership['membership_id
 
 	<!-- Modal Body (Scrollable) -->
 	<div class="modal-body role-modal-body">
-		<!-- Top Controls: Info & Preset Toolbar -->
-		<div class="role-info-card p-3 mb-3">
-			<div class="row align-items-center">
-				<!-- Kolom Kiri: Role Name & Access -->
-				<div class="col-lg-5 col-md-12 mb-3 mb-lg-0 border-right-lg">
-					<div class="form-group mb-2">
-						<label class="font-weight-bold text-dark small mb-1" for="role_name">
-							<?= lang('Users.xin_role_name'); ?> <span class="text-danger">*</span>
-						</label>
-						<input class="form-control form-control-sm" placeholder="<?= lang('Users.xin_role_name'); ?>" name="role_name" type="text" value="<?= esc($result['role_name']); ?>" required>
-					</div>
-					<div class="form-group mb-0">
-						<label class="font-weight-bold text-dark small mb-1" for="role_access_modal">
-							<?= lang('Users.xin_role_access'); ?> <span class="text-danger">*</span>
-						</label>
-						<select class="form-control form-control-sm custom-select" id="role_access_modal" name="role_access" data-plugin="select_hrm">
-							<option value="2" <?php if ($result['role_access'] == 2): ?> selected="selected" <?php endif; ?>>
-								<?= lang('Users.xin_role_cmenu'); ?>
-							</option>
-							<option value="1" <?php if ($result['role_access'] == 1): ?> selected="selected" <?php endif; ?>>
-								<?= lang('Users.xin_role_all_menu'); ?>
-							</option>
-						</select>
-					</div>
+		<!-- Top Controls: Balanced 3-Column Row -->
+		<div class="row align-items-start mb-2">
+			<!-- 1. Role Name -->
+			<div class="col-md-4 mb-2">
+				<div class="form-group mb-0">
+					<label class="font-weight-bold text-dark small mb-1" for="role_name">
+						<?= lang('Users.xin_role_name'); ?> <span class="text-danger">*</span>
+					</label>
+					<input class="form-control form-control-sm" placeholder="<?= lang('Users.xin_role_name'); ?>" name="role_name" type="text" value="<?= esc($result['role_name']); ?>" required>
 				</div>
+			</div>
 
-				<!-- Kolom Kanan: Template Preset Akses -->
-				<div class="col-lg-7 col-md-12 pl-lg-3">
+			<!-- 2. Select Access -->
+			<div class="col-md-4 mb-2">
+				<div class="form-group mb-0">
+					<label class="font-weight-bold text-dark small mb-1" for="role_access_modal">
+						<?= lang('Users.xin_role_access'); ?> <span class="text-danger">*</span>
+					</label>
+					<select class="form-control form-control-sm custom-select" id="role_access_modal" name="role_access" data-plugin="select_hrm">
+						<option value="2" <?php if ($result['role_access'] == 2): ?> selected="selected" <?php endif; ?>>
+							<?= lang('Users.xin_role_cmenu'); ?>
+						</option>
+						<option value="1" <?php if ($result['role_access'] == 1): ?> selected="selected" <?php endif; ?>>
+							<?= lang('Users.xin_role_all_menu'); ?>
+						</option>
+					</select>
+				</div>
+			</div>
+
+			<!-- 3. Template Preset -->
+			<div class="col-md-4 mb-2">
+				<div class="form-group mb-0">
 					<div class="d-flex justify-content-between align-items-center mb-1">
 						<label class="font-weight-bold text-dark small mb-0">
-							<i class="feather icon-bookmark text-primary mr-1"></i> Template Preset Akses
+							<i class="feather icon-bookmark text-primary mr-1"></i> Template Preset
 						</label>
-						<button type="button" class="btn btn-xs btn-outline-primary" id="btn_toggle_save_preset">
-							<i class="feather icon-plus mr-1"></i> Simpan Preset Baru
-						</button>
+						<a href="javascript:void(0)" class="small text-primary font-weight-bold" id="btn_toggle_save_preset">
+							<i class="feather icon-plus mr-1"></i>Simpan Baru
+						</a>
 					</div>
-					<div class="input-group input-group-sm mb-1">
+					<div class="input-group input-group-sm">
 						<select class="form-control custom-select" id="preset_select_edit">
-							<option value="">-- Pilih Template Preset --</option>
+							<option value="">-- Pilih Preset --</option>
 						</select>
 						<div class="input-group-append">
-							<button type="button" class="btn btn-primary" id="btn_apply_preset_edit" title="Terapkan preset ini ke daftar hak akses">
+							<button type="button" class="btn btn-primary" id="btn_apply_preset_edit" title="Terapkan preset ini">
 								<i class="feather icon-check mr-1"></i> Terapkan
 							</button>
-							<button type="button" class="btn btn-outline-secondary" id="btn_edit_preset_edit" title="Edit nama/resource preset terpilih">
+							<button type="button" class="btn btn-outline-secondary" id="btn_edit_preset_edit" title="Edit nama/resource preset">
 								<i class="feather icon-edit-2"></i>
 							</button>
-							<button type="button" class="btn btn-outline-danger" id="btn_delete_preset_edit" title="Hapus preset terpilih">
+							<button type="button" class="btn btn-outline-danger" id="btn_delete_preset_edit" title="Hapus preset">
 								<i class="feather icon-trash-2"></i>
 							</button>
 						</div>
 					</div>
-					<div id="save_preset_area_edit" style="display:none;" class="mt-2 p-2 bg-light border rounded">
-						<div class="input-group input-group-sm">
-							<input type="text" class="form-control" id="new_preset_name_edit" placeholder="Nama preset baru...">
-							<div class="input-group-append">
-								<button type="button" class="btn btn-success" id="btn_save_preset_edit">
-									<i class="feather icon-save mr-1"></i> Simpan
-								</button>
-								<button type="button" class="btn btn-light" id="btn_cancel_preset_edit">
-									Batal
-								</button>
-							</div>
-						</div>
-						<small class="text-muted d-block mt-1">Preset baru akan otomatis menyimpan seluruh centangan hak akses yang sedang aktif saat ini.</small>
-					</div>
 				</div>
 			</div>
+		</div>
+
+		<!-- Area Simpan Preset Baru (Collapsible) -->
+		<div id="save_preset_area_edit" style="display:none;" class="mb-3 p-2 bg-white border rounded shadow-sm">
+			<div class="input-group input-group-sm">
+				<input type="text" class="form-control" id="new_preset_name_edit" placeholder="Ketik nama preset baru...">
+				<div class="input-group-append">
+					<button type="button" class="btn btn-success" id="btn_save_preset_edit">
+						<i class="feather icon-save mr-1"></i> Simpan Preset
+					</button>
+					<button type="button" class="btn btn-light" id="btn_cancel_preset_edit">
+						Batal
+					</button>
+				</div>
+			</div>
+			<small class="text-muted d-block mt-1 pl-1">Preset baru akan otomatis menyimpan seluruh centangan hak akses yang sedang aktif saat ini.</small>
 		</div>
 
 		<!-- Nav Tabs & Quick Search Filter Bar -->
