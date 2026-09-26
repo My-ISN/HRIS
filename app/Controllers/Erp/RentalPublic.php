@@ -232,16 +232,19 @@ class RentalPublic extends BaseController
         $skemaJaminan = trim($request->getPost('skema_jaminan') ?? 'deposit_2dok');
         $depositPost  = $request->getPost('deposit_uang');
 
+        $depositKtpVal = get_rental_deposit_ktp(2);
+        $depositStdVal = get_rental_deposit_standar(2);
+
         if ($skemaJaminan === 'ktp_deposit25') {
-            $DEPOSIT_AMOUNT = 2500000;
+            $DEPOSIT_AMOUNT = $depositKtpVal;
             $requiredDocs   = 0;
         } elseif ($skemaJaminan === 'tanpa_deposit4') {
             $DEPOSIT_AMOUNT = 0;
             $requiredDocs   = 4;
         } else {
-            // Default: deposit_2dok (Rp 700.000 + 2 Dokumen)
+            // Default: deposit_2dok
             $skemaJaminan   = 'deposit_2dok';
-            $DEPOSIT_AMOUNT = 700000;
+            $DEPOSIT_AMOUNT = $depositStdVal;
             $requiredDocs   = 2;
         }
 

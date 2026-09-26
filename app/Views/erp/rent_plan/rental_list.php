@@ -76,14 +76,15 @@ if (!function_exists('renderDepositBadge')) {
             return '<span class="badge badge-light-secondary" style="font-size:' . $size . 'px;font-weight:600;padding:' . $padding . ';border:1px solid #cbd5e1;background:#f8fafc;color:#64748b;" title="Tanpa Deposit (Rp 0)">'
                 . '<i class="fas fa-file-alt mr-1 text-secondary"></i>Tanpa Deposit'
                 . '</span>';
-        } elseif ($dep_val == 2500000) {
+        } elseif ($dep_val >= 1000000) {
+            $depJtText = 'Rp ' . rtrim(rtrim(number_format($dep_val / 1000000, 1, ',', '.'), '0'), ',') . 'jt';
             if ($dep_sts === 'sudah') {
-                return '<span class="badge badge-light-success" style="font-size:' . $size . 'px;font-weight:600;padding:' . $padding . ';border:1px solid #bbf7d0;" title="Deposit Rp 2.500.000 sudah dikembalikan">'
-                    . '<i class="fas fa-check-circle mr-1 text-success"></i>Dep: Rp 2.5jt (Kembali)'
+                return '<span class="badge badge-light-success" style="font-size:' . $size . 'px;font-weight:600;padding:' . $padding . ';border:1px solid #bbf7d0;" title="Deposit Rp ' . number_format($dep_val, 0, ',', '.') . ' sudah dikembalikan">'
+                    . '<i class="fas fa-check-circle mr-1 text-success"></i>Dep: ' . $depJtText . ' (Kembali)'
                     . '</span>';
             } else {
-                return '<span class="badge badge-light-info" style="font-size:' . $size . 'px;font-weight:600;padding:' . $padding . ';border:1px solid #bae6fd;background:#f0f9ff;color:#0369a1;" title="Deposit KTP + Rp 2.500.000 belum dikembalikan">'
-                    . '<i class="fas fa-id-card mr-1 text-info"></i>Dep: Rp 2.5jt'
+                return '<span class="badge badge-light-info" style="font-size:' . $size . 'px;font-weight:600;padding:' . $padding . ';border:1px solid #bae6fd;background:#f0f9ff;color:#0369a1;" title="Deposit KTP + Rp ' . number_format($dep_val, 0, ',', '.') . ' belum dikembalikan">'
+                    . '<i class="fas fa-id-card mr-1 text-info"></i>Dep: ' . $depJtText
                     . '</span>';
             }
         } else {

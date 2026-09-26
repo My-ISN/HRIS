@@ -1,5 +1,7 @@
 <?php
 $admin_fee = $admin_fee ?? get_rental_admin_fee(2);
+$deposit_ktp = $deposit_ktp ?? get_rental_deposit_ktp(2);
+$deposit_standar = $deposit_standar ?? get_rental_deposit_standar(2);
 ?>
 <!DOCTYPE html>
 <html lang="id">
@@ -1329,34 +1331,34 @@ input, select, textarea { border-radius: 8px !important; }
       <div class="card-title"><span>🪪</span> Jaminan</div>
 
       <input type="hidden" name="skema_jaminan" id="skema_jaminan" value="deposit_2dok">
-      <input type="hidden" name="deposit_uang" id="deposit_uang" value="700000">
+      <input type="hidden" name="deposit_uang" id="deposit_uang" value="<?= (int)$deposit_standar ?>">
 
       <!-- Pilihan 3 Opsi Jaminan -->
       <label style="font-size:13px;font-weight:700;color:var(--text);margin-bottom:8px;display:block;">
         Pilih Opsi Jaminan <span style="color:#FF6B35;">*</span>
       </label>
       <div class="skema-jaminan-container">
-        <!-- Opsi 1: Deposit Rp 700.000 + 2 Dokumen -->
+        <!-- Opsi 1: Deposit Rp <?= number_format($deposit_standar, 0, ',', '.') ?> + 2 Dokumen -->
         <div class="skema-card selected" id="skema-card-deposit_2dok" onclick="selectJaminanScheme('deposit_2dok')">
           <div class="skema-radio"></div>
           <div style="flex:1;">
             <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;">
-              <span class="skema-title">Deposit Rp 700.000 + 2 Dokumen</span>
+              <span class="skema-title">Deposit Rp <?= number_format($deposit_standar, 0, ',', '.') ?> + 2 Dokumen</span>
               <span class="skema-badge badge-purple">Standar</span>
             </div>
-            <div class="skema-desc">Deposit uang Rp 700.000 (dikembalikan) + pilih 2 dokumen jaminan asli (<strong>jaminan wajib ditahan</strong> selama masa sewa).</div>
+            <div class="skema-desc">Deposit uang Rp <?= number_format($deposit_standar, 0, ',', '.') ?> (dikembalikan) + pilih 2 dokumen jaminan asli (<strong>jaminan wajib ditahan</strong> selama masa sewa).</div>
           </div>
         </div>
 
-        <!-- Opsi 2: KTP + Deposit Rp 2.500.000 -->
+        <!-- Opsi 2: KTP + Deposit Rp <?= number_format($deposit_ktp, 0, ',', '.') ?> -->
         <div class="skema-card" id="skema-card-ktp_deposit25" onclick="selectJaminanScheme('ktp_deposit25')">
           <div class="skema-radio"></div>
           <div style="flex:1;">
             <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;">
-              <span class="skema-title">KTP + Uang Deposit Rp 2.500.000</span>
+              <span class="skema-title">KTP + Uang Deposit Rp <?= number_format($deposit_ktp, 0, ',', '.') ?></span>
               <span class="skema-badge badge-blue">Praktis</span>
             </div>
-            <div class="skema-desc">Hanya foto KTP + deposit uang Rp 2.500.000 (dikembalikan). Bebas dokumen tambahan.</div>
+            <div class="skema-desc">Hanya foto KTP + deposit uang Rp <?= number_format($deposit_ktp, 0, ',', '.') ?> (dikembalikan). Bebas dokumen tambahan.</div>
           </div>
         </div>
 
@@ -1378,7 +1380,7 @@ input, select, textarea { border-radius: 8px !important; }
         <div style="display:flex;align-items:center;gap:8px;">
           <span style="font-size:18px;">✅</span>
           <div style="font-size:12.5px;color:#1E40AF;font-weight:600;">
-            Tidak perlu dokumen jaminan tambahan! Cukup foto KTP yang Anda lampirkan dan deposit uang Rp 2.500.000 (dikembalikan saat laptop kembali).
+            Tidak perlu dokumen jaminan tambahan! Cukup foto KTP yang Anda lampirkan dan deposit uang Rp <?= number_format($deposit_ktp, 0, ',', '.') ?> (dikembalikan saat laptop kembali).
           </div>
         </div>
       </div>
@@ -2226,9 +2228,9 @@ function updateConfirmationReview() {
   if (rJaminan) {
     if (currentScheme === 'deposit_2dok') {
       const docs = selectedJaminan.filter(v => !v.toLowerCase().includes('deposit'));
-      rJaminan.textContent = `Deposit Rp 700.000 + 2 Dokumen (${docs.join(', ') || 'Belum dipilih'}) (Jaminan Wajib Ditahan)`;
+      rJaminan.textContent = `Deposit Rp ${DEPOSIT_STD_AMOUNT.toLocaleString('id-ID')} + 2 Dokumen (${docs.join(', ') || 'Belum dipilih'}) (Jaminan Wajib Ditahan)`;
     } else if (currentScheme === 'ktp_deposit25') {
-      rJaminan.textContent = 'KTP + Uang Deposit Rp 2.500.000 (Deposit Ditahan Sementara)';
+      rJaminan.textContent = `KTP + Uang Deposit Rp ${DEPOSIT_KTP_AMOUNT.toLocaleString('id-ID')} (Deposit Ditahan Sementara)`;
     } else if (currentScheme === 'tanpa_deposit4') {
       const docs = selectedJaminan.filter(v => !v.toLowerCase().includes('deposit'));
       rJaminan.textContent = `Tanpa Deposit (Rp 0) + 4 Dokumen Asli (${docs.join(', ') || 'Belum dipilih'}) (Jaminan Wajib Ditahan)`;
@@ -2355,8 +2357,10 @@ function calcDuration() {
   fetchPriceByDuration();
 }
 
+const DEPOSIT_KTP_AMOUNT = <?= (int)$deposit_ktp ?>;
+const DEPOSIT_STD_AMOUNT = <?= (int)$deposit_standar ?>;
 let currentScheme = 'deposit_2dok';
-let currentDeposit = 700000;
+let currentDeposit = DEPOSIT_STD_AMOUNT;
 let requiredDocsCount = 2;
 
 function selectJaminanScheme(scheme) {
@@ -2382,22 +2386,22 @@ function selectJaminanScheme(scheme) {
   const labelJaminanCount = document.getElementById('label-jaminan-count');
 
   if (scheme === 'deposit_2dok') {
-    currentDeposit = 700000;
+    currentDeposit = DEPOSIT_STD_AMOUNT;
     requiredDocsCount = 2;
     if (jaminanGroup) jaminanGroup.style.display = 'block';
     if (ktpOnlyNotice) ktpOnlyNotice.style.display = 'none';
     if (ktpUploadOpsi2) ktpUploadOpsi2.style.display = 'none';
     if (cardRek) cardRek.style.display = 'block';
-    if (depositNoticeText) depositNoticeText.textContent = 'Deposit Rp 700.000 akan dikembalikan ke rekening ini setelah laptop kembali dalam kondisi baik.';
+    if (depositNoticeText) depositNoticeText.textContent = `Deposit Rp ${DEPOSIT_STD_AMOUNT.toLocaleString('id-ID')} akan dikembalikan ke rekening ini setelah laptop kembali dalam kondisi baik.`;
     if (labelJaminanCount) labelJaminanCount.textContent = 'wajib pilih 2 dokumen (wajib ditahan)';
   } else if (scheme === 'ktp_deposit25') {
-    currentDeposit = 2500000;
+    currentDeposit = DEPOSIT_KTP_AMOUNT;
     requiredDocsCount = 0;
     if (jaminanGroup) jaminanGroup.style.display = 'none';
     if (ktpOnlyNotice) ktpOnlyNotice.style.display = 'block';
     if (ktpUploadOpsi2) ktpUploadOpsi2.style.display = 'block';
     if (cardRek) cardRek.style.display = 'block';
-    if (depositNoticeText) depositNoticeText.textContent = 'Deposit Rp 2.500.000 akan dikembalikan ke rekening ini setelah laptop kembali dalam kondisi baik.';
+    if (depositNoticeText) depositNoticeText.textContent = `Deposit Rp ${DEPOSIT_KTP_AMOUNT.toLocaleString('id-ID')} akan dikembalikan ke rekening ini setelah laptop kembali dalam kondisi baik.`;
   } else if (scheme === 'tanpa_deposit4') {
     currentDeposit = 0;
     requiredDocsCount = 4;
@@ -3665,9 +3669,9 @@ function submitForm() {
       let jaminanText = 'KTP (Wajib Ditahan)';
       if (currentScheme === 'deposit_2dok') {
         const docs = selectedJaminan.filter(v => !v.toLowerCase().includes('deposit'));
-        jaminanText = `Deposit Rp 700.000 + 2 Dokumen (${docs.join(', ') || 'KTP'}) (Jaminan Wajib Ditahan)`;
+        jaminanText = `Deposit Rp ${DEPOSIT_STD_AMOUNT.toLocaleString('id-ID')} + 2 Dokumen (${docs.join(', ') || 'KTP'}) (Jaminan Wajib Ditahan)`;
       } else if (currentScheme === 'ktp_deposit25') {
-        jaminanText = 'KTP + Uang Deposit Rp 2.500.000 (Deposit Ditahan Sementara)';
+        jaminanText = `KTP + Uang Deposit Rp ${DEPOSIT_KTP_AMOUNT.toLocaleString('id-ID')} (Deposit Ditahan Sementara)`;
       } else if (currentScheme === 'tanpa_deposit4') {
         const docs = selectedJaminan.filter(v => !v.toLowerCase().includes('deposit'));
         jaminanText = `Tanpa Deposit (Rp 0) + 4 Dokumen Asli (${docs.join(', ') || 'KTP'}) (Jaminan Wajib Ditahan)`;

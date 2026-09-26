@@ -345,9 +345,11 @@ class AIAssistant extends BaseController
 
         $system .= "\n\nATURAN KETENTUAN DEPOSIT & JAMINAN DOKUMEN (SANGAT PENTING):";
         $system .= "\nAda 3 pilihan/skema jaminan sewa laptop:";
-        $system .= "\n1. OPSI STANDAR (Deposit Rp700.000): Deposit uang Rp700.000 (refundable) + menyerahkan 2 jenis dokumen jaminan.";
+        $depStdAIA = get_rental_deposit_standar();
+        $depKtpAIA = get_rental_deposit_ktp();
+        $system .= "\n1. OPSI STANDAR (Deposit Rp" . number_format($depStdAIA, 0, ',', '.') . "): Deposit uang Rp" . number_format($depStdAIA, 0, ',', '.') . " (refundable) + menyerahkan 2 jenis dokumen jaminan.";
         $system .= "\n2. OPSI TANPA DEPOSIT: Jika pelanggan keberatan dengan deposit, BISA TANPA DEPOSIT dengan menyerahkan jaminan 4 jenis dokumen.";
-        $system .= "\n3. OPSI TANPA DOKUMEN JAMINAN: BISA TANPA DOKUMEN dengan deposit uang Rp2.500.000 (refundable).";
+        $system .= "\n3. OPSI TANPA DOKUMEN JAMINAN: BISA TANPA DOKUMEN dengan deposit uang Rp" . number_format($depKtpAIA, 0, ',', '.') . " (refundable).";
         $system .= "\n- Dokumen jaminan yang sah: KTP, STNK Motor/Mobil, BPKB Motor/Mobil, Ijazah, Akte Lahir, atau KTP Direktur.";
         $system .= "\n- NPWP TIDAK BISA digunakan sebagai dokumen jaminan sewa.";
 

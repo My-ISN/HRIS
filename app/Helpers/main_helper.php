@@ -1710,3 +1710,81 @@ if (!function_exists('get_rental_admin_fee')) {
 		return 7000;
 	}
 }
+
+if (!function_exists('get_rental_deposit_ktp')) {
+	/**
+	 * Mengambil nominal uang deposit skema KTP saja (praktis) dari ci_erp_company_settings.
+	 * Default fallback: 2500000.
+	 */
+	function get_rental_deposit_ktp($company_id = null): int
+	{
+		try {
+			$db = \Config\Database::connect();
+			if (!$company_id) {
+				$session = \Config\Services::session();
+				$usession = $session ? $session->get('sup_username') : null;
+				if ($usession && isset($usession['sup_user_id'])) {
+					$user = $db->table('ci_erp_users')->where('user_id', $usession['sup_user_id'])->get()->getRowArray();
+					$company_id = ($user && $user['user_type'] === 'staff') ? (int)$user['company_id'] : (int)$usession['sup_user_id'];
+				} else {
+					$company_id = 2; // Default main company ID
+				}
+			}
+
+			// 1. Cek berdasarkan company_id
+			$setting = $db->table('ci_erp_company_settings')->where('company_id', $company_id)->get()->getRowArray();
+			if ($setting && isset($setting['rental_deposit_ktp']) && $setting['rental_deposit_ktp'] !== null) {
+				return (int)$setting['rental_deposit_ktp'];
+			}
+
+			// 2. Fallback ke setting_id 1
+			$setting1 = $db->table('ci_erp_company_settings')->where('setting_id', 1)->get()->getRowArray();
+			if ($setting1 && isset($setting1['rental_deposit_ktp']) && $setting1['rental_deposit_ktp'] !== null) {
+				return (int)$setting1['rental_deposit_ktp'];
+			}
+		} catch (\Throwable $e) {
+			log_message('error', 'get_rental_deposit_ktp error: ' . $e->getMessage());
+		}
+
+		return 2500000;
+	}
+}
+
+if (!function_exists('get_rental_deposit_standar')) {
+	/**
+	 * Mengambil nominal uang deposit skema standar (deposit + 2 dokumen) dari ci_erp_company_settings.
+	 * Default fallback: 700000.
+	 */
+	function get_rental_deposit_standar($company_id = null): int
+	{
+		try {
+			$db = \Config\Database::connect();
+			if (!$company_id) {
+				$session = \Config\Services::session();
+				$usession = $session ? $session->get('sup_username') : null;
+				if ($usession && isset($usession['sup_user_id'])) {
+					$user = $db->table('ci_erp_users')->where('user_id', $usession['sup_user_id'])->get()->getRowArray();
+					$company_id = ($user && $user['user_type'] === 'staff') ? (int)$user['company_id'] : (int)$usession['sup_user_id'];
+				} else {
+					$company_id = 2; // Default main company ID
+				}
+			}
+
+			// 1. Cek berdasarkan company_id
+			$setting = $db->table('ci_erp_company_settings')->where('company_id', $company_id)->get()->getRowArray();
+			if ($setting && isset($setting['rental_deposit_standar']) && $setting['rental_deposit_standar'] !== null) {
+				return (int)$setting['rental_deposit_standar'];
+			}
+
+			// 2. Fallback ke setting_id 1
+			$setting1 = $db->table('ci_erp_company_settings')->where('setting_id', 1)->get()->getRowArray();
+			if ($setting1 && isset($setting1['rental_deposit_standar']) && $setting1['rental_deposit_standar'] !== null) {
+				return (int)$setting1['rental_deposit_standar'];
+			}
+		} catch (\Throwable $e) {
+			log_message('error', 'get_rental_deposit_standar error: ' . $e->getMessage());
+		}
+
+		return 700000;
+	}
+}

@@ -1929,6 +1929,9 @@ $system .= "\n\nPENTING: Jika ada pelanggan yang ingin mengganti jaminan/dokumen
 
 // Aturan Biaya Administrasi Sewa Dinamis [ID #5096]
 $botAdminFee = isset($cfg['rental_admin_fee']) ? (int)$cfg['rental_admin_fee'] : get_rental_admin_fee();
+$botDepKtp   = isset($cfg['rental_deposit_ktp']) ? (int)$cfg['rental_deposit_ktp'] : get_rental_deposit_ktp();
+$botDepStd   = isset($cfg['rental_deposit_standar']) ? (int)$cfg['rental_deposit_standar'] : get_rental_deposit_standar();
+
 $system .= "\n\nATURAN BIAYA ADMINISTRASI SEWA:";
 $system .= "\n- Biaya administrasi sewa laptop adalah Rp " . number_format($botAdminFee, 0, ',', '.') . " per pesanan (hanya dikenakan 1 kali di awal).";
 if ($botAdminFee === 0) {
@@ -1938,9 +1941,9 @@ if ($botAdminFee === 0) {
 // Aturan Ketentuan Deposit & Jaminan Dokumen (SANGAT PENTING)
 $system .= "\n\nATURAN KETENTUAN DEPOSIT & JAMINAN DOKUMEN (SANGAT PENTING):";
 $system .= "\nAda 3 pilihan/skema jaminan sewa laptop:";
-$system .= "\n1. OPSI STANDAR (Deposit Rp700.000): Deposit uang Rp700.000 (uang jaminan refundable/dikembalikan saat laptop kembali dalam kondisi baik) + menyerahkan 2 jenis dokumen fisik jaminan asli (DOKUMEN ASLI WAJIB DITAHAN SELAMA MASA SEWA).";
+$system .= "\n1. OPSI STANDAR (Deposit Rp" . number_format($botDepStd, 0, ',', '.') . "): Deposit uang Rp" . number_format($botDepStd, 0, ',', '.') . " (uang jaminan refundable/dikembalikan saat laptop kembali dalam kondisi baik) + menyerahkan 2 jenis dokumen fisik jaminan asli (DOKUMEN ASLI WAJIB DITAHAN SELAMA MASA SEWA).";
 $system .= "\n2. OPSI TANPA DEPOSIT (Jika Keberatan Deposit): Jika pelanggan KEBERATAN dengan deposit atau bertanya apakah bisa sewa tanpa deposit uang, tegaskan bahwa BISA TANPA DEPOSIT, yaitu dengan menyerahkan jaminan 4 JENIS DOKUMEN FISIK ASLI (DOKUMEN ASLI WAJIB DITAHAN SELAMA MASA SEWA).";
-$system .= "\n3. OPSI TANPA DOKUMEN JAMINAN: Jika pelanggan tidak bisa atau tidak mau menyerahkan dokumen jaminan, BISA TANPA DOKUMEN JAMINAN, yaitu dengan menyerahkan uang jaminan/deposit sebesar Rp2.500.000 (dua juta lima ratus ribu rupiah, refundable/dikembalikan saat sewa selesai).";
+$system .= "\n3. OPSI TANPA DOKUMEN JAMINAN: Jika pelanggan tidak bisa atau tidak mau menyerahkan dokumen jaminan, BISA TANPA DOKUMEN JAMINAN, yaitu dengan menyerahkan uang jaminan/deposit sebesar Rp" . number_format($botDepKtp, 0, ',', '.') . " (refundable/dikembalikan saat sewa selesai).";
 $system .= "\n- ATURAN MUTLAK WAJIB BILANG JAMINAN DITAHAN: Setiap kali bot menjelaskan syarat jaminan atau menyebutkan dokumen jaminan kepada pelanggan, bot WAJIB MENJELASKAN DAN MENYATAKAN SECARA JELAS KEPADA PELANGGAN BAHWA DOKUMEN FISIK JAMINAN ASLI TERSEBUT WAJIB DITAHAN OLEH PIHAK RENTAL SELAMA MASA SEWA BERLANGSUNG, dan baru akan dikembalikan utuh setelah unit laptop dikembalikan dalam kondisi baik. JANGAN SAMPAI LUPA menyatakan bahwa jaminan wajib ditahan!";
 $system .= "\n- Dokumen jaminan yang sah antara lain: KTP, STNK Motor/Mobil, BPKB Motor/Mobil, Ijazah (SMA/K/D3/S1/S2/S3), Akte Lahir, atau KTP Direktur.";
 $system .= "\n- NPWP TIDAK BISA dan TIDAK BOLEH digunakan sebagai dokumen jaminan sewa (karena tidak ada pilihan NPWP di form pendaftaran sewa https://istanakomputer.com/HRIS/rental-public).";
@@ -3203,13 +3206,13 @@ function buildFullKnowledge($pdo) {
                 . "4. Cara menghitung TOTAL BIAYA yang harus dibayar pelanggan:\n"
                 . "   a. Cari range hari yang cocok pada grup prosesor yang diminta (i3 / i5)\n"
                 . "   b. Hitung biaya sewa: harga/hari × jumlah hari\n"
-                . "   c. Tambahkan DEPOSIT Rp700.000 (standar, refundable/dikembalikan saat laptop kembali dalam kondisi baik)\n"
+                . "   c. Tambahkan DEPOSIT Rp" . number_format(get_rental_deposit_standar(), 0, ',', '.') . " (standar, refundable/dikembalikan saat laptop kembali dalam kondisi baik)\n"
                 . "   d. Tambahkan ongkir jika diantar sesuai tabel [ONGKOS_KIRIM] berdasarkan jarak pengiriman (Antar saja atau Antar & jemput). Ambil sendiri di toko = GRATIS (Rp0)\n"
-                . "   TOTAL = biaya sewa + deposit Rp700.000 + ongkir (jika ada)\n"
+                . "   TOTAL = biaya sewa + deposit Rp" . number_format(get_rental_deposit_standar(), 0, ',', '.') . " + ongkir (jika ada)\n"
                 . "5. PENTING - KETENTUAN DEPOSIT & JAMINAN DOKUMEN:\n"
-                . "   - Opsi Standar: Deposit Rp700.000 + jaminan 2 jenis dokumen fisik asli (DOKUMEN ASLI WAJIB DITAHAN selama masa sewa).\n"
-                . "   - Opsi Tanpa Deposit: Jika pelanggan keberatan dengan deposit Rp700.000, BISA TANPA DEPOSIT dengan menyerahkan jaminan 4 jenis dokumen fisik asli (DOKUMEN ASLI WAJIB DITAHAN selama masa sewa).\n"
-                . "   - Opsi Tanpa Dokumen Jaminan: Jika pelanggan tidak bisa/tidak mau menyerahkan dokumen jaminan, BISA TANPA DOKUMEN dengan deposit uang Rp2.500.000 (refundable).\n"
+                . "   - Opsi Standar: Deposit Rp" . number_format(get_rental_deposit_standar(), 0, ',', '.') . " + jaminan 2 jenis dokumen fisik asli (DOKUMEN ASLI WAJIB DITAHAN selama masa sewa).\n"
+                . "   - Opsi Tanpa Deposit: Jika pelanggan keberatan dengan deposit Rp" . number_format(get_rental_deposit_standar(), 0, ',', '.') . ", BISA TANPA DEPOSIT dengan menyerahkan jaminan 4 jenis dokumen fisik asli (DOKUMEN ASLI WAJIB DITAHAN selama masa sewa).\n"
+                . "   - Opsi Tanpa Dokumen Jaminan: Jika pelanggan tidak bisa/tidak mau menyerahkan dokumen jaminan, BISA TANPA DOKUMEN dengan deposit uang Rp" . number_format(get_rental_deposit_ktp(), 0, ',', '.') . " (refundable).\n"
                 . "   - WAJIB BILANG JAMINAN DITAHAN: Setiap kali bot menyebutkan jaminan dokumen kepada pelanggan, bot WAJIB SELALU MENJELASKAN bahwa dokumen fisik jaminan asli tersebut WAJIB DITAHAN selama masa sewa dan baru dikembalikan utuh setelah laptop dikembalikan.\n"
                 . "6. Pembayaran biaya sewa TIDAK BOLEH memotong/menggunakan uang deposit. Deposit adalah jaminan terpisah yang dikembalikan di akhir.";
 

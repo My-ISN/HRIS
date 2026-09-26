@@ -22,6 +22,8 @@ if ($user_info['user_type'] == 'staff') {
     $agreements = $RentalAgreementModel->where('company_id', $usession['sup_user_id'])->orderBy('agreement_id', 'ASC')->findAll();
 }
 $current_admin_fee = isset($rental_admin_fee) ? (int)$rental_admin_fee : get_rental_admin_fee();
+$current_deposit_ktp = isset($rental_deposit_ktp) ? (int)$rental_deposit_ktp : get_rental_deposit_ktp();
+$current_deposit_standar = isset($rental_deposit_standar) ? (int)$rental_deposit_standar : get_rental_deposit_standar();
 ?>
 
 <style>
@@ -91,6 +93,72 @@ $current_admin_fee = isset($rental_admin_fee) ? (int)$rental_admin_fee : get_ren
           <?php if ($_canEdit): ?>
           <button type="button" class="btn btn-primary btn-sm btn-block mt-3" id="btn-save-admin-fee" style="border-radius:8px; font-weight:600; padding:8px 16px;">
             <i class="feather icon-check-circle mr-1"></i> Simpan Biaya Administrasi
+          </button>
+          <?php endif; ?>
+        </form>
+      </div>
+    </div>
+
+    <!-- Card Pengaturan Uang Deposit Sewa -->
+    <div class="card agr-card mb-4" style="border: 1px solid #e2e8f0; border-radius: 12px; box-shadow: 0 1px 4px rgba(0,0,0,.05);">
+      <div class="card-header d-flex justify-content-between align-items-center" style="background:#f8fafc; border-bottom:1px solid #e9ecef; border-radius: 12px 12px 0 0; padding:16px 20px;">
+        <div>
+          <h5 style="font-size:14px; font-weight:700; color:#1e293b; margin:0;">
+            <i class="feather icon-shield mr-1 text-success"></i> Uang Deposit Sewa (Jaminan)
+          </h5>
+          <small class="text-muted" style="font-size:11.5px;">Konfigurasi nominal deposit per skema sewa</small>
+        </div>
+        <span class="badge badge-light-success" id="badge-deposit-ktp" style="font-size:12px; font-weight:700;">
+          KTP: Rp <?= number_format($current_deposit_ktp, 0, ',', '.') ?>
+        </span>
+      </div>
+      <div class="card-body" style="padding:20px 24px;">
+        <form id="form-deposit-fee">
+          <!-- Deposit KTP Saja (Praktis) -->
+          <div class="form-group mb-3">
+            <label style="font-size:12px; font-weight:600; color:#475569; margin-bottom:6px; display:block;">
+              Deposit Skema Praktis (Foto KTP Saja) <span class="text-danger">*</span>
+            </label>
+            <div class="input-group">
+              <div class="input-group-prepend">
+                <span class="input-group-text font-weight-bold" style="background:#f1f5f9; border-color:#cbd5e1; color:#475569;">Rp</span>
+              </div>
+              <input type="text" name="rental_deposit_ktp" id="input-deposit-ktp" class="form-control" 
+                value="<?= number_format($current_deposit_ktp, 0, ',', '.') ?>" 
+                placeholder="Contoh: 2.500.000" 
+                style="font-weight:700; font-size:15px;" 
+                <?= !$_canEdit ? 'disabled' : '' ?> required>
+            </div>
+            <div style="font-size:11.5px; color:#64748b; margin-top:5px; line-height:1.5;">
+              <i class="feather icon-info mr-1 text-info"></i>
+              Diterapkan pada <strong>Form Sewa Publik Opsi 2 (KTP Saja)</strong>, kalkulasi invoice, dan AI WhatsApp Bot.
+            </div>
+          </div>
+
+          <!-- Deposit Standar (2 Dokumen) -->
+          <div class="form-group mb-2">
+            <label style="font-size:12px; font-weight:600; color:#475569; margin-bottom:6px; display:block;">
+              Deposit Skema Standar (Deposit + 2 Dokumen) <span class="text-danger">*</span>
+            </label>
+            <div class="input-group">
+              <div class="input-group-prepend">
+                <span class="input-group-text font-weight-bold" style="background:#f1f5f9; border-color:#cbd5e1; color:#475569;">Rp</span>
+              </div>
+              <input type="text" name="rental_deposit_standar" id="input-deposit-standar" class="form-control" 
+                value="<?= number_format($current_deposit_standar, 0, ',', '.') ?>" 
+                placeholder="Contoh: 700.000" 
+                style="font-weight:700; font-size:15px;" 
+                <?= !$_canEdit ? 'disabled' : '' ?> required>
+            </div>
+            <div style="font-size:11.5px; color:#64748b; margin-top:5px; line-height:1.5;">
+              <i class="feather icon-info mr-1 text-info"></i>
+              Diterapkan pada <strong>Form Sewa Publik Opsi 1 (Deposit Standar)</strong> dan pilihan jaminan DEPOSIT di dashboard.
+            </div>
+          </div>
+
+          <?php if ($_canEdit): ?>
+          <button type="button" class="btn btn-success btn-sm btn-block mt-3" id="btn-save-deposit" style="border-radius:8px; font-weight:600; padding:8px 16px;">
+            <i class="feather icon-check-circle mr-1"></i> Simpan Pengaturan Deposit
           </button>
           <?php endif; ?>
         </form>
@@ -396,6 +464,52 @@ $('#btn-save-admin-fee').on('click', function(e) {
   }, 'json').fail(function() {
     $btn.prop('disabled', false).html('<i class="feather icon-check-circle mr-1"></i> Simpan Biaya Administrasi');
     toastr.error('Gagal menyimpan biaya administrasi.');
+  });
+});
+
+// Format ribuan on input untuk deposit fields
+$('#input-deposit-ktp, #input-deposit-standar').on('input', function() {
+  var v = $(this).val().replace(/\D/g, '');
+  if (v !== '') {
+    $(this).val(parseInt(v, 10).toLocaleString('id-ID'));
+  }
+});
+
+// Simpan Pengaturan Deposit
+$('#btn-save-deposit').on('click', function() {
+  var $btn = $(this);
+  var rawKtp = $('#input-deposit-ktp').val();
+  var ktpNum = parseInt(rawKtp.replace(/\D/g, ''), 10);
+
+  var rawStd = $('#input-deposit-standar').val();
+  var stdNum = parseInt(rawStd.replace(/\D/g, ''), 10);
+
+  if (isNaN(ktpNum) || ktpNum < 0 || isNaN(stdNum) || stdNum < 0) {
+    toastr.warning('Masukkan nominal uang deposit yang valid.');
+    return;
+  }
+
+  $btn.prop('disabled', true).html('<i class="feather icon-loader fa-spin mr-1"></i> Menyimpan...');
+
+  var postData = $.extend(csrfData(), {
+    rental_deposit_ktp: ktpNum,
+    rental_deposit_standar: stdNum
+  });
+
+  $.post('<?= site_url("erp/update_deposit") ?>', postData, function(res) {
+    updateCsrf(res.csrf_hash);
+    $btn.prop('disabled', false).html('<i class="feather icon-check-circle mr-1"></i> Simpan Pengaturan Deposit');
+    if (res.error && res.error !== '') {
+      toastr.error(res.error);
+    } else {
+      toastr.success(res.result || 'Pengaturan deposit berhasil disimpan.');
+      if (typeof res.deposit_ktp !== 'undefined') {
+        $('#badge-deposit-ktp').text('KTP: Rp ' + parseInt(res.deposit_ktp, 10).toLocaleString('id-ID'));
+      }
+    }
+  }, 'json').fail(function() {
+    $btn.prop('disabled', false).html('<i class="feather icon-check-circle mr-1"></i> Simpan Pengaturan Deposit');
+    toastr.error('Gagal menyimpan pengaturan deposit.');
   });
 });
 </script>

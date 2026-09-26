@@ -63,6 +63,8 @@ class RentalAgreement extends BaseController
 		$data['path_url'] = 'agreement';
 		$data['breadcrumbs'] = lang('Dashboard.header_agreement');
 		$data['rental_admin_fee'] = get_rental_admin_fee();
+		$data['rental_deposit_ktp'] = get_rental_deposit_ktp();
+		$data['rental_deposit_standar'] = get_rental_deposit_standar();
 
 		$data['subview'] = view('erp/rentalagreement/rental_agreement', $data);
 		return view('erp/layout/layout_main', $data); //page load
@@ -362,6 +364,94 @@ class RentalAgreement extends BaseController
 			$Return['csrf_hash'] = csrf_hash();
 			$Return['fee']       = $fee;
 			$Return['result']    = 'Biaya administrasi berhasil disimpan menjadi Rp ' . number_format($fee, 0, ',', '.');
+		} catch (\Throwable $e) {
+			$Return['csrf_hash'] = csrf_hash();
+			$Return['error']     = 'Server error: ' . $e->getMessage();
+		}
+
+		return $this->response->setJSON($Return);
+	}
+
+	public function update_deposit()
+	{
+		$session  = \Config\Services::session();
+		$usession = $session->get('sup_username');
+		$Return   = ['error' => '', 'result' => '', 'csrf_hash' => csrf_hash()];
+
+		if (empty($usession)) {
+			$Return['error'] = 'Sesi Anda telah berakhir, silakan login kembali.';
+			return $this->response->setJSON($Return);
+		}
+
+		$user_id   = (int)$usession['sup_user_id'];
+		$UsersModel = new \App\Models\UsersModel();
+		$user_info  = $UsersModel->where('user_id', $user_id)->first();
+		$company_id = ($user_info && $user_info['user_type'] === 'staff')
+			? (int)$user_info['company_id']
+			: (int)$user_id;
+
+		try {
+			$role_resources_ids = staff_role_resource();
+			$is_company = ($user_info && $user_info['user_type'] === 'company');
+			if (!$is_company && !in_array('rental_agreement', $role_resources_ids)) {
+				$Return['error'] = 'Anda tidak memiliki izin untuk mengubah pengaturan deposit.';
+				return $this->response->setJSON($Return);
+			}
+
+			$raw_ktp = $this->request->getPost('rental_deposit_ktp');
+			$dep_ktp = (int)preg_replace('/\D/', '', (string)$raw_ktp);
+
+			$raw_standar = $this->request->getPost('rental_deposit_standar');
+			$dep_standar = (int)preg_replace('/\D/', '', (string)$raw_standar);
+
+			if ($dep_ktp < 0 || $dep_standar < 0) {
+				$Return['error'] = 'Nominal uang deposit tidak valid.';
+				return $this->response->setJSON($Return);
+			}
+
+			$db = \Config\Database::connect();
+			if (!$db->fieldExists('rental_deposit_ktp', 'ci_erp_company_settings')) {
+				$db->query("ALTER TABLE ci_erp_company_settings ADD COLUMN rental_deposit_ktp INT(11) NOT NULL DEFAULT 2500000");
+			}
+			if (!$db->fieldExists('rental_deposit_standar', 'ci_erp_company_settings')) {
+				$db->query("ALTER TABLE ci_erp_company_settings ADD COLUMN rental_deposit_standar INT(11) NOT NULL DEFAULT 700000");
+			}
+
+			// Update ci_erp_company_settings
+			$exist = $db->table('ci_erp_company_settings')->where('company_id', $company_id)->get()->getRowArray();
+			$updateData = [
+				'rental_deposit_ktp'     => $dep_ktp,
+				'rental_deposit_standar' => $dep_standar,
+				'updated_at'             => date('d-m-Y H:i:s')
+			];
+
+			if ($exist) {
+				$db->table('ci_erp_company_settings')->where('company_id', $company_id)->update($updateData);
+			} else {
+				$db->table('ci_erp_company_settings')->where('setting_id', 1)->update($updateData);
+			}
+
+			// Sinkronkan ke bot/bot_config.json jika file ada
+			$possibleBotPaths = [
+				FCPATH . '../../bot/bot_config.json',
+				ROOTPATH . '../bot/bot_config.json',
+				ROOTPATH . 'bot/bot_config.json',
+				FCPATH . 'bot/bot_config.json',
+			];
+			foreach ($possibleBotPaths as $botConfigPath) {
+				if (file_exists($botConfigPath) && is_writable($botConfigPath)) {
+					$cfg = json_decode(file_get_contents($botConfigPath), true) ?: [];
+					$cfg['rental_deposit_ktp'] = $dep_ktp;
+					$cfg['rental_deposit_standar'] = $dep_standar;
+					file_put_contents($botConfigPath, json_encode($cfg, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES));
+					break;
+				}
+			}
+
+			$Return['csrf_hash']   = csrf_hash();
+			$Return['deposit_ktp'] = $dep_ktp;
+			$Return['deposit_std'] = $dep_standar;
+			$Return['result']      = 'Pengaturan deposit berhasil disimpan! KTP Saja: Rp ' . number_format($dep_ktp, 0, ',', '.') . ' | Standar: Rp ' . number_format($dep_standar, 0, ',', '.');
 		} catch (\Throwable $e) {
 			$Return['csrf_hash'] = csrf_hash();
 			$Return['error']     = 'Server error: ' . $e->getMessage();
