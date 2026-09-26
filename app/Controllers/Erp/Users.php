@@ -93,8 +93,7 @@ class Users extends BaseController {
 		$data['title'] = lang('Users.xin_hr_report_user_roles').' | '.$xin_system['application_name'];
 		$data['path_url'] = 'user_roles';
 		$data['breadcrumbs'] = lang('Users.xin_hr_report_user_roles');
-		$data['subview'] = view('erp/roles/role_list', $data);
-		return view('erp/layout/layout_main', $data); //page load
+		return redirect()->to(site_url('erp/set-roles'));
 		
 	}
 	
@@ -706,7 +705,7 @@ class Users extends BaseController {
 				'field_id' => $id,
 			];
 		if($session->has('sup_username')){
-			return view('erp/roles/dialog_role', $data);
+			return view('erp/staff_roles/dialog_role', $data);
 		} else {
 			return redirect()->to(site_url('erp/login'));
 		}
