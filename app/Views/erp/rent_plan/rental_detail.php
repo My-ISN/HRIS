@@ -824,7 +824,7 @@ $user_info = $UsersModel->where('user_id', $usession['sup_user_id'])->first();
                     <?php endif; ?>
 
                     <!-- Deposit Action -->
-                    <?php if (($rental['jenis_sewa'] ?? '') !== 'perusahaan' && (in_array('deposit_return', staff_role_resource()) || ($user_info['user_type'] ?? '') === 'superadmin' || ($user_info['user_type'] ?? '') === 'company')): ?>
+                    <?php if (($rental['jenis_sewa'] ?? '') !== 'perusahaan' && (int)($rental['jumlah_deposit'] ?? 0) > 0 && (in_array('deposit_return', staff_role_resource()) || ($user_info['user_type'] ?? '') === 'superadmin' || ($user_info['user_type'] ?? '') === 'company')): ?>
                         <?php if (($rental['status_deposit'] ?? 'belum') === 'sudah'): ?>
                             <button type="button" class="btn btn-sm btn-light-success disabled" style="border-radius:7px; font-size:11.5px; font-weight:600; padding:5px 9px;" disabled>
                                 <i class="feather icon-check-circle mr-1"></i> Deposit Selesai
@@ -903,10 +903,10 @@ $user_info = $UsersModel->where('user_id', $usession['sup_user_id'])->first();
             $nomorRek   = $rental['nomor_rekening'] ?? '';
             $namaRek    = $rental['nama_rekening']  ?? '';
         ?>
-        <?php if (($rental['jenis_sewa'] ?? '') !== 'perusahaan'): ?>
+        <?php if (($rental['jenis_sewa'] ?? '') !== 'perusahaan' && (int)($rental['jumlah_deposit'] ?? 0) > 0): ?>
         <div id="deposit-panel" style="display:none;" class="card border-success mb-3">
             <div class="card-body">
-                <h6 class="font-weight-bold text-success mb-3"><i class="feather icon-dollar-sign mr-1"></i> Pengembalian Deposit Rp <?= number_format((int)($rental['jumlah_deposit'] ?? 700000), 0, ',', '.') ?></h6>
+                <h6 class="font-weight-bold text-success mb-3"><i class="feather icon-dollar-sign mr-1"></i> Pengembalian Deposit Rp <?= number_format((int)($rental['jumlah_deposit'] ?? 0), 0, ',', '.') ?></h6>
                 <?php if (($rental['status_deposit'] ?? 'belum') === 'sudah'): ?>
                     <div class="alert alert-success mb-3"><i class="feather icon-check-circle mr-1"></i> Deposit sudah berhasil ditransfer untuk rental ini.</div>
                     <button type="button" class="btn btn-secondary" onclick="document.getElementById('deposit-panel').style.display='none'">
@@ -917,7 +917,7 @@ $user_info = $UsersModel->where('user_id', $usession['sup_user_id'])->first();
                         <tr><td class="text-muted" style="width:140px;">Nama Bank</td><td><strong><?= esc($namaBank) ?></strong></td></tr>
                         <tr><td class="text-muted">No. Rekening</td><td><strong><?= esc($nomorRek) ?></strong></td></tr>
                         <tr><td class="text-muted">Nama Penerima</td><td><strong><?= esc($namaRek) ?></strong></td></tr>
-                        <tr><td class="text-muted">Jumlah</td><td><strong class="text-success">Rp <?= number_format((int)($rental['jumlah_deposit'] ?? 700000), 0, ',', '.') ?></strong></td></tr>
+                        <tr><td class="text-muted">Jumlah</td><td><strong class="text-success">Rp <?= number_format((int)($rental['jumlah_deposit'] ?? 0), 0, ',', '.') ?></strong></td></tr>
                     </table>
                     <button type="button" class="btn btn-success" id="btn-transfer-deposit"
                         onclick="
@@ -3242,7 +3242,7 @@ $user_info = $UsersModel->where('user_id', $usession['sup_user_id'])->first();
                                 <div class="edit-section-body">
                                     <div class="row">
                                         <!-- Jaminan -->
-                                        <div class="col-md-6">
+                                        <div class="col-md-5">
                                             <div class="form-group">
                                                 <label>Jaminan Perpanjangan <span class="text-danger">*</span></label>
                                                 <!-- Hidden select for tipe_penyewa needed by jaminan script -->
@@ -3253,12 +3253,21 @@ $user_info = $UsersModel->where('user_id', $usession['sup_user_id'])->first();
                                                 <select name="jaminan_pribadi[]" class="form-control select2 jaminan-select" multiple id="extend_jaminan_select">
                                                     <!-- Dynamically filled by JS -->
                                                 </select>
-                                                <small class="text-muted" style="font-size: 11px;">Deposit tidak perlu diminta ulang saat perpanjangan (sudah dibayar di sewa awal), jadi tidak ada di pilihan ini.</small>
+                                                <small class="text-muted" style="font-size: 11px;">Pilih jaminan perpanjangan. Deposit opsional (default Rp 0).</small>
+                                            </div>
+                                        </div>
+
+                                        <!-- Jumlah Deposit (Opsional, Default 0) -->
+                                        <div class="col-md-3">
+                                            <div class="form-group">
+                                                <label for="extend_jumlah_deposit">Jumlah Deposit (Rp) <small class="text-muted">(Opsional)</small></label>
+                                                <input class="form-control font-weight-bold" name="jumlah_deposit" id="extend_jumlah_deposit" type="number" min="0" step="50000" value="0" placeholder="0">
+                                                <small class="text-muted" style="font-size: 11px;">Default Rp 0 untuk perpanjangan sewa.</small>
                                             </div>
                                         </div>
 
                                         <!-- Catatan Tambahan -->
-                                        <div class="col-md-6">
+                                        <div class="col-md-4">
                                             <div class="form-group">
                                                 <label for="extend_notes">Catatan Tambahan</label>
                                                 <textarea class="form-control" placeholder="Tulis catatan atau instruksi khusus untuk perpanjangan ini (opsional)..." name="notes" id="extend_notes" rows="2" style="min-height: 40px;"></textarea>
@@ -3322,11 +3331,7 @@ $user_info = $UsersModel->where('user_id', $usession['sup_user_id'])->first();
                                     let options = tenantType === 'pribadi' ? jaminanOptions.pribadi : jaminanOptions.perusahaan;
                                     const minSelection = tenantType === 'pribadi' ? 2 : 1;
 
-                                    // Mode Extend: Deposit TIDAK BOLEH dipilih ulang saat perpanjangan — penyewa sudah deposit di
-                                    // rental awal, jadi opsinya dihilangkan total dari daftar (bukan sekadar tidak tercentang default).
-                                    if (isExtend) {
-                                        options = options.filter(opt => opt.text.toUpperCase().indexOf('DEPOSIT') === -1);
-                                    }
+                                    // Mode Extend: Deposit tetap tersedia sebagai opsi opsional, tapi TIDAK dipilih default
 
                                     $jaminanSelect.empty().select2({
                                         placeholder: `Pilih jaminan ${tenantType}`,
@@ -3366,6 +3371,27 @@ $user_info = $UsersModel->where('user_id', $usession['sup_user_id'])->first();
 
                                       // Jaminan Deposit bebas dihapus dan diganti dokumen lain (tidak dikunci/dipaksa auto-select)
                                       $jaminanSelect.off('select2:unselecting');
+
+                                      if (isExtend) {
+                                          $jaminanSelect.off('change.depSync').on('change.depSync', function() {
+                                              let vals = $(this).val() || [];
+                                              let hasDep = false;
+                                              vals.forEach(function(v) {
+                                                  let opt = options.find(o => String(o.id) === String(v) || String(o.text).trim().toLowerCase() === String(v).trim().toLowerCase());
+                                                  if (opt && opt.text.toUpperCase().indexOf('DEPOSIT') !== -1) {
+                                                      hasDep = true;
+                                                  }
+                                              });
+                                              let $depInput = $('#extend_jumlah_deposit');
+                                              if ($depInput.length) {
+                                                  if (hasDep && parseInt($depInput.val() || 0) === 0) {
+                                                      $depInput.val(700000);
+                                                  } else if (!hasDep && parseInt($depInput.val() || 0) === 700000) {
+                                                      $depInput.val(0);
+                                                  }
+                                              }
+                                          });
+                                      }
                                 }
 
                                 function validateSelection() {

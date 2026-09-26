@@ -3531,6 +3531,45 @@
             $session  = \Config\Services::session();
             $usession = $session->get('sup_username');
 
+            // Deteksi deposit untuk perpanjangan sewa (default 0, opsional deposit)
+            $isPerusahaan = ($post['jenis_sewa'] ?? '') === 'perusahaan';
+            $hasDepositInJaminan = false;
+            if (!$isPerusahaan && !empty($jaminan)) {
+                $isDepositText = function ($text): bool {
+                    return strpos(strtoupper((string) $text), 'DEPOSIT') !== false;
+                };
+                $numericIds = array_values(array_filter($jaminan, fn($v) => is_numeric($v)));
+                if (!empty($numericIds)) {
+                    try {
+                        $rows = (new \App\Models\ConstantsModel())->whereIn('constants_id', $numericIds)->findAll();
+                        foreach ($rows as $r) {
+                            if ($isDepositText($r['category_name'] ?? '')) {
+                                $hasDepositInJaminan = true;
+                                break;
+                            }
+                        }
+                    } catch (\Throwable $e) {}
+                }
+                if (!$hasDepositInJaminan) {
+                    foreach ($jaminan as $v) {
+                        if (!is_numeric($v) && $isDepositText($v)) {
+                            $hasDepositInJaminan = true;
+                            break;
+                        }
+                    }
+                }
+            }
+
+            if ($isPerusahaan) {
+                $jumlahDeposit = 0;
+            } elseif (isset($post['jumlah_deposit']) && $post['jumlah_deposit'] !== '') {
+                $jumlahDeposit = (int)$post['jumlah_deposit'];
+            } elseif ($hasDepositInJaminan) {
+                $jumlahDeposit = 700000;
+            } else {
+                $jumlahDeposit = 0;
+            }
+
             $rentalData = [
                 'renter_id'          => $post['customer'],
                 'invoice_number'     => $invoiceNumber,
@@ -3558,12 +3597,18 @@
                 'status'             => 'new',
                 'status_pembayaran'  => 'belum',
                 'jaminan_tambahan'   => json_encode($jaminan),
-                // Sama seperti Buat Rental: tulis eksplisit supaya tidak jatuh ke DEFAULT kolom (700.000) untuk Perusahaan.
-                'jumlah_deposit'     => ($post['jenis_sewa'] === 'perusahaan') ? 0 : 700000,
+                // Perpanjangan sewa: default deposit Rp 0, bisa opsional deposit jika dipilih/diisi
+                'jumlah_deposit'     => $jumlahDeposit,
                 'company_id'         => $usession['sup_user_id'],
             ];
 
             $newRentalId = $rentalModel->insert($rentalData, true);
+            if ($newRentalId) {
+                // Pastikan kolom jumlah_deposit tidak ter-reset ke default MySQL
+                $db->table('ci_rentals')->where('rental_id', $newRentalId)->update([
+                    'jumlah_deposit' => $jumlahDeposit,
+                ]);
+            }
 
             // Simpan ci_rental_items
             if ($newRentalId && $hargaPerHari > 0) {
