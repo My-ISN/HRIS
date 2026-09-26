@@ -168,6 +168,13 @@ $jaminan_pribadi = $ConstantsModel
     ->where('field_one', 'pribadi')
     ->orderBy('constants_id', 'ASC')
     ->findAll();
+if (empty($jaminan_pribadi)) {
+    $jaminan_pribadi = $ConstantsModel
+        ->where('type', 'guarantee')
+        ->where('field_one', 'Pribadi')
+        ->orderBy('constants_id', 'ASC')
+        ->findAll();
+}
 
 $jaminan_perusahaan = $ConstantsModel
     ->where('company_id', $jaminan_company_id)
@@ -175,6 +182,13 @@ $jaminan_perusahaan = $ConstantsModel
     ->where('field_one', 'perusahaan')
     ->orderBy('constants_id', 'ASC')
     ->findAll();
+if (empty($jaminan_perusahaan)) {
+    $jaminan_perusahaan = $ConstantsModel
+        ->where('type', 'guarantee')
+        ->where('field_one', 'Perusahaan')
+        ->orderBy('constants_id', 'ASC')
+        ->findAll();
+}
 
 $user_info = $UsersModel->where('user_id', $usession['sup_user_id'])->first();
 if ($user_info['user_type'] == 'staff') {
@@ -2758,12 +2772,9 @@ $user_info = $UsersModel->where('user_id', $usession['sup_user_id'])->first();
                                                 });
                                                 return matched ? String(matched.id) : null;
                                             }).filter(Boolean);
-                                            if (tipe === 'pribadi' && depositId && mappedPreselect.indexOf(depositId) === -1) {
-                                                mappedPreselect.push(depositId);
-                                            }
                                             $sel.val(mappedPreselect);
-                                        } else if (tipe === 'pribadi' && depositId) {
-                                            $sel.val([depositId]);
+                                        } else {
+                                            $sel.val([]);
                                         }
                                         $sel.trigger('change');
                                         // Catatan: Jaminan "Deposit" dulu tidak bisa dihapus di sini (dikunci otomatis untuk penyewa Pribadi).
@@ -3353,21 +3364,8 @@ $user_info = $UsersModel->where('user_id', $usession['sup_user_id'])->first();
                                          $jaminanSelect.val(validSelections).trigger('change');
                                      }
 
-                                      // Auto-select & Lock Deposit for 'pribadi' - DILEWATI kalau mode Extend
+                                      // Jaminan Deposit bebas dihapus dan diganti dokumen lain (tidak dikunci/dipaksa auto-select)
                                       $jaminanSelect.off('select2:unselecting');
-                                      if (!isExtend && tenantType === 'pribadi' && depositId) {
-                                          let current = $jaminanSelect.val() || [];
-                                          if (current.indexOf(depositId) === -1) {
-                                              current.push(depositId);
-                                              $jaminanSelect.val(current).trigger('change');
-                                          }
-                                          $jaminanSelect.on('select2:unselecting', function(e) {
-                                              if (String(e.params.args.data.id) === depositId) {
-                                                  e.preventDefault();
-                                                  return false;
-                                              }
-                                          });
-                                      }
                                 }
 
                                 function validateSelection() {

@@ -835,7 +835,7 @@ $(document).ready(function() {
     const $select = isPribadi ? $('#jaminan_pribadi') : $('#jaminan_perusahaan');
     const selected = $select.val() || [];
     const container = isPribadi ? $('#jaminan-files-container-pribadi') : $('#jaminan-files-container-perusahaan');
-    const limit = isPribadi ? 3 : 2;
+    const limit = isPribadi ? 4 : 2;
 
     // Find Deposit ID (dipakai untuk deteksi teks Deposit di bagian upload foto di bawah,
     // tapi TIDAK lagi dipaksa terpilih maupun dikunci - bebas ditambah/dihapus manual)
@@ -869,7 +869,8 @@ $(document).ready(function() {
     const existingPhotos = [
       '<?= esc($rental['foto_jaminan1'] ?? '') ?>',
       '<?= esc($rental['foto_jaminan2'] ?? '') ?>',
-      '<?= esc($rental['foto_jaminan3'] ?? '') ?>'
+      '<?= esc($rental['foto_jaminan3'] ?? '') ?>',
+      '<?= esc($rental['foto_jaminan4'] ?? '') ?>'
     ];
 
     container.empty();

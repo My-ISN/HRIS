@@ -551,6 +551,42 @@
 
             $data['rental'] = $rental;
 
+            // Model untuk data pendukung
+            $UsersModel = new \App\Models\UsersModel();
+            $ConstantsModel = new \App\Models\ConstantsModel();
+            $data['customers'] = $UsersModel->where('user_type', 'customer')->findAll();
+            $lamaSewa = (int)($rental['lama_sewa'] ?? 1);
+            if ($lamaSewa <= 0 && !empty($rental['invoice_date']) && !empty($rental['invoice_due_date'])) {
+                $start = new \DateTime($rental['invoice_date']);
+                $end = new \DateTime($rental['invoice_due_date']);
+                $diff = $start->diff($end);
+                $lamaSewa = $diff->days > 0 ? $diff->days : 1;
+            }
+            $data['lama_sewa'] = $lamaSewa;
+            $data['selected_jaminan'] = json_decode($rental['jaminan_tambahan'] ?? '[]', true) ?: [];
+
+            $jaminan_pribadi = [];
+            $jaminan_perusahaan = [];
+            try {
+                $allConstants = $ConstantsModel->where('type', 'guarantee')->findAll();
+                if (empty($allConstants)) {
+                    $allConstants = $ConstantsModel->whereIn('type', ['guarantee', 'jaminan_pribadi', 'jaminan_perusahaan'])->findAll();
+                }
+                foreach ($allConstants as $c) {
+                    $f1 = strtolower($c['field_one'] ?? '');
+                    $t = strtolower($c['type'] ?? '');
+                    if ($f1 === 'pribadi' || $t === 'jaminan_pribadi') {
+                        $jaminan_pribadi[] = $c;
+                    } elseif ($f1 === 'perusahaan' || $t === 'jaminan_perusahaan') {
+                        $jaminan_perusahaan[] = $c;
+                    } else {
+                        $jaminan_pribadi[] = $c;
+                    }
+                }
+            } catch (\Throwable $e) {}
+            $data['jaminan_pribadi'] = $jaminan_pribadi;
+            $data['jaminan_perusahaan'] = $jaminan_perusahaan;
+
             // Ambil daftar kurir untuk dropdown
             $db_kurir_e = \Config\Database::connect();
             $couriers_raw_e = $db_kurir_e->query("
@@ -741,16 +777,51 @@
         }
 
         $isPerusahaan = ($post['jenis_sewa'] ?? '') === 'perusahaan';
+
+        // Deteksi apakah ada opsi DEPOSIT di dalam jaminan yang dipilih
+        $hasDepositInJaminan = false;
+        if (!$isPerusahaan && !empty($jaminan)) {
+            $isDepositText = function ($text): bool {
+                return strpos(strtoupper((string) $text), 'DEPOSIT') !== false;
+            };
+            $numericIds = array_values(array_filter($jaminan, fn($v) => is_numeric($v)));
+            if (!empty($numericIds)) {
+                try {
+                    $rows = (new \App\Models\ConstantsModel())->whereIn('constants_id', $numericIds)->findAll();
+                    foreach ($rows as $r) {
+                        if ($isDepositText($r['category_name'] ?? '')) {
+                            $hasDepositInJaminan = true;
+                            break;
+                        }
+                    }
+                } catch (\Throwable $e) {}
+            }
+            if (!$hasDepositInJaminan) {
+                foreach ($jaminan as $v) {
+                    if (!is_numeric($v) && $isDepositText($v)) {
+                        $hasDepositInJaminan = true;
+                        break;
+                    }
+                }
+            }
+        }
+
         if ($isPerusahaan) {
             $data['jumlah_deposit'] = 0;
             $data['nama_bank']      = '';
             $data['nomor_rekening'] = '';
             $data['nama_rekening']  = '';
+        } elseif (!$hasDepositInJaminan) {
+            // Deposit dihapus dan diganti dengan dokumen jaminan fisik lain
+            $data['jumlah_deposit'] = 0;
+            $data['nama_bank']      = $post['nama_bank'] ?? ($currentRentalForGuard['nama_bank'] ?? '');
+            $data['nomor_rekening'] = $post['nomor_rekening'] ?? ($currentRentalForGuard['nomor_rekening'] ?? '');
+            $data['nama_rekening']  = $post['nama_rekening'] ?? ($currentRentalForGuard['nama_rekening'] ?? '');
         } else {
             $data['nama_bank']      = $post['nama_bank'] ?? ($currentRentalForGuard['nama_bank'] ?? '');
             $data['nomor_rekening'] = $post['nomor_rekening'] ?? ($currentRentalForGuard['nomor_rekening'] ?? '');
             $data['nama_rekening']  = $post['nama_rekening'] ?? ($currentRentalForGuard['nama_rekening'] ?? '');
-            $data['jumlah_deposit'] = isset($post['jumlah_deposit']) ? (int)$post['jumlah_deposit'] : (int)($currentRentalForGuard['jumlah_deposit'] ?? 700000);
+            $data['jumlah_deposit'] = isset($post['jumlah_deposit']) ? (int)$post['jumlah_deposit'] : (int)(!empty($currentRentalForGuard['jumlah_deposit']) ? $currentRentalForGuard['jumlah_deposit'] : 700000);
         }
 
         $RentalModel->update($id, $data);
@@ -762,7 +833,7 @@
             'nama_bank'      => $isPerusahaan ? '' : ($post['nama_bank'] ?? ($currentRentalForGuard['nama_bank'] ?? '')),
             'nomor_rekening' => $isPerusahaan ? '' : ($post['nomor_rekening'] ?? ($currentRentalForGuard['nomor_rekening'] ?? '')),
             'nama_rekening'  => $isPerusahaan ? '' : ($post['nama_rekening'] ?? ($currentRentalForGuard['nama_rekening'] ?? '')),
-            'jumlah_deposit' => $isPerusahaan ? 0 : (isset($post['jumlah_deposit']) ? (int)$post['jumlah_deposit'] : (int)($currentRentalForGuard['jumlah_deposit'] ?? 700000)),
+            'jumlah_deposit' => $data['jumlah_deposit'],
             'barcode'        => !empty($post['barcode']) ? $post['barcode'] : null,
             'accessories'    => isset($post['accessories_json'])
                                     ? $post['accessories_json']
@@ -1542,8 +1613,21 @@
         $jaminan_pribadi = [];
         $jaminan_perusahaan = [];
         try {
-            $jaminan_pribadi = $ConstantsModel->where('type', 'jaminan_pribadi')->findAll();
-            $jaminan_perusahaan = $ConstantsModel->where('type', 'jaminan_perusahaan')->findAll();
+            $allConstants = $ConstantsModel->where('type', 'guarantee')->findAll();
+            if (empty($allConstants)) {
+                $allConstants = $ConstantsModel->whereIn('type', ['guarantee', 'jaminan_pribadi', 'jaminan_perusahaan'])->findAll();
+            }
+            foreach ($allConstants as $c) {
+                $f1 = strtolower($c['field_one'] ?? '');
+                $t = strtolower($c['type'] ?? '');
+                if ($f1 === 'pribadi' || $t === 'jaminan_pribadi') {
+                    $jaminan_pribadi[] = $c;
+                } elseif ($f1 === 'perusahaan' || $t === 'jaminan_perusahaan') {
+                    $jaminan_perusahaan[] = $c;
+                } else {
+                    $jaminan_pribadi[] = $c;
+                }
+            }
         } catch (\Throwable $e) {}
 
         $jaminanNames = [];
@@ -2837,6 +2921,7 @@
                 'foto_jaminan1' => 'foto_jaminan1',
                 'foto_jaminan2' => 'foto_jaminan2',
                 'foto_jaminan3' => 'foto_jaminan3',
+                'foto_jaminan4' => 'foto_jaminan4',
             ];
             
             foreach ($fields as $input => $col) {
@@ -2906,7 +2991,7 @@
                 'nama_bank'      => $this->request->getPost('nama_bank') ?? '',
                 'nomor_rekening' => $this->request->getPost('nomor_rekening') ?? '',
                 'nama_rekening'  => $this->request->getPost('nama_rekening') ?? '',
-                'jumlah_deposit' => (int)($this->request->getPost('jumlah_deposit') ?? 700000),
+                'jumlah_deposit' => ($this->request->getPost('jumlah_deposit') !== null && $this->request->getPost('jumlah_deposit') !== '') ? (int)$this->request->getPost('jumlah_deposit') : (int)($currentRental['jumlah_deposit'] ?? 0),
             ];
             $db->table('ci_rentals')->where('rental_id', $id)->update($depositData);
 
