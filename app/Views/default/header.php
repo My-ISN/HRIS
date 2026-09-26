@@ -160,9 +160,9 @@ $setup_modules = unserialize($xin_com_system['setup_modules']);
 <header class="pc-header <?= $bg_option; ?>">
     <div class="header-wrapper">
         <?php if ($user['user_type'] == 'super_user' || $user['user_type'] == 'company' || $user['user_type'] == 'customer' || $user['user_type'] == 'staff') { ?>
-            <div class="m-header d-flex align-items-center">
-                <a href="<?= site_url('erp/desk'); ?>" class="b-brand">
-                    <img src="<?= base_url(); ?>/uploads/logo/<?= $ci_erp_settings['logo']; ?>" alt="" class="logo logo-lg" height="40" width="138">
+            <div class="m-header d-flex align-items-center mr-3">
+                <a href="<?= site_url('erp/desk'); ?>" class="b-brand d-inline-flex align-items-center">
+                    <img src="<?= base_url(); ?>/uploads/logo/<?= $ci_erp_settings['logo']; ?>" alt="ISN Connect" class="logo logo-lg header-brand-logo">
                 </a>
             </div>
         <?php } ?>
@@ -1294,6 +1294,41 @@ $setup_modules = unserialize($xin_com_system['setup_modules']);
             height: 40px !important;
             border-radius: 50% !important;
             justify-content: center;
+        }
+    }
+
+    /* BRAND LOGO ISN CONNECT DI HEADER */
+    .pc-header .m-header {
+        height: 70px;
+        display: flex;
+        align-items: center;
+        margin-right: 18px;
+    }
+    .pc-header .m-header .b-brand {
+        display: inline-flex;
+        align-items: center;
+        text-decoration: none;
+    }
+    .pc-header .m-header .b-brand .logo-lg,
+    .pc-header .header-brand-logo {
+        height: 50px !important;
+        max-height: 50px !important;
+        width: auto !important;
+        max-width: 220px !important;
+        object-fit: contain;
+        display: block;
+        transition: transform 0.2s ease;
+    }
+    .pc-header .m-header .b-brand:hover .logo-lg,
+    .pc-header .m-header .b-brand:hover .header-brand-logo {
+        transform: scale(1.03);
+    }
+    @media (max-width: 991px) {
+        .pc-header .m-header .b-brand .logo-lg,
+        .pc-header .header-brand-logo {
+            height: 38px !important;
+            max-height: 38px !important;
+            max-width: 150px !important;
         }
     }
 
