@@ -1,267 +1,155 @@
 <?php
 $p = $role_class_prefix ?? 'role-checkbox';
 ?>
-				// 1. Employees (Karyawan)
+				// Notif
 				{
 					id: "",
 					class: "<?= $p ?> custom-control-input input-light-primary",
-					text: "<?= lang('Dashboard.dashboard_employees'); ?>",
-					value: "hr_staff", check: "<?= get_role_check("hr_staff", $role_resources_ids) ?>",
-					items: [
-						{
+					text: "<?= lang('Dashboard.left_notif'); ?>",
+					value: "notif", check: "<?= get_role_check("notif", $role_resources_ids) ?>",
+					
+				},
+				// Coin
+				{
+					id: "",
+					class: "<?= $p ?> custom-control-input input-light-primary",
+					text: "<?= lang('Dashboard.left_coin'); ?>",
+					value: "coin", check: "<?= get_role_check("coin", $role_resources_ids) ?>",
+					
+				},
+				// User_login
+				{
+					id: "",
+					class: "<?= $p ?> custom-control-input input-light-primary",
+					text: "<?= lang('Dashboard.left_login'); ?>",
+					value: "user_login", check: "<?= get_role_check("user_login", $role_resources_ids) ?>",
+					
+				},
+				// Quick Access
+				{
+					id: "",
+					class: "<?= $p ?> custom-control-input input-light-primary",
+					text: "Quick Access",
+					value: "quick_access", check: "<?= get_role_check("quick_access", $role_resources_ids) ?>",
+					
+				},
+				//Projects
+				{
+					id: "",
+					class: "<?= $p ?> custom-control-input input-light-primary",
+					text: "<?= lang('Dashboard.projects'); ?>",
+					add_info: "",
+					
+					value: "hr_projects", check: "<?= get_role_check("hr_projects", $role_resources_ids) ?>",
+					items: [{
 							id: "",
 							class: "<?= $p ?> custom-control-input input-light-primary",
-							text: "<?= lang('Dashboard.dashboard_employees'); ?>",
-							value: "staff2", check: "<?= get_role_check("staff2", $role_resources_ids) ?>",
-							items: [
-								{ id: "", class: "<?= $p ?> custom-control-input input-light-primary", text: "<?= lang('Main.xin_role_enable'); ?>", value: "staff2", check: "<?= get_role_check("staff2", $role_resources_ids) ?>" },
-								{ id: "", class: "<?= $p ?> custom-control-input input-light-primary", text: "<?= lang('Main.xin_add'); ?>", value: "staff3", check: "<?= get_role_check("staff3", $role_resources_ids) ?>" },
-								{ id: "", class: "<?= $p ?> custom-control-input input-light-primary", text: "<?= lang('Main.xin_view'); ?>", value: "staff4", check: "<?= get_role_check("staff4", $role_resources_ids) ?>" },
-								{ id: "", class: "<?= $p ?> custom-control-input input-light-primary", text: "<?= lang('Main.xin_delete'); ?>", value: "staff5", check: "<?= get_role_check("staff5", $role_resources_ids) ?>" }
+							text: "<?= lang('Dashboard.projects'); ?>",
+							value: "project1", check: "<?= get_role_check("project1", $role_resources_ids) ?>",
+							
+							items: [{
+									id: "",
+									class: "<?= $p ?> custom-control-input input-light-primary",
+									text: "<?= lang('Main.xin_role_enable'); ?>",
+									value: "project1", check: "<?= get_role_check("project1", $role_resources_ids) ?>",
+									
+								},
+								{
+									id: "",
+									class: "<?= $p ?> custom-control-input input-light-primary",
+									text: "<?= lang('Main.xin_add'); ?>",
+									value: "project2", check: "<?= get_role_check("project2", $role_resources_ids) ?>",
+									
+								},
+								{
+									id: "",
+									class: "<?= $p ?> custom-control-input input-light-primary",
+									text: "<?= lang('Main.xin_edit'); ?>",
+									value: "project3", check: "<?= get_role_check("project3", $role_resources_ids) ?>",
+									
+								},
+								{
+									id: "",
+									class: "<?= $p ?> custom-control-input input-light-primary",
+									text: "<?= lang('Main.xin_delete'); ?>",
+									value: "project4", check: "<?= get_role_check("project4", $role_resources_ids) ?>",
+									
+								},
+								{
+									id: "",
+									class: "<?= $p ?> custom-control-input input-light-primary",
+									text: "<?= lang('Main.xin_update_status'); ?>",
+									value: "project5", check: "<?= get_role_check("project5", $role_resources_ids) ?>",
+									
+								},
+								{
+									id: "",
+									class: "<?= $p ?> custom-control-input input-light-primary",
+									text: "<?= lang('Projects.xin_discussion'); ?>",
+									value: "project6", check: "<?= get_role_check("project6", $role_resources_ids) ?>",
+									
+								},
+								{
+									id: "",
+									class: "<?= $p ?> custom-control-input input-light-primary",
+									text: "<?= lang('Projects.xin_bugs'); ?>",
+									value: "project7", check: "<?= get_role_check("project7", $role_resources_ids) ?>",
+									
+								},
+								{
+									id: "",
+									class: "<?= $p ?> custom-control-input input-light-primary",
+									text: "<?= lang('Projects.xin_tasks'); ?>",
+									value: "project8", check: "<?= get_role_check("project8", $role_resources_ids) ?>",
+									
+								},
+								{
+									id: "",
+									class: "<?= $p ?> custom-control-input input-light-primary",
+									text: "<?= lang('Projects.xin_attach_files'); ?>",
+									value: "project9", check: "<?= get_role_check("project9", $role_resources_ids) ?>",
+									
+								},
+								{
+									id: "",
+									class: "<?= $p ?> custom-control-input input-light-primary",
+									text: "<?= lang('Projects.xin_note'); ?>",
+									value: "project10", check: "<?= get_role_check("project10", $role_resources_ids) ?>",
+									
+								},
+								{
+									id: "",
+									class: "<?= $p ?> custom-control-input input-light-primary",
+									text: "<?= lang('Dashboard.xin_project_timelogs'); ?>",
+									value: "project11", check: "<?= get_role_check("project11", $role_resources_ids) ?>",
+									
+								},
+								{
+									id: "",
+									class: "<?= $p ?> custom-control-input input-light-primary",
+									text: "<?= lang('Projects.view_department'); ?>",
+									value: "projects_department", check: "<?= get_role_check("projects_department", $role_resources_ids) ?>",
+									
+								},
 							]
 						},
 						{
 							id: "",
 							class: "<?= $p ?> custom-control-input input-light-primary",
-							text: "<?= lang('Dashboard.left_office_shifts'); ?>",
-							value: "shift1", check: "<?= get_role_check("shift1", $role_resources_ids) ?>",
-							items: [
-								{ id: "", class: "<?= $p ?> custom-control-input input-light-primary", text: "<?= lang('Main.xin_role_enable'); ?>", value: "shift1", check: "<?= get_role_check("shift1", $role_resources_ids) ?>" },
-								{ id: "", class: "<?= $p ?> custom-control-input input-light-primary", text: "<?= lang('Main.xin_add'); ?>", value: "shift2", check: "<?= get_role_check("shift2", $role_resources_ids) ?>" },
-								{ id: "", class: "<?= $p ?> custom-control-input input-light-primary", text: "<?= lang('Main.xin_edit'); ?>", value: "shift3", check: "<?= get_role_check("shift3", $role_resources_ids) ?>" },
-								{ id: "", class: "<?= $p ?> custom-control-input input-light-primary", text: "<?= lang('Main.xin_delete'); ?>", value: "shift4", check: "<?= get_role_check("shift4", $role_resources_ids) ?>" }
-							]
+							text: "<?= lang('Projects.xin_projects_calendar'); ?>",
+							value: "projects_calendar", check: "<?= get_role_check("projects_calendar", $role_resources_ids) ?>",
+							
 						},
 						{
 							id: "",
 							class: "<?= $p ?> custom-control-input input-light-primary",
-							text: "<?= lang('Dashboard.left_employees_exit'); ?>",
-							value: "staffexit1", check: "<?= get_role_check("staffexit1", $role_resources_ids) ?>",
-							items: [
-								{ id: "", class: "<?= $p ?> custom-control-input input-light-primary", text: "<?= lang('Main.xin_role_enable'); ?>", value: "staffexit1", check: "<?= get_role_check("staffexit1", $role_resources_ids) ?>" },
-								{ id: "", class: "<?= $p ?> custom-control-input input-light-primary", text: "<?= lang('Main.xin_add'); ?>", value: "staffexit2", check: "<?= get_role_check("staffexit2", $role_resources_ids) ?>" },
-								{ id: "", class: "<?= $p ?> custom-control-input input-light-primary", text: "<?= lang('Main.xin_edit'); ?>", value: "staffexit3", check: "<?= get_role_check("staffexit3", $role_resources_ids) ?>" },
-								{ id: "", class: "<?= $p ?> custom-control-input input-light-primary", text: "<?= lang('Main.xin_delete'); ?>", value: "staffexit4", check: "<?= get_role_check("staffexit4", $role_resources_ids) ?>" }
-							]
-						},
-						{
-							id: "",
-							class: "<?= $p ?> custom-control-input input-light-primary",
-							text: "<?= lang('Main.header_change_password'); ?>",
-							value: "change_password", check: "<?= get_role_check("change_password", $role_resources_ids) ?>"
-						},
-						{
-							id: "",
-							class: "<?= $p ?> custom-control-input input-light-primary",
-							text: "<?= lang('Employees.xin_work_experience'); ?>",
-							value: "staff_exp1", check: "<?= get_role_check("staff_exp1", $role_resources_ids) ?>",
-							items: [
-								{ id: "", class: "<?= $p ?> custom-control-input input-light-primary", text: "<?= lang('Main.xin_role_enable'); ?>", value: "staff_exp1", check: "<?= get_role_check("staff_exp1", $role_resources_ids) ?>" },
-								{ id: "", class: "<?= $p ?> custom-control-input input-light-primary", text: "<?= lang('Main.xin_add'); ?>", value: "staff_exp2", check: "<?= get_role_check("staff_exp2", $role_resources_ids) ?>" },
-								{ id: "", class: "<?= $p ?> custom-control-input input-light-primary", text: "<?= lang('Main.xin_edit'); ?>", value: "staff_exp3", check: "<?= get_role_check("staff_exp3", $role_resources_ids) ?>" },
-								{ id: "", class: "<?= $p ?> custom-control-input input-light-primary", text: "<?= lang('Main.xin_delete'); ?>", value: "staff_exp4", check: "<?= get_role_check("staff_exp4", $role_resources_ids) ?>" }
-							]
-						},
-						{
-							id: "",
-							class: "<?= $p ?> custom-control-input input-light-primary",
-							text: "<?= lang('Employees.xin_education'); ?>",
-							value: "staff_edu1", check: "<?= get_role_check("staff_edu1", $role_resources_ids) ?>",
-							items: [
-								{ id: "", class: "<?= $p ?> custom-control-input input-light-primary", text: "<?= lang('Main.xin_role_enable'); ?>", value: "staff_edu1", check: "<?= get_role_check("staff_edu1", $role_resources_ids) ?>" },
-								{ id: "", class: "<?= $p ?> custom-control-input input-light-primary", text: "<?= lang('Main.xin_add'); ?>", value: "staff_edu2", check: "<?= get_role_check("staff_edu2", $role_resources_ids) ?>" },
-								{ id: "", class: "<?= $p ?> custom-control-input input-light-primary", text: "<?= lang('Main.xin_edit'); ?>", value: "staff_edu3", check: "<?= get_role_check("staff_edu3", $role_resources_ids) ?>" },
-								{ id: "", class: "<?= $p ?> custom-control-input input-light-primary", text: "<?= lang('Main.xin_delete'); ?>", value: "staff_edu4", check: "<?= get_role_check("staff_edu4", $role_resources_ids) ?>" }
-							]
-						},
-						{
-							id: "",
-							class: "<?= $p ?> custom-control-input input-light-primary",
-							text: "<?= lang('Employees.xin_family_contacts'); ?>",
-							value: "staff_fam1", check: "<?= get_role_check("staff_fam1", $role_resources_ids) ?>",
-							items: [
-								{ id: "", class: "<?= $p ?> custom-control-input input-light-primary", text: "<?= lang('Main.xin_role_enable'); ?>", value: "staff_fam1", check: "<?= get_role_check("staff_fam1", $role_resources_ids) ?>" },
-								{ id: "", class: "<?= $p ?> custom-control-input input-light-primary", text: "<?= lang('Main.xin_add'); ?>", value: "staff_fam2", check: "<?= get_role_check("staff_fam2", $role_resources_ids) ?>" },
-								{ id: "", class: "<?= $p ?> custom-control-input input-light-primary", text: "<?= lang('Main.xin_edit'); ?>", value: "staff_fam3", check: "<?= get_role_check("staff_fam3", $role_resources_ids) ?>" },
-								{ id: "", class: "<?= $p ?> custom-control-input input-light-primary", text: "<?= lang('Main.xin_delete'); ?>", value: "staff_fam4", check: "<?= get_role_check("staff_fam4", $role_resources_ids) ?>" }
-							]
-						},
-						{
-							id: "",
-							class: "<?= $p ?> custom-control-input input-light-primary",
-							text: "<?= lang('Employees.xin_borrow'); ?>",
-							value: "staff_borrow1", check: "<?= get_role_check("staff_borrow1", $role_resources_ids) ?>",
-							items: [
-								{ id: "", class: "<?= $p ?> custom-control-input input-light-primary", text: "<?= lang('Main.xin_role_enable'); ?>", value: "staff_borrow1", check: "<?= get_role_check("staff_borrow1", $role_resources_ids) ?>" },
-								{ id: "", class: "<?= $p ?> custom-control-input input-light-primary", text: "<?= lang('Main.xin_add'); ?>", value: "staff_borrow2", check: "<?= get_role_check("staff_borrow2", $role_resources_ids) ?>" },
-								{ id: "", class: "<?= $p ?> custom-control-input input-light-primary", text: "<?= lang('Main.xin_edit'); ?>", value: "staff_borrow3", check: "<?= get_role_check("staff_borrow3", $role_resources_ids) ?>" },
-								{ id: "", class: "<?= $p ?> custom-control-input input-light-primary", text: "<?= lang('Main.xin_delete'); ?>", value: "staff_borrow4", check: "<?= get_role_check("staff_borrow4", $role_resources_ids) ?>" }
-							]
+							text: "<?= lang('Projects.xin_projects_kanban_board'); ?>",
+							value: "projects_sboard", check: "<?= get_role_check("projects_sboard", $role_resources_ids) ?>",
+							
 						}
 					]
 				},
-
-				// 2. CoreHR (Departemen, Jabatan, Kebijakan, Pengumuman, OrgChart, Visi Misi, Cuti, Staff DNA, Koin)
-				{
-					id: "",
-					class: "<?= $p ?> custom-control-input input-light-primary",
-					text: "<?= lang('Dashboard.dashboard_core_hr'); ?>",
-					value: "core_hr", check: "<?= get_role_check("core_hr", $role_resources_ids) ?>",
-					items: [
-						{
-							id: "",
-							class: "<?= $p ?> custom-control-input input-light-primary",
-							text: "<?= lang('Dashboard.left_department'); ?>",
-							value: "department1", check: "<?= get_role_check("department1", $role_resources_ids) ?>",
-							items: [
-								{ id: "", class: "<?= $p ?> custom-control-input input-light-primary", text: "<?= lang('Main.xin_role_enable'); ?>", value: "department1", check: "<?= get_role_check("department1", $role_resources_ids) ?>" },
-								{ id: "", class: "<?= $p ?> custom-control-input input-light-primary", text: "<?= lang('Main.xin_add'); ?>", value: "department2", check: "<?= get_role_check("department2", $role_resources_ids) ?>" },
-								{ id: "", class: "<?= $p ?> custom-control-input input-light-primary", text: "<?= lang('Main.xin_edit'); ?>", value: "department3", check: "<?= get_role_check("department3", $role_resources_ids) ?>" },
-								{ id: "", class: "<?= $p ?> custom-control-input input-light-primary", text: "<?= lang('Main.xin_delete'); ?>", value: "department4", check: "<?= get_role_check("department4", $role_resources_ids) ?>" }
-							]
-						},
-						{
-							id: "",
-							class: "<?= $p ?> custom-control-input input-light-primary",
-							text: "<?= lang('Dashboard.left_designation'); ?>",
-							value: "designation1", check: "<?= get_role_check("designation1", $role_resources_ids) ?>",
-							items: [
-								{ id: "", class: "<?= $p ?> custom-control-input input-light-primary", text: "<?= lang('Main.xin_role_enable'); ?>", value: "designation1", check: "<?= get_role_check("designation1", $role_resources_ids) ?>" },
-								{ id: "", class: "<?= $p ?> custom-control-input input-light-primary", text: "<?= lang('Main.xin_add'); ?>", value: "designation2", check: "<?= get_role_check("designation2", $role_resources_ids) ?>" },
-								{ id: "", class: "<?= $p ?> custom-control-input input-light-primary", text: "<?= lang('Main.xin_edit'); ?>", value: "designation3", check: "<?= get_role_check("designation3", $role_resources_ids) ?>" },
-								{ id: "", class: "<?= $p ?> custom-control-input input-light-primary", text: "<?= lang('Main.xin_delete'); ?>", value: "designation4", check: "<?= get_role_check("designation4", $role_resources_ids) ?>" }
-							]
-						},
-						{
-							id: "",
-							class: "<?= $p ?> custom-control-input input-light-primary",
-							text: "<?= lang('Dashboard.header_policies'); ?>",
-							value: "policy1", check: "<?= get_role_check("policy1", $role_resources_ids) ?>",
-							items: [
-								{ id: "", class: "<?= $p ?> custom-control-input input-light-primary", text: "<?= lang('Main.xin_role_enable'); ?>", value: "policy1", check: "<?= get_role_check("policy1", $role_resources_ids) ?>" },
-								{ id: "", class: "<?= $p ?> custom-control-input input-light-primary", text: "<?= lang('Main.xin_add'); ?>", value: "policy2", check: "<?= get_role_check("policy2", $role_resources_ids) ?>" },
-								{ id: "", class: "<?= $p ?> custom-control-input input-light-primary", text: "<?= lang('Main.xin_edit'); ?>", value: "policy3", check: "<?= get_role_check("policy3", $role_resources_ids) ?>" },
-								{ id: "", class: "<?= $p ?> custom-control-input input-light-primary", text: "<?= lang('Main.xin_delete'); ?>", value: "policy4", check: "<?= get_role_check("policy4", $role_resources_ids) ?>" },
-								{ id: "", class: "<?= $p ?> custom-control-input input-light-primary", text: "<?= lang('Dashboard.xin_view_policies'); ?>", value: "policy5", check: "<?= get_role_check("policy5", $role_resources_ids) ?>" }
-							]
-						},
-						{
-							id: "",
-							class: "<?= $p ?> custom-control-input input-light-primary",
-							text: "<?= lang('Dashboard.left_announcements'); ?>",
-							value: "news1", check: "<?= get_role_check("news1", $role_resources_ids) ?>",
-							items: [
-								{ id: "", class: "<?= $p ?> custom-control-input input-light-primary", text: "<?= lang('Main.xin_role_enable'); ?>", value: "news1", check: "<?= get_role_check("news1", $role_resources_ids) ?>" },
-								{ id: "", class: "<?= $p ?> custom-control-input input-light-primary", text: "<?= lang('Main.xin_add'); ?>", value: "news2", check: "<?= get_role_check("news2", $role_resources_ids) ?>" },
-								{ id: "", class: "<?= $p ?> custom-control-input input-light-primary", text: "<?= lang('Main.xin_edit'); ?>", value: "news3", check: "<?= get_role_check("news3", $role_resources_ids) ?>" },
-								{ id: "", class: "<?= $p ?> custom-control-input input-light-primary", text: "<?= lang('Main.xin_delete'); ?>", value: "news4", check: "<?= get_role_check("news4", $role_resources_ids) ?>" }
-							]
-						},
-						{
-							id: "",
-							class: "<?= $p ?> custom-control-input input-light-primary",
-							text: "<?= lang('Dashboard.xin_org_chart_title'); ?>",
-							value: "org_chart", check: "<?= get_role_check("org_chart", $role_resources_ids) ?>"
-						},
-						{
-							id: "",
-							class: "<?= $p ?> custom-control-input input-light-primary",
-							text: "Visi, Misi & Budaya",
-							value: "vision_mission1", check: "<?= get_role_check("vision_mission1", $role_resources_ids) ?>"
-						},
-						{
-							id: "",
-							class: "<?= $p ?> custom-control-input input-light-primary",
-							text: "Pengajuan & Sisa Cuti",
-							value: "hr_leave", check: "<?= get_role_check("hr_leave", $role_resources_ids) ?>",
-							items: [
-								{ id: "", class: "<?= $p ?> custom-control-input input-light-primary", text: "<?= lang('Main.xin_role_enable'); ?>", value: "leave2", check: "<?= get_role_check("leave2", $role_resources_ids) ?>" },
-								{ id: "", class: "<?= $p ?> custom-control-input input-light-primary", text: "<?= lang('Main.xin_add'); ?>", value: "leave3", check: "<?= get_role_check("leave3", $role_resources_ids) ?>" },
-								{ id: "", class: "<?= $p ?> custom-control-input input-light-primary", text: "<?= lang('Main.xin_edit'); ?>", value: "leave4", check: "<?= get_role_check("leave4", $role_resources_ids) ?>" },
-								{ id: "", class: "<?= $p ?> custom-control-input input-light-primary", text: "<?= lang('Main.xin_delete'); ?>", value: "leave5", check: "<?= get_role_check("leave5", $role_resources_ids) ?>" },
-								{ id: "", class: "<?= $p ?> custom-control-input input-light-primary", text: "<?= lang('Dashboard.xin_acc_calendar'); ?>", value: "leave_calendar", check: "<?= get_role_check("leave_calendar", $role_resources_ids) ?>" }
-							]
-						},
-						{
-							id: "",
-							class: "<?= $p ?> custom-control-input input-light-primary",
-							text: "Kebijakan Cuti",
-							value: "leave_policy1", check: "<?= get_role_check("leave_policy1", $role_resources_ids) ?>"
-						},
-						{
-							id: "",
-							class: "<?= $p ?> custom-control-input input-light-primary",
-							text: "<?= lang('Dashboard.left_staff_dna'); ?>",
-							value: "staff_dna", check: "<?= get_role_check("staff_dna", $role_resources_ids) ?>"
-						},
-						{
-							id: "",
-							class: "<?= $p ?> custom-control-input input-light-primary",
-							text: "<?= lang('Dashboard.left_coin'); ?>",
-							value: "coin", check: "<?= get_role_check("coin", $role_resources_ids) ?>"
-						}
-					]
-				},
-
-				// 3. Attendance (Kehadiran)
-				{
-					id: "",
-					class: "<?= $p ?> custom-control-input input-light-primary",
-					text: "<?= lang('Dashboard.left_attendance'); ?>",
-					value: "attendance", check: "<?= get_role_check("attendance", $role_resources_ids) ?>",
-					items: [
-						{
-							id: "",
-							class: "<?= $p ?> custom-control-input input-light-primary",
-							text: "<?= lang('Dashboard.left_attendance'); ?>",
-							value: "attendance", check: "<?= get_role_check("attendance", $role_resources_ids) ?>"
-						},
-						{
-							id: "",
-							class: "<?= $p ?> custom-control-input input-light-primary",
-							text: "<?= lang('Dashboard.left_update_attendance'); ?>",
-							value: "upattendance1", check: "<?= get_role_check("upattendance1", $role_resources_ids) ?>",
-							items: [
-								{ id: "", class: "<?= $p ?> custom-control-input input-light-primary", text: "<?= lang('Main.xin_role_enable'); ?>", value: "upattendance1", check: "<?= get_role_check("upattendance1", $role_resources_ids) ?>" },
-								{ id: "", class: "<?= $p ?> custom-control-input input-light-primary", text: "<?= lang('Main.xin_add'); ?>", value: "upattendance2", check: "<?= get_role_check("upattendance2", $role_resources_ids) ?>" },
-								{ id: "", class: "<?= $p ?> custom-control-input input-light-primary", text: "<?= lang('Main.xin_edit'); ?>", value: "upattendance3", check: "<?= get_role_check("upattendance3", $role_resources_ids) ?>" },
-								{ id: "", class: "<?= $p ?> custom-control-input input-light-primary", text: "<?= lang('Main.xin_delete'); ?>", value: "upattendance4", check: "<?= get_role_check("upattendance4", $role_resources_ids) ?>" }
-							]
-						},
-						{
-							id: "",
-							class: "<?= $p ?> custom-control-input input-light-primary",
-							text: "<?= lang('Dashboard.xin_month_timesheet_title'); ?>",
-							value: "timesheet", check: "<?= (get_role_check("timesheet", $role_resources_ids) || get_role_check("monthly_time", $role_resources_ids)) ? 'checked' : '' ?>"
-						},
-						{
-							id: "",
-							class: "<?= $p ?> custom-control-input input-light-primary",
-							text: "<?= lang('Dashboard.xin_overtime_request'); ?>",
-							value: "overtime_req1", check: "<?= get_role_check("overtime_req1", $role_resources_ids) ?>",
-							items: [
-								{ id: "", class: "<?= $p ?> custom-control-input input-light-primary", text: "<?= lang('Main.xin_role_enable'); ?>", value: "overtime_req1", check: "<?= get_role_check("overtime_req1", $role_resources_ids) ?>" },
-								{ id: "", class: "<?= $p ?> custom-control-input input-light-primary", text: "<?= lang('Main.xin_add'); ?>", value: "overtime_req2", check: "<?= get_role_check("overtime_req2", $role_resources_ids) ?>" },
-								{ id: "", class: "<?= $p ?> custom-control-input input-light-primary", text: "<?= lang('Main.xin_edit'); ?>", value: "overtime_req3", check: "<?= get_role_check("overtime_req3", $role_resources_ids) ?>" },
-								{ id: "", class: "<?= $p ?> custom-control-input input-light-primary", text: "<?= lang('Main.xin_delete'); ?>", value: "overtime_req4", check: "<?= get_role_check("overtime_req4", $role_resources_ids) ?>" }
-							]
-						}
-					]
-				},
-
-				// 4. Laporan Kurir
-				{
-					id: "",
-					class: "<?= $p ?> custom-control-input input-light-primary",
-					text: "Laporan Kurir",
-					value: "hr_kurir", check: "<?= (get_role_check("hr_kurir", $role_resources_ids) || get_role_check("kurir1", $role_resources_ids)) ? 'checked' : '' ?>",
-					items: [
-						{ id: "", class: "<?= $p ?> custom-control-input input-light-primary", text: "<?= lang('Main.xin_role_enable'); ?>", value: "kurir1", check: "<?= get_role_check("kurir1", $role_resources_ids) ?>" }
-					]
-				},
-
-				// 5. Laptop Rental
-// Laptop Rental
+				// Laptop Rental
 				{
 					class: "<?= $p ?> custom-control-input input-light-primary",
 					text: "Laptop Rental",
@@ -535,9 +423,1529 @@ $p = $role_class_prefix ?? 'role-checkbox';
 						},
 					],
 				},
+				// Simpanan Koperasi
+				{
+					id: "kp_0",
+					class: "<?= $p ?> custom-control-input input-light-primary",
+					text: "Simpanan Koperasi",
+					value: "koperasi", check: "<?= get_role_check("koperasi", $role_resources_ids) ?>",
+					
+					items: [
+						{
+							id: "kp_1",
+							class: "<?= $p ?> custom-control-input input-light-primary",
+							text: "View Module",
+							value: "koperasi1", check: "<?= get_role_check("koperasi1", $role_resources_ids) ?>",
+							
+						},
+						{
+							id: "kp_2",
+							class: "<?= $p ?> custom-control-input input-light-primary",
+							text: "View",
+							value: "koperasi2", check: "<?= get_role_check("koperasi2", $role_resources_ids) ?>",
+							
+						},
+						{
+							id: "kp_3",
+							class: "<?= $p ?> custom-control-input input-light-primary",
+							text: "Action",
+							value: "koperasi3", check: "<?= get_role_check("koperasi3", $role_resources_ids) ?>",
+							
+						},
+					]
+				},
+				//Bagi Hasil Investor
+				{
+					id: "",
+					class: "<?= $p ?> custom-control-input input-light-primary",
+					text: "<?= lang('Dashboard.left_bagi_hasil_investor'); ?>",
+					add_info: "",
+					
+					value: "hr_bagihasil", check: "<?= get_role_check("hr_bagihasil", $role_resources_ids) ?>",
+					items: [{
+						id: "",
+						class: "<?= $p ?> custom-control-input input-light-primary",
+						text: "<?= lang('Main.xin_role_enable'); ?>",
+						value: "bagihasil1", check: "<?= get_role_check("bagihasil1", $role_resources_ids) ?>",
+						
+					},
+					{
+						id: "",
+						class: "<?= $p ?> custom-control-input input-light-primary",
+						text: "<?= lang('Main.xin_add'); ?> / <?= lang('Main.xin_edit'); ?> / <?= lang('Dashboard.left_catat_modal'); ?>",
+						value: "bagihasil2", check: "<?= get_role_check("bagihasil2", $role_resources_ids) ?>",
+						
+					},
+					{
+						id: "",
+						class: "<?= $p ?> custom-control-input input-light-primary",
+						text: "<?= lang('Dashboard.left_tutup_periode'); ?>",
+						value: "bagihasil3", check: "<?= get_role_check("bagihasil3", $role_resources_ids) ?>",
+						
+					},
+					{
+						id: "",
+						class: "<?= $p ?> custom-control-input input-light-primary",
+						text: "<?= lang('Main.xin_delete'); ?>",
+						value: "bagihasil4", check: "<?= get_role_check("bagihasil4", $role_resources_ids) ?>",
+						
+					},
+					]
+				},
+				//Tasks
+				{
+					id: "",
+					class: "<?= $p ?> custom-control-input input-light-primary",
+					text: "<?= lang('Dashboard.left_tasks'); ?>",
+					add_info: "",
+					
+					value: "hr_tasks", check: "<?= get_role_check("hr_tasks", $role_resources_ids) ?>",
+					items: [{
+							id: "",
+							class: "<?= $p ?> custom-control-input input-light-primary",
+							text: "<?= lang('Dashboard.left_tasks'); ?>",
+							value: "task1", check: "<?= get_role_check("task1", $role_resources_ids) ?>",
+							
+							items: [{
+									id: "",
+									class: "<?= $p ?> custom-control-input input-light-primary",
+									text: "<?= lang('Main.xin_role_enable'); ?>",
+									value: "task1", check: "<?= get_role_check("task1", $role_resources_ids) ?>",
+									
+								},
+								{
+									id: "",
+									class: "<?= $p ?> custom-control-input input-light-primary",
+									text: "<?= lang('Main.xin_add'); ?>",
+									value: "task2", check: "<?= get_role_check("task2", $role_resources_ids) ?>",
+									
+								},
+								{
+									id: "",
+									class: "<?= $p ?> custom-control-input input-light-primary",
+									text: "<?= lang('Main.xin_edit'); ?>",
+									value: "task3", check: "<?= get_role_check("task3", $role_resources_ids) ?>",
+									
+								},
+								{
+									id: "",
+									class: "<?= $p ?> custom-control-input input-light-primary",
+									text: "<?= lang('Main.xin_delete'); ?>",
+									value: "task4", check: "<?= get_role_check("task4", $role_resources_ids) ?>",
+									
+								},
+								{
+									id: "",
+									class: "<?= $p ?> custom-control-input input-light-primary",
+									text: "<?= lang('Main.xin_update_status'); ?>",
+									value: "task5", check: "<?= get_role_check("task5", $role_resources_ids) ?>",
+									
+								},
+								{
+									id: "",
+									class: "<?= $p ?> custom-control-input input-light-primary",
+									text: "<?= lang('Projects.xin_discussion'); ?>",
+									value: "task6", check: "<?= get_role_check("task6", $role_resources_ids) ?>",
+									
+								},
+								{
+									id: "",
+									class: "<?= $p ?> custom-control-input input-light-primary",
+									text: "<?= lang('Projects.xin_attach_files'); ?>",
+									value: "task7", check: "<?= get_role_check("task7", $role_resources_ids) ?>",
+									
+								},
+								{
+									id: "",
+									class: "<?= $p ?> custom-control-input input-light-primary",
+									text: "<?= lang('Projects.xin_note'); ?>",
+									value: "task8", check: "<?= get_role_check("task8", $role_resources_ids) ?>",
+									
+								},
+								{
+									id: "",
+									class: "<?= $p ?> custom-control-input input-light-primary",
+									text: "<?= lang('Projects.view_department'); ?>",
+									value: "task9", check: "<?= get_role_check("task9", $role_resources_ids) ?>",
+									
+								}
+							]
+						},
+						{
+							id: "",
+							class: "<?= $p ?> custom-control-input input-light-primary",
+							text: "<?= lang('Dashboard.xin_tasks_calendar'); ?>",
+							value: "tasks_calendar", check: "<?= get_role_check("tasks_calendar", $role_resources_ids) ?>",
+							
+						},
+						{
+							id: "",
+							class: "<?= $p ?> custom-control-input input-light-primary",
+							text: "<?= lang('Dashboard.xin_tasks_sboard'); ?>",
+							value: "tasks_sboard", check: "<?= get_role_check("tasks_sboard", $role_resources_ids) ?>",
+							
+						},
+					]
+				},
+				//Bugs
+				{
+					id: "",
+					class: "<?= $p ?> custom-control-input input-light-primary",
+					text: "<?= lang('Bugs.xin_bugs'); ?>",
+					add_info: "",
+					
+					value: "hr_bugs", check: "<?= get_role_check("hr_bugs", $role_resources_ids) ?>",
+					items: [{
+							id: "",
+							class: "<?= $p ?> custom-control-input input-light-primary",
+							text: "<?= lang('Main.xin_role_enable'); ?>",
+							value: "bug1", check: "<?= get_role_check("bug1", $role_resources_ids) ?>",
+							
+						},
+						{
+							id: "",
+							class: "<?= $p ?> custom-control-input input-light-primary",
+							text: "<?= lang('Main.xin_add'); ?>",
+							value: "bug2", check: "<?= get_role_check("bug2", $role_resources_ids) ?>",
+							
+						},
+						{
+							id: "",
+							class: "<?= $p ?> custom-control-input input-light-primary",
+							text: "<?= lang('Main.xin_edit'); ?>",
+							value: "bug3", check: "<?= get_role_check("bug3", $role_resources_ids) ?>",
+							
+						},
+						{
+							id: "",
+							class: "<?= $p ?> custom-control-input input-light-primary",
+							text: "<?= lang('Main.xin_delete'); ?>",
+							value: "bug4", check: "<?= get_role_check("bug4", $role_resources_ids) ?>",
+							
+						},
+					]
+				},
+				//Report & Accounting
+				{
+					id: "",
+					class: "<?= $p ?> custom-control-input input-light-primary",
+					text: "Report & Accounting",
+					add_info: "",
+					value: "hr_report_accounting", check: "<?= get_role_check("hr_report_accounting", $role_resources_ids) ?>",
+					items: [
+						{
+							id: "",
+							class: "<?= $p ?> custom-control-input input-light-primary",
+							text: "Profit & Loss (Laba / Rugi)",
+							value: "profit_loss1", check: "<?= get_role_check("profit_loss1", $role_resources_ids) ?>",
+						},
+						{
+							id: "",
+							class: "<?= $p ?> custom-control-input input-light-primary",
+							text: "Balance Sheet (Neraca)",
+							value: "balance_sheet1", check: "<?= get_role_check("balance_sheet1", $role_resources_ids) ?>",
+						},
+						{
+							id: "",
+							class: "<?= $p ?> custom-control-input input-light-primary",
+							text: "Cash Flow (Arus Kas)",
+							value: "cash_flow1", check: "<?= get_role_check("cash_flow1", $role_resources_ids) ?>",
+						},
+					]
+				},
+				//Masa Aktif Langganan
+				{
+					id: "",
+					class: "<?= $p ?> custom-control-input input-light-primary",
+					text: "Subscription",
+					add_info: "",
+					
+					value: "hr_subscriptions", check: "<?= get_role_check("hr_subscriptions", $role_resources_ids) ?>",
+					items: [{
+							id: "",
+							class: "<?= $p ?> custom-control-input input-light-primary",
+							text: "<?= lang('Main.xin_role_enable'); ?>",
+							value: "subscription1", check: "<?= get_role_check("subscription1", $role_resources_ids) ?>",
+							
+						},
+						{
+							id: "",
+							class: "<?= $p ?> custom-control-input input-light-primary",
+							text: "<?= lang('Main.xin_add'); ?>",
+							value: "subscription2", check: "<?= get_role_check("subscription2", $role_resources_ids) ?>",
+							
+						},
+						{
+							id: "",
+							class: "<?= $p ?> custom-control-input input-light-primary",
+							text: "<?= lang('Main.xin_edit'); ?>",
+							value: "subscription3", check: "<?= get_role_check("subscription3", $role_resources_ids) ?>",
+							
+						},
+						{
+							id: "",
+							class: "<?= $p ?> custom-control-input input-light-primary",
+							text: "<?= lang('Main.xin_delete'); ?>",
+							value: "subscription4", check: "<?= get_role_check("subscription4", $role_resources_ids) ?>",
+							
+						},
+					]
+				},
+				//Hutang
+				{
+					id: "",
+					class: "<?= $p ?> custom-control-input input-light-primary",
+					text: "Hutang",
+					add_info: "",
+					
+					value: "hr_hutang", check: "<?= get_role_check("hr_hutang", $role_resources_ids) ?>",
+					items: [{
+							id: "",
+							class: "<?= $p ?> custom-control-input input-light-primary",
+							text: "<?= lang('Main.xin_role_enable'); ?>",
+							value: "hutang1", check: "<?= get_role_check("hutang1", $role_resources_ids) ?>",
+							
+						},
+						{
+							id: "",
+							class: "<?= $p ?> custom-control-input input-light-primary",
+							text: "<?= lang('Main.xin_add'); ?>",
+							value: "hutang2", check: "<?= get_role_check("hutang2", $role_resources_ids) ?>",
+							
+						},
+						{
+							id: "",
+							class: "<?= $p ?> custom-control-input input-light-primary",
+							text: "<?= lang('Main.xin_edit'); ?>",
+							value: "hutang3", check: "<?= get_role_check("hutang3", $role_resources_ids) ?>",
+							
+						},
+						{
+							id: "",
+							class: "<?= $p ?> custom-control-input input-light-primary",
+							text: "<?= lang('Main.xin_delete'); ?>",
+							value: "hutang4", check: "<?= get_role_check("hutang4", $role_resources_ids) ?>",
+							
+						},
+					]
+				},
+				// Laporan Kurir
+				{
+					id: "",
+					class: "<?= $p ?> custom-control-input input-light-primary",
+					text: "Laporan Kurir",
+					add_info: "",
+					value: "hr_kurir", check: "<?= get_role_check("hr_kurir", $role_resources_ids) ?>",
+					items: [
+						{
+							id: "",
+							class: "<?= $p ?> custom-control-input input-light-primary",
+							text: "<?= lang('Main.xin_role_enable'); ?>",
+							value: "kurir1", check: "<?= get_role_check("kurir1", $role_resources_ids) ?>",
+						},
+					]
+				},
+				//Budget & Expenses
+				{
+					id: "",
+					class: "<?= $p ?> custom-control-input input-light-primary",
+					text: "Budget & Expenses",
+					add_info: "",
+					
+					value: "hr_budget_expense", check: "<?= get_role_check("hr_budget_expense", $role_resources_ids) ?>",
+					items: [
+						{
+							id: "",
+							class: "<?= $p ?> custom-control-input input-light-primary",
+							text: "Dashboard Enable",
+							value: "bgt_dash", check: "<?= get_role_check("bgt_dash", $role_resources_ids) ?>",
+							
+						},
+						{
+							id: "",
+							class: "<?= $p ?> custom-control-input input-light-primary",
+							text: "Budgets View",
+							value: "bgt1", check: "<?= get_role_check("bgt1", $role_resources_ids) ?>",
+							
+						},
+						{
+							id: "",
+							class: "<?= $p ?> custom-control-input input-light-primary",
+							text: "Budgets Add",
+							value: "bgt2", check: "<?= get_role_check("bgt2", $role_resources_ids) ?>",
+							
+						},
+						{
+							id: "",
+							class: "<?= $p ?> custom-control-input input-light-primary",
+							text: "Budgets Edit",
+							value: "bgt3", check: "<?= get_role_check("bgt3", $role_resources_ids) ?>",
+							
+						},
+						{
+							id: "",
+							class: "<?= $p ?> custom-control-input input-light-primary",
+							text: "Budgets Delete",
+							value: "bgt4", check: "<?= get_role_check("bgt4", $role_resources_ids) ?>",
+							
+						},
+						{
+							id: "",
+							class: "<?= $p ?> custom-control-input input-light-primary",
+							text: "Expenses View",
+							value: "exp1", check: "<?= get_role_check("exp1", $role_resources_ids) ?>",
+							
+						},
+						{
+							id: "",
+							class: "<?= $p ?> custom-control-input input-light-primary",
+							text: "Expenses Add",
+							value: "exp2", check: "<?= get_role_check("exp2", $role_resources_ids) ?>",
+							
+						},
+						{
+							id: "",
+							class: "<?= $p ?> custom-control-input input-light-primary",
+							text: "Expenses Edit",
+							value: "exp3", check: "<?= get_role_check("exp3", $role_resources_ids) ?>",
+							
+						},
+						{
+							id: "",
+							class: "<?= $p ?> custom-control-input input-light-primary",
+							text: "Expenses Delete",
+							value: "exp4", check: "<?= get_role_check("exp4", $role_resources_ids) ?>",
+							
+						},
+						{
+							id: "",
+							class: "<?= $p ?> custom-control-input input-light-primary",
+							text: "Expense Approvals",
+							value: "exp_app", check: "<?= get_role_check("exp_app", $role_resources_ids) ?>",
+							
+						},
+					]
+				},
+				//Payroll
+				{
+					id: "",
+					class: "<?= $p ?> custom-control-input input-light-primary",
+					text: "<?= lang('Dashboard.left_payroll'); ?>",
+					add_info: "",
+					
+					value: "hr_payroll", check: "<?= get_role_check("hr_payroll", $role_resources_ids) ?>",
+					items: [{
+							id: "",
+							class: "<?= $p ?> custom-control-input input-light-primary",
+							text: "<?= lang('Payroll.xin_setup_payroll'); ?>",
+							value: "pay1", check: "<?= get_role_check("pay1", $role_resources_ids) ?>",
+							
+							items: [{
+									id: "",
+									class: "<?= $p ?> custom-control-input input-light-primary",
+									text: "<?= lang('Main.xin_payroll_list'); ?>",
+									value: "pay1", check: "<?= get_role_check("pay1", $role_resources_ids) ?>",
+									
+								},
+								{
+									id: "",
+									class: "<?= $p ?> custom-control-input input-light-primary",
+									text: "<?= lang('Main.xin_generate_payslip'); ?>",
+									value: "pay2", check: "<?= get_role_check("pay2", $role_resources_ids) ?>",
+									
+								},
+								{
+									id: "",
+									class: "<?= $p ?> custom-control-input input-light-primary",
+									text: "<?= lang('Main.xin_delete'); ?>",
+									value: "pay3", check: "<?= get_role_check("pay3", $role_resources_ids) ?>",
+									
+								},
+							]
+						},
+						{
+							id: "",
+							class: "<?= $p ?> custom-control-input input-light-primary",
+							text: "<?= lang('Dashboard.xin_payslip_history'); ?>",
+							value: "pay_history", check: "<?= get_role_check("pay_history", $role_resources_ids) ?>",
+							
+						},
+						{
+							id: "",
+							class: "<?= $p ?> custom-control-input input-light-primary",
+							text: "<?= lang('Main.xin_advance_salary'); ?>",
+							value: "hradvance_salary", check: "<?= get_role_check("hradvance_salary", $role_resources_ids) ?>",
+							
+							items: [{
+									id: "",
+									class: "<?= $p ?> custom-control-input input-light-primary",
+									text: "<?= lang('Main.xin_role_enable'); ?>",
+									value: "advance_salary1", check: "<?= get_role_check("advance_salary1", $role_resources_ids) ?>",
+									
+								},
+								{
+									id: "",
+									class: "<?= $p ?> custom-control-input input-light-primary",
+									text: "<?= lang('Main.xin_request_advance_salary'); ?>",
+									value: "advance_salary2", check: "<?= get_role_check("advance_salary2", $role_resources_ids) ?>",
+									
+								},
+								{
+									id: "",
+									class: "<?= $p ?> custom-control-input input-light-primary",
+									text: "<?= lang('Main.xin_edit'); ?>",
+									value: "advance_salary3", check: "<?= get_role_check("advance_salary3", $role_resources_ids) ?>",
+									
+								},
+								{
+									id: "",
+									class: "<?= $p ?> custom-control-input input-light-primary",
+									text: "<?= lang('Main.xin_delete'); ?>",
+									value: "advance_salary4", check: "<?= get_role_check("advance_salary4", $role_resources_ids) ?>",
+									
+								},
+							]
+						},
+						{
+							id: "",
+							class: "<?= $p ?> custom-control-input input-light-primary",
+							text: "<?= lang('Main.xin_loan'); ?>",
+							value: "hrloan", check: "<?= get_role_check("hrloan", $role_resources_ids) ?>",
+							
+							items: [{
+									id: "",
+									class: "<?= $p ?> custom-control-input input-light-primary",
+									text: "<?= lang('Main.xin_role_enable'); ?>",
+									value: "loan1", check: "<?= get_role_check("loan1", $role_resources_ids) ?>",
+									
+								},
+								{
+									id: "",
+									class: "<?= $p ?> custom-control-input input-light-primary",
+									text: "<?= lang('Main.xin_request_advance_salary'); ?>",
+									value: "loan2", check: "<?= get_role_check("loan2", $role_resources_ids) ?>",
+									
+								},
+								{
+									id: "",
+									class: "<?= $p ?> custom-control-input input-light-primary",
+									text: "<?= lang('Main.xin_edit'); ?>",
+									value: "loan3", check: "<?= get_role_check("loan3", $role_resources_ids) ?>",
+									
+								},
+								{
+									id: "",
+									class: "<?= $p ?> custom-control-input input-light-primary",
+									text: "<?= lang('Main.xin_delete'); ?>",
+									value: "loan4", check: "<?= get_role_check("loan4", $role_resources_ids) ?>",
+									
+								},
+							]
+						},
+					]
+				},
+				//THR
+				{
+					id: "",
+					class: "<?= $p ?> custom-control-input input-light-primary",
+					text: "<?= lang('Thr.xin_thr'); ?>",
+					add_info: "",
+					
+					value: "thr1", check: "<?= get_role_check("thr1", $role_resources_ids) ?>",
+				},
+				//Bonus
+				{
+					id: "",
+					class: "<?= $p ?> custom-control-input input-light-primary",
+					text: "Bonus",
+					add_info: "",
+					value: "bonus1", check: "<?= get_role_check("bonus1", $role_resources_ids) ?>",
+					items: [{
+							id: "",
+							class: "<?= $p ?> custom-control-input input-light-primary",
+							text: "Bonus Indicators",
+							value: "bonus_indicators", check: "<?= get_role_check("bonus_indicators", $role_resources_ids) ?>",
+						},
+						{
+							id: "",
+							class: "<?= $p ?> custom-control-input input-light-primary",
+							text: "Monthly Evaluation",
+							value: "bonus_monthly", check: "<?= get_role_check("bonus_monthly", $role_resources_ids) ?>",
+						},
+						{
+							id: "",
+							class: "<?= $p ?> custom-control-input input-light-primary",
+							text: "Yearly Recap & Payment",
+							value: "bonus_yearly", check: "<?= get_role_check("bonus_yearly", $role_resources_ids) ?>",
+						},
+					]
+				},
 
-				// 6. Inventory Control (Laptop)
-//Inventory Control
+				//Helpdesk
+				{
+					id: "",
+					class: "<?= $p ?> custom-control-input input-light-primary",
+					text: "<?= lang('Dashboard.dashboard_helpdesk'); ?>",
+					value: "hr_helpdesk", check: "<?= get_role_check("hr_helpdesk", $role_resources_ids) ?>",
+					
+					items: [{
+							id: "",
+							class: "<?= $p ?> custom-control-input input-light-primary",
+							text: "<?= lang('Main.xin_role_enable'); ?>",
+							value: "helpdesk1", check: "<?= get_role_check("helpdesk1", $role_resources_ids) ?>",
+							
+						},
+						{
+							id: "",
+							class: "<?= $p ?> custom-control-input input-light-primary",
+							text: "<?= lang('Dashboard.left_create_ticket'); ?>",
+							value: "helpdesk2", check: "<?= get_role_check("helpdesk2", $role_resources_ids) ?>",
+							
+						},
+						{
+							id: "",
+							class: "<?= $p ?> custom-control-input input-light-primary",
+							text: "<?= lang('Main.xin_edit'); ?>",
+							value: "helpdesk3", check: "<?= get_role_check("helpdesk3", $role_resources_ids) ?>",
+							
+						},
+						{
+							id: "",
+							class: "<?= $p ?> custom-control-input input-light-primary",
+							text: "<?= lang('Dashboard.left_view_ticket'); ?>",
+							value: "helpdesk4", check: "<?= get_role_check("helpdesk4", $role_resources_ids) ?>",
+							
+						},
+						{
+							id: "",
+							class: "<?= $p ?> custom-control-input input-light-primary",
+							text: "<?= lang('Main.xin_delete'); ?>",
+							value: "helpdesk5", check: "<?= get_role_check("helpdesk5", $role_resources_ids) ?>",
+							
+						},
+						{
+							id: "",
+							class: "<?= $p ?> custom-control-input input-light-primary",
+							text: "<?= lang('Main.xin_update_status'); ?>",
+							value: "helpdesk6", check: "<?= get_role_check("helpdesk6", $role_resources_ids) ?>",
+							
+						},
+						{
+							id: "",
+							class: "<?= $p ?> custom-control-input input-light-primary",
+							text: "<?= lang('Projects.xin_attach_files'); ?>",
+							value: "helpdesk7", check: "<?= get_role_check("helpdesk7", $role_resources_ids) ?>",
+							
+						},
+						{
+							id: "",
+							class: "<?= $p ?> custom-control-input input-light-primary",
+							text: "<?= lang('Projects.xin_note'); ?>",
+							value: "helpdesk8", check: "<?= get_role_check("helpdesk8", $role_resources_ids) ?>",
+							
+						}
+					]
+				},
+				//Training Sessions
+				{
+					id: "",
+					class: "<?= $p ?> custom-control-input input-light-primary",
+					text: "<?= lang('Dashboard.left_training'); ?>",
+					add_info: "",
+					
+					value: "hr_training", check: "<?= get_role_check("hr_training", $role_resources_ids) ?>",
+					items: [{
+							id: "",
+							class: "<?= $p ?> custom-control-input input-light-primary",
+							text: "<?= lang('Dashboard.left_training'); ?>",
+							value: "training1", check: "<?= get_role_check("training1", $role_resources_ids) ?>",
+							
+							items: [{
+									id: "",
+									class: "<?= $p ?> custom-control-input input-light-primary",
+									text: "<?= lang('Main.xin_role_enable'); ?>",
+									value: "training2", check: "<?= get_role_check("training2", $role_resources_ids) ?>",
+									
+								},
+								{
+									id: "",
+									class: "<?= $p ?> custom-control-input input-light-primary",
+									text: "<?= lang('Main.xin_add'); ?>",
+									value: "training3", check: "<?= get_role_check("training3", $role_resources_ids) ?>",
+									
+								},
+								{
+									id: "",
+									class: "<?= $p ?> custom-control-input input-light-primary",
+									text: "<?= lang('Main.xin_edit'); ?>",
+									value: "training4", check: "<?= get_role_check("training4", $role_resources_ids) ?>",
+									
+								},
+								{
+									id: "",
+									class: "<?= $p ?> custom-control-input input-light-primary",
+									text: "<?= lang('Main.xin_delete'); ?>",
+									value: "training6", check: "<?= get_role_check("training6", $role_resources_ids) ?>",
+									
+								},
+								{
+									id: "",
+									class: "<?= $p ?> custom-control-input input-light-primary",
+									text: "<?= lang('Projects.xin_note'); ?>",
+									value: "training5", check: "<?= get_role_check("training5", $role_resources_ids) ?>",
+									
+								},
+								{
+									id: "",
+									class: "<?= $p ?> custom-control-input input-light-primary",
+									text: "<?= lang('Main.xin_update_status'); ?>",
+									value: "training7", check: "<?= get_role_check("training7", $role_resources_ids) ?>",
+									
+								},
+							]
+						},
+						{
+							id: "",
+							class: "<?= $p ?> custom-control-input input-light-primary",
+							text: "<?= lang('Dashboard.left_trainers'); ?>",
+							value: "trainer1", check: "<?= get_role_check("trainer1", $role_resources_ids) ?>",
+							
+							items: [{
+									id: "",
+									class: "<?= $p ?> custom-control-input input-light-primary",
+									text: "<?= lang('Main.xin_role_enable'); ?>",
+									value: "trainer1", check: "<?= get_role_check("trainer1", $role_resources_ids) ?>",
+									
+								},
+								{
+									id: "",
+									class: "<?= $p ?> custom-control-input input-light-primary",
+									text: "<?= lang('Main.xin_add'); ?>",
+									value: "trainer2", check: "<?= get_role_check("trainer2", $role_resources_ids) ?>",
+									
+								},
+								{
+									id: "",
+									class: "<?= $p ?> custom-control-input input-light-primary",
+									text: "<?= lang('Main.xin_edit'); ?>",
+									value: "trainer3", check: "<?= get_role_check("trainer3", $role_resources_ids) ?>",
+									
+								},
+								{
+									id: "",
+									class: "<?= $p ?> custom-control-input input-light-primary",
+									text: "<?= lang('Main.xin_delete'); ?>",
+									value: "trainer4", check: "<?= get_role_check("trainer4", $role_resources_ids) ?>",
+									
+								},
+							]
+						},
+						{
+							id: "",
+							class: "<?= $p ?> custom-control-input input-light-primary",
+							text: "<?= lang('Dashboard.left_training_skills'); ?>",
+							value: "training_skill1", check: "<?= get_role_check("training_skill1", $role_resources_ids) ?>",
+							
+							items: [{
+									id: "",
+									class: "<?= $p ?> custom-control-input input-light-primary",
+									text: "<?= lang('Main.xin_role_enable'); ?>",
+									value: "training_skill1", check: "<?= get_role_check("training_skill1", $role_resources_ids) ?>",
+									
+								},
+								{
+									id: "",
+									class: "<?= $p ?> custom-control-input input-light-primary",
+									text: "<?= lang('Main.xin_add'); ?>",
+									value: "training_skill2", check: "<?= get_role_check("training_skill2", $role_resources_ids) ?>",
+									
+								},
+								{
+									id: "",
+									class: "<?= $p ?> custom-control-input input-light-primary",
+									text: "<?= lang('Main.xin_edit'); ?>",
+									value: "training_skill3", check: "<?= get_role_check("training_skill3", $role_resources_ids) ?>",
+									
+								},
+								{
+									id: "",
+									class: "<?= $p ?> custom-control-input input-light-primary",
+									text: "<?= lang('Main.xin_delete'); ?>",
+									value: "training_skill4", check: "<?= get_role_check("training_skill4", $role_resources_ids) ?>",
+									
+								},
+							]
+						},
+						{
+							id: "",
+							class: "<?= $p ?> custom-control-input input-light-primary",
+							text: "<?= lang('Dashboard.left_training_calendar'); ?>",
+							value: "training_calendar", check: "<?= get_role_check("training_calendar", $role_resources_ids) ?>",
+							
+						},
+					]
+				},
+				//Assets
+				{
+					id: "",
+					class: "<?= $p ?> custom-control-input input-light-primary",
+					text: "<?= lang('Dashboard.xin_assets'); ?>",
+					add_info: "",
+					value: "hr_assets", check: "<?= get_role_check("hr_assets", $role_resources_ids) ?>",
+					
+					items: [{
+							id: "",
+							class: "<?= $p ?> custom-control-input input-light-primary",
+							text: "<?= lang('Dashboard.xin_assets'); ?>",
+							value: "asset1", check: "<?= get_role_check("asset1", $role_resources_ids) ?>",
+							
+							items: [{
+									id: "",
+									class: "<?= $p ?> custom-control-input input-light-primary",
+									text: "<?= lang('Main.xin_role_enable'); ?>",
+									value: "asset1", check: "<?= get_role_check("asset1", $role_resources_ids) ?>",
+									
+								},
+								{
+									id: "",
+									class: "<?= $p ?> custom-control-input input-light-primary",
+									text: "<?= lang('Main.xin_add'); ?>",
+									value: "asset2", check: "<?= get_role_check("asset2", $role_resources_ids) ?>",
+									
+								},
+								{
+									id: "",
+									class: "<?= $p ?> custom-control-input input-light-primary",
+									text: "<?= lang('Main.xin_edit'); ?>",
+									value: "asset3", check: "<?= get_role_check("asset3", $role_resources_ids) ?>",
+									
+								},
+								{
+									id: "",
+									class: "<?= $p ?> custom-control-input input-light-primary",
+									text: "<?= lang('Main.xin_delete'); ?>",
+									value: "asset4", check: "<?= get_role_check("asset4", $role_resources_ids) ?>",
+									
+								},
+							]
+						},
+						{
+							id: "",
+							class: "<?= $p ?> custom-control-input input-light-primary",
+							text: "<?= lang('Dashboard.xin_category'); ?>",
+							value: "asset_cat1", check: "<?= get_role_check("asset_cat1", $role_resources_ids) ?>",
+							
+							items: [{
+									id: "",
+									class: "<?= $p ?> custom-control-input input-light-primary",
+									text: "<?= lang('Main.xin_role_enable'); ?>",
+									value: "asset_cat1", check: "<?= get_role_check("asset_cat1", $role_resources_ids) ?>",
+									
+								},
+								{
+									id: "",
+									class: "<?= $p ?> custom-control-input input-light-primary",
+									text: "<?= lang('Main.xin_add'); ?>",
+									value: "asset_cat2", check: "<?= get_role_check("asset_cat2", $role_resources_ids) ?>",
+									
+								},
+								{
+									id: "",
+									class: "<?= $p ?> custom-control-input input-light-primary",
+									text: "<?= lang('Main.xin_edit'); ?>",
+									value: "asset_cat3", check: "<?= get_role_check("asset_cat3", $role_resources_ids) ?>",
+									
+								},
+								{
+									id: "",
+									class: "<?= $p ?> custom-control-input input-light-primary",
+									text: "<?= lang('Main.xin_delete'); ?>",
+									value: "asset_cat4", check: "<?= get_role_check("asset_cat4", $role_resources_ids) ?>",
+									
+								}
+							]
+						},
+						{
+							id: "",
+							class: "<?= $p ?> custom-control-input input-light-primary",
+							text: "<?= lang('Asset.xin_brands'); ?>",
+							value: "asset_brand1", check: "<?= get_role_check("asset_brand1", $role_resources_ids) ?>",
+							
+							items: [{
+									id: "",
+									class: "<?= $p ?> custom-control-input input-light-primary",
+									text: "<?= lang('Main.xin_role_enable'); ?>",
+									value: "asset_brand1", check: "<?= get_role_check("asset_brand1", $role_resources_ids) ?>",
+									
+								},
+								{
+									id: "",
+									class: "<?= $p ?> custom-control-input input-light-primary",
+									text: "<?= lang('Main.xin_add'); ?>",
+									value: "asset_brand2", check: "<?= get_role_check("asset_brand2", $role_resources_ids) ?>",
+									
+								},
+								{
+									id: "",
+									class: "<?= $p ?> custom-control-input input-light-primary",
+									text: "<?= lang('Main.xin_edit'); ?>",
+									value: "asset_brand3", check: "<?= get_role_check("asset_brand3", $role_resources_ids) ?>",
+									
+								},
+								{
+									id: "",
+									class: "<?= $p ?> custom-control-input input-light-primary",
+									text: "<?= lang('Main.xin_delete'); ?>",
+									value: "asset_brand4", check: "<?= get_role_check("asset_brand4", $role_resources_ids) ?>",
+									
+								}
+							]
+						},
+						{
+							id: "",
+							class: "<?= $p ?> custom-control-input input-light-primary",
+							text: "<?= lang('Employees.xin_borrowing_goods'); ?>",
+							value: "asset_borrow1", check: "<?= get_role_check("asset_borrow1", $role_resources_ids) ?>",
+							
+							items: [{
+									id: "",
+									class: "<?= $p ?> custom-control-input input-light-primary",
+									text: "<?= lang('Main.xin_role_enable'); ?>",
+									value: "asset_borrow1", check: "<?= get_role_check("asset_borrow1", $role_resources_ids) ?>",
+									
+								},
+								{
+									id: "",
+									class: "<?= $p ?> custom-control-input input-light-primary",
+									text: "<?= lang('Main.xin_add'); ?>",
+									value: "asset_borrow2", check: "<?= get_role_check("asset_borrow2", $role_resources_ids) ?>",
+									
+								},
+								{
+									id: "",
+									class: "<?= $p ?> custom-control-input input-light-primary",
+									text: "<?= lang('Main.xin_edit'); ?>",
+									value: "asset_borrow3", check: "<?= get_role_check("asset_borrow3", $role_resources_ids) ?>",
+									
+								},
+								{
+									id: "",
+									class: "<?= $p ?> custom-control-input input-light-primary",
+									text: "<?= lang('Main.xin_delete'); ?>",
+									value: "asset_borrow4", check: "<?= get_role_check("asset_borrow4", $role_resources_ids) ?>",
+									
+								}
+							]
+						},
+					]
+				},
+				//Awards
+				{
+					id: "",
+					class: "<?= $p ?> custom-control-input input-light-primary",
+					text: "<?= lang('Dashboard.left_awards'); ?>",
+					add_info: "",
+					value: "hr_awards", check: "<?= get_role_check("hr_awards", $role_resources_ids) ?>",
+					
+					items: [{
+							id: "",
+							class: "<?= $p ?> custom-control-input input-light-primary",
+							text: "<?= lang('Dashboard.left_awards'); ?>",
+							value: "award1", check: "<?= get_role_check("award1", $role_resources_ids) ?>",
+							
+							items: [{
+									id: "",
+									class: "<?= $p ?> custom-control-input input-light-primary",
+									text: "<?= lang('Main.xin_role_enable'); ?>",
+									value: "award1", check: "<?= get_role_check("award1", $role_resources_ids) ?>",
+									
+								},
+								{
+									id: "",
+									class: "<?= $p ?> custom-control-input input-light-primary",
+									text: "<?= lang('Main.xin_add'); ?>",
+									value: "award2", check: "<?= get_role_check("award2", $role_resources_ids) ?>",
+									
+								},
+								{
+									id: "",
+									class: "<?= $p ?> custom-control-input input-light-primary",
+									text: "<?= lang('Main.xin_edit'); ?>",
+									value: "award3", check: "<?= get_role_check("award3", $role_resources_ids) ?>",
+									
+								},
+								{
+									id: "",
+									class: "<?= $p ?> custom-control-input input-light-primary",
+									text: "<?= lang('Main.xin_delete'); ?>",
+									value: "award4", check: "<?= get_role_check("award4", $role_resources_ids) ?>",
+									
+								},
+							]
+						},
+						{
+							id: "",
+							class: "<?= $p ?> custom-control-input input-light-primary",
+							text: "<?= lang('Employees.xin_award_type'); ?>",
+							value: "award_type1", check: "<?= get_role_check("award_type1", $role_resources_ids) ?>",
+							
+							items: [{
+									id: "",
+									class: "<?= $p ?> custom-control-input input-light-primary",
+									text: "<?= lang('Main.xin_role_enable'); ?>",
+									value: "award_type1", check: "<?= get_role_check("award_type1", $role_resources_ids) ?>",
+									
+								},
+								{
+									id: "",
+									class: "<?= $p ?> custom-control-input input-light-primary",
+									text: "<?= lang('Main.xin_add'); ?>",
+									value: "award_type2", check: "<?= get_role_check("award_type2", $role_resources_ids) ?>",
+									
+								},
+								{
+									id: "",
+									class: "<?= $p ?> custom-control-input input-light-primary",
+									text: "<?= lang('Main.xin_edit'); ?>",
+									value: "award_type3", check: "<?= get_role_check("award_type3", $role_resources_ids) ?>",
+									
+								},
+								{
+									id: "",
+									class: "<?= $p ?> custom-control-input input-light-primary",
+									text: "<?= lang('Main.xin_delete'); ?>",
+									value: "award_type4", check: "<?= get_role_check("award_type4", $role_resources_ids) ?>",
+									
+								}
+							]
+						},
+					]
+				},
+				//Travel
+				{
+					id: "",
+					class: "<?= $p ?> custom-control-input input-light-primary",
+					text: "<?= lang('Dashboard.left_travels'); ?>",
+					add_info: "",
+					
+					value: "hr_travel", check: "<?= get_role_check("hr_travel", $role_resources_ids) ?>",
+					items: [{
+							id: "",
+							class: "<?= $p ?> custom-control-input input-light-primary",
+							text: "<?= lang('Dashboard.left_travels'); ?>",
+							value: "travel1", check: "<?= get_role_check("travel1", $role_resources_ids) ?>",
+							
+							items: [{
+									id: "",
+									class: "<?= $p ?> custom-control-input input-light-primary",
+									text: "<?= lang('Main.xin_role_enable'); ?>",
+									value: "travel1", check: "<?= get_role_check("travel1", $role_resources_ids) ?>",
+									
+								},
+								{
+									id: "",
+									class: "<?= $p ?> custom-control-input input-light-primary",
+									text: "<?= lang('Main.xin_add'); ?>",
+									value: "travel2", check: "<?= get_role_check("travel2", $role_resources_ids) ?>",
+									
+								},
+								{
+									id: "",
+									class: "<?= $p ?> custom-control-input input-light-primary",
+									text: "<?= lang('Main.xin_edit'); ?>",
+									value: "travel3", check: "<?= get_role_check("travel3", $role_resources_ids) ?>",
+									
+								},
+								{
+									id: "",
+									class: "<?= $p ?> custom-control-input input-light-primary",
+									text: "<?= lang('Main.xin_delete'); ?>",
+									value: "travel4", check: "<?= get_role_check("travel4", $role_resources_ids) ?>",
+									
+								},
+								{
+									id: "",
+									class: "<?= $p ?> custom-control-input input-light-primary",
+									text: "<?= lang('Main.xin_update_status'); ?>",
+									value: "travel5", check: "<?= get_role_check("travel5", $role_resources_ids) ?>",
+									
+								},
+							]
+						},
+						{
+							id: "",
+							class: "<?= $p ?> custom-control-input input-light-primary",
+							text: "<?= lang('Employees.xin_arragement_type'); ?>",
+							value: "travel_type1", check: "<?= get_role_check("travel_type1", $role_resources_ids) ?>",
+							
+							items: [{
+									id: "",
+									class: "<?= $p ?> custom-control-input input-light-primary",
+									text: "<?= lang('Main.xin_role_enable'); ?>",
+									value: "travel_type1", check: "<?= get_role_check("travel_type1", $role_resources_ids) ?>",
+									
+								},
+								{
+									id: "",
+									class: "<?= $p ?> custom-control-input input-light-primary",
+									text: "<?= lang('Main.xin_add'); ?>",
+									value: "travel_type2", check: "<?= get_role_check("travel_type2", $role_resources_ids) ?>",
+									
+								},
+								{
+									id: "",
+									class: "<?= $p ?> custom-control-input input-light-primary",
+									text: "<?= lang('Main.xin_edit'); ?>",
+									value: "travel_type3", check: "<?= get_role_check("travel_type3", $role_resources_ids) ?>",
+									
+								},
+								{
+									id: "",
+									class: "<?= $p ?> custom-control-input input-light-primary",
+									text: "<?= lang('Main.xin_delete'); ?>",
+									value: "travel_type4", check: "<?= get_role_check("travel_type4", $role_resources_ids) ?>",
+									
+								}
+							]
+						},
+						{
+							id: "",
+							class: "<?= $p ?> custom-control-input input-light-primary",
+							text: "<?= lang('Employees.xin_travel_calendar'); ?>",
+							
+							value: "travel_calendar", check: "<?= get_role_check("travel_calendar", $role_resources_ids) ?>",
+						},
+					]
+				},
+				//Manage Leave
+				{
+					id: "",
+					class: "<?= $p ?> custom-control-input input-light-primary",
+					text: "Pengajuan & Sisa Cuti",
+					add_info: "",
+					
+					value: "hr_leave", check: "<?= get_role_check("hr_leave", $role_resources_ids) ?>",
+					items: [{
+							id: "",
+							class: "<?= $p ?> custom-control-input input-light-primary",
+							text: "Pengajuan & Sisa Cuti",
+							value: "leave1", check: "<?= get_role_check("leave1", $role_resources_ids) ?>",
+							
+							items: [{
+									id: "",
+									class: "<?= $p ?> custom-control-input input-light-primary",
+									text: "<?= lang('Main.xin_role_enable'); ?>",
+									value: "leave2", check: "<?= get_role_check("leave2", $role_resources_ids) ?>",
+									
+								},
+								{
+									id: "",
+									class: "<?= $p ?> custom-control-input input-light-primary",
+									text: "<?= lang('Main.xin_add'); ?>",
+									value: "leave3", check: "<?= get_role_check("leave3", $role_resources_ids) ?>",
+									
+								},
+								{
+									id: "",
+									class: "<?= $p ?> custom-control-input input-light-primary",
+									text: "<?= lang('Main.xin_edit'); ?>",
+									value: "leave4", check: "<?= get_role_check("leave4", $role_resources_ids) ?>",
+									
+								},
+
+								{
+									id: "",
+									class: "<?= $p ?> custom-control-input input-light-primary",
+									text: "<?= lang('Main.xin_delete'); ?>",
+									value: "leave6", check: "<?= get_role_check("leave6", $role_resources_ids) ?>",
+									
+								},
+								{
+									id: "",
+									class: "<?= $p ?> custom-control-input input-light-primary",
+									text: "<?= lang('Main.xin_update_status'); ?>",
+									value: "leave7", check: "<?= get_role_check("leave7", $role_resources_ids) ?>",
+									
+								}
+							]
+						},
+						{
+							id: "",
+							class: "<?= $p ?> custom-control-input input-light-primary",
+							text: "<?= lang('Leave.xin_leave_calendar'); ?>",
+							value: "leave_calendar", check: "<?= get_role_check("leave_calendar", $role_resources_ids) ?>",
+							
+						},
+						{
+							id: "",
+							class: "<?= $p ?> custom-control-input input-light-primary",
+							text: "<?= lang('Leave.xin_leave_type'); ?>",
+							value: "leave_type1", check: "<?= get_role_check("leave_type1", $role_resources_ids) ?>",
+							
+							items: [{
+									id: "",
+									class: "<?= $p ?> custom-control-input input-light-primary",
+									text: "<?= lang('Main.xin_role_enable'); ?>",
+									value: "leave_type1", check: "<?= get_role_check("leave_type1", $role_resources_ids) ?>",
+									
+								},
+								{
+									id: "",
+									class: "<?= $p ?> custom-control-input input-light-primary",
+									text: "<?= lang('Main.xin_add'); ?>",
+									value: "leave_type2", check: "<?= get_role_check("leave_type2", $role_resources_ids) ?>",
+									
+								},
+								{
+									id: "",
+									class: "<?= $p ?> custom-control-input input-light-primary",
+									text: "<?= lang('Main.xin_edit'); ?>",
+									value: "leave_type3", check: "<?= get_role_check("leave_type3", $role_resources_ids) ?>",
+									
+								},
+								{
+									id: "",
+									class: "<?= $p ?> custom-control-input input-light-primary",
+									text: "<?= lang('Main.xin_delete'); ?>",
+									value: "leave_type4", check: "<?= get_role_check("leave_type4", $role_resources_ids) ?>",
+									
+								},
+							]
+						},
+						{
+							id: "",
+							class: "<?= $p ?> custom-control-input input-light-primary",
+							text: "Kebijakan Cuti",
+							value: "leave_policy1", check: "<?= get_role_check("leave_policy1", $role_resources_ids) ?>",
+							
+							items: [{
+									id: "",
+									class: "<?= $p ?> custom-control-input input-light-primary",
+									text: "<?= lang('Main.xin_role_enable'); ?>",
+									value: "leave_policy1", check: "<?= get_role_check("leave_policy1", $role_resources_ids) ?>",
+									
+								},
+								{
+									id: "",
+									class: "<?= $p ?> custom-control-input input-light-primary",
+									text: "<?= lang('Main.xin_edit'); ?>",
+									value: "leave_policy2", check: "<?= get_role_check("leave_policy2", $role_resources_ids) ?>",
+									
+								},
+								{
+									id: "",
+									class: "<?= $p ?> custom-control-input input-light-primary",
+									text: "<?= lang('Main.xin_delete'); ?>",
+									value: "leave_policy3", check: "<?= get_role_check("leave_policy3", $role_resources_ids) ?>",
+									
+								},
+							]
+						},
+					]
+				},
+				// Overtime Request
+				{
+					id: "",
+					class: "<?= $p ?> custom-control-input input-light-primary",
+					text: "<?= lang('Dashboard.xin_overtime_request'); ?>",
+					value: "overtime_req1", check: "<?= get_role_check("overtime_req1", $role_resources_ids) ?>",
+					
+					items: [{
+							id: "",
+							class: "<?= $p ?> custom-control-input input-light-primary",
+							text: "<?= lang('Main.xin_role_enable'); ?>",
+							value: "overtime_req1", check: "<?= get_role_check("overtime_req1", $role_resources_ids) ?>",
+							
+						},
+						{
+							id: "",
+							class: "<?= $p ?> custom-control-input input-light-primary",
+							text: "<?= lang('Main.xin_add'); ?>",
+							value: "overtime_req2", check: "<?= get_role_check("overtime_req2", $role_resources_ids) ?>",
+							
+						},
+						{
+							id: "",
+							class: "<?= $p ?> custom-control-input input-light-primary",
+							text: "<?= lang('Main.xin_edit'); ?>",
+							value: "overtime_req3", check: "<?= get_role_check("overtime_req3", $role_resources_ids) ?>",
+							
+						},
+						{
+							id: "",
+							class: "<?= $p ?> custom-control-input input-light-primary",
+							text: "<?= lang('Main.xin_delete'); ?>",
+							value: "overtime_req4", check: "<?= get_role_check("overtime_req4", $role_resources_ids) ?>",
+							
+						},
+					]
+				},
+				//Complaints
+				{
+					id: "",
+					class: "<?= $p ?> custom-control-input input-light-primary",
+					text: "<?= lang('Dashboard.left_complaints'); ?>",
+					value: "hr_complaints", check: "<?= get_role_check("hr_complaints", $role_resources_ids) ?>",
+					
+					items: [{
+							id: "",
+							class: "<?= $p ?> custom-control-input input-light-primary",
+							text: "<?= lang('Main.xin_role_enable'); ?>",
+							value: "complaint1", check: "<?= get_role_check("complaint1", $role_resources_ids) ?>",
+							
+						},
+						{
+							id: "",
+							class: "<?= $p ?> custom-control-input input-light-primary",
+							text: "<?= lang('Main.xin_add'); ?>",
+							value: "complaint2", check: "<?= get_role_check("complaint2", $role_resources_ids) ?>",
+							
+						},
+						{
+							id: "",
+							class: "<?= $p ?> custom-control-input input-light-primary",
+							text: "<?= lang('Main.xin_edit'); ?>",
+							value: "complaint3", check: "<?= get_role_check("complaint3", $role_resources_ids) ?>",
+							
+						},
+						{
+							id: "",
+							class: "<?= $p ?> custom-control-input input-light-primary",
+							text: "<?= lang('Main.xin_delete'); ?>",
+							value: "complaint4", check: "<?= get_role_check("complaint4", $role_resources_ids) ?>",
+							
+						},
+						{
+							id: "",
+							class: "<?= $p ?> custom-control-input input-light-primary",
+							text: "View Status Field", // The label you want
+							value: "creative_status", check: "<?= get_role_check("creative_status", $role_resources_ids) ?>", // This matches the key in Roles.php
+							
+						},
+						{
+							id: "",
+							class: "<?= $p ?> custom-control-input input-light-primary",
+							text: "Widget Ide Kreatif (Dashboard)",
+							value: "creative_ideas_widget", check: "<?= get_role_check("creative_ideas_widget", $role_resources_ids) ?>",
+							
+						},
+					]
+				},
+				//Resignations
+				{
+					id: "",
+					class: "<?= $p ?> custom-control-input input-light-primary",
+					text: "<?= lang('Dashboard.left_resignations'); ?>",
+					value: "hr_resignations", check: "<?= get_role_check("hr_resignations", $role_resources_ids) ?>",
+					
+					items: [{
+							id: "",
+							class: "<?= $p ?> custom-control-input input-light-primary",
+							text: "<?= lang('Main.xin_role_enable'); ?>",
+							value: "resignation1", check: "<?= get_role_check("resignation1", $role_resources_ids) ?>",
+							
+						},
+						{
+							id: "",
+							class: "<?= $p ?> custom-control-input input-light-primary",
+							text: "<?= lang('Main.xin_add'); ?>",
+							value: "resignation2", check: "<?= get_role_check("resignation2", $role_resources_ids) ?>",
+							
+						},
+						{
+							id: "",
+							class: "<?= $p ?> custom-control-input input-light-primary",
+							text: "<?= lang('Main.xin_edit'); ?>",
+							value: "resignation3", check: "<?= get_role_check("resignation3", $role_resources_ids) ?>",
+							
+						},
+						{
+							id: "",
+							class: "<?= $p ?> custom-control-input input-light-primary",
+							text: "<?= lang('Main.xin_delete'); ?>",
+							value: "resignation4", check: "<?= get_role_check("resignation4", $role_resources_ids) ?>",
+							
+						},
+					]
+				},
+				//Disciplinary Cases 
+				{
+					id: "",
+					class: "<?= $p ?> custom-control-input input-light-primary",
+					text: "<?= lang('Dashboard.left_warnings'); ?>",
+					add_info: "",
+					
+					value: "hr_disciplinary", check: "<?= get_role_check("hr_disciplinary", $role_resources_ids) ?>",
+					items: [{
+							id: "",
+							class: "<?= $p ?> custom-control-input input-light-primary",
+							text: "<?= lang('Dashboard.left_warnings'); ?>",
+							value: "disciplinary1", check: "<?= get_role_check("disciplinary1", $role_resources_ids) ?>",
+							
+							items: [{
+									id: "",
+									class: "<?= $p ?> custom-control-input input-light-primary",
+									text: "<?= lang('Main.xin_role_enable'); ?>",
+									value: "disciplinary1", check: "<?= get_role_check("disciplinary1", $role_resources_ids) ?>",
+									
+								},
+								{
+									id: "",
+									class: "<?= $p ?> custom-control-input input-light-primary",
+									text: "<?= lang('Main.xin_add'); ?>",
+									value: "disciplinary2", check: "<?= get_role_check("disciplinary2", $role_resources_ids) ?>",
+									
+								},
+								{
+									id: "",
+									class: "<?= $p ?> custom-control-input input-light-primary",
+									text: "<?= lang('Main.xin_edit'); ?>",
+									value: "disciplinary3", check: "<?= get_role_check("disciplinary3", $role_resources_ids) ?>",
+									
+								},
+								{
+									id: "",
+									class: "<?= $p ?> custom-control-input input-light-primary",
+									text: "<?= lang('Main.xin_delete'); ?>",
+									value: "disciplinary5", check: "<?= get_role_check("disciplinary5", $role_resources_ids) ?>",
+									
+								}
+							]
+						},
+						{
+							id: "",
+							class: "<?= $p ?> custom-control-input input-light-primary",
+							text: "<?= lang('Employees.xin_case_type'); ?>",
+							value: "case_type1", check: "<?= get_role_check("case_type1", $role_resources_ids) ?>",
+							
+							items: [{
+									id: "",
+									class: "<?= $p ?> custom-control-input input-light-primary",
+									text: "<?= lang('Main.xin_role_enable'); ?>",
+									value: "case_type1", check: "<?= get_role_check("case_type1", $role_resources_ids) ?>",
+									
+								},
+								{
+									id: "",
+									class: "<?= $p ?> custom-control-input input-light-primary",
+									text: "<?= lang('Main.xin_add'); ?>",
+									value: "case_type2", check: "<?= get_role_check("case_type2", $role_resources_ids) ?>",
+									
+								},
+								{
+									id: "",
+									class: "<?= $p ?> custom-control-input input-light-primary",
+									text: "<?= lang('Main.xin_edit'); ?>",
+									value: "case_type3", check: "<?= get_role_check("case_type3", $role_resources_ids) ?>",
+									
+								},
+								{
+									id: "",
+									class: "<?= $p ?> custom-control-input input-light-primary",
+									text: "<?= lang('Main.xin_delete'); ?>",
+									value: "case_type4", check: "<?= get_role_check("case_type4", $role_resources_ids) ?>",
+									
+								},
+							]
+						},
+					]
+				},
+				//Transfers 
+				{
+					id: "",
+					class: "<?= $p ?> custom-control-input input-light-primary",
+					text: "<?= lang('Dashboard.left_transfers'); ?>",
+					value: "hr_transfers", check: "<?= get_role_check("hr_transfers", $role_resources_ids) ?>",
+					
+					items: [{
+							id: "",
+							class: "<?= $p ?> custom-control-input input-light-primary",
+							text: "<?= lang('Main.xin_role_enable'); ?>",
+							value: "transfers1", check: "<?= get_role_check("transfers1", $role_resources_ids) ?>",
+							
+						},
+						{
+							id: "",
+							class: "<?= $p ?> custom-control-input input-light-primary",
+							text: "<?= lang('Main.xin_add'); ?>",
+							value: "transfers2", check: "<?= get_role_check("transfers2", $role_resources_ids) ?>",
+							
+						},
+						{
+							id: "",
+							class: "<?= $p ?> custom-control-input input-light-primary",
+							text: "<?= lang('Main.xin_edit'); ?>",
+							value: "transfers3", check: "<?= get_role_check("transfers3", $role_resources_ids) ?>",
+							
+						},
+						{
+							id: "",
+							class: "<?= $p ?> custom-control-input input-light-primary",
+							text: "<?= lang('Main.xin_delete'); ?>",
+							value: "transfers4", check: "<?= get_role_check("transfers4", $role_resources_ids) ?>",
+							
+						},
+					]
+				},
+				//Settings 
+				{
+					id: "",
+					class: "<?= $p ?> custom-control-input input-light-primary",
+					text: "<?= lang('Main.left_settings'); ?>",
+					value: "hr_settings", check: "<?= get_role_check("hr_settings", $role_resources_ids) ?>",
+					
+					items: [{
+							id: "",
+							class: "<?= $p ?> custom-control-input input-light-primary",
+							text: "<?= lang('Main.left_settings'); ?>",
+							value: "settings1", check: "<?= get_role_check("settings1", $role_resources_ids) ?>",
+							
+						},
+						{
+							id: "",
+							class: "<?= $p ?> custom-control-input input-light-primary",
+							text: "<?= lang('Main.left_constants'); ?>",
+							value: "settings2", check: "<?= get_role_check("settings2", $role_resources_ids) ?>",
+							
+						},
+						{
+							id: "",
+							class: "<?= $p ?> custom-control-input input-light-primary",
+							text: "<?= lang('Main.left_email_templates'); ?>",
+							value: "settings3", check: "<?= get_role_check("settings3", $role_resources_ids) ?>",
+							
+						},
+						{
+							id: "",
+							class: "<?= $p ?> custom-control-input input-light-primary",
+							text: "<?= lang('Main.xin_multi_language'); ?>",
+							value: "settings4", check: "<?= get_role_check("settings4", $role_resources_ids) ?>",
+							
+						},
+						{
+							id: "",
+							class: "<?= $p ?> custom-control-input input-light-primary",
+							text: "<?= lang('Main.header_db_log'); ?>",
+							value: "settings5", check: "<?= get_role_check("settings5", $role_resources_ids) ?>",
+							
+						},
+						{
+							id: "",
+							class: "<?= $p ?> custom-control-input input-light-primary",
+							text: "<?= lang('Main.xin_currency_converter'); ?>",
+							value: "settings6", check: "<?= get_role_check("settings6", $role_resources_ids) ?>",
+							
+						},
+						{
+							id: "",
+							class: "<?= $p ?> custom-control-input input-light-primary",
+							text: "<?= lang('Main.xin_sms_templates'); ?>",
+							value: "settings7", check: "<?= get_role_check("settings7", $role_resources_ids) ?>",
+							
+						},
+					]
+				},
+				//Inventory Control
 				{
 					id: "",
 					class: "<?= $p ?> custom-control-input input-light-primary",
@@ -888,382 +2296,110 @@ $p = $role_class_prefix ?? 'role-checkbox';
 						},
 					]
 				},
-
-				// 7. Projects
-//Projects
 				{
 					id: "",
 					class: "<?= $p ?> custom-control-input input-light-primary",
-					text: "<?= lang('Dashboard.projects'); ?>",
-					add_info: "",
+					text: "<?= lang('Main.xin_custom_fields'); ?>",
+					value: "custom_fields", check: "<?= get_role_check("custom_fields", $role_resources_ids) ?>",
 					
-					value: "hr_projects", check: "<?= get_role_check("hr_projects", $role_resources_ids) ?>",
+				},
+				{
+					id: "",
+					class: "<?= $p ?> custom-control-input input-light-primary",
+					text: "<?= lang('Inventory.xin_inventory_aja'); ?>",
+					value: "inventory", check: "<?= get_role_check("inventory", $role_resources_ids) ?>",
+					
 					items: [{
 							id: "",
 							class: "<?= $p ?> custom-control-input input-light-primary",
-							text: "<?= lang('Dashboard.projects'); ?>",
-							value: "project1", check: "<?= get_role_check("project1", $role_resources_ids) ?>",
-							
-							items: [{
-									id: "",
-									class: "<?= $p ?> custom-control-input input-light-primary",
-									text: "<?= lang('Main.xin_role_enable'); ?>",
-									value: "project1", check: "<?= get_role_check("project1", $role_resources_ids) ?>",
-									
-								},
-								{
-									id: "",
-									class: "<?= $p ?> custom-control-input input-light-primary",
-									text: "<?= lang('Main.xin_add'); ?>",
-									value: "project2", check: "<?= get_role_check("project2", $role_resources_ids) ?>",
-									
-								},
-								{
-									id: "",
-									class: "<?= $p ?> custom-control-input input-light-primary",
-									text: "<?= lang('Main.xin_edit'); ?>",
-									value: "project3", check: "<?= get_role_check("project3", $role_resources_ids) ?>",
-									
-								},
-								{
-									id: "",
-									class: "<?= $p ?> custom-control-input input-light-primary",
-									text: "<?= lang('Main.xin_delete'); ?>",
-									value: "project4", check: "<?= get_role_check("project4", $role_resources_ids) ?>",
-									
-								},
-								{
-									id: "",
-									class: "<?= $p ?> custom-control-input input-light-primary",
-									text: "<?= lang('Main.xin_update_status'); ?>",
-									value: "project5", check: "<?= get_role_check("project5", $role_resources_ids) ?>",
-									
-								},
-								{
-									id: "",
-									class: "<?= $p ?> custom-control-input input-light-primary",
-									text: "<?= lang('Projects.xin_discussion'); ?>",
-									value: "project6", check: "<?= get_role_check("project6", $role_resources_ids) ?>",
-									
-								},
-								{
-									id: "",
-									class: "<?= $p ?> custom-control-input input-light-primary",
-									text: "<?= lang('Projects.xin_bugs'); ?>",
-									value: "project7", check: "<?= get_role_check("project7", $role_resources_ids) ?>",
-									
-								},
-								{
-									id: "",
-									class: "<?= $p ?> custom-control-input input-light-primary",
-									text: "<?= lang('Projects.xin_tasks'); ?>",
-									value: "project8", check: "<?= get_role_check("project8", $role_resources_ids) ?>",
-									
-								},
-								{
-									id: "",
-									class: "<?= $p ?> custom-control-input input-light-primary",
-									text: "<?= lang('Projects.xin_attach_files'); ?>",
-									value: "project9", check: "<?= get_role_check("project9", $role_resources_ids) ?>",
-									
-								},
-								{
-									id: "",
-									class: "<?= $p ?> custom-control-input input-light-primary",
-									text: "<?= lang('Projects.xin_note'); ?>",
-									value: "project10", check: "<?= get_role_check("project10", $role_resources_ids) ?>",
-									
-								},
-								{
-									id: "",
-									class: "<?= $p ?> custom-control-input input-light-primary",
-									text: "<?= lang('Dashboard.xin_project_timelogs'); ?>",
-									value: "project11", check: "<?= get_role_check("project11", $role_resources_ids) ?>",
-									
-								},
-								{
-									id: "",
-									class: "<?= $p ?> custom-control-input input-light-primary",
-									text: "<?= lang('Projects.view_department'); ?>",
-									value: "projects_department", check: "<?= get_role_check("projects_department", $role_resources_ids) ?>",
-									
-								},
-							]
+							text: "<?= lang('Inventory.xin_warehouses') ?>",
+							value: "inv_warehouse", check: "<?= get_role_check("inv_warehouse", $role_resources_ids) ?>",
 						},
 						{
 							id: "",
 							class: "<?= $p ?> custom-control-input input-light-primary",
-							text: "<?= lang('Projects.xin_projects_calendar'); ?>",
-							value: "projects_calendar", check: "<?= get_role_check("projects_calendar", $role_resources_ids) ?>",
-							
+							text: "<?= lang('Inventory.xin_products_aja') ?>",
+							value: "inv_products", check: "<?= get_role_check("inv_products", $role_resources_ids) ?>",
 						},
 						{
 							id: "",
 							class: "<?= $p ?> custom-control-input input-light-primary",
-							text: "<?= lang('Projects.xin_projects_kanban_board'); ?>",
-							value: "projects_sboard", check: "<?= get_role_check("projects_sboard", $role_resources_ids) ?>",
-							
-						}
+							text: "<?= lang('Inventory.xin_suppliers') ?>",
+							value: "inv_suppliers", check: "<?= get_role_check("inv_suppliers", $role_resources_ids) ?>",
+						},
+						{
+							id: "",
+							class: "<?= $p ?> custom-control-input input-light-primary",
+							text: "<?= lang('Inventory.xin_purchases') ?>",
+							value: "inv_purchases", check: "<?= get_role_check("inv_purchases", $role_resources_ids) ?>",
+						},
+						{
+							id: "",
+							class: "<?= $p ?> custom-control-input input-light-primary",
+							text: "<?= lang('Inventory.xin_sales_order') ?>",
+							value: "inv_salesorder", check: "<?= get_role_check("inv_salesorder", $role_resources_ids) ?>",
+						},
 					]
 				},
-
-				// 8. Tasks
-//Tasks
 				{
 					id: "",
 					class: "<?= $p ?> custom-control-input input-light-primary",
-					text: "<?= lang('Dashboard.left_tasks'); ?>",
-					add_info: "",
+					text: "<?= lang('Dashboard.dashboard_profile_complete') ?>",
+					value: "profile_completeness", check: "<?= get_role_check("profile_completeness", $role_resources_ids) ?>",
+				},
+				//Telemetri & Log Menu
+				{
+					id: "",
+					class: "<?= $p ?> custom-control-input input-light-primary",
+					text: "<?= lang('Dashboard.left_telemetry_logs') ?>",
+					value: "telemetry_logs_enable", check: "<?= get_role_check("web_tracking1", $role_resources_ids) || get_role_check("mobile_app4", $role_resources_ids) || get_role_check("mobile_app1", $role_resources_ids) || get_role_check("bug5", $role_resources_ids) ? 'checked' : '' ?>",
 					
-					value: "hr_tasks", check: "<?= get_role_check("hr_tasks", $role_resources_ids) ?>",
-					items: [{
+					items: [
+						{
 							id: "",
 							class: "<?= $p ?> custom-control-input input-light-primary",
-							text: "<?= lang('Dashboard.left_tasks'); ?>",
-							value: "task1", check: "<?= get_role_check("task1", $role_resources_ids) ?>",
-							
-							items: [{
-									id: "",
-									class: "<?= $p ?> custom-control-input input-light-primary",
-									text: "<?= lang('Main.xin_role_enable'); ?>",
-									value: "task1", check: "<?= get_role_check("task1", $role_resources_ids) ?>",
-									
-								},
+							text: "<?= lang('Dashboard.left_web_tracking') ?>",
+							value: "web_tracking1", check: "<?= get_role_check("web_tracking1", $role_resources_ids) ?>",
+						},
+						{
+							id: "",
+							class: "<?= $p ?> custom-control-input input-light-primary",
+							text: "<?= lang('Dashboard.left_mobile_tracking') ?>",
+							value: "mobile_app4", check: "<?= get_role_check("mobile_app4", $role_resources_ids) ?>",
+						},
+						{
+							id: "",
+							class: "<?= $p ?> custom-control-input input-light-primary",
+							text: "<?= lang('Dashboard.left_mobile_versions') ?>",
+							value: "mobile_app1", check: "<?= get_role_check("mobile_app1", $role_resources_ids) ?>",
+							items: [
 								{
 									id: "",
 									class: "<?= $p ?> custom-control-input input-light-primary",
 									text: "<?= lang('Main.xin_add'); ?>",
-									value: "task2", check: "<?= get_role_check("task2", $role_resources_ids) ?>",
-									
-								},
-								{
-									id: "",
-									class: "<?= $p ?> custom-control-input input-light-primary",
-									text: "<?= lang('Main.xin_edit'); ?>",
-									value: "task3", check: "<?= get_role_check("task3", $role_resources_ids) ?>",
-									
+									value: "mobile_app2", check: "<?= get_role_check("mobile_app2", $role_resources_ids) ?>",
 								},
 								{
 									id: "",
 									class: "<?= $p ?> custom-control-input input-light-primary",
 									text: "<?= lang('Main.xin_delete'); ?>",
-									value: "task4", check: "<?= get_role_check("task4", $role_resources_ids) ?>",
-									
-								},
-								{
-									id: "",
-									class: "<?= $p ?> custom-control-input input-light-primary",
-									text: "<?= lang('Main.xin_update_status'); ?>",
-									value: "task5", check: "<?= get_role_check("task5", $role_resources_ids) ?>",
-									
-								},
-								{
-									id: "",
-									class: "<?= $p ?> custom-control-input input-light-primary",
-									text: "<?= lang('Projects.xin_discussion'); ?>",
-									value: "task6", check: "<?= get_role_check("task6", $role_resources_ids) ?>",
-									
-								},
-								{
-									id: "",
-									class: "<?= $p ?> custom-control-input input-light-primary",
-									text: "<?= lang('Projects.xin_attach_files'); ?>",
-									value: "task7", check: "<?= get_role_check("task7", $role_resources_ids) ?>",
-									
-								},
-								{
-									id: "",
-									class: "<?= $p ?> custom-control-input input-light-primary",
-									text: "<?= lang('Projects.xin_note'); ?>",
-									value: "task8", check: "<?= get_role_check("task8", $role_resources_ids) ?>",
-									
-								},
-								{
-									id: "",
-									class: "<?= $p ?> custom-control-input input-light-primary",
-									text: "<?= lang('Projects.view_department'); ?>",
-									value: "task9", check: "<?= get_role_check("task9", $role_resources_ids) ?>",
-									
+									value: "mobile_app3", check: "<?= get_role_check("mobile_app3", $role_resources_ids) ?>",
 								}
 							]
 						},
 						{
 							id: "",
 							class: "<?= $p ?> custom-control-input input-light-primary",
-							text: "<?= lang('Dashboard.xin_tasks_calendar'); ?>",
-							value: "tasks_calendar", check: "<?= get_role_check("tasks_calendar", $role_resources_ids) ?>",
-							
-						},
-						{
-							id: "",
-							class: "<?= $p ?> custom-control-input input-light-primary",
-							text: "<?= lang('Dashboard.xin_tasks_sboard'); ?>",
-							value: "tasks_sboard", check: "<?= get_role_check("tasks_sboard", $role_resources_ids) ?>",
-							
-						},
-					]
-				},
-
-				// 9. Payroll & THR
-				{
-					id: "",
-					class: "<?= $p ?> custom-control-input input-light-primary",
-					text: "<?= lang('Dashboard.left_payroll'); ?> & <?= lang('Thr.xin_thr'); ?>",
-					value: "hr_payroll", check: "<?= get_role_check("hr_payroll", $role_resources_ids) ?>",
-					items: [
-						{
-							id: "",
-							class: "<?= $p ?> custom-control-input input-light-primary",
-							text: "<?= lang('Dashboard.left_payroll'); ?>",
-							value: "payroll1", check: "<?= (get_role_check("payroll1", $role_resources_ids) || get_role_check("pay_history", $role_resources_ids)) ? 'checked' : '' ?>",
-							items: [
-								{ id: "", class: "<?= $p ?> custom-control-input input-light-primary", text: "<?= lang('Main.xin_role_enable'); ?>", value: "payroll1", check: "<?= get_role_check("payroll1", $role_resources_ids) ?>" },
-								{ id: "", class: "<?= $p ?> custom-control-input input-light-primary", text: "<?= lang('Payroll.xin_generate_payslip'); ?>", value: "payroll2", check: "<?= get_role_check("payroll2", $role_resources_ids) ?>" },
-								{ id: "", class: "<?= $p ?> custom-control-input input-light-primary", text: "<?= lang('Main.xin_edit'); ?>", value: "payroll3", check: "<?= get_role_check("payroll3", $role_resources_ids) ?>" },
-								{ id: "", class: "<?= $p ?> custom-control-input input-light-primary", text: "<?= lang('Main.xin_delete'); ?>", value: "payroll4", check: "<?= get_role_check("payroll4", $role_resources_ids) ?>" },
-								{ id: "", class: "<?= $p ?> custom-control-input input-light-primary", text: "<?= lang('Payroll.xin_payment_history'); ?>", value: "pay_history", check: "<?= get_role_check("pay_history", $role_resources_ids) ?>" }
-							]
-						},
-						{
-							id: "",
-							class: "<?= $p ?> custom-control-input input-light-primary",
-							text: "<?= lang('Thr.xin_thr'); ?>",
-							value: "thr1", check: "<?= get_role_check("thr1", $role_resources_ids) ?>"
+							text: "System Logs",
+							value: "bug5", check: "<?= get_role_check("bug5", $role_resources_ids) ?>",
 						}
 					]
 				},
-
-				// 10. Bonus
-//Bonus
+				// Notes
 				{
 					id: "",
 					class: "<?= $p ?> custom-control-input input-light-primary",
-					text: "Bonus",
-					add_info: "",
-					value: "bonus1", check: "<?= get_role_check("bonus1", $role_resources_ids) ?>",
-					items: [{
-							id: "",
-							class: "<?= $p ?> custom-control-input input-light-primary",
-							text: "Bonus Indicators",
-							value: "bonus_indicators", check: "<?= get_role_check("bonus_indicators", $role_resources_ids) ?>",
-						},
-						{
-							id: "",
-							class: "<?= $p ?> custom-control-input input-light-primary",
-							text: "Monthly Evaluation",
-							value: "bonus_monthly", check: "<?= get_role_check("bonus_monthly", $role_resources_ids) ?>",
-						},
-						{
-							id: "",
-							class: "<?= $p ?> custom-control-input input-light-primary",
-							text: "Yearly Recap & Payment",
-							value: "bonus_yearly", check: "<?= get_role_check("bonus_yearly", $role_resources_ids) ?>",
-						},
-					]
-				},
-
-				// Piutang & Hutang Perusahaan
-				{
-					id: "",
-					class: "<?= $p ?> custom-control-input input-light-primary",
-					text: "Piutang & Hutang Perusahaan",
-					value: "hr_hutang", check: "<?= get_role_check("hr_hutang", $role_resources_ids) ?>",
-					items: [
-						{
-							id: "",
-							class: "<?= $p ?> custom-control-input input-light-primary",
-							text: "<?= lang('Main.xin_role_enable'); ?>",
-							value: "hutang1", check: "<?= get_role_check("hutang1", $role_resources_ids) ?>",
-						},
-						{
-							id: "",
-							class: "<?= $p ?> custom-control-input input-light-primary",
-							text: "<?= lang('Main.xin_add'); ?>",
-							value: "hutang2", check: "<?= get_role_check("hutang2", $role_resources_ids) ?>",
-						},
-						{
-							id: "",
-							class: "<?= $p ?> custom-control-input input-light-primary",
-							text: "<?= lang('Main.xin_edit'); ?>",
-							value: "hutang3", check: "<?= get_role_check("hutang3", $role_resources_ids) ?>",
-						},
-						{
-							id: "",
-							class: "<?= $p ?> custom-control-input input-light-primary",
-							text: "<?= lang('Main.xin_delete'); ?>",
-							value: "hutang4", check: "<?= get_role_check("hutang4", $role_resources_ids) ?>",
-						}
-					]
-				},
-
-				// 11. Staff Requests (Permintaan Karyawan)
-				{
-					id: "",
-					class: "<?= $p ?> custom-control-input input-light-primary",
-					text: "<?= lang('Dashboard.dashboard_requests'); ?>",
-					value: "core_request", check: "<?= get_role_check("core_request", $role_resources_ids) ?>",
-					items: [
-						{
-							id: "",
-							class: "<?= $p ?> custom-control-input input-light-primary",
-							text: "<?= lang('Leave.left_leave_request'); ?>",
-							value: "leave1", check: "<?= get_role_check("leave1", $role_resources_ids) ?>"
-						},
-						{
-							id: "",
-							class: "<?= $p ?> custom-control-input input-light-primary",
-							text: "<?= lang('Dashboard.dashboard_expense_claim'); ?>",
-							value: "expense1", check: "<?= get_role_check("expense1", $role_resources_ids) ?>"
-						},
-						{
-							id: "",
-							class: "<?= $p ?> custom-control-input input-light-primary",
-							text: "<?= lang('Main.xin_request_loan'); ?>",
-							value: "loan1", check: "<?= get_role_check("loan1", $role_resources_ids) ?>"
-						},
-						{
-							id: "",
-							class: "<?= $p ?> custom-control-input input-light-primary",
-							text: "<?= lang('Dashboard.dashboard_travel_request'); ?>",
-							value: "travel1", check: "<?= get_role_check("travel1", $role_resources_ids) ?>"
-						},
-						{
-							id: "",
-							class: "<?= $p ?> custom-control-input input-light-primary",
-							text: "<?= lang('Main.xin_advance_salary'); ?>",
-							value: "advance_salary1", check: "<?= get_role_check("advance_salary1", $role_resources_ids) ?>"
-						}
-					]
-				},
-
-				// 12. Akses Tambahan Staff
-				{
-					id: "",
-					class: "<?= $p ?> custom-control-input input-light-primary",
-					text: "<?= lang('Dashboard.left_notif'); ?>",
-					value: "notif", check: "<?= get_role_check("notif", $role_resources_ids) ?>"
-				},
-				{
-					id: "",
-					class: "<?= $p ?> custom-control-input input-light-primary",
-					text: "<?= lang('Dashboard.left_login'); ?>",
-					value: "user_login", check: "<?= get_role_check("user_login", $role_resources_ids) ?>"
-				},
-				{
-					id: "",
-					class: "<?= $p ?> custom-control-input input-light-primary",
-					text: "Quick Access",
-					value: "quick_access", check: "<?= get_role_check("quick_access", $role_resources_ids) ?>"
-				},
-				{
-					id: "",
-					class: "<?= $p ?> custom-control-input input-light-primary",
-					text: "Pencarian Karyawan (Header)",
-					value: "employee_search", check: "<?= get_role_check("employee_search", $role_resources_ids) ?>"
-				},
-				{
-					id: "",
-					class: "<?= $p ?> custom-control-input input-light-primary",
-					text: "Kelengkapan Profil / Profile Completeness (Header)",
-					value: "profile_completeness", check: "<?= get_role_check("profile_completeness", $role_resources_ids) ?>"
+					text: "Notes",
+					value: "notes", check: "<?= get_role_check("notes", $role_resources_ids) ?>",
 				}
+

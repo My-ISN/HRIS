@@ -115,8 +115,8 @@ $get_animate = '';
                   <div class="row">
                     <div class="col-md-12">
                       <div class="form-group">
-                        <label for="resources" class="font-weight-bold">
-                          <i class="feather icon-user mr-1 text-primary"></i> <?= lang('Staff Apps'); ?> <span class="badge badge-light-primary ml-1">Your Apps</span>
+                        <label for="resources">
+                          <?= lang('Staff Apps'); ?>
                         </label>
                         <div id="all_resources">
                           <div class="demo-section k-content">
@@ -133,9 +133,7 @@ $get_animate = '';
                   <div class="row">
                     <div class="col-md-12">
                       <div class="form-group">
-                        <label for="resources" class="font-weight-bold">
-                          <i class="feather icon-briefcase mr-1 text-success"></i> <?= lang('Company Apps'); ?> <span class="badge badge-light-success ml-1">Your Company</span>
-                        </label>
+                        <label for="resources"> <?= lang('Company Apps'); ?></label>
                         <div id="all_resources">
                           <div class="demo-section k-content">
                             <div>
@@ -151,9 +149,7 @@ $get_animate = '';
                   <div class="row">
                     <div class="col-md-12">
                       <div class="form-group">
-                        <label for="resources" class="font-weight-bold">
-                          <i class="feather icon-smartphone mr-1 text-info"></i> <?= lang('Mobile Apps'); ?> <span class="badge badge-light-info ml-1">Mobile</span>
-                        </label>
+                        <label for="resources"> <?= lang('Mobile Apps'); ?></label>
                         <div id="all_resources">
                           <div class="demo-section k-content">
                             <div>
