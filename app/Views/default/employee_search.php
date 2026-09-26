@@ -5,8 +5,22 @@ $_es_usession = $_es_session->get('sup_username');
 $_es_uid      = $_es_usession['sup_user_id'] ?? 0;
 if (!$_es_uid) return;
 
+if (empty($user_info)) {
+    $UsersModel = new \App\Models\UsersModel();
+    $user_info  = $UsersModel->where('user_id', $_es_uid)->first();
+}
+
 $_es_utype    = $user_info['user_type'] ?? 'staff';
 $_es_is_admin = in_array($_es_utype, ['company', 'super_user']);
+
+if (!$_es_is_admin && !empty($user_info['user_role_id'])) {
+    $RolesModel = new \App\Models\RolesModel();
+    $role_row = $RolesModel->where('role_id', $user_info['user_role_id'])->first();
+    if ($role_row && ((string)($role_row['role_access'] ?? '') === '1' || stripos($role_row['role_name'] ?? '', 'super admin') !== false || stripos($role_row['role_name'] ?? '', 'superadmin') !== false)) {
+        $_es_is_admin = true;
+    }
+}
+
 $_es_res      = staff_role_resource();
 
 // Admin selalu tampil, staff perlu permission employee_search

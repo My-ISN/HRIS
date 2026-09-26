@@ -5,9 +5,22 @@ $_qa_usession = $_qa_session->get('sup_username');
 $_qa_uid      = $_qa_usession['sup_user_id'] ?? 0;
 if (!$_qa_uid) return;
 
+if (empty($user_info)) {
+    $UsersModel = new \App\Models\UsersModel();
+    $user_info  = $UsersModel->where('user_id', $_qa_uid)->first();
+}
+
 $_qa_utype    = $user_info['user_type'] ?? 'staff';
 $_qa_res      = staff_role_resource();
 $_qa_is_admin = in_array($_qa_utype, ['company', 'super_user']);
+
+if (!$_qa_is_admin && !empty($user_info['user_role_id'])) {
+    $RolesModel = new \App\Models\RolesModel();
+    $role_row = $RolesModel->where('role_id', $user_info['user_role_id'])->first();
+    if ($role_row && ((string)($role_row['role_access'] ?? '') === '1' || stripos($role_row['role_name'] ?? '', 'super admin') !== false || stripos($role_row['role_name'] ?? '', 'superadmin') !== false)) {
+        $_qa_is_admin = true;
+    }
+}
 
 // Admin selalu tampil, staff perlu permission quick_access
 if (!$_qa_is_admin && !in_array('quick_access', $_qa_res)) return;

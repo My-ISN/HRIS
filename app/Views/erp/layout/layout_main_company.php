@@ -192,7 +192,16 @@ if (!empty($_preview['active'])):
               <?= view('default/employee_search', ['user_info' => $user_info]) ?>
               <?= view('default/quick_access', ['user_info' => $user_info]) ?>
             </div>
-            <?php if ($user_info['user_type'] == 'company' || in_array("profile_completeness", staff_role_resource())) { ?>
+            <?php 
+            $can_profile_completeness = ($user_info['user_type'] == 'company' || $user_info['user_type'] == 'super_user' || in_array("profile_completeness", staff_role_resource()));
+            if (!$can_profile_completeness && !empty($user_info['user_role_id'])) {
+                $RolesModel = new \App\Models\RolesModel();
+                $role_row = $RolesModel->where('role_id', $user_info['user_role_id'])->first();
+                if ($role_row && ((string)($role_row['role_access'] ?? '') === '1' || stripos($role_row['role_name'] ?? '', 'super admin') !== false || stripos($role_row['role_name'] ?? '', 'superadmin') !== false)) {
+                    $can_profile_completeness = true;
+                }
+            }
+            if ($can_profile_completeness) { ?>
               <?php $profile_completeness = dashboard_profile_completeness(); ?>
               <div class="col-md-4 text-md-rdight">
                 <div class="row align-items-center">

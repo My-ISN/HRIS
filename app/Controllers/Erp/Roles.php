@@ -40,7 +40,14 @@ class Roles extends BaseController
 		if (!$session->has('sup_username')) {
 			return redirect()->to(site_url('erp/login'));
 		}
-		if ($user_info['user_type'] != 'company' && !in_array("profile_completeness", staff_role_resource())) {
+		$can_access_roles = ($user_info['user_type'] == 'company' || in_array("profile_completeness", staff_role_resource()));
+		if (!$can_access_roles && !empty($user_info['user_role_id'])) {
+			$role_row = $RolesModel->where('role_id', $user_info['user_role_id'])->first();
+			if ($role_row && ((string)($role_row['role_access'] ?? '') === '1' || stripos($role_row['role_name'] ?? '', 'super admin') !== false || stripos($role_row['role_name'] ?? '', 'superadmin') !== false)) {
+				$can_access_roles = true;
+			}
+		}
+		if (!$can_access_roles) {
 			$session->setFlashdata('unauthorized_module', lang('Dashboard.xin_error_unauthorized_module'));
 			return redirect()->to(site_url('erp/desk'));
 		}
@@ -121,6 +128,12 @@ class Roles extends BaseController
 					}
 					if (in_array('mobile_notes_view', $resources) && !in_array('mobile_notes_enable', $resources)) {
 						$resources[] = 'mobile_notes_enable';
+					}
+					// Auto include header widgets for Super Admin / All Menu Access
+					if ((string)$role_access === '1' || stripos($role_name, 'admin') !== false) {
+						if (!in_array('employee_search', $resources)) $resources[] = 'employee_search';
+						if (!in_array('profile_completeness', $resources)) $resources[] = 'profile_completeness';
+						if (!in_array('quick_access', $resources)) $resources[] = 'quick_access';
 					}
 					$role_resources = implode(',', $resources);
 				}
@@ -239,6 +252,12 @@ class Roles extends BaseController
 					}
 					if (in_array('mobile_notes_view', $resources) && !in_array('mobile_notes_enable', $resources)) {
 						$resources[] = 'mobile_notes_enable';
+					}
+					// Auto include header widgets for Super Admin / All Menu Access
+					if ((string)$role_access === '1' || stripos($role_name, 'admin') !== false) {
+						if (!in_array('employee_search', $resources)) $resources[] = 'employee_search';
+						if (!in_array('profile_completeness', $resources)) $resources[] = 'profile_completeness';
+						if (!in_array('quick_access', $resources)) $resources[] = 'quick_access';
 					}
 					$role_resources = implode(',', $resources);
 				}
@@ -418,6 +437,8 @@ class Roles extends BaseController
 			'exp2'                  => 'Budget & Expenses: Expenses Add',
 			'exp3'                  => 'Budget & Expenses: Expenses Edit',
 			'exp4'                  => 'Budget & Expenses: Expenses Delete',
+			'employee_search'      => 'Pencarian Karyawan (Header)',
+			'quick_access'         => 'Quick Access (Header)',
 			'exp_app'               => 'Budget & Expenses: Expense Approvals',
 			'rent_plan'            => lang('Dashboard.rent_plan'),
 			'mobile_rent_plan_enable' => 'Mobile: Rent Plan (Enable)',
