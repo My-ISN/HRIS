@@ -117,7 +117,8 @@ $(document).ready(function() {
 		var plain_id = button.data('role-id-plain') || button.attr('data-role-id-plain');
 		if (!field_id && !plain_id) return;
 		
-		$("#ajax_modal").html('<div class="text-center p-4"><div class="spinner-border text-primary"></div><p class="mt-2">Memuat...</p></div>');
+		$(this).find('.modal-dialog').removeClass('modal-lg').addClass('modal-xl').css({'max-width': '1240px', 'width': '95vw'});
+		$("#ajax_modal").html('<div class="text-center p-4"><div class="spinner-border text-primary"></div><p class="mt-2">Memuat hak akses role...</p></div>');
 		
 		var sendData = 'jd=1&data=role';
 		if (field_id) sendData += '&field_id=' + encodeURIComponent(field_id);
@@ -133,6 +134,8 @@ $(document).ready(function() {
 				}
 			}
 		});
+	}).on('hidden.bs.modal', function () {
+		$(this).find('.modal-dialog').removeClass('modal-xl').addClass('modal-lg').css({'max-width': '', 'width': ''});
 	});
 	
 	/* Add data */ /*Form Submit*/
