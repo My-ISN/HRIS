@@ -326,7 +326,7 @@ return [
 	'left_mobile_versions' => 'Mobile Versions',
 	'left_customer_sources' => 'Customer Sources',
 	'left_rental_reviews' => 'Customer Reviews',
-	'left_hutang' => 'Company Payables & Receivables',
+	'left_hutang' => 'Payables & Receivables',
 	// Staff Dashboard Specific
 	'dashboard_working_duration' => 'Working Duration',
 	'dashboard_year' => 'Year',

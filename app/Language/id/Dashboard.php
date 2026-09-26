@@ -319,7 +319,7 @@ return [
 	'left_mobile_versions' => 'Versi Mobile',
 	'left_customer_sources' => 'Sumber Informasi',
 	'left_rental_reviews' => 'Review Pelanggan',
-	'left_hutang' => 'Piutang & Hutang Perusahaan',
+	'left_hutang' => 'Hutang & Piutang',
 	// Staff Dashboard Specific
 	'dashboard_working_duration' => 'Durasi Kerja',
 	'dashboard_year' => 'Tahun',
