@@ -31,7 +31,20 @@ $p = $role_class_prefix ?? 'role-checkbox';
 					class: "<?= $p ?> custom-control-input input-light-primary",
 					text: "Quick Access",
 					value: "quick_access", check: "<?= get_role_check("quick_access", $role_resources_ids) ?>",
-					
+				},
+				// Pencarian Karyawan (Header)
+				{
+					id: "",
+					class: "<?= $p ?> custom-control-input input-light-primary",
+					text: "Pencarian Karyawan (Header)",
+					value: "employee_search", check: "<?= get_role_check("employee_search", $role_resources_ids) ?>",
+				},
+				// Kelengkapan Profil (Header)
+				{
+					id: "",
+					class: "<?= $p ?> custom-control-input input-light-primary",
+					text: "Kelengkapan Profil / Profile Completeness (Header)",
+					value: "profile_completeness", check: "<?= get_role_check("profile_completeness", $role_resources_ids) ?>",
 				},
 				//Projects
 				{
