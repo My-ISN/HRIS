@@ -3697,7 +3697,7 @@ function expGetDefaultPaymentMethod($pdo, $companyId) {
 }
 
 function expGetCompanyId($pdo, $userId) {
-    $stmt = $pdo->prepare("SELECT company_id, user_type FROM ci_users WHERE user_id=? LIMIT 1");
+    $stmt = $pdo->prepare("SELECT company_id, user_type FROM ci_erp_users WHERE user_id=? LIMIT 1");
     $stmt->execute([$userId]);
     $row = $stmt->fetch(PDO::FETCH_ASSOC);
     if (!$row) return 1;

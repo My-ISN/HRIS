@@ -182,10 +182,10 @@ class Adms extends BaseController
             try {
                 $user = $this->db->query(
                     "SELECT u.user_id, u.company_id 
-                     FROM ci_users u 
+                     FROM ci_erp_users u 
                      JOIN ci_erp_users_details d ON u.user_id = d.user_id 
-                     WHERE d.employee_id = ? AND u.is_active = 1 LIMIT 1",
-                    [$pin]
+                     WHERE (d.employee_id = ? OR u.user_id = ? OR u.username = ?) AND u.is_active = 1 LIMIT 1",
+                    [$pin, $pin, $pin]
                 )->getRow();
             } catch (\Throwable $e) {
                 log_message('error', "[ADMS] User lookup error PIN=$pin: " . $e->getMessage());

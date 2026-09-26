@@ -30,6 +30,14 @@ class FingerSync extends BaseController
      */
     public function push()
     {
+        if ($this->request->getMethod() === 'get' && !$this->request->getGet('nisn')) {
+            return $this->response->setJSON([
+                'status'      => 'active',
+                'message'     => 'FingerSync API Endpoint is active',
+                'server_time' => date('Y-m-d H:i:s')
+            ]);
+        }
+
         if (!$this->validateKey()) {
             return $this->response->setStatusCode(401)
                 ->setJSON(['status' => 'error', 'message' => 'Unauthorized']);
@@ -38,23 +46,28 @@ class FingerSync extends BaseController
         $db          = \Config\Database::connect();
         $UsersModel  = new UsersModel();
 
-        $nisn   = $this->request->getPost('nisn') ?? $this->request->getJSON()->nisn ?? null;
-        $tanggal = $this->request->getPost('tanggal') ?? $this->request->getJSON()->tanggal ?? null;
-        $jam    = $this->request->getPost('jam') ?? $this->request->getJSON()->jam ?? null;
-        $status = $this->request->getPost('status') ?? $this->request->getJSON()->status ?? null;
+        $nisn   = $this->request->getPost('nisn') ?? $this->request->getJSON()->nisn ?? $this->request->getGet('nisn') ?? null;
+        $tanggal = $this->request->getPost('tanggal') ?? $this->request->getJSON()->tanggal ?? $this->request->getGet('tanggal') ?? null;
+        $jam    = $this->request->getPost('jam') ?? $this->request->getJSON()->jam ?? $this->request->getGet('jam') ?? null;
+        $status = $this->request->getPost('status') ?? $this->request->getJSON()->status ?? $this->request->getGet('status') ?? null;
 
         if (!$nisn || !$tanggal || !$jam || !$status) {
             return $this->response->setJSON(['status' => 'error', 'message' => 'Data tidak lengkap']);
         }
 
-        // NISN = employee_id langsung dari detail user
-        $user = $db->query(
-            "SELECT u.user_id, u.company_id 
-             FROM ci_users u 
-             JOIN ci_erp_users_details d ON u.user_id = d.user_id 
-             WHERE d.employee_id = ? AND u.is_active = 1 LIMIT 1",
-            [$nisn]
-        )->getRow();
+        // NISN = employee_id langsung dari detail user / user_id / username
+        $user = null;
+        try {
+            $user = $db->query(
+                "SELECT u.user_id, u.company_id 
+                 FROM ci_erp_users u 
+                 LEFT JOIN ci_erp_users_details d ON u.user_id = d.user_id 
+                 WHERE (d.employee_id = ? OR u.user_id = ? OR u.username = ?) AND u.is_active = 1 LIMIT 1",
+                [$nisn, $nisn, $nisn]
+            )->getRow();
+        } catch (\Throwable $e) {
+            log_message('error', "[FingerSync] User query error: " . $e->getMessage());
+        }
 
         if (!$user) {
             // Fallback: gunakan nisn sebagai employee_id tanpa validasi user

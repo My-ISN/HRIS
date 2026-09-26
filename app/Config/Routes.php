@@ -289,8 +289,8 @@ $routes->post('api/login', 'Api::login');
 $routes->get('erp/privacy', 'Privacy::index', ['namespace' => 'App\Controllers\Erp']);
 
 // Finger Sync — endpoint untuk push data absensi dari lokal ke online
-$routes->post('erp/finger-sync/push',       'FingerSync::push',       ['namespace' => 'App\Controllers\Erp']);
-$routes->post('erp/finger-sync/push-batch', 'FingerSync::push_batch', ['namespace' => 'App\Controllers\Erp']);
+$routes->match(['get', 'post'], 'erp/finger-sync/push',       'FingerSync::push',       ['namespace' => 'App\Controllers\Erp']);
+$routes->match(['get', 'post'], 'erp/finger-sync/push-batch', 'FingerSync::push_batch', ['namespace' => 'App\Controllers\Erp']);
 
 
 //cron job broadcast
