@@ -3425,6 +3425,7 @@
 
         public function extend()
         {
+            $db              = \Config\Database::connect();
             $rentalModel     = new RentalModel();
             $rentalItemModel = new RentalItemModel();
             $post            = $this->request->getPost();
