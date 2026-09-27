@@ -686,6 +686,11 @@ $routes->get('erp/kpa-details/(:segment)', 'Talent::appraisal_details', ['namesp
 $routes->get('erp/track-goals', 'Trackgoals::index', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
 $routes->get('erp/goal-details/(:segment)', 'Trackgoals::goal_details', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
 $routes->get('erp/goals-calendar/', 'Trackgoals::goals_calendar', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->get('erp/my-kpi', 'Trackgoals::my_kpi', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->get('erp/team-kpi', 'Trackgoals::team_kpi', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->get('erp/pms-dashboard', 'PmsDashboard::index', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->get('erp/performance-weight', 'PerformanceWeightSettings::index', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->post('erp/performance-weight/store', 'PerformanceWeightSettings::store', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
 // visitors
 $routes->get('erp/receivable-list/', 'Receivable::index', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
 $routes->get('erp/receivable', 'Receivable::index', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
