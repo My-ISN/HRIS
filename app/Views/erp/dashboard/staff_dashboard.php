@@ -857,6 +857,119 @@ $overall_indicator_count = ($is_courier_role ? 1 : 0) + count($dash_other_indica
           </div>
         </div>
       </div>
+      <!-- CARD KPI BULAN INI (progress input realisasi KPI, klik untuk isi di My KPI) -->
+      <?php
+        $kpi_year  = (int) date('Y');
+        $kpi_month = (int) date('n');
+        $GoalOwnerModel   = new \App\Models\GoalOwnerModel();
+        $GoalMonthlyModel = new \App\Models\GoalMonthlyModel();
+
+        $kpi_assignments = $GoalOwnerModel->where('owner_id', $usession['sup_user_id'])->findAll();
+        $kpi_total  = count($kpi_assignments);
+        $kpi_filled = 0;
+        foreach ($kpi_assignments as $kpi_asg) {
+          $kpi_row = $GoalMonthlyModel
+              ->where('tracking_id', $kpi_asg['tracking_id'])
+              ->where('owner_id', $usession['sup_user_id'])
+              ->where('year', $kpi_year)
+              ->where('month', $kpi_month)
+              ->first();
+          if ($kpi_row && $kpi_row['actual_value'] !== null && $kpi_row['actual_value'] !== '') {
+            $kpi_filled++;
+          }
+        }
+        $kpi_percent = $kpi_total > 0 ? (int) round(($kpi_filled / $kpi_total) * 100) : 0;
+        $kpi_bar_color = $kpi_percent >= 80 ? '#10b981' : ($kpi_percent >= 40 ? '#f59e0b' : '#ef4444');
+      ?>
+      <?php if ($kpi_total > 0): ?>
+      <div class="col-sm-6">
+        <a href="<?= site_url('erp/my-kpi'); ?>" style="text-decoration:none;display:block;height:100%;">
+          <div class="card" style="border-radius:16px; background:linear-gradient(135deg,#eef2ff 0%,#f5f7ff 100%); border:1.5px solid #c7d2fe; min-height:120px; height:calc(100% - 12px); margin-bottom:12px; cursor:pointer;">
+            <div class="card-body" style="padding:15px 18px;">
+              <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:8px;">
+                <div style="display:flex;align-items:center;gap:8px;">
+                  <div style="background:#c7d2fe40;border-radius:8px;padding:5px 7px;">
+                    <i class="fas fa-bullseye" style="color:#4f46e5;font-size:13px;"></i>
+                  </div>
+                  <span style="color:#3730a3;font-size:11.5px;font-weight:600;letter-spacing:0.5px;">KPI BULAN INI</span>
+                </div>
+                <span style="font-size:11px;font-weight:700;color:#4f46e5;">Isi Sekarang →</span>
+              </div>
+              <div style="display:flex;align-items:baseline;gap:6px;margin-bottom:6px;">
+                <span style="font-size:26px;font-weight:800;color:<?= $kpi_bar_color ?>;line-height:1;"><?= $kpi_percent ?>%</span>
+                <span style="font-size:11px;color:#888;"><?= $kpi_filled ?> / <?= $kpi_total ?> KPI terisi</span>
+              </div>
+              <div style="background:#e0e7ff;border-radius:99px;height:8px;overflow:hidden;">
+                <div style="background:<?= $kpi_bar_color ?>;height:100%;width:<?= $kpi_percent ?>%;border-radius:99px;"></div>
+              </div>
+            </div>
+          </div>
+        </a>
+      </div>
+      <?php endif; ?>
+      <!-- CARD TUGAS SAYA (list progress task yang di-assign ke saya sendiri DAN masih di department saya saat ini, link ke erp/tasks-list) -->
+      <?php
+        $wt_TasksModel     = new \App\Models\TasksModel();
+        $wt_ProjectssModel = new \App\Models\ProjectssModel();
+        $wt_my_uid         = (int) $usession['sup_user_id'];
+        $wt_department_id  = $employee_detail['department_id'] ?? 0;
+
+        // Project-project yang ada di department saya SAAT INI
+        $wt_dept_project_ids = [];
+        if ($wt_department_id != 0) {
+          $wt_dept_projs = $wt_ProjectssModel->where('company_id', $user_info['company_id'])->where('department_id', $wt_department_id)->findAll();
+          $wt_dept_project_ids = array_column($wt_dept_projs, 'project_id');
+        }
+
+        $wt_all_tasks = $wt_TasksModel->whereNotIn('task_status', [2, 3])
+            ->orderBy('is_pinned', 'DESC')->orderBy('end_date', 'ASC')->findAll();
+
+        $wt_tasks = [];
+        foreach ($wt_all_tasks as $wtk) {
+          $wt_assigned_ids = array_map('trim', explode(',', $wtk['assigned_to'] ?? ''));
+          if (!in_array((string) $wt_my_uid, $wt_assigned_ids)) continue;
+          // Task hanya dianggap "milik saya" kalau project-nya ada di department saya saat ini
+          if (!in_array($wtk['project_id'], $wt_dept_project_ids)) continue;
+          $wt_tasks[] = $wtk;
+          if (count($wt_tasks) >= 5) break;
+        }
+      ?>
+      <?php if (!empty($wt_tasks)): ?>
+      <div class="col-sm-6">
+        <a href="<?= site_url('erp/tasks-list'); ?>" style="text-decoration:none;display:block;height:100%;">
+          <div class="card" style="border-radius:16px; background:linear-gradient(135deg,#eff6ff 0%,#f5f9ff 100%); border:1.5px solid #bfdbfe; min-height:120px; height:calc(100% - 12px); margin-bottom:12px; cursor:pointer;">
+            <div class="card-body" style="padding:15px 18px;">
+              <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:8px;">
+                <div style="display:flex;align-items:center;gap:8px;">
+                  <div style="background:#bfdbfe40;border-radius:8px;padding:5px 7px;">
+                    <i class="fas fa-list-check" style="color:#2563eb;font-size:13px;"></i>
+                  </div>
+                  <span style="color:#1e40af;font-size:11.5px;font-weight:600;letter-spacing:0.5px;">TUGAS SAYA</span>
+                </div>
+                <span style="font-size:11px;font-weight:700;color:#2563eb;">Lihat Semua →</span>
+              </div>
+              <?php foreach (array_slice($wt_tasks, 0, 2) as $wtk):
+                $wtk_progress = (int) $wtk['task_progress'];
+                $wtk_color = $wtk_progress <= 20 ? '#ef4444' : ($wtk_progress <= 50 ? '#f59e0b' : ($wtk_progress <= 75 ? '#0ea5e9' : '#10b981'));
+              ?>
+              <div style="margin-bottom:6px;">
+                <div style="display:flex;justify-content:space-between;align-items:baseline;gap:8px;">
+                  <span style="font-size:11.5px;font-weight:600;color:#1e293b;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;"><?= esc($wtk['task_name']); ?></span>
+                  <span style="font-size:11px;font-weight:700;color:<?= $wtk_color; ?>;flex-shrink:0;"><?= $wtk_progress; ?>%</span>
+                </div>
+                <div style="background:#e0e7ff;border-radius:99px;height:6px;overflow:hidden;">
+                  <div style="width:<?= $wtk_progress; ?>%;background:<?= $wtk_color; ?>;height:100%;border-radius:99px;"></div>
+                </div>
+              </div>
+              <?php endforeach; ?>
+              <?php if (count($wt_tasks) > 2): ?>
+                <div style="font-size:10px;color:#94a3b8;margin-top:2px;">+<?= count($wt_tasks) - 2; ?> task lainnya</div>
+              <?php endif; ?>
+            </div>
+          </div>
+        </a>
+      </div>
+      <?php endif; ?>
       <!-- CARD SISA CUTI (Hanya jika modul cuti diaktifkan di Core HR / Staff Role) -->
       <?php
         $has_leave_access = ($user_info['user_type'] == 'company') || in_array('leave2', staff_role_resource());
