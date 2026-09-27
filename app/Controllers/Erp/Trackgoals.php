@@ -160,7 +160,7 @@ class Trackgoals extends BaseController {
 		
           foreach($get_data as $r) {
 			  
-			$edit = '<span data-toggle="tooltip" data-placement="top" data-state="primary" title="'.lang('Main.xin_view_details').'"><a href="'.site_url().'erp/goal-details/'.uencode($r['tracking_id']).'"><button type="button" class="btn icon-btn btn-sm btn-light-primary waves-effect waves-light"><span class="fa fa-arrow-circle-right"></span></button></a></span>';
+			$edit = '<span data-toggle="tooltip" data-placement="top" data-state="primary" title="'.lang('Main.xin_view_details').'"><a href="'.site_url('erp/goal-details/'.uencode($r['tracking_id'])).'"><button type="button" class="btn icon-btn btn-sm btn-light-primary waves-effect waves-light"><span class="fa fa-arrow-circle-right"></span></button></a></span>';
 			if(in_array('tracking4',staff_role_resource()) || $user_info['user_type'] == 'company') { //delete
 				$delete = '<span data-toggle="tooltip" data-placement="top" data-state="danger" title="'.lang('Main.xin_delete').'"><button type="button" class="btn icon-btn btn-sm btn-light-danger waves-effect waves-light delete" data-toggle="modal" data-target=".delete-modal" data-record-id="'. uencode($r['tracking_id']) . '"><i class="feather icon-trash-2"></i></button></span>';
 			} else {
