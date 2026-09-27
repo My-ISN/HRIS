@@ -4231,7 +4231,9 @@ $statCardCol = ($_canIncome && $_canLaptop) ? 'col-xl-3 col-md-6' : 'col-xl-6 co
         autoWidth: false,
         language: { url: '<?= base_url() ?>/assets/json/en.json' },
         order: [],
-        dom: '<"dt-controls-top"<"dt-left"Bl>f>rt<"dt-controls-bottom"ip>',
+        // "f" (native DataTables Search box) sengaja dihilangkan dari dom —
+        // sudah ada pencarian global "Cari Client" di atas tab, jadi tidak perlu 2 kotak search.
+        dom: '<"dt-controls-top"<"dt-left"Bl>>rt<"dt-controls-bottom"ip>',
         pageLength: 25,
         lengthMenu: [[10,25,50,100,-1],['10','25','50','100','Semua']],
         buttons: [
