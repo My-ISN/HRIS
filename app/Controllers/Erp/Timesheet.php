@@ -1179,17 +1179,13 @@ class Timesheet extends BaseController
 			$is_staff = ($user_info && $user_info['user_type'] == 'staff');
 
 			// set rules
+			// Catatan: clock_in_m SENGAJA tidak diwajibkan lagi — staff/admin boleh input
+			// sebagian jam saja (misal cuma Break Out/Break In, atau cuma Out Time).
 			$rules = [
 				'attendance_date_m' => [
 					'rules'  => 'required',
 					'errors' => [
 						'required' => lang('Success.xin_attendance_date_field_error')
-					]
-				],
-				'clock_in_m' => [
-					'rules'  => 'required',
-					'errors' => [
-						'required' => lang('Success.xin_clock_in_field_error')
 					]
 				],
 			];
@@ -1214,7 +1210,6 @@ class Timesheet extends BaseController
 				$ruleErrors = [
 					"employee_id" => $validation->getError('employee_id'),
 					"attendance_date_m" => $validation->getError('attendance_date_m'),
-					"clock_in_m" => $validation->getError('clock_in_m'),
 					"keterangan" => $validation->getError('keterangan'),
 				];
 				foreach ($ruleErrors as $err) {
@@ -1240,16 +1235,22 @@ class Timesheet extends BaseController
 					$employee_id = $this->request->getPost('employee_id', FILTER_SANITIZE_STRING);
 					$status = 1; // approved langsung oleh admin
 				}
-				$clock_in2 = $attendance_date . ' ' . $clock_in . ':00';
-				if(!empty($clock_out)) {
+				// clock_in_m opsional — kalau kosong, clock_in2 dikosongkan juga (bukan "YYYY-MM-DD :00").
+				$clock_in2 = !empty($clock_in) ? $attendance_date . ' ' . $clock_in . ':00' : '';
+				if (!empty($clock_out)) {
 					$clock_out2 = $attendance_date . ' ' . $clock_out . ':00';
-	
-					$total_work_cin = date_create($clock_in2);
-					$total_work_cout = date_create($clock_out2);
-					$interval_cin = date_diff($total_work_cin, $total_work_cout);
-					$hours_in   = $interval_cin->format('%h');
-					$minutes_in = $interval_cin->format('%i');
-					$total_work = $hours_in . ":" . $minutes_in;
+
+					if (!empty($clock_in2)) {
+						$total_work_cin = date_create($clock_in2);
+						$total_work_cout = date_create($clock_out2);
+						$interval_cin = date_diff($total_work_cin, $total_work_cout);
+						$hours_in   = $interval_cin->format('%h');
+						$minutes_in = $interval_cin->format('%i');
+						$total_work = $hours_in . ":" . $minutes_in;
+					} else {
+						// Tidak ada jam masuk — total jam kerja tidak bisa dihitung.
+						$total_work = '00:00';
+					}
 				} else {
 					$clock_out2 = '';
 					$total_work = '00:00';
@@ -1274,7 +1275,7 @@ class Timesheet extends BaseController
 				$day_key = strtolower(date('l', strtotime($attendance_date)));
 				
 				$late = '00:00';
-				if ($shift) {
+				if ($shift && !empty($clock_in2)) {
 					$in_time = $shift[$day_key . '_in_time'] ?? null;
 					if ($in_time && $in_time !== '00:00:00') {
 						$office_ts = strtotime($attendance_date . ' ' . $in_time);
@@ -1332,19 +1333,45 @@ class Timesheet extends BaseController
 					$data['approved_at'] = date('Y-m-d H:i:s');
 				}
 				$TimesheetModel = new TimesheetModel();
-				$result = $TimesheetModel->insert($data);
-				if ($result == TRUE && !empty($clock_out2) && $status == 1) {
+
+				// Kalau employee ini sudah pernah punya baris absensi (manual atau fingerprint)
+				// untuk tanggal yang sama, UPDATE baris itu dengan input TERBARU — bukan bikin
+				// baris duplikat. Kalau baris lama sudah di-ACC admin (status=1), $status di atas
+				// tetap dihitung ulang (0 lagi untuk staff, 1 untuk admin), jadi koreksi dari staff
+				// otomatis balik ke pending dan perlu di-ACC ulang oleh admin.
+				$existing = $TimesheetModel
+					->where('company_id', $company_id)
+					->where('employee_id', $employee_id)
+					->where('attendance_date', $attendance_date)
+					->orderBy('time_attendance_id', 'DESC')
+					->first();
+
+				$isUpdate = !empty($existing);
+				if ($isUpdate) {
+					if ($status == 0) {
+						// Balik ke pending — approval lama sudah tidak relevan lagi.
+						$data['approved_by'] = null;
+						$data['approved_at'] = null;
+					}
+					$result = $TimesheetModel->update($existing['time_attendance_id'], $data);
+				} else {
+					$result = $TimesheetModel->insert($data);
+				}
+
+				if ($result == TRUE && !empty($clock_out2) && !empty($clock_in2) && $status == 1) {
 					auto_check_overtime_from_attendance($employee_id, $attendance_date, $clock_in2, $clock_out2);
 				}
 				$Return['csrf_hash'] = csrf_hash();
 				if ($result == TRUE) {
 					if ($is_staff) {
-						$Return['result'] = 'Pengajuan absensi manual berhasil dikirim. Menunggu persetujuan (ACC) Super Admin.';
-						log_user_action('Submit Manual Attendance', 'ci_timesheet', null, 'Staff ID: ' . $employee_id . ' mengajukan absensi manual');
+						$Return['result'] = $isUpdate
+							? 'Pengajuan absensi manual berhasil diperbarui (menggantikan input sebelumnya). Menunggu persetujuan (ACC) Super Admin.'
+							: 'Pengajuan absensi manual berhasil dikirim. Menunggu persetujuan (ACC) Super Admin.';
+						log_user_action($isUpdate ? 'Update Manual Attendance' : 'Submit Manual Attendance', 'ci_timesheet', null, 'Staff ID: ' . $employee_id . ' ' . ($isUpdate ? 'memperbarui' : 'mengajukan') . ' absensi manual');
 					} else {
 						$Return['result'] = lang('Success.ci_attendance_added_msg');
 						// --- TRACKER ---
-						log_user_action('Add Manual Attendance', 'ci_timesheet', null, 'Menambahkan absensi manual untuk staff ID: ' . $employee_id);
+						log_user_action($isUpdate ? 'Update Manual Attendance' : 'Add Manual Attendance', 'ci_timesheet', null, ($isUpdate ? 'Memperbarui' : 'Menambahkan') . ' absensi manual untuk staff ID: ' . $employee_id);
 					}
 				} else {
 					$Return['error'] = lang('Main.xin_error_msg') . ' Error';
