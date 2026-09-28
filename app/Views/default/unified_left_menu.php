@@ -757,7 +757,7 @@ if ($is_company) {
     <li class="pc-item <?php if (isset($path_url) && in_array($path_url, ['hutang', 'piutang'])) echo 'active'; ?>">
       <a href="<?= site_url('erp/hutang'); ?>" class="pc-link">
         <span class="pc-micon"><i data-feather="credit-card" style="color:#EF5350;"></i></span>
-        <span class="pc-mtext"><?= lang('Dashboard.left_hutang'); ?></span>
+        <span class="pc-mtext" style="white-space: nowrap;"><?= lang('Dashboard.left_hutang'); ?></span>
       </a>
     </li>
   <?php } ?>
@@ -782,32 +782,13 @@ if ($is_company) {
     </li>
   <?php } ?>
 
-  <!-- Laptop Rental Invoice -->
+  <!-- Laptop Rental Invoice (digabung jadi 1 menu, isinya 2 tab Paid/Unpaid) -->
   <?php if ($is_company || $has_access('rental_invoice_paid') || $has_access('rental_invoice_unpaid')): ?>
-    <li class="pc-item pc-hasmenu <?php if (isset($path_url) && in_array($path_url, ['paid_orders', 'unpaid_orders'])) echo 'pc-trigger active'; ?>">
-      <a href="#" class="pc-link sidenav-toggle">
+    <li class="pc-item <?php if (isset($path_url) && $path_url === 'invoice_orders') echo 'active'; ?>">
+      <a class="pc-link" href="<?= site_url('erp/invoice-orders'); ?>">
         <span class="pc-micon"><i data-feather="file-text" style="color:#78909C"></i></span>
         <span class="pc-mtext"><?= lang('Dashboard.left_invoice_menu'); ?></span>
-        <span class="pc-arrow"><i data-feather="chevron-right"></i></span>
       </a>
-      <ul class="pc-submenu">
-        <?php if ($is_company || $has_access('rental_invoice_paid')): ?>
-          <li class="pc-item <?php if (isset($path_url) && $path_url === 'paid_orders') echo 'active'; ?>">
-            <a class="pc-link" href="<?= site_url('erp/paid-orders'); ?>">
-              <span class="pc-micon"><i data-feather="check-circle" style="color:#66BB6A"></i></span>
-              <span class="pc-mtext"><?= lang('Dashboard.left_invoice_paid'); ?></span>
-            </a>
-          </li>
-        <?php endif; ?>
-        <?php if ($is_company || $has_access('rental_invoice_unpaid')): ?>
-          <li class="pc-item <?php if (isset($path_url) && $path_url === 'unpaid_orders') echo 'active'; ?>">
-            <a class="pc-link" href="<?= site_url('erp/unpaid-orders'); ?>">
-              <span class="pc-micon"><i data-feather="x-circle" style="color:#EF5350"></i></span>
-              <span class="pc-mtext"><?= lang('Dashboard.left_invoice_unpaid'); ?></span>
-            </a>
-          </li>
-        <?php endif; ?>
-      </ul>
     </li>
   <?php endif; ?>
 

@@ -92,6 +92,49 @@ class Orders extends BaseController
         return view('erp/layout/layout_main', $data);
     }
 
+    // [BARU] Invoice gabungan (Paid + Unpaid dalam 1 halaman, 2 tab)
+    public function invoice_orders()
+    {
+        $usession = $this->_session();
+        [$user_info, $xin_system, $company_id] = $this->_baseData($usession);
+
+        $InvoicesModelPaid = new \App\Models\InvoicesModel();
+        $qPaid = $InvoicesModelPaid->where('rental_id >', 0)->where('status', 1);
+        if ($user_info['user_type'] == 'staff') {
+            $qPaid->where('company_id', $user_info['company_id']);
+        } elseif ($user_info['user_type'] == 'customer') {
+            $qPaid->where('client_id', $usession['sup_user_id']);
+        } elseif ($user_info['user_type'] == 'company') {
+            $qPaid->where('company_id', $usession['sup_user_id']);
+        }
+        $invoices_paid = $qPaid->orderBy('invoice_id', 'DESC')->findAll();
+
+        $InvoicesModelUnpaid = new \App\Models\InvoicesModel();
+        $qUnpaid = $InvoicesModelUnpaid->where('rental_id >', 0)->where('status', 0);
+        if ($user_info['user_type'] == 'staff') {
+            $qUnpaid->where('company_id', $user_info['company_id']);
+        } elseif ($user_info['user_type'] == 'customer') {
+            $qUnpaid->where('client_id', $usession['sup_user_id']);
+        } elseif ($user_info['user_type'] == 'company') {
+            $qUnpaid->where('company_id', $usession['sup_user_id']);
+        }
+        $invoices_unpaid = $qUnpaid->orderBy('invoice_id', 'DESC')->findAll();
+
+        $data = [
+            'title'      => 'Invoice',
+            'path_url'   => 'invoice_orders',
+            'user_info'  => $user_info,
+            'xin_system' => $xin_system,
+            'subview'    => view('erp/rent_plan/invoice_combined', [
+                'user_info'       => $user_info,
+                'xin_system'      => $xin_system,
+                'invoices_paid'   => $invoices_paid,
+                'invoices_unpaid' => $invoices_unpaid,
+            ]),
+        ];
+        return view('erp/layout/layout_main', $data);
+    }
+
     public function stock_orders()
     {
         $usession = $this->_session();
