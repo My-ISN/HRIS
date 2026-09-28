@@ -319,7 +319,7 @@ foreach ($income_categories as $idx => $cat) {
     $dtProg   = (int) ($dt['task_progress'] ?? 0);
     $isDone   = ($dtProg >= 100) || ((string) $dt['task_status'] === '2');
     $dtColor  = $dtProg <= 20 ? '#ef4444' : ($dtProg <= 50 ? '#f59e0b' : ($dtProg <= 75 ? '#0ea5e9' : '#10b981'));
-    $dtEntry  = ['task_id' => $dt['task_id'], 'task_name' => $dt['task_name'], 'progress' => $dtProg, 'color' => $dtColor];
+    $dtEntry  = ['task_id' => $dt['task_id'], 'task_name' => $dt['task_name'], 'progress' => $dtProg, 'color' => $dtColor, 'done' => $isDone];
 
     if ($dtdid && isset($dash_dept_stats[$dtdid])) {
       $dash_dept_stats[$dtdid]['total']++;
@@ -373,13 +373,14 @@ foreach ($income_categories as $idx => $cat) {
               <div class="progress-bar" style="width:<?= $dash_pct ?>%;background:<?= $dash_color ?>;border-radius:99px;"></div>
             </div>
 
-            <?php if (!empty($ds['tasks'])): ?>
+            <?php $dash_undone_tasks = array_values(array_filter($ds['tasks'], fn($t) => !$t['done'])); ?>
+            <?php if (!empty($dash_undone_tasks)): ?>
             <button type="button" class="btn btn-sm p-0 mt-2 dash-detail-toggle" data-toggle="collapse" data-target="#detail-<?= $dash_tabid ?>" aria-expanded="false" style="font-size:11.5px;font-weight:600;color:#4680ff;background:none;border:none;">
-              <i class="feather icon-chevron-down"></i> Lihat Detail Task (<?= count($ds['tasks']) ?>)
+              <i class="feather icon-chevron-down"></i> Lihat Detail Task (<?= count($dash_undone_tasks) ?>)
             </button>
             <div class="collapse mt-2" id="detail-<?= $dash_tabid ?>">
               <div class="dash-task-list" data-pagesize="5" data-page="1">
-                <?php foreach ($ds['tasks'] as $dt): ?>
+                <?php foreach ($dash_undone_tasks as $dt): ?>
                 <a href="<?= site_url('erp/task-detail/' . uencode($dt['task_id'])) ?>" class="dash-task-item d-block text-decoration-none" style="padding:7px 8px;border-bottom:1px solid #f1f5f9;">
                   <div class="d-flex justify-content-between align-items-center" style="gap:8px;">
                     <span style="font-size:12.5px;color:#334155;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;"><?= esc($dt['task_name']) ?></span>
