@@ -721,6 +721,15 @@ class Users extends BaseController {
 			$id = udecode($this->request->getPost('_token',FILTER_SANITIZE_STRING));
 			$Return['csrf_hash'] = csrf_hash();
 			$UsersModel = new UsersModel();
+
+			// 🔒 PROTEKSI: Jangan hapus akun super_user atau company (mis. isn1234)
+			$targetUser = $UsersModel->where('user_id', $id)->first();
+			if ($targetUser && in_array($targetUser['user_type'], ['super_user', 'company'])) {
+				$Return['error'] = 'Akun Super Admin / Company tidak dapat dihapus melalui menu ini.';
+				$this->output($Return);
+				return;
+			}
+
 			$result = $UsersModel->where('user_id', $id)->delete($id);
 			if ($result == TRUE) {
 				$Return['result'] = lang('Users.xin_success_delete_user');
