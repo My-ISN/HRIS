@@ -120,6 +120,36 @@ class Orders extends BaseController
         }
         $invoices_unpaid = $qUnpaid->orderBy('invoice_id', 'DESC')->findAll();
 
+        // [BARU] Ambil tipe penyewa (Pribadi / Perusahaan) dari rental terkait, buat filter
+        $RentalModel = new \App\Models\RentalModel();
+        $rental_ids = array_values(array_unique(array_filter(array_merge(
+            array_column($invoices_paid, 'rental_id'),
+            array_column($invoices_unpaid, 'rental_id')
+        ))));
+        $rentals_map = [];
+        if (!empty($rental_ids)) {
+            $rental_rows = $RentalModel
+                ->select('rental_id, jenis_sewa, nama_pribadi, nama_perusahaan')
+                ->whereIn('rental_id', $rental_ids)
+                ->findAll();
+            foreach ($rental_rows as $rr) {
+                $rentals_map[$rr['rental_id']] = $rr;
+            }
+        }
+        $attachRentalType = function (array &$invoices) use ($rentals_map) {
+            foreach ($invoices as &$inv) {
+                $rr = $rentals_map[$inv['rental_id']] ?? null;
+                $jenis = $rr['jenis_sewa'] ?? null; // 'pribadi' | 'perusahaan' | null
+                $inv['jenis_sewa']  = $jenis;
+                $inv['renter_name'] = $rr
+                    ? ($jenis === 'perusahaan' ? ($rr['nama_perusahaan'] ?? '') : ($rr['nama_pribadi'] ?? ''))
+                    : '';
+            }
+            unset($inv);
+        };
+        $attachRentalType($invoices_paid);
+        $attachRentalType($invoices_unpaid);
+
         $data = [
             'title'      => 'Invoice',
             'path_url'   => 'invoice_orders',

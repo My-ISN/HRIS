@@ -30,27 +30,43 @@ $inv_tabs = [
         <div class="tab-content">
           <?php $inv_first = true; foreach ($inv_tabs as $ikey => $it): ?>
           <div class="tab-pane fade <?= $inv_first ? 'show active' : '' ?>" id="invtab-<?= $ikey ?>" role="tabpanel">
+            <div class="d-flex align-items-center mb-2" style="gap:8px;">
+              <label class="mb-0" style="font-size:12.5px;color:#64748b;font-weight:600;">Tipe Penyewa:</label>
+              <select class="form-control form-control-sm inv-filter-tipe" data-target-table="<?= $it['tbl_id'] ?>" style="width:auto;font-size:12.5px;">
+                <option value="">Semua</option>
+                <option value="Pribadi">Pribadi</option>
+                <option value="Perusahaan">Perusahaan</option>
+              </select>
+            </div>
             <div class="table-responsive">
               <table class="table table-striped table-bordered datatables-demo" id="<?= $it['tbl_id'] ?>">
                 <thead>
                   <tr>
-                    <th>Invoice #</th><th>Nama Customer</th><th>Tgl Invoice</th>
+                    <th>Invoice #</th><th>Nama Customer</th><th>Tipe</th><th>Tgl Invoice</th>
                     <th>Jatuh Tempo</th><th>Total</th><th>Status</th><th>Aksi</th>
                   </tr>
                 </thead>
                 <tbody>
                   <?php if (empty($it['invoices'])): ?>
-                  <tr><td colspan="7" class="text-center text-muted py-4">
+                  <tr><td colspan="8" class="text-center text-muted py-4">
                     <i class="fas fa-inbox fa-2x mb-2 d-block" style="opacity:.3"></i>Tidak ada data
                   </td></tr>
                   <?php endif; ?>
                   <?php foreach ($it['invoices'] as $inv):
-                    $client = !empty($inv['client_id']) ? $UsersModel->find($inv['client_id']) : null;
-                    $cname  = $client ? esc($client['first_name'].' '.$client['last_name']) : '-';
+                    $renter_name = trim($inv['renter_name'] ?? '');
+                    if ($renter_name === '') {
+                      $client      = !empty($inv['client_id']) ? $UsersModel->find($inv['client_id']) : null;
+                      $renter_name = $client ? esc($client['first_name'].' '.$client['last_name']) : '-';
+                    } else {
+                      $renter_name = esc($renter_name);
+                    }
+                    $tipe_penyewa = ($inv['jenis_sewa'] ?? null) === 'perusahaan' ? 'Perusahaan' : (($inv['jenis_sewa'] ?? null) === 'pribadi' ? 'Pribadi' : '-');
+                    $tipe_badge   = $tipe_penyewa === 'Perusahaan' ? 'badge-info' : ($tipe_penyewa === 'Pribadi' ? 'badge-secondary' : 'badge-light');
                   ?>
                   <tr>
                     <td><strong><?= esc($inv['invoice_number']) ?></strong></td>
-                    <td><?= $cname ?></td>
+                    <td><?= $renter_name ?></td>
+                    <td><span class="badge <?= $tipe_badge ?>"><?= $tipe_penyewa ?></span></td>
                     <td><?= !empty($inv['invoice_date'])     ? date('d M Y', strtotime($inv['invoice_date']))     : '-' ?></td>
                     <td><?= !empty($inv['invoice_due_date']) ? date('d M Y', strtotime($inv['invoice_due_date'])) : '-' ?></td>
                     <td><strong>Rp <?= number_format($inv['grand_total'] ?? 0, 0, ',', '.') ?></strong></td>
@@ -116,6 +132,15 @@ $(document).ready(function() {
       var dt = initInvoiceTable(tblId);
       dt.columns.adjust().draw(false);
     }
+  });
+
+  // Filter Tipe Penyewa (Pribadi / Perusahaan) — kolom index 2 ("Tipe")
+  var TIPE_COL_INDEX = 2;
+  $(document).on('change', '.inv-filter-tipe', function() {
+    var tblId = $(this).data('target-table');
+    var val   = $(this).val();
+    var dt    = initInvoiceTable(tblId);
+    dt.column(TIPE_COL_INDEX).search(val ? '^' + val + '$' : '', true, false).draw();
   });
 
   $(document).on('click', '.btn-del-invoice', function() {
