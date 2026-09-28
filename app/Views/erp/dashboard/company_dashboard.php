@@ -282,6 +282,199 @@ foreach ($income_categories as $idx => $cat) {
 
 <?= view('erp/dashboard/widget_unified_approval_hub') ?>
 
+<!-- ═══════════════════════════════════════════════════════ -->
+<!-- PROGRESS TASK PER DEPARTMENT (MINIMALIS, TAB PER DEPARTMENT) -->
+<!-- ═══════════════════════════════════════════════════════ -->
+<?php
+  $dashTasksModel = new \App\Models\TasksModel();
+  $dashDeptModel  = new \App\Models\DepartmentModel();
+  $dashProjModel  = new \App\Models\ProjectssModel();
+
+  $dash_departments = $dashDeptModel->where('company_id', $company_id)->orderBy('department_id', 'ASC')->findAll();
+
+  // Semua task company ini
+  $dash_all_tasks = $dashTasksModel->where('company_id', $company_id)->findAll();
+
+  // Map project_id -> department_id
+  $dash_all_projects = $dashProjModel->where('company_id', $company_id)->findAll();
+  $dash_proj_dept_map = [];
+  foreach ($dash_all_projects as $dp) {
+    $dash_proj_dept_map[$dp['project_id']] = $dp['department_id'];
+  }
+
+  // Hitung total & selesai per department + simpan daftar task-nya (buat detail hide/show)
+  $dash_dept_stats = [];
+  foreach ($dash_departments as $dd) {
+    $dash_dept_stats[$dd['department_id']] = [
+      'name'  => $dd['department_name'],
+      'total' => 0,
+      'done'  => 0,
+      'tasks' => [],
+    ];
+  }
+  $dash_no_dept_stats = ['name' => 'Tanpa Department', 'total' => 0, 'done' => 0, 'tasks' => []];
+
+  foreach ($dash_all_tasks as $dt) {
+    $dtdid    = $dash_proj_dept_map[$dt['project_id']] ?? 0;
+    $dtProg   = (int) ($dt['task_progress'] ?? 0);
+    $isDone   = ($dtProg >= 100) || ((string) $dt['task_status'] === '2');
+    $dtColor  = $dtProg <= 20 ? '#ef4444' : ($dtProg <= 50 ? '#f59e0b' : ($dtProg <= 75 ? '#0ea5e9' : '#10b981'));
+    $dtEntry  = ['task_id' => $dt['task_id'], 'task_name' => $dt['task_name'], 'progress' => $dtProg, 'color' => $dtColor];
+
+    if ($dtdid && isset($dash_dept_stats[$dtdid])) {
+      $dash_dept_stats[$dtdid]['total']++;
+      $dash_dept_stats[$dtdid]['tasks'][] = $dtEntry;
+      if ($isDone) $dash_dept_stats[$dtdid]['done']++;
+    } else {
+      $dash_no_dept_stats['total']++;
+      $dash_no_dept_stats['tasks'][] = $dtEntry;
+      if ($isDone) $dash_no_dept_stats['done']++;
+    }
+  }
+  // Buang department yang nggak punya task sama sekali
+  $dash_dept_stats = array_filter($dash_dept_stats, fn($s) => $s['total'] > 0);
+  if ($dash_no_dept_stats['total'] > 0) {
+    $dash_dept_stats['no_dept'] = $dash_no_dept_stats;
+  }
+?>
+<?php if (!empty($dash_dept_stats)): ?>
+<div class="row mb-3">
+  <div class="col-12">
+    <div class="card border-0 shadow-sm" style="border-radius:12px;">
+      <div class="card-body p-3">
+        <div style="font-size:11px;font-weight:700;color:#64748b;letter-spacing:1px;margin-bottom:10px;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px;">
+          <span>📋 PROGRESS TASK PER DEPARTMENT</span>
+          <a href="<?= site_url('erp/tasks-grid') ?>" style="font-size:11px;font-weight:600;color:#4680ff;">Lihat Semua Task <i class="feather icon-arrow-right"></i></a>
+        </div>
+        <ul class="nav nav-pills mb-3" id="dashDeptTaskTabs" role="tablist" style="gap:6px;flex-wrap:wrap;">
+          <?php $dash_first = true; foreach ($dash_dept_stats as $dkey => $ds):
+            $dash_pct   = $ds['total'] > 0 ? round(($ds['done'] / $ds['total']) * 100) : 0;
+            $dash_tabid = 'dash-dept-' . preg_replace('/[^a-zA-Z0-9]/', '', (string) $dkey);
+          ?>
+          <li class="nav-item">
+            <a class="nav-link <?= $dash_first ? 'active' : '' ?>" style="border-radius:20px;padding:5px 14px;font-size:12.5px;font-weight:600;" data-toggle="pill" href="#<?= $dash_tabid ?>" role="tab">
+              <?= esc($ds['name']) ?> <span style="opacity:.7;">(<?= $dash_pct ?>%)</span>
+            </a>
+          </li>
+          <?php $dash_first = false; endforeach; ?>
+        </ul>
+        <div class="tab-content">
+          <?php $dash_first = true; foreach ($dash_dept_stats as $dkey => $ds):
+            $dash_pct   = $ds['total'] > 0 ? round(($ds['done'] / $ds['total']) * 100) : 0;
+            $dash_color = $dash_pct >= 80 ? '#10b981' : ($dash_pct >= 40 ? '#f59e0b' : '#ef4444');
+            $dash_tabid = 'dash-dept-' . preg_replace('/[^a-zA-Z0-9]/', '', (string) $dkey);
+          ?>
+          <div class="tab-pane fade <?= $dash_first ? 'show active' : '' ?>" id="<?= $dash_tabid ?>" role="tabpanel">
+            <div class="d-flex justify-content-between align-items-baseline mb-1">
+              <span style="font-size:13px;color:#334155;font-weight:600;"><?= $ds['done'] ?> / <?= $ds['total'] ?> task selesai</span>
+              <span style="font-size:16px;font-weight:800;color:<?= $dash_color ?>;"><?= $dash_pct ?>%</span>
+            </div>
+            <div class="progress" style="height:8px;border-radius:99px;background:#e2e8f0;">
+              <div class="progress-bar" style="width:<?= $dash_pct ?>%;background:<?= $dash_color ?>;border-radius:99px;"></div>
+            </div>
+
+            <?php if (!empty($ds['tasks'])): ?>
+            <button type="button" class="btn btn-sm p-0 mt-2 dash-detail-toggle" data-toggle="collapse" data-target="#detail-<?= $dash_tabid ?>" aria-expanded="false" style="font-size:11.5px;font-weight:600;color:#4680ff;background:none;border:none;">
+              <i class="feather icon-chevron-down"></i> Lihat Detail Task (<?= count($ds['tasks']) ?>)
+            </button>
+            <div class="collapse mt-2" id="detail-<?= $dash_tabid ?>">
+              <div class="dash-task-list" data-pagesize="5" data-page="1">
+                <?php foreach ($ds['tasks'] as $dt): ?>
+                <a href="<?= site_url('erp/task-detail/' . uencode($dt['task_id'])) ?>" class="dash-task-item d-block text-decoration-none" style="padding:7px 8px;border-bottom:1px solid #f1f5f9;">
+                  <div class="d-flex justify-content-between align-items-center" style="gap:8px;">
+                    <span style="font-size:12.5px;color:#334155;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;"><?= esc($dt['task_name']) ?></span>
+                    <span style="font-size:11px;font-weight:700;color:<?= $dt['color'] ?>;white-space:nowrap;"><?= $dt['progress'] ?>%</span>
+                  </div>
+                  <div class="progress" style="height:5px;border-radius:99px;background:#e2e8f0;margin-top:3px;">
+                    <div class="progress-bar" style="width:<?= $dt['progress'] ?>%;background:<?= $dt['color'] ?>;border-radius:99px;"></div>
+                  </div>
+                </a>
+                <?php endforeach; ?>
+              </div>
+              <div class="dash-task-pagination d-flex justify-content-between align-items-center mt-2" style="font-size:11.5px;">
+                <button type="button" class="btn btn-sm btn-light-primary dash-page-prev" style="padding:2px 10px;font-size:11.5px;">&laquo; Prev</button>
+                <span class="dash-page-info text-muted"></span>
+                <button type="button" class="btn btn-sm btn-light-primary dash-page-next" style="padding:2px 10px;font-size:11.5px;">Next &raquo;</button>
+              </div>
+            </div>
+            <?php endif; ?>
+          </div>
+          <?php $dash_first = false; endforeach; ?>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+<script>
+(function () {
+  function paginateList(container) {
+    var pageSize = parseInt(container.getAttribute('data-pagesize'), 10) || 5;
+    var page     = parseInt(container.getAttribute('data-page'), 10) || 1;
+    var items    = container.querySelectorAll('.dash-task-item');
+    var total    = items.length;
+    var pages    = Math.max(1, Math.ceil(total / pageSize));
+    if (page > pages) { page = pages; container.setAttribute('data-page', page); }
+
+    items.forEach(function (item, idx) {
+      var start = (page - 1) * pageSize;
+      var end   = start + pageSize;
+      item.style.display = (idx >= start && idx < end) ? '' : 'none';
+    });
+
+    var wrap = container.closest('.collapse');
+    if (!wrap) return;
+    var pag = wrap.querySelector('.dash-task-pagination');
+    if (!pag) return;
+    var info = pag.querySelector('.dash-page-info');
+    var prev = pag.querySelector('.dash-page-prev');
+    var next = pag.querySelector('.dash-page-next');
+    if (info) info.textContent = 'Halaman ' + page + ' / ' + pages + ' (' + total + ' task)';
+    if (prev) prev.disabled = (page <= 1);
+    if (next) next.disabled = (page >= pages);
+    if (pag.style) pag.style.display = pages <= 1 ? 'none' : '';
+  }
+
+  function initDashTaskLists(scope) {
+    (scope || document).querySelectorAll('.dash-task-list').forEach(paginateList);
+  }
+
+  document.addEventListener('DOMContentLoaded', function () {
+    initDashTaskLists(document);
+
+    document.querySelectorAll('.dash-task-pagination').forEach(function (pag) {
+      var collapseEl = pag.closest('.collapse');
+      var list = collapseEl ? collapseEl.querySelector('.dash-task-list') : null;
+      if (!list) return;
+
+      var prev = pag.querySelector('.dash-page-prev');
+      var next = pag.querySelector('.dash-page-next');
+      if (prev) prev.addEventListener('click', function () {
+        var page = (parseInt(list.getAttribute('data-page'), 10) || 1) - 1;
+        list.setAttribute('data-page', Math.max(1, page));
+        paginateList(list);
+      });
+      if (next) next.addEventListener('click', function () {
+        var page = (parseInt(list.getAttribute('data-page'), 10) || 1) + 1;
+        list.setAttribute('data-page', page);
+        paginateList(list);
+      });
+    });
+
+    // re-run once a detail section is actually expanded, in case it rendered while hidden
+    document.querySelectorAll('.dash-detail-toggle').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        var icon = btn.querySelector('i');
+        setTimeout(function () {
+          if (icon) icon.className = btn.getAttribute('aria-expanded') === 'true' ? 'feather icon-chevron-up' : 'feather icon-chevron-down';
+          initDashTaskLists(document);
+        }, 50);
+      });
+    });
+  });
+})();
+</script>
+<?php endif; ?>
+
 <div class="row mb-1">
   <!-- Net Profit (Monthly) -->
   <div class="col-xl-3 col-lg-3 col-md-6 col-sm-6 col-12 mb-3">
