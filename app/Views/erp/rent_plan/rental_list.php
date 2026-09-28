@@ -401,11 +401,13 @@ $jaminan = $ConstantsModel
   ->findAll();
 
 if (!function_exists('renderPinnedBadge')) {
-    function renderPinnedBadge($created_at) {
+    // $isExtend: true jika rental ini hasil PERPANJANGAN (bukan client baru) — badge disembunyikan.
+    function renderPinnedBadge($created_at, $isExtend = false) {
+        if ($isExtend) return '';
         $sixHoursAgo = date('Y-m-d H:i:s', strtotime('-6 hours'));
         if (!empty($created_at) && $created_at >= $sixHoursAgo) {
             $timeFormatted = date('H:i', strtotime($created_at));
-            return '<span class="badge badge-danger ml-1" style="font-size:9px; border-radius:4px; font-weight:700; padding:2px 5px; background:linear-gradient(135deg, #ef4444, #f97316); color:#fff; vertical-align:middle; box-shadow:0 1px 4px rgba(239,68,68,0.25);" title="Dibuat dalam 6 jam terakhir (' . $timeFormatted . ')"><i class="fas fa-thumbtack mr-1"></i>Pinned</span>';
+            return '<span class="badge badge-danger ml-1" style="font-size:8px; border-radius:50%; font-weight:700; width:15px; height:15px; min-width:15px; padding:0; display:inline-flex; align-items:center; justify-content:center; background:linear-gradient(135deg, #ef4444, #f97316); color:#fff; vertical-align:middle; box-shadow:0 1px 4px rgba(239,68,68,0.25);" title="Client Baru — dibuat ' . $timeFormatted . '"><i class="fas fa-thumbtack" style="font-size:7px;"></i></span>';
         }
         return '';
     }
@@ -415,10 +417,12 @@ if (!function_exists('renderGroupPinnedBadge')) {
     function renderGroupPinnedBadge($group) {
         $sixHoursAgo = date('Y-m-d H:i:s', strtotime('-6 hours'));
         foreach ($group as $it) {
+            // Lewati unit hasil perpanjangan — bukan client baru, jangan ditandai Pinned.
+            if (!empty($it['rental']['is_extend'])) continue;
             $cAt = $it['rental']['created_at'] ?? '';
             if (!empty($cAt) && $cAt >= $sixHoursAgo) {
                 $timeFormatted = date('H:i', strtotime($cAt));
-                return '<span class="badge badge-danger ml-1" style="font-size:9px; border-radius:4px; font-weight:700; padding:2px 5px; background:linear-gradient(135deg, #ef4444, #f97316); color:#fff; vertical-align:middle; box-shadow:0 1px 4px rgba(239,68,68,0.25);" title="Dibuat dalam 6 jam terakhir (' . $timeFormatted . ')"><i class="fas fa-thumbtack mr-1"></i>Pinned</span>';
+                return '<span class="badge badge-danger ml-1" style="font-size:8px; border-radius:50%; font-weight:700; width:15px; height:15px; min-width:15px; padding:0; display:inline-flex; align-items:center; justify-content:center; background:linear-gradient(135deg, #ef4444, #f97316); color:#fff; vertical-align:middle; box-shadow:0 1px 4px rgba(239,68,68,0.25);" title="Client Baru — dibuat ' . $timeFormatted . '"><i class="fas fa-thumbtack" style="font-size:7px;"></i></span>';
             }
         }
         return '';
@@ -1820,7 +1824,7 @@ $statCardCol = ($_canIncome && $_canLaptop) ? 'col-xl-3 col-md-6' : 'col-xl-6 co
                   </div>
                   <!-- Info -->
                   <div style="min-width:0;flex:1;">
-                    <div style="font-weight:700;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:170px;"><?= $client_name ?><?= renderPinnedBadge($r['created_at'] ?? '') ?></div>
+                    <div style="font-weight:700;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:170px;"><?= $client_name ?><?= renderPinnedBadge($r['created_at'] ?? '', !empty($r['is_extend'])) ?></div>
                     <div class="d-flex flex-wrap mt-1" style="gap:4px;align-items:center;">
                       <!-- Jenis sewa pill -->
                       <span style="background:<?= $jenisBg ?>;color:<?= $jenisColor ?>;font-size:9px;padding:1px 7px;border-radius:99px;font-weight:600;letter-spacing:.3px;">
@@ -1996,7 +2000,7 @@ $statCardCol = ($_canIncome && $_canLaptop) ? 'col-xl-3 col-md-6' : 'col-xl-6 co
                     <?php endif; ?>
                   </div>
                   <div style="min-width:0;flex:1;">
-                    <div style="font-weight:700;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:170px; display:inline-flex; align-items:center;">
+                    <div style="font-weight:700;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:190px; display:inline-flex; align-items:center;">
                       <?= $client_key ?>
                       <span class="badge badge-primary ml-1" style="font-size:9px;">Grup</span>
                       <?= renderGroupPinnedBadge($group) ?>
@@ -2354,7 +2358,7 @@ $statCardCol = ($_canIncome && $_canLaptop) ? 'col-xl-3 col-md-6' : 'col-xl-6 co
                     <?php endif; ?>
                   </div>
                   <div>
-                    <div style="font-weight:600;font-size:13px;max-width:160px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;"><?= $cname ?><?= renderPinnedBadge($r['created_at'] ?? '') ?></div>
+                    <div style="font-weight:600;font-size:13px;max-width:160px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;"><?= $cname ?><?= renderPinnedBadge($r['created_at'] ?? '', !empty($r['is_extend'])) ?></div>
                     <div class="d-flex flex-wrap mt-1" style="gap:3px;">
                       <span style="font-size:10px;color:#94a3b8;"><?= $jenis_x === 'perusahaan' ? '🏢 Perusahaan' : '👤 Pribadi' ?></span>
                       <?php if ($denda_x === 'yes'): ?><span style="font-size:10px;color:#ef4444;">⚠ Denda</span><?php endif; ?>
@@ -2486,7 +2490,7 @@ $statCardCol = ($_canIncome && $_canLaptop) ? 'col-xl-3 col-md-6' : 'col-xl-6 co
                     <?php endif; ?>
                   </div>
                   <div>
-                    <div style="font-weight:700;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:160px; display:inline-flex; align-items:center;">
+                    <div style="font-weight:700;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:180px; display:inline-flex; align-items:center;">
                       <?= $client_key ?>
                       <span class="badge badge-primary ml-1" style="font-size:9px;">Grup</span>
                       <?= renderGroupPinnedBadge($group) ?>
@@ -2831,7 +2835,7 @@ $statCardCol = ($_canIncome && $_canLaptop) ? 'col-xl-3 col-md-6' : 'col-xl-6 co
                     <?php endif; ?>
                   </div>
                   <div style="min-width:0;">
-                    <div style="font-weight:600;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;"><?= $client_name ?><?= renderPinnedBadge($r['created_at'] ?? '') ?></div>
+                    <div style="font-weight:600;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;"><?= $client_name ?><?= renderPinnedBadge($r['created_at'] ?? '', !empty($r['is_extend'])) ?></div>
                     <div class="d-flex flex-wrap mt-1" style="gap:3px;">
                       <?php if ($denda === 'yes'): ?><span style="background:#fef2f2;color:#ef4444;font-size:10px;padding:1px 6px;border-radius:99px;font-weight:600;">⚠ Denda</span><?php endif; ?>
                       <?php if ($rak > 0): ?><span style="background:#e0f2fe;color:#0369a1;font-size:10px;padding:1px 6px;border-radius:99px;font-weight:600;">Rak <?= $rak ?></span><?php endif; ?>
@@ -2967,7 +2971,7 @@ $statCardCol = ($_canIncome && $_canLaptop) ? 'col-xl-3 col-md-6' : 'col-xl-6 co
                     <?php endif; ?>
                   </div>
                   <div style="min-width:0;flex:1;">
-                    <div style="font-weight:700;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:160px; display:inline-flex; align-items:center;">
+                    <div style="font-weight:700;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:180px; display:inline-flex; align-items:center;">
                       <?= $client_key ?>
                       <span class="badge badge-primary ml-1" style="font-size:9px;">Grup</span>
                       <?= renderGroupPinnedBadge($group) ?>
@@ -3328,7 +3332,7 @@ $statCardCol = ($_canIncome && $_canLaptop) ? 'col-xl-3 col-md-6' : 'col-xl-6 co
                     <?php endif; ?>
                   </div>
                   <div style="min-width:0;">
-                    <div style="font-weight:600;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:160px;"><?= $client_name ?><?= renderPinnedBadge($r['created_at'] ?? '') ?></div>
+                    <div style="font-weight:600;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:160px;"><?= $client_name ?><?= renderPinnedBadge($r['created_at'] ?? '', !empty($r['is_extend'])) ?></div>
                     <div class="d-flex flex-wrap mt-1" style="gap:3px;">
                       <?php if ($denda === 'yes'): ?><span style="background:#fef2f2;color:#ef4444;font-size:10px;padding:1px 6px;border-radius:99px;font-weight:600;">⚠ Denda</span><?php endif; ?>
                       <?php if ($rak > 0): ?><span style="background:#e0f2fe;color:#0369a1;font-size:10px;padding:1px 6px;border-radius:99px;font-weight:600;">Rak <?= $rak ?></span><?php endif; ?>
@@ -3476,7 +3480,7 @@ $statCardCol = ($_canIncome && $_canLaptop) ? 'col-xl-3 col-md-6' : 'col-xl-6 co
                     <?php endif; ?>
                   </div>
                   <div style="min-width:0;flex:1;">
-                    <div style="font-weight:700;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:160px; display:inline-flex; align-items:center;">
+                    <div style="font-weight:700;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:180px; display:inline-flex; align-items:center;">
                       <?= $client_key ?>
                       <span class="badge badge-primary ml-1" style="font-size:9px;">Grup</span>
                       <?= renderGroupPinnedBadge($group) ?>
@@ -4227,7 +4231,9 @@ $statCardCol = ($_canIncome && $_canLaptop) ? 'col-xl-3 col-md-6' : 'col-xl-6 co
         autoWidth: false,
         language: { url: '<?= base_url() ?>/assets/json/en.json' },
         order: [],
-        dom: '<"dt-controls-top"<"dt-left"Bl>f>rt<"dt-controls-bottom"ip>',
+        // "f" (native DataTables Search box) sengaja dihilangkan dari dom —
+        // sudah ada pencarian global "Cari Client" di atas tab, jadi tidak perlu 2 kotak search.
+        dom: '<"dt-controls-top"<"dt-left"Bl>>rt<"dt-controls-bottom"ip>',
         pageLength: 25,
         lengthMenu: [[10,25,50,100,-1],['10','25','50','100','Semua']],
         buttons: [

@@ -686,6 +686,11 @@ $routes->get('erp/kpa-details/(:segment)', 'Talent::appraisal_details', ['namesp
 $routes->get('erp/track-goals', 'Trackgoals::index', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
 $routes->get('erp/goal-details/(:segment)', 'Trackgoals::goal_details', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
 $routes->get('erp/goals-calendar/', 'Trackgoals::goals_calendar', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->get('erp/my-kpi', 'Trackgoals::my_kpi', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->get('erp/team-kpi', 'Trackgoals::team_kpi', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->get('erp/pms-dashboard', 'PmsDashboard::index', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->get('erp/performance-weight', 'PerformanceWeightSettings::index', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->post('erp/performance-weight/store', 'PerformanceWeightSettings::store', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
 // visitors
 $routes->get('erp/receivable-list/', 'Receivable::index', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
 $routes->get('erp/receivable', 'Receivable::index', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
@@ -1023,6 +1028,7 @@ $routes->get('erp/create-order/', 'Orders::create_order', ['namespace' => 'App\C
 $routes->get('erp/stock-orders/', 'Orders::stock_orders', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
 $routes->get('erp/paid-orders/', 'Orders::paid_orders', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
 $routes->get('erp/unpaid-orders/', 'Orders::unpaid_orders', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->get('erp/invoice-orders/', 'Orders::invoice_orders', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
 $routes->post('erp/delete_invoice', 'Orders::delete_invoice', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
 $routes->get('erp/packed-orders/', 'Orders::packed_orders', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
 $routes->get('erp/delivered-orders/', 'Orders::delivered_orders', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);

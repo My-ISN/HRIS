@@ -90,7 +90,7 @@ $default_date   = $request->getGet('date') ?: date('Y-m-d');
         <div class="col-md-6">
           <div class="form-group">
             <label for="clock_in">
-              <?= lang('Employees.xin_shift_in_time');?> <span class="text-danger">*</span>
+              <?= lang('Employees.xin_shift_in_time');?>
             </label>
             <div class="input-group">
               <input class="form-control timepicker_m" placeholder="<?= lang('Employees.xin_shift_in_time');?>" name="clock_in_m" type="text">
