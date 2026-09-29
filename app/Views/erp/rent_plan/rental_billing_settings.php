@@ -48,7 +48,7 @@ $rp = fn($n) => 'Rp ' . number_format((float) $n, 0, ',', '.');
             Contoh: terbit tanggal <strong>1</strong> dan jatuh tempo tanggal <strong>15</strong> berarti invoice masuk tanggal 1
             dan harus dibayar paling lambat tanggal 15 bulan yang sama. Bila tanggal jatuh tempo lebih kecil dari tanggal terbit,
             dipakai tanggal itu di bulan berikutnya. Bila suatu bulan tidak punya tanggal tersebut (mis. 31 di Februari),
-            dipakai hari terakhir bulan itu. Tagihan bulan ke-1 tetap jatuh tempo di tanggal mulai sewa (dibayar di awal).
+            dipakai hari terakhir bulan itu. Tagihan jatuh tempo pada tanggal yang ditentukan (misal tanggal 15).
           </small>
 
           <div class="alert alert-light border mt-3 mb-0" style="font-size:12.5px;">

@@ -141,7 +141,7 @@ class RentalBillingModel extends Model
 
             if ($k === 1) {
                 $issue = $start->format('Y-m-d');
-                $due   = $start->format('Y-m-d');
+                $due   = \App\Libraries\RentalBillingConfig::dueDateForIssue($issue);
                 $amt   = $parts[0] + $firstExtra;
             } else {
                 // Terbit pada tanggal yang diatur di menu "Pengaturan Tagihan" (jam diatur di sana juga)
@@ -265,7 +265,7 @@ class RentalBillingModel extends Model
     }
 
     /**
-     * Hitung ulang tanggal terbit semua tagihan yang BELUM terbit (dipanggil saat pengaturan diubah).
+     * Hitung ulang tanggal terbit/jatuh tempo semua tagihan (dipanggil saat pengaturan diubah).
      * @return int jumlah tagihan yang tanggal terbitnya berubah
      */
     public function rescheduleScheduled(): int
@@ -277,6 +277,15 @@ class RentalBillingModel extends Model
             $due   = \App\Libraries\RentalBillingConfig::dueDateForIssue($issue);
             if ($issue !== $r['issue_date'] || $due !== $r['due_date']) {
                 $this->update((int) $r['billing_id'], ['issue_date' => $issue, 'due_date' => $due]);
+                $n++;
+            }
+        }
+        foreach ($this->where('status', 'issued')->findAll() as $r) {
+            $due = \App\Libraries\RentalBillingConfig::dueDateForIssue($r['issue_date']);
+            if ($due !== $r['due_date']) {
+                $this->update((int) $r['billing_id'], ['due_date' => $due]);
+                // Sinkronkan juga ke ci_invoices jika tagihan ini aktif
+                $this->db->table('ci_invoices')->where('rental_id', $r['rental_id'])->where('status', 0)->update(['invoice_due_date' => $due]);
                 $n++;
             }
         }

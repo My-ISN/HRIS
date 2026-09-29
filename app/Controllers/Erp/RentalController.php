@@ -2786,13 +2786,17 @@
             $biayaAdmin = get_rental_admin_fee($companyId);
             $invoiceGrandTotal = $totalRentalPrice + $biayaKirim + $accessoriesTotal + $biayaAdmin;
 
+            $invoiceDueDate = ($lamaBulan > 0)
+                ? \App\Libraries\RentalBillingConfig::dueDateForIssue($post['invoice_date'])
+                : date('Y-m-d', strtotime($post['invoice_date'] . ' + ' . ($post['invoice_due_date'] ?? 0) . ' days'));
+
             $InvoicesModel->insert([
                 'invoice_number'   => $post['order_number'],
                 'company_id'       => $companyId,
                 'client_id'        => $post['customer'],
                 'rental_id'        => $rentalId,
                 'invoice_date'     => $post['invoice_date'],
-                'invoice_due_date' => date('Y-m-d', strtotime($post['invoice_date'] . ' + ' . ($post['invoice_due_date'] ?? 0) . ' days')),
+                'invoice_due_date' => $invoiceDueDate,
                 'grand_total'      => $invoiceGrandTotal,
                 'sub_total_amount' => $totalRentalPrice + $accessoriesTotal,
                 'status'           => 'unpaid',

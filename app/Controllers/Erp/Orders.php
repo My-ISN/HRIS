@@ -120,13 +120,13 @@ class Orders extends BaseController
         }
         $invoices_unpaid = $qUnpaid->orderBy('invoice_id', 'DESC')->findAll();
 
-        // [BARU] Ambil tipe penyewa (Pribadi / Perusahaan) dari rental terkait, buat filter
         $RentalModel = new \App\Models\RentalModel();
         $rental_ids = array_values(array_unique(array_filter(array_merge(
             array_column($invoices_paid, 'rental_id'),
             array_column($invoices_unpaid, 'rental_id')
         ))));
         $rentals_map = [];
+        $billings_map = [];
         if (!empty($rental_ids)) {
             $rental_rows = $RentalModel
                 ->select('rental_id, jenis_sewa, nama_pribadi, nama_perusahaan')
@@ -135,15 +135,34 @@ class Orders extends BaseController
             foreach ($rental_rows as $rr) {
                 $rentals_map[$rr['rental_id']] = $rr;
             }
+
+            // Ambil due date tagihan bulanan aktif jika rental memiliki jadwal di ci_rental_billings
+            try {
+                $billingRows = (new \App\Models\RentalBillingModel())
+                    ->whereIn('rental_id', $rental_ids)
+                    ->where('status', 'issued')
+                    ->orderBy('period_no', 'ASC')
+                    ->findAll();
+                foreach ($billingRows as $br) {
+                    if (!isset($billings_map[$br['rental_id']])) {
+                        $billings_map[$br['rental_id']] = $br;
+                    }
+                }
+            } catch (\Throwable $e) {}
         }
-        $attachRentalType = function (array &$invoices) use ($rentals_map) {
+        $attachRentalType = function (array &$invoices) use ($rentals_map, $billings_map) {
             foreach ($invoices as &$inv) {
-                $rr = $rentals_map[$inv['rental_id']] ?? null;
+                $rId = (int)($inv['rental_id'] ?? 0);
+                $rr = $rentals_map[$rId] ?? null;
                 $jenis = $rr['jenis_sewa'] ?? null; // 'pribadi' | 'perusahaan' | null
                 $inv['jenis_sewa']  = $jenis;
                 $inv['renter_name'] = $rr
                     ? ($jenis === 'perusahaan' ? ($rr['nama_perusahaan'] ?? '') : ($rr['nama_pribadi'] ?? ''))
                     : '';
+                // Jika rental memiliki tagihan bulanan aktif yang terbit, gunakan jatuh tempo tagihan tsb
+                if (isset($billings_map[$rId]['due_date']) && !empty($billings_map[$rId]['due_date'])) {
+                    $inv['invoice_due_date'] = $billings_map[$rId]['due_date'];
+                }
             }
             unset($inv);
         };
