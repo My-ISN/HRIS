@@ -238,13 +238,13 @@ if (!empty($usession['sup_user_id'])) {
                 </thead>
                 <tbody id="tbody_todo">
                   <?php foreach ($pending_todos as $item): 
-                    $photo = !empty($item['profile_photo']) ? base_url('uploads/profile/' . $item['profile_photo']) : base_url('uploads/profile/default.png');
+                    $photo = !empty($item['profile_photo']) ? base_url('uploads/users/thumb/' . $item['profile_photo']) : base_url('assets/images/user/avatar-1.jpg');
                     $name = esc($item['first_name'] . ' ' . $item['last_name']);
                   ?>
                   <tr id="row_todo_<?= $item['todo_item_id'] ?>">
                     <td style="padding:12px 18px;">
                       <div class="d-flex align-items-center">
-                        <img src="<?= $photo ?>" alt="avatar" class="rounded-circle mr-2" style="width:34px; height:34px; object-fit:cover; border:1px solid #cbd5e1;" onerror="this.src='<?= base_url('uploads/profile/default.png') ?>'">
+                        <img src="<?= $photo ?>" alt="avatar" class="rounded-circle mr-2" style="width:34px; height:34px; object-fit:cover; border:1px solid #cbd5e1;" onerror="this.src='<?= base_url('assets/images/user/avatar-1.jpg') ?>'">
                         <div>
                           <div style="font-weight:700; color:#1e293b;"><?= $name ?></div>
                           <small class="text-muted"><?= esc($item['department_name'] ?? 'Staff') ?></small>
@@ -298,13 +298,13 @@ if (!empty($usession['sup_user_id'])) {
                 </thead>
                 <tbody id="tbody_idea">
                   <?php foreach ($pending_ideas as $item): 
-                    $photo = !empty($item['profile_photo']) ? base_url('uploads/profile/' . $item['profile_photo']) : base_url('uploads/profile/default.png');
+                    $photo = !empty($item['profile_photo']) ? base_url('uploads/users/thumb/' . $item['profile_photo']) : base_url('assets/images/user/avatar-1.jpg');
                     $name = esc($item['first_name'] . ' ' . $item['last_name']);
                   ?>
                   <tr id="row_idea_<?= $item['complaint_id'] ?>">
                     <td style="padding:12px 18px;">
                       <div class="d-flex align-items-center">
-                        <img src="<?= $photo ?>" alt="avatar" class="rounded-circle mr-2" style="width:34px; height:34px; object-fit:cover; border:1px solid #cbd5e1;" onerror="this.src='<?= base_url('uploads/profile/default.png') ?>'">
+                        <img src="<?= $photo ?>" alt="avatar" class="rounded-circle mr-2" style="width:34px; height:34px; object-fit:cover; border:1px solid #cbd5e1;" onerror="this.src='<?= base_url('assets/images/user/avatar-1.jpg') ?>'">
                         <div>
                           <div style="font-weight:700; color:#1e293b;"><?= $name ?></div>
                           <small class="text-muted"><?= esc($item['department_name'] ?? 'Staff') ?></small>
@@ -362,14 +362,14 @@ if (!empty($usession['sup_user_id'])) {
                 </thead>
                 <tbody id="tbody_att">
                   <?php foreach ($pending_attendance as $item): 
-                    $photo = !empty($item['profile_photo']) ? base_url('uploads/profile/' . $item['profile_photo']) : base_url('uploads/profile/default.png');
+                    $photo = !empty($item['profile_photo']) ? base_url('uploads/users/thumb/' . $item['profile_photo']) : base_url('assets/images/user/avatar-1.jpg');
                     $name = esc($item['first_name'] . ' ' . $item['last_name']);
                     $token_att = uencode($item['time_attendance_id']);
                   ?>
                   <tr id="row_att_<?= $item['time_attendance_id'] ?>">
                     <td style="padding:12px 18px;">
                       <div class="d-flex align-items-center">
-                        <img src="<?= $photo ?>" alt="avatar" class="rounded-circle mr-2" style="width:34px; height:34px; object-fit:cover; border:1px solid #cbd5e1;" onerror="this.src='<?= base_url('uploads/profile/default.png') ?>'">
+                        <img src="<?= $photo ?>" alt="avatar" class="rounded-circle mr-2" style="width:34px; height:34px; object-fit:cover; border:1px solid #cbd5e1;" onerror="this.src='<?= base_url('assets/images/user/avatar-1.jpg') ?>'">
                         <div>
                           <div style="font-weight:700; color:#1e293b;"><?= $name ?></div>
                           <small class="text-muted"><?= esc($item['department_name'] ?? 'Staff') ?></small>
@@ -430,13 +430,13 @@ if (!empty($usession['sup_user_id'])) {
                 </thead>
                 <tbody id="tbody_bor">
                   <?php foreach ($pending_borrowings as $item): 
-                    $photo = !empty($item['profile_photo']) ? base_url('uploads/profile/' . $item['profile_photo']) : base_url('uploads/profile/default.png');
+                    $photo = !empty($item['profile_photo']) ? base_url('uploads/users/thumb/' . $item['profile_photo']) : base_url('assets/images/user/avatar-1.jpg');
                     $name = esc($item['first_name'] . ' ' . $item['last_name']);
                   ?>
                   <tr id="row_bor_<?= $item['borrowing_id'] ?>">
                     <td style="padding:12px 18px;">
                       <div class="d-flex align-items-center">
-                        <img src="<?= $photo ?>" alt="avatar" class="rounded-circle mr-2" style="width:34px; height:34px; object-fit:cover; border:1px solid #cbd5e1;" onerror="this.src='<?= base_url('uploads/profile/default.png') ?>'">
+                        <img src="<?= $photo ?>" alt="avatar" class="rounded-circle mr-2" style="width:34px; height:34px; object-fit:cover; border:1px solid #cbd5e1;" onerror="this.src='<?= base_url('assets/images/user/avatar-1.jpg') ?>'">
                         <div>
                           <div style="font-weight:700; color:#1e293b;"><?= $name ?></div>
                           <small class="text-muted"><?= esc($item['department_name'] ?? 'Staff') ?></small>
@@ -496,13 +496,13 @@ if (!empty($usession['sup_user_id'])) {
                 </thead>
                 <tbody id="tbody_lev">
                   <?php foreach ($pending_leaves as $item): 
-                    $photo = !empty($item['profile_photo']) ? base_url('uploads/profile/' . $item['profile_photo']) : base_url('uploads/profile/default.png');
+                    $photo = !empty($item['profile_photo']) ? base_url('uploads/users/thumb/' . $item['profile_photo']) : base_url('assets/images/user/avatar-1.jpg');
                     $name = esc($item['first_name'] . ' ' . $item['last_name']);
                   ?>
                   <tr id="row_lev_<?= $item['leave_id'] ?>">
                     <td style="padding:12px 18px;">
                       <div class="d-flex align-items-center">
-                        <img src="<?= $photo ?>" alt="avatar" class="rounded-circle mr-2" style="width:34px; height:34px; object-fit:cover; border:1px solid #cbd5e1;" onerror="this.src='<?= base_url('uploads/profile/default.png') ?>'">
+                        <img src="<?= $photo ?>" alt="avatar" class="rounded-circle mr-2" style="width:34px; height:34px; object-fit:cover; border:1px solid #cbd5e1;" onerror="this.src='<?= base_url('assets/images/user/avatar-1.jpg') ?>'">
                         <div>
                           <div style="font-weight:700; color:#1e293b;"><?= $name ?></div>
                           <small class="text-muted"><?= esc($item['department_name'] ?? 'Staff') ?></small>
