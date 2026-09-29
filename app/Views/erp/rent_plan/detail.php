@@ -209,6 +209,23 @@ $lokasi_provinsi = $lokasi_parts[3] ?? '';
                                         <td>Tau Dari</td>
                                         <td><?= esc($r['tau_dari']) ?></td>
                                     </tr>
+                                    <?php if (!empty($r['kesesuaian_admin']) || !empty($r['masukan_admin'])): ?>
+                                    <tr>
+                                        <td>Respon Admin CS</td>
+                                        <td>
+                                            <?php if (($r['kesesuaian_admin'] ?? '') === 'belum_sesuai'): ?>
+                                                <span class="badge badge-danger">Belum Sesuai 👎</span>
+                                            <?php else: ?>
+                                                <span class="badge badge-success">Sudah Sesuai 👍</span>
+                                            <?php endif; ?>
+                                            <?php if (!empty($r['masukan_admin'])): ?>
+                                                <div class="mt-1 text-muted" style="font-size:12px; font-style:italic;">
+                                                    "<?= esc($r['masukan_admin']) ?>"
+                                                </div>
+                                            <?php endif; ?>
+                                        </td>
+                                    </tr>
+                                    <?php endif; ?>
                                     <tr>
                                         <td>Jenis</td>
                                         <td style="text-transform:capitalize;"><?= esc($r['jenis']) ?></td>

@@ -1487,6 +1487,31 @@ input, select, textarea { border-radius: 8px !important; }
         <input type="text" id="referral_code" name="referral_code" placeholder="No. WA / Kode Referral Teman">
         <small style="font-size:11px;color:var(--muted);margin-top:2px;display:block;">Jika ada teman yang merekomendasikan Anda, masukkan No. WA / Kode Referral beliau di sini.</small>
       </div>
+
+      <!-- Evaluasi Pelayanan / Respon Admin CS -->
+      <div class="form-group" style="margin-top:16px;padding-top:14px;border-top:1px dashed var(--border,#E2E8F0);">
+        <label style="font-size:12.5px;color:var(--text,#2D3748);font-weight:700;margin-bottom:4px;display:flex;align-items:center;gap:6px;">
+          <span>💬</span> Respon &amp; Penjelasan Admin CS <span style="color:#FF6B35;">*</span>
+        </label>
+        <p style="font-size:11.5px;color:var(--muted,#718096);margin:0 0 10px;line-height:1.4;">
+          Apakah jawaban atau penjelasan admin kami saat menjawab pertanyaan Anda sudah sesuai?
+        </p>
+        
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:10px;">
+          <button type="button" id="btn-admin-sesuai" onclick="selectKesesuaianAdmin('sudah_sesuai')" style="display:flex;align-items:center;justify-content:center;gap:8px;padding:10px 12px;border:1.5px solid #00C896;background:#E6FAF5;border-radius:10px;cursor:pointer;font-size:13px;font-weight:700;color:#00A878;transition:all .2s;">
+            <span style="font-size:16px;">👍</span> Sudah Sesuai
+          </button>
+          <button type="button" id="btn-admin-tidak" onclick="selectKesesuaianAdmin('belum_sesuai')" style="display:flex;align-items:center;justify-content:center;gap:8px;padding:10px 12px;border:1.5px solid var(--border,#cbd5e1);background:#fff;border-radius:10px;cursor:pointer;font-size:13px;font-weight:600;color:var(--muted,#64748b);transition:all .2s;">
+            <span style="font-size:16px;">👎</span> Belum Sesuai
+          </button>
+        </div>
+        <input type="hidden" id="kesesuaian_admin" name="kesesuaian_admin" value="sudah_sesuai">
+
+        <label for="masukan_admin" style="font-size:12px;color:var(--text,#2D3748);font-weight:600;margin-top:8px;margin-bottom:4px;display:block;">
+          Kasih Masukan untuk Admin <span style="color:#8B8B9E;font-weight:400;">(Opsional)</span>
+        </label>
+        <textarea id="masukan_admin" name="masukan_admin" rows="2" placeholder="Tulis kritik/masukan agar admin kami dapat menjawab &amp; melayani lebih baik..." style="width:100%;box-sizing:border-box;padding:10px 12px;border:1.5px solid var(--border,#E2E8F0);border-radius:10px;font-size:13px;outline:none;font-family:inherit;transition:all .2s;resize:vertical;"></textarea>
+      </div>
     </div>
 
     <!-- Rekening Pengembalian Deposit -->
@@ -1598,6 +1623,10 @@ input, select, textarea { border-radius: 8px !important; }
           <div style="display: flex; justify-content: space-between;" id="review-rekening-row">
             <span style="color: var(--muted);">Rekening Refund:</span>
             <strong id="review-rekening-info" style="color: var(--text);">—</strong>
+          </div>
+          <div style="display: flex; justify-content: space-between; margin-top: 6px;" id="review-admin-row">
+            <span style="color: var(--muted);">Respon Admin:</span>
+            <strong id="review-admin-status" style="color: #00A878;">Sudah Sesuai 👍</strong>
           </div>
         </div>
       </div>
@@ -2248,6 +2277,55 @@ function updateConfirmationReview() {
     if (rRekInfo) rRekInfo.textContent = `${bName} ${bNo} (a.n ${bOwner})`;
   } else {
     if (rRekRow) rRekRow.style.display = 'none';
+  }
+
+  // Respon Admin review
+  const adminVal = document.getElementById('kesesuaian_admin')?.value || 'sudah_sesuai';
+  const rAdminStatus = document.getElementById('review-admin-status');
+  if (rAdminStatus) {
+    if (adminVal === 'sudah_sesuai') {
+      rAdminStatus.textContent = 'Sudah Sesuai 👍';
+      rAdminStatus.style.color = '#00A878';
+    } else {
+      rAdminStatus.textContent = 'Belum Sesuai 👎';
+      rAdminStatus.style.color = '#FF5252';
+    }
+  }
+}
+
+function selectKesesuaianAdmin(val) {
+  const hiddenInput = document.getElementById('kesesuaian_admin');
+  if (hiddenInput) hiddenInput.value = val;
+
+  const btnSesuai = document.getElementById('btn-admin-sesuai');
+  const btnTidak  = document.getElementById('btn-admin-tidak');
+
+  if (val === 'sudah_sesuai') {
+    if (btnSesuai) {
+      btnSesuai.style.borderColor = '#00C896';
+      btnSesuai.style.background = '#E6FAF5';
+      btnSesuai.style.color = '#00A878';
+      btnSesuai.style.fontWeight = '700';
+    }
+    if (btnTidak) {
+      btnTidak.style.borderColor = 'var(--border, #cbd5e1)';
+      btnTidak.style.background = '#fff';
+      btnTidak.style.color = 'var(--muted, #64748b)';
+      btnTidak.style.fontWeight = '600';
+    }
+  } else {
+    if (btnSesuai) {
+      btnSesuai.style.borderColor = 'var(--border, #cbd5e1)';
+      btnSesuai.style.background = '#fff';
+      btnSesuai.style.color = 'var(--muted, #64748b)';
+      btnSesuai.style.fontWeight = '600';
+    }
+    if (btnTidak) {
+      btnTidak.style.borderColor = '#FF5252';
+      btnTidak.style.background = '#FFF0F0';
+      btnTidak.style.color = '#FF5252';
+      btnTidak.style.fontWeight = '700';
+    }
   }
 }
 
@@ -3601,6 +3679,8 @@ function submitForm() {
   formData.append('rental_type',          document.getElementById('rental_type')?.value || 'pribadi');
   formData.append('referral_code',       document.getElementById('referral_code')?.value || '');
   formData.append('order_number',         document.getElementById('order_number')?.value || '');
+  formData.append('kesesuaian_admin',     document.getElementById('kesesuaian_admin')?.value || 'sudah_sesuai');
+  formData.append('masukan_admin',        document.getElementById('masukan_admin')?.value || '');
 
   // Attach dokumen jaminan dinamis
   selectedJaminan.forEach(val => {

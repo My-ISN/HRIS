@@ -349,6 +349,25 @@ textarea.form-control {
 
       <!-- Step 4: Saran & Rekomendasi -->
       <div class="step-section" id="step-4">
+        <!-- Respon & Masukan untuk Admin -->
+        <div class="form-group mb-4">
+          <label class="d-block">APAKAH JAWABAN &amp; PENJELASAN ADMIN SAAT MENJAWAB PERTANYAAN SUDAH SESUAI? <span class="text-danger">*</span></label>
+          <div class="recom-btn-group">
+            <button type="button" class="recom-btn yes active" id="admin-sesuai-yes" onclick="setKesesuaianAdminReview('sudah_sesuai')">
+              <i class="far fa-smile mr-2"></i> Sudah Sesuai
+            </button>
+            <button type="button" class="recom-btn no" id="admin-sesuai-no" onclick="setKesesuaianAdminReview('belum_sesuai')">
+              <i class="far fa-frown mr-2"></i> Belum Sesuai
+            </button>
+          </div>
+          <input type="hidden" id="kesesuaian_admin" value="sudah_sesuai">
+        </div>
+
+        <div class="form-group mb-4">
+          <label for="masukan_admin">MASUKAN UNTUK ADMIN <span class="text-muted">(opsional)</span></label>
+          <textarea id="masukan_admin" class="form-control" placeholder="Tulis masukan Anda terkait respon admin saat menjawab pertanyaan..."></textarea>
+        </div>
+
         <div class="form-group mb-4">
           <label for="saran">SARAN PERBAIKAN LAYANAN KAMI <span class="text-muted">(opsional)</span></label>
           <textarea id="saran" class="form-control" placeholder="Tulis ide atau saran agar kami bisa memberikan pelayanan sewa yang lebih baik lagi..."></textarea>
@@ -434,6 +453,14 @@ function setRecom(val) {
   recommendation = val;
   document.getElementById('recom-yes').classList.toggle('active', val === 1);
   document.getElementById('recom-no').classList.toggle('active', val === 0);
+}
+
+var kesesuaianAdminVal = 'sudah_sesuai';
+function setKesesuaianAdminReview(val) {
+  kesesuaianAdminVal = val;
+  document.getElementById('kesesuaian_admin').value = val;
+  document.getElementById('admin-sesuai-yes').classList.toggle('active', val === 'sudah_sesuai');
+  document.getElementById('admin-sesuai-no').classList.toggle('active', val === 'belum_sesuai');
 }
 
 function updateFormView() {
@@ -534,10 +561,12 @@ function submitReview() {
   btn.innerHTML = '<i class="fas fa-spinner fa-spin mr-1"></i> Mengirim...';
 
   var payload = {
-    nama_penyewa : document.getElementById('nama_penyewa').value.trim(),
-    no_hp        : document.getElementById('no_hp').value.trim(),
-    saran        : document.getElementById('saran').value.trim(),
-    rekomendasi  : (recommendation !== null ? recommendation : ''),
+    nama_penyewa     : document.getElementById('nama_penyewa').value.trim(),
+    no_hp            : document.getElementById('no_hp').value.trim(),
+    kesesuaian_admin : kesesuaianAdminVal,
+    masukan_admin    : document.getElementById('masukan_admin').value.trim(),
+    saran            : document.getElementById('saran').value.trim(),
+    rekomendasi      : (recommendation !== null ? recommendation : ''),
   };
 
   // Append dynamic answers

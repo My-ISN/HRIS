@@ -1340,6 +1340,23 @@ $user_info = $UsersModel->where('user_id', $usession['sup_user_id'])->first();
                                                 <?= esc($rental['provinsi_current'] ?? '') ?><?= !empty($rental['kabupaten_current']) ? ', ' . esc($rental['kabupaten_current']) : '' ?><?= !empty($rental['kecamatan_current']) ? ', ' . esc($rental['kecamatan_current']) : '' ?>
                                             </span>
                                         </div>
+                                        <?php if (!empty($rental['kesesuaian_admin']) || !empty($rental['masukan_admin'])): ?>
+                                        <div class="ov-row" style="align-items: flex-start; border-top:1px dashed #e2e8f0; padding-top:8px; margin-top:8px;">
+                                            <span class="ov-label">Respon CS</span>
+                                            <div class="ov-value text-right" style="font-size:12px;">
+                                                <?php if (($rental['kesesuaian_admin'] ?? '') === 'belum_sesuai'): ?>
+                                                    <span class="badge badge-light-danger" style="font-weight:700;">Belum Sesuai 👎</span>
+                                                <?php else: ?>
+                                                    <span class="badge badge-light-success" style="font-weight:700;">Sudah Sesuai 👍</span>
+                                                <?php endif; ?>
+                                                <?php if (!empty($rental['masukan_admin'])): ?>
+                                                    <div class="text-muted mt-1" style="font-size:11px; font-style:italic; max-width:240px; word-break:break-word;">
+                                                        "<?= esc($rental['masukan_admin']) ?>"
+                                                    </div>
+                                                <?php endif; ?>
+                                            </div>
+                                        </div>
+                                        <?php endif; ?>
                                     </div>
                                 </div>
                             </div>

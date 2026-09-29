@@ -62,7 +62,7 @@ class RentalReview extends BaseController
      * $meta: nama, no_hp, rental_id|null, renter_id|null, invoice|null
      * @return array ['ok'=>bool, 'msg'=>string, 'review_id'=>int]
      */
-    private function persistReview(array $meta, $answers, string $saran, $rekomendasi): array
+    private function persistReview(array $meta, $answers, string $saran, $rekomendasi, ?string $kesesuaianAdmin = null, ?string $masukanAdmin = null): array
     {
         ReviewSetup::ensure();
         $db        = \Config\Database::connect();
@@ -122,15 +122,17 @@ class RentalReview extends BaseController
         $avg = fn($c) => $sum[$c][1] > 0 ? (int) round($sum[$c][0] / $sum[$c][1]) : 0;
 
         $row = [
-            'nama_penyewa'  => mb_substr((string) ($meta['nama'] ?? ''), 0, 150),
-            'no_hp'         => mb_substr((string) ($meta['no_hp'] ?? ''), 0, 30),
-            'saran'         => mb_substr($saran, 0, 2000),
-            'rekomendasi'   => (int) $rekomendasi,
-            'rating_kurir'  => $avg('kurir'),
-            'ulasan_kurir'  => implode(' | ', $txt['kurir']),
-            'rating_laptop' => $avg('laptop'),
-            'ulasan_laptop' => implode(' | ', $txt['laptop']),
-            'created_at'    => date('Y-m-d H:i:s'),
+            'nama_penyewa'     => mb_substr((string) ($meta['nama'] ?? ''), 0, 150),
+            'no_hp'            => mb_substr((string) ($meta['no_hp'] ?? ''), 0, 30),
+            'saran'            => mb_substr($saran, 0, 2000),
+            'kesesuaian_admin' => $kesesuaianAdmin ?: 'sudah_sesuai',
+            'masukan_admin'    => $masukanAdmin ?: null,
+            'rekomendasi'      => (int) $rekomendasi,
+            'rating_kurir'     => $avg('kurir'),
+            'ulasan_kurir'     => implode(' | ', $txt['kurir']),
+            'rating_laptop'    => $avg('laptop'),
+            'ulasan_laptop'    => implode(' | ', $txt['laptop']),
+            'created_at'       => date('Y-m-d H:i:s'),
         ];
         if ($rentalId) {
             $row['rental_id'] = $rentalId;
@@ -212,11 +214,15 @@ class RentalReview extends BaseController
         if ($nama === '') {
             return $this->json(['success' => false, 'msg' => 'Nama lengkap wajib diisi.']);
         }
+        $kesesuaian = trim($this->request->getPost('kesesuaian_admin') ?? 'sudah_sesuai');
+        $masukan    = trim($this->request->getPost('masukan_admin') ?? '');
         $res = $this->persistReview(
             ['nama' => $nama, 'no_hp' => trim($this->request->getPost('no_hp') ?? '')],
             $this->request->getPost('answers'),
             trim($this->request->getPost('saran') ?? ''),
-            $this->request->getPost('rekomendasi')
+            $this->request->getPost('rekomendasi'),
+            $kesesuaian,
+            $masukan
         );
         return $this->json(['success' => $res['ok'], 'msg' => $res['msg']]);
     }
@@ -257,12 +263,16 @@ class RentalReview extends BaseController
         if (!$rental) {
             return $this->json(['success' => false, 'msg' => 'Data rental tidak ditemukan.']);
         }
+        $kesesuaian = trim($this->request->getPost('kesesuaian_admin') ?? '');
+        $masukan    = trim($this->request->getPost('masukan_admin') ?? '');
         $res = $this->persistReview(
             ['nama' => $svc->clientName($rental), 'no_hp' => $rental['whatsapp'] ?? '', 'rental_id' => $rental['rental_id'],
              'renter_id' => $rental['renter_id'] ?? null, 'invoice' => $rental['invoice_number'] ?? null],
             $this->request->getPost('answers'),
             trim($this->request->getPost('saran') ?? ''),
-            $this->request->getPost('rekomendasi')
+            $this->request->getPost('rekomendasi'),
+            $kesesuaian ?: null,
+            $masukan ?: null
         );
         return $this->json(['success' => $res['ok'], 'msg' => $res['msg']]);
     }
@@ -384,13 +394,17 @@ class RentalReview extends BaseController
             return $this->json(['success' => false, 'msg' => 'Kuesioner tersedia setelah laptop dikembalikan.']);
         }
 
+        $kesesuaian = trim($this->request->getPost('kesesuaian_admin') ?? '');
+        $masukan    = trim($this->request->getPost('masukan_admin') ?? '');
         $svc = new ReviewRequestService();
         $res = $this->persistReview(
             ['nama' => $svc->clientName($rental), 'no_hp' => $rental['whatsapp'] ?? '', 'rental_id' => $rental['rental_id'],
              'renter_id' => $rental['renter_id'] ?? null, 'invoice' => $rental['invoice_number'] ?? null],
             $this->request->getPost('answers'),
             trim($this->request->getPost('saran') ?? ''),
-            $this->request->getPost('rekomendasi')
+            $this->request->getPost('rekomendasi'),
+            $kesesuaian ?: null,
+            $masukan ?: null
         );
         return $this->json(['success' => $res['ok'], 'msg' => $res['msg']]);
     }

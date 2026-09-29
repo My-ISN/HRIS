@@ -83,6 +83,8 @@ class RentalModel extends Model
         'gdrive_foto_tiba_gudang_id',
         'rak',
         'kurir_id',
+        'kesesuaian_admin',
+        'masukan_admin',
     ];
     // otomatis kelola timestamp created_at & updated_at
     protected $useTimestamps = true;

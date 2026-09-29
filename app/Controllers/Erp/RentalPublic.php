@@ -470,6 +470,8 @@ class RentalPublic extends BaseController
                 'accessories'              => $accessoriesJson,
                 'nik_pribadi'              => $cleanNik,
                 'tau_dari'                 => $tauDari,
+                'kesesuaian_admin'         => trim($request->getPost('kesesuaian_admin') ?? '') ?: 'sudah_sesuai',
+                'masukan_admin'            => trim($request->getPost('masukan_admin') ?? '') ?: null,
                 'rak'                      => $rakId,
                 'status'                   => 'new',
                 'status_pembayaran'        => 'belum',

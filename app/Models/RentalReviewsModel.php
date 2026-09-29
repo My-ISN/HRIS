@@ -20,6 +20,8 @@ class RentalReviewsModel extends Model
         'ulasan_laptop',
         'saran',
         'rekomendasi',
+        'kesesuaian_admin',
+        'masukan_admin',
         'created_at',
     ];
 }
