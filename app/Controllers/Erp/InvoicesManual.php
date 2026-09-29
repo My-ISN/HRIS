@@ -1034,6 +1034,9 @@ class InvoicesManual extends BaseController
 		$tax_rate = str_replace('.', '', $this->request->getPost('tax_rate', FILTER_SANITIZE_STRING));
 		$fgrand_total = str_replace('.', '', $this->request->getPost('fgrand_total', FILTER_SANITIZE_STRING));
 		$invoice_note = $this->request->getPost('invoice_note', FILTER_SANITIZE_STRING);
+		// [BARU] Status pembayaran (0=Belum Lunas, 1=Lunas, 2=Dibatalkan)
+		$status = (int) $this->request->getPost('status', FILTER_SANITIZE_STRING);
+		if (!in_array($status, [0, 1, 2], true)) { $status = (int) $existing['status']; }
 
 		$UsersModel = new UsersModel();
 		$user_info = $UsersModel->where('user_id', $usession['sup_user_id'])->first();
@@ -1065,6 +1068,7 @@ class InvoicesManual extends BaseController
 			'grand_total'      => $fgrand_total,
 			'account_id'       => $post_account_id > 0 ? $post_account_id : null,
 			'invoice_note'     => $invoice_note,
+			'status'           => $status,
 		];
 		$result = $InvoicesModel->update($invoice_id, $data);
 
@@ -1387,38 +1391,6 @@ class InvoicesManual extends BaseController
 
 		if ($bill && (isset($bill->link_url) || isset($bill->payment_url))) {
 			$redirect_url = $bill->link_url ?? $bill->payment_url;
-			$billId = $bill->id ?? null;
-
-			// Simpan flip_bill_id agar callback Flip bisa menemukan record ini
-			if ($billId) {
-				$db = \Config\Database::connect();
-
-				// Tambahkan kolom flip_bill_id ke ci_invoices_manual jika belum ada
-				try {
-					$checkM = $db->query("SHOW COLUMNS FROM ci_invoices_manual LIKE 'flip_bill_id'");
-					if (!$checkM->getRow()) {
-						$db->query("ALTER TABLE ci_invoices_manual ADD COLUMN flip_bill_id VARCHAR(100) NULL DEFAULT NULL");
-					}
-					$db->table('ci_invoices_manual')
-					   ->where('invoice_id', $invoice_id)
-					   ->update(['flip_bill_id' => (string)$billId]);
-				} catch (\Throwable $e) {
-					log_message('error', 'PAY_WITH_FLIP MANUAL: gagal simpan flip_bill_id ke ci_invoices_manual — ' . $e->getMessage());
-				}
-
-				// Jika invoice ini terkait rental, simpan juga ke ci_rentals
-				if (!empty($invoice['rental_id'])) {
-					try {
-						$db->table('ci_rentals')
-						   ->where('rental_id', $invoice['rental_id'])
-						   ->update(['flip_bill_id' => (string)$billId]);
-						log_message('info', "PAY_WITH_FLIP MANUAL: flip_bill_id={$billId} disimpan ke ci_rentals rental_id={$invoice['rental_id']}");
-					} catch (\Throwable $e) {
-						log_message('error', 'PAY_WITH_FLIP MANUAL: gagal simpan flip_bill_id ke ci_rentals — ' . $e->getMessage());
-					}
-				}
-			}
-
 			log_message('error', 'PAY_WITH_FLIP REDIRECTING TO: ' . $redirect_url);
 			return redirect()->to($redirect_url);
 		} else {
