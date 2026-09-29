@@ -1036,17 +1036,35 @@
                                             // Ambil data ongkir
                                             $db_ongkir = \Config\Database::connect();
                                             $ongkirList = $db_ongkir->table('ci_erp_constants')->where('type', 'biaya_kirim')->orderBy('category_name', 'ASC')->get()->getResultArray();
+                                            $curOngkir  = (int)($rental['biaya_kirim'] ?? 0);
+                                            $curLoc     = (string)($rental['tipe_pengiriman'] ?? '');
                                             ?>
                                             <select name="biaya_kirim" id="edit_biaya_kirim" class="form-control" onchange="calcEditTotal();document.getElementById('edit_tipe_pengiriman').value=this.options[this.selectedIndex].getAttribute('data-loc')">
-                                                <option value="0" data-loc="">-- Tanpa Ongkir --</option>
-                                                <?php foreach ($ongkirList as $ok): ?>
-                                                    <option value="<?= (int)$ok['field_one'] ?>" data-loc="<?= esc($ok['category_name']) ?>"
-                                                        <?= ((int)($rental['biaya_kirim'] ?? 0) == (int)$ok['field_one']) ? 'selected' : '' ?>>
-                                                        <?= esc($ok['category_name']) ?> — Rp <?= number_format((int)$ok['field_one'], 0, ',', '.') ?>
+                                                <option value="0" data-loc="" <?= ($curOngkir === 0) ? 'selected' : '' ?>>-- Tanpa Ongkir --</option>
+                                                <?php foreach ($ongkirList as $ok):
+                                                    $label = esc($ok['category_name']);
+                                                    $c1    = (int)($ok['field_one'] ?? 0);
+                                                    $c2    = (int)($ok['field_two'] ?? 0);
+                                                    $has1  = isset($ok['field_one']) && trim((string)$ok['field_one']) !== '' && is_numeric($ok['field_one']);
+                                                    $has2  = isset($ok['field_two']) && trim((string)$ok['field_two']) !== '' && is_numeric($ok['field_two']);
+                                                    $loc1  = $label . ' (Antar Saja)';
+                                                    $loc2  = $label . ' (Antar & Jemput)';
+                                                ?>
+                                                    <?php if ($has1): ?>
+                                                    <option value="<?= $c1 ?>" data-loc="<?= esc($loc1) ?>"
+                                                        <?= ($curLoc === $loc1 || ($curLoc === '' && $curOngkir === $c1)) ? 'selected' : '' ?>>
+                                                        <?= $label ?> — Antar Saja: <?= $c1 > 0 ? 'Rp ' . number_format($c1, 0, ',', '.') : 'GRATIS' ?>
                                                     </option>
+                                                    <?php endif; ?>
+                                                    <?php if ($has2): ?>
+                                                    <option value="<?= $c2 ?>" data-loc="<?= esc($loc2) ?>"
+                                                        <?= ($curLoc === $loc2 || ($curLoc !== '' && stripos($curLoc, 'jemput') !== false && ($curOngkir === $c2 || stripos($curLoc, $label) !== false))) ? 'selected' : '' ?>>
+                                                        <?= $label ?> — Antar & Jemput: <?= $c2 > 0 ? 'Rp ' . number_format($c2, 0, ',', '.') : 'GRATIS' ?>
+                                                    </option>
+                                                    <?php endif; ?>
                                                 <?php endforeach; ?>
                                             </select>
-                                            <input type="hidden" name="tipe_pengiriman" id="edit_tipe_pengiriman" value="<?= esc($rental['tipe_pengiriman'] ?? '') ?>">
+                                            <input type="hidden" name="tipe_pengiriman" id="edit_tipe_pengiriman" value="<?= esc($curLoc) ?>">
                                         </div>
                                     </div>
 

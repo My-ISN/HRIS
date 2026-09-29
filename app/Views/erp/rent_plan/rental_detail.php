@@ -2165,16 +2165,71 @@ $user_info = $UsersModel->where('user_id', $usession['sup_user_id'])->first();
                                                 <div class="form-group">
                                                     <label>Biaya Ongkir (Rp)</label>
                                                     <?php
-                                                    // Dua tarif per rentang (Antar Saja / Antar & Jemput), disaring sesuai Tipe Penyewa rental ini —
-                                                    // sama seperti dropdown ongkir di form Buat Rental (lihat create_rental.php).
-                                                    $ongkirListRaw = $db->table('ci_erp_constants')->where('type', 'biaya_kirim')->orderBy('min_km', 'ASC')->get()->getResultArray();
-                                                    $ongkirList    = \App\Libraries\ShippingTiers::forJenis($ongkirListRaw, ($rental['jenis_sewa'] ?? '') ?: 'pribadi');
+                                                    // Ambil seluruh master ongkir biaya_kirim (pribadi, perusahaan, semua)
+                                                    $db_ongkir_bld = $db->table('ci_erp_constants')->where('type', 'biaya_kirim');
+                                                    if ($db->fieldExists('min_km', 'ci_erp_constants')) {
+                                                        $db_ongkir_bld->orderBy('min_km', 'ASC');
+                                                    } else {
+                                                        $db_ongkir_bld->orderBy('category_name', 'ASC');
+                                                    }
+                                                    $ongkirListRaw = $db_ongkir_bld->get()->getResultArray();
+
                                                     $curOngkir     = (int)($rental['biaya_kirim'] ?? 0);
-                                                    $curLoc        = (string)($rental['tipe_pengiriman'] ?? '');
+                                                    $curLoc        = trim((string)($rental['tipe_pengiriman'] ?? ''));
+                                                    $curJenisSewa  = ($rental['jenis_sewa'] ?? '') === 'perusahaan' ? 'perusahaan' : 'pribadi';
+                                                    $isJemputCur   = (stripos($curLoc, 'jemput') !== false);
+                                                    $isAntarCur    = (stripos($curLoc, 'antar') !== false || stripos($curLoc, 'kirim') !== false) && !$isJemputCur;
+
+                                                    // Deteksi kecocokan awal
+                                                    $selectedMatchedKey = null;
+
+                                                    // Tahap 1: Exact match dengan nama label / data-loc pada jenis sewa yang sesuai
+                                                    foreach ($ongkirListRaw as $idx => $ok) {
+                                                        $j = \App\Libraries\ShippingTiers::normalize($ok['jenis_penyewa'] ?? 'semua');
+                                                        if ($j !== 'semua' && $j !== $curJenisSewa) continue;
+                                                        $label = esc($ok['category_name']);
+                                                        $loc1  = $label . ' (Antar Saja)';
+                                                        $loc2  = $label . ' (Antar & Jemput)';
+                                                        if ($curLoc !== '' && $curLoc === $loc2) { $selectedMatchedKey = "opt_{$idx}_jemput"; break; }
+                                                        if ($curLoc !== '' && $curLoc === $loc1) { $selectedMatchedKey = "opt_{$idx}_antar"; break; }
+                                                    }
+
+                                                    // Tahap 2: Jika belum ketemu exact, cocokkan mode (jemput vs antar) & nominal / label tier
+                                                    if ($selectedMatchedKey === null && ($curLoc !== '' || $curOngkir > 0)) {
+                                                        foreach ($ongkirListRaw as $idx => $ok) {
+                                                            $j = \App\Libraries\ShippingTiers::normalize($ok['jenis_penyewa'] ?? 'semua');
+                                                            if ($j !== 'semua' && $j !== $curJenisSewa) continue;
+                                                            $label = esc($ok['category_name']);
+                                                            $c1    = (int)($ok['field_one'] ?? 0);
+                                                            $c2    = (int)($ok['field_two'] ?? 0);
+
+                                                            if ($isJemputCur) {
+                                                                if ($curOngkir === $c2 || stripos($curLoc, $label) !== false) {
+                                                                    $selectedMatchedKey = "opt_{$idx}_jemput";
+                                                                    break;
+                                                                }
+                                                            } elseif ($isAntarCur) {
+                                                                if ($curOngkir === $c1 || stripos($curLoc, $label) !== false) {
+                                                                    $selectedMatchedKey = "opt_{$idx}_antar";
+                                                                    break;
+                                                                }
+                                                            } else {
+                                                                if ($curOngkir > 0 && $curOngkir === $c2) {
+                                                                    $selectedMatchedKey = "opt_{$idx}_jemput";
+                                                                    break;
+                                                                } elseif ($curOngkir > 0 && $curOngkir === $c1) {
+                                                                    $selectedMatchedKey = "opt_{$idx}_antar";
+                                                                    break;
+                                                                }
+                                                            }
+                                                        }
+                                                    }
+
+                                                    $isTanpaOngkir = ($selectedMatchedKey === null && $curOngkir === 0 && !$isJemputCur && !$isAntarCur);
                                                     ?>
-                                                    <select name="biaya_kirim" id="edit_biaya_kirim" class="form-control" onchange="calcEditTotal();document.getElementById('edit_tipe_pengiriman').value=this.options[this.selectedIndex].getAttribute('data-loc')">
-                                                        <option value="0" data-loc="" <?= ($curOngkir === 0) ? 'selected' : '' ?>>-- Tanpa Ongkir --</option>
-                                                        <?php foreach ($ongkirList as $ok):
+                                                    <select name="biaya_kirim" id="edit_biaya_kirim" class="form-control">
+                                                        <option value="0" data-loc="" data-location="" data-jenis="semua" data-mode="" <?= $isTanpaOngkir ? 'selected' : '' ?>>-- Tanpa Ongkir --</option>
+                                                        <?php foreach ($ongkirListRaw as $idx => $ok):
                                                             $label = esc($ok['category_name']);
                                                             $c1    = (int)($ok['field_one'] ?? 0);
                                                             $c2    = (int)($ok['field_two'] ?? 0);
@@ -2182,20 +2237,29 @@ $user_info = $UsersModel->where('user_id', $usession['sup_user_id'])->first();
                                                             $has2  = isset($ok['field_two']) && trim((string)$ok['field_two']) !== '' && is_numeric($ok['field_two']);
                                                             $loc1  = $label . ' (Antar Saja)';
                                                             $loc2  = $label . ' (Antar & Jemput)';
+                                                            $j     = \App\Libraries\ShippingTiers::normalize($ok['jenis_penyewa'] ?? 'semua');
+                                                            $minKm = (float)($ok['min_km'] ?? 0);
+                                                            $maxKm = (float)($ok['max_km'] ?? 0);
+                                                            $range = "{$minKm}-{$maxKm}";
                                                         ?>
                                                             <?php if ($has1): ?>
-                                                            <option value="<?= $c1 ?>" data-loc="<?= esc($loc1) ?>"
-                                                                <?= ($curLoc !== '' ? $curLoc === $loc1 : $curOngkir === $c1) ? 'selected' : '' ?>>
-                                                                <?= $label ?> — Antar Saja: <?= $c1 > 0 ? 'Rp ' . number_format($c1, 0, ',', '.') : 'GRATIS' ?>
+                                                            <option value="<?= $c1 ?>" data-loc="<?= esc($loc1) ?>" data-location="<?= esc($loc1) ?>" data-jenis="<?= esc($j) ?>" data-mode="antar" data-range="<?= esc($range) ?>"
+                                                                <?= ($selectedMatchedKey === "opt_{$idx}_antar") ? 'selected' : '' ?>>
+                                                                <?= $label ?> — Antar Saja: <?= $c1 > 0 ? 'Rp ' . number_format($c1, 0, ',', '.') : 'GRATIS' ?><?= ($j !== 'semua') ? ' (' . ucfirst($j) . ')' : '' ?>
                                                             </option>
                                                             <?php endif; ?>
                                                             <?php if ($has2): ?>
-                                                            <option value="<?= $c2 ?>" data-loc="<?= esc($loc2) ?>"
-                                                                <?= ($curLoc !== '' ? $curLoc === $loc2 : false) ? 'selected' : '' ?>>
-                                                                <?= $label ?> — Antar & Jemput: <?= $c2 > 0 ? 'Rp ' . number_format($c2, 0, ',', '.') : 'GRATIS' ?>
+                                                            <option value="<?= $c2 ?>" data-loc="<?= esc($loc2) ?>" data-location="<?= esc($loc2) ?>" data-jenis="<?= esc($j) ?>" data-mode="jemput" data-range="<?= esc($range) ?>"
+                                                                <?= ($selectedMatchedKey === "opt_{$idx}_jemput") ? 'selected' : '' ?>>
+                                                                <?= $label ?> — Antar & Jemput: <?= $c2 > 0 ? 'Rp ' . number_format($c2, 0, ',', '.') : 'GRATIS' ?><?= ($j !== 'semua') ? ' (' . ucfirst($j) . ')' : '' ?>
                                                             </option>
                                                             <?php endif; ?>
                                                         <?php endforeach; ?>
+                                                        <?php if (!$isTanpaOngkir && $selectedMatchedKey === null && ($curOngkir > 0 || $curLoc !== '')): ?>
+                                                            <option value="<?= $curOngkir ?>" data-loc="<?= esc($curLoc ?: ($isJemputCur ? 'Antar dan Jemput' : 'Antar Saja')) ?>" data-location="<?= esc($curLoc ?: ($isJemputCur ? 'Antar dan Jemput' : 'Antar Saja')) ?>" data-jenis="semua" data-mode="<?= $isJemputCur ? 'jemput' : 'antar' ?>" data-fallback="1" selected>
+                                                                Tarif Tersimpan (<?= esc($curLoc ?: ($isJemputCur ? 'Antar & Jemput' : 'Antar Saja')) ?>) — <?= $curOngkir > 0 ? 'Rp ' . number_format($curOngkir, 0, ',', '.') : 'GRATIS' ?>
+                                                            </option>
+                                                        <?php endif; ?>
                                                     </select>
                                                     <input type="hidden" name="tipe_pengiriman" id="edit_tipe_pengiriman" value="<?= esc($curLoc) ?>">
                                                 </div>
@@ -2908,7 +2972,100 @@ $user_info = $UsersModel->where('user_id', $usession['sup_user_id'])->first();
                                                 this.value = this.value.replace(/\D/g, '').slice(0, 16);
                                             });
                                         }
+
+                                        // Filter pilihan ongkir sesuai tipe penyewa baru
+                                        filterEditOngkirByTipe(true);
                                     });
+
+                                    // Filter Biaya Ongkir Edit berdasarkan Tipe Penyewa (pribadi vs perusahaan)
+                                    function filterEditOngkirByTipe(fromUserChange) {
+                                        var tipe = ($('#tipe_penyewa_edit').val() || 'pribadi').toLowerCase();
+                                        var select = document.getElementById('edit_biaya_kirim');
+                                        if (!select) return;
+
+                                        var currentOpt = select.options[select.selectedIndex];
+                                        var currentMode = (currentOpt ? currentOpt.getAttribute('data-mode') : '') || window.editOngkirWantMode || 'antar';
+                                        if (currentOpt && currentOpt.getAttribute('data-mode')) {
+                                            window.editOngkirWantMode = currentOpt.getAttribute('data-mode');
+                                        }
+
+                                        var options = select.querySelectorAll('option');
+                                        var currentlySelectedVisible = false;
+
+                                        options.forEach(function(opt) {
+                                            var optVal = opt.value;
+                                            var optJenis = (opt.getAttribute('data-jenis') || 'semua').toLowerCase();
+                                            var isFallback = opt.getAttribute('data-fallback') === '1';
+
+                                            if (optVal === '0' || isFallback || optJenis === 'semua' || optJenis === tipe) {
+                                                opt.hidden = false;
+                                                opt.style.display = '';
+                                                opt.disabled = false;
+                                                if (opt.selected) currentlySelectedVisible = true;
+                                            } else {
+                                                opt.hidden = true;
+                                                opt.style.display = 'none';
+                                                opt.disabled = true;
+                                            }
+                                        });
+
+                                        // Jika terjadi perubahan tipe oleh user dan opsi yang terpilih sekarang tidak visible,
+                                        // pilih opsi baru yang sesuai dengan mode (antar vs jemput)
+                                        if (fromUserChange && !currentlySelectedVisible) {
+                                            var wantMode = window.editOngkirWantMode || 'antar';
+                                            var newPicked = -1;
+                                            for (var i = 0; i < select.options.length; i++) {
+                                                var opt = select.options[i];
+                                                if (opt.disabled || opt.hidden || opt.style.display === 'none') continue;
+                                                if (opt.getAttribute('data-mode') === wantMode) {
+                                                    newPicked = i;
+                                                    break;
+                                                }
+                                            }
+                                            if (newPicked === -1) {
+                                                for (var i = 0; i < select.options.length; i++) {
+                                                    var opt = select.options[i];
+                                                    if (opt.disabled || opt.hidden || opt.style.display === 'none') continue;
+                                                    if (opt.value !== '0') {
+                                                        newPicked = i;
+                                                        break;
+                                                    }
+                                                }
+                                            }
+                                            if (newPicked > -1) {
+                                                select.selectedIndex = newPicked;
+                                            } else {
+                                                select.selectedIndex = 0;
+                                            }
+                                        }
+
+                                        // Pastikan hidden input edit_tipe_pengiriman terupdate
+                                        var selectedOpt = select.options[select.selectedIndex];
+                                        if (selectedOpt) {
+                                            var loc = selectedOpt.getAttribute('data-loc') || selectedOpt.getAttribute('data-location') || '';
+                                            document.getElementById('edit_tipe_pengiriman').value = loc;
+                                            if (selectedOpt.getAttribute('data-mode')) {
+                                                window.editOngkirWantMode = selectedOpt.getAttribute('data-mode');
+                                            }
+                                        }
+                                        calcEditTotal();
+                                    }
+
+                                    // Listener change pada #edit_biaya_kirim
+                                    $('#edit_biaya_kirim').on('change', function() {
+                                        var opt = this.options[this.selectedIndex];
+                                        if (opt) {
+                                            var loc = opt.getAttribute('data-loc') || opt.getAttribute('data-location') || '';
+                                            document.getElementById('edit_tipe_pengiriman').value = loc;
+                                            if (opt.getAttribute('data-mode')) {
+                                                window.editOngkirWantMode = opt.getAttribute('data-mode');
+                                            }
+                                        }
+                                        calcEditTotal();
+                                    });
+
+                                    // Initial filter without altering preset selection
+                                    filterEditOngkirByTipe(false);
 
                                     // Load address cascades
                                     loadCascade(
