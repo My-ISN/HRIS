@@ -160,9 +160,9 @@ $setup_modules = unserialize($xin_com_system['setup_modules']);
 <header class="pc-header <?= $bg_option; ?>">
     <div class="header-wrapper">
         <?php if ($user['user_type'] == 'super_user' || $user['user_type'] == 'company' || $user['user_type'] == 'customer' || $user['user_type'] == 'staff') { ?>
-            <div class="m-header d-flex align-items-center mr-3">
-                <a href="<?= site_url('erp/desk'); ?>" class="b-brand d-inline-flex align-items-center">
-                    <img src="<?= base_url(); ?>/uploads/logo/<?= $ci_erp_settings['logo']; ?>" alt="ISN Connect" class="logo logo-lg header-brand-logo">
+            <div class="m-header d-flex align-items-center" style="max-width:160px; overflow:hidden;">
+                <a href="<?= site_url('erp/desk'); ?>" class="b-brand" style="display:inline-flex; max-width:138px; flex-shrink:0;">
+                    <img src="<?= base_url(); ?>/uploads/logo/<?= $ci_erp_settings['logo']; ?>" alt="" class="logo logo-lg" height="40" width="138" style="width:138px; height:40px; max-width:138px; max-height:40px; object-fit:contain; flex-shrink:0;">
                 </a>
             </div>
         <?php } ?>
@@ -596,13 +596,8 @@ $setup_modules = unserialize($xin_com_system['setup_modules']);
                                 <div class="px-3 py-2 text-muted small">Loading...</div>
                             </div>
 
-                            <div class="dropdown-footer d-flex justify-content-between align-items-center border-top px-3 py-2" style="background: #f8fafc;">
-                                <a href="javascript:void(0);" onclick="markAllNotificationsAsRead(event);" class="text-secondary small font-weight-bold" style="text-decoration:none;" title="Tandai semua notifikasi sudah dibaca">
-                                    <i class="feather icon-check-circle mr-1 text-success"></i>Baca Semua
-                                </a>
-                                <a href="<?= site_url('erp/notifications') ?>" class="text-primary small font-weight-bold" style="text-decoration:none;">
-                                    Lihat Semua <i class="feather icon-arrow-right ml-1"></i>
-                                </a>
+                            <div class="dropdown-footer text-center border-top py-2">
+                                <a href="<?= site_url('erp/notifications') ?>" class="text-primary">Lihat Semua</a>
                             </div>
                         </div>
 
@@ -610,10 +605,6 @@ $setup_modules = unserialize($xin_com_system['setup_modules']);
                             let prevNotifUnreadCount = -1;
                             let lastNotifOpenTime = 0;
                             let isNotifLoading = false;
-                            let notifPollTimer = null;
-                            let isFetchingNotifCount = false;
-                            const NOTIF_ACTIVE_INTERVAL = 5000;  // 5 detik saat tab aktif (realtime)
-                            const NOTIF_IDLE_INTERVAL   = 15000; // 15 detik saat tab di background
 
                             function playNotifBellSound() {
                                 try {
@@ -632,65 +623,6 @@ $setup_modules = unserialize($xin_com_system['setup_modules']);
                                 prevNotifUnreadCount = 0;
                             }
 
-                            function scheduleNextNotifPoll(customDelay) {
-                                clearTimeout(notifPollTimer);
-                                const delay = customDelay || (document.hidden ? NOTIF_IDLE_INTERVAL : NOTIF_ACTIVE_INTERVAL);
-                                notifPollTimer = setTimeout(getUnreadTickets, delay);
-                            }
-
-                            function markAllNotificationsAsRead(e) {
-                                if (e) {
-                                    e.preventDefault();
-                                    e.stopPropagation();
-                                }
-                                const btn = e ? e.currentTarget : null;
-                                if (btn) {
-                                    btn.style.pointerEvents = 'none';
-                                    btn.innerHTML = '<i class="fas fa-spinner fa-spin mr-1 text-primary"></i>Menandai...';
-                                }
-
-                                fetch('<?= site_url("erp/notifications/mark-read") ?>')
-                                    .then(res => res.json())
-                                    .then(data => {
-                                        resetNotifBadgeToZero();
-
-                                        const list = document.getElementById('ticketList');
-                                        if (list) {
-                                            list.querySelectorAll('.list-group-item').forEach(el => {
-                                                el.style.background = '';
-                                                const dot = el.querySelector('span[style*="background:#ef4444"]');
-                                                if (dot) dot.remove();
-                                                const statusSpan = el.querySelector('span[style*="font-weight:600"]');
-                                                if (statusSpan) {
-                                                    statusSpan.style.color = '#94a3b8';
-                                                    statusSpan.textContent = '· Dibaca';
-                                                }
-                                                const titleEl = el.querySelector('strong');
-                                                if (titleEl) {
-                                                    titleEl.style.fontWeight = '500';
-                                                    titleEl.style.color = '#94a3b8';
-                                                }
-                                            });
-                                        }
-
-                                        if (typeof toastr !== 'undefined') {
-                                            toastr.success('Semua notifikasi ditandai sudah dibaca');
-                                        }
-                                    })
-                                    .catch(err => {
-                                        console.error('Mark all read error:', err);
-                                        if (typeof toastr !== 'undefined') {
-                                            toastr.error('Gagal menandai notifikasi');
-                                        }
-                                    })
-                                    .finally(() => {
-                                        if (btn) {
-                                            btn.style.pointerEvents = 'auto';
-                                            btn.innerHTML = '<i class="feather icon-check-circle mr-1 text-success"></i>Baca Semua';
-                                        }
-                                    });
-                            }
-
                             function markNotificationsRead() {
                                 fetch('<?= site_url("erp/notifications/mark-read") ?>')
                                     .then(res => res.json())
@@ -707,47 +639,34 @@ $setup_modules = unserialize($xin_com_system['setup_modules']);
                                 if (now - lastNotifOpenTime < 600) return; // Debounce
                                 lastNotifOpenTime = now;
 
-                                // Muat item dropdown (badge tetap dipertahankan sampai user klik Baca Semua atau klik item)
-                                loadTicketDropdown();
-                            }
+                                // 1. Langsung sembunyikan badge seketika saat dropdown diklik / dibuka
+                                resetNotifBadgeToZero();
 
-                            function markSingleNotif(hash, url) {
-                                if (hash) {
-                                    if (navigator.sendBeacon) {
-                                        navigator.sendBeacon("<?= site_url('erp/notifications/mark_single_read') ?>?hash=" + encodeURIComponent(hash));
-                                    } else {
-                                        fetch("<?= site_url('erp/notifications/mark_single_read') ?>?hash=" + encodeURIComponent(hash));
-                                    }
-                                }
-                                if (url && url !== '#') {
-                                    window.location.href = url;
-                                }
+                                // 2. Muat item dropdown
+                                loadTicketDropdown();
+
+                                // 3. Simpan status sudah dibaca di server database
+                                markNotificationsRead();
                             }
 
                             function getUnreadTickets() {
                                 const badge = document.getElementById("unreadTickets");
                                 if (!badge) return;
-                                if (isFetchingNotifCount) return;
-                                isFetchingNotifCount = true;
 
-                                fetch("<?= site_url('erp/notifications/count-unread') ?>?_=" + Date.now())
-                                    .then(response => {
-                                        if (!response.ok) throw new Error('HTTP ' + response.status);
-                                        return response.json();
-                                    })
+                                fetch("<?= site_url('erp/notifications/count-unread') ?>") // notifikasi unread count
+                                    .then(response => response.json())
                                     .then(data => {
                                         const count = data.count ?? 0;
+                                        console.log('[NOTIF BELL] poll count=' + count + ' prev=' + prevNotifUnreadCount);
 
                                         if (prevNotifUnreadCount !== -1 && count > prevNotifUnreadCount) {
+                                            console.log('[NOTIF BELL] naik! main suara...');
                                             playNotifBellSound();
-                                            badge.classList.remove("badge-pulse");
-                                            void badge.offsetWidth;
-                                            badge.classList.add("badge-pulse");
                                         }
                                         prevNotifUnreadCount = count;
 
                                         if (count > 0) {
-                                            badge.innerText = count > 99 ? '99+' : count;
+                                            badge.innerText = count;
                                             badge.classList.remove("badge-primary");
                                             badge.classList.add("badge-danger");
                                             badge.style.display = "inline-block";
@@ -757,12 +676,10 @@ $setup_modules = unserialize($xin_com_system['setup_modules']);
                                         }
                                     })
                                     .catch(err => {
-                                        // Network error silently caught
-                                    })
-                                    .finally(() => {
-                                        isFetchingNotifCount = false;
-                                        scheduleNextNotifPoll();
+                                        console.error("[NOTIFICATIONS] Fetch error:", err);
                                     });
+
+                                setTimeout(getUnreadTickets, 60000);
                             }
 
                             function loadTicketDropdown() {
@@ -773,7 +690,7 @@ $setup_modules = unserialize($xin_com_system['setup_modules']);
 
                                 list.innerHTML = '<div class="px-3 py-2 text-muted small text-center"><i class="fas fa-spinner fa-spin mr-1"></i> Memuat notifikasi...</div>';
 
-                                fetch("<?= site_url('erp/notifications/fetch') ?>?_=" + Date.now())
+                                fetch("<?= site_url('erp/notifications/fetch') ?>")
                                     .then(r => {
                                         if (!r.ok) throw new Error('HTTP ' + r.status);
                                         return r.json();
@@ -793,11 +710,6 @@ $setup_modules = unserialize($xin_com_system['setup_modules']);
                                             div.href = n.url || '#';
                                             div.className = 'list-group-item list-group-item-action px-3 py-2';
                                             div.style.cssText = 'border-left:3px solid var(--' + color + ');' + (isUnread ? 'background:rgba(99,102,241,0.05);' : '');
-                                            div.onclick = function(e) {
-                                                if (isUnread && n.hash) {
-                                                    markSingleNotif(n.hash, null);
-                                                }
-                                            };
                                             div.innerHTML = `
                                                 <div class="d-flex align-items-start">
                                                     <span style="font-size:18px;width:26px;flex-shrink:0;position:relative;">
@@ -826,7 +738,7 @@ $setup_modules = unserialize($xin_com_system['setup_modules']);
                                     });
                             }
 
-                            function initNotifSystem() {
+                            document.addEventListener("DOMContentLoaded", function() {
                                 const ticketDropdown = document.getElementById("ticketDropdown");
 
                                 if (ticketDropdown) {
@@ -835,37 +747,11 @@ $setup_modules = unserialize($xin_com_system['setup_modules']);
 
                                 if (window.jQuery) {
                                     $(document).on("show.bs.dropdown", ".dropdown:has(#ticketDropdown)", onOpenNotifications);
-
-                                    // Auto-refresh badge setelah request AJAX selesai di aplikasi (misal setelah aksi/submit)
-                                    $(document).ajaxComplete(function(event, xhr, settings) {
-                                        if (settings && settings.url && !settings.url.includes('erp/notifications/')) {
-                                            setTimeout(getUnreadTickets, 800);
-                                        }
-                                    });
                                 }
 
-                                // Auto-refresh seketika saat user kembali fokus / melihat tab HRIS tanpa perlu refresh
-                                document.addEventListener("visibilitychange", function() {
-                                    if (!document.hidden) {
-                                        getUnreadTickets();
-                                    }
-                                });
-                                window.addEventListener("focus", function() {
-                                    getUnreadTickets();
-                                });
-
-                                // Jalankan polling langsung
+                                // Start polling badge update
                                 getUnreadTickets();
-                            }
-
-                            // Helper global agar bisa dipanggil langsung dari modul lain jika ada event baru
-                            window.refreshNotificationBadge = getUnreadTickets;
-
-                            if (document.readyState === "loading") {
-                                document.addEventListener("DOMContentLoaded", initNotifSystem);
-                            } else {
-                                initNotifSystem();
-                            }
+                            });
                         </script>
                     </li>
                 <?php } ?>
@@ -1297,41 +1183,6 @@ $setup_modules = unserialize($xin_com_system['setup_modules']);
         }
     }
 
-    /* BRAND LOGO ISN CONNECT DI HEADER */
-    .pc-header .m-header {
-        height: 70px;
-        display: flex;
-        align-items: center;
-        margin-right: 18px;
-    }
-    .pc-header .m-header .b-brand {
-        display: inline-flex;
-        align-items: center;
-        text-decoration: none;
-    }
-    .pc-header .m-header .b-brand .logo-lg,
-    .pc-header .header-brand-logo {
-        height: 50px !important;
-        max-height: 50px !important;
-        width: auto !important;
-        max-width: 220px !important;
-        object-fit: contain;
-        display: block;
-        transition: transform 0.2s ease;
-    }
-    .pc-header .m-header .b-brand:hover .logo-lg,
-    .pc-header .m-header .b-brand:hover .header-brand-logo {
-        transform: scale(1.03);
-    }
-    @media (max-width: 991px) {
-        .pc-header .m-header .b-brand .logo-lg,
-        .pc-header .header-brand-logo {
-            height: 38px !important;
-            max-height: 38px !important;
-            max-width: 150px !important;
-        }
-    }
-
     /* RANKING STARS POSITIONING CSS */
     .avatar-wrapper {
         position: relative;
@@ -1432,26 +1283,6 @@ $setup_modules = unserialize($xin_com_system['setup_modules']);
         min-width: 16px;
         text-align: center;
         border-radius: 10px;
-        transition: transform 0.2s ease, background-color 0.2s ease;
-    }
-
-    .unread-badge.badge-pulse {
-        animation: notifBadgePulse 1.2s ease-in-out infinite;
-    }
-
-    @keyframes notifBadgePulse {
-        0% {
-            transform: scale(1);
-            box-shadow: 0 0 0 0 rgba(239, 68, 68, 0.7);
-        }
-        50% {
-            transform: scale(1.18);
-            box-shadow: 0 0 0 6px rgba(239, 68, 68, 0);
-        }
-        100% {
-            transform: scale(1);
-            box-shadow: 0 0 0 0 rgba(239, 68, 68, 0);
-        }
     }
 
     .dropdown-menu-notifications .list-group-item {
