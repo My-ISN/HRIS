@@ -247,6 +247,21 @@ textarea.form-control {
 <div class="form-container">
   <div class="brand-title">Istana Komputer <span>Rental</span></div>
 
+  <?php if (!empty($notice)): ?>
+  <div class="review-card text-center py-5 px-4" style="background:#fff;border-radius:16px;box-shadow:0 10px 30px rgba(0,0,0,.08);margin-top:20px;">
+    <div style="font-size:48px;margin-bottom:12px;"><?= $notice_icon ?? 'ℹ️' ?></div>
+    <h4 class="font-weight-bold" style="color:#2e3a59;"><?= esc($notice) ?></h4>
+    <div class="mt-4">
+      <a href="<?= site_url('rental-public') ?>" class="btn btn-primary-bugs d-inline-flex" style="text-decoration:none;">
+        <i class="fas fa-home mr-2"></i> Form Rental Laptop
+      </a>
+    </div>
+  </div>
+</div>
+</body>
+</html>
+<?php return; endif; ?>
+
   <!-- Steps Progress -->
   <div class="steps-progress">
     <div class="steps-progress-bar" id="progress-bar"></div>
@@ -272,11 +287,11 @@ textarea.form-control {
       <div class="step-section active" id="step-1">
         <div class="form-group">
           <label for="nama_penyewa">NAMA LENGKAP <span class="text-danger">*</span></label>
-          <input type="text" id="nama_penyewa" class="form-control" placeholder="Tulis nama lengkap Anda...">
+          <input type="text" id="nama_penyewa" class="form-control" value="<?= esc($rental['nama_pribadi'] ?? $rental['nama_perusahaan'] ?? '') ?>" placeholder="Tulis nama lengkap Anda...">
         </div>
         <div class="form-group">
           <label for="no_hp">NO. WHATSAPP / TELEPON <span class="text-muted">(opsional)</span></label>
-          <input type="tel" id="no_hp" class="form-control" placeholder="Contoh: 08123456789" inputmode="numeric" pattern="[0-9]*" oninput="this.value = this.value.replace(/[^0-9]/g, '');">
+          <input type="tel" id="no_hp" class="form-control" value="<?= esc($rental['whatsapp'] ?? '') ?>" placeholder="Contoh: 08123456789" inputmode="numeric" pattern="[0-9]*" oninput="this.value = this.value.replace(/[^0-9]/g, '');">
         </div>
         <div class="alert alert-info mt-4 mb-0" style="border-radius:8px; border:none; background: #EDE9FF; color: #6C3CE1; font-size:13px;">
           <strong>🙏 Terima kasih telah menyewa unit kami!</strong> Ulasan Anda sangat penting bagi kami untuk terus meningkatkan kualitas pelayanan kami.
@@ -576,7 +591,11 @@ function submitReview() {
     payload['answers[' + qid + ']'] = val;
   });
 
-  fetch('<?= site_url('rental-review/submit') ?>', {
+  <?php if (!empty($token)): ?>
+  payload['token'] = '<?= esc($token) ?>';
+  <?php endif; ?>
+
+  fetch('<?= esc($submitUrl ?? site_url('rental-review/submit')) ?>', {
     method: 'POST',
     headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
     body: new URLSearchParams(payload)

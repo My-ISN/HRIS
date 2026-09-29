@@ -198,7 +198,7 @@ class RentalReview extends BaseController
         try { $xin_system = (new SystemModel())->where('setting_id', 1)->first(); }
         catch (\Throwable $e) { $xin_system = ['application_name' => 'HRIS']; }
 
-        return view('public/questionnaire_public', [
+        return view('public/rental_review_form', [
             'title'     => 'Kuesioner Pengalaman Sewa | ' . ($xin_system['application_name'] ?? 'Istana Komputer'),
             'questions' => ReviewSetup::activeQuestions(),
             'mode'      => 'public',
@@ -231,18 +231,18 @@ class RentalReview extends BaseController
     {
         ReviewSetup::ensure();
         $svc  = new ReviewRequestService();
-        $base = ['title' => 'Kuesioner Pelanggan | Istana Komputer', 'questions' => [], 'mode' => 'token', 'submitUrl' => '', 'rental' => null, 'token' => null];
+        $base = ['title' => 'Kuesioner Pelanggan | Istana Komputer', 'questions' => ReviewSetup::activeQuestions(), 'mode' => 'token', 'submitUrl' => site_url('rental-review/t-submit'), 'rental' => null, 'token' => null];
 
         $req = $svc->findByToken((string) $token);
         if (!$req) {
-            return view('public/questionnaire_public', $base + ['notice' => 'Link kuesioner tidak valid atau sudah tidak berlaku.', 'notice_icon' => '⚠️']);
+            return view('public/rental_review_form', $base + ['notice' => 'Link kuesioner tidak valid atau sudah tidak berlaku.', 'notice_icon' => '⚠️']);
         }
         $done = !empty($req['review_id']) || \Config\Database::connect()->table('rental_reviews')->where('rental_id', $req['rental_id'])->countAllResults() > 0;
         if ($done) {
-            return view('public/questionnaire_public', $base + ['notice' => 'Kuesioner untuk rental ini sudah diisi. Terima kasih atas masukan Anda! 🙏', 'notice_icon' => '✅']);
+            return view('public/rental_review_form', $base + ['notice' => 'Kuesioner untuk rental ini sudah diisi. Terima kasih atas masukan Anda! 🙏', 'notice_icon' => '✅']);
         }
 
-        return view('public/questionnaire_public', [
+        return view('public/rental_review_form', [
             'title'     => $base['title'],
             'questions' => ReviewSetup::activeQuestions(),
             'mode'      => 'token',
