@@ -638,6 +638,52 @@ class RentalPublic extends BaseController
             // ── PROCESS REFERRAL SYSTEM (Task #5780) ───────────────────────────────
             if (!empty($referralCode)) {
                 try {
+                    if (!$db->tableExists('ci_client_referrals')) {
+                        $db->query("CREATE TABLE IF NOT EXISTS ci_client_referrals (
+                            id INT AUTO_INCREMENT PRIMARY KEY,
+                            company_id INT NOT NULL DEFAULT 2,
+                            referrer_id INT NOT NULL DEFAULT 0,
+                            referrer_phone VARCHAR(50) NOT NULL,
+                            referrer_name VARCHAR(150) NOT NULL,
+                            referrer_user_id INT DEFAULT 0,
+                            referral_code VARCHAR(50) NOT NULL,
+                            referred_rental_id INT DEFAULT 0,
+                            referred_client_name VARCHAR(150) DEFAULT NULL,
+                            lead_phone VARCHAR(50) DEFAULT NULL,
+                            order_number VARCHAR(50) DEFAULT NULL,
+                            deal_amount DECIMAL(15,2) DEFAULT 0.00,
+                            commission_amount DECIMAL(15,2) DEFAULT 0.00,
+                            commission_status VARCHAR(20) DEFAULT 'pending',
+                            stage VARCHAR(30) DEFAULT 'sewa',
+                            channel VARCHAR(50) DEFAULT 'link',
+                            points INT DEFAULT 1,
+                            status VARCHAR(20) DEFAULT 'active',
+                            created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+                            updated_at DATETIME DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
+                        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
+                    }
+                    if (!$db->tableExists('ci_referrers')) {
+                        $db->query("CREATE TABLE IF NOT EXISTS ci_referrers (
+                            id INT AUTO_INCREMENT PRIMARY KEY,
+                            company_id INT NOT NULL DEFAULT 2,
+                            referral_code VARCHAR(50) NOT NULL UNIQUE,
+                            name VARCHAR(150) NOT NULL,
+                            phone VARCHAR(50) NOT NULL,
+                            email VARCHAR(100) DEFAULT NULL,
+                            category VARCHAR(50) NOT NULL DEFAULT 'partner',
+                            bank_name VARCHAR(50) DEFAULT NULL,
+                            bank_account_number VARCHAR(50) DEFAULT NULL,
+                            bank_account_holder VARCHAR(150) DEFAULT NULL,
+                            commission_type VARCHAR(20) NOT NULL DEFAULT 'percentage',
+                            commission_rate DECIMAL(10,2) NOT NULL DEFAULT 5.00,
+                            points INT NOT NULL DEFAULT 0,
+                            status VARCHAR(20) NOT NULL DEFAULT 'active',
+                            notes TEXT DEFAULT NULL,
+                            created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+                            updated_at DATETIME DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
+                        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
+                    }
+
                     // Cek apakah transaksi rental ini sudah pernah dicatat referral-nya (cegah duplikasi)
                     $existingRefTx = $db->table('ci_client_referrals')
                         ->where('referred_rental_id', $rentalId)

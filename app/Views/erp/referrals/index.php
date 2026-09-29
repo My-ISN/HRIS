@@ -517,6 +517,7 @@ $user_info = $UsersModel->where('user_id', $usession['sup_user_id'] ?? 0)->first
         </button>
       </div>
       <form id="form_referrer" onsubmit="submitReferrerForm(event)">
+        <?= csrf_field() ?>
         <input type="hidden" name="id" id="ref_id" value="0">
         <div class="modal-body">
           <div class="form-group mb-2">
@@ -660,6 +661,7 @@ $user_info = $UsersModel->where('user_id', $usession['sup_user_id'] ?? 0)->first
         </button>
       </div>
       <form id="form_commission" onsubmit="submitCommissionForm(event)">
+        <?= csrf_field() ?>
         <input type="hidden" name="id" id="comm_tx_id" value="0">
         <div class="modal-body">
           <div class="form-group mb-2">
@@ -700,6 +702,7 @@ $user_info = $UsersModel->where('user_id', $usession['sup_user_id'] ?? 0)->first
         </button>
       </div>
       <form id="form_manual_point" onsubmit="submitManualPointForm(event)">
+        <?= csrf_field() ?>
         <div class="modal-body">
           <div class="form-group mb-2">
             <label class="font-weight-bold" style="font-size:12px;color:#475569;">Nama Mitra Pemberi Referral <span class="text-danger">*</span></label>
