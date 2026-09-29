@@ -378,21 +378,34 @@ class Payroll extends BaseController {
 					$combhr = $pay_salary.$view.$delete;
 					$status = '<span class="badge badge-light-danger">'.lang('Invoices.xin_unpaid').'</span>';
 
-					// Ongkir Kurir — hitung dari ci_rentals status=completed / Completed
+					// Ongkir Kurir — prioritaskan hitung dari ci_kurir_delivery_logs (25rb kirim, 30rb jemput), fallback ke ci_rentals
 					$total_ongkir = 0;
 					$db_ongkir_staff = \Config\Database::connect();
 					$ongkir_month = date('Y-m', strtotime($payment_date));
-					$ongkir_rows = $db_ongkir_staff->table('ci_rentals')
-						->where('kurir_id', $r['user_id'])
-						->groupStart()
-							->where('status', 'completed')
-							->orWhere('status', 'Completed')
-							->orWhere('status', 'COMPLETED')
-						->groupEnd()
-						->like('invoice_date', $ongkir_month, 'after')
-						->get()->getResultArray();
-					foreach ($ongkir_rows as $or) {
-						$total_ongkir += (int)($or['biaya_kirim'] ?? 0);
+					if ($db_ongkir_staff->tableExists('ci_kurir_delivery_logs')) {
+						$log_rows = $db_ongkir_staff->table('ci_kurir_delivery_logs')
+							->where('kurir_id', $r['user_id'])
+							->like('tanggal', $ongkir_month, 'after')
+							->get()->getResultArray();
+						if (!empty($log_rows)) {
+							foreach ($log_rows as $lr) {
+								$total_ongkir += (int)($lr['ongkir'] ?? 0);
+							}
+						}
+					}
+					if ($total_ongkir === 0) {
+						$ongkir_rows = $db_ongkir_staff->table('ci_rentals')
+							->where('kurir_id', $r['user_id'])
+							->groupStart()
+								->where('status', 'completed')
+								->orWhere('status', 'Completed')
+								->orWhere('status', 'COMPLETED')
+							->groupEnd()
+							->like('invoice_date', $ongkir_month, 'after')
+							->get()->getResultArray();
+						foreach ($ongkir_rows as $or) {
+							$total_ongkir += (int)($or['biaya_kirim'] ?? 0);
+						}
 					}
 					$allowance_amount += $total_ongkir;
 
@@ -1387,22 +1400,35 @@ class Payroll extends BaseController {
             $optional_deductions_amount = 0;
             foreach($optional_deductions as $sl) { $optional_deductions_amount += $sl['contract_amount']; }
 
-            // [Ongkir Kurir — hitung dari ci_rentals status=completed / Completed]
+            // [Ongkir Kurir — prioritaskan dari ci_kurir_delivery_logs (25rb kirim, 30rb jemput), fallback ci_rentals]
             $total_ongkir = 0;
             $db_ongkir_staff = \Config\Database::connect();
             $ongkir_month = date('Y-m', strtotime($salary_month));
-            $ongkir_rows = $db_ongkir_staff->table('ci_rentals')
-                ->where('kurir_id', $id)
-                ->groupStart()
-                    ->where('status', 'completed')
-                    ->orWhere('status', 'Completed')
-                    ->orWhere('status', 'COMPLETED')
-                ->groupEnd()
-                ->like('invoice_date', $ongkir_month, 'after')
-                ->get()->getResultArray();
-                
-            foreach ($ongkir_rows as $or) {
-                $total_ongkir += (int)($or['biaya_kirim'] ?? 0);
+            if ($db_ongkir_staff->tableExists('ci_kurir_delivery_logs')) {
+                $log_rows = $db_ongkir_staff->table('ci_kurir_delivery_logs')
+                    ->where('kurir_id', $id)
+                    ->like('tanggal', $ongkir_month, 'after')
+                    ->get()->getResultArray();
+                if (!empty($log_rows)) {
+                    foreach ($log_rows as $lr) {
+                        $total_ongkir += (int)($lr['ongkir'] ?? 0);
+                    }
+                }
+            }
+            if ($total_ongkir === 0) {
+                $ongkir_rows = $db_ongkir_staff->table('ci_rentals')
+                    ->where('kurir_id', $id)
+                    ->groupStart()
+                        ->where('status', 'completed')
+                        ->orWhere('status', 'Completed')
+                        ->orWhere('status', 'COMPLETED')
+                    ->groupEnd()
+                    ->like('invoice_date', $ongkir_month, 'after')
+                    ->get()->getResultArray();
+                    
+                foreach ($ongkir_rows as $or) {
+                    $total_ongkir += (int)($or['biaya_kirim'] ?? 0);
+                }
             }
             $allowance_amount += $total_ongkir;
 

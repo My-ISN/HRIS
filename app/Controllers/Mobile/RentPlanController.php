@@ -1902,6 +1902,12 @@ class RentPlanController extends BaseMobileController
             }
 
             // 5. Update rental status to completed (if rental exists)
+            $this->ensureKurirLogTable($db);
+            $kurirId = (int)($this->request->getPost('kurir_id') ?: $this->request->getPost('user_id') ?: 0);
+            if (!$kurirId && !empty($rental['kurir_id'])) {
+                $kurirId = (int)$rental['kurir_id'];
+            }
+
             $rentalUpdate = [
                 'status'     => 'completed',
                 'updated_at' => date('Y-m-d H:i:s'),
@@ -1912,11 +1918,44 @@ class RentPlanController extends BaseMobileController
             if (!empty($savedVideo)) {
                 $rentalUpdate['video_pengembalian'] = $savedVideo;
             }
+            if ($kurirId > 0) {
+                $rentalUpdate['kurir_jemput_id'] = $kurirId;
+                $rentalUpdate['tanggal_jemput']  = date('Y-m-d');
+            }
 
             if ($rental) {
                 $db->table('ci_rentals')
                     ->where('rental_id', $rental['rental_id'])
                     ->update($rentalUpdate);
+
+                // 5b. Catat log penjemputan kurir senilai Rp 30.000 (Task #5721)
+                if ($kurirId > 0) {
+                    $checkLog = $db->table('ci_kurir_delivery_logs')
+                        ->where('rental_id', $rental['rental_id'])
+                        ->where('tipe_aktivitas', 'penjemputan')
+                        ->get()->getRowArray();
+
+                    if ($checkLog) {
+                        $db->table('ci_kurir_delivery_logs')
+                            ->where('id', $checkLog['id'])
+                            ->update([
+                                'kurir_id' => $kurirId,
+                                'barcode'  => $barcode ?: $checkLog['barcode'],
+                                'tanggal'  => date('Y-m-d'),
+                                'ongkir'   => 30000,
+                            ]);
+                    } else {
+                        $db->table('ci_kurir_delivery_logs')->insert([
+                            'rental_id'      => $rental['rental_id'],
+                            'kurir_id'       => $kurirId,
+                            'tipe_aktivitas' => 'penjemputan',
+                            'ongkir'         => 30000,
+                            'barcode'        => $barcode,
+                            'tanggal'        => date('Y-m-d'),
+                            'created_at'     => date('Y-m-d H:i:s'),
+                        ]);
+                    }
+                }
             }
 
             // 6. Update laptop unit status to Tersedia (Ready) and optionally condition
@@ -2112,6 +2151,37 @@ class RentPlanController extends BaseMobileController
     }
 
 
+    private function ensureKurirLogTable($db)
+    {
+        try {
+            $db->query("CREATE TABLE IF NOT EXISTS ci_kurir_delivery_logs (
+                id INT AUTO_INCREMENT PRIMARY KEY,
+                rental_id INT NOT NULL,
+                kurir_id INT NOT NULL,
+                tipe_aktivitas ENUM('pengantaran', 'penjemputan') NOT NULL,
+                ongkir INT NOT NULL DEFAULT 0,
+                barcode VARCHAR(100) NULL,
+                tanggal DATE NOT NULL,
+                created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+                INDEX idx_rental (rental_id),
+                INDEX idx_kurir (kurir_id),
+                INDEX idx_tanggal (tanggal),
+                INDEX idx_tipe (tipe_aktivitas)
+            ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
+
+            $colCheckJemput = $db->query("SHOW COLUMNS FROM ci_rentals LIKE 'kurir_jemput_id'")->getRow();
+            if (!$colCheckJemput) {
+                $db->query("ALTER TABLE ci_rentals ADD COLUMN kurir_jemput_id INT NULL AFTER kurir_id");
+            }
+            $colCheckTglJemput = $db->query("SHOW COLUMNS FROM ci_rentals LIKE 'tanggal_jemput'")->getRow();
+            if (!$colCheckTglJemput) {
+                $db->query("ALTER TABLE ci_rentals ADD COLUMN tanggal_jemput DATE NULL AFTER tanggal_kirim");
+            }
+        } catch (\Throwable $e) {
+            log_message('error', 'ensureKurirLogTable error: ' . $e->getMessage());
+        }
+    }
+
     public function send_rental_laptop()
     {
         try {
@@ -2127,6 +2197,9 @@ class RentPlanController extends BaseMobileController
             $barcode = trim((string)$barcode);
             $db = \Config\Database::connect();
             $db->transStart();
+
+            $this->ensureKurirLogTable($db);
+            $kurirId = (int)($this->request->getPost('kurir_id') ?: $this->request->getPost('user_id') ?: 0);
 
             // 1. Verify laptop unit if barcode provided
             $unit = null;
@@ -2158,6 +2231,10 @@ class RentPlanController extends BaseMobileController
 
             if (!$rental) {
                 return $this->respond(['status' => false, 'message' => 'Data rental tidak ditemukan untuk pengiriman ini.'], 404);
+            }
+
+            if (!$kurirId && !empty($rental['kurir_id'])) {
+                $kurirId = (int)$rental['kurir_id'];
             }
 
             // 3. Ensure columns exist dynamically in ci_rentals
@@ -2208,6 +2285,9 @@ class RentPlanController extends BaseMobileController
                 'tanggal_kirim' => date('Y-m-d'),
                 'updated_at'    => date('Y-m-d H:i:s'),
             ];
+            if ($kurirId > 0 && empty($rental['kurir_id'])) {
+                $rentalUpdate['kurir_id'] = $kurirId;
+            }
             if (!empty($savedPhotos)) {
                 $rentalUpdate['foto_kirim'] = json_encode($savedPhotos);
             }
@@ -2226,6 +2306,35 @@ class RentPlanController extends BaseMobileController
             $db->table('ci_rentals')
                 ->where('rental_id', $rental['rental_id'])
                 ->update($rentalUpdate);
+
+            // 6b. Catat log pengantaran kurir senilai Rp 25.000 (Task #5721)
+            if ($kurirId > 0) {
+                $checkLog = $db->table('ci_kurir_delivery_logs')
+                    ->where('rental_id', $rental['rental_id'])
+                    ->where('tipe_aktivitas', 'pengantaran')
+                    ->get()->getRowArray();
+
+                if ($checkLog) {
+                    $db->table('ci_kurir_delivery_logs')
+                        ->where('id', $checkLog['id'])
+                        ->update([
+                            'kurir_id' => $kurirId,
+                            'barcode'  => $barcode ?: $checkLog['barcode'],
+                            'tanggal'  => date('Y-m-d'),
+                            'ongkir'   => 25000,
+                        ]);
+                } else {
+                    $db->table('ci_kurir_delivery_logs')->insert([
+                        'rental_id'      => $rental['rental_id'],
+                        'kurir_id'       => $kurirId,
+                        'tipe_aktivitas' => 'pengantaran',
+                        'ongkir'         => 25000,
+                        'barcode'        => $barcode,
+                        'tanggal'        => date('Y-m-d'),
+                        'created_at'     => date('Y-m-d H:i:s'),
+                    ]);
+                }
+            }
 
             // 7. Update laptop unit status to 'Disewa' if barcode exists
             if (!empty($barcode) && $unit) {

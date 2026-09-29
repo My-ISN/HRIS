@@ -155,19 +155,19 @@
     <div class="exp-stat-card">
       <div class="exp-stat-label">Total Ongkos Kirim</div>
       <div class="exp-stat-value text-primary" id="stat-ongkir">Rp 0</div>
-      <div class="exp-stat-sub">Akumulasi periode terpilih</div>
+      <div class="exp-stat-sub">Akumulasi ongkir kurir</div>
     </div>
   </div>
   <div class="col-xl-3 col-md-6 mb-2">
     <div class="exp-stat-card">
-      <div class="exp-stat-label">Total Pengantaran</div>
+      <div class="exp-stat-label">Total Tugas Kurir</div>
       <div class="exp-stat-value" style="color:#6366f1;" id="stat-antar">0</div>
-      <div class="exp-stat-sub">Pesanan diantar kurir</div>
+      <div class="exp-stat-sub">Scan pengantaran & jemput</div>
     </div>
   </div>
   <div class="col-xl-3 col-md-6 mb-2">
     <div class="exp-stat-card">
-      <div class="exp-stat-label">Pengantaran Selesai</div>
+      <div class="exp-stat-label">Selesai / Terjemput</div>
       <div class="exp-stat-value text-success" id="stat-selesai">0</div>
       <div class="exp-stat-sub">Status rental completed</div>
     </div>
@@ -218,7 +218,7 @@
 <div class="card mb-3" style="border-radius:12px;border:none;box-shadow:0 1px 4px rgba(0,0,0,.06);">
   <div class="card-header bg-white py-3 d-flex justify-content-between align-items-center" style="border-bottom: 1px solid rgba(0,0,0,.06);">
     <h5 class="m-0 font-weight-bold" style="color: #2e3a59; font-size:15px;">
-      <i class="feather icon-list mr-2 text-primary"></i>Detail Riwayat Pengantaran
+      <i class="feather icon-list mr-2 text-primary"></i>Detail Riwayat Pengantaran & Penjemputan
     </h5>
   </div>
   <div class="card-body p-3">
@@ -228,11 +228,11 @@
           <tr style="background:#f8fafc;color:#475569;font-size:12px;text-transform:uppercase;letter-spacing:.3px;">
             <th style="width: 4%;">#</th>
             <th style="width: 18%;">Pelanggan</th>
-            <th style="width: 11%;">Tgl Kirim</th>
+            <th style="width: 11%;">Tgl Scan</th>
             <th style="width: 15%;">Kurir</th>
             <th style="width: 25%;">Alamat / Tujuan</th>
             <th style="width: 11%; text-align:right;">Ongkir</th>
-            <th style="width: 10%; text-align:center;">Tipe</th>
+            <th style="width: 10%; text-align:center;">Aktivitas</th>
             <th style="width: 6%; text-align:center;">Status</th>
           </tr>
         </thead>
