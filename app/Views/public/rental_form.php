@@ -22,6 +22,10 @@ $deposit_standar = $deposit_standar ?? get_rental_deposit_standar(2);
 @keyframes ocrSpin {
   to { transform: rotate(360deg); }
 }
+@keyframes fadeInCustom {
+  from { opacity: 0; transform: translateY(-4px); }
+  to { opacity: 1; transform: translateY(0); }
+}
 .ocr-highlight {
   animation: ocrGlow 2.5s ease-out;
   border-color: #00C896 !important;
@@ -1470,16 +1474,34 @@ input, select, textarea { border-radius: 8px !important; }
         <label>Nomor WA Keluarga <span style="color:#FF6B35;">*</span> <span style="color:#8B8B9E;font-weight:400;">(darurat)</span></label>
         <input type="tel" id="family_phone" name="family_phone" placeholder="628xxxxx" inputmode="numeric" pattern="[0-9]*" oninput="this.value = this.value.replace(/[^0-9]/g, '')">
       </div>
-      <div class="form-group">
-        <label>Sumber Informasi <span style="color:#FF6B35;">*</span></label>
-        <div class="custom-select-wrap">
-          <select id="tau_dari" name="tau_dari" class="custom-select">
+      <div class="form-group" id="group-tau-dari">
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
+          <label style="margin-bottom:0;">Sumber Informasi <span style="color:#FF6B35;">*</span></label>
+          <button type="button" id="btn-toggle-custom-tau-dari" onclick="toggleTauDariCustomInput()" style="background:none; border:none; color:var(--primary); font-size:11.5px; font-weight:600; cursor:pointer; padding:0; display:inline-flex; align-items:center; gap:4px; text-decoration:underline;">
+            <span id="toggle-tau-dari-text">Ketik Sendiri</span>
+          </button>
+        </div>
+        <div class="custom-select-wrap" id="tau_dari_select_wrap">
+          <select id="tau_dari" name="tau_dari" class="custom-select" onchange="handleTauDariChange()">
             <option value="">-- Pilih --</option>
-            <?php foreach ($tau_dari_options as $option): ?>
-              <option value="<?= esc($option) ?>"><?= esc($option) ?></option>
+            <?php 
+              $hasCustomOpt = false;
+              foreach ($tau_dari_options as $option): 
+                $optLower = strtolower(trim($option));
+                $isCustomOpt = in_array($optLower, ['lain-lain', 'lain lain', 'lainnya', 'ketik sendiri', 'lainnya (ketik sendiri)']);
+                if ($isCustomOpt) $hasCustomOpt = true;
+                $label = $isCustomOpt ? 'Lainnya (Ketik Sendiri)' : $option;
+            ?>
+              <option value="<?= esc($option) ?>" data-custom="<?= $isCustomOpt ? '1' : '0' ?>"><?= esc($label) ?></option>
             <?php endforeach; ?>
+            <?php if (!$hasCustomOpt): ?>
+              <option value="Lainnya" data-custom="1">Lainnya (Ketik Sendiri)</option>
+            <?php endif; ?>
           </select>
           <span class="select-arrow">▾</span>
+        </div>
+        <div id="tau_dari_custom_wrap" style="display:none; margin-top:8px; animation: fadeInCustom .2s ease;">
+          <input type="text" id="tau_dari_custom" name="tau_dari_custom" placeholder="Ketik sumber informasi di sini (contoh: Rekan Kerja, Brosur, Event, dsb)..." maxlength="80" autocomplete="off">
         </div>
       </div>
       <div class="form-group">
@@ -1615,6 +1637,10 @@ input, select, textarea { border-radius: 8px !important; }
           <div style="display: flex; justify-content: space-between; margin-bottom: 6px;">
             <span style="color: var(--muted);">No. WhatsApp:</span>
             <strong id="review-renter-phone" style="color: var(--text);">—</strong>
+          </div>
+          <div style="display: flex; justify-content: space-between; margin-bottom: 6px;">
+            <span style="color: var(--muted);">Sumber Info:</span>
+            <strong id="review-tau-dari" style="color: var(--text);">—</strong>
           </div>
           <div style="display: flex; justify-content: space-between; margin-bottom: 6px;">
             <span style="color: var(--muted);">Skema Jaminan:</span>
@@ -2104,6 +2130,14 @@ function goToStep(step) {
       document.getElementById('tau_dari')?.focus();
       return;
     }
+    if (isTauDariCustom(tauDari)) {
+      const customVal = (document.getElementById('tau_dari_custom')?.value || '').trim();
+      if (!customVal) {
+        alert('Mohon ketik sumber informasi Anda.');
+        document.getElementById('tau_dari_custom')?.focus();
+        return;
+      }
+    }
 
     // 3. Validasi rekening pengembalian deposit jika ada deposit
     if (currentDeposit > 0) {
@@ -2251,6 +2285,8 @@ function updateConfirmationReview() {
   if (rRenterName) rRenterName.textContent = renterName || '—';
   const rRenterPhone = document.getElementById('review-renter-phone');
   if (rRenterPhone) rRenterPhone.textContent = renterPhone || '—';
+  const rTauDari = document.getElementById('review-tau-dari');
+  if (rTauDari) rTauDari.textContent = getResolvedTauDari() || '—';
 
   // Jaminan
   const rJaminan = document.getElementById('review-jaminan-scheme');
@@ -2291,6 +2327,81 @@ function updateConfirmationReview() {
       rAdminStatus.style.color = '#FF5252';
     }
   }
+}
+
+function isTauDariCustom(val) {
+  if (!val) return false;
+  const selectEl = document.getElementById('tau_dari');
+  if (selectEl && selectEl.selectedIndex >= 0) {
+    const selectedOpt = selectEl.options[selectEl.selectedIndex];
+    if (selectedOpt && selectedOpt.getAttribute('data-custom') === '1') {
+      return true;
+    }
+  }
+  const v = val.toLowerCase().trim();
+  return ['lain-lain', 'lain lain', 'lainnya', 'ketik sendiri', 'lainnya (ketik sendiri)', 'other'].includes(v);
+}
+
+function handleTauDariChange() {
+  const selectEl = document.getElementById('tau_dari');
+  const customWrap = document.getElementById('tau_dari_custom_wrap');
+  const customInput = document.getElementById('tau_dari_custom');
+  const toggleBtnText = document.getElementById('toggle-tau-dari-text');
+  if (!selectEl || !customWrap) return;
+
+  if (isTauDariCustom(selectEl.value)) {
+    customWrap.style.display = 'block';
+    if (customInput) {
+      customInput.focus();
+    }
+    if (toggleBtnText) toggleBtnText.textContent = 'Pilih dari Daftar';
+  } else {
+    customWrap.style.display = 'none';
+    if (customInput) {
+      customInput.value = '';
+    }
+    if (toggleBtnText) toggleBtnText.textContent = 'Ketik Sendiri';
+  }
+}
+
+function toggleTauDariCustomInput() {
+  const selectEl = document.getElementById('tau_dari');
+  const customWrap = document.getElementById('tau_dari_custom_wrap');
+  const customInput = document.getElementById('tau_dari_custom');
+  const toggleBtnText = document.getElementById('toggle-tau-dari-text');
+  if (!selectEl || !customWrap) return;
+
+  const isCurrentlyCustom = customWrap.style.display !== 'none';
+  if (isCurrentlyCustom) {
+    customWrap.style.display = 'none';
+    if (customInput) customInput.value = '';
+    if (isTauDariCustom(selectEl.value)) {
+      selectEl.value = '';
+    }
+    if (toggleBtnText) toggleBtnText.textContent = 'Ketik Sendiri';
+  } else {
+    for (let i = 0; i < selectEl.options.length; i++) {
+      if (selectEl.options[i].getAttribute('data-custom') === '1' || isTauDariCustom(selectEl.options[i].value)) {
+        selectEl.selectedIndex = i;
+        break;
+      }
+    }
+    customWrap.style.display = 'block';
+    if (customInput) {
+      customInput.focus();
+    }
+    if (toggleBtnText) toggleBtnText.textContent = 'Pilih dari Daftar';
+  }
+}
+
+function getResolvedTauDari() {
+  const selectEl = document.getElementById('tau_dari');
+  const selectVal = selectEl ? selectEl.value : '';
+  if (isTauDariCustom(selectVal)) {
+    const customVal = (document.getElementById('tau_dari_custom')?.value || '').trim();
+    return customVal || selectVal;
+  }
+  return selectVal;
 }
 
 function selectKesesuaianAdmin(val) {
@@ -3566,7 +3677,16 @@ function submitForm() {
   if (window.nikDuplicateError) { alert(window.nikDuplicateError); goToStep(3); document.getElementById('nik_pribadi')?.focus(); return; }
   if (!phone)       { alert('Nomor WhatsApp wajib diisi'); goToStep(3); return; }
   if (!familyPhone) { alert('Nomor WA keluarga wajib diisi'); goToStep(3); return; }
-  if (!tauDari)     { alert('Kolom "Sumber Informasi" wajib diisi'); goToStep(3); return; }
+  if (!tauDari)     { alert('Kolom "Sumber Informasi" wajib dipilih'); goToStep(3); return; }
+  if (isTauDariCustom(tauDari)) {
+    const customVal = (document.getElementById('tau_dari_custom')?.value || '').trim();
+    if (!customVal) {
+      alert('Mohon ketik sumber informasi Anda');
+      goToStep(3);
+      document.getElementById('tau_dari_custom')?.focus();
+      return;
+    }
+  }
 
   // Validasi jaminan berdasarkan opsi yang dipilih
   if (currentScheme === 'deposit_2dok') {
@@ -3647,7 +3767,8 @@ function submitForm() {
   formData.append('keperluan',      document.getElementById('keperluan')?.value || 'Sewa Pribadi');
   formData.append('renter_phone',   document.getElementById('renter_phone')?.value || '');
   formData.append('family_phone',   document.getElementById('family_phone')?.value || '');
-  formData.append('tau_dari',       document.getElementById('tau_dari')?.value || '');
+  formData.append('tau_dari',        getResolvedTauDari());
+  formData.append('tau_dari_custom', (document.getElementById('tau_dari_custom')?.value || '').trim());
   formData.append('nama_bank',      document.getElementById('nama_bank')?.value || '');
   formData.append('nomor_rekening', document.getElementById('nomor_rekening')?.value || '');
   formData.append('nama_rekening',  document.getElementById('nama_rekening')?.value || '');

@@ -184,7 +184,14 @@ class RentalPublic extends BaseController
         $ktpProv     = trim($request->getPost('ktp_province_name') ?? '');
         $nik         = trim($request->getPost('nik_pribadi') ?? '');
         $keperluan   = trim($request->getPost('keperluan') ?? 'Sewa Pribadi');
-        $tauDari     = trim($request->getPost('tau_dari') ?? '') ?: 'rental-public';
+        $tauDari     = trim($request->getPost('tau_dari') ?? '');
+        $tauDariCustom = trim($request->getPost('tau_dari_custom') ?? '');
+        if ((empty($tauDari) || in_array(strtolower($tauDari), ['lain-lain', 'lain lain', 'lainnya', 'ketik sendiri', 'lainnya (ketik sendiri)', 'other'])) && !empty($tauDariCustom)) {
+            $tauDari = $tauDariCustom;
+        }
+        if (empty($tauDari)) {
+            $tauDari = 'rental-public';
+        }
         $referralCode= trim($request->getPost('referral_code') ?? '');
 
         // Validation of primary fields
@@ -469,7 +476,7 @@ class RentalPublic extends BaseController
                 'jaminan_tambahan'         => $request->getPost('jaminan_types_json') ?? '[]',
                 'accessories'              => $accessoriesJson,
                 'nik_pribadi'              => $cleanNik,
-                'tau_dari'                 => $tauDari,
+                'tau_dari'                 => mb_substr($tauDari, 0, 80),
                 'kesesuaian_admin'         => trim($request->getPost('kesesuaian_admin') ?? '') ?: 'sudah_sesuai',
                 'masukan_admin'            => trim($request->getPost('masukan_admin') ?? '') ?: null,
                 'rak'                      => $rakId,
