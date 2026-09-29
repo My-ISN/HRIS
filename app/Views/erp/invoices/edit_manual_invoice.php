@@ -147,7 +147,7 @@ if ($user_info['user_type'] == 'staff') {
                       </div>
                     </div>
                   </div>
-                  <div class="col-md-4">
+                  <div class="col-md-3">
                     <div class="form-group">
                       <label for="account_id">
                         Rekening Pembayaran (Opsional)
@@ -161,6 +161,18 @@ if ($user_info['user_type'] == 'staff') {
                           </option>
                           <?php endforeach; ?>
                         <?php endif; ?>
+                      </select>
+                    </div>
+                  </div>
+                  <div class="col-md-2">
+                    <div class="form-group">
+                      <label for="status">
+                        Status Pembayaran <span class="text-danger">*</span>
+                      </label>
+                      <select class="form-control" name="status">
+                        <option value="0" <?= ((int)($invoice['status'] ?? 0) === 0) ? 'selected' : ''; ?>>Belum Lunas</option>
+                        <option value="1" <?= ((int)($invoice['status'] ?? 0) === 1) ? 'selected' : ''; ?>>Lunas</option>
+                        <option value="2" <?= ((int)($invoice['status'] ?? 0) === 2) ? 'selected' : ''; ?>>Dibatalkan</option>
                       </select>
                     </div>
                   </div>
