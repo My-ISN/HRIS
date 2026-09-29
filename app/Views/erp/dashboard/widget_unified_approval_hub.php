@@ -618,18 +618,17 @@ if (!empty($usession['sup_user_id'])) {
     var id = $(this).data('id');
     var $btn = $(this);
 
-    swal({
-      title: "Tolak To-Do List?",
+    Swal.fire({
+title: "Tolak To-Do List?",
       text: "Tugas ini akan dikembalikan ke status belum selesai agar staf memperbaikinya:",
-      type: "warning",
+      icon: "warning",
       showCancelButton: true,
-      confirmButtonClass: "btn-danger",
       confirmButtonText: "Ya, Tolak!",
       cancelButtonText: "Batal",
-      closeOnConfirm: true
-    }, function(isConfirm) {
-      if (!isConfirm) return;
-      $btn.prop('disabled', true).html('<i class="feather icon-loader fa-spin"></i>');
+      confirmButtonColor: "#dc3545"
+    }).then((result) => {
+      if (!result.isConfirmed) return;
+$btn.prop('disabled', true).html('<i class="feather icon-loader fa-spin"></i>');
 
       $.ajax({
         url: '<?= site_url("erp/todo/quick_approve_todo") ?>',
@@ -697,18 +696,17 @@ if (!empty($usession['sup_user_id'])) {
     var id = $(this).data('id');
     var $btn = $(this);
 
-    swal({
-      title: "Tolak Ide Kreatif?",
+    Swal.fire({
+title: "Tolak Ide Kreatif?",
       text: "Apakah Anda yakin ingin menolak usulan ide kreatif ini?",
-      type: "warning",
+      icon: "warning",
       showCancelButton: true,
-      confirmButtonClass: "btn-danger",
       confirmButtonText: "Ya, Tolak!",
       cancelButtonText: "Batal",
-      closeOnConfirm: true
-    }, function(isConfirm) {
-      if (!isConfirm) return;
-      $btn.prop('disabled', true).html('<i class="feather icon-loader fa-spin"></i>');
+      confirmButtonColor: "#dc3545"
+    }).then((result) => {
+      if (!result.isConfirmed) return;
+$btn.prop('disabled', true).html('<i class="feather icon-loader fa-spin"></i>');
 
       $.ajax({
         url: '<?= site_url("erp/creative-ideas/quick_update_status") ?>',
@@ -777,18 +775,17 @@ if (!empty($usession['sup_user_id'])) {
     var rowId = $(this).data('row-id');
     var $btn = $(this);
 
-    swal({
-      title: "Tolak Pengajuan Absensi?",
+    Swal.fire({
+title: "Tolak Pengajuan Absensi?",
       text: "Absensi manual ini akan ditolak dan tidak dihitung hadir.",
-      type: "warning",
+      icon: "warning",
       showCancelButton: true,
-      confirmButtonClass: "btn-danger",
       confirmButtonText: "Ya, Tolak!",
       cancelButtonText: "Batal",
-      closeOnConfirm: true
-    }, function(isConfirm) {
-      if (!isConfirm) return;
-      $btn.prop('disabled', true).html('<i class="feather icon-loader fa-spin"></i>');
+      confirmButtonColor: "#dc3545"
+    }).then((result) => {
+      if (!result.isConfirmed) return;
+$btn.prop('disabled', true).html('<i class="feather icon-loader fa-spin"></i>');
 
       $.ajax({
         url: '<?= site_url("erp/timesheet/approve_attendance") ?>',
@@ -855,18 +852,17 @@ if (!empty($usession['sup_user_id'])) {
     var id = $(this).data('id');
     var $btn = $(this);
 
-    swal({
-      title: "Tolak Peminjaman Barang?",
+    Swal.fire({
+title: "Tolak Peminjaman Barang?",
       text: "Pengajuan peminjaman barang ini akan ditolak.",
-      type: "warning",
+      icon: "warning",
       showCancelButton: true,
-      confirmButtonClass: "btn-danger",
       confirmButtonText: "Ya, Tolak!",
       cancelButtonText: "Batal",
-      closeOnConfirm: true
-    }, function(isConfirm) {
-      if (!isConfirm) return;
-      $btn.prop('disabled', true).html('<i class="feather icon-loader fa-spin"></i>');
+      confirmButtonColor: "#dc3545"
+    }).then((result) => {
+      if (!result.isConfirmed) return;
+$btn.prop('disabled', true).html('<i class="feather icon-loader fa-spin"></i>');
 
       $.ajax({
         url: '<?= site_url("erp/assets/approve_borrowing") ?>',
@@ -933,18 +929,17 @@ if (!empty($usession['sup_user_id'])) {
     var id = $(this).data('id');
     var $btn = $(this);
 
-    swal({
-      title: "Tolak Permohonan Cuti?",
+    Swal.fire({
+title: "Tolak Permohonan Cuti?",
       text: "Permohonan cuti staf ini akan ditolak.",
-      type: "warning",
+      icon: "warning",
       showCancelButton: true,
-      confirmButtonClass: "btn-danger",
       confirmButtonText: "Ya, Tolak!",
       cancelButtonText: "Batal",
-      closeOnConfirm: true
-    }, function(isConfirm) {
-      if (!isConfirm) return;
-      $btn.prop('disabled', true).html('<i class="feather icon-loader fa-spin"></i>');
+      confirmButtonColor: "#dc3545"
+    }).then((result) => {
+      if (!result.isConfirmed) return;
+$btn.prop('disabled', true).html('<i class="feather icon-loader fa-spin"></i>');
 
       $.ajax({
         url: '<?= site_url("erp/leave/quick_approve_leave") ?>',
