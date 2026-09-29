@@ -632,48 +632,98 @@ try {
     logIt("QUICKSEND CHECK ERROR: " . $e->getMessage());
 }
 
-// ── Cek nomor WhatsApp di tabel ci_rentals — nomor penyewa/kontak rental, jangan dibalas bot ──
+// ── Cek Klien Lama (Old Client) & Rental Contact — jangan pernah dibalas bot ──
+// Memeriksa:
+// 1. ci_rentals (kolom whatsapp & emergency_contact_number)
+// 2. data_penyewa_perusahaan (kolom no_telpon)
+// 3. ci_erp_users (kolom contact_number & emergency_contact_number where user_type='customer')
+// 4. ci_rental_debts (debitur hutang aktif belum lunas)
 try {
-    $phoneSuffix9Rental = substr($phone, -9);
-    $stmtRentalWa = $pdo->query("SELECT whatsapp FROM ci_rentals WHERE whatsapp IS NOT NULL AND whatsapp != ''");
-    $rentalWaHits = $stmtRentalWa->fetchAll(PDO::FETCH_COLUMN);
-    foreach ($rentalWaHits as $rentalWaRaw) {
-        foreach (preg_split('/[,;\n]+/', (string)$rentalWaRaw) as $rentalWaOne) {
-            $rentalWaClean = preg_replace('/\D/', '', $rentalWaOne);
-            if ($rentalWaClean !== '' && substr($rentalWaClean, -9) === $phoneSuffix9Rental) {
-                logIt("RENTAL CONTACT: $phone diabaikan (cocok dengan $rentalWaClean di ci_rentals)");
-                http_response_code(200);
-                exit('OK');
+    $cleanPhone = preg_replace('/\D/', '', (string)$phone);
+    $phoneSuf9  = (strlen($cleanPhone) >= 9) ? substr($cleanPhone, -9) : $cleanPhone;
+    $phoneSuf8  = (strlen($cleanPhone) >= 8) ? substr($cleanPhone, -8) : $cleanPhone;
+
+    // 1. ci_rentals (whatsapp & emergency_contact_number)
+    $stmtRental = $pdo->query("SELECT nama_pribadi, whatsapp, emergency_contact_number FROM ci_rentals WHERE (whatsapp IS NOT NULL AND whatsapp != '') OR (emergency_contact_number IS NOT NULL AND emergency_contact_number != '')");
+    while ($rRow = $stmtRental->fetch(PDO::FETCH_ASSOC)) {
+        foreach ([$rRow['whatsapp'], $rRow['emergency_contact_number']] as $rRaw) {
+            if (empty($rRaw)) continue;
+            foreach (preg_split('/[,;\/\n]+/', (string)$rRaw) as $rOne) {
+                $rClean = preg_replace('/\D/', '', $rOne);
+                if (strlen($rClean) >= 8) {
+                    if (substr($rClean, -9) === $phoneSuf9 || substr($rClean, -8) === $phoneSuf8 || $rClean === $cleanPhone) {
+                        $clientName = trim($rRow['nama_pribadi'] ?? '');
+                        logIt("OLD CLIENT CONTACT: $phone diabaikan (cocok dengan $rClean di ci_rentals: $clientName)");
+                        http_response_code(200);
+                        exit('OK');
+                    }
+                }
             }
         }
     }
-} catch (\Throwable $e) {
-    logIt("RENTAL WA CHECK ERROR: " . $e->getMessage());
-}
 
-// ── Cek nomor debitur / orang yang memiliki hutang aktif di Rent Plan (ci_rental_debts) — jangan dibalas bot ──
-try {
-    $phoneSuffix9Debt = substr($phone, -9);
-    $stmtDebtWa = $pdo->query("
-        SELECT r.whatsapp 
+    // 2. data_penyewa_perusahaan (no_telpon)
+    $stmtPerusahaan = $pdo->query("SELECT nama_instansi, nama_penanggung_jawab, no_telpon FROM data_penyewa_perusahaan WHERE no_telpon IS NOT NULL AND no_telpon != ''");
+    while ($pRow = $stmtPerusahaan->fetch(PDO::FETCH_ASSOC)) {
+        if (empty($pRow['no_telpon'])) continue;
+        foreach (preg_split('/[,;\/\n]+/', (string)$pRow['no_telpon']) as $pOne) {
+            $pClean = preg_replace('/\D/', '', $pOne);
+            if (strlen($pClean) >= 8) {
+                if (substr($pClean, -9) === $phoneSuf9 || substr($pClean, -8) === $phoneSuf8 || $pClean === $cleanPhone) {
+                    $instansiName = trim($pRow['nama_instansi'] ?: ($pRow['nama_penanggung_jawab'] ?? ''));
+                    logIt("OLD CLIENT CONTACT: $phone diabaikan (cocok dengan $pClean di data_penyewa_perusahaan: $instansiName)");
+                    http_response_code(200);
+                    exit('OK');
+                }
+            }
+        }
+    }
+
+    // 3. ci_erp_users (customer)
+    $stmtCust = $pdo->query("SELECT first_name, last_name, contact_number, emergency_contact_number FROM ci_erp_users WHERE user_type = 'customer' AND ((contact_number IS NOT NULL AND contact_number != '') OR (emergency_contact_number IS NOT NULL AND emergency_contact_number != ''))");
+    while ($cRow = $stmtCust->fetch(PDO::FETCH_ASSOC)) {
+        foreach ([$cRow['contact_number'], $cRow['emergency_contact_number']] as $cRaw) {
+            if (empty($cRaw)) continue;
+            foreach (preg_split('/[,;\/\n]+/', (string)$cRaw) as $cOne) {
+                $cClean = preg_replace('/\D/', '', $cOne);
+                if (strlen($cClean) >= 8) {
+                    if (substr($cClean, -9) === $phoneSuf9 || substr($cClean, -8) === $phoneSuf8 || $cClean === $cleanPhone) {
+                        $custName = trim(($cRow['first_name'] ?? '') . ' ' . ($cRow['last_name'] ?? ''));
+                        logIt("OLD CLIENT CONTACT: $phone diabaikan (cocok dengan $cClean di ci_erp_users: $custName)");
+                        http_response_code(200);
+                        exit('OK');
+                    }
+                }
+            }
+        }
+    }
+
+    // 4. ci_rental_debts (debitur yang memiliki hutang aktif belum lunas)
+    $stmtDebt = $pdo->query("
+        SELECT r.nama_pribadi, r.whatsapp, r.emergency_contact_number 
         FROM ci_rental_debts d 
         JOIN ci_rentals r ON r.rental_id = d.rental_id 
         WHERE d.status != 'lunas' 
-          AND r.whatsapp IS NOT NULL AND r.whatsapp != ''
+          AND ((r.whatsapp IS NOT NULL AND r.whatsapp != '') OR (r.emergency_contact_number IS NOT NULL AND r.emergency_contact_number != ''))
     ");
-    $debtWaHits = $stmtDebtWa->fetchAll(PDO::FETCH_COLUMN);
-    foreach ($debtWaHits as $debtWaRaw) {
-        foreach (preg_split('/[,;\n]+/', (string)$debtWaRaw) as $debtWaOne) {
-            $debtWaClean = preg_replace('/\D/', '', $debtWaOne);
-            if ($debtWaClean !== '' && substr($debtWaClean, -9) === $phoneSuffix9Debt) {
-                logIt("DEBTOR CONTACT: $phone diabaikan (memiliki hutang aktif di ci_rental_debts)");
-                http_response_code(200);
-                exit('OK');
+    while ($dRow = $stmtDebt->fetch(PDO::FETCH_ASSOC)) {
+        foreach ([$dRow['whatsapp'], $dRow['emergency_contact_number']] as $dRaw) {
+            if (empty($dRaw)) continue;
+            foreach (preg_split('/[,;\/\n]+/', (string)$dRaw) as $dOne) {
+                $dClean = preg_replace('/\D/', '', $dOne);
+                if (strlen($dClean) >= 8) {
+                    if (substr($dClean, -9) === $phoneSuf9 || substr($dClean, -8) === $phoneSuf8 || $dClean === $cleanPhone) {
+                        $debtorName = trim($dRow['nama_pribadi'] ?? '');
+                        logIt("DEBTOR CONTACT: $phone diabaikan (memiliki hutang aktif di ci_rental_debts: $debtorName)");
+                        http_response_code(200);
+                        exit('OK');
+                    }
+                }
             }
         }
     }
 } catch (\Throwable $e) {
-    logIt("DEBT WA CHECK ERROR: " . $e->getMessage());
+    logIt("OLD CLIENT / RENTAL CHECK ERROR: " . $e->getMessage());
 }
 
 $token    = $cfg['wablas_token']     ?? '';
