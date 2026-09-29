@@ -22,7 +22,7 @@ if (!empty($usession['sup_user_id'])) {
                 SELECT t.*, u.first_name, u.last_name, u.profile_photo, d.department_name
                 FROM ci_todo_items t
                 LEFT JOIN ci_erp_users u ON t.user_id = u.user_id
-                LEFT JOIN ci_staff_details sd ON u.user_id = sd.user_id
+                LEFT JOIN ci_erp_users_details sd ON u.user_id = sd.user_id
                 LEFT JOIN ci_departments d ON sd.department_id = d.department_id
                 WHERE t.is_done = 1 AND t.approval_status = 0 AND t.yeeted_at IS NULL
                 ORDER BY t.todo_item_id DESC LIMIT 30
@@ -42,7 +42,7 @@ if (!empty($usession['sup_user_id'])) {
                 SELECT c.*, u.first_name, u.last_name, u.profile_photo, d.department_name
                 FROM ci_complaints c
                 LEFT JOIN ci_erp_users u ON c.complaint_from = u.user_id
-                LEFT JOIN ci_staff_details sd ON u.user_id = sd.user_id
+                LEFT JOIN ci_erp_users_details sd ON u.user_id = sd.user_id
                 LEFT JOIN ci_departments d ON sd.department_id = d.department_id
                 WHERE c.status = 0
                 ORDER BY c.complaint_id DESC LIMIT 30
@@ -62,7 +62,7 @@ if (!empty($usession['sup_user_id'])) {
                 SELECT t.*, u.first_name, u.last_name, u.profile_photo, d.department_name
                 FROM ci_timesheet t
                 LEFT JOIN ci_erp_users u ON t.employee_id = u.user_id
-                LEFT JOIN ci_staff_details sd ON u.user_id = sd.user_id
+                LEFT JOIN ci_erp_users_details sd ON u.user_id = sd.user_id
                 LEFT JOIN ci_departments d ON sd.department_id = d.department_id
                 WHERE t.status = 0 AND t.keterangan IS NOT NULL
                 ORDER BY t.time_attendance_id DESC LIMIT 30
@@ -83,7 +83,7 @@ if (!empty($usession['sup_user_id'])) {
                 FROM ci_erp_asset_borrowing b
                 LEFT JOIN ci_erp_users u ON b.employee_id = u.user_id
                 LEFT JOIN ci_assets a ON b.asset_id = a.assets_id
-                LEFT JOIN ci_staff_details sd ON u.user_id = sd.user_id
+                LEFT JOIN ci_erp_users_details sd ON u.user_id = sd.user_id
                 LEFT JOIN ci_departments d ON sd.department_id = d.department_id
                 WHERE b.status = 0
                 ORDER BY b.borrowing_id DESC LIMIT 30
@@ -104,7 +104,7 @@ if (!empty($usession['sup_user_id'])) {
                 FROM ci_leave_applications l
                 LEFT JOIN ci_erp_users u ON l.employee_id = u.user_id
                 LEFT JOIN ci_erp_constants ct ON l.leave_type_id = ct.constants_id
-                LEFT JOIN ci_staff_details sd ON u.user_id = sd.user_id
+                LEFT JOIN ci_erp_users_details sd ON u.user_id = sd.user_id
                 LEFT JOIN ci_departments d ON sd.department_id = d.department_id
                 WHERE l.status = 1
                 ORDER BY l.leave_id DESC LIMIT 30
