@@ -184,6 +184,39 @@ $reviewUrl     = !empty($cfg['review_url']) ? $cfg['review_url'] : 'https://shar
       </div>
     </div>
 
+    <!-- Vision & Image Reading Card -->
+    <div class="card mb-3 border-primary" style="background:#f8fafc;">
+      <div class="card-header d-flex align-items-center justify-content-between" style="background:#f1f5f9;">
+        <h5 class="mb-0 text-primary">
+          <i class="feather icon-image mr-2"></i>
+          📸 Fitur Baca Gambar & Scan Dokumen (Vision & OCR)
+        </h5>
+        <span class="badge badge-primary" style="font-size:12px;"><i class="feather icon-check-circle mr-1"></i>Aktif Otomatis</span>
+      </div>
+      <div class="card-body">
+        <p class="mb-2 text-dark font-weight-bold">
+          Bot WhatsApp dapat membaca teks dari foto maupun gambar hasil scan secara otomatis:
+        </p>
+        <div class="row">
+          <div class="col-md-6">
+            <ul class="pl-3 mb-2" style="font-size:13px;color:#334155;">
+              <li><strong>Scan / Foto KTP & Dokumen Jaminan:</strong> Bot membaca data identitas pelanggan untuk kelengkapan berkas sewa.</li>
+              <li><strong>Foto Spesifikasi Laptop / Layar:</strong> Bot membaca processor, RAM, SSD, dan merekomendasikan unit laptop yang relevan.</li>
+            </ul>
+          </div>
+          <div class="col-md-6">
+            <ul class="pl-3 mb-2" style="font-size:13px;color:#334155;">
+              <li><strong>Foto Bukti Transfer:</strong> Bot mendeteksi kata kunci perbankan (BCA, Mandiri, BRI, QRIS, dll), menotifikasi admin, dan mem-pause bot untuk konfirmasi manual.</li>
+              <li><strong>Foto Pesan Error:</strong> Bot mengenali teks kendala pada layar laptop dan memberikan panduan solutif.</li>
+            </ul>
+          </div>
+        </div>
+        <small class="text-muted d-block mt-1">
+          <i class="feather icon-cpu mr-1"></i> Ditenagai oleh Hybrid Vision Engine (High-Accuracy OCR Engine + Gemini/OpenAI Vision jika API Key terpasang).
+        </small>
+      </div>
+    </div>
+
     <!-- System Prompt Card -->
     <div class="card mb-3">
       <div class="card-header">

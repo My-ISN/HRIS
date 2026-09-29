@@ -979,10 +979,55 @@ $isAskingHowToTransfer = (
     strpos($textLower, 'via apa') !== false
 );
 
-if ($type === 'image' || $type === 'document' || ($isTransferQuery && !$isAskingHowToTransfer)) {
-    logIt("PAYMENT / TRANSFER PROOF HANDLER: bukti transfer/foto/dokumen diterima dari $phone (type=$type)");
+// ── Penanganan Khusus Gambar (Foto / Hasil Scan Dokumen / Spek Laptop / Bukti Transfer) ──
+$imageExtractedText = '';
+$isDefiniteProofOfPayment = false;
 
-    $reply = "Oke siap, kami cek dulu ya 🙏 Mohon tunggu sebentar, admin kami akan segera konfirmasi.";
+if ($type === 'image') {
+    $mediaUrl = extractMediaUrlFromPayload($data);
+    logIt("IMAGE RECEIVED: phone=$phone mediaUrl=" . ($mediaUrl ? substr($mediaUrl, 0, 80) : '[NONE]') . " caption=" . substr($text, 0, 50));
+
+    if (!empty($mediaUrl)) {
+        // Lakukan pembacaan gambar (Scan Dokumen / Foto Spek / OCR / Vision)
+        $imageExtractedText = botReadImageAndExtractText($mediaUrl, $cfg);
+        if (!empty($imageExtractedText)) {
+            logIt("IMAGE OCR EXTRACTED TEXT: " . substr(str_replace(["\n", "\r"], " ", $imageExtractedText), 0, 200));
+        }
+    }
+
+    // Deteksi apakah gambar yang dikirim adalah BUKTI PEMBAYARAN / TRANSFER
+    $imgTextLower = strtolower($imageExtractedText);
+    $hasPaymentKeywords = (
+        strpos($imgTextLower, 'transfer berhasil') !== false ||
+        strpos($imgTextLower, 'transaksi berhasil') !== false ||
+        strpos($imgTextLower, 'berhasil ditransfer') !== false ||
+        strpos($imgTextLower, 'bukti transfer') !== false ||
+        strpos($imgTextLower, 'struk transfer') !== false ||
+        strpos($imgTextLower, 'm-bca') !== false ||
+        strpos($imgTextLower, 'bca mobile') !== false ||
+        strpos($imgTextLower, 'livin') !== false ||
+        strpos($imgTextLower, 'brimo') !== false ||
+        strpos($imgTextLower, 'qris') !== false ||
+        strpos($imgTextLower, 'rekening tujuan') !== false ||
+        strpos($imgTextLower, 'nominal transfer') !== false ||
+        strpos($imgTextLower, 'total transaksi') !== false ||
+        strpos($imgTextLower, 'total bayar') !== false ||
+        strpos($imgTextLower, 'status berhasil') !== false ||
+        (strpos($imgTextLower, 'transfer') !== false && (strpos($imgTextLower, 'rp') !== false || strpos($imgTextLower, 'idr') !== false)) ||
+        (strpos($imgTextLower, 'pembayaran') !== false && (strpos($imgTextLower, 'rp') !== false || strpos($imgTextLower, 'idr') !== false))
+    );
+
+    // Dianggap bukti pembayaran HANYA JIKA ada indikasi kuat bukti transfer atau teks user menyatakan transfer
+    if (($isTransferQuery && !$isAskingHowToTransfer) || $hasPaymentKeywords) {
+        $isDefiniteProofOfPayment = true;
+    }
+}
+
+// ── Handle Jika Benar-Benar BUKTI TRANSFER / PEMBAYARAN ──────────────────
+if ($isDefiniteProofOfPayment || ($type === 'document' && ($isTransferQuery || empty($text))) || (!$type && $isTransferQuery && !$isAskingHowToTransfer)) {
+    logIt("PAYMENT / TRANSFER PROOF HANDLER: bukti transfer valid diterima dari $phone (type=$type)");
+
+    $reply = "Oke siap, bukti pembayaran kami cek dulu ya 🙏 Mohon tunggu sebentar, admin kami akan segera konfirmasi.";
 
     sendWA($phone, $reply, $token, $url);
     saveHistory($pdo, $phone, 'user', !empty($text) && $text !== '[GAMBAR_DIKIRIM]' ? $text : ($type === 'image' ? '[Mengirim bukti transfer/foto]' : '[Mengirim dokumen/bukti transfer]'));
@@ -993,15 +1038,39 @@ if ($type === 'image' || $type === 'document' || ($isTransferQuery && !$isAsking
     $pdo->prepare("INSERT INTO bot_paused_phones (phone, paused_by, status, created_at, updated_at) VALUES (?, 'payment_proof', 'paused', ?, ?) ON DUPLICATE KEY UPDATE status='paused', created_at=VALUES(created_at), updated_at=VALUES(updated_at)")
         ->execute([$phone, $nowStrPay, $nowStrPay]);
 
-    // ── Notifikasi ke semua nomor admin ──
-    $jenisBukti = $type === 'image' ? 'gambar/foto' : ($type === 'document' ? 'dokumen' : 'pesan teks');
-    $adminNotif = "🔔 *Bukti Pembayaran Masuk*\n\nDari: wa.me/{$phone}\nJenis: {$jenisBukti}\n\nBot untuk nomor ini sudah di-pause otomatis. Silakan cek & konfirmasi manual di chat customer tsb, lalu ketik *play bot* di chat itu (dari nomor bisnis) kalau sudah selesai supaya bot aktif lagi.";
+    // ── Notifikasi ke semua nomor admin beserta ringkasan teks OCR bukti transfer ──
+    $jenisBukti = $type === 'image' ? 'gambar/foto bukti transfer' : ($type === 'document' ? 'dokumen bukti' : 'pesan teks konfirmasi bayar');
+    $ocrSummary = !empty($imageExtractedText) ? "\n\n📄 *Hasil Baca Gambar (OCR):*\n" . mb_substr($imageExtractedText, 0, 300) : "";
+    $adminNotif = "🔔 *Bukti Pembayaran Masuk*\n\nDari: wa.me/{$phone}\nJenis: {$jenisBukti}{$ocrSummary}\n\nBot untuk nomor ini sudah di-pause otomatis. Silakan cek & konfirmasi manual di chat customer tsb, lalu ketik *play bot* di chat itu (dari nomor bisnis) kalau sudah selesai supaya bot aktif lagi.";
     foreach ($ADMIN_PHONES as $adminPhone) {
         sendWA($adminPhone, $adminNotif, $token, $url);
     }
 
     logIt("PAYMENT / TRANSFER PROOF HANDLER: replied to $phone, paused, notified admin");
     http_response_code(200); exit('OK');
+}
+
+// ── Handle jika Gambar BUKAN bukti pembayaran (Hasil Scan Dokumen / KTP / Spesifikasi Laptop / Foto Kerusakan) ──
+if ($type === 'image') {
+    logIt("IMAGE CONTENT PROCESSED (Not payment proof): phone=$phone");
+    $userCaption = ($text !== '[GAMBAR_DIKIRIM]') ? $text : '';
+
+    if (!empty($imageExtractedText)) {
+        $formattedText = "[PENGGUNA MENGIRIMKAN GAMBAR HASIL FOTO/SCAN]\n";
+        $formattedText .= "Teks / informasi yang terbaca dari gambar:\n\"\"\"\n" . $imageExtractedText . "\n\"\"\"\n";
+        if (!empty($userCaption)) {
+            $formattedText .= "\nPertanyaan / Pesan dari pengguna: \"" . $userCaption . "\"";
+        } else {
+            $formattedText .= "\n(Pengguna mengirim foto/scan ini tanpa caption. Analisis dan bantu jawab kebutuhan pengguna mengenai isi gambar/dokumen/spesifikasi tersebut secara ramah dan profesional).";
+        }
+        $text = $formattedText;
+    } else {
+        if (!empty($userCaption)) {
+            $text = "[PENGGUNA MENGIRIMKAN GAMBAR FOTO/SCAN dengan keterangan: \"{$userCaption}\"].";
+        } else {
+            $text = "[PENGGUNA MENGIRIMKAN GAMBAR FOTO/SCAN].";
+        }
+    }
 }
 
 // ── Handle pesan suara / voice note / audio ────────────────────────────────
@@ -1016,11 +1085,6 @@ if ($type === 'audio' || $type === 'voice' || $type === 'ptt') {
 
     logIt("AUDIO HANDLER: replied to $phone");
     http_response_code(200); exit('OK');
-}
-
-// ── Handle gambar DENGAN caption — masukkan caption sebagai pesan teks biasa ──
-if ($type === 'image' && !empty($text) && $text !== '[GAMBAR_DIKIRIM]') {
-    logIt("IMAGE WITH CAPTION: '$text' — treated as text message");
 }
 
 // -- Handle KONFIRMASI alamat teks yang baru di-geocode --
@@ -1683,6 +1747,14 @@ $system .= "\n- Bot WAJIB meminta pelanggan untuk kasih ALAMAT LENGKAP (nama jal
 $system .= "\n- Contoh jawaban bot yang benar saat pelanggan sebut daerah/patokan teks: 'Boleh minta tolong share lokasinya lewat WA kak? Biar kami cek jarak dan ketersediaan pengirimannya lebih akurat ya 🙏'";
 $system .= "\n- Hanya konfirmasi jarak dan kepastian pengiriman jika pesan sudah berisi data [Lokasi] dengan koordinat Google Maps resmi.";
 $system .= "\n- Batas radius pengiriman toko kami: sewa pribadi maksimal 20 km, sewa perusahaan/kantor maksimal 40 km.";
+
+// Instruksi pembacaan gambar / foto / scan dokumen / spesifikasi laptop
+$system .= "\n\nATURAN PEMBACAAN GAMBAR / FOTO / HASIL SCAN DOKUMEN / SPESIFIKASI LAPTOP:";
+$system .= "\n- Jika pelanggan mengirim gambar/foto/scan (spesifikasi laptop, foto laptop, foto KTP/SIM dokumen persyaratan sewa, kartu nama, brosur, error di layar laptop, pertanyaan visual, dll.), sistem menyertakan teks hasil pembacaan gambar (OCR/Vision) di dalam pesan pengguna.";
+$system .= "\n- Analisis teks yang terbaca dari gambar tersebut dengan teliti, dan jawab kebutuhan pelanggan secara ramah, santun, dan solutif sesuai layanan Istana Komputer:";
+$system .= "\n  1. Jika gambar berisi SPESIFIKASI LAPTOP (misal: Core i5/i7, RAM 8GB/16GB, SSD 256GB/512GB, VGA, dsb.), cocokkan dengan rekomendasi unit laptop rental yang relevan dari data katalog inventaris Istana Komputer dan tanyakan durasi sewa yang diinginkan (harian/mingguan/bulanan).";
+$system .= "\n  2. Jika gambar berisi DOKUMEN IDENTITAS (KTP/SIM/Ijazah/STNK asli untuk jaminan sewa), konfirmasi dengan ramah bahwa foto identitas atas nama tersebut sudah diterima untuk persyaratan pengajuan sewa laptop di Istana Komputer.";
+$system .= "\n  3. Jika gambar berisi PESAN ERROR / KENDALA TEKNIS pada laptop pelanggan, jelaskan arti kendala tersebut secara sederhana dan tawarkan bantuan solusi atau teknisi kami.";
 
 // Instruksi keras: JANGAN sebut nomor telepon admin dalam balasan
 $system .= "\n\nATURAN KERAS: JANGAN PERNAH menyebut nomor telepon, nomor WhatsApp, atau nomor kontak apapun dalam balasan kamu. Jangan pernah mengarahkan pelanggan untuk 'hubungi admin di [nomor]'. Jika ada yang perlu ditangani admin, katakan saja 'mohon tunggu, kami sambungkan ke admin ya kak 🙏' tanpa menyebut nomor.";
@@ -2977,4 +3049,297 @@ function expClearPending($pdo, $phone, $key) {
     try { $pdo->prepare("DELETE FROM bot_wa_pending WHERE phone=? AND pending_key=?")->execute([$phone,$key]); }
     catch (Exception $e) {}
 }
+
+// ── Ekstraksi URL Media dari Webhook Payload (Wablas, Fonnte, WA Cloud, dll) ──
+function extractMediaUrlFromPayload($data) {
+    if (!empty($data['file']) && is_string($data['file']) && filter_var($data['file'], FILTER_VALIDATE_URL)) {
+        return $data['file'];
+    }
+    if (!empty($data['url']) && is_string($data['url']) && filter_var($data['url'], FILTER_VALIDATE_URL)) {
+        return $data['url'];
+    }
+    if (!empty($data['fileUrl']) && is_string($data['fileUrl']) && filter_var($data['fileUrl'], FILTER_VALIDATE_URL)) {
+        return $data['fileUrl'];
+    }
+    if (!empty($data['media']) && is_string($data['media']) && filter_var($data['media'], FILTER_VALIDATE_URL)) {
+        return $data['media'];
+    }
+    if (!empty($data['image']['url']) && filter_var($data['image']['url'], FILTER_VALIDATE_URL)) {
+        return $data['image']['url'];
+    }
+    return '';
+}
+
+// ── Pembacaan Gambar Scan / Foto Dokumen / Laptop / Spesifikasi via OCR & Vision ──
+function botReadImageAndExtractText($imageUrl, $cfg = []) {
+    if (empty($imageUrl)) {
+        return '';
+    }
+
+    logIt("BOT IMAGE READ: Mulai mendownload gambar dari $imageUrl");
+
+    // 1. Download image content via cURL
+    $ch = curl_init($imageUrl);
+    curl_setopt_array($ch, [
+        CURLOPT_RETURNTRANSFER => true,
+        CURLOPT_TIMEOUT        => 15,
+        CURLOPT_FOLLOWLOCATION => true,
+        CURLOPT_MAXREDIRS      => 5,
+        CURLOPT_SSL_VERIFYPEER => false,
+        CURLOPT_SSL_VERIFYHOST => 0,
+        CURLOPT_USERAGENT      => 'Mozilla/5.0 (Windows NT 10.0; Win64; x64)'
+    ]);
+    $rawImage = curl_exec($ch);
+    $httpCode = curl_getinfo($ch, CURLINFO_HTTP_CODE);
+    $contentType = curl_getinfo($ch, CURLINFO_CONTENT_TYPE);
+    $curlErr  = curl_error($ch);
+    curl_close($ch);
+
+    if ($httpCode !== 200 || empty($rawImage)) {
+        logIt("BOT IMAGE READ: Gagal download gambar (HTTP $httpCode, err=$curlErr)");
+        return '';
+    }
+
+    $imgSize = strlen($rawImage);
+    logIt("BOT IMAGE READ: Gambar berhasil didownload, ukuran: " . round($imgSize / 1024, 1) . " KB, MIME: $contentType");
+
+    // Tentukan MIME type
+    if (empty($contentType) || strpos($contentType, 'image/') === false) {
+        $finfo = finfo_open(FILEINFO_MIME_TYPE);
+        $detectedMime = finfo_buffer($finfo, $rawImage);
+        finfo_close($finfo);
+        $mime = !empty($detectedMime) ? $detectedMime : 'image/jpeg';
+    } else {
+        $mime = explode(';', $contentType)[0];
+    }
+
+    // Jika ukuran gambar > 1MB, resize menggunakan GD jika tersedia agar pengiriman cepat
+    if ($imgSize > 1024 * 1024 && extension_loaded('gd')) {
+        try {
+            $srcImg = @imagecreatefromstring($rawImage);
+            if ($srcImg !== false) {
+                $w = imagesx($srcImg);
+                $h = imagesy($srcImg);
+                $maxDim = 1600;
+                if ($w > $maxDim || $h > $maxDim) {
+                    if ($w >= $h) {
+                        $newW = $maxDim;
+                        $newH = (int)($h * ($maxDim / $w));
+                    } else {
+                        $newH = $maxDim;
+                        $newW = (int)($w * ($maxDim / $h));
+                    }
+                    $dstImg = imagecreatetruecolor($newW, $newH);
+                    imagecopyresampled($dstImg, $srcImg, 0, 0, 0, 0, $newW, $newH, $w, $h);
+                    ob_start();
+                    imagejpeg($dstImg, null, 82);
+                    $compressed = ob_get_clean();
+                    imagedestroy($dstImg);
+                    if (!empty($compressed)) {
+                        $rawImage = $compressed;
+                        $mime = 'image/jpeg';
+                        logIt("BOT IMAGE READ: Gambar di-resize ke {$newW}x{$newH}, ukuran baru: " . round(strlen($rawImage)/1024, 1) . " KB");
+                    }
+                }
+                imagedestroy($srcImg);
+            }
+        } catch (\Throwable $t) {
+            logIt("BOT IMAGE READ RESIZE WARNING: " . $t->getMessage());
+        }
+    }
+
+    $base64Image = 'data:' . $mime . ';base64,' . base64_encode($rawImage);
+
+    // 2. Strategi A: Cek apakah ada Gemini Vision di konfigurasi
+    $geminiKey = $cfg['providers']['gemini']['api_key'] ?? '';
+    if (!empty($geminiKey)) {
+        logIt("BOT IMAGE READ: Mencoba membaca gambar menggunakan Google Gemini Vision...");
+        $geminiText = callGeminiVision($geminiKey, $rawImage, $mime);
+        if (!empty($geminiText)) {
+            logIt("BOT IMAGE READ: Sukses via Gemini Vision (" . strlen($geminiText) . " chars)");
+            return $geminiText;
+        }
+    }
+
+    // 3. Strategi B: Cek apakah ada OpenAI Vision di konfigurasi
+    $openaiKey = $cfg['providers']['openai']['api_key'] ?? '';
+    if (!empty($openaiKey)) {
+        logIt("BOT IMAGE READ: Mencoba membaca gambar menggunakan OpenAI Vision...");
+        $openaiText = callOpenAIVision($openaiKey, $base64Image);
+        if (!empty($openaiText)) {
+            logIt("BOT IMAGE READ: Sukses via OpenAI Vision (" . strlen($openaiText) . " chars)");
+            return $openaiText;
+        }
+    }
+
+    // 4. Strategi C: Ekstraksi Cepat via High-Accuracy OCR Engine (OCR.Space)
+    logIt("BOT IMAGE READ: Membaca teks gambar via OCR Space Engine...");
+    $ocrText = callOcrSpaceApi($base64Image);
+    if (!empty($ocrText)) {
+        logIt("BOT IMAGE READ: Sukses via OCR Engine (" . strlen($ocrText) . " chars)");
+        return $ocrText;
+    }
+
+    logIt("BOT IMAGE READ: Tidak ada teks yang berhasil diekstrak dari gambar.");
+    return '';
+}
+
+// ── Ekstraksi Teks Gambar Menggunakan OCR.Space Engine ──
+function callOcrSpaceApi($base64Image) {
+    $apiKey = 'helloworld';
+    $endpoint = 'https://api.ocr.space/parse/image';
+    
+    // Coba dengan OCREngine 1 & scale true
+    $postData = [
+        'apikey'            => $apiKey,
+        'base64Image'       => $base64Image,
+        'language'          => 'ind',
+        'isOverlayRequired' => 'false',
+        'OCREngine'         => '1',
+        'scale'             => 'true',
+        'detectOrientation' => 'true'
+    ];
+
+    $ch = curl_init($endpoint);
+    curl_setopt_array($ch, [
+        CURLOPT_POST           => true,
+        CURLOPT_POSTFIELDS     => http_build_query($postData),
+        CURLOPT_RETURNTRANSFER => true,
+        CURLOPT_TIMEOUT        => 25,
+        CURLOPT_SSL_VERIFYPEER => false,
+        CURLOPT_SSL_VERIFYHOST => 0
+    ]);
+    $res = curl_exec($ch);
+    $http = curl_getinfo($ch, CURLINFO_HTTP_CODE);
+    curl_close($ch);
+
+    if ($http === 200 && !empty($res)) {
+        $json = json_decode($res, true);
+        if (!empty($json['ParsedResults'][0]['ParsedText'])) {
+            return trim($json['ParsedResults'][0]['ParsedText']);
+        }
+    }
+
+    // Fallback: coba OCREngine 2 jika Engine 1 belum ada hasil
+    $postData['OCREngine'] = '2';
+    $postData['language'] = 'eng';
+    $ch = curl_init($endpoint);
+    curl_setopt_array($ch, [
+        CURLOPT_POST           => true,
+        CURLOPT_POSTFIELDS     => http_build_query($postData),
+        CURLOPT_RETURNTRANSFER => true,
+        CURLOPT_TIMEOUT        => 25,
+        CURLOPT_SSL_VERIFYPEER => false,
+        CURLOPT_SSL_VERIFYHOST => 0
+    ]);
+    $res = curl_exec($ch);
+    $http = curl_getinfo($ch, CURLINFO_HTTP_CODE);
+    curl_close($ch);
+
+    if ($http === 200 && !empty($res)) {
+        $json = json_decode($res, true);
+        if (!empty($json['ParsedResults'][0]['ParsedText'])) {
+            return trim($json['ParsedResults'][0]['ParsedText']);
+        }
+    }
+
+    return '';
+}
+
+// ── Google Gemini Multimodal Vision API ──
+function callGeminiVision($apiKey, $rawImageBytes, $mimeType = 'image/jpeg') {
+    $url = "https://generativelanguage.googleapis.com/v1beta/models/gemini-1.5-flash:generateContent?key=" . urlencode($apiKey);
+    $payload = [
+        'contents' => [
+            [
+                'parts' => [
+                    [
+                        'text' => "Baca dan transkripsikan seluruh teks yang ada pada gambar/dokumen/foto scan ini dengan sangat lengkap dan teliti. Jika ini adalah spesifikasi laptop, sebutkan processor, RAM, storage, dan layarnya. Jika ini dokumen/KTP, sebutkan informasi pentingnya. Jika ada tulisan lain, sertakan semuanya."
+                    ],
+                    [
+                        'inline_data' => [
+                            'mime_type' => $mimeType,
+                            'data'      => base64_encode($rawImageBytes)
+                        ]
+                    ]
+                ]
+            ]
+        ],
+        'generationConfig' => [
+            'temperature'     => 0.2,
+            'maxOutputTokens' => 800
+        ]
+    ];
+
+    $ch = curl_init($url);
+    curl_setopt_array($ch, [
+        CURLOPT_POST           => true,
+        CURLOPT_POSTFIELDS     => json_encode($payload),
+        CURLOPT_HTTPHEADER     => ['Content-Type: application/json'],
+        CURLOPT_RETURNTRANSFER => true,
+        CURLOPT_TIMEOUT        => 20,
+        CURLOPT_SSL_VERIFYPEER => false,
+        CURLOPT_SSL_VERIFYHOST => 0
+    ]);
+    $res = curl_exec($ch);
+    $http = curl_getinfo($ch, CURLINFO_HTTP_CODE);
+    curl_close($ch);
+
+    if ($http === 200 && !empty($res)) {
+        $json = json_decode($res, true);
+        return trim($json['candidates'][0]['content']['parts'][0]['text'] ?? '');
+    }
+    return '';
+}
+
+// ── OpenAI Multimodal Vision API ──
+function callOpenAIVision($apiKey, $base64DataUrl) {
+    $url = 'https://api.openai.com/v1/chat/completions';
+    $payload = [
+        'model' => 'gpt-4o-mini',
+        'messages' => [
+            [
+                'role' => 'user',
+                'content' => [
+                    [
+                        'type' => 'text',
+                        'text' => "Baca dan transkripsikan semua teks pada foto/scan ini dengan teliti. Jika berisi spesifikasi laptop atau dokumen identitas, jelaskan isinya secara ringkas dan akurat."
+                    ],
+                    [
+                        'type' => 'image_url',
+                        'image_url' => [
+                            'url' => $base64DataUrl
+                        ]
+                    ]
+                ]
+            ]
+        ],
+        'max_tokens' => 600,
+        'temperature' => 0.2
+    ];
+
+    $ch = curl_init($url);
+    curl_setopt_array($ch, [
+        CURLOPT_POST           => true,
+        CURLOPT_POSTFIELDS     => json_encode($payload),
+        CURLOPT_HTTPHEADER     => [
+            'Content-Type: application/json',
+            'Authorization: Bearer ' . $apiKey
+        ],
+        CURLOPT_RETURNTRANSFER => true,
+        CURLOPT_TIMEOUT        => 20,
+        CURLOPT_SSL_VERIFYPEER => false,
+        CURLOPT_SSL_VERIFYHOST => 0
+    ]);
+    $res = curl_exec($ch);
+    $http = curl_getinfo($ch, CURLINFO_HTTP_CODE);
+    curl_close($ch);
+
+    if ($http === 200 && !empty($res)) {
+        $json = json_decode($res, true);
+        return trim($json['choices'][0]['message']['content'] ?? '');
+    }
+    return '';
+}
+
 
