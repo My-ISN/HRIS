@@ -915,6 +915,27 @@ input, select, textarea { border-radius: 8px !important; }
     </div>
   </div>
 
+  <?php if (!empty($active_referral_code)): ?>
+  <div style="max-width:1120px;margin:16px auto 0;padding:0 16px;">
+    <div style="background:#f0ecff;border:1.5px solid #6C3CE1;border-radius:12px;padding:12px 18px;display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;">
+      <div style="display:flex;align-items:center;gap:12px;">
+        <div style="width:34px;height:34px;border-radius:50%;background:#6C3CE1;color:#fff;display:flex;align-items:center;justify-content:center;font-size:16px;flex-shrink:0;">
+          🎁
+        </div>
+        <div>
+          <div style="font-size:13px;font-weight:700;color:#6C3CE1;">Rekomendasi Mitra Referral</div>
+          <div style="font-size:12px;color:#1e1b4b;">
+            Anda mengakses penawaran sewa laptop melalui mitra <?= !empty($active_referrer['name']) ? '<strong>' . esc($active_referrer['name']) . '</strong>' : '' ?> dengan kode <strong><?= esc($active_referral_code) ?></strong>.
+          </div>
+        </div>
+      </div>
+      <span style="font-size:11px;font-weight:700;background:#6C3CE1;color:#fff;padding:4px 12px;border-radius:20px;white-space:nowrap;">
+        Referral Aktif
+      </span>
+    </div>
+  </div>
+  <?php endif; ?>
+
   <div class="page-layout">
 
     <!-- Sidebar: step navigator + order summary (desktop only) -->
@@ -1506,8 +1527,14 @@ input, select, textarea { border-radius: 8px !important; }
       </div>
       <div class="form-group">
         <label>Kode Referral <span style="color:#8B8B9E;font-weight:400;">(Opsional - teman pemberi referral dpt 1 poin)</span></label>
-        <input type="text" id="referral_code" name="referral_code" placeholder="No. WA / Kode Referral Teman">
-        <small style="font-size:11px;color:var(--muted);margin-top:2px;display:block;">Jika ada teman yang merekomendasikan Anda, masukkan No. WA / Kode Referral beliau di sini.</small>
+        <input type="text" id="referral_code" name="referral_code" value="<?= esc($active_referral_code ?? '') ?>" placeholder="No. WA / Kode Referral Teman" <?= !empty($active_referral_code) ? 'readonly style="background:#F5F4FB;font-weight:700;color:var(--primary);border-color:#6C3CE1;"' : '' ?>>
+        <?php if (!empty($active_referral_code)): ?>
+          <small style="font-size:11px;color:#6C3CE1;margin-top:4px;display:block;font-weight:600;">
+            ✓ Terhubung otomatis dengan mitra <?= !empty($active_referrer['name']) ? '<strong>' . esc($active_referrer['name']) . '</strong>' : 'pemberi referral' ?> (Kode: <?= esc($active_referral_code) ?>)
+          </small>
+        <?php else: ?>
+          <small style="font-size:11px;color:var(--muted);margin-top:2px;display:block;">Jika ada teman yang merekomendasikan Anda, masukkan No. WA / Kode Referral beliau di sini.</small>
+        <?php endif; ?>
       </div>
 
       <!-- Evaluasi Pelayanan / Respon Admin CS -->

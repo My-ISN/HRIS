@@ -4019,6 +4019,22 @@ $statCardCol = ($_canIncome && $_canLaptop) ? 'col-xl-3 col-md-6' : 'col-xl-6 co
 
           <!-- ── Tab Point (Referral System) ─────────────────────────────────── -->
           <div class="tab-pane fade" id="tab-point" role="tabpanel">
+            <!-- Callout: Buka CRM Referral Lengkap -->
+            <div class="alert alert-primary d-flex align-items-center justify-content-between p-3 mb-3 flex-wrap gap-2" style="border-radius:10px; background:#eff6ff; border:1px solid #bfdbfe;">
+              <div class="d-flex align-items-center">
+                <div style="width:40px; height:40px; border-radius:8px; background:#dbeafe; display:flex; align-items:center; justify-content:center; color:#1d4ed8; font-size:18px; margin-right:12px; flex-shrink:0;">
+                  <i class="feather icon-share-2"></i>
+                </div>
+                <div>
+                  <div style="font-weight:700; color:#1e3a8a; font-size:13.5px;">Sistem Referral Baru: Submenu CRM &rarr; Referral</div>
+                  <div style="font-size:12px; color:#3b82f6;">Setiap referrer memiliki Kode Unik, Link Referral, QR Code, dan tracking lead hingga transaksi sewa dan omzet.</div>
+                </div>
+              </div>
+              <a href="<?= site_url('erp/referrals') ?>" class="btn btn-primary btn-sm" style="font-weight:600; border-radius:8px; padding:8px 16px; white-space:nowrap;">
+                Buka CRM Referral <i class="feather icon-arrow-right ml-1"></i>
+              </a>
+            </div>
+
             <!-- Summary Cards -->
             <div class="row mt-2 mb-3">
               <!-- Card 1: Total Point Aktif -->

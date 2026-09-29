@@ -114,6 +114,59 @@ class RentalPublic extends BaseController
         $data['title']        = 'Form Sewa Laptop | ' . ($xin_system['application_name'] ?? 'HRIS');
         $data['admin_fee']    = get_rental_admin_fee(2);
 
+        // ── Referral Detection via GET / Session / Cookie (Task #5780) ──────
+        $refCode = trim($this->request->getGet('ref') ?? ($this->request->getGet('referral') ?? ''));
+        $session = \Config\Services::session();
+        if (!empty($refCode)) {
+            $session->set('active_referral_code', $refCode);
+            if (!headers_sent()) {
+                setcookie('isn_rental_ref', $refCode, time() + (86400 * 30), '/');
+            }
+        } else {
+            $refCode = (string)($session->get('active_referral_code') ?? ($_COOKIE['isn_rental_ref'] ?? ''));
+            $refCode = trim($refCode);
+        }
+
+        $active_referrer = null;
+        if (!empty($refCode)) {
+            try {
+                if ($db->tableExists('ci_referrers')) {
+                    $active_referrer = $db->table('ci_referrers')
+                        ->where('referral_code', $refCode)
+                        ->where('status', 'active')
+                        ->get()->getRowArray();
+                }
+                if (!$active_referrer) {
+                    $cleanRef = preg_replace('/\D/', '', $refCode);
+                    $fallbackRental = null;
+                    if (!empty($cleanRef)) {
+                        $fallbackRental = $db->table('ci_rentals')
+                            ->like('whatsapp', $cleanRef)
+                            ->orderBy('rental_id', 'DESC')
+                            ->get()->getRowArray();
+                    }
+                    if (!$fallbackRental) {
+                        $fallbackRental = $db->table('ci_rentals')
+                            ->where('invoice_number', $refCode)
+                            ->orderBy('rental_id', 'DESC')
+                            ->get()->getRowArray();
+                    }
+                    if ($fallbackRental) {
+                        $active_referrer = [
+                            'name'          => $fallbackRental['nama_pribadi'] ?? ($fallbackRental['nama_perusahaan'] ?? $refCode),
+                            'referral_code' => $refCode,
+                            'phone'         => $fallbackRental['whatsapp'] ?? '',
+                        ];
+                    }
+                }
+            } catch (\Throwable $e) {
+                log_message('error', '[RentalPublic] Error check referrer: ' . $e->getMessage());
+            }
+        }
+
+        $data['active_referral_code'] = $refCode;
+        $data['active_referrer']      = $active_referrer;
+
         return view('public/rental_form', $data);
     }
 
@@ -193,6 +246,11 @@ class RentalPublic extends BaseController
             $tauDari = 'rental-public';
         }
         $referralCode= trim($request->getPost('referral_code') ?? '');
+        if (empty($referralCode)) {
+            $session = \Config\Services::session();
+            $referralCode = (string)($session->get('active_referral_code') ?? ($_COOKIE['isn_rental_ref'] ?? ''));
+            $referralCode = trim($referralCode);
+        }
 
         // Validation of primary fields
         if (empty($name) || empty($phone) || empty($familyPhone) || empty($nik) || empty($laptopId) || empty($startDate) || empty($endDate) || $duration < 1 || empty($ktpProv)) {
@@ -577,63 +635,120 @@ class RentalPublic extends BaseController
                 log_message('error', '[RentalPublic] FCM Error: ' . $fcmErr->getMessage());
             }
 
-            // ── PROCESS REFERRAL POINTS ──────────────────────────────────────────
+            // ── PROCESS REFERRAL SYSTEM (Task #5780) ───────────────────────────────
             if (!empty($referralCode)) {
                 try {
-                    if (!$db->tableExists('ci_client_referrals')) {
-                        $db->query("CREATE TABLE IF NOT EXISTS ci_client_referrals (
-                            id INT AUTO_INCREMENT PRIMARY KEY,
-                            company_id INT NOT NULL DEFAULT 2,
-                            referrer_phone VARCHAR(50) NOT NULL,
-                            referrer_name VARCHAR(150) NOT NULL,
-                            referrer_user_id INT DEFAULT 0,
-                            referral_code VARCHAR(50) NOT NULL,
-                            referred_rental_id INT DEFAULT 0,
-                            referred_client_name VARCHAR(150) DEFAULT NULL,
-                            points INT DEFAULT 1,
-                            status VARCHAR(20) DEFAULT 'active',
-                            created_at DATETIME DEFAULT CURRENT_TIMESTAMP
-                        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
+                    // Cek apakah transaksi rental ini sudah pernah dicatat referral-nya (cegah duplikasi)
+                    $existingRefTx = $db->table('ci_client_referrals')
+                        ->where('referred_rental_id', $rentalId)
+                        ->get()->getRowArray();
+
+                    if (!$existingRefTx) {
+                        $refRecord = null;
+                        if ($db->tableExists('ci_referrers')) {
+                            $refRecord = $db->table('ci_referrers')
+                                ->where('referral_code', $referralCode)
+                                ->get()->getRowArray();
+                        }
+
+                        $refName     = '';
+                        $refPhone    = '';
+                        $refUserId   = 0;
+                        $commRate    = 5.00;
+                        $commType    = 'percentage';
+                        $referrerId  = 0;
+
+                        if ($refRecord) {
+                            $referrerId  = (int)$refRecord['id'];
+                            $refName     = $refRecord['name'];
+                            $refPhone    = $refRecord['phone'];
+                            $commRate    = (float)($refRecord['commission_rate'] ?? 5.00);
+                            $commType    = $refRecord['commission_type'] ?? 'percentage';
+                        } else {
+                            // Fallback cari di ci_rentals
+                            $cleanRef = preg_replace('/\D/', '', $referralCode);
+                            $fallbackRental = null;
+                            if (!empty($cleanRef)) {
+                                $fallbackRental = $db->table('ci_rentals')
+                                    ->like('whatsapp', $cleanRef)
+                                    ->where('rental_id !=', $rentalId)
+                                    ->orderBy('rental_id', 'DESC')
+                                    ->get()->getRowArray();
+                            }
+                            if (!$fallbackRental) {
+                                $fallbackRental = $db->table('ci_rentals')
+                                    ->groupStart()
+                                        ->where('invoice_number', $referralCode)
+                                        ->orLike('nama_pribadi', $referralCode)
+                                    ->groupEnd()
+                                    ->where('rental_id !=', $rentalId)
+                                    ->orderBy('rental_id', 'DESC')
+                                    ->get()->getRowArray();
+                            }
+
+                            if ($fallbackRental) {
+                                $refName   = $fallbackRental['nama_pribadi'] ?? ($fallbackRental['nama_perusahaan'] ?? $referralCode);
+                                $refPhone  = $fallbackRental['whatsapp'] ?? $referralCode;
+                                $refUserId = (int)($fallbackRental['renter_id'] ?? 0);
+                            } else {
+                                $refName   = $referralCode;
+                                $refPhone  = $referralCode;
+                            }
+
+                            // Daftarkan otomatis ke ci_referrers agar tercatat terstruktur
+                            if ($db->tableExists('ci_referrers')) {
+                                $db->table('ci_referrers')->insert([
+                                    'company_id'      => 2,
+                                    'referral_code'   => strtoupper($referralCode),
+                                    'name'            => $refName,
+                                    'phone'           => $refPhone,
+                                    'category'        => 'client',
+                                    'commission_type' => 'percentage',
+                                    'commission_rate' => 5.00,
+                                    'points'          => 0,
+                                    'status'          => 'active',
+                                    'created_at'      => date('Y-m-d H:i:s'),
+                                ]);
+                                $referrerId = $db->insertID();
+                            }
+                        }
+
+                        // Hitung perkiraan komisi
+                        $dealAmount = (float)($invoiceGrandTotal ?? 0);
+                        if ($commType === 'percentage') {
+                            $commAmount = round(($dealAmount * $commRate) / 100);
+                        } else {
+                            $commAmount = $commRate;
+                        }
+
+                        // Insert ke ci_client_referrals
+                        $db->table('ci_client_referrals')->insert([
+                            'company_id'           => 2,
+                            'referrer_id'          => $referrerId,
+                            'referrer_phone'       => $refPhone,
+                            'referrer_name'        => $refName,
+                            'referrer_user_id'     => $refUserId,
+                            'referral_code'        => strtoupper($referralCode),
+                            'referred_rental_id'   => $rentalId,
+                            'referred_client_name' => $name,
+                            'lead_phone'           => $phone,
+                            'order_number'         => $order_number ?? '',
+                            'deal_amount'          => $dealAmount,
+                            'commission_amount'    => $commAmount,
+                            'commission_status'    => 'pending',
+                            'stage'                => 'sewa',
+                            'channel'              => 'web_public',
+                            'points'               => 1,
+                            'status'               => 'active',
+                            'created_at'           => date('Y-m-d H:i:s'),
+                            'updated_at'           => date('Y-m-d H:i:s')
+                        ]);
+
+                        // Tambahkan poin ke ci_referrers
+                        if ($referrerId > 0 && $db->tableExists('ci_referrers')) {
+                            $db->table('ci_referrers')->where('id', $referrerId)->increment('points', 1);
+                        }
                     }
-
-                    $cleanRef = preg_replace('/\D/', '', $referralCode);
-                    $referrer = null;
-
-                    if (!empty($cleanRef)) {
-                        $referrer = $db->table('ci_rentals')
-                            ->like('whatsapp', $cleanRef)
-                            ->where('rental_id !=', $rentalId)
-                            ->orderBy('rental_id', 'DESC')
-                            ->get()->getRowArray();
-                    }
-
-                    if (!$referrer) {
-                        $referrer = $db->table('ci_rentals')
-                            ->groupStart()
-                                ->where('invoice_number', $referralCode)
-                                ->orLike('nama_pribadi', $referralCode)
-                            ->groupEnd()
-                            ->where('rental_id !=', $rentalId)
-                            ->orderBy('rental_id', 'DESC')
-                            ->get()->getRowArray();
-                    }
-
-                    $refName   = $referrer['nama_pribadi'] ?? ($referrer['nama_perusahaan'] ?? $referralCode);
-                    $refPhone  = $referrer['whatsapp'] ?? $referralCode;
-                    $refUserId = (int)($referrer['renter_id'] ?? 0);
-
-                    $db->table('ci_client_referrals')->insert([
-                        'company_id'           => 2,
-                        'referrer_phone'       => $refPhone,
-                        'referrer_name'        => $refName,
-                        'referrer_user_id'     => $refUserId,
-                        'referral_code'        => $referralCode,
-                        'referred_rental_id'   => $rentalId,
-                        'referred_client_name' => $name,
-                        'points'               => 1,
-                        'status'               => 'active',
-                        'created_at'           => date('Y-m-d H:i:s')
-                    ]);
                 } catch (\Throwable $refErr) {
                     log_message('error', '[Referral System] Error: ' . $refErr->getMessage());
                 }

@@ -123,6 +123,19 @@ $routes->get('erp/crm-customers/read-customer',        'CrmCustomers::read_custo
 $routes->post('erp/crm-customers/add-followup',        'CrmCustomers::add_followup',     ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
 $routes->get('erp/crm-customers/import-lead/(:num)',   'CrmCustomers::import_from_lead/$1', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
 
+// ── CRM REFERRALS ─────────────────────────────────────────────────────────
+$routes->get('erp/referrals',                         'Referrals::index',              ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->get('erp/crm-referrals',                     'Referrals::index',              ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->get('erp/rentals/referral',                  'Referrals::index',              ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->post('erp/referrals/create_referrer',        'Referrals::create_referrer',    ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->get('erp/referrals/get_referrer/(:num)',     'Referrals::get_referrer/$1',    ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->post('erp/referrals/update_referrer',        'Referrals::update_referrer',    ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->post('erp/referrals/delete_referrer',        'Referrals::delete_referrer',    ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->post('erp/referrals/toggle_status',          'Referrals::toggle_status',      ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->post('erp/referrals/update_commission',      'Referrals::update_commission',  ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->post('erp/referrals/delete_point',           'Referrals::delete_point',       ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->post('erp/referrals/add_point',              'Referrals::add_point',          ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+
 // Personal Finance
 $routes->get('erp/personal-finance',                 'PersonalFinance::dashboard',      ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
 $routes->get('erp/personal-income',                  'PersonalFinance::income',         ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);

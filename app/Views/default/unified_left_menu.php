@@ -336,6 +336,7 @@ if ($is_company) {
         <?php if ($is_company || $has_access('rent_plan') || $has_access('rental1') || $has_access('rental_client')): ?>
           <li class="pc-item"><a class="pc-link" href="<?= site_url('erp/rentals-list'); ?>"><span class="pc-micon"><i data-feather="list" style="color:#66BB6A"></i></span><span class="pc-mtext"><?= lang('Dashboard.left_rent_plan'); ?></span></a></li>
           <li class="pc-item"><a class="pc-link" href="<?= site_url('erp/orders-history'); ?>"><span class="pc-micon"><i data-feather="database" style="color:#29B6F6"></i></span><span class="pc-mtext"><?= lang('Dashboard.xin_all_order_history'); ?></span></a></li>
+          <li class="pc-item <?php if (isset($path_url) && $path_url === 'referrals') echo 'active'; ?>"><a class="pc-link" href="<?= site_url('erp/referrals'); ?>"><span class="pc-micon"><i data-feather="share-2" style="color:#10B981"></i></span><span class="pc-mtext">CRM &rarr; Referral</span></a></li>
         <?php endif; ?>
 
         <?php if ($is_company || $has_access('rental_clients')): ?>
@@ -881,6 +882,14 @@ if ($is_company) {
             </a>
           </li>
         <?php } ?>
+        <?php if ($is_company || $has_access('crm_leads1') || $has_access('crm_customers1') || $has_access('rent_plan')): ?>
+          <li class="pc-item <?php if (isset($path_url) && $path_url === 'referrals') echo 'active'; ?>">
+            <a class="pc-link" href="<?= site_url('erp/referrals'); ?>">
+              <span class="pc-micon"><i data-feather="share-2" style="color:#10B981"></i></span>
+              <span class="pc-mtext">CRM &rarr; Referral</span>
+            </a>
+          </li>
+        <?php endif; ?>
         <?php if ($is_company || $has_access('competitor1')) { ?>
           <li class="pc-item <?php if (isset($path_url) && in_array($path_url, ['crm_competitor_map', 'crm_competitor_list'])) echo 'active'; ?>">
             <a class="pc-link" href="<?= site_url('erp/competitor-map'); ?>">
