@@ -38,6 +38,8 @@ $yearly_payments = $builder->selectSum('membership_price')->first();
 $total_yearly_profit = $yearly_payments['membership_price'] ?? 0;
 ?>
 
+<?= view('erp/dashboard/widget_unified_approval_hub') ?>
+
 <div class="row">
   <div class="col-xl-3 col-md-6">
     <div class="card feed-card">
