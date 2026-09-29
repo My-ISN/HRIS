@@ -169,9 +169,11 @@
             <td class="billing-col" style="padding-right: 20px;">
                 <div class="billing-title">Ditujukan Kepada:</div>
                 <div class="billing-details">
-                    <strong><?= $client ? $client['first_name'] . ' ' . $client['last_name'] : 'Pelanggan'; ?></strong><br>
-                    <?php if ($client && !empty($client['company_name'])): ?>
-                        <?= esc($client['company_name']); ?><br>
+                    <strong><?= !empty($offer['customer_name_manual']) ? esc($offer['customer_name_manual']) : ($client ? esc($client['first_name'] . ' ' . $client['last_name']) : 'Pelanggan'); ?></strong><br>
+                    <?php 
+                    $disp_company = !empty($offer['customer_company']) ? $offer['customer_company'] : ($client && !empty($client['company_name']) ? $client['company_name'] : '');
+                    if (!empty($disp_company)): ?>
+                        <?= esc($disp_company); ?><br>
                     <?php endif; ?>
                     <?php if ($client && !empty($client['address_1'])): ?>
                         <?= esc($client['address_1']); ?><br>

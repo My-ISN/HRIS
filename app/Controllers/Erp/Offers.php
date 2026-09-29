@@ -37,6 +37,27 @@ class Offers extends BaseController
         return ($user_info['user_type'] == 'company') ? $user_info['user_id'] : $user_info['company_id'];
     }
 
+    private function clean_amount($val)
+    {
+        if (empty($val)) {
+            return 0.0;
+        }
+        if (is_numeric($val)) {
+            return (float)$val;
+        }
+        $str = trim((string)$val);
+        $str = preg_replace('/[^\d,\.\-]/', '', $str);
+        if (strpos($str, '.') !== false && strpos($str, ',') !== false) {
+            $str = str_replace('.', '', $str);
+            $str = str_replace(',', '.', $str);
+        } elseif (strpos($str, '.') !== false) {
+            $str = str_replace('.', '', $str);
+        } elseif (strpos($str, ',') !== false) {
+            $str = str_replace(',', '', $str);
+        }
+        return (float)$str;
+    }
+
     public function index()
     {
         $user_info = $this->get_user_info();
@@ -123,10 +144,17 @@ class Offers extends BaseController
         ];
 
         foreach ($offers as $offer) {
-            $client = $UsersModel->where('user_id', $offer['customer_id'])->first();
-            $client_name = $client ? $client['first_name'] . ' ' . $client['last_name'] : 'Unknown Client';
-            if ($client && !empty($client['company_name'])) {
-                $client_name .= ' (' . $client['company_name'] . ')';
+            if (!empty($offer['customer_name_manual'])) {
+                $client_name = $offer['customer_name_manual'];
+                if (!empty($offer['customer_company'])) {
+                    $client_name .= ' (' . $offer['customer_company'] . ')';
+                }
+            } else {
+                $client = $UsersModel->where('user_id', $offer['customer_id'])->first();
+                $client_name = $client ? $client['first_name'] . ' ' . $client['last_name'] : 'Pelanggan';
+                if ($client && !empty($client['company_name'])) {
+                    $client_name .= ' (' . $client['company_name'] . ')';
+                }
             }
 
             $is_company = ($user_info['user_type'] == 'company');
@@ -305,7 +333,6 @@ class Offers extends BaseController
             $html .= '    <option value="' . esc($val) . '" item-price="' . esc($price) . '">' . esc($label) . '</option>';
         }
         $html .= '      </optgroup>';
-        $html .= '      </optgroup>';
         
         $html .= '    </select>';
         $html .= '    <input type="text" class="form-control custom-item-name mt-1" placeholder="Ketik nama item manual..." style="display:none;">';
@@ -347,7 +374,7 @@ class Offers extends BaseController
 
         $company_id = $this->get_company_id($user_info);
 
-        $customer_id = null;
+        $customer_id = $this->request->getPost('customer_id');
         $customer_name_manual = $this->request->getPost('customer_name_manual');
         $customer_company = $this->request->getPost('customer_company');
         $invoice_date = $this->request->getPost('invoice_date');
@@ -362,7 +389,7 @@ class Offers extends BaseController
         $qty_hrs = $this->request->getPost('qty_hrs');
         $unit_prices = $this->request->getPost('unit_price');
 
-        if (empty($customer_name_manual)) {
+        if (empty($customer_name_manual) && empty($customer_id)) {
             return $this->response->setJSON(['error' => 'Nama Pelanggan wajib diisi.', 'csrf_hash' => csrf_hash()]);
         }
         if (empty($invoice_date) || empty($invoice_due_date)) {
@@ -378,9 +405,9 @@ class Offers extends BaseController
 
         foreach ($item_names as $k => $item_name) {
             if (empty($item_name)) continue;
-            $qty = floatval($qty_hrs[$k] ?? 1);
+            $qty = $this->clean_amount($qty_hrs[$k] ?? 1);
             if ($qty <= 0) $qty = 1;
-            $price = floatval($unit_prices[$k] ?? 0);
+            $price = $this->clean_amount($unit_prices[$k] ?? 0);
             $sub = $qty * $price;
             $sub_total_amount += $sub;
 
@@ -398,7 +425,7 @@ class Offers extends BaseController
         }
 
         // Discount calculations
-        $discount_figure = floatval($discount_figure);
+        $discount_figure = $this->clean_amount($discount_figure);
         $total_discount = 0;
         if ($discount_type == '1') { // Flat
             $total_discount = $discount_figure;
@@ -550,6 +577,8 @@ class Offers extends BaseController
         }
 
         $customer_id = $this->request->getPost('customer_id');
+        $customer_name_manual = $this->request->getPost('customer_name_manual');
+        $customer_company = $this->request->getPost('customer_company');
         $invoice_date = $this->request->getPost('invoice_date');
         $invoice_due_date = $this->request->getPost('invoice_due_date');
         $discount_type = $this->request->getPost('discount_type');
@@ -561,8 +590,8 @@ class Offers extends BaseController
         $qty_hrs = $this->request->getPost('qty_hrs');
         $unit_prices = $this->request->getPost('unit_price');
 
-        if (empty($customer_id)) {
-            return $this->response->setJSON(['error' => 'Pilih Pelanggan terlebih dahulu.', 'csrf_hash' => csrf_hash()]);
+        if (empty($customer_name_manual) && empty($customer_id)) {
+            return $this->response->setJSON(['error' => 'Nama Pelanggan wajib diisi.', 'csrf_hash' => csrf_hash()]);
         }
         if (empty($invoice_date) || empty($invoice_due_date)) {
             return $this->response->setJSON(['error' => 'Tanggal Penawaran & Tanggal Kedaluwarsa harus diisi.', 'csrf_hash' => csrf_hash()]);
@@ -577,9 +606,9 @@ class Offers extends BaseController
 
         foreach ($item_names as $k => $item_name) {
             if (empty($item_name)) continue;
-            $qty = floatval($qty_hrs[$k] ?? 1);
+            $qty = $this->clean_amount($qty_hrs[$k] ?? 1);
             if ($qty <= 0) $qty = 1;
-            $price = floatval($unit_prices[$k] ?? 0);
+            $price = $this->clean_amount($unit_prices[$k] ?? 0);
             $sub = $qty * $price;
             $sub_total_amount += $sub;
 
@@ -598,7 +627,7 @@ class Offers extends BaseController
         }
 
         // Discount calculations
-        $discount_figure = floatval($discount_figure);
+        $discount_figure = $this->clean_amount($discount_figure);
         $total_discount = 0;
         if ($discount_type == '1') { // Flat
             $total_discount = $discount_figure;
@@ -615,7 +644,9 @@ class Offers extends BaseController
 
         // Update Offer
         $offer_data = [
-            'customer_id' => intval($customer_id),
+            'customer_id' => !empty($customer_id) ? intval($customer_id) : null,
+            'customer_name_manual' => $customer_name_manual,
+            'customer_company' => $customer_company,
             'invoice_month' => date('Y-m', strtotime($invoice_date)),
             'invoice_date' => date('Y-m-d', strtotime($invoice_date)),
             'invoice_due_date' => date('Y-m-d', strtotime($invoice_due_date)),

@@ -99,19 +99,25 @@ $(document).ajaxError(function(event, xhr, settings, thrownError) {
       <div class="card-body">
 
         <div class="row">
-          <!-- Pelanggan -->
-          <div class="col-md-6">
+          <!-- Nama Pelanggan (Manual) -->
+          <div class="col-md-3">
             <div class="form-group">
-              <label class="font-weight-bold" style="font-size: 90%; color: #4e5d78;">Pilih Pelanggan <span class="text-danger">*</span></label>
-              <select name="customer_id" class="form-control" data-plugin="select_hrm" data-placeholder="Cari Pelanggan...">
-                <option value=""></option>
+              <label class="font-weight-bold" style="font-size: 90%; color: #4e5d78;">Nama Pelanggan <span class="text-danger">*</span></label>
+              <input type="text" class="form-control" name="customer_name_manual" id="inline_customer_name_manual" placeholder="Ketik nama pelanggan..." required list="inline_clients_datalist">
+              <datalist id="inline_clients_datalist">
                 <?php foreach($clients as $client): ?>
-                  <option value="<?= $client['user_id']; ?>">
-                    <?= $client['first_name'] . ' ' . $client['last_name']; ?>
-                    <?= !empty($client['company_name']) ? ' (' . $client['company_name'] . ')' : ''; ?>
+                  <option value="<?= esc($client['first_name'] . ' ' . $client['last_name']); ?>" data-company="<?= esc($client['company_name'] ?? ''); ?>">
+                    <?= !empty($client['company_name']) ? esc($client['company_name']) : 'Pelanggan Terdaftar'; ?>
                   </option>
                 <?php endforeach; ?>
-              </select>
+              </datalist>
+            </div>
+          </div>
+          <!-- Nama Perusahaan -->
+          <div class="col-md-3">
+            <div class="form-group">
+              <label class="font-weight-bold" style="font-size: 90%; color: #4e5d78;">Perusahaan / Instansi</label>
+              <input type="text" class="form-control" name="customer_company" id="inline_customer_company" placeholder="Nama perusahaan (opsional)">
             </div>
           </div>
           <!-- Tanggal Penawaran -->
@@ -510,6 +516,17 @@ $(document).ready(function() {
                 $('#inline-item-list-container').append(data).fadeIn(400);
                 update_total();
             });
+        }
+    });
+
+    // Auto-fill perusahaan jika memilih pelanggan dari list
+    $('#inline_customer_name_manual').on('input change', function() {
+        var val = $(this).val();
+        var opt = $('#inline_clients_datalist option').filter(function() {
+            return $(this).val() === val;
+        });
+        if (opt.length && opt.data('company') && !$('#inline_customer_company').val()) {
+            $('#inline_customer_company').val(opt.data('company'));
         }
     });
 

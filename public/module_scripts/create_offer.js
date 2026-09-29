@@ -1,110 +1,151 @@
+// Helper to parse localized / Indonesian number strings (e.g. "500.000", "1.500.000", "500000")
+function parseMoney(val) {
+	if (typeof val === 'number') return isNaN(val) ? 0 : val;
+	if (!val) return 0;
+	var str = val.toString().trim();
+	if (!str) return 0;
+
+	// If string contains both dots and commas, determine which is decimal
+	// Indonesian format: 1.500.000,00 -> remove dots, replace comma with dot
+	if (str.indexOf('.') !== -1 && str.indexOf(',') !== -1) {
+		str = str.replace(/\./g, '').replace(',', '.');
+	} else if (str.indexOf('.') !== -1) {
+		// e.g. "500.000" or "1.500.000" -> thousands separator in IDR
+		str = str.replace(/\./g, '');
+	} else if (str.indexOf(',') !== -1) {
+		// e.g. "500,000" -> thousands separator
+		str = str.replace(/,/g, '');
+	}
+
+	var num = parseFloat(str);
+	return isNaN(num) ? 0 : num;
+}
+
+// Helper to format number to Indonesian Rupiah standard format (e.g. 500000 -> "500.000")
+function formatRupiah(num) {
+	var n = Math.round(num);
+	return n.toString().replace(/\B(?=(\d{3})+(?!\d))/g, ".");
+}
+
 function update_total() { 
 	var sub_total = 0;
 	
 	// calculate subtotal from all items
-	$('.sub-total-item').each(function() {
-        var total = parseFloat($(this).val());
-		if (isNaN(total)) {
-			total = 0;
-		}
-		sub_total = total + sub_total;
-    });
+	$('.item-row').each(function() {
+		var row = $(this);
+		var qty = parseMoney(row.find('.qty_hrs').val()) || 0;
+		var unit_price = parseMoney(row.find('.unit_price').val()) || 0;
+		var item_sub = qty * unit_price;
+		row.find('.sub-total-item').val(formatRupiah(item_sub));
+		sub_total += item_sub;
+	});
 
 	// calculate discount
-	var discount_figure = parseFloat($('.discount_figure').val());
-	if (isNaN(discount_figure) || discount_figure < 0) {
-		discount_figure = 0;
-	}
+	var discount_figure = parseMoney($('.discount_figure').val()) || 0;
+	var discount_type = $('.discount_type').val();
 	var discount_amount = 0;
-	if ($('.discount_type').val() == '1') { // Fixed
+	if (discount_type == '1') { // Fixed Rp
 		discount_amount = discount_figure;
-	} else { // Percentage
-		discount_amount = sub_total / 100 * discount_figure;
+		if (discount_amount > sub_total) {
+			discount_amount = sub_total;
+			$('.discount_figure').val(formatRupiah(sub_total));
+		}
+	} else { // Percentage %
+		discount_amount = (sub_total / 100) * discount_figure;
 	}
-	$('.discount_amount').val(discount_amount.toFixed(2));
+	$('.discount_amount').val(formatRupiah(discount_amount));
 
 	// calculate tax (PPN)
-	var tax_rate_val = parseFloat($(".tax_type").val());
-	if (isNaN(tax_rate_val)) {
-		tax_rate_val = 0;
-	}
+	var tax_rate_val = parseFloat($(".tax_type").val()) || 0;
 	var base_amount = sub_total - discount_amount;
 	if (base_amount < 0) {
 		base_amount = 0;
 	}
-	var tax_amount = base_amount / 100 * tax_rate_val;
-	$('.tax_rate').val(tax_amount.toFixed(2));
+	var tax_amount = Math.round((base_amount / 100) * tax_rate_val);
+	$('.tax_rate').val(formatRupiah(tax_amount));
 
 	// grand total
 	var grand_total = base_amount + tax_amount;
 	
-	jQuery('.sub_total').html(sub_total);
-	jQuery('.items-sub-total').val(sub_total);
-	$('.fgrand_total').val(grand_total.toFixed(2));
-	$('.grand_total').html(grand_total.toFixed(2));
+	$('.sub_total').html(formatRupiah(sub_total));
+	$('.items-sub-total').val(sub_total);
+	$('.fgrand_total').val(grand_total);
+	$('.grand_total').html(formatRupiah(grand_total));
 }
 //Update total function ends here.
 
 // for qty / unit price changes
-jQuery(document).on('click keyup change', '.qty_hrs,.unit_price', function() {
+jQuery(document).on('input keyup change', '.qty_hrs, .unit_price', function() {
 	var row = $(this).closest('.item-row');
-	var qty = parseFloat(row.find('.qty_hrs').val());
-	var unit_price = parseFloat(row.find('.unit_price').val());
-	if (isNaN(qty) || qty < 0) {
-		qty = 0;
-	}
-	if (isNaN(unit_price) || unit_price < 0) {
-		unit_price = 0;
-	}
+	var qty = parseMoney(row.find('.qty_hrs').val()) || 0;
+	var unit_price = parseMoney(row.find('.unit_price').val()) || 0;
 	var sub_total = qty * unit_price;
-	row.find('.sub-total-item').val(sub_total); 
+	row.find('.sub-total-item').val(formatRupiah(sub_total)); 
 	update_total();
 });
 
-// for discount type / figure / tax changes
-jQuery(document).on('click keyup change', '.discount_type, .discount_figure, .tax_type', function() {
-	// Sanitize discount figure to not exceed subtotal if it is fixed discount
-	var discount_figure_el = $('.discount_figure');
-	var discount_figure = parseFloat(discount_figure_el.val());
-	var sub_total = parseFloat($('.items-sub-total').val()) || 0;
-	
-	if (isNaN(discount_figure) || discount_figure < 0) {
-		discount_figure = 0;
+// Format unit_price saat blur agar rapi bertitik (e.g. 500000 -> 500.000)
+jQuery(document).on('blur', '.unit_price', function() {
+	var val = parseMoney($(this).val());
+	if (val > 0) {
+		$(this).val(formatRupiah(val));
+	} else {
+		$(this).val('0');
 	}
+});
+
+// for discount type / figure / tax changes
+jQuery(document).on('input keyup change', '.discount_type, .discount_figure, .tax_type', function() {
+	var discount_figure_el = $('.discount_figure');
+	var discount_figure = parseMoney(discount_figure_el.val()) || 0;
+	var sub_total = parseMoney($('.items-sub-total').val()) || 0;
 	
 	if ($('.discount_type').val() == '1' && discount_figure > sub_total) {
-		discount_figure_el.val(0);
+		discount_figure_el.val(formatRupiah(sub_total));
 		toastr.warning('Diskon nominal tidak boleh melebihi subtotal.');
 	}
 	
 	update_total();
 });
-jQuery(document).on('click','.remove-invoice-item', function () {
+
+jQuery(document).on('blur', '.discount_figure', function() {
+	if ($('.discount_type').val() == '1') {
+		var val = parseMoney($(this).val());
+		if (val > 0) {
+			$(this).val(formatRupiah(val));
+		} else {
+			$(this).val('0');
+		}
+	}
+});
+
+jQuery(document).on('click', '.remove-invoice-item', function () {
 	$(this).closest('.item-row').fadeOut(300, function() {
 		$(this).remove();
 		update_total();
 	});
 });
-jQuery(document).on('change click','.item_name', function () {
-	 var qty = 0;
-	 var item_price = 0;
-	 var tax_rate = 0;
-	 var element = $(this).closest('.item-row').find('.item_name').find('option:selected');
-	 var item_price = element.attr("item-price");
-	 var qty_hrs = jQuery(this).closest('.item-row').find('.qty_hrs').val(1);
+
+jQuery(document).on('change', '.item_name', function () {
+	var row = $(this).closest('.item-row');
+	var element = row.find('.item_name option:selected');
+	var item_price = parseMoney(element.attr("item-price")) || 0;
+	var qty = parseMoney(row.find('.qty_hrs').val()) || 1;
 	
-	 //var eitem_price = qty_hrs * item_price;
-	 jQuery(this).closest('.item-row').find('.unit_price').val(item_price);	 
-	 jQuery(this).closest('.item-row').find('.sub-total-item').val(item_price);
-	 update_total();
+	row.find('.qty_hrs').val(qty);
+	row.find('.unit_price').val(formatRupiah(item_price));	 
+	row.find('.sub-total-item').val(formatRupiah(qty * item_price));
+	update_total();
 });
+
 $(document).ready(function(){
 	$('#add-invoice-item').click(function () {
-        jQuery.get(main_url+"purchases/get_purchase_items", function(data, status){
+		jQuery.get(main_url + "purchases/get_purchase_items", function(data, status){
 			$('#item-list').append(data).fadeIn(500);
 		});		
 	});	
 });
+
 $(document).ready(function() {	
 	var _submitting = false;
 
@@ -117,8 +158,8 @@ $(document).ready(function() {
 		_submitting = true;
 
 		var form = $('#xin-form');
-		var laddaBtn = Ladda.create(this);
-		laddaBtn.start();
+		var laddaBtn = (typeof Ladda !== 'undefined') ? Ladda.create(this) : null;
+		if (laddaBtn) laddaBtn.start();
 
 		$.ajax({
 			type: "POST",
@@ -127,13 +168,13 @@ $(document).ready(function() {
 			cache: false,
 			success: function (JSON) {
 				_submitting = false;
-				laddaBtn.stop();
+				if (laddaBtn) laddaBtn.stop();
 				if (JSON.error != '') {
 					toastr.error(JSON.error);
-					$('input[name="csrf_token"]').val(JSON.csrf_hash);
+					if (JSON.csrf_hash) $('input[name="csrf_token"]').val(JSON.csrf_hash);
 				} else {
 					toastr.success(JSON.result);
-					$('input[name="csrf_token"]').val(JSON.csrf_hash);
+					if (JSON.csrf_hash) $('input[name="csrf_token"]').val(JSON.csrf_hash);
 					setTimeout(function() {
 						window.location = main_url + 'offers';
 					}, 1000);
@@ -141,19 +182,20 @@ $(document).ready(function() {
 			},
 			error: function() {
 				_submitting = false;
-				laddaBtn.stop();
+				if (laddaBtn) laddaBtn.stop();
 				toastr.error("Terjadi kesalahan pada server. Silakan coba lagi.");
 			}
 		});
 		return false;
 	});
 });
-jQuery(document).on('click','.remove-invoice-item-ol', function () {
+
+jQuery(document).on('click', '.remove-invoice-item-ol', function () {
 	var record_id = $(this).data('record-id');
 	$(this).closest('.item-row').fadeOut(300, function() {
-	jQuery.get(main_url+"/orders/delete_offer_items?record_id="+record_id, function(data, status){
-	});
-	$(this).remove();
+		jQuery.get(main_url + "/orders/delete_offer_items?record_id=" + record_id, function(data, status){
+		});
+		$(this).remove();
 		update_total();
 	});
 });

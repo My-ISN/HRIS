@@ -30,26 +30,42 @@ $currency = $xin_system['default_currency_symbol'] ?? 'Rp';
         <?php $attributes = array('name' => 'edit_offer', 'id' => 'xin-form', 'autocomplete' => 'off', 'class' => 'form'); ?>
         <?php echo form_open('erp/offers/update/' . $offer['offer_id'], $attributes); ?>
         
+        <?php
+        $curr_customer_name = !empty($offer['customer_name_manual']) ? $offer['customer_name_manual'] : '';
+        $curr_customer_company = !empty($offer['customer_company']) ? $offer['customer_company'] : '';
+        if (empty($curr_customer_name) && !empty($offer['customer_id'])) {
+            foreach ($clients as $c) {
+                if ($c['user_id'] == $offer['customer_id']) {
+                    $curr_customer_name = $c['first_name'] . ' ' . $c['last_name'];
+                    if (empty($curr_customer_company)) {
+                        $curr_customer_company = $c['company_name'] ?? '';
+                    }
+                    break;
+                }
+            }
+        }
+        ?>
+        <input type="hidden" name="customer_id" value="<?= $offer['customer_id']; ?>">
+        
         <div class="row mb-4">
-          <!-- Pelanggan Dropdown -->
-          <div class="col-md-4">
+          <!-- Nama Pelanggan -->
+          <div class="col-md-3">
             <div class="form-group">
-              <label class="form-label" style="font-weight: 500;">Pilih Pelanggan <span class="text-danger">*</span></label>
-              <select class="form-control select-customer" name="customer_id" data-plugin="select_hrm" data-placeholder="Cari Pelanggan...">
-                <option value=""></option>
-                <?php foreach($clients as $client): ?>
-                  <option value="<?= $client['user_id']; ?>" 
-                    <?php if($offer['customer_id'] == $client['user_id']) echo 'selected'; ?>>
-                    <?= $client['first_name'] . ' ' . $client['last_name']; ?> 
-                    <?= !empty($client['company_name']) ? ' (' . $client['company_name'] . ')' : ''; ?>
-                  </option>
-                <?php endforeach; ?>
-              </select>
+              <label class="form-label" style="font-weight: 500;">Nama Pelanggan <span class="text-danger">*</span></label>
+              <input type="text" class="form-control" name="customer_name_manual" required placeholder="Ketik nama pelanggan..." value="<?= esc($curr_customer_name); ?>">
+            </div>
+          </div>
+
+          <!-- Nama Perusahaan -->
+          <div class="col-md-3">
+            <div class="form-group">
+              <label class="form-label" style="font-weight: 500;">Perusahaan / Instansi</label>
+              <input type="text" class="form-control" name="customer_company" placeholder="Nama perusahaan (opsional)" value="<?= esc($curr_customer_company); ?>">
             </div>
           </div>
 
           <!-- Nomor Penawaran -->
-          <div class="col-md-4">
+          <div class="col-md-2">
             <div class="form-group">
               <label class="form-label" style="font-weight: 500;">Nomor Penawaran</label>
               <div class="input-group input-group-merge">
@@ -132,11 +148,11 @@ $currency = $xin_system['default_currency_symbol'] ?? 'Rp';
               </div>
               <div class="form-group mb-1 col-sm-12 col-md-2">
                 <label>Harga Satuan</label><br>
-                <input class="form-control unit_price" type="number" step="any" min="0" name="unit_price[]" value="<?= $item['item_unit_price']; ?>" />
+                <input class="form-control unit_price" type="text" inputmode="numeric" name="unit_price[]" value="<?= number_format((float)$item['item_unit_price'], 0, ',', '.'); ?>" placeholder="0" />
               </div>
               <div class="form-group mb-1 col-sm-12 col-md-2">
                 <label>Subtotal</label><br>
-                <input type="text" class="form-control sub-total-item" readonly="readonly" name="sub_total_item[]" value="<?= $item['item_sub_total']; ?>" />
+                <input type="text" class="form-control sub-total-item" readonly="readonly" name="sub_total_item[]" value="<?= number_format((float)$item['item_sub_total'], 0, ',', '.'); ?>" />
               </div>
               <div class="form-group col-sm-12 col-md-1 text-xs-center mt-4">
                 <button type="button" class="btn btn-outline-danger btn-sm remove-invoice-item"><i class="fa fa-trash"></i></button>

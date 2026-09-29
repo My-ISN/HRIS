@@ -14,10 +14,6 @@ $xin_system = erp_company_settings();
 $currency = $xin_system['default_currency_symbol'] ?? 'Rp';
 ?>
 
-<div style="background:red;color:white;font-size:20px;font-weight:bold;padding:15px;text-align:center;">
-  DEBUG MARKER v3 — kalau kamu lihat kotak merah ini, berarti file create_offer.php YANG BARU sudah jalan.
-</div>
-
 <div class="row">
   <div class="col-md-12">
     <div class="card border-0 shadow-sm" style="border-radius: 12px;">

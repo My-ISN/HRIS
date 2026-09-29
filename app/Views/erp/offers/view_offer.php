@@ -37,8 +37,8 @@ $status_labels = [
     8 => 'Expired',
 ];
 
-$client_name = $client ? $client['first_name'] . ' ' . $client['last_name'] : 'Unknown Client';
-$client_company = $client ? $client['company_name'] : '';
+$client_name = !empty($offer['customer_name_manual']) ? $offer['customer_name_manual'] : ($client ? $client['first_name'] . ' ' . $client['last_name'] : 'Pelanggan');
+$client_company = !empty($offer['customer_company']) ? $offer['customer_company'] : ($client ? $client['company_name'] : '');
 $client_phone = $client ? $client['contact_number'] : '';
 $client_email = $client ? $client['email'] : '';
 
