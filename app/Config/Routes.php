@@ -57,6 +57,7 @@ $routes->match(['get', 'post'], 'mobileapi/delete_reminder', 'Mobile\ReminderCon
 $routes->match(['get', 'post'], 'mobileapi/check_due_reminders', 'Mobile\ReminderController::check_due_reminders');
 
 $routes->post('erp/creative_ideas/quick_update_status', 'Creative_ideas::quick_update_status', ['namespace' => 'App\Controllers\Erp']);
+$routes->post('erp/creative-ideas/quick_update_status', 'Creative_ideas::quick_update_status', ['namespace' => 'App\Controllers\Erp']);
 
 // Review Dashboard (Admin)
 $routes->get('erp/rental-reviews', 'RentalReview::dashboard', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
