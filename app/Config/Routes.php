@@ -806,6 +806,15 @@ $routes->get('erp/invoice-detail/(:any)', 'Invoices::invoice_details/$1', ['name
 $routes->get('erp/invoices/pay-flip/(:any)', 'Invoices::pay_with_flip/$1', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
 $routes->get('erp/edit-invoice/(:segment)', 'Invoices::edit_invoice', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
 $routes->get('erp/print-invoice/(:segment)', 'Invoices::view_project_invoice', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+// manual invoices (menu 'Buat Invoice Manual') || Staff
+$routes->get('erp/manual-invoices-list', 'InvoicesManual::project_invoices', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->get('erp/create-manual-invoice', 'InvoicesManual::create_invoice', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->post('erp/create-manual-invoice/store', 'InvoicesManual::create_new_invoice', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->get('erp/edit-manual-invoice/(:any)', 'InvoicesManual::edit_invoice/$1', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->post('erp/edit-manual-invoice/store', 'InvoicesManual::update_invoice', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->get('erp/manual-invoice-detail/(:any)', 'InvoicesManual::invoice_details/$1', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->get('erp/print-manual-invoice/(:any)', 'InvoicesManual::download_pdf/$1', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->post('erp/delete-manual-invoice', 'InvoicesManual::delete_invoice', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
 // estimates || Staff
 $routes->get('erp/estimates-list/', 'Estimates::project_estimates', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
 $routes->get('erp/create-new-estimate/', 'Estimates::create_estimate', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
