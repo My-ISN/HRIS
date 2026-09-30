@@ -919,8 +919,8 @@ input, select, textarea { border-radius: 8px !important; }
   <div style="max-width:1120px;margin:16px auto 0;padding:0 16px;">
     <div style="background:#f0ecff;border:1.5px solid #6C3CE1;border-radius:12px;padding:12px 18px;display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;">
       <div style="display:flex;align-items:center;gap:12px;">
-        <div style="width:34px;height:34px;border-radius:50%;background:#6C3CE1;color:#fff;display:flex;align-items:center;justify-content:center;font-size:16px;flex-shrink:0;">
-          🎁
+        <div style="width:34px;height:34px;border-radius:50%;background:#6C3CE1;color:#fff;display:flex;align-items:center;justify-content:center;font-size:14px;flex-shrink:0;">
+          <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 12 20 22 4 22 4 12"></polyline><rect x="2" y="7" width="20" height="5"></rect><line x1="12" y1="22" x2="12" y2="7"></line><path d="M12 7H7.5a2.5 2.5 0 0 1 0-5C11 2 12 7 12 7z"></path><path d="M12 7h4.5a2.5 2.5 0 0 0 0-5C13 2 12 7 12 7z"></path></svg>
         </div>
         <div>
           <div style="font-size:13px;font-weight:700;color:#6C3CE1;">Rekomendasi Mitra Referral</div>

@@ -67,6 +67,11 @@ class Referrals extends BaseController
                     created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
                     updated_at DATETIME DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
                 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
+            } else {
+                $refFields = $this->db->getFieldNames('ci_referrers');
+                if (!in_array('user_id', $refFields)) {
+                    $this->db->query("ALTER TABLE ci_referrers ADD COLUMN user_id INT NOT NULL DEFAULT 0 AFTER company_id, ADD INDEX (user_id)");
+                }
             }
 
             if (!$this->db->tableExists('ci_client_referrals')) {
@@ -133,6 +138,12 @@ class Referrals extends BaseController
         if (!$usession) {
             return redirect()->to(site_url('erp/login'));
         }
+
+        // Jika user adalah customer (klien/pelanggan), langsung tampilkan dashboard referral klien
+        if (($user_info['user_type'] ?? '') === 'customer') {
+            return $this->my_referrals();
+        }
+
         if (!$this->_canAccess($user_info)) {
             return redirect()->to(site_url('erp/desk'))->with('error', 'Akses ke menu Referral CRM ditolak.');
         }
@@ -229,6 +240,205 @@ class Referrals extends BaseController
         ];
 
         return view('erp/referrals/index', $data);
+    }
+
+    /**
+     * Dashboard Referral & Fee untuk Klien Perusahaan / Mitra
+     * Link share profesional tanpa '/public': site_url('sewa?ref=KODE')
+     */
+    public function my_referrals()
+    {
+        [$usession, $user_info] = $this->_auth();
+        if (!$usession) {
+            return redirect()->to(site_url('erp/login'));
+        }
+
+        $this->_ensureTables();
+
+        $SystemModel = new SystemModel();
+        $xin_system = $SystemModel->where('setting_id', 1)->first();
+
+        $userId = (int)($user_info['user_id'] ?? 0);
+        $userPhone = trim($user_info['contact_number'] ?? '');
+        $userEmail = trim($user_info['email'] ?? '');
+        $userName = !empty($user_info['company_name']) ? trim($user_info['company_name']) : trim(($user_info['first_name'] ?? '') . ' ' . ($user_info['last_name'] ?? ''));
+        if (empty($userName)) {
+            $userName = 'Client #' . $userId;
+        }
+
+        // Cari atau buat record referrer untuk akun ini
+        $ReferrersModel = new ReferrersModel();
+        $referrer = null;
+        if ($userId > 0) {
+            $referrer = $ReferrersModel->where('user_id', $userId)->first();
+        }
+        if (!$referrer && !empty($userPhone)) {
+            $referrer = $ReferrersModel->where('phone', $userPhone)->first();
+            if ($referrer && empty($referrer['user_id'])) {
+                $ReferrersModel->update($referrer['id'], ['user_id' => $userId]);
+            }
+        }
+        if (!$referrer && !empty($userEmail)) {
+            $referrer = $ReferrersModel->where('email', $userEmail)->first();
+            if ($referrer && empty($referrer['user_id'])) {
+                $ReferrersModel->update($referrer['id'], ['user_id' => $userId]);
+            }
+        }
+
+        // Jika belum ada, auto-generate kode referral unik & insert
+        if (!$referrer) {
+            $cleanName = strtoupper(preg_replace('/[^a-zA-Z]/', '', $userName));
+            $prefix = (strlen($cleanName) >= 3) ? substr($cleanName, 0, 4) : 'REF';
+            $codeCandidate = 'REF-' . $prefix . $userId;
+            $existCode = $ReferrersModel->where('referral_code', $codeCandidate)->first();
+            if ($existCode) {
+                $codeCandidate = 'REF-' . $prefix . mt_rand(100, 999);
+            }
+
+            $newRefId = $ReferrersModel->insert([
+                'company_id'          => 2,
+                'user_id'             => $userId,
+                'referral_code'       => $codeCandidate,
+                'name'                => $userName,
+                'phone'               => $userPhone ?: ($userEmail ?: '08' . mt_rand(10000000, 99999999)),
+                'email'               => $userEmail ?: null,
+                'category'            => 'client',
+                'commission_type'     => 'percentage',
+                'commission_rate'     => 5.00,
+                'points'              => 0,
+                'status'              => 'active',
+                'notes'               => 'Auto generated for portal user #' . $userId,
+                'created_at'          => date('Y-m-d H:i:s'),
+            ]);
+
+            $referrer = $ReferrersModel->find($newRefId);
+        }
+
+        $refId   = (int)$referrer['id'];
+        $refCode = $referrer['referral_code'];
+
+        // Statistik Performa Referral & Fee
+        $summaryRow = $this->db->query("
+            SELECT 
+                COUNT(cr.id) as total_leads,
+                SUM(CASE WHEN cr.referred_rental_id > 0 OR cr.stage IN ('sewa', 'selesai') THEN 1 ELSE 0 END) as total_closing,
+                SUM(CASE WHEN cr.stage != 'batal' THEN COALESCE(cr.deal_amount, 0) ELSE 0 END) as total_omzet,
+                SUM(COALESCE(cr.commission_amount, 0)) as total_commission,
+                SUM(CASE WHEN cr.commission_status = 'pending' THEN COALESCE(cr.commission_amount, 0) ELSE 0 END) as commission_pending,
+                SUM(CASE WHEN cr.commission_status = 'paid' THEN COALESCE(cr.commission_amount, 0) ELSE 0 END) as commission_paid,
+                SUM(cr.points) as total_points
+            FROM ci_client_referrals cr
+            WHERE (cr.referrer_id = ? OR cr.referral_code = ?)
+              AND cr.referral_code != '-' AND cr.referral_code != ''
+        ", [$refId, $refCode])->getRow();
+
+        $totalLeads         = $summaryRow ? (int)$summaryRow->total_leads : 0;
+        $totalClosing       = $summaryRow ? (int)$summaryRow->total_closing : 0;
+        $totalOmzet         = $summaryRow ? (float)$summaryRow->total_omzet : 0.0;
+        $totalCommission    = $summaryRow ? (float)$summaryRow->total_commission : 0.0;
+        $commissionPending  = $summaryRow ? (float)$summaryRow->commission_pending : 0.0;
+        $commissionPaid     = $summaryRow ? (float)$summaryRow->commission_paid : 0.0;
+        $totalPoints        = $summaryRow ? (int)$summaryRow->total_points : 0;
+
+        // Data Transaksi Teman / Referral
+        $transactions = $this->db->query("
+            SELECT 
+                cr.*,
+                r.invoice_number as rent_invoice,
+                r.nama_pribadi as rent_client_name,
+                r.whatsapp as rent_client_phone,
+                r.laptop_id as rent_laptop,
+                r.status as rent_status,
+                r.lama_sewa as rent_days,
+                r.created_at as rental_date
+            FROM ci_client_referrals cr
+            LEFT JOIN ci_rentals r ON r.rental_id = cr.referred_rental_id
+            WHERE (cr.referrer_id = ? OR cr.referral_code = ?)
+              AND cr.referral_code != '-' AND cr.referral_code != ''
+            ORDER BY cr.id DESC
+        ", [$refId, $refCode])->getResultArray();
+
+        // Link Share Ramah & Elegan (BUKAN /public)
+        // Link utama sewa: site_url('sewa?ref=' . $refCode)
+        $shareUrl = site_url('sewa') . '?ref=' . urlencode($refCode);
+        $shortUrl = site_url('ref/' . urlencode($refCode));
+        $qrUrl    = 'https://api.qrserver.com/v1/create-qr-code/?size=250x250&data=' . urlencode($shortUrl);
+
+        $data = [
+            'title'               => 'Referral & Fee Komisi | ' . ($xin_system['application_name'] ?? 'HRIS'),
+            'breadcrumbs'         => 'Referral & Fee Komisi',
+            'path_url'            => 'my_referrals',
+            'sub_path_url'        => 'my_referrals',
+            'user_info'           => $user_info,
+            'xin_system'          => $xin_system,
+            'referrer'            => $referrer,
+            'share_url'           => $shareUrl,
+            'short_url'           => $shortUrl,
+            'qr_url'              => $qrUrl,
+            'total_leads'         => $totalLeads,
+            'total_closing'       => $totalClosing,
+            'total_omzet'         => $totalOmzet,
+            'total_commission'    => $totalCommission,
+            'commission_pending'  => $commissionPending,
+            'commission_paid'     => $commissionPaid,
+            'total_points'        => $totalPoints,
+            'transactions'        => $transactions,
+        ];
+
+        return view('erp/referrals/client_dashboard', $data);
+    }
+
+    /**
+     * AJAX Update Rekening Pencairan Fee (Portal Client)
+     */
+    public function update_my_bank()
+    {
+        $Return = ['result' => '', 'error' => '', 'csrf_hash' => csrf_hash()];
+        [$usession, $user_info] = $this->_auth();
+        if (!$usession) {
+            $Return['error'] = 'Sesi telah berakhir, silakan login kembali.';
+            return $this->response->setJSON($Return);
+        }
+
+        $userId = (int)($user_info['user_id'] ?? 0);
+        $bankName   = trim($this->request->getPost('bank_name') ?? '');
+        $bankNumber = trim($this->request->getPost('bank_account_number') ?? '');
+        $bankHolder = trim($this->request->getPost('bank_account_holder') ?? '');
+
+        if (empty($bankName) || empty($bankNumber) || empty($bankHolder)) {
+            $Return['error'] = 'Nama Bank, Nomor Rekening, dan Atas Nama Rekening wajib diisi.';
+            return $this->response->setJSON($Return);
+        }
+
+        $ReferrersModel = new ReferrersModel();
+        $ref = $ReferrersModel->where('user_id', $userId)->first();
+        if (!$ref) {
+            $userPhone = trim($user_info['contact_number'] ?? '');
+            if (!empty($userPhone)) {
+                $ref = $ReferrersModel->where('phone', $userPhone)->first();
+            }
+        }
+
+        if (!$ref) {
+            $Return['error'] = 'Data mitra referral Anda belum ditemukan.';
+            return $this->response->setJSON($Return);
+        }
+
+        try {
+            $ReferrersModel->update($ref['id'], [
+                'bank_name'           => $bankName,
+                'bank_account_number' => $bankNumber,
+                'bank_account_holder' => $bankHolder,
+                'user_id'             => $userId
+            ]);
+
+            $Return['result']    = 'Informasi rekening pencairan fee berhasil diperbarui.';
+            $Return['csrf_hash'] = csrf_hash();
+        } catch (\Throwable $e) {
+            $Return['error'] = 'Gagal menyimpan: ' . $e->getMessage();
+        }
+
+        return $this->response->setJSON($Return);
     }
 
     /**

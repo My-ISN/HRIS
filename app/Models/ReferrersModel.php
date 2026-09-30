@@ -9,6 +9,7 @@ class ReferrersModel extends Model {
     protected $allowedFields = [
         'id',
         'company_id',
+        'user_id',
         'referral_code',
         'name',
         'phone',

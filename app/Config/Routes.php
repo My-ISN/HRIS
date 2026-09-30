@@ -10,6 +10,10 @@ $routes = Services::routes();
 $routes->get('live', 'Live::index', ['namespace' => 'App\\Controllers\\Erp']);
 $routes->get('rental-public', 'RentalPublic::form', ['namespace' => 'App\\Controllers\\Erp']);
 $routes->get('rental-public/form', 'RentalPublic::form', ['namespace' => 'App\\Controllers\\Erp']);
+$routes->get('sewa', 'RentalPublic::form', ['namespace' => 'App\\Controllers\\Erp']);
+$routes->get('sewa-laptop', 'RentalPublic::form', ['namespace' => 'App\\Controllers\\Erp']);
+$routes->get('ref/(:any)', 'RentalPublic::refRedirect/$1', ['namespace' => 'App\\Controllers\\Erp']);
+$routes->get('r/(:any)', 'RentalPublic::refRedirect/$1', ['namespace' => 'App\\Controllers\\Erp']);
 $routes->match(['get', 'post'], 'rental-public/calculate-shipping', 'RentalPublic::calculateShipping', ['namespace' => 'App\\Controllers\\Erp']);
 $routes->match(['get', 'post'], 'erp/rental/calculate-shipping', 'RentalPublic::calculateShipping', ['namespace' => 'App\\Controllers\\Erp']);
 $routes->post('rental-public/submit', 'RentalPublic::submit', ['namespace' => 'App\\Controllers\\Erp']);
@@ -135,6 +139,9 @@ $routes->post('erp/referrals/toggle_status',          'Referrals::toggle_status'
 $routes->post('erp/referrals/update_commission',      'Referrals::update_commission',  ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
 $routes->post('erp/referrals/delete_point',           'Referrals::delete_point',       ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
 $routes->post('erp/referrals/add_point',              'Referrals::add_point',          ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->get('erp/my-referrals',                      'Referrals::my_referrals',       ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->post('erp/referrals/update-my-bank',         'Referrals::update_my_bank',     ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->post('erp/referrals/update_my_bank',         'Referrals::update_my_bank',     ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
 
 // Personal Finance
 $routes->get('erp/personal-finance',                 'PersonalFinance::dashboard',      ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);

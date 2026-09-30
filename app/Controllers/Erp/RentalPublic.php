@@ -9,6 +9,16 @@ use App\Controllers\BaseController;
 
 class RentalPublic extends BaseController
 {
+    /**
+     * Redirect route /ref/:code atau /r/:code ke form sewa tanpa URL /public
+     */
+    public function refRedirect($code = '')
+    {
+        $code = trim($code);
+        $url = site_url('sewa') . (!empty($code) ? '?ref=' . urlencode($code) : '');
+        return redirect()->to($url);
+    }
+
     public function form()
     {
         $db = \Config\Database::connect();

@@ -241,6 +241,17 @@ $hasCustomRole = !empty($resources) && count($resources) > 0;
   </li>
   <?php endif; ?>
 
+  <!-- Program Referral & Fee Komisi -->
+  <li class="pc-item pc-caption">
+    <label>Program Kemitraan</label>
+  </li>
+  <li class="pc-item <?php if (isset($path_url) && in_array($path_url, ['my_referrals', 'referrals'])) echo 'active'; ?>">
+    <a href="<?= site_url('erp/my-referrals'); ?>" class="pc-link">
+      <span class="pc-micon"><i data-feather="share-2" style="color:#10B981"></i></span>
+      <span class="pc-mtext">Referral & Fee Komisi</span>
+    </a>
+  </li>
+
   <?php if (in_array('my_invoices', $resources)): ?>
   <li class="pc-item pc-caption">
     <label><?= 'Invoice Payments'; ?></label>
@@ -444,6 +455,15 @@ $hasCustomRole = !empty($resources) && count($resources) > 0;
   <!-- ============================================================ -->
   <!-- DEFAULT MENU UNTUK CUSTOMER TANPA CUSTOM ROLE -->
   <!-- ============================================================ -->
+  <li class="pc-item pc-caption">
+    <label>Program Kemitraan</label>
+  </li>
+  <li class="pc-item <?php if (isset($path_url) && in_array($path_url, ['my_referrals', 'referrals'])) echo 'active'; ?>">
+    <a href="<?= site_url('erp/my-referrals'); ?>" class="pc-link">
+      <span class="pc-micon"><i data-feather="share-2" style="color:#10B981"></i></span>
+      <span class="pc-mtext">Referral & Fee Komisi</span>
+    </a>
+  </li>
   <li class="pc-item pc-caption">
     <label><?= 'Invoice Payments'; ?></label>
     <span><?= lang('Invoices.xin_invoice_billing_summary'); ?></span>
