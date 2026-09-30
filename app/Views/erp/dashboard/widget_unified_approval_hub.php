@@ -230,10 +230,8 @@ if (!empty($usession['sup_user_id'])) {
               <table class="table table-hover align-middle mb-0" style="font-size:13px;">
                 <thead class="bg-light" style="position:sticky; top:0; z-index:2; border-bottom:1.5px solid #e2e8f0;">
                   <tr>
-                    <th style="padding:12px 18px; color:#475569; font-weight:700; width:220px;">Staf</th>
-                    <th style="padding:12px 18px; color:#475569; font-weight:700;">Deskripsi Tugas (To-Do)</th>
-                    <th style="padding:12px 18px; color:#475569; font-weight:700; width:150px;">Waktu Selesai</th>
-                    <th style="padding:12px 18px; color:#475569; font-weight:700; width:170px; text-align:center;">Aksi Persetujuan</th>
+                    <th style="padding:12px 18px; color:#475569; font-weight:700; width:220px; min-width:200px;">Staf</th>
+                    <th style="padding:12px 18px; color:#475569; font-weight:700;">Deskripsi Tugas & Persetujuan</th>
                   </tr>
                 </thead>
                 <tbody id="tbody_todo">
@@ -242,29 +240,32 @@ if (!empty($usession['sup_user_id'])) {
                     $name = esc($item['first_name'] . ' ' . $item['last_name']);
                   ?>
                   <tr id="row_todo_<?= $item['todo_item_id'] ?>">
-                    <td style="padding:12px 18px;">
+                    <td style="padding:14px 18px; vertical-align:top;">
                       <div class="d-flex align-items-center">
-                        <img src="<?= $photo ?>" alt="avatar" class="rounded-circle mr-2" style="width:34px; height:34px; object-fit:cover; border:1px solid #cbd5e1;" onerror="this.src='<?= base_url('assets/images/user/avatar-1.jpg') ?>'">
+                        <img src="<?= $photo ?>" alt="avatar" class="rounded-circle mr-2" style="width:36px; height:36px; object-fit:cover; border:1px solid #cbd5e1; flex-shrink:0;" onerror="this.src='<?= base_url('assets/images/user/avatar-1.jpg') ?>'">
                         <div>
-                          <div style="font-weight:700; color:#1e293b;"><?= $name ?></div>
-                          <small class="text-muted"><?= esc($item['department_name'] ?? 'Staff') ?></small>
+                          <div style="font-weight:700; color:#1e293b; line-height:1.2;"><?= $name ?></div>
+                          <small class="text-muted" style="font-size:11.5px;"><?= esc($item['department_name'] ?? 'Staff') ?></small>
                         </div>
                       </div>
                     </td>
-                    <td style="padding:12px 18px;">
-                      <div style="color:#334155; font-weight:500;"><?= esc($item['description']) ?></div>
-                    </td>
-                    <td style="padding:12px 18px; color:#64748b; font-size:12px;">
-                      <?= !empty($item['done_at']) ? date('d M Y, H:i', strtotime($item['done_at'])) : date('d M Y, H:i', strtotime($item['created_at'])) ?>
-                    </td>
-                    <td style="padding:12px 18px; text-align:center;">
-                      <div class="btn-group" role="group">
-                        <button type="button" class="btn btn-sm btn-success waves-effect btn-acc-todo" data-id="<?= $item['todo_item_id'] ?>" style="border-radius:6px 0 0 6px; font-size:11px; font-weight:700; padding:5px 11px;">
-                          <i class="feather icon-check mr-1"></i> ACC
-                        </button>
-                        <button type="button" class="btn btn-sm btn-danger waves-effect btn-tolak-todo" data-id="<?= $item['todo_item_id'] ?>" style="border-radius:0 6px 6px 0; font-size:11px; font-weight:700; padding:5px 11px;">
-                          <i class="feather icon-x mr-1"></i> Tolak
-                        </button>
+                    <td style="padding:14px 18px; vertical-align:top;">
+                      <div style="color:#1e293b; font-size:13px; font-weight:500; line-height:1.6; word-break:break-word; white-space:normal; margin-bottom:8px;">
+                        <?= nl2br(esc($item['description'])) ?>
+                      </div>
+                      <div class="d-flex align-items-center justify-content-between flex-wrap pt-2" style="gap:10px; border-top:1px dashed #e2e8f0;">
+                        <div style="color:#64748b; font-size:11.5px; display:inline-flex; align-items:center;">
+                          <i class="feather icon-clock mr-1" style="font-size:12.5px; color:#94a3b8;"></i>
+                          <span>Selesai: <?= !empty($item['done_at']) ? date('d M Y, H:i', strtotime($item['done_at'])) : date('d M Y, H:i', strtotime($item['created_at'])) ?></span>
+                        </div>
+                        <div class="btn-group" role="group">
+                          <button type="button" class="btn btn-sm btn-success waves-effect btn-acc-todo" data-id="<?= $item['todo_item_id'] ?>" style="border-radius:6px 0 0 6px; font-size:11.5px; font-weight:700; padding:4px 14px; box-shadow:none;">
+                            <i class="feather icon-check mr-1"></i> ACC
+                          </button>
+                          <button type="button" class="btn btn-sm btn-danger waves-effect btn-tolak-todo" data-id="<?= $item['todo_item_id'] ?>" style="border-radius:0 6px 6px 0; font-size:11.5px; font-weight:700; padding:4px 14px; box-shadow:none;">
+                            <i class="feather icon-x mr-1"></i> Tolak
+                          </button>
+                        </div>
                       </div>
                     </td>
                   </tr>
