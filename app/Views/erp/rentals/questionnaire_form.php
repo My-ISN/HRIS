@@ -117,7 +117,22 @@ $catIcon = [
     <?php endforeach; ?>
 
     <div class="qf-card">
-      <div class="qf-cat"><i class="fas fa-lightbulb"></i> Saran &amp; Rekomendasi</div>
+      <div class="qf-cat"><i class="fas fa-headset"></i> Respon &amp; Penjelasan Admin / Bot CS</div>
+      <div class="qf-q" id="qf-q-admin">
+        <label class="qf-label">Apakah jawaban &amp; penjelasan admin / bot saat menjawab pertanyaan Anda sudah sesuai? <span class="text-danger">*</span></label>
+        <div class="qf-recom qf-admin-recom">
+          <button type="button" class="yes active" data-val="sudah_sesuai"><i class="far fa-smile mr-1"></i> Sudah Sesuai</button>
+          <button type="button" class="no" data-val="belum_sesuai"><i class="far fa-frown mr-1"></i> Belum Sesuai</button>
+        </div>
+      </div>
+      <div class="qf-q">
+        <label class="qf-label" for="qf-masukan-admin">Masukan untuk Admin / Bot CS <span class="text-muted" style="font-weight:400">(opsional)</span></label>
+        <textarea id="qf-masukan-admin" rows="2" placeholder="Tulis masukan Anda terkait respon admin atau bot..."></textarea>
+      </div>
+    </div>
+
+    <div class="qf-card">
+      <div class="qf-cat"><i class="fas fa-lightbulb"></i> Saran &amp; Rekomendasi Layanan</div>
       <div class="qf-q">
         <label class="qf-label" for="qf-saran">Saran agar layanan kami lebih baik <span class="text-muted" style="font-weight:400">(opsional)</span></label>
         <textarea id="qf-saran" rows="3" placeholder="Tulis ide atau masukan Anda..."></textarea>
@@ -160,11 +175,20 @@ $catIcon = [
   });
 
   // Rekomendasi
-  document.querySelectorAll('.qf-recom button').forEach(function (btn) {
+  document.querySelectorAll('.qf-recom:not(.qf-admin-recom) button').forEach(function (btn) {
     btn.addEventListener('click', function () {
       recom = parseInt(btn.getAttribute('data-val'), 10);
-      document.querySelectorAll('.qf-recom button').forEach(function (b) { b.classList.toggle('active', b === btn); });
+      document.querySelectorAll('.qf-recom:not(.qf-admin-recom) button').forEach(function (b) { b.classList.toggle('active', b === btn); });
       document.getElementById('qf-q-recom').classList.remove('qf-missing');
+    });
+  });
+
+  // Evaluasi Admin / Bot CS
+  var kesesuaianAdmin = 'sudah_sesuai';
+  document.querySelectorAll('.qf-admin-recom button').forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      kesesuaianAdmin = btn.getAttribute('data-val');
+      document.querySelectorAll('.qf-admin-recom button').forEach(function (b) { b.classList.toggle('active', b === btn); });
     });
   });
 
@@ -204,6 +228,8 @@ $catIcon = [
       return;
     }
 
+    payload.append('kesesuaian_admin', kesesuaianAdmin);
+    payload.append('masukan_admin', (document.getElementById('qf-masukan-admin') ? document.getElementById('qf-masukan-admin').value : '').trim());
     payload.append('saran', document.getElementById('qf-saran').value.trim());
     payload.append('rekomendasi', String(recom));
     <?php if ($mode === 'public'): ?>

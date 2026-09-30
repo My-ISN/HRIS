@@ -1359,7 +1359,7 @@ $user_info = $UsersModel->where('user_id', $usession['sup_user_id'])->first();
                                         </div>
                                         <?php if (!empty($rental['kesesuaian_admin']) || !empty($rental['masukan_admin'])): ?>
                                         <div class="ov-row" style="align-items: flex-start; border-top:1px dashed #e2e8f0; padding-top:8px; margin-top:8px;">
-                                            <span class="ov-label">Respon CS</span>
+                                            <span class="ov-label">Respon Admin / Bot</span>
                                             <div class="ov-value text-right" style="font-size:12px;">
                                                 <?php if (($rental['kesesuaian_admin'] ?? '') === 'belum_sesuai'): ?>
                                                     <span class="badge badge-light-danger" style="font-weight:700;">Belum Sesuai 👎</span>

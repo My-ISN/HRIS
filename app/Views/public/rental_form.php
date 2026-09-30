@@ -1537,13 +1537,13 @@ input, select, textarea { border-radius: 8px !important; }
         <?php endif; ?>
       </div>
 
-      <!-- Evaluasi Pelayanan / Respon Admin CS -->
+      <!-- Evaluasi Pelayanan / Respon Admin & Bot CS -->
       <div class="form-group" style="margin-top:16px;padding-top:14px;border-top:1px dashed var(--border,#E2E8F0);">
         <label style="font-size:12.5px;color:var(--text,#2D3748);font-weight:700;margin-bottom:4px;display:flex;align-items:center;gap:6px;">
-          <span>💬</span> Respon &amp; Penjelasan Admin CS <span style="color:#FF6B35;">*</span>
+          <span>💬</span> Respon &amp; Penjelasan Admin / Bot CS <span style="color:#FF6B35;">*</span>
         </label>
         <p style="font-size:11.5px;color:var(--muted,#718096);margin:0 0 10px;line-height:1.4;">
-          Apakah jawaban atau penjelasan admin kami saat menjawab pertanyaan Anda sudah sesuai?
+          Apakah jawaban atau penjelasan admin / bot kami saat menjawab pertanyaan Anda sudah sesuai?
         </p>
         
         <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:10px;">
@@ -1557,9 +1557,9 @@ input, select, textarea { border-radius: 8px !important; }
         <input type="hidden" id="kesesuaian_admin" name="kesesuaian_admin" value="sudah_sesuai">
 
         <label for="masukan_admin" style="font-size:12px;color:var(--text,#2D3748);font-weight:600;margin-top:8px;margin-bottom:4px;display:block;">
-          Kasih Masukan untuk Admin <span style="color:#8B8B9E;font-weight:400;">(Opsional)</span>
+          Kasih Masukan untuk Admin / Bot CS <span style="color:#8B8B9E;font-weight:400;">(Opsional)</span>
         </label>
-        <textarea id="masukan_admin" name="masukan_admin" rows="2" placeholder="Tulis kritik/masukan agar admin kami dapat menjawab &amp; melayani lebih baik..." style="width:100%;box-sizing:border-box;padding:10px 12px;border:1.5px solid var(--border,#E2E8F0);border-radius:10px;font-size:13px;outline:none;font-family:inherit;transition:all .2s;resize:vertical;"></textarea>
+        <textarea id="masukan_admin" name="masukan_admin" rows="2" placeholder="Tulis kritik/masukan agar admin atau bot kami dapat menjawab &amp; melayani lebih baik..." style="width:100%;box-sizing:border-box;padding:10px 12px;border:1.5px solid var(--border,#E2E8F0);border-radius:10px;font-size:13px;outline:none;font-family:inherit;transition:all .2s;resize:vertical;"></textarea>
       </div>
     </div>
 
@@ -1678,7 +1678,7 @@ input, select, textarea { border-radius: 8px !important; }
             <strong id="review-rekening-info" style="color: var(--text);">—</strong>
           </div>
           <div style="display: flex; justify-content: space-between; margin-top: 6px;" id="review-admin-row">
-            <span style="color: var(--muted);">Respon Admin:</span>
+            <span style="color: var(--muted);">Respon Admin / Bot:</span>
             <strong id="review-admin-status" style="color: #00A878;">Sudah Sesuai 👍</strong>
           </div>
         </div>

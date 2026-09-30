@@ -364,9 +364,9 @@ textarea.form-control {
 
       <!-- Step 4: Saran & Rekomendasi -->
       <div class="step-section" id="step-4">
-        <!-- Respon & Masukan untuk Admin -->
+        <!-- Respon & Masukan untuk Admin / Bot CS -->
         <div class="form-group mb-4">
-          <label class="d-block">APAKAH JAWABAN &amp; PENJELASAN ADMIN SAAT MENJAWAB PERTANYAAN SUDAH SESUAI? <span class="text-danger">*</span></label>
+          <label class="d-block">APAKAH JAWABAN &amp; PENJELASAN ADMIN / BOT SAAT MENJAWAB PERTANYAAN SUDAH SESUAI? <span class="text-danger">*</span></label>
           <div class="recom-btn-group">
             <button type="button" class="recom-btn yes active" id="admin-sesuai-yes" onclick="setKesesuaianAdminReview('sudah_sesuai')">
               <i class="far fa-smile mr-2"></i> Sudah Sesuai
@@ -379,8 +379,8 @@ textarea.form-control {
         </div>
 
         <div class="form-group mb-4">
-          <label for="masukan_admin">MASUKAN UNTUK ADMIN <span class="text-muted">(opsional)</span></label>
-          <textarea id="masukan_admin" class="form-control" placeholder="Tulis masukan Anda terkait respon admin saat menjawab pertanyaan..."></textarea>
+          <label for="masukan_admin">MASUKAN UNTUK ADMIN / BOT CS <span class="text-muted">(opsional)</span></label>
+          <textarea id="masukan_admin" class="form-control" placeholder="Tulis masukan Anda terkait respon admin atau bot saat menjawab pertanyaan..."></textarea>
         </div>
 
         <div class="form-group mb-4">

@@ -508,6 +508,30 @@ class RentalReview extends BaseController
         $data['perPage'] = $perPage;
         $data['search']  = $search;
 
+        // Feedback / Evaluasi Admin & Bot CS dari formulir sewa awal (ci_rentals)
+        ReviewSetup::ensure();
+        $db = \Config\Database::connect();
+        $checkoutFeedback = [];
+        try {
+            $checkoutFeedback = $db->table('ci_rentals')
+                ->select('rental_id, nama_pribadi, nama_perusahaan, whatsapp, kesesuaian_admin, masukan_admin, created_at, invoice_number')
+                ->groupStart()
+                    ->where('kesesuaian_admin IS NOT NULL')
+                    ->where('kesesuaian_admin !=', '')
+                ->groupEnd()
+                ->orGroupStart()
+                    ->where('masukan_admin IS NOT NULL')
+                    ->where('masukan_admin !=', '')
+                ->groupEnd()
+                ->orderBy('rental_id', 'DESC')
+                ->limit(100)
+                ->get()
+                ->getResultArray();
+        } catch (\Throwable $e) {
+            log_message('error', 'RentalReview::dashboard checkoutFeedback: ' . $e->getMessage());
+        }
+        $data['checkout_feedback'] = $checkoutFeedback;
+
         $data['subview'] = view('erp/rentals/review_dashboard', $data);
         return view('erp/layout/layout_main', $data);
     }

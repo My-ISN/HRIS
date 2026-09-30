@@ -211,7 +211,7 @@ $lokasi_provinsi = $lokasi_parts[3] ?? '';
                                     </tr>
                                     <?php if (!empty($r['kesesuaian_admin']) || !empty($r['masukan_admin'])): ?>
                                     <tr>
-                                        <td>Respon Admin CS</td>
+                                        <td>Respon Admin / Bot</td>
                                         <td>
                                             <?php if (($r['kesesuaian_admin'] ?? '') === 'belum_sesuai'): ?>
                                                 <span class="badge badge-danger">Belum Sesuai 👎</span>

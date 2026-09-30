@@ -104,10 +104,15 @@ class ReviewSetup
             $ok = false;
         }
 
-        // 3. Review terhubung ke rental
-        foreach (['rental_id', 'renter_id'] as $name) {
+        // 3. Review terhubung ke rental & evaluasi admin/bot
+        foreach ([
+            'rental_id'        => 'INT UNSIGNED NULL',
+            'renter_id'        => 'INT UNSIGNED NULL',
+            'kesesuaian_admin' => "VARCHAR(50) NULL DEFAULT 'sudah_sesuai'",
+            'masukan_admin'    => 'TEXT NULL',
+        ] as $name => $ddl) {
             if (!$db->fieldExists($name, 'rental_reviews')) {
-                $run("ALTER TABLE rental_reviews ADD COLUMN {$name} INT UNSIGNED NULL");
+                $run("ALTER TABLE rental_reviews ADD COLUMN {$name} {$ddl}");
             }
         }
         try {
