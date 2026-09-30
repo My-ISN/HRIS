@@ -701,6 +701,12 @@ if ($is_company) {
               <span class="pc-mtext"><?= lang('Dashboard.xin_hr_finance'); ?></span>
             </a>
           </li>
+          <li class="pc-item <?php if (isset($path_url) && $path_url === 'auto_payments') echo 'active'; ?>">
+            <a class="pc-link" href="<?= site_url('erp/auto-payments'); ?>">
+              <span class="pc-micon"><i data-feather="repeat" style="color:#10b981;"></i></span>
+              <span class="pc-mtext">Pembayaran Otomatis</span>
+            </a>
+          </li>
         <?php } ?>
       </ul>
     </li>

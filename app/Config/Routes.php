@@ -1024,6 +1024,18 @@ $routes->get('erp/google-contacts/callback',             'GoogleContacts::callba
 $routes->post('erp/google-contacts/disconnect',          'GoogleContacts::disconnect',             ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
 $routes->post('erp/google-contacts/save-contact/(:num)', 'GoogleContacts::save_contact/$1',       ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
 $routes->post('erp/google-contacts/sync-all',            'GoogleContacts::sync_all',               ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+
+// Pembayaran Otomatis Flip (Disbursement)
+$routes->get('erp/auto-payments',                     'AutoPayments::index',           ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->post('erp/auto-payments/save',               'AutoPayments::save',            ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->post('erp/auto-payments/delete/(:num)',      'AutoPayments::delete/$1',       ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->post('erp/auto-payments/toggle/(:num)',      'AutoPayments::toggle_status/$1', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->post('erp/auto-payments/inquire',            'AutoPayments::inquire_account', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->post('erp/auto-payments/execute-now/(:num)', 'AutoPayments::execute_now/$1',  ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->get('erp/auto-payments/cron',                'AutoPayments::cron_process',    ['namespace' => 'App\Controllers\Erp']);
+$routes->post('erp/auto-payments/webhook',            'AutoPayments::webhook',         ['namespace' => 'App\Controllers\Erp']);
+$routes->post('flip/disbursement-callback',           'AutoPayments::webhook',         ['namespace' => 'App\Controllers\Erp']);
+
 // Graph Menu Route
 $routes->get('erp/inventory/source_graph', 'Laptop::source_graph', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
 $routes->get('erp/inventory/customer_sources', 'Laptop::customer_sources', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
