@@ -85,9 +85,6 @@ $user_info = $UsersModel->where('user_id', $usession['sup_user_id'] ?? 0)->first
         </p>
       </div>
       <div class="d-flex align-items-center gap-2">
-        <a href="<?= site_url('erp/rentals-list'); ?>" class="btn btn-outline-secondary btn-sm" style="border-radius:8px;font-weight:600;">
-          <i class="feather icon-arrow-left mr-1"></i> Kembali ke Rent Plan
-        </a>
         <button type="button" class="btn btn-primary" onclick="openAddReferrerModal()" style="border-radius:8px;font-weight:600;display:inline-flex;align-items:center;height:38px;padding:8px 16px;">
           <i class="feather icon-plus mr-1"></i> Tambah Mitra Referral
         </button>
