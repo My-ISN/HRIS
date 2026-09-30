@@ -576,8 +576,8 @@ if ($cfg['bot_active'] === false && !$isAdmin) {
     http_response_code(200); exit('OK');
 }
 
-// ── Cek pause per nomor (auto-resume setelah 1 jam) ────────────────────
-$stmtPaused = $pdo->prepare("SELECT id, status, created_at FROM bot_paused_phones WHERE phone = ?");
+// ── Cek pause per nomor (auto-resume setelah 60 menit untuk admin, 15 menit untuk sistem) ──
+$stmtPaused = $pdo->prepare("SELECT id, status, created_at, paused_by FROM bot_paused_phones WHERE phone = ?");
 $stmtPaused->execute([$phone]);
 $pausedRow = $stmtPaused->fetch(PDO::FETCH_ASSOC);
 if ($pausedRow && $pausedRow['status'] === 'paused') {
@@ -585,12 +585,19 @@ if ($pausedRow && $pausedRow['status'] === 'paused') {
     $now       = new DateTime();
     $diffMins  = ($now->getTimestamp() - $pausedAt->getTimestamp()) / 60;
 
-    if ($diffMins < 60) {
-        // Masih dalam 1 jam — abaikan semua pesan
-        logIt("PHONE PAUSED: pesan dari $phone diabaikan ({$diffMins} menit)");
+    // Durasi pause: 60 menit jika manual oleh admin, 15 menit jika otomatis oleh sistem/customer
+    $maxPauseMins = ($pausedRow['paused_by'] === 'admin') ? 60 : 15;
+
+    // Smart auto-unpause jika customer menanyakan topik produktif sewa/spesifikasi setelah minimal 5 menit
+    $isProductiveQuery = preg_match('/(sewa|harga|berapa|spek|spesifikasi|ready|laptop|unit|syarat|dokumen|jaminan|i3|i5|i7|bisa)/i', (string)$text);
+    if ($diffMins >= 5 && $isProductiveQuery && $pausedRow['paused_by'] !== 'admin') {
+        $diffMins = 999; // trigger auto-resume
+    }
+
+    if ($diffMins < $maxPauseMins) {
+        logIt("PHONE PAUSED: pesan dari $phone diabaikan ({$diffMins} menit, limit {$maxPauseMins} menit)");
         http_response_code(200); exit('OK');
     } else {
-        // Sudah lewat 1 jam — update status ke play
         $nowStr = date('Y-m-d H:i:s');
         $pdo->prepare("UPDATE bot_paused_phones SET status = 'play', updated_at = ? WHERE phone = ?")
             ->execute([$nowStr, $phone]);
@@ -632,73 +639,13 @@ try {
     logIt("QUICKSEND CHECK ERROR: " . $e->getMessage());
 }
 
-// ── Cek Klien Lama (Old Client) & Rental Contact — jangan pernah dibalas bot ──
-// Memeriksa:
-// 1. ci_rentals (kolom whatsapp & emergency_contact_number)
-// 2. data_penyewa_perusahaan (kolom no_telpon)
-// 3. ci_erp_users (kolom contact_number & emergency_contact_number where user_type='customer')
-// 4. ci_rental_debts (debitur hutang aktif belum lunas)
+// ── Cek Debitur Hutang Aktif (ci_rental_debts) — jangan dibalas bot (#5621) ──
+// Hanya nomor yang memiliki hutang sewa aktif belum lunas yang tidak dilayani bot
 try {
     $cleanPhone = preg_replace('/\D/', '', (string)$phone);
     $phoneSuf9  = (strlen($cleanPhone) >= 9) ? substr($cleanPhone, -9) : $cleanPhone;
     $phoneSuf8  = (strlen($cleanPhone) >= 8) ? substr($cleanPhone, -8) : $cleanPhone;
 
-    // 1. ci_rentals (whatsapp & emergency_contact_number)
-    $stmtRental = $pdo->query("SELECT nama_pribadi, whatsapp, emergency_contact_number FROM ci_rentals WHERE (whatsapp IS NOT NULL AND whatsapp != '') OR (emergency_contact_number IS NOT NULL AND emergency_contact_number != '')");
-    while ($rRow = $stmtRental->fetch(PDO::FETCH_ASSOC)) {
-        foreach ([$rRow['whatsapp'], $rRow['emergency_contact_number']] as $rRaw) {
-            if (empty($rRaw)) continue;
-            foreach (preg_split('/[,;\/\n]+/', (string)$rRaw) as $rOne) {
-                $rClean = preg_replace('/\D/', '', $rOne);
-                if (strlen($rClean) >= 8) {
-                    if (substr($rClean, -9) === $phoneSuf9 || substr($rClean, -8) === $phoneSuf8 || $rClean === $cleanPhone) {
-                        $clientName = trim($rRow['nama_pribadi'] ?? '');
-                        logIt("OLD CLIENT CONTACT: $phone diabaikan (cocok dengan $rClean di ci_rentals: $clientName)");
-                        http_response_code(200);
-                        exit('OK');
-                    }
-                }
-            }
-        }
-    }
-
-    // 2. data_penyewa_perusahaan (no_telpon)
-    $stmtPerusahaan = $pdo->query("SELECT nama_instansi, nama_penanggung_jawab, no_telpon FROM data_penyewa_perusahaan WHERE no_telpon IS NOT NULL AND no_telpon != ''");
-    while ($pRow = $stmtPerusahaan->fetch(PDO::FETCH_ASSOC)) {
-        if (empty($pRow['no_telpon'])) continue;
-        foreach (preg_split('/[,;\/\n]+/', (string)$pRow['no_telpon']) as $pOne) {
-            $pClean = preg_replace('/\D/', '', $pOne);
-            if (strlen($pClean) >= 8) {
-                if (substr($pClean, -9) === $phoneSuf9 || substr($pClean, -8) === $phoneSuf8 || $pClean === $cleanPhone) {
-                    $instansiName = trim($pRow['nama_instansi'] ?: ($pRow['nama_penanggung_jawab'] ?? ''));
-                    logIt("OLD CLIENT CONTACT: $phone diabaikan (cocok dengan $pClean di data_penyewa_perusahaan: $instansiName)");
-                    http_response_code(200);
-                    exit('OK');
-                }
-            }
-        }
-    }
-
-    // 3. ci_erp_users (customer)
-    $stmtCust = $pdo->query("SELECT first_name, last_name, contact_number, emergency_contact_number FROM ci_erp_users WHERE user_type = 'customer' AND ((contact_number IS NOT NULL AND contact_number != '') OR (emergency_contact_number IS NOT NULL AND emergency_contact_number != ''))");
-    while ($cRow = $stmtCust->fetch(PDO::FETCH_ASSOC)) {
-        foreach ([$cRow['contact_number'], $cRow['emergency_contact_number']] as $cRaw) {
-            if (empty($cRaw)) continue;
-            foreach (preg_split('/[,;\/\n]+/', (string)$cRaw) as $cOne) {
-                $cClean = preg_replace('/\D/', '', $cOne);
-                if (strlen($cClean) >= 8) {
-                    if (substr($cClean, -9) === $phoneSuf9 || substr($cClean, -8) === $phoneSuf8 || $cClean === $cleanPhone) {
-                        $custName = trim(($cRow['first_name'] ?? '') . ' ' . ($cRow['last_name'] ?? ''));
-                        logIt("OLD CLIENT CONTACT: $phone diabaikan (cocok dengan $cClean di ci_erp_users: $custName)");
-                        http_response_code(200);
-                        exit('OK');
-                    }
-                }
-            }
-        }
-    }
-
-    // 4. ci_rental_debts (debitur yang memiliki hutang aktif belum lunas)
     $stmtDebt = $pdo->query("
         SELECT r.nama_pribadi, r.whatsapp, r.emergency_contact_number 
         FROM ci_rental_debts d 
@@ -723,7 +670,7 @@ try {
         }
     }
 } catch (\Throwable $e) {
-    logIt("OLD CLIENT / RENTAL CHECK ERROR: " . $e->getMessage());
+    logIt("DEBTOR CHECK ERROR: " . $e->getMessage());
 }
 
 $token    = $cfg['wablas_token']     ?? '';
@@ -1924,21 +1871,10 @@ function normalizePhone($p) {
 function sendWA($phone, $msg, $token, $url, $buttons = null, $link = null) {
     $groupId = '120363407269753786';
     if ($phone !== $groupId) {
-        $isRedirection = (stripos($msg, 'sambungkan ke admin') !== false) || 
-                         (stripos($msg, 'mohon tunggu') !== false && stripos($msg, 'admin') !== false) ||
-                         (stripos($msg, 'menghubungi') !== false && stripos($msg, 'admin') !== false);
+        // Notifikasi grup admin jika pesan adalah penyambungan ke admin
+        $isRedirection = (stripos($msg, 'sambungkan ke admin') !== false);
                          
         if ($isRedirection) {
-            $nowStr = date('Y-m-d H:i:s');
-            try {
-                $pdo = connectDB();
-                $pdo->prepare("INSERT INTO bot_paused_phones (phone, paused_by, status, created_at, updated_at) VALUES (?, 'customer', 'paused', ?, ?) ON DUPLICATE KEY UPDATE status='paused', created_at=VALUES(created_at), updated_at=VALUES(updated_at)")
-                    ->execute([$phone, $nowStr, $nowStr]);
-                logIt("REDIRECT PAUSE AUTO: Bot paused for $phone");
-            } catch (Exception $e) {
-                logIt("REDIRECT PAUSE AUTO ERROR: " . $e->getMessage());
-            }
-
             $displayPhone = $phone;
             if (substr($phone, 0, 2) === '62') {
                 $displayPhone = '0' . substr($phone, 2);
@@ -2098,7 +2034,9 @@ function connectRedis() {
     try {
         $cfg = botLoadConfig();
         $redisConf = $cfg['redis'] ?? null;
-        if (!$redisConf) {
+        // Hanya hubungkan ke Redis jika secara eksplisit diaktifkan dan host terdefinisi
+        if (!$redisConf || empty($redisConf['enabled']) || empty($redisConf['host'])) {
+            $redis = false;
             return null;
         }
         $redis = new Predis\Client([
@@ -2106,7 +2044,7 @@ function connectRedis() {
             'host'   => $redisConf['host'] ?? '127.0.0.1',
             'port'   => $redisConf['port'] ?? 6379,
             'password' => $redisConf['password'] ?? null,
-            'timeout' => 2.0,
+            'timeout' => 0.5,
         ]);
         $redis->ping();
         return $redis;
