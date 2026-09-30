@@ -378,9 +378,6 @@ if ($is_company) {
         <?php if ($is_company || $has_access('rental_reviews')): ?>
           <li class="pc-item"><a class="pc-link" href="<?= site_url('erp/rental-reviews'); ?>"><span class="pc-micon"><i data-feather="star" style="color:#FFB800"></i></span><span class="pc-mtext"><?= lang('Dashboard.left_rental_reviews'); ?></span></a></li>
         <?php endif; ?>
-        <?php if ($is_company || $has_access('rent_plan') || $has_access('rental1')): ?>
-          <li class="pc-item"><a class="pc-link" href="#" onclick="if(typeof openGoogleContactsModal === 'function'){ openGoogleContactsModal(); } else { window.location.href='<?= site_url('erp/rentals-list?open_contacts=1'); ?>'; } return false;"><span class="pc-micon"><i class="fab fa-google" style="color:#4285F4"></i></span><span class="pc-mtext">Kontak Bisnis WA</span></a></li>
-        <?php endif; ?>
       </ul>
     </li>
   <?php endif; ?>
