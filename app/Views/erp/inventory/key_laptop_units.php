@@ -36,32 +36,46 @@ $xin_system = erp_company_settings();
 
 <!-- Statistics Overview Cards -->
 <div class="row mb-3">
-    <div class="col-xl col-md-4 col-sm-6 mb-2">
+    <div class="col-xl-2 col-md-4 col-sm-6 mb-2">
         <div class="exp-stat-card">
             <div class="exp-stat-label">Total Unit</div>
             <div class="exp-stat-value text-primary" id="card-total-units">0</div>
-            <div class="exp-stat-sub">All registered units</div>
+            <div class="exp-stat-sub">Semua unit terdaftar</div>
         </div>
     </div>
-    <div class="col-xl col-md-4 col-sm-6 mb-2">
+    <div class="col-xl-2 col-md-4 col-sm-6 mb-2">
         <div class="exp-stat-card">
             <div class="exp-stat-label">Tersedia</div>
             <div class="exp-stat-value" style="color: #2ed8b6;" id="card-tersedia">0</div>
-            <div class="exp-stat-sub">Ready to rent</div>
+            <div class="exp-stat-sub">Siap disewakan</div>
         </div>
     </div>
-    <div class="col-xl col-md-4 col-sm-6 mb-2">
+    <div class="col-xl-2 col-md-4 col-sm-6 mb-2">
         <div class="exp-stat-card">
             <div class="exp-stat-label">Disewa</div>
             <div class="exp-stat-value" style="color: #00bcd4;" id="card-disewa">0</div>
-            <div class="exp-stat-sub">Active rentals</div>
+            <div class="exp-stat-sub">Sewa aktif</div>
         </div>
     </div>
-    <div class="col-xl col-md-4 col-sm-6 mb-2">
+    <div class="col-xl-2 col-md-4 col-sm-6 mb-2">
         <div class="exp-stat-card">
             <div class="exp-stat-label">Rusak</div>
             <div class="exp-stat-value" style="color: #ff5376;" id="card-rusak">0</div>
-            <div class="exp-stat-sub">Out of order</div>
+            <div class="exp-stat-sub">Perlu perbaikan</div>
+        </div>
+    </div>
+    <div class="col-xl-2 col-md-4 col-sm-6 mb-2">
+        <div class="exp-stat-card" style="border: 1px solid #c7d2fe;">
+            <div class="exp-stat-label text-primary font-weight-bold"><i class="feather icon-shopping-bag mr-1"></i> Masuk Bulan Ini</div>
+            <div class="exp-stat-value" style="color: #4f46e5;" id="card-masuk-bulan-ini"><?= $pembelian_bulan_ini ?? 0 ?> Unit</div>
+            <div class="exp-stat-sub" id="card-sub-bulan-ini"><?= $nama_bulan_ini ?? date('F Y') ?></div>
+        </div>
+    </div>
+    <div class="col-xl-2 col-md-4 col-sm-6 mb-2">
+        <div class="exp-stat-card">
+            <div class="exp-stat-label"><i class="feather icon-calendar mr-1"></i> Masuk Bulan Lalu</div>
+            <div class="exp-stat-value text-secondary" id="card-masuk-bulan-lalu"><?= $pembelian_bulan_lalu ?? 0 ?> Unit</div>
+            <div class="exp-stat-sub" id="card-sub-bulan-lalu"><?= $nama_bulan_lalu ?? date('F Y', strtotime('-1 month')) ?></div>
         </div>
     </div>
 </div>
@@ -168,25 +182,129 @@ $xin_system = erp_company_settings();
       </div>
     </div>
 
-    <!-- Main List Card -->
-    <div class="card user-profile-list">
-      <div class="card-header">
-        <h5>Daftar Unit Laptop</h5>
+    <!-- Navigation Tabs -->
+    <ul class="nav nav-pills mb-3" id="laptopUnitTabs" role="tablist" style="background:#f8fafc; padding:6px; border-radius:10px; display:inline-flex; border:1px solid #e2e8f0;">
+      <li class="nav-item">
+        <a class="nav-link active" id="tab-model-link" data-toggle="pill" href="#tab-per-model" role="tab" style="border-radius:8px; font-weight:600; padding:8px 18px;">
+          <i class="feather icon-layers mr-1"></i> Unit Per Model Laptop
+        </a>
+      </li>
+      <li class="nav-item">
+        <a class="nav-link" id="tab-track-link" data-toggle="pill" href="#tab-track-record" role="tab" style="border-radius:8px; font-weight:600; padding:8px 18px;">
+          <i class="feather icon-clock mr-1"></i> Track Record Pembelian
+        </a>
+      </li>
+    </ul>
+
+    <div class="tab-content" id="laptopUnitTabsContent">
+      <!-- TAB 1: PER MODEL -->
+      <div class="tab-pane fade show active" id="tab-per-model" role="tabpanel">
+        <div class="card user-profile-list">
+          <div class="card-header">
+            <h5>Daftar Unit Laptop</h5>
+          </div>
+          <div class="card-body">
+            <div class="box-datatable table-responsive">
+              <table class="datatables-demo table table-striped table-bordered" id="xin_table">
+                <thead>
+                  <tr>
+                    <th width="50" class="text-center">#</th>
+                    <th width="250">Model Laptop</th>
+                    <th class="text-center">Total Unit</th>
+                    <th class="text-center">Tersedia</th>
+                    <th class="text-center">Disewa</th>
+                    <th class="text-center">Rusak</th>
+                  </tr>
+                </thead>
+              </table>
+            </div>
+          </div>
+        </div>
       </div>
-      <div class="card-body">
-        <div class="box-datatable table-responsive">
-          <table class="datatables-demo table table-striped table-bordered" id="xin_table">
-            <thead>
-              <tr>
-                <th width="50" class="text-center">#</th>
-                <th width="250">Model Laptop</th>
-                <th class="text-center">Total Unit</th>
-                <th class="text-center">Tersedia</th>
-                <th class="text-center">Disewa</th>
-                <th class="text-center">Rusak</th>
-              </tr>
-            </thead>
-          </table>
+
+      <!-- TAB 2: TRACK RECORD PEMBELIAN -->
+      <div class="tab-pane fade" id="tab-track-record" role="tabpanel">
+        <div class="card">
+          <div class="card-header d-flex justify-content-between align-items-center flex-wrap" style="gap:10px;">
+            <div>
+              <h5 class="mb-1"><i class="feather icon-clock text-primary mr-1"></i> Track Record Pembelian & Penambahan Unit</h5>
+              <div class="text-muted small">Log riwayat penambahan unit laptop per periode bulan/tahun, kondisi unit, dan staf penginput</div>
+            </div>
+            <div class="d-flex align-items-center flex-wrap" style="gap:8px;">
+              <span class="badge badge-light-primary px-3 py-2" style="font-size:12px;" id="tr-badge-total">
+                <i class="feather icon-box mr-1"></i> Total: <strong>0 Unit</strong>
+              </span>
+              <span class="badge badge-light-success px-3 py-2" style="font-size:12px;" id="tr-badge-baru">
+                <i class="feather icon-check-circle mr-1"></i> Baru: <strong>0 Unit</strong>
+              </span>
+              <span class="badge badge-light-warning px-3 py-2" style="font-size:12px;" id="tr-badge-bekas">
+                <i class="feather icon-refresh-cw mr-1"></i> Bekas: <strong>0 Unit</strong>
+              </span>
+            </div>
+          </div>
+          <div class="card-body">
+            <!-- Filter Toolbar -->
+            <div class="p-3 bg-light rounded mb-3 border">
+              <div class="row align-items-center">
+                <div class="col-md-3 col-sm-6 mb-2 mb-md-0">
+                  <label class="font-weight-bold small text-muted mb-1"><i class="feather icon-calendar mr-1"></i> Periode Bulan</label>
+                  <select class="form-control form-control-sm" id="tr-filter-month">
+                    <option value="all">Semua Periode</option>
+                    <?php if(!empty($available_months)): ?>
+                      <?php foreach($available_months as $am): ?>
+                        <option value="<?= $am['ym'] ?>">
+                          <?= $am['label'] ?> (<?= $am['total_unit'] ?> Unit)
+                        </option>
+                      <?php endforeach; ?>
+                    <?php endif; ?>
+                  </select>
+                </div>
+                <div class="col-md-3 col-sm-6 mb-2 mb-md-0">
+                  <label class="font-weight-bold small text-muted mb-1"><i class="feather icon-tag mr-1"></i> Kondisi Unit</label>
+                  <select class="form-control form-control-sm" id="tr-filter-kondisi">
+                    <option value="all">Semua Kondisi</option>
+                    <option value="Baru">Baru</option>
+                    <option value="Bekas">Bekas</option>
+                  </select>
+                </div>
+                <div class="col-md-3 col-sm-6 mb-2 mb-md-0">
+                  <label class="font-weight-bold small text-muted mb-1"><i class="feather icon-disc mr-1"></i> Status Saat Ini</label>
+                  <select class="form-control form-control-sm" id="tr-filter-status">
+                    <option value="all">Semua Status</option>
+                    <option value="Tersedia">Tersedia</option>
+                    <option value="Disewa">Disewa</option>
+                    <option value="Rusak">Rusak</option>
+                  </select>
+                </div>
+                <div class="col-md-3 col-sm-6 text-md-right pt-md-3">
+                  <button type="button" class="btn btn-sm btn-outline-secondary" id="btn-reset-tr-filter">
+                    <i class="feather icon-rotate-ccw mr-1"></i> Reset Filter
+                  </button>
+                </div>
+              </div>
+            </div>
+
+            <!-- Table Track Record -->
+            <div class="box-datatable table-responsive">
+              <table class="table table-striped table-bordered table-hover" id="track_record_table" style="width:100%;">
+                <thead>
+                  <tr style="background:#f8fafc;">
+                    <th width="40" class="text-center">#</th>
+                    <th width="130">Tanggal Masuk</th>
+                    <th width="200">Model Laptop</th>
+                    <th width="140">Barcode / QR</th>
+                    <th width="140">Serial Number (SN)</th>
+                    <th width="80" class="text-center">Kondisi</th>
+                    <th width="90" class="text-center">Status</th>
+                    <th width="140">Diinput Oleh</th>
+                    <th>Catatan</th>
+                    <th width="80" class="text-center">Aksi</th>
+                  </tr>
+                </thead>
+                <tbody></tbody>
+              </table>
+            </div>
+          </div>
         </div>
       </div>
     </div>
@@ -421,6 +539,97 @@ $(document).ready(function() {
         }
     });
 
+    // ── Track Record DataTable Initialization ─────────────────────────
+    var trackRecordTable = $('#track_record_table').DataTable({
+        "bDestroy": true,
+        "processing": true,
+        "serverSide": false,
+        "ajax": {
+            url: '<?= site_url("erp/laptop-units/track-record") ?>',
+            type: 'GET',
+            data: function(d) {
+                d.month = $('#tr-filter-month').val();
+                d.kondisi = $('#tr-filter-kondisi').val();
+                d.status = $('#tr-filter-status').val();
+            },
+            dataSrc: function(json) {
+                if (json.summary) {
+                    $('#tr-badge-total strong').text(json.summary.total + ' Unit');
+                    $('#tr-badge-baru strong').text(json.summary.baru + ' Unit');
+                    $('#tr-badge-bekas strong').text(json.summary.bekas + ' Unit');
+                }
+                return json.data || [];
+            }
+        },
+        "columns": [
+            { "data": "no", "className": "text-center text-muted small" },
+            { "data": "tanggal_masuk" },
+            { "data": "model_laptop" },
+            { "data": "barcode" },
+            { "data": "serial_number" },
+            { "data": "kondisi", "className": "text-center" },
+            { "data": "status", "className": "text-center" },
+            { "data": "added_by" },
+            { "data": "catatan" },
+            { "data": "actions", "className": "text-center", "orderable": false }
+        ],
+        "order": [[1, 'desc']],
+        "language": {
+            "lengthMenu": dt_lengthMenu,
+            "zeroRecords": dt_zeroRecords,
+            "info": dt_info,
+            "infoEmpty": dt_infoEmpty,
+            "infoFiltered": dt_infoFiltered,
+            "search": dt_search,
+            "paginate": {
+                "first": dt_first,
+                "previous": dt_previous,
+                "next": dt_next,
+                "last": dt_last
+            }
+        },
+        "fnDrawCallback": function() {
+            $('[data-toggle="tooltip"]').tooltip();
+        }
+    });
+
+    // Track Record Filter Event Handlers
+    $('#tr-filter-month, #tr-filter-kondisi, #tr-filter-status').on('change', function() {
+        trackRecordTable.ajax.reload();
+    });
+
+    $('#btn-reset-tr-filter').on('click', function() {
+        $('#tr-filter-month').val('all');
+        $('#tr-filter-kondisi').val('all');
+        $('#tr-filter-status').val('all');
+        trackRecordTable.ajax.reload();
+    });
+
+    // Adjust table column widths when switching tabs
+    $('a[data-toggle="pill"]').on('shown.bs.tab', function(e) {
+        if ($(e.target).attr('id') === 'tab-track-link') {
+            trackRecordTable.columns.adjust().draw();
+        } else {
+            $('#xin_table').DataTable().columns.adjust().draw();
+        }
+    });
+
+    // Helper function to refresh top stat cards
+    function refreshGlobalStats() {
+        $.getJSON('<?= site_url("erp/laptop-units/track-record-stats") ?>', function(res) {
+            if (res && res.status) {
+                $('#card-total-units').text(res.total_units + ' Unit');
+                $('#card-tersedia').text(res.tersedia + ' Unit');
+                $('#card-disewa').text(res.disewa + ' Unit');
+                $('#card-rusak').text(res.rusak + ' Unit');
+                $('#card-masuk-bulan-ini').text(res.pembelian_bulan_ini + ' Unit');
+                $('#card-masuk-bulan-lalu').text(res.pembelian_bulan_lalu + ' Unit');
+                if (res.nama_bulan_ini) $('#card-sub-bulan-ini').text(res.nama_bulan_ini);
+                if (res.nama_bulan_lalu) $('#card-sub-bulan-lalu').text(res.nama_bulan_lalu);
+            }
+        });
+    }
+
     // Add event listener for opening and closing details
     $('#xin_table tbody').on('click', 'td.details-control button', function () {
         var tr = $(this).closest('tr');
@@ -559,6 +768,8 @@ $(document).ready(function() {
                     xin_table.api().ajax.reload(function() { 
                         toastr.success(JSON.result);
                     }, true);
+                    trackRecordTable.ajax.reload(null, false);
+                    refreshGlobalStats();
                     obj[0].reset(); // Reset form fields
                     $('.add-form').removeClass('show'); // Hide form
                     $('.select2-selection__rendered').html(''); // Reset select2 label if any
@@ -624,6 +835,8 @@ $(document).ready(function() {
                     toastr.success(JSON.result);
                     $('#editUnitModal').modal('hide');
                     xin_table.api().ajax.reload(null, false); // Reload without resetting page
+                    trackRecordTable.ajax.reload(null, false);
+                    refreshGlobalStats();
                 }
                 // Update CSRF token
                 $('input[name="<?= csrf_token() ?>"]').val(JSON.csrf_hash);
@@ -661,6 +874,8 @@ $(document).ready(function() {
                         xin_table.api().ajax.reload(function() { 
                             toastr.success(JSON.result);
                         }, true);
+                        trackRecordTable.ajax.reload(null, false);
+                        refreshGlobalStats();
                     }
                     $('input[name="<?= csrf_token() ?>"]').val(JSON.csrf_hash);
                     Ladda.stopAll();

@@ -49,6 +49,43 @@ class LaptopUnits extends BaseController
         // Synchronize all laptop unit statuses with active rentals & mas_laptop stock
         $this->syncAllLaptopUnitStatuses();
         
+        $db = \Config\Database::connect();
+        $company_id = ($user_info['user_type'] == 'staff') ? $user_info['company_id'] : $usession['sup_user_id'];
+
+        $current_month = date('Y-m');
+        $last_month = date('Y-m', strtotime('-1 month'));
+
+        // Track Record Counts
+        $pembelian_bulan_ini = $db->table('ci_laptop_units')
+            ->where('company_id', $company_id)
+            ->where("DATE_FORMAT(tanggal_masuk, '%Y-%m') =", $current_month)
+            ->countAllResults();
+
+        $pembelian_bulan_lalu = $db->table('ci_laptop_units')
+            ->where('company_id', $company_id)
+            ->where("DATE_FORMAT(tanggal_masuk, '%Y-%m') =", $last_month)
+            ->countAllResults();
+
+        // Available periods for filter dropdown
+        $available_months = $db->table('ci_laptop_units')
+            ->select("DATE_FORMAT(tanggal_masuk, '%Y-%m') as ym, COUNT(*) as total_unit, SUM(CASE WHEN kondisi = 'Baru' THEN 1 ELSE 0 END) as baru, SUM(CASE WHEN kondisi = 'Bekas' THEN 1 ELSE 0 END) as bekas")
+            ->where('company_id', $company_id)
+            ->groupBy('ym')
+            ->orderBy('ym', 'DESC')
+            ->get()
+            ->getResultArray();
+
+        foreach ($available_months as &$am) {
+            $am['label'] = $this->formatIndonesianMonthYear($am['ym']);
+        }
+        unset($am);
+
+        $data['pembelian_bulan_ini'] = $pembelian_bulan_ini;
+        $data['pembelian_bulan_lalu'] = $pembelian_bulan_lalu;
+        $data['nama_bulan_ini'] = $this->formatIndonesianMonthYear($current_month);
+        $data['nama_bulan_lalu'] = $this->formatIndonesianMonthYear($last_month);
+        $data['available_months'] = $available_months;
+        
         $data['subview'] = view('erp/inventory/key_laptop_units', $data);
         return view('erp/layout/layout_main', $data);
     }
@@ -224,6 +261,220 @@ class LaptopUnits extends BaseController
             "data" => $data
         );
         echo json_encode($output);
+        exit();
+    }
+
+    private function formatIndonesianMonthYear($ym)
+    {
+        $months = [
+            '01' => 'Januari', '02' => 'Februari', '03' => 'Maret',
+            '04' => 'April',   '05' => 'Mei',      '06' => 'Juni',
+            '07' => 'Juli',    '08' => 'Agustus',  '09' => 'September',
+            '10' => 'Oktober', '11' => 'November', '12' => 'Desember'
+        ];
+        $parts = explode('-', $ym);
+        if (count($parts) === 2) {
+            $m = $parts[1];
+            $y = $parts[0];
+            return ($months[$m] ?? $m) . ' ' . $y;
+        }
+        return $ym;
+    }
+
+    public function track_record_list()
+    {
+        $session = \Config\Services::session();
+        $usession = $session->get('sup_username');
+        if (!$session->has('sup_username')) {
+            return redirect()->to(site_url('erp/login'));
+        }
+
+        $UsersModel = new UsersModel();
+        $user_info = $UsersModel->where('user_id', $usession['sup_user_id'])->first();
+
+        $db = \Config\Database::connect();
+        $builder = $db->table('ci_laptop_units u');
+        $builder->select('u.*, p.nama_laptop, p.kode_laptop, us.first_name, us.last_name, us.username');
+        $builder->join('mas_laptop p', 'u.laptop_id = p.id', 'left');
+        $builder->join('ci_erp_users us', 'u.added_by = us.user_id', 'left');
+
+        $company_id = ($user_info['user_type'] == 'staff') ? $user_info['company_id'] : $usession['sup_user_id'];
+        $builder->where('u.company_id', $company_id);
+
+        $month_filter = $this->request->getGet('month');
+        if (!empty($month_filter) && $month_filter !== 'all') {
+            $builder->where("DATE_FORMAT(u.tanggal_masuk, '%Y-%m') =", $month_filter);
+        }
+
+        $kondisi_filter = $this->request->getGet('kondisi');
+        if (!empty($kondisi_filter) && $kondisi_filter !== 'all') {
+            $builder->where('u.kondisi', $kondisi_filter);
+        }
+
+        $status_filter = $this->request->getGet('status');
+        if (!empty($status_filter) && $status_filter !== 'all') {
+            $builder->where('u.status', $status_filter);
+        }
+
+        $builder->orderBy('u.tanggal_masuk', 'DESC');
+        $builder->orderBy('u.id', 'DESC');
+
+        $units = $builder->get()->getResultArray();
+
+        $data = [];
+        $no = 1;
+        $total_baru = 0;
+        $total_bekas = 0;
+        $total_tersedia = 0;
+        $total_disewa = 0;
+        $total_rusak = 0;
+
+        foreach ($units as $r) {
+            $unit_id_encoded = uencode($r['id']);
+            
+            // Edit & Delete actions
+            $edit = '';
+            if (in_array('product3', staff_role_resource()) || in_array('laptop_unit3', staff_role_resource()) || $user_info['user_type'] == 'company') {
+                $edit = '<span data-toggle="tooltip" data-placement="top" title="Edit"><button type="button" class="btn icon-btn btn-sm btn-light-warning waves-effect waves-light btn-edit-unit mr-1" data-id="' . $r['id'] . '" data-token="' . $unit_id_encoded . '"><i class="feather icon-edit"></i></button></span>';
+            }
+            $delete = '';
+            if (in_array('product4', staff_role_resource()) || in_array('laptop_unit4', staff_role_resource()) || $user_info['user_type'] == 'company') {
+                $delete = '<span data-toggle="tooltip" data-placement="top" title="' . lang('Main.xin_delete') . '"><button type="button" class="btn icon-btn btn-sm btn-light-danger waves-effect waves-light delete" data-toggle="modal" data-target=".delete-modal" data-record-id="' . $unit_id_encoded . '"><i class="feather icon-trash-2"></i></button></span>';
+            }
+
+            // Kondisi
+            if ($r['kondisi'] == 'Baru') {
+                $condisi_badge = '<span class="badge badge-light-success font-weight-bold">Baru</span>';
+                $total_baru++;
+            } else {
+                $condisi_badge = '<span class="badge badge-light-warning font-weight-bold">Bekas</span>';
+                $total_bekas++;
+            }
+
+            // Status
+            $status = trim($r['status']);
+            if ($status == 'Tersedia') {
+                $status_badge = '<span class="badge badge-light-success font-weight-bold">Tersedia</span>';
+                $total_tersedia++;
+            } elseif ($status == 'Disewa') {
+                $status_badge = '<span class="badge badge-light-info font-weight-bold">Disewa</span>';
+                $total_disewa++;
+            } elseif ($status == 'Rusak') {
+                $status_badge = '<span class="badge badge-light-danger font-weight-bold">Rusak</span>';
+                $total_rusak++;
+            } else {
+                $status_badge = '<span class="badge badge-light-secondary font-weight-bold">' . esc($status) . '</span>';
+            }
+
+            $added_by_name = trim(($r['first_name'] ?? '') . ' ' . ($r['last_name'] ?? ''));
+            if (empty($added_by_name)) {
+                $added_by_name = $r['username'] ?? 'Staff ISKOM';
+            }
+
+            $tgl_masuk_formatted = set_date_format($r['tanggal_masuk']);
+            $jam_formatted = !empty($r['created_at']) ? date('H:i', strtotime($r['created_at'])) . ' WIB' : '';
+
+            $data[] = [
+                'no' => $no++,
+                'tanggal_masuk' => '<div class="font-weight-bold text-dark">' . $tgl_masuk_formatted . '</div>' . ($jam_formatted ? '<small class="text-muted">' . $jam_formatted . '</small>' : ''),
+                'model_laptop' => '<strong>' . esc($r['nama_laptop'] ?? 'Unit #' . $r['laptop_id']) . '</strong><br><small class="text-muted">' . esc($r['kode_laptop'] ?? '') . '</small>',
+                'barcode' => '<span class="badge badge-light-dark font-weight-bold" style="font-family: monospace; font-size:12px;">' . esc($r['barcode']) . '</span>',
+                'serial_number' => '<span class="text-muted font-weight-normal" style="font-family: monospace;">' . esc($r['serial_number'] ?: '--') . '</span>',
+                'kondisi' => $condisi_badge,
+                'status' => $status_badge,
+                'added_by' => '<span class="text-secondary"><i class="feather icon-user mr-1 text-muted" style="font-size:11px;"></i>' . esc($added_by_name) . '</span>',
+                'catatan' => esc($r['catatan'] ?: '--'),
+                'actions' => $edit . $delete
+            ];
+        }
+
+        $output = [
+            'data' => $data,
+            'summary' => [
+                'total' => count($units),
+                'baru' => $total_baru,
+                'bekas' => $total_bekas,
+                'tersedia' => $total_tersedia,
+                'disewa' => $total_disewa,
+                'rusak' => $total_rusak
+            ]
+        ];
+
+        echo json_encode($output);
+        exit();
+    }
+
+    public function track_record_stats()
+    {
+        $session = \Config\Services::session();
+        $usession = $session->get('sup_username');
+        if (!$session->has('sup_username')) {
+            echo json_encode(['status' => false]);
+            exit();
+        }
+
+        $UsersModel = new UsersModel();
+        $user_info = $UsersModel->where('user_id', $usession['sup_user_id'])->first();
+        $company_id = ($user_info['user_type'] == 'staff') ? $user_info['company_id'] : $usession['sup_user_id'];
+
+        $db = \Config\Database::connect();
+        $current_month = date('Y-m');
+        $last_month = date('Y-m', strtotime('-1 month'));
+
+        $this_month_total = $db->table('ci_laptop_units')
+            ->where('company_id', $company_id)
+            ->where("DATE_FORMAT(tanggal_masuk, '%Y-%m') =", $current_month)
+            ->countAllResults();
+
+        $this_month_baru = $db->table('ci_laptop_units')
+            ->where('company_id', $company_id)
+            ->where("DATE_FORMAT(tanggal_masuk, '%Y-%m') =", $current_month)
+            ->where('kondisi', 'Baru')
+            ->countAllResults();
+
+        $this_month_bekas = $db->table('ci_laptop_units')
+            ->where('company_id', $company_id)
+            ->where("DATE_FORMAT(tanggal_masuk, '%Y-%m') =", $current_month)
+            ->where('kondisi', 'Bekas')
+            ->countAllResults();
+
+        $last_month_total = $db->table('ci_laptop_units')
+            ->where('company_id', $company_id)
+            ->where("DATE_FORMAT(tanggal_masuk, '%Y-%m') =", $last_month)
+            ->countAllResults();
+
+        $total_units = $db->table('ci_laptop_units')
+            ->where('company_id', $company_id)
+            ->countAllResults();
+
+        $tersedia = $db->table('ci_laptop_units')
+            ->where('company_id', $company_id)
+            ->where('status', 'Tersedia')
+            ->countAllResults();
+
+        $disewa = $db->table('ci_laptop_units')
+            ->where('company_id', $company_id)
+            ->where('status', 'Disewa')
+            ->countAllResults();
+
+        $rusak = $db->table('ci_laptop_units')
+            ->where('company_id', $company_id)
+            ->where('status', 'Rusak')
+            ->countAllResults();
+
+        echo json_encode([
+            'status' => true,
+            'total_units' => $total_units,
+            'tersedia' => $tersedia,
+            'disewa' => $disewa,
+            'rusak' => $rusak,
+            'pembelian_bulan_ini' => $this_month_total,
+            'pembelian_bulan_ini_baru' => $this_month_baru,
+            'pembelian_bulan_ini_bekas' => $this_month_bekas,
+            'pembelian_bulan_lalu' => $last_month_total,
+            'nama_bulan_ini' => $this->formatIndonesianMonthYear($current_month),
+            'nama_bulan_lalu' => $this->formatIndonesianMonthYear($last_month)
+        ]);
         exit();
     }
 

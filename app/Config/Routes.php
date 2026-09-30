@@ -1041,6 +1041,8 @@ $routes->get('erp/expired-products/', 'Products::expired_stock', ['namespace' =>
 // laptop units
 $routes->get('erp/laptop-units', 'LaptopUnits::index', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
 $routes->get('erp/laptop-units/list', 'LaptopUnits::unit_list', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->get('erp/laptop-units/track-record', 'LaptopUnits::track_record_list', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->get('erp/laptop-units/track-record-stats', 'LaptopUnits::track_record_stats', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
 $routes->post('erp/laptop-units/store', 'LaptopUnits::store', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
 $routes->get('erp/laptop-units/read', 'LaptopUnits::read_unit', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
 $routes->post('erp/laptop-units/update', 'LaptopUnits::update', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
