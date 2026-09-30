@@ -7,6 +7,7 @@ use App\Models\UsersModel;
 use App\Models\SystemModel;
 use App\Models\ReminderModel;
 use App\Controllers\Mobile\BaseMobileController;
+use App\Libraries\GoogleCalendarService;
 
 class Reminders extends BaseController
 {
@@ -22,6 +23,9 @@ class Reminders extends BaseController
                 `reminder_date` DATE NOT NULL,
                 `reminder_time` TIME NULL DEFAULT NULL,
                 `zoom_url` TEXT NULL DEFAULT NULL,
+                `google_event_id` VARCHAR(255) NULL DEFAULT NULL,
+                `sync_source` VARCHAR(30) NOT NULL DEFAULT 'hris',
+                `google_synced_at` DATETIME NULL DEFAULT NULL,
                 `is_done` TINYINT(1) NOT NULL DEFAULT 0,
                 `is_notified` TINYINT(1) NOT NULL DEFAULT 0,
                 `created_at` DATETIME NULL DEFAULT CURRENT_TIMESTAMP,
@@ -35,6 +39,38 @@ class Reminders extends BaseController
         if (!$db->fieldExists('zoom_url', 'ci_reminders')) {
             $db->query("ALTER TABLE `ci_reminders` ADD COLUMN `zoom_url` TEXT NULL DEFAULT NULL AFTER `reminder_time`;");
         }
+        if (!$db->fieldExists('google_event_id', 'ci_reminders')) {
+            $db->query("ALTER TABLE `ci_reminders` ADD COLUMN `google_event_id` VARCHAR(255) NULL DEFAULT NULL AFTER `zoom_url`;");
+            $db->query("ALTER TABLE `ci_reminders` ADD INDEX `idx_google_event` (`google_event_id`);");
+        }
+        if (!$db->fieldExists('sync_source', 'ci_reminders')) {
+            $db->query("ALTER TABLE `ci_reminders` ADD COLUMN `sync_source` VARCHAR(30) NOT NULL DEFAULT 'hris' AFTER `google_event_id`;");
+        }
+        if (!$db->fieldExists('google_synced_at', 'ci_reminders')) {
+            $db->query("ALTER TABLE `ci_reminders` ADD COLUMN `google_synced_at` DATETIME NULL DEFAULT NULL AFTER `sync_source`;");
+        }
+
+        // Tabel penyimpan token OAuth Akun Google per user
+        $db->query("
+            CREATE TABLE IF NOT EXISTS `ci_user_google_accounts` (
+                `account_id` INT(11) UNSIGNED NOT NULL AUTO_INCREMENT,
+                `user_id` INT(11) NOT NULL,
+                `google_email` VARCHAR(191) NOT NULL,
+                `google_name` VARCHAR(191) NULL DEFAULT NULL,
+                `google_picture` TEXT NULL DEFAULT NULL,
+                `access_token` TEXT NOT NULL,
+                `refresh_token` TEXT NULL DEFAULT NULL,
+                `token_expires_at` INT(11) NULL DEFAULT NULL,
+                `calendar_id` VARCHAR(191) NOT NULL DEFAULT 'primary',
+                `auto_sync` TINYINT(1) NOT NULL DEFAULT 1,
+                `last_sync_at` DATETIME NULL DEFAULT NULL,
+                `created_at` DATETIME NULL DEFAULT CURRENT_TIMESTAMP,
+                `updated_at` DATETIME NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+                PRIMARY KEY (`account_id`),
+                UNIQUE KEY `idx_user_google` (`user_id`),
+                INDEX `idx_google_email` (`google_email`)
+            ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+        ");
     }
 
     private function _getUser()
@@ -69,11 +105,18 @@ class Reminders extends BaseController
         $SystemModel = new SystemModel();
         $sys = $SystemModel->where('setting_id', 1)->first();
 
+        $db = \Config\Database::connect();
+        $google_account = $db->table('ci_user_google_accounts')->where('user_id', $user_info['user_id'])->get()->getRowArray();
+        $google_service = new GoogleCalendarService();
+        $google_configured = $google_service->isConfigured();
+
         $data = [
-            'title'       => 'Pengingat (Reminder) | ' . ($sys['application_name'] ?? 'HRIS'),
-            'path_url'    => 'reminders',
-            'breadcrumbs' => 'Pengingat (Reminder)',
-            'user_info'   => $user_info,
+            'title'             => 'Pengingat (Reminder) | ' . ($sys['application_name'] ?? 'HRIS'),
+            'path_url'          => 'reminders',
+            'breadcrumbs'       => 'Pengingat (Reminder)',
+            'user_info'         => $user_info,
+            'google_account'    => $google_account,
+            'google_configured' => $google_configured,
         ];
 
         $data['subview'] = view('erp/reminders/index', $data);
@@ -248,6 +291,28 @@ class Reminders extends BaseController
             $db->table('ci_reminders')->insert($insertData);
             $reminderId = $db->insertID();
 
+            // Push ke Google Calendar jika akun Google terhubung dan sync_google aktif
+            $syncGoogle = $this->request->getPost('sync_google');
+            if ($syncGoogle !== '0') {
+                try {
+                    $gService = new GoogleCalendarService();
+                    $googleEventId = $gService->createCalendarEvent($uid, [
+                        'title'         => $title,
+                        'reminder_date' => $reminderDate,
+                        'reminder_time' => $formattedTime,
+                        'zoom_url'      => $zoomUrl,
+                    ]);
+                    if (!empty($googleEventId)) {
+                        $db->table('ci_reminders')->where('reminder_id', $reminderId)->update([
+                            'google_event_id'  => $googleEventId,
+                            'google_synced_at' => date('Y-m-d H:i:s'),
+                        ]);
+                    }
+                } catch (\Throwable $gErr) {
+                    log_message('error', '[Reminder Google Push] ' . $gErr->getMessage());
+                }
+            }
+
             // Send FCM Push Notification to user's mobile devices (MyISN app)
             try {
                 $tokens = $db->table('ci_user_fcm_tokens')
@@ -342,6 +407,35 @@ class Reminders extends BaseController
 
             $db->table('ci_reminders')->where('reminder_id', $id)->update($updateData);
 
+            // Update juga di Google Calendar jika ada ID event atau dicentang sync
+            try {
+                $gService = new GoogleCalendarService();
+                if (!empty($existing['google_event_id'])) {
+                    $gService->updateCalendarEvent($uid, $existing['google_event_id'], [
+                        'title'         => $title,
+                        'reminder_date' => $reminderDate,
+                        'reminder_time' => $formattedTime,
+                        'zoom_url'      => $zoomUrl,
+                        'is_done'       => $existing['is_done'],
+                    ]);
+                } elseif ($this->request->getPost('sync_google') === '1') {
+                    $eventId = $gService->createCalendarEvent($uid, [
+                        'title'         => $title,
+                        'reminder_date' => $reminderDate,
+                        'reminder_time' => $formattedTime,
+                        'zoom_url'      => $zoomUrl,
+                    ]);
+                    if ($eventId) {
+                        $db->table('ci_reminders')->where('reminder_id', $id)->update([
+                            'google_event_id'  => $eventId,
+                            'google_synced_at' => date('Y-m-d H:i:s')
+                        ]);
+                    }
+                }
+            } catch (\Throwable $gErr) {
+                log_message('error', '[Reminder Google Update] ' . $gErr->getMessage());
+            }
+
             return $this->response->setJSON([
                 'status'  => true,
                 'message' => 'Pengingat berhasil diperbarui.',
@@ -387,6 +481,22 @@ class Reminders extends BaseController
                 'completed_at' => $completedAt,
             ]);
 
+            // Update status ke Google Calendar jika ada
+            if (!empty($existing['google_event_id'])) {
+                try {
+                    $gService = new GoogleCalendarService();
+                    $gService->updateCalendarEvent($uid, $existing['google_event_id'], [
+                        'title'         => $existing['title'],
+                        'reminder_date' => $existing['reminder_date'],
+                        'reminder_time' => $existing['reminder_time'],
+                        'zoom_url'      => $existing['zoom_url'],
+                        'is_done'       => $newStatus,
+                    ]);
+                } catch (\Throwable $gErr) {
+                    log_message('error', '[Reminder Google Toggle] ' . $gErr->getMessage());
+                }
+            }
+
             return $this->response->setJSON([
                 'status'  => true,
                 'message' => $newStatus === 1 ? 'Pengingat ditandai selesai.' : 'Pengingat diaktifkan kembali.',
@@ -425,6 +535,16 @@ class Reminders extends BaseController
                 return $this->response->setJSON(['status' => false, 'message' => 'Pengingat tidak ditemukan.'])->setStatusCode(404);
             }
 
+            // Hapus juga di Google Calendar jika ada ID event
+            if (!empty($existing['google_event_id'])) {
+                try {
+                    $gService = new GoogleCalendarService();
+                    $gService->deleteCalendarEvent($uid, $existing['google_event_id']);
+                } catch (\Throwable $gErr) {
+                    log_message('error', '[Reminder Google Delete] ' . $gErr->getMessage());
+                }
+            }
+
             $db->table('ci_reminders')->where('reminder_id', $id)->delete();
 
             return $this->response->setJSON([
@@ -435,5 +555,145 @@ class Reminders extends BaseController
         } catch (\Throwable $e) {
             return $this->response->setJSON(['status' => false, 'message' => $e->getMessage()])->setStatusCode(500);
         }
+    }
+
+    /**
+     * Redirect User ke Halaman Login Google OAuth
+     */
+    public function google_auth()
+    {
+        $session = \Config\Services::session();
+        if (!$session->has('sup_username')) {
+            return redirect()->to(site_url('erp/login'));
+        }
+
+        $user_info = $this->_getUser();
+        if (!$user_info) {
+            return redirect()->to(site_url('erp/login'));
+        }
+
+        $this->_ensureTable();
+        $service = new GoogleCalendarService();
+
+        if (!$service->isConfigured()) {
+            return redirect()->to(site_url('erp/reminders'))->with('error', 'Kredensial Google OAuth belum dikonfigurasi di file .env server.');
+        }
+
+        $redirectUri = site_url('erp/reminders/google_callback');
+        $state = bin2hex(random_bytes(16));
+        $session->set('google_oauth_state', $state);
+
+        $authUrl = $service->getAuthUrl($redirectUri, $state);
+        return redirect()->to($authUrl);
+    }
+
+    /**
+     * Tangani Redirect Balik dari Google OAuth (Callback)
+     */
+    public function google_callback()
+    {
+        $session = \Config\Services::session();
+        if (!$session->has('sup_username')) {
+            return redirect()->to(site_url('erp/login'));
+        }
+
+        $user_info = $this->_getUser();
+        if (!$user_info) {
+            return redirect()->to(site_url('erp/login'));
+        }
+
+        $this->_ensureTable();
+        $code  = $this->request->getGet('code');
+        $error = $this->request->getGet('error');
+
+        if (!empty($error)) {
+            return redirect()->to(site_url('erp/reminders'))->with('error', 'Otorisasi Google dibatalkan: ' . esc($error));
+        }
+
+        if (empty($code)) {
+            return redirect()->to(site_url('erp/reminders'))->with('error', 'Kode otorisasi Google tidak ditemukan.');
+        }
+
+        $redirectUri = site_url('erp/reminders/google_callback');
+        $service = new GoogleCalendarService();
+        $res = $service->authenticateWithCode($code, $redirectUri, (int)$user_info['user_id']);
+
+        if (!$res['status']) {
+            return redirect()->to(site_url('erp/reminders'))->with('error', $res['message']);
+        }
+
+        // Jalankan auto-sync awal
+        try {
+            $service->fullTwoWaySync((int)$user_info['user_id'], (int)($user_info['company_id'] ?? 1));
+        } catch (\Throwable $syncErr) {
+            log_message('error', '[Google Initial Sync] ' . $syncErr->getMessage());
+        }
+
+        return redirect()->to(site_url('erp/reminders'))->with('message', 'Akun Google (' . esc($res['google_email']) . ') berhasil dihubungkan! Pengingat otomatis disinkronkan.');
+    }
+
+    /**
+     * Putuskan Sambungan Akun Google
+     */
+    public function google_disconnect()
+    {
+        $user_info = $this->_getUser();
+        if (!$user_info) {
+            return $this->response->setJSON(['status' => false, 'message' => 'Unauthorized'])->setStatusCode(401);
+        }
+
+        $this->_ensureTable();
+        $db = \Config\Database::connect();
+        $db->table('ci_user_google_accounts')->where('user_id', $user_info['user_id'])->delete();
+
+        return $this->response->setJSON([
+            'status'  => true,
+            'message' => 'Koneksi akun Google berhasil diputuskan.'
+        ]);
+    }
+
+    /**
+     * Ambil Status Akun Google Terkini (AJAX)
+     */
+    public function google_status()
+    {
+        $user_info = $this->_getUser();
+        if (!$user_info) {
+            return $this->response->setJSON(['status' => false, 'message' => 'Unauthorized'])->setStatusCode(401);
+        }
+
+        $this->_ensureTable();
+        $db = \Config\Database::connect();
+        $account = $db->table('ci_user_google_accounts')->where('user_id', $user_info['user_id'])->get()->getRowArray();
+
+        return $this->response->setJSON([
+            'status'     => true,
+            'connected'  => !empty($account),
+            'account'    => $account ? [
+                'email'        => $account['google_email'],
+                'name'         => $account['google_name'],
+                'picture'      => $account['google_picture'],
+                'last_sync_at' => $account['last_sync_at'] ? date('d M Y, H:i', strtotime($account['last_sync_at'])) : null,
+            ] : null
+        ]);
+    }
+
+    /**
+     * Jalankan Sinkronisasi 2-Arah Sekarang (AJAX)
+     */
+    public function sync_google()
+    {
+        $user_info = $this->_getUser();
+        if (!$user_info) {
+            return $this->response->setJSON(['status' => false, 'message' => 'Unauthorized'])->setStatusCode(401);
+        }
+
+        $this->_ensureTable();
+        $service = new GoogleCalendarService();
+        $uid = (int)$user_info['user_id'];
+        $cid = (int)($user_info['company_id'] ?? 1);
+
+        $result = $service->fullTwoWaySync($uid, $cid);
+        return $this->response->setJSON($result);
     }
 }

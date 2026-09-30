@@ -60,6 +60,19 @@ $routes->match(['get', 'post'], 'mobileapi/toggle_reminder', 'Mobile\ReminderCon
 $routes->match(['get', 'post'], 'mobileapi/delete_reminder', 'Mobile\ReminderController::delete_reminder');
 $routes->match(['get', 'post'], 'mobileapi/check_due_reminders', 'Mobile\ReminderController::check_due_reminders');
 
+// ERP Reminders & Google Calendar Integration
+$routes->get('erp/reminders', 'Erp\Reminders::index');
+$routes->get('erp/reminders/google_auth', 'Erp\Reminders::google_auth');
+$routes->get('erp/reminders/google-auth', 'Erp\Reminders::google_auth');
+$routes->get('erp/reminders/google_callback', 'Erp\Reminders::google_callback');
+$routes->get('erp/reminders/google-callback', 'Erp\Reminders::google_callback');
+$routes->match(['get', 'post'], 'erp/reminders/google_disconnect', 'Erp\Reminders::google_disconnect');
+$routes->match(['get', 'post'], 'erp/reminders/google-disconnect', 'Erp\Reminders::google_disconnect');
+$routes->get('erp/reminders/google_status', 'Erp\Reminders::google_status');
+$routes->get('erp/reminders/google-status', 'Erp\Reminders::google_status');
+$routes->match(['get', 'post'], 'erp/reminders/sync_google', 'Erp\Reminders::sync_google');
+$routes->match(['get', 'post'], 'erp/reminders/sync-google', 'Erp\Reminders::sync_google');
+
 $routes->post('erp/creative_ideas/quick_update_status', 'Creative_ideas::quick_update_status', ['namespace' => 'App\Controllers\Erp']);
 $routes->post('erp/creative-ideas/quick_update_status', 'Creative_ideas::quick_update_status', ['namespace' => 'App\Controllers\Erp']);
 
