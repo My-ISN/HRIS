@@ -148,6 +148,13 @@
   });
 
   var currentTrackingId, currentMonth;
+  
+  // Langsung pindahkan modal ke body (berlaku walau di-load via AJAX)
+  var m1 = document.getElementById('mykpiModal');
+  var m2 = document.getElementById('mykpiDailyModal');
+  if (m1) document.body.appendChild(m1);
+  if (m2) document.body.appendChild(m2);
+
 
   document.querySelectorAll('.mykpi-edit-btn').forEach(function (btn) {
     btn.addEventListener('click', function () {
@@ -185,17 +192,23 @@
     payload.set('actual_value', unformatRupiah(document.getElementById('mykpi-actual').value));
     payload.set(csrfTokenName, csrfHash);
 
-    fetch(baseUrl + 'erp/trackgoals/save_monthly_actual', {
+    fetch('<?= site_url('erp/trackgoals/save_monthly_actual') ?>', {
       method: 'POST',
       headers: { 'Content-Type': 'application/x-www-form-urlencoded', 'X-Requested-With': 'XMLHttpRequest' },
       body: payload.toString()
     })
-      .then(function (res) { return res.json(); })
+      .then(function (res) {
+        if (!res.ok) throw new Error('HTTP status ' + res.status);
+        return res.json(); 
+      })
       .then(function (data) {
         $('#mykpiModal').modal('hide');
         var cls = data.status === 'ok' ? 'alert-success' : 'alert-danger';
         document.getElementById('mykpi-alert').innerHTML = '<div class="alert ' + cls + '">' + data.message + '</div>';
         setTimeout(function () { window.location.reload(); }, 600);
+      })
+      .catch(function(err) {
+        alert("Gagal menyimpan data! Error: " + err.message + "\nCoba refresh (F5) halaman ini.");
       });
   });
 
@@ -206,7 +219,7 @@
     payload.set('actual_value', unformatRupiah(document.getElementById('mykpi-daily-value').value));
     payload.set(csrfTokenName, csrfHash);
 
-    fetch(baseUrl + 'erp/trackgoals/save_daily_actual', {
+    fetch('<?= site_url('erp/trackgoals/save_daily_actual') ?>', {
       method: 'POST',
       headers: { 'Content-Type': 'application/x-www-form-urlencoded', 'X-Requested-With': 'XMLHttpRequest' },
       body: payload.toString()
