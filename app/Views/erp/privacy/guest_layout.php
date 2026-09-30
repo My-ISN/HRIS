@@ -37,7 +37,7 @@ $xin_system = $SystemModel->where('setting_id', 1)->first();
 
     <footer class="footer text-center py-4 text-muted border-top bg-white mt-auto">
         <div class="container">
-            <p class="mb-0">&copy; <?= date('Y') ?> Iskom Sarana Nusantara. Semua hak dilindungi undang-undang.</p>
+            <p class="mb-0">&copy; <?= date('Y') ?> PT ISKOM Sarana Nusantara. Semua hak dilindungi undang-undang.</p>
         </div>
     </footer>
 
