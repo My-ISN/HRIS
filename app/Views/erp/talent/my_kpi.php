@@ -42,13 +42,13 @@
           <tbody>
             <tr>
               <td class="text-left font-weight-bold">Target</td>
-              <?php foreach ($g['months'] as $m): ?><td><?= $m['target'] !== null ? number_format((float)$m['target']) : '-' ?></td><?php endforeach; ?>
+              <?php foreach ($g['months'] as $m): ?><td><?= $m['target'] !== null ? number_format((float)$m['target']) . (!empty($g['unit']) ? ' <small class="text-muted">' . esc($g['unit']) . '</small>' : '') : '-' ?></td><?php endforeach; ?>
             </tr>
             <tr>
               <td class="text-left font-weight-bold">Actual</td>
               <?php foreach ($g['months'] as $idx => $m): ?>
                 <td>
-                  <?= $m['actual'] !== null ? number_format((float)$m['actual']) : '-' ?>
+                  <?= $m['actual'] !== null ? number_format((float)$m['actual']) . (!empty($g['unit']) ? ' <small class="text-muted">' . esc($g['unit']) . '</small>' : '') : '-' ?>
                   <br>
                   <button type="button" class="btn btn-xs btn-link p-0 mykpi-edit-btn"
                           data-tracking-id="<?= $g['tracking_id'] ?>"
