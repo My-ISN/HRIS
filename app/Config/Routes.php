@@ -338,6 +338,8 @@ $routes->get('iclock/debug',      'Adms::debug',      ['namespace' => 'App\Contr
 $routes->post('api/login', 'Api::login');
 
 $routes->get('erp/privacy', 'Privacy::index', ['namespace' => 'App\Controllers\Erp']);
+$routes->get('erp/terms', 'Privacy::terms', ['namespace' => 'App\Controllers\Erp']);
+$routes->get('erp/terms-of-service', 'Privacy::terms', ['namespace' => 'App\Controllers\Erp']);
 
 // Finger Sync — endpoint untuk push data absensi dari lokal ke online
 $routes->match(['get', 'post'], 'erp/finger-sync/push',       'FingerSync::push',       ['namespace' => 'App\Controllers\Erp']);
