@@ -841,6 +841,16 @@ public function check_password() {
 	public function googlelogin()
 	{
 		$config = config('GoogleOAuth');
+		$session = \Config\Services::session();
+		$redirect = trim((string) $this->request->getGet('redirect'));
+		if ($redirect !== '') {
+			$session->set('auth_redirect', $redirect);
+		}
+
+		$stateData = [
+			'token'    => bin2hex(random_bytes(16)),
+			'redirect' => $redirect,
+		];
 
 		$params = http_build_query([
 			'client_id'     => $config->clientId,
@@ -849,7 +859,7 @@ public function check_password() {
 			'scope'         => 'openid email profile',
 			'access_type'   => 'online',
 			'prompt'        => 'select_account',
-			'state'         => bin2hex(random_bytes(16)),
+			'state'         => base64_encode(json_encode($stateData)),
 		]);
 
 		return redirect()->to('https://accounts.google.com/o/oauth2/v2/auth?' . $params);
@@ -967,6 +977,72 @@ public function check_password() {
 
 		log_user_action('User Login (Google)', 'ci_erp_users', $iuser['user_id'],
 			'Login via Google OAuth: ' . $email);
+
+		// Cek parameter state & session untuk redirect tujuan
+		$stateParam = $request->getGet('state');
+		$targetRedirect = '';
+		if (!empty($stateParam)) {
+			$decodedState = json_decode(@base64_decode($stateParam), true);
+			if (!empty($decodedState['redirect'])) {
+				$targetRedirect = $decodedState['redirect'];
+			}
+		}
+		if (empty($targetRedirect) && $session->has('auth_redirect')) {
+			$targetRedirect = $session->get('auth_redirect');
+			$session->remove('auth_redirect');
+		}
+
+		if ($targetRedirect === 'referral') {
+			// Pastikan akun terdaftar di ci_referrers dengan komisi 7%
+			try {
+				$ReferrersModel = new \App\Models\ReferrersModel();
+				$userId = (int) $iuser['user_id'];
+				$ref = $ReferrersModel->where('user_id', $userId)->first();
+				if (!$ref && !empty($iuser['contact_number'])) {
+					$ref = $ReferrersModel->where('phone', $iuser['contact_number'])->first();
+					if ($ref && empty($ref['user_id'])) {
+						$ReferrersModel->update($ref['id'], ['user_id' => $userId]);
+					}
+				}
+				if (!$ref && !empty($iuser['email'])) {
+					$ref = $ReferrersModel->where('email', $iuser['email'])->first();
+					if ($ref && empty($ref['user_id'])) {
+						$ReferrersModel->update($ref['id'], ['user_id' => $userId]);
+					}
+				}
+
+				if (!$ref) {
+					$userName = !empty($iuser['company_name']) ? trim($iuser['company_name']) : trim(($iuser['first_name'] ?? '') . ' ' . ($iuser['last_name'] ?? ''));
+					$cleanName = strtoupper(preg_replace('/[^a-zA-Z]/', '', $userName));
+					$prefix = (strlen($cleanName) >= 3) ? substr($cleanName, 0, 4) : 'REF';
+					$codeCandidate = 'REF-' . $prefix . $userId;
+					if ($ReferrersModel->where('referral_code', $codeCandidate)->first()) {
+						$codeCandidate = 'REF-' . $prefix . mt_rand(100, 999);
+					}
+					$ReferrersModel->insert([
+						'company_id'          => 2,
+						'user_id'             => $userId,
+						'referral_code'       => $codeCandidate,
+						'name'                => $userName ?: ('Mitra #' . $userId),
+						'phone'               => $iuser['contact_number'] ?: ($iuser['email'] ?: '08' . mt_rand(10000000, 99999999)),
+						'email'               => $iuser['email'] ?? null,
+						'category'            => 'client',
+						'commission_type'     => 'percentage',
+						'commission_rate'     => 7.00,
+						'points'              => 0,
+						'status'              => 'active',
+						'notes'               => 'Daftar melalui Program Referral 7% Google Login',
+						'created_at'          => date('Y-m-d H:i:s'),
+					]);
+				} elseif ((float)($ref['commission_rate'] ?? 0) < 7.00) {
+					$ReferrersModel->update($ref['id'], ['commission_rate' => 7.00]);
+				}
+			} catch (\Throwable $e) {
+				log_message('error', '[googlecallback::referral_enroll] ' . $e->getMessage());
+			}
+
+			return redirect()->to(site_url('erp/referrals'));
+		}
 
 		$dest = ($iuser['user_type'] === 'customer')
 			? site_url('erp/clients-list')

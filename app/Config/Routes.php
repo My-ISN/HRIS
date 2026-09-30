@@ -14,6 +14,10 @@ $routes->get('sewa', 'RentalPublic::form', ['namespace' => 'App\\Controllers\\Er
 $routes->get('sewa-laptop', 'RentalPublic::form', ['namespace' => 'App\\Controllers\\Erp']);
 $routes->get('ref/(:any)', 'RentalPublic::refRedirect/$1', ['namespace' => 'App\\Controllers\\Erp']);
 $routes->get('r/(:any)', 'RentalPublic::refRedirect/$1', ['namespace' => 'App\\Controllers\\Erp']);
+$routes->get('referral', 'Referrals::public_page', ['namespace' => 'App\\Controllers\\Erp']);
+$routes->get('program-referral', 'Referrals::public_page', ['namespace' => 'App\\Controllers\\Erp']);
+$routes->get('mitra-referral', 'Referrals::public_page', ['namespace' => 'App\\Controllers\\Erp']);
+$routes->get('erp/my-referrals', 'Referrals::my_referrals', ['namespace' => 'App\\Controllers\\Erp', 'filter' => 'checklogin']);
 $routes->match(['get', 'post'], 'rental-public/calculate-shipping', 'RentalPublic::calculateShipping', ['namespace' => 'App\\Controllers\\Erp']);
 $routes->match(['get', 'post'], 'erp/rental/calculate-shipping', 'RentalPublic::calculateShipping', ['namespace' => 'App\\Controllers\\Erp']);
 $routes->post('rental-public/submit', 'RentalPublic::submit', ['namespace' => 'App\\Controllers\\Erp']);

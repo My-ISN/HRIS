@@ -157,7 +157,7 @@ $user_info = $UsersModel->where('user_id', $usession['sup_user_id'] ?? 0)->first
       </div>
       <div class="card-body">
         <p class="text-muted mb-2" style="font-size:13px;">
-          Bagikan link khusus berikut kepada rekan kerja, teman, atau perusahaan relasi Anda. Setiap mereka mengajukan sewa dan disetujui, Anda otomatis memperoleh <strong>komisi fee <?= (float)($referrer['commission_rate'] ?? 5.00) ?>%</strong> dari nilai transaksi sewa!
+          Bagikan link khusus berikut kepada rekan kerja, teman, atau perusahaan relasi Anda. Setiap mereka mengajukan sewa dan disetujui, Anda otomatis memperoleh <strong>komisi fee <?= (float)($referrer['commission_rate'] ?? 7.00) ?>%</strong> dari nilai transaksi sewa!
         </p>
 
         <div class="form-group mb-3">
@@ -184,7 +184,13 @@ $user_info = $UsersModel->where('user_id', $usession['sup_user_id'] ?? 0)->first
             <i class="feather icon-message-circle mr-1"></i> Bagikan ke WhatsApp
           </a>
           <button type="button" class="btn btn-outline-primary" onclick="showQrModal()" style="border-radius:8px;font-weight:600;padding:8px 16px;">
-            <i class="feather icon-maximize mr-1"></i> Tampilkan QR Code
+            <i class="feather icon-maximize mr-1"></i> Tampilkan Barcode / QR Code
+          </button>
+          <button type="button" class="btn btn-outline-secondary" onclick="downloadQrCode()" style="border-radius:8px;font-weight:600;padding:8px 16px;">
+            <i class="feather icon-download mr-1"></i> Unduh Barcode
+          </button>
+          <button type="button" class="btn btn-outline-info" onclick="shareBarcode()" style="border-radius:8px;font-weight:600;padding:8px 16px;">
+            <i class="feather icon-share mr-1"></i> Share Barcode
           </button>
         </div>
       </div>
@@ -426,31 +432,39 @@ $user_info = $UsersModel->where('user_id', $usession['sup_user_id'] ?? 0)->first
   </div>
 </div>
 
-<!-- Modal: Tampilkan QR Code -->
+<!-- Modal: Tampilkan Barcode / QR Code -->
 <div class="modal fade" id="modalQr" tabindex="-1" role="dialog" aria-hidden="true">
   <div class="modal-dialog modal-dialog-centered modal-sm" role="document">
     <div class="modal-content text-center" style="border-radius:12px;border:none;">
       <div class="modal-header bg-white pb-0" style="border-bottom:none;">
         <h5 class="modal-title font-weight-bold" style="color:#1e293b;font-size:14px;width:100%;">
-          Scan QR Code Referral
+          Barcode / QR Code Referral
         </h5>
         <button type="button" class="close" data-dismiss="modal" aria-label="Close" style="position:absolute;right:15px;top:15px;">
           <span aria-hidden="true">&times;</span>
         </button>
       </div>
-      <div class="modal-body py-4">
+      <div class="modal-body py-3">
         <p class="text-muted mb-3" style="font-size:12px;">
-          Arahkan kamera smartphone teman Anda untuk langsung membuka formulir sewa:
+          Arahkan kamera smartphone rekan Anda untuk langsung membuka formulir sewa dengan kode referral Anda:
         </p>
         <div style="background:#fff;padding:12px;display:inline-block;border:1px solid #e2e8f0;border-radius:8px;">
-          <img src="<?= esc($qr_url); ?>" alt="QR Code Referral" style="width:200px;height:200px;display:block;">
+          <img src="<?= esc($qr_url); ?>" id="qrImageElement" alt="Barcode Referral" style="width:200px;height:200px;display:block;">
         </div>
-        <div class="mt-3">
+        <div class="mt-2">
           <span class="code-chip"><?= esc($referrer['referral_code']) ?></span>
         </div>
       </div>
-      <div class="modal-footer bg-white pt-0 justify-content-center" style="border-top:none;">
-        <button type="button" class="btn btn-secondary btn-sm" data-dismiss="modal" style="border-radius:6px;font-weight:600;">Tutup</button>
+      <div class="modal-footer bg-white pt-0 pb-3 justify-content-center flex-column" style="border-top:none;gap:8px;">
+        <div class="d-flex w-100" style="gap:8px;">
+          <button type="button" class="btn btn-primary btn-sm flex-fill" onclick="downloadQrCode()" style="border-radius:6px;font-weight:600;">
+            <i class="feather icon-download mr-1"></i> Unduh
+          </button>
+          <button type="button" class="btn btn-outline-primary btn-sm flex-fill" onclick="shareBarcode()" style="border-radius:6px;font-weight:600;">
+            <i class="feather icon-share mr-1"></i> Bagikan
+          </button>
+        </div>
+        <button type="button" class="btn btn-secondary btn-sm w-100" data-dismiss="modal" style="border-radius:6px;font-weight:600;">Tutup</button>
       </div>
     </div>
   </div>
@@ -501,6 +515,33 @@ function openBankModal() {
 
 function showQrModal() {
   $('#modalQr').modal('show');
+}
+
+function downloadQrCode() {
+  var url = '<?= esc($qr_url, 'js'); ?>';
+  var a = document.createElement('a');
+  a.href = url;
+  a.target = '_blank';
+  a.download = 'barcode-referral-<?= esc($referrer['referral_code'], 'js'); ?>.png';
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  showToast('Mengunduh Barcode / QR Code...');
+}
+
+function shareBarcode() {
+  var shareUrl = '<?= esc($share_url, 'js'); ?>';
+  var shareText = 'Sewa laptop berkualitas di Istana Komputer via rekomendasi saya (Kode: <?= esc($referrer['referral_code'], 'js'); ?>):\n' + shareUrl;
+  if (navigator.share) {
+    navigator.share({
+      title: 'Rekomendasi Sewa Laptop - Istana Komputer',
+      text: shareText,
+      url: shareUrl
+    }).catch(function() {});
+  } else {
+    copyReferralLink();
+    showToast('Link rekomendasi berhasil disalin!');
+  }
 }
 
 function handleBankSubmit(e) {

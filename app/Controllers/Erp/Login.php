@@ -89,6 +89,13 @@ class Login extends BaseController {
 				]);
 			}
 
+			// Cek redirect ke referral
+			$redirect = $this->request->getPost('redirect') ?: ($this->request->getGet('redirect') ?: ($this->session->get('auth_redirect') ?: ''));
+			if ($redirect === 'referral') {
+				$this->session->remove('auth_redirect');
+				return redirect()->to(site_url('erp/referrals'));
+			}
+
 			return redirect()->to(site_url('erp/desk?module=dashboard'));
 		} else {
 			// Login gagal

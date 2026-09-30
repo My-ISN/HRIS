@@ -934,6 +934,18 @@ input, select, textarea { border-radius: 8px !important; }
       </span>
     </div>
   </div>
+  <?php else: ?>
+  <div style="max-width:1120px;margin:12px auto 0;padding:0 16px;">
+    <div style="background:#ffffff;border:1px solid #e2e8f0;border-radius:10px;padding:10px 16px;display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;box-shadow:0 1px 3px rgba(0,0,0,.04);">
+      <div style="display:flex;align-items:center;gap:10px;">
+        <span style="font-size:11px;font-weight:700;background:#1890ff;color:#fff;padding:3px 8px;border-radius:5px;letter-spacing:0.5px;text-transform:uppercase;">Program Mitra</span>
+        <span style="font-size:12.5px;color:#334155;">Dapatkan komisi tunai <strong>7%</strong> setiap kali merekomendasikan sewa laptop ke teman atau relasi kantor Anda.</span>
+      </div>
+      <a href="<?= site_url('referral'); ?>" style="font-size:12.5px;font-weight:700;color:#1890ff;text-decoration:none;display:inline-flex;align-items:center;gap:4px;">
+        Daftar / Ambil Link Referral &rarr;
+      </a>
+    </div>
+  </div>
   <?php endif; ?>
 
   <div class="page-layout">

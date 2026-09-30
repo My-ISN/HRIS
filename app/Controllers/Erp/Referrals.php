@@ -60,7 +60,7 @@ class Referrals extends BaseController
                     bank_account_number VARCHAR(50) DEFAULT NULL,
                     bank_account_holder VARCHAR(150) DEFAULT NULL,
                     commission_type VARCHAR(20) NOT NULL DEFAULT 'percentage',
-                    commission_rate DECIMAL(10,2) NOT NULL DEFAULT 5.00,
+                    commission_rate DECIMAL(10,2) NOT NULL DEFAULT 7.00,
                     points INT NOT NULL DEFAULT 0,
                     status VARCHAR(20) NOT NULL DEFAULT 'active',
                     notes TEXT DEFAULT NULL,
@@ -72,6 +72,8 @@ class Referrals extends BaseController
                 if (!in_array('user_id', $refFields)) {
                     $this->db->query("ALTER TABLE ci_referrers ADD COLUMN user_id INT NOT NULL DEFAULT 0 AFTER company_id, ADD INDEX (user_id)");
                 }
+                // Pastikan komisi default untuk mitra adalah 7%
+                $this->db->query("UPDATE ci_referrers SET commission_rate = 7.00 WHERE commission_rate < 7.00 AND commission_type = 'percentage'");
             }
 
             if (!$this->db->tableExists('ci_client_referrals')) {
@@ -132,11 +134,42 @@ class Referrals extends BaseController
         }
     }
 
+    /**
+     * Halaman Publik Program Referral 7% Komisi Fee
+     * Diakses dari website utama https://istanakomputer.com/ atau link promosi.
+     * Jika sudah login -> langsung redirect ke erp/referrals (dashboard referral mitra).
+     * Jika belum login -> tampilkan landing page 7% + tombol 1-klik "Login dengan Gmail".
+     */
+    public function public_page()
+    {
+        [$usession, $user_info] = $this->_auth();
+        if ($usession) {
+            return redirect()->to(site_url('erp/referrals'));
+        }
+
+        $this->_ensureTables();
+        $SystemModel = new SystemModel();
+        try {
+            $xin_system = $SystemModel->where('setting_id', 1)->first();
+        } catch (\Throwable $e) {
+            $xin_system = ['application_name' => 'Istana Komputer'];
+        }
+
+        $data = [
+            'title'             => 'Program Referral 7% Komisi Fee Sewa Laptop | ' . ($xin_system['application_name'] ?? 'Istana Komputer'),
+            'xin_system'        => $xin_system,
+            'google_login_url'  => site_url('erp/auth/googlelogin?redirect=referral'),
+            'regular_login_url' => site_url('erp/login?redirect=referral'),
+        ];
+
+        return view('public/referral_landing', $data);
+    }
+
     public function index()
     {
         [$usession, $user_info] = $this->_auth();
         if (!$usession) {
-            return redirect()->to(site_url('erp/login'));
+            return redirect()->to(site_url('referral'));
         }
 
         // Jika user adalah customer (klien/pelanggan), langsung tampilkan dashboard referral klien
@@ -305,7 +338,7 @@ class Referrals extends BaseController
                 'email'               => $userEmail ?: null,
                 'category'            => 'client',
                 'commission_type'     => 'percentage',
-                'commission_rate'     => 5.00,
+                'commission_rate'     => 7.00,
                 'points'              => 0,
                 'status'              => 'active',
                 'notes'               => 'Auto generated for portal user #' . $userId,
@@ -313,6 +346,9 @@ class Referrals extends BaseController
             ]);
 
             $referrer = $ReferrersModel->find($newRefId);
+        } elseif ((float)($referrer['commission_rate'] ?? 0) < 7.00) {
+            $ReferrersModel->update($referrer['id'], ['commission_rate' => 7.00]);
+            $referrer['commission_rate'] = 7.00;
         }
 
         $refId   = (int)$referrer['id'];
@@ -789,7 +825,7 @@ class Referrals extends BaseController
                 'referred_rental_id'   => 0,
                 'referred_client_name' => $newClient,
                 'deal_amount'          => $dealAmount,
-                'commission_amount'    => round($dealAmount * 0.05, 2),
+                'commission_amount'    => round($dealAmount * 0.07, 2),
                 'stage'                => 'sewa',
                 'channel'              => 'manual_code',
                 'points'               => max(1, $points),
