@@ -3519,13 +3519,30 @@
             if (!empty($kodeDiskon)) {
                 $db_disc = \Config\Database::connect();
                 $discData = $db_disc->table('ci_rental_discounts')
-                    ->where('name', $kodeDiskon)
+                    ->where('LOWER(name)', strtolower($kodeDiskon))
                     ->where('status', 'aktif')
+                    ->groupStart()
+                        ->where('expired_date IS NULL')
+                        ->orWhere('expired_date', '0000-00-00')
+                        ->orWhere('expired_date', '')
+                        ->orWhere('expired_date >=', date('Y-m-d'))
+                    ->groupEnd()
                     ->get()->getRowArray();
 
                 if ($discData) {
-                    $minSewa = (int)($discData['min_sewa'] ?? 0);
-                    if ($minSewa == 0 || $extendDays >= $minSewa) {
+                    $minSewa = (float)($discData['min_sewa'] ?? 0);
+                    $meetsMin = ($minSewa <= 0);
+                    if ($minSewa > 0) {
+                        if ($minSewa > 100) {
+                            // Min transaksi dalam Rupiah
+                            $meetsMin = ($subtotalPrice >= $minSewa);
+                        } else {
+                            // Min durasi sewa dalam Hari (atau nilai kecil)
+                            $meetsMin = ($extendDays >= $minSewa || $subtotalPrice >= $minSewa);
+                        }
+                    }
+
+                    if ($meetsMin) {
                         if ($discData['type'] === 'persen') {
                             $discountAmount = $subtotalPrice * ((float)$discData['value'] / 100);
                             $maxDisc = (float)($discData['max_diskon'] ?? 0);
@@ -3534,6 +3551,9 @@
                             }
                         } else {
                             $discountAmount = (float)$discData['value'];
+                        }
+                        if ($discountAmount > $subtotalPrice) {
+                            $discountAmount = $subtotalPrice;
                         }
                     }
                 }

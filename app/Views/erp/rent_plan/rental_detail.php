@@ -3166,16 +3166,35 @@ $user_info = $UsersModel->where('user_id', $usession['sup_user_id'])->first();
                         ?>
                         <?php
                         $db_diskon_ext = \Config\Database::connect();
-                        $active_discounts_ext = $db_diskon_ext->table('ci_rental_discounts')
+                        // Ambil semua diskon dengan status aktif
+                        $all_discounts_ext = $db_diskon_ext->table('ci_rental_discounts')
                             ->where('status', 'aktif')
-                            ->groupStart()
-                                ->where('expired_date IS NULL')
-                                ->orWhere('expired_date >=', date('Y-m-d'))
-                            ->groupEnd()
                             ->orderBy('name', 'ASC')
                             ->get()->getResultArray();
+
+                        // Pisahkan yang masih berlaku dan yang sudah expired
+                        $today_date = date('Y-m-d');
+                        $active_discounts_ext = [];
+                        foreach ($all_discounts_ext as $d) {
+                            $isExp = (!empty($d['expired_date']) && $d['expired_date'] !== '0000-00-00' && $d['expired_date'] < $today_date);
+                            $d['is_expired'] = $isExp;
+                            $active_discounts_ext[] = $d;
+                        }
                         ?>
                         <script>
+                            var activeDiscountsMap = {
+                                <?php foreach ($active_discounts_ext as $disc): ?>
+                                    "<?= addslashes(strtolower(trim($disc['name']))) ?>": {
+                                        name: "<?= addslashes($disc['name']) ?>",
+                                        type: "<?= esc($disc['type']) ?>",
+                                        value: <?= (float)$disc['value'] ?>,
+                                        min: <?= (float)$disc['min_sewa'] ?>,
+                                        max: <?= (float)$disc['max_diskon'] ?>,
+                                        isExpired: <?= $disc['is_expired'] ? 'true' : 'false' ?>,
+                                        expiredDate: "<?= esc($disc['expired_date'] ?? '') ?>"
+                                    },
+                                <?php endforeach; ?>
+                            };
                             var extendPriceRanges = <?= json_encode($priceRangesExt) ?>;
                             var extendQty = <?= (int)($rental['total_laptop'] ?? 1) ?>;
 
@@ -3244,35 +3263,71 @@ $user_info = $UsersModel->where('user_id', $usession['sup_user_id'])->first();
                                 }
 
                                 var diskonSelect = document.getElementById('extend_kode_diskon');
-                                var selectedOpt = diskonSelect ? diskonSelect.options[diskonSelect.selectedIndex] : null;
+                                var selectedVal = diskonSelect ? (diskonSelect.value || '').trim() : '';
+                                var selectedOpt = (diskonSelect && diskonSelect.selectedIndex >= 0) ? diskonSelect.options[diskonSelect.selectedIndex] : null;
 
                                 var discountAmount = 0;
                                 var discountLabel = '';
                                 var discountWarn = '';
 
-                                if (selectedOpt && selectedOpt.value !== '') {
-                                    var dType = selectedOpt.getAttribute('data-type');
-                                    var dVal = parseFloat(selectedOpt.getAttribute('data-value')) || 0;
-                                    var dMin = parseInt(selectedOpt.getAttribute('data-min')) || 0;
-                                    var dMax = parseFloat(selectedOpt.getAttribute('data-max')) || 0;
+                                if (selectedVal !== '') {
+                                    var dType = selectedOpt ? (selectedOpt.getAttribute('data-type') || '') : '';
+                                    var dVal = selectedOpt ? (parseFloat(selectedOpt.getAttribute('data-value')) || 0) : 0;
+                                    var dMin = selectedOpt ? (parseFloat(selectedOpt.getAttribute('data-min')) || 0) : 0;
+                                    var dMax = selectedOpt ? (parseFloat(selectedOpt.getAttribute('data-max')) || 0) : 0;
+                                    var isExpired = selectedOpt ? (selectedOpt.getAttribute('data-expired') === '1') : false;
 
-                                    if (dMin > 0 && days < dMin) {
-                                        discountWarn = '<div style="font-size:11.5px;color:#dc2626;margin-top:4px;font-weight:600;"><i class="feather icon-alert-circle mr-1"></i> Diskon ini membutuhkan minimal sewa ' + dMin + ' hari (Sewa Anda: ' + days + ' hari)</div>';
+                                    // Cek apakah ada di activeDiscountsMap (misal user ketik manual / select2 tag)
+                                    var mapItem = activeDiscountsMap[selectedVal.toLowerCase()];
+                                    if (mapItem) {
+                                        dType = mapItem.type;
+                                        dVal = mapItem.value;
+                                        dMin = mapItem.min;
+                                        dMax = mapItem.max;
+                                        isExpired = mapItem.isExpired;
+                                    }
+
+                                    if (isExpired) {
+                                        discountWarn = '<div style="font-size:11.5px;color:#dc2626;margin-top:4px;font-weight:600;"><i class="feather icon-alert-circle mr-1"></i> Diskon "' + (mapItem ? mapItem.name : selectedVal) + '" sudah kedaluwarsa.</div>';
+                                        discountAmount = 0;
                                     } else {
-                                        if (dType === 'persen') {
-                                            discountAmount = subtotal * (dVal / 100);
-                                            if (dMax > 0 && discountAmount > dMax) {
-                                                discountAmount = dMax;
-                                                discountLabel = dVal + '% (Maks. Rp ' + Math.round(dMax).toLocaleString('id-ID') + ')';
+                                        var meetsMin = true;
+                                        if (dMin > 0) {
+                                            if (dMin > 100) {
+                                                // Min transaksi dalam Rupiah
+                                                if (subtotal < dMin) {
+                                                    meetsMin = false;
+                                                    discountWarn = '<div style="font-size:11.5px;color:#dc2626;margin-top:4px;font-weight:600;"><i class="feather icon-alert-circle mr-1"></i> Diskon ini membutuhkan minimal transaksi Rp ' + Math.round(dMin).toLocaleString('id-ID') + ' (Subtotal saat ini: Rp ' + Math.round(subtotal).toLocaleString('id-ID') + ')</div>';
+                                                }
                                             } else {
-                                                discountLabel = dVal + '%';
+                                                // Min durasi sewa dalam Hari
+                                                if (days < dMin && subtotal < dMin) {
+                                                    meetsMin = false;
+                                                    discountWarn = '<div style="font-size:11.5px;color:#dc2626;margin-top:4px;font-weight:600;"><i class="feather icon-alert-circle mr-1"></i> Diskon ini membutuhkan minimal sewa ' + Math.round(dMin) + ' hari (Durasi perpanjangan Anda: ' + days + ' hari)</div>';
+                                                }
                                             }
-                                        } else if (dType === 'nominal') {
-                                            discountAmount = dVal;
-                                            discountLabel = 'Rp ' + Math.round(dVal).toLocaleString('id-ID');
                                         }
-                                        if (discountAmount > subtotal) {
-                                            discountAmount = subtotal;
+
+                                        if (!meetsMin) {
+                                            discountAmount = 0;
+                                        } else if (dType && dVal > 0) {
+                                            if (dType === 'persen') {
+                                                discountAmount = subtotal * (dVal / 100);
+                                                if (dMax > 0 && discountAmount > dMax) {
+                                                    discountAmount = dMax;
+                                                    discountLabel = dVal + '% (Maks. Rp ' + Math.round(dMax).toLocaleString('id-ID') + ')';
+                                                } else {
+                                                    discountLabel = dVal + '%';
+                                                }
+                                            } else if (dType === 'nominal') {
+                                                discountAmount = dVal;
+                                                discountLabel = 'Rp ' + Math.round(dVal).toLocaleString('id-ID');
+                                            }
+                                            if (discountAmount > subtotal) {
+                                                discountAmount = subtotal;
+                                            }
+                                        } else if (!mapItem && selectedVal !== '') {
+                                            discountWarn = '<div style="font-size:11.5px;color:#dc2626;margin-top:4px;font-weight:600;"><i class="feather icon-alert-circle mr-1"></i> Kode voucher "' + selectedVal + '" tidak ditemukan atau tidak aktif.</div>';
                                         }
                                     }
                                 }
@@ -3509,26 +3564,36 @@ $user_info = $UsersModel->where('user_id', $usession['sup_user_id'])->first();
                                         <!-- Kode Diskon -->
                                         <div class="col-md-12">
                                             <div class="form-group mb-1">
-                                                <label for="extend_kode_diskon">Kode Diskon / Voucher Perpanjangan</label>
-                                                <select class="form-control" name="kode_diskon" id="extend_kode_diskon" onchange="updateExtendPrice()">
+                                                <label for="extend_kode_diskon"><i class="feather icon-tag text-primary mr-1"></i> Kode Diskon / Voucher Perpanjangan</label>
+                                                <select class="form-control select2" name="kode_diskon" id="extend_kode_diskon" onchange="updateExtendPrice()">
                                                     <option value="" data-type="" data-value="0" data-min="0" data-max="0">-- Tanpa Diskon / Pilih Voucher --</option>
                                                     <?php foreach ($active_discounts_ext as $disc): ?>
                                                         <?php
                                                             $label_val = ($disc['type'] === 'persen') 
                                                                 ? number_format((float)$disc['value'], 0, ',', '.') . '%' 
                                                                 : 'Rp ' . number_format((float)$disc['value'], 0, ',', '.');
-                                                            $min_info = ($disc['min_sewa'] > 0) ? ' (Min. ' . $disc['min_sewa'] . ' Hari)' : '';
+                                                            $min_info = '';
+                                                            if ((float)$disc['min_sewa'] > 100) {
+                                                                $min_info = ' (Min. Rp ' . number_format((float)$disc['min_sewa'], 0, ',', '.') . ')';
+                                                            } elseif ((float)$disc['min_sewa'] > 0) {
+                                                                $min_info = ' (Min. ' . (int)$disc['min_sewa'] . ' Hari)';
+                                                            }
+                                                            $isExp = !empty($disc['is_expired']);
+                                                            $expInfo = $isExp ? ' [Kedaluwarsa: ' . date('d/m/Y', strtotime($disc['expired_date'])) . ']' : '';
                                                         ?>
                                                         <option value="<?= esc($disc['name']) ?>" 
                                                                 data-id="<?= $disc['discount_id'] ?>"
                                                                 data-type="<?= esc($disc['type']) ?>" 
                                                                 data-value="<?= (float)$disc['value'] ?>" 
-                                                                data-min="<?= (int)$disc['min_sewa'] ?>" 
-                                                                data-max="<?= (float)$disc['max_diskon'] ?>">
-                                                            <?= esc($disc['name']) ?> - <?= $label_val ?><?= $min_info ?>
+                                                                data-min="<?= (float)$disc['min_sewa'] ?>" 
+                                                                data-max="<?= (float)$disc['max_diskon'] ?>"
+                                                                data-expired="<?= $isExp ? '1' : '0' ?>"
+                                                                <?= $isExp ? 'disabled class="text-muted"' : '' ?>>
+                                                            <?= esc($disc['name']) ?> - <?= $label_val ?><?= $min_info ?><?= $expInfo ?>
                                                         </option>
                                                     <?php endforeach; ?>
                                                 </select>
+                                                <small class="text-muted" style="font-size: 11px;">Pilih voucher yang tersedia atau ketik kode voucher manual jika ada.</small>
                                             </div>
                                         </div>
 
@@ -3858,6 +3923,28 @@ $user_info = $UsersModel->where('user_id', $usession['sup_user_id'])->first();
 
                             // Setup for Extend Form
                             setupJaminanValidation('tipe_penyewa_extend', '#extend_rental_form .jaminan-select', 'extend_rental_form', true);
+
+                            // Setup Select2 for Extend Kode Diskon (searchable + manual typing)
+                            if ($.fn.select2) {
+                                $('#extend_kode_diskon').select2({
+                                    placeholder: '-- Tanpa Diskon / Pilih Voucher --',
+                                    allowClear: true,
+                                    width: '100%',
+                                    tags: true,
+                                    dropdownParent: $('#extend_rental_form'),
+                                    createTag: function (params) {
+                                        var term = $.trim(params.term);
+                                        if (term === '') return null;
+                                        return {
+                                            id: term,
+                                            text: term + ' (Ketik Manual)',
+                                            newTag: true
+                                        };
+                                    }
+                                }).on('change', function() {
+                                    updateExtendPrice();
+                                });
+                            }
                         });
                     </script>
 

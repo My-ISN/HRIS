@@ -1341,7 +1341,7 @@ class RentPlanController extends BaseMobileController
             $extend_days = (int)$this->request->getPost('lama_sewa');
             $jaminan_ids = json_decode($this->request->getPost('jaminan_ids') ?? '[]', true);
             $notes = $this->request->getPost('notes');
-            // $discount_code = $this->request->getPost('discount_code'); // Placeholder for future logic
+            $discount_code = trim($this->request->getPost('kode_diskon') ?? $this->request->getPost('discount_code') ?? '');
 
             if (!$original_id || $extend_days <= 0) {
                 return $this->respond(['status' => false, 'message' => 'Invalid parameters'], 400);
@@ -1384,7 +1384,50 @@ class RentPlanController extends BaseMobileController
             }
 
             $qty = (int)($original['total_laptop'] ?? 1);
-            $totalPrice = $hargaPerHari * $extend_days * $qty;
+            $subtotalPrice = $hargaPerHari * $extend_days * $qty;
+            $discountAmount = 0;
+
+            if (!empty($discount_code)) {
+                $discData = $db->table('ci_rental_discounts')
+                    ->where('LOWER(name)', strtolower($discount_code))
+                    ->where('status', 'aktif')
+                    ->groupStart()
+                        ->where('expired_date IS NULL')
+                        ->orWhere('expired_date', '0000-00-00')
+                        ->orWhere('expired_date', '')
+                        ->orWhere('expired_date >=', date('Y-m-d'))
+                    ->groupEnd()
+                    ->get()->getRowArray();
+
+                if ($discData) {
+                    $minSewa = (float)($discData['min_sewa'] ?? 0);
+                    $meetsMin = ($minSewa <= 0);
+                    if ($minSewa > 0) {
+                        if ($minSewa > 100) {
+                            $meetsMin = ($subtotalPrice >= $minSewa);
+                        } else {
+                            $meetsMin = ($extend_days >= $minSewa || $subtotalPrice >= $minSewa);
+                        }
+                    }
+
+                    if ($meetsMin) {
+                        if ($discData['type'] === 'persen') {
+                            $discountAmount = $subtotalPrice * ((float)$discData['value'] / 100);
+                            $maxDisc = (float)($discData['max_diskon'] ?? 0);
+                            if ($maxDisc > 0 && $discountAmount > $maxDisc) {
+                                $discountAmount = $maxDisc;
+                            }
+                        } else {
+                            $discountAmount = (float)$discData['value'];
+                        }
+                        if ($discountAmount > $subtotalPrice) {
+                            $discountAmount = $subtotalPrice;
+                        }
+                    }
+                }
+            }
+
+            $totalPrice = max(0, $subtotalPrice - $discountAmount);
 
             // 5. Prepare New Rental Data (Copy from Original)
             $newRentalData = $original;
@@ -1446,7 +1489,9 @@ class RentPlanController extends BaseMobileController
                 'invoice_date' => $invoiceDate,
                 'invoice_due_date' => $invoiceDueDate,
                 'grand_total' => $totalPrice,
-                'sub_total_amount' => $totalPrice,
+                'sub_total_amount' => $subtotalPrice,
+                'discount_amount' => $discountAmount,
+                'discount_name' => $discount_code,
                 'status' => 0, // Unpaid
                 'created_at' => date('Y-m-d H:i:s'),
             ]);
