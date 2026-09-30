@@ -1602,6 +1602,11 @@ $statCardCol = ($_canIncome && $_canLaptop) ? 'col-xl-3 col-md-6' : 'col-xl-6 co
             </label>
             <input type="hidden" id="csrf_wa_bot" name="<?= csrf_token() ?>" value="<?= csrf_hash() ?>" />
           </div>
+
+          <button type="button" class="btn btn-sm waves-effect m-0" id="btn-open-google-contacts" onclick="openGoogleContactsModal()" style="border-radius: 20px; font-weight: 600; font-size: 11px; display: inline-flex; align-items: center; gap: 6px; padding: 5px 12px; border: 1px solid #cbd5e1; background: #fff; color: #0369a1; box-shadow: 0 1px 3px rgba(0,0,0,0.05);" title="Kelola Google Kontak & Sinkronisasi WhatsApp Bisnis">
+            <i class="fab fa-google text-primary"></i> Kontak Bisnis
+            <span class="badge badge-warning ml-1" id="badge-pending-contacts" style="display:none; font-size:10px; border-radius: 10px;">0</span>
+          </button>
         <?php endif; ?>
 
         <span class="m-r-15"><?= lang('Projects.xin_view_mode'); ?>:</span> 
@@ -4954,6 +4959,116 @@ function sendSingleDebtReminder(installmentId, clientName) {
   </div>
 </div>
 
+<!-- Modal Integrasi Google Contacts (Akun Bisnis / WhatsApp Bisnis) -->
+<div class="modal fade" id="googleContactsModal" tabindex="-1" role="dialog" aria-labelledby="googleContactsModalLabel" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered" role="document" style="max-width: 520px;">
+    <div class="modal-content" style="border-radius: 14px; border: none; box-shadow: 0 12px 36px rgba(15,23,42,0.18); overflow: hidden;">
+      <div class="modal-header" style="background: linear-gradient(135deg, #1e293b 0%, #0f172a 100%); color: #fff; border-bottom: none; padding: 18px 22px;">
+        <div class="d-flex align-items-center">
+          <div style="width: 38px; height: 38px; border-radius: 10px; background: rgba(255,255,255,0.12); display: flex; align-items: center; justify-content: center; margin-right: 12px;">
+            <i class="fab fa-google" style="color: #60a5fa; font-size: 19px;"></i>
+          </div>
+          <div>
+            <h5 class="modal-title font-weight-bold" id="googleContactsModalLabel" style="font-size: 15px; margin: 0; color: #fff;">
+              Google Contacts Bisnis
+            </h5>
+            <small style="color: #94a3b8; font-size: 11px;">Sinkronisasi Otomatis Kontak ke WhatsApp Bisnis HP</small>
+          </div>
+        </div>
+        <button type="button" class="close text-white" data-dismiss="modal" style="opacity: 0.8; outline: none;">
+          <span>&times;</span>
+        </button>
+      </div>
+      <div class="modal-body p-4" style="background: #f8fafc;">
+        <!-- Loading State -->
+        <div id="gc-loading" class="text-center py-4">
+          <i class="fas fa-spinner fa-spin fa-2x text-primary mb-2"></i>
+          <p class="text-muted mb-0" style="font-size: 12.5px;">Memuat status koneksi Google Contacts...</p>
+        </div>
+
+        <div id="gc-content" style="display: none;">
+          <!-- Account Connected Card -->
+          <div id="gc-connected-card" class="p-3 mb-3 bg-white" style="border-radius: 10px; border: 1px solid #e2e8f0; display: none;">
+            <div class="d-flex align-items-center justify-content-between mb-2">
+              <div class="d-flex align-items-center">
+                <img id="gc-user-picture" src="<?= base_url('public/assets/images/user/avatar-2.jpg') ?>" alt="Google" style="width: 42px; height: 42px; border-radius: 50%; margin-right: 12px; object-fit: cover; border: 2px solid #3b82f6;">
+                <div>
+                  <div class="font-weight-bold text-dark" id="gc-user-name" style="font-size: 13px;">-</div>
+                  <div class="text-muted" id="gc-user-email" style="font-size: 11.5px;">-</div>
+                </div>
+              </div>
+              <span class="badge badge-success px-2 py-1" style="font-size: 10.5px; border-radius: 20px;">
+                <i class="fas fa-check-circle mr-1"></i> Terhubung
+              </span>
+            </div>
+            <div class="d-flex align-items-center justify-content-between pt-2 border-top" style="border-color: #f1f5f9 !important;">
+              <small class="text-success font-weight-bold" style="font-size: 11px;">
+                <i class="fas fa-bolt mr-1"></i> Auto-save penyewa baru aktif
+              </small>
+              <button type="button" class="btn btn-xs btn-outline-danger" onclick="disconnectGoogleAccount()" style="font-size: 10.5px; border-radius: 6px; padding: 3px 8px;">
+                Putuskan
+              </button>
+            </div>
+          </div>
+
+          <!-- Account Disconnected Card -->
+          <div id="gc-disconnected-card" class="p-4 mb-3 text-center bg-white" style="border-radius: 10px; border: 1px dashed #cbd5e1; display: none;">
+            <div style="width: 48px; height: 48px; border-radius: 50%; background: #fef2f2; color: #ef4444; display: inline-flex; align-items: center; justify-content: center; margin-bottom: 12px;">
+              <i class="fas fa-unlink fa-lg"></i>
+            </div>
+            <h6 class="font-weight-bold text-dark mb-1" style="font-size: 13.5px;">Akun Bisnis Belum Terhubung</h6>
+            <p class="text-muted mb-3" style="font-size: 11.5px; line-height: 1.5;">
+              Hubungkan akun Google Bisnis Istana Komputer agar setiap pelanggan yang sewa nomor WA-nya otomatis tersimpan ke Google Contacts / WhatsApp Bisnis handphone CS/Admin.
+            </p>
+            <a href="<?= site_url('erp/google-contacts/connect') ?>" class="btn btn-primary btn-sm px-3" style="border-radius: 8px; font-weight: 600; font-size: 12px;">
+              <i class="fab fa-google mr-1"></i> Hubungkan Akun Google Bisnis
+            </a>
+          </div>
+
+          <!-- Stats Strip -->
+          <div class="row mb-3" style="margin-left:-6px; margin-right:-6px;">
+            <div class="col-4 px-1">
+              <div class="p-2 text-center bg-white" style="border-radius: 8px; border: 1px solid #e2e8f0;">
+                <div class="text-muted" style="font-size: 10px; font-weight: 600; text-transform: uppercase;">Total Rental</div>
+                <div class="font-weight-bold text-dark mt-1" id="gc-stat-total" style="font-size: 16px;">0</div>
+              </div>
+            </div>
+            <div class="col-4 px-1">
+              <div class="p-2 text-center bg-white" style="border-radius: 8px; border: 1px solid #e2e8f0;">
+                <div class="text-muted" style="font-size: 10px; font-weight: 600; text-transform: uppercase;">Tersimpan</div>
+                <div class="font-weight-bold text-success mt-1" id="gc-stat-saved" style="font-size: 16px;">0</div>
+              </div>
+            </div>
+            <div class="col-4 px-1">
+              <div class="p-2 text-center bg-white" style="border-radius: 8px; border: 1px solid #e2e8f0;">
+                <div class="text-muted" style="font-size: 10px; font-weight: 600; text-transform: uppercase;">Belum Simpan</div>
+                <div class="font-weight-bold text-warning mt-1" id="gc-stat-pending" style="font-size: 16px;">0</div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Batch Sync Box -->
+          <div class="bg-white p-3" style="border-radius: 10px; border: 1px solid #e2e8f0;">
+            <div class="d-flex align-items-center justify-content-between mb-2">
+              <div>
+                <strong style="font-size: 12.5px; color: #1e293b;">Sinkronisasi Massal</strong>
+                <p class="text-muted mb-0" style="font-size: 11px;">Simpan seluruh kontak sewa yang belum tercatat ke Google Contacts.</p>
+              </div>
+            </div>
+            <button type="button" class="btn btn-sm btn-block btn-info font-weight-bold" id="btn-sync-all-contacts" onclick="syncAllContacts()" style="border-radius: 8px; font-size: 12px; padding: 7px 12px;">
+              <i class="fas fa-sync-alt mr-1"></i> Sinkronkan Sekarang (<span id="gc-sync-pending-count">0</span> Kontak)
+            </button>
+            <div id="gc-sync-result" class="mt-2 p-2" style="font-size: 11px; border-radius: 6px; display: none;"></div>
+          </div>
+        </div>
+      </div>
+      <div class="modal-footer py-2 px-4 bg-white" style="border-top: 1px solid #e2e8f0;">
+        <button type="button" class="btn btn-light btn-sm" data-dismiss="modal" style="border-radius: 6px; font-size: 12px;">Tutup</button>
+      </div>
+    </div>
+  </div>
+</div>
+
 <script>
 function depositFormatRupiah(num) {
   num = parseInt(num, 10);
@@ -5021,4 +5136,107 @@ function resetDepositOverride() {
     }
   }, 'json').fail(function(){ toastr.error('Gagal terhubung ke server.'); });
 }
+
+function openGoogleContactsModal() {
+  $('#googleContactsModal').modal('show');
+  loadGoogleContactsStatus();
+}
+
+function loadGoogleContactsStatus() {
+  $('#gc-loading').show();
+  $('#gc-content').hide();
+
+  $.get('<?= site_url('erp/google-contacts/status') ?>', function(res) {
+    $('#gc-loading').hide();
+    $('#gc-content').show();
+
+    if (res.status) {
+      if (res.is_connected) {
+        $('#gc-connected-card').show();
+        $('#gc-disconnected-card').hide();
+        $('#gc-user-name').text(res.google_name || 'Google Business Account');
+        $('#gc-user-email').text(res.google_email || '');
+        if (res.google_picture) {
+          $('#gc-user-picture').attr('src', res.google_picture);
+        }
+      } else {
+        $('#gc-connected-card').hide();
+        $('#gc-disconnected-card').show();
+      }
+
+      if (res.stats) {
+        $('#gc-stat-total').text(res.stats.total || 0);
+        $('#gc-stat-saved').text(res.stats.saved || 0);
+        $('#gc-stat-pending').text(res.stats.pending || 0);
+        $('#gc-sync-pending-count').text(res.stats.pending || 0);
+
+        if (res.stats.pending > 0) {
+          $('#badge-pending-contacts').text(res.stats.pending).show();
+        } else {
+          $('#badge-pending-contacts').hide();
+        }
+      }
+    }
+  }, 'json').fail(function() {
+    $('#gc-loading').hide();
+    toastr.error('Gagal memuat status Google Contacts.');
+  });
+}
+
+function disconnectGoogleAccount() {
+  if (!confirm('Putuskan sambungan akun Google Bisnis? Auto-save kontak ke WhatsApp Bisnis akan dihentikan.')) {
+    return;
+  }
+  var csrfName = '<?= csrf_token() ?>';
+  var csrfHash = $('input[name="' + csrfName + '"]').val() || '<?= csrf_hash() ?>';
+  var postData = {};
+  postData[csrfName] = csrfHash;
+
+  $.post('<?= site_url('erp/google-contacts/disconnect') ?>', postData, function(res) {
+    if (res.status) {
+      toastr.success(res.message || 'Akun Google Bisnis berhasil diputuskan.');
+      loadGoogleContactsStatus();
+    } else {
+      toastr.error(res.message || 'Gagal memutuskan sambungan.');
+    }
+  }, 'json').fail(function() {
+    toastr.error('Gagal menghubungi server.');
+  });
+}
+
+function syncAllContacts() {
+  var btn = $('#btn-sync-all-contacts');
+  var origHtml = btn.html();
+  btn.prop('disabled', true).html('<i class="fas fa-spinner fa-spin mr-1"></i> Menyinkronkan...');
+  $('#gc-sync-result').hide().removeClass('alert-success alert-danger');
+
+  var csrfName = '<?= csrf_token() ?>';
+  var csrfHash = $('input[name="' + csrfName + '"]').val() || '<?= csrf_hash() ?>';
+  var postData = { limit: 50 };
+  postData[csrfName] = csrfHash;
+
+  $.post('<?= site_url('erp/google-contacts/sync-all') ?>', postData, function(res) {
+    btn.prop('disabled', false).html(origHtml);
+    if (res.status) {
+      toastr.success(res.message || 'Sinkronisasi selesai.');
+      $('#gc-sync-result').addClass('alert alert-success').html('<strong>Sukses:</strong> ' + (res.message || '')).show();
+      loadGoogleContactsStatus();
+    } else {
+      toastr.error(res.message || 'Gagal melakukan sinkronisasi.');
+      $('#gc-sync-result').addClass('alert alert-danger').html('<strong>Gagal:</strong> ' + (res.message || '')).show();
+    }
+  }, 'json').fail(function() {
+    btn.prop('disabled', false).html(origHtml);
+    toastr.error('Koneksi terputus saat sinkronisasi.');
+  });
+}
+
+// Cek status pending kontak saat halaman dimuat
+$(document).ready(function() {
+  $.get('<?= site_url('erp/google-contacts/status') ?>', function(res) {
+    if (res && res.stats && res.stats.pending > 0) {
+      $('#badge-pending-contacts').text(res.stats.pending).show();
+    }
+  }, 'json');
+});
 </script>

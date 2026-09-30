@@ -1015,8 +1015,15 @@ $routes->post('erp/rentals/updatePaymentStatus', 'RentalController::updatePaymen
 $routes->post('erp/rentals/update_status/(:num)', 'RentalController::update_status/$1', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
 $routes->post('erp/rentals/update_documents/(:num)', 'RentalController::update_documents/$1', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
 $routes->get('erp/rentals/getPriceByDuration', 'RentalController::getPriceByDuration', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
-$routes->post('erp/rentals/save_monthly_targets', 'RentalController::save_monthly_targets', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
 $routes->get('erp/rentals/calendar', 'Erp\RentalController::calendar');
+
+// Google Contacts Sync (Akun Bisnis / WhatsApp Bisnis)
+$routes->get('erp/google-contacts/status',               'GoogleContacts::status',                 ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->get('erp/google-contacts/connect',              'GoogleContacts::connect',                ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->get('erp/google-contacts/callback',             'GoogleContacts::callback',               ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->post('erp/google-contacts/disconnect',          'GoogleContacts::disconnect',             ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->post('erp/google-contacts/save-contact/(:num)', 'GoogleContacts::save_contact/$1',       ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->post('erp/google-contacts/sync-all',            'GoogleContacts::sync_all',               ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
 // Graph Menu Route
 $routes->get('erp/inventory/source_graph', 'Laptop::source_graph', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
 $routes->get('erp/inventory/customer_sources', 'Laptop::customer_sources', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);

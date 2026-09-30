@@ -849,6 +849,14 @@ class RentalPublic extends BaseController
                 log_message('error', '[GDrive Public] Error: ' . $gdriveErr->getMessage());
             }
 
+            // --- AUTO-SAVE KONTAK KE AKUN GOOGLE BISNIS (WHATSAPP BISNIS) ---
+            try {
+                $contactsService = new \App\Libraries\GoogleContactsService();
+                $contactsService->saveRentalContact((int)$rentalId, 2);
+            } catch (\Throwable $contactErr) {
+                log_message('error', '[RentalPublic Contacts Auto-Save Error] ' . $contactErr->getMessage());
+            }
+
             ob_clean(); return $this->response->setJSON([
                 'success'      => true,
                 'order_number' => $order_number,

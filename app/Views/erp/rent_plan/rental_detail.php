@@ -1323,6 +1323,23 @@ $user_info = $UsersModel->where('user_id', $usession['sup_user_id'])->first();
                                             </span>
                                         </div>
                                         <div class="ov-row">
+                                            <span class="ov-label">Google Kontak</span>
+                                            <span class="ov-value" id="google-contact-status-wrap">
+                                                <?php if (!empty($rental['google_contact_saved'])): ?>
+                                                    <span class="badge badge-light-success font-weight-bold" style="border-radius:6px; font-size:11px; padding:3px 8px;" title="Tersimpan pada <?= esc($rental['google_contact_saved_at'] ?? '') ?>">
+                                                        <i class="fas fa-check-circle mr-1"></i>Tersimpan di Akun Bisnis
+                                                    </span>
+                                                    <button type="button" class="btn btn-xs btn-outline-secondary ml-1" onclick="saveToGoogleContacts(<?= $rental['rental_id'] ?>)" title="Sinkronkan Ulang Kontak ke Google" style="border-radius:6px; padding:2px 6px;">
+                                                        <i class="fas fa-sync-alt"></i>
+                                                    </button>
+                                                <?php else: ?>
+                                                    <button type="button" class="btn btn-xs btn-primary waves-effect" id="btn-save-contact" onclick="saveToGoogleContacts(<?= $rental['rental_id'] ?>)" style="border-radius:6px; font-size:11px; font-weight:600; padding:2px 8px;">
+                                                        <i class="fab fa-google mr-1"></i>Simpan ke Akun Bisnis
+                                                    </button>
+                                                <?php endif; ?>
+                                            </span>
+                                        </div>
+                                        <div class="ov-row">
                                             <span class="ov-label">Kontak Darurat</span>
                                             <span class="ov-value"><?= esc($rental['emergency_contact_number'] ?? '-') ?></span>
                                         </div>
@@ -4658,5 +4675,51 @@ $user_info = $UsersModel->where('user_id', $usession['sup_user_id'])->first();
                 }
             })
             .catch(() => toastr.error('Gagal, coba lagi.'));
+        }
+
+        function saveToGoogleContacts(rentalId) {
+            const btn = document.getElementById('btn-save-contact');
+            const origHtml = btn ? btn.innerHTML : '';
+            if (btn) {
+                btn.disabled = true;
+                btn.innerHTML = '<i class="fas fa-spinner fa-spin mr-1"></i>Menyimpan...';
+            }
+
+            fetch('<?= site_url("erp/google-contacts/save-contact") ?>/' + rentalId, {
+                method: 'POST',
+                headers: {
+                    'X-Requested-With': 'XMLHttpRequest'
+                }
+            })
+            .then(r => r.json())
+            .then(res => {
+                if (res.status) {
+                    toastr.success(res.message || 'Kontak berhasil disimpan ke Google Bisnis!');
+                    const wrap = document.getElementById('google-contact-status-wrap');
+                    if (wrap) {
+                        wrap.innerHTML = `
+                            <span class="badge badge-light-success font-weight-bold" style="border-radius:6px; font-size:11px; padding:3px 8px;" title="Tersimpan barusan">
+                                <i class="fas fa-check-circle mr-1"></i>Tersimpan di Akun Bisnis
+                            </span>
+                            <button type="button" class="btn btn-xs btn-outline-secondary ml-1" onclick="saveToGoogleContacts(${rentalId})" title="Sinkronkan Ulang Kontak ke Google" style="border-radius:6px; padding:2px 6px;">
+                                <i class="fas fa-sync-alt"></i>
+                            </button>
+                        `;
+                    }
+                } else {
+                    toastr.error(res.message || 'Gagal menyimpan kontak ke Google Bisnis');
+                    if (btn) {
+                        btn.disabled = false;
+                        btn.innerHTML = origHtml;
+                    }
+                }
+            })
+            .catch(err => {
+                toastr.error('Terjadi kesalahan jaringan atau server');
+                if (btn) {
+                    btn.disabled = false;
+                    btn.innerHTML = origHtml;
+                }
+            });
         }
     </script>

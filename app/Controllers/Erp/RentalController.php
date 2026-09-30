@@ -2909,6 +2909,14 @@
                 log_message('error', '[GDrive] folderId null untuk folderName=' . (string)$folderName . ' rental_id=' . (string)$rentalId);
             }
 
+            // --- AUTO-SAVE KONTAK KE AKUN GOOGLE BISNIS (WHATSAPP BISNIS) ---
+            try {
+                $contactsService = new \App\Libraries\GoogleContactsService();
+                $contactsService->saveRentalContact((int)$rentalId, (int)$companyId);
+            } catch (\Throwable $contactErr) {
+                log_message('error', '[Google Contacts Auto-Save Error] ' . $contactErr->getMessage());
+            }
+
             return redirect()->to(site_url('erp/rentals-list'))->with('success', 'Data sewa berhasil disimpan.');
         }
 
@@ -3050,6 +3058,14 @@
 
                 $nama_penyewa = ($currentRental['jenis_sewa'] === 'pribadi') ? ($currentRental['nama_pribadi'] ?? 'Unknown') : ($currentRental['nama_perusahaan'] ?? 'Unknown');
                 log_user_action('Update Status Sewa', 'ci_rentals', $id, 'Memperbarui status/pembayaran sewa untuk: ' . $nama_penyewa);
+
+                // Auto-save kontak ke Akun Google Bisnis jika disetujui / aktif / belum tersimpan
+                try {
+                    $contactsService = new \App\Libraries\GoogleContactsService();
+                    $contactsService->saveRentalContact((int)$id);
+                } catch (\Throwable $contactErr) {
+                    log_message('error', '[Google Contacts update_status Error] ' . $contactErr->getMessage());
+                }
             }
 
             // Sync laptop unit status
