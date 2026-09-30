@@ -1590,7 +1590,7 @@ $statCardCol = ($_canIncome && $_canLaptop) ? 'col-xl-3 col-md-6' : 'col-xl-6 co
         </li>
       </ul>
       <div class="nav-item nav-grid f-view" style="display: inline-flex; align-items: center; gap: 12px; float: right;"> 
-        <?php if ($_isComp): ?>
+        <?php if (!$_isCli): ?>
           <div class="wa-bot-toggle-container d-inline-flex align-items-center" style="gap: 8px; background: rgba(255, 255, 255, 0.85); padding: 5px 12px; border-radius: 20px; border: 1px solid #e2e8f0; box-shadow: 0 1px 3px rgba(0,0,0,0.05);">
             <span class="wa-bot-label" style="font-size: 11px; font-weight: 600; color: #475569; display: flex; align-items: center; gap: 6px; user-select: none;">
               <span class="wa-bot-status-dot <?= $bot_active ? 'active' : 'inactive' ?>" style="width: 7px; height: 7px; border-radius: 50%; display: inline-block; transition: all 0.3s ease;"></span>
@@ -1603,8 +1603,8 @@ $statCardCol = ($_canIncome && $_canLaptop) ? 'col-xl-3 col-md-6' : 'col-xl-6 co
             <input type="hidden" id="csrf_wa_bot" name="<?= csrf_token() ?>" value="<?= csrf_hash() ?>" />
           </div>
 
-          <button type="button" class="btn btn-sm waves-effect m-0" id="btn-open-google-contacts" onclick="openGoogleContactsModal()" style="border-radius: 20px; font-weight: 600; font-size: 11px; display: inline-flex; align-items: center; gap: 6px; padding: 5px 12px; border: 1px solid #cbd5e1; background: #fff; color: #0369a1; box-shadow: 0 1px 3px rgba(0,0,0,0.05);" title="Kelola Google Kontak & Sinkronisasi WhatsApp Bisnis">
-            <i class="fab fa-google text-primary"></i> Kontak Bisnis
+          <button type="button" class="btn btn-sm btn-outline-primary waves-effect m-0" id="btn-open-google-contacts" onclick="openGoogleContactsModal()" style="border-radius: 20px; font-weight: 600; font-size: 11px; display: inline-flex; align-items: center; gap: 6px; padding: 5px 14px; border: 1.5px solid #0284c7; background: #f0f9ff; color: #0284c7; box-shadow: 0 1px 3px rgba(0,0,0,0.05);" title="Kelola Google Kontak & Sinkronisasi WhatsApp Bisnis">
+            <i class="fab fa-google" style="color: #ea4335;"></i> Kontak Bisnis
             <span class="badge badge-warning ml-1" id="badge-pending-contacts" style="display:none; font-size:10px; border-radius: 10px;">0</span>
           </button>
         <?php endif; ?>
@@ -5233,6 +5233,9 @@ function syncAllContacts() {
 
 // Cek status pending kontak saat halaman dimuat
 $(document).ready(function() {
+  if (window.location.search.indexOf('open_contacts=1') !== -1) {
+    openGoogleContactsModal();
+  }
   $.get('<?= site_url('erp/google-contacts/status') ?>', function(res) {
     if (res && res.stats && res.stats.pending > 0) {
       $('#badge-pending-contacts').text(res.stats.pending).show();
