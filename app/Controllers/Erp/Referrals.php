@@ -239,7 +239,8 @@ class Referrals extends BaseController
             'public_rental_url'   => $publicRentalUrl,
         ];
 
-        return view('erp/referrals/index', $data);
+        $data['subview'] = view('erp/referrals/index', $data);
+        return view('erp/layout/layout_main', $data);
     }
 
     /**
@@ -385,7 +386,8 @@ class Referrals extends BaseController
             'transactions'        => $transactions,
         ];
 
-        return view('erp/referrals/client_dashboard', $data);
+        $data['subview'] = view('erp/referrals/client_dashboard', $data);
+        return view('erp/layout/layout_main', $data);
     }
 
     /**
