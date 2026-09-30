@@ -868,6 +868,53 @@ $p = $role_class_prefix ?? 'role-checkbox';
 								},
 							]
 						},
+						// Sub-menu 5: Pembayaran Otomatis Flip
+						{
+							id: "fin_sub_autopay",
+							class: "<?= $p ?> custom-control-input input-light-primary",
+							text: "Pembayaran Otomatis (Flip API)",
+							value: "autopay1_cat", check: "<?= get_role_check("autopay1_cat", $role_resources_ids) ?>",
+							items: [
+								{
+									id: "",
+									class: "<?= $p ?> custom-control-input input-light-primary",
+									text: "Pembayaran Otomatis",
+									value: "autopay1_cat", check: "<?= get_role_check("autopay1_cat", $role_resources_ids) ?>",
+									items: [
+										{
+											id: "",
+											class: "<?= $p ?> custom-control-input input-light-primary",
+											text: "<?= lang('Main.xin_role_enable'); ?>",
+											value: "autopay1", check: "<?= get_role_check("autopay1", $role_resources_ids) ?>",
+										},
+										{
+											id: "",
+											class: "<?= $p ?> custom-control-input input-light-primary",
+											text: "<?= lang('Main.xin_add'); ?>",
+											value: "autopay2", check: "<?= get_role_check("autopay2", $role_resources_ids) ?>",
+										},
+										{
+											id: "",
+											class: "<?= $p ?> custom-control-input input-light-primary",
+											text: "<?= lang('Main.xin_edit'); ?>",
+											value: "autopay3", check: "<?= get_role_check("autopay3", $role_resources_ids) ?>",
+										},
+										{
+											id: "",
+											class: "<?= $p ?> custom-control-input input-light-primary",
+											text: "<?= lang('Main.xin_delete'); ?>",
+											value: "autopay4", check: "<?= get_role_check("autopay4", $role_resources_ids) ?>",
+										},
+										{
+											id: "",
+											class: "<?= $p ?> custom-control-input input-light-primary",
+											text: "Eksekusi Transfer (Bayar Sekarang)",
+											value: "autopay5", check: "<?= get_role_check("autopay5", $role_resources_ids) ?>",
+										},
+									]
+								},
+							]
+						},
 					]
 				},
 

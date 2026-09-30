@@ -662,8 +662,8 @@ if ($is_company) {
   <?php } ?>
 
   <!-- 14. Report & Accounting -->
-  <?php if ($is_company || $has_access('profit_loss1') || $has_access('balance_sheet1') || $has_access('cash_flow1') || $has_access('accounts1') || $has_access('deposit1') || $has_access('expense1')) { ?>
-    <li class="pc-item pc-hasmenu <?php if (isset($path_url) && in_array($path_url, ['profit_loss', 'balance_sheet', 'cash_flow', 'accounts', 'worklog_report', 'payroll_report', 'attendance_report'])) echo 'pc-trigger active'; ?>">
+  <?php if ($is_company || $has_access('profit_loss1') || $has_access('balance_sheet1') || $has_access('cash_flow1') || $has_access('accounts1') || $has_access('deposit1') || $has_access('expense1') || $has_access('autopay1') || $has_access('autopay1_cat')) { ?>
+    <li class="pc-item pc-hasmenu <?php if (isset($path_url) && in_array($path_url, ['profit_loss', 'balance_sheet', 'cash_flow', 'accounts', 'worklog_report', 'payroll_report', 'attendance_report', 'auto_payments'])) echo 'pc-trigger active'; ?>">
       <a href="#" class="pc-link sidenav-toggle">
         <span class="pc-micon"><i data-feather="pie-chart" style="color:#6366f1;"></i></span>
         <span class="pc-mtext">Report & Accounting</span>
@@ -701,6 +701,8 @@ if ($is_company) {
               <span class="pc-mtext"><?= lang('Dashboard.xin_hr_finance'); ?></span>
             </a>
           </li>
+        <?php } ?>
+        <?php if ($is_company || $has_access('autopay1') || $has_access('autopay1_cat') || $has_access('accounts1')) { ?>
           <li class="pc-item <?php if (isset($path_url) && $path_url === 'auto_payments') echo 'active'; ?>">
             <a class="pc-link" href="<?= site_url('erp/auto-payments'); ?>">
               <span class="pc-micon"><i data-feather="repeat" style="color:#10b981;"></i></span>

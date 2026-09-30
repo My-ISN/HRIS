@@ -81,12 +81,16 @@ use CodeIgniter\I18n\Time;
                 </p>
             </div>
             <div class="d-flex align-items-center gap-2">
+                <?php if (!empty($can_execute)): ?>
                 <button type="button" class="btn btn-outline-primary btn-sm" onclick="triggerProcessToday()" style="border-radius: 8px; font-weight: 600;">
                     <i class="feather icon-play mr-1"></i> Proses Jadwal Hari Ini (Tgl <?= (int)date('j') ?>)
                 </button>
+                <?php endif; ?>
+                <?php if (!empty($can_add)): ?>
                 <button type="button" class="btn btn-primary btn-sm" onclick="openAddModal()" style="border-radius: 8px; font-weight: 600;">
                     <i class="feather icon-plus mr-1"></i> Tambah Jadwal Baru
                 </button>
+                <?php endif; ?>
             </div>
         </div>
     </div>
@@ -245,23 +249,32 @@ use CodeIgniter\I18n\Time;
                                         </td>
                                         <td>
                                             <div class="custom-control custom-switch">
-                                                <input type="checkbox" class="custom-control-input" id="switch-<?= $p['id'] ?>" <?= (int)$p['is_active'] === 1 ? 'checked' : '' ?> onchange="toggleStatus(<?= $p['id'] ?>)">
-                                                <label class="custom-control-label font-weight-bold" for="switch-<?= $p['id'] ?>" style="font-size: 11.5px; cursor: pointer;">
+                                                <input type="checkbox" class="custom-control-input" id="switch-<?= $p['id'] ?>" <?= (int)$p['is_active'] === 1 ? 'checked' : '' ?> <?= empty($can_edit) ? 'disabled' : '' ?> onchange="toggleStatus(<?= $p['id'] ?>)">
+                                                <label class="custom-control-label font-weight-bold" for="switch-<?= $p['id'] ?>" style="font-size: 11.5px; cursor: <?= empty($can_edit) ? 'not-allowed' : 'pointer' ?>;">
                                                     <?= (int)$p['is_active'] === 1 ? 'Aktif' : 'Nonaktif' ?>
                                                 </label>
                                             </div>
                                         </td>
                                         <td style="text-align: center;">
                                             <div class="btn-group btn-group-sm">
+                                                <?php if (!empty($can_execute)): ?>
                                                 <button type="button" class="btn btn-outline-success" onclick="openExecuteModal(<?= htmlspecialchars(json_encode($p), ENT_QUOTES, 'UTF-8') ?>)" title="Bayar Sekarang via Flip">
                                                     <i class="feather icon-send"></i>
                                                 </button>
+                                                <?php endif; ?>
+                                                <?php if (!empty($can_edit)): ?>
                                                 <button type="button" class="btn btn-outline-secondary" onclick="openEditModal(<?= htmlspecialchars(json_encode($p), ENT_QUOTES, 'UTF-8') ?>)" title="Edit Jadwal">
                                                     <i class="feather icon-edit"></i>
                                                 </button>
+                                                <?php endif; ?>
+                                                <?php if (!empty($can_delete)): ?>
                                                 <button type="button" class="btn btn-outline-danger" onclick="deleteSchedule(<?= $p['id'] ?>, '<?= esc(addslashes($p['name'])) ?>')" title="Hapus Jadwal">
                                                     <i class="feather icon-trash-2"></i>
                                                 </button>
+                                                <?php endif; ?>
+                                                <?php if (empty($can_execute) && empty($can_edit) && empty($can_delete)): ?>
+                                                <span class="text-muted small">-</span>
+                                                <?php endif; ?>
                                             </div>
                                         </td>
                                     </tr>

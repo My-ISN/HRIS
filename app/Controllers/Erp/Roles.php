@@ -129,6 +129,13 @@ class Roles extends BaseController
 					if (in_array('mobile_notes_view', $resources) && !in_array('mobile_notes_enable', $resources)) {
 						$resources[] = 'mobile_notes_enable';
 					}
+					// Autopay auto-sync
+					if (in_array('autopay1_cat', $resources) && !in_array('autopay1', $resources)) {
+						$resources[] = 'autopay1';
+					}
+					if (in_array('autopay1', $resources) && !in_array('autopay1_cat', $resources)) {
+						$resources[] = 'autopay1_cat';
+					}
 					// Auto include header widgets for Super Admin / All Menu Access
 					if ((string)$role_access === '1' || stripos($role_name, 'admin') !== false) {
 						if (!in_array('employee_search', $resources)) $resources[] = 'employee_search';
@@ -252,6 +259,13 @@ class Roles extends BaseController
 					}
 					if (in_array('mobile_notes_view', $resources) && !in_array('mobile_notes_enable', $resources)) {
 						$resources[] = 'mobile_notes_enable';
+					}
+					// Autopay auto-sync
+					if (in_array('autopay1_cat', $resources) && !in_array('autopay1', $resources)) {
+						$resources[] = 'autopay1';
+					}
+					if (in_array('autopay1', $resources) && !in_array('autopay1_cat', $resources)) {
+						$resources[] = 'autopay1_cat';
 					}
 					// Auto include header widgets for Super Admin / All Menu Access
 					if ((string)$role_access === '1' || stripos($role_name, 'admin') !== false) {
@@ -502,6 +516,12 @@ class Roles extends BaseController
 			'mobile_notes_view'    => 'Mobile: Notes (View)',
 			'mobile_notes_add'     => 'Mobile: Notes (Add)',
 			'mobile_notes_delete'  => 'Mobile: Notes (Delete)',
+			'autopay1_cat'         => 'Pembayaran Otomatis',
+			'autopay1'             => 'Pembayaran Otomatis: View',
+			'autopay2'             => 'Pembayaran Otomatis: Tambah',
+			'autopay3'             => 'Pembayaran Otomatis: Edit',
+			'autopay4'             => 'Pembayaran Otomatis: Hapus',
+			'autopay5'             => 'Pembayaran Otomatis: Eksekusi',
 		];
 
 		$data = [];

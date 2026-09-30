@@ -41,6 +41,48 @@ class AutoPayments extends BaseController
     }
 
     /**
+     * RBAC Check untuk Pembayaran Otomatis
+     */
+    protected function _checkAccess(string $action = 'view'): bool
+    {
+        $user = $this->_getUser();
+        if (!$user) return false;
+
+        if ($user['user_type'] === 'customer') return false;
+
+        // Company & Super User memiliki full akses
+        if ($user['user_type'] === 'company' || $user['user_type'] === 'super_user') {
+            return true;
+        }
+
+        // Cek jika staff memiliki All Menu Access (role_access == 1)
+        if (!empty($user['user_role_id'])) {
+            $db = \Config\Database::connect();
+            $role = $db->table('ci_staff_roles')->where('role_id', (int)$user['user_role_id'])->get()->getRowArray();
+            if ($role && (string)($role['role_access'] ?? '') === '1') {
+                return true;
+            }
+        }
+
+        $resources = staff_role_resource();
+
+        switch ($action) {
+            case 'view':
+                return in_array('autopay1', $resources) || in_array('autopay1_cat', $resources) || in_array('accounts1', $resources);
+            case 'add':
+                return in_array('autopay2', $resources) || in_array('accounts2', $resources) || in_array('autopay1', $resources) || in_array('accounts1', $resources);
+            case 'edit':
+                return in_array('autopay3', $resources) || in_array('accounts3', $resources) || in_array('autopay1', $resources) || in_array('accounts1', $resources);
+            case 'delete':
+                return in_array('autopay4', $resources) || in_array('accounts4', $resources);
+            case 'execute':
+                return in_array('autopay5', $resources) || in_array('accounts1', $resources);
+            default:
+                return in_array('autopay1', $resources) || in_array('accounts1', $resources);
+        }
+    }
+
+    /**
      * Halaman Utama: Dashboard & Manajemen Pembayaran Otomatis
      */
     public function index()
@@ -50,8 +92,10 @@ class AutoPayments extends BaseController
             return redirect()->to(site_url('erp/login'))->with('err_not_logged_in', 'Silakan login terlebih dahulu.');
         }
 
-        if ($user['user_type'] === 'customer') {
-            return redirect()->to(site_url('erp/desk'))->with('unauthorized_module', 'Akses ditolak.');
+        if (!$this->_checkAccess('view')) {
+            $session = \Config\Services::session();
+            $session->setFlashdata('unauthorized_module', 'Anda tidak memiliki hak akses untuk membuka Pembayaran Otomatis.');
+            return redirect()->to(site_url('erp/desk'));
         }
 
         $companyId = $this->_getCompanyId();
@@ -123,6 +167,10 @@ class AutoPayments extends BaseController
                 'today_day'         => $todayDay,
             ],
             'user_info'             => $user,
+            'can_add'               => $this->_checkAccess('add'),
+            'can_edit'              => $this->_checkAccess('edit'),
+            'can_delete'            => $this->_checkAccess('delete'),
+            'can_execute'           => $this->_checkAccess('execute'),
         ];
 
         $data['subview'] = view('erp/auto_payments/index', $data);
@@ -140,6 +188,14 @@ class AutoPayments extends BaseController
         }
 
         $id             = (int)($this->request->getPost('id') ?? 0);
+        $action         = ($id > 0) ? 'edit' : 'add';
+        if (!$this->_checkAccess($action)) {
+            return $this->response->setJSON([
+                'status'    => false,
+                'message'   => 'Anda tidak memiliki hak akses untuk ' . ($action === 'add' ? 'menambah' : 'mengubah') . ' jadwal pembayaran.',
+                'csrf_hash' => csrf_hash(),
+            ])->setStatusCode(403);
+        }
         $companyId      = $this->_getCompanyId();
         $name           = trim((string)$this->request->getPost('name'));
         $category       = trim((string)$this->request->getPost('category') ?: 'Lainnya');
@@ -210,6 +266,14 @@ class AutoPayments extends BaseController
             return $this->response->setJSON(['status' => false, 'message' => 'Unauthorized'])->setStatusCode(401);
         }
 
+        if (!$this->_checkAccess('delete')) {
+            return $this->response->setJSON([
+                'status'    => false,
+                'message'   => 'Anda tidak memiliki hak akses untuk menghapus jadwal pembayaran.',
+                'csrf_hash' => csrf_hash(),
+            ])->setStatusCode(403);
+        }
+
         $id        = (int)$id;
         $companyId = $this->_getCompanyId();
         $db        = \Config\Database::connect();
@@ -231,6 +295,14 @@ class AutoPayments extends BaseController
         $user = $this->_getUser();
         if (!$user) {
             return $this->response->setJSON(['status' => false, 'message' => 'Unauthorized'])->setStatusCode(401);
+        }
+
+        if (!$this->_checkAccess('edit')) {
+            return $this->response->setJSON([
+                'status'    => false,
+                'message'   => 'Anda tidak memiliki hak akses untuk mengubah status pembayaran.',
+                'csrf_hash' => csrf_hash(),
+            ])->setStatusCode(403);
         }
 
         $id        = (int)$id;
@@ -266,6 +338,10 @@ class AutoPayments extends BaseController
             return $this->response->setJSON(['status' => false, 'message' => 'Unauthorized'])->setStatusCode(401);
         }
 
+        if (!$this->_checkAccess('view')) {
+            return $this->response->setJSON(['status' => false, 'message' => 'Unauthorized'])->setStatusCode(403);
+        }
+
         $bankCode      = strtolower(trim((string)$this->request->getPost('bank_code')));
         $accountNumber = preg_replace('/[^0-9]/', '', (string)$this->request->getPost('account_number'));
 
@@ -291,6 +367,14 @@ class AutoPayments extends BaseController
         $user = $this->_getUser();
         if (!$user) {
             return $this->response->setJSON(['status' => false, 'message' => 'Unauthorized'])->setStatusCode(401);
+        }
+
+        if (!$this->_checkAccess('execute')) {
+            return $this->response->setJSON([
+                'status'    => false,
+                'message'   => 'Anda tidak memiliki hak akses untuk mengeksekusi transfer pembayaran.',
+                'csrf_hash' => csrf_hash(),
+            ])->setStatusCode(403);
         }
 
         $id  = (int)$id;
