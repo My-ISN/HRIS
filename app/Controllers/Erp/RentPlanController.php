@@ -1766,22 +1766,32 @@ class RentPlanController extends BaseMobileController
             $barcode = trim($barcode);
             $db = \Config\Database::connect();
             
+            // Pastikan kolom potong_deposit_ongkir ada di ci_rentals
+            try {
+                $colCheckPotong = $db->query("SHOW COLUMNS FROM ci_rentals LIKE 'potong_deposit_ongkir'")->getRow();
+                if (!$colCheckPotong) {
+                    $db->query("ALTER TABLE ci_rentals ADD COLUMN potong_deposit_ongkir TINYINT(1) DEFAULT 0 AFTER jumlah_deposit");
+                }
+            } catch (\Throwable $e) {}
+
             // 1. Fetch laptop unit info
-            $unit = $db->table('ci_laptop_units u')
+            $unitQuery = $db->table('ci_laptop_units u')
                 ->select('u.barcode, u.serial_number, u.kondisi, u.status, p.nama_laptop, p.kode_laptop')
                 ->join('mas_laptop p', 'u.laptop_id = p.id', 'left')
                 ->where('u.barcode', $barcode)
-                ->get()->getRowArray();
+                ->get();
+            $unit = $unitQuery ? $unitQuery->getRowArray() : null;
 
             if (!$unit) {
                 // Fallback: cek apakah ada data rental dengan barcode ini
-                $rentalCheck = $db->table('ci_rentals')
+                $rentalCheckQ = $db->table('ci_rentals')
                     ->groupStart()
                         ->where('barcode', $barcode)
                         ->orWhere("FIND_IN_SET(" . $db->escape($barcode) . ", REPLACE(barcode, ' ', '')) > 0")
                     ->groupEnd()
                     ->orderBy('rental_id', 'DESC')
-                    ->get()->getRowArray();
+                    ->get();
+                $rentalCheck = $rentalCheckQ ? $rentalCheckQ->getRowArray() : null;
 
                 if ($rentalCheck) {
                     $unit = [
@@ -1803,7 +1813,7 @@ class RentPlanController extends BaseMobileController
             // Status aktif/berjalan di ci_rentals: new, confirmed, aktif, active, pengembalian, pending, masalah, problem
             $activeStatuses = ['new', 'confirmed', 'aktif', 'active', 'pengembalian', 'pending', 'masalah', 'problem'];
 
-            $activeRental = $db->table('ci_rentals r')
+            $activeRentalQuery = $db->table('ci_rentals r')
                 ->select('r.rental_id, r.invoice_number, r.status as rental_status, r.jenis_sewa, r.nama_pribadi, r.nama_perusahaan, r.whatsapp, r.lokasi, r.tanggal_kirim, r.tipe_pengiriman, r.jumlah_deposit, r.potong_deposit_ongkir, u.first_name, u.last_name, u.contact_number')
                 ->join('ci_erp_users u', 'r.renter_id = u.user_id', 'left')
                 ->groupStart()
@@ -1812,11 +1822,12 @@ class RentPlanController extends BaseMobileController
                 ->groupEnd()
                 ->whereIn('r.status', $activeStatuses)
                 ->orderBy('r.rental_id', 'DESC')
-                ->get()->getRowArray();
+                ->get();
+            $activeRental = $activeRentalQuery ? $activeRentalQuery->getRowArray() : null;
 
             // Fallback: Jika tidak ditemukan dengan activeStatuses, ambil rental terakhir untuk barcode ini
             if (!$activeRental) {
-                $activeRental = $db->table('ci_rentals r')
+                $fallbackQuery = $db->table('ci_rentals r')
                     ->select('r.rental_id, r.invoice_number, r.status as rental_status, r.jenis_sewa, r.nama_pribadi, r.nama_perusahaan, r.whatsapp, r.lokasi, r.tanggal_kirim, r.tipe_pengiriman, r.jumlah_deposit, r.potong_deposit_ongkir, u.first_name, u.last_name, u.contact_number')
                     ->join('ci_erp_users u', 'r.renter_id = u.user_id', 'left')
                     ->groupStart()
@@ -1824,7 +1835,8 @@ class RentPlanController extends BaseMobileController
                         ->orWhere("FIND_IN_SET(" . $db->escape($barcode) . ", REPLACE(r.barcode, ' ', '')) > 0")
                     ->groupEnd()
                     ->orderBy('r.rental_id', 'DESC')
-                    ->get()->getRowArray();
+                    ->get();
+                $activeRental = $fallbackQuery ? $fallbackQuery->getRowArray() : null;
 
                 // Jika benar-benar tidak ada riwayat rental sama sekali namun unit berstatus 'Disewa'
                 if (!$activeRental && (strcasecmp($unit['status'] ?? '', 'Disewa') === 0)) {
