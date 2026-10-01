@@ -125,24 +125,53 @@ $field_id = $request->getGet('field_id'); // Ensure this variable exists
     }
     $count_optional_deductions = count($optional_deductions);
 
-      // [Ongkir Kurir — hitung dari ci_rentals status=completed / Completed]
+      // [Ongkir Kurir — prioritaskan dari ci_kurir_delivery_logs (25rb kirim, 25rb jemput), fallback ci_rentals]
       $total_ongkir = 0;
       $ongkir_rows = [];
       $db_ongkir_staff = \Config\Database::connect();
       $ongkir_month = date('Y-m', strtotime(udecode($payment_date)));
       
-      $ongkir_rows = $db_ongkir_staff->table('ci_rentals')
-          ->where('kurir_id', $user_id)
-          ->groupStart()
-              ->where('status', 'completed')
-              ->orWhere('status', 'Completed')
-              ->orWhere('status', 'COMPLETED')
-          ->groupEnd()
-          ->like('invoice_date', $ongkir_month, 'after')
-          ->get()->getResultArray();
-          
-      foreach ($ongkir_rows as $or) {
-          $total_ongkir += (int)($or['biaya_kirim'] ?? 0);
+      if ($db_ongkir_staff->tableExists('ci_kurir_delivery_logs')) {
+          $log_rows = $db_ongkir_staff->table('ci_kurir_delivery_logs kdl')
+              ->select('kdl.*, r.invoice_number')
+              ->join('ci_rentals r', 'kdl.rental_id = r.rental_id', 'left')
+              ->where('kdl.kurir_id', $user_id)
+              ->like('kdl.tanggal', $ongkir_month, 'after')
+              ->orderBy('kdl.tanggal', 'ASC')
+              ->get()->getResultArray();
+          if (!empty($log_rows)) {
+              foreach ($log_rows as $lr) {
+                  $total_ongkir += (int)($lr['ongkir'] ?? 0);
+                  $ongkir_rows[] = [
+                      'invoice_number' => $lr['invoice_number'] ?? ('Rental #' . $lr['rental_id']),
+                      'invoice_date'   => $lr['tanggal'],
+                      'tipe_aktivitas' => $lr['tipe_aktivitas'] ?? 'pengantaran',
+                      'biaya_kirim'    => (int)($lr['ongkir'] ?? 25000),
+                  ];
+              }
+          }
+      }
+      
+      if ($total_ongkir === 0 && empty($ongkir_rows)) {
+          $rentals_rows = $db_ongkir_staff->table('ci_rentals')
+              ->where('kurir_id', $user_id)
+              ->groupStart()
+                  ->where('status', 'completed')
+                  ->orWhere('status', 'Completed')
+                  ->orWhere('status', 'COMPLETED')
+              ->groupEnd()
+              ->like('invoice_date', $ongkir_month, 'after')
+              ->get()->getResultArray();
+              
+          foreach ($rentals_rows as $or) {
+              $total_ongkir += (int)($or['biaya_kirim'] ?? 0);
+              $ongkir_rows[] = [
+                  'invoice_number' => $or['invoice_number'],
+                  'invoice_date'   => $or['invoice_date'],
+                  'tipe_aktivitas' => 'pengantaran',
+                  'biaya_kirim'    => (int)($or['biaya_kirim'] ?? 0),
+              ];
+          }
       }
       $allowance_amount += $total_ongkir;
       
@@ -514,7 +543,7 @@ $field_id = $request->getGet('field_id'); // Ensure this variable exists
                           <div>
                               <i class="feather icon-corner-down-right mr-2"></i>
                               <strong>🚚 Ongkir Kurir</strong>
-                              <span class="badge badge-success ml-1"><?= count($ongkir_rows) ?>x Antar Barang</span>
+                              <span class="badge badge-success ml-1"><?= count($ongkir_rows) ?>x Antar/Jemput Barang</span>
                           </div>
                           <div class="text-right text-success font-weight-bold">
                               + <?= number_to_currency($total_ongkir, $xin_system['default_currency'], null, 0);?>
@@ -523,7 +552,7 @@ $field_id = $request->getGet('field_id'); // Ensure this variable exists
                       <?php if(count($ongkir_rows) > 0): ?>
                       <div class="mt-1 pl-3" style="font-size: 0.78rem;">
                           <a href="#collapseOngkirDetail" data-toggle="collapse" class="text-info font-weight-bold">
-                              <i class="fas fa-list-ul mr-1"></i> Rincian <?= count($ongkir_rows) ?> Pengiriman (Antar Barang)
+                              <i class="fas fa-list-ul mr-1"></i> Rincian <?= count($ongkir_rows) ?> Pengiriman / Penjemputan
                           </a>
                           <div class="collapse mt-2" id="collapseOngkirDetail">
                               <div class="table-responsive">
@@ -533,6 +562,7 @@ $field_id = $request->getGet('field_id'); // Ensure this variable exists
                                               <th>#</th>
                                               <th>No. Invoice</th>
                                               <th>Tanggal</th>
+                                              <th>Aktivitas</th>
                                               <th class="text-right">Ongkir</th>
                                           </tr>
                                       </thead>
@@ -542,11 +572,16 @@ $field_id = $request->getGet('field_id'); // Ensure this variable exists
                                               <td><?= $idx++; ?></td>
                                               <td><strong><?= esc($or['invoice_number'] ?? '-') ?></strong></td>
                                               <td><?= esc($or['invoice_date'] ?? '-') ?></td>
+                                              <td>
+                                                  <span class="badge <?= ($or['tipe_aktivitas'] ?? '') === 'penjemputan' ? 'badge-warning' : 'badge-info' ?>">
+                                                      <?= ucfirst(esc($or['tipe_aktivitas'] ?? 'antar')) ?>
+                                                  </span>
+                                              </td>
                                               <td class="text-right text-success">Rp <?= number_format((int)($or['biaya_kirim'] ?? 0), 0, ',', '.') ?></td>
                                           </tr>
                                           <?php endforeach; ?>
                                           <tr class="font-weight-bold bg-light">
-                                              <td colspan="3" class="text-right">Total Akumulasi:</td>
+                                              <td colspan="4" class="text-right">Total Akumulasi:</td>
                                               <td class="text-right text-success">Rp <?= number_format($total_ongkir, 0, ',', '.') ?></td>
                                           </tr>
                                       </tbody>

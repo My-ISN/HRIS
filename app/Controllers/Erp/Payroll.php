@@ -1746,13 +1746,14 @@ class Payroll extends BaseController {
                         'created_at'   => date('d-m-Y h:i:s'),
                     ]);
                 }
-                // Insert Ongkir Kurir otomatis dari data rental selesai
+                // Insert Ongkir Kurir otomatis dari data log kurir / rental selesai
                 if ($total_ongkir > 0) {
+                    $cnt_ongkir = !empty($log_rows) ? count($log_rows) : (!empty($ongkir_rows) ? count($ongkir_rows) : 0);
                     $PayallowancesModel->insert([
                         'payslip_id'   => $payroll_id,
                         'staff_id'     => $id,
                         'salary_month' => date('Y-m', strtotime($salary_month)),
-                        'pay_title'    => 'Ongkir Kurir (' . count($ongkir_rows) . 'x pengiriman status selesai)',
+                        'pay_title'    => 'Ongkir Kurir (' . $cnt_ongkir . 'x pengiriman/penjemputan)',
                         'pay_amount'   => $total_ongkir,
                         'is_taxable'   => 0,
                         'is_fixed'     => 0,
