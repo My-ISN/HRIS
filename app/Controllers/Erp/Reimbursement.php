@@ -25,14 +25,17 @@ class Reimbursement extends BaseController {
             return redirect()->to(site_url('erp/login'));
         }
 
+        $SystemModel = new SystemModel();
+        $xin_system = $SystemModel->where('setting_id', 1)->first();
         $data = [
-            'title'       => 'Reimburse',
+            'title'       => 'Reimburse | ' . ($xin_system['application_name'] ?? 'ISN'),
             'breadcrumbs' => 'Reimburse',
             'path_url'    => 'reimbursement',
             'user_info'   => $user_info
         ];
 
-        return view('erp/reimbursement/reimbursement_list', $data);
+        $data['subview'] = view('erp/reimbursement/reimbursement_list', $data);
+        return view('erp/layout/layout_main', $data);
     }
 
     public function reimbursement_list()
