@@ -13,6 +13,8 @@ $get_animate = '';
 $xin_com_system = erp_company_settings();
 if($request->getGet('data') === 'add_attendance' && $request->getGet('field_id')){
 $user_info = $UsersModel->where('user_id', $usession['sup_user_id'])->first();
+$is_admin = ($user_info['user_type'] == 'company' || $user_info['user_type'] == 'super_user' || in_array('overtime_req4', staff_role_resource()));
+$admin_company_id = ($user_info['user_type'] == 'company') ? $usession['sup_user_id'] : ($user_info['company_id'] ?: 2);
 ?>
 
 <div class="modal-header">
@@ -32,8 +34,8 @@ $user_info = $UsersModel->where('user_id', $usession['sup_user_id'])->first();
   <div class="modal-body">
     <div class="row">
       <div class="col-md-12">
-      <?php if($user_info['user_type'] == 'company'){?>
-        <?php $staff_info = $UsersModel->where('company_id', $usession['sup_user_id'])->where('user_type','staff')->findAll();?>
+      <?php if($is_admin){?>
+        <?php $staff_info = $UsersModel->where('company_id', $admin_company_id)->where('user_type','staff')->findAll();?>
         <div class="row">
           <div class="col-md-12">
             <div class="form-group">
@@ -92,6 +94,19 @@ $user_info = $UsersModel->where('user_id', $usession['sup_user_id'])->first();
             </div>
           </div>
         </div>
+        <?php if($is_admin){ ?>
+        <div class="row">
+          <div class="col-md-12">
+            <div class="form-group">
+              <label for="overtime_amount_add"><i class="feather icon-dollar-sign mr-1 text-primary"></i> Nominal Uang Lembur <small class="text-muted">(Opsional – jika disetujui)</small></label>
+              <div class="input-group">
+                <div class="input-group-prepend"><span class="input-group-text">Rp</span></div>
+                <input class="form-control" id="overtime_amount_add" name="overtime_amount" type="text" placeholder="Contoh: 80.000">
+              </div>
+            </div>
+          </div>
+        </div>
+        <?php } ?>
       </div>
     </div>
   </div>
@@ -119,6 +134,10 @@ $user_info = $UsersModel->where('user_id', $usession['sup_user_id'])->first();
 		});	 
 		$('[data-plugin="select_hrm"]').select2($(this).attr('data-options'));
 		$('[data-plugin="select_hrm"]').select2({ width:'100%' });		  
+		$('#overtime_amount_add').on('input', function(){
+			var val = $(this).val().replace(/\D/g, '');
+			$(this).val(val.replace(/\B(?=(\d{3})+(?!\d))/g, '.'));
+		});
 		/* Add Attendance*/
 		$("#add_attendance").submit(function(e){
 			
@@ -179,6 +198,8 @@ $user_info = $UsersModel->where('user_id', $usession['sup_user_id'])->first();
 $ifield_id = udecode($field_id);
 $result = $OvertimerequestModel->where('time_request_id', $ifield_id)->first();
 $user_info = $UsersModel->where('user_id', $usession['sup_user_id'])->first();
+$is_admin = ($user_info['user_type'] == 'company' || $user_info['user_type'] == 'super_user' || in_array('overtime_req4', staff_role_resource()));
+$admin_company_id = ($user_info['user_type'] == 'company') ? $usession['sup_user_id'] : ($user_info['company_id'] ?: 2);
 ?>
 <div class="modal-header">
   <h5 class="modal-title">
@@ -197,8 +218,8 @@ $user_info = $UsersModel->where('user_id', $usession['sup_user_id'])->first();
   <div class="modal-body">
     <div class="row">
       <div class="col-md-12">
-      <?php if($user_info['user_type'] == 'company'){?>
-        <?php $staff_info = $UsersModel->where('company_id', $usession['sup_user_id'])->where('user_type','staff')->findAll();?>
+      <?php if($is_admin){?>
+        <?php $staff_info = $UsersModel->where('company_id', $admin_company_id)->where('user_type','staff')->findAll();?>
         <div class="row">
           <div class="col-md-12">
             <div class="form-group">
@@ -275,11 +296,11 @@ $user_info = $UsersModel->where('user_id', $usession['sup_user_id'])->first();
             </div>
           </div>
         </div>
-        <?php if($user_info['user_type'] == 'company'){ ?>
+        <?php if($is_admin){ ?>
         <div class="row">
           <div class="col-md-12">
             <div class="form-group">
-              <label for="overtime_amount"><i class="feather icon-dollar-sign mr-1 text-primary"></i> Nominal Uang Lembur <small class="text-muted">(Opsional – otomatis masuk ke Allowances jika Accepted)</small></label>
+              <label for="overtime_amount"><i class="feather icon-dollar-sign mr-1 text-primary"></i> Nominal Uang Lembur <small class="text-muted">(Otomatis masuk ke Slip Gaji &amp; Payroll saat Disetujui)</small></label>
               <div class="input-group">
                 <div class="input-group-prepend"><span class="input-group-text">Rp</span></div>
                 <input class="form-control" id="overtime_amount_input" name="overtime_amount" type="text" placeholder="Contoh: 500.000" value="<?= $result['overtime_amount'] ? number_format((int)$result['overtime_amount'], 0, ',', '.') : ''; ?>">
@@ -317,6 +338,15 @@ $(document).ready(function(){
 	$('#overtime_amount_input').on('input', function(){
 		var val = $(this).val().replace(/\D/g, '');
 		$(this).val(val.replace(/\B(?=(\d{3})+(?!\d))/g, '.'));
+	});
+	/* Auto-fill 80.000 when status changed to Accepted (1) if empty */
+	$('select[name="status"]').on('change', function(){
+		if ($(this).val() == '1') {
+			var currentVal = $('#overtime_amount_input').val();
+			if (!currentVal || currentVal === '0') {
+				$('#overtime_amount_input').val('80.000');
+			}
+		}
 	});
 	/* Edit Attendance: strip dots from nominal before submit */
 	$("#edit_attendance").submit(function(e){

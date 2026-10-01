@@ -564,8 +564,18 @@ if (!function_exists('terbilang_id')) {
 
         <?php if ($count_pay_allowance > 0): ?>
           <?php foreach ($pay_allowance as $_a): ?>
+          <?php
+            $a_icon = 'feather icon-corner-down-right';
+            if (stripos($_a['pay_title'], 'lembur') !== false) {
+                $a_icon = 'feather icon-clock text-primary';
+            } elseif (stripos($_a['pay_title'], 'makan') !== false) {
+                $a_icon = 'feather icon-coffee text-success';
+            } elseif (stripos($_a['pay_title'], 'ongkir') !== false) {
+                $a_icon = 'feather icon-truck text-info';
+            }
+          ?>
           <div class="slip-row-item">
-            <span class="item-title"><i class="feather icon-corner-down-right"></i><?= esc($_a['pay_title']) ?></span>
+            <span class="item-title"><i class="<?= $a_icon ?> mr-1"></i><?= esc($_a['pay_title']) ?></span>
             <span class="item-val earn">+ <?= number_to_currency($_a['pay_amount'], $xin_system['default_currency'], null, 0) ?></span>
           </div>
           <?php endforeach; ?>

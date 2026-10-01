@@ -409,6 +409,27 @@ class Payroll extends BaseController {
 					}
 					$allowance_amount += $total_ongkir;
 
+					// Uang Lembur (Overtime Request) dari ci_timesheet_request is_approved=1
+					$total_overtime = 0;
+					$db_ot_staff = \Config\Database::connect();
+					if ($db_ot_staff->tableExists('ci_timesheet_request')) {
+						$ot_rows = $db_ot_staff->table('ci_timesheet_request')
+							->where('staff_id', $r['user_id'])
+							->where('is_approved', 1)
+							->where('overtime_amount >', 0)
+							->groupStart()
+								->like('request_date', $ongkir_month, 'after')
+								->orWhere('request_month', $ongkir_month)
+							->groupEnd()
+							->get()->getResultArray();
+						if (!empty($ot_rows)) {
+							foreach ($ot_rows as $otr) {
+								$total_overtime += (float)($otr['overtime_amount'] ?? 0);
+							}
+						}
+					}
+					$allowance_amount += $total_overtime;
+
 					// Uang Makan & Potongan Absensi
 					$UANG_MAKAN_PER_HARI = 20000;
 					$POTONGAN_PER_HARI_ALPHA = 70000;
@@ -1432,6 +1453,28 @@ class Payroll extends BaseController {
             }
             $allowance_amount += $total_ongkir;
 
+            // [Uang Lembur (Overtime Request) dari ci_timesheet_request is_approved=1]
+            $total_overtime = 0;
+            $ot_rows = [];
+            $db_ot = \Config\Database::connect();
+            $salary_month_date = date('Y-m', strtotime($salary_month));
+            if ($db_ot->tableExists('ci_timesheet_request')) {
+                $ot_rows = $db_ot->table('ci_timesheet_request')
+                    ->where('staff_id', $id)
+                    ->where('is_approved', 1)
+                    ->where('overtime_amount >', 0)
+                    ->groupStart()
+                        ->like('request_date', $salary_month_date, 'after')
+                        ->orWhere('request_month', $salary_month_date)
+                    ->groupEnd()
+                    ->orderBy('request_date', 'ASC')
+                    ->get()->getResultArray();
+                foreach ($ot_rows as $otr) {
+                    $total_overtime += (float)($otr['overtime_amount'] ?? 0);
+                }
+            }
+            $allowance_amount += $total_overtime;
+
             // [Office Shift & Attendance & Uang Makan & Potongan Absensi]
             $UANG_MAKAN_PER_HARI = 20000;
             $POTONGAN_PER_HARI_ALPHA = 70000;
@@ -1687,6 +1730,26 @@ class Payroll extends BaseController {
                         'is_fixed'     => 0,
                         'created_at'   => date('d-m-Y h:i:s'),
                     ]);
+                }
+                // Insert Uang Lembur otomatis dari data ci_timesheet_request
+                if ($total_overtime > 0 && !empty($ot_rows)) {
+                    foreach ($ot_rows as $otr) {
+                        $ot_date_formatted = date('d/m/Y', strtotime($otr['request_date']));
+                        $ot_hours = !empty($otr['total_hours']) ? $otr['total_hours'] . ' jam' : '';
+                        $ot_reason = !empty($otr['request_reason']) ? ' - ' . $otr['request_reason'] : '';
+                        $ot_title = 'Uang Lembur (' . $ot_date_formatted . ($ot_hours ? ' ' . $ot_hours : '') . $ot_reason . ')';
+                        
+                        $PayallowancesModel->insert([
+                            'payslip_id'   => $payroll_id,
+                            'staff_id'     => $id,
+                            'salary_month' => date('Y-m', strtotime($salary_month)),
+                            'pay_title'    => $ot_title,
+                            'pay_amount'   => (float)$otr['overtime_amount'],
+                            'is_taxable'   => 0,
+                            'is_fixed'     => 0,
+                            'created_at'   => date('d-m-Y h:i:s'),
+                        ]);
+                    }
                 }
                 $PaycommissionsModel = new PaycommissionsModel();
                 foreach($salary_commissions as $sl) {

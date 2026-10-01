@@ -146,6 +146,27 @@ $field_id = $request->getGet('field_id'); // Ensure this variable exists
       }
       $allowance_amount += $total_ongkir;
       
+      // [Uang Lembur (Overtime Request) — hitung dari ci_timesheet_request is_approved=1]
+      $total_overtime = 0;
+      $ot_rows = [];
+      $db_ot_staff = \Config\Database::connect();
+      if ($db_ot_staff->tableExists('ci_timesheet_request')) {
+          $ot_rows = $db_ot_staff->table('ci_timesheet_request')
+              ->where('staff_id', $user_id)
+              ->where('is_approved', 1)
+              ->where('overtime_amount >', 0)
+              ->groupStart()
+                  ->like('request_date', $pay_month_ym, 'after')
+                  ->orWhere('request_month', $pay_month_ym)
+              ->groupEnd()
+              ->orderBy('request_date', 'ASC')
+              ->get()->getResultArray();
+          foreach ($ot_rows as $otr) {
+              $total_overtime += (float)($otr['overtime_amount'] ?? 0);
+          }
+      }
+      $allowance_amount += $total_overtime;
+
       // [Uang Makan — hitung dari ci_timesheet bulan payment]
       $UANG_MAKAN_PER_HARI = 20000;
       $db_meal = \Config\Database::connect();
@@ -531,6 +552,59 @@ $field_id = $request->getGet('field_id'); // Ensure this variable exists
                           </div>
                       </div>
                       <?php endif; ?>
+                  </td>
+              </tr>
+              <?php endif; ?>
+              <?php if(count($ot_rows) > 0 || $total_overtime > 0): ?>
+              <tr style="background-color: #f0fdf4;">
+                  <td class="pl-4 text-muted" style="font-size: 0.85rem;" colspan="2">
+                      <div class="d-flex justify-content-between align-items-center mb-1">
+                          <div>
+                              <i class="feather icon-corner-down-right mr-2"></i>
+                              <strong>⏰ Uang Lembur</strong>
+                              <span class="badge badge-primary ml-1"><?= count($ot_rows) ?>x Lembur Disetujui</span>
+                          </div>
+                          <div class="text-right text-success font-weight-bold">
+                              + <?= number_to_currency($total_overtime, $xin_system['default_currency'], null, 0);?>
+                          </div>
+                      </div>
+                      <div class="mt-1 pl-3" style="font-size: 0.78rem;">
+                          <a href="#collapseOvertimeDetail" data-toggle="collapse" class="text-info font-weight-bold">
+                              <i class="fas fa-list-ul mr-1"></i> Rincian <?= count($ot_rows) ?> Overtime Request
+                          </a>
+                          <div class="collapse mt-2" id="collapseOvertimeDetail">
+                              <div class="table-responsive">
+                                  <table class="table table-sm table-bordered bg-white mb-0" style="font-size: 0.75rem;">
+                                      <thead>
+                                          <tr class="bg-light text-secondary">
+                                              <th>#</th>
+                                              <th>Tanggal</th>
+                                              <th>Jam</th>
+                                              <th>Total Jam</th>
+                                              <th>Keterangan</th>
+                                              <th class="text-right">Nominal</th>
+                                          </tr>
+                                      </thead>
+                                      <tbody>
+                                          <?php $idx = 1; foreach($ot_rows as $otr): ?>
+                                          <tr>
+                                              <td><?= $idx++; ?></td>
+                                              <td><strong><?= date('d M Y', strtotime($otr['request_date'])) ?></strong></td>
+                                              <td><?= date('H:i', strtotime($otr['clock_in'])) ?> - <?= date('H:i', strtotime($otr['clock_out'])) ?></td>
+                                              <td><?= esc($otr['total_hours']) ?></td>
+                                              <td><?= esc($otr['request_reason'] ?? '-') ?></td>
+                                              <td class="text-right text-success">Rp <?= number_format((int)($otr['overtime_amount'] ?? 0), 0, ',', '.') ?></td>
+                                          </tr>
+                                          <?php endforeach; ?>
+                                          <tr class="font-weight-bold bg-light">
+                                              <td colspan="5" class="text-right">Total Uang Lembur:</td>
+                                              <td class="text-right text-success">Rp <?= number_format($total_overtime, 0, ',', '.') ?></td>
+                                          </tr>
+                                      </tbody>
+                                  </table>
+                              </div>
+                          </div>
+                      </div>
                   </td>
               </tr>
               <?php endif; ?>

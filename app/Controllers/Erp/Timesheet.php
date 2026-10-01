@@ -1462,14 +1462,17 @@ class Timesheet extends BaseController
 				$minutes_in = $interval_cin->format('%i');
 				$total_work = $hours_in . ":" . $minutes_in;
 
+				$overtime_amount = (int) str_replace(['.', ','], ['', ''], $this->request->getPost('overtime_amount', FILTER_SANITIZE_STRING) ?? '0');
+
 				$data = [
 					'company_id' => $company_id,
 					'staff_id'  => $employee_id,
 					'request_date'  => $attendance_date,
 					'clock_in'  => $clock_in2,
-					'request_month' => date('Y-m'),
+					'request_month' => date('Y-m', strtotime($attendance_date)),
 					'clock_out'  => $clock_out2,
 					'total_hours'  => $total_work,
+					'overtime_amount' => $overtime_amount,
 					'request_reason'  => $reason,
 					'is_approved'  => 0,
 					'created_at'  => date('d-m-Y h:i:s')
@@ -1766,7 +1769,10 @@ class Timesheet extends BaseController
 				$clock_out = $this->request->getPost('clock_out_m', FILTER_SANITIZE_STRING);
 				$reason = $this->request->getPost('reason', FILTER_SANITIZE_STRING);
 				$status = $this->request->getPost('status', FILTER_SANITIZE_STRING);
-				$overtime_amount = (int) str_replace(['.', ','], ['', ''], $this->request->getPost('overtime_amount', FILTER_SANITIZE_STRING));
+				$overtime_amount = (int) str_replace(['.', ','], ['', ''], $this->request->getPost('overtime_amount', FILTER_SANITIZE_STRING) ?? '0');
+				if ((int)$status === 1 && $overtime_amount <= 0) {
+					$overtime_amount = 80000;
+				}
 				$id = udecode($this->request->getPost('token', FILTER_SANITIZE_STRING));
 				$UsersModel = new UsersModel();
 				$user_info = $UsersModel->where('user_id', $usession['sup_user_id'])->first();
@@ -1790,6 +1796,7 @@ class Timesheet extends BaseController
 					'company_id' => $company_id,
 					'staff_id'  => $employee_id,
 					'request_date'  => $attendance_date,
+					'request_month' => date('Y-m', strtotime($attendance_date)),
 					'clock_in'  => $clock_in2,
 					'clock_out'  => $clock_out2,
 					'total_hours'  => $total_work,
@@ -1799,57 +1806,6 @@ class Timesheet extends BaseController
 				];
 				$OvertimerequestModel = new OvertimerequestModel();
 				$result = $OvertimerequestModel->update($id, $data);
-				// --- Auto-insert/Sync allowance when status is Accepted and amount > 0 ---
-				if ($result && $user_info['user_type'] == 'company') {
-					$ContractModel = new ContractModel();
-					$allowance_title = 'Uang Lembur (' . $attendance_date . ')';
-					
-					// Determine target month in Indonesian (januari, februari, maret, etc.)
-					$m_num = date('m', strtotime($attendance_date));
-					$month_map = [
-						'01' => 'januari', '02' => 'februari', '03' => 'maret',
-						'04' => 'april', '05' => 'mei', '06' => 'juni',
-						'07' => 'juli', '08' => 'agustus', '09' => 'september',
-						'10' => 'oktober', '11' => 'november', '12' => 'desember'
-					];
-					$target_month = isset($month_map[$m_num]) ? $month_map[$m_num] : '';
-
-					if ((int)$status === 1 && $overtime_amount > 0) {
-						// Accepted: Insert or Update
-						$existing = $ContractModel
-							->where('user_id', $employee_id)
-							->where('salay_type', 'allowances')
-							->where('option_title', $allowance_title)
-							->first();
-						if (!$existing) {
-							$ContractModel->insert([
-								'user_id'            => $employee_id,
-								'salay_type'         => 'allowances',
-								'contract_tax_option'=> 1,
-								'is_fixed'           => 1,
-								'option_title'       => $allowance_title,
-								'month_year'         => $target_month,
-								'contract_amount'    => $overtime_amount,
-								'created_at'         => date('Y-m-d H:i:s')
-							]);
-						} else {
-							$ContractModel->update($existing['contract_option_id'], [
-								'contract_amount' => $overtime_amount,
-								'month_year'      => $target_month
-							]);
-						}
-					} else {
-						// Pending or Rejected or 0 amount: Delete existing if any
-						$existing = $ContractModel
-							->where('user_id', $employee_id)
-							->where('salay_type', 'allowances')
-							->where('option_title', $allowance_title)
-							->first();
-						if ($existing) {
-							$ContractModel->delete($existing['contract_option_id']);
-						}
-					}
-				}
 				// ---------------------------------------------------------------
 				$Return['csrf_hash'] = csrf_hash();
 				if ($result == TRUE) {
