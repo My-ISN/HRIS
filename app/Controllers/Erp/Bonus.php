@@ -647,6 +647,26 @@ class Bonus extends BaseController
                         }
                         $actual_value = round(array_sum($ratings) / count($ratings), 1);
                     }
+                } elseif ($ind['source_type'] == 'kpi') {
+                    // Nilai actual = Rata-rata pencapaian persentase dari SEMUA KPI (Track Goals)
+                    // staff ini pada bulan dan tahun tersebut.
+                    $kpi_rows = $db->table('ci_goal_monthly_actual')
+                        ->where('owner_id', $uid)
+                        ->where('month', $month)
+                        ->where('year', $year)
+                        ->where('target_value >', 0)
+                        ->get()->getResultArray();
+                        
+                    if (empty($kpi_rows)) {
+                        $actual_value = 0;
+                    } else {
+                        $total_percentage = 0;
+                        foreach ($kpi_rows as $kr) {
+                            $pct = ($kr['actual_value'] / $kr['target_value']) * 100;
+                            $total_percentage += $pct;
+                        }
+                        $actual_value = round($total_percentage / count($kpi_rows), 2);
+                    }
                 }
 
                 // Kalau manual dan sudah ada record, jangan ditimpa.

@@ -55,8 +55,8 @@
                           data-frequency="<?= $g['frequency'] ?>"
                           data-month="<?= $idx ?>"
                           data-month-label="<?= $m['label'] ?>"
-                          data-target="<?= $m['target'] ?>"
-                          data-actual="<?= $m['actual'] ?>"
+                          data-target="<?= $m['target'] !== null ? (float)$m['target'] : '' ?>"
+                          data-actual="<?= $m['actual'] !== null ? (float)$m['actual'] : '' ?>"
                           style="font-size:11px;">edit</button>
                 </td>
               <?php endforeach; ?>
@@ -87,7 +87,7 @@
       <div class="modal-body">
         <div class="form-group">
           <label>Target</label>
-          <input type="text" id="mykpi-target" class="form-control rupiah-format">
+          <input type="text" id="mykpi-target" class="form-control rupiah-format" readonly style="background-color: #f4f7fa; cursor: not-allowed;">
         </div>
         <div class="form-group">
           <label>Actual</label>

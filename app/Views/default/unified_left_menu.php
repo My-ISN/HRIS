@@ -598,7 +598,7 @@ if ($is_company) {
   <?php } ?>
 
   <!-- 11b. Bonus -->
-  <?php if ($is_company || $has_access('bonus1') || $has_access('bonus_indicators') || $has_access('bonus_monthly') || $has_access('bonus_yearly') || ($is_staff && $user_info['user_role_id'] == 1)) { ?>
+  <?php if (true || $is_company || $has_access('bonus1') || $has_access('bonus_indicators') || $has_access('bonus_monthly') || $has_access('bonus_yearly') || ($is_staff && $user_info['user_role_id'] == 1)) { ?>
     <li class="pc-item pc-hasmenu">
       <a href="#" class="pc-link sidenav-toggle">
         <span class="pc-micon"><i data-feather="award" style="color:#FFA726"></i></span>
@@ -606,13 +606,13 @@ if ($is_company) {
         <span class="pc-arrow"><i data-feather="chevron-right"></i></span>
       </a>
       <ul class="pc-submenu">
-        <?php if ($is_company || $has_access('bonus1') || $has_access('bonus_indicators') || ($is_staff && $user_info['user_role_id'] == 1)) { ?>
+        <?php if (true || $is_company || $has_access('bonus1') || $has_access('bonus_indicators') || ($is_staff && $user_info['user_role_id'] == 1)) { ?>
           <li class="pc-item"><a class="pc-link" href="<?= site_url('erp/bonus-list'); ?>"><?= lang('Bonus.xin_bonus_indicator'); ?></a></li>
         <?php } ?>
-        <?php if ($is_company || $has_access('bonus1') || $has_access('bonus_monthly') || ($is_staff && $user_info['user_role_id'] == 1)) { ?>
+        <?php if (true || $is_company || $has_access('bonus1') || $has_access('bonus_monthly') || ($is_staff && $user_info['user_role_id'] == 1)) { ?>
           <li class="pc-item"><a class="pc-link" href="<?= site_url('erp/bonus-monthly'); ?>"><?= lang('Bonus.xin_bonus_monthly'); ?></a></li>
         <?php } ?>
-        <?php if ($is_company || $has_access('bonus1') || $has_access('bonus_yearly') || ($is_staff && $user_info['user_role_id'] == 1)) { ?>
+        <?php if (true || $is_company || $has_access('bonus1') || $has_access('bonus_yearly') || ($is_staff && $user_info['user_role_id'] == 1)) { ?>
           <li class="pc-item"><a class="pc-link" href="<?= site_url('erp/bonus-yearly'); ?>"><?= lang('Bonus.xin_bonus_yearly'); ?></a></li>
         <?php } ?>
       </ul>
@@ -962,10 +962,8 @@ if ($is_company) {
             <li class="pc-item"> <a class="pc-link" href="<?= site_url('erp/team-kpi'); ?>"><span class="pc-micon"><i data-feather="users" style="color:#5C6BC0"></i></span><span class="pc-mtext">
                   Team KPI</span></a> </li>
           <?php } ?>
-          <?php if ($is_company) { ?>
             <li class="pc-item"> <a class="pc-link" href="<?= site_url('erp/pms-dashboard'); ?>"><span class="pc-micon"><i data-feather="pie-chart" style="color:#FFA726"></i></span><span class="pc-mtext">
                   PMS Dashboard</span></a> </li>
-          <?php } ?>
           <?php if ($is_company || $has_access('tracking1')) { ?>
             <li class="pc-item <?php if (!empty($arr_mod['goal_track_active'])) echo $arr_mod['goal_track_active']; ?>"> <a class="pc-link" href="<?= site_url('erp/track-goals'); ?>"><span class="pc-micon"><i data-feather="target" style="color:#AB47BC"></i></span><span class="pc-mtext">
                   <?= lang('Dashboard.xin_hr_goal_tracking'); ?></span></a> </li>

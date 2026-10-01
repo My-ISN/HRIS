@@ -328,7 +328,7 @@ if($user_info['user_type'] == 'company'){
         <select id="ao-goal" class="form-control">
           <option value="">-- pilih goal --</option>
           <?php foreach ($all_goals_list as $gl): ?>
-            <option value="<?= $gl['tracking_id'] ?>"><?= esc($gl['subject']) ?></option>
+            <option value="<?= $gl['tracking_id'] ?>" data-start="<?= $gl['start_date'] ?>" data-end="<?= $gl['end_date'] ?>"><?= esc($gl['subject']) ?></option>
           <?php endforeach; ?>
         </select>
       </div>
@@ -357,28 +357,30 @@ if($user_info['user_type'] == 'company'){
       </div>
     </div>
 
-    <hr>
-    <div class="form-row">
-      <div class="col-md-4">
-        <label class="font-weight-bold">Target (isi 1x, otomatis ngisi 12 bulan)</label>
-        <input type="text" id="ao-target-master" class="form-control rupiah-format" placeholder="Misal 10.000.000">
-        <small class="text-muted">Tiap bulan tetap bisa diedit manual kalau ada yang beda.</small>
-      </div>
-      <div class="col-md-4">
-        <label class="font-weight-bold">Total Target Accumulation</label>
-        <input type="text" id="ao-target-total" class="form-control" disabled placeholder="0">
-      </div>
-    </div>
-
-    <label class="font-weight-bold mt-3">Target per Bulan</label>
-    <div class="row">
-      <?php $bulan = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec']; ?>
-      <?php foreach ($bulan as $idx => $bl): ?>
-        <div class="col-md-2 mb-2">
-          <label class="small text-muted mb-1"><?= $bl ?></label>
-          <input type="text" class="form-control ao-target-month rupiah-format" data-month="<?= $idx+1 ?>" placeholder="0">
+    <div id="ao-target-section">
+      <hr>
+      <div class="form-row">
+        <div class="col-md-4">
+          <label class="font-weight-bold">Target (isi 1x, otomatis ngisi bulan yang aktif)</label>
+          <input type="text" id="ao-target-master" class="form-control rupiah-format" placeholder="Misal 10.000.000">
+          <small class="text-muted">Tiap bulan tetap bisa diedit manual kalau ada yang beda.</small>
         </div>
-      <?php endforeach; ?>
+        <div class="col-md-4">
+          <label class="font-weight-bold">Total Target Accumulation</label>
+          <input type="text" id="ao-target-total" class="form-control" disabled placeholder="0">
+        </div>
+      </div>
+
+      <label class="font-weight-bold mt-3">Target per Bulan</label>
+      <div class="row" id="ao-month-container">
+        <?php $bulan = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec']; ?>
+        <?php foreach ($bulan as $idx => $bl): ?>
+          <div class="col-md-2 mb-2 ao-month-block" id="ao-month-block-<?= $idx+1 ?>">
+            <label class="small text-muted mb-1"><?= $bl ?></label>
+            <input type="text" class="form-control ao-target-month rupiah-format" data-month="<?= $idx+1 ?>" placeholder="0">
+          </div>
+        <?php endforeach; ?>
+      </div>
     </div>
 
     <button type="button" id="ao-save-btn" class="btn btn-primary mt-2">Simpan Assignment</button>
@@ -394,7 +396,6 @@ if($user_info['user_type'] == 'company'){
 
 <script>
 (function () {
-  var baseUrl = '<?= site_url('') ?>';
   var csrfTokenName = '<?= csrf_token() ?>';
   var csrfHash      = '<?= csrf_hash() ?>';
 
@@ -451,20 +452,79 @@ if($user_info['user_type'] == 'company'){
     var wrap = document.getElementById('ao-current-owners');
     if (!trackingId) { wrap.innerHTML = '<span class="text-muted">Pilih goal dulu di atas.</span>'; return; }
     wrap.innerHTML = '<span class="text-muted">Memuat...</span>';
-    fetch(baseUrl + 'erp/trackgoals/get_owners_for_goal?tracking_id=' + trackingId)
+    fetch('<?= site_url('erp/trackgoals/get_owners_for_goal') ?>?tracking_id=' + trackingId)
       .then(function (r) { return r.json(); })
       .then(function (data) {
         if (!data.owners.length) { wrap.innerHTML = '<span class="text-muted">Belum ada owner di-assign.</span>'; return; }
         var html = '<table class="table table-sm"><thead><tr><th>Staff</th><th>Frequency</th><th></th></tr></thead><tbody>';
         data.owners.forEach(function (o) {
-          html += '<tr><td>' + o.owner_name + '</td><td>' + o.frequency + '</td><td><a href="' + baseUrl + 'erp/trackgoals/delete_owner/' + o.id + '" class="text-danger" onclick="return confirm(\'Hapus owner ini dari goal? Semua data target/actual miliknya di goal ini ikut terhapus.\')">Hapus</a></td></tr>';
+          html += '<tr><td>' + o.owner_name + '</td><td>' + o.frequency + '</td><td><a href="<?= site_url('erp/trackgoals/delete_owner') ?>/' + o.id + '" class="text-danger" onclick="return confirm(\'Hapus owner ini dari goal? Semua data target/actual miliknya di goal ini ikut terhapus.\')">Hapus</a></td></tr>';
         });
         html += '</tbody></table>';
         wrap.innerHTML = html;
       });
   }
 
-  document.getElementById('ao-goal').addEventListener('change', function () { loadOwners(this.value); });
+  function updateMonthVisibility() {
+    var goalSelect = document.getElementById('ao-goal');
+    if (!goalSelect.value) {
+      document.querySelectorAll('.ao-month-block').forEach(function(el) { el.style.display = 'block'; });
+      return;
+    }
+    
+    var opt = goalSelect.options[goalSelect.selectedIndex];
+    var startStr = opt.getAttribute('data-start');
+    var endStr = opt.getAttribute('data-end');
+    
+    var selYear = parseInt(document.getElementById('ao-year').value, 10) || new Date().getFullYear();
+    var freq = document.getElementById('ao-frequency').value;
+
+    var startD = new Date(startStr);
+    var endD = new Date(endStr);
+    
+    var startYear = startD.getFullYear();
+    var startMonth = startD.getMonth() + 1;
+    var endYear = endD.getFullYear();
+    var endMonth = endD.getMonth() + 1;
+    
+    document.querySelectorAll('.ao-month-block').forEach(function(el) {
+      var m = parseInt(el.querySelector('input').getAttribute('data-month'), 10);
+      var show = false;
+      
+      if (selYear > startYear && selYear < endYear) {
+        show = true;
+      } else if (selYear === startYear && selYear === endYear) {
+        if (m >= startMonth && m <= endMonth) show = true;
+      } else if (selYear === startYear && selYear < endYear) {
+        if (m >= startMonth) show = true;
+      } else if (selYear > startYear && selYear === endYear) {
+        if (m <= endMonth) show = true;
+      }
+      
+      if (show) {
+        el.style.display = 'block';
+      } else {
+        el.style.display = 'none';
+        el.querySelector('input').value = '';
+      }
+    });
+    
+    var labelSection = document.querySelector('label.font-weight-bold.mt-3');
+    if (freq === 'daily') {
+      labelSection.textContent = 'Target Harian (berlaku untuk tiap hari di bulan tsb)';
+    } else {
+      labelSection.textContent = 'Target per Bulan';
+    }
+    recalcTotal();
+  }
+
+  document.getElementById('ao-goal').addEventListener('change', function () { 
+    updateMonthVisibility();
+    loadOwners(this.value); 
+  });
+  document.getElementById('ao-year').addEventListener('change', updateMonthVisibility);
+  document.getElementById('ao-frequency').addEventListener('change', updateMonthVisibility);
+  updateMonthVisibility(); // run on load
 
   document.getElementById('ao-save-btn').addEventListener('click', function () {
     var goalId = document.getElementById('ao-goal').value;
@@ -481,7 +541,7 @@ if($user_info['user_type'] == 'company'){
     });
     payload.set(csrfTokenName, csrfHash);
 
-    fetch(baseUrl + 'erp/trackgoals/assign_owner', {
+    fetch('<?= site_url('erp/trackgoals/assign_owner') ?>', {
       method: 'POST',
       headers: { 'Content-Type': 'application/x-www-form-urlencoded', 'X-Requested-With': 'XMLHttpRequest' },
       body: payload.toString()

@@ -154,6 +154,7 @@ use App\Models\DepartmentModel;
                                 <option value="creative_ideas"><?= lang('Bonus.xin_source_creative_ideas'); ?></option>
                                 <option value="todo_list"><?= lang('Bonus.xin_source_todo_list'); ?></option>
                                 <option value="performance_appraisal"><?= lang('Bonus.xin_source_performance_appraisal'); ?></option>
+                                <option value="kpi">KPI (Track Goals)</option>
                             </select>
                         </div>
                     </div>
@@ -327,7 +328,11 @@ use App\Models\DepartmentModel;
             'attendance': 'Dihitung otomatis dari log absensi harian / presensi kehadiran karyawan.',
             'crm_followup': 'Dihitung otomatis dari jumlah closing deal / follow up lead CRM.',
             'task': 'Dihitung otomatis dari jumlah task / tugas todolist yang diselesaikan tepat waktu.',
-            'kurir_delivery': 'Dihitung otomatis dari riwayat checklist pengiriman laptop sewa oleh kurir.'
+            'kurir_delivery': 'Dihitung otomatis dari riwayat checklist pengiriman laptop sewa oleh kurir.',
+            'creative_ideas': 'Dihitung otomatis dari jumlah Ide Kreatif yang disetujui.',
+            'todo_list': 'Dihitung otomatis dari checklist To-Do list.',
+            'performance_appraisal': 'Dihitung otomatis dari hasil evaluasi rating Performance Appraisal.',
+            'kpi': 'Dihitung otomatis berdasarkan rata-rata % pencapaian (Actual / Target) dari seluruh KPI staff bulan ini.'
         };
 
         function toggle_attendance_mode() {

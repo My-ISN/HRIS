@@ -758,7 +758,9 @@ class Trackgoals extends BaseController {
 		];
 
 		if ($exist) {
-			$GoalMonthlyModel->update($exist['id'], $payload);
+			$GoalMonthlyModel->update($exist['id'], [
+				'actual_value' => is_numeric($actual) ? $actual : null
+			]);
 		} else {
 			$GoalMonthlyModel->insert($payload);
 		}
