@@ -228,34 +228,8 @@ class FlipCallback extends Controller
                                                        ->first();
                         $salary_period = !empty($latest_payslip['salary_month']) ? $latest_payslip['salary_month'] : date('F Y');
 
-                        // ---------------------------------------------------
-                        // PREPARE WHATSAPP MESSAGE
-                        // ---------------------------------------------------
-                        $wa_message  = "✅ *Bukti Transfer Gaji Telah Berhasil!*\n\n";
-                        $wa_message .= "Halo *$staff_name*,\n";
-                        $wa_message .= "Pembayaran gaji Anda periode *" . $salary_period . "* telah sukses ditransfer ke rekening:\n\n";
-                        $wa_message .= "🏦 *Bank Tujuan:* " . strtoupper($bank_code) . "\n";
-                        $wa_message .= "🔢 *No. Rekening:* $account_number\n";
-                        $wa_message .= "💵 *Nominal:* $formatted_money\n";
-                        if (!empty($flip_id)) {
-                            $wa_message .= "📋 *No. Referensi Flip:* $flip_id\n";
-                        }
-                        $wa_message .= "\nSilakan cek rekening Anda. Bukti transfer terlampir.\n";
-                        $wa_message .= "Terima kasih atas kerja samanya 🙏";
-
-                        // 1. Send the Message
-                        $this->sendWablasMessage($staff_phone, $wa_message);
-
-                        // 2. Send Bukti Transfer Image dari Flip (jika tersedia)
-                        if (!empty($receipt_url)) {
-                            $this->sendWablasImage($staff_phone, $receipt_url, "Bukti Transfer Flip - " . $salary_period);
-                        }
-
-                        // 3. Send Dokumen Slip Gaji PDF (jika ada)
-                        if (!empty($latest_payslip['payslip_id'])) {
-                            $documentUrl = base_url('payroll/pdf/' . uencode($latest_payslip['payslip_id']));
-                            $this->sendWablasDocument($staff_phone, $documentUrl, "Slip Gaji - " . $salary_period);
-                        }
+                        // WhatsApp notification untuk slip gaji dinonaktifkan (hanya via MyISN)
+                        log_message('info', "FlipCallback: Disbursement sukses untuk staff {$main_user['user_id']} ({$staff_name}) sebesar {$formatted_money}. Notifikasi WA dilewati.");
                     }
                 }
             }

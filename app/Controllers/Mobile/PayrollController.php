@@ -247,39 +247,8 @@ class PayrollController extends BaseMobileController
             }
 
             // -----------------------------------------------------------
-            // WHATSAPP NOTIFICATION
+            // WHATSAPP NOTIFICATION REMOVED (Notifikasi via MyISN Push & In-App saja)
             // -----------------------------------------------------------
-            try {
-                $staff_phone = $user_info['contact_number'] ?? '';
-                if (!empty($staff_phone)) {
-                    $staff_name = $user_info['first_name'] ?? 'Karyawan';
-                    $formatted_salary = 'Rp ' . number_format($net_salary, 0, ',', '.');
-
-                    $wa_message  = "Halo *" . $staff_name . "*,\n\n";
-                    $wa_message .= "Pembayaran gaji bulan *" . $salary_month . "* telah berhasil diproses!\n\n";
-                    $wa_message .= "💵 *Nominal Gaji Bersih:* " . $formatted_salary . "\n";
-                    $wa_message .= "🏦 *Bank Tujuan:* " . ($details['bank_name'] ?? '-') . "\n";
-                    $wa_message .= "🔢 *No. Rekening:* " . ($details['account_number'] ?? '-') . "\n";
-                    $wa_message .= "📋 *No. Referensi Flip:* " . $flip_transaction_id . "\n\n";
-                    $wa_message .= "Mohon cek rekening Anda. Dokumen slip gaji & bukti transfer terlampir.\n";
-                    $wa_message .= "Terima kasih atas kerja keras dan dedikasinya! 🙏";
-
-                    // 1. Kirim pesan WA
-                    $this->sendWablasMessage($staff_phone, $wa_message);
-
-                    // 2. Kirim bukti transfer gambar jika Flip mengembalikan receipt
-                    $receipt_url = $flipResponse->receipt ?? ($flipResponse->receipt_url ?? '');
-                    if (!empty($receipt_url)) {
-                        $this->sendWablasImage($staff_phone, $receipt_url, "Bukti Transfer Gaji - " . $salary_month);
-                    }
-
-                    // 3. Kirim PDF slip gaji
-                    $documentUrl = base_url('payroll/pdf/' . uencode($payslip_id));
-                    $this->sendWablasDocument($staff_phone, $documentUrl, "Slip Gaji - " . $salary_month);
-                }
-            } catch (\Throwable $e) {
-                log_message('error', 'Mobile WA Failed: ' . $e->getMessage());
-            }
 
                         // -----------------------------------------------------------
             // MYISN PUSH NOTIFICATION & IN-APP NOTIFICATION

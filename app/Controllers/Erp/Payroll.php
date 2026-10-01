@@ -1806,45 +1806,7 @@ class Payroll extends BaseController {
                 }
                 
                 // -----------------------------------------------------------
-                // 3. SEND WHATSAPP NOTIFICATION & BUKTI TRANSFER (WABLAS)
-                // -----------------------------------------------------------
-                try {
-                    $main_user   = $UsersModel->where('user_id', $id)->first();
-                    $staff_name  = $main_user['first_name'] ?? 'Karyawan';
-                    $staff_phone = $main_user['contact_number'] ?? '';
-
-                    if (!empty($staff_phone)) {
-                        $formatted_salary = number_to_currency($inet_salary, $xin_system['default_currency'], null, 0);
-                        
-                        $wa_message  = "Halo *" . $staff_name . "*,\n\n";
-                        $wa_message .= "Pembayaran gaji bulan *" . $salary_month . "* telah berhasil diproses!\n\n";
-                        $wa_message .= "💵 *Nominal Gaji Bersih:* " . $formatted_salary . "\n";
-                        $wa_message .= "🏦 *Bank Tujuan:* " . ($user_detail['bank_name'] ?? '-') . "\n";
-                        $wa_message .= "🔢 *No. Rekening:* " . ($user_detail['account_number'] ?? '-') . "\n";
-                        $wa_message .= "📋 *No. Referensi Flip:* " . $flip_transaction_id . "\n\n";
-                        $wa_message .= "Mohon cek rekening Anda. Dokumen slip gaji & bukti transfer terlampir.\n";
-                        $wa_message .= "Terima kasih atas kerja keras dan dedikasinya! 🙏";
-
-                        // 1. Kirim Pesan WhatsApp
-                        $this->sendWablasMessage($staff_phone, $wa_message);
-
-                        // 2. Kirim Bukti Transfer Gambar jika Flip langsung menyediakan receipt URL
-                        $receipt_url = $flipResponse->receipt ?? ($flipResponse->receipt_url ?? '');
-                        if (!empty($receipt_url)) {
-                            $this->sendWablasImage($staff_phone, $receipt_url, "Bukti Transfer Gaji - " . $salary_month);
-                        }
-
-                        // 3. Kirim Dokumen Slip Gaji PDF Resmi
-                        $documentUrl = base_url('payroll/pdf/' . uencode($payroll_id));
-                        $this->sendWablasDocument($staff_phone, $documentUrl, "Slip Gaji - " . $salary_month);
-                    }
-                } catch (\Throwable $e) {
-                    log_message('error', 'WhatsApp Payroll Failed: ' . $e->getMessage());
-                }
-                // -----------------------------------------------------------
-
-                // -----------------------------------------------------------
-                // 4. MYISN PUSH NOTIFICATION & IN-APP NOTIFICATION
+                // 3. MYISN PUSH NOTIFICATION & IN-APP NOTIFICATION
                 // -----------------------------------------------------------
                 try {
                     $formatted_salary_notif = number_to_currency($inet_salary, $xin_system['default_currency'], null, 0);
@@ -1887,7 +1849,7 @@ class Payroll extends BaseController {
                 // -----------------------------------------------------------
 
                 // Clean Success Message
-                $Return['result'] = 'Sukses: Dana dikirim via Flip, Notifikasi WA & Notifikasi MyISN terkirim.';
+                $Return['result'] = 'Sukses: Pembayaran gaji berhasil diproses, Notifikasi MyISN terkirim.';
             
             } else {
                 $Return['error'] = lang('Main.xin_error_msg');
