@@ -1905,7 +1905,6 @@ class RentPlanController extends BaseMobileController
 
             $barcode = trim((string)$barcode);
             $db = \Config\Database::connect();
-            $db->transStart();
 
             $this->ensureKurirLogTable($db);
 
@@ -1916,6 +1915,8 @@ class RentPlanController extends BaseMobileController
                     $db->query("ALTER TABLE ci_rentals ADD COLUMN potong_deposit_ongkir TINYINT(1) DEFAULT 0 AFTER jumlah_deposit");
                 }
             } catch (\Throwable $e) {}
+
+            $db->transStart();
 
             // 1. Identify the rental record
             $rental = null;
@@ -2026,6 +2027,7 @@ class RentPlanController extends BaseMobileController
             ];
             if (!empty($savedPhotos)) {
                 $rentalUpdate['foto_pengembalian'] = json_encode($savedPhotos);
+                $rentalUpdate['foto_pengembalian_client'] = basename($savedPhotos[0]);
             }
             if (!empty($savedVideo)) {
                 $rentalUpdate['video_pengembalian'] = $savedVideo;
@@ -2119,7 +2121,9 @@ class RentPlanController extends BaseMobileController
             $db->transComplete();
 
             if ($db->transStatus() === false) {
-                return $this->respond(['status' => false, 'message' => 'Gagal memproses penerimaan laptop.'], 500);
+                $dbErr = $db->error();
+                $errTxt = !empty($dbErr['message']) ? $dbErr['message'] : 'Gagal memproses penerimaan laptop.';
+                return $this->respond(['status' => false, 'message' => $errTxt], 500);
             }
 
             $msg = 'Laptop berhasil diterima. Status laptop ready kembali dan status rental selesai. Ongkir jemput Rp 25.000 dicatat untuk kurir.';
