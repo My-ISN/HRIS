@@ -48,16 +48,15 @@
               <td class="text-left font-weight-bold">Actual</td>
               <?php foreach ($g['months'] as $idx => $m): ?>
                 <td>
-                  <?= $m['actual'] !== null ? number_format((float)$m['actual']) . (!empty($g['unit']) ? ' <small class="text-muted">' . esc($g['unit']) . '</small>' : '') : '-' ?>
-                  <br>
-                  <button type="button" class="btn btn-xs btn-link p-0 mykpi-edit-btn"
+                  <a href="javascript:void(0);" class="mykpi-edit-btn font-weight-bold"
                           data-tracking-id="<?= $g['tracking_id'] ?>"
                           data-frequency="<?= $g['frequency'] ?>"
                           data-month="<?= $idx ?>"
                           data-month-label="<?= $m['label'] ?>"
                           data-target="<?= $m['target'] !== null ? (float)$m['target'] : '' ?>"
-                          data-actual="<?= $m['actual'] !== null ? (float)$m['actual'] : '' ?>"
-                          style="font-size:11px;">edit</button>
+                          data-actual="<?= $m['actual'] !== null ? (float)$m['actual'] : '' ?>">
+                    <?= $m['actual'] !== null ? number_format((float)$m['actual']) . (!empty($g['unit']) ? ' <small class="text-muted">' . esc($g['unit']) . '</small>' : '') : '-' ?>
+                  </a>
                 </td>
               <?php endforeach; ?>
             </tr>
