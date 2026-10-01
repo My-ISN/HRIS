@@ -989,7 +989,13 @@ class Payroll extends BaseController {
 					$company_id = $usession['sup_user_id'];
 				}
 
-				$payment_method = $this->request->getPost('payment_method', FILTER_SANITIZE_STRING) ?? 'cash';
+				$AdvancesalaryModel = new AdvancesalaryModel();
+				$oldRecord = $AdvancesalaryModel->find($id);
+				$wasApproved = ($oldRecord && (int)$oldRecord['status'] === 1);
+				$currentTotalPaid = $oldRecord ? ($oldRecord['total_paid'] ?? 0) : 0;
+				$currentCreatedAt = $oldRecord && !empty($oldRecord['created_at']) ? $oldRecord['created_at'] : date('d-m-Y h:i:s');
+
+				$payment_method = $this->request->getPost('payment_method', FILTER_SANITIZE_STRING) ?: ($oldRecord['payment_method'] ?? 'cash');
 
 				$data = [
 					'company_id'  => $company_id,
@@ -1000,17 +1006,12 @@ class Payroll extends BaseController {
 					'advance_amount'  => $advance_amount,
 					'one_time_deduct'  => $one_time_deduct,
 					'monthly_installment'  => $emi_amount,
-					'total_paid'  => 0,
+					'total_paid'  => $currentTotalPaid,
 					'reason'  => $reason,
 					'status'  => $status,
 					'is_deducted_from_salary'  => 0,
-					'created_at' => date('d-m-Y h:i:s')
+					'created_at' => $currentCreatedAt
 				];
-				$AdvancesalaryModel = new AdvancesalaryModel();
-				
-				// Get old status to prevent duplicate Flip transfer
-				$oldRecord = $AdvancesalaryModel->find($id);
-				$wasApproved = ($oldRecord && (int)$oldRecord['status'] === 1);
 				
 				if ($status == 1 && !$wasApproved && $payment_method !== 'cash') {
 					// Fetch employee details from ci_staff_details
