@@ -281,6 +281,48 @@ class PayrollController extends BaseMobileController
                 log_message('error', 'Mobile WA Failed: ' . $e->getMessage());
             }
 
+                        // -----------------------------------------------------------
+            // MYISN PUSH NOTIFICATION & IN-APP NOTIFICATION
+            // -----------------------------------------------------------
+            try {
+                $formatted_salary_notif = 'Rp ' . number_format($net_salary, 0, ',', '.');
+
+                // Insert to ci_notifications
+                $NotificationsModel = new \App\Models\NotificationsModel();
+                $StaffdetailsModel = new \App\Models\StaffdetailsModel();
+                $staff_det = $StaffdetailsModel->where('user_id', $staff_id)->first();
+                $NotificationsModel->insert([
+                    'company_id'            => $company_id,
+                    'subject'               => 'Gaji Periode ' . $salary_month . ' Telah Dibayarkan',
+                    'notification_code'     => 'PAYROLL-' . $payslip_id,
+                    'department_id'         => $staff_det['department_id'] ?? 0,
+                    'employee_id'           => $staff_id,
+                    'notification_priority' => 3,
+                    'description'           => 'Gaji bulan ' . $salary_month . ' sebesar ' . $formatted_salary_notif . ' telah berhasil dibayarkan.',
+                    'notification_status'   => 1,
+                    'created_by'            => $user_id,
+                    'created_at'            => date('Y-m-d H:i:s')
+                ]);
+
+                // Send FCM Push Notification to MyISN
+                $db = \Config\Database::connect();
+                $tokens = $db->table('ci_user_fcm_tokens')->where('user_id', $staff_id)->get()->getResultArray();
+                if (!empty($tokens)) {
+                    $fcmTokens = array_column($tokens, 'fcm_token');
+                    $notifTitle = "💰 Gaji Telah Dibayarkan!";
+                    $notifBody = "Gaji Anda untuk periode " . $salary_month . " sebesar " . $formatted_salary_notif . " telah berhasil ditransfer. Cek slip gaji Anda di MyISN!";
+
+                    self::send_push($fcmTokens, $notifTitle, $notifBody, [
+                        'type'         => 'payroll',
+                        'target_id'    => (string)$payslip_id,
+                        'payslip_id'   => (string)$payslip_id,
+                        'salary_month' => (string)$salary_month,
+                    ]);
+                }
+            } catch (\Throwable $e) {
+                log_message('error', 'Mobile MyISN Push Payroll Notification Error: ' . $e->getMessage());
+            }
+
             return $this->respond(['status' => true, 'message' => 'Payment processed successfully via Flip', 'payslip_id' => $payslip_id, 'flip_id' => $flip_transaction_id]);
         } catch (\Throwable $e) {
             return $this->respond(['status' => false, 'message' => $e->getMessage()], 500);

@@ -1836,8 +1836,51 @@ class Payroll extends BaseController {
                 }
                 // -----------------------------------------------------------
 
+                // -----------------------------------------------------------
+                // 4. MYISN PUSH NOTIFICATION & IN-APP NOTIFICATION
+                // -----------------------------------------------------------
+                try {
+                    $formatted_salary_notif = number_to_currency($inet_salary, $xin_system['default_currency'], null, 0);
+
+                    // Insert to ci_notifications
+                    $NotificationsModel = new \App\Models\NotificationsModel();
+                    $StaffdetailsModel = new \App\Models\StaffdetailsModel();
+                    $staff_det = $StaffdetailsModel->where('user_id', $id)->first();
+                    $NotificationsModel->insert([
+                        'company_id'            => $company_id,
+                        'subject'               => 'Gaji Periode ' . $salary_month . ' Telah Dibayarkan',
+                        'notification_code'     => 'PAYROLL-' . $payroll_id,
+                        'department_id'         => $staff_det['department_id'] ?? 0,
+                        'employee_id'           => $id,
+                        'notification_priority' => 3,
+                        'description'           => 'Gaji bulan ' . $salary_month . ' sebesar ' . $formatted_salary_notif . ' telah berhasil dibayarkan.',
+                        'notification_status'   => 1,
+                        'created_by'            => $usession['sup_user_id'] ?? 1,
+                        'created_at'            => date('Y-m-d H:i:s')
+                    ]);
+
+                    // Send FCM Push Notification to MyISN
+                    $db = \Config\Database::connect();
+                    $tokens = $db->table('ci_user_fcm_tokens')->where('user_id', $id)->get()->getResultArray();
+                    if (!empty($tokens)) {
+                        $fcmTokens = array_column($tokens, 'fcm_token');
+                        $notifTitle = "💰 Gaji Telah Dibayarkan!";
+                        $notifBody = "Gaji Anda untuk periode " . $salary_month . " sebesar " . $formatted_salary_notif . " telah berhasil ditransfer. Cek slip gaji Anda di MyISN!";
+                        
+                        \App\Controllers\MobileApi::send_push($fcmTokens, $notifTitle, $notifBody, [
+                            'type'         => 'payroll',
+                            'target_id'    => (string)$payroll_id,
+                            'payslip_id'   => (string)$payroll_id,
+                            'salary_month' => (string)$salary_month,
+                        ]);
+                    }
+                } catch (\Throwable $e) {
+                    log_message('error', 'MyISN Push Payroll Notification Error: ' . $e->getMessage());
+                }
+                // -----------------------------------------------------------
+
                 // Clean Success Message
-                $Return['result'] = 'Sukses: Dana dikirim via Flip & Notifikasi WA terkirim.';
+                $Return['result'] = 'Sukses: Dana dikirim via Flip, Notifikasi WA & Notifikasi MyISN terkirim.';
             
             } else {
                 $Return['error'] = lang('Main.xin_error_msg');
