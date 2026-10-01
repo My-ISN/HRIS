@@ -73,6 +73,7 @@ class RentalModel extends Model
         'nama_rekening',
         'jumlah_deposit',
         'status_deposit',
+        'potong_deposit_ongkir',
         'accessories',
         'jabatan',
         'laptop_cadangan',
