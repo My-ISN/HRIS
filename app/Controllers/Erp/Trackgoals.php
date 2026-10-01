@@ -783,6 +783,7 @@ class Trackgoals extends BaseController {
 		$frequency   = $this->request->getPost('frequency') ?: 'monthly';
 		$year        = (int) $this->request->getPost('year');
 		$targets     = $this->request->getPost('targets'); // array 1..12
+		$daily_targets = $this->request->getPost('daily_targets');
 
 		if (!$tracking_id || !$owner_id) {
 			return $this->response->setJSON(['status'=>'error','message'=>'Goal dan Owner wajib dipilih.']);
@@ -794,8 +795,43 @@ class Trackgoals extends BaseController {
 		} else {
 			$GoalOwnerModel->insert(['tracking_id' => $tracking_id, 'owner_id' => $owner_id, 'frequency' => $frequency]);
 		}
+		
+		$GoalDailyActualModel = new \App\Models\GoalDailyActualModel();
 
-		if (is_array($targets)) {
+		if ($frequency === 'daily' && is_array($daily_targets)) {
+			foreach ($daily_targets as $m => $days) {
+				$month_sum = 0;
+				foreach ($days as $d => $target_val) {
+					if ($target_val === '') continue;
+					$actual_date = sprintf('%04d-%02d-%02d', $year, $m, $d);
+					
+					$exist_daily = $GoalDailyActualModel->where('tracking_id', $tracking_id)
+						->where('owner_id', $owner_id)->where('actual_date', $actual_date)->first();
+						
+					if ($exist_daily) {
+						$GoalDailyActualModel->update($exist_daily['id'], ['target_value' => $target_val]);
+					} else {
+						$GoalDailyActualModel->insert([
+							'tracking_id' => $tracking_id,
+							'owner_id' => $owner_id,
+							'actual_date' => $actual_date,
+							'target_value' => $target_val
+						]);
+					}
+					$month_sum += (float) $target_val;
+				}
+				
+				if ($month_sum > 0) {
+					$exist_monthly = $GoalMonthlyModel->where('tracking_id', $tracking_id)
+						->where('owner_id', $owner_id)->where('year', $year)->where('month', $m)->first();
+					if ($exist_monthly) {
+						$GoalMonthlyModel->update($exist_monthly['id'], ['target_value' => $month_sum]);
+					} else {
+						$GoalMonthlyModel->insert(['tracking_id' => $tracking_id, 'owner_id' => $owner_id, 'year' => $year, 'month' => $m, 'target_value' => $month_sum]);
+					}
+				}
+			}
+		} elseif (is_array($targets)) {
 			for ($m = 1; $m <= 12; $m++) {
 				if (!isset($targets[$m]) || $targets[$m] === '') continue;
 				$exist = $GoalMonthlyModel->where('tracking_id', $tracking_id)
