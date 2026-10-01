@@ -347,7 +347,7 @@ class Payroll extends BaseController {
 					if($fadvance_salary && $fadvance_salary['advance_amount']!= $fadvance_salary['total_paid']){
 						$monthly_installment = $fadvance_salary['monthly_installment'];
 						$re_amount = $fadvance_salary['advance_amount'] - $fadvance_salary['total_paid'];
-						$deduct_salary = ($fadvance_salary['one_time_deduct']==1) ? $re_amount : ($monthly_installment > $re_amount ? $re_amount : $monthly_installment);
+						$deduct_salary = ($fadvance_salary['one_time_deduct']==1 || (float)$monthly_installment <= 0) ? $re_amount : ($monthly_installment > $re_amount ? $re_amount : $monthly_installment);
 					}
 				} 
 
@@ -358,7 +358,7 @@ class Payroll extends BaseController {
 					if($flo_advance_salary && $flo_advance_salary['advance_amount']!= $flo_advance_salary['total_paid']){
 						$lo_monthly_installment = $flo_advance_salary['monthly_installment'];
 						$lo_re_amount = $flo_advance_salary['advance_amount'] - $flo_advance_salary['total_paid'];
-						$lo_deduct_salary = ($flo_advance_salary['one_time_deduct']==1) ? $lo_re_amount : ($lo_monthly_installment > $lo_re_amount ? $lo_re_amount : $lo_monthly_installment);
+						$lo_deduct_salary = ($flo_advance_salary['one_time_deduct']==1 || (float)$lo_monthly_installment <= 0) ? $lo_re_amount : ($lo_monthly_installment > $lo_re_amount ? $lo_re_amount : $lo_monthly_installment);
 					}
 				}
 				
@@ -876,14 +876,16 @@ class Payroll extends BaseController {
 					$staff_id = $assigned_ids;
 					$company_id = $usession['sup_user_id'];
 				}
+				$payment_method = $this->request->getPost('payment_method', FILTER_SANITIZE_STRING) ?? 'cash';
 				$data = [
 					'company_id'  => $company_id,
 					'employee_id' => $staff_id,
 					'month_year'  => $month_year,
+					'salary_type' => 'advance',
+					'payment_method' => $payment_method,
 					'advance_amount'  => $advance_amount,
 					'one_time_deduct'  => $one_time_deduct,
 					'monthly_installment'  => $emi_amount,
-					'salary_type'  => 'advance',
 					'total_paid'  => 0,
 					'reason'  => $reason,
 					'status'  => 0,
@@ -969,8 +971,8 @@ class Payroll extends BaseController {
 					$emi_amount = $advance_amount;
 				} else {
 					$iemi_amount = $this->request->getPost('emi_amount',FILTER_SANITIZE_STRING);
-					if($iemi_amount == ''){
-						$emi_amount = 0;
+					if($iemi_amount == '' || (float)$iemi_amount <= 0){
+						$emi_amount = $advance_amount;
 					} else {
 						$emi_amount = $this->request->getPost('emi_amount',FILTER_SANITIZE_STRING);
 					}
@@ -986,14 +988,18 @@ class Payroll extends BaseController {
 					$staff_id = $assigned_ids;
 					$company_id = $usession['sup_user_id'];
 				}
+
+				$payment_method = $this->request->getPost('payment_method', FILTER_SANITIZE_STRING) ?? 'cash';
+
 				$data = [
 					'company_id'  => $company_id,
 					'employee_id' => $staff_id,
 					'month_year'  => $month_year,
+					'salary_type' => 'advance',
+					'payment_method' => $payment_method,
 					'advance_amount'  => $advance_amount,
 					'one_time_deduct'  => $one_time_deduct,
 					'monthly_installment'  => $emi_amount,
-					'salary_type'  => 'advance',
 					'total_paid'  => 0,
 					'reason'  => $reason,
 					'status'  => $status,
@@ -1006,7 +1012,7 @@ class Payroll extends BaseController {
 				$oldRecord = $AdvancesalaryModel->find($id);
 				$wasApproved = ($oldRecord && (int)$oldRecord['status'] === 1);
 				
-				if ($status == 1 && !$wasApproved) {
+				if ($status == 1 && !$wasApproved && $payment_method !== 'cash') {
 					// Fetch employee details from ci_staff_details
 					$StaffdetailsModel = new \App\Models\StaffdetailsModel();
 					$staff_detail = $StaffdetailsModel->where('user_id', $staff_id)->first();
@@ -1071,6 +1077,21 @@ class Payroll extends BaseController {
 							'table_name'  => 'ci_advance_salary',
 							'record_id'   => $id,
 							'description' => "Kasbon sebesar Rp " . number_format($advance_amount, 0, ',', '.') . " disetujui dan ditransfer ke {$staff_detail['bank_name']} - {$account_number} a.n. {$staff_name} | Flip ID: {$flipResponse->id}",
+							'created_at'  => date('Y-m-d H:i:s'),
+						]);
+					} catch (\Throwable $e) {}
+				} elseif ($status == 1 && !$wasApproved && $payment_method === 'cash') {
+					// Cash disbursement: Log activity without calling Flip
+					try {
+						$staff_user = $UsersModel->where('user_id', $staff_id)->first();
+						$staff_name = $staff_user ? ($staff_user['first_name'] . ' ' . $staff_user['last_name']) : 'Karyawan';
+						$db = \Config\Database::connect();
+						$db->table('ci_user_activity_logs')->insert([
+							'user_id'     => $usession['sup_user_id'] ?? 0,
+							'action'      => 'APPROVE_ADVANCE_SALARY_CASH',
+							'table_name'  => 'ci_advance_salary',
+							'record_id'   => $id,
+							'description' => "Kasbon sebesar Rp " . number_format($advance_amount, 0, ',', '.') . " disetujui dan diserahkan secara TUNAI (Cash) kepada {$staff_name}",
 							'created_at'  => date('Y-m-d H:i:s'),
 						]);
 					} catch (\Throwable $e) {}
@@ -1361,7 +1382,7 @@ class Payroll extends BaseController {
             if($fadvance_salary && $fadvance_salary['advance_amount'] != $fadvance_salary['total_paid']){
                 $monthly_installment = $fadvance_salary['monthly_installment'];
                 $re_amount = $fadvance_salary['advance_amount'] - $fadvance_salary['total_paid'];
-                $deduct_salary = ($fadvance_salary['one_time_deduct'] == 1) ? $re_amount : ($monthly_installment > $re_amount ? $re_amount : $monthly_installment);
+                $deduct_salary = ($fadvance_salary['one_time_deduct'] == 1 || (float)$monthly_installment <= 0) ? $re_amount : ($monthly_installment > $re_amount ? $re_amount : $monthly_installment);
                 $is_advance_deducted = 1;
             }
 
@@ -1371,7 +1392,7 @@ class Payroll extends BaseController {
             if($flo_advance_salary && $flo_advance_salary['advance_amount'] != $flo_advance_salary['total_paid']){
                 $lo_monthly_installment = $flo_advance_salary['monthly_installment'];
                 $lo_re_amount = $flo_advance_salary['advance_amount'] - $flo_advance_salary['total_paid'];
-                $lo_deduct_salary = ($flo_advance_salary['one_time_deduct'] == 1) ? $lo_re_amount : ($lo_monthly_installment > $lo_re_amount ? $lo_re_amount : $lo_monthly_installment);
+                $lo_deduct_salary = ($flo_advance_salary['one_time_deduct'] == 1 || (float)$lo_monthly_installment <= 0) ? $lo_re_amount : ($lo_monthly_installment > $lo_re_amount ? $lo_re_amount : $lo_monthly_installment);
                 $lo_is_advance_deducted = 1;
             }
 

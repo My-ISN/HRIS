@@ -170,6 +170,22 @@ $dataPayslip = [
                     </tr>
                     <?php endforeach; ?>
                 <?php endif; ?>
+
+                <!-- Advance Salary / Kasbon -->
+                <?php if(!empty($payslip_data['advance_salary_amount']) && (float)$payslip_data['advance_salary_amount'] > 0): ?>
+                    <tr>
+                        <td><?= lang('Main.xin_advance_salary') ?> (Kasbon)</td>
+                        <td class="text-right text-danger"><?= number_to_currency($payslip_data['advance_salary_amount'], $xin_system['default_currency'] ?? 'USD') ?></td>
+                    </tr>
+                <?php endif; ?>
+
+                <!-- Loan / Pinjaman -->
+                <?php if(!empty($payslip_data['loan_amount']) && (float)$payslip_data['loan_amount'] > 0): ?>
+                    <tr>
+                        <td><?= lang('Main.xin_loan') ?> (Pinjaman)</td>
+                        <td class="text-right text-danger"><?= number_to_currency($payslip_data['loan_amount'], $xin_system['default_currency'] ?? 'USD') ?></td>
+                    </tr>
+                <?php endif; ?>
             </tbody>
         </table>
     </div>
@@ -189,7 +205,12 @@ $dataPayslip = [
         </tr>
         <tr>
             <th><?= lang('Payroll.xin_total_deductions') ?>:</th>
-            <td class="text-right text-danger"><?= number_to_currency($payslip_data['total_statutory_deductions'] ?? 0, $xin_system['default_currency'] ?? 'USD') ?></td>
+            <td class="text-right text-danger"><?= number_to_currency(
+                ($payslip_data['total_statutory_deductions'] ?? 0) + 
+                ((float)($payslip_data['advance_salary_amount'] ?? 0)) + 
+                ((float)($payslip_data['loan_amount'] ?? 0)), 
+                $xin_system['default_currency'] ?? 'USD'
+            ) ?></td>
         </tr>
         <tr style="border-top: 2px solid #333;">
             <th><?= lang('Payroll.xin_net_pay') ?>:</th>

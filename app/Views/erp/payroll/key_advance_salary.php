@@ -129,8 +129,20 @@ $get_animate = '';
                       </div>
                     </div>
                   </div>
-                  <input type="hidden" class="one_time_deduct" name="one_time_deduct" value="0">
+                  <input type="hidden" class="one_time_deduct" name="one_time_deduct" value="1">
                   <input type="hidden" name="emi_amount" id="monthly_installment" value="0">
+                  <div class="col-md-12">
+                    <div class="form-group">
+                      <label for="payment_method">
+                        <i class="feather icon-credit-card mr-1 text-primary"></i> <strong>Metode Penyerahan Kasbon</strong>
+                      </label>
+                      <select class="form-control" name="payment_method" data-plugin="select_hrm">
+                        <option value="cash" selected>💵 Cash / Tunai (Diberikan Manual)</option>
+                        <option value="transfer">🔄 Transfer Otomatis via Flip</option>
+                      </select>
+                      <small class="form-text text-muted mt-1">Pilih <strong>Cash</strong> jika uang sudah diserahkan langsung secara tunai ke staff agar tidak mentrigger transfer Flip otomatis.</small>
+                    </div>
+                  </div>
               <div class="col-md-12">
                 <div class="form-group">
                   <label for="award_information">

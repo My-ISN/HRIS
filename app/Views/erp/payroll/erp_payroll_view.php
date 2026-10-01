@@ -105,10 +105,10 @@ $otherpayment_amount= array_sum(array_column($pay_otherpayment, 'pay_amount'));
 $statutory_amount   = array_sum(array_column($pay_statutory,    'pay_amount'));
 $optional_amount    = array_sum(array_column($pay_optional,     'contract_amount'));
 
-$adv_sal   = $payslip_data['advance_salary'] ?? 0;
-$loan_amt  = $payslip_data['loan_amount']    ?? 0;
+$adv_sal   = !empty($payslip_data['advance_salary_amount']) ? (float)$payslip_data['advance_salary_amount'] : (float)($payslip_data['advance_salary'] ?? 0);
+$loan_amt  = (float)($payslip_data['loan_amount'] ?? 0);
 $total_earning   = $payslip_data['basic_salary'] + $allowance_amount + $commission_amount + $otherpayment_amount;
-$total_deduction = $statutory_amount + $optional_amount;
+$total_deduction = $statutory_amount + $optional_amount + $adv_sal + $loan_amt;
 
 // Employee Name
 $emp_name = $user_data ? trim($user_data['first_name'] . ' ' . $user_data['last_name']) : lang('Users.xin_user_data_removed');
@@ -599,19 +599,6 @@ if (!function_exists('terbilang_id')) {
           <?php endforeach; ?>
         <?php endif; ?>
 
-        <?php if ($adv_sal > 0): ?>
-          <div class="slip-row-item">
-            <span class="item-title"><i class="feather icon-corner-down-right"></i><?= lang('Main.xin_advance_salary') ?></span>
-            <span class="item-val earn">+ <?= number_to_currency($adv_sal, $xin_system['default_currency'], null, 0) ?></span>
-          </div>
-        <?php endif; ?>
-
-        <?php if ($loan_amt > 0): ?>
-          <div class="slip-row-item">
-            <span class="item-title"><i class="feather icon-corner-down-right"></i><?= lang('Main.xin_loan') ?></span>
-            <span class="item-val earn">+ <?= number_to_currency($loan_amt, $xin_system['default_currency'], null, 0) ?></span>
-          </div>
-        <?php endif; ?>
       </div>
 
       <!-- Right Column: Potongan -->
@@ -639,7 +626,21 @@ if (!function_exists('terbilang_id')) {
           <?php endforeach; ?>
         <?php endif; ?>
 
-        <?php if ($count_pay_statutory === 0 && $count_pay_optional === 0): ?>
+        <?php if ($adv_sal > 0): ?>
+          <div class="slip-row-item">
+            <span class="item-title"><i class="feather icon-corner-down-right"></i><?= lang('Main.xin_advance_salary') ?> (Kasbon)</span>
+            <span class="item-val dedu">- <?= number_to_currency($adv_sal, $xin_system['default_currency'], null, 0) ?></span>
+          </div>
+        <?php endif; ?>
+
+        <?php if ($loan_amt > 0): ?>
+          <div class="slip-row-item">
+            <span class="item-title"><i class="feather icon-corner-down-right"></i><?= lang('Main.xin_loan') ?> (Pinjaman)</span>
+            <span class="item-val dedu">- <?= number_to_currency($loan_amt, $xin_system['default_currency'], null, 0) ?></span>
+          </div>
+        <?php endif; ?>
+
+        <?php if ($count_pay_statutory === 0 && $count_pay_optional === 0 && $adv_sal <= 0 && $loan_amt <= 0): ?>
           <div style="padding: 24px 0; text-align: center; color: #94a3b8; font-size: 13px;">
             <i class="feather icon-check-circle d-block mb-1" style="font-size: 26px; color: #10b981;"></i>
             Tidak Ada Potongan

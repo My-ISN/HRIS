@@ -138,6 +138,24 @@ $result = $AdvancesalaryModel->where('advance_salary_id', $advance_salary_id)->f
         </select>
       </div>
     </div>
+  <div class="col-md-12">
+    <div class="form-group">
+      <label for="payment_method">
+        <i class="feather icon-credit-card mr-1 text-primary"></i> <strong>Metode Penyerahan Kasbon</strong> <span class="text-danger">*</span>
+      </label>
+      <select class="form-control" name="payment_method" id="advance_payment_method">
+        <option value="cash" <?php if(($result['payment_method'] ?? 'cash') === 'cash'):?> selected <?php endif;?>>
+          💵 Cash / Tunai (Sudah Diberikan Manual Langsung ke Staff)
+        </option>
+        <option value="transfer" <?php if(($result['payment_method'] ?? '') === 'transfer'):?> selected <?php endif;?>>
+          🔄 Transfer Otomatis via Flip (Kirim Dana ke Rekening Bank)
+        </option>
+      </select>
+      <small class="form-text text-muted mt-1" id="payment_method_helper">
+        Pilih <strong>Cash</strong> jika uang sudah diserahkan langsung secara tunai ke staff agar tidak mentrigger transfer Flip otomatis.
+      </small>
+    </div>
+  </div>
   <?php endif;?>
   <div class="col-md-12">
     <div class="form-group">
@@ -167,6 +185,9 @@ $result = $AdvancesalaryModel->where('advance_salary_id', $advance_salary_id)->f
     <?php if($result['status']=='1'):?>
     <div class="alert alert-success" role="alert">
         <?= lang('Main.xin_advance_salary_request_accepted');?>
+        <?php if(!empty($result['payment_method'])): ?>
+          &bull; Diserahkan via: <strong><?= $result['payment_method'] === 'cash' ? '💵 Tunai (Cash)' : '🔄 Transfer Flip' ?></strong>
+        <?php endif; ?>
     </div>
     <?php endif;?>
     <?php if($result['status']=='2'):?>
@@ -197,6 +218,13 @@ $result = $AdvancesalaryModel->where('advance_salary_id', $advance_salary_id)->f
 		Ladda.bind('button[type=submit]');
 		$('[data-plugin="select_hrm"]').select2($(this).attr('data-options'));
 		$('[data-plugin="select_hrm"]').select2({ width:'100%' });	 
+		$("#advance_payment_method").change(function(){
+			if($(this).val() === 'cash') {
+				$('#payment_method_helper').html('<span class="text-success"><i class="feather icon-check-circle mr-1"></i> Mode Tunai: Uang sudah diserahkan langsung. Sistem tidak akan mentrigger transfer Flip saat di-Accept.</span>');
+			} else {
+				$('#payment_method_helper').html('<span class="text-info"><i class="feather icon-info mr-1"></i> Mode Transfer: Sistem akan otomatis mengirim dana ke rekening bank karyawan via Flip saat di-Accept.</span>');
+			}
+		});
 		$(".mone_time_deduct").change(function(){
 			if($(this).val()==1){
 				$('#mmonthly_installment').attr('disabled',true);

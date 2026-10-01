@@ -751,8 +751,8 @@ $field_id = $request->getGet('field_id'); // Ensure this variable exists
           <table class="table table-borderless mb-0">
             <tbody>
               <tr>
-                <td><p class="m-0 d-inline-block align-middle"><?= lang('Main.xin_advance_salary');?></p></td>  
-                <td class="text-right"><?= number_to_currency($advance_salary, $xin_system['default_currency'], null, 0);?></td>
+                <td><p class="m-0 d-inline-block align-middle"><?= lang('Main.xin_advance_salary');?> (Kasbon)</p></td>  
+                <td class="text-right <?= (float)$advance_salary > 0 ? 'text-danger font-weight-bold' : ''; ?>"><?= (float)$advance_salary > 0 ? '- ' : ''; ?><?= number_to_currency($advance_salary, $xin_system['default_currency'], null, 0);?></td>
               </tr>
             </tbody>
           </table>
@@ -764,8 +764,8 @@ $field_id = $request->getGet('field_id'); // Ensure this variable exists
           <table class="table table-borderless mb-0">
             <tbody>
               <tr>
-                <td><p class="m-0 d-inline-block align-middle"><?= lang('Main.xin_loan');?></p></td>
-                <td class="text-right"><?= number_to_currency($loan, $xin_system['default_currency'], null, 0);?></td>
+                <td><p class="m-0 d-inline-block align-middle"><?= lang('Main.xin_loan');?> (Pinjaman)</p></td>
+                <td class="text-right <?= (float)$loan > 0 ? 'text-danger font-weight-bold' : ''; ?>"><?= (float)$loan > 0 ? '- ' : ''; ?><?= number_to_currency($loan, $xin_system['default_currency'], null, 0);?></td>
               </tr>
             </tbody>
           </table>
