@@ -278,9 +278,12 @@ $field_id = $request->getGet('field_id'); // Ensure this variable exists
       }
 
       // Hitung uang makan total — hanya untuk shift OFFICE HOUR ISN
+      // Jika staf ada lembur, maka hari kerja + jumlah hari lemburnya x 20.000
+      $cnt_ot = count($ot_rows);
+      $total_hari_uang_makan = $hari_hadir + $cnt_ot;
       $uang_makan_total = 0;
       if (stripos($shift_name, 'ISN') !== false) {
-          $uang_makan_total = $hari_hadir * $UANG_MAKAN_PER_HARI;
+          $uang_makan_total = $total_hari_uang_makan * $UANG_MAKAN_PER_HARI;
       }
       $allowance_amount += $uang_makan_total;
 
@@ -497,7 +500,7 @@ $field_id = $request->getGet('field_id'); // Ensure this variable exists
               <tr style="background-color: #f0fdf4;">
                   <td class="pl-4 text-muted" style="font-size: 0.85rem;">
                       <i class="feather icon-corner-down-right mr-2"></i>
-                      🍱 Uang Makan (<?= $hari_hadir ?> hari × Rp <?= number_format($UANG_MAKAN_PER_HARI, 0, ',', '.') ?>)
+                      🍱 Uang Makan (<?= $total_hari_uang_makan ?> hari <?= $cnt_ot > 0 ? '[lembur ' . $cnt_ot . ' hari] ' : '' ?>× Rp <?= number_format($UANG_MAKAN_PER_HARI, 0, ',', '.') ?>)
                   </td>
                   <td class="text-right text-success" style="font-size: 0.85rem;">
                       + <?= number_to_currency($uang_makan_total, $xin_system['default_currency'], null, 0);?>

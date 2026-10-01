@@ -495,11 +495,13 @@ class Payroll extends BaseController {
 							}
 						}
 					}
-				// Uang makan hanya untuk shift OFFICE HOUR ISN
+				// Uang makan hanya untuk shift OFFICE HOUR ISN (hari hadir + hari lembur)
 				$uang_makan_total = 0;
 				$shift_nama = $shift_row['shift_name'] ?? '';
+				$cnt_ot = !empty($ot_rows) ? count($ot_rows) : 0;
+				$total_hari_uang_makan = $hari_hadir + $cnt_ot;
 				if (stripos($shift_nama, 'ISN') !== false) {
-					$uang_makan_total = $hari_hadir * $UANG_MAKAN_PER_HARI;
+					$uang_makan_total = $total_hari_uang_makan * $UANG_MAKAN_PER_HARI;
 				}
 				$allowance_amount += $uang_makan_total;
 
@@ -1612,8 +1614,10 @@ class Payroll extends BaseController {
                 }
             }
 
-            // Hitung Uang Makan & Update Allowance
-            $uang_makan_total = $hari_hadir * $UANG_MAKAN_PER_HARI;
+            // Hitung Uang Makan & Update Allowance (hari hadir + hari lembur)
+            $cnt_ot = !empty($ot_rows) ? count($ot_rows) : 0;
+            $total_hari_uang_makan = $hari_hadir + $cnt_ot;
+            $uang_makan_total = $total_hari_uang_makan * $UANG_MAKAN_PER_HARI;
             $allowance_amount += $uang_makan_total;
 
             if ($shift_belum_diset) {
@@ -1727,13 +1731,14 @@ class Payroll extends BaseController {
                 foreach($salary_allowances as $sl) {
                     $PayallowancesModel->insert([ 'payslip_id' => $payroll_id, 'staff_id' => $id, 'salary_month' => date('Y-m'), 'pay_title' => $sl['option_title'], 'pay_amount' => $sl['contract_amount'], 'is_taxable' => $sl['contract_tax_option'], 'is_fixed' => $sl['is_fixed'], 'created_at' => date('d-m-Y h:i:s') ]);
                 }
-                // Insert Uang Makan otomatis dari data kehadiran
+                // Insert Uang Makan otomatis dari data kehadiran & lembur
                 if ($uang_makan_total > 0) {
+                    $makan_title = 'Uang Makan (' . $total_hari_uang_makan . ' hari ' . ($cnt_ot > 0 ? '[lembur ' . $cnt_ot . ' hari] ' : '') . '× Rp ' . number_format($UANG_MAKAN_PER_HARI, 0, ',', '.') . ')';
                     $PayallowancesModel->insert([
                         'payslip_id'   => $payroll_id,
                         'staff_id'     => $id,
                         'salary_month' => date('Y-m', strtotime($salary_month)),
-                        'pay_title'    => 'Uang Makan (' . $hari_hadir . ' hari × Rp ' . number_format($UANG_MAKAN_PER_HARI, 0, ',', '.') . ')',
+                        'pay_title'    => $makan_title,
                         'pay_amount'   => $uang_makan_total,
                         'is_taxable'   => 0,
                         'is_fixed'     => 0,

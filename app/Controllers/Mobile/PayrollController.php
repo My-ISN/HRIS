@@ -445,11 +445,34 @@ class PayrollController extends BaseMobileController
                 }
             }
 
-            $total_uang_makan = $hari_hadir * $UANG_MAKAN_PER_HARI;
+            // Overtime / Lembur
+            $total_overtime = 0;
+            $cnt_ot = 0;
+            if ($db->tableExists('ci_timesheet_request')) {
+                $ot_rows = $db->table('ci_timesheet_request')
+                    ->where('staff_id', $staff_id)
+                    ->where('is_approved', 1)
+                    ->where('overtime_amount >', 0)
+                    ->groupStart()
+                        ->like('request_date', $meal_month, 'after')
+                        ->orWhere('request_month', $meal_month)
+                    ->groupEnd()
+                    ->get()->getResultArray();
+                $cnt_ot = count($ot_rows);
+                foreach ($ot_rows as $otr) {
+                    $total_overtime += (float)($otr['overtime_amount'] ?? 0);
+                }
+            }
+
+            $total_hari_uang_makan = $hari_hadir + $cnt_ot;
+            $total_uang_makan = $total_hari_uang_makan * $UANG_MAKAN_PER_HARI;
 
             $total_allowance = 0;
             foreach ($allowances as $a) $total_allowance += $a['contract_amount'];
             $total_allowance += $total_uang_makan;
+            if ($total_overtime > 0) {
+                $total_allowance += $total_overtime;
+            }
 
             $total_commission = 0;
             foreach ($commissions as $c) $total_commission += $c['contract_amount'];
@@ -482,9 +505,18 @@ class PayrollController extends BaseMobileController
 
             $net_salary = ($basic_salary + $total_allowance + $total_commission + $total_others) - ($total_statutory + $deduct_salary + $lo_deduct_salary + $total_optional + $potongan_absensi_total);
 
+            $makan_label = "Uang Makan ($total_hari_uang_makan hari" . ($cnt_ot > 0 ? " [lembur $cnt_ot hari]" : "") . ")";
+            $allowance_list = array_merge(
+                array_map(fn($a) => ['title' => $a['option_title'], 'amount' => $a['contract_amount']], $allowances),
+                [['title' => $makan_label, 'amount' => $total_uang_makan]]
+            );
+            if ($total_overtime > 0) {
+                $allowance_list[] = ['title' => "Uang Lembur ({$cnt_ot}x lembur)", 'amount' => $total_overtime];
+            }
+
             $breakdown = [
                 'basic_salary' => $basic_salary,
-                'allowances' => array_merge(array_map(fn($a) => ['title' => $a['option_title'], 'amount' => $a['contract_amount']], $allowances), [['title' => "Uang Makan ($hari_hadir hari)", 'amount' => $total_uang_makan]]),
+                'allowances' => $allowance_list,
                 'commissions' => array_map(fn($c) => ['title' => $c['option_title'], 'amount' => $c['contract_amount']], $commissions),
                 'other_payments' => array_map(fn($o) => ['title' => $o['option_title'], 'amount' => $o['contract_amount']], $others),
                 'statutory_deductions' => array_map(fn($s) => ['title' => $s['option_title'], 'amount' => $s['contract_amount']], $statutory),
