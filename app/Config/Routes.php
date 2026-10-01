@@ -259,7 +259,14 @@ $routes->get('erp/subscriptions/dialog_category', 'Subscriptions::dialog_categor
  * Route Definitions
  * --------------------------------------------------------------------
  */
- // ── Diskon Rental ─────────────────────────────────────────────
+ // ── Reimbursement (Klaim Biaya) ─────────────────────────────────
+$routes->get('erp/reimbursement-list',          'Reimbursement::index',              ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->get('erp/reimbursement/list',          'Reimbursement::reimbursement_list', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->post('erp/reimbursement/add',          'Reimbursement::add_reimbursement',  ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->post('erp/reimbursement/update_status','Reimbursement::update_status',     ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->post('erp/reimbursement/delete',       'Reimbursement::delete_reimbursement',['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+
+// ── Diskon Rental ─────────────────────────────────────────────
 $routes->get( 'erp/diskon',        'Discount::index',  ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
 $routes->get( 'erp/diskon/list',   'Discount::list',   ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
 $routes->post('erp/diskon/store',  'Discount::store',  ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);

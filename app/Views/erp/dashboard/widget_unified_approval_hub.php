@@ -117,12 +117,33 @@ if (!empty($usession['sup_user_id'])) {
             $pending_leaves = [];
         }
 
+        // 6. Query Pending Reimbursements (status = 0)
+        $pending_reimbursements = [];
+        try {
+            $q_reim = $db_ci->query("
+                SELECT r.*, u.first_name, u.last_name, u.profile_photo, d.department_name
+                FROM ci_reimbursement_requests r
+                LEFT JOIN ci_erp_users u ON r.employee_id = u.user_id
+                LEFT JOIN ci_erp_users_details sd ON u.user_id = sd.user_id
+                LEFT JOIN ci_departments d ON sd.department_id = d.department_id
+                WHERE r.status = 0
+                ORDER BY r.reimbursement_id DESC LIMIT 30
+            ");
+            if ($q_reim && is_object($q_reim) && method_exists($q_reim, 'getResultArray')) {
+                $pending_reimbursements = $q_reim->getResultArray() ?: [];
+            }
+        } catch (\Throwable $e) {
+            log_message('error', 'Error fetching pending reimbursements: ' . $e->getMessage());
+            $pending_reimbursements = [];
+        }
+
         $cnt_todo   = count($pending_todos);
         $cnt_idea   = count($pending_ideas);
         $cnt_att    = count($pending_attendance);
         $cnt_bor    = count($pending_borrowings);
         $cnt_lev    = count($pending_leaves);
-        $total_pending = $cnt_todo + $cnt_idea + $cnt_att + $cnt_bor + $cnt_lev;
+        $cnt_reim   = count($pending_reimbursements);
+        $total_pending = $cnt_todo + $cnt_idea + $cnt_att + $cnt_bor + $cnt_lev + $cnt_reim;
 
         // Tentukan tab aktif pertama: prioritas tab yang memiliki data > 0
         $active_tab = 'todo';
@@ -136,6 +157,8 @@ if (!empty($usession['sup_user_id'])) {
             $active_tab = 'bor';
         } elseif ($cnt_lev > 0) {
             $active_tab = 'lev';
+        } elseif ($cnt_reim > 0) {
+            $active_tab = 'reim';
         }
 ?>
 
@@ -205,6 +228,14 @@ if (!empty($usession['sup_user_id'])) {
             <a class="nav-link <?= $active_tab === 'lev' ? 'active' : '' ?>" id="tab-lev-link" data-toggle="pill" href="#tab-lev" role="tab" aria-controls="tab-lev" aria-selected="<?= $active_tab === 'lev' ? 'true' : 'false' ?>" style="border-radius:10px; font-size:13px; font-weight:600; padding:8px 16px; display:flex; align-items:center; gap:8px;">
               <i class="feather icon-calendar"></i> Pengajuan Cuti
               <span class="badge badge-pill <?= $cnt_lev > 0 ? 'badge-secondary' : 'badge-light text-muted' ?>" id="badge_count_lev"><?= $cnt_lev ?></span>
+            </a>
+          </li>
+
+          <!-- Tab 6: Pengajuan Reimburse -->
+          <li class="nav-item" role="presentation">
+            <a class="nav-link <?= $active_tab === 'reim' ? 'active' : '' ?>" id="tab-reim-link" data-toggle="pill" href="#tab-reim" role="tab" aria-controls="tab-reim" aria-selected="<?= $active_tab === 'reim' ? 'true' : 'false' ?>" style="border-radius:10px; font-size:13px; font-weight:600; padding:8px 16px; display:flex; align-items:center; gap:8px;">
+              <i class="feather icon-credit-card"></i> Reimburse
+              <span class="badge badge-pill <?= $cnt_reim > 0 ? 'badge-info' : 'badge-light text-muted' ?>" id="badge_count_reim"><?= $cnt_reim ?></span>
             </a>
           </li>
 
@@ -528,6 +559,87 @@ if (!empty($usession['sup_user_id'])) {
                           <i class="feather icon-check mr-1"></i> ACC
                         </button>
                         <button type="button" class="btn btn-sm btn-danger waves-effect btn-tolak-lev" data-id="<?= $item['leave_id'] ?>" style="border-radius:0 6px 6px 0; font-size:11px; font-weight:700; padding:5px 11px;">
+                          <i class="feather icon-x mr-1"></i> Tolak
+                        </button>
+                      </div>
+                    </td>
+                  </tr>
+                  <?php endforeach; ?>
+                </tbody>
+              </table>
+            </div>
+
+          </div>
+
+          <!-- ═══════════════════════════════════════════════ -->
+          <!-- TAB 6: PENGAJUAN REIMBURSE                      -->
+          <!-- ═══════════════════════════════════════════════ -->
+          <div class="tab-pane fade <?= $active_tab === 'reim' ? 'show active' : '' ?>" id="tab-reim" role="tabpanel" aria-labelledby="tab-reim-link">
+            
+            <div id="empty_state_reim" class="text-center py-5 text-muted <?= $cnt_reim > 0 ? 'd-none' : '' ?>">
+              <i class="feather icon-check-circle text-success" style="font-size:32px; display:block; margin-bottom:8px;"></i>
+              <div style="font-weight:600; font-size:14px; color:#334155;">Semua Pengajuan Reimburse Telah Diverifikasi!</div>
+              <small class="text-muted">Tidak ada pengajuan reimburse yang pending saat ini.</small>
+            </div>
+
+            <div class="table-responsive <?= $cnt_reim == 0 ? 'd-none' : '' ?>" id="table_wrapper_reim" style="max-height:360px; overflow-y:auto;">
+              <table class="table table-hover align-middle mb-0" style="font-size:13px;">
+                <thead class="bg-light" style="position:sticky; top:0; z-index:2; border-bottom:1.5px solid #e2e8f0;">
+                  <tr>
+                    <th style="padding:12px 18px; color:#475569; font-weight:700; width:220px; min-width:200px;">Staf</th>
+                    <th style="padding:12px 18px; color:#475569; font-weight:700;">Judul & Nominal</th>
+                    <th style="padding:12px 18px; color:#475569; font-weight:700;">Opsi Pajak & Tipe</th>
+                    <th style="padding:12px 18px; color:#475569; font-weight:700;">Bulan</th>
+                    <th style="padding:12px 18px; color:#475569; font-weight:700;">Keterangan</th>
+                    <th style="padding:12px 18px; color:#475569; font-weight:700; width:130px; text-align:center;">Aksi</th>
+                  </tr>
+                </thead>
+                <tbody id="tbody_reim">
+                  <?php foreach ($pending_reimbursements as $item): 
+                    $photo = !empty($item['profile_photo']) ? base_url('uploads/users/thumb/' . $item['profile_photo']) : base_url('assets/images/user/avatar-1.jpg');
+                    $name = esc($item['first_name'] . ' ' . $item['last_name']);
+                    $dept = esc($item['department_name'] ?? 'Umum');
+                    
+                    $tax_label = ($item['contract_tax_option'] == 1) ? 'Non Taxable' : (($item['contract_tax_option'] == 2) ? 'Fully Taxable' : 'Partially Taxable');
+                    $opt_label = ($item['is_fixed'] == 1) ? 'Fixed' : 'Percentage';
+                    
+                    $months = [
+                        1 => 'Januari', 2 => 'Februari', 3 => 'Maret', 4 => 'April',
+                        5 => 'Mei', 6 => 'Juni', 7 => 'Juli', 8 => 'Agustus',
+                        9 => 'September', 10 => 'Oktober', 11 => 'November', 12 => 'Desember'
+                    ];
+                    $month_label = (!empty($item['month_year']) && isset($months[(int)$item['month_year']])) ? $months[(int)$item['month_year']] : 'Semua Bulan (Rutin)';
+                  ?>
+                  <tr id="row_reim_<?= $item['reimbursement_id'] ?>">
+                    <td style="padding:12px 18px;">
+                      <div class="d-flex align-items-center">
+                        <img src="<?= $photo ?>" alt="<?= $name ?>" class="rounded-circle mr-2" style="width:36px; height:36px; object-fit:cover; border:1.5px solid #e2e8f0;" onerror="this.src='<?= base_url('assets/images/user/avatar-1.jpg') ?>'">
+                        <div>
+                          <div style="font-weight:700; color:#1e293b;"><?= $name ?></div>
+                          <div style="font-size:11px; color:#64748b;"><?= $dept ?></div>
+                        </div>
+                      </div>
+                    </td>
+                    <td style="padding:12px 18px;">
+                      <div style="font-weight:700; color:#1e293b;"><?= esc($item['option_title']) ?></div>
+                      <div style="font-size:12px; font-weight:700; color:#2563eb;">Rp <?= number_format($item['contract_amount'], 0, ',', '.') ?></div>
+                    </td>
+                    <td style="padding:12px 18px;">
+                      <span class="badge badge-light-primary" style="font-size:11px; padding:3px 7px; border-radius:4px; font-weight:600;"><?= $tax_label ?></span>
+                      <span class="badge badge-light-secondary" style="font-size:11px; padding:3px 7px; border-radius:4px; font-weight:600;"><?= $opt_label ?></span>
+                    </td>
+                    <td style="padding:12px 18px; font-size:12px; color:#475569;">
+                      <span class="badge badge-light-info" style="font-size:11px; padding:3px 7px; border-radius:4px;"><?= $month_label ?></span>
+                    </td>
+                    <td style="padding:12px 18px; color:#475569; font-size:12px; max-width:200px;">
+                      <?= !empty($item['reason']) ? esc($item['reason']) : '<em class="text-muted">-</em>' ?>
+                    </td>
+                    <td style="padding:12px 18px; text-align:center;">
+                      <div class="btn-group" role="group">
+                        <button type="button" class="btn btn-sm btn-success waves-effect btn-acc-reim" data-id="<?= $item['reimbursement_id'] ?>" style="border-radius:6px 0 0 6px; font-size:11px; font-weight:700; padding:5px 11px;">
+                          <i class="feather icon-check mr-1"></i> ACC
+                        </button>
+                        <button type="button" class="btn btn-sm btn-danger waves-effect btn-tolak-reim" data-id="<?= $item['reimbursement_id'] ?>" style="border-radius:0 6px 6px 0; font-size:11px; font-weight:700; padding:5px 11px;">
                           <i class="feather icon-x mr-1"></i> Tolak
                         </button>
                       </div>
@@ -959,6 +1071,96 @@ $btn.prop('disabled', true).html('<i class="feather icon-loader fa-spin"></i>');
           } else {
             toastr.warning(res.result || 'Permohonan cuti telah ditolak.');
             handleRowRemoval('#row_lev_' + id, 'lev');
+          }
+        },
+        error: function() {
+          toastr.error('Terjadi kesalahan jaringan.');
+          $btn.prop('disabled', false).html('<i class="feather icon-x mr-1"></i> Tolak');
+        }
+      });
+    });
+  });
+
+  // ── 6. HANDLER: ACC REIMBURSE ──────────────────────────────
+  $(document).on('click', '.btn-acc-reim', function(e) {
+    e.preventDefault();
+    var id = $(this).data('id');
+    var $btn = $(this);
+
+    Swal.fire({
+      title: "Setujui Pengajuan Reimburse?",
+      text: "Nominal reimburse akan otomatis masuk ke data profil staf & penggajian (payroll).",
+      icon: "question",
+      showCancelButton: true,
+      confirmButtonText: "Ya, Setujui!",
+      cancelButtonText: "Batal",
+      confirmButtonColor: "#28a745"
+    }).then((result) => {
+      if (!result.isConfirmed) return;
+      $btn.prop('disabled', true).html('<i class="feather icon-loader fa-spin"></i>');
+
+      $.ajax({
+        url: '<?= site_url("erp/reimbursement/update_status") ?>',
+        type: 'POST',
+        dataType: 'json',
+        data: {
+          reimbursement_id: id,
+          status: 1,
+          '<?= csrf_token() ?>': $('input[name="<?= csrf_token() ?>"]').val() || ''
+        },
+        success: function(res) {
+          if (res.csrf_hash) $('input[name="<?= csrf_token() ?>"]').val(res.csrf_hash);
+          if (res.error) {
+            toastr.error(res.error);
+            $btn.prop('disabled', false).html('<i class="feather icon-check mr-1"></i> ACC');
+          } else {
+            toastr.success(res.result || 'Pengajuan reimburse berhasil disetujui & dimasukkan ke payroll!');
+            handleRowRemoval('#row_reim_' + id, 'reim');
+          }
+        },
+        error: function() {
+          toastr.error('Terjadi kesalahan jaringan.');
+          $btn.prop('disabled', false).html('<i class="feather icon-check mr-1"></i> ACC');
+        }
+      });
+    });
+  });
+
+  // ── HANDLER: TOLAK REIMBURSE ───────────────────────────────
+  $(document).on('click', '.btn-tolak-reim', function(e) {
+    e.preventDefault();
+    var id = $(this).data('id');
+    var $btn = $(this);
+
+    Swal.fire({
+      title: "Tolak Pengajuan Reimburse?",
+      text: "Pengajuan reimburse staf ini akan ditolak.",
+      icon: "warning",
+      showCancelButton: true,
+      confirmButtonText: "Ya, Tolak!",
+      cancelButtonText: "Batal",
+      confirmButtonColor: "#dc3545"
+    }).then((result) => {
+      if (!result.isConfirmed) return;
+      $btn.prop('disabled', true).html('<i class="feather icon-loader fa-spin"></i>');
+
+      $.ajax({
+        url: '<?= site_url("erp/reimbursement/update_status") ?>',
+        type: 'POST',
+        dataType: 'json',
+        data: {
+          reimbursement_id: id,
+          status: 2,
+          '<?= csrf_token() ?>': $('input[name="<?= csrf_token() ?>"]').val() || ''
+        },
+        success: function(res) {
+          if (res.csrf_hash) $('input[name="<?= csrf_token() ?>"]').val(res.csrf_hash);
+          if (res.error) {
+            toastr.error(res.error);
+            $btn.prop('disabled', false).html('<i class="feather icon-x mr-1"></i> Tolak');
+          } else {
+            toastr.warning(res.result || 'Pengajuan reimburse telah ditolak.');
+            handleRowRemoval('#row_reim_' + id, 'reim');
           }
         },
         error: function() {

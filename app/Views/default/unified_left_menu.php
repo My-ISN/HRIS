@@ -645,9 +645,10 @@ if ($is_company) {
         <?php if (isset($setup_modules['travel']) && $setup_modules['travel'] == 1 && $has_access('travel1')) { ?>
           <li class="pc-item <?php if (!empty($arr_mod['travel_active'])) echo $arr_mod['travel_active']; ?>"> <a class="pc-link" href="<?= site_url('erp/business-travel'); ?>"><span class="pc-micon"><i data-feather="compass" style="color:#42A5F5"></i></span><span class="pc-mtext"><?= lang('Dashboard.dashboard_travel_request'); ?></span></a> </li>
         <?php } ?>
-        <?php if ($has_access('advance_salary1')) { ?>
+        <?php if ($has_access('advance_salary1') || $is_company) { ?>
           <li class="pc-item <?php if (!empty($arr_mod['travel_active'])) echo $arr_mod['travel_active']; ?>"> <a class="pc-link" href="<?= site_url('erp/advance-salary'); ?>"><span class="pc-micon"><i data-feather="pocket" style="color:#26A69A"></i></span><span class="pc-mtext"><?= lang('Main.xin_advance_salary'); ?></span></a> </li>
         <?php } ?>
+        <li class="pc-item <?php if (isset($path_url) && $path_url === 'reimbursement') echo 'active'; ?>"> <a class="pc-link" href="<?= site_url('erp/reimbursement-list'); ?>"><span class="pc-micon"><i data-feather="file-text" style="color:#4f46e5"></i></span><span class="pc-mtext">Reimburse</span></a> </li>
       </ul>
     </li>
   <?php endif; ?>
