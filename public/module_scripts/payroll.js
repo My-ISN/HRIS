@@ -62,6 +62,9 @@ $(document).ready(function() {
 	$('#staff_id').on('change', function() {
 		$('#set_salary_details').submit();
 	});
+	$('#month_year').on('change changeDate', function() {
+		$('#set_salary_details').submit();
+	});
 	/* Delete data */
 	$("#delete_record").submit(function(e){
 	/*Form Submit*/

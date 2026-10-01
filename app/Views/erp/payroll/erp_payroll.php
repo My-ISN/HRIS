@@ -31,8 +31,9 @@ if($user['user_type'] == 'staff'){
 }
 
 // [ADDED] Logic to Calculate Total Sum (Paid + Unpaid)
-// We check if a month was searched, otherwise use current month
-$req_month_year = $request->getVar('month_year') ?? date('Y-m');
+// Pembayaran payroll selalu tanggal 1 untuk bulan sebelumnya (misal 1 Oktober bayar gaji September)
+$default_payroll_month = ((int)date('j') <= 10) ? date('Y-m', strtotime('first day of last month')) : date('Y-m');
+$req_month_year = $request->getVar('month_year') ?? $default_payroll_month;
 
 // Sum net_salary for ALL records in this month (Paid AND Unpaid)
 $total_payroll_query = $PayrollModel->where('company_id', $company_id_check)
@@ -111,7 +112,7 @@ $locale = service('request')->getLocale();
                 <label class="form-label">
                   <?= lang('Payroll.xin_select_month');?>
                 </label>
-                <input class="form-control hr_month_year" placeholder="<?= lang('Payroll.xin_select_month');?>" id="month_year" name="month_year" type="text" value="<?= date('Y-m');?>">
+                <input class="form-control hr_month_year" placeholder="<?= lang('Payroll.xin_select_month');?>" id="month_year" name="month_year" type="text" value="<?= $req_month_year;?>">
               </div>
               <div class="col">
                 <label class="form-label">&nbsp;</label>
@@ -189,7 +190,7 @@ $locale = service('request')->getLocale();
       <div class="card-header d-flex justify-content-between align-items-center">
         <h5 class="m-0 font-weight-bold">
           <?= lang('Payroll.xin_payment_info_for');?>
-          <span id="get_date" class="text-primary font-weight-bold ml-1"><?= date('Y-m');?></span>
+          <span id="get_date" class="text-primary font-weight-bold ml-1"><?= $req_month_year;?></span>
         </h5>
       </div>
     </div>

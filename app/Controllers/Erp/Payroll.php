@@ -222,7 +222,8 @@ class Payroll extends BaseController {
 
 		$payment_date = $this->request->getVar('payment_date', FILTER_SANITIZE_FULL_SPECIAL_CHARS);
 		if (empty($payment_date)) {
-			$payment_date = date('Y-m');
+			// Pembayaran payroll selalu tanggal 1 untuk bulan sebelumnya (misal 1 Oktober bayar gaji September)
+			$payment_date = ((int)date('j') <= 10) ? date('Y-m', strtotime('first day of last month')) : date('Y-m');
 		}
 		$employee_id = (int)$this->request->getVar('staff_id', FILTER_SANITIZE_FULL_SPECIAL_CHARS);
 
