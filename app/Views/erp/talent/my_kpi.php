@@ -102,20 +102,18 @@
 
 <!-- Modal DAILY -->
 <div class="modal fade" id="mykpiDailyModal" tabindex="-1">
-  <div class="modal-dialog">
+  <div class="modal-dialog modal-xl">
     <div class="modal-content">
       <div class="modal-header" style="background:#4680ff;color:#fff;">
         <h5 class="modal-title" id="mykpi-daily-title"></h5>
         <button type="button" class="close text-white" data-dismiss="modal">&times;</button>
       </div>
-      <div class="modal-body">
-        <label class="font-weight-bold">Pilih Tanggal</label>
-        <input type="date" id="mykpi-daily-date" class="form-control mb-3">
-        <label id="mykpi-daily-value-label" class="font-weight-bold"></label>
-        <input type="text" id="mykpi-daily-value" class="form-control rupiah-format">
+      <div class="modal-body" style="max-height: 70vh; overflow-y: auto;">
+        <div id="mykpi-daily-grid-loading" class="text-center py-3">Loading data harian...</div>
+        <div id="mykpi-daily-grid-container" style="display:none;"></div>
       </div>
       <div class="modal-footer">
-        <button type="button" class="btn btn-primary" id="mykpi-daily-save-btn">Save</button>
+        <button type="button" class="btn btn-primary" id="mykpi-daily-save-btn">Simpan (Bulk)</button>
       </div>
     </div>
   </div>
@@ -155,23 +153,77 @@
   if (m2) document.body.appendChild(m2);
 
 
+  function renderDailyGrid(daysData, startStr, endStr, m, selYear) {
+      m = parseInt(m, 10);
+      selYear = parseInt(selYear, 10);
+      
+      var startParts = startStr.split('-');
+      var startYear = parseInt(startParts[0], 10);
+      var startMonth = parseInt(startParts[1], 10);
+      var startDay = parseInt(startParts[2], 10);
+      
+      var endParts = endStr.split('-');
+      var endYear = parseInt(endParts[0], 10);
+      var endMonth = parseInt(endParts[1], 10);
+      var endDay = parseInt(endParts[2], 10);
+
+      var daysInMonth = new Date(selYear, m, 0).getDate();
+      
+      var html = '<div class="row">';
+      for (var d = 1; d <= daysInMonth; d++) {
+           var currentDate = new Date(selYear, m - 1, d);
+           var dayOfWeek = currentDate.getDay();
+           var isWeekend = (dayOfWeek === 0 || dayOfWeek === 6);
+           
+           var isBeforeStart = (selYear < startYear) || (selYear === startYear && m < startMonth) || (selYear === startYear && m === startMonth && d < startDay);
+           var isAfterEnd = (selYear > endYear) || (selYear === endYear && m > endMonth) || (selYear === endYear && m === endMonth && d > endDay);
+           var isDisabled = isBeforeStart || isAfterEnd || isWeekend;
+           
+           var dayData = daysData[d] || { target: null, actual: null };
+           
+           var disabledAttr = isDisabled ? 'disabled title="Tidak dapat diisi (Di luar rentang / Hari Libur)"' : '';
+           var labelClass = isWeekend ? 'small font-weight-bold text-danger mb-0' : 'small text-dark font-weight-bold mb-0';
+           var inputClass = isWeekend ? 'bg-light text-danger' : '';
+           var weekendAttr = isWeekend ? 'data-weekend="1"' : 'data-weekend="0"';
+           var titleAttr = isWeekend ? (isDisabled ? disabledAttr : 'title="Weekend (Hari Libur)"') : disabledAttr;
+           
+           var targetText = dayData.target !== null ? formatRupiah(dayData.target) : '-';
+           var actualVal = dayData.actual !== null ? dayData.actual : '';
+           
+           html += '<div class="col-md-2 col-4 mb-3">';
+           html += '  <div class="border p-2 text-center '+(isDisabled?'bg-light':'')+'" style="border-radius:5px;">';
+           html += '    <label class="' + labelClass + '" ' + titleAttr + ' style="font-size:14px;border-bottom:1px solid #ddd;display:block;padding-bottom:5px;">Tgl ' + d + '</label>';
+           html += '    <div class="small text-muted mb-1 mt-1" style="font-size:11px;">Target: <b class="text-primary">' + targetText + '</b></div>';
+           html += '    <input type="number" class="form-control form-control-sm stiven-daily-actual p-1 text-center ' + inputClass + '" data-day="'+d+'" ' + weekendAttr + ' ' + disabledAttr + ' value="' + actualVal + '" placeholder="0">';
+           html += '  </div>';
+           html += '</div>';
+      }
+      html += '</div>';
+      document.getElementById('mykpi-daily-grid-container').innerHTML = html;
+  }
+
   document.querySelectorAll('.mykpi-edit-btn').forEach(function (btn) {
     btn.addEventListener('click', function () {
       currentTrackingId = this.dataset.trackingId;
       currentMonth = this.dataset.month;
 
       if (this.dataset.frequency === 'daily') {
-        // ── Modal Daily ──
+        // ── Modal Daily Grid ──
         document.getElementById('mykpi-daily-title').textContent = 'Input Harian - ' + this.dataset.monthLabel + ' ' + year;
-        var monthNum = String(currentMonth).padStart(2, '0');
-        var defaultDate = year + '-' + monthNum + '-01';
-        document.getElementById('mykpi-daily-date').value = defaultDate;
-        document.getElementById('mykpi-daily-date').min = year + '-' + monthNum + '-01';
-        var lastDay = new Date(year, parseInt(currentMonth), 0).getDate();
-        document.getElementById('mykpi-daily-date').max = year + '-' + monthNum + '-' + String(lastDay).padStart(2, '0');
-        document.getElementById('mykpi-daily-value-label').textContent = 'Nilai Hari Ini';
-        document.getElementById('mykpi-daily-value').value = '';
+        document.getElementById('mykpi-daily-grid-loading').style.display = 'block';
+        document.getElementById('mykpi-daily-grid-container').style.display = 'none';
+        
         $('#mykpiDailyModal').modal('show');
+        
+        fetch(baseUrl + '/erp/trackgoals/get_daily_actuals_by_month?tracking_id=' + currentTrackingId + '&month=' + currentMonth + '&year=' + year)
+          .then(function(res) { return res.json(); })
+          .then(function(data) {
+             if(data.status === 'ok') {
+                renderDailyGrid(data.days, data.start_date, data.end_date, currentMonth, year);
+                document.getElementById('mykpi-daily-grid-loading').style.display = 'none';
+                document.getElementById('mykpi-daily-grid-container').style.display = 'block';
+             }
+          });
       } else {
         // ── Modal Monthly ──
         document.getElementById('mykpi-month-label').textContent = this.dataset.monthLabel + ' ' + year;
@@ -214,11 +266,17 @@
   document.getElementById('mykpi-daily-save-btn').addEventListener('click', function () {
     var payload = new URLSearchParams();
     payload.set('tracking_id', currentTrackingId);
-    payload.set('actual_date', document.getElementById('mykpi-daily-date').value);
-    payload.set('actual_value', unformatRupiah(document.getElementById('mykpi-daily-value').value));
+    payload.set('month', currentMonth);
+    payload.set('year', year);
     payload.set(csrfTokenName, csrfHash);
+    
+    document.querySelectorAll('.stiven-daily-actual').forEach(function(inp) {
+       if (inp.value !== '' && !inp.hasAttribute('disabled')) {
+          payload.set('actuals[' + inp.dataset.day + ']', inp.value);
+       }
+    });
 
-    fetch('<?= site_url('erp/trackgoals/save_daily_actual') ?>', {
+    fetch('<?= site_url('erp/trackgoals/save_daily_actuals_bulk') ?>', {
       method: 'POST',
       headers: { 'Content-Type': 'application/x-www-form-urlencoded', 'X-Requested-With': 'XMLHttpRequest' },
       body: payload.toString()

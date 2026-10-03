@@ -885,8 +885,48 @@ class Trackgoals extends BaseController {
 		return redirect()->to(site_url('erp/track-goals'));
 	}
 
-	// ── Tahap 7: Input Actual Harian (khusus frequency=daily) ──
-	public function save_daily_actual() {
+	// ── Tahap 7: Input Actual Harian (Bulk per bulan) ──
+	public function get_daily_actuals_by_month() {
+		$session = \Config\Services::session();
+		$usession = $session->get('sup_username');
+		if(!$session->has('sup_username')){
+			return $this->response->setStatusCode(401)->setJSON(['status'=>'error']);
+		}
+		
+		$tracking_id = (int) $this->request->getGet('tracking_id');
+		$month       = (int) $this->request->getGet('month');
+		$year        = (int) $this->request->getGet('year');
+		$owner_id    = $usession['sup_user_id'];
+		
+		$TrackgoalsModel = new \App\Models\TrackgoalsModel();
+		$goal = $TrackgoalsModel->find($tracking_id);
+		if (!$goal) return $this->response->setJSON(['status'=>'error','message'=>'Goal tidak ditemukan.']);
+		
+		$GoalDailyActualModel = new \App\Models\GoalDailyActualModel();
+		$monthStr = sprintf('%02d', $month);
+		$dailies = $GoalDailyActualModel->where('tracking_id', $tracking_id)
+			->where('owner_id', $owner_id)
+			->like('actual_date', "$year-$monthStr-", 'after')
+			->findAll();
+			
+		$days_data = [];
+		foreach ($dailies as $d) {
+			$day = (int) date('d', strtotime($d['actual_date']));
+			$days_data[$day] = [
+				'target' => $d['target_value'] !== null ? (float)$d['target_value'] : null,
+				'actual' => $d['actual_value'] !== null ? (float)$d['actual_value'] : null,
+			];
+		}
+		
+		return $this->response->setJSON([
+			'status' => 'ok',
+			'start_date' => $goal['start_date'],
+			'end_date' => $goal['end_date'],
+			'days' => $days_data
+		]);
+	}
+
+	public function save_daily_actuals_bulk() {
 		$session = \Config\Services::session();
 		$usession = $session->get('sup_username');
 		if(!$session->has('sup_username')){
@@ -897,77 +937,74 @@ class Trackgoals extends BaseController {
 		$GoalMonthlyModel = new \App\Models\GoalMonthlyModel();
 
 		$tracking_id = (int) $this->request->getPost('tracking_id');
+		$month       = (int) $this->request->getPost('month');
+		$year        = (int) $this->request->getPost('year');
+		$actuals     = $this->request->getPost('actuals'); // array [day] => value
 		$owner_id    = $usession['sup_user_id'];
-		$actual_date = $this->request->getPost('actual_date');
-		$actual_value = $this->request->getPost('actual_value');
 
-		if (!$tracking_id || !$owner_id || !$actual_date) {
+		if (!$tracking_id || !$month || !$year || !is_array($actuals)) {
 			return $this->response->setJSON(['status'=>'error','message'=>'Data tidak lengkap.']);
 		}
 
-		$exist = $GoalDailyActualModel->where('tracking_id', $tracking_id)
-			->where('owner_id', $owner_id)->where('actual_date', $actual_date)->first();
+		$total_actual = 0;
+		
+		foreach ($actuals as $d => $val) {
+			if ($val === '') {
+				$val = null; // biarkan kosong
+			}
+			$actual_date = sprintf('%04d-%02d-%02d', $year, $month, $d);
+			
+			$exist = $GoalDailyActualModel->where('tracking_id', $tracking_id)
+				->where('owner_id', $owner_id)->where('actual_date', $actual_date)->first();
 
-		$payload = [
-			'tracking_id' => $tracking_id,
-			'owner_id' => $owner_id,
-			'actual_date' => $actual_date,
-			'actual_value' => is_numeric($actual_value) ? $actual_value : null,
-		];
-
-		if ($exist) {
-			$GoalDailyActualModel->update($exist['id'], $payload);
-		} else {
-			$GoalDailyActualModel->insert($payload);
+			if ($exist) {
+				// Cuma update actual_value, JANGAN sentuh target_value
+				$GoalDailyActualModel->update($exist['id'], ['actual_value' => $val]);
+			} else {
+				$GoalDailyActualModel->insert([
+					'tracking_id' => $tracking_id,
+					'owner_id' => $owner_id,
+					'actual_date' => $actual_date,
+					'actual_value' => $val,
+					'target_value' => null
+				]);
+			}
 		}
 
-		// ── Rekap ulang: SUM semua entry harian bulan ini -> ci_goal_monthly_actual.actual_value ──
-		$year  = (int) date('Y', strtotime($actual_date));
-		$month = (int) date('n', strtotime($actual_date));
-
-		$daily_rows = $GoalDailyActualModel->where('tracking_id', $tracking_id)
+		// Hitung ulang total aktual bulan ini
+		$monthStr = sprintf('%02d', $month);
+		$all_daily = $GoalDailyActualModel->where('tracking_id', $tracking_id)
 			->where('owner_id', $owner_id)
-			->where('YEAR(actual_date)', $year)
-			->where('MONTH(actual_date)', $month)
+			->like('actual_date', "$year-$monthStr-", 'after')
 			->findAll();
+			
+		foreach($all_daily as $d) {
+			if ($d['actual_value'] !== null) {
+				$total_actual += (float)$d['actual_value'];
+			}
+		}
 
-		$sum = 0;
-		foreach ($daily_rows as $d) { $sum += is_numeric($d['actual_value']) ? (float) $d['actual_value'] : 0; }
-
-		$exist_month = $GoalMonthlyModel->where('tracking_id', $tracking_id)
-			->where('owner_id', $owner_id)->where('year', $year)->where('month', $month)->first();
-
-		if ($exist_month) {
-			$GoalMonthlyModel->update($exist_month['id'], ['actual_value' => $sum]);
+		// Update ke tabel monthly (hanya actual)
+		$exist_monthly = $GoalMonthlyModel->where('tracking_id', $tracking_id)
+			->where('owner_id', $owner_id)->where('month', $month)->where('year', $year)->first();
+			
+		if ($exist_monthly) {
+			$GoalMonthlyModel->update($exist_monthly['id'], ['actual_value' => $total_actual]);
 		} else {
-			$GoalMonthlyModel->insert(['tracking_id' => $tracking_id, 'owner_id' => $owner_id, 'year' => $year, 'month' => $month, 'actual_value' => $sum]);
+			$GoalMonthlyModel->insert([
+				'tracking_id' => $tracking_id,
+				'owner_id' => $owner_id,
+				'month' => $month,
+				'year' => $year,
+				'actual_value' => $total_actual
+			]);
 		}
 
-		return $this->response->setJSON(['status'=>'ok','message'=>'Progress hari ini tersimpan.','monthly_total'=>$sum]);
-	}
+		// Do recalculation for bonus
+		$BonusController = new \App\Controllers\Erp\Bonus();
+		$BonusController->do_recalc($owner_id, $year, $month);
 
-	public function get_daily_actuals() {
-		$session = \Config\Services::session();
-		if(!$session->has('sup_username')){
-			return $this->response->setStatusCode(401)->setJSON(['status'=>'error']);
-		}
-		$GoalDailyActualModel = new \App\Models\GoalDailyActualModel();
-
-		$tracking_id = (int) $this->request->getGet('tracking_id');
-		$owner_id    = (int) $this->request->getGet('owner_id');
-		$year        = (int) $this->request->getGet('year');
-		$month       = (int) $this->request->getGet('month');
-
-		$rows = $GoalDailyActualModel->where('tracking_id', $tracking_id)
-			->where('owner_id', $owner_id)
-			->where('YEAR(actual_date)', $year)
-			->where('MONTH(actual_date)', $month)
-			->findAll();
-
-		$by_date = [];
-		foreach ($rows as $r) { $by_date[$r['actual_date']] = $r['actual_value']; }
-
-		return $this->response->setJSON(['status'=>'ok','entries'=>$by_date]);
+		return $this->response->setJSON(['status'=>'ok','message'=>'Data harian berhasil disimpan.']);
 	}
 
 	// ── KPI Template Library ──
