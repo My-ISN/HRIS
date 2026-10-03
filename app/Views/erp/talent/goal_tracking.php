@@ -444,10 +444,16 @@ if($user_info['user_type'] == 'company'){
   document.getElementById('ao-target-master').addEventListener('input', function () {
     var val = this.value;
     var freq = document.getElementById('ao-frequency').value;
-    var selector = freq === 'daily' ? '.ao-target-daily' : '.ao-target-month';
+    var selector = freq === 'daily' ? '.ao-target-daily:not([disabled])' : '.ao-target-month';
 
     document.querySelectorAll(selector).forEach(function (inp) {
-      if (freq === 'daily' || (inp.closest('.ao-month-block') && inp.closest('.ao-month-block').style.display !== 'none')) {
+      if (freq === 'daily') {
+        if (inp.getAttribute('data-weekend') === '1') {
+          inp.value = ''; // jangan isi otomatis untuk weekend
+        } else {
+          inp.value = unformatRupiah(val);
+        }
+      } else if (inp.closest('.ao-month-block') && inp.closest('.ao-month-block').style.display !== 'none') {
         inp.value = val;
       }
     });
@@ -497,13 +503,15 @@ if($user_info['user_type'] == 'company'){
     var selYear = parseInt(document.getElementById('ao-year').value, 10) || new Date().getFullYear();
     var freq = document.getElementById('ao-frequency').value;
 
-    var startD = new Date(startStr);
-    var endD = new Date(endStr);
+    var startParts = startStr.split('-');
+    var startYear = parseInt(startParts[0], 10);
+    var startMonth = parseInt(startParts[1], 10);
+    var startDay = parseInt(startParts[2], 10);
     
-    var startYear = startD.getFullYear();
-    var startMonth = startD.getMonth() + 1;
-    var endYear = endD.getFullYear();
-    var endMonth = endD.getMonth() + 1;
+    var endParts = endStr.split('-');
+    var endYear = parseInt(endParts[0], 10);
+    var endMonth = parseInt(endParts[1], 10);
+    var endDay = parseInt(endParts[2], 10);
     
     var monthNames = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
     var activeMonths = [];
@@ -540,7 +548,21 @@ if($user_info['user_type'] == 'company'){
         dailyHtml += '<h6 class="mt-2 border-bottom pb-1">' + monthNames[m-1] + ' ' + selYear + '</h6><div class="row">';
         var daysInMonth = new Date(selYear, m, 0).getDate();
         for (var d = 1; d <= daysInMonth; d++) {
-           dailyHtml += '<div class="col-md-1 col-2 mb-2"><label class="small text-muted mb-0">' + d + '</label><input type="text" class="form-control form-control-sm ao-target-daily rupiah-format p-1 text-center" data-month="'+m+'" data-day="'+d+'" placeholder="0"></div>';
+           var currentDate = new Date(selYear, m - 1, d);
+           var dayOfWeek = currentDate.getDay();
+           var isWeekend = (dayOfWeek === 0 || dayOfWeek === 6);
+           
+           var isBeforeStart = (selYear < startYear) || (selYear === startYear && m < startMonth) || (selYear === startYear && m === startMonth && d < startDay);
+           var isAfterEnd = (selYear > endYear) || (selYear === endYear && m > endMonth) || (selYear === endYear && m === endMonth && d > endDay);
+           var isDisabled = isBeforeStart || isAfterEnd;
+           
+           var disabledAttr = isDisabled ? 'disabled title="Di luar rentang goal"' : '';
+           var labelClass = isWeekend ? 'small font-weight-bold text-danger mb-0' : 'small text-muted mb-0';
+           var inputClass = isWeekend ? 'bg-light text-danger' : '';
+           var weekendAttr = isWeekend ? 'data-weekend="1"' : 'data-weekend="0"';
+           var titleAttr = isWeekend ? (isDisabled ? disabledAttr : 'title="Weekend (Hari Libur)"') : disabledAttr;
+           
+           dailyHtml += '<div class="col-md-1 col-2 mb-2"><label class="' + labelClass + '" ' + titleAttr + '>' + d + '</label><input type="number" class="form-control form-control-sm ao-target-daily p-1 text-center ' + inputClass + '" data-month="'+m+'" data-day="'+d+'" ' + weekendAttr + ' ' + disabledAttr + ' placeholder="0"></div>';
         }
         dailyHtml += '</div>';
       });
