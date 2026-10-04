@@ -194,7 +194,7 @@ class Kurir extends BaseController
 
             $tipeAktivitas = strtolower($r['tipe_aktivitas'] ?? '');
             if ($tipeAktivitas === 'penjemputan') {
-                $tipeBadge = '<span class="badge badge-light-warning font-weight-bold"><i class="feather icon-corner-down-left mr-1"></i>Penjemputan (30rb)</span>';
+                $tipeBadge = '<span class="badge badge-light-warning font-weight-bold"><i class="feather icon-corner-down-left mr-1"></i>Penjemputan (25rb)</span>';
             } else {
                 $tipeBadge = '<span class="badge badge-light-success font-weight-bold"><i class="feather icon-arrow-up-right mr-1"></i>Pengantaran (25rb)</span>';
             }

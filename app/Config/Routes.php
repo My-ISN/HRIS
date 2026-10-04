@@ -1517,6 +1517,7 @@ $routes->group('mobileapi', ['filter' => 'mobile_maintenance'], function ($route
 	$routes->get('get_laptop_unit_by_barcode', 'MobileApi::get_laptop_unit_by_barcode');
 	$routes->get('get_active_rental_by_barcode', 'MobileApi::get_active_rental_by_barcode');
 	$routes->post('receive_rental_laptop', 'MobileApi::receive_rental_laptop');
+	$routes->post('send_rental_laptop', 'MobileApi::send_rental_laptop');
 
 	// Laptop Unit Management (Mobile)
 	$routes->get('mobile_laptop_units', 'MobileApi::mobile_laptop_units');

@@ -2351,10 +2351,24 @@ class RentPlanController extends BaseMobileController
 
             $barcode = trim((string)$barcode);
             $db = \Config\Database::connect();
-            $db->transStart();
 
+            // Run DDL checks BEFORE starting transaction to prevent MySQL implicit commit breaking transStatus()
             $this->ensureKurirLogTable($db);
+            try {
+                $colCheck = $db->query("SHOW COLUMNS FROM ci_rentals LIKE 'foto_kirim'")->getRow();
+                if (!$colCheck) {
+                    $db->query("ALTER TABLE ci_rentals ADD COLUMN foto_kirim TEXT NULL AFTER foto_tiba_gudang");
+                }
+                $colCheckVid = $db->query("SHOW COLUMNS FROM ci_rentals LIKE 'video_kirim'")->getRow();
+                if (!$colCheckVid) {
+                    $db->query("ALTER TABLE ci_rentals ADD COLUMN video_kirim VARCHAR(255) NULL AFTER foto_kirim");
+                }
+            } catch (\Throwable $e) {}
+
             $kurirId = (int)($this->request->getPost('kurir_id') ?: $this->request->getPost('user_id') ?: 0);
+            if (!$kurirId) {
+                $kurirId = (int)(session('user_id') ?: session('staff_id') ?: 0);
+            }
 
             // 1. Verify laptop unit if barcode provided
             $unit = null;
@@ -2392,17 +2406,7 @@ class RentPlanController extends BaseMobileController
                 $kurirId = (int)$rental['kurir_id'];
             }
 
-            // 3. Ensure columns exist dynamically in ci_rentals
-            $colCheck = $db->query("SHOW COLUMNS FROM ci_rentals LIKE 'foto_kirim'")->getRow();
-            if (!$colCheck) {
-                $db->query("ALTER TABLE ci_rentals ADD COLUMN foto_kirim TEXT NULL AFTER foto_tiba_gudang");
-            }
-            $colCheckVid = $db->query("SHOW COLUMNS FROM ci_rentals LIKE 'video_kirim'")->getRow();
-            if (!$colCheckVid) {
-                $db->query("ALTER TABLE ci_rentals ADD COLUMN video_kirim VARCHAR(255) NULL AFTER foto_kirim");
-            }
-
-            // 4. Handle photo uploads (photo_0, photo_1, ...)
+            // 3. Handle photo uploads (photo_0, photo_1, ...)
             $savedPhotos = [];
             $uploadDir = ROOTPATH . 'public/uploads/penyewa/';
             if (!is_dir($uploadDir)) {
@@ -2420,7 +2424,7 @@ class RentPlanController extends BaseMobileController
                 }
             }
 
-            // 5. Handle video upload (optional)
+            // 4. Handle video upload (optional)
             $savedVideo = null;
             $videoFile = $this->request->getFile('video_file');
             if ($videoFile && $videoFile->isValid() && !$videoFile->hasMoved()) {
@@ -2434,7 +2438,10 @@ class RentPlanController extends BaseMobileController
                 $savedVideo = 'uploads/penyewa/videos/' . $newVideoName;
             }
 
-            // 6. Update rental status to confirmed (Aktif), set tanggal_kirim, and save photos
+            // Start transaction AFTER DDL and file operations
+            $db->transStart();
+
+            // 5. Update rental status to confirmed (Aktif), set tanggal_kirim, and save photos
             $rentalUpdate = [
                 'status'        => 'confirmed',
                 'tanggal_kirim' => date('Y-m-d'),
@@ -2462,7 +2469,7 @@ class RentPlanController extends BaseMobileController
                 ->where('rental_id', $rental['rental_id'])
                 ->update($rentalUpdate);
 
-            // 6b. Catat log pengantaran kurir senilai Rp 25.000 (Task #5721)
+            // 5b. Catat log pengantaran kurir senilai Rp 25.000 (Task #5721)
             if ($kurirId > 0) {
                 $checkLog = $db->table('ci_kurir_delivery_logs')
                     ->where('rental_id', $rental['rental_id'])
@@ -2491,7 +2498,7 @@ class RentPlanController extends BaseMobileController
                 }
             }
 
-            // 7. Update laptop unit status to 'Disewa' if barcode exists
+            // 6. Update laptop unit status to 'Disewa' if barcode exists
             if (!empty($barcode) && $unit) {
                 $unitUpdate = [
                     'status'     => 'Disewa',
@@ -2505,10 +2512,12 @@ class RentPlanController extends BaseMobileController
             $db->transComplete();
 
             if ($db->transStatus() === false) {
-                return $this->respond(['status' => false, 'message' => 'Gagal memproses serah terima kirim laptop.'], 500);
+                $dbErr = $db->error();
+                $errTxt = !empty($dbErr['message']) ? $dbErr['message'] : 'Gagal memproses serah terima kirim laptop.';
+                return $this->respond(['status' => false, 'message' => $errTxt], 500);
             }
 
-            $msg = 'Laptop berhasil diserahkan ke penyewa. Status sewa aktif dan unit tercatat Disewa.';
+            $msg = 'Laptop berhasil diserahkan ke penyewa. Status sewa aktif dan unit tercatat Disewa. Ongkir antar Rp 25.000 dicatat untuk kurir.';
             if (!empty($savedPhotos)) {
                 $msg .= ' ' . count($savedPhotos) . ' foto penyewa berhasil disimpan.';
             }
