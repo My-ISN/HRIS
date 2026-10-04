@@ -5,6 +5,9 @@ namespace App\Controllers\Erp;
 use App\Controllers\BaseController;
 use App\Models\UsersModel;
 
+/**
+ * @property \CodeIgniter\HTTP\IncomingRequest $request
+ */
 class Kurir extends BaseController
 {
     private function getSession()
@@ -109,6 +112,7 @@ class Kurir extends BaseController
         if (!$s) return $this->response->setJSON(['data' => [], 'recordsTotal' => 0, 'recordsFiltered' => 0]);
 
         $db     = \Config\Database::connect();
+        /** @var \CodeIgniter\HTTP\IncomingRequest $req */
         $req    = $this->request;
         $draw   = (int)($req->getGet('draw') ?? 1);
         $start  = (int)($req->getGet('start') ?? 0);
@@ -242,6 +246,7 @@ class Kurir extends BaseController
         if (!$s) return $this->response->setJSON([]);
 
         $db       = \Config\Database::connect();
+        /** @var \CodeIgniter\HTTP\IncomingRequest $req */
         $req      = $this->request;
         $dateFrom = $req->getGet('date_from') ?? date('Y-m-01');
         $dateTo   = $req->getGet('date_to') ?? date('Y-m-d');
