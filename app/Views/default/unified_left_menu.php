@@ -762,23 +762,32 @@ if ($is_company) {
     </li>
   <?php } ?>
 
-  <!-- 17. Hutang Perusahaan -->
-  <?php if ($is_company || $has_access('hutang1') || $has_access('hr_hutang')) { ?>
-    <li class="pc-item <?php if (isset($path_url) && $path_url === 'hutang') echo 'active'; ?>">
-      <a href="<?= site_url('erp/hutang'); ?>" class="pc-link">
+  <!-- 17. Hutang & Piutang Perusahaan -->
+  <?php if ($is_company || $has_access('hutang1') || $has_access('hr_hutang') || $has_access('piutang1')) { ?>
+    <li class="pc-item pc-hasmenu <?php if (isset($path_url) && in_array($path_url, ['hutang', 'piutang'])) echo 'pc-trigger active'; ?>">
+      <a href="#" class="pc-link sidenav-toggle">
         <span class="pc-micon"><i data-feather="credit-card" style="color:#EF5350;"></i></span>
         <span class="pc-mtext" style="white-space: nowrap;"><?= lang('Dashboard.left_hutang'); ?></span>
+        <span class="pc-arrow"><i data-feather="chevron-right"></i></span>
       </a>
-    </li>
-  <?php } ?>
-
-  <!-- 17b. Piutang Perusahaan -->
-  <?php if ($is_company || $has_access('piutang1')) { ?>
-    <li class="pc-item <?php if (isset($path_url) && $path_url === 'piutang') echo 'active'; ?>">
-      <a href="<?= site_url('erp/piutang'); ?>" class="pc-link">
-        <span class="pc-micon"><i data-feather="credit-card" style="color:#26A69A;"></i></span>
-        <span class="pc-mtext" style="white-space: nowrap;">Piutang</span>
-      </a>
+      <ul class="pc-submenu" <?php if (isset($path_url) && in_array($path_url, ['hutang', 'piutang'])) echo 'style="display: block;"'; ?>>
+        <?php if ($is_company || $has_access('hutang1') || $has_access('hr_hutang')) { ?>
+          <li class="pc-item <?php if (isset($path_url) && $path_url === 'hutang') echo 'active'; ?>">
+            <a href="<?= site_url('erp/hutang'); ?>" class="pc-link">
+              <span class="pc-micon"><i data-feather="credit-card" style="color:#EF5350;"></i></span>
+              <span class="pc-mtext" style="white-space: nowrap;">Hutang</span>
+            </a>
+          </li>
+        <?php } ?>
+        <?php if ($is_company || $has_access('piutang1')) { ?>
+          <li class="pc-item <?php if (isset($path_url) && $path_url === 'piutang') echo 'active'; ?>">
+            <a href="<?= site_url('erp/piutang'); ?>" class="pc-link">
+              <span class="pc-micon"><i data-feather="credit-card" style="color:#26A69A;"></i></span>
+              <span class="pc-mtext" style="white-space: nowrap;">Piutang</span>
+            </a>
+          </li>
+        <?php } ?>
+      </ul>
     </li>
   <?php } ?>
 
