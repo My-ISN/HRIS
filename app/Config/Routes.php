@@ -187,33 +187,32 @@ $routes->post('erp/personal-finance/delete-income',  'PersonalFinance::delete_in
 $routes->post('erp/personal-finance/delete-expense', 'PersonalFinance::delete_expense', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
 $routes->post('erp/personal-finance/set-budget',     'PersonalFinance::set_budget',     ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
 
-// Hutang & Piutang Perusahaan
+// Hutang Perusahaan
 $routes->get( 'erp/hutang',              'Hutang::index',        ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
-$routes->get( 'erp/piutang',             'Hutang::index',        ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
 $routes->get( 'erp/hutang/list',         'Hutang::list',         ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
-$routes->get( 'erp/piutang/list',        'Hutang::list',         ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
 $routes->get( 'erp/hutang/stats',        'Hutang::stats',        ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
-$routes->get( 'erp/piutang/stats',       'Hutang::stats',        ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
 $routes->get( 'erp/hutang/detail',       'Hutang::detail',       ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
-$routes->get( 'erp/piutang/detail',      'Hutang::detail',       ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
 $routes->post('erp/hutang/add',          'Hutang::add',          ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
-$routes->post('erp/piutang/add',         'Hutang::add',          ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
 $routes->post('erp/hutang/update',       'Hutang::update',       ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
-$routes->post('erp/piutang/update',      'Hutang::update',       ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
 $routes->post('erp/hutang/delete',       'Hutang::delete',       ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
-$routes->post('erp/piutang/delete',      'Hutang::delete',       ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
 $routes->post('erp/hutang/add_bayar',    'Hutang::add_bayar',    ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
-$routes->post('erp/piutang/add_bayar',   'Hutang::add_bayar',    ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
 $routes->post('erp/hutang/add-bayar',    'Hutang::add_bayar',    ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
-$routes->post('erp/piutang/add-bayar',   'Hutang::add_bayar',    ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
 $routes->post('erp/hutang/add_tambah',   'Hutang::add_tambah',   ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
-$routes->post('erp/piutang/add_tambah',  'Hutang::add_tambah',   ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
 $routes->post('erp/hutang/add-tambah',   'Hutang::add_tambah',   ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
-$routes->post('erp/piutang/add-tambah',  'Hutang::add_tambah',   ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
 $routes->post('erp/hutang/delete_bayar', 'Hutang::delete_bayar', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
-$routes->post('erp/piutang/delete_bayar','Hutang::delete_bayar', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
 $routes->post('erp/hutang/delete-bayar', 'Hutang::delete_bayar', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
-$routes->post('erp/piutang/delete-bayar','Hutang::delete_bayar', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+
+// Piutang Perusahaan (modul sendiri, terpisah dari Hutang — tabel ci_piutang / ci_piutang_terima)
+$routes->get( 'erp/piutang',               'Piutang::index',        ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->get( 'erp/piutang/list',          'Piutang::list',         ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->get( 'erp/piutang/stats',         'Piutang::stats',        ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->get( 'erp/piutang/detail',        'Piutang::detail',       ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->post('erp/piutang/add',           'Piutang::add',          ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->post('erp/piutang/update',        'Piutang::update',       ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->post('erp/piutang/delete',        'Piutang::delete',       ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->post('erp/piutang/add_terima',    'Piutang::add_terima',   ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->post('erp/piutang/add_tambah',    'Piutang::add_tambah',   ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->post('erp/piutang/delete_terima', 'Piutang::delete_terima',['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
 
 // Kurir — Laporan Pengantaran
 $routes->get( 'erp/kurir',            'Kurir::index',      ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
