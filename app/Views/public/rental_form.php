@@ -4237,111 +4237,6 @@ function submitForm() {
     }
   });
 }
-
-// === Jingle Audio Player Controller ===
-(function() {
-  const audio = document.getElementById('iskomJingleAudio');
-  if (!audio) return;
-
-  const headerBtn = document.getElementById('jingleHeaderBtn');
-  const floatingBtn = document.getElementById('floatingJingleBtn');
-  const floatingWrap = document.getElementById('floatingJingle');
-  const discIcon = document.getElementById('jingleDiscIcon');
-  const floatingDisc = document.getElementById('floatingDisc');
-  const soundwave = document.getElementById('jingleSoundwave');
-  const floatingSoundwave = document.getElementById('floatingSoundwave');
-  const headerLabel = document.getElementById('jingleHeaderLabel');
-  const floatingText = document.getElementById('floatingJingleText');
-
-  const headerPlayIcon = headerBtn ? headerBtn.querySelector('.icon-play') : null;
-  const headerPauseIcon = headerBtn ? headerBtn.querySelector('.icon-pause') : null;
-  const floatPlayIcon = floatingBtn ? floatingBtn.querySelector('.f-icon-play') : null;
-  const floatPauseIcon = floatingBtn ? floatingBtn.querySelector('.f-icon-pause') : null;
-
-  audio.volume = 0.55;
-
-  let isPlaying = false;
-  let hasUserInteracted = false;
-
-  function updateUI(playing) {
-    isPlaying = playing;
-    if (headerBtn) headerBtn.classList.toggle('is-playing', playing);
-    if (floatingBtn) floatingBtn.classList.toggle('is-playing', playing);
-    if (discIcon) discIcon.classList.toggle('spinning', playing);
-    if (floatingDisc) floatingDisc.classList.toggle('spinning', playing);
-
-    if (soundwave) soundwave.classList.toggle('active', playing);
-    if (floatingSoundwave) floatingSoundwave.classList.toggle('active', playing);
-
-    if (headerLabel) headerLabel.textContent = playing ? 'Memutar Musik 🎵' : 'Putar Musik';
-    if (floatingText) floatingText.textContent = playing ? 'Jingle Memutar' : 'Jingle Istana';
-
-    if (headerPlayIcon && headerPauseIcon) {
-      headerPlayIcon.style.display = playing ? 'none' : 'block';
-      headerPauseIcon.style.display = playing ? 'block' : 'none';
-    }
-    if (floatPlayIcon && floatPauseIcon) {
-      floatPlayIcon.style.display = playing ? 'none' : 'block';
-      floatPauseIcon.style.display = playing ? 'block' : 'none';
-    }
-  }
-
-  function togglePlay() {
-    hasUserInteracted = true;
-    if (audio.paused) {
-      audio.play().then(() => {
-        sessionStorage.setItem('iskom_jingle_opt_out', '0');
-        updateUI(true);
-      }).catch(err => {
-        console.warn('Playback blocked:', err);
-      });
-    } else {
-      audio.pause();
-      sessionStorage.setItem('iskom_jingle_opt_out', '1');
-      updateUI(false);
-    }
-  }
-
-  if (headerBtn) headerBtn.addEventListener('click', togglePlay);
-  if (floatingBtn) floatingBtn.addEventListener('click', togglePlay);
-
-  audio.addEventListener('play', () => updateUI(true));
-  audio.addEventListener('pause', () => updateUI(false));
-  audio.addEventListener('ended', () => {
-    audio.currentTime = 0;
-    audio.play().catch(() => {});
-  });
-
-  function autoStartOnInteraction() {
-    if (hasUserInteracted) return;
-    if (sessionStorage.getItem('iskom_jingle_opt_out') === '1') return;
-
-    audio.play().then(() => {
-      hasUserInteracted = true;
-      updateUI(true);
-    }).catch(() => {});
-  }
-
-  if (sessionStorage.getItem('iskom_jingle_opt_out') !== '1') {
-    audio.play().then(() => {
-      updateUI(true);
-    }).catch(() => {
-      window.addEventListener('click', autoStartOnInteraction, { once: true });
-      window.addEventListener('touchstart', autoStartOnInteraction, { once: true, passive: true });
-      window.addEventListener('keydown', autoStartOnInteraction, { once: true });
-    });
-  }
-
-  if (floatingWrap) {
-    window.addEventListener('scroll', () => {
-      if (window.scrollY > 120) {
-        floatingWrap.classList.add('show');
-      } else {
-        floatingWrap.classList.remove('show');
-      }
-    }, { passive: true });
-  }
-})();
 </script>
 
 <!-- Floating Jingle Widget (Bottom Corner) -->
@@ -4362,9 +4257,137 @@ function submitForm() {
 </div>
 
 <!-- Audio Element -->
-<audio id="iskomJingleAudio" preload="auto" loop>
+<audio id="iskomJingleAudio" src="<?= base_url('assets/audio/jingle-istana-komputer.mp3') ?>" preload="auto" loop autoplay playsinline webkit-playsinline>
   <source src="<?= base_url('assets/audio/jingle-istana-komputer.mp3') ?>" type="audio/mpeg">
 </audio>
+
+<script>
+// === Jingle Audio Player Controller ===
+(function() {
+  function setupJingle() {
+    const audio = document.getElementById('iskomJingleAudio');
+    if (!audio) return;
+
+    const headerBtn = document.getElementById('jingleHeaderBtn');
+    const floatingBtn = document.getElementById('floatingJingleBtn');
+    const floatingWrap = document.getElementById('floatingJingle');
+    const discIcon = document.getElementById('jingleDiscIcon');
+    const floatingDisc = document.getElementById('floatingDisc');
+    const soundwave = document.getElementById('jingleSoundwave');
+    const floatingSoundwave = document.getElementById('floatingSoundwave');
+    const headerLabel = document.getElementById('jingleHeaderLabel');
+    const floatingText = document.getElementById('floatingJingleText');
+
+    const headerPlayIcon = headerBtn ? headerBtn.querySelector('.icon-play') : null;
+    const headerPauseIcon = headerBtn ? headerBtn.querySelector('.icon-pause') : null;
+    const floatPlayIcon = floatingBtn ? floatingBtn.querySelector('.f-icon-play') : null;
+    const floatPauseIcon = floatingBtn ? floatingBtn.querySelector('.f-icon-pause') : null;
+
+    audio.volume = 0.55;
+
+    function updateUI(playing) {
+      if (headerBtn) headerBtn.classList.toggle('is-playing', playing);
+      if (floatingBtn) floatingBtn.classList.toggle('is-playing', playing);
+      if (discIcon) discIcon.classList.toggle('spinning', playing);
+      if (floatingDisc) floatingDisc.classList.toggle('spinning', playing);
+
+      if (soundwave) soundwave.classList.toggle('active', playing);
+      if (floatingSoundwave) floatingSoundwave.classList.toggle('active', playing);
+
+      if (headerLabel) headerLabel.textContent = playing ? 'Memutar Musik 🎵' : 'Putar Musik';
+      if (floatingText) floatingText.textContent = playing ? 'Jingle Memutar' : 'Jingle Istana';
+
+      if (headerPlayIcon && headerPauseIcon) {
+        headerPlayIcon.style.display = playing ? 'none' : 'block';
+        headerPauseIcon.style.display = playing ? 'block' : 'none';
+      }
+      if (floatPlayIcon && floatPauseIcon) {
+        floatPlayIcon.style.display = playing ? 'none' : 'block';
+        floatPauseIcon.style.display = playing ? 'block' : 'none';
+      }
+    }
+
+    function playAudio() {
+      audio.muted = false;
+      const p = audio.play();
+      if (p !== undefined) {
+        p.then(() => {
+          updateUI(true);
+        }).catch(err => {
+          console.log('Unmuted autoplay deferred by browser policy. Playing muted initially until gesture:', err);
+          audio.muted = true;
+          audio.play().then(() => {
+            updateUI(true);
+          }).catch(() => {});
+        });
+      }
+    }
+
+    function togglePlay(e) {
+      if (e) {
+        e.preventDefault();
+        e.stopPropagation();
+      }
+      if (audio.paused) {
+        playAudio();
+      } else {
+        audio.pause();
+        updateUI(false);
+      }
+    }
+
+    if (headerBtn) headerBtn.addEventListener('click', togglePlay);
+    if (floatingBtn) floatingBtn.addEventListener('click', togglePlay);
+
+    audio.addEventListener('play', () => updateUI(true));
+    audio.addEventListener('pause', () => updateUI(false));
+    audio.addEventListener('playing', () => updateUI(true));
+    audio.addEventListener('ended', () => {
+      audio.currentTime = 0;
+      audio.play().catch(() => {});
+    });
+
+    // 1. Aggressive Autoplay attempt immediately
+    playAudio();
+
+    // 2. Gesture sound unlocker (unmutes and resumes immediately on any gesture)
+    const unlockSound = function() {
+      if (audio.muted) {
+        audio.muted = false;
+      }
+      if (audio.paused) {
+        audio.play().catch(() => {});
+      }
+      updateUI(!audio.paused);
+      ['click', 'touchstart', 'touchend', 'mousedown', 'keydown', 'scroll'].forEach(evt => {
+        document.removeEventListener(evt, unlockSound, true);
+        window.removeEventListener(evt, unlockSound, true);
+      });
+    };
+
+    ['click', 'touchstart', 'touchend', 'mousedown', 'keydown', 'scroll'].forEach(evt => {
+      document.addEventListener(evt, unlockSound, { once: true, capture: true, passive: true });
+      window.addEventListener(evt, unlockSound, { once: true, capture: true, passive: true });
+    });
+
+    if (floatingWrap) {
+      window.addEventListener('scroll', () => {
+        if (window.scrollY > 120) {
+          floatingWrap.classList.add('show');
+        } else {
+          floatingWrap.classList.remove('show');
+        }
+      }, { passive: true });
+    }
+  }
+
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', setupJingle);
+  } else {
+    setupJingle();
+  }
+})();
+</script>
 
 </body>
 </html>
