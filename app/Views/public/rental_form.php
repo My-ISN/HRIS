@@ -2,6 +2,15 @@
 $admin_fee = $admin_fee ?? get_rental_admin_fee(2);
 $deposit_ktp = $deposit_ktp ?? get_rental_deposit_ktp(2);
 $deposit_standar = $deposit_standar ?? get_rental_deposit_standar(2);
+$laptops             = $laptops ?? [];
+$accessories         = $accessories ?? [];
+$harga_table         = $harga_table ?? [];
+$jaminan_pribadi     = $jaminan_pribadi ?? [];
+$jaminan_perusahaan  = $jaminan_perusahaan ?? [];
+$rental_type_default = $rental_type_default ?? 'pribadi';
+$tau_dari_options    = $tau_dari_options ?? [];
+$active_referral_code = $active_referral_code ?? '';
+$active_referrer     = $active_referrer ?? null;
 ?>
 <!DOCTYPE html>
 <html lang="id">
@@ -269,6 +278,7 @@ input, select, textarea {
   transition: all .2s;
   outline: none;
   -webkit-appearance: none;
+  appearance: none;
 }
 input:focus, select:focus, textarea:focus {
   border-color: var(--primary);
