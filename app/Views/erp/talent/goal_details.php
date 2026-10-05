@@ -160,7 +160,7 @@ if(isset($track_data['goal_work']) && !empty($track_data['goal_work'])) {
     <div class="card">
       <div class="card-header">
         <h5><i class="feather icon-lock mr-1"></i><?php echo lang('Performance.xin_goal_details');?> :
-          <?= $itracking_type;?>
+          <?= $track_data['subject'];?>
         </h5>
       </div>
       <div class="tab-content" id="pills-tabContent">
@@ -169,12 +169,6 @@ if(isset($track_data['goal_work']) && !empty($track_data['goal_work'])) {
             <div class="table-responsive">
               <table class="table table-borderless">
                 <tbody class="text-muted">
-                  <tr>
-                      <td><i class="fas fa-adjust m-r-5"></i> <?php echo lang('Dashboard.xin_hr_goal_tracking_type');?>:</td>
-                      <td><span>
-                        <?= $itracking_type;?>
-                        </span></td>
-                    </tr>
                     <tr>
                       <td><i class="far fa-calendar-alt m-r-5"></i> <?php echo lang('Main.xin_subject');?>:</td>
                       <td><?= $track_data['subject'];?></td>
@@ -279,19 +273,58 @@ if(isset($track_data['goal_work']) && !empty($track_data['goal_work'])) {
           <?php echo form_open('erp/trackgoals/update_goal_tracking', $attributes, $hidden);?>
           <div class="card-body">
             <div class="row">
-              <div class="col-md-6">
+              <input type="hidden" name="tracking_type" value="0">
+              
+              
+              <hr class="w-100 mx-3">
+              <div class="col-md-3">
                 <div class="form-group">
-                  <label for="tracking_type"><?php echo lang('Dashboard.xin_hr_goal_tracking_type');?> <span class="text-danger">*</span></label>
-                  <select class="form-control" name="tracking_type" data-plugin="select_hrm" data-placeholder="<?php echo lang('Dashboard.xin_hr_goal_tracking_type');?>">
-                    <option value=""></option>
-                    <?php foreach($all_tracking_types as $tracking_type) {?>
-                    <option value="<?= $tracking_type['constants_id'];?>" <?php if($track_data['tracking_type_id']==$tracking_type['constants_id']):?> selected="selected"<?php endif;?>>
-                    <?= $tracking_type['category_name'];?>
-                    </option>
-                    <?php } ?>
+                  <label>Perspective (BSC)</label>
+                  <select class="form-control" name="perspective">
+                    <option value="">-- pilih --</option>
+                    <option value="finance" <?= ($track_data['perspective'] == 'finance') ? 'selected' : '' ?>>Finance</option>
+                    <option value="customer" <?= ($track_data['perspective'] == 'customer') ? 'selected' : '' ?>>Customer</option>
+                    <option value="internal_process" <?= ($track_data['perspective'] == 'internal_process') ? 'selected' : '' ?>>Internal Process</option>
+                    <option value="learn_growth" <?= ($track_data['perspective'] == 'learn_growth') ? 'selected' : '' ?>>Learn &amp; Growth</option>
                   </select>
                 </div>
               </div>
+              <div class="col-md-3">
+                <div class="form-group">
+                  <label>Level</label>
+                  <select class="form-control" name="level">
+                    <option value="individu" <?= ($track_data['level'] == 'individu') ? 'selected' : '' ?>>Individu</option>
+                    <option value="division" <?= ($track_data['level'] == 'division') ? 'selected' : '' ?>>Division</option>
+                    <option value="corporate" <?= ($track_data['level'] == 'corporate') ? 'selected' : '' ?>>Corporate</option>
+                  </select>
+                </div>
+              </div>
+              <div class="col-md-2">
+                <div class="form-group">
+                  <label>Direction</label>
+                  <select class="form-control" name="direction">
+                    <option value="high" <?= ($track_data['direction'] == 'high') ? 'selected' : '' ?>>High is better</option>
+                    <option value="low" <?= ($track_data['direction'] == 'low') ? 'selected' : '' ?>>Low is better</option>
+                    <option value="same" <?= ($track_data['direction'] == 'same') ? 'selected' : '' ?>>Same is better</option>
+                  </select>
+                </div>
+              </div>
+              <div class="col-md-2">
+                <div class="form-group">
+                  <label>Calc Method</label>
+                  <select class="form-control" name="calculation_method">
+                    <option value="average" <?= ($track_data['calculation_method'] == 'average') ? 'selected' : '' ?>>Average</option>
+                    <option value="accumulation" <?= ($track_data['calculation_method'] == 'accumulation') ? 'selected' : '' ?>>Accumulation</option>
+                  </select>
+                </div>
+              </div>
+              <div class="col-md-2">
+                <div class="form-group">
+                  <label>Unit</label>
+                  <input class="form-control" placeholder="Barang / Orang / dll" name="unit" type="text" value="<?= esc($track_data['unit'] ?? '') ?>">
+                </div>
+              </div>
+              <hr class="w-100 mx-3">
               <div class="col-md-6">
                 <div class="form-group">
                   <label for="xin_subject"><?php echo lang('Main.xin_subject');?> <span class="text-danger">*</span></label>

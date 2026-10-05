@@ -64,6 +64,14 @@ $routes->match(['get', 'post'], 'mobileapi/toggle_reminder', 'Mobile\ReminderCon
 $routes->match(['get', 'post'], 'mobileapi/delete_reminder', 'Mobile\ReminderController::delete_reminder');
 $routes->match(['get', 'post'], 'mobileapi/check_due_reminders', 'Mobile\ReminderController::check_due_reminders');
 
+// ── KPI TEMPLATES MASTER ──
+$routes->get('erp/master-kpi-templates', 'MasterKpiTemplates::index', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->get('erp/master-kpi-templates/list', 'MasterKpiTemplates::list', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->post('erp/master-kpi-templates/add', 'MasterKpiTemplates::add', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->post('erp/master-kpi-templates/update', 'MasterKpiTemplates::update', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->post('erp/master-kpi-templates/delete', 'MasterKpiTemplates::delete', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->get('erp/master-kpi-templates/read', 'MasterKpiTemplates::read', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+
 // ERP Reminders & Google Calendar Integration
 $routes->get('erp/reminders', 'Erp\Reminders::index');
 $routes->get('erp/reminders/google_auth', 'Erp\Reminders::google_auth');

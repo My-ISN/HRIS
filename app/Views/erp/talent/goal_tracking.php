@@ -77,15 +77,7 @@ if($user_info['user_type'] == 'company'){
       </div>
       </a> </li>
     <?php } ?>
-	<?php if(in_array('track_type1',staff_role_resource()) || $user_info['user_type'] == 'company') { ?>
-    <li class="nav-item clickable"> <a href="<?= site_url('erp/goal-type');?>" class="mb-3 nav-link"> <span class="sw-done-icon feather icon-check-circle"></span> <span class="sw-icon fas fa-tasks"></span>
-      <?= lang('Dashboard.xin_hr_goal_tracking_type');?>
-      <div class="text-muted small">
-        <?= lang('Main.xin_add');?>
-        <?= lang('Dashboard.xin_hr_goal_tracking_type');?>
-      </div>
-      </a> </li>
-    <?php } ?>
+
   </ul>
 </div>
 <hr class="border-light m-0 mb-3">
@@ -302,7 +294,6 @@ if($user_info['user_type'] == 'company'){
       <table class="datatables-demo table table-striped table-bordered" id="xin_table">
         <thead>
           <tr>
-            <th><?php echo lang('Dashboard.xin_hr_goal_tracking_type');?></th>
             <th><?php echo lang('Main.xin_subject');?></th>
             <th><i class="fa fa-calendar"></i> <?php echo lang('Projects.xin_start_date');?></th>
             <th><i class="fa fa-calendar"></i> <?php echo lang('Projects.xin_end_date');?></th>
@@ -325,7 +316,7 @@ if($user_info['user_type'] == 'company'){
     <div class="form-row">
       <div class="col-md-4">
         <label class="small text-muted mb-1">Goal</label>
-        <select id="ao-goal" class="form-control">
+        <select id="ao-goal" class="form-control" data-plugin="select_hrm" data-placeholder="-- pilih goal --">
           <option value="">-- pilih goal --</option>
           <?php foreach ($all_goals_list as $gl): ?>
             <option value="<?= $gl['tracking_id'] ?>" data-start="<?= $gl['start_date'] ?>" data-end="<?= $gl['end_date'] ?>"><?= esc($gl['subject']) ?></option>
@@ -334,7 +325,7 @@ if($user_info['user_type'] == 'company'){
       </div>
       <div class="col-md-4">
         <label class="small text-muted mb-1">Owner (staff)</label>
-        <select id="ao-owner" class="form-control">
+        <select id="ao-owner" class="form-control" data-plugin="select_hrm" data-placeholder="-- pilih staff --">
           <option value="">-- pilih staff --</option>
           <?php foreach ($owner_staff_list as $s): ?>
             <option value="<?= $s['user_id'] ?>"><?= esc($s['first_name'].' '.$s['last_name']) ?></option>
@@ -467,6 +458,8 @@ if($user_info['user_type'] == 'company'){
     }
   });
 
+  window.currentOffDays = [0, 6];
+  
   function showAlert(type, message) {
     var cls = type === 'ok' ? 'alert-success' : 'alert-danger';
     document.getElementById('ao-alert').innerHTML = '<div class="alert ' + cls + '">' + message + '</div>';
@@ -550,7 +543,7 @@ if($user_info['user_type'] == 'company'){
         for (var d = 1; d <= daysInMonth; d++) {
            var currentDate = new Date(selYear, m - 1, d);
            var dayOfWeek = currentDate.getDay();
-           var isWeekend = (dayOfWeek === 0 || dayOfWeek === 6);
+           var isWeekend = window.currentOffDays.includes(dayOfWeek);
            
            var isBeforeStart = (selYear < startYear) || (selYear === startYear && m < startMonth) || (selYear === startYear && m === startMonth && d < startDay);
            var isAfterEnd = (selYear > endYear) || (selYear === endYear && m > endMonth) || (selYear === endYear && m === endMonth && d > endDay);
@@ -580,6 +573,20 @@ if($user_info['user_type'] == 'company'){
     updateMonthVisibility();
     loadOwners(this.value); 
   });
+  
+  $('#ao-owner').on('change', function () {
+    var userId = this.value;
+    if (!userId) return;
+    fetch('<?= site_url('erp/trackgoals/get_user_shift_days') ?>?user_id=' + userId)
+      .then(function(r) { return r.json(); })
+      .then(function(data) {
+         if(data.status === 'ok') {
+            window.currentOffDays = data.off_days;
+            updateMonthVisibility();
+         }
+      });
+  });
+  
   $('#ao-year').on('input change', updateMonthVisibility);
   $('#ao-frequency').on('change', updateMonthVisibility);
   
@@ -625,5 +632,30 @@ if($user_info['user_type'] == 'company'){
         if (data.status === 'ok') loadOwners(goalId);
       });
   });
+  // ── Auto Reload Dropdown Goal setelah Insert (Listen ke Datatable) ──
+  $('#xin_table').on('draw.dt', function () {
+    fetch('<?= site_url('erp/trackgoals/get_all_goals_json') ?>')
+      .then(function(r) { return r.json(); })
+      .then(function(data) {
+        if(data.status === 'ok') {
+          var goalSelect = document.getElementById('ao-goal');
+          var currentVal = goalSelect.value;
+          goalSelect.innerHTML = '<option value="">-- pilih goal --</option>';
+          data.goals.forEach(function(g) {
+            var opt = document.createElement('option');
+            opt.value = g.tracking_id;
+            opt.dataset.start = g.start_date;
+            opt.dataset.end = g.end_date;
+            opt.textContent = g.subject;
+            goalSelect.appendChild(opt);
+          });
+          goalSelect.value = currentVal;
+          if ($(goalSelect).hasClass('select2-hidden-accessible')) {
+             $(goalSelect).trigger('change.select2'); 
+          }
+        }
+      });
+  });
+
 })();
 </script>

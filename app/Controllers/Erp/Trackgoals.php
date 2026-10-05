@@ -169,15 +169,6 @@ class Trackgoals extends BaseController {
 			
 			$start_date = set_date_format($r['start_date']);
 			$end_date = set_date_format($r['end_date']);
-			/// goal type
-			$tracking_type = $ConstantsModel->where('constants_id',$r['tracking_type_id'])->first();
-			if($tracking_type){
-				$itracking_type = $tracking_type['category_name'];
-			} else {
-				$itracking_type = '--';
-			}
-			/////
-			$itype = $itracking_type;//.'<br><small class="text-muted"><i>'.$r['subject'].'<i></i></i></small>';
 			
 			//goal_progress
 			if($r['goal_progress'] <= 20) {
@@ -203,14 +194,15 @@ class Trackgoals extends BaseController {
 			}
 			$total_stars .= '</span> '.$rating_val;
 			$combhr = $edit.$delete;
-			$xitype = '
-			'.$itype.'
+			
+			$subject_col = '
+			'.$r['subject'].'
 			<div class="overlay-edit">
 				'.$combhr.'
 			</div>';
+			
 			$data[] = array(
-				$xitype,
-				$r['subject'],
+				$subject_col,
 				$start_date,
 				$end_date,
 				$total_stars,
@@ -566,7 +558,7 @@ class Trackgoals extends BaseController {
 		// Semua assignment goal_owner untuk goal level individu company ini,
 		// join ke department staff pemiliknya
 		$rows = $db->table('ci_goal_owner go')
-			->select('go.tracking_id, go.owner_id, tg.subject, tg.direction, tg.calculation_method, u.first_name, u.last_name, d.department_name')
+			->select('go.tracking_id, go.owner_id, tg.subject, tg.direction, tg.calculation_method, tg.level, u.first_name, u.last_name, d.department_name, d.department_head')
 			->join('ci_track_goals tg', 'tg.tracking_id = go.tracking_id')
 			->join('ci_erp_users_details ud', 'ud.user_id = go.owner_id', 'left')
 			->join('ci_departments d', 'd.department_id = ud.department_id', 'left')
@@ -585,16 +577,36 @@ class Trackgoals extends BaseController {
 				$teams[$team_name] = ['members' => [], 'total_progress' => 0, 'count' => 0];
 			}
 			$owner_name = trim(($r['first_name'] ?? '') . ' ' . ($r['last_name'] ?? '')) ?: '--';
+			$role = ($r['department_head'] == $r['owner_id']) ? 'Leader' : 'Member';
 
 			if (!isset($teams[$team_name]['members'][$r['owner_id']])) {
 				$teams[$team_name]['members'][$r['owner_id']] = [
 					'name' => $owner_name,
+					'role' => $role,
 					'total_kpi' => 0,
 					'progress_sum' => 0,
+					'goals' => []
 				];
 			}
+			
+			// Hitung total target & actual setahun untuk KPI ini (hanya untuk tampilan)
+			$monthly = $GoalMonthlyModel->where('tracking_id', $r['tracking_id'])->where('owner_id', $r['owner_id'])->where('year', $year)->findAll();
+			$sum_target = 0; $sum_actual = 0;
+			foreach($monthly as $m) {
+				$sum_target += (float)$m['target_value'];
+				$sum_actual += (float)$m['actual_value'];
+			}
+
 			$teams[$team_name]['members'][$r['owner_id']]['total_kpi']++;
 			$teams[$team_name]['members'][$r['owner_id']]['progress_sum'] += $ach;
+			$teams[$team_name]['members'][$r['owner_id']]['goals'][] = [
+				'subject' => $r['subject'],
+				'kpi' => $r['subject'], // If you have a separate KPI name field, use it. Usually subject = KPI.
+				'target' => $sum_target,
+				'actual' => $sum_actual,
+				'achievement' => $ach,
+				'level' => $r['level'] ?? 'Individu'
+			];
 
 			$teams[$team_name]['total_progress'] += $ach;
 			$teams[$team_name]['count']++;
@@ -625,7 +637,7 @@ class Trackgoals extends BaseController {
 				$ach = ($target / $actual) * 100;
 			} elseif ($direction === 'same') {
 				$ach = max(0, 100 - (abs($actual - $target) / $target * 100));
-			} else {
+			} else { 
 				$ach = ($actual / $target) * 100;
 			}
 			$achievements[] = $ach;
@@ -639,6 +651,28 @@ class Trackgoals extends BaseController {
 			return round($direction === 'low' ? ($sum_target / $sum_actual * 100) : ($sum_actual / $sum_target * 100), 2);
 		}
 		return round(array_sum($achievements) / count($achievements), 2);
+	}
+
+	public function get_all_goals_json() {
+		$session = \Config\Services::session();
+		$usession = $session->get('sup_username');
+		if(!$session->has('sup_username')){
+			return $this->response->setJSON(['status' => 'error', 'message' => 'Not logged in']);
+		}
+		$UsersModel = new UsersModel();
+		$TrackgoalsModel = new \App\Models\TrackgoalsModel();
+		$user_info = $UsersModel->where('user_id', $usession['sup_user_id'])->first();
+		
+		if($user_info['user_type'] == 'company'){
+			$all_goals_list = $TrackgoalsModel->where('company_id',$usession['sup_user_id'])->orderBy('subject','ASC')->findAll();
+		} else {
+			$all_goals_list = $TrackgoalsModel->where('company_id',$user_info['company_id'])->orderBy('subject','ASC')->findAll();
+		}
+		
+		return $this->response->setJSON([
+			'status' => 'ok',
+			'goals' => $all_goals_list
+		]);
 	}
 
 	// ── Tahap 7: My KPI — sekarang per Owner (1 goal bisa banyak owner) ──
@@ -885,6 +919,33 @@ class Trackgoals extends BaseController {
 		return redirect()->to(site_url('erp/track-goals'));
 	}
 
+	public function get_user_shift_days() {
+		$user_id = (int) $this->request->getGet('user_id');
+		if (!$user_id) return $this->response->setJSON(['status'=>'error']);
+		
+		$StaffdetailsModel = new \App\Models\StaffdetailsModel();
+		$ShiftModel = new \App\Models\ShiftModel();
+		
+		$details = $StaffdetailsModel->where('user_id', $user_id)->first();
+		$shift_id = $details ? $details['office_shift_id'] : 0;
+		$shift = $ShiftModel->find($shift_id);
+		
+		$off_days = [];
+		if (!$shift) {
+			$off_days = [0, 6];
+		} else {
+			if (empty($shift['sunday_in_time'])) $off_days[] = 0;
+			if (empty($shift['monday_in_time'])) $off_days[] = 1;
+			if (empty($shift['tuesday_in_time'])) $off_days[] = 2;
+			if (empty($shift['wednesday_in_time'])) $off_days[] = 3;
+			if (empty($shift['thursday_in_time'])) $off_days[] = 4;
+			if (empty($shift['friday_in_time'])) $off_days[] = 5;
+			if (empty($shift['saturday_in_time'])) $off_days[] = 6;
+		}
+		
+		return $this->response->setJSON(['status'=>'ok', 'off_days'=>$off_days]);
+	}
+
 	// ── Tahap 7: Input Actual Harian (Bulk per bulan) ──
 	public function get_daily_actuals_by_month() {
 		$session = \Config\Services::session();
@@ -918,11 +979,30 @@ class Trackgoals extends BaseController {
 			];
 		}
 		
+		// Fetch dynamic off days for the user
+		$StaffdetailsModel = new \App\Models\StaffdetailsModel();
+		$ShiftModel = new \App\Models\ShiftModel();
+		$details = $StaffdetailsModel->where('user_id', $owner_id)->first();
+		$shift = $ShiftModel->find($details['office_shift_id'] ?? 0);
+		$off_days = [];
+		if (!$shift) {
+			$off_days = [0, 6];
+		} else {
+			if (empty($shift['sunday_in_time'])) $off_days[] = 0;
+			if (empty($shift['monday_in_time'])) $off_days[] = 1;
+			if (empty($shift['tuesday_in_time'])) $off_days[] = 2;
+			if (empty($shift['wednesday_in_time'])) $off_days[] = 3;
+			if (empty($shift['thursday_in_time'])) $off_days[] = 4;
+			if (empty($shift['friday_in_time'])) $off_days[] = 5;
+			if (empty($shift['saturday_in_time'])) $off_days[] = 6;
+		}
+
 		return $this->response->setJSON([
 			'status' => 'ok',
 			'start_date' => $goal['start_date'],
 			'end_date' => $goal['end_date'],
-			'days' => $days_data
+			'days' => $days_data,
+			'off_days' => $off_days
 		]);
 	}
 

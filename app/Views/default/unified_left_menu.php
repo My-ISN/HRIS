@@ -965,13 +965,14 @@ if ($is_company) {
             <li class="pc-item"> <a class="pc-link" href="<?= site_url('erp/pms-dashboard'); ?>"><span class="pc-micon"><i data-feather="pie-chart" style="color:#FFA726"></i></span><span class="pc-mtext">
                   PMS Dashboard</span></a> </li>
           <?php if ($is_company || $has_access('tracking1')) { ?>
+            <li class="pc-item <?php if (!empty($arr_mod['kpi_templates_active'])) echo $arr_mod['kpi_templates_active']; ?>"> <a class="pc-link" href="<?= site_url('erp/master-kpi-templates'); ?>"><span class="pc-micon"><i data-feather="list" style="color:#26A69A"></i></span><span class="pc-mtext">
+                  Master KPI Templates</span></a> </li>
+          <?php } ?>
+          <?php if ($is_company || $has_access('tracking1')) { ?>
             <li class="pc-item <?php if (!empty($arr_mod['goal_track_active'])) echo $arr_mod['goal_track_active']; ?>"> <a class="pc-link" href="<?= site_url('erp/track-goals'); ?>"><span class="pc-micon"><i data-feather="target" style="color:#AB47BC"></i></span><span class="pc-mtext">
                   <?= lang('Dashboard.xin_hr_goal_tracking'); ?></span></a> </li>
           <?php } ?>
-          <?php if ($is_company || $has_access('track_type1')) { ?>
-            <li class="pc-item <?php if (!empty($arr_mod['tracking_type_active'])) echo $arr_mod['tracking_type_active']; ?>"> <a class="pc-link" href="<?= site_url('erp/goal-type'); ?>"><span class="pc-micon"><i data-feather="flag" style="color:#FF7043"></i></span><span class="pc-mtext">
-                  <?= lang('Dashboard.xin_hr_goal_tracking_type'); ?></span></a> </li>
-          <?php } ?>
+
           <?php if ($is_company || $has_access('track_calendar')) { ?>
             <li class="pc-item <?php if (!empty($arr_mod['goals_calendar_active'])) echo $arr_mod['goals_calendar_active']; ?>"> <a class="pc-link" href="<?= site_url('erp/goals-calendar'); ?>"><span class="pc-micon"><i data-feather="calendar" style="color:#26C6DA"></i></span><span class="pc-mtext">
                   <?= lang('Performance.xin_goals_calendar'); ?></span></a> </li>

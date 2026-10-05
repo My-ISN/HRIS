@@ -11,69 +11,100 @@
   </form>
 </div>
 
+<?php
+// Group goals by perspective
+$grouped_goals = [];
+foreach ($goals as $g) {
+    $persp = !empty($g['perspective']) ? $g['perspective'] : 'Lainnya';
+    $grouped_goals[$persp][] = $g;
+}
+?>
+
 <?php if (empty($goals)): ?>
   <div class="alert alert-light text-center text-muted">Belum ada goal yang di-assign ke kamu di tahun <?= $year ?>.</div>
-<?php endif; ?>
+<?php else: ?>
 
-<?php foreach ($goals as $g): ?>
-  <div class="card mb-3" style="border-radius:12px;">
-    <div class="card-header bg-light d-flex justify-content-between align-items-center">
-      <div>
-        <strong><?= esc($g['subject']) ?></strong>
-        <span class="badge badge-secondary ml-2"><?= esc(ucfirst($g['level'])) ?></span>
-        <span class="badge badge-dark ml-1"><?= esc(ucfirst($g['frequency'])) ?></span>
-        <?php if (!empty($g['perspective'])): ?>
-          <span class="badge badge-info ml-1"><?= esc(ucwords(str_replace('_',' ',$g['perspective']))) ?></span>
-        <?php endif; ?>
+  <!-- Tabs Navigation -->
+  <ul class="nav nav-pills mb-3" id="pills-tab-kpi" role="tablist">
+    <?php $i = 0; foreach ($grouped_goals as $persp => $p_goals): ?>
+      <li class="nav-item">
+        <a class="nav-link <?= $i === 0 ? 'active' : '' ?>" id="pills-<?= md5($persp) ?>-tab" data-toggle="pill" href="#pills-<?= md5($persp) ?>" role="tab" aria-controls="pills-<?= md5($persp) ?>" aria-selected="<?= $i === 0 ? 'true' : 'false' ?>">
+          <?= esc(ucwords(str_replace('_', ' ', $persp))) ?>
+          <span class="badge badge-light ml-1"><?= count($p_goals) ?></span>
+        </a>
+      </li>
+    <?php $i++; endforeach; ?>
+  </ul>
+
+  <!-- Tabs Content -->
+  <div class="tab-content" id="pills-tabContent-kpi">
+    <?php $i = 0; foreach ($grouped_goals as $persp => $p_goals): ?>
+      <div class="tab-pane fade <?= $i === 0 ? 'show active' : '' ?>" id="pills-<?= md5($persp) ?>" role="tabpanel" aria-labelledby="pills-<?= md5($persp) ?>-tab">
+        
+        <?php foreach ($p_goals as $g): ?>
+          <div class="card mb-3" style="border-radius:12px;">
+            <div class="card-header bg-light d-flex justify-content-between align-items-center">
+              <div>
+                <strong><?= esc($g['subject']) ?></strong>
+                <span class="badge badge-secondary ml-2"><?= esc(ucfirst($g['level'])) ?></span>
+                <span class="badge badge-dark ml-1"><?= esc(ucfirst($g['frequency'])) ?></span>
+                <?php if (!empty($g['perspective'])): ?>
+                  <span class="badge badge-info ml-1"><?= esc(ucwords(str_replace('_',' ',$g['perspective']))) ?></span>
+                <?php endif; ?>
+              </div>
+              <span class="badge badge-<?= $g['total_achievement'] >= 100 ? 'success' : ($g['total_achievement'] >= 70 ? 'warning' : 'danger') ?>" style="font-size:13px;">
+                <?= $g['total_achievement'] ?>%
+              </span>
+            </div>
+            <div class="card-body p-0">
+              <div class="table-responsive">
+                <table class="table table-sm mb-0 text-center" style="font-size:12px;">
+                  <thead class="bg-light">
+                    <tr>
+                      <th class="text-left">Bulan</th>
+                      <?php foreach ($g['months'] as $m): ?><th><?= $m['label'] ?></th><?php endforeach; ?>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    <tr>
+                      <td class="text-left font-weight-bold">Target</td>
+                      <?php foreach ($g['months'] as $m): ?><td><?= $m['target'] !== null ? number_format((float)$m['target']) . (!empty($g['unit']) ? ' <small class="text-muted">' . esc($g['unit']) . '</small>' : '') : '-' ?></td><?php endforeach; ?>
+                    </tr>
+                    <tr>
+                      <td class="text-left font-weight-bold">Actual</td>
+                      <?php foreach ($g['months'] as $idx => $m): ?>
+                        <td>
+                          <a href="javascript:void(0);" class="mykpi-edit-btn font-weight-bold"
+                                  data-tracking-id="<?= $g['tracking_id'] ?>"
+                                  data-frequency="<?= $g['frequency'] ?>"
+                                  data-month="<?= $idx ?>"
+                                  data-month-label="<?= $m['label'] ?>"
+                                  data-target="<?= $m['target'] !== null ? (float)$m['target'] : '' ?>"
+                                  data-actual="<?= $m['actual'] !== null ? (float)$m['actual'] : '' ?>">
+                            <?= $m['actual'] !== null ? number_format((float)$m['actual']) . (!empty($g['unit']) ? ' <small class="text-muted">' . esc($g['unit']) . '</small>' : '') : '-' ?>
+                          </a>
+                        </td>
+                      <?php endforeach; ?>
+                    </tr>
+                    <tr class="bg-light">
+                      <td class="text-left font-weight-bold">Achievement</td>
+                      <?php foreach ($g['months'] as $m): ?>
+                        <td class="<?= $m['achievement'] !== null && $m['achievement'] >= 100 ? 'text-success font-weight-bold' : '' ?>">
+                          <?= $m['achievement'] !== null ? $m['achievement'] . '%' : '-' ?>
+                        </td>
+                      <?php endforeach; ?>
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+        <?php endforeach; ?>
+        
       </div>
-      <span class="badge badge-<?= $g['total_achievement'] >= 100 ? 'success' : ($g['total_achievement'] >= 70 ? 'warning' : 'danger') ?>" style="font-size:13px;">
-        <?= $g['total_achievement'] ?>%
-      </span>
-    </div>
-    <div class="card-body p-0">
-      <div class="table-responsive">
-        <table class="table table-sm mb-0 text-center" style="font-size:12px;">
-          <thead class="bg-light">
-            <tr>
-              <th class="text-left">Bulan</th>
-              <?php foreach ($g['months'] as $m): ?><th><?= $m['label'] ?></th><?php endforeach; ?>
-            </tr>
-          </thead>
-          <tbody>
-            <tr>
-              <td class="text-left font-weight-bold">Target</td>
-              <?php foreach ($g['months'] as $m): ?><td><?= $m['target'] !== null ? number_format((float)$m['target']) . (!empty($g['unit']) ? ' <small class="text-muted">' . esc($g['unit']) . '</small>' : '') : '-' ?></td><?php endforeach; ?>
-            </tr>
-            <tr>
-              <td class="text-left font-weight-bold">Actual</td>
-              <?php foreach ($g['months'] as $idx => $m): ?>
-                <td>
-                  <a href="javascript:void(0);" class="mykpi-edit-btn font-weight-bold"
-                          data-tracking-id="<?= $g['tracking_id'] ?>"
-                          data-frequency="<?= $g['frequency'] ?>"
-                          data-month="<?= $idx ?>"
-                          data-month-label="<?= $m['label'] ?>"
-                          data-target="<?= $m['target'] !== null ? (float)$m['target'] : '' ?>"
-                          data-actual="<?= $m['actual'] !== null ? (float)$m['actual'] : '' ?>">
-                    <?= $m['actual'] !== null ? number_format((float)$m['actual']) . (!empty($g['unit']) ? ' <small class="text-muted">' . esc($g['unit']) . '</small>' : '') : '-' ?>
-                  </a>
-                </td>
-              <?php endforeach; ?>
-            </tr>
-            <tr class="bg-light">
-              <td class="text-left font-weight-bold">Achievement</td>
-              <?php foreach ($g['months'] as $m): ?>
-                <td class="<?= $m['achievement'] !== null && $m['achievement'] >= 100 ? 'text-success font-weight-bold' : '' ?>">
-                  <?= $m['achievement'] !== null ? $m['achievement'] . '%' : '-' ?>
-                </td>
-              <?php endforeach; ?>
-            </tr>
-          </tbody>
-        </table>
-      </div>
-    </div>
+    <?php $i++; endforeach; ?>
   </div>
-<?php endforeach; ?>
+<?php endif; ?>
 
 <!-- Modal MONTHLY (frequency selain daily) -->
 <div class="modal fade" id="mykpiModal" tabindex="-1">
@@ -153,7 +184,7 @@
   if (m2) document.body.appendChild(m2);
 
 
-  function renderDailyGrid(daysData, startStr, endStr, m, selYear) {
+  function renderDailyGrid(daysData, startStr, endStr, m, selYear, offDays) {
       m = parseInt(m, 10);
       selYear = parseInt(selYear, 10);
       
@@ -173,7 +204,7 @@
       for (var d = 1; d <= daysInMonth; d++) {
            var currentDate = new Date(selYear, m - 1, d);
            var dayOfWeek = currentDate.getDay();
-           var isWeekend = (dayOfWeek === 0 || dayOfWeek === 6);
+           var isWeekend = offDays.includes(dayOfWeek);
            
            var isBeforeStart = (selYear < startYear) || (selYear === startYear && m < startMonth) || (selYear === startYear && m === startMonth && d < startDay);
            var isAfterEnd = (selYear > endYear) || (selYear === endYear && m > endMonth) || (selYear === endYear && m === endMonth && d > endDay);
@@ -219,7 +250,7 @@
           .then(function(res) { return res.json(); })
           .then(function(data) {
              if(data.status === 'ok') {
-                renderDailyGrid(data.days, data.start_date, data.end_date, currentMonth, year);
+                renderDailyGrid(data.days, data.start_date, data.end_date, currentMonth, year, data.off_days || [0,6]);
                 document.getElementById('mykpi-daily-grid-loading').style.display = 'none';
                 document.getElementById('mykpi-daily-grid-container').style.display = 'block';
              }
