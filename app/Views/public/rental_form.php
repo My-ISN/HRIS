@@ -870,6 +870,218 @@ input, select, textarea { border-radius: 8px !important; }
 
 /* === Success screen === */
 #success-screen { background: #f8f7ff !important; }
+
+/* === Jingle Player (Header & Floating) === */
+.header-jingle {
+  display: flex;
+  align-items: center;
+  flex-shrink: 0;
+}
+.jingle-toggle-btn {
+  background: rgba(255, 255, 255, 0.16);
+  border: 1px solid rgba(255, 255, 255, 0.28);
+  backdrop-filter: blur(8px);
+  color: #fff;
+  border-radius: 999px;
+  padding: 6px 14px 6px 10px;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  cursor: pointer;
+  transition: all 0.2s ease;
+  user-select: none;
+}
+.jingle-toggle-btn:hover {
+  background: rgba(255, 255, 255, 0.28);
+  border-color: rgba(255, 255, 255, 0.5);
+  transform: translateY(-1px);
+}
+.jingle-toggle-btn.is-playing {
+  background: rgba(255, 255, 255, 0.26);
+  border-color: rgba(255, 255, 255, 0.65);
+  box-shadow: 0 0 16px rgba(255, 255, 255, 0.35);
+}
+.jingle-disc-icon {
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.2);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #fff;
+  flex-shrink: 0;
+  transition: transform 0.3s;
+}
+.jingle-disc-icon.spinning {
+  animation: jingleSpin 3s linear infinite;
+  background: #FF6B35;
+  color: #fff;
+}
+.jingle-text-group {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  text-align: left;
+  line-height: 1.15;
+}
+.jingle-title-line {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+.jingle-title {
+  font-size: 11px;
+  font-weight: 700;
+  color: #fff;
+  letter-spacing: 0.2px;
+}
+.jingle-state-label {
+  font-size: 10px;
+  color: rgba(255, 255, 255, 0.82);
+  font-weight: 500;
+}
+.jingle-soundwave {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  height: 11px;
+}
+.jingle-soundwave span {
+  width: 2px;
+  height: 3px;
+  background: #00C896;
+  border-radius: 2px;
+  transition: height 0.2s ease;
+}
+.jingle-soundwave.active span {
+  animation: jingleWave 0.85s ease-in-out infinite alternate;
+}
+.jingle-soundwave.active span:nth-child(1) { animation-delay: 0.1s; }
+.jingle-soundwave.active span:nth-child(2) { animation-delay: 0.35s; }
+.jingle-soundwave.active span:nth-child(3) { animation-delay: 0.2s; }
+.jingle-soundwave.active span:nth-child(4) { animation-delay: 0.45s; }
+
+@keyframes jingleWave {
+  0% { height: 3px; }
+  50% { height: 11px; }
+  100% { height: 5px; }
+}
+
+@keyframes jingleSpin {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
+}
+
+.jingle-play-icon {
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.22);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #fff;
+  flex-shrink: 0;
+  transition: all 0.2s;
+}
+.jingle-toggle-btn:hover .jingle-play-icon {
+  background: rgba(255, 255, 255, 0.38);
+}
+
+/* Floating mini player */
+.floating-jingle {
+  position: fixed;
+  bottom: 22px;
+  right: 20px;
+  z-index: 998;
+  opacity: 0;
+  transform: translateY(16px);
+  pointer-events: none;
+  transition: opacity 0.3s ease, transform 0.3s ease;
+}
+.floating-jingle.show {
+  opacity: 1;
+  transform: translateY(0);
+  pointer-events: auto;
+}
+.floating-jingle-btn {
+  background: rgba(26, 26, 46, 0.94);
+  backdrop-filter: blur(12px);
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  color: #fff;
+  border-radius: 999px;
+  padding: 8px 14px 8px 10px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  cursor: pointer;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.28);
+  transition: all 0.2s ease;
+}
+.floating-jingle-btn:hover {
+  background: rgba(40, 36, 85, 0.98);
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.35);
+  transform: translateY(-2px);
+}
+.floating-jingle-btn.is-playing {
+  border-color: rgba(0, 200, 150, 0.7);
+  box-shadow: 0 8px 24px rgba(0, 200, 150, 0.25);
+}
+.floating-jingle-disc {
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.15);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #fff;
+  flex-shrink: 0;
+}
+.floating-jingle-disc.spinning {
+  animation: jingleSpin 3s linear infinite;
+  background: #FF6B35;
+}
+.floating-jingle-text {
+  font-size: 12px;
+  font-weight: 700;
+  color: #fff;
+  white-space: nowrap;
+}
+.floating-jingle-icon {
+  width: 18px;
+  height: 18px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #fff;
+  opacity: 0.9;
+}
+
+@media (max-width: 480px) {
+  .header-inner {
+    flex-wrap: wrap;
+    gap: 10px;
+    padding: 14px 16px;
+  }
+  .header-jingle {
+    width: 100%;
+    justify-content: flex-start;
+  }
+  .jingle-toggle-btn {
+    width: 100%;
+    justify-content: space-between;
+    padding: 7px 12px;
+  }
+  .floating-jingle {
+    bottom: 18px;
+    right: 14px;
+  }
+  .floating-jingle-text {
+    font-size: 11px;
+  }
+}
 </style>
 </head>
 <body>
@@ -884,6 +1096,29 @@ input, select, textarea { border-radius: 8px !important; }
       <div class="header-text">
         <h1>Form Sewa Laptop</h1>
         <p>Istana Komputer Laptop Rental &bull; Jakarta Timur</p>
+      </div>
+      <!-- Jingle Widget in Header -->
+      <div class="header-jingle" id="headerJingle">
+        <button type="button" class="jingle-toggle-btn" id="jingleHeaderBtn" title="Putar Jingle Istana Komputer" aria-label="Putar Jingle Istana Komputer">
+          <div class="jingle-disc-icon" id="jingleDiscIcon">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor">
+              <path d="M12 3v10.55c-.59-.34-1.27-.55-2-.55-2.21 0-4 1.79-4 4s1.79 4 4 4 4-1.79 4-4V7h4V3h-6z"/>
+            </svg>
+          </div>
+          <div class="jingle-text-group">
+            <div class="jingle-title-line">
+              <span class="jingle-title">Jingle Resmi</span>
+              <div class="jingle-soundwave" id="jingleSoundwave">
+                <span></span><span></span><span></span><span></span>
+              </div>
+            </div>
+            <span class="jingle-state-label" id="jingleHeaderLabel">Putar Musik</span>
+          </div>
+          <div class="jingle-play-icon" id="jingleHeaderPlayIcon">
+            <svg class="icon-play" width="12" height="12" viewBox="0 0 24 24" fill="currentColor"><polygon points="6 4 20 12 6 20 6 4"/></svg>
+            <svg class="icon-pause" width="12" height="12" viewBox="0 0 24 24" fill="currentColor" style="display:none;"><rect x="6" y="4" width="4" height="16"/><rect x="14" y="4" width="4" height="16"/></svg>
+          </div>
+        </button>
       </div>
       <div class="header-badge">
         <span class="header-badge-name">Istana Komputer</span>
@@ -3992,6 +4227,134 @@ function submitForm() {
     }
   });
 }
+
+// === Jingle Audio Player Controller ===
+(function() {
+  const audio = document.getElementById('iskomJingleAudio');
+  if (!audio) return;
+
+  const headerBtn = document.getElementById('jingleHeaderBtn');
+  const floatingBtn = document.getElementById('floatingJingleBtn');
+  const floatingWrap = document.getElementById('floatingJingle');
+  const discIcon = document.getElementById('jingleDiscIcon');
+  const floatingDisc = document.getElementById('floatingDisc');
+  const soundwave = document.getElementById('jingleSoundwave');
+  const floatingSoundwave = document.getElementById('floatingSoundwave');
+  const headerLabel = document.getElementById('jingleHeaderLabel');
+  const floatingText = document.getElementById('floatingJingleText');
+
+  const headerPlayIcon = headerBtn ? headerBtn.querySelector('.icon-play') : null;
+  const headerPauseIcon = headerBtn ? headerBtn.querySelector('.icon-pause') : null;
+  const floatPlayIcon = floatingBtn ? floatingBtn.querySelector('.f-icon-play') : null;
+  const floatPauseIcon = floatingBtn ? floatingBtn.querySelector('.f-icon-pause') : null;
+
+  audio.volume = 0.55;
+
+  let isPlaying = false;
+  let hasUserInteracted = false;
+
+  function updateUI(playing) {
+    isPlaying = playing;
+    if (headerBtn) headerBtn.classList.toggle('is-playing', playing);
+    if (floatingBtn) floatingBtn.classList.toggle('is-playing', playing);
+    if (discIcon) discIcon.classList.toggle('spinning', playing);
+    if (floatingDisc) floatingDisc.classList.toggle('spinning', playing);
+
+    if (soundwave) soundwave.classList.toggle('active', playing);
+    if (floatingSoundwave) floatingSoundwave.classList.toggle('active', playing);
+
+    if (headerLabel) headerLabel.textContent = playing ? 'Memutar Musik 🎵' : 'Putar Musik';
+    if (floatingText) floatingText.textContent = playing ? 'Jingle Memutar' : 'Jingle Istana';
+
+    if (headerPlayIcon && headerPauseIcon) {
+      headerPlayIcon.style.display = playing ? 'none' : 'block';
+      headerPauseIcon.style.display = playing ? 'block' : 'none';
+    }
+    if (floatPlayIcon && floatPauseIcon) {
+      floatPlayIcon.style.display = playing ? 'none' : 'block';
+      floatPauseIcon.style.display = playing ? 'block' : 'none';
+    }
+  }
+
+  function togglePlay() {
+    hasUserInteracted = true;
+    if (audio.paused) {
+      audio.play().then(() => {
+        sessionStorage.setItem('iskom_jingle_opt_out', '0');
+        updateUI(true);
+      }).catch(err => {
+        console.warn('Playback blocked:', err);
+      });
+    } else {
+      audio.pause();
+      sessionStorage.setItem('iskom_jingle_opt_out', '1');
+      updateUI(false);
+    }
+  }
+
+  if (headerBtn) headerBtn.addEventListener('click', togglePlay);
+  if (floatingBtn) floatingBtn.addEventListener('click', togglePlay);
+
+  audio.addEventListener('play', () => updateUI(true));
+  audio.addEventListener('pause', () => updateUI(false));
+  audio.addEventListener('ended', () => {
+    audio.currentTime = 0;
+    audio.play().catch(() => {});
+  });
+
+  function autoStartOnInteraction() {
+    if (hasUserInteracted) return;
+    if (sessionStorage.getItem('iskom_jingle_opt_out') === '1') return;
+
+    audio.play().then(() => {
+      hasUserInteracted = true;
+      updateUI(true);
+    }).catch(() => {});
+  }
+
+  if (sessionStorage.getItem('iskom_jingle_opt_out') !== '1') {
+    audio.play().then(() => {
+      updateUI(true);
+    }).catch(() => {
+      window.addEventListener('click', autoStartOnInteraction, { once: true });
+      window.addEventListener('touchstart', autoStartOnInteraction, { once: true, passive: true });
+      window.addEventListener('keydown', autoStartOnInteraction, { once: true });
+    });
+  }
+
+  if (floatingWrap) {
+    window.addEventListener('scroll', () => {
+      if (window.scrollY > 120) {
+        floatingWrap.classList.add('show');
+      } else {
+        floatingWrap.classList.remove('show');
+      }
+    }, { passive: true });
+  }
+})();
 </script>
+
+<!-- Floating Jingle Widget (Bottom Corner) -->
+<div class="floating-jingle" id="floatingJingle">
+  <button type="button" class="floating-jingle-btn" id="floatingJingleBtn" title="Jingle Istana Komputer" aria-label="Jingle Istana Komputer">
+    <div class="floating-jingle-disc" id="floatingDisc">
+      <svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor"><path d="M12 3v10.55c-.59-.34-1.27-.55-2-.55-2.21 0-4 1.79-4 4s1.79 4 4 4 4-1.79 4-4V7h4V3h-6z"/></svg>
+    </div>
+    <span class="floating-jingle-text" id="floatingJingleText">Jingle Istana</span>
+    <div class="jingle-soundwave" id="floatingSoundwave">
+      <span></span><span></span><span></span><span></span>
+    </div>
+    <div class="floating-jingle-icon" id="floatingPlayIcon">
+      <svg class="f-icon-play" width="12" height="12" viewBox="0 0 24 24" fill="currentColor"><polygon points="6 4 20 12 6 20 6 4"/></svg>
+      <svg class="f-icon-pause" width="12" height="12" viewBox="0 0 24 24" fill="currentColor" style="display:none;"><rect x="6" y="4" width="4" height="16"/><rect x="14" y="4" width="4" height="16"/></svg>
+    </div>
+  </button>
+</div>
+
+<!-- Audio Element -->
+<audio id="iskomJingleAudio" preload="auto" loop>
+  <source src="<?= base_url('assets/audio/jingle-istana-komputer.mp3') ?>" type="audio/mpeg">
+</audio>
+
 </body>
 </html>
