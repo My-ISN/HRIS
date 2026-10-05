@@ -762,12 +762,22 @@ if ($is_company) {
     </li>
   <?php } ?>
 
-  <!-- 17. Piutang & Hutang Perusahaan -->
+  <!-- 17. Hutang Perusahaan -->
   <?php if ($is_company || $has_access('hutang1') || $has_access('hr_hutang')) { ?>
-    <li class="pc-item <?php if (isset($path_url) && in_array($path_url, ['hutang', 'piutang'])) echo 'active'; ?>">
+    <li class="pc-item <?php if (isset($path_url) && $path_url === 'hutang') echo 'active'; ?>">
       <a href="<?= site_url('erp/hutang'); ?>" class="pc-link">
         <span class="pc-micon"><i data-feather="credit-card" style="color:#EF5350;"></i></span>
         <span class="pc-mtext" style="white-space: nowrap;"><?= lang('Dashboard.left_hutang'); ?></span>
+      </a>
+    </li>
+  <?php } ?>
+
+  <!-- 17b. Piutang Perusahaan -->
+  <?php if ($is_company || $has_access('piutang1')) { ?>
+    <li class="pc-item <?php if (isset($path_url) && $path_url === 'piutang') echo 'active'; ?>">
+      <a href="<?= site_url('erp/piutang'); ?>" class="pc-link">
+        <span class="pc-micon"><i data-feather="credit-card" style="color:#26A69A;"></i></span>
+        <span class="pc-mtext" style="white-space: nowrap;">Piutang</span>
       </a>
     </li>
   <?php } ?>
