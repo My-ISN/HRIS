@@ -5204,31 +5204,86 @@ function disconnectGoogleAccount() {
   });
 }
 
+// [DIPERBAIKI] Sebelumnya 1x klik langsung minta limit:50 dan nunggu 1 request besar selesai -> gampang
+// kena timeout di hosting (keliatan sebagai "Koneksi terputus saat sinkronisasi" walau sebenarnya cuma
+// kelamaan, bukan koneksi internet putus). Sekarang diproses batch kecil (15 kontak) berulang otomatis
+// sampai habis, dengan progress real-time, dan kalau gagal pesan errornya lebih jelas (bukan teks generik).
+var gcSyncRunning = false;
+
 function syncAllContacts() {
+  if (gcSyncRunning) {
+    return;
+  }
+  gcSyncRunning = true;
+
   var btn = $('#btn-sync-all-contacts');
   var origHtml = btn.html();
-  btn.prop('disabled', true).html('<i class="fas fa-spinner fa-spin mr-1"></i> Menyinkronkan...');
+  btn.prop('disabled', true);
   $('#gc-sync-result').hide().removeClass('alert-success alert-danger');
 
   var csrfName = '<?= csrf_token() ?>';
-  var csrfHash = $('input[name="' + csrfName + '"]').val() || '<?= csrf_hash() ?>';
-  var postData = { limit: 50 };
-  postData[csrfName] = csrfHash;
+  var BATCH_LIMIT = 15;      // kecil & aman dari timeout server, bukan 50 sekaligus
+  var MAX_BATCHES = 100;     // jaring pengaman supaya tidak looping tanpa henti
+  var batchCount = 0;
+  var totalSuccess = 0;
+  var totalFail = 0;
 
-  $.post('<?= site_url('erp/google-contacts/sync-all') ?>', postData, function(res) {
+  function finish(success, message) {
+    gcSyncRunning = false;
     btn.prop('disabled', false).html(origHtml);
-    if (res.status) {
-      toastr.success(res.message || 'Sinkronisasi selesai.');
-      $('#gc-sync-result').addClass('alert alert-success').html('<strong>Sukses:</strong> ' + (res.message || '')).show();
-      loadGoogleContactsStatus();
+    if (success) {
+      toastr.success(message);
+      $('#gc-sync-result').addClass('alert alert-success').html('<strong>Sukses:</strong> ' + message).show();
     } else {
-      toastr.error(res.message || 'Gagal melakukan sinkronisasi.');
-      $('#gc-sync-result').addClass('alert alert-danger').html('<strong>Gagal:</strong> ' + (res.message || '')).show();
+      toastr.error(message);
+      $('#gc-sync-result').addClass('alert alert-danger').html('<strong>Gagal:</strong> ' + message).show();
     }
-  }, 'json').fail(function() {
-    btn.prop('disabled', false).html(origHtml);
-    toastr.error('Koneksi terputus saat sinkronisasi.');
-  });
+    loadGoogleContactsStatus();
+  }
+
+  function runBatch() {
+    batchCount++;
+    var csrfHash = $('input[name="' + csrfName + '"]').val() || '<?= csrf_hash() ?>';
+    var postData = { limit: BATCH_LIMIT };
+    postData[csrfName] = csrfHash;
+
+    btn.html('<i class="fas fa-spinner fa-spin mr-1"></i> Menyinkronkan... (' + (totalSuccess + totalFail) + ' diproses)');
+
+    $.post('<?= site_url('erp/google-contacts/sync-all') ?>', postData, function(res) {
+      if (!res.status) {
+        finish(false, res.message || 'Gagal melakukan sinkronisasi.');
+        return;
+      }
+
+      totalSuccess += res.success_count || 0;
+      totalFail    += res.fail_count || 0;
+
+      var remaining   = typeof res.remaining === 'number' ? res.remaining : 0;
+      var madeProgress = (res.success_count || 0) > 0;
+
+      if (remaining > 0 && madeProgress && batchCount < MAX_BATCHES) {
+        // masih ada sisa & batch barusan beneran berhasil nyimpan sesuatu -> lanjut batch berikutnya
+        runBatch();
+      } else if (remaining > 0 && !madeProgress) {
+        // batch terakhir tidak ada yang berhasil (kemungkinan nomor tidak valid dst) -> berhenti,
+        // jangan diulang terus supaya tidak looping tanpa akhir di kontak yang sama
+        finish(false, totalSuccess + ' berhasil, ' + totalFail + ' gagal. Berhenti karena ' + remaining + ' kontak sisanya terus gagal diproses (cek detail penyebabnya, kemungkinan nomor tidak valid).');
+      } else {
+        finish(true, 'Sinkronisasi selesai: ' + totalSuccess + ' berhasil, ' + totalFail + ' gagal.');
+      }
+    }, 'json').fail(function(xhr) {
+      var reason = 'Koneksi terputus saat sinkronisasi';
+      if (xhr && xhr.status) {
+        reason += ' (HTTP ' + xhr.status + ')';
+      }
+      if (totalSuccess > 0 || totalFail > 0) {
+        reason += '. Sebagian sudah tersinkron sebelum terhenti: ' + totalSuccess + ' berhasil, ' + totalFail + ' gagal.';
+      }
+      finish(false, reason);
+    });
+  }
+
+  runBatch();
 }
 
 // Cek status pending kontak saat halaman dimuat
