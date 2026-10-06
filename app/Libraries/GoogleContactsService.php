@@ -396,14 +396,34 @@ class GoogleContactsService
 
     /**
      * Batch sinkronisasi kontak untuk penyewa yang belum tersimpan
+     *
+     * [DIPERBAIKI] Sebelumnya dipanggil dengan limit besar (mis. 50) dan diproses synchronous
+     * dalam 1 request -> mudah kena max_execution_time / timeout proxy sebelum selesai, yang
+     * di frontend muncul sebagai "Koneksi terputus saat sinkronisasi". Sekarang:
+     * - limit di-clamp di server (maks 20) berapa pun yang dikirim client, supaya 1 request tetap ringan.
+     * - set_time_limit dinaikkan sementara khusus proses ini sebagai jaring pengaman tambahan.
+     * - ikut mengembalikan sisa kontak yang masih pending ('remaining'), dipakai frontend untuk
+     *   looping batch kecil-kecil otomatis sampai habis, bukan 1 kali panggilan besar.
      */
-    public function batchSyncPendingRentals(int $companyId = 2, int $limit = 50): array
+    public function batchSyncPendingRentals(int $companyId = 2, int $limit = 15): array
     {
+        // Jaring pengaman tambahan: proses Google API per-kontak bisa makan waktu,
+        // naikkan batas eksekusi khusus untuk aksi ini (kalau hosting mengizinkan override).
+        @set_time_limit(120);
+
+        // Jangan percaya begitu saja angka limit dari client - batasi maksimal 20 per batch.
+        $limit = max(1, min($limit, 20));
+
         $db = \Config\Database::connect();
-        $rentals = $db->table('ci_rentals')
+
+        $pendingQuery = function () use ($db) {
+            return $db->table('ci_rentals')
+                ->where('google_contact_saved', 0)
+                ->where("whatsapp IS NOT NULL AND whatsapp != ''");
+        };
+
+        $rentals = $pendingQuery()
             ->select('rental_id, nama_pribadi, nama_perusahaan, whatsapp')
-            ->where('google_contact_saved', 0)
-            ->where("whatsapp IS NOT NULL AND whatsapp != ''")
             ->orderBy('rental_id', 'DESC')
             ->limit($limit)
             ->get()
@@ -424,13 +444,17 @@ class GoogleContactsService
             }
         }
 
+        // Sisa yang masih pending setelah batch ini (dipakai frontend untuk tahu apakah perlu lanjut batch berikutnya)
+        $remaining = (int) $pendingQuery()->countAllResults();
+
         return [
             'status'        => true,
             'total_queued'  => count($rentals),
             'success_count' => $successCount,
             'fail_count'    => $failCount,
+            'remaining'     => $remaining,
             'details'       => $details,
-            'message'       => "Selesai memproses: {$successCount} berhasil, {$failCount} gagal."
+            'message'       => "Batch selesai: {$successCount} berhasil, {$failCount} gagal. Sisa pending: {$remaining}."
         ];
     }
 

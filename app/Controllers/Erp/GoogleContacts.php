@@ -173,7 +173,10 @@ class GoogleContacts extends BaseController
         }
 
         $companyId = $this->_getCompanyId();
-        $limit     = (int)($this->request->getPost('limit') ?? 50);
+        // [DIPERBAIKI] Default & batas atas diturunkan (dari 50) supaya 1 request tidak memproses
+        // terlalu banyak kontak sekaligus dan kena timeout server. Nilai aktual tetap di-clamp lagi
+        // di GoogleContactsService::batchSyncPendingRentals() agar aman walau client kirim angka besar.
+        $limit     = (int)($this->request->getPost('limit') ?? 15);
         $res       = $this->contactsService->batchSyncPendingRentals($companyId, $limit);
 
         return $this->response->setJSON($res);
