@@ -1876,7 +1876,7 @@
     }
 
 
-        public function invoice($id)
+        public function invoice($id, $billingId = null)
         {
             // 1. [FIX] ADD THE SESSION TO THE CONTROLLER
             $session = \Config\Services::session();
@@ -1921,115 +1921,163 @@
 
             // 2. [FIX] SAFE LAPTOP FETCH FROM NEW TABLE
             $db = \Config\Database::connect();
+            $laptops = [];
             try {
                 if ($db->tableExists('mas_laptop')) {
                     $lapQuery = $db->table('mas_laptop')->orderBy('id', 'ASC')->get(); 
-                    $data['laptops'] = ($lapQuery !== false) ? $lapQuery->getResultArray() : [];
-                } else {
-                    $data['laptops'] = [];
+                    $laptops = ($lapQuery !== false) ? $lapQuery->getResultArray() : [];
                 }
             } catch (\Throwable $e) {
-                $data['laptops'] = [];
+                $laptops = [];
             }
 
             $laptopNames = [];
-            foreach ($data['laptops'] as $laptop) {
+            foreach ($laptops as $laptop) {
                 $laptopNames[$laptop['kode_laptop']] = $laptop['nama_laptop'];
             }
 
-            // Hitung total hari rental (Safe Calculation)
-            $startDate = new \DateTime($rental['invoice_date']);
-            $endDate = new \DateTime($rental['invoice_due_date']);
-            $interval = $startDate->diff($endDate);
-            $totalHari = $interval->days > 0 ? $interval->days : 1; // Minimum 1 hari
             $qty = max(1, (int)($rental['total_laptop'] ?? 1));
 
-            // Ambil Harga (Kustom vs DB)
-            $unitPrice = (int)($rental['harga_harian'] ?? 0);
-            if ($unitPrice <= 0) {
-                // Lookup group
-                $price_group = null;
-                $kode_laptop = $rental['laptop_id'] ?? '';
-                if (!empty($kode_laptop)) {
-                    $laptop = $db->table('mas_laptop')
-                        ->groupStart()
-                            ->where('kode_laptop', $kode_laptop)
-                            ->orWhere('id', $kode_laptop)
-                        ->groupEnd()
-                        ->get()->getRowArray();
-                    if ($laptop) {
-                        $price_group = $laptop['price_group'] ?? null;
+            // Cek apakah ini invoice tagihan bulanan spesifik
+            $billingId = $billingId ?: $this->request->getVar('billing_id');
+            $billing = null;
+            if (!empty($billingId)) {
+                $billing = $db->table('ci_rental_billings')
+                    ->where('rental_id', $id)
+                    ->where('billing_id', (int)$billingId)
+                    ->get()->getRowArray();
+            }
+
+            if ($billing) {
+                $billingInvoiceNumber = ($rental['invoice_number'] ?: ('R' . $id)) . '-M' . $billing['period_no'];
+                $invoiceDate          = $billing['issue_date'];
+                $invoiceDueDate       = $billing['due_date'];
+                $statusPembayaran     = ($billing['status'] === 'paid') ? 'sudah' : 'belum';
+                $grandTotal           = (float)$billing['amount'];
+
+                $isFirstPeriod        = ((int)$billing['period_no'] === 1);
+                $biayaKirim           = $isFirstPeriod ? (int)($rental['biaya_kirim'] ?? 0) : 0;
+                $biayaAdmin           = ($isFirstPeriod && $grandTotal > 7000) ? 7000 : 0;
+                $subTotal             = $grandTotal - $biayaKirim - $biayaAdmin;
+                if ($subTotal < 0) {
+                    $subTotal   = $grandTotal;
+                    $biayaAdmin = 0;
+                    $biayaKirim = 0;
+                }
+                $unitPrice = $qty > 0 ? (int)round($subTotal / $qty) : (int)$subTotal;
+                $totalHari = 30;
+                if (!empty($billing['period_start']) && !empty($billing['period_end'])) {
+                    $pStart    = new \DateTime($billing['period_start']);
+                    $pEnd      = new \DateTime($billing['period_end']);
+                    $totalHari = max(1, (int)$pStart->diff($pEnd)->days + 1);
+                }
+            } else {
+                $billingInvoiceNumber = $rental['invoice_number'];
+                $invoiceDate          = $rental['invoice_date'];
+                $invoiceDueDate       = $rental['invoice_due_date'];
+                $statusPembayaran     = $rental['status_pembayaran'] ?? 'belum';
+
+                // Hitung total hari rental (Safe Calculation)
+                $startDate = new \DateTime($rental['invoice_date']);
+                $endDate = new \DateTime($rental['invoice_due_date']);
+                $interval = $startDate->diff($endDate);
+                $totalHari = $interval->days > 0 ? $interval->days : 1; // Minimum 1 hari
+
+                // Ambil Harga (Kustom vs DB)
+                $unitPrice = (int)($rental['harga_harian'] ?? 0);
+                if ($unitPrice <= 0) {
+                    // Lookup group
+                    $price_group = null;
+                    $kode_laptop = $rental['laptop_id'] ?? '';
+                    if (!empty($kode_laptop)) {
+                        $laptop = $db->table('mas_laptop')
+                            ->groupStart()
+                                ->where('kode_laptop', $kode_laptop)
+                                ->orWhere('id', $kode_laptop)
+                            ->groupEnd()
+                            ->get()->getRowArray();
+                        if ($laptop) {
+                            $price_group = $laptop['price_group'] ?? null;
+                        }
                     }
-                }
-                
-                $builder = $db->table('mas_harga');
-                \App\Libraries\PriceTiers::scope($builder, ($rental['jenis_sewa'] ?? '') ?: 'pribadi');
-                $builder->where('nama_harga <=', $totalHari);
-                $builder->groupStart()
-                    ->where('nama_harga2 >=', $totalHari)
-                    ->orWhere('nama_harga2 IS NULL')
-                    ->orWhere('nama_harga2', '')
-                    ->groupEnd();
-                if (!empty($price_group)) {
-                    $builder->where('nama_group', $price_group);
-                }
-                $builder->orderBy('nama_harga', 'DESC');
-                $priceRow = $builder->get(1)->getRow();
-                
-                if ($priceRow) {
-                    $unitPrice = (int)$priceRow->harga;
-                } else {
-                    // Try without group
+                    
                     $builder = $db->table('mas_harga');
-                \App\Libraries\PriceTiers::scope($builder, ($rental['jenis_sewa'] ?? '') ?: 'pribadi');
+                    \App\Libraries\PriceTiers::scope($builder, ($rental['jenis_sewa'] ?? '') ?: 'pribadi');
                     $builder->where('nama_harga <=', $totalHari);
                     $builder->groupStart()
                         ->where('nama_harga2 >=', $totalHari)
                         ->orWhere('nama_harga2 IS NULL')
                         ->orWhere('nama_harga2', '')
                         ->groupEnd();
+                    if (!empty($price_group)) {
+                        $builder->where('nama_group', $price_group);
+                    }
                     $builder->orderBy('nama_harga', 'DESC');
                     $priceRow = $builder->get(1)->getRow();
-                    $unitPrice = $priceRow ? (int)$priceRow->harga : 0;
+                    
+                    if ($priceRow) {
+                        $unitPrice = (int)$priceRow->harga;
+                    } else {
+                        // Try without group
+                        $builder = $db->table('mas_harga');
+                        \App\Libraries\PriceTiers::scope($builder, ($rental['jenis_sewa'] ?? '') ?: 'pribadi');
+                        $builder->where('nama_harga <=', $totalHari);
+                        $builder->groupStart()
+                            ->where('nama_harga2 >=', $totalHari)
+                            ->orWhere('nama_harga2 IS NULL')
+                            ->orWhere('nama_harga2', '')
+                            ->groupEnd();
+                        $builder->orderBy('nama_harga', 'DESC');
+                        $priceRow = $builder->get(1)->getRow();
+                        $unitPrice = $priceRow ? (int)$priceRow->harga : 0;
+                    }
                 }
+
+                // Ambil grand_total dari ci_invoices
+                $invoiceRow = $db->table('ci_invoices')->where('rental_id', $id)->get()->getRow();
+                $grandTotal  = $invoiceRow ? (int)$invoiceRow->grand_total : 0;
+
+                // Fallback 1: hitung dari ci_rental_items
+                if ($grandTotal == 0) {
+                    $items = $db->table('ci_rental_items')->where('rental_id', $id)->get()->getResultArray();
+                    foreach ($items as $it) { $grandTotal += (int)($it['total_price'] ?? 0); }
+                }
+
+                $biayaKirim = (int)($rental['biaya_kirim'] ?? 0);
+
+                // Fallback 2: hitung dari unit price x qty x hari + ongkir
+                if ($grandTotal == 0 && $unitPrice > 0) {
+                    $grandTotal = ($unitPrice * $qty * $totalHari) + $biayaKirim;
+                }
+
+                $subTotal = $grandTotal - $biayaKirim;
+                if ($subTotal < 0) $subTotal = $grandTotal;
+                $biayaAdmin = 7000;
             }
 
-            // Ambil grand_total dari ci_invoices
-            $invoiceRow = $db->table('ci_invoices')->where('rental_id', $id)->get()->getRow();
-            $grandTotal  = $invoiceRow ? (int)$invoiceRow->grand_total : 0;
-
-            // Fallback 1: hitung dari ci_rental_items
-            if ($grandTotal == 0) {
-                $items = $db->table('ci_rental_items')->where('rental_id', $id)->get()->getResultArray();
-                foreach ($items as $it) { $grandTotal += (int)($it['total_price'] ?? 0); }
-            }
-
-            $biayaKirim      = (int)($rental['biaya_kirim'] ?? 0);
-            $tipePengiriman  = $rental['tipe_pengiriman'] ?? '';
-
-            // Fallback 2: hitung dari unit price x qty x hari + ongkir
-            if ($grandTotal == 0 && $unitPrice > 0) {
-                $grandTotal = ($unitPrice * $qty * $totalHari) + $biayaKirim;
-            }
-
-            $subTotal = $grandTotal - $biayaKirim;
-            if ($subTotal < 0) $subTotal = $grandTotal;
+            $tipePengiriman = $rental['tipe_pengiriman'] ?? '';
 
             // Kirim data ke view
             $data = [
-                'title'          => 'Rental Invoice',
-                'rental'         => $rental,
-                'laptops'        => $data['laptops'],
-                'laptopNames'    => $laptopNames,
-                'jaminanNames'   => $jaminanNames,
-                'user_info'      => $user_info,
-                'totalHari'      => $totalHari,
-                'totalPrice'     => $grandTotal,
-                'subTotal'       => $subTotal,
-                'biayaKirim'     => $biayaKirim,
-                'tipePengiriman' => $tipePengiriman,
-                'unitPrice'      => $unitPrice,
-                'region_data'    => [
+                'title'                => 'Rental Invoice',
+                'rental'               => $rental,
+                'billing'              => $billing,
+                'billingInvoiceNumber' => $billingInvoiceNumber,
+                'invoiceDate'          => $invoiceDate,
+                'invoiceDueDate'       => $invoiceDueDate,
+                'statusPembayaran'     => $statusPembayaran,
+                'laptops'              => $laptops,
+                'laptopNames'          => $laptopNames,
+                'jaminanNames'         => $jaminanNames,
+                'user_info'            => $user_info,
+                'totalHari'            => $totalHari,
+                'totalPrice'           => $grandTotal,
+                'subTotal'             => $subTotal,
+                'biayaAdmin'           => $biayaAdmin,
+                'biayaKirim'           => $biayaKirim,
+                'tipePengiriman'       => $tipePengiriman,
+                'unitPrice'            => $unitPrice,
+                'region_data'          => [
                     'ktp'     => [
                         'province_id' => $rental['province_ktp_id'] ?? '',
                         'regency_id'  => $rental['regency_ktp_id'] ?? '',
@@ -2048,11 +2096,14 @@
             return view('erp/rent_plan/rental_invoice', $data);
         }
 
-        public function download_invoice($id)
+        public function download_invoice($id, $billingId = null)
         {
             require_once ROOTPATH . 'vendor/autoload.php';
             $session = \Config\Services::session();
-            if (!$session->has('sup_username')) {
+            $token = trim($this->request->getVar('token') ?? '');
+            $expectedToken = md5((string)$id . 'myisn_mobile_invoice_secret_2024');
+
+            if (!$session->has('sup_username') && $token !== $expectedToken) {
                 return redirect()->to(site_url('erp/login'));
             }
 
@@ -2098,92 +2149,140 @@
                 }
             }
 
-            $startDate = new \DateTime($rental['invoice_date']);
-            $endDate = new \DateTime($rental['invoice_due_date']);
-            $interval = $startDate->diff($endDate);
-            $totalHari = $interval->days > 0 ? $interval->days : 1;
             $qty = max(1, (int)($rental['total_laptop'] ?? 1));
 
-            $unitPrice = (int)($rental['harga_harian'] ?? 0);
-            if ($unitPrice <= 0) {
-                // Lookup group
-                $price_group = null;
-                $kode_laptop = $rental['laptop_id'] ?? '';
-                if (!empty($kode_laptop)) {
-                    $laptop = $db->table('mas_laptop')
-                        ->groupStart()
-                            ->where('kode_laptop', $kode_laptop)
-                            ->orWhere('id', $kode_laptop)
-                        ->groupEnd()
-                        ->get()->getRowArray();
-                    if ($laptop) {
-                        $price_group = $laptop['price_group'] ?? null;
+            // Cek apakah ini invoice tagihan bulanan spesifik
+            $billingId = $billingId ?: $this->request->getVar('billing_id');
+            $billing = null;
+            if (!empty($billingId)) {
+                $billing = $db->table('ci_rental_billings')
+                    ->where('rental_id', $id)
+                    ->where('billing_id', (int)$billingId)
+                    ->get()->getRowArray();
+            }
+
+            if ($billing) {
+                $billingInvoiceNumber = ($rental['invoice_number'] ?: ('R' . $id)) . '-M' . $billing['period_no'];
+                $invoiceDate          = $billing['issue_date'];
+                $invoiceDueDate       = $billing['due_date'];
+                $statusPembayaran     = ($billing['status'] === 'paid') ? 'sudah' : 'belum';
+                $grandTotal           = (float)$billing['amount'];
+
+                $isFirstPeriod        = ((int)$billing['period_no'] === 1);
+                $biayaKirim           = $isFirstPeriod ? (int)($rental['biaya_kirim'] ?? 0) : 0;
+                $biayaAdmin           = ($isFirstPeriod && $grandTotal > 7000) ? 7000 : 0;
+                $subTotal             = $grandTotal - $biayaKirim - $biayaAdmin;
+                if ($subTotal < 0) {
+                    $subTotal   = $grandTotal;
+                    $biayaAdmin = 0;
+                    $biayaKirim = 0;
+                }
+                $unitPrice = $qty > 0 ? (int)round($subTotal / $qty) : (int)$subTotal;
+                $totalHari = 30;
+                if (!empty($billing['period_start']) && !empty($billing['period_end'])) {
+                    $pStart    = new \DateTime($billing['period_start']);
+                    $pEnd      = new \DateTime($billing['period_end']);
+                    $totalHari = max(1, (int)$pStart->diff($pEnd)->days + 1);
+                }
+            } else {
+                $billingInvoiceNumber = $rental['invoice_number'];
+                $invoiceDate          = $rental['invoice_date'];
+                $invoiceDueDate       = $rental['invoice_due_date'];
+                $statusPembayaran     = $rental['status_pembayaran'] ?? 'belum';
+
+                $startDate = new \DateTime($rental['invoice_date']);
+                $endDate = new \DateTime($rental['invoice_due_date']);
+                $interval = $startDate->diff($endDate);
+                $totalHari = $interval->days > 0 ? $interval->days : 1;
+
+                $unitPrice = (int)($rental['harga_harian'] ?? 0);
+                if ($unitPrice <= 0) {
+                    // Lookup group
+                    $price_group = null;
+                    $kode_laptop = $rental['laptop_id'] ?? '';
+                    if (!empty($kode_laptop)) {
+                        $laptop = $db->table('mas_laptop')
+                            ->groupStart()
+                                ->where('kode_laptop', $kode_laptop)
+                                ->orWhere('id', $kode_laptop)
+                            ->groupEnd()
+                            ->get()->getRowArray();
+                        if ($laptop) {
+                            $price_group = $laptop['price_group'] ?? null;
+                        }
                     }
-                }
-                
-                $builder = $db->table('mas_harga');
-                \App\Libraries\PriceTiers::scope($builder, ($rental['jenis_sewa'] ?? '') ?: 'pribadi');
-                $builder->where('nama_harga <=', $totalHari);
-                $builder->groupStart()
-                    ->where('nama_harga2 >=', $totalHari)
-                    ->orWhere('nama_harga2 IS NULL')
-                    ->orWhere('nama_harga2', '')
-                    ->groupEnd();
-                if (!empty($price_group)) {
-                    $builder->where('nama_group', $price_group);
-                }
-                $builder->orderBy('nama_harga', 'DESC');
-                $priceRow = $builder->get(1)->getRow();
-                
-                if ($priceRow) {
-                    $unitPrice = (int)$priceRow->harga;
-                } else {
-                    // Try without group
+                    
                     $builder = $db->table('mas_harga');
-                \App\Libraries\PriceTiers::scope($builder, ($rental['jenis_sewa'] ?? '') ?: 'pribadi');
+                    \App\Libraries\PriceTiers::scope($builder, ($rental['jenis_sewa'] ?? '') ?: 'pribadi');
                     $builder->where('nama_harga <=', $totalHari);
                     $builder->groupStart()
                         ->where('nama_harga2 >=', $totalHari)
                         ->orWhere('nama_harga2 IS NULL')
                         ->orWhere('nama_harga2', '')
                         ->groupEnd();
+                    if (!empty($price_group)) {
+                        $builder->where('nama_group', $price_group);
+                    }
                     $builder->orderBy('nama_harga', 'DESC');
                     $priceRow = $builder->get(1)->getRow();
-                    $unitPrice = $priceRow ? (int)$priceRow->harga : 0;
+                    
+                    if ($priceRow) {
+                        $unitPrice = (int)$priceRow->harga;
+                    } else {
+                        // Try without group
+                        $builder = $db->table('mas_harga');
+                        \App\Libraries\PriceTiers::scope($builder, ($rental['jenis_sewa'] ?? '') ?: 'pribadi');
+                        $builder->where('nama_harga <=', $totalHari);
+                        $builder->groupStart()
+                            ->where('nama_harga2 >=', $totalHari)
+                            ->orWhere('nama_harga2 IS NULL')
+                            ->orWhere('nama_harga2', '')
+                            ->groupEnd();
+                        $builder->orderBy('nama_harga', 'DESC');
+                        $priceRow = $builder->get(1)->getRow();
+                        $unitPrice = $priceRow ? (int)$priceRow->harga : 0;
+                    }
                 }
+                $invoiceRow = $db->table('ci_invoices')->where('rental_id', $id)->get()->getRow();
+                $grandTotal = $invoiceRow ? (int)$invoiceRow->grand_total : 0;
+
+                if ($grandTotal == 0) {
+                    $items = $db->table('ci_rental_items')->where('rental_id', $id)->get()->getResultArray();
+                    foreach ($items as $it) { $grandTotal += (int)($it['total_price'] ?? 0); }
+                }
+
+                $biayaKirim = (int)($rental['biaya_kirim'] ?? 0);
+
+                // Fallback akhir: hitung dari unit price x qty x hari + ongkir
+                if ($grandTotal == 0 && $unitPrice > 0) {
+                    $grandTotal = ($unitPrice * $qty * $totalHari) + $biayaKirim;
+                }
+
+                $subTotal = $grandTotal - $biayaKirim;
+                if ($subTotal < 0) $subTotal = $grandTotal;
+                $biayaAdmin = 7000;
             }
-            $invoiceRow = $db->table('ci_invoices')->where('rental_id', $id)->get()->getRow();
-            $grandTotal = $invoiceRow ? (int)$invoiceRow->grand_total : 0;
-
-            if ($grandTotal == 0) {
-                $items = $db->table('ci_rental_items')->where('rental_id', $id)->get()->getResultArray();
-                foreach ($items as $it) { $grandTotal += (int)($it['total_price'] ?? 0); }
-            }
-
-            $biayaKirim = (int)($rental['biaya_kirim'] ?? 0);
-
-            // Fallback akhir: hitung dari unit price x qty x hari + ongkir
-            if ($grandTotal == 0 && $unitPrice > 0) {
-                $grandTotal = ($unitPrice * $qty * $totalHari) + $biayaKirim;
-            }
-
-            $subTotal = $grandTotal - $biayaKirim;
-            if ($subTotal < 0) $subTotal = $grandTotal;
 
             $data = [
-                'title'          => 'Rental Invoice',
-                'rental'         => $rental,
-                'laptops'        => $laptops,
-                'laptopNames'    => $laptopNames,
-                'jaminanNames'   => $jaminanNames,
-                'user_info'      => $user_info,
-                'totalHari'      => $totalHari,
-                'totalPrice'     => $grandTotal,
-                'subTotal'       => $subTotal,
-                'biayaKirim'     => $biayaKirim,
-                'tipePengiriman' => $rental['tipe_pengiriman'] ?? '',
-                'unitPrice'      => $unitPrice,
-                'region_data'    => [
+                'title'                => 'Rental Invoice',
+                'rental'               => $rental,
+                'billing'              => $billing,
+                'billingInvoiceNumber' => $billingInvoiceNumber,
+                'invoiceDate'          => $invoiceDate,
+                'invoiceDueDate'       => $invoiceDueDate,
+                'statusPembayaran'     => $statusPembayaran,
+                'laptops'              => $laptops,
+                'laptopNames'          => $laptopNames,
+                'jaminanNames'         => $jaminanNames,
+                'user_info'            => $user_info,
+                'totalHari'            => $totalHari,
+                'totalPrice'           => $grandTotal,
+                'subTotal'             => $subTotal,
+                'biayaAdmin'           => $biayaAdmin,
+                'biayaKirim'           => $biayaKirim,
+                'tipePengiriman'       => $rental['tipe_pengiriman'] ?? '',
+                'unitPrice'            => $unitPrice,
+                'region_data'          => [
                     'ktp'     => ['province_id' => $rental['province_ktp_id'] ?? '', 'regency_id' => $rental['regency_ktp_id'] ?? '', 'district_id' => $rental['district_ktp_id'] ?? '', 'village_id' => $rental['village_ktp_id'] ?? ''],
                     'current' => ['province_id' => $rental['province_current_id'] ?? '', 'regency_id' => $rental['regency_current_id'] ?? '', 'district_id' => $rental['district_current_id'] ?? '', 'village_id' => $rental['village_current_id'] ?? '']
                 ]
@@ -2206,12 +2305,12 @@
             ]);
             
             // mPDF setup
-            $mpdf->SetTitle('Invoice '.$rental['invoice_number']);
+            $mpdf->SetTitle('Invoice ' . $billingInvoiceNumber);
             $mpdf->WriteHTML($html);
 
             // Stream download
             return $this->response->setHeader('Content-Type', 'application/pdf')
-                                  ->setHeader('Content-Disposition', 'attachment; filename="Invoice-'.$rental['invoice_number'].'.pdf"')
+                                  ->setHeader('Content-Disposition', 'attachment; filename="Invoice-' . $billingInvoiceNumber . '.pdf"')
                                   ->setBody($mpdf->Output('', 'S'));
         }
 

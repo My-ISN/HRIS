@@ -88,6 +88,12 @@ $rp     = fn($n) => 'Rp ' . number_format((float) $n, 0, ',', '.');
           </td>
           <?php if ($canManage): ?>
           <td class="tg-actions">
+            <a href="<?= site_url('erp/rentals/invoice/' . (int)$rental['rental_id'] . '/' . (int)$b['billing_id']) ?>"
+               target="_blank"
+               class="btn btn-sm btn-outline-info"
+               title="Lihat Invoice Bulan ke-<?= (int)$b['period_no'] ?>">
+              <i class="fas fa-file-invoice"></i> Invoice
+            </a>
             <?php if (!$isPaid): ?>
               <?php if (!empty($b['payment_url'])): ?>
                 <a href="<?= esc($b['payment_url']) ?>" target="_blank" rel="noopener" class="btn btn-sm btn-outline-secondary" title="Buka link bayar"><i class="fas fa-external-link-alt"></i></a>

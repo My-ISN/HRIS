@@ -170,7 +170,12 @@ $clientName = function ($id) use (&$nameCache, $UsersModel) {
             </td>
             <td>
               <?php if (!empty($inv['rental_id'])): ?>
-                <a href="<?= site_url('erp/rentals/invoice/' . $inv['rental_id']) ?>"
+                <?php
+                  $viewUrl = !empty($inv['billing_id'])
+                    ? site_url('erp/rentals/invoice/' . (int)$inv['rental_id'] . '/' . (int)$inv['billing_id'])
+                    : site_url('erp/rentals/invoice/' . (int)$inv['rental_id']);
+                ?>
+                <a href="<?= $viewUrl ?>"
                    class="btn btn-info btn-sm"
                    title="View Invoice"
                    target="_blank">

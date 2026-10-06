@@ -1,8 +1,11 @@
 <?php
 use CodeIgniter\I18n\Time;
 
-$_isPaid       = ($rental['status_pembayaran'] ?? '') === 'sudah';
-$_namaCustomer = $rental['jenis_sewa'] === 'perusahaan'
+$_isBilling    = !empty($billing);
+$_isPaid       = isset($statusPembayaran)
+    ? ($statusPembayaran === 'sudah')
+    : (($rental['status_pembayaran'] ?? '') === 'sudah');
+$_namaCustomer = ($rental['jenis_sewa'] ?? '') === 'perusahaan'
     ? ($rental['nama_perusahaan'] ?? '-')
     : ($rental['nama_pribadi'] ?? '-');
 $_qty    = (int)($rental['total_laptop'] ?? 1);
@@ -10,11 +13,19 @@ $_laptop = $laptopNames[$rental['laptop_id']] ?? 'Laptop / Notebook';
 
 $_is_pdf = isset($is_pdf) && $is_pdf;
 
-$biayaAdmin = 7000;
-$actualSubTotal = $subTotal - $biayaAdmin;
-if ($actualSubTotal < 0) {
+$_invNumber = !empty($billingInvoiceNumber) ? $billingInvoiceNumber : ($rental['invoice_number'] ?? '-');
+$_invDate   = !empty($invoiceDate) ? $invoiceDate : ($rental['invoice_date'] ?? '');
+$_dueDate   = !empty($invoiceDueDate) ? $invoiceDueDate : ($rental['invoice_due_date'] ?? '');
+
+$biayaAdmin = isset($biayaAdmin) ? (int)$biayaAdmin : 7000;
+if (!$_isBilling) {
+    $actualSubTotal = $subTotal - $biayaAdmin;
+    if ($actualSubTotal < 0) {
+        $actualSubTotal = $subTotal;
+        $biayaAdmin = 0;
+    }
+} else {
     $actualSubTotal = $subTotal;
-    $biayaAdmin = 0;
 }
 
 // Resolving images for PDF using FCPATH
@@ -42,7 +53,7 @@ if ($_is_pdf) {
 <html lang="id">
 <head>
 <meta charset="utf-8">
-<title>Invoice <?= esc($rental['invoice_number']) ?></title>
+<title>Invoice <?= esc($_invNumber) ?></title>
 <style>
 /* Reset & Base */
 * { box-sizing:border-box; margin:0; padding:0; }
@@ -162,7 +173,11 @@ body {
 
 <?php if (!$_is_pdf): ?>
 <div class="toolbar d-print-none">
-    <a class="primary" href="<?= site_url('erp/rentals/download-invoice/' . ($rental['rental_id'] ?? '')) ?>">⬇️ Download Invoice (PDF)</a>
+    <?php
+        $downloadUrl = site_url('erp/rentals/download-invoice/' . ($rental['rental_id'] ?? ''))
+            . (!empty($billing) ? ('/' . (int)$billing['billing_id']) : '');
+    ?>
+    <a class="primary" href="<?= $downloadUrl ?>">⬇️ Download Invoice (PDF)</a>
     <button onclick="window.print()">🖨️ Print</button>
     <button onclick="window.close()">✕ Tutup</button>
 </div>
@@ -189,7 +204,12 @@ body {
                 </td>
                 <td style="width:35%; text-align:right; vertical-align:middle;">
                     <h1 style="font-size:26px; font-weight:800; letter-spacing:3px; color:#1e3a5f; margin:0;">INVOICE</h1>
-                    <span style="font-size:11px; color:#64748b; font-weight:700;">#<?= esc($rental['invoice_number']) ?></span>
+                    <span style="font-size:11px; color:#64748b; font-weight:700;">#<?= esc($_invNumber) ?></span>
+                    <?php if (!empty($billing)): ?>
+                        <div style="font-size:10px; color:#e8641f; font-weight:700; margin-top:2px;">
+                            Sewa Bulan ke-<?= (int)$billing['period_no'] ?> dari <?= (int)$billing['period_total'] ?>
+                        </div>
+                    <?php endif; ?>
                 </td>
             </tr>
         </table>
@@ -235,19 +255,28 @@ body {
                 <td style="width:33%; vertical-align:top;">
                     <div style="border-left:4px solid #1e3a5f; padding:4px 0 4px 20px;">
                         <div style="font-size:9px; color:#64748b; text-transform:uppercase; font-weight:700; margin-bottom:2px;">Tanggal Invoice</div>
-                        <div style="font-size:12px; font-weight:700; color:#1e3a5f;"><?= !empty($rental['invoice_date']) ? date('d M Y', strtotime($rental['invoice_date'])) : '-' ?></div>
+                        <div style="font-size:12px; font-weight:700; color:#1e3a5f;"><?= !empty($_invDate) ? date('d M Y', strtotime($_invDate)) : '-' ?></div>
                     </div>
                 </td>
                 <td style="width:33%; vertical-align:top;">
                     <div style="border-left:4px solid #1e3a5f; padding:4px 0 4px 20px;">
                         <div style="font-size:9px; color:#64748b; text-transform:uppercase; font-weight:700; margin-bottom:2px;">Jatuh Tempo</div>
-                        <div style="font-size:12px; font-weight:700; color:#1e3a5f;"><?= !empty($rental['invoice_due_date']) ? date('d M Y', strtotime($rental['invoice_due_date'])) : '-' ?></div>
+                        <div style="font-size:12px; font-weight:700; color:<?= $_isPaid ? '#1e3a5f' : '#c81e2c' ?>;"><?= !empty($_dueDate) ? date('d M Y', strtotime($_dueDate)) : '-' ?></div>
                     </div>
                 </td>
                 <td style="width:34%; vertical-align:top;">
                     <div style="border-left:4px solid <?= $_isPaid ? '#16a34a' : '#b45309' ?>; padding:4px 0 4px 20px;">
-                        <div style="font-size:9px; color:#64748b; text-transform:uppercase; font-weight:700; margin-bottom:2px;">Durasi Sewa</div>
-                        <div style="font-size:12px; font-weight:700; color:<?= $_isPaid ? '#16a34a' : '#b45309' ?>"><?= $totalHari ?> Hari</div>
+                        <div style="font-size:9px; color:#64748b; text-transform:uppercase; font-weight:700; margin-bottom:2px;"><?= !empty($billing) ? 'Periode Tagihan' : 'Durasi Sewa' ?></div>
+                        <?php if (!empty($billing)): ?>
+                            <div style="font-size:12px; font-weight:700; color:<?= $_isPaid ? '#16a34a' : '#b45309' ?>">
+                                Bulan ke-<?= (int)$billing['period_no'] ?> / <?= (int)$billing['period_total'] ?>
+                            </div>
+                            <div style="font-size:10px; color:#64748b; margin-top:1px;">
+                                <?= date('d M Y', strtotime($billing['period_start'])) ?> &ndash; <?= date('d M Y', strtotime($billing['period_end'])) ?>
+                            </div>
+                        <?php else: ?>
+                            <div style="font-size:12px; font-weight:700; color:<?= $_isPaid ? '#16a34a' : '#b45309' ?>"><?= $totalHari ?> Hari</div>
+                        <?php endif; ?>
                     </div>
                 </td>
             </tr>
@@ -261,7 +290,7 @@ body {
                     <th style="width:43%;">Deskripsi</th>
                     <th style="width:10%;" class="text-right">Qty</th>
                     <th style="width:10%;" class="text-right">Durasi</th>
-                    <th style="width:15%;" class="text-right">Harga/H</th>
+                    <th style="width:15%;" class="text-right"><?= !empty($billing) ? 'Tarif/Unit' : 'Harga/H' ?></th>
                     <th style="width:17%;" class="text-right">Jumlah</th>
                 </tr>
             </thead>
@@ -270,11 +299,24 @@ body {
                     <td>1</td>
                     <td>
                         <strong style="color:#1e3a5f;"><?= esc($_laptop) ?></strong><br>
-                        <span style="font-size:10px;color:#64748b;">Sewa Laptop — <?= ucfirst($rental['jenis_sewa'] ?? 'pribadi') ?></span>
+                        <?php if (!empty($billing)): ?>
+                            <span style="font-size:10px;color:#64748b;">
+                                Sewa Laptop — <?= ucfirst($rental['jenis_sewa'] ?? 'pribadi') ?>
+                                (Bulan ke-<?= (int)$billing['period_no'] ?>/<?= (int)$billing['period_total'] ?> &middot; <?= date('d M', strtotime($billing['period_start'])) ?> &ndash; <?= date('d M Y', strtotime($billing['period_end'])) ?>)
+                            </span>
+                        <?php else: ?>
+                            <span style="font-size:10px;color:#64748b;">Sewa Laptop — <?= ucfirst($rental['jenis_sewa'] ?? 'pribadi') ?></span>
+                        <?php endif; ?>
                     </td>
                     <td class="text-right nowrap"><?= $_qty ?> unit</td>
-                    <td class="text-right nowrap"><?= $totalHari ?> hari</td>
-                    <td class="text-right nowrap">Rp <?= number_format($_qty > 0 && $totalHari > 0 ? $actualSubTotal / $_qty / $totalHari : 0, 0, ',', '.') ?></td>
+                    <td class="text-right nowrap"><?= !empty($billing) ? '1 bulan' : ($totalHari . ' hari') ?></td>
+                    <td class="text-right nowrap">
+                        <?php if (!empty($billing)): ?>
+                            Rp <?= number_format($_qty > 0 ? $actualSubTotal / $_qty : 0, 0, ',', '.') ?>
+                        <?php else: ?>
+                            Rp <?= number_format($_qty > 0 && $totalHari > 0 ? $actualSubTotal / $_qty / $totalHari : 0, 0, ',', '.') ?>
+                        <?php endif; ?>
+                    </td>
                     <td class="text-right nowrap">Rp <?= number_format($actualSubTotal, 0, ',', '.') ?></td>
                 </tr>
                 <?php if ($biayaKirim > 0): ?>
@@ -384,7 +426,7 @@ body {
         <table style="width:100%; border-collapse:collapse;">
             <tr>
                 <td style="width:70%;">PT. ISKOM SARANA NUSANTARA &nbsp;|&nbsp; Jl. Bukti No. 29 B, Kp. Makasar, Jakarta Timur &nbsp;|&nbsp; 0812-1084-6420</td>
-                <td style="width:30%; text-align:right;">Invoice #<?= esc($rental['invoice_number']) ?></td>
+                <td style="width:30%; text-align:right;">Invoice #<?= esc($_invNumber) ?></td>
             </tr>
         </table>
     </div>
@@ -395,7 +437,7 @@ body {
         <table style="width:100%; border-collapse:collapse;">
             <tr>
                 <td style="width:70%;">PT. ISKOM SARANA NUSANTARA &nbsp;|&nbsp; Jl. Bukti No. 29 B, Kp. Makasar, Jakarta Timur &nbsp;|&nbsp; 0812-1084-6420</td>
-                <td style="width:30%; text-align:right;">Invoice #<?= esc($rental['invoice_number']) ?></td>
+                <td style="width:30%; text-align:right;">Invoice #<?= esc($_invNumber) ?></td>
             </tr>
         </table>
     </div>
