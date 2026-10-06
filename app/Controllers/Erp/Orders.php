@@ -159,9 +159,18 @@ class Orders extends BaseController
                 $inv['renter_name'] = $rr
                     ? ($jenis === 'perusahaan' ? ($rr['nama_perusahaan'] ?? '') : ($rr['nama_pribadi'] ?? ''))
                     : '';
-                // Jika rental memiliki tagihan bulanan aktif yang terbit, gunakan jatuh tempo tagihan tsb
-                if (isset($billings_map[$rId]['due_date']) && !empty($billings_map[$rId]['due_date'])) {
-                    $inv['invoice_due_date'] = $billings_map[$rId]['due_date'];
+                // Jika rental memiliki tagihan bulanan aktif yang terbit, gunakan jatuh tempo & nominal tagihan tsb
+                if (isset($billings_map[$rId])) {
+                    $bm = $billings_map[$rId];
+                    if (!empty($bm['due_date'])) {
+                        $inv['invoice_due_date'] = $bm['due_date'];
+                    }
+                    if (!empty($bm['amount'])) {
+                        $inv['grand_total'] = (float)$bm['amount'];
+                    }
+                    $inv['billing_id']   = (int)$bm['billing_id'];
+                    $inv['period_no']    = (int)$bm['period_no'];
+                    $inv['period_total'] = (int)$bm['period_total'];
                 }
             }
             unset($inv);

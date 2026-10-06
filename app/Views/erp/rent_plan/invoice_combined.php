@@ -63,8 +63,12 @@ $inv_tabs = [
                     $tipe_penyewa = ($inv['jenis_sewa'] ?? null) === 'perusahaan' ? 'Perusahaan' : (($inv['jenis_sewa'] ?? null) === 'pribadi' ? 'Pribadi' : '-');
                     $tipe_badge   = $tipe_penyewa === 'Perusahaan' ? 'badge-info' : ($tipe_penyewa === 'Pribadi' ? 'badge-secondary' : 'badge-light');
                   ?>
-                  <tr>
-                    <td><strong><?= esc($inv['invoice_number']) ?></strong></td>
+                    <td>
+                      <strong><?= esc($inv['invoice_number']) ?><?= !empty($inv['period_no']) ? ('-M' . $inv['period_no']) : '' ?></strong>
+                      <?php if (!empty($inv['period_no']) && !empty($inv['period_total'])): ?>
+                        <br><small class="text-muted">Sewa bulan ke-<?= $inv['period_no'] ?>/<?= $inv['period_total'] ?></small>
+                      <?php endif; ?>
+                    </td>
                     <td><?= $renter_name ?></td>
                     <td><span class="badge <?= $tipe_badge ?>"><?= $tipe_penyewa ?></span></td>
                     <td><?= !empty($inv['invoice_date'])     ? date('d M Y', strtotime($inv['invoice_date']))     : '-' ?></td>
@@ -74,8 +78,13 @@ $inv_tabs = [
                     <td>
                       <div class="d-flex" style="gap:4px;">
                         <?php if (!empty($inv['rental_id'])): ?>
+                        <a href="<?= site_url('erp/rentals/invoice/'.$inv['rental_id'] . (!empty($inv['billing_id']) ? ('/'.$inv['billing_id']) : '')) ?>"
+                           target="_blank"
+                           style="width:30px;height:30px;border-radius:7px;background:#f0fdf4;color:#16a34a;display:inline-flex;align-items:center;justify-content:center;border:1px solid #bbf7d0;" title="Lihat Invoice">
+                          <i class="fas fa-file-invoice" style="font-size:11px;"></i>
+                        </a>
                         <a href="<?= site_url('erp/rentals/detail/'.$inv['rental_id']) ?>"
-                           style="width:30px;height:30px;border-radius:7px;background:#eff6ff;color:#2563eb;display:inline-flex;align-items:center;justify-content:center;border:1px solid #bfdbfe;" title="Detail">
+                           style="width:30px;height:30px;border-radius:7px;background:#eff6ff;color:#2563eb;display:inline-flex;align-items:center;justify-content:center;border:1px solid #bfdbfe;" title="Detail Rental">
                           <i class="fas fa-eye" style="font-size:11px;"></i>
                         </a>
                         <?php endif; ?>

@@ -1946,6 +1946,26 @@
                     ->where('rental_id', $id)
                     ->where('billing_id', (int)$billingId)
                     ->get()->getRowArray();
+            } else if (!$this->request->getVar('contract') && !$this->request->getVar('full')) {
+                // Untuk sewa multi-bulan tanpa billing_id spesifik: default-kan ke tagihan aktif bulan berjalan
+                $billing = $db->table('ci_rental_billings')
+                    ->where('rental_id', $id)
+                    ->where('status', 'issued')
+                    ->orderBy('period_no', 'ASC')
+                    ->get()->getRowArray();
+                if (!$billing) {
+                    $billing = $db->table('ci_rental_billings')
+                        ->where('rental_id', $id)
+                        ->where('status !=', 'paid')
+                        ->orderBy('period_no', 'ASC')
+                        ->get()->getRowArray();
+                }
+                if (!$billing) {
+                    $billing = $db->table('ci_rental_billings')
+                        ->where('rental_id', $id)
+                        ->orderBy('period_no', 'ASC')
+                        ->get()->getRowArray();
+                }
             }
 
             if ($billing) {
@@ -2159,6 +2179,26 @@
                     ->where('rental_id', $id)
                     ->where('billing_id', (int)$billingId)
                     ->get()->getRowArray();
+            } else if (!$this->request->getVar('contract') && !$this->request->getVar('full')) {
+                // Untuk sewa multi-bulan tanpa billing_id spesifik: default-kan ke tagihan aktif bulan berjalan
+                $billing = $db->table('ci_rental_billings')
+                    ->where('rental_id', $id)
+                    ->where('status', 'issued')
+                    ->orderBy('period_no', 'ASC')
+                    ->get()->getRowArray();
+                if (!$billing) {
+                    $billing = $db->table('ci_rental_billings')
+                        ->where('rental_id', $id)
+                        ->where('status !=', 'paid')
+                        ->orderBy('period_no', 'ASC')
+                        ->get()->getRowArray();
+                }
+                if (!$billing) {
+                    $billing = $db->table('ci_rental_billings')
+                        ->where('rental_id', $id)
+                        ->orderBy('period_no', 'ASC')
+                        ->get()->getRowArray();
+                }
             }
 
             if ($billing) {
