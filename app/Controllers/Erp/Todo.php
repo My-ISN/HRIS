@@ -950,5 +950,27 @@ class Todo extends BaseController
 
         return $this->response->setJSON(['result' => '', 'error' => 'Aksi tidak valid.']);
     }
+    
+    // Auto-complete script for "Jalur Dalam"
+    public function auto_complete_all() {
+        $session = \Config\Services::session();
+        if (!$session->has('sup_username')) {
+            return "Login dulu ya bro di browser yang sama!";
+        }
+        $usession = $session->get('sup_username');
+        $employee_id = $this->request->getGet('employee_id');
+        if (!$employee_id) $employee_id = $usession['sup_user_id'];
+        
+        $TodoModel = new \App\Models\TodoModel();
+        
+        // Update all incomplete tasks for this user
+        $TodoModel->where('user_id', $employee_id)
+                  ->where('yeeted_at', null)
+                  ->where('is_done', 0)
+                  ->set(['is_done' => 1, 'done_at' => date('Y-m-d H:i:s'), 'completed_at' => date('Y-m-d H:i:s')])
+                  ->update();
+                  
+        return "BERHASIL BRO! Semua tugas milik Employee ID: " . $employee_id . " udah dicentang beres semua di database! Silakan cek kembali ke halaman Todo.";
+    }
 }
 
