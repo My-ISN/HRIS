@@ -995,7 +995,7 @@ class Trackgoals extends BaseController {
 			if (empty($shift['wednesday_in_time'])) $off_days[] = 3;
 			if (empty($shift['thursday_in_time'])) $off_days[] = 4;
 			if (empty($shift['friday_in_time'])) $off_days[] = 5;
-			if (empty($shift['saturday_in_time'])) $off_days[] = 6;
+			// if (empty($shift['saturday_in_time'])) $off_days[] = 6;
 		}
 
 		return $this->response->setJSON([
