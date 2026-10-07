@@ -66,6 +66,26 @@ $usession = $session->get('sup_username');
         <div class="text-muted small">Perolehan Deal Karyawan</div>
       </a>
     </li>
+    <?php if ($is_company || in_array('crm_chat_templates1', staff_role_resource())): ?>
+    <li class="nav-item clickable">
+      <a href="<?= site_url('erp/crm-leads/chat-templates');?>" class="mb-3 nav-link">
+        <span class="sw-done-icon feather icon-check-circle"></span>
+        <span class="sw-icon fas fa-comment-dots"></span>
+        Template Chat WA
+        <div class="text-muted small">Kelola Template Pesan WhatsApp</div>
+      </a>
+    </li>
+    <?php endif; ?>
+    <?php if ($is_company || in_array('crm_email_templates1', staff_role_resource())): ?>
+    <li class="nav-item clickable">
+      <a href="<?= site_url('erp/crm-leads/email-templates');?>" class="mb-3 nav-link">
+        <span class="sw-done-icon feather icon-check-circle"></span>
+        <span class="sw-icon fas fa-envelope"></span>
+        Template Email
+        <div class="text-muted small">Kelola Template Email Marketing</div>
+      </a>
+    </li>
+    <?php endif; ?>
   </ul>
 </div>
 
@@ -200,7 +220,7 @@ $usession = $session->get('sup_username');
           <div class="col-md-4">
             <div class="form-group">
               <label class="font-weight-bold" style="font-size: 90%; color: #4e5d78;">Kategori <span class="text-danger">*</span></label>
-              <select class="form-control" name="category_id" required>
+              <select class="form-control select2-category-add" name="category_id" required style="width:100%;">
                 <option value="">-- Pilih Kategori --</option>
                 <?php foreach ($categories as $cat): ?>
                   <option value="<?= $cat['category_id'] ?>"><?= esc($cat['name']) ?></option>
@@ -210,8 +230,8 @@ $usession = $session->get('sup_username');
           </div>
           <div class="col-md-4">
             <div class="form-group">
-              <label class="font-weight-bold" style="font-size: 90%; color: #4e5d78;">Nomor HP / WhatsApp <span class="text-danger">*</span></label>
-              <input class="form-control" placeholder="Contoh: 08123456789" name="contact_number" type="text" pattern="[0-9]*" inputmode="numeric" oninput="this.value = this.value.replace(/[^0-9]/g, '');" required>
+              <label class="font-weight-bold" style="font-size: 90%; color: #4e5d78;">Nomor HP / WhatsApp</label>
+              <input class="form-control" placeholder="Contoh: 08123456789" name="contact_number" type="text" pattern="[0-9]*" inputmode="numeric" oninput="this.value = this.value.replace(/[^0-9]/g, '');">
             </div>
           </div>
           <div class="col-md-4">
@@ -494,11 +514,66 @@ $usession = $session->get('sup_username');
   </div>
 </div>
 
+<!-- Email Preview / Send Modal -->
+<div class="modal fade" id="emailPreviewModal" tabindex="-1" role="dialog" aria-labelledby="emailPreviewModalLabel" aria-hidden="true">
+  <div class="modal-dialog modal-lg" role="document">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h5 class="modal-title" id="emailPreviewModalLabel"><i class="feather icon-mail mr-1"></i> Preview &amp; Kirim Email</h5>
+        <button type="button" class="close" data-dismiss="modal" aria-label="Close">
+          <span aria-hidden="true">&times;</span>
+        </button>
+      </div>
+      <div class="modal-body">
+        <div id="email_preview_loading" class="text-center py-4">
+          <i class="fas fa-spinner fa-spin"></i> Memuat draft email...
+        </div>
+        <div id="email_preview_content" class="d-none">
+          <div class="form-group">
+            <label class="font-weight-bold" style="font-size:90%;color:#4e5d78;">Gunakan Template</label>
+            <select id="email_template_select" class="form-control">
+              <option value="">-- Pilih Template --</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label class="font-weight-bold" style="font-size:90%;color:#4e5d78;">Kepada</label>
+            <input type="text" id="email_preview_to" class="form-control" readonly>
+          </div>
+          <div class="form-group">
+            <label class="font-weight-bold" style="font-size:90%;color:#4e5d78;">Subject</label>
+            <input type="text" id="email_preview_subject" class="form-control">
+          </div>
+          <div class="form-group">
+            <label class="font-weight-bold" style="font-size:90%;color:#4e5d78;">Isi Email</label>
+            <textarea id="email_preview_body" class="form-control" rows="10"></textarea>
+          </div>
+          <div id="email_preview_attachment_info" class="text-muted" style="font-size:12px;"></div>
+        </div>
+        <div id="email_preview_error" class="alert alert-danger d-none"></div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-light" data-dismiss="modal">Batal</button>
+        <button type="button" id="btn_send_lead_email" class="btn btn-primary d-none">
+          <i class="feather icon-send mr-1"></i> Kirim Email
+        </button>
+      </div>
+    </div>
+  </div>
+</div>
+
 <!-- Load Module JS Script -->
 <script type="text/javascript">
   var main_url = "<?= site_url('erp/'); ?>";
   
   $(document).ready(function(){
+    $(".select2-category-add").select2({
+      dropdownParent: $('#add_form'),
+      width: '100%'
+    });
+    $("#filter_category_id").select2({
+      width: '200px'
+    });
+
     $("#mass_topic_select").change(function(){
       if ($(this).val() === 'custom') {
         $("#mass_custom_topic_wrapper").removeClass('d-none');
@@ -732,6 +807,116 @@ $usession = $session->get('sup_username');
       });
     });
 
+  });
+
+  // ==========================================
+  // Email Preview / Send (Chat WA Email counterpart)
+  // ==========================================
+  var current_email_lead_id = null;
+  var current_email_template_id = null;
+
+  function openEmailPreview(leadIdEnc, templateId) {
+    current_email_lead_id = leadIdEnc;
+
+    $('#email_preview_loading').removeClass('d-none');
+    $('#email_preview_content').addClass('d-none');
+    $('#email_preview_error').addClass('d-none').text('');
+    $('#btn_send_lead_email').addClass('d-none');
+    $('#emailPreviewModal').modal('show');
+
+    $.ajax({
+      url: main_url + 'crm-leads/render-email-draft',
+      type: 'POST',
+      data: {
+        lead_id: leadIdEnc,
+        template_id: templateId || ''
+      },
+      success: function(res) {
+        $('#email_preview_loading').addClass('d-none');
+        if (res.error) {
+          $('#email_preview_error').removeClass('d-none').text(res.error);
+          return;
+        }
+
+        $('#email_preview_content').removeClass('d-none');
+        $('#btn_send_lead_email').removeClass('d-none');
+        $('#email_preview_to').val(res.to_email + (res.to_name ? ' (' + res.to_name + ')' : ''));
+        $('#email_preview_subject').val(res.subject);
+        $('#email_preview_body').val(res.body);
+
+        current_email_template_id = res.template_id_used || null;
+        if (res.attachment_name) {
+          $('#email_preview_attachment_info').html('<i class="feather icon-paperclip mr-1"></i>Lampiran akan disertakan: <strong>' + res.attachment_name + '</strong>');
+        } else {
+          $('#email_preview_attachment_info').text('');
+        }
+
+        var $sel = $('#email_template_select');
+        $sel.find('option:not(:first)').remove();
+        if (res.templates && res.templates.length) {
+          res.templates.forEach(function(t) {
+            var label = t.template_name + (t.is_default == 1 ? ' (Default)' : '');
+            $sel.append($('<option>', { value: t.template_id, text: label }));
+          });
+          if (templateId) {
+            $sel.val(templateId);
+          }
+        }
+      },
+      error: function() {
+        $('#email_preview_loading').addClass('d-none');
+        $('#email_preview_error').removeClass('d-none').text('Gagal memuat draft email dari server.');
+      }
+    });
+  }
+
+  $(document).ready(function(){
+    $('#email_template_select').on('change', function(){
+      var tmplId = $(this).val();
+      if (current_email_lead_id) {
+        openEmailPreview(current_email_lead_id, tmplId);
+      }
+    });
+
+    $('#btn_send_lead_email').on('click', function(){
+      var btn = $(this);
+      var subject = $('#email_preview_subject').val();
+      var body = $('#email_preview_body').val();
+
+      if (!subject || !body) {
+        toastr.error('Subject dan isi email wajib diisi.');
+        return;
+      }
+
+      btn.prop('disabled', true).html('<i class="fas fa-spinner fa-spin"></i> Mengirim...');
+
+      $.ajax({
+        url: main_url + 'crm-leads/send-email',
+        type: 'POST',
+        data: {
+          lead_id: current_email_lead_id,
+          subject: subject,
+          body: body,
+          template_id: current_email_template_id
+        },
+        success: function(res) {
+          btn.prop('disabled', false).html('<i class="feather icon-send mr-1"></i> Kirim Email');
+          if (res.error) {
+            toastr.error(res.error);
+          } else {
+            toastr.success(res.message || 'Email berhasil dikirim.');
+            $('#emailPreviewModal').modal('hide');
+            if (typeof window.xin_table !== 'undefined') {
+              window.xin_table.api().ajax.reload();
+            }
+          }
+        },
+        error: function(){
+          btn.prop('disabled', false).html('<i class="feather icon-send mr-1"></i> Kirim Email');
+          toastr.error('Gagal terhubung dengan server.');
+        }
+      });
+    });
   });
 </script>
 <script src="<?= base_url('module_scripts/crm_leads.js'); ?>?v=<?= time(); ?>"></script>

@@ -30,7 +30,7 @@ if ($type == 'edit') {
         <div class="col-md-6">
           <div class="form-group">
             <label class="font-weight-bold">Kategori <span class="text-danger">*</span></label>
-            <select class="form-control" name="category_id" required>
+            <select class="form-control select2-category" name="category_id" required style="width:100%;">
               <?php foreach ($categories as $cat): ?>
                 <option value="<?= $cat['category_id'] ?>" <?= $lead['category_id'] == $cat['category_id'] ? 'selected' : '' ?>><?= esc($cat['name']) ?></option>
               <?php endforeach; ?>
@@ -39,8 +39,8 @@ if ($type == 'edit') {
         </div>
         <div class="col-md-6">
           <div class="form-group">
-            <label class="font-weight-bold">Nomor HP / WhatsApp <span class="text-danger">*</span></label>
-            <input class="form-control" name="contact_number" type="text" pattern="[0-9]*" inputmode="numeric" oninput="this.value = this.value.replace(/[^0-9]/g, '');" value="<?= esc($lead['contact_number']) ?>" required>
+            <label class="font-weight-bold">Nomor HP / WhatsApp</label>
+            <input class="form-control" name="contact_number" type="text" pattern="[0-9]*" inputmode="numeric" oninput="this.value = this.value.replace(/[^0-9]/g, '');" value="<?= esc($lead['contact_number']) ?>">
           </div>
         </div>
         <div class="col-md-6">
@@ -110,6 +110,11 @@ if ($type == 'edit') {
 
     <script type="text/javascript">
       $(document).ready(function(){
+        $(".select2-category").select2({
+          dropdownParent: $('.edit-modal-data'),
+          width: '100%'
+        });
+
         $("#edit_lead_form").submit(function(e){
           e.preventDefault();
           var obj = $(this);

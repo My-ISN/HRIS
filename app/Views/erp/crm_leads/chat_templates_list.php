@@ -113,6 +113,16 @@ if (!empty($templates)) {
         <div class="text-muted small">Perolehan Deal Karyawan</div>
       </a>
     </li>
+    <?php if ($is_company || in_array('crm_email_templates1', staff_role_resource())): ?>
+    <li class="nav-item clickable">
+      <a href="<?= site_url('erp/crm-leads/email-templates');?>" class="mb-3 nav-link">
+        <span class="sw-done-icon feather icon-check-circle"></span>
+        <span class="sw-icon fas fa-envelope"></span>
+        Template Email
+        <div class="text-muted small">Custom Email Marketing</div>
+      </a>
+    </li>
+    <?php endif; ?>
   </ul>
 </div>
 

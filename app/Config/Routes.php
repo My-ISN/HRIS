@@ -692,6 +692,17 @@ $routes->group('erp/crm-leads', ['namespace' => 'App\Controllers\Erp', 'filter' 
     $routes->match(['post', 'delete'], 'delete-chat-template', 'CrmLeads::delete_chat_template');
     $routes->post('set-default-chat-template', 'CrmLeads::set_default_chat_template');
 
+    // Email Templates Routes
+    $routes->get('email-templates', 'CrmLeads::email_templates');
+    $routes->get('get-email-templates', 'CrmLeads::get_email_templates');
+    $routes->get('read-email-template', 'CrmLeads::read_email_template');
+    $routes->post('add-email-template', 'CrmLeads::add_email_template');
+    $routes->post('edit-email-template', 'CrmLeads::edit_email_template');
+    $routes->match(['post', 'delete'], 'delete-email-template', 'CrmLeads::delete_email_template');
+    $routes->post('set-default-email-template', 'CrmLeads::set_default_email_template');
+    $routes->post('render-email-draft', 'CrmLeads::render_email_draft');
+    $routes->post('send-email', 'CrmLeads::send_lead_email');
+
     // AI Lead Loss & Rejection Analysis Routes
     $routes->get('ai-analysis', 'CrmLeads::ai_analysis');
     $routes->post('ai-run-analysis', 'CrmLeads::ai_run_analysis');

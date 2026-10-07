@@ -545,8 +545,17 @@ class CrmLeads extends BaseController {
                     <button type="button" class="btn btn-sm btn-danger icon-btn waves-effect waves-light delete" data-toggle="modal" data-target=".delete-modal" data-record-id="'.$leadIdEnc.'" title="Delete"><i class="feather icon-trash-2"></i></button>
                 </div>';
 
-            // WhatsApp action button
-            $waBtn = '<a href="'.site_url('erp/crm-leads/send-wa/'.$r['lead_id']).'" target="_blank" class="badge badge-light-success ml-1" style="font-size: 80%; padding: 4px 6px; vertical-align: middle;"><i class="fab fa-whatsapp"></i> Chat</a>';
+            // WhatsApp action button (only when a phone number exists)
+            $waBtn = '';
+            if (!empty($r['contact_number'])) {
+                $waBtn = '<a href="'.site_url('erp/crm-leads/send-wa/'.$r['lead_id']).'" target="_blank" class="badge badge-light-success ml-1" style="font-size: 80%; padding: 4px 6px; vertical-align: middle;"><i class="fab fa-whatsapp"></i> Chat</a>';
+            }
+
+            // Email action button (only when an email exists) - opens preview modal via JS
+            $emailBtn = '';
+            if (!empty($r['email'])) {
+                $emailBtn = '<a href="javascript:void(0)" onclick="openEmailPreview(\''.$leadIdEnc.'\')" class="badge badge-light-primary ml-1" style="font-size: 80%; padding: 4px 6px; vertical-align: middle;" title="Kirim Email"><i class="feather icon-mail"></i> Email</a>';
+            }
 
             // Dynamic badges for status
             $badgeClass = 'badge-light-secondary';
@@ -572,7 +581,7 @@ class CrmLeads extends BaseController {
             $data[] = [
                 '<b title="' . esc($rawClient) . '">' . $clientNameDisplay . '</b>' . $subtextHtml,
                 '<span class="badge badge-light-dark">' . esc($r['category_name'] ?? 'Lainnya') . '</span>',
-                esc($r['contact_number']) . ' ' . $waBtn,
+                (!empty($r['contact_number']) ? esc($r['contact_number']) : '<span class="text-muted">-</span>') . ' ' . $waBtn . ' ' . $emailBtn,
                 $statusBadge,
                 $leadScoreProgress,
                 $r['next_followup'] ? date('d M Y', strtotime($r['next_followup'])) : '<span class="text-muted">-</span>',
@@ -669,21 +678,23 @@ class CrmLeads extends BaseController {
         $contact_number = $this->request->getPost('contact_number');
         $email = $this->request->getPost('email');
         
-        if (empty($client_name) || empty($contact_number)) {
-            return $this->response->setJSON(['error' => 'Nama Client dan Nomor HP wajib diisi.', 'csrf_hash' => csrf_hash()]);
+        if (empty($client_name)) {
+            return $this->response->setJSON(['error' => 'Nama Client wajib diisi.', 'csrf_hash' => csrf_hash()]);
         }
 
-        if (!$this->is_valid_wa_number($contact_number)) {
-            return $this->response->setJSON(['error' => 'Nomor HP tidak valid atau bukan nomor WhatsApp (harus nomor seluler diawali 08 / 628).', 'csrf_hash' => csrf_hash()]);
-        }
-        $contact_number = $this->clean_phone_number($contact_number);
+        if (!empty($contact_number)) {
+            if (!$this->is_valid_wa_number($contact_number)) {
+                return $this->response->setJSON(['error' => 'Nomor HP tidak valid atau bukan nomor WhatsApp (harus nomor seluler diawali 08 / 628).', 'csrf_hash' => csrf_hash()]);
+            }
+            $contact_number = $this->clean_phone_number($contact_number);
 
-        // Duplicate checks
-        $check_phone = $CrmLeadsModel->where('company_id', $ctx['company_id'])
-            ->where('contact_number', $contact_number)
-            ->first();
-        if ($check_phone) {
-            return $this->response->setJSON(['error' => 'Nomor HP sudah terdaftar di database prospek.', 'csrf_hash' => csrf_hash()]);
+            // Duplicate checks
+            $check_phone = $CrmLeadsModel->where('company_id', $ctx['company_id'])
+                ->where('contact_number', $contact_number)
+                ->first();
+            if ($check_phone) {
+                return $this->response->setJSON(['error' => 'Nomor HP sudah terdaftar di database prospek.', 'csrf_hash' => csrf_hash()]);
+            }
         }
 
         if (!empty($email)) {
@@ -736,22 +747,24 @@ class CrmLeads extends BaseController {
         $contact_number = $this->request->getPost('contact_number');
         $email = $this->request->getPost('email');
         
-        if (empty($client_name) || empty($contact_number)) {
-            return $this->response->setJSON(['error' => 'Nama Client dan Nomor HP wajib diisi.', 'csrf_hash' => csrf_hash()]);
+        if (empty($client_name)) {
+            return $this->response->setJSON(['error' => 'Nama Client wajib diisi.', 'csrf_hash' => csrf_hash()]);
         }
 
-        if (!$this->is_valid_wa_number($contact_number)) {
-            return $this->response->setJSON(['error' => 'Nomor HP tidak valid atau bukan nomor WhatsApp (harus nomor seluler diawali 08 / 628).', 'csrf_hash' => csrf_hash()]);
-        }
-        $contact_number = $this->clean_phone_number($contact_number);
+        if (!empty($contact_number)) {
+            if (!$this->is_valid_wa_number($contact_number)) {
+                return $this->response->setJSON(['error' => 'Nomor HP tidak valid atau bukan nomor WhatsApp (harus nomor seluler diawali 08 / 628).', 'csrf_hash' => csrf_hash()]);
+            }
+            $contact_number = $this->clean_phone_number($contact_number);
 
-        // Duplicate checks
-        $check_phone = $CrmLeadsModel->where('company_id', $ctx['company_id'])
-            ->where('contact_number', $contact_number)
-            ->where('lead_id !=', $lead_id)
-            ->first();
-        if ($check_phone) {
-            return $this->response->setJSON(['error' => 'Nomor HP sudah digunakan oleh lead lain.', 'csrf_hash' => csrf_hash()]);
+            // Duplicate checks
+            $check_phone = $CrmLeadsModel->where('company_id', $ctx['company_id'])
+                ->where('contact_number', $contact_number)
+                ->where('lead_id !=', $lead_id)
+                ->first();
+            if ($check_phone) {
+                return $this->response->setJSON(['error' => 'Nomor HP sudah digunakan oleh lead lain.', 'csrf_hash' => csrf_hash()]);
+            }
         }
 
         if (!empty($email)) {
@@ -2711,5 +2724,500 @@ class CrmLeads extends BaseController {
             'breakdown' => $breakdown,
             'analyzed_leads' => $analyzed_leads
         ];
+    }
+
+    // ==========================================
+    // EMAIL TEMPLATES (Marketing Email)
+    // ==========================================
+
+    private function ensure_email_templates_table()
+    {
+        $db = \Config\Database::connect();
+        $sql = "CREATE TABLE IF NOT EXISTS `ci_crm_email_templates` (
+          `template_id` int(11) NOT NULL AUTO_INCREMENT,
+          `company_id` int(11) NOT NULL DEFAULT 0,
+          `template_name` varchar(255) NOT NULL,
+          `subject` varchar(255) NOT NULL,
+          `template_content` text NOT NULL,
+          `is_default` tinyint(1) NOT NULL DEFAULT 0,
+          `attachment_path` varchar(500) DEFAULT NULL,
+          `attachment_name` varchar(255) DEFAULT NULL,
+          `created_at` datetime DEFAULT NULL,
+          `updated_at` datetime DEFAULT NULL,
+          PRIMARY KEY (`template_id`),
+          KEY `company_id` (`company_id`)
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;";
+        $db->query($sql);
+
+        // Migrate older installs of this table that pre-date the attachment feature
+        $existingFields = $db->getFieldNames('ci_crm_email_templates');
+        if (!in_array('attachment_path', $existingFields)) {
+            $db->query("ALTER TABLE `ci_crm_email_templates` ADD COLUMN `attachment_path` varchar(500) DEFAULT NULL AFTER `is_default`");
+        }
+        if (!in_array('attachment_name', $existingFields)) {
+            $db->query("ALTER TABLE `ci_crm_email_templates` ADD COLUMN `attachment_name` varchar(255) DEFAULT NULL AFTER `attachment_path`");
+        }
+
+        $ctx = $this->get_company_context();
+        if ($ctx) {
+            $count = $db->table('ci_crm_email_templates')
+                ->where('company_id', $ctx['company_id'])
+                ->countAllResults();
+
+            if ($count == 0) {
+                $defaultSubject = "Penawaran Kerja Sama - {nama_perusahaan}";
+                $defaultContent = "Halo Kak {nama_client},\n\nPerkenalkan kami dari Tim Istana Komputer. Kami ingin menawarkan kebutuhan IT, rental laptop, atau program pengadaan yang bisa kami bantu kerja samakan dengan {nama_perusahaan}.\n\nTerima kasih,\nTim Istana Komputer";
+
+                $db->table('ci_crm_email_templates')->insert([
+                    'company_id'       => $ctx['company_id'],
+                    'template_name'    => 'Template Penawaran & Follow Up',
+                    'subject'          => $defaultSubject,
+                    'template_content' => $defaultContent,
+                    'is_default'       => 1,
+                    'created_at'       => date('Y-m-d H:i:s'),
+                    'updated_at'       => date('Y-m-d H:i:s')
+                ]);
+            }
+        }
+    }
+
+    public function email_templates()
+    {
+        $ctx = $this->get_company_context();
+        if (!$ctx) {
+            return redirect()->to(site_url('erp/login'));
+        }
+        if ($ctx['user_type'] == 'staff' && !in_array('crm_email_templates1', staff_role_resource())) {
+            return redirect()->to(site_url('erp/desk'))->with('error', 'Akses ditolak.');
+        }
+
+        $this->ensure_email_templates_table();
+        $SystemModel = new SystemModel();
+        $xin_system = $SystemModel->where('setting_id', 1)->first();
+
+        $data['title'] = 'Template Email | ' . $xin_system['application_name'];
+        $data['path_url'] = 'email_templates';
+        $data['breadcrumbs'] = 'Template Email';
+
+        $CrmEmailTemplatesModel = new \App\Models\CrmEmailTemplatesModel();
+        $data['templates'] = $CrmEmailTemplatesModel
+            ->where('company_id', $ctx['company_id'])
+            ->orderBy('is_default', 'DESC')
+            ->orderBy('template_id', 'DESC')
+            ->findAll();
+
+        $data['subview'] = view('erp/crm_leads/email_templates_list', $data);
+        return view('erp/layout/layout_main', $data);
+    }
+
+    public function get_email_templates()
+    {
+        $ctx = $this->get_company_context();
+        if (!$ctx) {
+            return $this->response->setJSON(['templates' => []]);
+        }
+        if ($ctx['user_type'] == 'staff' && !in_array('crm_email_templates1', staff_role_resource())) {
+            return $this->response->setJSON(['templates' => []]);
+        }
+
+        $this->ensure_email_templates_table();
+        $CrmEmailTemplatesModel = new \App\Models\CrmEmailTemplatesModel();
+        $templates = $CrmEmailTemplatesModel
+            ->where('company_id', $ctx['company_id'])
+            ->orderBy('is_default', 'DESC')
+            ->orderBy('template_id', 'DESC')
+            ->findAll();
+
+        return $this->response->setJSON(['templates' => $templates]);
+    }
+
+    public function read_email_template()
+    {
+        $ctx = $this->get_company_context();
+        if (!$ctx) {
+            return $this->response->setJSON(['error' => 'Unauthorized']);
+        }
+        if ($ctx['user_type'] == 'staff' && !in_array('crm_email_templates1', staff_role_resource())) {
+            return $this->response->setJSON(['error' => 'Akses ditolak.']);
+        }
+
+        $id = $this->request->getGet('id');
+        $CrmEmailTemplatesModel = new \App\Models\CrmEmailTemplatesModel();
+        $tmpl = $CrmEmailTemplatesModel
+            ->where('company_id', $ctx['company_id'])
+            ->where('template_id', $id)
+            ->first();
+
+        if ($tmpl) {
+            return $this->response->setJSON(['success' => true, 'template' => $tmpl]);
+        }
+        return $this->response->setJSON(['error' => 'Template tidak ditemukan.']);
+    }
+
+    /**
+     * Handles the optional attachment file upload for an email template.
+     * Returns ['attachment_path' => ..., 'attachment_name' => ...] or null if no valid file was sent.
+     */
+    private function handle_email_template_attachment_upload($companyId)
+    {
+        $file = $this->request->getFile('attachment');
+        if (!$file || !$file->isValid() || $file->hasMoved()) {
+            return null;
+        }
+
+        $targetFolder = WRITEPATH . 'uploads' . DIRECTORY_SEPARATOR . 'crm_email_attachments' . DIRECTORY_SEPARATOR . $companyId;
+        if (!is_dir($targetFolder)) {
+            mkdir($targetFolder, 0755, true);
+        }
+        $originalName = $file->getClientName();
+        $newName = $file->getRandomName();
+        $file->move($targetFolder, $newName);
+
+        return [
+            'attachment_path' => $targetFolder . DIRECTORY_SEPARATOR . $newName,
+            'attachment_name' => $originalName
+        ];
+    }
+
+    public function add_email_template()
+    {
+        $ctx = $this->get_company_context();
+        if (!$ctx) {
+            return $this->response->setJSON(['error' => 'Unauthorized']);
+        }
+        if ($ctx['user_type'] == 'staff' && !in_array('crm_email_templates2', staff_role_resource())) {
+            return $this->response->setJSON(['error' => 'Akses ditolak: Anda tidak memiliki izin untuk menambah template email.']);
+        }
+
+        $name = trim($this->request->getPost('template_name') ?? '');
+        $subject = trim($this->request->getPost('subject') ?? '');
+        $content = trim($this->request->getPost('template_content') ?? '');
+        $isDefault = intval($this->request->getPost('is_default') ?? 0);
+
+        if (empty($name) || empty($subject) || empty($content)) {
+            return $this->response->setJSON(['error' => 'Nama template, subject, dan isi pesan wajib diisi.']);
+        }
+
+        $this->ensure_email_templates_table();
+        $CrmEmailTemplatesModel = new \App\Models\CrmEmailTemplatesModel();
+
+        if ($isDefault == 1) {
+            $CrmEmailTemplatesModel->where('company_id', $ctx['company_id'])->set(['is_default' => 0])->update();
+        }
+
+        $uploaded = $this->handle_email_template_attachment_upload($ctx['company_id']);
+
+        $CrmEmailTemplatesModel->insert([
+            'company_id'       => $ctx['company_id'],
+            'template_name'    => $name,
+            'subject'          => $subject,
+            'template_content' => $content,
+            'is_default'       => $isDefault,
+            'attachment_path'  => $uploaded ? $uploaded['attachment_path'] : null,
+            'attachment_name'  => $uploaded ? $uploaded['attachment_name'] : null,
+            'created_at'       => date('Y-m-d H:i:s'),
+            'updated_at'       => date('Y-m-d H:i:s')
+        ]);
+
+        return $this->response->setJSON(['success' => true, 'message' => 'Template Email berhasil ditambahkan!']);
+    }
+
+    public function edit_email_template()
+    {
+        $ctx = $this->get_company_context();
+        if (!$ctx) {
+            return $this->response->setJSON(['error' => 'Unauthorized']);
+        }
+        if ($ctx['user_type'] == 'staff' && !in_array('crm_email_templates3', staff_role_resource())) {
+            return $this->response->setJSON(['error' => 'Akses ditolak: Anda tidak memiliki izin untuk mengedit template email.']);
+        }
+
+        $id = $this->request->getPost('template_id');
+        $name = trim($this->request->getPost('template_name') ?? '');
+        $subject = trim($this->request->getPost('subject') ?? '');
+        $content = trim($this->request->getPost('template_content') ?? '');
+        $isDefault = intval($this->request->getPost('is_default') ?? 0);
+        $removeAttachment = intval($this->request->getPost('remove_attachment') ?? 0);
+
+        if (empty($id) || empty($name) || empty($subject) || empty($content)) {
+            return $this->response->setJSON(['error' => 'Data tidak lengkap.']);
+        }
+
+        $CrmEmailTemplatesModel = new \App\Models\CrmEmailTemplatesModel();
+        $tmpl = $CrmEmailTemplatesModel->where('company_id', $ctx['company_id'])->where('template_id', $id)->first();
+        if (!$tmpl) {
+            return $this->response->setJSON(['error' => 'Template tidak ditemukan.']);
+        }
+
+        if ($isDefault == 1) {
+            $CrmEmailTemplatesModel->where('company_id', $ctx['company_id'])->set(['is_default' => 0])->update();
+        }
+
+        $updateData = [
+            'template_name'    => $name,
+            'subject'          => $subject,
+            'template_content' => $content,
+            'is_default'       => $isDefault,
+            'updated_at'       => date('Y-m-d H:i:s')
+        ];
+
+        $uploaded = $this->handle_email_template_attachment_upload($ctx['company_id']);
+        if ($uploaded) {
+            // Replacing the attachment - remove the old file first
+            if (!empty($tmpl['attachment_path']) && file_exists($tmpl['attachment_path'])) {
+                @unlink($tmpl['attachment_path']);
+            }
+            $updateData['attachment_path'] = $uploaded['attachment_path'];
+            $updateData['attachment_name'] = $uploaded['attachment_name'];
+        } else if ($removeAttachment == 1) {
+            if (!empty($tmpl['attachment_path']) && file_exists($tmpl['attachment_path'])) {
+                @unlink($tmpl['attachment_path']);
+            }
+            $updateData['attachment_path'] = null;
+            $updateData['attachment_name'] = null;
+        }
+        // else: no new upload and no removal requested - keep existing attachment untouched
+
+        $CrmEmailTemplatesModel->update($id, $updateData);
+
+        return $this->response->setJSON(['success' => true, 'message' => 'Template Email berhasil diperbarui!']);
+    }
+
+    public function delete_email_template()
+    {
+        $ctx = $this->get_company_context();
+        if (!$ctx) {
+            return $this->response->setJSON(['error' => 'Unauthorized']);
+        }
+        if ($ctx['user_type'] == 'staff' && !in_array('crm_email_templates4', staff_role_resource())) {
+            return $this->response->setJSON(['error' => 'Akses ditolak: Anda tidak memiliki izin untuk menghapus template email.']);
+        }
+
+        $id = $this->request->getPost('id');
+        $CrmEmailTemplatesModel = new \App\Models\CrmEmailTemplatesModel();
+        $tmpl = $CrmEmailTemplatesModel->where('company_id', $ctx['company_id'])->where('template_id', $id)->first();
+
+        if (!$tmpl) {
+            return $this->response->setJSON(['error' => 'Template tidak ditemukan.']);
+        }
+
+        if ($tmpl['is_default'] == 1) {
+            return $this->response->setJSON(['error' => 'Template default tidak dapat dihapus. Silakan set template lain sebagai default terlebih dahulu.']);
+        }
+
+        if (!empty($tmpl['attachment_path']) && file_exists($tmpl['attachment_path'])) {
+            @unlink($tmpl['attachment_path']);
+        }
+
+        $CrmEmailTemplatesModel->delete($id);
+        return $this->response->setJSON(['success' => true, 'message' => 'Template Email berhasil dihapus.']);
+    }
+
+    public function set_default_email_template()
+    {
+        $ctx = $this->get_company_context();
+        if (!$ctx) {
+            return $this->response->setJSON(['error' => 'Unauthorized']);
+        }
+        if ($ctx['user_type'] == 'staff' && !in_array('crm_email_templates3', staff_role_resource())) {
+            return $this->response->setJSON(['error' => 'Akses ditolak: Anda tidak memiliki izin untuk mengubah default template.']);
+        }
+
+        $id = $this->request->getPost('id');
+        $CrmEmailTemplatesModel = new \App\Models\CrmEmailTemplatesModel();
+        $tmpl = $CrmEmailTemplatesModel->where('company_id', $ctx['company_id'])->where('template_id', $id)->first();
+
+        if (!$tmpl) {
+            return $this->response->setJSON(['error' => 'Template tidak ditemukan.']);
+        }
+
+        $CrmEmailTemplatesModel->where('company_id', $ctx['company_id'])->set(['is_default' => 0])->update();
+        $CrmEmailTemplatesModel->update($id, ['is_default' => 1, 'updated_at' => date('Y-m-d H:i:s')]);
+
+        return $this->response->setJSON(['success' => true, 'message' => 'Template \'' . $tmpl['template_name'] . '\' berhasil dijadikan default!']);
+    }
+
+    /**
+     * Fills a template's subject + body with a lead's data for preview purposes.
+     * Does NOT send anything - used to populate the Email Preview modal.
+     */
+    public function render_email_draft()
+    {
+        $ctx = $this->get_company_context();
+        if (!$ctx) {
+            return $this->response->setJSON(['error' => 'Unauthorized']);
+        }
+        if ($ctx['user_type'] == 'staff' && !in_array('crm_leads1', staff_role_resource())) {
+            return $this->response->setJSON(['error' => 'Akses ditolak.']);
+        }
+
+        $leadId = udecode($this->request->getPost('lead_id'));
+        $templateId = $this->request->getPost('template_id');
+
+        $CrmLeadsModel = new CrmLeadsModel();
+        $lead = $CrmLeadsModel->builder()
+            ->select('ci_crm_leads.*, ci_crm_categories.name as category_name')
+            ->join('ci_crm_categories', 'ci_crm_categories.category_id = ci_crm_leads.category_id', 'left')
+            ->where('ci_crm_leads.lead_id', $leadId)
+            ->where('ci_crm_leads.company_id', $ctx['company_id'])
+            ->get()->getRowArray();
+
+        if (!$lead) {
+            return $this->response->setJSON(['error' => 'Lead tidak ditemukan.']);
+        }
+        if (empty($lead['email'])) {
+            return $this->response->setJSON(['error' => 'Lead ini belum memiliki alamat email.']);
+        }
+
+        $this->ensure_email_templates_table();
+        $db = \Config\Database::connect();
+
+        if (!empty($templateId)) {
+            $tmpl = $db->table('ci_crm_email_templates')
+                ->where('company_id', $ctx['company_id'])
+                ->where('template_id', $templateId)
+                ->get()->getRowArray();
+        } else {
+            $tmpl = $db->table('ci_crm_email_templates')
+                ->where('company_id', $ctx['company_id'])
+                ->where('is_default', 1)
+                ->get()->getRowArray();
+
+            if (!$tmpl) {
+                $tmpl = $db->table('ci_crm_email_templates')
+                    ->where('company_id', $ctx['company_id'])
+                    ->get()->getRowArray();
+            }
+        }
+
+        if ($tmpl && !empty($tmpl['template_content'])) {
+            $rawSubject = $tmpl['subject'];
+            $rawBody = $tmpl['template_content'];
+        } else {
+            $rawSubject = "Penawaran Kerja Sama - {nama_perusahaan}";
+            $rawBody = "Halo Kak {nama_client},\n\nPerkenalkan kami dari Tim Istana Komputer. Kami ingin menawarkan kebutuhan IT, rental laptop, atau program pengadaan yang bisa kami bantu kerja samakan dengan {nama_perusahaan}.\n\nTerima kasih,\nTim Istana Komputer";
+        }
+
+        $compName = !empty($lead['company_name']) ? $lead['company_name'] : ($lead['client_name'] . ' Company');
+        $placeholders = ['{nama_client}', '{nama_perusahaan}', '{kategori}', '{kota}', '{alamat}', '{email}'];
+        $values = [$lead['client_name'], $compName, $lead['category_name'] ?? '', $lead['city'] ?? '', $lead['address'] ?? '', $lead['email'] ?? ''];
+
+        $subject = str_replace($placeholders, $values, $rawSubject);
+        $body = str_replace($placeholders, $values, $rawBody);
+
+        return $this->response->setJSON([
+            'success' => true,
+            'to_email' => $lead['email'],
+            'to_name' => $compName,
+            'subject' => $subject,
+            'body' => $body,
+            'template_id_used' => $tmpl['template_id'] ?? null,
+            'attachment_name' => $tmpl['attachment_name'] ?? null,
+            'templates' => $db->table('ci_crm_email_templates')->where('company_id', $ctx['company_id'])->orderBy('is_default', 'DESC')->orderBy('template_id', 'DESC')->get()->getResultArray()
+        ]);
+    }
+
+    /**
+     * Actually sends the (user-reviewed) email via the marketing@istanakomputer.com
+     * SMTP account, using credentials from .env (never hardcoded, never requested in chat).
+     */
+    public function send_lead_email()
+    {
+        $ctx = $this->get_company_context();
+        if (!$ctx) {
+            return $this->response->setJSON(['error' => 'Unauthorized']);
+        }
+        if ($ctx['user_type'] == 'staff' && !in_array('crm_leads1', staff_role_resource())) {
+            return $this->response->setJSON(['error' => 'Akses ditolak.']);
+        }
+
+        $leadId = udecode($this->request->getPost('lead_id'));
+        $subject = trim($this->request->getPost('subject') ?? '');
+        $body = trim($this->request->getPost('body') ?? '');
+        $templateId = $this->request->getPost('template_id');
+
+        if (empty($subject) || empty($body)) {
+            return $this->response->setJSON(['error' => 'Subject dan isi email wajib diisi.']);
+        }
+
+        $CrmLeadsModel = new CrmLeadsModel();
+        $lead = $CrmLeadsModel->where('lead_id', $leadId)->where('company_id', $ctx['company_id'])->first();
+        if (!$lead) {
+            return $this->response->setJSON(['error' => 'Lead tidak ditemukan.']);
+        }
+        if (empty($lead['email'])) {
+            return $this->response->setJSON(['error' => 'Lead ini belum memiliki alamat email.']);
+        }
+
+        $smtpHost = env('MARKETING_SMTP_HOST');
+        $smtpPort = env('MARKETING_SMTP_PORT');
+        $smtpCrypto = env('MARKETING_SMTP_CRYPTO');
+        $smtpUser = env('MARKETING_SMTP_USER');
+        $smtpPass = env('MARKETING_SMTP_PASS');
+
+        if (empty($smtpHost) || empty($smtpUser) || empty($smtpPass)) {
+            return $this->response->setJSON(['error' => 'Konfigurasi SMTP marketing@istanakomputer.com belum diatur di .env server. Hubungi admin untuk menambahkan MARKETING_SMTP_HOST / PORT / CRYPTO / USER / PASS.']);
+        }
+
+        $emailService = \Config\Services::email();
+        $emailService->initialize([
+            'protocol'   => 'smtp',
+            'SMTPHost'   => $smtpHost,
+            'SMTPPort'   => $smtpPort,
+            'SMTPCrypto' => $smtpCrypto,
+            'SMTPUser'   => $smtpUser,
+            'SMTPPass'   => $smtpPass,
+            'mailType'   => 'html',
+            'charset'    => 'utf-8',
+            'newline'    => "\r\n"
+        ]);
+
+        $emailService->setFrom($smtpUser, 'Istana Komputer Marketing');
+        $emailService->setTo($lead['email']);
+        $emailService->setSubject($subject);
+        $emailService->setMessage(nl2br(esc($body, 'html')));
+
+        // Attach the template's file, if the chosen template has one
+        $attachedFileName = null;
+        if (!empty($templateId)) {
+            $this->ensure_email_templates_table();
+            $db = \Config\Database::connect();
+            $tmplForAttachment = $db->table('ci_crm_email_templates')
+                ->where('company_id', $ctx['company_id'])
+                ->where('template_id', $templateId)
+                ->get()->getRowArray();
+
+            if ($tmplForAttachment && !empty($tmplForAttachment['attachment_path']) && file_exists($tmplForAttachment['attachment_path'])) {
+                $emailService->attach(
+                    $tmplForAttachment['attachment_path'],
+                    'attachment',
+                    $tmplForAttachment['attachment_name'] ?: basename($tmplForAttachment['attachment_path'])
+                );
+                $attachedFileName = $tmplForAttachment['attachment_name'];
+            }
+        }
+
+        if ($emailService->send()) {
+            // Log this action in follow-up history, mirroring send_wa()
+            $CrmLeadsFollowupModel = new CrmLeadsFollowupModel();
+            $CrmLeadsFollowupModel->insert([
+                'lead_id' => $lead['lead_id'],
+                'company_id' => $ctx['company_id'],
+                'notes' => 'Mengirim Email (' . $subject . ')' . ($attachedFileName ? ' + lampiran: ' . $attachedFileName : ''),
+                'status_updated' => $lead['status'],
+                'next_followup' => $lead['next_followup'],
+                'created_at' => date('Y-m-d H:i:s'),
+                'created_by' => $ctx['user_id']
+            ]);
+
+            $CrmLeadsModel->update($lead['lead_id'], [
+                'last_followup' => date('Y-m-d H:i:s')
+            ]);
+
+            return $this->response->setJSON(['success' => true, 'message' => 'Email berhasil dikirim ke ' . $lead['email'] . '.']);
+        } else {
+            $debugMsg = $emailService->printDebugger(['headers']);
+            return $this->response->setJSON(['error' => 'Gagal mengirim email. ' . strip_tags($debugMsg)]);
+        }
     }
 }
