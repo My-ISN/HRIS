@@ -17,6 +17,7 @@ class GoalDailyActualModel extends Model
         'tracking_id',
         'owner_id',
         'actual_date',
+        'target_value',
         'actual_value',
     ];
 

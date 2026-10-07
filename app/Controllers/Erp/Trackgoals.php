@@ -983,10 +983,11 @@ class Trackgoals extends BaseController {
 		$StaffdetailsModel = new \App\Models\StaffdetailsModel();
 		$ShiftModel = new \App\Models\ShiftModel();
 		$details = $StaffdetailsModel->where('user_id', $owner_id)->first();
-		$shift = $ShiftModel->find($details['office_shift_id'] ?? 0);
+		$office_shift_id = $details ? $details['office_shift_id'] : 0;
+		$shift = $ShiftModel->find($office_shift_id);
 		$off_days = [];
 		if (!$shift) {
-			$off_days = [0, 6];
+			$off_days = [0]; // Sunday only
 		} else {
 			if (empty($shift['sunday_in_time'])) $off_days[] = 0;
 			if (empty($shift['monday_in_time'])) $off_days[] = 1;
