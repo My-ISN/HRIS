@@ -85,7 +85,7 @@ class Agenda extends BaseController {
 				</div>
 			</div>';
 			// get leave date difference
-			$no_of_days = erp_date_difference($r['from_date'],$r['to_date']);
+			$no_of_days = erp_date_difference($r['from_date'], $r['to_date'], $r['employee_id'] ?? null);
 		
 			if($r['is_half_day'] == 1){
 				$idays = lang('Employees.xin_hr_leave_half_day');

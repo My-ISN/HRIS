@@ -104,7 +104,7 @@ if($iuser_info['user_type'] == 'staff'){
                 :</td>
               <td class="text-right"><?php 
 			  	// get leave date difference
-				$no_of_days = erp_date_difference($result['from_date'],$result['to_date']);
+				$no_of_days = erp_date_difference($result['from_date'], $result['to_date'], $result['employee_id'] ?? null);
 				if($result['is_half_day'] == 1){
 					$leave_day_info = lang('Employees.xin_hr_leave_half_day');
 				} else {

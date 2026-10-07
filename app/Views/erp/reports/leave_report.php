@@ -87,7 +87,7 @@ $ci_erp_settings = $SystemModel->where('setting_id', 1)->first();
 						  // applied on
 						  $applied_on = set_date_format($_leave['created_at']);
 						  // get leave date difference
-							$no_of_days = erp_date_difference($_leave['from_date'],$_leave['to_date']);
+							$no_of_days = erp_date_difference($_leave['from_date'], $_leave['to_date'], $_leave['employee_id'] ?? null);
 						
 							if($_leave['is_half_day'] == 1){
 							$idays = lang('Employees.xin_hr_leave_half_day');

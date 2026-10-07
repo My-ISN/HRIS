@@ -319,7 +319,7 @@ if (! function_exists('count_employee_leave')) {
 		$res_leave = $LeaveModel->where('employee_id', $employee_id)->where('leave_type_id', $leave_type_id)->where('status', 2)->findAll();
 		$tinc = 0;
 		foreach ($res_leave as $ires_leave):
-			$no_of_days = erp_date_difference($ires_leave['from_date'], $ires_leave['to_date']);
+			$no_of_days = erp_date_difference($ires_leave['from_date'], $ires_leave['to_date'], $employee_id);
 			if ($no_of_days < 2) {
 				$tinc += 1;
 			} else {
@@ -370,15 +370,109 @@ if (!function_exists('generate_random_code')) {
 }
 // generate employee id
 if (!function_exists('erp_date_difference')) {
-	function erp_date_difference($datetime1, $datetime2)
+	function erp_date_difference($datetime1, $datetime2, $employee_id = null)
 	{
+		if (empty($datetime1) || empty($datetime2)) {
+			return 0;
+		}
 
-		$idatetime1 = date_create($datetime1);
-		$idatetime2 = date_create($datetime2);
-		$interval = date_diff($idatetime1, $idatetime2);
-		$no_of_days = $interval->format('%a') + 1;
+		$start = date_create($datetime1);
+		$end   = date_create($datetime2);
+		if (!$start || !$end) {
+			return 0;
+		}
 
-		return $no_of_days;
+		if ($start > $end) {
+			$tmp   = $start;
+			$start = $end;
+			$end   = $tmp;
+		}
+
+		// Cache shift dan libur nasional di level static memory untuk efisiensi
+		static $shift_cache = [];
+		static $holiday_cache = null;
+
+		$shift = null;
+		if (!empty($employee_id)) {
+			if (!array_key_exists($employee_id, $shift_cache)) {
+				try {
+					$db = \Config\Database::connect();
+					$staffDetail = $db->table('ci_erp_users_details')
+						->where('user_id', $employee_id)
+						->get()
+						->getRowArray();
+					if ($staffDetail && !empty($staffDetail['office_shift_id'])) {
+						$shift_cache[$employee_id] = $db->table('ci_office_shifts')
+							->where('office_shift_id', $staffDetail['office_shift_id'])
+							->get()
+							->getRowArray();
+					} else {
+						$shift_cache[$employee_id] = null;
+					}
+				} catch (\Throwable $e) {
+					$shift_cache[$employee_id] = null;
+				}
+			}
+			$shift = $shift_cache[$employee_id];
+		}
+
+		if ($holiday_cache === null) {
+			$holiday_cache = [];
+			try {
+				$db = \Config\Database::connect();
+				$holidays = $db->table('ci_holidays')
+					->where('is_publish', 1)
+					->get()
+					->getResultArray();
+				foreach ($holidays as $h) {
+					if (!empty($h['start_date']) && !empty($h['end_date'])) {
+						$h_start = date_create($h['start_date']);
+						$h_end   = date_create($h['end_date']);
+						if ($h_start && $h_end) {
+							$curr_h = clone $h_start;
+							while ($curr_h <= $h_end) {
+								$holiday_cache[$curr_h->format('Y-m-d')] = true;
+								date_modify($curr_h, '+1 day');
+							}
+						}
+					}
+				}
+			} catch (\Throwable $e) {
+				// Abaikan jika ada issue koneksi
+			}
+		}
+
+		$no_of_days = 0;
+		$current = clone $start;
+		while ($current <= $end) {
+			$day_str  = $current->format('Y-m-d');
+			$day_name = strtolower($current->format('l'));
+
+			$is_working_day = true;
+
+			// 1. Cek Libur Nasional
+			if (isset($holiday_cache[$day_str])) {
+				$is_working_day = false;
+			}
+			// 2. Cek Jadwal Shift Karyawan (jika ada)
+			elseif ($shift) {
+				$in_time_col = $day_name . '_in_time';
+				if (array_key_exists($in_time_col, $shift) && (empty($shift[$in_time_col]) || $shift[$in_time_col] == '00:00:00')) {
+					$is_working_day = false;
+				}
+			}
+			// 3. Fallback jika shift tidak dispesifikasikan: Hari Minggu selalu hari libur
+			elseif ($day_name === 'sunday') {
+				$is_working_day = false;
+			}
+
+			if ($is_working_day) {
+				$no_of_days++;
+			}
+			date_modify($current, '+1 day');
+		}
+
+		return max(0, $no_of_days);
 	}
 }
 if (!function_exists('staff_role_resource')) {

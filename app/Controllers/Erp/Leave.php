@@ -210,7 +210,7 @@ class Leave extends BaseController {
 				$combhr = $edit.$delete;
 			}
 			// get leave date difference
-			$no_of_days = erp_date_difference($r['from_date'],$r['to_date']);
+			$no_of_days = erp_date_difference($r['from_date'], $r['to_date'], $r['employee_id']);
 		
 			if($r['is_half_day'] == 1){
 			$idays = lang('Employees.xin_hr_leave_half_day');
@@ -344,9 +344,10 @@ class Leave extends BaseController {
 				$ConstantsModel = new ConstantsModel();
 				$leave_user_info = $UsersModel->where('user_id', $usession['sup_user_id'])->first();
 
+				$target_uid = !empty($luser_id) ? $luser_id : $usession['sup_user_id'];
 				// check half leave
-				$no_of_days = erp_date_difference($start_date,$end_date);
-				$tinc = count_employee_leave($luser_id,$leave_type);
+				$no_of_days = erp_date_difference($start_date, $end_date, $target_uid);
+				$tinc = count_employee_leave($target_uid, $leave_type);
 
 				helper('leave_quota_helper');
 				$selected_leave_type = $ConstantsModel->where('constants_id', $leave_type)->where('type','leave_type')->first();
