@@ -932,7 +932,7 @@ class Trackgoals extends BaseController {
 		
 		$off_days = [];
 		if (!$shift) {
-			$off_days = [0, 6];
+			$off_days = [0]; // Sunday only
 		} else {
 			if (empty($shift['sunday_in_time'])) $off_days[] = 0;
 			if (empty($shift['monday_in_time'])) $off_days[] = 1;
@@ -940,7 +940,7 @@ class Trackgoals extends BaseController {
 			if (empty($shift['wednesday_in_time'])) $off_days[] = 3;
 			if (empty($shift['thursday_in_time'])) $off_days[] = 4;
 			if (empty($shift['friday_in_time'])) $off_days[] = 5;
-			if (empty($shift['saturday_in_time'])) $off_days[] = 6;
+			// if (empty($shift['saturday_in_time'])) $off_days[] = 6;
 		}
 		
 		return $this->response->setJSON(['status'=>'ok', 'off_days'=>$off_days]);
