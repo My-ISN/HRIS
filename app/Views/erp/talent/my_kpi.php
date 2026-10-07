@@ -331,6 +331,9 @@ foreach ($goals as $g) {
         var cls = data.status === 'ok' ? 'alert-success' : 'alert-danger';
         document.getElementById('mykpi-alert').innerHTML = '<div class="alert ' + cls + '">' + data.message + '</div>';
         setTimeout(function () { window.location.reload(); }, 600);
+      })
+      .catch(function(err) {
+        alert("Gagal menyimpan data bulk! Error: " + err.message + "\nCoba refresh (F5) halaman ini.");
       });
   });
 })();

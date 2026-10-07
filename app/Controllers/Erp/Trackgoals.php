@@ -1081,9 +1081,9 @@ class Trackgoals extends BaseController {
 			]);
 		}
 
-		// Do recalculation for bonus
-		$BonusController = new \App\Controllers\Erp\Bonus();
-		$BonusController->do_recalc($owner_id, $year, $month);
+		// Do recalculation for bonus (disabled due to private method and signature mismatch)
+		// $BonusController = new \App\Controllers\Erp\Bonus();
+		// $BonusController->do_recalc($owner_id, $year, $month);
 
 		return $this->response->setJSON(['status'=>'ok','message'=>'Data harian berhasil disimpan.']);
 	}
