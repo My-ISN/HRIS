@@ -246,7 +246,7 @@ foreach ($goals as $g) {
         
         $('#mykpiDailyModal').modal('show');
         
-        var fetchUrl = '<?= site_url('erp/trackgoals/get_daily_actuals_by_month') ?>?tracking_id=' + currentTrackingId + '&month=' + currentMonth + '&year=' + year;
+        var fetchUrl = '<?= site_url('erp/trackgoals/get_daily_actuals_by_month') ?>?tracking_id=' + currentTrackingId + '&month=' + currentMonth + '&year=' + year + '&_t=' + Date.now();
         
         fetch(fetchUrl)
           .then(function(res) { 

@@ -577,7 +577,7 @@ if($user_info['user_type'] == 'company'){
   $('#ao-owner').on('change', function () {
     var userId = this.value;
     if (!userId) return;
-    fetch('<?= site_url('erp/trackgoals/get_user_shift_days') ?>?user_id=' + userId)
+    fetch('<?= site_url('erp/trackgoals/get_user_shift_days') ?>?user_id=' + userId + '&_t=' + Date.now())
       .then(function(r) { return r.json(); })
       .then(function(data) {
          if(data.status === 'ok') {
