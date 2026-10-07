@@ -458,7 +458,7 @@ if($user_info['user_type'] == 'company'){
     }
   });
 
-  window.currentOffDays = [0, 6];
+  window.currentOffDays = [0];
   
   function showAlert(type, message) {
     var cls = type === 'ok' ? 'alert-success' : 'alert-danger';

@@ -255,7 +255,7 @@ foreach ($goals as $g) {
           })
           .then(function(data) {
              if(data.status === 'ok') {
-                renderDailyGrid(data.days, data.start_date, data.end_date, currentMonth, year, data.off_days || [0,6]);
+                renderDailyGrid(data.days, data.start_date, data.end_date, currentMonth, year, data.off_days || [0]);
                 document.getElementById('mykpi-daily-grid-loading').style.display = 'none';
                 document.getElementById('mykpi-daily-grid-container').style.display = 'block';
              } else {
