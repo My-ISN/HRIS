@@ -24,7 +24,7 @@ $user = $UsersModel->where('user_id', $usession['sup_user_id'])->first();
       <div class="card-body">
         <form id="add_template_form" name="add_template_form">
           <div class="row">
-            <div class="col-md-3">
+            <div class="col-md-3">                                                                                        
               <div class="form-group">
                 <label for="function_name">Perspective / Function Name <span class="text-danger">*</span></label>
                 <input type="text" class="form-control" name="function_name" placeholder="Misal: Finance, Customer, dll">

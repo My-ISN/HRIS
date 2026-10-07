@@ -68,7 +68,7 @@ foreach ($goals as $g) {
                   <tbody>
                     <tr>
                       <td class="text-left font-weight-bold">Target</td>
-                      <?php foreach ($g['months'] as $m): ?><td><?= $m['target'] !== null ? number_format((float)$m['target']) . (!empty($g['unit']) ? ' <small class="text-muted">' . esc($g['unit']) . '</small>' : '') : '-' ?></td><?php endforeach; ?>
+                      <?php foreach ($g['months'] as $m): ?><td><?= $m['target'] !== null ? (float)$m['target'] . (!empty($g['unit']) ? ' <small class="text-muted">' . esc($g['unit']) . '</small>' : '') : '-' ?></td><?php endforeach; ?>
                     </tr>
                     <tr>
                       <td class="text-left font-weight-bold">Actual</td>
@@ -81,7 +81,7 @@ foreach ($goals as $g) {
                                   data-month-label="<?= $m['label'] ?>"
                                   data-target="<?= $m['target'] !== null ? (float)$m['target'] : '' ?>"
                                   data-actual="<?= $m['actual'] !== null ? (float)$m['actual'] : '' ?>">
-                            <?= $m['actual'] !== null ? number_format((float)$m['actual']) . (!empty($g['unit']) ? ' <small class="text-muted">' . esc($g['unit']) . '</small>' : '') : '-' ?>
+                            <?= $m['actual'] !== null ? (float)$m['actual'] . (!empty($g['unit']) ? ' <small class="text-muted">' . esc($g['unit']) . '</small>' : '') : '-' ?>
                           </a>
                         </td>
                       <?php endforeach; ?>
@@ -246,14 +246,27 @@ foreach ($goals as $g) {
         
         $('#mykpiDailyModal').modal('show');
         
-        fetch(baseUrl + '/erp/trackgoals/get_daily_actuals_by_month?tracking_id=' + currentTrackingId + '&month=' + currentMonth + '&year=' + year)
-          .then(function(res) { return res.json(); })
+        var fetchUrl = '<?= site_url('erp/trackgoals/get_daily_actuals_by_month') ?>?tracking_id=' + currentTrackingId + '&month=' + currentMonth + '&year=' + year;
+        
+        fetch(fetchUrl)
+          .then(function(res) { 
+             if (!res.ok) throw new Error('Network response was not ok');
+             return res.json(); 
+          })
           .then(function(data) {
              if(data.status === 'ok') {
                 renderDailyGrid(data.days, data.start_date, data.end_date, currentMonth, year, data.off_days || [0,6]);
                 document.getElementById('mykpi-daily-grid-loading').style.display = 'none';
                 document.getElementById('mykpi-daily-grid-container').style.display = 'block';
+             } else {
+                alert('Gagal mengambil data harian: ' + (data.message || 'Unknown error'));
+                $('#mykpiDailyModal').modal('hide');
              }
+          })
+          .catch(function(err) {
+             console.error('Error fetching daily actuals:', err);
+             alert('Terjadi kesalahan saat memuat data. Coba lagi atau cek log.');
+             $('#mykpiDailyModal').modal('hide');
           });
       } else {
         // ── Modal Monthly ──
