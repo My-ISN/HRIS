@@ -959,6 +959,7 @@ if ($is_company) {
           <span class="pc-mtext"><?= lang('Dashboard.left_talent_management'); ?></span>
           <span class="pc-arrow"><i data-feather="chevron-right"></i></span> </a>
         <ul class="pc-submenu" <?php if (!empty($arr_mod['talent_style_ul'])) echo $arr_mod['talent_style_ul']; ?>>
+          <?php /* 
           <?php if ($is_company || $has_access('indicator1')) { ?>
             <li class="pc-item <?php if (!empty($arr_mod['indicator_active'])) echo $arr_mod['indicator_active']; ?>"> <a class="pc-link" href="<?= site_url('erp/performance-indicator-list'); ?>"><span class="pc-micon"><i data-feather="bar-chart-2" style="color:#42A5F5"></i></span><span class="pc-mtext">
                   <?= lang('Dashboard.left_performance_indicator'); ?></span></a> </li>
@@ -971,6 +972,7 @@ if ($is_company) {
             <li class="pc-item <?php if (!empty($arr_mod['competencies_active'])) echo $arr_mod['competencies_active']; ?>"> <a class="pc-link" href="<?= site_url('erp/competencies'); ?>"><span class="pc-micon"><i data-feather="zap" style="color:#EF5350"></i></span><span class="pc-mtext">
                   <?= lang('Performance.xin_competencies'); ?></span></a> </li>
           <?php } ?>
+          */ ?>
           <?php if ($is_company) { ?>
             <li class="pc-item"> <a class="pc-link" href="<?= site_url('erp/performance-weight'); ?>"><span class="pc-micon"><i data-feather="percent" style="color:#26A69A"></i></span><span class="pc-mtext">
                   Performance Weight</span></a> </li>
@@ -989,7 +991,7 @@ if ($is_company) {
           <?php } ?>
           <?php if ($is_company || $has_access('tracking1')) { ?>
             <li class="pc-item <?php if (!empty($arr_mod['goal_track_active'])) echo $arr_mod['goal_track_active']; ?>"> <a class="pc-link" href="<?= site_url('erp/track-goals'); ?>"><span class="pc-micon"><i data-feather="target" style="color:#AB47BC"></i></span><span class="pc-mtext">
-                  <?= lang('Dashboard.xin_hr_goal_tracking'); ?></span></a> </li>
+                  KPI Management</span></a> </li>
           <?php } ?>
 
           <?php if ($is_company || $has_access('track_calendar')) { ?>
