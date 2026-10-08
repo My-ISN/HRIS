@@ -35,7 +35,15 @@ $usession = $session->get('sup_username');
         <div class="text-muted small">Manage Prospek / Leads</div>
       </a>
     </li>
-    <?php 
+    <li class="nav-item clickable">
+      <a href="<?= site_url('erp/crm-leads/find-targets');?>" class="mb-3 nav-link">
+        <span class="sw-done-icon feather icon-check-circle"></span>
+        <span class="sw-icon fas fa-search-location"></span>
+        Cari Target Baru
+        <div class="text-muted small">Auto-cari dari Google Places</div>
+      </a>
+    </li>
+    <?php
     $UsersModel = new \App\Models\UsersModel();
     $user_info = $UsersModel->where('user_id', $usession['sup_user_id'])->first();
     $is_company = ($user_info && $user_info['user_type'] == 'company');
@@ -309,6 +317,14 @@ $usession = $session->get('sup_username');
           <option value="Deal">Deal</option>
           <option value="Tidak Deal">Tidak Deal</option>
         </select>
+
+        <select id="filter_staff_id" class="form-control" style="border-radius:8px;font-size:13px;width:220px;">
+          <option value="">Semua Staff</option>
+          <?php foreach ($staff_members_filter as $sm): ?>
+            <option value="<?= $sm['user_id'] ?>"><?= esc(trim($sm['first_name'] . ' ' . $sm['last_name'])) ?></option>
+          <?php endforeach; ?>
+        </select>
+
         <button class="btn btn-primary btn-sm" id="apply_filters" style="border-radius:8px;height:38px;">
           <i data-feather="search" style="width:13px;height:13px;margin-right:4px;"></i>Search
         </button>
@@ -572,6 +588,23 @@ $usession = $session->get('sup_username');
     });
     $("#filter_category_id").select2({
       width: '200px'
+    });
+    $("#filter_staff_id").select2({
+      width: '220px'
+    });
+
+    // The Search/Reset buttons and table ajax config live in a shared script we
+    // don't control here, so hook into DataTables' own pre-request event to make
+    // sure staff_id always rides along on every request to get-leads (initial load,
+    // "Search" click, and any ajax.reload() elsewhere on this page).
+    $('#xin_table').on('preXhr.dt', function(e, settings, data){
+      data.staff_id = $('#filter_staff_id').val();
+    });
+
+    // Also clear the staff filter whenever "Reset" is clicked, since that button's
+    // own handler doesn't know about this field.
+    $('#reset_filters').on('click', function(){
+      $('#filter_staff_id').val('').trigger('change');
     });
 
     $("#mass_topic_select").change(function(){
@@ -846,7 +879,8 @@ $usession = $session->get('sup_username');
 
         current_email_template_id = res.template_id_used || null;
         if (res.attachment_name) {
-          $('#email_preview_attachment_info').html('<i class="feather icon-paperclip mr-1"></i>Lampiran akan disertakan: <strong>' + res.attachment_name + '</strong>');
+          var note = res.attachment_is_dynamic ? ' (PDF dibuat otomatis sesuai data lead ini)' : '';
+          $('#email_preview_attachment_info').html('<i class="feather icon-paperclip mr-1"></i>Lampiran akan disertakan: <strong>' + res.attachment_name + '</strong>' + note);
         } else {
           $('#email_preview_attachment_info').text('');
         }

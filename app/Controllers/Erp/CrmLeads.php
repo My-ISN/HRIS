@@ -63,6 +63,15 @@ class CrmLeads extends BaseController {
             ->orderBy('name', 'ASC')
             ->findAll();
 
+        // Fetch staff list for the "Diklik oleh Staff" filter
+        $data['staff_members_filter'] = \Config\Database::connect()->table('ci_erp_users')
+            ->select('ci_erp_users.user_id, ci_erp_users.first_name, ci_erp_users.last_name')
+            ->join('ci_erp_users_details', 'ci_erp_users_details.user_id = ci_erp_users.user_id', 'inner')
+            ->where('ci_erp_users.company_id', $ctx['company_id'])
+            ->where('ci_erp_users.is_active', 1)
+            ->orderBy('ci_erp_users.first_name', 'ASC')
+            ->get()->getResultArray();
+
         // Dashboard statistics
         $db = \Config\Database::connect();
         
@@ -491,6 +500,7 @@ class CrmLeads extends BaseController {
         $category_id = $this->request->getGet('category_id');
         $status = $this->request->getGet('status');
         $city = $this->request->getGet('city');
+        $staff_id = $this->request->getGet('staff_id');
 
         $builder = $CrmLeadsModel->builder();
         $builder->select('ci_crm_leads.*, ci_crm_categories.name as category_name, CONCAT(wa_user.first_name, " ", wa_user.last_name) as wa_clicked_by_name');
@@ -506,6 +516,9 @@ class CrmLeads extends BaseController {
         }
         if (!empty($city)) {
             $builder->like('ci_crm_leads.city', $city);
+        }
+        if (!empty($staff_id)) {
+            $builder->where('ci_crm_leads.wa_clicked_by', $staff_id);
         }
 
         $leads = $builder->orderBy('lead_id', 'DESC')->get()->getResultArray();
