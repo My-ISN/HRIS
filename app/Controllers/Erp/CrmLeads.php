@@ -1168,8 +1168,13 @@ class CrmLeads extends BaseController {
             $phone = '62' . substr($phone, 1);
         }
 
-        // Check if there is an AI draft message prepared. If not, generate a standard message template.
-        $message = $lead['ai_draft_message'];
+        // Only use the saved AI draft when explicitly requested (e.g. "Kirim WA" button inside
+        // the lead detail modal, after the user reviewed/edited the AI draft there). Otherwise
+        // (plain "Chat" button in the leads table) always use the staff/company chat template,
+        // so messages stay consistent instead of silently depending on whether this lead happened
+        // to have a leftover AI draft from an earlier session.
+        $useDraft = $this->request->getGet('use_draft') == '1';
+        $message = $useDraft ? $lead['ai_draft_message'] : '';
         if (empty($message)) {
             $this->ensure_chat_templates_table();
             $db = \Config\Database::connect();
