@@ -245,6 +245,11 @@ if (!function_exists('format_bytes')) {
                         <i class="feather icon-trash-2 mr-1" style="width:14px;height:14px;"></i> <?= lang('Telemetry.clear_log') ?>
                     </button>
 
+                    <!-- Tombol Copy Log -->
+                    <button type="button" id="btnCopyLog" class="btn btn-outline-secondary btn-sm" style="border-radius:8px; font-weight:600; height:34px; padding: 0 12px; display:inline-flex; align-items:center; justify-content:center; margin-right: 5px;" title="Copy seluruh isi log ke clipboard">
+                        <i class="feather icon-copy mr-1" style="width:14px;height:14px;"></i> Copy
+                    </button>
+
                     <!-- Tombol Unduh File -->
                     <a href="?date=<?= $selected_date; ?>&download=1" class="btn btn-primary btn-sm" style="border-radius:8px; font-weight:600; height:34px; padding: 0 12px; display:inline-flex; align-items:center; justify-content:center;">
                         <i class="feather icon-download mr-1" style="width:14px;height:14px;"></i> <?= lang('Telemetry.download') ?>
@@ -259,6 +264,9 @@ if (!function_exists('format_bytes')) {
                 <h5 class="m-0 font-weight-bold" style="color: #2e3a59;">
                     <i class="feather icon-file-text mr-2 text-primary"></i>log-<?= $selected_date; ?>.log
                 </h5>
+                <button type="button" id="btnCopyLogHeader" class="btn btn-sm btn-outline-secondary" style="border-radius:6px; font-weight:500; padding: 4px 10px; display:inline-flex; align-items:center;" title="Copy seluruh isi log">
+                    <i class="feather icon-copy mr-1" style="width:13px;height:13px;"></i> Copy Log
+                </button>
             </div>
             <div class="card-body p-3">
                 <div style="background-color: #f8fafc; border: 1px solid #e2e8f0; border-radius: 8px; padding: 15px; overflow: hidden;">
@@ -428,5 +436,62 @@ document.addEventListener('DOMContentLoaded', function() {
             });
         }
     });
+
+    // Copy Log to Clipboard Feature
+    function copyLogToClipboard(btn) {
+        const textToCopy = rawContent || '';
+        if (!textToCopy.trim()) {
+            if (typeof toastr !== 'undefined') toastr.warning("Isi log kosong!");
+            return;
+        }
+
+        function setCopiedState() {
+            const originalHtml = btn.innerHTML;
+            btn.innerHTML = '<i class="feather icon-check mr-1" style="color:#22c55e;"></i> Copied!';
+            btn.classList.remove('btn-outline-secondary');
+            btn.classList.add('btn-outline-success');
+            if (typeof toastr !== 'undefined') toastr.success("Seluruh isi log berhasil disalin ke clipboard!");
+            setTimeout(function() {
+                btn.innerHTML = originalHtml;
+                btn.classList.remove('btn-outline-success');
+                btn.classList.add('btn-outline-secondary');
+            }, 2000);
+        }
+
+        if (navigator.clipboard && window.isSecureContext) {
+            navigator.clipboard.writeText(textToCopy).then(setCopiedState).catch(function() {
+                fallbackCopy(textToCopy, setCopiedState);
+            });
+        } else {
+            fallbackCopy(textToCopy, setCopiedState);
+        }
+    }
+
+    function fallbackCopy(text, callback) {
+        const textArea = document.createElement("textarea");
+        textArea.value = text;
+        textArea.style.position = "fixed";
+        textArea.style.left = "-999999px";
+        textArea.style.top = "-999999px";
+        document.body.appendChild(textArea);
+        textArea.focus();
+        textArea.select();
+        try {
+            document.execCommand('copy');
+            callback();
+        } catch (err) {
+            if (typeof toastr !== 'undefined') toastr.error("Gagal menyalin log");
+        }
+        document.body.removeChild(textArea);
+    }
+
+    const btnCopyLog = document.getElementById('btnCopyLog');
+    if (btnCopyLog) {
+        btnCopyLog.addEventListener('click', function() { copyLogToClipboard(this); });
+    }
+    const btnCopyLogHeader = document.getElementById('btnCopyLogHeader');
+    if (btnCopyLogHeader) {
+        btnCopyLogHeader.addEventListener('click', function() { copyLogToClipboard(this); });
+    }
 });
 </script>
