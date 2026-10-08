@@ -2,8 +2,29 @@
 /**
  * View Dashboard Utama CRM Sales (WhatsApp Bot Data Intelligence)
  * Task ID: #5812
+ *
+ * @var string $date_start
+ * @var string $date_end
+ * @var array $staff_members
+ * @var array $initial_kpis
+ * @var array $initial_funnel
+ * @var array $initial_trend
+ * @var array $initial_lost_reasons
+ * @var array $initial_potential
+ * @var array $initial_recent_chats
  */
-$session = \Config\Services::session();
+
+$date_start           = $date_start ?? date('Y-m-01');
+$date_end             = $date_end ?? date('Y-m-d');
+$staff_members        = $staff_members ?? [];
+$initial_kpis         = $initial_kpis ?? [];
+$initial_funnel       = $initial_funnel ?? ['stages' => [], 'categories' => [], 'values' => [], 'overall_conversion' => 0];
+$initial_trend        = $initial_trend ?? ['categories' => [], 'series' => [], 'series_chats' => [], 'series_penawaran' => [], 'series_deal' => []];
+$initial_lost_reasons = $initial_lost_reasons ?? ['labels' => [], 'values' => [], 'series' => [], 'colors' => [], 'items' => [], 'total_lost' => 0];
+$initial_potential    = $initial_potential ?? ['labels' => [], 'values' => [], 'won_percentage' => 0];
+$initial_recent_chats = $initial_recent_chats ?? [];
+
+$session  = \Config\Services::session();
 $usession = $session->get('sup_username');
 ?>
 
