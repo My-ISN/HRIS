@@ -25,10 +25,14 @@ class CrmLeadsModel extends Model {
         'last_followup', 
         'next_followup', 
         'whatsapp_status', 
-        'ai_draft_message', 
-        'ai_summary', 
-        'lead_score', 
-        'created_at', 
+        'ai_draft_message',
+        'ai_summary',
+        'lead_score',
+        'lead_source',
+        'source_place_id',
+        'wa_clicked_by',
+        'wa_clicked_at',
+        'created_at',
         'updated_at'
     ];
 	
