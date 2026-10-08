@@ -1012,7 +1012,7 @@ class Bugs extends BaseController
 
 		$data['logs'] = $logs;
 		$data['selected_date'] = $selected_date;
-		$data['log_content'] = htmlspecialchars($log_content);
+		$data['log_content'] = $log_content;
 
 		$data['subview'] = view('erp/telemetry/system_logs', $data);
 		return view('erp/layout/layout_main', $data);
@@ -1101,7 +1101,7 @@ class Bugs extends BaseController
 		}
 
 		return $this->response->setJSON([
-			'content' => htmlspecialchars($log_content),
+			'content' => $log_content,
 			'size' => file_exists($selected_filepath) ? filesize($selected_filepath) : 0,
 			'size_formatted' => file_exists($selected_filepath) ? $this->erp_format_bytes(filesize($selected_filepath)) : 'Kosong'
 		]);

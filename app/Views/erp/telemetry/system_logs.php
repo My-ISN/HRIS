@@ -248,6 +248,7 @@ if (!function_exists('format_bytes')) {
             </div>
             <div class="card-body p-3">
                 <div style="background-color: #f8fafc; border: 1px solid #e2e8f0; border-radius: 8px; padding: 15px; overflow: hidden;">
+                    <textarea id="rawLogStore" style="display:none;"><?= htmlspecialchars($log_content, ENT_QUOTES, 'UTF-8'); ?></textarea>
                     <pre class="log-pre-viewer" id="logContent"></pre>
                 </div>
             </div>
@@ -265,37 +266,42 @@ document.addEventListener('DOMContentLoaded', function() {
     const selectedDate = "<?= $selected_date; ?>";
     let refreshInterval = null;
 
+    function escapeHtml(text) {
+        const div = document.createElement('div');
+        div.textContent = text;
+        return div.innerHTML;
+    }
+
     // Helper untuk mewarnai baris log secara premium
     function colorizeLine(line, query = '') {
-        let processed = line;
+        const cleanLine = line.trim();
+        let escaped = escapeHtml(line);
         
         // Highlight query pencarian
         if (query) {
             const escapedQuery = query.replace(/[-\/\\^$*+?.()|[\]{}]/g, '\\$&');
             const regex = new RegExp(`(${escapedQuery})`, 'gi');
-            processed = line.replace(regex, '<mark style="background-color: #facc15; color: #000000; padding: 0 2px; border-radius: 2px;">$1</mark>');
+            escaped = escaped.replace(regex, '<mark style="background-color: #facc15; color: #000000; padding: 0 2px; border-radius: 2px;">$1</mark>');
         }
 
-        const cleanLine = line.trim();
         if (cleanLine.startsWith('CRITICAL') || cleanLine.startsWith('ERROR')) {
-            return `<span style="color: #ef4444; font-weight: bold; background-color: #fee2e2; padding: 1px 4px; border-radius: 4px;">${processed}</span>`;
+            return `<span style="color: #ef4444; font-weight: bold; background-color: #fee2e2; padding: 1px 4px; border-radius: 4px;">${escaped}</span>`;
         } else if (cleanLine.startsWith('WARNING')) {
-            return `<span style="color: #d97706; font-weight: bold; background-color: #fef3c7; padding: 1px 4px; border-radius: 4px;">${processed}</span>`;
+            return `<span style="color: #d97706; font-weight: bold; background-color: #fef3c7; padding: 1px 4px; border-radius: 4px;">${escaped}</span>`;
         } else if (cleanLine.startsWith('INFO')) {
-            return `<span style="color: #2563eb; font-weight: bold; background-color: #dbeafe; padding: 1px 4px; border-radius: 4px;">${processed}</span>`;
+            return `<span style="color: #2563eb; font-weight: bold; background-color: #dbeafe; padding: 1px 4px; border-radius: 4px;">${escaped}</span>`;
         } else if (cleanLine.startsWith('DEBUG')) {
-            return `<span style="color: #16a34a; font-weight: bold; background-color: #dcfce7; padding: 1px 4px; border-radius: 4px;">${processed}</span>`;
+            return `<span style="color: #16a34a; font-weight: bold; background-color: #dcfce7; padding: 1px 4px; border-radius: 4px;">${escaped}</span>`;
         } else if (cleanLine.startsWith('#')) {
-            return `<span style="color: #64748b; font-size: 12.5px;">${processed}</span>`;
+            return `<span style="color: #64748b; font-size: 12.5px;">${escaped}</span>`;
         }
-        return processed;
+        return escaped;
     }
 
-    // Mengambil konten text asli
-    let rawContent = `<?= $log_content; ?>`;
-    // Gunakan DOMParser untuk memproses HTMLEntities agar pencarian teks bekerja dengan baik
-    const initialParser = new DOMParser().parseFromString(rawContent, 'text/html');
-    let rawLines = initialParser.documentElement.textContent.split('\n');
+    // Mengambil konten text asli dari textarea terisolasi aman
+    const rawStoreEl = document.getElementById('rawLogStore');
+    let rawContent = rawStoreEl ? rawStoreEl.value : '';
+    let rawLines = rawContent.split('\n');
 
     // Fungsi render konten log
     function renderLogs() {
@@ -337,9 +343,7 @@ document.addEventListener('DOMContentLoaded', function() {
             success: function(response) {
                 if (response.content !== undefined) {
                     rawContent = response.content;
-                    const doc = new DOMParser().parseFromString(rawContent, 'text/html');
-                    rawLines = doc.documentElement.textContent.split('\n');
-                    
+                    rawLines = rawContent.split('\n');
                     renderLogs();
  
                     // Update badge di sidebar kiri
