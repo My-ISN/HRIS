@@ -45,6 +45,12 @@ if (file_exists(SYSTEMPATH . 'Config/Routes.php')) {
 $routes->post('erp/rentals/delete-deposit/(:num)', 'RentalController::delete_deposit/$1', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
 $routes->post('erp/rentals/update-partial-payment/(:num)', 'RentalController::update_partial_payment/$1', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
 
+// CRM Sales Dashboard Routes (#5812)
+$routes->get('erp/crm-dashboard', 'Crm::crm_dashboard', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->get('erp/crm-sales-dashboard', 'Crm::crm_dashboard', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->match(['get', 'post'], 'erp/crm/get-dashboard-data', 'Crm::get_dashboard_data', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+
+
 /**
  * --------------------------------------------------------------------
  * Router Setup

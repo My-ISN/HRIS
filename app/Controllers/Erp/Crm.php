@@ -36,24 +36,98 @@ class Crm extends BaseController {
 		$RolesModel = new RolesModel();
 		$UsersModel = new UsersModel();
 		$SystemModel = new SystemModel();
-		//$AssetsModel = new AssetsModel();
 		$session = \Config\Services::session();
 		$usession = $session->get('sup_username');
-		$user_info = $UsersModel->where('user_id', $usession['sup_user_id'])->first();
 		if(!$session->has('sup_username')){ 
 			return redirect()->to(site_url('erp/login'));
 		}
+		$user_info = $UsersModel->where('user_id', $usession['sup_user_id'])->first();
 		if($user_info['user_type'] != 'company' && $user_info['user_type']!='staff'){
 			return redirect()->to(site_url('erp/desk'));
 		}
-		$usession = $session->get('sup_username');
 		$xin_system = $SystemModel->where('setting_id', 1)->first();
-		$data['title'] = lang('Dashboard.dashboard_employees').' | '.$xin_system['application_name'];
-		$data['path_url'] = 'awards';
-		$data['breadcrumbs'] = lang('Dashboard.dashboard_employees');
+		$data['title'] = 'Dashboard CRM Sales | '.$xin_system['application_name'];
+		$data['path_url'] = 'crm_dashboard';
+		$data['breadcrumbs'] = 'Dashboard CRM Sales';
+
+		$company_id = ($user_info['user_type'] == 'staff') ? $user_info['company_id'] : $usession['sup_user_id'];
+		$db = \Config\Database::connect();
+		
+		// Staff filter list
+		$data['staff_members'] = $db->table('ci_erp_users')
+			->select('ci_erp_users.user_id, ci_erp_users.first_name, ci_erp_users.last_name')
+			->join('ci_erp_users_details', 'ci_erp_users_details.user_id = ci_erp_users.user_id', 'inner')
+			->where('ci_erp_users.company_id', $company_id)
+			->where('ci_erp_users.is_active', 1)
+			->orderBy('ci_erp_users.first_name', 'ASC')
+			->get()->getResultArray();
+
+		$CrmSalesDashboardModel = new \App\Models\CrmSalesDashboardModel();
+		$dateStart = date('Y-m-01 00:00:00');
+		$dateEnd = date('Y-m-d 23:59:59');
+		$initialFilters = [
+			'date_start' => $dateStart,
+			'date_end'   => $dateEnd,
+			'company_id' => $company_id
+		];
+
+		$data['initial_kpis'] = $CrmSalesDashboardModel->getKpiMetrics($initialFilters);
+		$data['initial_funnel'] = $CrmSalesDashboardModel->getFunnelData($data['initial_kpis']);
+		$data['initial_trend'] = $CrmSalesDashboardModel->getSalesPerformanceTrend($initialFilters, 'daily');
+		$data['initial_lost_reasons'] = $CrmSalesDashboardModel->getLostReasonsBreakdown($initialFilters);
+		$data['initial_potential'] = $CrmSalesDashboardModel->getPotentialValueComparison($data['initial_kpis']);
+		$data['initial_recent_chats'] = $CrmSalesDashboardModel->getRecentChatLeads($initialFilters, 15);
+		$data['date_start'] = date('Y-m-01');
+		$data['date_end'] = date('Y-m-d');
 
 		$data['subview'] = view('erp/crm/crm_dashboard', $data);
-		return view('erp/layout/layout_main', $data); //page load
+		return view('erp/layout/layout_main', $data);
+	}
+
+	public function get_dashboard_data()
+	{
+		$session = \Config\Services::session();
+		if(!$session->has('sup_username')){
+			return $this->response->setJSON(['status' => false, 'message' => 'Unauthorized']);
+		}
+		$UsersModel = new UsersModel();
+		$usession = $session->get('sup_username');
+		$user_info = $UsersModel->where('user_id', $usession['sup_user_id'])->first();
+		$company_id = ($user_info['user_type'] == 'staff') ? $user_info['company_id'] : $usession['sup_user_id'];
+
+		$dateStart = $this->request->getVar('date_start') ?: date('Y-m-01');
+		$dateEnd = $this->request->getVar('date_end') ?: date('Y-m-d');
+		$staffId = $this->request->getVar('staff_id') ?: 0;
+		$source = $this->request->getVar('source') ?: '';
+		$status = $this->request->getVar('status') ?: '';
+		$trendInterval = $this->request->getVar('trend_interval') ?: 'daily';
+
+		$filters = [
+			'date_start' => $dateStart . ' 00:00:00',
+			'date_end'   => $dateEnd . ' 23:59:59',
+			'staff_id'   => $staffId,
+			'source'     => $source,
+			'status'     => $status,
+			'company_id' => $company_id
+		];
+
+		$CrmSalesDashboardModel = new \App\Models\CrmSalesDashboardModel();
+		$kpis = $CrmSalesDashboardModel->getKpiMetrics($filters);
+		$funnel = $CrmSalesDashboardModel->getFunnelData($kpis);
+		$trend = $CrmSalesDashboardModel->getSalesPerformanceTrend($filters, $trendInterval);
+		$lostReasons = $CrmSalesDashboardModel->getLostReasonsBreakdown($filters);
+		$potential = $CrmSalesDashboardModel->getPotentialValueComparison($kpis);
+		$recentChats = $CrmSalesDashboardModel->getRecentChatLeads($filters, 20);
+
+		return $this->response->setJSON([
+			'status'       => true,
+			'kpis'         => $kpis,
+			'funnel'       => $funnel,
+			'trend'        => $trend,
+			'lost_reasons' => $lostReasons,
+			'potential'    => $potential,
+			'recent_chats' => $recentChats,
+		]);
 	}
 	public function leads()
 	{		

@@ -27,6 +27,14 @@ $usession = $session->get('sup_username');
 <!-- Wizard-like Top Navigation Tabs -->
 <div id="smartwizard-2" class="border-bottom smartwizard-example sw-main sw-theme-default mt-2">
   <ul class="nav nav-tabs step-anchor">
+    <li class="nav-item clickable">
+      <a href="<?= site_url('erp/crm-dashboard');?>" class="mb-3 nav-link">
+        <span class="sw-done-icon feather icon-check-circle"></span>
+        <span class="sw-icon feather icon-bar-chart-2"></span>
+        Dashboard CRM
+        <div class="text-muted small">Funnel & Performa Sales</div>
+      </a>
+    </li>
     <li class="nav-item active">
       <a href="<?= site_url('erp/crm-leads');?>" class="mb-3 nav-link">
         <span class="sw-done-icon feather icon-check-circle"></span>
