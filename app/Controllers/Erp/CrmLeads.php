@@ -591,7 +591,7 @@ class CrmLeads extends BaseController {
             // WhatsApp action button (only when a phone number exists)
             $waBtn = '';
             if (!empty($r['contact_number'])) {
-                $waBtn = '<a href="'.site_url('erp/crm-leads/send-wa/'.$r['lead_id']).'" target="_blank" class="badge badge-light-success ml-1" style="font-size: 80%; padding: 4px 6px; vertical-align: middle;"><i class="fab fa-whatsapp"></i> Chat</a>';
+                $waBtn = '<a href="javascript:void(0)" onclick="openCrmWaTab(\''.site_url('erp/crm-leads/send-wa/'.$r['lead_id']).'\')" class="badge badge-light-success ml-1" style="font-size: 80%; padding: 4px 6px; vertical-align: middle;"><i class="fab fa-whatsapp"></i> Chat</a>';
 
                 // Show who last clicked the Chat WA button for this lead
                 if (!empty($r['wa_clicked_by']) && !empty($r['wa_clicked_by_name']) && trim($r['wa_clicked_by_name']) !== '') {
@@ -627,11 +627,13 @@ class CrmLeads extends BaseController {
                     </div>
                 </div>';
 
+            $contactDisplay = (!empty($r['contact_number']) ? esc($r['contact_number']) : '<span class="text-muted">-</span>') . ' ' . $waBtn . ' ' . $emailBtn;
+            $contactDisplay .= '<div class="mt-1">' . $statusBadge . '</div>';
+
             $data[] = [
                 '<b title="' . esc($rawClient) . '">' . $clientNameDisplay . '</b>' . $subtextHtml,
                 '<span class="badge badge-light-dark">' . esc($r['category_name'] ?? 'Lainnya') . '</span>',
-                (!empty($r['contact_number']) ? esc($r['contact_number']) : '<span class="text-muted">-</span>') . ' ' . $waBtn . ' ' . $emailBtn,
-                $statusBadge,
+                $contactDisplay,
                 $leadScoreProgress,
                 $r['next_followup'] ? date('d M Y', strtotime($r['next_followup'])) : '<span class="text-muted">-</span>',
                 $actions
@@ -1246,7 +1248,22 @@ class CrmLeads extends BaseController {
             'wa_clicked_at' => date('Y-m-d H:i:s')
         ]);
 
-        // Redirect to wa.me
+        // Plain, reliable redirect straight to wa.me — WhatsApp's own page handles the
+        // "open in app vs web" choice far more reliably than we can from here.
+        //
+        // We tried two client-side tricks to auto-close this tab and both proved
+        // unreliable in practice, so they were reverted:
+        //  1) Opening wa.me in a second tab and calling .close() on it from here — blocked
+        //     by browsers once that tab navigates to a different origin (whatsapp.com).
+        //  2) Trying the "whatsapp://" app-protocol link and watching for a blur/
+        //     visibilitychange event to infer the app opened — false-positives constantly,
+        //     because the browser's own "Open WhatsApp?" permission prompt also triggers
+        //     blur, so the tab closed itself before the user could even confirm it.
+        //
+        // The actual fix for tabs piling up lives on the frontend: every "Chat" button
+        // opens this URL into one reusable named window (window.open(url,
+        // 'crm_wa_chat_window')) instead of a fresh tab each time, so repeated clicks
+        // reuse a single WhatsApp tab rather than stacking up new ones.
         $url = "https://wa.me/" . $phone . "?text=" . urlencode($message);
         return redirect()->to($url);
     }

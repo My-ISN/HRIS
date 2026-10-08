@@ -363,8 +363,7 @@ $usession = $session->get('sup_username');
           <tr>
             <th>Prospek / Perusahaan</th>
             <th>Kategori</th>
-            <th>Nomor HP</th>
-            <th>Status</th>
+            <th>Nomor HP / Status</th>
             <th>Lead Score</th>
             <th>Next Follow Up</th>
             <th style="width:120px;">Aksi</th>
@@ -595,7 +594,15 @@ $usession = $session->get('sup_username');
 <!-- Load Module JS Script -->
 <script type="text/javascript">
   var main_url = "<?= site_url('erp/'); ?>";
-  
+
+  // Opens the "Chat" WhatsApp link into a single reusable named tab/window instead of a
+  // fresh target="_blank" tab every click, so repeated chats don't pile up a stack of
+  // "Share on WhatsApp" tabs. Clicking Chat on a different lead reuses & navigates the
+  // same tab (it just needs focus/clicking back into if the user moved away from it).
+  function openCrmWaTab(url) {
+    window.open(url, 'crm_wa_chat_window');
+  }
+
   $(document).ready(function(){
     $(".select2-category-add").select2({
       dropdownParent: $('#add_form'),
