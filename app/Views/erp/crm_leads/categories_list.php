@@ -63,7 +63,7 @@
 
 <!-- Inline Add/Edit Form Collapsible -->
 <div id="accordion">
-  <div id="add_form" class="collapse add-form" data-parent="#accordion" style="">
+  <div id="add_form" class="collapse add-form" data-parent="#accordion">
     <div class="card mb-3" style="border-radius: 8px; box-shadow: 0 2px 8px rgba(0,0,0,.06); border: none;">
       <div class="card-header bg-white py-3 d-flex justify-content-between align-items-center" style="border-bottom: 1px solid rgba(0,0,0,.06);">
         <h5 class="m-0 font-weight-bold" id="form_title" style="color: #2e3a59;"><i class="feather icon-plus mr-2 text-primary"></i>Tambah Kategori Prospek</h5>

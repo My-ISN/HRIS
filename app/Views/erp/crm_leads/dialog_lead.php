@@ -1,4 +1,15 @@
 <?php
+/**
+ * Dialog CRM Lead Modal View
+ *
+ * @var string $type
+ * @var array $lead
+ * @var array $categories
+ */
+$type       = $type ?? '';
+$lead       = $lead ?? [];
+$categories = $categories ?? [];
+
 if ($type == 'edit') {
     // ----------------------------------------------------
     // EDIT LEAD FORM MODAL

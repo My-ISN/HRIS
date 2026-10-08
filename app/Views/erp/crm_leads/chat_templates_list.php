@@ -1,6 +1,15 @@
 <?php
-$session = \Config\Services::session();
+/**
+ * View CRM Leads Chat Templates
+ *
+ * @var array $templates
+ * @var array $staff_members
+ */
+$session  = \Config\Services::session();
 $usession = $session->get('sup_username');
+
+$templates     = $templates ?? [];
+$staff_members = $staff_members ?? [];
 
 $default_count = 0;
 if (!empty($templates)) {
@@ -177,7 +186,7 @@ if (!empty($templates)) {
 
 <!-- Inline Add Form Collapsible (Same layout style as Bugs page) -->
 <div id="accordion">
-    <div id="add_form" class="collapse add-form" data-parent="#accordion" style="">
+    <div id="add_form" class="collapse add-form" data-parent="#accordion">
         <div class="card mb-3" style="border-radius: 8px; box-shadow: 0 2px 8px rgba(0,0,0,.06);">
             <div class="card-header bg-white py-3 d-flex justify-content-between align-items-center" style="border-bottom: 1px solid rgba(0,0,0,.06);">
                 <h5 class="m-0 font-weight-bold" style="color: #2e3a59;" id="form_card_title"><i class="feather icon-message-square mr-2 text-primary"></i>Tambah Template Chat WA</h5>
