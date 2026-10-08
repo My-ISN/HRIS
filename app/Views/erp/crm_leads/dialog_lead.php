@@ -403,7 +403,7 @@ if ($type == 'edit') {
                   <button type="button" class="btn btn-sm btn-outline-secondary mr-1" id="btn_save_wa_draft" data-lead_id="<?= $lead['lead_id'] ?>">
                     <i class="feather icon-save mr-1"></i> Simpan Draft
                   </button>
-                  <a href="<?= site_url('erp/crm-leads/send-wa/'.$lead['lead_id']) ?>?use_draft=1" target="_blank" id="btn_send_wa_link" class="btn btn-sm btn-success waves-effect waves-light">
+                  <a href="javascript:void(0)" onclick="if(typeof openCrmWaTab === 'function'){ openCrmWaTab('<?= site_url('erp/crm-leads/send-wa/'.$lead['lead_id']) ?>?use_draft=1'); } else { window.open('<?= site_url('erp/crm-leads/send-wa/'.$lead['lead_id']) ?>?use_draft=1', 'crm_wa_chat_window'); }" id="btn_send_wa_link" class="btn btn-sm btn-success waves-effect waves-light">
                     <i class="fab fa-whatsapp mr-1"></i> Chat WhatsApp Sekarang
                   </a>
                 </div>
