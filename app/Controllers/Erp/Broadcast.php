@@ -631,10 +631,12 @@ class Broadcast extends BaseController
     // ─────────────────────────────────────────────────────────────────
     private function doFollowUpSewa(array $wa, $db): int
     {
-        // Pastikan kolom created_at di bot_wa_history ada
-        try {
-            $db->query("ALTER TABLE bot_wa_history ADD COLUMN created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP");
-        } catch (\Throwable $e) {}
+        // Pastikan kolom created_at di bot_wa_history ada jika belum dibuat
+        if (!$db->fieldExists('created_at', 'bot_wa_history')) {
+            try {
+                $db->query("ALTER TABLE bot_wa_history ADD COLUMN created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP");
+            } catch (\Throwable $e) {}
+        }
 
         // Query nomor yang memenuhi syarat follow-up
         $sql = "

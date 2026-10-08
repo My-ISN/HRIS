@@ -196,6 +196,12 @@ class SystemController extends BaseMobileController
         }
 
         $db = \Config\Database::connect();
+        
+        $sessionExists = $db->table('ci_app_sessions')->where('session_id', $session_id)->countAllResults() > 0;
+        if (!$sessionExists) {
+            return $this->respond(['status' => false, 'message' => 'Session not found'], 404);
+        }
+
         $now = date('Y-m-d H:i:s');
 
         $update_data = [
