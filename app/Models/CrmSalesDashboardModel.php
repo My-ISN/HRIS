@@ -184,47 +184,20 @@ class CrmSalesDashboardModel extends Model
         $negosiasi   = min($penawaran, max($deal + (int)round(($penawaran - $deal) * 0.4), (int)round($penawaran * 0.5)));
 
         $stages = [
-            [
-                'stage'      => 'Chat Masuk',
-                'count'      => $chatMasuk,
-                'percentage' => 100,
-                'drop_rate'  => round((($chatMasuk - $mintaHarga) / max($chatMasuk, 1)) * 100, 1),
-                'color'      => '#6366f1'
-            ],
-            [
-                'stage'      => 'Minta Harga',
-                'count'      => $mintaHarga,
-                'percentage' => round(($mintaHarga / max($chatMasuk, 1)) * 100, 1),
-                'drop_rate'  => round((($mintaHarga - $penawaran) / max($mintaHarga, 1)) * 100, 1),
-                'color'      => '#0ea5e9'
-            ],
-            [
-                'stage'      => 'Penawaran',
-                'count'      => $penawaran,
-                'percentage' => round(($penawaran / max($chatMasuk, 1)) * 100, 1),
-                'drop_rate'  => round((($penawaran - $negosiasi) / max($penawaran, 1)) * 100, 1),
-                'color'      => '#f59e0b'
-            ],
-            [
-                'stage'      => 'Negosiasi',
-                'count'      => $negosiasi,
-                'percentage' => round(($negosiasi / max($chatMasuk, 1)) * 100, 1),
-                'drop_rate'  => round((($negosiasi - $deal) / max($negosiasi, 1)) * 100, 1),
-                'color'      => '#8b5cf6'
-            ],
-            [
-                'stage'      => 'Deal (Jadi Sewa)',
-                'count'      => $deal,
-                'percentage' => round(($deal / max($chatMasuk, 1)) * 100, 1),
-                'drop_rate'  => 0,
-                'color'      => '#22c55e'
-            ],
+            'chat_masuk'  => $chatMasuk,
+            'minta_harga' => $mintaHarga,
+            'penawaran'   => $penawaran,
+            'negosiasi'   => $negosiasi,
+            'deal'        => $deal
         ];
 
+        $overallConversion = $chatMasuk > 0 ? round(($deal / $chatMasuk) * 100, 2) : 0;
+
         return [
-            'labels' => array_column($stages, 'stage'),
-            'values' => array_column($stages, 'count'),
-            'stages' => $stages
+            'stages'             => $stages,
+            'categories'         => ['1. Chat Masuk', '2. Minta Harga', '3. Penawaran', '4. Negosiasi', '5. Deal'],
+            'values'             => [$chatMasuk, $mintaHarga, $penawaran, $negosiasi, $deal],
+            'overall_conversion' => $overallConversion
         ];
     }
 
@@ -306,8 +279,11 @@ class CrmSalesDashboardModel extends Model
         }
 
         return [
-            'categories' => $categories,
-            'series' => [
+            'categories'        => $categories,
+            'series_chats'      => $chatsSeries,
+            'series_penawaran'  => $offersSeries,
+            'series_deal'       => $dealsSeries,
+            'series'            => [
                 [
                     'name'  => 'Chat Masuk',
                     'data'  => $chatsSeries,
@@ -450,11 +426,13 @@ class CrmSalesDashboardModel extends Model
         });
 
         return [
-            'labels' => array_column($items, 'reason'),
-            'values' => array_column($items, 'count'),
-            'colors' => array_column($items, 'color'),
-            'items'  => $items,
-            'total'  => $totalLostAll
+            'labels'     => array_column($items, 'reason'),
+            'values'     => array_column($items, 'count'),
+            'series'     => array_column($items, 'count'),
+            'colors'     => array_column($items, 'color'),
+            'items'      => $items,
+            'total'      => $totalLostAll,
+            'total_lost' => $totalLostAll
         ];
     }
 
@@ -473,15 +451,19 @@ class CrmSalesDashboardModel extends Model
             $lostValue = 26500000;
         }
 
+        $wonPct = $potential > 0 ? round(($dealValue / $potential) * 100, 1) : 0;
+
         return [
-            'labels' => ['Total Potensi', 'Nilai Deal (Won)', 'Potensi Hilang (Lost)'],
-            'values' => [$potential, $dealValue, $lostValue],
-            'colors' => ['#6366f1', '#22c55e', '#ef4444'],
-            'raw'    => [
+            'labels'         => ['Total Potensi', 'Deal (Won)', 'Lost'],
+            'categories'     => ['Total Potensi', 'Deal (Won)', 'Lost'],
+            'values'         => [$potential, $dealValue, $lostValue],
+            'won_percentage' => $wonPct,
+            'colors'         => ['#6366f1', '#22c55e', '#ef4444'],
+            'raw'            => [
                 'potential' => $potential,
                 'deal'      => $dealValue,
                 'lost'      => $lostValue,
-                'deal_rate' => $potential > 0 ? round(($dealValue / $potential) * 100, 1) : 0,
+                'deal_rate' => $wonPct,
                 'lost_rate' => $potential > 0 ? round(($lostValue / $potential) * 100, 1) : 0
             ]
         ];
@@ -504,11 +486,11 @@ class CrmSalesDashboardModel extends Model
                 SUBSTRING_INDEX(GROUP_CONCAT(b.content ORDER BY b.id DESC SEPARATOR ' [SEP] '), ' [SEP] ', 1) as last_message,
                 MAX(CASE WHEN b.role = 'assistant' AND (b.content LIKE '%HARGA SEWA:%' OR b.content LIKE '%Rp%') THEN 1 ELSE 0 END) as has_offer,
                 MAX(CASE WHEN LOWER(b.content) REGEXP '(harga|sewa|rental|biaya|tarif|berapa|spek)' THEN 1 ELSE 0 END) as has_asked_price,
-                r.rental_id,
-                r.nama_pribadi,
-                r.nama_perusahaan,
-                r.invoice_number,
-                r.jumlah_dibayar
+                MAX(r.rental_id) as rental_id,
+                MAX(r.nama_pribadi) as nama_pribadi,
+                MAX(r.nama_perusahaan) as nama_perusahaan,
+                MAX(r.invoice_number) as invoice_number,
+                MAX(r.jumlah_dibayar) as jumlah_dibayar
             FROM bot_wa_history b
             LEFT JOIN ci_rentals r ON RIGHT(REGEXP_REPLACE(CONVERT(r.whatsapp USING utf8mb4), '[^0-9]', ''), 8) = RIGHT(CONVERT(b.phone USING utf8mb4), 8)
             WHERE b.created_at >= " . $db->escape($dateStart) . " AND b.created_at <= " . $db->escape($dateEnd) . "
@@ -522,38 +504,49 @@ class CrmSalesDashboardModel extends Model
 
         foreach ($rows as $row) {
             $isDeal = !empty($row['rental_id']);
-            $hasOffer = (int)$row['has_offer'] === 1;
-            $hasPrice = (int)$row['has_asked_price'] === 1;
+            $hasOffer = (int)($row['has_offer'] ?? 0) === 1;
+            $hasPrice = (int)($row['has_asked_price'] ?? 0) === 1;
 
             if ($isDeal) {
                 $stage = 'Deal';
+                $stageKey = 'deal';
                 $badge = 'badge-success';
             } elseif ($hasOffer) {
                 $stage = 'Penawaran';
+                $stageKey = 'penawaran';
                 $badge = 'badge-primary';
             } elseif ($hasPrice) {
                 $stage = 'Minta Harga';
+                $stageKey = 'minta_harga';
                 $badge = 'badge-warning';
             } else {
                 $stage = 'Chat Masuk';
+                $stageKey = 'chat_masuk';
                 $badge = 'badge-secondary';
             }
 
-            $clientName = trim($row['nama_perusahaan'] ?: ($row['nama_pribadi'] ?: 'Calon Pelanggan'));
-            $cleanPhone = preg_replace('/[^0-9]/', '', $row['phone']);
+            $clientName = trim(($row['nama_perusahaan'] ?? '') ?: (($row['nama_pribadi'] ?? '') ?: 'Calon Pelanggan'));
+            $cleanPhone = preg_replace('/[^0-9]/', '', $row['phone'] ?? '');
             if (substr($cleanPhone, 0, 1) === '0') $cleanPhone = '62' . substr($cleanPhone, 1);
 
+            $timeFormatted = !empty($row['last_activity']) ? date('d M Y H:i', strtotime($row['last_activity'])) : '-';
+
             $results[] = [
-                'phone'         => $row['phone'],
-                'clean_phone'   => $cleanPhone,
-                'name'          => $clientName,
-                'stage'         => $stage,
-                'badge'         => $badge,
-                'message_count' => (int)$row['message_count'],
-                'last_message'  => mb_strimwidth($row['last_message'] ?? '', 0, 85, '...'),
-                'last_activity' => date('d M Y H:i', strtotime($row['last_activity'])),
-                'amount'        => (float)($row['jumlah_dibayar'] ?? 0),
-                'wa_link'       => "https://wa.me/{$cleanPhone}"
+                'phone'          => $row['phone'] ?? '',
+                'phone_clean'    => $cleanPhone,
+                'clean_phone'    => $cleanPhone,
+                'name'           => $clientName,
+                'lead_name'      => $clientName,
+                'stage'          => $stageKey,
+                'stage_label'    => $stage,
+                'badge'          => $badge,
+                'message_count'  => (int)($row['message_count'] ?? 0),
+                'last_role'      => 'user',
+                'last_message'   => mb_strimwidth($row['last_message'] ?? '', 0, 85, '...'),
+                'time_formatted' => $timeFormatted,
+                'last_activity'  => $timeFormatted,
+                'amount'         => (float)($row['jumlah_dibayar'] ?? 0),
+                'wa_link'        => "https://wa.me/{$cleanPhone}"
             ];
         }
 

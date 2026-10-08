@@ -617,33 +617,34 @@ $usession = $session->get('sup_username');
                         <?php foreach ($initial_recent_chats as $chat): ?>
                             <tr>
                                 <td>
-                                    <div class="font-weight-bold"><?= esc($chat['phone_clean'] ?: $chat['phone']); ?></div>
-                                    <small class="text-muted"><?= esc($chat['lead_name'] ?: 'Calon Pelanggan'); ?></small>
+                                    <div class="font-weight-bold"><?= esc($chat['phone_clean'] ?? $chat['clean_phone'] ?? $chat['phone'] ?? '-'); ?></div>
+                                    <small class="text-muted"><?= esc($chat['lead_name'] ?? $chat['name'] ?? 'Calon Pelanggan'); ?></small>
                                 </td>
                                 <td>
                                     <?php
+                                    $stg = strtolower($chat['stage'] ?? 'chat_masuk');
                                     $stageBadgeClass = 'stage-chat';
-                                    if ($chat['stage'] == 'deal') $stageBadgeClass = 'stage-deal';
-                                    elseif ($chat['stage'] == 'penawaran') $stageBadgeClass = 'stage-offer';
-                                    elseif ($chat['stage'] == 'negosiasi') $stageBadgeClass = 'stage-negotiation';
-                                    elseif ($chat['stage'] == 'minta_harga') $stageBadgeClass = 'stage-price';
-                                    elseif ($chat['stage'] == 'lost') $stageBadgeClass = 'stage-lost';
+                                    if ($stg == 'deal') $stageBadgeClass = 'stage-deal';
+                                    elseif ($stg == 'penawaran') $stageBadgeClass = 'stage-offer';
+                                    elseif ($stg == 'negosiasi') $stageBadgeClass = 'stage-negotiation';
+                                    elseif ($stg == 'minta_harga') $stageBadgeClass = 'stage-price';
+                                    elseif ($stg == 'lost') $stageBadgeClass = 'stage-lost';
                                     ?>
                                     <span class="funnel-stage-badge <?= $stageBadgeClass; ?>">
-                                        <?= esc($chat['stage_label']); ?>
+                                        <?= esc($chat['stage_label'] ?? $chat['stage'] ?? 'Chat Masuk'); ?>
                                     </span>
                                 </td>
                                 <td>
-                                    <div class="text-truncate" style="max-width: 450px;" title="<?= esc($chat['last_message']); ?>">
-                                        <small class="text-secondary"><?= $chat['last_role'] == 'assistant' ? '<b>Bot:</b> ' : '<b>User:</b> '; ?></small>
-                                        <?= esc($chat['last_message']); ?>
+                                    <div class="text-truncate" style="max-width: 450px;" title="<?= esc($chat['last_message'] ?? ''); ?>">
+                                        <small class="text-secondary"><?= ($chat['last_role'] ?? '') == 'assistant' ? '<b>Bot:</b> ' : '<b>User:</b> '; ?></small>
+                                        <?= esc($chat['last_message'] ?? '-'); ?>
                                     </div>
                                 </td>
                                 <td>
-                                    <small class="text-muted"><?= esc($chat['time_formatted']); ?></small>
+                                    <small class="text-muted"><?= esc($chat['time_formatted'] ?? $chat['last_activity'] ?? '-'); ?></small>
                                 </td>
                                 <td class="text-center">
-                                    <a href="<?= esc($chat['wa_link']); ?>" target="_blank" class="btn btn-xs btn-outline-success" title="Buka Chat WhatsApp">
+                                    <a href="<?= esc($chat['wa_link'] ?? '#'); ?>" target="_blank" class="btn btn-xs btn-outline-success" title="Buka Chat WhatsApp">
                                         <i data-feather="message-circle" style="width:13px; height:13px;"></i> Chat WA
                                     </a>
                                 </td>
