@@ -13,6 +13,11 @@ use App\Models\NotificationsModel;
 use CodeIgniter\HTTP\Exceptions\HTTPException;
 use CodeIgniter\Pager\Pager;
 
+/**
+ * Class Todo
+ * 
+ * @property \CodeIgniter\HTTP\IncomingRequest $request
+ */
 class Todo extends BaseController
 {
     public function index()
@@ -627,6 +632,9 @@ class Todo extends BaseController
     }
 
     // FIXED UPDATE ITEM FUNCTION: HANDLES AJAX & REDIRECTS
+    /**
+     * @param int|string $item_id
+     */
     public function update_item($item_id)
     {
         $session  = \Config\Services::session();
