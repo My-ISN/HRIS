@@ -564,6 +564,13 @@ class RentalPublic extends BaseController
             $db->table('ci_rentals')->insert($insertData);
             $rentalId = $db->insertID();
 
+            // 1b. Auto-sync ke CRM Customers (#5811)
+            try {
+                (new \App\Models\CrmCustomersModel())->syncFromRental($rentalId);
+            } catch (\Throwable $crmErr) {
+                log_message('error', '[RentalPublic] Gagal sync ke CRM Customer: ' . $crmErr->getMessage());
+            }
+
             // 2. Insert ci_rental_items (diperlukan untuk tampilan ERP Rent Plan & Detail)
             try {
                 $RentalItemModel = new \App\Models\RentalItemModel();

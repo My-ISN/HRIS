@@ -151,6 +151,7 @@ $routes->post('erp/crm-customers/delete-customer',     'CrmCustomers::delete_cus
 $routes->get('erp/crm-customers/read-customer',        'CrmCustomers::read_customer',     ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
 $routes->post('erp/crm-customers/add-followup',        'CrmCustomers::add_followup',     ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
 $routes->get('erp/crm-customers/import-lead/(:num)',   'CrmCustomers::import_from_lead/$1', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->match(['get', 'post'], 'erp/crm-customers/sync-rentals', 'CrmCustomers::sync_rentals', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
 
 // ── CRM REFERRALS ─────────────────────────────────────────────────────────
 $routes->get('erp/referrals',                         'Referrals::index',              ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
@@ -1591,6 +1592,7 @@ $routes->get('erp/crm-customers/read-customer', 'Erp\CrmCustomers::read_customer
 $routes->post('erp/crm-customers/add-followup', 'Erp\CrmCustomers::add_followup', ['filter' => 'checklogin']);
 $routes->get('erp/crm-customers/import-lead/(:any)', 'Erp\CrmCustomers::import_lead/$1', ['filter' => 'checklogin']);
 $routes->get('erp/crm-customers/send-wa/(:num)', 'Erp\CrmCustomers::send_wa/$1', ['filter' => 'checklogin']);
+$routes->match(['get', 'post'], 'erp/crm-customers/sync-rentals', 'Erp\CrmCustomers::sync_rentals', ['filter' => 'checklogin']);
 
 // ── CORE HR LEAVE / CUTI ROUTES ──
 $routes->get('erp/leave-list', 'Erp\Leave::index', ['filter' => 'checklogin']);

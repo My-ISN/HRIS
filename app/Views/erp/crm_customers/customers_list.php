@@ -306,6 +306,14 @@ $usession = $session->get('sup_username');
 <div class="card" style="border-radius: 8px; box-shadow: 0 2px 4px rgba(0,0,0,.04); border: none;">
   <div class="card-header bg-white py-3 d-flex justify-content-between align-items-center" style="border-bottom: 1px solid rgba(0,0,0,.06);">
     <h5 class="m-0 font-weight-bold" style="color: #2e3a59;"><i class="feather icon-user-check mr-2 text-primary"></i>Database Customer (Follow-up Rutin)</h5>
+    <div class="d-flex align-items-center" style="gap:8px;">
+      <button type="button" class="btn btn-sm btn-outline-primary" id="btn_sync_rentals" title="Sinkronkan data sewa perusahaan dari sistem sewa / clients-list">
+        <i class="feather icon-refresh-cw mr-1"></i> Sinkron Sewa Klien
+      </button>
+      <a data-toggle="collapse" href="#add_form" aria-expanded="false" class="collapsed btn btn-sm btn-primary">
+        <i class="feather icon-plus mr-1"></i> Tambah Customer
+      </a>
+    </div>
   </div>
   <div class="card-body">
     <div class="box-datatable table-responsive">
@@ -542,6 +550,34 @@ $(document).ready(function() {
                 }
             }, 300);
         }
+    });
+
+    // Tombol Sinkron Data Sewa Klien (#5811)
+    $('#btn_sync_rentals').on('click', function(e) {
+        e.preventDefault();
+        var $btn = $(this);
+        $btn.prop('disabled', true).html('<i class="feather icon-loader mr-1"></i> Menyinkronkan...');
+        
+        $.ajax({
+            url: main_url + 'crm-customers/sync-rentals',
+            type: 'POST',
+            dataType: 'json',
+            success: function(response) {
+                $btn.prop('disabled', false).html('<i class="feather icon-refresh-cw mr-1"></i> Sinkron Sewa Klien');
+                if (response.result) {
+                    toastr.success(response.result);
+                    if (typeof window.xin_table !== 'undefined' && window.xin_table.api) {
+                        window.xin_table.api().ajax.reload(null, false);
+                    }
+                } else if (response.error) {
+                    toastr.error(response.error);
+                }
+            },
+            error: function() {
+                $btn.prop('disabled', false).html('<i class="feather icon-refresh-cw mr-1"></i> Sinkron Sewa Klien');
+                toastr.error('Terjadi kesalahan saat menyinkronkan data.');
+            }
+        });
     });
 });
 </script>

@@ -904,6 +904,13 @@
             'harga_harian' => $hargaPerHari,
         ]);
 
+        // 8. Auto-sync ke CRM Customers (#5811)
+        try {
+            (new \App\Models\CrmCustomersModel())->syncFromRental($id);
+        } catch (\Throwable $crmErr) {
+            log_message('error', '[RentalController] Gagal sync ke CRM Customer: ' . $crmErr->getMessage());
+        }
+
         return redirect()->to('erp/rentals/detail/' . $id)->with('success', 'Data & Harga Rental berhasil diperbarui.');
     }
 
@@ -2879,6 +2886,13 @@
                 return redirect()->back()->withInput()->with('error', 'Gagal menyimpan data rental.');
             }
             $rentalId = $rentalModel->getInsertID();
+
+            // 5b. Auto-sync ke CRM Customers (#5811)
+            try {
+                (new \App\Models\CrmCustomersModel())->syncFromRental($rentalId);
+            } catch (\Throwable $crmErr) {
+                log_message('error', '[RentalController] Gagal sync ke CRM Customer: ' . $crmErr->getMessage());
+            }
 
             // 6. SAVE RENTAL ITEMS
             $totalRentalPrice = 0;

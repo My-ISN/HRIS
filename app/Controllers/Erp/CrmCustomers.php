@@ -65,6 +65,11 @@ class CrmCustomers extends BaseController {
         $today = date('Y-m-d');
         $current_month = date('Y-m');
 
+        // Auto-sync initial company rentals if CRM customers is empty (#5811)
+        if ($CrmCustomersModel->where('company_id', $ctx['company_id'])->countAllResults() === 0) {
+            $CrmCustomersModel->syncAllCompanyRentals($ctx['company_id']);
+        }
+
         // Dashboard statistics
         $data['total_customers'] = $CrmCustomersModel->where('company_id', $ctx['company_id'])->countAllResults();
         
@@ -583,5 +588,25 @@ class CrmCustomers extends BaseController {
 
         $url = "https://wa.me/" . $phone . "?text=" . urlencode($message);
         return redirect()->to($url);
+    }
+
+    public function sync_rentals()
+    {
+        $ctx = $this->get_company_context();
+        if (!$ctx) {
+            return $this->response->setJSON(['error' => 'Unauthorized']);
+        }
+        if ($ctx['user_type'] == 'staff' && !in_array('crm_customers2', staff_role_resource()) && !in_array('crm_customers1', staff_role_resource())) {
+            return $this->response->setJSON(['error' => 'Akses ditolak.']);
+        }
+
+        $CrmCustomersModel = new CrmCustomersModel();
+        $count = $CrmCustomersModel->syncAllCompanyRentals($ctx['company_id']);
+
+        return $this->response->setJSON([
+            'result' => "Berhasil menyinkronkan data sewa klien perusahaan ke CRM Customer!",
+            'synced' => $count,
+            'csrf_hash' => csrf_hash()
+        ]);
     }
 }
