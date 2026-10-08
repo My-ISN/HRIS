@@ -9,8 +9,22 @@ $session = \Config\Services::session();
 $usession = $session->get('sup_username');
 $user_info = $UsersModel->where('user_id', $usession['sup_user_id'])->first();
 
+/**
+ * @var array<int, array{date: string, filename: string, exists: bool, size: int}> $logs
+ * @var string $selected_date
+ * @var string $log_content
+ */
+$logs = $logs ?? [];
+$selected_date = $selected_date ?? date('Y-m-d');
+$log_content = $log_content ?? '';
+
 // Helper untuk format ukuran file
 if (!function_exists('format_bytes')) {
+    /**
+     * @param int|float $bytes
+     * @param int $precision
+     * @return string
+     */
     function format_bytes($bytes, $precision = 2) {
         $units = array('B', 'KB', 'MB', 'GB');
         $bytes = max($bytes, 0);
