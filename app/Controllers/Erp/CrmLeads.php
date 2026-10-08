@@ -483,16 +483,19 @@ class CrmLeads extends BaseController {
             return $this->response->setJSON(['data' => []]);
         }
 
+        $this->ensure_crm_leads_source_columns();
+
         $CrmLeadsModel = new CrmLeadsModel();
-        
+
         // Grab filters from request
         $category_id = $this->request->getGet('category_id');
         $status = $this->request->getGet('status');
         $city = $this->request->getGet('city');
 
         $builder = $CrmLeadsModel->builder();
-        $builder->select('ci_crm_leads.*, ci_crm_categories.name as category_name');
+        $builder->select('ci_crm_leads.*, ci_crm_categories.name as category_name, CONCAT(wa_user.first_name, " ", wa_user.last_name) as wa_clicked_by_name');
         $builder->join('ci_crm_categories', 'ci_crm_categories.category_id = ci_crm_leads.category_id', 'left');
+        $builder->join('ci_erp_users wa_user', 'wa_user.user_id = ci_crm_leads.wa_clicked_by', 'left');
         $builder->where('ci_crm_leads.company_id', $ctx['company_id']);
 
         if (!empty($category_id)) {
@@ -549,6 +552,12 @@ class CrmLeads extends BaseController {
             $waBtn = '';
             if (!empty($r['contact_number'])) {
                 $waBtn = '<a href="'.site_url('erp/crm-leads/send-wa/'.$r['lead_id']).'" target="_blank" class="badge badge-light-success ml-1" style="font-size: 80%; padding: 4px 6px; vertical-align: middle;"><i class="fab fa-whatsapp"></i> Chat</a>';
+
+                // Show who last clicked the Chat WA button for this lead
+                if (!empty($r['wa_clicked_by']) && !empty($r['wa_clicked_by_name']) && trim($r['wa_clicked_by_name']) !== '') {
+                    $clickedAt = !empty($r['wa_clicked_at']) ? date('d M H:i', strtotime($r['wa_clicked_at'])) : '';
+                    $waBtn .= '<br><small class="text-muted" style="font-size: 70%;" title="Diklik pada '.esc($clickedAt).'"><i class="feather icon-check-circle text-success"></i> '.esc(trim($r['wa_clicked_by_name'])).'</small>';
+                }
             }
 
             // Email action button (only when an email exists) - opens preview modal via JS
@@ -1180,11 +1189,14 @@ class CrmLeads extends BaseController {
             'created_by' => $ctx['user_id']
         ]);
 
-        // Update lead status
+        // Update lead status + record which staff clicked the Chat WA button
+        $this->ensure_crm_leads_source_columns();
         $CrmLeadsModel->update($lead['lead_id'], [
             'status' => 'Sudah WhatsApp',
             'last_followup' => date('Y-m-d H:i:s'),
-            'whatsapp_status' => 'Sent'
+            'whatsapp_status' => 'Sent',
+            'wa_clicked_by' => $ctx['user_id'],
+            'wa_clicked_at' => date('Y-m-d H:i:s')
         ]);
 
         // Redirect to wa.me
@@ -3480,6 +3492,12 @@ class CrmLeads extends BaseController {
         }
         if (!in_array('source_place_id', $existingFields)) {
             $db->query("ALTER TABLE `ci_crm_leads` ADD COLUMN `source_place_id` varchar(255) DEFAULT NULL AFTER `lead_source`");
+        }
+        if (!in_array('wa_clicked_by', $existingFields)) {
+            $db->query("ALTER TABLE `ci_crm_leads` ADD COLUMN `wa_clicked_by` int(11) DEFAULT NULL AFTER `whatsapp_status`");
+        }
+        if (!in_array('wa_clicked_at', $existingFields)) {
+            $db->query("ALTER TABLE `ci_crm_leads` ADD COLUMN `wa_clicked_at` datetime DEFAULT NULL AFTER `wa_clicked_by`");
         }
     }
 
