@@ -365,7 +365,7 @@ $usession = $session->get('sup_username');
             <th>Kategori</th>
             <th>Nomor HP / Status</th>
             <th>Lead Score</th>
-            <th>Next Follow Up</th>
+            <th>Next</th>
             <th style="width:120px;">Aksi</th>
           </tr>
         </thead>
