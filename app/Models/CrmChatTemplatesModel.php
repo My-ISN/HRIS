@@ -9,6 +9,7 @@ class CrmChatTemplatesModel extends Model {
     protected $allowedFields    = [
         'template_id',
         'company_id',
+        'staff_user_id',
         'template_name',
         'template_content',
         'is_default',

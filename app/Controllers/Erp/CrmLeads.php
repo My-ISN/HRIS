@@ -1122,14 +1122,35 @@ class CrmLeads extends BaseController {
         if (empty($message)) {
             $this->ensure_chat_templates_table();
             $db = \Config\Database::connect();
+
+            // Priority: this staff's own default -> any template assigned to this staff ->
+            // company-wide default -> any company-wide template -> hardcoded fallback below.
             $tmpl = $db->table('ci_crm_chat_templates')
                 ->where('company_id', $ctx['company_id'])
+                ->where('staff_user_id', $ctx['user_id'])
                 ->where('is_default', 1)
                 ->get()->getRowArray();
 
             if (!$tmpl) {
                 $tmpl = $db->table('ci_crm_chat_templates')
                     ->where('company_id', $ctx['company_id'])
+                    ->where('staff_user_id', $ctx['user_id'])
+                    ->orderBy('template_id', 'DESC')
+                    ->get()->getRowArray();
+            }
+
+            if (!$tmpl) {
+                $tmpl = $db->table('ci_crm_chat_templates')
+                    ->where('company_id', $ctx['company_id'])
+                    ->where('staff_user_id', null)
+                    ->where('is_default', 1)
+                    ->get()->getRowArray();
+            }
+
+            if (!$tmpl) {
+                $tmpl = $db->table('ci_crm_chat_templates')
+                    ->where('company_id', $ctx['company_id'])
+                    ->where('staff_user_id', null)
                     ->get()->getRowArray();
             }
 
@@ -2272,6 +2293,7 @@ class CrmLeads extends BaseController {
         $sql = "CREATE TABLE IF NOT EXISTS `ci_crm_chat_templates` (
           `template_id` int(11) NOT NULL AUTO_INCREMENT,
           `company_id` int(11) NOT NULL DEFAULT 0,
+          `staff_user_id` int(11) DEFAULT NULL,
           `template_name` varchar(255) NOT NULL,
           `template_content` text NOT NULL,
           `is_default` tinyint(1) NOT NULL DEFAULT 0,
@@ -2282,6 +2304,12 @@ class CrmLeads extends BaseController {
         ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;";
         $db->query($sql);
 
+        // Migrate older installs that pre-date per-staff template assignment
+        $existingFields = $db->getFieldNames('ci_crm_chat_templates');
+        if (!in_array('staff_user_id', $existingFields)) {
+            $db->query("ALTER TABLE `ci_crm_chat_templates` ADD COLUMN `staff_user_id` int(11) DEFAULT NULL AFTER `company_id`");
+        }
+
         $ctx = $this->get_company_context();
         if ($ctx) {
             $count = $db->table('ci_crm_chat_templates')
@@ -2290,9 +2318,10 @@ class CrmLeads extends BaseController {
 
             if ($count == 0) {
                 $defaultContent = "Halo Kak {nama_client} dari {nama_perusahaan},\n\nPerkenalkan saya dari Tim Istana Komputer. Kami ingin menanyakan perihal kebutuhan IT, rental laptop, atau program pengadaan yang bisa kami bantu kerja samakan. Terima kasih.";
-                
+
                 $db->table('ci_crm_chat_templates')->insert([
                     'company_id'       => $ctx['company_id'],
+                    'staff_user_id'    => null,
                     'template_name'    => 'Template Perkenalan & Penawaran Rental',
                     'template_content' => $defaultContent,
                     'is_default'       => 1,
@@ -2321,12 +2350,24 @@ class CrmLeads extends BaseController {
         $data['path_url'] = 'chat_templates';
         $data['breadcrumbs'] = 'Template Chat WA';
 
-        $CrmChatTemplatesModel = new \App\Models\CrmChatTemplatesModel();
-        $data['templates'] = $CrmChatTemplatesModel
-            ->where('company_id', $ctx['company_id'])
-            ->orderBy('is_default', 'DESC')
-            ->orderBy('template_id', 'DESC')
-            ->findAll();
+        $db = \Config\Database::connect();
+        $data['templates'] = $db->table('ci_crm_chat_templates ct')
+            ->select('ct.*, CONCAT(u.first_name, " ", u.last_name) as staff_name')
+            ->join('ci_erp_users u', 'u.user_id = ct.staff_user_id', 'left')
+            ->where('ct.company_id', $ctx['company_id'])
+            ->orderBy('ct.is_default', 'DESC')
+            ->orderBy('ct.template_id', 'DESC')
+            ->get()->getResultArray();
+
+        // Staff list for the "assign to staff" dropdown
+        $data['staff_members'] = $db->table('ci_erp_users')
+            ->select('ci_erp_users.user_id, ci_erp_users.first_name, ci_erp_users.last_name')
+            ->join('ci_erp_users_details', 'ci_erp_users_details.user_id = ci_erp_users.user_id', 'inner')
+            ->where('ci_erp_users.company_id', $ctx['company_id'])
+            ->where('ci_erp_users.user_type', 'staff')
+            ->where('ci_erp_users.is_active', 1)
+            ->orderBy('ci_erp_users.first_name', 'ASC')
+            ->get()->getResultArray();
 
         $data['subview'] = view('erp/crm_leads/chat_templates_list', $data);
         return view('erp/layout/layout_main', $data);
@@ -2389,6 +2430,8 @@ class CrmLeads extends BaseController {
         $name = trim($this->request->getPost('template_name') ?? '');
         $content = trim($this->request->getPost('template_content') ?? '');
         $isDefault = intval($this->request->getPost('is_default') ?? 0);
+        $staffUserId = $this->request->getPost('staff_user_id');
+        $staffUserId = !empty($staffUserId) ? intval($staffUserId) : null;
 
         if (empty($name) || empty($content)) {
             return $this->response->setJSON(['error' => 'Nama template dan isi pesan wajib diisi.']);
@@ -2398,11 +2441,19 @@ class CrmLeads extends BaseController {
         $CrmChatTemplatesModel = new \App\Models\CrmChatTemplatesModel();
 
         if ($isDefault == 1) {
-            $CrmChatTemplatesModel->where('company_id', $ctx['company_id'])->set(['is_default' => 0])->update();
+            // Only unset the default within the same scope: this staff, or the company-wide (no-staff) group
+            $resetBuilder = $CrmChatTemplatesModel->where('company_id', $ctx['company_id']);
+            if ($staffUserId) {
+                $resetBuilder->where('staff_user_id', $staffUserId);
+            } else {
+                $resetBuilder->where('staff_user_id', null);
+            }
+            $resetBuilder->set(['is_default' => 0])->update();
         }
 
         $CrmChatTemplatesModel->insert([
             'company_id'       => $ctx['company_id'],
+            'staff_user_id'    => $staffUserId,
             'template_name'    => $name,
             'template_content' => $content,
             'is_default'       => $isDefault,
@@ -2427,6 +2478,8 @@ class CrmLeads extends BaseController {
         $name = trim($this->request->getPost('template_name') ?? '');
         $content = trim($this->request->getPost('template_content') ?? '');
         $isDefault = intval($this->request->getPost('is_default') ?? 0);
+        $staffUserId = $this->request->getPost('staff_user_id');
+        $staffUserId = !empty($staffUserId) ? intval($staffUserId) : null;
 
         if (empty($id) || empty($name) || empty($content)) {
             return $this->response->setJSON(['error' => 'Data tidak lengkap.']);
@@ -2439,10 +2492,17 @@ class CrmLeads extends BaseController {
         }
 
         if ($isDefault == 1) {
-            $CrmChatTemplatesModel->where('company_id', $ctx['company_id'])->set(['is_default' => 0])->update();
+            $resetBuilder = $CrmChatTemplatesModel->where('company_id', $ctx['company_id']);
+            if ($staffUserId) {
+                $resetBuilder->where('staff_user_id', $staffUserId);
+            } else {
+                $resetBuilder->where('staff_user_id', null);
+            }
+            $resetBuilder->set(['is_default' => 0])->update();
         }
 
         $CrmChatTemplatesModel->update($id, [
+            'staff_user_id'    => $staffUserId,
             'template_name'    => $name,
             'template_content' => $content,
             'is_default'       => $isDefault,
@@ -2496,7 +2556,13 @@ class CrmLeads extends BaseController {
             return $this->response->setJSON(['error' => 'Template tidak ditemukan.']);
         }
 
-        $CrmChatTemplatesModel->where('company_id', $ctx['company_id'])->set(['is_default' => 0])->update();
+        $resetBuilder = $CrmChatTemplatesModel->where('company_id', $ctx['company_id']);
+        if (!empty($tmpl['staff_user_id'])) {
+            $resetBuilder->where('staff_user_id', $tmpl['staff_user_id']);
+        } else {
+            $resetBuilder->where('staff_user_id', null);
+        }
+        $resetBuilder->set(['is_default' => 0])->update();
         $CrmChatTemplatesModel->update($id, ['is_default' => 1, 'updated_at' => date('Y-m-d H:i:s')]);
 
         return $this->response->setJSON(['success' => true, 'message' => 'Template \'' . $tmpl['template_name'] . '\' berhasil dijadikan default!']);
@@ -2740,8 +2806,11 @@ class CrmLeads extends BaseController {
           `subject` varchar(255) NOT NULL,
           `template_content` text NOT NULL,
           `is_default` tinyint(1) NOT NULL DEFAULT 0,
+          `attachment_type` varchar(20) NOT NULL DEFAULT 'none',
           `attachment_path` varchar(500) DEFAULT NULL,
           `attachment_name` varchar(255) DEFAULT NULL,
+          `pdf_title` varchar(255) DEFAULT NULL,
+          `pdf_content` text DEFAULT NULL,
           `created_at` datetime DEFAULT NULL,
           `updated_at` datetime DEFAULT NULL,
           PRIMARY KEY (`template_id`),
@@ -2749,13 +2818,24 @@ class CrmLeads extends BaseController {
         ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;";
         $db->query($sql);
 
-        // Migrate older installs of this table that pre-date the attachment feature
+        // Migrate older installs of this table that pre-date the attachment feature(s)
         $existingFields = $db->getFieldNames('ci_crm_email_templates');
         if (!in_array('attachment_path', $existingFields)) {
             $db->query("ALTER TABLE `ci_crm_email_templates` ADD COLUMN `attachment_path` varchar(500) DEFAULT NULL AFTER `is_default`");
         }
         if (!in_array('attachment_name', $existingFields)) {
             $db->query("ALTER TABLE `ci_crm_email_templates` ADD COLUMN `attachment_name` varchar(255) DEFAULT NULL AFTER `attachment_path`");
+        }
+        if (!in_array('attachment_type', $existingFields)) {
+            $db->query("ALTER TABLE `ci_crm_email_templates` ADD COLUMN `attachment_type` varchar(20) NOT NULL DEFAULT 'none' AFTER `is_default`");
+            // Backfill: any row that already has a static file becomes type 'file'
+            $db->query("UPDATE `ci_crm_email_templates` SET `attachment_type` = 'file' WHERE `attachment_path` IS NOT NULL AND `attachment_path` != ''");
+        }
+        if (!in_array('pdf_title', $existingFields)) {
+            $db->query("ALTER TABLE `ci_crm_email_templates` ADD COLUMN `pdf_title` varchar(255) DEFAULT NULL AFTER `attachment_name`");
+        }
+        if (!in_array('pdf_content', $existingFields)) {
+            $db->query("ALTER TABLE `ci_crm_email_templates` ADD COLUMN `pdf_content` text DEFAULT NULL AFTER `pdf_title`");
         }
 
         $ctx = $this->get_company_context();
@@ -2879,6 +2959,75 @@ class CrmLeads extends BaseController {
         ];
     }
 
+    /**
+     * Generates a one-off PDF from a template's pdf_title/pdf_content, with placeholders
+     * filled in from the given lead's data (mirrors send_wa()'s/render_email_draft()'s
+     * str_replace pattern). Uses mPDF, same library already used by Offers.php.
+     * Returns ['path' => <temp file path>, 'name' => <suggested filename>] or null on failure.
+     * The caller is responsible for deleting the temp file after it's done with it.
+     */
+    private function generate_dynamic_pdf_attachment($lead, $tmpl)
+    {
+        if (empty($tmpl['pdf_content'])) {
+            return null;
+        }
+
+        $compName = !empty($lead['company_name']) ? $lead['company_name'] : ($lead['client_name'] . ' Company');
+        $placeholders = ['{nama_client}', '{nama_perusahaan}', '{kategori}', '{kota}', '{alamat}', '{email}'];
+        $values = [$lead['client_name'], $compName, $lead['category_name'] ?? '', $lead['city'] ?? '', $lead['address'] ?? '', $lead['email'] ?? ''];
+
+        $rawTitle = !empty($tmpl['pdf_title']) ? $tmpl['pdf_title'] : 'Penawaran Kerja Sama - {nama_perusahaan}';
+        $title = str_replace($placeholders, $values, $rawTitle);
+        $body = str_replace($placeholders, $values, $tmpl['pdf_content']);
+
+        $html = '<html><head><meta charset="utf-8"><style>
+            body { font-family: sans-serif; font-size: 12px; color: #1a202c; line-height: 1.7; }
+            h2 { color: #1a202c; margin-bottom: 16px; }
+        </style></head><body>';
+        if (!empty($title)) {
+            $html .= '<h2>' . esc($title) . '</h2>';
+        }
+        $html .= nl2br(esc($body));
+        $html .= '</body></html>';
+
+        try {
+            $mpdf = new \Mpdf\Mpdf([
+                'mode' => 'utf-8',
+                'format' => 'A4',
+                'margin_left' => 15,
+                'margin_right' => 15,
+                'margin_top' => 15,
+                'margin_bottom' => 15
+            ]);
+            $mpdf->SetTitle($title);
+            $mpdf->WriteHTML($html);
+        } catch (\Exception $e) {
+            log_message('error', 'Gagal generate PDF dinamis template email: ' . $e->getMessage());
+            return null;
+        }
+
+        $targetFolder = WRITEPATH . 'uploads' . DIRECTORY_SEPARATOR . 'crm_email_attachments_tmp';
+        if (!is_dir($targetFolder)) {
+            mkdir($targetFolder, 0755, true);
+        }
+
+        // Filename follows the (placeholder-filled) title, sanitized, e.g. "Penawaran Kerja Sama - PT ABC.pdf"
+        $safeName = preg_replace('/[^A-Za-z0-9\-\_\. ]/', '', $title);
+        $safeName = trim(preg_replace('/\s+/', ' ', $safeName));
+        if (empty($safeName)) {
+            $safeName = 'Penawaran - ' . $compName;
+        }
+        $fileName = substr($safeName, 0, 150) . '_' . uniqid() . '.pdf';
+        $filePath = $targetFolder . DIRECTORY_SEPARATOR . $fileName;
+
+        $mpdf->Output($filePath, 'F');
+
+        return [
+            'path' => $filePath,
+            'name' => substr($safeName, 0, 150) . '.pdf'
+        ];
+    }
+
     public function add_email_template()
     {
         $ctx = $this->get_company_context();
@@ -2893,9 +3042,18 @@ class CrmLeads extends BaseController {
         $subject = trim($this->request->getPost('subject') ?? '');
         $content = trim($this->request->getPost('template_content') ?? '');
         $isDefault = intval($this->request->getPost('is_default') ?? 0);
+        $attachmentType = $this->request->getPost('attachment_type') ?? 'none';
+        if (!in_array($attachmentType, ['none', 'file', 'dynamic_pdf'])) {
+            $attachmentType = 'none';
+        }
+        $pdfTitle = trim($this->request->getPost('pdf_title') ?? '');
+        $pdfContent = trim($this->request->getPost('pdf_content') ?? '');
 
         if (empty($name) || empty($subject) || empty($content)) {
             return $this->response->setJSON(['error' => 'Nama template, subject, dan isi pesan wajib diisi.']);
+        }
+        if ($attachmentType == 'dynamic_pdf' && empty($pdfContent)) {
+            return $this->response->setJSON(['error' => 'Isi PDF wajib diisi untuk lampiran PDF Otomatis.']);
         }
 
         $this->ensure_email_templates_table();
@@ -2905,19 +3063,33 @@ class CrmLeads extends BaseController {
             $CrmEmailTemplatesModel->where('company_id', $ctx['company_id'])->set(['is_default' => 0])->update();
         }
 
-        $uploaded = $this->handle_email_template_attachment_upload($ctx['company_id']);
-
-        $CrmEmailTemplatesModel->insert([
+        $insertData = [
             'company_id'       => $ctx['company_id'],
             'template_name'    => $name,
             'subject'          => $subject,
             'template_content' => $content,
             'is_default'       => $isDefault,
-            'attachment_path'  => $uploaded ? $uploaded['attachment_path'] : null,
-            'attachment_name'  => $uploaded ? $uploaded['attachment_name'] : null,
+            'attachment_type'  => $attachmentType,
+            'attachment_path'  => null,
+            'attachment_name'  => null,
+            'pdf_title'        => null,
+            'pdf_content'      => null,
             'created_at'       => date('Y-m-d H:i:s'),
             'updated_at'       => date('Y-m-d H:i:s')
-        ]);
+        ];
+
+        if ($attachmentType == 'file') {
+            $uploaded = $this->handle_email_template_attachment_upload($ctx['company_id']);
+            if ($uploaded) {
+                $insertData['attachment_path'] = $uploaded['attachment_path'];
+                $insertData['attachment_name'] = $uploaded['attachment_name'];
+            }
+        } else if ($attachmentType == 'dynamic_pdf') {
+            $insertData['pdf_title'] = $pdfTitle ?: null;
+            $insertData['pdf_content'] = $pdfContent;
+        }
+
+        $CrmEmailTemplatesModel->insert($insertData);
 
         return $this->response->setJSON(['success' => true, 'message' => 'Template Email berhasil ditambahkan!']);
     }
@@ -2938,9 +3110,18 @@ class CrmLeads extends BaseController {
         $content = trim($this->request->getPost('template_content') ?? '');
         $isDefault = intval($this->request->getPost('is_default') ?? 0);
         $removeAttachment = intval($this->request->getPost('remove_attachment') ?? 0);
+        $attachmentType = $this->request->getPost('attachment_type') ?? 'none';
+        if (!in_array($attachmentType, ['none', 'file', 'dynamic_pdf'])) {
+            $attachmentType = 'none';
+        }
+        $pdfTitle = trim($this->request->getPost('pdf_title') ?? '');
+        $pdfContent = trim($this->request->getPost('pdf_content') ?? '');
 
         if (empty($id) || empty($name) || empty($subject) || empty($content)) {
             return $this->response->setJSON(['error' => 'Data tidak lengkap.']);
+        }
+        if ($attachmentType == 'dynamic_pdf' && empty($pdfContent)) {
+            return $this->response->setJSON(['error' => 'Isi PDF wajib diisi untuk lampiran PDF Otomatis.']);
         }
 
         $CrmEmailTemplatesModel = new \App\Models\CrmEmailTemplatesModel();
@@ -2958,25 +3139,49 @@ class CrmLeads extends BaseController {
             'subject'          => $subject,
             'template_content' => $content,
             'is_default'       => $isDefault,
+            'attachment_type'  => $attachmentType,
             'updated_at'       => date('Y-m-d H:i:s')
         ];
 
-        $uploaded = $this->handle_email_template_attachment_upload($ctx['company_id']);
-        if ($uploaded) {
-            // Replacing the attachment - remove the old file first
-            if (!empty($tmpl['attachment_path']) && file_exists($tmpl['attachment_path'])) {
-                @unlink($tmpl['attachment_path']);
+        // Clean up a previously-uploaded static file whenever we're not keeping type 'file'
+        $hadOldFile = !empty($tmpl['attachment_path']);
+
+        if ($attachmentType == 'file') {
+            $uploaded = $this->handle_email_template_attachment_upload($ctx['company_id']);
+            if ($uploaded) {
+                if ($hadOldFile && file_exists($tmpl['attachment_path'])) {
+                    @unlink($tmpl['attachment_path']);
+                }
+                $updateData['attachment_path'] = $uploaded['attachment_path'];
+                $updateData['attachment_name'] = $uploaded['attachment_name'];
+            } else if ($removeAttachment == 1) {
+                if ($hadOldFile && file_exists($tmpl['attachment_path'])) {
+                    @unlink($tmpl['attachment_path']);
+                }
+                $updateData['attachment_path'] = null;
+                $updateData['attachment_name'] = null;
             }
-            $updateData['attachment_path'] = $uploaded['attachment_path'];
-            $updateData['attachment_name'] = $uploaded['attachment_name'];
-        } else if ($removeAttachment == 1) {
-            if (!empty($tmpl['attachment_path']) && file_exists($tmpl['attachment_path'])) {
+            // else: keep existing uploaded file untouched
+            $updateData['pdf_title'] = null;
+            $updateData['pdf_content'] = null;
+        } else if ($attachmentType == 'dynamic_pdf') {
+            if ($hadOldFile && file_exists($tmpl['attachment_path'])) {
                 @unlink($tmpl['attachment_path']);
             }
             $updateData['attachment_path'] = null;
             $updateData['attachment_name'] = null;
+            $updateData['pdf_title'] = $pdfTitle ?: null;
+            $updateData['pdf_content'] = $pdfContent;
+        } else {
+            // 'none' - clear everything
+            if ($hadOldFile && file_exists($tmpl['attachment_path'])) {
+                @unlink($tmpl['attachment_path']);
+            }
+            $updateData['attachment_path'] = null;
+            $updateData['attachment_name'] = null;
+            $updateData['pdf_title'] = null;
+            $updateData['pdf_content'] = null;
         }
-        // else: no new upload and no removal requested - keep existing attachment untouched
 
         $CrmEmailTemplatesModel->update($id, $updateData);
 
@@ -3105,6 +3310,20 @@ class CrmLeads extends BaseController {
         $subject = str_replace($placeholders, $values, $rawSubject);
         $body = str_replace($placeholders, $values, $rawBody);
 
+        // Compute attachment preview info depending on attachment_type
+        $attachmentName = null;
+        $attachmentIsDynamic = false;
+        if (!empty($tmpl['attachment_type']) && $tmpl['attachment_type'] == 'file' && !empty($tmpl['attachment_name'])) {
+            $attachmentName = $tmpl['attachment_name'];
+        } else if (!empty($tmpl['attachment_type']) && $tmpl['attachment_type'] == 'dynamic_pdf' && !empty($tmpl['pdf_content'])) {
+            $rawPdfTitle = !empty($tmpl['pdf_title']) ? $tmpl['pdf_title'] : 'Penawaran Kerja Sama - {nama_perusahaan}';
+            $pdfTitleFilled = str_replace($placeholders, $values, $rawPdfTitle);
+            $safeName = preg_replace('/[^A-Za-z0-9\-\_\. ]/', '', $pdfTitleFilled);
+            $safeName = trim(preg_replace('/\s+/', ' ', $safeName));
+            $attachmentName = (substr($safeName, 0, 150) ?: ('Penawaran - ' . $compName)) . '.pdf';
+            $attachmentIsDynamic = true;
+        }
+
         return $this->response->setJSON([
             'success' => true,
             'to_email' => $lead['email'],
@@ -3112,7 +3331,8 @@ class CrmLeads extends BaseController {
             'subject' => $subject,
             'body' => $body,
             'template_id_used' => $tmpl['template_id'] ?? null,
-            'attachment_name' => $tmpl['attachment_name'] ?? null,
+            'attachment_name' => $attachmentName,
+            'attachment_is_dynamic' => $attachmentIsDynamic,
             'templates' => $db->table('ci_crm_email_templates')->where('company_id', $ctx['company_id'])->orderBy('is_default', 'DESC')->orderBy('template_id', 'DESC')->get()->getResultArray()
         ]);
     }
@@ -3141,7 +3361,12 @@ class CrmLeads extends BaseController {
         }
 
         $CrmLeadsModel = new CrmLeadsModel();
-        $lead = $CrmLeadsModel->where('lead_id', $leadId)->where('company_id', $ctx['company_id'])->first();
+        $lead = $CrmLeadsModel->builder()
+            ->select('ci_crm_leads.*, ci_crm_categories.name as category_name')
+            ->join('ci_crm_categories', 'ci_crm_categories.category_id = ci_crm_leads.category_id', 'left')
+            ->where('ci_crm_leads.lead_id', $leadId)
+            ->where('ci_crm_leads.company_id', $ctx['company_id'])
+            ->get()->getRowArray();
         if (!$lead) {
             return $this->response->setJSON(['error' => 'Lead tidak ditemukan.']);
         }
@@ -3177,8 +3402,9 @@ class CrmLeads extends BaseController {
         $emailService->setSubject($subject);
         $emailService->setMessage(nl2br(esc($body, 'html')));
 
-        // Attach the template's file, if the chosen template has one
+        // Attach the template's file or generate+attach a dynamic PDF, depending on attachment_type
         $attachedFileName = null;
+        $dynamicPdfTmpPath = null;
         if (!empty($templateId)) {
             $this->ensure_email_templates_table();
             $db = \Config\Database::connect();
@@ -3187,13 +3413,22 @@ class CrmLeads extends BaseController {
                 ->where('template_id', $templateId)
                 ->get()->getRowArray();
 
-            if ($tmplForAttachment && !empty($tmplForAttachment['attachment_path']) && file_exists($tmplForAttachment['attachment_path'])) {
+            if ($tmplForAttachment && $tmplForAttachment['attachment_type'] == 'file'
+                && !empty($tmplForAttachment['attachment_path']) && file_exists($tmplForAttachment['attachment_path'])) {
                 $emailService->attach(
                     $tmplForAttachment['attachment_path'],
                     'attachment',
                     $tmplForAttachment['attachment_name'] ?: basename($tmplForAttachment['attachment_path'])
                 );
                 $attachedFileName = $tmplForAttachment['attachment_name'];
+            } else if ($tmplForAttachment && $tmplForAttachment['attachment_type'] == 'dynamic_pdf'
+                && !empty($tmplForAttachment['pdf_content'])) {
+                $generated = $this->generate_dynamic_pdf_attachment($lead, $tmplForAttachment);
+                if ($generated) {
+                    $emailService->attach($generated['path'], 'attachment', $generated['name']);
+                    $attachedFileName = $generated['name'];
+                    $dynamicPdfTmpPath = $generated['path'];
+                }
             }
         }
 
@@ -3214,10 +3449,263 @@ class CrmLeads extends BaseController {
                 'last_followup' => date('Y-m-d H:i:s')
             ]);
 
+            if ($dynamicPdfTmpPath && file_exists($dynamicPdfTmpPath)) {
+                @unlink($dynamicPdfTmpPath);
+            }
+
             return $this->response->setJSON(['success' => true, 'message' => 'Email berhasil dikirim ke ' . $lead['email'] . '.']);
         } else {
+            if ($dynamicPdfTmpPath && file_exists($dynamicPdfTmpPath)) {
+                @unlink($dynamicPdfTmpPath);
+            }
             $debugMsg = $emailService->printDebugger(['headers']);
             return $this->response->setJSON(['error' => 'Gagal mengirim email. ' . strip_tags($debugMsg)]);
         }
+    }
+
+    // ==========================================
+    // CARI TARGET BARU (Google Places API lead discovery)
+    // ==========================================
+
+    /**
+     * Migration-safe: add lead_source / source_place_id columns to the existing
+     * ci_crm_leads table (used to tag + dedupe leads imported from Google Places).
+     */
+    private function ensure_crm_leads_source_columns()
+    {
+        $db = \Config\Database::connect();
+        $existingFields = $db->getFieldNames('ci_crm_leads');
+        if (!in_array('lead_source', $existingFields)) {
+            $db->query("ALTER TABLE `ci_crm_leads` ADD COLUMN `lead_source` varchar(150) DEFAULT NULL AFTER `notes`");
+        }
+        if (!in_array('source_place_id', $existingFields)) {
+            $db->query("ALTER TABLE `ci_crm_leads` ADD COLUMN `source_place_id` varchar(255) DEFAULT NULL AFTER `lead_source`");
+        }
+    }
+
+    /**
+     * Calls the Google Places API (legacy Text Search / Place Details, GET + API key),
+     * mirroring the raw-curl pattern already used for the Gemini AI calls in this controller.
+     */
+    private function call_google_places_api($url)
+    {
+        $ch = curl_init($url);
+        curl_setopt_array($ch, [
+            CURLOPT_RETURNTRANSFER => true,
+            CURLOPT_TIMEOUT        => 20,
+            CURLOPT_SSL_VERIFYPEER => true,
+        ]);
+        $raw = curl_exec($ch);
+        $err = curl_error($ch);
+        curl_close($ch);
+
+        if ($raw === false) {
+            log_message('error', '[CRM Find Targets] Google Places API cURL error: ' . $err);
+            return null;
+        }
+        $json = json_decode($raw, true);
+        return $json;
+    }
+
+    public function find_targets()
+    {
+        $session = \Config\Services::session();
+        if (!$session->has('sup_username')) {
+            return redirect()->to(site_url('erp/login'));
+        }
+        $ctx = $this->get_company_context();
+        if (!$ctx) {
+            return redirect()->to(site_url('erp/desk'));
+        }
+        if ($ctx['user_type'] == 'staff' && !in_array('crm_leads1', staff_role_resource())) {
+            return redirect()->to(site_url('erp/desk'))->with('error', 'Akses ditolak.');
+        }
+
+        $this->ensure_crm_leads_source_columns();
+
+        $SystemModel = new SystemModel();
+        $xin_system = $SystemModel->where('setting_id', 1)->first();
+
+        $data['title'] = 'Cari Target Baru | ' . $xin_system['application_name'];
+        $data['path_url'] = 'find_targets';
+        $data['breadcrumbs'] = 'Cari Target Baru';
+
+        $CrmCategoriesModel = new CrmCategoriesModel();
+        $data['categories'] = $CrmCategoriesModel->where('company_id', $ctx['company_id'])
+            ->orWhere('company_id', 0)
+            ->orderBy('name', 'ASC')
+            ->findAll();
+
+        $data['api_key_configured'] = !empty(env('GOOGLE_PLACES_API_KEY'));
+
+        $data['subview'] = view('erp/crm_leads/find_targets', $data);
+        return view('erp/layout/layout_main', $data);
+    }
+
+    /**
+     * AJAX: searches Google Places Text Search for the given keyword/location,
+     * and flags results already imported into this company's CRM (by place_id).
+     */
+    public function search_places()
+    {
+        $ctx = $this->get_company_context();
+        if (!$ctx) {
+            return $this->response->setJSON(['error' => 'Unauthorized']);
+        }
+        if ($ctx['user_type'] == 'staff' && !in_array('crm_leads1', staff_role_resource())) {
+            return $this->response->setJSON(['error' => 'Akses ditolak.']);
+        }
+
+        $apiKey = env('GOOGLE_PLACES_API_KEY');
+        if (empty($apiKey)) {
+            return $this->response->setJSON(['error' => 'GOOGLE_PLACES_API_KEY belum diatur di .env server. Hubungi admin untuk menambahkannya.']);
+        }
+
+        $keyword = trim($this->request->getPost('keyword') ?? '');
+        $location = trim($this->request->getPost('location') ?? '');
+
+        if (empty($keyword)) {
+            return $this->response->setJSON(['error' => 'Kata kunci pencarian wajib diisi, contoh: event organizer.']);
+        }
+
+        $query = $keyword . (!empty($location) ? ' ' . $location : '');
+        $url = 'https://maps.googleapis.com/maps/api/place/textsearch/json?query=' . urlencode($query) . '&key=' . urlencode($apiKey);
+
+        $result = $this->call_google_places_api($url);
+        if (!$result || !isset($result['status'])) {
+            return $this->response->setJSON(['error' => 'Gagal menghubungi Google Places API.']);
+        }
+        if ($result['status'] == 'REQUEST_DENIED') {
+            return $this->response->setJSON(['error' => 'Google Places API menolak request. Cek API key dan pastikan "Places API" (legacy) sudah di-enable di Google Cloud Console.']);
+        }
+        if ($result['status'] != 'OK' && $result['status'] != 'ZERO_RESULTS') {
+            return $this->response->setJSON(['error' => 'Google Places API error: ' . $result['status']]);
+        }
+
+        $this->ensure_crm_leads_source_columns();
+        $db = \Config\Database::connect();
+
+        $places = [];
+        foreach (($result['results'] ?? []) as $r) {
+            $placeId = $r['place_id'] ?? null;
+            if (!$placeId) continue;
+
+            $alreadyImported = $db->table('ci_crm_leads')
+                ->where('company_id', $ctx['company_id'])
+                ->where('source_place_id', $placeId)
+                ->countAllResults() > 0;
+
+            $places[] = [
+                'place_id'    => $placeId,
+                'name'        => $r['name'] ?? '-',
+                'address'     => $r['formatted_address'] ?? '',
+                'rating'      => $r['rating'] ?? null,
+                'ratings_total' => $r['user_ratings_total'] ?? null,
+                'already_imported' => $alreadyImported
+            ];
+        }
+
+        return $this->response->setJSON(['success' => true, 'places' => $places, 'query' => $query]);
+    }
+
+    /**
+     * AJAX: imports the selected Google Places results into ci_crm_leads.
+     * Fetches phone/website per place via Place Details (only for selected items, to limit API cost).
+     */
+    public function import_places_leads()
+    {
+        $ctx = $this->get_company_context();
+        if (!$ctx) {
+            return $this->response->setJSON(['error' => 'Unauthorized']);
+        }
+        if ($ctx['user_type'] == 'staff' && !in_array('crm_leads2', staff_role_resource())) {
+            return $this->response->setJSON(['error' => 'Akses ditolak: Anda tidak memiliki izin untuk menambah data.']);
+        }
+
+        $apiKey = env('GOOGLE_PLACES_API_KEY');
+        if (empty($apiKey)) {
+            return $this->response->setJSON(['error' => 'GOOGLE_PLACES_API_KEY belum diatur di .env server.']);
+        }
+
+        $placeIds = $this->request->getPost('place_ids');
+        $categoryId = $this->request->getPost('category_id');
+        $keyword = trim($this->request->getPost('keyword') ?? '');
+
+        if (empty($placeIds) || !is_array($placeIds)) {
+            return $this->response->setJSON(['error' => 'Pilih minimal satu target untuk diimpor.']);
+        }
+        if (empty($categoryId)) {
+            return $this->response->setJSON(['error' => 'Pilih kategori untuk lead yang diimpor.']);
+        }
+
+        $this->ensure_crm_leads_source_columns();
+        $db = \Config\Database::connect();
+        $CrmLeadsModel = new CrmLeadsModel();
+
+        $imported = 0;
+        $skipped = 0;
+
+        foreach ($placeIds as $placeId) {
+            $placeId = trim($placeId);
+            if (empty($placeId)) continue;
+
+            // Dedupe by place_id for this company
+            $exists = $db->table('ci_crm_leads')
+                ->where('company_id', $ctx['company_id'])
+                ->where('source_place_id', $placeId)
+                ->countAllResults() > 0;
+            if ($exists) {
+                $skipped++;
+                continue;
+            }
+
+            $detailsUrl = 'https://maps.googleapis.com/maps/api/place/details/json?place_id=' . urlencode($placeId)
+                . '&fields=name,formatted_address,formatted_phone_number,international_phone_number,website'
+                . '&key=' . urlencode($apiKey);
+            $detailsResult = $this->call_google_places_api($detailsUrl);
+
+            if (!$detailsResult || ($detailsResult['status'] ?? '') != 'OK') {
+                $skipped++;
+                continue;
+            }
+            $place = $detailsResult['result'] ?? [];
+
+            $rawPhone = $place['international_phone_number'] ?? ($place['formatted_phone_number'] ?? '');
+            $contactNumber = $this->clean_phone_number($rawPhone);
+
+            // Skip duplicate phone number (same rule as manual add_lead)
+            if (!empty($contactNumber)) {
+                $dupPhone = $CrmLeadsModel->where('company_id', $ctx['company_id'])
+                    ->where('contact_number', $contactNumber)
+                    ->first();
+                if ($dupPhone) {
+                    $skipped++;
+                    continue;
+                }
+            }
+
+            $CrmLeadsModel->insert([
+                'company_id'      => $ctx['company_id'],
+                'client_name'     => $place['name'] ?? 'Tanpa Nama',
+                'company_name'    => $place['name'] ?? '',
+                'category_id'     => $categoryId,
+                'address'         => $place['formatted_address'] ?? '',
+                'contact_number'  => $contactNumber,
+                'website'         => $place['website'] ?? '',
+                'notes'           => 'Auto-import dari Google Places (kata kunci: ' . $keyword . ')',
+                'status'          => 'Lead Baru',
+                'lead_score'      => 20,
+                'lead_source'     => 'Google Places: ' . $keyword,
+                'source_place_id' => $placeId,
+                'created_at'      => date('Y-m-d H:i:s'),
+                'updated_at'      => date('Y-m-d H:i:s')
+            ]);
+            $imported++;
+        }
+
+        return $this->response->setJSON([
+            'success' => true,
+            'message' => $imported . ' lead berhasil diimpor' . ($skipped > 0 ? ', ' . $skipped . ' dilewati (sudah ada/duplikat).' : '.')
+        ]);
     }
 }
