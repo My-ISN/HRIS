@@ -10,9 +10,10 @@ class CrmLeadsModel extends Model {
     protected $primaryKey = 'lead_id';
     
     protected $allowedFields = [
-        'lead_id', 
-        'company_id', 
-        'client_name', 
+        'lead_id',
+        'company_id',
+        'created_by',
+        'client_name',
         'company_name', 
         'category_id', 
         'address', 

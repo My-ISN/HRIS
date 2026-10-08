@@ -48,10 +48,12 @@ class CrmLeads extends BaseController {
             return redirect()->to(site_url('erp/desk'))->with('error', 'Akses ditolak.');
         }
 
+        $this->ensure_crm_leads_source_columns();
+
         $SystemModel = new SystemModel();
         $CrmCategoriesModel = new CrmCategoriesModel();
         $CrmLeadsModel = new CrmLeadsModel();
-        
+
         $xin_system = $SystemModel->where('setting_id', 1)->first();
         $data['title'] = 'CRM Lead Management | ' . $xin_system['application_name'];
         $data['path_url'] = 'crm_leads';
@@ -93,6 +95,31 @@ class CrmLeads extends BaseController {
         $data['today_followups'] = $CrmLeadsModel->where('company_id', $ctx['company_id'])
             ->where('next_followup', $today)
             ->countAllResults();
+
+        // 4b. Prospek baru DITAMBAHKAN hari ini, dan breakdown oleh staff siapa saja
+        $data['today_new_leads'] = $CrmLeadsModel->where('company_id', $ctx['company_id'])
+            ->where('DATE(created_at)', $today)
+            ->countAllResults();
+
+        $todayByStaffRows = $db->table('ci_crm_leads cl')
+            ->select('cl.created_by, COUNT(cl.lead_id) as total, CONCAT(u.first_name, " ", u.last_name) as staff_name')
+            ->join('ci_erp_users u', 'u.user_id = cl.created_by', 'left')
+            ->where('cl.company_id', $ctx['company_id'])
+            ->where('DATE(cl.created_at)', $today)
+            ->groupBy('cl.created_by')
+            ->orderBy('total', 'DESC')
+            ->get()->getResultArray();
+
+        $data['today_new_leads_by_staff'] = [];
+        foreach ($todayByStaffRows as $row) {
+            $name = !empty($row['created_by']) && !empty(trim($row['staff_name'] ?? ''))
+                ? trim($row['staff_name'])
+                : 'Tidak diketahui';
+            $data['today_new_leads_by_staff'][] = [
+                'name'  => $name,
+                'total' => (int) $row['total'],
+            ];
+        }
 
         // 5. Deal
         $data['deal_leads'] = $CrmLeadsModel->where('company_id', $ctx['company_id'])
@@ -694,12 +721,13 @@ class CrmLeads extends BaseController {
             return $this->response->setJSON(['error' => 'Akses ditolak. Anda tidak memiliki izin untuk menambah data.', 'csrf_hash' => csrf_hash()]);
         }
 
+        $this->ensure_crm_leads_source_columns();
         $CrmLeadsModel = new CrmLeadsModel();
-        
+
         $client_name = $this->request->getPost('client_name');
         $contact_number = $this->request->getPost('contact_number');
         $email = $this->request->getPost('email');
-        
+
         if (empty($client_name)) {
             return $this->response->setJSON(['error' => 'Nama Client wajib diisi.', 'csrf_hash' => csrf_hash()]);
         }
@@ -730,6 +758,7 @@ class CrmLeads extends BaseController {
 
         $data = [
             'company_id' => $ctx['company_id'],
+            'created_by' => $ctx['user_id'],
             'client_name' => $client_name,
             'company_name' => $this->request->getPost('company_name'),
             'category_id' => $this->request->getPost('category_id'),
@@ -1924,6 +1953,7 @@ class CrmLeads extends BaseController {
             return redirect()->back()->with('error', 'Akses ditolak. Anda tidak memiliki izin untuk mengimpor data.');
         }
 
+        $this->ensure_crm_leads_source_columns();
         $file = $this->request->getFile('file_excel');
         if (!$file || !$file->isValid()) {
             return redirect()->back()->with('error', 'File unggahan tidak valid.');
@@ -2205,6 +2235,7 @@ class CrmLeads extends BaseController {
             // Populate data
             $leadData = [
                 'company_id' => $ctx['company_id'],
+                'created_by' => $ctx['user_id'],
                 'client_name' => $clientName,
                 'company_name' => !empty($companyName) ? $companyName : null,
                 'category_id' => $catId,
@@ -3512,6 +3543,9 @@ class CrmLeads extends BaseController {
         if (!in_array('wa_clicked_at', $existingFields)) {
             $db->query("ALTER TABLE `ci_crm_leads` ADD COLUMN `wa_clicked_at` datetime DEFAULT NULL AFTER `wa_clicked_by`");
         }
+        if (!in_array('created_by', $existingFields)) {
+            $db->query("ALTER TABLE `ci_crm_leads` ADD COLUMN `created_by` int(11) DEFAULT NULL AFTER `company_id`");
+        }
     }
 
     /**
@@ -3717,6 +3751,7 @@ class CrmLeads extends BaseController {
 
             $CrmLeadsModel->insert([
                 'company_id'      => $ctx['company_id'],
+                'created_by'      => $ctx['user_id'],
                 'client_name'     => $place['name'] ?? 'Tanpa Nama',
                 'company_name'    => $place['name'] ?? '',
                 'category_id'     => $categoryId,
