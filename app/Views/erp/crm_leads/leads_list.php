@@ -1,6 +1,28 @@
 <?php
+/**
+ * CRM Leads List View
+ *
+ * @var int $total_leads
+ * @var int $new_leads
+ * @var int $today_followups
+ * @var int $today_new_leads
+ * @var int $deal_leads
+ * @var array $categories
+ * @var array $staff_members_filter
+ * @var array $upcoming_reminders
+ */
 use App\Models\CrmCategoriesModel;
-$session = \Config\Services::session();
+
+$total_leads          = $total_leads ?? 0;
+$new_leads            = $new_leads ?? 0;
+$today_followups      = $today_followups ?? 0;
+$today_new_leads      = $today_new_leads ?? 0;
+$deal_leads           = $deal_leads ?? 0;
+$categories           = $categories ?? [];
+$staff_members_filter = $staff_members_filter ?? [];
+$upcoming_reminders   = $upcoming_reminders ?? [];
+
+$session  = \Config\Services::session();
 $usession = $session->get('sup_username');
 ?>
 
@@ -261,7 +283,7 @@ $is_company = ($user_info && $user_info['user_type'] == 'company');
 
 <!-- Inline Add Form Collapsible -->
 <div id="accordion">
-  <div id="add_form" class="collapse add-form" data-parent="#accordion" style="">
+  <div id="add_form" class="collapse add-form" data-parent="#accordion">
     <div class="card mb-3" style="border-radius: 8px; box-shadow: 0 2px 8px rgba(0,0,0,.06); border: none;">
       <div class="card-header bg-white py-3 d-flex justify-content-between align-items-center" style="border-bottom: 1px solid rgba(0,0,0,.06);">
         <h5 class="m-0 font-weight-bold" style="color: #2e3a59;"><i class="feather icon-users mr-2 text-primary"></i>Tambah Prospek Baru</h5>
