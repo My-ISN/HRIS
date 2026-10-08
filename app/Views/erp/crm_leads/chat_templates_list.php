@@ -74,6 +74,14 @@ if (!empty($templates)) {
         <div class="text-muted small">Manage Prospek / Leads</div>
       </a>
     </li>
+    <li class="nav-item clickable">
+      <a href="<?= site_url('erp/crm-leads/find-targets');?>" class="mb-3 nav-link">
+        <span class="sw-done-icon feather icon-check-circle"></span>
+        <span class="sw-icon fas fa-search-location"></span>
+        Cari Target Baru
+        <div class="text-muted small">Auto-cari dari Google Places</div>
+      </a>
+    </li>
     <li class="nav-item active">
       <a href="<?= site_url('erp/crm-leads/chat-templates');?>" class="mb-3 nav-link">
         <span class="sw-done-icon feather icon-check-circle"></span>
@@ -181,18 +189,30 @@ if (!empty($templates)) {
             <input type="hidden" name="template_id" id="form_tmpl_id" value="">
             <div class="card-body">
                 <div class="row">
-                    <div class="col-md-8">
+                    <div class="col-md-6">
                         <div class="form-group">
                             <label class="font-weight-bold" style="font-size: 90%; color: #4e5d78;">Nama Template <span class="text-danger">*</span></label>
                             <input class="form-control" placeholder="Contoh: Template Perkenalan & Penawaran Rental" name="template_name" id="form_tmpl_name" type="text" required>
                         </div>
                     </div>
-                    <div class="col-md-4">
+                    <div class="col-md-3">
+                        <div class="form-group">
+                            <label class="font-weight-bold" style="font-size: 90%; color: #4e5d78;">Untuk Staff</label>
+                            <select class="form-control" name="staff_user_id" id="form_tmpl_staff">
+                              <option value="">-- Semua / Default Umum --</option>
+                              <?php foreach ($staff_members as $sm): ?>
+                                <option value="<?= $sm['user_id'] ?>"><?= esc(trim($sm['first_name'] . ' ' . $sm['last_name'])) ?></option>
+                              <?php endforeach; ?>
+                            </select>
+                            <small class="text-muted">Dipakai otomatis saat staff ini klik tombol WA</small>
+                        </div>
+                    </div>
+                    <div class="col-md-3">
                         <div class="form-group pt-4">
                             <div class="custom-control custom-checkbox mt-2">
                               <input type="checkbox" class="custom-control-input" name="is_default" id="form_tmpl_is_default" value="1">
                               <label class="custom-control-label font-weight-bold text-dark" for="form_tmpl_is_default" style="font-size: 13px;">
-                                Set Sebagai Template Default
+                                Set Sebagai Default
                               </label>
                             </div>
                         </div>
@@ -257,6 +277,17 @@ if (!empty($templates)) {
             </h6>
             <?php if ($t['is_default']): ?>
               <span class="badge badge-primary px-2 py-1" style="font-size: 10px; border-radius: 6px;">⭐ Default</span>
+            <?php endif; ?>
+          </div>
+          <div class="mb-2">
+            <?php if (!empty($t['staff_user_id']) && !empty($t['staff_name'])): ?>
+              <span class="badge badge-light-info" style="font-size: 10.5px;">
+                <i class="feather icon-user mr-1"></i><?= esc(trim($t['staff_name'])) ?>
+              </span>
+            <?php else: ?>
+              <span class="badge badge-light-secondary" style="font-size: 10.5px;">
+                <i class="feather icon-users mr-1"></i>Semua Staff
+              </span>
             <?php endif; ?>
           </div>
           <div class="p-3 rounded bg-light mb-3 flex-fill tmpl-content-text" style="font-size: 12px; color: #334155; white-space: pre-wrap; font-family: inherit; max-height: 160px; overflow-y: auto; border: 1px solid #e2e8f0;">
@@ -331,6 +362,7 @@ $(document).ready(function() {
           $("#form_tmpl_name").val(t.template_name);
           $("#form_tmpl_content").val(t.template_content);
           $("#form_tmpl_is_default").prop('checked', t.is_default == 1);
+          $("#form_tmpl_staff").val(t.staff_user_id || '');
 
           $("#form_card_title").html('<i class="feather icon-edit mr-2 text-primary"></i>Edit Template Chat WA');
           $("#btn_submit_form").text('Update Template');
