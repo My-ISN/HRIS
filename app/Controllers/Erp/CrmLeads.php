@@ -619,13 +619,8 @@ class CrmLeads extends BaseController {
 
             $statusBadge = '<span class="badge '.$badgeClass.'">'.esc($r['status']).'</span>';
 
-            $leadScoreProgress = '
-                <div class="d-flex align-items-center">
-                    <span class="mr-2 font-weight-bold">'.$r['lead_score'].'%</span>
-                    <div class="progress shadow-none" style="height: 6px; width: 60px;">
-                        <div class="progress-bar '.($r['lead_score'] > 75 ? 'bg-success' : ($r['lead_score'] > 40 ? 'bg-warning' : 'bg-danger')).'" role="progressbar" style="width: '.$r['lead_score'].'%"></div>
-                    </div>
-                </div>';
+            $leadScoreProgress = '<span class="font-weight-bold">1</span>';
+            $nextDisplay = '<span class="font-weight-bold">1</span>';
 
             $contactDisplay = (!empty($r['contact_number']) ? esc($r['contact_number']) : '<span class="text-muted">-</span>') . ' ' . $waBtn . ' ' . $emailBtn;
             $contactDisplay .= '<div class="mt-1">' . $statusBadge . '</div>';
@@ -635,7 +630,7 @@ class CrmLeads extends BaseController {
                 '<span class="badge badge-light-dark">' . esc($r['category_name'] ?? 'Lainnya') . '</span>',
                 $contactDisplay,
                 $leadScoreProgress,
-                $r['next_followup'] ? date('d M Y', strtotime($r['next_followup'])) : '<span class="text-muted">-</span>',
+                $nextDisplay,
                 $actions
             ];
         }
