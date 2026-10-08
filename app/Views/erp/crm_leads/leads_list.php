@@ -162,6 +162,21 @@ $usession = $session->get('sup_username');
       <div class="exp-stat-sub">Sesuai jadwal</div>
     </div>
   </div>
+  <div class="col-xl col-md-4 col-sm-6 mb-2">
+    <div class="exp-stat-card h-100">
+      <div class="exp-stat-label">Prospek Ditambahkan Hari Ini</div>
+      <div class="exp-stat-value" id="stat_today_new_leads" style="color: #722ed1;"><?= $today_new_leads ?></div>
+      <div class="exp-stat-sub">
+        <?php if (!empty($today_new_leads_by_staff)): ?>
+          <?php foreach ($today_new_leads_by_staff as $i => $sb): ?>
+            <?php if ($i > 0): ?>, <?php endif; ?><?= esc($sb['name']) ?> (<?= $sb['total'] ?>)
+          <?php endforeach; ?>
+        <?php else: ?>
+          Belum ada prospek baru hari ini
+        <?php endif; ?>
+      </div>
+    </div>
+  </div>
   <div class="col-xl col-md-6 col-sm-6 mb-2">
     <div class="exp-stat-card h-100" style="cursor: pointer;" onclick="location.href='<?= site_url('erp/crm-leads/sales-deals') ?>';">
       <div class="exp-stat-label">Deal Bulan Ini (<?= date('M Y') ?>)</div>
