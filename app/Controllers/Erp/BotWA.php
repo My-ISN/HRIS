@@ -581,6 +581,12 @@ $stmtPaused = $pdo->prepare("SELECT id, status, created_at, paused_by FROM bot_p
 $stmtPaused->execute([$phone]);
 $pausedRow = $stmtPaused->fetch(PDO::FETCH_ASSOC);
 if ($pausedRow && $pausedRow['status'] === 'paused') {
+    // JIKA DI-STOP KARENA EMOSI/MARAH/KESAL (#5839): WAJIB 100% STOP BOT! Tidak ada auto-resume.
+    if (($pausedRow['paused_by'] ?? '') === 'angry') {
+        logIt("PHONE PAUSED (EMOSI / ANGRY 100% STOP): pesan dari $phone diabaikan total. Bot nonaktif sampai diaktifkan manual oleh admin.");
+        http_response_code(200); exit('OK');
+    }
+
     $pausedAt  = new DateTime($pausedRow['created_at']);
     $now       = new DateTime();
     $diffMins  = ($now->getTimestamp() - $pausedAt->getTimestamp()) / 60;
@@ -1239,6 +1245,14 @@ if (stripos($text, 'Pesan via katalog') !== false) {
     }
 }
 
+// ── Handle Deteksi Emosi Pelanggan Kesal / Marah / Frustrasi (#5839) ───────
+if (detectCustomerFrustrationOrAnger($text)) {
+    logIt("PRE-AI EMOTION DETECTED: Customer $phone is angry/frustrated. Stopping bot 100%.");
+    $apologyMsg = "Mohon maaf yang sebesar-besarnya atas ketidaknyamanan kakak ya 🙏 Pesan kakak langsung kami sambungkan ke admin agar segera dibantu ya kak.";
+    handleStopBotAngryCustomer($pdo, $phone, $text, $apologyMsg, $token, $url, $ADMIN_PHONES);
+    http_response_code(200); exit('OK');
+}
+
 // ── Handle customer minta admin / invoice ─────────────────────────────────
 $adminTriggerWords = ['admin', 'hubungi admin', 'minta admin', 'cs', 'customer service', 'operator', 'mau ngomong admin', 'sambungkan admin'];
 $isAdminRequest = false;
@@ -1736,6 +1750,15 @@ $system .= "\n  3. Jika gambar berisi PESAN ERROR / KENDALA TEKNIS pada laptop p
 // Instruksi keras: JANGAN sebut nomor telepon admin dalam balasan
 $system .= "\n\nATURAN KERAS: JANGAN PERNAH menyebut nomor telepon, nomor WhatsApp, atau nomor kontak apapun dalam balasan kamu. Jangan pernah mengarahkan pelanggan untuk 'hubungi admin di [nomor]'. Jika ada yang perlu ditangani admin, katakan saja 'mohon tunggu, kami sambungkan ke admin ya kak 🙏' tanpa menyebut nomor.";
 
+// Aturan Memahami Emosi Pelanggan & Wajib Stop Bot (#5839)
+$system .= "\n\nATURAN MEMAHAMI EMOSI PELANGGAN & WAJIB STOP BOT JIKA KESAL/MARAH (100% STOP):";
+$system .= "\n- Analisis nada bicara dan emosi pelanggan pada setiap pesan.";
+$system .= "\n- JIKA pelanggan menunjukkan tanda-tanda KESAL, MARAH, KECEWA, FRUSTRASI, KOMPLAIN KERAS, MERASA DIPERMAINKAN, MERASA LAMBAT, ATAU MENOLAK DILAYANI BOT:";
+$system .= "\n  1. WAJIB 100% STOP BOT! DILARANG KERAS berdebat, membela diri, memberi alasan, atau menjawab dengan penjelasan katalog/template!";
+$system .= "\n  2. Balas HANYA dengan permohonan maaf yang tulus dan berempati, serta pastikan kalimat 'kami sambungkan ke admin' disebutkan secara eksplisit:";
+$system .= "\n     'Mohon maaf yang sebesar-besarnya atas ketidaknyamanan kakak ya 🙏 Pesan kakak langsung kami sambungkan ke admin agar segera dibantu ya kak.'";
+$system .= "\n  3. WAJIB sertakan tag khusus [STOP_BOT_EMOSI] di akhir balasan kamu agar sistem otomatis menghentikan bot secara permanen untuk pelanggan ini.";
+
 logIt("SYSTEM PROMPT: built from ai_knowledge (no hardcode)");
 
 try {
@@ -1758,6 +1781,17 @@ if (!$hasUserMsg) {
 logIt("History dikirim ke AI: ".count($history)." pesan");
 
 $reply = callAI($endpoint, $apiKey, $model, $system, $history);
+
+// ── Cek jika AI mendeteksi emosi kesal / marah (#5839) ──────────────────────
+if ($reply && stripos($reply, '[STOP_BOT_EMOSI]') !== false) {
+    logIt("POST-AI EMOTION TAG DETECTED for $phone. Stopping bot 100%.");
+    $cleanReply = trim(str_ireplace('[STOP_BOT_EMOSI]', '', $reply));
+    if (empty($cleanReply) || strlen($cleanReply) < 10) {
+        $cleanReply = "Mohon maaf yang sebesar-besarnya atas ketidaknyamanan kakak ya 🙏 Pesan kakak langsung kami sambungkan ke admin agar segera dibantu ya kak.";
+    }
+    handleStopBotAngryCustomer($pdo, $phone, $text, $cleanReply, $token, $url, $ADMIN_PHONES);
+    http_response_code(200); exit('OK');
+}
 
 // ── Filter paksa: ganti semua link/nama foxgeen ──────────────────────────────
 if ($reply) {
@@ -2364,6 +2398,149 @@ function formatLaptopCatalog($laptops, $pdo) {
     $msg .= "Mau sewa untuk pribadi atau perusahaan nih?";
 
     return $msg;
+}
+
+// ── Penanganan Emosi Pelanggan & Stop Bot Wajib Sambung Admin (#5839) ───────
+/**
+ * Mendeteksi apakah pesan pelanggan menunjukkan emosi kesal, marah, kecewa berat,
+ * komplain keras, atau penolakan dilayani oleh bot.
+ */
+function detectCustomerFrustrationOrAnger($text) {
+    if (empty($text) || !is_string($text)) return false;
+    $trimmed = trim($text);
+    if (strlen($trimmed) < 2) return false;
+    $textLower = strtolower($trimmed);
+
+    // 1. Kata kasar / makian / umpatan
+    $curseRegex = '/\b(anjing|anjir|anying|asu|babi|bangsat|bajingan|kontol|kntl|memek|pantek|tai|taek|bego|goblok|tolol|gblk|idiot|brengsek|kampret|perek|lonte)\b/i';
+    if (preg_match($curseRegex, $textLower)) {
+        return true;
+    }
+
+    // 2. Ungkapan emosi kesal / jengkel / marah / muak / kecewa
+    $emotionWords = [
+        'kesal', 'jengkel', 'marah', 'emosi', 'muak', 'dongkol', 'geram', 'bete', 'ilfeel', 'kapok',
+        'kecewa', 'kecewa banget', 'sangat kecewa', 'kecewa berat'
+    ];
+    foreach ($emotionWords as $ew) {
+        if (strpos($textLower, $ew) !== false) {
+            return true;
+        }
+    }
+
+    // 3. Frasa komplain pelayanan / lambat / ribet / tidak jelas
+    $frustrationPhrases = [
+        'parah banget', 'parah bgt', 'payah banget', 'payah bgt', 'buruk banget', 'buruk sekali', 'ancur', 'hancur',
+        'lambat banget', 'lemot banget', 'lelet banget', 'lama banget', 'lama bgt', 'lama amat', 'lelet amat', 'lemot amat',
+        'gak jelas', 'ga jelas', 'gajelas', 'nggak jelas', 'tidak jelas',
+        'gak mutu', 'ga mutu', 'gak guna', 'ga guna', 'gak bener', 'ga bener', 'gak becus', 'ga becus',
+        'ribet banget', 'ribet bgt', 'ribet amat', 'nyusahin', 'berbelit-belit', 'muter-muter', 'diputar-putar',
+        'buang waktu', 'buang-buang waktu', 'buang2 waktu', 'habisin waktu', 'habis waktu',
+        'batalin aja', 'cancel aja', 'gak jadi sewa', 'ga jadi sewa', 'gajadi sewa', 'ga usah sewa', 'gak usah sewa', 'males sewa', 'ogah sewa',
+        'penipu', 'nipu', 'bohong mulu', 'dibohongi', 'pembohong', 'tanggung jawab dong', 'mana tanggung jawabnya',
+        'tanggung jawab nya', 'gimana sih pelayanannya', 'pelayanan buruk', 'service jelek', 'servis jelek',
+        'kecewa sama layanannya', 'kecewa sama pelayanannya'
+    ];
+    foreach ($frustrationPhrases as $fp) {
+        if (strpos($textLower, $fp) !== false) {
+            return true;
+        }
+    }
+
+    // 4. Frasa frustrasi terhadap Bot (tidak mau dijawab robot / lelah berhadapan bot)
+    $botFrustrationPhrases = [
+        'bot mulu', 'bot terus', 'ini bot ya', 'lawan bot', 'ngomong sama bot', 'jawaban robot', 'jawaban bot',
+        'robot mulu', 'robot terus', 'gamau bot', 'gak mau bot', 'ga mau bot', 'capek sama bot', 'cape sama bot',
+        'males sama bot', 'dasar bot', 'bot bodoh', 'bot gajelas', 'bot ga jelas', 'bot gak jelas', 'bot gblk',
+        'mau ngomong sama manusia', 'mau bicara sama orang', 'mana orangnya', 'mana adminnya', 'kasih orang beneran',
+        'jangan bot', 'bukan robot', 'bukan bot', 'admin beneran', 'orang asli', 'hubungkan orang', 'sambungin orang'
+    ];
+    foreach ($botFrustrationPhrases as $bf) {
+        if (strpos($textLower, $bf) !== false) {
+            return true;
+        }
+    }
+
+    // 5. Frasa desakan tajam / respon lambat / berputar-putar
+    $sharpPhrases = [
+        'gimana sih', 'gmn sih', 'piye sih', 'woy bales', 'woi bales', 'woy respon', 'woi respon',
+        'kok lama banget', 'kok ga dibalas', 'kok gak dijawab', 'kok ga direspon', 'dari tadi ga jelas',
+        'dari tadi ditanya', 'muter muter terus', 'jawab yang bener', 'jawab yg bener'
+    ];
+    foreach ($sharpPhrases as $sp) {
+        if (strpos($textLower, $sp) !== false) {
+            return true;
+        }
+    }
+
+    // 6. Pola tanda seru / tanya beruntun dengan kata komplain / desakan
+    if (preg_match('/(!{2,}|\?{2,})/', $textLower)) {
+        if (preg_match('/(woy|woi|lama|bales|jawab|respon|gimana|gmn|piye|mana|beneran|parah|halo|tolong)/i', $textLower)) {
+            return true;
+        }
+    }
+
+    // 7. Shouting ALL CAPS: jika teks panjang minimal 12 karakter dan >= 80% huruf kapital serta ada nada keluhan
+    $lettersOnly = preg_replace('/[^A-Za-z]/', '', $trimmed);
+    if (strlen($lettersOnly) >= 12) {
+        $upperCount = strlen(preg_replace('/[^A-Z]/', '', $lettersOnly));
+        if (($upperCount / strlen($lettersOnly)) >= 0.8) {
+            if (preg_match('/(LAMA|BALAS|RESPON|GIMANA|MANA|BISA|WOY|DARI TADI|KOK|KENAPA|ADMIN|BOT|RUSAK|KECEWA|PARAH)/', $trimmed)) {
+                return true;
+            }
+        }
+    }
+
+    return false;
+}
+
+/**
+ * Hentikan bot 100% untuk pelanggan yang kesal/marah, kirim permohonan maaf,
+ * dan kirim peringatan darurat ke admin & grup admin (#5839).
+ */
+function handleStopBotAngryCustomer($pdo, $phone, $userText, $replyMsg, $token, $url, $adminPhones = []) {
+    $nowStr = date('Y-m-d H:i:s');
+
+    // 1. Simpan pause 100% permanen (paused_by = 'angry') agar bot tidak pernah membalas otomatis lagi
+    try {
+        $pdo->prepare("INSERT INTO bot_paused_phones (phone, paused_by, status, created_at, updated_at) 
+                       VALUES (?, 'angry', 'paused', ?, ?) 
+                       ON DUPLICATE KEY UPDATE paused_by='angry', status='paused', created_at=VALUES(created_at), updated_at=VALUES(updated_at)")
+            ->execute([$phone, $nowStr, $nowStr]);
+    } catch (\Exception $e) {
+        logIt("ERROR pausing angry phone: " . $e->getMessage());
+    }
+
+    // 2. Kirim pesan permintaan maaf dan eskalasi ke pelanggan
+    sendWA($phone, $replyMsg, $token, $url);
+    saveHistory($pdo, $phone, 'user', $userText);
+    saveHistory($pdo, $phone, 'assistant', $replyMsg);
+
+    // 3. Format nomor telepon untuk notifikasi
+    $displayPhone = $phone;
+    if (substr($phone, 0, 2) === '62') {
+        $displayPhone = '0' . substr($phone, 2);
+    }
+
+    // 4. Kirim notifikasi darurat ke Grup Admin
+    $groupId = '120363407269753786';
+    $groupMsg = "🚨 *PERINGATAN: PELANGGAN KESAL / MARAH*\n\n"
+              . "📱 *Nomor:* {$displayPhone} (https://wa.me/{$phone})\n"
+              . "💬 *Pesan Pelanggan:* \"" . substr($userText, 0, 250) . "\"\n\n"
+              . "⛔ *Bot WA telah di-STOP 100%* untuk nomor ini.\n"
+              . "Mohon admin segera buka WhatsApp dan balas langsung! 🙏";
+    sendWA($groupId, $groupMsg, $token, $url);
+
+    // 5. Kirim juga ke nomor admin personal jika terdaftar
+    if (!empty($adminPhones)) {
+        foreach ($adminPhones as $adm) {
+            if ($adm !== $phone) {
+                sendWA($adm, $groupMsg, $token, $url);
+            }
+        }
+    }
+
+    logIt("EMOTION HANDLED (ANGRY/FRUSTRATED): Bot STOPPED 100% for $phone. Alert dispatched to admin group.");
 }
 
 function buildFullKnowledge($pdo) {
