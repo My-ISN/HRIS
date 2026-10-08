@@ -346,7 +346,7 @@
               <input type="hidden" name="employee_id" value="<?= $selected_employee['user_id'] ?>">
               <input type="file" name="todo_image" id="todo_image_input_other" accept="image/*" style="display:none;">
               <div class="input-group mb-1 shadow-sm" style="border-radius:8px;overflow:hidden;background:#fff;border:1px solid #e2e8f0;">
-                <input type="text" name="regular_task_description" id="regular_task_description_other" class="form-control border-0 py-4 px-3" placeholder="<?= lang('Dashboard.dashboard_create_todo') ?>... (bisa paste gambar / klik tombol gambar)" required style="height:50px;background:transparent;">
+                <input type="text" name="regular_task_description" id="regular_task_description_other" class="form-control border-0 py-4 px-3" placeholder="<?= lang('Dashboard.dashboard_create_todo') ?>..." required style="height:50px;background:transparent;">
                 <div class="input-group-append">
                   <button type="button" class="btn btn-light border-0 px-3" id="btn_pick_image_other" title="Pilih / Upload Gambar" style="background:#f1f5f9;color:#475569;display:flex;align-items:center;justify-content:center;cursor:pointer;">
                     <i class="feather icon-image" style="font-size:17px;"></i>
@@ -447,7 +447,7 @@
             <input type="hidden" name="type" value="add_regular">
             <input type="file" name="todo_image" id="todo_image_input_self" accept="image/*" style="display:none;">
             <div class="input-group mb-1 shadow-sm" style="border-radius:8px;overflow:hidden;background:#fff;border:1px solid #e2e8f0;">
-              <input type="text" name="regular_task_description" id="regular_task_description_self" class="form-control border-0 py-4 px-3" placeholder="<?= lang('Dashboard.dashboard_create_todo') ?>... (bisa paste gambar / klik tombol gambar)" required style="height:50px;background:transparent;">
+              <input type="text" name="regular_task_description" id="regular_task_description_self" class="form-control border-0 py-4 px-3" placeholder="<?= lang('Dashboard.dashboard_create_todo') ?>..." required style="height:50px;background:transparent;">
               <div class="input-group-append">
                 <button type="button" class="btn btn-light border-0 px-3" id="btn_pick_image_self" title="Pilih / Upload Gambar" style="background:#f1f5f9;color:#475569;display:flex;align-items:center;justify-content:center;cursor:pointer;">
                   <i class="feather icon-image" style="font-size:17px;"></i>
