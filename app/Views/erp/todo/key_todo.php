@@ -81,12 +81,12 @@
 
   <div class="row justify-content-md-center">
     <div class="col-xl-12">
-      <?php if ($user_info['user_type'] == 'company' || in_array('todo_ist', staff_role_resource())): ?>
+      <?php if (!empty($is_admin) || $user_info['user_type'] == 'company' || in_array('todo_ist', staff_role_resource())): ?>
         <div class="card">
           <div class="card-header" style="flex-direction:column;align-items:flex-start;gap:10px;">
             <div class="d-flex w-100 align-items-center justify-content-between flex-wrap" style="gap:8px;">
               <h5 class="mb-0"><?= lang('Dashboard.dashboard_to_do_list'); ?></h5>
-              <?php if ($user_info['user_type'] == 'company' && !empty($employees)): ?>
+              <?php if ((!empty($is_admin) || $user_info['user_type'] == 'company') && !empty($employees)): ?>
                 <div>
                   <form method="get" action="<?= site_url('erp/todo') ?>">
                     <select name="employee_id" id="employee_select" class="form-control-sm">
@@ -103,7 +103,7 @@
               <?php endif; ?>
             </div>
 
-            <?php if ($user_info['user_type'] == 'company' && !empty($shortcut_employees)): ?>
+            <?php if ((!empty($is_admin) || $user_info['user_type'] == 'company') && !empty($shortcut_employees)): ?>
               <div class="d-flex align-items-center flex-wrap" style="gap:6px;margin-top:4px;">
                 <span style="font-size:11px;font-weight:600;color:#94a3b8;letter-spacing:.06em;text-transform:uppercase;margin-right:4px;">Shortcut:</span>
                 <?php foreach ($shortcut_employees as $sc): ?>
@@ -332,7 +332,7 @@
               </div>
             </div>
 
-            <?php if ($user_info['user_type'] == 'company' && isset($selected_employee) && $selected_employee): ?>
+            <?php if ((!empty($is_admin) || $user_info['user_type'] == 'company') && isset($selected_employee) && $selected_employee): ?>
               <div class="alert alert-info border-0 shadow-none d-flex align-items-center mb-4" style="background:rgba(70,128,255,0.08);border-radius:8px;">
                 <i class="feather icon-info h4 mb-0 mr-3 text-primary"></i>
                 <div>
@@ -344,19 +344,22 @@
               <?= form_open('erp/todo/add_todo', ['name' => 'add_todo_other', 'autocomplete' => 'off', 'id' => 'add_todo_other_form', 'enctype' => 'multipart/form-data']) ?>
               <input type="hidden" name="type" value="add_regular">
               <input type="hidden" name="employee_id" value="<?= $selected_employee['user_id'] ?>">
-              <input type="file" name="todo_image" id="todo_image_input" accept="image/*" style="display:none;">
-              <div class="input-group mb-1 shadow-sm" style="border-radius:8px;overflow:hidden;">
-                <input type="text" name="regular_task_description" id="regular_task_description" class="form-control border-0 py-4 px-3" placeholder="<?= lang('Dashboard.dashboard_create_todo') ?>... (bisa paste gambar)" required style="height:50px;background:#fcfcfc;">
+              <input type="file" name="todo_image" id="todo_image_input_other" accept="image/*" style="display:none;">
+              <div class="input-group mb-1 shadow-sm" style="border-radius:8px;overflow:hidden;background:#fff;border:1px solid #e2e8f0;">
+                <input type="text" name="regular_task_description" id="regular_task_description_other" class="form-control border-0 py-4 px-3" placeholder="<?= lang('Dashboard.dashboard_create_todo') ?>..." required style="height:50px;background:transparent;">
                 <div class="input-group-append">
+                  <button type="button" class="btn btn-light border-0 px-3" id="btn_pick_image_other" title="Pilih / Upload Gambar" style="background:#f1f5f9;color:#475569;display:flex;align-items:center;justify-content:center;cursor:pointer;">
+                    <i class="feather icon-image" style="font-size:17px;"></i>
+                  </button>
                   <button type="submit" class="btn btn-primary px-4 font-weight-bold"><i class="fa fa-plus mr-1"></i> TUGASKAN</button>
                 </div>
               </div>
-              <div id="todo_image_preview_box" style="display:none;margin-bottom:14px;">
+              <div id="todo_image_preview_box_other" style="display:none;margin-top:6px;margin-bottom:14px;">
                 <div style="position:relative;display:inline-block;">
-                  <img id="todo_image_preview" src="" style="max-height:70px;border-radius:8px;border:1px solid #e2e8f0;">
-                  <span onclick="removeTodoImagePreview()" style="position:absolute;top:-8px;right:-8px;background:#ef4444;color:#fff;width:20px;height:20px;border-radius:50%;display:flex;align-items:center;justify-content:center;cursor:pointer;font-size:12px;box-shadow:0 1px 3px rgba(0,0,0,.3);">&times;</span>
+                  <img id="todo_image_preview_other" src="" style="max-height:75px;border-radius:8px;border:1px solid #e2e8f0;">
+                  <span onclick="removeTodoImagePreviewOther()" style="position:absolute;top:-8px;right:-8px;background:#ef4444;color:#fff;width:20px;height:20px;border-radius:50%;display:flex;align-items:center;justify-content:center;cursor:pointer;font-size:12px;box-shadow:0 1px 3px rgba(0,0,0,.3);">&times;</span>
                 </div>
-                <div style="font-size:11px;color:#94a3b8;margin-top:2px;">Gambar akan disertakan saat tugas dibuat</div>
+                <div style="font-size:11px;color:#94a3b8;margin-top:2px;">Gambar terpilih akan disertakan saat tugas dibuat</div>
               </div>
               <?= form_close() ?>
               <hr class="mb-4">
@@ -370,7 +373,7 @@
                         <span class="custom-control-label"><?= $etodo['description'] ?>
                           <?php if (!empty($etodo['image_path'])): ?>
                             <a href="#!" onclick="event.preventDefault(); openTodoImageModal('<?= esc(base_url($etodo['image_path'])) ?>');" title="Lihat gambar" style="display:inline-flex;vertical-align:middle;margin-left:6px;">
-                              <img src="<?= esc(base_url($etodo['image_path'])) ?>" style="width:22px;height:22px;object-fit:cover;border-radius:4px;border:1px solid #cbd5e1;">
+                              <img src="<?= esc(base_url($etodo['image_path'])) ?>" style="width:22px;height:22px;object-fit:cover;border-radius:4px;border:1px solid #cbd5e1;cursor:pointer;">
                             </a>
                           <?php endif; ?>
                           <?php if (isset($etodo['is_recurring']) && $etodo['is_recurring'] == 1): ?>
@@ -387,7 +390,7 @@
 
                       <a href="#!" class="btn btn-sm btn-icon btn-light-success mr-1" onclick="openEditModal('<?= $etodo['todo_item_id'] ?>', '<?= addslashes($etodo['description']); ?>');" title="Edit"><i class="feather icon-edit"></i></a>
                       
-                      <?php if ($user_info['user_type'] == 'company'): ?>
+                      <?php if (!empty($is_admin) || $user_info['user_type'] == 'company'): ?>
                         <a href="#!" class="btn btn-sm btn-icon btn-light-warning mr-1" onclick="openTransferModal('<?= $etodo['todo_item_id'] ?>');" title="Transfer"><i class="feather icon-shuffle"></i></a>
                       <?php endif; ?>
 
@@ -440,13 +443,24 @@
             <div class="my-4" style="height:1px;background:linear-gradient(to right, #e2e8f0, transparent);"></div>
             <h5 class="mb-3 mt-4"><?= lang('Dashboard.dashboard_your_todos') ?></h5>
             
-            <?= form_open('erp/todo/add_todo', ['name' => 'add_todo_regular', 'autocomplete' => 'off']) ?>
+            <?= form_open('erp/todo/add_todo', ['name' => 'add_todo_regular', 'id' => 'add_todo_regular_form', 'autocomplete' => 'off', 'enctype' => 'multipart/form-data']) ?>
             <input type="hidden" name="type" value="add_regular">
-            <div class="input-group mb-2 shadow-sm" style="border-radius:8px;overflow:hidden;">
-              <input type="text" name="regular_task_description" class="form-control border-0 py-4 px-3" placeholder="<?= lang('Dashboard.dashboard_create_todo') ?>..." required style="height:50px;background:#fcfcfc;">
+            <input type="file" name="todo_image" id="todo_image_input_self" accept="image/*" style="display:none;">
+            <div class="input-group mb-1 shadow-sm" style="border-radius:8px;overflow:hidden;background:#fff;border:1px solid #e2e8f0;">
+              <input type="text" name="regular_task_description" id="regular_task_description_self" class="form-control border-0 py-4 px-3" placeholder="<?= lang('Dashboard.dashboard_create_todo') ?>..." required style="height:50px;background:transparent;">
               <div class="input-group-append">
+                <button type="button" class="btn btn-light border-0 px-3" id="btn_pick_image_self" title="Pilih / Upload Gambar" style="background:#f1f5f9;color:#475569;display:flex;align-items:center;justify-content:center;cursor:pointer;">
+                  <i class="feather icon-image" style="font-size:17px;"></i>
+                </button>
                 <button type="submit" class="btn btn-primary px-4 font-weight-bold"><i class="fa fa-plus mr-1"></i> <?= lang('Main.xin_add') ?></button>
               </div>
+            </div>
+            <div id="todo_image_preview_box_self" style="display:none;margin-top:6px;margin-bottom:14px;">
+              <div style="position:relative;display:inline-block;">
+                <img id="todo_image_preview_self" src="" style="max-height:75px;border-radius:8px;border:1px solid #e2e8f0;">
+                <span onclick="removeTodoImagePreviewSelf()" style="position:absolute;top:-8px;right:-8px;background:#ef4444;color:#fff;width:20px;height:20px;border-radius:50%;display:flex;align-items:center;justify-content:center;cursor:pointer;font-size:12px;box-shadow:0 1px 3px rgba(0,0,0,.3);">&times;</span>
+              </div>
+              <div style="font-size:11px;color:#94a3b8;margin-top:2px;">Gambar terpilih akan disertakan saat tugas dibuat</div>
             </div>
             <?= form_close() ?>
 
@@ -548,6 +562,11 @@
                           <input type="checkbox" class="custom-control-input todo-checkbox" <?= $items['is_done'] ? 'checked' : '' ?>>
                           <span class="custom-control-label">
                           <?= $items['description'] ?>
+                          <?php if (!empty($items['image_path'])): ?>
+                            <a href="#!" onclick="event.preventDefault(); openTodoImageModal('<?= esc(base_url($items['image_path'])) ?>');" title="Lihat gambar" style="display:inline-flex;vertical-align:middle;margin-left:6px;">
+                              <img src="<?= esc(base_url($items['image_path'])) ?>" style="width:22px;height:22px;object-fit:cover;border-radius:4px;border:1px solid #cbd5e1;cursor:pointer;">
+                            </a>
+                          <?php endif; ?>
                           <?php if (!empty($items['created_at'])): ?>
                           <span style="font-size:10px;padding:1px 7px;border-radius:99px;margin-left:6px;font-weight:500;<?= todoAgeBadgeStyle($items['created_at'], $items['is_done']) ?>"><?= todoTimeAgo($items['created_at']) ?></span>
                           <?php endif; ?>
@@ -596,6 +615,11 @@
                         <input type="checkbox" class="custom-control-input todo-checkbox" <?= $items['is_done'] ? 'checked' : '' ?>>
                         <span class="custom-control-label">
                           <?= $items['description'] ?>
+                          <?php if (!empty($items['image_path'])): ?>
+                            <a href="#!" onclick="event.preventDefault(); openTodoImageModal('<?= esc(base_url($items['image_path'])) ?>');" title="Lihat gambar" style="display:inline-flex;vertical-align:middle;margin-left:6px;">
+                              <img src="<?= esc(base_url($items['image_path'])) ?>" style="width:22px;height:22px;object-fit:cover;border-radius:4px;border:1px solid #cbd5e1;cursor:pointer;">
+                            </a>
+                          <?php endif; ?>
                           <span class="badge badge-info ml-2"><?= lang('Dashboard.xin_recurring') ?></span>
                           <?php if (!empty($items['created_at'])): ?>
                           <span style="font-size:10px;padding:1px 7px;border-radius:99px;margin-left:4px;font-weight:500;<?= todoAgeBadgeStyle($items['created_at'], $items['is_done']) ?>"><?= todoTimeAgo($items['created_at']) ?></span>
@@ -1202,12 +1226,38 @@
 
   });
 
-  // ── PASTE GAMBAR KE TODO INPUT ──────────────────────────────────────
-  (function() {
-    var descInput = document.getElementById('regular_task_description');
-    var fileInput = document.getElementById('todo_image_input');
-    if (!descInput || !fileInput) return;
+  // ── HELPER SETUP IMAGE UPLOAD & PASTE ───────────────────────────────────
+  function setupTodoImageUpload(fileInputId, descInputId, pickBtnId, previewBoxId, previewImgId) {
+    var fileInput  = document.getElementById(fileInputId);
+    var descInput  = document.getElementById(descInputId);
+    var pickBtn    = document.getElementById(pickBtnId);
+    var previewBox = document.getElementById(previewBoxId);
+    var previewImg = document.getElementById(previewImgId);
 
+    if (!fileInput || !descInput) return;
+
+    // Klik tombol Image Picker
+    if (pickBtn) {
+      pickBtn.addEventListener('click', function(e) {
+        e.preventDefault();
+        fileInput.click();
+      });
+    }
+
+    // File terpilih via dialog file picker
+    fileInput.addEventListener('change', function(e) {
+      if (this.files && this.files[0]) {
+        var file = this.files[0];
+        var reader = new FileReader();
+        reader.onload = function(ev) {
+          if (previewImg) previewImg.src = ev.target.result;
+          if (previewBox) previewBox.style.display = 'block';
+        };
+        reader.readAsDataURL(file);
+      }
+    });
+
+    // Paste gambar clipboard langsung di input teks
     descInput.addEventListener('paste', function(e) {
       var items = (e.clipboardData || window.clipboardData).items;
       if (!items) return;
@@ -1220,22 +1270,40 @@
 
           var reader = new FileReader();
           reader.onload = function(ev) {
-            document.getElementById('todo_image_preview').src = ev.target.result;
-            document.getElementById('todo_image_preview_box').style.display = 'block';
+            if (previewImg) previewImg.src = ev.target.result;
+            if (previewBox) previewBox.style.display = 'block';
           };
           reader.readAsDataURL(blob);
 
-          e.preventDefault();
+          if (typeof toastr !== 'undefined') {
+            toastr.info('Gambar berhasil ditempel!');
+          }
           break;
         }
       }
     });
-  })();
+  }
 
-  function removeTodoImagePreview() {
-    document.getElementById('todo_image_input').value = '';
-    document.getElementById('todo_image_preview_box').style.display = 'none';
-    document.getElementById('todo_image_preview').src = '';
+  // Inisialisasi untuk form penugasan orang lain & form tugas sendiri
+  setupTodoImageUpload('todo_image_input_other', 'regular_task_description_other', 'btn_pick_image_other', 'todo_image_preview_box_other', 'todo_image_preview_other');
+  setupTodoImageUpload('todo_image_input_self', 'regular_task_description_self', 'btn_pick_image_self', 'todo_image_preview_box_self', 'todo_image_preview_self');
+
+  function removeTodoImagePreviewOther() {
+    var fi = document.getElementById('todo_image_input_other');
+    if (fi) fi.value = '';
+    var box = document.getElementById('todo_image_preview_box_other');
+    if (box) box.style.display = 'none';
+    var img = document.getElementById('todo_image_preview_other');
+    if (img) img.src = '';
+  }
+
+  function removeTodoImagePreviewSelf() {
+    var fi = document.getElementById('todo_image_input_self');
+    if (fi) fi.value = '';
+    var box = document.getElementById('todo_image_preview_box_self');
+    if (box) box.style.display = 'none';
+    var img = document.getElementById('todo_image_preview_self');
+    if (img) img.src = '';
   }
 
   // ── POPUP GAMBAR TODO (FULL VIEW) ───────────────────────────────────

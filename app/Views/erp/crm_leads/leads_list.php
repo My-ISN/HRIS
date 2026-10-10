@@ -1,6 +1,28 @@
 <?php
+/**
+ * CRM Leads List View
+ *
+ * @var int $total_leads
+ * @var int $new_leads
+ * @var int $today_followups
+ * @var int $today_new_leads
+ * @var int $deal_leads
+ * @var array $categories
+ * @var array $staff_members_filter
+ * @var array $upcoming_reminders
+ */
 use App\Models\CrmCategoriesModel;
-$session = \Config\Services::session();
+
+$total_leads          = $total_leads ?? 0;
+$new_leads            = $new_leads ?? 0;
+$today_followups      = $today_followups ?? 0;
+$today_new_leads      = $today_new_leads ?? 0;
+$deal_leads           = $deal_leads ?? 0;
+$categories           = $categories ?? [];
+$staff_members_filter = $staff_members_filter ?? [];
+$upcoming_reminders   = $upcoming_reminders ?? [];
+
+$session  = \Config\Services::session();
 $usession = $session->get('sup_username');
 ?>
 
@@ -22,79 +44,124 @@ $usession = $session->get('sup_username');
   border: 1px solid #ffeeba;
   border-radius: 8px;
 }
+
+/* Clean Unified CRM Navigation Bar */
+.crm-top-nav-card {
+  background: #ffffff;
+  border-radius: 12px;
+  padding: 6px 10px;
+  box-shadow: 0 1px 4px rgba(0,0,0,0.06);
+  border: 1px solid #edf2f7;
+  margin-top: 8px;
+  margin-bottom: 20px;
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  overflow-x: auto;
+  white-space: nowrap;
+  -webkit-overflow-scrolling: touch;
+  scrollbar-width: thin;
+}
+.crm-top-nav-card::-webkit-scrollbar {
+  height: 4px;
+}
+.crm-top-nav-card::-webkit-scrollbar-thumb {
+  background: #e2e8f0;
+  border-radius: 4px;
+}
+.crm-nav-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 14px;
+  border-radius: 8px;
+  text-decoration: none;
+  color: #475569;
+  font-size: 13px;
+  font-weight: 500;
+  transition: all 0.15s ease;
+  border: 1px solid transparent;
+  flex-shrink: 0;
+}
+.crm-nav-pill:hover {
+  color: #2563eb;
+  background: #f8fafc;
+  border-color: #e2e8f0;
+  text-decoration: none;
+}
+.crm-nav-pill.active {
+  background: #eff6ff;
+  color: #2563eb;
+  border-color: #bfdbfe;
+  font-weight: 600;
+}
+.crm-nav-pill .pill-icon {
+  width: 28px;
+  height: 28px;
+  border-radius: 6px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: #f1f5f9;
+  color: #64748b;
+  flex-shrink: 0;
+}
+.crm-nav-pill.active .pill-icon {
+  background: #2563eb;
+  color: #ffffff;
+}
+.crm-nav-pill:hover:not(.active) .pill-icon {
+  background: #e2e8f0;
+  color: #1e293b;
+}
 </style>
 
-<!-- Wizard-like Top Navigation Tabs -->
-<div id="smartwizard-2" class="border-bottom smartwizard-example sw-main sw-theme-default mt-2">
-  <ul class="nav nav-tabs step-anchor">
-    <li class="nav-item active">
-      <a href="<?= site_url('erp/crm-leads');?>" class="mb-3 nav-link">
-        <span class="sw-done-icon feather icon-check-circle"></span>
-        <span class="sw-icon fas fa-users"></span>
-        CRM Prospek
-        <div class="text-muted small">Manage Prospek / Leads</div>
-      </a>
-    </li>
-    <li class="nav-item clickable">
-      <a href="<?= site_url('erp/crm-leads/find-targets');?>" class="mb-3 nav-link">
-        <span class="sw-done-icon feather icon-check-circle"></span>
-        <span class="sw-icon fas fa-search-location"></span>
-        Cari Target Baru
-        <div class="text-muted small">Auto-cari dari Google Places</div>
-      </a>
-    </li>
-    <?php
-    $UsersModel = new \App\Models\UsersModel();
-    $user_info = $UsersModel->where('user_id', $usession['sup_user_id'])->first();
-    $is_company = ($user_info && $user_info['user_type'] == 'company');
-    if ($is_company || in_array('crm_customers1', staff_role_resource())): 
-    ?>
-    <li class="nav-item clickable">
-      <a href="<?= site_url('erp/crm-customers');?>" class="mb-3 nav-link">
-        <span class="sw-done-icon feather icon-check-circle"></span>
-        <span class="sw-icon fas fa-user-check"></span>
-        CRM Customer
-        <div class="text-muted small">Follow-up Rutin Customer (3 Bulan)</div>
-      </a>
-    </li>
-    <?php endif; ?>
-    <li class="nav-item clickable">
-      <a href="<?= site_url('erp/crm-leads/categories');?>" class="mb-3 nav-link">
-        <span class="sw-done-icon feather icon-check-circle"></span>
-        <span class="sw-icon fas fa-tags"></span>
-        Kategori Dinamis
-        <div class="text-muted small">Manage Lead Categories</div>
-      </a>
-    </li>
-    <li class="nav-item clickable">
-      <a href="<?= site_url('erp/crm-leads/sales-deals');?>" class="mb-3 nav-link">
-        <span class="sw-done-icon feather icon-check-circle"></span>
-        <span class="sw-icon fas fa-award"></span>
-        Rekap Deal Sales
-        <div class="text-muted small">Perolehan Deal Karyawan</div>
-      </a>
-    </li>
-    <?php if ($is_company || in_array('crm_chat_templates1', staff_role_resource())): ?>
-    <li class="nav-item clickable">
-      <a href="<?= site_url('erp/crm-leads/chat-templates');?>" class="mb-3 nav-link">
-        <span class="sw-done-icon feather icon-check-circle"></span>
-        <span class="sw-icon fas fa-comment-dots"></span>
-        Template Chat WA
-        <div class="text-muted small">Kelola Template Pesan WhatsApp</div>
-      </a>
-    </li>
-    <?php endif; ?>
-    <?php if ($is_company || in_array('crm_email_templates1', staff_role_resource())): ?>
-    <li class="nav-item clickable">
-      <a href="<?= site_url('erp/crm-leads/email-templates');?>" class="mb-3 nav-link">
-        <span class="sw-done-icon feather icon-check-circle"></span>
-        <span class="sw-icon fas fa-envelope"></span>
-        Template Email
-        <div class="text-muted small">Kelola Template Email Marketing</div>
-      </a>
-    </li>
-    <?php endif; ?>
-  </ul>
+<?php
+$UsersModel = new \App\Models\UsersModel();
+$user_info = $UsersModel->where('user_id', $usession['sup_user_id'])->first();
+$is_company = ($user_info && $user_info['user_type'] == 'company');
+?>
+
+<!-- Top CRM Navigation Bar -->
+<div class="crm-top-nav-card">
+  <a href="<?= site_url('erp/crm-dashboard'); ?>" class="crm-nav-pill">
+    <span class="pill-icon"><i data-feather="bar-chart-2" style="width:15px; height:15px;"></i></span>
+    <span>Dashboard CRM</span>
+  </a>
+  <a href="<?= site_url('erp/crm-leads'); ?>" class="crm-nav-pill active">
+    <span class="pill-icon"><i data-feather="users" style="width:15px; height:15px;"></i></span>
+    <span>CRM Prospek</span>
+  </a>
+  <a href="<?= site_url('erp/crm-leads/find-targets'); ?>" class="crm-nav-pill">
+    <span class="pill-icon"><i data-feather="map-pin" style="width:15px; height:15px;"></i></span>
+    <span>Cari Target Baru</span>
+  </a>
+  <?php if ($is_company || in_array('crm_customers1', staff_role_resource())): ?>
+  <a href="<?= site_url('erp/crm-customers'); ?>" class="crm-nav-pill">
+    <span class="pill-icon"><i data-feather="user-check" style="width:15px; height:15px;"></i></span>
+    <span>CRM Customer</span>
+  </a>
+  <?php endif; ?>
+  <a href="<?= site_url('erp/crm-leads/categories'); ?>" class="crm-nav-pill">
+    <span class="pill-icon"><i data-feather="tag" style="width:15px; height:15px;"></i></span>
+    <span>Kategori Dinamis</span>
+  </a>
+  <a href="<?= site_url('erp/crm-leads/sales-deals'); ?>" class="crm-nav-pill">
+    <span class="pill-icon"><i data-feather="award" style="width:15px; height:15px;"></i></span>
+    <span>Rekap Deal Sales</span>
+  </a>
+  <?php if ($is_company || in_array('crm_chat_templates1', staff_role_resource())): ?>
+  <a href="<?= site_url('erp/crm-leads/chat-templates'); ?>" class="crm-nav-pill">
+    <span class="pill-icon"><i data-feather="message-circle" style="width:15px; height:15px;"></i></span>
+    <span>Template Chat WA</span>
+  </a>
+  <?php endif; ?>
+  <?php if ($is_company || in_array('crm_email_templates1', staff_role_resource())): ?>
+  <a href="<?= site_url('erp/crm-leads/email-templates'); ?>" class="crm-nav-pill">
+    <span class="pill-icon"><i data-feather="mail" style="width:15px; height:15px;"></i></span>
+    <span>Template Email</span>
+  </a>
+  <?php endif; ?>
 </div>
 
 <hr class="border-light m-0 mb-3">
@@ -216,7 +283,7 @@ $usession = $session->get('sup_username');
 
 <!-- Inline Add Form Collapsible -->
 <div id="accordion">
-  <div id="add_form" class="collapse add-form" data-parent="#accordion" style="">
+  <div id="add_form" class="collapse add-form" data-parent="#accordion">
     <div class="card mb-3" style="border-radius: 8px; box-shadow: 0 2px 8px rgba(0,0,0,.06); border: none;">
       <div class="card-header bg-white py-3 d-flex justify-content-between align-items-center" style="border-bottom: 1px solid rgba(0,0,0,.06);">
         <h5 class="m-0 font-weight-bold" style="color: #2e3a59;"><i class="feather icon-users mr-2 text-primary"></i>Tambah Prospek Baru</h5>

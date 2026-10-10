@@ -13,6 +13,8 @@ namespace App\Controllers;
  * For security be sure to declare any new methods as protected or private.
  *
  * @package CodeIgniter
+ * @property \CodeIgniter\HTTP\IncomingRequest $request
+ * @property \CodeIgniter\HTTP\ResponseInterface $response
  */
 
 use CodeIgniter\Controller;

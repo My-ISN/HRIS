@@ -167,7 +167,7 @@ if (!empty($templates)) {
 
 <!-- Inline Add Form Collapsible (Same layout style as Bugs page) -->
 <div id="accordion">
-    <div id="add_form" class="collapse add-form" data-parent="#accordion" style="">
+    <div id="add_form" class="collapse add-form" data-parent="#accordion">
         <div class="card mb-3" style="border-radius: 8px; box-shadow: 0 2px 8px rgba(0,0,0,.06);">
             <div class="card-header bg-white py-3 d-flex justify-content-between align-items-center" style="border-bottom: 1px solid rgba(0,0,0,.06);">
                 <h5 class="m-0 font-weight-bold" style="color: #2e3a59;" id="form_card_title"><i class="feather icon-mail mr-2 text-primary"></i>Tambah Template Email</h5>

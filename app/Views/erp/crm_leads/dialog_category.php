@@ -1,3 +1,11 @@
+<?php
+/**
+ * Dialog Edit Category View
+ *
+ * @var array $category
+ */
+$category = $category ?? [];
+?>
 <div class="modal-header">
   <h5 class="modal-title"><i class="feather icon-edit mr-1"></i> Edit Kategori Prospek</h5>
   <button type="button" class="close" data-dismiss="modal" aria-label="Close">

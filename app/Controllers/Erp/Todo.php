@@ -13,6 +13,11 @@ use App\Models\NotificationsModel;
 use CodeIgniter\HTTP\Exceptions\HTTPException;
 use CodeIgniter\Pager\Pager;
 
+/**
+ * Class Todo
+ * 
+ * @property \CodeIgniter\HTTP\IncomingRequest $request
+ */
 class Todo extends BaseController
 {
     public function index()
@@ -41,7 +46,7 @@ class Todo extends BaseController
         $perPage = is_numeric($perPage) && $perPage > 0 ? (int)$perPage : 10;
         $search  = $this->request->getGet('search', FILTER_SANITIZE_STRING);
 
-        $is_admin = in_array($user_info['user_type'], ['company', 'super_user']);
+        $is_admin = in_array($user_info['user_type'], ['company', 'super_user']) || ($user_info['user_type'] === 'staff' && in_array((int)($user_info['user_role_id'] ?? 0), [1, 40]));
 
         if ($is_admin) {
             $employees = $UsersModel->getActiveEmployees();
@@ -122,27 +127,7 @@ class Todo extends BaseController
         // Pagination for staff or self-todo
         $today = date('Y-m-d');
 
-        if ($user_info['user_type'] == 'staff') {
-            $todo_builder = $TodoModel
-                ->where('yeeted_at', null)
-                ->where('company_id', $user_info['company_id'])
-                ->where('user_id', $usession['sup_user_id'])
-                ->orderBy('is_done', 'ASC')->orderBy('priority', 'ASC')->orderBy('todo_item_id', 'DESC');
-            
-            if ($search) {
-                $todo_builder->like('description', $search);
-            }
-
-            $todo = $todo_builder->paginate($perPage, 'default');
-            $pager = $TodoModel->pager;
-
-            $whereBase          = ['yeeted_at' => null, 'company_id' => $user_info['company_id'], 'user_id' => $usession['sup_user_id']];
-            $todo_total         = $TodoModel->where($whereBase)->countAllResults();
-            $todo_done          = $TodoModel->where($whereBase)->where('is_done', 1)->countAllResults();
-            $todo_done_today    = $TodoModel->where($whereBase)->where('is_done', 1)->where("DATE(done_at)", $today)->countAllResults();
-            $todo_created_today = $TodoModel->where($whereBase)->where("DATE(created_at)", $today)->countAllResults();
-
-        } elseif ($is_admin) {
+        if ($is_admin) {
             // Admin/super_user — tampilkan todo milik sendiri, tapi stat ikuti karyawan yang dipilih
             $selectedId = $this->request->getGet('employee_id');
             $viewUserId = $selectedId ?: $usession['sup_user_id'];
@@ -167,11 +152,12 @@ class Todo extends BaseController
             $todo_created_today = $TodoModel->where($whereBase)->where("DATE(created_at)", $today)->countAllResults();
 
         } else {
+            // Staff biasa: hanya todo milik dirinya sendiri
             $todo_builder = $TodoModel
                 ->where('yeeted_at', null)
                 ->where('user_id', $usession['sup_user_id'])
                 ->orderBy('is_done', 'ASC')->orderBy('priority', 'ASC')->orderBy('todo_item_id', 'DESC');
-
+            
             if ($search) {
                 $todo_builder->like('description', $search);
             }
@@ -180,6 +166,9 @@ class Todo extends BaseController
             $pager = $TodoModel->pager;
 
             $whereBase          = ['yeeted_at' => null, 'user_id' => $usession['sup_user_id']];
+            if (!empty($user_info['company_id'])) {
+                $whereBase['company_id'] = $user_info['company_id'];
+            }
             $todo_total         = $TodoModel->where($whereBase)->countAllResults();
             $todo_done          = $TodoModel->where($whereBase)->where('is_done', 1)->countAllResults();
             $todo_done_today    = $TodoModel->where($whereBase)->where('is_done', 1)->where("DATE(done_at)", $today)->countAllResults();
@@ -205,6 +194,7 @@ class Todo extends BaseController
             'perPage'            => $perPage,
             'search'             => $search,
             'user_info'          => $user_info,
+            'is_admin'           => $is_admin,
             'all_users'          => $all_users,
             'todo_total'         => $todo_total,
             'todo_done'          => $todo_done,
@@ -642,6 +632,9 @@ class Todo extends BaseController
     }
 
     // FIXED UPDATE ITEM FUNCTION: HANDLES AJAX & REDIRECTS
+    /**
+     * @param int|string $item_id
+     */
     public function update_item($item_id)
     {
         $session  = \Config\Services::session();
