@@ -527,36 +527,7 @@ try {
     $msgId = $data['id'] ?? $data['message_id'] ?? $data['msg_id'] ?? null;
     $isInternalBatch = !empty($GLOBALS['_bot_wa_verified_batch']);
 
-    if (!$isInternalBatch && !$isGroup && !$isFromMe && $type === 'text' && !$hasNativeCoordinates) {
-        try {
-            WhatsAppMessageBatcher::ensureSchema($pdo);
-            $queueText = ($hasMapsLink || $locationCandidate !== null) ? $locationText : $text;
-
-            $dedupeKey = WhatsAppMessageBatcher::createDedupeKey(
-                $phone,
-                $queueText,
-                $type,
-                $msgId,
-                $data['timestamp'] ?? $data['time'] ?? null
-            );
-            $queued = WhatsAppMessageBatcher::enqueue(
-                $pdo,
-                $phone,
-                $queueText,
-                isset($data['pushName']) ? (string) $data['pushName'] : (isset($data['name']) ? (string) $data['name'] : null),
-                $dedupeKey
-            );
-            logIt($queued
-                ? "MESSAGE QUEUED: phone=$phone id=" . ($msgId ?: 'fallback')
-                : "DUPLICATE QUEUED MESSAGE: phone=$phone id=" . ($msgId ?: 'fallback'));
-            http_response_code(200);
-            exit('OK');
-        } catch (\Throwable $e) {
-            logIt("MESSAGE QUEUE ERROR: phone=$phone " . $e->getMessage());
-            http_response_code(500);
-            exit('Message queue unavailable');
-        }
-    }
+    // Wablas calls this webhook directly; do not queue customer messages for a separate worker.
 
     if (!$isInternalBatch && $msgId) {
         $pdo->exec("CREATE TABLE IF NOT EXISTS bot_processed_messages (
@@ -2303,7 +2274,11 @@ echo 'OK';
 // ======= GLOBAL VARIABLES & CONSTANTS FOR BOT =======
 
 if (!defined('LOG_FILE')) {
-    define('LOG_FILE', FCPATH . '../../bot/wa_debug.log');
+    $legacyBotDirectory = rtrim(FCPATH . '../../bot', '/\\');
+    $logDirectory = is_dir($legacyBotDirectory) && is_writable($legacyBotDirectory)
+        ? $legacyBotDirectory
+        : WRITEPATH . 'logs';
+    define('LOG_FILE', rtrim($logDirectory, '/\\') . '/wa_debug.log');
 }
 if (!defined('WEBHOOK_SECRET')) {
     define('WEBHOOK_SECRET', 'hris2024bot');

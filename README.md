@@ -153,18 +153,6 @@ For open source projects, say how it is licensed.
 ## Project status
 If you have run out of energy or time for your project, put a note at the top of the README saying that development has slowed down or stopped completely. Someone may choose to fork your project or volunteer to step in as a maintainer or owner, allowing your project to keep going. You can also make an explicit request for maintainers.
 
-## WhatsApp message batching
+## WhatsApp webhook
 
-Incoming customer text messages are stored per phone and combined after a 3-second quiet period. The webhook only queues the message; a persistent CLI worker must be running to process batches:
-
-```sh
-php spark wa:process-messages
-```
-
-Keep this command running under the hosting provider's process manager or a supervised CLI service. To process only currently due batches and exit, use `php spark wa:process-messages --once`. An optional application base URL can be passed as the first argument when the configured `App.baseURL` is not the externally reachable URL:
-
-```sh
-php spark wa:process-messages https://your-host.example
-```
-
-The queue tables are created automatically. A batch whose internal HTTP dispatch outcome is uncertain is retained and not automatically resent, avoiding a duplicate customer reply; inspect the worker output and `bot_wa_message_queue` / `bot_wa_message_batch_state` tables if a worker is interrupted during processing.
+Incoming customer messages are processed directly by the Wablas webhook. No cron job or separate message worker is required for normal replies. The `wa:process-messages` command is retained only for any batches queued by older deployments.
