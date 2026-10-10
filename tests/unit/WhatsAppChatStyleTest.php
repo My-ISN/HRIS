@@ -59,6 +59,20 @@ class WhatsAppChatStyleTest extends TestCase
         $this->assertNull(WhatsAppChatStyle::nextDiscoveryQuestion($continuedHistory));
     }
 
+    public function testCurrentTimeAnswerDoesNotRepeatRentalDateQuestion(): void
+    {
+        $history = [
+            ['role' => 'user', 'content' => 'Mau sewa dong'],
+            ['role' => 'assistant', 'content' => 'Rencananya buat kapan, kak?'],
+            ['role' => 'user', 'content' => 'sekarang bs?'],
+        ];
+
+        $this->assertSame(
+            'Untuk sekarang perlu konfirmasi admin dulu ya, kak. Sewanya berapa hari?',
+            WhatsAppChatStyle::nextDiscoveryQuestion($history)
+        );
+    }
+
     public function testCatalogRequiresAnExplicitRequest(): void
     {
         $this->assertTrue(WhatsAppChatStyle::isCatalogRequest('Ada katalog?'));

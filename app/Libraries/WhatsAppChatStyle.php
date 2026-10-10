@@ -130,8 +130,13 @@ class WhatsAppChatStyle
             }
         }
         $context = implode("\n", $userMessages);
+        $lastUserMessage = end($userMessages);
+        if (preg_match('/\b(sekarang|hari ini)\b/i', (string) $lastUserMessage)
+            && preg_match('/\b(bisa|bs|ready|tersedia)\b/i', (string) $lastUserMessage)) {
+            return 'Untuk sekarang perlu konfirmasi admin dulu ya, kak. Sewanya berapa hari?';
+        }
 
-        $hasDate = (bool) preg_match('/\b(hari ini|besok|lusa|minggu depan|bulan depan|tanggal\s*\d{1,2}|\d{1,2}[\/-]\d{1,2})\b/i', $context);
+        $hasDate = (bool) preg_match('/\b(sekarang|hari ini|besok|lusa|minggu depan|bulan depan|tanggal\s*\d{1,2}|\d{1,2}[\/-]\d{1,2})\b/i', $context);
         $hasDuration = self::requestedDuration($context) !== null;
         $hasUnitCount = (bool) preg_match('/\b\d+\s*(unit|laptop|pcs|buah)\b/i', $context);
         $hasProcessor = self::requestedProcessor($context) !== null;
