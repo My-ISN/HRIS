@@ -73,6 +73,35 @@ class WhatsAppChatStyleTest extends TestCase
         );
     }
 
+    public function testDiscountReplyShowsActiveDiscountNameAndValue(): void
+    {
+        $reply = WhatsAppChatStyle::formatDiscountReply([
+            [
+                'name' => 'Promo pelanggan baru',
+                'type' => 'nominal',
+                'value' => 122222,
+                'min_sewa' => 500000,
+                'max_diskon' => 0,
+                'expired_date' => '2026-10-27',
+                'keterangan' => 'Berlaku untuk penyewaan laptop.',
+            ],
+        ]);
+
+        $this->assertStringContainsString('Promo pelanggan baru', $reply);
+        $this->assertStringContainsString('Rp122.222', $reply);
+        $this->assertStringContainsString('minimal sewa Rp500.000', $reply);
+        $this->assertStringContainsString('berlaku sampai 27 Oct 2026', $reply);
+        $this->assertStringNotContainsString('/erp/diskon', $reply);
+    }
+
+    public function testDiscountReplyClearlyReportsWhenNoActiveDiscountExists(): void
+    {
+        $this->assertSame(
+            'Saat ini belum ada diskon aktif, kak 😊',
+            WhatsAppChatStyle::formatDiscountReply([])
+        );
+    }
+
     public function testCatalogRequiresAnExplicitRequest(): void
     {
         $this->assertTrue(WhatsAppChatStyle::isCatalogRequest('Ada katalog?'));

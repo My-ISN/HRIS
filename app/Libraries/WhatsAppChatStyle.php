@@ -92,6 +92,46 @@ class WhatsAppChatStyle
         return null;
     }
 
+    public static function formatDiscountReply(array $discounts): string
+    {
+        if (!$discounts) {
+            return 'Saat ini belum ada diskon aktif, kak 😊';
+        }
+
+        $lines = ['Diskon aktif saat ini kak 😊'];
+        foreach ($discounts as $discount) {
+            $name = trim((string) ($discount['name'] ?? ''));
+            if ($name === '') {
+                continue;
+            }
+
+            $value = (float) ($discount['value'] ?? 0);
+            $formattedValue = ($discount['type'] ?? '') === 'persen'
+                ? rtrim(rtrim(number_format($value, 2, ',', '.'), '0'), ',') . '%'
+                : 'Rp' . number_format($value, 0, ',', '.');
+            $line = '- ' . $name . ': potongan ' . $formattedValue;
+
+            if ((float) ($discount['min_sewa'] ?? 0) > 0) {
+                $line .= ', minimal sewa Rp' . number_format((float) $discount['min_sewa'], 0, ',', '.');
+            }
+            if (($discount['type'] ?? '') === 'persen' && (float) ($discount['max_diskon'] ?? 0) > 0) {
+                $line .= ', maksimal Rp' . number_format((float) $discount['max_diskon'], 0, ',', '.');
+            }
+            if (!empty($discount['expired_date'])) {
+                $line .= ', berlaku sampai ' . date('d M Y', strtotime((string) $discount['expired_date']));
+            }
+            if (!empty($discount['keterangan'])) {
+                $line .= '. ' . trim((string) $discount['keterangan']);
+            }
+
+            $lines[] = $line;
+        }
+
+        return count($lines) === 1
+            ? 'Saat ini belum ada diskon aktif, kak 😊'
+            : implode("\n", $lines);
+    }
+
     public static function isDiscoveryTurn(string $message, array $history): bool
     {
         if (self::isRentalIntent($message)) {

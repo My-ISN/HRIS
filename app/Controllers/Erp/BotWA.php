@@ -1820,21 +1820,19 @@ foreach ($promoKeywords as $kw) {
 }
 
 if ($isPromoCheck && !$isLocation) {
-    $isPelangganLama = $customer && !empty($customer['invoice_number']);
-
-    if ($isPelangganLama) {
-        // Pelanggan sudah pernah sewa — tanyakan ke bos, sambungkan ke admin
-        $nowStr = date('Y-m-d H:i:s');
-        $pdo->prepare("INSERT INTO bot_paused_phones (phone, paused_by, status, created_at, updated_at) VALUES (?, 'customer', 'paused', ?, ?) ON DUPLICATE KEY UPDATE status='paused', created_at=VALUES(created_at), updated_at=VALUES(updated_at)")
-            ->execute([$phone, $nowStr, $nowStr]);
-
-        $nama = $customer['nama_pribadi'] ?? 'Kak';
-        $msg  = "Sebentar ya kak *{$nama}*, kami tanyain dulu ke bos 🙏 nanti admin kami hubungi kakak ya.";
-        logIt("PROMO: pelanggan lama ($nama) — pause + sambungkan admin");
-    } else {
-        // Orang baru / belum pernah sewa — arahkan ke halaman diskon
-        $msg = "Info promo bisa cek di sini kak:\n🏷️ https://istanakomputer.com/HRIS/erp/diskon\n\nAda yang bisa dibantu lagi?";
-        logIt("PROMO: pelanggan baru — arahkan ke halaman diskon");
+    try {
+        $discountQuery = $pdo->prepare(
+            "SELECT name, type, value, min_sewa, max_diskon, expired_date, keterangan
+             FROM ci_rental_discounts
+             WHERE status = 'aktif' AND (expired_date IS NULL OR expired_date >= ?)
+             ORDER BY discount_id DESC"
+        );
+        $discountQuery->execute([date('Y-m-d')]);
+        $msg = WhatsAppChatStyle::formatDiscountReply($discountQuery->fetchAll(PDO::FETCH_ASSOC));
+        logIt("PROMO: active discounts loaded from ci_rental_discounts");
+    } catch (\Throwable $e) {
+        logIt("PROMO DATA ERROR: " . $e->getMessage());
+        $msg = 'Maaf kak, info diskon belum bisa saya cek sekarang.';
     }
 
     sendWA($phone, $msg, $token, $url);
