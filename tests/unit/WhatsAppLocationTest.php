@@ -120,6 +120,41 @@ class WhatsAppLocationTest extends TestCase
         $this->assertCount(2, $merged['candidates']);
     }
 
+    public function testConflictChoiceResolvesExplicitNumberOrOrdinal(): void
+    {
+        $options = [
+            ['text' => 'Jl. Kemang Raya No. 35, Bekasi'],
+            ['text' => 'Jl. Sudirman No. 10, Jakarta'],
+        ];
+
+        $this->assertSame($options[0]['text'], WhatsAppLocation::resolveConflictChoice('1', $options));
+        $this->assertSame($options[0]['text'], WhatsAppLocation::resolveConflictChoice('yang pertama', $options));
+        $this->assertSame($options[1]['text'], WhatsAppLocation::resolveConflictChoice('2', $options));
+        $this->assertSame($options[1]['text'], WhatsAppLocation::resolveConflictChoice('yang kedua', $options));
+    }
+
+    public function testIniSelectsMostRecentlyProvidedConflictAddress(): void
+    {
+        $options = [
+            ['text' => 'Alamat pertama, Bekasi'],
+            ['text' => 'Alamat kedua, Jakarta'],
+        ];
+
+        $this->assertSame($options[1]['text'], WhatsAppLocation::resolveConflictChoice('ini', $options));
+        $this->assertSame($options[1]['text'], WhatsAppLocation::resolveConflictChoice('yang ini.', $options));
+    }
+
+    public function testUnclearConflictChoiceDoesNotSelectAnAddress(): void
+    {
+        $options = [
+            ['text' => 'Alamat pertama, Bekasi'],
+            ['text' => 'Alamat kedua, Jakarta'],
+        ];
+
+        $this->assertNull(WhatsAppLocation::resolveConflictChoice('iya', $options));
+        $this->assertNull(WhatsAppLocation::resolveConflictChoice('terserah', $options));
+    }
+
     public function testDifferentCityInFollowUpIsNotAppendedToTheOldAddress(): void
     {
         $first = WhatsAppLocation::candidate('Lokasi saya di Bekasi');

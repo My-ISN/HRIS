@@ -1287,6 +1287,33 @@ $locationCandidate = WhatsAppLocation::candidate(
     $locationText !== '' ? $locationText : $text,
     $locationContext !== null && !empty($locationContext['address'])
 );
+$pendingLocationConflict = expGetPending($pdo, $phone, 'customer_location_conflict');
+$selectedConflictAddress = (!$isLocation && $pendingLocationConflict)
+    ? WhatsAppLocation::resolveConflictChoice($text, $pendingLocationConflict)
+    : null;
+if ($selectedConflictAddress !== null) {
+    $locationCandidate = [
+        'text' => $selectedConflictAddress,
+        'explicit' => true,
+        'broad' => false,
+    ];
+    $locationContext = null;
+    expClearPending($pdo, $phone, 'customer_location_conflict');
+    logIt("LOCATION CONFLICT RESOLVED: phone=$phone");
+} elseif ($pendingLocationConflict && !$locationCandidate && !$isLocation) {
+    $options = [];
+    foreach (array_values($pendingLocationConflict) as $index => $candidate) {
+        $address = trim((string) ($candidate['text'] ?? ''));
+        if ($address !== '') {
+            $options[] = ($index + 1) . '. ' . $address;
+        }
+    }
+    $replyMsg = "Pilih alamat pengantaran yang benar ya, kak:\n" . implode("\n", $options) . "\nBalas 1 atau 2.";
+    sendWA($phone, $replyMsg, $token, $url);
+    saveHistory($pdo, $phone, 'assistant', $replyMsg);
+    logIt("LOCATION CONFLICT: awaiting numbered selection from $phone");
+    http_response_code(200); exit('OK');
+}
 $addressToGeocode = '';
 if ($locationCandidate && !$isLocation) {
     $mergedLocation = WhatsAppLocation::merge($locationContext, $locationCandidate);
@@ -1295,12 +1322,19 @@ if ($locationCandidate && !$isLocation) {
             return $candidate['text'] ?? '';
         }, $mergedLocation['candidates']);
         $locationAlternatives = array_values(array_filter(array_unique($locationAlternatives)));
-        $replyMsg = 'Saya menemukan lebih dari satu kemungkinan alamat: ' . implode(' atau ', $locationAlternatives)
-            . '. Yang mana lokasi pengantarannya, kak?';
+        expSavePending($pdo, $phone, array_map(static function ($address) {
+            return ['text' => $address];
+        }, $locationAlternatives), 'customer_location_conflict');
+        $options = [];
+        foreach ($locationAlternatives as $index => $address) {
+            $options[] = ($index + 1) . '. ' . $address;
+        }
+        $replyMsg = "Saya menemukan dua kemungkinan alamat. Pilih lokasi pengantarannya ya, kak:\n"
+            . implode("\n", $options) . "\nBalas 1 atau 2.";
         expClearPending($pdo, $phone, 'address_confirm');
         sendWA($phone, $replyMsg, $token, $url);
         saveHistory($pdo, $phone, 'assistant', $replyMsg);
-        logIt("LOCATION CONTEXT CONFLICT: phone=$phone alternatives=" . implode(' | ', $locationAlternatives));
+        logIt("LOCATION CONTEXT CONFLICT: phone=$phone options=" . count($locationAlternatives));
         http_response_code(200); exit('OK');
     }
 

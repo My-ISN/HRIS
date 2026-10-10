@@ -112,6 +112,30 @@ class WhatsAppLocation
         return preg_match('/\b(?:ongkir|ongkos\s*kirim|biaya\s*kirim|tarif\s*kirim)\b/iu', $text) === 1;
     }
 
+    public static function resolveConflictChoice(string $message, array $candidates): ?string
+    {
+        $addresses = array_values(array_filter(array_map(static function ($candidate) {
+            return trim((string) ($candidate['text'] ?? ''));
+        }, $candidates)));
+        if (count($addresses) < 2) {
+            return null;
+        }
+
+        $answer = mb_strtolower(trim($message), 'UTF-8');
+        $answer = trim(preg_replace('/[.!?]+$/u', '', $answer));
+        if (preg_match('/^(?:1|pertama|yang pertama|alamat pertama|pilihan pertama)$/u', $answer)) {
+            return $addresses[0];
+        }
+        if (preg_match('/^(?:2|kedua|yang kedua|alamat kedua|pilihan kedua)$/u', $answer)) {
+            return $addresses[1];
+        }
+        if (preg_match('/^(?:ini|yang ini|alamat ini|yang tadi|alamat tadi|yg ini|yg tadi)$/u', $answer)) {
+            return $addresses[count($addresses) - 1];
+        }
+
+        return null;
+    }
+
     public static function candidate(string $text, bool $hasPriorContext = false): ?array
     {
         $lines = preg_split('/[\r\n]+/u', $text);
