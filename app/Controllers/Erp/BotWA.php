@@ -7,6 +7,7 @@ use App\Models\SystemModel;
 use App\Libraries\WhatsAppEmotionDetector;
 use App\Libraries\WhatsAppConversationState;
 use App\Libraries\WhatsAppChatStyle;
+use App\Libraries\WhatsAppMessageBatcher;
 use PDO;
 use Exception;
 use DateTime;
@@ -282,6 +283,53 @@ class BotWA extends \App\Controllers\BaseController
     }
 
 
+    public function processBatch()
+    {
+        $data = $this->request->getJSON(true);
+        if (!is_array($data)) {
+            $data = json_decode($this->request->getBody(), true);
+        }
+
+        $phone = normalizePhone($data['phone'] ?? '');
+        $batchId = (string) ($data['batch_id'] ?? '');
+        $claimToken = (string) ($data['claim_token'] ?? '');
+        $message = (string) ($data['message'] ?? '');
+        $signature = $this->request->getHeaderLine('X-WA-Batch-Signature');
+        $expected = WhatsAppMessageBatcher::signature($batchId, $phone, $claimToken, $message);
+
+        if ($phone === '' || $batchId === '' || $claimToken === '' || $message === ''
+            || $signature === '' || !hash_equals($expected, $signature)) {
+            return $this->response->setStatusCode(403)->setJSON(['error' => 'Invalid internal batch request']);
+        }
+
+        try {
+            $batch = WhatsAppMessageBatcher::beginBatch(connectDB(), $phone, $batchId, $claimToken);
+        } catch (\Throwable $e) {
+            logIt('WHATSAPP BATCH CLAIM ERROR: ' . $e->getMessage());
+            return $this->response->setStatusCode(500)->setJSON(['error' => 'Could not validate message batch']);
+        }
+
+        if (!$batch || !hash_equals($batch['message'], $message)) {
+            return $this->response->setStatusCode(409)->setJSON(['error' => 'Batch is no longer claimable']);
+        }
+
+        $payload = [
+            'id' => 'wa-batch-' . $batchId,
+            'phone' => $phone,
+            'message' => $batch['message'],
+            'messageType' => 'text',
+            'pushName' => $batch['push_name'],
+            'isFromMe' => false,
+            'isGroup' => false,
+        ];
+        $GLOBALS['_bot_wa_verified_batch'] = true;
+        $GLOBALS['_bot_wa_batch_claim'] = [$phone, $batchId, $claimToken];
+        $GLOBALS['_bot_wa_input_payload'] = json_encode($payload, JSON_UNESCAPED_UNICODE);
+        $_GET['secret'] = WEBHOOK_SECRET;
+
+        return $this->webhook();
+    }
+
     public function webhook()
     {
         // Define global variables as local variables in this method
@@ -323,7 +371,7 @@ try {
 // Catatan: cek bot_active dilakukan setelah parsing nomor pengirim,
 // agar admin tetap bisa kirim perintah play/pause meski bot sedang off.
 
-$raw  = file_get_contents('php://input');
+$raw  = $GLOBALS['_bot_wa_input_payload'] ?? file_get_contents('php://input');
 logIt("RAW: ".substr($raw, 0, 2000));
 $data = json_decode($raw, true);
 if (!$data) { http_response_code(200); exit('OK'); }
@@ -451,7 +499,39 @@ try {
 
     // --- DEDUPLICATION OF WEBHOOK RETRIES ---
     $msgId = $data['id'] ?? $data['message_id'] ?? $data['msg_id'] ?? null;
-    if ($msgId) {
+    $isInternalBatch = !empty($GLOBALS['_bot_wa_verified_batch']);
+
+    if (!$isInternalBatch && !$isGroup && !$isFromMe && $type === 'text') {
+        try {
+            WhatsAppMessageBatcher::ensureSchema($pdo);
+
+            $dedupeKey = WhatsAppMessageBatcher::createDedupeKey(
+                $phone,
+                $text,
+                $type,
+                $msgId,
+                $data['timestamp'] ?? $data['time'] ?? null
+            );
+            $queued = WhatsAppMessageBatcher::enqueue(
+                $pdo,
+                $phone,
+                $text,
+                isset($data['pushName']) ? (string) $data['pushName'] : (isset($data['name']) ? (string) $data['name'] : null),
+                $dedupeKey
+            );
+            logIt($queued
+                ? "MESSAGE QUEUED: phone=$phone id=" . ($msgId ?: 'fallback')
+                : "DUPLICATE QUEUED MESSAGE: phone=$phone id=" . ($msgId ?: 'fallback'));
+            http_response_code(200);
+            exit('OK');
+        } catch (\Throwable $e) {
+            logIt("MESSAGE QUEUE ERROR: phone=$phone " . $e->getMessage());
+            http_response_code(500);
+            exit('Message queue unavailable');
+        }
+    }
+
+    if (!$isInternalBatch && $msgId) {
         $pdo->exec("CREATE TABLE IF NOT EXISTS bot_processed_messages (
             id VARCHAR(100) PRIMARY KEY,
             created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
@@ -2048,6 +2128,13 @@ if ($reply) {
     }
 }
 
+if (!empty($GLOBALS['_bot_wa_batch_claim'])) {
+    try {
+        WhatsAppMessageBatcher::completeBatch($pdo, ...$GLOBALS['_bot_wa_batch_claim']);
+    } catch (\Throwable $e) {
+        logIt("BATCH COMPLETION ERROR: " . $e->getMessage());
+    }
+}
 logIt("DONE");
 http_response_code(200);
 echo 'OK';

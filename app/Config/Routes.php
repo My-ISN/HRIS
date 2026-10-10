@@ -30,6 +30,7 @@ $routes->post('rental-review/submit', 'RentalReview::submit', ['namespace' => 'A
 $routes->get('rental-review/t/(:segment)', 'RentalReview::token_form/$1', ['namespace' => 'App\\Controllers\\Erp']);
 $routes->post('rental-review/t-submit', 'RentalReview::token_submit', ['namespace' => 'App\\Controllers\\Erp']);
 $routes->post('webhook-wa', 'BotWA::webhook', ['namespace' => 'App\\Controllers\\Erp']);
+$routes->post('webhook-wa/process-batch', 'BotWA::processBatch', ['namespace' => 'App\\Controllers\\Erp']);
 $routes->match(['get', 'post'], 'erp/debt/broadcast-h1', 'Debt::broadcastH1Reminders', ['namespace' => 'App\\Controllers\\Erp']);
 $routes->match(['get', 'post'], 'erp/debt/send-reminder-single', 'Debt::sendSingleReminder', ['namespace' => 'App\\Controllers\\Erp']);
 $routes->match(['get', 'post'], 'erp/rentalcron/remind_debt_h1', 'RentalCron::remind_debt_h1', ['namespace' => 'App\\Controllers\\Erp']);
@@ -1644,4 +1645,3 @@ if (file_exists(APPPATH . 'Config/MobileRoutes.php')) {
 if (file_exists(APPPATH . 'Config/' . ENVIRONMENT . '/Routes.php')) {
 	require APPPATH . 'Config/' . ENVIRONMENT . '/Routes.php';
 }
-
