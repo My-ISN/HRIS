@@ -6,9 +6,6 @@ use App\Models\UsersModel;
 use App\Models\SystemModel;
 use App\Libraries\WhatsAppEmotionDetector;
 use App\Libraries\WhatsAppConversationState;
-use App\Libraries\WhatsAppChatStyle;
-use App\Libraries\WhatsAppMessageBatcher;
-use App\Libraries\WhatsAppLocation;
 use PDO;
 use Exception;
 use DateTime;
@@ -284,53 +281,6 @@ class BotWA extends \App\Controllers\BaseController
     }
 
 
-    public function processBatch()
-    {
-        $data = $this->request->getJSON(true);
-        if (!is_array($data)) {
-            $data = json_decode($this->request->getBody(), true);
-        }
-
-        $phone = normalizePhone($data['phone'] ?? '');
-        $batchId = (string) ($data['batch_id'] ?? '');
-        $claimToken = (string) ($data['claim_token'] ?? '');
-        $message = (string) ($data['message'] ?? '');
-        $signature = $this->request->getHeaderLine('X-WA-Batch-Signature');
-        $expected = WhatsAppMessageBatcher::signature($batchId, $phone, $claimToken, $message);
-
-        if ($phone === '' || $batchId === '' || $claimToken === '' || $message === ''
-            || $signature === '' || !hash_equals($expected, $signature)) {
-            return $this->response->setStatusCode(403)->setJSON(['error' => 'Invalid internal batch request']);
-        }
-
-        try {
-            $batch = WhatsAppMessageBatcher::beginBatch(connectDB(), $phone, $batchId, $claimToken);
-        } catch (\Throwable $e) {
-            logIt('WHATSAPP BATCH CLAIM ERROR: ' . $e->getMessage());
-            return $this->response->setStatusCode(500)->setJSON(['error' => 'Could not validate message batch']);
-        }
-
-        if (!$batch || !hash_equals($batch['message'], $message)) {
-            return $this->response->setStatusCode(409)->setJSON(['error' => 'Batch is no longer claimable']);
-        }
-
-        $payload = [
-            'id' => 'wa-batch-' . $batchId,
-            'phone' => $phone,
-            'message' => $batch['message'],
-            'messageType' => 'text',
-            'pushName' => $batch['push_name'],
-            'isFromMe' => false,
-            'isGroup' => false,
-        ];
-        $GLOBALS['_bot_wa_verified_batch'] = true;
-        $GLOBALS['_bot_wa_batch_claim'] = [$phone, $batchId, $claimToken];
-        $GLOBALS['_bot_wa_input_payload'] = json_encode($payload, JSON_UNESCAPED_UNICODE);
-        $_GET['secret'] = WEBHOOK_SECRET;
-
-        return $this->webhook();
-    }
-
     public function webhook()
     {
         // Define global variables as local variables in this method
@@ -372,7 +322,7 @@ try {
 // Catatan: cek bot_active dilakukan setelah parsing nomor pengirim,
 // agar admin tetap bisa kirim perintah play/pause meski bot sedang off.
 
-$raw  = $GLOBALS['_bot_wa_input_payload'] ?? file_get_contents('php://input');
+$raw  = file_get_contents('php://input');
 logIt("RAW: ".substr($raw, 0, 2000));
 $data = json_decode($raw, true);
 if (!$data) { http_response_code(200); exit('OK'); }
@@ -413,51 +363,26 @@ $GLOBALS['_bot_wa_customer_phone'] = (!$isGroup && !$isFromMe) ? $phone : '';
 
 logIt("phone=$phone type=$type isGroup=".($isGroup?'true':'false')." msg=".substr($text, 0, 80));
 
-$locationText = WhatsAppLocation::extractText($data, $text);
-$locationCandidate = WhatsAppLocation::candidate($locationText);
-$hasMapsLink = WhatsAppLocation::hasMapsLink($locationText);
-$hasNativeCoordinates = WhatsAppLocation::nativeCoordinates($data) !== null;
-$isLocation = ($type === 'location') || $hasMapsLink || $hasNativeCoordinates;
-$locationNeedsClarification = false;
+$isLocation = ($type === 'location') || 
+                   (stripos($text, 'maps.google.com') !== false || 
+                    stripos($text, 'google.com/maps') !== false || 
+                    stripos($text, 'maps.app.goo.gl') !== false || 
+                    stripos($text, 'goo.gl/maps') !== false);
 if ($isLocation) {
-    $locData = parseLocation(array_merge($data, ['message' => $locationText]));
-    if (!$locData) {
-        $coordinates = WhatsAppLocation::coordinates($locationText);
-        if ($coordinates) {
-            $locData = $coordinates;
-        }
-    }
-    if ($locData && isset($locData['lat'], $locData['lng'])) {
-        if (empty($locData['name'])) {
-            $locationPreview = WhatsAppLocation::candidate($locationText);
-            if ($locationPreview && empty($locationPreview['conflict'])) {
-                $locData['name'] = $locationPreview['text'];
-            }
-        }
+    $locData = parseLocation($data);
+    if ($locData) {
         $text = locationToText($locData);
         logIt("LOCATION parsed: lat={$locData['lat']} lng={$locData['lng']}");
-        $isLocation = true;
-        $locationCandidate = WhatsAppLocation::candidate($locationText);
     } else {
-        $isLocation = false;
-        $type = 'text';
-        if ($locationCandidate && empty($locationCandidate['conflict'])) {
-            $text = $locationText;
-            logIt("MAPS LOCATION: using available address text because coordinates were unavailable");
-        } else {
-            $locationNeedsClarification = true;
-            $text = $locationText !== '' ? $locationText : 'Pelanggan mengirim lokasi tanpa detail alamat yang dapat dibaca.';
-            logIt("LOCATION: coordinates and usable address unavailable; request an address");
-        }
+        logIt("LOCATION: gagal parse koordinat");
+        http_response_code(200); exit('OK');
     }
     // Simpan data koordinat mentah ke pending agar bisa dipakai di handler lokasi
-    if ($isLocation) {
-        $GLOBALS['_locRaw'] = $locData;
-    }
+    $GLOBALS['_locRaw'] = $locData;
 }
 
-// Alamat dapat berupa teks parsial atau beberapa baris yang digabungkan saat batching.
-$isAddressText = (!$isLocation) && $locationCandidate !== null;
+// -- Deteksi alamat TEKS (bukan share-location) -- akan di-geocode di bawah --
+$isAddressText = (!$isLocation) && looksLikeFullAddress($text);
 
 // Perluas tipe yang diterima: text, image, document, audio, voice, ptt, product, order, interactive
 $allowedTypes = ['text', 'image', 'document', 'audio', 'voice', 'ptt', 'product', 'order', 'interactive'];
@@ -525,11 +450,7 @@ try {
 
     // --- DEDUPLICATION OF WEBHOOK RETRIES ---
     $msgId = $data['id'] ?? $data['message_id'] ?? $data['msg_id'] ?? null;
-    $isInternalBatch = !empty($GLOBALS['_bot_wa_verified_batch']);
-
-    // Wablas calls this webhook directly; do not queue customer messages for a separate worker.
-
-    if (!$isInternalBatch && $msgId) {
+    if ($msgId) {
         $pdo->exec("CREATE TABLE IF NOT EXISTS bot_processed_messages (
             id VARCHAR(100) PRIMARY KEY,
             created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
@@ -781,8 +702,12 @@ if (!$isFromMe && !$isGroup) {
     );
 
     if ($emotionAnalysis['action'] === 'clarify') {
-        $GLOBALS['_bot_wa_clarification_requested'] = true;
-        logIt("CLARIFICATION: using conversation context instead of repeating a generic prompt for $phone");
+        $clarification = "Maaf, sepertinya jawaban saya belum menjawab yang Kakak butuhkan. Bagian mana yang ingin saya jelaskan lagi?";
+        saveHistory($pdo, $phone, 'user', $text);
+        if (sendWA($phone, $clarification, $cfg['wablas_token'] ?? '', rtrim($cfg['wablas_url'] ?? 'https://sby.wablas.com', '/')) === 200) {
+            saveHistory($pdo, $phone, 'assistant', $clarification);
+        }
+        http_response_code(200); exit('OK');
     }
 
     if ($emotionAnalysis['action'] === 'respond_cautiously') {
@@ -872,42 +797,36 @@ try {
 
 // ── Cek Debitur Hutang Aktif (ci_rental_debts) — jangan dibalas bot (#5621) ──
 // Hanya nomor yang memiliki hutang sewa aktif belum lunas yang tidak dilayani bot
-// This number is intentionally exempt from the debt-contact exclusion only.
-$debtFilterBypassPhones = ['62895384314416'];
-if (in_array($phone, $debtFilterBypassPhones, true)) {
-    logIt("DEBTOR FILTER BYPASSED: $phone is explicitly allowed");
-} else {
-    try {
-        $cleanPhone = preg_replace('/\D/', '', (string)$phone);
-        $phoneSuf9  = (strlen($cleanPhone) >= 9) ? substr($cleanPhone, -9) : $cleanPhone;
-        $phoneSuf8  = (strlen($cleanPhone) >= 8) ? substr($cleanPhone, -8) : $cleanPhone;
+try {
+    $cleanPhone = preg_replace('/\D/', '', (string)$phone);
+    $phoneSuf9  = (strlen($cleanPhone) >= 9) ? substr($cleanPhone, -9) : $cleanPhone;
+    $phoneSuf8  = (strlen($cleanPhone) >= 8) ? substr($cleanPhone, -8) : $cleanPhone;
 
-        $stmtDebt = $pdo->query("
-            SELECT r.nama_pribadi, r.whatsapp, r.emergency_contact_number
-            FROM ci_rental_debts d
-            JOIN ci_rentals r ON r.rental_id = d.rental_id
-            WHERE d.status != 'lunas'
-              AND ((r.whatsapp IS NOT NULL AND r.whatsapp != '') OR (r.emergency_contact_number IS NOT NULL AND r.emergency_contact_number != ''))
-        ");
-        while ($dRow = $stmtDebt->fetch(PDO::FETCH_ASSOC)) {
-            foreach ([$dRow['whatsapp'], $dRow['emergency_contact_number']] as $dRaw) {
-                if (empty($dRaw)) continue;
-                foreach (preg_split('/[,;\/\n]+/', (string)$dRaw) as $dOne) {
-                    $dClean = preg_replace('/\D/', '', $dOne);
-                    if (strlen($dClean) >= 8) {
-                        if (substr($dClean, -9) === $phoneSuf9 || substr($dClean, -8) === $phoneSuf8 || $dClean === $cleanPhone) {
-                            $debtorName = trim($dRow['nama_pribadi'] ?? '');
-                            logIt("DEBTOR CONTACT: $phone diabaikan (memiliki hutang aktif di ci_rental_debts: $debtorName)");
-                            http_response_code(200);
-                            exit('OK');
-                        }
+    $stmtDebt = $pdo->query("
+        SELECT r.nama_pribadi, r.whatsapp, r.emergency_contact_number 
+        FROM ci_rental_debts d 
+        JOIN ci_rentals r ON r.rental_id = d.rental_id 
+        WHERE d.status != 'lunas' 
+          AND ((r.whatsapp IS NOT NULL AND r.whatsapp != '') OR (r.emergency_contact_number IS NOT NULL AND r.emergency_contact_number != ''))
+    ");
+    while ($dRow = $stmtDebt->fetch(PDO::FETCH_ASSOC)) {
+        foreach ([$dRow['whatsapp'], $dRow['emergency_contact_number']] as $dRaw) {
+            if (empty($dRaw)) continue;
+            foreach (preg_split('/[,;\/\n]+/', (string)$dRaw) as $dOne) {
+                $dClean = preg_replace('/\D/', '', $dOne);
+                if (strlen($dClean) >= 8) {
+                    if (substr($dClean, -9) === $phoneSuf9 || substr($dClean, -8) === $phoneSuf8 || $dClean === $cleanPhone) {
+                        $debtorName = trim($dRow['nama_pribadi'] ?? '');
+                        logIt("DEBTOR CONTACT: $phone diabaikan (memiliki hutang aktif di ci_rental_debts: $debtorName)");
+                        http_response_code(200);
+                        exit('OK');
                     }
                 }
             }
         }
-    } catch (\Throwable $e) {
-        logIt("DEBTOR CHECK ERROR: " . $e->getMessage());
     }
+} catch (\Throwable $e) {
+    logIt("DEBTOR CHECK ERROR: " . $e->getMessage());
 }
 
 $token    = $cfg['wablas_token']     ?? '';
@@ -931,7 +850,7 @@ if (preg_match('/(INV[A-Z0-9]+)/i', $text, $matches)) {
     $invoice_number = strtoupper($matches[1]);
     try {
         $stmt = $pdo->prepare(
-            "SELECT nama_pribadi, whatsapp, status, invoice_date, invoice_due_date, lama_sewa, invoice_number, status_pembayaran, payment_status, jenis_sewa
+            "SELECT nama_pribadi, whatsapp, status, invoice_date, invoice_due_date, lama_sewa, invoice_number, status_pembayaran, payment_status
              FROM ci_rentals
              WHERE invoice_number = ?
              LIMIT 1"
@@ -956,15 +875,9 @@ logIt("Customer: $customerName");
 $expUserId = isExpensePhone($phone, $EXPENSE_PHONES);
 
 // ── PILIH SEWA PRIBADI / PERUSAHAAN FLOW ────────────────────────────────────
-$requestedRentalType = WhatsAppChatStyle::detectRentalType($text);
-$pendingRentalType = expGetPending($pdo, $phone, 'sewa_type');
-if ($expUserId === false && !$isAdmin && ($customer || $pendingRentalType !== null || $requestedRentalType !== null)) {
-    // Only ask for rental type when the conversation or pricing flow needs it.
-    $sewaType = $pendingRentalType;
-    if ($sewaType === null && $requestedRentalType !== null) {
-        $sewaType = $requestedRentalType;
-        expSavePending($pdo, $phone, $sewaType, 'sewa_type');
-    }
+if ($expUserId === false && !$isAdmin) {
+    // 1. Cek apakah sewa_type sudah tersimpan di bot_wa_pending
+    $sewaType = expGetPending($pdo, $phone, 'sewa_type');
 
     // Jika belum ada pilihan sewa_type, cek apakah dia customer lama
     if ($sewaType === null && $customer) {
@@ -1278,126 +1191,8 @@ if ($type === 'audio' || $type === 'voice' || $type === 'ptt') {
 }
 
 // -- Handle KONFIRMASI alamat teks yang baru di-geocode --
-$locationContext = expGetPending($pdo, $phone, 'customer_location_context');
-if ($locationContext && !empty($locationContext['updated_at']) && time() - (int) $locationContext['updated_at'] > 86400) {
-    expClearPending($pdo, $phone, 'customer_location_context');
-    $locationContext = null;
-}
-$locationCandidate = WhatsAppLocation::candidate(
-    $locationText !== '' ? $locationText : $text,
-    $locationContext !== null && !empty($locationContext['address'])
-);
-$pendingLocationConflict = expGetPending($pdo, $phone, 'customer_location_conflict');
-$selectedConflictAddress = (!$isLocation && $pendingLocationConflict)
-    ? WhatsAppLocation::resolveConflictChoice($text, $pendingLocationConflict)
-    : null;
-if ($selectedConflictAddress !== null) {
-    $locationCandidate = [
-        'text' => $selectedConflictAddress,
-        'explicit' => true,
-        'broad' => false,
-    ];
-    $locationContext = null;
-    expClearPending($pdo, $phone, 'customer_location_conflict');
-    logIt("LOCATION CONFLICT RESOLVED: phone=$phone");
-} elseif ($pendingLocationConflict && !$locationCandidate && !$isLocation) {
-    $options = [];
-    foreach (array_values($pendingLocationConflict) as $index => $candidate) {
-        $address = trim((string) ($candidate['text'] ?? ''));
-        if ($address !== '') {
-            $options[] = ($index + 1) . '. ' . $address;
-        }
-    }
-    $replyMsg = "Pilih alamat pengantaran yang benar ya, kak:\n" . implode("\n", $options) . "\nBalas 1 atau 2.";
-    sendWA($phone, $replyMsg, $token, $url);
-    saveHistory($pdo, $phone, 'assistant', $replyMsg);
-    logIt("LOCATION CONFLICT: awaiting numbered selection from $phone");
-    http_response_code(200); exit('OK');
-}
-$addressToGeocode = '';
-if ($locationCandidate && !$isLocation) {
-    $mergedLocation = WhatsAppLocation::merge($locationContext, $locationCandidate);
-    if (!empty($mergedLocation['conflict'])) {
-        $locationAlternatives = array_map(static function ($candidate) {
-            return $candidate['text'] ?? '';
-        }, $mergedLocation['candidates']);
-        $locationAlternatives = array_values(array_filter(array_unique($locationAlternatives)));
-        expSavePending($pdo, $phone, array_map(static function ($address) {
-            return ['text' => $address];
-        }, $locationAlternatives), 'customer_location_conflict');
-        $options = [];
-        foreach ($locationAlternatives as $index => $address) {
-            $options[] = ($index + 1) . '. ' . $address;
-        }
-        $replyMsg = "Saya menemukan dua kemungkinan alamat. Pilih lokasi pengantarannya ya, kak:\n"
-            . implode("\n", $options) . "\nBalas 1 atau 2.";
-        expClearPending($pdo, $phone, 'address_confirm');
-        sendWA($phone, $replyMsg, $token, $url);
-        saveHistory($pdo, $phone, 'assistant', $replyMsg);
-        logIt("LOCATION CONTEXT CONFLICT: phone=$phone options=" . count($locationAlternatives));
-        http_response_code(200); exit('OK');
-    }
-
-    $addressToGeocode = trim($mergedLocation['address']);
-    $locationContext = [
-        'address' => $addressToGeocode,
-        'broad' => !empty($locationCandidate['broad']) && $addressToGeocode === $locationCandidate['text'],
-        'updated_at' => time(),
-    ];
-    expSavePending($pdo, $phone, $locationContext, 'customer_location_context');
-    $isAddressText = true;
-}
-
-$locationNeedsClarification = $locationNeedsClarification || (WhatsAppLocation::hasMapsLink($locationText) && !$isLocation && !$isAddressText);
-if ($locationNeedsClarification) {
-    $replyMsg = WhatsAppLocation::hasMapsLink($locationText)
-        ? 'Tautan lokasinya belum terbaca di sistem kami, kak. Boleh kirim nama tempat atau alamatnya, termasuk kecamatan/kota?'
-        : 'Detail lokasi belum terbaca, kak. Boleh kirim nama tempat atau alamatnya, termasuk kecamatan/kota?';
-    saveHistory($pdo, $phone, 'user', $text);
-    sendWA($phone, $replyMsg, $token, $url);
-    saveHistory($pdo, $phone, 'assistant', $replyMsg);
-    logIt("LOCATION CLARIFICATION requested: phone=$phone");
-    http_response_code(200); exit('OK');
-}
-
 $pendingAddrConfirm = expGetPending($pdo, $phone, 'address_confirm');
-$isShippingQuestion = WhatsAppLocation::isShippingQuestion($text);
-$hasNewLocationCandidate = $locationCandidate !== null && !$isLocation;
-if ($isShippingQuestion && !$hasNewLocationCandidate && !$isLocation) {
-    $pendingShippingLocation = expGetPending($pdo, $phone, 'location_type');
-    $shippingContext = expGetPending($pdo, $phone, 'customer_location_context') ?? [];
-    $shippingDistance = isset($pendingShippingLocation['jarak'])
-        ? (float) $pendingShippingLocation['jarak']
-        : (isset($shippingContext['jarak']) ? (float) $shippingContext['jarak'] : null);
-    $selectedType = $shippingContext['selected_type'] ?? '';
-
-    if ($pendingAddrConfirm !== null && isset($pendingAddrConfirm['jarak'])) {
-        $jarakTeks = number_format((float) $pendingAddrConfirm['jarak'], 1, '.', '') . ' km';
-        $replyMsg = "Dari alamat yang kakak kirim, jarak perkiraannya *{$jarakTeks}* dari Halim. Apakah alamat terdeteksi tadi sudah benar? Setelah dikonfirmasi, saya cek ongkir sesuai jenis sewanya.";
-    } elseif ($shippingDistance !== null && !in_array($selectedType, ['pribadi', 'perusahaan'], true)) {
-        $jarakTeks = number_format($shippingDistance, 1, '.', '') . ' km';
-        $replyMsg = "Lokasi sebelumnya tercatat sekitar *{$jarakTeks}* dari Halim. Sewanya untuk pribadi atau perusahaan, kak? Tarif ongkirnya berbeda.";
-    } elseif ($shippingDistance !== null) {
-        $ongkirInfo = getOngkirByJarak($pdo, $shippingDistance, $selectedType);
-        if (!$ongkirInfo || !empty($ongkirInfo['out_of_range'])) {
-            $replyMsg = 'Tarif untuk jarak tersebut belum tersedia di data ongkir, kak. Saya bantu konfirmasi ke admin.';
-        } else {
-            $jarakTeks = number_format($shippingDistance, 1, '.', '') . ' km';
-            $replyMsg = "Untuk lokasi yang tercatat sekitar *{$jarakTeks}* dari Halim, ongkir {$selectedType} sesuai tarif resmi: antar Rp"
-                . number_format($ongkirInfo['antar_saja'], 0, ',', '.') . " atau antar-jemput Rp"
-                . number_format($ongkirInfo['antar_jemput'], 0, ',', '.') . '.';
-        }
-    } else {
-        $replyMsg = 'Saya belum menemukan alamat pengantaran di percakapan ini, kak. Boleh kirim nama tempat atau alamatnya?';
-    }
-    saveHistory($pdo, $phone, 'user', $text);
-    sendWA($phone, $replyMsg, $token, $url);
-    saveHistory($pdo, $phone, 'assistant', $replyMsg);
-    logIt("SHIPPING QUESTION used stored location context: phone=$phone");
-    http_response_code(200); exit('OK');
-}
-
-if ($pendingAddrConfirm !== null && !$isLocation && !$isAddressText) {
+if ($pendingAddrConfirm !== null && !$isLocation) {
     $jawaban = strtolower(trim($text));
     $isYa    = (strpos($jawaban, 'ya') !== false || strpos($jawaban, 'benar') !== false ||
                 strpos($jawaban, 'betul') !== false || strpos($jawaban, 'iya') !== false ||
@@ -1436,8 +1231,8 @@ if ($pendingAddrConfirm !== null && !$isLocation && !$isAddressText) {
         }
     } elseif ($isTidak) {
         expClearPending($pdo, $phone, 'address_confirm');
-        $replyMsg = "Baik kak, alamatnya akan saya koreksi. Boleh kirim nama tempat atau alamat yang benar, termasuk kecamatan/kota?";
-        logIt("ADDR CONFIRM tidak - meminta koreksi alamat teks");
+        $replyMsg = "Baik kak, mohon maaf alamatnya kurang pas \xf0\x9f\x99\x8f Boleh coba share lokasi langsung lewat fitur *Share Location* WhatsApp ya kak? Biar kami bisa cek jaraknya lebih akurat \xf0\x9f\x93\x8d";
+        logIt("ADDR CONFIRM tidak - minta share location");
     } else {
         $replyMsg = "Maaf kak, kami belum mengerti jawabannya \xf0\x9f\x98\x85 Apakah alamat yang terdeteksi tadi sudah *benar*? (Ya / Tidak)";
         logIt("ADDR CONFIRM: jawaban tidak dikenali, tanya ulang");
@@ -1450,43 +1245,22 @@ if ($pendingAddrConfirm !== null && !$isLocation && !$isAddressText) {
 
 // -- Handle alamat TEKS baru -- geocode, lalu minta konfirmasi --
 if ($isAddressText) {
-    if (!empty($locationContext['broad'])) {
-        $replyMsg = "Area {$addressToGeocode} sudah tercatat, kak. Boleh tambahkan nama jalan, perumahan, atau kelurahan supaya jarak pengantaran bisa dicek lebih tepat?";
-        saveHistory($pdo, $phone, 'user', $text);
-        sendWA($phone, $replyMsg, $token, $url);
-        saveHistory($pdo, $phone, 'assistant', $replyMsg);
-        logIt("LOCATION AREA NEEDS DETAIL: phone=$phone area=$addressToGeocode");
-        http_response_code(200); exit('OK');
-    }
-
-    $geo = geocodeAddress($addressToGeocode !== '' ? $addressToGeocode : $text);
+    $geo = geocodeAddress($text);
     if ($geo) {
         $jarak = hitungJarak(-6.2664338, 106.8758517, $geo['lat'], $geo['lng']);
         $jarakTeks = number_format($jarak, 1, '.', '') . ' km';
         $mapsUrl = "https://www.google.com/maps?q={$geo['lat']},{$geo['lng']}";
-        $locationContext['lat'] = $geo['lat'];
-        $locationContext['lng'] = $geo['lng'];
-        $locationContext['jarak'] = $jarak;
-        $locationContext['maps'] = $mapsUrl;
-        $locationContext['updated_at'] = time();
-        expSavePending($pdo, $phone, $locationContext, 'customer_location_context');
 
         expSavePending($pdo, $phone, ['jarak' => $jarak, 'maps' => $mapsUrl], 'address_confirm');
 
-        $replyMsg = "Kami menemukan lokasi sekitar:\n📍 *{$geo['display_name']}*\n\nJarak garis lurusnya kira-kira *{$jarakTeks}* dari toko kami di Halim. Apakah ini alamat yang dimaksud, kak? (Ya / Tidak)";
-        logIt("ADDR TEXT geocoded: '$addressToGeocode' -> lat={$geo['lat']} lng={$geo['lng']} jarak=$jarak km");
+        $replyMsg = "Kami deteksi lokasi kakak di sekitar:\n\xf0\x9f\x93\x8d *{$geo['display_name']}*\n\nJaraknya kira-kira *{$jarakTeks}* dari toko kami. Ini sudah sesuai kak? (Ya / Tidak)\n\n_Kalau mau lebih akurat, kakak juga bisa share lokasi langsung lewat WhatsApp ya \xf0\x9f\x99\x8f_";
+        logIt("ADDR TEXT geocoded: '$text' -> lat={$geo['lat']} lng={$geo['lng']} jarak=$jarak km");
 
-        saveHistory($pdo, $phone, 'user', $text);
         sendWA($phone, $replyMsg, $token, $url);
         saveHistory($pdo, $phone, 'assistant', $replyMsg);
         http_response_code(200); exit('OK');
     } else {
-        $replyMsg = "Alamat \"{$addressToGeocode}\" belum cukup jelas untuk memastikan area, kak. Boleh tambahkan kelurahan, kecamatan, atau kota?";
-        saveHistory($pdo, $phone, 'user', $text);
-        sendWA($phone, $replyMsg, $token, $url);
-        saveHistory($pdo, $phone, 'assistant', $replyMsg);
-        logIt("ADDR TEXT: geocoding failed for '$addressToGeocode'; asking for a missing detail");
-        http_response_code(200); exit('OK');
+        logIt("ADDR TEXT: geocoding gagal untuk '$text', lanjut ke AI normal");
     }
 }
 
@@ -1504,12 +1278,6 @@ if ($pendingLoc !== null && isset($pendingLoc['jarak']) && !$isLocation) {
     $isPerusahaan  = strpos($jawaban, 'perusahaan') !== false || strpos($jawaban, '2') !== false || strpos($jawaban, 'kantor') !== false || strpos($jawaban, 'bisnis') !== false || strpos($jawaban, 'company') !== false;
 
     if ($isPribadi) {
-        $locationContext = expGetPending($pdo, $phone, 'customer_location_context') ?? [];
-        $locationContext['selected_type'] = 'pribadi';
-        $locationContext['jarak'] = $jarakTersimpan;
-        $locationContext['maps'] = $mapsUrl;
-        $locationContext['updated_at'] = time();
-        expSavePending($pdo, $phone, $locationContext, 'customer_location_context');
         expClearPending($pdo, $phone, 'location_type');
         $ongkirInfo = getOngkirByJarak($pdo, $jarakTersimpan, 'pribadi');
         $ongkirMsg = "";
@@ -1530,12 +1298,6 @@ if ($pendingLoc !== null && isset($pendingLoc['jarak']) && !$isLocation) {
         }
         logIt("LOC HANDLER pribadi: jarak=$jarakTersimpan km");
     } elseif ($isPerusahaan) {
-        $locationContext = expGetPending($pdo, $phone, 'customer_location_context') ?? [];
-        $locationContext['selected_type'] = 'perusahaan';
-        $locationContext['jarak'] = $jarakTersimpan;
-        $locationContext['maps'] = $mapsUrl;
-        $locationContext['updated_at'] = time();
-        expSavePending($pdo, $phone, $locationContext, 'customer_location_context');
         expClearPending($pdo, $phone, 'location_type');
         $ongkirInfo = getOngkirByJarak($pdo, $jarakTersimpan, 'perusahaan');
         $ongkirMsg = "";
@@ -1568,17 +1330,6 @@ if ($isLocation) {
     $jarak   = $locRaw ? hitungJarak(-6.2664338, 106.8758517, (float)$locRaw['lat'], (float)$locRaw['lng']) : 0;
     $jarakTeks = number_format($jarak, 1, '.', '') . ' km';
     $mapsUrl = $locRaw ? "https://www.google.com/maps?q={$locRaw['lat']},{$locRaw['lng']}" : '';
-    if ($locRaw) {
-        $locationContext = [
-            'address' => trim((string) ($locRaw['name'] ?? '')),
-            'lat' => (float) $locRaw['lat'],
-            'lng' => (float) $locRaw['lng'],
-            'jarak' => $jarak,
-            'maps' => $mapsUrl,
-            'updated_at' => time(),
-        ];
-        expSavePending($pdo, $phone, $locationContext, 'customer_location_context');
-    }
 
     if ($jarak > 35) {
         expSavePending($pdo, $phone, ['jarak' => $jarak, 'maps' => $mapsUrl], 'location_type');
@@ -1854,19 +1605,21 @@ foreach ($promoKeywords as $kw) {
 }
 
 if ($isPromoCheck && !$isLocation) {
-    try {
-        $discountQuery = $pdo->prepare(
-            "SELECT name, type, value, min_sewa, max_diskon, expired_date, keterangan
-             FROM ci_rental_discounts
-             WHERE status = 'aktif' AND (expired_date IS NULL OR expired_date >= ?)
-             ORDER BY discount_id DESC"
-        );
-        $discountQuery->execute([date('Y-m-d')]);
-        $msg = WhatsAppChatStyle::formatDiscountReply($discountQuery->fetchAll(PDO::FETCH_ASSOC));
-        logIt("PROMO: active discounts loaded from ci_rental_discounts");
-    } catch (\Throwable $e) {
-        logIt("PROMO DATA ERROR: " . $e->getMessage());
-        $msg = 'Maaf kak, info diskon belum bisa saya cek sekarang.';
+    $isPelangganLama = $customer && !empty($customer['invoice_number']);
+
+    if ($isPelangganLama) {
+        // Pelanggan sudah pernah sewa — tanyakan ke bos, sambungkan ke admin
+        $nowStr = date('Y-m-d H:i:s');
+        $pdo->prepare("INSERT INTO bot_paused_phones (phone, paused_by, status, created_at, updated_at) VALUES (?, 'customer', 'paused', ?, ?) ON DUPLICATE KEY UPDATE status='paused', created_at=VALUES(created_at), updated_at=VALUES(updated_at)")
+            ->execute([$phone, $nowStr, $nowStr]);
+
+        $nama = $customer['nama_pribadi'] ?? 'Kak';
+        $msg  = "Sebentar ya kak *{$nama}*, kami tanyain dulu ke bos 🙏 nanti admin kami hubungi kakak ya.";
+        logIt("PROMO: pelanggan lama ($nama) — pause + sambungkan admin");
+    } else {
+        // Orang baru / belum pernah sewa — arahkan ke halaman diskon
+        $msg = "Info promo bisa cek di sini kak:\n🏷️ https://istanakomputer.com/HRIS/erp/diskon\n\nAda yang bisa dibantu lagi?";
+        logIt("PROMO: pelanggan baru — arahkan ke halaman diskon");
     }
 
     sendWA($phone, $msg, $token, $url);
@@ -1930,95 +1683,69 @@ if (($isDataCheck || $isInvoiceOnly) && !$isLocation) {
     http_response_code(200); exit('OK');
 }
 
-// Keep greetings and rental discovery short; only send a catalog when asked.
-$replyToGreeting = WhatsAppChatStyle::greetingReply($text);
-if ($replyToGreeting !== null) {
-    sendWA($phone, $replyToGreeting, $token, $url);
-    saveHistory($pdo, $phone, 'assistant', $replyToGreeting);
-    http_response_code(200); exit('OK');
+// ── BARU: Jika user tanya katalog/spek laptop, kirim langsung dari DB ──
+// Tapi hanya kirim daftar harga/katalog sekali saja per percakapan agar tidak terkesan robotik.
+$alreadySentCatalog = false;
+$redis = connectRedis();
+if ($redis) {
+    try {
+        $key = "history:" . $phone;
+        $list = $redis->lrange($key, 0, -1);
+        foreach ($list as $item) {
+            $decoded = json_decode($item, true);
+            if ($decoded && $decoded['role'] === 'assistant') {
+                $content = $decoded['content'];
+                if (stripos($content, 'HARGA SEWA:') !== false || stripos($content, 'https://wa.me/c/6281210846420') !== false) {
+                    $alreadySentCatalog = true;
+                    break;
+                }
+            }
+        }
+    } catch (Exception $e) {
+        logIt("WARN alreadySentCatalog error on Redis: " . $e->getMessage());
+    }
 }
 
-if (WhatsAppChatStyle::isCatalogRequest($text)) {
-    $catalogReply = "Ini katalog lengkapnya kak 😊 https://wa.me/c/6281210846420";
-    sendWA($phone, $catalogReply, $token, $url);
-    saveHistory($pdo, $phone, 'assistant', $catalogReply);
-    http_response_code(200); exit('OK');
+if (!$alreadySentCatalog) {
+    try {
+        $stmtH = $pdo->prepare("SELECT COUNT(*) FROM bot_wa_history WHERE phone = ? AND role = 'assistant' AND (content LIKE '%HARGA SEWA:%' OR content LIKE '%https://wa.me/c/6281210846420%')");
+        $stmtH->execute([$phone]);
+        $alreadySentCatalog = (int)$stmtH->fetchColumn() > 0;
+    } catch (Exception $e) {
+        logIt("WARN alreadySentCatalog error: " . $e->getMessage());
+    }
 }
 
-$isPriceRequest = WhatsAppChatStyle::isPriceRequest($text);
-$requestedProcessor = WhatsAppChatStyle::requestedProcessor($text);
-if ($isPriceRequest && !$isLocation && !$isPerpanjang) {
-    if ($requestedProcessor === null) {
-        $priceReply = 'Mau cek harga Core i3 atau i5, kak?';
-        sendWA($phone, $priceReply, $token, $url);
-        saveHistory($pdo, $phone, 'assistant', $priceReply);
-        http_response_code(200); exit('OK');
-    }
+if (isLaptopQuery($text) && !$isLocation && !$isPerpanjang && !$alreadySentCatalog) {
+    logIt("LAPTOP QUERY detected, sending dynamic catalog text");
+    
+    $textLower = strtolower($text);
+    $isI3 = (bool)preg_match('/\bi3\b|\bcore\s*i3\b/i', $textLower);
+    $isI5 = (bool)preg_match('/\bi5\b|\bcore\s*i5\b/i', $textLower);
 
-    $priceRows = getRentalPrices($pdo, $requestedProcessor);
-    $duration = WhatsAppChatStyle::requestedDuration($text);
-    $quantity = $duration['amount'] ?? 1;
-    $unit = $duration['unit'] ?? 'hari';
-    $history = getHistory($pdo, $phone, 20);
-    $pricingType = $pendingRentalType
-        ?: ($customer ? WhatsAppChatStyle::detectRentalType($customer['jenis_sewa'] ?? '') : null);
-    $typesToCheck = $pricingType ? [$pricingType] : ['pribadi', 'perusahaan'];
-    $resolvedPrices = [];
-    $hasPriceConflict = false;
-
-    foreach ($typesToCheck as $rentalType) {
-        $resolved = WhatsAppChatStyle::resolvePrice($priceRows, $requestedProcessor, $rentalType, $quantity, $unit);
-        if ($resolved['status'] === 'ambiguous') {
-            $hasPriceConflict = true;
-            break;
-        }
-        if ($resolved['status'] === 'ok') {
-            $resolvedPrices[$rentalType] = $resolved['price'];
-        }
-    }
-
-    if ($hasPriceConflict || !$resolvedPrices) {
-        $reply = "Tarif ini perlu dipastikan dulu, kak. Saya bantu cek ke admin ya 🙏";
-        transitionBotConversation($pdo, $phone, 'HUMAN_HANDOFF', 'MEMINTA MANUSIA', 1.0, 'Tarif pada data harga belum jelas', null, false, true);
-        sendWA('120363407269753786', "Mohon cek tarif {$requestedProcessor} untuk {$quantity} {$unit}.\nNomor: https://wa.me/{$phone}\nPesan: " . mb_substr($text, 0, 250), $token, $url);
-        sendWA($phone, $reply, $token, $url, null, null, true);
-        saveHistory($pdo, $phone, 'assistant', $reply);
-        http_response_code(200); exit('OK');
-    }
-
-    $durationLabel = $duration['label'] ?? '1 hari';
-    $priceParts = [];
-    foreach ($resolvedPrices as $rentalType => $price) {
-        $priceParts[] = $rentalType . ' Rp' . number_format($price, 0, ',', '.');
-    }
-    $message = 'Core ' . strtoupper($requestedProcessor) . ' ' . $durationLabel . ': '
-        . implode(' / ', $priceParts) . ' per ' . $unit . ' per laptop.';
-    if (!$duration) {
-        $message .= ' Rencana sewanya berapa hari?';
-    } elseif (!$pricingType && count($resolvedPrices) === 1) {
-        $message .= ' Sewanya pribadi atau kantor, kak?';
+    if ($isI3 && !$isI5) {
+        $prices = getRentalPrices($pdo, 'i3');
+        $priceText = formatRentalPriceList($prices, 'i3');
+        $askMsg = "Ada unit Core i3 yang diincer? Atau mau tanya spek lengkapnya dulu kak?";
+    } elseif ($isI5 && !$isI3) {
+        $prices = getRentalPrices($pdo, 'i5');
+        $priceText = formatRentalPriceList($prices, 'i5');
+        $askMsg = "Ada unit Core i5 yang diincer? Atau mau tanya spek lengkapnya dulu kak?";
     } else {
-        $message .= ' Siap kak 😊';
+        $prices = getRentalPrices($pdo);
+        $priceText = formatRentalPriceList($prices);
+        $askMsg = "Ada unit yang diincer? Atau mau tanya spek dulu? Rencananya buat pribadi atau kantor kak?";
     }
-    sendWA($phone, $message, $token, $url);
-    saveHistory($pdo, $phone, 'assistant', $message);
-    http_response_code(200); exit('OK');
-}
+    
+    $msg = "Ini kak katalog unitnya:\nhttps://wa.me/c/6281210846420\n\n";
+    $msg .= $priceText;
+    $msg .= $askMsg;
 
-if (!$isPriceRequest
-    && !preg_match('/\b(ongkir|ongkos kirim|deposit|biaya administrasi|admin fee)\b/i', $text)
-    && !$isLocation
-    && !$isPerpanjang
-) {
-    $discoveryHistory = getHistory($pdo, $phone, 20);
-    if (WhatsAppChatStyle::isDiscoveryTurn($text, $discoveryHistory)) {
-        $nextQuestion = WhatsAppChatStyle::nextDiscoveryQuestion($discoveryHistory, $isLocation);
-        if ($nextQuestion !== null) {
-            sendWA($phone, $nextQuestion, $token, $url);
-            saveHistory($pdo, $phone, 'assistant', $nextQuestion);
-            http_response_code(200); exit('OK');
-        }
-    }
+    sendWA($phone, $msg, $token, $url);
+    saveHistory($pdo, $phone, 'assistant', $msg);
+
+    logIt("CATALOG SENT (Natural Language)");
+    http_response_code(200); exit('OK');
 }
 
 $knowledge = buildFullKnowledge($pdo);
@@ -2066,7 +1793,7 @@ $system .= "\n\n" . implode("\n", [
     "- Pakai bahasa santai: 'oke', 'siap', 'ya', 'aja', 'kak'. Hindari kata formal seperti 'Terima kasih atas pertanyaannya' atau 'Dengan senang hati'.",
     "- Jangan kasih daftar harga/katalog kalau tidak diminta. Jawab inti pertanyaannya aja dulu.",
     "- Jangan tanya hal yang pelanggan sudah jawab sebelumnya.",
-    "- LOKASI: Gunakan Share Location, alamat teks, preview tautan Google Maps, dan riwayat lokasi yang masih relevan. Jika alamat sudah tersedia, jangan meminta pelanggan mengirim Share Location ulang. Jika baru ada area umum, tanyakan hanya detail yang kurang (misalnya jalan/perumahan atau kecamatan/kota); jangan menebak jarak atau ongkir. Gunakan jarak/ongkir terhitung dan tarif resmi yang sudah diberikan sistem, bukan perkiraan buatan.",
+    "- LOKASI: Pelanggan bisa kasih lokasi dengan 2 cara — share lokasi WhatsApp, ATAU ketik alamat lengkap (nama jalan, nomor, RT/RW, kecamatan/kota). Sistem otomatis mendeteksi & memproses dua-duanya. JANGAN PERNAH MENEBAK jarak/ongkir sendiri kalau pelanggan cuma sebut nama daerah/patokan samar (misal: 'kebayoran lama dekat pasar', 'daerah jaksel'). Untuk itu, minta alamat lengkap atau share lokasi: 'Boleh kirim alamat lengkap atau share lokasinya lewat WA kak? Biar kami cek jarak dan ketersediaan pengirimannya secara akurat ya 🙏'.",
     "- LINK FORM PEMESANAN: https://istanakomputer.com/HRIS/rental-public — HANYA berikan link jika lokasi sudah dishare dan terkonfirmasi dalam jangkauan.",
     "- Link testimoni/ulasan: https://share.google/VQyiuELggZAzZ8kJD",
     "- Jangan pakai bullet point atau list kalau tidak perlu."
@@ -2165,26 +1892,11 @@ $system .= "\n  3. Jika gambar berisi PESAN ERROR / KENDALA TEKNIS pada laptop p
 // Instruksi keras: JANGAN sebut nomor telepon admin dalam balasan
 $system .= "\n\nATURAN KERAS: JANGAN PERNAH menyebut nomor telepon, nomor WhatsApp, atau nomor kontak apapun dalam balasan kamu. Jangan pernah mengarahkan pelanggan untuk 'hubungi admin di [nomor]'. Jika ada yang perlu ditangani admin, katakan saja 'mohon tunggu, kami sambungkan ke admin ya kak 🙏' tanpa menyebut nomor.";
 
-$system .= "\n\nATURAN GAYA CHAT PRIORITAS TERAKHIR:";
-$system .= "\n- Balas natural seperti admin WhatsApp yang ramah, santai, dan sopan. Biasanya cukup 5–12 kata dalam satu kalimat; maksimal dua kalimat pendek bila informasi penting perlu disampaikan.";
-$system .= "\n- Ajukan hanya satu pertanyaan utama dalam satu balasan. Jangan menanyakan ulang tanggal, durasi, jumlah unit, tipe, tujuan, atau lokasi yang sudah disebut di riwayat.";
-$system .= "\n- Untuk sapaan ringan, balas sapaan dulu. Untuk minat sewa umum, gali kebutuhan bertahap; jangan langsung mengirim katalog, seluruh harga, deposit, ongkir, dan syarat.";
-$system .= "\n- Tampilkan hanya informasi harga yang diminta. Harga harus cocok dengan tipe prosesor, jenis sewa, durasi, dan satuan pada data master. Jika data tidak ada atau bertentangan, jangan menebak; minta admin memeriksa.";
-$system .= "\n- Jika pelanggan meminta katalog, cukup kirim tautan katalog tanpa daftar harga tambahan.";
-$system .= "\n- Jangan mengklaim stok tersedia, pesanan terkonfirmasi, atau pembayaran berhasil tanpa hasil verifikasi sistem.";
-
 if (!empty($GLOBALS['_bot_wa_caution_mode'])) {
     $system .= "\n\nPELANGGAN SEDANG DALAM MODE CAUTION:";
     $system .= "\n- Gunakan penjelasan singkat, sederhana, dan berbeda dari jawaban sebelumnya.";
     $system .= "\n- Untuk pertanyaan yang belum dipahami, akui dengan sopan lalu jawab inti pertanyaan; bila masih ambigu, tanyakan satu hal spesifik saja.";
     $system .= "\n- Jika pelanggan masih mempertimbangkan, jangan mendesak, mempromosikan, atau membuat urgensi. Beri ruang dan tawarkan bantuan hanya bila diminta.";
-}
-
-if (!empty($GLOBALS['_bot_wa_clarification_requested'])) {
-    $system .= "\n\nPELANGGAN MENGULANGI PERTANYAAN ATAU MENYATAKAN BELUM PAHAM:";
-    $system .= "\n- Jangan kirim kalimat template 'bagian mana yang ingin saya jelaskan lagi' atau meminta pelanggan mengulang pertanyaan.";
-    $system .= "\n- Gunakan pesan terbaru dan riwayat untuk menjawab ulang inti pertanyaan dengan cara yang lebih sederhana dan berbeda dari balasan sebelumnya.";
-    $system .= "\n- Jika detail tertentu memang masih kurang, tanyakan satu detail itu saja secara spesifik.";
 }
 
 logIt("SYSTEM PROMPT: built from ai_knowledge (no hardcode)");
@@ -2289,13 +2001,6 @@ if ($reply) {
     }
 }
 
-if (!empty($GLOBALS['_bot_wa_batch_claim'])) {
-    try {
-        WhatsAppMessageBatcher::completeBatch($pdo, ...$GLOBALS['_bot_wa_batch_claim']);
-    } catch (\Throwable $e) {
-        logIt("BATCH COMPLETION ERROR: " . $e->getMessage());
-    }
-}
 logIt("DONE");
 http_response_code(200);
 echo 'OK';
@@ -2306,11 +2011,7 @@ echo 'OK';
 // ======= GLOBAL VARIABLES & CONSTANTS FOR BOT =======
 
 if (!defined('LOG_FILE')) {
-    $legacyBotDirectory = rtrim(FCPATH . '../../bot', '/\\');
-    $logDirectory = is_dir($legacyBotDirectory) && is_writable($legacyBotDirectory)
-        ? $legacyBotDirectory
-        : WRITEPATH . 'logs';
-    define('LOG_FILE', rtrim($logDirectory, '/\\') . '/wa_debug.log');
+    define('LOG_FILE', FCPATH . '../../bot/wa_debug.log');
 }
 if (!defined('WEBHOOK_SECRET')) {
     define('WEBHOOK_SECRET', 'hris2024bot');
@@ -2512,8 +2213,8 @@ function callAI($endpoint, $apiKey, $model, $system, $messages) {
             array(array('role' => 'system', 'content' => $system)),
             $cleaned
         ),
-        'max_tokens'  => 180,
-        'temperature' => 0.45
+        'max_tokens'  => 600,
+        'temperature' => 0.75
     ));
 
     $maxRetries = 3;
@@ -2684,7 +2385,7 @@ function getCustomer($pdo, $phone) {
 
     // Cari di ci_rentals dulu
     $stmt = $pdo->prepare(
-        "SELECT nama_pribadi, whatsapp, status, invoice_date, invoice_due_date, lama_sewa, invoice_number, status_pembayaran, payment_status, jenis_sewa
+        "SELECT nama_pribadi, whatsapp, status, invoice_date, invoice_due_date, lama_sewa, invoice_number, status_pembayaran, payment_status
          FROM ci_rentals
          WHERE REGEXP_REPLACE(whatsapp, '[^0-9]', '') LIKE ?
          ORDER BY created_at DESC LIMIT 1"
@@ -2722,7 +2423,7 @@ function isLaptopQuery($text) {
         'katalog', 'daftar laptop', 'laptop apa', 'ada laptop', 'stok laptop',
         'spek', 'spesifikasi', 'ram', 'processor', 'hardisk', 'ssd',
         'tipe laptop', 'jenis laptop', 'laptop yang', 'laptop tersedia',
-        'info laptop', 'harga laptop', 'harga sewa',
+        'mau sewa', 'mau rental', 'info laptop', 'harga laptop', 'harga sewa',
         'biaya', 'tarif', 'bayar berapa', 'pricelist', 'daftar harga',
         'laptop murah', 'laptop gaming', 'laptop kerja', 'rekomendasi laptop'
     );
@@ -2814,16 +2515,16 @@ function getLaptopCatalog($pdo) {
 function getRentalPrices($pdo, $group = null) {
     try {
         if ($group) {
-            $stmt = $pdo->prepare("SELECT kode_harga, nama_group, nama_harga as min_qty, nama_harga2 as max_qty, harga as price_per_unit, jenis_harga, satuan
+            $stmt = $pdo->prepare("SELECT kode_harga, nama_group, nama_harga as min_qty, nama_harga2 as max_qty, harga as price_per_unit 
                                    FROM mas_harga 
                                    WHERE LOWER(nama_group) = LOWER(?) 
-                                   ORDER BY satuan ASC, jenis_harga ASC, CAST(nama_harga AS UNSIGNED) ASC");
+                                   ORDER BY CAST(nama_harga AS UNSIGNED) ASC");
             $stmt->execute([$group]);
             return $stmt->fetchAll(PDO::FETCH_ASSOC);
         } else {
-            return $pdo->query("SELECT kode_harga, nama_group, nama_harga as min_qty, nama_harga2 as max_qty, harga as price_per_unit, jenis_harga, satuan
+            return $pdo->query("SELECT kode_harga, nama_group, nama_harga as min_qty, nama_harga2 as max_qty, harga as price_per_unit 
                                 FROM mas_harga 
-                                ORDER BY nama_group ASC, satuan ASC, jenis_harga ASC, CAST(nama_harga AS UNSIGNED) ASC")->fetchAll(PDO::FETCH_ASSOC);
+                                ORDER BY nama_group ASC, CAST(nama_harga AS UNSIGNED) ASC")->fetchAll(PDO::FETCH_ASSOC);
         }
     } catch (Exception $e) {
         logIt("ERROR getRentalPrices: ".$e->getMessage());
@@ -3088,50 +2789,33 @@ function buildFullKnowledge($pdo) {
 
 function resolveShortenedUrl($url) {
     if (filter_var($url, FILTER_VALIDATE_URL) === false) {
-        return null;
+        return $url;
     }
-    $host = strtolower((string) parse_url($url, PHP_URL_HOST));
-    if (!in_array($host, ['maps.app.goo.gl', 'goo.gl', 'g.co'], true)
-        || stripos($url, 'https://') !== 0) {
-        return null;
-    }
-
     $ch = curl_init($url);
     curl_setopt_array($ch, [
         CURLOPT_RETURNTRANSFER => true,
         CURLOPT_HEADER         => true,
         CURLOPT_NOBODY         => true,
         CURLOPT_FOLLOWLOCATION => true,
-        CURLOPT_MAXREDIRS      => 5,
         CURLOPT_TIMEOUT        => 6,
         CURLOPT_USERAGENT      => 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36',
-        CURLOPT_SSL_VERIFYPEER => true,
-        CURLOPT_SSL_VERIFYHOST => 2,
-        CURLOPT_PROTOCOLS      => CURLPROTO_HTTPS,
-        CURLOPT_REDIR_PROTOCOLS => CURLPROTO_HTTPS,
+        CURLOPT_SSL_VERIFYPEER => false,
+        CURLOPT_SSL_VERIFYHOST => 0
     ]);
-    $result = curl_exec($ch);
+    curl_exec($ch);
     $finalUrl = curl_getinfo($ch, CURLINFO_EFFECTIVE_URL);
-    $error = curl_error($ch);
     curl_close($ch);
-    if ($result === false || $error !== '') {
-        logIt("MAPS LINK RESOLUTION FAILED: " . $error);
-        return null;
-    }
-    $finalHost = strtolower((string) parse_url($finalUrl, PHP_URL_HOST));
-    if (!preg_match('/(?:^|\.)google\.(?:com|co\.id)$/', $finalHost)
-        && !in_array($finalHost, ['g.co', 'maps.app.goo.gl'], true)) {
-        logIt("MAPS LINK RESOLUTION REJECTED: unexpected redirect host");
-        return null;
-    }
-    return $finalUrl ?: null;
+    return $finalUrl ?: $url;
 }
 
 function parseLocation($data) {
     // 1. If it's a native location message type from Wablas
-    $nativeCoordinates = WhatsAppLocation::nativeCoordinates($data);
-    if ($nativeCoordinates) {
-        return $nativeCoordinates;
+    if (!empty($data['location'])) {
+        $loc  = $data['location'];
+        $lat  = $loc['latitude']  ?? $loc['lat']     ?? null;
+        $lng  = $loc['longitude'] ?? $loc['lng']     ?? null;
+        $name = $loc['name']      ?? $loc['address'] ?? '';
+        if ($lat && $lng) return array('lat' => (float)$lat, 'lng' => (float)$lng, 'name' => $name);
     }
     
     // 2. If it is sent in a text message / link
@@ -3140,27 +2824,55 @@ function parseLocation($data) {
         $msg = $data['caption'];
     }
     
-    foreach (WhatsAppLocation::links($msg) as $mapsLink) {
-        $host = strtolower((string) parse_url($mapsLink, PHP_URL_HOST));
-        if (in_array($host, ['maps.app.goo.gl', 'goo.gl', 'g.co'], true)) {
-            $resolved = resolveShortenedUrl($mapsLink);
-            if ($resolved) {
-                $msg .= "\n" . $resolved;
+    // Check if it's a shortened google maps URL, resolve it first
+    if (preg_match('/(maps\\.app\\.goo\\.gl|goo\\.gl\\/maps)\\/[a-zA-Z0-9_-]+/i', $msg, $matches)) {
+        $resolved = resolveShortenedUrl($matches[0]);
+        if ($resolved) {
+            $msg = $resolved;
+        }
+    }
+    
+    // Pattern A: q=lat,lng
+    if (preg_match('/[?&]q=(-?\\d+\\.\\d+),(-?\\d+\\.\\d+)/i', $msg, $m)) {
+        return array('lat' => (float)$m[1], 'lng' => (float)$m[2], 'name' => '');
+    }
+    
+    // Pattern B: ll=lat,lng
+    if (preg_match('/[?&]ll=(-?\\d+\\.\\d+),(-?\\d+\\.\\d+)/i', $msg, $m)) {
+        return array('lat' => (float)$m[1], 'lng' => (float)$m[2], 'name' => '');
+    }
+    
+    // Pattern C: /@lat,lng
+    if (preg_match('/\\/@(-?\\d+\\.\\d+),(-?\\d+\\.\\d+)/i', $msg, $m)) {
+        return array('lat' => (float)$m[1], 'lng' => (float)$m[2], 'name' => '');
+    }
+    
+    // Pattern D: !3d(lat)!4d(lng)
+    if (preg_match('/!3d(-?\\d+\\.\\d+)!4d(-?\\d+\\.\\d+)/i', $msg, $m)) {
+        return array('lat' => (float)$m[1], 'lng' => (float)$m[2], 'name' => '');
+    }
+    
+    // Pattern E: Hash format
+    if (strpos($msg, '#') !== false) {
+        $parts  = explode('#', $msg);
+        $lat    = null; $lng = null;
+        $name   = $parts[0] ?? '';
+        $alamat = $parts[1] ?? '';
+        foreach ($parts as $p) {
+            $p = trim($p);
+            if (preg_match('/^-?\\d+\\.\\d{4,}$/', $p)) {
+                if ($lat === null) $lat = (float)$p;
+                elseif ($lng === null) $lng = (float)$p;
             }
         }
+        if ($lat && $lng) return array('lat' => $lat, 'lng' => $lng, 'name' => $name, 'alamat' => $alamat);
     }
-
-    $coordinates = WhatsAppLocation::coordinates($msg);
-    if ($coordinates) {
-        $coordinates['name'] = '';
-        if (strpos($msg, '#') !== false) {
-            $parts = explode('#', $msg);
-            $coordinates['name'] = trim($parts[0]);
-            $coordinates['alamat'] = trim($parts[1] ?? '');
-        }
-        return $coordinates;
+    
+    // Pattern F: Fallback loose matching
+    if (preg_match('/(-?\\d+\\.\\d+)[,|](-?\\d+\\.\\d+)/', $msg, $m)) {
+        return array('lat' => (float)$m[1], 'lng' => (float)$m[2], 'name' => '');
     }
-
+    
     return null;
 }
 
