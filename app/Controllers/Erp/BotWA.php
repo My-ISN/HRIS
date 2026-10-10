@@ -4,6 +4,8 @@ namespace App\Controllers\Erp;
 
 use App\Models\UsersModel;
 use App\Models\SystemModel;
+use App\Libraries\WhatsAppEmotionDetector;
+use App\Libraries\WhatsAppConversationState;
 use PDO;
 use Exception;
 use DateTime;
@@ -287,6 +289,7 @@ class BotWA extends \App\Controllers\BaseController
         
         try {
             $pdo = connectDB();
+            $GLOBALS['_bot_wa_pdo'] = $pdo;
         } catch (\Exception $e) {
             logIt("DATABASE CONNECTION ERROR in webhook: " . $e->getMessage());
             $this->response->setStatusCode(500);
@@ -306,6 +309,14 @@ if (isset($_GET['log']) && $_GET['log'] === WEBHOOK_SECRET) {
 
 if (($_GET['secret'] ?? '') !== WEBHOOK_SECRET) {
     http_response_code(403); exit('Forbidden');
+}
+
+try {
+    ensureBotConversationStateTable($pdo);
+} catch (\Throwable $e) {
+    logIt("CONVERSATION STATE STORAGE ERROR: " . $e->getMessage());
+    $this->response->setStatusCode(500);
+    return $this->response->setJSON(['error' => 'Conversation state storage unavailable']);
 }
 
 // Catatan: cek bot_active dilakukan setelah parsing nomor pengirim,
@@ -348,6 +359,7 @@ if (empty($text) && !$hasFile && (isset($data['product_id']) || isset($data['pro
 $text = trim($text);
 $isGroup  = !empty($data['isGroup']);
 $isFromMe = !empty($data['isFromMe']);
+$GLOBALS['_bot_wa_customer_phone'] = (!$isGroup && !$isFromMe) ? $phone : '';
 
 logIt("phone=$phone type=$type isGroup=".($isGroup?'true':'false')." msg=".substr($text, 0, 80));
 
@@ -427,6 +439,15 @@ try {
         created_at DATETIME DEFAULT NOW()
     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
 
+    $pdo->exec("
+        INSERT INTO bot_conversation_state (phone, state, emotion, confidence, reason, updated_at)
+        SELECT phone, 'PAUSED_EMOTION', 'MARAH', 0.950, 'Status marah lama dimigrasikan', NOW()
+        FROM bot_paused_phones
+        WHERE paused_by = 'angry' AND status = 'paused'
+        ON DUPLICATE KEY UPDATE
+            state = IF(state IN ('STOP_REQUESTED', 'HUMAN_HANDOFF'), state, 'PAUSED_EMOTION')
+    ");
+
     // --- DEDUPLICATION OF WEBHOOK RETRIES ---
     $msgId = $data['id'] ?? $data['message_id'] ?? $data['msg_id'] ?? null;
     if ($msgId) {
@@ -496,6 +517,36 @@ if ($isFromMe) {
         http_response_code(200); exit('OK');
     }
 
+    if (preg_match('/^(play|pause|status)\s+(628\d+|\+628\d+|08\d+)$/i', $cmdLower, $commandMatch)) {
+        $targetPhone = normalizePhone($commandMatch[2]);
+        $command = strtolower($commandMatch[1]);
+        $token = $cfg['wablas_token'] ?? '';
+        $url = rtrim($cfg['wablas_url'] ?? 'https://sby.wablas.com', '/');
+
+        if ($command === 'status') {
+            $state = getBotConversationState($pdo, $targetPhone);
+            sendWA($phone, "Status bot untuk {$targetPhone}: *{$state['state']}* ({$state['emotion']}).", $token, $url);
+        } else {
+            $nextState = $command === 'play' ? 'ACTIVE' : 'HUMAN_HANDOFF';
+            transitionBotConversation($pdo, $targetPhone, $nextState, $command === 'play' ? 'NORMAL' : 'MEMINTA MANUSIA', 1.0, 'Diubah secara manual oleh admin', null, false, true);
+
+            $nowStr = date('Y-m-d H:i:s');
+            $legacyStatus = $command === 'play' ? 'play' : 'paused';
+            $pdo->prepare("INSERT INTO bot_paused_phones (phone, paused_by, status, created_at, updated_at) VALUES (?, 'admin', ?, ?, ?) ON DUPLICATE KEY UPDATE paused_by='admin', status=VALUES(status), created_at=VALUES(created_at), updated_at=VALUES(updated_at)")
+                ->execute([$targetPhone, $legacyStatus, $nowStr, $nowStr]);
+
+            if ($command === 'play') {
+                sendWA($phone, "Bot otomatis diaktifkan kembali untuk {$targetPhone}.", $token, $url);
+                sendWA($targetPhone, "Halo, bot otomatis sudah diaktifkan kembali oleh admin. Silakan kirim pesan jika membutuhkan bantuan.", $token, $url, null, null, true);
+            } else {
+                sendWA($phone, "Bot otomatis dihentikan dan percakapan {$targetPhone} ditandai untuk penanganan admin.", $token, $url);
+            }
+        }
+
+        saveHistory($pdo, $phone, 'assistant', $text);
+        http_response_code(200); exit('OK');
+    }
+
     // Simpan pesan admin ke history supaya bot bisa pelajari konteks
     if (!empty($text) && $text !== 'Pesan via katalog' && strlen($text) > 2) {
         saveHistory($pdo, $phone, 'assistant', $text);
@@ -534,11 +585,20 @@ if ($isAdmin && $type === 'text') {
         logIt("ADMIN CMD: status bot dicek oleh $phone");
         http_response_code(200); exit('OK');
     }
+    if (preg_match('/^status\s+(628\d+|\+628\d+|08\d+)$/i', $cmd, $m)) {
+        $targetPhone = normalizePhone($m[1]);
+        $state = getBotConversationState($pdo, $targetPhone);
+        $token = $cfg['wablas_token'] ?? '';
+        $url = rtrim($cfg['wablas_url'] ?? 'https://sby.wablas.com', '/');
+        sendWA($phone, "Status bot untuk {$targetPhone}: *{$state['state']}* ({$state['emotion']}).", $token, $url);
+        http_response_code(200); exit('OK');
+    }
     // Admin ketik PLAY [nomor] untuk aktifkan bot untuk nomor tertentu
     if (preg_match('/^play\s+(628\d+|\+628\d+|08\d+)$/i', $cmd, $m)) {
         $targetPhone = preg_replace('/\D/', '', $m[1]);
         if (substr($targetPhone, 0, 1) === '0') $targetPhone = '62' . substr($targetPhone, 1);
         $nowStr = date('Y-m-d H:i:s');
+        transitionBotConversation($pdo, $targetPhone, 'ACTIVE', 'NORMAL', 1.0, 'Diaktifkan kembali secara manual oleh admin', null, false, true);
         $pdo->prepare("INSERT INTO bot_paused_phones (phone, paused_by, status, created_at, updated_at) VALUES (?, 'admin', 'play', ?, ?) ON DUPLICATE KEY UPDATE status='play', updated_at=VALUES(updated_at)")
             ->execute([$targetPhone, $nowStr, $nowStr]);
             
@@ -551,7 +611,7 @@ if ($isAdmin && $type === 'text') {
         $token = $cfg['wablas_token'] ?? '';
         $url   = rtrim($cfg['wablas_url'] ?? 'https://sby.wablas.com', '/');
         sendWA($phone, "▶️ Bot diaktifkan kembali untuk nomor *{$targetPhone}*.", $token, $url);
-        sendWA($targetPhone, "Halo kak! Admin kami sudah selesai bantu ya. Bot kami aktif kembali untuk membantu pertanyaan kakak 😊", $token, $url);
+        sendWA($targetPhone, "Halo, bot otomatis sudah diaktifkan kembali oleh admin. Silakan kirim pesan jika membutuhkan bantuan.", $token, $url, null, null, true);
         logIt("ADMIN CMD: play untuk $targetPhone oleh $phone");
         http_response_code(200); exit('OK');
     }
@@ -560,12 +620,102 @@ if ($isAdmin && $type === 'text') {
         $targetPhone = preg_replace('/\D/', '', $m[1]);
         if (substr($targetPhone, 0, 1) === '0') $targetPhone = '62' . substr($targetPhone, 1);
         $nowStr = date('Y-m-d H:i:s');
+        transitionBotConversation($pdo, $targetPhone, 'HUMAN_HANDOFF', 'MEMINTA MANUSIA', 1.0, 'Diambil alih secara manual oleh admin', null, false, true);
         $pdo->prepare("INSERT INTO bot_paused_phones (phone, paused_by, status, created_at, updated_at) VALUES (?, 'admin', 'paused', ?, ?) ON DUPLICATE KEY UPDATE status='paused', created_at=VALUES(created_at), updated_at=VALUES(updated_at)")
             ->execute([$targetPhone, $nowStr, $nowStr]);
         $token = $cfg['wablas_token'] ?? '';
         $url   = rtrim($cfg['wablas_url'] ?? 'https://sby.wablas.com', '/');
         sendWA($phone, "⏸️ Bot di-pause 1 jam untuk nomor *{$targetPhone}*.", $token, $url);
         logIt("ADMIN CMD: pause untuk $targetPhone oleh $phone");
+        http_response_code(200); exit('OK');
+    }
+}
+
+if (!$isFromMe && !$isGroup) {
+    $storedState = getBotConversationState($pdo, $phone);
+    if (in_array($storedState['state'], ['PAUSED_EMOTION', 'STOP_REQUESTED', 'HUMAN_HANDOFF'], true)) {
+        if ($text !== '') {
+            saveHistory($pdo, $phone, 'user', $text);
+        }
+        logIt("AUTOMATION BLOCKED: phone=$phone state={$storedState['state']}");
+        http_response_code(200); exit('OK');
+    }
+
+    try {
+        $emotionHistory = getHistory($pdo, $phone, 20);
+    } catch (\Throwable $e) {
+        logIt("EMOTION HISTORY ERROR: " . $e->getMessage());
+        $emotionHistory = [];
+    }
+    $emotionAnalysis = WhatsAppEmotionDetector::analyze($text, $emotionHistory);
+    $GLOBALS['_bot_wa_caution_mode'] = $storedState['state'] === 'CAUTION' || $emotionAnalysis['state'] === 'CAUTION';
+    $messageIdForState = $data['id'] ?? $data['message_id'] ?? $data['msg_id'] ?? null;
+
+    if (in_array($emotionAnalysis['action'], ['stop', 'pause', 'handoff'], true)) {
+        if ($text !== '') {
+            saveHistory($pdo, $phone, 'user', $text);
+        }
+
+        $stateUpdate = transitionBotConversation(
+            $pdo,
+            $phone,
+            $emotionAnalysis['state'],
+            $emotionAnalysis['emotion'],
+            $emotionAnalysis['confidence'],
+            $emotionAnalysis['reason'],
+            $messageIdForState,
+            $emotionAnalysis['action'] === 'pause',
+            false
+        );
+
+        if ($emotionAnalysis['action'] === 'pause' && $stateUpdate['send_apology']) {
+            $apology = "Baik, mohon maaf ya Pak/Bu jika respons kami kurang sesuai. Saya tidak akan melanjutkan pesan otomatis terlebih dahulu.";
+            if (!empty($cfg['bot_active']) && sendWA($phone, $apology, $cfg['wablas_token'] ?? '', rtrim($cfg['wablas_url'] ?? 'https://sby.wablas.com', '/'), null, null, true) === 200) {
+                saveHistory($pdo, $phone, 'assistant', $apology);
+            }
+            sendWA('120363407269753786', "Pelanggan memerlukan perhatian admin.\nNomor: https://wa.me/{$phone}\nEmosi: {$emotionAnalysis['emotion']}\nPesan: " . mb_substr($text, 0, 250), $cfg['wablas_token'] ?? '', rtrim($cfg['wablas_url'] ?? 'https://sby.wablas.com', '/'));
+        } elseif ($emotionAnalysis['action'] === 'handoff') {
+            $token = $cfg['wablas_token'] ?? '';
+            $url = rtrim($cfg['wablas_url'] ?? 'https://sby.wablas.com', '/');
+            sendWA('120363407269753786', "Permintaan admin baru.\nNomor: https://wa.me/{$phone}\nPesan: " . mb_substr($text, 0, 250), $token, $url);
+            $handoffReply = "Baik, saya hentikan respons otomatis. Permintaan berbicara dengan admin sudah saya tandai untuk ditindaklanjuti.";
+            if (!empty($cfg['bot_active']) && sendWA($phone, $handoffReply, $token, $url, null, null, true) === 200) {
+                saveHistory($pdo, $phone, 'assistant', $handoffReply);
+            }
+        }
+
+        logIt("EMOTION STATE: phone=$phone emotion={$emotionAnalysis['emotion']} state={$emotionAnalysis['state']} confidence={$emotionAnalysis['confidence']}");
+        http_response_code(200); exit('OK');
+    }
+
+    $stateToPersist = $emotionAnalysis['state'] === 'CAUTION' ? 'CAUTION' : 'ACTIVE';
+    transitionBotConversation(
+        $pdo,
+        $phone,
+        $stateToPersist,
+        $emotionAnalysis['emotion'],
+        $emotionAnalysis['confidence'],
+        $emotionAnalysis['reason'],
+        $messageIdForState,
+        false,
+        false
+    );
+
+    if ($emotionAnalysis['action'] === 'clarify') {
+        $clarification = "Maaf, sepertinya jawaban saya belum menjawab yang Kakak butuhkan. Bagian mana yang ingin saya jelaskan lagi?";
+        saveHistory($pdo, $phone, 'user', $text);
+        if (sendWA($phone, $clarification, $cfg['wablas_token'] ?? '', rtrim($cfg['wablas_url'] ?? 'https://sby.wablas.com', '/')) === 200) {
+            saveHistory($pdo, $phone, 'assistant', $clarification);
+        }
+        http_response_code(200); exit('OK');
+    }
+
+    if ($emotionAnalysis['action'] === 'respond_cautiously') {
+        $acknowledgement = "Baik, silakan dipertimbangkan dulu. Kami tidak akan mendesak. Jika nanti ada yang ingin ditanyakan, kami siap membantu.";
+        saveHistory($pdo, $phone, 'user', $text);
+        if (sendWA($phone, $acknowledgement, $cfg['wablas_token'] ?? '', rtrim($cfg['wablas_url'] ?? 'https://sby.wablas.com', '/')) === 200) {
+            saveHistory($pdo, $phone, 'assistant', $acknowledgement);
+        }
         http_response_code(200); exit('OK');
     }
 }
@@ -1245,14 +1395,6 @@ if (stripos($text, 'Pesan via katalog') !== false) {
     }
 }
 
-// ── Handle Deteksi Emosi Pelanggan Kesal / Marah / Frustrasi (#5839) ───────
-if (detectCustomerFrustrationOrAnger($text)) {
-    logIt("PRE-AI EMOTION DETECTED: Customer $phone is angry/frustrated. Stopping bot 100%.");
-    $apologyMsg = "Mohon maaf yang sebesar-besarnya atas ketidaknyamanan kakak ya 🙏 Pesan kakak langsung kami sambungkan ke admin agar segera dibantu ya kak.";
-    handleStopBotAngryCustomer($pdo, $phone, $text, $apologyMsg, $token, $url, $ADMIN_PHONES);
-    http_response_code(200); exit('OK');
-}
-
 // ── Handle customer minta admin / invoice ─────────────────────────────────
 $adminTriggerWords = ['admin', 'hubungi admin', 'minta admin', 'cs', 'customer service', 'operator', 'mau ngomong admin', 'sambungkan admin'];
 $isAdminRequest = false;
@@ -1750,14 +1892,12 @@ $system .= "\n  3. Jika gambar berisi PESAN ERROR / KENDALA TEKNIS pada laptop p
 // Instruksi keras: JANGAN sebut nomor telepon admin dalam balasan
 $system .= "\n\nATURAN KERAS: JANGAN PERNAH menyebut nomor telepon, nomor WhatsApp, atau nomor kontak apapun dalam balasan kamu. Jangan pernah mengarahkan pelanggan untuk 'hubungi admin di [nomor]'. Jika ada yang perlu ditangani admin, katakan saja 'mohon tunggu, kami sambungkan ke admin ya kak 🙏' tanpa menyebut nomor.";
 
-// Aturan Memahami Emosi Pelanggan & Wajib Stop Bot (#5839)
-$system .= "\n\nATURAN MEMAHAMI EMOSI PELANGGAN & WAJIB STOP BOT JIKA KESAL/MARAH (100% STOP):";
-$system .= "\n- Analisis nada bicara dan emosi pelanggan pada setiap pesan.";
-$system .= "\n- JIKA pelanggan menunjukkan tanda-tanda KESAL, MARAH, KECEWA, FRUSTRASI, KOMPLAIN KERAS, MERASA DIPERMAINKAN, MERASA LAMBAT, ATAU MENOLAK DILAYANI BOT:";
-$system .= "\n  1. WAJIB 100% STOP BOT! DILARANG KERAS berdebat, membela diri, memberi alasan, atau menjawab dengan penjelasan katalog/template!";
-$system .= "\n  2. Balas HANYA dengan permohonan maaf yang tulus dan berempati, serta pastikan kalimat 'kami sambungkan ke admin' disebutkan secara eksplisit:";
-$system .= "\n     'Mohon maaf yang sebesar-besarnya atas ketidaknyamanan kakak ya 🙏 Pesan kakak langsung kami sambungkan ke admin agar segera dibantu ya kak.'";
-$system .= "\n  3. WAJIB sertakan tag khusus [STOP_BOT_EMOSI] di akhir balasan kamu agar sistem otomatis menghentikan bot secara permanen untuk pelanggan ini.";
+if (!empty($GLOBALS['_bot_wa_caution_mode'])) {
+    $system .= "\n\nPELANGGAN SEDANG DALAM MODE CAUTION:";
+    $system .= "\n- Gunakan penjelasan singkat, sederhana, dan berbeda dari jawaban sebelumnya.";
+    $system .= "\n- Untuk pertanyaan yang belum dipahami, akui dengan sopan lalu jawab inti pertanyaan; bila masih ambigu, tanyakan satu hal spesifik saja.";
+    $system .= "\n- Jika pelanggan masih mempertimbangkan, jangan mendesak, mempromosikan, atau membuat urgensi. Beri ruang dan tawarkan bantuan hanya bila diminta.";
+}
 
 logIt("SYSTEM PROMPT: built from ai_knowledge (no hardcode)");
 
@@ -1781,17 +1921,6 @@ if (!$hasUserMsg) {
 logIt("History dikirim ke AI: ".count($history)." pesan");
 
 $reply = callAI($endpoint, $apiKey, $model, $system, $history);
-
-// ── Cek jika AI mendeteksi emosi kesal / marah (#5839) ──────────────────────
-if ($reply && stripos($reply, '[STOP_BOT_EMOSI]') !== false) {
-    logIt("POST-AI EMOTION TAG DETECTED for $phone. Stopping bot 100%.");
-    $cleanReply = trim(str_ireplace('[STOP_BOT_EMOSI]', '', $reply));
-    if (empty($cleanReply) || strlen($cleanReply) < 10) {
-        $cleanReply = "Mohon maaf yang sebesar-besarnya atas ketidaknyamanan kakak ya 🙏 Pesan kakak langsung kami sambungkan ke admin agar segera dibantu ya kak.";
-    }
-    handleStopBotAngryCustomer($pdo, $phone, $text, $cleanReply, $token, $url, $ADMIN_PHONES);
-    http_response_code(200); exit('OK');
-}
 
 // ── Filter paksa: ganti semua link/nama foxgeen ──────────────────────────────
 if ($reply) {
@@ -1908,6 +2037,28 @@ function connectDB() {
     );
 }
 
+function ensureBotConversationStateTable(PDO $pdo) {
+    WhatsAppConversationState::ensureSchema($pdo);
+}
+
+function getBotConversationState(PDO $pdo, string $phone): array {
+    return WhatsAppConversationState::get($pdo, $phone);
+}
+
+function transitionBotConversation(
+    PDO $pdo,
+    string $phone,
+    string $nextState,
+    string $emotion,
+    float $confidence,
+    string $reason,
+    $messageId = null,
+    bool $reserveApology = false,
+    bool $force = false
+): array {
+    return WhatsAppConversationState::transition($pdo, $phone, $nextState, $emotion, $confidence, $reason, $messageId, $reserveApology, $force);
+}
+
 // ======= HELPER FUNCTIONS FOR BOT =======
 function botLoadConfig() {
     if (!file_exists(CONFIG_FILE)) return array('bot_active' => true);
@@ -1932,8 +2083,31 @@ function normalizePhone($p) {
     return $p;
 }
 
-function sendWA($phone, $msg, $token, $url, $buttons = null, $link = null) {
+function sendWA($phone, $msg, $token, $url, $buttons = null, $link = null, $allowBlockedConversation = false) {
+    $GLOBALS['_bot_wa_suppressed_send'] = null;
     $groupId = '120363407269753786';
+    $customerPhone = $GLOBALS['_bot_wa_customer_phone'] ?? '';
+    $statePdo = $GLOBALS['_bot_wa_pdo'] ?? null;
+    if (!$allowBlockedConversation && $phone === $customerPhone && $phone !== '' && $statePdo instanceof PDO) {
+        try {
+            if (!WhatsAppConversationState::allowsAutoReply($statePdo, $phone)) {
+                $state = getBotConversationState($statePdo, $phone);
+                logIt("SEND BLOCKED: phone=$phone state={$state['state']}");
+                $GLOBALS['_bot_wa_suppressed_send'] = ['phone' => $phone, 'content' => $msg];
+                return 0;
+            }
+            if (!WhatsAppConversationState::acquireReplySlot($statePdo, $phone)) {
+                logIt("SEND THROTTLED: customer sent a burst of messages, phone=$phone");
+                $GLOBALS['_bot_wa_suppressed_send'] = ['phone' => $phone, 'content' => $msg];
+                return 0;
+            }
+        } catch (\Throwable $e) {
+            logIt("SEND BLOCKED: unable to verify conversation state for $phone: " . $e->getMessage());
+            $GLOBALS['_bot_wa_suppressed_send'] = ['phone' => $phone, 'content' => $msg];
+            return 0;
+        }
+    }
+
     if ($phone !== $groupId) {
         // Notifikasi grup admin jika pesan adalah penyambungan ke admin
         $isRedirection = (stripos($msg, 'sambungkan ke admin') !== false);
@@ -2160,6 +2334,13 @@ function getHistory($pdo, $phone, $limit) {
 }
 
 function saveHistory($pdo, $phone, $role, $content) {
+    $suppressed = $GLOBALS['_bot_wa_suppressed_send'] ?? null;
+    if ($role === 'assistant' && $suppressed && $suppressed['phone'] === $phone && $suppressed['content'] === $content) {
+        $GLOBALS['_bot_wa_suppressed_send'] = null;
+        logIt("HISTORY SKIPPED: automatic response was not sent to $phone");
+        return;
+    }
+
     $redis = connectRedis();
     if ($redis) {
         try {
@@ -2398,149 +2579,6 @@ function formatLaptopCatalog($laptops, $pdo) {
     $msg .= "Mau sewa untuk pribadi atau perusahaan nih?";
 
     return $msg;
-}
-
-// ── Penanganan Emosi Pelanggan & Stop Bot Wajib Sambung Admin (#5839) ───────
-/**
- * Mendeteksi apakah pesan pelanggan menunjukkan emosi kesal, marah, kecewa berat,
- * komplain keras, atau penolakan dilayani oleh bot.
- */
-function detectCustomerFrustrationOrAnger($text) {
-    if (empty($text) || !is_string($text)) return false;
-    $trimmed = trim($text);
-    if (strlen($trimmed) < 2) return false;
-    $textLower = strtolower($trimmed);
-
-    // 1. Kata kasar / makian / umpatan
-    $curseRegex = '/\b(anjing|anjir|anying|asu|babi|bangsat|bajingan|kontol|kntl|memek|pantek|tai|taek|bego|goblok|tolol|gblk|idiot|brengsek|kampret|perek|lonte)\b/i';
-    if (preg_match($curseRegex, $textLower)) {
-        return true;
-    }
-
-    // 2. Ungkapan emosi kesal / jengkel / marah / muak / kecewa
-    $emotionWords = [
-        'kesal', 'jengkel', 'marah', 'emosi', 'muak', 'dongkol', 'geram', 'bete', 'ilfeel', 'kapok',
-        'kecewa', 'kecewa banget', 'sangat kecewa', 'kecewa berat'
-    ];
-    foreach ($emotionWords as $ew) {
-        if (strpos($textLower, $ew) !== false) {
-            return true;
-        }
-    }
-
-    // 3. Frasa komplain pelayanan / lambat / ribet / tidak jelas
-    $frustrationPhrases = [
-        'parah banget', 'parah bgt', 'payah banget', 'payah bgt', 'buruk banget', 'buruk sekali', 'ancur', 'hancur',
-        'lambat banget', 'lemot banget', 'lelet banget', 'lama banget', 'lama bgt', 'lama amat', 'lelet amat', 'lemot amat',
-        'gak jelas', 'ga jelas', 'gajelas', 'nggak jelas', 'tidak jelas',
-        'gak mutu', 'ga mutu', 'gak guna', 'ga guna', 'gak bener', 'ga bener', 'gak becus', 'ga becus',
-        'ribet banget', 'ribet bgt', 'ribet amat', 'nyusahin', 'berbelit-belit', 'muter-muter', 'diputar-putar',
-        'buang waktu', 'buang-buang waktu', 'buang2 waktu', 'habisin waktu', 'habis waktu',
-        'batalin aja', 'cancel aja', 'gak jadi sewa', 'ga jadi sewa', 'gajadi sewa', 'ga usah sewa', 'gak usah sewa', 'males sewa', 'ogah sewa',
-        'penipu', 'nipu', 'bohong mulu', 'dibohongi', 'pembohong', 'tanggung jawab dong', 'mana tanggung jawabnya',
-        'tanggung jawab nya', 'gimana sih pelayanannya', 'pelayanan buruk', 'service jelek', 'servis jelek',
-        'kecewa sama layanannya', 'kecewa sama pelayanannya'
-    ];
-    foreach ($frustrationPhrases as $fp) {
-        if (strpos($textLower, $fp) !== false) {
-            return true;
-        }
-    }
-
-    // 4. Frasa frustrasi terhadap Bot (tidak mau dijawab robot / lelah berhadapan bot)
-    $botFrustrationPhrases = [
-        'bot mulu', 'bot terus', 'ini bot ya', 'lawan bot', 'ngomong sama bot', 'jawaban robot', 'jawaban bot',
-        'robot mulu', 'robot terus', 'gamau bot', 'gak mau bot', 'ga mau bot', 'capek sama bot', 'cape sama bot',
-        'males sama bot', 'dasar bot', 'bot bodoh', 'bot gajelas', 'bot ga jelas', 'bot gak jelas', 'bot gblk',
-        'mau ngomong sama manusia', 'mau bicara sama orang', 'mana orangnya', 'mana adminnya', 'kasih orang beneran',
-        'jangan bot', 'bukan robot', 'bukan bot', 'admin beneran', 'orang asli', 'hubungkan orang', 'sambungin orang'
-    ];
-    foreach ($botFrustrationPhrases as $bf) {
-        if (strpos($textLower, $bf) !== false) {
-            return true;
-        }
-    }
-
-    // 5. Frasa desakan tajam / respon lambat / berputar-putar
-    $sharpPhrases = [
-        'gimana sih', 'gmn sih', 'piye sih', 'woy bales', 'woi bales', 'woy respon', 'woi respon',
-        'kok lama banget', 'kok ga dibalas', 'kok gak dijawab', 'kok ga direspon', 'dari tadi ga jelas',
-        'dari tadi ditanya', 'muter muter terus', 'jawab yang bener', 'jawab yg bener'
-    ];
-    foreach ($sharpPhrases as $sp) {
-        if (strpos($textLower, $sp) !== false) {
-            return true;
-        }
-    }
-
-    // 6. Pola tanda seru / tanya beruntun dengan kata komplain / desakan
-    if (preg_match('/(!{2,}|\?{2,})/', $textLower)) {
-        if (preg_match('/(woy|woi|lama|bales|jawab|respon|gimana|gmn|piye|mana|beneran|parah|halo|tolong)/i', $textLower)) {
-            return true;
-        }
-    }
-
-    // 7. Shouting ALL CAPS: jika teks panjang minimal 12 karakter dan >= 80% huruf kapital serta ada nada keluhan
-    $lettersOnly = preg_replace('/[^A-Za-z]/', '', $trimmed);
-    if (strlen($lettersOnly) >= 12) {
-        $upperCount = strlen(preg_replace('/[^A-Z]/', '', $lettersOnly));
-        if (($upperCount / strlen($lettersOnly)) >= 0.8) {
-            if (preg_match('/(LAMA|BALAS|RESPON|GIMANA|MANA|BISA|WOY|DARI TADI|KOK|KENAPA|ADMIN|BOT|RUSAK|KECEWA|PARAH)/', $trimmed)) {
-                return true;
-            }
-        }
-    }
-
-    return false;
-}
-
-/**
- * Hentikan bot 100% untuk pelanggan yang kesal/marah, kirim permohonan maaf,
- * dan kirim peringatan darurat ke admin & grup admin (#5839).
- */
-function handleStopBotAngryCustomer($pdo, $phone, $userText, $replyMsg, $token, $url, $adminPhones = []) {
-    $nowStr = date('Y-m-d H:i:s');
-
-    // 1. Simpan pause 100% permanen (paused_by = 'angry') agar bot tidak pernah membalas otomatis lagi
-    try {
-        $pdo->prepare("INSERT INTO bot_paused_phones (phone, paused_by, status, created_at, updated_at) 
-                       VALUES (?, 'angry', 'paused', ?, ?) 
-                       ON DUPLICATE KEY UPDATE paused_by='angry', status='paused', created_at=VALUES(created_at), updated_at=VALUES(updated_at)")
-            ->execute([$phone, $nowStr, $nowStr]);
-    } catch (\Exception $e) {
-        logIt("ERROR pausing angry phone: " . $e->getMessage());
-    }
-
-    // 2. Kirim pesan permintaan maaf dan eskalasi ke pelanggan
-    sendWA($phone, $replyMsg, $token, $url);
-    saveHistory($pdo, $phone, 'user', $userText);
-    saveHistory($pdo, $phone, 'assistant', $replyMsg);
-
-    // 3. Format nomor telepon untuk notifikasi
-    $displayPhone = $phone;
-    if (substr($phone, 0, 2) === '62') {
-        $displayPhone = '0' . substr($phone, 2);
-    }
-
-    // 4. Kirim notifikasi darurat ke Grup Admin
-    $groupId = '120363407269753786';
-    $groupMsg = "🚨 *PERINGATAN: PELANGGAN KESAL / MARAH*\n\n"
-              . "📱 *Nomor:* {$displayPhone} (https://wa.me/{$phone})\n"
-              . "💬 *Pesan Pelanggan:* \"" . substr($userText, 0, 250) . "\"\n\n"
-              . "⛔ *Bot WA telah di-STOP 100%* untuk nomor ini.\n"
-              . "Mohon admin segera buka WhatsApp dan balas langsung! 🙏";
-    sendWA($groupId, $groupMsg, $token, $url);
-
-    // 5. Kirim juga ke nomor admin personal jika terdaftar
-    if (!empty($adminPhones)) {
-        foreach ($adminPhones as $adm) {
-            if ($adm !== $phone) {
-                sendWA($adm, $groupMsg, $token, $url);
-            }
-        }
-    }
-
-    logIt("EMOTION HANDLED (ANGRY/FRUSTRATED): Bot STOPPED 100% for $phone. Alert dispatched to admin group.");
 }
 
 function buildFullKnowledge($pdo) {
@@ -3547,5 +3585,3 @@ function callOpenAIVision($apiKey, $base64DataUrl) {
     }
     return '';
 }
-
-

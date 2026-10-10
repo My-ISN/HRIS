@@ -3,6 +3,7 @@
 namespace App\Controllers\Erp;
 
 use App\Controllers\BaseController;
+use App\Libraries\WhatsAppConversationState;
 use App\Models\SystemModel;
 use App\Models\UsersModel;
 
@@ -205,6 +206,10 @@ class Broadcast extends BaseController
     // ─────────────────────────────────────────────────────────────────
     private function kirimWA(array $wa, string $phone, string $pesan, string $key, string $nama, $db): bool
     {
+        if (!$this->canSendAutomatedMessage($db, $phone, $key)) {
+            return false;
+        }
+
         // ── Anti duplikat: cek sudah terkirim sukses hari ini ke nomor ini ──
         $cek = $db->query(
             "SELECT id FROM ci_broadcast_log
@@ -257,6 +262,21 @@ class Broadcast extends BaseController
         $no = preg_replace('/\D/', '', $raw);
         if (!$no) return '';
         return substr($no, 0, 2) === '62' ? $no : '62' . ltrim($no, '0');
+    }
+
+    private function canSendAutomatedMessage($db, string $phone, string $key): bool
+    {
+        try {
+            if (WhatsAppConversationState::allowsBroadcast($db, $phone)) {
+                return true;
+            }
+
+            log_message('info', "BROADCAST_SKIPPED: phone={$phone} key={$key} due to conversation state");
+            return false;
+        } catch (\Throwable $e) {
+            log_message('error', "BROADCAST_BLOCKED: unable to verify conversation state for {$phone} ({$key}): " . $e->getMessage());
+            return false;
+        }
     }
 
     private function render(string $tpl, array $vars): string
@@ -687,6 +707,10 @@ class Broadcast extends BaseController
     private function kirimWA_followup(array $wa, string $phone, string $pesan, $db): bool
     {
         $key = 'follow_up_sewa';
+
+        if (!$this->canSendAutomatedMessage($db, $phone, $key)) {
+            return false;
+        }
         
         // Cek apakah sudah terkirim hari ini (mencegah double kirim jika cron dijalankan berulang)
         $cek = $db->query(
@@ -767,4 +791,3 @@ class Broadcast extends BaseController
         ]);
     }
 }
-

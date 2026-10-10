@@ -57,6 +57,21 @@ $reviewUrl     = !empty($cfg['review_url']) ? $cfg['review_url'] : 'https://shar
       <?php endif; ?>
     </div>
 
+    <div class="card mb-3 border-info">
+      <div class="card-header bg-light">
+        <h5 class="mb-0"><i class="feather icon-message-circle mr-2"></i>Kontrol Percakapan WhatsApp</h5>
+      </div>
+      <div class="card-body">
+        <p class="mb-2">Status pelanggan disimpan per nomor. Bot tidak akan aktif kembali hanya karena pelanggan mengirim pesan baru.</p>
+        <ul class="mb-0">
+          <li><code>status 628xxxxxxxxxx</code> — periksa status percakapan dan emosi terakhir.</li>
+          <li><code>pause 628xxxxxxxxxx</code> — hentikan balasan otomatis dan tandai untuk diambil alih admin.</li>
+          <li><code>play 628xxxxxxxxxx</code> — aktifkan kembali bot secara sengaja setelah admin selesai menangani percakapan.</li>
+        </ul>
+        <small class="text-muted d-block mt-2">Kirim perintah dari akun WhatsApp bisnis/admin yang terhubung ke webhook.</small>
+      </div>
+    </div>
+
     <!-- Trial Mode Card -->
     <div class="card mb-3 border-<?= $trialMode ? 'warning' : 'secondary' ?>">
       <div class="card-header d-flex align-items-center justify-content-between" style="background:<?= $trialMode ? '#fff8e1' : '#f8f9fa' ?>">
