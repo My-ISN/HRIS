@@ -6,6 +6,7 @@ use App\Models\UsersModel;
 use App\Models\SystemModel;
 use App\Libraries\WhatsAppEmotionDetector;
 use App\Libraries\WhatsAppConversationState;
+use App\Libraries\WhatsAppChatStyle;
 use PDO;
 use Exception;
 use DateTime;
@@ -856,7 +857,7 @@ if (preg_match('/(INV[A-Z0-9]+)/i', $text, $matches)) {
     $invoice_number = strtoupper($matches[1]);
     try {
         $stmt = $pdo->prepare(
-            "SELECT nama_pribadi, whatsapp, status, invoice_date, invoice_due_date, lama_sewa, invoice_number, status_pembayaran, payment_status
+            "SELECT nama_pribadi, whatsapp, status, invoice_date, invoice_due_date, lama_sewa, invoice_number, status_pembayaran, payment_status, jenis_sewa
              FROM ci_rentals
              WHERE invoice_number = ?
              LIMIT 1"
@@ -881,9 +882,15 @@ logIt("Customer: $customerName");
 $expUserId = isExpensePhone($phone, $EXPENSE_PHONES);
 
 // ── PILIH SEWA PRIBADI / PERUSAHAAN FLOW ────────────────────────────────────
-if ($expUserId === false && !$isAdmin) {
-    // 1. Cek apakah sewa_type sudah tersimpan di bot_wa_pending
-    $sewaType = expGetPending($pdo, $phone, 'sewa_type');
+$requestedRentalType = WhatsAppChatStyle::detectRentalType($text);
+$pendingRentalType = expGetPending($pdo, $phone, 'sewa_type');
+if ($expUserId === false && !$isAdmin && ($customer || $pendingRentalType !== null || $requestedRentalType !== null)) {
+    // Only ask for rental type when the conversation or pricing flow needs it.
+    $sewaType = $pendingRentalType;
+    if ($sewaType === null && $requestedRentalType !== null) {
+        $sewaType = $requestedRentalType;
+        expSavePending($pdo, $phone, $sewaType, 'sewa_type');
+    }
 
     // Jika belum ada pilihan sewa_type, cek apakah dia customer lama
     if ($sewaType === null && $customer) {
@@ -1689,69 +1696,95 @@ if (($isDataCheck || $isInvoiceOnly) && !$isLocation) {
     http_response_code(200); exit('OK');
 }
 
-// ── BARU: Jika user tanya katalog/spek laptop, kirim langsung dari DB ──
-// Tapi hanya kirim daftar harga/katalog sekali saja per percakapan agar tidak terkesan robotik.
-$alreadySentCatalog = false;
-$redis = connectRedis();
-if ($redis) {
-    try {
-        $key = "history:" . $phone;
-        $list = $redis->lrange($key, 0, -1);
-        foreach ($list as $item) {
-            $decoded = json_decode($item, true);
-            if ($decoded && $decoded['role'] === 'assistant') {
-                $content = $decoded['content'];
-                if (stripos($content, 'HARGA SEWA:') !== false || stripos($content, 'https://wa.me/c/6281210846420') !== false) {
-                    $alreadySentCatalog = true;
-                    break;
-                }
-            }
-        }
-    } catch (Exception $e) {
-        logIt("WARN alreadySentCatalog error on Redis: " . $e->getMessage());
-    }
-}
-
-if (!$alreadySentCatalog) {
-    try {
-        $stmtH = $pdo->prepare("SELECT COUNT(*) FROM bot_wa_history WHERE phone = ? AND role = 'assistant' AND (content LIKE '%HARGA SEWA:%' OR content LIKE '%https://wa.me/c/6281210846420%')");
-        $stmtH->execute([$phone]);
-        $alreadySentCatalog = (int)$stmtH->fetchColumn() > 0;
-    } catch (Exception $e) {
-        logIt("WARN alreadySentCatalog error: " . $e->getMessage());
-    }
-}
-
-if (isLaptopQuery($text) && !$isLocation && !$isPerpanjang && !$alreadySentCatalog) {
-    logIt("LAPTOP QUERY detected, sending dynamic catalog text");
-    
-    $textLower = strtolower($text);
-    $isI3 = (bool)preg_match('/\bi3\b|\bcore\s*i3\b/i', $textLower);
-    $isI5 = (bool)preg_match('/\bi5\b|\bcore\s*i5\b/i', $textLower);
-
-    if ($isI3 && !$isI5) {
-        $prices = getRentalPrices($pdo, 'i3');
-        $priceText = formatRentalPriceList($prices, 'i3');
-        $askMsg = "Ada unit Core i3 yang diincer? Atau mau tanya spek lengkapnya dulu kak?";
-    } elseif ($isI5 && !$isI3) {
-        $prices = getRentalPrices($pdo, 'i5');
-        $priceText = formatRentalPriceList($prices, 'i5');
-        $askMsg = "Ada unit Core i5 yang diincer? Atau mau tanya spek lengkapnya dulu kak?";
-    } else {
-        $prices = getRentalPrices($pdo);
-        $priceText = formatRentalPriceList($prices);
-        $askMsg = "Ada unit yang diincer? Atau mau tanya spek dulu? Rencananya buat pribadi atau kantor kak?";
-    }
-    
-    $msg = "Ini kak katalog unitnya:\nhttps://wa.me/c/6281210846420\n\n";
-    $msg .= $priceText;
-    $msg .= $askMsg;
-
-    sendWA($phone, $msg, $token, $url);
-    saveHistory($pdo, $phone, 'assistant', $msg);
-
-    logIt("CATALOG SENT (Natural Language)");
+// Keep greetings and rental discovery short; only send a catalog when asked.
+$replyToGreeting = WhatsAppChatStyle::greetingReply($text);
+if ($replyToGreeting !== null) {
+    sendWA($phone, $replyToGreeting, $token, $url);
+    saveHistory($pdo, $phone, 'assistant', $replyToGreeting);
     http_response_code(200); exit('OK');
+}
+
+if (WhatsAppChatStyle::isCatalogRequest($text)) {
+    $catalogReply = "Ini katalog lengkapnya kak 😊 https://wa.me/c/6281210846420";
+    sendWA($phone, $catalogReply, $token, $url);
+    saveHistory($pdo, $phone, 'assistant', $catalogReply);
+    http_response_code(200); exit('OK');
+}
+
+$isPriceRequest = WhatsAppChatStyle::isPriceRequest($text);
+$requestedProcessor = WhatsAppChatStyle::requestedProcessor($text);
+if ($isPriceRequest && !$isLocation && !$isPerpanjang) {
+    if ($requestedProcessor === null) {
+        $priceReply = 'Mau cek harga Core i3 atau i5, kak?';
+        sendWA($phone, $priceReply, $token, $url);
+        saveHistory($pdo, $phone, 'assistant', $priceReply);
+        http_response_code(200); exit('OK');
+    }
+
+    $priceRows = getRentalPrices($pdo, $requestedProcessor);
+    $duration = WhatsAppChatStyle::requestedDuration($text);
+    $quantity = $duration['amount'] ?? 1;
+    $unit = $duration['unit'] ?? 'hari';
+    $history = getHistory($pdo, $phone, 20);
+    $pricingType = $pendingRentalType
+        ?: ($customer ? WhatsAppChatStyle::detectRentalType($customer['jenis_sewa'] ?? '') : null);
+    $typesToCheck = $pricingType ? [$pricingType] : ['pribadi', 'perusahaan'];
+    $resolvedPrices = [];
+    $hasPriceConflict = false;
+
+    foreach ($typesToCheck as $rentalType) {
+        $resolved = WhatsAppChatStyle::resolvePrice($priceRows, $requestedProcessor, $rentalType, $quantity, $unit);
+        if ($resolved['status'] === 'ambiguous') {
+            $hasPriceConflict = true;
+            break;
+        }
+        if ($resolved['status'] === 'ok') {
+            $resolvedPrices[$rentalType] = $resolved['price'];
+        }
+    }
+
+    if ($hasPriceConflict || !$resolvedPrices) {
+        $reply = "Tarif ini perlu dipastikan dulu, kak. Saya bantu cek ke admin ya 🙏";
+        transitionBotConversation($pdo, $phone, 'HUMAN_HANDOFF', 'MEMINTA MANUSIA', 1.0, 'Tarif pada data harga belum jelas', null, false, true);
+        sendWA('120363407269753786', "Mohon cek tarif {$requestedProcessor} untuk {$quantity} {$unit}.\nNomor: https://wa.me/{$phone}\nPesan: " . mb_substr($text, 0, 250), $token, $url);
+        sendWA($phone, $reply, $token, $url, null, null, true);
+        saveHistory($pdo, $phone, 'assistant', $reply);
+        http_response_code(200); exit('OK');
+    }
+
+    $durationLabel = $duration['label'] ?? '1 hari';
+    $priceParts = [];
+    foreach ($resolvedPrices as $rentalType => $price) {
+        $priceParts[] = $rentalType . ' Rp' . number_format($price, 0, ',', '.');
+    }
+    $message = 'Core ' . strtoupper($requestedProcessor) . ' ' . $durationLabel . ': '
+        . implode(' / ', $priceParts) . ' per ' . $unit . ' per laptop.';
+    if (!$duration) {
+        $message .= ' Rencana sewanya berapa hari?';
+    } elseif (!$pricingType && count($resolvedPrices) === 1) {
+        $message .= ' Sewanya pribadi atau kantor, kak?';
+    } else {
+        $message .= ' Siap kak 😊';
+    }
+    sendWA($phone, $message, $token, $url);
+    saveHistory($pdo, $phone, 'assistant', $message);
+    http_response_code(200); exit('OK');
+}
+
+if (!$isPriceRequest
+    && !preg_match('/\b(ongkir|ongkos kirim|deposit|biaya administrasi|admin fee)\b/i', $text)
+    && !$isLocation
+    && !$isPerpanjang
+) {
+    $discoveryHistory = getHistory($pdo, $phone, 20);
+    if (WhatsAppChatStyle::isDiscoveryTurn($text, $discoveryHistory)) {
+        $nextQuestion = WhatsAppChatStyle::nextDiscoveryQuestion($discoveryHistory, $isLocation);
+        if ($nextQuestion !== null) {
+            sendWA($phone, $nextQuestion, $token, $url);
+            saveHistory($pdo, $phone, 'assistant', $nextQuestion);
+            http_response_code(200); exit('OK');
+        }
+    }
 }
 
 $knowledge = buildFullKnowledge($pdo);
@@ -1897,6 +1930,14 @@ $system .= "\n  3. Jika gambar berisi PESAN ERROR / KENDALA TEKNIS pada laptop p
 
 // Instruksi keras: JANGAN sebut nomor telepon admin dalam balasan
 $system .= "\n\nATURAN KERAS: JANGAN PERNAH menyebut nomor telepon, nomor WhatsApp, atau nomor kontak apapun dalam balasan kamu. Jangan pernah mengarahkan pelanggan untuk 'hubungi admin di [nomor]'. Jika ada yang perlu ditangani admin, katakan saja 'mohon tunggu, kami sambungkan ke admin ya kak 🙏' tanpa menyebut nomor.";
+
+$system .= "\n\nATURAN GAYA CHAT PRIORITAS TERAKHIR:";
+$system .= "\n- Balas natural seperti admin WhatsApp yang ramah, santai, dan sopan. Biasanya cukup 5–12 kata dalam satu kalimat; maksimal dua kalimat pendek bila informasi penting perlu disampaikan.";
+$system .= "\n- Ajukan hanya satu pertanyaan utama dalam satu balasan. Jangan menanyakan ulang tanggal, durasi, jumlah unit, tipe, tujuan, atau lokasi yang sudah disebut di riwayat.";
+$system .= "\n- Untuk sapaan ringan, balas sapaan dulu. Untuk minat sewa umum, gali kebutuhan bertahap; jangan langsung mengirim katalog, seluruh harga, deposit, ongkir, dan syarat.";
+$system .= "\n- Tampilkan hanya informasi harga yang diminta. Harga harus cocok dengan tipe prosesor, jenis sewa, durasi, dan satuan pada data master. Jika data tidak ada atau bertentangan, jangan menebak; minta admin memeriksa.";
+$system .= "\n- Jika pelanggan meminta katalog, cukup kirim tautan katalog tanpa daftar harga tambahan.";
+$system .= "\n- Jangan mengklaim stok tersedia, pesanan terkonfirmasi, atau pembayaran berhasil tanpa hasil verifikasi sistem.";
 
 if (!empty($GLOBALS['_bot_wa_caution_mode'])) {
     $system .= "\n\nPELANGGAN SEDANG DALAM MODE CAUTION:";
@@ -2219,8 +2260,8 @@ function callAI($endpoint, $apiKey, $model, $system, $messages) {
             array(array('role' => 'system', 'content' => $system)),
             $cleaned
         ),
-        'max_tokens'  => 600,
-        'temperature' => 0.75
+        'max_tokens'  => 180,
+        'temperature' => 0.45
     ));
 
     $maxRetries = 3;
@@ -2391,7 +2432,7 @@ function getCustomer($pdo, $phone) {
 
     // Cari di ci_rentals dulu
     $stmt = $pdo->prepare(
-        "SELECT nama_pribadi, whatsapp, status, invoice_date, invoice_due_date, lama_sewa, invoice_number, status_pembayaran, payment_status
+        "SELECT nama_pribadi, whatsapp, status, invoice_date, invoice_due_date, lama_sewa, invoice_number, status_pembayaran, payment_status, jenis_sewa
          FROM ci_rentals
          WHERE REGEXP_REPLACE(whatsapp, '[^0-9]', '') LIKE ?
          ORDER BY created_at DESC LIMIT 1"
@@ -2429,7 +2470,7 @@ function isLaptopQuery($text) {
         'katalog', 'daftar laptop', 'laptop apa', 'ada laptop', 'stok laptop',
         'spek', 'spesifikasi', 'ram', 'processor', 'hardisk', 'ssd',
         'tipe laptop', 'jenis laptop', 'laptop yang', 'laptop tersedia',
-        'mau sewa', 'mau rental', 'info laptop', 'harga laptop', 'harga sewa',
+        'info laptop', 'harga laptop', 'harga sewa',
         'biaya', 'tarif', 'bayar berapa', 'pricelist', 'daftar harga',
         'laptop murah', 'laptop gaming', 'laptop kerja', 'rekomendasi laptop'
     );
@@ -2521,16 +2562,16 @@ function getLaptopCatalog($pdo) {
 function getRentalPrices($pdo, $group = null) {
     try {
         if ($group) {
-            $stmt = $pdo->prepare("SELECT kode_harga, nama_group, nama_harga as min_qty, nama_harga2 as max_qty, harga as price_per_unit 
+            $stmt = $pdo->prepare("SELECT kode_harga, nama_group, nama_harga as min_qty, nama_harga2 as max_qty, harga as price_per_unit, jenis_harga, satuan
                                    FROM mas_harga 
                                    WHERE LOWER(nama_group) = LOWER(?) 
-                                   ORDER BY CAST(nama_harga AS UNSIGNED) ASC");
+                                   ORDER BY satuan ASC, jenis_harga ASC, CAST(nama_harga AS UNSIGNED) ASC");
             $stmt->execute([$group]);
             return $stmt->fetchAll(PDO::FETCH_ASSOC);
         } else {
-            return $pdo->query("SELECT kode_harga, nama_group, nama_harga as min_qty, nama_harga2 as max_qty, harga as price_per_unit 
+            return $pdo->query("SELECT kode_harga, nama_group, nama_harga as min_qty, nama_harga2 as max_qty, harga as price_per_unit, jenis_harga, satuan
                                 FROM mas_harga 
-                                ORDER BY nama_group ASC, CAST(nama_harga AS UNSIGNED) ASC")->fetchAll(PDO::FETCH_ASSOC);
+                                ORDER BY nama_group ASC, satuan ASC, jenis_harga ASC, CAST(nama_harga AS UNSIGNED) ASC")->fetchAll(PDO::FETCH_ASSOC);
         }
     } catch (Exception $e) {
         logIt("ERROR getRentalPrices: ".$e->getMessage());
