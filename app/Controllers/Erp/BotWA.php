@@ -810,12 +810,8 @@ if (!$isFromMe && !$isGroup) {
     );
 
     if ($emotionAnalysis['action'] === 'clarify') {
-        $clarification = "Maaf, sepertinya jawaban saya belum menjawab yang Kakak butuhkan. Bagian mana yang ingin saya jelaskan lagi?";
-        saveHistory($pdo, $phone, 'user', $text);
-        if (sendWA($phone, $clarification, $cfg['wablas_token'] ?? '', rtrim($cfg['wablas_url'] ?? 'https://sby.wablas.com', '/')) === 200) {
-            saveHistory($pdo, $phone, 'assistant', $clarification);
-        }
-        http_response_code(200); exit('OK');
+        $GLOBALS['_bot_wa_clarification_requested'] = true;
+        logIt("CLARIFICATION: using conversation context instead of repeating a generic prompt for $phone");
     }
 
     if ($emotionAnalysis['action'] === 'respond_cautiously') {
@@ -2179,6 +2175,13 @@ if (!empty($GLOBALS['_bot_wa_caution_mode'])) {
     $system .= "\n- Gunakan penjelasan singkat, sederhana, dan berbeda dari jawaban sebelumnya.";
     $system .= "\n- Untuk pertanyaan yang belum dipahami, akui dengan sopan lalu jawab inti pertanyaan; bila masih ambigu, tanyakan satu hal spesifik saja.";
     $system .= "\n- Jika pelanggan masih mempertimbangkan, jangan mendesak, mempromosikan, atau membuat urgensi. Beri ruang dan tawarkan bantuan hanya bila diminta.";
+}
+
+if (!empty($GLOBALS['_bot_wa_clarification_requested'])) {
+    $system .= "\n\nPELANGGAN MENGULANGI PERTANYAAN ATAU MENYATAKAN BELUM PAHAM:";
+    $system .= "\n- Jangan kirim kalimat template 'bagian mana yang ingin saya jelaskan lagi' atau meminta pelanggan mengulang pertanyaan.";
+    $system .= "\n- Gunakan pesan terbaru dan riwayat untuk menjawab ulang inti pertanyaan dengan cara yang lebih sederhana dan berbeda dari balasan sebelumnya.";
+    $system .= "\n- Jika detail tertentu memang masih kurang, tanyakan satu detail itu saja secara spesifik.";
 }
 
 logIt("SYSTEM PROMPT: built from ai_knowledge (no hardcode)");
