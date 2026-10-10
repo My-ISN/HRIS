@@ -8,6 +8,7 @@ use App\Libraries\WhatsAppEmotionDetector;
 use App\Libraries\WhatsAppConversationState;
 use App\Libraries\WhatsAppChatStyle;
 use App\Libraries\WhatsAppMessageBatcher;
+use App\Libraries\WhatsAppLocation;
 use PDO;
 use Exception;
 use DateTime;
@@ -412,26 +413,51 @@ $GLOBALS['_bot_wa_customer_phone'] = (!$isGroup && !$isFromMe) ? $phone : '';
 
 logIt("phone=$phone type=$type isGroup=".($isGroup?'true':'false')." msg=".substr($text, 0, 80));
 
-$isLocation = ($type === 'location') || 
-                   (stripos($text, 'maps.google.com') !== false || 
-                    stripos($text, 'google.com/maps') !== false || 
-                    stripos($text, 'maps.app.goo.gl') !== false || 
-                    stripos($text, 'goo.gl/maps') !== false);
+$locationText = WhatsAppLocation::extractText($data, $text);
+$locationCandidate = WhatsAppLocation::candidate($locationText);
+$hasMapsLink = WhatsAppLocation::hasMapsLink($locationText);
+$hasNativeCoordinates = WhatsAppLocation::nativeCoordinates($data) !== null;
+$isLocation = ($type === 'location') || $hasMapsLink || $hasNativeCoordinates;
+$locationNeedsClarification = false;
 if ($isLocation) {
-    $locData = parseLocation($data);
-    if ($locData) {
+    $locData = parseLocation(array_merge($data, ['message' => $locationText]));
+    if (!$locData) {
+        $coordinates = WhatsAppLocation::coordinates($locationText);
+        if ($coordinates) {
+            $locData = $coordinates;
+        }
+    }
+    if ($locData && isset($locData['lat'], $locData['lng'])) {
+        if (empty($locData['name'])) {
+            $locationPreview = WhatsAppLocation::candidate($locationText);
+            if ($locationPreview && empty($locationPreview['conflict'])) {
+                $locData['name'] = $locationPreview['text'];
+            }
+        }
         $text = locationToText($locData);
         logIt("LOCATION parsed: lat={$locData['lat']} lng={$locData['lng']}");
+        $isLocation = true;
+        $locationCandidate = WhatsAppLocation::candidate($locationText);
     } else {
-        logIt("LOCATION: gagal parse koordinat");
-        http_response_code(200); exit('OK');
+        $isLocation = false;
+        $type = 'text';
+        if ($locationCandidate && empty($locationCandidate['conflict'])) {
+            $text = $locationText;
+            logIt("MAPS LOCATION: using available address text because coordinates were unavailable");
+        } else {
+            $locationNeedsClarification = true;
+            $text = $locationText !== '' ? $locationText : 'Pelanggan mengirim lokasi tanpa detail alamat yang dapat dibaca.';
+            logIt("LOCATION: coordinates and usable address unavailable; request an address");
+        }
     }
     // Simpan data koordinat mentah ke pending agar bisa dipakai di handler lokasi
-    $GLOBALS['_locRaw'] = $locData;
+    if ($isLocation) {
+        $GLOBALS['_locRaw'] = $locData;
+    }
 }
 
-// -- Deteksi alamat TEKS (bukan share-location) -- akan di-geocode di bawah --
-$isAddressText = (!$isLocation) && looksLikeFullAddress($text);
+// Alamat dapat berupa teks parsial atau beberapa baris yang digabungkan saat batching.
+$isAddressText = (!$isLocation) && $locationCandidate !== null;
 
 // Perluas tipe yang diterima: text, image, document, audio, voice, ptt, product, order, interactive
 $allowedTypes = ['text', 'image', 'document', 'audio', 'voice', 'ptt', 'product', 'order', 'interactive'];
@@ -501,13 +527,14 @@ try {
     $msgId = $data['id'] ?? $data['message_id'] ?? $data['msg_id'] ?? null;
     $isInternalBatch = !empty($GLOBALS['_bot_wa_verified_batch']);
 
-    if (!$isInternalBatch && !$isGroup && !$isFromMe && $type === 'text') {
+    if (!$isInternalBatch && !$isGroup && !$isFromMe && $type === 'text' && !$hasNativeCoordinates) {
         try {
             WhatsAppMessageBatcher::ensureSchema($pdo);
+            $queueText = ($hasMapsLink || $locationCandidate !== null) ? $locationText : $text;
 
             $dedupeKey = WhatsAppMessageBatcher::createDedupeKey(
                 $phone,
-                $text,
+                $queueText,
                 $type,
                 $msgId,
                 $data['timestamp'] ?? $data['time'] ?? null
@@ -515,7 +542,7 @@ try {
             $queued = WhatsAppMessageBatcher::enqueue(
                 $pdo,
                 $phone,
-                $text,
+                $queueText,
                 isset($data['pushName']) ? (string) $data['pushName'] : (isset($data['name']) ? (string) $data['name'] : null),
                 $dedupeKey
             );
@@ -1284,8 +1311,92 @@ if ($type === 'audio' || $type === 'voice' || $type === 'ptt') {
 }
 
 // -- Handle KONFIRMASI alamat teks yang baru di-geocode --
+$locationContext = expGetPending($pdo, $phone, 'customer_location_context');
+if ($locationContext && !empty($locationContext['updated_at']) && time() - (int) $locationContext['updated_at'] > 86400) {
+    expClearPending($pdo, $phone, 'customer_location_context');
+    $locationContext = null;
+}
+$locationCandidate = WhatsAppLocation::candidate(
+    $locationText !== '' ? $locationText : $text,
+    $locationContext !== null && !empty($locationContext['address'])
+);
+$addressToGeocode = '';
+if ($locationCandidate && !$isLocation) {
+    $mergedLocation = WhatsAppLocation::merge($locationContext, $locationCandidate);
+    if (!empty($mergedLocation['conflict'])) {
+        $locationAlternatives = array_map(static function ($candidate) {
+            return $candidate['text'] ?? '';
+        }, $mergedLocation['candidates']);
+        $locationAlternatives = array_values(array_filter(array_unique($locationAlternatives)));
+        $replyMsg = 'Saya menemukan lebih dari satu kemungkinan alamat: ' . implode(' atau ', $locationAlternatives)
+            . '. Yang mana lokasi pengantarannya, kak?';
+        expClearPending($pdo, $phone, 'address_confirm');
+        sendWA($phone, $replyMsg, $token, $url);
+        saveHistory($pdo, $phone, 'assistant', $replyMsg);
+        logIt("LOCATION CONTEXT CONFLICT: phone=$phone alternatives=" . implode(' | ', $locationAlternatives));
+        http_response_code(200); exit('OK');
+    }
+
+    $addressToGeocode = trim($mergedLocation['address']);
+    $locationContext = [
+        'address' => $addressToGeocode,
+        'broad' => !empty($locationCandidate['broad']) && $addressToGeocode === $locationCandidate['text'],
+        'updated_at' => time(),
+    ];
+    expSavePending($pdo, $phone, $locationContext, 'customer_location_context');
+    $isAddressText = true;
+}
+
+$locationNeedsClarification = $locationNeedsClarification || (WhatsAppLocation::hasMapsLink($locationText) && !$isLocation && !$isAddressText);
+if ($locationNeedsClarification) {
+    $replyMsg = WhatsAppLocation::hasMapsLink($locationText)
+        ? 'Tautan lokasinya belum terbaca di sistem kami, kak. Boleh kirim nama tempat atau alamatnya, termasuk kecamatan/kota?'
+        : 'Detail lokasi belum terbaca, kak. Boleh kirim nama tempat atau alamatnya, termasuk kecamatan/kota?';
+    saveHistory($pdo, $phone, 'user', $text);
+    sendWA($phone, $replyMsg, $token, $url);
+    saveHistory($pdo, $phone, 'assistant', $replyMsg);
+    logIt("LOCATION CLARIFICATION requested: phone=$phone");
+    http_response_code(200); exit('OK');
+}
+
 $pendingAddrConfirm = expGetPending($pdo, $phone, 'address_confirm');
-if ($pendingAddrConfirm !== null && !$isLocation) {
+$isShippingQuestion = WhatsAppLocation::isShippingQuestion($text);
+$hasNewLocationCandidate = $locationCandidate !== null && !$isLocation;
+if ($isShippingQuestion && !$hasNewLocationCandidate && !$isLocation) {
+    $pendingShippingLocation = expGetPending($pdo, $phone, 'location_type');
+    $shippingContext = expGetPending($pdo, $phone, 'customer_location_context') ?? [];
+    $shippingDistance = isset($pendingShippingLocation['jarak'])
+        ? (float) $pendingShippingLocation['jarak']
+        : (isset($shippingContext['jarak']) ? (float) $shippingContext['jarak'] : null);
+    $selectedType = $shippingContext['selected_type'] ?? '';
+
+    if ($pendingAddrConfirm !== null && isset($pendingAddrConfirm['jarak'])) {
+        $jarakTeks = number_format((float) $pendingAddrConfirm['jarak'], 1, '.', '') . ' km';
+        $replyMsg = "Dari alamat yang kakak kirim, jarak perkiraannya *{$jarakTeks}* dari Halim. Apakah alamat terdeteksi tadi sudah benar? Setelah dikonfirmasi, saya cek ongkir sesuai jenis sewanya.";
+    } elseif ($shippingDistance !== null && !in_array($selectedType, ['pribadi', 'perusahaan'], true)) {
+        $jarakTeks = number_format($shippingDistance, 1, '.', '') . ' km';
+        $replyMsg = "Lokasi sebelumnya tercatat sekitar *{$jarakTeks}* dari Halim. Sewanya untuk pribadi atau perusahaan, kak? Tarif ongkirnya berbeda.";
+    } elseif ($shippingDistance !== null) {
+        $ongkirInfo = getOngkirByJarak($pdo, $shippingDistance, $selectedType);
+        if (!$ongkirInfo || !empty($ongkirInfo['out_of_range'])) {
+            $replyMsg = 'Tarif untuk jarak tersebut belum tersedia di data ongkir, kak. Saya bantu konfirmasi ke admin.';
+        } else {
+            $jarakTeks = number_format($shippingDistance, 1, '.', '') . ' km';
+            $replyMsg = "Untuk lokasi yang tercatat sekitar *{$jarakTeks}* dari Halim, ongkir {$selectedType} sesuai tarif resmi: antar Rp"
+                . number_format($ongkirInfo['antar_saja'], 0, ',', '.') . " atau antar-jemput Rp"
+                . number_format($ongkirInfo['antar_jemput'], 0, ',', '.') . '.';
+        }
+    } else {
+        $replyMsg = 'Saya belum menemukan alamat pengantaran di percakapan ini, kak. Boleh kirim nama tempat atau alamatnya?';
+    }
+    saveHistory($pdo, $phone, 'user', $text);
+    sendWA($phone, $replyMsg, $token, $url);
+    saveHistory($pdo, $phone, 'assistant', $replyMsg);
+    logIt("SHIPPING QUESTION used stored location context: phone=$phone");
+    http_response_code(200); exit('OK');
+}
+
+if ($pendingAddrConfirm !== null && !$isLocation && !$isAddressText) {
     $jawaban = strtolower(trim($text));
     $isYa    = (strpos($jawaban, 'ya') !== false || strpos($jawaban, 'benar') !== false ||
                 strpos($jawaban, 'betul') !== false || strpos($jawaban, 'iya') !== false ||
@@ -1324,8 +1435,8 @@ if ($pendingAddrConfirm !== null && !$isLocation) {
         }
     } elseif ($isTidak) {
         expClearPending($pdo, $phone, 'address_confirm');
-        $replyMsg = "Baik kak, mohon maaf alamatnya kurang pas \xf0\x9f\x99\x8f Boleh coba share lokasi langsung lewat fitur *Share Location* WhatsApp ya kak? Biar kami bisa cek jaraknya lebih akurat \xf0\x9f\x93\x8d";
-        logIt("ADDR CONFIRM tidak - minta share location");
+        $replyMsg = "Baik kak, alamatnya akan saya koreksi. Boleh kirim nama tempat atau alamat yang benar, termasuk kecamatan/kota?";
+        logIt("ADDR CONFIRM tidak - meminta koreksi alamat teks");
     } else {
         $replyMsg = "Maaf kak, kami belum mengerti jawabannya \xf0\x9f\x98\x85 Apakah alamat yang terdeteksi tadi sudah *benar*? (Ya / Tidak)";
         logIt("ADDR CONFIRM: jawaban tidak dikenali, tanya ulang");
@@ -1338,22 +1449,43 @@ if ($pendingAddrConfirm !== null && !$isLocation) {
 
 // -- Handle alamat TEKS baru -- geocode, lalu minta konfirmasi --
 if ($isAddressText) {
-    $geo = geocodeAddress($text);
+    if (!empty($locationContext['broad'])) {
+        $replyMsg = "Area {$addressToGeocode} sudah tercatat, kak. Boleh tambahkan nama jalan, perumahan, atau kelurahan supaya jarak pengantaran bisa dicek lebih tepat?";
+        saveHistory($pdo, $phone, 'user', $text);
+        sendWA($phone, $replyMsg, $token, $url);
+        saveHistory($pdo, $phone, 'assistant', $replyMsg);
+        logIt("LOCATION AREA NEEDS DETAIL: phone=$phone area=$addressToGeocode");
+        http_response_code(200); exit('OK');
+    }
+
+    $geo = geocodeAddress($addressToGeocode !== '' ? $addressToGeocode : $text);
     if ($geo) {
         $jarak = hitungJarak(-6.2664338, 106.8758517, $geo['lat'], $geo['lng']);
         $jarakTeks = number_format($jarak, 1, '.', '') . ' km';
         $mapsUrl = "https://www.google.com/maps?q={$geo['lat']},{$geo['lng']}";
+        $locationContext['lat'] = $geo['lat'];
+        $locationContext['lng'] = $geo['lng'];
+        $locationContext['jarak'] = $jarak;
+        $locationContext['maps'] = $mapsUrl;
+        $locationContext['updated_at'] = time();
+        expSavePending($pdo, $phone, $locationContext, 'customer_location_context');
 
         expSavePending($pdo, $phone, ['jarak' => $jarak, 'maps' => $mapsUrl], 'address_confirm');
 
-        $replyMsg = "Kami deteksi lokasi kakak di sekitar:\n\xf0\x9f\x93\x8d *{$geo['display_name']}*\n\nJaraknya kira-kira *{$jarakTeks}* dari toko kami. Ini sudah sesuai kak? (Ya / Tidak)\n\n_Kalau mau lebih akurat, kakak juga bisa share lokasi langsung lewat WhatsApp ya \xf0\x9f\x99\x8f_";
-        logIt("ADDR TEXT geocoded: '$text' -> lat={$geo['lat']} lng={$geo['lng']} jarak=$jarak km");
+        $replyMsg = "Kami menemukan lokasi sekitar:\n📍 *{$geo['display_name']}*\n\nJarak garis lurusnya kira-kira *{$jarakTeks}* dari toko kami di Halim. Apakah ini alamat yang dimaksud, kak? (Ya / Tidak)";
+        logIt("ADDR TEXT geocoded: '$addressToGeocode' -> lat={$geo['lat']} lng={$geo['lng']} jarak=$jarak km");
 
+        saveHistory($pdo, $phone, 'user', $text);
         sendWA($phone, $replyMsg, $token, $url);
         saveHistory($pdo, $phone, 'assistant', $replyMsg);
         http_response_code(200); exit('OK');
     } else {
-        logIt("ADDR TEXT: geocoding gagal untuk '$text', lanjut ke AI normal");
+        $replyMsg = "Alamat \"{$addressToGeocode}\" belum cukup jelas untuk memastikan area, kak. Boleh tambahkan kelurahan, kecamatan, atau kota?";
+        saveHistory($pdo, $phone, 'user', $text);
+        sendWA($phone, $replyMsg, $token, $url);
+        saveHistory($pdo, $phone, 'assistant', $replyMsg);
+        logIt("ADDR TEXT: geocoding failed for '$addressToGeocode'; asking for a missing detail");
+        http_response_code(200); exit('OK');
     }
 }
 
@@ -1371,6 +1503,12 @@ if ($pendingLoc !== null && isset($pendingLoc['jarak']) && !$isLocation) {
     $isPerusahaan  = strpos($jawaban, 'perusahaan') !== false || strpos($jawaban, '2') !== false || strpos($jawaban, 'kantor') !== false || strpos($jawaban, 'bisnis') !== false || strpos($jawaban, 'company') !== false;
 
     if ($isPribadi) {
+        $locationContext = expGetPending($pdo, $phone, 'customer_location_context') ?? [];
+        $locationContext['selected_type'] = 'pribadi';
+        $locationContext['jarak'] = $jarakTersimpan;
+        $locationContext['maps'] = $mapsUrl;
+        $locationContext['updated_at'] = time();
+        expSavePending($pdo, $phone, $locationContext, 'customer_location_context');
         expClearPending($pdo, $phone, 'location_type');
         $ongkirInfo = getOngkirByJarak($pdo, $jarakTersimpan, 'pribadi');
         $ongkirMsg = "";
@@ -1391,6 +1529,12 @@ if ($pendingLoc !== null && isset($pendingLoc['jarak']) && !$isLocation) {
         }
         logIt("LOC HANDLER pribadi: jarak=$jarakTersimpan km");
     } elseif ($isPerusahaan) {
+        $locationContext = expGetPending($pdo, $phone, 'customer_location_context') ?? [];
+        $locationContext['selected_type'] = 'perusahaan';
+        $locationContext['jarak'] = $jarakTersimpan;
+        $locationContext['maps'] = $mapsUrl;
+        $locationContext['updated_at'] = time();
+        expSavePending($pdo, $phone, $locationContext, 'customer_location_context');
         expClearPending($pdo, $phone, 'location_type');
         $ongkirInfo = getOngkirByJarak($pdo, $jarakTersimpan, 'perusahaan');
         $ongkirMsg = "";
@@ -1423,6 +1567,17 @@ if ($isLocation) {
     $jarak   = $locRaw ? hitungJarak(-6.2664338, 106.8758517, (float)$locRaw['lat'], (float)$locRaw['lng']) : 0;
     $jarakTeks = number_format($jarak, 1, '.', '') . ' km';
     $mapsUrl = $locRaw ? "https://www.google.com/maps?q={$locRaw['lat']},{$locRaw['lng']}" : '';
+    if ($locRaw) {
+        $locationContext = [
+            'address' => trim((string) ($locRaw['name'] ?? '')),
+            'lat' => (float) $locRaw['lat'],
+            'lng' => (float) $locRaw['lng'],
+            'jarak' => $jarak,
+            'maps' => $mapsUrl,
+            'updated_at' => time(),
+        ];
+        expSavePending($pdo, $phone, $locationContext, 'customer_location_context');
+    }
 
     if ($jarak > 35) {
         expSavePending($pdo, $phone, ['jarak' => $jarak, 'maps' => $mapsUrl], 'location_type');
@@ -1912,7 +2067,7 @@ $system .= "\n\n" . implode("\n", [
     "- Pakai bahasa santai: 'oke', 'siap', 'ya', 'aja', 'kak'. Hindari kata formal seperti 'Terima kasih atas pertanyaannya' atau 'Dengan senang hati'.",
     "- Jangan kasih daftar harga/katalog kalau tidak diminta. Jawab inti pertanyaannya aja dulu.",
     "- Jangan tanya hal yang pelanggan sudah jawab sebelumnya.",
-    "- LOKASI: Pelanggan bisa kasih lokasi dengan 2 cara — share lokasi WhatsApp, ATAU ketik alamat lengkap (nama jalan, nomor, RT/RW, kecamatan/kota). Sistem otomatis mendeteksi & memproses dua-duanya. JANGAN PERNAH MENEBAK jarak/ongkir sendiri kalau pelanggan cuma sebut nama daerah/patokan samar (misal: 'kebayoran lama dekat pasar', 'daerah jaksel'). Untuk itu, minta alamat lengkap atau share lokasi: 'Boleh kirim alamat lengkap atau share lokasinya lewat WA kak? Biar kami cek jarak dan ketersediaan pengirimannya secara akurat ya 🙏'.",
+    "- LOKASI: Gunakan Share Location, alamat teks, preview tautan Google Maps, dan riwayat lokasi yang masih relevan. Jika alamat sudah tersedia, jangan meminta pelanggan mengirim Share Location ulang. Jika baru ada area umum, tanyakan hanya detail yang kurang (misalnya jalan/perumahan atau kecamatan/kota); jangan menebak jarak atau ongkir. Gunakan jarak/ongkir terhitung dan tarif resmi yang sudah diberikan sistem, bukan perkiraan buatan.",
     "- LINK FORM PEMESANAN: https://istanakomputer.com/HRIS/rental-public — HANYA berikan link jika lokasi sudah dishare dan terkonfirmasi dalam jangkauan.",
     "- Link testimoni/ulasan: https://share.google/VQyiuELggZAzZ8kJD",
     "- Jangan pakai bullet point atau list kalau tidak perlu."
@@ -2923,33 +3078,50 @@ function buildFullKnowledge($pdo) {
 
 function resolveShortenedUrl($url) {
     if (filter_var($url, FILTER_VALIDATE_URL) === false) {
-        return $url;
+        return null;
     }
+    $host = strtolower((string) parse_url($url, PHP_URL_HOST));
+    if (!in_array($host, ['maps.app.goo.gl', 'goo.gl', 'g.co'], true)
+        || stripos($url, 'https://') !== 0) {
+        return null;
+    }
+
     $ch = curl_init($url);
     curl_setopt_array($ch, [
         CURLOPT_RETURNTRANSFER => true,
         CURLOPT_HEADER         => true,
         CURLOPT_NOBODY         => true,
         CURLOPT_FOLLOWLOCATION => true,
+        CURLOPT_MAXREDIRS      => 5,
         CURLOPT_TIMEOUT        => 6,
         CURLOPT_USERAGENT      => 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36',
-        CURLOPT_SSL_VERIFYPEER => false,
-        CURLOPT_SSL_VERIFYHOST => 0
+        CURLOPT_SSL_VERIFYPEER => true,
+        CURLOPT_SSL_VERIFYHOST => 2,
+        CURLOPT_PROTOCOLS      => CURLPROTO_HTTPS,
+        CURLOPT_REDIR_PROTOCOLS => CURLPROTO_HTTPS,
     ]);
-    curl_exec($ch);
+    $result = curl_exec($ch);
     $finalUrl = curl_getinfo($ch, CURLINFO_EFFECTIVE_URL);
+    $error = curl_error($ch);
     curl_close($ch);
-    return $finalUrl ?: $url;
+    if ($result === false || $error !== '') {
+        logIt("MAPS LINK RESOLUTION FAILED: " . $error);
+        return null;
+    }
+    $finalHost = strtolower((string) parse_url($finalUrl, PHP_URL_HOST));
+    if (!preg_match('/(?:^|\.)google\.(?:com|co\.id)$/', $finalHost)
+        && !in_array($finalHost, ['g.co', 'maps.app.goo.gl'], true)) {
+        logIt("MAPS LINK RESOLUTION REJECTED: unexpected redirect host");
+        return null;
+    }
+    return $finalUrl ?: null;
 }
 
 function parseLocation($data) {
     // 1. If it's a native location message type from Wablas
-    if (!empty($data['location'])) {
-        $loc  = $data['location'];
-        $lat  = $loc['latitude']  ?? $loc['lat']     ?? null;
-        $lng  = $loc['longitude'] ?? $loc['lng']     ?? null;
-        $name = $loc['name']      ?? $loc['address'] ?? '';
-        if ($lat && $lng) return array('lat' => (float)$lat, 'lng' => (float)$lng, 'name' => $name);
+    $nativeCoordinates = WhatsAppLocation::nativeCoordinates($data);
+    if ($nativeCoordinates) {
+        return $nativeCoordinates;
     }
     
     // 2. If it is sent in a text message / link
@@ -2958,55 +3130,27 @@ function parseLocation($data) {
         $msg = $data['caption'];
     }
     
-    // Check if it's a shortened google maps URL, resolve it first
-    if (preg_match('/(maps\\.app\\.goo\\.gl|goo\\.gl\\/maps)\\/[a-zA-Z0-9_-]+/i', $msg, $matches)) {
-        $resolved = resolveShortenedUrl($matches[0]);
-        if ($resolved) {
-            $msg = $resolved;
-        }
-    }
-    
-    // Pattern A: q=lat,lng
-    if (preg_match('/[?&]q=(-?\\d+\\.\\d+),(-?\\d+\\.\\d+)/i', $msg, $m)) {
-        return array('lat' => (float)$m[1], 'lng' => (float)$m[2], 'name' => '');
-    }
-    
-    // Pattern B: ll=lat,lng
-    if (preg_match('/[?&]ll=(-?\\d+\\.\\d+),(-?\\d+\\.\\d+)/i', $msg, $m)) {
-        return array('lat' => (float)$m[1], 'lng' => (float)$m[2], 'name' => '');
-    }
-    
-    // Pattern C: /@lat,lng
-    if (preg_match('/\\/@(-?\\d+\\.\\d+),(-?\\d+\\.\\d+)/i', $msg, $m)) {
-        return array('lat' => (float)$m[1], 'lng' => (float)$m[2], 'name' => '');
-    }
-    
-    // Pattern D: !3d(lat)!4d(lng)
-    if (preg_match('/!3d(-?\\d+\\.\\d+)!4d(-?\\d+\\.\\d+)/i', $msg, $m)) {
-        return array('lat' => (float)$m[1], 'lng' => (float)$m[2], 'name' => '');
-    }
-    
-    // Pattern E: Hash format
-    if (strpos($msg, '#') !== false) {
-        $parts  = explode('#', $msg);
-        $lat    = null; $lng = null;
-        $name   = $parts[0] ?? '';
-        $alamat = $parts[1] ?? '';
-        foreach ($parts as $p) {
-            $p = trim($p);
-            if (preg_match('/^-?\\d+\\.\\d{4,}$/', $p)) {
-                if ($lat === null) $lat = (float)$p;
-                elseif ($lng === null) $lng = (float)$p;
+    foreach (WhatsAppLocation::links($msg) as $mapsLink) {
+        $host = strtolower((string) parse_url($mapsLink, PHP_URL_HOST));
+        if (in_array($host, ['maps.app.goo.gl', 'goo.gl', 'g.co'], true)) {
+            $resolved = resolveShortenedUrl($mapsLink);
+            if ($resolved) {
+                $msg .= "\n" . $resolved;
             }
         }
-        if ($lat && $lng) return array('lat' => $lat, 'lng' => $lng, 'name' => $name, 'alamat' => $alamat);
     }
-    
-    // Pattern F: Fallback loose matching
-    if (preg_match('/(-?\\d+\\.\\d+)[,|](-?\\d+\\.\\d+)/', $msg, $m)) {
-        return array('lat' => (float)$m[1], 'lng' => (float)$m[2], 'name' => '');
+
+    $coordinates = WhatsAppLocation::coordinates($msg);
+    if ($coordinates) {
+        $coordinates['name'] = '';
+        if (strpos($msg, '#') !== false) {
+            $parts = explode('#', $msg);
+            $coordinates['name'] = trim($parts[0]);
+            $coordinates['alamat'] = trim($parts[1] ?? '');
+        }
+        return $coordinates;
     }
-    
+
     return null;
 }
 
