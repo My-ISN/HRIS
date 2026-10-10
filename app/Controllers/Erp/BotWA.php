@@ -490,6 +490,16 @@ try {
     http_response_code(200); exit('OK');
 }
 
+// Serialisasi pesan per nomor — cegah balasan geser/tabrakan state
+$lockName = 'wabot_' . $phone;
+$gotLock  = $pdo->query("SELECT GET_LOCK(" . $pdo->quote($lockName) . ", 25)")->fetchColumn();
+if (!$gotLock) {
+    logIt("LOCK TIMEOUT: $phone");
+    http_response_code(200); exit('OK');
+}
+register_shutdown_function(function () use ($pdo, $lockName) {
+    try { $pdo->query("SELECT RELEASE_LOCK(" . $pdo->quote($lockName) . ")"); } catch (\Throwable $e) {}
+});
 if (!empty($cfg['trial_mode'])) {
     $allowed = $cfg['trial_numbers'] ?? array();
     if (!in_array($phone, $allowed)) {
@@ -1899,6 +1909,7 @@ if (!empty($GLOBALS['_bot_wa_caution_mode'])) {
     $system .= "\n- Jika pelanggan masih mempertimbangkan, jangan mendesak, mempromosikan, atau membuat urgensi. Beri ruang dan tawarkan bantuan hanya bila diminta.";
 }
 
+$system .= "\n\n" . buildDeliveryContext();
 logIt("SYSTEM PROMPT: built from ai_knowledge (no hardcode)");
 
 try {
@@ -2418,6 +2429,31 @@ function buildGreeting($c, $name) {
     return "Pelanggan: {$c['nama_penanggung_jawab']}, laptop: {$c['kode_laptop']}, status: {$c['status_pembayaran']}.";
 }
 
+function buildDeliveryContext(): string {
+    $tz    = new DateTimeZone('Asia/Jakarta');
+    $now   = new DateTime('now', $tz);
+    $hari  = ['Minggu','Senin','Selasa','Rabu','Kamis','Jumat','Sabtu'];
+    $cut   = (clone $now)->setTime(16, 30);
+
+    $eta = clone $now;
+    $sameDayOk = ($now < $cut) && ((int)$now->format('w') !== 0);
+    if (!$sameDayOk) {
+        $eta->modify('+1 day');
+    }
+    while ((int)$eta->format('w') === 0) {     // Minggu tidak ada pengantaran
+        $eta->modify('+1 day');
+    }
+
+    $sameDay = $eta->format('Y-m-d') === $now->format('Y-m-d');
+    $out  = "[WAKTU_SAAT_INI] {$hari[(int)$now->format('w')]}, " . $now->format('d-m-Y H:i') . " WIB\n";
+    $out .= "[JADWAL_ANTAR] Pengantaran paling cepat: "
+          . ($sameDay ? "HARI INI (order masuk sebelum 16:30)" : "{$hari[(int)$eta->format('w')]}, " . $eta->format('d-m-Y'))
+          . ". Cutoff order 16:30 WIB. Hari Minggu tidak ada pengantaran.";
+    if (!$sameDay) {
+        $out .= " Pengantaran HARI INI sudah TIDAK BISA. Jangan menawarkannya.";
+    }
+    return $out;
+}
 function isLaptopQuery($text) {
     $keywords = array(
         'katalog', 'daftar laptop', 'laptop apa', 'ada laptop', 'stok laptop',
@@ -2425,7 +2461,8 @@ function isLaptopQuery($text) {
         'tipe laptop', 'jenis laptop', 'laptop yang', 'laptop tersedia',
         'mau sewa', 'mau rental', 'info laptop', 'harga laptop', 'harga sewa',
         'biaya', 'tarif', 'bayar berapa', 'pricelist', 'daftar harga',
-        'laptop murah', 'laptop gaming', 'laptop kerja', 'rekomendasi laptop'
+        'laptop murah', 'laptop gaming', 'laptop kerja', 'rekomendasi laptop',
+        'per hari', 'perhari', 'sehari', 'berapa sewa', 'sewa berapa', 'sewa per', 'harga per', 'sewanya berapa'
     );
     $textLower = strtolower($text);
     
