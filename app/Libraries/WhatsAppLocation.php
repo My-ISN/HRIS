@@ -121,6 +121,33 @@ class WhatsAppLocation
             return null;
         }
 
+        $normalize = static function (string $text): string {
+            $text = mb_strtolower($text, 'UTF-8');
+            $text = preg_replace('/[^\p{L}\p{N}]+/u', ' ', $text);
+            return trim(preg_replace('/\s+/u', ' ', $text));
+        };
+        $normalizedMessage = $normalize($message);
+        $matchedAddress = null;
+        $matchedLength = 0;
+        foreach ($addresses as $address) {
+            $normalizedAddress = $normalize($address);
+            if ($normalizedAddress === '' || strpos($normalizedMessage, $normalizedAddress) !== 0) {
+                continue;
+            }
+
+            $suffix = trim(substr($normalizedMessage, strlen($normalizedAddress)));
+            if ($suffix !== '' && !preg_match('/^(?:alamat\s+)?(?:ini\s+)?(?:bisa|bs|benar|betul|bener|ya)(?:\s+kak)?$/u', $suffix)) {
+                continue;
+            }
+            if (strlen($normalizedAddress) > $matchedLength) {
+                $matchedAddress = $address;
+                $matchedLength = strlen($normalizedAddress);
+            }
+        }
+        if ($matchedAddress !== null) {
+            return $matchedAddress;
+        }
+
         $answer = mb_strtolower(trim($message), 'UTF-8');
         $answer = trim(preg_replace('/[.!?]+$/u', '', $answer));
         if (preg_match('/^(?:1|pertama|yang pertama|alamat pertama|pilihan pertama)$/u', $answer)) {

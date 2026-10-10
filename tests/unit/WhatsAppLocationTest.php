@@ -144,6 +144,22 @@ class WhatsAppLocationTest extends TestCase
         $this->assertSame($options[1]['text'], WhatsAppLocation::resolveConflictChoice('yang ini.', $options));
     }
 
+    public function testFullConflictAddressWithAvailabilityQuestionSelectsMatchingOption(): void
+    {
+        $options = [
+            ['text' => 'saya tinggal di ciledug, no 999 karang tengah tangerang kota'],
+            ['text' => 'Jl. Ciledug Raya, RT.10/RW.2, Petukangan Utara, Kec. Pesanggrahan, Kota Jakarta Selatan, Daerah Khusus Ibukota Jakarta 12260'],
+        ];
+
+        $this->assertSame(
+            $options[1]['text'],
+            WhatsAppLocation::resolveConflictChoice(
+                'Jl. Ciledug Raya, RT.10/RW.2, Petukangan Utara, Kec. Pesanggrahan, Kota Jakarta Selatan, Daerah Khusus Ibukota Jakarta 12260 alamat ini bs?',
+                $options
+            )
+        );
+    }
+
     public function testUnclearConflictChoiceDoesNotSelectAnAddress(): void
     {
         $options = [
