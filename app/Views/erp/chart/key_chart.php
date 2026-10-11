@@ -32,6 +32,10 @@ $total = count($agen);
             membaca data ini, sehingga nama barunya langsung dipakai — tidak perlu ubah kode atau deploy.
             <br><strong>Nama pendek</strong> adalah tulisan yang tampil pada karakter di kantor AI
             (mis. <code>Wafi</code>, <code>CS</code>); <strong>nama</strong> dipakai pada daftar resmi agen.
+            <br><strong>Staf HRIS</strong>: bila kamu memilih seorang staf di situ, nama agen diambil dari
+            <a href="<?= site_url('erp/staff-list') ?>">daftar staf</a> — jadi tidak perlu mengetik dua kali.
+            Agen AI bersifat <span class="badge badge-info">virtual</span>: hanya nama tampilan, tidak memakai
+            akun, absensi, atau penggajian staf.
             <br>Jumlah agen saat ini: <strong><?= (int) $total ?></strong>.
         </p>
 
@@ -46,12 +50,13 @@ $total = count($agen);
                     <table class="table table-sm table-striped align-middle">
                         <thead>
                             <tr>
-                                <th style="width:12%">ID Agen</th>
-                                <th style="width:18%">Nama</th>
-                                <th style="width:16%">Nama pendek (label di kantor)</th>
-                                <th style="width:20%">Jabatan / Role</th>
-                                <th style="width:14%">Divisi</th>
-                                <th style="width:20%">Atasan</th>
+                                <th style="width:9%">ID Agen</th>
+                                <th style="width:16%">Nama</th>
+                                <th style="width:17%">Staf HRIS (sumber nama)</th>
+                                <th style="width:13%">Nama pendek (label di kantor)</th>
+                                <th style="width:17%">Jabatan / Role</th>
+                                <th style="width:12%">Divisi</th>
+                                <th style="width:16%">Atasan</th>
                             </tr>
                         </thead>
                         <tbody>
@@ -63,6 +68,28 @@ $total = count($agen);
                                     <input type="text" class="form-control form-control-sm"
                                            name="name[<?= esc($id, 'attr') ?>]"
                                            value="<?= esc((string) $a['name'], 'attr') ?>" required>
+                                    <?php if (($a['keterangan'] ?? '') !== ''): ?>
+                                        <small class="badge badge-info mt-1"><?= esc((string) $a['keterangan']) ?></small>
+                                    <?php endif; ?>
+                                </td>
+                                <td>
+                                    <?php
+                                    // Memilih staf di sini = agen ini "memakai" orang tersebut.
+                                    // Saat disimpan, nama agen diambil dari data staf itu.
+                                    $dipilih = (int) ($a['staff_id'] ?? 0);
+                                    ?>
+                                    <select class="form-control form-control-sm" name="staff[<?= esc($id, 'attr') ?>]">
+                                        <option value="0">— tidak terhubung staf —</option>
+                                        <?php foreach (($staf ?? []) as $s): ?>
+                                            <?php
+                                            $nama_staf = trim(($s['first_name'] ?? '') . ' ' . ($s['last_name'] ?? ''));
+                                            ?>
+                                            <option value="<?= (int) $s['user_id'] ?>"
+                                                <?= $dipilih === (int) $s['user_id'] ? 'selected' : '' ?>>
+                                                <?= esc($nama_staf) ?>
+                                            </option>
+                                        <?php endforeach; ?>
+                                    </select>
                                 </td>
                                 <td>
                                     <input type="text" class="form-control form-control-sm"

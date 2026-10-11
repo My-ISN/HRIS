@@ -513,6 +513,25 @@ $get_animate = '';
   </div>
 
   <div class="card-body">
+    <?php if (!empty($agen_virtual)): ?>
+      <div class="alert alert-info mb-3" style="font-size:13px">
+        <strong>Keterangan: ada agen AI <em>virtual</em> yang memakai nama staf berikut.</strong>
+        <ul class="mb-1 mt-1">
+          <?php foreach ($agen_virtual as $v): ?>
+            <li>
+              <strong><?= esc($v['nama_staf']) ?></strong>
+              — agen virtual <em><?= esc($v['short_name']) ?></em>
+              (<?= esc($v['role']) ?>)<span class="badge badge-info ml-1"><?= esc($v['keterangan']) ?></span>
+            </li>
+          <?php endforeach; ?>
+        </ul>
+        <div>
+          Pasangannya bisa diubah di
+          <a href="<?= site_url('erp/chart') ?>">Bagan Organisasi → Struktur Agen AI</a>.
+          Agen AI hanya nama tampilan: tidak memakai akun, absensi, atau penggajian staf.
+        </div>
+      </div>
+    <?php endif; ?>
     <div class="box-datatable table-responsive">
       <table class="datatables-demo table table-striped table-bordered" id="xin_table">
         <thead>
