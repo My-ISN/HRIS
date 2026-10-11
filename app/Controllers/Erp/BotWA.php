@@ -433,6 +433,15 @@ if ($isCall && !$isGroup) {
     http_response_code(200); exit('OK');
 }
 
+// Dokumen (PDF/gambar terkirim sebagai dokumen) tanpa caption sebelumnya keluar
+// diam-diam di gerbang berikut, sehingga pelanggan tidak dibalas sama sekali.
+// Bila ada file/url, perlakukan seperti gambar supaya ikut dibaca.
+if ($type === 'document' && (!empty($data['file']) || !empty($data['url']))) {
+    logIt("DOCUMENT diteruskan sebagai gambar (file/url ada) — sebelumnya keluar diam-diam");
+    $type = 'image';
+    $isImageNoCaption = empty(trim($text));
+}
+
 if ((!$isLocation && !in_array($type, $allowedTypes)) || (empty($text) && !$isImageNoCaption) || $isGroup) {
     if ($isGroup) {
         logIt("SKIP: Pesan grup diabaikan");
@@ -958,6 +967,38 @@ if ($expUserId === false && !$isAdmin) {
             $isPribadi = (strpos($jawaban, 'pribadi') !== false || $jawaban === '1' || strpos($jawaban, 'perorangan') !== false || strpos($jawaban, 'sendiri') !== false || strpos($jawaban, 'personal') !== false);
             // Catatan: 'pt' dan 'cv' dihapus karena terlalu pendek dan bisa false-positive (e.g. 'laptop' mengandung 'pt')
             $isPerusahaan = (!$isPribadi) && (strpos($jawaban, 'perusahaan') !== false || $jawaban === '2' || strpos($jawaban, 'kantor') !== false || strpos($jawaban, 'bisnis') !== false || strpos($jawaban, 'company') !== false || strpos($jawaban, 'instansi') !== false || strpos($jawaban, 'korporat') !== false);
+
+            // Sapaan atau niat sewa yang jelas TIDAK boleh menyandera pelanggan di
+            // gerbang ini. Sebelumnya jawaban tak dikenal ditanya ulang tanpa batas,
+            // sehingga pelanggan hanya menerima template yang sama berulang kali dan
+            // tidak pernah bisa masuk alur (terbukti: 7 balasan template berturut-turut).
+            $isSapaanAtauNiat = (bool) preg_match('/\b(halo|hallo|hai|hei|hi|min|permisi|kak|bos|assalamualaikum|salam)\b/iu', $jawaban)
+                || strpos($jawaban, 'mau sewa') !== false
+                || strpos($jawaban, 'mau nyewa') !== false
+                || strpos($jawaban, 'mau tanya') !== false
+                || strpos($jawaban, 'mau nanya') !== false
+                || $jawaban === 'sewa';
+
+            if (!$isPribadi && !$isPerusahaan && $isSapaanAtauNiat) {
+                $isPribadi = true;   // lanjutkan alur normal, jangan tahan pelanggan
+                logIt("SEWA TYPE GATE: sapaan/niat sewa diterima sebagai Pribadi (phone=$phone)");
+            }
+
+            if (!$isPribadi && !$isPerusahaan) {
+                // Sudah pernah sekali tidak dipahami -> lepas gerbangnya, jangan
+                // menahan pelanggan. Jawaban tak dikenal tidak boleh memblokir chat.
+                $percobaan = expGetPending($pdo, $phone, 'sewa_type_gate_try');
+                $percobaan = is_scalar($percobaan) ? (int) $percobaan : 0;
+                if ($percobaan >= 1) {
+                    expClearPending($pdo, $phone, 'sewa_type_gate_try');
+                    $isPribadi = true;
+                    logIt("SEWA TYPE GATE: dilepas setelah jawaban tak dikenal ke-2 (phone=$phone)");
+                } else {
+                    expSavePending($pdo, $phone, '1', 'sewa_type_gate_try');
+                }
+            } else {
+                expClearPending($pdo, $phone, 'sewa_type_gate_try');
+            }
 
             if ($isPribadi) {
                 // Pilih Pribadi -> Simpan sewa_type dan hapus waiting status
