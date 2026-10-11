@@ -801,12 +801,17 @@ if ($pausedRow && $pausedRow['status'] === 'paused') {
     $now       = new DateTime();
     $diffMins  = ($now->getTimestamp() - $pausedAt->getTimestamp()) / 60;
 
-    // Durasi pause: 60 menit jika manual oleh admin, 15 menit jika otomatis oleh sistem/customer
+    // Durasi pause: 60 menit jika manual oleh admin, 15 menit jika otomatis oleh sistem/customer.
+    // Khusus pelanggan yang MEMINTA berhenti dibalas: 6 jam, dan tidak boleh
+    // dibangunkan oleh auto-resume "pertanyaan produktif" di bawah.
     $maxPauseMins = ($pausedRow['paused_by'] === 'admin') ? 60 : 15;
+    if (($pausedRow['paused_by'] ?? '') === 'customer_silence') {
+        $maxPauseMins = 360;
+    }
 
     // Smart auto-unpause jika customer menanyakan topik produktif sewa/spesifikasi setelah minimal 5 menit
     $isProductiveQuery = preg_match('/(sewa|harga|berapa|spek|spesifikasi|ready|laptop|unit|syarat|dokumen|jaminan|i3|i5|i7|bisa)/i', (string)$text);
-    if ($diffMins >= 5 && $isProductiveQuery && $pausedRow['paused_by'] !== 'admin') {
+    if ($diffMins >= 5 && $isProductiveQuery && $pausedRow['paused_by'] !== 'admin' && $pausedRow['paused_by'] !== 'customer_silence') {
         $diffMins = 999; // trigger auto-resume
     }
 
@@ -820,6 +825,34 @@ if ($pausedRow && $pausedRow['status'] === 'paused') {
         logIt("PHONE PAUSE EXPIRED: $phone aktif kembali setelah {$diffMins} menit (status set to play)");
         logIt("PHONE RESUME: $phone aktif kembali");
     }
+}
+
+// ── Pelanggan minta JANGAN dibalas lagi ─────────────────────────────────
+// Kejadian nyata (11 Okt 19:56 WIB, nomor ...14416): pelanggan menulis
+// "jgn bales lagi" tetapi bot tetap membalas "Siap kak 🙏" dan "Oke kak,
+// sebentar ya kami sambungkan ke admin", sehingga pelanggan makin marah dan
+// menulis "mana admin" dua kali. Untuk permintaan seperti ini bot harus
+// BENAR-BENAR diam: tidak ada balasan sama sekali, 6 jam, dan admin dikabari.
+$teksMasuk = (string) $text;
+$mintaDiam =
+    preg_match('/\b(jangan|jgn|jd|gausah|ga ?usaha?h?|gak ?usah|tdk ?usah|tidak ?usah)\b.{0,20}\b(bales|balas|jawab|chat|respon|reply|komen)\b/i', $teksMasuk)
+    || preg_match('/\b(bales|balas|jawab|chat)\b.{0,12}\b(jangan|jgn|stop|dimatikan|dimatiin)\b/i', $teksMasuk)
+    || preg_match('/^\s*(stop|diam|jangan bales|jgn bales|jangan balas|jgn balas|jangan chat|jgn chat)[\s!.,]*$/i', $teksMasuk);
+if ($mintaDiam && !$isAdmin) {
+    $nowDiam = date('Y-m-d H:i:s');
+    $pdo->prepare("INSERT INTO bot_paused_phones (phone, paused_by, status, created_at, updated_at) VALUES (?, 'customer_silence', 'paused', ?, ?) ON DUPLICATE KEY UPDATE paused_by='customer_silence', status='paused', created_at=VALUES(created_at), updated_at=VALUES(updated_at)")
+        ->execute([$phone, $nowDiam, $nowDiam]);
+    logIt("CUSTOMER MINTA DIAM: $phone — bot dimatikan 6 jam, TANPA balasan (tanpa 'Siap kak')");
+    foreach ($ADMIN_PHONES as $adminPhoneDiam) {
+        sendWA(
+            $adminPhoneDiam,
+            "🔇 *Pelanggan minta jangan dibalas lagi*\n\nNomor: wa.me/{$phone}\nPesan: \"" . mb_substr($teksMasuk, 0, 180) . "\"\n\nBot saya matikan 6 jam untuk nomor ini — pelanggan minta admin, jadi mohon diambil alih manual. Setelah selesai, ketik *play bot* di chat itu untuk menghidupkan bot lagi.",
+            $token,
+            $url
+        );
+    }
+    http_response_code(200);
+    exit('OK');
 }
 
 // ── Cek Blacklist dari bot_config.json ─────────────────────────────────
@@ -1980,7 +2013,9 @@ if ($autoAskReview) {
     $system .= "\n\nATURAN AKTIF SURUH REVIEW / MINTA ULASAN (SANGAT PENTING):";
     $system .= "\n- Bot WAJIB aktif mengajak dan menyuruh pelanggan untuk memberikan review / ulasan bintang 5!";
     $system .= "\n- Kapan bot harus menyuruh review? Ketika pelanggan:";
-    $system .= "\n  1. Mengucapkan terima kasih ('makasih', 'terima kasih', 'makasi ya', 'thanks', 'makasih banyak', dll.)";
+    $system .= "\n  1. DILARANG meminta review hanya karena ucapan terima kasih ('makasih', 'mksh', 'terima kasih', 'thanks'). Ucapan terima kasih BUKAN tanda sewa selesai.
+  - SYARAT WAJIB sebelum minta review: pelanggan SUDAH menyewa dan sewa itu sedang berjalan atau sudah selesai (unit sudah diterima/dikembalikan, pembayaran tuntas). Kalau kamu tidak yakin pelanggan sudah menyewa, JANGAN minta review sama sekali — cukup balas dengan ramah.
+  - Kalau pelanggan menegur karena dimintai review padahal belum pernah sewa (mis. 'kan saya belum sewa', 'masa suruh review', 'gimana sih'), minta maaf singkat lalu JANGAN mengulang permintaan review pada percakapan itu.";
     $system .= "\n  2. Menyatakan sewa / transaksi selesai, laptop sudah sampai / diterima / dikembalikan ('laptopnya bagus', 'lancar kak', 'unit sudah sampai', 'laptop sudah diterima', 'sudah dikembalikan', 'sewa selesai', 'oke mantap')";
     $system .= "\n  3. Menyampaikan rasa puas atau konfirmasi bahwa urusan sewa telah tuntas";
     $system .= "\n- Cara menjawab:";
@@ -2110,6 +2145,47 @@ if ($reply) {
 }
 
 logIt("Reply: ".substr($reply, 0, 100));
+
+// ── "Kami sambungkan ke admin" harus BENAR-BENAR sampai ke admin ────────
+// Kejadian nyata (11 Okt 19:56 WIB): bot menulis "sambungkan ke admin" tiga
+// kali, pelanggan menulis "mana admin" dua kali, dan TIDAK ADA admin yang
+// diberi tahu — pelanggan akhirnya menunggu tanpa jawaban. Sekarang setiap
+// kalimat alih-ke-admin mengirim notifikasi (beserta 8 pesan terakhir) dan
+// mem-pause bot untuk nomor itu, supaya tidak menumpuk salah.
+if ($reply && preg_match('/(sambungkan|alihkan|teruskan)\s+ke\s+admin|mohon tunggu, kami sambungkan|admin kami akan segera|diambil alih/i', $reply)) {
+    $nowHandoff = date('Y-m-d H:i:s');
+    $stmtHandoff = $pdo->prepare("SELECT updated_at FROM bot_paused_phones WHERE phone = ? AND paused_by = 'handoff'");
+    $stmtHandoff->execute([$phone]);
+    $terakhirHandoff = $stmtHandoff->fetchColumn();
+    $perluKabar = true;
+    if ($terakhirHandoff) {
+        $selisihMenit = (time() - strtotime((string) $terakhirHandoff)) / 60;
+        $perluKabar = $selisihMenit > 30; // cukup sekali per 30 menit per nomor
+    }
+
+    if ($perluKabar) {
+        $riwayatSingkat = [];
+        try {
+            $stmtRiwayat = $pdo->prepare("SELECT role, content FROM bot_wa_history WHERE phone = ? ORDER BY id DESC LIMIT 8");
+            $stmtRiwayat->execute([$phone]);
+            foreach (array_reverse($stmtRiwayat->fetchAll(PDO::FETCH_ASSOC)) as $hRow) {
+                $riwayatSingkat[] = ($hRow['role'] === 'user' ? '👤 ' : '🤖 ') . mb_substr((string) $hRow['content'], 0, 140);
+            }
+        } catch (\Throwable $e) {
+            logIt("HANDOFF: riwayat gagal dibaca: " . $e->getMessage());
+        }
+        $notifHandoff = "🚨 *Pelanggan minta ADMIN — bot mengalihkan*\n\nNomor: wa.me/{$phone}\nPesan terakhir: \"" . mb_substr((string) $text, 0, 180) . "\"\n\n*8 pesan terakhir:*\n" . implode("\n", $riwayatSingkat) . "\n\nSaya pause bot 15 menit untuk nomor ini supaya tidak menambah salah. Setelah ditangani, ketik *play bot* di chat itu untuk mengaktifkan bot lagi.";
+        foreach ($ADMIN_PHONES as $adminPhoneHandoff) {
+            sendWA($adminPhoneHandoff, $notifHandoff, $token, $url);
+        }
+        logIt("ALIH KE ADMIN: notifikasi + riwayat dikirim ke admin untuk $phone");
+    } else {
+        logIt("ALIH KE ADMIN: sudah dikabari kurang dari 30 menit lalu, tidak diulang ($phone)");
+    }
+
+    $pdo->prepare("INSERT INTO bot_paused_phones (phone, paused_by, status, created_at, updated_at) VALUES (?, 'handoff', 'paused', ?, ?) ON DUPLICATE KEY UPDATE paused_by='handoff', status='paused', created_at=VALUES(created_at), updated_at=VALUES(updated_at)")
+        ->execute([$phone, $nowHandoff, $nowHandoff]);
+}
 
 if ($reply) {
     sendWA($phone, $reply, $token, $url);
