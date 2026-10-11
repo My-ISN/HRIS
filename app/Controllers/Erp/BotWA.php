@@ -2138,6 +2138,11 @@ function transitionBotConversation(
 function botLoadConfig() {
     if (!file_exists(CONFIG_FILE)) return array('bot_active' => true);
     $cfg = json_decode(file_get_contents(CONFIG_FILE), true);
+    // Bila setelan lama masih menunjuk Wablas (layanan sudah dihentikan), arahkan
+    // ke gateway WhatsApp sendiri supaya balasan bot tidak mati.
+    if (is_array($cfg) && isset($cfg['wablas_url'])) {
+        $cfg['wablas_url'] = waGatewayBaseUrl($cfg['wablas_url']);
+    }
     if (!$cfg) return array('bot_active' => true);
     // Default aktif jika key bot_active belum ada di config
     if (!isset($cfg['bot_active'])) $cfg['bot_active'] = true;
@@ -2158,7 +2163,39 @@ function normalizePhone($p) {
     return $p;
 }
 
+/**
+ * Alamat pengiriman WhatsApp yang benar-benar dipakai.
+ *
+ * Setelan lama menyimpan alamat Wablas (layanan yang sudah dihentikan), dan
+ * alamat itu tersebar di puluhan tempat. Supaya tidak perlu menyunting banyak
+ * berkas, di sini saja: bila setelan masih menunjuk Wablas, pakai gateway
+ * WhatsApp milik sendiri yang disimpan di tabel ci_agent_settings.
+ *
+ * Kalau setelan sudah dipindah manual (bukan Wablas), setelan itu yang dipakai
+ * — jadi fungsi ini tidak pernah "melawan" pilihan Owner.
+ */
+function waGatewayBaseUrl($urlTerkonfigurasi) {
+    $url = trim((string) $urlTerkonfigurasi);
+    if ($url === '' || stripos($url, 'wablas.com') === false) {
+        return $url;
+    }
+    try {
+        $db  = \Config\Database::connect();
+        $row = $db->query(
+            "SELECT setting_value FROM ci_agent_settings WHERE setting_key = 'wa_gateway_url' LIMIT 1"
+        )->getRowArray();
+        if (!empty($row['setting_value'])) {
+            return rtrim(trim($row['setting_value']), '/');
+        }
+    } catch (\Throwable $e) {
+        logIt('WA GATEWAY: gagal membaca wa_gateway_url — ' . $e->getMessage());
+    }
+    return $url;   // gagal membaca -> pakai setelan apa adanya (perilaku lama)
+}
+
 function sendWA($phone, $msg, $token, $url, $buttons = null, $link = null, $allowBlockedConversation = false) {
+    // Semua balasan bot lewat sini — jadi cukup satu tambalan di pintu ini.
+    $url = waGatewayBaseUrl($url);
     $GLOBALS['_bot_wa_suppressed_send'] = null;
     $groupId = '120363407269753786';
     $customerPhone = $GLOBALS['_bot_wa_customer_phone'] ?? '';
