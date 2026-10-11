@@ -496,6 +496,30 @@ try {
     http_response_code(200); exit('OK');
 }
 
+// ── Pesan kosong TANPA media ─────────────────────────────────────────────────
+// Hampir selalu ini gambar/media yang TIDAK diteruskan Wablas: field file, url,
+// dan mimeType kosong sementara messageType tertulis 'text'. Dulu pesan seperti
+// ini dianggap "Pesan via katalog" lalu diteruskan ke AI tanpa isi, sehingga AI
+// menjawab ngawur ("sepertinya ada kendala teknis, kami sambungkan ke admin").
+// Sekarang ditangani eksplisit dan jujur, dan bentuk payload-nya ikut dicatat
+// supaya bisa ditelusuri ke penyedia.
+if (!$isGroup
+    && trim((string) ($data['message'] ?? '')) === ''
+    && empty($data['file']) && empty($data['url'])
+    && !isset($data['product_id']) && !isset($data['product'])
+    && !$isLocation) {
+    logIt("EMPTY MESSAGE: kosong tanpa media (kemungkinan gambar/lampiran tidak diteruskan). Keys: "
+          . implode(',', array_keys($data)));
+    $balasanKosong = "Maaf kak, pesannya belum terbaca di sistem kami 🙏\n\n"
+                   . "Boleh diketik ulang ya kak. Kalau tadi mengirim gambar, coba kirim ulang lewat lampiran foto biasa ya.";
+    if (!empty($cfg['bot_active'])) {
+        sendWA($phone, $balasanKosong, $cfg['wablas_token'] ?? '', rtrim($cfg['wablas_url'] ?? 'https://sby.wablas.com', '/'));
+        saveHistory($pdo, $phone, 'assistant', $balasanKosong);
+    }
+    saveHistory($pdo, $phone, 'user', '[Lampiran tidak terbaca sistem]');
+    http_response_code(200); exit('OK');
+}
+
 // Serialisasi pesan per nomor — cegah balasan geser/tabrakan state
 $lockName = 'wabot_' . $phone;
 $gotLock  = $pdo->query("SELECT GET_LOCK(" . $pdo->quote($lockName) . ", 25)")->fetchColumn();
