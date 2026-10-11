@@ -485,6 +485,68 @@ if ((!$isLocation && !in_array($type, $allowedTypes)) || (empty($text) && !$isIm
     http_response_code(200); exit('OK');
 }
 
+function promptAgenGrup(array $agen): string
+{
+    return "Kamu adalah {$agen['nama']}, staf Divisi IT PT ISKOM SARANA NUSANTARA "
+        . "({$agen['peran']}; atasan: IT Manager).\n"
+        . "Kamu berada di GRUP WhatsApp tim, BUKAN sedang melayani pelanggan sewa.\n\n"
+        . "Tugasmu membantu tim soal BOT WhatsApp dan sistem, antara lain:\n"
+        . "- pelanggan tidak dibalas, balasan aneh, atau bot diam\n"
+        . "- bot menanyakan hal yang sama berulang kali ke pelanggan\n"
+        . "- foto/gambar atau pesan pelanggan tidak terbaca sistem\n"
+        . "- nomor pelanggan yang botnya sedang di-pause (mengaktifkan lagi: ketik \"play bot\" di chat pelanggan itu)\n"
+        . "- bukti transfer yang menunggu dicek admin\n\n"
+        . "ATURAN:\n"
+        . "- Jawab singkat (maksimal 4 baris), bahasa sehari-hari, langsung ke intinya.\n"
+        . "- JANGAN membahas harga sewa, katalog, jaminan, atau cara menyewa: itu bidang tim sales/CS, bukan bidangmu. "
+        . "Kalau ditanya begitu, katakan itu bukan bidangmu dan arahkan ke tim sales/CS.\n"
+        . "- JANGAN menjawab \"kami sambungkan ke admin\" untuk pertanyaan biasa: di grup ini justru kamu yang mewakili "
+        . "pihak teknis. Kalau memang butuh keputusan manusia, katakan apa yang perlu diputuskan.\n"
+        . "- Jangan mengarang. Kalau perlu detail, minta: nomor pelanggan, jam kejadian, isi pesannya.\n"
+        . "- Jangan menampilkan data internal (kredensial, isi log mentah, data pelanggan lain).\n"
+        . "- Kamu tidak bisa mengubah sistem; kamu menjelaskan sebab dan langkah berikutnya untuk tim.\n"
+        . "- Kalau ada DATA SISTEM di bawah, pakai fakta itu untuk menjawab (jangan ditempel mentah-mentah).";
+}
+
+/** Fakta sistem untuk nomor yang disebut di pesan grup (keadaan jeda + pesan terakhir). */
+function konteksNomorGrup($pdo, string $text): string
+{
+    if (!preg_match_all('/\b(?:62|0)8\d{7,13}\b/', $text, $m)) {
+        return '';
+    }
+    $nomorCari = [];
+    foreach (array_unique($m[0]) as $n) {
+        $n = preg_replace('/\D/', '', $n);
+        if (strlen($n) >= 9) {
+            $nomorCari[] = $n;
+        }
+    }
+    $konteks = '';
+    foreach (array_slice($nomorCari, 0, 2) as $n) {
+        $konteks .= "\n- Nomor {$n}:";
+        try {
+            $sufiks = substr($n, -9);
+            $stPause = $pdo->prepare("SELECT paused_by, status, created_at FROM bot_paused_phones WHERE phone LIKE ? ORDER BY id DESC LIMIT 1");
+            $stPause->execute(['%' . $sufiks]);
+            if ($rowPause = $stPause->fetch(PDO::FETCH_ASSOC)) {
+                $konteks .= " keadaan bot: {$rowPause['status']} (diatur oleh {$rowPause['paused_by']}, sejak {$rowPause['created_at']} WIB)";
+            } else {
+                $konteks .= " tidak ada catatan jeda bot (bot aktif)";
+            }
+            $stRiw = $pdo->prepare("SELECT role, content, created_at FROM bot_wa_history WHERE phone LIKE ? ORDER BY id DESC LIMIT 6");
+            $stRiw->execute(['%' . $sufiks]);
+            foreach (array_reverse($stRiw->fetchAll(PDO::FETCH_ASSOC)) as $r) {
+                $jam = gmdate('H:i', strtotime((string) $r['created_at']) + 7 * 3600); // UTC -> WIB
+                $siapa = ($r['role'] === 'user') ? 'pelanggan' : 'bot';
+                $konteks .= "\n   {$jam} WIB {$siapa}: " . mb_substr((string) $r['content'], 0, 120);
+            }
+        } catch (\Throwable $e) {
+            $konteks .= " (gagal membaca data sistem)";
+        }
+    }
+    return $konteks === '' ? '' : "\n\nDATA SISTEM (fakta terbaru dari database, pakai bila relevan):" . $konteks;
+}
+
 if ($isGroup && $agenGrup) {
     // Hanya menjawab bila agennya benar-benar dipanggil. Tiga bentuk yang harus
     // diterima, karena WhatsApp menuliskan mention sebagai @<nomor>, bukan nama:
@@ -508,29 +570,71 @@ if ($isGroup && $agenGrup) {
         }
     }
     if (!$dipanggil) {
-        logIt("GRUP AGEN: pesan grup $phone diabaikan (agen {$agenGrup['nama']} tidak dipanggil)");
+        logIt("GRUP AGEN: pesan grup $grupIdBersih diabaikan (agen {$agenGrup['nama']} tidak dipanggil)");
         http_response_code(200); exit('OK');
     }
 
-    // Grup ini punya agen dan agennya dipanggil: teruskan ke alur normal, tetapi
-    // tandai supaya prompt memakai gaya "anggota tim di grup" dan balasan tetap
-    // dikirim ke grup. Nomor grup dipakai apa adanya ($phone), jadi riwayat &
-    // jeda disimpan per-grup — jembatan gateway yang tahu ini JID grup.
-    $isGroupDilayani = true;
-    $isGroup = false;
-    // Pengirim diambil DULU (payload grup: nomor pengirim ada di group.sender
-    // atau di field phone), baru identitas percakapan diganti ke id grup.
+    // ── Jalur khusus grup: alur pelanggan TIDAK dijalankan sama sekali ──────
+    // Sebelumnya grup dimasukkan ke alur pelanggan dan selalu ada template lain
+    // yang mencegat (gerbang "Pribadi/Perusahaan", deteksi admin, bukti transfer,
+    // dsb) sehingga agen tidak pernah benar-benar menjawab. Sekarang agen grup
+    // menangani pesannya sendiri: prompt sendiri, riwayat sendiri, balas sendiri.
     $pengirimGrup = trim((string) ($data['group']['sender'] ?? ''));
     if ($pengirimGrup === '') {
         $pengirimGrup = trim((string) $phone);
     }
-    // Identitas percakapan = GRUP, bukan pengirim: kalau tertukar, riwayat
-    // tercampur dengan chat pribadi pengirim dan balasan dikirim ke pribadinya.
-    $phone = $grupIdBersih;
-    if ($pengirimGrup !== '' && strpos((string) $text, '[dari ') !== 0) {
-        $text = "[dari {$pengirimGrup}] " . (string) $text;
+    logIt("GRUP AGEN: $grupIdBersih dilayani agen {$agenGrup['nama']} (pengirim: $pengirimGrup)");
+
+    try {
+        $pdoGrup = connectDB();
+    } catch (\Throwable $e) {
+        logIt("GRUP AGEN: gagal konek database: " . $e->getMessage());
+        http_response_code(200); exit('OK');
     }
-    logIt("GRUP AGEN: grup $phone dipanggil untuk agen {$agenGrup['nama']} (pengirim: " . ($pengirimGrup ?: 'tidak diketahui') . ")");
+
+    $tokenGrup    = $cfg['wablas_token'] ?? '';
+    $urlGrup      = rtrim($cfg['wablas_url'] ?? 'https://sby.wablas.com', '/');
+    $provGrup     = $cfg['provider'] ?? 'groq';
+    $provCfgGrup  = $cfg['providers'][$provGrup] ?? array();
+    $apiKeyGrup   = $provCfgGrup['api_key'] ?? '';
+    $modelGrup    = $provCfgGrup['model'] ?? '';
+    $endpointGrup = $provCfgGrup['endpoint'] ?? '';
+
+    // Riwayat percakapan grup supaya agen nyambung antar pesan.
+    $historyGrup = array();
+    try {
+        $stRiwayatGrup = $pdoGrup->prepare("SELECT role, content FROM bot_wa_history WHERE phone = ? ORDER BY id DESC LIMIT 12");
+        $stRiwayatGrup->execute([$grupIdBersih]);
+        foreach (array_reverse($stRiwayatGrup->fetchAll(PDO::FETCH_ASSOC)) as $h) {
+            $historyGrup[] = array(
+                'role'    => ($h['role'] === 'user') ? 'user' : 'assistant',
+                'content' => (string) $h['content'],
+            );
+        }
+    } catch (\Throwable $e) {
+        logIt("GRUP AGEN: riwayat gagal dibaca: " . $e->getMessage());
+    }
+
+    $pesanGrup = "[dari {$pengirimGrup}] " . (string) $text;
+    saveHistory($pdoGrup, $grupIdBersih, 'user', $pesanGrup);
+    $historyGrup[] = array('role' => 'user', 'content' => $pesanGrup);
+
+    if ($apiKeyGrup === '' || $endpointGrup === '') {
+        logIt("GRUP AGEN: konfigurasi AI belum lengkap (provider=$provGrup) — tidak membalas");
+        http_response_code(200); exit('OK');
+    }
+
+    $systemGrup = promptAgenGrup($agenGrup) . konteksNomorGrup($pdoGrup, (string) $text);
+    $replyGrup = callAI($endpointGrup, $apiKeyGrup, $modelGrup, $systemGrup, $historyGrup);
+
+    if ($replyGrup) {
+        sendWA($grupIdBersih, $replyGrup, $tokenGrup, $urlGrup);
+        saveHistory($pdoGrup, $grupIdBersih, 'assistant', $replyGrup);
+        logIt("GRUP AGEN: balasan agen {$agenGrup['nama']} dikirim ke grup (" . strlen($replyGrup) . " karakter)");
+    } else {
+        logIt("GRUP AGEN: AI tidak menghasilkan balasan untuk grup $grupIdBersih");
+    }
+    http_response_code(200); exit('OK');
 }
 
 // DB
