@@ -450,10 +450,16 @@ if ($type === 'document' && (!empty($data['file']) || !empty($data['url']))) {
 function agenGrupWa(string $chatId): array
 {
     $peta = [
-        // id grup tanpa akhiran @g.us => identitas agen yang melayani grup itu
-        '120363426426058360' => [
+        // id grup tanpa akhiran @g.us => identitas agen yang melayani grup itu.
+        // 120363416419584492 = "ISTANA KOMPUTER" (11 anggota) — grup yang dipilih
+        // Owner untuk dilayani agen (tempat pelanggan/tim bertanya).
+        // Hanya grup yang terdaftar di sini yang dilayani; bot ini juga menjadi
+        // anggota 11 grup lain (termasuk grup publik ribuan orang: Seller Growth
+        // Community 1.809 anggota, BigSeller Expo 1.021 anggota) — semuanya tetap
+        // diabaikan, tidak akan pernah dibalas bot.
+        '120363416419584492' => [
             'nama'  => 'Bagas',
-            'peran' => 'Asisten CS di grup ISKOM SARANA NUSANTARA',
+            'peran' => 'Asisten CS di grup ISTANA KOMPUTER',
             'gaya'  => 'Perkenalkan diri sebagai Bagas, anggota tim yang membantu di grup ini.',
         ],
     ];
@@ -461,12 +467,17 @@ function agenGrupWa(string $chatId): array
     return $peta[$bersih] ?? [];
 }
 
-$agenGrup = $isGroup ? agenGrupWa((string) $phone) : [];
+// Untuk pesan grup, jembatan mengisi `phone` dengan NOMOR PENGIRIM; id grup ada
+// di group.group_id. Memakai $phone apa adanya membuat pencarian agen selalu
+// gagal (log: "phone=62895... isGroup=true" padahal pengirim bukan grup).
+$grupIdAsli = $isGroup ? trim((string) ($data['group']['group_id'] ?? '')) : '';
+$grupIdBersih = $grupIdAsli !== '' ? (string) preg_replace('/@.*$/', '', $grupIdAsli) : '';
+$agenGrup = ($isGroup && $grupIdBersih !== '') ? agenGrupWa($grupIdBersih) : [];
 $isGroupDilayani = false;
 
 if ((!$isLocation && !in_array($type, $allowedTypes)) || (empty($text) && !$isImageNoCaption) || ($isGroup && !$agenGrup)) {
     if ($isGroup) {
-        logIt("SKIP: Pesan grup $phone diabaikan (tidak ada agen yang ditugaskan di grup ini)");
+        logIt("SKIP: Pesan grup " . ($grupIdBersih !== '' ? $grupIdBersih : $phone) . " diabaikan (tidak ada agen yang ditugaskan di grup ini)");
     } else {
         $keys = implode(', ', array_keys($data));
         logIt("SKIP: Tipe '$type' tidak didukung atau teks kosong. Keys tersedia: [$keys]. Text: " . substr($text, 0, 50));
@@ -507,9 +518,15 @@ if ($isGroup && $agenGrup) {
     // jeda disimpan per-grup — jembatan gateway yang tahu ini JID grup.
     $isGroupDilayani = true;
     $isGroup = false;
-    // Di grup ada banyak orang: beri tahu agen siapa yang sedang bicara, kalau
-    // tidak AI menjawab seolah-olah hanya ada satu pelanggan.
+    // Pengirim diambil DULU (payload grup: nomor pengirim ada di group.sender
+    // atau di field phone), baru identitas percakapan diganti ke id grup.
     $pengirimGrup = trim((string) ($data['group']['sender'] ?? ''));
+    if ($pengirimGrup === '') {
+        $pengirimGrup = trim((string) $phone);
+    }
+    // Identitas percakapan = GRUP, bukan pengirim: kalau tertukar, riwayat
+    // tercampur dengan chat pribadi pengirim dan balasan dikirim ke pribadinya.
+    $phone = $grupIdBersih;
     if ($pengirimGrup !== '' && strpos((string) $text, '[dari ') !== 0) {
         $text = "[dari {$pengirimGrup}] " . (string) $text;
     }
@@ -895,17 +912,16 @@ if ($pausedRow && $pausedRow['status'] === 'paused') {
 // Satu tempat saja: blok lama (notifikasi "ada chat perlu dibalas") dan blok
 // baru (pelanggan minta admin / minta jangan dibalas) memakai fungsi ini,
 // supaya kalau grupnya berubah cukup ubah di sini. JID boleh ditulis dengan
-// atau tanpa akhiran @g.us — jembatan gateway menambahkannya sendiri.
+// atau tanpa akhiran @g.us — jembatan gateway menambahkan akhiran itu sendiri.
 //
-// PENTING: ID ini harus grup yang BOTNYA BENAR-BENAR ANGGOTANYA. ID lama
-// (120363407269753786) bukan grup bot ini — pengiriman tetap dijawab HTTP 201
-// oleh WAHA sehingga tampak sukses, tetapi pesannya tidak pernah sampai ke
-// grup mana pun. Cara memastikan daftar grup yang diikuti bot:
+// Cara memastikan grup mana yang benar (jangan menebak dari nama — ada dua grup
+// bernama "ISKOM SARANA NUSANTARA", yang satu hanya berisi 1 anggota):
 //   curl -s -H "X-Api-Key: $KEY" http://127.0.0.1:3002/api/default/groups
-// Grup bot saat ini: "ISKOM SARANA NUSANTARA" -> 120363426426058360@g.us
+// Grup tim yang benar = "ISKOM SARANA NUSANTARA" dengan 22 anggota (jangan
+// memakai /api/default/chats/<jid> untuk memeriksa: alamat itu selalu 404).
 function grupTimWa(): string
 {
-    return '120363426426058360';
+    return '120363407269753786';
 }
 
 // ── Pelanggan minta JANGAN dibalas lagi ─────────────────────────────────
