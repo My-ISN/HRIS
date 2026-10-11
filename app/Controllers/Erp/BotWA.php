@@ -475,10 +475,36 @@ if ((!$isLocation && !in_array($type, $allowedTypes)) || (empty($text) && !$isIm
 }
 
 if ($isGroup && $agenGrup) {
-    // Grup ini punya agen: teruskan ke alur normal, tetapi tandai supaya prompt
-    // memakai gaya "anggota tim di grup" dan balasan tetap dikirim ke grup.
-    // Nomor grup dipakai apa adanya ($phone), jadi riwayat & jeda disimpan
-    // per-grup — jembatan gateway sendiri yang tahu ini JID grup.
+    // Hanya menjawab bila agennya benar-benar dipanggil. Tiga bentuk yang harus
+    // diterima, karena WhatsApp menuliskan mention sebagai @<nomor>, bukan nama:
+    //   1. nama agen sebagai kata utuh   -> "bagas", "@bagas", "bagas, cek dong"
+    //   2. mention nomor bot             -> "@6281210846420" (yang muncul saat tap-@)
+    //   3. nomor bot gaya lokal/LID      -> "081210846420", "152252379594937"
+    $teksKecil = mb_strtolower((string) $text);
+    $dipanggil = false;
+    foreach (['bagas'] as $namaAgen) {
+        if (preg_match('/\b' . preg_quote($namaAgen, '/') . '\b/u', $teksKecil)) {
+            $dipanggil = true;
+            break;
+        }
+    }
+    if (!$dipanggil) {
+        foreach (['6281210846420', '081210846420', '152252379594937'] as $nomorBot) {
+            if (strpos($teksKecil, $nomorBot) !== false) {
+                $dipanggil = true;
+                break;
+            }
+        }
+    }
+    if (!$dipanggil) {
+        logIt("GRUP AGEN: pesan grup $phone diabaikan (agen {$agenGrup['nama']} tidak dipanggil)");
+        http_response_code(200); exit('OK');
+    }
+
+    // Grup ini punya agen dan agennya dipanggil: teruskan ke alur normal, tetapi
+    // tandai supaya prompt memakai gaya "anggota tim di grup" dan balasan tetap
+    // dikirim ke grup. Nomor grup dipakai apa adanya ($phone), jadi riwayat &
+    // jeda disimpan per-grup — jembatan gateway yang tahu ini JID grup.
     $isGroupDilayani = true;
     $isGroup = false;
     // Di grup ada banyak orang: beri tahu agen siapa yang sedang bicara, kalau
@@ -487,7 +513,7 @@ if ($isGroup && $agenGrup) {
     if ($pengirimGrup !== '' && strpos((string) $text, '[dari ') !== 0) {
         $text = "[dari {$pengirimGrup}] " . (string) $text;
     }
-    logIt("GRUP AGEN: grup $phone dilayani agen {$agenGrup['nama']} (pengirim: " . ($pengirimGrup ?: 'tidak diketahui') . ")");
+    logIt("GRUP AGEN: grup $phone dipanggil untuk agen {$agenGrup['nama']} (pengirim: " . ($pengirimGrup ?: 'tidak diketahui') . ")");
 }
 
 // DB
