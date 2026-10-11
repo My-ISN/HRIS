@@ -1746,7 +1746,7 @@ if (!$isAdminRequest) {
     }
 }
 
-if ($isAdminRequest) {
+if ($isAdminRequest && !$isGroupDilayani) {
     // Pause bot untuk nomor ini selama 1 jam
     $nowStr = date('Y-m-d H:i:s');
     $pdo->prepare("INSERT INTO bot_paused_phones (phone, paused_by, status, created_at, updated_at) VALUES (?, 'customer', 'paused', ?, ?) ON DUPLICATE KEY UPDATE status='paused', created_at=VALUES(created_at), updated_at=VALUES(updated_at)")
@@ -2335,7 +2335,7 @@ logIt("Reply: ".substr($reply, 0, 100));
 // diberi tahu — pelanggan akhirnya menunggu tanpa jawaban. Sekarang setiap
 // kalimat alih-ke-admin mengirim notifikasi (beserta 8 pesan terakhir) dan
 // mem-pause bot untuk nomor itu, supaya tidak menumpuk salah.
-if ($reply && preg_match('/(sambungkan|alihkan|teruskan)\s+ke\s+admin|mohon tunggu, kami sambungkan|admin kami akan segera|diambil alih/i', $reply)) {
+if ($reply && !$isGroupDilayani && preg_match('/(sambungkan|alihkan|teruskan)\s+ke\s+admin|mohon tunggu, kami sambungkan|admin kami akan segera|diambil alih/i', $reply)) {
     $nowHandoff = date('Y-m-d H:i:s');
     $stmtHandoff = $pdo->prepare("SELECT updated_at FROM bot_paused_phones WHERE phone = ? AND paused_by = 'handoff'");
     $stmtHandoff->execute([$phone]);
@@ -2534,7 +2534,7 @@ function sendWA($phone, $msg, $token, $url, $buttons = null, $link = null, $allo
         }
     }
 
-    if ($phone !== $groupId) {
+    if ($phone !== $groupId && !$isGroupDilayani) {
         // Notifikasi grup admin jika pesan adalah penyambungan ke admin
         $isRedirection = (stripos($msg, 'sambungkan ke admin') !== false);
                          
