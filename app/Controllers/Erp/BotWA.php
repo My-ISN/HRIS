@@ -491,6 +491,12 @@ $grupIdAsli = $isGroup ? trim((string) ($data['group']['group_id'] ?? '')) : '';
 $grupIdBersih = $grupIdAsli !== '' ? (string) preg_replace('/@.*$/', '', $grupIdAsli) : '';
 $agenGrup = ($isGroup && $grupIdBersih !== '') ? agenGrupWa($grupIdBersih) : [];
 $isGroupDilayani = false;
+// sendWA() adalah fungsi tingkat atas: di dalamnya variabel method ini TIDAK
+// terlihat. Kalau fungsi itu menyebut $isGroupDilayani langsung, PHP melempar
+// "Undefined variable" -> CodeIgniter mengubahnya jadi ErrorException dan
+// webhook membalas HTTP 500 untuk SETIAP balasan (bot diam total). Karena itu
+// nilainya dicerminkan ke $GLOBALS dan dibaca dari sana.
+$GLOBALS['_bot_wa_is_group'] = false;
 
 if ((!$isLocation && !in_array($type, $allowedTypes)) || (empty($text) && !$isImageNoCaption) || ($isGroup && !$agenGrup)) {
     if ($isGroup) {
@@ -534,6 +540,7 @@ if ($isGroup && $agenGrup) {
     // dikirim ke grup. Nomor grup dipakai apa adanya ($phone), jadi riwayat &
     // jeda disimpan per-grup — jembatan gateway yang tahu ini JID grup.
     $isGroupDilayani = true;
+    $GLOBALS['_bot_wa_is_group'] = true;
     $isGroup = false;
     // Pengirim diambil DULU (payload grup: nomor pengirim ada di group.sender
     // atau di field phone), baru identitas percakapan diganti ke id grup.
@@ -2551,7 +2558,12 @@ function sendWA($phone, $msg, $token, $url, $buttons = null, $link = null, $allo
         }
     }
 
-    if ($phone !== $groupId && !$isGroupDilayani) {
+    // $isGroupDilayani tidak bisa dipakai di sini: variabel itu milik method
+    // webhook(), sedangkan fungsi ini tidak melihat lingkup pemanggilnya —
+    // menyebutnya langsung = "Undefined variable" -> ErrorException -> HTTP 500
+    // untuk setiap balasan. Nilainya dibaca dari $GLOBALS yang diisi webhook().
+    $grupDilayani = (bool) ($GLOBALS['_bot_wa_is_group'] ?? false);
+    if ($phone !== $groupId && !$grupDilayani) {
         // Notifikasi grup admin jika pesan adalah penyambungan ke admin
         $isRedirection = (stripos($msg, 'sambungkan ke admin') !== false);
                          
