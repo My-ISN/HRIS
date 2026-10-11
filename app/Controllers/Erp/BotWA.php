@@ -1087,8 +1087,12 @@ if ($expUserId === false && !$isAdmin) {
         expSavePending($pdo, $phone, $sewaType, 'sewa_type');
     }
 
-    // Jika sewa_type masih null (client baru / belum memilih)
-    if ($sewaType === null) {
+    // Jika sewa_type masih null (client baru / belum memilih).
+    // Untuk GRUP yang dilayani agen, gerbang ini DILEWATI: grup bukan pelanggan
+    // sewa. Bukti lapangan: setiap "@bagas" di grup dijawab template "Pribadi
+    // atau Perusahaan?" (log: PENDING GET key=waiting_sewa_type found=YES lalu
+    // SEND) sehingga AI tidak pernah dipanggil dan agen tampak menawarkan sewa.
+    if ($sewaType === null && !$isGroupDilayani) {
         $waitingSewaType = expGetPending($pdo, $phone, 'waiting_sewa_type');
 
         if ($waitingSewaType === null) {
