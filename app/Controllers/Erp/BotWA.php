@@ -1747,9 +1747,12 @@ if (isLaptopQuery($text) && !$isLocation && !$isPerpanjang && !$alreadySentCatal
         $askMsg = "Ada unit yang diincer? Atau mau tanya spek dulu? Rencananya buat pribadi atau kantor kak?";
     }
     
-    $msg = "Ini kak katalog unitnya:\nhttps://wa.me/c/6281210846420\n\n";
-    $msg .= $priceText;
-    $msg .= $askMsg;
+    // Balasan dibuat singkat & natural seperti CS manusia.
+    // Daftar harga lengkap tetap bisa dibuka lewat link katalog di bawah.
+    $msg = "Halo kak! 😊\n";
+    $msg .= "Iya siap. Mau sewa berapa lama dan butuh berapa unit kak?\n\n";
+    $msg .= "Nanti saya bantu carikan unit yang paling pas buat kakak. "
+          . "Katalog unitnya bisa dilihat di sini ya:\nhttps://wa.me/c/6281210846420";
 
     sendWA($phone, $msg, $token, $url);
     saveHistory($pdo, $phone, 'assistant', $msg);
