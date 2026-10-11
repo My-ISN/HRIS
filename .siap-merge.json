@@ -1,6 +1,0 @@
-{
-  "kategori": "teknis",
-  "tiket": "APV-9F93A8",
-  "ringkas": "geocode memilih kandidat yang cocok dengan alamat pelanggan (kasus Serpong: sebelumnya pusat kota 19,5 km, sekarang Jl. Rawa Buntu 23 km yang benar)",
-  "ringkas_teknisi": "limit Nominatim/Photon 1 -> 5 + penilaian kecocokan per tingkat wilayah; Photon dicoba beberapa kueri, bukan hanya yang terakhir"
-}
