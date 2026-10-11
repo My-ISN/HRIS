@@ -330,6 +330,17 @@ if (!$data) { http_response_code(200); exit('OK'); }
 $phone    = normalizePhone($data['phone'] ?? '');
 $type     = strtolower($data['messageType'] ?? '');
 
+// Nomor yang tidak menyisakan satu digit pun tidak mungkin dibalas. Ini terjadi
+// pada kiriman yang diteruskan gateway dengan pengirim bukan nomor telepon
+// (mis. "status@broadcast" / "status"), sehingga normalizePhone() menghasilkan
+// string kosong: bot tetap memanggil AI dan mengirim balasan ke tujuan kosong,
+// gagal 3x (HTTP 500) dan menyisakan riwayat dengan phone='' yang mengacaukan
+// percakapan pelanggan lain pada pemeriksaan. Jangan proses sama sekali.
+if ($phone === '') {
+    logIt("SKIP: nomor kosong setelah normalisasi (pengirim asli=" . substr((string) ($data['phone'] ?? ''), 0, 40) . ") — pesan tidak diproses");
+    http_response_code(200); exit('OK');
+}
+
 // Ambil teks dari berbagai kemungkinan field JSON
 $text = '';
 if (isset($data['message']) && is_string($data['message'])) {
