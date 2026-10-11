@@ -218,6 +218,16 @@ class Application extends BaseController {
 		} catch (\Throwable $e) {
 			$data['agen_ai'] = [];
 		}
+		// Daftar staf perusahaan (sumber nama agen): erp/staff-list.
+		try {
+			$data['staf'] = $db->table('ci_erp_users')
+				->select('user_id, first_name, last_name')
+				->whereIn('user_type', ['company', 'staff'])
+				->orderBy('first_name', 'ASC')
+				->get()->getResultArray();
+		} catch (\Throwable $e) {
+			$data['staf'] = [];
+		}
 
 		$data['subview'] = view('erp/chart/key_chart', $data);
 		return view('erp/layout/layout_main', $data); //page load

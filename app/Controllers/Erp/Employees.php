@@ -90,6 +90,20 @@ class Employees extends BaseController
 
 
 
+		// Keterangan "virtual" pada halaman daftar staf: agen AI yang memakai nama staf.
+		// Hanya baca; tidak mengubah data kepegawaian.
+		$db = \Config\Database::connect();
+		try {
+			$data['agen_virtual'] = $db->table('ci_agent_roster r')
+				->select("r.agent_id, r.name, r.short_name, r.role, r.keterangan,
+				          TRIM(CONCAT(COALESCE(u.first_name,''),' ',COALESCE(u.last_name,''))) AS nama_staf")
+				->join('ci_erp_users u', 'u.user_id = r.staff_id', 'inner')
+				->orderBy('r.sort_order', 'ASC')
+				->get()->getResultArray();
+		} catch (\Throwable $e) {
+			$data['agen_virtual'] = [];
+		}
+
 		$data['subview'] = view('erp/employees/staff_list', $data);
 		return view('erp/layout/layout_main', $data); //page load
 	}
