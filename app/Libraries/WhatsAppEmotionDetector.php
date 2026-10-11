@@ -123,7 +123,15 @@ class WhatsAppEmotionDetector
         $history = array_slice($history, -6);
         $normalized = preg_replace('/[^\p{L}\p{N}]+/u', ' ', $text);
         $normalized = trim(preg_replace('/\s+/u', ' ', $normalized));
-        if (mb_strlen($normalized, 'UTF-8') < 8) {
+        // Pesan pendek wajar diulang pelanggan (sapaan, "mau sewa", "halo") dan itu
+        // BUKAN tanda kebingungan. Hanya pertanyaan panjang yang diulang setelah
+        // dijawab yang layak diklarifikasi.
+        if (mb_strlen($normalized, 'UTF-8') < 20) {
+            return false;
+        }
+
+        // Sapaan atau niat sewa yang diulang juga bukan kebingungan.
+        if (preg_match('/^(?:halo|hallo|hai|hi|hello|permisi|assalamualaikum|selamat (?:pagi|siang|sore|malam)|mau sewa|mau rental|mau nyewa|sewa|info|min|kak)\b/u', $normalized)) {
             return false;
         }
 
