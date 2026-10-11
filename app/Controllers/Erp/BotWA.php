@@ -442,14 +442,52 @@ if ($type === 'document' && (!empty($data['file']) || !empty($data['url']))) {
     $isImageNoCaption = empty(trim($text));
 }
 
-if ((!$isLocation && !in_array($type, $allowedTypes)) || (empty($text) && !$isImageNoCaption) || $isGroup) {
+// ── Agen AI di grup WhatsApp ────────────────────────────────────────────
+// Owner memasukkan agen (mis. "Bagas") ke sebuah grup WA. Pesan di grup itu
+// dilayani agen tersebut, dan balasannya dikirim KE GRUP — bukan ke chat
+// pribadi. Grup yang tidak terdaftar di sini tetap diabaikan seperti dulu,
+// supaya grup lain (keluarga, vendor) tidak ikut dibalas bot.
+function agenGrupWa(string $chatId): array
+{
+    $peta = [
+        // id grup tanpa akhiran @g.us => identitas agen yang melayani grup itu
+        '120363426426058360' => [
+            'nama'  => 'Bagas',
+            'peran' => 'Asisten CS di grup ISKOM SARANA NUSANTARA',
+            'gaya'  => 'Perkenalkan diri sebagai Bagas, anggota tim yang membantu di grup ini.',
+        ],
+    ];
+    $bersih = preg_replace('/@.*$/', '', $chatId);
+    return $peta[$bersih] ?? [];
+}
+
+$agenGrup = $isGroup ? agenGrupWa((string) $phone) : [];
+$isGroupDilayani = false;
+
+if ((!$isLocation && !in_array($type, $allowedTypes)) || (empty($text) && !$isImageNoCaption) || ($isGroup && !$agenGrup)) {
     if ($isGroup) {
-        logIt("SKIP: Pesan grup diabaikan");
+        logIt("SKIP: Pesan grup $phone diabaikan (tidak ada agen yang ditugaskan di grup ini)");
     } else {
         $keys = implode(', ', array_keys($data));
         logIt("SKIP: Tipe '$type' tidak didukung atau teks kosong. Keys tersedia: [$keys]. Text: " . substr($text, 0, 50));
     }
     http_response_code(200); exit('OK');
+}
+
+if ($isGroup && $agenGrup) {
+    // Grup ini punya agen: teruskan ke alur normal, tetapi tandai supaya prompt
+    // memakai gaya "anggota tim di grup" dan balasan tetap dikirim ke grup.
+    // Nomor grup dipakai apa adanya ($phone), jadi riwayat & jeda disimpan
+    // per-grup — jembatan gateway sendiri yang tahu ini JID grup.
+    $isGroupDilayani = true;
+    $isGroup = false;
+    // Di grup ada banyak orang: beri tahu agen siapa yang sedang bicara, kalau
+    // tidak AI menjawab seolah-olah hanya ada satu pelanggan.
+    $pengirimGrup = trim((string) ($data['group']['sender'] ?? ''));
+    if ($pengirimGrup !== '' && strpos((string) $text, '[dari ') !== 0) {
+        $text = "[dari {$pengirimGrup}] " . (string) $text;
+    }
+    logIt("GRUP AGEN: grup $phone dilayani agen {$agenGrup['nama']} (pengirim: " . ($pengirimGrup ?: 'tidak diketahui') . ")");
 }
 
 // DB
@@ -832,9 +870,16 @@ if ($pausedRow && $pausedRow['status'] === 'paused') {
 // baru (pelanggan minta admin / minta jangan dibalas) memakai fungsi ini,
 // supaya kalau grupnya berubah cukup ubah di sini. JID boleh ditulis dengan
 // atau tanpa akhiran @g.us — jembatan gateway menambahkannya sendiri.
+//
+// PENTING: ID ini harus grup yang BOTNYA BENAR-BENAR ANGGOTANYA. ID lama
+// (120363407269753786) bukan grup bot ini — pengiriman tetap dijawab HTTP 201
+// oleh WAHA sehingga tampak sukses, tetapi pesannya tidak pernah sampai ke
+// grup mana pun. Cara memastikan daftar grup yang diikuti bot:
+//   curl -s -H "X-Api-Key: $KEY" http://127.0.0.1:3002/api/default/groups
+// Grup bot saat ini: "ISKOM SARANA NUSANTARA" -> 120363426426058360@g.us
 function grupTimWa(): string
 {
-    return '120363407269753786';
+    return '120363426426058360';
 }
 
 // ── Pelanggan minta JANGAN dibalas lagi ─────────────────────────────────
@@ -2025,6 +2070,18 @@ $system .= "\n- PANDUAN MENJAWAB: Saat pertama kali menjelaskan harga/syarat umu
 // =========================================================================
 $autoAskReview = $cfg['auto_ask_review'] ?? true;
 $reviewUrl = !empty($cfg['review_url']) ? $cfg['review_url'] : 'https://share.google/VQyiuELggZAzZ8kJD';
+
+// Di grup yang dilayani agen, permintaan ulasan tidak berlaku: yang dibaca
+// banyak orang di grup, dan sewa biasanya belum terjadi saat chat di grup.
+if ($isGroupDilayani) {
+    $autoAskReview = false;
+    $system .= "\n\nKAMU SEDANG BERADA DI GRUP WHATSAPP (bukan chat pribadi dengan satu pelanggan):";
+    $system .= "\n- Namamu {$agenGrup['nama']} ({$agenGrup['peran']}). {$agenGrup['gaya']}";
+    $system .= "\n- Balasanmu dibaca banyak orang di grup: singkat, sopan, langsung menjawab, jangan bertele-tele.";
+    $system .= "\n- Jangan pernah menuliskan data internal, harga khusus, atau data pelanggan lain di grup.";
+    $system .= "\n- Kalau butuh keputusan admin (diskon, komplain berat, bukti transfer), alihkan ke admin seperti aturan biasa.";
+    $system .= "\n- Jangan mengirim permintaan ulasan/review di grup.";
+}
 
 if ($autoAskReview) {
     $system .= "\n\nATURAN AKTIF SURUH REVIEW / MINTA ULASAN (SANGAT PENTING):";
