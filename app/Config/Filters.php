@@ -42,7 +42,7 @@ class Filters extends BaseConfig
 	public $globals = [
 		'before' => [
 			'honeypot',
-			'csrf' => ['except' => ['api/*', 'mobileapi/*', 'erp/ai/*', 'erp/crm-leads/*', 'erp/quicksend/*', 'erp/todo/*', 'erp/reminders/*', 'rental-public/submit', 'rental-public/calculate-shipping', 'erp/rental/calculate-shipping', 'rental-review/submit', 'erp/rentals/delete/*', 'erp/rentals/return-deposit/*', 'erp/update-header-color', 'iclock/*', 'erp/finger-sync/*', 'erp/budget/*', 'erp/bugs/*', 'erp/rental-reviews/*', 'webhook-wa', 'webhook-wa/process-batch', 'webhook-wa/*', 'erp/creative_ideas/quick_update_status', 'erp/bonus/*', 'erp/tasks/toggle_pin', 'flip/callback', 'erp/hutang/*', 'erp/piutang/*', 'erp/referrals/*']],
+			'csrf' => ['except' => ['api/*', 'mobileapi/*', 'erp/ai/*', 'erp/crm-leads/*', 'erp/quicksend/*', 'erp/todo/*', 'erp/reminders/*', 'rental-public/submit', 'rental-public/calculate-shipping', 'erp/rental/calculate-shipping', 'rental-review/submit', 'erp/rentals/delete/*', 'erp/rentals/return-deposit/*', 'erp/update-header-color', 'iclock/*', 'erp/finger-sync/*', 'erp/budget/*', 'erp/bugs/*', 'erp/rental-reviews/*', 'webhook-wa', 'webhook-wa/process-batch', 'webhook-wa/*', 'erp/creative_ideas/quick_update_status', 'erp/bonus/*', 'erp/tasks/toggle_pin', 'flip/callback', 'erp/hutang/*', 'erp/piutang/*', 'erp/referrals/*', 'erp/agent-approval/*']],
 			'languagefilter',
 		],
 		'after'  => [

@@ -393,6 +393,10 @@ $routes->get('erp/rentalcron/issue_monthly_billings', 'RentalCron::issue_monthly
 $routes->get('erp/rentalcron/send_review_requests', 'RentalCron::send_review_requests', ['namespace' => 'App\Controllers\Erp']);
 $routes->get('erp/rentalcron/test_remind_by_id/(:num)', 'RentalCron::test_remind_by_id/$1', ['namespace' => 'App\Controllers\Erp']);
 $routes->get('erp/desk', 'Dashboard::index', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+// Tab "Persetujuan Agen AI" pada Pusat Persetujuan: membaca & memutuskan antrean
+// ACC agen ISKOM AI-OS (VPS) dari dashboard ERP.
+$routes->match(['get', 'post'], 'erp/agent-approval/pending', 'AgentApproval::pending', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->post('erp/agent-approval/decide', 'AgentApproval::decide', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
 $routes->get('erp/set-language/(:any)', 'Dashboard::language/$1', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
 $routes->get('erp/forgot-password/', 'Auth::forgot_password', ['namespace' => 'App\Controllers\Erp']);
 $routes->get('erp/verified-password/', 'Auth::verified_password', ['namespace' => 'App\Controllers\Erp']);
