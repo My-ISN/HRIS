@@ -208,6 +208,17 @@ class Application extends BaseController {
 		$data['path_url'] = 'chart';
 		$data['breadcrumbs'] = lang('Dashboard.xin_org_chart_title');
 
+		// Daftar Agen AI (ISKOM AI-OS) yang bisa diubah Owner dari halaman ini.
+		// Sumbernya tabel ci_agent_roster — tabel yang sama dibaca dashboard AI di VPS.
+		// Dibungkus try/catch supaya halaman bagan tetap tampil walau tabelnya belum ada
+		// (mis. sebelum migrasi dijalankan) atau versi CI4 tidak punya tableExists().
+		$db = \Config\Database::connect();
+		try {
+			$data['agen_ai'] = $db->table('ci_agent_roster')->orderBy('sort_order', 'ASC')->get()->getResultArray();
+		} catch (\Throwable $e) {
+			$data['agen_ai'] = [];
+		}
+
 		$data['subview'] = view('erp/chart/key_chart', $data);
 		return view('erp/layout/layout_main', $data); //page load
 	}

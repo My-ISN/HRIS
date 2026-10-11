@@ -830,6 +830,8 @@ $routes->post('erp/bot-wa/savetrial', 'BotWA::savetrial', ['namespace' => 'App\C
 
 // organization chart
 $routes->get('erp/chart/', 'Application::org_chart', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+// struktur agen AI (dipelihara dari halaman bagan organisasi)
+$routes->post('erp/agent-roster/save', 'AgentRoster::save', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
 // subscription
 $routes->get('erp/my-subscription/', 'Subscription::index', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
 $routes->get('erp/subscription-expired/', 'Subscription::subscription_expired', ['namespace' => 'App\Controllers\Erp']);
