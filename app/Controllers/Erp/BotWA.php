@@ -733,11 +733,11 @@ if (!$isFromMe && !$isGroup) {
             if (!empty($cfg['bot_active']) && sendWA($phone, $apology, $cfg['wablas_token'] ?? '', rtrim($cfg['wablas_url'] ?? 'https://sby.wablas.com', '/'), null, null, true) === 200) {
                 saveHistory($pdo, $phone, 'assistant', $apology);
             }
-            sendWA('120363407269753786', "Pelanggan memerlukan perhatian admin.\nNomor: https://wa.me/{$phone}\nEmosi: {$emotionAnalysis['emotion']}\nPesan: " . mb_substr($text, 0, 250), $cfg['wablas_token'] ?? '', rtrim($cfg['wablas_url'] ?? 'https://sby.wablas.com', '/'));
+            sendWA(grupTimWa(), "Pelanggan memerlukan perhatian admin.\nNomor: https://wa.me/{$phone}\nEmosi: {$emotionAnalysis['emotion']}\nPesan: " . mb_substr($text, 0, 250), $cfg['wablas_token'] ?? '', rtrim($cfg['wablas_url'] ?? 'https://sby.wablas.com', '/'));
         } elseif ($emotionAnalysis['action'] === 'handoff') {
             $token = $cfg['wablas_token'] ?? '';
             $url = rtrim($cfg['wablas_url'] ?? 'https://sby.wablas.com', '/');
-            sendWA('120363407269753786', "Permintaan admin baru.\nNomor: https://wa.me/{$phone}\nPesan: " . mb_substr($text, 0, 250), $token, $url);
+            sendWA(grupTimWa(), "Permintaan admin baru.\nNomor: https://wa.me/{$phone}\nPesan: " . mb_substr($text, 0, 250), $token, $url);
             $handoffReply = "Baik, saya hentikan respons otomatis. Permintaan berbicara dengan admin sudah saya tandai untuk ditindaklanjuti.";
             if (!empty($cfg['bot_active']) && sendWA($phone, $handoffReply, $token, $url, null, null, true) === 200) {
                 saveHistory($pdo, $phone, 'assistant', $handoffReply);
@@ -827,6 +827,16 @@ if ($pausedRow && $pausedRow['status'] === 'paused') {
     }
 }
 
+// ── Grup tim ISKOM untuk notifikasi komplain ─────────────────────────────
+// Satu tempat saja: blok lama (notifikasi "ada chat perlu dibalas") dan blok
+// baru (pelanggan minta admin / minta jangan dibalas) memakai fungsi ini,
+// supaya kalau grupnya berubah cukup ubah di sini. JID boleh ditulis dengan
+// atau tanpa akhiran @g.us — jembatan gateway menambahkannya sendiri.
+function grupTimWa(): string
+{
+    return '120363407269753786';
+}
+
 // ── Pelanggan minta JANGAN dibalas lagi ─────────────────────────────────
 // Kejadian nyata (11 Okt 19:56 WIB, nomor ...14416): pelanggan menulis
 // "jgn bales lagi" tetapi bot tetap membalas "Siap kak 🙏" dan "Oke kak,
@@ -843,6 +853,13 @@ if ($mintaDiam && !$isAdmin) {
     $pdo->prepare("INSERT INTO bot_paused_phones (phone, paused_by, status, created_at, updated_at) VALUES (?, 'customer_silence', 'paused', ?, ?) ON DUPLICATE KEY UPDATE paused_by='customer_silence', status='paused', created_at=VALUES(created_at), updated_at=VALUES(updated_at)")
         ->execute([$phone, $nowDiam, $nowDiam]);
     logIt("CUSTOMER MINTA DIAM: $phone — bot dimatikan 6 jam, TANPA balasan (tanpa 'Siap kak')");
+    // Grup tim ikut diberi tahu supaya ada manusia yang mengambil alih.
+    sendWA(
+        grupTimWa(),
+        "🔇 *Pelanggan minta jangan dibalas lagi*\nNomor: wa.me/{$phone}\nPesan: \"" . mb_substr($teksMasuk, 0, 160) . "\"\n\nBot saya matikan 6 jam untuk nomor ini. Mohon diambil alih manual; setelah selesai ketik *play bot* di chat itu.",
+        $token,
+        $url
+    );
     foreach ($ADMIN_PHONES as $adminPhoneDiam) {
         sendWA(
             $adminPhoneDiam,
@@ -1743,7 +1760,7 @@ if ($isRetrievalQuery && !$isLocation) {
         $displayPhone = '0' . substr($phone, 2);
     }
     $groupMsg = "Hi ada chat di wa bisnis yang perlu di balas dari nomor " . $displayPhone;
-    $groupId = '120363407269753786';
+    $groupId = grupTimWa();
     sendWA($groupId, $groupMsg, $token, $url);
     
     sendWA($phone, $replyMsg, $token, $url);
@@ -2178,7 +2195,10 @@ if ($reply && preg_match('/(sambungkan|alihkan|teruskan)\s+ke\s+admin|mohon tung
         foreach ($ADMIN_PHONES as $adminPhoneHandoff) {
             sendWA($adminPhoneHandoff, $notifHandoff, $token, $url);
         }
-        logIt("ALIH KE ADMIN: notifikasi + riwayat dikirim ke admin untuk $phone");
+        // Grup tim juga menerima pesan yang sama, supaya penanganan tidak
+        // bergantung pada satu orang yang kebetulan membuka WA.
+        sendWA(grupTimWa(), $notifHandoff, $token, $url);
+        logIt("ALIH KE ADMIN: notifikasi + riwayat dikirim ke admin ($phone) dan ke grup tim");
     } else {
         logIt("ALIH KE ADMIN: sudah dikabari kurang dari 30 menit lalu, tidak diulang ($phone)");
     }
@@ -2325,7 +2345,7 @@ function sendWA($phone, $msg, $token, $url, $buttons = null, $link = null, $allo
     // Semua balasan bot lewat sini — jadi cukup satu tambalan di pintu ini.
     $url = waGatewayBaseUrl($url);
     $GLOBALS['_bot_wa_suppressed_send'] = null;
-    $groupId = '120363407269753786';
+    $groupId = grupTimWa();
     $customerPhone = $GLOBALS['_bot_wa_customer_phone'] ?? '';
     $statePdo = $GLOBALS['_bot_wa_pdo'] ?? null;
     if (!$allowBlockedConversation && $phone === $customerPhone && $phone !== '' && $statePdo instanceof PDO) {
