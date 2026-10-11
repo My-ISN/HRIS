@@ -43,3 +43,12 @@ Thumbs.db
 *.sql
 *.zip
 bash.exe.stackdump
+
+# --- Runtime state & kredensial (jangan pernah di-commit) ---
+public/bot/bot_config.json
+writable/*
+!writable/index.html
+!writable/.htaccess
+*.log
+.env.*
+!.env.example

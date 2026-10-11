@@ -1,0 +1,29 @@
+{
+    "bot_active": false,
+    "provider": "deepseek",
+    "providers": {
+        "groq": {
+            "api_key": "",
+            "model": "llama-3.1-8b-instant",
+            "endpoint": "https://api.groq.com/openai/v1/chat/completions"
+        },
+        "openai": {
+            "api_key": "",
+            "model": "gpt-4o-mini",
+            "endpoint": "https://api.openai.com/v1/chat/completions"
+        },
+        "gemini": {
+            "api_key": "",
+            "model": "gemini-1.5-flash",
+            "endpoint": "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions"
+        },
+        "deepseek": {
+            "api_key": "",
+            "model": "deepseek-chat",
+            "endpoint": "https://api.deepseek.com/v1/chat/completions"
+        }
+    },
+    "wablas_token": "",
+    "wablas_url": "https://sby.wablas.com",
+    "updated_at": ""
+}
