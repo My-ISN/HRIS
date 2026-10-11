@@ -473,7 +473,7 @@ class Auth extends BaseController
 			$iuser = $UsersModel->where('email', $email, 'is_active', 1)->first();
 			$username = $iuser['username'];
 			$options = array('cost' => 12);
-			$password = 'Hu2k4JHik42ol4hH32';
+			$password = bin2hex(random_bytes(6)); // password acak per permintaan (sebelumnya nilai tetap)
 			$password_hash = password_hash($password, PASSWORD_BCRYPT, $options);
 
 			$xin_system = $SystemModel->where('setting_id', 1)->first();
