@@ -373,12 +373,18 @@ if ($isLocation) {
     if ($locData) {
         $text = locationToText($locData);
         logIt("LOCATION parsed: lat={$locData['lat']} lng={$locData['lng']}");
+        // Simpan data koordinat mentah ke pending agar bisa dipakai di handler lokasi
+        $GLOBALS['_locRaw'] = $locData;
     } else {
-        logIt("LOCATION: gagal parse koordinat");
-        http_response_code(200); exit('OK');
+        // JANGAN keluar diam-diam. Dulu di sini bot langsung exit tanpa balasan,
+        // jadi pelanggan yang share lokasi tidak dapat jawaban apa pun kalau
+        // bentuk payload-nya tidak terbaca. Sekarang dicatat (untuk perbaikan)
+        // dan alur normal tetap jalan supaya AI meminta alamat lengkap.
+        $keys = implode(', ', array_keys($data));
+        logIt("LOCATION: gagal parse koordinat. Keys tersedia: [$keys]");
+        logIt("LOCATION: isi payload = " . substr(json_encode($data), 0, 500));
+        $text = '[LOKASI_TIDAK_TERBACA]';
     }
-    // Simpan data koordinat mentah ke pending agar bisa dipakai di handler lokasi
-    $GLOBALS['_locRaw'] = $locData;
 }
 
 // -- Deteksi alamat TEKS (bukan share-location) -- akan di-geocode di bawah --
@@ -2852,8 +2858,24 @@ function resolveShortenedUrl($url) {
 }
 
 function parseLocation($data) {
+    // 0. Toleransi bentuk payload: sebagian webhook mengirim koordinat di root,
+    //    bukan di dalam objek "location".
+    $latRoot = $data['latitude']  ?? $data['lat']  ?? null;
+    $lngRoot = $data['longitude'] ?? $data['lng']  ?? null;
+    if ($latRoot === null && isset($data['location']) && is_array($data['location'])) {
+        $latRoot = $data['location']['latitude'] ?? $data['location']['lat'] ?? null;
+        $lngRoot = $data['location']['longitude'] ?? $data['location']['lng'] ?? null;
+    }
+    if ($latRoot !== null && $lngRoot !== null && is_numeric($latRoot) && is_numeric($lngRoot)) {
+        return array(
+            'lat'  => (float) $latRoot,
+            'lng'  => (float) $lngRoot,
+            'name' => (string) ($data['name'] ?? $data['address'] ?? ''),
+        );
+    }
+
     // 1. If it's a native location message type from Wablas
-    if (!empty($data['location'])) {
+    if (!empty($data['location']) && is_array($data['location'])) {
         $loc  = $data['location'];
         $lat  = $loc['latitude']  ?? $loc['lat']     ?? null;
         $lng  = $loc['longitude'] ?? $loc['lng']     ?? null;
@@ -2958,9 +2980,80 @@ function hitungJarak($lat1, $lng1, $lat2, $lng2) {
 }
 
 function geocodeAddress($address) {
+    // Nominatim sangat ketat untuk alamat Indonesia: nomor rumah, kode pos, dan
+    // kata "Kota/Kabupaten" sering membuat hasilnya KOSONG, padahal alamat yang
+    // lebih sederhana bisa ditemukan (terbukti: "Jalan Raden Saleh, Karang Tengah,
+    // Ciledug, Tangerang" ketemu, sedangkan versi lengkap dengan "No. 999" dan
+    // "Kota Tangerang, Banten 15157" tidak). Karena itu dicoba bertingkat, dan
+    // jumlah percobaan dibatasi supaya webhook tidak menggantung.
+    $kandidat = geocodeCandidates($address);
+    if (empty($kandidat)) {
+        logIt("GEOCODE: tidak ada kandidat dari '$address'");
+        return null;
+    }
+
+    $percobaan = 0;
+    foreach ($kandidat as $q) {
+        if ($percobaan >= 3) break;                 // batas percobaan Nominatim
+        $percobaan++;
+        $hasil = geocodeNominatim($q);
+        if ($hasil) {
+            logIt("GEOCODE OK [" . $hasil['sumber'] . "] '$q' -> lat={$hasil['lat']} lng={$hasil['lng']}");
+            return $hasil;
+        }
+    }
+
+    // Nominatim habis -> coba Photon (lebih permisif untuk alamat Indonesia)
+    $q = end($kandidat);
+    $hasil = geocodePhoton($q);
+    if ($hasil) {
+        logIt("GEOCODE OK [" . $hasil['sumber'] . "] '$q' -> lat={$hasil['lat']} lng={$hasil['lng']}");
+        return $hasil;
+    }
+
+    logIt("GEOCODE: tidak ditemukan setelah " . count($kandidat) . " kandidat - '$address'");
+    return null;
+}
+
+/**
+ * Menyusun variasi query dari alamat yang diketik pelanggan, dari yang paling
+ * lengkap ke yang paling sederhana.
+ */
+function geocodeCandidates($address) {
+    $t = mb_strtolower(trim((string)$address), 'UTF-8');
+    // buang kalimat pengantar/obrolan pelanggan
+    $t = preg_replace('/\b(?:ini\s+)?(?:lokasi|alamat|posisi|share|kirim|ini)\s*(?:saya\s*)?(?:di\s*)?(?:sini|disini)?\b/u', ' ', $t);
+    $t = preg_replace('/^\s*\d+\s*[,.\-]\s*/u', ' ', $t);      // nomor urut di depan ("1, ")
+    $t = preg_replace('/[^\p{L}\p{N}\s,.\-\/]/u', ' ', $t);
+    $t = trim(preg_replace('/\s+/u', ' ', $t), " ,.;-");
+
+    $keluar = [];
+    $tambah = function ($q) use (&$keluar) {
+        $q = trim(preg_replace('/\s+/u', ' ', (string)$q), " ,.;-");
+        $q = trim(preg_replace('/\s*,\s*/u', ', ', $q));
+        if (mb_strlen($q) >= 8 && !in_array($q, $keluar, true)) {
+            $keluar[] = $q;
+        }
+    };
+
+    $tambah($t);                                                    // 1. apa adanya (sudah dibersihkan)
+    $tanpaNo = preg_replace('/\bno(?:mor)?\.?\s*\d+[a-z]?\b/u', ' ', $t);
+    $tambah($tanpaNo);                                              // 2. tanpa nomor rumah
+    $sederhana = preg_replace('/\b\d{5}\b/u', ' ', $tanpaNo);       //    tanpa kode pos
+    $sederhana = preg_replace('/\b(?:kota|kabupaten|kab|provinsi|prov|kecamatan|kec|kelurahan|kel)\b\.?/u', ' ', $sederhana);
+    $tambah($sederhana);                                            // 3. tanpa kode pos & kata administratif
+
+    $bagian = array_values(array_filter(array_map('trim', explode(',', $sederhana))));
+    if (count($bagian) > 3) $tambah(implode(', ', array_slice($bagian, -3)));  // 4. 3 komponen terakhir
+    if (count($bagian) > 2) $tambah(implode(', ', array_slice($bagian, -2)));  // 5. 2 komponen terakhir
+
+    return $keluar;
+}
+
+function geocodeNominatim($q) {
     $url = 'https://nominatim.openstreetmap.org/search?'
          . http_build_query([
-             'q'              => $address,
+             'q'              => $q,
              'format'         => 'json',
              'limit'          => 1,
              'countrycodes'   => 'id',
@@ -2970,7 +3063,7 @@ function geocodeAddress($address) {
     $ch = curl_init($url);
     curl_setopt_array($ch, [
         CURLOPT_RETURNTRANSFER => true,
-        CURLOPT_TIMEOUT        => 8,
+        CURLOPT_TIMEOUT        => 6,
         CURLOPT_HTTPHEADER     => ['User-Agent: IstanaKomputerBot/1.0 (istanakomputer.com)'],
     ]);
     $raw = curl_exec($ch);
@@ -2978,20 +3071,60 @@ function geocodeAddress($address) {
     curl_close($ch);
 
     if ($err || empty($raw)) {
-        logIt("GEOCODE error: $err");
+        logIt("GEOCODE nominatim error: $err");
         return null;
     }
 
     $data = json_decode($raw, true);
     if (empty($data) || !isset($data[0]['lat'], $data[0]['lon'])) {
-        logIt("GEOCODE: alamat tidak ditemukan - '$address'");
         return null;
     }
 
     return [
         'lat'          => (float) $data[0]['lat'],
         'lng'          => (float) $data[0]['lon'],
-        'display_name' => $data[0]['display_name'] ?? $address,
+        'display_name' => $data[0]['display_name'] ?? $q,
+        'sumber'       => 'nominatim',
+        'query'        => $q,
+    ];
+}
+
+function geocodePhoton($q) {
+    $url = 'https://photon.komoot.io/api?' . http_build_query(['q' => $q, 'limit' => 1]);
+
+    $ch = curl_init($url);
+    curl_setopt_array($ch, [
+        CURLOPT_RETURNTRANSFER => true,
+        CURLOPT_TIMEOUT        => 6,
+        CURLOPT_HTTPHEADER     => ['User-Agent: IstanaKomputerBot/1.0 (istanakomputer.com)'],
+    ]);
+    $raw = curl_exec($ch);
+    $err = curl_error($ch);
+    curl_close($ch);
+
+    if ($err || empty($raw)) {
+        logIt("GEOCODE photon error: $err");
+        return null;
+    }
+
+    $data = json_decode($raw, true);
+    $f = $data['features'][0] ?? null;
+    if (!$f || empty($f['geometry']['coordinates'])) {
+        return null;
+    }
+
+    $c = $f['geometry']['coordinates'];   // [lon, lat]
+    $p = $f['properties'] ?? [];
+    $nama = $p['name'] ?? ($p['street'] ?? $q);
+    if (!empty($p['housenumber'])) $nama .= ' No. ' . $p['housenumber'];
+    if (!empty($p['city'])) $nama .= ', ' . $p['city'];
+
+    return [
+        'lat'          => (float) $c[1],
+        'lng'          => (float) $c[0],
+        'display_name' => $nama,
+        'sumber'       => 'photon',
+        'query'        => $q,
     ];
 }
 
