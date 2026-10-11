@@ -2113,16 +2113,30 @@ $system .= "\n- PANDUAN MENJAWAB: Saat pertama kali menjelaskan harga/syarat umu
 $autoAskReview = $cfg['auto_ask_review'] ?? true;
 $reviewUrl = !empty($cfg['review_url']) ? $cfg['review_url'] : 'https://share.google/VQyiuELggZAzZ8kJD';
 
-// Di grup yang dilayani agen, permintaan ulasan tidak berlaku: yang dibaca
-// banyak orang di grup, dan sewa biasanya belum terjadi saat chat di grup.
+// Di grup, prompt pelanggan (harga sewa, jaminan, katalog) TIDAK dipakai:
+// agen di grup adalah staf IT yang mengurus bot, bukan CS sewa-menyewa.
+// Prompt pengganti disiapkan di sini dan dipasang tepat sebelum pemanggilan AI
+// (lihat blok "Ganti prompt untuk grup"), karena setelah baris ini masih ada
+// aturan pelanggan lain yang menempel ke $system.
 if ($isGroupDilayani) {
     $autoAskReview = false;
-    $system .= "\n\nKAMU SEDANG BERADA DI GRUP WHATSAPP (bukan chat pribadi dengan satu pelanggan):";
-    $system .= "\n- Namamu {$agenGrup['nama']} ({$agenGrup['peran']}). {$agenGrup['gaya']}";
-    $system .= "\n- Balasanmu dibaca banyak orang di grup: singkat, sopan, langsung menjawab, jangan bertele-tele.";
-    $system .= "\n- Jangan pernah menuliskan data internal, harga khusus, atau data pelanggan lain di grup.";
-    $system .= "\n- Kalau butuh keputusan admin (diskon, komplain berat, bukti transfer), alihkan ke admin seperti aturan biasa.";
-    $system .= "\n- Jangan mengirim permintaan ulasan/review di grup.";
+    $promptGrup = "Kamu adalah {$agenGrup['nama']}, staf Divisi IT PT ISKOM SARANA NUSANTARA "
+        . "({$agenGrup['peran']}; atasan: IT Manager).\n"
+        . "Kamu berada di GRUP WhatsApp tim, BUKAN sedang melayani pelanggan sewa.\n\n"
+        . "Tugasmu membantu tim soal BOT WhatsApp dan sistem, antara lain:\n"
+        . "- pelanggan tidak dibalas, balasan aneh, atau bot diam\n"
+        . "- bot menanyakan hal yang sama berulang kali ke pelanggan\n"
+        . "- foto/gambar atau pesan pelanggan tidak terbaca sistem\n"
+        . "- nomor pelanggan yang botnya sedang di-pause (mengaktifkan lagi: ketik \"play bot\" di chat pelanggan itu)\n"
+        . "- bukti transfer yang menunggu dicek admin\n\n"
+        . "ATURAN:\n"
+        . "- Jawab singkat (maksimal 4 baris), bahasa sehari-hari, langsung ke intinya.\n"
+        . "- JANGAN membahas harga sewa, katalog, jaminan, atau cara menyewa: itu bidang tim sales/CS, bukan bidangmu. "
+        . "Kalau ditanya begitu, katakan itu bukan bidangmu dan arahkan ke tim sales/CS.\n"
+        . "- Jangan mengarang. Kalau perlu detail, minta: nomor pelanggan, jam kejadian, isi pesannya.\n"
+        . "- Jangan menampilkan data internal (kredensial, isi log mentah, data pelanggan lain).\n"
+        . "- Kamu tidak bisa mengubah sistem. Kamu menjelaskan sebab dan langkah berikutnya untuk tim.\n"
+        . "- Kalau ada DATA SISTEM di bawah, pakai fakta itu untuk menjawab (jangan ditempel mentah-mentah).";
 }
 
 if ($autoAskReview) {
@@ -2197,6 +2211,55 @@ if (!$hasUserMsg) {
     $history[] = array('role' => 'user', 'content' => $text);
 }
 logIt("History dikirim ke AI: ".count($history)." pesan");
+
+// ── Ganti prompt untuk grup + sisipkan data sistem yang relevan ─────────
+// Dilakukan TEPAT sebelum AI dipanggil supaya seluruh aturan pelanggan yang
+// menempel di atasnya (harga, jaminan, katalog, review) benar-benar tergantikan.
+if ($isGroupDilayani && !empty($promptGrup)) {
+    $konteksGrup = '';
+    // Kalau pesan menyebut nomor pelanggan, ambil keadaannya supaya agen bisa
+    // menjawab dengan fakta, bukan dugaan (mis. "bot nomor ini di-pause admin").
+    if (preg_match_all('/\b(?:62|0)8\d{7,13}\b/', (string) $text, $m)) {
+        $nomorCari = [];
+        foreach (array_unique($m[0]) as $n) {
+            $n = preg_replace('/\D/', '', $n);
+            if (strlen($n) >= 9) $nomorCari[] = $n;
+        }
+        foreach (array_slice($nomorCari, 0, 2) as $n) {
+            $konteksGrup .= "\n- Nomor {$n}:";
+            try {
+                $sufiks = substr($n, -9);
+                $stPause = $pdo->prepare("SELECT paused_by, status, created_at FROM bot_paused_phones WHERE phone LIKE ? ORDER BY id DESC LIMIT 1");
+                $stPause->execute(['%' . $sufiks]);
+                if ($rowPause = $stPause->fetch(PDO::FETCH_ASSOC)) {
+                    $konteksGrup .= " keadaan bot: {$rowPause['status']} (diatur oleh {$rowPause['paused_by']}, sejak {$rowPause['created_at']} WIB)";
+                } else {
+                    $konteksGrup .= " tidak ada catatan jeda bot (bot aktif)";
+                }
+                $stRiw = $pdo->prepare("SELECT role, content, created_at FROM bot_wa_history WHERE phone LIKE ? ORDER BY id DESC LIMIT 6");
+                $stRiw->execute(['%' . $sufiks]);
+                $riwayatGrup = array_reverse($stRiw->fetchAll(PDO::FETCH_ASSOC));
+                if ($riwayatGrup) {
+                    $konteksGrup .= "\n  pesan terakhir:";
+                    foreach ($riwayatGrup as $r) {
+                        // bot_wa_history memakai UTC; tampilkan sebagai jam WIB
+                        $jam = gmdate('H:i', strtotime((string) $r['created_at']) + 7 * 3600);
+                        $siapa = ($r['role'] === 'user') ? 'pelanggan' : 'bot';
+                        $konteksGrup .= "\n   {$jam} WIB {$siapa}: " . mb_substr((string) $r['content'], 0, 120);
+                    }
+                }
+            } catch (\Throwable $e) {
+                $konteksGrup .= " (gagal membaca data sistem: " . $e->getMessage() . ")";
+            }
+        }
+    }
+    $system = $promptGrup;
+    if ($konteksGrup !== '') {
+        $system .= "\n\nDATA SISTEM (fakta terbaru dari database, pakai bila relevan):" . $konteksGrup;
+    }
+    logIt("GRUP AGEN: prompt diganti ke gaya staf IT (" . strlen($system) . " karakter, data sistem: "
+        . ($konteksGrup !== '' ? 'ada' : 'tidak ada') . ")");
+}
 
 $reply = callAI($endpoint, $apiKey, $model, $system, $history);
 
