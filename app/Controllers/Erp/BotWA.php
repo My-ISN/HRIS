@@ -2433,7 +2433,10 @@ function buildGreeting($c, $name) {
 }
 
 function buildDeliveryContext(): string {
-    $tz    = new DateTimeZone('Asia/Jakarta');
+    // Wajib pakai backslash: file ini di namespace App\Controllers\Erp, jadi
+    // "new DateTimeZone(...)" dicari sebagai App\Controllers\Erp\DateTimeZone
+    // dan berujung fatal error 500. DateTimeZone tidak ada di daftar use.
+    $tz    = new \DateTimeZone('Asia/Jakarta');
     $now   = new DateTime('now', $tz);
     $hari  = ['Minggu','Senin','Selasa','Rabu','Kamis','Jumat','Sabtu'];
     $cut   = (clone $now)->setTime(16, 30);
