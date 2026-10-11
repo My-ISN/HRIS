@@ -239,6 +239,14 @@ if (!empty($usession['sup_user_id'])) {
             </a>
           </li>
 
+          <!-- Tab 7: Persetujuan Agen AI (ISKOM AI-OS di VPS) -->
+          <li class="nav-item" role="presentation">
+            <a class="nav-link" id="tab-agent-link" data-toggle="pill" href="#tab-agent" role="tab" aria-controls="tab-agent" aria-selected="false" style="border-radius:10px; font-size:13px; font-weight:600; padding:8px 16px; display:flex; align-items:center; gap:8px;">
+              <i class="feather icon-cpu"></i> Persetujuan Agen AI
+              <span class="badge badge-pill badge-light text-muted" id="badge_count_agent">…</span>
+            </a>
+          </li>
+
         </ul>
       </div>
 
@@ -646,6 +654,42 @@ if (!empty($usession['sup_user_id'])) {
                     </td>
                   </tr>
                   <?php endforeach; ?>
+                </tbody>
+              </table>
+            </div>
+
+          </div>
+
+          <!-- ═══════════════════════════════════════════════ -->
+          <!-- TAB 7: PERSETUJUAN AGEN AI (ISKOM AI-OS / VPS)  -->
+          <!-- ═══════════════════════════════════════════════ -->
+          <div class="tab-pane fade" id="tab-agent" role="tabpanel" aria-labelledby="tab-agent-link">
+
+            <input type="hidden" id="agent_csrf" name="<?= csrf_token() ?>" value="<?= csrf_hash() ?>">
+
+            <div class="px-4 pt-3 pb-2 d-flex align-items-center justify-content-between flex-wrap" style="gap:8px;">
+              <div>
+                <div style="font-weight:700; font-size:13px; color:#1e293b;">Antrean ACC pekerjaan Agen AI</div>
+                <small class="text-muted" style="font-size:11px;">
+                  Agen menyusun, Owner yang memutuskan. Setelah ACC, pekerjaan diteruskan ke Divisi IT untuk merge.
+                </small>
+              </div>
+              <button type="button" class="btn btn-sm btn-outline-primary" id="agent_refresh" style="border-radius:8px; font-size:11px; font-weight:700;">
+                <i class="feather icon-refresh-cw mr-1"></i> Muat ulang
+              </button>
+            </div>
+
+            <div class="table-responsive" style="max-height:360px; overflow-y:auto;">
+              <table class="table table-hover mb-0" style="font-size:12px;">
+                <thead style="background:#f8fafc;">
+                  <tr>
+                    <th style="font-size:11px; font-weight:700; color:#64748b; border-top:none;">AGEN</th>
+                    <th style="font-size:11px; font-weight:700; color:#64748b; border-top:none;">PEKERJAAN YANG MENUNGGU ACC</th>
+                    <th style="font-size:11px; font-weight:700; color:#64748b; border-top:none; text-align:right;">KEPUTUSAN</th>
+                  </tr>
+                </thead>
+                <tbody id="agent_table_body">
+                  <tr><td colspan="3" class="text-center text-muted py-4">Memuat antrean…</td></tr>
                 </tbody>
               </table>
             </div>
@@ -1172,6 +1216,148 @@ $btn.prop('disabled', true).html('<i class="feather icon-loader fa-spin"></i>');
   });
 
 })();
+  // ══════════════════════════════════════════════════════════════
+  // TAB 7: PERSETUJUAN AGEN AI  (ISKOM AI-OS di VPS, lewat gateway HRIS)
+  // ══════════════════════════════════════════════════════════════
+  var AGENT_PENDING_URL = '<?= site_url("erp/agent-approval/pending") ?>';
+  var AGENT_DECIDE_URL  = '<?= site_url("erp/agent-approval/decide") ?>';
+  var AGENT_CSRF_NAME   = '<?= csrf_token() ?>';
+
+  function agentCsrf() {
+    return $('#agent_csrf').val() || $('input[name="' + AGENT_CSRF_NAME + '"]').val() || '';
+  }
+
+  function agentEscape(teks) {
+    return String(teks == null ? '' : teks)
+      .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+  }
+
+  function agentLoad() {
+    var $body = $('#agent_table_body');
+    $body.html('<tr><td colspan="3" class="text-center text-muted py-4">Memuat antrean…</td></tr>');
+
+    var data = {};
+    data[AGENT_CSRF_NAME] = agentCsrf();
+
+    $.ajax({
+      url: AGENT_PENDING_URL,
+      type: 'POST',
+      dataType: 'json',
+      data: data,
+      headers: { 'X-CSRF-TOKEN': agentCsrf() }
+    }).done(function (res) {
+      if (res && res.csrf_hash) { $('#agent_csrf').val(res.csrf_hash); }
+      agentRender(res);
+    }).fail(function () {
+      $('#agent_table_body').html('<tr><td colspan="3" class="text-center text-danger py-4">Gagal menghubungi ISKOM AI-OS di VPS. Cek koneksi gateway.</td></tr>');
+      $('#badge_count_agent').text('!').removeClass('badge-primary').addClass('badge-danger');
+    });
+  }
+
+  function agentRender(res) {
+    var list = (res && res.pending) || [];
+    var $badge = $('#badge_count_agent');
+
+    // sesuaikan total di header: buang hitungan lama tab ini, pasang yang baru
+    var $total = $('#hub_total_count');
+    var lama = parseInt($badge.text());
+    if (!isNaN(lama)) {
+      $total.text(Math.max(0, (parseInt($total.text()) || 0) - lama + list.length));
+    }
+    $badge.text(list.length);
+    if (list.length > 0) {
+      $badge.removeClass('badge-light text-muted badge-danger').addClass('badge-primary');
+    } else {
+      $badge.removeClass('badge-primary badge-danger').addClass('badge-light text-muted');
+    }
+
+    if (res && res.status === 'ERROR') {
+      $('#agent_table_body').html('<tr><td colspan="3" class="text-center text-danger py-4">' + agentEscape(res.error || 'Gagal memuat antrean.') + '</td></tr>');
+      return;
+    }
+    if (!list.length) {
+      $('#agent_table_body').html('<tr><td colspan="3" class="text-center text-muted py-4">Tidak ada pekerjaan agen yang menunggu ACC saat ini.</td></tr>');
+      return;
+    }
+
+    var html = '';
+    list.forEach(function (t) {
+      var ringkas = t.summary ? String(t.summary) : (t.task || '');
+      if (ringkas.length > 320) { ringkas = ringkas.substring(0, 320) + '…'; }
+      html += '<tr>' +
+        '<td style="width:200px; vertical-align:top;">' +
+          '<div style="font-weight:700; font-size:13px; color:#1e293b;">' + agentEscape(t.agent_name || '-') + '</div>' +
+          '<div class="text-muted" style="font-size:11px;">' + agentEscape(t.agent_id || '') + ' · ' + agentEscape(t.category || '') + '</div>' +
+        '</td>' +
+        '<td style="vertical-align:top;">' +
+          '<div style="font-size:13px; color:#334155; white-space:pre-wrap;">' + agentEscape(ringkas) + '</div>' +
+          '<div class="text-muted" style="font-size:11px; margin-top:5px;">' +
+            '<i class="feather icon-hash"></i> ' + agentEscape(t.approval_id || '') +
+            ' · ' + agentEscape(t.created_at || '') +
+          '</div>' +
+        '</td>' +
+        '<td style="width:190px; text-align:right; white-space:nowrap; vertical-align:middle;">' +
+          '<div class="btn-group btn-group-sm">' +
+            '<button type="button" class="btn btn-success btn-acc-agent" data-id="' + agentEscape(t.approval_id) + '" style="border-radius:6px 0 0 6px; font-size:11px; font-weight:700; padding:5px 12px;">' +
+              '<i class="feather icon-check mr-1"></i> ACC</button>' +
+            '<button type="button" class="btn btn-danger btn-tolak-agent" data-id="' + agentEscape(t.approval_id) + '" style="border-radius:0 6px 6px 0; font-size:11px; font-weight:700; padding:5px 12px;">' +
+              '<i class="feather icon-x mr-1"></i> Tolak</button>' +
+          '</div>' +
+        '</td>' +
+      '</tr>';
+    });
+    $('#agent_table_body').html(html);
+  }
+
+  function agentDecide(id, action, $btn) {
+    $btn.prop('disabled', true);
+    var data = { approval_id: id, action: action };
+    data[AGENT_CSRF_NAME] = agentCsrf();
+
+    $.ajax({
+      url: AGENT_DECIDE_URL,
+      type: 'POST',
+      dataType: 'json',
+      data: data,
+      headers: { 'X-CSRF-TOKEN': agentCsrf() }
+    }).done(function (res) {
+      if (res && res.csrf_hash) { $('#agent_csrf').val(res.csrf_hash); }
+      if (res && res.status === 'SUCCESS') {
+        if (action === 'APPROVED') {
+          toastr.success('Tiket ' + id + ' di-ACC. Diteruskan ke Divisi IT untuk merge atas ACC Anda.');
+        } else {
+          toastr.warning('Tiket ' + id + ' ditolak. Agen menghentikan pekerjaannya.');
+        }
+        agentLoad();
+      } else {
+        toastr.error((res && res.error) || 'Gagal memproses keputusan.');
+        $btn.prop('disabled', false);
+      }
+    }).fail(function () {
+      toastr.error('Gagal menghubungi server. Coba lagi.');
+      $btn.prop('disabled', false);
+    });
+  }
+
+  $(document).on('click', '.btn-acc-agent', function () {
+    agentDecide($(this).data('id'), 'APPROVED', $(this));
+  });
+
+  $(document).on('click', '.btn-tolak-agent', function () {
+    var id = $(this).data('id');
+    var $btn = $(this);
+    if (window.confirm('Tolak tiket ' + id + '?\nAgen akan menghentikan pekerjaan ini.')) {
+      agentDecide(id, 'REJECTED', $btn);
+    }
+  });
+
+  $(document).on('click', '#agent_refresh', function () { agentLoad(); });
+
+  // Muat antrean begitu tab dibuka (dan sekali di awal supaya badge terisi)
+  $(document).on('click', '#tab-agent-link', function () { agentLoad(); });
+  $(function () { if (typeof $().tab !== 'undefined') { /* bootstrap 4 pill */ } agentLoad(); });
+
 </script>
 <?php
     }
