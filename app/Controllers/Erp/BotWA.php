@@ -1208,14 +1208,26 @@ if ($type === 'audio' || $type === 'voice' || $type === 'ptt') {
 
 // -- Handle KONFIRMASI alamat teks yang baru di-geocode --
 $pendingAddrConfirm = expGetPending($pdo, $phone, 'address_confirm');
+$addrConfirmDilepas = false;
+
+// Gerbang ini tidak boleh menyandera percakapan. Kalau sudah lewat 20 menit,
+// lepaskan supaya pesan berikutnya diproses seperti biasa.
+if ($pendingAddrConfirm !== null && !$isLocation
+    && (time() - (int) ($pendingAddrConfirm['ts'] ?? time())) > 1200) {
+    expClearPending($pdo, $phone, 'address_confirm');
+    logIt("ADDR CONFIRM: kedaluwarsa - gerbang dilepas, pesan diproses normal");
+    $pendingAddrConfirm = null;
+}
+
 if ($pendingAddrConfirm !== null && !$isLocation) {
     $jawaban = strtolower(trim($text));
-    $isYa    = (strpos($jawaban, 'ya') !== false || strpos($jawaban, 'benar') !== false ||
-                strpos($jawaban, 'betul') !== false || strpos($jawaban, 'iya') !== false ||
-                strpos($jawaban, 'bener') !== false);
-    $isTidak = (strpos($jawaban, 'tidak') !== false || strpos($jawaban, 'bukan') !== false ||
-                strpos($jawaban, 'salah') !== false || strpos($jawaban, 'nggak') !== false ||
-                strpos($jawaban, 'ga ') !== false);
+    // Pencocokan harus KATA UTUH. Versi lama memakai strpos sehingga "ya"
+    // cocok dengan akhiran kata lain — "harganYA", "saya", "yang" — dan pesan
+    // seperti "berapa harganya" diam-diam dianggap menjawab "Ya".
+    $isYa    = (bool) preg_match('/\b(?:ya|iya|iyaa|yes|benar|bener|betul|sesuai|sudah|udah|oke|ok|okay|siap|sip|mantap)\b/u', $jawaban);
+    $isTidak = (bool) preg_match('/\b(?:tidak|tdk|bukan|salah|nggak|gak|ga|ngga|engga|belum|no)\b/u', $jawaban);
+    // TIDAK harus dicek lebih dulu: "tidak sesuai" mengandung kata "sesuai".
+    if ($isTidak) { $isYa = false; }
 
     if ($isYa) {
         expClearPending($pdo, $phone, 'address_confirm');
@@ -1252,11 +1264,18 @@ if ($pendingAddrConfirm !== null && !$isLocation) {
     } else {
         $replyMsg = "Maaf kak, kami belum mengerti jawabannya \xf0\x9f\x98\x85 Apakah alamat yang terdeteksi tadi sudah *benar*? (Ya / Tidak)";
         logIt("ADDR CONFIRM: jawaban tidak dikenali, tanya ulang");
+        // Dulu di sini bot menahan pelanggan: SEMUA pesan lain ikut dijawab
+        // "Ya / Tidak". Sekarang gerbangnya dilepas dan pesan ini diproses biasa.
+        expClearPending($pdo, $phone, 'address_confirm');
+        $addrConfirmDilepas = true;
+        logIt("ADDR CONFIRM: gerbang dilepas, pesan diproses normal");
     }
 
-    sendWA($phone, $replyMsg, $token, $url);
-    saveHistory($pdo, $phone, 'assistant', $replyMsg);
-    http_response_code(200); exit('OK');
+    if (!$addrConfirmDilepas) {
+        sendWA($phone, $replyMsg, $token, $url);
+        saveHistory($pdo, $phone, 'assistant', $replyMsg);
+        http_response_code(200); exit('OK');
+    }
 }
 
 // -- Handle alamat TEKS baru -- geocode, lalu minta konfirmasi --
@@ -1267,10 +1286,22 @@ if ($isAddressText) {
         $jarakTeks = number_format($jarak, 1, '.', '') . ' km';
         $mapsUrl = "https://www.google.com/maps?q={$geo['lat']},{$geo['lng']}";
 
-        expSavePending($pdo, $phone, ['jarak' => $jarak, 'maps' => $mapsUrl], 'address_confirm');
+        expSavePending($pdo, $phone, [
+            'jarak'   => $jarak,
+            'maps'    => $mapsUrl,
+            'ts'      => time(),
+            'akurasi' => $geo['akurasi'] ?? 'alamat',
+        ], 'address_confirm');
 
         $replyMsg = "Kami deteksi lokasi kakak di sekitar:\n\xf0\x9f\x93\x8d *{$geo['display_name']}*\n\nJaraknya kira-kira *{$jarakTeks}* dari toko kami. Ini sudah sesuai kak? (Ya / Tidak)\n\n_Kalau mau lebih akurat, kakak juga bisa share lokasi langsung lewat WhatsApp ya \xf0\x9f\x99\x8f_";
         logIt("ADDR TEXT geocoded: '$text' -> lat={$geo['lat']} lng={$geo['lng']} jarak=$jarak km");
+
+        // Hasil dari kandidat tingkat wilayah (mis. hanya "tangerang, banten")
+        // bisa meleset, jadi diberi tahu supaya pelanggan tidak salah sangka.
+        if (($geo['akurasi'] ?? 'alamat') !== 'alamat') {
+            $replyMsg .= "\n\n_Catatan: ini masih perkiraan dari nama wilayah, jadi bisa meleset sedikit ya kak._";
+            logIt("ADDR TEXT: hasil perkiraan (wilayah), catatan ditambahkan");
+        }
 
         sendWA($phone, $replyMsg, $token, $url);
         saveHistory($pdo, $phone, 'assistant', $replyMsg);
@@ -2998,7 +3029,10 @@ function geocodeAddress($address) {
         $percobaan++;
         $hasil = geocodeNominatim($q);
         if ($hasil) {
-            logIt("GEOCODE OK [" . $hasil['sumber'] . "] '$q' -> lat={$hasil['lat']} lng={$hasil['lng']}");
+            // Kandidat ke-1/ke-2 masih memuat nama jalan -> dianggap alamat.
+            // Kandidat berikutnya (dan Photon) hanya tingkat wilayah -> perkiraan.
+            $hasil['akurasi'] = ($percobaan <= 2) ? 'alamat' : 'perkiraan';
+            logIt("GEOCODE OK [" . $hasil['sumber'] . "/" . $hasil['akurasi'] . "] '$q' -> lat={$hasil['lat']} lng={$hasil['lng']}");
             return $hasil;
         }
     }
@@ -3007,7 +3041,8 @@ function geocodeAddress($address) {
     $q = end($kandidat);
     $hasil = geocodePhoton($q);
     if ($hasil) {
-        logIt("GEOCODE OK [" . $hasil['sumber'] . "] '$q' -> lat={$hasil['lat']} lng={$hasil['lng']}");
+        $hasil['akurasi'] = 'perkiraan';   // Photon di sini hanya dipakai saat alamat gagal
+        logIt("GEOCODE OK [" . $hasil['sumber'] . "/" . $hasil['akurasi'] . "] '$q' -> lat={$hasil['lat']} lng={$hasil['lng']}");
         return $hasil;
     }
 
