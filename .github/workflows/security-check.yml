@@ -1,0 +1,62 @@
+name: Security & Syntax Check
+
+on:
+  pull_request:
+    branches: [main]
+
+jobs:
+  scan:
+    name: Secret scan + PHP lint
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Setup PHP
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.1'
+
+      - name: Scan ADDED lines for credentials
+        run: |
+          set -e
+          base="${{ github.event.pull_request.base.sha }}"
+          head="${{ github.event.pull_request.head.sha }}"
+          diff=$(git diff --unified=0 "$base" "$head" -- . \
+                 ':(exclude)vendor' ':(exclude)*.lock' ':(exclude)*example*' || true)
+          added=$(printf '%s\n' "$diff" | grep -E '^\+' | grep -vE '^\+\+\+' || true)
+          if [ -z "$added" ]; then echo "Tidak ada baris baru."; exit 0; fi
+
+          fail=0
+          check() {
+            hits=$(printf '%s\n' "$added" | grep -nE "$1" || true)
+            if [ -n "$hits" ]; then
+              echo "::error::$2"
+              printf '%s\n' "$hits" | sed -E 's/([A-Za-z0-9_\-]{6})[A-Za-z0-9_\-]{8,}/\1***/g' | head -5
+              fail=1
+            fi
+          }
+          check 'sk-[A-Za-z0-9]{20,}'                       'API key (mis. DeepSeek/OpenAI) terdeteksi di baris baru'
+          check '(api[_-]?key|token|secret|password)["'"'"']?\s*[:=]\s*["'"'"'][A-Za-z0-9_\-\.]{16,}' 'Kredensial hardcoded terdeteksi di baris baru'
+          check 'Authorization:\s*[A-Za-z0-9_\-]{16,}'       'Header Authorization berisi kredensial literal'
+          [ "$fail" -eq 0 ] && echo "Bersih: tidak ada kredensial di baris baru."
+
+      - name: PHP syntax check (file yang berubah)
+        run: |
+          set -e
+          base="${{ github.event.pull_request.base.sha }}"
+          files=$(git diff --name-only "$base" "${{ github.event.pull_request.head.sha }}" -- '*.php' | grep -v '^vendor/' || true)
+          if [ -z "$files" ]; then echo "Tidak ada file PHP yang berubah."; exit 0; fi
+          bad=0
+          while IFS= read -r f; do
+            [ -f "$f" ] || continue
+            if ! php -l "$f" > /dev/null 2>&1; then
+              echo "::error file=$f::Syntax error di $f"
+              php -l "$f" || true
+              bad=1
+            else
+              echo "OK  $f"
+            fi
+          done <<< "$files"
+          exit $bad

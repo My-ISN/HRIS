@@ -1,1 +1,0 @@
-[DeleteVersionDebug] POST: {"_method":"DELETE","_token":"EfK8dJeidQECKshf1W0X3O-D0QFbd1EePWiUB8ZehoA","token_type":"EfK8dJeidQECKshf1W0X3O-D0QFbd1EePWiUB8ZehoA","ciapp_check":"","type":"delete_record","csrf_hash":"7104a841283a18607a441b073a3b4346"} | Raw Token: EfK8dJeidQECKshf1W0X3O-D0QFbd1EePWiUB8ZehoA | Decoded ID: 18
