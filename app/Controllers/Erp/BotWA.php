@@ -450,8 +450,12 @@ if ($type === 'document' && (!empty($data['file']) || !empty($data['url']))) {
 function agenGrupWa(string $chatId): array
 {
     $peta = [
-        // id grup tanpa akhiran @g.us => identitas agen yang melayani grup itu
-        '120363426426058360' => [
+        // id grup tanpa akhiran @g.us => identitas agen yang melayani grup itu.
+        // 120363407269753786 = "ISKOM SARANA NUSANTARA" (22 anggota) — grup tim.
+        // Hanya grup yang terdaftar di sini yang dilayani; bot ini juga menjadi
+        // anggota 11 grup lain (termasuk grup publik ribuan orang), dan semuanya
+        // tetap diabaikan.
+        '120363407269753786' => [
             'nama'  => 'Bagas',
             'peran' => 'Asisten CS di grup ISKOM SARANA NUSANTARA',
             'gaya'  => 'Perkenalkan diri sebagai Bagas, anggota tim yang membantu di grup ini.',
@@ -895,17 +899,16 @@ if ($pausedRow && $pausedRow['status'] === 'paused') {
 // Satu tempat saja: blok lama (notifikasi "ada chat perlu dibalas") dan blok
 // baru (pelanggan minta admin / minta jangan dibalas) memakai fungsi ini,
 // supaya kalau grupnya berubah cukup ubah di sini. JID boleh ditulis dengan
-// atau tanpa akhiran @g.us — jembatan gateway menambahkannya sendiri.
+// atau tanpa akhiran @g.us — jembatan gateway menambahkan akhiran itu sendiri.
 //
-// PENTING: ID ini harus grup yang BOTNYA BENAR-BENAR ANGGOTANYA. ID lama
-// (120363407269753786) bukan grup bot ini — pengiriman tetap dijawab HTTP 201
-// oleh WAHA sehingga tampak sukses, tetapi pesannya tidak pernah sampai ke
-// grup mana pun. Cara memastikan daftar grup yang diikuti bot:
+// Cara memastikan grup mana yang benar (jangan menebak dari nama — ada dua grup
+// bernama "ISKOM SARANA NUSANTARA", yang satu hanya berisi 1 anggota):
 //   curl -s -H "X-Api-Key: $KEY" http://127.0.0.1:3002/api/default/groups
-// Grup bot saat ini: "ISKOM SARANA NUSANTARA" -> 120363426426058360@g.us
+// Grup tim yang benar = "ISKOM SARANA NUSANTARA" dengan 22 anggota (jangan
+// memakai /api/default/chats/<jid> untuk memeriksa: alamat itu selalu 404).
 function grupTimWa(): string
 {
-    return '120363426426058360';
+    return '120363407269753786';
 }
 
 // ── Pelanggan minta JANGAN dibalas lagi ─────────────────────────────────
