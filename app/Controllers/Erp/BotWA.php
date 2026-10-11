@@ -451,13 +451,15 @@ function agenGrupWa(string $chatId): array
 {
     $peta = [
         // id grup tanpa akhiran @g.us => identitas agen yang melayani grup itu.
-        // 120363407269753786 = "ISKOM SARANA NUSANTARA" (22 anggota) — grup tim.
+        // 120363416419584492 = "ISTANA KOMPUTER" (11 anggota) — grup yang dipilih
+        // Owner untuk dilayani agen (tempat pelanggan/tim bertanya).
         // Hanya grup yang terdaftar di sini yang dilayani; bot ini juga menjadi
-        // anggota 11 grup lain (termasuk grup publik ribuan orang), dan semuanya
-        // tetap diabaikan.
-        '120363407269753786' => [
+        // anggota 11 grup lain (termasuk grup publik ribuan orang: Seller Growth
+        // Community 1.809 anggota, BigSeller Expo 1.021 anggota) — semuanya tetap
+        // diabaikan, tidak akan pernah dibalas bot.
+        '120363416419584492' => [
             'nama'  => 'Bagas',
-            'peran' => 'Asisten CS di grup ISKOM SARANA NUSANTARA',
+            'peran' => 'Asisten CS di grup ISTANA KOMPUTER',
             'gaya'  => 'Perkenalkan diri sebagai Bagas, anggota tim yang membantu di grup ini.',
         ],
     ];
