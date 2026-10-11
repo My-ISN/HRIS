@@ -442,14 +442,52 @@ if ($type === 'document' && (!empty($data['file']) || !empty($data['url']))) {
     $isImageNoCaption = empty(trim($text));
 }
 
-if ((!$isLocation && !in_array($type, $allowedTypes)) || (empty($text) && !$isImageNoCaption) || $isGroup) {
+// ── Agen AI di grup WhatsApp ────────────────────────────────────────────
+// Owner memasukkan agen (mis. "Bagas") ke sebuah grup WA. Pesan di grup itu
+// dilayani agen tersebut, dan balasannya dikirim KE GRUP — bukan ke chat
+// pribadi. Grup yang tidak terdaftar di sini tetap diabaikan seperti dulu,
+// supaya grup lain (keluarga, vendor) tidak ikut dibalas bot.
+function agenGrupWa(string $chatId): array
+{
+    $peta = [
+        // id grup tanpa akhiran @g.us => identitas agen yang melayani grup itu
+        '120363426426058360' => [
+            'nama'  => 'Bagas',
+            'peran' => 'Asisten CS di grup ISKOM SARANA NUSANTARA',
+            'gaya'  => 'Perkenalkan diri sebagai Bagas, anggota tim yang membantu di grup ini.',
+        ],
+    ];
+    $bersih = preg_replace('/@.*$/', '', $chatId);
+    return $peta[$bersih] ?? [];
+}
+
+$agenGrup = $isGroup ? agenGrupWa((string) $phone) : [];
+$isGroupDilayani = false;
+
+if ((!$isLocation && !in_array($type, $allowedTypes)) || (empty($text) && !$isImageNoCaption) || ($isGroup && !$agenGrup)) {
     if ($isGroup) {
-        logIt("SKIP: Pesan grup diabaikan");
+        logIt("SKIP: Pesan grup $phone diabaikan (tidak ada agen yang ditugaskan di grup ini)");
     } else {
         $keys = implode(', ', array_keys($data));
         logIt("SKIP: Tipe '$type' tidak didukung atau teks kosong. Keys tersedia: [$keys]. Text: " . substr($text, 0, 50));
     }
     http_response_code(200); exit('OK');
+}
+
+if ($isGroup && $agenGrup) {
+    // Grup ini punya agen: teruskan ke alur normal, tetapi tandai supaya prompt
+    // memakai gaya "anggota tim di grup" dan balasan tetap dikirim ke grup.
+    // Nomor grup dipakai apa adanya ($phone), jadi riwayat & jeda disimpan
+    // per-grup — jembatan gateway sendiri yang tahu ini JID grup.
+    $isGroupDilayani = true;
+    $isGroup = false;
+    // Di grup ada banyak orang: beri tahu agen siapa yang sedang bicara, kalau
+    // tidak AI menjawab seolah-olah hanya ada satu pelanggan.
+    $pengirimGrup = trim((string) ($data['group']['sender'] ?? ''));
+    if ($pengirimGrup !== '' && strpos((string) $text, '[dari ') !== 0) {
+        $text = "[dari {$pengirimGrup}] " . (string) $text;
+    }
+    logIt("GRUP AGEN: grup $phone dilayani agen {$agenGrup['nama']} (pengirim: " . ($pengirimGrup ?: 'tidak diketahui') . ")");
 }
 
 // DB
@@ -733,11 +771,11 @@ if (!$isFromMe && !$isGroup) {
             if (!empty($cfg['bot_active']) && sendWA($phone, $apology, $cfg['wablas_token'] ?? '', rtrim($cfg['wablas_url'] ?? 'https://sby.wablas.com', '/'), null, null, true) === 200) {
                 saveHistory($pdo, $phone, 'assistant', $apology);
             }
-            sendWA('120363407269753786', "Pelanggan memerlukan perhatian admin.\nNomor: https://wa.me/{$phone}\nEmosi: {$emotionAnalysis['emotion']}\nPesan: " . mb_substr($text, 0, 250), $cfg['wablas_token'] ?? '', rtrim($cfg['wablas_url'] ?? 'https://sby.wablas.com', '/'));
+            sendWA(grupTimWa(), "Pelanggan memerlukan perhatian admin.\nNomor: https://wa.me/{$phone}\nEmosi: {$emotionAnalysis['emotion']}\nPesan: " . mb_substr($text, 0, 250), $cfg['wablas_token'] ?? '', rtrim($cfg['wablas_url'] ?? 'https://sby.wablas.com', '/'));
         } elseif ($emotionAnalysis['action'] === 'handoff') {
             $token = $cfg['wablas_token'] ?? '';
             $url = rtrim($cfg['wablas_url'] ?? 'https://sby.wablas.com', '/');
-            sendWA('120363407269753786', "Permintaan admin baru.\nNomor: https://wa.me/{$phone}\nPesan: " . mb_substr($text, 0, 250), $token, $url);
+            sendWA(grupTimWa(), "Permintaan admin baru.\nNomor: https://wa.me/{$phone}\nPesan: " . mb_substr($text, 0, 250), $token, $url);
             $handoffReply = "Baik, saya hentikan respons otomatis. Permintaan berbicara dengan admin sudah saya tandai untuk ditindaklanjuti.";
             if (!empty($cfg['bot_active']) && sendWA($phone, $handoffReply, $token, $url, null, null, true) === 200) {
                 saveHistory($pdo, $phone, 'assistant', $handoffReply);
@@ -827,6 +865,23 @@ if ($pausedRow && $pausedRow['status'] === 'paused') {
     }
 }
 
+// ── Grup tim ISKOM untuk notifikasi komplain ─────────────────────────────
+// Satu tempat saja: blok lama (notifikasi "ada chat perlu dibalas") dan blok
+// baru (pelanggan minta admin / minta jangan dibalas) memakai fungsi ini,
+// supaya kalau grupnya berubah cukup ubah di sini. JID boleh ditulis dengan
+// atau tanpa akhiran @g.us — jembatan gateway menambahkannya sendiri.
+//
+// PENTING: ID ini harus grup yang BOTNYA BENAR-BENAR ANGGOTANYA. ID lama
+// (120363407269753786) bukan grup bot ini — pengiriman tetap dijawab HTTP 201
+// oleh WAHA sehingga tampak sukses, tetapi pesannya tidak pernah sampai ke
+// grup mana pun. Cara memastikan daftar grup yang diikuti bot:
+//   curl -s -H "X-Api-Key: $KEY" http://127.0.0.1:3002/api/default/groups
+// Grup bot saat ini: "ISKOM SARANA NUSANTARA" -> 120363426426058360@g.us
+function grupTimWa(): string
+{
+    return '120363426426058360';
+}
+
 // ── Pelanggan minta JANGAN dibalas lagi ─────────────────────────────────
 // Kejadian nyata (11 Okt 19:56 WIB, nomor ...14416): pelanggan menulis
 // "jgn bales lagi" tetapi bot tetap membalas "Siap kak 🙏" dan "Oke kak,
@@ -843,6 +898,13 @@ if ($mintaDiam && !$isAdmin) {
     $pdo->prepare("INSERT INTO bot_paused_phones (phone, paused_by, status, created_at, updated_at) VALUES (?, 'customer_silence', 'paused', ?, ?) ON DUPLICATE KEY UPDATE paused_by='customer_silence', status='paused', created_at=VALUES(created_at), updated_at=VALUES(updated_at)")
         ->execute([$phone, $nowDiam, $nowDiam]);
     logIt("CUSTOMER MINTA DIAM: $phone — bot dimatikan 6 jam, TANPA balasan (tanpa 'Siap kak')");
+    // Grup tim ikut diberi tahu supaya ada manusia yang mengambil alih.
+    sendWA(
+        grupTimWa(),
+        "🔇 *Pelanggan minta jangan dibalas lagi*\nNomor: wa.me/{$phone}\nPesan: \"" . mb_substr($teksMasuk, 0, 160) . "\"\n\nBot saya matikan 6 jam untuk nomor ini. Mohon diambil alih manual; setelah selesai ketik *play bot* di chat itu.",
+        $token,
+        $url
+    );
     foreach ($ADMIN_PHONES as $adminPhoneDiam) {
         sendWA(
             $adminPhoneDiam,
@@ -1743,7 +1805,7 @@ if ($isRetrievalQuery && !$isLocation) {
         $displayPhone = '0' . substr($phone, 2);
     }
     $groupMsg = "Hi ada chat di wa bisnis yang perlu di balas dari nomor " . $displayPhone;
-    $groupId = '120363407269753786';
+    $groupId = grupTimWa();
     sendWA($groupId, $groupMsg, $token, $url);
     
     sendWA($phone, $replyMsg, $token, $url);
@@ -2009,6 +2071,18 @@ $system .= "\n- PANDUAN MENJAWAB: Saat pertama kali menjelaskan harga/syarat umu
 $autoAskReview = $cfg['auto_ask_review'] ?? true;
 $reviewUrl = !empty($cfg['review_url']) ? $cfg['review_url'] : 'https://share.google/VQyiuELggZAzZ8kJD';
 
+// Di grup yang dilayani agen, permintaan ulasan tidak berlaku: yang dibaca
+// banyak orang di grup, dan sewa biasanya belum terjadi saat chat di grup.
+if ($isGroupDilayani) {
+    $autoAskReview = false;
+    $system .= "\n\nKAMU SEDANG BERADA DI GRUP WHATSAPP (bukan chat pribadi dengan satu pelanggan):";
+    $system .= "\n- Namamu {$agenGrup['nama']} ({$agenGrup['peran']}). {$agenGrup['gaya']}";
+    $system .= "\n- Balasanmu dibaca banyak orang di grup: singkat, sopan, langsung menjawab, jangan bertele-tele.";
+    $system .= "\n- Jangan pernah menuliskan data internal, harga khusus, atau data pelanggan lain di grup.";
+    $system .= "\n- Kalau butuh keputusan admin (diskon, komplain berat, bukti transfer), alihkan ke admin seperti aturan biasa.";
+    $system .= "\n- Jangan mengirim permintaan ulasan/review di grup.";
+}
+
 if ($autoAskReview) {
     $system .= "\n\nATURAN AKTIF SURUH REVIEW / MINTA ULASAN (SANGAT PENTING):";
     $system .= "\n- Bot WAJIB aktif mengajak dan menyuruh pelanggan untuk memberikan review / ulasan bintang 5!";
@@ -2178,7 +2252,10 @@ if ($reply && preg_match('/(sambungkan|alihkan|teruskan)\s+ke\s+admin|mohon tung
         foreach ($ADMIN_PHONES as $adminPhoneHandoff) {
             sendWA($adminPhoneHandoff, $notifHandoff, $token, $url);
         }
-        logIt("ALIH KE ADMIN: notifikasi + riwayat dikirim ke admin untuk $phone");
+        // Grup tim juga menerima pesan yang sama, supaya penanganan tidak
+        // bergantung pada satu orang yang kebetulan membuka WA.
+        sendWA(grupTimWa(), $notifHandoff, $token, $url);
+        logIt("ALIH KE ADMIN: notifikasi + riwayat dikirim ke admin ($phone) dan ke grup tim");
     } else {
         logIt("ALIH KE ADMIN: sudah dikabari kurang dari 30 menit lalu, tidak diulang ($phone)");
     }
@@ -2325,7 +2402,7 @@ function sendWA($phone, $msg, $token, $url, $buttons = null, $link = null, $allo
     // Semua balasan bot lewat sini — jadi cukup satu tambalan di pintu ini.
     $url = waGatewayBaseUrl($url);
     $GLOBALS['_bot_wa_suppressed_send'] = null;
-    $groupId = '120363407269753786';
+    $groupId = grupTimWa();
     $customerPhone = $GLOBALS['_bot_wa_customer_phone'] ?? '';
     $statePdo = $GLOBALS['_bot_wa_pdo'] ?? null;
     if (!$allowBlockedConversation && $phone === $customerPhone && $phone !== '' && $statePdo instanceof PDO) {
