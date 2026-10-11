@@ -467,12 +467,17 @@ function agenGrupWa(string $chatId): array
     return $peta[$bersih] ?? [];
 }
 
-$agenGrup = $isGroup ? agenGrupWa((string) $phone) : [];
+// Untuk pesan grup, jembatan mengisi `phone` dengan NOMOR PENGIRIM; id grup ada
+// di group.group_id. Memakai $phone apa adanya membuat pencarian agen selalu
+// gagal (log: "phone=62895... isGroup=true" padahal pengirim bukan grup).
+$grupIdAsli = $isGroup ? trim((string) ($data['group']['group_id'] ?? '')) : '';
+$grupIdBersih = $grupIdAsli !== '' ? (string) preg_replace('/@.*$/', '', $grupIdAsli) : '';
+$agenGrup = ($isGroup && $grupIdBersih !== '') ? agenGrupWa($grupIdBersih) : [];
 $isGroupDilayani = false;
 
 if ((!$isLocation && !in_array($type, $allowedTypes)) || (empty($text) && !$isImageNoCaption) || ($isGroup && !$agenGrup)) {
     if ($isGroup) {
-        logIt("SKIP: Pesan grup $phone diabaikan (tidak ada agen yang ditugaskan di grup ini)");
+        logIt("SKIP: Pesan grup " . ($grupIdBersih !== '' ? $grupIdBersih : $phone) . " diabaikan (tidak ada agen yang ditugaskan di grup ini)");
     } else {
         $keys = implode(', ', array_keys($data));
         logIt("SKIP: Tipe '$type' tidak didukung atau teks kosong. Keys tersedia: [$keys]. Text: " . substr($text, 0, 50));
@@ -513,9 +518,15 @@ if ($isGroup && $agenGrup) {
     // jeda disimpan per-grup — jembatan gateway yang tahu ini JID grup.
     $isGroupDilayani = true;
     $isGroup = false;
-    // Di grup ada banyak orang: beri tahu agen siapa yang sedang bicara, kalau
-    // tidak AI menjawab seolah-olah hanya ada satu pelanggan.
+    // Pengirim diambil DULU (payload grup: nomor pengirim ada di group.sender
+    // atau di field phone), baru identitas percakapan diganti ke id grup.
     $pengirimGrup = trim((string) ($data['group']['sender'] ?? ''));
+    if ($pengirimGrup === '') {
+        $pengirimGrup = trim((string) $phone);
+    }
+    // Identitas percakapan = GRUP, bukan pengirim: kalau tertukar, riwayat
+    // tercampur dengan chat pribadi pengirim dan balasan dikirim ke pribadinya.
+    $phone = $grupIdBersih;
     if ($pengirimGrup !== '' && strpos((string) $text, '[dari ') !== 0) {
         $text = "[dari {$pengirimGrup}] " . (string) $text;
     }
