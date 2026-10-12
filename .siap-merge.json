@@ -1,7 +1,0 @@
-{
-  "kategori": "bisnis",
-  "tiket": "APV-5A185E",
-  "agen": "AGENT-BOT-01",
-  "ringkas": "Tindak lanjut sewa tidak lagi dikirim ke pelanggan yang sudah menyatakan tidak jadi. Kategori bisnis karena mengubah perilaku pesan ke pelanggan, jadi wajib ACC Owner.",
-  "uji": "Diuji dengan data produksi: (1) pesan penolakan nyata 'Maaf tdk jadi sewa karena laptop yang ada saat ini sedang diperbaiki' dikenali pagar baru -> nomor 62817716622 ditahan; (2) seluruh 5 nomor calon tindak lanjut hari ini tetap lolos (tidak ada yang salah tahan). php -l bersih."
-}
