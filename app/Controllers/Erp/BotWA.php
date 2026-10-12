@@ -3427,61 +3427,27 @@ function geocodeAddress($address) {
         return null;
     }
 
-    // Dicoba bertingkat, tetapi hasilnya TIDAK langsung dipakai: yang dipilih
-    // adalah kandidat paling cocok dengan alamat asli pelanggan. Sebelumnya
-    // percobaan pertama yang "berhasil" langsung dipakai, sehingga alamat lengkap
-    // pun bisa jatuh ke tingkat kota.
     $percobaan = 0;
-    $terbaik = null;
-    $skorTerbaik = -1;
     foreach ($kandidat as $q) {
         if ($percobaan >= 3) break;                 // batas percobaan Nominatim
         $percobaan++;
-        $hasil = geocodeNominatim($q, $address);
-        if (!$hasil) continue;
-        $skor = (int) ($hasil['skor'] ?? 0);
-        $akurasi = (string) ($hasil['akurasi'] ?? 'perkiraan');
-
-        $lebihBaik = ($terbaik === null)
-            || ($akurasi === 'alamat' && ($terbaik['akurasi'] ?? '') !== 'alamat')
-            || ($akurasi === ($terbaik['akurasi'] ?? '') && $skor > $skorTerbaik);
-        if ($lebihBaik) {
-            $terbaik = $hasil;
-            $skorTerbaik = $skor;
-            logIt("GEOCODE kandidat[$percobaan]: akurasi=$akurasi skor=$skor '$q'");
+        $hasil = geocodeNominatim($q);
+        if ($hasil) {
+            // Kandidat ke-1/ke-2 masih memuat nama jalan -> dianggap alamat.
+            // Kandidat berikutnya (dan Photon) hanya tingkat wilayah -> perkiraan.
+            $hasil['akurasi'] = ($percobaan <= 2) ? 'alamat' : 'perkiraan';
+            logIt("GEOCODE OK [" . $hasil['sumber'] . "/" . $hasil['akurasi'] . "] '$q' -> lat={$hasil['lat']} lng={$hasil['lng']}");
+            return $hasil;
         }
-        // Sudah dapat kecocokan tingkat jalan/kelurahan yang kuat -> tidak perlu lanjut.
-        if ($akurasi === 'alamat' && $skor >= 10) break;
     }
 
-    if ($terbaik) {
-        logIt("GEOCODE OK [" . $terbaik['sumber'] . "/" . $terbaik['akurasi'] . "/skor=" . $skorTerbaik . "]"
-              . " lat={$terbaik['lat']} lng={$terbaik['lng']} nama=" . mb_substr((string) $terbaik['display_name'], 0, 90));
-        return $terbaik;
-    }
-
-    // Nominatim habis -> coba Photon (lebih permisif untuk alamat Indonesia).
-    // Dicoba beberapa kueri dari yang paling lengkap, bukan hanya yang terakhir:
-    // kueri paling sederhana membuang nama jalan/kelurahan sehingga hasilnya
-    // hanya tingkat kota (persis kasus 12 Okt: "tangerang selatan, banten"
-    // menghasilkan titik sembarang 24,7 km).
-    $percobaanPhoton = 0;
-    $terbaikPhoton = null;
-    $skorPhoton = -1;
-    foreach ($kandidat as $q) {
-        if ($percobaanPhoton >= 3) break;
-        $percobaanPhoton++;
-        $hasil = geocodePhoton($q, $address);
-        if (!$hasil) continue;
-        $skor = (int) ($hasil['skor'] ?? 0);
-        if ($skor > $skorPhoton) { $terbaikPhoton = $hasil; $skorPhoton = $skor; }
-        if (($hasil['akurasi'] ?? '') === 'alamat' && $skor >= 10) break;
-    }
-
-    if ($terbaikPhoton) {
-        logIt("GEOCODE OK [" . $terbaikPhoton['sumber'] . "/" . $terbaikPhoton['akurasi'] . "/skor=" . $skorPhoton . "]"
-              . " lat={$terbaikPhoton['lat']} lng={$terbaikPhoton['lng']} nama=" . mb_substr((string) $terbaikPhoton['display_name'], 0, 90));
-        return $terbaikPhoton;
+    // Nominatim habis -> coba Photon (lebih permisif untuk alamat Indonesia)
+    $q = end($kandidat);
+    $hasil = geocodePhoton($q);
+    if ($hasil) {
+        $hasil['akurasi'] = 'perkiraan';   // Photon di sini hanya dipakai saat alamat gagal
+        logIt("GEOCODE OK [" . $hasil['sumber'] . "/" . $hasil['akurasi'] . "] '$q' -> lat={$hasil['lat']} lng={$hasil['lng']}");
+        return $hasil;
     }
 
     logIt("GEOCODE: tidak ditemukan setelah " . count($kandidat) . " kandidat - '$address'");
@@ -3523,88 +3489,12 @@ function geocodeCandidates($address) {
     return $keluar;
 }
 
-/**
- * Memilih kandidat hasil geocode yang paling cocok dengan alamat yang ditulis
- * pelanggan.
- *
- * Kenapa perlu: sebelumnya hanya hasil PERTAMA dari Nominatim yang dipakai.
- * Untuk alamat Indonesia yang lengkap, hasil pertama sering kali hanya tingkat
- * kota — contoh nyata 12 Okt 2026: pelanggan menulis "Jalan Buaran - Rawa Buntu
- * No.51, Cilenggang, Kec. Serpong, Kota Tangerang Selatan" tetapi yang terpakai
- * "Tangerang Selatan", sehingga jarak dihitung dari titik tengah kota (19,5 km)
- * dan bisa jauh meleset. Sekarang beberapa kandidat diambil, lalu dipilih yang
- * bagian wilayahnya benar-benar cocok (jalan/kelurahan/kecamatan), dan yang
- * lebih rinci diutamakan.
- */
-function geocodeKataKunci($alamat) {
-    $t = mb_strtolower((string) $alamat, 'UTF-8');
-    $t = preg_replace('/[^\p{L}\p{N}\s]/u', ' ', $t);
-    $buang = ['jalan', 'jl', 'jln', 'no', 'nomor', 'kota', 'kabupaten', 'kab',
-              'provinsi', 'prov', 'kecamatan', 'kec', 'kelurahan', 'kel', 'desa',
-              'indonesia', 'rt', 'rw', 'blok', 'dari', 'ini', 'saya', 'lokasi',
-              'alamat', 'posisi', 'share', 'kirim', 'sini', 'disini'];
-    $keluar = [];
-    foreach (preg_split('/\s+/u', trim($t)) as $w) {
-        if (mb_strlen($w) < 3 || in_array($w, $buang, true)) continue;
-        if (!in_array($w, $keluar, true)) $keluar[] = $w;
-    }
-    return $keluar;
-}
-
-function geocodePilihTerbaik(array $daftar, $alamatAsli) {
-    if (empty($daftar)) return null;
-    $kata = geocodeKataKunci($alamatAsli);
-
-    // Bobot per tingkat wilayah: yang lebih rinci lebih menentukan.
-    $rinci = [
-        'house_number'   => 8,
-        'road'           => 8,
-        'neighbourhood'  => 7,
-        'suburb'         => 6,
-        'village'        => 6,
-        'city_district'  => 6,
-        'postcode'       => 4,
-        'county'         => 4,
-        'city'           => 2,
-        'town'           => 2,
-        'municipality'   => 2,
-        'state'          => 1,
-    ];
-
-    $terbaik = null;
-    $skorTerbaik = -1;
-    foreach ($daftar as $k) {
-        $alamat = is_array($k['address'] ?? null) ? $k['address'] : [];
-        $teks = mb_strtolower((string) ($k['display_name'] ?? '') . ' ' . implode(' ', array_map('strval', $alamat)), 'UTF-8');
-
-        $skor = 0;
-        foreach ($kata as $w) {
-            if ($w !== '' && mb_strpos($teks, $w) !== false) $skor += 2;
-        }
-        foreach ($rinci as $kol => $bobot) {
-            $nilai = mb_strtolower((string) ($alamat[$kol] ?? ''), 'UTF-8');
-            if ($nilai === '') continue;
-            foreach ($kata as $w) {
-                if (mb_strpos($nilai, $w) !== false) { $skor += $bobot; break; }
-            }
-        }
-        if ($skor > $skorTerbaik) { $skorTerbaik = $skor; $terbaik = $k; }
-    }
-
-    if (!$terbaik) return null;
-    // Skor >= 8 berarti ada kecocokan tingkat jalan/kelurahan -> dianggap alamat,
-    // bukan sekadar perkiraan wilayah.
-    $terbaik['akurasi'] = ($skorTerbaik >= 8) ? 'alamat' : 'perkiraan';
-    $terbaik['skor'] = $skorTerbaik;
-    return $terbaik;
-}
-
-function geocodeNominatim($q, $alamatAsli = '') {
+function geocodeNominatim($q) {
     $url = 'https://nominatim.openstreetmap.org/search?'
          . http_build_query([
              'q'              => $q,
              'format'         => 'json',
-             'limit'          => 5,          // ambil beberapa, bukan hanya yang pertama
+             'limit'          => 1,
              'countrycodes'   => 'id',
              'addressdetails' => 1,
          ]);
@@ -3625,30 +3515,21 @@ function geocodeNominatim($q, $alamatAsli = '') {
     }
 
     $data = json_decode($raw, true);
-    if (empty($data) || !is_array($data)) {
+    if (empty($data) || !isset($data[0]['lat'], $data[0]['lon'])) {
         return null;
     }
 
-    $kandidat = [];
-    foreach ($data as $d) {
-        if (!isset($d['lat'], $d['lon'])) continue;
-        $kandidat[] = [
-            'lat'          => (float) $d['lat'],
-            'lng'          => (float) $d['lon'],
-            'display_name' => $d['display_name'] ?? $q,
-            'sumber'       => 'nominatim',
-            'query'        => $q,
-            'address'      => $d['address'] ?? [],
-            'importance'   => $d['importance'] ?? 0,
-        ];
-    }
-    if (empty($kandidat)) return null;
-
-    return geocodePilihTerbaik($kandidat, $alamatAsli !== '' ? $alamatAsli : $q);
+    return [
+        'lat'          => (float) $data[0]['lat'],
+        'lng'          => (float) $data[0]['lon'],
+        'display_name' => $data[0]['display_name'] ?? $q,
+        'sumber'       => 'nominatim',
+        'query'        => $q,
+    ];
 }
 
-function geocodePhoton($q, $alamatAsli = '') {
-    $url = 'https://photon.komoot.io/api?' . http_build_query(['q' => $q, 'limit' => 5]);
+function geocodePhoton($q) {
+    $url = 'https://photon.komoot.io/api?' . http_build_query(['q' => $q, 'limit' => 1]);
 
     $ch = curl_init($url);
     curl_setopt_array($ch, [
@@ -3666,44 +3547,24 @@ function geocodePhoton($q, $alamatAsli = '') {
     }
 
     $data = json_decode($raw, true);
-    $fitur = $data['features'] ?? [];
-    if (empty($fitur) || !is_array($fitur)) {
+    $f = $data['features'][0] ?? null;
+    if (!$f || empty($f['geometry']['coordinates'])) {
         return null;
     }
 
-    $kandidat = [];
-    foreach ($fitur as $f) {
-        $c = $f['geometry']['coordinates'] ?? null;
-        if (!$c) continue;
-        $p = $f['properties'] ?? [];
-        $nama = $p['name'] ?? ($p['street'] ?? $q);
-        if (!empty($p['housenumber'])) $nama .= ' No. ' . $p['housenumber'];
-        if (!empty($p['city'])) $nama .= ', ' . $p['city'];
-        $kandidat[] = [
-            'lat'          => (float) $c[1],
-            'lng'          => (float) $c[0],
-            'display_name' => $nama,
-            'sumber'       => 'photon',
-            'query'        => $q,
-            // Photon memakai nama kolom berbeda; disamakan agar penilaian
-            // kecocokan (geocodePilihTerbaik) berlaku sama seperti Nominatim.
-            'address'      => [
-                'road'          => $p['street'] ?? '',
-                'house_number'  => $p['housenumber'] ?? '',
-                'neighbourhood' => $p['locality'] ?? '',
-                'suburb'        => $p['district'] ?? '',
-                'village'       => $p['village'] ?? '',
-                'city_district' => $p['district'] ?? '',
-                'city'          => $p['city'] ?? '',
-                'county'        => $p['county'] ?? '',
-                'state'         => $p['state'] ?? '',
-                'postcode'      => $p['postcode'] ?? '',
-            ],
-        ];
-    }
-    if (empty($kandidat)) return null;
+    $c = $f['geometry']['coordinates'];   // [lon, lat]
+    $p = $f['properties'] ?? [];
+    $nama = $p['name'] ?? ($p['street'] ?? $q);
+    if (!empty($p['housenumber'])) $nama .= ' No. ' . $p['housenumber'];
+    if (!empty($p['city'])) $nama .= ', ' . $p['city'];
 
-    return geocodePilihTerbaik($kandidat, $alamatAsli !== '' ? $alamatAsli : $q);
+    return [
+        'lat'          => (float) $c[1],
+        'lng'          => (float) $c[0],
+        'display_name' => $nama,
+        'sumber'       => 'photon',
+        'query'        => $q,
+    ];
 }
 
 function looksLikeFullAddress($text) {
