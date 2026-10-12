@@ -54,3 +54,46 @@ chmod +x .git/hooks/pre-push
 
 Folder `.git/hooks` tidak ikut `git clone`, jadi langkah ini wajib dijalankan setiap
 kali repo di-clone ulang — termasuk bila pagar ini dipasang di mesin atau alur lain.
+
+## 6. Wilayah kerja per agen (tidak boleh saling menyerobot)
+
+Setiap perubahan otomatis wajib menyebut **agen pelaksananya** di berkas penanda.
+Pagar merge memeriksa berkas yang diubah terhadap wilayah agen itu:
+
+| Agen | Boleh menyentuh |
+|---|---|
+| Wafi (AGENT-DEV-01) | `app/**`, `tests/**` |
+| Bot & Otomasi (AGENT-BOT-01) | `app/Controllers/Erp/BotWA.php`, `public/**` |
+| Bagas (AGENT-QA-01) | `tests/**`, `docs/**` — **tidak boleh** menulis kode aplikasi |
+| Ismail (AGENT-SEC-01) | `docs/**`, `tools/**` |
+| Sysadmin (AGENT-SYS-01) | `tools/**`, `docs/**` |
+| IT Manager (AGENT-ITM-01) | `docs/**` |
+| Di luar daftar | `docs/**`, `tools/**` |
+
+Alasannya bukan birokrasi: **penguji yang boleh mengubah kode yang ia uji berarti
+tidak ada penguji.** Begitu juga Ismail dan Sysadmin — mereka menyiapkan perkakas dan
+catatan, sedangkan perubahan kode diserahkan ke Wafi supaya tetap ada satu penulis kode
+yang jejaknya rapi.
+
+## 7. Pemeriksaan tambahan sebelum perubahan masuk
+
+1. **Berkas penanda wajib lengkap**: `kategori`, `tiket`, `agen`, `ringkas`, dan `uji`.
+   Tanpa `uji`, tidak ada bukti apa yang sudah diuji — dan itu yang membedakan
+   "sudah dikerjakan" dari "sudah terbukti".
+2. **Perubahan pada bot pelanggan (`BotWA.php`) wajib menyebut kasus nyata** di kolom
+   `uji`, bukan "sudah dites".
+3. **Kode berbahaya ditolak**: `eval`, `shell_exec`, `passthru`, `proc_open`, `popen`,
+   `base64_decode` pada baris baru — baik saat push maupun saat merge.
+4. **Batas ukuran**: lebih dari 250 baris baru dalam sekali perubahan tidak digabung
+   otomatis; perubahan besar wajib ditinjau manusia.
+5. **Mengubah `BotWA.php` tanpa berkas penanda tidak bisa dipush** — jejak tiket, agen,
+   dan bukti ujinya wajib ikut.
+
+## 8. Riwayat commit tidak boleh dipercaya sebagai sumber isi
+
+Pernah terjadi: sebuah cabang digabung lalu dibatalkan otomatis, sehingga commit-nya
+tetap menjadi leluhur `main` padahal isinya sudah tidak ada. Alat yang menilai dari
+riwayat akan menyimpulkan "sudah selesai" (perbaikan hilang selamanya), dan alat yang
+"memulihkan" dengan menyalin berkas dari cabang lama hampir menimpa `BotWA.php` dengan
+versi lama. Aturannya: **yang menentukan adalah perbandingan berkas terhadap `main`**,
+dibatasi ke perubahan milik cabang itu sendiri.
