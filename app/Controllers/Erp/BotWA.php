@@ -1478,7 +1478,7 @@ if ($pendingAddrConfirm !== null && !$isLocation) {
 
         if ($jarak > 35) {
             expSavePending($pdo, $phone, ['jarak' => $jarak, 'maps' => $maps], 'location_type');
-            $replyMsg = "Baik kak, jarak lokasi kakak sekitar *{$jarakTeks}* dari toko kami di Halim, Jakarta Timur 📍\n\nUntuk lokasi dengan jarak lebih dari 35 km, pengantaran dapat kami konfirmasi terlebih dahulu berdasarkan lokasi dan kondisi pengiriman ya kak 🙏\n\nSebelum kami koordinasikan dengan tim admin, boleh tahu rencananya sewa untuk:\n1. 🏠 *Pribadi*\n2. 🏢 *Perusahaan / Kantor*";
+            $replyMsg = "Baik kak, jarak lokasi kakak sekitar *{$jarakTeks}* dari toko kami di Halim, Jakarta Timur 📍\n\nUntuk jarak di atas 35 km, pengantaran *belum bisa kami layani* ya kak 🙏 Kalau berkenan, laptop bisa diambil langsung di toko kami di Halim — tanpa minimal masa sewa.\n\nSebelum lanjut, boleh tahu rencananya sewa untuk:\n1. 🏠 *Pribadi*\n2. 🏢 *Perusahaan / Kantor*";
             logIt("ADDR CONFIRM ya: jarak=$jarak km (>35km) - perlu konfirmasi");
         } else {
             expSavePending($pdo, $phone, ['jarak' => $jarak, 'maps' => $maps], 'location_type');
@@ -1579,10 +1579,12 @@ if ($pendingLoc !== null && isset($pendingLoc['jarak']) && !$isLocation) {
         } elseif ($jarakTersimpan <= 35) {
             $replyMsg = "Siap kak! Lokasi kakak berjarak *{$jarakTeks}* dari Halim. Untuk jarak 29–35 km, pengantaran berlaku dengan *minimal masa sewa 1 bulan* ya kak 😊{$ongkirMsg}\nApakah rencananya sewa 1 bulan atau lebih kak? (Jika sewa di bawah 1 bulan, laptop bisa diambil langsung di toko kami).";
         } else {
-            $nowStr = date('Y-m-d H:i:s');
-            $pdo->prepare("INSERT INTO bot_paused_phones (phone, paused_by, status, created_at, updated_at) VALUES (?, 'customer', 'paused', ?, ?) ON DUPLICATE KEY UPDATE status='paused', created_at=VALUES(created_at), updated_at=VALUES(updated_at)")
-                ->execute([$phone, $nowStr, $nowStr]);
-            $replyMsg = "Untuk lokasi kakak di jarak *{$jarakTeks}* (> 35 km dari Halim), pengantaran dapat kami konfirmasi terlebih dahulu berdasarkan lokasi dan kondisi pengiriman ya kak 🙏\n\nMohon tunggu sebentar, kami sambungkan ke tim admin untuk konfirmasi pengiriman ya kak.";
+            // Aturan Owner (12 Okt 2026): di atas 35 km TIDAK dilayani.
+            // Sebelumnya bot menjanjikan "dapat kami konfirmasi ke tim admin",
+            // yang memberi harapan palsu dan membuat pelanggan menunggu.
+            // Bot juga TIDAK dipause di sini supaya pelanggan tetap bisa
+            // bertanya dan bot bisa menawarkan opsi ambil di toko.
+            $replyMsg = "Maaf ya kak, untuk lokasi dengan jarak *{$jarakTeks}* (di atas 35 km dari toko kami di Halim), pengantaran *belum bisa kami layani* 🙏\n\nKalau berkenan, laptop bisa diambil langsung di toko kami di Halim, Jakarta Timur — tanpa minimal masa sewa. Mau saya bantu jelaskan cara ambilnya, kak?";
         }
         logIt("LOC HANDLER pribadi: jarak=$jarakTersimpan km");
     } elseif ($isPerusahaan) {
@@ -1598,7 +1600,8 @@ if ($pendingLoc !== null && isset($pendingLoc['jarak']) && !$isLocation) {
         if ($jarakTersimpan <= 35) {
             $replyMsg = "Oke kak! Lokasi kantor/perusahaan berjarak *{$jarakTeks}* dari toko kami di Halim 😊{$ongkirMsg}\nUntuk layanan dan pengantaran sewa perusahaan, mohon tunggu sebentar ya kak, kami sambungkan langsung ke admin kami 🙏";
         } else {
-            $replyMsg = "Oke kak! Lokasi kantor/perusahaan berjarak *{$jarakTeks}* dari toko kami di Halim (> 35 km). Untuk jarak ini pengantaran akan kami konfirmasi terlebih dahulu ke tim logistik.\n\nMohon tunggu ya kak, kami sambungkan ke admin kami 🙏";
+            // Aturan Owner: di atas 35 km belum bisa dilayani — termasuk perusahaan.
+            $replyMsg = "Oke kak! Lokasi kantor/perusahaan berjarak *{$jarakTeks}* dari toko kami di Halim. Untuk jarak di atas 35 km, pengantaran *belum bisa kami layani* ya kak 🙏\n\nKalau berkenan, unit bisa diambil langsung di toko kami di Halim, Jakarta Timur. Kalau butuh jumlah banyak, boleh info kebutuhannya — nanti saya sampaikan ke admin untuk dibicarakan.";
         }
         logIt("LOC HANDLER perusahaan: jarak=$jarakTersimpan km — paused for admin");
     } else {

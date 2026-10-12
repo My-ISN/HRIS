@@ -1,0 +1,7 @@
+{
+  "kategori": "bisnis",
+  "tiket": "APV-357401",
+  "agen": "AGENT-BOT-01",
+  "ringkas": "aturan pengantaran di atas 35 km: belum bisa dilayani (jujur) + tawarkan ambil di toko",
+  "uji": "php -l bersih; tiga balasan diubah (pre-pilihan, pribadi, perusahaan) dan diperiksa teksnya: tidak lagi memuat janji 'dapat dikonfirmasi ke admin', diganti 'belum bisa kami layani' + tawaran ambil di toko"
+}
