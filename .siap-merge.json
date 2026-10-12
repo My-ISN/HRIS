@@ -1,0 +1,7 @@
+{
+  "kategori": "teknis",
+  "tiket": "APV-357401-manajemen",
+  "agen": "AGENT-ITM-01",
+  "ringkas": "aturan wilayah kerja per agen + pemeriksaan tambahan pagar",
+  "uji": "dokumen aturan ditambah; pagar merge diuji kering terhadap cabang berpenanda dan menahan yang tidak lengkap"
+}
