@@ -397,6 +397,11 @@ $isLocation = ($type === 'location') ||
                     stripos($text, 'maps.app.goo.gl') !== false || 
                     stripos($text, 'goo.gl/maps') !== false);
 if ($isLocation) {
+    // Simpan teks ASLI dari pelanggan: teks hasil locationToText() adalah kalimat
+    // buatan bot sendiri ("...sambungkan ke admin...") dan TIDAK boleh dipakai
+    // sebagai masukan detektor emosi — dulu itu memicu HUMAN_HANDOFF palsu,
+    // setelah itu bot diam selamanya untuk nomor tersebut.
+    $teksAsli = (string) $text;
     $locData = parseLocation($data);
     if ($locData) {
         $text = locationToText($locData);
@@ -827,11 +832,37 @@ if ($isAdmin && $type === 'text') {
 if (!$isFromMe && !$isGroup) {
     $storedState = getBotConversationState($pdo, $phone);
     if (in_array($storedState['state'], ['PAUSED_EMOTION', 'STOP_REQUESTED', 'HUMAN_HANDOFF'], true)) {
-        if ($text !== '') {
-            saveHistory($pdo, $phone, 'user', $text);
+        // (1) State tidak boleh menyandera pelanggan selamanya. PAUSED_EMOTION &
+        //     HUMAN_HANDOFF dilepas sendiri setelah 60 menit sehingga percakapan
+        //     kembali dilayani bot; STOP_REQUESTED (minta jangan dibalas) tetap dihormati.
+        $stamp = (string) ($storedState['updated_at'] ?? $storedState['created_at'] ?? '');
+        $umurDetik = $stamp !== '' ? (time() - (int) strtotime($stamp)) : 0;
+        if ($storedState['state'] !== 'STOP_REQUESTED' && $umurDetik > 3600) {
+            transitionBotConversation($pdo, $phone, 'ACTIVE', 'Pulih otomatis', 1.0,
+                'State ' . $storedState['state'] . ' kedaluwarsa setelah ' . round($umurDetik / 60) . ' menit', null, false, true);
+            logIt("AUTOMATION AUTO-RESUME: phone=$phone state={$storedState['state']} umur={$umurDetik}s");
+        } else {
+            if ($text !== '') {
+                saveHistory($pdo, $phone, 'user', $text);
+            }
+            logIt("AUTOMATION BLOCKED: phone=$phone state={$storedState['state']}");
+
+            // (2) Pelanggan yang marah/kecewa TIDAK boleh dibiarkan tanpa jawaban:
+            //     minta maaf + janji evaluasi, dan admin diberi tahu (satu kali per
+            //     pesan marah — supaya tidak ada keluhan yang menguap tanpa jejak).
+            if (preg_match('/\b(marah|kesal|kecewa|parah|mengecewakan|komplain|keluhan|tidak profesional|gimana sih|kok bisa)\b/ui', (string) $text)) {
+                try {
+                    sendWA($phone, "Mohon maaf sekali kak 🙏 keluhan Kakak sudah kami catat dan akan kami evaluasi, admin kami hubungi sekarang ya.", $token, $url);
+                    foreach ($ADMIN_PHONES as $p) {
+                        sendWA($p, "⚠️ Pelanggan marah (state {$storedState['state']}): $phone\n\"" . mb_substr((string) $text, 0, 160) . "\"\nBot sudah minta maaf & janji evaluasi — mohon ditindaklanjuti.", $token, $url);
+                    }
+                    logIt("MARAH SAAT TERKUNCI: phone=$phone state={$storedState['state']} — minta maaf + admin diberi tahu");
+                } catch (\Throwable $e) {
+                    logIt("[SEND GAGAL] maaf-marah $phone: " . $e->getMessage());
+                }
+            }
+            http_response_code(200); exit('OK');
         }
-        logIt("AUTOMATION BLOCKED: phone=$phone state={$storedState['state']}");
-        http_response_code(200); exit('OK');
     }
 
     try {
@@ -840,7 +871,7 @@ if (!$isFromMe && !$isGroup) {
         logIt("EMOTION HISTORY ERROR: " . $e->getMessage());
         $emotionHistory = [];
     }
-    $emotionAnalysis = WhatsAppEmotionDetector::analyze($text, $emotionHistory);
+    $emotionAnalysis = WhatsAppEmotionDetector::analyze(($teksAsli ?? '') !== '' ? $teksAsli : (string) $text, $emotionHistory);
     $GLOBALS['_bot_wa_caution_mode'] = $storedState['state'] === 'CAUTION' || $emotionAnalysis['state'] === 'CAUTION';
     $messageIdForState = $data['id'] ?? $data['message_id'] ?? $data['msg_id'] ?? null;
 
