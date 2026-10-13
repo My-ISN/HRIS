@@ -181,4 +181,99 @@ class GoogleContacts extends BaseController
 
         return $this->response->setJSON($res);
     }
+
+    /**
+     * Sinkronisasi kontak otomatis dari cron (TANPA sesi login) — dipakai cron
+     * sistem VPS tiap 00:00 WIB supaya tidak lagi bergantung pada tombol manual.
+     *
+     * URL   : /erp/google-contacts/cron-sync?max=200
+     * Token : parameter ?token=... atau header X-Cron-Token. Nilainya diambil dari
+     *         setelan gateway ci_agent_settings.api_token (sama dengan token yang
+     *         dipakai jembatan dashboard), cadangan dari .env server
+     *         (ISKOM_AGENT_API_TOKEN / ISKOM_HRIS_TOKEN). Token tidak pernah
+     *         ditampilkan ke layar.
+     * Kalau token belum dikonfigurasi, permintaan ditolak (fail-closed) —
+     * endpoint ini tidak pernah berjalan tanpa kunci.
+     *
+     * Parameter tambahan (opsional):
+     *   max=200        batas jumlah penyewa diproses sekali jalan (maks 1000)
+     *   mode=sync      (bawaan) simpan kontak penyewa yang belum tersimpan
+     *   mode=bersihkan rapikan kontak lama yang masih ber-penanda [IK];
+     *                  tambahkan apply=1 untuk benar-benar menulis ke Google
+     *                  (tanpa apply=1 selalu mode uji / dry-run)
+     */
+    public function cron_sync()
+    {
+        $token    = trim((string)($this->request->getGet('token') ?: $this->request->getHeaderLine('X-Cron-Token')));
+        $expected = $this->_tokenCron();
+
+        if ($expected === '') {
+            log_message('error', '[GoogleContacts] cron-sync dipanggil, tetapi token cron belum dikonfigurasi di server.');
+            return $this->response->setJSON([
+                'status'  => false,
+                'message' => 'Token cron belum dikonfigurasi di server; permintaan ditolak.',
+            ])->setStatusCode(503);
+        }
+
+        if ($token === '' || !hash_equals($expected, $token)) {
+            return $this->response->setJSON([
+                'status'  => false,
+                'message' => 'Token cron tidak valid.',
+            ])->setStatusCode(403);
+        }
+
+        $companyId = (int)($this->request->getGet('company_id') ?: 2);
+        $maks      = max(1, min((int)($this->request->getGet('max') ?: 200), 1000));
+        $mode      = strtolower(trim((string)($this->request->getGet('mode') ?: 'sync')));
+
+        if ($mode === 'bersihkan') {
+            $dryRun  = ((string)$this->request->getGet('apply') !== '1');
+            $laporan = $this->contactsService->perbaikiPenandaKontak($companyId, $dryRun);
+            log_message('info', '[GoogleContacts] cron-sync bersihkan: ' . ($laporan['message'] ?? ''));
+            return $this->response->setJSON($laporan);
+        }
+
+        try {
+            $hasil = $this->contactsService->syncSemuaPending($companyId, $maks);
+        } catch (\Throwable $e) {
+            // Database/Google bermasalah: laporkan sebagai JSON yang terbaca di log cron,
+            // bukan halaman error 500 yang tidak berguna untuk cron.
+            log_message('error', '[GoogleContacts] cron-sync gagal: ' . $e->getMessage());
+            return $this->response->setJSON([
+                'status'  => false,
+                'message' => 'Sinkron kontak gagal: ' . $e->getMessage(),
+            ]);
+        }
+
+        log_message('info', '[GoogleContacts] cron-sync: ' . ($hasil['message'] ?? ''));
+        return $this->response->setJSON($hasil);
+    }
+
+    /**
+     * Token rahasia untuk cron sinkron kontak.
+     * Sumber pertama: setelan ci_agent_settings.api_token (dipakai juga oleh
+     * jembatan dashboard), cadangan: .env server. Tidak pernah dicetak ke tampilan.
+     */
+    protected function _tokenCron(): string
+    {
+        try {
+            $db  = \Config\Database::connect();
+            $row = $db->query("SELECT setting_value FROM ci_agent_settings WHERE setting_key = 'api_token' LIMIT 1")->getRowArray();
+            if (!empty($row['setting_value'])) {
+                return trim((string)$row['setting_value']);
+            }
+        } catch (\Throwable $e) {
+            log_message('error', '[GoogleContacts] gagal membaca token cron: ' . $e->getMessage());
+        }
+
+        foreach (['GOOGLE_CONTACTS_CRON_TOKEN', 'ISKOM_AGENT_API_TOKEN', 'ISKOM_HRIS_TOKEN'] as $kunci) {
+            // env() membaca $_ENV/$_SERVER (nilai .env CI4) dan getenv() sebagai cadangan.
+            $nilai = trim((string) (env($kunci) ?? (getenv($kunci) ?: '')));
+            if ($nilai !== '') {
+                return $nilai;
+            }
+        }
+
+        return '';
+    }
 }
