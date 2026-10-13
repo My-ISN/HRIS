@@ -315,7 +315,15 @@ if (!function_exists('company_membership_details')) {
 		$user_info = $UsersModel->where('user_id', $usession['sup_user_id'])->first();
 
 		$company_membership = $CompanymembershipModel->where('company_id', $usession['sup_user_id'])->first();
+		// [13 Okt 2026] Akun tanpa baris langganan dulu membuat seluruh dashboard error 500
+		// ("Trying to access array offset on null"). Sekarang kembalikan data netral.
+		if (empty($company_membership) || empty($company_membership['membership_id'])) {
+			return array('plan_msg' => '', 'plan_duration' => '', 'diff_days' => 99999);
+		}
 		$subs_plan = $MembershipModel->where('membership_id', $company_membership['membership_id'])->first();
+		if (empty($subs_plan)) {
+			return array('plan_msg' => '', 'plan_duration' => '', 'diff_days' => 99999);
+		}
 
 		if ($subs_plan['plan_duration'] == 1) {
 			if ($subs_plan['membership_id'] == 1) {
