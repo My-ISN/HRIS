@@ -999,23 +999,18 @@ class RentalPublic extends BaseController
             $destLng = (float)$lng;
         } elseif (!empty($address)) {
             $cleanAddress = preg_replace('/\s+/', ' ', $address);
-            $queryUrl = "https://nominatim.openstreetmap.org/search?q=" . urlencode($cleanAddress) . "&format=json&limit=1&countrycodes=id";
 
-            try {
-                $client = \Config\Services::curlrequest(['timeout' => 2.5]);
-                $response = $client->get($queryUrl, [
-                    'headers' => [
-                        'User-Agent' => 'IskomShippingCalc/1.0 (info@istanakomputer.com)'
-                    ]
-                ]);
-                if ($response->getStatusCode() === 200) {
-                    $json = json_decode($response->getBody(), true);
-                    if (!empty($json[0]['lat']) && !empty($json[0]['lon'])) {
-                        $destLat = (float)$json[0]['lat'];
-                        $destLng = (float)$json[0]['lon'];
-                    }
-                }
-            } catch (\Throwable $e) {}
+            // Sebelumnya: satu kueri, Nominatim limit=1, timeout 2,5 detik. Alamat seperti
+            // "Margonda Residence 5 belakang Dmall, Depok" tidak ketemu -> jatuh ke koordinat
+            // pusat kecamatan (Beji) -> 21,6 km, padahal titik sebenarnya 19,8 km, sehingga
+            // form publik menolak pelanggan yang sebenarnya masuk jangkauan.
+            // Sekarang: beberapa kandidat kueri + 5 kandidat per kueri + penilaian tingkat wilayah,
+            // dan Photon sebagai cadangan sebelum tabel koordinat wilayah.
+            $destCoord = $this->geocodeAlamatTerbaik($cleanAddress);
+            if ($destCoord) {
+                $destLat = $destCoord['lat'];
+                $destLng = $destCoord['lng'];
+            }
 
             // Fallback koordinat jika external geocode gagal
             if ($destLat === null) {
@@ -1120,6 +1115,171 @@ class RentalPublic extends BaseController
             'tier_id'         => $matchedTier['constants_id'] ?? null,
             'is_out_of_range' => !empty($matchedTier['is_out_of_range'])
         ]);
+    }
+
+    /**
+     * Geocode alamat menjadi koordinat: coba beberapa bentuk kueri, ambil 5 kandidat tiap kueri,
+     * lalu pilih kandidat yang paling cocok — bukan kandidat pertama (limit=1 membuat alamat
+     * lengkap jatuh ke tingkat kota/kecamatan dan jaraknya jadi salah).
+     */
+    private function geocodeAlamatTerbaik(string $alamat): ?array
+    {
+        $kandidatKueri = $this->kandidatKueriAlamat($alamat);
+        $noise = ['jalan', 'jl', 'kelurahan', 'kel', 'kecamatan', 'kec', 'kabupaten', 'kab', 'kota',
+                  'provinsi', 'rt', 'rw', 'blok', 'nomor', 'no', 'belakang', 'blkg', 'samping',
+                  'depan', 'seberang', 'dekat', 'dmal', 'dmall', 'mall', 'residence', 'apartment',
+                  'apartemen', 'tower'];
+        $kataAlamat = array_values(array_diff(
+            array_filter(preg_split('/[^a-z0-9]+/i', strtolower($alamat)), fn($k) => strlen($k) >= 3),
+            $noise
+        ));
+
+        foreach ($kandidatKueri as $kueri) {
+            foreach (['nominatim', 'photon'] as $layanan) {
+                $daftar = $this->cariLokasi($layanan, $kueri);
+                if (empty($daftar)) {
+                    continue;
+                }
+                $terbaik = null;
+                $skorTerbaik = -1;
+                foreach ($daftar as $d) {
+                    $skor = $this->skorKandidat($d, $kataAlamat);
+                    if ($skor > $skorTerbaik) {
+                        $skorTerbaik = $skor;
+                        $terbaik = $d;
+                    }
+                }
+                if ($terbaik !== null && $skorTerbaik >= 6) {
+                    $lat = $terbaik['lat'] ?? ($terbaik['geometry']['coordinates'][1] ?? null);
+                    $lng = $terbaik['lon'] ?? ($terbaik['geometry']['coordinates'][0] ?? null);
+                    if ($lat !== null && $lng !== null) {
+                        return ['lat' => (float)$lat, 'lng' => (float)$lng, 'skor' => $skorTerbaik, 'kueri' => $kueri];
+                    }
+                }
+            }
+        }
+
+        return null;
+    }
+
+    /** Bentuk-bentuk kueri alamat, dari yang paling lengkap sampai wilayah saja. */
+    private function kandidatKueriAlamat(string $alamat): array
+    {
+        $bersih = trim(preg_replace('/\s+/', ' ', $alamat));
+        $kandidat = [$bersih];
+
+        // buang keterangan patokan ("belakang Dmall") dan nomor rumah
+        $tanpaPatokan = preg_replace('/\b(belakang|blkg|samping|depan|seberang|dekat|dmal|dmall|mall)\b.*/i', '', $bersih);
+        $tanpaPatokan = trim(preg_replace('/\b(no|nomor|rt|rw|blok)\b\.?\s*\d+[a-z]?/i', '', $tanpaPatokan), " ,.-");
+        if ($tanpaPatokan !== '' && $tanpaPatokan !== $bersih) {
+            $kandidat[] = $tanpaPatokan;
+        }
+
+        // buang kode pos + kata administratif
+        $dasar = $tanpaPatokan !== '' ? $tanpaPatokan : $bersih;
+        $tanpaAdm = preg_replace('/\b(kelurahan|kel|kecamatan|kec|kabupaten|kab|kota|provinsi|kode pos|jalan|jl)\b\.?/i', '', $dasar);
+        $tanpaAdm = trim(preg_replace('/\b\d{5}\b/', '', $tanpaAdm), " ,.-");
+        if ($tanpaAdm !== '') {
+            $kandidat[] = $tanpaAdm;
+        }
+
+        // 3 lalu 2 komponen wilayah terakhir
+        $bagian = array_values(array_filter(array_map('trim', explode(',', $tanpaAdm !== '' ? $tanpaAdm : $bersih))));
+        if (count($bagian) >= 3) {
+            $kandidat[] = implode(', ', array_slice($bagian, -3));
+        }
+        if (count($bagian) >= 2) {
+            $kandidat[] = implode(', ', array_slice($bagian, -2));
+        }
+
+        return array_values(array_unique(array_filter($kandidat)));
+    }
+
+    /** Ambil sampai 5 kandidat dari Nominatim atau Photon. */
+    private function cariLokasi(string $layanan, string $kueri): array
+    {
+        try {
+            $client = \Config\Services::curlrequest(['timeout' => 7]);
+            $ua = ['User-Agent' => 'IskomShippingCalc/1.0 (info@istanakomputer.com)'];
+
+            if ($layanan === 'photon') {
+                $url = 'https://photon.komoot.io/api/?q=' . urlencode($kueri) . '&limit=5';
+                $res = $client->get($url, ['headers' => $ua]);
+                if ($res->getStatusCode() !== 200) {
+                    return [];
+                }
+                $json = json_decode($res->getBody(), true);
+                $keluar = [];
+                foreach (($json['features'] ?? []) as $f) {
+                    $c = $f['geometry']['coordinates'] ?? null;
+                    if (!$c) {
+                        continue;
+                    }
+                    $p = $f['properties'] ?? [];
+                    $keluar[] = [
+                        'lat'          => (float)$c[1],
+                        'lng'          => (float)$c[0],
+                        'display_name' => trim(implode(' ', array_filter([
+                            $p['name'] ?? '', $p['street'] ?? '', $p['suburb'] ?? '',
+                            $p['district'] ?? '', $p['city'] ?? '', $p['state'] ?? '',
+                        ]))),
+                        'type'         => $p['type'] ?? '',
+                        'address'      => array_filter([
+                            'suburb'       => $p['suburb'] ?? '',
+                            'village'      => $p['locality'] ?? '',
+                            'city_district' => $p['district'] ?? '',
+                            'city'         => $p['city'] ?? '',
+                            'county'       => $p['county'] ?? '',
+                            'state'        => $p['state'] ?? '',
+                        ]),
+                    ];
+                }
+                return $keluar;
+            }
+
+            $url = 'https://nominatim.openstreetmap.org/search?q=' . urlencode($kueri)
+                 . '&format=json&limit=5&countrycodes=id&addressdetails=1';
+            $res = $client->get($url, ['headers' => $ua]);
+            if ($res->getStatusCode() !== 200) {
+                return [];
+            }
+            $json = json_decode($res->getBody(), true);
+            return is_array($json) ? $json : [];
+        } catch (\Throwable $e) {
+            return [];
+        }
+    }
+
+    /** Nilai kecocokan kandidat: kecocokan kata alamat + bobot tingkat wilayah. */
+    private function skorKandidat(array $kandidat, array $kataAlamat): int
+    {
+        $alamat = (array)($kandidat['address'] ?? []);
+        $teks = strtolower(($kandidat['display_name'] ?? '') . ' ' . implode(' ', $alamat));
+        $skor = 0;
+
+        foreach ($kataAlamat as $kata) {
+            if ($kata !== '' && strpos($teks, $kata) !== false) {
+                $skor += 2;
+            }
+        }
+
+        $bobotTingkat = [
+            'road' => 8, 'house_number' => 8,
+            'suburb' => 6, 'village' => 6, 'city_district' => 6, 'neighbourhood' => 6,
+            'postcode' => 4, 'county' => 4,
+            'city' => 2, 'town' => 2, 'state' => 1,
+        ];
+        foreach ($bobotTingkat as $tingkat => $bobot) {
+            if (!empty($alamat[$tingkat])) {
+                $skor += $bobot;
+                break;
+            }
+        }
+        if (!empty($kandidat['type']) && isset($bobotTingkat[$kandidat['type']])) {
+            $skor += $bobotTingkat[$kandidat['type']];
+        }
+
+        return $skor;
     }
 
     private function getJabodetabekFallbackCoords(string $address): ?array
