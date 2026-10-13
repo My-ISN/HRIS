@@ -1104,6 +1104,22 @@ class RentalPublic extends BaseController
         $costAntar   = (int)($matchedTier['field_one'] ?? 25000);
         $costJemput  = (int)($matchedTier['field_two'] ?? 55000);
         $tierName    = $matchedTier['category_name'] ?? 'Standar';
+        $isOutOfRange = !empty($matchedTier['is_out_of_range']);
+
+        // Minimal masa sewa mengikuti URUTAN tier di tabel Biaya Kirim (sumber kebenaran Owner):
+        // tier pertama (mis. 1-20 km) tanpa minimal, tier kedua 2 minggu, tier ketiga 1 bulan.
+        // Jadi kalau Owner mengubah rentangnya di menu Biaya Kirim, aturan ini ikut berubah.
+        $minSewaHari = 0;
+        foreach ($shippingCosts as $urutan => $sc) {
+            if (($matchedTier['constants_id'] ?? null) == ($sc['constants_id'] ?? null)) {
+                $minSewaHari = $urutan <= 0 ? 0 : ($urutan === 1 ? 14 : 30);
+                break;
+            }
+        }
+        if ($isOutOfRange) {
+            $minSewaHari = 0;
+        }
+        $maksKm = (float)(($shippingCosts[count($shippingCosts) - 1]['max_km'] ?? 0));
 
         return $this->response->setJSON([
             'status'          => true,
@@ -1113,7 +1129,9 @@ class RentalPublic extends BaseController
             'cost_jemput'     => $costJemput,
             'tier_name'       => $tierName,
             'tier_id'         => $matchedTier['constants_id'] ?? null,
-            'is_out_of_range' => !empty($matchedTier['is_out_of_range'])
+            'min_sewa_hari'   => $minSewaHari,
+            'maks_km'         => $maksKm,
+            'is_out_of_range' => $isOutOfRange
         ]);
     }
 

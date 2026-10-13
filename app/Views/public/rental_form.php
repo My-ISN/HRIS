@@ -3092,9 +3092,11 @@ function fetchDynamicShipping(lat, lng, address) {
       const btnNextStep2 = document.getElementById('btn-next-step2');
       const radioGroup = document.getElementById('shipping-radio-group');
       
-      if (data.distance_km > 20) {
+      // Ambang jarak TIDAK ditulis di sini: ikuti tabel Biaya Kirim lewat is_out_of_range
+      // + min_sewa_hari + maks_km dari server (calculate-shipping).
+      if (data.is_out_of_range) {
         if (badge) {
-          badge.innerHTML = `<span style="color:#dc3545;font-weight:700;">❌ Jarak terlalu jauh (~${data.distance_km} km). Maksimal pengiriman adalah 20 km.</span>`;
+          badge.innerHTML = `<span style="color:#dc3545;font-weight:700;">❌ Jarak rute jalan ~${data.distance_km} km, di luar jangkauan pengantaran kami${data.maks_km ? ' (maksimal ' + data.maks_km + ' km)' : ''}.</span>`;
         }
         if (btnNextStep2) {
           btnNextStep2.disabled = true;
@@ -3106,8 +3108,14 @@ function fetchDynamicShipping(lat, lng, address) {
           radioGroup.style.pointerEvents = 'none';
         }
       } else {
+        const sewaHari = parseInt(data.min_sewa_hari) || 0;
+        let catatanMinSewa = '';
+        if (sewaHari > 0) {
+          const teksSewa = sewaHari >= 30 ? '1 bulan' : (sewaHari >= 14 ? '2 minggu' : sewaHari + ' hari');
+          catatanMinSewa = ` <span style="color:#dc3545;font-weight:600;">minimal masa sewa ${teksSewa}</span>`;
+        }
         if (badge) {
-          badge.innerHTML = `<span style="color:#28a745;font-weight:700;">📍 Jarak rute jalan: ~${data.distance_km} km</span> <span style="font-size:11px;color:var(--muted);">(${data.tier_name}) dari Kantor Iskom Kp. Makasar</span>`;
+          badge.innerHTML = `<span style="color:#28a745;font-weight:700;">📍 Jarak rute jalan: ~${data.distance_km} km</span> <span style="font-size:11px;color:var(--muted);">(${data.tier_name}) dari Kantor Iskom Kp. Makasar${catatanMinSewa}</span>`;
         }
         if (btnNextStep2) {
           btnNextStep2.disabled = false;
