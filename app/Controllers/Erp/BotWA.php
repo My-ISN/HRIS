@@ -2470,10 +2470,18 @@ if ($reply && !$isGroupDilayani && ($penandaStopEmosi || preg_match('/(sambungka
     $stmtHandoff = $pdo->prepare("SELECT updated_at FROM bot_paused_phones WHERE phone = ? AND paused_by = 'handoff'");
     $stmtHandoff->execute([$phone]);
     $terakhirHandoff = $stmtHandoff->fetchColumn();
-    $perluKabar = true;
-    if ($terakhirHandoff) {
+    // Perintah Owner 13 Okt 2026: "ngga usah ada ini" — notifikasi WA alih-ke-admin
+    // DIMATIKAN. Blok pengirimannya sengaja TIDAK dihapus: dulu dipasang karena ada
+    // pelanggan menunggu tanpa satu pun admin tahu (11 Okt 19:56). Hidupkan lagi cukup
+    // dengan mengubah nilai di bawah menjadi true.
+    $KABARI_ADMIN_SAAT_HANDOFF = false;
+    $perluKabar = $KABARI_ADMIN_SAAT_HANDOFF;
+    if ($perluKabar && $terakhirHandoff) {
         $selisihMenit = (time() - strtotime((string) $terakhirHandoff)) / 60;
         $perluKabar = $selisihMenit > 30; // cukup sekali per 30 menit per nomor
+    }
+    if (!$KABARI_ADMIN_SAAT_HANDOFF) {
+        logIt("ALIH KE ADMIN: notifikasi WA dimatikan (perintah Owner) — bot tetap dijeda 15 menit untuk $phone");
     }
 
     if ($perluKabar) {
@@ -2495,7 +2503,7 @@ if ($reply && !$isGroupDilayani && ($penandaStopEmosi || preg_match('/(sambungka
         // bergantung pada satu orang yang kebetulan membuka WA.
         sendWA(grupTimWa(), $notifHandoff, $token, $url);
         logIt("ALIH KE ADMIN: notifikasi + riwayat dikirim ke admin ($phone) dan ke grup tim");
-    } else {
+    } elseif ($KABARI_ADMIN_SAAT_HANDOFF) {
         logIt("ALIH KE ADMIN: sudah dikabari kurang dari 30 menit lalu, tidak diulang ($phone)");
     }
 
