@@ -53,6 +53,10 @@ class Dashboard extends BaseController
 		$CompanymembershipModel = new CompanymembershipModel();
 		// check company membership plan expiry date
 		$user_info = $UsersModel->where('user_id', $usession['sup_user_id'])->first();
+		// [13 Okt 2026] Layout dashboard (khususnya layout_main_company -> default/header.php)
+		// butuh $xin_system/$user_info; dulu tidak dikirim sehingga dashboard error 500.
+		$data['xin_system'] = $xin_system;
+		$data['user_info']  = $user_info;
 		$data['subview'] = view('erp/dashboard/index', $data);
 		return view('erp/layout/layout_main', $data); //page load
 	}

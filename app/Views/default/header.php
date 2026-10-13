@@ -131,7 +131,7 @@ $has_report_access = count(array_intersect($staff_resources, $report_resources))
 ?>
 
 <script>
-    const currentLanguage = "<?= $session->get('lang') ?? $xin_system['default_language']; ?>";
+    const currentLanguage = "<?= $session->get('lang') ?? ($xin_system['default_language'] ?? 'english'); ?>";
     console.log("Current Language:", currentLanguage);
 </script>
 
