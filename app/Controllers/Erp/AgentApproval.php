@@ -124,6 +124,37 @@ class AgentApproval extends BaseController
     }
 
     /**
+     * GET/POST erp/agent-approval/worklog
+     * Membaca kinerja Agen AI hari ini dari VPS (peringkat agen + tugas selesai).
+     * Pola sama dengan pending(): url+token diambil dari setelan gateway, panggilan
+     * dilakukan dari sisi server, dan balasan diteruskan apa adanya. Token tidak
+     * pernah dikirim ke browser.
+     */
+    public function worklog()
+    {
+        [$ok, $user] = $this->adminTerautentikasi();
+        if (!$ok) {
+            return $this->response->setJSON([
+                'status' => 'ERROR',
+                'error'  => 'Hanya Super Admin yang dapat melihat kinerja agen AI.',
+            ]);
+        }
+
+        $base  = rtrim($this->gateway('api_url', 'ISKOM_AGENT_API_URL'), '/');
+        $token = $this->gateway('api_token', 'ISKOM_AGENT_API_TOKEN');
+        if ($base === '' || $token === '') {
+            return $this->response->setJSON([
+                'status' => 'ERROR',
+                'error'  => 'Gateway agen AI belum dikonfigurasi (api_url / api_token).',
+            ]);
+        }
+
+        $hasil = $this->panggilVps($base . '/api/hris/worklog?token=' . rawurlencode($token));
+        $hasil['fetched_at'] = date('Y-m-d H:i:s');
+        return $this->response->setJSON($hasil);
+    }
+
+    /**
      * POST erp/agent-approval/decide
      * Owner menekan ACC / Tolak. Setelah ACC, pekerjaan diteruskan ke Divisi IT
      * untuk merge — endpoint ini hanya mencatat keputusan Owner.
