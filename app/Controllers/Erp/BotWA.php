@@ -1565,7 +1565,16 @@ if ($pendingLoc !== null && isset($pendingLoc['jarak']) && !$isLocation) {
     $isPribadi     = strpos($jawaban, 'pribadi') !== false || strpos($jawaban, '1') !== false || strpos($jawaban, 'personal') !== false;
     $isPerusahaan  = strpos($jawaban, 'perusahaan') !== false || strpos($jawaban, '2') !== false || strpos($jawaban, 'kantor') !== false || strpos($jawaban, 'bisnis') !== false || strpos($jawaban, 'company') !== false;
 
-    if ($isPribadi) {
+    // Niat membatalkan/menunda diperiksa LEBIH DULU: di gerbang ini kata "cancel"
+    // sebelumnya dijawab pertanyaan yang sama, lalu setelah pelanggan menulis
+    // "pribadi" bot justru melanjutkan penawaran ongkir — pelanggan menghilang
+    // (kasus nyata 12 Okt 2026 11:45 WIB, nomor 6282122643775: "kak cancel dl ya").
+    if (preg_match('/\b(?:cancel|batal|batalkan|gak jadi|ga jadi|nggak jadi|tidak jadi|tdk jadi|nanti dulu|nanti aja|nanti saja|jangan dulu|gausah|ga usah|gak usah|nggak usah|tidak usah)\b/u', $jawaban)) {
+        expClearPending($pdo, $phone, 'location_type');
+        expClearPending($pdo, $phone, 'location_type_gate_try');
+        $replyMsg = "Baik kak, tidak masalah 🙏 Nanti kalau butuh sewa laptop lagi tinggal chat kami ya.";
+        logIt("LOC HANDLER: niat batal/menunda — pending lokasi dibersihkan, berhenti menawarkan (phone=$phone)");
+    } elseif ($isPribadi) {
         expClearPending($pdo, $phone, 'location_type');
         $ongkirInfo = getOngkirByJarak($pdo, $jarakTersimpan, 'pribadi');
         $ongkirMsg = "";
@@ -1605,9 +1614,21 @@ if ($pendingLoc !== null && isset($pendingLoc['jarak']) && !$isLocation) {
         }
         logIt("LOC HANDLER perusahaan: jarak=$jarakTersimpan km — paused for admin");
     } else {
-        // Jawaban tidak dikenali — tanya ulang
-        $replyMsg = "Maaf kak, kami belum mengerti jawabannya 😅\n\nRencananya sewa untuk:\n1. 🏠 *Pribadi*\n2. 🏢 *Perusahaan / Kantor*";
-        logIt("LOC HANDLER: jawaban tidak dikenali, tanya ulang");
+        // Jawaban tidak dikenali — gerbang ini tidak boleh menyandera percakapan:
+        // dilepas pada jawaban tak dikenal ke-2, memakai pola pelepas yang sudah
+        // dipakai gerbang sewa (sewa_type_gate_try).
+        $percobaanLoc = expGetPending($pdo, $phone, 'location_type_gate_try');
+        $percobaanLoc = is_scalar($percobaanLoc) ? (int) $percobaanLoc : 0;
+        if ($percobaanLoc >= 1) {
+            expClearPending($pdo, $phone, 'location_type');
+            expClearPending($pdo, $phone, 'location_type_gate_try');
+            $replyMsg = "Baik kak, tidak masalah 🙏 Kalau nanti sudah jelas mau sewa untuk *Pribadi* atau *Perusahaan*, tinggal chat kami lagi ya.";
+            logIt("LOC HANDLER: gerbang dilepas setelah jawaban tak dikenal ke-2 (phone=$phone)");
+        } else {
+            expSavePending($pdo, $phone, '1', 'location_type_gate_try');
+            $replyMsg = "Maaf kak, kami belum mengerti jawabannya 😅\n\nRencananya sewa untuk:\n1. 🏠 *Pribadi*\n2. 🏢 *Perusahaan / Kantor*";
+            logIt("LOC HANDLER: jawaban tidak dikenali, tanya ulang (percobaan 1)");
+        }
     }
 
     sendWA($phone, $replyMsg, $token, $url);
