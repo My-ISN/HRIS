@@ -91,6 +91,22 @@ if ($boleh_panel):
   var APV_CSRF_NAME = '<?= csrf_token() ?>';
   var APV_CSRF_HASH = '<?= csrf_hash() ?>';
 
+  // --- Pagination (murni sisi tampilan, tidak menyentuh server) --------------
+  // Jumlah item per halaman, bisa diubah lewat pilihan 10 / 25 / 50.
+  var APV_PER_DEFAULT = 10;
+  var APV_PER = APV_PER_DEFAULT;
+  // Halaman aktif per kelompok; sengaja disimpan di luar fungsi gambar() supaya
+  // posisi halaman tetap terjaga setelah "Muat ulang" atau setelah ACC/Tolak.
+  var APV_HAL = { owner: 1, hendry: 1, tanpa: 1, tiket: 1 };
+  // Data terakhir dari server, dipakai untuk menggambar ulang saat pindah halaman
+  // (tanpa perlu fetch ulang ke server).
+  var APV_DATA = null;
+
+  function jmlHalaman(total, per) {
+    if (total <= 0) { return 1; }
+    return Math.max(1, Math.ceil(total / per));
+  }
+
   function el(id) { return document.getElementById(id); }
 
   function aman(teks) {
@@ -146,20 +162,71 @@ if ($boleh_panel):
     return html;
   }
 
-  function kelompok(judul, keterangan, daftar, jenis, kosong) {
-    var html = '<div class="mb-3">' +
+  /**
+   * Bilah navigasi halaman sebuah kelompok.
+   * Hanya digambar bila isi kelompok lebih dari satu halaman; kalau tidak, kosong.
+   */
+  function bilahHalaman(kunci, total, hal, per) {
+    if (total <= per) { return ''; }
+
+    var jml   = jmlHalaman(total, per);
+    var dari  = (hal - 1) * per + 1;
+    var sampai = Math.min(hal * per, total);
+    var gaya  = 'border-radius:8px; font-size:11.5px; font-weight:700; padding:5px 12px;';
+
+    var html = '<div class="d-flex flex-wrap align-items-center justify-content-between mt-2 pt-2" style="gap:8px; border-top:1px solid #f1f5f9;">' +
+      '<small class="text-muted" style="font-size:11.5px;">Menampilkan ' + dari + '–' + sampai + ' dari ' + total + '</small>' +
+      '<div class="d-flex flex-wrap align-items-center" style="gap:6px;">' +
+        '<button type="button" class="btn btn-sm btn-outline-secondary apv-hal" data-kunci="' + aman(kunci) + '" data-arah="prev"' + (hal <= 1 ? ' disabled' : '') + ' style="' + gaya + '">‹ Sebelumnya</button>';
+
+    // Nomor halaman (jendela ringkas 5 angka) memakai gaya pagination Bootstrap tema Desk.
+    var dariHal   = Math.max(1, hal - 2);
+    var sampaiHal = Math.min(jml, dariHal + 4);
+    dariHal       = Math.max(1, sampaiHal - 4);
+
+    html += '<ul class="pagination pagination-sm mb-0" style="gap:4px;">';
+    for (var h = dariHal; h <= sampaiHal; h++) {
+      html += '<li class="page-item' + (h === hal ? ' active' : '') + '">' +
+        '<a class="page-link apv-hal" href="#" data-kunci="' + aman(kunci) + '" data-hal="' + h + '" style="border-radius:8px; font-size:11.5px; padding:4px 10px;">' + h + '</a>' +
+        '</li>';
+    }
+    html += '</ul>';
+
+    html += '<button type="button" class="btn btn-sm btn-outline-secondary apv-hal" data-kunci="' + aman(kunci) + '" data-arah="next"' + (hal >= jml ? ' disabled' : '') + ' style="' + gaya + '">Berikutnya ›</button>' +
+        '<span class="text-muted" style="font-size:11.5px; font-weight:600; padding-left:4px;">Halaman ' + hal + ' dari ' + jml + '</span>' +
+      '</div>' +
+    '</div>';
+
+    return html;
+  }
+
+  function kelompok(judul, keterangan, daftar, jenis, kosong, kunci) {
+    var total = daftar.length;
+    var jml   = jmlHalaman(total, APV_PER);
+    var hal   = parseInt(APV_HAL[kunci], 10) || 1;
+
+    // Kalau item berkurang (mis. setelah ACC) sampai halaman aktif kosong,
+    // mundur ke halaman terakhir yang masih berisi.
+    if (hal > jml) { hal = jml; }
+    if (hal < 1) { hal = 1; }
+    APV_HAL[kunci] = hal;
+
+    var html = '<div class="mb-3" id="apv_kelompok_' + aman(kunci) + '">' +
       '<div class="d-flex flex-wrap align-items-center mb-2" style="gap:8px;">' +
         '<div style="font-weight:700; font-size:13px; color:#1e293b;">' + aman(judul) + '</div>' +
-        '<span class="badge ' + (daftar.length > 0 ? 'badge-primary' : 'badge-light text-muted') + '" style="font-size:11px; border-radius:20px; padding:4px 10px;">' + daftar.length + '</span>' +
+        '<span class="badge ' + (total > 0 ? 'badge-primary' : 'badge-light text-muted') + '" style="font-size:11px; border-radius:20px; padding:4px 10px;">' + total + '</span>' +
         (keterangan ? '<small class="text-muted" style="font-size:11px;">' + aman(keterangan) + '</small>' : '') +
       '</div>';
 
-    if (daftar.length === 0) {
+    if (total === 0) {
       html += '<div class="text-muted" style="font-size:12px; padding:4px 0 0 0;"><i class="feather icon-check-circle text-success mr-1"></i>' + aman(kosong) + '</div>';
     } else {
-      for (var i = 0; i < daftar.length; i++) {
-        html += kartu(daftar[i], jenis);
+      var mulai  = (hal - 1) * APV_PER;
+      var irisan = daftar.slice(mulai, mulai + APV_PER);
+      for (var i = 0; i < irisan.length; i++) {
+        html += kartu(irisan[i], jenis);
       }
+      html += bilahHalaman(kunci, total, hal, APV_PER);
     }
 
     html += '</div>';
@@ -189,6 +256,9 @@ if ($boleh_panel):
     var tiket = Array.isArray(res.pending) ? res.pending : [];
     var tugas = Array.isArray(res.tugas_pending) ? res.tugas_pending : [];
 
+    // Simpan data terakhir supaya pindah halaman cukup menggambar ulang di sisi klien.
+    APV_DATA = res;
+
     var punya_owner  = [];
     var punya_hendry = [];
     var tanpa_pemilik = [];
@@ -216,23 +286,31 @@ if ($boleh_panel):
       '<span class="badge badge-light-primary" style="font-size:11.5px; border-radius:8px; padding:6px 10px; font-weight:600;">Perlu keputusan Bapak: ' + hitung_owner + '</span>' +
       '<span class="badge badge-light-info" style="font-size:11.5px; border-radius:8px; padding:6px 10px; font-weight:600;">Teknis (Pak Hendry): ' + hitung_hendry + '</span>' +
       '<span class="badge badge-light-secondary" style="font-size:11.5px; border-radius:8px; padding:6px 10px; font-weight:600;">Tiket agen: ' + hitung_tiket + '</span>' +
-      (tanpa_pemilik.length > 0 ? '<span class="badge badge-light-warning" style="font-size:11.5px; border-radius:8px; padding:6px 10px; font-weight:600;">Tanpa penanda pemilik: ' + tanpa_pemilik.length + '</span>' : '');
+      (tanpa_pemilik.length > 0 ? '<span class="badge badge-light-warning" style="font-size:11.5px; border-radius:8px; padding:6px 10px; font-weight:600;">Tanpa penanda pemilik: ' + tanpa_pemilik.length + '</span>' : '') +
+      '<span class="d-inline-flex align-items-center" style="gap:6px; margin-left:auto;">' +
+        '<small class="text-muted" style="font-size:11.5px;">Per halaman</small>' +
+        '<select id="apv_per" class="form-control form-control-sm" style="border-radius:8px; font-size:11.5px; height:auto; padding:4px 8px; width:auto;">' +
+          '<option value="10"' + (APV_PER === 10 ? ' selected' : '') + '>10</option>' +
+          '<option value="25"' + (APV_PER === 25 ? ' selected' : '') + '>25</option>' +
+          '<option value="50"' + (APV_PER === 50 ? ' selected' : '') + '>50</option>' +
+        '</select>' +
+      '</span>';
 
     var html = '';
 
     html += kelompok('Perlu keputusan Bapak', 'Menunggu ACC Owner', punya_owner, 'tugas',
-      'Tidak ada tugas yang menunggu keputusan Bapak saat ini.');
+      'Tidak ada tugas yang menunggu keputusan Bapak saat ini.', 'owner');
 
     html += kelompok('Teknis — Pak Hendry', 'Ditangani Divisi IT / teknis', punya_hendry, 'tugas',
-      'Tidak ada tugas teknis yang menunggu saat ini.');
+      'Tidak ada tugas teknis yang menunggu saat ini.', 'hendry');
 
     if (tanpa_pemilik.length > 0) {
       html += kelompok('Belum berlabel pemilik', 'Antrean tanpa penanda pemilik dari server', tanpa_pemilik, 'tugas',
-        'Tidak ada.');
+        'Tidak ada.', 'tanpa');
     }
 
     html += kelompok('Tiket (persetujuan agen)', 'Tiket agen AI yang menunggu ACC', tiket, 'tiket',
-      'Tidak ada tiket yang menunggu ACC saat ini.');
+      'Tidak ada tiket yang menunggu ACC saat ini.', 'tiket');
 
     muatan.innerHTML = html;
   }
@@ -341,16 +419,63 @@ if ($boleh_panel):
   }
 
   document.addEventListener('click', function (ev) {
-    var tombol = ev.target && ev.target.closest ? ev.target.closest('.apv-setujui, .apv-tolak') : null;
-    if (!tombol) { return; }
-    ev.preventDefault();
-    var id = tombol.getAttribute('data-id');
-    if (tombol.classList.contains('apv-setujui')) {
-      putuskan(id, 'APPROVED', tombol);
-    } else {
-      var ya = window.confirm('Tolak ' + id + '?\nAgen akan menghentikan pekerjaan ini.');
-      if (ya) { putuskan(id, 'REJECTED', tombol); }
+    var sasaran = ev.target;
+    if (!sasaran || !sasaran.closest) { return; }
+
+    // Tombol keputusan (Setujui / Tolak) — berlaku di halaman mana pun.
+    var tombol = sasaran.closest('.apv-setujui, .apv-tolak');
+    if (tombol) {
+      ev.preventDefault();
+      var id = tombol.getAttribute('data-id');
+      if (tombol.classList.contains('apv-setujui')) {
+        putuskan(id, 'APPROVED', tombol);
+      } else {
+        var ya = window.confirm('Tolak ' + id + '?\nAgen akan menghentikan pekerjaan ini.');
+        if (ya) { putuskan(id, 'REJECTED', tombol); }
+      }
+      return;
     }
+
+    // Navigasi halaman: cukup menggambar ulang dari data terakhir (tanpa fetch ulang).
+    var pager = sasaran.closest('.apv-hal');
+    if (pager) {
+      ev.preventDefault();
+      if (pager.disabled) { return; }
+      var kunci = pager.getAttribute('data-kunci');
+      if (!kunci || !(kunci in APV_HAL)) { return; }
+
+      var nomor = pager.getAttribute('data-hal');
+      var arah  = pager.getAttribute('data-arah');
+      var kini  = parseInt(APV_HAL[kunci], 10) || 1;
+
+      if (nomor !== null && nomor !== undefined) {
+        APV_HAL[kunci] = parseInt(nomor, 10) || 1;
+      } else if (arah === 'prev') {
+        APV_HAL[kunci] = Math.max(1, kini - 1);
+      } else if (arah === 'next') {
+        APV_HAL[kunci] = kini + 1;
+      }
+
+      if (APV_DATA) {
+        gambar(APV_DATA);
+        var kelompokBaru = el('apv_kelompok_' + kunci);
+        if (kelompokBaru && typeof kelompokBaru.scrollIntoView === 'function') {
+          try { kelompokBaru.scrollIntoView({ block: 'nearest' }); } catch (e) { /* opsional */ }
+        }
+      }
+      return;
+    }
+  });
+
+  // Ubah jumlah item per halaman (10 / 25 / 50). Digambar ulang dari data terakhir.
+  document.addEventListener('change', function (ev) {
+    if (!ev.target || ev.target.id !== 'apv_per') { return; }
+    var nilai = parseInt(ev.target.value, 10);
+    if (!(nilai === 10 || nilai === 25 || nilai === 50)) { nilai = APV_PER_DEFAULT; }
+    APV_PER = nilai;
+    // Kembali ke halaman 1 tiap kelompok supaya tidak melewati batas halaman baru.
+    APV_HAL = { owner: 1, hendry: 1, tanpa: 1, tiket: 1 };
+    if (APV_DATA) { gambar(APV_DATA); }
   });
 
   var tombolMuatUlang = el('apv_refresh');
