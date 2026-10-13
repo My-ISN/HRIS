@@ -397,6 +397,11 @@ $isLocation = ($type === 'location') ||
                     stripos($text, 'maps.app.goo.gl') !== false || 
                     stripos($text, 'goo.gl/maps') !== false);
 if ($isLocation) {
+    // Simpan teks ASLI dari pelanggan: teks hasil locationToText() adalah kalimat
+    // buatan bot sendiri ("...sambungkan ke admin...") dan TIDAK boleh dipakai
+    // sebagai masukan detektor emosi — dulu itu memicu HUMAN_HANDOFF palsu,
+    // setelah itu bot diam selamanya untuk nomor tersebut.
+    $teksAsli = (string) $text;
     $locData = parseLocation($data);
     if ($locData) {
         $text = locationToText($locData);
@@ -827,11 +832,37 @@ if ($isAdmin && $type === 'text') {
 if (!$isFromMe && !$isGroup) {
     $storedState = getBotConversationState($pdo, $phone);
     if (in_array($storedState['state'], ['PAUSED_EMOTION', 'STOP_REQUESTED', 'HUMAN_HANDOFF'], true)) {
-        if ($text !== '') {
-            saveHistory($pdo, $phone, 'user', $text);
+        // (1) State tidak boleh menyandera pelanggan selamanya. PAUSED_EMOTION &
+        //     HUMAN_HANDOFF dilepas sendiri setelah 60 menit sehingga percakapan
+        //     kembali dilayani bot; STOP_REQUESTED (minta jangan dibalas) tetap dihormati.
+        $stamp = (string) ($storedState['updated_at'] ?? $storedState['created_at'] ?? '');
+        $umurDetik = $stamp !== '' ? (time() - (int) strtotime($stamp)) : 0;
+        if ($storedState['state'] !== 'STOP_REQUESTED' && $umurDetik > 3600) {
+            transitionBotConversation($pdo, $phone, 'ACTIVE', 'Pulih otomatis', 1.0,
+                'State ' . $storedState['state'] . ' kedaluwarsa setelah ' . round($umurDetik / 60) . ' menit', null, false, true);
+            logIt("AUTOMATION AUTO-RESUME: phone=$phone state={$storedState['state']} umur={$umurDetik}s");
+        } else {
+            if ($text !== '') {
+                saveHistory($pdo, $phone, 'user', $text);
+            }
+            logIt("AUTOMATION BLOCKED: phone=$phone state={$storedState['state']}");
+
+            // (2) Pelanggan yang marah/kecewa TIDAK boleh dibiarkan tanpa jawaban:
+            //     minta maaf + janji evaluasi, dan admin diberi tahu (satu kali per
+            //     pesan marah — supaya tidak ada keluhan yang menguap tanpa jejak).
+            if (preg_match('/\b(marah|kesal|kecewa|parah|mengecewakan|komplain|keluhan|tidak profesional|gimana sih|kok bisa)\b/ui', (string) $text)) {
+                try {
+                    sendWA($phone, "Mohon maaf sekali kak 🙏 keluhan Kakak sudah kami catat dan akan kami evaluasi, admin kami hubungi sekarang ya.", $token, $url);
+                    foreach ($ADMIN_PHONES as $p) {
+                        sendWA($p, "⚠️ Pelanggan marah (state {$storedState['state']}): $phone\n\"" . mb_substr((string) $text, 0, 160) . "\"\nBot sudah minta maaf & janji evaluasi — mohon ditindaklanjuti.", $token, $url);
+                    }
+                    logIt("MARAH SAAT TERKUNCI: phone=$phone state={$storedState['state']} — minta maaf + admin diberi tahu");
+                } catch (\Throwable $e) {
+                    logIt("[SEND GAGAL] maaf-marah $phone: " . $e->getMessage());
+                }
+            }
+            http_response_code(200); exit('OK');
         }
-        logIt("AUTOMATION BLOCKED: phone=$phone state={$storedState['state']}");
-        http_response_code(200); exit('OK');
     }
 
     try {
@@ -840,7 +871,7 @@ if (!$isFromMe && !$isGroup) {
         logIt("EMOTION HISTORY ERROR: " . $e->getMessage());
         $emotionHistory = [];
     }
-    $emotionAnalysis = WhatsAppEmotionDetector::analyze($text, $emotionHistory);
+    $emotionAnalysis = WhatsAppEmotionDetector::analyze(($teksAsli ?? '') !== '' ? $teksAsli : (string) $text, $emotionHistory);
     $GLOBALS['_bot_wa_caution_mode'] = $storedState['state'] === 'CAUTION' || $emotionAnalysis['state'] === 'CAUTION';
     $messageIdForState = $data['id'] ?? $data['message_id'] ?? $data['msg_id'] ?? null;
 
@@ -2172,6 +2203,45 @@ if ($customer && isset($customer['invoice_number'])) {
 // Jika pelanggan lama ingin memperpanjang, berikan instruksi kuat di system prompt
 if ($isPerpanjang) {
     $system .= "\n\nPENTING: Pelanggan ini ingin MEMPERPANJANG / EXTEND sewa laptop. Karena dia adalah pelanggan aktif, DEPOSIT Rp700.000 TIDAK PERLU dibayarkan lagi (deposit lama masih ditahan/berlaku). Cukup hitung biaya sewa saja berdasarkan durasi tambahan (harga/hari × jumlah hari perpanjangan) tanpa deposit. JANGAN sebutkan deposit Rp700.000 dalam perhitungan biaya perpanjangan ini.";
+
+    // Masa sewa yang sedang berjalan — bot WAJIB melihat ini dulu sebelum menyebut tarif.
+    $tglAkhir = (string) ($customer['invoice_due_date'] ?? '');
+    $harian   = (int) ($customer['harga_harian'] ?? 0);
+    $lamaAsli = (int) ($customer['lama_sewa'] ?? 0);
+    if ($tglAkhir !== '') {
+        $sisaHari = (int) floor((strtotime($tglAkhir) - time()) / 86400);
+        $system .= "\n\nDATA SEWA BERJALAN (WAJIB dipakai, jangan mengarang): masa sewa pelanggan berakhir {$tglAkhir}";
+        if ($sisaHari >= 0) {
+            $system .= " (sisa {$sisaHari} hari dari hari ini)";
+        }
+        if ($lamaAsli > 0) {
+            $system .= ", durasi awal {$lamaAsli} hari";
+        }
+        if ($harian > 0) {
+            $system .= ", tarif yang sudah dibayar Rp" . number_format($harian, 0, ',', '.') . "/hari";
+        }
+        $system .= ". Sebutkan tanggal berakhirnya lebih dulu saat menjawab perpanjangan.";
+    }
+
+    // Tarif perpanjangan HANYA dari tabel mas_harga.
+    try {
+        $tier = $pdo->query("SELECT nama_group, nama_harga, harga, jenis_harga, satuan FROM mas_harga ORDER BY nama_group, CAST(nama_harga AS UNSIGNED)")->fetchAll(PDO::FETCH_ASSOC);
+        if ($tier) {
+            $ringkas = [];
+            foreach ($tier as $t) {
+                $ringkas[] = $t['nama_group'] . ' ' . $t['nama_harga'] . ' ' . $t['satuan'] . ' = Rp' . number_format((float) $t['harga'], 0, ',', '.') . ' (' . $t['jenis_harga'] . ')';
+            }
+            $system .= "\n\nDAFTAR TARIF RESMI (satu-satunya sumber harga — ambil angka dari daftar ini, JANGAN menghitung sendiri): " . implode('; ', array_slice($ringkas, 0, 40)) . ".";
+        }
+    } catch (\Throwable $e) {
+        logIt("WARN tarif perpanjangan mas_harga: " . $e->getMessage());
+    }
+    $system .= "\nAturan perpanjangan: (1) sebutkan dulu masa sewa berjalan berakhir kapan; (2) kutip tarif dari DAFTAR TARIF RESMI di atas sesuai durasi yang diminta; (3) JANGAN pernah memberi dua angka berbeda dalam satu percakapan, dan tarif per hari untuk durasi lebih panjang tidak boleh lebih mahal daripada durasi lebih pendek; (4) kalau ragu, tawarkan dikonfirmasi admin.";
+
+    // Bila data sewa untuk nomor ini TIDAK ditemukan: jangan mengarang harga.
+    if (empty($customer['invoice_due_date'])) {
+        $system .= "\n\nPENTING — DATA SEWA TIDAK DITEMUKAN untuk nomor WhatsApp ini: JANGAN menyebut harga perpanjangan sama sekali dan jangan mengira-ngira durasi. Tanyakan lebih dulu: (a) sewa ini didaftarkan atas nama siapa, (b) nomor HP yang dipakai saat mendaftar, (c) nomor invoice bila ada — sebab pelanggan mungkin sudah berganti nomor HP. Setelah datanya cocok (nomor/invoice cocok di sistem), baru hitung perpanjangan memakai DAFTAR TARIF RESMI di atas.";
+    }
 }
 
 // Aturan pembayaran sewa vs deposit
