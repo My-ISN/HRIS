@@ -269,15 +269,17 @@ class GoogleContactsService
 
         $peopleService = new PeopleService($client);
 
-        // 1. Tentukan Nama Pelanggan
+        // 1. Tentukan nama pelanggan & nama kontak
         $isPerusahaan = ($rental['jenis_sewa'] ?? '') === 'perusahaan';
-        $namaUtama    = trim($isPerusahaan ? ($rental['nama_perusahaan'] ?: $rental['nama_pribadi']) : $rental['nama_pribadi']);
-        if (empty($namaUtama)) {
-            $namaUtama = 'Penyewa #' . $rentalId;
-        }
 
-        // Format nama di Google Contacts: [IK] {Nama Pelanggan}
-        $contactDisplayName = '[IK] ' . $namaUtama;
+        // Nama kontak memakai nama penyewa APA ADANYA.
+        // [DIPERBAIKI 13 Okt 2026 - permintaan Owner] Dulu nama ditempeli penanda '[IK] '
+        // sehingga di buku telepon Owner muncul "[IK] Budi". Penanda itu TIDAK dipakai untuk
+        // mengenali kontak lama: kontak lama dilacak lewat kolom
+        // ci_rentals.google_contact_resource_name (plus nomor telepon), bukan lewat nama.
+        // Jadi penanda aman dihapus. namaKontakUntukPenyewa() juga menjaring kalau nama
+        // penyewa sendiri sudah terlanjur mengandung penanda (mis. data lama).
+        $contactDisplayName = self::namaKontakUntukPenyewa($rental, $rentalId);
 
         // 2. Format Nomor Telepon
         $phoneNumbers = [];
@@ -480,5 +482,298 @@ class GoogleContactsService
         $client->setHttpClient($guzzle);
 
         return $client;
+    }
+
+    // ══════════════════════════════════════════════════════════════════════════
+    //  Penanda lama '[IK]' + sinkron otomatis harian
+    //  (permintaan Owner, 13 Okt 2026)
+    // ══════════════════════════════════════════════════════════════════════════
+
+    /** Penanda yang dulu ditempel di depan nama kontak Google. */
+    public const PENANDA_LAMA = '[IK]';
+
+    /**
+     * Buang penanda lama '[IK]' dari nama kontak (dengan/tanpa spasi, apa pun
+     * huruf besar-kecilnya) lalu rapikan spasi ganda. Nama tanpa penanda
+     * dikembalikan apa adanya.
+     *
+     * Fungsi murni: tidak menyentuh database maupun Google, sehingga bisa diuji
+     * terpisah dan dipakai bersama oleh penyimpanan kontak, CLI pembersih, dan uji.
+     */
+    public static function tanpaPenandaIK(string $nama): string
+    {
+        $nama = self::rapikanSpasi($nama);
+        $nama = preg_replace('/^\[\s*ik\s*\]\s*/iu', '', $nama);
+
+        return self::rapikanSpasi((string) $nama);
+    }
+
+    /** Rapikan spasi ganda / spasi di ujung nama. */
+    private static function rapikanSpasi(string $teks): string
+    {
+        return trim((string) preg_replace('/\s+/u', ' ', $teks));
+    }
+
+    /** Apakah nama ini masih memakai penanda lama? Dipakai CLI pembersih. */
+    public static function memakaiPenandaIK(string $nama): bool
+    {
+        return (bool) preg_match('/^\[\s*ik\s*\]/iu', trim($nama));
+    }
+
+    /**
+     * Nama kontak untuk satu penyewa: nama penyewa apa adanya, tanpa penanda.
+     * Dipakai saveRentalContact() dan uji.
+     */
+    public static function namaKontakUntukPenyewa(array $rental, int $rentalId): string
+    {
+        $isPerusahaan = ($rental['jenis_sewa'] ?? '') === 'perusahaan';
+        $nama = trim((string) ($isPerusahaan
+            ? (($rental['nama_perusahaan'] ?? '') ?: ($rental['nama_pribadi'] ?? ''))
+            : ($rental['nama_pribadi'] ?? '')));
+
+        if ($nama === '') {
+            $nama = 'Penyewa #' . $rentalId;
+        }
+
+        return self::tanpaPenandaIK($nama);
+    }
+
+    /**
+     * Rencana perbaikan kontak yang SUDAH tersimpan dengan penanda lama.
+     * Fungsi murni (tanpa jaringan) supaya bisa diuji: masuk daftar kontak,
+     * keluar ringkasan jumlah + daftar perubahan nama.
+     *
+     * @param array $kontak [['resource_name' => ..., 'nama' => ..., 'etag' => ...], ...]
+     */
+    public static function rencanaPerbaikanPenanda(array $kontak, int $batasContoh = 20): array
+    {
+        $perubahan   = [];
+        $sudahBersih = 0;
+        $tanpaNama   = 0;
+
+        foreach ($kontak as $k) {
+            $namaLama = self::rapikanSpasi((string) ($k['nama'] ?? ''));
+            if ($namaLama === '') {
+                $tanpaNama++;
+                continue;
+            }
+            if (!self::memakaiPenandaIK($namaLama)) {
+                $sudahBersih++;
+                continue;
+            }
+            $namaBaru = self::tanpaPenandaIK($namaLama);
+            if ($namaBaru === '') {
+                $tanpaNama++;
+                continue;
+            }
+            $perubahan[] = [
+                'resource_name' => (string) ($k['resource_name'] ?? ''),
+                'etag'          => (string) ($k['etag'] ?? ''),
+                'nama_lama'     => $namaLama,
+                'nama_baru'     => $namaBaru,
+            ];
+        }
+
+        return [
+            'total_diperiksa'    => count($kontak),
+            'total_diubah'       => count($perubahan),
+            'total_sudah_bersih' => $sudahBersih,
+            'total_tanpa_nama'   => $tanpaNama,
+            'contoh'             => array_slice($perubahan, 0, max(0, $batasContoh)),
+            'perubahan'          => $perubahan,
+        ];
+    }
+
+    /**
+     * Ambil daftar kontak (nama + etag) dari akun Google Bisnis yang terhubung.
+     */
+    public function ambilDaftarKontak(int $companyId = 2, int $maks = 3000): array
+    {
+        try {
+            $client = $this->getClient($companyId);
+        } catch (\Throwable $e) {
+            // Database tidak terjangkau / tabel belum siap: beri pesan jelas,
+            // jangan sampai cron atau CLI berhenti dengan halaman error.
+            return [
+                'status'  => false,
+                'kontak'  => [],
+                'message' => 'Gagal membaca akun Google dari database: ' . $e->getMessage(),
+            ];
+        }
+
+        if (!$client) {
+            return [
+                'status'  => false,
+                'kontak'  => [],
+                'message' => 'Akun Google Bisnis belum terhubung atau sesi Google sudah kedaluwarsa.',
+            ];
+        }
+
+        $peopleService = new PeopleService($client);
+        $kontak        = [];
+        $pageToken     = null;
+
+        try {
+            do {
+                $params = ['personFields' => 'names,phoneNumbers', 'pageSize' => 200];
+                if (!empty($pageToken)) {
+                    $params['pageToken'] = $pageToken;
+                }
+
+                $balasan = $peopleService->people_connections->listPeopleConnections('people/me', $params);
+
+                foreach ((array) $balasan->getConnections() as $p) {
+                    $names = (array) $p->getNames();
+                    $nama  = '';
+                    if (!empty($names)) {
+                        $nama = trim((string) ($names[0]->getDisplayName() ?: $names[0]->getGivenName() ?: ''));
+                    }
+                    $kontak[] = [
+                        'resource_name' => (string) $p->getResourceName(),
+                        'etag'          => (string) $p->getEtag(),
+                        'nama'          => $nama,
+                    ];
+                    if (count($kontak) >= $maks) {
+                        break 2;
+                    }
+                }
+
+                $pageToken = $balasan->getNextPageToken();
+            } while (!empty($pageToken));
+        } catch (\Throwable $e) {
+            return [
+                'status'  => false,
+                'kontak'  => $kontak,
+                'message' => 'Gagal membaca kontak Google: ' . $e->getMessage(),
+            ];
+        }
+
+        return [
+            'status'  => true,
+            'kontak'  => $kontak,
+            'message' => count($kontak) . ' kontak terbaca dari akun Google Bisnis.',
+        ];
+    }
+
+    /**
+     * Rapikan kontak yang sudah tersimpan dengan penanda '[IK]'.
+     *
+     * $dryRun = true (bawaan / mode uji) => hanya menghitung, TIDAK menulis apa pun
+     * ke Google. Tulis ke Google hanya kalau $dryRun = false.
+     */
+    public function perbaikiPenandaKontak(int $companyId = 2, bool $dryRun = true, int $batasContoh = 20, int $maksUbah = 500): array
+    {
+        $hasilAmbil = $this->ambilDaftarKontak($companyId);
+        $rencana    = self::rencanaPerbaikanPenanda($hasilAmbil['kontak'], $batasContoh);
+
+        $laporan = [
+            'status'             => $hasilAmbil['status'],
+            'dry_run'            => $dryRun,
+            'total_diperiksa'    => $rencana['total_diperiksa'],
+            'total_diubah'       => $rencana['total_diubah'],
+            'total_sudah_bersih' => $rencana['total_sudah_bersih'],
+            'total_tanpa_nama'   => $rencana['total_tanpa_nama'],
+            'contoh'             => $rencana['contoh'],
+            'berhasil'           => 0,
+            'gagal'              => 0,
+            'pesan_gagal'        => [],
+            'message'            => (string) ($hasilAmbil['message'] ?? ''),
+        ];
+
+        if (!$hasilAmbil['status']) {
+            return $laporan;
+        }
+
+        if ($dryRun) {
+            $laporan['message'] = 'Mode uji (dry-run): ' . $rencana['total_diubah']
+                . ' kontak AKAN dirapikan, tidak ada yang ditulis ke Google.';
+            return $laporan;
+        }
+
+        $client = $this->getClient($companyId);
+        if (!$client) {
+            $laporan['status']  = false;
+            $laporan['message'] = 'Akun Google Bisnis belum terhubung.';
+            return $laporan;
+        }
+
+        $peopleService = new PeopleService($client);
+        @set_time_limit(600);
+
+        foreach (array_slice($rencana['perubahan'], 0, max(1, $maksUbah)) as $ubah) {
+            try {
+                $nameObj = new Name();
+                $nameObj->setDisplayName($ubah['nama_baru']);
+                $nameObj->setGivenName($ubah['nama_baru']);
+
+                $person = new Person();
+                if ($ubah['etag'] !== '') {
+                    $person->setEtag($ubah['etag']);
+                }
+                $person->setNames([$nameObj]);
+
+                $peopleService->people->updateContact($ubah['resource_name'], $person, [
+                    'updatePersonFields' => 'names',
+                ]);
+                $laporan['berhasil']++;
+            } catch (\Throwable $e) {
+                $laporan['gagal']++;
+                $laporan['pesan_gagal'][] = $ubah['resource_name'] . ': ' . $e->getMessage();
+            }
+        }
+
+        $laporan['message'] = 'Pembersihan penanda: ' . $laporan['berhasil'] . ' kontak dirapikan, '
+            . $laporan['gagal'] . ' gagal dari ' . $laporan['total_diubah'] . ' yang perlu dirapikan.';
+
+        return $laporan;
+    }
+
+    /**
+     * Setelan otomatis: sinkronkan SEMUA penyewa yang belum tersimpan, satu kali jalan.
+     *
+     * Dipakai cron harian 00:00 WIB (jalur CLI maupun endpoint bertoken) supaya
+     * penyimpanan kontak tidak lagi bergantung pada tombol manual di layar.
+     * Batch kecil (bawaan 20) supaya satu putaran tetap ringan, diulang sampai habis
+     * atau sampai batas $maksPerJalan tercapai.
+     */
+    public function syncSemuaPending(int $companyId = 2, int $maksPerJalan = 200, int $perBatch = 20): array
+    {
+        @set_time_limit(600);
+
+        $total   = 0;
+        $sukses  = 0;
+        $gagal   = 0;
+        $detail  = [];
+        $putaran = 0;
+
+        while ($total < max(1, $maksPerJalan)) {
+            $putaran++;
+            $kuota = min(max(1, $perBatch), max(1, $maksPerJalan) - $total);
+            $hasil = $this->batchSyncPendingRentals($companyId, $kuota);
+
+            $diproses = (int) ($hasil['total_queued'] ?? 0);
+            $sukses  += (int) ($hasil['success_count'] ?? 0);
+            $gagal   += (int) ($hasil['fail_count'] ?? 0);
+            $total   += $diproses;
+
+            foreach ((array) ($hasil['details'] ?? []) as $d) {
+                $detail[] = $d;
+            }
+
+            if ($diproses === 0 || (int) ($hasil['remaining'] ?? 0) === 0) {
+                break;
+            }
+        }
+
+        return [
+            'status'         => true,
+            'total_diproses' => $total,
+            'success_count'  => $sukses,
+            'fail_count'     => $gagal,
+            'putaran'        => $putaran,
+            'details'        => $detail,
+            'message'        => 'Sinkron kontak selesai: ' . $sukses . ' tersimpan, ' . $gagal
+                . ' gagal, dari ' . $total . ' penyewa yang diproses (' . $putaran . ' putaran).',
+        ];
     }
 }
