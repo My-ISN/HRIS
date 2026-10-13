@@ -2237,6 +2237,11 @@ if ($isPerpanjang) {
         logIt("WARN tarif perpanjangan mas_harga: " . $e->getMessage());
     }
     $system .= "\nAturan perpanjangan: (1) sebutkan dulu masa sewa berjalan berakhir kapan; (2) kutip tarif dari DAFTAR TARIF RESMI di atas sesuai durasi yang diminta; (3) JANGAN pernah memberi dua angka berbeda dalam satu percakapan, dan tarif per hari untuk durasi lebih panjang tidak boleh lebih mahal daripada durasi lebih pendek; (4) kalau ragu, tawarkan dikonfirmasi admin.";
+
+    // Bila data sewa untuk nomor ini TIDAK ditemukan: jangan mengarang harga.
+    if (empty($customer['invoice_due_date'])) {
+        $system .= "\n\nPENTING — DATA SEWA TIDAK DITEMUKAN untuk nomor WhatsApp ini: JANGAN menyebut harga perpanjangan sama sekali dan jangan mengira-ngira durasi. Tanyakan lebih dulu: (a) sewa ini didaftarkan atas nama siapa, (b) nomor HP yang dipakai saat mendaftar, (c) nomor invoice bila ada — sebab pelanggan mungkin sudah berganti nomor HP. Setelah datanya cocok (nomor/invoice cocok di sistem), baru hitung perpanjangan memakai DAFTAR TARIF RESMI di atas.";
+    }
 }
 
 // Aturan pembayaran sewa vs deposit
