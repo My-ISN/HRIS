@@ -428,6 +428,34 @@ if ($isImageNoCaption) {
     logIt("IMAGE without caption detected — treating as possible bukti transfer");
 }
 
+// ── Tulisan MANUSIA (admin) yang dikirim dari HP ─────────────────────────
+// Owner 13 Okt 2026: "bot harus baca chat yng di balas admin ... masa bot balas ngga bs,
+// bot harus baca chat terakhir dr sisi manusia istana komputer".
+// Sebab nyata: admin menjawab "boleh kirim ktp kak, saya bantu input manual" (17:58),
+// tetapi bot membalas "untuk input data tetap harus lewat form" (19:36) — bot menyangkal
+// rekan sendiri karena tulisan admin tidak pernah masuk riwayat.
+// Jembatan menandai pesan keluar yang BUKAN kiriman bot dengan `dariOperator`.
+// Disimpan sebagai peran 'admin' supaya AI tahu apa yang sudah dijanjikan manusia,
+// dan bot TIDAK membalas pesan kita sendiri (kalau dibalas, bot berbalas-balasan sendiri).
+if (!empty($data['dariOperator'])) {
+    try {
+        $pdoOp = connectDB();
+        $isiOp = trim((string) $text);
+        if ($isiOp === '') {
+            $isiOp = ($type === 'image') ? '[Admin mengirim gambar]' : '[Admin mengirim lampiran]';
+        }
+        if (!$isGroup) {
+            saveHistory($pdoOp, $phone, 'admin', $isiOp);
+            logIt("OPERATOR: tulisan admin disimpan ke riwayat ($phone): " . mb_substr($isiOp, 0, 80));
+        } else {
+            logIt("OPERATOR: tulisan admin di grup tidak dimasukkan ke riwayat pribadi ($phone)");
+        }
+    } catch (\Throwable $e) {
+        logIt("OPERATOR: gagal menyimpan tulisan admin: " . $e->getMessage());
+    }
+    http_response_code(200); exit('OK');
+}
+
 // ── Handle jika ada telpon / missed call ─────────────────────────────────────
 $isCall = ($type === 'call' || $type === 'missed_call' || $type === 'voice_call' || strpos($type, 'call') !== false);
 if ($isCall && !$isGroup) {
@@ -2242,6 +2270,17 @@ if (!empty($GLOBALS['_bot_wa_caution_mode'])) {
     $system .= "\n- Jika pelanggan masih mempertimbangkan, jangan mendesak, mempromosikan, atau membuat urgensi. Beri ruang dan tawarkan bantuan hanya bila diminta.";
 }
 
+// ── Presedensi: janji ADMIN MANUSIA mengalahkan template & knowledge ─────
+// Kejadian nyata 13 Okt (628118981778): admin menjawab "boleh kirim ktp kak, saya bantu
+// input manual", lalu bot membalas "untuk input data tetap harus lewat form karena
+// sistemnya otomatis" — bot membantah rekan sendiri di depan pelanggan.
+$system .= "\n\nATURAN WAJIB — MENGHORMATI JANJI ADMIN MANUSIA:";
+$system .= "\n- Pesan berawalan [ADMIN ISTANA KOMPUTER] adalah ucapan MANUSIA dari pihak kita, bukan bot. Perlakukan sebagai keputusan resmi yang sudah dijanjikan ke pelanggan.";
+$system .= "\n- Bila admin sudah menawarkan/menjanjikan sesuatu (mis. dibantu input data manual, boleh kirim KTP, akan ditelepon, harga/diskon khusus), kamu WAJIB melanjutkan janji itu: jangan menyangkal, jangan membantah, jangan menawarkan cara lain yang berlawanan.";
+$system .= "\n- Jangan mengulang aturan yang bertentangan dengan janji admin. Contoh SALAH: admin menawarkan bantu input manual, lalu kamu menulis \"untuk input data tetap harus lewat form\".";
+$system .= "\n- Bila ragu, arahkan ke admin (mis. \"ditunggu ya kak, admin kami yang bantu\") daripada menolak permintaan pelanggan.";
+$system .= "\n- JANGAN mengaku sebagai admin manusia dan jangan mengarang janji baru atas nama admin; cukup ikuti yang sudah tertulis.";
+
 $system .= "\n\n" . buildDeliveryContext();
 logIt("SYSTEM PROMPT: built from ai_knowledge (no hardcode)");
 
@@ -2296,7 +2335,8 @@ if ($isGroupDilayani && !empty($promptGrup)) {
                     foreach ($riwayatGrup as $r) {
                         // bot_wa_history memakai UTC; tampilkan sebagai jam WIB
                         $jam = gmdate('H:i', strtotime((string) $r['created_at']) + 7 * 3600);
-                        $siapa = ($r['role'] === 'user') ? 'pelanggan' : 'bot';
+                        $siapa = ($r['role'] === 'user') ? 'pelanggan'
+                               : (($r['role'] === 'admin') ? 'ADMIN (manusia)' : 'bot');
                         $konteksGrup .= "\n   {$jam} WIB {$siapa}: " . mb_substr((string) $r['content'], 0, 120);
                     }
                 }
@@ -2786,6 +2826,16 @@ function connectRedis() {
     }
 }
 
+function peranRiwayat($role, $content) {
+    // Tulisan MANUSIA (admin) dari sisi kita: dikirim ke AI sebagai ucapan pihak kita
+    // (peran 'assistant'), tetapi DIBERI AWALAN supaya AI tahu itu janji manusia dan
+    // tidak menyangkalnya. Peran 'admin' tidak dikenal API AI, jadi harus dipetakan.
+    if ($role === 'admin') {
+        return array('role' => 'assistant', 'content' => '[ADMIN ISTANA KOMPUTER] ' . $content);
+    }
+    return array('role' => $role, 'content' => $content);
+}
+
 function getHistory($pdo, $phone, $limit) {
     $redis = connectRedis();
     if ($redis) {
@@ -2796,7 +2846,7 @@ function getHistory($pdo, $phone, $limit) {
             foreach ($list as $item) {
                 $decoded = json_decode($item, true);
                 if ($decoded) {
-                    $out[] = array('role' => $decoded['role'], 'content' => $decoded['content']);
+                    $out[] = peranRiwayat($decoded['role'], $decoded['content']);
                 }
             }
             if (count($out) > $limit) {
@@ -2820,7 +2870,7 @@ function getHistory($pdo, $phone, $limit) {
     $rows = array_reverse($stmt->fetchAll(PDO::FETCH_ASSOC));
     $out  = array();
     foreach ($rows as $r) {
-        $out[] = array('role' => $r['role'], 'content' => $r['content']);
+        $out[] = peranRiwayat($r['role'], $r['content']);
     }
     logIt("MYSQL HISTORY loaded (fallback): ".count($out)." messages untuk $phone");
     return $out;
