@@ -2203,6 +2203,40 @@ if ($customer && isset($customer['invoice_number'])) {
 // Jika pelanggan lama ingin memperpanjang, berikan instruksi kuat di system prompt
 if ($isPerpanjang) {
     $system .= "\n\nPENTING: Pelanggan ini ingin MEMPERPANJANG / EXTEND sewa laptop. Karena dia adalah pelanggan aktif, DEPOSIT Rp700.000 TIDAK PERLU dibayarkan lagi (deposit lama masih ditahan/berlaku). Cukup hitung biaya sewa saja berdasarkan durasi tambahan (harga/hari × jumlah hari perpanjangan) tanpa deposit. JANGAN sebutkan deposit Rp700.000 dalam perhitungan biaya perpanjangan ini.";
+
+    // Masa sewa yang sedang berjalan — bot WAJIB melihat ini dulu sebelum menyebut tarif.
+    $tglAkhir = (string) ($customer['invoice_due_date'] ?? '');
+    $harian   = (int) ($customer['harga_harian'] ?? 0);
+    $lamaAsli = (int) ($customer['lama_sewa'] ?? 0);
+    if ($tglAkhir !== '') {
+        $sisaHari = (int) floor((strtotime($tglAkhir) - time()) / 86400);
+        $system .= "\n\nDATA SEWA BERJALAN (WAJIB dipakai, jangan mengarang): masa sewa pelanggan berakhir {$tglAkhir}";
+        if ($sisaHari >= 0) {
+            $system .= " (sisa {$sisaHari} hari dari hari ini)";
+        }
+        if ($lamaAsli > 0) {
+            $system .= ", durasi awal {$lamaAsli} hari";
+        }
+        if ($harian > 0) {
+            $system .= ", tarif yang sudah dibayar Rp" . number_format($harian, 0, ',', '.') . "/hari";
+        }
+        $system .= ". Sebutkan tanggal berakhirnya lebih dulu saat menjawab perpanjangan.";
+    }
+
+    // Tarif perpanjangan HANYA dari tabel mas_harga.
+    try {
+        $tier = $pdo->query("SELECT nama_group, nama_harga, harga, jenis_harga, satuan FROM mas_harga ORDER BY nama_group, CAST(nama_harga AS UNSIGNED)")->fetchAll(PDO::FETCH_ASSOC);
+        if ($tier) {
+            $ringkas = [];
+            foreach ($tier as $t) {
+                $ringkas[] = $t['nama_group'] . ' ' . $t['nama_harga'] . ' ' . $t['satuan'] . ' = Rp' . number_format((float) $t['harga'], 0, ',', '.') . ' (' . $t['jenis_harga'] . ')';
+            }
+            $system .= "\n\nDAFTAR TARIF RESMI (satu-satunya sumber harga — ambil angka dari daftar ini, JANGAN menghitung sendiri): " . implode('; ', array_slice($ringkas, 0, 40)) . ".";
+        }
+    } catch (\Throwable $e) {
+        logIt("WARN tarif perpanjangan mas_harga: " . $e->getMessage());
+    }
+    $system .= "\nAturan perpanjangan: (1) sebutkan dulu masa sewa berjalan berakhir kapan; (2) kutip tarif dari DAFTAR TARIF RESMI di atas sesuai durasi yang diminta; (3) JANGAN pernah memberi dua angka berbeda dalam satu percakapan, dan tarif per hari untuk durasi lebih panjang tidak boleh lebih mahal daripada durasi lebih pendek; (4) kalau ragu, tawarkan dikonfirmasi admin.";
 }
 
 // Aturan pembayaran sewa vs deposit
