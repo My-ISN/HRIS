@@ -95,8 +95,14 @@ if (!empty($employee_detail['date_of_joining'])) {
     
     $working_duration = !empty($parts) ? implode(' ', $parts) : '0 Hari';
 }
-$office_shifts = $ShiftModel->where('company_id', $_company_id)->where('office_shift_id', $employee_detail['office_shift_id'])->first();
-$idesignations = $DesignationModel->where('company_id', $_company_id)->where('designation_id', $employee_detail['designation_id'])->first();
+// [13 Okt 2026] Akun tanpa data pegawai dulu membuat dashboard error 500
+// ("Trying to access array offset on null"); sekarang aman.
+$office_shifts = !empty($employee_detail)
+  ? $ShiftModel->where('company_id', $_company_id)->where('office_shift_id', $employee_detail['office_shift_id'])->first()
+  : null;
+$idesignations = !empty($employee_detail)
+  ? $DesignationModel->where('company_id', $_company_id)->where('designation_id', $employee_detail['designation_id'])->first()
+  : null;
 $att_date =  date('d-M-Y');
 $get_day = strtotime($att_date);
 $day = date('l', $get_day);

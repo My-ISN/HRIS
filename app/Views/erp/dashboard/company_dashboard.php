@@ -115,10 +115,14 @@ $monthlyNetIncome  = monthly_net_income($company_id);
 
 // membership
 $company_membership         = $CompanymembershipModel->where('company_id', $usession['sup_user_id'])->first();
-$subs_plan                  = $MembershipModel->where('membership_id', $company_membership['membership_id'])->first();
+// [13 Okt 2026] Data langganan bisa tidak ada (akun tanpa baris membership) — dulu ini
+// membuat dashboard error 500; sekarang dibiarkan kosong dengan aman.
+$subs_plan                  = empty($company_membership['membership_id'] ?? null)
+                                ? null
+                                : $MembershipModel->where('membership_id', $company_membership['membership_id'])->first();
 $current_time               = Time::now('Asia/Karachi');
 $company_membership_details = company_membership_details();
-if ($company_membership_details['diff_days'] < 8) {
+if (($company_membership_details['diff_days'] ?? 99999) < 8) {
   $alert_bg = 'alert-danger';
 } else {
   $alert_bg = 'alert-warning';
