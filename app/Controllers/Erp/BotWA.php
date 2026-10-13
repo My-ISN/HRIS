@@ -896,20 +896,40 @@ if (!$isFromMe && !$isGroup) {
 
     if ($emotionAnalysis['action'] === 'clarify') {
         $clarification = "Maaf, sepertinya jawaban saya belum menjawab yang Kakak butuhkan. Bagian mana yang ingin saya jelaskan lagi?";
-        saveHistory($pdo, $phone, 'user', $text);
-        if (sendWA($phone, $clarification, $cfg['wablas_token'] ?? '', rtrim($cfg['wablas_url'] ?? 'https://sby.wablas.com', '/')) === 200) {
-            saveHistory($pdo, $phone, 'assistant', $clarification);
+        // Pagar: pengiriman di cabang ini pernah meledak SEBELUM baris "SEND" tercatat
+        // dan webhook membalas HTTP 500 (pesan pelanggan hilang tanpa jejak, 12 Okt 06:31 WIB).
+        // Kegagalan kirim tidak boleh lagi mematikan webhook; penyebabnya dicatat lengkap
+        // (pesan + berkas + baris) supaya terbaca dari endpoint ?log=.
+        $clarifyTerkirim = false;
+        try {
+            $clarifyTerkirim = (sendWA($phone, $clarification, $cfg['wablas_token'] ?? '', rtrim($cfg['wablas_url'] ?? 'https://sby.wablas.com', '/')) === 200);
+        } catch (\Throwable $e) {
+            logIt('[SEND GAGAL] clarify ' . $phone . ': ' . $e->getMessage() . ' di ' . basename($e->getFile()) . ':' . $e->getLine());
         }
-        http_response_code(200); exit('OK');
+        if ($clarifyTerkirim) {
+            saveHistory($pdo, $phone, 'user', $text);
+            saveHistory($pdo, $phone, 'assistant', $clarification);
+            http_response_code(200); exit('OK');
+        }
+        // Kirim gagal: jangan exit dan jangan menelan pesan pelanggan — lanjutkan alur normal
+        // supaya pelanggan tetap menerima jawaban (baris user disimpan oleh alur normal).
+        logIt('CLARIFY: pengiriman gagal - pesan dilanjutkan ke alur normal');
     }
 
     if ($emotionAnalysis['action'] === 'respond_cautiously') {
         $acknowledgement = "Baik, silakan dipertimbangkan dulu. Kami tidak akan mendesak. Jika nanti ada yang ingin ditanyakan, kami siap membantu.";
-        saveHistory($pdo, $phone, 'user', $text);
-        if (sendWA($phone, $acknowledgement, $cfg['wablas_token'] ?? '', rtrim($cfg['wablas_url'] ?? 'https://sby.wablas.com', '/')) === 200) {
-            saveHistory($pdo, $phone, 'assistant', $acknowledgement);
+        $cautiousTerkirim = false;
+        try {
+            $cautiousTerkirim = (sendWA($phone, $acknowledgement, $cfg['wablas_token'] ?? '', rtrim($cfg['wablas_url'] ?? 'https://sby.wablas.com', '/')) === 200);
+        } catch (\Throwable $e) {
+            logIt('[SEND GAGAL] respond_cautiously ' . $phone . ': ' . $e->getMessage() . ' di ' . basename($e->getFile()) . ':' . $e->getLine());
         }
-        http_response_code(200); exit('OK');
+        if ($cautiousTerkirim) {
+            saveHistory($pdo, $phone, 'user', $text);
+            saveHistory($pdo, $phone, 'assistant', $acknowledgement);
+            http_response_code(200); exit('OK');
+        }
+        logIt('RESPOND_CAUTIOUSLY: pengiriman gagal - pesan dilanjutkan ke alur normal');
     }
 }
 
@@ -996,15 +1016,15 @@ if ($mintaDiam && !$isAdmin) {
     sendWA(
         grupTimWa(),
         "🔇 *Pelanggan minta jangan dibalas lagi*\nNomor: wa.me/{$phone}\nPesan: \"" . mb_substr($teksMasuk, 0, 160) . "\"\n\nBot saya matikan 6 jam untuk nomor ini. Mohon diambil alih manual; setelah selesai ketik *play bot* di chat itu.",
-        $token,
-        $url
+        $cfg['wablas_token'] ?? '',
+        rtrim($cfg['wablas_url'] ?? 'https://sby.wablas.com', '/')
     );
     foreach ($ADMIN_PHONES as $adminPhoneDiam) {
         sendWA(
             $adminPhoneDiam,
             "🔇 *Pelanggan minta jangan dibalas lagi*\n\nNomor: wa.me/{$phone}\nPesan: \"" . mb_substr($teksMasuk, 0, 180) . "\"\n\nBot saya matikan 6 jam untuk nomor ini — pelanggan minta admin, jadi mohon diambil alih manual. Setelah selesai, ketik *play bot* di chat itu untuk menghidupkan bot lagi.",
-            $token,
-            $url
+            $cfg['wablas_token'] ?? '',
+            rtrim($cfg['wablas_url'] ?? 'https://sby.wablas.com', '/')
         );
     }
     http_response_code(200);
