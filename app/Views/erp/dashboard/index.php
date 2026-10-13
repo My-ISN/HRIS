@@ -22,6 +22,7 @@ $locale = service('request')->getLocale();
   <?= $session->get('unauthorized_module');?>
 </div>
 <?php } ?>
+<?= view('erp/dashboard/agent_approval') ?>
 <?php
 $first_date = strtotime("2021-03-11 21:00:00");
 $second_date = strtotime("2021-03-11 09:00:00");
