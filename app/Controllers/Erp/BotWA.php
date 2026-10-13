@@ -517,7 +517,7 @@ function agenGrupWa(string $chatId): array
 // gagal (log: "phone=62895... isGroup=true" padahal pengirim bukan grup).
 $grupIdAsli = $isGroup ? trim((string) ($data['group']['group_id'] ?? '')) : '';
 $grupIdBersih = $grupIdAsli !== '' ? (string) preg_replace('/@.*$/', '', $grupIdAsli) : '';
-$agenGrup = ($isGroup && $grupIdBersih !== '') ? agenGrupWa($grupIdBersih) : [];
+$agenGrup = ($isGroup && $grupIdBersih !== '') ? agenGrupWaDaftar($grupIdBersih) : [];
 $isGroupDilayani = false;
 // sendWA() adalah fungsi tingkat atas: di dalamnya variabel method ini TIDAK
 // terlihat. Kalau fungsi itu menyebut $isGroupDilayani langsung, PHP melempar
@@ -866,11 +866,11 @@ if (!$isFromMe && !$isGroup) {
             if (!empty($cfg['bot_active']) && sendWA($phone, $apology, $cfg['wablas_token'] ?? '', rtrim($cfg['wablas_url'] ?? 'https://sby.wablas.com', '/'), null, null, true) === 200) {
                 saveHistory($pdo, $phone, 'assistant', $apology);
             }
-            sendWA(grupTimWa(), "Pelanggan memerlukan perhatian admin.\nNomor: https://wa.me/{$phone}\nEmosi: {$emotionAnalysis['emotion']}\nPesan: " . mb_substr($text, 0, 250), $cfg['wablas_token'] ?? '', rtrim($cfg['wablas_url'] ?? 'https://sby.wablas.com', '/'));
+            sendWA(GRUP_TIM_ISKOM_JID, "Pelanggan memerlukan perhatian admin.\nNomor: https://wa.me/{$phone}\nEmosi: {$emotionAnalysis['emotion']}\nPesan: " . mb_substr($text, 0, 250), $cfg['wablas_token'] ?? '', rtrim($cfg['wablas_url'] ?? 'https://sby.wablas.com', '/'));
         } elseif ($emotionAnalysis['action'] === 'handoff') {
             $token = $cfg['wablas_token'] ?? '';
             $url = rtrim($cfg['wablas_url'] ?? 'https://sby.wablas.com', '/');
-            sendWA(grupTimWa(), "Permintaan admin baru.\nNomor: https://wa.me/{$phone}\nPesan: " . mb_substr($text, 0, 250), $token, $url);
+            sendWA(GRUP_TIM_ISKOM_JID, "Permintaan admin baru.\nNomor: https://wa.me/{$phone}\nPesan: " . mb_substr($text, 0, 250), $token, $url);
             $handoffReply = "Baik, saya hentikan respons otomatis. Permintaan berbicara dengan admin sudah saya tandai untuk ditindaklanjuti.";
             if (!empty($cfg['bot_active']) && sendWA($phone, $handoffReply, $token, $url, null, null, true) === 200) {
                 saveHistory($pdo, $phone, 'assistant', $handoffReply);
@@ -1014,7 +1014,7 @@ if ($mintaDiam && !$isAdmin) {
     logIt("CUSTOMER MINTA DIAM: $phone — bot dimatikan 6 jam, TANPA balasan (tanpa 'Siap kak')");
     // Grup tim ikut diberi tahu supaya ada manusia yang mengambil alih.
     sendWA(
-        grupTimWa(),
+        GRUP_TIM_ISKOM_JID,
         "🔇 *Pelanggan minta jangan dibalas lagi*\nNomor: wa.me/{$phone}\nPesan: \"" . mb_substr($teksMasuk, 0, 160) . "\"\n\nBot saya matikan 6 jam untuk nomor ini. Mohon diambil alih manual; setelah selesai ketik *play bot* di chat itu.",
         $cfg['wablas_token'] ?? '',
         rtrim($cfg['wablas_url'] ?? 'https://sby.wablas.com', '/')
@@ -1947,7 +1947,7 @@ if ($isRetrievalQuery && !$isLocation) {
         $displayPhone = '0' . substr($phone, 2);
     }
     $groupMsg = "Hi ada chat di wa bisnis yang perlu di balas dari nomor " . $displayPhone;
-    $groupId = grupTimWa();
+    $groupId = GRUP_TIM_ISKOM_JID;
     sendWA($groupId, $groupMsg, $token, $url);
     
     sendWA($phone, $replyMsg, $token, $url);
@@ -2501,7 +2501,7 @@ if ($reply && !$isGroupDilayani && ($penandaStopEmosi || preg_match('/(sambungka
         }
         // Grup tim juga menerima pesan yang sama, supaya penanganan tidak
         // bergantung pada satu orang yang kebetulan membuka WA.
-        sendWA(grupTimWa(), $notifHandoff, $token, $url);
+        sendWA(GRUP_TIM_ISKOM_JID, $notifHandoff, $token, $url);
         logIt("ALIH KE ADMIN: notifikasi + riwayat dikirim ke admin ($phone) dan ke grup tim");
     } elseif ($KABARI_ADMIN_SAAT_HANDOFF) {
         logIt("ALIH KE ADMIN: sudah dikabari kurang dari 30 menit lalu, tidak diulang ($phone)");
@@ -2550,6 +2550,31 @@ $ADMIN_PHONES = array('6281210846420');
 $EXPENSE_PHONES = array();
 
 // ======= REDEFINED DB CONNECTION =======
+
+// ── Nilai yang HARUS selalu tersedia di fungsi mana pun ─────────────────
+// Sebab nyata 13 Okt 2026: fungsi `grupTimWa()` tertinggal di dalam blok bersyarat,
+// sehingga pemanggilnya (sendWA(), fungsi tingkat atas) kena "Call to undefined
+// function App\Controllers\Erp\grupTimWa()" -> webhook membalas HTTP 500 dan pesan
+// pelanggan HILANG tanpa balasan. 26x hari ini (termasuk jalur "minta admin" 19:30 & 19:57).
+// Obatnya: nilai disimpan sebagai konstanta berkas (compile-time, selalu ada) dan
+// diakses lewat fungsi tingkat atas di bawah ini — tidak lagi bergantung urutan eksekusi.
+const GRUP_TIM_ISKOM_JID = '120363407269753786';
+
+// Daftar agen per grup WA. Grup yang tidak terdaftar HARUS tetap diabaikan supaya
+// grup keluarga/vendor tidak ikut dibalas.
+const AGEN_GRUP_WA = [
+    '120363416419584492' => [
+        'nama'  => 'Bagas',
+        'peran' => 'Asisten CS di grup ISTANA KOMPUTER',
+        'gaya'  => 'Perkenalkan diri sebagai Bagas, anggota tim yang membantu di grup ini.',
+    ],
+];
+
+function agenGrupWaDaftar(string $chatId): array
+{
+    $bersih = preg_replace('/@.*$/', '', $chatId);
+    return AGEN_GRUP_WA[$bersih] ?? [];
+}
 
 function connectDB() {
     $db = \Config\Database::connect();
@@ -2649,7 +2674,7 @@ function sendWA($phone, $msg, $token, $url, $buttons = null, $link = null, $allo
     // Semua balasan bot lewat sini — jadi cukup satu tambalan di pintu ini.
     $url = waGatewayBaseUrl($url);
     $GLOBALS['_bot_wa_suppressed_send'] = null;
-    $groupId = grupTimWa();
+    $groupId = GRUP_TIM_ISKOM_JID;
     $customerPhone = $GLOBALS['_bot_wa_customer_phone'] ?? '';
     $statePdo = $GLOBALS['_bot_wa_pdo'] ?? null;
     if (!$allowBlockedConversation && $phone === $customerPhone && $phone !== '' && $statePdo instanceof PDO) {
