@@ -2,13 +2,21 @@
 /**
  * Panel "Kinerja Agen AI (hari ini)" — dipasang di halaman Worklog Report ERP.
  *
- * Menampilkan peringkat Agen AI ISKOM AI-OS (VPS) berdasarkan jumlah tugas yang
- * selesai hari ini — paling banyak di atas — memakai NAMA agen (bukan kode
- * AGENT-XXX-01). Data diambil lewat rute erp/agent-approval/worklog
- * (Controller Erp\AgentApproval::worklog) yang memanggil VPS dari SISI SERVER,
- * sehingga token gateway tidak pernah sampai ke browser.
+ * Menampilkan Agen AI ISKOM AI-OS (VPS) sebagai GRID KARTU — sengaja dibuat
+ * SEMIRIP mungkin dengan grid kartu staf "Klik Staf Untuk Filter Instan" pada
+ * halaman yang sama: kartu berisi avatar/inisial, NAMA (kapital), jumlah tugas
+ * + persentase, dan progress bar; kartu bisa diklik untuk membuka rincian tugas.
  *
- * Berkas ini hanya menggambar tampilan; ia tidak menyentuh rute/controller/model.
+ * Kelas visual yang dipakai adalah kelas yang SUDAH ADA di halaman ini
+ * (.staff-select-card, .staff-mini-avatar, .progress-mini-bar,
+ * .progress-mini-fill, .badge-green-subtle, grid .row/.col-*) sehingga tampak
+ * identik tanpa menambah gaya/framework baru. CSS tambahan di berkas ini hanya
+ * untuk state klik panel ini dan di-scope ke #kinerja_agen_ai_wrapper.
+ *
+ * Data diambil lewat rute erp/agent-approval/worklog (Controller
+ * Erp\AgentApproval::worklog) yang memanggil VPS dari SISI SERVER, sehingga
+ * token gateway tidak pernah sampai ke browser. Berkas ini hanya menggambar
+ * tampilan; ia tidak menyentuh rute/controller/model/CSS global.
  * Aman disisipkan dengan satu baris include karena pemeriksaan hak akses ada di
  * dalam berkas ini (hanya Super Admin / staff role 1).
  */
@@ -37,6 +45,12 @@ if (!empty($usession['sup_user_id'])) {
 
 if ($boleh_panel):
 ?>
+<style>
+/* Tambahan kecil khusus panel ini (di-scope, tidak menyentuh CSS global/staf). */
+#kinerja_agen_ai_wrapper .kai-kartu { cursor: pointer; }
+#kinerja_agen_ai_wrapper #kai_detail .kai-detail-row { display: flex; align-items: flex-start; gap: 8px; padding: 5px 0; border-top: 1px dashed #e2e8f0; }
+</style>
+
 <div class="row mb-3" id="kinerja_agen_ai_wrapper">
   <div class="col-12">
     <div class="card" style="border-radius:12px; border:1.5px solid #e2e8f0; box-shadow:0 1px 4px rgba(0,0,0,.06); background:#ffffff;">
@@ -49,7 +63,7 @@ if ($boleh_panel):
           </div>
           <div>
             <h5 class="mb-0" style="font-weight:700; color:#1a202c; font-size:15px; letter-spacing:0.3px;">Kinerja Agen AI (hari ini)</h5>
-            <small class="text-muted">Peringkat agen berdasarkan tugas yang selesai — paling banyak di atas.</small>
+            <small class="text-muted">Klik kartu agen untuk melihat rincian tugas — persentase dihitung dari agen paling produktif hari ini.</small>
           </div>
         </div>
         <div class="d-flex align-items-center flex-wrap" style="gap:8px;">
@@ -65,12 +79,15 @@ if ($boleh_panel):
         <!-- Ringkasan jumlah agen + total tugas selesai -->
         <div class="d-flex flex-wrap mb-3" id="kai_ringkasan" style="gap:10px;"></div>
 
-        <!-- Isi tabel peringkat agen -->
+        <!-- Grid kartu agen AI (gaya & struktur sama dengan kartu staf) -->
         <div id="kai_muatan">
           <div class="text-center text-muted py-4" style="font-size:13px;">
             <i class="feather icon-loader fa-spin mr-1"></i> Memuat kinerja agen AI…
           </div>
         </div>
+
+        <!-- Rincian tugas agen yang dipilih -->
+        <div id="kai_detail" style="display:none; margin-top:4px;"></div>
 
       </div>
     </div>
@@ -82,6 +99,8 @@ if ($boleh_panel):
   'use strict';
 
   var KAI_URL = '<?= site_url('erp/agent-approval/worklog') ?>';
+  var kaiPeringkat = [];   // data agen (hasil urut), dipakai saat kartu diklik
+  var kaiTerpilih  = -1;   // indeks kartu agen yang sedang terbuka rinciannya
 
   function el(id) { return document.getElementById(id); }
 
@@ -96,17 +115,66 @@ if ($boleh_panel):
     return t.length > batas ? t.substring(0, batas) + '…' : t;
   }
 
-  function daftarTugas(tugas, idx) {
+  function keAngka(nilai) {
+    var n = parseInt(nilai, 10);
+    return (isNaN(n) || n < 0) ? 0 : n;
+  }
+
+  // Satu kartu agen — struktur & kelas disamakan dengan kartu staf.
+  function kartu(agen, posisi, maxSelesai) {
+    var nama    = (agen && agen.nama) ? String(agen.nama) : (agen && agen.agent_id ? String(agen.agent_id) : 'Agen');
+    var kode    = (agen && agen.agent_id) ? String(agen.agent_id) : '';
+    var selesai = keAngka(agen && agen.selesai);
+    var tugas   = (agen && Array.isArray(agen.tugas)) ? agen.tugas : [];
+
+    // Persentase = tugas agen / tugas agen terbanyak hari itu × 100 (agen teratas = 100%).
+    var pct = (maxSelesai > 0) ? Math.round((selesai / maxSelesai) * 100) : 0;
+    if (pct > 100) { pct = 100; }
+    if (pct < 0) { pct = 0; }
+
+    var namaKapital = aman(nama.toUpperCase());
+    var inisial     = aman((nama.trim().charAt(0) || 'A').toUpperCase());
+
+    // Medali untuk tiga peringkat teratas.
+    var medali = '';
+    if (posisi === 0) { medali = '🥇'; }
+    else if (posisi === 1) { medali = '🥈'; }
+    else if (posisi === 2) { medali = '🥉'; }
+
+    return '<div class="col-xl-3 col-lg-4 col-md-6 col-sm-12 mb-3 kai-kartu-item">' +
+      '<div class="staff-select-card kai-kartu" data-kai-idx="' + posisi + '">' +
+        '<div class="d-flex align-items-center mb-2">' +
+          '<div class="staff-mini-avatar mr-3">' + inisial + '</div>' +
+          '<div style="min-width: 0; flex: 1;">' +
+            '<div class="d-flex align-items-center justify-content-between">' +
+              '<span style="font-size:13px;font-weight:700;color:#0f172a;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:130px;" title="' + aman(nama) + '">' + namaKapital + '</span>' +
+              (medali ? '<span style="font-size:14px;line-height:1;">' + medali + '</span>' : '') +
+            '</div>' +
+            (kode ? '<div style="font-size:10.5px;color:#94a3b8;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;" title="' + aman(kode) + '">' + aman(kode) + '</div>' : '') +
+            '<div class="d-flex align-items-center justify-content-between mt-1" style="font-size:11.5px;color:#64748b;">' +
+              '<span><strong style="color:#2563eb;font-weight:700;">' + selesai + '</strong> tugas</span>' +
+              '<span style="font-weight:700;color:#0f172a;">' + pct + '%</span>' +
+            '</div>' +
+          '</div>' +
+        '</div>' +
+        '<div class="progress-mini-bar">' +
+          '<div class="progress-mini-fill" style="width: ' + pct + '%;"></div>' +
+        '</div>' +
+      '</div>' +
+    '</div>';
+  }
+
+  function daftarTugas(tugas) {
     if (!Array.isArray(tugas) || tugas.length === 0) {
-      return '<div class="text-muted" style="font-size:11.5px; padding:2px 0 0 0;">Tidak ada rincian tugas.</div>';
+      return '<div class="text-muted" style="font-size:11.5px; padding:2px 0;">Tidak ada rincian tugas.</div>';
     }
-    var html = '<div class="text-left" style="margin-top:6px;">';
+    var html = '<div class="text-left">';
     for (var i = 0; i < tugas.length; i++) {
-      var t = tugas[i] || {};
-      var jam = t.waktu ? aman(t.waktu) : '--:--';
-      var judul = t.judul ? aman(potong(t.judul, 160)) : '(tanpa judul)';
-      var idt = t.tugas_id ? aman(t.tugas_id) : '';
-      html += '<div class="d-flex align-items-start" style="gap:8px; padding:4px 0; border-top:1px dashed #e2e8f0;">' +
+      var t      = tugas[i] || {};
+      var jam    = t.waktu ? aman(t.waktu) : '--:--';
+      var judul  = t.judul ? aman(potong(t.judul, 200)) : '(tanpa judul)';
+      var idt    = t.tugas_id ? aman(t.tugas_id) : '';
+      html += '<div class="kai-detail-row">' +
         '<span class="badge-slate-subtle" style="white-space:nowrap;">' + jam + '</span>' +
         '<span style="font-size:12px; color:#334155; word-break:break-word;">' +
           judul +
@@ -118,49 +186,46 @@ if ($boleh_panel):
     return html;
   }
 
-  function baris(agen, posisi) {
-    var nama   = agen && agen.nama ? agen.nama : (agen && agen.agent_id ? agen.agent_id : 'Agen');
-    var kode   = agen && agen.agent_id ? agen.agent_id : '';
-    var selesai = parseInt(agen && agen.selesai, 10);
-    if (isNaN(selesai) || selesai < 0) { selesai = 0; }
-    var tugas  = (agen && Array.isArray(agen.tugas)) ? agen.tugas : [];
+  function tampilkanDetail(idx) {
+    var detail = el('kai_detail');
+    if (!detail) { return; }
+    var agen = kaiPeringkat[idx];
+    if (!agen) { return; }
 
-    // Medali untuk tiga peringkat teratas.
-    var medali = '';
-    if (posisi === 1) { medali = '🥇'; }
-    else if (posisi === 2) { medali = '🥈'; }
-    else if (posisi === 3) { medali = '🥉'; }
+    var nama  = (agen.nama) ? String(agen.nama) : (agen.agent_id ? String(agen.agent_id) : 'Agen');
+    var tugas = Array.isArray(agen.tugas) ? agen.tugas : [];
 
-    var html = '<tr class="kai-baris" style="border-bottom:1px solid #f1f5f9;">' +
-      '<td class="text-center align-middle" style="width:56px; font-weight:800; color:#2563eb; font-size:14px;">' +
-        medali + (medali ? '<div style="font-size:10px; color:#94a3b8; font-weight:700;">#' + posisi + '</div>' : '#' + posisi) +
-      '</td>' +
-      '<td class="align-middle">' +
-        '<div style="font-weight:700; color:#0f172a; font-size:13.5px;">' + aman(nama) + '</div>' +
-        (kode ? '<div style="font-size:10.5px; color:#94a3b8; font-weight:600;">' + aman(kode) + '</div>' : '') +
-      '</td>' +
-      '<td class="text-center align-middle" style="width:120px;">' +
-        '<span class="badge-green-subtle" style="font-size:11.5px; padding:4px 10px;">' + selesai + ' selesai</span>' +
-      '</td>' +
-      '<td class="align-middle" style="width:120px;">' +
-        (tugas.length > 0
-          ? '<button type="button" class="btn btn-sm btn-light-primary kai-toggle" data-jumlah="' + tugas.length + '" style="border-radius:8px; font-size:11px; font-weight:700; padding:4px 10px;">Lihat ' + tugas.length + ' tugas</button>'
-          : '<span class="text-muted" style="font-size:11.5px;">—</span>') +
-      '</td>' +
-    '</tr>';
+    detail.innerHTML =
+      '<div class="d-flex align-items-center justify-content-between mb-2" style="gap:10px;">' +
+        '<strong style="font-size:13px;color:#0f172a;"><i class="feather icon-list mr-1"></i>Rincian tugas — ' + aman(nama.toUpperCase()) +
+          ' <span class="badge badge-light-primary ml-1" style="font-size:10.5px;border-radius:6px;">' + tugas.length + ' tugas</span></strong>' +
+        '<button type="button" class="btn btn-sm btn-light-primary kai-tutup" style="border-radius:8px;font-size:11px;font-weight:700;padding:3px 10px;">Tutup</button>' +
+      '</div>' +
+      '<div class="p-3" style="border:1.5px solid #e2e8f0;border-radius:12px;background:#fafcfd;">' + daftarTugas(tugas) + '</div>';
+    detail.style.display = 'block';
+  }
 
-    html += '<tr class="kai-detail" style="display:none; background:#fafcfd;">' +
-      '<td></td>' +
-      '<td colspan="3" style="padding:4px 8px 10px 8px;">' + daftarTugas(tugas) + '</td>' +
-    '</tr>';
+  function bersihkanDetail() {
+    var detail = el('kai_detail');
+    if (detail) { detail.style.display = 'none'; detail.innerHTML = ''; }
+  }
 
-    return html;
+  function setAktif(idx) {
+    var semua = document.querySelectorAll('#kai_muatan .kai-kartu');
+    for (var i = 0; i < semua.length; i++) {
+      var cocok = (parseInt(semua[i].getAttribute('data-kai-idx'), 10) === idx);
+      if (cocok) { semua[i].classList.add('active'); }
+      else { semua[i].classList.remove('active'); }
+    }
   }
 
   function gambar(res) {
-    var muatan = el('kai_muatan');
-    var badge  = el('kai_badge_hari');
+    var muatan  = el('kai_muatan');
+    var badge   = el('kai_badge_hari');
     var ringkas = el('kai_ringkasan');
+
+    kaiTerpilih = -1;
+    bersihkanDetail();
 
     if (!res || typeof res !== 'object') {
       badge.className = 'badge badge-danger';
@@ -181,17 +246,15 @@ if ($boleh_panel):
 
     // Server sudah mengurutkan, tapi urutkan ulang sebagai jaminan: paling banyak di atas.
     peringkat.sort(function (a, b) {
-      var sa = parseInt(a && a.selesai, 10); if (isNaN(sa)) { sa = 0; }
-      var sb = parseInt(b && b.selesai, 10); if (isNaN(sb)) { sb = 0; }
-      return sb - sa;
+      return keAngka(b && b.selesai) - keAngka(a && a.selesai);
     });
+    kaiPeringkat = peringkat;
 
-    var jumlahAgen = (typeof res.jumlah_agen === 'number') ? res.jumlah_agen : peringkat.length;
+    var jumlahAgen  = (typeof res.jumlah_agen === 'number') ? res.jumlah_agen : peringkat.length;
     var totalSelesai = (typeof res.total_selesai === 'number') ? res.total_selesai : 0;
     if (typeof res.total_selesai !== 'number') {
       for (var i = 0; i < peringkat.length; i++) {
-        var s = parseInt(peringkat[i] && peringkat[i].selesai, 10);
-        if (!isNaN(s)) { totalSelesai += s; }
+        totalSelesai += keAngka(peringkat[i] && peringkat[i].selesai);
       }
     }
 
@@ -208,23 +271,14 @@ if ($boleh_panel):
       return;
     }
 
-    var html = '<div class="table-responsive">' +
-      '<table class="table table-sm mb-0" style="font-size:13px;">' +
-        '<thead>' +
-          '<tr style="border-bottom:1.5px solid #e2e8f0;">' +
-            '<th class="text-center" style="font-size:11px; color:#64748b; font-weight:700; text-transform:uppercase; letter-spacing:0.5px;">Peringkat</th>' +
-            '<th style="font-size:11px; color:#64748b; font-weight:700; text-transform:uppercase; letter-spacing:0.5px;">Nama Agen</th>' +
-            '<th class="text-center" style="font-size:11px; color:#64748b; font-weight:700; text-transform:uppercase; letter-spacing:0.5px;">Tugas Selesai</th>' +
-            '<th style="font-size:11px; color:#64748b; font-weight:700; text-transform:uppercase; letter-spacing:0.5px;">Rincian</th>' +
-          '</tr>' +
-        '</thead>' +
-        '<tbody>';
+    // Agen teratas = tugas terbanyak hari itu → jadi pembagi persentase (100%).
+    var maxSelesai = keAngka(peringkat[0] && peringkat[0].selesai);
 
+    var html = '<div class="row" id="kai_grid">';
     for (var p = 0; p < peringkat.length; p++) {
-      html += baris(peringkat[p], p + 1);
+      html += kartu(peringkat[p], p, maxSelesai);
     }
-
-    html += '</tbody></table></div>';
+    html += '</div>';
     muatan.innerHTML = html;
   }
 
@@ -234,6 +288,7 @@ if ($boleh_panel):
       muatan.innerHTML = '<div class="text-center text-muted py-4" style="font-size:13px;">' +
         '<i class="feather icon-loader fa-spin mr-1"></i> Memuat kinerja agen AI…</div>';
     }
+    bersihkanDetail();
 
     fetch(KAI_URL, {
       method: 'GET',
@@ -270,19 +325,34 @@ if ($boleh_panel):
   }
 
   document.addEventListener('click', function (ev) {
-    var tombol = ev.target && ev.target.closest ? ev.target.closest('.kai-toggle') : null;
-    var segarkan = ev.target && ev.target.closest ? ev.target.closest('#kai_refresh') : null;
+    if (!ev.target || !ev.target.closest) { return; }
+
+    var segarkan = ev.target.closest('#kinerja_agen_ai_wrapper #kai_refresh');
     if (segarkan) { ev.preventDefault(); muat(); return; }
-    if (!tombol) { return; }
-    ev.preventDefault();
-    var tr = tombol.closest('tr');
-    var detail = tr ? tr.nextElementSibling : null;
-    if (detail && detail.classList.contains('kai-detail')) {
-      var tampil = detail.style.display !== 'none';
-      detail.style.display = tampil ? 'none' : 'table-row';
-      var jumlah = tombol.getAttribute('data-jumlah') || '';
-      tombol.textContent = tampil ? ('Lihat ' + jumlah + ' tugas') : 'Sembunyikan';
+
+    var tutup = ev.target.closest('#kinerja_agen_ai_wrapper .kai-tutup');
+    if (tutup) {
+      ev.preventDefault();
+      bersihkanDetail(); setAktif(-1); kaiTerpilih = -1;
+      return;
     }
+
+    var kartuEl = ev.target.closest('#kinerja_agen_ai_wrapper .kai-kartu');
+    if (!kartuEl) { return; }
+    ev.preventDefault();
+
+    var idx = parseInt(kartuEl.getAttribute('data-kai-idx'), 10);
+    if (isNaN(idx)) { return; }
+
+    // Klik kartu yang sama saat rinciannya terbuka → tutup.
+    if (kaiTerpilih === idx && el('kai_detail') && el('kai_detail').style.display === 'block') {
+      bersihkanDetail(); setAktif(-1); kaiTerpilih = -1;
+      return;
+    }
+
+    kaiTerpilih = idx;
+    setAktif(idx);
+    tampilkanDetail(idx);
   });
 
   if (document.readyState === 'loading') {
