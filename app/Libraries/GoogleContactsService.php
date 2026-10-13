@@ -326,7 +326,12 @@ class GoogleContactsService
             $notes[] = "Durasi Sewa: " . $rental['lama_sewa'];
         }
         if (!empty($rental['tanggal_sewa']) || !empty($rental['invoice_date'])) {
-            $notes[] = "Mulai Sewa: " . ($rental['tanggal_sewa'] ?: $rental['invoice_date']);
+            // PENTING: kolom "tanggal_sewa" TIDAK ada di tabel ci_rentals (kolom itu milik tabel
+            // data_penyewa_perusahaan). Menulis $rental['tanggal_sewa'] tanpa ?? memicu PHP warning
+            // "Undefined array key" yang oleh CI4 diubah menjadi ErrorException, sehingga seluruh
+            // proses simpan kontak (auto-save) gagal sebelum memanggil Google API.
+            $mulaiSewa = $rental['tanggal_sewa'] ?? $rental['invoice_date'];
+            $notes[] = "Mulai Sewa: " . $mulaiSewa;
         }
         if (!empty($rental['alamat_pengiriman'])) {
             $notes[] = "Alamat: " . $rental['alamat_pengiriman'];
