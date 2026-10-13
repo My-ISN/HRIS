@@ -450,6 +450,14 @@ if (!function_exists('erp_company_settings')) {
 		}
 
 		$company_settings = $CompanysettingsModel->where('company_id', $company_id)->first();
+		// [13 Okt 2026] Akun tanpa baris pengaturan perusahaan (mis. akun company isn1234)
+		// dulu membuat SELURUH dashboard error 500 ("array offset on null" di header).
+		// Sekarang jatuh ke pengaturan umum supaya halaman tetap bisa dibuka.
+		if (empty($company_settings)) {
+			$company_settings = $CompanysettingsModel->where('setting_id', 1)->first()
+				?: $CompanysettingsModel->orderBy('setting_id', 'ASC')->first()
+				?: [];
+		}
 		return $company_settings;
 	}
 }
