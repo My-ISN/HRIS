@@ -140,12 +140,12 @@ $session_lang = $session->get('lang');
 
 if (!empty($session_lang)) {
     $lang_code = $LanguageModel->where('language_code', $session_lang)->first();
-    $flg_icn = '<img src="' . base_url() . '/uploads/languages_flag/' . $lang_code['language_flag'] . '">';
+    $flg_icn = '<img src="' . base_url() . '/uploads/languages_flag/' . ($lang_code['language_flag'] ?? 'gb.gif') . '">';
     $lg_code = $session_lang;
-} elseif ($xin_system['default_language'] != '') {
+} elseif (!empty($xin_system['default_language'])) {
     $lg_code = $xin_system['default_language'];
     $lang_code = $LanguageModel->where('language_code', $xin_system['default_language'])->first();
-    $flg_icn = '<img src="' . base_url() . '/uploads/languages_flag/' . $lang_code['language_flag'] . '">';
+    $flg_icn = '<img src="' . base_url() . '/uploads/languages_flag/' . ($lang_code['language_flag'] ?? 'gb.gif') . '">';
 } else {
     $flg_icn = '<img src="' . base_url() . '/uploads/languages_flag/gb.gif">';
 }
