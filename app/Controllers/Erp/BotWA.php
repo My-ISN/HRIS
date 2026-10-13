@@ -2317,6 +2317,14 @@ $reply = callAI($endpoint, $apiKey, $model, $system, $history);
 
 // ── Filter paksa: ganti semua link/nama foxgeen ──────────────────────────────
 if ($reply) {
+    // ── Penanda "stop bot karena emosi" ─────────────────────────────────────
+    // Dulu AI diminta menulis [STOP_BOT_EMOSI] di akhir balasan, TETAPI penanda itu
+    // ikut terkirim ke pelanggan (bukti: bot_wa_history id 13416 & 13519) karena tidak
+    // ada kode yang membacanya. Sekarang penandanya "#" (lihat knowledge "Penanganan
+    // Emosi Pelanggan"): dibaca sebagai isyarat alih-ke-admin, lalu DIBUANG dari teks
+    // yang dikirim supaya pelanggan tidak melihat penanda apa pun.
+    $penandaStopEmosi = (bool) preg_match('/\[\s*STOP_BOT_EMOSI\s*\]|#\s*$/u', (string) $reply);
+
     $reply = str_ireplace(['foxgeen.com/HRIS', 'foxgeen.com', 'foxgeen'], 
                           ['istanakomputer.com/HRIS/rental-public', 'istanakomputer.com/HRIS/rental-public', 'Istana Komputer'], 
                           $reply);
@@ -2369,6 +2377,12 @@ if ($reply) {
         'mohon tunggu, kami sambungkan ke admin ya kak 🙏',
         $reply
     );
+    // Buang penanda stop-emosi supaya tidak pernah terlihat pelanggan
+    $reply = preg_replace('/\[\s*STOP_BOT_EMOSI\s*\]/iu', '', (string) $reply);
+    if ($penandaStopEmosi) {
+        $reply = preg_replace('/#\s*$/u', '', rtrim((string) $reply));
+        logIt("PENANDA STOP EMOSI: penanda dibaca sebagai isyarat alih-ke-admin dan dibuang dari balasan pelanggan");
+    }
     // Bersihkan spasi berlebih akibat penghapusan
     $reply = preg_replace('/\s{2,}/', ' ', trim($reply));
     $reply = preg_replace('/\n{3,}/', "\n\n", $reply);
@@ -2383,7 +2397,7 @@ logIt("Reply: ".substr($reply, 0, 100));
 // diberi tahu — pelanggan akhirnya menunggu tanpa jawaban. Sekarang setiap
 // kalimat alih-ke-admin mengirim notifikasi (beserta 8 pesan terakhir) dan
 // mem-pause bot untuk nomor itu, supaya tidak menumpuk salah.
-if ($reply && !$isGroupDilayani && preg_match('/(sambungkan|alihkan|teruskan)\s+ke\s+admin|mohon tunggu, kami sambungkan|admin kami akan segera|diambil alih/i', $reply)) {
+if ($reply && !$isGroupDilayani && ($penandaStopEmosi || preg_match('/(sambungkan|alihkan|teruskan)\s+ke\s+admin|mohon tunggu, kami sambungkan|admin kami akan segera|diambil alih/i', $reply))) {
     $nowHandoff = date('Y-m-d H:i:s');
     $stmtHandoff = $pdo->prepare("SELECT updated_at FROM bot_paused_phones WHERE phone = ? AND paused_by = 'handoff'");
     $stmtHandoff->execute([$phone]);
