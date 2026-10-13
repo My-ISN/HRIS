@@ -396,6 +396,9 @@ $routes->get('erp/desk', 'Dashboard::index', ['namespace' => 'App\Controllers\Er
 // Tab "Persetujuan Agen AI" pada Pusat Persetujuan: membaca & memutuskan antrean
 // ACC agen ISKOM AI-OS (VPS) dari dashboard ERP.
 $routes->match(['get', 'post'], 'erp/agent-approval/pending', 'AgentApproval::pending', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+// Panel "Kinerja Agen AI (hari ini)" pada halaman Worklog: peringkat agen
+// berdasarkan tugas yang selesai (paling banyak di atas).
+$routes->match(['get', 'post'], 'erp/agent-approval/worklog', 'AgentApproval::worklog', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
 $routes->post('erp/agent-approval/decide', 'AgentApproval::decide', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
 $routes->get('erp/set-language/(:any)', 'Dashboard::language/$1', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
 $routes->get('erp/forgot-password/', 'Auth::forgot_password', ['namespace' => 'App\Controllers\Erp']);

@@ -173,6 +173,9 @@ $user_info = $UsersModel->where('user_id', $usession['sup_user_id'])->first();
   </div>
 </div>
 
+<!-- Panel Kinerja Agen AI (hari ini) — hanya tampil untuk Super Admin / staff role 1 -->
+<?= view('erp/reports/worklog_agen_ai') ?>
+
 <!-- Overview Metric Cards -->
 <div class="row mb-3">
   <div class="col-xl-4 col-md-6 mb-2">
