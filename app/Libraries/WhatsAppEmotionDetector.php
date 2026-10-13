@@ -43,7 +43,17 @@ class WhatsAppEmotionDetector
             || preg_match('/\b(?:sambungkan|hubungkan|alihk(?:an)?)\s+(?:saya\s+)?(?:ke|dengan)\s+(?:admin|manusia|orang|staf|sales|cs)\b/u', $text)
             || preg_match('/\b(?:minta|panggil)\s+(?:admin|cs|sales|staf)\b/u', $text)
             || preg_match('/\b(?:sambungkan|hubungkan)\s+admin\b/u', $text)
-            || preg_match('/\b(?:mana adminnya|mana csnya|ada admin(?:nya)?(?:\s+yang\s+bisa\s+bantu)?)\b/u', $text)
+            // "ada admin" saja TIDAK cukup. Pertanyaan wajar soal Biaya Admin
+            // ("Koq ada admin juga 7rb ?", 12 Okt 2026 10:31 WIB, nomor
+            // 6285777243870) pernah dinyatakan MEMINTA MANUSIA; sesudahnya seluruh
+            // pesan pelanggan itu dibiarkan tanpa balasan. Yang dianggap meminta
+            // manusia hanya bentuk AJAKAN: "mana admin", "ada admin yang bisa...",
+            // "ada admin online/gak?" — bukan kemunculan kata "ada admin".
+            || preg_match('/\b(?:mana|dimana|di\s*mana)\s+(?:admin|cs)(?:nya)?\b/u', $text)
+            || preg_match('/\bada\s+(?:admin|cs)(?:nya)?\s+(?:yang|yg)\s+(?:bisa|bsa|dapat|mau|siap)\b/u', $text)
+            || preg_match('/\bada\s+(?:admin|cs)(?:nya)?\s*(?:online|aktif|jaga|bertugas|standby)\b/u', $text)
+            || preg_match('/\bada\s+(?:admin|cs)(?:nya)?\s*(?:gak|ga|gk|nggak|ngga|tidak|tdk|g|ya|dong)?\s*\?/u', $text)
+            || preg_match('/^\s*ada\s+(?:admin|cs)(?:nya)?\s*[.!]*$/u', $text)
             || preg_match('/\b(?:hubungi|telepon|chat)\s+(?:admin|cs|sales)\b/u', $text)
             || preg_match('/^(?:admin|cs|customer service|operator|sales)[.!?]*$/u', $text)) {
             return [
