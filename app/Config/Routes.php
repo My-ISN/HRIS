@@ -1072,6 +1072,10 @@ $routes->get('erp/google-contacts/callback',             'GoogleContacts::callba
 $routes->post('erp/google-contacts/disconnect',          'GoogleContacts::disconnect',             ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
 $routes->post('erp/google-contacts/save-contact/(:num)', 'GoogleContacts::save_contact/$1',       ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
 $routes->post('erp/google-contacts/sync-all',            'GoogleContacts::sync_all',               ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+// Sinkron kontak otomatis tiap hari 00:00 WIB oleh cron sistem (tanpa sesi login).
+// Dilindungi token rahasia: setelan ci_agent_settings.api_token (cadangan: env server).
+// Sengaja di luar filter checklogin karena dipanggil cron, bukan browser.
+$routes->get('erp/google-contacts/cron-sync',            'GoogleContacts::cron_sync',              ['namespace' => 'App\Controllers\Erp']);
 
 // Pembayaran Otomatis Flip (Disbursement)
 $routes->get('erp/auto-payments',                     'AutoPayments::index',           ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
