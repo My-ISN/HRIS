@@ -4234,7 +4234,7 @@ function ambangJarakOngkir($pdo) {
         $hasil['maks_perusahaan'] = max(50.0, $maksPerusahaan);
 
         logIt(sprintf('AMBANG ONGKIR dari DB: pribadi %s km (batas %s), perusahaan s.d. %s km',
-            angkaKm($hasil['maks_pribadi']), implode('/', array_map('angkaKm', $hasil['batas'])), angkaKm($hasil['maks_perusahaan'])));
+            angkaKm($hasil['maks_pribadi']), implode('/', array_map(fn($b) => angkaKm($b), $hasil['batas'])), angkaKm($hasil['maks_perusahaan'])));
     } catch (\Throwable $e) {
         logIt("WARN ambangJarakOngkir: " . $e->getMessage() . " — pakai ambang cadangan 20/28/35 + perusahaan 50 km");
     }
