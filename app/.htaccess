@@ -1,3 +1,4 @@
+# penanda-uji-deploy-ci 2026-10-14T13:20+07:00 (boleh dihapus)
 <IfModule authz_core_module>
     Require all denied
 </IfModule>
