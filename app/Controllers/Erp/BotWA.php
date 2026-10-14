@@ -5033,12 +5033,14 @@ function expFmt($amount) { return 'Rp'.number_format($amount,0,',','.'); }
 
 function expBuildConfirm($results, $type) {
     $total = array_sum(array_column($results,'amount'));
-    $url   = ($type==='bisnis') ? 'https://istanakomputer.com/HRIS/erp/expense-list' : 'https://istanakomputer.com/HRIS/erp/personal-expense';
+    // Tautan hanya untuk keuangan BISNIS. Rute keuangan pribadi (erp/personal-expense)
+    // sudah dihapus, jadi untuk jenis 'pribadi' tidak dikirim tautan sama sekali.
+    $url   = ($type==='bisnis') ? 'https://istanakomputer.com/HRIS/erp/expense-list' : '';
     $icon  = ($type==='bisnis') ? '💼' : '🏠';
     $msg   = "✅ *Tersimpan! ($icon ".ucfirst($type).")*\n".str_repeat('─',25)."\n";
     foreach ($results as $r) { $msg .= "• {$r['desc']} — ".expFmt($r['amount'])."\n  📂 {$r['category']}\n"; }
     if (count($results)>1) { $msg .= str_repeat('─',25)."\n💰 *Total: ".expFmt($total)."*\n"; }
-    $msg .= "\n📊 ".$url;
+    if ($url !== '') { $msg .= "\n📊 ".$url; }
     return $msg;
 }
 

@@ -1,0 +1,31 @@
+{
+  "kategori": "teknis",
+  "tiket": "lanjutan arahan Owner 14 Okt 2026 — hapus fitur keuangan pribadi (tautan mati di bot WA)",
+  "agen": "AGENT-BOT-01",
+  "cabang": "fix/botwa-tautan-pribadi",
+  "dasar": "origin/main 0dbf239",
+  "ringkas": "Bot WA tidak lagi mengirim TAUTAN MATI ke rute erp/personal-expense yang sudah dihapus (dihapus di cabang feat/hapus-3menu-apk, a3b12d4). Di app/Controllers/Erp/BotWA.php fungsi expBuildConfirm(): $url untuk jenis 'pribadi' kini string kosong (dulu URL erp/personal-expense), dan baris tautan hanya ditambahkan bila $url !== '' (dulu selalu ditambahkan). Konfirmasi 'Tersimpan!' untuk pribadi tetap tampil, tanpa baris '📊 <url>'. Pesan/format jenis 'bisnis' (tautan erp/expense-list) TIDAK diubah. Proses simpan ke tabel ci_personal_expenses tidak disentuh; tidak ada tabel/DB yang diubah. Hanya 1 berkas aplikasi diubah: app/Controllers/Erp/BotWA.php (2 baris logika).",
+  "uji": [
+    {
+      "perintah": "php -l app/Controllers/Erp/BotWA.php",
+      "hasil": "No syntax errors detected in app/Controllers/Erp/BotWA.php (keluar 0)"
+    },
+    {
+      "perintah": "grep -rn \"istanakomputer.com/HRIS/erp/personal-expense\" app/ sebelum vs sesudah",
+      "hasil": "SEBELUM: 1 di BotWA.php (baris 5036) + 1 di BotWAoriginal.php (cadangan) = 2. SESUDAH: BotWA.php = 0 (hanya komentar penjelas), sisa 1 di BotWAoriginal.php (berkas cadangan, tidak dimuat aplikasi)."
+    },
+    {
+      "perintah": "grep -rn \"personal-expense|personal-finance|personal-income|personal-report\" app/ | grep -v -E 'original|lama'",
+      "hasil": "Sesudah: tidak ada lagi URL/rute personal di berkas yang dimuat selain BotWA.php (yang kini hanya komentar). Sisa di app/Config/Routes.php (17) dan app/Views/erp/personal_finance/* serta unified_left_menu.php:758 adalah bagian fitur itu sendiri di cabang main — semuanya dihapus oleh cabang feat/hapus-3menu-apk dan TIDAK diubah di sini sesuai instruksi."
+    },
+    {
+      "perintah": "periksa ci_qs_contacts (BotWA.php baris 1171-1186)",
+      "hasil": "Query SELECT no_hp FROM ci_qs_contacts WHERE is_active = 1 hanya untuk menahan balasan ke nomor Quick Send lalu exit('OK') — TIDAK mengirim tautan apa pun, tidak ada tautan mati. Tabel ci_qs_contacts masih ada/dipakai program lain (app/Controllers/Erp/QuickSend.php, app/Controllers/Mobile/QuickSendController.php, views quicksend). Tidak diubah."
+    },
+    {
+      "perintah": "periksa cabang feat/hapus-3menu-apk (tempat rute benar-benar sudah dihapus)",
+      "hasil": "Sisa referensi di sana hanya di berkas cadangan (Routes.phplama, BotWAoriginal.php) yang tidak dimuat aplikasi, plus tautan mati di BotWA.php:5036 — tepat yang diperbaiki cabang ini. Routes.php, view personal_finance, controller PersonalFinance, dan unified_left_menu.php sudah bersih di cabang itu."
+    }
+  ],
+  "tidak_diubah": "main tidak disentuh; tidak deploy; tidak merge; versi tidak dinaikkan. Perubahan hanya di cabang fix/botwa-tautan-pribadi."
+}
