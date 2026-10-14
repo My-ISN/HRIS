@@ -1,4 +1,3 @@
-# penanda-uji-deploy-ci PUTARAN-2 2026-10-14 (boleh dihapus)
 <IfModule authz_core_module>
     Require all denied
 </IfModule>
