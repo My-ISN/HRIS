@@ -2746,6 +2746,11 @@ if (!defined('WEBHOOK_SECRET')) {
 if (!defined('CONFIG_FILE')) {
     define('CONFIG_FILE', FCPATH . '../../bot/bot_config.json');
 }
+// Antrean berkas untuk balasan yang GAGAL terkirim (keputusan Owner 14 Okt 2026:
+// pesan pelanggan tidak boleh hilang diam-diam). Satu baris JSON per kegagalan.
+if (!defined('ANTREAN_GAGAL_FILE')) {
+    define('ANTREAN_GAGAL_FILE', FCPATH . '../../bot/wa_gagal_antrean.jsonl');
+}
 $ADMIN_PHONES = array('6281210846420');
 $EXPENSE_PHONES = array();
 
@@ -2939,7 +2944,8 @@ function sendWAGambar($phone, $urlGambar, $caption, $token, $url) {
         CURLOPT_RETURNTRANSFER => true,
         CURLOPT_IPRESOLVE      => CURL_IPRESOLVE_V4,
         CURLOPT_POSTFIELDS     => $badan,
-        CURLOPT_TIMEOUT        => 90,
+        // Disamakan dengan jalur kirim lain: 90 s -> 12 s.
+        CURLOPT_TIMEOUT        => 12,
         CURLOPT_SSL_VERIFYPEER => false,
         CURLOPT_SSL_VERIFYHOST => 0,
     ));
@@ -3024,7 +3030,8 @@ function sendWA($phone, $msg, $token, $url, $buttons = null, $link = null, $allo
         $contentType = 'application/x-www-form-urlencoded';
     }
 
-    $maxRetries = 3;
+    // Keputusan Owner 14 Okt 2026: percobaan kirim 3 -> 2.
+    $maxRetries = 2;
     $attempt = 0;
     $http = 0;
     $raw = '';
@@ -3041,7 +3048,8 @@ function sendWA($phone, $msg, $token, $url, $buttons = null, $link = null, $allo
                 'Content-Type: ' . $contentType
             ),
             CURLOPT_POSTFIELDS => $payload,
-            CURLOPT_TIMEOUT => 30,
+            // Keputusan Owner 14 Okt 2026: batas tunggu kirim 30 s -> 12 s.
+            CURLOPT_TIMEOUT => 12,
             CURLOPT_SSL_VERIFYPEER => false,
             CURLOPT_SSL_VERIFYHOST => 0
         ));
@@ -3057,6 +3065,26 @@ function sendWA($phone, $msg, $token, $url, $buttons = null, $link = null, $allo
 
         if ($attempt < $maxRetries) {
             usleep(1000000); // Wait 1 second before retrying
+        }
+    }
+
+    // Keputusan Owner 14 Okt 2026: bila semua percobaan habis dan kirim tetap
+    // gagal, pesan TIDAK hilang diam-diam — dicatat ke antrean berkas supaya
+    // bisa dikirim ulang/ditindaklanjuti. Ditulis apa adanya, tidak boleh
+    // melempar galat (kalau tidak, webhook balas HTTP 500).
+    if ($http !== 200) {
+        try {
+            $barisGagal = json_encode(array(
+                'waktu'    => date('c'),
+                'phone'    => $phone,
+                'endpoint' => $endpoint,
+                'http'     => $http,
+                'pesan'    => $msg,
+            ), JSON_UNESCAPED_UNICODE);
+            file_put_contents(ANTREAN_GAGAL_FILE, $barisGagal . "\n", FILE_APPEND | LOCK_EX);
+            logIt("SEND GAGAL TOTAL: phone=$phone endpoint=$endpoint http=$http -> masuk antrean (wa_gagal_antrean.jsonl)");
+        } catch (\Throwable $e) {
+            logIt("SEND GAGAL TOTAL: phone=$phone http=$http, antrean gagal ditulis: " . $e->getMessage());
         }
     }
 
