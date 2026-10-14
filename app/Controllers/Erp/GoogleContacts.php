@@ -36,7 +36,12 @@ class GoogleContacts extends BaseController
     {
         $user = $this->_getUser();
         if (!$user) return 2;
-        return (int)($user['company_id'] ?? 2);
+        // Owner (akun SUPER ADMIN, user_id 2) punya company_id = 0. Dulu nilai 0 dipakai
+        // apa adanya, sehingga sambungan Google tersimpan di baris company_id=0 sementara
+        // sinkron kontak harian membaca company_id=2 -> kontak tidak pernah tersimpan
+        // (kejadian 13-14 Okt 2026). Sekarang 0/kosong selalu dibulatkan ke perusahaan utama.
+        $companyId = (int)($user['company_id'] ?? 0);
+        return $companyId > 0 ? $companyId : 2;
     }
 
     /**
