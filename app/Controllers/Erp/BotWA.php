@@ -830,16 +830,25 @@ if ($isAdmin && $type === 'text') {
 }
 
 if (!$isFromMe && !$isGroup) {
+    // $token/$url di blok perintah admin di atas masing-masing keluar dengan exit(),
+    // jadi di sini keduanya belum tentu terisi — dipakai oleh balasan maaf-marah &
+    // notifikasi admin di bawah (kalau kosong: "Undefined variable" + kirim gagal).
+    $token = $token ?? ($cfg['wablas_token'] ?? '');
+    $url   = $url ?? rtrim($cfg['wablas_url'] ?? 'https://sby.wablas.com', '/');
     $storedState = getBotConversationState($pdo, $phone);
     if (in_array($storedState['state'], ['PAUSED_EMOTION', 'STOP_REQUESTED', 'HUMAN_HANDOFF'], true)) {
         // (1) State tidak boleh menyandera pelanggan selamanya. PAUSED_EMOTION &
         //     HUMAN_HANDOFF dilepas sendiri setelah 60 menit sehingga percakapan
         //     kembali dilayani bot; STOP_REQUESTED (minta jangan dibalas) tetap dihormati.
-        $stamp = (string) ($storedState['updated_at'] ?? $storedState['created_at'] ?? '');
-        $umurDetik = $stamp !== '' ? (time() - (int) strtotime($stamp)) : 0;
-        if ($storedState['state'] !== 'STOP_REQUESTED' && $umurDetik > 3600) {
+        $stamp = (string) ($storedState['updated_at'] ?? '');
+        $stampTs = $stamp !== '' ? strtotime($stamp) : false;
+        // Bila updated_at tidak ikut terambil (kolom tidak di-SELECT / NULL), umurnya
+        // tak diketahui — dan state lama TIDAK boleh menyandera pelanggan selamanya.
+        $umurDetik = $stampTs !== false ? (time() - (int) $stampTs) : 0;
+        $umurTeks  = $stampTs !== false ? round($umurDetik / 60) . ' menit' : 'tidak diketahui';
+        if ($storedState['state'] !== 'STOP_REQUESTED' && ($stampTs === false || $umurDetik > 3600)) {
             transitionBotConversation($pdo, $phone, 'ACTIVE', 'Pulih otomatis', 1.0,
-                'State ' . $storedState['state'] . ' kedaluwarsa setelah ' . round($umurDetik / 60) . ' menit', null, false, true);
+                'State ' . $storedState['state'] . ' kedaluwarsa setelah ' . $umurTeks, null, false, true);
             logIt("AUTOMATION AUTO-RESUME: phone=$phone state={$storedState['state']} umur={$umurDetik}s");
         } else {
             if ($text !== '') {
@@ -852,7 +861,10 @@ if (!$isFromMe && !$isGroup) {
             //     pesan marah — supaya tidak ada keluhan yang menguap tanpa jejak).
             if (preg_match('/\b(marah|kesal|kecewa|parah|mengecewakan|komplain|keluhan|tidak profesional|gimana sih|kok bisa)\b/ui', (string) $text)) {
                 try {
-                    sendWA($phone, "Mohon maaf sekali kak 🙏 keluhan Kakak sudah kami catat dan akan kami evaluasi, admin kami hubungi sekarang ya.", $token, $url);
+                    // allowBlockedConversation=true: balasan ini WAJIB lolos walau state
+                    // pelanggan terkunci — kalau tidak, penjaga sendWA() menelannya dan
+                    // pelanggan marah tetap tidak dapat jawaban apa pun.
+                    sendWA($phone, "Mohon maaf sekali kak 🙏 keluhan Kakak sudah kami catat dan akan kami evaluasi, admin kami hubungi sekarang ya.", $token, $url, null, null, true);
                     foreach ($ADMIN_PHONES as $p) {
                         sendWA($p, "⚠️ Pelanggan marah (state {$storedState['state']}): $phone\n\"" . mb_substr((string) $text, 0, 160) . "\"\nBot sudah minta maaf & janji evaluasi — mohon ditindaklanjuti.", $token, $url);
                     }

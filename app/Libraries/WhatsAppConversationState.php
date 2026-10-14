@@ -67,12 +67,12 @@ class WhatsAppConversationState
     public static function get($connection, string $phone): array
     {
         if ($connection instanceof PDO) {
-            $stmt = $connection->prepare('SELECT state, emotion, confidence, reason, apology_sent FROM bot_conversation_state WHERE phone = ?');
+            $stmt = $connection->prepare('SELECT state, emotion, confidence, reason, apology_sent, updated_at FROM bot_conversation_state WHERE phone = ?');
             $stmt->execute([$phone]);
             $row = $stmt->fetch(PDO::FETCH_ASSOC);
         } else {
             $row = $connection->query(
-                'SELECT state, emotion, confidence, reason, apology_sent FROM bot_conversation_state WHERE phone = ?',
+                'SELECT state, emotion, confidence, reason, apology_sent, updated_at FROM bot_conversation_state WHERE phone = ?',
                 [$phone]
             )->getRowArray();
         }
@@ -83,6 +83,7 @@ class WhatsAppConversationState
             'confidence' => 1.0,
             'reason' => null,
             'apology_sent' => 0,
+            'updated_at' => null,
         ];
     }
 
