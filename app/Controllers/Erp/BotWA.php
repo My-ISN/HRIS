@@ -2346,8 +2346,13 @@ $system .= "\n\nPENTING: Sewa atas nama PERUSAHAAN / KANTOR / INSTANSI wajib mel
 // Aturan komisi/referral sewa perusahaan
 $system .= "\n\nPENTING: Jika ada pelanggan dari PERUSAHAAN yang meminta komisi (referral/perantara), jelaskan/informasikan bahwa jika mereka merekomendasikan/menginfokan ke perusahaan mereka untuk sewa di tempat kita, maka akan mendapatkan DISKON sebesar 8% dari total transaksi.";
 
-// Aturan ganti jaminan sewa
-$system .= "\n\nPENTING: Jika ada pelanggan yang ingin mengganti jaminan/dokumen jaminan yang sudah diserahkan, informasikan bahwa penggantian BISA dilakukan, tetapi harus ditukar dengan dokumen jaminan lain yang sah dari daftar resmi kami di: https://istanakomputer.com/HRIS/erp/guarantees";
+// Aturan ganti/penukaran jaminan sewa — Owner 14 Okt 2026: penukaran BOLEH,
+// tetapi dokumen penggantinya WAJIB salah satu dokumen pada daftar jaminan resmi
+// (ci_erp_constants type='guarantee'). Tautan ERP lama di sini dibuang: halaman
+// /HRIS/erp/guarantees menolak diakses publik (HTTP 307) sehingga pelanggan tidak
+// pernah bisa melihat daftarnya. Rincian daftar & cara melayani ada di knowledge
+// "Penukaran Dokumen Jaminan".
+$system .= "\n\nPENTING TUKAR DOKUMEN JAMINAN: Jika pelanggan ingin mengganti/menukar dokumen jaminan yang sudah diserahkan, sampaikan bahwa penukaran BISA dilakukan, dengan syarat MUTLAK dokumen penggantinya harus salah satu dokumen yang ADA DI DAFTAR JAMINAN resmi: KTP, STNK motor/mobil, BPKB motor/mobil, Ijazah (SMA/K, D3, S1, S2, S3), Akte Lahir, Buku Nikah (2 buku asli) — untuk penyewa PERUSAHAAN/KANTOR: KTP Direktur, Akte Perusahaan, NIB. Dokumen di luar daftar itu (mis. Paspor, SIM, kartu mahasiswa/pelajar, BPJS, NPWP) TIDAK BOLEH diterima sebagai pengganti. Sebutkan pilihan dokumen pengganti yang sah, jangan menyuruh pelanggan mengisi form pendaftaran baru, dan catat permintaan penukaran (nama penyewa, dokumen lama, dokumen pengganti) untuk admin.";
 
 // Aturan alamat pengembalian / pengambilan unit (data resmi pemilik — jangan diubah)
 $system .= "\n\nATURAN ALAMAT PENGEMBALIAN / PENGAMBILAN UNIT (WAJIB, JANGAN MENGARANG ALAMAT LAIN):";
