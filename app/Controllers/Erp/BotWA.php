@@ -2219,9 +2219,12 @@ if (isLaptopQuery($text) && !$isLocation && !$isPerpanjang && !$alreadySentCatal
             // aplikasi HRIS di hosting menolak berkas baru dengan HTTP 500.
             $urlKatalog = 'https://istanakomputer.com/wp-content/uploads/2026/10/katalog-iskom.png';
             $captionKatalog = "Katalog Sewa Laptop Istana Komputer 📄\nUnit, tarif harian & bulanan (pribadi maupun kantor), dan ketentuan pengantaran ada di gambar ini ya kak.";
-            if (sendWAGambar($phone, $urlKatalog, $captionKatalog, $token, $url)) {
+            if (KATALOG_GAMBAR_AKTIF && sendWAGambar($phone, $urlKatalog, $captionKatalog, $token, $url)) {
                 saveHistory($pdo, $phone, 'assistant', $captionKatalog . " [KATALOG-GAMBAR]");
                 logIt("KATALOG GAMBAR terkirim (sekali per percakapan)");
+            } elseif (!KATALOG_GAMBAR_AKTIF) {
+                // Jejak bukti: gambar SENGAJA tidak dikirim (fitur dimatikan).
+                logIt("KATALOG GAMBAR DIMATIKAN (KATALOG_GAMBAR_AKTIF=false): gambar katalog tidak dikirim");
             }
         }
     } catch (\Throwable $e) {
@@ -2750,6 +2753,14 @@ if (!defined('CONFIG_FILE')) {
 // pesan pelanggan tidak boleh hilang diam-diam). Satu baris JSON per kegagalan.
 if (!defined('ANTREAN_GAGAL_FILE')) {
     define('ANTREAN_GAGAL_FILE', FCPATH . '../../bot/wa_gagal_antrean.jsonl');
+}
+// ===== PEMUTUS FITUR: KATALOG GAMBAR (kirim berkas gambar katalog ke pelanggan) =====
+// Keputusan Owner 14 Okt 2026: fitur DIMATIKAN (beban mesin + tidak wajib).
+// Default MATI. Kode pengirim (sendWAGambar) TIDAK dihapus — cukup ubah nilai
+// di bawah menjadi true lalu deploy untuk menghidupkan kembali. Fungsi kirim
+// gambar biasa (sendWAGambar) dan balasan teks katalog tetap berfungsi.
+if (!defined('KATALOG_GAMBAR_AKTIF')) {
+    define('KATALOG_GAMBAR_AKTIF', false);
 }
 $ADMIN_PHONES = array('6281210846420');
 $EXPENSE_PHONES = array();
