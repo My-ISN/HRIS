@@ -6,13 +6,176 @@ use App\Controllers\BaseController;
 use App\Models\SystemModel;
 use App\Models\UsersModel;
 use App\Models\AppVersionModel;
+use App\Models\AppVersiModel;
+use App\Libraries\AppVersi;
 use CodeIgniter\API\ResponseTrait;
 
 class App_version extends BaseController
 {
     use ResponseTrait;
 
+    /**
+     * Satu URL untuk dua kebutuhan:
+     *  - mesin (aplikasi Android/curl)  : ?format=json atau Accept: application/json  -> JSON murni, tanpa login
+     *  - manusia (browser admin HRIS)   : halaman kelola versi + form ubah + riwayat 10 perubahan
+     */
     public function index()
+    {
+        $session = \Config\Services::session();
+        $request = \Config\Services::request();
+
+        // (1) Permintaan mesin. Sengaja tidak butuh login supaya aplikasi bisa memeriksa versi terbaru.
+        if (AppVersi::isMachineRequest($request->getGet(), $request->getHeaderLine('Accept'))) {
+            return $this->response
+                ->setHeader('Content-Type', 'application/json; charset=utf-8')
+                ->setHeader('Cache-Control', 'no-store, max-age=0')
+                ->setBody(AppVersi::toJson($this->versiTerbaru()));
+        }
+
+        // (2) Halaman admin: wajib login HRIS.
+        $UsersModel = new UsersModel();
+        $SystemModel = new SystemModel();
+        $usession = $session->get('sup_username');
+
+        if (!$session->has('sup_username')) {
+            return redirect()->to(site_url('erp/login'));
+        }
+
+        $user_info = $UsersModel->where('user_id', $usession['sup_user_id'])->first();
+        if (!$user_info || ($user_info['user_type'] != 'company' && $user_info['user_type'] != 'staff')) {
+            return redirect()->to(site_url('erp/desk'));
+        }
+
+        if ($user_info['user_type'] != 'company') {
+            if (!in_array('mobile_app1', staff_role_resource())) {
+                $session->setFlashdata('unauthorized_module', lang('Dashboard.xin_error_unauthorized_module'));
+                return redirect()->to(site_url('erp/desk'));
+            }
+        }
+
+        $xin_system = $SystemModel->where('setting_id', 1)->first();
+        $data['title'] = 'Manajemen Versi Aplikasi | ' . $xin_system['application_name'];
+        $data['path_url'] = 'app_versi';
+        $data['breadcrumbs'] = 'Manajemen Versi Aplikasi';
+
+        $data['versi_terbaru'] = $this->versiTerbaru();
+        $data['riwayat'] = $this->riwayat(10);
+        $data['tabel_siap'] = $this->tabelSiap();
+        $data['apk_terakhir'] = $this->tautanApkTerakhir();
+        $data['bisa_ubah'] = $this->bisaKelola($user_info);
+        $data['json_url'] = site_url('erp/app-version') . '?format=json';
+        $data['user_info'] = $user_info;
+
+        $data['subview'] = view('erp/telemetry/app_version_manage', $data);
+        return view('erp/layout/layout_main', $data);
+    }
+
+    /**
+     * Simpan versi baru (form di erp/app-version).
+     * Setiap simpan menambah satu baris; baris dengan id terbesar = versi aktif/terbaru.
+     */
+    public function simpan()
+    {
+        $validation = \Config\Services::validation();
+        $session = \Config\Services::session();
+
+        if (!$session->has('sup_username')) {
+            return redirect()->to(site_url('erp/login'));
+        }
+
+        $usession = $session->get('sup_username');
+        $UsersModel = new UsersModel();
+        $user_info = $UsersModel->where('user_id', $usession['sup_user_id'])->first();
+
+        if (!$user_info || !$this->bisaKelola($user_info)) {
+            return redirect()->to(site_url('erp/desk'))->with('error', lang('Dashboard.xin_error_unauthorized_module'));
+        }
+
+        $rules = [
+            'versi' => 'required|max_length[20]',
+            'build' => 'required|integer',
+        ];
+
+        if (!$this->validate($rules)) {
+            return redirect()->to(site_url('erp/app-version'))->withInput()
+                ->with('error', trim(strip_tags($validation->listErrors())));
+        }
+
+        $versi   = trim((string) $this->request->getPost('versi'));
+        $build   = (int) $this->request->getPost('build');
+        $wajib   = $this->request->getPost('wajib') ? 1 : 0;
+        $catatan = (string) $this->request->getPost('catatan');
+        $tautan  = trim((string) $this->request->getPost('tautan'));
+
+        if ($build < 1) {
+            return redirect()->to(site_url('erp/app-version'))->withInput()
+                ->with('error', 'Nomor build harus berupa angka bulat minimal 1.');
+        }
+
+        if ($tautan !== '' && !preg_match('~^https?://~i', $tautan)) {
+            return redirect()->to(site_url('erp/app-version'))->withInput()
+                ->with('error', 'Tautan unduhan harus diawali http:// atau https://');
+        }
+
+        // Pastikan tabel baru tersedia (CREATE TABLE IF NOT EXISTS, tidak menyentuh tabel lama).
+        if (!$this->tabelSiap() && !$this->buatTabelInternal()) {
+            return redirect()->to(site_url('erp/app-version'))->withInput()
+                ->with('error', 'Tabel ' . AppVersi::TABLE . ' belum bisa dipakai. Jalankan DDL manual di MySQL terlebih dahulu.');
+        }
+
+        $oleh = isset($usession['sup_user_name']) ? trim((string) $usession['sup_user_name']) : '';
+
+        $AppVersiModel = new AppVersiModel();
+        $saved = $AppVersiModel->insert([
+            'versi'   => $versi,
+            'build'   => $build,
+            'wajib'   => $wajib,
+            'catatan' => $catatan,
+            'tautan'  => $tautan,
+            'diubah'  => date('Y-m-d H:i:s'),
+            'oleh'    => mb_substr($oleh, 0, 80),
+        ]);
+
+        if ($saved === false) {
+            log_message('error', '[AppVersi] gagal menyimpan versi: ' . json_encode($AppVersiModel->errors()));
+            return redirect()->to(site_url('erp/app-version'))->withInput()
+                ->with('error', 'Gagal menyimpan versi aplikasi. Silakan coba lagi.');
+        }
+
+        return redirect()->to(site_url('erp/app-version'))
+            ->with('success', 'Versi aplikasi ' . $versi . ' (build ' . $build . ') berhasil disimpan. Aplikasi Android akan membaca versi ini pada permintaan berikutnya.');
+    }
+
+    /** Buat tabel app_versi bila belum ada (amankan dari gagal DDL manual). */
+    public function buatTabel()
+    {
+        $session = \Config\Services::session();
+
+        if (!$session->has('sup_username')) {
+            return redirect()->to(site_url('erp/login'));
+        }
+
+        $usession = $session->get('sup_username');
+        $UsersModel = new UsersModel();
+        $user_info = $UsersModel->where('user_id', $usession['sup_user_id'])->first();
+
+        if (!$user_info || !$this->bisaKelola($user_info)) {
+            return redirect()->to(site_url('erp/desk'))->with('error', lang('Dashboard.xin_error_unauthorized_module'));
+        }
+
+        if ($this->buatTabelInternal()) {
+            return redirect()->to(site_url('erp/app-version'))->with('success', 'Tabel ' . AppVersi::TABLE . ' siap dipakai.');
+        }
+
+        return redirect()->to(site_url('erp/app-version'))
+            ->with('error', 'Gagal membuat tabel ' . AppVersi::TABLE . '. Jalankan DDL manual di MySQL.');
+    }
+
+    /**
+     * Halaman lama (unggah APK + daftar APK) — dipindah ke erp/app-version/kelola
+     * agar tidak hilang saat erp/app-version kini menampilkan versi aktif + form ubah.
+     */
+    public function kelola()
     {
         $UsersModel = new UsersModel();
         $SystemModel = new SystemModel();
@@ -45,6 +208,84 @@ class App_version extends BaseController
 
         $data['subview'] = view('erp/telemetry/app_version', $data);
         return view('erp/layout/layout_main', $data);
+    }
+
+    /** Baris versi teraktif (id terbesar). Null bila tabel belum ada / masih kosong. */
+    private function versiTerbaru(): ?array
+    {
+        try {
+            if (!$this->tabelSiap()) {
+                return null;
+            }
+            $row = (new AppVersiModel())->orderBy('id', 'DESC')->first();
+            return is_array($row) ? $row : null;
+        } catch (\Throwable $e) {
+            log_message('error', '[AppVersi] gagal membaca versi terbaru: ' . $e->getMessage());
+            return null;
+        }
+    }
+
+    /** Riwayat perubahan terakhir (default 10 baris). */
+    private function riwayat(int $limit = 10): array
+    {
+        try {
+            if (!$this->tabelSiap()) {
+                return [];
+            }
+            return (new AppVersiModel())->orderBy('id', 'DESC')->findAll($limit) ?: [];
+        } catch (\Throwable $e) {
+            log_message('error', '[AppVersi] gagal membaca riwayat: ' . $e->getMessage());
+            return [];
+        }
+    }
+
+    /** Tautan APK terakhir dari tabel lama ci_app_versions (hanya dibaca, sebagai saran isi form). */
+    private function tautanApkTerakhir(): array
+    {
+        try {
+            $row = (new AppVersionModel())->orderBy('id', 'DESC')->first();
+            return is_array($row) ? $row : [];
+        } catch (\Throwable $e) {
+            return [];
+        }
+    }
+
+    private function tabelSiap(): bool
+    {
+        try {
+            return \Config\Database::connect()->tableExists(AppVersi::TABLE);
+        } catch (\Throwable $e) {
+            log_message('error', '[AppVersi] gagal memeriksa tabel: ' . $e->getMessage());
+            return false;
+        }
+    }
+
+    private function buatTabelInternal(): bool
+    {
+        try {
+            $db = \Config\Database::connect();
+            if ($db->tableExists(AppVersi::TABLE)) {
+                return true;
+            }
+            $db->query(AppVersi::ddl());
+            return (bool) $db->tableExists(AppVersi::TABLE);
+        } catch (\Throwable $e) {
+            log_message('error', '[AppVersi] gagal membuat tabel: ' . $e->getMessage());
+            return false;
+        }
+    }
+
+    /** Siapa yang boleh mengubah data versi (company selalu boleh; staff sesuai hak modul aplikasi). */
+    private function bisaKelola(array $user_info): bool
+    {
+        if (($user_info['user_type'] ?? '') === 'company') {
+            return true;
+        }
+        if (($user_info['user_type'] ?? '') !== 'staff') {
+            return false;
+        }
+        $resources = staff_role_resource();
+        return in_array('mobile_app1', $resources) || in_array('mobile_app2', $resources);
     }
 
     public function add_version()
