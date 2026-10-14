@@ -1585,6 +1585,7 @@ $routes->group('mobileapi', ['filter' => 'mobile_maintenance'], function ($route
 	$routes->match(['get', 'post'], 'get_crm_categories', 'MobileApi::get_crm_categories');
 	$routes->match(['get', 'post'], 'get_crm_leads', 'MobileApi::get_crm_leads');
 	$routes->match(['get', 'post'], 'get_crm_lead_detail', 'MobileApi::get_crm_lead_detail');
+	$routes->match(['get', 'post'], 'crm_lead_wa', 'MobileApi::crm_lead_wa');
 	$routes->post('save_crm_lead', 'MobileApi::save_crm_lead');
 	$routes->post('delete_crm_lead', 'MobileApi::delete_crm_lead');
 	$routes->post('add_crm_lead_followup', 'MobileApi::add_crm_lead_followup');

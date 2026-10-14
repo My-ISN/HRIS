@@ -10,6 +10,7 @@ use App\Models\RolesModel;
 use App\Models\CrmCategoriesModel;
 use App\Models\CrmLeadsModel;
 use App\Models\CrmLeadsFollowupModel;
+use App\Libraries\CrmWaChat;
 use PhpOffice\PhpSpreadsheet\IOFactory;
 
 class CrmLeads extends BaseController {
@@ -1158,12 +1159,11 @@ class CrmLeads extends BaseController {
             return "Lead tidak ditemukan.";
         }
 
-        // WhatsApp number formatting (replace leading 0 with 62)
-        $phone = trim($lead['contact_number']);
-        $phone = preg_replace('/[^0-9]/', '', $phone);
-        if (substr($phone, 0, 1) === '0') {
-            $phone = '62' . substr($phone, 1);
-        }
+        // Nomor WA + pesan disusun oleh pustaka bersama App\Libraries\CrmWaChat supaya
+        // isi pesan dan penandaan staf SAMA PERSIS dengan aplikasi Android
+        // (Mobile\CrmController::crm_lead_wa).
+        $db      = \Config\Database::connect();
+        $phone   = CrmWaChat::normalisePhone($lead['contact_number']);
 
         // Only use the saved AI draft when explicitly requested (e.g. "Kirim WA" button inside
         // the lead detail modal, after the user reviewed/edited the AI draft there). Otherwise
@@ -1171,77 +1171,11 @@ class CrmLeads extends BaseController {
         // so messages stay consistent instead of silently depending on whether this lead happened
         // to have a leftover AI draft from an earlier session.
         $useDraft = $this->request->getGet('use_draft') == '1';
-        $message = $useDraft ? $lead['ai_draft_message'] : '';
-        if (empty($message)) {
-            $this->ensure_chat_templates_table();
-            $db = \Config\Database::connect();
+        $composed = CrmWaChat::composeMessage($db, (int) $ctx['company_id'], (int) $ctx['user_id'], $lead, $useDraft);
+        $message  = $composed['message'];
 
-            // Priority: this staff's own default -> any template assigned to this staff ->
-            // company-wide default -> any company-wide template -> hardcoded fallback below.
-            $tmpl = $db->table('ci_crm_chat_templates')
-                ->where('company_id', $ctx['company_id'])
-                ->where('staff_user_id', $ctx['user_id'])
-                ->where('is_default', 1)
-                ->get()->getRowArray();
-
-            if (!$tmpl) {
-                $tmpl = $db->table('ci_crm_chat_templates')
-                    ->where('company_id', $ctx['company_id'])
-                    ->where('staff_user_id', $ctx['user_id'])
-                    ->orderBy('template_id', 'DESC')
-                    ->get()->getRowArray();
-            }
-
-            if (!$tmpl) {
-                $tmpl = $db->table('ci_crm_chat_templates')
-                    ->where('company_id', $ctx['company_id'])
-                    ->where('staff_user_id', null)
-                    ->where('is_default', 1)
-                    ->get()->getRowArray();
-            }
-
-            if (!$tmpl) {
-                $tmpl = $db->table('ci_crm_chat_templates')
-                    ->where('company_id', $ctx['company_id'])
-                    ->where('staff_user_id', null)
-                    ->get()->getRowArray();
-            }
-
-            if ($tmpl && !empty($tmpl['template_content'])) {
-                $rawMsg = $tmpl['template_content'];
-            } else {
-                $rawMsg = "Halo Kak {nama_client} dari {nama_perusahaan},\n\nPerkenalkan saya dari Tim Istana Komputer. Kami ingin menanyakan perihal kebutuhan IT, rental laptop, atau program pengadaan yang bisa kami bantu kerja samakan. Terima kasih.";
-            }
-
-            $compName = !empty($lead['company_name']) ? $lead['company_name'] : ($lead['client_name'] . ' Company');
-            $message = str_replace(
-                ['{nama_client}', '{nama_perusahaan}', '{kategori}', '{kota}', '{alamat}', '{email}'],
-                [$lead['client_name'], $compName, $lead['category_name'] ?? '', $lead['city'] ?? '', $lead['address'] ?? '', $lead['email'] ?? ''],
-                $rawMsg
-            );
-        }
-
-        // Log this action in follow-up history
-        $CrmLeadsFollowupModel = new CrmLeadsFollowupModel();
-        $CrmLeadsFollowupModel->insert([
-            'lead_id' => $lead['lead_id'],
-            'company_id' => $ctx['company_id'],
-            'notes' => 'Mengirim pesan WhatsApp (Klik Tombol WhatsApp)',
-            'status_updated' => 'Sudah WhatsApp',
-            'next_followup' => $lead['next_followup'],
-            'created_at' => date('Y-m-d H:i:s'),
-            'created_by' => $ctx['user_id']
-        ]);
-
-        // Update lead status + record which staff clicked the Chat WA button
-        $this->ensure_crm_leads_source_columns();
-        $CrmLeadsModel->update($lead['lead_id'], [
-            'status' => 'Sudah WhatsApp',
-            'last_followup' => date('Y-m-d H:i:s'),
-            'whatsapp_status' => 'Sent',
-            'wa_clicked_by' => $ctx['user_id'],
-            'wa_clicked_at' => date('Y-m-d H:i:s')
-        ]);
+        // Catat aksi: satu baris riwayat follow-up + tandai staf + status lead "Sudah WhatsApp".
+        CrmWaChat::recordClick($db, $lead, (int) $ctx['user_id']);
 
         // Plain, reliable redirect straight to wa.me — WhatsApp's own page handles the
         // "open in app vs web" choice far more reliably than we can from here.

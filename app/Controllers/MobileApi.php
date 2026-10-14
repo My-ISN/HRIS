@@ -263,6 +263,7 @@ class MobileApi extends BaseMobileController
         'get_crm_categories'        => \App\Controllers\Mobile\CrmController::class,
         'get_crm_leads'             => \App\Controllers\Mobile\CrmController::class,
         'get_crm_lead_detail'       => \App\Controllers\Mobile\CrmController::class,
+        'crm_lead_wa'               => \App\Controllers\Mobile\CrmController::class,
         'save_crm_lead'             => \App\Controllers\Mobile\CrmController::class,
         'delete_crm_lead'           => \App\Controllers\Mobile\CrmController::class,
         'add_crm_lead_followup'     => \App\Controllers\Mobile\CrmController::class,
