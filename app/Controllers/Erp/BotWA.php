@@ -603,9 +603,49 @@ if ($isGroup && $agenGrup) {
             }
         }
     }
-    if (!$dipanggil) {
+    // Pemicu kedua: mention NOMOR BOT (atau nama "hendry") = memanggil TIM IT, bukan
+    // agen CS. Pesannya hanya DISIMPAN supaya bisa dibaca & dikerjakan lewat proses
+    // kerja (pengawas grup di VPS), TIDAK dibalas agen CS di sini — kalau dibalas dua
+    // kali (CS + IT) percakapan di grup jadi kacau.
+    $dipanggilIt = false;
+    foreach (['6281210846420', '081210846420', '152252379594937', 'hendry'] as $penandaIt) {
+        if (strpos($teksKecil, $penandaIt) !== false) {
+            $dipanggilIt = true;
+            break;
+        }
+    }
+
+    // Ambil pengirim lebih dulu (dipakai untuk menyimpan jejak diskusi di bawah).
+    $pengirimGrupCatat = trim((string) ($data['group']['sender'] ?? ''));
+    if ($pengirimGrupCatat === '') {
+        $pengirimGrupCatat = trim((string) $phone);
+    }
+
+    if (!$dipanggil || $dipanggilIt) {
+        // Semua pesan grup TERDAFTAR disimpan ke riwayat, termasuk yang tidak memanggil
+        // siapa pun. Dulu pesan semacam itu langsung dibuang (exit) sehingga tidak ada
+        // jejak diskusi grup yang bisa dibaca tim/agen. Diperlukan sejak Owner meminta
+        // agar agen membaca diskusi grup dan mengerjakan instruksi yang menyebut bot.
+        try {
+            $pdoCatat = connectDB();
+            $teksCatat = (string) $text;
+            if ($pengirimGrupCatat !== '' && strpos($teksCatat, '[dari ') !== 0) {
+                $teksCatat = "[dari {$pengirimGrupCatat}] " . $teksCatat;
+            }
+            saveHistory($pdoCatat, $grupIdBersih, 'user', $teksCatat);
+            logIt(($dipanggilIt ? 'GRUP IT: ' : 'GRUP catat: ')
+                . "pesan grup $grupIdBersih disimpan (pengirim " . ($pengirimGrupCatat ?: '?') . ")"
+                . ($dipanggilIt ? ' — menunggu dikerjakan tim IT, tidak dibalas agen CS' : ''));
+        } catch (\Throwable $e) {
+            logIt('GRUP catat: gagal menyimpan pesan grup: ' . $e->getMessage());
+        }
+        if ($dipanggilIt) {
+            http_response_code(200);
+            exit('OK');
+        }
         logIt("GRUP AGEN: pesan grup $phone diabaikan (agen {$agenGrup['nama']} tidak dipanggil)");
-        http_response_code(200); exit('OK');
+        http_response_code(200);
+        exit('OK');
     }
 
     // Grup ini punya agen dan agennya dipanggil: teruskan ke alur normal, tetapi
