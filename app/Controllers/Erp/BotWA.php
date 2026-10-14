@@ -1162,7 +1162,7 @@ if (preg_match('/(INV[A-Z0-9]+)/i', $text, $matches)) {
     $invoice_number = strtoupper($matches[1]);
     try {
         $stmt = $pdo->prepare(
-            "SELECT nama_pribadi, whatsapp, status, invoice_date, invoice_due_date, lama_sewa, invoice_number, status_pembayaran, payment_status
+            "SELECT nama_pribadi, whatsapp, status, invoice_date, invoice_due_date, lama_sewa, harga_harian, invoice_number, status_pembayaran, payment_status
              FROM ci_rentals
              WHERE invoice_number = ?
              LIMIT 1"
@@ -2268,6 +2268,16 @@ $system .= "\n\nPENTING: Jika ada pelanggan dari PERUSAHAAN yang meminta komisi 
 // Aturan ganti jaminan sewa
 $system .= "\n\nPENTING: Jika ada pelanggan yang ingin mengganti jaminan/dokumen jaminan yang sudah diserahkan, informasikan bahwa penggantian BISA dilakukan, tetapi harus ditukar dengan dokumen jaminan lain yang sah dari daftar resmi kami di: https://istanakomputer.com/HRIS/erp/guarantees";
 
+// Aturan alamat pengembalian / pengambilan unit (data resmi pemilik — jangan diubah)
+$system .= "\n\nATURAN ALAMAT PENGEMBALIAN / PENGAMBILAN UNIT (WAJIB, JANGAN MENGARANG ALAMAT LAIN):";
+$system .= "\n- Jika pelanggan menanyakan ALAMAT PENGEMBALIAN unit, alamat gudang, lokasi pengantaran / pengambilan unit, atau titik pickup: jawab PERSIS dengan data resmi di bawah ini. Jangan mengubah, memotong, atau menambah alamat apa pun.";
+$system .= "\n- Nama: Istana Komputer";
+$system .= "\n- Alamat: Jl. Bukti, Gang Kumpi 29 B, RT 11/01, RT.11/RW.1, Makasar, Kec. Makasar, Kota Jakarta Timur, DKI Jakarta 13570";
+$system .= "\n- Telepon/WhatsApp: 0812-1084-6420";
+$system .= "\n- Peta: https://share.google/SnBBLU9pZSnsuVlaU";
+$system .= "\n- JANGAN PERNAH menyebut alamat lain sebagai alamat pengembalian/pengambilan unit (termasuk menyebut hanya nama daerah/patokan yang berbeda dari alamat di atas).";
+$system .= "\n- Setelah menyebut alamat, jawab singkat: unit bisa diantar kembali ke alamat itu atau dijemput kurir, dan konfirmasi jadwalnya diarahkan ke admin lewat nomor WhatsApp 0812-1084-6420.";
+
 // Aturan Biaya Administrasi Sewa Dinamis [ID #5096]
 $botAdminFee = isset($cfg['rental_admin_fee']) ? (int)$cfg['rental_admin_fee'] : get_rental_admin_fee();
 $system .= "\n\nATURAN BIAYA ADMINISTRASI SEWA:";
@@ -3071,7 +3081,7 @@ function getCustomer($pdo, $phone) {
 
     // Cari di ci_rentals dulu
     $stmt = $pdo->prepare(
-        "SELECT nama_pribadi, whatsapp, status, invoice_date, invoice_due_date, lama_sewa, invoice_number, status_pembayaran, payment_status
+        "SELECT nama_pribadi, whatsapp, status, invoice_date, invoice_due_date, lama_sewa, harga_harian, invoice_number, status_pembayaran, payment_status
          FROM ci_rentals
          WHERE REGEXP_REPLACE(whatsapp, '[^0-9]', '') LIKE ?
          ORDER BY created_at DESC LIMIT 1"
