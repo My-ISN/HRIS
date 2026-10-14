@@ -3729,14 +3729,17 @@ function locationToText($loc) {
 
     $ongkirTeks = "";
     if ($pdoOngkir) {
-        // Tarif bernilai 0 tidak pernah ditulis (dulu bisa jadi "Rp0"); diberi label
-        // jenis Pribadi supaya AI tidak salah menempelkan tarif pribadi ke perusahaan.
+        // Tarif bernilai 0 tidak pernah ditulis (dulu bisa jadi "Rp0"). Labelnya
+        // sengaja netral: teks [Lokasi] ini ikut dibaca gerbang jenis sewa, dan kata
+        // "Pribadi"/"Perusahaan" di sini membuat gerbang menjawab sendiri untuk
+        // pelanggan (uji produksi 14 Okt 2026: balasan jadi "sewa untuk kebutuhan
+        // Pribadi ya" padahal pelanggan baru mengirim titik lokasi).
         $tampil = ongkirInfoTampil(getOngkirByJarak($pdoOngkir, $jarak, 'pribadi'));
         if ($tampil) {
             $bagian = [];
             if ($tampil['antar']  > 0) $bagian[] = "Antar Saja Rp" . number_format($tampil['antar'], 0, ',', '.');
             if ($tampil['jemput'] > 0) $bagian[] = "Antar & Jemput Rp" . number_format($tampil['jemput'], 0, ',', '.');
-            $ongkirTeks = " | Ongkir (tarif jenis Pribadi): " . implode(', ', $bagian);
+            $ongkirTeks = " | Ongkir (angka dari menu Biaya Kirim untuk tier jarak ini): " . implode(', ', $bagian);
         }
     }
 
@@ -3748,7 +3751,11 @@ function locationToText($loc) {
     } elseif ($jarak <= $ambang['maks_pribadi']) {
         $statusAntar = "BISA diantar DENGAN KETENTUAN MINIMAL SEWA 1 BULAN (jarak $jarakTeks dari Gang Kumpi, Makasar, jika sewa < 1 bulan harus ambil di toko atau sewa minimal 1 bulan)" . $ongkirTeks;
     } else {
-        $statusAntar = "Jarak $jarakTeks > " . angkaKm($ambang['maks_pribadi']) . " km dari Gang Kumpi, Makasar: pengantaran sewa PRIBADI *belum bisa kami layani* (sampaikan terus terang dan tawarkan ambil langsung di toko — JANGAN menjanjikan koordinasi/pengecekan tim admin). Sewa PERUSAHAAN/KANTOR masih dilayani sampai " . angkaKm($ambang['maks_perusahaan']) . " km; untuk rentang yang tarifnya belum ada di daftar [ONGKOS_KIRIM] sampaikan bahwa tarifnya akan dikonfirmasi admin, tanpa menyebut angka." . $ongkirTeks;
+        // Sengaja TIDAK memakai kata jenis sewa (lihat catatan di atas labelya):
+        // "sewa rumah tangga" = penyewa perorangan, "sewa badan usaha" = penyewa
+        // instansi. Kalimatnya wajib "belum bisa kami layani" — jangan menjanjikan
+        // pengecekan/koordinasi tim admin.
+        $statusAntar = "Jarak $jarakTeks > " . angkaKm($ambang['maks_pribadi']) . " km dari Gang Kumpi, Makasar: pengantaran untuk sewa rumah tangga *belum bisa kami layani* — sampaikan terus terang dan tawarkan ambil langsung di toko; JANGAN menjanjikan pengecekan, konfirmasi, atau koordinasi tim admin. Untuk sewa badan usaha, pengantaran masih dilayani sampai " . angkaKm($ambang['maks_perusahaan']) . " km; untuk rentang yang tarifnya belum ada di daftar [ONGKOS_KIRIM], sampaikan bahwa tarifnya akan dikonfirmasi admin tanpa menyebut angka apa pun." . $ongkirTeks;
     }
 
     return "[Lokasi: $detail] Koordinat: {$loc['lat']}, {$loc['lng']} | Maps: $mapsUrl | Jarak dari toko: $jarakTeks | Status antar: $statusAntar";
