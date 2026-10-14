@@ -205,6 +205,24 @@ class GoogleContactsService
         $db = \Config\Database::connect();
         $account = $db->table('ci_google_business_accounts')->where('company_id', $companyId)->get()->getRowArray();
 
+        // Kalau baris perusahaan ini tidak ada / tidak punya token, pakai sambungan TERBARU
+        // yang tersimpan di perusahaan lain. Kejadian nyata 13-14 Okt 2026: sambungan Google
+        // Owner (akun SUPER ADMIN ber-company_id 0) tersimpan di baris company_id=0,
+        // sementara sinkron kontak harian membaca company_id=2 -> semua kontak gagal
+        // "belum terhubung". Dengan cadangan ini sinkron tetap jalan walau barisnya nyasar.
+        if (!$account || empty($account['access_token'])) {
+            $cadangan = $db->table('ci_google_business_accounts')
+                ->where('access_token IS NOT NULL')
+                ->orderBy('updated_at', 'DESC')
+                ->get()->getRowArray();
+            if (!empty($cadangan['access_token'])) {
+                log_message('warning', '[Google Contacts] Token perusahaan ' . $companyId
+                    . ' kosong/kadaluwarsa; memakai sambungan terbaru dari perusahaan '
+                    . ($cadangan['company_id'] ?? '?'));
+                $account = $cadangan;
+            }
+        }
+
         if (!$account || empty($account['access_token'])) {
             return null;
         }
