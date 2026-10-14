@@ -33,7 +33,7 @@ class RentPlanController extends BaseMobileController
             if ($mode_lite !== '') {
                 // Hanya kolom yang ditampilkan layar pencarian (nama, nomor HP,
                 // invoice, unit, tanggal, status) — data pelanggan lain tidak ikut.
-                $builder->select('r.rental_id, r.invoice_number, r.status, r.jenis_sewa, r.nama_pribadi, r.nama_perusahaan, r.whatsapp, r.barcode, r.tipe_pengiriman, r.invoice_date, r.invoice_due_date, r.lama_sewa, r.tanggal_kirim, r.tanggal_jemput, r.total_laptop, r.harga_harian, r.biaya_kirim, r.company_id, u.first_name, u.last_name, u.contact_number');
+                $builder->select('r.rental_id, r.invoice_number, r.status, r.jenis_sewa, r.nama_pribadi, r.nama_perusahaan, r.whatsapp, r.barcode, r.tipe_pengiriman, r.invoice_date, r.invoice_due_date, r.lama_sewa, r.tanggal_kirim, r.tanggal_jemput, r.total_laptop, r.harga_harian, r.biaya_kirim, u.first_name, u.last_name, u.contact_number');
             } else {
                 $builder->select('r.*, u.first_name, u.last_name');
             }
