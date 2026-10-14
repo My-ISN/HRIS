@@ -295,12 +295,12 @@ class BotWA extends \App\Controllers\BaseController
         // Define global variables as local variables in this method
         $ADMIN_PHONES = array('6281210846420');
         $EXPENSE_PHONES = array();
-        // $ALLOWED_APPS didefinisikan di lingkup BERKAS (lihat bagian bawah berkas),
-        // dan method ini TIDAK melihatnya tanpa "global". Tanpa baris ini, setiap
-        // pelanggan yang bertanya soal install aplikasi memicu "Undefined variable
-        // $ALLOWED_APPS" (BotWA.php:1898/1920) -> CI4 mengubahnya jadi ErrorException
-        // -> HTTP 500 dan balasan pelanggan HILANG (terbukti 14 Okt 2026 13:29:23).
-        global $ALLOWED_APPS;
+        // Catatan: daftar aplikasi yang boleh di-install TIDAK disimpan sebagai
+        // variabel tingkat berkas. Berkas ini dimuat CodeIgniter lewat include di
+        // dalam sebuah method, sehingga variabel tingkat berkas hanya hidup di lingkup
+        // method itu dan sudah HILANG sebelum webhook() berjalan. Itulah sebab nyata
+        // "Undefined variable $ALLOWED_APPS" -> HTTP 500 (14 Okt 2026 13:29:23).
+        // Karena itu daftarnya diambil dari fungsi daftarAplikasiDiizinkan().
         
         try {
             $pdo = connectDB();
@@ -1926,7 +1926,7 @@ if ($isAdminRequest && !$isGroupDilayani) {
 // Cek dulu apakah sedang menunggu jawaban nama app dari pesan sebelumnya
 $pendingInstall = expGetPending($pdo, $phone, 'install_app');
 if ($pendingInstall !== null && isset($pendingInstall['waiting'])) {
-    $detectedApp     = detectAllowedApp($text, $ALLOWED_APPS);
+    $detectedApp     = detectAllowedApp($text, daftarAplikasiDiizinkan());
     $disallowedApp   = detectDisallowedApp($text);
 
     if ($detectedApp) {
@@ -1948,7 +1948,7 @@ if ($pendingInstall !== null && isset($pendingInstall['waiting'])) {
 
 // Deteksi permintaan install baru
 if (isInstallQuery($text) && !$isLocation) {
-    $detectedApp   = detectAllowedApp($text, $ALLOWED_APPS);
+    $detectedApp   = detectAllowedApp($text, daftarAplikasiDiizinkan());
     $disallowedApp = detectDisallowedApp($text);
 
     if ($detectedApp) {
@@ -3248,7 +3248,19 @@ function isInstallQuery($text) {
     return false;
 }
 
-$ALLOWED_APPS = [
+/**
+ * Daftar aplikasi yang boleh di-install.
+ *
+ * Dibaca dari $GLOBALS, bukan variabel tingkat berkas: CodeIgniter memuat berkas
+ * controller ini lewat include di dalam sebuah method, sehingga variabel tingkat
+ * berkas (mis. `$ALLOWED_APPS = [...]`) mati bersama selesainya include dan tidak
+ * pernah terlihat oleh webhook() -> "Undefined variable" -> HTTP 500.
+ */
+function daftarAplikasiDiizinkan(): array {
+    return $GLOBALS['_allowed_apps'] ?? [];
+}
+
+$GLOBALS['_allowed_apps'] = [
     'office'             => 'Microsoft Office (Word, Excel, PowerPoint)',
     'microsoft office'   => 'Microsoft Office (Word, Excel, PowerPoint)',
     'ms office'          => 'Microsoft Office (Word, Excel, PowerPoint)',
