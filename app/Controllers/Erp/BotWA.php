@@ -2834,6 +2834,58 @@ function logIt($msg) {
     file_put_contents(LOG_FILE, date('Y-m-d H:i:s')." | $msg\n", FILE_APPEND);
 }
 
+/**
+ * Singgahan kecil berbasis berkas untuk hasil pencarian yang MAHAL dan hasilnya
+ * tidak berubah menurut waktu: jarak rute berkendara (OSRM) dan geocode alamat.
+ *
+ * Sebab: jalur balasan menunggu setiap panggilan jaringan secara bergantian.
+ * Terbukti dari log debug 14 Okt 2026 — koordinat yang sama diukur dua kali
+ * dalam satu permintaan (12:54:03 & 12:54:04, 13:28:29 & 13:28:30, 13:37:33 &
+ * 13:37:34), dan alamat "Jl. Irigasi … Bekasi Sel." di-geocode dua kali
+ * (13:26:57 selama 10 s dan 15:08:15 selama 12 s). Geocode sendiri memakan
+ * median 18 detik dari 7 kejadian dalam 24 jam.
+ *
+ * Aman: seluruh fungsi dibungkus try/catch dan gagal secara diam-diam — kalau
+ * folder tidak bisa ditulisi, perilaku kembali seperti sebelum ada singgahan.
+ */
+function botCacheDir() {
+    $dir = (defined('WRITEPATH') ? WRITEPATH : (FCPATH . '../writable/')) . 'cache/bot-wa/';
+    if (!is_dir($dir)) {
+        @mkdir($dir, 0775, true);
+    }
+    return $dir;
+}
+
+function botCacheAmbil($kunci, $ttl) {
+    try {
+        $berkas = botCacheDir() . preg_replace('/[^A-Za-z0-9._-]/', '', (string) $kunci) . '.json';
+        if (!is_file($berkas)) {
+            return null;
+        }
+        if (filemtime($berkas) + (int) $ttl < time()) {
+            @unlink($berkas);
+            return null;
+        }
+        $isi = @file_get_contents($berkas);
+        if ($isi === false || $isi === '') {
+            return null;
+        }
+        $data = json_decode($isi, true);
+        return (is_array($data) && array_key_exists('v', $data)) ? $data['v'] : null;
+    } catch (\Throwable $e) {
+        return null;
+    }
+}
+
+function botCacheSimpan($kunci, $nilai, $ttl) {
+    try {
+        $berkas = botCacheDir() . preg_replace('/[^A-Za-z0-9._-]/', '', (string) $kunci) . '.json';
+        @file_put_contents($berkas, json_encode(array('v' => $nilai, 't' => time())), LOCK_EX);
+    } catch (\Throwable $e) {
+        // diam: singgahan tidak boleh menggagalkan balasan
+    }
+}
+
 function normalizePhone($p) {
     $p = preg_replace('/\D/', '', $p);
     if (substr($p, 0, 1) === '0') $p = '62'.substr($p, 1);
@@ -3932,6 +3984,23 @@ function jarakJalanKeToko($lat, $lng) {
     $lat = (float) $lat;
     $lng = (float) $lng;
 
+    // Singgahan jarak: koordinat yang sama sering diukur berulang — dalam satu
+    // permintaan pun bisa dua kali (bukti log 14 Okt 12:54:03 & 12:54:04 dst).
+    // Tiap pengulangan berarti menunggu OSRM lagi (1-3 detik), jadi hasil yang
+    // sudah pernah dihitung dipakai ulang. Hanya hasil OSRM yang BERHASIL yang
+    // disimpan; cadangan Haversine tidak, supaya kegagalan sesaat tidak membeku.
+    $kunciJarak = 'osrm_' . md5(number_format($lat, 4, '.', '') . ',' . number_format($lng, 4, '.', ''));
+    static $memoJarak = array();
+    if (isset($memoJarak[$kunciJarak])) {
+        return $memoJarak[$kunciJarak];
+    }
+    $jarakTersimpan = botCacheAmbil($kunciJarak, 604800);
+    if ($jarakTersimpan !== null) {
+        logIt("JARAK singgahan ke toko: lat=$lat lng=$lng -> $jarakTersimpan km");
+        $memoJarak[$kunciJarak] = (float) $jarakTersimpan;
+        return $memoJarak[$kunciJarak];
+    }
+
     try {
         $url = 'https://router.project-osrm.org/route/v1/driving/'
              . TOKO_LNG . ',' . TOKO_LAT . ';' . $lng . ',' . $lat . '?overview=false';
@@ -3952,6 +4021,8 @@ function jarakJalanKeToko($lat, $lng) {
             $json = json_decode($body, true);
             if (isset($json['routes'][0]['distance']) && (float) $json['routes'][0]['distance'] > 0) {
                 $km = round(((float) $json['routes'][0]['distance']) / 1000, 1);
+                botCacheSimpan($kunciJarak, $km, 604800);   // hasil OSRM yang sah
+                $memoJarak[$kunciJarak] = (float) $km;
                 logIt("JARAK OSRM ke toko: lat=$lat lng=$lng -> $km km");
                 return $km;
             }
@@ -3979,6 +4050,22 @@ function geocodeAddress($address) {
     // Ciledug, Tangerang" ketemu, sedangkan versi lengkap dengan "No. 999" dan
     // "Kota Tangerang, Banten 15157" tidak). Karena itu dicoba bertingkat, dan
     // jumlah percobaan dibatasi supaya webhook tidak menggantung.
+    $teksKunci = preg_replace('/\s+/u', ' ', mb_strtolower(trim((string) $address), 'UTF-8'));
+    $kunciGeo   = 'geo_'  . md5($teksKunci);
+    $kunciGagal = 'geon_' . md5($teksKunci);
+    $geoTersimpan = botCacheAmbil($kunciGeo, 604800);
+    if (is_array($geoTersimpan) && isset($geoTersimpan['lat'], $geoTersimpan['lng'])) {
+        logIt("GEOCODE singgahan: '$address' -> lat={$geoTersimpan['lat']} lng={$geoTersimpan['lng']}");
+        return $geoTersimpan;
+    }
+    // Alamat yang gagal ditahan singkat saja (15 menit): cukup untuk menghentikan
+    // pengulangan 10-20 detik dalam satu percakapan, tanpa membekukan gangguan
+    // penyedia yang sesaat.
+    if (botCacheAmbil($kunciGagal, 900) !== null) {
+        logIt("GEOCODE singgahan (gagal, ditahan 15 menit): '$address'");
+        return null;
+    }
+
     $kandidat = geocodeCandidates($address);
     if (empty($kandidat)) {
         logIt("GEOCODE: tidak ada kandidat dari '$address'");
@@ -4015,6 +4102,7 @@ function geocodeAddress($address) {
     if ($terbaik) {
         logIt("GEOCODE OK [" . $terbaik['sumber'] . "/" . $terbaik['akurasi'] . "/skor=" . $skorTerbaik . "]"
               . " lat={$terbaik['lat']} lng={$terbaik['lng']} nama=" . mb_substr((string) $terbaik['display_name'], 0, 90));
+        botCacheSimpan($kunciGeo, $terbaik, 604800);
         return $terbaik;
     }
 
@@ -4039,10 +4127,12 @@ function geocodeAddress($address) {
     if ($terbaikPhoton) {
         logIt("GEOCODE OK [" . $terbaikPhoton['sumber'] . "/" . $terbaikPhoton['akurasi'] . "/skor=" . $skorPhoton . "]"
               . " lat={$terbaikPhoton['lat']} lng={$terbaikPhoton['lng']} nama=" . mb_substr((string) $terbaikPhoton['display_name'], 0, 90));
+        botCacheSimpan($kunciGeo, $terbaikPhoton, 604800);
         return $terbaikPhoton;
     }
 
     logIt("GEOCODE: tidak ditemukan setelah " . count($kandidat) . " kandidat - '$address'");
+    botCacheSimpan($kunciGagal, 1, 900);
     return null;
 }
 
