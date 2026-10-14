@@ -2274,7 +2274,12 @@ $system .= "\n- Jika pelanggan menanyakan ALAMAT PENGEMBALIAN unit, alamat gudan
 $system .= "\n- Nama: Istana Komputer";
 $system .= "\n- Alamat: Jl. Bukti, Gang Kumpi 29 B, RT 11/01, RT.11/RW.1, Makasar, Kec. Makasar, Kota Jakarta Timur, DKI Jakarta 13570";
 $system .= "\n- Telepon/WhatsApp: 0812-1084-6420";
-$system .= "\n- Peta: https://share.google/SnBBLU9pZSnsuVlaU";
+// Aturan peta: Owner 14 Okt 2026 — tautan peta pendek share.google diganti tautan
+// Google Maps panjang (tahan lama, tidak dicurigai/diblokir WA). Tautan kiriman
+// pemilik TETAP disimpan sebagai cadangan supaya tidak ada data yang hilang.
+$system .= "\n- Peta (PAKAI TAUTAN INI, tahan lama & bisa diklik): https://www.google.com/maps/search/?api=1&query=Jl.%20Bukti%20Gang%20Kumpi%2029B%2C%20Makasar%2C%20Jakarta%20Timur";
+$system .= "\n- Tautan peta dari pemilik (cadangan, tetap boleh dipakai): https://share.google/SnBBLU9pZSnsuVlaU";
+$system .= "\n- Jika pelanggan minta dibagikan lokasi/peta: SALIN tautan peta (google.com/maps/search) apa adanya di dalam balasan bersama alamat lengkapnya — jangan diringkas, jangan ditulis ulang, jangan dikarang tautan lain.";
 $system .= "\n- JANGAN PERNAH menyebut alamat lain sebagai alamat pengembalian/pengambilan unit (termasuk menyebut hanya nama daerah/patokan yang berbeda dari alamat di atas).";
 $system .= "\n- Setelah menyebut alamat, jawab singkat: unit bisa diantar kembali ke alamat itu atau dijemput kurir, dan konfirmasi jadwalnya diarahkan ke admin lewat nomor WhatsApp 0812-1084-6420.";
 
@@ -2601,6 +2606,17 @@ if ($reply && !$isGroupDilayani && ($penandaStopEmosi || preg_match('/(sambungka
 
     $pdo->prepare("INSERT INTO bot_paused_phones (phone, paused_by, status, created_at, updated_at) VALUES (?, 'handoff', 'paused', ?, ?) ON DUPLICATE KEY UPDATE paused_by='handoff', status='paused', created_at=VALUES(created_at), updated_at=VALUES(updated_at)")
         ->execute([$phone, $nowHandoff, $nowHandoff]);
+}
+
+// ── Jaminan PETA pada jawaban alamat/lokasi (keluhan pemilik 14 Okt 2026: balasan
+//    alamat tidak memuat peta). Ditempelkan KODE, bukan diserahkan ke AI, supaya
+//    pelanggan yang minta alamat/lokasi selalu menerima peta yang bisa diklik.
+if ($reply && !$isGroupDilayani) {
+    $replySebelumLampiranPeta = $reply;
+    $reply = waLampiranAlamatPeta((string) $text, (string) $reply);
+    if ($reply !== $replySebelumLampiranPeta) {
+        logIt("ALAMAT/PETA: alamat + tautan peta ditempelkan ke balasan ($phone)");
+    }
 }
 
 if ($reply) {
@@ -3531,6 +3547,80 @@ function resolveShortenedUrl($url) {
     $finalUrl = curl_getinfo($ch, CURLINFO_EFFECTIVE_URL);
     curl_close($ch);
     return $finalUrl ?: $url;
+}
+
+/**
+ * Tempelkan ALAMAT RESMI + TAUTAN PETA ke balasan saat pelanggan menanyakan alamat/lokasi.
+ *
+ * Sebab: keluhan pemilik 14 Okt 2026 — saat pelanggan bertanya alamat / minta dibagikan
+ * lokasi, balasan bot tidak memuat peta. Aturan alamat sudah ada di $system, tetapi model
+ * bisa lupa menuliskannya; di sini peta ditempelkan oleh KODE sehingga pasti ikut terkirim.
+ *
+ * Kenapa TAUTAN, bukan pesan lokasi (latitude/longitude): jembatan WA kita tidak punya rute
+ * kirim lokasi (bridge.py hanya /api/send-message, /api/v2/send-link, /api/v2/send-button,
+ * /api/send-image) dan WAHA yang dipakai adalah edisi CORE yang tidak mengenal
+ * /api/sendLocation (diperiksa 14 Okt 2026: GET /api/sendLocation -> 404, sedangkan
+ * /api/sendText -> 400, jadi rutenya memang tidak ada). Permintaan peta karena itu dipenuhi
+ * sebagai tautan Google Maps yang bisa diklik pelanggan.
+ *
+ * Mengembalikan $balasan apa adanya bila pelanggan tidak menanyakan alamat/lokasi, atau bila
+ * balasan sudah memuat alamat + peta (supaya tidak digandakan).
+ */
+function waLampiranAlamatPeta(string $teksPelanggan, string $balasan): string {
+    $teksPelanggan = trim($teksPelanggan);
+    $balasan       = (string) $balasan;
+    if ($teksPelanggan === '' || trim($balasan) === '') {
+        return $balasan;
+    }
+
+    // 1. Pelanggan yang SEDANG mengirim alamat/lokasi sendiri punya alurnya sendiri
+    //    (geocode + ongkir) — jangan ditempeli alamat toko.
+    if (strpos($teksPelanggan, '[LOKASI_TIDAK_TERBACA]') !== false
+        || preg_match('/(?:google\.com\/maps|maps\.app\.goo\.gl|goo\.gl\/maps|maps\.google\.com)/i', $teksPelanggan)
+        || preg_match('/\blokasi\b[^\n]{0,15}\b(?:saya|aku|gue|gw|kami|rumah|kos)\b/iu', $teksPelanggan)) {
+        return $balasan;
+    }
+
+    // 2. Hanya untuk pertanyaan tentang alamat/lokasi/peta TOKO KAMI.
+    //    Bentuk berimbuhan ("alamatnya", "lokasinya", "petanya") ikut dikenali —
+    //    "minta alamatnya kak" adalah kalimat yang benar-benar dipakai pelanggan.
+    $polaTanya = '/\balamat(?:\s*nya)?\s*[?.!]'
+        . '|\b(?:minta|mohon|kasih|beri|bagikan|share|kirim|info|infokan|tahu|tau|tanya|tanyakan)\b[^\n]{0,30}\b(?:alamat|lokasi|peta|maps)(?:\s*nya)?\b'
+        . '|\b(?:dimana|di\s*mana|mana)\b[^\n]{0,20}\b(?:alamat|lokasi|toko|kantor|gudang|peta|maps)(?:\s*nya)?\b'
+        . '|\b(?:alamat|lokasi|peta|maps|toko|kantor|gudang)(?:\s*nya)?\b[^\n]{0,15}\b(?:dimana|di\s*mana|mana|dong)\b'
+        . '|\balamat(?:\s*nya)?\b[^\n]{0,25}\b(?:pengembalian|pengambilan|gudang|kantor|toko|ambil|istana)\b'
+        . '|\b(?:lokasi|alamat|peta|maps)(?:\s*nya)?\b[^\n]{0,20}\b(?:pengembalian|pengambilan)\b'
+        . '|\b(?:share|bagikan|kirim|minta|kasih)\b[^\n]{0,15}\blokasi(?:\s*nya)?\b'
+        . '|\b(?:titik|patokan|posisi)\s*(?:pickup|pick\s*up|jemput|ambil|pengambilan|pengembalian)\b'
+        . '|\b(?:peta|maps|pickup|pick\s*up|share\s*loc(?:ation)?)\b'
+        . '|\blokasi(?:\s*nya)?\s*(?:toko|kantor|gudang|pengembalian|pengambilan|ambil|istana)\b/iu';
+    if (!preg_match($polaTanya, $teksPelanggan)) {
+        return $balasan;
+    }
+
+    // Data resmi — disamakan dengan aturan alamat di $system (jangan diubah).
+    $nama        = 'Istana Komputer';
+    $alamat      = 'Jl. Bukti, Gang Kumpi 29 B, RT 11/01, Makasar, Kec. Makasar, Kota Jakarta Timur, DKI Jakarta 13570';
+    $peta        = 'https://www.google.com/maps/search/?api=1&query=Jl.%20Bukti%20Gang%20Kumpi%2029B%2C%20Makasar%2C%20Jakarta%20Timur';
+    $petaPemilik = 'https://share.google/SnBBLU9pZSnsuVlaU';
+
+    $sudahAlamat = (stripos($balasan, 'Gang Kumpi') !== false);
+    $sudahPeta   = (stripos($balasan, 'google.com/maps/search') !== false)
+        || (stripos($balasan, $petaPemilik) !== false);
+    if ($sudahAlamat && $sudahPeta) {
+        return $balasan;   // sudah lengkap — jangan digandakan
+    }
+
+    $tambahan = "\n\n";
+    if (!$sudahAlamat) {
+        $tambahan .= "📍 *{$nama}*\n{$alamat}\n";
+    }
+    if (!$sudahPeta) {
+        $tambahan .= "🗺️ Peta lokasi (bisa langsung diklik): {$peta}\n";
+        $tambahan .= "📌 Tautan peta dari pemilik: {$petaPemilik}";
+    }
+
+    return rtrim($balasan) . $tambahan;
 }
 
 function parseLocation($data) {
