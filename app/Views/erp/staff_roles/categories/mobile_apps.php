@@ -264,50 +264,6 @@ $p = $role_class_prefix ?? 'role-checkbox';
 						},
 					]
 				},
-				//Mobile Apps -> Personal Finance
-				{
-					id: "p_finance_0",
-					class: "<?= $p ?> custom-control-input input-light-primary",
-					text: "Personal Finance",
-					value: "mobile_personal_finance_cat", check: "<?= get_role_check("mobile_personal_finance_cat", $role_resources_ids) ?>",
-					
-					items: [{
-							id: "p_finance_1",
-							class: "<?= $p ?> custom-control-input input-light-primary",
-							text: "Enable Module",
-							value: "mobile_personal_finance_enable", check: "<?= get_role_check("mobile_personal_finance_enable", $role_resources_ids) ?>",
-							
-						},
-						{
-							id: "p_finance_2",
-							class: "<?= $p ?> custom-control-input input-light-primary",
-							text: "View",
-							value: "mobile_personal_finance_view", check: "<?= get_role_check("mobile_personal_finance_view", $role_resources_ids) ?>",
-							
-						},
-						{
-							id: "p_finance_3",
-							class: "<?= $p ?> custom-control-input input-light-primary",
-							text: "Add",
-							value: "mobile_personal_finance_add", check: "<?= get_role_check("mobile_personal_finance_add", $role_resources_ids) ?>",
-							
-						},
-						{
-							id: "p_finance_4",
-							class: "<?= $p ?> custom-control-input input-light-primary",
-							text: "Edit",
-							value: "mobile_personal_finance_edit", check: "<?= get_role_check("mobile_personal_finance_edit", $role_resources_ids) ?>",
-							
-						},
-						{
-							id: "p_finance_5",
-							class: "<?= $p ?> custom-control-input input-light-primary",
-							text: "Delete",
-							value: "mobile_personal_finance_delete", check: "<?= get_role_check("mobile_personal_finance_delete", $role_resources_ids) ?>",
-							
-						},
-					]
-				},
 				// Creative Idea
 				{
 					id: "ci_0",
@@ -380,61 +336,6 @@ $p = $role_class_prefix ?? 'role-checkbox';
 							class: "<?= $p ?> custom-control-input input-light-primary",
 							text: "Delete",
 							value: "mobile_jobdesk_delete", check: "<?= get_role_check("mobile_jobdesk_delete", $role_resources_ids) ?>",
-							
-						},
-					]
-				},
-				// Intercom Rumah
-				{
-					id: "m_intercom_0",
-					class: "<?= $p ?> custom-control-input input-light-primary",
-					text: "Intercom Rumah",
-					value: "mobile_intercom_view", check: "<?= get_role_check("mobile_intercom_view", $role_resources_ids) ?>",
-					
-					items: [
-						{
-							id: "m_intercom_1",
-							class: "<?= $p ?> custom-control-input input-light-primary",
-							text: "View",
-							value: "mobile_intercom_view", check: "<?= get_role_check("mobile_intercom_view", $role_resources_ids) ?>",
-							
-						},
-						{
-							id: "m_intercom_2",
-							class: "<?= $p ?> custom-control-input input-light-primary",
-							text: "Send Message",
-							value: "mobile_intercom_send", check: "<?= get_role_check("mobile_intercom_send", $role_resources_ids) ?>",
-							
-						},
-					]
-				},
-				// QuickSend
-				{
-					id: "m_quicksend_0",
-					class: "<?= $p ?> custom-control-input input-light-primary",
-					text: "QuickSend (WhatsApp)",
-					value: "mobile_quicksend_view", check: "<?= get_role_check("mobile_quicksend_view", $role_resources_ids) ?>",
-					
-					items: [
-						{
-							id: "m_quicksend_1",
-							class: "<?= $p ?> custom-control-input input-light-primary",
-							text: "View",
-							value: "mobile_quicksend_view", check: "<?= get_role_check("mobile_quicksend_view", $role_resources_ids) ?>",
-							
-						},
-						{
-							id: "m_quicksend_2",
-							class: "<?= $p ?> custom-control-input input-light-primary",
-							text: "Tambah Kontak",
-							value: "mobile_quicksend_add", check: "<?= get_role_check("mobile_quicksend_add", $role_resources_ids) ?>",
-							
-						},
-						{
-							id: "m_quicksend_3",
-							class: "<?= $p ?> custom-control-input input-light-primary",
-							text: "Hapus Kontak",
-							value: "mobile_quicksend_delete", check: "<?= get_role_check("mobile_quicksend_delete", $role_resources_ids) ?>",
 							
 						},
 					]

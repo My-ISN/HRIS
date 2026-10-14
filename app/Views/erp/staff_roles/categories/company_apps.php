@@ -2175,23 +2175,6 @@ $p = $role_class_prefix ?? 'role-checkbox';
 						},
 					]
 				},
-				// QuickSend
-				{
-					id: "qs_0",
-					class: "<?= $p ?> custom-control-input input-light-primary",
-					text: "QuickSend",
-					value: "quicksend", check: "<?= get_role_check("quicksend", $role_resources_ids) ?>",
-					
-					items: [
-						{
-							id: "qs_1",
-							class: "<?= $p ?> custom-control-input input-light-primary",
-							text: "Kelola Kontak & Item",
-							value: "quicksend_manage", check: "<?= get_role_check("quicksend_manage", $role_resources_ids) ?>",
-							
-						},
-					]
-				},
 				// AI Bots
 				{
 					id: "ai_0",

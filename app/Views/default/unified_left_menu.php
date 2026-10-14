@@ -752,16 +752,6 @@ if ($is_company) {
     </li>
   <?php } ?>
 
-  <!-- 16. Personal Finance -->
-  <?php if ($is_company || $has_access('personal_finance1')) { ?>
-    <li class="pc-item">
-      <a href="<?= site_url('erp/personal-finance'); ?>" class="pc-link">
-        <span class="pc-micon"><i data-feather="user-check" style="color:#AB47BC;"></i></span>
-        <span class="pc-mtext"><?= lang('Dashboard.left_personal_finance'); ?></span>
-      </a>
-    </li>
-  <?php } ?>
-
   <!-- 17. Hutang & Piutang Perusahaan -->
   <?php if ($is_company || $has_access('hutang1') || $has_access('hr_hutang') || $has_access('piutang1')) { ?>
     <li class="pc-item pc-hasmenu <?php if (isset($path_url) && in_array($path_url, ['hutang', 'piutang'])) echo 'pc-trigger active'; ?>">
@@ -1078,16 +1068,6 @@ if ($is_company) {
         <?php } ?>
       </ul>
     </li>
-  <?php } ?>
-
-  <!-- 30. QuickSend -->
-  <?php if ($is_company || $has_access('quicksend')) { ?>
-    <li class="pc-item"><a href="<?= site_url('erp/quicksend'); ?>" class="pc-link "><span class="pc-micon"><i data-feather="send" style="color:#42A5F5"></i></span><span class="pc-mtext"><?= lang('Dashboard.left_quicksend'); ?></span></a></li>
-  <?php } ?>
-
-  <!-- 31. Intercom Rumah -->
-  <?php if ($is_company || $has_access('intercom_rumah')) { ?>
-    <li class="pc-item"><a href="<?= site_url('erp/intercom'); ?>" class="pc-link <?= (isset($path_url) && $path_url == 'intercom') ? 'active' : '' ?>"><span class="pc-micon"><i data-feather="speaker" style="color:#6366f1"></i></span><span class="pc-mtext"><?= lang('Dashboard.left_intercom'); ?></span></a></li>
   <?php } ?>
 
   <!-- 32. Subscription (admin-tool, paling bawah) -->

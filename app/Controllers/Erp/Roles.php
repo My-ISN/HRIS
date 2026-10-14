@@ -507,8 +507,6 @@ class Roles extends BaseController
 			'mindmap_add'          => 'Mind Map: Tambah',
 			'mindmap_edit'         => 'Mind Map: Edit',
 			'mindmap_delete'       => 'Mind Map: Hapus',
-			'quicksend'            => 'QuickSend',
-			'quicksend_manage'     => 'QuickSend: Kelola Kontak',
 			'hr_kurir'             => 'Laporan Kurir',
 			'kurir1'               => 'Laporan Kurir: Enable',
 			'notes'                => 'Notes',
