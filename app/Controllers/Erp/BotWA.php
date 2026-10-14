@@ -2354,6 +2354,10 @@ $system .= "\n\nPENTING: Jika ada pelanggan dari PERUSAHAAN yang meminta komisi 
 // "Penukaran Dokumen Jaminan".
 $system .= "\n\nPENTING TUKAR DOKUMEN JAMINAN: Jika pelanggan ingin mengganti/menukar dokumen jaminan yang sudah diserahkan, sampaikan bahwa penukaran BISA dilakukan, dengan syarat MUTLAK dokumen penggantinya harus salah satu dokumen yang ADA DI DAFTAR JAMINAN resmi: KTP, STNK motor/mobil, BPKB motor/mobil, Ijazah (SMA/K, D3, S1, S2, S3), Akte Lahir, Buku Nikah (2 buku asli) — untuk penyewa PERUSAHAAN/KANTOR: KTP Direktur, Akte Perusahaan, NIB. Dokumen di luar daftar itu (mis. Paspor, SIM, kartu mahasiswa/pelajar, BPJS, NPWP) TIDAK BOLEH diterima sebagai pengganti. Sebutkan pilihan dokumen pengganti yang sah, jangan menyuruh pelanggan mengisi form pendaftaran baru, dan catat permintaan penukaran (nama penyewa, dokumen lama, dokumen pengganti) untuk admin.";
 
+// Aturan spesifikasi unit — Owner 14 Okt 2026: jangan menjawab "nanti admin cek" untuk
+// spek yang bisa diketahui dari tipe unit (ukuran layar, resolusi, RAM, SSD, prosesor).
+$system .= "\n\nPENTING SPESIFIKASI UNIT: Jika pelanggan menanyakan UKURAN LAYAR (berapa inci), resolusi, RAM, SSD/hardisk, atau prosesor, JAWAB LANGSUNG memakai data unit di daftar [LAPTOP] di atas (ada bagian Layar). Sebutkan tipe unitnya, mis. 'untuk Core i3 kami tipe Lenovo B490 dan G40-70, keduanya layar 14 inci'. DILARANG menjawab 'belum bisa dipastikan' atau 'nanti admin yang bantu cek' untuk ukuran layar/spesifikasi yang sudah tercatat di sistem. Bila tipe unitnya tidak ada di data kami, jawab memakai pengetahuan umum tentang tipe laptop tersebut (mis. cari spesifikasi 'Lenovo T460s') lalu sebutkan tipenya — jangan mengarang angka. Bila benar-benar tidak diketahui, baru sampaikan akan dipastikan admin.";
+
 // Aturan alamat pengembalian / pengambilan unit (data resmi pemilik — jangan diubah)
 $system .= "\n\nATURAN ALAMAT PENGEMBALIAN / PENGAMBILAN UNIT (WAJIB, JANGAN MENGARANG ALAMAT LAIN):";
 $system .= "\n- Jika pelanggan menanyakan ALAMAT PENGEMBALIAN unit, alamat gudang, lokasi pengantaran / pengambilan unit, atau titik pickup: jawab PERSIS dengan data resmi di bawah ini. Jangan mengubah, memotong, atau menambah alamat apa pun.";
@@ -3491,7 +3495,7 @@ function detectDisallowedApp($text) {
 function getLaptopCatalog($pdo) {
     try {
         $rows = $pdo->query(
-            "SELECT kode_laptop, nama_laptop, ram, hardisk, procesor, kondisi, catatan
+            "SELECT kode_laptop, nama_laptop, ram, hardisk, ukuran_layar, procesor, kondisi, catatan
              FROM mas_laptop
              ORDER BY nama_laptop ASC
              LIMIT 50"
@@ -3588,7 +3592,7 @@ function buildFullKnowledge($pdo) {
     // Laptop knowledge dari mas_laptop
     try {
         $rows = $pdo->query(
-            "SELECT kode_laptop, nama_laptop, ram, hardisk, procesor, kondisi, stok, price_group
+            "SELECT kode_laptop, nama_laptop, ram, hardisk, ukuran_layar, procesor, kondisi, stok, price_group
              FROM mas_laptop
              ORDER BY nama_laptop ASC
              LIMIT 50"
@@ -3597,7 +3601,10 @@ function buildFullKnowledge($pdo) {
             $stokCount = (int)($r['stok'] ?? 0);
             $stokText = ($stokCount > 0) ? "{$stokCount} unit tersedia" : "HABIS / KOSONG (jangan ditawarkan/direkomendasikan, katakan sedang kosong jika ditanya)";
             $grp = !empty($r['price_group']) ? " | Group: {$r['price_group']}" : "";
-            $out[] = "[LAPTOP] {$r['kode_laptop']} {$r['nama_laptop']} | CPU:{$r['procesor']} RAM:{$r['ram']} HDD:{$r['hardisk']} Kondisi:{$r['kondisi']}{$grp} | Stok: {$stokText}";
+            // Ukuran layar wajib ikut: pelanggan sering bertanya "berapa inci" dan bot
+            // dulu menjawab "belum bisa dipastikan" padahal datanya ada (per unit).
+            $layar = !empty($r['ukuran_layar']) ? " | Layar: {$r['ukuran_layar']}" : "";
+            $out[] = "[LAPTOP] {$r['kode_laptop']} {$r['nama_laptop']} | CPU:{$r['procesor']} RAM:{$r['ram']} HDD:{$r['hardisk']}{$layar} Kondisi:{$r['kondisi']}{$grp} | Stok: {$stokText}";
         }
         logIt("KNOWLEDGE laptop=".count($rows));
     } catch (Exception $e) { logIt("WARN knowledge laptop: ".$e->getMessage()); }
