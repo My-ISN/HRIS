@@ -5,6 +5,7 @@ namespace App\Controllers\Mobile;
 use Dompdf\Dompdf;
 use Dompdf\Options;
 use App\Libraries\FlipService;
+use App\Libraries\SerahTerimaScanGuard;
 
 class RentPlanController extends BaseMobileController
 {
@@ -16,6 +17,11 @@ class RentPlanController extends BaseMobileController
             $search = $this->request->getGet('search');
             $limit = $this->request->getGet('limit') ?? 10;
             $offset = $this->request->getGet('offset') ?? 0;
+            // Dipakai layar serah terima di aplikasi:
+            //   status_in = daftar status relevan (mis. "confirmed,pengembalian")
+            //   lite      = kirim hanya kolom yang dipakai layar itu
+            $status_in = trim((string)($this->request->getGet('status_in') ?? ''));
+            $mode_lite = trim((string)($this->request->getGet('lite') ?? ''));
 
             $db = \Config\Database::connect();
 
@@ -24,7 +30,13 @@ class RentPlanController extends BaseMobileController
             $is_customer = ($user && $user['user_type'] === 'customer');
 
             $builder = $db->table('ci_rentals r');
-            $builder->select('r.*, u.first_name, u.last_name');
+            if ($mode_lite !== '') {
+                // Hanya kolom yang ditampilkan layar pencarian (nama, nomor HP,
+                // invoice, unit, tanggal, status) — data pelanggan lain tidak ikut.
+                $builder->select('r.rental_id, r.invoice_number, r.status, r.jenis_sewa, r.nama_pribadi, r.nama_perusahaan, r.whatsapp, r.barcode, r.tipe_pengiriman, r.invoice_date, r.invoice_due_date, r.lama_sewa, r.tanggal_kirim, r.tanggal_jemput, r.total_laptop, r.harga_harian, r.biaya_kirim, r.company_id, u.first_name, u.last_name, u.contact_number');
+            } else {
+                $builder->select('r.*, u.first_name, u.last_name');
+            }
             $builder->join('ci_erp_users u', 'r.renter_id = u.user_id', 'left');
 
             // Data Isolation: If customer, only show their own rentals
@@ -32,7 +44,17 @@ class RentPlanController extends BaseMobileController
                 $builder->where('r.renter_id', $user_id);
             }
 
-            if ($status_filter !== 'all') {
+            // status_in menang atas status tunggal; hanya status yang dikenal yang diterima
+            $daftar_status = $status_in !== ''
+                ? array_values(array_intersect(
+                    array_map('trim', explode(',', $status_in)),
+                    ['new', 'pending', 'confirmed', 'pengembalian', 'masalah', 'completed']
+                ))
+                : [];
+
+            if (!empty($daftar_status)) {
+                $builder->whereIn('r.status', $daftar_status);
+            } elseif ($status_filter !== 'all') {
                 $builder->where('r.status', $status_filter);
             }
 
@@ -1890,6 +1912,105 @@ class RentPlanController extends BaseMobileController
     }
 
 
+    // ══════════════════════════════════════════════════════════════════════════
+    // PAGAR "SATU INVOICE, SATU SCAN" (KIRIM & TERIMA) — 14 Okt 2026
+    //
+    // Satu invoice/rental hanya boleh di-scan SEKALI untuk kirim dan SEKALI untuk
+    // terima. Bukti "sudah pernah" dibaca dari kolom/tabel yang SUDAH ADA:
+    //   kirim  : ci_rentals.status='confirmed', foto_kirim/video_kirim, atau
+    //            ci_kurir_delivery_logs.tipe_aktivitas='pengantaran'
+    //   terima : ci_rentals.status='completed', foto_pengembalian/video_pengembalian,
+    //            atau ci_kurir_delivery_logs.tipe_aktivitas='penjemputan'
+    // (Tidak ada kolom penanda baru. Tanggal kirim TERISI saat rental dibuat,
+    //  jadi tanggal_kirim TIDAK dipakai sebagai penanda.)
+    //
+    // Kelas keputusannya: App\Libraries\SerahTerimaScanGuard (murni, bisa diuji).
+    // ══════════════════════════════════════════════════════════════════════════
+
+    /** Riwayat serah terima terakhir untuk rental ini (bila tabelnya ada). */
+    private function logSerahTerima($db, int $rentalId, string $jenis): ?array
+    {
+        try {
+            return $db->table('ci_kurir_delivery_logs')
+                ->where('rental_id', $rentalId)
+                ->where('tipe_aktivitas', $jenis === 'kirim' ? 'pengantaran' : 'penjemputan')
+                ->orderBy('id', 'DESC')
+                ->get()->getRowArray();
+        } catch (\Throwable $e) {
+            return null;
+        }
+    }
+
+    /** Nama petugas/kurir untuk pesan galat (null bila tidak terbaca). */
+    private function namaPetugas($db, int $userId): ?string
+    {
+        if ($userId <= 0) {
+            return null;
+        }
+        try {
+            $u = $db->table('ci_erp_users')
+                ->select('first_name, last_name')
+                ->where('user_id', $userId)
+                ->get()->getRowArray();
+            if ($u) {
+                $nama = trim(($u['first_name'] ?? '') . ' ' . ($u['last_name'] ?? ''));
+
+                return $nama !== '' ? $nama : null;
+            }
+        } catch (\Throwable $e) {
+        }
+
+        return null;
+    }
+
+    /** Alasan "sudah pernah discan" (null = boleh lanjut). */
+    private function alasanScanGanda($db, array $rental, string $jenis): ?array
+    {
+        $log = $this->logSerahTerima($db, (int)$rental['rental_id'], $jenis);
+        $kurirId = (int)($log['kurir_id'] ?? ($jenis === 'kirim'
+            ? ($rental['kurir_id'] ?? 0)
+            : ($rental['kurir_jemput_id'] ?? 0)));
+        $nama = $this->namaPetugas($db, $kurirId);
+
+        return $jenis === 'kirim'
+            ? SerahTerimaScanGuard::alasanSudahKirim($rental, $log, $nama)
+            : SerahTerimaScanGuard::alasanSudahTerima($rental, $log, $nama);
+    }
+
+    /** Catat percobaan scan ganda yang ditolak (jejak audit; tidak menggagalkan balasan). */
+    private function catatScanGandaDitolak(array $rental, string $jenis, array $hasil): void
+    {
+        try {
+            helper(['activity_log']);
+            if (function_exists('log_user_action')) {
+                log_user_action(
+                    'Scan Ganda Ditolak',
+                    'ci_rentals',
+                    $rental['rental_id'] ?? null,
+                    'Percobaan scan ke-2 untuk ' . $jenis . ' invoice ' . ($rental['invoice_number'] ?? '-') . ' ditolak: ' . ($hasil['pesan'] ?? '')
+                );
+            }
+        } catch (\Throwable $e) {
+        }
+    }
+
+    /** Balasan 409 yang jelas: sudah pernah discan, kapan, oleh siapa, buktinya apa. */
+    private function balasScanGanda(array $hasil, array $rental)
+    {
+        return $this->respond([
+            'status'         => false,
+            'code'           => $hasil['kode'],
+            'sudah_discan'   => true,
+            'scan'           => $hasil['scan'],
+            'rental_id'      => (int)($rental['rental_id'] ?? 0),
+            'invoice_number' => $rental['invoice_number'] ?? null,
+            'oleh'           => $hasil['oleh'],
+            'scan_terakhir'  => $hasil['tanggal'],
+            'bukti'          => $hasil['bukti'],
+            'message'        => $hasil['pesan'],
+        ], 409);
+    }
+
     public function receive_rental_laptop()
     {
         try {
@@ -1966,6 +2087,17 @@ class RentPlanController extends BaseMobileController
 
             if (!$unit && !$rental) {
                 return $this->respond(['status' => false, 'message' => 'Laptop unit atau data rental tidak ditemukan.'], 404);
+            }
+
+            // ── PAGAR TERIMA: satu invoice hanya boleh di-scan SEKALI untuk terima ──
+            if ($rental) {
+                $sudahTerima = $this->alasanScanGanda($db, $rental, 'terima');
+                if ($sudahTerima !== null) {
+                    $db->transRollback();
+                    $this->catatScanGandaDitolak($rental, 'terima', $sudahTerima);
+
+                    return $this->balasScanGanda($sudahTerima, $rental);
+                }
             }
 
             // 3. Handle photo uploads (photo_0, photo_1, ...)
@@ -2059,9 +2191,36 @@ class RentPlanController extends BaseMobileController
             }
 
             if ($rental) {
+                // Klaim ATOMIK: hanya satu permintaan yang boleh menutup rental ini.
+                // Kalau rental sudah ter-claim (klik/scan dobel dalam waktu sangat
+                // dekat), 0 baris terpengaruh -> tolak, jangan buat catatan ganda.
                 $db->table('ci_rentals')
                     ->where('rental_id', $rental['rental_id'])
+                    ->where('status !=', 'completed')
+                    ->where('foto_pengembalian IS NULL', null, false)
+                    ->where('video_pengembalian IS NULL', null, false)
                     ->update($rentalUpdate);
+
+                if ($db->affectedRows() === 0) {
+                    $db->transRollback();
+                    $hasilGanda = SerahTerimaScanGuard::alasanSudahTerima($rental) ?? [
+                        'kode'    => 'SUDAH_DISCAN_TERIMA',
+                        'scan'    => 'terima',
+                        'oleh'    => null,
+                        'tanggal' => null,
+                        'bukti'   => 'permintaan dobel terdeteksi hampir bersamaan',
+                    ];
+                    $hasilGanda['pesan'] = SerahTerimaScanGuard::susunPesan(
+                        SerahTerimaScanGuard::LABEL_TERIMA,
+                        (string)($rental['invoice_number'] ?? ('rental #' . $rental['rental_id'])),
+                        $hasilGanda['tanggal'] ?? null,
+                        $hasilGanda['oleh'] ?? null,
+                        (string)($hasilGanda['bukti'] ?? '')
+                    );
+                    $this->catatScanGandaDitolak($rental, 'terima (dobel hampir bersamaan)', $hasilGanda);
+
+                    return $this->balasScanGanda($hasilGanda, $rental);
+                }
 
                 // 5b. Catat log penjemputan kurir senilai Rp 25.000
                 if ($kurirId > 0) {
@@ -2402,6 +2561,14 @@ class RentPlanController extends BaseMobileController
                 return $this->respond(['status' => false, 'message' => 'Data rental tidak ditemukan untuk pengiriman ini.'], 404);
             }
 
+            // ── PAGAR KIRIM: satu invoice hanya boleh di-scan SEKALI untuk kirim ──
+            $sudahKirim = $this->alasanScanGanda($db, $rental, 'kirim');
+            if ($sudahKirim !== null) {
+                $this->catatScanGandaDitolak($rental, 'kirim', $sudahKirim);
+
+                return $this->balasScanGanda($sudahKirim, $rental);
+            }
+
             if (!$kurirId && !empty($rental['kurir_id'])) {
                 $kurirId = (int)$rental['kurir_id'];
             }
@@ -2465,9 +2632,35 @@ class RentPlanController extends BaseMobileController
                 $rentalUpdate['barcode'] = $barcode;
             }
 
+            // Klaim ATOMIK: hanya satu permintaan yang boleh menandai rental ini
+            // terkirim (klik/scan dobel dalam waktu sangat dekat -> yang kedua ditolak).
             $db->table('ci_rentals')
                 ->where('rental_id', $rental['rental_id'])
+                ->where("(status IS NULL OR status NOT IN ('confirmed', 'pengembalian', 'completed'))", null, false)
+                ->where('foto_kirim IS NULL', null, false)
+                ->where('video_kirim IS NULL', null, false)
                 ->update($rentalUpdate);
+
+            if ($db->affectedRows() === 0) {
+                $db->transRollback();
+                $hasilGanda = SerahTerimaScanGuard::alasanSudahKirim($rental) ?? [
+                    'kode'    => 'SUDAH_DISCAN_KIRIM',
+                    'scan'    => 'kirim',
+                    'oleh'    => null,
+                    'tanggal' => null,
+                    'bukti'   => 'permintaan dobel terdeteksi hampir bersamaan',
+                ];
+                $hasilGanda['pesan'] = SerahTerimaScanGuard::susunPesan(
+                    SerahTerimaScanGuard::LABEL_KIRIM,
+                    (string)($rental['invoice_number'] ?? ('rental #' . $rental['rental_id'])),
+                    $hasilGanda['tanggal'] ?? null,
+                    $hasilGanda['oleh'] ?? null,
+                    (string)($hasilGanda['bukti'] ?? '')
+                );
+                $this->catatScanGandaDitolak($rental, 'kirim (dobel hampir bersamaan)', $hasilGanda);
+
+                return $this->balasScanGanda($hasilGanda, $rental);
+            }
 
             // 5b. Catat log pengantaran kurir senilai Rp 25.000 (Task #5721)
             if ($kurirId > 0) {
