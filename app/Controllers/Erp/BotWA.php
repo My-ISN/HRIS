@@ -295,6 +295,12 @@ class BotWA extends \App\Controllers\BaseController
         // Define global variables as local variables in this method
         $ADMIN_PHONES = array('6281210846420');
         $EXPENSE_PHONES = array();
+        // $ALLOWED_APPS didefinisikan di lingkup BERKAS (lihat bagian bawah berkas),
+        // dan method ini TIDAK melihatnya tanpa "global". Tanpa baris ini, setiap
+        // pelanggan yang bertanya soal install aplikasi memicu "Undefined variable
+        // $ALLOWED_APPS" (BotWA.php:1898/1920) -> CI4 mengubahnya jadi ErrorException
+        // -> HTTP 500 dan balasan pelanggan HILANG (terbukti 14 Okt 2026 13:29:23).
+        global $ALLOWED_APPS;
         
         try {
             $pdo = connectDB();
@@ -304,6 +310,30 @@ class BotWA extends \App\Controllers\BaseController
             $this->response->setStatusCode(500);
             return $this->response->setJSON(['error' => 'Database connection failed']);
         }
+
+        // ── Jaring pengaman satu pintu untuk seluruh alur webhook ───────────────
+        // Sebab nyata (14 Okt 2026, 10 kejadian/24 jam): koneksi MySQL Hostinger
+        // diputus setelah ~20 detik menganggur ("Lost connection ... Connection
+        // reset by peer", galat 2013). Setiap penulisan basis data setelah panggilan
+        // AI + kirim WA karena itu melempar PDOException. PDOException membawa kode
+        // SQLSTATE berupa TEKS, sementara handler bawaan CodeIgniter menjalankan
+        // abs($exception->getCode()) di system/Debug/Exceptions.php:363 — abs() dengan
+        // teks dilempar TypeError, sehingga galat aslinya TIDAK PERNAH muncul di log
+        // dan webhook membalas HTTP 500 "tanpa keterangan". Handler di bawah ini
+        // menangkap galat apa pun yang lolos, menuliskan penyebab sebenarnya ke log,
+        // lalu membalas HTTP 200 supaya pesan pelanggan tidak dibuang gateway.
+        set_exception_handler(function ($e) {
+            try {
+                $raw = $GLOBALS['_bot_wa_raw_terakhir'] ?? '';
+                logIt('[WEBHOOK TERTANGKAP] ' . get_class($e) . ': ' . $e->getMessage()
+                    . ' di ' . basename((string) $e->getFile()) . ':' . (int) $e->getLine()
+                    . ($raw !== '' ? ' | payload=' . substr((string) $raw, 0, 300) : ''));
+            } catch (\Throwable $x) {
+                // jangan sampai handler ini sendiri melempar
+            }
+            http_response_code(200);
+            echo 'OK';
+        });
 
         // ===== MAIN LOGIC =====
 // ===== MAIN =====
@@ -349,6 +379,7 @@ try {
 // agar admin tetap bisa kirim perintah play/pause meski bot sedang off.
 
 $raw  = file_get_contents('php://input');
+$GLOBALS['_bot_wa_raw_terakhir'] = $raw;   // dipakai jaring pengaman agar payload tetap terekam
 logIt("RAW: ".substr($raw, 0, 2000));
 $data = json_decode($raw, true);
 if (!$data) { http_response_code(200); exit('OK'); }
@@ -3076,22 +3107,44 @@ function saveHistory($pdo, $phone, $role, $content) {
         }
     }
 
-    $pdo->prepare(
-        "INSERT INTO bot_wa_history (phone, role, content) VALUES (?, ?, ?)"
-    )->execute(array($phone, $role, $content));
+    // Koneksi MySQL Hostinger diputus setelah ~20 detik menganggur (terbukti:
+    // "Lost connection to MySQL server during query ... Connection reset by peer",
+    // galat 2013). Penulisan riwayat ini terjadi SETELAH panggilan AI + kirim WA yang
+    // bisa makan puluhan detik, sehingga $pdo sudah mati dan execute() melempar
+    // PDOException -> dulu seluruh webhook ikut 500 dan baris riwayat pelanggan hilang.
+    // Obatnya: sambung ulang lalu tulis sekali lagi. Fungsi ini tidak boleh melempar.
+    $tulisRiwayat = function (PDO $db) use ($phone, $role, $content) {
+        $db->prepare(
+            "INSERT INTO bot_wa_history (phone, role, content) VALUES (?, ?, ?)"
+        )->execute(array($phone, $role, $content));
 
-    $pdo->prepare(
-        "DELETE FROM bot_wa_history
-         WHERE phone = ?
-         AND id NOT IN (
-             SELECT id FROM (
-                 SELECT id FROM bot_wa_history
-                 WHERE phone = ?
-                 ORDER BY id DESC
-                 LIMIT 20
-             ) t
-         )"
-    )->execute(array($phone, $phone));
+        $db->prepare(
+            "DELETE FROM bot_wa_history
+             WHERE phone = ?
+             AND id NOT IN (
+                 SELECT id FROM (
+                     SELECT id FROM bot_wa_history
+                     WHERE phone = ?
+                     ORDER BY id DESC
+                     LIMIT 20
+                 ) t
+             )"
+        )->execute(array($phone, $phone));
+    };
+
+    try {
+        $tulisRiwayat($pdo);
+    } catch (\Throwable $e) {
+        logIt("HISTORY RETRY: koneksi basis data terputus (" . $e->getMessage() . ") untuk $phone — sambung ulang lalu tulis lagi");
+        try {
+            $pdo = connectDB();
+            $GLOBALS['_bot_wa_pdo'] = $pdo;
+            $tulisRiwayat($pdo);
+            logIt("HISTORY RETRY: riwayat berhasil ditulis setelah sambung ulang untuk $phone");
+        } catch (\Throwable $e2) {
+            logIt("HISTORY GAGAL ditulis untuk $phone: " . $e2->getMessage());
+        }
+    }
 }
 
 function getCustomer($pdo, $phone) {
