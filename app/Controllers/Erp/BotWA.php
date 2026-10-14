@@ -1154,6 +1154,40 @@ if ($mintaDiam && !$isAdmin) {
     exit('OK');
 }
 
+// ── Bukan urusan sewa: pesan soal PAKET / kurir / ekspedisi → JANGAN dibalas ──
+// Arahan Owner (14 Okt 2026, chat): "orang yg chat dia mau antar paket atau
+// kirim paket jgn balas". Kejadian nyata: 15 Jun 13:26 WIB nomor ...132494
+// (agen pengiriman paket SPX EXPRESS) mengirim konfirmasi paket Shopee, dan bot
+// menjawab "Maaf kak, ini bukan agen pengiriman paket." — balasan itu tidak
+// perlu: pengirimnya bukan calon penyewa, dan tiap balasan mengundang chat
+// lanjutan. Sekarang: TANPA balasan, hanya dicatat di log supaya tetap bisa
+// ditelusuri (dan tidak memanggil AI, jadi sekaligus hemat token).
+// Pengaman salah tangkap: kalau pesan menyebut urusan sewa (laptop, unit, sewa,
+// kembali, deposit, dll) maka aturan ini TIDAK dipakai — pelanggan yang
+// mengembalikan unit lewat ekspedisi tetap dilayani.
+$urutSewa = preg_match(
+    '/\b(laptop|notebook|netbook|macbook|imac|sewa|menyewa|rental|unit|deposit|charger|tas|laptopnya|pengembalian|dikembalikan|kembali|pinjam|i3|i5|i7|ryzen|core)\b/i',
+    $teksMasuk
+);
+$urutPaket = !$urutSewa && (
+    // "saya mau antar paket", "mau kirim paket", "paketnya mau dikirim"
+    preg_match('/\b(antar|antarkan|kirim|kirimkan|ngirim|ngantar|dikirim|diantar|dikembalikan|rts)\b[^.!?\n]{0,20}\bpaket\b/i', $teksMasuk)
+    || preg_match('/\bpaket\b[^.!?\n]{0,25}\b(antar|antarkan|kirim|dikirim|diantar|rts|retur)\b/i', $teksMasuk)
+    // agen pengiriman / kurir / ekspedisi
+    || preg_match('/\b(agen|kurir|ekspedisi|jasa)\b[^.!?\n]{0,15}\b(pengiriman|kirim|antar|ekspedisi)\b/i', $teksMasuk)
+    || preg_match('/\b(spx|shopee express|j&t|jnt|jne|sicepat|anteraja|ninja xpress|ninja|pos indonesia|lion parcel|wahana|indah cargo|idexpress|sap express|gosend|grab ?express)\b/i', $teksMasuk)
+    // nomor resi / tracking
+    || preg_match('/\b(resi|tracking|no\.?\s*resi|nomor resi|tracking number)\b/i', $teksMasuk)
+    // paket bermasalah (hilang / tertukar / gagal antar / tidak sampai)
+    || preg_match('/\bpaket\b[^.!?\n]{0,30}\b(hilang|tertukar|sortir|gagal antar|gagal kirim|belum sampai|belum diterima|dikembalikan)\b/i', $teksMasuk)
+    || preg_match('/\bkonfirmasi\b[^.!?\n]{0,15}\bpaket\b/i', $teksMasuk)
+);
+if ($urutPaket && !$isAdmin) {
+    logIt("SKIP PAKET/KURIR: $phone — pesan soal paket/ekspedisi, TIDAK dibalas (arahan Owner 14 Okt): " . mb_substr($teksMasuk, 0, 120));
+    http_response_code(200);
+    exit('OK');
+}
+
 // ── Cek Blacklist dari bot_config.json ─────────────────────────────────
 $blacklist = $cfg['blacklist_numbers'] ?? [];
 if (!empty($blacklist)) {

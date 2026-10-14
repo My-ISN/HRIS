@@ -1,0 +1,7 @@
+{
+  "kategori": "bisnis",
+  "tiket": "arahan Owner lewat chat 14 Okt 2026 — 'orang yg chat dia mau antar paket atau kirim paket jgn balas'",
+  "agen": "AGENT-BOT-01",
+  "ringkas": "Bot WA tidak lagi membalas pesan soal paket/ekspedisi/kurir (pengirimnya bukan calon penyewa, dan tiap balasan mengundang chat lanjutan). Pesan seperti itu hanya dicatat di log, tanpa memanggil AI. Ada pengaman: kalau pesan menyebut urusan sewa (laptop, unit, sewa, kembali, deposit, dst) aturan ini tidak dipakai.",
+  "uji": "php -l bersih. 9 kasus diuji lewat PHP CLI dengan regex yang sama: (a) 5 kasus nyata soal paket/kurir => TIDAK dibalas — 'agen pengiriman paket SPX EXPRESS mau konfirmasi paket dari Shopee' (kejadian 15 Jun 13:26 WIB nomor ...132494), 'saya mau antar paket ke alamat kak', 'mau kirim paket bisa?', 'paket kakak tidak ada di lokasi sortir dan dinyatakan hilang', 'no resi JX9988776655 tolong dicek'; (b) 4 kasus sewa => TETAP dibalas — 'saya mau kirim paket laptop yang saya sewa', 'paketnya saya kirim balik ya kak, laptopnya sudah saya packing', 'mau sewa laptop i5 3 hari berapa?', 'chargernya sudah saya kirim paket ya, unit laptop lengkap'."
+}
