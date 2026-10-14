@@ -2209,6 +2209,25 @@ if (isLaptopQuery($text) && !$isLocation && !$isPerpanjang && !$alreadySentCatal
     sendWA($phone, $msg, $token, $url);
     saveHistory($pdo, $phone, 'assistant', $msg);
 
+    // Kirim berkas GAMBAR katalog, sekali per percakapan (penanda [KATALOG-GAMBAR]
+    // di riwayat). Permintaan Owner: bot jangan hanya memberi link katalog.
+    try {
+        $stmtG = $pdo->prepare("SELECT COUNT(*) FROM bot_wa_history WHERE phone = ? AND role = 'assistant' AND content LIKE '%[KATALOG-GAMBAR]%'");
+        $stmtG->execute([$phone]);
+        if ((int) $stmtG->fetchColumn() === 0) {
+            // Disajikan dari sisi WordPress (wp-content/uploads) — folder uploads
+            // aplikasi HRIS di hosting menolak berkas baru dengan HTTP 500.
+            $urlKatalog = 'https://istanakomputer.com/wp-content/uploads/2026/10/katalog-iskom.png';
+            $captionKatalog = "Katalog Sewa Laptop Istana Komputer 📄\nUnit, tarif harian & bulanan (pribadi maupun kantor), dan ketentuan pengantaran ada di gambar ini ya kak.";
+            if (sendWAGambar($phone, $urlKatalog, $captionKatalog, $token, $url)) {
+                saveHistory($pdo, $phone, 'assistant', $captionKatalog . " [KATALOG-GAMBAR]");
+                logIt("KATALOG GAMBAR terkirim (sekali per percakapan)");
+            }
+        }
+    } catch (\Throwable $e) {
+        logIt("KATALOG GAMBAR gagal: " . $e->getMessage());
+    }
+
     logIt("CATALOG SENT (Natural Language)");
     http_response_code(200); exit('OK');
 }
@@ -2849,6 +2868,35 @@ function waGatewayBaseUrl($urlTerkonfigurasi) {
         logIt('WA GATEWAY: gagal membaca wa_gateway_url — ' . $e->getMessage());
     }
     return $url;   // gagal membaca -> pakai setelan apa adanya (perilaku lama)
+}
+
+function sendWAGambar($phone, $urlGambar, $caption, $token, $url) {
+    // Kirim GAMBAR lewat jembatan WA (/api/send-image). Dipakai untuk katalog:
+    // dulu bot hanya mengirim link katalog, sekarang berkasnya ikut dikirim.
+    // Jembatan membaca body sebagai form-urlencoded (bukan JSON) dan tidak
+    // memeriksa header Authorization untuk rute ini.
+    $url = waGatewayBaseUrl($url);
+    $badan = http_build_query(array(
+        'phone'   => $phone,
+        'image'   => $urlGambar,
+        'caption' => $caption,
+    ));
+    $ch = curl_init(rtrim($url, '/') . '/api/send-image');
+    curl_setopt_array($ch, array(
+        CURLOPT_POST           => true,
+        CURLOPT_RETURNTRANSFER => true,
+        CURLOPT_IPRESOLVE      => CURL_IPRESOLVE_V4,
+        CURLOPT_POSTFIELDS     => $badan,
+        CURLOPT_TIMEOUT        => 90,
+        CURLOPT_SSL_VERIFYPEER => false,
+        CURLOPT_SSL_VERIFYHOST => 0,
+    ));
+    $raw  = curl_exec($ch);
+    $err  = curl_error($ch);
+    $http = curl_getinfo($ch, CURLINFO_HTTP_CODE);
+    curl_close($ch);
+    logIt("KIRIM GAMBAR ke $phone -> HTTP $http" . ($err ? " err=$err" : '') . " " . substr((string) $raw, 0, 160));
+    return $http >= 200 && $http < 300;
 }
 
 function sendWA($phone, $msg, $token, $url, $buttons = null, $link = null, $allowBlockedConversation = false) {
