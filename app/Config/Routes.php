@@ -36,6 +36,11 @@ $routes->match(['get', 'post'], 'erp/debt/send-reminder-single', 'Debt::sendSing
 $routes->match(['get', 'post'], 'erp/rentalcron/remind_debt_h1', 'RentalCron::remind_debt_h1', ['namespace' => 'App\\Controllers\\Erp']);
 // Pengingat masa sewa berakhir H-1 (modul baru, mode uji bawaan). Pemicu cron: ?cron=1
 $routes->match(['get', 'post'], 'erp/rentalcron/remind_sewa_h1', 'SewaHabisReminder::run', ['namespace' => 'App\\Controllers\\Erp']);
+// Pemicu penguras antrean WA (`wa:outbox`) — berjadwal, tiap 5 menit.
+// WAJIB memakai kunci rahasia (?k=...) yang disimpan di `.env` server
+// (outboxcron.kunci=...); kunci kosong = rute tertutup (503). Tanpa kunci ini
+// rute TIDAK bisa memicu pengiriman WhatsApp nyata.
+$routes->get('erp/rentalcron/outbox', 'RentalCron::outbox', ['namespace' => 'App\\Controllers\\Erp']);
 $routes->get('erp/reminder-sewa-h1', 'SewaHabisReminder::index', ['namespace' => 'App\\Controllers\\Erp', 'filter' => 'checklogin']);
 $routes->post('erp/reminder-sewa-h1/setelan', 'SewaHabisReminder::setelan', ['namespace' => 'App\\Controllers\\Erp', 'filter' => 'checklogin']);
 

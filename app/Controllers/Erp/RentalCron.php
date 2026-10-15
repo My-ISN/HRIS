@@ -292,4 +292,84 @@ class RentalCron extends BaseController
 
         echo "<br><b>Selesai.</b> Link terkirim: $sent, pengingat: $reminded\n";
     }
+
+    /**
+     * URL: domain.com/erp/rentalcron/outbox?cron=1&k=<kunci>
+     * Task: penguras antrean tindak lanjut WhatsApp — menjalankan perintah
+     * `wa:outbox` (`App\Commands\WaOutboxDrain`) yang sudah punya batas percobaan,
+     * jeda makin panjang, dan pemutus arus. Rute HANYA sebagai pemicu berjadwal,
+     * supaya antrean `ci_wa_outbox` tidak menumpuk tanpa ada yang menguras.
+     *
+     * Kenapa pakai kunci rahasia, bukan cukup `?cron=1` (pola lama): rute ini
+     * MENYEBABKAN pengiriman WhatsApp nyata ke pelanggan. `?cron=1` cuma penanda,
+     * siapa pun yang menebak alamatnya bisa memicunya. Kuncinya disimpan di
+     * berkas `.env` server (`outboxcron.kunci=...`) — tidak ada di kode, tidak
+     * ikut Git, dan TIDAK PERNAH dicetak di jawaban.
+     *
+     * Selama kunci di server masih kosong, rute ini menjawab 503 dan tidak
+     * menjalankan apa pun (pintu tertutup, bukan terbuka).
+     *
+     * Param tambahan:
+     *   &limit=20    -> jumlah baris per jalan (bawaan setelan: 10, paling banyak 50)
+     *   &kering=1    -> mode laporan: `--dry-run`, tidak mengirim apa pun
+     *   &laporan=1   -> ringkasan antrean saja (`--laporan`), tidak mengirim apa pun
+     */
+    public function outbox()
+    {
+        date_default_timezone_set('Asia/Jakarta');
+
+        $setelan = new \Config\OutboxCron();
+        $kunci   = trim((string) $setelan->kunci);
+        $diminta = (string) $this->request->getGet('k');
+
+        // Kunci belum dipasang di server -> TUTUP. Jangan pernah "terbuka tanpa kunci".
+        if ($kunci === '') {
+            return $this->teks(503, "Pemicu penguras antrean belum disiapkan di server (kunci kosong).\n");
+        }
+        // Bandingkan dengan waktu tetap; kunci tidak pernah ikut tercetak.
+        if ($diminta === '' || ! hash_equals($kunci, $diminta)) {
+            usleep(300000);   // perlambat percobaan menebak
+            return $this->teks(403, "Ditolak.\n");
+        }
+
+        $limit = (int) $this->request->getGet('limit');
+        if ($limit < 1 || $limit > 50) {
+            $limit = (int) $setelan->limit;
+        }
+        if ($limit < 1 || $limit > 50) {
+            $limit = 10;
+        }
+
+        $param = ['--limit=' . $limit];
+        if ((string) $this->request->getGet('kering') === '1') {
+            $param[] = '--dry-run';
+        }
+        if ((string) $this->request->getGet('laporan') === '1') {
+            $param[] = '--laporan';
+        }
+
+        $sebelum = \App\Libraries\WaOutbox::ringkas();
+        $awal    = $sebelum === [] ? '(tidak terbaca)' : json_encode($sebelum);
+
+        // Perintahnya menulis ke php://output (bawaan CodeIgniter: di luar CLI,
+        // STDOUT didefinisikan sebagai php://output), jadi keluaran aslinya kita
+        // serap apa adanya — ringkasan terkirim/gagal/antre tidak disalin ulang.
+        ob_start();
+        (new \App\Commands\WaOutboxDrain())->run($param);
+        $keluaran = (string) ob_get_clean();
+
+        return $this->teks(200,
+            'Pemicu penguras antrean WA — ' . date('Y-m-d H:i:s') . " WIB (limit=$limit)\n"
+            . 'Antrean sebelum: ' . $awal . "\n\n"
+            . trim($keluaran) . "\n");
+    }
+
+    /** Balas teks biasa (tanpa HTML) — dipakai pemicu berjadwal. */
+    private function teks(int $kode, string $isi)
+    {
+        return $this->response
+            ->setStatusCode($kode)
+            ->setContentType('text/plain; charset=utf-8')
+            ->setBody($isi);
+    }
 }
