@@ -11,6 +11,20 @@ $session = \Config\Services::session();
 $router = service('router');
 $usession = $session->get('sup_username');
 $user = $UsersModel->where('user_id', $usession['sup_user_id'])->first();
+
+if (!isset($all_functions)) {
+  $all_functions = [
+    'Customer',
+    'Financial',
+    'HRD',
+    'Innovation',
+    'Internal Process',
+    'Learning & Growth',
+    'Marketing & Selling',
+    'Operasional',
+    'Supply Chain',
+  ];
+}
 ?>
 
 <div class="row m-b-1 animated fadeInRight">
@@ -27,7 +41,12 @@ $user = $UsersModel->where('user_id', $usession['sup_user_id'])->first();
             <div class="col-md-3">                                                                                        
               <div class="form-group">
                 <label for="function_name">Perspective / Function Name <span class="text-danger">*</span></label>
-                <input type="text" class="form-control" name="function_name" placeholder="Misal: Finance, Customer, dll">
+                <select class="form-control" name="function_name" id="add_function_name" required>
+                  <option value="">-- Pilih Perspective / Function --</option>
+                  <?php foreach ($all_functions as $func): ?>
+                    <option value="<?= esc($func) ?>"><?= esc($func) ?></option>
+                  <?php endforeach; ?>
+                </select>
               </div>
             </div>
             <div class="col-md-3">
@@ -103,8 +122,13 @@ $user = $UsersModel->where('user_id', $usession['sup_user_id'])->first();
           <div class="row">
             <div class="col-md-6">
               <div class="form-group">
-                <label>Perspective / Function Name</label>
-                <input type="text" class="form-control" name="function_name" id="edit_function_name">
+                <label for="edit_function_name">Perspective / Function Name <span class="text-danger">*</span></label>
+                <select class="form-control" name="function_name" id="edit_function_name" required>
+                  <option value="">-- Pilih Perspective / Function --</option>
+                  <?php foreach ($all_functions as $func): ?>
+                    <option value="<?= esc($func) ?>"><?= esc($func) ?></option>
+                  <?php endforeach; ?>
+                </select>
               </div>
             </div>
             <div class="col-md-6">
@@ -180,6 +204,9 @@ $(document).ready(function() {
             data: { id: id },
             success: function(data) {
                 $('#edit_id').val(data.id);
+                if (data.function_name && $('#edit_function_name option[value="' + data.function_name + '"]').length === 0) {
+                    $('#edit_function_name').append(new Option(data.function_name, data.function_name, true, true));
+                }
                 $('#edit_function_name').val(data.function_name);
                 $('#edit_kpi_name').val(data.kpi_name);
                 $('#edit_suggested_direction').val(data.suggested_direction);

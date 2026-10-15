@@ -20,6 +20,24 @@ class MasterKpiTemplates extends BaseController
 		$user_info = $UsersModel->where('user_id', $usession['sup_user_id'])->first();
 		$xin_system = $SystemModel->where('setting_id', 1)->first();
 
+		$default_functions = [
+			'Customer',
+			'Financial',
+			'HRD',
+			'Innovation',
+			'Internal Process',
+			'Learning & Growth',
+			'Marketing & Selling',
+			'Operasional',
+			'Supply Chain',
+		];
+		$db = \Config\Database::connect();
+		$db_functions = $db->table('ci_kpi_template')->select('function_name')->distinct()->get()->getResultArray();
+		$existing_functions = array_filter(array_column($db_functions, 'function_name'));
+		$all_functions = array_values(array_unique(array_merge($default_functions, $existing_functions)));
+		sort($all_functions);
+		$data['all_functions'] = $all_functions;
+
 		$data['title'] = 'Master KPI Templates | ' . $xin_system['company_name'];
 		$data['path_url'] = 'master_kpi_templates';
 		$data['breadcrumbs'] = 'Master KPI Templates';
