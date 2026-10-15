@@ -13,8 +13,11 @@ namespace App\Libraries;
  *   21,0 - 21,9 km  → tier '21 - 28 km'
  *   35,9 km         → tier '29 - 35 km'
  *   mulai 36 km     → benar-benar di luar jangkauan
- * Angka jarak yang DITAMPILKAN ke pelanggan tetap 1 desimal (20,9 km) supaya
- * jujur; yang dibulatkan hanya angka untuk mencocokkan tier.
+ * Arahan lanjutan Owner (15 Okt 2026): "di tampilkan ke pelanggan dibulatkan saja
+ * 20 km" → teks jarak yang DILIHAT pelanggan memakai angka pembulatan yang SAMA
+ * dengan pemilihan tier (teksTampil(): 20,6 km → "20 km"), supaya teks ke pelanggan
+ * tidak bertentangan dengan tiernya. Presisi 1 desimal tidak dibuang: ia tetap
+ * dicatat di log/jejak internal untuk penelusuran.
  *
  * NOMINAL tarif (field_one/field_two) tidak pernah dihitung atau diubah di sini —
  * hanya baris DB mana yang cocok untuk satu jarak.
