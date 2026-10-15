@@ -421,13 +421,17 @@ class GeocoderAlamat
 
         if ($pilih === null) {
             $adaKandidat = !empty($mentah);
+            $adaSkor    = self::adaKandidatBerskor($mentah, $bersih);
+            $alasan     = !$adaKandidat ? 'tidak_ditemukan'
+                        : ($adaSkor ? 'luar_wilayah_layanan' : 'tidak_cocok');
             return [
                 'ok'     => false,
-                'alasan' => !$adaKandidat ? 'tidak_ditemukan'
-                          : ($bolehLuar ? 'tidak_cocok' : 'luar_wilayah_layanan'),
-                'pesan'  => !$adaKandidat
-                    ? 'Alamat tidak ditemukan pada peta.'
-                    : 'Alamat yang paling cocok berada di luar wilayah layanan (Jabodetabek).',
+                'alasan' => $alasan,
+                'pesan'  => [
+                    'tidak_ditemukan'      => 'Alamat tidak ditemukan pada peta.',
+                    'tidak_cocok'          => 'Alamat belum bisa dikenali dengan pasti.',
+                    'luar_wilayah_layanan' => 'Alamat yang paling cocok berada di luar wilayah layanan (Jabodetabek).',
+                ][$alasan],
             ];
         }
 
@@ -443,6 +447,16 @@ class GeocoderAlamat
             'luar_wilayah' => (bool) $pilih['luar_wilayah'],
             'jarak_km'     => (float) $pilih['jarak_km'],
         ];
+    }
+
+    /** Apakah ada kandidat yang lolos ambang skor (untuk menyebut alasan gagal yang tepat)? */
+    private static function adaKandidatBerskor(array $mentah, string $alamatAsli): bool
+    {
+        $kata = self::kataKunci($alamatAsli);
+        foreach ($mentah as $k) {
+            if (self::skorKandidat($k, $kata) >= self::AMBANG_SKOR) return true;
+        }
+        return false;
     }
 
     // ─────────────────────────────────────────────────────────────────────────

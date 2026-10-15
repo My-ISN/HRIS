@@ -15,7 +15,7 @@ meski tidak ada satu kata alamat pun yang cocok. Akibat nyata:
 | `Cibubur, Jakarta Timur` | 12,2 km · 1 - 20 km · **tidak** luar | 12,2 km · 1 - 20 km · tidak luar |
 | `Cikarang` | **121,5 km** · 29 - 35 km · luar | 37,1 km · 29 - 35 km · luar |
 | `Bekasi` | 44,4 km · 29 - 35 km · luar | 19,5 km · 1 - 20 km · tidak luar |
-| `Depok` | **528,8 km** · 29 - 35 km · luar | 20,6 km · 21 - 28 km · tidak luar |
+| `Depok` | **528,8 km** · 29 - 35 km · luar | 20,6 km · 29 - 35 km · luar ₍₁₎ |
 | `Tangerang` | 39,0 km · 29 - 35 km · luar | 39,0 km · 29 - 35 km · luar |
 | `Bandung` | 178,1 km · 29 - 35 km · luar | 157,2 km · 29 - 35 km · luar |
 | `indomart lantai 1` | status gagal | status gagal (tetap ditolak) |
@@ -45,6 +45,14 @@ Catatan: kandidat Cikarang yang benar memang jatuh **37,1 km**, sedikit di atas 
 layanan 35 km — jadi `is_out_of_range = true` kini berasal dari jarak yang benar,
 bukan dari kandidat salah 121,5 km. Bila Cikarang ingin dilayani, itu keputusan
 batas/tarif (di luar perubahan ini).
+
+₍₁₎ Temuan lain, **bukan** dari perubahan geocoding ini: baris tarif `biaya_kirim`
+punya celah antara `1 - 20 km` (maks 20) dan `21 - 28 km` (min 21), sehingga jarak
+20,1–21,0 km jatuh ke tier terakhir dengan `is_out_of_range = true`. Dibuktikan
+dengan memanggil endpoint memakai `lat`/`lng` langsung (geocode dilewati):
+`?lat=-6.2664&lng=106.9983` → 20,5 km, tier `29 - 35 km`, `is_out_of_range=true`.
+Perbaikan celah tier itu menyentuh tarif, jadi tidak dikerjakan di sini — perlu
+tiket sendiri.
 
 ## Uji
 
