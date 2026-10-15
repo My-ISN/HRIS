@@ -34,6 +34,10 @@ $routes->post('webhook-wa/process-batch', 'BotWA::processBatch', ['namespace' =>
 $routes->match(['get', 'post'], 'erp/debt/broadcast-h1', 'Debt::broadcastH1Reminders', ['namespace' => 'App\\Controllers\\Erp']);
 $routes->match(['get', 'post'], 'erp/debt/send-reminder-single', 'Debt::sendSingleReminder', ['namespace' => 'App\\Controllers\\Erp']);
 $routes->match(['get', 'post'], 'erp/rentalcron/remind_debt_h1', 'RentalCron::remind_debt_h1', ['namespace' => 'App\\Controllers\\Erp']);
+// Pengingat masa sewa berakhir H-1 (modul baru, mode uji bawaan). Pemicu cron: ?cron=1
+$routes->match(['get', 'post'], 'erp/rentalcron/remind_sewa_h1', 'SewaHabisReminder::run', ['namespace' => 'App\\Controllers\\Erp']);
+$routes->get('erp/reminder-sewa-h1', 'SewaHabisReminder::index', ['namespace' => 'App\\Controllers\\Erp', 'filter' => 'checklogin']);
+$routes->post('erp/reminder-sewa-h1/setelan', 'SewaHabisReminder::setelan', ['namespace' => 'App\\Controllers\\Erp', 'filter' => 'checklogin']);
 
 
 // Load the system's routing file first, so that the app and ENVIRONMENT
