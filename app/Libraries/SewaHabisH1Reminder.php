@@ -460,4 +460,292 @@ class SewaHabisH1Reminder
         return $st->fetchAll(PDO::FETCH_ASSOC) ?: [];
     }
 
+    // ═══════════════════════════════════════════════════════════════
+    //  PESAN (penyusun + variabel)
+    // ═══════════════════════════════════════════════════════════════
+
+    /** Nama untuk kolom ci_broadcast_log.nama (mengikuti getNamaClient bawaan). */
+    public function namaUntukLog(array $row): string
+    {
+        $nama = trim((string) ($row['nama_perusahaan'] ?? ''));
+        if ($nama === '') $nama = trim((string) ($row['nama_pribadi'] ?? ''));
+        return $nama !== '' ? $nama : 'Pelanggan';
+    }
+
+    /** Sapaan pelanggan (lihat SewaHabisH1Pesan::sapaan). */
+    public static function sapaan(array $row): string
+    {
+        return SewaHabisH1Pesan::sapaan($row);
+    }
+
+    /** "1 unit" / "10 unit" — dari total_laptop, fallback jumlah item sewa. */
+    public function jumlahUnit(array $row): int
+    {
+        $unit = (int) ($row['total_laptop'] ?? 0);
+        if ($unit > 0) return $unit;
+        if ($this->pdo) {
+            try {
+                $st = $this->pdo->prepare("SELECT COALESCE(SUM(quantity),0) q FROM ci_rental_items WHERE rental_id = ?");
+                $st->execute([(int) ($row['rental_id'] ?? 0)]);
+                $h = $st->fetch(PDO::FETCH_ASSOC);
+                $unit = (int) ($h['q'] ?? 0);
+            } catch (Throwable $e) {
+                $unit = 0;
+            }
+        }
+        return max(1, $unit);
+    }
+
+    /**
+     * Render pesan dari template. Variabel yang tersedia:
+     *   {sapaan} {nama} {tanggal} {tanggal_iso} {jumlah_unit} {jenis_sewa}
+     *   {invoice_number} {hari} {opsi1} {opsi2}
+     */
+    /** Render pesan pengingat (lihat SewaHabisH1Pesan::render). */
+    public function renderPesan(array $row, string $targetDate, ?string $template = null): string
+    {
+        return SewaHabisH1Pesan::render($row, $targetDate, $template, $this->jumlahUnit($row));
+    }
+
+    /** 17 Oktober 2026 (lihat SewaHabisH1Pesan). */
+    public static function tanggalIndo(string $tanggal): string
+    {
+        return SewaHabisH1Pesan::tanggalIndo($tanggal);
+    }
+
+    /** Sabtu (lihat SewaHabisH1Pesan). */
+    public static function namaHari(string $tanggal): string
+    {
+        return SewaHabisH1Pesan::namaHari($tanggal);
+    }
+
+    // ═══════════════════════════════════════════════════════════════
+    //  RENCANA (mode uji / dry-run)
+    // ═══════════════════════════════════════════════════════════════
+
+    /** Tanggal target H-1 dari sekarang (default besok) dan jam sekarang. */
+    public function tanggalTarget(?string $override = null): string
+    {
+        if ($override !== null && $override !== '') {
+            $ts = strtotime($override);
+            if ($ts !== false) return date('Y-m-d', $ts);
+        }
+        return date('Y-m-d', strtotime('+' . max(1, (int) $this->cfg['hari_sebelum']) . ' day'));
+    }
+
+    public function dalamJamKirim(?string $jamKirim = null): bool
+    {
+        $mulai   = (string) $this->cfg['jam_mulai'];
+        $selesai = (string) $this->cfg['jam_selesai'];
+        $now     = date('H:i');
+        return ($now >= $mulai && $now <= $selesai);
+    }
+
+    /**
+     * Susun rencana kirim untuk satu tanggal: siapa yang siap, siapa yang
+     * dilewati (beserta alasannya), dan pesan hasil render per penerima.
+     * TIDAK mengirim apa pun dan TIDAK menulis log.
+     */
+    public function rencana(string $targetDate, ?string $template = null, string $mode = 'dry'): array
+    {
+        $this->cfg['mode'] = $mode;
+        $hasil = [
+            'target_date'   => $targetDate,
+            'target_indo'   => self::tanggalIndo($targetDate),
+            'hari'          => self::namaHari($targetDate),
+            'mode'          => $mode,
+            'siap'          => [],
+            'dilewati'      => [],
+            'sudah_terkirim' => [],
+        ];
+
+        foreach ($this->calon($targetDate) as $row) {
+            $tglSelesai = $this->tanggalSelesai($row);
+            if ($tglSelesai !== $targetDate) continue; // kandidat dari kolom lain, bukan tanggal ini
+
+            $nomor = $this->normalisasiNomor($row['whatsapp'] ?? '');
+            $dasar = [
+                'rental_id'      => (int) $row['rental_id'],
+                'invoice_number' => (string) ($row['invoice_number'] ?? '-'),
+                'nama'           => $this->namaUntukLog($row),
+                'sapaan'         => self::sapaan($row),
+                'jenis_sewa'     => strtolower((string) ($row['jenis_sewa'] ?? 'pribadi')),
+                'jumlah_unit'    => $this->jumlahUnit($row) . ' unit',
+                'phone'          => $nomor,
+                'tanggal_selesai' => $tglSelesai,
+                'sumber_tanggal' => $this->sumberTanggal($row),
+                'status'         => (string) ($row['status'] ?? ''),
+                'status_approve' => (string) ($row['status_approve'] ?? ''),
+            ];
+
+            $saringan = $this->saring($row);
+            if (!$saringan['boleh']) {
+                $dasar['alasan'] = $saringan['alasan'];
+                $hasil['dilewati'][] = $dasar;
+                continue;
+            }
+            if ($this->sudahDicobaHariIni($row)) {
+                $dasar['alasan'] = 'sudah ada percobaan kirim hari ini (anti-dobel ci_broadcast_log)';
+                $hasil['sudah_terkirim'][] = $dasar;
+                continue;
+            }
+
+            $dasar['pesan'] = $this->renderPesan($row, $targetDate, $template);
+            $dasar['kunci'] = $this->kunci($row);
+            $hasil['siap'][] = $dasar;
+        }
+
+        $hasil['jumlah_siap']       = count($hasil['siap']);
+        $hasil['jumlah_dilewati']   = count($hasil['dilewati']);
+        $hasil['jumlah_terkirim']   = count($hasil['sudah_terkirim']);
+        return $hasil;
+    }
+
+    /** Dari kolom mana tanggal selesai diambil (untuk transparansi laporan). */
+    public function sumberTanggal(array $row): string
+    {
+        if (!empty($this->cfg['pakai_tanggal_kirim']) && !empty($row['tanggal_kirim']) && (int) ($row['lama_sewa'] ?? 0) > 0) {
+            return 'tanggal_kirim + lama_sewa (flag pakai_tanggal_kirim)';
+        }
+        if (trim((string) ($row['tanggal_jemput'] ?? '')) !== '') return 'tanggal_jemput';
+        return 'invoice_due_date';
+    }
+
+    /** Pratinjau satu sewa tanpa melihat tanggal (untuk QA/Owner). */
+    public function pratinjau(int $rentalId, ?string $template = null, ?string $targetDate = null): array
+    {
+        $row = $this->satuSewa($rentalId);
+        if (!$row) return ['ada' => false];
+
+        $selesai = $this->tanggalSelesai($row) ?? date('Y-m-d');
+        $saringan = $this->saring($row);
+        return [
+            'ada'            => true,
+            'rental_id'      => $rentalId,
+            'invoice_number' => (string) ($row['invoice_number'] ?? '-'),
+            'nama'           => $this->namaUntukLog($row),
+            'sapaan'         => self::sapaan($row),
+            'jenis_sewa'     => strtolower((string) ($row['jenis_sewa'] ?? 'pribadi')),
+            'jumlah_unit'    => $this->jumlahUnit($row) . ' unit',
+            'phone'          => $this->normalisasiNomor($row['whatsapp'] ?? ''),
+            'tanggal_selesai' => $selesai,
+            'sumber_tanggal' => $this->sumberTanggal($row),
+            'status'         => (string) ($row['status'] ?? ''),
+            'status_approve' => (string) ($row['status_approve'] ?? ''),
+            'boleh'          => $saringan['boleh'],
+            'alasan'         => $saringan['alasan'],
+            'pesan'          => $this->renderPesan($row, $targetDate ?: $selesai, $template),
+            'peringatan'     => $saringan['boleh'] ? '' : 'PRATINJAU: sewa ini akan DILEWATI pada pengiriman nyata (' . $saringan['alasan'] . ')',
+        ];
+    }
+
+    // ═══════════════════════════════════════════════════════════════
+    //  PENGIRIMAN NYATA (terkunci flag) + pembatas laju
+    // ═══════════════════════════════════════════════════════════════
+
+    /**
+     * Kenapa pengiriman nyata tidak boleh jalan sekarang (string kosong = boleh).
+     * Dipakai baik oleh cron maupun uji, supaya alasan penolakan selalu eksplisit.
+     */
+    public function alasanTidakKirim(array $setelan, ?string $jamKirim = null, bool $paksa = false): string
+    {
+        if (empty($this->cfg['enabled'])) {
+            return 'flag enabled MATI — pengiriman nyata belum diaktifkan Owner';
+        }
+        if (!empty($this->cfg['dry_run'])) {
+            return 'flag dry_run NYALA — hanya boleh mendaftar penerima, tidak mengirim';
+        }
+        if (empty($setelan['is_active'])) {
+            return 'baris ci_broadcast_config is_active = 0 (belum dinyalakan di menu)';
+        }
+        if (!$paksa && !$this->dalamJamKirim($jamKirim)) {
+            return 'di luar jam kirim wajar (' . $this->cfg['jam_mulai'] . '-' . $this->cfg['jam_selesai'] . ')';
+        }
+        return '';
+    }
+
+    /**
+     * Kirim nyata dengan pembatas laju. $pengirim = callable(array $penerima): string
+     * yang mengembalikan respons penyedia WA ('' kalau gagal).
+     *
+     * Anti-dobel: baris log ditulis lebih dulu sebagai penanda "sedang dikirim"
+     * (status enum 'failed' + response 'PENDING …'), lalu ditutup jadi
+     * 'success'/'failed'. Satu sewa satu tanggal hanya dicoba sekali.
+     */
+    public function kirim(array $siap, callable $pengirim, array $setelan, ?string $jamKirim = null, bool $paksa = false, ?callable $tunggu = null): array
+    {
+        $hasil = ['terkirim' => 0, 'gagal' => 0, 'dilewati' => 0, 'ditahan' => $this->alasanTidakKirim($setelan, $jamKirim, $paksa), 'rinci' => []];
+        if ($hasil['ditahan'] !== '') return $hasil;
+
+        $batas = max(1, (int) $this->cfg['maks_kirim_per_run']);
+        foreach ($siap as $penerima) {
+            if ($hasil['terkirim'] + $hasil['gagal'] >= $batas) {
+                $hasil['dilewati']++;
+                $hasil['rinci'][] = ['rental_id' => $penerima['rental_id'], 'status' => 'ditunda', 'catatan' => "batas {$batas} pesan per jalan"];
+                continue;
+            }
+
+            $row = ['rental_id' => $penerima['rental_id'], 'whatsapp' => $penerima['phone']];
+
+            // Anti-dobel lapis kedua: jangan kirim dua kali dalam satu tanggal.
+            if ($this->sudahDicobaHariIni($row)) {
+                $hasil['dilewati']++;
+                $hasil['rinci'][] = ['rental_id' => $penerima['rental_id'], 'status' => 'dilewati', 'catatan' => 'sudah ada percobaan kirim hari ini'];
+                continue;
+            }
+
+            $logId = $this->mulaiKirim($row);          // penanda sebelum menembak WA
+            $respons = (string) $pengirim($penerima);
+
+            if ($respons !== '') {
+                $this->akhiriKirim($logId, true, $respons);
+                $this->tulisRiwayatBot((string) $penerima['phone'], (string) ($penerima['pesan'] ?? ''));
+                $hasil['terkirim']++;
+                $hasil['rinci'][] = ['rental_id' => $penerima['rental_id'], 'status' => 'terkirim'];
+                if (!empty($this->cfg['simpan_opsi_balasan'])) {
+                    $this->simpanOpsiBalasan($penerima);
+                }
+            } else {
+                $this->akhiriKirim($logId, false, 'tidak ada respons penyedia WA');
+                $hasil['gagal']++;
+                $hasil['rinci'][] = ['rental_id' => $penerima['rental_id'], 'status' => 'gagal'];
+            }
+
+            $jeda = max(0, (int) $this->cfg['jeda_detik']) + random_int(0, max(0, (int) $this->cfg['jeda_jitter_detik']));
+            if ($jeda > 0 && $tunggu !== null) $tunggu($jeda);
+        }
+        return $hasil;
+    }
+
+    /**
+     * Opsi balas cepat disiapkan untuk bot: satu baris bot_wa_pending per nomor
+     * dengan pending_key 'sewa_h1_reply'. Bot (BotWA.php) BELUM membaca ini —
+     * penyambungannya menyusul; lihat docs/sewa-habis-h1.md.
+     */
+    public function simpanOpsiBalasan(array $penerima): bool
+    {
+        if (!$this->pdo || empty($penerima['phone'])) return false;
+        try {
+            $st = $this->pdo->prepare(
+                "DELETE FROM bot_wa_pending WHERE phone = ? AND pending_key = ?"
+            );
+            $st->execute([$penerima['phone'], 'sewa_h1_reply']);
+
+            $payload = json_encode([
+                'rental_id'      => (int) ($penerima['rental_id'] ?? 0),
+                'invoice_number' => (string) ($penerima['invoice_number'] ?? ''),
+                'tanggal_selesai' => (string) ($penerima['tanggal_selesai'] ?? ''),
+                'kode'           => self::KEY,
+                'opsi'           => self::OPSI_BALAS,
+                'berlaku_sampai' => date('Y-m-d H:i:s', strtotime('+2 days')),
+            ], JSON_UNESCAPED_UNICODE);
+
+            $st = $this->pdo->prepare(
+                "INSERT INTO bot_wa_pending (phone, pending_key, payload, created_at) VALUES (?,?,?,NOW())"
+            );
+            return $st->execute([$penerima['phone'], 'sewa_h1_reply', $payload]);
+        } catch (Throwable $e) {
+            return false;
+        }
+    }
 }
