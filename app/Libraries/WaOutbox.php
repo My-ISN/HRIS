@@ -56,24 +56,85 @@ final class WaOutbox
         if (self::$pdoProvider !== null) {
             try {
                 $pdo = (self::$pdoProvider)();
-                return $pdo instanceof PDO ? $pdo : null;
+                if ($pdo instanceof PDO) {
+                    return $pdo;
+                }
+                // Penyedia hadir tapi tidak memberi PDO (mis. PDO webhook sudah mati):
+                // jangan langsung menyerah — coba sambungan dari setelan CodeIgniter.
             } catch (Throwable $e) {
-                self::log('error', 'antrean: sumber PDO gagal — ' . $e->getMessage());
-                return null;
+                self::log('error', 'antrean: penyedia PDO gagal — ' . $e->getMessage());
             }
         }
         if (self::$pdoCache instanceof PDO) {
             return self::$pdoCache;
         }
         try {
-            $pdo = \Config\Database::connect()->getConnection();
+            $koneksi = \Config\Database::connect()->getConnection();
+            if ($koneksi instanceof PDO) {
+                self::$pdoCache = $koneksi;
+                return $koneksi;
+            }
+            // Produksi memakai driver **MySQLi** (`app/Config/Database.php` di server),
+            // jadi getConnection() mengembalikan objek mysqli — bukan PDO. Tanpa cabang
+            // di bawah, pdo() SELALU null di produksi dan antrean diam-diam tidak
+            // menulis apa pun (gejala: `ci_wa_outbox` kosong walau ada kiriman gagal,
+            // tidak ada baris peringatan). Ditemukan 15 Okt 2026.
+            $pdo = self::pdoDariSetelanCi();
             if ($pdo instanceof PDO) {
                 self::$pdoCache = $pdo;
                 return $pdo;
             }
+            self::log('error', 'antrean: sambungan basis data bukan PDO dan PDO cadangan tidak bisa dibangun — antrean tidak menulis.');
             return null;
         } catch (Throwable $e) {
             self::log('error', 'antrean: koneksi database gagal — ' . $e->getMessage());
+            return null;
+        }
+    }
+
+    /**
+     * Bangun PDO dari setelan basis data CodeIgniter yang SEDANG dipakai.
+     *
+     * Dipakai hanya bila `Config\Database::connect()->getConnection()` bukan PDO
+     * (driver MySQLi di produksi). Setelannya dibaca dari grup yang sama
+     * (`defaultGroup`), bukan setelan kedua — jadi tidak ada alamat/kredensial baru
+     * yang perlu dijaga dan `app/Config/Database.php` di server tidak disentuh.
+     */
+    private static function pdoDariSetelanCi(): ?PDO
+    {
+        if (! function_exists('config') || ! class_exists('\\Config\\Database')) {
+            return null;
+        }
+        try {
+            $setelan  = config(\Config\Database::class);
+            $namaGrup = (string) ($setelan->defaultGroup ?? 'default');
+            $grup     = (array) ($setelan->{$namaGrup} ?? []);
+        } catch (Throwable $e) {
+            return null;
+        }
+        $driver = strtolower((string) ($grup['DBDriver'] ?? ''));
+        if ($driver !== 'mysqli' && $driver !== 'mariadb') {
+            return null;                       // selain MySQL/MariaDB: jangan menebak DSN
+        }
+        if (! in_array('mysql', PDO::getAvailableDrivers(), true)) {
+            return null;                       // ekstensi pdo_mysql tidak tersedia
+        }
+        $host = (string) ($grup['hostname'] ?? '');
+        $nama = (string) ($grup['database'] ?? '');
+        if ($host === '' || $nama === '') {
+            return null;
+        }
+        try {
+            $pdo = new PDO(
+                'mysql:host=' . $host . ';port=' . (int) ($grup['port'] ?? 3306)
+                . ';dbname=' . $nama . ';charset=' . (string) ($grup['charset'] ?? 'utf8mb4'),
+                (string) ($grup['username'] ?? ''),
+                (string) ($grup['password'] ?? '')
+            );
+            $pdo->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
+            return $pdo;
+        } catch (Throwable $e) {
+            self::log('error', 'antrean: PDO cadangan dari setelan CI gagal — ' . $e->getMessage());
             return null;
         }
     }
@@ -100,10 +161,17 @@ final class WaOutbox
 
     /**
      * Simpan pesan gagal ke antrean. Kembalian: id baris (0 bila gagal simpan).
-     * Baris yang sama pada hari yang sama dinaikkan `attempts`-nya, bukan
-     * digandakan — supaya antrean tidak membengkak oleh satu nomor.
+     *
+     * Tanpa `$kunci`, baris yang sama pada hari yang sama dinaikkan `attempts`-nya,
+     * bukan digandakan — supaya antrean tidak membengkak oleh satu nomor.
+     *
+     * `$kunci` dipakai pemanggil yang mengirim BEBERAPA pesan berbeda ke satu nomor
+     * (balasan bot): tiap isi pesan harus jadi barisnya sendiri, sebab baris yang
+     * digabung hanya menyimpan `message_text` yang PERTAMA — pesan kedua ikut hilang
+     * (kejadian nyata 15 Okt 2026 19:24: dua balasan ke 62895384314416 sama-sama
+     * `SEND HTTP 0`). Untuk balasan bot kuncinya karena itu memuat sidik isi pesan.
      */
-    public static function simpan(string $asal, string $phone, string $nama, string $pesan, int $http = 0, string $error = ''): int
+    public static function simpan(string $asal, string $phone, string $nama, string $pesan, int $http = 0, string $error = '', ?string $kunci = null): int
     {
         $pdo = self::pdo();
         if ($pdo === null) {
@@ -111,7 +179,9 @@ final class WaOutbox
         }
         self::ensureSchema($pdo);
         $kini   = date('Y-m-d H:i:s');
-        $dedupe = substr($asal . ':' . $phone . ':' . date('Ymd'), 0, 190);
+        $dedupe = ($kunci !== null && $kunci !== '')
+            ? substr($kunci, 0, 190)
+            : substr($asal . ':' . $phone . ':' . date('Ymd'), 0, 190);
         try {
             $cari = $pdo->prepare('SELECT id FROM ' . self::TABLE . ' WHERE dedupe_key = ? LIMIT 1');
             $cari->execute([$dedupe]);
@@ -173,19 +243,24 @@ final class WaOutbox
         }
     }
 
-    /** Naikkan percobaan; habis batas -> 'dropped' (gagal permanen, tidak diulang lagi). */
-    public static function tandaiGagal(int $id, int $http, string $error): void
+    /**
+     * Naikkan percobaan; habis batas -> 'dropped' (gagal permanen, tidak diulang lagi).
+     *
+     * Kembalian `true` = baris ini BARU SAJA menjadi gagal permanen. Dipakai pemanggil
+     * (penguras antrean) untuk menaikkan peringatan ke manusia TEPAT SEKALI.
+     */
+    public static function tandaiGagal(int $id, int $http, string $error): bool
     {
         $pdo = self::pdo();
         if ($pdo === null || $id <= 0) {
-            return;
+            return false;
         }
         try {
             $stmt = $pdo->prepare('SELECT attempts, max_attempts FROM ' . self::TABLE . ' WHERE id = ?');
             $stmt->execute([$id]);
             $baris = $stmt->fetch(PDO::FETCH_ASSOC);
             if (!$baris) {
-                return;
+                return false;
             }
             // habis = setelah kegagalan ini, jatah percobaan (max_attempts) terpakai
             $habis = (((int) $baris['attempts']) + 1) >= ((int) $baris['max_attempts']);
@@ -193,7 +268,9 @@ final class WaOutbox
                 'UPDATE ' . self::TABLE . ' SET attempts = attempts + 1, status = ?, last_http = ?, last_error = ?, updated_at = ? WHERE id = ?'
             );
             $stmt->execute([$habis ? 'dropped' : 'pending', $http, substr($error, 0, 500), date('Y-m-d H:i:s'), $id]);
+            return $habis;
         } catch (Throwable $e) {
+            return false;
         }
     }
 
