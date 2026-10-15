@@ -122,6 +122,51 @@ foreach (['RentalPublic.php' => $pub, 'BotWA.php' => $bot] as $nama => $isi) {
 }
 cek('tidak ada perbandingan jarak mentah ke batas tier', [], $mentah);
 
+// ── 5. Tampilan ke pelanggan = bilangan bulat hasil pembulatan ke bawah ────
+echo "\n5. Teks jarak yang DILIHAT pelanggan (Owner: \"dibulatkan saja 20 km\")\n";
+$tampilKasus = [
+    // jarak, harap teks,     keterangan
+    [20.6, '20 km', 'Depok (rute 20,6 km) — dulu ditampilkan 20.6 km'],
+    [20.9, '20 km', 'aturan Owner: 20,9 masih 20 km'],
+    [21.0, '21 km', 'tepat batas bawah tier 21-28'],
+    [28.9, '28 km', 'batas atas tier 21-28'],
+    [35.9, '35 km', 'batas atas tier 29-35'],
+    [37.1, '37 km', 'Cikarang — tetap di luar jangkauan, teks 37 km'],
+    [20.0, '20 km', 'angka bulat tidak bergeser'],
+];
+foreach ($tampilKasus as [$km, $harap, $ket]) {
+    cek(sprintf('teksTampil(%.1f) = %s (%s)', $km, $harap, $ket), $harap, T::teksTampil($km));
+}
+// Tepi: jarak SAH di bawah 1 km tidak boleh berbunyi "0 km" (selama ini artinya
+// koordinat tak terbaca), jadi dipakai 1 desimal — bukan pembulatan ke atas.
+cek('teksTampil(0,4) = "0.4 km" (bukan "0 km")', '0.4 km', T::teksTampil(0.4));
+
+// Angka yang DITAMPILKAN harus sama dengan angka yang dipakai memilih tier.
+$tampilBeda = [];
+foreach ([20.6, 20.9, 21.0, 21.9, 28.9, 35.9, 37.1] as $km) {
+    if (T::teksTampil($km) !== T::jarakTier($km) . ' km') $tampilBeda[] = (string) $km;
+}
+cek('teks tampil == angka pemilihan tier (semua kasus)', [], $tampilBeda);
+
+// ── 6. Jalur tampilan sudah memakai jarak bulat (penjaga regresi) ──────────
+echo "\n6. Teks ke pelanggan tidak lagi memakai desimal\n";
+$form = file_get_contents($akar . '/app/Views/public/rental_form.php');
+$erp  = file_get_contents($akar . '/app/Views/erp/rent_plan/create_rental.php');
+
+cek('calculate-shipping mengirim kolom jarak_tampil',      true, (bool) preg_match("/'jarak_tampil'\s*=>/", $pub));
+cek('calculate-shipping mengirim kolom jarak_tampil_teks', true, (bool) preg_match("/'jarak_tampil_teks'\s*=>/", $pub));
+cek('distance_km TETAP ada di respons (pemakai lama tak rusak)', true, (bool) preg_match("/'distance_km'\s*=>\s*\\\$distance/", $pub));
+cek('RentalPublic memakai OngkirTier::teksTampil',         true, str_contains($pub, 'OngkirTier::teksTampil'));
+cek('RentalPublic mencatat presisi 1 desimal ke log',      true, str_contains($pub, 'jarak presisi='));
+cek('BotWA punya pembungkus jarakTampilTeks()',            true, str_contains($bot, 'function jarakTampilTeks('));
+cek('BotWA memakai OngkirTier::teksTampil',                true, str_contains($bot, 'OngkirTier::teksTampil'));
+cek('BotWA mencatat presisi 1 desimal ke log',             true, str_contains($bot, 'jarak presisi='));
+cek('BotWA tidak lagi menyusun teks jarak 1 desimal',      false, (bool) preg_match('/\$jarakTeks\s*=\s*number_format\(/', $bot));
+cek('form publik tidak lagi menampilkan desimal ke pelanggan', false, str_contains($form, '${data.distance_km} km'));
+cek('form ERP tidak lagi menampilkan desimal ke pelanggan',    false, str_contains($erp, '${res.distance_km} km'));
+cek('form publik memakai jarak_tampil_teks',                true, str_contains($form, 'data.jarak_tampil_teks'));
+cek('form ERP memakai jarak_tampil_teks',                   true, str_contains($erp, 'res.jarak_tampil_teks'));
+
 // ── Ringkasan ──────────────────────────────────────────────────────────────
 echo "\n" . str_repeat('─', 60) . "\n";
 if (empty($gagal)) {
