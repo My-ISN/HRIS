@@ -581,7 +581,7 @@ class Debt extends BaseController
     // ─────────────────────────────────────────────────────────────
     // HELPER: WhatsApp Config dari bot/bot_config.json
     // ─────────────────────────────────────────────────────────────
-    private function _getWaConfig(): array
+    private static function _getWaConfig(): array
     {
         $botConfigPath = FCPATH . '../../bot/bot_config.json';
         $defaults = ['provider' => 'wablas', 'token' => '', 'url' => 'https://sby.wablas.com/api/send-message'];
@@ -601,7 +601,7 @@ class Debt extends BaseController
                 'url' => rtrim($cfg['wablas_url'] ?? 'https://sby.wablas.com', '/') . '/api/send-message'];
     }
 
-    private function _normalizePhone(string $phone): string
+    private static function _normalizePhone(string $phone): string
     {
         $phone = preg_replace('/\D/', '', $phone);
         if (str_starts_with($phone, '0')) {
@@ -612,7 +612,7 @@ class Debt extends BaseController
         return $phone;
     }
 
-    private function _sendWa(array $wa, string $phone, string $pesan, string $key, string $nama, bool $force = false): bool
+    private static function _sendWa(array $wa, string $phone, string $pesan, string $key, string $nama, bool $force = false): bool
     {
         if (empty($wa['token']) || empty($phone)) {
             return false;
@@ -687,54 +687,122 @@ class Debt extends BaseController
     // ─────────────────────────────────────────────────────────────
     public function broadcastH1Reminders()
     {
-        $session  = \Config\Services::session();
-        $isCron   = $this->request->getGet('cron') === '1';
+        // Permintaan diambil lewat service (Services::request()), BUKAN lewat
+        // $this->request: $this->request hanya diisi initController() saat ada
+        // permintaan web, jadi mengambilnya lewat service membuat method ini tetap
+        // benar walau dipanggil tanpa initController().
+        $req    = \Config\Services::request();
+        $isCron = (string) $req->getGet('cron') === '1';
+        $kering = (string) $req->getGet('kering') === '1';
 
         // Jika bukan cron, cek login
-        if (!$isCron && !$session->has('sup_username')) {
+        if (!$isCron && !\Config\Services::session()->has('sup_username')) {
             return $this->response->setJSON(['success' => false, 'message' => 'Unauthorized']);
         }
+
+        $targetDate = (string) ($req->getPost('target_date') ?: $req->getGet('target_date'));
+
+        $hasil = self::broadcastH1RemindersCore($isCron, $targetDate, [], $kering);
+
+        // Mode cron: baris teks sudah dicetak oleh inti; jangan balas JSON.
+        if ($isCron) {
+            return;
+        }
+        if (!$hasil['success']) {
+            return $this->response->setJSON(['success' => false, 'message' => $hasil['message']]);
+        }
+
+        return $this->response->setJSON([
+            'success'     => true,
+            'sent_count'  => $hasil['sent_count'],
+            'total_found' => $hasil['total_found'],
+            'target_date' => $hasil['target_date'],
+            'details'     => $hasil['details'],
+            'message'     => $hasil['message'],
+        ]);
+    }
+
+    // ─────────────────────────────────────────────────────────────
+    // Inti pengingat hutang H-1 — BEBAS permintaan web & sesi.
+    //
+    // Satu inti, dua pintu (pola sama dengan App\Commands\WaOutboxDrain::kuras()):
+    //   - HTTP : POST/GET /erp/debt/broadcast-h1          -> broadcastH1Reminders()
+    //   - cron : GET      /erp/rentalcron/remind_debt_h1  -> RentalCron::remind_debt_h1()
+    //
+    // Sebab inti ini ada: dulu RentalCron::remind_debt_h1() membuat `new Debt()`
+    // lalu memanggil broadcastH1Reminders(), yang menyentuh $this->request->getGet();
+    // $this->request bernilai null di luar konteks web (initController() tak pernah
+    // jalan), sehingga cron gagal TERUS ("Call to a member function getGet() on
+    // null", 60x dalam satu jam, 15 Okt 2026) dan pengingat H-1 tak pernah terkirim.
+    // Inti yang tidak menyentuh permintaan membuat jalur cron aman dari mana saja.
+    //
+    // @param bool          $isCron     true = cetak baris teks untuk log cron
+    // @param string        $targetDate Y-m-d; kosong = besok
+    // @param array         $wa         paksa konfigurasi WA (token/url) — untuk uji;
+    //                                  kosong = baca dari bot/bot_config.json
+    // @param bool          $kering     true = mode kering: hitung & susun saja, TIDAK kirim
+    // @param callable|null $cetak      fn(string $baris) untuk baris teks cron; null = echo
+    //
+    // @return array{success:bool,sent_count:int,total_found:int,target_date:string,details:array,message:string}
+    // ─────────────────────────────────────────────────────────────
+    public static function broadcastH1RemindersCore(
+        bool $isCron = false,
+        string $targetDate = '',
+        array $wa = [],
+        bool $kering = false,
+        ?callable $cetak = null
+    ): array {
+        $tulis = $cetak ?? static function (string $baris): void {
+            echo $baris . "\n";
+        };
 
         date_default_timezone_set('Asia/Jakarta');
         $InstallmentModel = new DebtInstallmentModel();
         $InstallmentModel->updateOverdue();
 
         $tomorrow = date('Y-m-d', strtotime('+1 day'));
-        $targetDate = $this->request->getPost('target_date') ?: $this->request->getGet('target_date') ?: $tomorrow;
+        if ($targetDate === '') {
+            $targetDate = $tomorrow;
+        }
 
         $installments = $InstallmentModel->getDueByDateWithRental($targetDate);
         if (empty($installments)) {
             $msg = 'Tidak ada cicilan hutang yang jatuh tempo pada ' . date('d/m/Y', strtotime($targetDate)) . '.';
             if ($isCron) {
-                echo "[CRON] Pengingat Hutang H-1 (" . date('Y-m-d H:i:s') . ")\n";
-                echo "Hasil: " . $msg . "\n";
-                return;
+                $tulis("[CRON] Pengingat Hutang H-1 (" . date('Y-m-d H:i:s') . ")");
+                $tulis("Hasil: " . $msg);
             }
-            return $this->response->setJSON([
-                'success' => true,
-                'sent_count' => 0,
+            return [
+                'success'     => true,
+                'sent_count'  => 0,
                 'total_found' => 0,
-                'message' => $msg
-            ]);
+                'target_date' => $targetDate,
+                'details'     => [],
+                'message'     => $msg,
+            ];
         }
 
-        $wa = $this->_getWaConfig();
+        $wa = $wa !== [] ? $wa : self::_getWaConfig();
         if (empty($wa['token'])) {
+            $msg = 'Konfigurasi token WhatsApp / Wablas tidak ditemukan.';
             if ($isCron) {
-                echo "[CRON] Error: Konfigurasi token WhatsApp / Wablas tidak ditemukan.\n";
-                return;
+                $tulis("[CRON] Error: " . $msg);
             }
-            return $this->response->setJSON([
-                'success' => false,
-                'message' => 'Konfigurasi token WhatsApp / Wablas tidak ditemukan.'
-            ]);
+            return [
+                'success'     => false,
+                'sent_count'  => 0,
+                'total_found' => count($installments),
+                'target_date' => $targetDate,
+                'details'     => [],
+                'message'     => $msg,
+            ];
         }
 
         $sentCount = 0;
         $details = [];
 
         foreach ($installments as $ins) {
-            $phone = $this->_normalizePhone($ins['whatsapp'] ?? '');
+            $phone = self::_normalizePhone($ins['whatsapp'] ?? '');
             $nama  = !empty($ins['nama_pribadi']) ? $ins['nama_pribadi'] : (!empty($ins['nama_perusahaan']) ? $ins['nama_perusahaan'] : 'Pelanggan');
             $inv   = $ins['invoice_number'] ?? '-';
             $instNo = $ins['installment_no'];
@@ -761,35 +829,36 @@ class Debt extends BaseController
                    . "*Istana Komputer*";
 
             $key = "debt_remind_h1_{$ins['installment_id']}";
-            $ok = $this->_sendWa($wa, $phone, $pesan, $key, $nama);
+
+            // Mode kering: susun & hitung saja, TIDAK menyentuh gateway WA.
+            $ok = $kering ? true : self::_sendWa($wa, $phone, $pesan, $key, $nama);
 
             if ($ok) {
                 $sentCount++;
-                $details[] = ['nama' => $nama, 'phone' => $phone, 'status' => 'success', 'amount' => $nominal];
+                $details[] = ['nama' => $nama, 'phone' => $phone, 'status' => $kering ? 'dry_run_would_send' : 'success', 'amount' => $nominal];
             } else {
                 $details[] = ['nama' => $nama, 'phone' => $phone, 'status' => 'failed_or_already_sent'];
             }
         }
 
         if ($isCron) {
-            echo "[CRON] Pengingat Hutang H-1 Selesai (" . date('Y-m-d H:i:s') . ")\n";
-            echo "Target Tanggal: {$targetDate}\n";
-            echo "Ditemukan: " . count($installments) . " debitur\n";
-            echo "Berhasil Terkirim: {$sentCount} pesan WhatsApp\n";
+            $tulis("[CRON] Pengingat Hutang H-1 Selesai (" . date('Y-m-d H:i:s') . ")");
+            $tulis("Target Tanggal: {$targetDate}");
+            $tulis("Ditemukan: " . count($installments) . " debitur");
+            $tulis("Berhasil Terkirim: {$sentCount} pesan WhatsApp" . ($kering ? ' (mode kering)' : ''));
             foreach ($details as $det) {
-                echo "- {$det['nama']}: {$det['status']}\n";
+                $tulis("- {$det['nama']}: {$det['status']}");
             }
-            return;
         }
 
-        return $this->response->setJSON([
+        return [
             'success'     => true,
             'sent_count'  => $sentCount,
             'total_found' => count($installments),
             'target_date' => $targetDate,
             'details'     => $details,
-            'message'     => "Berhasil memproses pengingat hutang. Terkirim: {$sentCount} dari " . count($installments) . " debitur."
-        ]);
+            'message'     => "Berhasil memproses pengingat hutang. Terkirim: {$sentCount} dari " . count($installments) . " debitur.",
+        ];
     }
 
     // ─────────────────────────────────────────────────────────────
@@ -817,12 +886,12 @@ class Debt extends BaseController
             return $this->response->setJSON(['success' => false, 'message' => 'Data cicilan tidak ditemukan.']);
         }
 
-        $phone = $this->_normalizePhone($ins['whatsapp'] ?? '');
+        $phone = self::_normalizePhone($ins['whatsapp'] ?? '');
         if (!$phone) {
             return $this->response->setJSON(['success' => false, 'message' => 'Nomor WhatsApp penyewa tidak tersedia.']);
         }
 
-        $wa = $this->_getWaConfig();
+        $wa = self::_getWaConfig();
         if (empty($wa['token'])) {
             return $this->response->setJSON(['success' => false, 'message' => 'Konfigurasi token WhatsApp belum diatur.']);
         }
@@ -848,7 +917,7 @@ class Debt extends BaseController
                . "*Istana Komputer*";
 
         $key = "debt_remind_manual_{$installmentId}_" . date('Ymd');
-        $ok  = $this->_sendWa($wa, $phone, $pesan, $key, $nama, true); // force send
+        $ok  = self::_sendWa($wa, $phone, $pesan, $key, $nama, true); // force send
 
         if ($ok) {
             return $this->response->setJSON([

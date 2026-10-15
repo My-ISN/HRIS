@@ -122,11 +122,18 @@ class RentalCron extends BaseController
     /**
      * URL: domain.com/erp/rentalcron/remind_debt_h1
      * Task: Send WhatsApp broadcast reminder to clients whose debt installments are due tomorrow (H-1).
+     *
+     * Memanggil INTI pengingat yang BEBAS permintaan web (Debt::broadcastH1RemindersCore).
+     * JANGAN `new Debt()` lalu `->broadcastH1Reminders()`: method itu menyentuh
+     * $this->request yang bernilai null di luar konteks web (initController() tidak
+     * jalan), sehingga cron gagal SETIAP kali — "Call to a member function getGet()
+     * on null" (60x dalam satu jam, 15 Okt 2026) — dan pengingat H-1 tak pernah terkirim.
+     * Inti statis ini dipanggil langsung, sama seperti RentalCron::outbox() memanggil
+     * App\Commands\WaOutboxDrain::kuras().
      */
     public function remind_debt_h1()
     {
-        $debt = new \App\Controllers\Erp\Debt();
-        return $debt->broadcastH1Reminders();
+        return \App\Controllers\Erp\Debt::broadcastH1RemindersCore(true, '');
     }
 
     /**
