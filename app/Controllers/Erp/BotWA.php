@@ -1717,7 +1717,7 @@ if ($pendingAddrConfirm !== null && !$isLocation) {
         expClearPending($pdo, $phone, 'address_confirm');
         $jarak = (float) $pendingAddrConfirm['jarak'];
         $maps  = $pendingAddrConfirm['maps'] ?? '';
-        $jarakTeks = number_format($jarak, 1, '.', '') . ' km';
+        $jarakTeks = jarakTampilTeks($jarak);   // tampilan pelanggan: bulat ke bawah
 
         // Sama seperti jalur share-location: kalau pelanggan SUDAH pernah
         // menjawab Pribadi/Perusahaan (tersimpan di bot_wa_pending `sewa_type`),
@@ -1799,7 +1799,9 @@ if ($isAddressText || $isKonfirmasiPesanan) {
 
     if ($geo) {
         $jarak = jarakJalanKeToko($geo['lat'], $geo['lng']);
-        $jarakTeks = number_format($jarak, 1, '.', '') . ' km';
+        // Teks yang DILIHAT pelanggan dibulatkan ke bawah (20,6 km -> "20 km");
+        // angka presisi 1 desimal tetap ditulis ke log di bawah.
+        $jarakTeks = jarakTampilTeks($jarak);
         $mapsUrl = "https://www.google.com/maps?q={$geo['lat']},{$geo['lng']}";
 
         expSavePending($pdo, $phone, [
@@ -1811,7 +1813,7 @@ if ($isAddressText || $isKonfirmasiPesanan) {
         ], 'address_confirm');
 
         $replyMsg = "Kami deteksi lokasi kakak di sekitar:\n\xf0\x9f\x93\x8d *{$geo['display_name']}*\n\nJaraknya kira-kira *{$jarakTeks}* dari toko kami. Ini sudah sesuai kak? (Ya / Tidak)\n\n_Kalau mau lebih akurat, kakak juga bisa share lokasi langsung lewat WhatsApp ya \xf0\x9f\x99\x8f_";
-        logIt("ADDR CONFIRM dikirim: sumber=$sumberAlamat jarak=$jarak km (" . metodeJarakTeks() . ")");
+        logIt("ADDR CONFIRM dikirim: sumber=$sumberAlamat jarak=" . number_format($jarak, 1, '.', '') . " km (presisi) / tampil='{$jarakTeks}' (" . metodeJarakTeks() . ")");
 
         // Hasil dari kandidat tingkat wilayah (mis. hanya "tangerang, banten")
         // bisa meleset, jadi diberi tahu supaya pelanggan tidak salah sangka.
@@ -1834,7 +1836,7 @@ $pendingLoc = expGetPending($pdo, $phone, 'location_type');
 // Kasus A: ada pending lokasi tersimpan, dan user baru balas pribadi/perusahaan
 if ($pendingLoc !== null && isset($pendingLoc['jarak']) && !$isLocation) {
     $jarakTersimpan  = (float)$pendingLoc['jarak'];
-    $jarakTeks       = number_format($jarakTersimpan, 1, '.', '') . ' km';
+    $jarakTeks       = jarakTampilTeks($jarakTersimpan);   // tampilan pelanggan: bulat ke bawah
     $mapsUrl         = $pendingLoc['maps'] ?? '';
     $jawaban         = strtolower(trim($text));
 
@@ -1910,7 +1912,8 @@ if ($isLocation) {
 
     // Jarak TEMPUH (rute berkendara OSRM), bukan garis lurus — lihat jarakJalanKeToko().
     $jarak   = jarakJalanKeToko($locRaw['lat'], $locRaw['lng']);
-    $jarakTeks = number_format($jarak, 1, '.', '') . ' km';
+    // Tampilan pelanggan dibulatkan ke bawah; presisi 1 desimal tetap ada di log "LOC:".
+    $jarakTeks = jarakTampilTeks($jarak);
     $mapsUrl = "https://www.google.com/maps?q={$locRaw['lat']},{$locRaw['lng']}";
 
     $sewaTypeTersimpan = expGetPending($pdo, $phone, 'sewa_type');
@@ -4276,7 +4279,11 @@ function locationToText($loc) {
     $detail    = trim("$name - $alamat", ' -');
     // Jarak TEMPUH (OSRM) dari koordinat toko resmi — lihat jarakJalanKeToko().
     $jarak     = jarakJalanKeToko($loc['lat'], $loc['lng']);
-    $jarakTeks = number_format($jarak, 1, '.', '') . ' km';
+    // Teks ini terbaca AI dan bisa dikutip ke pelanggan, jadi angkanya bilangan bulat
+    // hasil pembulatan KE BAWAH — sama dengan angka pemilihan tier (20,6 km -> "20 km").
+    // Presisi 1 desimal tetap ditulis ke log untuk penelusuran.
+    $jarakTeks = jarakTampilTeks($jarak);
+    logIt("LOKASI TEKS: jarak presisi=" . number_format($jarak, 1, '.', '') . " km | tampil='{$jarakTeks}'");
 
     // PDO milik webhook disimpan di $GLOBALS['_bot_wa_pdo']; ambang & tarif dibaca
     // dari menu Biaya Kirim. Kalau tak ada, ambangJarakOngkir() memakai cadangan
@@ -5230,11 +5237,14 @@ function responJarakJenisBelumDiketahui($pdo, $jarak) {
  */
 function responJarakJenisBelumDiketahuiInti($pdo, $jarak) {
     $jarak      = (float) $jarak;
-    $jarakTeks  = number_format($jarak, 1, '.', '') . ' km';
+    // Teks ke pelanggan: bilangan bulat hasil pembulatan KE BAWAH (20,6 km -> "20 km"),
+    // angka yang sama dengan pemilihan tier/batas jangkauan; presisi 1 desimal tetap di log.
+    $jarakTeks  = jarakTampilTeks($jarak);
     // Batas jangkauan memakai jarak hasil pembulatan KE BAWAH (aturan Owner 15 Okt 2026):
     // 20,6 km = masih dalam jangkauan pribadi (tier 1-20 km).
     $jarakTier  = jarakTierOngkir($jarak);
     $a          = ambangJarakOngkir($pdo);
+    logIt("JARAK JENIS BELUM DIKETAHUI: jarak presisi=" . number_format($jarak, 1, '.', '') . " km | tampil='{$jarakTeks}' | tier=" . $jarakTier);
     $kepala     = "Oke kak, lokasi kakak sudah kami terima 📍 (jarak sekitar *{$jarakTeks}* dari toko kami di Gang Kumpi, Makasar, Jakarta Timur).";
     $pertanyaan = "\n\nSebelum kami konfirmasi pengiriman, boleh tahu rencananya sewa untuk:\n1. 🏠 *Pribadi*\n2. 🏢 *Perusahaan / Kantor*";
 
@@ -5364,11 +5374,13 @@ function responJarakJenisSewa($pdo, $phone, $jarak, $jenisPenyewa) {
  */
 function responJarakJenisSewaInti($pdo, $phone, $jarak, $jenisPenyewa) {
     $jarak        = (float) $jarak;
-    $jarakTeks    = number_format($jarak, 1, '.', '') . ' km';
+    $jarakTeks    = jarakTampilTeks($jarak);   // ke pelanggan: bulat ke bawah, presisi tetap di log
     $jenisPenyewa = strtolower(trim((string) $jenisPenyewa));
     // Tier & batas jangkauan dipilih dari jarak hasil pembulatan KE BAWAH (aturan Owner
     // 15 Okt 2026): 20,9 km = tier 1-20 km, 35,9 km masih tier 29-35 km. Angka yang
-    // ditampilkan ($jarakTeks) tetap 1 desimal.
+    // ditampilkan ($jarakTeks) memakai pembulatan ke bawah yang sama supaya teks ke
+    // pelanggan tidak berbeda dari tier yang dipakai. Presisi 1 desimal tetap di logIt
+    // tiap cabang di bawah.
     $jarakTier    = jarakTierOngkir($jarak);
     // Ambang & batas jangkauan: dari menu Biaya Kirim (DB), dengan cadangan 20/28/35 + 50 km.
     $a            = ambangJarakOngkir($pdo);
@@ -5447,6 +5459,20 @@ function responJarakJenisSewaInti($pdo, $phone, $jarak, $jenisPenyewa) {
 function jarakTierOngkir($jarak) {
     // Satu sumber kebenaran bersama form publik: App\Libraries\OngkirTier.
     return \App\Libraries\OngkirTier::jarakTier($jarak);
+}
+
+/**
+ * Teks jarak yang DITAMPILKAN KE PELANGGAN lewat bot: bilangan bulat hasil pembulatan
+ * KE BAWAH — sama dengan angka yang dipakai memilih tier & batas jangkauan
+ * (aturan Owner 15 Okt 2026: "di tampilkan ke pelanggan dibulatkan saja 20 km").
+ * 20,6 km -> '20 km', 28,9 km -> '28 km', 35,9 km -> '35 km'.
+ *
+ * Presisi 1 desimal TIDAK dibuang: angka `$jarak` tetap 1 desimal dan tetap ditulis
+ * ke log/jejak internal (logIt di tiap jalur) untuk penelusuran.
+ */
+function jarakTampilTeks($jarak) {
+    // Satu sumber kebenaran bersama form publik: App\Libraries\OngkirTier::teksTampil().
+    return \App\Libraries\OngkirTier::teksTampil($jarak);
 }
 
 // ══════════════════════════════════════════════════════════════════════════════

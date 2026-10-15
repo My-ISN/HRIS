@@ -1141,9 +1141,23 @@ class RentalPublic extends BaseController
         }
         $maksKm = (float)(($shippingCosts[count($shippingCosts) - 1]['max_km'] ?? 0));
 
+        // Kolom BARU `jarak_tampil` (+ teksnya): bilangan bulat hasil pembulatan KE BAWAH,
+        // angka yang SAMA dengan yang dipakai memilih tier — inilah yang boleh dilihat
+        // pelanggan (aturan Owner 15 Okt 2026: "di tampilkan ke pelanggan dibulatkan saja
+        // 20 km"). `distance_km` SENGAJA tidak diubah (tetap 1 desimal) supaya pemakai lama
+        // (form, ERP, hitungan internal) tidak rusak. Presisi tetap masuk log untuk
+        // penelusuran.
+        $jarakTampil     = \App\Libraries\OngkirTier::jarakTier($distance);
+        $jarakTampilTeks = \App\Libraries\OngkirTier::teksTampil($distance);
+        log_message('info', '[calculateShipping] jarak presisi=' . number_format((float)$distance, 1, '.', '')
+            . ' km | tampil=' . $jarakTampilTeks . ' | tier=' . $tierName
+            . ' | luar_jangkauan=' . ($isOutOfRange ? '1' : '0'));
+
         return $this->response->setJSON([
             'status'          => true,
             'distance_km'     => $distance,
+            'jarak_tampil'    => $jarakTampil,
+            'jarak_tampil_teks' => $jarakTampilTeks,
             'origin'          => 'Jl. Bukit No 29 B, Kp. Makasar, Jaktim',
             'cost_antar'      => $costAntar,
             'cost_jemput'     => $costJemput,

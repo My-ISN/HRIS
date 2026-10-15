@@ -3084,6 +3084,10 @@ function fetchDynamicShipping(lat, lng, address) {
       currentCostJemput = parseInt(data.cost_jemput) || 55000;
       currentTierName = data.tier_name || '1 - 20 km';
       currentDistKm = data.distance_km;
+      // Jarak yang DILIHAT pelanggan = bilangan bulat hasil pembulatan KE BAWAH dari server
+      // (jarak_tampil/jarak_tampil_teks) — sama dengan angka yang dipakai memilih tier.
+      // distance_km tetap 1 desimal dan hanya dipakai internal (mis. shipping_distance_km).
+      const jarakTampilTeks = data.jarak_tampil_teks || (Math.floor(data.distance_km) + ' km');
 
       const elAntar = document.getElementById('price-antar-val');
       const elJemput = document.getElementById('price-jemput-val');
@@ -3096,7 +3100,7 @@ function fetchDynamicShipping(lat, lng, address) {
       // + min_sewa_hari + maks_km dari server (calculate-shipping).
       if (data.is_out_of_range) {
         if (badge) {
-          badge.innerHTML = `<span style="color:#dc3545;font-weight:700;">❌ Jarak rute jalan ~${data.distance_km} km, di luar jangkauan pengantaran kami${data.maks_km ? ' (maksimal ' + data.maks_km + ' km)' : ''}.</span>`;
+          badge.innerHTML = `<span style="color:#dc3545;font-weight:700;">❌ Jarak rute jalan ~${jarakTampilTeks}, di luar jangkauan pengantaran kami${data.maks_km ? ' (maksimal ' + data.maks_km + ' km)' : ''}.</span>`;
         }
         if (btnNextStep2) {
           btnNextStep2.disabled = true;
@@ -3115,7 +3119,7 @@ function fetchDynamicShipping(lat, lng, address) {
           catatanMinSewa = ` <span style="color:#dc3545;font-weight:600;">minimal masa sewa ${teksSewa}</span>`;
         }
         if (badge) {
-          badge.innerHTML = `<span style="color:#28a745;font-weight:700;">📍 Jarak rute jalan: ~${data.distance_km} km</span> <span style="font-size:11px;color:var(--muted);">(${data.tier_name}) dari Kantor Iskom Kp. Makasar${catatanMinSewa}</span>`;
+          badge.innerHTML = `<span style="color:#28a745;font-weight:700;">📍 Jarak rute jalan: ~${jarakTampilTeks}</span> <span style="font-size:11px;color:var(--muted);">(${data.tier_name}) dari Kantor Iskom Kp. Makasar${catatanMinSewa}</span>`;
         }
         if (btnNextStep2) {
           btnNextStep2.disabled = false;

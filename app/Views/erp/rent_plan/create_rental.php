@@ -280,10 +280,14 @@ $priceRanges = $price_ranges;
                 .then(r => r.json())
                 .then(res => {
                   if (myReqId !== erpShippingReqId) return;   // ada permintaan lebih baru yang menyusul; abaikan hasil ini
+                  // Jarak yang DILIHAT operator = bilangan bulat hasil pembulatan KE BAWAH
+                  // dari server (jarak_tampil_teks) — sama dengan angka pemilihan tier;
+                  // res.distance_km (1 desimal) tetap dipakai internal saja.
+                  const jarakTampilTeks = res.jarak_tampil_teks || (Math.floor(res.distance_km) + ' km');
                   if (res.status && res.is_out_of_range) {
                     // Jarak di luar semua tier ongkir: jangan auto-pilih tier terakhir
                     if (hintEl) {
-                      hintEl.innerHTML = `<i class="fas fa-exclamation-triangle text-warning"></i> Jarak <strong>~${res.distance_km} km</strong> di luar jangkauan tarif ongkir. Cek kembali alamat atau pilih ongkir manual.`;
+                      hintEl.innerHTML = `<i class="fas fa-exclamation-triangle text-warning"></i> Jarak <strong>~${jarakTampilTeks}</strong> di luar jangkauan tarif ongkir. Cek kembali alamat atau pilih ongkir manual.`;
                     }
                     const bSel = document.getElementById('biaya_kirim');
                     if (bSel) {
@@ -293,7 +297,7 @@ $priceRanges = $price_ranges;
                     }
                   } else if (res.status) {
                     if (hintEl) {
-                      hintEl.innerHTML = `<i class="fas fa-check-circle text-success"></i> Jarak Alamat Domisili Saat Ini: <strong>~${res.distance_km} km</strong> (${res.tier_name}) dari Kantor Iskom (Kp. Makasar) &middot; tarif ${(document.getElementById('tipe_penyewa') || {}).value === 'perusahaan' ? 'Perusahaan' : 'Pribadi'}`;
+                      hintEl.innerHTML = `<i class="fas fa-check-circle text-success"></i> Jarak Alamat Domisili Saat Ini: <strong>~${jarakTampilTeks}</strong> (${res.tier_name}) dari Kantor Iskom (Kp. Makasar) &middot; tarif ${(document.getElementById('tipe_penyewa') || {}).value === 'perusahaan' ? 'Perusahaan' : 'Pribadi'}`;
                     }
                     const bSelect = document.getElementById('biaya_kirim');
                     if (bSelect) {

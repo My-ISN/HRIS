@@ -28,6 +28,28 @@ class OngkirTier
     }
 
     /**
+     * Teks jarak yang DITAMPILKAN KE PELANGGAN — bilangan bulat hasil pembulatan KE
+     * BAWAH, angka yang sama dengan yang dipakai memilih tier (aturan Owner
+     * 15 Okt 2026: "di tampilkan ke pelanggan dibulatkan saja 20 km").
+     *  20,6 km -> '20 km' | 20,9 km -> '20 km' | 28,9 km -> '28 km' | 35,9 km -> '35 km'
+     *
+     * Presisi 1 desimal TIDAK dihapus: ia tetap dipakai untuk LOG/jejak internal
+     * (penelusuran), bukan untuk teks yang dibaca pelanggan.
+     *
+     * Kasus tepi: jarak SAH di bawah 1 km (mis. 0,4 km) tidak boleh berbunyi
+     * "0 km" — teks itu selama ini berarti koordinat tidak terbaca. Untuk itu
+     * dipakai 1 desimal ("0.4 km"); pemilihan tier tetap tier pertama.
+     */
+    public static function teksTampil($jarakKm): string
+    {
+        $bulat = self::jarakTier($jarakKm);
+        if ($bulat < 1 && (float) $jarakKm > 0) {
+            return number_format((float) $jarakKm, 1, '.', '') . ' km';
+        }
+        return $bulat . ' km';
+    }
+
+    /**
      * Cari baris tier yang cocok untuk satu jarak.
      *
      * @param array[] $tiers baris ci_erp_constants (type='biaya_kirim'), urut min_km ASC
