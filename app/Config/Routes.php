@@ -1483,6 +1483,13 @@ $routes->group('mobileapi', ['filter' => 'mobile_maintenance'], function ($route
 	// untuk staff ber-menu Rent Plan, lihat HandoffNotifController.
 	$routes->get('get_handoff_antrean', 'MobileApi::get_handoff_antrean');
 	$routes->post('tandai_handoff_dibalas', 'MobileApi::tandai_handoff_dibalas');
+
+	// ALIAS — kontrak yang dipakai APLIKASI ANDROID (repo android-iskom, cabang
+	// feat/pesan-perlu-dibalas): $baseUrl . '/bot/handoff-antrean' dan
+	// $baseUrl . '/bot/handoff-selesai'. Alamat lama di atas TETAP ada supaya
+	// pemakai lamanya tidak rusak; keduanya menuju controller yang sama.
+	$routes->get('bot/handoff-antrean', 'MobileApi::bot_handoff_antrean');
+	$routes->post('bot/handoff-selesai', 'MobileApi::bot_handoff_selesai');
 	$routes->get('get_rent_plan_detail', 'MobileApi::get_rent_plan_detail');
 	$routes->post('update_rent_plan_status', 'MobileApi::update_rent_plan_status');
 	$routes->post('update_rent_plan_detail', 'MobileApi::update_rent_plan_detail');

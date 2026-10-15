@@ -108,6 +108,153 @@ class HandoffNotifController extends BaseMobileController
         ], 200);
     }
 
+    /**
+     * ALIAS KONTRAK APLIKASI ANDROID (repo `android-iskom`, cabang
+     * feat/pesan-perlu-dibalas) — GET {baseUrl}/bot/handoff-antrean.
+     *
+     * Aplikasi memanggil `AppConstants.baseUrl . '/bot/handoff-antrean'`
+     * (baseUrl = https://istanakomputer.com/HRIS/mobileapi), jadi rutenya
+     * `mobileapi/bot/handoff-antrean` — lihat app/Config/Routes.php.
+     *
+     * BENTUK BALASAN berbeda dari get_handoff_antrean() di atas dan itu
+     * disengaja: aplikasi membaca `data` sebagai DAFTAR (bukan objek), memakai
+     * kunci `nomor`/`pesan`/`waktu`/`belum_dibalas`, dan memutuskan lewat
+     * `akses`. Endpoint lama TIDAK diubah supaya pemakai lamanya tetap jalan.
+     *
+     * `jumlah` = jumlah SELURUH antrean belum dibalas — bukan panjang halaman;
+     * aplikasi memanggil dengan `limit=1` hanya untuk badge.
+     */
+    public function bot_handoff_antrean()
+    {
+        $userId = $this->userIdPermintaan();
+        if ($userId <= 0) {
+            return $this->respond([
+                'status'  => false,
+                'akses'   => false,
+                'jumlah'  => 0,
+                'data'    => [],
+                'message' => 'user_id wajib diisi.',
+            ], 400);
+        }
+
+        try {
+            $pdo = $this->pdo();
+        } catch (\Throwable $e) {
+            return $this->respond([
+                'status'  => false,
+                'akses'   => false,
+                'jumlah'  => 0,
+                'data'    => [],
+                'message' => 'Koneksi data antrean gagal.',
+            ], 500);
+        }
+
+        if (!BotHandoffAntrean::punyaAksesRentPlan($pdo, $userId)) {
+            // status:true + akses:false + HTTP 403 — aplikasi membedakan
+            // "ditolak server" dari "server tak menjawab" lewat `akses`.
+            return $this->respond([
+                'status'  => true,
+                'akses'   => false,
+                'jumlah'  => 0,
+                'data'    => [],
+                'message' => 'Antrean ini hanya untuk staff dengan akses menu Rent Plan.',
+            ], 403);
+        }
+
+        $limit  = (int) ($this->request->getVar('limit') ?: 50);
+        $offset = (int) ($this->request->getVar('offset') ?: 0);
+
+        try {
+            $baris  = BotHandoffAntrean::daftar($pdo, BotHandoffAntrean::STATUS_BELUM, $limit, $offset);
+            $jumlah = BotHandoffAntrean::jumlahAntrean($pdo, BotHandoffAntrean::STATUS_BELUM);
+        } catch (\Throwable $e) {
+            return $this->respond([
+                'status'  => false,
+                'akses'   => true,
+                'jumlah'  => 0,
+                'data'    => [],
+                'message' => 'Isi antrean belum bisa dibaca.',
+            ], 500);
+        }
+
+        $data = [];
+        foreach ($baris as $r) {
+            $data[] = [
+                'id'            => (string) $r['id'],
+                'nomor'         => preg_replace('/\D/', '', (string) $r['phone']),
+                'nama'          => (string) $r['nama'],
+                'pesan'         => (string) $r['kutipan'],
+                'waktu'         => (string) $r['jam'],
+                // Satu baris antrean = satu percakapan yang menunggu dibalas.
+                'belum_dibalas' => $r['sudah_dibalas'] ? 0 : 1,
+                'jenis'         => (string) $r['jenis'],
+            ];
+        }
+
+        return $this->respond([
+            'status' => true,
+            'akses'  => true,
+            'jumlah' => $jumlah,
+            'data'   => $data,
+        ], 200);
+    }
+
+    /**
+     * ALIAS KONTRAK APLIKASI ANDROID — POST {baseUrl}/bot/handoff-selesai
+     * (body: user_id, id, catatan). Sama dengan tandai_handoff_dibalas(), hanya
+     * nama parameter & bentuk balasan yang mengikuti aplikasi (`id`, bukan
+     * `handoff_id`).
+     */
+    public function bot_handoff_selesai()
+    {
+        $userId  = (int) ($this->request->getVar('user_id') ?: $this->request->getHeaderLine('X-User-Id'));
+        $id      = (int) ($this->request->getVar('id') ?: $this->request->getVar('handoff_id') ?: 0);
+        $catatan = (string) ($this->request->getVar('catatan') ?? '');
+
+        if ($userId <= 0 || $id <= 0) {
+            return $this->respond([
+                'status'  => false,
+                'akses'   => false,
+                'message' => 'user_id dan id wajib diisi.',
+            ], 400);
+        }
+
+        try {
+            $pdo = $this->pdo();
+        } catch (\Throwable $e) {
+            return $this->respond(['status' => false, 'akses' => false, 'message' => 'Koneksi data antrean gagal.'], 500);
+        }
+
+        if (!BotHandoffAntrean::punyaAksesRentPlan($pdo, $userId)) {
+            return $this->respond([
+                'status'  => true,
+                'akses'   => false,
+                'message' => 'Hanya staff dengan akses menu Rent Plan yang boleh menandai antrean ini.',
+            ], 403);
+        }
+
+        try {
+            $berhasil = BotHandoffAntrean::tandaiSudahDibalas($pdo, $id, $userId, $catatan !== '' ? $catatan : null);
+        } catch (\Throwable $e) {
+            return $this->respond(['status' => false, 'akses' => true, 'message' => 'Antrean belum bisa ditandai.'], 500);
+        }
+
+        if (!$berhasil) {
+            return $this->respond([
+                'status'  => false,
+                'akses'   => true,
+                'message' => 'Antrean tidak ditemukan atau sudah ditandai dibalas sebelumnya.',
+            ], 404);
+        }
+
+        return $this->respond([
+            'status'  => true,
+            'akses'   => true,
+            'message' => 'Antrean ditandai sudah dibalas.',
+            'data'    => ['id' => (string) $id, 'ditangani_oleh' => $userId],
+        ], 200);
+    }
+
     /** user_id dari kueri/body atau header aplikasi (X-User-Id), seperti MobileApi. */
     private function userIdPermintaan(): int
     {
