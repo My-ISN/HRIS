@@ -244,14 +244,19 @@ if (!function_exists('decode_bonus_designation_ids')) {
     }
 }
 
-// Hitung data indikator kurir HANYA jika memang role kurir
-$dash_act_kurir = 0;
-$dash_tg_kurir  = 40;
-$dash_pct_kurir = 0;
-$kurir_ind_name = 'Target Pengantaran Laptop';
-$kurir_unit     = 'Pengiriman';
-$kurir_weight   = 0;
-$can_view_kurir = false;
+// Hitung data indikator kurir HANYA jika memang role kurir.
+// Komponen skor kurir ADA DUA: pengantaran (antar) dan pengambilan (jemput).
+$dash_act_kurir  = 0;
+$dash_tg_kurir   = 40;
+$dash_pct_kurir  = 0;
+$dash_act_jemput = 0;
+$dash_tg_jemput  = 40;
+$dash_pct_jemput = 0;
+$kurir_ind_name  = 'Target Pengantaran Laptop';
+$kurir_unit      = 'Pengiriman';
+$kurir_weight    = 0;
+$kurir_jemput_weight = 0;
+$can_view_kurir  = false;
 
 if ($is_courier_role) {
     $db_bonus = \Config\Database::connect();
@@ -302,15 +307,53 @@ if ($is_courier_role) {
     $kurir_unit     = ($bonus_ind && !empty($bonus_ind['unit'])) ? $bonus_ind['unit'] : 'Pengiriman';
     $kurir_weight   = ($bonus_ind && isset($bonus_ind['weight'])) ? (int)$bonus_ind['weight'] : 0;
 
-    // Hitung pengantaran actual milik kurir bulan ini
-    // (kriteria HARUS sama persis dengan Laporan Kurir: filter invoice_date,
-    // bukan created_at, dan wajib biaya_kirim > 0 - biar angkanya konsisten)
-    $dash_act_kurir = $db_bonus->table('ci_rentals')
-        ->where('kurir_id', $curr_user_id)
-        ->where('biaya_kirim >', 0)
-        ->where('invoice_date >=', date('Y-m-01'))
-        ->where('invoice_date <=', date('Y-m-t'))
-        ->countAllResults();
+    // Hitung aktual PENGANTARAN & PENGAMBILAN (penjemputan) kurir bulan ini.
+    // Sumber data = ci_kurir_delivery_logs, tabel yang SAMA dipakai halaman
+    // Laporan Kurir (erp/kurir) yang memang memuat kedua jenis tugas
+    // (pengantaran & penjemputan). Sebelumnya pengantaran diambil dari
+    // ci_rentals (biaya_kirim > 0) yang tidak punya konsep pengambilan,
+    // sehingga aktivitas PENGAMBILAN tidak pernah muncul / terhitung.
+    try {
+        $dash_act_kurir = (int)$db_bonus->table('ci_kurir_delivery_logs')
+            ->where('kurir_id', $curr_user_id)
+            ->where('tipe_aktivitas', 'pengantaran')
+            ->where('tanggal >=', date('Y-m-01'))
+            ->where('tanggal <=', date('Y-m-t'))
+            ->countAllResults();
+
+        $dash_act_jemput = (int)$db_bonus->table('ci_kurir_delivery_logs')
+            ->where('kurir_id', $curr_user_id)
+            ->where('tipe_aktivitas', 'penjemputan')
+            ->where('tanggal >=', date('Y-m-01'))
+            ->where('tanggal <=', date('Y-m-t'))
+            ->countAllResults();
+    } catch (\Throwable $e) {
+        log_message('error', 'Dashboard kurir delivery_log error: ' . $e->getMessage());
+        $dash_act_kurir  = 0;
+        $dash_act_jemput = 0;
+    }
+
+    // Target & bobot PENGAMBILAN:
+    //  - Kalau Owner sudah membuat indikator khusus penjemputan
+    //    (source_type = 'kurir_pickup' di menu Bonus), pakai target/bobot dari situ.
+    //  - Kalau belum ada (kondisi sistem saat ini), pakai nilai indikator kurir
+    //    yang SUDAH ADA di sistem supaya pengambilan tetap ikut masuk skor.
+    //  >>> PERLU KEPUTUSAN OWNER: target & bobot tersendiri untuk pengambilan. <<<
+    $dash_jemput_ind = null;
+    try {
+        $dash_jemput_ind = $db_bonus->table('ci_bonus_indicators')
+            ->where('company_id', $curr_company_id)
+            ->where('source_type', 'kurir_pickup')
+            ->where('is_active', 1)
+            ->orderBy('indicator_id', 'ASC')
+            ->get()->getRowArray();
+    } catch (\Throwable $e) {
+        $dash_jemput_ind = null;
+    }
+
+    $dash_tg_jemput      = ($dash_jemput_ind && !empty($dash_jemput_ind['target_value'])) ? (int)$dash_jemput_ind['target_value'] : $dash_tg_kurir;
+    $kurir_jemput_weight = ($dash_jemput_ind && isset($dash_jemput_ind['weight'])) ? (int)$dash_jemput_ind['weight'] : $kurir_weight;
+    $dash_pct_jemput     = $dash_tg_jemput > 0 ? min(100, round(($dash_act_jemput / $dash_tg_jemput) * 100)) : 0;
 
     $dash_pct_kurir = $dash_tg_kurir > 0 ? min(100, round(($dash_act_kurir / $dash_tg_kurir) * 100)) : 0;
     $can_view_kurir = true;
@@ -509,13 +552,16 @@ $overall_weight_total = 0;
 if ($is_courier_role) {
     $overall_weighted_sum += $dash_pct_kurir * max(1, $kurir_weight);
     $overall_weight_total += max(1, $kurir_weight);
+    // Komponen pengambilan (jemput) — sebelumnya tidak ikut dihitung sama sekali.
+    $overall_weighted_sum += $dash_pct_jemput * max(1, $kurir_jemput_weight);
+    $overall_weight_total += max(1, $kurir_jemput_weight);
 }
 foreach ($dash_other_indicators as $oi) {
     $overall_weighted_sum += $oi['pct'] * max(1, $oi['weight']);
     $overall_weight_total += max(1, $oi['weight']);
 }
 $overall_pct = $overall_weight_total > 0 ? round($overall_weighted_sum / $overall_weight_total) : 0;
-$overall_indicator_count = ($is_courier_role ? 1 : 0) + count($dash_other_indicators);
+$overall_indicator_count = ($is_courier_role ? 2 : 0) + count($dash_other_indicators);
 ?>
 
 
@@ -1347,6 +1393,29 @@ $overall_indicator_count = ($is_courier_role ? 1 : 0) + count($dash_other_indica
               </div>
               <div style="display:flex; justify-content:space-between; align-items:center; font-size:9.5px; color:#64748b;">
                 <span><?= $dash_pct_kurir >= 100 ? '<span class="text-success font-weight-bold"><i class="feather icon-check"></i> Tercapai</span>' : 'Sisa ' . max(0, $dash_tg_kurir - $dash_act_kurir) . ' lagi' ?></span>
+                <?php if ($can_view_kurir): ?>
+                <a href="<?= site_url('erp/kurir') ?>" class="text-primary font-weight-bold" style="text-decoration:none;">Laporan →</a>
+                <?php endif; ?>
+              </div>
+            </div>
+          </div>
+
+          <!-- Komponen PENGAMBILAN (jemput) — sebelumnya tidak pernah muncul -->
+          <div class="col-sm-6 px-1 mb-2">
+            <div style="background:#f8fafc; border:1px solid #e2e8f0; border-radius:10px; padding:8px 10px;">
+              <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:4px;">
+                <span style="font-size:11px; font-weight:700; color:#334155;">
+                  <i class="feather icon-rotate-ccw mr-1" style="color:#f59e0b;"></i>Pengambilan
+                </span>
+                <span style="font-size:11px; font-weight:800; color:<?= $dash_pct_jemput >= 100 ? '#16a34a' : '#f59e0b' ?>;">
+                  <?= $dash_act_jemput ?>/<?= $dash_tg_jemput ?> <small style="font-size:9.5px;font-weight:600;">(<?= $dash_pct_jemput ?>%)</small>
+                </span>
+              </div>
+              <div style="background:#e2e8f0; border-radius:99px; height:5px; overflow:hidden; margin-bottom:4px;">
+                <div style="width:<?= min(100, $dash_pct_jemput) ?>%; background:<?= $dash_pct_jemput >= 100 ? '#16a34a' : '#f59e0b' ?>; height:100%; border-radius:99px;"></div>
+              </div>
+              <div style="display:flex; justify-content:space-between; align-items:center; font-size:9.5px; color:#64748b;">
+                <span><?= $dash_pct_jemput >= 100 ? '<span class="text-success font-weight-bold"><i class="feather icon-check"></i> Tercapai</span>' : 'Sisa ' . max(0, $dash_tg_jemput - $dash_act_jemput) . ' lagi' ?></span>
                 <?php if ($can_view_kurir): ?>
                 <a href="<?= site_url('erp/kurir') ?>" class="text-primary font-weight-bold" style="text-decoration:none;">Laporan →</a>
                 <?php endif; ?>
