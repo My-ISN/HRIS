@@ -161,6 +161,27 @@ jalankan(ev)
 cek("pesan pribadi (bukan grup) TIDAK digerbang", bool(PRIBADI) and KIRIM == [] and len(HRIS) == 1,
     f"manager_it={PRIBADI} balasan_grup={KIRIM}")
 
+# ── REGRESI: endpoint /grup-selesai (bertoken) ────────────────────────────
+KIRIM.clear()
+jalankan(payload_grup("tolong perbaiki laporan kas harian", grup="120363888888888888"))
+time.sleep(0.3)
+KIRIM.clear()
+req = FakeReq(f"/grup-selesai?token={bridge.HOOK_TOKEN}",
+              {"group_id": "120363888888888888", "dry_run": True})
+bridge.Handler.do_POST(req)
+cek("endpoint /grup-selesai mengembalikan templat & menutup gerbang",
+    req.sent and req.sent[1].get("status") is True and req.sent[1].get("pesan") == tmpl["selesai"],
+    f"respons={req.sent}")
+req_bad = FakeReq("/grup-selesai?token=salah", {"group_id": "120363888888888888"})
+bridge.Handler.do_POST(req_bad)
+cek("endpoint /grup-selesai menolak token salah", req_bad.sent and req_bad.sent[0] == 403,
+    f"respons={req_bad.sent}")
+KIRIM.clear()
+jalankan(payload_grup("permintaan baru setelah selesai", grup="120363888888888888"))
+time.sleep(0.3)
+cek("setelah 'selesai' gerbang terbuka lagi (boleh satu balasan baru)",
+    len(KIRIM) == 1 and KIRIM[0][1] == tmpl["terima"], f"balasan={KIRIM}")
+
 print("=" * 72)
 print("TEMPLAT GRUP (dari wa-gateway/templates_grup.json):")
 print(f"  terima  : {tmpl['terima']}")

@@ -1,0 +1,307 @@
+--- a/wa-gateway/bridge.py
++++ b/wa-gateway/bridge.py
+@@ -19,6 +19,7 @@
+ import pathlib
+ import re
+ import secrets
++import subprocess
+ import sys
+ import threading
+ import time
+@@ -275,6 +276,251 @@
+     return f"{p}@g.us" if paksa_grup else f"{p}@c.us"
+ 
+ 
++# ── GERBANG GRUP (arahan Owner 15 Okt 2026) ──────────────────────────────
++# Kejadian yang memicunya: 15 Okt 2026 ~14:51-14:52 WIB, permintaan staf di grup
++# "ISTANA KOMPUTER" (120363416419584492) diteruskan jembatan ini ke Manager IT
++# (agent-dashboard /api/internal/wa-incoming), lalu DUA agen menjawab sendiri DI
++# GRUP: Tanto menyusun "rencana pengiriman" (bukti bridge.log baris
++# "MANAGER IT RESPON: Tanto (Operasional & Pengiriman) -> DELIVERY_PLAN_DRAFTED_PENDING_REVIEW")
++# dan Sales & Rental Agent MENGARANG surat penawaran berisi HARGA
++# ("MANAGER IT RESPON: Sales & Rental Agent -> QUOTATION_ISSUED").
++#
++# Aturan Owner yang sekarang berlaku untuk SEMUA permintaan dari grup:
++#   1. bot hanya membalas TEPAT SATU baris tetap ("terima"),
++#   2. bot TIDAK mengerjakan/meneruskan apa pun sendiri — lapor ke Owner
++#      (Telegram DM) + tiket antrean ACC yang sudah ada,
++#   3. tidak pernah memuat harga/penawaran/dokumen (QUO/…)/stok/estimasi biaya,
++#   4. cukup satu balasan per permintaan (pesan menyusul TIDAK dibalas),
++#   5. selama menunggu ACC Owner bot DIAM,
++#   6. setelah pekerjaan SELESAI & terverifikasi, boleh satu balasan "selesai".
++TEMPLATE_GRUP_BAKU = {
++    "terima": "Baik Pak, segera saya instruksikan ke tim terkait untuk perbaikan.",
++    "selesai": "Silahkan di cek kembali pak, sudah di betulkan tim.",
++}
++TEMPLATE_GRUP_FILE = BASE / "templates_grup.json"
++GERBANG_STATE_FILE = BASE / "data" / "gerbang_grup.json"
++GERBANG_LOCK = threading.Lock()
++_dashboard_env = pathlib.Path("/home/ridwan404/agent-dashboard/.env")
++_tmpl_cache = {"mtime": None, "isi": None}
++
++
++def gerbang_grup_aktif():
++    """Bisa dimatikan Owner lewat BRIDGE_GERBANG_GRUP=0 (untuk darurat saja)."""
++    return ENV.get("BRIDGE_GERBANG_GRUP", "1").strip().lower() not in ("0", "false", "no", "off")
++
++
++def muat_template_grup():
++    """Dua templat tetap; Owner boleh mengubahnya di templates_grup.json
++    (atau lewat BRIDGE_GRUP_TEMPLATE_TERIMA/SELESAI) tanpa menyentuh kode."""
++    tmpl = dict(TEMPLATE_GRUP_BAKU)
++    try:
++        m = TEMPLATE_GRUP_FILE.stat().st_mtime
++        if _tmpl_cache["isi"] is None or _tmpl_cache["mtime"] != m:
++            data = json.loads(TEMPLATE_GRUP_FILE.read_text(encoding="utf-8"))
++            if isinstance(data, dict):
++                for k in ("terima", "selesai"):
++                    if str(data.get(k) or "").strip():
++                        tmpl[k] = str(data[k]).strip()
++                _tmpl_cache["mtime"] = m
++                _tmpl_cache["isi"] = dict(tmpl)
++        else:
++            tmpl = dict(_tmpl_cache["isi"])
++    except Exception as e:
++        log(f"GERBANG GRUP: templat tidak terbaca ({type(e).__name__}), pakai bawaan")
++    for k in ("terima", "selesai"):
++        v = str(ENV.get("BRIDGE_GRUP_TEMPLATE_" + k.upper(), "") or "").strip()
++        if v:
++            tmpl[k] = v
++    return tmpl
++
++
++def _kunci_grup(grup):
++    """Kunci state gerbang = angka id grup saja, supaya '1203634164...' dan
++    '1203634164...@g.us' menunjuk permintaan yang sama."""
++    return re.sub(r"\D", "", str(grup or ""))
++
++
++def _gerbang_baca():
++    try:
++        d = json.loads(GERBANG_STATE_FILE.read_text(encoding="utf-8"))
++        return d if isinstance(d, dict) else {}
++    except Exception:
++        return {}
++
++
++def _gerbang_tulis(d):
++    try:
++        GERBANG_STATE_FILE.parent.mkdir(parents=True, exist_ok=True)
++        tmp = GERBANG_STATE_FILE.with_suffix(".tmp")
++        tmp.write_text(json.dumps(d, ensure_ascii=False, indent=1), encoding="utf-8")
++        os.replace(tmp, GERBANG_STATE_FILE)
++        os.chmod(GERBANG_STATE_FILE, 0o600)
++    except Exception as e:
++        log(f"GERBANG GRUP: gagal menyimpan state: {type(e).__name__}: {e}")
++
++
++def _token_dashboard():
++    """Token jembatan dashboard dibaca di sisi server, tidak pernah dicetak."""
++    try:
++        for b in _dashboard_env.read_text(errors="ignore").splitlines():
++            if b.strip().startswith("ISKOM_HRIS_TOKEN"):
++                return b.split("=", 1)[1].strip().strip('"').strip("'")
++    except Exception:
++        pass
++    return ""
++
++
++def buat_tiket_grup(pengirim, grup_id, kutipan, jam):
++    """Tiket antrean ACC yang SUDAH ADA (POST /api/internal/approval) — bukan alur baru."""
++    tok = _token_dashboard()
++    if not tok:
++        log("GERBANG GRUP: token dashboard tidak ada — tiket ACC tidak dibuat")
++        return ""
++    ringkas = (
++        f"APA YANG DIMINTA: {kutipan[:160] or '(pesan grup tanpa teks)'}\n"
++        f"YANG PERLU DIPUTUSKAN: apakah tim IT boleh menangani permintaan grup ini\n"
++        f"KENAPA / BUKTI: pesan grup WA dari {pengirim} di {grup_id} pada {jam}\n"
++        "DAMPAK KALAU TIDAK DI-ACC: permintaan staf/pelanggan di grup menggantung; "
++        "bot tetap diam dan tidak mengerjakan apa pun."
++    )
++    body = json.dumps({
++        "token": tok,
++        "agent_id": "AGENT-ITM-01",
++        "task": f"Permintaan dari GRUP WA ({grup_id}): {(kutipan or '(tanpa teks)')[:80]}",
++        "summary": ringkas,
++        "evidence": f"bridge.log — GERBANG GRUP; pengirim={pengirim}; jam={jam}; grup={grup_id}",
++        "category": "PERMINTAAN_GRUP",
++    }).encode("utf-8")
++    req = urllib.request.Request("http://127.0.0.1:8080/api/internal/approval", data=body, method="POST")
++    req.add_header("Content-Type", "application/json")
++    try:
++        with urllib.request.urlopen(req, timeout=20) as r:
++            res = json.loads(r.read().decode("utf-8"))
++        return str(res.get("approval_id") or "")
++    except Exception as e:
++        log(f"GERBANG GRUP: tiket ACC gagal: {type(e).__name__}: {str(e)[:160]}")
++        return ""
++
++
++def lapor_owner_grup(pengirim, grup_id, kutipan, jam, tiket=""):
++    """Laporan ke Owner lewat chat pribadi (Telegram DM) memakai jalur yang sudah
++    dipakai laporan agen: `hermes send -t telegram -f <berkas>`. Satu berkas dulu
++    karena argumen perintah punya batas panjang."""
++    teks = (
++        "🔔 *Permintaan dari GRUP WhatsApp — MOHON ACC BAPAK*\n"
++        f"• Grup   : {grup_id}\n"
++        f"• Pengirim: {pengirim}\n"
++        f"• Jam    : {jam}\n"
++        f"• Isi permintaan: \"{kutipan or '(tanpa teks)'}\"\n"
++        + (f"• Tiket ACC: {tiket}\n" if tiket else "")
++        + "Bot hanya membalas SATU baris di grup dan TIDAK mengerjakan apa pun sampai Bapak ACC."
++    )
++    tmp = BASE / "data" / "_lapor_owner_grup.txt"
++    try:
++        tmp.parent.mkdir(parents=True, exist_ok=True)
++        tmp.write_text(teks, encoding="utf-8")
++        r = subprocess.run(["hermes", "send", "-t", "telegram", "-f", str(tmp)],
++                           capture_output=True, text=True, timeout=90)
++        ok = r.returncode == 0
++        log(f"GERBANG GRUP: laporan ke Owner (Telegram DM) {'TERKIRIM' if ok else 'GAGAL: ' + (r.stderr or r.stdout or '')[:120]}")
++        return ok
++    except Exception as e:
++        log(f"GERBANG GRUP: laporan ke Owner gagal: {type(e).__name__}: {str(e)[:120]}")
++        return False
++    finally:
++        try:
++            tmp.unlink(missing_ok=True)
++        except Exception:
++            pass
++
++
++def _lapor_grup_bg(pengirim, grup_id, kutipan, jam):
++    """Tiket + laporan Owner dijalankan di latar supaya webhook WA tetap instan."""
++    tiket = buat_tiket_grup(pengirim, grup_id, kutipan, jam)
++    if tiket:
++        log(f"GERBANG GRUP: tiket ACC dibuat {tiket} (menunggu ACC Owner)")
++        with GERBANG_LOCK:
++            st = _gerbang_baca()
++            if isinstance(st.get(grup_id), dict):
++                st[grup_id]["tiket"] = tiket
++                _gerbang_tulis(st)
++    lapor_owner_grup(pengirim, grup_id, kutipan, jam, tiket)
++
++
++def tangani_grup(payload, sudah_kirim=None, sudah_lapor=None):
++    """Gerbang grup: TIDAK meneruskan ke agen, balas tepat satu baris, lapor Owner.
++
++    `sudah_kirim`/`sudah_lapor` hanya untuk uji (menyuntik pencatat palsu) supaya
++    uji tidak pernah benar-benar mengirim pesan ke grup/pelanggan nyata.
++    """
++    kirim = sudah_kirim or kirim_pesan_sync
++    kolom_lapor = sudah_lapor or _lapor_grup_bg
++    tmpl = muat_template_grup()
++    grup = payload.get("group") or {}
++    tujuan = str(grup.get("group_id") or payload.get("phone") or "")
++    grup_id = _kunci_grup(tujuan)
++    if not grup_id:
++        log("GERBANG GRUP: id grup kosong — pesan diabaikan")
++        return
++    pengirim = str(payload.get("pushName") or grup.get("sender") or payload.get("phone") or "Anggota tim")
++    kutipan = str(payload.get("message") or "").strip()
++    jam = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
++
++    with GERBANG_LOCK:
++        st = _gerbang_baca()
++        entri = st.get(grup_id) if isinstance(st.get(grup_id), dict) else None
++        if entri and entri.get("pending"):
++            # Permintaan grup ini MASIH menunggu ACC Owner: bot DIAM (aturan #4/#5).
++            if kutipan and kutipan not in (entri.get("kutipan") or []):
++                entri.setdefault("kutipan", []).append(kutipan)
++                entri["kutipan"] = entri["kutipan"][-10:]
++                entri["terakhir"] = jam
++                st[grup_id] = entri
++                _gerbang_tulis(st)
++            log(f"GERBANG GRUP: pesan menyusul di {grup_id} DICATAT, bot DIAM (menunggu ACC Owner)")
++            return
++        st[grup_id] = {"pending": True, "sejak": jam, "terakhir": jam, "pengirim": pengirim,
++                       "grup": grup_id, "kutipan": [kutipan] if kutipan else []}
++        _gerbang_tulis(st)
++
++    kode = kirim(grup_id, tmpl["terima"], True)
++    try:
++        catat_kiriman_bot(tmpl["terima"])
++    except Exception:
++        pass
++    log(f"GERBANG GRUP: balas 1 baris ke {grup_id} -> WAHA {kode}: {tmpl['terima']}")
++    threading.Thread(target=kolom_lapor, args=(pengirim, grup_id, kutipan, jam), daemon=True).start()
++
++
++def tandai_grup_selesai(grup_id, sudah_kirim=None):
++    """Setelah pekerjaan SELESAI & terverifikasi, kirim SATU baris "selesai" dan
++    buka gerbang untuk permintaan berikutnya (aturan #6)."""
++    kirim = sudah_kirim or kirim_pesan_sync
++    tmpl = muat_template_grup()
++    tujuan = _kunci_grup(grup_id)
++    if not tujuan:
++        log("GERBANG GRUP: id grup kosong — 'selesai' tidak dikirim")
++        return False
++    grup_id = tujuan
++    with GERBANG_LOCK:
++        st = _gerbang_baca()
++        entri = st.get(grup_id) if isinstance(st.get(grup_id), dict) else None
++        if not entri or not entri.get("pending"):
++            log(f"GERBANG GRUP: {grup_id} tidak punya permintaan menunggu — tidak dikirim")
++            return False
++        entri["pending"] = False
++        entri["selesai"] = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
++        st[grup_id] = entri
++        _gerbang_tulis(st)
++    kode = kirim(grup_id, tmpl["selesai"], True)
++    try:
++        catat_kiriman_bot(tmpl["selesai"])
++    except Exception:
++        pass
++    log(f"GERBANG GRUP: balas 1 baris 'selesai' ke {grup_id} -> WAHA {kode}: {tmpl['selesai']}")
++    return True
++
++
+ # ── Pesan yang DIKIRIM BOT vs tulisan MANUSIA ────────────────────────────
+ # Owner 13 Okt 2026: "bot harus baca chat yng di balas admin ... masa bot balas ngga bs".
+ # Akarnya: WAHA hanya dikonfigurasi mengirim event `message` (pesan masuk), sehingga
+@@ -360,6 +606,17 @@
+                     kode = kirim_ke_hris(payload)
+                     log(f"OPERATOR (admin dari HP) ke {payload['phone']} -> HRIS HTTP {kode}")
+                     return self._json({"status": True})
++                # ── GERBANG GRUP (arahan Owner 15 Okt 2026) ──────────────────
++                # Permintaan dari GRUP tidak diteruskan ke agen mana pun. Bot
++                # membalas TEPAT satu baris tetap, lalu lapor ke Owner (Telegram
++                # DM) + tiket antrean ACC. Tidak pernah harga/penawaran/stok/rencana.
++                if payload.get("isGroup") and gerbang_grup_aktif():
++                    tangani_grup(payload)
++                    payload["gerbangGrup"] = True
++                    kode = kirim_ke_hris(payload)   # REKAM saja (BotWA tidak membalas)
++                    log(f"GERBANG GRUP: pesan {payload['phone']} direkam -> HRIS HTTP {kode} (tanpa balasan bot)")
++                    return self._json({"status": True, "gerbang_grup": True})
++
+                 # Teruskan ke Manager IT jika dari grup atau berisi kata kendala/laporan
+                 teks_lapor = str(payload.get("message") or "").lower()
+                 kata_kunci_it = ("lapor", "kendala", "error", "rusak", "bug", "masalah", "tidak bisa", "down", "mati", "perbaiki", "#it")
+@@ -376,6 +633,26 @@
+                 log(f"MASUK {payload['messageType']} dari {payload['phone']} -> HRIS HTTP {kode}")
+             return self._json({"status": True})
+ 
++        # ---------- admin: buka gerbang grup setelah pekerjaan SELESAI ----------
++        # Dipakai setelah perbaikan selesai & terverifikasi: kirim TEPAT satu baris
++        # "selesai" ke grup (aturan Owner #6). Bertoken, tidak mengirim apa pun
++        # kalau grup tidak punya permintaan yang menunggu ACC.
++        if path == "/grup-selesai":
++            token = urllib.parse.parse_qs(parsed.query).get("token", [""])[0]
++            if HOOK_TOKEN and token != HOOK_TOKEN and (self.headers.get("X-Bridge-Token") or "") != HOOK_TOKEN:
++                return self._json({"error": "token salah"}, 403)
++            try:
++                d = json.loads(raw.decode("utf-8", "ignore") or "{}")
++            except Exception:
++                d = {}
++            grup_id = str(d.get("group_id") or d.get("phone") or "")
++            if not grup_id:
++                return self._json({"error": "group_id kosong"}, 400)
++            kirim = (lambda *a: 0) if d.get("dry_run") else None
++            ok = tandai_grup_selesai(grup_id, sudah_kirim=kirim)
++            return self._json({"status": bool(ok), "group_id": grup_id,
++                               "pesan": muat_template_grup()["selesai"]}, 200 if ok else 409)
++
+         # ---------- dari bot HRIS (bentuk Wablas) ----------
+         if path in ("/api/send-message", "/api/v2/send-message"):
+             ctype = self.headers.get("Content-Type", "")
