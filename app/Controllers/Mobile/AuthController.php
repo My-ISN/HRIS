@@ -8,45 +8,7 @@ use App\Libraries\FlipService;
 
 class AuthController extends BaseMobileController
 {
-    /**
-     * Daftar izin lengkap untuk Administrator (user_role_id = 0).
-     *
-     * Dulu dikirim string 'all'. Aplikasi Android memeriksa izin dengan cara
-     * `role_resources.split(',').contains('<nama izin>')`, sehingga nilai 'all' TIDAK
-     * PERNAH cocok dan seluruh menu ber-izin (mis. Unit Laptop + Scan Barcode) hilang
-     * untuk Administrator — padahal Administrator harus bisa membuka semua menu
-     * (arahan Owner 15 Okt 2026: "super admin bisa akses semua menu").
-     *
-     * Karena itu sekarang dikirim daftar nama izin yang NYATA: gabungan seluruh
-     * role_resources dari semua jabatan di halaman Set Roles.
-     */
-    private function _semuaResource($db): string
-    {
-        static $cache = null;
-        if ($cache !== null) {
-            return $cache;
-        }
-        $kumpulan = [];
-        try {
-            foreach ($db->table('ci_staff_roles')->select('role_resources')->get()->getResultArray() as $r) {
-                foreach (explode(',', (string) ($r['role_resources'] ?? '')) as $izin) {
-                    $izin = trim($izin);
-                    if ($izin !== '') {
-                        $kumpulan[$izin] = true;
-                    }
-                }
-            }
-        } catch (\Throwable $e) {
-            log_message('error', '[mobile-auth] gagal menyusun daftar izin Administrator: ' . $e->getMessage());
-        }
-        // Izin inti aplikasi selalu disertakan supaya Administrator tidak kehilangan
-        // menu saat belum ada jabatan yang mencentangnya di halaman Set Roles.
-        foreach (['mobile_laptop_unit_enable', 'mobile_laptop_unit_view', 'mobile_laptop_unit_add'] as $inti) {
-            $kumpulan[$inti] = true;
-        }
-        $cache = implode(',', array_keys($kumpulan));
-        return $cache;
-    }
+    // _semuaResource() sekarang ada di SemuaIzinTrait (dipakai bersama DashboardController).
 
     public function login()
     {

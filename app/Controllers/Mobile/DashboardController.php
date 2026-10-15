@@ -41,7 +41,10 @@ class DashboardController extends BaseMobileController
             $role_resources = '';
             if ($user['user_role_id'] == 0) {
                 $role_name = 'Administrator';
-                $role_resources = 'all';
+                // Daftar izin NYATA yang sama seperti saat login (SemuaIzinTrait).
+                // Dulu di sini masih string 'all', sehingga penyegaran dashboard
+                // menghapus izin yang baru saja didapat Administrator saat login.
+                $role_resources = $this->_semuaResource($db);
             } else {
                 if (empty($role_name)) {
                     $role_name = 'Staff';

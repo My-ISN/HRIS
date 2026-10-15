@@ -14,6 +14,7 @@ use App\Libraries\FlipService;
 class BaseMobileController extends ResourceController
 {
     use ResponseTrait;
+    use SemuaIzinTrait;
 
     protected $helpers = ['main', 'security', 'url', 'text', 'inflector', 'number'];
 
