@@ -340,28 +340,53 @@ class RentalCron extends BaseController
             $limit = 10;
         }
 
-        $param = ['--limit=' . $limit];
-        if ((string) $this->request->getGet('kering') === '1') {
-            $param[] = '--dry-run';
-        }
-        if ((string) $this->request->getGet('laporan') === '1') {
-            $param[] = '--laporan';
-        }
+        $kering  = (string) $this->request->getGet('kering') === '1';
+        $laporan = (string) $this->request->getGet('laporan') === '1';
 
         $sebelum = \App\Libraries\WaOutbox::ringkas();
         $awal    = $sebelum === [] ? '(tidak terbaca)' : json_encode($sebelum);
 
-        // Perintahnya menulis ke php://output (bawaan CodeIgniter: di luar CLI,
-        // STDOUT didefinisikan sebagai php://output), jadi keluaran aslinya kita
-        // serap apa adanya — ringkasan terkirim/gagal/antre tidak disalin ulang.
-        ob_start();
-        (new \App\Commands\WaOutboxDrain())->run($param);
-        $keluaran = (string) ob_get_clean();
+        // Inti penguras yang SAMA dengan `php spark wa:outbox`, dipanggil langsung.
+        //
+        // JANGAN diganti memakai pendaftar perintah CodeIgniter
+        // (`service('commands')->run('wa:outbox', ...)`). Kejadian nyata 15 Okt 2026
+        // (HTTP 500 berulang, jejaknya di writable/logs): pada CodeIgniter 4.1.3,
+        // `Commands::discoverCommands()` ikut menyertakan
+        // `system/Commands/Server/rewrite.php`; di luar CLI berkas itu menjalankan
+        // `require_once $_SERVER['DOCUMENT_ROOT'] . 'index.php'`. Dokument root
+        // hosting ini berisi **WordPress**, jadi `wp-includes/link-template.php`
+        // terpanggil dan `site_url()` WP bentrok dengan helper CI4 milik HRIS ->
+        // "Cannot redeclare site_url()" -> HTTP 500. Memanggil inti penguras
+        // langsung tidak menyentuh mesin CLI sama sekali.
+        $baris = [];
+        $hasil = \App\Commands\WaOutboxDrain::kuras(
+            $limit,
+            $kering,
+            $laporan,
+            static function (string $teks, string $warna = '') use (&$baris): void {
+                $baris[] = $teks;
+            }
+        );
+        $keluaran = implode("\n", $baris);
 
-        return $this->teks(200,
-            'Pemicu penguras antrean WA — ' . date('Y-m-d H:i:s') . " WIB (limit=$limit)\n"
-            . 'Antrean sebelum: ' . $awal . "\n\n"
-            . trim($keluaran) . "\n");
+        $judul   = 'Pemicu penguras antrean WA — ' . date('Y-m-d H:i:s') . " WIB (limit=$limit)\n"
+            . 'Antrean sebelum: ' . $awal . "\n\n";
+        $ringkas = 'Hasil: ' . json_encode([
+            'terkirim'       => $hasil['terkirim'],
+            'gagal'          => $hasil['gagal'],
+            'ditahan'        => $hasil['ditahan'],
+            'gagal_permanen' => $hasil['gagal_permanen'],
+            'alasan'         => $hasil['alasan'],
+        ]) . "\n";
+
+        if ($hasil['alasan'] === 'tanpa database') {
+            // Tanpa basis data penguras tidak bisa berbuat apa pun. Diberi 500 supaya
+            // cron bisa menandai kegagalan; sebabnya ada di badan jawaban (bukan
+            // halaman 500 kosong tanpa penjelasan).
+            return $this->teks(500, $judul . "Penguras antrean GAGAL dijalankan.\n" . $ringkas . "\n" . $keluaran . "\n");
+        }
+
+        return $this->teks(200, $judul . $keluaran . "\n" . $ringkas);
     }
 
     /** Balas teks biasa (tanpa HTML) — dipakai pemicu berjadwal. */

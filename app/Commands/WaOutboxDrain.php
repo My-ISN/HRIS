@@ -22,6 +22,14 @@ use CodeIgniter\CLI\CLI;
  *   3. pemutus arus: begitu beberapa kirim beruntun gagal, jalan ini berhenti dan
  *      sisanya tetap menunggu (bukan ribuan percobaan gagal).
  *
+ * Satu inti, dua pintu
+ * --------------------
+ * Inti pengurasnya ada di {@see self::kuras()} (statis) dan dipakai DUA pintu:
+ *   - CLI:        `php spark wa:outbox` (metode {@see self::run()});
+ *   - berjadwal:  `GET /erp/rentalcron/outbox?k=...` (dipanggil RentalCron::outbox()).
+ * Jadi antrean tidak pernah punya dua aturan berbeda antara perintah dan cron —
+ * dan uji `tools/uji_antrean_balasan_bot.php` menguji inti ini langsung.
+ *
  * Contoh:
  *   php spark wa:outbox                     # 10 baris, kirim sungguhan
  *   php spark wa:outbox --limit=25          # 25 baris
@@ -37,45 +45,98 @@ class WaOutboxDrain extends BaseCommand
 
     public function run(array $params)
     {
-        $limit   = (int) $this->nilai($params, 'limit', '10');
-        $kering  = in_array('--dry-run', $params, true);
-        $laporan = in_array('--laporan', $params, true);
+        self::kuras(
+            (int) $this->nilai($params, 'limit', '10'),
+            in_array('--dry-run', $params, true),
+            in_array('--laporan', $params, true),
+            static function (string $teks, string $warna = ''): void {
+                if ($warna === 'error') {
+                    CLI::error($teks);
+                    return;
+                }
+                CLI::write($teks, $warna !== '' ? $warna : null);
+            }
+        );
+    }
+
+    /**
+     * Inti penguras. TIDAK menyentuh mesin CLI CodeIgniter sama sekali, supaya
+     * bisa dipanggil dari permintaan web (lihat catatan panjang di
+     * `app/Controllers/Erp/RentalCron.php::outbox()` — memakai pendaftar perintah
+     * CI4 dari web menjawab HTTP 500 di hosting ini).
+     *
+     * @param int           $limit   jumlah baris per jalan (bukan borongan)
+     * @param bool          $kering  true = `--dry-run`: tidak mengirim apa pun
+     * @param bool          $laporan true = `--laporan`: ringkasan saja, tidak mengirim
+     * @param callable|null $cetak   fn(string $teks, string $warna); $warna =
+     *                               'green'|'yellow'|'red' untuk tulisan biasa,
+     *                               'error' untuk baris galat
+     *
+     * @return array terkirim, gagal, ditahan, gagal_permanen, alasan, ringkas
+     */
+    public static function kuras(int $limit = 10, bool $kering = false, bool $laporan = false, ?callable $cetak = null): array
+    {
+        $tulis = $cetak ?? static function (string $teks, string $warna = ''): void {
+        };
+
+        $hasil = [
+            'terkirim'       => 0,
+            'gagal'          => 0,
+            'ditahan'        => 0,
+            'gagal_permanen' => 0,
+            'alasan'         => '',
+            'ringkas'        => [],
+        ];
 
         $pdo = WaOutbox::pdo();
         if ($pdo === null) {
-            CLI::error('Tidak bisa terhubung ke database — antrean tidak dibaca.');
-            return;
+            $tulis('Tidak bisa terhubung ke database — antrean tidak dibaca.', 'error');
+            $hasil['alasan'] = 'tanpa database';
+
+            return $hasil;
         }
         WaOutbox::ensureSchema($pdo);
 
-        $ringkas = WaOutbox::ringkas();
-        CLI::write('Antrean tindak lanjut (ci_wa_outbox): ' . json_encode($ringkas), 'yellow');
+        $ringkas        = WaOutbox::ringkas();
+        $hasil['ringkas'] = $ringkas;
+        $tulis('Antrean tindak lanjut (ci_wa_outbox): ' . json_encode($ringkas), 'yellow');
 
         if ($laporan) {
-            $this->cetakLaporan($limit);
-            return;
+            self::cetakLaporan($limit, $tulis);
+            $hasil['alasan'] = 'mode laporan';
+
+            return $hasil;
         }
 
         $url   = WaGateway::gatewayBaseUrl();
         $token = WaGateway::token();
-        CLI::write('Jalur kirim: ' . $url . ' (token: ' . ($token !== '' ? 'ada' : 'TIDAK ADA') . ')', 'yellow');
+        $tulis('Jalur kirim: ' . $url . ' (token: ' . ($token !== '' ? 'ada' : 'TIDAK ADA') . ')', 'yellow');
 
         if ($token === '') {
-            CLI::error('Token kirim tidak ada di setelan — tidak ada yang dikirim, antrean dibiarkan utuh.');
-            return;
+            $tulis('Token kirim tidak ada di setelan — tidak ada yang dikirim, antrean dibiarkan utuh.', 'error');
+            $hasil['alasan'] = 'token kirim tidak ada';
+
+            return $hasil;
         }
-        if (!WaGateway::sehat(true)) {
-            CLI::error('Jembatan WA tidak sehat — tidak ada yang dikirim, antrean dibiarkan utuh.');
-            return;
+        if (! WaGateway::sehat(true)) {
+            $tulis('Jembatan WA tidak sehat — tidak ada yang dikirim, antrean dibiarkan utuh.', 'error');
+            $hasil['alasan'] = 'jembatan WA tidak sehat';
+
+            return $hasil;
         }
 
         $baris = WaOutbox::ambil($limit);
-        if (!$baris) {
-            CLI::write('Tidak ada baris antrean yang perlu dikirim.', 'green');
-            return;
+        if (! $baris) {
+            $tulis('Tidak ada baris antrean yang perlu dikirim.', 'green');
+            $hasil['alasan'] = 'antrean kosong';
+
+            return $hasil;
         }
 
-        $terkirim = 0; $gagal = 0; $ditahan = 0; $gagalPermanen = 0;
+        $terkirim = 0;
+        $gagal    = 0;
+        $ditahan  = 0;
+        $gagalPermanen = 0;
         foreach ($baris as $b) {
             if (WaGateway::pemutusArus()) {
                 $ditahan++;
@@ -83,10 +144,10 @@ class WaOutboxDrain extends BaseCommand
             }
             $phone = (string) $b['phone'];
             if ($kering) {
-                CLI::write('  [dry-run] akan dikirim ke ' . $phone . ' (asal=' . $b['asal'] . ', percobaan ' . $b['attempts'] . '/' . $b['max_attempts'] . ')', 'yellow');
+                $tulis('  [dry-run] akan dikirim ke ' . $phone . ' (asal=' . $b['asal'] . ', percobaan ' . $b['attempts'] . '/' . $b['max_attempts'] . ')', 'yellow');
                 continue;
             }
-            $hasil = WaGateway::kirim($phone, (string) $b['message_text'], [
+            $kirim = WaGateway::kirim($phone, (string) $b['message_text'], [
                 'asal'      => (string) $b['asal'],
                 'nama'      => (string) ($b['nama'] ?? ''),
                 'cooldown'  => false,     // baris ini memang sudah menunggu lama
@@ -96,15 +157,15 @@ class WaOutboxDrain extends BaseCommand
                 // satu pesan gagal berubah jadi dua baris (kunci dedupe-nya berbeda).
                 'antre'     => false,
             ]);
-            if ($hasil['ok']) {
+            if ($kirim['ok']) {
                 WaOutbox::tandaiTerkirim((int) $b['id']);
-                $this->catatTerkirim($b);
+                self::catatTerkirim($b);
                 $terkirim++;
-                CLI::write('  terkirim -> ' . $phone . ' (HTTP ' . $hasil['http'] . ')', 'green');
+                $tulis('  terkirim -> ' . $phone . ' (HTTP ' . $kirim['http'] . ')', 'green');
             } else {
-                $habisPercobaan = WaOutbox::tandaiGagal((int) $b['id'], (int) $hasil['http'], (string) $hasil['error']);
+                $habisPercobaan = WaOutbox::tandaiGagal((int) $b['id'], (int) $kirim['http'], (string) $kirim['error']);
                 $gagal++;
-                CLI::write('  GAGAL -> ' . $phone . ' (' . $hasil['error'] . ')', 'red');
+                $tulis('  GAGAL -> ' . $phone . ' (' . $kirim['error'] . ')', 'red');
                 if ($habisPercobaan) {
                     // GAGAL PERMANEN: pemilik antrean ini harus tahu, bukan sekadar
                     // baris 'dropped' di basis data. Satu peringatan untuk semua baris
@@ -119,18 +180,19 @@ class WaOutboxDrain extends BaseCommand
                         [
                             'asal'   => (string) $b['asal'],
                             'phone'  => $phone,
-                            'http'   => (int) $hasil['http'],
-                            'error'  => substr((string) $hasil['error'], 0, 180),
+                            'http'   => (int) $kirim['http'],
+                            'error'  => substr((string) $kirim['error'], 0, 180),
                         ]
                     );
                 }
             }
         }
 
-        CLI::write('Selesai: terkirim=' . $terkirim . ' gagal=' . $gagal . ' ditahan=' . $ditahan
+        $tulis('Selesai: terkirim=' . $terkirim . ' gagal=' . $gagal . ' ditahan=' . $ditahan
             . ' gagal_permanen=' . $gagalPermanen, ($gagal > 0 || $gagalPermanen > 0) ? 'yellow' : 'green');
-        $ringkasAkhir = WaOutbox::ringkas();
-        CLI::write('Sisa antrean: ' . json_encode($ringkasAkhir), 'yellow');
+        $ringkasAkhir     = WaOutbox::ringkas();
+        $hasil['ringkas'] = $ringkasAkhir;
+        $tulis('Sisa antrean: ' . json_encode($ringkasAkhir), 'yellow');
         if ((int) ($ringkasAkhir['pending'] ?? 0) >= WaOutbox::ALERT_BACKLOG_LIMIT) {
             WaGateway::peringatan(
                 'antrean_tindak_lanjut_menumpuk',
@@ -138,10 +200,18 @@ class WaOutboxDrain extends BaseCommand
                 $ringkasAkhir
             );
         }
+
+        $hasil['terkirim']       = $terkirim;
+        $hasil['gagal']          = $gagal;
+        $hasil['ditahan']        = $ditahan;
+        $hasil['gagal_permanen'] = $gagalPermanen;
+        $hasil['alasan']         = 'dijalankan';
+
+        return $hasil;
     }
 
     /** Catat kiriman yang berhasil ke ci_broadcast_log + riwayat bot (pola lama). */
-    private function catatTerkirim(array $b): void
+    private static function catatTerkirim(array $b): void
     {
         try {
             $pdo = WaOutbox::pdo();
@@ -160,15 +230,15 @@ class WaOutboxDrain extends BaseCommand
     }
 
     /** Ringkasan tertunggak + usul pengiriman bertahap. */
-    private function cetakLaporan(int $limit): void
+    private static function cetakLaporan(int $limit, callable $tulis): void
     {
         $ringkas = WaOutbox::ringkas();
         $pending = (int) ($ringkas['pending'] ?? 0);
-        CLI::write('Tertunggak (pending): ' . $pending, $pending > 0 ? 'yellow' : 'green');
-        CLI::write('Gagal permanen (dropped): ' . (int) ($ringkas['dropped'] ?? 0), 'yellow');
-        CLI::write('Sudah terkirim dari antrean: ' . (int) ($ringkas['sent'] ?? 0), 'green');
+        $tulis('Tertunggak (pending): ' . $pending, $pending > 0 ? 'yellow' : 'green');
+        $tulis('Gagal permanen (dropped): ' . (int) ($ringkas['dropped'] ?? 0), 'yellow');
+        $tulis('Sudah terkirim dari antrean: ' . (int) ($ringkas['sent'] ?? 0), 'green');
         $jalan = $limit > 0 ? (int) ceil(max(1, $pending) / $limit) : 0;
-        CLI::write('Usul: kirim bertahap ' . $limit . ' pesan per jalan (butuh ~' . $jalan . ' jalan).', 'yellow');
+        $tulis('Usul: kirim bertahap ' . $limit . ' pesan per jalan (butuh ~' . $jalan . ' jalan).', 'yellow');
 
         $pdo = WaOutbox::pdo();
         if ($pdo === null) {
@@ -179,7 +249,7 @@ class WaOutboxDrain extends BaseCommand
                 'SELECT asal, COUNT(*) n FROM ' . WaOutbox::TABLE . " WHERE status = 'pending' GROUP BY asal ORDER BY n DESC"
             );
             foreach ($stmt->fetchAll(\PDO::FETCH_ASSOC) as $r) {
-                CLI::write('  - ' . $r['asal'] . ': ' . $r['n'] . ' pesan tertunggak', 'yellow');
+                $tulis('  - ' . $r['asal'] . ': ' . $r['n'] . ' pesan tertunggak', 'yellow');
             }
         } catch (\Throwable $e) {
         }
@@ -192,6 +262,7 @@ class WaOutboxDrain extends BaseCommand
                 return substr($p, strlen($nama) + 3);
             }
         }
+
         return $bawaan;
     }
 }
