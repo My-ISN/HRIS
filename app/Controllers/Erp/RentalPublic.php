@@ -1076,6 +1076,19 @@ class RentalPublic extends BaseController
             $distance = round($haversine * 1.35, 1);
         }
 
+        // Aturan Owner (15 Okt 2026): jarak dibulatkan KE BAWAH ke bilangan bulat km
+        // SEBELUM dicocokkan ke tier ongkir — "20,9 masih ke hitung 20 km". Jadi 20,6 km
+        // masuk tier '1 - 20 km'; 21,0-21,9 -> tier 21-28; 35,9 masih tier 29-35;
+        // mulai 36 km barulah benar-benar di luar jangkauan. Angka yang DITAMPILKAN ke
+        // pelanggan tetap 1 desimal (distance_km) supaya jujur, HANYA pemilihan tier
+        // yang memakai hasil pembulatan ke bawah ini. Nominal tarif tidak diubah.
+        // Sebab (bukti produksi 15 Okt 2026): pelanggan Depok 20,6 km tidak cocok tier
+        // mana pun (20,6 > 20 dan < 21) -> jatuh ke fallback end($shippingCosts):
+        // tier '29 - 35 km' + is_out_of_range=true + tarif cadangan 45.000/90.000,
+        // padahal tier 1-20 km = 25.000/50.000.
+        // Satu sumber kebenaran bersama bot WA: App\Libraries\OngkirTier.
+        // (Pemilihan tier dilakukan SESUDAH daftar tier dibaca di bawah.)
+
         $shippingCosts = [];
         try {
             $db = \Config\Database::connect();
@@ -1099,21 +1112,11 @@ class RentalPublic extends BaseController
 
         $matchedTier = null;
         if (!empty($shippingCosts)) {
-            $first = $shippingCosts[0];
-            if ($distance <= (float)($first['max_km'] ?? 0)) {
-                $matchedTier = $first;
-            } else {
-                foreach ($shippingCosts as $sc) {
-                    $min = (float)($sc['min_km'] ?? 0);
-                    $max = (float)($sc['max_km'] ?? 0);
-                    if ($distance >= $min && ($max == 0 || $distance <= $max)) {
-                        $matchedTier = $sc;
-                        break;
-                    }
-                }
-            }
-            if (!$matchedTier) {
-                $matchedTier = end($shippingCosts);
+            // Pencocokan tier memakai jarak yang dibulatkan KE BAWAH (aturan Owner);
+            // lihat App\Libraries\OngkirTier::cocok().
+            $hasilTier = \App\Libraries\OngkirTier::cocok($shippingCosts, $distance);
+            $matchedTier = $hasilTier['tier'];
+            if ($hasilTier['out_of_range'] && $matchedTier !== null) {
                 $matchedTier['is_out_of_range'] = true;
             }
         }
