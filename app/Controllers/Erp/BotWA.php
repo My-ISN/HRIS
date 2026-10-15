@@ -436,32 +436,64 @@ $isLocation = ($type === 'location') ||
                     stripos($text, 'google.com/maps') !== false || 
                     stripos($text, 'maps.app.goo.gl') !== false || 
                     stripos($text, 'goo.gl/maps') !== false);
+// Penanda dipakai jalur bawah (balasan lokasi & lampiran alamat) — TIDAK boleh
+// menyentuh isi teks pelanggan sendiri (lihat catatan di dalam blok).
+$GLOBALS['_bot_wa_lokasi_aktif'] = false;
+$GLOBALS['_lokasi_gagal_baca']   = false;
 if ($isLocation) {
+    $GLOBALS['_bot_wa_lokasi_aktif'] = true;
     // Simpan teks ASLI dari pelanggan: teks hasil locationToText() adalah kalimat
     // buatan bot sendiri ("...sambungkan ke admin...") dan TIDAK boleh dipakai
     // sebagai masukan detektor emosi — dulu itu memicu HUMAN_HANDOFF palsu,
     // setelah itu bot diam selamanya untuk nomor tersebut.
     $teksAsli = (string) $text;
     $locData = parseLocation($data);
+
+    // Tautan peta yang dikirim sebagai TEKS (maps.app.goo.gl / goo.gl/maps /
+    // google.com/maps) tidak membawa lat/lng di payload. Perbaikan 15 Okt 2026:
+    // dulu teksnya langsung diganti penanda [LOKASI_TIDAK_TERBACA] sehingga
+    // tautannya HILANG sebelum dibaca AI dan handler lokasi memakai jarak 0 km
+    // (bukti log 15 Okt 12:13:57: pelanggan 628136548995 mengirim
+    // https://maps.app.goo.gl/21Jmt2EGbMG5N3DJ9?g_st=aw lalu dibalas 0 km).
+    // Sekarang tautannya diikuti (redirect) untuk mengambil koordinat/nama tempat.
+    if (!$locData && trim($teksAsli) !== '') {
+        $locData = koordinatDariTautanPeta($teksAsli);
+    }
+
     if ($locData) {
         $text = locationToText($locData);
-        logIt("LOCATION parsed: lat={$locData['lat']} lng={$locData['lng']}");
+        logIt("LOCATION parsed: lat={$locData['lat']} lng={$locData['lng']} sumber=" . ($locData['sumber'] ?? 'tidak diketahui'));
         // Simpan data koordinat mentah ke pending agar bisa dipakai di handler lokasi
         $GLOBALS['_locRaw'] = $locData;
     } else {
         // JANGAN keluar diam-diam. Dulu di sini bot langsung exit tanpa balasan,
         // jadi pelanggan yang share lokasi tidak dapat jawaban apa pun kalau
-        // bentuk payload-nya tidak terbaca. Sekarang dicatat (untuk perbaikan)
-        // dan alur normal tetap jalan supaya AI meminta alamat lengkap.
+        // bentuk payload-nya tidak terbaca.
         $keys = implode(', ', array_keys($data));
         logIt("LOCATION: gagal parse koordinat. Keys tersedia: [$keys]");
         logIt("LOCATION: isi payload = " . substr(json_encode($data), 0, 500));
-        $text = '[LOKASI_TIDAK_TERBACA]';
+        // Teks asli pelanggan DIPERTAHANKAN apa adanya (tautan peta/alamat yang ia
+        // tulis tetap ikut ke AI dan ke penanganan di bawah). Penanda hanya di
+        // $GLOBALS supaya tidak mengganti isi pesan pelanggan.
+        $GLOBALS['_lokasi_gagal_baca'] = true;
+        $text = trim($teksAsli);
     }
 }
 
 // -- Deteksi alamat TEKS (bukan share-location) -- akan di-geocode di bawah --
-$isAddressText = (!$isLocation) && looksLikeFullAddress($text);
+// Badan pesan dibersihkan DULU: emoji, garis kotak, dan baris template pesanan
+// (No. Pesanan/INV, Laptop, Durasi, Ongkir, Rp …) tidak pernah memuat alamat.
+// Bukti 15 Okt 2026 13:44:47 nomor 628136548995: seluruh teks konfirmasi pesanan
+// dianggap "alamat" -> geocoding jalan 5 detik lalu gagal ("tidak ditemukan
+// setelah 1 kandidat"), padahal alamat kirimnya ADA di data pesanan ci_rentals.
+$teksAlamatBersih    = bersihkanTeksAlamat($text);
+$isKonfirmasiPesanan = (!$isLocation) && pesanKonfirmasiPesanan($text);
+$GLOBALS['_teks_alamat_bersih'] = $teksAlamatBersih;
+$GLOBALS['_konfirmasi_pesanan'] = $isKonfirmasiPesanan;
+$isAddressText = (!$isLocation) && $teksAlamatBersih !== '' && looksLikeFullAddress($teksAlamatBersih);
+if ($isKonfirmasiPesanan) {
+    logIt("PESANAN/KONFIRMASI terdeteksi (bukan alamat): alamat akan diambil dari data pesanan, bukan dari badan pesan");
+}
 
 // Perluas tipe yang diterima: text, image, document, audio, voice, ptt, product, order, interactive
 $allowedTypes = ['text', 'image', 'document', 'audio', 'voice', 'ptt', 'product', 'order', 'interactive'];
@@ -577,6 +609,14 @@ if ((!$isLocation && !in_array($type, $allowedTypes)) || (empty($text) && !$isIm
     } else {
         $keys = implode(', ', array_keys($data));
         logIt("SKIP: Tipe '$type' tidak didukung atau teks kosong. Keys tersedia: [$keys]. Text: " . substr($text, 0, 50));
+        // Pesan TANPA isi dari pelanggan dulu diabaikan tanpa balasan sama sekali.
+        // Bentuk inilah yang muncul saat share-location tidak terpetakan sempurna
+        // (bukti 15 Okt 13:31:12 & 13:31:36 nomor 628136548995: isi kosong,
+        // messageType text) — pelanggan lalu menulis "Ini kak sudah di share lok tadi".
+        // Sekarang pelanggan dibalas sekali (maks 1x / 10 menit, lihat fungsinya).
+        if (!$isFromMe && $type === 'text' && trim((string) $text) === '') {
+            kirimPermintaanLokasiKosong($pdo, $phone);
+        }
     }
     http_response_code(200); exit('OK');
 }
@@ -1693,8 +1733,38 @@ if ($pendingAddrConfirm !== null && !$isLocation) {
 }
 
 // -- Handle alamat TEKS baru -- geocode, lalu minta konfirmasi --
-if ($isAddressText) {
-    $geo = geocodeAddress($text);
+// Dua jalur:
+//   a) pelanggan menulis alamat  -> geocode TEKS YANG SUDAH DIBERSIHKAN (bukan badan pesan mentah)
+//   b) pelanggan menempel teks konfirmasi pesanan / pesan berkode INV -> itu KONFIRMASI,
+//      bukan alamat. Alamatnya diambil dari DATA PESANAN (ci_rentals) lalu di-geocode.
+if ($isAddressText || $isKonfirmasiPesanan) {
+    $teksGeo     = $isAddressText ? (string) ($GLOBALS['_teks_alamat_bersih'] ?? $text) : '';
+    $sumberAlamat = $isAddressText ? 'teks pelanggan (setelah dibersihkan)' : '';
+
+    $geo = $teksGeo !== '' ? geocodeAddress($teksGeo) : null;
+    if ($teksGeo !== '') {
+        logIt("ADDR TEXT geocode sumber=teks pelanggan: '$teksGeo' -> " . ($geo ? "lat={$geo['lat']} lng={$geo['lng']}" : 'GAGAL'));
+    }
+
+    // Alamat dari data pesanan dipakai bila teks pelanggan bukan alamat (tempelan
+    // konfirmasi pesanan) atau geocoding teks gagal. Data pesanan adalah sumber
+    // yang benar: kolom domisili ci_rentals (form pendaftaran) — bukan badan chat.
+    if (!$geo) {
+        $invPesan = '';
+        if (preg_match('/(INV[A-Z0-9]{6,})/i', (string) $text, $mInv)) {
+            $invPesan = strtoupper($mInv[1]);
+        }
+        $pesanan = alamatDariPesanan($pdo, $invPesan, $phone);
+        if (($pesanan['teks'] ?? '') !== '') {
+            $geo = geocodeAddress($pesanan['teks']);
+            $sumberAlamat = 'data pesanan ' . ($pesanan['sumber'] ?? '');
+            logIt("ADDR PESANAN: alamat dari " . ($pesanan['sumber'] ?? '-') . " = '" . $pesanan['teks'] . "' -> "
+                  . ($geo ? "lat={$geo['lat']} lng={$geo['lng']}" : 'GAGAL di-geocode'));
+        } else {
+            logIt("ADDR PESANAN: tidak ada alamat tersimpan untuk phone=$phone inv='$invPesan'");
+        }
+    }
+
     if ($geo) {
         $jarak = jarakJalanKeToko($geo['lat'], $geo['lng']);
         $jarakTeks = number_format($jarak, 1, '.', '') . ' km';
@@ -1705,10 +1775,11 @@ if ($isAddressText) {
             'maps'    => $mapsUrl,
             'ts'      => time(),
             'akurasi' => $geo['akurasi'] ?? 'alamat',
+            'sumber'  => $sumberAlamat,
         ], 'address_confirm');
 
         $replyMsg = "Kami deteksi lokasi kakak di sekitar:\n\xf0\x9f\x93\x8d *{$geo['display_name']}*\n\nJaraknya kira-kira *{$jarakTeks}* dari toko kami. Ini sudah sesuai kak? (Ya / Tidak)\n\n_Kalau mau lebih akurat, kakak juga bisa share lokasi langsung lewat WhatsApp ya \xf0\x9f\x99\x8f_";
-        logIt("ADDR TEXT geocoded: '$text' -> lat={$geo['lat']} lng={$geo['lng']} jarak=$jarak km");
+        logIt("ADDR CONFIRM dikirim: sumber=$sumberAlamat jarak=$jarak km (" . metodeJarakTeks() . ")");
 
         // Hasil dari kandidat tingkat wilayah (mis. hanya "tangerang, banten")
         // bisa meleset, jadi diberi tahu supaya pelanggan tidak salah sangka.
@@ -1721,7 +1792,7 @@ if ($isAddressText) {
         saveHistory($pdo, $phone, 'assistant', $replyMsg);
         http_response_code(200); exit('OK');
     } else {
-        logIt("ADDR TEXT: geocoding gagal untuk '$text', lanjut ke AI normal");
+        logIt("ADDR TEXT/PESANAN: geocoding gagal (teks pelanggan maupun data pesanan), lanjut ke AI normal");
     }
 }
 
@@ -1789,10 +1860,26 @@ if ($pendingLoc !== null && isset($pendingLoc['jarak']) && !$isLocation) {
 // pertanyaan "rencananya sewa untuk: 1. Pribadi 2. Perusahaan/Kantor".
 if ($isLocation) {
     $locRaw  = $GLOBALS['_locRaw'] ?? null;
+
+    // Koordinat tidak terbaca -> JANGAN menghitung jarak. Dulu baris ini memakai
+    // `: 0` sehingga pelanggan diberi tahu "0 km" untuk lokasi yang jauh
+    // (bukti 15 Okt 12:13:57 nomor 628136548995: tautan peta maps.app.goo.gl
+    // diganti penanda lalu dijawab 0 km, padahal lokasinya ~19,6 km).
+    if (!$locRaw) {
+        $replyMsg = "Mohon maaf kak, titik lokasinya belum bisa kami baca 🙏\n\n"
+                  . "Boleh dikirim ulang lewat *share location* (📍 lampiran → Lokasi) atau tuliskan alamat lengkapnya "
+                  . "(nama jalan, nomor, RT/RW, kelurahan, kecamatan) ya kak.\n\n"
+                  . "Kalau tadi kakak mengirim *tautan peta*, tautan itu sering tidak memuat titik koordinat sehingga belum bisa kami pakai.";
+        logIt("LOC: koordinat tidak terbaca -> minta share location/alamat (jarak TIDAK dipatok 0 km)");
+        sendWA($phone, $replyMsg, $token, $url);
+        saveHistory($pdo, $phone, 'assistant', $replyMsg);
+        http_response_code(200); exit('OK');
+    }
+
     // Jarak TEMPUH (rute berkendara OSRM), bukan garis lurus — lihat jarakJalanKeToko().
-    $jarak   = $locRaw ? jarakJalanKeToko($locRaw['lat'], $locRaw['lng']) : 0;
+    $jarak   = jarakJalanKeToko($locRaw['lat'], $locRaw['lng']);
     $jarakTeks = number_format($jarak, 1, '.', '') . ' km';
-    $mapsUrl = $locRaw ? "https://www.google.com/maps?q={$locRaw['lat']},{$locRaw['lng']}" : '';
+    $mapsUrl = "https://www.google.com/maps?q={$locRaw['lat']},{$locRaw['lng']}";
 
     $sewaTypeTersimpan = expGetPending($pdo, $phone, 'sewa_type');
     $sewaTypeTersimpan = is_string($sewaTypeTersimpan) ? strtolower(trim($sewaTypeTersimpan)) : '';
@@ -3835,8 +3922,11 @@ function waLampiranAlamatPeta(string $teksPelanggan, string $balasan): string {
     }
 
     // 1. Pelanggan yang SEDANG mengirim alamat/lokasi sendiri punya alurnya sendiri
-    //    (geocode + ongkir) — jangan ditempeli alamat toko.
-    if (strpos($teksPelanggan, '[LOKASI_TIDAK_TERBACA]') !== false
+    //    (geocode + ongkir) — jangan ditempeli alamat toko. Penanda "lokasi sedang
+    //    diproses" dulu adalah penanda di dalam TEKS pelanggan
+    //    ([LOKASI_TIDAK_TERBACA]); sekarang statusnya dibawa lewat
+    //    $GLOBALS['_bot_wa_lokasi_aktif'] supaya isi pesan pelanggan tidak diubah.
+    if (!empty($GLOBALS['_bot_wa_lokasi_aktif'])
         || preg_match('/(?:google\.com\/maps|maps\.app\.goo\.gl|goo\.gl\/maps|maps\.google\.com)/i', $teksPelanggan)
         || preg_match('/\blokasi\b[^\n]{0,15}\b(?:saya|aku|gue|gw|kami|rumah|kos)\b/iu', $teksPelanggan)) {
         return $balasan;
