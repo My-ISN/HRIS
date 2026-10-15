@@ -2644,9 +2644,9 @@ if ($isGroupDilayani) {
 }
 
 if ($autoAskReview) {
-    $system .= "\n\nATURAN AKTIF SURUH REVIEW / MINTA ULASAN (SANGAT PENTING):";
-    $system .= "\n- Bot WAJIB aktif mengajak dan menyuruh pelanggan untuk memberikan review / ulasan bintang 5!";
-    $system .= "\n- Kapan bot harus menyuruh review? Ketika pelanggan:";
+    $system .= "\n\nATURAN AKTIF AJAK ULASAN PELANGGAN (SANGAT PENTING):";
+    $system .= "\n- Bot BOLEH mengajak pelanggan memberi ulasan, tapi TIDAK BOLEH memaksa: JANGAN menyebut jumlah bintang berapa pun, JANGAN menjanjikan hadiah/diskon, dan JANGAN mendesak.";
+    $system .= "\n- Kapan bot boleh mengajak ulasan? Ketika pelanggan:";
     $system .= "\n  1. DILARANG meminta review hanya karena ucapan terima kasih ('makasih', 'mksh', 'terima kasih', 'thanks'). Ucapan terima kasih BUKAN tanda sewa selesai.
   - SYARAT WAJIB sebelum minta review: pelanggan SUDAH menyewa dan sewa itu sedang berjalan atau sudah selesai (unit sudah diterima/dikembalikan, pembayaran tuntas). Kalau kamu tidak yakin pelanggan sudah menyewa, JANGAN minta review sama sekali — cukup balas dengan ramah.
   - Kalau pelanggan menegur karena dimintai review padahal belum pernah sewa (mis. 'kan saya belum sewa', 'masa suruh review', 'gimana sih'), minta maaf singkat lalu JANGAN mengulang permintaan review pada percakapan itu.";
@@ -2654,8 +2654,8 @@ if ($autoAskReview) {
     $system .= "\n  3. Menyampaikan rasa puas atau konfirmasi bahwa urusan sewa telah tuntas";
     $system .= "\n- Cara menjawab:";
     $system .= "\n  a. Balas ucapan pelanggan dengan ramah & santai ('Sama-sama kak! Senang bisa bantu 🙏' / 'Siap, sama-sama kak! 🙏')";
-    $system .= "\n  b. LANGSUNG ajak dan minta tolong pelanggan untuk memberikan review bintang 5 dengan menyertakan link: {$reviewUrl}";
-    $system .= "\n  c. Contoh format balasan bot: 'Sama-sama kak! Senang bisa bantu 🙏 Boleh minta tolong luangkan waktu sebentar untuk kasih ulasan bintang 5 di link ini kak? {$reviewUrl} Sangat berarti buat kami, makasih banyak ya kak! 😊'";
+    $system .= "\n  b. LANGSUNG ajak pelanggan meluangkan waktu sebentar untuk memberikan ulasan (TANPA menyebut bintang tertentu) dengan menyertakan link: {$reviewUrl}";
+    $system .= "\n  c. Contoh format balasan bot (patuhi gaya & isinya, link wajib ikut): 'Siap kak, terima kasih sudah mempercayakan kebutuhan laptopnya kepada kami 🙏😊\nKalau berkenan, kami akan sangat senang jika kakak bisa meluangkan waktu sebentar untuk memberikan ulasan mengenai pengalaman kakak menggunakan layanan kami melalui link berikut:\n{$reviewUrl}\nMasukan dari kakak sangat berarti bagi kami untuk terus meningkatkan kualitas layanan. Terima kasih banyak ya kak! 🙏😊'";
     $system .= "\n- Catatan: Jangan mengulang ajakan review jika pada 1 pesan sebelum ini kamu sudah memberikan link review yang sama.";
 }
 

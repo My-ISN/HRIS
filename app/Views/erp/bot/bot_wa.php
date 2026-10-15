@@ -183,7 +183,7 @@ $reviewUrl     = !empty($cfg['review_url']) ? $cfg['review_url'] : 'https://shar
       <div class="card-body">
         <div class="alert alert-info py-2 mb-3">
           <i class="feather icon-info mr-1"></i>
-          <strong>Suruh Review Otomatis:</strong> Ketika aktif, bot secara proaktif meminta ulasan bintang 5 kepada pelanggan saat transaksi/sewa selesai, laptop diterima/dikembalikan, atau pelanggan menyampaikan ucapan terima kasih.
+          <strong>Suruh Review Otomatis:</strong> Ketika aktif, bot secara sopan mengajak pelanggan memberi ulasan (tanpa meminta bintang tertentu, tanpa hadiah) saat transaksi/sewa selesai, laptop diterima/dikembalikan, atau pelanggan menyampaikan ucapan terima kasih.
         </div>
         <div class="form-group mb-3">
           <label class="font-weight-bold">Link Ulasan / Review (Google Review)</label>
