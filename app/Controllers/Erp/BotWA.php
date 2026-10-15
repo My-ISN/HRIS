@@ -3885,86 +3885,263 @@ function waLampiranAlamatPeta(string $teksPelanggan, string $balasan): string {
 }
 
 function parseLocation($data) {
-    // 0. Toleransi bentuk payload: sebagian webhook mengirim koordinat di root,
-    //    bukan di dalam objek "location".
-    $latRoot = $data['latitude']  ?? $data['lat']  ?? null;
-    $lngRoot = $data['longitude'] ?? $data['lng']  ?? null;
-    if ($latRoot === null && isset($data['location']) && is_array($data['location'])) {
-        $latRoot = $data['location']['latitude'] ?? $data['location']['lat'] ?? null;
-        $lngRoot = $data['location']['longitude'] ?? $data['location']['lng'] ?? null;
-    }
-    if ($latRoot !== null && $lngRoot !== null && is_numeric($latRoot) && is_numeric($lngRoot)) {
-        return array(
-            'lat'  => (float) $latRoot,
-            'lng'  => (float) $lngRoot,
-            'name' => (string) ($data['name'] ?? $data['address'] ?? ''),
-        );
+    // Normalisasi pasangan koordinat. WAHA (CORE/NOWEB) mengirim angka sebagai
+    // STRING ("-6.1918039") dan bisa null/kosong saat payload terpotong.
+    // Koordinat kosong TIDAK BOLEH lolos menjadi (0,0): dulu itu berujung jarak
+    // "0 km" ke pelanggan (bukti 15 Okt 2026 12:13:57 nomor 628136548995).
+    $pasangan = function ($lat, $lng, $nama = '', $sumber = '') {
+        if ($lat === null || $lng === null || $lat === '' || $lng === '') return null;
+        if (!is_numeric($lat) || !is_numeric($lng)) return null;
+        $la = (float) $lat; $ln = (float) $lng;
+        if ($la == 0.0 && $ln == 0.0) return null;              // 0,0 = koordinat kosong
+        if (abs($la) > 90.0 || abs($ln) > 180.0) return null;   // di luar rentang bumi
+        return array('lat' => $la, 'lng' => $ln, 'name' => (string) $nama, 'sumber' => $sumber);
+    };
+
+    // 0. Koordinat di ROOT payload (WAHA: latitude/longitude, angka berbentuk teks).
+    $k = $pasangan(
+        $data['latitude'] ?? $data['lat'] ?? $data['loc_lat'] ?? null,
+        $data['longitude'] ?? $data['lng'] ?? $data['lon'] ?? $data['loc_lng'] ?? null,
+        $data['name'] ?? $data['address'] ?? $data['description'] ?? '',
+        'root_payload'
+    );
+    if ($k) return $k;
+
+    // 1. Objek "location" — bentuk resmi webhook WAHA:
+    //    {lat, lng, name, address, description, url} (lihat WAHA extractWALocation).
+    if (!empty($data['location'])) {
+        $loc = $data['location'];
+        if (is_array($loc)) {
+            $k = $pasangan(
+                $loc['latitude'] ?? $loc['lat'] ?? $loc['degreesLatitude'] ?? null,
+                $loc['longitude'] ?? $loc['lng'] ?? $loc['lon'] ?? $loc['degreesLongitude'] ?? null,
+                $loc['name'] ?? $loc['address'] ?? $loc['description'] ?? '',
+                'location'
+            );
+            if ($k) return $k;
+        } elseif (is_string($loc) && trim($loc) !== '') {
+            $k = koordinatDariTeksMentah($loc);          // "##lat#lng" / "lat,lng" / tautan peta
+            if ($k) { $k['sumber'] = 'location_teks'; return $k; }
+        }
     }
 
-    // 1. If it's a native location message type from Wablas
-    if (!empty($data['location']) && is_array($data['location'])) {
-        $loc  = $data['location'];
-        $lat  = $loc['latitude']  ?? $loc['lat']     ?? null;
-        $lng  = $loc['longitude'] ?? $loc['lng']     ?? null;
-        $name = $loc['name']      ?? $loc['address'] ?? '';
-        if ($lat && $lng) return array('lat' => (float)$lat, 'lng' => (float)$lng, 'name' => $name);
-    }
-    
-    // 2. If it is sent in a text message / link
-    $msg = $data['message'] ?? '';
-    if (empty($msg) && isset($data['caption'])) {
-        $msg = $data['caption'];
-    }
-    
-    // Check if it's a shortened google maps URL, resolve it first
-    if (preg_match('/(maps\\.app\\.goo\\.gl|goo\\.gl\\/maps)\\/[a-zA-Z0-9_-]+/i', $msg, $matches)) {
-        $resolved = resolveShortenedUrl($matches[0]);
-        if ($resolved) {
-            $msg = $resolved;
-        }
-    }
-    
-    // Pattern A: q=lat,lng
-    if (preg_match('/[?&]q=(-?\\d+\\.\\d+),(-?\\d+\\.\\d+)/i', $msg, $m)) {
-        return array('lat' => (float)$m[1], 'lng' => (float)$m[2], 'name' => '');
-    }
-    
-    // Pattern B: ll=lat,lng
-    if (preg_match('/[?&]ll=(-?\\d+\\.\\d+),(-?\\d+\\.\\d+)/i', $msg, $m)) {
-        return array('lat' => (float)$m[1], 'lng' => (float)$m[2], 'name' => '');
-    }
-    
-    // Pattern C: /@lat,lng
-    if (preg_match('/\\/@(-?\\d+\\.\\d+),(-?\\d+\\.\\d+)/i', $msg, $m)) {
-        return array('lat' => (float)$m[1], 'lng' => (float)$m[2], 'name' => '');
-    }
-    
-    // Pattern D: !3d(lat)!4d(lng)
-    if (preg_match('/!3d(-?\\d+\\.\\d+)!4d(-?\\d+\\.\\d+)/i', $msg, $m)) {
-        return array('lat' => (float)$m[1], 'lng' => (float)$m[2], 'name' => '');
-    }
-    
-    // Pattern E: Hash format
-    if (strpos($msg, '#') !== false) {
-        $parts  = explode('#', $msg);
-        $lat    = null; $lng = null;
-        $name   = $parts[0] ?? '';
-        $alamat = $parts[1] ?? '';
-        foreach ($parts as $p) {
-            $p = trim($p);
-            if (preg_match('/^-?\\d+\\.\\d{4,}$/', $p)) {
-                if ($lat === null) $lat = (float)$p;
-                elseif ($lng === null) $lng = (float)$p;
+    // 1b. Bentuk MENTAH Baileys, kalau jembatan pernah meneruskan _data apa adanya
+    //     (WAHA mengambil koordinat dari locationMessage/liveLocationMessage).
+    $raw = is_array($data['_data'] ?? null) ? $data['_data'] : array();
+    if ($raw) {
+        $pesan = is_array($raw['message'] ?? null) ? $raw['message'] : array();
+        foreach (array('locationMessage', 'liveLocationMessage') as $kt) {
+            if (!empty($pesan[$kt]) && is_array($pesan[$kt])) {
+                $lm = $pesan[$kt];
+                $k  = $pasangan(
+                    $lm['degreesLatitude'] ?? null,
+                    $lm['degreesLongitude'] ?? null,
+                    $lm['name'] ?? $lm['address'] ?? $lm['comment'] ?? '',
+                    '_data.' . $kt
+                );
+                if ($k) return $k;
             }
         }
-        if ($lat && $lng) return array('lat' => $lat, 'lng' => $lng, 'name' => $name, 'alamat' => $alamat);
+        if (!empty($raw['location']) && is_array($raw['location'])) {
+            $k = $pasangan($raw['location']['latitude'] ?? null, $raw['location']['longitude'] ?? null, '', '_data.location');
+            if ($k) return $k;
+        }
     }
-    
-    // Pattern F: Fallback loose matching
-    if (preg_match('/(-?\\d+\\.\\d+)[,|](-?\\d+\\.\\d+)/', $msg, $m)) {
-        return array('lat' => (float)$m[1], 'lng' => (float)$m[2], 'name' => '');
+
+    // 2. Koordinat dikirim di dalam TEKS pesan: bentuk jembatan kita "##lat#lng",
+    //    tautan peta google.com/maps?q=…, geo:lat,lng, atau tautan pendek
+    //    maps.app.goo.gl (diikuti redirect-nya). Isi pesan TIDAK diubah di sini.
+    $msg = '';
+    foreach (array('message', 'caption', 'body') as $kolom) {
+        if (isset($data[$kolom]) && is_string($data[$kolom]) && trim($data[$kolom]) !== '') {
+            $msg = $data[$kolom];
+            break;
+        }
     }
-    
+    if ($msg !== '') {
+        $k = koordinatDariTeksMentah($msg);
+        if ($k) { $k['sumber'] = $k['sumber'] ?? 'teks_pesan'; return $k; }
+        if (tautanPetaPertama($msg) !== '') {
+            $k = koordinatDariTautanPeta($msg);
+            if ($k) return $k;
+        }
+    }
+
+    return null;
+}
+
+/**
+ * Periksa + rapikan pasangan koordinat (tolak kosong, 0,0, dan di luar rentang).
+ * Urutan terbalik (lng,lat) ditukar sendiri karena sebagian tautan memakai
+ * urutan itu.
+ */
+function normKoordinat($lat, $lng, $sumber = '') {
+    if (!is_numeric($lat) || !is_numeric($lng)) return null;
+    $la = (float) $lat; $ln = (float) $lng;
+    if ($la == 0.0 && $ln == 0.0) return null;
+    if (abs($la) <= 90.0 && abs($ln) <= 180.0) return array('lat' => $la, 'lng' => $ln, 'name' => '', 'sumber' => $sumber);
+    if (abs($ln) <= 90.0 && abs($la) <= 180.0) return array('lat' => $ln, 'lng' => $la, 'name' => '', 'sumber' => $sumber);
+    return null;
+}
+
+/**
+ * Koordinat dari TEKS pendek: "##lat#lng" (bentuk jembatan WA kita), "lat,lng",
+ * "geo:lat,lng", "titik saya -6.2411859, 106.893498", atau pola tautan Google Maps.
+ *
+ * Catatan penting (perbaikan 15 Okt 2026): pola hash lama mewajibkan 4 angka
+ * desimal ("-?\d+\.\d{4,}") sehingga share-location berpresisi pendek gagal
+ * dibaca; sekarang presisi berapa pun diterima.
+ */
+function koordinatDariTeksMentah($teks) {
+    $teks = trim((string) $teks);
+    if ($teks === '') return null;
+
+    $angka = '(-?\d{1,3}\.\d+)';
+
+    // ##lat#lng  (body lokasi yang dibangun jembatan WA dari payload WAHA)
+    if (preg_match('/^#*\s*' . $angka . '\s*#\s*' . $angka . '\s*$/u', $teks, $m)) {
+        return normKoordinat($m[1], $m[2], 'bridge_hash');
+    }
+    // geo:lat,lng  atau  "lat, lng"
+    if (preg_match('/^(?:geo:)?\s*' . $angka . '\s*[,;]\s*' . $angka . '\s*$/iu', $teks, $m)) {
+        return normKoordinat($m[1], $m[2], 'latlng');
+    }
+    // Di dalam kalimat: butuh minimal 4 angka desimal supaya nomor rumah / jumlah
+    // barang tidak salah dibaca sebagai koordinat.
+    if (preg_match('/(-?\d{1,3}\.\d{4,})\s*[,;]\s*(-?\d{1,3}\.\d{4,})/', $teks, $m)) {
+        return normKoordinat($m[1], $m[2], 'latlng_teks');
+    }
+    // Pola tautan Google Maps (q=, ll=, /@, !3d!4d, center=, daddr=).
+    $nama = '';
+    $k = koordinatDariTeksMaps($teks, $nama);
+    if ($k) { $k['sumber'] = 'pola_tautan'; return $k; }
+
+    return null;
+}
+
+/**
+ * Cari pasangan koordinat di dalam URL atau isi halaman Google Maps.
+ * $namaTempat diisi (by reference) bila yang ditemukan hanya nama tempat —
+ * nama itu dipakai untuk geocoding sebagai cadangan.
+ */
+function koordinatDariTeksMaps($teks, &$namaTempat = '') {
+    $teks = (string) $teks;
+    if ($teks === '') return null;
+
+    $pola = array(
+        '~[?&](?:q|query|ll|center|daddr|sll|destination)=(-?\d{1,3}\.\d+)(?:%2C|,|%2c)(-?\d{1,3}\.\d+)~i',
+        '~@(-?\d{1,3}\.\d+),(-?\d{1,3}\.\d+)~',
+        '~!3d(-?\d{1,3}\.\d+)!4d(-?\d{1,3}\.\d+)~i',
+        '~"latitude"\s*:\s*(-?\d{1,3}\.\d+)[^}]{0,120}?"longitude"\s*:\s*(-?\d{1,3}\.\d+)~i',
+        '~\[(-?\d{1,3}\.\d{4,}),(-?\d{1,3}\.\d{4,})\]~',
+    );
+    foreach ($pola as $p) {
+        if (preg_match($p, $teks, $m)) {
+            $k = normKoordinat($m[1], $m[2], 'pola_tautan');
+            if ($k) { $namaTempat = ''; return $k; }
+        }
+    }
+
+    // Tidak ada koordinat → ambil NAMA TEMPAT dari tautan supaya masih bisa
+    // di-geocode ("/maps/place/<nama>/" atau "?q=<nama>").
+    if (preg_match('~/maps/place/([^/@?]+)~i', $teks, $m)) {
+        $namaTempat = trim(urldecode(str_replace('+', ' ', $m[1])));
+    } elseif (preg_match('~[?&](?:q|query)=([^&]+)~i', $teks, $m)) {
+        $isi = trim(urldecode(str_replace('+', ' ', $m[1])));
+        if ($isi !== '' && !preg_match('~^-?\d+(?:\.\d+)?\s*,\s*-?\d+(?:\.\d+)?$~', $isi)) {
+            $namaTempat = $isi;
+        }
+    }
+    return null;
+}
+
+/** Ambil URL peta pertama dari sebuah teks (diperbaiki: skema https:// disertakan). */
+function tautanPetaPertama($teks) {
+    $teks = (string) $teks;
+    if (!preg_match('~(?:https?://)?(?:www\.)?(?:maps\.app\.goo\.gl|goo\.gl/maps|maps\.google\.[a-z.]+|google\.[a-z.]+/maps)[^\s<>"\']*~i', $teks, $m)) {
+        return '';
+    }
+    $url = rtrim($m[0], '.,;:)');
+    if (!preg_match('~^https?://~i', $url)) {
+        // Tanpa skema, filter_var(FILTER_VALIDATE_URL) GAGAL sehingga tautan tidak
+        // pernah diikuti — inilah sebab tautan peta pelanggan tidak terbaca.
+        $url = 'https://' . $url;
+    }
+    return $url;
+}
+
+/**
+ * Koordinat dari tautan peta yang dikirim sebagai TEKS.
+ *
+ * Alur: ikuti redirect tautan (maps.app.goo.gl) → cari koordinat di URL akhir,
+ * lalu di isi halaman (Google menaruh koordinat di HTML-nya). Bila hanya nama
+ * tempat yang didapat, nama itu di-geocode. Mengembalikan null bila tidak ada
+ * yang bisa dipakai — pemanggil tidak boleh menganggapnya (0,0).
+ */
+function koordinatDariTautanPeta($teks) {
+    $url = tautanPetaPertama($teks);
+    if ($url === '') return null;
+
+    $finalUrl = $url;
+    $body     = '';
+    try {
+        $ch = curl_init($url);
+        curl_setopt_array($ch, [
+            CURLOPT_RETURNTRANSFER  => true,
+            CURLOPT_FOLLOWLOCATION  => true,
+            CURLOPT_MAXREDIRS       => 5,
+            CURLOPT_TIMEOUT         => 6,
+            CURLOPT_CONNECTTIMEOUT  => 3,
+            CURLOPT_USERAGENT       => 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36',
+            CURLOPT_SSL_VERIFYPEER  => false,
+            CURLOPT_SSL_VERIFYHOST  => 0,
+            CURLOPT_ACCEPT_ENCODING => '',
+        ]);
+        $body     = (string) curl_exec($ch);
+        $finalUrl = (string) curl_getinfo($ch, CURLINFO_EFFECTIVE_URL);
+        curl_close($ch);
+    } catch (\Throwable $e) {
+        logIt("TAUTAN PETA: gagal mengikuti redirect: " . $e->getMessage());
+    }
+    if (strlen($body) > 400000) {
+        $body = substr($body, 0, 400000);
+    }
+
+    // Fase 1 — koordinat yang BENAR-BENAR tertulis di tautan (URL akhir / URL pendek).
+    // Paling akurat: Google menuliskannya sebagai @lat,lng, !3d!4d, q=lat,lng.
+    $nama = '';
+    foreach (array($finalUrl, $url) as $sumber) {
+        $k = koordinatDariTeksMaps($sumber, $nama);
+        if ($k) {
+            $k['sumber'] = 'tautan_peta';
+            logIt("TAUTAN PETA: '$url' -> lat={$k['lat']} lng={$k['lng']} (url akhir=" . substr($finalUrl, 0, 140) . ")");
+            return $k;
+        }
+    }
+
+    // Fase 2 — NAMA TEMPAT dari tautan (/maps/place/<nama>/) di-geocode.
+    // Didahulukan atas koordinat di dalam HTML halaman: koordinat itu sering hanya
+    // pusat tampilan peta Google, bukan titik tempat yang dimaksud. Bukti 15 Okt
+    // 2026 (628136548995): koordinat dari HTML = 10,7 km, sedangkan titik
+    // apartemen yang disebut di tautan sebenarnya 19,6 km.
+    if ($nama !== '') {
+        $geo = geocodeAddress($nama);
+        if ($geo) {
+            logIt("TAUTAN PETA: nama tempat '$nama' di-geocode -> lat={$geo['lat']} lng={$geo['lng']} (akurasi=" . ($geo['akurasi'] ?? '') . ")");
+            return array('lat' => (float) $geo['lat'], 'lng' => (float) $geo['lng'], 'name' => $nama, 'sumber' => 'tautan_peta_geocode');
+        }
+    }
+
+    // Fase 3 — cadangan terakhir: koordinat yang ada di dalam isi halaman.
+    $namaBody = '';
+    $k = koordinatDariTeksMaps($body, $namaBody);
+    if ($k) {
+        $k['sumber'] = 'tautan_peta_halaman';
+        logIt("TAUTAN PETA (cadangan dari isi halaman): '$url' -> lat={$k['lat']} lng={$k['lng']}");
+        return $k;
+    }
+
+    logIt("TAUTAN PETA: tidak terbaca ($url) — teks pelanggan dipertahankan, bot minta alamat lengkap");
     return null;
 }
 
@@ -4040,16 +4217,26 @@ function jarakJalanKeToko($lat, $lng) {
     // Tiap pengulangan berarti menunggu OSRM lagi (1-3 detik), jadi hasil yang
     // sudah pernah dihitung dipakai ulang. Hanya hasil OSRM yang BERHASIL yang
     // disimpan; cadangan Haversine tidak, supaya kegagalan sesaat tidak membeku.
-    $kunciJarak = 'osrm_' . md5(number_format($lat, 4, '.', '') . ',' . number_format($lng, 4, '.', ''));
+    $kunciJarak = 'osrm_' . md5(number_format($lat, 4, '.', '') . ',' . number_format($lng, 4, '.', '') . '_v2');
     static $memoJarak = array();
     if (isset($memoJarak[$kunciJarak])) {
-        return $memoJarak[$kunciJarak];
+        // Metode ikut disimpan supaya balasan bisa menyebutkan metodenya
+        // (satu lokasi = satu angka, dan pelanggan tahu itu rute atau perkiraan).
+        $GLOBALS['_jarak_metode'] = $memoJarak[$kunciJarak]['metode'];
+        return $memoJarak[$kunciJarak]['km'];
     }
     $jarakTersimpan = botCacheAmbil($kunciJarak, 604800);
     if ($jarakTersimpan !== null) {
-        logIt("JARAK singgahan ke toko: lat=$lat lng=$lng -> $jarakTersimpan km");
-        $memoJarak[$kunciJarak] = (float) $jarakTersimpan;
-        return $memoJarak[$kunciJarak];
+        // Isi singgahan: array ['km','metode'] (format baru) atau angka (format lama
+        // yang selalu berasal dari OSRM yang berhasil).
+        $km     = is_array($jarakTersimpan) ? (float) ($jarakTersimpan['km'] ?? 0) : (float) $jarakTersimpan;
+        $metode = is_array($jarakTersimpan) ? (string) ($jarakTersimpan['metode'] ?? 'rute') : 'rute';
+        if ($km > 0) {
+            logIt("JARAK singgahan ke toko: lat=$lat lng=$lng -> $km km ($metode)");
+            $memoJarak[$kunciJarak] = array('km' => $km, 'metode' => $metode);
+            $GLOBALS['_jarak_metode'] = $metode;
+            return $km;
+        }
     }
 
     try {
@@ -4072,9 +4259,10 @@ function jarakJalanKeToko($lat, $lng) {
             $json = json_decode($body, true);
             if (isset($json['routes'][0]['distance']) && (float) $json['routes'][0]['distance'] > 0) {
                 $km = round(((float) $json['routes'][0]['distance']) / 1000, 1);
-                botCacheSimpan($kunciJarak, $km, 604800);   // hasil OSRM yang sah
-                $memoJarak[$kunciJarak] = (float) $km;
-                logIt("JARAK OSRM ke toko: lat=$lat lng=$lng -> $km km");
+                botCacheSimpan($kunciJarak, array('km' => $km, 'metode' => 'rute'), 604800);   // hasil OSRM yang sah
+                $memoJarak[$kunciJarak] = array('km' => $km, 'metode' => 'rute');
+                $GLOBALS['_jarak_metode'] = 'rute';
+                logIt("JARAK OSRM ke toko: lat=$lat lng=$lng -> $km km (rute berkendara)");
                 return $km;
             }
         }
@@ -4083,6 +4271,10 @@ function jarakJalanKeToko($lat, $lng) {
         logIt("JARAK OSRM gagal: " . $e->getMessage() . " - pakai Haversine x1.35");
     }
 
+    // Cadangan: garis lurus x1,35 (estimasi jalan darat). Metodenya DICATAT supaya
+    // balasan ke pelanggan menyebut bahwa angkanya perkiraan, bukan jarak tempuh
+    // rute — dua angka berbeda untuk lokasi yang sama tidak boleh muncul lagi.
+    $GLOBALS['_jarak_metode'] = 'estimasi_garis_lurus';
     return round(hitungJarak(TOKO_LAT, TOKO_LNG, $lat, $lng) * 1.35, 1);
 }
 
@@ -4150,6 +4342,15 @@ function geocodeAddress($address) {
         if ($akurasi === 'alamat' && $skor >= 10) break;
     }
 
+    // Kecocokan terlalu lemah ditolak. Dulu hasil apa pun yang "pertama ketemu"
+    // dipakai, sehingga obrolan biasa bisa jatuh ke desa acak (bukti 15 Okt
+    // 13:50:05: "indomart lantai 1" -> "Tema Tana" (NTT), 1965,3 km). Skor 2 =
+    // hanya satu kata yang kebetulan cocok.
+    if ($terbaik && $skorTerbaik < 4) {
+        logIt("GEOCODE ditolak: kecocokan terlalu lemah (skor=$skorTerbaik/batas 4) untuk '$address'");
+        $terbaik = null;
+    }
+
     if ($terbaik) {
         logIt("GEOCODE OK [" . $terbaik['sumber'] . "/" . $terbaik['akurasi'] . "/skor=" . $skorTerbaik . "]"
               . " lat={$terbaik['lat']} lng={$terbaik['lng']} nama=" . mb_substr((string) $terbaik['display_name'], 0, 90));
@@ -4173,6 +4374,11 @@ function geocodeAddress($address) {
         $skor = (int) ($hasil['skor'] ?? 0);
         if ($skor > $skorPhoton) { $terbaikPhoton = $hasil; $skorPhoton = $skor; }
         if (($hasil['akurasi'] ?? '') === 'alamat' && $skor >= 10) break;
+    }
+
+    if ($terbaikPhoton && $skorPhoton < 4) {
+        logIt("GEOCODE ditolak (photon): kecocokan terlalu lemah (skor=$skorPhoton/batas 4) untuk '$address'");
+        $terbaikPhoton = null;
     }
 
     if ($terbaikPhoton) {
@@ -4405,17 +4611,243 @@ function geocodePhoton($q, $alamatAsli = '') {
     return geocodePilihTerbaik($kandidat, $alamatAsli !== '' ? $alamatAsli : $q);
 }
 
+// ══════════════════════════════════════════════════════════════════════════════
+// BERSIHKAN TEKS SEBELUM GEOCODING (perbaikan 15 Okt 2026)
+//
+// Bukti lapangan: 15 Okt 13:44:47 nomor 628136548995 menempel SELURUH teks
+// konfirmasi pesanan ke chat. Pengekstrak alamat memperlakukan seluruh badan
+// pesan sebagai calon alamat -> geocoding jalan ~5 detik lalu gagal
+// ("tidak ditemukan setelah 1 kandidat"), padahal alamat kirimnya sudah ada di
+// data pesanan (ci_rentals.domisili = "Apartemen cibubur village Jl radar auri no 1").
+//
+// Aturan: baris template pesanan (No. Pesanan, Laptop, Durasi, Ongkir, Rp, dll.)
+// TIDAK PERNAH memuat alamat, dan kalimat "konfirmasi pesanan" adalah konfirmasi
+// — bukan alamat.
+// ══════════════════════════════════════════════════════════════════════════════
+
+/** Apakah satu baris pesan adalah baris template pesanan/invoice? */
+function barisTemplatePesanan($baris) {
+    $b = mb_strtolower(trim((string) $baris), 'UTF-8');
+    if ($b === '') return true;
+
+    $penanda = array(
+        'pesanan sewa', 'invoice', 'no. pesanan', 'nomor pesanan', 'no pesanan', 'no order',
+        'nomor order', 'order id', 'kode booking', 'nama penyewa', 'nama pribadi',
+        'laptop', 'unit :', 'unit:', 'tipe unit', 'kode unit', 'mulai sewa', 'selesai sewa',
+        'durasi', 'lama sewa', 'biaya admin', 'biaya antar', 'antar jemput', 'ongkir',
+        'ongkos kirim', 'deposit', 'jaminan', 'total bayar', 'total sewa', 'subtotal',
+        'status pembayaran', 'status pesanan', 'belum dibayar', 'sudah dibayar', 'lunas',
+        'metode pembayaran', 'cara bayar', 'transfer bank', 'datang ke toko', 'cod',
+        'tagihan', 'pembayaran', 'link form', 'link pendaftaran', 'data pendaftaran',
+        'konfirmasi pesanan', 'mohon konfirmasi', 'tolong konfirmasi', 'silahkan konfirmasi',
+        'silakan konfirmasi', 'sudah saya isi', 'sudah di isi', 'sudah saya isikan',
+        'mohon di proses', 'mohon diproses', 'silahkan diproses', 'silakan diproses',
+        'mohon segera', 'ditunggu', 'regards', 'hormat saya', 'syarat', 'ketentuan',
+        'rp', 'status :', 'status:',
+    );
+    foreach ($penanda as $p) {
+        if (mb_strpos($b, $p) !== false) return true;
+    }
+    return false;
+}
+
+/**
+ * Bersihkan badan pesan pelanggan → kandidat alamat.
+ * Membuang emoji, simbol/garis kotak, bullet, penanda markdown, dan baris template
+ * pesanan. Baris yang MEMUAT label alamat (Alamat:/Domisili:) tetap dipakai — isi
+ * setelah labelnya. Mengembalikan '' bila tidak ada yang tersisa (artinya pesan
+ * itu memang bukan alamat → jangan di-geocode).
+ */
+function bersihkanTeksAlamat($teks) {
+    $teks = (string) $teks;
+    if (trim($teks) === '') return '';
+
+    // Emoji/pictograph, panah, simbol teknis, bullet, spinner, variasi selector,
+    // zero-width, dan garis kotak (─ ━ ═ ▌ █ …).
+    $teks = preg_replace('/[\x{1F000}-\x{1FAFF}\x{2190}-\x{21FF}\x{2300}-\x{23FF}\x{2460}-\x{24FF}\x{25A0}-\x{27BF}\x{2B00}-\x{2BFF}\x{FE0F}\x{200B}-\x{200D}\x{2060}]/u', ' ', $teks);
+    $teks = preg_replace('/[\x{2500}-\x{257F}\x{2580}-\x{259F}]/u', ' ', $teks);
+    $teks = preg_replace('/[*_`~|]+/u', ' ', $teks);
+
+    $keluar = array();
+    foreach (preg_split('/\R+/u', $teks) as $baris) {
+        $baris = trim(preg_replace('/\s+/u', ' ', (string) $baris));
+        if ($baris === '') continue;
+
+        // Label alamat eksplisit → ambil isinya saja.
+        if (preg_match('/\b(alamat|domisili|dikirim ke|antar ke|kirim ke|lokasi)\b\s*[:\-]?\s*(.+)$/iu', $baris, $m)) {
+            $isi = trim((string) $m[2]);
+            $isi = preg_replace('/^\s*(?:saya|aku|kami|gue|sy)\s+/iu', '', $isi);
+            if (mb_strlen($isi) >= 8) $keluar[] = $isi;
+            continue;
+        }
+
+        if (barisTemplatePesanan($baris)) continue;
+        $keluar[] = $baris;
+    }
+
+    return trim(implode(', ', $keluar), " ,.");
+}
+
+/**
+ * Apakah pesan ini KONFIRMASI PESANAN (bukan alamat)?
+ * Ditandai oleh nomor invoice (INV…) atau kalimat konfirmasi yang lazim dipakai
+ * pelanggan saat menempel ulang pesanannya.
+ */
+function pesanKonfirmasiPesanan($teks) {
+    $asli = (string) $teks;
+    if ($asli === '') return false;
+    if (preg_match('/\bINV[A-Z0-9]{6,}\b/i', $asli)) return true;
+
+    $t = mb_strtolower($asli, 'UTF-8');
+    foreach (array('konfirmasi pesanan', 'mohon konfirmasi', 'tolong konfirmasi',
+                   'silahkan konfirmasi', 'silakan konfirmasi', 'mohon di proses',
+                   'mohon diproses', 'silahkan diproses', 'silakan diproses',
+                   'sudah saya isi', 'sudah di isi', 'sudah saya isikan',
+                   'pesanan sewa laptop') as $p) {
+        if (mb_strpos($t, $p) !== false) return true;
+    }
+    return false;
+}
+
+/**
+ * Alamat PENGIRIMAN dari data pesanan (ci_rentals), bukan dari badan chat.
+ * Dipakai untuk pesan konfirmasi pesanan / pesan berkode INV, dan sebagai
+ * cadangan bila geocoding teks pelanggan gagal.
+ *
+ * Sumber: kolom domisili (isi form pendaftaran), atau susunan wilayah
+ * current/KTP bila domisili kosong.
+ *
+ * @return array{teks:string, sumber:string}
+ */
+function alamatDariPesanan($pdo, $invoice = '', $phone = '') {
+    $kosong = array('teks' => '', 'sumber' => '');
+    if (!$pdo) return $kosong;
+
+    $kolom = "invoice_number, domisili, lokasi, desa_current, kecamatan_current, kabupaten_current, provinsi_current,
+              desa_ktp, kecamatan_ktp, kabupaten_ktp, provinsi_ktp";
+    $row = null;
+    try {
+        if ($invoice !== '') {
+            $st = $pdo->prepare("SELECT $kolom FROM ci_rentals WHERE invoice_number = ? LIMIT 1");
+            $st->execute(array($invoice));
+            $row = $st->fetch(PDO::FETCH_ASSOC);
+        }
+        if (!$row && $phone !== '') {
+            $suf = substr(preg_replace('/\D/', '', (string) $phone), -9);
+            if (strlen($suf) >= 8) {
+                $st = $pdo->prepare("SELECT $kolom FROM ci_rentals
+                                     WHERE REGEXP_REPLACE(whatsapp, '[^0-9]', '') LIKE ?
+                                     ORDER BY created_at DESC LIMIT 1");
+                $st->execute(array('%' . $suf));
+                $row = $st->fetch(PDO::FETCH_ASSOC);
+            }
+        }
+    } catch (\Throwable $e) {
+        logIt("ALAMAT PESANAN: kueri gagal: " . $e->getMessage());
+        return $kosong;
+    }
+    if (!$row) return $kosong;
+
+    $bersih = function ($v) {
+        $v = trim((string) $v);
+        return (strtolower($v) === 'null' || $v === '') ? '' : $v;
+    };
+
+    $domisili = $bersih($row['domisili'] ?? '');
+    if ($domisili === '') $domisili = $bersih($row['lokasi'] ?? '');
+    if ($domisili === '') {
+        $wilayah = array();
+        foreach (array('desa_current', 'kecamatan_current', 'kabupaten_current', 'provinsi_current') as $c) {
+            $v = $bersih($row[$c] ?? '');
+            if ($v !== '') $wilayah[] = $v;
+        }
+        $domisili = implode(', ', $wilayah);
+    }
+    if ($domisili === '') {
+        $wilayah = array();
+        foreach (array('desa_ktp', 'kecamatan_ktp', 'kabupaten_ktp', 'provinsi_ktp') as $c) {
+            $v = $bersih($row[$c] ?? '');
+            if ($v !== '') $wilayah[] = $v;
+        }
+        $domisili = implode(', ', $wilayah);
+    }
+
+    return array(
+        'teks'   => $domisili,
+        'sumber' => 'ci_rentals' . ($bersih($row['invoice_number'] ?? '') !== '' ? ' ' . $bersih($row['invoice_number']) : ''),
+    );
+}
+
+/**
+ * Balasan sekali untuk pesan pelanggan yang tiba TANPA isi (bentuk yang muncul
+ * saat share-location tidak terpetakan) supaya pelanggan tidak diabaikan diam-diam.
+ * Dibatasi 1 balasan / 10 menit per nomor.
+ */
+function kirimPermintaanLokasiKosong($pdo, $phone) {
+    try {
+        $sebelum = expGetPending($pdo, $phone, 'pesan_kosong');
+        if (is_array($sebelum) && !empty($sebelum['ts']) && (time() - (int) $sebelum['ts']) < 600) {
+            logIt("PESAN KOSONG: sudah dibalas < 10 menit lalu, tidak diulang (phone=$phone)");
+            return false;
+        }
+    } catch (\Throwable $e) {
+        // gerbang pending gagal → tetap balas (lebih baik daripada diam)
+    }
+
+    $cfg     = botLoadConfig();
+    $token   = $cfg['wablas_token'] ?? '';
+    $url     = rtrim($cfg['wablas_url'] ?? 'https://sby.wablas.com', '/');
+    $replyMsg = "Mohon maaf kak, pesan/lokasinya belum bisa kami baca 🙏\n\n"
+              . "Boleh dikirim ulang lewat *share location* (📍 lampiran → Lokasi) atau tuliskan alamat lengkapnya "
+              . "(nama jalan, nomor, RT/RW, kelurahan, kecamatan) ya kak.";
+
+    sendWA($phone, $replyMsg, $token, $url);
+    if ($pdo) {
+        saveHistory($pdo, $phone, 'assistant', $replyMsg);
+        try {
+            expSavePending($pdo, $phone, array('ts' => time()), 'pesan_kosong');
+        } catch (\Throwable $e) {
+            logIt("PESAN KOSONG: simpan penanda gagal: " . $e->getMessage());
+        }
+    }
+    logIt("PESAN KOSONG: balasan minta share location/alamat dikirim ke $phone");
+    return true;
+}
+
+/**
+ * Label metode jarak untuk pelanggan: satu lokasi = satu angka, dan metodenya
+ * disebutkan supaya tidak menyesatkan (rute berkendara vs estimasi garis lurus).
+ */
+function metodeJarakTeks() {
+    $m = (string) ($GLOBALS['_jarak_metode'] ?? '');
+    if ($m === 'rute') {
+        return 'jarak tempuh rute berkendara (OSRM) dari toko';
+    }
+    if ($m === 'estimasi_garis_lurus') {
+        return 'perkiraan jalan darat = jarak garis lurus x1,35 (rute OSRM sedang tidak bisa dihubungi)';
+    }
+    return 'metode jarak tidak tercatat';
+}
+
 function looksLikeFullAddress($text) {
-    $text = trim($text);
+    $text = trim((string) $text);
     if (mb_strlen($text) < 15) return false;
     if (!preg_match('/\d/', $text)) return false;
+    if (!preg_match('/\p{L}/u', $text)) return false;
 
-    $keywords = ['jl.', 'jl ', 'jalan', 'gg.', 'gg ', 'gang', 'no.', 'rt.', 'rt ', 'rw.', 'rw ',
-                 'kec.', 'kec ', 'kecamatan', 'kel.', 'kel ', 'kelurahan', 'kabupaten', 'kota',
-                 'komplek', 'kompleks', 'perum', 'blok'];
-    $lower = strtolower($text);
+    // Kata kunci HARUS cocok sebagai KATA UTUH. Dulu dicari sebagai substring
+    // sehingga "indoma'rt 'lantai 1" lolos sebagai alamat (kata kunci 'rt ') dan
+    // obrolan biasa pun di-geocode — bukti 15 Okt 13:50:05 nomor 628136548995:
+    // "Atau atau ketemuan di indomart lantai 1" menghasilkan lokasi "Atap seng,
+    // dinding gedeg, lantai semen No. 124, Tema Tana" (NTT) & jarak 1965,3 km.
+    $keywords = ['jl.', 'jl', 'jalan', 'gg.', 'gg', 'gang', 'no.', 'no', 'rt.', 'rt', 'rw.', 'rw',
+                 'kec.', 'kec', 'kecamatan', 'kel.', 'kel', 'kelurahan', 'kabupaten', 'kota',
+                 'komplek', 'kompleks', 'perum', 'blok', 'apartemen', 'apartment', 'tower',
+                 'rusun', 'perumahan', 'dusun', 'desa'];
+    $lower = mb_strtolower($text, 'UTF-8');
     foreach ($keywords as $kw) {
-        if (strpos($lower, $kw) !== false) return true;
+        $pola = '/(?<![\p{L}\p{N}])' . preg_quote($kw, '/') . '(?![\p{L}\p{N}])/u';
+        if (preg_match($pola, $lower)) return true;
     }
     return false;
 }
@@ -4624,13 +5056,49 @@ function ketentuanSewaJarak($pdo, $jarak) {
 }
 
 /**
+ * Jarak 0 / negatif TIDAK SAH (berarti koordinat tidak pernah terbaca, bukan
+ * lokasi di toko). Dulu jalur ini menampilkan "0 km" ke pelanggan.
+ */
+function jarakSah($jarak) {
+    return is_numeric($jarak) && (float) $jarak > 0.05;
+}
+
+function pesanLokasiTidakTerbaca() {
+    return "Mohon maaf kak, titik lokasinya belum bisa kami baca 🙏\n\n"
+         . "Boleh dikirim ulang lewat *share location* (📍 lampiran → Lokasi) atau dituliskan alamat lengkapnya "
+         . "(nama jalan, nomor, RT/RW, kelurahan, kecamatan) ya kak.";
+}
+
+/** Catatan metode jarak ke PELANGGAN (hanya bila angkanya estimasi, bukan rute). */
+function catatanMetodeJarakPelanggan() {
+    $m = (string) ($GLOBALS['_jarak_metode'] ?? '');
+    if ($m === 'estimasi_garis_lurus') {
+        return "\n\n_Catatan: angka jarak di atas masih *perkiraan* (jarak garis lurus × 1,35) karena layanan peta rute sedang tidak bisa dihubungi — bisa meleset beberapa km ya kak._";
+    }
+    return '';
+}
+
+function responJarakJenisBelumDiketahui($pdo, $jarak) {
+    // Pertahanan terakhir: jarak tak sah tidak boleh dipakai menghitung ongkir.
+    if (!jarakSah($jarak)) {
+        logIt("JARAK JENIS BELUM DIKETAHUI: jarak='" . $jarak . "' tidak sah -> minta share location/alamat");
+        return array('tanya_jenis' => false, 'reply' => pesanLokasiTidakTerbaca());
+    }
+    $hasil = responJarakJenisBelumDiketahuiInti($pdo, $jarak);
+    if (!empty($hasil['reply'])) {
+        $hasil['reply'] .= catatanMetodeJarakPelanggan();
+    }
+    return $hasil;
+}
+
+/**
  * Balasan saat JARAK sudah diketahui tetapi JENIS sewa (Pribadi/Perusahaan)
  * belum dijawab pelanggan. Dipakai jalur share-location DAN jalur konfirmasi
  * alamat supaya kalimatnya sama di semua jalur.
  *
  * @return array{tanya_jenis: bool, reply: string}
  */
-function responJarakJenisBelumDiketahui($pdo, $jarak) {
+function responJarakJenisBelumDiketahuiInti($pdo, $jarak) {
     $jarak      = (float) $jarak;
     $jarakTeks  = number_format($jarak, 1, '.', '') . ' km';
     $a          = ambangJarakOngkir($pdo);
@@ -4746,6 +5214,19 @@ function getOngkirByJarak($pdo, $jarakKm, $jenisPenyewa = 'pribadi') {
 }
 
 /**
+ * Balasan saat jarak + jenis penyewa sudah pasti. Pembungkus ini menjaga dua hal:
+ *   1) jarak tidak sah (0 / kosong) TIDAK pernah ditampilkan sebagai "0 km";
+ *   2) bila angkanya dari cadangan garis lurus (bukan rute OSRM), pelanggan diberi tahu.
+ */
+function responJarakJenisSewa($pdo, $phone, $jarak, $jenisPenyewa) {
+    if (!jarakSah($jarak)) {
+        logIt("JARAK JENIS SEWA: jarak='" . $jarak . "' tidak sah (koordinat tak terbaca) -> minta share location/alamat");
+        return pesanLokasiTidakTerbaca();
+    }
+    return responJarakJenisSewaInti($pdo, $phone, $jarak, $jenisPenyewa) . catatanMetodeJarakPelanggan();
+}
+
+/**
  * Susun balasan jarak + ongkir untuk jenis penyewa yang SUDAH PASTI.
  *
  * Isi cabangnya sama persis dengan gerbang "Pribadi / Perusahaan" yang lama —
@@ -4760,7 +5241,7 @@ function getOngkirByJarak($pdo, $jarakKm, $jenisPenyewa = 'pribadi') {
  * @param string $jenisPenyewa 'pribadi' | 'perusahaan'
  * @return string balasan siap kirim
  */
-function responJarakJenisSewa($pdo, $phone, $jarak, $jenisPenyewa) {
+function responJarakJenisSewaInti($pdo, $phone, $jarak, $jenisPenyewa) {
     $jarak        = (float) $jarak;
     $jarakTeks    = number_format($jarak, 1, '.', '') . ' km';
     $jenisPenyewa = strtolower(trim((string) $jenisPenyewa));
