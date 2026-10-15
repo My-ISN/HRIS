@@ -75,7 +75,7 @@ class WaOutboxDrain extends BaseCommand
             return;
         }
 
-        $terkirim = 0; $gagal = 0; $ditahan = 0;
+        $terkirim = 0; $gagal = 0; $ditahan = 0; $gagalPermanen = 0;
         foreach ($baris as $b) {
             if (WaGateway::pemutusArus()) {
                 $ditahan++;
@@ -91,6 +91,10 @@ class WaOutboxDrain extends BaseCommand
                 'nama'      => (string) ($b['nama'] ?? ''),
                 'cooldown'  => false,     // baris ini memang sudah menunggu lama
                 'cek_sehat' => false,     // sudah diperiksa sekali di atas
+                // Baris yang sedang diproses INI adalah catatan antreannya; kegagalannya
+                // ditangani tandaiGagal() di bawah. Kalau kirim() ikut mengantrekan lagi,
+                // satu pesan gagal berubah jadi dua baris (kunci dedupe-nya berbeda).
+                'antre'     => false,
             ]);
             if ($hasil['ok']) {
                 WaOutbox::tandaiTerkirim((int) $b['id']);
@@ -98,13 +102,33 @@ class WaOutboxDrain extends BaseCommand
                 $terkirim++;
                 CLI::write('  terkirim -> ' . $phone . ' (HTTP ' . $hasil['http'] . ')', 'green');
             } else {
-                WaOutbox::tandaiGagal((int) $b['id'], (int) $hasil['http'], (string) $hasil['error']);
+                $habisPercobaan = WaOutbox::tandaiGagal((int) $b['id'], (int) $hasil['http'], (string) $hasil['error']);
                 $gagal++;
                 CLI::write('  GAGAL -> ' . $phone . ' (' . $hasil['error'] . ')', 'red');
+                if ($habisPercobaan) {
+                    // GAGAL PERMANEN: pemilik antrean ini harus tahu, bukan sekadar
+                    // baris 'dropped' di basis data. Satu peringatan untuk semua baris
+                    // yang menembus batas pada jam yang sama (`catatPeringatan()`
+                    // menyimpan satu baris per jenis:YYYYMMDDHH di ci_wa_alert_log),
+                    // jadi log tidak dibanjiri walau antreannya panjang.
+                    $gagalPermanen++;
+                    WaGateway::peringatan(
+                        'outbox_gagal_permanen',
+                        'Pesan antrean gagal permanen setelah ' . (int) $b['max_attempts'] . ' percobaan: ' . $phone
+                            . ' (asal ' . $b['asal'] . ') — tidak dikirim ulang lagi, perlu tindakan manusia.',
+                        [
+                            'asal'   => (string) $b['asal'],
+                            'phone'  => $phone,
+                            'http'   => (int) $hasil['http'],
+                            'error'  => substr((string) $hasil['error'], 0, 180),
+                        ]
+                    );
+                }
             }
         }
 
-        CLI::write('Selesai: terkirim=' . $terkirim . ' gagal=' . $gagal . ' ditahan=' . $ditahan, $gagal > 0 ? 'yellow' : 'green');
+        CLI::write('Selesai: terkirim=' . $terkirim . ' gagal=' . $gagal . ' ditahan=' . $ditahan
+            . ' gagal_permanen=' . $gagalPermanen, ($gagal > 0 || $gagalPermanen > 0) ? 'yellow' : 'green');
         $ringkasAkhir = WaOutbox::ringkas();
         CLI::write('Sisa antrean: ' . json_encode($ringkasAkhir), 'yellow');
         if ((int) ($ringkasAkhir['pending'] ?? 0) >= WaOutbox::ALERT_BACKLOG_LIMIT) {
