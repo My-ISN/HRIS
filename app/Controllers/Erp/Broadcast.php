@@ -3,6 +3,8 @@
 namespace App\Controllers\Erp;
 
 use App\Controllers\BaseController;
+use App\Libraries\WaGateway;
+use App\Libraries\WaOutbox;
 use App\Libraries\WhatsAppConversationState;
 use App\Models\SystemModel;
 use App\Models\UsersModel;
@@ -40,7 +42,22 @@ class Broadcast extends BaseController
                     'url' => 'https://graph.facebook.com/v17.0/' . ($cfg['wa_phone_number_id'] ?? '') . '/messages'];
         }
         return ['provider' => 'wablas', 'token' => $cfg['wablas_token'] ?? '',
-                'url' => rtrim($cfg['wablas_url'] ?? 'https://sby.wablas.com', '/') . '/api/send-message'];
+                'url' => $this->pintuJembatan(rtrim($cfg['wablas_url'] ?? 'https://sby.wablas.com', '/') . '/api/send-message')];
+    }
+
+    /**
+     * Satu pintu jalur kirim: alamat setelan yang masih menunjuk penyedia lama
+     * dialihkan ke jembatan WA sendiri ({@see WaGateway}). Setelan yang sudah
+     * dipindah manual dipakai apa adanya, jadi pilihan Owner tidak dilawan.
+     *
+     * Sebabnya nyata: 15 Okt 2026 seluruh kiriman tindak lanjut dijawab
+     * `{"status":false,"message":"device disconnected, need to scan qr code again"}`
+     * (4.517 baris `follow_up_sewa` gagal hari itu) sementara jembatan kita
+     * (`/health` ok, sesi WAHA WORKING) sehat.
+     */
+    private function pintuJembatan(string $url): string
+    {
+        return WaGateway::gatewayBaseUrl($url) . '/api/send-message';
     }
 
     // ─────────────────────────────────────────────────────────────────
@@ -221,40 +238,37 @@ class Broadcast extends BaseController
 
         if ($cek) return true; // sudah terkirim hari ini, skip
 
-        $curl = curl_init();
-        curl_setopt_array($curl, [
-            CURLOPT_URL            => $wa['url'],
-            CURLOPT_RETURNTRANSFER => true,
-            CURLOPT_POST           => true,
-            CURLOPT_POSTFIELDS     => http_build_query(['phone' => $phone, 'message' => $pesan]),
-            CURLOPT_HTTPHEADER     => ["Authorization: " . $wa['token']],
-            CURLOPT_TIMEOUT        => 15,
-            CURLOPT_IPRESOLVE      => CURL_IPRESOLVE_V4,
-            CURLOPT_SSL_VERIFYPEER => false,
-            CURLOPT_SSL_VERIFYHOST => 0,
-        ]);
-        $response = curl_exec($curl);
-        $err      = curl_error($curl);
-        curl_close($curl);
-
-        $is_success = !$err;
-        if ($is_success && !empty($response)) {
-            $res_arr = json_decode($response, true);
-            if ($res_arr !== null) {
-                if (isset($res_arr['status']) && $res_arr['status'] === false) {
-                    $is_success = false;
-                }
-                if (isset($res_arr['error'])) {
-                    $is_success = false;
-                }
-            }
+        $hasil = $this->kirimLewatJembatan($wa, $phone, $pesan, $key, $nama);
+        if ($hasil['dilewati'] !== '') {
+            // Bukan percobaan baru (nomor ini sudah dicoba belum lama ini). Baris
+            // gagal TIDAK ditulis supaya laporan tidak membengkak seperti 15 Okt
+            // 2026 dan jalur kirim tidak dihajar berulang.
+            log_message('notice', "BROADCAST_DILEWATI: phone={$phone} key={$key} — {$hasil['dilewati']}");
+            return false;
         }
 
         $db->query(
             "INSERT INTO ci_broadcast_log (broadcast_key, phone, nama, status, response) VALUES (?,?,?,?,?)",
-            [$key, $phone, $nama, $is_success ? 'success' : 'failed', $err ?: $response]
+            [$key, $phone, $nama, $hasil['ok'] ? 'success' : 'failed',
+             $hasil['ok'] ? (string) $hasil['body'] : (string) ($hasil['error'] !== '' ? $hasil['error'] : $hasil['body'])]
         );
-        return $is_success;
+        return (bool) $hasil['ok'];
+    }
+
+    /**
+     * Kirim lewat jalur sehat + antrean; kembalian apa adanya dari {@see WaGateway::kirim()}.
+     * Pesan yang gagal sudah otomatis masuk `ci_wa_outbox` dan TIDAK pernah ditandai
+     * berhasil — pemanggil hanya boleh mencatat sukses bila `ok` bernilai true.
+     */
+    private function kirimLewatJembatan(array $wa, string $phone, string $pesan, string $key, string $nama): array
+    {
+        return WaGateway::kirim($phone, $pesan, [
+            'url'     => (string) ($wa['url'] ?? ''),
+            'token'   => (string) ($wa['token'] ?? ''),
+            'asal'    => $key,
+            'nama'    => $nama,
+            'timeout' => 15,
+        ]);
     }
 
     private function normalizePhone(string $raw): string
@@ -713,13 +727,31 @@ class Broadcast extends BaseController
         ";
         $rows = $db->query($sql)->getResultArray();
 
+        $key = 'follow_up_sewa';
         $count = 0;
+        $dihentikan = false;
         foreach ($rows as $r) {
             $phone = $this->normalizePhone($r['phone']);
             if (!$phone) continue;
 
             $pesan = "Halo kak, rencana sewa laptopnya kemarin bagaimana ya? Apakah ada keberatan dengan harga atau jaminannya? Barangkali ada yang bisa kami bantu sesuaikan 😊";
-            
+
+            // PEMUTUS RUN: jalur kirim sudah gagal beruntun, jadi sisa kandidat
+            // TIDAK ditembak lagi. Cukup dimasukkan antrean `ci_wa_outbox` SEKALI
+            // (supaya tetap terlihat di laporan), lalu SATU baris log — peringatan
+            // berjenjangnya sudah dinaikkan sekali oleh {@see WaGateway::catatGagal()}
+            // (`ci_wa_alert_log`, satu per jam). Jadi tidak ada ribuan baris gagal
+            // seperti 15 Okt 2026, dan tidak ada peringatan berganda.
+            if (WaGateway::pemutusArus()) {
+                WaOutbox::simpan($key, $phone, 'Pelanggan', $pesan, 0, 'pemutus run: jalur kirim gagal beruntun');
+                if (!$dihentikan) {
+                    $dihentikan = true;
+                    log_message('critical', 'FOLLOWUP_PEMUTUS_RUN: jalur kirim gagal ' . WaGateway::gagalBeruntun()
+                        . ' kali beruntun — sisa ' . count($rows) . ' kandidat dimasukkan antrean, tidak dikirim ulang otomatis.');
+                }
+                continue;
+            }
+
             // Kirim WA
             $success = $this->kirimWA_followup($wa, $phone, $pesan, $db);
             if ($success) {
@@ -748,41 +780,37 @@ class Broadcast extends BaseController
 
         if ($cek) return true;
 
-        $curl = curl_init();
-        curl_setopt_array($curl, [
-            CURLOPT_URL            => $wa['url'],
-            CURLOPT_RETURNTRANSFER => true,
-            CURLOPT_POST           => true,
-            CURLOPT_POSTFIELDS     => http_build_query(['phone' => $phone, 'message' => $pesan]),
-            CURLOPT_HTTPHEADER     => ["Authorization: " . $wa['token']],
-            CURLOPT_TIMEOUT        => 15,
-            CURLOPT_IPRESOLVE      => CURL_IPRESOLVE_V4,
-            CURLOPT_SSL_VERIFYPEER => false,
-            CURLOPT_SSL_VERIFYHOST => 0
+        // Jalur kirim sehat + ANTREAN + batas tolak-ulang (WaGateway/WaOutbox).
+        //
+        // Sebab nyata: jalur lama (`sby.wablas.com`, perangkat terputus) menjawab
+        // `{"status":false,"message":"device disconnected, need to scan qr code again"}`
+        // dan cron yang jalan tiap menit mengulang nomor yang sama tanpa jeda
+        // maupun batas — 15 Okt 2026 tercatat 4.545 baris `follow_up_sewa` gagal
+        // padahal penerimanya hanya 13 orang. Jalur ini sekarang memakai jembatan
+        // WA sendiri, dan kegagalannya mengendap di `ci_wa_outbox`.
+        $hasil = WaGateway::kirim($phone, $pesan, [
+            'url'     => (string) ($wa['url'] ?? ''),
+            'token'   => (string) ($wa['token'] ?? ''),
+            'asal'    => $key,
+            'nama'    => 'Pelanggan',
+            'timeout' => 15,
         ]);
-        $response = curl_exec($curl);
-        $err      = curl_error($curl);
-        curl_close($curl);
 
-        $is_success = !$err;
-        if ($is_success && !empty($response)) {
-            $res_arr = json_decode($response, true);
-            if ($res_arr !== null) {
-                if (isset($res_arr['status']) && $res_arr['status'] === false) {
-                    $is_success = false;
-                }
-                if (isset($res_arr['error'])) {
-                    $is_success = false;
-                }
-            }
+        if ($hasil['dilewati'] !== '') {
+            // Sudah dicoba belum lama ini atau jalur sedang diputus: ini BUKAN
+            // percobaan baru. Baris gagal tidak ditulis lagi dan jalur kirim tidak
+            // dihajar ulang — pagar inilah yang menahan laporan gagal membengkak.
+            log_message('notice', "FOLLOWUP_DILEWATI: phone={$phone} key={$key} — {$hasil['dilewati']}");
+            return false;
         }
 
         $db->query(
             "INSERT INTO ci_broadcast_log (broadcast_key, phone, nama, status, response) VALUES (?,?,?,?,?)",
-            [$key, $phone, 'Pelanggan', $is_success ? 'success' : 'failed', $err ?: $response]
+            [$key, $phone, 'Pelanggan', $hasil['ok'] ? 'success' : 'failed',
+             $hasil['ok'] ? (string) $hasil['body'] : (string) ($hasil['error'] !== '' ? $hasil['error'] : $hasil['body'])]
         );
 
-        if ($is_success) {
+        if ($hasil['ok']) {
             // Catat ke riwayat chat bot agar bot tahu follow-up ini dikirim
             $db->query(
                 "INSERT INTO bot_wa_history (phone, role, content) VALUES (?, 'assistant', ?)",
