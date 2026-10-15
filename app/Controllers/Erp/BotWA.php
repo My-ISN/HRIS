@@ -7,6 +7,7 @@ use App\Models\SystemModel;
 use App\Libraries\WhatsAppEmotionDetector;
 use App\Libraries\WhatsAppConversationState;
 use App\Libraries\BotHandoffAntrean;
+use App\Libraries\BalasanManusia;
 use PDO;
 use Exception;
 use DateTime;
@@ -1365,7 +1366,10 @@ if ($expUserId === false && !$isAdmin) {
 
         if ($waitingSewaType === null) {
             // Belum pernah ditanya, kirim pertanyaan pertama
-            $replyMsg = "Halo kak! 😊 Selamat datang di Istana Komputer.\n\nSebelum kita lanjut, kakak berencana sewa laptop untuk kebutuhan *Pribadi* atau *Perusahaan/Kantor* nih? (Ketik pilihan kakak ya)";
+            // Sapaan divariasikan (bukan satu template yang selalu sama) dan tanpa
+            // simbol markdown — permintaan Owner 15 Okt 2026 (gaya manusia).
+            $replyMsg = BalasanManusia::pilih(['Halo kak!', 'Hai kak!', 'Halo kak,', 'Siang kak!', 'Malam kak!'])
+                      . "\n\nMau sewa laptop buat kebutuhan pribadi atau perusahaan/kantor nih kak? (ketik pilihannya ya)";
             sendWA($phone, $replyMsg, $token, $url);
             saveHistory($pdo, $phone, 'assistant', $replyMsg);
             expSavePending($pdo, $phone, 'waiting', 'waiting_sewa_type');
@@ -2002,7 +2006,7 @@ if (stripos($text, 'Pesan via katalog') !== false) {
         // Sudah ada history — skip catalog response, biarkan AI handle
         logIt("CATALOG SKIP: history sudah ada ($historyCount msgs), lanjut ke AI");
     } else {
-        $msg = "Halo kak! mau tanya-tanya dulu atau langsung booking?";
+        $msg = BalasanManusia::pilih(['Halo kak!', 'Hai kak!']) . ' mau tanya-tanya dulu atau langsung booking?';
 
         sendWA($phone, $msg, $token, $url);
         saveHistory($pdo, $phone, 'user', $text);
@@ -2368,10 +2372,11 @@ if (isLaptopQuery($text) && !$isLocation && !$isPerpanjang && !$alreadySentCatal
     
     // Balasan dibuat singkat & natural seperti CS manusia.
     // Daftar harga lengkap tetap bisa dibuka lewat link katalog di bawah.
-    $msg = "Halo kak! 😊\n";
-    $msg .= "Iya siap. Mau sewa berapa lama dan butuh berapa unit kak?\n\n";
-    $msg .= "Nanti saya bantu carikan unit yang paling pas buat kakak. "
-          . "Katalog unitnya bisa dilihat di sini ya:\nhttps://wa.me/c/6281210846420";
+    // Sapaan divariasikan supaya tidak selalu satu kalimat template yang sama.
+    $msg = BalasanManusia::pilih(['Halo kak!', 'Hai kak!', 'Halo kak,', 'Siang kak!'])
+         . "\nIya siap. Mau sewa berapa lama dan butuh berapa unit kak?\n\n"
+         . "Nanti saya bantu carikan unit yang paling pas buat kakak. "
+         . "Katalog unitnya bisa dilihat di sini ya:\nhttps://wa.me/c/6281210846420";
 
     sendWA($phone, $msg, $token, $url);
     saveHistory($pdo, $phone, 'assistant', $msg);
@@ -2483,10 +2488,20 @@ if (strpos($system, $knowText) === false) $system .= "\n\nKnowledge:\n$knowText"
 
 // Strict CS Chat Guidelines
 $system .= "\n\n" . implode("\n", [
-    "GAYA BALAS WAJIB:",
-    "- Kamu adalah CS manusia dari Istana Komputer. Balas seperti orang yang lagi chat WA, bukan robot.",
+    "GAYA BALAS WAJIB (permintaan Owner 15 Okt 2026: balasan harus terasa 100% dari MANUSIA, bukan bot):",
+    "- Kamu SATU orang admin CS Istana Komputer yang sedang pegang HP. Balas seperti orang yang lagi chat WA — bukan robot, bukan 'asisten', dan jangan bilang 'tim kami'. Pakai 'saya' atau 'aku' kalau bicara soal diri sendiri ('kami' tetap boleh untuk menyebut toko, dan frasa pengalihan tetap 'kami sambungkan ke admin').",
     "- Singkat saja, 1-2 kalimat cukup. Jangan panjang-panjang.",
+    "- Balasanmu akan otomatis dipotong jadi paling banyak 3 gelembung pendek. Jadi TULIS PENDEK: satu ide per baris, jangan menumpuk semua informasi sekaligus. Jangan menulis daftar panjang.",
     "- Pakai bahasa santai: 'oke', 'siap', 'ya', 'aja', 'kak'. Hindari kata formal seperti 'Terima kasih atas pertanyaannya' atau 'Dengan senang hati'.",
+    "- JANGAN PERNAH mengaku atau menyebut dirimu bot, AI, asisten, asisten virtual, atau robot.",
+    "- JANGAN menyebut 'sistem kami', 'di sistem kami', 'basis data', 'database', 'CRM', atau 'data kami mencatat'. Kalau perlu merujuk catatan, cukup sebut 'catatan kami'.",
+    "- JANGAN memakai simbol markdown sama sekali: tidak ada **tebal**, *tebal*, _miring_, atau # judul. JANGAN membuat daftar bernomor (1. 2. 3.) atau daftar berbutir (- atau •). Tulis kalimat biasa seperti orang mengetik di WA.",
+    "- JANGAN menyebut jumlah bintang/rating (jangan bilang 'ulasan bintang 5'); cukup sebut 'ulasan' lalu beri linknya.",
+    "- JANGAN menjanjikan hadiah, bonus, cashback, atau diskon apa pun di luar ketentuan resmi di aturan ini. Diskon resmi hanya yang tertulis di sini.",
+    "- JANGAN memakai kalimat template kaku ('Mohon ditunggu', 'Kami akan segera', 'Pesan Anda telah kami terima', 'Ada yang bisa saya bantu'). Pakai kalimat wajar sehari-hari.",
+    "- Jangan selalu membuka dengan 'Halo kak' dan jangan selalu menutup dengan kalimat yang sama — variasikan sapaan dan penutupnya.",
+    "- Emoji paling banyak satu, dan sering kali tidak perlu emoji sama sekali.",
+    "- Kalau jawabannya harus dicek ke admin (jadwal antar, perpanjangan, keluhan), tetap pakai frasa 'kami sambungkan ke admin' supaya pengalihan ke admin jalan.",
     "- Jangan kasih daftar harga/katalog kalau tidak diminta. Jawab inti pertanyaannya aja dulu.",
     "- Jangan tanya hal yang pelanggan sudah jawab sebelumnya.",
     "- LOKASI: Pelanggan bisa kasih lokasi dengan 2 cara — share lokasi WhatsApp, ATAU ketik alamat lengkap (nama jalan, nomor, RT/RW, kecamatan/kota). Sistem otomatis mendeteksi & memproses dua-duanya. JANGAN PERNAH MENEBAK jarak/ongkir sendiri kalau pelanggan cuma sebut nama daerah/patokan samar (misal: 'kebayoran lama dekat pasar', 'daerah jaksel'). Untuk itu, minta alamat lengkap atau share lokasi: 'Boleh kirim alamat lengkap atau share lokasinya lewat WA kak? Biar kami cek jarak dan ketersediaan pengirimannya secara akurat ya 🙏'.",
@@ -2654,8 +2669,8 @@ if ($autoAskReview) {
     $system .= "\n  3. Menyampaikan rasa puas atau konfirmasi bahwa urusan sewa telah tuntas";
     $system .= "\n- Cara menjawab:";
     $system .= "\n  a. Balas ucapan pelanggan dengan ramah & santai ('Sama-sama kak! Senang bisa bantu 🙏' / 'Siap, sama-sama kak! 🙏')";
-    $system .= "\n  b. LANGSUNG ajak pelanggan meluangkan waktu sebentar untuk memberikan ulasan (TANPA menyebut bintang tertentu) dengan menyertakan link: {$reviewUrl}";
-    $system .= "\n  c. Contoh format balasan bot (patuhi gaya & isinya, link wajib ikut): 'Siap kak, terima kasih sudah mempercayakan kebutuhan laptopnya kepada kami 🙏😊\nKalau berkenan, kami akan sangat senang jika kakak bisa meluangkan waktu sebentar untuk memberikan ulasan mengenai pengalaman kakak menggunakan layanan kami melalui link berikut:\n{$reviewUrl}\nMasukan dari kakak sangat berarti bagi kami untuk terus meningkatkan kualitas layanan. Terima kasih banyak ya kak! 🙏😊'";
+    $system .= "\n  b. LANGSUNG ajak pelanggan memberi ulasan (TANPA menyebut jumlah bintang) dengan menyertakan link: {$reviewUrl}";
+    $system .= "\n  c. Contoh GAYA balasan (pendek, santai, seperti orang chat — JANGAN disalin kata-demi-kata, link wajib ikut): 'Siap kak, makasih banyak ya. Kalau sempat, boleh bantu kasih ulasan di link ini kak: {$reviewUrl}'";
     $system .= "\n- Catatan: Jangan mengulang ajakan review jika pada 1 pesan sebelum ini kamu sudah memberikan link review yang sama.";
 }
 
@@ -3320,6 +3335,23 @@ function sendWA($phone, $msg, $token, $url, $buttons = null, $link = null, $allo
             $groupMsg = "Hi ada chat di wa bisnis yang perlu di balas dari nomor " . $displayPhone;
             logIt("GROUP NOTIFICATION: Sending notify to group $groupId for phone $phone");
             sendWA($groupId, $groupMsg, $token, $url);
+        }
+    }
+
+    // ── GAYA MANUSIA (satu pintu) ───────────────────────────────────────────
+    // Permintaan Owner 15 Okt 2026: balasan jangan sampai terbaca sebagai bot.
+    // Balasan ke PELANGGAN (bukan grup, bukan admin) dirapikan, dipecah jadi 1–3
+    // gelembung pendek, diberi jeda menulis yang wajar, dan didahului indikator
+    // "sedang menulis" bila jembatan mendukung. Balasan tombol/link dan pesan ke
+    // grup/admin TIDAK diubah supaya alur lama tetap bekerja apa adanya.
+    if ($buttons === null && $link === null && $phone !== '' && $phone === $customerPhone
+        && !$grupDilayani && BalasanManusia::bolehDikirim($msg)) {
+        try {
+            $hasil = BalasanManusia::kirim($phone, $msg, $token, $url);
+            return $hasil['http'];
+        } catch (\Throwable $e) {
+            // Gaya manusia TIDAK BOLEH mematikan balasan: gagal -> kirim apa adanya.
+            logIt('BALASAN MANUSIA gagal, kirim sebagai satu pesan: ' . $e->getMessage());
         }
     }
 
