@@ -661,7 +661,28 @@ if ($isGroup && $agenGrup) {
         $pengirimGrupCatat = trim((string) $phone);
     }
 
-    if (!$dipanggil || $dipanggilIt) {
+    // ── GERBANG GRUP (arahan Owner 15 Okt 2026) ─────────────────────────────
+    // Kejadian pemicunya: 15 Okt 2026 ~14:51-14:52 WIB, permintaan staf di grup
+    // "ISTANA KOMPUTER" (120363416419584492) dijawab SENDIRI oleh agen: satu agen
+    // menyusun "rencana pengiriman", satu lagi MENGARANG surat penawaran berisi
+    // harga ("QUOTATION_ISSUED"). Owner: "ini kok di grup balas gini? benerin
+    // sekarang" + aturan baru: bila orang mengajukan permintaan di GRUP, bot
+    // TIDAK boleh menjawab/mengerjakan sendiri.
+    //
+    // Karena itu pesan grup HANYA DICATAT di sini (jejak diskusi tetap ada) dan
+    // bot HRIS TIDAK pernah membalas permintaan grup — termasuk saat namanya
+    // dipanggil. Balasan grup dipegang jembatan WA (wa-gateway/bridge.py):
+    //   * SATU baris tetap saat permintaan masuk  -> "Baik Pak, segera saya instruksikan ke tim terkait untuk perbaikan."
+    //   * SATU baris tetap setelah selesai        -> "Silahkan di cek kembali pak, sudah di betulkan tim."
+    //   * lalu lapor ke Owner (Telegram DM) + tiket antrean ACC yang sudah ada.
+    // Bot tidak pernah memuat harga, penawaran/dokumen QUO/…, stok, atau rencana.
+    // Ubah ke false HANYA bila Owner meminta agen CS di grup aktif lagi.
+    $gerbangGrup = true;
+    if (!empty($data['gerbangGrup'])) {
+        $gerbangGrup = true;   // penanda dari jembatan WA (bridge.py)
+    }
+
+    if ($gerbangGrup || !$dipanggil || $dipanggilIt) {
         // Semua pesan grup TERDAFTAR disimpan ke riwayat, termasuk yang tidak memanggil
         // siapa pun. Dulu pesan semacam itu langsung dibuang (exit) sehingga tidak ada
         // jejak diskusi grup yang bisa dibaca tim/agen. Diperlukan sejak Owner meminta
@@ -673,11 +694,21 @@ if ($isGroup && $agenGrup) {
                 $teksCatat = "[dari {$pengirimGrupCatat}] " . $teksCatat;
             }
             saveHistory($pdoCatat, $grupIdBersih, 'user', $teksCatat);
-            logIt(($dipanggilIt ? 'GRUP IT: ' : 'GRUP catat: ')
-                . "pesan grup $grupIdBersih disimpan (pengirim " . ($pengirimGrupCatat ?: '?') . ")"
-                . ($dipanggilIt ? ' — menunggu dikerjakan tim IT, tidak dibalas agen CS' : ''));
+            if ($gerbangGrup) {
+                logIt("GERBANG GRUP: pesan grup $grupIdBersih disimpan (pengirim "
+                    . ($pengirimGrupCatat ?: '?') . ") — bot TIDAK membalas; "
+                    . "balasan/ACC lewat jembatan WA + Owner");
+            } else {
+                logIt(($dipanggilIt ? 'GRUP IT: ' : 'GRUP catat: ')
+                    . "pesan grup $grupIdBersih disimpan (pengirim " . ($pengirimGrupCatat ?: '?') . ")"
+                    . ($dipanggilIt ? ' — menunggu dikerjakan tim IT, tidak dibalas agen CS' : ''));
+            }
         } catch (\Throwable $e) {
             logIt('GRUP catat: gagal menyimpan pesan grup: ' . $e->getMessage());
+        }
+        if ($gerbangGrup) {
+            http_response_code(200);
+            exit('OK');   // bot berhenti di sini: TIDAK ada balasan ke grup
         }
         if ($dipanggilIt) {
             http_response_code(200);
@@ -688,10 +719,11 @@ if ($isGroup && $agenGrup) {
         exit('OK');
     }
 
-    // Grup ini punya agen dan agennya dipanggil: teruskan ke alur normal, tetapi
-    // tandai supaya prompt memakai gaya "anggota tim di grup" dan balasan tetap
+    // (Jalur lama) Grup ini punya agen dan agennya dipanggil: teruskan ke alur normal,
+    // tetapi tandai supaya prompt memakai gaya "anggota tim di grup" dan balasan tetap
     // dikirim ke grup. Nomor grup dipakai apa adanya ($phone), jadi riwayat &
     // jeda disimpan per-grup — jembatan gateway yang tahu ini JID grup.
+    // TIDAK DILEWATI selama $gerbangGrup = true (aturan Owner 15 Okt 2026).
     $isGroupDilayani = true;
     $GLOBALS['_bot_wa_is_group'] = true;
     $isGroup = false;
