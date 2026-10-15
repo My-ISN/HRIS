@@ -1691,6 +1691,39 @@ if ($type === 'audio' || $type === 'voice' || $type === 'ptt') {
     http_response_code(200); exit('OK');
 }
 
+// ── GERBANG DINI PENGANTARAN ADDRESS-BLOCK (celah ditutup 15 Okt 2026) ──────
+// Kenapa DIPASANG DI SINI: blok alamat/geocode di bawah ini menangkap lebih
+// dulu setiap pesan yang memuat alamat lengkap, lalu menjawab "Kami deteksi
+// lokasi kakak di sekitar…". Akibatnya pesan GABUNGAN alamat lengkap + niat
+// jadwal (contoh nyata: "kapan antar ke alamat saya? alamat saya di Jl Melati
+// Raya No. 10") dijawab jalur ongkir lama, dan baru dialihkan ke admin pada
+// pesan BERIKUTNYA — padahal Owner memutuskan pengantaran WAJIB ke admin.
+//
+// Sengaja SEMPIT: hanya NIAT JADWAL (BotHandoffAntrean::alasanJadwalPengantaran()).
+//   • Pesan ALAMAT MURNI tanpa niat jadwal ("alamat saya di Jl Melati Raya No.
+//     10, Bekasi") TIDAK disentuh — tetap jalur ongkir/geocode lama.
+//   • Niat "ambil/jemput setelah sewa selesai" juga dikecualikan, supaya blok
+//     retrieval lama (di bawah) tetap jadi penangan pesan seperti itu.
+//
+// Gerbang AKHIR (tepat sebelum AI) tetap ada untuk sisa pesan pengantaran;
+// keduanya memakai fungsi yang sama supaya kata-kata & antreannya tidak beda.
+if (!$isAdmin && !$isGroupDilayani && !$isLocation) {
+    $sebabJadwalDini = BotHandoffAntrean::alasanJadwalPengantaran((string) $text);
+
+    if ($sebabJadwalDini !== null) {
+        alihkanPengantaranKeAdmin(
+            $pdo,
+            $phone,
+            (string) $text,
+            $sebabJadwalDini,
+            $data['pushName'] ?? null,
+            $token,
+            $url,
+            'dini'
+        );
+    }
+}
+
 // -- Handle KONFIRMASI alamat teks yang baru di-geocode --
 $pendingAddrConfirm = expGetPending($pdo, $phone, 'address_confirm');
 $addrConfirmDilepas = false;
@@ -2383,72 +2416,31 @@ if (isLaptopQuery($text) && !$isLocation && !$isPerpanjang && !$alreadySentCatal
 // (hanya bisa dibaca staff ber-menu Rent Plan), lalu berhenti — jadi tidak ada
 // lagi bot yang mengarang atau menjanjikan jadwal.
 //
-// Diletakkan TEPAT SEBELUM AI dipanggil supaya semua gerbang yang sudah ada
-// (alamat/geocode, lokasi, ambil-jemput saat sewa selesai, katalog, cek data,
-// minta admin) tetap menang lebih dulu — aturan lama tidak dicabut.
+// DUA GERBANG memakai SATU fungsi yang sama (alihkanPengantaranKeAdmin()):
+//   • GERBANG DINI — dipasang SEBELUM blok alamat/geocode (lihat "GERBANG DINI
+//     PENGANTARAN ADDRESS-BLOCK" di atas). Ia hanya bereaksi pada NIAT JADWAL
+//     (BotHandoffAntrean::alasanJadwalPengantaran()). Celah yang ditutup: pesan
+//     GABUNGAN alamat + niat jadwal ("kapan antar ke alamat saya? alamat saya di
+//     Jl Melati Raya No. 10") dulu direbut blok geocode dan baru dialihkan ke
+//     admin pada pesan BERIKUTNYA.
+//   • GERBANG AKHIR — yang ini, tepat SEBELUM AI dipanggil, menangkap seluruh
+//     sisa pesan pengantaran (mis. "alamat kirimnya di mana?"). Semua gerbang
+//     lama (lokasi, ambil-jemput saat sewa selesai, katalog, cek data, minta
+//     admin) tetap menang lebih dulu — aturan lama tidak dicabut.
 if (!$isAdmin && !$isGroupDilayani) {
     $sebabPengantaran = BotHandoffAntrean::alasanPengantaran((string) $text);
 
     if ($sebabPengantaran !== null) {
-        $replyAntar = BotHandoffAntrean::balasanPengantaran();
-
-        sendWA($phone, $replyAntar, $token, $url);
-        saveHistory($pdo, $phone, 'user', $text);
-        saveHistory($pdo, $phone, 'assistant', $replyAntar);
-
-        // 1) Masuk antrean aplikasi staff: "ada pesan yang harus dibalas".
-        $idAntreanAntar = 0;
-        try {
-            $idAntreanAntar = BotHandoffAntrean::catat(
-                $pdo,
-                $phone,
-                $text,
-                BotHandoffAntrean::JENIS_PENGANTARAN,
-                $data['pushName'] ?? null
-            );
-        } catch (\Throwable $e) {
-            logIt("PENGANTARAN KE ADMIN: gagal mencatat antrean: " . $e->getMessage());
-        }
-
-        // 2) Kabar grup internal dibaca DULU (sebelum baris jeda diperbarui) untuk
-        //    membatasi 1 pesan / 30 menit per nomor; antrean aplikasi tetap
-        //    diperbarui setiap pesan tanpa membanjiri grup.
-        $kabarAntarTerakhir = '';
-        try {
-            $stmtKabarAntar = $pdo->prepare("SELECT updated_at FROM bot_paused_phones WHERE phone = ? AND paused_by = 'handoff'");
-            $stmtKabarAntar->execute([$phone]);
-            $kabarAntarTerakhir = (string) $stmtKabarAntar->fetchColumn();
-        } catch (\Throwable $e) {
-            logIt("PENGANTARAN KE ADMIN: gagal membaca riwayat kabar: " . $e->getMessage());
-        }
-
-        // 3) Bot dijeda seperti jalur handoff yang sudah ada (bukan notifikasi WA
-        //    ke admin — setelan $KABARI_ADMIN_SAAT_HANDOFF tidak diubah di sini).
-        $nowAntar = date('Y-m-d H:i:s');
-        $pdo->prepare("INSERT INTO bot_paused_phones (phone, paused_by, status, created_at, updated_at) VALUES (?, 'handoff', 'paused', ?, ?) ON DUPLICATE KEY UPDATE paused_by='handoff', status='paused', created_at=VALUES(created_at), updated_at=VALUES(updated_at)")
-            ->execute([$phone, $nowAntar, $nowAntar]);
-
-        // 4) Eskalasi grup internal yang SUDAH ada tetap jalan.
-        $perluKabarAntar = $kabarAntarTerakhir === ''
-            || (time() - (int) strtotime($kabarAntarTerakhir)) >= 1800;
-        if ($perluKabarAntar) {
-            sendWA(
-                GRUP_TIM_ISKOM_JID,
-                "🚚 *Pesan pengantaran/jadwal — butuh admin*\n\n"
-                . "Nomor: wa.me/{$phone}\n"
-                . "Sebab: {$sebabPengantaran}\n"
-                . "Pesan: \"" . mb_substr((string) $text, 0, 180) . "\"\n\n"
-                . "Antrean aplikasi: id #{$idAntreanAntar} — menu *Rent Plan* → notifikasi \"ada pesan yang harus dibalas\".\n"
-                . "Bot saya jeda dulu untuk nomor ini; setelah selesai ketik *play bot* di chat pelanggan tsb.",
-                $token,
-                $url
-            );
-        }
-
-        logIt("PENGANTARAN KE ADMIN: phone=$phone sebab='{$sebabPengantaran}' antrean="
-            . ($idAntreanAntar > 0 ? "#{$idAntreanAntar}" : 'GAGAL DICATAT')
-            . " kabar_grup=" . ($perluKabarAntar ? 'kirim' : 'tidak (baru dikabari <30 menit)'));
-        http_response_code(200); exit('OK');
+        alihkanPengantaranKeAdmin(
+            $pdo,
+            $phone,
+            (string) $text,
+            $sebabPengantaran,
+            $data['pushName'] ?? null,
+            $token,
+            $url,
+            'akhir'
+        );
     }
 }
 
@@ -3075,6 +3067,95 @@ function botSaveConfig($cfg) {
 
 function logIt($msg) {
     file_put_contents(LOG_FILE, date('Y-m-d H:i:s')." | $msg\n", FILE_APPEND);
+}
+
+/**
+ * SATU-SATUNYA jalur "pesan pengantaran/jadwal WAJIB ke admin" (perintah Owner
+ * 15 Okt 2026). Dipanggil DUA gerbang di webhook — gerbang DINI (sebelum blok
+ * alamat/geocode, hanya niat jadwal) dan gerbang AKHIR (sebelum AI) — supaya
+ * kata-kata bot, isi antrean, jeda bot, dan eskalasi grupnya persis sama dan
+ * tidak pernah lepas sinkron.
+ *
+ * Urutannya sengaja: balas pelanggan dulu → catat antrean aplikasi staff →
+ * baca riwayat kabar grup → jeda bot → kabari grup internal (maks 1 pesan /
+ * 30 menit per nomor). Notifikasi WA ke nomor admin TIDAK diubah di sini —
+ * setelan $KABARI_ADMIN_SAAT_HANDOFF tetap seperti sekarang.
+ *
+ * Fungsi ini SELALU mengakhiri request (HTTP 200 + exit), persis seperti
+ * gerbang lama yang digantikannya.
+ *
+ * @param string $gerbang 'dini' | 'akhir' — hanya untuk jejak di log bot.
+ */
+function alihkanPengantaranKeAdmin(
+    PDO $pdo,
+    string $phone,
+    string $text,
+    string $sebab,
+    ?string $nama,
+    string $token,
+    string $url,
+    string $gerbang = 'akhir'
+): void {
+    $replyAntar = BotHandoffAntrean::balasanPengantaran();
+
+    sendWA($phone, $replyAntar, $token, $url);
+    saveHistory($pdo, $phone, 'user', $text);
+    saveHistory($pdo, $phone, 'assistant', $replyAntar);
+
+    // 1) Masuk antrean aplikasi staff: "ada pesan yang harus dibalas".
+    $idAntreanAntar = 0;
+    try {
+        $idAntreanAntar = BotHandoffAntrean::catat(
+            $pdo,
+            $phone,
+            $text,
+            BotHandoffAntrean::JENIS_PENGANTARAN,
+            $nama
+        );
+    } catch (\Throwable $e) {
+        logIt("PENGANTARAN KE ADMIN: gagal mencatat antrean: " . $e->getMessage());
+    }
+
+    // 2) Kabar grup internal dibaca DULU (sebelum baris jeda diperbarui) untuk
+    //    membatasi 1 pesan / 30 menit per nomor; antrean aplikasi tetap
+    //    diperbarui setiap pesan tanpa membanjiri grup.
+    $kabarAntarTerakhir = '';
+    try {
+        $stmtKabarAntar = $pdo->prepare("SELECT updated_at FROM bot_paused_phones WHERE phone = ? AND paused_by = 'handoff'");
+        $stmtKabarAntar->execute([$phone]);
+        $kabarAntarTerakhir = (string) $stmtKabarAntar->fetchColumn();
+    } catch (\Throwable $e) {
+        logIt("PENGANTARAN KE ADMIN: gagal membaca riwayat kabar: " . $e->getMessage());
+    }
+
+    // 3) Bot dijeda seperti jalur handoff yang sudah ada (bukan notifikasi WA
+    //    ke admin — setelan $KABARI_ADMIN_SAAT_HANDOFF tidak diubah di sini).
+    $nowAntar = date('Y-m-d H:i:s');
+    $pdo->prepare("INSERT INTO bot_paused_phones (phone, paused_by, status, created_at, updated_at) VALUES (?, 'handoff', 'paused', ?, ?) ON DUPLICATE KEY UPDATE paused_by='handoff', status='paused', created_at=VALUES(created_at), updated_at=VALUES(updated_at)")
+        ->execute([$phone, $nowAntar, $nowAntar]);
+
+    // 4) Eskalasi grup internal yang SUDAH ada tetap jalan.
+    $perluKabarAntar = $kabarAntarTerakhir === ''
+        || (time() - (int) strtotime($kabarAntarTerakhir)) >= 1800;
+    if ($perluKabarAntar) {
+        sendWA(
+            GRUP_TIM_ISKOM_JID,
+            "🚚 *Pesan pengantaran/jadwal — butuh admin*\n\n"
+            . "Nomor: wa.me/{$phone}\n"
+            . "Sebab: {$sebab}\n"
+            . "Pesan: \"" . mb_substr($text, 0, 180) . "\"\n\n"
+            . "Antrean aplikasi: id #{$idAntreanAntar} — menu *Rent Plan* → notifikasi \"ada pesan yang harus dibalas\".\n"
+            . "Bot saya jeda dulu untuk nomor ini; setelah selesai ketik *play bot* di chat pelanggan tsb.",
+            $token,
+            $url
+        );
+    }
+
+    logIt("PENGANTARAN KE ADMIN ({$gerbang}): phone=$phone sebab='{$sebab}' antrean="
+        . ($idAntreanAntar > 0 ? "#{$idAntreanAntar}" : 'GAGAL DICATAT')
+        . " kabar_grup=" . ($perluKabarAntar ? 'kirim' : 'tidak (baru dikabari <30 menit)'));
+
+    http_response_code(200); exit('OK');
 }
 
 /**

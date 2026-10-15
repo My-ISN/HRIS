@@ -186,6 +186,94 @@ class BotHandoffAntrean
     }
 
     /**
+     * Pola NIAT JADWAL — bagian dari POLA_PENGANTARAN yang menanyakan atau
+     * menentukan KAPAN unit diantar (bukan sekadar menyebut alamat).
+     *
+     * Dipakai oleh GERBANG DINI di BotWA.php (lihat alasanJadwalPengantaran()):
+     * gerbang dini itu diletakkan SEBELUM blok alamat/geocode, jadi ia harus
+     * sempit — kalau terlalu luas, pesan ALAMAT MURNI (tanpa niat jadwal) akan
+     * tercuri dari jalur ongkir lama yang sudah benar.
+     */
+    private const POLA_JADWAL = [
+        // "bisa diantar besok pagi?", "kapan antar?", "minta dijemput ya"
+        'antar/jemput' => '/\b(?:antar|diantar|mengantar|antarkan|antarannya|anterin|anter|jemput|dijemput|menjemput|jemputan)\b/u',
+
+        // "kapan dikirim?", "jadwal pengantaran kapan?", "tanggal kirimnya kapan?"
+        'jadwal pengantaran' => '/\b(?:kapan|tanggal|tgl|jadwal|hari\s+apa|jam\s+berapa|jam\s+brp|pukul\s+berapa)\b[^.?!\n]{0,40}\b(?:antar|diantar|mengantar|antarkan|anterin|jemput|dijemput|menjemput|kirim|dikirim|pengantaran|pengiriman|sampai|tiba|datang)\b/u',
+
+        // "paling lambat jam 8 pagi", "harus sudah sampai di kantor"
+        'batas waktu kedatangan' => '/\b(?:harus|udah|sudah|paling\s+lambat|paling\s+telat|maksimal|minimal)\b[^.?!\n]{0,30}\b(?:jam|pukul|sekolah|kantor|kost|kos|sampai|tiba|datang|diantar|dikirim|antar)\b/u',
+
+        // "jam 9 pagi harus sudah di sekolah", "anak saya harus sudah di sekolah jam 9"
+        'jam kedatangan' => '/\b(?:jam|pukul)\s*\d{1,2}(?:\s*[.:]\s*\d{2})?\b/u',
+    ];
+
+    /**
+     * Niat MEMINTA UNIT DIAMBIL / DIJEMPUT SETELAH SEWA SELESAI.
+     *
+     * Pesan seperti ini sudah punya jalurnya sendiri di BotWA.php
+     * ("Handle jika sewa selesai & minta diambil/dijemput", blok RETRIEVAL lama)
+     * yang menjawab "kami info ke kurir dulu". Gerbang dini pengantaran TIDAK
+     * boleh mencurinya — inilah pengecualiannya.
+     */
+    private static function niatAmbilSetelahSewa(string $t): bool
+    {
+        // Sama seperti blok retrieval lama: "ambil sendiri"/"ambil langsung"
+        // justru BUKAN permintaan jemput (itu jalan keluar yang kita tawarkan).
+        if (strpos($t, 'ambil sendiri') !== false || strpos($t, 'ambil langsung') !== false) {
+            return false;
+        }
+
+        $adaAmbilUnit = (bool) preg_match('/\b(?:ambil|dambil|diambil|mengambil|jemput|dijemput|menjemput|kembalikan|mengembalikan|pengembalian)\b/u', $t)
+            && (bool) preg_match('/\b(?:laptop|unit|barang|sewa|rental)\b/u', $t);
+
+        if ($adaAmbilUnit) {
+            return true;
+        }
+
+        return (bool) preg_match('/\b(?:selesai\s+sewa|selesai\s+rental|minta\s+diambil|minta\s+dijemput|mau\s+diambil|mau\s+dijemput|tolong\s+diambil|tolong\s+dijemput)\b/u', $t);
+    }
+
+    /**
+     * NIAT JADWAL PENGANTARAN — versi sempit dari alasanPengantaran().
+     *
+     * Dipakai GERBANG DINI di BotWA.php yang dipasang SEBELUM blok alamat/geocode.
+     * Celah yang ditutup: pesan yang MENGGABUNGKAN alamat lengkap + niat jadwal
+     * (mis. "kapan antar ke alamat saya? alamat saya di Jl Melati Raya No. 10")
+     * dulu direbut blok geocode ("Kami deteksi lokasi kakak di sekitar…") sehingga
+     * baru dialihkan ke admin pada pesan BERIKUTNYA.
+     *
+     * @return string|null label niat jadwal, atau null bila (a) bukan soal
+     *                     pengantaran, (b) alamat/lokasi toko kita, atau
+     *                     (c) niat ambil/jemput setelah sewa selesai.
+     */
+    public static function alasanJadwalPengantaran(string $text): ?string
+    {
+        $t = self::normalisasi($text);
+        if ($t === '') {
+            return null;
+        }
+
+        foreach (self::POLA_DIKECUALIKAN as $pola) {
+            if (preg_match($pola, $t)) {
+                return null;
+            }
+        }
+
+        if (self::niatAmbilSetelahSewa($t)) {
+            return null;
+        }
+
+        foreach (self::POLA_JADWAL as $label => $pola) {
+            if (preg_match($pola, $t)) {
+                return $label;
+            }
+        }
+
+        return null;
+    }
+
+    /**
      * Balasan bot untuk pesan pengantaran: singkat, dan TIDAK menyebut jadwal
      * apa pun — jadwal dikonfirmasi admin. Dipakai webhook BotWA sekaligus
      * dipakai uji (tools/uji-antre-pengantaran-nyata.php) supaya kata-katanya
@@ -318,12 +406,15 @@ class BotHandoffAntrean
      * Isi antrean siap dikirim ke aplikasi staff.
      *
      * @param string $status 'belum' | 'sudah' | 'semua'
+     * @param int    $offset dilewati (halaman berikutnya) — dipakai aplikasi
+     *                      Android lewat rute alias `bot/handoff-antrean`.
      * @return array<int,array<string,mixed>>
      */
-    public static function daftar(PDO $pdo, string $status = self::STATUS_BELUM, int $limit = 50): array
+    public static function daftar(PDO $pdo, string $status = self::STATUS_BELUM, int $limit = 50, int $offset = 0): array
     {
         self::ensureSchema($pdo);
-        $limit = max(1, min($limit, 200));
+        $limit  = max(1, min($limit, 200));
+        $offset = max(0, $offset);
 
         $where = '';
         $param = [];
@@ -332,13 +423,15 @@ class BotHandoffAntrean
             $param[] = $status;
         }
 
+        $batas = $offset > 0 ? "LIMIT $limit OFFSET $offset" : "LIMIT $limit";
+
         $stmt = $pdo->prepare(
             "SELECT id, phone, nama, jenis, kutipan, status, ditangani_oleh, ditangani_pada,
                     catatan_penanganan, created_at, updated_at
              FROM " . self::tabel() . "
              $where
              ORDER BY (status = " . $pdo->quote(self::STATUS_BELUM) . ") DESC, updated_at DESC, id DESC
-             LIMIT $limit"
+             $batas"
         );
         $stmt->execute($param);
         $rows = $stmt->fetchAll(PDO::FETCH_ASSOC) ?: [];
@@ -367,6 +460,30 @@ class BotHandoffAntrean
         }
 
         return $hasil;
+    }
+
+    /**
+     * JUMLAH baris antrean (bukan panjang halaman).
+     *
+     * Dipisahkan dari daftar() dengan sengaja: aplikasi Android meminta
+     * `limit=1` hanya untuk badge, jadi angka yang ditampilkan harus tetap
+     * jumlah SELURUH antrean — bukan 1.
+     */
+    public static function jumlahAntrean(PDO $pdo, string $status = self::STATUS_BELUM): int
+    {
+        self::ensureSchema($pdo);
+
+        $where = '';
+        $param = [];
+        if (in_array($status, [self::STATUS_BELUM, self::STATUS_SUDAH], true)) {
+            $where = 'WHERE status = ?';
+            $param[] = $status;
+        }
+
+        $stmt = $pdo->prepare("SELECT COUNT(*) FROM " . self::tabel() . " $where");
+        $stmt->execute($param);
+
+        return (int) $stmt->fetchColumn();
     }
 
     /** Nama staf penangan (user_id => nama), dipakai untuk kolom "penangan". */
