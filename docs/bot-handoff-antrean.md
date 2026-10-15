@@ -22,7 +22,32 @@ perintah Owner 13 Okt). Pelanggan lalu mengeluh *"Adminnya belum telpon saya"*.
 | Notifikasi WA ke nomor admin | **Tidak diubah** — tetap mengikuti setelan yang berlaku (`$KABARI_ADMIN_SAAT_HANDOFF`). |
 | Eskalasi grup internal (`120363407269753786`) | Tetap jalan, dibatasi 1 pesan / 30 menit per nomor supaya tidak membanjiri grup. |
 | Antrean aplikasi staff | Dibuat/diperbarui pada **setiap** pesan pengantaran (`bot_handoff_antrean`). |
-| Gerbang yang sudah ada | Tidak dicabut: gerbang alamat/geocode, share-location, ambil-jemput saat sewa selesai, katalog, cek data, minta admin semua tetap menang lebih dulu. Pengalihan pengantaran diletakkan tepat sebelum AI dipanggil. |
+| Gerbang yang sudah ada | Tidak dicabut: blok alamat/geocode, share-location, ambil-jemput saat sewa selesai, katalog, cek data, minta admin semua tetap menang lebih dulu (kecuali pada satu hal di bawah). |
+| Dua gerbang pengantaran | **Gerbang DINI** (baris ~1694, di ATAS blok alamat/geocode) hanya bereaksi pada **niat jadwal** lewat `BotHandoffAntrean::alasanJadwalPengantaran()`; **gerbang AKHIR** (tepat sebelum AI) menangkap seluruh sisa pesan pengantaran lewat `alasanPengantaran()`. Keduanya memakai satu fungsi `alihkanPengantaranKeAdmin()` di `BotWA.php`, jadi balasan/antrean/jeda/eskalasi grupnya tidak pernah berbeda. |
+
+### Celah yang ditutup: pesan "alamat + niat jadwal"
+
+Blok alamat/geocode lama ada **di atas** gerbang pengantaran. Pesan yang menggabungkan
+alamat lengkap dengan niat jadwal — contoh nyata
+`"kapan antar ke alamat saya? alamat saya di Jl Melati Raya No. 10, Bekasi"` — direbut
+blok itu dulu (balasannya *"Kami deteksi lokasi kakak di sekitar…"*), sehingga pesan
+pelanggan baru dialihkan ke admin pada pesan **berikutnya**.
+
+Gerbang dini menutupnya **tanpa mengubah jalur ongkir lama**:
+
+| Kalimat | Dulu | Sekarang |
+|---|---|---|
+| kapan antar ke alamat saya? alamat saya di Jl Melati Raya No. 10, Bekasi | blok alamat/geocode | **admin sejak pesan pertama** |
+| bisa diantar hari ini ke Jl Melati Raya No. 10, Bekasi? saya tunggu ya kak | blok alamat/geocode | **admin sejak pesan pertama** |
+| alamat saya di Jl Melati Raya No. 10, Bekasi, tolong diantar jam 08.30 pagi | blok alamat/geocode | **admin sejak pesan pertama** |
+| alamat saya di Jl Melati Raya No. 10, Bekasi (alamat **murni**) | jalur ongkir | **jalur ongkir (tidak berubah)** |
+| sewa saya sudah selesai, tolong dijemput laptopnya | blok retrieval | **blok retrieval (tidak berubah)** |
+
+Karena gerbang dini berada **sebelum** blok retrieval (~baris 2182), niat
+"ambil/jemput setelah sewa selesai" diberi pengecualian eksplisit di
+`niatAmbilSetelahSewa()` supaya blok retrieval lama tetap jadi penangannya.
+Bukti: `php tools/uji-gerbang-dini-pengantaran.php` (menampilkan urutan baris gerbang
+beserta jalur tiap kalimat) dan `php tests/unit/bot_gerbang_dini_pengantaran_test.php`.
 
 Aturan pengenalan kalimat ada di `App\Libraries\BotHandoffAntrean::alasanPengantaran()`
 (label: `antar/jemput`, `jadwal pengantaran`, `tujuan pengantaran`, `topik pengantaran`,
@@ -73,6 +98,35 @@ Kode: `400` tanpa `user_id`/`handoff_id`, `403` tanpa hak akses menu Rent Plan,
 `404` bila antrean tidak ada atau sudah ditandai dibalas sebelumnya (bukti penanganan
 tidak bisa tertimpa).
 
+### Alias yang dipakai APLIKASI ANDROID (kontrak `android-iskom`)
+
+Aplikasi (`AppConstants.baseUrl = https://istanakomputer.com/HRIS/mobileapi`) memanggil
+`$baseUrl . '/bot/handoff-antrean'` dan `$baseUrl . '/bot/handoff-selesai'`, jadi
+backend menyediakan **rute alias** — alamat lama di atas TETAP ada, keduanya menuju
+controller yang sama.
+
+```bash
+# badge & daftar "pesan perlu dibalas"
+GET  /HRIS/mobileapi/bot/handoff-antrean?user_id=152&limit=1&offset=0
+
+# tandai sudah dibalas (nama parameter `id`, bukan `handoff_id`)
+POST /HRIS/mobileapi/bot/handoff-selesai   user_id=152&id=1&catatan=Sudah+dihubungi
+```
+
+Balasan `bot/handoff-antrean` (bentuk yang dibaca aplikasi — `data` berupa DAFTAR):
+
+```json
+{"status":true,"akses":true,"jumlah":1,"data":[
+  {"id":"1","nomor":"6289654561849","nama":"Pelanggan WA 6289654561849",
+   "pesan":"Berarti jam 08.30 sdh diantar ke rmh saya","waktu":"2026-10-15 18:32:05",
+   "belum_dibalas":1,"jenis":"pengantaran"}]}
+```
+
+`jumlah` = jumlah **seluruh** antrean belum dibalas, bukan panjang halaman — aplikasi
+memanggil `limit=1` hanya untuk badge, jadi angkanya tetap benar.
+Yang tidak berhak: HTTP `403` dengan `"status":true,"akses":false,"jumlah":0,"data":[]`
+supaya aplikasi bisa membedakan "ditolak server" dari "server tidak menjawab".
+
 ## Siapa yang boleh menerima (hak akses menu Rent Plan)
 
 Diperiksa dari `ci_staff_roles` — mekanisme yang sama dengan
@@ -99,17 +153,20 @@ semua pelanggan, dan permintaan tanpa `user_id`.
 ## Uji
 
 ```bash
-php tests/unit/bot_handoff_antrean_test.php        # logika + SQLite, tanpa DB
-php tests/unit/handoff_notif_endpoint_test.php     # endpoint: 400/403/404/200 + isi antrean
-php tools/uji-antre-pengantaran-nyata.php          # data nyata produksi (BACA-SAJA) + daftar penerima
+php tests/unit/bot_handoff_antrean_test.php                 # logika + SQLite, tanpa DB
+php tests/unit/bot_gerbang_dini_pengantaran_test.php        # gerbang dini: bentuk kode + kalimat campuran
+php tests/unit/handoff_notif_endpoint_test.php              # endpoint lama + alias aplikasi: 400/403/404/200
+php tools/uji-gerbang-dini-pengantaran.php                  # dry-run jalur tiap kalimat (tanpa DB)
+php tools/uji-antre-pengantaran-nyata.php                   # data nyata produksi (BACA-SAJA) + daftar penerima
 ```
 
 `tools/uji-antre-pengantaran-nyata.php` hanya membaca produksi (SELECT) dan tidak pernah
 mengirim pesan WhatsApp; antreannya dijalankan di SQLite lokal.
 
-## Belum termasuk (diputuskan di luar perubahan ini)
+## Yang di luar perubahan ini
 
-- **Sisi aplikasi Android** (`android-iskom`): menampilkan badge/notifikasi di menu Rent Plan
-  dan tombol "sudah dibalas" yang memanggil dua endpoint di atas. Repo terpisah.
-- **Deploy/merge**: menunggu keputusan IT Manager; setelan `$KABARI_ADMIN_SAAT_HANDOFF`
-  sengaja tidak diubah.
+- Sisi aplikasi Android (`android-iskom`, cabang `feat/pesan-perlu-dibalas`): tampilan
+  badge/tombol "sudah dibalas" — repo terpisah; kontraknya sudah diselaraskan di sini
+  lewat rute alias `bot/handoff-antrean` + `bot/handoff-selesai`.
+- Setelan `$KABARI_ADMIN_SAAT_HANDOFF` sengaja tidak diubah (notifikasi WA ke nomor admin
+  tetap mengikuti setelan berjalan).
