@@ -1478,6 +1478,11 @@ $routes->group('mobileapi', ['filter' => 'mobile_maintenance'], function ($route
 	// Rent Plan
 	$routes->get('get_rent_plans', 'MobileApi::get_rent_plans');
 	$routes->get('get_order_history', 'MobileApi::get_order_history');
+
+	// Notifikasi "ada pesan yang harus dibalas" (pengantaran/admin) — hanya
+	// untuk staff ber-menu Rent Plan, lihat HandoffNotifController.
+	$routes->get('get_handoff_antrean', 'MobileApi::get_handoff_antrean');
+	$routes->post('tandai_handoff_dibalas', 'MobileApi::tandai_handoff_dibalas');
 	$routes->get('get_rent_plan_detail', 'MobileApi::get_rent_plan_detail');
 	$routes->post('update_rent_plan_status', 'MobileApi::update_rent_plan_status');
 	$routes->post('update_rent_plan_detail', 'MobileApi::update_rent_plan_detail');

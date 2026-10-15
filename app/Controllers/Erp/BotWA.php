@@ -6,6 +6,7 @@ use App\Models\UsersModel;
 use App\Models\SystemModel;
 use App\Libraries\WhatsAppEmotionDetector;
 use App\Libraries\WhatsAppConversationState;
+use App\Libraries\BotHandoffAntrean;
 use PDO;
 use Exception;
 use DateTime;
@@ -2080,6 +2081,17 @@ if ($isAdminRequest && !$isGroupDilayani) {
     sendWA($phone, $replyMsg, $token, $url);
     saveHistory($pdo, $phone, 'user',      $text);
     saveHistory($pdo, $phone, 'assistant', $replyMsg);
+
+    // Sekaligus dicatat di antrean APLIKASI staff (menu Rent Plan), supaya
+    // kalimat "kami sambungkan ke admin" benar-benar punya tindak lanjut yang
+    // bisa dilihat staff — bukan janji kosong (kejadian 15 Okt 2026:
+    // pelanggan 6289654561849 menunggu ditelepon, tak ada admin yang tahu).
+    try {
+        BotHandoffAntrean::catat($pdo, $phone, $text, BotHandoffAntrean::JENIS_MINTA_ADMIN, $data['pushName'] ?? null);
+    } catch (\Throwable $e) {
+        logIt("ANTREAN MINTA ADMIN: gagal mencatat: " . $e->getMessage());
+    }
+
     logIt("ADMIN REQUEST: $phone di-pause 1 jam");
     http_response_code(200); exit('OK');
 }
@@ -2355,6 +2367,89 @@ if (isLaptopQuery($text) && !$isLocation && !$isPerpanjang && !$alreadySentCatal
 
     logIt("CATALOG SENT (Natural Language)");
     http_response_code(200); exit('OK');
+}
+
+// ── PENGANTARAN / JADWAL ANTAR WAJIB KE ADMIN (perintah Owner 15 Okt 2026) ──
+// Kejadian nyata 15 Okt 2026, nomor 6289654561849: pelanggan meminta laptopnya
+// "diantar jam 08.30 sdh di rmh" karena anaknya harus sudah di sekolah jam 9.
+// AI menjawab "untuk jam pengantarannya nanti kami sambungkan ke admin" —
+// TETAPI tidak ada admin yang benar-benar diberi tahu, sebab notifikasi WA ke
+// nomor admin memang dimatikan ($KABARI_ADMIN_SAAT_HANDOFF = false, perintah
+// Owner 13 Okt). Pelanggan lalu mengeluh "Adminnya belum telpon saya".
+//
+// Aturan sekarang: pesan soal pengantaran / jadwal antar-jemput / alamat kirim /
+// jam kedatangan TIDAK dijawab bot sendiri. Bot hanya menyatakan bahwa ADMIN
+// yang mengonfirmasi jadwalnya, mencatat pesan itu di antrean APLIKASI staff
+// (hanya bisa dibaca staff ber-menu Rent Plan), lalu berhenti — jadi tidak ada
+// lagi bot yang mengarang atau menjanjikan jadwal.
+//
+// Diletakkan TEPAT SEBELUM AI dipanggil supaya semua gerbang yang sudah ada
+// (alamat/geocode, lokasi, ambil-jemput saat sewa selesai, katalog, cek data,
+// minta admin) tetap menang lebih dulu — aturan lama tidak dicabut.
+if (!$isAdmin && !$isGroupDilayani) {
+    $sebabPengantaran = BotHandoffAntrean::alasanPengantaran((string) $text);
+
+    if ($sebabPengantaran !== null) {
+        $replyAntar = BotHandoffAntrean::balasanPengantaran();
+
+        sendWA($phone, $replyAntar, $token, $url);
+        saveHistory($pdo, $phone, 'user', $text);
+        saveHistory($pdo, $phone, 'assistant', $replyAntar);
+
+        // 1) Masuk antrean aplikasi staff: "ada pesan yang harus dibalas".
+        $idAntreanAntar = 0;
+        try {
+            $idAntreanAntar = BotHandoffAntrean::catat(
+                $pdo,
+                $phone,
+                $text,
+                BotHandoffAntrean::JENIS_PENGANTARAN,
+                $data['pushName'] ?? null
+            );
+        } catch (\Throwable $e) {
+            logIt("PENGANTARAN KE ADMIN: gagal mencatat antrean: " . $e->getMessage());
+        }
+
+        // 2) Kabar grup internal dibaca DULU (sebelum baris jeda diperbarui) untuk
+        //    membatasi 1 pesan / 30 menit per nomor; antrean aplikasi tetap
+        //    diperbarui setiap pesan tanpa membanjiri grup.
+        $kabarAntarTerakhir = '';
+        try {
+            $stmtKabarAntar = $pdo->prepare("SELECT updated_at FROM bot_paused_phones WHERE phone = ? AND paused_by = 'handoff'");
+            $stmtKabarAntar->execute([$phone]);
+            $kabarAntarTerakhir = (string) $stmtKabarAntar->fetchColumn();
+        } catch (\Throwable $e) {
+            logIt("PENGANTARAN KE ADMIN: gagal membaca riwayat kabar: " . $e->getMessage());
+        }
+
+        // 3) Bot dijeda seperti jalur handoff yang sudah ada (bukan notifikasi WA
+        //    ke admin — setelan $KABARI_ADMIN_SAAT_HANDOFF tidak diubah di sini).
+        $nowAntar = date('Y-m-d H:i:s');
+        $pdo->prepare("INSERT INTO bot_paused_phones (phone, paused_by, status, created_at, updated_at) VALUES (?, 'handoff', 'paused', ?, ?) ON DUPLICATE KEY UPDATE paused_by='handoff', status='paused', created_at=VALUES(created_at), updated_at=VALUES(updated_at)")
+            ->execute([$phone, $nowAntar, $nowAntar]);
+
+        // 4) Eskalasi grup internal yang SUDAH ada tetap jalan.
+        $perluKabarAntar = $kabarAntarTerakhir === ''
+            || (time() - (int) strtotime($kabarAntarTerakhir)) >= 1800;
+        if ($perluKabarAntar) {
+            sendWA(
+                GRUP_TIM_ISKOM_JID,
+                "🚚 *Pesan pengantaran/jadwal — butuh admin*\n\n"
+                . "Nomor: wa.me/{$phone}\n"
+                . "Sebab: {$sebabPengantaran}\n"
+                . "Pesan: \"" . mb_substr((string) $text, 0, 180) . "\"\n\n"
+                . "Antrean aplikasi: id #{$idAntreanAntar} — menu *Rent Plan* → notifikasi \"ada pesan yang harus dibalas\".\n"
+                . "Bot saya jeda dulu untuk nomor ini; setelah selesai ketik *play bot* di chat pelanggan tsb.",
+                $token,
+                $url
+            );
+        }
+
+        logIt("PENGANTARAN KE ADMIN: phone=$phone sebab='{$sebabPengantaran}' antrean="
+            . ($idAntreanAntar > 0 ? "#{$idAntreanAntar}" : 'GAGAL DICATAT')
+            . " kabar_grup=" . ($perluKabarAntar ? 'kirim' : 'tidak (baru dikabari <30 menit)'));
+        http_response_code(200); exit('OK');
+    }
 }
 
 $knowledge = buildFullKnowledge($pdo);

@@ -135,6 +135,11 @@ class MobileApi extends BaseMobileController
         // RentPlanController
         'get_rent_plans'            => \App\Controllers\Mobile\RentPlanController::class,
         'get_order_history'         => \App\Controllers\Mobile\RentPlanController::class,
+
+        // HandoffNotifController — antrean "ada pesan yang harus dibalas"
+        // (pengantaran/jadwal antar), hanya staff ber-menu Rent Plan.
+        'get_handoff_antrean'       => \App\Controllers\Mobile\HandoffNotifController::class,
+        'tandai_handoff_dibalas'    => \App\Controllers\Mobile\HandoffNotifController::class,
         'get_rent_plan_detail'      => \App\Controllers\Mobile\RentPlanController::class,
         'update_rent_plan_status'   => \App\Controllers\Mobile\RentPlanController::class,
         'update_rent_plan_detail'   => \App\Controllers\Mobile\RentPlanController::class,

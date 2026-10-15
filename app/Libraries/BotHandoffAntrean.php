@@ -186,6 +186,19 @@ class BotHandoffAntrean
     }
 
     /**
+     * Balasan bot untuk pesan pengantaran: singkat, dan TIDAK menyebut jadwal
+     * apa pun — jadwal dikonfirmasi admin. Dipakai webhook BotWA sekaligus
+     * dipakai uji (tools/uji-antre-pengantaran-nyata.php) supaya kata-katanya
+     * satu sumber, tidak ditulis dua kali.
+     */
+    public static function balasanPengantaran(): string
+    {
+        return "Baik kak 🙏 Untuk pengantaran & jadwal antar, admin kami yang akan konfirmasi jadwalnya ke kakak ya.\n\n"
+             . "Pesan kakak sudah saya teruskan ke admin (beserta nomor kakak) supaya segera dihubungi. "
+             . "Terima kasih sudah sabar menunggu 🙏";
+    }
+
+    /**
      * Catat pesan yang butuh dibalas admin.
      *
      * Satu nomor hanya punya SATU baris terbuka (status 'belum') per jenis:
