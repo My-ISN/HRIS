@@ -3388,26 +3388,82 @@ function sendWA($phone, $msg, $token, $url, $buttons = null, $link = null, $allo
     }
 
     // Keputusan Owner 14 Okt 2026: bila semua percobaan habis dan kirim tetap
-    // gagal, pesan TIDAK hilang diam-diam — dicatat ke antrean berkas supaya
-    // bisa dikirim ulang/ditindaklanjuti. Ditulis apa adanya, tidak boleh
-    // melempar galat (kalau tidak, webhook balas HTTP 500).
+    // gagal, pesan TIDAK hilang diam-diam. Sejak 15 Okt 2026 kegagalan ini masuk
+    // ke antrean yang PUNYA PEMBACA (`ci_wa_outbox` -> `php spark wa:outbox`,
+    // batas 3 percobaan + jeda makin panjang + satu peringatan per jam), bukan
+    // lagi hanya ke berkas `bot/wa_gagal_antrean.jsonl` yang tidak dibaca siapa pun.
+    // Tidak boleh melempar galat (kalau tidak, webhook balas HTTP 500).
     if ($http !== 200) {
-        try {
-            $barisGagal = json_encode(array(
-                'waktu'    => date('c'),
-                'phone'    => $phone,
-                'endpoint' => $endpoint,
-                'http'     => $http,
-                'pesan'    => $msg,
-            ), JSON_UNESCAPED_UNICODE);
-            file_put_contents(ANTREAN_GAGAL_FILE, $barisGagal . "\n", FILE_APPEND | LOCK_EX);
-            logIt("SEND GAGAL TOTAL: phone=$phone endpoint=$endpoint http=$http -> masuk antrean (wa_gagal_antrean.jsonl)");
-        } catch (\Throwable $e) {
-            logIt("SEND GAGAL TOTAL: phone=$phone http=$http, antrean gagal ditulis: " . $e->getMessage());
+        $idAntre = antrekanBalasanGagal($phone, $msg, $http, $endpoint);
+        if ($idAntre > 0) {
+            logIt("SEND GAGAL TOTAL: phone=$phone endpoint=$endpoint http=$http -> antrean kirim ulang ci_wa_outbox id=$idAntre");
+        } else {
+            logIt("SEND GAGAL TOTAL: phone=$phone endpoint=$endpoint http=$http -> GAGAL masuk antrean (periksa sambungan basis data/webhook)");
         }
     }
 
     return $http;
+}
+
+/**
+ * Masukkan balasan bot yang gagal terkirim ke antrean `WaOutbox` (tabel
+ * `ci_wa_outbox`) — antrean yang punya pengirim ulang, batas percobaan, dan
+ * peringatan. Kembalian: id baris antrean (0 bila antrean tidak bisa ditulis).
+ *
+ * Sebab nyata 15 Okt 2026 19:24: balasan ke 62895384314416 (`SEND HTTP 0`) hanya
+ * ditulis ke `bot/wa_gagal_antrean.jsonl` — berkas yang TIDAK PUNYA PEMBACA, jadi
+ * balasannya tidak pernah dikirim ulang dan tidak ada satu pun peringatan ke manusia.
+ * Tambahan: salinan HRIS di VPS memetakan jalur berkas itu ke folder yang tidak ada,
+ * sehingga jejaknya pun hilang. Karena itu antrean (basis data) yang jadi SUMBER
+ * KEBENARAN; berkas jsonl hanya jejak tambahan dan ditulis kalau foldernya ada.
+ *
+ * Fungsi ini TIDAK boleh melempar galat: dipanggil dari jalur webhook.
+ */
+function antrekanBalasanGagal($phone, $msg, $http, $endpoint = '') {
+    $id = 0;
+    $sebab = 'SEND HTTP ' . (int) $http . ($endpoint !== '' ? ' dari ' . $endpoint : '');
+    try {
+        // Pakai PDO yang sudah disambung webhook (connectDB()) supaya tidak membuat
+        // sambungan kedua; kalau tidak ada, WaOutbox menyambung sendiri.
+        if (isset($GLOBALS['_bot_wa_pdo']) && $GLOBALS['_bot_wa_pdo'] instanceof \PDO) {
+            \App\Libraries\WaOutbox::setPdoProvider(function () {
+                return (isset($GLOBALS['_bot_wa_pdo']) && $GLOBALS['_bot_wa_pdo'] instanceof \PDO)
+                    ? $GLOBALS['_bot_wa_pdo'] : null;
+            });
+        }
+        // Kunci dedupe memuat sidik isi pesan: dua balasan BERBEDA ke satu nomor pada
+        // hari yang sama harus jadi dua baris (kalau digabung, teks pesan pertama yang
+        // menang dan pesan kedua hilang — persis kasus 19:24:27 & 19:24:40).
+        $kunci = 'bot_balasan:' . $phone . ':' . date('Ymd') . ':' . substr(md5((string) $msg), 0, 12);
+        $id = \App\Libraries\WaOutbox::simpan('bot_balasan', (string) $phone, '', (string) $msg, (int) $http, $sebab, $kunci);
+    } catch (\Throwable $e) {
+        logIt('SEND GAGAL TOTAL: phone=' . $phone . ' antrean kirim ulang gagal disimpan: ' . $e->getMessage());
+    }
+
+    // Jejak berkas — BUKAN sumber kebenaran. Hanya ditulis kalau foldernya benar-benar
+    // ada dan bisa ditulis; dulu jalur ini menunjuk folder yang tidak ada (salinan VPS)
+    // dan gagal tanpa suara.
+    try {
+        $folder = dirname(ANTREAN_GAGAL_FILE);
+        if (is_dir($folder) && is_writable($folder)) {
+            file_put_contents(
+                ANTREAN_GAGAL_FILE,
+                json_encode(array(
+                    'waktu'    => date('c'),
+                    'phone'    => $phone,
+                    'endpoint' => $endpoint,
+                    'http'     => $http,
+                    'antrean'  => $id,
+                    'pesan'    => $msg,
+                ), JSON_UNESCAPED_UNICODE) . "\n",
+                FILE_APPEND | LOCK_EX
+            );
+        }
+    } catch (\Throwable $e) {
+        // jejak adalah bonus; kegagalannya tidak boleh mengganggu jalur kirim
+    }
+
+    return $id;
 }
 
 function callAI($endpoint, $apiKey, $model, $system, $messages) {
