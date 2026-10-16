@@ -80,6 +80,11 @@ $routes->match(['get', 'post'], 'mobileapi/toggle_reminder', 'Mobile\ReminderCon
 $routes->match(['get', 'post'], 'mobileapi/delete_reminder', 'Mobile\ReminderController::delete_reminder');
 $routes->match(['get', 'post'], 'mobileapi/check_due_reminders', 'Mobile\ReminderController::check_due_reminders');
 
+// ── Mobile Approval Hub (Pusat Persetujuan Super Admin) ──
+$routes->get('mobileapi/get_agent_approvals', 'Mobile\ApprovalController::get_agent_approvals');
+$routes->post('mobileapi/decide_agent_approval', 'Mobile\ApprovalController::decide_agent_approval');
+$routes->get('mobileapi/notify_approval_test', 'Mobile\ApprovalController::notify_approval_test');
+
 // ── KPI TEMPLATES MASTER ──
 $routes->get('erp/master-kpi-templates', 'MasterKpiTemplates::index', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
 $routes->get('erp/master-kpi-templates/list', 'MasterKpiTemplates::list', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
@@ -1625,6 +1630,11 @@ $routes->group('mobileapi', ['filter' => 'mobile_maintenance'], function ($route
 	$routes->post('save_note', 'MobileApi::save_note');
 	$routes->post('delete_note', 'MobileApi::delete_note');
 	$routes->post('toggle_note_pin', 'MobileApi::toggle_note_pin');
+
+	// Pusat Persetujuan Agen AI (Approval Hub Super Admin)
+	$routes->get('get_agent_approvals', 'Mobile\ApprovalController::get_agent_approvals');
+	$routes->post('decide_agent_approval', 'Mobile\ApprovalController::decide_agent_approval');
+	$routes->get('notify_approval_test', 'Mobile\ApprovalController::notify_approval_test');
 }); // ── END OF MOBILE API ROUTES ──────────────────────────────────────────────────
 
 // CRM Customers Routes

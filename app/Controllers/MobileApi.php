@@ -291,6 +291,11 @@ class MobileApi extends BaseMobileController
         'save_note'                 => \App\Controllers\Mobile\NotesController::class,
         'delete_note'               => \App\Controllers\Mobile\NotesController::class,
         'toggle_note_pin'           => \App\Controllers\Mobile\NotesController::class,
+
+        // ApprovalController (Approval Hub Super Admin)
+        'get_agent_approvals'       => \App\Controllers\Mobile\ApprovalController::class,
+        'decide_agent_approval'     => \App\Controllers\Mobile\ApprovalController::class,
+        'notify_approval_test'      => \App\Controllers\Mobile\ApprovalController::class,
     ];
 
     /**
