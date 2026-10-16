@@ -98,8 +98,21 @@ class Orders extends BaseController
         $usession = $this->_session();
         [$user_info, $xin_system, $company_id] = $this->_baseData($usession);
 
+        $BillingModel = new \App\Models\RentalBillingModel();
+        $BillingModel->ensureTable();
+
+        // 1. Rental yang memiliki jadwal tagihan bulanan (ci_rental_billings) TIDAK BOLEH
+        //    diambil dari ci_invoices sebagai 1 invoice kontrak borongan.
+        $multiRentalRows = $BillingModel->select('rental_id')->distinct()->findAll();
+        $multiRentalIds  = !empty($multiRentalRows)
+            ? array_values(array_unique(array_filter(array_map('intval', array_column($multiRentalRows, 'rental_id')))))
+            : [];
+
         $InvoicesModelPaid = new \App\Models\InvoicesModel();
         $qPaid = $InvoicesModelPaid->where('rental_id >', 0)->where('status', 1);
+        if (!empty($multiRentalIds)) {
+            $qPaid->whereNotIn('rental_id', $multiRentalIds);
+        }
         if ($user_info['user_type'] == 'staff') {
             $qPaid->where('company_id', $user_info['company_id']);
         } elseif ($user_info['user_type'] == 'customer') {
@@ -111,6 +124,9 @@ class Orders extends BaseController
 
         $InvoicesModelUnpaid = new \App\Models\InvoicesModel();
         $qUnpaid = $InvoicesModelUnpaid->where('rental_id >', 0)->where('status', 0);
+        if (!empty($multiRentalIds)) {
+            $qUnpaid->whereNotIn('rental_id', $multiRentalIds);
+        }
         if ($user_info['user_type'] == 'staff') {
             $qUnpaid->where('company_id', $user_info['company_id']);
         } elseif ($user_info['user_type'] == 'customer') {
@@ -120,13 +136,38 @@ class Orders extends BaseController
         }
         $invoices_unpaid = $qUnpaid->orderBy('invoice_id', 'DESC')->findAll();
 
+        // 2. Ambil tagihan bulanan dari ci_rental_billings yang berstatus 'issued' dan 'paid'
+        $userType = $user_info['user_type'] ?? '';
+        if ($userType === 'customer') {
+            $scope   = 'client';
+            $scopeId = (int) $usession['sup_user_id'];
+        } elseif ($userType === 'staff') {
+            $scope   = 'company';
+            $scopeId = (int) $user_info['company_id'];
+        } else {
+            $scope   = 'company';
+            $scopeId = (int) $usession['sup_user_id'];
+        }
+
+        $billingRows = $BillingModel->getInvoiceRows($scope, $scopeId);
+        $uniqueBillings = [];
+        $seenBillingIds = [];
+        foreach ($billingRows as $br) {
+            $bId = (int)($br['billing_id'] ?? 0);
+            if ($bId > 0 && !isset($seenBillingIds[$bId])) {
+                $seenBillingIds[$bId] = true;
+                $uniqueBillings[] = $br;
+            }
+        }
+
+        // 3. Kumpulkan metadata rental (jenis sewa, nama penyewa) untuk semua baris
         $RentalModel = new \App\Models\RentalModel();
         $rental_ids = array_values(array_unique(array_filter(array_merge(
             array_column($invoices_paid, 'rental_id'),
-            array_column($invoices_unpaid, 'rental_id')
+            array_column($invoices_unpaid, 'rental_id'),
+            array_column($uniqueBillings, 'rental_id')
         ))));
         $rentals_map = [];
-        $billings_map = [];
         if (!empty($rental_ids)) {
             $rental_rows = $RentalModel
                 ->select('rental_id, jenis_sewa, nama_pribadi, nama_perusahaan')
@@ -135,48 +176,85 @@ class Orders extends BaseController
             foreach ($rental_rows as $rr) {
                 $rentals_map[$rr['rental_id']] = $rr;
             }
-
-            // Ambil due date tagihan bulanan aktif jika rental memiliki jadwal di ci_rental_billings
-            try {
-                $billingRows = (new \App\Models\RentalBillingModel())
-                    ->whereIn('rental_id', $rental_ids)
-                    ->where('status', 'issued')
-                    ->orderBy('period_no', 'ASC')
-                    ->findAll();
-                foreach ($billingRows as $br) {
-                    if (!isset($billings_map[$br['rental_id']])) {
-                        $billings_map[$br['rental_id']] = $br;
-                    }
-                }
-            } catch (\Throwable $e) {}
         }
-        $attachRentalType = function (array &$invoices) use ($rentals_map, $billings_map) {
-            foreach ($invoices as &$inv) {
-                $rId = (int)($inv['rental_id'] ?? 0);
-                $rr = $rentals_map[$rId] ?? null;
-                $jenis = $rr['jenis_sewa'] ?? null; // 'pribadi' | 'perusahaan' | null
-                $inv['jenis_sewa']  = $jenis;
-                $inv['renter_name'] = $rr
-                    ? ($jenis === 'perusahaan' ? ($rr['nama_perusahaan'] ?? '') : ($rr['nama_pribadi'] ?? ''))
-                    : '';
-                // Jika rental memiliki tagihan bulanan aktif yang terbit, gunakan jatuh tempo & nominal tagihan tsb
-                if (isset($billings_map[$rId])) {
-                    $bm = $billings_map[$rId];
-                    if (!empty($bm['due_date'])) {
-                        $inv['invoice_due_date'] = $bm['due_date'];
-                    }
-                    if (!empty($bm['amount'])) {
-                        $inv['grand_total'] = (float)$bm['amount'];
-                    }
-                    $inv['billing_id']   = (int)$bm['billing_id'];
-                    $inv['period_no']    = (int)$bm['period_no'];
-                    $inv['period_total'] = (int)$bm['period_total'];
-                }
+
+        foreach ($invoices_paid as &$inv) {
+            $rId = (int)($inv['rental_id'] ?? 0);
+            $rr = $rentals_map[$rId] ?? null;
+            $jenis = $rr['jenis_sewa'] ?? null;
+            $inv['jenis_sewa']   = $jenis;
+            $inv['renter_name']  = $rr
+                ? ($jenis === 'perusahaan' ? ($rr['nama_perusahaan'] ?? '') : ($rr['nama_pribadi'] ?? ''))
+                : '';
+            $inv['billing_id']   = 0;
+            $inv['period_no']    = 0;
+            $inv['period_total'] = 0;
+        }
+        unset($inv);
+
+        foreach ($invoices_unpaid as &$inv) {
+            $rId = (int)($inv['rental_id'] ?? 0);
+            $rr = $rentals_map[$rId] ?? null;
+            $jenis = $rr['jenis_sewa'] ?? null;
+            $inv['jenis_sewa']   = $jenis;
+            $inv['renter_name']  = $rr
+                ? ($jenis === 'perusahaan' ? ($rr['nama_perusahaan'] ?? '') : ($rr['nama_pribadi'] ?? ''))
+                : '';
+            $inv['billing_id']   = 0;
+            $inv['period_no']    = 0;
+            $inv['period_total'] = 0;
+        }
+        unset($inv);
+
+        // 4. Masukkan tagihan bulanan ke tab Paid & Unpaid masing-masing
+        foreach ($uniqueBillings as $b) {
+            $rId = (int)$b['rental_id'];
+            $rr  = $rentals_map[$rId] ?? null;
+            $jenis = $rr['jenis_sewa'] ?? null;
+            $renter_name = $rr
+                ? ($jenis === 'perusahaan' ? ($rr['nama_perusahaan'] ?? '') : ($rr['nama_pribadi'] ?? ''))
+                : '';
+
+            $invRow = [
+                'invoice_id'       => 0,
+                'invoice_number'   => !empty($b['rental_invoice_number']) ? $b['rental_invoice_number'] : ('R' . $b['rental_id']),
+                'company_id'       => (int)($b['company_id'] ?? 0),
+                'client_id'        => (int)($b['client_id'] ?: ($b['renter_id'] ?? 0)),
+                'rental_id'        => $rId,
+                'invoice_date'     => $b['issue_date'],
+                'invoice_due_date' => $b['due_date'],
+                'grand_total'      => (float)$b['amount'],
+                'status'           => ($b['status'] === 'paid' ? 1 : 0),
+                'billing_id'       => (int)$b['billing_id'],
+                'period_no'        => (int)$b['period_no'],
+                'period_total'     => (int)$b['period_total'],
+                'jenis_sewa'       => $jenis,
+                'renter_name'      => $renter_name,
+                'created_at'       => $b['issued_at'] ?? $b['issue_date'],
+            ];
+
+            if ($b['status'] === 'paid') {
+                $invoices_paid[] = $invRow;
+            } elseif ($b['status'] === 'issued') {
+                $invoices_unpaid[] = $invRow;
             }
-            unset($inv);
+        }
+
+        // 5. Urutkan invoice terbaru di posisi teratas
+        $sortInvoices = function (array &$invoices) {
+            usort($invoices, function ($a, $b) {
+                $tsA = strtotime($a['invoice_date'] ?? '') ?: (strtotime($a['created_at'] ?? '') ?: 0);
+                $tsB = strtotime($b['invoice_date'] ?? '') ?: (strtotime($b['created_at'] ?? '') ?: 0);
+                if ($tsA !== $tsB) {
+                    return $tsB <=> $tsA;
+                }
+                $idA = (int)($a['invoice_id'] ?? 0) ?: (int)($a['billing_id'] ?? 0);
+                $idB = (int)($b['invoice_id'] ?? 0) ?: (int)($b['billing_id'] ?? 0);
+                return $idB <=> $idA;
+            });
         };
-        $attachRentalType($invoices_paid);
-        $attachRentalType($invoices_unpaid);
+        $sortInvoices($invoices_paid);
+        $sortInvoices($invoices_unpaid);
 
         $data = [
             'title'      => 'Invoice',

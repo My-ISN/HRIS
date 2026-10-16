@@ -88,7 +88,7 @@ $inv_tabs = [
                           <i class="fas fa-eye" style="font-size:11px;"></i>
                         </a>
                         <?php endif; ?>
-                        <?php if ($_canDel): ?>
+                        <?php if ($_canDel && empty($inv['billing_id'])): ?>
                         <button class="btn-del-invoice" data-id="<?= uencode($inv['invoice_id']) ?>"
                            style="width:30px;height:30px;border-radius:7px;background:#fef2f2;color:#ef4444;display:inline-flex;align-items:center;justify-content:center;border:1px solid #fecaca;cursor:pointer;" title="Hapus">
                           <i class="fas fa-trash-alt" style="font-size:11px;"></i>
