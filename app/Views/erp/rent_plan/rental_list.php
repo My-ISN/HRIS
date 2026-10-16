@@ -124,8 +124,12 @@ $search_client = isset($search_client) ? $search_client : trim($request->getGet(
 if ($_uinf['user_type'] == 'customer') {
   // Customer: lihat data milik sendiri saja
   $mkBase = function($status) use ($RentalModel, $usession, $start_date, $end_date, $search_client) {
-    $q = $RentalModel->where('status', $status)
-      ->where('renter_id', $usession['sup_user_id']);
+    if (is_array($status)) {
+      $q = $RentalModel->whereIn('status', $status);
+    } else {
+      $q = $RentalModel->where('status', $status);
+    }
+    $q->where('renter_id', $usession['sup_user_id']);
     if (!empty($start_date)) {
       $q->where('invoice_date >=', $start_date);
     }
@@ -149,11 +153,17 @@ if ($_uinf['user_type'] == 'customer') {
   $rentals           = $mkBase('new');
   $rentals_completed = $mkBase('completed');
   $rentals_masalah   = $mkBase('masalah');
-  $rentals_pending   = $mkBase('pending');
+  $rentals_pending   = $mkBase(['pending', 'confirmed', 'aktif']);
 
   $mkCount = function($status = null, $jenis_sewa = null) use ($RentalModel, $usession, $start_date, $end_date, $search_client) {
     $q = $RentalModel->where('renter_id', $usession['sup_user_id']);
-    if ($status) $q->where('status', $status);
+    if ($status) {
+      if (is_array($status)) {
+        $q->whereIn('status', $status);
+      } else {
+        $q->where('status', $status);
+      }
+    }
     if ($jenis_sewa) $q->where('jenis_sewa', $jenis_sewa);
     if (!empty($start_date)) $q->where('invoice_date >=', $start_date);
     if (!empty($end_date)) $q->where('invoice_date <=', $end_date);
@@ -206,7 +216,11 @@ if ($_uinf['user_type'] == 'customer') {
 } else {
   // Company: lihat semua data
   $mkBaseCompany = function($status) use ($RentalModel, $start_date, $end_date, $search_client) {
-    $q = $RentalModel->where('status', $status);
+    if (is_array($status)) {
+      $q = $RentalModel->whereIn('status', $status);
+    } else {
+      $q = $RentalModel->where('status', $status);
+    }
     if (!empty($start_date)) {
       $q->where('invoice_date >=', $start_date);
     }
@@ -232,11 +246,17 @@ if ($_uinf['user_type'] == 'customer') {
   $rentals           = $mkBaseCompany('new');
   $rentals_completed = $mkBaseCompany('completed');
   $rentals_masalah   = $mkBaseCompany('masalah');
-  $rentals_pending   = $mkBaseCompany('pending');
+  $rentals_pending   = $mkBaseCompany(['pending', 'confirmed', 'aktif']);
 
   $mkCountCompany = function($status = null, $jenis_sewa = null) use ($RentalModel, $start_date, $end_date, $search_client) {
     $q = $RentalModel;
-    if ($status) $q = $q->where('status', $status);
+    if ($status) {
+      if (is_array($status)) {
+        $q = $q->whereIn('status', $status);
+      } else {
+        $q = $q->where('status', $status);
+      }
+    }
     if ($jenis_sewa) $q = $q->where('jenis_sewa', $jenis_sewa);
     if (!empty($start_date)) $q->where('invoice_date >=', $start_date);
     if (!empty($end_date)) $q->where('invoice_date <=', $end_date);
