@@ -150,19 +150,6 @@ $routes->get( 'erp/rentals/debt/download-kwitansi/(:num)','Debt::downloadKwitans
 $routes->get( 'erp/rentals/debt/surat/(:num)',         'Debt::printSuratHutang/$1',       ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
 $routes->get( 'erp/debt/due-today',             'Debt::dueToday',          ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
 
-// ── INTERCOM RUMAH ──────────────────────────────────────────────────────────
-$routes->get( 'erp/intercom',                'Intercom::index',         ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
-$routes->post('erp/intercom/send',           'Intercom::send',          ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
-$routes->get( 'erp/intercom/history',        'Intercom::history',       ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
-$routes->post('erp/intercom/clear-history',  'Intercom::clear_history', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
-$routes->get( 'erp/intercom/get-my-company', 'Intercom::get_my_company', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
-$routes->get( 'erp/intercom/manage-presets',  'Intercom::manage_presets',  ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
-$routes->post('erp/intercom/add-preset',     'Intercom::add_preset',     ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
-$routes->post('erp/intercom/delete-preset/(:num)', 'Intercom::delete_preset/$1', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
-// Listener: NO login required (dibuka di device rumah)
-$routes->get( 'erp/intercom/fetch-unplayed', 'Intercom::fetch_unplayed', ['namespace' => 'App\Controllers\Erp']);
-$routes->post('erp/intercom/mark-played',    'Intercom::mark_played',    ['namespace' => 'App\Controllers\Erp']);
-$routes->get( 'erp/intercom/listener',       'Intercom::listener',       ['namespace' => 'App\Controllers\Erp']);
 // ── CRM CUSTOMER ─────────────────────────────────────────────────────────────
 $routes->get('erp/crm-customers',                      'CrmCustomers::index',             ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
 $routes->get('erp/crm-customers/get-customers',        'CrmCustomers::get_customers',     ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
@@ -189,25 +176,6 @@ $routes->post('erp/referrals/add_point',              'Referrals::add_point',   
 $routes->get('erp/my-referrals',                      'Referrals::my_referrals',       ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
 $routes->post('erp/referrals/update-my-bank',         'Referrals::update_my_bank',     ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
 $routes->post('erp/referrals/update_my_bank',         'Referrals::update_my_bank',     ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
-
-// Personal Finance
-$routes->get('erp/personal-finance',                 'PersonalFinance::dashboard',      ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
-$routes->get('erp/personal-income',                  'PersonalFinance::income',         ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
-$routes->get('erp/personal-expense',                 'PersonalFinance::expense',        ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
-$routes->get('erp/personal-report',                  'PersonalFinance::report',         ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
-$routes->get('erp/personal-finance/dashboard-data',  'PersonalFinance::dashboard_data', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
-$routes->get('erp/personal-finance/income-list',     'PersonalFinance::income_list',    ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
-$routes->get('erp/personal-finance/expense-list',    'PersonalFinance::expense_list',   ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
-$routes->get('erp/personal-finance/read-income',     'PersonalFinance::read_income',    ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
-$routes->get('erp/personal-finance/read-expense',    'PersonalFinance::read_expense',   ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
-$routes->get('erp/personal-finance/report-data',     'PersonalFinance::report_data',    ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
-$routes->post('erp/personal-finance/add-income',     'PersonalFinance::add_income',     ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
-$routes->post('erp/personal-finance/add-expense',    'PersonalFinance::add_expense',    ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
-$routes->post('erp/personal-finance/update-income',  'PersonalFinance::update_income',  ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
-$routes->post('erp/personal-finance/update-expense', 'PersonalFinance::update_expense', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
-$routes->post('erp/personal-finance/delete-income',  'PersonalFinance::delete_income',  ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
-$routes->post('erp/personal-finance/delete-expense', 'PersonalFinance::delete_expense', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
-$routes->post('erp/personal-finance/set-budget',     'PersonalFinance::set_budget',     ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
 
 // Hutang Perusahaan
 $routes->get( 'erp/hutang',              'Hutang::index',        ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
@@ -1264,19 +1232,6 @@ $routes->get('erp/wilayah/villages/(:num)', 'WilayahController::getVillages/$1',
 
 // Add this to your Routes.php
 $routes->post('flip/callback', 'FlipCallback::index', ['namespace' => 'App\Controllers\Erp']);
-// ── QuickSend ─────────────────────────────────────────────────────────
-$routes->get(  'erp/quicksend',                 'QuickSend::index',          ['namespace'=>'App\Controllers\Erp']);
-$routes->get(  'erp/quicksend/manage',          'QuickSend::manage',         ['namespace'=>'App\Controllers\Erp','filter'=>'checklogin']);
-$routes->post( 'erp/quicksend/save_contact',    'QuickSend::save_contact',   ['namespace'=>'App\Controllers\Erp','filter'=>'checklogin']);
-$routes->post( 'erp/quicksend/update_contact',  'QuickSend::update_contact', ['namespace'=>'App\Controllers\Erp','filter'=>'checklogin']);
-$routes->post( 'erp/quicksend/save_item',       'QuickSend::save_item',      ['namespace'=>'App\Controllers\Erp','filter'=>'checklogin']);
-$routes->post( 'erp/quicksend/update_item',     'QuickSend::update_item',    ['namespace'=>'App\Controllers\Erp','filter'=>'checklogin']);
-$routes->post( 'erp/quicksend/delete_item',     'QuickSend::delete_item',    ['namespace'=>'App\Controllers\Erp','filter'=>'checklogin']);
-$routes->post( 'erp/quicksend/delete_contact',  'QuickSend::delete_contact', ['namespace'=>'App\Controllers\Erp','filter'=>'checklogin']);
-$routes->post( 'erp/quicksend/save_template',   'QuickSend::save_template',  ['namespace'=>'App\Controllers\Erp','filter'=>'checklogin']);
-$routes->post( 'erp/quicksend/reset_greeting',  'QuickSend::reset_greeting', ['namespace'=>'App\Controllers\Erp','filter'=>'checklogin']);
-$routes->post( 'erp/quicksend/send_wa',         'QuickSend::send_wa',        ['namespace'=>'App\Controllers\Erp','filter'=>'checklogin']);
-$routes->post( 'erp/quicksend/log',             'QuickSend::log',            ['namespace'=>'App\Controllers\Erp','filter'=>'checklogin']);
 // ── Reminders (Sync MyISN) ──────────────────────────────────────────
 $routes->get(  'erp/reminders',                    'Reminders::index',             ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
 $routes->get(  'erp/reminders/get_reminders',      'Reminders::get_reminders',     ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
@@ -1537,16 +1492,6 @@ $routes->group('mobileapi', ['filter' => 'mobile_maintenance'], function ($route
 	$routes->post('update_finance_transaction', 'MobileApi::update_finance_transaction');
 	$routes->post('delete_finance_account', 'MobileApi::delete_finance_account');
 	$routes->post('delete_finance_transaction', 'MobileApi::delete_finance_transaction');
-	// Personal Finance
-	$routes->match(['get', 'post'], 'get_personal_finance_dashboard', 'MobileApi::get_personal_finance_dashboard');
-	$routes->match(['get', 'post'], 'get_personal_finance_transactions', 'MobileApi::get_personal_finance_transactions');
-	$routes->post('store_personal_finance_transaction', 'MobileApi::store_personal_finance_transaction');
-	$routes->post('update_personal_finance_transaction', 'MobileApi::update_personal_finance_transaction');
-	$routes->post('delete_personal_finance_transaction', 'MobileApi::delete_personal_finance_transaction');
-	$routes->post('store_personal_budget', 'MobileApi::store_personal_budget');
-	$routes->post('update_personal_budget', 'MobileApi::update_personal_budget');
-	$routes->post('delete_personal_budget', 'MobileApi::delete_personal_budget');
-	$routes->match(['get', 'post'], 'get_personal_finance_report', 'MobileApi::get_personal_finance_report');
 
 	// Creative Ideas
 	$routes->get('get_creative_leaderboard', 'MobileApi::get_creative_leaderboard');
@@ -1555,12 +1500,6 @@ $routes->group('mobileapi', ['filter' => 'mobile_maintenance'], function ($route
 	$routes->post('update_creative_idea', 'MobileApi::update_creative_idea');
 	$routes->post('delete_creative_idea', 'MobileApi::delete_creative_idea');
 
-	// Intercom
-	$routes->get('intercom_get_company', 'MobileApi::intercom_get_company');
-	$routes->post('intercom_send', 'MobileApi::intercom_send');
-	$routes->get('intercom_history', 'MobileApi::intercom_history');
-	$routes->get('intercom_presets', 'MobileApi::intercom_presets');
-	$routes->post('intercom_add_preset', 'MobileApi::intercom_add_preset');
 
 	// Maintenance Settings (Developer Mode)
 	$routes->get('get_maintenance_settings', 'MobileApi::get_maintenance_settings');
@@ -1576,11 +1515,6 @@ $routes->group('mobileapi', ['filter' => 'mobile_maintenance'], function ($route
 	$routes->post('ai_chat_isn/send', 'MobileApi::ai_chat_isn_send');
 	$routes->post('ai_chat_isn/clear', 'MobileApi::ai_chat_isn_clear');
 
-	// QuickSend
-	$routes->get('get_quicksend_data', 'MobileApi::get_quicksend_data');
-	$routes->post('send_quicksend_wa', 'MobileApi::send_quicksend_wa');
-	$routes->post('save_quicksend_contact', 'MobileApi::save_quicksend_contact');
-	$routes->post('delete_quicksend_contact', 'MobileApi::delete_quicksend_contact');
 
 	// Rental Plan Barcode Scan Update
 	$routes->post('update_rental_barcode', 'MobileApi::update_rental_barcode');

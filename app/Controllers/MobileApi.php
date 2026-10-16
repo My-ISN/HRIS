@@ -187,19 +187,6 @@ class MobileApi extends BaseMobileController
         'update_finance_account'    => \App\Controllers\Mobile\FinanceController::class,
         'update_finance_transaction' => \App\Controllers\Mobile\FinanceController::class,
 
-        // PersonalFinanceController
-        'get_personal_finance_dashboard'    => \App\Controllers\Mobile\PersonalFinanceController::class,
-        'get_personal_finance_transactions' => \App\Controllers\Mobile\PersonalFinanceController::class,
-        'store_personal_finance_transaction'=> \App\Controllers\Mobile\PersonalFinanceController::class,
-        'update_personal_finance_transaction'=> \App\Controllers\Mobile\PersonalFinanceController::class,
-        'delete_personal_finance_transaction'=> \App\Controllers\Mobile\PersonalFinanceController::class,
-        'store_personal_budget'             => \App\Controllers\Mobile\PersonalFinanceController::class,
-        'delete_personal_budget'            => \App\Controllers\Mobile\PersonalFinanceController::class,
-        'update_personal_budget'            => \App\Controllers\Mobile\PersonalFinanceController::class,
-        'get_personal_finance_report'       => \App\Controllers\Mobile\PersonalFinanceController::class,
-        'export_personal_finance'           => \App\Controllers\Mobile\PersonalFinanceController::class,
-        'get_personal_finance_metadata'     => \App\Controllers\Mobile\PersonalFinanceController::class,
-
         // TicketsController
         'get_tickets'               => \App\Controllers\Mobile\TicketsController::class,
         'get_helpdesk_stats'        => \App\Controllers\Mobile\TicketsController::class,
@@ -207,13 +194,6 @@ class MobileApi extends BaseMobileController
         'get_ticket_details'        => \App\Controllers\Mobile\TicketsController::class,
         'add_ticket_reply'          => \App\Controllers\Mobile\TicketsController::class,
         'delete_ticket'             => \App\Controllers\Mobile\TicketsController::class,
-
-        // IntercomController
-        'intercom_get_company'      => \App\Controllers\Mobile\IntercomController::class,
-        'intercom_send'             => \App\Controllers\Mobile\IntercomController::class,
-        'intercom_history'          => \App\Controllers\Mobile\IntercomController::class,
-        'intercom_presets'          => \App\Controllers\Mobile\IntercomController::class,
-        'intercom_add_preset'       => \App\Controllers\Mobile\IntercomController::class,
 
         // AiController
         'ai_bot'                    => \App\Controllers\Mobile\AiController::class,
@@ -223,12 +203,6 @@ class MobileApi extends BaseMobileController
         'ai_chat_isn_history'       => \App\Controllers\Mobile\AiController::class,
         'ai_chat_isn_clear'         => \App\Controllers\Mobile\AiController::class,
         'ai_chat_isn_send'          => \App\Controllers\Mobile\AiController::class,
-
-        // QuickSendController
-        'get_quicksend_data'        => \App\Controllers\Mobile\QuickSendController::class,
-        'send_quicksend_wa'         => \App\Controllers\Mobile\QuickSendController::class,
-        'save_quicksend_contact'    => \App\Controllers\Mobile\QuickSendController::class,
-        'delete_quicksend_contact'  => \App\Controllers\Mobile\QuickSendController::class,
 
         // ProjectsController
         'get_projects'              => \App\Controllers\Mobile\ProjectsController::class,
