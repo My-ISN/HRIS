@@ -83,7 +83,7 @@ $inv_tabs = [
                            style="width:30px;height:30px;border-radius:7px;background:#f0fdf4;color:#16a34a;display:inline-flex;align-items:center;justify-content:center;border:1px solid #bbf7d0;" title="Lihat Invoice">
                           <i class="fas fa-file-invoice" style="font-size:11px;"></i>
                         </a>
-                        <a href="<?= site_url('erp/rentals/detail/'.$inv['rental_id']) ?>"
+                        <a href="<?= site_url('erp/rentals/detail/'.$inv['rental_id'] . (!empty($inv['billing_id']) ? '?tab=tagihan' : '')) ?>"
                            style="width:30px;height:30px;border-radius:7px;background:#eff6ff;color:#2563eb;display:inline-flex;align-items:center;justify-content:center;border:1px solid #bfdbfe;" title="Detail Rental">
                           <i class="fas fa-eye" style="font-size:11px;"></i>
                         </a>

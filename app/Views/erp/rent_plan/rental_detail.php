@@ -412,6 +412,8 @@ $user_info = $UsersModel->where('user_id', $usession['sup_user_id'])->first();
                             <?php if ($_canSeeBayar): ?>
                                 <div class="sc-card">
                                     <div class="sc-label"><i class="feather icon-credit-card"></i> Status Pembayaran</div>
+                                    <?php if (empty($_billings)): ?>
+                                    <!-- Mode manual: rental tanpa tagihan bulanan -->
                                     <div class="sc-options" id="sg-pembayaran" <?= !$_canChangeBayar ? ' style="pointer-events:none;opacity:.6;"' : '' ?>>
                                         <div class="sc-btn <?= $_bayar === 'belum' ? 'sc-yellow' : '' ?>"
                                             onclick="setPembayaranBelum()">
@@ -446,6 +448,37 @@ $user_info = $UsersModel->where('user_id', $usession['sup_user_id'])->first();
                                     <div id="partial-info" style="margin-top:8px; font-size:11px; color:#475569;">
                                         Sudah dibayar: <strong>Rp <?= number_format($_dibayar, 0, ',', '.') ?></strong> |
                                         Sisa: <strong style="color:#dc2626;">Rp <?= number_format(max(0, $totalPrice - $_dibayar), 0, ',', '.') ?></strong>
+                                    </div>
+                                    <?php endif; ?>
+
+                                    <?php else: ?>
+                                    <!-- Mode billing bulanan: progres dari $_billings -->
+                                    <?php
+                                        $paidCount    = 0;
+                                        $totalBilling = count($_billings);
+                                        foreach ($_billings as $bl) {
+                                            if (($bl['status'] ?? '') === 'paid') {
+                                                $paidCount++;
+                                            }
+                                        }
+                                        $allPaid = ($paidCount === $totalBilling);
+                                    ?>
+                                    <div style="margin-top:6px; display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+                                        <span style="display:inline-flex; align-items:center; gap:4px; padding:3px 10px; border-radius:20px; font-size:12px; font-weight:600;
+                                            background:<?= $allPaid ? '#dcfce7' : '#fef9c3' ?>;
+                                            color:<?= $allPaid ? '#166534' : '#854d0e' ?>;">
+                                            <i class="feather <?= $allPaid ? 'icon-check-circle' : 'icon-clock' ?>" style="font-size:13px;"></i>
+                                            Termin <?= $paidCount ?>/<?= $totalBilling ?> lunas
+                                        </span>
+                                        <?php if (!$allPaid): ?>
+                                        <span style="font-size:11px; color:#64748b;">— <?= ($totalBilling - $paidCount) ?> termin belum lunas</span>
+                                        <?php endif; ?>
+                                    </div>
+                                    <div style="margin-top:8px;">
+                                        <button type="button" class="btn btn-sm btn-outline-primary" style="font-size:12px;"
+                                            onclick="document.querySelector('a[href=&quot;#pills-tagihan&quot;]').click(); window.scrollTo({top: document.querySelector('#pills-tagihan').offsetTop - 100, behavior: 'smooth'});">
+                                            <i class="feather icon-list"></i> Kelola di Tab Tagihan Bulanan ↓
+                                        </button>
                                     </div>
                                     <?php endif; ?>
                                 </div>
@@ -4118,6 +4151,10 @@ $user_info = $UsersModel->where('user_id', $usession['sup_user_id'])->first();
             if (urlParams.get('tab') === 'hutang') {
                 $('a[href="#pills-hutang"]').tab('show');
                 // Bersihkan query string tanpa reload
+                history.replaceState(null, null, window.location.pathname);
+            }
+            if (urlParams.get('tab') === 'tagihan') {
+                $('a[href="#pills-tagihan"]').tab('show');
                 history.replaceState(null, null, window.location.pathname);
             }
 
