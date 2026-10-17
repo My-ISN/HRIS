@@ -15,27 +15,7 @@ if (!empty($usession['sup_user_id'])) {
     $is_admin = ($user_type === 'company' || $user_type === 'super_user' || $user_type === 'superadmin' || $user_type === 'super_admin' || ($user_type === 'staff' && $user_role_id == 1));
 
     if ($is_admin) {
-        // 1. Query Pending To-Do List Staf (is_done = 1 and approval_status = 0 and yeeted_at IS NULL)
-        $pending_todos = [];
-        try {
-            $q_todo = $db_ci->query("
-                SELECT t.*, u.first_name, u.last_name, u.profile_photo, d.department_name
-                FROM ci_todo_items t
-                LEFT JOIN ci_erp_users u ON t.user_id = u.user_id
-                LEFT JOIN ci_erp_users_details sd ON u.user_id = sd.user_id
-                LEFT JOIN ci_departments d ON sd.department_id = d.department_id
-                WHERE t.is_done = 1 AND t.approval_status = 0 AND t.yeeted_at IS NULL
-                ORDER BY t.todo_item_id DESC LIMIT 30
-            ");
-            if ($q_todo && is_object($q_todo) && method_exists($q_todo, 'getResultArray')) {
-                $pending_todos = $q_todo->getResultArray() ?: [];
-            }
-        } catch (\Throwable $e) {
-            log_message('error', 'Error fetching pending todos: ' . $e->getMessage());
-            $pending_todos = [];
-        }
-
-        // 2. Query Pending Ide Kreatif (status = 0)
+        // 1. Query Pending Ide Kreatif (status = 0)
         $pending_ideas = [];
         try {
             $q_idea = $db_ci->query("
@@ -137,19 +117,16 @@ if (!empty($usession['sup_user_id'])) {
             $pending_reimbursements = [];
         }
 
-        $cnt_todo   = count($pending_todos);
         $cnt_idea   = count($pending_ideas);
         $cnt_att    = count($pending_attendance);
         $cnt_bor    = count($pending_borrowings);
         $cnt_lev    = count($pending_leaves);
         $cnt_reim   = count($pending_reimbursements);
-        $total_pending = $cnt_todo + $cnt_idea + $cnt_att + $cnt_bor + $cnt_lev + $cnt_reim;
+        $total_pending = $cnt_idea + $cnt_att + $cnt_bor + $cnt_lev + $cnt_reim;
 
         // Tentukan tab aktif pertama: prioritas tab yang memiliki data > 0
-        $active_tab = 'todo';
-        if ($cnt_todo > 0) {
-            $active_tab = 'todo';
-        } elseif ($cnt_idea > 0) {
+        $active_tab = 'idea';
+        if ($cnt_idea > 0) {
             $active_tab = 'idea';
         } elseif ($cnt_att > 0) {
             $active_tab = 'att';
@@ -177,7 +154,7 @@ if (!empty($usession['sup_user_id'])) {
           </div>
           <div>
             <h5 class="mb-0" style="font-weight:700; color:#1e293b; font-size:15px; letter-spacing:0.3px;">Pusat Persetujuan Super Admin (Approval Hub)</h5>
-            <small class="text-muted">Kelola persetujuan to-do list, ide kreatif, absensi manual, peminjaman barang, dan cuti staf</small>
+            <small class="text-muted">Kelola persetujuan ide kreatif, absensi manual, peminjaman barang, cuti staf, reimbursement, dan agen AI</small>
           </div>
         </div>
         <div>
@@ -190,16 +167,8 @@ if (!empty($usession['sup_user_id'])) {
       <!-- Tab Navigation Navigation Header -->
       <div class="px-4 pt-3 pb-0" style="background:#f8fafc; border-bottom:1px solid #edf2f7;">
         <ul class="nav nav-pills" id="approvalTabs" role="tablist" style="gap:8px;">
-          
-          <!-- Tab 1: To-Do List Staf -->
-          <li class="nav-item" role="presentation">
-            <a class="nav-link <?= $active_tab === 'todo' ? 'active' : '' ?>" id="tab-todo-link" data-toggle="pill" href="#tab-todo" role="tab" aria-controls="tab-todo" aria-selected="<?= $active_tab === 'todo' ? 'true' : 'false' ?>" style="border-radius:10px; font-size:13px; font-weight:600; padding:8px 16px; display:flex; align-items:center; gap:8px;">
-              <i class="feather icon-check-circle"></i> To-Do List Staf
-              <span class="badge badge-pill <?= $cnt_todo > 0 ? 'badge-primary' : 'badge-light text-muted' ?>" id="badge_count_todo"><?= $cnt_todo ?></span>
-            </a>
-          </li>
 
-          <!-- Tab 2: Ide Kreatif -->
+          <!-- Tab 1: Ide Kreatif -->
           <li class="nav-item" role="presentation">
             <a class="nav-link <?= $active_tab === 'idea' ? 'active' : '' ?>" id="tab-idea-link" data-toggle="pill" href="#tab-idea" role="tab" aria-controls="tab-idea" aria-selected="<?= $active_tab === 'idea' ? 'true' : 'false' ?>" style="border-radius:10px; font-size:13px; font-weight:600; padding:8px 16px; display:flex; align-items:center; gap:8px;">
               <i class="feather icon-zap"></i> Ide Kreatif
@@ -255,69 +224,7 @@ if (!empty($usession['sup_user_id'])) {
         <div class="tab-content" id="approvalTabsContent">
 
           <!-- ═══════════════════════════════════════════════ -->
-          <!-- TAB 1: TO-DO LIST STAF                          -->
-          <!-- ═══════════════════════════════════════════════ -->
-          <div class="tab-pane fade <?= $active_tab === 'todo' ? 'show active' : '' ?>" id="tab-todo" role="tabpanel" aria-labelledby="tab-todo-link">
-            
-            <div id="empty_state_todo" class="text-center py-5 text-muted <?= $cnt_todo > 0 ? 'd-none' : '' ?>">
-              <i class="feather icon-check-circle text-success" style="font-size:32px; display:block; margin-bottom:8px;"></i>
-              <div style="font-weight:600; font-size:14px; color:#334155;">Semua To-Do List Staf Telah Diverifikasi!</div>
-              <small class="text-muted">Tidak ada pengajuan penyelesaian to-do list yang pending saat ini.</small>
-            </div>
-
-            <div class="table-responsive <?= $cnt_todo == 0 ? 'd-none' : '' ?>" id="table_wrapper_todo" style="max-height:360px; overflow-y:auto;">
-              <table class="table table-hover align-middle mb-0" style="font-size:13px;">
-                <thead class="bg-light" style="position:sticky; top:0; z-index:2; border-bottom:1.5px solid #e2e8f0;">
-                  <tr>
-                    <th style="padding:12px 18px; color:#475569; font-weight:700; width:220px; min-width:200px;">Staf</th>
-                    <th style="padding:12px 18px; color:#475569; font-weight:700;">Deskripsi Tugas & Persetujuan</th>
-                  </tr>
-                </thead>
-                <tbody id="tbody_todo">
-                  <?php foreach ($pending_todos as $item): 
-                    $photo = !empty($item['profile_photo']) ? base_url('uploads/users/thumb/' . $item['profile_photo']) : base_url('assets/images/user/avatar-1.jpg');
-                    $name = esc($item['first_name'] . ' ' . $item['last_name']);
-                  ?>
-                  <tr id="row_todo_<?= $item['todo_item_id'] ?>">
-                    <td style="padding:14px 18px; vertical-align:top;">
-                      <div class="d-flex align-items-center">
-                        <img src="<?= $photo ?>" alt="avatar" class="rounded-circle mr-2" style="width:36px; height:36px; object-fit:cover; border:1px solid #cbd5e1; flex-shrink:0;" onerror="this.src='<?= base_url('assets/images/user/avatar-1.jpg') ?>'">
-                        <div>
-                          <div style="font-weight:700; color:#1e293b; line-height:1.2;"><?= $name ?></div>
-                          <small class="text-muted" style="font-size:11.5px;"><?= esc($item['department_name'] ?? 'Staff') ?></small>
-                        </div>
-                      </div>
-                    </td>
-                    <td style="padding:14px 18px; vertical-align:top;">
-                      <div style="color:#1e293b; font-size:13px; font-weight:500; line-height:1.6; word-break:break-word; white-space:normal; margin-bottom:8px;">
-                        <?= nl2br(esc($item['description'])) ?>
-                      </div>
-                      <div class="d-flex align-items-center justify-content-between flex-wrap pt-2" style="gap:10px; border-top:1px dashed #e2e8f0;">
-                        <div style="color:#64748b; font-size:11.5px; display:inline-flex; align-items:center;">
-                          <i class="feather icon-clock mr-1" style="font-size:12.5px; color:#94a3b8;"></i>
-                          <span>Selesai: <?= !empty($item['done_at']) ? date('d M Y, H:i', strtotime($item['done_at'])) : date('d M Y, H:i', strtotime($item['created_at'])) ?></span>
-                        </div>
-                        <div class="btn-group" role="group">
-                          <button type="button" class="btn btn-sm btn-success waves-effect btn-acc-todo" data-id="<?= $item['todo_item_id'] ?>" style="border-radius:6px 0 0 6px; font-size:11.5px; font-weight:700; padding:4px 14px; box-shadow:none;">
-                            <i class="feather icon-check mr-1"></i> ACC
-                          </button>
-                          <button type="button" class="btn btn-sm btn-danger waves-effect btn-tolak-todo" data-id="<?= $item['todo_item_id'] ?>" style="border-radius:0 6px 6px 0; font-size:11.5px; font-weight:700; padding:4px 14px; box-shadow:none;">
-                            <i class="feather icon-x mr-1"></i> Tolak
-                          </button>
-                        </div>
-                      </div>
-                    </td>
-                  </tr>
-                  <?php endforeach; ?>
-                </tbody>
-              </table>
-            </div>
-            <div id="pagination_todo"></div>
-
-          </div>
-
-          <!-- ═══════════════════════════════════════════════ -->
-          <!-- TAB 2: IDE KREATIF STAF                         -->
+          <!-- TAB 1: IDE KREATIF STAF                         -->
           <!-- ═══════════════════════════════════════════════ -->
           <div class="tab-pane fade <?= $active_tab === 'idea' ? 'show active' : '' ?>" id="tab-idea" role="tabpanel" aria-labelledby="tab-idea-link">
             
@@ -747,10 +654,10 @@ if (!empty($usession['sup_user_id'])) {
   }
 
   // ─────────────────────────────────────────────────────────────
-  // PAGINATION JAVASCRIPT TAB 1 S/D TAB 6 (10 item/halaman)
+  // PAGINATION JAVASCRIPT TAB 1 S/D TAB 5 (10 item/halaman)
   // ─────────────────────────────────────────────────────────────
   var TAB_PAGE_SIZE = 10;
-  var tabPages = { todo: 1, idea: 1, att: 1, bor: 1, lev: 1, reim: 1 };
+  var tabPages = { idea: 1, att: 1, bor: 1, lev: 1, reim: 1 };
 
   function renderTabPagination(tab) {
     var $tbody = $('#tbody_' + tab);
@@ -840,91 +747,14 @@ if (!empty($usession['sup_user_id'])) {
     renderTabPagination(tab);
   });
 
-  // Inisialisasi awal pagination Tab 1 s/d 6
+  // Inisialisasi awal pagination Tab 1 s/d 5
   $(function() {
-    ['todo', 'idea', 'att', 'bor', 'lev', 'reim'].forEach(function(t) {
+    ['idea', 'att', 'bor', 'lev', 'reim'].forEach(function(t) {
       renderTabPagination(t);
     });
   });
 
-  // 1. TO-DO LIST ACC & TOLAK
-  $(document).on('click', '.btn-acc-todo', function(e) {
-    e.preventDefault();
-    var id = $(this).data('id');
-    var $btn = $(this);
-    $btn.prop('disabled', true).html('<i class="feather icon-loader fa-spin"></i>');
-
-    $.ajax({
-      url: '<?= site_url("erp/todo/quick_approve_todo") ?>',
-      type: 'POST',
-      dataType: 'json',
-      data: {
-        todo_id: id,
-        action: 'approve',
-        '<?= csrf_token() ?>': $('input[name="<?= csrf_token() ?>"]').val() || ''
-      },
-      success: function(res) {
-        if (res.csrf_hash) $('input[name="<?= csrf_token() ?>"]').val(res.csrf_hash);
-        if (res.error) {
-          toastr.error(res.error);
-          $btn.prop('disabled', false).html('<i class="feather icon-check mr-1"></i> ACC');
-        } else {
-          toastr.success(res.result || 'To-Do berhasil disetujui (ACC)');
-          handleRowRemoval('#row_todo_' + id, 'todo');
-        }
-      },
-      error: function() {
-        toastr.error('Terjadi kesalahan jaringan.');
-        $btn.prop('disabled', false).html('<i class="feather icon-check mr-1"></i> ACC');
-      }
-    });
-  });
-
-  $(document).on('click', '.btn-tolak-todo', function(e) {
-    e.preventDefault();
-    var id = $(this).data('id');
-    var $btn = $(this);
-
-    Swal.fire({
-title: "Tolak To-Do List?",
-      text: "Tugas ini akan dikembalikan ke status belum selesai agar staf memperbaikinya:",
-      icon: "warning",
-      showCancelButton: true,
-      confirmButtonText: "Ya, Tolak!",
-      cancelButtonText: "Batal",
-      confirmButtonColor: "#dc3545"
-    }).then((result) => {
-      if (!result.isConfirmed) return;
-$btn.prop('disabled', true).html('<i class="feather icon-loader fa-spin"></i>');
-
-      $.ajax({
-        url: '<?= site_url("erp/todo/quick_approve_todo") ?>',
-        type: 'POST',
-        dataType: 'json',
-        data: {
-          todo_id: id,
-          action: 'reject',
-          '<?= csrf_token() ?>': $('input[name="<?= csrf_token() ?>"]').val() || ''
-        },
-        success: function(res) {
-          if (res.csrf_hash) $('input[name="<?= csrf_token() ?>"]').val(res.csrf_hash);
-          if (res.error) {
-            toastr.error(res.error);
-            $btn.prop('disabled', false).html('<i class="feather icon-x mr-1"></i> Tolak');
-          } else {
-            toastr.warning(res.result || 'To-Do telah ditolak.');
-            handleRowRemoval('#row_todo_' + id, 'todo');
-          }
-        },
-        error: function() {
-          toastr.error('Terjadi kesalahan jaringan.');
-          $btn.prop('disabled', false).html('<i class="feather icon-x mr-1"></i> Tolak');
-        }
-      });
-    });
-  });
-
-  // 2. IDE KREATIF ACC & TOLAK
+  // 1. IDE KREATIF ACC & TOLAK
   $(document).on('click', '.btn-acc-idea', function(e) {
     e.preventDefault();
     var id = $(this).data('id');
