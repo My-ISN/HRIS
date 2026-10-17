@@ -1163,7 +1163,7 @@ $btn.prop('disabled', true).html('<i class="feather icon-loader fa-spin"></i>');
   var AGENT_DECIDE_URL  = '<?= site_url("erp/agent-approval/decide") ?>';
   var AGENT_CSRF_NAME   = '<?= csrf_token() ?>';
 
-  var APV_HAL = { owner: 1, hendry: 1, tanpa: 1, tiket: 1 };
+  var APV_HAL = { owner: 1, tiket: 1 };
   var APV_PER = 10;
   var APV_DATA = null;
 
@@ -1303,25 +1303,11 @@ $btn.prop('disabled', true).html('<i class="feather icon-loader fa-spin"></i>');
     var tiket = Array.isArray(res.pending) ? res.pending : [];
     var tugas = Array.isArray(res.tugas_pending) ? res.tugas_pending : [];
 
-    var punya_owner   = [];
-    var punya_hendry  = [];
-    var tanpa_pemilik = [];
+    var punya_owner = tugas;
 
-    for (var i = 0; i < tugas.length; i++) {
-      var p = String(tugas[i].pemilik || tugas[i].assigned_to || tugas[i].pic || '').toLowerCase().trim();
-      if (p === 'owner' || p === 'bapak' || p === 'bos' || p === 'pak_owner') {
-        punya_owner.push(tugas[i]);
-      } else if (p === 'hendry' || p === 'pak_hendry' || p === 'it' || p === 'teknis') {
-        punya_hendry.push(tugas[i]);
-      } else {
-        tanpa_pemilik.push(tugas[i]);
-      }
-    }
-
-    var hitung_owner  = (typeof res.owner_count === 'number') ? res.owner_count : punya_owner.length;
-    var hitung_hendry = (typeof res.hendry_count === 'number') ? res.hendry_count : punya_hendry.length;
-    var hitung_tiket  = (typeof res.pending_count === 'number') ? res.pending_count : tiket.length;
-    var hitung_total  = punya_owner.length + punya_hendry.length + tanpa_pemilik.length + tiket.length;
+    var hitung_owner = (typeof res.owner_count === 'number') ? res.owner_count : punya_owner.length;
+    var hitung_tiket = (typeof res.pending_count === 'number') ? res.pending_count : tiket.length;
+    var hitung_total = punya_owner.length + tiket.length;
 
     // Header badge
     if (hitung_total > 0) {
@@ -1355,9 +1341,7 @@ $btn.prop('disabled', true).html('<i class="feather icon-loader fa-spin"></i>');
     // Sub-badges & Per halaman
     $('#apv_ringkasan').html(
       '<span class="badge badge-light-primary" style="font-size:11.5px; border-radius:8px; padding:6px 10px; font-weight:600;">Perlu keputusan Bapak: ' + hitung_owner + '</span>' +
-      '<span class="badge badge-light-info" style="font-size:11.5px; border-radius:8px; padding:6px 10px; font-weight:600;">Teknis — Pak Hendry: ' + hitung_hendry + '</span>' +
       '<span class="badge badge-light-secondary" style="font-size:11.5px; border-radius:8px; padding:6px 10px; font-weight:600;">Tiket agen: ' + hitung_tiket + '</span>' +
-      (tanpa_pemilik.length > 0 ? '<span class="badge badge-light-warning" style="font-size:11.5px; border-radius:8px; padding:6px 10px; font-weight:600;">Belum berlabel: ' + tanpa_pemilik.length + '</span>' : '') +
       '<span class="d-inline-flex align-items-center ml-auto" style="gap:6px;">' +
         '<small class="text-muted" style="font-size:11.5px;">Per halaman:</small>' +
         '<select id="apv_per" class="form-control form-control-sm" style="border-radius:8px; font-size:11.5px; height:auto; padding:2px 8px; width:auto; display:inline-block;">' +
@@ -1370,10 +1354,6 @@ $btn.prop('disabled', true).html('<i class="feather icon-loader fa-spin"></i>');
 
     var html = '';
     html += agentKelompok('Perlu keputusan Bapak (Owner)', 'Menunggu ACC Owner', punya_owner, 'tugas', 'Tidak ada tugas yang menunggu keputusan Bapak saat ini.', 'owner');
-    html += agentKelompok('Teknis — Pak Hendry', 'Ditangani Divisi IT / teknis', punya_hendry, 'tugas', 'Tidak ada tugas teknis yang menunggu saat ini.', 'hendry');
-    if (tanpa_pemilik.length > 0) {
-      html += agentKelompok('Belum berlabel pemilik', 'Antrean tanpa penanda pemilik dari server', tanpa_pemilik, 'tugas', 'Tidak ada.', 'tanpa');
-    }
     html += agentKelompok('Tiket (persetujuan agen)', 'Tiket agen AI yang menunggu ACC', tiket, 'tiket', 'Tidak ada tiket yang menunggu ACC saat ini.', 'tiket');
 
     $muatan.html(html);
@@ -1482,7 +1462,7 @@ $btn.prop('disabled', true).html('<i class="feather icon-loader fa-spin"></i>');
     var nilai = parseInt($(this).val(), 10);
     if (!(nilai === 10 || nilai === 25 || nilai === 50)) nilai = 10;
     APV_PER = nilai;
-    APV_HAL = { owner: 1, hendry: 1, tanpa: 1, tiket: 1 };
+    APV_HAL = { owner: 1, tiket: 1 };
     if (APV_DATA) agentRender(APV_DATA);
   });
 
