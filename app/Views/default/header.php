@@ -176,38 +176,40 @@ $setup_modules = unserialize($xin_com_system['setup_modules']);
                             <span class="header-tasks-title">Rutin Harian (Tasks)</span>
                             <span id="headerRutinBadge" class="badge ml-1" style="font-size:10.5px; padding:2px 6px; border-radius:6px; background:rgba(59, 130, 246, 0.25); color:#93c5fd; border:1px solid rgba(59, 130, 246, 0.4); font-weight:700; display:none;">0%</span>
                         </a>
-                        <div class="dropdown-menu pc-h-dropdown" id="menuDropdownRutinHarian" style="width:540px; max-width:94vw; min-width:320px; padding:0; border-radius:14px; box-shadow:0 14px 40px rgba(0,0,0,0.22); border:1px solid #e2e8f0; overflow:hidden;">
-                            <!-- Header Dark Gradient -->
-                            <div style="background:linear-gradient(135deg, #1e293b, #0f172a); color:#fff; padding:14px 18px;">
+                        <div class="dropdown-menu pc-h-dropdown" id="menuDropdownRutinHarian" style="width:540px; max-width:94vw; min-width:320px; padding:0; border-radius:10px; box-shadow:0 12px 35px rgba(0,0,0,0.18); border:1px solid #e2e8f0; overflow:hidden;">
+                            <!-- Header Dark Solid -->
+                            <div style="background:#1c232f; color:#fff; padding:13px 18px; border-bottom:1px solid rgba(255,255,255,0.08);">
                                 <div class="d-flex justify-content-between align-items-center">
                                     <div class="d-flex align-items-center" style="gap:10px;">
-                                        <div style="width:34px; height:34px; border-radius:8px; background:rgba(255,255,255,0.15); display:flex; align-items:center; justify-content:center; font-size:18px;">
-                                            📋
+                                        <div style="width:34px; height:34px; border-radius:6px; background:rgba(255,255,255,0.08); border:1px solid rgba(255,255,255,0.12); display:flex; align-items:center; justify-content:center; color:#ffffff;">
+                                            <i data-feather="check-square" style="width:17px; height:17px;"></i>
                                         </div>
                                         <div>
-                                            <div class="font-weight-bold" style="font-size:14px; line-height:1.2;">Rutin & Pesanan Harian</div>
-                                            <small id="headerRutinSubtitle" class="text-light" style="opacity:0.8; font-size:11px;">Memuat data...</small>
+                                            <div class="font-weight-bold" style="font-size:13.5px; line-height:1.2; letter-spacing:0.1px;">Rutin & Pesanan Harian</div>
+                                            <small id="headerRutinSubtitle" style="color:rgba(255,255,255,0.65); font-size:11px;">Memuat data...</small>
                                         </div>
                                     </div>
                                     <div class="d-flex align-items-center" style="gap:6px;">
-                                        <button type="button" class="btn btn-sm btn-icon text-white" id="btnHeaderRutinRefresh" onclick="refreshHeaderRutin(event)" title="Refresh data realtime" style="background:rgba(255,255,255,0.15); border-radius:6px; padding:4px 8px; border:none;">
+                                        <button type="button" class="btn btn-sm btn-icon text-white" id="btnHeaderRutinRefresh" onclick="refreshHeaderRutin(event)" title="Refresh data realtime" style="background:rgba(255,255,255,0.08); border-radius:6px; padding:5px 8px; border:1px solid rgba(255,255,255,0.1);">
                                             <i data-feather="refresh-cw" id="headerRutinRefreshIcon" style="width:13px; height:13px;"></i>
                                         </button>
-                                        <a href="<?= site_url('erp/rutin-harian'); ?>" class="btn btn-sm btn-icon text-white" title="Buka Halaman Monitoring Lengkap" style="background:rgba(255,255,255,0.15); border-radius:6px; padding:4px 8px;">
+                                        <a href="<?= site_url('erp/rutin-harian'); ?>" class="btn btn-sm btn-icon text-white" title="Buka Halaman Monitoring Lengkap" style="background:rgba(255,255,255,0.08); border-radius:6px; padding:5px 8px; border:1px solid rgba(255,255,255,0.1);">
                                             <i data-feather="external-link" style="width:13px; height:13px;"></i>
                                         </a>
                                     </div>
                                 </div>
                             </div>
 
-                            <!-- Tab Switcher Header Rutin: 👤 Staf Rutin vs 🤖 Agen AI Terjadwal -->
-                            <div style="background:#0f172a; padding:7px 12px; border-bottom:1px solid rgba(255,255,255,0.12); display:flex; gap:6px;">
-                                <button type="button" class="btn btn-sm flex-fill header-main-nav-tab active" id="btnHdrTabStaff" onclick="switchHeaderMainMode('staff', event)" style="border-radius:8px; font-size:12px; font-weight:700; padding:6px 10px; background:#2563eb; color:#fff; border:none; display:flex; align-items:center; justify-content:center; gap:6px; transition:all .15s;">
-                                    <span>👤 Staf Rutin</span>
+                            <!-- Tab Switcher Segmented Control: Staf Rutin vs Agen AI -->
+                            <div style="background:#141a24; padding:6px 12px; border-bottom:1px solid rgba(255,255,255,0.08); display:flex; gap:6px;">
+                                <button type="button" class="btn btn-sm flex-fill header-main-nav-tab active" id="btnHdrTabStaff" onclick="switchHeaderMainMode('staff', event)" style="border-radius:6px; font-size:12px; font-weight:600; padding:6px 10px; background:#ffffff; color:#1c232f; border:none; display:flex; align-items:center; justify-content:center; gap:6px; transition:all .15s; box-shadow:0 1px 3px rgba(0,0,0,0.15);">
+                                    <i data-feather="user" style="width:13px; height:13px;"></i>
+                                    <span>Staf Rutin</span>
                                 </button>
-                                <button type="button" class="btn btn-sm flex-fill header-main-nav-tab" id="btnHdrTabAI" onclick="switchHeaderMainMode('ai', event)" style="border-radius:8px; font-size:12px; font-weight:700; padding:6px 10px; background:rgba(255,255,255,0.08); color:#cbd5e1; border:1px solid rgba(255,255,255,0.12); display:flex; align-items:center; justify-content:center; gap:6px; transition:all .15s;">
-                                    <span>🤖 Agen AI Terjadwal</span>
-                                    <span class="badge badge-pill badge-success" style="font-size:10px; padding:2px 7px;">12 Job</span>
+                                <button type="button" class="btn btn-sm flex-fill header-main-nav-tab" id="btnHdrTabAI" onclick="switchHeaderMainMode('ai', event)" style="border-radius:6px; font-size:12px; font-weight:600; padding:6px 10px; background:transparent; color:#94a3b8; border:none; display:flex; align-items:center; justify-content:center; gap:6px; transition:all .15s;">
+                                    <i data-feather="cpu" style="width:13px; height:13px;"></i>
+                                    <span>Agen AI Terjadwal</span>
+                                    <span class="badge badge-pill ml-1" style="font-size:9.5px; padding:2px 6px; background:rgba(255,255,255,0.14); color:#cbd5e1;">12 Job</span>
                                 </button>
                             </div>
 
@@ -216,37 +218,42 @@ $setup_modules = unserialize($xin_com_system['setup_modules']);
                                 <!-- Mini KPI Strip -->
                                 <div class="d-flex justify-content-around text-center py-2" id="headerRutinKpiStrip" style="background:#f8fafc; border-bottom:1px solid #e2e8f0; font-size:11.5px;">
                                     <div>
-                                        <span class="text-muted d-block" style="font-size:10px; font-weight:600;">TOTAL STAF</span>
+                                        <span class="text-muted d-block" style="font-size:10px; font-weight:600; letter-spacing:0.3px;">TOTAL STAF</span>
                                         <strong id="kpiHdrTotalStaff" style="font-size:13px; color:#1e293b;">-</strong>
                                     </div>
                                     <div style="border-left:1px solid #e2e8f0; padding-left:12px;">
-                                        <span class="text-muted d-block" style="font-size:10px; font-weight:600;">SELESAI 100%</span>
+                                        <span class="text-muted d-block" style="font-size:10px; font-weight:600; letter-spacing:0.3px;">SELESAI 100%</span>
                                         <strong id="kpiHdrDoneStaff" class="text-success" style="font-size:13px;">-</strong>
                                     </div>
                                     <div style="border-left:1px solid #e2e8f0; padding-left:12px;">
-                                        <span class="text-muted d-block" style="font-size:10px; font-weight:600;">PROSES</span>
+                                        <span class="text-muted d-block" style="font-size:10px; font-weight:600; letter-spacing:0.3px;">PROSES</span>
                                         <strong id="kpiHdrProgressStaff" class="text-warning" style="font-size:13px;">-</strong>
                                     </div>
                                     <div style="border-left:1px solid #e2e8f0; padding-left:12px;">
-                                        <span class="text-muted d-block" style="font-size:10px; font-weight:600;">TOTAL TUGAS</span>
+                                        <span class="text-muted d-block" style="font-size:10px; font-weight:600; letter-spacing:0.3px;">TOTAL TUGAS</span>
                                         <strong id="kpiHdrTasksRatio" style="font-size:13px; color:#0f172a;">-</strong>
                                     </div>
                                 </div>
 
                                 <!-- Filter & Search Controls -->
                                 <div style="padding:10px 14px; background:#fff; border-bottom:1px solid #f1f5f9;">
-                                    <div class="d-flex align-items-center mb-2" style="gap:6px;">
-                                        <input type="text" id="headerRutinSearch" class="form-control form-control-sm" placeholder="🔍 Cari staf atau pekerjaan..." style="border-radius:6px; font-size:12px;" onkeyup="filterHeaderRutin()">
+                                    <div class="input-group input-group-sm mb-2">
+                                        <div class="input-group-prepend">
+                                            <span class="input-group-text bg-white border-right-0" style="border-radius:6px 0 0 6px; border-color:#e2e8f0; color:#94a3b8; padding:0 9px;">
+                                                <i data-feather="search" style="width:13px; height:13px;"></i>
+                                            </span>
+                                        </div>
+                                        <input type="text" id="headerRutinSearch" class="form-control form-control-sm border-left-0" placeholder="Cari staf atau pekerjaan..." style="border-radius:0 6px 6px 0; border-color:#e2e8f0; font-size:12px;" onkeyup="filterHeaderRutin()">
                                     </div>
-                                    <div class="d-flex align-items-center flex-wrap" style="gap:4px;">
-                                        <button type="button" class="btn btn-xs header-rutin-tab active" data-tab="pesanan" onclick="setHeaderRutinTab('pesanan', this)" style="border-radius:12px; font-size:11px; padding:3px 10px; font-weight:600; background:#2563eb; color:#fff; border:none;">
-                                            📦 Pesanan & Kurir
+                                    <div class="d-flex align-items-center flex-wrap" style="gap:5px;">
+                                        <button type="button" class="btn btn-xs header-rutin-tab active" data-tab="pesanan" onclick="setHeaderRutinTab('pesanan', this)">
+                                            <i data-feather="truck" style="width:11px; height:11px; margin-right:4px;"></i>Pesanan & Kurir
                                         </button>
-                                        <button type="button" class="btn btn-xs header-rutin-tab" data-tab="admin" onclick="setHeaderRutinTab('admin', this)" style="border-radius:12px; font-size:11px; padding:3px 10px; font-weight:600; background:#e2e8f0; color:#475569; border:none;">
-                                            💻 Admin
+                                        <button type="button" class="btn btn-xs header-rutin-tab" data-tab="admin" onclick="setHeaderRutinTab('admin', this)">
+                                            <i data-feather="briefcase" style="width:11px; height:11px; margin-right:4px;"></i>Admin
                                         </button>
-                                        <button type="button" class="btn btn-xs header-rutin-tab" data-tab="all" onclick="setHeaderRutinTab('all', this)" style="border-radius:12px; font-size:11px; padding:3px 10px; font-weight:600; background:#e2e8f0; color:#475569; border:none;">
-                                            Semua Staf
+                                        <button type="button" class="btn btn-xs header-rutin-tab" data-tab="all" onclick="setHeaderRutinTab('all', this)">
+                                            <i data-feather="users" style="width:11px; height:11px; margin-right:4px;"></i>Semua Staf
                                         </button>
                                     </div>
                                 </div>
@@ -263,44 +270,49 @@ $setup_modules = unserialize($xin_com_system['setup_modules']);
                             <!-- VIEW MODE 2: AGEN AI TERJADWAL -->
                             <div id="headerRutinAiView" style="display:none;">
                                 <!-- Mini KPI Strip AI -->
-                                <div class="d-flex justify-content-around text-center py-2" id="headerAiKpiStrip" style="background:#f0fdf4; border-bottom:1px solid #dcfce7; font-size:11.5px;">
+                                <div class="d-flex justify-content-around text-center py-2" id="headerAiKpiStrip" style="background:#f8fafc; border-bottom:1px solid #e2e8f0; font-size:11.5px;">
                                     <div>
-                                        <span class="text-muted d-block" style="font-size:10px; font-weight:600;">TOTAL AGEN</span>
+                                        <span class="text-muted d-block" style="font-size:10px; font-weight:600; letter-spacing:0.3px;">TOTAL AGEN</span>
                                         <strong style="font-size:13px; color:#1e293b;">4 Agen AI</strong>
                                     </div>
-                                    <div style="border-left:1px solid #dcfce7; padding-left:12px;">
-                                        <span class="text-muted d-block" style="font-size:10px; font-weight:600;">JOB TERJADWAL</span>
-                                        <strong class="text-success" style="font-size:13px;">12 Pekerjaan</strong>
+                                    <div style="border-left:1px solid #e2e8f0; padding-left:12px;">
+                                        <span class="text-muted d-block" style="font-size:10px; font-weight:600; letter-spacing:0.3px;">JOB TERJADWAL</span>
+                                        <strong class="text-primary" style="font-size:13px;">12 Pekerjaan</strong>
                                     </div>
-                                    <div style="border-left:1px solid #dcfce7; padding-left:12px;">
-                                        <span class="text-muted d-block" style="font-size:10px; font-weight:600;">STATUS</span>
-                                        <span class="badge badge-success font-weight-bold" style="font-size:10px; padding:2px 7px;">● 100% AKTIF</span>
+                                    <div style="border-left:1px solid #e2e8f0; padding-left:12px;">
+                                        <span class="text-muted d-block" style="font-size:10px; font-weight:600; letter-spacing:0.3px;">STATUS</span>
+                                        <span class="badge" style="font-size:10px; padding:2px 7px; background:#ecfdf5; color:#059669; border:1px solid #a7f3d0; border-radius:4px; font-weight:600;">100% Aktif</span>
                                     </div>
                                 </div>
 
                                 <!-- Filter & Search Controls AI -->
                                 <div style="padding:10px 14px; background:#fff; border-bottom:1px solid #f1f5f9;">
-                                    <div class="d-flex align-items-center mb-2" style="gap:6px;">
-                                        <input type="text" id="headerAiSearch" class="form-control form-control-sm" placeholder="🔍 Cari nama agen atau tugas AI..." style="border-radius:6px; font-size:12px;" onkeyup="filterHeaderAi()">
+                                    <div class="input-group input-group-sm mb-2">
+                                        <div class="input-group-prepend">
+                                            <span class="input-group-text bg-white border-right-0" style="border-radius:6px 0 0 6px; border-color:#e2e8f0; color:#94a3b8; padding:0 9px;">
+                                                <i data-feather="search" style="width:13px; height:13px;"></i>
+                                            </span>
+                                        </div>
+                                        <input type="text" id="headerAiSearch" class="form-control form-control-sm border-left-0" placeholder="Cari nama agen atau tugas AI..." style="border-radius:0 6px 6px 0; border-color:#e2e8f0; font-size:12px;" onkeyup="filterHeaderAi()">
                                     </div>
-                                    <div class="d-flex align-items-center flex-wrap" style="gap:4px;">
-                                        <button type="button" class="btn btn-xs header-ai-tab active" data-cat="all" onclick="setHeaderAiTab('all', this)" style="border-radius:12px; font-size:11px; padding:3px 9px; font-weight:600; background:#10b981; color:#fff; border:none;">
-                                            Semua Job (12)
+                                    <div class="d-flex align-items-center flex-wrap" style="gap:5px;">
+                                        <button type="button" class="btn btn-xs header-ai-tab active" data-cat="all" onclick="setHeaderAiTab('all', this)">
+                                            <i data-feather="layers" style="width:11px; height:11px; margin-right:4px;"></i>Semua (12)
                                         </button>
-                                        <button type="button" class="btn btn-xs header-ai-tab" data-cat="marketplace" onclick="setHeaderAiTab('marketplace', this)" style="border-radius:12px; font-size:11px; padding:3px 9px; font-weight:600; background:#e2e8f0; color:#475569; border:none;">
-                                            👩‍💼 Donita
+                                        <button type="button" class="btn btn-xs header-ai-tab" data-cat="marketplace" onclick="setHeaderAiTab('marketplace', this)">
+                                            Donita
                                         </button>
-                                        <button type="button" class="btn btn-xs header-ai-tab" data-cat="it_system" onclick="setHeaderAiTab('it_system', this)" style="border-radius:12px; font-size:11px; padding:3px 9px; font-weight:600; background:#e2e8f0; color:#475569; border:none;">
-                                            👨‍💻 Pak Hendry
+                                        <button type="button" class="btn btn-xs header-ai-tab" data-cat="it_system" onclick="setHeaderAiTab('it_system', this)">
+                                            Pak Hendry
                                         </button>
-                                        <button type="button" class="btn btn-xs header-ai-tab" data-cat="reputation" onclick="setHeaderAiTab('reputation', this)" style="border-radius:12px; font-size:11px; padding:3px 9px; font-weight:600; background:#e2e8f0; color:#475569; border:none;">
-                                            🧔 Mas Donal
+                                        <button type="button" class="btn btn-xs header-ai-tab" data-cat="reputation" onclick="setHeaderAiTab('reputation', this)">
+                                            Mas Donal
                                         </button>
-                                        <button type="button" class="btn btn-xs header-ai-tab" data-cat="marketing" onclick="setHeaderAiTab('marketing', this)" style="border-radius:12px; font-size:11px; padding:3px 9px; font-weight:600; background:#e2e8f0; color:#475569; border:none;">
-                                            🎯 Scraper
+                                        <button type="button" class="btn btn-xs header-ai-tab" data-cat="marketing" onclick="setHeaderAiTab('marketing', this)">
+                                            Scraper
                                         </button>
-                                        <button type="button" class="btn btn-xs header-ai-tab" data-cat="queue" onclick="setHeaderAiTab('queue', this)" style="border-radius:12px; font-size:11px; padding:3px 9px; font-weight:600; background:#e2e8f0; color:#475569; border:none;">
-                                            ⚡ Queue
+                                        <button type="button" class="btn btn-xs header-ai-tab" data-cat="queue" onclick="setHeaderAiTab('queue', this)">
+                                            Queue
                                         </button>
                                     </div>
                                 </div>
@@ -308,7 +320,7 @@ $setup_modules = unserialize($xin_com_system['setup_modules']);
                                 <!-- Scrollable AI Job List -->
                                 <div id="headerAiListContainer" style="max-height:48vh; overflow-y:auto; overflow-x:hidden; padding:10px 14px; background:#f8fafc; scrollbar-width:thin;">
                                     <div class="text-center py-4 text-muted" style="font-size:12px;">
-                                        <div class="spinner-border spinner-border-sm text-success mb-2" role="status"></div>
+                                        <div class="spinner-border spinner-border-sm text-primary mb-2" role="status"></div>
                                         <div>Memuat daftar pekerjaan agen AI...</div>
                                     </div>
                                 </div>
@@ -316,11 +328,12 @@ $setup_modules = unserialize($xin_com_system['setup_modules']);
 
                             <!-- Footer -->
                             <div class="d-flex justify-content-between align-items-center" style="background:#fff; border-top:1px solid #e2e8f0; padding:10px 16px;">
-                                <small class="text-muted" style="font-size:10.5px;">
-                                    <i data-feather="clock" style="width:11px; height:11px; margin-right:3px;"></i> Auto-sync tiap 60 detik
+                                <small class="text-muted d-inline-flex align-items-center" style="font-size:10.5px; gap:4px;">
+                                    <i data-feather="clock" style="width:11px; height:11px;"></i> Auto-sync tiap 60 detik
                                 </small>
-                                <a id="btnHeaderRutinFullPageLink" href="<?= site_url('erp/rutin-harian'); ?>" class="btn btn-xs btn-primary font-weight-bold" style="border-radius:6px; font-size:11.5px; padding:4px 10px;">
-                                    Buka Halaman Penuh &rarr;
+                                <a id="btnHeaderRutinFullPageLink" href="<?= site_url('erp/rutin-harian'); ?>" class="btn btn-sm btn-primary d-inline-flex align-items-center" style="border-radius:6px; font-size:11.5px; padding:4px 12px; gap:6px;">
+                                    <span>Buka Halaman Penuh</span>
+                                    <i data-feather="arrow-right" style="width:13px; height:13px;"></i>
                                 </a>
                             </div>
                         </div>
@@ -383,6 +396,30 @@ $setup_modules = unserialize($xin_com_system['setup_modules']);
                         padding: 2px 6px !important;
                         line-height: 1.2 !important;
                         margin-left: 4px !important;
+                    }
+
+                    .header-rutin-tab, .header-ai-tab {
+                        border-radius: 6px !important;
+                        font-size: 11px !important;
+                        padding: 3px 9px !important;
+                        font-weight: 500 !important;
+                        background: #f1f5f9 !important;
+                        color: #475569 !important;
+                        border: 1px solid #e2e8f0 !important;
+                        display: inline-flex !important;
+                        align-items: center !important;
+                        cursor: pointer !important;
+                        transition: all 0.15s ease !important;
+                    }
+                    .header-rutin-tab:hover, .header-ai-tab:hover {
+                        background: #e2e8f0 !important;
+                        color: #1e293b !important;
+                    }
+                    .header-rutin-tab.active, .header-ai-tab.active {
+                        background: #1c232f !important;
+                        color: #ffffff !important;
+                        border-color: #1c232f !important;
+                        font-weight: 600 !important;
                     }
 
                     /* Override agar elemen #navRutinHarianLi tetap tampil di baris header saat mobile / tablet <= 1024px */
@@ -455,12 +492,12 @@ $setup_modules = unserialize($xin_com_system['setup_modules']);
                                 agent_code: 'AGENT-BIG-01',
                                 agent_name: 'Donita',
                                 agent_role: 'Operations & Marketplace Specialist',
-                                avatar: '👩‍💼',
+                                icon: 'shopping-bag',
                                 task_name: 'Sinkronisasi Produk Gagal BigSeller',
                                 schedule: 'Tiap 4 jam - 03:00, 07:00, 19:00, 23:00 WIB',
                                 schedule_badge: 'Tiap 4 Jam',
                                 status: 'AKTIF',
-                                status_label: 'TERJADWAL',
+                                status_label: 'Terjadwal',
                                 category: 'marketplace'
                             },
                             {
@@ -468,12 +505,12 @@ $setup_modules = unserialize($xin_com_system['setup_modules']);
                                 agent_code: 'AGENT-BIG-01',
                                 agent_name: 'Donita',
                                 agent_role: 'Operations & Marketplace Specialist',
-                                avatar: '👩‍💼',
+                                icon: 'package',
                                 task_name: 'Auto-Pack Pesanan Kilat RDC Cakung',
                                 schedule: '06:00 & 10:00 WIB',
                                 schedule_badge: '2x Sehari',
                                 status: 'AKTIF',
-                                status_label: 'TERJADWAL',
+                                status_label: 'Terjadwal',
                                 category: 'marketplace'
                             },
                             {
@@ -481,12 +518,12 @@ $setup_modules = unserialize($xin_com_system['setup_modules']);
                                 agent_code: 'AGENT-BIG-02',
                                 agent_name: 'Mas Donal',
                                 agent_role: 'Reputation & Review Strategist',
-                                avatar: '🧔',
+                                icon: 'star',
                                 task_name: 'Sinkronisasi & Draft Balas Ulasan Google SaaS',
                                 schedule: 'Tiap 6 jam',
                                 schedule_badge: 'Tiap 6 Jam',
                                 status: 'AKTIF',
-                                status_label: 'TERJADWAL',
+                                status_label: 'Terjadwal',
                                 category: 'reputation'
                             },
                             {
@@ -494,12 +531,12 @@ $setup_modules = unserialize($xin_com_system['setup_modules']);
                                 agent_code: 'AGENT-SYS-01',
                                 agent_name: 'IT Manager / Pak Hendry',
                                 agent_role: 'IT Manager & Lead Systems Orchestrator',
-                                avatar: '👨‍💻',
+                                icon: 'check-circle',
                                 task_name: 'Evaluasi & Rencana Kerja Harian Tim',
                                 schedule: 'Tiap hari 07:30 WIB',
                                 schedule_badge: 'Harian 07:30',
                                 status: 'AKTIF',
-                                status_label: 'TERJADWAL',
+                                status_label: 'Terjadwal',
                                 category: 'it_system'
                             },
                             {
@@ -507,12 +544,12 @@ $setup_modules = unserialize($xin_com_system['setup_modules']);
                                 agent_code: 'AGENT-SYS-01',
                                 agent_name: 'IT Manager / Pak Hendry',
                                 agent_role: 'IT Manager & Lead Systems Orchestrator',
-                                avatar: '👨‍💻',
+                                icon: 'activity',
                                 task_name: 'Health Check & Monitor Bot WA',
                                 schedule: 'Tiap 10 menit',
                                 schedule_badge: 'Tiap 10 Menit',
                                 status: 'AKTIF',
-                                status_label: 'TERJADWAL',
+                                status_label: 'Terjadwal',
                                 category: 'it_system'
                             },
                             {
@@ -520,12 +557,12 @@ $setup_modules = unserialize($xin_com_system['setup_modules']);
                                 agent_code: 'AGENT-SYS-01',
                                 agent_name: 'IT Manager / Pak Hendry',
                                 agent_role: 'IT Manager & Lead Systems Orchestrator',
-                                avatar: '👨‍💻',
+                                icon: 'phone-call',
                                 task_name: 'Eskalasi Pelanggan Minta Admin WA',
                                 schedule: 'Tiap 15 menit',
                                 schedule_badge: 'Tiap 15 Menit',
                                 status: 'AKTIF',
-                                status_label: 'TERJADWAL',
+                                status_label: 'Terjadwal',
                                 category: 'it_system'
                             },
                             {
@@ -533,12 +570,12 @@ $setup_modules = unserialize($xin_com_system['setup_modules']);
                                 agent_code: 'AGENT-SYS-01',
                                 agent_name: 'IT Manager / Pak Hendry',
                                 agent_role: 'IT Manager & Lead Systems Orchestrator',
-                                avatar: '👨‍💻',
+                                icon: 'message-square',
                                 task_name: 'Audit Mutu Percakapan Bot WA',
                                 schedule: 'Tiap 60 menit',
                                 schedule_badge: 'Tiap 60 Menit',
                                 status: 'AKTIF',
-                                status_label: 'TERJADWAL',
+                                status_label: 'Terjadwal',
                                 category: 'it_system'
                             },
                             {
@@ -546,12 +583,12 @@ $setup_modules = unserialize($xin_com_system['setup_modules']);
                                 agent_code: 'AGENT-SYS-01',
                                 agent_name: 'IT Manager / Pak Hendry',
                                 agent_role: 'IT Manager & Lead Systems Orchestrator',
-                                avatar: '👨‍💻',
+                                icon: 'git-pull-request',
                                 task_name: 'Auto-Merge PR Tim & Staf',
                                 schedule: 'Tiap 10 menit',
                                 schedule_badge: 'Tiap 10 Menit',
                                 status: 'AKTIF',
-                                status_label: 'TERJADWAL',
+                                status_label: 'Terjadwal',
                                 category: 'it_system'
                             },
                             {
@@ -559,12 +596,12 @@ $setup_modules = unserialize($xin_com_system['setup_modules']);
                                 agent_code: 'AGENT-SYS-01',
                                 agent_name: 'IT Manager / Pak Hendry',
                                 agent_role: 'IT Manager & Lead Systems Orchestrator',
-                                avatar: '👨‍💻',
+                                icon: 'alert-triangle',
                                 task_name: 'Analisa Error 24 Jam & Tiket Persetujuan',
                                 schedule: 'Tiap hari 05:15 WIB',
                                 schedule_badge: 'Harian 05:15',
                                 status: 'AKTIF',
-                                status_label: 'TERJADWAL',
+                                status_label: 'Terjadwal',
                                 category: 'it_system'
                             },
                             {
@@ -572,12 +609,12 @@ $setup_modules = unserialize($xin_com_system['setup_modules']);
                                 agent_code: 'AGENT-MKT-01',
                                 agent_name: 'Marketing / Scraper',
                                 agent_role: 'Marketing Lead Generation Specialist',
-                                avatar: '🎯',
+                                icon: 'crosshair',
                                 task_name: 'Scrape Leads Google Maps ke HRIS CRM',
                                 schedule: 'Tiap hari 01:30 WIB',
                                 schedule_badge: 'Harian 01:30',
                                 status: 'AKTIF',
-                                status_label: 'TERJADWAL',
+                                status_label: 'Terjadwal',
                                 category: 'marketing'
                             },
                             {
@@ -585,12 +622,12 @@ $setup_modules = unserialize($xin_com_system['setup_modules']);
                                 agent_code: 'AGENT-MKT-01',
                                 agent_name: 'Marketing / Scraper',
                                 agent_role: 'Marketing & Content Guardian',
-                                avatar: '📢',
+                                icon: 'radio',
                                 task_name: 'Pengawas Posting Status WhatsApp',
                                 schedule: '07:26, 12:26, 19:26 WIB',
                                 schedule_badge: '3x Sehari',
                                 status: 'AKTIF',
-                                status_label: 'TERJADWAL',
+                                status_label: 'Terjadwal',
                                 category: 'marketing'
                             },
                             {
@@ -598,12 +635,12 @@ $setup_modules = unserialize($xin_com_system['setup_modules']);
                                 agent_code: 'AGENT-QUEUE-01',
                                 agent_name: 'Mesin Antrean Papan Tugas',
                                 agent_role: 'Asynchronous Task Runner & Dispatcher',
-                                avatar: '⚡',
+                                icon: 'zap',
                                 task_name: 'Eksekusi Antrean Tugas Otomatis',
                                 schedule: 'Tiap 30 menit',
                                 schedule_badge: 'Tiap 30 Menit',
                                 status: 'AKTIF',
-                                status_label: 'TERJADWAL',
+                                status_label: 'Terjadwal',
                                 category: 'queue'
                             }
                         ];
@@ -630,13 +667,15 @@ $setup_modules = unserialize($xin_com_system['setup_modules']);
 
                             if (mode === 'staff') {
                                 if (btnStaff) {
-                                    btnStaff.style.background = '#2563eb';
-                                    btnStaff.style.color = '#fff';
+                                    btnStaff.style.background = '#ffffff';
+                                    btnStaff.style.color = '#1c232f';
+                                    btnStaff.style.boxShadow = '0 1px 3px rgba(0,0,0,0.15)';
                                     btnStaff.classList.add('active');
                                 }
                                 if (btnAI) {
-                                    btnAI.style.background = 'rgba(255,255,255,0.08)';
-                                    btnAI.style.color = '#cbd5e1';
+                                    btnAI.style.background = 'transparent';
+                                    btnAI.style.color = '#94a3b8';
+                                    btnAI.style.boxShadow = 'none';
                                     btnAI.classList.remove('active');
                                 }
                                 if (staffView) staffView.style.display = 'block';
@@ -645,13 +684,15 @@ $setup_modules = unserialize($xin_com_system['setup_modules']);
                                 renderHeaderRutinList();
                             } else {
                                 if (btnStaff) {
-                                    btnStaff.style.background = 'rgba(255,255,255,0.08)';
-                                    btnStaff.style.color = '#cbd5e1';
+                                    btnStaff.style.background = 'transparent';
+                                    btnStaff.style.color = '#94a3b8';
+                                    btnStaff.style.boxShadow = 'none';
                                     btnStaff.classList.remove('active');
                                 }
                                 if (btnAI) {
-                                    btnAI.style.background = '#10b981';
-                                    btnAI.style.color = '#fff';
+                                    btnAI.style.background = '#ffffff';
+                                    btnAI.style.color = '#1c232f';
+                                    btnAI.style.boxShadow = '0 1px 3px rgba(0,0,0,0.15)';
                                     btnAI.classList.add('active');
                                 }
                                 if (staffView) staffView.style.display = 'none';
@@ -664,13 +705,15 @@ $setup_modules = unserialize($xin_com_system['setup_modules']);
                         window.setHeaderRutinTab = function(tab, btn) {
                             activeTab = tab;
                             document.querySelectorAll('.header-rutin-tab').forEach(b => {
-                                b.style.background = '#e2e8f0';
+                                b.style.background = '#f1f5f9';
                                 b.style.color = '#475569';
+                                b.style.borderColor = '#e2e8f0';
                                 b.classList.remove('active');
                             });
                             if (btn) {
-                                btn.style.background = '#2563eb';
-                                btn.style.color = '#fff';
+                                btn.style.background = '#1c232f';
+                                btn.style.color = '#ffffff';
+                                btn.style.borderColor = '#1c232f';
                                 btn.classList.add('active');
                             }
                             renderHeaderRutinList();
@@ -679,13 +722,15 @@ $setup_modules = unserialize($xin_com_system['setup_modules']);
                         window.setHeaderAiTab = function(cat, btn) {
                             aiActiveCat = cat;
                             document.querySelectorAll('.header-ai-tab').forEach(b => {
-                                b.style.background = '#e2e8f0';
+                                b.style.background = '#f1f5f9';
                                 b.style.color = '#475569';
+                                b.style.borderColor = '#e2e8f0';
                                 b.classList.remove('active');
                             });
                             if (btn) {
-                                btn.style.background = '#10b981';
-                                btn.style.color = '#fff';
+                                btn.style.background = '#1c232f';
+                                btn.style.color = '#ffffff';
+                                btn.style.borderColor = '#1c232f';
                                 btn.classList.add('active');
                             }
                             renderHeaderAiList();
@@ -822,43 +867,42 @@ $setup_modules = unserialize($xin_com_system['setup_modules']);
                             filtered.forEach(st => {
                                 const isDoneAll = st.is_completed;
                                 const statusColor = st.status_color || '#64748b';
-                                const borderLeft = isDoneAll ? '#10b981' : (st.done_tasks > 0 ? '#f59e0b' : '#cbd5e1');
 
                                 html += `
-                                <div style="background:#fff; border-radius:10px; border:1px solid #e2e8f0; border-left:4px solid ${borderLeft}; margin-bottom:8px; overflow:hidden; box-shadow:0 1px 3px rgba(0,0,0,0.03);">
-                                    <div style="padding:10px 12px; cursor:pointer; display:flex; align-items:center; justify-content:space-between;" onclick="toggleHeaderStaffCard(${st.user_id}, event)">
+                                <div style="background:#fff; border-radius:8px; border:1px solid #e2e8f0; margin-bottom:7px; overflow:hidden; box-shadow:0 1px 2px rgba(0,0,0,0.03);">
+                                    <div style="padding:9px 12px; cursor:pointer; display:flex; align-items:center; justify-content:space-between;" onclick="toggleHeaderStaffCard(${st.user_id}, event)">
                                         <div style="display:flex; align-items:center; min-width:0; flex:1; margin-right:8px;">
-                                            <img src="${st.photo_url}" style="width:34px; height:34px; border-radius:50%; object-fit:cover; margin-right:10px; flex-shrink:0; border:1px solid #e2e8f0;" onerror="this.src='https://ui-avatars.com/api/?name=${encodeURIComponent(st.name)}&background=random&color=fff&rounded=true';">
+                                            <img src="${st.photo_url}" style="width:32px; height:32px; border-radius:50%; object-fit:cover; margin-right:10px; flex-shrink:0; border:1px solid #e2e8f0;" onerror="this.src='https://ui-avatars.com/api/?name=${encodeURIComponent(st.name)}&background=f1f5f9&color=475569&rounded=true';">
                                             <div style="min-width:0;">
-                                                <div style="font-weight:700; font-size:12.5px; color:#0f172a; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${escapeHtml(st.name)}</div>
-                                                <div style="display:flex; align-items:center; gap:5px;">
-                                                    <span class="badge ${st.is_pesanan ? 'badge-primary' : 'badge-secondary'}" style="font-size:9.5px; padding:2px 6px;">${escapeHtml(st.designation_name)}</span>
-                                                    ${st.latest_submitted ? `<span style="font-size:10px; color:#64748b;"><i data-feather="clock" style="width:10px; height:10px;"></i> ${st.latest_submitted}</span>` : ''}
+                                                <div style="font-weight:600; font-size:12.5px; color:#1e293b; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${escapeHtml(st.name)}</div>
+                                                <div style="display:flex; align-items:center; gap:5px; margin-top:1px;">
+                                                    <span class="badge ${st.is_pesanan ? 'badge-light-primary' : 'badge-light-secondary'}" style="font-size:9.5px; padding:1px 5px; border-radius:4px;">${escapeHtml(st.designation_name)}</span>
+                                                    ${st.latest_submitted ? `<span style="font-size:10px; color:#64748b; display:inline-flex; align-items:center; gap:2px;"><i data-feather="clock" style="width:10px; height:10px;"></i> ${st.latest_submitted}</span>` : ''}
                                                 </div>
                                             </div>
                                         </div>
                                         <div style="display:flex; align-items:center; gap:8px; flex-shrink:0;">
                                             <div style="text-align:right;">
-                                                <span class="badge ${st.status_badge_class}" style="font-size:10.5px; font-weight:700;">${st.done_tasks}/${st.total_tasks} (${st.percentage}%)</span>
-                                                <div style="width:70px; height:5px; background:#e2e8f0; border-radius:3px; margin-top:3px; overflow:hidden;">
+                                                <span class="badge ${st.is_completed ? 'badge-light-success' : (st.done_tasks > 0 ? 'badge-light-warning' : 'badge-light-secondary')}" style="font-size:10px; font-weight:600; padding:2px 6px; border-radius:4px;">${st.done_tasks}/${st.total_tasks} (${st.percentage}%)</span>
+                                                <div style="width:65px; height:4px; background:#f1f5f9; border-radius:2px; margin-top:3px; overflow:hidden;">
                                                     <div style="width:${st.percentage}%; height:100%; background:${statusColor};"></div>
                                                 </div>
                                             </div>
-                                            <i data-feather="chevron-down" id="hdr-icon-${st.user_id}" style="width:15px; height:15px; color:#94a3b8; transition:transform .2s ease;"></i>
+                                            <i data-feather="chevron-down" id="hdr-icon-${st.user_id}" style="width:14px; height:14px; color:#94a3b8; transition:transform .2s ease;"></i>
                                         </div>
                                     </div>
-                                    <div id="hdr-tasks-${st.user_id}" style="display:none; padding:8px 12px; background:#fafafa; border-top:1px solid #f1f5f9;">
-                                        <div style="font-size:10.5px; font-weight:700; color:#475569; margin-bottom:6px; text-transform:uppercase;">Daftar Tugas Rutin (${st.tasks.length} item):</div>
+                                    <div id="hdr-tasks-${st.user_id}" style="display:none; padding:8px 12px; background:#f8fafc; border-top:1px solid #f1f5f9;">
+                                        <div style="font-size:10px; font-weight:600; color:#64748b; margin-bottom:5px; text-transform:uppercase; letter-spacing:0.3px;">Daftar Tugas Rutin (${st.tasks.length} item):</div>
                                         ${st.tasks.map(t => `
-                                            <div style="display:flex; align-items:center; justify-content:space-between; padding:5px 8px; margin-bottom:4px; border-radius:6px; font-size:11.5px; ${t.is_done ? 'background:#ecfdf5; border:1px solid #a7f3d0; color:#065f46;' : 'background:#fff; border:1px solid #e2e8f0; color:#475569;'}">
+                                            <div style="display:flex; align-items:center; justify-content:space-between; padding:5px 8px; margin-bottom:3px; border-radius:5px; font-size:11px; ${t.is_done ? 'background:#ecfdf5; border:1px solid #d1fae5; color:#065f46;' : 'background:#fff; border:1px solid #e2e8f0; color:#475569;'}">
                                                 <div style="display:flex; align-items:center; min-width:0; flex:1; margin-right:6px;">
-                                                    <span style="display:inline-flex; align-items:center; justify-content:center; width:16px; height:16px; border-radius:50%; margin-right:6px; flex-shrink:0; font-size:10px; font-weight:bold; ${t.is_done ? 'background:#10b981; color:#fff;' : 'background:#e2e8f0; color:#64748b;'}">${t.is_done ? '✓' : '•'}</span>
+                                                    <span style="display:inline-flex; align-items:center; justify-content:center; width:15px; height:15px; border-radius:50%; margin-right:6px; flex-shrink:0; font-size:9px; ${t.is_done ? 'background:#10b981; color:#fff;' : 'background:#f1f5f9; color:#94a3b8; border:1px solid #cbd5e1;'}">${t.is_done ? '<i data-feather="check" style="width:9px; height:9px; stroke-width:3;"></i>' : ''}</span>
                                                     <span style="white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">
-                                                        ${t.is_order_item ? '<span style="font-size:8.5px; font-weight:700; background:#dbeafe; color:#1e40af; padding:1px 4px; border-radius:3px; margin-right:4px;">PESANAN</span>' : ''}
+                                                        ${t.is_order_item ? '<span style="font-size:8.5px; font-weight:600; background:#e0f2fe; color:#0369a1; padding:1px 4px; border-radius:3px; margin-right:4px;">PESANAN</span>' : ''}
                                                         ${escapeHtml(t.task_name)}
                                                     </span>
                                                 </div>
-                                                <span style="font-size:10px; font-weight:600; flex-shrink:0;">${t.is_done ? (t.done_time || 'Selesai') : '<span style="opacity:.6;">Belum</span>'}</span>
+                                                <span style="font-size:10px; font-weight:500; flex-shrink:0;">${t.is_done ? (t.done_time || 'Selesai') : '<span style="opacity:.6;">Belum</span>'}</span>
                                             </div>
                                         `).join('')}
                                     </div>
@@ -901,35 +945,35 @@ $setup_modules = unserialize($xin_com_system['setup_modules']);
                             let html = '';
                             filtered.forEach(job => {
                                 html += `
-                                <div style="background:#fff; border-radius:10px; border:1px solid #e2e8f0; border-left:4px solid #10b981; margin-bottom:8px; padding:10px 12px; box-shadow:0 1px 3px rgba(0,0,0,0.03);">
-                                    <div style="display:flex; align-items:center; justify-content:space-between; margin-bottom:5px;">
+                                <div style="background:#fff; border-radius:8px; border:1px solid #e2e8f0; margin-bottom:7px; padding:10px 12px; box-shadow:0 1px 2px rgba(0,0,0,0.03);">
+                                    <div style="display:flex; align-items:center; justify-content:space-between; margin-bottom:6px;">
                                         <div style="display:flex; align-items:center; gap:8px; min-width:0; flex:1; margin-right:8px;">
-                                            <div style="width:30px; height:30px; border-radius:8px; background:#ecfdf5; display:flex; align-items:center; justify-content:center; font-size:16px; flex-shrink:0;">
-                                                ${job.avatar || '🤖'}
+                                            <div style="width:30px; height:30px; border-radius:6px; background:#f1f5f9; border:1px solid #e2e8f0; display:flex; align-items:center; justify-content:center; color:#475569; flex-shrink:0;">
+                                                <i data-feather="${job.icon || 'cpu'}" style="width:15px; height:15px;"></i>
                                             </div>
                                             <div style="min-width:0;">
-                                                <div style="font-weight:700; font-size:12px; color:#0f172a; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">
+                                                <div style="font-weight:600; font-size:12px; color:#1e293b; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">
                                                     ${escapeHtml(job.agent_name)}
-                                                    <span class="badge badge-light border ml-1" style="font-size:9.5px; color:#475569; font-weight:600;">${escapeHtml(job.agent_code)}</span>
+                                                    <span class="badge badge-light border ml-1" style="font-size:9.5px; color:#64748b; font-weight:500; border-radius:3px;">${escapeHtml(job.agent_code)}</span>
                                                 </div>
                                                 <div style="font-size:10.5px; color:#64748b; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${escapeHtml(job.agent_role || '')}</div>
                                             </div>
                                         </div>
                                         <div style="flex-shrink:0;">
-                                            <span class="badge badge-success" style="font-size:9.5px; font-weight:700; padding:3px 7px;">
-                                                ● ${escapeHtml(job.status_label || 'TERJADWAL')}
+                                            <span class="badge" style="font-size:9.5px; font-weight:600; padding:2px 7px; background:#ecfdf5; color:#059669; border:1px solid #a7f3d0; border-radius:4px;">
+                                                ${escapeHtml(job.status_label || 'Terjadwal')}
                                             </span>
                                         </div>
                                     </div>
                                     <div style="font-weight:600; font-size:12px; color:#1e293b; margin-bottom:6px; line-height:1.35;">
                                         ${escapeHtml(job.task_name)}
                                     </div>
-                                    <div style="display:flex; align-items:center; justify-content:space-between; font-size:10.5px; color:#64748b; background:#f8fafc; padding:4px 8px; border-radius:6px; border:1px solid #f1f5f9;">
+                                    <div style="display:flex; align-items:center; justify-content:space-between; font-size:10.5px; color:#64748b; background:#f8fafc; padding:4px 8px; border-radius:5px; border:1px solid #f1f5f9;">
                                         <span style="display:inline-flex; align-items:center; gap:4px; font-size:10px; color:#334155; font-weight:500;">
-                                            <i data-feather="clock" style="width:11px; height:11px; color:#059669;"></i>
+                                            <i data-feather="clock" style="width:11px; height:11px; color:#64748b;"></i>
                                             ${escapeHtml(job.schedule)}
                                         </span>
-                                        <span class="badge badge-pill badge-primary" style="font-size:9.5px; padding:2px 7px;">
+                                        <span class="badge" style="font-size:9.5px; padding:2px 6px; background:#f1f5f9; color:#475569; border:1px solid #e2e8f0; border-radius:4px;">
                                             ${escapeHtml(job.schedule_badge || 'Rutin')}
                                         </span>
                                     </div>
