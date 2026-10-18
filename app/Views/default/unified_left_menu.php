@@ -376,7 +376,14 @@ if ($is_company) {
           <?php endif; ?>
         <?php endif; ?>
         <?php if ($is_company || $has_access('rental_reviews')): ?>
-          <li class="pc-item"><a class="pc-link" href="<?= site_url('erp/rental-reviews'); ?>"><span class="pc-micon"><i data-feather="star" style="color:#FFB800"></i></span><span class="pc-mtext"><?= lang('Dashboard.left_rental_reviews'); ?></span></a></li>
+          <li class="pc-item pc-hasmenu <?php if (isset($path_url) && in_array($path_url, ['rental-reviews', 'review_analytics', 'questions_list'])) echo 'pc-trigger active'; ?>">
+            <a href="#" class="pc-link sidenav-toggle"><span class="pc-micon"><i data-feather="star" style="color:#FFB800"></i></span><span class="pc-mtext">Reputasi Bisnis</span><span class="pc-arrow"><i data-feather="chevron-right"></i></span></a>
+            <ul class="pc-submenu">
+              <li class="pc-item"><a class="pc-link" href="<?= site_url('erp/rental-reviews'); ?>"><span class="pc-micon"><i data-feather="list" style="color:#FFB800"></i></span><span class="pc-mtext">Dashboard & Ulasan</span></a></li>
+              <li class="pc-item"><a class="pc-link" href="<?= site_url('erp/rental-reviews/analytics'); ?>"><span class="pc-micon"><i data-feather="pie-chart" style="color:#10B981"></i></span><span class="pc-mtext">Analisis Kepuasan</span></a></li>
+              <li class="pc-item"><a class="pc-link" href="<?= site_url('erp/rental-reviews/questions'); ?>"><span class="pc-micon"><i data-feather="help-circle" style="color:#6366F1"></i></span><span class="pc-mtext">Kelola Kuesioner</span></a></li>
+            </ul>
+          </li>
         <?php endif; ?>
       </ul>
     </li>
@@ -1055,10 +1062,15 @@ if ($is_company) {
 
   <!-- 29. AI Bots -->
   <?php if ($is_company || $has_access('ai_bots') || $has_access('ai_assistant') || $has_access('whatsapp_bot') || $has_access('broadcast_wa')) { ?>
-    <li class="pc-item pc-hasmenu"> <a href="#" class="pc-link sidenav-toggle"><span class="pc-micon"><i data-feather="zap" style="color:#FFCA28"></i></span><span class="pc-mtext"><?= lang('Dashboard.left_ai_bots'); ?></span><span class="pc-arrow"><i data-feather="chevron-right"></i></span></a>
+    <li class="pc-item pc-hasmenu <?php if (isset($path_url) && in_array($path_url, ['ai_chat', 'ai_chat_isn', 'agent_approval', 'bot_wa', 'broadcast'])) echo 'pc-trigger active'; ?>"> <a href="#" class="pc-link sidenav-toggle"><span class="pc-micon"><i data-feather="zap" style="color:#FFCA28"></i></span><span class="pc-mtext"><?= lang('Dashboard.left_ai_bots'); ?></span><span class="pc-arrow"><i data-feather="chevron-right"></i></span></a>
       <ul class="pc-submenu">
         <?php if ($is_company || $has_access('ai_assistant') || $has_access('ai_bots')) { ?>
-          <li class="pc-item"> <a class="pc-link" href="<?= site_url('erp/ai'); ?>"><span class="pc-micon"><i data-feather="cpu" style="color:#6366f1"></i></span><span class="pc-mtext"><?= lang('Dashboard.left_ai_assistant'); ?></span></a></li>
+          <li class="pc-item <?php if (isset($path_url) && $path_url === 'ai_chat') echo 'active'; ?>"> <a class="pc-link" href="<?= site_url('erp/ai'); ?>"><span class="pc-micon"><i data-feather="cpu" style="color:#6366f1"></i></span><span class="pc-mtext"><?= lang('Dashboard.left_ai_assistant'); ?></span></a></li>
+          <li class="pc-item <?php if (isset($path_url) && $path_url === 'ai_chat_isn') echo 'active'; ?>"> <a class="pc-link" href="<?= site_url('erp/ai-chat-isn'); ?>"><span class="pc-micon"><i data-feather="message-circle" style="color:#8b5cf6"></i></span><span class="pc-mtext">Chat AI ISN</span></a></li>
+        <?php } ?>
+        <?php if ($is_company || $has_access('ai_bots')) { ?>
+          <li class="pc-item"> <a class="pc-link" href="<?= site_url('erp/agent-approval/pending'); ?>"><span class="pc-micon"><i data-feather="check-square" style="color:#10b981"></i></span><span class="pc-mtext">Persetujuan Agen AI</span></a></li>
+          <li class="pc-item"> <a class="pc-link" href="<?= site_url('erp/agent-approval/worklog'); ?>"><span class="pc-micon"><i data-feather="trending-up" style="color:#06b6d4"></i></span><span class="pc-mtext">Kinerja Agen AI</span></a></li>
         <?php } ?>
         <?php if ($is_company || $has_access('whatsapp_bot') || $has_access('ai_bots')) { ?>
           <li class="pc-item"> <a class="pc-link" href="<?= site_url('erp/bot-wa'); ?>"><span class="pc-micon"><i data-feather="message-square" style="color:#42A5F5"></i></span><span class="pc-mtext"><?= lang('Dashboard.left_whatsapp_bot'); ?></span></a></li>

@@ -382,6 +382,19 @@ $routes->match(['get', 'post'], 'erp/agent-approval/pending', 'AgentApproval::pe
 // berdasarkan tugas yang selesai (paling banyak di atas).
 $routes->match(['get', 'post'], 'erp/agent-approval/worklog', 'AgentApproval::worklog', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
 $routes->post('erp/agent-approval/decide', 'AgentApproval::decide', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+
+// Modul AI Assistant & Knowledge Training
+$routes->get('erp/ai', 'AIAssistant::index', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->post('erp/ai/send', 'AIAssistant::send', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->post('erp/ai/knowledge/save', 'AIAssistant::saveKnowledge', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->post('erp/ai/knowledge/update', 'AIAssistant::updateKnowledge', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->post('erp/ai/knowledge/delete/(:num)', 'AIAssistant::deleteKnowledge/$1', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->post('erp/ai/chat/clear', 'AIAssistant::clearChat', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+
+// Modul Chat AI ISN (Super Admin Chat)
+$routes->get('erp/ai-chat-isn', 'AIChatISN::index', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->post('erp/ai-chat-isn/send', 'AIChatISN::send', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+
 $routes->get('erp/set-language/(:any)', 'Dashboard::language/$1', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
 $routes->get('erp/forgot-password/', 'Auth::forgot_password', ['namespace' => 'App\Controllers\Erp']);
 $routes->get('erp/verified-password/', 'Auth::verified_password', ['namespace' => 'App\Controllers\Erp']);
