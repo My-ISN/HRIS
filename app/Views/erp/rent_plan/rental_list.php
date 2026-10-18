@@ -4051,12 +4051,12 @@ $statCardCol = ($_canIncome && $_canLaptop) ? 'col-xl-3 col-md-6' : 'col-xl-6 co
                   <i class="feather icon-share-2"></i>
                 </div>
                 <div>
-                  <div style="font-weight:700; color:#1e3a8a; font-size:13.5px;">Sistem Referral Baru: Submenu CRM &rarr; Referral</div>
+                  <div style="font-weight:700; color:#1e3a8a; font-size:13.5px;">Sistem Referral Baru: Menu Referral</div>
                   <div style="font-size:12px; color:#3b82f6;">Setiap referrer memiliki Kode Unik, Link Referral, QR Code, dan tracking lead hingga transaksi sewa dan omzet.</div>
                 </div>
               </div>
               <a href="<?= site_url('erp/referrals') ?>" class="btn btn-primary btn-sm" style="font-weight:600; border-radius:8px; padding:8px 16px; white-space:nowrap;">
-                Buka CRM Referral <i class="feather icon-arrow-right ml-1"></i>
+                Buka Menu Referral <i class="feather icon-arrow-right ml-1"></i>
               </a>
             </div>
 

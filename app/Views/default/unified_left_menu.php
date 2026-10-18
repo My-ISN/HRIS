@@ -925,7 +925,7 @@ if ($is_company) {
           <li class="pc-item <?php if (isset($path_url) && $path_url === 'referrals') echo 'active'; ?>">
             <a class="pc-link" href="<?= site_url('erp/referrals'); ?>">
               <span class="pc-micon"><i data-feather="share-2" style="color:#10B981"></i></span>
-              <span class="pc-mtext">CRM &rarr; Referral</span>
+              <span class="pc-mtext">Referral</span>
             </a>
           </li>
         <?php endif; ?>
