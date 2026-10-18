@@ -226,8 +226,8 @@ if ($is_company) {
         <?= lang('Dashboard.dashboard_title'); ?>
       </span></a></li>
 
-  <!-- Rutin Harian Staf (Tasks) -->
-  <li class="pc-item"><a href="<?= site_url('erp/rutin-harian');?>" class="pc-link"><span class="pc-micon"><i data-feather="check-square" style="color:#10b981;"></i></span><span class="pc-mtext">Rutin Harian (Tasks)</span></a></li>
+  <!-- Rutin Harian Staf -->
+  <li class="pc-item"><a href="<?= site_url('erp/rutin-harian');?>" class="pc-link"><span class="pc-micon"><i data-feather="check-square" style="color:#10b981;"></i></span><span class="pc-mtext">Rutin Harian</span></a></li>
 
   <!-- 2. Employees -->
   <?php if ($is_company || $has_access('staff2') || $has_access('shift1') || $has_access('staffexit1')) { ?>

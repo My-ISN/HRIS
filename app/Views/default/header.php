@@ -173,8 +173,7 @@ $setup_modules = unserialize($xin_com_system['setup_modules']);
                     <li class="dropdown pc-h-item" id="navRutinHarianLi">
                         <a class="pc-head-link dropdown-toggle arrow-none mr-0 d-inline-flex align-items-center" data-toggle="dropdown" href="#" role="button" aria-haspopup="true" aria-expanded="false" id="btnDropdownRutinHarian" title="Monitoring Rutin & Pesanan Harian Staf">
                             <i data-feather="check-square" class="header-tasks-icon"></i>
-                            <span class="header-tasks-title">Rutin Harian (Tasks)</span>
-                            <span id="headerRutinBadge" class="badge ml-1" style="font-size:10.5px; padding:2px 6px; border-radius:6px; background:rgba(59, 130, 246, 0.25); color:#93c5fd; border:1px solid rgba(59, 130, 246, 0.4); font-weight:700; display:none;">0%</span>
+                            <span class="header-tasks-title">Rutin Harian</span>
                         </a>
                         <div class="dropdown-menu pc-h-dropdown" id="menuDropdownRutinHarian" style="width:540px; max-width:94vw; min-width:320px; padding:0; border-radius:10px; box-shadow:0 12px 35px rgba(0,0,0,0.18); border:1px solid #e2e8f0; overflow:hidden;">
                             <!-- Header Dark Solid -->
