@@ -28,6 +28,8 @@ $xin_system = $SystemModel->where('setting_id', 1)->first();
   <li class="pc-item"><a href="<?= site_url('erp/desk');?>" class="pc-link "><span class="pc-micon"><i data-feather="home"></i></span><span class="pc-mtext">
     <?= lang('Dashboard.dashboard_title');?>
     </span></a></li>
+  <!-- Rutin Harian Staf (Tasks) -->
+  <li class="pc-item"><a href="<?= site_url('erp/rutin-harian');?>" class="pc-link"><span class="pc-micon"><i data-feather="check-square" style="color:#10b981;"></i></span><span class="pc-mtext">Rutin Harian (Tasks)</span></a></li>
   <!-- Companies -->
   <li class="pc-item <?php if(!empty($arr_mod['companies_active']))echo $arr_mod['companies_active'];?>"><a href="<?= site_url('erp/companies-list');?>" class="pc-link "><span class="pc-micon"><i data-feather="users"></i></span><span class="pc-mtext">
     <?= lang('Company.xin_companies');?>
