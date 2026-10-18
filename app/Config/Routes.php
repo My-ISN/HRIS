@@ -879,6 +879,8 @@ $routes->get('erp/manual-invoice-detail/(:any)', 'InvoicesManual::invoice_detail
 $routes->get('erp/print-manual-invoice/(:any)', 'InvoicesManual::download_pdf/$1', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
 $routes->post('erp/delete-manual-invoice', 'InvoicesManual::delete_invoice', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
 // estimates || Staff
+$routes->get('erp/rutin-harian', 'RutinHarian::index', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
+$routes->match(['get', 'post'], 'erp/rutin-harian/status-hari-ini', 'RutinHarian::status_hari_ini', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
 $routes->get('erp/estimates-list/', 'Estimates::project_estimates', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
 $routes->get('erp/create-new-estimate/', 'Estimates::create_estimate', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
 $routes->get('erp/estimates-calendar/', 'Estimates::estimates_calendar', ['namespace' => 'App\Controllers\Erp', 'filter' => 'checklogin']);
