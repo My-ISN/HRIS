@@ -254,21 +254,21 @@ class RutinHarian extends BaseController
 
             if ($is_completed) {
                 $status_key = 'completed';
-                $status_label = '✓ Selesai';
-                $status_badge_class = 'badge-success';
-                $status_color = '#10b981';
+                $status_label = 'Selesai';
+                $status_badge_class = 'badge-light-success';
+                $status_color = '#22c55e';
                 $staff_completed_count++;
             } elseif ($done_count > 0) {
                 $status_key = 'in_progress';
-                $status_label = '⏳ Sedang Berjalan';
-                $status_badge_class = 'badge-warning';
-                $status_color = '#f59e0b';
+                $status_label = 'Sedang Berjalan';
+                $status_badge_class = 'badge-light-warning';
+                $status_color = '#ffa940';
                 $staff_in_progress_count++;
             } else {
                 $status_key = 'not_started';
                 $status_label = 'Belum Mulai';
-                $status_badge_class = 'badge-secondary';
-                $status_color = '#64748b';
+                $status_badge_class = 'badge-light-secondary';
+                $status_color = '#8492a6';
                 $staff_not_started_count++;
             }
 
@@ -352,13 +352,13 @@ class RutinHarian extends BaseController
                 'agent_code'     => 'AGENT-BIG-01',
                 'agent_name'     => 'Donita',
                 'agent_role'     => 'Operations & Marketplace Specialist',
-                'avatar'         => '👩‍💼',
+                'icon'           => 'shopping-bag',
                 'task_name'      => 'Sinkronisasi Produk Gagal BigSeller',
                 'schedule'       => 'Tiap 4 jam - 03:00, 07:00, 19:00, 23:00 WIB',
                 'schedule_badge' => 'Tiap 4 Jam',
                 'status'         => 'AKTIF',
-                'status_label'   => 'TERJADWAL',
-                'status_badge'   => 'badge-success',
+                'status_label'   => 'Terjadwal',
+                'status_badge'   => 'badge-light-success',
                 'category'       => 'marketplace',
                 'category_label' => 'Marketplace & BigSeller'
             ],
@@ -367,13 +367,13 @@ class RutinHarian extends BaseController
                 'agent_code'     => 'AGENT-BIG-01',
                 'agent_name'     => 'Donita',
                 'agent_role'     => 'Operations & Marketplace Specialist',
-                'avatar'         => '👩‍💼',
+                'icon'           => 'package',
                 'task_name'      => 'Auto-Pack Pesanan Kilat RDC Cakung',
                 'schedule'       => '06:00 & 10:00 WIB',
                 'schedule_badge' => '2x Sehari',
                 'status'         => 'AKTIF',
-                'status_label'   => 'TERJADWAL',
-                'status_badge'   => 'badge-success',
+                'status_label'   => 'Terjadwal',
+                'status_badge'   => 'badge-light-success',
                 'category'       => 'marketplace',
                 'category_label' => 'Marketplace & Pesanan'
             ],
@@ -382,13 +382,13 @@ class RutinHarian extends BaseController
                 'agent_code'     => 'AGENT-BIG-02',
                 'agent_name'     => 'Mas Donal',
                 'agent_role'     => 'Reputation & Review Strategist',
-                'avatar'         => '🧔',
+                'icon'           => 'star',
                 'task_name'      => 'Sinkronisasi & Draft Balas Ulasan Google SaaS',
                 'schedule'       => 'Tiap 6 jam',
                 'schedule_badge' => 'Tiap 6 Jam',
                 'status'         => 'AKTIF',
-                'status_label'   => 'TERJADWAL',
-                'status_badge'   => 'badge-success',
+                'status_label'   => 'Terjadwal',
+                'status_badge'   => 'badge-light-success',
                 'category'       => 'reputation',
                 'category_label' => 'Google Business & Ulasan'
             ],
@@ -397,13 +397,13 @@ class RutinHarian extends BaseController
                 'agent_code'     => 'AGENT-SYS-01',
                 'agent_name'     => 'IT Manager / Pak Hendry',
                 'agent_role'     => 'IT Manager & Lead Systems Orchestrator',
-                'avatar'         => '👨‍💻',
+                'icon'           => 'check-circle',
                 'task_name'      => 'Evaluasi & Rencana Kerja Harian Tim',
                 'schedule'       => 'Tiap hari 07:30 WIB',
                 'schedule_badge' => 'Harian 07:30',
                 'status'         => 'AKTIF',
-                'status_label'   => 'TERJADWAL',
-                'status_badge'   => 'badge-success',
+                'status_label'   => 'Terjadwal',
+                'status_badge'   => 'badge-light-success',
                 'category'       => 'it_system',
                 'category_label' => 'IT & Sistem'
             ],
@@ -412,13 +412,13 @@ class RutinHarian extends BaseController
                 'agent_code'     => 'AGENT-SYS-01',
                 'agent_name'     => 'IT Manager / Pak Hendry',
                 'agent_role'     => 'IT Manager & Lead Systems Orchestrator',
-                'avatar'         => '👨‍💻',
+                'icon'           => 'activity',
                 'task_name'      => 'Health Check & Monitor Bot WA',
                 'schedule'       => 'Tiap 10 menit',
                 'schedule_badge' => 'Tiap 10 Menit',
                 'status'         => 'AKTIF',
-                'status_label'   => 'TERJADWAL',
-                'status_badge'   => 'badge-success',
+                'status_label'   => 'Terjadwal',
+                'status_badge'   => 'badge-light-success',
                 'category'       => 'it_system',
                 'category_label' => 'Bot WhatsApp'
             ],
@@ -427,13 +427,13 @@ class RutinHarian extends BaseController
                 'agent_code'     => 'AGENT-SYS-01',
                 'agent_name'     => 'IT Manager / Pak Hendry',
                 'agent_role'     => 'IT Manager & Lead Systems Orchestrator',
-                'avatar'         => '👨‍💻',
+                'icon'           => 'phone-call',
                 'task_name'      => 'Eskalasi Pelanggan Minta Admin WA',
                 'schedule'       => 'Tiap 15 menit',
                 'schedule_badge' => 'Tiap 15 Menit',
                 'status'         => 'AKTIF',
-                'status_label'   => 'TERJADWAL',
-                'status_badge'   => 'badge-success',
+                'status_label'   => 'Terjadwal',
+                'status_badge'   => 'badge-light-success',
                 'category'       => 'it_system',
                 'category_label' => 'Bot WhatsApp'
             ],
@@ -442,13 +442,13 @@ class RutinHarian extends BaseController
                 'agent_code'     => 'AGENT-SYS-01',
                 'agent_name'     => 'IT Manager / Pak Hendry',
                 'agent_role'     => 'IT Manager & Lead Systems Orchestrator',
-                'avatar'         => '👨‍💻',
+                'icon'           => 'message-square',
                 'task_name'      => 'Audit Mutu Percakapan Bot WA',
                 'schedule'       => 'Tiap 60 menit',
                 'schedule_badge' => 'Tiap 60 Menit',
                 'status'         => 'AKTIF',
-                'status_label'   => 'TERJADWAL',
-                'status_badge'   => 'badge-success',
+                'status_label'   => 'Terjadwal',
+                'status_badge'   => 'badge-light-success',
                 'category'       => 'it_system',
                 'category_label' => 'Bot WhatsApp'
             ],
@@ -457,13 +457,13 @@ class RutinHarian extends BaseController
                 'agent_code'     => 'AGENT-SYS-01',
                 'agent_name'     => 'IT Manager / Pak Hendry',
                 'agent_role'     => 'IT Manager & Lead Systems Orchestrator',
-                'avatar'         => '👨‍💻',
+                'icon'           => 'git-pull-request',
                 'task_name'      => 'Auto-Merge PR Tim & Staf',
                 'schedule'       => 'Tiap 10 menit',
                 'schedule_badge' => 'Tiap 10 Menit',
                 'status'         => 'AKTIF',
-                'status_label'   => 'TERJADWAL',
-                'status_badge'   => 'badge-success',
+                'status_label'   => 'Terjadwal',
+                'status_badge'   => 'badge-light-success',
                 'category'       => 'it_system',
                 'category_label' => 'DevOps & Git'
             ],
@@ -472,13 +472,13 @@ class RutinHarian extends BaseController
                 'agent_code'     => 'AGENT-SYS-01',
                 'agent_name'     => 'IT Manager / Pak Hendry',
                 'agent_role'     => 'IT Manager & Lead Systems Orchestrator',
-                'avatar'         => '👨‍💻',
+                'icon'           => 'alert-triangle',
                 'task_name'      => 'Analisa Error 24 Jam & Tiket Persetujuan',
                 'schedule'       => 'Tiap hari 05:15 WIB',
                 'schedule_badge' => 'Harian 05:15',
                 'status'         => 'AKTIF',
-                'status_label'   => 'TERJADWAL',
-                'status_badge'   => 'badge-success',
+                'status_label'   => 'Terjadwal',
+                'status_badge'   => 'badge-light-success',
                 'category'       => 'it_system',
                 'category_label' => 'IT & Sistem'
             ],
@@ -487,13 +487,13 @@ class RutinHarian extends BaseController
                 'agent_code'     => 'AGENT-MKT-01',
                 'agent_name'     => 'Marketing / Scraper',
                 'agent_role'     => 'Marketing Lead Generation Specialist',
-                'avatar'         => '🎯',
+                'icon'           => 'crosshair',
                 'task_name'      => 'Scrape Leads Google Maps ke HRIS CRM',
                 'schedule'       => 'Tiap hari 01:30 WIB',
                 'schedule_badge' => 'Harian 01:30',
                 'status'         => 'AKTIF',
-                'status_label'   => 'TERJADWAL',
-                'status_badge'   => 'badge-success',
+                'status_label'   => 'Terjadwal',
+                'status_badge'   => 'badge-light-success',
                 'category'       => 'marketing',
                 'category_label' => 'Marketing & Leads'
             ],
@@ -502,13 +502,13 @@ class RutinHarian extends BaseController
                 'agent_code'     => 'AGENT-MKT-01',
                 'agent_name'     => 'Marketing / Scraper',
                 'agent_role'     => 'Marketing & Content Guardian',
-                'avatar'         => '📢',
+                'icon'           => 'radio',
                 'task_name'      => 'Pengawas Posting Status WhatsApp',
                 'schedule'       => '07:26, 12:26, 19:26 WIB',
                 'schedule_badge' => '3x Sehari',
                 'status'         => 'AKTIF',
-                'status_label'   => 'TERJADWAL',
-                'status_badge'   => 'badge-success',
+                'status_label'   => 'Terjadwal',
+                'status_badge'   => 'badge-light-success',
                 'category'       => 'marketing',
                 'category_label' => 'Marketing & Leads'
             ],
@@ -517,13 +517,13 @@ class RutinHarian extends BaseController
                 'agent_code'     => 'AGENT-QUEUE-01',
                 'agent_name'     => 'Mesin Antrean Papan Tugas',
                 'agent_role'     => 'Asynchronous Task Runner & Dispatcher',
-                'avatar'         => '⚡',
+                'icon'           => 'zap',
                 'task_name'      => 'Eksekusi Antrean Tugas Otomatis',
                 'schedule'       => 'Tiap 30 menit',
                 'schedule_badge' => 'Tiap 30 Menit',
                 'status'         => 'AKTIF',
-                'status_label'   => 'TERJADWAL',
-                'status_badge'   => 'badge-success',
+                'status_label'   => 'Terjadwal',
+                'status_badge'   => 'badge-light-success',
                 'category'       => 'queue',
                 'category_label' => 'Queue Runner'
             ],
