@@ -174,7 +174,7 @@ $setup_modules = unserialize($xin_com_system['setup_modules']);
                         <a class="pc-head-link dropdown-toggle arrow-none mr-0 d-inline-flex align-items-center" data-toggle="dropdown" href="#" role="button" aria-haspopup="true" aria-expanded="false" id="btnDropdownRutinHarian" title="Monitoring Rutin & Pesanan Harian Staf">
                             <i data-feather="check-square" class="header-tasks-icon"></i>
                             <span class="header-tasks-title">Rutin Harian (Tasks)</span>
-                            <span id="headerRutinBadge" class="badge badge-pill ml-1" style="font-size:10px; padding:3px 6px; background:#2563eb; color:#fff; font-weight:700; display:none;">0%</span>
+                            <span id="headerRutinBadge" class="badge ml-1" style="font-size:10.5px; padding:2px 6px; border-radius:6px; background:rgba(59, 130, 246, 0.25); color:#93c5fd; border:1px solid rgba(59, 130, 246, 0.4); font-weight:700; display:none;">0%</span>
                         </a>
                         <div class="dropdown-menu pc-h-dropdown" id="menuDropdownRutinHarian" style="width:540px; max-width:94vw; min-width:320px; padding:0; border-radius:14px; box-shadow:0 14px 40px rgba(0,0,0,0.22); border:1px solid #e2e8f0; overflow:hidden;">
                             <!-- Header Dark Gradient -->
@@ -330,50 +330,59 @@ $setup_modules = unserialize($xin_com_system['setup_modules']);
                     @keyframes featherSpin { 100% { transform: rotate(360deg); } }
                     .feather-spin { animation: featherSpin 1s linear infinite; }
 
-                    /* Styling Tombol Header Rutin Harian (Tasks) */
+                    /* Styling Tombol Header Rutin Harian (Tasks) — diselaraskan dengan tombol Apps & header gelap */
                     #btnDropdownRutinHarian,
                     .pc-header .pc-mob-drp #btnDropdownRutinHarian.pc-head-link {
-                        background: rgba(37, 99, 235, 0.22) !important;
-                        border: 1px solid rgba(59, 130, 246, 0.5) !important;
+                        background: rgba(255, 255, 255, 0.08) !important;
+                        border: 1px solid rgba(255, 255, 255, 0.14) !important;
                         color: #ffffff !important;
-                        border-radius: 20px !important;
-                        padding: 7px 15px !important;
+                        border-radius: 8px !important;
+                        padding: 6px 13px !important;
                         height: 38px !important;
                         font-weight: 600 !important;
                         display: inline-flex !important;
                         align-items: center !important;
                         gap: 7px !important;
-                        box-shadow: 0 2px 8px rgba(37, 99, 235, 0.25) !important;
-                        transition: all 0.2s ease-in-out !important;
+                        box-shadow: none !important;
+                        transition: all 0.15s ease-in-out !important;
                     }
 
                     #btnDropdownRutinHarian:hover,
                     .pc-header .pc-mob-drp #btnDropdownRutinHarian.pc-head-link:hover {
-                        background: rgba(37, 99, 235, 0.38) !important;
-                        border-color: rgba(96, 165, 250, 0.85) !important;
+                        background: rgba(255, 255, 255, 0.15) !important;
+                        border-color: rgba(255, 255, 255, 0.25) !important;
                         color: #ffffff !important;
-                        box-shadow: 0 4px 14px rgba(37, 99, 235, 0.45) !important;
-                        transform: translateY(-1px) !important;
+                        box-shadow: none !important;
+                        transform: none !important;
                     }
 
                     #btnDropdownRutinHarian .header-tasks-title {
                         color: #ffffff !important;
-                        font-weight: 700 !important;
+                        font-weight: 600 !important;
                         font-size: 13px !important;
                         display: inline-block !important;
                         white-space: nowrap !important;
-                        letter-spacing: 0.2px !important;
+                        letter-spacing: 0.1px !important;
                     }
 
                     #btnDropdownRutinHarian .header-tasks-icon,
                     #btnDropdownRutinHarian i,
                     #btnDropdownRutinHarian svg {
-                        color: #38bdf8 !important;
-                        stroke: #38bdf8 !important;
-                        width: 17px !important;
-                        height: 17px !important;
-                        stroke-width: 2.2 !important;
+                        color: rgba(255, 255, 255, 0.9) !important;
+                        stroke: currentColor !important;
+                        width: 16px !important;
+                        height: 16px !important;
+                        stroke-width: 2 !important;
                         flex-shrink: 0 !important;
+                    }
+
+                    #headerRutinBadge {
+                        border-radius: 6px !important;
+                        font-size: 10.5px !important;
+                        font-weight: 700 !important;
+                        padding: 2px 6px !important;
+                        line-height: 1.2 !important;
+                        margin-left: 4px !important;
                     }
 
                     /* Override agar elemen #navRutinHarianLi tetap tampil di baris header saat mobile / tablet <= 1024px */
@@ -748,11 +757,17 @@ $setup_modules = unserialize($xin_com_system['setup_modules']);
                                 const pct = (s.pesanan && s.pesanan.total_tasks > 0) ? s.pesanan.percentage : s.overall_percentage;
                                 badge.innerText = pct + '%';
                                 if (pct === 100) {
-                                    badge.style.background = '#10b981';
+                                    badge.style.background = 'rgba(16, 185, 129, 0.25)';
+                                    badge.style.color = '#6ee7b7';
+                                    badge.style.border = '1px solid rgba(16, 185, 129, 0.4)';
                                 } else if (pct > 0) {
-                                    badge.style.background = '#2563eb';
+                                    badge.style.background = 'rgba(59, 130, 246, 0.25)';
+                                    badge.style.color = '#93c5fd';
+                                    badge.style.border = '1px solid rgba(59, 130, 246, 0.4)';
                                 } else {
-                                    badge.style.background = '#64748b';
+                                    badge.style.background = 'rgba(255, 255, 255, 0.12)';
+                                    badge.style.color = '#cbd5e1';
+                                    badge.style.border = '1px solid rgba(255, 255, 255, 0.18)';
                                 }
                             }
 
