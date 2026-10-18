@@ -12,6 +12,8 @@ use Config\Database;
  *
  * Monitoring real-time tugas & pesanan rutin harian staf operasional, admin, kurir, dan seluruh divisi.
  * Terintegrasi langsung dengan template tugas rutin (ci_events) dan log penyelesaian (ci_estimates & ci_estimates_items).
+ *
+ * @property \CodeIgniter\HTTP\IncomingRequest $request
  */
 class RutinHarian extends BaseController
 {
@@ -104,7 +106,7 @@ class RutinHarian extends BaseController
     /**
      * Mengambil & mengolah data rutin harian staf dari ci_events dan ci_estimates_items
      */
-    private function fetch_rutin_data($date)
+    private function fetch_rutin_data(string $date)
     {
         date_default_timezone_set('Asia/Jakarta');
         $db = Database::connect();
@@ -533,7 +535,7 @@ class RutinHarian extends BaseController
     /**
      * URL Avatar resolusi dengan fallback cerdas
      */
-    private function resolve_avatar_url($pfp, $name)
+    private function resolve_avatar_url(?string $pfp, string $name): string
     {
         $pfp = trim((string)$pfp);
         $fallback = 'https://ui-avatars.com/api/?name=' . urlencode($name) . '&background=random&color=fff&rounded=true';
@@ -559,7 +561,7 @@ class RutinHarian extends BaseController
     /**
      * Helper format tanggal ke bahasa Indonesia
      */
-    private function format_tanggal_indonesia($date_str)
+    private function format_tanggal_indonesia(string $date_str): string
     {
         $days = [
             'Sunday'    => 'Minggu',

@@ -2108,6 +2108,7 @@ $setup_modules = unserialize($xin_com_system['setup_modules']);
     .max-2-lines {
         display: -webkit-box !important;
         -webkit-line-clamp: 2;
+        line-clamp: 2;
         -webkit-box-orient: vertical;
         overflow: hidden;
         text-overflow: ellipsis;

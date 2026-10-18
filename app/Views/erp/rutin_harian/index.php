@@ -1,7 +1,17 @@
 <?php
-$summary = $rutin_data['summary'];
-$staff_list = $rutin_data['staff'];
-$pesanan_summary = $summary['pesanan'];
+/**
+ * @var array $rutin_data
+ * @var string $selected_date
+ * @var array $ai_agent_jobs
+ * @var array $user_info
+ * @var array $xin_system
+ * @var array $ci_erp_settings
+ */
+$rutin_data = $rutin_data ?? [];
+$selected_date = $selected_date ?? date('Y-m-d');
+$summary = $rutin_data['summary'] ?? [];
+$staff_list = $rutin_data['staff'] ?? [];
+$pesanan_summary = $summary['pesanan'] ?? ['target' => 0, 'actual' => 0, 'pct' => 0, 'completed_staff' => 0, 'total_staff' => 0];
 $ai_agent_jobs = $ai_agent_jobs ?? ($rutin_data['ai_agents'] ?? []);
 ?>
 
