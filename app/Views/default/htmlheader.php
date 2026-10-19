@@ -276,4 +276,5 @@ $xin_com_system = erp_company_settings();
   })();
   </script>
   <?php endif; ?>
+  <link rel="stylesheet" href="<?= base_url(); ?>/assets/css/hris-responsive-mobile.css?v=<?= time(); ?>">
 </head>
