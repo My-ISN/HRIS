@@ -1356,7 +1356,44 @@
         $nomorRek    = $rental['nomor_rekening'] ?? '';
         $namaRek     = $rental['nama_rekening']  ?? '';
         $namaPenyewa = $rental['nama_pribadi']   ?? '-';
-        $depositAmount = (int)($rental['jumlah_deposit'] ?? 700000);
+        $depositAmount = (int)($rental['jumlah_deposit'] ?? 0);
+        $prevRentalId  = null;
+
+        // Cek jika ada input custom amount dari POST request
+        $inputAmount = (int)($this->request->getPost('amount') ?? $this->request->getPost('jumlah_deposit') ?? 0);
+        if ($inputAmount > 0) {
+            $depositAmount = $inputAmount;
+        }
+
+        if ($depositAmount <= 0 && ($rental['jenis_sewa'] ?? '') !== 'perusahaan') {
+            $prevRental = $db->table('ci_rentals')
+                ->where('renter_id', $rental['renter_id'])
+                ->where('laptop_id', $rental['laptop_id'])
+                ->where('jumlah_deposit >', 0)
+                ->where('status_deposit', 'belum')
+                ->where('rental_id <', $id)
+                ->orderBy('rental_id', 'DESC')
+                ->limit(1)
+                ->get()
+                ->getRowArray();
+            if ($prevRental) {
+                $depositAmount = (int)$prevRental['jumlah_deposit'];
+                $prevRentalId  = $prevRental['rental_id'];
+                if (empty($namaBank) && !empty($prevRental['nama_bank'])) {
+                    $namaBank = $prevRental['nama_bank'];
+                }
+                if (empty($nomorRek) && !empty($prevRental['nomor_rekening'])) {
+                    $nomorRek = $prevRental['nomor_rekening'];
+                }
+                if (empty($namaRek) && !empty($prevRental['nama_rekening'])) {
+                    $namaRek = $prevRental['nama_rekening'];
+                }
+            }
+        }
+
+        if ($depositAmount <= 0) {
+            return $this->response->setJSON(['success' => false, 'message' => 'Nominal deposit tidak valid atau 0.']);
+        }
 
         if (empty($namaBank) || empty($nomorRek)) {
             return $this->response->setJSON(['success' => false, 'message' => 'Data rekening pengembalian tidak tersedia.']);
@@ -1462,22 +1499,28 @@
 
         // Log ke userlog
         try {
+            $formattedAmount = number_format($depositAmount, 0, ',', '.');
+            $inheritInfo = $prevRentalId ? " (dialihkan dari rental #{$prevRentalId})" : "";
             $db->table('ci_user_activity_logs')->insert([
                 'user_id'     => $usession['sup_user_id'] ?? 0,
                 'action'      => 'RETURN_DEPOSIT',
                 'table_name'  => 'ci_rentals',
                 'record_id'   => $id,
-                'description' => "Deposit Rp700.000 ditransfer ke {$namaBank} - {$nomorRek} a.n. {$namaRek} | Flip ID: {$flipResponse->id}",
+                'description' => "Deposit Rp{$formattedAmount}{$inheritInfo} ditransfer ke {$namaBank} - {$nomorRek} a.n. {$namaRek} | Flip ID: {$flipResponse->id}",
                 'created_at'  => date('Y-m-d H:i:s'),
             ]);
         } catch (\Throwable $e) {}
 
         // Update status_deposit di ci_rentals
         $db->table('ci_rentals')->where('rental_id', $id)->update(['status_deposit' => 'sudah']);
+        if (!empty($prevRentalId)) {
+            $db->table('ci_rentals')->where('rental_id', $prevRentalId)->update(['status_deposit' => 'sudah']);
+        }
 
+        $formattedAmount = number_format($depositAmount, 0, ',', '.');
         return $this->response->setJSON([
             'success'  => true,
-            'message'  => "Deposit Rp700.000 berhasil ditransfer ke {$namaRek} ({$namaBank} {$nomorRek})",
+            'message'  => "Deposit Rp{$formattedAmount} berhasil ditransfer ke {$namaRek} ({$namaBank} {$nomorRek})",
             'flip_id'  => $flipResponse->id,
         ]);
     }
@@ -1594,6 +1637,24 @@
 
         if (!$rental) {
             return redirect()->back()->with('error', 'Rental not found');
+        }
+
+        // Cek deposit warisan jika rental perpanjangan belum tercatat depositnya
+        if ((int)($rental['jumlah_deposit'] ?? 0) <= 0 && ($rental['jenis_sewa'] ?? '') !== 'perusahaan') {
+            $prevRental = $db->table('ci_rentals')
+                ->where('renter_id', $rental['renter_id'])
+                ->where('laptop_id', $rental['laptop_id'])
+                ->where('jumlah_deposit >', 0)
+                ->where('status_deposit', 'belum')
+                ->where('rental_id <', $id)
+                ->orderBy('rental_id', 'DESC')
+                ->limit(1)
+                ->get()
+                ->getRowArray();
+            if ($prevRental) {
+                $rental['jumlah_deposit'] = (int)$prevRental['jumlah_deposit'];
+                $rental['inherited_deposit_from'] = $prevRental['rental_id'];
+            }
         }
 
         $ConstantsModel = new \App\Models\ConstantsModel();

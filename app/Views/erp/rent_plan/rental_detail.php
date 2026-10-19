@@ -857,7 +857,10 @@ $user_info = $UsersModel->where('user_id', $usession['sup_user_id'])->first();
                     <?php endif; ?>
 
                     <!-- Deposit Action -->
-                    <?php if (($rental['jenis_sewa'] ?? '') !== 'perusahaan' && (int)($rental['jumlah_deposit'] ?? 0) > 0 && (in_array('deposit_return', staff_role_resource()) || ($user_info['user_type'] ?? '') === 'superadmin' || ($user_info['user_type'] ?? '') === 'company')): ?>
+                    <?php 
+                    $_hasDepositPerm = in_array('deposit_return', staff_role_resource()) || in_array('deposit_return', $_res ?? []) || ($user_info['user_type'] ?? '') === 'superadmin' || ($user_info['user_type'] ?? '') === 'company';
+                    if (($rental['jenis_sewa'] ?? '') !== 'perusahaan' && !$_isCli && ($_hasDepositPerm || (int)($rental['jumlah_deposit'] ?? 0) > 0)): 
+                    ?>
                         <?php if (($rental['status_deposit'] ?? 'belum') === 'sudah'): ?>
                             <button type="button" class="btn btn-sm btn-light-success disabled" style="border-radius:7px; font-size:11.5px; font-weight:600; padding:5px 9px;" disabled>
                                 <i class="feather icon-check-circle mr-1"></i> Deposit Selesai
@@ -866,7 +869,7 @@ $user_info = $UsersModel->where('user_id', $usession['sup_user_id'])->first();
                             <button type="button" class="btn btn-sm btn-outline-success waves-effect"
                                 style="border-radius:7px; font-size:11.5px; font-weight:600; padding:5px 9px; display:inline-flex; align-items:center; gap:4px;"
                                 onclick="var p=document.getElementById('deposit-panel');if(p){p.style.display=p.style.display==='none'||p.style.display===''?'block':'none';}">
-                                <i class="feather icon-dollar-sign"></i> Deposit
+                                <i class="feather icon-dollar-sign mr-1"></i> Kembalikan Deposit
                             </button>
                         <?php endif; ?>
                     <?php endif; ?>
@@ -966,14 +969,26 @@ $user_info = $UsersModel->where('user_id', $usession['sup_user_id'])->first();
 
         <!-- Deposit Return Panel -->
         <?php
-            $namaBank   = $rental['nama_bank']      ?? '';
-            $nomorRek   = $rental['nomor_rekening'] ?? '';
-            $namaRek    = $rental['nama_rekening']  ?? '';
+            $namaBank      = $rental['nama_bank']      ?? '';
+            $nomorRek      = $rental['nomor_rekening'] ?? '';
+            $namaRek       = $rental['nama_rekening']  ?? '';
+            $depositAmount = (int)($rental['jumlah_deposit'] ?? 0);
+            $inheritedFrom = $rental['inherited_deposit_from'] ?? null;
         ?>
-        <?php if (($rental['jenis_sewa'] ?? '') !== 'perusahaan' && (int)($rental['jumlah_deposit'] ?? 0) > 0): ?>
+        <?php if (($rental['jenis_sewa'] ?? '') !== 'perusahaan' && !$_isCli): ?>
         <div id="deposit-panel" style="display:none;" class="card border-success mb-3">
             <div class="card-body">
-                <h6 class="font-weight-bold text-success mb-3"><i class="feather icon-dollar-sign mr-1"></i> Pengembalian Deposit Rp <?= number_format((int)($rental['jumlah_deposit'] ?? 0), 0, ',', '.') ?></h6>
+                <h6 class="font-weight-bold text-success mb-3">
+                    <i class="feather icon-dollar-sign mr-1"></i> Pengembalian Deposit
+                    <?php if ($depositAmount > 0): ?>
+                        Rp <?= number_format($depositAmount, 0, ',', '.') ?>
+                        <?php if (!empty($inheritedFrom)): ?>
+                            <span class="badge badge-info ml-2" style="font-size:11px; font-weight:500;">
+                                <i class="feather icon-link mr-1"></i> Dialihkan dari rental #<?= esc($inheritedFrom) ?>
+                            </span>
+                        <?php endif; ?>
+                    <?php endif; ?>
+                </h6>
                 <?php if (($rental['status_deposit'] ?? 'belum') === 'sudah'): ?>
                     <div class="alert alert-success mb-3"><i class="feather icon-check-circle mr-1"></i> Deposit sudah berhasil ditransfer untuk rental ini.</div>
                     <button type="button" class="btn btn-secondary" onclick="document.getElementById('deposit-panel').style.display='none'">
@@ -984,30 +999,30 @@ $user_info = $UsersModel->where('user_id', $usession['sup_user_id'])->first();
                         <tr><td class="text-muted" style="width:140px;">Nama Bank</td><td><strong><?= esc($namaBank) ?></strong></td></tr>
                         <tr><td class="text-muted">No. Rekening</td><td><strong><?= esc($nomorRek) ?></strong></td></tr>
                         <tr><td class="text-muted">Nama Penerima</td><td><strong><?= esc($namaRek) ?></strong></td></tr>
-                        <tr><td class="text-muted">Jumlah</td><td><strong class="text-success">Rp <?= number_format((int)($rental['jumlah_deposit'] ?? 0), 0, ',', '.') ?></strong></td></tr>
+                        <tr>
+                            <td class="text-muted">Jumlah</td>
+                            <td>
+                                <?php if ($depositAmount > 0): ?>
+                                    <strong class="text-success">Rp <?= number_format($depositAmount, 0, ',', '.') ?></strong>
+                                    <?php if (!empty($inheritedFrom)): ?>
+                                        <span class="badge badge-info ml-2" style="font-size:11px; font-weight:500;">
+                                            <i class="feather icon-link mr-1"></i> Dari rental #<?= esc($inheritedFrom) ?>
+                                        </span>
+                                    <?php endif; ?>
+                                    <input type="hidden" id="deposit_amount_val" value="<?= $depositAmount ?>">
+                                <?php else: ?>
+                                    <div class="input-group input-group-sm mb-1" style="max-width:260px;">
+                                        <div class="input-group-prepend">
+                                            <span class="input-group-text font-weight-bold">Rp</span>
+                                        </div>
+                                        <input type="number" id="deposit_amount_val" class="form-control font-weight-bold text-success" placeholder="Nominal deposit" value="700000" min="10000" step="10000">
+                                    </div>
+                                    <small class="text-muted">Deposit tercatat Rp 0 pada rental ini. Masukkan nominal deposit yang ingin dikembalikan.</small>
+                                <?php endif; ?>
+                            </td>
+                        </tr>
                     </table>
-                    <button type="button" class="btn btn-success" id="btn-transfer-deposit"
-                        onclick="
-                            this.disabled=true;
-                            this.innerHTML='<i class=\'feather icon-loader mr-1\'></i> Memproses...';
-                            fetch('<?= site_url('erp/rentals/return-deposit/'.$rental['rental_id']) ?>', {method:'POST',headers:{'X-Requested-With':'XMLHttpRequest'}})
-                            .then(r=>r.json())
-                            .then(d=>{
-                                if(d.success){
-                                    sessionStorage.setItem('reopen_deposit_panel', '1');
-                                    toastr.success(d.message);
-                                    setTimeout(() => location.reload(), 1500);
-                                }
-                                else{
-                                    toastr.error(d.message);
-                                    this.disabled=false;
-                                    this.innerHTML='<i class=\'feather icon-send mr-1\'></i> Transfer Sekarang';
-                                }
-                            }).catch(()=>{
-                                toastr.error('Gagal, coba lagi.');
-                                this.disabled=false;
-                                this.innerHTML='<i class=\'feather icon-send mr-1\'></i> Transfer Sekarang';
-                            })">
+                    <button type="button" class="btn btn-success" id="btn-transfer-deposit" onclick="submitDepositReturn(this, <?= (int)$rental['rental_id'] ?>)">
                         <i class="feather icon-send mr-1"></i> Transfer Sekarang
                     </button>
                     <button type="button" class="btn btn-secondary ml-2" onclick="document.getElementById('deposit-panel').style.display='none'">
@@ -1027,6 +1042,49 @@ $user_info = $UsersModel->where('user_id', $usession['sup_user_id'])->first();
         <?php endif; ?>
 
         <script>
+        function submitDepositReturn(btn, rentalId) {
+            var amtInput = document.getElementById('deposit_amount_val');
+            var amount = amtInput ? amtInput.value : '';
+            if (!amount || parseInt(amount) <= 0) {
+                toastr.error('Nominal deposit tidak valid.');
+                return;
+            }
+
+            btn.disabled = true;
+            btn.innerHTML = '<i class="feather icon-loader mr-1"></i> Memproses...';
+
+            var csrfName = '<?= csrf_token() ?>';
+            var csrfHash = $('input[name="' + csrfName + '"]').val() || '<?= csrf_hash() ?>';
+            var formData = new FormData();
+            formData.append('amount', amount);
+            formData.append('jumlah_deposit', amount);
+            formData.append(csrfName, csrfHash);
+
+            fetch('<?= site_url('erp/rentals/return-deposit/') ?>' + rentalId, {
+                method: 'POST',
+                headers: {
+                    'X-Requested-With': 'XMLHttpRequest'
+                },
+                body: formData
+            })
+            .then(function(r) { return r.json(); })
+            .then(function(d) {
+                if (d.success) {
+                    sessionStorage.setItem('reopen_deposit_panel', '1');
+                    toastr.success(d.message);
+                    setTimeout(function() { location.reload(); }, 1500);
+                } else {
+                    toastr.error(d.message);
+                    btn.disabled = false;
+                    btn.innerHTML = '<i class="feather icon-send mr-1"></i> Transfer Sekarang';
+                }
+            })
+            .catch(function() {
+                toastr.error('Gagal memproses transfer deposit, coba lagi.');
+                btn.disabled = false;
+                btn.innerHTML = '<i class="feather icon-send mr-1"></i> Transfer Sekarang';
+            });
+        }
         function confirmDeleteDeposit(rentalId) {
             Swal.fire({
                 title: 'Hapus Data Deposit?',
