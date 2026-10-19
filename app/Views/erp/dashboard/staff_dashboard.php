@@ -613,11 +613,11 @@ $overall_indicator_count = ($is_courier_role ? 1 : 0) + count($dash_other_indica
           $menit_telat_masuk_bulan = array_sum(array_map(fn($r) => parse_late_to_minutes($r['time_late']), $rows_telat_masuk));
 
           $total_absen = $db->query(
-            "SELECT COUNT(*) as c FROM ci_timesheet WHERE employee_id = ? AND attendance_date BETWEEN ? AND ? AND attendance_status IN ('absent','Absent')",
+            "SELECT COUNT(DISTINCT attendance_date) as c FROM ci_timesheet WHERE employee_id = ? AND attendance_date BETWEEN ? AND ? AND attendance_status IN ('absent','Absent')",
             [$usession['sup_user_id'], $month_start, $month_end]
           )->getRow()->c ?? 0;
           $total_hadir = $db->query(
-            "SELECT COUNT(*) as c FROM ci_timesheet WHERE employee_id = ? AND attendance_date BETWEEN ? AND ? AND attendance_status IN ('present','Present','late','Present (Late)')",
+            "SELECT COUNT(DISTINCT attendance_date) as c FROM ci_timesheet WHERE employee_id = ? AND attendance_date BETWEEN ? AND ? AND attendance_status IN ('present','Present','late','Present (Late)')",
             [$usession['sup_user_id'], $month_start, $month_end]
           )->getRow()->c ?? 0;
 
