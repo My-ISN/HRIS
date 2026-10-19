@@ -171,6 +171,7 @@ class AgentApproval extends BaseController
 
         $approval_id = trim((string) $this->request->getPost('approval_id'));
         $action      = strtoupper(trim((string) $this->request->getPost('action')));
+        $reason      = trim((string) ($this->request->getPost('reason') ?? $this->request->getPost('note') ?? $this->request->getPost('catatan') ?? ''));
 
         if ($approval_id === '') {
             return $this->response->setJSON(['status' => 'ERROR', 'error' => 'ID tiket persetujuan kosong.']);
@@ -189,21 +190,33 @@ class AgentApproval extends BaseController
         }
 
         $nama = trim(($user['first_name'] ?? '') . ' ' . ($user['last_name'] ?? ''));
-        $hasil = $this->panggilVps($base . '/api/hris/approvals/decide', [
+        $decision = ($action === 'ACC') ? 'APPROVED' : (($action === 'TOLAK') ? 'REJECTED' : $action);
+
+        $payload = [
             'token'       => $token,
             'approval_id' => $approval_id,
-            'action'      => ($action === 'ACC') ? 'APPROVED' : (($action === 'TOLAK') ? 'REJECTED' : $action),
+            'action'      => $decision,
+            'decision'    => $decision,
+            'reason'      => $reason,
+            'note'        => $reason,
+            'catatan'     => $reason,
             'decided_by'  => ($nama !== '' ? $nama : 'Super Admin') . ' (ERP)',
-        ]);
+        ];
+
+        $hasil = $this->panggilVps($base . '/api/hris/approvals/decide', $payload);
 
         if (($hasil['status'] ?? '') === 'SUCCESS') {
             try {
+                $logKet = 'Owner ' . ($hasil['decision'] ?? $decision) . ' tiket ' . $approval_id
+                    . ' (' . ($hasil['agent_name'] ?? '') . ')';
+                if ($reason !== '') {
+                    $logKet .= ' (Catatan: ' . $reason . ')';
+                }
                 log_user_action(
                     'Persetujuan Agen AI',
                     'agent_approvals',
                     0,
-                    'Owner ' . ($hasil['decision'] ?? '') . ' tiket ' . $approval_id
-                        . ' (' . ($hasil['agent_name'] ?? '') . ')'
+                    $logKet
                 );
             } catch (\Throwable $e) {
                 log_message('error', '[AgentApproval] gagal catat aksi: ' . $e->getMessage());

@@ -618,6 +618,55 @@ if (!empty($usession['sup_user_id'])) {
   </div>
 </div>
 
+<!-- Modal Konfirmasi Persetujuan Agen AI ala Android ISKOM -->
+<div class="modal fade" id="modal_agent_confirm" tabindex="-1" role="dialog" aria-labelledby="modal_agent_confirm_title" aria-hidden="true" style="z-index: 1060;">
+  <div class="modal-dialog modal-dialog-centered" role="document" style="max-width: 480px;">
+    <div class="modal-content" style="border-radius: 16px; border: none; box-shadow: 0 12px 36px rgba(0,0,0,0.18); overflow: hidden;">
+      <div class="modal-body p-4">
+        <!-- Header row with icon & title -->
+        <div class="d-flex align-items-center mb-3">
+          <div id="modal_agent_confirm_icon_box" style="width: 44px; height: 44px; border-radius: 50%; display: flex; align-items: center; justify-content: center; flex-shrink: 0; margin-right: 12px; background: rgba(16, 185, 129, 0.15);">
+            <i class="feather icon-check-circle" id="modal_agent_confirm_icon" style="font-size: 24px; color: #10b981;"></i>
+          </div>
+          <div>
+            <h5 id="modal_agent_confirm_title" class="mb-0" style="font-size: 17px; font-weight: 700; color: #10b981;">Konfirmasi Setujui (ACC)</h5>
+          </div>
+        </div>
+
+        <!-- Subtitle question -->
+        <p id="modal_agent_confirm_subtitle" class="text-muted mb-3" style="font-size: 13.5px; line-height: 1.45;">
+          Apakah Anda yakin ingin menyetujui (ACC) permohonan ini?
+        </p>
+
+        <!-- Summary Info Box (Android style) -->
+        <div class="p-3 mb-3" style="background-color: #f3f4f6; border: 1px solid #e5e7eb; border-radius: 10px;">
+          <div class="d-flex align-items-center mb-2">
+            <span id="modal_agent_confirm_id" style="background-color: rgba(249, 115, 22, 0.15); color: #ea580c; font-family: monospace; font-weight: 700; font-size: 11.5px; padding: 2px 8px; border-radius: 6px; letter-spacing: 0.3px;">#ID</span>
+            <span id="modal_agent_confirm_agent" class="ml-2 font-weight-bold text-dark" style="font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">Agen</span>
+          </div>
+          <div id="modal_agent_confirm_summary" style="font-size: 12.5px; color: #374151; font-weight: 500; line-height: 1.45; word-break: break-word; max-height: 80px; overflow-y: auto;">
+            Deskripsi permohonan...
+          </div>
+        </div>
+
+        <!-- Textarea Catatan -->
+        <div class="form-group mb-0">
+          <label id="modal_agent_confirm_reason_label" for="modal_agent_confirm_reason" style="font-size: 12.5px; font-weight: 600; color: #4b5563; margin-bottom: 6px;">Catatan Persetujuan (Opsional)</label>
+          <textarea id="modal_agent_confirm_reason" class="form-control" rows="2" style="border-radius: 10px; font-size: 13px; border: 1px solid #d1d5db; resize: none;" placeholder="Contoh: Lanjut merge ke branch main"></textarea>
+        </div>
+      </div>
+
+      <!-- Footer Buttons -->
+      <div class="modal-footer px-4 py-3 bg-light d-flex justify-content-end" style="border-top: 1px solid #f1f5f9; gap: 8px;">
+        <button type="button" class="btn btn-secondary px-3" data-dismiss="modal" style="border-radius: 8px; font-size: 12.5px; font-weight: 600;">Batal</button>
+        <button type="button" id="modal_agent_confirm_btn_submit" class="btn btn-success px-4" style="border-radius: 8px; font-size: 12.5px; font-weight: 700; background-color: #10b981; border-color: #10b981;">
+          ✓ Ya, Setujui
+        </button>
+      </div>
+    </div>
+  </div>
+</div>
+
 <!-- SCRIPT PENGELOLA PERSETUJUAN (AJAX) -->
 <script>
 (function() {
@@ -1213,8 +1262,8 @@ $btn.prop('disabled', true).html('<i class="feather icon-loader fa-spin"></i>');
           (item.next_step ? '<div class="text-muted" style="font-size:11.5px; margin-top:7px;"><i class="feather icon-arrow-right mr-1"></i>Langkah berikut: ' + agentEscape(agentPotong(item.next_step, 240)) + '</div>' : '') +
         '</div>' +
         '<div class="d-flex align-items-center" style="gap:6px; white-space:nowrap;">' +
-          '<button type="button" class="btn btn-sm btn-success apv-setujui" data-id="' + agentEscape(item.approval_id) + '" data-jenis="' + agentEscape(jenis) + '" style="border-radius:8px; font-size:11.5px; font-weight:700; padding:6px 14px;"><i class="feather icon-check mr-1"></i>Setujui</button>' +
-          '<button type="button" class="btn btn-sm btn-danger apv-tolak" data-id="' + agentEscape(item.approval_id) + '" data-jenis="' + agentEscape(jenis) + '" style="border-radius:8px; font-size:11.5px; font-weight:700; padding:6px 14px;"><i class="feather icon-x mr-1"></i>Tolak</button>' +
+          '<button type="button" class="btn btn-sm btn-success apv-setujui" data-id="' + agentEscape(item.approval_id) + '" data-jenis="' + agentEscape(jenis) + '" data-agent="' + agentEscape(judul) + '" data-title="' + agentEscape(ringkas) + '" style="border-radius:8px; font-size:11.5px; font-weight:700; padding:6px 14px;"><i class="feather icon-check mr-1"></i>Setujui</button>' +
+          '<button type="button" class="btn btn-sm btn-danger apv-tolak" data-id="' + agentEscape(item.approval_id) + '" data-jenis="' + agentEscape(jenis) + '" data-agent="' + agentEscape(judul) + '" data-title="' + agentEscape(ringkas) + '" style="border-radius:8px; font-size:11.5px; font-weight:700; padding:6px 14px;"><i class="feather icon-x mr-1"></i>Tolak</button>' +
         '</div>' +
       '</div>' +
     '</div>';
@@ -1385,12 +1434,19 @@ $btn.prop('disabled', true).html('<i class="feather icon-loader fa-spin"></i>');
     });
   }
 
-  function agentPutuskan(id, action, $btn) {
+  function agentPutuskan(id, action, $btn, reason) {
     if (!id) return;
     var teksAsal = $btn ? $btn.html() : '';
     if ($btn) { $btn.prop('disabled', true).html('<i class="feather icon-loader fa-spin"></i>'); }
 
-    var data = { approval_id: id, action: action, decided_by: 'owner_iskom' };
+    var data = {
+      approval_id: id,
+      action: action,
+      reason: reason || '',
+      note: reason || '',
+      catatan: reason || '',
+      decided_by: 'owner_iskom'
+    };
     data[AGENT_CSRF_NAME] = agentCsrf();
 
     $.ajax({
@@ -1406,6 +1462,9 @@ $btn.prop('disabled', true).html('<i class="feather icon-loader fa-spin"></i>');
       }
       if (res && (res.status === 'SUCCESS' || res.status === 'success' || res.status === 'OK')) {
         var tanda = (action === 'APPROVED') ? 'disetujui (ACC). Diteruskan ke Divisi IT.' : 'ditolak. Agen menghentikan pekerjaannya.';
+        if (reason) {
+          tanda += ' (Catatan: ' + reason + ')';
+        }
         agentPesan('sukses', 'Tiket ' + id + ' ' + tanda);
       } else {
         var err = (res && (res.error || res.message)) || 'Gagal memproses keputusan.';
@@ -1419,15 +1478,90 @@ $btn.prop('disabled', true).html('<i class="feather icon-loader fa-spin"></i>');
     });
   }
 
-  $(document).on('click', '.apv-setujui', function () {
-    agentPutuskan($(this).data('id'), 'APPROVED', $(this));
+  var currentConfirmId = null;
+  var currentConfirmAction = null;
+  var $currentConfirmBtn = null;
+
+  function agentFindItem(id) {
+    if (!APV_DATA) return null;
+    var all = (APV_DATA.pending || []).concat(APV_DATA.tugas_pending || []);
+    for (var i = 0; i < all.length; i++) {
+      if (String(all[i].approval_id) === String(id)) return all[i];
+    }
+    return null;
+  }
+
+  function agentBukaModal(id, action, $btn) {
+    currentConfirmId = id;
+    currentConfirmAction = action;
+    $currentConfirmBtn = $btn;
+
+    var item = agentFindItem(id) || {};
+    var isApproved = (action === 'APPROVED');
+    var agentName = item.agent_name || ($btn ? $btn.data('agent') : '') || 'Agen';
+    var ringkas = item.summary || item.task || ($btn ? $btn.data('title') : '') || 'Tiket Persetujuan';
+
+    var colorTheme = isApproved ? '#10b981' : '#ef4444';
+    var titleText = isApproved ? 'Konfirmasi Setujui (ACC)' : 'Konfirmasi Tolak';
+    var subText = isApproved
+      ? 'Apakah Anda yakin ingin menyetujui (ACC) permohonan ini?'
+      : 'Apakah Anda yakin ingin menolak permohonan ini?';
+    var iconClass = isApproved ? 'feather icon-check-circle' : 'feather icon-x-circle';
+
+    $('#modal_agent_confirm_icon_box')
+      .css('background-color', isApproved ? 'rgba(16, 185, 129, 0.15)' : 'rgba(239, 68, 68, 0.15)');
+    $('#modal_agent_confirm_icon')
+      .attr('class', iconClass)
+      .css('color', colorTheme);
+    $('#modal_agent_confirm_title')
+      .text(titleText)
+      .css('color', colorTheme);
+    $('#modal_agent_confirm_subtitle').text(subText);
+    $('#modal_agent_confirm_id').text(id ? ('#' + String(id).replace(/^#/, '')) : '-');
+    $('#modal_agent_confirm_agent').text(agentName);
+    $('#modal_agent_confirm_summary').text(ringkas);
+
+    var reasonLabel = isApproved ? 'Catatan Persetujuan (Opsional)' : 'Alasan Penolakan (Opsional)';
+    var reasonPlaceholder = isApproved ? 'Contoh: Lanjut merge ke branch main' : 'Contoh: Revisi kembali format data';
+    $('#modal_agent_confirm_reason_label').text(reasonLabel);
+    $('#modal_agent_confirm_reason').val('').attr('placeholder', reasonPlaceholder);
+
+    var $btnSubmit = $('#modal_agent_confirm_btn_submit');
+    if (isApproved) {
+      $btnSubmit.removeClass('btn-danger').addClass('btn-success')
+        .css({ 'background-color': '#10b981', 'border-color': '#10b981' })
+        .html('<i class="feather icon-check mr-1"></i> Ya, Setujui');
+    } else {
+      $btnSubmit.removeClass('btn-success').addClass('btn-danger')
+        .css({ 'background-color': '#ef4444', 'border-color': '#ef4444' })
+        .html('<i class="feather icon-x mr-1"></i> Ya, Tolak');
+    }
+
+    $('#modal_agent_confirm').modal('show');
+    setTimeout(function () {
+      $('#modal_agent_confirm_reason').focus();
+    }, 400);
+  }
+
+  $(document).on('click', '.apv-setujui', function (e) {
+    e.preventDefault();
+    agentBukaModal($(this).data('id'), 'APPROVED', $(this));
   });
 
-  $(document).on('click', '.apv-tolak', function () {
-    var id = $(this).data('id');
-    var $btn = $(this);
-    if (window.confirm('Tolak tiket ' + id + '?\nAgen akan menghentikan pekerjaan ini.')) {
-      agentPutuskan(id, 'REJECTED', $btn);
+  $(document).on('click', '.apv-tolak', function (e) {
+    e.preventDefault();
+    agentBukaModal($(this).data('id'), 'REJECTED', $(this));
+  });
+
+  $(document).on('click', '#modal_agent_confirm_btn_submit', function () {
+    var reason = $.trim($('#modal_agent_confirm_reason').val());
+    var id = currentConfirmId;
+    var action = currentConfirmAction;
+    var $btn = $currentConfirmBtn;
+
+    $('#modal_agent_confirm').modal('hide');
+    if (id && action) {
+      agentPutuskan(id, action, $btn, reason);
     }
   });
 
