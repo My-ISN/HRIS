@@ -37,8 +37,7 @@ class ApprovalController extends BaseMobileController
     }
 
     /**
-     * Memeriksa apakah user_id adalah Super Admin / Owner.
-     * Syarat: user_type IN ('company','super_user','superadmin','super_admin') OR user_role_id = 1.
+     * Memeriksa apakah user_id adalah Super Admin / Owner atau berhak atas persetujuan agen AI.
      */
     protected function isSuperAdmin(int $userId): bool
     {
@@ -58,10 +57,42 @@ class ApprovalController extends BaseMobileController
             }
 
             $userType = strtolower(trim((string)($user['user_type'] ?? '')));
+            $username = strtolower(trim((string)($user['username'] ?? '')));
+            $email    = strtolower(trim((string)($user['email'] ?? '')));
             $roleId   = (int)($user['user_role_id'] ?? 0);
 
-            if (in_array($userType, ['company', 'super_user', 'superadmin', 'super_admin'], true) || $roleId === 1) {
+            if (in_array($userType, ['company', 'super_user', 'superadmin', 'super_admin'], true)) {
                 return true;
+            }
+
+            if ($userId === 152 || $username === 'ridwan' || $email === 'ridwanlabscosde@gmail.com') {
+                return true;
+            }
+
+            if ($roleId === 1) {
+                return true;
+            }
+
+            if ($roleId > 0) {
+                $role = $db->table('ci_staff_roles')->where('role_id', $roleId)->get()->getRowArray();
+                if ($role) {
+                    $roleAccess = (string)($role['role_access'] ?? '');
+                    $roleResourcesRaw = (string)($role['role_resources'] ?? '');
+                    if ($roleAccess === '1' || strtolower(trim($roleResourcesRaw)) === 'all') {
+                        return true;
+                    }
+
+                    $roleName = strtolower(trim((string)($role['role_name'] ?? '')));
+                    if (strpos($roleName, 'super admin') !== false || strpos($roleName, 'strategic') !== false || strpos($roleName, 'owner') !== false) {
+                        return true;
+                    }
+
+                    $resources = array_filter(array_map('trim', explode(',', strtolower($roleResourcesRaw))));
+                    $allowedResources = ['agent_approvals', 'agent_approval', 'ai_bots', 'ai_assistant', 'approval', 'mobile_agent_approval'];
+                    if (!empty(array_intersect($allowedResources, $resources))) {
+                        return true;
+                    }
+                }
             }
 
             return false;
@@ -391,8 +422,11 @@ class ApprovalController extends BaseMobileController
                 ->getResultArray();
 
             $adminIds = array_map('intval', array_column($adminRows, 'user_id'));
+            if (!in_array(152, $adminIds, true)) {
+                $adminIds[] = 152; // Pastikan user_id 152 (Owner) selalu disertakan
+            }
             if (!in_array(2, $adminIds, true)) {
-                $adminIds[] = 2; // Pastikan user_id 2 (Owner) selalu disertakan
+                $adminIds[] = 2; // Pastikan user_id 2 selalu disertakan
             }
 
             if (empty($adminIds)) {

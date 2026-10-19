@@ -2197,6 +2197,13 @@ $p = $role_class_prefix ?? 'role-checkbox';
 							value: "whatsapp_bot", check: "<?= get_role_check("whatsapp_bot", $role_resources_ids) ?>",
 							
 						},
+						{
+							id: "ai_3",
+							class: "<?= $p ?> custom-control-input input-light-primary",
+							text: "Persetujuan Agen AI",
+							value: "agent_approval", check: "<?= get_role_check("agent_approval", $role_resources_ids) ?>",
+							
+						},
 					]
 				},
 				// Software
