@@ -2241,9 +2241,9 @@ if ($isPromoCheck && !$isLocation) {
     $isPelangganLama = $customer && !empty($customer['invoice_number']);
 
     if ($isPelangganLama) {
-        // Pelanggan sudah pernah sewa — tanyakan ke bos, sambungkan ke admin
+        // Pelanggan sudah pernah sewa — tanyakan ke pimpinan/admin, sambungkan ke admin
         $nowStr = date('Y-m-d H:i:s');
-        $pdo->prepare("INSERT INTO bot_paused_phones (phone, paused_by, status, created_at, updated_at) VALUES (?, 'customer', 'paused', ?, ?) ON DUPLICATE KEY UPDATE status='paused', created_at=VALUES(created_at), updated_at=VALUES(updated_at)")
+        $pdo->prepare("INSERT INTO bot_paused_phones (phone, paused_by, status, created_at, updated_at) VALUES (?, 'handoff', 'paused', ?, ?) ON DUPLICATE KEY UPDATE status='paused', paused_by='handoff', created_at=VALUES(created_at), updated_at=VALUES(updated_at)")
             ->execute([$phone, $nowStr, $nowStr]);
 
         $nama = $customer['nama_pribadi'] ?? 'Kak';
