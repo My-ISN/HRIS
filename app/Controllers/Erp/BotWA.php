@@ -2247,7 +2247,20 @@ if ($isPromoCheck && !$isLocation) {
             ->execute([$phone, $nowStr, $nowStr]);
 
         $nama = $customer['nama_pribadi'] ?? 'Kak';
-        $msg  = "Sebentar ya kak *{$nama}*, kami tanyain dulu ke bos 🙏 nanti admin kami hubungi kakak ya.";
+
+        // Catat ke antrean aplikasi staff agar tidak menggantung tanpa diketahui admin
+        try {
+            \App\Libraries\BotHandoffAntrean::catat($pdo, $phone, $text, \App\Libraries\BotHandoffAntrean::JENIS_MINTA_ADMIN, $nama);
+        } catch (\Throwable $e) {
+            logIt("PROMO: gagal catat handoff antrean: " . $e->getMessage());
+        }
+
+        // Jika menanyakan diskon harian / 2 hari, beri info awal kebijakan diskon
+        if (preg_match('/\b(?:2\s*hari|dua\s*hari|harian|1\s*hari|sehari)\b/i', $text)) {
+            $msg = "Untuk sewa durasi harian (termasuk 2 hari) potongan diskon khusus memang belum tersedia ya kak, karena program diskon promo berlaku untuk sewa mingguan atau bulanan 😊\n\nTapi sebentar ya kak *{$nama}*, ini kami sambungkan dulu ke pimpinan/admin barangkali ada penyesuaian khusus 🙏 Nanti admin kami langsung hubungi kakak ya.";
+        } else {
+            $msg = "Sebentar ya kak *{$nama}*, kami tanyain dulu ke pimpinan/admin 🙏 nanti admin kami hubungi kakak ya.";
+        }
         logIt("PROMO: pelanggan lama ($nama) — pause + sambungkan admin");
     } else {
         // Orang baru / belum pernah sewa — arahkan ke halaman diskon
