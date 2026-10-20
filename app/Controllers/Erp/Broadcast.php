@@ -685,6 +685,11 @@ class Broadcast extends BaseController
               AND h1.created_at <= DATE_SUB(NOW(), INTERVAL 2 HOUR)
               AND h1.created_at >= DATE_SUB(NOW(), INTERVAL 24 HOUR)
               AND h1.content NOT LIKE '%keberatan dengan harga atau jaminan%'
+              AND h1.content NOT LIKE '%tanyain dulu%'
+              AND h1.content NOT LIKE '%tanya bos%'
+              AND h1.content NOT LIKE '%admin kami%'
+              AND h1.content NOT LIKE '%hubungi kakak%'
+              AND h1.content NOT LIKE '%konfirmasi jadwal%'
               AND NOT EXISTS (
                   -- Pelanggan yang sudah menyatakan TIDAK JADI sewa tidak boleh
                   -- ditindaklanjuti lagi. Tanpa pagar ini, pelanggan yang sudah
@@ -711,7 +716,7 @@ class Broadcast extends BaseController
                       OR h5.content LIKE '%jangan chat%')
               )
               AND h1.phone NOT IN (
-                  SELECT phone FROM bot_paused_phones WHERE status = 'paused' AND created_at > DATE_SUB(NOW(), INTERVAL 1 HOUR)
+                  SELECT phone FROM bot_paused_phones WHERE status = 'paused'
               )
               AND EXISTS (
                   SELECT 1 FROM bot_wa_history h3
